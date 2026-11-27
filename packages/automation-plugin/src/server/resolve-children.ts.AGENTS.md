@@ -1,0 +1,3 @@
+# resolve-children.ts — index
+
+Pure fan-out resolution. `resolveChildren(automation, bound) → {specs: ChildSpec[]; truncated}` expands `action:` \| `actions:[]` × per-entry `count` in declaration order and truncates at `bound` (keeps the first N; deterministic). `effectiveBound(automation, settingsDefault)` = per-automation `maxConcurrentSpawns` ?? default. `actionLabelFor(action)`, `DEFAULT_MAX_CONCURRENT_SPAWNS=4`. No spawn I/O — the bound warning is data. See change: add-automation-concurrent-spawn. Adds `settingsDefaultBound(configValue, envValue)` — settings-default precedence dashboard-config → `PI_AUTOMATION_MAX_CONCURRENT_SPAWNS` env → 4 (per-automation still wins via `effectiveBound`). See change: automation-work-source-fanout.

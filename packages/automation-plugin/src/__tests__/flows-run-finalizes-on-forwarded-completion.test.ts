@@ -20,7 +20,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FLOW_RUN_CHANNELS } from "../../../flows-plugin/src/bridge/flow-event-forward.js";
 import { flowsActionContributions } from "../../../flows-plugin/src/server/automation-actions.js";
 import { registerPlugin } from "../server/index.js";
-import { listRuns, readChildRuns } from "../server/run-store.js";
+import { drainRunStore, listRuns, readChildRuns } from "../server/run-store.js";
 
 const ENGINE_INIT_WAIT_MS = 1400;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -49,11 +49,11 @@ interface Harness {
   onEvent: (sessionId: string, event: RawEvent) => void;
   emitted: Array<{ sessionId: string; eventType: string; data: unknown }>;
   sentPrompts: Array<{ sessionId: string; text: string }>;
-  stampSession: (sessionId: string, runId: string) => void;
+  stampSession: (sessionId: string, runId: string) => Promise<void>;
   fire: (name: string) => Promise<string>;
   runs: () => ReturnType<typeof listRuns>;
-  run: (runId: string) => ReturnType<typeof listRuns>[number] | undefined;
-  resultOf: (runId: string) => string;
+  run: (runId: string) => Promise<Awaited<ReturnType<typeof listRuns>>[number] | undefined>;
+  resultOf: (runId: string) => Promise<string>;
 }
 
 async function boot(
@@ -141,9 +141,10 @@ async function boot(
     // Children own the session stamp: resolve the (single) child of the parent
     // occurrence and stamp the session with the CHILD run id.
     // See change: add-automation-concurrent-spawn.
-    stampSession: (sessionId, runId) => {
-      const parent = listRuns(repo).find((r) => r.runId === runId);
-      const childId = parent?.children?.length ? readChildRuns(repo, parent)[0]!.runId : runId;
+    stampSession: async (sessionId, runId) => {
+      await drainRunStore();
+      const parent = (await listRuns(repo)).find((r) => r.runId === runId);
+      const childId = parent?.children?.length ? (await readChildRuns(repo, parent))[0]!.runId : runId;
       sessions.set(sessionId, { automationRun: { runId: childId } });
     },
     fire: async (name) => {
@@ -153,11 +154,13 @@ async function boot(
       await waitFor(() => (lastRunId ? lastRunId : undefined));
       return lastRunId;
     },
-    runs: () => listRuns(repo),
-    run: (runId) => listRuns(repo).find((r) => r.runId === runId),
-    resultOf: (runId) => {
-      const parent = listRuns(repo).find((r) => r.runId === runId);
-      const dir = parent?.children?.length ? readChildRuns(repo, parent)[0]!.dir : parent?.dir;
+    // Reads flush the engine's write-behind persistence first.
+    runs: async () => { await drainRunStore(); return listRuns(repo); },
+    run: async (runId) => { await drainRunStore(); return (await listRuns(repo)).find((r) => r.runId === runId); },
+    resultOf: async (runId) => {
+      await drainRunStore();
+      const parent = (await listRuns(repo)).find((r) => r.runId === runId);
+      const dir = parent?.children?.length ? (await readChildRuns(repo, parent))[0]!.dir : parent?.dir;
       const file = dir ? path.join(dir, "result.md") : "";
       return file && fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
     },
@@ -192,7 +195,8 @@ let cleanup: string[] = [];
 beforeEach(() => {
   cleanup = [];
 });
-afterEach(() => {
+afterEach(async () => {
+  await drainRunStore();
   for (const dir of cleanup) fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -203,10 +207,10 @@ describe("flows.run run finalization (real handler)", () => {
 
     const runId = await h.fire("a1");
     expect(runId).toBeTruthy();
-    expect(h.run(runId)?.status).toBe("running");
+    expect((await h.run(runId))?.status).toBe("running");
 
     const sid = "sess-1";
-    h.stampSession(sid, runId);
+    await h.stampSession(sid, runId);
     h.onEvent(sid, { eventType: "model_change", data: {} });
 
     // the action dispatched by EVENT, not by prompt
@@ -218,8 +222,8 @@ describe("flows.run run finalization (real handler)", () => {
     h.onEvent(sid, FLOW_COMPLETE);
     await sleep(50);
 
-    expect(h.run(runId)?.status).toBe("done");
-    expect(h.resultOf(runId)).toContain("3 invoices processed");
+    expect((await h.run(runId))?.status).toBe("done");
+    expect(await h.resultOf(runId)).toContain("3 invoices processed");
   });
 
   it("does NOT finalize on an unrelated forwarded flow event", async () => {
@@ -227,13 +231,13 @@ describe("flows.run run finalization (real handler)", () => {
     cleanup.push(h.repo);
     const runId = await h.fire("a1");
     const sid = "sess-1";
-    h.stampSession(sid, runId);
+    await h.stampSession(sid, runId);
     h.onEvent(sid, { eventType: "model_change", data: {} });
 
     h.onEvent(sid, { eventType: "flow_agent_complete", data: {} });
     await sleep(50);
 
-    expect(h.run(runId)?.status).toBe("running");
+    expect((await h.run(runId))?.status).toBe("running");
   });
 
   it("prefers buffered assistant text over the action summarizer", async () => {
@@ -241,7 +245,7 @@ describe("flows.run run finalization (real handler)", () => {
     cleanup.push(h.repo);
     const runId = await h.fire("a1");
     const sid = "sess-1";
-    h.stampSession(sid, runId);
+    await h.stampSession(sid, runId);
     h.onEvent(sid, { eventType: "model_change", data: {} });
 
     h.onEvent(sid, {
@@ -251,8 +255,8 @@ describe("flows.run run finalization (real handler)", () => {
     h.onEvent(sid, FLOW_COMPLETE);
     await sleep(50);
 
-    expect(h.run(runId)?.status).toBe("done");
-    expect(h.resultOf(runId)).toContain("hand-written result");
+    expect((await h.run(runId))?.status).toBe("done");
+    expect(await h.resultOf(runId)).toContain("hand-written result");
   });
 
   it("a second terminal event after finalization is a no-op", async () => {
@@ -260,17 +264,17 @@ describe("flows.run run finalization (real handler)", () => {
     cleanup.push(h.repo);
     const runId = await h.fire("a1");
     const sid = "sess-1";
-    h.stampSession(sid, runId);
+    await h.stampSession(sid, runId);
     h.onEvent(sid, { eventType: "model_change", data: {} });
     h.onEvent(sid, FLOW_COMPLETE);
     await sleep(50);
-    const before = JSON.stringify(h.run(runId));
+    const before = JSON.stringify(await h.run(runId));
 
     h.onEvent(sid, { eventType: "agent_end", data: {} });
     await sleep(50);
 
-    expect(JSON.stringify(h.run(runId))).toBe(before);
-    expect(h.runs().filter((r) => r.runId === runId)).toHaveLength(1);
+    expect(JSON.stringify(await h.run(runId))).toBe(before);
+    expect((await h.runs()).filter((r) => r.runId === runId)).toHaveLength(1);
   });
 
   it("a prompt-dispatch run (no declared completion) still finalizes on agent_end", async () => {
@@ -280,7 +284,7 @@ describe("flows.run run finalization (real handler)", () => {
 
     const runId = await h.fire("p1");
     const sid = "sess-1";
-    h.stampSession(sid, runId);
+    await h.stampSession(sid, runId);
     h.onEvent(sid, { eventType: "model_change", data: {} });
 
     // prompt-dispatch seeds text, emits nothing
@@ -289,11 +293,11 @@ describe("flows.run run finalization (real handler)", () => {
 
     h.onEvent(sid, FLOW_COMPLETE); // not its completion signal
     await sleep(50);
-    expect(h.run(runId)?.status).toBe("running");
+    expect((await h.run(runId))?.status).toBe("running");
 
     h.onEvent(sid, { eventType: "agent_end", data: {} });
     await sleep(50);
-    expect(h.run(runId)?.status).toBe("done");
+    expect((await h.run(runId))?.status).toBe("done");
   });
 });
 
@@ -303,7 +307,7 @@ describe("flows.run run finalization (real handler)", () => {
  * `flowName`). See change: update-flows-plugin (task 2.7).
  */
 describe("flows.run completion rides the plugin-declared channel (E51)", () => {
-  it("flow:complete is declared as flow_complete, stream, keyed flowName", () => {
+  it("flow:complete is declared as flow_complete, stream, keyed flowName", async () => {
     expect(FLOW_RUN_CHANNELS["flow:complete"]).toEqual({ as: "flow_complete", delivery: "stream", key: "flowName" });
     expect(FLOW_COMPLETE.eventType).toBe(FLOW_RUN_CHANNELS["flow:complete"].as);
   });

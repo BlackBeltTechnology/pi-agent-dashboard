@@ -19,7 +19,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ActionRegistry } from "../server/action-registry.js";
 import { createEngine } from "../server/engine.js";
-import { listRuns, readChildRuns } from "../server/run-store.js";
+import { drainRunStore, listRuns, readChildRuns } from "../server/run-store.js";
 import { automationKey } from "../server/scheduler.js";
 import { WorkSourceRegistry } from "../server/work-source-registry.js";
 import type { DiscoveredAutomation } from "../shared/automation-types.js";
@@ -29,7 +29,8 @@ let repo: string;
 beforeEach(() => {
   repo = fs.mkdtempSync(path.join(os.tmpdir(), "auto-workitem-"));
 });
-afterEach(() => {
+afterEach(async () => {
+  await drainRunStore();
   fs.rmSync(repo, { recursive: true, force: true });
 });
 
@@ -172,8 +173,11 @@ function makeEngine(source: KeyedSource, spawnCalls: SpawnOpts[], seen: Array<Re
 }
 
 const flush = () => new Promise((r) => setImmediate(r));
-const parentById = (runId: string) => listRuns(repo).find((r) => r.runId === runId);
-const childrenOf = (runId: string) => readChildRuns(repo, parentById(runId)!);
+const parentById = async (runId: string) => {
+  await drainRunStore(); // write-behind: let the engine's persistence land first
+  return (await listRuns(repo)).find((r) => r.runId === runId);
+};
+const childrenOf = async (runId: string) => readChildRuns(repo, (await parentById(runId))!);
 
 describe("engine.runWorkItem", () => {
   it("starts exactly one run bound to the item, value in the payload, no fan-out", async () => {
@@ -188,7 +192,7 @@ describe("engine.runWorkItem", () => {
     expect(res.ok).toBe(true);
     expect(res.runId).toBeTruthy();
     expect(spawnCalls).toHaveLength(1); // never the other two available items
-    expect(childrenOf(res.runId!)).toHaveLength(1);
+    expect(await childrenOf(res.runId!)).toHaveLength(1);
     expect(seen[0]!.inputs).toEqual({ item_id: "b" });
     expect(idemKey(spawnCalls[0]!)).toBe("b");
   });
@@ -271,7 +275,7 @@ describe("engine.runWorkItem", () => {
     const res = await engine.runWorkItem(batchAutomation("drain", 1), "b");
     await flush();
     expect(res.ok).toBe(true);
-    const child = childrenOf(res.runId!)[0]!;
+    const child = (await childrenOf(res.runId!))[0]!;
     engine.onSessionRegisteredForRun("sess-targeted", child.runId);
     engine.onSessionDeath("sess-targeted");
     await flush();
@@ -287,7 +291,7 @@ describe("engine.runWorkItem", () => {
 
     const first = await engine.runWorkItem(batchAutomation(), "a");
     await flush();
-    const child = childrenOf(first.runId!)[0]!;
+    const child = (await childrenOf(first.runId!))[0]!;
     engine.onSessionRegisteredForRun("sess-1", child.runId);
     engine.onSessionDeath("sess-1");
 

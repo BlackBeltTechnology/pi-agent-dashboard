@@ -16,7 +16,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 import { registerPlugin } from "../server/index.js";
 import { type AutomationRouteHooks, mountAutomationRoutes } from "../server/routes.js";
-import { finishRun, startRun } from "../server/run-store.js";
+import { drainRunStore, finishRun, startRun } from "../server/run-store.js";
 
 // Record every path-bearing read/write the routes perform, so "0 reads/writes under that cwd"
 // is asserted on the real calls (the routes load fs lazily, so spying a default import is not enough).
@@ -36,6 +36,22 @@ vi.mock("node:fs", async (importOriginal) => {
     "rmdirSync",
     "openSync",
   ] as const;
+  const wrapped: Record<string, unknown> = { ...actual };
+  for (const name of names) {
+    const original = actual[name] as (...a: unknown[]) => unknown;
+    wrapped[name] = (...args: unknown[]) => {
+      if (typeof args[0] === "string") fsLog.calls.push({ fn: name, path: args[0] });
+      return original(...args);
+    };
+  }
+  return { ...wrapped, default: wrapped };
+});
+
+// The run store reads/writes through `node:fs/promises`: log those path-bearing calls too, so the
+// "0 reads/writes under that cwd" claims still hold for the async store.
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs/promises")>();
+  const names = ["readFile", "writeFile", "mkdir", "readdir", "rename", "rm", "access", "appendFile", "copyFile", "unlink", "open"] as const;
   const wrapped: Record<string, unknown> = { ...actual };
   for (const name of names) {
     const original = actual[name] as (...a: unknown[]) => unknown;
@@ -103,8 +119,9 @@ beforeEach(() => {
   realAdmitCwd = guard.admitCwd; // before the spy replaces it
   admitSpy = vi.spyOn(guard, "admitCwd");
 });
-afterEach(() => {
+afterEach(async () => {
   vi.restoreAllMocks();
+  await drainRunStore();
   process.env.HOME = realHome;
   for (const d of [H, R, U, D]) fs.rmSync(d, { recursive: true, force: true });
 });
@@ -177,11 +194,12 @@ const FOLDER_SCOPE_ROUTES: Route[] = [
 ];
 
 /** A finished run `r1` under every base, so a 2xx result lookup has something to find. */
-function seedRuns(): void {
+async function seedRuns(): Promise<void> {
   for (const base of [H, R, U, D]) {
     startRun(base, "nightly", { runId: "r1" });
-    finishRun(base, "r1", { status: "done", result: "- one" });
+    await finishRun(base, "r1", { status: "done", result: "- one" });
   }
+  await drainRunStore(); // the seeding's own prune/writes must not land in a test's fs log
 }
 
 describe("SE27 — folder-scope automation routes × scope × cwd", () => {
@@ -191,7 +209,7 @@ describe("SE27 — folder-scope automation routes × scope × cwd", () => {
         const folderScope = scope !== "global";
         const label = `${route.id} · scope ${scope} · cwd ${kind}`;
         it(label, async () => {
-          seedRuns();
+          await seedRuns();
           const app = await appWith();
           fsLog.calls.length = 0;
           admitSpy.mockClear();
@@ -324,6 +342,7 @@ describe("SE28 — remaining automation routes × {no cwd, unadmitted, admitted}
     startRun(H, "nightly", { runId: "g1", sessionId: "s-global" });
     startRun(D, "nightly", { runId: "d1", sessionId: "s-decoy" });
     startRun(R, "nightly", { runId: "f1", sessionId: "s-folder" });
+    await drainRunStore(); // write-behind: records must be on disk before the lookups
     const app = await appWith();
     const get = (sessionId: string, cwd?: string) =>
       app.inject({ method: "GET", url: `/api/plugins/automation/result?${qs({ sessionId, ...(cwd ? { cwd } : {}) })}` });

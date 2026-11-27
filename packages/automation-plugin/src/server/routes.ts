@@ -161,6 +161,12 @@ export interface AutomationRouteHooks {
    * its existing failed-read branch, never a plain `fs` read. See change: close-security-map-high-findings (D1, H1).
    */
   readFileGuarded?: (absPath: string) => Promise<string | null>;
+  /**
+   * Plugin logger for the run store's own diagnostics (slow fs op, queue wait,
+   * failed write) when a route reads it before the engine is up.
+   * See change: fix-automation-run-store-eventloop-block (D8).
+   */
+  warn?: (msg: string) => void;
 }
 
 type StopHookResult = { ok: boolean; outcome?: StopOutcome; alreadyFinalized?: boolean; error?: string };
@@ -172,6 +178,41 @@ export function mountAutomationRoutes(
   /** Content read through the host guard; `null` = refused or no seam (fail closed). Other failures reject. */
   const guardedRead = async (absPath: string): Promise<string | null> =>
     hooks.readFileGuarded ? hooks.readFileGuarded(absPath) : null;
+
+  /** Lazy-load the run store, routing its diagnostics to the plugin logger. */
+  const loadStore = async (): Promise<typeof import("./run-store.js")> => {
+    const store = await import("./run-store.js");
+    if (hooks.warn) store.setRunStoreWarn(hooks.warn);
+    return store;
+  };
+
+  /**
+   * Concurrent identical listings share one read per `(scopeBase, name)`.
+   * The entry is deleted on settle (fulfilled or rejected), so a failure never
+   * poisons a later request; only requests arriving while the read is in flight
+   * share it. See change: fix-automation-run-store-eventloop-block (D8).
+   */
+  const listings = new Map<string, Promise<Array<{ rec: RunRecord; kids?: RunRecord[] }>>>();
+  function listRunsCoalesced(
+    store: typeof import("./run-store.js"),
+    base: string,
+    name: string | undefined,
+  ): Promise<Array<{ rec: RunRecord; kids?: RunRecord[] }>> {
+    const key = `${path.resolve(base)}\0${name ?? ""}`;
+    const hit = listings.get(key);
+    if (hit) return hit;
+    const p = (async () => {
+      const out: Array<{ rec: RunRecord; kids?: RunRecord[] }> = [];
+      for (const rec of await store.listRuns(base, name)) {
+        out.push(rec.children ? { rec, kids: await store.readChildRuns(base, rec) } : { rec });
+      }
+      return out;
+    })().finally(() => {
+      if (listings.get(key) === p) listings.delete(key);
+    });
+    listings.set(key, p);
+    return p;
+  }
 
   /**
    * Parse + admit a request cwd (shape → presence → tri-state admission) BEFORE `fn` runs,
@@ -312,7 +353,7 @@ export function mountAutomationRoutes(
     const q = (req.query ?? {}) as { cwd?: unknown; scope?: AutomationScope; name?: string };
     const scope = q.scope ?? "folder";
     return withCwd(reply, q.cwd, scope !== "global", async (cwd) => {
-      const { listRuns, readChildRuns } = await import("./run-store.js");
+      const store = await loadStore();
       const base = scopeBaseFor(scope, cwd);
       // Top-level records (parents + legacy flat). Attach child summaries so the
       // board can render a parent expandable to its children.
@@ -324,10 +365,8 @@ export function mountAutomationRoutes(
         const facts = hooks.runFacts?.(rec) ?? { orphaned: false, tracked: false, sessionConnected: false };
         return { ...rec, ...facts, scope: scope === "global" ? "global" : "folder" };
       };
-      const runs = listRuns(base, q.name).map((rec) =>
-        rec.children
-          ? { ...annotate(rec), childRuns: readChildRuns(base, rec).map(annotate) }
-          : annotate(rec),
+      const runs = (await listRunsCoalesced(store, base, q.name)).map(({ rec, kids }) =>
+        kids ? { ...annotate(rec), childRuns: kids.map(annotate) } : annotate(rec),
       );
       return { runs };
     });
@@ -341,7 +380,7 @@ export function mountAutomationRoutes(
     const required = q.scope ? q.scope !== "global" : !bySession;
     return withCwd(reply, q.cwd, required, async (cwd) => {
       const path = await import("node:path");
-      const { findRunBySessionId, resolveRunDir } = await import("./run-store.js");
+      const { findRunBySessionId, resolveRunDir } = await loadStore();
       // By session id: the run monitor's fallback once the run session is
       // archived (not resident). Searches the given scope, else folder (when a
       // cwd is given) then global. See change: archive-service-sessions-on-end.
@@ -349,11 +388,11 @@ export function mountAutomationRoutes(
         const scopes: AutomationScope[] = q.scope ? [q.scope] : cwd ? ["folder", "global"] : ["global"];
         for (const scope of scopes) {
           const base = scopeBaseFor(scope, cwd);
-          const rec = findRunBySessionId(base, q.sessionId);
+          const rec = await findRunBySessionId(base, q.sessionId);
           if (!rec) continue;
           // Resolve the dir from the (validated) run id under the scope base —
           // never trust the record's own `dir` field (file content).
-          const dir = resolveRunDir(base, rec.runId);
+          const dir = await resolveRunDir(base, rec.runId);
           let result: string | undefined;
           try {
             if (dir) result = (await guardedRead(path.join(dir, "result.md"))) ?? undefined;
@@ -369,7 +408,7 @@ export function mountAutomationRoutes(
       }
       const base = scopeBaseFor(q.scope ?? "folder", cwd);
       // Resolve a parent OR child run id to its on-disk dir (decision 1a).
-      const dir = resolveRunDir(base, q.runId);
+      const dir = await resolveRunDir(base, q.runId);
       if (!dir) {
         reply.code(404);
         return { error: "result not found" };

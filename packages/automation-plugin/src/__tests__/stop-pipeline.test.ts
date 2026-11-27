@@ -6,10 +6,12 @@
  * See change: polish-automation-board (design D2, D3, D4, D6).
  */
 import fs from "node:fs";
+import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  drainRunStore,
   finishRun,
   finishRunIfRunning,
   readChildRuns,
@@ -37,8 +39,9 @@ beforeEach(() => {
   fs.mkdirSync(base);
   fs.mkdirSync(other);
 });
-afterEach(() => {
+afterEach(async () => {
   vi.restoreAllMocks();
+  await drainRunStore();
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -79,9 +82,28 @@ function harness(opts: {
   return { stop, abort, abortCalls, engineStop, sessions, connected, stamped, tracked };
 }
 
-function orphanFlat(runId: string, sessionId?: string): void {
+async function orphanFlat(runId: string, sessionId?: string): Promise<void> {
   startRun(base, "nightly", { runId, at: BEFORE });
-  if (sessionId) setSessionId(base, runId, sessionId);
+  if (sessionId) await setSessionId(base, runId, sessionId);
+  await drainRunStore();
+}
+
+type Kid = "k" | "u" | "nf";
+async function orphanParent(h: ReturnType<typeof harness>, pid: string, kids: Kid[], extraTerminal?: { status: "done" | "error"; findings: string }): Promise<void> {
+  startParentRun(base, "fan", { runId: pid, at: BEFORE });
+  for (const [i, kind] of kids.entries()) {
+    const cid = `${pid}-c${i}`;
+    startChildRun(base, pid, "fan", { runId: cid, at: BEFORE });
+    if (kind === "nf") continue;
+    await setSessionId(base, cid, `s-${cid}`);
+    h.stamped(`s-${cid}`, kind === "k" ? cid : "someone-else");
+  }
+  if (extraTerminal) {
+    const cid = `${pid}-done`;
+    startChildRun(base, pid, "fan", { runId: cid, at: BEFORE });
+    await finishRun(base, cid, { status: extraTerminal.status, result: extraTerminal.findings });
+  }
+  await drainRunStore();
 }
 
 const req = (runId: string, scopeBase = base) => ({ scope: "folder" as const, scopeBase, runId });
@@ -91,32 +113,32 @@ describe("orphan Stop target rules", () => {
   it("E3: abort only for a connected, stamped, in-scope session; record stopped in every row", async () => {
     const link = path.join(tmp, "link-to-repo");
     fs.symlinkSync(base, link);
-    const rows: Array<{ id: string; setup: (h: ReturnType<typeof harness>) => void; outcome: StopOutcome; aborted: boolean }> = [
+    const rows: Array<{ id: string; setup: (h: ReturnType<typeof harness>) => void | Promise<void>; outcome: StopOutcome; aborted: boolean }> = [
       { id: "a", setup: () => orphanFlat("run-a"), outcome: "not-found", aborted: false },
-      { id: "b", setup: (h) => { orphanFlat("run-b", "s-b"); h.stamped("s-b", "run-b"); h.connected.delete("s-b"); }, outcome: "unconfirmed", aborted: false },
-      { id: "c", setup: (h) => { orphanFlat("run-c", "s-c"); h.stamped("s-c", "other-run"); }, outcome: "unconfirmed", aborted: false },
-      { id: "d", setup: (h) => { orphanFlat("run-d", "s-d"); h.stamped("s-d", "run-d", base, null); }, outcome: "unconfirmed", aborted: false },
-      { id: "e", setup: (h) => { orphanFlat("run-e", "s-e"); h.stamped("s-e", "run-e", other); }, outcome: "unconfirmed", aborted: false },
-      { id: "f", setup: (h) => { orphanFlat("run-f", "s-f"); h.stamped("s-f", "run-f", link); }, outcome: "killed", aborted: true },
-      { id: "g", setup: (h) => { orphanFlat("run-g", "s-g"); h.stamped("s-g", "run-g"); }, outcome: "killed", aborted: true },
+      { id: "b", setup: async (h) => { await orphanFlat("run-b", "s-b"); h.stamped("s-b", "run-b"); h.connected.delete("s-b"); }, outcome: "unconfirmed", aborted: false },
+      { id: "c", setup: async (h) => { await orphanFlat("run-c", "s-c"); h.stamped("s-c", "other-run"); }, outcome: "unconfirmed", aborted: false },
+      { id: "d", setup: async (h) => { await orphanFlat("run-d", "s-d"); h.stamped("s-d", "run-d", base, null); }, outcome: "unconfirmed", aborted: false },
+      { id: "e", setup: async (h) => { await orphanFlat("run-e", "s-e"); h.stamped("s-e", "run-e", other); }, outcome: "unconfirmed", aborted: false },
+      { id: "f", setup: async (h) => { await orphanFlat("run-f", "s-f"); h.stamped("s-f", "run-f", link); }, outcome: "killed", aborted: true },
+      { id: "g", setup: async (h) => { await orphanFlat("run-g", "s-g"); h.stamped("s-g", "run-g"); }, outcome: "killed", aborted: true },
     ];
     for (const row of rows) {
       const h = harness();
-      row.setup(h);
+      await row.setup(h);
       const r = await h.stop(req(`run-${row.id}`));
       expect(r, row.id).toEqual({ ok: true, outcome: row.outcome });
       expect(h.abort.mock.calls.length, row.id).toBe(row.aborted ? 1 : 0);
-      const rec = readRun(base, `run-${row.id}`)!;
+      const rec = (await readRun(base, `run-${row.id}`))!;
       expect(rec.status, row.id).toBe("stopped");
       expect(rec.archived, row.id).not.toBe(true);
-      expect(fs.readFileSync(path.join(resolveRunDir(base, rec.runId)!, "result.md"), "utf-8").trim()).toBe(ORPHAN_STOP_RESULT);
+      expect(fs.readFileSync(path.join((await resolveRunDir(base, rec.runId))!, "result.md"), "utf-8").trim()).toBe(ORPHAN_STOP_RESULT);
     }
   });
 
   // test-plan #E4 — a forged sessionId naming a human session is never signalled.
   it("E4: a connected human session without the run stamp is not signalled", async () => {
     const h = harness();
-    orphanFlat("run-forged", "human-1");
+    await orphanFlat("run-forged", "human-1");
     h.sessions.set("human-1", { cwd: base });
     h.connected.add("human-1");
     const r = await h.stop(req("run-forged"));
@@ -129,7 +151,7 @@ describe("orphan Stop target rules", () => {
     const h = harness();
     const gone = path.join(tmp, "gone");
     fs.mkdirSync(gone);
-    orphanFlat("run-x5", "s-x5");
+    await orphanFlat("run-x5", "s-x5");
     h.stamped("s-x5", "run-x5", gone);
     fs.rmSync(gone, { recursive: true });
     const r = await h.stop(req("run-x5"));
@@ -140,11 +162,11 @@ describe("orphan Stop target rules", () => {
   // test-plan #X4 — a rejected abort is unconfirmed, finalized, no unhandled rejection.
   it("X4: a rejecting abort is unconfirmed and the record says the process may still be running", async () => {
     const h = harness({ abort: async () => { throw new Error("terminator down"); } });
-    orphanFlat("run-x4", "s-x4");
+    await orphanFlat("run-x4", "s-x4");
     h.stamped("s-x4", "run-x4");
     const r = await h.stop(req("run-x4"));
     expect(r).toEqual({ ok: true, outcome: "unconfirmed" });
-    const rec = readRun(base, "run-x4")!;
+    const rec = (await readRun(base, "run-x4"))!;
     expect(rec.status).toBe("stopped");
     expect(rec.error).toContain("may still be running");
   });
@@ -156,10 +178,10 @@ describe("Stop rejections", () => {
     const h = harness();
     for (const status of ["done", "error", "stopped"] as const) {
       const id = `fin-${status}`;
-      orphanFlat(id, `s-${status}`);
+      await orphanFlat(id, `s-${status}`);
       h.stamped(`s-${status}`, id);
-      finishRun(base, id, { status, result: "- a finding" });
-      const file = path.join(resolveRunDir(base, id)!, "run.json");
+      await finishRun(base, id, { status, result: "- a finding" });
+      const file = path.join((await resolveRunDir(base, id))!, "run.json");
       const before = fs.readFileSync(file);
       const r = await h.stop(req(id));
       expect(r.ok).toBe(false);
@@ -176,7 +198,7 @@ describe("Stop rejections", () => {
     const r = await h.stop(req("fresh"));
     expect(r.ok).toBe(false);
     expect(r.error).toContain("reaper");
-    expect(readRun(base, "fresh")!.status).toBe("running");
+    expect((await readRun(base, "fresh"))!.status).toBe("running");
     expect(h.abort).toHaveBeenCalledTimes(0);
   });
 
@@ -203,23 +225,6 @@ describe("Stop rejections", () => {
 });
 
 describe("orphan parent cascade", () => {
-  type Kid = "k" | "u" | "nf";
-  function orphanParent(h: ReturnType<typeof harness>, pid: string, kids: Kid[], extraTerminal?: { status: "done" | "error"; findings: string }) {
-    startParentRun(base, "fan", { runId: pid, at: BEFORE });
-    kids.forEach((kind, i) => {
-      const cid = `${pid}-c${i}`;
-      startChildRun(base, pid, "fan", { runId: cid, at: BEFORE });
-      if (kind === "nf") return;
-      setSessionId(base, cid, `s-${cid}`);
-      h.stamped(`s-${cid}`, kind === "k" ? cid : "someone-else");
-    });
-    if (extraTerminal) {
-      const cid = `${pid}-done`;
-      startChildRun(base, pid, "fan", { runId: cid, at: BEFORE });
-      finishRun(base, cid, { status: extraTerminal.status, result: extraTerminal.findings });
-    }
-  }
-
   // test-plan #E10
   it("E10: parent outcome combines children; parent finalized with combined status + summed findings", async () => {
     const rows: Array<{ kids: Kid[]; outcome: StopOutcome; extra?: { status: "done" | "error"; findings: string }; status: string; findings: number }> = [
@@ -231,20 +236,20 @@ describe("orphan parent cascade", () => {
     for (const [i, row] of rows.entries()) {
       const h = harness();
       const pid = `parent-${i}`;
-      orphanParent(h, pid, row.kids, row.extra);
+      await orphanParent(h, pid, row.kids, row.extra);
       const r = await h.stop(req(pid));
       expect(r, pid).toEqual({ ok: true, outcome: row.outcome });
-      const parent = readRun(base, pid)!;
+      const parent = (await readRun(base, pid))!;
       expect(parent.status, pid).toBe(row.status);
       expect(parent.findings, pid).toBe(row.findings);
-      for (const kid of readChildRuns(base, parent)) expect(kid.status, kid.runId).not.toBe("running");
+      for (const kid of await readChildRuns(base, parent)) expect(kid.status, kid.runId).not.toBe("running");
     }
   });
 
   it("a tracked child owned by another scope is not live-stopped by the parent cascade", async () => {
     const tracked = new Map<string, string>();
     const h = harness({ tracked });
-    orphanParent(h, "p-x", ["nf"]);
+    await orphanParent(h, "p-x", ["nf"]);
     tracked.set("p-x-c0", other);
     await h.stop(req("p-x"));
     expect(h.engineStop).not.toHaveBeenCalled();
@@ -253,7 +258,7 @@ describe("orphan parent cascade", () => {
   it("a tracked child in the admitted scope goes through the engine's live Stop", async () => {
     const tracked = new Map<string, string>();
     const h = harness({ tracked });
-    orphanParent(h, "p-in", ["nf"]);
+    await orphanParent(h, "p-in", ["nf"]);
     tracked.set("p-in-c0", base);
     const r = await h.stop(req("p-in"));
     expect(h.engineStop).toHaveBeenCalledWith("p-in-c0");
@@ -262,10 +267,10 @@ describe("orphan parent cascade", () => {
 
   it("stopping the last running orphan child by its own id finalizes the parent", async () => {
     const h = harness();
-    orphanParent(h, "p-last", ["k"], { status: "done", findings: "- x" });
+    await orphanParent(h, "p-last", ["k"], { status: "done", findings: "- x" });
     const r = await h.stop(req("p-last-c0"));
     expect(r).toEqual({ ok: true, outcome: "killed" });
-    const parent = readRun(base, "p-last")!;
+    const parent = (await readRun(base, "p-last"))!;
     expect(parent.status).toBe("done");
     expect(parent.findings).toBe(1);
   });
@@ -275,14 +280,14 @@ describe("orphan parent cascade", () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => { release = r; });
     const h = harness({ abort: async (a) => { await gate; a.onResult?.({ outcome: "confirmed-dead" }); return true; } });
-    orphanParent(h, "p-race", ["k"]);
+    await orphanParent(h, "p-race", ["k"]);
     const both = Promise.all([h.stop(req("p-race")), h.stop(req("p-race-c0"))]);
     release();
     const [parent, child] = await both;
     expect(h.abortCalls.filter((s) => s === "s-p-race-c0")).toHaveLength(1);
     expect(parent.outcome).toBe("killed");
     expect(child.outcome).toBe("killed");
-    expect(readRun(base, "p-race")!.status).toBe("stopped");
+    expect((await readRun(base, "p-race"))!.status).toBe("stopped");
   });
 });
 
@@ -292,9 +297,9 @@ describe("exactly-once under concurrency", () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => { release = r; });
     const h = harness({ abort: async (a) => { await gate; a.onResult?.({ outcome: "confirmed-dead" }); return true; } });
-    orphanFlat("run-x1", "s-x1");
+    await orphanFlat("run-x1", "s-x1");
     h.stamped("s-x1", "run-x1");
-    const renames = vi.spyOn(fs, "renameSync");
+    const renames = vi.spyOn(fsp, "rename");
     const p1 = h.stop(req("run-x1"));
     const p2 = h.stop(req("run-x1"));
     release();
@@ -310,15 +315,52 @@ describe("exactly-once under concurrency", () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => { release = r; });
     const h = harness({ abort: async (a) => { await gate; a.onResult?.({ outcome: "confirmed-dead" }); return true; } });
-    orphanFlat("run-x2", "s-x2");
+    await orphanFlat("run-x2", "s-x2");
     h.stamped("s-x2", "run-x2");
     const p = h.stop(req("run-x2"));
-    expect(finishRunIfRunning(base, "run-x2", { status: "error", error: "run exceeded max age", result: "_(run exceeded max age)_" })).toBe(true);
+    // The async pipeline reads the record first; race the reaper once the abort is in flight.
+    await vi.waitFor(() => expect(h.abort).toHaveBeenCalledTimes(1));
+    expect(await finishRunIfRunning(base, "run-x2", { status: "error", error: "run exceeded max age", result: "_(run exceeded max age)_" })).toBe(true);
     release();
     const r = await p;
     expect(r).toEqual({ ok: true, outcome: "killed", alreadyFinalized: true });
-    const rec = readRun(base, "run-x2")!;
+    const rec = (await readRun(base, "run-x2"))!;
     expect(rec.status).toBe("error");
     expect(rec.error).toBe("run exceeded max age");
+  });
+});
+
+// ── Async store: Stop sees persisted state, dedupe stays synchronous ────────
+// See change: fix-automation-run-store-eventloop-block (test-plan X4, X6; design D10).
+describe("Stop with an async run store", () => {
+  // test-plan #X4
+  it("X4: a run finalized in memory whose write is still pending reads as finished, not REAPER_REJECT", async () => {
+    const h = harness();
+    startRun(base, "nightly", { runId: "run-x4-pending", at: AFTER }); // started by this process
+    await drainRunStore();
+    const realWrite = fsp.writeFile.bind(fsp) as unknown as (...a: unknown[]) => Promise<void>;
+    vi.spyOn(fsp, "writeFile").mockImplementation((async (...args: unknown[]) => {
+      await new Promise((r) => setTimeout(r, 500));
+      return realWrite(...args);
+    }) as unknown as typeof fsp.writeFile);
+    const finishing = finishRun(base, "run-x4-pending", { status: "done", result: "- found" });
+    const r = await h.stop(req("run-x4-pending"));
+    await finishing;
+    expect(r.ok).toBe(false);
+    expect(r.error).toContain("already finished");
+    expect(r.error).not.toContain("reaper");
+    expect((await readRun(base, "run-x4-pending"))!.status).toBe("done");
+    expect(h.abort).toHaveBeenCalledTimes(0);
+  });
+
+  // test-plan #X6
+  it("X6: a direct child Stop and a parent cascade issued in the same tick kill the child once", async () => {
+    const h = harness();
+    await orphanParent(h, "p-sync", ["k"]);
+    const [child, parent] = await Promise.all([h.stop(req("p-sync-c0")), h.stop(req("p-sync"))]);
+    expect(h.abortCalls.filter((s) => s === "s-p-sync-c0")).toHaveLength(1);
+    expect(child.ok).toBe(true);
+    expect(parent.ok).toBe(true);
+    expect((await readRun(base, "p-sync-c0"))!.status).toBe("stopped");
   });
 });
