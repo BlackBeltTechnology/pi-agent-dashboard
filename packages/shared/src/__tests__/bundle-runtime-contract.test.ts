@@ -81,6 +81,9 @@ describe("bundled server ships the pi runtime (E10)", () => {
       "kb",
       "mcp-server-plugin",
       "session-distiller",
+      // sim-plugin depends on sim-extension (`./core` + observe worker).
+      // See change: add-self-improvement-memory.
+      "sim-extension",
       "system-one",
       // craft-web-plugin depends on craft-apps (provisionWeb), which depends on nano-banana.
       // See change: edit-office-in-pane-with-craft-web.
