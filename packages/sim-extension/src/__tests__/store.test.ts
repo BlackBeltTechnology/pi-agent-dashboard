@@ -1,4 +1,7 @@
 // Core store + problems (test-plan E1–E5, E8–E12). See change: add-self-improvement-memory.
+/**
+ * @structural-pin no source text is asserted: the `.ts` paths are entry points spawned as processes; the reads are JSON / JSONL files the test itself produced.
+ */
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";

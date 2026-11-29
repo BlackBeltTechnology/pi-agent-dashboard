@@ -76,7 +76,7 @@ export function ReviewQueues({ data, drafts, actions }: { data: SimProblemsRespo
     <div className="grid gap-5">
       <section data-testid="sim-unlinked-queue">
         <h3 className={HEADING}>{t("unlinkedHeading", { n: scoped.length }, `Unlinked harness edits (${scoped.length})`)}</h3>
-        {scoped.length === 0 && <p className="mt-1 text-[12px] text-[var(--text-muted)]">{t("noUnlinked", undefined, "Every harness edit has a record.")}</p>}
+        {scoped.length === 0 && <p className="mt-1 text-[12px] text-[var(--text-tertiary)]">{t("noUnlinked", undefined, "Every harness edit has a record.")}</p>}
         <ul className="mt-1 grid gap-2">
           {scoped.map((d) => (
             <li key={d.id} className="rounded border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-2" data-testid="sim-draft-row" data-draft-id={d.id}>
@@ -113,7 +113,7 @@ export function ReviewQueues({ data, drafts, actions }: { data: SimProblemsRespo
       </section>
       <section data-testid="sim-withheld-queue">
         <h3 className={HEADING}>{t("withheldHeading", { n: data.withheldQueue.length }, `Withheld from agents (${data.withheldQueue.length})`)}</h3>
-        {data.withheldQueue.length === 0 && <p className="mt-1 text-[12px] text-[var(--text-muted)]">{t("noWithheld", undefined, "Nothing withheld.")}</p>}
+        {data.withheldQueue.length === 0 && <p className="mt-1 text-[12px] text-[var(--text-tertiary)]">{t("noWithheld", undefined, "Nothing withheld.")}</p>}
         <ul className="mt-1 grid gap-1">
           {data.withheldQueue.map((w) => (
             <li key={w.attempt} className="flex flex-wrap items-center gap-2 text-[12px]" data-testid="sim-withheld-row" data-attempt-id={w.attempt}>

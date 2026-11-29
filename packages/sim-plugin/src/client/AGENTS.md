@@ -7,7 +7,7 @@ See change: add-self-improvement-memory. Mock: `openspec/changes/add-self-improv
 | `chips.tsx` | Token-only `Chip` (severity tones), `resultTone`, button/input/heading class strings. |
 | `FolderSimSection.tsx` | Sidebar row `SlotPill` "<n> problems · <m> pending · <k> unlinked" (`folder-sim-count`); null when no records and no drafts; opens the folder SIM page. |
 | `GlobsEditor.tsx` | Add/remove glob list. |
-| `index.tsx` | Barrel: `catalog`, `FolderSimSection`, `SimGlobalSettings`. |
+| `index.tsx` | Barrel: `catalog`, `FolderSimSection` (`SimGlobalSettings` + `SimOverlayClaim` load lazily via their claim `module`). |
 | `ProblemTimeline.tsx` | `ProblemDetailView` (header, merge select, timeline) + attempt cards (status, model/project/trust/withheld chips, predictions with result, source "manual" / "<source> · local evidence", counts, mark select, approve, revert). `TimelineActions`. |
 | `ReviewQueues.tsx` | Review tab: unlinked drafts (link form → problem/rationale/predictions, dismiss), withheld attempts (approve web-derived), pending queue. `ReviewActions`. |
 | `SimGlobalSettings.tsx` | `settings-section`: global globs, budget, window N, auto-observe, web tools → PUT `scope=global`. |

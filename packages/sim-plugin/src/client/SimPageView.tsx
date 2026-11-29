@@ -101,13 +101,13 @@ export function SimPageView(p: SimPageViewProps): React.ReactElement {
           {p.error}
         </p>
       )}
-      {!p.data && !p.error && <p className="m-4 text-[12px] text-[var(--text-muted)]">{t("loading", undefined, "Loading…")}</p>}
+      {!p.data && !p.error && <p className="m-4 text-[12px] text-[var(--text-tertiary)]">{t("loading", undefined, "Loading…")}</p>}
       {p.data && p.tab === "problems" && (
         <div className="grid gap-4 p-4 md:grid-cols-[minmax(220px,320px)_1fr]">
           <nav aria-label={t("problems", undefined, "Problems")}>
             <h3 className={HEADING}>{t("problemsHeading", { n: p.data.problems.length }, `Problems (${p.data.problems.length})`)}</h3>
             {p.data.problems.length === 0 && (
-              <p className="mt-1 text-[12px] text-[var(--text-muted)]" data-testid="sim-empty">
+              <p className="mt-1 text-[12px] text-[var(--text-tertiary)]" data-testid="sim-empty">
                 {t("empty", undefined, "No harness problems recorded in this scope yet. Agents record them with `sim record` after a harness edit.")}
               </p>
             )}
@@ -137,7 +137,7 @@ export function SimPageView(p: SimPageViewProps): React.ReactElement {
             {p.selected ? (
               <ProblemDetailView problem={p.selected} others={p.data.problems} actions={p.timeline} />
             ) : (
-              p.data.problems.length > 0 && <p className="text-[12px] text-[var(--text-muted)]">{t("selectProblem", undefined, "Select a problem to see its attempts.")}</p>
+              p.data.problems.length > 0 && <p className="text-[12px] text-[var(--text-tertiary)]">{t("selectProblem", undefined, "Select a problem to see its attempts.")}</p>
             )}
           </div>
         </div>
@@ -158,7 +158,7 @@ export function SimPageView(p: SimPageViewProps): React.ReactElement {
           <ul className="grid gap-0.5">
             {(p.projectGlobs?.defaults ?? []).map((g) => (
               <li key={g}>
-                <code className="text-[12px] text-[var(--text-muted)]">{g}</code>
+                <code className="text-[12px] text-[var(--text-tertiary)]">{g}</code>
               </li>
             ))}
           </ul>
@@ -170,7 +170,7 @@ export function SimPageView(p: SimPageViewProps): React.ReactElement {
         </p>
       )}
       {obs?.lastRun && (
-        <p className="mt-auto px-4 py-2 text-[11px] text-[var(--text-muted)] border-t border-[var(--border-subtle)]" data-testid="sim-observer-last">
+        <p className="mt-auto px-4 py-2 text-[11px] text-[var(--text-tertiary)] border-t border-[var(--border-subtle)]" data-testid="sim-observer-last">
           {obs.lastRun.error
             ? t("lastRunFailed", { error: obs.lastRun.error }, `Last observation failed: ${obs.lastRun.error}`)
             : t("lastRun", { at: obs.lastRun.at.slice(0, 16).replace("T", " "), n: obs.lastRun.changed, s: obs.lastRun.sessions }, `Last observation ${obs.lastRun.at.slice(0, 16).replace("T", " ")}: ${obs.lastRun.sessions} sessions, ${obs.lastRun.changed} outcomes changed`)}

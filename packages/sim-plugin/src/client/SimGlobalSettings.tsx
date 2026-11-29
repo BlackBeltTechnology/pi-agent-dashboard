@@ -3,7 +3,7 @@
  * (`<agent-dir>/sim/config.json`): global harness globs, delivery budget,
  * window N, auto-observe, web tool list. See change: add-self-improvement-memory.
  */
-import { useT } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { ToggleField, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type React from "react";
 import { useEffect, useState } from "react";
 import type { SimGlobalConfig } from "../shared/types.js";
@@ -19,7 +19,7 @@ export function SimGlobalSettings(): React.ReactElement {
   useEffect(() => {
     fetchGlobalConfig().then(setCfg, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, []);
-  if (!cfg) return <div className="text-[12px] text-[var(--text-muted)]">{error ?? t("loading", undefined, "Loading…")}</div>;
+  if (!cfg) return <div className="text-[12px] text-[var(--text-tertiary)]">{error ?? t("loading", undefined, "Loading…")}</div>;
   const set = (patch: Partial<SimGlobalConfig>) => {
     setSaved(false);
     setCfg({ ...cfg, ...patch });
@@ -50,10 +50,13 @@ export function SimGlobalSettings(): React.ReactElement {
         {t("windowN", undefined, "Observation window (sessions before / after)")}
         <input type="number" min={1} className={INPUT} value={cfg.windowN} onChange={(e) => set({ windowN: Number(e.target.value) })} />
       </label>
-      <label className="flex items-center gap-2 text-[12px] text-[var(--text-secondary)]">
-        <input type="checkbox" checked={cfg.autoObserve} onChange={(e) => set({ autoObserve: e.target.checked })} />
-        {t("autoObserve", undefined, "Observe outcomes every hour")}
-      </label>
+      <ToggleField
+        label={t("autoObserve", undefined, "Observe outcomes every hour")}
+        hint={null}
+        value={cfg.autoObserve}
+        onChange={(autoObserve) => set({ autoObserve })}
+        testIds={{ control: "sim-auto-observe" }}
+      />
       <label className="grid gap-0.5 text-[12px] text-[var(--text-secondary)]">
         {t("webTools", undefined, "Web tools (records after these are withheld until reviewed), comma separated")}
         <input className={`${INPUT} font-mono`} value={cfg.webTools.join(", ")} onChange={(e) => set({ webTools: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })} />

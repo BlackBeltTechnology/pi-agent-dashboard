@@ -153,7 +153,8 @@ const BUNDLED_WORKSPACE_PKGS = [
   "document-converter", // server
   "kb", // kb-plugin
   "mcp-server-plugin", // bundled plugin (chat-gateway no longer depends on it; see decouple-plugins-from-core 2.6)
-  "session-distiller", // cost-estimator
+  "session-distiller", // cost-estimator, sim-extension
+  "sim-extension", // sim-plugin (./core library + observe worker)
   "system-one", // system-one-plugin
   "craft-apps", // craft-web-plugin (provisionWeb)
   "nano-banana", // craft-apps

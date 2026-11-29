@@ -13,7 +13,7 @@ import { catalog as roles_catalog } from "@blackbelt-technology/pi-dashboard-rol
 import { SkillAtlasSection, FolderAtlasMenu, ProjectAtlasClaim, GlobalAtlasClaim, SkillAtlasSettings, catalog as skill_atlas_catalog } from "@blackbelt-technology/pi-dashboard-skill-atlas-plugin";
 import { isAgentResultNotReceived, agentRowStatus, agentStop, agentStopLabel, catalog as subagents_catalog, sessionEventReducer as subagents_sessionEventReducer, toolRowFinalizers as subagents_toolRowFinalizers } from "@blackbelt-technology/pi-dashboard-subagents-plugin";
 import { FolderTeamSection, catalog as team_catalog } from "@blackbelt-technology/pi-dashboard-team-plugin";
-import { FolderSimSection, SimGlobalSettings, catalog as sim_catalog } from "@blackbelt-technology/pi-dashboard-sim-plugin";
+import { FolderSimSection, catalog as sim_catalog } from "@blackbelt-technology/pi-dashboard-sim-plugin";
 import { MemorySubcard, shouldRenderMemorySubcard, isPipelineDetailActive, OmEntryCard, catalog as blackhole_catalog } from "@blackbelt-technology/pi-dashboard-blackhole-plugin";
 import { GoogleSettings, catalog as google_catalog } from "@blackbelt-technology/pi-dashboard-google-plugin";
 import { catalog as system_one_catalog } from "@blackbelt-technology/pi-dashboard-system-one-plugin";
@@ -840,7 +840,8 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
             },
             {
                 "slot": "settings-section",
-                "component": "SimGlobalSettings"
+                "component": "SimGlobalSettings",
+                "module": "./src/client/SimGlobalSettings.tsx"
             },
             {
                 "slot": "shell-overlay-route",
@@ -857,7 +858,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
     },
     claims: [
       { pluginId: "sim", priority: 110, slot: "sidebar-folder-section", Component: FolderSimSection },
-      { pluginId: "sim", priority: 110, slot: "settings-section", Component: SimGlobalSettings },
+      { pluginId: "sim", priority: 110, slot: "settings-section", Component: lazyClaim(() => import("../../../sim-plugin/src/client/SimGlobalSettings"), "SimGlobalSettings") },
       { pluginId: "sim", priority: 110, slot: "shell-overlay-route", path: "/folder/:encodedCwd/sim", depth: 2, parentPath: "/folder/:encodedCwd", Component: lazyClaim(() => import("../../../sim-plugin/src/client/SimOverlayClaim"), "SimOverlayClaim") },
     ],
     catalog: sim_catalog,
@@ -1423,4 +1424,4 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
   },
 ];
 
-export const PLUGIN_REGISTRY_HASH = "192d5b8645d9bf4f1f8f4c70c869aeceb25f8c42f694f5480c019e1f4ea85021";
+export const PLUGIN_REGISTRY_HASH = "690d0a91b1860ea9caa4fd8d22d01734babed9838711ee59156a1159a9a5fd36";

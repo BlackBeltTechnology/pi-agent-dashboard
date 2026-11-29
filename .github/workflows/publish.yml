@@ -393,6 +393,8 @@ jobs:
             "@blackbelt-technology/pi-dashboard-apple-tools"
             "@blackbelt-technology/pi-dashboard-video-transcription"
             "@blackbelt-technology/pi-dashboard-session-distiller"
+            "@blackbelt-technology/pi-dashboard-sim-extension"
+            "@blackbelt-technology/pi-dashboard-sim-plugin"
             "@blackbelt-technology/pi-dashboard-distill-session-knowledge"
             "@blackbelt-technology/pi-dashboard-code-review-toolkit"
             "@blackbelt-technology/pi-dashboard-frontend-patterns"

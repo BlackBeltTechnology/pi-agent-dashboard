@@ -6,6 +6,7 @@
  * observed through its opt-in `PI_SIM_TRACE` log.
  *
  * Skips when the `pi` binary is absent. See change: add-self-improvement-memory.
+ * @structural-pin no source text is asserted: the `.ts` paths are entry points spawned as processes; the reads are JSON / JSONL files the test itself produced.
  */
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import * as fs from "node:fs";

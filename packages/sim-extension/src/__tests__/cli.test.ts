@@ -1,4 +1,7 @@
 // pi-sim CLI + worker parity (test-plan E17, E34). See change: add-self-improvement-memory.
+/**
+ * @structural-pin no source text is asserted: the `.ts` paths are entry points spawned as processes; the reads are JSON / JSONL files the test itself produced.
+ */
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";

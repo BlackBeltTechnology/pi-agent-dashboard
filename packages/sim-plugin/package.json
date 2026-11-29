@@ -51,7 +51,8 @@
       },
       {
         "slot": "settings-section",
-        "component": "SimGlobalSettings"
+        "component": "SimGlobalSettings",
+        "module": "./src/client/SimGlobalSettings.tsx"
       },
       {
         "slot": "shell-overlay-route",

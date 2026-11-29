@@ -21,7 +21,7 @@ describe("SimGlobalSettings", () => {
     );
     render(<SimGlobalSettings />);
     const form = await screen.findByTestId("sim-global-settings");
-    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("switch"));
     fireEvent.submit(form);
     await waitFor(() => expect(calls.some((c) => c.init?.method === "PUT")).toBe(true));
     const put = calls.find((c) => c.init?.method === "PUT");

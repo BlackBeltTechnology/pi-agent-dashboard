@@ -3,11 +3,11 @@
  * predictions with effective outcome + source + counts, status, provenance
  * chips). Automatic outcomes are labelled "local evidence".
  */
-import { useT } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { SelectField, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type React from "react";
 import { useState } from "react";
 import type { OutcomeResult, SimAttempt, SimPrediction, SimProblemDetail, SimProblemSummary } from "../shared/types.js";
-import { BUTTON, Chip, HEADING, INPUT, resultTone } from "./chips.js";
+import { BUTTON, Chip, resultTone } from "./chips.js";
 import { formatHitRate } from "./sim-api.js";
 
 export interface TimelineActions {
@@ -30,7 +30,7 @@ function PredictionRow({ attempt, p, i, actions }: { attempt: SimAttempt; p: Sim
   return (
     <li className="flex flex-wrap items-center gap-1.5 py-1" data-testid="sim-prediction">
       <code className="text-[11px] text-[var(--text-secondary)] break-all">{p.value}</code>
-      <span className="text-[var(--text-faint)]" aria-hidden>
+      <span className="text-[var(--text-tertiary)]" aria-hidden>
         →
       </span>
       <Chip tone={resultTone(p.result)} testId="sim-prediction-result">
@@ -40,28 +40,24 @@ function PredictionRow({ attempt, p, i, actions }: { attempt: SimAttempt; p: Sim
         {source}
       </span>
       {p.counts && (
-        <span className="text-[11px] tabular-nums text-[var(--text-muted)]" title={t("countsTip", undefined, "sessions with the failure before → after")}>
+        <span className="text-[11px] tabular-nums text-[var(--text-tertiary)]" title={t("countsTip", undefined, "sessions with the failure before → after")}>
           {p.counts.cb}/{p.counts.nb} → {p.counts.ca}/{p.counts.na}
         </span>
       )}
       {p.autoResult && p.autoResult !== p.result && (
-        <span className="text-[11px] text-[var(--text-muted)]">{t("autoWas", { result: p.autoResult }, `(local evidence: ${p.autoResult})`)}</span>
+        <span className="text-[11px] text-[var(--text-tertiary)]">{t("autoWas", { result: p.autoResult }, `(local evidence: ${p.autoResult})`)}</span>
       )}
       {attempt.status !== "reverted" && (
-        <select
-          aria-label={t("markOutcome", undefined, "Mark outcome")}
-          data-testid="sim-mark-select"
-          className={`${INPUT} ml-auto py-0.5`}
-          value=""
-          onChange={(e) => e.target.value && actions.mark(attempt.id, i, e.target.value as OutcomeResult)}
-        >
-          <option value="">{t("markOutcome", undefined, "Mark outcome")}</option>
-          {RESULTS.map((r) => (
-            <option key={r} value={r}>
-              {r}
-            </option>
-          ))}
-        </select>
+        <span className="ml-auto">
+          <SelectField
+            label={t("markOutcome", undefined, "Mark outcome")}
+            hint={null}
+            value=""
+            options={[{ value: "", label: "—" }, ...RESULTS.map((r) => ({ value: r, label: r }))]}
+            onChange={(v) => v && actions.mark(attempt.id, i, v as OutcomeResult)}
+            testIds={{ control: "sim-mark-select" }}
+          />
+        </span>
       )}
     </li>
   );
@@ -111,7 +107,7 @@ function AttemptCard({ attempt, actions }: { attempt: SimAttempt; actions: Timel
         <span className="text-[var(--text-tertiary)]">{t("rootCause", undefined, "Root cause:")} </span>
         {attempt.rationale}
       </p>
-      <p className="mt-0.5 text-[11px] text-[var(--text-muted)] break-all">{attempt.files.join(", ")}</p>
+      <p className="mt-0.5 text-[11px] text-[var(--text-tertiary)] break-all">{attempt.files.join(", ")}</p>
       <ul className="mt-1">
         {attempt.predictions.map((p, i) => (
           <PredictionRow key={`${attempt.id}-${i}`} attempt={attempt} p={p} i={i} actions={actions} />
@@ -154,20 +150,19 @@ export function ProblemDetailView({
         {problem.description && <p className="text-[12px] text-[var(--text-secondary)]">{problem.description}</p>}
         <p className="mt-1 text-[11px] text-[var(--text-tertiary)] tabular-nums">
           {t("detailCounts", { n: problem.attempts, rate: formatHitRate(problem.hitRate) }, `${problem.attempts} attempts · hit rate ${formatHitRate(problem.hitRate)}`)}
-          <code className="ml-2 text-[var(--text-muted)]">{problem.id}</code>
+          <code className="ml-2 text-[var(--text-tertiary)]">{problem.id}</code>
         </p>
       </header>
       {targets.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className={HEADING}>{t("mergeInto", undefined, "Merge into")}</span>
-          <select aria-label={t("mergeInto", undefined, "Merge into")} data-testid="sim-merge-select" className={INPUT} value={into} onChange={(e) => setInto(e.target.value)}>
-            <option value="">{t("chooseProblem", undefined, "Choose a problem…")}</option>
-            {targets.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.name}
-              </option>
-            ))}
-          </select>
+        <div className="flex flex-wrap items-end gap-2">
+          <SelectField
+            label={t("mergeInto", undefined, "Merge into")}
+            hint={null}
+            value={into}
+            options={[{ value: "", label: t("chooseProblem", undefined, "Choose a problem…") }, ...targets.map((o) => ({ value: o.id, label: o.name }))]}
+            onChange={setInto}
+            testIds={{ control: "sim-merge-select" }}
+          />
           <button type="button" className={BUTTON} data-testid="sim-merge-apply" disabled={!into} onClick={() => actions.merge(problem.id, into)}>
             {t("merge", undefined, "Merge")}
           </button>
