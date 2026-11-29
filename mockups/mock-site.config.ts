@@ -27,6 +27,7 @@ export default defineMockSite({
     "@automation": pkg("automation-plugin/src"),
     "@atlas": pkg("skill-atlas-plugin/src"),
     "@gmail": pkg("gmail-plugin/src"),
+    "@sim": pkg("sim-plugin/src"),
     // Agent-teams shared contracts (types, snapshot, mail envelope) for typed fixtures; no production client code.
     "@teams": pkg("agent-teams-plugin/src"),
     // The plugin runtime from THIS checkout. A mock outside packages/ resolves the bare specifier to a different
