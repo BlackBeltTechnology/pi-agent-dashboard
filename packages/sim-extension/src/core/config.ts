@@ -45,8 +45,15 @@ export interface GlobCheck {
   invalid: Array<{ glob: string; reason: string }>;
 }
 
+/** Bound matcher cost (glob → RegExp backtracking): ≤ 256 chars, ≤ 2 `*` per segment besides `**`. */
+const MAX_GLOB_LENGTH = 256;
+const MAX_STARS_PER_SEGMENT = 2;
+
 function baseChecks(glob: string): string | null {
   if (typeof glob !== "string" || !glob.trim()) return "empty";
+  if (glob.length > MAX_GLOB_LENGTH) return `longer than ${MAX_GLOB_LENGTH} characters`;
+  if (glob.split("/").some((seg) => seg !== "**" && (seg.match(/\*/g)?.length ?? 0) > MAX_STARS_PER_SEGMENT))
+    return `more than ${MAX_STARS_PER_SEGMENT} wildcards in one segment`;
   if (path.isAbsolute(glob) || /^[A-Za-z]:[\\/]/.test(glob)) return "must be relative";
   if (glob.split("/").includes("..")) return "must not escape its root";
   return null;

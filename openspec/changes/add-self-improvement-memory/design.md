@@ -169,7 +169,29 @@ workspace version (all workspaces are bumped together by `release-cut`).
     Every problem is listed once, under its resolved id; merged-away ids are
     not listed.
 - Writes: temp file + rename; files are never modified or deleted by the
-  system.
+  system. Each store root carries a `.gitignore` for `.*.tmp-*` (a crash
+  between write and rename leaves one).
+- **Format compatibility (`sim/1`, from the task 3.7 review):** additive
+  fields, new event types, new prediction kinds and new outcome results do NOT
+  bump `schema`; a reader ignores what it does not understand — unknown event
+  types / results go to a separate `unknown` bucket (not `malformed`), an
+  attempt with an unknown prediction kind is kept and that prediction stays
+  `pending`. Readers never filter or reorder `predicted[]`: manual-outcome
+  events address a prediction by index and also store the judged
+  `{kind, value}`; a mismatch makes the event ignored. A `schema` bump is
+  reserved for breaking changes; older readers skip such records. The stored
+  `problemId` is authoritative and is never recomputed from `problemName`.
+  `provenance.projectName` = the repository (common dir's parent), not the
+  worktree directory; `headSha` is the base commit at record time (or at the
+  edit, for a linked draft). Problem names are NFC-normalised before hashing.
+- **Read hardening (task 9.1 audit):** records are validated on read
+  (provenance values ≤ 128-char strings, `trust` enum, boolean `backfilled`);
+  field caps (name 200, text 4,000, 50 files × 512, 20 predictions × 1,000)
+  are checked before any regex — over-cap records are refused at write and
+  withheld at read; the secret screen is linear (bounded identifier/value
+  scan, no nested quantifiers); harness globs are capped (≤ 256 chars, ≤ 2 `*`
+  per segment); event bodies are built from a per-type whitelist with system
+  `id`/`at`. Content-screened attempts are redacted in plugin responses.
 - Problem header (name, description) comes from the earliest deliverable
   (D8) attempt whose own `problemId` equals the resolved id; if none, the
   earliest deliverable attempt of the union. A problem with no deliverable

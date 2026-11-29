@@ -37,9 +37,9 @@ export const newAttemptId = (): string => `a-${ulid()}`;
 export const newEventId = (): string => `e-${ulid()}`;
 export const newDraftId = (): string => `d-${ulid()}`;
 
-/** Lowercase, trim, collapse internal whitespace runs to one space. */
+/** NFC, lowercase, trim, collapse internal whitespace runs to one space. */
 export function normalizeProblemName(name: string): string {
-  return name.toLowerCase().trim().replace(/\s+/g, " ");
+  return name.normalize("NFC").toLowerCase().trim().replace(/\s+/g, " ");
 }
 
 export function problemIdOf(name: string): string {

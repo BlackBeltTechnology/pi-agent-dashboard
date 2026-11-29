@@ -47,6 +47,9 @@ export function sessionRoots(agent: string, env: NodeJS.ProcessEnv, toplevels: r
   return [...roots].filter((r) => existsSync(r));
 }
 
+/** Larger files are skipped (read whole into memory; a committed sessionDir can point anywhere). */
+const MAX_SESSION_BYTES = 256 * 1024 * 1024;
+
 export interface SessionFileStat {
   path: string;
   size: number;
@@ -73,7 +76,7 @@ export function listSessionFiles(roots: readonly string[]): SessionFileStat[] {
       }
       if (st.isDirectory()) {
         if (depth < 3) walk(p, depth + 1);
-      } else if (n.endsWith(".jsonl") && !out.has(p)) {
+      } else if (n.endsWith(".jsonl") && !out.has(p) && st.size <= MAX_SESSION_BYTES) {
         out.set(p, { path: p, size: st.size, mtimeMs: st.mtimeMs });
       }
     }

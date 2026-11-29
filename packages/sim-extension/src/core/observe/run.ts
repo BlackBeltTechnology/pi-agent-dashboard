@@ -9,7 +9,7 @@ import path from "node:path";
 import { gitInfo, projectKeyOfCommonDir, projectScopeRoot, globalScopeRoot } from "../env.js";
 import { outcomesDirFor, readOutcome, writeOutcome } from "../outcome-store.js";
 import { writeSignatureIndex } from "../signature-index.js";
-import { readScope } from "../store.js";
+import { cmp, readScope } from "../store.js";
 import type { Attempt, AutoOutcome, OutcomeFile } from "../types.js";
 import { readSignalCache, writeSignalCache } from "./cache.js";
 import { classifyOracleRun } from "./oracle.js";
@@ -125,7 +125,7 @@ export async function runObservation(opts: ObserveOptions): Promise<ObserveResul
   for (const p of projects.values()) {
     const done = p.sessions
       .filter((s) => Date.parse(s.endedAt) <= now - FINISHED_AFTER_MS)
-      .sort((a, b) => a.endedAt.localeCompare(b.endedAt))
+      .sort((a, b) => cmp(a.endedAt, b.endedAt))
       .slice(-200)
       .map((s) => ({ endedAt: s.endedAt, signatures: s.signatures }));
     writeSignatureIndex(agent, projectKeyOfCommonDir(p.commonDir), { sessions: done });

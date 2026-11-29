@@ -59,6 +59,17 @@ export function clearGitCache(): void {
   gitCache.clear();
 }
 
+/**
+ * Project name = the repository, never the worktree directory: basename of the
+ * common dir's parent when it is `<repo>/.git`, else the toplevel's basename;
+ * outside git the cwd's basename. All worktrees of one repo share it (design D2).
+ */
+export function projectNameOf(cwd: string): string {
+  const g = gitInfo(cwd);
+  if (!g) return path.basename(realpathOr(cwd));
+  return path.basename(g.commonDir) === ".git" ? path.basename(path.dirname(g.commonDir)) : path.basename(g.toplevel);
+}
+
 export function gitHead(cwd: string): { headSha?: string; branch?: string } {
   const out: { headSha?: string; branch?: string } = {};
   try {

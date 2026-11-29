@@ -71,6 +71,10 @@ export function linkDraft(
         provider: draft.provenance.provider,
         sessionId: draft.sessionId,
         piVersion: draft.provenance.piVersion,
+        // The edit's git facts, not the link-time cwd's (S7).
+        headSha: draft.provenance.headSha,
+        branch: draft.provenance.branch,
+        cwdRel: draft.provenance.cwdRel,
       },
     },
   );

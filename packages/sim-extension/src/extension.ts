@@ -27,7 +27,7 @@ import { type Classified, classifyHarnessEdit } from "./core/classify.js";
 import { loadGlobalConfig } from "./core/config.js";
 import { buildDelivery } from "./core/delivery.js";
 import { draftKey, resolveDrafts, writeDraft } from "./core/drafts.js";
-import { agentDir, gitInfo, projectKey, realpathOr } from "./core/env.js";
+import { agentDir, gitHead, gitInfo, projectKey, projectNameOf, realpathOr } from "./core/env.js";
 import { loadScope } from "./core/scope.js";
 import { loadContentScanner } from "./core/screen.js";
 import { signatureFrequency } from "./core/signature-index.js";
@@ -192,7 +192,11 @@ export default function simExtension(piApi: ExtensionAPI): void {
         scope: c.scope,
         tool: toolName,
         sessionId: sessionId(ctx),
-        provenance: { projectName: path.basename(git?.toplevel ?? realpathOr(ctx.cwd)), ...baseProvenance(ctx) },
+        provenance: {
+          projectName: projectNameOf(ctx.cwd),
+          ...baseProvenance(ctx),
+          ...(git ? { ...gitHead(ctx.cwd), cwdRel: path.relative(git.toplevel, realpathOr(ctx.cwd)).split(path.sep).join("/") || "." } : {}),
+        },
       });
     } catch {
       /* a draft failure must never break the edit */
@@ -204,7 +208,7 @@ export default function simExtension(piApi: ExtensionAPI): void {
       scopeLabel: scope.label,
       problems: scope.problems,
       editedKey: c.key,
-      sessionProject: path.basename(git?.toplevel ?? realpathOr(ctx.cwd)),
+      sessionProject: projectNameOf(ctx.cwd),
       budget: cfg.deliveryBudget,
       nudge: true,
     });
@@ -324,7 +328,7 @@ export default function simExtension(piApi: ExtensionAPI): void {
         continue;
       }
       const loaded = loadScope(s, { agentDir: agent, toplevel: git?.toplevel, homeDir: homedir() });
-      parts.push(renderView(loaded.label, loaded.problems, opts));
+      parts.push(renderView(loaded.label, loaded.problems, { ...opts, unreadable: loaded.data.malformed.length }));
     }
     return parts.join("\n\n");
   }

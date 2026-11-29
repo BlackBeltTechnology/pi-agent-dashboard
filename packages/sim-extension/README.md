@@ -30,7 +30,9 @@ The dashboard UI is the separate `pi-dashboard-sim-plugin`.
   system, never by the model. Secrets, prompt-injection markers and machine paths
   are refused.
 - Records made after a web tool call are `web-derived` and withheld until a human
-  approves them.
+  approves them. Known limit: detection is by tool name (`web_search`,
+  `fetch_content`, `*browser*`, …); web content fetched through `bash curl` or
+  read from a downloaded file is not detected.
 
 ## Outcomes
 

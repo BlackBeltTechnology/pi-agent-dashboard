@@ -95,15 +95,25 @@ function toPrediction(a: AttemptView, i: number): SimPrediction {
   };
 }
 
+/**
+ * An attempt withheld by the CONTENT SCREEN (secret, injection marker, machine
+ * path, over-long) is redacted for every client: the reason is shown, the text
+ * is not. Unreviewed web-derived attempts stay readable — a human must read them
+ * to approve them.
+ */
+const redacted = (a: AttemptView): boolean => !a.deliverable && a.withheldReason !== "unreviewed web-derived content";
+const REDACTED = "[withheld]";
+
 function toAttempt(a: AttemptView): SimAttempt {
   const x = a.attempt;
+  const hide = redacted(a);
   return {
     id: x.id,
     problemId: x.problemId,
     at: x.at,
-    what: x.what,
-    rationale: x.rationale,
-    files: x.files,
+    what: hide ? REDACTED : x.what,
+    rationale: hide ? REDACTED : x.rationale,
+    files: hide ? [] : x.files,
     trust: x.trust,
     status: a.status,
     reviewed: a.reviewed,
@@ -116,16 +126,18 @@ function toAttempt(a: AttemptView): SimAttempt {
       branch: x.provenance.branch,
       headSha: x.provenance.headSha,
     },
-    predictions: x.predicted.map((_, i) => toPrediction(a, i)),
+    predictions: x.predicted.map((_, i) => (hide ? { ...toPrediction(a, i), value: REDACTED, run: undefined } : toPrediction(a, i))),
   };
 }
 
 function summary(p: ProblemView): SimProblemSummary {
   const last = p.attempts[p.attempts.length - 1];
+  // Header fallback only from an attempt that is not content-screened out.
+  const readable = p.attempts.find((a) => !redacted(a));
   return {
     id: p.id,
-    name: p.name ?? p.attempts[0]?.attempt.problemName ?? p.id,
-    description: p.description ?? p.attempts[0]?.attempt.problemDescription,
+    name: p.name ?? readable?.attempt.problemName ?? p.id,
+    description: p.description ?? readable?.attempt.problemDescription,
     withheld: p.withheld,
     attempts: p.attempts.length,
     pending: p.attempts.filter((a) => a.status === "pending").length,
@@ -180,6 +192,7 @@ export function mountSimRoutes(fastify: FastifyInstance, deps: SimRouteDeps): vo
         .filter((a) => !a.deliverable)
         .map((a) => ({ attempt: a.attempt.id, problemId: a.resolvedProblemId, at: a.attempt.at, reason: a.withheldReason ?? "withheld", trust: a.attempt.trust })),
       summary: { problems: l.problems.length, pending: views.filter((a) => a.status === "pending").length, unlinked },
+      unreadable: l.data.malformed.length,
       observer: deps.observer?.getStatus() ?? { running: false },
     };
     return body;
@@ -342,9 +355,11 @@ const GLOBAL_KEYS = new Set(["harnessGlobs", "deliveryBudget", "windowN", "autoO
 function pickGlobal(body: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(body)) if (GLOBAL_KEYS.has(k)) out[k] = v;
-  if ("deliveryBudget" in out && !(typeof out.deliveryBudget === "number" && out.deliveryBudget >= 1024)) delete out.deliveryBudget;
-  if ("windowN" in out && !(typeof out.windowN === "number" && out.windowN >= 1)) delete out.windowN;
+  const num = (v: unknown, lo: number, hi: number) => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
+  if ("deliveryBudget" in out && !num(out.deliveryBudget, 1024, 64 * 1024)) delete out.deliveryBudget;
+  if ("windowN" in out && !num(out.windowN, 1, 200)) delete out.windowN;
   if ("autoObserve" in out && typeof out.autoObserve !== "boolean") delete out.autoObserve;
-  if ("webTools" in out && !(Array.isArray(out.webTools) && out.webTools.every((x) => typeof x === "string"))) delete out.webTools;
+  if ("webTools" in out && !(Array.isArray(out.webTools) && out.webTools.length <= 50 && out.webTools.every((x) => typeof x === "string" && x.length <= 128))) delete out.webTools;
+  if ("harnessGlobs" in out && Array.isArray(out.harnessGlobs) && out.harnessGlobs.length > 100) delete out.harnessGlobs;
   return out;
 }

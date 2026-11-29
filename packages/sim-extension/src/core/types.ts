@@ -14,6 +14,8 @@ export type Prediction =
   | { kind: "signature"; value: string }
   | { kind: "oracle"; value: string };
 
+export const PREDICTION_KINDS: readonly string[] = ["signature", "oracle"];
+
 export interface Provenance {
   projectName: string;
   cwdRel?: string;
@@ -52,7 +54,15 @@ interface EventBase {
 }
 
 export type SimEvent =
-  | (EventBase & { type: "manual-outcome"; attempt: string; prediction: number; result: OutcomeResult })
+  | (EventBase & {
+      type: "manual-outcome";
+      attempt: string;
+      /** Index into the attempt's `predicted[]` (positions are never filtered). */
+      prediction: number;
+      /** The judged prediction, so a reader can detect an index mismatch (absent in early records). */
+      predicted?: { kind: string; value: string };
+      result: OutcomeResult;
+    })
   | (EventBase & { type: "revert"; attempt: string })
   | (EventBase & { type: "review"; attempt: string; decision: "approve" })
   | (EventBase & { type: "merge"; from: string; into: string });

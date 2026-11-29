@@ -3,6 +3,7 @@
  * finished sessions before / after the attempt; sessions spanning it
  * (including the recording session) are in neither. First matching row wins.
  */
+import { cmp } from "../store.js";
 import type { OutcomeResult } from "../types.js";
 
 export interface WindowSession {
@@ -32,11 +33,11 @@ export function windowCounts(
   const finished = (s: WindowSession) => Date.parse(s.endedAt) <= now - FINISHED_AFTER_MS;
   const before = sessions
     .filter((s) => s.endedAt < attemptAt)
-    .sort((a, b) => b.endedAt.localeCompare(a.endedAt))
+    .sort((a, b) => cmp(b.endedAt, a.endedAt))
     .slice(0, n);
   const after = sessions
     .filter((s) => s.startedAt > attemptAt && finished(s))
-    .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
+    .sort((a, b) => cmp(a.startedAt, b.startedAt))
     .slice(0, n);
   return {
     nb: before.length,

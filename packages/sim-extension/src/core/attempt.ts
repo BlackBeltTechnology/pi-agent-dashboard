@@ -5,8 +5,9 @@
  */
 import path from "node:path";
 import { classifyFile } from "./classify.js";
-import { gitHead, gitInfo, realpathOr } from "./env.js";
+import { gitHead, gitInfo, projectNameOf, realpathOr } from "./env.js";
 import { newAttemptId, PROBLEM_ID_RE, problemIdOf } from "./ids.js";
+import { capsViolation } from "./problems.js";
 import { type ScreenContext, screenFields } from "./screen.js";
 import { mergeEdges, readScope, resolveProblemId, writeAttempt } from "./store.js";
 import { type Attempt, type Prediction, type Provenance, SCHEMA, type Scope, type Trust } from "./types.js";
@@ -27,8 +28,12 @@ export interface CreateContext {
   agentDir: string;
   homeDir?: string;
   trust: Trust;
-  /** System-derived provenance facts (model, provider, sessionId, piVersion). */
-  provenance: Pick<Provenance, "model" | "provider" | "sessionId" | "piVersion">;
+  /**
+   * System-derived provenance facts (model, provider, sessionId, piVersion).
+   * `headSha` / `branch` / `cwdRel` override the cwd's current git facts — a
+   * linked draft keeps the facts of the session that made the edit (S7).
+   */
+  provenance: Pick<Provenance, "model" | "provider" | "sessionId" | "piVersion" | "headSha" | "branch" | "cwdRel">;
   /** Record-time signature frequency: seen in `seen` of the last `of` cached sessions; undefined = no cache. */
   signatureFrequency?: (signature: string) => { seen: number; of: number } | undefined;
   now?: Date;
@@ -116,7 +121,9 @@ export function createAttempt(input: RecordInput, ctx: CreateContext): CreateRes
     if (pin.description !== undefined) problemDescription = str(pin.description, "problem.description");
   }
 
-  // Write-time screen (D8).
+  // Length caps first (keeps the screen linear), then the write-time screen (D8).
+  const cap = capsViolation({ problemName, problemDescription, what, rationale, files, predicted });
+  if (cap) throw new SimError(`${cap} — keep records short`);
   const git = gitInfo(ctx.cwd);
   const screenCtx: ScreenContext = { homeDir: ctx.homeDir, agentDir: ctx.agentDir, toplevel: git?.toplevel };
   const screened = screenFields(
@@ -134,10 +141,10 @@ export function createAttempt(input: RecordInput, ctx: CreateContext): CreateRes
 
   // Provenance (system-derived; no absolute paths).
   const provenance: Provenance = {
-    projectName: path.basename(git?.toplevel ?? realpathOr(ctx.cwd)),
+    projectName: projectNameOf(ctx.cwd),
     ...(git ? { cwdRel: path.relative(git.toplevel, realpathOr(ctx.cwd)).split(path.sep).join("/") || "." } : {}),
-    ...strip(ctx.provenance),
     ...(git ? gitHead(ctx.cwd) : {}),
+    ...strip(ctx.provenance),
   };
 
   const warnings: string[] = [];

@@ -4,7 +4,7 @@
  * concurrent writers and git merges never conflict. Problems are derived:
  * membership = attempt `problemId`, then the merge chain.
  */
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { ID_RE, newEventId, PROBLEM_ID_RE } from "./ids.js";
 import { listJson, readJson, writeJsonAtomic } from "./fsutil.js";
@@ -16,10 +16,27 @@ export interface ScopeData {
   events: SimEvent[];
   /** Files that failed to parse or validate (shown, never delivered). */
   malformed: string[];
+  /**
+   * Valid `sim/1` events this reader does not understand (a newer event type or
+   * outcome result): kept aside, never treated as corruption (format policy, D2).
+   */
+  unknown: string[];
 }
 
 export const attemptsDir = (root: string): string => path.join(root, "attempts");
 export const eventsDir = (root: string): string => path.join(root, "events");
+
+const TRUST = new Set(["agent", "web-derived", "user"]);
+const CTRL = /[\u0000-\u001f\u007f]/;
+const isShortString = (v: unknown, max: number): boolean => typeof v === "string" && v.length <= max && !CTRL.test(v);
+
+function isProvenance(p: unknown): boolean {
+  if (!p || typeof p !== "object" || Array.isArray(p)) return false;
+  const o = p as Record<string, unknown>;
+  if (!isShortString(o.projectName, 128)) return false;
+  for (const [k, v] of Object.entries(o)) if (k !== "projectName" && v !== undefined && !isShortString(v, 128)) return false;
+  return true;
+}
 
 function isAttempt(a: unknown): a is Attempt {
   const x = a as Attempt;
@@ -32,24 +49,34 @@ function isAttempt(a: unknown): a is Attempt {
     typeof x.problemId === "string" &&
     PROBLEM_ID_RE.test(x.problemId) &&
     typeof x.problemName === "string" &&
+    (x.problemDescription === undefined || typeof x.problemDescription === "string") &&
     typeof x.at === "string" &&
     typeof x.what === "string" &&
     typeof x.rationale === "string" &&
     Array.isArray(x.files) &&
     x.files.every((f) => typeof f === "string") &&
     Array.isArray(x.predicted) &&
-    x.predicted.every((p) => p && (p.kind === "signature" || p.kind === "oracle") && typeof p.value === "string") &&
-    !!x.provenance &&
-    typeof x.provenance === "object"
+    // Unknown prediction kinds are kept (rendered pending); positions are never filtered (S5).
+    x.predicted.every((p) => !!p && typeof p.kind === "string" && typeof p.value === "string") &&
+    isProvenance(x.provenance) &&
+    TRUST.has(x.trust) &&
+    typeof x.backfilled === "boolean"
   );
 }
+
+const KNOWN_EVENT_TYPES = new Set(["manual-outcome", "revert", "review", "merge"]);
 
 function isEvent(e: unknown): e is SimEvent {
   const x = e as SimEvent;
   if (!x || x.schema !== SCHEMA || typeof x.id !== "string" || !ID_RE.test(x.id) || !x.id.startsWith("e-")) return false;
   switch (x.type) {
     case "manual-outcome":
-      return typeof x.attempt === "string" && Number.isInteger(x.prediction) && OUTCOME_RESULTS.includes(x.result);
+      return (
+        typeof x.attempt === "string" &&
+        Number.isInteger(x.prediction) &&
+        OUTCOME_RESULTS.includes(x.result) &&
+        (x.predicted === undefined || (typeof x.predicted?.kind === "string" && typeof x.predicted?.value === "string"))
+      );
     case "revert":
       return typeof x.attempt === "string";
     case "review":
@@ -61,8 +88,17 @@ function isEvent(e: unknown): e is SimEvent {
   }
 }
 
+/** A well-formed `sim/1` event this reader cannot interpret (newer type / result value). */
+function isUnknownEvent(e: unknown, file: string): boolean {
+  const x = e as { schema?: unknown; id?: unknown; type?: unknown; result?: unknown };
+  if (!x || x.schema !== SCHEMA || typeof x.id !== "string" || !ID_RE.test(x.id) || path.basename(file) !== `${x.id}.json`) return false;
+  if (typeof x.type !== "string") return false;
+  if (!KNOWN_EVENT_TYPES.has(x.type)) return true;
+  return x.type === "manual-outcome" && typeof x.result === "string" && !OUTCOME_RESULTS.includes(x.result as never);
+}
+
 export function readScope(root: string): ScopeData {
-  const out: ScopeData = { root, attempts: [], events: [], malformed: [] };
+  const out: ScopeData = { root, attempts: [], events: [], malformed: [], unknown: [] };
   for (const f of listJson(attemptsDir(root))) {
     const a = readJson<unknown>(f);
     if (isAttempt(a) && path.basename(f) === `${a.id}.json`) out.attempts.push(a);
@@ -71,16 +107,29 @@ export function readScope(root: string): ScopeData {
   for (const f of listJson(eventsDir(root))) {
     const e = readJson<unknown>(f);
     if (isEvent(e) && path.basename(f) === `${e.id}.json`) out.events.push(e);
+    else if (isUnknownEvent(e, f)) out.unknown.push(f);
     else out.malformed.push(f);
   }
-  out.attempts.sort((a, b) => a.id.localeCompare(b.id));
-  out.events.sort((a, b) => a.id.localeCompare(b.id));
+  out.attempts.sort((a, b) => cmp(a.id, b.id));
+  out.events.sort((a, b) => cmp(a.id, b.id));
   return out;
+}
+
+/** Locale-independent string order (ids, ISO dates): identical on every machine. */
+export const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/** `.gitignore` for the store's own temp files (a crash between write and rename leaves one). */
+function ensureStoreGitignore(root: string): void {
+  const f = path.join(root, ".gitignore");
+  if (existsSync(f)) return;
+  mkdirSync(root, { recursive: true });
+  writeFileSync(f, "# SIM atomic-write temp files (a crash can leave one behind)\n.*.tmp-*\n");
 }
 
 export function writeAttempt(root: string, attempt: Attempt): string {
   const file = path.join(attemptsDir(root), `${attempt.id}.json`);
   if (existsSync(file)) throw new Error(`attempt ${attempt.id} already exists`);
+  ensureStoreGitignore(root);
   writeJsonAtomic(file, attempt);
   return file;
 }
@@ -116,10 +165,33 @@ export function resolveProblemId(id: string, edges: ReadonlyMap<string, string>)
   }
 }
 
+const EVENT_FIELDS: Record<string, readonly string[]> = {
+  "manual-outcome": ["type", "attempt", "prediction", "result"],
+  revert: ["type", "attempt"],
+  review: ["type", "attempt", "decision"],
+  merge: ["type", "from", "into"],
+};
+
+/**
+ * Write one event. The body is built from a per-type whitelist and the system
+ * fields (`schema`, `id`, `at`) are set LAST, so a caller can never choose an id,
+ * a time or extra keys. A manual outcome also stores the prediction it judges.
+ */
 export function writeEvent(root: string, input: SimEventInput, existing?: ScopeData): SimEvent {
-  const event = { schema: SCHEMA, id: newEventId(), at: new Date().toISOString(), ...input } as SimEvent;
-  if (!isEvent(event)) throw new Error(`invalid ${input.type} event`);
+  const raw = (input ?? {}) as unknown as Record<string, unknown>;
+  const allowed = EVENT_FIELDS[String(raw.type)];
+  if (!allowed) throw new Error(`unknown event type ${String(raw.type)}`);
+  const extra = Object.keys(raw).filter((k) => !allowed.includes(k));
+  if (extra.length) throw new Error(`unknown field(s) for ${String(raw.type)}: ${extra.join(", ")}`);
   const data = existing ?? readScope(root);
+  const body: Record<string, unknown> = Object.fromEntries(allowed.map((k) => [k, raw[k]]));
+  if (raw.type === "manual-outcome") {
+    const a = data.attempts.find((x) => x.id === raw.attempt);
+    const pred = a && typeof raw.prediction === "number" ? a.predicted[raw.prediction] : undefined;
+    if (pred) body.predicted = { kind: pred.kind, value: pred.value };
+  }
+  const event = { ...body, schema: SCHEMA, id: newEventId(), at: new Date().toISOString() } as unknown as SimEvent;
+  if (!isEvent(event)) throw new Error(`invalid ${String(raw.type)} event`);
   if (event.type === "merge") {
     if (event.from === event.into) throw new Error("cannot merge a problem into itself");
     const edges = mergeEdges(data.events);
@@ -139,6 +211,9 @@ export function writeEvent(root: string, input: SimEventInput, existing?: ScopeD
     if (!a || event.prediction < 0 || event.prediction >= a.predicted.length)
       throw new Error(`attempt ${event.attempt} has no prediction ${event.prediction}`);
   }
-  writeJsonAtomic(path.join(eventsDir(root), `${event.id}.json`), event);
+  const file = path.join(eventsDir(root), `${event.id}.json`);
+  if (existsSync(file)) throw new Error(`event ${event.id} already exists`);
+  ensureStoreGitignore(root);
+  writeJsonAtomic(file, event);
   return event;
 }

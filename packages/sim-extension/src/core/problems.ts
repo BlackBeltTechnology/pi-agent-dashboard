@@ -4,9 +4,9 @@
  */
 import path from "node:path";
 import { listJson, readJson } from "./fsutil.js";
-import { type ScreenContext, screenFields } from "./screen.js";
-import { mergeEdges, resolveProblemId, type ScopeData } from "./store.js";
-import type { Attempt, AutoOutcome, OutcomeFile, OutcomeResult } from "./types.js";
+import { FIELD_CAPS, type ScreenContext, screenFields } from "./screen.js";
+import { cmp, mergeEdges, resolveProblemId, type ScopeData } from "./store.js";
+import { type Attempt, type AutoOutcome, type OutcomeFile, type OutcomeResult, PREDICTION_KINDS } from "./types.js";
 
 export interface EffectiveOutcome {
   result: OutcomeResult | "pending";
@@ -56,7 +56,19 @@ export function listOutcomeFiles(dir: string): string[] {
   return listJson(dir);
 }
 
+/** Field caps (checked BEFORE any regex — keeps the read-time screen linear). */
+export function capsViolation(a: Pick<Attempt, "problemName" | "problemDescription" | "what" | "rationale" | "files" | "predicted">): string | null {
+  if (a.problemName.length > FIELD_CAPS.name) return "problem name too long";
+  for (const [k, v] of [["problemDescription", a.problemDescription], ["what", a.what], ["rationale", a.rationale]] as const)
+    if (v !== undefined && v.length > FIELD_CAPS.text) return `${k} too long`;
+  if (a.files.length > FIELD_CAPS.files || a.files.some((f) => f.length > FIELD_CAPS.file)) return "files too long";
+  if (a.predicted.length > FIELD_CAPS.predictions || a.predicted.some((p) => p.value.length > FIELD_CAPS.prediction)) return "predictions too long";
+  return null;
+}
+
 export function screenAttempt(a: Attempt, ctx: ScreenContext): { ok: true } | { ok: false; reason: string } {
+  const cap = capsViolation(a);
+  if (cap) return { ok: false, reason: cap };
   return screenFields(
     [
       ["problemName", a.problemName],
@@ -65,6 +77,10 @@ export function screenAttempt(a: Attempt, ctx: ScreenContext): { ok: true } | { 
       ["rationale", a.rationale],
       ...a.files.map((f, i): [string, string] => [`files[${i}]`, f]),
       ...a.predicted.map((p, i): [string, string] => [`predicted[${i}]`, p.value]),
+      // Rendered into the steer → screened like the content fields.
+      ["provenance.model", a.provenance.model],
+      ["provenance.provider", a.provenance.provider],
+      ["provenance.projectName", a.provenance.projectName],
     ],
     ctx,
   );
@@ -89,10 +105,14 @@ export function deriveProblems(data: ScopeData, opts: { screen: ScreenContext; o
   const reverted = new Set<string>();
   const reviewed = new Set<string>();
   const manual = new Map<string, { result: OutcomeResult; at: string; event: string }>();
+  const byId = new Map(data.attempts.map((a) => [a.id, a]));
   for (const e of data.events) {
     if (e.type === "revert") reverted.add(e.attempt);
     else if (e.type === "review") reviewed.add(e.attempt);
     else if (e.type === "manual-outcome") {
+      // An event naming a different prediction than the attempt holds at that index is ignored (S5).
+      const target = byId.get(e.attempt)?.predicted[e.prediction];
+      if (e.predicted && (!target || target.kind !== e.predicted.kind || target.value !== e.predicted.value)) continue;
       const k = `${e.attempt}#${e.prediction}`;
       const cur = manual.get(k);
       if (!cur || e.id > cur.event) manual.set(k, { result: e.result, at: e.at, event: e.id });
@@ -102,6 +122,7 @@ export function deriveProblems(data: ScopeData, opts: { screen: ScreenContext; o
   for (const a of data.attempts) {
     const auto = opts.outcomes?.(a.id);
     const outcomes: EffectiveOutcome[] = a.predicted.map((p, i) => {
+      if (!PREDICTION_KINDS.includes(p.kind)) return { result: "pending", source: "none" };
       const m = manual.get(`${a.id}#${i}`);
       const au = auto?.predictions?.[i];
       if (m) return { result: m.result, source: "manual", manual: m, ...(au ? { auto: au } : {}) };
@@ -131,7 +152,7 @@ export function deriveProblems(data: ScopeData, opts: { screen: ScreenContext; o
   }
   const problems: ProblemView[] = [];
   for (const [id, attempts] of groups) {
-    attempts.sort((x, y) => x.attempt.at.localeCompare(y.attempt.at) || x.attempt.id.localeCompare(y.attempt.id));
+    attempts.sort((x, y) => cmp(x.attempt.at, y.attempt.at) || cmp(x.attempt.id, y.attempt.id));
     const deliverable = attempts.filter((a) => a.deliverable);
     const header = deliverable.find((a) => a.attempt.problemId === id) ?? deliverable[0];
     problems.push({
@@ -144,6 +165,6 @@ export function deriveProblems(data: ScopeData, opts: { screen: ScreenContext; o
       hitRate: hitRate(attempts),
     });
   }
-  problems.sort((a, b) => b.latestAt.localeCompare(a.latestAt) || a.id.localeCompare(b.id));
+  problems.sort((a, b) => cmp(b.latestAt, a.latestAt) || cmp(a.id, b.id));
   return problems;
 }

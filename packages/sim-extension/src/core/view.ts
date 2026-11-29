@@ -28,8 +28,13 @@ export function renderList(scopeLabel: string, problems: readonly ProblemView[])
 export function renderView(
   scopeLabel: string,
   problems: readonly ProblemView[],
-  opts: { id?: string; query?: string },
+  opts: { id?: string; query?: string; unreadable?: number },
 ): string {
+  const body = renderViewBody(scopeLabel, problems, opts);
+  return opts.unreadable ? `${body}\n(${opts.unreadable} unreadable record file${opts.unreadable === 1 ? "" : "s"} skipped)` : body;
+}
+
+function renderViewBody(scopeLabel: string, problems: readonly ProblemView[], opts: { id?: string; query?: string }): string {
   if (opts.id) {
     const p = problems.find((x) => x.id === opts.id || x.attempts.some((a) => a.attempt.id === opts.id || a.attempt.problemId === opts.id));
     if (!p) return `${scopeLabel}: no problem or attempt ${opts.id}.`;

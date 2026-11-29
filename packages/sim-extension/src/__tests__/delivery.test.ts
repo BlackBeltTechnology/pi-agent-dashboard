@@ -58,9 +58,14 @@ describe("F9 delivery content and budget", () => {
     expect(tight.oneLine).toEqual([others[2].id]);
   });
 
+  // Records cap `what` at 4,000 chars, so big problems are many attempts.
+  const many = (name: string, n: number, bytes: number, day0: number) =>
+    Array.from({ length: n }, (_, i) => attempt(name, [EDITED], bytes, `2025-11-${String(day0 + i).padStart(2, "0")}T00:00:00Z`));
+
   it("a tier-1 problem of 20 KB (< 24 KB cap) is full and first", () => {
-    const t1 = problem("tier one", [attempt("tier one", [EDITED], 20 * KB, "2025-12-01T00:00:00Z")]);
+    const t1 = problem("tier one", many("tier one", 6, 3300, 1));
     const d = buildDelivery({ scopeLabel: "s", problems: [...others, t1], budget: 12 * KB, editedKey: EDITED });
+    expect(Buffer.byteLength(renderProblemFull(t1))).toBeGreaterThan(19 * KB);
     expect(d.tier1).toEqual([t1.id]);
     expect(d.full[0]).toBe(t1.id);
     expect(d.text.indexOf("## tier one")).toBeLessThan(d.text.indexOf("one (p-"));
@@ -69,15 +74,15 @@ describe("F9 delivery content and budget", () => {
   });
 
   it("a tier-1 problem of 25 KB (> cap) shows latest attempts full, older summarised", () => {
-    const old = attempt("big", [EDITED], 12 * KB, "2025-11-01T00:00:00Z");
-    const mid = attempt("big", [EDITED], 6 * KB, "2025-11-02T00:00:00Z");
-    const latest = attempt("big", [EDITED], 7 * KB, "2025-11-03T00:00:00Z");
-    const big = problem("big", [old, mid, latest]);
+    const atts = many("big", 8, 3300, 1);
+    const big = problem("big", atts);
+    expect(Buffer.byteLength(renderProblemFull(big))).toBeGreaterThan(25 * KB);
     const d = buildDelivery({ scopeLabel: "s", problems: [big], budget: 12 * KB, editedKey: EDITED });
-    expect(d.text).toContain("w".repeat(7 * KB));
-    expect(d.text).toContain("w".repeat(6 * KB));
-    expect(d.text).not.toContain("w".repeat(12 * KB));
-    expect(d.text).toContain(`${old.attempt.id} pending`);
+    const latest = atts[atts.length - 1];
+    const oldest = atts[0];
+    expect(d.text).toContain(`${latest.attempt.id} [faux-1 · p] pending`);
+    expect(d.text).toContain(`${oldest.attempt.id} pending (pending):`);
+    expect(d.text).not.toContain(`${oldest.attempt.id} [faux-1 · p]`);
     expect(Buffer.byteLength(d.text)).toBeLessThan(26 * KB);
   });
 

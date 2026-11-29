@@ -51,7 +51,8 @@ export class SimObserver {
     const t0 = Date.now();
     const worker = new Worker(this.opts.workerUrl ?? defaultWorkerUrl(), {
       execArgv: [],
-      workerData: { agentDir: this.opts.agentDir, windowN: this.opts.windowN(), redo, env: { ...process.env } },
+      // The worker inherits process.env; only the fields the run needs are passed.
+      workerData: { agentDir: this.opts.agentDir, windowN: this.opts.windowN(), redo },
     });
     this.worker = worker;
     this.status = { running: true, lastRun: this.status.lastRun };

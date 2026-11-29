@@ -72,7 +72,7 @@ export async function main(argv: string[], out: (s: string) => void = (s) => pro
       for (const s of scopes) {
         if (s === "project" && !g) throw new SimError("project scope: not inside a git repository");
         const l = loadScope(s, { agentDir: agent, toplevel: g?.toplevel, homeDir: homedir() });
-        out(renderView(l.label, l.problems, { id: rest[0], query: one(p, "query") }));
+        out(renderView(l.label, l.problems, { id: rest[0], query: one(p, "query"), unreadable: l.data.malformed.length }));
       }
       return 0;
     }

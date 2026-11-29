@@ -164,6 +164,11 @@ export function SimPageView(p: SimPageViewProps): React.ReactElement {
           </ul>
         </div>
       )}
+      {!!p.data?.unreadable && (
+        <p className="px-4 py-1 text-[11px] text-[var(--severity-warning-fg)]" data-testid="sim-unreadable">
+          {t("unreadable", { n: p.data.unreadable }, `${p.data.unreadable} record files could not be read and are skipped`)}
+        </p>
+      )}
       {obs?.lastRun && (
         <p className="mt-auto px-4 py-2 text-[11px] text-[var(--text-muted)] border-t border-[var(--border-subtle)]" data-testid="sim-observer-last">
           {obs.lastRun.error

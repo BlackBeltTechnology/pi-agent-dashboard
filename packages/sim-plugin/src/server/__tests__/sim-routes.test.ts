@@ -115,6 +115,37 @@ describe("X12 + link / dismiss", () => {
   });
 });
 
+describe("audit fixes", () => {
+  it("content-screened attempts are redacted for clients; web-derived stay readable for review", async () => {
+    const w = world();
+    const web = w.rec("Web", { what: "web fix" }).attempt;
+    const ok = w.rec("Secret").attempt;
+    const file = path.join(w.r, ".pi/sim/attempts", `${ok.id}.json`);
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), rationale: "token sk-abcdefgh1234 here" }));
+    const wf = path.join(w.r, ".pi/sim/attempts", `${web.id}.json`);
+    writeFileSync(wf, JSON.stringify({ ...JSON.parse(readFileSync(wf, "utf8")), trust: "web-derived" }));
+    const secret = (await w.app.inject({ method: "GET", url: `/api/sim/problems/${ok.problemId}?${w.q()}` })).json().problem.timeline[0];
+    expect(secret.rationale).toBe("[withheld]");
+    expect(JSON.stringify(secret)).not.toContain("sk-abcdefgh1234");
+    expect(secret.withheldReason).toMatch(/secret/);
+    const webA = (await w.app.inject({ method: "GET", url: `/api/sim/problems/${web.problemId}?${w.q()}` })).json().problem.timeline[0];
+    expect(webA.what).toBe("web fix");
+  });
+
+  it("global config clamps budget / window / list sizes", async () => {
+    const w = world();
+    await w.app.inject({ method: "PUT", url: "/api/sim/config?scope=global", payload: { deliveryBudget: 10_000_000, windowN: 5000, autoObserve: false } });
+    expect(JSON.parse(readFileSync(path.join(w.agent, "sim/config.json"), "utf8"))).toEqual({ autoObserve: false });
+  });
+
+  it("an event body cannot choose its id or add keys", async () => {
+    const w = world();
+    const a = w.rec("A").attempt;
+    const res = await w.app.inject({ method: "POST", url: `/api/sim/events?${w.q()}`, payload: { type: "revert", attempt: a.id, id: "e-zzzzzzzzzz" } });
+    expect(res.statusCode).toBe(400);
+  });
+});
+
 describe("events", () => {
   it("manual outcome, revert, approve and merge go through the core validations", async () => {
     const w = world();

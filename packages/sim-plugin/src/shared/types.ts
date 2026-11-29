@@ -72,6 +72,8 @@ export interface SimProblemsResponse {
   /** Attempts withheld from delivery (content screen / unreviewed web-derived). */
   withheldQueue: Array<{ attempt: string; problemId: string; at: string; reason: string; trust: string }>;
   summary: { problems: number; pending: number; unlinked: number };
+  /** Record files this server could not read (malformed / hand-broken). */
+  unreadable?: number;
   observer: SimObserverStatus;
 }
 

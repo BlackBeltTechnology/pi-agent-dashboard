@@ -16,7 +16,7 @@ parentPort.on("message", (m) => {
 
 let core;
 try {
-  if (typeof nodeModule.registerHooks === "function" && !process.env.PI_SIM_WORKER_NO_HOOKS) {
+  if (typeof nodeModule.registerHooks === "function") {
     const { resolveSync, loadSync } = await import("@blackbelt-technology/pi-dashboard-shared/platform/native-ts-hooks.mjs");
     nodeModule.registerHooks({ resolve: resolveSync, load: loadSync });
   }
