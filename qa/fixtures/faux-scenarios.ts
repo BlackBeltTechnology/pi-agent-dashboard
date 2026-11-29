@@ -166,6 +166,51 @@ export const SLOW_TOOL_FINAL = "slow-tool final answer";
  * The factory step for `ask-select-roundtrip` reads the toolResult the dashboard
  * posts back after the user submits, so the follow-up text reflects the choice.
  */
+/**
+ * Tool names the provider was offered for this request. pi >= 1.6 declares
+ * tools through `system` messages carrying `toolsAdded` / `toolsRemoved`, so
+ * the set is folded over the whole context. See change:
+ * add-self-improvement-memory (test-plan #F10, #F12).
+ */
+export function offeredToolNames(context: FauxContext): string[] {
+  const names = new Set<string>();
+  for (const message of context.messages as Array<{
+    role: string;
+    toolsAdded?: Array<{ name?: string } | string>;
+    toolsRemoved?: Array<{ name?: string } | string>;
+  }>) {
+    if (message.role !== "system") continue;
+    for (const tool of message.toolsAdded ?? []) names.add(typeof tool === "string" ? tool : String(tool.name));
+    for (const tool of message.toolsRemoved ?? []) names.delete(typeof tool === "string" ? tool : String(tool.name));
+  }
+  return [...names].sort();
+}
+
+/** Marker prefix: `SIM_TOOLS[<comma-separated offered tools>]`. */
+export const SIM_TOOLS_MARKER = "SIM_TOOLS";
+
+/** Harness file the SIM scenarios edit (relative to the session cwd). */
+export const SIM_HARNESS_PATH = ".pi/skills/x/SKILL.md";
+
+function simEditStep(extra: MiniToolCall[]) {
+  return (context: FauxContext) =>
+    fauxAssistantMessage(
+      [
+        fauxText(`${SIM_TOOLS_MARKER}[${offeredToolNames(context).join(",")}]`),
+        fauxToolCall("edit", {
+          path: SIM_HARNESS_PATH,
+          edits: [{ oldText: "hello", newText: `hello ${Date.now()}` }],
+        }),
+        ...extra,
+      ],
+      { stopReason: "toolUse" },
+    );
+}
+
+function simToolsText(context: FauxContext) {
+  return fauxAssistantMessage([fauxText(`${SIM_TOOLS_MARKER}[${offeredToolNames(context).join(",")}] sim done`)]);
+}
+
 function lastToolResultText(context: FauxContext): string {
   for (let index = context.messages.length - 1; index >= 0; index--) {
     const message = context.messages[index];
@@ -2870,6 +2915,20 @@ export const SCENARIOS: Record<string, Scenario> = {
       ]),
     ],
     expect: { toolName: "e2e_custom_entry" },
+  },
+
+  // ── Self-improvement memory (change: add-self-improvement-memory) ──────
+  // Edit a harness file, then report the tools offered on the next request.
+  // The file must contain "hello". Test-plan #F10, #F12.
+  "sim-harness-edit": {
+    script: [simEditStep([]), simToolsText],
+    expect: { text: "sim done" },
+  },
+  // Harness edit plus a slow `bash` in the same assistant message, so an abort
+  // lands while the SIM steer is still queued. Test-plan #F11.
+  "sim-harness-edit-slow": {
+    script: [simEditStep([fauxToolCall("bash", { command: "sleep 5" })]), simToolsText],
+    expect: { text: "sim done" },
   },
 
   /** Footer-segment decorator with an MDI icon key (test-plan #F2). */

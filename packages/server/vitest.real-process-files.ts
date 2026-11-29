@@ -44,6 +44,9 @@ export const REAL_PROCESS_TESTS: readonly string[] = [
   "src/__tests__/cli-version.test.ts",
   // full-server — real `pi` subprocess + bridge extension + live /ws gateway.
   "src/__tests__/faux-session.integration.test.ts",
+  // full-server — real `pi --mode rpc` + faux + sim extension; asserts JSONL order and offered tools.
+  // See change: add-self-improvement-memory (test-plan F10–F12).
+  "src/__tests__/sim-session.integration.test.ts",
   // full-server — spawns a server child on process.execPath, observes the socket bind.
   "src/__tests__/gateway-socket-bind.test.ts",
   // full-server — real child as pi's pid so shutdown awaits its exit while the bridge unregister races in.

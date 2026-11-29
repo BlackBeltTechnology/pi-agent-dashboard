@@ -1,6 +1,6 @@
 # self-improvement-memory-adaptation — Research
 
-Research artifact. Question: adapt SIM (Self-Improvement Memory, arXiv 2611.18856, Yu et al., Google Cloud AI / Penn State, Nov 2026) to pi-dashboard at global + project level. Verdict: YES as separate pi extension + dashboard plugin first (`packages/sim-extension`, `packages/sim-plugin`); fold into unified context-manager later. This doc = research snapshot only. Follow-up change exists: `openspec/changes/add-self-improvement-memory`; its `design.md` is authoritative for the shipped shape. Where doc and design.md disagree, design.md wins.
+Research artifact. Question: adapt SIM (Self-Improvement Memory, arXiv 2611.18856, Yu et al., Google Cloud AI / Penn State, Nov 2026) to pi-dashboard at global + project level. Verdict: YES as separate pi extension + dashboard plugin first (`packages/sim-extension`, `packages/sim-plugin`); fold into unified context-manager later. This doc = research snapshot only. Follow-up change implemented + archived: `openspec/changes/archive/2026-11-29-add-self-improvement-memory`, shipped as `packages/sim-extension` + `packages/sim-plugin`; its `design.md` is authoritative for the shipped shape. Where doc and design.md disagree, design.md wins.
 
 ## What SIM is (facts from paper)
 
@@ -57,7 +57,7 @@ graph TD
 
 ## Proposed shape (v1)
 
-First sketch superseded. Authoritative shape: `openspec/changes/add-self-improvement-memory/design.md` (D1–D9). Deltas vs first sketch:
+First sketch superseded. Authoritative shape: `openspec/changes/archive/2026-11-29-add-self-improvement-memory/design.md` (D1–D9). Deltas vs first sketch:
 
 - One model-facing tool `sim` (actions `record`, `view`), not three. Registered `defaultActive:false`; activated on first harness edit via `pi.setActiveTools`. No `observe` action — agent never writes outcomes.
 - Delivery = `sendMessage` steer `customType:"sim-context"`, `triggerTurn:true`, once per scope root per compaction epoch. State derived from transcript (`buildContextEntries`/`getBranch`); no state file.

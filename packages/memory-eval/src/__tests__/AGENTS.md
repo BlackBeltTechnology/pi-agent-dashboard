@@ -19,5 +19,6 @@ Files in this directory. One row per file. All L1, synthetic data only. See chan
 | `report.test.ts` | Wilson interval, denominators, union intersection, negatives, compare gates, McNemar, no-text-leak markers, sanity band, gold/blackhole, kb separation (E26, E37–E44, E46, E49). |
 | `retrievers-perf.test.ts` | BM25 variant on 45k messages incl. the widening path, each < 500 ms (P1). |
 | `retrievers.test.ts` | As-of, slot-taking, same-day memory, own-session, external module load/validation/timeout/schema (E18–E22, E25, X9–X11). |
+| `scrub-fingerprint.test.ts` | Pins `scrubRulesFingerprint()` sha1 + rule order across the move of the regexes into shared `secret-patterns.ts`. See change: add-self-improvement-memory. |
 | `snapshot.test.ts` | Racing writer, corrupt copy, absent source, live-WAL sources byte-identical (X5–X8). |
 | `workdir.test.ts` | Work dir 0700 / files 0600, nothing written outside (E47). |

@@ -169,7 +169,29 @@ workspace version (all workspaces are bumped together by `release-cut`).
     Every problem is listed once, under its resolved id; merged-away ids are
     not listed.
 - Writes: temp file + rename; files are never modified or deleted by the
-  system.
+  system. Each store root carries a `.gitignore` for `.*.tmp-*` (a crash
+  between write and rename leaves one).
+- **Format compatibility (`sim/1`, from the task 3.7 review):** additive
+  fields, new event types, new prediction kinds and new outcome results do NOT
+  bump `schema`; a reader ignores what it does not understand — unknown event
+  types / results go to a separate `unknown` bucket (not `malformed`), an
+  attempt with an unknown prediction kind is kept and that prediction stays
+  `pending`. Readers never filter or reorder `predicted[]`: manual-outcome
+  events address a prediction by index and also store the judged
+  `{kind, value}`; a mismatch makes the event ignored. A `schema` bump is
+  reserved for breaking changes; older readers skip such records. The stored
+  `problemId` is authoritative and is never recomputed from `problemName`.
+  `provenance.projectName` = the repository (common dir's parent), not the
+  worktree directory; `headSha` is the base commit at record time (or at the
+  edit, for a linked draft). Problem names are NFC-normalised before hashing.
+- **Read hardening (task 9.1 audit):** records are validated on read
+  (provenance values ≤ 128-char strings, `trust` enum, boolean `backfilled`);
+  field caps (name 200, text 4,000, 50 files × 512, 20 predictions × 1,000)
+  are checked before any regex — over-cap records are refused at write and
+  withheld at read; the secret screen is linear (bounded identifier/value
+  scan, no nested quantifiers); harness globs are capped (≤ 256 chars, ≤ 2 `*`
+  per segment); event bodies are built from a per-type whitelist with system
+  `id`/`at`. Content-screened attempts are redacted in plugin responses.
 - Problem header (name, description) comes from the earliest deliverable
   (D8) attempt whose own `problemId` equals the resolved id; if none, the
   earliest deliverable attempt of the union. A problem with no deliverable
@@ -273,6 +295,19 @@ workspace version (all workspaces are bumped together by `release-cut`).
   budget; it is rare (harness edits only), which is the accepted trade-off.
 - A harness edit with no covering `record` yet appends a one-line nudge to
   call `sim record`.
+- **Runtime probes (pi 1.6.0, tasks 1.2, 1.3, 1.5):**
+  - Steer from `tool_result` → JSONL order `toolResult`, `system`,
+    `custom_message`, `assistant`. Absent from the branch at the first
+    `turn_end`, present at `agent_end`. Confirms the `agent_end` reconcile.
+  - Abort while a sibling `bash` of the same assistant message runs:
+    `agent_end` fires; the queued steer was still persisted (followed by an
+    empty aborted assistant message). The reconcile treats both outcomes
+    (persisted / discarded) correctly, so nothing depends on which happens.
+  - `/reload` (`ctx.reload()` from a command): `session_start` reason
+    `reload`; `getBranch()` holds the `appendEntry` custom entry; pi also
+    keeps the active tool set across reload (`sim` stays active).
+  - `session_tree` cannot be driven over RPC (no `/tree` command); relied on
+    from pi docs (`extensions.md:400`) and covered by the fake-pi test F7.
 
 ### D5: The `sim` tool — inactive until a harness edit
 
@@ -299,6 +334,12 @@ workspace version (all workspaces are bumped together by `release-cut`).
   - `view {scope?, id? | query?}` → read-only. Withheld attempts (D8) appear
     as placeholders (id, date, reason) without their content.
 - No outcome-writing action.
+- **Runtime probe (pi 1.6.0, task 1.4):** pi ≥ 1.6 declares tools to the
+  provider through `system` messages with `toolsAdded` / `toolsRemoved`, not
+  a request `tools` field. A `defaultActive:false` tool without
+  `promptSnippet` is absent from request 1 and from the system text; after
+  `setActiveTools` in `tool_result` it is added in the next request's
+  `system` message. Faux scenarios fold these (`offeredToolNames`).
 - `sim` is a fifth model-facing tool next to D6's four; on migration it
   becomes a `lesson` action or a hidden alias. Accepted trade-off.
 
@@ -511,3 +552,15 @@ change with a conversion script.
 
 - `errorClass` stability across pi versions — measured in task 5.6; affects
   only how useful signature predictions are, not the format.
+  **Measured (task 6.13, local corpus, 1,526 of 6,106 sessions sampled,
+  2026-03…11, 781 MB in 5.5 s):** 743 distinct signatures, 107 seen in ≥ 2
+  months. The frequent ones are stable across the whole span
+  (`err:bash:no-output` 9/9 months, `err:read:enoent` 8/9,
+  `err:edit:could-not-find-the-exact` 7/9). Rewording splits a class where
+  the first line carries data (`err:edit:could-not-find-edits-0-i` vs
+  `…-1-i`), and first-line slugs of hook output form short-lived classes
+  (`err:bash:mktemp` 1/9). Empty classes (`err:bash:`) occur and cannot be
+  predicted (the signature grammar needs a non-empty class). Conclusion:
+  usable for frequent, keyword-classed failures; the record-time frequency
+  warning steers the rest to oracle predictions. Read throughput (~140 MB/s)
+  puts a full local run well inside the P1 budget.
