@@ -473,7 +473,8 @@
     "fix-kb-parent-link-and-section-miss": "queue",
     "fix-discovery-resurrects-archived": "queue",
     "card-sections-global-pointer": "queue",
-    "fix-automation-run-store-eventloop-block": "queue"
+    "fix-automation-run-store-eventloop-block": "queue",
+    "add-self-improvement-memory": "queue"
   },
   "changeOrder": {
     "__ungrouped__": [
@@ -487,7 +488,8 @@
       "settle-server-credential-writes-on-exit"
     ],
     "queue": [
-      "fix-automation-run-store-eventloop-block"
+      "fix-automation-run-store-eventloop-block",
+      "add-self-improvement-memory"
     ],
     "ui": [
       "add-google-docs-pane",
