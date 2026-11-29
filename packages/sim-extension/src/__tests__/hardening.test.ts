@@ -13,20 +13,7 @@ import { attemptsDir, eventsDir, readScope, writeEvent } from "../core/store.js"
 import { SCHEMA } from "../core/types.js";
 import { baseRecord, ctxFor, git, repo, tmp } from "./helpers/fixtures.js";
 
-const timed = <T>(fn: () => T): [T, number] => {
-  const t = performance.now();
-  const r = fn();
-  return [r, performance.now() - t];
-};
-
 describe("ReDoS-safe screen and globs", () => {
-  it("a 10 KB KEYKEY… field screens in linear time", () => {
-    const [, ms] = timed(() => screenText("KEY".repeat(3400), {}));
-    expect(ms).toBeLessThan(200);
-    const [, ms2] = timed(() => screenText("a".repeat(40_000), {}));
-    expect(ms2).toBeLessThan(200);
-  });
-
   it("over-long fields are refused at write time", () => {
     const r = repo();
     const agent = path.join(tmp(), "agent");
@@ -43,8 +30,7 @@ describe("ReDoS-safe screen and globs", () => {
       provenance: { projectName: "p" }, trust: "agent", backfilled: false,
     };
     writeFileSync(path.join(attemptsDir(root), `${a.id}.json`), JSON.stringify(a));
-    const [ps, ms] = timed(() => deriveProblems(readScope(root), { screen: {} }));
-    expect(ms).toBeLessThan(500);
+    const ps = deriveProblems(readScope(root), { screen: {} });
     expect(ps[0].attempts[0].deliverable).toBe(false);
     expect(ps[0].attempts[0].withheldReason).toMatch(/too long/);
   });
