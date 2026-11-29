@@ -273,6 +273,19 @@ workspace version (all workspaces are bumped together by `release-cut`).
   budget; it is rare (harness edits only), which is the accepted trade-off.
 - A harness edit with no covering `record` yet appends a one-line nudge to
   call `sim record`.
+- **Runtime probes (pi 1.6.0, tasks 1.2, 1.3, 1.5):**
+  - Steer from `tool_result` → JSONL order `toolResult`, `system`,
+    `custom_message`, `assistant`. Absent from the branch at the first
+    `turn_end`, present at `agent_end`. Confirms the `agent_end` reconcile.
+  - Abort while a sibling `bash` of the same assistant message runs:
+    `agent_end` fires; the queued steer was still persisted (followed by an
+    empty aborted assistant message). The reconcile treats both outcomes
+    (persisted / discarded) correctly, so nothing depends on which happens.
+  - `/reload` (`ctx.reload()` from a command): `session_start` reason
+    `reload`; `getBranch()` holds the `appendEntry` custom entry; pi also
+    keeps the active tool set across reload (`sim` stays active).
+  - `session_tree` cannot be driven over RPC (no `/tree` command); relied on
+    from pi docs (`extensions.md:400`) and covered by the fake-pi test F7.
 
 ### D5: The `sim` tool — inactive until a harness edit
 
@@ -299,6 +312,12 @@ workspace version (all workspaces are bumped together by `release-cut`).
   - `view {scope?, id? | query?}` → read-only. Withheld attempts (D8) appear
     as placeholders (id, date, reason) without their content.
 - No outcome-writing action.
+- **Runtime probe (pi 1.6.0, task 1.4):** pi ≥ 1.6 declares tools to the
+  provider through `system` messages with `toolsAdded` / `toolsRemoved`, not
+  a request `tools` field. A `defaultActive:false` tool without
+  `promptSnippet` is absent from request 1 and from the system text; after
+  `setActiveTools` in `tool_result` it is added in the next request's
+  `system` message. Faux scenarios fold these (`offeredToolNames`).
 - `sim` is a fifth model-facing tool next to D6's four; on migration it
   becomes a `lesson` action or a hidden alias. Accepted trade-off.
 

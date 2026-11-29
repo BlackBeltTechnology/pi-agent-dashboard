@@ -34,7 +34,13 @@ function slug(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48);
 }
 
-function errorClass(text: string): string {
+/**
+ * Coarse error class of a tool-result text (`enoent`, `not-found`, first-line
+ * slug). Exported for sim-extension failure signatures `err:<tool>:<class>`;
+ * changing it changes every recorded signature. See change:
+ * add-self-improvement-memory.
+ */
+export function errorClass(text: string): string {
   const m = text.match(/\b(ENOENT|EACCES|cannot find module|not found|undefined|type ?error|syntax ?error|permission denied|timeout)\b/i);
   if (m) return slug(m[1]);
   return slug(text.split(/[:\n]/)[0] ?? text).slice(0, 24);
