@@ -4,10 +4,10 @@ import {
 } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { __resetSessionReducersForTests } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
 import { afterEach, describe, expect, it } from "vitest";
-import { type AgentFinalizerState, disableSubagentsPlugin, registerSubagentsReducerSlice, toolRowFinalizers } from "../../test-support/subagents-reducer-slice.js";
+import { type AgentFinalizerState, disableSubagentsPlugin, registerSubagentsReducerSlice, subagentsOf, toolRowFinalizers } from "../../test-support/subagents-reducer-slice.js";
 import {
   createInitialState, finalizeBackfillSegment, reduceEvent, type SessionState,
-  SUBAGENT_STOPPED_SENTINEL_BODY, seedRunningToolCall,
+  seedRunningToolCall, TOOL_STOPPED_SENTINEL_BODY,
 } from "../chat/event-reducer.js";
 import { assertLifecycle, lifecycle } from "./fixtures/tool-map-generated.js";
 import { burst, end, event, historical, observe, random, retain, row, start, text, tick } from "./fixtures/tool-map-ownership.js";
@@ -223,7 +223,7 @@ function assertAgentCompletion(fixture: ReturnType<typeof createAgentSeed>) {
     state = reduceEvent(state, event("subagent_completed", { id: agentId, result: payload }), { isLive });
     expect(state.toolCalls.get(id)?.status, context).toBe("complete");
     expect(row(state, id)?.result, context).toBe(payload);
-    expect(state.subagents.get(agentId)?.status, context).toBe("completed");
+    expect(subagentsOf(state).get(agentId)?.status, context).toBe("completed");
     if (variant === 0) {
       expect(state.toolCalls.get(id)?.nested?.[0].status, context).toBe("unfinished");
       expect(initial.toolCalls.get(id)?.nested?.[0].status, context).toBe("running");
@@ -374,11 +374,12 @@ describe("copy-tool-state-on-write fixed ownership contracts", () => {
     for (const decline of [false, true]) {
       disableSubagentsPlugin();
       if (decline) registerToolRowFinalizer("decline", { toolName: "Agent", onSessionEvent: () => undefined });
-      const running = reduceEvent(createInitialState(), start("agent", "Agent"));
+      // The generic fallback settles only rows carrying progress details (a tick).
+      const running = reduceEvent(reduceEvent(createInitialState(), start("agent", "Agent")), tick("agent", "ag-x"));
       const check = retain(running);
       const settled = reduceEvent(running, event("agent_settled"));
       expect(settled.status).toBe("idle");
-      expect(row(settled, "agent")).toMatchObject({ toolStatus: "complete", result: SUBAGENT_STOPPED_SENTINEL_BODY });
+      expect(row(settled, "agent")).toMatchObject({ toolStatus: "complete", result: TOOL_STOPPED_SENTINEL_BODY });
       expect(settled.toolCalls.get("agent")?.status).toBe("running");
       const done = reduceEvent(running, end("agent", "real", "Agent"));
       const keepDone = retain(done);
@@ -408,7 +409,7 @@ describe("copy-tool-state-on-write fixed ownership contracts", () => {
     expect(captured.nested[0].toolCalls.get("tc")?.status).toBe("running");
     expect(result.toolCalls.get("tc")?.status).toBe("complete");
     expect(row(result, "tc")?.result).toBe("R");
-    expect(result.subagents.get("ag-1")).toMatchObject({ status: "completed", result: "R" });
+    expect(subagentsOf(result).get("ag-1")).toMatchObject({ status: "completed", result: "R" });
     reduceEvent(result, end("tc", "later", "Agent"));
     check(); captured.check();
   });
@@ -437,7 +438,7 @@ describe("copy-tool-state-on-write fixed ownership contracts", () => {
     for (const isLive of [false, true]) {
       const state = burst().reduce((s, e) => reduceEvent(s, e, { isLive }), createInitialState());
       expect(state.toolCalls.get("tc-agent")?.status).toBe("complete");
-      expect(state.subagents.get("ag-fold")).toMatchObject({ status: "completed", result: "R" });
+      expect(subagentsOf(state).get("ag-fold")).toMatchObject({ status: "completed", result: "R" });
       expect(state).toMatchSnapshot(`isLive=${isLive}`);
     }
   });
