@@ -36,7 +36,8 @@
   ],
   "exports": {
     ".": "./src/extension.ts",
-    "./core": "./src/core/index.ts"
+    "./core": "./src/core/index.ts",
+    "./observe-worker": "./src/core/observe/worker.mjs"
   },
   "scripts": {
     "test": "vitest run"
