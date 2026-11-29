@@ -16,7 +16,7 @@
  *
  * See change: add-self-improvement-memory.
  */
-import { readFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -127,6 +127,21 @@ interface PiLike {
   setActiveTools(names: string[]): void;
 }
 
+/**
+ * Opt-in lifecycle trace: `PI_SIM_TRACE=<file>` appends one JSON line per
+ * delivery / reconcile. Used by the real-pi integration suite to observe the
+ * extension's own handlers; off by default.
+ */
+function trace(ev: string, data: Record<string, unknown> = {}): void {
+  const file = process.env.PI_SIM_TRACE;
+  if (!file) return;
+  try {
+    appendFileSync(file, `${JSON.stringify({ ev, at: new Date().toISOString(), ...data })}\n`);
+  } catch {
+    /* tracing never breaks a session */
+  }
+}
+
 export default function simExtension(piApi: ExtensionAPI): void {
   const pi = piApi as unknown as PiLike;
   const agent = agentDir();
@@ -194,6 +209,7 @@ export default function simExtension(piApi: ExtensionAPI): void {
       nudge: true,
     });
     pending.add(scopeKey);
+    trace("deliver", { scopeKey, scope: c.scope, problems: scope.problems.length, bytes: Buffer.byteLength(d.text) });
     pi.sendMessage(
       {
         customType: SIM_CONTEXT,
@@ -205,7 +221,8 @@ export default function simExtension(piApi: ExtensionAPI): void {
     );
   };
 
-  pi.on("session_start", (_e, ctx) => {
+  pi.on("session_start", (e, ctx) => {
+    trace("session_start", { reason: (e as { reason?: string })?.reason });
     pending.clear();
     recompute(ctx as unknown as Ctx);
     if (branchActive((ctx as unknown as Ctx).sessionManager.getBranch())) activate(ctx as unknown as Ctx);
@@ -214,8 +231,10 @@ export default function simExtension(piApi: ExtensionAPI): void {
   pi.on("session_compact", (_e, ctx) => recompute(ctx as unknown as Ctx));
   pi.on("agent_end", (_e, ctx) => {
     // The run is over: a queued steer is now persisted or discarded.
+    const dropped = [...pending];
     pending.clear();
     recompute(ctx as unknown as Ctx);
+    trace("agent_end", { pendingDropped: dropped.filter((k) => !delivered.has(k)), delivered: [...delivered] });
   });
 
   pi.on("tool_result", (event, ctx) => {
