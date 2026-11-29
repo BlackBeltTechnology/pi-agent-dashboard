@@ -530,3 +530,15 @@ change with a conversion script.
 
 - `errorClass` stability across pi versions — measured in task 5.6; affects
   only how useful signature predictions are, not the format.
+  **Measured (task 6.13, local corpus, 1,526 of 6,106 sessions sampled,
+  2026-03…11, 781 MB in 5.5 s):** 743 distinct signatures, 107 seen in ≥ 2
+  months. The frequent ones are stable across the whole span
+  (`err:bash:no-output` 9/9 months, `err:read:enoent` 8/9,
+  `err:edit:could-not-find-the-exact` 7/9). Rewording splits a class where
+  the first line carries data (`err:edit:could-not-find-edits-0-i` vs
+  `…-1-i`), and first-line slugs of hook output form short-lived classes
+  (`err:bash:mktemp` 1/9). Empty classes (`err:bash:`) occur and cannot be
+  predicted (the signature grammar needs a non-empty class). Conclusion:
+  usable for frequent, keyword-classed failures; the record-time frequency
+  warning steers the rest to oracle predictions. Read throughput (~140 MB/s)
+  puts a full local run well inside the P1 budget.
