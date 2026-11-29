@@ -14,3 +14,5 @@ export * from "./signature-index.js";
 export * from "./store.js";
 export * from "./types.js";
 export * from "./view.js";
+export * from "./link.js";
+export { runObservation, type ObserveOptions, type ObserveResult } from "./observe/run.js";

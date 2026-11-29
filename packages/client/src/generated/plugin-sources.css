@@ -23,6 +23,7 @@
 @source "../../../obs-studio-plugin/src/client";
 @source "../../../quota-plugin/src";
 @source "../../../roles-plugin/src";
+@source "../../../sim-plugin/src/client";
 @source "../../../skill-atlas-plugin/src/client";
 @source "../../../subagents-plugin/src/client";
 @source "../../../system-one-plugin/src/client";
