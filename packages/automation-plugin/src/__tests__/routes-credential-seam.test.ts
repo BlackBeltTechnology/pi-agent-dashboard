@@ -14,7 +14,7 @@ import path from "node:path";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type AutomationRouteHooks, mountAutomationRoutes } from "../server/routes.js";
-import { finishRun, startRun } from "../server/run-store.js";
+import { drainRunStore, finishRun, startRun } from "../server/run-store.js";
 
 const MARK = "AUTOMATION-CRED-MARKER-31c0";
 const YAML = `on: { kind: schedule, cron: "* * * * *" }
@@ -26,7 +26,7 @@ let tmp: string;
 let cwd: string;
 let cred: string;
 
-beforeEach(() => {
+beforeEach(async () => {
   tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "auto-seam-")));
   cwd = path.join(tmp, "repo");
   fs.mkdirSync(path.join(tmp, "agent"), { recursive: true });
@@ -37,10 +37,12 @@ beforeEach(() => {
   fs.writeFileSync(path.join(dir, "automation.yaml"), YAML);
   fs.writeFileSync(path.join(dir, "prompt.md"), "ordinary prompt");
   startRun(cwd, "nightly", { runId: "r1" });
-  finishRun(cwd, "r1", { status: "done", result: "- ordinary result" });
+  await finishRun(cwd, "r1", { status: "done", result: "- ordinary result" });
+  await drainRunStore();
 });
-afterEach(() => {
+afterEach(async () => {
   vi.restoreAllMocks();
+  await drainRunStore();
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 

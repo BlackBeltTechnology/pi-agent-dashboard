@@ -12,7 +12,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ActionRegistry } from "../server/action-registry.js";
 import { createEngine } from "../server/engine.js";
-import { listRuns, readChildRuns } from "../server/run-store.js";
+import { drainRunStore, listRuns, readChildRuns } from "../server/run-store.js";
 import { WorkSourceRegistry } from "../server/work-source-registry.js";
 import type { AutomationAction, DiscoveredAutomation, RunRecord } from "../shared/automation-types.js";
 import type { LeasedHandle, WorkSource } from "../shared/work-source.js";
@@ -60,7 +60,8 @@ let repo: string;
 beforeEach(() => {
   repo = fs.mkdtempSync(path.join(os.tmpdir(), "auto-fanout-"));
 });
-afterEach(() => {
+afterEach(async () => {
+  await drainRunStore();
   fs.rmSync(repo, { recursive: true, force: true });
 });
 
@@ -123,11 +124,12 @@ function makeEngine(
   });
 }
 
-function parent(name: string, runId: string): RunRecord {
-  return listRuns(repo, name).find((r) => r.runId === runId)!;
+async function parent(name: string, runId: string): Promise<RunRecord> {
+  await drainRunStore(); // write-behind: let the engine's persistence land first
+  return (await listRuns(repo, name)).find((r) => r.runId === runId)!;
 }
-function childrenOf(name: string, runId: string): RunRecord[] {
-  return readChildRuns(repo, parent(name, runId));
+async function childrenOf(name: string, runId: string): Promise<RunRecord[]> {
+  return readChildRuns(repo, await parent(name, runId));
 }
 const flush = () => new Promise((r) => setImmediate(r));
 
@@ -135,68 +137,70 @@ const flush = () => new Promise((r) => setImmediate(r));
  * @structural-pin domain-free engine invariant (X9): no goal-product identifiers in engine.ts; absence of text is the contract, nothing runs
  */
 describe("work-source fan-out width", () => {
-  it("E4: dynamic width equals items vended (3 items, bound 4 → 3 children)", () => {
+  it("E4: dynamic width equals items vended (3 items, bound 4 → 3 children)", async () => {
     const src = new FakeSource(["a", "b", "c"]);
     const engine = makeEngine(src, []);
     const { runId } = engine.startRunFor(batchAutomation("w"))!;
-    expect(childrenOf("w", runId)).toHaveLength(3);
+    expect(await childrenOf("w", runId)).toHaveLength(3);
     expect(src.nextCalls).toBe(1);
   });
 
-  it("E2: bound defers excess (10 items, bound 4 → 4 children, 6 available, no warning)", () => {
+  it("E2: bound defers excess (10 items, bound 4 → 4 children, 6 available, no warning)", async () => {
     const src = new FakeSource(["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"]);
     const engine = makeEngine(src, []);
     const { runId } = engine.startRunFor(batchAutomation("w"))!;
-    expect(childrenOf("w", runId)).toHaveLength(4);
+    expect(await childrenOf("w", runId)).toHaveLength(4);
     expect(src.available).toHaveLength(6);
-    expect(parent("w", runId).warning).toBeUndefined();
+    expect((await parent("w", runId)).warning).toBeUndefined();
   });
 
-  it("E7: per-automation bound overrides the default (5 items, bound 2 → 2 children)", () => {
+  it("E7: per-automation bound overrides the default (5 items, bound 2 → 2 children)", async () => {
     const src = new FakeSource(["a", "b", "c", "d", "e"]);
     const engine = makeEngine(src, []);
     const { runId } = engine.startRunFor(batchAutomation("w", { maxConcurrentSpawns: 2 }))!;
-    expect(childrenOf("w", runId)).toHaveLength(2);
+    expect(await childrenOf("w", runId)).toHaveLength(2);
     expect(src.available).toHaveLength(3);
   });
 
-  it("E8: within-limit fan-out records no warning (2 items, bound 4)", () => {
+  it("E8: within-limit fan-out records no warning (2 items, bound 4)", async () => {
     const src = new FakeSource(["a", "b"]);
     const engine = makeEngine(src, []);
     const { runId } = engine.startRunFor(batchAutomation("w"))!;
-    expect(childrenOf("w", runId)).toHaveLength(2);
-    expect(parent("w", runId).warning).toBeUndefined();
+    expect(await childrenOf("w", runId)).toHaveLength(2);
+    expect((await parent("w", runId)).warning).toBeUndefined();
   });
 
-  it("E12: manual run vends from the source (2 items → 2 children, no item-less child)", () => {
+  it("E12: manual run vends from the source (2 items → 2 children, no item-less child)", async () => {
     const src = new FakeSource(["a", "b"]);
     const engine = makeEngine(src, []);
     // Manual run-now goes straight through startRunFor (bypasses concurrency).
     const { runId } = engine.startRunFor(batchAutomation("w"))!;
-    expect(childrenOf("w", runId)).toHaveLength(2);
+    expect(await childrenOf("w", runId)).toHaveLength(2);
     expect(src.leases.size).toBe(2); // both items leased, none item-less
   });
 });
 
 describe("work-source empty + error settling", () => {
-  it("E5: empty resolution spawns nothing and settles a completed no-op", () => {
+  it("E5: empty resolution spawns nothing and settles a completed no-op", async () => {
     const src = new FakeSource([]);
     const engine = makeEngine(src, []);
     const r = engine.startRunFor(batchAutomation("w"));
     expect(r).toBeNull(); // no parent slot held
-    const runs = listRuns(repo, "w");
+    await drainRunStore();
+    const runs = await listRuns(repo, "w");
     expect(runs).toHaveLength(1);
     expect(runs[0]!.status).toBe("done");
-    expect(readChildRuns(repo, runs[0]!)).toHaveLength(0);
+    expect(await readChildRuns(repo, runs[0]!)).toHaveLength(0);
   });
 
-  it("X6: source next throws → fire errored, no child, nothing leased", () => {
+  it("X6: source next throws → fire errored, no child, nothing leased", async () => {
     const src = new FakeSource(["a", "b"]);
     src.throwOnNext = true;
     const engine = makeEngine(src, []);
     const r = engine.startRunFor(batchAutomation("w"));
     expect(r).toBeNull();
-    const runs = listRuns(repo, "w");
+    await drainRunStore();
+    const runs = await listRuns(repo, "w");
     expect(runs).toHaveLength(1);
     expect(runs[0]!.status).toBe("error");
     expect(src.leases.size).toBe(0); // nothing left leased
@@ -215,12 +219,12 @@ describe("per-child trigger injection", () => {
     return reg;
   }
 
-  it("E13/E14: each child resolves its OWN ${{trigger}} from its leased item", () => {
+  it("E13/E14: each child resolves its OWN ${{trigger}} from its leased item", async () => {
     const src = new FakeSource(["a", "b", "c"]);
     const engine = makeEngine(src, [], { resolveRegistry: echoRegistry });
     const a = batchAutomation("w", { action: { kind: "test.echo", payload: { input: "${{trigger}}" } } });
     const { runId } = engine.startRunFor(a)!;
-    const kids = childrenOf("w", runId);
+    const kids = await childrenOf("w", runId);
     // The pending run context still holds the per-child resolved prompt.
     const resolved = kids
       .map((k) => engine.pendingForRunId(k.runId)?.promptText)
@@ -326,7 +330,7 @@ describe("lease release on terminal status", () => {
     expect(src.leases.size).toBeGreaterThan(0); // second fire actually leased+spawned
   });
 
-  it("injects a stable idempotency key onto each child spawn stamp", () => {
+  it("injects a stable idempotency key onto each child spawn stamp", async () => {
     const src = new FakeSource(["a", "b"]);
     const calls: Array<Record<string, unknown>> = [];
     const engine = makeEngine(src, calls);
@@ -363,7 +367,7 @@ describe("concurrency gates leasing", () => {
 });
 
 describe("X9: the engine is domain-free", () => {
-  it("contains no domain-specific item vocabulary", () => {
+  it("contains no domain-specific item vocabulary", async () => {
     const engineSrc = fs.readFileSync(
       path.resolve(process.cwd(), "packages/automation-plugin/src/server/engine.ts"),
       "utf-8",

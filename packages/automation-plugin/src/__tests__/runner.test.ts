@@ -44,7 +44,7 @@ function makeRunner() {
 }
 
 describe("runner concurrency", () => {
-  it("skip drops an overlapping fire while a run is active", () => {
+  it("skip drops an overlapping fire while a run is active", async () => {
     const { runner, started } = makeRunner();
     const a = automation("skip");
     runner.fire(a); // starts run 1
@@ -58,7 +58,7 @@ describe("runner concurrency", () => {
     expect(started).toHaveLength(2);
   });
 
-  it("queue defers an overlapping fire and starts it when the active run ends", () => {
+  it("queue defers an overlapping fire and starts it when the active run ends", async () => {
     const { runner, started } = makeRunner();
     const a = automation("queue");
     runner.fire(a); // starts run 1
@@ -71,7 +71,7 @@ describe("runner concurrency", () => {
     expect(runner.queuedCount(NIGHTLY)).toBe(0);
   });
 
-  it("queue preserves multiple deferred fires in FIFO order", () => {
+  it("queue preserves multiple deferred fires in FIFO order", async () => {
     const { runner, started } = makeRunner();
     const a = automation("queue");
     runner.fire(a); // run active
@@ -85,7 +85,7 @@ describe("runner concurrency", () => {
     expect(started).toHaveLength(3);
   });
 
-  it("parallel starts immediately alongside the active run", () => {
+  it("parallel starts immediately alongside the active run", async () => {
     const { runner, started } = makeRunner();
     const a = automation("parallel");
     runner.fire(a);
@@ -98,7 +98,7 @@ describe("runner concurrency", () => {
   const X = "/x/.pi/automation/deploy";
   const Y = "/y/.pi/automation/deploy";
 
-  it("E10: same-named automations do not block each other under skip", () => {
+  it("E10: same-named automations do not block each other under skip", async () => {
     const { runner, startedDirs, logs } = makeRunner();
     runner.fire(automation("skip", "deploy", "/x")); // /x active
     runner.fire(automation("skip", "deploy", "/y"));
@@ -106,7 +106,7 @@ describe("runner concurrency", () => {
     expect(logs.some((l) => l.includes("skip: drop overlapping"))).toBe(false);
   });
 
-  it("E11: skip still drops an overlapping fire of the same definition", () => {
+  it("E11: skip still drops an overlapping fire of the same definition", async () => {
     const { runner, startedDirs, logs } = makeRunner();
     const a = automation("skip", "deploy", "/x");
     runner.fire(a);
@@ -117,7 +117,7 @@ describe("runner concurrency", () => {
     expect(skips[0]).toContain(`folder:${X}`);
   });
 
-  it("E12: queue defers only the same definition", () => {
+  it("E12: queue defers only the same definition", async () => {
     const { runner, startedDirs } = makeRunner();
     const x = automation("queue", "deploy", "/x");
     const y = automation("queue", "deploy", "/y");
@@ -129,7 +129,7 @@ describe("runner concurrency", () => {
     expect(runner.queuedCount(automationKey(y))).toBe(0);
   });
 
-  it("X1: queue drain targets the completing definition only", () => {
+  it("X1: queue drain targets the completing definition only", async () => {
     const { runner, startedDirs } = makeRunner();
     const x = automation("queue", "deploy", "/x");
     const y = automation("queue", "deploy", "/y");
@@ -141,7 +141,7 @@ describe("runner concurrency", () => {
     expect(runner.queuedCount(automationKey(y))).toBe(1);
   });
 
-  it("queued fires retain their own per-fire ctx value (no collapse)", () => {
+  it("queued fires retain their own per-fire ctx value (no collapse)", async () => {
     const values: unknown[] = [];
     const runner = createRunner({
       startRun: (_a, ctx) => {
@@ -166,12 +166,12 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach } from "vitest";
 import { createEngine } from "../server/engine.js";
-import { listRuns, readChildRuns } from "../server/run-store.js";
+import { drainRunStore, listRuns, readChildRuns } from "../server/run-store.js";
 
 describe("runner fire-slot ownership (fan-out)", () => {
   let repo: string;
   beforeEach(() => { repo = fs.mkdtempSync(path.join(os.tmpdir(), "auto-runner-")); });
-  afterEach(() => { fs.rmSync(repo, { recursive: true, force: true }); });
+  afterEach(async () => { await drainRunStore(); fs.rmSync(repo, { recursive: true, force: true }); });
   const flushSpawn = async () => { await Promise.resolve(); await Promise.resolve(); };
 
   function fanout(name: string, count: number, concurrency: Concurrency): DiscoveredAutomation {
@@ -196,28 +196,31 @@ describe("runner fire-slot ownership (fan-out)", () => {
       warn: () => {},
     });
   }
-  const parents = (name: string) => listRuns(repo, name);
+  const parents = async (name: string) => {
+    await drainRunStore(); // write-behind: let the engine's persistence land first
+    return listRuns(repo, name);
+  };
 
-  it("X5: a queued fire starts only after the whole occurrence is terminal", () => {
+  it("X5: a queued fire starts only after the whole occurrence is terminal", async () => {
     const engine = makeEngine([]);
     const a = fanout("q", 3, "queue");
     const key = automationKey(a);
     engine.runner.fire(a); // parent1 + 3 children
     const p1 = engine.runner.activeRunId(key)!;
-    const kids1 = readChildRuns(repo, parents("q").find((r) => r.runId === p1)!);
+    const kids1 = await readChildRuns(repo, (await parents("q")).find((r) => r.runId === p1)!);
     kids1.forEach((k, i) => engine.onSessionRegisteredForRun(`a${i}`, k.runId));
 
     engine.runner.fire(a); // queued while parent1 runs
     expect(engine.runner.queuedCount(key)).toBe(1);
-    expect(parents("q")).toHaveLength(1);
+    expect(await parents("q")).toHaveLength(1);
 
     engine.onSessionEnded("a0", "- x"); // first child done — must NOT release the slot
-    expect(parents("q")).toHaveLength(1);
+    expect(await parents("q")).toHaveLength(1);
     expect(engine.runner.queuedCount(key)).toBe(1);
 
     engine.onSessionEnded("a1", "- y");
     engine.onSessionEnded("a2", "- z"); // last child → parent1 finalizes → queued starts
-    expect(parents("q")).toHaveLength(2);
+    expect(await parents("q")).toHaveLength(2);
   });
 
   it("X7: an overlapping skip fire is dropped and spawns no extra children", async () => {
@@ -227,11 +230,11 @@ describe("runner fire-slot ownership (fan-out)", () => {
     engine.runner.fire(a);
     await flushSpawn();
     expect(calls).toHaveLength(3);
-    expect(parents("s")).toHaveLength(1);
+    expect(await parents("s")).toHaveLength(1);
 
     engine.runner.fire(a); // parent still running → dropped
     await flushSpawn();
     expect(calls).toHaveLength(3); // no additional spawns
-    expect(parents("s")).toHaveLength(1);
+    expect(await parents("s")).toHaveLength(1);
   });
 });
