@@ -601,18 +601,23 @@ export function createEngine(deps: EngineDeps): Engine {
       // `prune: false`: a freshly finalized old orphan must not be deleted by
       // retention as it finalizes, and no listing is scheduled per orphan
       // (design D5).
-      const won = await storeFinishRunIfRunning(
-        base,
-        rec.runId,
-        {
-          status: "error",
-          error: "run exceeded max age",
-          result: "_(run exceeded max age)_",
-          ...(rec.parentRunId ? { parentRunId: rec.parentRunId } : {}),
-        },
-        { prune: false },
-      );
-      if (won) warn(`[finalize] path=reaper run ${rec.runId} (running > ${maxAgeMs}ms)`);
+      try {
+        const won = await storeFinishRunIfRunning(
+          base,
+          rec.runId,
+          {
+            status: "error",
+            error: "run exceeded max age",
+            result: "_(run exceeded max age)_",
+            ...(rec.parentRunId ? { parentRunId: rec.parentRunId } : {}),
+          },
+          { prune: false },
+        );
+        if (won) warn(`[finalize] path=reaper run ${rec.runId} (running > ${maxAgeMs}ms)`);
+      } catch (e) {
+        // One record's failed write must not abandon the rest of the scope; it stays `running`, so the next tick retries it.
+        warn(`[engine] reaper finalize failed for ${rec.runId}: ${e instanceof Error ? e.message : String(e)}`);
+      }
     };
     for (const rec of records) {
       if (rec.children) {

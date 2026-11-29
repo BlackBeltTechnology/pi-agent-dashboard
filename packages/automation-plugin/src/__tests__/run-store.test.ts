@@ -90,9 +90,11 @@ describe("run-store", () => {
 
   it("prunes oldest-first beyond retention (101st run trims to 100)", async () => {
     const retention = 100;
+    let oldestId = "";
     for (let i = 0; i < 100; i++) {
       const d = new Date(2026, 0, 1 + i);
       const runId = makeRunId("nightly", d);
+      if (i === 0) oldestId = runId;
       startRun(base, "nightly", { runId, at: d });
       await finishRun(base, runId, { status: "done", result: `run ${i}`, retention, at: d });
     }
@@ -110,7 +112,7 @@ describe("run-store", () => {
     expect(after).toHaveLength(100);
     // oldest (Jan 1) pruned; newest (Jun 1) retained
     expect(after[after.length - 1]!.runId).toBe(runId);
-    expect(after.find((r) => r.runId === makeRunId("nightly", new Date(2026, 0, 1)))).toBeUndefined();
+    expect(after.find((r) => r.runId === oldestId)).toBeUndefined();
   });
 
   it("scopes retention per automation", async () => {
@@ -300,10 +302,13 @@ describe("run-store — async persistence", () => {
     const order: string[] = [];
     const a = withRunLock("A", () => new Promise<void>((r) => { releaseA = r; }).then(() => { order.push("A"); }));
     const b = withRunLock("B", async () => { order.push("B"); });
-    await b;
-    expect(order).toEqual(["B"]);
     const a2 = withRunLock("A", async () => { order.push("A2"); });
-    releaseA();
+    try {
+      await b;
+      expect(order).toEqual(["B"]);
+    } finally {
+      releaseA(); // a failed assertion must not leave A's lock held through teardown
+    }
     await Promise.all([a, a2]);
     expect(order).toEqual(["B", "A", "A2"]);
     await whenSettled("A");

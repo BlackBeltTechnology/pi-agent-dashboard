@@ -352,23 +352,50 @@ describe("reaper: per-scope disk pass", () => {
     await seedOrphan(repo, "orphan-a", Date.now() - 10_000);
     const realReaddir = fsp.readdir.bind(fsp) as unknown as (...a: unknown[]) => unknown;
     let readdirA = 0;
+    let releaseListing!: () => void;
+    const listingHeld = new Promise<void>((r) => { releaseListing = r; });
     vi.spyOn(fsp, "readdir").mockImplementation((async (p: unknown, ...rest: unknown[]) => {
       if (String(p) === runsRoot(repo)) {
         readdirA++;
-        await sleep(300);
+        await listingHeld; // the scheduled pass's listing stays pending until released
       }
       return realReaddir(p, ...rest);
     }) as unknown as typeof fsp.readdir);
     const h = makeEngine();
     h.engine.start();
-    await tick(h); // scheduled pass for A is now pending (listing delayed 300 ms)
+    await tick(h); // scheduled pass for A is now pending (listing held)
     expect(readdirA).toBe(1);
-    const t0 = Date.now();
-    await h.engine.reapStaleRuns();
-    expect(Date.now() - t0).toBeGreaterThanOrEqual(250);
+    let joined = false;
+    const direct = h.engine.reapStaleRuns().then(() => { joined = true; });
+    await sleep(100);
+    expect(joined).toBe(false); // the direct call waits for the pending pass
+    expect(readdirA).toBe(1); // ...and starts no second one
+    releaseListing();
+    await direct;
     expect(readdirA).toBe(1);
     await h.engine.flushPersistence();
     expect(readStatus(repo, "orphan-a")).toBe("error");
+  });
+
+  it("a failed finalize write for one orphan does not abandon the rest of the scope; the failed record is retried", async () => {
+    const t = Date.now() - 10_000;
+    await seedOrphan(repo, "o1", t);
+    await seedOrphan(repo, "o2", t + 1);
+    const realRename = fsp.rename.bind(fsp);
+    const rename = vi.spyOn(fsp, "rename").mockImplementation(((from: string, to: string) =>
+      String(to).endsWith(`${path.sep}o1${path.sep}run.json`)
+        ? Promise.reject(Object.assign(new Error("EIO"), { code: "EIO" }))
+        : realRename(from, to)) as typeof fsp.rename);
+    const h = makeEngine();
+    await h.engine.reapStaleRuns();
+    await h.engine.flushPersistence();
+    expect(readStatus(repo, "o2")).toBe("error"); // the next overdue record was still attempted
+    expect(readStatus(repo, "o1")).toBe("running"); // still eligible for the next tick
+    expect(h.warns.some((w) => w.includes("reaper finalize failed for o1"))).toBe(true);
+    rename.mockRestore();
+    await h.engine.reapStaleRuns(); // next tick retries it
+    await h.engine.flushPersistence();
+    expect(readStatus(repo, "o1")).toBe("error");
   });
 
   // test-plan #X12
