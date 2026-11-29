@@ -393,6 +393,8 @@ export function startChildRun(
       const children = parent.children ?? [];
       if (!children.includes(childRunId)) children.push(childRunId);
       await writeRecordAt(scopeBase, parentDir, { ...parent, children });
+    } else {
+      emitWarn(`run-store parent link skipped: child=${childRunId} parent=${parentRunId} has no readable record`);
     }
   }).catch(logWriteFailure(childRunId));
   return rec;

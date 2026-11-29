@@ -669,20 +669,21 @@ export function createEngine(deps: EngineDeps): Engine {
     for (const s of deps.listScopes()) {
       if (seenBases.has(s.base)) continue;
       seenBases.add(s.base);
-      const hit = diskSweeps.get(s.base);
+      const key = path.resolve(s.base);
+      const hit = diskSweeps.get(key);
       if (hit) {
         if (opts.scheduled) warn(`[engine] reaper disk sweep still pending: ${now - hit.startedAt}ms scope=${s.base}`);
         else passes.push(hit.promise);
         continue;
       }
       const entry: { startedAt: number; promise: Promise<void> } = { startedAt: now, promise: Promise.resolve() };
-      diskSweeps.set(s.base, entry);
+      diskSweeps.set(key, entry);
       entry.promise = reapScopeFromDisk(s.base, now, maxAgeMs)
         .catch((e) =>
           warn(`[engine] reaper disk sweep failed scope=${s.base}: ${e instanceof Error ? e.message : String(e)}`),
         )
         .finally(() => {
-          if (diskSweeps.get(s.base) === entry) diskSweeps.delete(s.base);
+          if (diskSweeps.get(key) === entry) diskSweeps.delete(key);
         });
       passes.push(entry.promise);
     }

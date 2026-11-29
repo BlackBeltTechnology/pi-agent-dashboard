@@ -89,7 +89,7 @@ export function createStopPipeline(deps: StopPipelineDeps): (req: StopRequest) =
   const warn = deps.warn ?? ((m: string) => console.warn(m));
   const inFlight = new Map<string, Promise<StopResult>>();
 
-  /** Share one in-flight attempt per (scope, run). Inserted synchronously. */
+  /** Share one in-flight attempt per run (runIds are globally unique). Inserted synchronously. */
   function dedupe(key: string, run: () => Promise<StopResult>): Promise<StopResult> {
     const hit = inFlight.get(key);
     if (hit) return hit;
