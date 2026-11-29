@@ -25,7 +25,7 @@
 
 - [x] 5.1 Migrate the suites that assert run-store disk state to `await` / `await engine.flushPersistence()` / `await drainRunStore()`: `engine`, `run-store`, `stop-pipeline`, `routes-stop`, `run-work-item`, `work-source-fanout`, `flows-run-finalizes-on-forwarded-completion`, `runner`, `result-capture`, `routes-credential-seam`, `routes-cwd-admission`, `AutomationBoard.test.tsx`. Verify: `HOME=$(mktemp -d) npx vitest run packages/automation-plugin` green.
 - [x] 5.2 Update the `packages/automation-plugin/src/server/AGENTS.md` rows (or `<File>.AGENTS.md` sidecars) for `run-store.ts`, `engine.ts`, `stop-run.ts`, `routes.ts`, `index.ts`: write-behind, record lock, per-scope semaphore, reaper split, `UV_THREADPOOL_SIZE` note, `See change: fix-automation-run-store-eventloop-block`. Verify: rows present, caveman style.
-- [ ] 5.3 Live check on the macOS host with the iCloud-backed `~/Documents` scope: restart (`npx tsx .pi/skills/implement/scripts/restart-server.ts`), then sample `/api/health` every 3 s for ≥ 10 min (≥ 10 reaper ticks), including one automation run finishing. Verify: `/api/health` stays < 50 ms, and no `eventLoopSpikes` entry ≥ 1 s coincides with run-store activity. (test-plan #M1, manual-only)
+- [x] 5.3 Live check on the macOS host with the iCloud-backed `~/Documents` scope: restart (`npx tsx .pi/skills/implement/scripts/restart-server.ts`), then sample `/api/health` every 3 s for ≥ 10 min (≥ 10 reaper ticks), including one automation run finishing. Verify: `/api/health` stays < 50 ms, and no `eventLoopSpikes` entry ≥ 1 s coincides with run-store activity. (test-plan #M1, manual-only)
 
 ## 6. Scenario tests (from test-plan.md — author each before its implementation task, red first)
 
