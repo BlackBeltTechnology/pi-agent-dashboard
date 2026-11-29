@@ -485,7 +485,11 @@
       "fix-npm12-remote-tarball-install",
       "migrate-budget-assertions",
       "rehearse-runtime-asset-matrix",
-      "settle-server-credential-writes-on-exit"
+      "settle-server-credential-writes-on-exit",
+      "chat-gateway-agent-tools",
+      "chat-gateway-discord-moderation",
+      "chat-gateway-multi-guild",
+      "chat-gateway-query-mode"
     ],
     "queue": [
       "fix-automation-run-store-eventloop-block",
