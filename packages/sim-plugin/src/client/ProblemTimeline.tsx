@@ -67,7 +67,7 @@ function PredictionRow({ attempt, p, i, actions }: { attempt: SimAttempt; p: Sim
   );
 }
 
-export function AttemptCard({ attempt, actions }: { attempt: SimAttempt; actions: TimelineActions }): React.ReactElement {
+function AttemptCard({ attempt, actions }: { attempt: SimAttempt; actions: TimelineActions }): React.ReactElement {
   const t = useT();
   const statusTone = attempt.status === "reverted" ? "warning" : attempt.status === "observed" ? "success" : "neutral";
   return (

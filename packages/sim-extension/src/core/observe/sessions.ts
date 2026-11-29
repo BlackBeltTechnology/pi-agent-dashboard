@@ -12,7 +12,7 @@ import { buildTrajectory } from "@blackbelt-technology/pi-dashboard-session-dist
 import { timestampFromName } from "@blackbelt-technology/pi-dashboard-session-distiller/watermark.js";
 import { readJson } from "../fsutil.js";
 
-export interface OracleRun {
+interface OracleRun {
   command: string;
   ok: boolean;
   at: string;

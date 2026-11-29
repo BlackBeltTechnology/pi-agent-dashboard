@@ -142,6 +142,7 @@ Files in this directory. One row per source file.
 | `rendezvous.ts` | HOME-derived rendezvous record reader; resolves the local endpoint + instance identity without discovery. → see `rendezvous.ts.AGENTS.md` |
 | `safe-local-path.ts` | `isSafeLocalPath(raw)`: the ONE same-origin request-path predicate (single leading `/`, no `//`/`\`, no… → see `safe-local-path.ts.AGENTS.md` |
 | `sanitize-profiles.ts` | DOMPurify profiles shared by server sanitizers + client `pi-sanitized-html`. → see `sanitize-profiles.ts.AGENTS.md` See change: harden-client-sinks. |
+| `secret-patterns.ts` | Secret regex descriptors (`TOKEN_SECRET_PATTERNS`, `VALUE_SECRET_PATTERNS` with value in group 2, `SECRET_NAME`) + `secretRegExp` (fresh RegExp per use). Moved verbatim from memory-eval `scrub.ts` (fingerprint pinned); used by sim-extension D8 screen. See change: add-self-improvement-memory. |
 | `semaphore.ts` | Tiny FIFO throttling semaphore. `createSemaphore(max)` → `Semaphore` with `run(fn)` (queue when at cap,… → see `semaphore.ts.AGENTS.md` |
 | `server-identity.ts` | Identity-verified dashboard detection over GET /api/health. → see `server-identity.ts.AGENTS.md` |
 | `server-launcher.ts` | `launchDashboardServer` — single shared spawn primitive (selected TS loader — native default, jiti opt-in —… → see `server-launcher.ts.AGENTS.md` |

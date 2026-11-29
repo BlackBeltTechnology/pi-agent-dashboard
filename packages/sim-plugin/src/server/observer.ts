@@ -4,11 +4,10 @@
  * auto-observe is on; one run at a time; cancellable; progress + last-run
  * counts reported to the routes and the server log.
  */
-import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 import type { SimObserverStatus } from "../shared/types.js";
 
-export interface ObserverLogger {
+interface ObserverLogger {
   info(msg: string): void;
   warn(msg: string): void;
   error(msg: string): void;
@@ -22,7 +21,7 @@ export interface ObserverOptions {
   workerUrl?: URL;
 }
 
-export const HOURLY_MS = 60 * 60 * 1000;
+const HOURLY_MS = 60 * 60 * 1000;
 
 function defaultWorkerUrl(): URL {
   return new URL("./observe-worker.mjs", import.meta.url);
@@ -117,4 +116,3 @@ export class SimObserver {
   }
 }
 
-export const workerPath = (): string => fileURLToPath(defaultWorkerUrl());

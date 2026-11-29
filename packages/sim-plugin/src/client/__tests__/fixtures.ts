@@ -1,6 +1,6 @@
 import type { SimAttempt, SimProblemDetail, SimProblemsResponse } from "../../shared/types.js";
 
-export const attempt = (over: Partial<SimAttempt> = {}): SimAttempt => ({
+const attempt = (over: Partial<SimAttempt> = {}): SimAttempt => ({
   id: "a-01jabcdefgh",
   problemId: "p-0123456789ab",
   at: "2026-11-20T10:00:00.000Z",

@@ -9,7 +9,7 @@ import { agentDir, loadGlobalConfig } from "@blackbelt-technology/pi-dashboard-s
 import { SimObserver } from "./observer.js";
 import { mountSimRoutes } from "./sim-routes.js";
 
-export async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
+export default async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
   const agent = agentDir();
   const hostKnown = ctx.consume<() => string[]>("host.knownFolderCwds");
   const knownCwds = (): string[] =>

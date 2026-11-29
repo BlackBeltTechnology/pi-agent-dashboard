@@ -61,7 +61,7 @@ function splitOps(cmd: string): Piece[] {
 }
 
 /** Shell-ish tokenizer: quotes removed, whitespace splits. */
-export function shellTokens(s: string): string[] {
+function shellTokens(s: string): string[] {
   const out: string[] = [];
   let cur = "";
   let has = false;
@@ -102,7 +102,7 @@ const REDIR_ONLY = /^(?:\d*|&)(?:>>?|<)(?:&\d+)?$/; // `>`, `2>`, `>>`, `<`, `&>
 const REDIR_ATTACHED = /^(?:\d*|&)(?:>>?|<)\S+$/; // `>file`, `2>/dev/null`, `2>&1`
 
 /** Stage tokens minus leading env assignments and every redirection. */
-export function commandTokens(stage: string): string[] {
+function commandTokens(stage: string): string[] {
   const toks = shellTokens(stage);
   const out: string[] = [];
   let leading = true;
@@ -120,7 +120,7 @@ export function commandTokens(stage: string): string[] {
   return out;
 }
 
-export function stageMatches(stage: string, pattern: string): boolean {
+function stageMatches(stage: string, pattern: string): boolean {
   const pat = shellTokens(pattern);
   const toks = commandTokens(stage);
   if (!pat.length) return false;

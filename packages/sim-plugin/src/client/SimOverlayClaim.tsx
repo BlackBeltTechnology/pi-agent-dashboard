@@ -24,4 +24,3 @@ export function SimOverlayClaim({ cwd, onBack }: Props): React.ReactElement {
   return <SimPage cwd={cwd} onBack={onBack} />;
 }
 
-export default SimOverlayClaim;

@@ -15,7 +15,7 @@ export interface SignalCache {
   files: Record<string, SessionSignals>;
 }
 
-export const signalCachePath = (agent: string): string => path.join(cacheRoot(agent), "sessions.json");
+const signalCachePath = (agent: string): string => path.join(cacheRoot(agent), "sessions.json");
 
 export function readSignalCache(agent: string): SignalCache {
   const c = readJson<SignalCache>(signalCachePath(agent));

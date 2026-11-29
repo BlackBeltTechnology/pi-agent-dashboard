@@ -263,6 +263,7 @@ One row per file.
 | `severity-contrast.spec.ts` | → `severity-contrast.spec.ts.AGENTS.md` |
 | `settings-provider-auth-corrupt-authfile.spec.ts` | → `settings-provider-auth-corrupt-authfile.spec.ts.AGENTS.md` |
 | `sidebar-header-fit.spec.ts` | → `sidebar-header-fit.spec.ts.AGENTS.md` |
+| `sim-plugin.spec.ts` | SIM plugin F13–F19: seeds `/tmp/e2e-sim` + container global store via `docker exec`; project/global lists, model chips + local evidence, link/dismiss drafts, approve web-derived, mark + revert survive reload, merge, sidebar counts. See change: add-self-improvement-memory. |
 | `skill-atlas.spec.ts` | → `skill-atlas.spec.ts.AGENTS.md` |
 | `skill-provenance.spec.ts` | → `skill-provenance.spec.ts.AGENTS.md` |
 | `smoke.spec.ts` | → `smoke.spec.ts.AGENTS.md` |

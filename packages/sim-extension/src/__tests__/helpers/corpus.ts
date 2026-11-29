@@ -7,10 +7,10 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 /** Size deciles p0…p100 (bytes) of the local corpus; p100 capped at p99 ×2 to bound one file. */
-export const SIZE_DECILES = [1134, 5910, 15612, 42710, 67249, 139715, 203842, 239343, 416201, 1287618, 15_143_562];
+const SIZE_DECILES = [1134, 5910, 15612, 42710, 67249, 139715, 203842, 239343, 416201, 1287618, 15_143_562];
 
 /** Deterministic PRNG (mulberry32). */
-export function rng(seed: number): () => number {
+function rng(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -21,7 +21,7 @@ export function rng(seed: number): () => number {
   };
 }
 
-export function sampleSize(r: () => number): number {
+function sampleSize(r: () => number): number {
   const x = r() * 10;
   const i = Math.min(9, Math.floor(x));
   const lo = SIZE_DECILES[i];
