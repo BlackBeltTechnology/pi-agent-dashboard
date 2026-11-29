@@ -7,7 +7,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `CONTRIBUTING.md` | (repo root) Human-facing contribution guide. Spec-first 5-phase pipeline (EXPLORE→PLAN→BUILD→SHIP→CI). 6 Mermaid diagrams + PNGs, cross-ref docs/pipeline-map/. |
 | `acme-dns01-certs.md` | ACME DNS-01 domain cert guide. See change: add-acme-dns01-certs. |
 | `acp-sessions.md` | ACP agent sessions: `acpAgents`/`acp.*` config, pi-vs-ACP matrix, hosts A/B, replay. → see `acp-sessions.md.AGENTS.md` |
-| `agent-teams.md` | Agent Teams templates, teammate types, hooks, plan approval guide: template format, `/agent-team`, start paths, precedence, hook exit codes + TOFU trust, plan modes, config, routes, error codes. OpenSpec profiles section: `openspec-group` / `openspec-apply`, worktrees, `not_shipped` gate, relaunch route, `harness` ResourceLock, `tasks.md` hints + checkbox sync, `openspec*` config, `host.localRequest`. See change: add-agent-teams-templates-hooks, add-agent-teams-openspec. |
+| `agent-teams.md` | Agent Teams templates, hooks, plan approval, `/agent-team`, config, routes. → see `agent-teams.md.AGENTS.md` |
 | `architecture-notes/worker-offload-roadmap.md` | Worker offload roadmap. Main-loop CPU + sync-fs work → worker_threads. → see `architecture-notes/worker-offload-roadmap.md.AGENTS.md` |
 | `architecture.md` | Full architecture reference (bridge + server + client, data flow, protocols). → see `architecture.md.AGENTS.md`. See change: harden-agent-tool-guards (Pi trust mirror section: no activation auto-trust outside dashboard trust, `not-covered` reason code). See change: add-agent-teams-ui (Team view + live-state section). |
 | `biome.json` | (repo root) Biome 2.5.1 config. formatter off. vcs defaultBranch develop. → see `biome.json.AGENTS.md` |
@@ -135,7 +135,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `research/video-upscaling-dossier.md` | Research, verified 2026-10-04 (§12 log). Low-res draft → one-step refine for video-production: SoL-Refiner (refiner, LTX-2 licence gate) + Cosmos 3 / Wan 2.2 / MiniMax-H3 / hosted Wan / Veo (draft generators). Plan only. → see `research/video-upscaling-dossier.md.AGENTS.md` |
 | `research/webgl-field-and-glass-bands.md` | Implementation record. pi-dashboard.dev visual system: `site/field.js` WebGL slab field + `site/index.html`… → see `research/webgl-field-and-glass-bands.md.AGENTS.md` |
 | `runtime-plugin-clients.md` | Runtime-delivered plugin clients: import map, `/host/*` shims, trustedPlugins pin. → see `runtime-plugin-clients.md.AGENTS.md` |
-| `security-map.md` | Security audit: trust boundaries, ports/protocols, gate chain, tool-call guards, findings glance. Chapters + register → `security/AGENTS.md`. Closed: HTTP-01, DEP-01, TOOL-01/04/05/07/08; TOOL-09 open (narrowed). See change: security-map-audit, close-security-map-high-findings, harden-agent-tool-guards. |
+| `security-map.md` | Security audit: trust boundaries, gate chain, tool-call guards, findings. → see `security-map.md.AGENTS.md` |
 | `service-bootstrap.md` | 3 starters (Electron/Bridge/Standalone) × 2 surfaces (GUI/shell). Tool resolution (pi, openspec, node, tsx, bridge). `DASHBOARD_STARTER` env, `launchSource` on `/api/health`. |
 | `session-actions-menu.md` | Desktop session card `⋯` menu. `deriveSessionMenu` → `SessionActionsMenu`; groups… → see `session-actions-menu.md.AGENTS.md` |
 | `skill-atlas.md` | Skill Atlas plugin graph doc. → see `skill-atlas.md.AGENTS.md` |
