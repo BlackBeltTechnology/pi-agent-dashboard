@@ -81,6 +81,9 @@ export function screenAttempt(a: Attempt, ctx: ScreenContext): { ok: true } | { 
       ["provenance.model", a.provenance.model],
       ["provenance.provider", a.provenance.provider],
       ["provenance.projectName", a.provenance.projectName],
+      ["provenance.branch", a.provenance.branch],
+      ["provenance.headSha", a.provenance.headSha],
+      ["provenance.cwdRel", a.provenance.cwdRel],
     ],
     ctx,
   );

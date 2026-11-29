@@ -78,7 +78,9 @@ export interface SimProblemsResponse {
 }
 
 export interface SimGlobalConfig {
+  /** The user's own global globs (defaults are in `defaults`). */
   harnessGlobs: string[];
+  defaults?: string[];
   deliveryBudget: number;
   windowN: number;
   autoObserve: boolean;

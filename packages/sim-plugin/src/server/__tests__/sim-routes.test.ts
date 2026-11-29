@@ -132,10 +132,22 @@ describe("audit fixes", () => {
     expect(webA.what).toBe("web fix");
   });
 
-  it("global config clamps budget / window / list sizes", async () => {
+  it("global config refuses out-of-range values with 400, writing nothing", async () => {
     const w = world();
-    await w.app.inject({ method: "PUT", url: "/api/sim/config?scope=global", payload: { deliveryBudget: 10_000_000, windowN: 5000, autoObserve: false } });
-    expect(JSON.parse(readFileSync(path.join(w.agent, "sim/config.json"), "utf8"))).toEqual({ autoObserve: false });
+    const res = await w.app.inject({ method: "PUT", url: "/api/sim/config?scope=global", payload: { deliveryBudget: 10_000_000, autoObserve: false } });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toMatch(/deliveryBudget/);
+    expect(existsSync(path.join(w.agent, "sim/config.json"))).toBe(false);
+  });
+
+  it("review B2: the pending queue redacts content-screened attempts", async () => {
+    const w = world();
+    const a = w.rec("Secret").attempt;
+    const file = path.join(w.r, ".pi/sim/attempts", `${a.id}.json`);
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), what: "uses sk-abcdefgh1234 now" }));
+    const body = (await w.app.inject({ method: "GET", url: `/api/sim/problems?${w.q()}` })).json();
+    expect(JSON.stringify(body)).not.toContain("sk-abcdefgh1234");
+    expect(body.pendingQueue[0].what).toBe("[withheld]");
   });
 
   it("an event body cannot choose its id or add keys", async () => {

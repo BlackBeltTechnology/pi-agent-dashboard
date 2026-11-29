@@ -30,7 +30,7 @@ export function SimGlobalSettings(): React.ReactElement {
       data-testid="sim-global-settings"
       onSubmit={(e) => {
         e.preventDefault();
-        const { invalid: _i, ...patch } = cfg;
+        const { invalid: _i, defaults: _d, ...patch } = cfg;
         saveGlobalConfig(patch).then(
           () => {
             setError(undefined);

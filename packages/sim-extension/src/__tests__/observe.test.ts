@@ -171,6 +171,28 @@ describe("machine-local, manual override, lifecycle (E26–E28)", () => {
   });
 });
 
+describe("review B1: global pooling keys projects by common dir", () => {
+  it("two projects with the same directory name both count", async () => {
+    clearGitCache();
+    const at = new Date("2026-01-10T00:00:00Z");
+    const a = repo("app");
+    const b = repo("app");
+    const agent = path.join(tmp(), "agent");
+    mkdirSync(path.join(agent, "skills/g"), { recursive: true });
+    writeFileSync(path.join(agent, "skills/g/SKILL.md"), "g");
+    const { attempt } = createAttempt(baseRecord({ files: [path.join(agent, "skills/g/SKILL.md")] }), ctxFor(a, agent, { now: at }));
+    for (const r of [a, b]) {
+      const dir = path.join(agent, "sessions", `--${r.replace(/\//g, "-")}--`);
+      for (let i = 0; i < 2; i++)
+        writeSession(dir, { cwd: r, start: new Date(at.getTime() - (i + 2) * DAY), end: new Date(at.getTime() - (i + 2) * DAY + HOUR), errors: [{ tool: "bash", text: "ENOENT" }] });
+    }
+    await runObservation({ agentDir: agent, env: {}, now: at.getTime() + DAY });
+    const c = readOutcome(outcomesDirFor(agent, "global"), attempt.id)?.predictions[0].counts;
+    expect(c).toMatchObject({ nb: 4, cb: 4 });
+    expect(Object.keys(c?.perProject ?? {})).toHaveLength(2);
+  });
+});
+
 describe("E30 session enumeration", () => {
   it("agent sessions, PI_CODING_AGENT_SESSION_DIR and an absolute project sessionDir; empty / vanished cwd dropped", async () => {
     clearGitCache();

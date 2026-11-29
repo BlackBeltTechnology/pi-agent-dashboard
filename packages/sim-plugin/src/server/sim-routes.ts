@@ -16,7 +16,9 @@ import {
 } from "@blackbelt-technology/pi-dashboard-shared/cwd-guard.js";
 import {
   type AttemptView,
+  checkGlobalGlobs,
   checkProjectGlobs,
+  DEFAULT_GLOBAL_GLOBS,
   DEFAULT_PROJECT_GLOBS,
   dismissDraft,
   gitInfo,
@@ -187,7 +189,7 @@ export function mountSimRoutes(fastify: FastifyInstance, deps: SimRouteDeps): vo
       problems: l.problems.map(summary),
       pendingQueue: views
         .filter((a) => a.status === "pending")
-        .map((a) => ({ attempt: a.attempt.id, problemId: a.resolvedProblemId, at: a.attempt.at, what: a.attempt.what })),
+        .map((a) => ({ attempt: a.attempt.id, problemId: a.resolvedProblemId, at: a.attempt.at, what: redacted(a) ? REDACTED : a.attempt.what })),
       withheldQueue: views
         .filter((a) => !a.deliverable)
         .map((a) => ({ attempt: a.attempt.id, problemId: a.resolvedProblemId, at: a.attempt.at, reason: a.withheldReason ?? "withheld", trust: a.attempt.trust })),
@@ -200,7 +202,7 @@ export function mountSimRoutes(fastify: FastifyInstance, deps: SimRouteDeps): vo
 
   fastify.get<{ Querystring: Q; Params: { id: string } }>("/api/sim/problems/:id", async (req, reply) => {
     const { id } = req.params;
-    if (!ID_RE.test(id) || !PROBLEM_ID_RE.test(id)) {
+    if (!PROBLEM_ID_RE.test(id)) {
       reply.code(400).send({ error: "invalid id" });
       return;
     }
@@ -324,7 +326,10 @@ export function mountSimRoutes(fastify: FastifyInstance, deps: SimRouteDeps): vo
     if (!s) return;
     if (s.scope === "global") {
       const c = loadGlobalConfig(agent);
-      return { scope: "global", config: { ...c }, raw: readRawConfig(globalConfigPath(agent)) };
+      const raw = readRawConfig(globalConfigPath(agent));
+      // `harnessGlobs` = the user's own globs (editable); defaults are listed apart, so a save never copies them.
+      const custom = checkGlobalGlobs(Array.isArray(raw.harnessGlobs) ? raw.harnessGlobs : []).valid;
+      return { scope: "global", config: { ...c, harnessGlobs: custom, defaults: [...DEFAULT_GLOBAL_GLOBS] }, raw };
     }
     const c = loadProjectConfig(s.toplevel as string);
     const raw = readRawConfig(projectConfigPath(s.toplevel as string));
@@ -340,7 +345,12 @@ export function mountSimRoutes(fastify: FastifyInstance, deps: SimRouteDeps): vo
       reply.code(400).send({ error: "body must be an object" });
       return;
     }
-    const patch = s.scope === "global" ? pickGlobal(body) : body;
+    const picked = s.scope === "global" ? pickGlobal(body) : { patch: body };
+    if ("error" in picked) {
+      reply.code(400).send({ error: picked.error });
+      return;
+    }
+    const patch = picked.patch;
     const file = s.scope === "global" ? globalConfigPath(agent) : projectConfigPath(s.toplevel as string);
     const res = writeConfigPatch(file, patch, s.scope);
     if (!res.ok) {
@@ -351,15 +361,21 @@ export function mountSimRoutes(fastify: FastifyInstance, deps: SimRouteDeps): vo
   });
 }
 
-const GLOBAL_KEYS = new Set(["harnessGlobs", "deliveryBudget", "windowN", "autoObserve", "webTools"]);
-function pickGlobal(body: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(body)) if (GLOBAL_KEYS.has(k)) out[k] = v;
-  const num = (v: unknown, lo: number, hi: number) => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
-  if ("deliveryBudget" in out && !num(out.deliveryBudget, 1024, 64 * 1024)) delete out.deliveryBudget;
-  if ("windowN" in out && !num(out.windowN, 1, 200)) delete out.windowN;
-  if ("autoObserve" in out && typeof out.autoObserve !== "boolean") delete out.autoObserve;
-  if ("webTools" in out && !(Array.isArray(out.webTools) && out.webTools.length <= 50 && out.webTools.every((x) => typeof x === "string" && x.length <= 128))) delete out.webTools;
-  if ("harnessGlobs" in out && Array.isArray(out.harnessGlobs) && out.harnessGlobs.length > 100) delete out.harnessGlobs;
-  return out;
+const num = (v: unknown, lo: number, hi: number): boolean => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
+const GLOBAL_RULES: Record<string, [check: (v: unknown) => boolean, expect: string]> = {
+  harnessGlobs: [(v) => Array.isArray(v) && v.length <= 100, "an array of at most 100 globs"],
+  deliveryBudget: [(v) => num(v, 1024, 64 * 1024), "an integer from 1024 to 65536"],
+  windowN: [(v) => num(v, 1, 200), "an integer from 1 to 200"],
+  autoObserve: [(v) => typeof v === "boolean", "a boolean"],
+  webTools: [(v) => Array.isArray(v) && v.length <= 50 && v.every((x) => typeof x === "string" && x.length > 0 && x.length <= 128), "at most 50 tool names"],
+};
+
+/** Validate a global-config patch: unknown keys refused, every value in range (no silent drops). */
+function pickGlobal(body: Record<string, unknown>): { patch: Record<string, unknown> } | { error: string } {
+  for (const [k, v] of Object.entries(body)) {
+    const rule = GLOBAL_RULES[k];
+    if (!rule) return { error: `unknown global setting ${k}` };
+    if (!rule[0](v)) return { error: `${k} must be ${rule[1]}` };
+  }
+  return { patch: body };
 }

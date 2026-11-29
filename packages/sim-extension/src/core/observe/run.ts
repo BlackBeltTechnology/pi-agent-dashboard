@@ -160,7 +160,8 @@ export async function runObservation(opts: ObserveOptions): Promise<ObserveResul
           next = { result: recurrenceResult(c, n, age), source: "recurrence", counts: c };
         } else {
           const per: Record<string, Counts> = {};
-          for (const p of projects.values()) per[path.basename([...p.toplevels][0] ?? p.commonDir)] = windowCounts(p.sessions, a.at, pred.value, n, now);
+          // Keyed by common dir (unique), never a basename: two repos named `app` are two projects.
+          for (const p of projects.values()) per[p.commonDir] = windowCounts(p.sessions, a.at, pred.value, n, now);
           const pooled = pooledCounts(per);
           const kept = Object.fromEntries(Object.entries(per).filter(([, c]) => c.cb >= 1));
           next = { result: recurrenceResult(pooled, n, age), source: "recurrence", counts: { ...pooled, perProject: kept } };
