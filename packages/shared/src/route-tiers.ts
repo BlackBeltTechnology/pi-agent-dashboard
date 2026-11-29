@@ -68,6 +68,8 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "POST", path: "/api/access/provision/dismiss-all", tier: "operate" },
   { method: "POST", path: "/api/access/yolo", tier: "operate" },
   { method: "DELETE", path: "/api/kb/source-trust", tier: "operate" },
+  // add-self-improvement-memory: SIM reads are observe; every write (events, link, dismiss, observe, config) is operate.
+  { method: "DELETE", path: "/api/sim/unlinked/:id", tier: "operate" },
   { method: "DELETE", path: "/api/config/auth/providers/:id", tier: "control" },
   { method: "DELETE", path: "/api/device-session", tier: "observe" },
   { method: "DELETE", path: "/api/folders/goals/:id", tier: "control" },
@@ -169,6 +171,11 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "GET", path: "/api/kb/search", tier: "observe" },
   { method: "GET", path: "/api/kb/sources", tier: "observe" },
   { method: "GET", path: "/api/kb/stats", tier: "observe" },
+  // add-self-improvement-memory: SIM reads are observe; every write (events, link, dismiss, observe, config) is operate.
+  { method: "GET", path: "/api/sim/config", tier: "observe" },
+  { method: "GET", path: "/api/sim/problems", tier: "observe" },
+  { method: "GET", path: "/api/sim/problems/:id", tier: "observe" },
+  { method: "GET", path: "/api/sim/unlinked", tier: "observe" },
   { method: "GET", path: "/api/known-servers", tier: "operate" },
   { method: "GET", path: "/api/live-server/list", tier: "operate" },
   { method: "GET", path: "/api/mcp-client/effective", tier: "operate" },
@@ -551,6 +558,10 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "POST", path: "/api/services/:id/unpin", tier: "operate" },
   { method: "POST", path: "/api/session/spawn", tier: "control" },
   { method: "POST", path: "/api/shutdown", tier: "operate" },
+  // add-self-improvement-memory: SIM reads are observe; every write (events, link, dismiss, observe, config) is operate.
+  { method: "POST", path: "/api/sim/events", tier: "operate" },
+  { method: "POST", path: "/api/sim/observe", tier: "operate" },
+  { method: "POST", path: "/api/sim/unlinked/:id/link", tier: "operate" },
   { method: "POST", path: "/api/system-one/calibration", tier: "operate" },
   { method: "POST", path: "/api/system-one/eval", tier: "operate" },
   { method: "POST", path: "/api/system-one/keys/:keyRef", tier: "operate" },
@@ -581,6 +592,8 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "PUT", path: "/api/access/pi-trust/choice", tier: "operate" },
   { method: "PUT", path: "/api/config", tier: "operate" },
   { method: "PUT", path: "/api/kb/config", tier: "operate" },
+  // add-self-improvement-memory: SIM reads are observe; every write (events, link, dismiss, observe, config) is operate.
+  { method: "PUT", path: "/api/sim/config", tier: "operate" },
   { method: "PUT", path: "/api/mcp-client/servers/:name", tier: "operate" },
   { method: "PUT", path: "/api/mcp-client/servers/:name/enabled", tier: "operate" },
   { method: "PUT", path: "/api/mcp-client/servers/:name/project-override", tier: "operate" },

@@ -52,6 +52,7 @@
     "@blackbelt-technology/pi-dashboard-quota-plugin": "^0.11.0",
     "@blackbelt-technology/pi-dashboard-roles-plugin": "^0.11.0",
     "@blackbelt-technology/pi-dashboard-shared": "^0.11.0",
+    "@blackbelt-technology/pi-dashboard-sim-plugin": "^0.11.0",
     "@blackbelt-technology/pi-dashboard-subagents-plugin": "^0.11.0",
     "@blackbelt-technology/pi-dashboard-system-one-plugin": "^0.11.0",
     "@blackbelt-technology/pi-dashboard-team-plugin": "^0.11.0",

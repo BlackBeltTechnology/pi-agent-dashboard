@@ -1,0 +1,88 @@
+{
+  "name": "@blackbelt-technology/pi-dashboard-sim-plugin",
+  "version": "0.11.0",
+  "description": "Dashboard plugin for Self-Improvement Memory (SIM): browse harness problems and attempts at project and global scope, review unlinked edits and withheld attempts, mark outcomes, revert, merge, and run the outcome observer.",
+  "keywords": [
+    "pi-dashboard-plugin"
+  ],
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BlackBeltTechnology/pi-agent-dashboard",
+    "directory": "packages/sim-plugin"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/client/index.tsx",
+      "default": "./src/client/index.tsx"
+    },
+    "./client": {
+      "types": "./src/client/index.tsx",
+      "default": "./src/client/index.tsx"
+    },
+    "./server": {
+      "types": "./src/server/index.ts",
+      "default": "./src/server/index.ts"
+    }
+  },
+  "files": [
+    "src/",
+    "!**/AGENTS.md",
+    "!**/*.AGENTS.md",
+    "!**/__tests__",
+    "!**/*.test.ts",
+    "!**/*.test.tsx"
+  ],
+  "pi-dashboard-plugin": {
+    "id": "sim",
+    "displayName": "Self-Improvement Memory",
+    "i18nCatalog": "catalog",
+    "priority": 110,
+    "client": "./src/client/index.tsx",
+    "server": "./src/server/index.ts",
+    "claims": [
+      {
+        "slot": "sidebar-folder-section",
+        "component": "FolderSimSection"
+      },
+      {
+        "slot": "settings-section",
+        "component": "SimGlobalSettings",
+        "module": "./src/client/SimGlobalSettings.tsx"
+      },
+      {
+        "slot": "shell-overlay-route",
+        "component": "SimOverlayClaim",
+        "module": "./src/client/SimOverlayClaim.tsx",
+        "path": "/folder/:encodedCwd/sim",
+        "depth": 2,
+        "parentPath": "/folder/:encodedCwd"
+      }
+    ]
+  },
+  "peerDependencies": {
+    "fastify": "^5.0.0",
+    "react": ">=18.0.0",
+    "react-dom": ">=18.0.0",
+    "wouter": ">=3.0.0"
+  },
+  "dependencies": {
+    "@blackbelt-technology/dashboard-plugin-runtime": "^0.11.0",
+    "@blackbelt-technology/pi-dashboard-shared": "^0.11.0",
+    "@blackbelt-technology/pi-dashboard-sim-extension": "^0.11.0",
+    "@mdi/js": "^7.4.47",
+    "@mdi/react": "^1.6.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "fastify": "^5.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "wouter": "^3.9.0"
+  }
+}
