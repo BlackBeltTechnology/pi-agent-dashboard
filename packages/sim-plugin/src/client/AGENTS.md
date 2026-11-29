@@ -1,6 +1,6 @@
 # DOX — packages/sim-plugin/src/client
 
-See change: add-self-improvement-memory. Mock: `openspec/changes/add-self-improvement-memory/mockups/2026-11-29-sim-page/` (accepted).
+See change: add-self-improvement-memory. Mock: `openspec/changes/archive/2026-11-29-add-self-improvement-memory/mockups/2026-11-29-sim-page/` (accepted).
 
 | File | Purpose |
 |------|---------|
