@@ -33,7 +33,10 @@ export class SimObserver {
   private timer: NodeJS.Timeout | null = null;
   private status: SimObserverStatus = { running: false };
   private waiters: Array<() => void> = [];
-  constructor(private readonly opts: ObserverOptions) {}
+  private readonly opts: ObserverOptions;
+  constructor(opts: ObserverOptions) {
+    this.opts = opts;
+  }
 
   getStatus(): SimObserverStatus {
     return { ...this.status };
@@ -74,9 +77,10 @@ export class SimObserver {
         finish({ at: new Date().toISOString(), changed: 0, sessions: 0, filesRead: 0, durationMs: Date.now() - t0, error });
       }
     });
-    worker.on("error", (err) => {
-      this.opts.logger.error(`[sim-plugin] observation worker error: ${err.message}`);
-      finish({ at: new Date().toISOString(), changed: 0, sessions: 0, filesRead: 0, durationMs: Date.now() - t0, error: err.message });
+    worker.on("error", (err: unknown) => {
+      const message = err instanceof Error ? err.message : String(err);
+      this.opts.logger.error(`[sim-plugin] observation worker error: ${message}`);
+      finish({ at: new Date().toISOString(), changed: 0, sessions: 0, filesRead: 0, durationMs: Date.now() - t0, error: message });
     });
     worker.on("exit", () => finish({ at: new Date().toISOString(), changed: 0, sessions: 0, filesRead: 0, durationMs: Date.now() - t0, error: "worker exited" }));
     return true;
