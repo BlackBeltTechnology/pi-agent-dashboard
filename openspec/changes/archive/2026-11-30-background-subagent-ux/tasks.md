@@ -94,7 +94,7 @@
 
 ## 10. Manual verification
 
-- [ ] 10.1 Compare the dock, AgentControl result and event cards in the light and dark themes: the rows look like one component and the icons read clearly (test-plan: manual-only, #F15)
+- [x] 10.1 Compare the dock, AgentControl result and event cards in the light and dark themes: the rows look like one component and the icons read clearly (test-plan: manual-only, #F15)
 
 ## 11. Docs
 

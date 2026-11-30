@@ -367,17 +367,17 @@ Every sidebar action that opens a shell-owned content-area view (OpenSpec artifa
 
 ### Requirement: Plugin-owned overlay routes are dispatched exclusively via `shell-overlay-route`
 
-URL routes that belong to a plugin (full-screen pages mounted at the top of the shell, e.g. subagent popout, flow agent popout, future plugin overlays) SHALL be dispatched via the `shell-overlay-route` slot. The shell (`packages/client/src/App.tsx`) SHALL:
+URL routes that belong to a plugin (full-screen pages mounted at the top of the shell, e.g. subagent detail page, flow agent popout, future plugin overlays) SHALL be dispatched via the `shell-overlay-route` slot. The shell (`packages/client/src/App.tsx`) SHALL:
 
 - NOT contain any `useRoute(<plugin-owned-path>)` call for plugin pages.
-- NOT import any plugin popout component (`SubagentPopoutPage`, `FlowAgentPopoutPage`, `*PopoutClaim`, or equivalent).
+- NOT import any plugin page component (`SubagentDetailPage`, `SubagentDetailClaim`, `FlowAgentPopoutPage`, `*PopoutClaim`, or equivalent).
 - Mount exactly one `<ShellOverlayRouteSlot>` at the top of the desktop overlay switch.
 - Mount exactly one `<ShellOverlayRouteSlot>` inside `MobileShell.detailPanel`.
 - Treat the slot's match state as the single source of truth for "is a plugin overlay active?" via `useShellOverlayRouteMatched()`.
 
 When a plugin overlay claim matches, the slot's element SHALL render as the top-level content for that layout. The shell SHALL NOT fall through to `LandingPage`, `sessionDetail`, or any plugin-content-view slot for that URL.
 
-Pre-existing direct-dispatch code in App.tsx for `SubagentPopoutPage` (the `useRoute("/session/:sessionId/subagent/:agentId")` call, its decoded params, its cold-open subscribe effect, and both desktop+mobile dispatch arms) SHALL be removed.
+Pre-existing direct-dispatch code in App.tsx for the subagent page (the `useRoute("/session/:sessionId/subagent/:agentId")` call, its decoded params, its cold-open subscribe effect, and both desktop+mobile dispatch arms) SHALL be removed.
 
 #### Scenario: Desktop deep-link to a plugin overlay route renders the claim
 
@@ -404,7 +404,7 @@ Pre-existing direct-dispatch code in App.tsx for `SubagentPopoutPage` (the `useR
 #### Scenario: Shell static-analysis ban
 
 - **WHEN** static analysis (or a repo-lint test) inspects `packages/client/src/App.tsx`
-- **THEN** the file SHALL NOT contain `from "@blackbelt-technology/pi-dashboard-subagents-plugin"` imports for `SubagentPopoutPage` or `SubagentPopoutClaim`
+- **THEN** the file SHALL NOT contain `from "@blackbelt-technology/pi-dashboard-subagents-plugin"` imports for `SubagentDetailPage` or `SubagentDetailClaim`
 - **AND** the file SHALL NOT contain `from "@blackbelt-technology/pi-dashboard-flows-plugin"` imports for `FlowAgentPopoutPage` or `FlowAgentPopoutClaim`
 - **AND** the file SHALL NOT contain a `useRoute` call whose path begins with a plugin-owned namespace (`/session/:*/subagent/...`, `/session/:*/flow/...`)
 
