@@ -36,6 +36,8 @@ export { SubagentDetailPage } from "./SubagentDetailPage.js";
  * @deprecated Renamed to `SubagentDetailClaimProps`.
  */
 export type { SubagentDetailClaimProps as SubagentPopoutClaimProps } from "./SubagentDetailClaim.js";
+/** @deprecated Renamed to `SubagentDetailPageProps` (background-subagent-ux D7). */
+export type { SubagentDetailPageProps as SubagentPopoutPageProps } from "./SubagentDetailPage.js";
 /** @deprecated Renamed to `SubagentDetailPage` (background-subagent-ux D7). */
 export { SubagentDetailPage as SubagentPopoutPage } from "./SubagentDetailPage.js";
 // Hot-slot (`custom-entry-renderer`) claims load eagerly from this entry, not lazily by

@@ -2,7 +2,7 @@
 
 ## Why
 
-The producer `pi-dashboard-subagents` (0.8.x) runs a background agent again when it is steered (run N+1 on the same agent), after both completed and failed runs. The dashboard keeps the row terminal and drops run N+1's live text. The row reads "Completed" with run 1's result while the agent works (`packages/subagents-plugin/src/client/sessionEventReducer.ts:143`).
+The producer `pi-dashboard-subagents` (0.8.x) runs a background agent again when it is steered (run N+1 on the same agent), after both completed and failed runs. The dashboard keeps the row terminal and drops run N+1's live text. The row reads "Completed" with run 1's result while the agent works (the `started` terminal guard, `packages/subagents-plugin/src/client/sessionEventReducer.ts:154`).
 
 This was split out of `background-subagent-ux` after three doubt-review cycles showed that a reducer rule alone is unsound.
 
@@ -21,7 +21,7 @@ To be designed (draft scope, from the `background-subagent-ux` review findings):
 - **Reverse ghost.** A row `completed` while the producer lists the agent `running` (a dropped `started`) is healed by a snapshot. Today `reconcilable()` acts on live rows only (`toolRowFinalizer.ts:~446`).
 - **Possibly** forward `subagents:idle`, and elapsed time per run (`runStartedAt`).
 - **Specs likely touched:** `subagent-run-lifecycle`, `session-end-orphan-heal`, `in-memory-event-buffer`, `subagent-live-timeline`, `subagent-liveness-reconcile`, and `subagent-live-detail-reliability` (late-tick rule for background rows).
-- Mock reference: `openspec/changes/background-subagent-ux/mockups/2026-11-30-agent-control-ux` frames "Subagent states", "Bug repro" and the detail page's run-2 Proposed pane.
+- Mock reference: `openspec/changes/archive/2026-11-30-background-subagent-ux/mockups/2026-11-30-agent-control-ux` frames "Subagent states", "Bug repro" and the detail page's run-2 Proposed pane.
 
 ## Capabilities
 

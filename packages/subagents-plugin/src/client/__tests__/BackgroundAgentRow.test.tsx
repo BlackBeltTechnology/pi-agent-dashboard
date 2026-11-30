@@ -97,6 +97,11 @@ describe("BackgroundAgentRow — content per state (#E14)", () => {
   });
 });
 
+it("a question on a not-yet-started row shows asking, not queued", () => {
+  const view = renderRow(bgSub({ id: "bg-early", status: "created", asking: { questionId: "q1", question: "Scope?" } }));
+  expect(view.getByTestId("background-agent-row").getAttribute("data-state")).toBe("asking");
+});
+
 describe("dock groups (#E15, D4 pinning)", () => {
   const started = (background: boolean) => {
     let state = { pluginState: subagentSlot(new Map()) };

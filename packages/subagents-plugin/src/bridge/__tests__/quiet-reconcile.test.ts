@@ -139,10 +139,27 @@ describe("quiet-row reconcile", () => {
   });
 
   it("never treats an asking agent as quiet (#X7)", () => {
-    const pi = fakePi();
+    const pi = fakePi(() => [
+      { id: "bg-1", agentId: "A", status: "running", asking: '⏸asking q1 "Ship it?" (0s) → AgentControl(reply bg-1 q1)' },
+    ]);
     activate(pi);
     pi.events.emit("subagents:started", { id: "A", ...bg });
     pi.events.emit("subagents:question", { id: "bg-1", agentId: "A", question_id: "q1", run: 1 });
+    // One refresh fetches the question text; the silent asking agent costs nothing after it.
+    expect(queries(pi)).toBe(1);
+    expect(snapshots(pi).at(-1)).toMatchObject({ entries: [{ agentId: "A", asking: { questionId: "q1", question: "Ship it?" } }] });
+    vi.advanceTimersByTime(120_000);
+    expect(queries(pi)).toBe(1);
+  });
+
+  it("stops the interval when the session shuts down", () => {
+    const handlers = new Map<string, (e: unknown, c: unknown) => void>();
+    const pi = fakePi(() => [{ id: "bg-1", agentId: "A", status: "running" }]);
+    activate({ events: pi.events, on: (ev: string, h: (e: unknown, c: unknown) => void) => handlers.set(ev, h) });
+    pi.events.emit("subagents:started", { id: "A", ...bg });
+    expect(vi.getTimerCount()).toBe(1);
+    handlers.get("session_shutdown")?.({}, {});
+    expect(vi.getTimerCount()).toBe(0);
     vi.advanceTimersByTime(120_000);
     expect(queries(pi)).toBe(0);
   });

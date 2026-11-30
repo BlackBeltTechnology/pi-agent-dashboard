@@ -159,7 +159,15 @@ export function buildControlModel(input: Data, details: Data | undefined, subage
         view = {
           ...view,
           task: view.task ?? str(r.description),
-          latest: view.latest ?? (view.state === "asking" ? parseAskLine(r.asking).question : undefined),
+          latest:
+            view.latest ??
+            (view.state === "asking"
+              ? parseAskLine(r.asking).question
+              : view.state === "completed"
+                ? firstLine(str(r.result))
+                : view.state === "failed"
+                  ? firstLine(str(r.error) ?? str(r.result))
+                  : undefined),
         };
       }
     } else if (r) {
@@ -255,6 +263,8 @@ export function AgentControlRenderer({ toolInput, toolDetails, result, sessionId
     text: t(key, { count: counts.get(s) ?? 0 }, fb),
   }));
   if (model.queued > 0) summary.push({ state: "queued", text: t("rowSummaryQueued", { count: model.queued }, "{count} queued") });
+  // Per-state counts above 3 agents; queued agents (never rows) are always counted.
+  const shownSummary = total > SUMMARY_ABOVE ? summary : summary.filter((s) => s.state === "queued");
   const action = str(toolInput?.action) ?? "";
   const scope = scopeOf(toolInput ?? {});
   const scopeText = scope
@@ -278,9 +288,9 @@ export function AgentControlRenderer({ toolInput, toolDetails, result, sessionId
         <span className="font-medium text-[var(--text-primary)]">{TOOL_NAME}</span>
         <span>{action}</span>
         <span className="text-[var(--text-tertiary)]">{scopeText}</span>
-        {total > SUMMARY_ABOVE && summary.length > 0 && (
+        {shownSummary.length > 0 && (
           <span data-testid="agent-control-summary" className="ml-2 text-[var(--text-tertiary)] max-md:order-last max-md:ml-0 max-md:w-full">
-            {summary.map((s, i) => (
+            {shownSummary.map((s, i) => (
               <span key={s.state}>
                 {i > 0 && " · "}
                 <span className={s.state === "asking" ? "text-[var(--severity-warning-fg)]" : undefined}>{s.text}</span>

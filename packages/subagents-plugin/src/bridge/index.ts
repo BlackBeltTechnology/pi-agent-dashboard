@@ -315,6 +315,9 @@ export default function activate(ctx: unknown): void {
     if (!lastSeen.has(agentId) && !asking.has(agentId)) return;
     lastSeen.delete(agentId);
     asking.add(agentId);
+    // The frame carries only the question id: one registry refresh brings the question text
+    // (the producer sets the ask line before it emits the frame).
+    publishRegistry("quiet");
   });
   track("subagents:answer", (d) => {
     const agentId = str(d.agentId);
@@ -329,6 +332,18 @@ export default function activate(ctx: unknown): void {
     const agentId = agentOf(d);
     if (agentId && (lastSeen.has(agentId) || asking.has(agentId))) quietReconcile(1);
   });
+
+  // Session end: stop tracking and the interval (a superseded instance is already inert).
+  try {
+    c?.on?.("session_shutdown", () => {
+      if (!current()) return;
+      lastSeen.clear();
+      asking.clear();
+      syncTimer();
+    });
+  } catch {
+    /* no session lifecycle hook */
+  }
 
   // One retry when bridge-ready got no answer: the first lifecycle emission proves a producer is active.
   let retryArmed = false;

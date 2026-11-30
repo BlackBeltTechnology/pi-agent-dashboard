@@ -89,8 +89,10 @@ function rowStateOf(sub: SubagentState): BackgroundRowState {
   if (sub.status === "completed") return "completed";
   if (sub.status === "stopped") return "stopped";
   if (sub.status === "failed") return "failed";
+  // A question proves the agent runs, even before its `started` frame lands.
+  if ((sub as PluginSubagentState).asking) return "asking";
   if (sub.status === "created" || queuePositionOf(sub) !== undefined) return "queued";
-  return (sub as PluginSubagentState).asking ? "asking" : "running";
+  return "running";
 }
 
 /** Map a subagent state to its row view. */

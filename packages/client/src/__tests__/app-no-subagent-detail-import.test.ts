@@ -15,7 +15,8 @@ const src = fs.readFileSync(path.resolve(__dirname, "../App.tsx"), "utf8");
  * @structural-pin shell/plugin boundary: App.tsx must not import plugin overlay components; no render-level equivalent
  */
 describe("App.tsx import ban for subagent detail components", () => {
-  const importLines = src.split("\n").filter((l) => /^\s*(import|export)\b|from\s+["']/.test(l));
+  // Whole declarations (a multi-line `import { … } from "…"` included), not single lines.
+  const importLines = src.match(/^\s*(?:import|export)\b[^;]*?(?:from\s*["'][^"']*["']|["'][^"']*["'])/gm) ?? [];
   for (const name of ["SubagentDetailPage", "SubagentDetailClaim", "SubagentPopoutPage", "SubagentPopoutClaim"]) {
     it(`does not import ${name}`, () => {
       expect(importLines.join("\n")).not.toContain(name);

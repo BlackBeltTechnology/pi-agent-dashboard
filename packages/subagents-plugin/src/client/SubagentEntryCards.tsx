@@ -149,7 +149,7 @@ export function SubagentRunCard({ body, sessionId }: CustomEntryRendererProps) {
     data = undefined;
   }
   const result = typeof data?.result === "string" ? data.result : undefined;
-  const statusState = typeof data?.status === "string" ? RUN_STATE[data.status] : undefined;
+  const statusState = typeof data?.status === "string" && Object.hasOwn(RUN_STATE, data.status) ? RUN_STATE[data.status] : undefined;
   const state = statusState ?? (data?.status === undefined && result ? "completed" : undefined);
   if (!data || !state) return <Plain body={body} />;
   const bgId = typeof data.id === "string" ? data.id : undefined;

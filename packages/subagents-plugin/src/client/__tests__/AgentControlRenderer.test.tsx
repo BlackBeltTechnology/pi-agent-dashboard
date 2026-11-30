@@ -109,6 +109,21 @@ describe("AgentControl rows", () => {
     expect(v.getByTestId("agent-control-summary").textContent).toContain("2 queued");
   });
 
+  it("counts queued agents even at 3 or fewer listed", () => {
+    const v = renderControl({ action: "wait" }, { agents: [record("bg-q1", "q1", "Q1", "queued"), record("bg-q2", "q2", "Q2", "queued")] });
+    expect(v.getByTestId("agent-control-summary").textContent).toBe("2 queued");
+  });
+
+  it("fills a finished row's line from the record when plugin state has none", () => {
+    setMap(asSub("d", "DocScribe", "completed"), asSub("f", "Explore", "failed"));
+    const v = renderControl(
+      { action: "wait" },
+      { agents: [record("bg-d", "d", "DocScribe", "completed", { result: "Wrote FAQ" }), record("bg-f", "f", "Explore", "error", { error: "529 overloaded" })] },
+    );
+    const lines = v.getAllByTestId("background-agent-row-latest").map((e) => e.textContent);
+    expect(lines).toEqual(expect.arrayContaining(["Wrote FAQ", "529 overloaded"]));
+  });
+
   it("orders asking → finished in result → running by newest frame → older finished (#E5)", () => {
     setMap(
       asSub("old", "Older", "completed", { result: "old" }),

@@ -108,7 +108,7 @@ The producer's run-state events carry the **`bg-` id in `id`** and the agent id 
 **Timer and cadence.**
 
 - One 15 s interval runs only while the map holds a live agent. It is `unref`'d.
-- The handle is stored on a process-global symbol together with a generation number. A re-initialized bridge entry (extension reload) increments the generation and clears the previous instance's interval before it creates its own, so intervals never multiply. The bridge has no teardown hook (`bridge/index.ts:120-176`), so the bus handlers of a superseded instance stay subscribed; each handler checks the generation and does nothing when stale.
+- The handle is stored per event bus (a process-global `WeakMap` keyed by the bus) together with a generation number; a subagent's in-process child session has its own bus, so its bridge never supersedes the parent's. A re-initialized bridge entry (extension reload) increments the generation and clears the previous instance's interval before it creates its own, so intervals never multiply. The bridge has no teardown hook (`bridge/index.ts:120-176`), so the bus handlers of a superseded instance stay subscribed; each handler checks the generation and does nothing when stale.
 - When any agent has `now - lastSeen ≥ 30 s`, the bridge runs `publishRegistry` with `kind: "quiet"` (same `scope: "registry"` slot). Each answer resets the clock of every agent it lists, so a silent agent costs at most one query per 30 s per session.
 
 **A quiet snapshot never ends a row by absence.**

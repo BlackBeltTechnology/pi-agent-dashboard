@@ -90,6 +90,7 @@ describe("subagents:run card (#E12)", () => {
   });
 
   it.each([
+    ["inherited status name", run({ status: "constructor", result: "x" })],
     ["no status, no result", run({})],
     ["truncated JSON", run({ status: "completed", result: "x" }).slice(0, 25)],
   ])("plain-text fallback: %s", (_l, body) => {

@@ -27,7 +27,7 @@ When the dashboard bridge of a session initializes (session start, extension rel
 
 ### Requirement: A quiet live background agent triggers a reconcile
 
-The bridge SHALL track when it last saw a frame for each background agent it knows is live and not asking (an asking agent is legitimately silent until answered). Lifecycle, entry, delta, question and answer frames SHALL all count. Each registry snapshot SHALL seed or reset that time for every live agent it lists, and SHALL drop the agents it does not list. While at least one tracked agent is live, the bridge SHALL check every 15 seconds. When some agent has had no frame and no snapshot listing for 30 seconds or more, the bridge SHALL query `subagents:list` once and publish the answer as a `subagent_registry_snapshot` with `kind: "quiet"`.
+The bridge SHALL track when it last saw a frame for each background agent it knows is live and not asking (an asking agent is legitimately silent until answered). Lifecycle, entry, delta, question and answer frames SHALL all count. A question frame for a tracked agent SHALL trigger one registry refresh, so the question text (carried only by the snapshot) reaches the asking row. Each registry snapshot SHALL seed or reset that time for every live agent it lists, and SHALL drop the agents it does not list. While at least one tracked agent is live, the bridge SHALL check every 15 seconds. When some agent has had no frame and no snapshot listing for 30 seconds or more, the bridge SHALL query `subagents:list` once and publish the answer as a `subagent_registry_snapshot` with `kind: "quiet"`.
 
 #### Scenario: Lost end frame heals without reload
 - **GIVEN** background agent A shows running, but its producer already finished it and the end frame was lost
@@ -57,7 +57,7 @@ A snapshot with `kind: "quiet"` SHALL apply only the statuses it lists (complete
 
 ### Requirement: The quiet-row timer does not multiply
 
-The bridge SHALL keep at most one quiet-row timer per process. A re-initialized bridge entry (extension reload) SHALL stop the previous timer before starting its own, and the bus handlers of a superseded bridge instance SHALL no longer update quiet tracking or query the registry. The timer SHALL NOT keep the process alive. Each quiet reconcile SHALL log one debug line with the session id, the quiet agent count and whether a producer answered.
+The bridge SHALL keep at most one quiet-row timer per event bus (a subagent's in-process child session has its own bus and SHALL NOT stop the parent's timer). A re-initialized bridge entry on the same bus (extension reload) SHALL stop the previous timer before starting its own, and the bus handlers of a superseded bridge instance SHALL no longer update quiet tracking or query the registry. The timer SHALL NOT keep the process alive. Each quiet reconcile SHALL log one debug line with the session id, the quiet agent count and whether a producer answered.
 
 #### Scenario: Extension reload
 - **GIVEN** the bridge entry initialized and started its timer
