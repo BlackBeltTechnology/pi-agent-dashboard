@@ -672,7 +672,7 @@ export function registerFileRoutes(
   // Without `detect`, this is a single-readdir enumeration with no filesystem
   // probes — use `GET /api/browse/flags` to classify lazily.
   // See change: split-browse-flags.
-  fastify.get<{ Querystring: { path?: string; q?: string; detect?: string } }>(
+  fastify.get<{ Querystring: { path?: string; q?: string; detect?: string; files?: string; hidden?: string; ext?: string } }>(
     "/api/browse",
     { preHandler: networkGuard },
     async (request, reply) => {
@@ -685,7 +685,14 @@ export function registerFileRoutes(
         const result = await listDirectories(
           requested,
           request.query.q || undefined,
-          { detect: request.query.detect === "1" },
+          {
+            detect: request.query.detect === "1",
+            files: request.query.files === "1",
+            hidden: request.query.hidden === "1",
+            ext: request.query.ext || undefined,
+            // Independent of confinement: `browseConfineRemote=false` must not expose credential dirs.
+            excludeForbidden: !isLocallyTrusted({ ip: request.ip, headers: request.headers }, deps.localTrust),
+          },
         );
         if (roots) {
           result.confined = true;

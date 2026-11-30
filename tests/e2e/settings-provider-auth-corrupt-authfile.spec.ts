@@ -198,7 +198,7 @@ test.describe("settings provider auth with a corrupt auth.json", () => {
       // provider. This PUT goes to the REAL server and must succeed against
       // the corrupt file (healing it), then the row shows the masked key.
       await apiKeyOptions.first().click();
-      await page.locator("#provider-api-key-input").fill("sk-e2e-test-key-123");
+      await page.getByTestId("env-api-key").fill("sk-e2e-test-key-123");
       await page.getByTestId("dialog-submit").click();
 
       await expect(page.getByTestId("provider-add-dialog")).toHaveCount(0, { timeout: 20_000 });

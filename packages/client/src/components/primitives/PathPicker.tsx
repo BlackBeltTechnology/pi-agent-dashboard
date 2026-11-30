@@ -1,6 +1,6 @@
 import { parsePathInput, withTrailingSep } from "@blackbelt-technology/pi-dashboard-shared/platform/paths.js";
 import type { BrowseEntry, BrowseResult } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
-import { mdiArrowUp, mdiCheck, mdiFolder, mdiFolderPlusOutline } from "@mdi/js";
+import { mdiArrowUp, mdiCheck, mdiFileOutline, mdiFolder, mdiFolderPlusOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type React from "react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -48,6 +48,14 @@ interface Props {
    * See change: redesign-folder-workspace-add-flow.
    */
   sessionCounts?: Map<string, number>;
+  /**
+   * `"file"` lists files after folders and lets a file row fill the input; single-select only
+   * (ignored with `selection`). Default `"directory"`: unchanged, requests no files.
+   * See change: add-provider-env-config (D9).
+   */
+  mode?: "directory" | "file";
+  /** File mode: extensions sent as `ext`, behind an on-by-default filter toggle. */
+  accept?: string[];
 }
 
 /**
@@ -81,8 +89,18 @@ const EMPTY_SEL: RowSel = { selected: [], anchor: null, cursor: null };
 
 const keyOf = (p: string) => pathKey(p, inferPlatform([p]));
 
-export function PathPicker({ initialPath, onSelect, onCancel, rows = 8, onOpenServers, selection, sessionCounts }: Props) {
+export function PathPicker({ initialPath, onSelect, onCancel, rows = 8, onOpenServers, selection, sessionCounts, mode, accept }: Props) {
   const multiSelect = selection !== undefined;
+  const fileMode = mode === "file" && !multiSelect;
+  const [showHidden, setShowHidden] = useState(false);
+  const [filterOn, setFilterOn] = useState(true);
+  // Read by `fetchDir` (stable callback); only truthy flags are sent, so default calls are unchanged.
+  const browseExtraRef = useRef<{ files?: boolean; hidden?: boolean; ext?: string[] }>({});
+  browseExtraRef.current = {
+    ...(fileMode ? { files: true } : {}),
+    ...(showHidden && !multiSelect ? { hidden: true } : {}),
+    ...(fileMode && filterOn && accept?.length ? { ext: accept } : {}),
+  };
   const [inputValue, setInputValue] = useState(initialPath ?? "");
   const [entries, setEntries] = useState<BrowseEntry[]>([]);
   const [parentPath, setParentPath] = useState<string | null>(null);
@@ -165,7 +183,7 @@ export function PathPicker({ initialPath, onSelect, onCancel, rows = 8, onOpenSe
       setDenial(null);
       setOutsideRoots(null);
       try {
-        const result = await browseDirectory(dir, { q, signal: ctrl.signal });
+        const result = await browseDirectory(dir, { q, signal: ctrl.signal, ...browseExtraRef.current });
         // Ignore stale response if a newer request superseded us
         if (abortRef.current !== ctrl) return;
         if (dir === undefined && homeRef.current === null) homeRef.current = result.current;
@@ -190,8 +208,9 @@ export function PathPicker({ initialPath, onSelect, onCancel, rows = 8, onOpenSe
         // errors are swallowed silently — the picker keeps the flag-less
         // entries and just doesn't render badges.
         // See change: split-browse-flags.
-        if (result.entries.length > 0) {
-          const paths = result.entries.map((e) => e.path);
+        const paths0 = result.entries.some((e) => !e.isFile);
+        if (paths0) {
+          const paths = result.entries.filter((e) => !e.isFile).map((e) => e.path);
           classifyPaths(paths, { signal: ctrl.signal })
             .then((flagMap) => {
               if (abortRef.current !== ctrl) return;
@@ -259,7 +278,8 @@ export function PathPicker({ initialPath, onSelect, onCancel, rows = 8, onOpenSe
   useEffect(() => {
     if (initialPath) {
       const { parent, partial } = parseInput(initialPath);
-      void fetchDir(parent, partial);
+      // File mode opens at the value's directory, not filtered to the filename.
+      void fetchDir(parent, fileMode ? "" : partial);
     } else {
       // Discarded with a stated handler. See change: cleanup-client-plugin-promises.
       void fetchDir(undefined, "")
@@ -277,6 +297,16 @@ export function PathPicker({ initialPath, onSelect, onCancel, rows = 8, onOpenSe
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Re-list when a toggle flips (not on mount).
+  const togglesMountedRef = useRef(false);
+  useEffect(() => {
+    if (!togglesMountedRef.current) {
+      togglesMountedRef.current = true;
+      return;
+    }
+    void fetchDir(fetchedDirRef.current ?? undefined, fetchedQRef.current, true);
+  }, [showHidden, filterOn, fetchDir]);
 
   // Auto-focus input
   useEffect(() => {
@@ -370,7 +400,12 @@ export function PathPicker({ initialPath, onSelect, onCancel, rows = 8, onOpenSe
     if (item.type === "parent" && parentPath) {
       descendInto(parentPath);
     } else if (item.type === "entry") {
-      descendInto(item.entry.path);
+      if (item.entry.isFile) {
+        userEditedRef.current = true;
+        setInputValue(item.entry.path);
+      } else {
+        descendInto(item.entry.path);
+      }
     } else if (item.type === "create-here") {
       if (!fetchedDirRef.current) return;
       void createFolder(fetchedDirRef.current, item.name);
@@ -418,6 +453,10 @@ export function PathPicker({ initialPath, onSelect, onCancel, rows = 8, onOpenSe
 
     // Rule 3: exactly one candidate → complete (don't close)
     if (entries.length === 1 && ptTrim) {
+      if (entries[0].isFile) {
+        setInputValue(entries[0].path);
+        return true;
+      }
       descendInto(entries[0].path);
       return true;
     }
@@ -833,7 +872,7 @@ export function PathPicker({ initialPath, onSelect, onCancel, rows = 8, onOpenSe
                       : undefined
                   }
                 >
-                  <Icon path={mdiFolder} size={0.6} className="shrink-0 text-[var(--text-secondary)]" />
+                  <Icon path={entry.isFile ? mdiFileOutline : mdiFolder} size={0.6} className="shrink-0 text-[var(--text-secondary)]" />
                   <span className="flex-1 truncate">{entry.name}</span>
                   {isAdded && (
                     <span
@@ -910,6 +949,20 @@ export function PathPicker({ initialPath, onSelect, onCancel, rows = 8, onOpenSe
           {sel.selected.length > 0
             ? i18nT("folders.selectedCount", { count: sel.selected.length }, `${sel.selected.length} selected`)
             : ""}
+        </div>
+      )}
+      {!multiSelect && (
+        <div className="flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs text-[var(--text-secondary)]">
+          <label className="inline-flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} />
+            {i18nT("pathPicker.showHidden", undefined, "Show hidden")}
+          </label>
+          {fileMode && accept && accept.length > 0 && (
+            <label className="inline-flex items-center gap-1.5 cursor-pointer">
+              <input type="checkbox" checked={filterOn} onChange={(e) => setFilterOn(e.target.checked)} />
+              {i18nT("pathPicker.onlyTypes", { types: accept.join(", ") }, `Only ${accept.join(", ")} files`)}
+            </label>
+          )}
         </div>
       )}
       {/* Multi-select owns no answer, so Cancel/Select belong to the hosting

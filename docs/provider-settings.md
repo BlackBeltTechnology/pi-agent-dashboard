@@ -1,0 +1,154 @@
+# Provider settings (Settings → Providers)
+
+Sign-in pane for API-key providers. Stores pi's `env` next to the key. Host detection fills values.
+See change: add-provider-env-config.
+
+## Pane
+
+- Add (`ProviderAddDialog`) + row Edit (`AuthRow`) share one pane.
+- Dropdown `Sign in with` picks method. Pane shows only that method's inputs.
+- No variable names outside Advanced.
+- Advanced = `<details>` + text area. One `NAME=value` per line. Every api-key Add/Edit where pi passes `env`.
+- Add stays disabled until required inputs complete.
+- Secret hint: pi stores value in `auth.json`.
+- Region = select. Vertex default `global`.
+- Catalogue: `packages/shared/src/provider-env-catalog.ts`. Plain data: methods, fields, `key: required|optional|none`, `envPassthrough`, `check`.
+- Catalogue = UX metadata. pi judges whether setup works.
+
+```mermaid
+flowchart LR
+  D["GET detect"] --> P
+  K["GET key-file"] --> P
+  P["Settings pane"] --> W
+  A["Advanced"] --> W
+  W["PUT api-key (patch, lock)"] --> J[("auth.json")]
+  W --> V["Vertex key check"]
+  J --> C["checkAuth"] --> S["status row"]
+```
+
+## Host detection — `GET /api/provider-auth/detect?provider=`
+
+- Module `packages/server/src/auth/provider-host-detect.ts`. Reads host account server runs as.
+- Returns names only. Never secrets. Files capped 64 KiB. Unreadable/malformed → not found.
+- Tier `operate`. Client re-calls for "check again". No cache, no poll.
+- Returns `suggested` method.
+
+| Provider | Reads | Returns |
+|---|---|---|
+| `google-vertex` | ADC file pi reads: `GOOGLE_APPLICATION_CREDENTIALS`, else `~/.config/gcloud/application_default_credentials.json`. No `CLOUDSDK_CONFIG` (pi ignores). | `adc?: {project?, account?}`. Project = `quota_project_id`, else active gcloud config `core/project`. Account = ADC `client_email` only. Suggests `adc`, else key file. |
+| `amazon-bedrock` | `~/.aws/config` (`AWS_CONFIG_FILE`) profiles + `region`; `~/.aws/credentials` (`AWS_SHARED_CREDENTIALS_FILE`) section names only; env `AWS_ACCESS_KEY_ID`, `AWS_CONTAINER_CREDENTIALS_*`, `AWS_WEB_IDENTITY_TOKEN_FILE` | `profiles: {name, region?}[]`, `chain?: environment\|container role\|web identity`. Suggests `profile`, else `chain`, else `bearer`. |
+
+Pane rules:
+- gcloud login without project → one Project input.
+- No AWS profiles → profile method hidden. No dead end.
+- Nothing preselected that cannot work on host.
+- Filled project not an input. Override via Advanced.
+
+## Key file — `GET /api/provider-auth/key-file?path=`
+
+- Tier `operate`. Realpath (symlinks resolved) passes browse confinement for non-local requests (shared roots + forbidden subjects).
+- Regular file, ≤ 64 KiB, JSON, `type: "service_account"`.
+- 200 `{ok:true, project: project_id, account: client_email}`.
+- Else `{ok:false, error}`: `key_file_not_found`, `key_file_too_large`, `key_file_not_service_account`, `key_file_outside_roots`, `key_file_unreadable`.
+- `private_key` + other fields never leave server.
+- Client writes `GOOGLE_CLOUD_PROJECT` in same patch as path.
+
+## Write — `PUT /api/provider-auth/api-key`
+
+Body `{ provider, key?: string|null, env?: { set?: Record<string,string>, remove?: string[] } }`.
+`env` = patch. `set` writes. `remove` deletes. Other stored names kept. Merge runs inside `writeCredential` lock.
+
+| Request | Result |
+|---|---|
+| `key: "v"` | key replaced. `env` kept. |
+| `key: null` | key removed. `env` kept. Method switch to key-less method. No entry + no `set` → `nothing_to_save`. |
+| `env` patch | applied. key kept. New entry has no `key`. |
+| neither / empty patch | 400 `nothing_to_save` |
+| `env: {}` and nothing stored | writes bare `{type:"api_key"}`. Bedrock Host login (D3 exception). |
+| `key: ""` | 400 `key_empty` |
+| name in `set` + `remove` | 400 `env_patch_conflict` |
+
+Key-less methods: `key: "none"` in catalogue (Bedrock Host login, Vertex `adc`/`service-account`). Entry holds `env` only.
+
+Error codes (all `provider_auth.*`, body `{error, code, vars?}`):
+
+| Code | Status | Cause |
+|---|---|---|
+| `provider_required` | 400 | missing `provider` |
+| `nothing_to_save` | 400 | no key, no env change |
+| `key_empty` | 400 | `""` or non-string key |
+| `env_patch_conflict` | 400 | name in set + remove; `vars.name` |
+| `env_name_invalid` | 400 | not `^[A-Za-z_][A-Za-z0-9_]*$`, or `__proto__`/`constructor`/`prototype` |
+| `env_name_reserved` | 400 | in `isReservedEnvName` (vault list) unless catalogued/common for provider |
+| `env_value_invalid` | 400 | non-string value, malformed `env`/`set` |
+| `env_value_too_long` | 400 | name > 128 or value > 8192 UTF-16 units |
+| `env_too_many` | 400 | > 64 names after patch |
+| `env_key_reference` | 400 | `remove` of `X` while resulting key holds `$X`/`${X}` |
+| `credential_type_conflict` | 409 | other credential type stored under same key |
+
+- Required fields enforced by UI, not API. API accepts any shape pi accepts.
+- Response carries fresh status row. Never waits for Vertex check.
+- Every write calls `notifyBridges()` (`credentials_updated`).
+- Name pattern allows lower-case (pi reads lower-case proxy names).
+
+## Status row
+
+- Any stored `type:"api_key"` entry listed, `source:"stored"`, removable. Bare entry included.
+- `maskedKey` only with a key. OAuth credential never configures api-key twin.
+- Stored id with no catalogue row + no custom endpoint → "stored but unregistered" row.
+- `env` projection `{name, value?, secret?}[]`.
+
+Masking:
+- catalogue `secret` field → masked.
+- uncatalogued name → masked.
+- URL with userinfo → masked.
+- `file` field (path) → shown.
+
+Readiness `piReady`:
+- Source = pi's own verdict. Server runtime `checkAuth(id)` (`getRegistryRuntime()`). Not bridge catalogue.
+- Module `packages/server/src/auth/provider-readiness.ts`. 2 s timeout per call. Concurrency 4.
+- Cached per `auth.json` stamp. Cleared on every write. Throw/timeout → no `piReady`.
+- Reflects server host environment. Docker / remote bridge sessions may differ.
+- Provider unknown to server runtime (extension-registered) → no `piReady`.
+- `missing` only when `piReady` false. Computed from stored `env` only. Names fields only when pi says not ready.
+- `method` explains setup. `keyCheck` from in-memory map.
+- Not ready or key check failed → one-line warning text `provider-env-not-ready`. No health pill.
+
+## Vertex key check
+
+- Module `packages/server/src/auth/vertex-key-check.ts`.
+- After PUT storing `google-vertex` key: `keyCheck: pending`, respond, then call
+  `POST https://aiplatform.googleapis.com/v1/publishers/google/models/<model>:countTokens?key=…`.
+- 10 s timeout. `redirect: "manual"`. Key in query only. Never logged. countTokens generates nothing.
+- 401/403/timeout/network error → `failed` (+ status, Google message). Else `ok`.
+- In-memory map keyed provider + write seq. Later save/DELETE drops entry. Old result never overwrites new. Lost on restart.
+- Pane polls status 1 s while pending, max 12 s. Then dialog closes as saved.
+- Not a block. Key stays saved.
+- Bound-key requirement: unbound key → 401 "API keys are not supported by this API". Needs service-account-bound key.
+- Gemini keys belong under Google (Gemini), not Vertex.
+- Vertex EU residency needs key file or gcloud login. API key ignores project/location.
+- Methods: `api-key`, `adc` (project from gcloud login + location), `service-account` (key file, project from key file, location).
+
+## Storage + conflicts
+
+- `auth.json` = pi's plaintext file, mode 0600. `env` secrets get same protection as keys.
+- `credential-at-rest-encryption` does NOT cover `auth.json`.
+- Anthropic federation (`ANTHROPIC_WORKSPACE_ID`, `ANTHROPIC_SERVICE_ACCOUNT_ID`, all-required set) vs Claude subscription: one storage key → 409 `credential_type_conflict`. Remove first. `env` on OAuth credentials = non-goal.
+- Key-file paths visible to any client reading status. Contents never served.
+
+## Browse additions — `GET /api/browse`
+
+- `files=1`: files after dirs (symlinks to files via `stat`, `isFile:true`).
+- `hidden=1`: dot entries.
+- `ext=`: server-side extension filter before 200-entry cap. Case-insensitive, leading dot optional. Ignored without `files=1`. Dirs and files cap separately.
+- `detect=1` probes directories only.
+- Non-local request + `files=1` or `hidden=1`: drop any entry whose realpath is/inside a forbidden subject (`packages/shared/src/forbidden-subjects.ts`). Default listings unchanged.
+- File contents never returned.
+- `PathPicker` `mode:"file"`, `accept?: string[]` → `ext`, Show hidden, New folder. `PathPickerDialog` verifies file by listing parent.
+
+## Drift test
+
+- `packages/server/src/__tests__/provider-env-catalog.drift.test.ts`.
+- Finds pi-ai dir by Node lookup from pi-coding-agent. Reads `dist/**/*.js` as text. Loads `dist/providers/*.js` by file URL.
+- Checks: env names by call site vs catalogue; `piLoginOption` vs pi login select ids; `envPassthrough` vs pi `resolve`; secret flags (`KEY`/`SECRET`/`TOKEN`/`PASSWORD` words; `file` fields never secret).
+- Fails on pi bump when catalogue stale. Fix catalogue, not test.

@@ -129,7 +129,7 @@ both persist (last writer wins only for the same name), and the client never res
 | `key: "<value>"` | key replaced; stored `env` kept |
 | `key: null` | stored key removed; stored `env` kept (method switch to a key-less method); no stored entry and no `set` → `nothing_to_save` |
 | `env` patch | applied; stored key kept; a new entry is written with no `key` field |
-| neither, or an empty patch | 400 `provider_auth.nothing_to_save` |
+| neither, or an empty patch | 400 `provider_auth.nothing_to_save` — except an `env` object with nothing in it when NO entry is stored: writes a bare `{ type: "api_key" }` (Bedrock Host login; decided during ship-it) |
 | `key: ""` | 400 `provider_auth.key_empty` |
 | a name in both `set` and `remove` | 400 `provider_auth.env_patch_conflict` |
 
@@ -293,6 +293,14 @@ No variable names in the pane; Add stays disabled until complete. Approved mock:
   `project_id` / `client_email` returned.
 - [The key check sends the key to Google] → it is Google's own key, sent to the fixed Google host only, no
   redirects; a failed check never blocks the save.
+- [Audit (task 2.9): an invalid Vertex key answered with HTTP 400 `API_KEY_INVALID` (or a 3xx/5xx/429) counts as
+  `ok`] → accepted as specified: only 401/403/timeout/network fail, so a transient or project-side answer never
+  flags a good key. Follow-up candidate: fail on a 400 whose body reason is `API_KEY_*`.
+- [Audit: readiness cache stamp taken after the auth.json read; concurrent cold status requests each probe; a timed-out
+  probe's "unknown" stays cached until the next write] → accepted (bounded: 2 s, concurrency 4; any dashboard write
+  invalidates). `checkAuth` never runs `!command` keys: pi's credential store returns command values unresolved.
+- [Audit: a catalogued non-secret field holding a token in a URL query string would be shown] → accepted; no such field
+  is catalogued (only userinfo URLs are masked).
 - [The drift test executes pi's `login` and `resolve` with recording fakes] → it aborts at the first prompt and
   writes nothing. A pi refactor fails it loudly rather than letting it pass silently.
 

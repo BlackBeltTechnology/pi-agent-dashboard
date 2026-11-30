@@ -69,6 +69,7 @@ One row per file.
 | `plugin-embedded-app.spec.ts` | → `plugin-embedded-app.spec.ts.AGENTS.md` |
 | `plugin-oauth-flow.spec.ts` | → `plugin-oauth-flow.spec.ts.AGENTS.md` |
 | `preview-denial-remedy.spec.ts` | → `preview-denial-remedy.spec.ts.AGENTS.md` |
+| `provider-env-config.spec.ts` | L3 provider settings vs real server (F5, F6). See change: add-provider-env-config. → see `provider-env-config.spec.ts.AGENTS.md` |
 | `provider-models-refresh.spec.ts` | → `provider-models-refresh.spec.ts.AGENTS.md` |
 | `push-webhook-settings.spec.ts` | → `push-webhook-settings.spec.ts.AGENTS.md` |
 | `README.md` | → `README.md.AGENTS.md` |

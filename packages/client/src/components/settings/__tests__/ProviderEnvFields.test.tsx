@@ -1,0 +1,400 @@
+/**
+ * ProviderEnvFields — the host-filled settings pane for an api-key credential.
+ *
+ * Covers tasks 4.1 / E27–E34 / F4 of change add-provider-env-config: detect
+ * preselects, key-file inspection, patch of changed names only, Advanced
+ * masked lines, key-less switch, and "no variable names outside Advanced".
+ */
+
+import { COMMON_ENV_FIELDS, PROVIDER_ENV_CATALOG, PROVIDER_KEY_ENV } from "@blackbelt-technology/pi-dashboard-shared/provider-env-catalog.js";
+import type { ProviderAuthStatus, ProviderHostDetect } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ENV_MASK_MARKER, type EnvDraft, ProviderEnvFields } from "../ProviderEnvFields.js";
+
+// The real picker lists the host's files; here Browse just answers with a fixed path.
+vi.mock("../../primitives/PathPickerDialog.js", () => ({
+  PathPickerDialog: ({ onSelect, mode, accept }: { onSelect: (p: string) => void; mode?: string; accept?: string[] }) => (
+    <button type="button" data-testid="picker-pick" data-mode={mode} data-accept={(accept ?? []).join(",")} onClick={() => onSelect("/run/secrets/vertex-sa.json")}>
+      pick
+    </button>
+  ),
+}));
+
+const KEY_FILES: Record<string, unknown> = {
+  "/run/secrets/vertex-sa.json": { ok: true, project: "rackinspect-prod", account: "vertex-sa@rackinspect-prod.iam" },
+  "/run/secrets/db-password": { ok: false, error: "provider_auth.key_file_not_service_account" },
+};
+
+interface Host {
+  detect: ProviderHostDetect;
+  /** Replace the detect answer between calls (Check again). */
+  next?: ProviderHostDetect;
+}
+
+let calls: string[] = [];
+function stubHost(host: Host) {
+  calls = [];
+  let detects = 0;
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    calls.push(url);
+    if (url.includes("/api/provider-auth/detect")) {
+      detects++;
+      return { ok: true, status: 200, json: async () => (detects > 1 && host.next ? host.next : host.detect) } as any;
+    }
+    if (url.includes("/api/provider-auth/key-file")) {
+      const path = decodeURIComponent(url.split("path=")[1] ?? "");
+      return { ok: true, status: 200, json: async () => KEY_FILES[path] ?? { ok: false, error: "provider_auth.key_file_not_found" } } as any;
+    }
+    return { ok: true, status: 200, json: async () => ({}) } as any;
+  }));
+}
+
+const detectCount = () => calls.filter((u) => u.includes("/detect")).length;
+
+function mount(providerId: string, stored?: Partial<ProviderAuthStatus>) {
+  const onChange = vi.fn<(d: EnvDraft) => void>();
+  const row = stored ? ({ id: providerId, name: providerId, flowType: "api_key", authenticated: true, configured: true, source: "stored", ...stored } as ProviderAuthStatus) : undefined;
+  const c = render(<ProviderEnvFields providerId={providerId} stored={row} onChange={onChange} />);
+  const draft = () => onChange.mock.calls.at(-1)?.[0] as EnvDraft;
+  return { c, draft, onChange };
+}
+
+const change = (testId: string, value: string) => fireEvent.change(screen.getByTestId(testId), { target: { value } });
+const methodOptions = () => Array.from((screen.getByTestId("env-method") as HTMLSelectElement).options).map((o) => o.value);
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe("Vertex host detection (E31)", () => {
+  it("preselects the gcloud login and shows its project and account; ready with nothing to type", async () => {
+    stubHost({ detect: { adc: { project: "rackinspect-prod", account: "bmiller@rackinspect.io" }, suggested: "adc" } });
+    const { draft } = mount("google-vertex");
+    const facts = await screen.findByTestId("env-adc-ok");
+    expect(facts.textContent).toContain("rackinspect-prod");
+    expect(facts.textContent).toContain("bmiller@rackinspect.io");
+    expect((screen.getByTestId("env-method") as HTMLSelectElement).value).toBe("adc");
+    await waitFor(() => expect(draft().ready).toBe(true));
+    expect(draft().body).toEqual({ env: { set: { GOOGLE_CLOUD_PROJECT: "rackinspect-prod", GOOGLE_CLOUD_LOCATION: "global" } } });
+  });
+
+  it("a gcloud login without a project asks for one Project input; Add waits for it", async () => {
+    stubHost({ detect: { adc: { account: "bmiller@rackinspect.io" }, suggested: "adc" } });
+    const { draft } = mount("google-vertex");
+    await screen.findByTestId("env-project");
+    expect(draft().ready).toBe(false);
+    change("env-project", " my-proj ");
+    expect(draft().ready).toBe(true);
+    expect(draft().body?.env?.set?.GOOGLE_CLOUD_PROJECT).toBe("my-proj");
+  });
+
+  it("nothing on the host: key file preselected, not ready", async () => {
+    stubHost({ detect: { suggested: "service-account" } });
+    const { draft } = mount("google-vertex");
+    await screen.findByTestId("env-field-GOOGLE_APPLICATION_CREDENTIALS");
+    expect((screen.getByTestId("env-method") as HTMLSelectElement).value).toBe("service-account");
+    expect(draft().ready).toBe(false);
+  });
+});
+
+describe("Vertex key file (E27)", () => {
+  it("shows project and account, then sets path, project and the default region — no key", async () => {
+    stubHost({ detect: { suggested: "service-account" } });
+    const { draft } = mount("google-vertex");
+    await screen.findByTestId("env-field-GOOGLE_APPLICATION_CREDENTIALS");
+    change("env-field-GOOGLE_APPLICATION_CREDENTIALS", "/run/secrets/vertex-sa.json");
+    const ok = await screen.findByTestId("env-keyfile-ok");
+    expect(ok.textContent).toContain("rackinspect-prod");
+    expect(ok.textContent).toContain("vertex-sa@rackinspect-prod.iam");
+    await waitFor(() => expect(draft().ready).toBe(true));
+    expect(draft().body).toEqual({
+      env: { set: { GOOGLE_APPLICATION_CREDENTIALS: "/run/secrets/vertex-sa.json", GOOGLE_CLOUD_PROJECT: "rackinspect-prod", GOOGLE_CLOUD_LOCATION: "global" } },
+    });
+    expect(draft().body).not.toHaveProperty("key");
+  });
+
+  it("Browse opens the picker in file mode for json and fills the path", async () => {
+    stubHost({ detect: { suggested: "service-account" } });
+    const { draft } = mount("google-vertex");
+    await screen.findByTestId("env-field-GOOGLE_APPLICATION_CREDENTIALS");
+    fireEvent.click(screen.getByTestId("env-browse-GOOGLE_APPLICATION_CREDENTIALS"));
+    const pick = screen.getByTestId("picker-pick");
+    expect(pick.getAttribute("data-mode")).toBe("file");
+    expect(pick.getAttribute("data-accept")).toBe(".json");
+    fireEvent.click(pick);
+    await waitFor(() => expect(draft().ready).toBe(true));
+    expect((screen.getByTestId("env-field-GOOGLE_APPLICATION_CREDENTIALS") as HTMLInputElement).value).toBe("/run/secrets/vertex-sa.json");
+  });
+
+  it("a wrong file shows the server's reason under the field and stays not ready", async () => {
+    stubHost({ detect: { suggested: "service-account" } });
+    const { draft } = mount("google-vertex");
+    await screen.findByTestId("env-field-GOOGLE_APPLICATION_CREDENTIALS");
+    change("env-field-GOOGLE_APPLICATION_CREDENTIALS", "/run/secrets/db-password");
+    expect((await screen.findByRole("alert")).textContent).toMatch(/not a service-account key/i);
+    expect(draft().ready).toBe(false);
+  });
+});
+
+describe("gcloud login missing → Check again (F4)", () => {
+  it("shows the command with copy; Check again re-calls detect and switches to the found login", async () => {
+    stubHost({ detect: { suggested: "service-account" }, next: { adc: { project: "rackinspect-prod" }, suggested: "adc" } });
+    const { draft } = mount("google-vertex");
+    await screen.findByTestId("env-method");
+    change("env-method", "adc");
+    const notice = await screen.findByTestId("env-adc-missing");
+    expect(notice.textContent).toContain("gcloud auth application-default login");
+    expect(screen.getByTestId("env-adc-copy")).toBeTruthy();
+    expect(draft().ready).toBe(false);
+    expect(detectCount()).toBe(1);
+
+    fireEvent.click(screen.getByTestId("env-check-again"));
+    await waitFor(() => expect(detectCount()).toBe(2));
+    expect((await screen.findByTestId("env-adc-ok")).textContent).toContain("rackinspect-prod");
+    expect(draft().ready).toBe(true);
+  });
+});
+
+describe("Bedrock host detection (E32)", () => {
+  it("lists profiles with regions and saves the profile with its region", async () => {
+    stubHost({ detect: { profiles: [{ name: "rackinspect", region: "eu-central-1" }, { name: "default", region: "us-east-1" }], suggested: "aws-profile" } });
+    const { draft } = mount("amazon-bedrock");
+    const select = (await screen.findByTestId("env-profile")) as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual(["rackinspect (eu-central-1)", "default (us-east-1)"]);
+    expect(draft().ready).toBe(true);
+    expect(draft().body).toEqual({ env: { set: { AWS_PROFILE: "rackinspect", AWS_REGION: "eu-central-1" } } });
+    change("env-profile", "default");
+    expect(draft().body).toEqual({ env: { set: { AWS_PROFILE: "default", AWS_REGION: "us-east-1" } } });
+  });
+
+  it("no profiles but host credentials: AWS profile hidden, Host login preselected, saved as an empty env", async () => {
+    stubHost({ detect: { profiles: [], chain: "environment", suggested: "credential-chain" } });
+    const { draft } = mount("amazon-bedrock");
+    await screen.findByTestId("env-chain-ok");
+    expect(methodOptions()).not.toContain("aws-profile");
+    expect((screen.getByTestId("env-method") as HTMLSelectElement).value).toBe("credential-chain");
+    expect(draft().ready).toBe(true);
+    expect(draft().body).toEqual({ env: {} });
+  });
+
+  it("nothing on the host: API key preselected and hidden-profile method absent", async () => {
+    stubHost({ detect: { profiles: [], suggested: "bearer-token" } });
+    const { draft } = mount("amazon-bedrock");
+    await screen.findByTestId("env-method");
+    expect(methodOptions()).not.toContain("aws-profile");
+    expect((screen.getByTestId("env-method") as HTMLSelectElement).value).toBe("bearer-token");
+    expect(draft().ready).toBe(false); // key still empty
+    fireEvent.change(screen.getByTestId("env-api-key"), { target: { value: "bk-1" } });
+    expect(draft().body).toEqual({ key: "bk-1", env: { set: { AWS_REGION: "us-east-1" } } });
+  });
+
+  it("Host login with nothing on the host is not ready", async () => {
+    stubHost({ detect: { profiles: [], suggested: "bearer-token" } });
+    const { draft } = mount("amazon-bedrock");
+    await screen.findByTestId("env-method");
+    change("env-method", "credential-chain");
+    expect(screen.getByTestId("env-no-chain")).toBeTruthy();
+    expect(draft().ready).toBe(false);
+  });
+});
+
+describe("incomplete methods are not ready (E30)", () => {
+  const cases: [string, string | null, string][] = [
+    ["google-vertex", "service-account", "key file empty"],
+    ["google-vertex", "api-key", "key empty"],
+    ["amazon-bedrock", "bearer-token", "key empty"],
+    ["azure", null, "key and endpoint empty"],
+    ["cloudflare-workers-ai", null, "account id empty"],
+    ["cloudflare-ai-gateway", null, "account and gateway empty"],
+    ["anthropic", "federation", "federation fields empty"],
+    ["anthropic", "api-key", "key empty"],
+  ];
+  for (const [provider, method, why] of cases) {
+    it(`${provider} ${method ?? "(single method)"}: ${why}`, async () => {
+      stubHost({ detect: { profiles: [{ name: "p", region: "eu-west-1" }], chain: "environment" } });
+      const { draft } = mount(provider);
+      await waitFor(() => expect(draft()).toBeTruthy());
+      if (method) {
+        await screen.findByTestId("env-method");
+        change("env-method", method);
+      }
+      expect(draft().ready).toBe(false);
+    });
+  }
+
+  it("the Vertex adc method with no login is not ready either", async () => {
+    stubHost({ detect: { suggested: "service-account" } });
+    const { draft } = mount("google-vertex");
+    await screen.findByTestId("env-method");
+    change("env-method", "adc");
+    expect(draft().ready).toBe(false);
+  });
+
+  it("an uncatalogued key-only provider stays ready with an empty key and flags it (dialog keeps its message)", async () => {
+    stubHost({ detect: {} });
+    const { draft } = mount("deepseek");
+    await waitFor(() => expect(draft()).toBeTruthy());
+    expect(draft()).toEqual({ ready: true, keyMissing: true, body: null });
+    fireEvent.change(screen.getByTestId("env-api-key"), { target: { value: "sk-1" } });
+    expect(draft().body).toEqual({ key: "sk-1" });
+    expect(screen.queryByTestId("env-method")).toBeNull();
+  });
+});
+
+describe("Advanced variables (E33)", () => {
+  const stored = {
+    maskedKey: "bk-…abc",
+    method: "bearer-token",
+    env: [
+      { name: "AWS_REGION", value: "us-east-1" },
+      { name: "MY_TOKEN", secret: true },
+    ],
+  };
+  const advanced = () => screen.getByTestId("env-advanced-input") as HTMLTextAreaElement;
+
+  it("shows a masked line for a stored secret; untouched it is not sent", async () => {
+    stubHost({ detect: {} });
+    const { draft } = mount("amazon-bedrock", stored);
+    await screen.findByTestId("env-advanced");
+    expect(advanced().value).toBe(`MY_TOKEN=${ENV_MASK_MARKER}`);
+    change("env-field-AWS_REGION", "eu-west-1");
+    // Only the changed region; no key, no secret.
+    expect(draft().body).toEqual({ env: { set: { AWS_REGION: "eu-west-1" } } });
+  });
+
+  it("an edited line replaces the secret; a deleted line removes it", async () => {
+    stubHost({ detect: {} });
+    const { draft } = mount("amazon-bedrock", stored);
+    await screen.findByTestId("env-advanced");
+    fireEvent.change(advanced(), { target: { value: "MY_TOKEN=fresh" } });
+    expect(draft().body).toEqual({ env: { set: { MY_TOKEN: "fresh" } } });
+    fireEvent.change(advanced(), { target: { value: "" } });
+    expect(draft().body).toEqual({ env: { remove: ["MY_TOKEN"] } });
+  });
+
+  it("a new line is added; a malformed line blocks the save", async () => {
+    stubHost({ detect: {} });
+    const { draft } = mount("amazon-bedrock", stored);
+    await screen.findByTestId("env-advanced");
+    fireEvent.change(advanced(), { target: { value: `MY_TOKEN=${ENV_MASK_MARKER}\nHTTPS_PROXY=http://proxy:3128` } });
+    expect(draft().body).toEqual({ env: { set: { HTTPS_PROXY: "http://proxy:3128" } } });
+    fireEvent.change(advanced(), { target: { value: "no equals sign" } });
+    expect(draft().ready).toBe(false);
+    fireEvent.change(advanced(), { target: { value: "1BAD=x" } });
+    expect(draft().ready).toBe(false);
+    expect(screen.getByTestId("env-advanced-error").textContent).toContain("1BAD");
+  });
+
+  it("offers no Advanced on the Vertex API-key method", async () => {
+    stubHost({ detect: { suggested: "service-account" } });
+    mount("google-vertex");
+    await screen.findByTestId("env-method");
+    expect(screen.getByTestId("env-advanced")).toBeTruthy();
+    change("env-method", "api-key");
+    expect(screen.queryByTestId("env-advanced")).toBeNull();
+  });
+
+  it("an uncatalogued provider offers Advanced for the common variables", async () => {
+    stubHost({ detect: {} });
+    mount("deepseek");
+    expect(await screen.findByTestId("env-advanced")).toBeTruthy();
+  });
+});
+
+describe("patch of changed names only (E28, E29)", () => {
+  it("switching a stored key method to the key file removes the key and sets the file variables", async () => {
+    stubHost({ detect: { suggested: "service-account" } });
+    const { draft } = mount("google-vertex", { maskedKey: "AI…xyz", method: "api-key", env: [] });
+    await screen.findByTestId("env-method");
+    expect((screen.getByTestId("env-method") as HTMLSelectElement).value).toBe("api-key");
+    change("env-method", "service-account");
+    change("env-field-GOOGLE_APPLICATION_CREDENTIALS", "/run/secrets/vertex-sa.json");
+    await waitFor(() => expect(draft().ready).toBe(true));
+    expect(draft().body).toEqual({
+      key: null,
+      env: { set: { GOOGLE_APPLICATION_CREDENTIALS: "/run/secrets/vertex-sa.json", GOOGLE_CLOUD_PROJECT: "rackinspect-prod", GOOGLE_CLOUD_LOCATION: "global" } },
+    });
+  });
+
+  it("an Edit with nothing changed is not ready; a new key alone sends no env", async () => {
+    stubHost({ detect: {} });
+    const { draft } = mount("openai", { maskedKey: "sk-…abc", env: [] });
+    await waitFor(() => expect(draft()).toBeTruthy());
+    expect(draft().ready).toBe(false);
+    fireEvent.change(screen.getByTestId("env-api-key"), { target: { value: "sk-new" } });
+    expect(draft().ready).toBe(true);
+    expect(draft().body).toEqual({ key: "sk-new" });
+  });
+
+  it("a stored key-file setup edited by region only sends just the region", async () => {
+    stubHost({ detect: {} });
+    const { draft } = mount("google-vertex", {
+      method: "service-account",
+      env: [
+        { name: "GOOGLE_APPLICATION_CREDENTIALS", value: "/run/secrets/vertex-sa.json" },
+        { name: "GOOGLE_CLOUD_PROJECT", value: "rackinspect-prod" },
+        { name: "GOOGLE_CLOUD_LOCATION", value: "global" },
+      ],
+    });
+    await screen.findByTestId("env-keyfile-ok");
+    expect(draft().ready).toBe(false);
+    change("env-field-GOOGLE_CLOUD_LOCATION", "eu");
+    expect(draft().body).toEqual({ env: { set: { GOOGLE_CLOUD_LOCATION: "eu" } } });
+  });
+});
+
+describe("no variable names outside Advanced (E34)", () => {
+  const NAMES = new Set<string>(COMMON_ENV_FIELDS.map((f) => f.name));
+  for (const [, entry] of Object.entries(PROVIDER_ENV_CATALOG)) {
+    for (const m of entry.methods) for (const f of m.fields) NAMES.add(f.name);
+    for (const f of entry.extraFields ?? []) NAMES.add(f.name);
+  }
+  for (const list of Object.values(PROVIDER_KEY_ENV)) for (const n of list) NAMES.add(n);
+
+  it("every catalogued method renders without a variable name", async () => {
+    const host: ProviderHostDetect = {
+      adc: { project: "p1", account: "a@x.io" },
+      profiles: [{ name: "prof", region: "eu-west-1" }],
+      chain: "environment",
+    };
+    for (const [providerId, entry] of Object.entries(PROVIDER_ENV_CATALOG)) {
+      for (const m of entry.methods) {
+        stubHost({ detect: host });
+        const { c, draft } = mount(providerId);
+        await waitFor(() => expect(draft()).toBeTruthy());
+        if (entry.methods.length > 1) {
+          await screen.findByTestId("env-method");
+          const opts = methodOptions();
+          // A method may be hidden by the host (never here: profiles exist); select it by id.
+          expect(opts).toContain(m.id);
+          change("env-method", m.id);
+        }
+        const clone = c.container.cloneNode(true) as HTMLElement;
+        for (const el of Array.from(clone.querySelectorAll('[data-testid="env-advanced"]'))) el.remove();
+        const text = clone.textContent ?? "";
+        for (const name of NAMES) expect(text, `${providerId}/${m.id} renders ${name}`).not.toContain(name);
+        cleanup();
+      }
+    }
+  });
+});
+
+describe("cleanup", () => {
+  it("unmounting mid-detect does not set state afterwards", async () => {
+    let resolve!: (v: unknown) => void;
+    vi.stubGlobal("fetch", vi.fn(() => new Promise((r) => { resolve = r; })));
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { c } = mount("google-vertex");
+    c.unmount();
+    await act(async () => {
+      resolve({ ok: true, json: async () => ({}) });
+    });
+    expect(errors).not.toHaveBeenCalled();
+  });
+});

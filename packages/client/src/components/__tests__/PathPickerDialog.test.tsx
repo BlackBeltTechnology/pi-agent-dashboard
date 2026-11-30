@@ -69,4 +69,56 @@ describe("PathPickerDialog (ui:path-picker host wrapper)", () => {
     const { container } = render(<PathPickerDialog open={false} onSelect={onSelect} onCancel={onCancel} />);
     expect(container.innerHTML).toBe("");
   });
+
+  // See change: add-provider-env-config (E38)
+  describe("file mode", () => {
+    const fileListing = {
+      current: "/r",
+      parent: "/",
+      entries: [
+        { name: "secrets", path: "/r/secrets" },
+        { name: "vertex-sa.json", path: "/r/vertex-sa.json", isFile: true },
+      ],
+    };
+    const renderFile = () =>
+      render(<PathPickerDialog open mode="file" accept={[".json"]} onSelect={onSelect} onCancel={onCancel} />);
+
+    it("commits a verified file via the parent listing with files=1 and ext", async () => {
+      mockBrowse.mockResolvedValue(fileListing);
+      renderFile();
+      await typePath("/r/vertex-sa.json");
+      fireEvent.click(screen.getByText("Select"));
+      await waitFor(() => expect(onSelect).toHaveBeenCalledWith("/r/vertex-sa.json"));
+      expect(mockBrowse).toHaveBeenCalledWith("/r", expect.objectContaining({ files: true }));
+      expect(mockBrowse.mock.calls.some((c) => (c[1] as { ext?: string[] })?.ext?.[0] === ".json")).toBe(true);
+    });
+
+    it("refuses a typed directory", async () => {
+      mockBrowse.mockResolvedValue(fileListing);
+      renderFile();
+      await typePath("/r/secrets");
+      fireEvent.click(screen.getByText("Select"));
+      await waitFor(() => expect(screen.getByTestId("path-picker-error")).toBeTruthy());
+      expect(screen.getByTestId("path-picker-error").textContent).toMatch(/file/i);
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    it("filter toggle off drops ext; Show hidden sends hidden=1", async () => {
+      mockBrowse.mockResolvedValue(fileListing);
+      renderFile();
+      await waitFor(() => expect(screen.getByText("Show hidden")).toBeTruthy());
+      fireEvent.click(screen.getByLabelText(/Only \.json files/));
+      await waitFor(() => expect(mockBrowse.mock.calls.at(-1)?.[1]).not.toHaveProperty("ext"));
+      fireEvent.click(screen.getByLabelText("Show hidden"));
+      await waitFor(() => expect(mockBrowse.mock.calls.at(-1)?.[1]).toMatchObject({ hidden: true, files: true }));
+    });
+  });
+
+  it("directory mode sends no files flag and lists via the picker only", async () => {
+    renderDialog();
+    await typePath("/r/docs");
+    fireEvent.click(screen.getByText("Select"));
+    await waitFor(() => expect(onSelect).toHaveBeenCalledWith("/r/docs"));
+    for (const c of mockBrowse.mock.calls) expect(c[1] ?? {}).not.toHaveProperty("files");
+  });
 });

@@ -29,8 +29,11 @@ const { writeCredential, removeCredential, auth } = vi.hoisted(() => {
 
 vi.mock("../auth/provider-auth-storage.js", () => ({
   CredentialTypeConflictError: class CredentialTypeConflictError extends Error {},
+  EnvWriteError: class EnvWriteError extends Error {},
   getAuthStatus: () => [],
   getOAuthProvidersMeta: () => [],
+  // The PUT route merges through this (add-provider-env-config D3).
+  mergeApiKeyCredential: vi.fn(async () => ({ credential: { type: "api_key" }, keyChanged: true })),
   oauthIdSet: () => new Set<string>(),
   readAuthJson: () => auth.data,
   removeCredential,
