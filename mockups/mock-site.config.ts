@@ -35,5 +35,6 @@ export default defineMockSite({
     "@rt": pkg("dashboard-plugin-runtime/src"),
     // Shared dashboard Locate page (helper module `_locate/`, not a mock). See change: add-mock-locate-frame (D7).
     "@locate": path.join(__dirname, "_locate"),
+    "@subagents": pkg("subagents-plugin/src"),
   },
 });
