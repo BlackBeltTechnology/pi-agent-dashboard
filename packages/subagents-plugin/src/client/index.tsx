@@ -27,9 +27,20 @@ export { isAgentResultNotReceived } from "./resultPending.js";
 export { agentRowStatus, agentStop, agentStopLabel } from "./subagentStop.js";
 export type { SubagentDetailMode, SubagentDetailViewProps } from "./SubagentDetailView.js";
 export { SubagentDetailView } from "./SubagentDetailView.js";
-export type { SubagentPopoutClaimProps } from "./SubagentPopoutClaim.js";
-export type { SubagentPopoutPageProps } from "./SubagentPopoutPage.js";
-export { SubagentPopoutPage } from "./SubagentPopoutPage.js";
+export type { SubagentDetailClaimProps } from "./SubagentDetailClaim.js";
+export type { SubagentDetailPageProps } from "./SubagentDetailPage.js";
+export { SubagentDetailPage } from "./SubagentDetailPage.js";
+/**
+ * The claim component itself is a lazy `shell-overlay-route` module and must NOT be
+ * exported here (the registry generator rejects it). Only its props type is.
+ * @deprecated Renamed to `SubagentDetailClaimProps`.
+ */
+export type { SubagentDetailClaimProps as SubagentPopoutClaimProps } from "./SubagentDetailClaim.js";
+/** @deprecated Renamed to `SubagentDetailPage` (background-subagent-ux D7). */
+export { SubagentDetailPage as SubagentPopoutPage } from "./SubagentDetailPage.js";
+// Hot-slot (`custom-entry-renderer`) claims load eagerly from this entry, not lazily by
+// `module` (no suspense gap in chat history). See change: background-subagent-ux (D6).
+export { SubagentMailCard, SubagentRunCard } from "./SubagentEntryCards.js";
 export { sessionEventReducer } from "./sessionEventReducer.js";
 export { toolRowFinalizers } from "./toolRowFinalizer.js";
 export type { SubagentLiveBlock, SubagentLiveTail, SubagentState, SubagentTimelineEntry } from "./types.js";

@@ -3,7 +3,7 @@
  *
  * Maps `SubagentState` → `MinimalChatViewProps`. Preserves the existing
  * public API (`session`, `agentId`, `mode`, `onBack`) so the call sites
- * (`AgentToolRenderer`, `SubagentPopoutPage`, `BackgroundSubagentsPanel`)
+ * (`AgentToolRenderer`, `SubagentDetailPage`, `BackgroundSubagentsPanel`)
  * do not move.
  *
  * Four-tier rendering precedence preserved at the shim:
@@ -37,7 +37,7 @@ export interface SessionStateLike {
   subagents: ReadonlyMap<string, SubagentState>;
 }
 
-export type SubagentDetailMode = "inline" | "popout" | "row";
+export type SubagentDetailMode = "inline" | "page" | "popout" | "row";
 
 export interface SubagentDetailViewProps {
   session: SessionStateLike;
@@ -331,7 +331,7 @@ export function SubagentDetailView({
       subtitle={sub.agentMdPath}
       status={status}
       entries={entries}
-      mode={mode === "popout" ? "popout" : "inline"}
+      mode={mode === "page" || mode === "popout" ? "popout" : "inline"}
       onBack={onBack}
       sessionId={sessionId}
       meta={{

@@ -135,6 +135,8 @@ ARG PI_FLOWS_VERSION=0.10.0
 # See change: collapse-superseded-tool-execution-updates.
 # >= 0.7.0: background runs (`run_in_background`, `details.background`) for the
 # background-subagents L3 spec. See change: show-background-subagents-in-dock.
+# >= 0.8.1: `ask_parent` + `AgentControl` wait/reply with bg ids, `subagents:mail` /
+# `subagents:run` entries. See change: background-subagent-ux.
 ARG PI_DASHBOARD_SUBAGENTS_VERSION=0.7.0
 RUN npm install -g \
       "@blackbelt-technology/pi-flows@${PI_FLOWS_VERSION}" \

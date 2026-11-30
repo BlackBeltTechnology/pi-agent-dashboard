@@ -87,6 +87,8 @@ One row per file.
 | `automation-identity-restart.spec.ts` | → `automation-identity-restart.spec.ts.AGENTS.md` |
 | `automation-stop-tmux.spec.ts` | → `automation-stop-tmux.spec.ts.AGENTS.md` |
 | `background-stream-selection.spec.ts` | → `background-stream-selection.spec.ts.AGENTS.md` |
+| `background-subagent-cards.spec.ts` | → `background-subagent-cards.spec.ts.AGENTS.md` |
+| `background-subagents.spec.ts` | → `background-subagents.spec.ts.AGENTS.md` |
 | `copy-insecure-context.spec.ts` | → `copy-insecure-context.spec.ts.AGENTS.md` |
 | `drag-body-style.spec.ts` | → `drag-body-style.spec.ts.AGENTS.md` |
 | `idle-fx-pause.spec.ts` | → `idle-fx-pause.spec.ts.AGENTS.md` |

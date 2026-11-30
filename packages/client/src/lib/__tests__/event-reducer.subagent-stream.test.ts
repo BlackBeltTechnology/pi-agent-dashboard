@@ -137,6 +137,8 @@ describe("plugin-registered session event reducer slice (E41)", () => {
       "subagent_started",
       "subagent_entry",
       "subagent_delta",
+      "subagent_question",
+      "subagent_answer",
       "subagent_completed",
       "subagent_failed",
       // Liveness reconcile frames, claimed by the Agent finalizer.
