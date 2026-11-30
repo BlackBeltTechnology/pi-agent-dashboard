@@ -134,6 +134,13 @@ Form mode SHALL show each `notices.*` row with the value pi derives from the glo
 - **THEN** all four `notices.*` rows SHALL show `true` with the Changed marker
 - **AND** the changed-only toggle SHALL keep the four rows visible
 
+#### Scenario: Notices rows are grouped and explain a derived value
+- **GIVEN** the global file contains `showCacheMissNotices: true` and no `notices`
+- **WHEN** Form mode renders the Model and thinking category
+- **THEN** the four `notices.*` rows SHALL appear together under a "Notices" sub-heading, labelled Cache misses, Cache warming, Compaction costs and Reasoning drops
+- **AND** each row's hint SHALL state that its value comes from the older `showCacheMissNotices` setting
+- **AND** a row whose `notices` leaf is stored SHALL show only pi's hint
+
 #### Scenario: Existing notices leaf wins over the legacy value
 - **GIVEN** the global file contains `showCacheMissNotices: true` and `notices: { cacheWarming: false }`
 - **WHEN** Form mode renders
@@ -165,3 +172,12 @@ Form mode SHALL show each `notices.*` row with the value pi derives from the glo
 - **GIVEN** the global file contains `enableInstallTelemetry: false` and `showCacheMissNotices: true`
 - **WHEN** the user saves an unrelated form key
 - **THEN** the dashboard's write SHALL keep both keys unchanged
+
+### Requirement: Updates and privacy states that attribution headers are always sent
+Form mode SHALL show a non-interactive info line in the Updates and privacy category. It SHALL state that pi 1.7 removed install telemetry and always sends provider attribution headers, and that no setting turns them off. The line SHALL carry text and an icon, not colour alone. It SHALL replace the removed Install telemetry row.
+
+#### Scenario: Info line replaces the telemetry row
+- **GIVEN** the global file contains `enableInstallTelemetry: false`
+- **WHEN** Form mode renders Updates and privacy
+- **THEN** no Install telemetry row SHALL render
+- **AND** the info line SHALL render with no control and SHALL NOT change the file

@@ -29,6 +29,7 @@ pi 1.7.0 is the latest release (2026-11-27). The repo pins, type-checks and test
 
 ### Adopted
 - **Notices settings.** `pi-settings-schema.ts` drops `showCacheMissNotices` and adds four booleans: `notices.cacheMisses`, `notices.cacheWarming`, `notices.compactionCosts` and `notices.reasoningDrops`. Each defaults to `false`, sits in category `model` and uses pi's description as its hint. `notices` joins `PI_SETTINGS_BLOCKS`, so it is patched leaf by leaf. pi migrates the legacy key only in memory and rewrites the file on its next own save (`settings-manager.js:281-304,462-485`), so a stored `showCacheMissNotices` can outlive the bump. The form mirrors pi's migration on read, so the rows show the values pi uses. A write that touches `notices` first applies pi's migration to the file (fill unset leaves, delete the legacy key), so reset works (design D2).
+- Mockup: mockups/2026-11-30-pi-settings-notices (in this change); token plan in `mockups/ui-plan.md`.
 - **Install telemetry removed.** `pi-settings-schema.ts` drops `enableInstallTelemetry`. A stored value stays in the file untouched (pi ignores it); raw mode stays tolerant because `RAW_LEGACY_TYPED` is frozen (`pi-agent-settings.ts:279`). The CHANGELOG entry states that pi ≥ 1.7.0 always sends provider attribution headers and that the former toggle no longer opts out. A dashboard-side opt-out (a `before_provider_headers` hook in the bridge) is a candidate follow-up, not part of this change.
 
 ### Audited, deliberately NOT consumed

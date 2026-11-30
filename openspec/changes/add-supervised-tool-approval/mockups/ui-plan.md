@@ -48,3 +48,16 @@ Board: `index.html` (serve the `mockups/` dir). Toolbar: theme (base dark / base
 
 - `__probeAll()` → `{}` in base dark, base light, nord dark at 1440 and 375.
 - Agent-browser screenshots checked (Playwright chromium missing for `score_mockup`).
+
+## Prompt blocked kind → session attention (design D16, task 5.4b; added 2026-11-30)
+
+Live mock: `mockups/2026-11-30-attention-blocked-kind/mock.tsx` (real `ActivityIndicator` + `SessionCard`).
+
+| Surface | Token / class source | States |
+|---|---|---|
+| Activity slot "Needs you" (claimed `permission`, default `confirm`) | shipped branch, `SessionCard.tsx:141-145`: `--text-secondary` word, `--status-needs-you` glyph `mdiCommentQuestion`; card `card-input-stripes` | pending → shown; resolved / cancelled / timed out → previous label |
+| Activity slot "Sign-in needed" (`auth`) — NEW | same slot classes; glyph `mdiLogin` in `--status-needs-you`; word is a link (underline, `--text-primary` on hover, `--focus-ring` outline), `href="/settings/providers"` fixed; click AND keydown (Enter) stop propagation — the card `<li>` (`SessionCard.tsx:1361-1367`) selects on click and handles keys | pending → shown; link focus visible; never a metadata-supplied URL |
+| `question` from a plain extension select | unchanged (running tool / Idle) | — |
+| `ask_user` | unchanged ("Needs you") | — |
+
+Rule: a claimed kind never borrows the approval / file-access card styling; only the activity slot, card stripes, lane and urgency change.

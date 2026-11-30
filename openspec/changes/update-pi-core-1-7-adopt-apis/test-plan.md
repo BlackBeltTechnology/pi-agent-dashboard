@@ -38,8 +38,10 @@ Harness exemplar = the nearest existing test of the same category, verified on d
 
 | id | requirement | technique | level | disposition | input | trigger | expected observable (invariant) | harness exemplar |
 |----|-------------|-----------|-------|-------------|-------|---------|---------------------------------|------------------|
-| F1 | pi-agent-settings-editor: legacy-derived notices count as set (Form rows, Filtering) | state-transition | L1 | automated | settings `{showCacheMissNotices:true}`; then `{showCacheMissNotices:true, notices:{cacheWarming:false}}` | render `PiSettingsPage` Form mode; enable the changed-only toggle | four Notices rows under Model and thinking; first input: all on with the Changed marker, and still visible with changed-only on; second: Cache warming off; no "Cache notices" or "Install telemetry" row | `packages/client/src/components/__tests__/PiSettingsPage.test.tsx` |
+| F1 | pi-agent-settings-editor: legacy-derived notices count as set (Form rows, Filtering) | state-transition | L1 | automated | settings `{showCacheMissNotices:true}`; then `{showCacheMissNotices:true, notices:{cacheWarming:false}}` | render `PiSettingsPage` Form mode; enable the changed-only toggle | four Notices rows under Model and thinking; first input: all on with the Changed marker, and still visible with changed-only on; second: Cache warming off; rows grouped under a "Notices" sub-heading with short labels; each derived row's hint names `showCacheMissNotices`, the stored-leaf row (second input) does not; no "Cache notices" or "Install telemetry" row | `packages/client/src/components/__tests__/PiSettingsPage.test.tsx` |
 | F2 | pi-agent-settings-editor: the form sends only the patched leaf | state-transition | L1 | automated | settings `{showCacheMissNotices:true}` | toggle Cache misses off and save; separately, reset Cache misses and save | the save callback receives exactly `{notices:{cacheMisses:false}}`, and in the reset run `{notices:{cacheMisses:null}}`; no `showCacheMissNotices` in any patch | `packages/client/src/components/__tests__/PiSettingsPage.test.tsx` |
+
+| F3 | pi-agent-settings-editor: Updates and privacy states attribution headers are always sent | EP | L1 | automated | settings `{enableInstallTelemetry:false, collapseChangelog:true}` | render `PiSettingsPage` Form mode | `pi-settings-attribution-note` renders text + icon with no control; no `pi-settings-row-enableInstallTelemetry`; save callback not called | `packages/client/src/components/__tests__/PiSettingsPage.test.tsx` |
 
 ### Error-handling
 
@@ -56,6 +58,6 @@ Harness exemplar = the nearest existing test of the same category, verified on d
 ## Coverage summary
 
 - Requirements covered: 7/8 automated (pi-core-version-check ×3, provider-auth-server ×1, pi-agent-settings-editor ×4 incl. Form rows / Filtering via F1); pi-api-feature-detection record via M1; bridge-extension wording-only (existing `bridge-shutdown.test.ts`).
-- Scenarios by class: edge 13 · perf 0 · frontend 2 · error 1 · manual 1
-- Scenarios by level: L1 14 · L2 1 · L3 1 · manual 1
+- Scenarios by class: edge 13 · perf 0 · frontend 3 · error 1 · manual 1
+- Scenarios by level: L1 15 · L2 1 · L3 1 · manual 1
 - New infra needed: none.
