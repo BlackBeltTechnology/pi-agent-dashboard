@@ -1,0 +1,6 @@
+{
+  "status": "accepted",
+  "by": "agent",
+  "note": "User approved. Accepted: Locate A (frame 1) + phone walk D (frame 4); reduced-motion = storyboard F; ring = frame 17 overlay, clamped, no layout change (2px line, 2px gap). Rejected: B, C, E, R1, R2, R4, fit margin (11, 12), rest-state O1-O4 (13-16).",
+  "at": "2026-11-30T10:01:52.571Z"
+}
