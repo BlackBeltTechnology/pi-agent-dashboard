@@ -90,10 +90,11 @@ export function watchRingLine(ring: HTMLElement, line: HTMLElement): () => void 
     mo.observe(ring.closest(".mk-canvas") ?? doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
   };
   const stop = () => { ro?.disconnect(); mo?.disconnect(); ro = null; mo = null; };
-  const sync = () => (doc.documentElement.classList.contains("mk-no-rings") ? stop() : start());
+  // Observe while Highlights is on, or while the ring has focus (focus shows the line with Highlights off).
+  const sync = () => (doc.documentElement.classList.contains("mk-no-rings") && doc.activeElement !== ring ? stop() : start());
   sync();
   const off = onRingsToggle(doc, sync);
-  // Focus shows the line even with Highlights off (observers stopped): clamp to the current layout first.
-  ring.addEventListener("focus", clamp);
-  return () => { stop(); off(); ring.removeEventListener("focus", clamp); };
+  ring.addEventListener("focus", sync);
+  ring.addEventListener("blur", sync);
+  return () => { stop(); off(); ring.removeEventListener("focus", sync); ring.removeEventListener("blur", sync); };
 }
