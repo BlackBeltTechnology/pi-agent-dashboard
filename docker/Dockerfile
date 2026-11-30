@@ -127,7 +127,7 @@ RUN npm install -g @earendil-works/pi-coding-agent@1.6.0 openspec \
 # (change: stop-flows-edit-mode-project-writes).
 # >= 0.10.0: fan-out, multi-route decisions, `skipped`, `flow:decision` — the
 # `e2e:fanout` fixture needs them (change: update-flows-plugin, task 7.1).
-ARG PI_FLOWS_VERSION=0.10.0
+ARG PI_FLOWS_VERSION=0.14.0
 # pi-dashboard-subagents is the ONLY producer of `tool_execution_update` for a
 # subagent: its `extensions/agent.ts` drives `createProgressEmitter` ->
 # `progress.schedule(details)` into the tool's `onProgress` callback. Without it

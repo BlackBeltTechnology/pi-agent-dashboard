@@ -267,8 +267,9 @@ session flow route). Requires operate authority.
 ```json
 { "sessionId": "abc123", "action": "flow.abort" }
 ```
-- `action`: `"flow.abort"`, `"flow.toggle-autonomous"`, `"flow.dismiss-summary"`,
-  `"flow.run"` (`flowName`, optional `task`), `"flow.delete"` (`flowName`),
+- `action`: `"flow.abort"`, `"flow.ask-session"` (`questionId`, optional `requestId`),
+  `"flow.dismiss-summary"`,
+  `"flow.run"` (`flowName`, optional `task`; relays `notifyParent: true` so dashboard-started runs are attached and steps can ask the parent session; automations stay detached), `"flow.delete"` (`flowName`),
   `"flow.set-edit-mode"` (`enabled: boolean`)
 
 **Responses:**
@@ -277,6 +278,7 @@ session flow route). Requires operate authority.
 - `403`: Missing operate authority
 - `404`: Session not found
 - `409`: ACP session (`code: "unsupported_for_acp"`)
+- `429`: `flow.ask-session` repeated for the same session + `questionId` within 30 s (`code: "throttled"`)
 
 ---
 

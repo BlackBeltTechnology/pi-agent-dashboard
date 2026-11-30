@@ -46,9 +46,6 @@ export interface FlowsSessionState {
   /** Epoch ms of the newest `flow_started` in the stream (attach baseline /
    *  consumption clock). See change: attach-flow-before-run (D4). */
   lastFlowStartedAt?: number;
-  /** Latest autonomous mode seen (`flow_started.autonomousMode` or
-   *  `flow_autonomous_changed.enabled`), captured even with no flowState (D8). */
-  lastAutonomousMode?: boolean;
   /** Latest start pi-flows refused (`flow_complete` status `rejected`) (D7). */
   lastRejection?: { flowName: string; reason?: string; timestamp: number };
   /** Newest `flow_catalog` in the stream (replayed included); `undefined` =
@@ -90,7 +87,6 @@ export function reduceFlowsSessionState(
   let flowStates: Map<string, FlowState> = new Map();
   let flowStatesMutated = false;
   let lastFlowStartedAt: number | undefined;
-  let lastAutonomousMode: boolean | undefined;
   let lastRejection: FlowsSessionState["lastRejection"];
   let catalog: FlowCatalogEntry[] | undefined;
   // Runs dismissed by runId (live or replayed `flow-run-close`). Applied after
@@ -119,9 +115,6 @@ export function reduceFlowsSessionState(
       if (event.eventType === "flow_started") {
         const ts = toEventTime(event.timestamp);
         if (lastFlowStartedAt === undefined || ts > lastFlowStartedAt) lastFlowStartedAt = ts;
-        if (typeof data.autonomousMode === "boolean") lastAutonomousMode = data.autonomousMode;
-      } else if (event.eventType === "flow_autonomous_changed") {
-        if (typeof data.enabled === "boolean") lastAutonomousMode = data.enabled;
       } else if (event.eventType === "flow_complete" && data.status === "rejected") {
         lastRejection = {
           flowName: String(data.flowName ?? ""),
@@ -170,7 +163,6 @@ export function reduceFlowsSessionState(
     flowState === null &&
     flowStates.size === 0 &&
     lastFlowStartedAt === undefined &&
-    lastAutonomousMode === undefined &&
     lastRejection === undefined &&
     catalog === undefined
   ) {
@@ -181,7 +173,6 @@ export function reduceFlowsSessionState(
     flowState,
     flowStates,
     lastFlowStartedAt,
-    lastAutonomousMode,
     lastRejection,
     ...(catalog !== undefined ? { catalog } : {}),
   };

@@ -3,8 +3,9 @@ import { useT, useUiPrimitive } from "@blackbelt-technology/dashboard-plugin-run
 // Stays as a direct import. See add-plugin-ui-primitive-registry Decision 4.
 import { useZoomPan } from "@blackbelt-technology/pi-dashboard-client-utils/useZoomPan";
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
+import { stepAsks } from "../flow-questions.js";
 import type { FlowState } from "../types.js";
-import { mdiCallSplit, mdiCodeTags, mdiRobotOutline, mdiSourceBranch } from "@mdi/js";
+import { mdiCallSplit, mdiCodeTags, mdiHelpCircleOutline, mdiRobotOutline, mdiSourceBranch } from "@mdi/js";
 import { graphlib } from "dagre-d3-es";
 import { layout as dagreLayout } from "dagre-d3-es/src/dagre/index.js";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -65,6 +66,10 @@ export interface FlowGraphStep {
   onComplete?: string;
   /** Error route target (`on_error`). Drives returning-loop vs terminal-sink rendering. */
   onError?: string;
+  /** The step (or one of its fan-out items) has an open parent-mailbox question.
+   *  Restyles the node only; never adds nodes, edges or status words.
+   *  See change: adopt-flow-parent-mailbox (D3). */
+  asking?: boolean;
 }
 
 // ── Data converters ────────────────────────────────────────────────
@@ -110,6 +115,7 @@ export function flowStateToGraphSteps(flowState: FlowState): FlowGraphStep[] {
       label: step.id,
       status,
       ...(statusWord ? { statusWord } : {}),
+      ...(stepAsks(flowState, step.id) ? { asking: true } : {}),
       blockedBy: step.blockedBy.filter(dep => allStepIds.has(dep)),
       type: mapStepType(step.stepType),
       ...(step.stepType ? { kind: step.stepType } : {}),
@@ -144,6 +150,7 @@ interface PositionedNode {
   statusWord?: string;
   status: FlowGraphStep["status"];
   type?: FlowStepType;
+  asking?: boolean;
   x: number;
   y: number;
   width: number;
@@ -195,6 +202,14 @@ const STATUS_COLORS: Record<string, { border: string; fill: string; text: string
   error:    { border: "#ef4444", fill: "#2a0a0a", text: "#ef4444" },
   blocked:  { border: "#f97316", fill: "#2a1a00", text: "#f97316" },
 };
+
+/** Asking colour set (open question): purple border (loop-edge hue), dark
+ *  purple fill, light purple label + `?` icon. Label-on-fill contrast
+ *  label on fill ≈ 6.5:1 (WCAG AA). The graph canvas is theme-independent.
+ *  See change: adopt-flow-parent-mailbox (D3). */
+/** Loop-edge purple, shared by loop edges, their markers and asking borders. */
+const LOOP_PURPLE = "#a855f7";
+export const ASKING_COLORS = { border: LOOP_PURPLE, fill: "#2a0f3a", text: "#c084fc" } as const;
 
 function getEdgeColor(sourceStatus: string, targetStatus: string): { stroke: string; animated: boolean; dashed: boolean } {
   if (sourceStatus === "complete" && targetStatus === "running") {
@@ -338,6 +353,7 @@ export function computeLayout(
       id: step.id,
       label: step.label,
       ...(step.statusWord ? { statusWord: step.statusWord } : {}),
+      ...(step.asking ? { asking: true } : {}),
       status: step.status,
       type: step.type,
       x: n.x - NODE_WIDTH / 2,
@@ -540,7 +556,7 @@ export function FlowGraph({ steps, fit = false, onExpand, selectedStepId, onSele
           style={{ display: "block", overflow: "visible" }}
         >
           <defs>
-            {["#444", "#666", "#22c55e", "#eab308", "#ef4444", "#a855f7"].map((color) => (
+            {["#444", "#666", "#22c55e", "#eab308", "#ef4444", LOOP_PURPLE].map((color) => (
               <marker
                 key={color}
                 id={`arrow-${color.replace("#", "")}`}
@@ -567,7 +583,7 @@ export function FlowGraph({ steps, fit = false, onExpand, selectedStepId, onSele
               stroke = "#ef4444";
               dash = "5 4";
             } else if (edge.isLoop) {
-              stroke = "#a855f7";
+              stroke = LOOP_PURPLE;
               dash = "5 3";
             } else {
               const c = getEdgeColor(edge.sourceStatus, edge.targetStatus);
@@ -582,7 +598,7 @@ export function FlowGraph({ steps, fit = false, onExpand, selectedStepId, onSele
             const label = edge.isError
               ? `on_error ${edge.isReturning ? "↺" : "⊗"}`
               : edge.label === "on_complete" ? undefined : edge.label;
-            const labelColor = edge.isError ? "#ef4444" : edge.isLoop ? "#a855f7" : "#888";
+            const labelColor = edge.isError ? "#ef4444" : edge.isLoop ? LOOP_PURPLE : "#888";
             return (
               <g
                 key={`edge-${i}`}
@@ -678,7 +694,7 @@ export function FlowGraph({ steps, fit = false, onExpand, selectedStepId, onSele
           {/* Nodes */}
           {layout.nodes.map((node) => {
             // Skipped = the pending style; the word "skipped" carries the meaning.
-            const style = STATUS_COLORS[node.status] || STATUS_COLORS.pending;
+            const style = node.asking ? ASKING_COLORS : STATUS_COLORS[node.status] || STATUS_COLORS.pending;
             const isRunning = node.status === "running";
             // Per-kind visual: mdi icon + accent matching the cards (code=cyan,
             // fork=amber, agent=green/status). Border/fill stay status-driven.
@@ -703,6 +719,7 @@ export function FlowGraph({ steps, fit = false, onExpand, selectedStepId, onSele
                 key={node.id}
                 data-node={node.id}
                 data-status={node.status}
+                {...(node.asking ? { "data-asking": "" } : {})}
                 style={{ cursor: onSelectStep ? "pointer" : "default" }}
                 className={`${isRunning ? "flow-node-running" : ""}${isSelected ? " flow-node-selected" : ""}`.trim()}
                 onClick={onSelectStep ? () => onSelectStep(node.id) : undefined}
@@ -745,11 +762,12 @@ export function FlowGraph({ steps, fit = false, onExpand, selectedStepId, onSele
                     fill={accent}
                   />
                 )}
-                {/* mdi kind icon (24-unit path scaled), tinted by accent or status. */}
+                {/* mdi kind icon (24-unit path scaled), tinted by accent or status.
+                    An asking node shows a purple `?` instead (stripe kept). */}
                 <path
-                  d={visual.icon}
+                  d={node.asking ? mdiHelpCircleOutline : visual.icon}
                   transform={`translate(${iconX}, ${iconY}) scale(${iconScale})`}
-                  fill={accent ?? style.text}
+                  fill={node.asking ? ASKING_COLORS.text : (accent ?? style.text)}
                 />
                 <text
                   x={labelX}

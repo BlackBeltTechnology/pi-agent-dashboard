@@ -60,8 +60,8 @@ describe("flow skill commands moved to the plugin route (E44)", () => {
       const p = path.join(dir, e.name);
       return e.isDirectory() ? walk(p) : [p];
     });
-  it("abort / auto commands keep their names and reference the plugin route", () => {
-    for (const name of ["dashboard-flow-abort.md", "dashboard-flow-auto.md"]) {
+  it("abort command keeps its name and reference the plugin route", () => {
+    for (const name of ["dashboard-flow-abort.md"]) {
       const src = fs.readFileSync(path.join(commandsDir, name), "utf8");
       expect(src, name).toContain("/api/plugins/flows/control");
     }

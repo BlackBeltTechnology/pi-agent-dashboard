@@ -14,6 +14,9 @@ import type {
   FlowAgentState,
   FlowDecisionInfo,
   FlowDetailEntry,
+  FlowQuestionContext,
+  FlowQuestionState,
+  FlowQuestionVia,
   FlowRecentTool,
   FlowState,
   NodeKind,
@@ -284,6 +287,72 @@ function withToolResult(history: FlowDetailEntry[], data: Record<string, unknown
   return out;
 }
 
+// ── Parent-mailbox questions ───────────────────────────────────────
+// pi-flows 0.11+ `flow:question` / `flow:answer`. First close wins, a closed
+// question never reopens, another run's question is ignored, and the run end
+// closes leftovers as `cancel`. No receive time is stored, so live and replay
+// fold identically. See change: adopt-flow-parent-mailbox (D1).
+
+const isStr = (v: unknown): v is string => typeof v === "string";
+const isStrOrList = (v: unknown): v is string | string[] =>
+  isStr(v) || (Array.isArray(v) && v.every(isStr));
+const finiteNum = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+
+function reduceQuestion(flowState: FlowState, data: Record<string, unknown>): FlowState {
+  const id = data.question_id;
+  if (!isStr(id) || id === "") return flowState;
+  const known = flowState.questions?.[id];
+  if (known?.closed) return flowState;
+  if (isStr(data.runId) && flowState.runId && data.runId !== flowState.runId) return flowState;
+  const item = data.item as { index?: unknown; count?: unknown } | undefined;
+  const index = item && typeof item === "object" ? item.index : undefined;
+  const q: FlowQuestionState = {
+    id,
+    question: isStr(data.question) ? data.question : "",
+    ...(isStr(data.runId) ? { runId: data.runId } : {}),
+    ...(isStr(data.stepId) ? { stepId: data.stepId } : {}),
+    ...(isStr(data.agent) ? { agent: data.agent } : {}),
+    ...(typeof index === "number" && Number.isInteger(index) && index >= 0
+      ? { item: { index, ...(finiteNum(item?.count) !== undefined ? { count: item?.count as number } : {}) } }
+      : {}),
+    ...(isStr(data.kind) ? { kind: data.kind } : {}),
+    ...(Array.isArray(data.options) ? { options: data.options.filter(isStr) } : {}),
+    ...(typeof data.multiSelect === "boolean" ? { multiSelect: data.multiSelect } : {}),
+    ...(typeof data.allowCustom === "boolean" ? { allowCustom: data.allowCustom } : {}),
+    ...(typeof data.canDecide === "boolean" ? { canDecide: data.canDecide } : {}),
+    ...(finiteNum(data.timeoutS) !== undefined ? { timeoutS: data.timeoutS as number } : {}),
+    ...(finiteNum(data.expiresAt) !== undefined ? { expiresAt: data.expiresAt as number } : {}),
+    ...(isStrOrList(data.default) ? { default: data.default } : {}),
+    ...(data.context && typeof data.context === "object" && !Array.isArray(data.context)
+      ? { context: data.context as FlowQuestionContext }
+      : {}),
+  };
+  return { ...flowState, questions: { ...(flowState.questions ?? {}), [id]: q } };
+}
+
+function reduceAnswer(flowState: FlowState, data: Record<string, unknown>): FlowState {
+  const id = data.question_id;
+  if (!isStr(id)) return flowState;
+  const q = flowState.questions?.[id];
+  if (!q || q.closed) return flowState;
+  const via: FlowQuestionVia = data.via === "timeout" || data.via === "cancel" ? data.via : "reply";
+  const closed: NonNullable<FlowQuestionState["closed"]> = {
+    via,
+    ...(isStrOrList(data.answer) ? { answer: data.answer } : {}),
+    ...(isStr(data.notes) ? { notes: data.notes } : {}),
+    ...(data.decide === true ? { decide: true } : {}),
+  };
+  return { ...flowState, questions: { ...flowState.questions, [id]: { ...q, closed } } };
+}
+
+/** Close every still-open question as `cancel` (non-rejected run end). */
+function cancelOpenQuestions(questions: Record<string, FlowQuestionState>): Record<string, FlowQuestionState> {
+  if (!Object.values(questions).some((q) => !q.closed)) return questions;
+  const out: Record<string, FlowQuestionState> = {};
+  for (const [id, q] of Object.entries(questions)) out[id] = q.closed ? q : { ...q, closed: { via: "cancel" } };
+  return out;
+}
+
 /** Per-step events ignored once the run is terminal. */
 const FROZEN_AFTER_TERMINAL: ReadonlySet<string> = new Set([
   "flow_agent_started",
@@ -295,6 +364,8 @@ const FROZEN_AFTER_TERMINAL: ReadonlySet<string> = new Set([
   "flow_thinking_text",
   "flow_loop_iteration",
   "flow_decision",
+  "flow_question",
+  "flow_answer",
 ]);
 
 /**
@@ -375,7 +446,7 @@ export function reduceFlowEvent(
         flowName: data.flowName as string,
         task: (data.task as string) || "",
         status: "running",
-        autonomousMode: (data.autonomousMode as boolean) || false,
+        questions: {},
         flowSource: (data.source as string) || undefined,
         // pi-flows stamps runId on every run event; kept so a dismiss can name
         // the run. See change: persist-flow-run-close (D3).
@@ -711,6 +782,7 @@ export function reduceFlowEvent(
         status,
         agents,
         ...(groups ? { groups } : {}),
+        ...(flowState.questions ? { questions: cancelOpenQuestions(flowState.questions) } : {}),
         flowResult: data as Record<string, unknown>,
       };
     }
@@ -728,12 +800,14 @@ export function reduceFlowEvent(
       return null;
     }
 
-    case "flow_autonomous_changed": {
+    case "flow_question": {
       if (!flowState) return null;
-      return {
-        ...flowState,
-        autonomousMode: (data.enabled as boolean) ?? flowState.autonomousMode,
-      };
+      return reduceQuestion(flowState, data);
+    }
+
+    case "flow_answer": {
+      if (!flowState) return null;
+      return reduceAnswer(flowState, data);
     }
 
     default:

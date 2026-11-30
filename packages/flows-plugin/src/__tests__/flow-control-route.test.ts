@@ -14,11 +14,12 @@ import { createNetworkGuard } from "../../../server/src/auth/localhost-guard.js"
 import { createRouteTierGate } from "../../../server/src/auth/route-tier-gate.js";
 import { createPluginIdentity } from "../../../server/src/identity/plugin-identity.js";
 import { PairedDeviceRegistry } from "../../../server/src/pairing/paired-devices.js";
-import { registerFlowControlRoute } from "../server/flow-control.js";
+import { registerFlowControlRoute, resetAskThrottle } from "../server/flow-control.js";
 
 const apps: FastifyInstance[] = [];
 const dirs: string[] = [];
 afterEach(async () => {
+  resetAskThrottle();
   for (const a of apps.splice(0)) await a.close();
   for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
 });
@@ -97,7 +98,7 @@ describe("flows control route (E37)", () => {
     const t = await mk();
     const r = await t.post({ sessionId: "p1", action: "flow.run", flowName: "research", task: "Find bugs" }, "operate");
     expect(r.statusCode).toBe(200);
-    expect(t.emits()).toEqual([["p1", "flow:run", { flowName: "research", task: "Find bugs" }]]);
+    expect(t.emits()).toEqual([["p1", "flow:run", { flowName: "research", task: "Find bugs", notifyParent: true }]]);
   });
 
   it("set-edit-mode emits only when the effective value differs (G16)", async () => {
@@ -145,6 +146,19 @@ describe("flows control route (E37)", () => {
     const r = await t.post({ sessionId: "nope", action: "flow.abort" }, "operate");
     expect(r.statusCode).toBe(404);
     expect(t.emitEventToSession).not.toHaveBeenCalled();
+  });
+
+  it("ask-session relays questionId + requestId; a repeat within 30 s → 429 throttled (E19)", async () => {
+    const t = await mk();
+    const first = await t.post({ sessionId: "p1", action: "flow.ask-session", questionId: "q-7f2a", requestId: "a-1" }, "operate");
+    expect(first.statusCode).toBe(200);
+    expect(first.json()).toEqual({ success: true });
+    expect(t.emits()).toEqual([["p1", "flow:ask-session", { question_id: "q-7f2a", requestId: "a-1" }]]);
+    const second = await t.post({ sessionId: "p1", action: "flow.ask-session", questionId: "q-7f2a" }, "operate");
+    expect(second.statusCode).toBe(429);
+    expect(second.json()).toMatchObject({ code: "throttled" });
+    expect(t.emits()).toHaveLength(1);
+    expect(t.recordRejectedAction).not.toHaveBeenCalled();
   });
 
   it("relay not delivered still answers 200 (G9, X6)", async () => {

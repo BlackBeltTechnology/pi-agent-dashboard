@@ -55,7 +55,6 @@ singular. Files are `dashboard-<resource>-<verb>[-<modifier>].md`.
 | `/dashboard:proposal-attach` | `<id-prefix> <change-name>` | Attach an OpenSpec change to a session. |
 | `/dashboard:proposal-detach` | `<id-prefix>` | Detach the OpenSpec change. |
 | `/dashboard:flow-abort` | `<id-prefix>` | Abort the running flow. |
-| `/dashboard:flow-auto` | `<id-prefix>` | Toggle autonomous mode for the flow. |
 | `/dashboard:git-init` | `[cwd]` | git init in a directory (default current dir). |
 | `/dashboard:git-stash-pop` | `[cwd]` | git stash pop in a directory (default current dir). |
 | `/dashboard:server-tunnel-on` | — | Connect the public tunnel. |
