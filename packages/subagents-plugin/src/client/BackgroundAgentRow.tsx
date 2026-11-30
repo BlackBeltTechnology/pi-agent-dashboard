@@ -85,7 +85,7 @@ function liveLine(sub: SubagentState): string | undefined {
 }
 
 /** Row state of a subagent map entry. */
-export function rowStateOf(sub: SubagentState): BackgroundRowState {
+function rowStateOf(sub: SubagentState): BackgroundRowState {
   if (sub.status === "completed") return "completed";
   if (sub.status === "stopped") return "stopped";
   if (sub.status === "failed") return "failed";
@@ -121,7 +121,7 @@ export function viewOfSubagent(sub: SubagentState): BackgroundAgentView {
 }
 
 /** Compact duration like the card's elapsed badge. */
-export const formatRowDuration = (ms: number): string => {
+const formatRowDuration = (ms: number): string => {
   const sec = Math.max(0, Math.round(ms / 1000));
   return sec < 60 ? `${sec}s` : `${Math.floor(sec / 60)}m ${String(sec % 60).padStart(2, "0")}s`;
 };

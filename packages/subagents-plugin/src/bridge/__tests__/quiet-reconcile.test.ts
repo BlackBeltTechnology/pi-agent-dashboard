@@ -48,8 +48,7 @@ beforeEach(() => {
   vi.setSystemTime(0);
 });
 afterEach(() => {
-  // A fresh activation clears the previous instance's interval; leave no live timer behind.
-  activate({ events: { emit: () => {} } });
+  vi.clearAllTimers();
   vi.useRealTimers();
 });
 
@@ -157,6 +156,15 @@ describe("quiet-row reconcile", () => {
     vi.advanceTimersByTime(60_000);
     expect(queries(pi)).toBeLessThanOrEqual(2);
     expect(queries(pi)).toBeGreaterThan(0);
+  });
+
+  it("a child session on its own bus does not disable the parent's tracking", () => {
+    const parent = fakePi(() => [{ id: "bg-1", agentId: "A", status: "running" }]);
+    activate(parent);
+    parent.events.emit("subagents:started", { id: "A", ...bg });
+    activate(fakePi()); // the subagent's in-process session loads the bridge too
+    vi.advanceTimersByTime(30_000);
+    expect(queries(parent)).toBe(1);
   });
 
   it.each([

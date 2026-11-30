@@ -137,8 +137,12 @@ interface EventsLike {
 export const QUIET_AFTER_MS = 30_000;
 /** Cadence of the quiet-row check; the interval runs only while a live agent is tracked. */
 export const QUIET_CHECK_MS = 15_000;
-/** Process-global slot for the one quiet-row timer (survives an extension reload). */
-const QUIET_TIMER_KEY = Symbol.for("pi-dashboard.subagents.quietTimer");
+/**
+ * Process-global registry of quiet-row timer slots, one per event bus. An extension reload
+ * re-activates on the SAME bus (pi's resource loader keeps it), so it supersedes the previous
+ * instance; a subagent's in-process child session has its OWN bus and must not.
+ */
+const QUIET_TIMER_KEY = Symbol.for("pi-dashboard.subagents.quietTimers");
 type QuietTimerSlot = { generation: number; handle?: ReturnType<typeof setInterval> };
 
 /** Debug sink for the quiet reconcile line; defaults to stderr when `PI_DASHBOARD_DEBUG` is set. */
@@ -196,7 +200,9 @@ export default function activate(ctx: unknown): void {
   // ── Quiet-row tracking (change: background-subagent-ux, D3) ──────────────────────
   // `lastSeen`: live, non-asking background agents → time of their newest bus frame.
   // `asking`: live agents waiting for an answer (silent by design, never quiet).
-  const slot = ((globalThis as Record<symbol, unknown>)[QUIET_TIMER_KEY] ??= { generation: 0 }) as QuietTimerSlot;
+  const slots = ((globalThis as Record<symbol, unknown>)[QUIET_TIMER_KEY] ??= new WeakMap()) as WeakMap<object, QuietTimerSlot>;
+  const slot = slots.get(events) ?? { generation: 0 };
+  slots.set(events, slot);
   const generation = ++slot.generation;
   if (slot.handle) clearInterval(slot.handle);
   slot.handle = undefined;

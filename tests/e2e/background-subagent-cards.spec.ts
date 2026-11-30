@@ -47,19 +47,20 @@ async function startScenario(page: Page, prompt: string): Promise<void> {
 /** Open collapsed bursts / the named tool row until `target` is visible. */
 async function reveal(page: Page, target: Locator, toolName: string): Promise<void> {
   const row = page.locator(`[data-testid="tool-call-step"][data-tool-name="${toolName}"]`).first();
-  await expect(row).toBeVisible({ timeout: 60_000 });
   await expect(async () => {
     if (await target.first().isVisible()) return;
     // The lazy renderer chunk may still be loading inside an expanded row.
     if (await target.first().waitFor({ state: "visible", timeout: 1_000 }).then(() => true, () => false)) return;
+    // The row may sit inside a collapsed "N tool calls" burst: open bursts first.
     const bursts = page.getByTestId("tool-burst-group");
     for (let i = 0; i < (await bursts.count()); i++) {
       const burst = bursts.nth(i);
       if ((await burst.getByTestId("tool-burst-body").count()) === 0) await burst.getByTestId("tool-burst-header").click();
     }
+    await expect(row).toBeVisible({ timeout: 2_000 });
     if (!(await target.first().isVisible())) await row.locator("button").first().click();
     await expect(target.first()).toBeVisible({ timeout: 1_500 });
-  }).toPass({ timeout: 30_000 });
+  }).toPass({ timeout: 60_000 });
 }
 
 test.describe("background subagent rows in the chat (real producer 0.8.1)", () => {

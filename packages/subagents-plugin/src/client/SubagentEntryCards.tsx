@@ -22,7 +22,7 @@ import { useSessionSubagents } from "./pluginState.js";
 import type { PluginSubagentState } from "./sessionEventReducer.js";
 
 /** One parsed mail event. */
-export interface MailEvent {
+interface MailEvent {
   bgId: string;
   state: Extract<BackgroundRowState, "asking" | "completed" | "stopped" | "failed">;
   text?: string;
@@ -35,7 +35,7 @@ const OUTCOME_RE = /^([✓■✗]) (bg-[\w-]+) (\w+) \(run \d+.*?\): (.*)$/;
 const OUTCOME_STATE: Record<string, MailEvent["state"]> = { "✓": "completed", "■": "stopped", "✗": "failed" };
 
 /** Parse the producer's mail body into events (hint lines dropped). Empty = nothing parsed. */
-export function parseMailBody(body: string): MailEvent[] {
+function parseMailBody(body: string): MailEvent[] {
   const events: MailEvent[] = [];
   let pendingAsk: MailEvent | undefined;
   for (const line of body.split("\n")) {
