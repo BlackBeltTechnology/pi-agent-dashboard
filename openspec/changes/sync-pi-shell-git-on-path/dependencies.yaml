@@ -1,0 +1,3 @@
+blocked_by:
+  - change: update-pi-core-1-7-adopt-apis
+    reason: "the replica models pi >= 1.6.1's git-on-PATH shell step; it must ship with the pi 1.7.0 floor/lock bump so diagnostics never name a shell the locked pi 1.6.0 would not run, and so the win32 build gate compares against a shipped pi that has the step (positive-path gate run)"
