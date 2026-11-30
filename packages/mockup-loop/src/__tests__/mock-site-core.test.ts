@@ -6,14 +6,15 @@
  *
  * @structural-pin host-agnostic-text: E16 greps the package's shipped text for host names; absence of text is the contract (the package must not name its host)
  */
-import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
+
+import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { execFileSync } from "node:child_process";
-import { parseRef, refId, MOCK_ID_RE } from "../mock-site/refs.mjs";
-import { discoverMocks, listAdoptable, moveMockDir } from "../mock-site/discover.mjs";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { readDecisions, writeDecision } from "../mock-site/decisions.mjs";
+import { discoverMocks, listAdoptable, moveMockDir } from "../mock-site/discover.mjs";
+import { MOCK_ID_RE, parseRef, refId } from "../mock-site/refs.mjs";
 
 let root: string;
 const mk = (rel: string, body = "export default { title: 'T', category: 'C', frames: [] };\n") => {
@@ -168,15 +169,15 @@ describe("adoption helpers (E21, E22)", () => {
   });
 });
 
-// ---- add-mock-site-exact-env ----
-import { parseRef as parse, isRingN } from "../mock-site/refs.mjs";
-import { inheritAppConfig, resolveLauncher } from "../mock-site/env.mjs";
-import { validateOptions } from "../mock-site/options.mjs";
-import { frameworkProblem } from "../mock-site/frameworks.mjs";
-import { REDACTED, redactHar, scanSecrets, run as captureRun } from "../mock-site/capture.mjs";
-import { main as headlessMain, videoPath, DEFAULT_LOOPS } from "../mock-site/headless.mjs";
-import { cachedChromiumBuilds, launchChromium, INSTALL_HINT } from "../mock-site/browser.mjs";
+import { cachedChromiumBuilds, INSTALL_HINT, launchChromium } from "../mock-site/browser.mjs";
+import { run as captureRun, REDACTED, redactHar, scanSecrets } from "../mock-site/capture.mjs";
 import { run as decideRun, findProjectRoot } from "../mock-site/cli.mjs";
+import { inheritAppConfig, resolveLauncher } from "../mock-site/env.mjs";
+import { frameworkProblem } from "../mock-site/frameworks.mjs";
+import { DEFAULT_LOOPS, main as headlessMain, videoPath } from "../mock-site/headless.mjs";
+import { validateOptions } from "../mock-site/options.mjs";
+// ---- add-mock-site-exact-env ----
+import { isRingN, parseRef as parse } from "../mock-site/refs.mjs";
 
 const pkgRoot = path.resolve(__dirname, "../..");
 const repo = path.resolve(pkgRoot, "../..");

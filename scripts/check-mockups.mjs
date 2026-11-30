@@ -70,36 +70,60 @@ const prop = (o, name) => o.properties.find((p) => (ts.isPropertyAssignment(p) |
  * Static Locate read of a mock source (comments never count).
  * @param {string} src @returns {string | null} `NO LOCATE`, `NO PHONE LOCATE`, `LOCATE UNKNOWN (…)`, or null (ok)
  */
+/** The default export, resolved through a `const` binding. @param {ts.SourceFile} sf @returns {ts.Expression | undefined} */
+function defaultExport(sf) {
+  const exp = sf.statements.filter(ts.isExportAssignment).find((st) => !st.isExportEquals);
+  const def = exp && unwrap(exp.expression);
+  if (!def || !ts.isIdentifier(def)) return def;
+  const decl = sf.statements.filter(ts.isVariableStatement).filter((st) => st.declarationList.flags & ts.NodeFlags.Const)
+    .flatMap((st) => [...st.declarationList.declarations]).find((d) => ts.isIdentifier(d.name) && d.name.text === def.text);
+  return decl?.initializer && unwrap(decl.initializer);
+}
+
+/** A `phone: true` object literal in the `frames` array. @param {ts.ArrayLiteralExpression} arr */
+const hasPhoneFrame = (arr) => arr.elements.some((e) => {
+  const o = unwrap(e);
+  const p = ts.isObjectLiteralExpression(o) ? prop(o, "phone") : undefined;
+  return !!p && ts.isPropertyAssignment(p) && p.initializer.kind === ts.SyntaxKind.TrueKeyword;
+});
+
 export function locateFinding(src) {
   const sf = ts.createSourceFile("mock.tsx", src, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX);
   const unknown = `LOCATE UNKNOWN (${SHAPES})`;
-  /** @type {ts.Expression | undefined} */
-  let def;
-  for (const st of sf.statements) if (ts.isExportAssignment(st) && !st.isExportEquals) def = unwrap(st.expression);
-  if (def && ts.isIdentifier(def)) {
-    const name = def.text;
-    def = undefined;
-    for (const st of sf.statements) {
-      if (!ts.isVariableStatement(st) || !(st.declarationList.flags & ts.NodeFlags.Const)) continue;
-      for (const d of st.declarationList.declarations) if (ts.isIdentifier(d.name) && d.name.text === name && d.initializer) def = unwrap(d.initializer);
-    }
-  }
+  const def = defaultExport(sf);
   if (!def || !ts.isObjectLiteralExpression(def)) return unknown;
   const loc = prop(def, "locate");
   if (!loc) return def.properties.some(ts.isSpreadAssignment) ? unknown : "NO LOCATE";
+  return phoneFinding(def, loc, unknown);
+}
+
+/**
+ * `NO PHONE LOCATE` when a literal `frames` array holds a phone frame and `locate` has no `phone`.
+ * @param {ts.ObjectLiteralExpression} def @param {ts.ObjectLiteralElementLike} loc @param {string} unknown
+ */
+function phoneFinding(def, loc, unknown) {
   const frames = prop(def, "frames");
   const arr = frames && ts.isPropertyAssignment(frames) ? unwrap(frames.initializer) : undefined;
   if (!arr || !ts.isArrayLiteralExpression(arr)) return frames ? unknown : null;
-  const hasPhone = arr.elements.some((e) => {
-    const o = unwrap(e);
-    if (!ts.isObjectLiteralExpression(o)) return false;
-    const p = prop(o, "phone");
-    return !!p && ts.isPropertyAssignment(p) && p.initializer.kind === ts.SyntaxKind.TrueKeyword;
-  });
-  if (!hasPhone) return null;
+  if (!hasPhoneFrame(arr)) return null;
   const lv = ts.isPropertyAssignment(loc) ? unwrap(loc.initializer) : undefined;
   if (!lv || !ts.isObjectLiteralExpression(lv)) return unknown;
   return prop(lv, "phone") ? null : "NO PHONE LOCATE";
+}
+
+/**
+ * One entry's finding (null = passes), judged on the CURRENT tree under `root`.
+ * @param {{ entry: string, dir: boolean, added?: boolean, source?: boolean }} e @param {string} root @returns {string | null}
+ */
+function entryFinding({ entry, dir, added = true, source = dir }, root) {
+  const abs = path.join(root, entry);
+  if (!dir) return "loose static file: move it into a dir with STATIC.md naming the exception, or make it a live mock (<yyyy-mm-dd-slug>/mock.tsx)";
+  if (!fs.existsSync(abs) || fs.existsSync(path.join(abs, "STATIC.md"))) return null; // added then removed / moved away; static exception
+  const live = fs.existsSync(path.join(abs, "mock.tsx"));
+  if (!live && path.basename(entry).startsWith("_") && !fs.readdirSync(abs, { recursive: true }).some((f) => String(f).endsWith(".html"))) return null; // helper module
+  if (live && MOCK_ID_RE.test(path.basename(entry))) return source ? locateFinding(fs.readFileSync(path.join(abs, "mock.tsx"), "utf8")) : null;
+  if (!added) return null; // live-ness is judged for new entries only
+  return live ? "live mock needs a dated id (yyyy-mm-dd-slug)" : "not a live mock: add <yyyy-mm-dd-slug>/mock.tsx, or a STATIC.md naming the static exception";
 }
 
 /**
@@ -108,24 +132,7 @@ export function locateFinding(src) {
  * @returns {{ entry: string, reason: string }[]}
  */
 export function mockFindings(entries, root) {
-  /** @type {{ entry: string, reason: string }[]} */
-  const out = [];
-  for (const { entry, dir, added = true, source = dir } of entries) {
-    const abs = path.join(root, entry);
-    if (!dir) { out.push({ entry, reason: "loose static file: move it into a dir with STATIC.md naming the exception, or make it a live mock (<yyyy-mm-dd-slug>/mock.tsx)" }); continue; }
-    if (!fs.existsSync(abs)) continue; // added then removed / moved away
-    if (fs.existsSync(path.join(abs, "STATIC.md"))) continue;
-    const live = fs.existsSync(path.join(abs, "mock.tsx"));
-    if (!live && path.basename(entry).startsWith("_") && !fs.readdirSync(abs, { recursive: true }).some((f) => String(f).endsWith(".html"))) continue; // helper module
-    if (live && MOCK_ID_RE.test(path.basename(entry))) {
-      const loc = source ? locateFinding(fs.readFileSync(path.join(abs, "mock.tsx"), "utf8")) : null;
-      if (loc) out.push({ entry, reason: loc });
-      continue;
-    }
-    if (!added) continue; // live-ness is judged for new entries only
-    out.push({ entry, reason: live ? "live mock needs a dated id (yyyy-mm-dd-slug)" : "not a live mock: add <yyyy-mm-dd-slug>/mock.tsx, or a STATIC.md naming the static exception" });
-  }
-  return out;
+  return entries.flatMap((e) => { const reason = entryFinding(e, root); return reason ? [{ entry: e.entry, reason }] : []; });
 }
 
 /**

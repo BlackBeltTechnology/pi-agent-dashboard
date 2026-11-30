@@ -11,8 +11,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { changedMockFiles, locateFinding, mockEntries, mockFindings } from "../check-mockups.mjs";
 import { moveMockDir } from "../../packages/mockup-loop/src/mock-site/discover.mjs";
+import { changedMockFiles, locateFinding, mockEntries, mockFindings } from "../check-mockups.mjs";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 let root;

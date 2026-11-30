@@ -9,7 +9,7 @@
  */
 
 import { expect, type Frame, type FrameLocator, type Page, test } from "@playwright/test";
-import { DASH_LOCATE_MOCK, LOCATE_MOCK, PILLS_MOCK, readMarker, RING_LAB_MOCK, STAGE_MOCK } from "./fixture.js";
+import { DASH_LOCATE_MOCK, LOCATE_MOCK, PILLS_MOCK, RING_LAB_MOCK, readMarker, STAGE_MOCK } from "./fixture.js";
 
 const url = (h = "") => `${readMarker().url}/${h ? `#${h}` : ""}`;
 const ready = async (page: Page) => { await expect(page.locator(".mk-frame").first()).toBeVisible(); await page.waitForTimeout(300); };

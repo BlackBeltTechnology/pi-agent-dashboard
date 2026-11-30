@@ -16,8 +16,8 @@ import { ResizableSidebar } from "@app/components/shell/ResizableSidebar.tsx";
 import { createInitialState } from "@app/lib/chat/event-reducer.ts";
 import { createHostPrimitiveRegistry } from "@app/lib/plugins/host-primitives.tsx";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import { UiPrimitiveProvider } from "@rt/index.ts";
 import { createSlotRegistry, PluginContextProvider } from "@rt/host.ts";
+import { UiPrimitiveProvider } from "@rt/index.ts";
 import { type ReactNode, useMemo, useState } from "react";
 
 /** Fixed clock for card ages (a Locate page is a still picture of the app). */

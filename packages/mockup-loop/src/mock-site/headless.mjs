@@ -143,6 +143,19 @@ async function checkMock(o, deps) {
   return { code: failed ? 1 : 0, out: lines.join("\n") || `${o.id}: no scripted panes` };
 }
 
+/**
+ * `mock-check <mock-id>` path: null when the ref names a frame (the frame path runs instead).
+ * @param {{ ref: string, loops: number, url: string }} a @param {Parameters<typeof checkMock>[1]} deps
+ * @returns {Promise<{ code: number, out: string } | null>}
+ */
+async function checkBareId(a, deps) {
+  let r;
+  try { r = parseRef(a.ref); } catch (e) { return { code: 2, out: String(/** @type {Error} */ (e).message) }; }
+  if (r.frame !== undefined) return null;
+  try { return await checkMock({ id: r.id, loops: a.loops, url: a.url }, deps); }
+  catch (e) { return { code: 1, out: String(/** @type {Error} */ (e).message).split("\n")[0] }; }
+}
+
 /** @param {{ spec: string, url: string, out: string }} o */
 async function runVideo(o) {
   await assertSite(o.url);
@@ -174,12 +187,8 @@ export async function main(kind, argv, cwd = process.cwd(), deps = {}) {
   const usage = kind === "check" ? "usage: mock-check <mock-id | ref> [--loops N] [--url U]" : "usage: mock-video <ref> [--out file.webm] [--url U]";
   if (!a.ok) return { code: 2, out: `${a.error}\n${usage}` };
   if (kind === "check") {
-    let r;
-    try { r = parseRef(a.ref); } catch (e) { return { code: 2, out: String(/** @type {Error} */ (e).message) }; }
-    if (r.frame === undefined) {
-      try { return await checkMock({ id: r.id, loops: a.loops, url: a.url }, deps); }
-      catch (e) { return { code: 1, out: String(/** @type {Error} */ (e).message).split("\n")[0] }; }
-    }
+    const byId = await checkBareId(a, deps);
+    if (byId) return byId;
   }
   let spec;
   try { spec = paneSpec(a.ref); } catch (e) { return { code: 2, out: String(/** @type {Error} */ (e).message) }; }
