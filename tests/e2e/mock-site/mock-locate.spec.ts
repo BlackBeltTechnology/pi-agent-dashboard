@@ -391,26 +391,27 @@ test("ring line adds no per-frame cost: mean scripted loop within +5% (P1)", asy
   expect(median(on)).toBeLessThanOrEqual(median(off) * 1.05 + 1);
 });
 
-test("ring line keeps first paint within +5% (P2)", async ({ browser }) => {
+test("ring line keeps first paint within +5% (P2)", async ({ page }) => {
   test.setTimeout(240_000);
+  // Cold dev-server loads vary by seconds (module transforms), far above a 5% budget. Measure the
+  // ring-bearing pane document on warm reloads in one context, interleaved A/B, median of 9 each.
+  const pane = `${readMarker().url}/?pane=${encodeURIComponent(LAB1)}`;
+  await page.goto(pane);
+  await expect(page.locator(".mk-ring").first()).toBeVisible();
   const paint = async (rings: "on" | "off") => {
-    const ctx = await browser.newContext();
-    await ctx.addInitScript((v) => { try { localStorage.setItem("mk-rings", v); } catch { /* opaque */ } }, rings);
-    const page = await ctx.newPage();
-    // the rings render in the pane document (phone frame): measure that document's first paint
-    await page.goto(`${readMarker().url}/?pane=${encodeURIComponent(LAB1)}`);
+    await page.evaluate((v) => localStorage.setItem("mk-rings", v), rings);
+    await page.reload();
     await expect(page.locator(".mk-ring").first()).toBeVisible();
     // the paint entry can land after load: wait for it (buffered observer), bounded
-    const fcp = await page.evaluate(() => new Promise<number>((res) => {
+    return page.evaluate(() => new Promise<number>((res) => {
       new PerformanceObserver((l) => { const e = l.getEntriesByName("first-contentful-paint")[0]; if (e) res(e.startTime); }).observe({ type: "paint", buffered: true });
       setTimeout(() => res(-1), 5000);
     }));
-    await ctx.close();
-    return fcp;
   };
-  await paint("on"); // warm the dev server's transform cache: "cold" = fresh browser context, not a cold server
+  for (let i = 0; i < 2; i++) await paint("on"); // warm-up
   const on: number[] = [], off: number[] = [];
-  for (let i = 0; i < 5; i++) { off.push(await paint("off")); on.push(await paint("on")); }
+  for (let i = 0; i < 9; i++) { off.push(await paint("off")); on.push(await paint("on")); }
+  console.log(`P2 on=${on.join(",")} off=${off.join(",")}`);
   expect(Math.min(...on, ...off)).toBeGreaterThan(0);
   expect(median(on)).toBeLessThanOrEqual(median(off) * 1.05);
 });
