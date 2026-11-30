@@ -30,15 +30,17 @@ interface MailEvent {
 }
 
 const BLOCKED_RE = /^⏸ (bg-[\w-]+) is BLOCKED\b/;
-const QUESTION_RE = /^\s+([\w-]+): "(.*)"\s*$/;
-const OUTCOME_RE = /^([✓■✗]) (bg-[\w-]+) (\w+) \(run \d+.*?\): (.*)$/;
+// Matched against the right-trimmed line; no adjacent overlapping quantifiers (linear time).
+const QUESTION_RE = /^\s+([\w-]+): "(.*)"$/;
+const OUTCOME_RE = /^([✓■✗]) (bg-[\w-]+) (\w+) \(run \d+(?:[^)\d][^)]*)?\): (.*)$/;
 const OUTCOME_STATE: Record<string, MailEvent["state"]> = { "✓": "completed", "■": "stopped", "✗": "failed" };
 
 /** Parse the producer's mail body into events (hint lines dropped). Empty = nothing parsed. */
 function parseMailBody(body: string): MailEvent[] {
   const events: MailEvent[] = [];
   let pendingAsk: MailEvent | undefined;
-  for (const line of body.split("\n")) {
+  for (const raw of body.split("\n")) {
+    const line = raw.trimEnd();
     const blocked = BLOCKED_RE.exec(line);
     if (blocked) {
       pendingAsk = { bgId: blocked[1], state: "asking" };

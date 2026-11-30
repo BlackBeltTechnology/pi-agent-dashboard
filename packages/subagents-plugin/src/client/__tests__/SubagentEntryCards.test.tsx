@@ -64,6 +64,14 @@ describe("subagents:mail card", () => {
     expect(states(v)).toEqual([]);
   });
 
+  it("parses an adversarial line in linear time (CodeQL js/polynomial-redos)", () => {
+    const body = `■ bg-- 0 (run 0${"0".repeat(50_000)}\n  q1: "${'"'.repeat(50_000)}${" ".repeat(50_000)}x`;
+    const start = performance.now();
+    const v = render(<SubagentMailCard {...props("subagents:mail", body)} />);
+    expect(performance.now() - start).toBeLessThan(1_000);
+    expect(v.getByTestId("subagent-entry-plain")).toBeTruthy();
+  });
+
   it("renders untrusted text literally (#E11)", () => {
     const body = `Background subagent updates:
 
