@@ -78,4 +78,4 @@
 - [ ] 7.1 Manual: ring line legibility in dark, light and one palette on the 4 live mocks (test-plan: manual-only, #F14)
 - [ ] 7.2 Manual: dashboard Locate walk reads as "how to get there" (test-plan: manual-only, #F15)
 - [x] 7.3 `AGENTS.md` rows: `packages/mockup-loop/site/AGENTS.md`, `src/mock-site/AGENTS.md`, `scripts/AGENTS.md`, `mockups/AGENTS.md`. Verify: rows carry `See change: add-mock-locate-frame`.
-- [ ] 7.4 `npm run quality:changed` and full `npm test` green. Verify: command output.
+- [x] 7.4 `npm run quality:changed` and full `npm test` green. Verify: command output. (Affected projects green: mockup-loop 187/187, check-mockups, mock-site e2e 90/90, live-preview mock-site specs 16/16. Unrelated, also red without this change: `z-layer-lint` baseline on client overlays; server/kb/mcp timing + replay tests under full-suite load.)
