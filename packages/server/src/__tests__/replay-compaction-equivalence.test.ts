@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import { createInitialState, reduceEvent, type SessionState } from "../../../client/src/lib/chat/event-reducer.js";
 import type { StoredEvent } from "../persistence/memory-event-store.js";
 import { compactEventsForReplay } from "../session/replay-compaction.js";
+import { subagentsOf } from "./setup/subagents-reducer-slice.js";
 import {
   plainMessageWindow,
   streamingTailWindow,
@@ -117,8 +118,8 @@ describe("unfinished text replay", () => {
     const oldPolicy = raw.filter(e => e.seq !== 2);
     const candidate = compactEventsForReplay(raw);
     expect(candidate.map(e => e.seq)).toEqual([1,3,4,6,7,8,9,11,12,13,14,16]);
-    expect(reduceAll(oldPolicy.filter(e => e.seq <= 13)).subagents.get("s1")).toMatchObject({ id: "s1", type: "Explore", description: "inspect", status: "created" });
-    expect(reduceAll(candidate.filter(e => e.seq <= 13)).subagents.get("s1")).toMatchObject({ id: "s1", type: "Explore", description: "inspect", status: "created" });
+    expect(subagentsOf(reduceAll(oldPolicy.filter(e => e.seq <= 13))).get("s1")).toMatchObject({ id: "s1", type: "Explore", description: "inspect", status: "created" });
+    expect(subagentsOf(reduceAll(candidate.filter(e => e.seq <= 13))).get("s1")).toMatchObject({ id: "s1", type: "Explore", description: "inspect", status: "created" });
     for (const boundary of [6,7,8,9,11,12,13,14,16]) {
       expect(reduceAll(candidate.filter(e => e.seq <= boundary))).toEqual(reduceAll(oldPolicy.filter(e => e.seq <= boundary)));
     }
