@@ -66,10 +66,6 @@ const unwrap = (e) => (ts.isAsExpression(e) || ts.isSatisfiesExpression(e) || ts
 /** @param {ts.ObjectLiteralExpression} o @param {string} name */
 const prop = (o, name) => o.properties.find((p) => (ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)) && p.name && ts.isIdentifier(p.name) && p.name.text === name);
 
-/**
- * Static Locate read of a mock source (comments never count).
- * @param {string} src @returns {string | null} `NO LOCATE`, `NO PHONE LOCATE`, `LOCATE UNKNOWN (…)`, or null (ok)
- */
 /** The default export, resolved through a `const` binding. @param {ts.SourceFile} sf @returns {ts.Expression | undefined} */
 function defaultExport(sf) {
   const exp = sf.statements.filter(ts.isExportAssignment).find((st) => !st.isExportEquals);
@@ -87,6 +83,10 @@ const hasPhoneFrame = (arr) => arr.elements.some((e) => {
   return !!p && ts.isPropertyAssignment(p) && p.initializer.kind === ts.SyntaxKind.TrueKeyword;
 });
 
+/**
+ * Static Locate read of a mock source (comments never count).
+ * @param {string} src @returns {string | null} `NO LOCATE`, `NO PHONE LOCATE`, `LOCATE UNKNOWN (…)`, or null (ok)
+ */
 export function locateFinding(src) {
   const sf = ts.createSourceFile("mock.tsx", src, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX);
   const unknown = `LOCATE UNKNOWN (${SHAPES})`;
