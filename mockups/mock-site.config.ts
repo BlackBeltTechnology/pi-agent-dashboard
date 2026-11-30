@@ -33,5 +33,6 @@ export default defineMockSite({
     // The plugin runtime from THIS checkout. A mock outside packages/ resolves the bare specifier to a different
     // copy in a git worktree (node_modules lookup), which splits React contexts (slot registry, primitives).
     "@rt": pkg("dashboard-plugin-runtime/src"),
+    "@subagents": pkg("subagents-plugin/src"),
   },
 });

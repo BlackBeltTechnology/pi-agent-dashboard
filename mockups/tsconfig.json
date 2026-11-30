@@ -18,6 +18,7 @@
       "@atlas/*": ["../packages/skill-atlas-plugin/src/*"],
       "@teams/*": ["../packages/agent-teams-plugin/src/*"],
       "@rt/*": ["../packages/dashboard-plugin-runtime/src/*"],
+      "@subagents/*": ["../packages/subagents-plugin/src/*"],
       "mock-site/kit": ["../packages/mockup-loop/site/kit.tsx"],
       "@blackbelt-technology/pi-dashboard-shared": ["../packages/shared/src"],
       "@blackbelt-technology/pi-dashboard-client-utils": ["../packages/client-utils/src"]
