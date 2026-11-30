@@ -29,8 +29,6 @@ const MOVE_MS = 450;
 const TYPE_DELAY_MS = 70;
 /** A visible step lasts at least this long, so its caption can be read. */
 const MIN_STEP_MS = 700;
-/** The spotlight follows its target per frame until the target's box is still this long. */
-const SPOT_SETTLE_MS = 500;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -72,31 +70,24 @@ function showSpot(doc: Document, target: Element, say: string): void {
   label.textContent = `You are here: ${say}`;
   spot.append(label);
   spot.style.borderRadius = win.getComputedStyle(target).borderRadius || "0";
-  let last = "";
   const place = () => {
     const b = target.getBoundingClientRect();
     Object.assign(spot.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` });
-    spot.classList.toggle("mk-spot-below", b.top < 32);
+    // label above; else below; else (target fills the pane) inside its top edge
+    const above = b.top >= 32, below = b.bottom + 32 <= win.innerHeight;
+    spot.classList.toggle("mk-spot-below", !above && below);
+    spot.classList.toggle("mk-spot-inside", !above && !below);
     // keep the label inside the pane: shift it left of the target's edge when it would overflow
     label.style.left = `${Math.max(8 - b.left, Math.min(0, win.innerWidth - 8 - b.left - label.offsetWidth))}px`;
-    const key = `${b.left},${b.top},${b.width},${b.height}`;
-    const moved = key !== last;
-    last = key;
-    return moved;
   };
   place();
-  // A transform transition (a panel sliding in) moves the target without scroll / resize events:
-  // follow it per frame until its box has been still for SPOT_SETTLE_MS, then only on scroll / resize.
-  let still = performance.now();
-  let raf = win.requestAnimationFrame(function follow(t) {
-    if (place()) still = t;
-    raf = t - still < SPOT_SETTLE_MS ? win.requestAnimationFrame(follow) : 0;
+  // Scroll, resize and transforms (a panel sliding in, a late reflow) all move the target: follow it
+  // per frame for the spotlight's life (it lives until the loop restarts or the pane remounts).
+  let raf = win.requestAnimationFrame(function follow() {
+    place();
+    raf = win.requestAnimationFrame(follow);
   });
-  win.addEventListener("scroll", place, true);
-  win.addEventListener("resize", place);
-  const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
-  ro?.observe(target);
-  spot.mkOff = () => { win.cancelAnimationFrame(raf); win.removeEventListener("scroll", place, true); win.removeEventListener("resize", place); ro?.disconnect(); };
+  spot.mkOff = () => win.cancelAnimationFrame(raf);
   doc.body.append(spot);
 }
 

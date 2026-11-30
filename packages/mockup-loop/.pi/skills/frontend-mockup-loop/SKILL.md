@@ -178,10 +178,11 @@ wait on the real DOM, `unless` / `expect` per step) over a fixture factory
 before showing it. A paused scripted frame steps with ◀ / ▶ (back replays on
 fresh fixtures), so the reviewer can walk the interaction one step at a time.
 
-**Show it with the package tools.** Before showing a mock you created or edited,
-run `mock-check <mock-id>` and get a zero exit: it reports Locate problems and runs
-the Locate frame(s) and every scripted frame. Serve with `serve_mock_site{}` and
-show the returned URL to the user (LAN URL only for a phone check) — **not a
+**Show it with the package tools.** Serve with `serve_mock_site{}` first (the check
+runs against the running site; pass `--url` for a non-default port). Before showing
+a mock you created or edited, run `mock-check <mock-id>` and get a zero exit: it
+reports Locate problems and runs the Locate frame(s) and every scripted frame. Show
+the returned URL to the user (LAN URL only for a phone check) — **not a
 screenshot**. The first reference you give is `#<id>/locate`; for an untouched mock
 without Locate, its first frame `#<id>/1`.
 Every question to the user about a mock carries the full clickable `#ref` URL of

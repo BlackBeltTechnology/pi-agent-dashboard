@@ -506,10 +506,13 @@ describe("mock-check <mock-id> (add-mock-locate-frame X1-X4)", () => {
 describe("shared Locate page helper dir (add-mock-locate-frame E16)", () => {
   it("mockups/_locate/ is not listed, not an invalid id, and @locate/* resolves in mockups/tsconfig.json", async () => {
     expect(fs.existsSync(path.join(repo, "mockups/_locate/dashboard-page.tsx"))).toBe(true);
-    const { mocks, errors } = discoverMocks(repo);
-    expect(mocks.length).toBeGreaterThan(0);
-    expect(mocks.filter((e) => e.dir.includes(`${path.sep}_locate`))).toEqual([]);
-    expect(errors.filter((e) => e.includes("_locate"))).toEqual([]);
+    mk("mockups/2026-11-27-real/mock.tsx");
+    mk("mockups/_locate/dashboard-page.tsx", "export const DashboardPage = () => null;\n");
+    const { mocks, errors } = discoverMocks(root);
+    expect(mocks.map((e) => e.id)).toEqual(["2026-11-27-real"]);
+    expect(errors).toEqual([]);
+    const repoScan = discoverMocks(repo); // the real helper dir in this repo
+    expect([...repoScan.mocks.map((e) => e.dir), ...repoScan.errors].filter((x) => x.includes("_locate"))).toEqual([]);
     const ts = (await import("typescript")).default;
     const cfgPath = path.join(repo, "mockups/tsconfig.json");
     const cfg = ts.parseJsonConfigFileContent(ts.readConfigFile(cfgPath, ts.sys.readFile).config, ts.sys, path.dirname(cfgPath));

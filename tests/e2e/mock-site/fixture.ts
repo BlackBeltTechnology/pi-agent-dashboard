@@ -261,7 +261,8 @@ export default mock;
  * Ring lab (add-mock-locate-frame test-plan F1-F5): frame 1 = phone pane with S1 a full-width
  * `block` panel, S2 a 200px scroll list (4px gaps) whose last full-width card is ringed, S3 a
  * card between z-index 3 siblings 4px away holding a z-index 10 header; frame 2 = a ringed
- * card in a scroll list + a ringed part that slides in by a 300 ms transform transition.
+ * card in a scroll list + a ringed part that slides in by a 300 ms transform transition + a
+ * full-width ring in a scale(0.5) clip box + a ring whose wrapper loses its margin on click.
  */
 const RING_LAB_SRC = `import { useState } from "react";
 import { Fix, type Mock } from "mock-site/kit";
@@ -279,6 +280,16 @@ function Slide() {
       <Fix n={5} tip="slides" block><div data-testid="slid" style={{ height: 40, width: 120, background: "#8884" }}>part</div></Fix>
     </div></div>;
 }
+function Shift() {
+  const [m, setM] = useState(8);
+  return <div><button type="button" data-testid="shift" onClick={() => setM(0)}>shift</button>
+    <div data-testid="shift-clip" style={{ width: 300, overflow: "hidden", padding: "8px 0" }}>
+      <div style={{ marginLeft: m, width: 200 }}><Fix n={7} tip="shifts" block><div data-testid="shifted" style={{ height: 30, background: "#8884" }}>shift</div></Fix></div>
+    </div></div>;
+}
+const Scaled = () => <div data-testid="scaled-clip" style={{ width: 300, overflow: "hidden", transform: "scale(0.5)", transformOrigin: "0 0", padding: "8px 0" }}>
+  <Fix n={6} tip="scaled" block><div data-testid="scaled" style={{ height: 40, background: "#8884" }}>scaled</div></Fix>
+</div>;
 const mock: Mock = {
   title: "E2E ring lab",
   category: "Fixture",
@@ -294,7 +305,7 @@ const mock: Mock = {
         </div>
       </div>
     ) },
-    { title: "Scroll and slide", phone: true, proposed: <div style={{ display: "grid", gap: 24 }}><List id="s4" ringLast /><Slide /></div> },
+    { title: "Scroll and slide", phone: true, proposed: <div style={{ display: "grid", gap: 24 }}><List id="s4" ringLast /><Slide /><Scaled /><Shift /></div> },
   ],
 };
 export default mock;

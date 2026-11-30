@@ -131,6 +131,7 @@ body.mk-pane-only.mk-scripted .mk-canvas { padding-bottom: 48px; }
 .mk-spot { position: fixed; z-index: 2147483640; pointer-events: none; box-shadow: 0 0 0 2px var(--mk-accent), 0 0 0 200vmax color-mix(in srgb, #000 45%, transparent); }
 .mk-spot-label { position: absolute; left: 0; bottom: calc(100% + 6px); width: max-content; max-width: 320px; padding: 3px 8px; border-radius: 6px; background: var(--mk-accent); color: #fff; font: 700 12.5px/1.35 system-ui; }
 .mk-spot.mk-spot-below .mk-spot-label { bottom: auto; top: calc(100% + 6px); }
+.mk-spot.mk-spot-inside .mk-spot-label { bottom: auto; top: 6px; }
 html body.mk-pane-only { margin: 0; padding: 0; background: var(--mk-panel); }
 /* zero side padding keeps the content exactly 375px; top padding leaves room for a badge above a top-edge ring */
 body.mk-pane-only .mk-canvas { border: 0; padding: 22px 0 0; border-radius: 0; }

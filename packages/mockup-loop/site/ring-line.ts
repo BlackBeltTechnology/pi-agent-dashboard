@@ -34,14 +34,21 @@ function clampRingLine(ring: Element, line: HTMLElement): void {
     let R = root.scrollWidth - win.scrollX, B = root.scrollHeight - win.scrollY;
     for (const a of clipAncestors(ring)) {
       const b = a.getBoundingClientRect();
-      const l = b.left + a.clientLeft - a.scrollLeft;
-      const t = b.top + a.clientTop - a.scrollTop;
+      // client / scroll sizes are untransformed: scale them into the viewport space of the rects
+      const sx = (a as HTMLElement).offsetWidth ? b.width / (a as HTMLElement).offsetWidth : 1;
+      const sy = (a as HTMLElement).offsetHeight ? b.height / (a as HTMLElement).offsetHeight : 1;
+      const l = b.left + (a.clientLeft - a.scrollLeft) * sx;
+      const t = b.top + (a.clientTop - a.scrollTop) * sy;
       L = Math.max(L, l); T = Math.max(T, t);
-      R = Math.min(R, l + Math.max(a.scrollWidth, a.clientWidth));
-      B = Math.min(B, t + Math.max(a.scrollHeight, a.clientHeight));
+      R = Math.min(R, l + Math.max(a.scrollWidth, a.clientWidth) * sx);
+      B = Math.min(B, t + Math.max(a.scrollHeight, a.clientHeight) * sy);
     }
-    const side = (room: number) => `${-Math.min(REACH, Math.max(0, Math.floor(room)))}px`;
-    line.style.inset = `${side(r.top - T)} ${side(R - r.right)} ${side(B - r.bottom)} ${side(r.left - L)}`;
+    // room is in viewport px; the inset is in the ring's own (possibly scaled) px
+    const ex = (ring as HTMLElement).offsetWidth ? r.width / (ring as HTMLElement).offsetWidth : 1;
+    const ey = (ring as HTMLElement).offsetHeight ? r.height / (ring as HTMLElement).offsetHeight : 1;
+    const inset = (room: number, e: number) => `${-Math.min(REACH, Math.max(0, Math.floor(room / (e || 1))))}px`;
+    const side = (room: number, vertical = false) => inset(room, vertical ? ey : ex);
+    line.style.inset = `${side(r.top - T, true)} ${side(R - r.right)} ${side(B - r.bottom, true)} ${side(r.left - L)}`;
   } finally {
     root.classList.remove(MEASURING);
   }
@@ -77,8 +84,10 @@ export function watchRingLine(ring: HTMLElement, line: HTMLElement): () => void 
     clamp();
     ro = new win.ResizeObserver(clamp);
     for (const el of [ring, ...clipAncestors(ring), doc.documentElement]) ro.observe(el);
-    mo = new win.MutationObserver(clamp);
-    mo.observe(ring.closest(".mk-canvas") ?? doc.body, { childList: true, subtree: true });
+    // childList, and class / style changes that can move a part without resizing it (margin, position);
+    // the line's own inset writes are ignored, so a clamp never re-triggers itself
+    mo = new win.MutationObserver((recs) => { if (recs.some((m) => !(m.target as Element).classList?.contains("mk-ring-line"))) clamp(); });
+    mo.observe(ring.closest(".mk-canvas") ?? doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
   };
   const stop = () => { ro?.disconnect(); mo?.disconnect(); ro = null; mo = null; };
   const sync = () => (doc.documentElement.classList.contains("mk-no-rings") ? stop() : start());

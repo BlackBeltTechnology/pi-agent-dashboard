@@ -123,6 +123,28 @@ test("line follows a part sliding in by a transform transition (F5)", async ({ p
   expect(samples.filter((s) => !encloses(s))).toEqual([]);
 });
 
+/** Line box vs a clip box (viewport px). */
+const lineIn = (f: Frame, part: string, clip: string) => f.evaluate(([p, c]) => {
+  const line = document.querySelector(p)!.closest(".mk-ring")!.querySelector(".mk-ring-line")!.getBoundingClientRect();
+  const box = document.querySelector(c)!.getBoundingClientRect();
+  return { left: line.left >= box.left - 0.5, right: line.right <= box.right + 0.5 };
+}, [part, clip]);
+
+test("a ring in a transformed clip box is clamped in the box's scaled space (F3, CodeRabbit)", async ({ page }) => {
+  await page.goto(url(RING_LAB_MOCK)); await ready(page);
+  const f = await paneFrame(page, LAB2);
+  await f.locator("[data-testid=scaled]").scrollIntoViewIfNeeded();
+  expect(await lineIn(f, "[data-testid=scaled]", "[data-testid=scaled-clip]")).toEqual({ left: true, right: true });
+});
+
+test("a position-only change (margin) re-clamps the line (F3, CodeRabbit)", async ({ page }) => {
+  await page.goto(url(RING_LAB_MOCK)); await ready(page);
+  const f = await paneFrame(page, LAB2);
+  await f.locator("[data-testid=shift]").click();
+  await expect.poll(() => lineIn(f, "[data-testid=shifted]", "[data-testid=shift-clip]")).toEqual({ left: true, right: true });
+  expect(await f.locator("[data-testid=shifted]").evaluate((e) => e.getBoundingClientRect().left - e.closest("[data-testid=shift-clip]")!.getBoundingClientRect().left)).toBeLessThan(1);
+});
+
 /** Accent colour as computed (resolves the token). */
 const accent = (page: Page) => page.evaluate(() => { const d = document.createElement("i"); d.style.color = "var(--mk-accent)"; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; });
 const focusRing = (page: Page, id: string) => page.evaluate((rid) => {
@@ -351,9 +373,14 @@ test("ring line keeps first paint within +5% (P2)", async ({ browser }) => {
     const ctx = await browser.newContext();
     await ctx.addInitScript((v) => { try { localStorage.setItem("mk-rings", v); } catch { /* opaque */ } }, rings);
     const page = await ctx.newPage();
-    await page.goto(url(RING_LAB_MOCK));
-    await ready(page);
-    const fcp = await page.evaluate(() => performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? -1);
+    // the rings render in the pane document (phone frame): measure that document's first paint
+    await page.goto(`${readMarker().url}/?pane=${encodeURIComponent(LAB1)}`);
+    await expect(page.locator(".mk-ring").first()).toBeVisible();
+    // the paint entry can land after load: wait for it (buffered observer), bounded
+    const fcp = await page.evaluate(() => new Promise<number>((res) => {
+      new PerformanceObserver((l) => { const e = l.getEntriesByName("first-contentful-paint")[0]; if (e) res(e.startTime); }).observe({ type: "paint", buffered: true });
+      setTimeout(() => res(-1), 5000);
+    }));
     await ctx.close();
     return fcp;
   };
