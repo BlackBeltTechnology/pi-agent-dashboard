@@ -145,6 +145,18 @@ test("a position-only change (margin) re-clamps the line (F3, CodeRabbit)", asyn
   expect(await f.locator("[data-testid=shifted]").evaluate((e) => e.getBoundingClientRect().left - e.closest("[data-testid=shift-clip]")!.getBoundingClientRect().left)).toBeLessThan(1);
 });
 
+test("a ring focused with Highlights off is re-clamped after a layout change (F6, CodeRabbit)", async ({ page }) => {
+  await page.goto(url(RING_LAB_MOCK)); await ready(page);
+  const f = await paneFrame(page, LAB2);
+  await highlights(page).uncheck();
+  await expect.poll(() => f.evaluate(() => document.documentElement.classList.contains("mk-no-rings"))).toBe(true);
+  await f.locator("[data-testid=shift]").click(); // margin 8 -> 0 while the clamp observers are off
+  await page.keyboard.press("Tab");
+  await f.evaluate(() => document.querySelector<HTMLElement>("[data-testid=shifted]")!.closest<HTMLElement>(".mk-ring")!.focus());
+  expect(await f.evaluate(() => getComputedStyle(document.querySelector("[data-testid=shifted]")!.closest(".mk-ring")!.querySelector(".mk-ring-line")!).display)).toBe("block");
+  expect(await lineIn(f, "[data-testid=shifted]", "[data-testid=shift-clip]")).toEqual({ left: true, right: true });
+});
+
 /** Accent colour as computed (resolves the token). */
 const accent = (page: Page) => page.evaluate(() => { const d = document.createElement("i"); d.style.color = "var(--mk-accent)"; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; });
 const focusRing = (page: Page, id: string) => page.evaluate((rid) => {

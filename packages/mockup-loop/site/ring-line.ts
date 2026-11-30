@@ -93,5 +93,7 @@ export function watchRingLine(ring: HTMLElement, line: HTMLElement): () => void 
   const sync = () => (doc.documentElement.classList.contains("mk-no-rings") ? stop() : start());
   sync();
   const off = onRingsToggle(doc, sync);
-  return () => { stop(); off(); };
+  // Focus shows the line even with Highlights off (observers stopped): clamp to the current layout first.
+  ring.addEventListener("focus", clamp);
+  return () => { stop(); off(); ring.removeEventListener("focus", clamp); };
 }
