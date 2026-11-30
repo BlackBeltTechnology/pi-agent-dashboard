@@ -78,13 +78,13 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach } from "vitest";
 import { createEngine } from "../server/engine.js";
-import { listRuns, readChildRuns } from "../server/run-store.js";
+import { drainRunStore, listRuns, readChildRuns } from "../server/run-store.js";
 import type { DiscoveredAutomation, RunRecord } from "../shared/automation-types.js";
 
 describe("engine stopRun cascade", () => {
   let repo: string;
   beforeEach(() => { repo = fs.mkdtempSync(path.join(os.tmpdir(), "auto-stop-")); });
-  afterEach(() => { fs.rmSync(repo, { recursive: true, force: true }); });
+  afterEach(async () => { await drainRunStore(); fs.rmSync(repo, { recursive: true, force: true }); });
   const flushSpawn = async () => { await Promise.resolve(); await Promise.resolve(); };
 
   function fanout(name: string, count: number): DiscoveredAutomation {
@@ -110,23 +110,25 @@ describe("engine stopRun cascade", () => {
       warn: () => {},
     });
   }
-  const parentOf = (name: string, runId: string): RunRecord =>
-    listRuns(repo, name).find((r) => r.runId === runId)!;
-  const kidsOf = (name: string, runId: string) => readChildRuns(repo, parentOf(name, runId));
+  const parentOf = async (name: string, runId: string): Promise<RunRecord> => {
+    await drainRunStore(); // write-behind: let the engine's persistence land first
+    return (await listRuns(repo, name)).find((r) => r.runId === runId)!;
+  };
+  const kidsOf = async (name: string, runId: string) => readChildRuns(repo, await parentOf(name, runId));
 
   it("X8: stopping a parent aborts every child, finalizes each stopped, parent once", async () => {
     const terminations: any[] = [];
     const engine = makeEngine(terminations);
     const r = engine.startRunFor(fanout("cascade", 3))!;
     await flushSpawn();
-    kidsOf("cascade", r.runId).forEach((k, i) => engine.onSessionRegisteredForRun(`s${i}`, k.runId));
+    (await kidsOf("cascade", r.runId)).forEach((k, i) => engine.onSessionRegisteredForRun(`s${i}`, k.runId));
 
     expect(await engine.stopRun(r.runId)).toBe("unconfirmed");
     expect(terminations).toHaveLength(3);
-    const parent = parentOf("cascade", r.runId);
+    const parent = await parentOf("cascade", r.runId);
     expect(parent.status).toBe("stopped");
     expect(typeof parent.endedAt).toBe("number");
-    expect(kidsOf("cascade", r.runId).every((k) => k.status === "stopped")).toBe(true);
+    expect((await kidsOf("cascade", r.runId)).every((k) => k.status === "stopped")).toBe(true);
   });
 
   it("X9: stopping a single child leaves siblings + parent running", async () => {
@@ -134,15 +136,15 @@ describe("engine stopRun cascade", () => {
     const engine = makeEngine(terminations);
     const r = engine.startRunFor(fanout("single", 3))!;
     await flushSpawn();
-    const kids = kidsOf("single", r.runId);
+    const kids = await kidsOf("single", r.runId);
     kids.forEach((k, i) => engine.onSessionRegisteredForRun(`s${i}`, k.runId));
 
     expect(await engine.stopRun(kids[1]!.runId)).toBe("unconfirmed");
-    const after = kidsOf("single", r.runId);
+    const after = await kidsOf("single", r.runId);
     expect(after[1]!.status).toBe("stopped");
     expect(after[0]!.status).toBe("running");
     expect(after[2]!.status).toBe("running");
-    expect(parentOf("single", r.runId).status).toBe("running");
+    expect((await parentOf("single", r.runId)).status).toBe("running");
   });
 });
 
@@ -157,7 +159,8 @@ describe("GET /api/plugins/automation/result?sessionId=", () => {
     base = fs.mkdtempSync(path.join(os.tmpdir(), "auto-result-sid-"));
     admittedCwds.push(base);
   });
-  afterEach(() => {
+  afterEach(async () => {
+    await drainRunStore();
     admittedCwds.pop();
     fs.rmSync(base, { recursive: true, force: true });
   });
@@ -165,7 +168,8 @@ describe("GET /api/plugins/automation/result?sessionId=", () => {
   it("returns 200 with the child's result + status; an unknown session id is 404", async () => {
     const parent = startParentRun(base, "nightly", { runId: "p1" });
     startChildRun(base, parent.runId, "nightly", { runId: "r1", sessionId: "s1" });
-    finishRun(base, "r1", { status: "done", result: "# findings\n- one" });
+    await finishRun(base, "r1", { status: "done", result: "# findings\n- one" });
+    await drainRunStore();
     const app = await appWith({});
 
     const hit = await app.inject({
@@ -186,7 +190,8 @@ describe("GET /api/plugins/automation/result?sessionId=", () => {
   it("reads result.md from the resolved run dir, never from a record's own `dir` field", async () => {
     const parent = startParentRun(base, "nightly", { runId: "p2" });
     const child = startChildRun(base, parent.runId, "nightly", { runId: "r2", sessionId: "s2" });
-    finishRun(base, "r2", { status: "done", result: "- real" });
+    await finishRun(base, "r2", { status: "done", result: "- real" });
+    await drainRunStore();
     // A tampered record points `dir` outside the run store.
     const outside = fs.mkdtempSync(path.join(os.tmpdir(), "auto-outside-"));
     fs.writeFileSync(path.join(outside, "result.md"), "SECRET");
@@ -213,7 +218,7 @@ describe("GET /api/plugins/automation/result?sessionId=", () => {
 
 // ── Honest outcome forwarding + computed listing facts ──────────────────────
 // See change: polish-automation-board (design D3, D5).
-import { startRun as storeStartRun, setSessionId as storeSetSessionId } from "../server/run-store.js";
+import { setSessionId as storeSetSessionId, startRun as storeStartRun } from "../server/run-store.js";
 
 describe("POST /stop forwards the honest outcome", () => {
   it("forwards outcome and alreadyFinalized on a 200", async () => {
@@ -231,7 +236,8 @@ describe("GET /runs computed facts", () => {
     dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "auto-runs-facts-")));
     admittedCwds.push(dir);
   });
-  afterEach(() => {
+  afterEach(async () => {
+    await drainRunStore();
     admittedCwds.splice(admittedCwds.indexOf(dir), 1);
     fs.rmSync(dir, { recursive: true, force: true });
   });
@@ -240,7 +246,8 @@ describe("GET /runs computed facts", () => {
   it("E2: recomputes orphaned/tracked/sessionConnected/scope and leaves run.json byte-identical", async () => {
     const BOOT = Date.UTC(2026, 10, 6, 10);
     storeStartRun(dir, "nightly", { runId: "forged", at: new Date(BOOT - 60_000) });
-    storeSetSessionId(dir, "forged", "s-forged");
+    await storeSetSessionId(dir, "forged", "s-forged");
+    await drainRunStore();
     const file = path.join(dir, ".pi", "automation", "runs", "forged", "run.json");
     const rec = JSON.parse(fs.readFileSync(file, "utf-8"));
     fs.writeFileSync(file, JSON.stringify({ ...rec, orphaned: false, tracked: true, sessionConnected: true, scope: "global" }));
@@ -267,6 +274,7 @@ describe("GET /runs computed facts", () => {
 
   it("without a facts hook every computed field is false (never the stored value)", async () => {
     storeStartRun(dir, "nightly", { runId: "plain" });
+    await drainRunStore();
     const file = path.join(dir, ".pi", "automation", "runs", "plain", "run.json");
     const rec = JSON.parse(fs.readFileSync(file, "utf-8"));
     fs.writeFileSync(file, JSON.stringify({ ...rec, orphaned: true, sessionConnected: true }));

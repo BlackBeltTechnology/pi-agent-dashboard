@@ -19,12 +19,15 @@ import { createInProcLifecycle, type InProcLifecycle } from "./inproc-lifecycle.
 import { createLaneHandlers, registerLane } from "./lane.js";
 import { createModeRegistry, type ModeRegistry } from "./modes.js";
 import { bindNewTeamToHello, closeInProcessTeamsWithoutMode, createInProcAvailability, createInProcLane, flagMembersWithoutToken, type InProcAvailability, registerInProcessMode } from "./modes-inproc.js";
+import { initOpenspecForHost, type OpenspecInitOptions } from "./openspec/index.js";
+import { createLoopbackInject, HOST_LOCAL_REQUEST_KEY } from "./openspec/inject.js";
+import type { OpenspecApi } from "./openspec/profiles.js";
 import { createOps, type MailFlusher, type Ops, type SpawnPlanner, type SpawnStarter } from "./ops.js";
 import { type PersistFs, TeamPersistence } from "./persistence.js";
 import { scrubProxyTokensOnClose } from "./proxy-identity.js";
 import { TeamStore } from "./store.js";
 import type { Telemetry } from "./telemetry.js";
-import { createPluginCounters, type LeadSpawner, type PluginCounters, registerTemplatesHooks, type TemplatesHooksHost } from "./templates-hooks.js";
+import { createPluginCounters, type LeadSpawner, type PluginCounters, registerTemplatesHooks, type TemplatesHooksDeps, type TemplatesHooksHost } from "./templates-hooks.js";
 import { type HostSessionLookup, narrowHostSession } from "./types.js";
 
 /** The `ServerPluginContext` members the runtime drives. */
@@ -43,7 +46,7 @@ export type RuntimeHost = Pick<
   | "onSessionEnded"
   | "sessionManager"
 > &
-  Partial<Pick<ServerPluginContext, "registerPiRequestHandler" | "getPiResources" | "consume">>;
+  Partial<Pick<ServerPluginContext, "registerPiRequestHandler" | "getPiResources" | "consume" | "fastify">>;
 
 export interface RuntimeOptions {
   clock?: Clock;
@@ -64,6 +67,8 @@ export interface RuntimeOptions {
    * on load are closed `mode_unavailable`. See change: add-agent-teams-in-process.
    */
   inProcess?: boolean;
+  /** OpenSpec profile module (bundled templates, sidecar, seed): `false` skips it; options are test seams. See change: add-agent-teams-openspec. */
+  openspec?: false | OpenspecInitOptions;
 }
 
 export interface TeamsRuntime {
@@ -80,6 +85,8 @@ export interface TeamsRuntime {
   counters: PluginCounters;
   /** In-process mode internals (driver, lead lifecycle, availability map); absent unless `RuntimeOptions.inProcess`. */
   inProcess?: { driver: InProcDriver; lead: InProcLead; lifecycle: InProcLifecycle; availability: InProcAvailability };
+  /** OpenSpec profile module handle (undefined when `opts.openspec === false`). */
+  openspec: OpenspecApi | undefined;
   /** Whether the request lane could be registered (false on an old host). */
   laneRegistered: boolean;
   laneHandlers: ReturnType<typeof createLaneHandlers>;
@@ -155,7 +162,7 @@ export function createTeamsRuntime(host: RuntimeHost, opts: RuntimeOptions = {})
   };
   const counters = createPluginCounters();
   const consume = host.consume;
-  registerTemplatesHooks({
+  const templatesDeps: TemplatesHooksDeps = {
     ops,
     store,
     ext,
@@ -171,12 +178,16 @@ export function createTeamsRuntime(host: RuntimeHost, opts: RuntimeOptions = {})
     host: {
       isProjectTrusted: (cwd: string) => consume?.<(cwd: string) => boolean>("host.isProjectTrusted")?.(cwd) === true,
       knownFolderCwds: () => consume?.<() => string[]>("host.knownFolderCwds")?.() ?? [],
+      ...(typeof host.sessionManager?.listActive === "function" ? { listActiveSessions: () => host.sessionManager.listActive() } : {}),
       resolvePiAgentDir: () => resolvePiAgentDir(),
       onShutdown: (fn) => host.onShutdown(fn),
       ...opts.templatesHost,
     },
     onDispose: (fn) => void disposers.push(fn),
-  });
+  };
+  registerTemplatesHooks(templatesDeps);
+  const openspecOpts = opts.openspec === false ? false : { ...(host.fastify || typeof consume?.(HOST_LOCAL_REQUEST_KEY) === "function" ? { inject: createLoopbackInject(host.fastify, consume) } : {}), ...opts.openspec };
+  const openspec = initOpenspecForHost(templatesDeps, consume, openspecOpts, opts.templatesHost?.isProjectTrusted);
 
   const availability = createInProcAvailability(clock);
   const isHostConnected = (id: string): boolean => sm.isConnected?.(id) === true;
@@ -253,6 +264,7 @@ export function createTeamsRuntime(host: RuntimeHost, opts: RuntimeOptions = {})
     ext,
     leads,
     counters,
+    openspec,
     laneRegistered,
     laneHandlers,
     ...(inProcDriver && inProcLead && inProcLifecycle ? { inProcess: { driver: inProcDriver, lead: inProcLead, lifecycle: inProcLifecycle, availability } } : {}),

@@ -14,12 +14,16 @@
  *    never trusted (workspace content can forge it). Then finalize `stopped`
  *    by compare-and-set without pruning.
  *  - Orphan parent: every running child through the same path, then the parent.
- *  - In-flight dedupe keyed `realpath(scopeBase)\0runId`: concurrent Stops of
- *    one run share one attempt (at most one kill per run).
+ *  - In-flight dedupe keyed by runId (globally unique), inserted synchronously
+ *    before any await: concurrent Stops of one run share one attempt (at most
+ *    one kill per run).
+ *  - Async store: before reading a record the pipeline awaits that run's
+ *    pending writes, so a run finalized in memory reads as finished.
  *
- * See change: polish-automation-board (design D2, D3, D6).
+ * See change: polish-automation-board (design D2, D3, D6),
+ * fix-automation-run-store-eventloop-block (D10).
  */
-import fs from "node:fs";
+import fs from "node:fs/promises";
 import path from "node:path";
 import type { AutomationScope, RunRecord, RunStatus, StopOutcome } from "../shared/automation-types.js";
 import type { Engine } from "./engine.js";
@@ -28,6 +32,7 @@ import {
   finishRunIfRunning,
   readChildRuns,
   readRun,
+  whenSettled,
 } from "./run-store.js";
 import { combineOutcomes, reasonFor } from "./stop-outcome.js";
 
@@ -66,9 +71,9 @@ const REAPER_REJECT =
   "run is not tracked by this server but was started by it; the stale-run reaper will finalize it";
 
 /** Real path of a dir, falling back to the resolved path (key / scope compare only). */
-function realOrResolved(p: string): string {
+async function realOrResolved(p: string): Promise<string> {
   try {
-    return fs.realpathSync(p);
+    return await fs.realpath(p);
   } catch {
     return path.resolve(p);
   }
@@ -84,7 +89,7 @@ export function createStopPipeline(deps: StopPipelineDeps): (req: StopRequest) =
   const warn = deps.warn ?? ((m: string) => console.warn(m));
   const inFlight = new Map<string, Promise<StopResult>>();
 
-  /** Share one in-flight attempt per (scope, run). Inserted synchronously. */
+  /** Share one in-flight attempt per run (runIds are globally unique). Inserted synchronously. */
   function dedupe(key: string, run: () => Promise<StopResult>): Promise<StopResult> {
     const hit = inFlight.get(key);
     if (hit) return hit;
@@ -94,7 +99,7 @@ export function createStopPipeline(deps: StopPipelineDeps): (req: StopRequest) =
   }
 
   /** D2: only a connected, stamped, in-scope session may be signalled. */
-  function targetSession(req: StopRequest, rec: RunRecord): string | null {
+  async function targetSession(req: StopRequest, rec: RunRecord): Promise<string | null> {
     const sid = rec.sessionId;
     if (!sid) return null;
     if (!deps.isConnected(sid)) return null;
@@ -105,7 +110,7 @@ export function createStopPipeline(deps: StopPipelineDeps): (req: StopRequest) =
     if (!stamp || stamp.runId !== req.runId || stamp.scope !== req.scope) return null;
     if (typeof s?.cwd !== "string") return null;
     try {
-      if (fs.realpathSync(s.cwd) !== fs.realpathSync(req.scopeBase)) return null;
+      if ((await fs.realpath(s.cwd)) !== (await fs.realpath(req.scopeBase))) return null;
     } catch {
       return null; // fail closed
     }
@@ -114,7 +119,7 @@ export function createStopPipeline(deps: StopPipelineDeps): (req: StopRequest) =
 
   async function killOrphan(req: StopRequest, rec: RunRecord): Promise<StopOutcome> {
     if (!rec.sessionId) return "not-found";
-    const sid = targetSession(req, rec);
+    const sid = await targetSession(req, rec);
     if (!sid || !deps.abortSpawnedRun) return "unconfirmed";
     let outcome: StopOutcome = "unconfirmed";
     try {
@@ -132,10 +137,11 @@ export function createStopPipeline(deps: StopPipelineDeps): (req: StopRequest) =
   }
 
   /** Finalize an orphan parent once none of its children is still running. */
-  function finalizeParentIfDone(scopeBase: string, parentRunId: string): boolean {
-    const parent = readRun(scopeBase, parentRunId);
+  async function finalizeParentIfDone(scopeBase: string, parentRunId: string): Promise<boolean> {
+    await whenSettled(parentRunId);
+    const parent = await readRun(scopeBase, parentRunId);
     if (!parent || parent.status !== "running") return false;
-    const kids = readChildRuns(scopeBase, parent);
+    const kids = await readChildRuns(scopeBase, parent);
     if (kids.some((k) => k.status === "running")) return false;
     return finishParentRunIfRunning(
       scopeBase,
@@ -150,14 +156,26 @@ export function createStopPipeline(deps: StopPipelineDeps): (req: StopRequest) =
 
   /** Orphan leaf (flat or child). `cascade` = called from the parent path. */
   async function stopOrphanLeaf(req: StopRequest, rec: RunRecord, cascade: boolean): Promise<StopResult> {
+    // The record was read before this attempt got its dedupe entry; another Stop
+    // (or the reaper) may have finalized it since. Re-read so it is never killed twice.
+    await whenSettled(req.runId);
+    const fresh = await readRun(req.scopeBase, req.runId, rec.parentRunId);
+    if (fresh?.status !== "running") {
+      return { ok: true, outcome: "not-found", alreadyFinalized: true };
+    }
     const outcome = await killOrphan(req, rec);
-    const won = finishRunIfRunning(
+    const won = await finishRunIfRunning(
       req.scopeBase,
       req.runId,
-      { status: "stopped", error: reasonFor(outcome), result: ORPHAN_STOP_RESULT },
+      {
+        status: "stopped",
+        error: reasonFor(outcome),
+        result: ORPHAN_STOP_RESULT,
+        ...(rec.parentRunId ? { parentRunId: rec.parentRunId } : {}),
+      },
       { prune: false },
     );
-    if (!cascade && rec.parentRunId) finalizeParentIfDone(req.scopeBase, rec.parentRunId);
+    if (!cascade && rec.parentRunId) await finalizeParentIfDone(req.scopeBase, rec.parentRunId);
     return { ok: true, outcome, ...(won ? {} : { alreadyFinalized: true }) };
   }
 
@@ -166,24 +184,25 @@ export function createStopPipeline(deps: StopPipelineDeps): (req: StopRequest) =
     const childReq = { ...req, runId: child.runId };
     if (deps.engine.isTracked(child.runId)) {
       // Same scope rule as a top-level tracked Stop: never live-stop another scope's run.
-      const childBase = deps.engine.trackedScopeBase(child.runId);
-      if (!childBase || realOrResolved(childBase) !== realOrResolved(req.scopeBase)) {
-        return Promise.resolve({ ok: true, outcome: "unconfirmed" as const });
-      }
-      return deps.engine
-        .stopRun(child.runId)
-        .then((o) => (o ? { ok: true, outcome: o } : { ok: true, outcome: "not-found" as const }));
+      return (async (): Promise<StopResult> => {
+        const childBase = deps.engine.trackedScopeBase(child.runId);
+        if (!childBase || (await realOrResolved(childBase)) !== (await realOrResolved(req.scopeBase))) {
+          return { ok: true, outcome: "unconfirmed" };
+        }
+        const o = await deps.engine.stopRun(child.runId);
+        return { ok: true, outcome: o ?? "not-found" };
+      })();
     }
-    return dedupe(`${realOrResolved(req.scopeBase)}\0${child.runId}`, () => stopOrphanLeaf(childReq, child, true));
+    return dedupe(child.runId, () => stopOrphanLeaf(childReq, child, true));
   }
 
   async function stopOrphanParent(req: StopRequest, parent: RunRecord): Promise<StopResult> {
-    const running = readChildRuns(req.scopeBase, parent).filter((k) => k.status === "running");
+    const running = (await readChildRuns(req.scopeBase, parent)).filter((k) => k.status === "running");
     // Promise.all inserts every child's dedupe entry synchronously, so a
     // concurrent Stop of one child joins this attempt instead of racing it.
     const results = await Promise.all(running.map((k) => stopChild(req, k)));
     const outcome = combineOutcomes(results.map((r) => r.outcome ?? "unconfirmed"));
-    const won = finalizeParentIfDone(req.scopeBase, req.runId);
+    const won = await finalizeParentIfDone(req.scopeBase, req.runId);
     return { ok: true, outcome, ...(won ? {} : { alreadyFinalized: true }) };
   }
 
@@ -192,7 +211,7 @@ export function createStopPipeline(deps: StopPipelineDeps): (req: StopRequest) =
     // 1. Tracked: live Stop, but only inside the admitted scope.
     if (engine.isTracked(req.runId)) {
       const base = engine.trackedScopeBase(req.runId);
-      if (!base || realOrResolved(base) !== realOrResolved(req.scopeBase)) {
+      if (!base || (await realOrResolved(base)) !== (await realOrResolved(req.scopeBase))) {
         return { ok: false, error: `run "${req.runId}" does not belong to this scope` };
       }
       const outcome = await engine.stopRun(req.runId);
@@ -200,15 +219,20 @@ export function createStopPipeline(deps: StopPipelineDeps): (req: StopRequest) =
         ? { ok: true, outcome }
         : { ok: false, error: `run "${req.runId}" not running or already finished` };
     }
-    // 2. Untracked: the on-disk record decides.
-    const rec = readRun(req.scopeBase, req.runId);
-    if (!rec) return { ok: false, error: `run "${req.runId}" not found` };
-    if (rec.status !== "running") {
-      return { ok: false, error: `run "${req.runId}" not running or already finished` };
-    }
-    if (!engine.isOrphaned(rec)) return { ok: false, error: REAPER_REJECT };
-    // 3. Orphan: dedupe per (scope, run), then parent cascade or leaf.
-    const key = `${realOrResolved(req.scopeBase)}\0${req.runId}`;
-    return dedupe(key, () => (rec.children ? stopOrphanParent(req, rec) : stopOrphanLeaf(req, rec, false)));
+    // 2. Untracked: the on-disk record decides. The dedupe entry is inserted
+    // synchronously (before any await) so a direct Stop and a parent cascade of
+    // one run share one attempt. Wait for the run's pending writes before
+    // reading, so a run finalized in memory reads as finished.
+    return dedupe(req.runId, async () => {
+      await whenSettled(req.runId);
+      const rec = await readRun(req.scopeBase, req.runId);
+      if (!rec) return { ok: false, error: `run "${req.runId}" not found` };
+      if (rec.status !== "running") {
+        return { ok: false, error: `run "${req.runId}" not running or already finished` };
+      }
+      if (!engine.isOrphaned(rec)) return { ok: false, error: REAPER_REJECT };
+      // 3. Orphan: parent cascade or leaf.
+      return rec.children ? stopOrphanParent(req, rec) : stopOrphanLeaf(req, rec, false);
+    });
   };
 }

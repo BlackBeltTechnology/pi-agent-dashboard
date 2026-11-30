@@ -60,7 +60,7 @@ describe("S1 mode resolved per team: arg ?? template ?? config ?? session (54 co
     if (config) tenv.setConfig({ teammateMode: config });
     tenv.tpl("user", "t", md({ name: "t", mode: template }));
     templateCache.invalidate();
-    const listed = listTemplates({ cwd: tenv.cwd, deps: tenv.deps, caller: { sessionId: "S1" } }).templates[0];
+    const listed = listTemplates({ cwd: tenv.cwd, deps: tenv.deps, caller: { sessionId: "S1" } }).templates.find((t) => t.name === "t"); // bundled templates are listed too
     if (mustFail) {
       expect(listed).toMatchObject({ valid: false });
       expect(JSON.stringify(listed?.errors)).toContain("mode_unavailable");

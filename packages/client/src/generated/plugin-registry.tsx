@@ -13,6 +13,7 @@ import { catalog as roles_catalog } from "@blackbelt-technology/pi-dashboard-rol
 import { SkillAtlasSection, FolderAtlasMenu, ProjectAtlasClaim, GlobalAtlasClaim, SkillAtlasSettings, catalog as skill_atlas_catalog } from "@blackbelt-technology/pi-dashboard-skill-atlas-plugin";
 import { isAgentResultNotReceived, agentRowStatus, agentStop, agentStopLabel, catalog as subagents_catalog, sessionEventReducer as subagents_sessionEventReducer, toolRowFinalizers as subagents_toolRowFinalizers } from "@blackbelt-technology/pi-dashboard-subagents-plugin";
 import { FolderTeamSection, catalog as team_catalog } from "@blackbelt-technology/pi-dashboard-team-plugin";
+import { FolderSimSection, catalog as sim_catalog } from "@blackbelt-technology/pi-dashboard-sim-plugin";
 import { MemorySubcard, shouldRenderMemorySubcard, isPipelineDetailActive, OmEntryCard, catalog as blackhole_catalog } from "@blackbelt-technology/pi-dashboard-blackhole-plugin";
 import { GoogleSettings, catalog as google_catalog } from "@blackbelt-technology/pi-dashboard-google-plugin";
 import { catalog as system_one_catalog } from "@blackbelt-technology/pi-dashboard-system-one-plugin";
@@ -784,7 +785,10 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
         "requires": {
             "piExtensions": [
                 "@blackbelt-technology/pi-dashboard-subagents"
-            ]
+            ],
+            "piExtensionVersions": {
+                "@blackbelt-technology/pi-dashboard-subagents": ">=0.7.0"
+            }
         },
         "eventTypes": [
             "subagent_*"
@@ -824,6 +828,41 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
       { pluginId: "team", priority: 100, slot: "sidebar-folder-section", Component: FolderTeamSection },
     ],
     catalog: team_catalog,
+  },
+  {
+    manifest: {
+        "id": "sim",
+        "displayName": "Self-Improvement Memory",
+        "priority": 110,
+        "claims": [
+            {
+                "slot": "sidebar-folder-section",
+                "component": "FolderSimSection"
+            },
+            {
+                "slot": "settings-section",
+                "component": "SimGlobalSettings",
+                "module": "./src/client/SimGlobalSettings.tsx"
+            },
+            {
+                "slot": "shell-overlay-route",
+                "component": "SimOverlayClaim",
+                "module": "./src/client/SimOverlayClaim.tsx",
+                "path": "/folder/:encodedCwd/sim",
+                "depth": 2,
+                "parentPath": "/folder/:encodedCwd"
+            }
+        ],
+        "client": "./src/client/index.tsx",
+        "server": "./src/server/index.ts",
+        "i18nCatalog": "catalog"
+    },
+    claims: [
+      { pluginId: "sim", priority: 110, slot: "sidebar-folder-section", Component: FolderSimSection },
+      { pluginId: "sim", priority: 110, slot: "settings-section", Component: lazyClaim(() => import("../../../sim-plugin/src/client/SimGlobalSettings"), "SimGlobalSettings") },
+      { pluginId: "sim", priority: 110, slot: "shell-overlay-route", path: "/folder/:encodedCwd/sim", depth: 2, parentPath: "/folder/:encodedCwd", Component: lazyClaim(() => import("../../../sim-plugin/src/client/SimOverlayClaim"), "SimOverlayClaim") },
+    ],
+    catalog: sim_catalog,
   },
   {
     manifest: {
@@ -1386,4 +1425,4 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
   },
 ];
 
-export const PLUGIN_REGISTRY_HASH = "aaa39fa2bbcec42723791a20da6ddfb62a85425dcf355b983c8d44ed40d6ab1b";
+export const PLUGIN_REGISTRY_HASH = "690d0a91b1860ea9caa4fd8d22d01734babed9838711ee59156a1159a9a5fd36";

@@ -473,7 +473,8 @@
     "fix-kb-parent-link-and-section-miss": "queue",
     "fix-discovery-resurrects-archived": "queue",
     "card-sections-global-pointer": "queue",
-    "fix-automation-run-store-eventloop-block": "queue"
+    "fix-automation-run-store-eventloop-block": "queue",
+    "add-self-improvement-memory": "queue"
   },
   "changeOrder": {
     "__ungrouped__": [
@@ -484,10 +485,15 @@
       "fix-npm12-remote-tarball-install",
       "migrate-budget-assertions",
       "rehearse-runtime-asset-matrix",
-      "settle-server-credential-writes-on-exit"
+      "settle-server-credential-writes-on-exit",
+      "chat-gateway-agent-tools",
+      "chat-gateway-discord-moderation",
+      "chat-gateway-multi-guild",
+      "chat-gateway-query-mode"
     ],
     "queue": [
-      "fix-automation-run-store-eventloop-block"
+      "fix-automation-run-store-eventloop-block",
+      "add-self-improvement-memory"
     ],
     "ui": [
       "add-google-docs-pane",

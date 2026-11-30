@@ -58,6 +58,10 @@ export default defineConfig({
       // catches a context trim that applied cleanly and changed nothing.
       "packages/context-budget",
       "packages/session-distiller",
+      // sim-extension + sim-plugin (change: add-self-improvement-memory): SIM store,
+      // delivery, observation and the plugin routes/UI.
+      "packages/sim-extension",
+      "packages/sim-plugin",
       "packages/cost-estimator",
       "packages/server",
       "packages/extension",

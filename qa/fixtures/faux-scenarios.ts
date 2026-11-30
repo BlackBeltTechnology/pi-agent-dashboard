@@ -166,6 +166,51 @@ export const SLOW_TOOL_FINAL = "slow-tool final answer";
  * The factory step for `ask-select-roundtrip` reads the toolResult the dashboard
  * posts back after the user submits, so the follow-up text reflects the choice.
  */
+/**
+ * Tool names the provider was offered for this request. pi >= 1.6 declares
+ * tools through `system` messages carrying `toolsAdded` / `toolsRemoved`, so
+ * the set is folded over the whole context. See change:
+ * add-self-improvement-memory (test-plan #F10, #F12).
+ */
+export function offeredToolNames(context: FauxContext): string[] {
+  const names = new Set<string>();
+  for (const message of context.messages as Array<{
+    role: string;
+    toolsAdded?: Array<{ name?: string } | string>;
+    toolsRemoved?: Array<{ name?: string } | string>;
+  }>) {
+    if (message.role !== "system") continue;
+    for (const tool of message.toolsAdded ?? []) names.add(typeof tool === "string" ? tool : String(tool.name));
+    for (const tool of message.toolsRemoved ?? []) names.delete(typeof tool === "string" ? tool : String(tool.name));
+  }
+  return [...names].sort();
+}
+
+/** Marker prefix: `SIM_TOOLS[<comma-separated offered tools>]`. */
+export const SIM_TOOLS_MARKER = "SIM_TOOLS";
+
+/** Harness file the SIM scenarios edit (relative to the session cwd). */
+export const SIM_HARNESS_PATH = ".pi/skills/x/SKILL.md";
+
+function simEditStep(extra: MiniToolCall[]) {
+  return (context: FauxContext) =>
+    fauxAssistantMessage(
+      [
+        fauxText(`${SIM_TOOLS_MARKER}[${offeredToolNames(context).join(",")}]`),
+        fauxToolCall("edit", {
+          path: SIM_HARNESS_PATH,
+          edits: [{ oldText: "hello", newText: `hello ${Date.now()}` }],
+        }),
+        ...extra,
+      ],
+      { stopReason: "toolUse" },
+    );
+}
+
+function simToolsText(context: FauxContext) {
+  return fauxAssistantMessage([fauxText(`${SIM_TOOLS_MARKER}[${offeredToolNames(context).join(",")}] sim done`)]);
+}
+
 function lastToolResultText(context: FauxContext): string {
   for (let index = context.messages.length - 1; index >= 0; index--) {
     const message = context.messages[index];
@@ -715,7 +760,58 @@ export const AGENT_TEAMS_BENCH_DELETED = "AGENT_TEAMS_BENCH_DELETED";
 /** Closing text of the agent-teams teammate scenarios (mirrored as `TEAMMATE_ACK` in the plugin harness). */
 const AGENT_TEAMS_TEAMMATE_ACK = "AGENT_TEAMS_TEAMMATE_ACK";
 
+/**
+ * OpenSpec team teammate scripts (change: add-agent-teams-openspec; L3 tests/e2e/agent-teams-openspec.spec.ts,
+ * L2 qa/tests/12-agent-teams-openspec.sh). A task id is part of the scenario id because a scenario's tool-call
+ * arguments are static: the driver reads the id from the team snapshot and prompts the owner with
+ * `[[faux:agent-teams-openspec-ship-<id>]]` / `[[faux:agent-teams-openspec-complete-<id>]]`.
+ *  - ship: the scripted "ship skill" of a group teammate. Inside its worktree (`…/.worktrees/os-<change>`) it
+ *    archives the change (`openspec/changes/<change>` → `archive/<YYYY-MM-DD>-<change>`, what the server's
+ *    `not_shipped` gate judges) and completes the task. No-op shell outside an `os-*` worktree.
+ *  - complete: an apply-team implementer completes the task it owns (the runtime then ticks the checkbox).
+ *  - lock-acquire: one `ResourceLock acquire harness` call (tool row). lock-hold: acquire, then keep the turn busy
+ *    (`sleep 60`) — the server releases the lock the moment its holder SETTLES idle and hands it to the next waiter
+ *    with a `lock_grant` mail, so a holder that ends its turn immediately never contends.
+ */
+export const AGENT_TEAMS_OPENSPEC_SHIPPED = "AGENT_TEAMS_OPENSPEC_SHIPPED";
+export const AGENT_TEAMS_OPENSPEC_COMPLETED = "AGENT_TEAMS_OPENSPEC_COMPLETED";
+export const AGENT_TEAMS_OPENSPEC_LOCK_ACQUIRED = "AGENT_TEAMS_OPENSPEC_LOCK_ACQUIRED";
+const OPENSPEC_TASK_IDS = ["1", "2", "3", "4"] as const;
+const OPENSPEC_SHIP_COMMAND =
+  'd="$(basename "$PWD")"; case "$d" in os-*) c="${d#os-}"; mkdir -p openspec/changes/archive && mv "openspec/changes/$c" "openspec/changes/archive/$(date +%Y-%m-%d)-$c" ;; *) echo "not an os-* worktree" ;; esac';
+
+const openspecShip = (taskId: string): Scenario => ({
+  script: [
+    fauxAssistantMessage([fauxToolCall("bash", { command: OPENSPEC_SHIP_COMMAND })], { stopReason: "toolUse" }),
+    fauxAssistantMessage([fauxToolCall("TaskUpdate", { id: taskId, status: "completed", result: "shipped by the scripted ship skill" })], { stopReason: "toolUse" }),
+    fauxAssistantMessage([fauxText(AGENT_TEAMS_OPENSPEC_SHIPPED)]),
+  ],
+  expect: { text: AGENT_TEAMS_OPENSPEC_SHIPPED },
+});
+
+const openspecComplete = (taskId: string): Scenario => ({
+  script: [
+    fauxAssistantMessage([fauxToolCall("TaskUpdate", { id: taskId, status: "completed", result: "done by the scripted implementer" })], { stopReason: "toolUse" }),
+    fauxAssistantMessage([fauxText(AGENT_TEAMS_OPENSPEC_COMPLETED)]),
+  ],
+  expect: { text: AGENT_TEAMS_OPENSPEC_COMPLETED },
+});
+
+const openspecLock = (hold: boolean): Scenario => ({
+  script: [
+    fauxAssistantMessage([fauxToolCall("ResourceLock", { action: "acquire", name: "harness" })], { stopReason: "toolUse" }),
+    ...(hold ? [fauxAssistantMessage([fauxToolCall("bash", { command: "sleep 60; echo held" })], { stopReason: "toolUse" })] : []),
+    fauxAssistantMessage([fauxText(AGENT_TEAMS_OPENSPEC_LOCK_ACQUIRED)]),
+  ],
+  expect: { text: AGENT_TEAMS_OPENSPEC_LOCK_ACQUIRED },
+});
+
 export const SCENARIOS: Record<string, Scenario> = {
+  ...Object.fromEntries(OPENSPEC_TASK_IDS.map((id) => [`agent-teams-openspec-ship-${id}`, openspecShip(id)])),
+  ...Object.fromEntries(OPENSPEC_TASK_IDS.map((id) => [`agent-teams-openspec-complete-${id}`, openspecComplete(id)])),
+  "agent-teams-openspec-lock-acquire": openspecLock(false),
+  "agent-teams-openspec-lock-hold": openspecLock(true),
+
   // ── Server-side round-trip scenarios ────────────────────────────────────
   "plain-text": {
     script: [fauxAssistantMessage([fauxText(PLAIN_TEXT_MARKER)])],
@@ -2179,14 +2275,6 @@ export const SCENARIOS: Record<string, Scenario> = {
     expect: { text: "reasoning subagent complete" },
   },
 
-  // NOTE: the `subagent-slow-inner-long` / `subagent-sustained-long` fixtures
-  // (task 1.1) were REMOVED. A nested faux subagent cannot sustain a >= 10 s
-  // tick stream in the harness (its inner `createAgentSession` resolves an empty
-  // faux response queue and dies after ~2 no-op turns; see measurement.md Bug 2),
-  // so F1/P3/F5 could never run on them. Those cadence rows now use the synthetic
-  // `faux-agent-ticks.ext.ts` producer (`synthetic-agent-ticks`[-quiet]).
-  // See change: reduce-bridge-tick-bandwidth.
-
   // Inner scenario for `subagent-streaming`: STREAMING-heavy, minimal idle. The
   // faux provider streams at `FAUX_TPS` (default 50 tok/s), and every inner
   // `message_update` delta drives one producer `pushUpdate` -> one parent
@@ -2261,119 +2349,6 @@ export const SCENARIOS: Record<string, Scenario> = {
       fauxAssistantMessage([fauxText("streaming subagent complete")]),
     ],
     expect: { text: "streaming subagent complete" },
-  },
-
-  // Parent that spawns the SYNTHETIC Agent-tick producer (qa/fixtures/faux-
-  // agent-ticks.ext.ts, registered as the `Agent` tool under
-  // PI_SYNTH_AGENT_TICKS=1). The `[[ticks:N@Mms]]` sentinel sets the source
-  // cadence: 240 ticks @ 50 ms ≈ 12 s of 20 fps — a deterministic ≥ 10 s
-  // Agent-tick stream the throttle L3 rows (F1/P1/P2/P3/P4) assert against,
-  // with no nested faux subagent. See change: reduce-bridge-tick-bandwidth.
-  "synthetic-agent-ticks": {
-    script: [
-      fauxAssistantMessage(
-        [
-          fauxToolCall("Agent", {
-            subagent_type: "Explore",
-            description: "synthetic agent ticks",
-            prompt: "[[ticks:240@50]] stream synthetic agent ticks",
-          }),
-        ],
-        { stopReason: "toolUse" },
-      ),
-      fauxAssistantMessage([fauxText("synthetic ticks scenario complete")]),
-    ],
-    expect: { text: "synthetic ticks scenario complete" },
-  },
-
-  // A quiet-producer variant for F5: a > 2 s gap before tick index 30, so the
-  // cadence floor may not be asserted across that stretch.
-  // See change: reduce-bridge-tick-bandwidth (F5).
-  "synthetic-agent-ticks-quiet": {
-    script: [
-      fauxAssistantMessage(
-        [
-          fauxToolCall("Agent", {
-            subagent_type: "Explore",
-            description: "synthetic agent ticks (quiet)",
-            prompt: "[[ticks:120@50+gap2500@30]] stream synthetic agent ticks with a quiet gap",
-          }),
-        ],
-        { stopReason: "toolUse" },
-      ),
-      fauxAssistantMessage([fauxText("synthetic ticks scenario complete")]),
-    ],
-    expect: { text: "synthetic ticks scenario complete" },
-  },
-
-  // Watched-growth substrate for the PULL path (change:
-  // verify-subagent-pull-under-load, V1). Same synthetic Agent-tick producer,
-  // with the two additive sentinels switched on:
-  //   [[ticks:240@50]]      — 240 ticks @ 50 ms ≈ 12 s of run
-  //   [[entries:5..30@60]]  — timeline grows 5 → 30 over the first 60 ticks
-  //                           (≈ 3 s), then PLATEAUS for the remaining ≈ 9 s
-  //   [[bus:250]]           — `subagents:*` frames coalesced at the real
-  //                           producer's 250 ms, so the strip → frame-buffer →
-  //                           RESYNC path actually runs
-  // The ≈ 9 s plateau is load-bearing, not padding: it is ≥ 3 cadence intervals
-  // (CADENCE_BASE_MS = 2000), so the rendered count can reach 30 via a cadence
-  // resync reply WHILE THE AGENT IS STILL RUNNING. Without it the count would
-  // only converge on the never-stripped terminal frame and F1 would be vacuous.
-  "subagent-watched-growth": {
-    script: [
-      fauxAssistantMessage(
-        [
-          fauxToolCall("Agent", {
-            subagent_type: "Explore",
-            description: "watched growing subagent",
-            prompt: "[[ticks:240@50]][[entries:5..30@60]][[bus:250]] stream a watched growing timeline",
-          }),
-        ],
-        { stopReason: "toolUse" },
-      ),
-      fauxAssistantMessage([fauxText("watched growth scenario complete")]),
-    ],
-    expect: { text: "watched growth scenario complete" },
-  },
-
-  // Bus-cadence variants of `subagent-watched-growth`, for the P4 sensitivity
-  // table. The pull-vs-push byte verdict is a function of how fast the PUSH
-  // carrier runs, so a single cadence would report arithmetic on one fixture
-  // constant as if it were a property of the pipeline. 250 ms is the
-  // production-matched headline; these are the faster/slower flanks.
-  // See change: verify-subagent-pull-under-load (V5).
-  "subagent-watched-growth-bus100": {
-    script: [
-      fauxAssistantMessage(
-        [
-          fauxToolCall("Agent", {
-            subagent_type: "Explore",
-            description: "watched growing subagent",
-            prompt: "[[ticks:240@50]][[entries:5..30@60]][[bus:100]] stream a watched growing timeline",
-          }),
-        ],
-        { stopReason: "toolUse" },
-      ),
-      fauxAssistantMessage([fauxText("watched growth scenario complete")]),
-    ],
-    expect: { text: "watched growth scenario complete" },
-  },
-
-  "subagent-watched-growth-bus1000": {
-    script: [
-      fauxAssistantMessage(
-        [
-          fauxToolCall("Agent", {
-            subagent_type: "Explore",
-            description: "watched growing subagent",
-            prompt: "[[ticks:240@50]][[entries:5..30@60]][[bus:1000]] stream a watched growing timeline",
-          }),
-        ],
-        { stopReason: "toolUse" },
-      ),
-      fauxAssistantMessage([fauxText("watched growth scenario complete")]),
-    ],
-    expect: { text: "watched growth scenario complete" },
   },
 
   // ── OpenSpec auto-attach locality gate (change:
@@ -3026,6 +3001,20 @@ export const SCENARIOS: Record<string, Scenario> = {
       ]),
     ],
     expect: { toolName: "e2e_custom_entry" },
+  },
+
+  // ── Self-improvement memory (change: add-self-improvement-memory) ──────
+  // Edit a harness file, then report the tools offered on the next request.
+  // The file must contain "hello". Test-plan #F10, #F12.
+  "sim-harness-edit": {
+    script: [simEditStep([]), simToolsText],
+    expect: { text: "sim done" },
+  },
+  // Harness edit plus a slow `bash` in the same assistant message, so an abort
+  // lands while the SIM steer is still queued. Test-plan #F11.
+  "sim-harness-edit-slow": {
+    script: [simEditStep([fauxToolCall("bash", { command: "sleep 5" })]), simToolsText],
+    expect: { text: "sim done" },
   },
 
   /** Footer-segment decorator with an MDI icon key (test-plan #F2). */

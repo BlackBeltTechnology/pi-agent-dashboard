@@ -45,12 +45,24 @@ describe("#E19 worktree selection", () => {
     expect(created(fd).map((c) => c.body)).toEqual([{ cwd: fx.repo, base: "origin/os/x" }]);
   });
 
-  it("(d) nothing exists -> fork from develop", async () => {
+  it("(d) nothing exists -> fork from origin/develop", async () => {
     const { fx, fd, runner } = setup(["x"]);
     await fd.boot(runner);
     await runner.tick();
-    expect(created(fd).map((c) => c.body)).toEqual([{ cwd: fx.repo, base: "develop", newBranch: "os/x" }]);
+    expect(created(fd).map((c) => c.body)).toEqual([{ cwd: fx.repo, base: "origin/develop", newBranch: "os/x" }]);
     expect(readState(fx).items[0]).toMatchObject({ state: "running", sessionId: "s-1" });
+  });
+
+  it("(e) an unpushed local develop commit never lands on the new branch", async () => {
+    const { fx, fd, runner } = setup(["x"]);
+    fs.mkdirSync(path.join(fx.repo, "openspec", "changes", "other"), { recursive: true });
+    fs.writeFileSync(path.join(fx.repo, "openspec", "changes", "other", "proposal.md"), "# other\n");
+    sh(fx.repo, "add", "-A");
+    sh(fx.repo, "commit", "-q", "-m", "plan other (local only)");
+    await fd.boot(runner);
+    await runner.tick();
+    expect(created(fd).map((c) => c.body)).toEqual([{ cwd: fx.repo, base: "origin/develop", newBranch: "os/x" }]);
+    expect(fs.existsSync(path.join(fd.worktree("x"), "openspec", "changes", "other"))).toBe(false);
   });
 });
 
@@ -139,7 +151,7 @@ describe("#X19 husk / branch_in_use on create", () => {
 
   it("(b) branch_in_use: item failed with that reason, nothing spawned", async () => {
     const { fx, fd, runner } = setup(["x"]);
-    fd.on("POST /api/git/worktree", (body) => (body.base === "develop" ? { status: 409, json: { success: false, code: "branch_in_use" } } : undefined));
+    fd.on("POST /api/git/worktree", (body) => (body.base === "origin/develop" ? { status: 409, json: { success: false, code: "branch_in_use" } } : undefined));
     await fd.boot(runner);
     await runner.tick();
     expect(readState(fx).items[0]).toMatchObject({ state: "failed", reason: "branch_in_use" });

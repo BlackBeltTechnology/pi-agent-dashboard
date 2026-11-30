@@ -104,6 +104,18 @@ Implements OpenSpec change <change>. Archives + syncs specs.
 QA/manual tasks deferred to post-merge verification."
 ```
 
+### 4.5. Drop resurrected change dirs (before every push)
+
+A branch cut from a base holding other changes' unpushed planning commits carries
+their active `openspec/changes/<x>/` folders. Once `<x>` ships through its own PR
+and archives, this branch's squash merge would re-add a stale, unchecked copy.
+Remove them (no-op on a clean branch; commits only when something is removed):
+
+```bash
+git fetch -q origin develop
+npx tsx .pi/skills/ship-it/scripts/stale-change-dirs.ts --change <change> --fix
+```
+
 ### 5. Push + open PR (base develop)
 
 ```bash
@@ -188,6 +200,8 @@ ls -d openspec/changes/archive/*-<change> >/dev/null 2>&1        # archive dir e
 # 2. Specs synced: no un-synced delta specs remain for this change.
 openspec status --change <change> --json                        # reports archived/synced
 git status --porcelain openspec/                                 # archive move is committed (empty)
+# 3. No other change's archived folder rides along (develop may have archived more since step 4.5).
+git fetch -q origin develop && npx tsx .pi/skills/ship-it/scripts/stale-change-dirs.ts --change <change> --fix   # commits a removal → push before merging
 ```
 
 If the change is **not** archived / not synced, or the archive move is uncommitted

@@ -704,9 +704,13 @@ export class Runner {
     if (this.refExists(`refs/heads/${branch}`)) body = { cwd: this.repo, base: branch };
     else {
       git(this.repo, ["fetch", "origin", branch]); // best effort: refresh the remote-tracking ref
+      // Fork from the freshly fetched origin/develop, never local `develop`: unpushed local
+      // planning commits of OTHER changes would ride the branch and their squash merge
+      // resurrects those changes' folders after they archive elsewhere.
+      if (!this.refExists(`refs/remotes/origin/${branch}`)) git(this.repo, ["fetch", "origin", "develop"]);
       body = this.refExists(`refs/remotes/origin/${branch}`)
         ? { cwd: this.repo, base: `origin/${branch}` }
-        : { cwd: this.repo, base: "develop", newBranch: branch };
+        : { cwd: this.repo, base: "origin/develop", newBranch: branch };
     }
     let res = await this.deps.rest("POST", "/api/git/worktree", body);
     if (res.status === 409 && res.json?.code === "path_exists") {

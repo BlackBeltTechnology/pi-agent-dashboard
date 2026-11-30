@@ -263,6 +263,7 @@ One row per file.
 | `severity-contrast.spec.ts` | → `severity-contrast.spec.ts.AGENTS.md` |
 | `settings-provider-auth-corrupt-authfile.spec.ts` | → `settings-provider-auth-corrupt-authfile.spec.ts.AGENTS.md` |
 | `sidebar-header-fit.spec.ts` | → `sidebar-header-fit.spec.ts.AGENTS.md` |
+| `sim-plugin.spec.ts` | → see `sim-plugin.spec.ts.AGENTS.md` |
 | `skill-atlas.spec.ts` | → `skill-atlas.spec.ts.AGENTS.md` |
 | `skill-provenance.spec.ts` | → `skill-provenance.spec.ts.AGENTS.md` |
 | `smoke.spec.ts` | → `smoke.spec.ts.AGENTS.md` |
@@ -274,11 +275,8 @@ One row per file.
 | `subagent-detail-dialog.spec.ts` | → `subagent-detail-dialog.spec.ts.AGENTS.md` |
 | `subagent-inspector.spec.ts` | → `subagent-inspector.spec.ts.AGENTS.md` |
 | `subagent-live-timeline.spec.ts` | → `subagent-live-timeline.spec.ts.AGENTS.md` |
-| `subagent-pull-measurements.spec.ts` | → `subagent-pull-measurements.spec.ts.AGENTS.md` |
-| `subagent-pull-under-load.spec.ts` | → `subagent-pull-under-load.spec.ts.AGENTS.md` |
 | `subagent-stop-finalize.spec.ts` | → `subagent-stop-finalize.spec.ts.AGENTS.md` |
-| `subagent-thin-tick-liveness.spec.ts` | → `subagent-thin-tick-liveness.spec.ts.AGENTS.md` |
-| `subagent-tick-throttle.spec.ts` | → `subagent-tick-throttle.spec.ts.AGENTS.md` |
+| `subagent-windowed-replay-carry.spec.ts` | → see `subagent-windowed-replay-carry.spec.ts.AGENTS.md` |
 | `submodule-folder-grouping.spec.ts` | → `submodule-folder-grouping.spec.ts.AGENTS.md` |
 | `streaming-latch-heal.spec.ts` | → `streaming-latch-heal.spec.ts.AGENTS.md` |
 | `superseded-heal.spec.ts` | → `superseded-heal.spec.ts.AGENTS.md` |

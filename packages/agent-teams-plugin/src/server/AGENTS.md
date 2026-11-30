@@ -8,22 +8,23 @@ Files in this directory. One row per source file.
 | `access.ts` | Owner rule: `createAccess(identity)` → `canViewTeam`/`canControlTeam` (same predicate; identity absent/not… → see `access.ts.AGENTS.md` |
 | `args.ts` | Op arg parsing. Own-prop reads, string sanitise, code-point length check, over-limit → `invalid_args`. Truncates only `result`/`finalText` (`truncateWithMarker`). |
 | `epoch.ts` | `mintEpoch()` (16 hex, random, per plugin start) and `PROCESS_EPOCH` (route default). First half of the snapshot ETag. See change: add-agent-teams-ui. |
-| `runtime.ts` | Composition: `createTeamsRuntime(host, opts)` wires config reader, `TeamPersistence` + `TeamStore` (hydrated… → see `runtime.ts.AGENTS.md` |
-| `store.ts` | `TeamStore`: synchronous mutations (teams, members, tasks primitives, mail log), per-team in-memory `rev`,… → see `store.ts.AGENTS.md` |
-| `persistence.ts` | `TeamPersistence`: per-team JSON (`teams/<id>.json`, temp+rename, 100 ms coalescing, write-through,… → see `persistence.ts.AGENTS.md` |
 | `config.ts` | `createConfigReader`: per-operation config (incl. `blockSleepPolling`/`blockGitWrite`) merged over… → see `config.ts.AGENTS.md` |
-| `types.ts` | `Logger`, `HostSession` narrowing of `sessionManager.getSession` (`narrowHostSession`), `Actor`… → see `types.ts.AGENTS.md` |
-| `driver.ts` | `MemberDriver` interface + `createSessionDriver(host)`: the ONLY caller of… → see `driver.ts.AGENTS.md` |
-| `modes.ts` | `createModeRegistry(sessionDriver)`: `mode → {driver, available?(callerSessionId?)}`, `session` registered,… → see `modes.ts.AGENTS.md` |
-| `modes-inproc.ts` | Mode `in-process`. `createInProcAvailability`: per-lead-session map fed by `inproc hello`… → see `modes-inproc.ts.AGENTS.md` |
 | `driver-inproc.ts` | `createInProcDriver`: `MemberDriver` for mode `in-process` (`supportsResume:false`, `ownsSpawnClock:true`). → see `driver-inproc.ts.AGENTS.md` |
-| `inproc-mail.ts` | `frameMailBlock`/`frameMailBatch`/`mailIdsKey`: one block per mail (core `formatEnvelope` line, unquoted… → see `inproc-mail.ts.AGENTS.md` |
-| `inproc-lifecycle.ts` | `createInProcLifecycle`: server intake of the lead host's `{op:"event"}` reports + hello `snapshot`. → see `inproc-lifecycle.ts.AGENTS.md` |
-| `inproc-lead.ts` | `createInProcLead`: lead lifecycle. `onSessionEnded(lead)` ⇒ team closed `lead_ended` (members `gone:… → see `inproc-lead.ts.AGENTS.md` |
-| `proxy-identity.ts` | Lead-proxied member identity: `mintProxyToken` (32 bytes hex), `tokensEqual` (constant-time, equal-length… → see `proxy-identity.ts.AGENTS.md` |
+| `driver.ts` | `MemberDriver` interface + `createSessionDriver(host)`: the ONLY caller of… → see `driver.ts.AGENTS.md` |
 | `extension-points.ts` | Empty-by-default registries (spawn contributors, op gates, dispatch eligibility, route visibility; `seal()`… → see `extension-points.ts.AGENTS.md` |
+| `inproc-lead.ts` | `createInProcLead`: lead lifecycle. `onSessionEnded(lead)` ⇒ team closed `lead_ended` (members `gone:… → see `inproc-lead.ts.AGENTS.md` |
+| `inproc-lifecycle.ts` | `createInProcLifecycle`: server intake of the lead host's `{op:"event"}` reports + hello `snapshot`. → see `inproc-lifecycle.ts.AGENTS.md` |
+| `inproc-mail.ts` | `frameMailBlock`/`frameMailBatch`/`mailIdsKey`: one block per mail (core `formatEnvelope` line, unquoted… → see `inproc-mail.ts.AGENTS.md` |
+| `modes-inproc.ts` | Mode `in-process`. `createInProcAvailability`: per-lead-session map fed by `inproc hello`… → see `modes-inproc.ts.AGENTS.md` |
+| `modes.ts` | `createModeRegistry(sessionDriver)`: `mode → {driver, available?(callerSessionId?)}`, `session` registered,… → see `modes.ts.AGENTS.md` |
+| `openspec/` | → see `openspec/AGENTS.md`. OpenSpec profiles (`openspec-group`, `openspec-apply`): bundled templates, seed, launcher, lock, sync, gate, relaunch route. See change: add-agent-teams-openspec. |
 | `ops.ts` | `createOps(deps)`: `resolveCaller`, `call` op table (TeamCreate, TeammateSpawn, TeamStatus, TeamDelete + the… → see `ops.ts.AGENTS.md` |
+| `persistence.ts` | `TeamPersistence`: per-team JSON (`teams/<id>.json`, temp+rename, 100 ms coalescing, write-through,… → see `persistence.ts.AGENTS.md` |
+| `proxy-identity.ts` | Lead-proxied member identity: `mintProxyToken` (32 bytes hex), `tokensEqual` (constant-time, equal-length… → see `proxy-identity.ts.AGENTS.md` |
+| `runtime.ts` | Composition: `createTeamsRuntime(host, opts)` wires config reader, `TeamPersistence` + `TeamStore` (hydrated… → see `runtime.ts.AGENTS.md` |
 | `spawn.ts` | Host spawn (tasks 5.x): `createSpawnPlanner` (cwd realpath confinement on path-segment boundary +… → see `spawn.ts.AGENTS.md` |
+| `store.ts` | `TeamStore`: synchronous mutations (teams, members, tasks primitives, mail log), per-team in-memory `rev`,… → see `store.ts.AGENTS.md` |
+| `types.ts` | `Logger`, `HostSession` narrowing of `sessionManager.getSession` (`narrowHostSession`), `Actor`… → see `types.ts.AGENTS.md` |
 | `op-util.ts` | `fail(code, message?, details?)` failure envelope, `isLive(member)` (not `gone`/`failed`), `compareTaskIds` (numeric order of string ids). |
 | `tasks.ts` | `createTaskOps`: `TaskCreate`/`TaskList`/`TaskGet`/`TaskUpdate` (one synchronous transition each; validate… → see `tasks.ts.AGENTS.md` |
 | `dispatch.ts` | `createDispatcher`: per eligible member claim the lowest-id owned pending unblocked task, else lowest-id… → see `dispatch.ts.AGENTS.md` |

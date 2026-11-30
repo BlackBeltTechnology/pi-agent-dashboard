@@ -46,6 +46,8 @@ export const DENYLIST: readonly DenylistEntry[] = [
   { pattern: "/api/pi-settings/", reason: "pi global settings.json raw write + default-model drift repair; Settings UI-only. See change: edit-pi-agent-settings" },
   { pattern: "/api/roles/used-by", reason: "Model roles page \"used by\" overview; informational, UI-only" },
   { pattern: "/api/kb/", reason: "kb engine admin" },
+  // add-self-improvement-memory: agents read/write SIM through the `sim` pi tool and `pi-sim`; the routes are the plugin's review UI (manual verdicts, approvals, merges stay human).
+  { pattern: "/api/sim/", reason: "SIM review UI (human verdicts / approvals); agents use the sim tool. See change: add-self-improvement-memory" },
   // add-acp-session-driver: the spawn picker's {id,name} list; UI-only.
   { pattern: "/api/acp/", reason: "ACP new-session picker agent list; UI-only" },
   // add-server-push-notifications (Decision 12).
@@ -255,7 +257,6 @@ export const DENYLIST: readonly DenylistEntry[] = [
   { pattern: "shutdown", reason: "duplicate-of:shutdown" },
   { pattern: "spawn_session", reason: "duplicate-of:spawn_session" },
   { pattern: "stop_after_turn", reason: "duplicate-of:stop_after_turn" },
-  { pattern: "subagent_resync_request", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "subscribe", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "ui_management", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "unarchive_session", reason: "duplicate-of:unarchive_session" },
