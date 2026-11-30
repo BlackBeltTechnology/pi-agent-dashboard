@@ -152,7 +152,7 @@ describe("PUT api-key env patch (E1–E8)", () => {
     expect(broadcast).toHaveBeenCalledWith({ type: "credentials_updated" });
     expect(r.body.ok).toBe(true);
     expect(r.body.row).toMatchObject({ id: "google-vertex", configured: true, source: "stored" });
-    const logged = auditSpy.mock.calls.map((c) => String(c[0])).join("");
+    const logged = auditSpy.mock.calls.map((c: unknown[]) => String(c[0])).join("");
     expect(logged).toContain("GOOGLE_CLOUD_PROJECT");
     expect(logged).not.toContain("secret-project-value");
   });
