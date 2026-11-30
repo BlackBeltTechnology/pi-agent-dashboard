@@ -14,11 +14,12 @@ import { FlowDashboard } from "@flows/client/FlowDashboard.tsx";
 import { setFlowCollapsed } from "@flows/client/flow-collapse-storage.ts";
 import { reduceFlowEvent } from "@flows/flow-reducer.ts";
 import type { FlowState } from "@flows/types.ts";
-import { UiPrimitiveProvider } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { UiPrimitiveProvider } from "@rt/index.ts";
 import { createHostPrimitiveRegistry } from "@app/lib/plugins/host-primitives.tsx";
-import { createSlotRegistry, PluginContextProvider } from "@blackbelt-technology/dashboard-plugin-runtime/host";
+import { createSlotRegistry, PluginContextProvider } from "@rt/host.ts";
 import { mdiChevronLeft, mdiFolderOutline, mdiHelpCircleOutline, mdiMenu } from "@mdi/js";
 import { Icon } from "@mdi/react";
+import { DashboardPage, locateSession, sessionTarget } from "@locate/dashboard-page.tsx";
 import { Fix, Issue, type Mock, type ScriptStep, Tap } from "mock-site/kit";
 import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -541,9 +542,41 @@ function RingLab({ R, sid }: { R: RingC; sid: string }) {
 
 // ── Page ──
 
+// ── Locate (shipped form): the shared dashboard page, real shell parts, walk to the question node ──
+
+const LOC_CWD = "/home/dev/pi-agent-dashboard";
+const LOC_FLOWS = "5f0c3a10-7b2e-4d6a-9c11-2e8f4a6b0d31";
+const LOC_SESSIONS = [
+  locateSession(LOC_FLOWS, "flows-history-api", LOC_CWD, { status: "active" }),
+  locateSession("8a41d2c7-1e5b-4f90-b3a6-7c2d9e0f5a12", "fix-mock-rings", LOC_CWD),
+  locateSession("c3e9b7f1-6d20-4a8c-9e45-1b7a3f2d8c60", "release-0.31", "/home/dev/pi-site", { status: "ended" }),
+];
+const LOCATE_PAGE = (phone?: boolean) => (
+  <DashboardPage phone={phone} sessions={LOC_SESSIONS} part={<div className="p-2"><Panel sid={phone ? "locP" : "locD"} /></div>} />
+);
+
 const mock: Mock = {
   title: "Mock loop - Locate frame + ring layer (ideas)",
   category: "Mock site",
+  locate: {
+    page: LOCATE_PAGE(),
+    clockAt: "2026-11-27T10:00:00Z",
+    script: [
+      { say: "Start: the dashboard, sessions sidebar", act: "hover", target: "locate-sidebar" },
+      { say: "Open session flows-history-api", act: "click", target: sessionTarget(LOC_FLOWS), expect: '[data-testid="flow-dashboard"]' },
+      { say: "Flow panel header: 1 open question", act: "hover", target: "loc-open-chip" },
+      { say: "the question node", act: "spot", target: NODE },
+    ],
+    phone: {
+      page: LOCATE_PAGE(true),
+      clockAt: "2026-11-27T10:00:00Z",
+      script: [
+        { say: "Start: the session list", act: "hover", target: sessionTarget(LOC_FLOWS) },
+        { say: "Open session flows-history-api", act: "click", target: sessionTarget(LOC_FLOWS), expect: '[data-testid="mobile-shell"][data-depth="1"]' },
+        { say: "the question node", act: "spot", target: NODE },
+      ],
+    },
+  },
   frames: [
     {
       title: "Locate A - cursor walk + spotlight (desktop)",

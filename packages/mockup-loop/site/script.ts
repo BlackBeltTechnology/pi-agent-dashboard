@@ -1,15 +1,16 @@
 // GENERIC script runner (framework-free): drives a frame's `script` on the REAL
 // rendered DOM of one pane document with Testing Library user-event, behind a
 // visible pointer + caption overlay. Bounded waits; `unless` skips a step whose
-// goal already holds, `expect` must hold after the act.
-// See change: add-mock-site-exact-env (design D4, D5).
+// goal already holds, `expect` must hold after the act. `spot` dims the pane around
+// its target and labels it ("You are here") until the pane remounts.
+// See change: add-mock-site-exact-env (design D4, D5), add-mock-locate-frame (D3).
 
 export interface ScriptStep {
   /** Caption shown while the step runs. */
   say: string;
   /** Test id (tried first) or CSS selector. Required except for a plain `wait` with `expect`. */
   target?: string;
-  act: "click" | "type" | "clear" | "hover" | "press" | "wait";
+  act: "click" | "type" | "clear" | "hover" | "press" | "wait" | "spot";
   /** Text for `type`. */
   text?: string;
   /** Key for `press`, e.g. "Enter" or "{Control>}a{/Control}". */
@@ -28,6 +29,8 @@ const MOVE_MS = 450;
 const TYPE_DELAY_MS = 70;
 /** A visible step lasts at least this long, so its caption can be read. */
 const MIN_STEP_MS = 700;
+/** The spotlight follows its target per frame until the target's box is still this long. */
+const SPOT_SETTLE_MS = 500;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -49,6 +52,52 @@ async function waitFor<T>(fn: () => T | null | false, timeout: number, signal?: 
     if (Date.now() >= end || signal?.aborted) return null;
     await sleep(POLL_MS);
   }
+}
+
+/** Remove the spotlight of a `spot` step (and its listeners) from `doc`. */
+function clearSpot(doc: Document): void {
+  for (const el of Array.from(doc.querySelectorAll<HTMLElement & { mkOff?: () => void }>(".mk-spot"))) { el.mkOff?.(); el.remove(); }
+}
+
+/** Spotlight over `target`: dims the rest of the pane, rings the target, labels it. Never interactive; follows the target. */
+function showSpot(doc: Document, target: Element, say: string): void {
+  clearSpot(doc);
+  const win = doc.defaultView!;
+  const spot = doc.createElement("div") as HTMLDivElement & { mkOff?: () => void };
+  spot.className = "mk-spot";
+  spot.style.pointerEvents = "none";
+  spot.setAttribute("aria-hidden", "true");
+  const label = doc.createElement("span");
+  label.className = "mk-spot-label";
+  label.textContent = `You are here: ${say}`;
+  spot.append(label);
+  spot.style.borderRadius = win.getComputedStyle(target).borderRadius || "0";
+  let last = "";
+  const place = () => {
+    const b = target.getBoundingClientRect();
+    Object.assign(spot.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` });
+    spot.classList.toggle("mk-spot-below", b.top < 32);
+    // keep the label inside the pane: shift it left of the target's edge when it would overflow
+    label.style.left = `${Math.max(8 - b.left, Math.min(0, win.innerWidth - 8 - b.left - label.offsetWidth))}px`;
+    const key = `${b.left},${b.top},${b.width},${b.height}`;
+    const moved = key !== last;
+    last = key;
+    return moved;
+  };
+  place();
+  // A transform transition (a panel sliding in) moves the target without scroll / resize events:
+  // follow it per frame until its box has been still for SPOT_SETTLE_MS, then only on scroll / resize.
+  let still = performance.now();
+  let raf = win.requestAnimationFrame(function follow(t) {
+    if (place()) still = t;
+    raf = t - still < SPOT_SETTLE_MS ? win.requestAnimationFrame(follow) : 0;
+  });
+  win.addEventListener("scroll", place, true);
+  win.addEventListener("resize", place);
+  const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+  ro?.observe(target);
+  spot.mkOff = () => { win.cancelAnimationFrame(raf); win.removeEventListener("scroll", place, true); win.removeEventListener("resize", place); ro?.disconnect(); };
+  doc.body.append(spot);
 }
 
 export interface Overlay { readonly x: number; readonly y: number; move(x: number, y: number, instant: boolean): Promise<void>; press(on: boolean): void; caption(text: string): void; error(text: string): void; clear(): void }
@@ -79,7 +128,7 @@ export function createOverlay(doc: Document): Overlay {
     press(on) { cursor.classList.toggle("mk-down", on); },
     caption(text) { cap.textContent = text; cap.classList.toggle("on", !!text); },
     error(text) { cap.textContent = text; cap.classList.add("on", "mk-cap-err"); },
-    clear() { cap.classList.remove("on", "mk-cap-err"); cursor.classList.remove("on", "mk-down"); },
+    clear() { cap.classList.remove("on", "mk-cap-err"); cursor.classList.remove("on", "mk-down"); clearSpot(doc); },
   };
 }
 
@@ -151,6 +200,7 @@ export async function runSteps(
         await user.keyboard(s.key?.startsWith("{") ? s.key : `{${s.key ?? "Enter"}}`);
         break;
       case "wait": break;
+      case "spot": showSpot(doc, el!, s.say); break;
     }
     if (s.expect !== undefined && !(await waitFor(() => holds(doc, s.expect!), timeout, o.signal)))
       return { ok: false, error: `${tag} failed: expect ${describe(s.expect)} did not hold within ${timeout} ms` };

@@ -161,6 +161,14 @@ session header) and phone shell (`MobileShell`, list -> detail), fed by fixtures
 server shapes; inputs `sessions`, `open`, `part`; navigation state local to the page.
 Spike first (task 6.2); if a shell part cannot render prop-driven, planning resumes
 (no stand-in).
+*Spike outcome (task 6.2):* `ResizableSidebar`, `SessionCard` (desktop and mobile
+variants), `SessionHeader` (reducer `createInitialState()`), `LandingPage` and
+`MobileShell` render prop-driven inside `UiPrimitiveProvider` + `ThemeProvider` +
+`PluginContextProvider` with fixture sessions; this change's own mock runs its desktop
+and phone walks with `mock-check` exit 0. `SessionList` needs a live socket, so the
+sidebar groups real `SessionCard`s under a folder label (same approximation as the
+archived agent-teams host harness). Plugin runtime imports go through `@rt` (a bare
+specifier resolves to a second copy in a git worktree and splits the React contexts).
 
 ### D8. `mock-check <mock-id>`
 A bare id is handled before `paneSpec`: open `#<id>` and wait for the shown mock

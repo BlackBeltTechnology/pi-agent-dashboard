@@ -361,7 +361,7 @@ describe("mock-check / mock-video (E14, X9)", () => {
     expect(urls[1]).toContain("mkLoops=10");
     expect(b.code).toBe(1);
     expect(b.out).toContain("completed 9, failed 1");
-    expect((await headlessMain("check", ["#2026-11-03-a"], root)).code).toBe(2);
+    expect((await headlessMain("video", ["#2026-11-03-a"], root)).code).toBe(2); // a bare id is a mock check, never a video
   });
   it("default video path is the project build cache, never a mock dir (X9)", () => {
     const p = videoPath(root, "2026-11-03-a/2/proposed");
@@ -413,5 +413,107 @@ describe("host-agnostic package text (E16)", () => {
     };
     walk(pkgRoot);
     expect(hits).toEqual([]);
+  });
+});
+
+// ---- add-mock-locate-frame ----
+import { locateProblems } from "../mock-site/locate.mjs";
+
+describe("reference grammar: Locate segments (add-mock-locate-frame E1, E2)", () => {
+  const id = "2026-11-27-l";
+  it("parses locate / locate-phone frames, Locate steps and numeric frames (E1)", () => {
+    expect(parse(`#${id}/locate`)).toEqual({ id, frame: "locate" });
+    expect(parse(`#${id}/locate-phone/proposed`)).toEqual({ id, frame: "locate-phone", side: "proposed" });
+    expect(parse(`#${id}/locate/proposed/step-2`)).toEqual({ id, frame: "locate", side: "proposed", step: 2 });
+    expect(parse(`#${id}/3/proposed/2`)).toEqual({ id, frame: 3, side: "proposed", ring: "2" });
+  });
+  it("rejects a Locate current side, a misspelt Locate and frame 0 (E2)", () => {
+    expect(() => parse(`#${id}/locate/current`)).toThrow('bad ref: Locate frame has no side "current"');
+    expect(() => parse(`#${id}/locat`)).toThrow('bad ref: frame "locat" must be 1-based');
+    expect(() => parse(`#${id}/0`)).toThrow('bad ref: frame "0" must be 1-based');
+  });
+});
+
+describe("locateProblems (add-mock-locate-frame E3, E4)", () => {
+  const spot = { say: "the part", target: "part", act: "spot" as const };
+  const click = { say: "open", target: "open", act: "click" as const };
+  const frame = { title: "f", proposed: "x" };
+  const phoneFrame = { title: "p", phone: true, proposed: "x" };
+  const locate = (script: object[], phone?: object) => ({ page: "page", script, ...(phone ? { phone } : {}) });
+  it("decision table: no locate, ok, no phone locate, no spot, spot with unless, full (E3)", () => {
+    expect(locateProblems({ frames: [frame] })).toEqual(["NO LOCATE"]);
+    expect(locateProblems({ frames: [frame], locate: locate([click, spot]) })).toEqual([]);
+    expect(locateProblems({ frames: [frame, phoneFrame], locate: locate([click, spot]) })).toEqual(["NO PHONE LOCATE"]);
+    expect(locateProblems({ frames: [frame], locate: locate([spot, click]) })).toEqual(["LOCATE WITHOUT SPOT"]);
+    expect(locateProblems({ frames: [frame], locate: locate([click, { ...spot, unless: "part" }]) })).toEqual(["SPOT WITH UNLESS"]);
+    expect(locateProblems({ frames: [frame, phoneFrame], locate: locate([click, spot], { page: "phone", script: [click, spot] }) })).toEqual([]);
+  });
+  it("a spot with unless in a frame script is not a Locate problem (E4)", () => {
+    expect(locateProblems({ frames: [{ ...frame, script: [click, { ...spot, unless: "part" }] }], locate: locate([click, spot]) })).toEqual([]);
+  });
+});
+
+describe("mock-check <mock-id> (add-mock-locate-frame X1-X4)", () => {
+  const id = "2026-11-27-l";
+  type H = { completed: number; failed: number; errors?: string[]; loopMs?: number[] };
+  const deps = (page: { checked: string | null; problems: string[]; panes: string[] }, health: Record<string, H> = {}) => {
+    const opened: string[] = [];
+    return {
+      opened,
+      inspect: async () => page,
+      open: async (u: string) => {
+        const spec = decodeURIComponent(/pane=([^&]+)/.exec(u)![1]);
+        opened.push(spec);
+        return { health: health[spec] ?? { completed: 3, failed: 0, loopMs: [100, 200, 300] }, close: async () => {} };
+      },
+    };
+  };
+  it("Locate problems fail fast: prints NO LOCATE <id>, exit 1, no pane run (X1)", async () => {
+    const d = deps({ checked: id, problems: ["NO LOCATE"], panes: [`${id}/2/proposed`] });
+    const r = await headlessMain("check", [id], root, d);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain(`NO LOCATE ${id}`);
+    expect(d.opened).toEqual([]);
+  });
+  it("an id the site does not show is unknown: exit 2, no other mock run (X2)", async () => {
+    const d = deps({ checked: "2026-11-01-other", problems: [], panes: ["2026-11-01-other/locate/proposed"] });
+    const r = await headlessMain("check", ["2099-01-01-nope"], root, d);
+    expect(r).toEqual({ code: 2, out: "unknown mock 2099-01-01-nope" });
+    expect(d.opened).toEqual([]);
+  });
+  it("runs the Locate and every scripted frame; one line per pane with mean ms; a failed frame loop exits 1 (X3)", async () => {
+    const d = deps({ checked: id, problems: [], panes: [`${id}/locate/proposed`, `${id}/2/proposed`] }, {
+      [`${id}/2/proposed`]: { completed: 2, failed: 1, errors: ["loop 2: Step 1/1 \"x\" failed"], loopMs: [50, 70] },
+    });
+    const r = await headlessMain("check", [`#${id}`, "--loops", "3"], root, d);
+    expect(d.opened).toEqual([`${id}/locate/proposed`, `${id}/2/proposed`]);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain(`${id}/locate/proposed: completed 3, failed 0, mean 200 ms`);
+    expect(r.out).toContain(`${id}/2/proposed: completed 2, failed 1, mean 60 ms`);
+    const ok = await headlessMain("check", [id], root, deps({ checked: id, problems: [], panes: [`${id}/locate/proposed`] }));
+    expect(ok.code).toBe(0);
+  });
+  it("a phone frame without a phone Locate fails: NO PHONE LOCATE <id>, exit 1 (X4)", async () => {
+    const d = deps({ checked: id, problems: ["NO PHONE LOCATE"], panes: [`${id}/locate/proposed`] });
+    const r = await headlessMain("check", [id], root, d);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain(`NO PHONE LOCATE ${id}`);
+    expect(d.opened).toEqual([]);
+  });
+});
+
+describe("shared Locate page helper dir (add-mock-locate-frame E16)", () => {
+  it("mockups/_locate/ is not listed, not an invalid id, and @locate/* resolves in mockups/tsconfig.json", async () => {
+    expect(fs.existsSync(path.join(repo, "mockups/_locate/dashboard-page.tsx"))).toBe(true);
+    const { mocks, errors } = discoverMocks(repo);
+    expect(mocks.length).toBeGreaterThan(0);
+    expect(mocks.filter((e) => e.dir.includes(`${path.sep}_locate`))).toEqual([]);
+    expect(errors.filter((e) => e.includes("_locate"))).toEqual([]);
+    const ts = (await import("typescript")).default;
+    const cfgPath = path.join(repo, "mockups/tsconfig.json");
+    const cfg = ts.parseJsonConfigFileContent(ts.readConfigFile(cfgPath, ts.sys.readFile).config, ts.sys, path.dirname(cfgPath));
+    expect(cfg.fileNames).toContain(path.join(repo, "mockups/_locate/dashboard-page.tsx"));
+    const r = ts.resolveModuleName("@locate/dashboard-page.tsx", path.join(repo, "mockups/x/mock.tsx"), cfg.options, ts.sys);
+    expect(r.resolvedModule?.resolvedFileName).toBe(path.join(repo, "mockups/_locate/dashboard-page.tsx"));
   });
 });

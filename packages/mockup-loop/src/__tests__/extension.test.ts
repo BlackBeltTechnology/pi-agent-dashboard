@@ -555,3 +555,25 @@ describe("serve_mockup listener hardening", () => {
     });
   });
 });
+
+// ---- add-mock-locate-frame ----
+describe("skill text: Locate rule (add-mock-locate-frame E13)", () => {
+  const skill = fs.readFileSync(path.resolve(__dirname, "../../.pi/skills/frontend-mockup-loop/SKILL.md"), "utf8");
+  it("requires a Locate frame from the real shell: landing view, user steps, ends with spot, phone Locate", () => {
+    expect(skill).toContain("**Every mock starts with a Locate frame.**");
+    expect(skill).toMatch(/REAL app shell, opened at the landing view/);
+    expect(skill).toMatch(/only the steps a user takes/);
+    expect(skill).toContain('`act: "spot"` on the reviewed part');
+    expect(skill).toContain("`locate.phone`");
+    expect(skill).toMatch(/proposed entry point/);
+  });
+  it("has the check line and the first-link line", () => {
+    expect(skill).toMatch(/run `mock-check <mock-id>` and get a zero exit/);
+    expect(skill).toContain("The first reference you give is `#<id>/locate`");
+    expect(skill).toContain("`#<id>/1`");
+  });
+  it("names no host product", () => {
+    const rule = skill.slice(skill.indexOf("**Every mock starts with a Locate frame.**"), skill.indexOf("**Fidelity rules"));
+    expect(rule).not.toMatch(/dashboard|pi-agent/i);
+  });
+});
