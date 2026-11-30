@@ -402,6 +402,14 @@ export function PathPicker({ initialPath, onSelect, onCancel, rows = 8, onOpenSe
     } else if (item.type === "entry") {
       if (item.entry.isFile) {
         userEditedRef.current = true;
+        // A typeahead listing landing after this click would show another
+        // directory under the clicked file's path; drop pending + in-flight work.
+        if (debounceTimerRef.current) {
+          clearTimeout(debounceTimerRef.current);
+          debounceTimerRef.current = null;
+        }
+        pendingFetchRef.current = null;
+        abortRef.current?.abort();
         setInputValue(item.entry.path);
       } else {
         descendInto(item.entry.path);

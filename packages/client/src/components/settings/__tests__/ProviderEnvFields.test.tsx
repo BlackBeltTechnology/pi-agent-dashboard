@@ -349,6 +349,25 @@ describe("patch of changed names only (E28, E29)", () => {
   });
 });
 
+describe("explicit method switch (CodeRabbit #1230)", () => {
+  it("key file → gcloud login with the same project and region removes the obsolete key-file path", async () => {
+    stubHost({ detect: { adc: { project: "rackinspect-prod" }, suggested: "adc" } });
+    const { draft } = mount("google-vertex", {
+      method: "service-account",
+      env: [
+        { name: "GOOGLE_APPLICATION_CREDENTIALS", value: "/run/secrets/vertex-sa.json" },
+        { name: "GOOGLE_CLOUD_PROJECT", value: "rackinspect-prod" },
+        { name: "GOOGLE_CLOUD_LOCATION", value: "global" },
+        { name: "HTTPS_PROXY", value: "http://p:3128" },
+      ],
+    });
+    await screen.findByTestId("env-keyfile-ok");
+    change("env-method", "adc");
+    await waitFor(() => expect(draft().ready).toBe(true));
+    expect(draft().body).toEqual({ env: { remove: ["GOOGLE_APPLICATION_CREDENTIALS"] } });
+  });
+});
+
 describe("no variable names outside Advanced (E34)", () => {
   const NAMES = new Set<string>(COMMON_ENV_FIELDS.map((f) => f.name));
   for (const [, entry] of Object.entries(PROVIDER_ENV_CATALOG)) {

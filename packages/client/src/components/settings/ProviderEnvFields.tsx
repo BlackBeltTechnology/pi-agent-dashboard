@@ -298,6 +298,19 @@ export function ProviderEnvFields({ providerId, stored, refusal, onChange }: {
     const remove = advancedActive
       ? advancedInitial.map((e) => e.name).filter((n) => !advanced.names.has(n) && !(n in want))
       : [];
+    // An explicit switch away from the stored method drops that method's own
+    // fields the new one does not use (e.g. key file → gcloud login removes the
+    // key-file path); handwritten variables stay. See CodeRabbit on #1230.
+    if (isEdit && storedMethodId && method.id !== storedMethodId) {
+      const newNames = new Set(method.fields.map((f) => f.name));
+      const storedNames = new Set((stored?.env ?? []).map((e) => e.name));
+      const old = allMethods.find((m) => m.id === storedMethodId)?.fields ?? [];
+      for (const f of old) {
+        if (!storedNames.has(f.name) || newNames.has(f.name) || f.name in want || remove.includes(f.name)) continue;
+        if (advancedActive && advanced.names.has(f.name)) continue;
+        remove.push(f.name);
+      }
+    }
     const typedKey = apiKey.trim();
     const key: string | null | undefined =
       method.key !== "none" ? (typedKey ? typedKey : undefined) : storedHasKey ? null : undefined;
@@ -326,7 +339,7 @@ export function ProviderEnvFields({ providerId, stored, refusal, onChange }: {
       (isEdit ? changed : true) &&
       (catalogued || isEdit ? keyOk : true);
     return { ready, keyMissing: !keyOk, body };
-  }, [want, advanced, advancedActive, advancedInitial, storedValues, apiKey, method, storedHasKey, isEdit, inspectField, info, found, keepStored, adc, catalogued]);
+  }, [want, advanced, advancedActive, advancedInitial, storedValues, apiKey, method, storedHasKey, isEdit, inspectField, info, found, keepStored, adc, catalogued, storedMethodId, stored, allMethods]);
 
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;

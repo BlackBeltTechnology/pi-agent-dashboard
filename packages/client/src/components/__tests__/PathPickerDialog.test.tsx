@@ -103,6 +103,18 @@ describe("PathPickerDialog (ui:path-picker host wrapper)", () => {
       expect(onSelect).not.toHaveBeenCalled();
     });
 
+    it("clicking a file cancels a pending typeahead fetch (CodeRabbit #1230)", async () => {
+      mockBrowse.mockResolvedValue(fileListing);
+      renderFile();
+      await waitFor(() => expect(screen.getByText("vertex-sa.json")).toBeTruthy());
+      fireEvent.change(screen.getByRole("textbox"), { target: { value: "/other/" } });
+      fireEvent.click(screen.getByText("vertex-sa.json"));
+      const callsAtClick = mockBrowse.mock.calls.length;
+      await new Promise((r) => setTimeout(r, 700));
+      expect(mockBrowse.mock.calls.slice(callsAtClick).some((c) => String(c[0]).startsWith("/other"))).toBe(false);
+      expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("/r/vertex-sa.json");
+    });
+
     it("filter toggle off drops ext; Show hidden sends hidden=1", async () => {
       mockBrowse.mockResolvedValue(fileListing);
       renderFile();
