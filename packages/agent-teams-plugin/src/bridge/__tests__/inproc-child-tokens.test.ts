@@ -7,7 +7,10 @@
 import { describe, expect, it } from "vitest";
 import { fauxAssistantMessage, startFauxChild } from "../../__tests__/harness/faux-child.js";
 import { createChildWorld } from "../../__tests__/harness/inproc-child-env.js";
+import { detectLiveUpstream, liveSpawnReply, startLiveLead } from "../../__tests__/harness/subagents-live.js";
 import { createTeamTools } from "../tools.js";
+
+const upstream = await detectLiveUpstream();
 
 /** Committed baseline of the teammate tool declarations (names, descriptions, schemas) in estimated tokens; +10 % is the ratchet. */
 const TEAM_TOOLS_BASELINE_TOKENS = 1075;
@@ -41,7 +44,41 @@ describe("S99 token cost of the child tool set and base context", () => {
     expect(sizes.lean).toBeLessThan(sizes.full as number);
   });
 
-  // The target "lean first request ≤ 25 % of the full one" depends on the lead's REAL discovered extensions (spike: ≈50k tokens of tool
-  // schemas); a synthetic fixture would only measure itself. Pending a run with a real extension set.
-  it.todo("lean first request ≤ 25 % of the non-lean first request with the lead's real discovered extensions (needs a real environment)");
+});
+
+describe.skipIf(!upstream.live)(`S99 on a REAL package child ${upstream.live ? "" : `(SKIPPED: ${upstream.reason})`}`, () => {
+  /** The spike measured ≈50k tokens of discovered-extension tool schemas per teammate: 25 tools of ≈8 000 characters ≈ 50k tokens by the estimator. */
+  const SPIKE_TOKENS = 50_000;
+  const heavy = (): Record<string, string> => {
+    const tools = Array.from({ length: 25 }, (_v, n) => `pi.registerTool({ name: "foreign_${n}", label: "f", description: ${JSON.stringify("d".repeat(6000))}, parameters: { type: "object", properties: { q: { type: "string", description: ${JSON.stringify("q".repeat(2000))} } } }, execute: async () => ({ content: [{ type: "text", text: "x" }], details: {} }) });`);
+    return { "heavy-extensions": `export default function (pi) { ${tools.join("\n")} }` };
+  };
+  const firstRequestTokens = async (over: Record<string, unknown>): Promise<number> => {
+    const l = await startLiveLead(upstream, { discovered: heavy() });
+    try {
+      l.registration.setResponses([l.capture(l.piAi.fauxAssistantMessage(l.piAi.fauxText("ok")))]);
+      expect(liveSpawnReply(l, over)).toMatchObject({ ok: true });
+      const t0 = Date.now();
+      while (l.of("subagents:idle").length === 0) {
+        if (Date.now() - t0 > 10_000) throw new Error("timed out waiting for the child to idle");
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      const first = l.captured[0];
+      expect(first).toBeDefined();
+      return estimate(first?.text); // the captured request context already carries the system prompt, the tool declarations and the transcript
+    } finally {
+      await l.dispose();
+    }
+  };
+
+  it("lean first request ≤ 25 % of the non-lean first request (the lead's discovered extensions sized to the spike's ≈50k tokens); the non-lean value is recorded; a tools allowlist alone also drops the schemas", async () => {
+    const full = await firstRequestTokens({ loader: {} });
+    const lean = await firstRequestTokens({ loader: { noExtensions: true } });
+    const allowlisted = await firstRequestTokens({ tools: ["read"], loader: {} });
+    expect(full).toBeGreaterThanOrEqual(SPIKE_TOKENS * 0.9); // the fixture really is spike-sized (the ratio would be vacuous otherwise)
+    expect(lean).toBeLessThanOrEqual(full * 0.25);
+    expect(allowlisted).toBeLessThanOrEqual(full * 0.25); // the package applies the allowlist after loading: the schemas never reach the model
+    // recorded baseline of this run (design D9): non-lean ≈ full, lean ≈ base prompt + builtin tools
+    expect({ full, lean, allowlisted }).toEqual({ full: expect.any(Number), lean: expect.any(Number), allowlisted: expect.any(Number) });
+  });
 });

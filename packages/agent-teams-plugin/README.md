@@ -285,9 +285,8 @@ The hook budget itself is the core `opGateBudgetMs` (default 12000, max 14000).
 runs teammates as background children of the lead through the external
 `@blackbelt-technology/pi-dashboard-subagents` extension instead of one dashboard session each.
 
-**Requirement: this mode needs an upstream release of `pi-dashboard-subagents` newer than 0.8.1
-(targeted: 0.9.0, API `apiVersion` 1) that answers `subagents:capabilities`, and it is not published
-yet.** Until it is installed, `TeamCreate {mode:"in-process"}` fails with `mode_unavailable`
+**Requirement: this mode needs `pi-dashboard-subagents` 0.9.0 or newer (API `apiVersion` 1) that
+answers `subagents:capabilities`; 0.8.1 and older do not.** Until it is installed, `TeamCreate {mode:"in-process"}` fails with `mode_unavailable`
 (`subagents_extension_missing` / `subagents_extension_outdated`) and session mode is unaffected. The plugin
 does not list the package in its manifest `requires`; the gate is the runtime capability handshake
 (`src/shared/subagents-contract.ts`). Update the package from the Packages tab.

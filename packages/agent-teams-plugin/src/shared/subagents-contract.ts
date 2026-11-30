@@ -4,12 +4,13 @@
  * design "Required upstream API"). Types of the bus requests/replies/events the lead bridge
  * uses, the version gate and the pure capability verdict. Nothing here imports the package.
  *
- * VERSION NOTE: the API below is targeted at upstream release **0.9.0**. That release is NOT
- * published (npm latest is 0.8.1, installed 0.6.0): until it is installed every capability probe
- * is unanswered/outdated and in-process mode fails closed (`mode_unavailable`). The numbers here are
- * the contract's own `apiVersion`, never derived from the package version string. Shapes of the
- * `subagents:*` EVENTS are the RECORDED contract (the drift test of task 2.6 compares them with the live
- * package once it exists).
+ * VERSION NOTE: the API below is released upstream as **0.9.0** (npm `latest` 0.9.0; BlackBeltTechnology/pi-dashboard-subagents
+ * PR #4, tag v0.9.0, change `add-agent-teams-bus-api`) and is the version this build was verified against (a devDependency of this
+ * plugin: the gated real-upstream suites in `bridge/__tests__/inproc-contract.test.ts` drive the real package). A package that does
+ * not answer the capability probe (older, or background off) leaves every probe unanswered/outdated and in-process mode fails closed
+ * (`mode_unavailable`). The numbers here are the contract's own `apiVersion`, never derived from the package version string. Shapes of
+ * the `subagents:*` EVENTS are the RECORDED contract; the drift test (task 2.6) compares them with the live package, and the
+ * consumer-vs-upstream differences it found are in-contract (design "Consumer vs upstream (0.9.0)").
  * See change: add-agent-teams-in-process.
  */
 
@@ -105,8 +106,9 @@ export interface SpawnRequestBody {
   loader?: SpawnLoaderOptions;
 }
 
-/** Failure reasons of `subagents:spawn`. */
-export type SpawnFailReason = "no_context" | "cap" | "cwd_not_found" | "cwd_not_dir" | "cwd_out_of_scope" | "vetoed" | "unsupported" | "invalid";
+/** Failure reasons of `subagents:spawn` (`internal_error`: upstream 0.9.0, a handler exception after it claimed the request; recorded; the live-package drift test asserts every live reason is in this set). */
+export const SPAWN_FAIL_REASONS = ["no_context", "cap", "cwd_not_found", "cwd_not_dir", "cwd_out_of_scope", "vetoed", "unsupported", "invalid", "internal_error"] as const;
+export type SpawnFailReason = (typeof SPAWN_FAIL_REASONS)[number];
 
 export type SpawnOut =
   | { ok: true; id: string; agentId: string; status: "queued" | "running"; queuePosition?: number }
@@ -146,11 +148,12 @@ export type SubagentsCompletedEvent = EventBase & { result?: string; details?: {
 export type SubagentsFailedEvent = EventBase & { error?: string; details?: { status?: string; stoppedBy?: string } };
 /** `run` is the child's monotonic run counter (= the member's settle id). */
 export type SubagentsIdleEvent = EventBase & { run: number; aborted?: boolean };
-/** `reason` ∈ `ttl|cap|cancel|shutdown`; anything else is upstream drift. */
+/** `reason` ∈ `ttl|cap|cancel|shutdown|timeout` (`timeout` is upstream 0.9.0's, a run timeout hit while the child settled); anything else is upstream drift. */
 export type SubagentsDisposedEvent = EventBase & { reason?: string };
 
-export const DISPOSED_REASONS = ["ttl", "cap", "cancel", "shutdown"] as const;
-export const STOPPED_BY = ["timeout", "user", "dock", "queue-removal"] as const;
+export const DISPOSED_REASONS = ["ttl", "cap", "cancel", "shutdown", "timeout"] as const;
+/** Recorded values plus upstream 0.9.0's own (`tool|event|timeout|shutdown`): both vocabularies are known, anything else is drift. */
+export const STOPPED_BY = ["timeout", "user", "dock", "queue-removal", "tool", "event", "shutdown"] as const;
 
 // ── capability verdict ─────────────────────────────────────────────────────────────────
 

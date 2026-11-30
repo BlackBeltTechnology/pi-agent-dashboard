@@ -123,6 +123,7 @@ const SPAWN_ERROR_CODES: Record<SpawnFailReason, string> = {
   vetoed: "spawn_vetoed",
   unsupported: "subagents_extension_outdated",
   invalid: "invalid_args",
+  internal_error: "subagents_extension_outdated", // no dedicated code in v1: the upstream threw after claiming the request (design "Consumer vs upstream")
 };
 
 const isRec = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -195,7 +196,8 @@ function readEvent(payload: unknown): ParsedEvent | undefined {
 }
 
 const STOPPED_STATUSES = ["stopped", "aborted"];
-const KNOWN_STOPPED_BY = ["timeout", "user", "dock", "queue-removal"];
+/** Recorded values plus upstream 0.9.0's own (`tool|event|timeout|shutdown`; a bus `subagents:stop` of a running child is `event`). */
+const KNOWN_STOPPED_BY = ["timeout", "user", "dock", "queue-removal", "tool", "event", "shutdown"];
 
 /** `gone` reason of a stopped run (`undefined` stoppedBy ⇒ `stopped`, an unknown value ⇒ `stopped` and `unknown:true`). */
 function stoppedReason(stoppedBy: string | undefined): { reason: string; unknown: boolean } {
@@ -214,6 +216,8 @@ function disposedReason(reason: string | undefined): { reason: string; unknown: 
       return { reason: "stopped", unknown: false };
     case "shutdown":
       return { reason: "lead_ended", unknown: false };
+    case "timeout": // upstream 0.9.0: a run timeout hit while the child settled — the same outcome as `stoppedBy: "timeout"`
+      return { reason: "timeout", unknown: false };
     case undefined:
     case "":
       return { reason: "stopped", unknown: false };

@@ -273,6 +273,9 @@ describe("S66 stopped run mapping", () => {
     ["user", "stopped", undefined],
     ["dock", "stopped", undefined],
     ["queue-removal", "stopped", undefined],
+    ["event", "stopped", undefined], // upstream 0.9.0's own vocabulary (tool|event|timeout|shutdown): a bus stop is `event`
+    ["tool", "stopped", undefined],
+    ["shutdown", "stopped", undefined],
     [undefined, "stopped", undefined],
     ["weird", "stopped", 1],
   ])("completed stopped with stoppedBy %s → gone: %s", async (stoppedBy, reason, unknown) => {
@@ -290,6 +293,7 @@ describe("S66 stopped run mapping", () => {
     ["cap", "idle_disposed", undefined],
     ["cancel", "stopped", undefined],
     ["shutdown", "lead_ended", undefined],
+    ["timeout", "timeout", undefined], // upstream 0.9.0 (outside the recorded ttl|cap|cancel|shutdown): same outcome as stoppedBy "timeout"
     ["other", "stopped", 1],
     [undefined, "stopped", undefined],
   ])("disposed.reason %s → gone: %s", async (disposed, reason, unknown) => {

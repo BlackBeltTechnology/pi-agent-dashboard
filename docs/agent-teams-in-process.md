@@ -10,7 +10,7 @@ See change: add-agent-teams-in-process.
 
 ## Upstream requirement
 
-Mode needs `pi-dashboard-subagents` release newer than 0.8.1. Target 0.9.0. **Not published yet.**
+Mode needs `pi-dashboard-subagents` 0.9.0 or newer. 0.8.1 and older do not answer `subagents:capabilities` ⇒ `mode_unavailable`.
 
 - Gate = runtime handshake. Bridge queries bus channel `subagents:capabilities` at `session_start`, on first `subagents:*` event, after any empty reply.
 - Available iff answered + `apiVersion >= REQUIRED_API_VERSION` (1) + all `REQUIRED_FEATURES` present: `spawn`, `steer`, `managed`, `loader`.
@@ -22,7 +22,9 @@ Mode needs `pi-dashboard-subagents` release newer than 0.8.1. Target 0.9.0. **No
 - Until installed: session mode = only usable mode. Session mode unaffected.
 - Manifest has no `requires.piExtensions` for this package. Name-only probe cannot express version. Session-only users get no warning pill.
 - Install/update: Packages tab (`updateAvailable`).
-- Plugin tests use fake subagents fixture. Real-upstream checks (task 6.6, smoke) wait for 0.9.0.
+- Plugin tests: lead host + drift/contract checks vs REAL package. Gated `describe.skipIf` when package absent.
+- Real-package test files: `src/__tests__/harness/subagents-live.ts`, `src/bridge/__tests__/inproc-contract.test.ts`.
+- docker/qa: recorded fake fixture.
 
 ## Choosing a mode
 
@@ -66,6 +68,8 @@ Schema `packages/agent-teams-plugin/src/configSchema.json`. Out-of-range values 
 
 Rollback: set `teammateMode: "session"`. Default stays `session`.
 
+- `inProcessLeanChildren` token cost, first request. Spike set ≈50k discovered-extension tokens: non-lean, no `tools` allowlist ≈52k. Lean ≈1.5k. Non-lean + `tools` allowlist ≈0.8k. Estimator chars/4, calibrated fixture. Environment-specific.
+
 ## Parity vs session mode
 
 | Aspect | `session` | `in-process` |
@@ -82,7 +86,7 @@ Rollback: set `teammateMode: "session"`. Default stays `session`.
 | Urgent interrupt | `abortSession` | upstream `interrupt` feature. Absent ⇒ urgent mail goes as steer, result `details.degraded: "urgent_as_steer"` + warning. User `abortMember` ⇒ `interrupt_unavailable` (dock Stop ends member) |
 | Mail form | typed custom message | user-role text. One quoted block per mail |
 | Skills | 4 guard layers | layers 2–4 always. Non-empty grant needs `loader_skills`, else `skills_unavailable_in_process`. No grant ⇒ child sees only extension-contributed skills, no project/user skills |
-| MCP | spawn scope `noMcp` | none in children |
+| MCP | spawn scope `noMcp` | none when `inProcessLeanChildren` true or spawn has `tools` allowlist (allowlist applied after extensions load). Non-lean child without allowlist keeps lead's discovered MCP tools (MCP adapter = ordinary discovered extension). `noMcp` not a spawn field: no effect alone |
 | Member `cwd` outside lead git repo | allowed after core check | needs `cwd_scope`, else `cwd_outside_scope` |
 | Idle report | `agent_settled` in teammate | lead observes `subagents:idle`. Durable outbox |
 | Plan mode | `setActiveTools` + `tool_call` backstop | re-narrow in `before_agent_start` each run + `tool_call` backstop |
@@ -214,7 +218,8 @@ Accepted risks (owner decision):
 - Mail arrives as user-role text. Weaker peer/human distinction than typed custom message. Contained by: no human user in child, quoted framing, prompt rule.
 - No run watchdog.
 - No user chat with teammate in v1. No per-steer split of oversized mail.
-- Until upstream 0.9.0 installed, mode unusable (`mode_unavailable`).
+- Upstream ≤0.8.1 ⇒ mode unusable (`mode_unavailable`).
+- Child MCP scope depends on `inProcessLeanChildren` + `tools` allowlist (see Parity). `noMcp` alone does nothing.
 
 ## Error codes
 

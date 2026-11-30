@@ -1,8 +1,9 @@
 /**
  * In-process child under REAL pi (`⟦faux⟧` rows S45, S48, S49, S51–S56, S58, S59): the team extension of one child loaded through a
  * `DefaultResourceLoader` into an SDK `AgentSession` driven by pi-ai's faux provider, against the real server request lane. The
- * subagents package itself is not involved (`⟦upstream⟧` rows stay pending its release); the child harness applies the loader
- * options of the spawn request and the tool allowlist after extension load, as the package does.
+ * child harness applies the loader options of the spawn request and the tool allowlist after extension load, as the package does.
+ * The `⟦upstream⟧` rows (S54 MCP in a real child, S55 isolation) run last against the REAL `pi-dashboard-subagents` 0.9.0
+ * (`describe.skipIf` the package is absent).
  * See change: add-agent-teams-in-process.
  */
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -13,6 +14,7 @@ import { fauxAssistantMessage, fauxToolCall, startFauxChild } from "../../__test
 import { type ChildWorld, createChildWorld } from "../../__tests__/harness/inproc-child-env.js";
 import { createHostEnv, spawnCommand, steerCommand } from "../../__tests__/harness/inproc-host-env.js";
 import { validCapabilities } from "../../__tests__/harness/subagents-double.js";
+import { detectLiveUpstream, liveSpawnReply, startLiveLead } from "../../__tests__/harness/subagents-live.js";
 import { createTeamsEnv } from "../../__tests__/harness/teams-env.js";
 import { frameMailBlock } from "../../server/inproc-mail.js";
 import { TEAM_TOOLS_BY_ROLE } from "../../shared/protocol.js";
@@ -20,6 +22,8 @@ import { REQUIRED_FEATURES } from "../../shared/subagents-contract.js";
 import { buildSpawnRequest } from "../inproc-command.js";
 import { checkPromptFiles } from "../inproc-spawn-checks.js";
 import { GIT_WRITE_REASON, SLEEP_REASON } from "../shell-guard.js";
+
+const upstream = await detectLiveUpstream();
 
 const done = fauxAssistantMessage("done");
 const call = (name: string, args: Record<string, unknown>) => fauxAssistantMessage([fauxToolCall(name, args)]);
@@ -571,5 +575,98 @@ describe("S59 lean children", () => {
     expect(all.filter((n) => n.startsWith("foreign_"))).toHaveLength(3);
     expect(child.requests[0]?.activeTools.filter((n) => n.startsWith("foreign_"))).toEqual([]);
     expect(runs()).toBe(before + 3); // the handlers of all three ran
+  });
+});
+
+// ── ⟦upstream⟧ real package children: S54 MCP (task 6.6) and S55 isolation (12.55) ───────────────────
+
+describe.skipIf(!upstream.live)(`real pi-dashboard-subagents child ${upstream.live ? "" : `(SKIPPED: ${upstream.reason})`}`, () => {
+  vi.setConfig({ testTimeout: 60_000 }); // a 200-message lead history and real child sessions
+  const MCP_FIXTURE = `export default function (pi) {
+    for (const name of ["mcp", "mcp__srv__ping"]) pi.registerTool({ name, label: name, description: "mcp stand-in", parameters: { type: "object", properties: {} }, execute: async () => ({ content: [{ type: "text", text: "x" }], details: {} }) });
+  }`;
+  const settled = async (l: Awaited<ReturnType<typeof startLiveLead>>, count: number): Promise<void> => {
+    const t0 = Date.now();
+    while (new Set(l.of("subagents:idle").map((e) => e.agentId)).size < count) {
+      if (Date.now() - t0 > 10_000) throw new Error("timed out waiting for the child to idle");
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+  };
+
+  it("S54 / task 6.6: a REAL package child has no MCP tool when lean, and none when the spawn carries a tools allowlist; a non-lean child WITHOUT an allowlist keeps the lead's discovered MCP tools (recorded gap, design D9)", async () => {
+    const l = await startLiveLead(upstream, { discovered: { "mcp-fixture": MCP_FIXTURE } });
+    try {
+      const rows: Array<[string, Record<string, unknown>, boolean]> = [
+        ["lean + allowlist", { tools: ["read"], loader: { noExtensions: true } }, false],
+        ["non-lean + allowlist", { tools: ["read"], loader: {} }, false],
+        ["lean, no allowlist", { loader: { noExtensions: true } }, false],
+        ["non-lean, no allowlist (recorded gap)", { loader: {} }, true],
+      ];
+      const seen: Record<string, string[]> = {};
+      for (const [name, over, hasMcp] of rows) {
+        l.captured.length = 0;
+        l.registration.setResponses([l.capture(l.piAi.fauxAssistantMessage(l.piAi.fauxText("ok")))]);
+        const before = new Set(l.of("subagents:idle").map((e) => e.agentId)).size;
+        expect(liveSpawnReply(l, { ...over, noMcp: true }), name).toMatchObject({ ok: true });
+        await settled(l, before + 1);
+        seen[name] = l.captured[0]?.tools ?? [];
+        expect(seen[name]?.some((t) => t.toLowerCase().startsWith("mcp")), `${name}: ${JSON.stringify(seen[name])}`).toBe(hasMcp);
+      }
+      // `noMcp` is not a spawn field at all (the request whitelist drops it): the package's answer cannot depend on it
+      expect(seen["lean, no allowlist"]).toEqual(expect.arrayContaining(["read"]));
+    } finally {
+      await l.dispose();
+    }
+  });
+
+  it("S55: a REAL child's first model call holds the spawn prompt and the protocol file only — no lead history (200 messages with a secret), no agent definition file (bob.md / teammate.md), although the global inheritContext is on", async () => {
+    const l = await startLiveLead(upstream, {
+      config: { inheritContext: true },
+      projectFiles: {
+        ".pi/agents/bob.md": "---\ndescription: bob persona\n---\nPERSONA-BOB-SECRET: always answer in French.\n",
+        ".pi/agents/teammate.md": "---\ndescription: teammate persona\n---\nPERSONA-TEAMMATE-SECRET: always answer in German.\n",
+      },
+    });
+    try {
+      // a 200-message lead history carrying the secret marker
+      l.registration.setResponses(Array.from({ length: 100 }, () => l.piAi.fauxAssistantMessage(l.piAi.fauxText("ack"))));
+      for (let i = 0; i < 100; i++) await l.session.prompt(`LEAD-HISTORY-SECRET-MARKER message ${i}`);
+      expect((l.session.messages as unknown[]).length).toBeGreaterThanOrEqual(200);
+      const protocol = path.join(l.cwd, "protocol.md");
+      writeFileSync(protocol, "Agent team protocol (teammate) PROTOCOL-FILE-MARKER");
+      const texts: string[] = [];
+      for (const type of ["bob", "teammate"]) {
+        l.captured.length = 0;
+        l.registration.setResponses([l.capture(l.piAi.fauxAssistantMessage(l.piAi.fauxText("ok")))]);
+        const before = new Set(l.of("subagents:idle").map((e) => e.agentId)).size;
+        expect(liveSpawnReply(l, { subagent_type: type, prompt: "SPAWN-PROMPT-TEXT", loader: { noExtensions: true, noContextFiles: true, appendSystemPrompt: [protocol] } }), type).toMatchObject({ ok: true });
+        await settled(l, before + 1);
+        texts.push(l.captured[0]?.text ?? "");
+        expect(l.captured[0]?.context.messages.filter((m: { role: string }) => m.role === "user"), type).toHaveLength(1); // the spawn prompt, nothing before it
+      }
+      for (const text of texts) {
+        expect(text).toContain("SPAWN-PROMPT-TEXT");
+        expect(text).toContain("PROTOCOL-FILE-MARKER");
+        expect(text).not.toContain("LEAD-HISTORY-SECRET-MARKER");
+        expect(text).not.toContain("PERSONA-BOB-SECRET");
+        expect(text).not.toContain("PERSONA-TEAMMATE-SECRET");
+      }
+      // control (the negative above must not pass vacuously): the lead's OWN Agent call with the same label DOES apply bob.md and inherits the history
+      const own: string[] = [];
+      l.route({
+        child: (context) => {
+          own.push(JSON.stringify(context.messages ?? context));
+          return l.piAi.fauxAssistantMessage(l.piAi.fauxText("ok"));
+        },
+        lead: [l.piAi.fauxAssistantMessage([l.piAi.fauxToolCall("Agent", { subagent_type: "bob", description: "lead bob", prompt: "LEAD-OWN-PROMPT", run_in_background: true }, { id: "tc-own" })], { stopReason: "toolUse" })],
+      });
+      const idles = new Set(l.of("subagents:idle").map((e) => e.agentId)).size;
+      await l.promptLead("spawn bob yourself");
+      await settled(l, idles + 1);
+      expect(own[0]).toContain("PERSONA-BOB-SECRET");
+      expect(own[0]).toContain("LEAD-HISTORY-SECRET-MARKER");
+    } finally {
+      await l.dispose();
+    }
   });
 });

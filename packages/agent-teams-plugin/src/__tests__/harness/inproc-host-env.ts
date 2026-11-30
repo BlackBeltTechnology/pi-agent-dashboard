@@ -15,6 +15,8 @@ export type LanePayload = Record<string, unknown>;
 
 export interface HostEnvOptions {
   clock?: FakeClock;
+  /** A bus of its own (the REAL pi bus of `subagents-live.ts`; pair it with `double: false`). Default: a fresh double bus. */
+  bus?: DoubleBus;
   double?: Partial<Omit<DoubleOptions, "clock">> | false;
   /** Answer of every lane request (default accepted). May return a promise (a slow lane). */
   send?: (payload: LanePayload) => ReportResult | Promise<ReportResult>;
@@ -83,7 +85,7 @@ export function steerCommand(member: string, ids: number[], over: Record<string,
 
 export function createHostEnv(opts: HostEnvOptions = {}): HostEnv {
   const clock = opts.clock ?? new FakeClock();
-  const bus = createDoubleBus();
+  const bus = opts.bus ?? createDoubleBus();
   const double = installSubagentsDouble(bus, { clock, ...(opts.double || {}) });
   if (opts.double === false) double.uninstall();
   const sent: LanePayload[] = [];
