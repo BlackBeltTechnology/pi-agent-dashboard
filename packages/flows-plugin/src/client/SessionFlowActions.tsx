@@ -1,10 +1,10 @@
 import { usePluginSend, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+import React from "react";
 import { formatRemaining, nearestExpiry, openQuestions, waitingState } from "../flow-questions.js";
 import type { FlowState } from "../types.js";
-import React from "react";
-import { FlowActivityBadge } from "./FlowActivityBadge.js";
 import { openQuestionIds } from "./ask-session-store.js";
+import { FlowActivityBadge } from "./FlowActivityBadge.js";
 import { AskSessionButton, AskSessionProvider, useAskSessionApi } from "./FlowQuestionBlock.js";
 import { useFlowsSessionState } from "./FlowsSessionStateContext.js";
 import { useMinuteClock } from "./useMinuteClock.js";

@@ -29,9 +29,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function mount(ids: string[], opts: { sid?: string; send?: ReturnType<typeof vi.fn> } = {}) {
+type Send = (message: unknown) => void;
+function mount(ids: string[], opts: { sid?: string; send?: ReturnType<typeof vi.fn<Send>> } = {}) {
   const sid = opts.sid ?? `ask-S-${++sidN}`;
-  const send = opts.send ?? vi.fn();
+  const send = opts.send ?? vi.fn<Send>();
   const utils = render(
     <PluginContextProvider send={send}>
       <AskSessionProvider sessionId={sid} openIds={ids}>

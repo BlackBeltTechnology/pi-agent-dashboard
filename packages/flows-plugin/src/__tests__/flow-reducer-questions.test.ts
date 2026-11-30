@@ -6,9 +6,9 @@
  */
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { describe, expect, it } from "vitest";
-import { openQuestionsFor, questionHistoryFor, closeLine } from "../flow-questions.js";
-import { reduceFlowEvent } from "../reducer.js";
 import { flowStateToGraphSteps } from "../client/FlowGraph.js";
+import { closeLine, openQuestionsFor, questionHistoryFor } from "../flow-questions.js";
+import { reduceFlowEvent } from "../reducer.js";
 import type { FlowState } from "../types.js";
 
 function ev(type: string, data: Record<string, unknown>): DashboardEvent {

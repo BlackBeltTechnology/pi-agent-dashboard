@@ -1,23 +1,22 @@
-import {
+import {SettingsStatusPill, 
   usePluginSend,
   useSessionEvents,
   useT,
-  useUiPrimitiveOrNull,
+  useUiPrimitiveOrNull
 } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { BreadcrumbSlot } from "@blackbelt-technology/pi-dashboard-client-utils/extension-ui/BreadcrumbSlot";
 import { useMobile } from "@blackbelt-technology/pi-dashboard-client-utils/useMobile";
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import type { DashboardSession, ImageContent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import { formatRemaining, nearestExpiry, openQuestions, waitingState } from "../flow-questions.js";
-import type { FlowState } from "../types.js";
 import { mdiChevronDown, mdiChevronRight, mdiChevronUp, mdiClose, mdiCloseCircleOutline, mdiHelpCircleOutline, mdiLoading, mdiPlay, mdiStop } from "@mdi/js";
-import { SettingsStatusPill } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { Icon } from "@mdi/react";
 import React, { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { formatRemaining, nearestExpiry, openQuestions, waitingState } from "../flow-questions.js";
+import type { FlowState } from "../types.js";
+import { openQuestionIds } from "./ask-session-store.js";
 import { FlowGraph, flowStateToGraphSteps } from "./FlowGraph.js";
 import { FlowHeaderActions } from "./FlowHeaderActions.js";
 import { FlowLaunchDialog } from "./FlowLaunchDialog.js";
-import { openQuestionIds } from "./ask-session-store.js";
 import { AskSessionButton, AskSessionProvider, useAskSessionApi } from "./FlowQuestionBlock.js";
 import { FlowStepCards, stepStateCounts } from "./FlowStepCards.js";
 import { FlowSummarySections, FlowSummaryStatus } from "./FlowSummary.js";
@@ -26,7 +25,7 @@ import { type FlowTab, FlowTabBar } from "./FlowTabBar.js";
 import { FlowYamlPopoverButton } from "./FlowYamlPopoverButton.js";
 import { clearAttachment, resolveBaseline, useFlowAttachment } from "./flow-attach-store.js";
 import { useFlowCollapsePersisted } from "./flow-collapse-storage.js";
-import { fetchFlowFile, type FlowNodeFiles, useFlowNodeFiles, withNodeFiles } from "./flow-files.js";
+import { type FlowNodeFiles, fetchFlowFile, useFlowNodeFiles, withNodeFiles } from "./flow-files.js";
 import { buildIdleFlowState, type FlowAttachment, type FlowSlot, type IdleLoad, resolveFlowSlot } from "./flow-idle-state.js";
 import { useFlowCatalog } from "./useFlowCatalog.js";
 import { useMinuteClock } from "./useMinuteClock.js";

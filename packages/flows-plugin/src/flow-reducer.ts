@@ -298,36 +298,49 @@ const isStrOrList = (v: unknown): v is string | string[] =>
   isStr(v) || (Array.isArray(v) && v.every(isStr));
 const finiteNum = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 
-function reduceQuestion(flowState: FlowState, data: Record<string, unknown>): FlowState {
-  const id = data.question_id;
-  if (!isStr(id) || id === "") return flowState;
-  const known = flowState.questions?.[id];
-  if (known?.closed) return flowState;
-  if (isStr(data.runId) && flowState.runId && data.runId !== flowState.runId) return flowState;
-  const item = data.item as { index?: unknown; count?: unknown } | undefined;
-  const index = item && typeof item === "object" ? item.index : undefined;
+/** The `item` of a `flow:question` (a non-negative integer index), or undefined. */
+function questionItem(v: unknown): FlowQuestionState["item"] {
+  if (!v || typeof v !== "object") return undefined;
+  const { index, count } = v as { index?: unknown; count?: unknown };
+  if (typeof index !== "number" || !Number.isInteger(index) || index < 0) return undefined;
+  const c = finiteNum(count);
+  return c === undefined ? { index } : { index, count: c };
+}
+
+/** Copy the payload fields the UI uses, type-checked, as sent (no receive time). */
+function questionFrom(id: string, data: Record<string, unknown>): FlowQuestionState {
+  const pick = <T,>(ok: boolean, value: T) => (ok ? value : undefined);
   const q: FlowQuestionState = {
     id,
     question: isStr(data.question) ? data.question : "",
-    ...(isStr(data.runId) ? { runId: data.runId } : {}),
-    ...(isStr(data.stepId) ? { stepId: data.stepId } : {}),
-    ...(isStr(data.agent) ? { agent: data.agent } : {}),
-    ...(typeof index === "number" && Number.isInteger(index) && index >= 0
-      ? { item: { index, ...(finiteNum(item?.count) !== undefined ? { count: item?.count as number } : {}) } }
-      : {}),
-    ...(isStr(data.kind) ? { kind: data.kind } : {}),
-    ...(Array.isArray(data.options) ? { options: data.options.filter(isStr) } : {}),
-    ...(typeof data.multiSelect === "boolean" ? { multiSelect: data.multiSelect } : {}),
-    ...(typeof data.allowCustom === "boolean" ? { allowCustom: data.allowCustom } : {}),
-    ...(typeof data.canDecide === "boolean" ? { canDecide: data.canDecide } : {}),
-    ...(finiteNum(data.timeoutS) !== undefined ? { timeoutS: data.timeoutS as number } : {}),
-    ...(finiteNum(data.expiresAt) !== undefined ? { expiresAt: data.expiresAt as number } : {}),
-    ...(isStrOrList(data.default) ? { default: data.default } : {}),
-    ...(data.context && typeof data.context === "object" && !Array.isArray(data.context)
-      ? { context: data.context as FlowQuestionContext }
-      : {}),
+    runId: pick(isStr(data.runId), data.runId as string),
+    stepId: pick(isStr(data.stepId), data.stepId as string),
+    agent: pick(isStr(data.agent), data.agent as string),
+    item: questionItem(data.item),
+    kind: pick(isStr(data.kind), data.kind as string),
+    options: Array.isArray(data.options) ? data.options.filter(isStr) : undefined,
+    multiSelect: pick(typeof data.multiSelect === "boolean", data.multiSelect as boolean),
+    allowCustom: pick(typeof data.allowCustom === "boolean", data.allowCustom as boolean),
+    canDecide: pick(typeof data.canDecide === "boolean", data.canDecide as boolean),
+    timeoutS: finiteNum(data.timeoutS),
+    expiresAt: finiteNum(data.expiresAt),
+    default: pick(isStrOrList(data.default), data.default as string | string[]),
+    context: pick(
+      !!data.context && typeof data.context === "object" && !Array.isArray(data.context),
+      data.context as FlowQuestionContext,
+    ),
   };
-  return { ...flowState, questions: { ...(flowState.questions ?? {}), [id]: q } };
+  // Drop absent fields so live and replayed states stay deep-equal.
+  for (const k of Object.keys(q) as Array<keyof FlowQuestionState>) if (q[k] === undefined) delete q[k];
+  return q;
+}
+
+function reduceQuestion(flowState: FlowState, data: Record<string, unknown>): FlowState {
+  const id = data.question_id;
+  if (!isStr(id) || id === "") return flowState;
+  if (flowState.questions?.[id]?.closed) return flowState;
+  if (isStr(data.runId) && flowState.runId && data.runId !== flowState.runId) return flowState;
+  return { ...flowState, questions: { ...(flowState.questions ?? {}), [id]: questionFrom(id, data) } };
 }
 
 function reduceAnswer(flowState: FlowState, data: Record<string, unknown>): FlowState {

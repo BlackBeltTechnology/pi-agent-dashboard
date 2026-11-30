@@ -209,7 +209,7 @@ const STATUS_COLORS: Record<string, { border: string; fill: string; text: string
  *  See change: adopt-flow-parent-mailbox (D3). */
 /** Loop-edge purple, shared by loop edges, their markers and asking borders. */
 const LOOP_PURPLE = "#a855f7";
-export const ASKING_COLORS = { border: LOOP_PURPLE, fill: "#2a0f3a", text: "#c084fc" } as const;
+const ASKING_COLORS = { border: LOOP_PURPLE, fill: "#2a0f3a", text: "#c084fc" } as const;
 
 function getEdgeColor(sourceStatus: string, targetStatus: string): { stroke: string; animated: boolean; dashed: boolean } {
   if (sourceStatus === "complete" && targetStatus === "running") {

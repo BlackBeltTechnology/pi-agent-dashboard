@@ -60,8 +60,8 @@ const isAskId = (v: unknown): v is string => typeof v === "string" && ASK_ID.tes
  *  per-process map (≤ 1000 entries, 30 s expiry, oldest dropped) bounds model
  *  turns on the WS path, which has no route rate limit. See change:
  *  adopt-flow-parent-mailbox (D5; security-hardening). */
-export const ASK_THROTTLE_MS = 30_000;
-export const ASK_THROTTLE_MAX = 1000;
+const ASK_THROTTLE_MS = 30_000;
+const ASK_THROTTLE_MAX = 1000;
 const askThrottle = new Map<string, number>();
 
 /** Current throttle-map size (tests / diagnostics). */

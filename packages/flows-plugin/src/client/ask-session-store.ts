@@ -18,9 +18,9 @@ import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { openQuestions } from "../flow-questions.js";
 import type { FlowState } from "../types.js";
 
-export const ASK_NO_CONFIRMATION_MS = 5_000;
-export const ASK_RETRY_MS = 30_000;
-export const ASK_REQUEST_TTL_MS = 60_000;
+const ASK_NO_CONFIRMATION_MS = 5_000;
+const ASK_RETRY_MS = 30_000;
+const ASK_REQUEST_TTL_MS = 60_000;
 
 type Phase = "pending" | "unconfirmed" | "retry";
 
@@ -98,7 +98,7 @@ export function getAskSnapshot(sessionId: string): AskSnapshot {
   return sessions.get(sessionId)?.snapshot ?? EMPTY;
 }
 
-export function subscribeAsk(sessionId: string, fn: () => void): () => void {
+function subscribeAsk(sessionId: string, fn: () => void): () => void {
   let set = listeners.get(sessionId);
   if (!set) {
     set = new Set();
@@ -111,7 +111,7 @@ export function subscribeAsk(sessionId: string, fn: () => void): () => void {
 }
 
 /** Button / note state of one question. */
-export function askView(snap: AskSnapshot, questionId: string): AskView {
+function askView(snap: AskSnapshot, questionId: string): AskView {
   if (snap.sent.has(questionId)) return { note: "sent", disabled: true, sent: true };
   const p = snap.phase.get(questionId);
   if (p === "pending") return { note: "unread", disabled: true, sent: false };
@@ -164,7 +164,7 @@ export function handleAskResult(sessionId: string, data: Record<string, unknown>
 }
 
 /** Keep only the still-open questions; none open → drop the session. */
-export function pruneAsk(sessionId: string, openIds: ReadonlySet<string>): void {
+function pruneAsk(sessionId: string, openIds: ReadonlySet<string>): void {
   const s = sessions.get(sessionId);
   if (!s) return;
   if (openIds.size === 0) {

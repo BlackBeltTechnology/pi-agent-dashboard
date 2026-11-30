@@ -110,20 +110,29 @@ export interface WaitingState {
  * card waits → `waiting`; else `mixed`. Only a running run can wait.
  */
 export function waitingState(state: FlowState | null | undefined): WaitingState | null {
-  if (!state || state.status !== "running") return null;
+  if (state?.status !== "running") return null;
   const open = openQuestions(state);
   if (open.length === 0) return null;
-  const unit = (stepId: string | undefined, index?: number) => (index === undefined ? `${stepId}` : `${stepId}[${index}]`);
-  const waiting = new Set(open.map((q) => unit(q.stepId, q.item?.index)));
-  let busy = 0;
+  const waiting = new Set(open.map((q) => cardKey(q.stepId, q.item?.index)));
+  const busy = runningCardKeys(state).filter((k) => !waiting.has(k)).length;
+  return { kind: busy === 0 ? "waiting" : "mixed", n: waiting.size };
+}
+
+/** Card key: `<stepId>` or the fan-out item `<stepId>[<i>]`. */
+const cardKey = (stepId: string | undefined, index?: number): string =>
+  index === undefined ? `${stepId}` : `${stepId}[${index}]`;
+
+/** Keys of every running card (a group parent counts through its items). */
+function runningCardKeys(state: FlowState): string[] {
+  const keys: string[] = [];
   for (const a of state.agents.values()) {
     const stepId = a.stepId || a.agentName;
     const items = state.groups?.[stepId];
     if (items && items.length > 0) {
-      for (const i of items) if (i && i.status === "running" && !waiting.has(unit(stepId, i.itemIndex))) busy++;
-    } else if (a.status === "running" && !waiting.has(unit(stepId))) {
-      busy++;
+      for (const i of items) if (i?.status === "running") keys.push(cardKey(stepId, i.itemIndex));
+    } else if (a.status === "running") {
+      keys.push(cardKey(stepId));
     }
   }
-  return { kind: busy === 0 ? "waiting" : "mixed", n: waiting.size };
+  return keys;
 }

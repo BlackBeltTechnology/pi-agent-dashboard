@@ -16,7 +16,7 @@
 import { useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { mdiCheck, mdiChevronDown, mdiChevronRight, mdiChevronUp, mdiHelpCircleOutline, mdiSend } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import React, { createContext, type ReactNode, useContext, useState } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 import { formatRemaining, optionsSummary } from "../flow-questions.js";
 import type { FlowQuestionContext, FlowQuestionState } from "../types.js";
 import { type AskView, useAskSession } from "./ask-session-store.js";
@@ -198,19 +198,64 @@ export function AskSessionButton({
   );
 }
 
+type Translate = ReturnType<typeof useT>;
+
+/** Footer note of one question. */
+function noteText(view: AskView | null, t: Translate): string {
+  if (view?.note === "sent") return t("askNoteSent", undefined, "sent");
+  if (view?.note === "no-confirmation") return t("askNoteNoConfirmation", undefined, "no confirmation");
+  return t("askNoteUnread", undefined, "unread");
+}
+
+/** Expanded body: full text, numbered options, the Context section. */
+function FullQuestion({ q }: { q: FlowQuestionState }) {
+  const t = useT();
+  const options = q.options ?? [];
+  return (
+    <div data-testid="flow-question-full" className="max-h-32 overflow-auto flex flex-col gap-1">
+      <div className="whitespace-pre-wrap break-words text-[var(--text-primary)]">{q.question}</div>
+      {options.length > 0 ? (
+        <ol className="list-decimal pl-4">
+          {options.map((o, i) => (
+            <li key={`${i}:${o}`} className="break-words">
+              {o}
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <div className="text-[var(--text-tertiary)]">{t("freeAnswer", undefined, "free answer")}</div>
+      )}
+      {q.context && <ContextSection ctx={q.context} />}
+    </div>
+  );
+}
+
+/** Collapsed body: two-line clamp + options summary. */
+function ClampedQuestion({ q }: { q: FlowQuestionState }) {
+  const t = useT();
+  const options = q.options ?? [];
+  return (
+    <>
+      <div data-testid="flow-question-text" className="line-clamp-2 break-words text-[var(--text-primary)]" title={q.question}>
+        {q.question}
+      </div>
+      <div
+        data-testid="flow-question-options"
+        className={`truncate text-[var(--text-tertiary)] ${options.length > 0 ? "font-mono" : ""}`}
+        title={options.length > 0 ? options.join("\n") : undefined}
+      >
+        {optionsSummary(options, t)}
+      </div>
+    </>
+  );
+}
+
 export function FlowQuestionBlock({ q, now }: { q: FlowQuestionState; now: number }) {
   const t = useT();
   const api = useAskSessionApi();
   const [expanded, setExpanded] = useState(false);
   const view = api ? api.view(q.id) : null;
-  const note =
-    view?.note === "sent"
-      ? t("askNoteSent", undefined, "sent")
-      : view?.note === "no-confirmation"
-        ? t("askNoteNoConfirmation", undefined, "no confirmation")
-        : t("askNoteUnread", undefined, "unread");
   const remaining = typeof q.expiresAt === "number" ? formatRemaining(q.expiresAt, now, t) : null;
-  const options = q.options ?? [];
   return (
     <div
       data-testid="flow-card-question"
@@ -239,40 +284,11 @@ export function FlowQuestionBlock({ q, now }: { q: FlowQuestionState; now: numbe
         <Icon path={expanded ? mdiChevronUp : mdiChevronDown} size={0.6} className="text-[var(--text-tertiary)]" />
       </button>
       <div className="px-2.5 py-1.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">
-        {expanded ? (
-          <div data-testid="flow-question-full" className="max-h-32 overflow-auto flex flex-col gap-1">
-            <div className="whitespace-pre-wrap break-words text-[var(--text-primary)]">{q.question}</div>
-            {options.length > 0 ? (
-              <ol className="list-decimal pl-4">
-                {options.map((o, i) => (
-                  <li key={`${i}:${o}`} className="break-words">
-                    {o}
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <div className="text-[var(--text-tertiary)]">{t("freeAnswer", undefined, "free answer")}</div>
-            )}
-            {q.context && <ContextSection ctx={q.context} />}
-          </div>
-        ) : (
-          <>
-            <div data-testid="flow-question-text" className="line-clamp-2 break-words text-[var(--text-primary)]" title={q.question}>
-              {q.question}
-            </div>
-            <div
-              data-testid="flow-question-options"
-              className={`truncate text-[var(--text-tertiary)] ${options.length > 0 ? "font-mono" : ""}`}
-              title={options.length > 0 ? options.join("\n") : undefined}
-            >
-              {optionsSummary(options, t)}
-            </div>
-          </>
-        )}
+        {expanded ? <FullQuestion q={q} /> : <ClampedQuestion q={q} />}
       </div>
       <div className="flex items-center gap-2 px-2 py-1 border-t border-[var(--border-primary)]">
         <span data-testid="flow-question-note" className="flex-1 min-w-0 truncate text-[11px] text-[var(--text-tertiary)]">
-          {note}
+          {noteText(view, t)}
         </span>
         <AskSessionButton view={view} onAsk={() => api?.ask([q.id])} testId="flow-question-ask" />
       </div>

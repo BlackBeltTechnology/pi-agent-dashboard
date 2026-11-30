@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from "react";
 
-export const MINUTE_CLOCK_MS = 30_000;
+const MINUTE_CLOCK_MS = 30_000;
 
 export function useMinuteClock(active: boolean): number {
   const [now, setNow] = useState(() => Date.now());
