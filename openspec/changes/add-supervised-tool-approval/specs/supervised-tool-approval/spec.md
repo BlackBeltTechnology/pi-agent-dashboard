@@ -224,6 +224,41 @@ application-wide modal.
 - **THEN** that session's card SHALL show the "Needs you" label
 - **AND** the label SHALL clear once the approval resolves, is cancelled, or times out
 
+### Requirement: Dialog blocked kind is forwarded with two trust layers
+The bridge SHALL forward a dialog's pi `blockedKind` (`permission`, `question` or `auth`)
+to the dashboard as prompt metadata and SHALL drop any other value. The terminal
+presentation of a prompt SHALL receive its effective kind: `permission` for a trusted gate
+kind (`agent-path-gate`, `agent-path-gate-confirm`, `supervised-tool-approval`) regardless
+of any claim, else the valid claimed kind, else `permission` for `confirm` and `question`
+for other types. A session with a pending prompt whose effective kind is `permission` or
+`auth` SHALL count as needing the operator ("Needs you" label, lane, urgency). A claimed
+kind SHALL NOT render the approval or file-access card, SHALL NOT raise their toasts, and
+SHALL NOT set the trusted approval predicate. A pending `auth` prompt SHALL show a
+"Sign-in needed" label linking to the fixed provider-login settings route.
+
+#### Scenario: Extension claims permission
+- **GIVEN** an extension calls `ctx.ui.select` with `blockedKind: "permission"`
+- **WHEN** the prompt is pending
+- **THEN** the session card SHALL show "Needs you"
+- **AND** the prompt SHALL render as a plain select, not the approval card
+- **AND** no approval or file-access toast SHALL be raised
+
+#### Scenario: Trusted gate cannot be downgraded
+- **GIVEN** a `supervised-tool-approval` prompt whose metadata also claims `question`
+- **WHEN** the TUI adapter presents it
+- **THEN** the terminal dialog SHALL receive `blockedKind: "permission"`
+
+#### Scenario: Invalid claim is dropped
+- **GIVEN** an extension passes `blockedKind: "admin"`
+- **WHEN** the bridge builds the prompt metadata
+- **THEN** the metadata SHALL carry no `blockedKind`
+- **AND** the effective kind SHALL fall back to the prompt type's default
+
+#### Scenario: Auth prompt links to provider login
+- **GIVEN** a pending prompt with effective kind `auth`
+- **WHEN** the operator views the session list
+- **THEN** the card SHALL show "Sign-in needed" linking to `/settings/providers`
+
 ### Requirement: Supervised approvals are not answerable from chat or the question API
 The chat gateway SHALL NOT render a supervised approval prompt, nor a path-gate prompt
 enriched with supervised content, in a chat channel, whether the session was spawned or
