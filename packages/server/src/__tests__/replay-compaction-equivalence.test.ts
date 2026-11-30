@@ -13,7 +13,6 @@ import { describe, expect, it } from "vitest";
 import { createInitialState, reduceEvent, type SessionState } from "../../../client/src/lib/chat/event-reducer.js";
 import type { StoredEvent } from "../persistence/memory-event-store.js";
 import { compactEventsForReplay } from "../session/replay-compaction.js";
-import { subagentsOf } from "./setup/subagents-reducer-slice.js";
 import {
   plainMessageWindow,
   streamingTailWindow,
@@ -21,6 +20,7 @@ import {
   textToolTextWindow,
   thinkingMessageWindow,
 } from "./fixtures/replay-streams.js";
+import { subagentsOf } from "./setup/subagents-reducer-slice.js";
 
 function reduceAll(stored: StoredEvent[]): SessionState {
   return stored.reduce((s, e) => reduceEvent(s, e.event), createInitialState());
