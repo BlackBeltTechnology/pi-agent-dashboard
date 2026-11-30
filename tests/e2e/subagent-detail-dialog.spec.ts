@@ -1,27 +1,22 @@
 import { expect, test } from "./fixtures.js";
 import { sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
 
-// change: fix-subagent-live-detail-reliability (D4) — the subagent detail
-// popout opens the shell `ui:dialog` primitive (parity with flow-agent-detail),
-// NOT a `window.open(..., "_blank")` browser tab that breaks on Electron/PWA/
-// mobile.
+// change: background-subagent-ux (D7) — Open on a finished foreground Agent card
+// navigates to the full-screen page `/session/<sid>/subagent/<agentId>`. It no
+// longer opens the shell `ui:dialog` (nor a `window.open` tab); Back returns to
+// the chat. (Supersedes fix-subagent-live-detail-reliability D4's dialog.)
 //
 // Reuses the `subagent-spawn` faux scenario (qa/fixtures/faux-scenarios.ts):
 // the parent emits an `Agent` tool call whose prompt embeds `[[faux:plain-text]]`,
 // so pi spawns a REAL subagent and the subagents-plugin renders it through
 // AgentToolRenderer (its card sits inside a tool-burst-group).
 //
-// Harness note: the faux subagent does not reliably resolve a `toolDetails.agentId`
-// (it terminates before emitting a full AgentDetails), so the Popout affordance
-// may stay DISABLED here. The POSITIVE dialog-open path (agentId present →
-// dialog opens) is exercised deterministically in the AgentToolRenderer unit
-// tests, where agentId is controllable. What THIS e2e proves through the real
-// prompt → faux → bridge → /ws → renderer round-trip is the core D4 regression
-// guard: activating the popout affordance NEVER opens a new browser tab/window
-// (the retired `window.open` path), and — when agentId is present — opens a
-// `ui:dialog` dismissable with Esc. Needs PI_E2E_SEED=1.
-test.describe("subagent detail dialog (D4)", () => {
-  test("popout never opens a new browser tab; opens a ui:dialog when agentId resolves", async ({ page, context }) => {
+// Harness note: the faux subagent does not reliably resolve a `toolDetails.agentId`,
+// so the Open affordance may stay DISABLED here; the positive navigation path is
+// exercised deterministically in the AgentToolRenderer unit tests. Either way
+// no dialog and no new browser tab may ever appear. Needs PI_E2E_SEED=1.
+test.describe("subagent detail page (D7)", () => {
+  test("Open navigates to the subagent page (no dialog, no tab); Back shows the chat", async ({ page, context }) => {
     test.fixme(true, "https://github.com/BlackBeltTechnology/pi-agent-dashboard/issues/683"); // quarantine: see issue #683
     const card = await spawnFreshGitSession(page);
     await card.click();
@@ -42,16 +37,16 @@ test.describe("subagent detail dialog (D4)", () => {
 
     // The Agent card sits inside a collapsed tool-burst-group; expand every
     // "Explore: faux subagent probe" toggle (group header + member row) until
-    // the AgentToolRenderer CardControls (Details + Popout pills) surface.
-    const popout = page.getByRole("button", { name: "Popout" }).first();
+    // the AgentToolRenderer CardControls (Details + Open pills) surface.
+    const open = page.getByRole("button", { name: "Open", exact: true }).first();
     const toggles = page.getByRole("button", { name: /Explore: faux subagent probe/i });
     for (let i = 0; i < (await toggles.count()); i++) {
-      // Break on VISIBILITY, not DOM presence: the Popout button may exist in a
+      // Break on VISIBILITY, not DOM presence: the Open button may exist in a
       // collapsed tool-burst-group but stay hidden until the group is expanded.
-      if (await popout.isVisible().catch(() => false)) break;
+      if (await open.isVisible().catch(() => false)) break;
       await toggles.nth(i).click();
     }
-    await expect(popout).toBeVisible({ timeout: 30_000 });
+    await expect(open).toBeVisible({ timeout: 30_000 });
 
     // No dialog before activation.
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -66,19 +61,24 @@ test.describe("subagent detail dialog (D4)", () => {
     const popupPromise = page.waitForEvent("popup", { timeout: 3_000 }).catch(() => null);
     const pagesBefore = context.pages().length;
 
-    if (await popout.isEnabled()) {
-      // agentId resolved → popout opens the ui:dialog.
-      await popout.click();
-      await expect(page.getByRole("dialog")).toBeVisible({ timeout: 10_000 });
-      await page.keyboard.press("Escape");
+    const chatUrl = page.url();
+    if (await open.isEnabled()) {
+      // agentId resolved → Open navigates to the full-screen page.
+      await open.click();
+      await expect(page).toHaveURL(/\/session\/[^/]+\/subagent\/[^/]+$/, { timeout: 10_000 });
       await expect(page.getByRole("dialog")).toHaveCount(0);
+      // Back returns to the chat with the Agent card visible again.
+      await page.goBack();
+      await expect(page).toHaveURL(chatUrl);
+      await expect(page.getByText(/faux subagent probe/i).first()).toBeVisible({ timeout: 10_000 });
     } else {
-      // agentId unresolved (faux harness) → disabled affordance opens nothing.
-      await popout.click({ force: true });
+      // agentId unresolved (faux harness) → disabled affordance navigates nowhere.
+      await open.click({ force: true });
       await expect(page.getByRole("dialog")).toHaveCount(0);
+      expect(page.url()).toBe(chatUrl);
     }
 
-    // Core D4 regression guard: NO new browser tab/window was ever opened.
+    // Regression guard: NO new browser tab/window was ever opened.
     expect(await popupPromise).toBeNull();
     expect(context.pages().length).toBe(pagesBefore);
   });

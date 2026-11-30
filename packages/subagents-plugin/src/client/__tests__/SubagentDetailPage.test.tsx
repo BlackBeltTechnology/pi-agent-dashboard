@@ -1,5 +1,5 @@
 /**
- * SubagentPopoutPage — loading / not-found / found tests.
+ * SubagentDetailPage — loading / not-found / found tests.
  *
  * See change: add-subagent-inspector.
  */
@@ -9,7 +9,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import type React from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { SessionStateLike } from "../SubagentDetailView.js";
-import { SubagentPopoutPage } from "../SubagentPopoutPage.js";
+import { SubagentDetailPage } from "../SubagentDetailPage.js";
 import type { SubagentState } from "../types.js";
 
 const MockMarkdown: React.FC<{ content: string }> = ({ content }) => <div data-testid="md">{content}</div>;
@@ -57,12 +57,12 @@ function renderWithPrimitives(ui: React.ReactElement) {
   return render(withUiPrimitiveProvider({ "ui:markdown-content": MockMarkdown }, ui));
 }
 
-describe("SubagentPopoutPage", () => {
+describe("SubagentDetailPage", () => {
   afterEach(() => cleanup());
 
   it("shows loading state before subscription resolves", () => {
     renderWithPrimitives(
-      <SubagentPopoutPage
+      <SubagentDetailPage
         sessionId="sess_42"
         agentId="abc123"
         session={undefined}
@@ -74,7 +74,7 @@ describe("SubagentPopoutPage", () => {
 
   it("shows 'parent session not found' when subscription resolves with no session", () => {
     renderWithPrimitives(
-      <SubagentPopoutPage
+      <SubagentDetailPage
         sessionId="sess_42"
         agentId="abc123"
         session={undefined}
@@ -86,7 +86,7 @@ describe("SubagentPopoutPage", () => {
 
   it("shows 'subagent not found' when parent session exists but agent does not", () => {
     renderWithPrimitives(
-      <SubagentPopoutPage
+      <SubagentDetailPage
         sessionId="sess_42"
         agentId="missing"
         session={emptySession()}
@@ -105,7 +105,7 @@ describe("SubagentPopoutPage", () => {
       entries: [{ kind: "text", text: "Looking up files", ts: 1 }],
     });
     renderWithPrimitives(
-      <SubagentPopoutPage
+      <SubagentDetailPage
         sessionId="sess_42"
         agentId="abc123"
         session={session}
@@ -121,7 +121,7 @@ describe("SubagentPopoutPage", () => {
   // Change: resolve-subagent-inspector-by-session-id — the deep-link ROUTE
   // (`/session/:sessionId/subagent/:agentId`) resolves a v7 runner session id
   // once the reducer dual-indexes the run. These prove that resolution at the
-  // exact route surface (SubagentPopoutPage), deterministically.
+  // exact route surface (SubagentDetailPage), deterministically.
 
   // F1: running run dual-indexed under A and S; open the route by S → live
   // timeline renders, not-found placeholder NOT shown.
@@ -134,7 +134,7 @@ describe("SubagentPopoutPage", () => {
       entries: [{ kind: "text", text: "Looking up files", ts: 1 }],
     });
     renderWithPrimitives(
-      <SubagentPopoutPage
+      <SubagentDetailPage
         sessionId="sess_42"
         agentId="runner-S"
         session={session}
@@ -156,7 +156,7 @@ describe("SubagentPopoutPage", () => {
       entries: [{ kind: "text", text: "Rehydrated timeline entry", ts: 1 }],
     });
     renderWithPrimitives(
-      <SubagentPopoutPage
+      <SubagentDetailPage
         sessionId="sess_42"
         agentId="runner-S"
         session={session}
@@ -169,11 +169,11 @@ describe("SubagentPopoutPage", () => {
   });
 
   // F3: an id in neither the A nor S slot → the ACTUAL route placeholder string
-  // (SubagentPopoutPage's "cleared" variant, NOT the inline view's string).
+  // (SubagentDetailPage's "cleared" variant, NOT the inline view's string).
   it("F3: an unknown id (neither agentId nor agentSessionId) shows the route placeholder", () => {
     const session = dualIndexedSession("agent-A", "runner-S", { status: "running" });
     renderWithPrimitives(
-      <SubagentPopoutPage
+      <SubagentDetailPage
         sessionId="sess_42"
         agentId="totally-unknown-id"
         session={session}
@@ -194,7 +194,7 @@ describe("SubagentPopoutPage", () => {
       result: "LGTM",
     });
     renderWithPrimitives(
-      <SubagentPopoutPage
+      <SubagentDetailPage
         sessionId="sess_42"
         agentId="abc123"
         session={session}

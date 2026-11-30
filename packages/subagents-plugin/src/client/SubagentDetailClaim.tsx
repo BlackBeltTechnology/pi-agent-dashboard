@@ -1,5 +1,5 @@
 /**
- * SubagentPopoutClaim — slot-claim wrapper for the `shell-overlay-route`
+ * SubagentDetailClaim — slot-claim wrapper for the `shell-overlay-route`
  * registration `/session/:sessionId/subagent/:agentId`.
  *
  * Self-derived from the slot props:
@@ -8,7 +8,7 @@
  *     consumer via `useShellSession(params.sessionId)`).
  *   - Cold-open subscribes to the parent session via `usePluginSend`.
  *   - Reads subagent state via the plugin's own `useSessionSubagents` hook (over `useSessionPluginState`).
- *   - Renders the existing `SubagentPopoutPage` body.
+ *   - Renders the existing `SubagentDetailPage` body.
  *
  * Replaces the shell-side direct import + `useRoute` dispatch that
  * previously lived in `packages/client/src/App.tsx`.
@@ -22,16 +22,16 @@ import {
 } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { useSessionSubagents } from "./pluginState.js";
-import { SubagentPopoutPage } from "./SubagentPopoutPage.js";
+import { SubagentDetailPage } from "./SubagentDetailPage.js";
 import type { SessionStateLike } from "./SubagentDetailView.js";
 
-export interface SubagentPopoutClaimProps {
+export interface SubagentDetailClaimProps {
   params: Record<string, string>;
   session?: DashboardSession;
   onBack: () => void;
 }
 
-export function SubagentPopoutClaim({ params, session, onBack }: SubagentPopoutClaimProps) {
+export function SubagentDetailClaim({ params, session, onBack }: SubagentDetailClaimProps) {
   const sessionId = params.sessionId ?? "";
   const agentId = params.agentId ?? "";
   const send = usePluginSend();
@@ -41,7 +41,7 @@ export function SubagentPopoutClaim({ params, session, onBack }: SubagentPopoutC
   // Cold-open subscribe exactly once for this claim instance, AFTER the
   // WebSocket is open. Sending before `connected` is silently dropped by
   // the shell's send primitive (only fires when readyState === OPEN).
-  // See change: fix-flows-plugin-polish (popout cold-open subscribe).
+  // See change: fix-flows-plugin-polish (page cold-open subscribe).
   const subscribedRef = useRef(false);
   useEffect(() => {
     if (!sessionId || subscribedRef.current) return;
@@ -71,7 +71,7 @@ export function SubagentPopoutClaim({ params, session, onBack }: SubagentPopoutC
       : undefined;
 
   return (
-    <SubagentPopoutPage
+    <SubagentDetailPage
       sessionId={sessionId}
       agentId={agentId}
       session={sessionLike}
