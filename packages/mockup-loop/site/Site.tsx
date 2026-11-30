@@ -243,6 +243,8 @@ function paneNode(f: Frame | undefined, side: string | undefined, step: string |
 }
 /** `?pane=<id>/<frame>/<side>[/step-<k>]` renders one pane only, in its own document. */
 const PANE = new URLSearchParams(location.search).get("pane");
+// Highlights state before the pane's first render: rings never draw (or clamp) a line that is off.
+if (PANE) applyRings(storedRings());
 function PaneOnly({ spec }: { spec: string }): ReactElement {
   const [id, n, side, step] = spec.split("/");
   const idx = /^[1-9]\d*$/.test(n ?? "") ? Number(n) - 1 : -1;

@@ -51,8 +51,11 @@ test("ring never moves layout: boxes and scroll sizes equal with Highlights on /
 });
 
 test("ring line paints on top on all four sides (F2)", async ({ page }) => {
-  await page.goto(url(RING_LAB_MOCK)); await ready(page);
-  const f = await paneFrame(page, LAB1);
+  // the pane document itself in a 375-wide viewport tall enough for every ring (an embedded
+  // iframe grows to its content asynchronously; points below its current height hit nothing)
+  await page.setViewportSize({ width: 375, height: 1000 });
+  await page.goto(`${readMarker().url}/?pane=${encodeURIComponent(LAB1)}`);
+  const f = page.mainFrame();
   await expect(f.locator(".mk-ring-line")).toHaveCount(3);
   const misses = await f.evaluate(() => {
     const l = document.querySelector("[data-testid=s2]")!; l.scrollTop = l.scrollHeight;
@@ -198,8 +201,11 @@ test("Highlights off hides lines, badges and tips everywhere; persisted (F7)", a
   await page.reload(); await ready(page);
   await expect(highlights(page)).not.toBeChecked();
   const f = await paneFrame(page, LAB1);
+  await expect(f.locator(".mk-ring-line")).toHaveCount(3); // rendered (hidden), not just loaded
   const shown = await f.evaluate(() => [...document.querySelectorAll(".mk-ring-line, .mk-ring-n")].filter((e) => getComputedStyle(e).display !== "none" && getComputedStyle(e).visibility !== "hidden").length);
   expect(shown).toBe(0);
+  // a pane loaded with Highlights off never clamped a line: no ring-line work before first paint
+  expect(await f.evaluate(() => [...document.querySelectorAll<HTMLElement>(".mk-ring-line")].map((l) => l.style.inset))).toEqual(["", "", ""]);
   expect(await f.evaluate(() => getComputedStyle(document.querySelector(".mk-ring")!).cursor)).not.toBe("help");
   await f.locator("[data-testid=s1]").hover();
   await expect(f.locator(".mk-tip")).toHaveCount(0);
