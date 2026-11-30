@@ -90,11 +90,11 @@
     "packages/subagents-plugin/src/client/AgentToolRenderer.tsx::muted-text": 5,
     "packages/subagents-plugin/src/client/AgentToolRenderer.tsx::palette": 12,
     "packages/subagents-plugin/src/client/AgentToolRenderer.tsx::small-text": 3,
+    "packages/subagents-plugin/src/client/BackgroundAgentRow.tsx::muted-text": 1,
+    "packages/subagents-plugin/src/client/SubagentDetailPage.tsx::muted-text": 3,
+    "packages/subagents-plugin/src/client/SubagentDetailPage.tsx::small-text": 1,
     "packages/subagents-plugin/src/client/SubagentDetailView.tsx::muted-text": 3,
     "packages/subagents-plugin/src/client/SubagentDetailView.tsx::palette": 1,
-    "packages/subagents-plugin/src/client/SubagentDetailView.tsx::small-text": 1,
-    "packages/subagents-plugin/src/client/SubagentDockGroup.tsx::muted-text": 1,
-    "packages/subagents-plugin/src/client/SubagentPopoutPage.tsx::muted-text": 3,
-    "packages/subagents-plugin/src/client/SubagentPopoutPage.tsx::small-text": 1
+    "packages/subagents-plugin/src/client/SubagentDetailView.tsx::small-text": 1
   }
 }

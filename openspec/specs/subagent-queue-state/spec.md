@@ -7,7 +7,7 @@ Defines how the dashboard presents a subagent that is waiting for a concurrency 
 
 ### Requirement: Queued subagent card is visually distinct from a running one
 
-A card whose details status is `queued` SHALL NOT show the running spinner, the running border colour or a run timer. It SHALL show a static waiting icon, neutral severity tokens and the wait time. With `queuePosition` present it SHALL read `#<queuePosition> in queue`, and otherwise `Queued`. An `activeSlots/maxConcurrent` reading SHALL appear only when both are present and `maxConcurrent > 0`. The popout SHALL be disabled while queued.
+A card whose details status is `queued` SHALL NOT show the running spinner, the running border colour or a run timer. It SHALL show a static waiting icon, neutral severity tokens and the wait time. With `queuePosition` present it SHALL read `#<queuePosition> in queue`, and otherwise `Queued`. An `activeSlots/maxConcurrent` reading SHALL appear only when both are present and `maxConcurrent > 0`. Open (the subagent detail page) SHALL be disabled while queued.
 
 #### Scenario: Queued with producer queue info
 - **WHEN** the card receives `status: "queued"`, `queuePosition: 2`, `activeSlots: 4`, `maxConcurrent: 4`

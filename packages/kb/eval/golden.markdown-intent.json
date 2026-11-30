@@ -442,7 +442,7 @@
       "expect": "specs/split-editor-workspace/spec.md"
     },
     {
-      "q": "AgentToolRenderer SubagentDetailView SubagentPopoutPage",
+      "q": "AgentToolRenderer SubagentDetailView SubagentDetailPage",
       "expect": "subagents-plugin/src/client/AGENTS.md"
     },
     {

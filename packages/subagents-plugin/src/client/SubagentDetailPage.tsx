@@ -1,7 +1,7 @@
 /**
- * SubagentPopoutPage — fullscreen route content for /session/:sid/subagent/:aid.
+ * SubagentDetailPage — fullscreen route content for /session/:sid/subagent/:aid.
  *
- * Renders the SubagentDetailView in `popout` mode plus a chrome header.
+ * Renders the SubagentDetailView in `page` mode plus a chrome header.
  * Shows graceful empty states for:
  *   - subscription not yet resolved (loading)
  *   - parent session not found in client state
@@ -16,7 +16,7 @@ import { Icon } from "@mdi/react";
 import React, { useEffect } from "react";
 import { type SessionStateLike, SubagentDetailView } from "./SubagentDetailView.js";
 
-export interface SubagentPopoutPageProps {
+export interface SubagentDetailPageProps {
   sessionId: string;
   agentId: string;
   /** SessionState-like (just needs the subagents map) for the parent session, or undefined if not (yet) subscribed. */
@@ -30,7 +30,7 @@ export interface SubagentPopoutPageProps {
   forwardSessionId?: string;
 }
 
-export function SubagentPopoutPage({
+export function SubagentDetailPage({
   sessionId,
   agentId,
   session,
@@ -38,7 +38,7 @@ export function SubagentPopoutPage({
   parentLabel,
   onBack,
   forwardSessionId,
-}: SubagentPopoutPageProps) {
+}: SubagentDetailPageProps) {
   const t = useT();
   const sub = session?.subagents.get(agentId);
 
@@ -111,7 +111,7 @@ export function SubagentPopoutPage({
     );
   }
 
-  // Found: render the detail view in popout mode with a chrome header.
+  // Found: render the detail view in page mode with a chrome header.
   return (
     <div className="flex flex-col h-full overflow-hidden">
       <div className="px-3 py-2 border-b border-[var(--border-primary)] bg-[var(--bg-primary)] flex items-center gap-2 flex-shrink-0">
@@ -144,7 +144,7 @@ export function SubagentPopoutPage({
       {/* `min-h-0` is required so the body scrolls instead of overflowing.
           See change: fix-flows-plugin-polish (scrollbar fix). */}
       <div className="flex-1 min-h-0 overflow-hidden">
-        <SubagentDetailView session={session} agentId={agentId} mode="popout" sessionId={forwardSessionId ?? sessionId} />
+        <SubagentDetailView session={session} agentId={agentId} mode="page" sessionId={forwardSessionId ?? sessionId} />
       </div>
     </div>
   );
