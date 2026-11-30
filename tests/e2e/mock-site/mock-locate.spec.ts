@@ -274,6 +274,17 @@ test("phone Locate runs in a real 375px pane (E10)", async ({ page }) => {
   expect(await f.evaluate(() => innerWidth)).toBe(375);
 });
 
+test("phone Locate keeps its 375px layout in a column narrower than the pane (E10, CodeRabbit)", async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 900 }); // column 232px
+  await page.goto(url(LOCATE_MOCK)); await ready(page);
+  const spec = `${LOCATE_MOCK}/locate-phone/proposed`;
+  const f = await paneFrame(page, spec);
+  const fr = page.locator(`iframe[data-pane="${spec}"]`);
+  expect(await fr.evaluate((e) => e.clientWidth)).toBe(375);
+  expect(await f.evaluate(() => innerWidth)).toBe(375);
+  expect(await fr.evaluate((e) => e.getBoundingClientRect().width / (e as HTMLElement).offsetWidth)).toBeLessThan(1);
+});
+
 test("reduced motion: one paused pane per Locate step at page size, the last with the spotlight (F9)", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1268, height: 900 });

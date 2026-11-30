@@ -468,11 +468,11 @@ function LocateView({ m, k, reducedMotion }: { m: M; k: LocateKind; reducedMotio
               {walk.script.map((s, i) => (
                 <div key={i} className="mk-step" id={refId(`${side}/step-${i + 1}`)}>
                   <RefLink to={`${side}/step-${i + 1}`} className="mk-step-l"><b>L{letter(i)}</b> {s.say}</RefLink>
-                  <PaneFrame spec={`${side}/step-${i + 1}`} phone={phone} width={w} lazy scale={phone ? undefined : scale} />
+                  <PaneFrame spec={`${side}/step-${i + 1}`} phone={phone} width={w} lazy scale={scale} />
                 </div>
               ))}
             </div>
-          ) : <PaneFrame spec={side} phone={phone} width={w} scripted scale={phone ? undefined : scale} />}
+          ) : <PaneFrame spec={side} phone={phone} width={w} scripted scale={scale} />}
         </div>
       </div>
     </article>
