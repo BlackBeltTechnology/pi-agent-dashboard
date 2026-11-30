@@ -134,7 +134,7 @@ The upstream release SHALL implement every required item of this contract with a
 
 ### Requirement: Stable error codes and refusal reason
 
-Spawn failures SHALL reuse core's codes for cap and name in use and `invalid_args` for `invalid`, map `cwd_*` to `cwd_outside_scope`, `vetoed` to `spawn_vetoed` and `unsupported` to `subagents_extension_outdated`. The upstream refusal of a model-initiated `AgentControl` action on a managed child SHALL carry the reason `managed_child`.
+Spawn failures SHALL reuse core's codes for cap and name in use and `invalid_args` for `invalid`, map `cwd_*` to `cwd_outside_scope`, `vetoed` to `spawn_vetoed`, and `unsupported` and `internal_error` (an upstream handler exception after it claimed the request) to `subagents_extension_outdated`. The upstream refusal of a model-initiated `AgentControl` action on a managed child SHALL carry the reason `managed_child`.
 
 #### Scenario: Vetoed spawn
 - **WHEN** the reply is `ok:false` with reason `vetoed`

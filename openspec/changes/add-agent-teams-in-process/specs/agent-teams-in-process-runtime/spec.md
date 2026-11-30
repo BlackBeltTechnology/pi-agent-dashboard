@@ -138,7 +138,7 @@ The server SHALL mint a random per-member `proxyToken` at spawn, persist it, and
 
 ### Requirement: Child lifecycle mapping
 
-The lead bridge SHALL map subagents events to member state: spawn reply `queued` keeps `spawning` with `queuePosition`; `subagents:started` sets `busy`; `completed` or `failed` followed by `idle` in the same tick sets `idle` and reports `settleId`, `finalText|error` and `aborted`; a stopped run without `idle`, or `disposed`, sets `gone` (`stoppedBy: timeout` maps to `timeout`, others to `stopped`). The decision SHALL be made after the current tick.
+The lead bridge SHALL map subagents events to member state: spawn reply `queued` keeps `spawning` with `queuePosition`; `subagents:started` sets `busy`; `completed` or `failed` followed by `idle` in the same tick sets `idle` and reports `settleId`, `finalText|error` and `aborted`; a stopped run without `idle`, or `disposed`, sets `gone` (`stoppedBy: timeout` or `disposed.reason: timeout` maps to `timeout`, others to `stopped`). The decision SHALL be made after the current tick.
 
 #### Scenario: First run starts
 - **WHEN** `subagents:started` arrives for a `spawning` member

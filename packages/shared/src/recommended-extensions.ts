@@ -162,8 +162,8 @@ export const RECOMMENDED_EXTENSIONS: readonly RecommendedExtension[] = [
 		autowired: true,
 		// Companion dashboard plugin id. See change: add-subagent-inspector.
 		dashboardPlugin: "subagents",
-		// Version floor for agent-teams in-process mode: 0.9.0, published (the `subagents:capabilities`
-		// / `spawn` / `steer_request` / managed-children API, `apiVersion` 1). Not an install
+		// Version floor for agent-teams in-process mode: 0.9.0, published (the bus capability query,
+		// spawn / steer / interrupt requests and managed children, `apiVersion` 1). Not an install
 		// requirement: agent-teams does NOT list this package in its manifest `requires`
 		// (session mode stays warning-free) and gates at runtime on the capability handshake,
 		// reporting `mode_unavailable` until a release that answers it is installed.
