@@ -2,7 +2,7 @@
 
 ## Context
 
-See proposal.md (Why). The code facts below were checked against the working tree and producer `pi-dashboard-subagents` 0.8.1.
+See proposal.md (Why). The code facts below were checked against `develop` and producer `pi-dashboard-subagents` 0.8.1.
 
 - **Wait progress carries ids only.** The producer's blocking-wait update is `details: { progress: recs.map((r) => r.id), counts }`. The status for each id appears only in the text, one `progressLine` per record: `${id}: ${status} (${type} — ${description}) … run N turn N …` (producer `extensions/agent-control.ts:126-131`, `extensions/background-tools.ts:216-231`).
 - **The client learns `bg-` ids late.** `PluginSubagentState.backgroundId` is set only by question/answer frames (`packages/subagents-plugin/src/client/sessionEventReducer.ts:235`, `:249`) and by registry snapshots (`packages/subagents-plugin/src/client/toolRowFinalizer.ts` `applySnapshotIdentity`). Lifecycle frames carry no `bg-` id (producer `extensions/events.ts:328-342`). The Agent tool's early result has `details.id` but no `agentId`.
@@ -37,6 +37,16 @@ The background `subagents:created` handler schedules `publishRegistry("quiet")` 
 
 - *Why running as the default:* a blocking wait with no `ids` watches only live agents. With explicit `ids`, the record is resolved by D1 or by the text line. Running is the only state a progress id cannot be wrong about while the wait still blocks; in the rare case an agent finished between the throttled frames, the final wait result corrects it.
 - *Alternative considered:* a new "unknown" row state. Rejected: it adds a state to `BackgroundAgentRow` for a case D1 and the text already cover.
+
+### D2b. Reorder only on a state change
+
+`orderRows` ranked running rows by `lastFrameAt` (newest first; `AgentControlRenderer.tsx` `orderRows`). `lastFrameAt` advances on every lifecycle, entry and delta frame (`packages/subagents-plugin/src/client/sessionEventReducer.ts` `stamp`). With agents streaming in parallel, the newest frame alternates every few milliseconds, so the rows swapped on every render.
+
+- *Trigger:* the reorder trigger is a change of an agent's state group (asking, finished in this result, running, older finished). Within a group the sort keeps the producer's list order (`registry.list()` is creation order; with explicit `ids` the progress keeps the call's order). The sort is stable on the original index, so the same input gives the same order on every render.
+- *Alternatives considered:*
+  - Sort by start time. Rejected: queued agents start late, and progress results carry no start time for unresolved ids. The producer order already is spawn order.
+  - Debounce the newest-frame sort, e.g. reorder at most every few seconds. Rejected: rows still jump, only less often, and "most recently active" is not a stable signal for parallel work.
+- The `RUNNING_CAP` of 5 now shows the first 5 by spawn order. The set no longer churns as frames arrive.
 
 ### D3. No core change; the run-entry dump is deferred
 
