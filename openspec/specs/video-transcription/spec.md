@@ -10,7 +10,8 @@ The package SHALL expose a `pi-transcribe` bin and the `video-transcription` pi 
 The run SHALL log its progress. After discovery it SHALL log `Found <total> files: <n> to process, <m> already transcribed`. For each file it SHALL log `Processing: <file>`, then `  Audio already extracted: <mp3>` or `  Extracting audio...` for video sources, then `  Transcribing via <backend> API...` and `  Saved: <srt>` per backend, and `Done: <file>` when the file was newly transcribed.
 
 #### Scenario: Missing API key aborts the run
-- **WHEN** `pi-transcribe` runs with no `SONIOX_API_KEY` in the environment or in any `.env` file
+- **WHEN** the Soniox backend is selected (`TRANSCRIBE_BACKEND` is empty or names `soniox`)
+- **AND** `pi-transcribe` runs with no `SONIOX_API_KEY` in the environment or in any `.env` file
 - **THEN** the process prints `SONIOX_API_KEY is not set. ...` to stderr
 - **AND** exits with code 1 before it uploads anything
 
@@ -58,6 +59,12 @@ For each selected backend, the CLI SHALL write the transcript as UTF-8 to a sibl
 - **WHEN** `talk.m4a` and `talk.srt` both exist and the Soniox backend is selected
 - **THEN** `talk.m4a` is counted as already transcribed
 - **AND** nothing is uploaded for it
+
+#### Scenario: Sources sharing a stem share one output (known limitation)
+- **WHEN** `talk.mp4` and `talk.m4a` exist in one directory with no `talk.srt`, and the Soniox backend is selected
+- **THEN** both files are queued, because the skip check runs per file before any output is written
+- **AND** both target `talk.srt`; the file processed later either skips that backend (its sibling now exists) or, when both run concurrently, overwrites the earlier transcript
+- **AND** the CLI does not detect or report the stem collision
 
 #### Scenario: Nothing left to do
 - **WHEN** every discovered file is already transcribed
@@ -236,6 +243,13 @@ The CLI SHALL process pending files through a worker pool with at most `TRANSCRI
 
 ### Requirement: SRT naming contract with speaker identification
 The SRT suffixes that transcription produces SHALL match the names the speaker identification feature uses to find the source media. Speaker identification strips `.diarize.srt`, `.named.srt` or `.srt` from a transcript name to get its media stem. It then looks for sibling media in the fixed order `.mkv`, `.mp4`, `.mov`, `.m4a`, `.mp3`, which is the same set that discovery transcribes.
+
+The contract covers only the default suffixes. A `TRANSCRIBE_SRT_SUFFIX` override other than `.srt` or `.diarize.srt` is outside it: transcription still writes the file, but speaker identification cannot map it back to its media.
+
+#### Scenario: Custom suffix does not map back to its media (known limitation)
+- **WHEN** `TRANSCRIBE_SRT_SUFFIX=.custom.srt` produced `talk.custom.srt` from `talk.mp4`
+- **THEN** speaker identification strips only `.srt`, derives the stem `talk.custom`
+- **AND** finds no sibling media for it
 
 #### Scenario: AssemblyAI output maps back to its video
 - **WHEN** `talk.diarize.srt` was produced from `talk.mp4`, and `talk.m4a` also exists
