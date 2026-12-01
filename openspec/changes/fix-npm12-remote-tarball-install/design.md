@@ -31,7 +31,7 @@ packages/server/vendor/xlsx/
 
 - `office-preview.ts` and the two tests import `../../vendor/xlsx/xlsx.mjs` (relative). Server ships `src/` + `vendor/`
   (`files` gains `vendor/`); the loader runs TS in place, so no build step changes.
-- `import("xlsx")` fallback expression `.default ?? module` is kept (the .mjs has named exports only).
+- The import is the plain namespace `await import("../../vendor/xlsx/xlsx.mjs")`; `read` and `utils` are named exports (the old `.default ?? module` fallback is dropped).
 - Biome and knip ignore `vendor/` (precedent: `packages/browser-plugin/src/server/relay/vendor/`).
 - Removing the dep removes the only remote spec from the published graph; `pnpm-lock.yaml` is regenerated.
 

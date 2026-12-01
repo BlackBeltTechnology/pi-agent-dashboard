@@ -255,7 +255,7 @@ export function checkForbiddenPiPackages(manifests) {
  * Registry ranges/tags, `npm:` aliases and `workspace:`/`file:`/`link:`/`catalog:`
  * specs are fine.
  */
-const REMOTE_SPEC_RE = /^(?:https?:|git(?:\+[a-z]+)?:|github:|gitlab:|bitbucket:|gist:|(?!\.)[\w.-]+\/[\w.-]+(?:#.*)?$)/i;
+const REMOTE_SPEC_RE = /^(?:https?:|ssh:|git@|git(?:\+[a-z]+)?:|github:|gitlab:|bitbucket:|gist:|(?!\.)[\w.-]+\/[\w.-]+(?:#.*)?$)/i;
 
 /**
  * One failure string per remote-tarball / git dependency spec in a NON-private

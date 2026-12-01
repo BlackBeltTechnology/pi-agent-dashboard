@@ -178,7 +178,7 @@ function vendoredDigestErrors(files, readVendorFile) {
 /** One error per dependency field of the server manifest that still declares `xlsx`. */
 function serverXlsxDepErrors(serverPackageJsonText) {
   const pkg = JSON.parse(serverPackageJsonText);
-  return ["dependencies", "devDependencies", "optionalDependencies"]
+  return ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]
     .filter((k) => pkg?.[k]?.xlsx !== undefined)
     .map((k) => `xlsx: packages/server/package.json ${k}.xlsx must not exist — the vendored copy is the only source`);
 }

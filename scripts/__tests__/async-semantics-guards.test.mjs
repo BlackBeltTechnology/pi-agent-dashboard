@@ -63,7 +63,7 @@ beforeAll(() => {
   ownedFiles = git(["ls-files", ...OWNED])
     .split("\n")
     // Vendored third-party bundles (packages/server/vendor/xlsx) are not code this guard governs.
-    .filter((f) => f && SCANNED_EXTENSIONS.test(f) && !f.includes("/vendor/"));
+    .filter((f) => f && SCANNED_EXTENSIONS.test(f) && !f.startsWith("packages/server/vendor/"));
 });
 
 const ARTIFACT_TEST = "packages/server/src/__tests__/pi-resource-activation-timeout.test.ts";
