@@ -795,6 +795,7 @@ interface ToolRendererExtraProps {
   toolDetails?: Record<string, unknown>;
   images?: unknown[];
   context?: unknown;
+  startedAt?: number;
 }
 
 export function ToolRendererSlot({

@@ -102,10 +102,6 @@ export {
   getSessionData,
 } from "./session-data-store.js";
 export type {
-  ToolRowStatus,
-  ToolRowStopInput,
-} from "./slot-registry.js";
-export type {
   SessionEventReducerSlice,
   ToolRowFinalizer,
   ToolRowFinalizerOpts,
@@ -149,6 +145,12 @@ export {
   ComposerContextGroup,
   useHasAutomationActionEditor,
 } from "./slot-consumers.js";
+export type {
+  ToolRowStatus,
+  ToolRowStopInput,
+} from "./slot-registry.js";
+export { PILL_STATES, type PillState, type StatusGlyphEntry } from "./status-pill.js";
+export { StatusPillView, type StatusPillViewProps } from "./status-pill-view.js";
 export {
   UiPrimitiveProvider,
   type UiPrimitiveProviderProps,

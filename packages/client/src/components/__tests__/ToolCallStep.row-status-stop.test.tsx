@@ -7,9 +7,11 @@
  * See change: subagent-queue-visibility (design D2).
  * See change: drop-subagent-card-stop-button (design D3).
  */
+
+import { bumpSlotClaimsVersion } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { type ClaimEntry, createSlotRegistry, PluginContextProvider } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { mdiLoading } from "@mdi/js";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import type React from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { __resetClaimWarningsForTests, ToolCallStep } from "../chat/ToolCallStep.js";
@@ -215,4 +217,123 @@ describe("a claim-handled stop expands the row (#E3/#E4)", () => {
       expect(onAbort).toHaveBeenCalledTimes(1);
     });
   }
+});
+
+// ── expandWhenComplete (test-plan F1). See change: add-agent-control-renderer (design D3). ──
+
+describe("claim expandWhenComplete seeds and settles expansion (F1)", () => {
+  type Details = Record<string, unknown>;
+
+  function mountRow(claim: Partial<ClaimEntry>, p: { status: Status; details?: Details; images?: React.ComponentProps<typeof ToolCallStep>["images"]; toolCallId?: string }) {
+    const registry = createSlotRegistry();
+    registry.addClaim({ pluginId: "p", priority: 100, slot: "tool-renderer", toolName: "AgentControl", Component: () => <div data-testid="plugin-renderer" />, ...claim });
+    const tree = (q: { status: Status; details?: Details }) => (
+      <PluginContextProvider registry={registry}>
+        <ThemeProvider>
+          <ToolCallStep toolName="AgentControl" toolCallId={p.toolCallId ?? "tc-1"} status={q.status} images={p.images} toolDetails={q.details} context={{ sessionId: "s-1" } as ToolContext} />
+        </ThemeProvider>
+      </PluginContextProvider>
+    );
+    const view = render(tree({ status: p.status, details: p.details }));
+    return { view, rerenderWith: (q: { status: Status; details?: Details }) => view.rerender(tree(q)) };
+  }
+  const open = (c: HTMLElement) => c.querySelector('[data-testid="plugin-renderer"]') !== null;
+  const byFlag = (d: Details | undefined) => d?.open === true;
+
+  it("mounting a complete row: predicate true expands, false stays collapsed", () => {
+    const claim = { expandWhileRunning: true, expandWhenComplete: byFlag };
+    expect(open(mountRow(claim, { status: "complete", details: { open: true } }).view.container)).toBe(true);
+    cleanup();
+    expect(open(mountRow(claim, { status: "complete", details: { open: false } }).view.container)).toBe(false);
+  });
+
+  it("running → complete, untoggled, predicate false: the row collapses", () => {
+    const { view, rerenderWith } = mountRow({ expandWhileRunning: true, expandWhenComplete: byFlag }, { status: "running" });
+    expect(open(view.container)).toBe(true);
+    rerenderWith({ status: "complete", details: { open: false } });
+    expect(open(view.container)).toBe(false);
+  });
+
+  it("running → complete, untoggled, predicate true: the row stays expanded", () => {
+    const { view, rerenderWith } = mountRow({ expandWhileRunning: true, expandWhenComplete: byFlag }, { status: "running" });
+    rerenderWith({ status: "complete", details: { open: true } });
+    expect(open(view.container)).toBe(true);
+  });
+
+  it("a user toggle while running is kept across completion", () => {
+    const { view, rerenderWith } = mountRow({ expandWhileRunning: true, expandWhenComplete: byFlag }, { status: "running" });
+    fireEvent.click(view.container.querySelector("button")!); // user collapses
+    expect(open(view.container)).toBe(false);
+    rerenderWith({ status: "complete", details: { open: true } });
+    expect(open(view.container)).toBe(false);
+  });
+
+  it("a claim without the predicate (Agent) keeps its expansion on completion", () => {
+    const { view, rerenderWith } = mountRow({ expandWhileRunning: true }, { status: "running" });
+    rerenderWith({ status: "complete", details: { open: false } });
+    expect(open(view.container)).toBe(true);
+  });
+
+  it("an image row stays expanded even when the predicate is false", () => {
+    const images = [{ data: "AAAA", mimeType: "image/png" }];
+    const { view } = mountRow({ expandWhenComplete: byFlag }, { status: "complete", details: { open: false }, images });
+    expect(open(view.container)).toBe(true);
+  });
+
+  it("a healed row (predicate false) expands when the real end clears healedBy", () => {
+    const { view, rerenderWith } = mountRow({ expandWhenComplete: (d) => d?.healedBy === undefined && d?.open === true }, { status: "complete", details: { healedBy: "turn_settled" } });
+    expect(open(view.container)).toBe(false);
+    rerenderWith({ status: "complete", details: { open: true } });
+    expect(open(view.container)).toBe(true);
+  });
+
+  it("a throwing predicate collapses the row and warns exactly once naming plugin and tool", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const claim = {
+      expandWhenComplete: () => {
+        throw new Error("boom");
+      },
+    };
+    expect(open(mountRow(claim, { status: "complete", toolCallId: "a" }).view.container)).toBe(false);
+    cleanup();
+    expect(open(mountRow(claim, { status: "complete", toolCallId: "b" }).view.container)).toBe(false);
+    const calls = warn.mock.calls.filter((c) => String(c[0]).includes("expandWhenComplete"));
+    expect(calls).toHaveLength(1);
+    expect(String(calls[0][0])).toContain("p");
+    expect(String(calls[0][0])).toContain("AgentControl");
+  });
+
+  it("a non-boolean predicate result counts as false and warns exactly once naming plugin and tool (B1)", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const claim = { expandWhenComplete: (() => "yes") as never };
+    expect(open(mountRow(claim, { status: "complete", toolCallId: "a" }).view.container)).toBe(false);
+    cleanup();
+    expect(open(mountRow(claim, { status: "complete", toolCallId: "b" }).view.container)).toBe(false);
+    const calls = warn.mock.calls.filter((c) => String(c[0]).includes("expandWhenComplete"));
+    expect(calls).toHaveLength(1);
+    expect(String(calls[0][0])).toContain('"p"');
+    expect(String(calls[0][0])).toContain("AgentControl");
+  });
+
+  it("a claim registered after a complete row mounted applies once; a later user collapse sticks (late claim)", () => {
+    const registry = createSlotRegistry();
+    const tree = (
+      <PluginContextProvider registry={registry}>
+        <ThemeProvider>
+          <ToolCallStep toolName="AgentControl" toolCallId="tc-late" status="complete" toolDetails={{ open: true }} context={{ sessionId: "s-1" } as ToolContext} />
+        </ThemeProvider>
+      </PluginContextProvider>
+    );
+    const view = render(tree);
+    expect(open(view.container)).toBe(false);
+    act(() => {
+      registry.addClaim({ pluginId: "p", priority: 100, slot: "tool-renderer", toolName: "AgentControl", Component: () => <div data-testid="plugin-renderer" />, expandWhenComplete: byFlag });
+      bumpSlotClaimsVersion();
+    });
+    expect(open(view.container)).toBe(true);
+    fireEvent.click(view.container.querySelector("button")!);
+    expect(open(view.container)).toBe(false);
+    act(() => bumpSlotClaimsVersion());
+    expect(open(view.container)).toBe(false);
+  });
 });

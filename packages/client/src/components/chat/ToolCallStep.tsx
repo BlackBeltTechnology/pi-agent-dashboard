@@ -55,6 +55,25 @@ function claimResultPending(claim: ClaimEntry | null, toolName: string, toolDeta
   }
 }
 
+/**
+ * Evaluate a `tool-renderer` claim's optional `expandWhenComplete` predicate: true = a
+ * COMPLETE row opens expanded. Absent → false; a throw or non-boolean → false (one
+ * warning per plugin).
+ * See change: add-agent-control-renderer (design D3).
+ */
+function claimExpandWhenComplete(claim: ClaimEntry | null, toolName: string, toolDetails: Record<string, unknown> | undefined, session: unknown): boolean {
+  if (!claim?.expandWhenComplete) return false;
+  try {
+    const result: unknown = claim.expandWhenComplete(toolDetails, session);
+    if (result === true) return true;
+    if (result !== false) warnClaimOnce(claim, "expandWhenComplete", toolName, new TypeError(`expected a boolean, got ${typeof result}`));
+    return false;
+  } catch (err) {
+    warnClaimOnce(claim, "expandWhenComplete", toolName, err);
+    return false;
+  }
+}
+
 /** Row-status override a claim's `rowStatus` may return. */
 type ToolRowStatus = NonNullable<ReturnType<NonNullable<ClaimEntry["rowStatus"]>>>;
 
@@ -254,7 +273,13 @@ export function ToolCallStep({ toolName, toolCallId, args, status, result, image
   // result never arrived (the plugin owns both notions).
   const expandsWhileRunning = pluginClaim?.expandWhileRunning === true && status === "running";
   const resultNotReceived = claimResultPending(pluginClaim, toolName, toolDetails, context.session);
-  const [expanded, setExpanded] = useState(hasImages || expandsWhileRunning || (isAskUser && !isFailedAskUser) || toolName === "canvas");
+  // `expandWhenComplete` opens a COMPLETE row (mount seed, burst reopen, and each
+  // running→complete transition below) unless the user toggled it. See change: add-agent-control-renderer (D3).
+  const hasExpandWhenComplete = typeof pluginClaim?.expandWhenComplete === "function";
+  const opensWhenComplete = status === "complete" && claimExpandWhenComplete(pluginClaim, toolName, toolDetails, context.session);
+  const [expanded, setExpanded] = useState(hasImages || expandsWhileRunning || (isAskUser && !isFailedAskUser) || toolName === "canvas" || opensWhenComplete);
+  // Set only by the header click: the claim-stop expand is not a user toggle.
+  const userToggled = React.useRef(false);
   // Hook always called (rules of hooks); inactive when a burst controller is supplied.
   const ownStop = useToolStopState({ active: status === "running" && !stopController, onAbort, onForceKill });
   const stop = withClaimStop(stopController ?? ownStop, pluginClaim, toolName, { sessionId: context.sessionId, toolCallId, toolDetails }, () => setExpanded(true));
@@ -293,6 +318,30 @@ export function ToolCallStep({ toolName, toolCallId, args, status, result, image
       setExpanded(true);
     }
   }, [expandsWhileRunning]);
+  // Settle on completion: each running→complete transition, and a real end that clears a
+  // heal marker, sets `expanded` to `hasImages || predicate` while the user has not toggled.
+  // A claim registered late for an already-complete row applies once.
+  const healedBy = toolDetails?.healedBy;
+  const prevStatus = React.useRef(status);
+  const prevHealedBy = React.useRef(healedBy);
+  const appliedForClaim = React.useRef(hasExpandWhenComplete);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: transition detector keyed on status / healedBy / claim presence; the other values are read from the same render
+  React.useEffect(() => {
+    const wasRunning = prevStatus.current === "running";
+    const wasHealed = prevHealedBy.current !== undefined;
+    prevStatus.current = status;
+    prevHealedBy.current = healedBy;
+    if (!hasExpandWhenComplete || userToggled.current) return;
+    const lateClaim = !appliedForClaim.current;
+    appliedForClaim.current = true;
+    if (lateClaim) {
+      if (opensWhenComplete) setExpanded(true);
+      return;
+    }
+    if ((wasRunning && status === "complete") || (wasHealed && healedBy === undefined && status === "complete")) {
+      setExpanded(Boolean(hasImages) || opensWhenComplete);
+    }
+  }, [status, healedBy, hasExpandWhenComplete]);
   const autoExpandedForImages = React.useRef(false);
   React.useEffect(() => {
     if (hasImages && !autoExpandedForImages.current) {
@@ -306,7 +355,10 @@ export function ToolCallStep({ toolName, toolCallId, args, status, result, image
       <div className="flex items-center">
       <button
         type="button"
-        onClick={() => setExpanded(!expanded)}
+        onClick={() => {
+          userToggled.current = true;
+          setExpanded(!expanded);
+        }}
         title={getSummary(toolName, args)}
         className={`flex-1 min-w-0 flex items-center gap-1.5 text-xs text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] text-left ${isMobile ? "min-h-[44px] py-2" : ""}`}
       >
@@ -413,6 +465,7 @@ export function ToolCallStep({ toolName, toolCallId, args, status, result, image
                     images={images}
                     context={linkContext}
                     toolDetails={toolDetails}
+                    startedAt={startedAt}
                   />
                 </CurrentPluginLayer>
               </React.Suspense>

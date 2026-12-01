@@ -43,6 +43,7 @@ import { PI_MANAGED_SETTINGS_KEYS } from "@blackbelt-technology/pi-dashboard-sha
 import {
   checkPiSettingValue,
   getPiSettingDef,
+  migrateLegacyNotices,
   PI_SETTINGS_BLOCKS,
 } from "@blackbelt-technology/pi-dashboard-shared/pi-settings-schema.js";
 import type {
@@ -199,7 +200,12 @@ export async function applyPiSettingsPatch(
   const r = await withPiSettingsLock<null, ParseFail>(
     (state) => {
       if (state.parseError) return { fail: { error: "parse", parseError: state.parseError } };
-      const next = applyLeafPatch(state.settings, patch as PiSettingsPatch);
+      // A write that touches `notices` first materialises pi's legacy migration (pi
+      // does the same before it saves), so a reset of a legacy-derived row deletes a
+      // leaf that really exists. See change: update-pi-core-1-7-adopt-apis (design D2).
+      const touchesNotices = Object.hasOwn(patch as object, "notices");
+      const current = touchesNotices ? migrateLegacyNotices(state.settings) : state.settings;
+      const next = applyLeafPatch(current, patch as PiSettingsPatch);
       // A patch that changes nothing must not rewrite the file (formatting, mtime, watchers).
       if (sameJson(next, state.settings)) return { value: null };
       return { value: null, write: formatJson(next) };

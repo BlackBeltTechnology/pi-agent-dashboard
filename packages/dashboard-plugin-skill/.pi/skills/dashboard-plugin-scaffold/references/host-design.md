@@ -115,6 +115,11 @@ One implementation each, the same for core and plugins — import from
   `mdiLoading` for an in-progress state (it stops under `prefers-reduced-motion`).
   The `ui:status-pill` intent primitive renders this same pill. Contract row:
   *status pill*.
+- **Glyph status pill** — `StatusPillView({entry, label, status, testId?, pulse?})`
+  (host API 2.2.0). Table-driven: `entry: StatusGlyphEntry {glyph, pill: PillState}`;
+  `glyph` is `aria-hidden`, the `label` carries the meaning, `pill` picks the tone.
+  Renders `SettingsStatusPill icon={null}`. `PILL_STATES` = `running` / `success` /
+  `error` / `info` / `warn` / `muted`. Plugins own the table and the labels.
 - **Notice** — `SettingsNotice`. A short title saying what happened, an optional
   one-sentence why, then `remedies` (icon + sentence rows, links allowed; filter
   out remedy kinds you do not recognise), then `onRetry` (set `retrying` while it

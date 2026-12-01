@@ -777,7 +777,7 @@ A flow SHALL live at least 10 minutes from start; when the flow publishes a devi
 
 ### Requirement: OAuth implementation is resolved from the pi runtime dependency
 
-The server SHALL obtain the OAuth provider definitions from `@earendil-works/pi-coding-agent`'s public model-runtime surface, never by importing `@earendil-works/pi-ai` directly or reaching into either package's internal file layout. Test code that asserts parity between a dashboard constant or predicate and pi's internal behaviour (a drift test) MAY read pi's internal files; server runtime code SHALL NOT. `packages/server` SHALL declare `@earendil-works/pi-coding-agent` at `^<piCompatibility.minimum>` (`^1.6.0`; see pi-core-version-check), and every other place the repository pins that version (`piCompatibility.minimum`, `piCompatibility.recommended`, the workspace override, the docker image, and the release-dependency gate's own minimum) SHALL agree. On first use the server SHALL verify the runtime exposes provider definitions and that at least one carries an OAuth login; on failure it SHALL log the resolved package version, keep serving every other route, and report the failure in `GET /api/health` so the UI can explain why sign-in is unavailable.
+The server SHALL obtain the OAuth provider definitions from `@earendil-works/pi-coding-agent`'s public model-runtime surface, never by importing `@earendil-works/pi-ai` directly or reaching into either package's internal file layout. Test code that asserts parity between a dashboard constant or predicate and pi's internal behaviour (a drift test) MAY read pi's internal files; server runtime code SHALL NOT. `packages/server` SHALL declare `@earendil-works/pi-coding-agent` at `^<piCompatibility.minimum>` (`^1.7.0`; see pi-core-version-check), and every other place the repository pins that version (`piCompatibility.minimum`, `piCompatibility.recommended`, the workspace override, the docker image, and the release-dependency gate's own minimum) SHALL agree. On first use the server SHALL verify the runtime exposes provider definitions and that at least one carries an OAuth login; on failure it SHALL log the resolved package version, keep serving every other route, and report the failure in `GET /api/health` so the UI can explain why sign-in is unavailable.
 
 #### Scenario: Correct copy resolved
 - **WHEN** the workspace also contains an older hoisted `@earendil-works/pi-ai` without OAuth provider definitions
@@ -789,7 +789,7 @@ The server SHALL obtain the OAuth provider definitions from `@earendil-works/pi-
 
 #### Scenario: Version pins agree
 - **WHEN** the release-dependency gate runs
-- **THEN** all governed pins SHALL resolve `@earendil-works/pi-coding-agent` to the same version, equal to `piCompatibility.minimum` (`1.6.0`) and not below the gate's own minimum, and the gate SHALL pass
+- **THEN** all governed pins SHALL resolve `@earendil-works/pi-coding-agent` to the same version, equal to `piCompatibility.minimum` (`1.7.0`) and not below the gate's own minimum, and the gate SHALL pass
 
 #### Scenario: Drift test may read pi internals
 - **WHEN** a dashboard test asserts that the server's `RADIUS_MCP_URL` constant equals pi's internal value
@@ -953,6 +953,46 @@ The server SHALL expose the result at `GET /api/provider-auth/legacy-provider-id
 #### Scenario: The scan writes nothing on a corrupt file
 - **WHEN** `auth.json` contains unparseable bytes and `scanLegacyProviderIds()` runs
 - **THEN** the scan SHALL return without throwing, report nothing for `auth.json`, leave `auth.json` byte-identical, and create no file (the status route's existing quarantine behaviour is unchanged)
+
+### Requirement: Credential writes settle before server exit
+
+The server SHALL NOT complete an exit while a credential write through its `ModelRuntime` is in flight, for any exit it controls. A credential write is any modification the runtime has started and not yet written or failed, for example a rotated OAuth single-use refresh token. The exits it controls are: the idle auto-stop, `POST /api/shutdown`, `POST /api/restart` (both the Electron-respawn branch and the spawned-orchestrator branch), and SIGTERM / SIGINT.
+
+Before waiting, the server SHALL close an auth gate. Once the gate is closed, no new runtime auth work SHALL start: a `getAuth` or `streamSimple` call made through the server SHALL reject with `ServerStoppingError` (code `SERVER_STOPPING`) without reaching the runtime, except that a caller joining a resolution already in flight MAY receive its result (no new runtime work starts). The wait SHALL cover the dashboard's own `getAuth` calls already in flight and every modification the runtime reports pending, and SHALL repeat until a full pass finds neither, so a write that begins after a snapshot is still waited for.
+
+The wait SHALL be bounded by a budget (`CREDENTIAL_SETTLE_BUDGET_MS`, 2000 ms) that is smaller than every caller's kill budget (restart orchestrator SIGKILL 3 s, Electron shutdown poll 5 s, CLI 5 s). When the budget elapses the server SHALL exit anyway and write one log line carrying the count of unsettled operations and no credential, provider id or token.
+
+Concurrent exit paths (for example a restart route and the SIGTERM the restart orchestrator sends) SHALL share one settle; neither SHALL shorten the other's wait or exit before it completes. A server that has not created its `ModelRuntime` SHALL NOT create one to settle. Gate closure SHALL happen only at the point of no return of an exit path: a request that is refused or fails before it commits to exiting (for example a restart refused for an ephemeral server) SHALL leave the gate open. No wire protocol or HTTP response shape changes.
+
+#### Scenario: A refresh in flight at SIGTERM is written before exit
+- **WHEN** an OAuth refresh holds a pending runtime modification and the server receives SIGTERM
+- **THEN** the process does not exit until that modification has been written or has failed
+- **AND** the exit intent is still recorded as `signal` and the metadata flush still runs
+
+#### Scenario: Auth work started after the gate closes is refused
+- **WHEN** the gate is closed and `InternalAuthStorage.getApiKeyAndHeaders` or `getStreamSimpleFn` is called
+- **THEN** it rejects with `ServerStoppingError` and the runtime is not called
+
+#### Scenario: A write that begins during the wait is still waited for
+- **WHEN** an in-flight `getAuth` starts a runtime modification after the first settle pass began
+- **THEN** the exit still waits for that modification
+
+#### Scenario: A stuck write cannot hold the exit past the budget
+- **WHEN** a runtime modification never resolves
+- **THEN** the process exits once `CREDENTIAL_SETTLE_BUDGET_MS` has elapsed
+- **AND** exactly one log line states the number of unsettled operations and carries no credential data
+
+#### Scenario: A refused or failed exit request leaves the gate open
+- **WHEN** `POST /api/restart` is refused for an ephemeral server, cannot resolve the CLI path or loader, or the orchestrator spawn throws
+- **THEN** the auth gate stays open and subsequent auth work runs normally
+
+#### Scenario: Restart and its SIGTERM share one settle
+- **WHEN** `POST /api/restart` is accepted and the orchestrator then sends SIGTERM during the wait
+- **THEN** one settle runs and the process exits once, after it completes
+
+#### Scenario: A restart keeps its exit code when SIGTERM arrives during the wait
+- **WHEN** `POST /api/restart` is accepted on an Electron-owned server and SIGTERM arrives before the exit timer fires
+- **THEN** the process exits with `ELECTRON_RESTART_EXIT_CODE`, not 0
 
 ### Requirement: Stored settings in the provider status
 `GET /api/provider-auth/status` SHALL treat every stored api-key credential as stored, whether it holds a key, an `env`, both or neither. Such a row SHALL be listed as configured with source `stored` and SHALL be removable. `maskedKey` SHALL be present only when a key is stored. The row SHALL carry `env` as a list of `{ name, value?, secret? }` masked as specified by the `provider-env-config` capability, `piReady` as specified there, and, for a catalogued provider, the detected `method`, the `missing` required names (only when `piReady` is false) and any `warnings`. A stored api-key credential whose provider has no catalogue row and is not a custom endpoint SHALL still be listed, so it can be removed.

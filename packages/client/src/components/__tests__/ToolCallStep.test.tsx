@@ -627,6 +627,31 @@ describe("ToolCallStep claim-driven behaviour", () => {
     });
   });
 
+  // F2 — the plugin renderer receives the row's `startedAt`. See change: add-agent-control-renderer (design D4).
+  describe("F2 tool-renderer startedAt prop", () => {
+    it("passes the row's startedAt to the plugin renderer", () => {
+      const seen: Array<number | undefined> = [];
+      const registry = createSlotRegistry();
+      registry.addClaim(
+        stubClaim("AgentControl", {
+          expandWhileRunning: true,
+          Component: ((props: { startedAt?: number }) => {
+            seen.push(props.startedAt);
+            return <div data-testid="plugin-renderer" />;
+          }) as never,
+        }),
+      );
+      mount(registry, { toolName: "AgentControl", status: "running", startedAt: 1700000000000 });
+      expect(seen).toContain(1700000000000);
+    });
+
+    it("a claim that ignores startedAt renders unchanged", () => {
+      const registry = createSlotRegistry();
+      registry.addClaim(stubClaim("AgentControl", { expandWhileRunning: true }));
+      expect(mount(registry, { toolName: "AgentControl", status: "running", startedAt: 1700000000000 }).queryByTestId("plugin-renderer")).not.toBeNull();
+    });
+  });
+
   // #E39 — dispatch chain over the extra decision rows (3.1–3.8 above cover the rest).
   describe("#E39 tool-renderer dispatch chain", () => {
     function expand(view: ReturnType<typeof render>) {
