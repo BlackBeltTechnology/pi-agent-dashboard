@@ -3,7 +3,7 @@
 Edits pi's global `settings.json` from Settings → pi → `pi settings` (route `/settings/pi-settings`).
 Replaces the former Sessions section. Mirrors dashboard default model into pi.
 Moves plain-text API keys out of `settings.json` into `auth.json`.
-See change: pi-settings-full-coverage (design D1–D11); base editor: edit-pi-agent-settings (design D1–D8).
+See change: pi-settings-full-coverage (design D1–D11); base editor: edit-pi-agent-settings (design D1–D8); update-pi-core-1-7-adopt-apis (notices, pi 1.7 floor).
 
 ## Files
 
@@ -19,7 +19,7 @@ Server:
 - `packages/server/src/server.ts` (~L2267, L2283) — `reloadConnectedSessions`, route registration.
 
 Shared:
-- `packages/shared/src/pi-settings-schema.ts` — `PI_SETTINGS_SCHEMA` (49 typed keys: kind, options, min/max, pi default, category, label, hint), `PI_SETTING_CATEGORIES`, `PI_SETTINGS_BLOCKS`, `checkPiSettingValue`. Drives server validation and client rows.
+- `packages/shared/src/pi-settings-schema.ts` — `PI_SETTINGS_SCHEMA` (52 typed keys: kind, options, min/max, pi default, category, label, hint), `PI_SETTING_CATEGORIES`, `PI_SETTINGS_BLOCKS`, `checkPiSettingValue`, `migrateLegacyNotices`. Drives server validation and client rows.
 - `packages/shared/src/pi-settings-keys.ts` — `PI_MANAGED_SETTINGS_KEYS` (`defaultProvider`, `defaultModel`, `defaultThinkingLevel`). Excluded from schema.
 - `packages/shared/src/enabled-models-match.ts` — `stripThinkingLevel`, `matchesPattern`, `modelInScope`. Shared by extension and scope editor.
 - `packages/shared/src/dashboard-paths.ts` (L61) — `resolvePiAgentDir`.
@@ -140,7 +140,7 @@ Schema-driven. `PI_SETTINGS_SCHEMA` = single source for server and client.
 
 - Kinds: `bool`, `enum`, `mixed` (`true|false|"header"`, `"auto"`, `"kitty"|"iterm2"|"auto"|false`), `int` (min/max), `string`, `stringArray`.
 - Categories: Model and thinking, Interaction, Tools, Sessions and context, Terminal and display, Network, Shell, Resources, Updates and privacy.
-- Blocks (leaf patch only): `compaction`, `branchSummary`, `codemode`, `terminal`, `images`, `markdown`, `warnings`, `thinkingBudgets`.
+- Blocks (leaf patch only): `compaction`, `branchSummary`, `codemode`, `terminal`, `images`, `markdown`, `warnings`, `thinkingBudgets`, `notices`.
 - Whole-value key: `enabledModels` (array of non-empty strings).
 - Leaf patch. Nested objects merge. Unknown siblings survive.
 - `null` leaf → delete key. Whole block cannot be nulled.
@@ -161,6 +161,8 @@ Form rows (`PiSettingsRows.tsx`):
 - Edit-in-JSON rows: `modelThinkingLevels`, `compaction.modelOverrides`, `defaultTools`, `npmCommand`, `prompts`, `themes`, `tuiMode`, `fullscreen*`, `outputPad`.
 - `thinkingBudgets` → four integer inputs.
 - Read-only collapsed list: `dashboardPluginBridges`, `_dashboardManagedPackages`, `lastChangelogVersion`.
+- `notices.*` rows (Model and thinking) sit in `role="group"` under h4 "Notices" (`pi-settings-subgroup-notices`).
+- Updates and privacy: info banner `pi-settings-attribution-note` where removed `enableInstallTelemetry` row was. Text: pi >= 1.7.0 always sends provider attribution headers (OpenRouter, NVIDIA NIM, OpenCode). No opt-out.
 - Filter: label / dotted key / hint, case-insensitive. "Set or changed only" toggle. Category jump chips. Empty category hidden.
 
 ### Model scope editor (`enabledModels`, D7)
@@ -190,6 +192,29 @@ Form rows (`PiSettingsRows.tsx`):
 - Project-local themes not listed (global file only).
 - "Custom…" → free text (accepts `light/dark`).
 - Unknown stored value → extra selected option.
+
+## Notices (pi 1.7, update-pi-core-1-7-adopt-apis)
+
+Schema keys (bool, default `false`, category Model and thinking):
+
+- `notices.cacheMisses`
+- `notices.cacheWarming`
+- `notices.compactionCosts`
+- `notices.reasoningDrops`
+
+Removed: `showCacheMissNotices` (legacy top-level bool), `enableInstallTelemetry`. Not in schema.
+Typed PATCH of either → `400` (key outside schema).
+
+`migrateLegacyNotices(settings)` (`packages/shared/src/pi-settings-schema.ts`). Replica of pi `SettingsManager.migrateSettings`:
+
+- Boolean `showCacheMissNotices` fills absent `notices.*` leaves.
+- Present leaf wins, incl. `null`.
+- Legacy key always dropped. Non-boolean legacy ignored.
+- Returns new object. Input untouched.
+
+Read path: client `toForm` (`packages/client/src/components/settings/pi-settings-form.ts`) reads through helper. Legacy-derived leaf counts as set. Hint names `showCacheMissNotices`.
+
+Write path: server `applyPiSettingsPatch` (`packages/server/src/pi-agent-settings.ts`) runs helper on locked current file only when patch has `notices` key, before `applyLeafPatch`. Other patches leave legacy key untouched.
 
 ## Legacy plain-text API keys (D4, D5a, D5b)
 
@@ -289,6 +314,7 @@ Validation, before write:
 
 - BOM stripped; valid JSON; root plain object.
 - `RAW_LEGACY_TYPED` keys present → correct type (frozen list, 10 pre-change keys). Newer typed-patch keys NOT checked in raw mode.
+- No notices migration in raw mode. Legacy `showCacheMissNotices` written back as stored.
 - `retry`, `retry.provider` plain objects; present known fields follow retry-editor rules.
 - String arrays: `extensions`, `prompts`, `themes`, `enabledModels`, `defaultTools`, `npmCommand`.
 - `skills`: string array or legacy object. `packages`: string or object array.

@@ -710,3 +710,84 @@ describe("pi default re-mirror (role default)", () => {
     expect(logs[0]).toMatch(/parse/);
   });
 });
+
+/**
+ * pi 1.6.1 `showCacheMissNotices` → `notices.*` migration, mirrored on a write
+ * that touches `notices`. See change: update-pi-core-1-7-adopt-apis
+ * (design D2; test-plan #E9, #E11, #X1).
+ */
+describe("pi-agent-settings notices migration", () => {
+  let dir: string;
+  let file: string;
+  let deps: { agentDirEnv: string };
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "pi-agent-notices-"));
+    file = join(dir, "settings.json");
+    deps = { agentDirEnv: dir };
+  });
+
+  const seed = (text: string | object) => writeFileSync(file, typeof text === "string" ? text : JSON.stringify(text, null, 2));
+  const onDisk = () => readFileSync(file, "utf-8");
+  const json = () => JSON.parse(onDisk());
+  const token = () => readPiSettings(deps).etag;
+
+  it("E9a a notices write materialises the migration, then applies the leaf", async () => {
+    seed({ showCacheMissNotices: true });
+    const r = await applyPiSettingsPatch({ notices: { cacheMisses: false } }, token(), deps);
+    expect(r.ok).toBe(true);
+    expect(json()).toEqual({
+      notices: { cacheMisses: false, cacheWarming: true, compactionCosts: true, reasoningDrops: true },
+    });
+  });
+
+  it("E9b a null leaf on a legacy-derived row deletes the materialised leaf", async () => {
+    seed({ showCacheMissNotices: true });
+    const r = await applyPiSettingsPatch({ notices: { cacheMisses: null } }, token(), deps);
+    expect(r.ok).toBe(true);
+    expect(json()).toEqual({ notices: { cacheWarming: true, compactionCosts: true, reasoningDrops: true } });
+  });
+
+  it("E9c a patch that does not touch notices leaves the legacy key alone", async () => {
+    seed({ showCacheMissNotices: true });
+    const r = await applyPiSettingsPatch({ steeringMode: "all" }, token(), deps);
+    expect(r.ok).toBe(true);
+    expect(json()).toEqual({ showCacheMissNotices: true, steeringMode: "all" });
+  });
+
+  it("E9d a non-boolean legacy value is dropped without effect", async () => {
+    seed({ showCacheMissNotices: "yes" });
+    const r = await applyPiSettingsPatch({ notices: { cacheMisses: true } }, token(), deps);
+    expect(r.ok).toBe(true);
+    expect(json()).toEqual({ notices: { cacheMisses: true } });
+  });
+
+  it("E9e an explicit false leaf already in notices wins over the legacy fill", async () => {
+    seed({ showCacheMissNotices: true, notices: { cacheWarming: false } });
+    const r = await applyPiSettingsPatch({ notices: { reasoningDrops: false } }, token(), deps);
+    expect(r.ok).toBe(true);
+    expect(json()).toEqual({
+      notices: { cacheMisses: true, cacheWarming: false, compactionCosts: true, reasoningDrops: false },
+    });
+  });
+
+  it("E11 raw mode stays frozen: the legacy and removed keys save verbatim, nothing migrates", async () => {
+    seed({});
+    const text = '{ "notices": "x", "showCacheMissNotices": "yes", "enableInstallTelemetry": 1 }';
+    const r = await writePiSettingsRaw(text, token(), deps);
+    expect(r.ok).toBe(true);
+    expect(json()).toEqual(JSON.parse(text));
+  });
+
+  it("X1 a pi save between read and write makes the dashboard write stale; the file stays pi's", async () => {
+    seed({ showCacheMissNotices: true });
+    const t1 = token();
+    // pi-style save: rewrites the file migrated (legacy key gone) — token changes.
+    const piSaved = { notices: { cacheMisses: true, cacheWarming: true, compactionCosts: true, reasoningDrops: true } };
+    seed(piSaved);
+    const r = await applyPiSettingsPatch({ notices: { cacheMisses: false } }, t1, deps);
+    expect(r).toMatchObject({ ok: false, error: "stale" });
+    expect(json()).toEqual(piSaved);
+    expect("showCacheMissNotices" in json()).toBe(false);
+  });
+});

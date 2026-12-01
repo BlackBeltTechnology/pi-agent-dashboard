@@ -353,6 +353,20 @@ function buildCategories(): CategoryModel[] {
 
 const CATEGORIES = buildCategories();
 
+const NOTICES_PREFIX = "notices.";
+
+/**
+ * True when a `notices.*` row's value comes from the legacy `showCacheMissNotices`
+ * key: the leaf is not stored, a boolean legacy value is, and the row is unedited.
+ * See change: update-pi-core-1-7-adopt-apis (design D2).
+ */
+function isNoticeDerived(settings: Record<string, unknown>, key: string): boolean {
+  if (!key.startsWith(NOTICES_PREFIX) || typeof settings.showCacheMissNotices !== "boolean") return false;
+  const stored = settings.notices;
+  const leaf = key.slice(NOTICES_PREFIX.length);
+  return !(typeof stored === "object" && stored !== null && Object.hasOwn(stored, leaf));
+}
+
 const labelFor = (key: string, fallback: string): string => i18nT(`piSettings.field.${key}`, undefined, fallback);
 const hintFor = (key: string, fallback: string): string => i18nT(`piSettings.hint.${key}`, undefined, fallback);
 
@@ -680,6 +694,17 @@ export function PiSettingsPage({
     .filter(Boolean)
     .join(" · ");
 
+  /** Hint of a typed row; a legacy-derived, unedited notices row also names its source. */
+  const rowHint = (def: PiSettingDef, key: string): string => {
+    const base = hintFor(def.key, def.hint);
+    if (form[key] !== formBase[key] || !isNoticeDerived(piSettings, key)) return base;
+    return `${base}. ${i18nT(
+      "piSettings.noticesDerived",
+      undefined,
+      "Value from the older showCacheMissNotices setting; pi replaces it with these four on its next save.",
+    )}`;
+  };
+
   const renderRow = (r: RowModel): ReactNode => {
     if (r.kind === "typed") {
       return (
@@ -687,7 +712,7 @@ export function PiSettingsPage({
           key={r.key}
           def={r.def}
           label={labelFor(r.def.key, r.def.label)}
-          hint={hintFor(r.def.key, r.def.hint)}
+          hint={rowHint(r.def, r.key)}
           value={form[r.key] ?? ""}
           themes={themes}
           error={errors[r.key] ?? null}
@@ -727,6 +752,48 @@ export function PiSettingsPage({
         onEditJson={() => requestMode("json")}
       />
     );
+  };
+
+  /**
+   * Rows of one category. The `notices.*` rows sit together under a "Notices"
+   * sub-heading; Updates and privacy carries the attribution-headers info line
+   * where the removed telemetry row was. See change: update-pi-core-1-7-adopt-apis.
+   */
+  const renderCategoryRows = (categoryId: string, rows: RowModel[]): ReactNode => {
+    const isNotice = (r: RowModel) => r.kind === "typed" && r.key.startsWith(NOTICES_PREFIX);
+    const out: ReactNode[] = [];
+    for (let i = 0; i < rows.length; i += 1) {
+      const r = rows[i];
+      if (isNotice(r)) {
+        const group: RowModel[] = [];
+        while (i < rows.length && isNotice(rows[i])) group.push(rows[i++]);
+        i -= 1;
+        out.push(
+          <div key="notices-group" role="group" aria-labelledby="pi-settings-subgroup-notices" data-testid="pi-settings-subgroup-notices">
+            <h4 id="pi-settings-subgroup-notices" className="pt-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+              {i18nT("piSettings.subgroup.notices", undefined, "Notices")}
+            </h4>
+            {group.map(renderRow)}
+          </div>,
+        );
+        continue;
+      }
+      out.push(renderRow(r));
+      if (categoryId === "updates" && r.key === "collapseChangelog" && q === "" && !changedOnly) {
+        out.push(
+          <div key="attribution-note" className="border-b border-[var(--border-primary)] py-2">
+            <Banner testId="pi-settings-attribution-note" tone="info">
+              {i18nT(
+                "piSettings.attributionNote",
+                undefined,
+                "pi 1.7 removed install telemetry. It now always sends provider attribution headers (OpenRouter, NVIDIA NIM, OpenCode); there is no setting to turn them off.",
+              )}
+            </Banner>
+          </div>,
+        );
+      }
+    }
+    return out;
   };
 
   return (
@@ -796,7 +863,7 @@ export function PiSettingsPage({
                   </span>
                 )}
               </h3>
-              {c.rows.map(renderRow)}
+              {renderCategoryRows(c.id, c.rows)}
             </section>
           ))}
           <details data-testid="pi-settings-managed-list" className="rounded border border-[var(--border-primary)] px-3 py-2 text-xs text-[var(--text-secondary)]">
