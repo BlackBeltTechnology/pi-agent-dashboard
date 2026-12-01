@@ -3,7 +3,7 @@
  *
  * Card layout:
  *   ┌──────────────────────────────────────────┐
- *   │ ⚡ name        running  ⏱ ▾ ↗           │  <- header + expand toggle + popout
+ *   │ ⚡ name        running  ⏱ ▾ ↗           │  <- header + expand toggle + open
  *   │  "description"                            │
  *   │  ▸ activity line                          │
  *   │  stats line                               │
@@ -39,6 +39,7 @@ import {
 import { Icon } from "@mdi/react";
 import type React from "react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "wouter";
 import { subagentsOf } from "./pluginState.js";
 import { type SessionStateLike, SubagentDetailView } from "./SubagentDetailView.js";
 import {
@@ -251,7 +252,7 @@ function ResultBlock({ text }: { text: string }) {
 }
 
 /**
- * Header-right icon cluster: expand toggle + popout button.
+ * Header-right icon cluster: expand toggle + Open button.
  *
  * Pill-style buttons (icon + text label, contrasted border, hover state)
  * so the affordances read clearly. Previously these were sub-pixel icons
@@ -263,14 +264,14 @@ function ResultBlock({ text }: { text: string }) {
 function CardControls({
   expanded,
   onToggleExpand,
-  onOpenPopout,
-  canPopout,
+  onOpenDetail,
+  canOpenDetail,
   elapsed,
 }: {
   expanded: boolean;
   onToggleExpand: () => void;
-  onOpenPopout: () => void;
-  canPopout: boolean;
+  onOpenDetail: () => void;
+  canOpenDetail: boolean;
   elapsed?: React.ReactNode;
 }) {
   const t = useT();
@@ -294,18 +295,18 @@ function CardControls({
         type="button"
         onClick={(e) => {
           e.stopPropagation();
-          if (canPopout) onOpenPopout();
+          if (canOpenDetail) onOpenDetail();
         }}
-        disabled={!canPopout}
+        disabled={!canOpenDetail}
         className={`transition-colors px-1.5 py-0.5 rounded text-[11px] inline-flex items-center gap-1 border ${
-          canPopout
+          canOpenDetail
             ? "border-[var(--border-subtle)] text-[var(--text-tertiary)] hover:text-blue-400 hover:border-blue-400/40 hover:bg-blue-400/10"
             : "border-[var(--border-subtle)] text-[var(--text-muted)] opacity-40 cursor-not-allowed"
         }`}
-        title={canPopout ? "Open subagent detail" : "Subagent id not yet available"}
+        title={canOpenDetail ? "Open subagent detail" : "Subagent id not yet available"}
       >
         <Icon path={mdiOpenInNew} size={0.5} />
-        <span>{t("agentPopout", undefined, "Popout")}</span>
+        <span>{t("agentOpenDetail", undefined, "Open")}</span>
       </button>
     </div>
   );
@@ -314,16 +315,10 @@ function CardControls({
 export function AgentToolRenderer({ toolInput: args, status = "running", result, toolDetails, context }: ToolRendererProps) {
   const t = useT();
   const AgentCardShell = useUiPrimitive(UI_PRIMITIVE_KEYS.agentCard);
-  const Dialog = useUiPrimitive(UI_PRIMITIVE_KEYS.dialog);
   const ElapsedBadge = useUiPrimitive(UI_PRIMITIVE_KEYS.elapsedBadge);
   const formatDuration = useUiPrimitive(UI_PRIMITIVE_KEYS.formatDuration);
   const details = toolDetails as AgentDetails | undefined;
   const [expanded, setExpanded] = useState(false);
-  // Detail popout opens in the shell `ui:dialog` primitive (parity with
-  // `flow-agent-detail`), replacing the prior `window.open(..., "_blank")`
-  // browser popout that broke on Electron/PWA/mobile.
-  // See change: fix-subagent-live-detail-reliability (D4).
-  const [detailOpen, setDetailOpen] = useState(false);
 
   // Derive display values
   const displayName = details?.displayName ?? (args?.subagent_type as string) ?? "Agent";
@@ -339,11 +334,10 @@ export function AgentToolRenderer({ toolInput: args, status = "running", result,
     [pluginState],
   );
   const agentId = details?.agentId;
-  // Popout affordance is enabled only when both the agent id and the session
-  // state are available (SubagentDetailView needs both). Disabled otherwise
-  // — no dialog opens (spec: "Detail affordance disabled without an agent id").
-  // A queued subagent has no timeline yet: the popout stays disabled until it runs.
-  const canPopout = Boolean(agentId && session) && details?.status !== "queued";
+  // Open affordance is enabled only when both the agent id and the session id
+  // are available. Disabled otherwise — no navigation (spec: "Detail affordance disabled without an agent id").
+  // A queued subagent has no timeline yet: Open stays disabled until it runs.
+  const canOpenDetail = Boolean(agentId && sessionId) && details?.status !== "queued";
   // Per-subagent stop (producer ≥ 0.6.0): shared with the chat row via the module store.
   const stopState = useSubagentStopState(sessionId, agentId);
   const liveForStop = details?.status === "queued" || details?.status === "running";
@@ -371,34 +365,19 @@ export function AgentToolRenderer({ toolInput: args, status = "running", result,
     </div>
   ) : null;
 
-  const detailDialog = agentId && session ? (
-    <Dialog open={detailOpen} onClose={() => setDetailOpen(false)} size="lg" flush>
-      {/* STAYS after the flush panel became a flex column: a DEFINITE height,
-          not a duplicated flex context. The popout must keep a stable height as
-          transcript entries stream in; shrink-to-fit would make the dialog jump.
-          See change: fix-flush-dialog-scroll-and-close-collision. */}
-      <div className="h-[70vh] overflow-hidden flex flex-col">
-        <SubagentDetailView
-          session={session}
-          agentId={agentId}
-          mode="popout"
-          sessionId={sessionId}
-          onBack={() => setDetailOpen(false)}
-        />
-      </div>
-    </Dialog>
-  ) : null;
-
-  // Open the detail dialog.
+  // Open goes to the full-screen detail page (no dialog).
+  // See change: background-subagent-ux (D7).
+  const [, navigate] = useLocation();
   const openDetail = () => {
-    setDetailOpen(true);
+    if (!sessionId || !agentId) return;
+    navigate(`/session/${encodeURIComponent(sessionId)}/subagent/${encodeURIComponent(agentId)}`);
   };
 
   // P5 kill-switch signal (D1): record how much of this subagent's runtime has
   // a detail view mounted. Nothing else in the client knows a view is mounted,
   // and that share bounds the achievable win of stripping.
   // See change: reduce-subagent-details-payload (task 1.5).
-  const inspectorOpen = expanded || detailOpen;
+  const inspectorOpen = expanded;
   const liveStatus = details?.status;
   useEffect(() => {
     if (!agentId) return;
@@ -440,8 +419,8 @@ export function AgentToolRenderer({ toolInput: args, status = "running", result,
     <CardControls
       expanded={expanded}
       onToggleExpand={toggleExpand}
-      onOpenPopout={openDetail}
-      canPopout={canPopout}
+      onOpenDetail={openDetail}
+      canOpenDetail={canOpenDetail}
       elapsed={
         details?.status === "queued"
           ? (
@@ -519,7 +498,6 @@ export function AgentToolRenderer({ toolInput: args, status = "running", result,
         {!expanded && promptText && <PromptBlock text={promptText} />}
         {!expanded && shownResult && <ResultBlock text={shownResult} />}
         {expandedBody}
-        {detailDialog}
       </AgentCardShell>
     );
   }
@@ -559,7 +537,6 @@ export function AgentToolRenderer({ toolInput: args, status = "running", result,
         {stopControl}
         {!expanded && promptText && <PromptBlock text={promptText} />}
         {expandedBody}
-        {detailDialog}
       </AgentCardShell>
     );
   }
@@ -598,7 +575,6 @@ export function AgentToolRenderer({ toolInput: args, status = "running", result,
         {stopControl}
         {!expanded && promptText && <PromptBlock text={promptText} />}
         {expandedBody}
-        {detailDialog}
       </AgentCardShell>
     );
   }
@@ -621,7 +597,6 @@ export function AgentToolRenderer({ toolInput: args, status = "running", result,
         {!expanded && promptText && <PromptBlock text={promptText} />}
         {!expanded && shownResult && <ResultBlock text={shownResult} />}
         {expandedBody}
-        {detailDialog}
       </AgentCardShell>
     );
   }
@@ -659,7 +634,6 @@ export function AgentToolRenderer({ toolInput: args, status = "running", result,
       {!expanded && promptText && <PromptBlock text={promptText} />}
       {!expanded && shownResult && <ResultBlock text={shownResult} />}
       {expandedBody}
-      {detailDialog}
     </AgentCardShell>
   );
 }

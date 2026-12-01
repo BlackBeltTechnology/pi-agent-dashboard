@@ -66,6 +66,16 @@ export type PluginSubagentState = SubagentState & {
   lastFrameAt?: number;
   /** A `__truncated` terminal frame ended this row: its final result was too large to keep. */
   resultTruncated?: true;
+  /**
+   * The agent waits for an answer (`subagent_question`, or a registry snapshot's parsed ask
+   * line). Cleared by `subagent_answer` and by every terminal outcome. `question` comes from
+   * the snapshot or AgentControl details only. See change: background-subagent-ux (D2).
+   */
+  asking?: { questionId?: string; question?: string };
+  /** The producer's `bg-…` id (question/answer frames, snapshot entries). */
+  backgroundId?: string;
+  /** Start of the current run; read as `runStartedAt ?? startedAt` (set by the follow-up `subagent-multi-run-liveness`). */
+  runStartedAt?: number;
 };
 
 /** `{ lastFrameAt }` when the frame carries a numeric time, else nothing (never moves backwards, so a replayed older frame is harmless). */
@@ -209,11 +219,46 @@ const deltaFrame: Reduce = (state, data, timestamp) => {
   });
 };
 
+// `subagents:question` / `subagents:answer` (forwarded as ordered streams keyed `agentId`):
+// `data.id` is the producer's `bg-…` id. A question for a terminal row is ignored (a stream
+// frame can land after a `latest` terminal frame). See change: background-subagent-ux (D2).
+const questionFrame: Reduce = (state, data, timestamp) => {
+  const agentId = str(data.agentId);
+  const existing = agentId ? (subagentsOf(state).get(agentId) as PluginSubagentState | undefined) : undefined;
+  if (!existing || isTerminalSubagentStatus(existing.status)) return state;
+  const questionId = str(data.question_id);
+  const question = questionId && existing.asking?.questionId === questionId ? existing.asking.question : undefined;
+  return withSubagents(state, (subagents) => {
+    setSubagentState(subagents, {
+      ...existing,
+      asking: { ...(questionId ? { questionId } : {}), ...(question ? { question } : {}) },
+      backgroundId: str(data.id) ?? existing.backgroundId,
+      ...stamp(timestamp, existing),
+    } as PluginSubagentState);
+  });
+};
+
+const answerFrame: Reduce = (state, data, timestamp) => {
+  const agentId = str(data.agentId);
+  const existing = agentId ? (subagentsOf(state).get(agentId) as PluginSubagentState | undefined) : undefined;
+  if (!existing) return state;
+  return withSubagents(state, (subagents) => {
+    setSubagentState(subagents, {
+      ...existing,
+      asking: undefined,
+      backgroundId: str(data.id) ?? existing.backgroundId,
+      ...stamp(timestamp, existing),
+    } as PluginSubagentState);
+  });
+};
+
 const ARMS: Record<string, Reduce> = {
   subagent_created: created,
   subagent_started: started,
   subagent_entry: entryFrame,
   subagent_delta: deltaFrame,
+  subagent_question: questionFrame,
+  subagent_answer: answerFrame,
 };
 
 export const sessionEventReducer: SessionEventReducerSlice<SubagentSessionSlice> = {

@@ -40,16 +40,16 @@ For unknown session ids, and while the subagents plugin is disabled or absent, `
 - **WHEN** the core `SessionState` type is inspected
 - **THEN** it SHALL have a generic per-plugin slot and no `subagents` field
 
-### Requirement: SubagentPopoutClaim consumes the primitive
+### Requirement: SubagentDetailClaim consumes the primitive
 
-The subagents-plugin SHALL ship a `SubagentPopoutClaim` component that reads subagent state via `useSessionSubagents(params.sessionId)` (NOT via direct access to shell `SessionState`). The claim SHALL render the existing `SubagentPopoutPage` body, wrapped with the standard slot props from `shell-overlay-route`.
+The subagents-plugin SHALL ship a `SubagentDetailClaim` component that reads subagent state via `useSessionSubagents(params.sessionId)` (NOT via direct access to shell `SessionState`). The claim SHALL render the `SubagentDetailPage` body, wrapped with the standard slot props from `shell-overlay-route`.
 
 #### Scenario: Claim uses the primitive
 
-- **WHEN** `SubagentPopoutClaim` resolves a popout URL with `params.sessionId = "sess_1"` and `params.agentId = "a1"`
+- **WHEN** `SubagentDetailClaim` resolves a subagent page URL with `params.sessionId = "sess_1"` and `params.agentId = "a1"`
 - **THEN** it SHALL call `useSessionSubagents("sess_1")`
 - **AND** it SHALL look up `subagents.get("a1")` from that map
-- **AND** it SHALL render `SubagentPopoutPage` with the resolved data
+- **AND** it SHALL render `SubagentDetailPage` with the resolved data
 
 ### Requirement: Transitional documentation
 

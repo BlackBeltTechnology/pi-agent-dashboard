@@ -20,7 +20,6 @@ import {
   textToolTextWindow,
   thinkingMessageWindow,
 } from "./fixtures/replay-streams.js";
-import { subagentsOf } from "./setup/subagents-reducer-slice.js";
 
 function reduceAll(stored: StoredEvent[]): SessionState {
   return stored.reduce((s, e) => reduceEvent(s, e.event), createInitialState());
@@ -118,8 +117,9 @@ describe("unfinished text replay", () => {
     const oldPolicy = raw.filter(e => e.seq !== 2);
     const candidate = compactEventsForReplay(raw);
     expect(candidate.map(e => e.seq)).toEqual([1,3,4,6,7,8,9,11,12,13,14,16]);
-    expect(subagentsOf(reduceAll(oldPolicy.filter(e => e.seq <= 13))).get("s1")).toMatchObject({ id: "s1", type: "Explore", description: "inspect", status: "created" });
-    expect(subagentsOf(reduceAll(candidate.filter(e => e.seq <= 13))).get("s1")).toMatchObject({ id: "s1", type: "Explore", description: "inspect", status: "created" });
+    // Subagent state lives in the subagents plugin's slot (not core `SessionState`), so the
+    // compaction must keep the `subagent_created` frame itself for the plugin to fold.
+    expect(candidate.find(e => e.seq === 13)?.event).toEqual(raw.find(e => e.seq === 13)?.event);
     for (const boundary of [6,7,8,9,11,12,13,14,16]) {
       expect(reduceAll(candidate.filter(e => e.seq <= boundary))).toEqual(reduceAll(oldPolicy.filter(e => e.seq <= boundary)));
     }
