@@ -139,7 +139,7 @@ test.describe("add-provider-advanced-settings — provider dialog (L3)", () => {
     const before = inContainer(`sha256sum '${file}' | cut -d' ' -f1`);
     await putKey(page, "openai", "sk-e2e-fake-openai");
     try {
-      const dialog = await openEdit(page, "openai");
+      const dialog = await openEdit(page, "openai-api"); // split API-key row of pi provider `openai`
       await openAdvanced(dialog);
       await dialog.getByTestId("open-endpoint").click();
       const pane = dialog.getByTestId("pane-endpoint");

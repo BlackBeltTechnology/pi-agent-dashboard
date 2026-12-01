@@ -149,7 +149,10 @@ export function ProviderEditDialog(props: Props) {
   const [modelTexts, setModelTexts] = useState<Record<string, ModelPaneTexts>>({});
   const [jsonText, setJsonText] = useState<string | null>(null);
   const [jsonError, setJsonError] = useState<string | null>(null);
-  const [catalogue, setCatalogue] = useState<{ id: string; reasoning?: boolean; vision?: boolean; contextWindow?: number }[]>([]);
+  const [allModels, setAllModels] = useState<{ provider: string; id: string; reasoning?: boolean; vision?: boolean; contextWindow?: number }[]>([]);
+  /** pi's provider id of the block: a split API-key row (`openai-api`) edits `openai`. */
+  const [runtimeId, setRuntimeId] = useState(id);
+  const catalogue = useMemo(() => allModels.filter((m) => m.provider === runtimeId), [allModels, runtimeId]);
 
   useEffect(() => {
     let live = true;
@@ -161,14 +164,15 @@ export function ProviderEditDialog(props: Props) {
         return;
       }
       setLoadedName((r.data as { displayName?: string }).displayName);
-      const d = r.data as { block?: ProviderBlock; revision: string; writable?: boolean; reason?: string };
+      const d = r.data as { provider?: string; block?: ProviderBlock; revision: string; writable?: boolean; reason?: string };
+      if (isAuth && d.provider) setRuntimeId(d.provider);
       const read = { block: d.block ?? {}, revision: d.revision, writable: isAuth ? d.writable === true : true, reason: isAuth ? d.reason : undefined };
       setLoaded(read);
       setBaseline({ block: read.block, revision: read.revision });
       setBlock(cloneBlock(read.block));
     })();
     void fetchModelCatalogue().then((c) => {
-      if (live && c.status === "ok") setCatalogue(c.models.filter((m) => m.provider === id).map((m) => ({ id: m.id, reasoning: m.reasoning, vision: m.vision, contextWindow: m.contextWindow })));
+      if (live && c.status === "ok") setAllModels(c.models.map((m) => ({ provider: m.provider, id: m.id, reasoning: m.reasoning, vision: m.vision, contextWindow: m.contextWindow })));
     });
     return () => { live = false; };
   }, [id, isAuth]);
@@ -406,7 +410,7 @@ export function ProviderEditDialog(props: Props) {
   const [copyBusy, setCopyBusy] = useState(false);
   const createCopy = async () => {
     if (!isAuth) return;
-    const newId = copyId(target.row.id, copyName);
+    const newId = copyId(runtimeId, copyName);
     if (copyName.trim() === "") {
       setCopyError(i18nT("providerAdvanced.copy.nameRequired", undefined, "A name is required."));
       return;
@@ -418,7 +422,7 @@ export function ProviderEditDialog(props: Props) {
     setCopyBusy(true);
     setCopyError(null);
     const r = await onSaveEntry(newId, {
-      copyOf: target.row.id,
+      copyOf: runtimeId,
       name: copyName.trim(),
       ...(copyKey.trim() ? { apiKey: copyKey.trim() } : {}),
       ...(copyUrl ? { block: { baseUrl: copyUrl } } : {}),
@@ -583,7 +587,7 @@ export function ProviderEditDialog(props: Props) {
             <TextField label={i18nT("providers.customName", undefined, "Name")} hint={null} value={copyName} onChange={(v) => { setCopyName(v); setCopyError(null); }}
               placeholder={i18nT("providerAdvanced.copy.namePlaceholder", undefined, "Global")} testIds={{ control: "copy-name" }} />
             {copyName.trim() !== "" ? (
-              <div className="text-[11px] text-[var(--text-muted)]" data-testid="copy-id">{copyId(target.row.id, copyName) ?? ""}</div>
+              <div className="text-[11px] text-[var(--text-muted)]" data-testid="copy-id">{copyId(runtimeId, copyName) ?? ""}</div>
             ) : null}
             <TextField label={i18nT("gateway.apiKey", undefined, "API Key")} hint={i18nT("providerAdvanced.copy.keyHintNew", { name: target.row.name }, `Optional. Leave empty to use ${target.row.name}'s key.`)}
               mono type="password" autoComplete="off" value={copyKey} onChange={setCopyKey} testIds={{ control: "copy-new-key" }} />

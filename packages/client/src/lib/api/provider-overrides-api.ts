@@ -49,7 +49,7 @@ async function call<T>(url: string, init: RequestInit | undefined, fallback: str
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
-/** `GET /api/provider-overrides/:provider`. Missing fields normalise to an empty writable block. */
+/** `GET /api/provider-overrides/:provider`. Missing fields normalise to an empty writable block; `provider` = pi's id (a split `<id>-api` row resolves server-side). */
 export async function getProviderOverride(provider: string): Promise<ApiResult<{ data: ProviderOverrideRead }>> {
   const r = await call(
     `${getApiBase()}/api/provider-overrides/${encodeURIComponent(provider)}`,
@@ -61,6 +61,7 @@ export async function getProviderOverride(provider: string): Promise<ApiResult<{
   return {
     ok: true,
     data: {
+      provider: typeof b.provider === "string" && b.provider !== "" ? b.provider : provider,
       block: b.block && typeof b.block === "object" ? b.block : {},
       revision: typeof b.revision === "string" ? b.revision : "",
       writable: b.writable !== false,

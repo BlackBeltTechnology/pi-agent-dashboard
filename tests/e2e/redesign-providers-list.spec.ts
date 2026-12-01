@@ -142,9 +142,12 @@ test.describe("redesign-providers-settings-page — connected list (L3)", () => 
     await expect(saveBar).toHaveCount(0);
 
     // EDIT — the row's own commit, still no Save Bar.
+    // Edit opens the provider dialog (add-provider-advanced-settings); its Save
+    // is enabled by a change, so re-enter the key.
     await addedRow.getByRole("button", { name: "Edit" }).click();
     await expect(page.getByTestId("custom-endpoint-edit")).toBeVisible();
-    await page.getByTestId("custom-endpoint-edit").getByRole("button", { name: "Save" }).click();
+    await page.getByTestId("custom-api-key").fill("sk-edge-2");
+    await page.getByTestId("dialog-submit").click();
     await expect(page.getByTestId("custom-endpoint-edit")).toHaveCount(0);
     await expect(saveBar).toHaveCount(0);
 
@@ -308,8 +311,11 @@ test.describe("redesign-providers-settings-page — connected list (L3)", () => 
 
     // Save (the probe is detached from the response — D3), then the pill goes
     // pending immediately…
+    // Edit opens the provider dialog (add-provider-advanced-settings); its Save
+    // is enabled by a change, so re-enter the key.
     await row.getByRole("button", { name: "Edit" }).click();
-    await page.getByTestId("custom-endpoint-edit").getByRole("button", { name: "Save" }).click();
+    await page.getByTestId("custom-api-key").fill("sk-vllm-2");
+    await page.getByTestId("dialog-submit").click();
     await expect(page.getByTestId("custom-endpoint-edit")).toHaveCount(0);
     await expect(row.getByTestId("health-pill")).toHaveAttribute("data-state", "pending");
 

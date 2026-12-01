@@ -22,7 +22,7 @@ interface World {
   statuses: any[];
   providers?: Record<string, any>;
   /** GET /api/provider-overrides/:id answers. */
-  overrides?: Record<string, { block?: any; revision?: string; writable?: boolean; reason?: string }>;
+  overrides?: Record<string, { provider?: string; block?: any; revision?: string; writable?: boolean; reason?: string }>;
   /** GET /api/providers/:name answers. */
   entries?: Record<string, { block?: any; revision?: string }>;
   models?: any[];
@@ -60,7 +60,7 @@ function stub(w: World) {
     if (ov) {
       if (method === "PUT") return reply(next("ov", w.overridePut, { body: { success: true, block: body.block, revision: "r-next" } }));
       const o = w.overrides?.[ov[1]] ?? {};
-      return reply({ body: { block: o.block ?? {}, revision: o.revision ?? "r1", writable: o.writable ?? true, ...(o.reason ? { reason: o.reason } : {}) } });
+      return reply({ body: { provider: o.provider ?? ov[1], block: o.block ?? {}, revision: o.revision ?? "r1", writable: o.writable ?? true, ...(o.reason ? { reason: o.reason } : {}) } });
     }
     const one = /^\/api\/providers\/([^/]+)$/.exec(path);
     if (one && method === "PATCH") return reply(next("patch", w.patch, { body: { success: true } }));
@@ -219,6 +219,16 @@ describe("model pane rules (F06)", () => {
     fireEvent.click(save());
     await waitFor(() => expect(puts(w)).toHaveLength(1));
     expect(puts(w)[0].body.block.modelOverrides.m1).toEqual({ contextWindow: 1, reasoning: true });
+  });
+});
+
+describe("split API-key row (`openai-api`)", () => {
+  it("lists pi's provider models and copies from pi's provider id", async () => {
+    const SPLIT = { ...OPENAI, id: "openai-api", name: "OpenAI (API Key)" };
+    const w = world({ statuses: [SPLIT], models: [{ id: "openai/m1", provider: "openai" }], overrides: { "openai-api": { provider: "openai" } } });
+    await open(w, "openai-api");
+    click("open-models");
+    await waitFor(() => expect(screen.getByTestId("open-model-0")).toBeTruthy());
   });
 });
 

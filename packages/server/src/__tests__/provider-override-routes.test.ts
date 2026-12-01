@@ -51,6 +51,11 @@ vi.mock("../model-proxy/registry-singleton.js", () => ({
   refreshModelRegistry: vi.fn().mockResolvedValue(undefined),
   getBuiltinProviderIds: vi.fn().mockResolvedValue(new Set(["openai", "google", "google-vertex", "anthropic"])),
 }));
+// The OAuth registry is not booted here: pin the split-row rule (`<id>-api` → `<id>` when `<id>` has OAuth).
+vi.mock("../auth/provider-auth-storage.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../auth/provider-auth-storage.js")>()),
+  resolveAuthJsonKey: (id: string) => (id === "openai-api" ? "openai" : id),
+}));
 vi.mock("../package/provider-probe.js", () => ({ readProvidersFromDisk: () => state.providersJson }));
 vi.mock("../tunnel/tunnel.js", () => ({ getTunnelUrl: () => state.tunnel }));
 
@@ -128,6 +133,16 @@ describe("scoping (E11)", () => {
       expect(unknown.statusCode).toBe(404);
     }
     expect(bytes().equals(before)).toBe(true);
+  });
+
+  it("a split API-key row id (`openai-api`) reads and writes pi's provider (`openai`)", async () => {
+    seed({ providers: { openai: { baseUrl: "https://proxy.example/v1" } } });
+    const r = await get("openai-api");
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toMatchObject({ provider: "openai", writable: true, block: { baseUrl: "https://proxy.example/v1" } });
+    const w = await put("openai-api", { baseUrl: "https://proxy2.example/v1" }, r.json().revision);
+    expect(w.statusCode).toBe(200);
+    expect(json().providers).toEqual({ openai: { baseUrl: "https://proxy2.example/v1" } });
   });
 });
 

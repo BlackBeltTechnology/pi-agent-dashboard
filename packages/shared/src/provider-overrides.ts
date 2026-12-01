@@ -65,6 +65,8 @@ export type ProviderOverrideReadOnlyReason =
   | "provider_overrides.invalid_before";
 
 export interface ProviderOverrideRead {
+  /** pi's provider id the block belongs to (a split API-key row id `<id>-api` resolves to `<id>`). */
+  provider: string;
   /** Masked block; `{}` when the provider has none. */
   block: ProviderBlock;
   /** Hash of the stored (unmasked) block; echo it on PUT. */

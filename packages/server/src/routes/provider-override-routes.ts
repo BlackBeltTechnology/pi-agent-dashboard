@@ -17,6 +17,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { auditLine, auditPrefix, auditRequestFields } from "../auth/audit-log.js";
 import { listModelsJsonProviderIds, readModelsJsonBlock, writeModelsJsonBlock } from "../auth/models-json-store.js";
 import { type BlockRefusal, checkRawBodySize, maskBlock } from "../auth/provider-block-checks.js";
+import { resolveAuthJsonKey } from "../auth/provider-auth-storage.js";
 import { collectDashboardOrigins, isSelfPointing } from "../model-proxy/recursion-guard.js";
 import { getBuiltinProviderIds, refreshModelRegistry } from "../model-proxy/registry-singleton.js";
 import { getLatestCatalogue } from "../package/provider-catalogue-cache.js";
@@ -86,7 +87,8 @@ export function registerProviderOverrideRoutes(
       "/api/provider-overrides/:provider",
       { preHandler: networkGuard },
       async (request, reply) => {
-        const { provider } = request.params;
+        // A split API-key row (`openai-api`) edits pi's provider (`openai`).
+        const provider = resolveAuthJsonKey(request.params.provider);
         const refused = await scope(provider);
         if (refused) return send(reply, refused);
         const r = await readModelsJsonBlock(provider);
@@ -95,6 +97,7 @@ export function registerProviderOverrideRoutes(
         let reason: ProviderOverrideReadOnlyReason | undefined = read.fileRefusal ? `provider_overrides.${read.fileRefusal}` : undefined;
         if (!reason && extensionSet(provider)) reason = "provider_overrides.set_by_extension";
         const out: ProviderOverrideRead = {
+          provider,
           block: read.block ? maskBlock(read.block) : {},
           revision: read.revision,
           writable: reason === undefined,
@@ -108,7 +111,8 @@ export function registerProviderOverrideRoutes(
       "/api/provider-overrides/:provider",
       { preHandler: networkGuard, bodyLimit: 8 * 1024 * 1024 },
       async (request, reply) => {
-        const { provider } = request.params;
+        // A split API-key row (`openai-api`) edits pi's provider (`openai`).
+        const provider = resolveAuthJsonKey(request.params.provider);
         const log = (outcome: string, code?: string) =>
           auditLine(AREA, "put", { provider: auditPrefix(provider, 64), outcome, ...(code ? { code } : {}), ...auditRequestFields(request) });
         const refuse = (r: BlockRefusal) => {
