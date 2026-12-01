@@ -94,6 +94,13 @@
     {
       "ruleId": "actions/cache-poisoning/poisonable-step",
       "file": ".github/workflows/_smoke.yml",
+      "lineHash": "402ff5c245b3b21f:1",
+      "count": 1,
+      "reason": "accepted-risk: new/relocated _smoke.yml step in a reusable workflow. Read-only token, output attached to no release; the shipped build is a cold install. Same reasoning as the sibling _smoke.yml entries (design.md D5 of harden-ci-cache-poisoning). See change: fix-npm12-remote-tarball-install."
+    },
+    {
+      "ruleId": "actions/cache-poisoning/poisonable-step",
+      "file": ".github/workflows/_smoke.yml",
       "lineHash": "408f101050c0baa6:1",
       "count": 1,
       "reason": "accepted-risk: relocated pre-existing finding (merged install steps replace dismissed #226/#227/#409/#410/#412). Read-only token, output attached to no release; the shipped build is a cold install. design.md D5 (harden-ci-cache-poisoning). See change: raise-node-floor-to-26."
@@ -108,9 +115,30 @@
     {
       "ruleId": "actions/cache-poisoning/poisonable-step",
       "file": ".github/workflows/_smoke.yml",
-      "lineHash": "db40b3e482572bee:1",
+      "lineHash": "50f74dcc8b43af1b:1",
       "count": 1,
-      "reason": "github-dismissed (#230, won't fix): Read-only token, output attached to no release; the shipped build is a cold install. design.md D5 (harden-ci-cache-poisoning)."
+      "reason": "accepted-risk: new/relocated _smoke.yml step in a reusable workflow. Read-only token, output attached to no release; the shipped build is a cold install. Same reasoning as the sibling _smoke.yml entries (design.md D5 of harden-ci-cache-poisoning). See change: fix-npm12-remote-tarball-install."
+    },
+    {
+      "ruleId": "actions/cache-poisoning/poisonable-step",
+      "file": ".github/workflows/_smoke.yml",
+      "lineHash": "90cfb1d100e9e4b0:1",
+      "count": 1,
+      "reason": "accepted-risk: new/relocated _smoke.yml step in a reusable workflow. Read-only token, output attached to no release; the shipped build is a cold install. Same reasoning as the sibling _smoke.yml entries (design.md D5 of harden-ci-cache-poisoning). See change: fix-npm12-remote-tarball-install."
+    },
+    {
+      "ruleId": "actions/cache-poisoning/poisonable-step",
+      "file": ".github/workflows/_smoke.yml",
+      "lineHash": "97017cc9c2bcccd1:1",
+      "count": 1,
+      "reason": "accepted-risk: new/relocated _smoke.yml step in a reusable workflow. Read-only token, output attached to no release; the shipped build is a cold install. Same reasoning as the sibling _smoke.yml entries (design.md D5 of harden-ci-cache-poisoning). See change: fix-npm12-remote-tarball-install."
+    },
+    {
+      "ruleId": "actions/cache-poisoning/poisonable-step",
+      "file": ".github/workflows/_smoke.yml",
+      "lineHash": "db40b5e505966d79:1",
+      "count": 1,
+      "reason": "accepted-risk: new/relocated _smoke.yml step in a reusable workflow. Read-only token, output attached to no release; the shipped build is a cold install. Same reasoning as the sibling _smoke.yml entries (design.md D5 of harden-ci-cache-poisoning). See change: fix-npm12-remote-tarball-install."
     },
     {
       "ruleId": "actions/cache-poisoning/poisonable-step",
@@ -195,20 +223,6 @@
       "lineHash": "d4632e7c8aee92e8:1",
       "count": 1,
       "reason": "false-positive: gate: admitRouteCwdParam packages/automation-plugin/src/server/index.ts:238; packages/automation-plugin/src/server/routes.ts:187; scopeBase is an admitted known folder or the home dir"
-    },
-    {
-      "ruleId": "js/path-injection",
-      "file": "packages/automation-plugin/src/server/run-store.ts",
-      "lineHash": "539155b1648aaebf:1",
-      "count": 1,
-      "reason": "false-positive: gate: isSafeRunId packages/automation-plugin/src/server/run-store.ts:85; runId has no separator or .., scopeBase from a cwd admitted by withCwd (admitRouteCwdParam routes.ts:169)"
-    },
-    {
-      "ruleId": "js/path-injection",
-      "file": "packages/automation-plugin/src/server/run-store.ts",
-      "lineHash": "7b4759c1b97754fa:1",
-      "count": 1,
-      "reason": "false-positive: gate: isSafeRunId packages/automation-plugin/src/server/run-store.ts:85; runId has no separator or .., scopeBase from a cwd admitted by withCwd (admitRouteCwdParam routes.ts:169)"
     },
     {
       "ruleId": "js/missing-rate-limiting",

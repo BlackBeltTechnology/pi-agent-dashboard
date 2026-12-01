@@ -12,7 +12,11 @@
 # analyzed. Only the REPOSITORY-ROOT `spike/` is excluded: the extractor filter
 # `exclude:spike` is root-anchored, so a nested `packages/x/spike/` stays
 # analyzed. The spike gate (change codeql-model-pack-and-mirror) depends on that.
-# See change: add-local-codeql-ratchet.
+# Exception: `packages/server/vendor/**` holds UNMODIFIED third-party code (SheetJS 0.20.3,
+# packages/server/vendor/xlsx/PROVENANCE.json). Alerts there are upstream's, not ours to fix
+# in-tree; integrity is guarded by `check-advisory-triage.mjs --xlsx`, advisories by the
+# re-vendor procedure. Before it was vendored the same code sat in node_modules (never scanned).
+# See change: add-local-codeql-ratchet, fix-npm12-remote-tarball-install.
 name: pi-dashboard
 queries: [] # suite defaults: code-scanning (local) / default (CI)
 paths-ignore:
@@ -30,3 +34,4 @@ paths-ignore:
   - site/design-scratch/**
   - "**/e2e/**"
   - spike/**
+  - packages/server/vendor/**
