@@ -112,9 +112,9 @@ echo "[smoke] packed ${#TGZS[@]} tarballs"
 # package.json (dependencies + optionalDependencies, same edges npm follows).
 CLOSURE_TGZS=()
 OPTIONAL_TGZS=()
-while IFS=$'\t' read -r KIND FILE; do
-  if [[ "$KIND" == "closure" ]]; then CLOSURE_TGZS+=("$FILE"); else OPTIONAL_TGZS+=("$FILE"); fi
-done < <(node -e '
+# Captured first so a node/tar failure stops the script under `set -e` (a failed
+# process substitution would silently leave both arrays empty).
+SPLIT=$(node -e '
 const { execFileSync } = require("node:child_process");
 const m = {};
 for (const f of process.argv.slice(1)) {
@@ -134,6 +134,10 @@ for (const n of Object.keys(m).sort()) {
   console.log((seen.has(n) ? "closure" : "optional") + "\t" + m[n].f);
 }
 ' "${TGZS[@]}")
+while IFS=$'\t' read -r KIND FILE; do
+  [[ -n "$KIND" ]] || continue
+  if [[ "$KIND" == "closure" ]]; then CLOSURE_TGZS+=("$FILE"); else OPTIONAL_TGZS+=("$FILE"); fi
+done <<< "$SPLIT"
 echo "[smoke] ${#CLOSURE_TGZS[@]} tarballs in the root dependency closure, ${#OPTIONAL_TGZS[@]} published separately (non-private)"
 if [[ "$CLOSURE_ONLY" -eq 1 ]]; then
   if [[ ${#CLOSURE_TGZS[@]} -eq 0 ]]; then
@@ -250,6 +254,10 @@ done
 echo "[smoke] ✓ no MODULE_NOT_FOUND for amaro in server logs"
 
 if [[ "$RESOLVE_OPTIONAL" -eq 1 ]]; then
+  if [[ ${#OPTIONAL_TGZS[@]} -eq 0 ]]; then
+    echo "[smoke] FAIL: --resolve-optional found no separately published tarball (split broken?)" >&2
+    exit 1
+  fi
   FAILED=()
   for OPT in "${OPTIONAL_TGZS[@]}"; do
     RDIR="$TMP/resolve-$(basename "$OPT" .tgz)"

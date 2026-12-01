@@ -258,7 +258,7 @@ export function checkForbiddenPiPackages(manifests) {
  * Registry ranges/tags, `npm:` aliases and `workspace:`/`file:`/`link:`/`catalog:`
  * specs are fine.
  */
-const REMOTE_SPEC_RE = /^(?:https?:|ssh:|git@|git(?:\+[a-z]+)?:|github:|gitlab:|bitbucket:|gist:|(?!\.)[\w.-]+\/[\w.-]+(?:#.*)?$)/i;
+const REMOTE_SPEC_RE = /^(?:https?:|ssh:|[\w.-]+@[\w.-]+:|git(?:\+[a-z]+)?:|github:|gitlab:|bitbucket:|gist:|(?!\.)[\w.-]+\/[\w.-]+(?:#.*)?$)/i;
 
 /**
  * One failure string per remote-tarball / git dependency spec in a NON-private
@@ -272,7 +272,7 @@ export function checkRemoteSpecs(manifests) {
     if (pkg?.private === true) continue;
     for (const field of ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]) {
       for (const [dep, spec] of Object.entries(pkg?.[field] ?? {})) {
-        if (typeof spec === "string" && REMOTE_SPEC_RE.test(spec)) {
+        if (typeof spec === "string" && REMOTE_SPEC_RE.test(spec.trim())) {
           failures.push(
             `Remote spec: ${rel} ${field}.${dep} = "${spec}" — npm 12 refuses URL-tarball/git deps (allow-remote=none); vendor it instead`,
           );
