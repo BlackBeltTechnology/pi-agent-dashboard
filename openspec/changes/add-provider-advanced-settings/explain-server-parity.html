@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Server side: the three options, explained</title>
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --panel2:#1d212a; --line:#2a2f3a; --fg:#e6e8ee; --muted:#9aa3b2; --ok:#3fb37f; --bad:#e5534b; --warn:#d29922; --acc:#4c8dff; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f7f8fa; --panel:#fff; --panel2:#f1f3f7; --line:#d9dde5; --fg:#1b1f27; --muted:#5b6475; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.55 system-ui, sans-serif; }
+  main { max-width:1040px; margin:0 auto; padding:28px 20px 60px; }
+  h1 { font-size:23px; margin:0 0 6px; } h2 { font-size:18px; margin:36px 0 10px; }
+  p { margin:6px 0; } .muted { color:var(--muted); } b { font-weight:650; }
+  code { font:13px ui-monospace, monospace; background:var(--panel2); border:1px solid var(--line); border-radius:4px; padding:0 4px; }
+  .box { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+  @media (max-width:820px) { .grid2, .grid3 { grid-template-columns:1fr; } }
+  .tag { display:inline-block; font-size:12px; font-weight:650; border-radius:999px; padding:1px 9px; border:1px solid; white-space:nowrap; }
+  .ok { color:var(--ok); border-color:var(--ok); } .bad { color:var(--bad); border-color:var(--bad); } .warn { color:var(--warn); border-color:var(--warn); } .acc { color:var(--acc); border-color:var(--acc); }
+  .flow { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:10px 0; }
+  .node { background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:6px 10px; font-size:14px; }
+  .node.file { border:2px dashed var(--acc); }
+  .node.hit { border-color:var(--ok); } .node.miss { border-color:var(--bad); }
+  .arr { color:var(--muted); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:9px 8px; border-top:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; }
+  .opt h3 { margin:0 0 4px; font-size:16px; }
+  .opt.pick { border:2px solid var(--ok); }
+  .analogy { border-left:3px solid var(--acc); padding:4px 12px; margin:10px 0; color:var(--fg); }
+  ol, ul { margin:6px 0 0 20px; padding:0; } li { margin:4px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Server side: what the three options mean</h1>
+  <p class="muted">You picked <span class="tag ok">C. Hybrid</span>. This page explains A, B and C so you can confirm or change that.</p>
+
+  <h2>1. The problem in one example</h2>
+  <div class="box">
+    <p>You open <b>Edit → Google Vertex AI</b>, set <b>Region = global</b>, and Save. The dialog writes that to <code>~/.pi/agent/models.json</code>.</p>
+    <p>Two different programs then use <code>gemini-4-hydrogen</code>:</p>
+    <div class="grid2" style="margin-top:10px">
+      <div>
+        <p><b>A chat session</b> (pi itself)</p>
+        <div class="flow">
+          <span class="node file">models.json<br><small>Region = global</small></span><span class="arr">→ read ✓ →</span>
+          <span class="node">pi session</span><span class="arr">→</span>
+          <span class="node hit">Google <b>global</b><br><small>200 OK</small></span>
+        </div>
+      </div>
+      <div>
+        <p><b>A flow step / role / plugin</b> (the dashboard server)</p>
+        <div class="flow">
+          <span class="node file">models.json</span><span class="arr">✕ not read →</span>
+          <span class="node">dashboard server</span><span class="arr">→</span>
+          <span class="node miss">Google <b>europe-west1</b><br><small>404</small></span>
+        </div>
+      </div>
+    </div>
+    <div class="analogy">Think of it as two cars sharing one map: the session car reads the updated map, the server car still uses the old printed one. The options are three ways to give the server car the new map.</div>
+  </div>
+
+  <h2>2. What lives in a models.json block</h2>
+  <div class="box">
+    <p>A provider's settings come in two kinds, and pi applies them in <b>two different places</b>:</p>
+    <table>
+      <tr><th>Setting</th><th>Example</th><th>pi applies it…</th></tr>
+      <tr><td><b>Address</b> (<code>baseUrl</code>)</td><td>Vertex region <code>global</code></td><td rowspan="2">on the <b>model</b> (where to call, what the model can do)</td></tr>
+      <tr><td><b>Model tweaks</b> (<code>modelOverrides</code>, extra <code>models</code>, <code>compat</code>)</td><td>context window 1M, images on</td></tr>
+      <tr><td><b>Sign-in extras</b> (<code>headers</code>, <code>authHeader</code>, <code>apiKey</code>)</td><td><code>X-Org: rackinspect</code>, Bearer token</td><td>while attaching the <b>credentials</b> to the call</td></tr>
+    </table>
+    <p class="muted">That split is why option B half-works: copying the first kind is easy, the second kind sits inside pi's credential code.</p>
+  </div>
+
+  <h2>3. The three options</h2>
+  <div class="grid3">
+    <div class="box opt">
+      <h3>A. Hand the server the file</h3>
+      <p><span class="tag bad">rejected</span></p>
+      <p>Tell the server's pi to read <code>models.json</code> itself, like a session does.</p>
+      <p><b>Sounds simplest, but the server isn't a session:</b></p>
+      <ul>
+        <li>It reads the file <b>once at start</b>; your Save wouldn't apply until a restart</li>
+        <li>One typo in the file → pi quietly drops <b>every</b> custom provider</li>
+        <li>A <code>!command</code> key would be <b>run as a shell command</b> on the server</li>
+        <li>It clashes with the dashboard's own custom-provider list (keys get lost)</li>
+      </ul>
+    </div>
+    <div class="box opt">
+      <h3>B. Dashboard copies pi's rules</h3>
+      <p><span class="tag warn">works partly</span></p>
+      <p>Dashboard code reads the block and applies each setting itself.</p>
+      <ul>
+        <li>Address + model tweaks <span class="tag ok">work</span></li>
+        <li>Headers <span class="tag ok">work</span></li>
+        <li>Bearer token: flows <span class="tag ok">yes</span>, plugins <span class="tag bad">no</span></li>
+        <li>Key from models.json <span class="tag bad">never</span></li>
+        <li>Our copy of pi's rules can drift when pi updates</li>
+      </ul>
+    </div>
+    <div class="box opt pick">
+      <h3>C. Hybrid</h3>
+      <p><span class="tag ok">your pick · recommended</span></p>
+      <p>Split by the two kinds from section 2:</p>
+      <ul>
+        <li><b>Address + sign-in extras</b> → given to the server's pi with the call it already uses for custom providers (<code>registerProvider</code>). <b>pi's own code</b> applies them, on flows <i>and</i> plugins.</li>
+        <li><b>Model tweaks</b> → applied by the dashboard (pi has no slot for them in that call).</li>
+        <li>Re-applied on every Save, no restart.</li>
+        <li><code>!command</code> never runs on the server.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>4. Result per option, same example</h2>
+  <div class="box">
+    <table>
+      <tr><th>After you save…</th><th>A. file</th><th>B. copy rules</th><th>C. hybrid</th></tr>
+      <tr><td>Region = global → flow step with gemini-4-hydrogen</td><td><span class="tag warn">after restart</span></td><td><span class="tag ok">works</span></td><td><span class="tag ok">works</span></td></tr>
+      <tr><td>Context window 1M → model picker shows it</td><td><span class="tag warn">after restart</span></td><td><span class="tag ok">yes</span></td><td><span class="tag ok">yes</span></td></tr>
+      <tr><td>Extra header <code>X-Org</code> → plugin call sends it</td><td><span class="tag warn">after restart</span></td><td><span class="tag ok">yes</span></td><td><span class="tag ok">yes</span></td></tr>
+      <tr><td>Bearer token (<code>authHeader</code>) → plugin call</td><td><span class="tag warn">after restart</span></td><td><span class="tag bad">no</span></td><td><span class="tag ok">yes</span></td></tr>
+      <tr><td>Typo elsewhere in models.json</td><td><span class="tag bad">all custom providers vanish</span></td><td><span class="tag ok">only that provider skipped</span></td><td><span class="tag ok">only that provider skipped</span></td></tr>
+      <tr><td>A key written as <code>!op read …</code></td><td><span class="tag bad">server runs it</span></td><td><span class="tag ok">not run</span></td><td><span class="tag ok">not run</span></td></tr>
+      <tr><td>Copy "Vertex global" next to "Vertex"</td><td colspan="3"><span class="tag acc">same in all three</span> registered like a custom provider: base's models + its own address/headers/key</td></tr>
+    </table>
+  </div>
+
+  <h2>5. What C costs</h2>
+  <div class="box">
+    <ul>
+      <li>Server code: for each built-in provider with a block, one <code>registerProvider</code> call plus applying model tweaks to the dashboard's model list.</li>
+      <li>Two shipped rules get rewritten in the spec: "built-in model always wins" (a block's own model now replaces it, as in pi) and "the server never reads models.json provider settings".</li>
+      <li>One open check for the build: a built-in with this extra layer must behave exactly like the plain built-in (pi sessions already go through this path whenever a block exists).</li>
+    </ul>
+  </div>
+</main>
+</body>
+</html>
