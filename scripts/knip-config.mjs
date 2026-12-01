@@ -5,9 +5,8 @@
  * Knip cannot infer this repo's entry points, and an UNROOTED graph does not
  * merely under-report: it reports reachable files as dead. Measured during the
  * spike — with no config, Knip claimed 723 findings and 90 unused files, of
- * which `canvas-tool.ts` (imported on the next line by `bridge.ts`),
- * `flow-question-adapter.ts` and `remote-connect-preload.ts` were plain false
- * positives. Rooting the graph took it to 437 findings and 10 unused files, all
+ * which `canvas-tool.ts` (imported on the next line by `bridge.ts`) and
+ * `remote-connect-preload.ts` were plain false positives. Rooting the graph took it to 437 findings and 10 unused files, all
  * ten exact-verified true positives.
  *
  * Three entry conventions are load-bearing and non-obvious:

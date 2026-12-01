@@ -34,7 +34,7 @@ hardcode any specific component-type literal (e.g. the previous
 
 - **WHEN** `session.currentTool === "ask_user"`
 - **AND** the session's pending PromptBus request has component type
-  registered with `placement: "widget-bar"` (e.g. `"flow-question"` or
+  registered with `placement: "widget-bar"` (e.g.
   `"architect-prompt"`)
 - **THEN** the card SHALL NOT apply `card-input-stripes`
 - **AND** the card SHALL apply `card-working-pulse` if
@@ -77,7 +77,7 @@ The `ActivityIndicator` component SHALL display the distinct label **"Needs
 you"** when the session is executing the `ask_user` tool (chat-routed),
 disambiguating it from the passive idle state. It SHALL fall back to its generic
 streaming label when the pending prompt is flow-routed / widget-bar-placed
-(component type `flow-question`, `architect-prompt`, etc.) since the slot owning
+(component type `architect-prompt`, etc.) since the slot owning
 that prompt already conveys the cue. The blocked-on-you state SHALL be conveyed
 by **icon + label + color + dot shape** together, never by color alone.
 

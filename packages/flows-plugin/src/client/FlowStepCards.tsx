@@ -14,6 +14,7 @@
 import { SettingsStatusPill, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import React from "react";
+import { openQuestionsFor, questionHistoryFor } from "../flow-questions.js";
 import type { FlowAgentState, FlowState } from "../types.js";
 import { FlowAgentCard } from "./FlowAgentCard.js";
 import { FLOW_CARD_GRID_CLASS, FLOW_CARD_GRID_CONTAINER_CLASS } from "./flow-card-grid.js";
@@ -23,6 +24,8 @@ interface CardCommon {
   sessionId?: string;
   selectedStepId: string | null;
   onSelect: (stepId: string) => void;
+  /** Clock for question countdowns (one per panel). See change: adopt-flow-parent-mailbox. */
+  now?: number;
 }
 
 /** Branch labels of a decision step that were not chosen. */
@@ -102,6 +105,9 @@ function GroupCard({
               agent={{ ...item, label: item.label ?? item.itemKey }}
               session={common.session}
               sessionId={common.sessionId}
+              openQuestions={openQuestionsFor(state, stepId, item.itemIndex)}
+              questionHistory={questionHistoryFor(state, stepId, item.itemIndex)}
+              now={common.now}
             />
           </div>
         ))}
@@ -121,6 +127,9 @@ function StepCard({ agent, state, ...common }: CardCommon & { agent: FlowAgentSt
       sessionId={common.sessionId}
       selected={common.selectedStepId === stepId}
       onSelect={common.onSelect}
+      openQuestions={openQuestionsFor(state, stepId)}
+      questionHistory={questionHistoryFor(state, stepId)}
+      now={common.now}
     />
   );
   if (agent.status === "skipped") {

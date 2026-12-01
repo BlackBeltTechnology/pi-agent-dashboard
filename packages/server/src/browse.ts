@@ -15,6 +15,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { forbiddenGrantSubjects, isForbiddenGrantSubject } from "@blackbelt-technology/pi-dashboard-shared/forbidden-subjects.js";
 import { isFilesystemRoot } from "@blackbelt-technology/pi-dashboard-shared/platform/paths.js";
 import { isPortableProjectName, projectNameProblem } from "@blackbelt-technology/pi-dashboard-shared/project-name.js";
 import type { BrowseEntry, BrowseFlagEntry, BrowseResult, CreateProjectErrorReason } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
@@ -64,6 +65,25 @@ function rankTier(name: string, qLower: string): number {
   return 3;
 }
 
+export interface ListDirectoriesOptions {
+  detect?: boolean;
+  /** List files after directories (stat-based; symlinks to files included). */
+  files?: boolean;
+  /** Include dot entries. */
+  hidden?: boolean;
+  /** Extension filter (case-insensitive, leading dot optional, comma-separated). Needs `files`. */
+  ext?: string;
+  /** Drop entries inside forbidden-subjects locations (non-local callers); applies with `files` / `hidden`. */
+  excludeForbidden?: boolean;
+}
+
+/** `"json,.PEM"` -> `{".json", ".pem"}`; empty -> null (no filter). */
+function parseExtFilter(raw: string | undefined): Set<string> | null {
+  const parts = (raw ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+  if (parts.length === 0) return null;
+  return new Set(parts.map((x) => (x.startsWith(".") ? x : `.${x}`)));
+}
+
 /**
  * List subdirectories of a given path.
  * Excludes hidden directories (starting with ".").
@@ -75,9 +95,11 @@ function rankTier(name: string, qLower: string): number {
 export async function listDirectories(
   dirPath?: string,
   q?: string,
-  opts?: { detect?: boolean },
+  opts?: ListDirectoriesOptions,
 ): Promise<BrowseResult> {
   const detect = opts?.detect === true;
+  const withFiles = opts?.files === true;
+  const hidden = opts?.hidden === true;
   const resolved = dirPath ?? os.homedir();
 
   // Verify the directory exists and is a directory
@@ -87,36 +109,63 @@ export async function listDirectories(
   }
 
   const rawEntries = await fs.readdir(resolved, { withFileTypes: true });
+  const visible = (name: string) => hidden || !name.startsWith(".");
+  const qLower = (q ?? "").trim().toLowerCase();
 
-  // Filter: directories only, no hidden dirs
-  let dirs = rawEntries.filter(
-    (e) => e.isDirectory() && !e.name.startsWith(".")
-  );
-
-  // Apply optional substring filter + tiered ranking
-  const qTrim = (q ?? "").trim();
-  if (qTrim) {
-    const qLower = qTrim.toLowerCase();
-    const ranked = dirs
+  // Optional substring filter + tiered ranking; alphabetical otherwise.
+  const rankGroup = <T extends { name: string }>(items: T[]): T[] => {
+    if (!qLower) {
+      return items.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+    }
+    const ranked = items
       .map((d) => ({ d, tier: rankTier(d.name, qLower) }))
       .filter((x) => x.tier < 4);
     ranked.sort((a, b) => {
       if (a.tier !== b.tier) return a.tier - b.tier;
       return a.d.name.toLowerCase().localeCompare(b.d.name.toLowerCase());
     });
-    dirs = ranked.map((x) => x.d);
-  } else {
-    // Alphabetical, case-insensitive
-    dirs.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+    return ranked.map((x) => x.d);
+  };
+
+  let dirs = rawEntries.filter((e) => e.isDirectory() && visible(e.name));
+
+  // Files (opt-in): stat-based so a symlink to a file counts.
+  let files: { name: string }[] = [];
+  if (withFiles) {
+    const exts = parseExtFilter(opts?.ext);
+    const candidates = rawEntries.filter(
+      (e) => !e.isDirectory() && visible(e.name) && (!exts || exts.has(path.extname(e.name).toLowerCase())),
+    );
+    const kept = await Promise.all(
+      candidates.map(async (e) => {
+        if (e.isFile()) return e;
+        if (!e.isSymbolicLink()) return null;
+        try {
+          return (await fs.stat(path.join(resolved, e.name))).isFile() ? e : null;
+        } catch {
+          return null;
+        }
+      }),
+    );
+    files = kept.filter((e): e is NonNullable<typeof e> => e !== null);
   }
 
-  // Cap at MAX_ENTRIES (AFTER filtering/ranking)
-  const capped = dirs.slice(0, MAX_ENTRIES);
+  // Non-local listings that widen the view never reveal credential locations.
+  if (opts?.excludeForbidden && (withFiles || hidden)) {
+    const sets = forbiddenGrantSubjects();
+    const allowed = (name: string) => !isForbiddenGrantSubject(path.join(resolved, name), undefined, sets);
+    dirs = dirs.filter((d) => allowed(d.name));
+    files = files.filter((f) => allowed(f.name));
+  }
+
+  // Cap each group at MAX_ENTRIES (AFTER filtering/ranking)
+  const capped = rankGroup(dirs).slice(0, MAX_ENTRIES);
+  const cappedFiles = rankGroup(files).slice(0, MAX_ENTRIES);
 
   // Build entries. When `detect` is opt-in, probe `.git` / `.pi` for each
-  // surviving entry; otherwise omit the flag fields entirely so the
-  // single-syscall fast path stays a single syscall.
-  const entries: BrowseEntry[] = detect
+  // surviving directory (never a file); otherwise omit the flag fields entirely
+  // so the single-syscall fast path stays a single syscall.
+  const dirEntries: BrowseEntry[] = detect
     ? await Promise.all(
         capped.map(async (d) => {
           const fullPath = path.join(resolved, d.name);
@@ -125,6 +174,10 @@ export async function listDirectories(
         }),
       )
     : capped.map((d) => ({ name: d.name, path: path.join(resolved, d.name) }));
+  const entries: BrowseEntry[] = [
+    ...dirEntries,
+    ...cappedFiles.map((f) => ({ name: f.name, path: path.join(resolved, f.name), isFile: true })),
+  ];
 
   // Parent: null for any filesystem root (`/`, `C:\`, `\\server\share\`).
   // Previously this was `resolved === "/"`, which only recognized the Unix

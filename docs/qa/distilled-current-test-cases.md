@@ -234,10 +234,10 @@ Cases are grounded in a *source digest* (testids/text/handlers), not a running a
 - [ ] **NEW** [flow-launch-run] A gated unavailable flow in FlowLaunchDialog appears greyed out with its reason on tooltip.
 - [ ] **NEW** [SessionFlowActions] Clicking Run Flow… opens the flow run menu; Delete Flow removes the selected flow.
 - [ ] **NEW** [flow-activity-badge] Clicking Abort in FlowActivityBadge aborts the running flow.
-- [ ] **NEW** [FlowDashboard] Toggling AUTO (Toggle autonomous mode) switches autonomous mode and Abort flow aborts the active flow.
-- [ ] **NEW** [flow-question-card] Submitting flow-question-card via Submit (or Yes) posts the answer and Dismiss clears the card.
-- [ ] **NEW** [flow-questions-transcript] A flow-tagged prompt renders the question widget in FlowDashboard's flow-questions-transcript slot, not in the chat message stream.
-- [ ] **NEW** [flow-question-card] A non-flow ask_user prompt renders via the default chat adapter while flow-tagged prompts render in flow-question-card.
+- [ ] **NEW** [FlowDashboard] Abort flow aborts the active flow; no AUTO toggle is rendered.
+- [ ] **NEW** [FlowAgentCard] A flow step with an open question (`flow_question`) shows a purple `?` node and a Question block on its agent card; a matching `flow_answer` closes it.
+- [ ] **NEW** [FlowAgentCard] Clicking Ask session on the Question block sends `flow.ask-session`; a second click within 30 s is throttled (429 `throttled`) and the card shows the throttled state.
+- [ ] **NEW** [FlowDashboard] While a question is open the whole run shows the waiting state; run end closes unanswered questions as cancelled. Non-flow `ask_user` prompts still render in the chat stream.
 - [ ] **NEW** [FlowAgentCard] A flow agent card displays its name, status, and stats via the ui:agent-card primitive with a stepType-distinct icon/accent (decision/loop/fork vs worker).
 - [ ] **NEW** [FlowAgentCard] An event lacking nodeKind falls back to a FlowAgentCard without breaking the grid, showing Details/Loading… states.
 

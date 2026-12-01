@@ -196,8 +196,8 @@ function ev(eventType: string, timestamp: number, data: Record<string, unknown>)
   return { seq: timestamp, timestamp, eventType, data } as any;
 }
 
-describe("reduceFlowsSessionState — lastFlowStartedAt / lastAutonomousMode / lastRejection", () => {
-  it("tracks autonomous mode with no flowState, start time, and rejections without clobbering", () => {
+describe("reduceFlowsSessionState — lastFlowStartedAt / lastRejection", () => {
+  it("tracks start time and rejections without clobbering; AUTO is gone (X7)", () => {
     const e1 = ev("flow_autonomous_changed", 600, { enabled: false });
     const e2 = ev("flow_started", 700, {
       flowName: "R",
@@ -209,10 +209,11 @@ describe("reduceFlowsSessionState — lastFlowStartedAt / lastAutonomousMode / l
 
     const s1 = reduceFlowsSessionState([e1]);
     expect(s1.flowState).toBeNull();
-    expect(s1.lastAutonomousMode).toBe(false);
+    expect("lastAutonomousMode" in s1).toBe(false);
 
     const s2 = reduceFlowsSessionState([e1, e2]);
-    expect(s2.lastAutonomousMode).toBe(true);
+    expect("lastAutonomousMode" in s2).toBe(false);
+    expect(s2.flowState && "autonomousMode" in s2.flowState).toBe(false);
     expect(s2.lastFlowStartedAt).toBe(700);
 
     const s3 = reduceFlowsSessionState([e1, e2, e3]);

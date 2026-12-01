@@ -324,7 +324,6 @@ function stateWith(over: Partial<FlowState>, cards: FlowAgentState[]): FlowState
     flowName: "f",
     task: "t",
     status: "running",
-    autonomousMode: false,
     agents: new Map(cards.map((c) => [c.stepId, c])),
     dagSteps: cards.map((c) => ({ id: c.stepId, stepType: c.stepId === "triage" ? "agent-decision" : "agent", agent: c.agentName, blockedBy: [] })),
     ...over,
@@ -407,6 +406,52 @@ describe("graph stays minimal (E31)", () => {
     expect(text).not.toContain("RESULT-XYZ");
     expect(text).not.toContain("bug found");
     expect(c.querySelector('[data-node*="flow-ref"]')).toBeNull();
+  });
+});
+
+// ── Asking steps (adopt-flow-parent-mailbox D3; test-plan E15). ──
+describe("asking steps in the graph (E15)", () => {
+  const forkState = (questions: FlowState["questions"]) => {
+    const s = stateWith(
+      { questions, groups: { review: [0, 1, 2].map((i) => card("review", "running", { itemIndex: i })) } },
+      [card("implement", "running"), card("review", "running")],
+    );
+    s.dagSteps!.push({ id: "gate", stepType: "fork", blockedBy: [], branches: { ship: "implement" } });
+    return s;
+  };
+  const Q = (id: string, stepId: string, extra = {}) => ({ id, stepId, question: "?", ...extra });
+  const asking = {
+    a: Q("a", "implement"),
+    b: Q("b", "gate"),
+    c: Q("c", "review", { item: { index: 2 } }),
+  };
+
+  it("marks agent, fork and fan-out group steps asking; nodes and edges unchanged", () => {
+    const withQ = forkState(asking);
+    const without = forkState({});
+    const steps = flowStateToGraphSteps(withQ);
+    expect(steps.filter((s) => s.asking).map((s) => s.id).sort()).toEqual(["gate", "implement", "review"]);
+    const a = computeLayout(steps);
+    const b = computeLayout(flowStateToGraphSteps(without));
+    expect(a.nodes.map((n) => n.id)).toEqual(b.nodes.map((n) => n.id));
+    expect(a.edges.map((e) => `${e.source}>${e.target}`)).toEqual(b.edges.map((e) => `${e.source}>${e.target}`));
+    expect(steps.map((s) => s.statusWord)).toEqual(flowStateToGraphSteps(without).map((s) => s.statusWord));
+  });
+
+  it("renders the asking style: purple ? icon, fork keeps its stripe", () => {
+    const c = renderGraph(forkState(asking));
+    const gate = c.querySelector('[data-node="gate"]') as Element;
+    expect(gate.hasAttribute("data-asking")).toBe(true);
+    expect(gate.querySelector('rect[width="4"]')).not.toBeNull();
+    expect(gate.querySelector("path")?.getAttribute("fill")).toBe("#c084fc");
+    expect(c.querySelector('[data-node="implement"] path')?.getAttribute("fill")).toBe("#c084fc");
+  });
+
+  it("an answered question returns the node to its status style", () => {
+    const c = renderGraph(forkState({ a: { ...asking.a, closed: { via: "reply" as const } } }));
+    const node = c.querySelector('[data-node="implement"]') as Element;
+    expect(node.hasAttribute("data-asking")).toBe(false);
+    expect(node.querySelector("path")?.getAttribute("fill")).not.toBe("#c084fc");
   });
 });
 
@@ -511,7 +556,6 @@ describe("computeLayout — engine order + error-only sink", () => {
       flowName: "f",
       task: "t",
       status: "running",
-      autonomousMode: false,
       agents: new Map(),
       dagSteps: [
         { id: "a", stepType: "agent", agent: "a", blockedBy: [] },

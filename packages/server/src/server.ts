@@ -3756,6 +3756,10 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   registerProviderAuthRoutes(fastify, {
     piGateway,
     browserGateway,
+    // Key-file inspection reads only inside the browse confinement a remote
+    // request gets. See change: add-provider-env-config (D7).
+    browseConfine: (request) =>
+      isLocallyTrusted({ ip: request.ip, headers: request.headers }, localTrust) ? Promise.resolve(null) : browseRoots(),
     radiusMcp: {
       service: () => {
         radiusMcpService ??= createMcpClientConfigService({

@@ -14,7 +14,12 @@ import os from "node:os";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
-import type { ProviderAuthStatus } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
+import { detectMethod, isSecretEnv, missingFields } from "@blackbelt-technology/pi-dashboard-shared/provider-env-catalog.js";
+import type {
+  ProviderAuthStatus,
+  ProviderEnvVarStatus,
+  ProviderKeyCheck,
+} from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import type { ProviderInfo } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { getLatestCatalogue, isCatalogueReady } from "../package/provider-catalogue-cache.js";
 import { readProvidersFromDisk } from "../package/provider-probe.js";
@@ -34,14 +39,17 @@ import {
   type OAuthRegistryEntry,
 } from "./provider-auth-handlers.js";
 import { getRegistryRuntime } from "./provider-auth-registry.js";
+import { computeReadiness, invalidateReadiness } from "./provider-readiness.js";
 import { buildRuntimeCatalogue } from "./runtime-provider-catalogue.js";
+import { keyCheckSnapshot } from "./vertex-key-check.js";
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
 const AUTH_DIR = path.join(os.homedir(), ".pi", "agent");
 const AUTH_PATH = path.join(AUTH_DIR, "auth.json");
 
-export type ApiKeyCredential = { type: "api_key"; key: string };
+/** pi's api-key credential: `key` and `env` are both optional (pi writes all shapes). */
+export type ApiKeyCredential = { type: "api_key"; key?: string; env?: Record<string, string> };
 export type OAuthCredential = { type: "oauth"; refresh: string; access: string; expires: number; [k: string]: unknown };
 export type AuthCredential = ApiKeyCredential | OAuthCredential;
 export type AuthData = Record<string, AuthCredential>;
@@ -290,7 +298,21 @@ export class CredentialTypeConflictError extends Error {
  * See change: fix-provider-auth-lock-contention.
  */
 export async function writeCredential(provider: string, credential: AuthCredential): Promise<void> {
-  await withLock(() => {
+  await writeCredentialWith(provider, credential.type, () => credential);
+}
+
+/**
+ * The ONE locked write body: corrupt-unbacked refusal, quarantine mode, and the
+ * cross-type refusal, then `transform(stored)` computes the entry to write.
+ * `transform` runs inside the lock and may throw to refuse without writing.
+ * See change: add-provider-env-config (D3).
+ */
+async function writeCredentialWith(
+  provider: string,
+  attemptedType: AuthCredential["type"],
+  transform: (stored: AuthCredential | undefined) => AuthCredential,
+): Promise<AuthCredential> {
+  return withLock((): AuthCredential => {
     const checked = readAuthJsonChecked();
     if (checked.corrupt && !checked.quarantined) throw corruptUnbackedRefusal();
     const data = checked.data;
@@ -299,13 +321,90 @@ export async function writeCredential(provider: string, credential: AuthCredenti
     // here would silently destroy a stored subscription login or key. Same-type
     // writes (api-key overwrite, OAuth token refresh) are unaffected.
     // See change: redesign-providers-settings-page (D2).
-    const stored = data[provider];
-    if (stored && stored.type !== credential.type) {
-      throw new CredentialTypeConflictError(provider, stored.type, credential.type);
+    const stored = Object.hasOwn(data, provider) ? data[provider] : undefined;
+    if (stored && stored.type !== attemptedType) {
+      throw new CredentialTypeConflictError(provider, stored.type, attemptedType);
     }
-    data[provider] = credential;
+    const next = transform(stored);
+    data[provider] = next;
     writeAuthJson(data, checked.corrupt ? 0o600 : undefined);
+    invalidateReadiness();
+    return next;
   });
+}
+
+/** A refused api-key / `env` write (400). `code` is the client's i18n key. */
+export class EnvWriteError extends Error {
+  readonly code: string;
+  readonly vars?: Record<string, string>;
+  constructor(code: string, vars?: Record<string, string>) {
+    super(code);
+    this.name = "EnvWriteError";
+    this.code = code;
+    if (vars) this.vars = vars;
+  }
+}
+
+export interface ApiKeyPatch {
+  /** string = replace, `null` = remove, absent = keep. */
+  key?: string | null;
+  /** Patch: `set` names written, `remove` names deleted, every other name kept. */
+  env?: { set?: Record<string, string>; remove?: string[] };
+}
+
+const ENV_MAX_VARS_STORED = 64;
+
+/** Whether `key` references `name` as `$NAME` or `${NAME}` (conservative, textual). */
+function keyReferences(key: string | undefined, name: string): boolean {
+  if (!key) return false;
+  return key.includes(`\${${name}}`) || new RegExp(`\\$${name}(?![A-Za-z0-9_])`).test(key);
+}
+
+/**
+ * Merge an api-key write into the stored credential under the auth.json lock
+ * (D3). The caller validated names/values statelessly (D4); the checks that
+ * need the stored entry run here: `nothing_to_save`, `env_key_reference`,
+ * `env_too_many`. The patch is applied onto a null-prototype object.
+ * Returns the written entry and whether the key changed.
+ */
+export async function mergeApiKeyCredential(
+  provider: string,
+  patch: ApiKeyPatch,
+): Promise<{ credential: ApiKeyCredential; keyChanged: boolean }> {
+  let keyChanged = false;
+  const credential = await writeCredentialWith(provider, "api_key", (storedAny) => {
+    // Cross-type entries were refused before the transform runs.
+    const stored = storedAny as ApiKeyCredential | undefined;
+    const set = patch.env?.set ?? {};
+    const remove = patch.env?.remove ?? [];
+    const setNames = Object.keys(set);
+    const emptyPatch = setNames.length === 0 && remove.length === 0;
+    if (patch.key === undefined && emptyPatch) {
+      // An empty `env` object creates a bare entry only when nothing is stored
+      // (Bedrock Host login); otherwise there is nothing to save.
+      if (stored || patch.env === undefined) throw new EnvWriteError("provider_auth.nothing_to_save");
+    }
+    if (patch.key === null && !stored && setNames.length === 0) {
+      throw new EnvWriteError("provider_auth.nothing_to_save");
+    }
+    const nextKey = patch.key === undefined ? stored?.key : (patch.key ?? undefined);
+    for (const name of remove) {
+      if (keyReferences(nextKey, name)) throw new EnvWriteError("provider_auth.env_key_reference", { name });
+    }
+    const env: Record<string, string> = Object.create(null);
+    for (const [n, v] of Object.entries(stored?.env ?? {})) env[n] = v;
+    for (const n of remove) delete env[n];
+    for (const n of setNames) env[n] = set[n];
+    if (Object.keys(env).length > ENV_MAX_VARS_STORED) throw new EnvWriteError("provider_auth.env_too_many");
+    const next: ApiKeyCredential = { ...(stored ?? {}), type: "api_key" };
+    delete next.key;
+    delete next.env;
+    if (nextKey !== undefined) next.key = nextKey;
+    if (Object.keys(env).length > 0) next.env = env;
+    keyChanged = nextKey !== stored?.key;
+    return next;
+  });
+  return { credential: credential as ApiKeyCredential, keyChanged };
 }
 
 /**
@@ -371,6 +470,7 @@ export async function removeCredential(
     if (opts.createIfMissing === false && !stored && !checked.corrupt) return;
     delete data[provider];
     writeAuthJson(data, checked.corrupt ? 0o600 : undefined);
+    invalidateReadiness();
     if (stored) opts.onRemoved?.();
   }, opts);
 }
@@ -427,9 +527,12 @@ export function _buildAuthStatus(
   catalogue: ProviderInfo[],
   authData: AuthData,
   oauthEntries: OAuthRegistryEntry[],
+  opts: AuthStatusInputs = {},
 ): ProviderAuthStatus[] {
   const statuses: ProviderAuthStatus[] = [];
   const oauthIds = oauthIdsFrom(oauthEntries, authData);
+  /** auth.json keys a catalogue api-key row already covers. */
+  const apiRowKeys = new Set<string>();
 
   const pushOAuthRow = (
     id: string,
@@ -487,7 +590,8 @@ export function _buildAuthStatus(
       : entry.displayName;
     const authJsonKey = entry.id;
     const cred = authData[authJsonKey];
-    const hasStoredKey = !!(cred && cred.type === "api_key" && (cred as ApiKeyCredential).key);
+    // Any stored api-key credential counts — key, env, both or neither (D5).
+    const hasStoredKey = cred?.type === "api_key";
     // D1 — one rule for EVERY api-key row, twin or not.
     //
     // `source: "stored"` is excluded as catalogue evidence because a stored
@@ -537,8 +641,7 @@ export function _buildAuthStatus(
     if (hasStoredKey) row.source = "stored";
     else if (rowConfigured && entry.source != null) row.source = entry.source;
     if (hasStoredKey) {
-      const key = (cred as ApiKeyCredential).key;
-      row.maskedKey = key.length >= 12 ? `${key.slice(0, 5)}...${key.slice(-3)}` : "****";
+      addStoredApiKeyFields(row, authJsonKey, cred as ApiKeyCredential, opts);
     } else if (entry.ambient) {
       row.maskedKey = "(ambient)";
     }
@@ -546,9 +649,75 @@ export function _buildAuthStatus(
     if (entry.ambient) row.ambient = true;
     if (rowConfigured && entry.source === "environment" && entry.authLabel) row.authLabel = entry.authLabel;
     statuses.push(row);
+    apiRowKeys.add(authJsonKey);
+  }
+
+  // Stored api-key credentials no catalogue row covers (a provider outside the
+  // catalogue, an extension-registered one): still listed, so they can be
+  // removed. Custom endpoints stay with their own section (D5).
+  const customIds = new Set([...(opts.customIds ?? []), ...catalogue.filter((e) => e.custom).map((e) => e.id)]);
+  for (const [id, cred] of Object.entries(authData)) {
+    if (cred?.type !== "api_key" || apiRowKeys.has(id) || customIds.has(id)) continue;
+    const uiId = oauthIds.has(id) ? `${id}-api` : id;
+    const row: ProviderAuthStatus = {
+      id: uiId,
+      name: oauthIds.has(id) ? `${id} (API Key)` : id,
+      flowType: "api_key",
+      authenticated: true,
+      configured: true,
+      source: "stored",
+    };
+    addStoredApiKeyFields(row, id, cred, opts);
+    statuses.push(row);
   }
 
   return statuses;
+}
+
+/** Precomputed, I/O-derived inputs `_buildAuthStatus` stays pure over (D5). */
+export interface AuthStatusInputs {
+  /** pi readiness by auth.json key (absent = unknown). */
+  readiness?: ReadonlyMap<string, boolean>;
+  /** Vertex key-check results by auth.json key (D8). */
+  keyChecks?: ReadonlyMap<string, ProviderKeyCheck>;
+  /** Ids registered from `providers.json` (custom endpoints). */
+  customIds?: Iterable<string>;
+}
+
+function maskKey(key: string): string {
+  return key.length >= 12 ? `${key.slice(0, 5)}...${key.slice(-3)}` : "****";
+}
+
+/**
+ * Fields of a row backed by a stored api-key credential: `maskedKey` (only with
+ * a key), masked `env`, `piReady`, detected `method`, `missing` (only when pi
+ * says not ready) and `keyCheck`. Values never leave the server for secret,
+ * uncatalogued or userinfo-URL variables. See change: add-provider-env-config (D5).
+ */
+function addStoredApiKeyFields(
+  row: ProviderAuthStatus,
+  authJsonKey: string,
+  cred: ApiKeyCredential,
+  opts: AuthStatusInputs,
+): void {
+  if (typeof cred.key === "string" && cred.key) row.maskedKey = maskKey(cred.key);
+  const env = cred.env && typeof cred.env === "object" ? cred.env : {};
+  const names = Object.keys(env);
+  if (names.length > 0) {
+    row.env = names.map((name): ProviderEnvVarStatus => {
+      const value = typeof env[name] === "string" ? env[name] : "";
+      return isSecretEnv(authJsonKey, name, value) ? { name, secret: true } : { name, value };
+    });
+  }
+  const piReady = opts.readiness?.get(authJsonKey);
+  if (piReady !== undefined) row.piReady = piReady;
+  const method = detectMethod(authJsonKey, { hasKey: !!cred.key, env });
+  if (method) {
+    row.method = method.id;
+    if (piReady === false) row.missing = missingFields(method, env);
+  }
+  const keyCheck = opts.keyChecks?.get(authJsonKey);
+  if (keyCheck) row.keyCheck = keyCheck;
 }
 
 // ── Public API: status / OAuth meta / id resolution ─────────────────────────
@@ -567,8 +736,21 @@ export async function resolveCatalogue(): Promise<ProviderInfo[]> {
   });
 }
 
+/**
+ * Status with pi readiness (bounded, cached per auth.json stamp) and the
+ * in-memory Vertex key checks. See change: add-provider-env-config (D5, D8).
+ */
 export async function getAuthStatus(): Promise<ProviderAuthStatus[]> {
-  return _buildAuthStatus(await resolveCatalogue(), readAuthJson(), getOAuthRegistry());
+  const authData = readAuthJson();
+  const [catalogue, readiness] = await Promise.all([
+    resolveCatalogue(),
+    computeReadiness(authData, { runtime: getRegistryRuntime(), authPath: AUTH_PATH }),
+  ]);
+  return _buildAuthStatus(catalogue, authData, getOAuthRegistry(), {
+    readiness,
+    keyChecks: keyCheckSnapshot(),
+    customIds: Object.keys(readProvidersFromDisk()),
+  });
 }
 
 export function getOAuthProvidersMeta(

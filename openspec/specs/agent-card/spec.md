@@ -34,7 +34,7 @@ The card shell SHALL render a bordered container with an icon-and-name header an
 
 ### Requirement: Status-derived and selection-derived border
 
-The card shell SHALL derive its border accent from the agent status and selection state.
+The card shell SHALL derive its border accent from the agent status and selection state. A caller MAY pass a question accent (a step waiting for an answer, see `flow-parent-questions`), which SHALL replace the status accent with a purple border accent. The selection accent SHALL win over both.
 
 #### Scenario: Running status accent
 
@@ -56,6 +56,13 @@ The card shell SHALL derive its border accent from the agent status and selectio
 - **WHEN** a click handler is provided
 - **THEN** the card is interactive and indicates it is clickable on hover
 - **AND** when no click handler is provided the card is not interactive
+
+#### Scenario: Question accent replaces the status accent
+
+- **GIVEN** a running card given the question accent
+- **WHEN** it renders unselected
+- **THEN** it shows a purple border accent instead of yellow
+- **AND** when selected it shows the blue selection accent
 
 ### Requirement: Status icon lookup
 

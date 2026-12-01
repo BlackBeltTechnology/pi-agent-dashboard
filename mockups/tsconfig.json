@@ -18,10 +18,11 @@
       "@atlas/*": ["../packages/skill-atlas-plugin/src/*"],
       "@teams/*": ["../packages/agent-teams-plugin/src/*"],
       "@rt/*": ["../packages/dashboard-plugin-runtime/src/*"],
+      "@locate/*": ["./_locate/*"],
       "mock-site/kit": ["../packages/mockup-loop/site/kit.tsx"],
       "@blackbelt-technology/pi-dashboard-shared": ["../packages/shared/src"],
       "@blackbelt-technology/pi-dashboard-client-utils": ["../packages/client-utils/src"]
     }
   },
-  "include": ["mock-site.config.ts", "mock-site.app.tsx", "*/mock.tsx", "../packages/mockup-loop/examples/*/mock.tsx", "../openspec/changes/*/mockups/*/mock.tsx", "../packages/mockup-loop/site/virtual.d.ts"]
+  "include": ["mock-site.config.ts", "mock-site.app.tsx", "*/mock.tsx", "_*/**/*.tsx", "../packages/mockup-loop/examples/*/mock.tsx", "../openspec/changes/*/mockups/*/mock.tsx", "../packages/mockup-loop/site/virtual.d.ts"]
 }

@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "publicExports": [
     "AutomationActionEditorSlot",
     "ComposerContextGroup",
@@ -158,7 +158,7 @@
   },
   "uiPrimitiveProps": {
     "ui:action-list": "component<{ actions: { disabled?: false | true | undefined; icon?: string | undefined; label: string; onClick?: () => void | undefined; tone?: \"caution\" | \"create\" | \"danger\" | \"go\" | undefined; tooltip?: string | undefined }[] }>",
-    "ui:agent-card": "component<{ children?: Iterable<ReactNode> | Promise<AwaitedReactNode> | ReactElement<unknown, string | JSXElementConstructor<any>> | ReactPortal | bigint | false | null | number | string | true | undefined; headerRight?: Iterable<ReactNode> | Promise<AwaitedReactNode> | ReactElement<unknown, string | JSXElementConstructor<any>> | ReactPortal | bigint | false | null | number | string | true | undefined; name: string; onClick?: () => void | undefined; selected?: false | true | undefined; stats?: Iterable<ReactNode> | Promise<AwaitedReactNode> | ReactElement<unknown, string | JSXElementConstructor<any>> | ReactPortal | bigint | false | null | number | string | true | undefined; status: string }>",
+    "ui:agent-card": "component<{ accent?: \"question\" | undefined; children?: Iterable<ReactNode> | Promise<AwaitedReactNode> | ReactElement<unknown, string | JSXElementConstructor<any>> | ReactPortal | bigint | false | null | number | string | true | undefined; headerRight?: Iterable<ReactNode> | Promise<AwaitedReactNode> | ReactElement<unknown, string | JSXElementConstructor<any>> | ReactPortal | bigint | false | null | number | string | true | undefined; name: string; onClick?: () => void | undefined; selected?: false | true | undefined; stats?: Iterable<ReactNode> | Promise<AwaitedReactNode> | ReactElement<unknown, string | JSXElementConstructor<any>> | ReactPortal | bigint | false | null | number | string | true | undefined; status: string }>",
     "ui:chat-view": "component<{ compact?: false | true | undefined; readOnly?: false | true | undefined; sessionId: string }>",
     "ui:confirm-dialog": "component<{ confirmLabel?: string | undefined; message: string; onCancel: () => void; onConfirm: () => void }>",
     "ui:dialog": "ComponentClass<UiDialogProps, any> & { Action: component<{ children: ReactNode; disabled?: boolean | undefined; intent?: UiDialogIntent | undefined; onClick: () => void; testId?: string | undefined }>; Cancel: component<{ children?: ReactNode; onClick: () => void; testId?: string | undefined }>; Footer: component<{ children: ReactNode }> } | FunctionComponent<UiDialogProps> & { Action: component<{ children: ReactNode; disabled?: boolean | undefined; intent?: UiDialogIntent | undefined; onClick: () => void; testId?: string | undefined }>; Cancel: component<{ children?: ReactNode; onClick: () => void; testId?: string | undefined }>; Footer: component<{ children: ReactNode }> }",
@@ -170,7 +170,7 @@
     "ui:markdown-content": "component<{ content: string }>",
     "ui:model-selector": "component<{ allowRoles?: false | true | undefined; current?: string | undefined; models?: ModelInfo[] | undefined; onSelect: (modelLabel: string) => void; placeholder?: string | undefined }>",
     "ui:oauth-flow": "component<{ flow: { error?: string | undefined; phase: \"error\" | \"starting\" | \"waiting\"; status?: OAuthFlowStatus | undefined }; onCancel: (flowId: string) => void; onSendInput: (flowId: string, value: string) => Promise<void> }>",
-    "ui:path-picker": "component<{ initialPath?: string | undefined; onCancel: () => void; onSelect: (absPath: string) => void; open: boolean; title?: string | undefined }>",
+    "ui:path-picker": "component<{ accept?: string[] | undefined; initialPath?: string | undefined; mode?: \"directory\" | \"file\" | undefined; onCancel: () => void; onSelect: (absPath: string) => void; open: boolean; title?: string | undefined }>",
     "ui:popover": "component<{ anchorEl: HTMLElement; children: Iterable<ReactNode> | Promise<AwaitedReactNode> | ReactElement<unknown, string | JSXElementConstructor<any>> | ReactPortal | bigint | false | null | number | string | true | undefined; offset?: number | undefined; onDismiss: () => void }>",
     "ui:searchable-select-dialog": "component<{ emptyMessage?: string | undefined; onCancel: () => void; onSelect: (value: string) => void; options: { badge?: string | undefined; badgeColor?: string | undefined; description?: string | undefined; label: string; value: string }[]; placeholder?: string | undefined; title: string }>",
     "ui:status-pill": "component<{ icon?: string | undefined; state: \"error\" | \"info\" | \"muted\" | \"running\" | \"success\" | \"warn\"; text: string; tooltip?: string | undefined }>",

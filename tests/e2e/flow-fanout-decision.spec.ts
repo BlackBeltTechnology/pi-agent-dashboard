@@ -3,7 +3,7 @@ import { chipRun, expandSummary, pickFlow, waitForFlowsChip } from "./helpers/fl
 import { byTestId, spawnFreshGitSession } from "./helpers/index.js";
 
 /**
- * Real pi-flows 0.10 engine (harness PI_FLOWS_VERSION 0.10.0) running the baked
+ * Real pi-flows 0.14 engine (harness PI_FLOWS_VERSION 0.14.0) running the baked
  * `e2e:fanout` flow: `list` yields 3 items, the multi decision `triage` picks
  * `fan` only (faux `flow-multi-decision`), `fan` runs once per item with item 1
  * failing soft (faux `flow-item-branch`), and `doc` is skipped. Drives the

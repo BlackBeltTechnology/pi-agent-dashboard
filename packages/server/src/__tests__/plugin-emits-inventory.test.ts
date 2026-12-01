@@ -75,13 +75,15 @@ describe("emitEventToSession caller inventory (task 6.22)", () => {
       "dashboard-flows:report-files",
       "flow:abort",
       "flow:architect-abort",
+      "flow:ask-session",
       "flow:delete-request",
       "flow:notify",
       "flow:run",
       "flow:set-edit-mode",
       "flow:summary-dismissed",
-      "flow:toggle-autonomous",
     ]);
+    // AUTO is gone (pi-flows 0.12). See change: adopt-flow-parent-mailbox (E21).
+    expect(m.get("flows")!.manifest.emits).not.toContain("flow:toggle-autonomous");
     expect(m.get("automation")!.manifest.emits).toEqual([]);
   });
 });
@@ -121,7 +123,7 @@ describe("flows manifest emits + claims (E38)", () => {
     "flow:set-edit-mode",
     "flow:abort",
     "flow:architect-abort",
-    "flow:toggle-autonomous",
+    "flow:ask-session",
     "flow:summary-dismissed",
     "flow:delete-request",
     "flow:notify",

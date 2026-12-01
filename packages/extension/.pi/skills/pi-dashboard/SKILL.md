@@ -124,7 +124,6 @@ curl -s -b "pi_dash_token=YOUR_JWT" "$BASE/api/sessions" | jq .
 | Action | Command |
 |--------|---------|
 | Abort flow | `pi-dashboard api POST /api/plugins/flows/control --data '{"sessionId":"ID","action":"flow.abort"}'` |
-| Toggle autonomous | `pi-dashboard api POST /api/plugins/flows/control --data '{"sessionId":"ID","action":"flow.toggle-autonomous"}'` |
 
 ### Model / Thinking
 

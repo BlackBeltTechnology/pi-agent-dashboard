@@ -11,6 +11,14 @@
  */
 
 
+import {
+  catalogIdFor,
+  ENV_MAX_NAME_LENGTH,
+  ENV_MAX_VALUE_LENGTH,
+  ENV_MAX_VARS,
+  providerMethods,
+  validateEnvName,
+} from "@blackbelt-technology/pi-dashboard-shared/provider-env-catalog.js";
 import type { CatalogueReadyResponse, LegacyProviderIdsResponse } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import type { FastifyInstance } from "fastify";
 import { auditLine, auditPrefix, auditRequestFields } from "../auth/audit-log.js";
@@ -30,9 +38,11 @@ import {
 } from "../auth/provider-auth-handlers.js";
 import { oauthRegistryReady } from "../auth/provider-auth-registry.js";
 import {
-  type ApiKeyCredential,
+  type ApiKeyPatch,
   CredentialTypeConflictError,
+  EnvWriteError,
   getAuthStatus,
+  mergeApiKeyCredential,
   getOAuthProvidersMeta,
   oauthIdSet,
   readAuthJson,
@@ -41,6 +51,10 @@ import {
   resolveCatalogue,
   writeCredential,
 } from "../auth/provider-auth-storage.js";
+import { detectHost, type HostDetectDeps } from "../auth/provider-host-detect.js";
+import { inspectKeyFile } from "../auth/provider-key-file.js";
+import { clearKeyCheck, type KeyCheckDeps, startVertexKeyCheck } from "../auth/vertex-key-check.js";
+import type { BrowseRoots } from "../lib/browse-roots.js";
 import {
   configureRadiusMcp,
   type RadiusMcpService,
@@ -76,6 +90,83 @@ export interface ProviderAuthRouteDeps {
     service: () => RadiusMcpService;
     reload: () => Promise<number>;
   };
+  /**
+   * Browse confinement for `GET /api/provider-auth/key-file`: the shared-root
+   * set for a request that is not locally trusted, else `null`. Absent →
+   * unconfined (tests). See change: add-provider-env-config (D7).
+   */
+  browseConfine?: (request: { ip: string; headers: Record<string, unknown> }) => Promise<BrowseRoots | null>;
+  /** Host-detection overrides (tests). */
+  hostDetect?: HostDetectDeps;
+  /** Vertex key-check overrides (tests: stubbed fetch / timeout). */
+  keyCheck?: Omit<KeyCheckDeps, "log">;
+}
+
+type ParsedBody =
+  | { ok: true; provider: string; patch: ApiKeyPatch }
+  | { ok: false; error: { code: string; vars?: Record<string, string> } };
+
+const isPlainObject = (v: unknown): v is Record<string, unknown> =>
+  !!v && typeof v === "object" && !Array.isArray(v);
+
+/** Shape + stateless checks of the PUT body (D3/D4). */
+function parseApiKeyBody(body: unknown): ParsedBody {
+  const bad = (code: string, vars?: Record<string, string>): ParsedBody => ({ ok: false, error: { code, ...(vars ? { vars } : {}) } });
+  if (!isPlainObject(body) || typeof body.provider !== "string" || !body.provider) return bad("provider_auth.provider_required");
+  // A prototype name as an auth.json key would set the object's prototype instead of an entry.
+  if (body.provider === "__proto__" || body.provider === "constructor" || body.provider === "prototype") {
+    return bad("provider_auth.provider_required");
+  }
+  const patch: ApiKeyPatch = {};
+  if (body.key !== undefined) {
+    if (body.key !== null && typeof body.key !== "string") return bad("provider_auth.key_empty");
+    if (body.key === "") return bad("provider_auth.key_empty");
+    patch.key = body.key;
+  }
+  if (body.env !== undefined) {
+    if (!isPlainObject(body.env)) return bad("provider_auth.env_value_invalid");
+    const { set, remove } = body.env;
+    if (set !== undefined && !isPlainObject(set)) return bad("provider_auth.env_value_invalid");
+    if (remove !== undefined && (!Array.isArray(remove) || remove.some((n) => typeof n !== "string"))) {
+      return bad("provider_auth.env_name_invalid");
+    }
+    // Bounded work under the lock: no more names per request than may be stored.
+    if (Object.keys((set as object) ?? {}).length > ENV_MAX_VARS || ((remove as unknown[]) ?? []).length > ENV_MAX_VARS) {
+      return bad("provider_auth.env_too_many");
+    }
+    // Copied onto a null-prototype object: a `__proto__` key stays data.
+    const setCopy: Record<string, string> = Object.create(null);
+    for (const [n, v] of Object.entries((set as Record<string, unknown>) ?? {})) setCopy[n] = v as string;
+    patch.env = { set: setCopy, remove: [...((remove as string[]) ?? [])] };
+  }
+  if (patch.key === undefined && patch.env === undefined) return bad("provider_auth.nothing_to_save");
+  if (patch.env) {
+    const removed = new Set(patch.env.remove);
+    const both = Object.keys(patch.env.set ?? {}).find((n) => removed.has(n));
+    if (both) return bad("provider_auth.env_patch_conflict", { name: both });
+  }
+  return { ok: true, provider: body.provider, patch };
+}
+
+/** Name/value rules (D4) against the provider's catalogue. `null` = valid. */
+function validateEnvPatch(
+  providerId: string,
+  env: ApiKeyPatch["env"],
+): { code: string; vars?: Record<string, string> } | null {
+  if (!env) return null;
+  for (const name of env.remove ?? []) {
+    const err = validateEnvName(providerId, name);
+    if (err === "provider_auth.env_name_invalid") return { code: err, vars: { name: name.slice(0, ENV_MAX_NAME_LENGTH) } };
+  }
+  for (const [name, value] of Object.entries(env.set ?? {})) {
+    const shown = name.slice(0, ENV_MAX_NAME_LENGTH);
+    if (name.length > ENV_MAX_NAME_LENGTH) return { code: "provider_auth.env_value_too_long", vars: { name: shown } };
+    const err = validateEnvName(providerId, name);
+    if (err) return { code: err, vars: { name: shown } };
+    if (typeof value !== "string") return { code: "provider_auth.env_value_invalid", vars: { name } };
+    if (value.length > ENV_MAX_VALUE_LENGTH) return { code: "provider_auth.env_value_too_long", vars: { name } };
+  }
+  return null;
 }
 
 // ── Route registration ───────────────────────────────────────────────────────
@@ -286,22 +377,85 @@ export function registerProviderAuthRoutes(
     },
   );
 
-  // Save API key
-  fastify.put<{ Body: { provider: string; key: string } }>(
+  // Host detection for the settings pane: names, regions, project ids and
+  // account emails only. See change: add-provider-env-config (D6).
+  fastify.get<{ Querystring: { provider?: string } }>("/api/provider-auth/detect", async (request) => {
+    const provider = typeof request.query?.provider === "string" ? request.query.provider : "";
+    const found = detectHost(catalogIdFor(provider), deps.hostDetect);
+    auditLine("provider-auth", "host_detect", {
+      provider: auditPrefix(provider, 64),
+      suggested: found.suggested ?? "",
+      ...auditRequestFields(request),
+    });
+    return found;
+  });
+
+  // Service-account key file → project + account only, behind the browse
+  // confinement for the request. See change: add-provider-env-config (D7).
+  fastify.get<{ Querystring: { path?: string } }>("/api/provider-auth/key-file", async (request, reply) => {
+    const raw = typeof request.query?.path === "string" ? request.query.path : "";
+    if (!raw.trim()) return reply.code(400).send({ ok: false, error: "provider_auth.key_file_not_found" });
+    const roots = deps.browseConfine ? await deps.browseConfine(request) : null;
+    const info = await inspectKeyFile(raw, roots);
+    auditLine("provider-auth", "key_file", {
+      outcome: info.ok ? "ok" : info.error,
+      ...auditRequestFields(request),
+    });
+    return info;
+  });
+
+  // Save an API key and/or an `env` patch (D3). Stateless validation (D4)
+  // here; the checks that need the stored entry run under the lock.
+  fastify.put<{ Body: unknown }>(
     "/api/provider-auth/api-key",
     async (request, reply) => {
       await registryReady;
-      const { provider, key } = request.body ?? {};
-      if (!provider || !key) return reply.code(400).send({ error: "provider and key required" });
+      const parsed = parseApiKeyBody(request.body);
+      if (!parsed.ok) {
+        return reply.code(400).send({ error: parsed.error.code, code: parsed.error.code, ...(parsed.error.vars ? { vars: parsed.error.vars } : {}) });
+      }
+      const { provider, patch } = parsed;
       try {
         // Resolve the authJsonKey for API key providers (e.g., "anthropic-api" → "anthropic")
         const authJsonKey = resolveAuthJsonKey(provider);
-        const credential: ApiKeyCredential = { type: "api_key", key };
-        await writeCredential(authJsonKey, credential);
-        auditLine("provider-auth", "key_set", { provider: auditPrefix(authJsonKey, 64), ...auditRequestFields(request) });
+        const invalid = validateEnvPatch(authJsonKey, patch.env);
+        if (invalid) return reply.code(400).send({ error: invalid.code, code: invalid.code, ...(invalid.vars ? { vars: invalid.vars } : {}) });
+        const { keyChanged } = await mergeApiKeyCredential(authJsonKey, patch);
+        // Names only, never values. See change: add-provider-env-config (D4).
+        // A key-only write keeps today's exact line; env names are appended when present.
+        const envSet = Object.keys(patch.env?.set ?? {}).join(",").slice(0, 512);
+        const envRemove = (patch.env?.remove ?? []).join(",").slice(0, 512);
+        auditLine("provider-auth", "key_set", {
+          provider: auditPrefix(authJsonKey, 64),
+          ...(patch.key === null ? { key: "removed" } : patch.key === undefined ? { key: "kept" } : {}),
+          ...(envSet ? { envSet } : {}),
+          ...(envRemove ? { envRemove } : {}),
+          ...auditRequestFields(request),
+        });
+        // D8 — a Vertex key is checked in the background; the save never waits.
+        const check = providerMethods(authJsonKey).find((m) => m.check)?.check;
+        if (check && typeof patch.key === "string") {
+          startVertexKeyCheck(authJsonKey, patch.key, check.model, {
+            ...deps.keyCheck,
+            log: (line) => auditLine("provider-auth", "key_check", { provider: auditPrefix(line.provider, 64), state: line.state, status: String(line.status ?? "") }),
+          }).catch(() => {}); // settles its own result; never rejects, never awaited by the save
+        } else if (keyChanged) {
+          clearKeyCheck(authJsonKey);
+        }
         notifyBridges();
-        return { ok: true };
+        // The write succeeded: a failing status build must not turn it into a 500.
+        try {
+          const rows = await getAuthStatus();
+          const row = rows.find((r) => r.id === provider) ?? rows.find((r) => r.flowType === "api_key" && resolveAuthJsonKey(r.id) === authJsonKey);
+          return row ? { ok: true, row } : { ok: true };
+        } catch (err) {
+          request.log.warn(err, "Saved; status row unavailable");
+          return { ok: true };
+        }
       } catch (err: any) {
+        if (err instanceof EnvWriteError) {
+          return reply.code(400).send({ error: err.code, code: err.code, ...(err.vars ? { vars: err.vars } : {}) });
+        }
         // D2 — a cross-type clobber is a CONFLICT, not a server fault: 409 with
         // the stable machine code + the stored type, so the client renders a
         // translated message. See change: redesign-providers-settings-page.
@@ -341,6 +495,7 @@ export function registerProviderAuthRoutes(
         // the storage lock, so two concurrent DELETEs log exactly one `removed`.
         let removed = false;
         await removeCredential(authJsonKey, isOAuthRow ? "oauth" : "api_key", { onRemoved: () => { removed = true; } });
+        if (removed) clearKeyCheck(authJsonKey);
         if (removed) auditLine("provider-auth", "removed", { provider: auditPrefix(authJsonKey, 64), ...auditRequestFields(request) });
       } catch (err: any) {
         if (err instanceof CredentialTypeConflictError) {

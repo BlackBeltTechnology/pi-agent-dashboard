@@ -1,0 +1,7 @@
+blocked_by:
+  - change: add-ticket-common-format
+    reason: tix is built on its packages/ticket-cycle scaffold, format core (parse, fold, per-event transition check, derive, tree check, drift rule, theme matcher, migrate(kind, value, from, to), kbFrontmatterConfig), schemas and templates
+not_blocked_by: []
+related:
+  - change: add-ticket-boardui
+    reason: read-only board spawns `tix show KEY --json --root <cwd>` and `tix --version`; consumes cli-schemas/show@1.json

@@ -4,13 +4,18 @@ import { useT, useUiPrimitive, useUiPrimitiveOrNull } from "@blackbelt-technolog
 import { AgentMetricSlot } from "@blackbelt-technology/pi-dashboard-client-utils/extension-ui/AgentMetricSlot";
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import type { FlowAgentState } from "../types.js";
-import { mdiCallSplit, mdiCodeBraces, mdiCodeTags, mdiEyeOffOutline, mdiEyeOutline, mdiFileDocumentOutline, mdiRefresh, mdiSourceBranch } from "@mdi/js";
+import { closeLine } from "../flow-questions.js";
+import type { FlowAgentState, FlowQuestionState } from "../types.js";
+import { mdiCallSplit, mdiCodeBraces, mdiCodeTags, mdiEyeOffOutline, mdiEyeOutline, mdiFileDocumentOutline, mdiHelpCircleOutline, mdiRefresh, mdiSourceBranch } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import React, { useState } from "react";
 import { FlowAgentDetail } from "./FlowAgentDetail.js";
+import { FlowQuestionBlock } from "./FlowQuestionBlock.js";
 import { useOpenFileInEditor } from "./flow-files.js";
 import { formatCost } from "./format-cost.js";
+
+/** Shared shape of the card header's small badges (kind, question). */
+const HEADER_BADGE = "text-[9px] px-1 rounded flex-shrink-0 inline-flex items-center gap-0.5";
 
 /** Last path segment — the card's basename line. Mirrors the editor-pane copies. */
 function basenameOf(p: string): string {
@@ -24,8 +29,18 @@ export function FlowAgentCard({
   session,
   sessionId,
   onSelect,
+  openQuestions,
+  questionHistory,
+  now,
 }: {
   agent: FlowAgentState;
+  /** Open parent-mailbox questions on this card (purple border, `question`
+   *  badge, Question block). See change: adopt-flow-parent-mailbox (D4). */
+  openQuestions?: readonly FlowQuestionState[];
+  /** Closed questions on this card (`Questions (n)` history). */
+  questionHistory?: readonly FlowQuestionState[];
+  /** Clock for remaining times (one per panel, passed down). */
+  now?: number;
   selected?: boolean;
   /** Phase-2 decorator host — used for `agent-metric` filtering by agentId. */
   session?: Pick<DashboardSession, "uiDecorators">;
@@ -69,11 +84,11 @@ export function FlowAgentCard({
   const isCodeKind = kind === "code" || kind === "code-decision";
   const kindBadge =
     kind === "code"
-    ? <span className="text-[9px] text-cyan-400/80 bg-cyan-400/10 px-1 rounded flex-shrink-0 inline-flex items-center gap-0.5"><Icon path={mdiCodeTags} size={0.4} /> code</span>
+    ? <span className={`${HEADER_BADGE} text-cyan-400/80 bg-cyan-400/10`}><Icon path={mdiCodeTags} size={0.4} /> code</span>
     : kind === "code-decision"
-    ? <span className="text-[9px] text-cyan-400/80 bg-cyan-400/10 px-1 rounded flex-shrink-0 inline-flex items-center gap-0.5"><Icon path={mdiCallSplit} size={0.4} /> decision</span>
+    ? <span className={`${HEADER_BADGE} text-cyan-400/80 bg-cyan-400/10`}><Icon path={mdiCallSplit} size={0.4} /> decision</span>
     : kind === "fork" || kind === "agent-decision"
-    ? <span className="text-[9px] text-amber-400/70 bg-amber-400/10 px-1 rounded flex-shrink-0 inline-flex items-center gap-0.5"><Icon path={mdiSourceBranch} size={0.4} /> fork</span>
+    ? <span className={`${HEADER_BADGE} text-amber-400/70 bg-amber-400/10`}><Icon path={mdiSourceBranch} size={0.4} /> fork</span>
     : null;
 
   // Code-node program logs ride the assistant-text channel; the card's
@@ -83,7 +98,9 @@ export function FlowAgentCard({
     : [];
   const outputs = agent.typedOutputs ? Object.entries(agent.typedOutputs).filter(([k]) => k !== "branch") : [];
 
-  const headerRight = agent.loopIteration != null && agent.loopIteration > 0 ? (
+  const asking = (openQuestions?.length ?? 0) > 0;
+  const history = questionHistory ?? [];
+  const baseHeaderRight = agent.loopIteration != null && agent.loopIteration > 0 ? (
     <span className="text-[10px] text-blue-400 flex-shrink-0 inline-flex items-center gap-0.5">
       <Icon path={mdiRefresh} size={0.4} />{agent.loopIteration}/{agent.loopMax}
     </span>
@@ -92,6 +109,20 @@ export function FlowAgentCard({
       <Icon path={mdiRefresh} size={0.4} />{agent.runCount}
     </span>
   ) : kindBadge;
+  // The `question` badge goes BEFORE the loop / re-run / kind badge (all kept).
+  const headerRight = asking ? (
+    <span className="inline-flex items-center gap-1 flex-shrink-0">
+      <span
+        data-testid="flow-card-question-badge"
+        className={`${HEADER_BADGE} text-[var(--accent-purple-text)] bg-[var(--tint-purple-bg)]`}
+      >
+        <Icon path={mdiHelpCircleOutline} size={0.4} /> {t("questionBadge", undefined, "question")}
+      </span>
+      {baseHeaderRight}
+    </span>
+  ) : (
+    baseHeaderRight
+  );
 
   // The stats line is the single carrier for secondary values (D7): a pending
   // blocked card shows `waiting: <deps>` there, else the complete/model/role
@@ -132,6 +163,7 @@ export function FlowAgentCard({
       headerRight={headerRight}
       stats={stats}
       selected={selected}
+      {...(asking ? { accent: "question" as const } : {})}
       onClick={onSelect ? () => onSelect(stepId) : undefined}
     >
       <div className="flex flex-col flex-1">
@@ -181,6 +213,9 @@ export function FlowAgentCard({
           </div>
         )}
 
+        {/* Open questions: the Question block after the body. */}
+        {openQuestions?.map((q) => <FlowQuestionBlock key={q.id} q={q} now={now ?? Date.now()} />)}
+
         {/* Chosen branch (code-decision / agent-decision) */}
         {agent.branch && (
           <div className="mt-1 text-[10px] font-mono">
@@ -206,6 +241,25 @@ export function FlowAgentCard({
         )}
         {agent.status === "error" && agent.outcome === "hard" && (
           <div className="mt-1 text-[10px] text-red-400">✕ hard-failed — halted flow</div>
+        )}
+
+        {/* Closed questions: `Questions (n)` with one close line each; the full
+            line and the answerer's notes are the tooltip. */}
+        {history.length > 0 && (
+          <div data-testid="flow-card-question-history" className="mt-2 flex flex-col gap-0.5 border-t border-[var(--border-subtle)] pt-1 text-[11px]">
+            <span className="text-[var(--text-tertiary)]">{t("questionsHistory", { n: history.length }, `Questions (${history.length})`)}</span>
+            {history.map((q) => {
+              const line = closeLine(q, t);
+              const tip = [q.question, line, q.closed?.notes].filter(Boolean).join("\n");
+              return (
+                <div key={q.id} data-testid="flow-card-question-line" className="flex gap-1 min-w-0 text-[var(--text-secondary)]" title={tip}>
+                  <Icon path={mdiHelpCircleOutline} size={0.4} className="shrink-0 mt-0.5 text-[var(--text-tertiary)]" />
+                  <span className="truncate flex-1 min-w-0">{q.question}</span>
+                  <span data-testid="flow-card-question-close" className="truncate max-w-[50%] text-[var(--text-tertiary)]">{line}</span>
+                </div>
+              );
+            })}
+          </div>
         )}
 
         {/* View source / detail icons — bottom-right of card */}

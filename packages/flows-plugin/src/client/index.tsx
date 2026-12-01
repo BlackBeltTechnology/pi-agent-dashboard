@@ -73,14 +73,10 @@ export {
   useFlowsSessionState,
 } from "./FlowsSessionStateContext.js";
 
-import { registerPromptComponent } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { getFlowsUiStateSnapshot } from "./FlowsUiStateContext.js";
 
-// Register the `flow-question` prompt component type so the shell knows to
-// route flow-tagged prompts to the widget-bar placement instead of inline
-// chat. Idempotent under HMR — `registerPromptComponent` replaces prior
-// entries without throwing. See change: route-flow-asks-to-upper-slot.
-registerPromptComponent({ type: "flow-question", placement: "widget-bar" });
+// No prompt component: pi-flows 0.11+ asks through the parent mailbox
+// (`flow_question`), shown on the asking card. See change: adopt-flow-parent-mailbox (D8).
 
 export type { FlowsUiActions, FlowsUiState } from "./FlowsUiStateContext.js";
 export {getFlowsUiStateSnapshot, 

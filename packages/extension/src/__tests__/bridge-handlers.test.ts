@@ -285,7 +285,6 @@ describe("E5: inbound message dispatch — one row per accepted message type", (
     [{ type: "flow_management", action: "run", flowName: "f", task: "t" }],
     [{ type: "flow_management", action: "delete", flowName: "f" }],
     [{ type: "flow_control", action: "abort" }],
-    [{ type: "flow_control", action: "toggle_autonomous" }],
   ])("retired %j emits nothing and sends nothing", async (msg) => {
     const sentBefore = h.connection.send.mock.calls.length;
     const emitsBefore = h.pi.events.emit.mock.calls.length;
