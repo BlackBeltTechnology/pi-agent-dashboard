@@ -20,7 +20,7 @@
 ## 4. Records
 
 - [x] 4.1 CHANGELOG.md `## [Unreleased]` → Added: runtime `StatusPillView`; `expandWhenComplete` claim field; `startedAt` tool-renderer prop; `AgentControl` collapsed summary; host API 2.1.0.
-- [ ] 4.2 `node_modules/.bin/openspec validate add-agent-control-renderer` and `node scripts/check-conventions.mjs` pass.
+- [x] 4.2 `node_modules/.bin/openspec validate add-agent-control-renderer` and `node scripts/check-conventions.mjs` pass.
 
 ## 5. Tests (folded from test-plan.md; write each first, see it fail, then implement)
 
