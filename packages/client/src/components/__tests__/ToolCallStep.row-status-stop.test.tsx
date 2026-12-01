@@ -7,9 +7,11 @@
  * See change: subagent-queue-visibility (design D2).
  * See change: drop-subagent-card-stop-button (design D3).
  */
+
+import { bumpSlotClaimsVersion } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { type ClaimEntry, createSlotRegistry, PluginContextProvider } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { mdiLoading } from "@mdi/js";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import type React from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { __resetClaimWarningsForTests, ToolCallStep } from "../chat/ToolCallStep.js";
@@ -301,7 +303,37 @@ describe("claim expandWhenComplete seeds and settles expansion (F1)", () => {
     expect(String(calls[0][0])).toContain("AgentControl");
   });
 
-  it("a non-boolean predicate result counts as false", () => {
-    expect(open(mountRow({ expandWhenComplete: (() => "yes") as never }, { status: "complete" }).view.container)).toBe(false);
+  it("a non-boolean predicate result counts as false and warns exactly once naming plugin and tool (B1)", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const claim = { expandWhenComplete: (() => "yes") as never };
+    expect(open(mountRow(claim, { status: "complete", toolCallId: "a" }).view.container)).toBe(false);
+    cleanup();
+    expect(open(mountRow(claim, { status: "complete", toolCallId: "b" }).view.container)).toBe(false);
+    const calls = warn.mock.calls.filter((c) => String(c[0]).includes("expandWhenComplete"));
+    expect(calls).toHaveLength(1);
+    expect(String(calls[0][0])).toContain('"p"');
+    expect(String(calls[0][0])).toContain("AgentControl");
+  });
+
+  it("a claim registered after a complete row mounted applies once; a later user collapse sticks (late claim)", () => {
+    const registry = createSlotRegistry();
+    const tree = (
+      <PluginContextProvider registry={registry}>
+        <ThemeProvider>
+          <ToolCallStep toolName="AgentControl" toolCallId="tc-late" status="complete" toolDetails={{ open: true }} context={{ sessionId: "s-1" } as ToolContext} />
+        </ThemeProvider>
+      </PluginContextProvider>
+    );
+    const view = render(tree);
+    expect(open(view.container)).toBe(false);
+    act(() => {
+      registry.addClaim({ pluginId: "p", priority: 100, slot: "tool-renderer", toolName: "AgentControl", Component: () => <div data-testid="plugin-renderer" />, expandWhenComplete: byFlag });
+      bumpSlotClaimsVersion();
+    });
+    expect(open(view.container)).toBe(true);
+    fireEvent.click(view.container.querySelector("button")!);
+    expect(open(view.container)).toBe(false);
+    act(() => bumpSlotClaimsVersion());
+    expect(open(view.container)).toBe(false);
   });
 });

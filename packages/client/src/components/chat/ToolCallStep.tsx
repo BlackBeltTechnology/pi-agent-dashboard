@@ -64,7 +64,10 @@ function claimResultPending(claim: ClaimEntry | null, toolName: string, toolDeta
 function claimExpandWhenComplete(claim: ClaimEntry | null, toolName: string, toolDetails: Record<string, unknown> | undefined, session: unknown): boolean {
   if (!claim?.expandWhenComplete) return false;
   try {
-    return claim.expandWhenComplete(toolDetails, session) === true;
+    const result: unknown = claim.expandWhenComplete(toolDetails, session);
+    if (result === true) return true;
+    if (result !== false) warnClaimOnce(claim, "expandWhenComplete", toolName, new TypeError(`expected a boolean, got ${typeof result}`));
+    return false;
   } catch (err) {
     warnClaimOnce(claim, "expandWhenComplete", toolName, err);
     return false;

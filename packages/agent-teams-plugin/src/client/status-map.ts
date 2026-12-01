@@ -9,6 +9,7 @@
 import { PILL_STATES, type PillState, type StatusGlyphEntry } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type { MemberStatus, TaskStatus, TeamStatus } from "../shared/types.js";
 
+export type { PillState };
 export { PILL_STATES };
 
 export interface StatusEntry extends StatusGlyphEntry {
