@@ -94,4 +94,5 @@ Pull-only condensed map. Source: docs/plugin-seams.md. Server-entry seams on `Se
 - Shared contracts in non-plugin pkgs: `shared/dashboard-plugin/subagent-types.ts`, `shared/mcp/verb-tiers.generated.ts`, `packages/mcp-core`. Gate `npm run check:plugin-boundary`.
 - Manifest `eventTypes` (exact or `prefix_*`) → one `role:"rawEvent"` group row per owned type (`ownedGroup`, payloads cap 50). Availability read at render via `pluginAvailability`, never in reducer.
 - Client entry exports `sessionEventReducer` + `toolRowFinalizers`; shell registers via `./host`, gated by enabled set; heal guards; generic heals stay in core.
-- `tool-renderer` claim: `expandWhileRunning`, `resultPending` (sync predicate export name).
+- `tool-renderer` claim: `expandWhileRunning`, `resultPending`, `expandWhenComplete` (sync predicate export names). Complete row opens; user toggle wins.
+- `tool-renderer` slot prop: `startedAt?: number` (row start, epoch ms).

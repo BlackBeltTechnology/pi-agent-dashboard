@@ -327,6 +327,8 @@ export interface SlotPropsMap {
     toolDetails?: Record<string, unknown>;
     images?: ToolRendererImage[];
     context?: ToolRendererContext;
+    /** Epoch ms when the tool row started; lets a running card show a live budget. See change: add-agent-control-renderer (D4). */
+    startedAt?: number;
   };
   "custom-entry-renderer": CustomEntryRendererProps;
   "automation-action-editor": {

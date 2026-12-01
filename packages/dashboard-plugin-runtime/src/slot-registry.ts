@@ -122,6 +122,12 @@ export interface ClaimEntry<S extends SlotId = SlotId> {
    */
   resultPending?(toolDetails: Record<string, unknown> | undefined, session: unknown): boolean;
   /**
+   * `tool-renderer` claims: sync predicate resolved from the manifest's
+   * `expandWhenComplete` export. True = a complete row opens expanded (design D3).
+   * See change: add-agent-control-renderer.
+   */
+  expandWhenComplete?(toolDetails: Record<string, unknown> | undefined, session: unknown): boolean;
+  /**
    * `tool-renderer` claims: sync row-status override resolved from the
    * manifest's `rowStatus` export. `queued` applies only to a running row,
    * `stopped` only to a non-error terminal row. See change:

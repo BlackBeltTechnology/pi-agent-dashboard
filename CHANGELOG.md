@@ -18,6 +18,8 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Added
 
+- **Plugin host API 2.1.0: tool-row seams and the shared status pill.** `tool-renderer` claims may declare `expandWhenComplete` (an exported sync predicate that opens a completed row, including after a burst reopen, unless the user toggled it) and receive an optional `startedAt` prop; `@blackbelt-technology/dashboard-plugin-runtime` exports `StatusPillView`, `PILL_STATES`, `PillState` and `StatusGlyphEntry` (the agent-teams glyph + label pill, markup unchanged). A collapsed `AgentControl` row now reads like "Wait bg-12f7db · until all" with the robot icon. Change: `add-agent-control-renderer`.
+
 - **Agent teams: OpenSpec team templates.** Two bundled templates, `openspec-group` (one teammate and one worktree `.worktrees/os-<change>` per change of an OpenSpec group, launched lazily by the server, completion gated on the change being shipped, `ResourceLock` `harness` mutex, relaunch route `POST /api/plugins/agent-teams/openspec-relaunch`) and `openspec-apply` (tasks seeded from `tasks.md` with `<!-- after: -->` hints plus a `reviewer`, the runtime is the sole writer of checkboxes). Seven `openspec*` config keys. The plugin reaches dashboard REST through the new host service `host.localRequest` (loopback request with a local-credential proof, fixed route allowlist) so worktree creation and checkbox sync work under `requireLocalProof`. See `docs/agent-teams.md`.
 
 - **Mock site step controls** (`@blackbelt-technology/frontend-mockup-loop`). A paused scripted pane gets ◀ / ▶ to step back and forward one step at a time; the caption names the step it rests after (`0/N start` at the beginning). Back remounts with fresh fixtures and replays the earlier steps silently.

@@ -565,8 +565,10 @@ Replace hard-coded per-tool logic in `ToolCallStep.tsx`.
 |---|---|
 | `expandWhileRunning?: boolean` | Tool row starts EXPANDED while status `running`. Card = live progress surface. Absent = false. |
 | `resultPending?: string` | Name of exported SYNC predicate `(toolDetails, session) => boolean`. `session` = `ToolContext.session`. True = result never reached this browser → shell shows neutral "recovered" badge. |
+| `expandWhenComplete?: string` | Name of exported SYNC predicate `(toolDetails, session) => boolean`. Tool-renderer claims only. True = COMPLETE row opens expanded: on mount / burst reopen, on each running→complete transition, on real end clearing `healedBy`. Skipped once user toggles row (header click only; claim-stop expand is not a toggle). Throw / non-boolean → false + one warn (`warnClaimOnce`). Absent = unchanged. See change: add-agent-control-renderer (D3). |
 
 - Example (`packages/subagents-plugin/package.json`): claim `{toolName: "Agent", expandWhileRunning: true, resultPending: "isAgentResultNotReceived"}`. Predicate exported from client entry (own module, no lazy chunk).
+- Slot props gain `startedAt?: number`: row start, epoch ms; absent when unknown. See change: add-agent-control-renderer (D4).
 - `ToolRendererContext` gains optional `send`.
 - `tool-renderer` lookup re-runs on claims-version bump (one-shot per lookup). Late runtime claim renders.
 - No claim for `Agent` → `GenericToolRenderer`.
