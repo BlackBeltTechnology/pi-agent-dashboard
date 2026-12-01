@@ -890,3 +890,187 @@ describe("prompt-driven pane — review-gate regressions", () => {
     expect(inputs).toEqual(["browser"]);
   });
 });
+
+// ── add-provider-env-config — the settings pane inside the dialog ───────────
+// See change: add-provider-env-config (test-plan E27, E30, E31, E32, F1, F4).
+
+describe("provider settings pane in the Add dialog", () => {
+  const vertexRow = { id: "google-vertex", name: "Google Vertex AI", flowType: "api_key", authenticated: false, configured: false, envVar: "GOOGLE_CLOUD_API_KEY" };
+  const bedrockRow = { id: "amazon-bedrock", name: "Amazon Bedrock", flowType: "api_key", authenticated: false, configured: false };
+  const KEY_FILES: Record<string, any> = {
+    "/run/secrets/vertex-sa.json": { ok: true, project: "rackinspect-prod", account: "vertex-sa@rackinspect-prod.iam" },
+  };
+
+  interface Env {
+    detect: any;
+    detectNext?: any;
+    puts: any[];
+    detects: number;
+    /** Override the PUT answer. */
+    putResponse?: () => any;
+    /** Override the status list. */
+    status?: () => any[];
+  }
+
+  async function renderEnv(script: Script, env: Env) {
+    const base = stubFetch(script);
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: any) => {
+      if (url.includes("/api/provider-auth/detect")) {
+        env.detects++;
+        return { ok: true, status: 200, json: async () => (env.detects > 1 && env.detectNext ? env.detectNext : env.detect) } as any;
+      }
+      if (url.includes("/api/provider-auth/key-file")) {
+        const path = decodeURIComponent(url.split("path=")[1] ?? "");
+        return { ok: true, status: 200, json: async () => KEY_FILES[path] ?? { ok: false, error: "provider_auth.key_file_not_found" } } as any;
+      }
+      if (url.includes("/api/provider-auth/api-key") && init?.method === "PUT") {
+        env.puts.push(JSON.parse(init.body));
+        script.calls.put++;
+        return env.putResponse ? env.putResponse() : ({ ok: true, json: async () => ({ ok: true }) } as any);
+      }
+      if (url.includes("/api/provider-auth/status") && env.status) {
+        script.calls.status++;
+        return { ok: true, status: 200, json: async () => env.status!() } as any;
+      }
+      return base(url, init);
+    }));
+    const c = render(<ProviderAuthSection />);
+    await waitFor(() => expect(script.calls.status).toBeGreaterThanOrEqual(1));
+    return c;
+  }
+
+  const newEnv = (over: Partial<Env> = {}): Env => ({ detect: {}, puts: [], detects: 0, ...over });
+  const newScript = (statuses: any[]): Script => ({ statuses, calls: { put: 0, patch: 0, start: 0, status: 0 } });
+  const choose = async (name: string) => {
+    await openPicker();
+    fireEvent.click(dialog().getByText(name));
+  };
+  const field = (id: string) => screen.getByTestId(id) as HTMLInputElement;
+
+  it("E27: key file → project shown before Add; one PUT sets path, project and region, no key; the provider is listed", async () => {
+    const script = newScript([vertexRow]);
+    const env = newEnv({
+      detect: { suggested: "service-account" },
+      putResponse: () => {
+        script.statuses = [{ ...vertexRow, authenticated: true, configured: true, source: "stored", env: [{ name: "GOOGLE_CLOUD_LOCATION", value: "global" }] }];
+        return { ok: true, json: async () => ({ ok: true }) } as any;
+      },
+    });
+    const c = await renderEnv(script, env);
+    await choose("Google Vertex AI");
+    await screen.findByTestId("env-field-GOOGLE_APPLICATION_CREDENTIALS");
+    fireEvent.change(field("env-field-GOOGLE_APPLICATION_CREDENTIALS"), { target: { value: "/run/secrets/vertex-sa.json" } });
+    expect((await screen.findByTestId("env-keyfile-ok")).textContent).toContain("rackinspect-prod");
+    await waitFor(() => expect((screen.getByTestId("dialog-submit") as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByTestId("dialog-submit"));
+
+    await waitFor(() => expect(env.puts).toHaveLength(1));
+    expect(env.puts[0]).toEqual({
+      provider: "google-vertex",
+      env: { set: { GOOGLE_APPLICATION_CREDENTIALS: "/run/secrets/vertex-sa.json", GOOGLE_CLOUD_PROJECT: "rackinspect-prod", GOOGLE_CLOUD_LOCATION: "global" } },
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(c.container.querySelector('[data-testid="provider-row"][data-row-id="google-vertex"]')).toBeTruthy());
+  });
+
+  it("E30: an incomplete key-file setup has Add disabled and sends nothing", async () => {
+    const script = newScript([vertexRow]);
+    const env = newEnv({ detect: { suggested: "service-account" } });
+    await renderEnv(script, env);
+    await choose("Google Vertex AI");
+    await screen.findByTestId("env-field-GOOGLE_APPLICATION_CREDENTIALS");
+    const submit = screen.getByTestId("dialog-submit") as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    fireEvent.click(submit);
+    expect(env.puts).toHaveLength(0);
+  });
+
+  it("E31: a gcloud login on the host is preselected, shows its project and enables Add", async () => {
+    const script = newScript([vertexRow]);
+    const env = newEnv({ detect: { adc: { project: "rackinspect-prod", account: "bmiller@rackinspect.io" }, suggested: "adc" } });
+    await renderEnv(script, env);
+    await choose("Google Vertex AI");
+    expect((await screen.findByTestId("env-adc-ok")).textContent).toContain("rackinspect-prod");
+    await waitFor(() => expect((screen.getByTestId("dialog-submit") as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByTestId("dialog-submit"));
+    await waitFor(() => expect(env.puts).toHaveLength(1));
+    expect(env.puts[0].env.set).toEqual({ GOOGLE_CLOUD_PROJECT: "rackinspect-prod", GOOGLE_CLOUD_LOCATION: "global" });
+    expect(env.puts[0]).not.toHaveProperty("key");
+  });
+
+  it("F4: with no gcloud login, Check again re-detects and the pane switches to the found login", async () => {
+    const script = newScript([vertexRow]);
+    const env = newEnv({ detect: { suggested: "service-account" }, detectNext: { adc: { project: "rackinspect-prod" }, suggested: "adc" } });
+    await renderEnv(script, env);
+    await choose("Google Vertex AI");
+    fireEvent.change(await screen.findByTestId("env-method"), { target: { value: "adc" } });
+    expect((await screen.findByTestId("env-adc-missing")).textContent).toContain("gcloud auth application-default login");
+    expect((screen.getByTestId("dialog-submit") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByTestId("env-check-again"));
+    await screen.findByTestId("env-adc-ok");
+    expect(env.detects).toBe(2);
+    await waitFor(() => expect((screen.getByTestId("dialog-submit") as HTMLButtonElement).disabled).toBe(false));
+  });
+
+  it("E32: with no AWS profiles the profile method is absent and the API key is preselected", async () => {
+    const script = newScript([bedrockRow]);
+    const env = newEnv({ detect: { profiles: [], suggested: "bearer-token" } });
+    await renderEnv(script, env);
+    await choose("Amazon Bedrock");
+    const select = (await screen.findByTestId("env-method")) as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => o.value)).not.toContain("aws-profile");
+    expect(select.value).toBe("bearer-token");
+    expect(screen.getByTestId("env-api-key")).toBeTruthy();
+  });
+
+  it("a key-only provider still shows no method dropdown and refuses an empty key without a request", async () => {
+    const script = newScript([{ id: "deepseek", name: "DeepSeek", flowType: "api_key", authenticated: false, configured: false }]);
+    const env = newEnv();
+    await renderEnv(script, env);
+    await choose("DeepSeek");
+    expect(screen.queryByTestId("env-method")).toBeNull();
+    fireEvent.click(screen.getByTestId("dialog-submit"));
+    expect(screen.getByTestId("dialog-validation")).toBeTruthy();
+    expect(env.puts).toHaveLength(0);
+  });
+
+  it("F1: a refused Vertex key converges to the pane notice with the bind-or-Gemini guidance, and a warning line on the row — no pill", async () => {
+    const script = newScript([vertexRow]);
+    const stored = (keyCheck: any) => ({ ...vertexRow, authenticated: true, configured: true, source: "stored", maskedKey: "AI…xyz", method: "api-key", keyCheck });
+    let reads = 0;
+    let put = false;
+    const env = newEnv({
+      detect: { suggested: "service-account" },
+      putResponse: () => {
+        put = true;
+        return { ok: true, json: async () => ({ ok: true, row: stored({ state: "pending" }) }) } as any;
+      },
+      status: () => {
+        if (!put) return [vertexRow];
+        reads++;
+        return [stored(reads < 2 ? { state: "pending" } : { state: "failed", status: 401, message: "API keys are not supported by this API" })];
+      },
+    });
+    const c = await renderEnv(script, env);
+    await choose("Google Vertex AI");
+    fireEvent.change(await screen.findByTestId("env-method"), { target: { value: "api-key" } });
+    fireEvent.change(screen.getByTestId("env-api-key"), { target: { value: "AIza-test" } });
+    await waitFor(() => expect((screen.getByTestId("dialog-submit") as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByTestId("dialog-submit"));
+    await waitFor(() => expect(env.puts).toHaveLength(1));
+    expect(env.puts[0]).toEqual({ provider: "google-vertex", key: "AIza-test" });
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(screen.queryByTestId("env-key-check-failed")).toBeNull(); // still pending after one read
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    const notice = await screen.findByTestId("env-key-check-failed");
+    expect(notice.textContent).toMatch(/API keys are not supported by this API/);
+    expect(notice.textContent).toMatch(/service account/i);
+    expect(notice.textContent).toMatch(/Gemini/);
+    expect(screen.getByRole("dialog")).toBeTruthy(); // the pane stays open on a failure
+
+    const row = c.container.querySelector('[data-testid="provider-row"][data-row-id="google-vertex"]')!;
+    expect(row.querySelector('[data-testid="provider-env-not-ready"]')?.textContent).toMatch(/API keys are not supported/);
+    expect(row.querySelector('[data-testid="health-pill"]')).toBeNull();
+  });
+});

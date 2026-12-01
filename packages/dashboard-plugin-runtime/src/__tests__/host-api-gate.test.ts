@@ -33,7 +33,7 @@ describe("evaluateHostApi — decision table", () => {
   });
 
   it("a range that is newer than the host by a minor is incompatible", () => {
-    // One minor newer than host 2.1.0 (adopt-flow-parent-mailbox).
+    // One minor newer than host 2.1.0 (add-provider-env-config: `ui:path-picker` mode/accept; adopt-flow-parent-mailbox: `ui:agent-card` accent).
     expect(evaluateHostApi({ ...base, source: "installed", range: "^2.2.0" }).status?.compatible).toBe(false);
   });
 

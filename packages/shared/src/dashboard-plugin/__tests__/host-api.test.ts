@@ -7,7 +7,8 @@ describe("PLUGIN_HOST_API_VERSION", () => {
     // 1.5.0: manifest field `replayEntryTypes` (change: update-flows-plugin).
     // 2.0.0: `useSessionSubagents` / `SubagentStateSnapshot` removed, `useSessionPluginState` and
     //        manifest `requires.piExtensionVersions` added (change: move-subagents-to-plugin).
-    // 2.1.0: `ui:agent-card` props gain optional `accent: "question"` (change: adopt-flow-parent-mailbox).
+    // 2.1.0: `ui:path-picker` gains `mode` / `accept` (change: add-provider-env-config); `ui:agent-card` props
+    //        gain optional `accent: "question"` (change: adopt-flow-parent-mailbox).
     expect(PLUGIN_HOST_API_VERSION).toBe("2.1.0");
   });
 });

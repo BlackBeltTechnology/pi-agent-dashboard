@@ -410,14 +410,19 @@ export interface UiOAuthFlowViewProps {
 
 /**
  * Public prop signature for the path-picker primitive: a modal that confirms ONE
- * existing directory. `onSelect` receives an absolute path that the host has
- * verified to be a directory; a file / missing path shows an inline error and
- * never reaches `onSelect`. See change: improve-kb-settings-sources-and-search.
+ * existing path. `onSelect` receives an absolute path that the host has verified:
+ * a verified directory, or in file mode a verified file; anything else shows an
+ * inline error and never reaches `onSelect`.
+ * See change: improve-kb-settings-sources-and-search, add-provider-env-config.
  */
 export interface UiPathPickerDialogProps {
   open: boolean;
   initialPath?: string;
   title?: string;
+  /** `"file"` confirms a file instead of a directory. Default `"directory"`. */
+  mode?: "directory" | "file";
+  /** File mode: extensions offered behind the picker's filter toggle (e.g. `[".json"]`). */
+  accept?: string[];
   onSelect: (absPath: string) => void;
   onCancel: () => void;
 }
