@@ -1185,7 +1185,7 @@ When the bridge instance that owns the process-wide bridge slot receives `sessio
 
 ### Requirement: Bridge session shutdown leaves pi time for a clean exit
 
-On a `shutdown` request (the server's `{ type: "shutdown" }` message, or `/quit` / `/exit`) the bridge SHALL call `cachedCtx.shutdown()` first and arm an `unref()`'d `process.exit(0)` fallback after `BRIDGE_SHUTDOWN_FALLBACK_MS` (5000 ms). pi's own clean exit or the server's SIGTERM normally ends the process first, so the bridge does not cut short pi's `dispose()`, which waits for credential writes at the pi 1.6.0 floor.
+On a `shutdown` request (the server's `{ type: "shutdown" }` message, or `/quit` / `/exit`) the bridge SHALL call `cachedCtx.shutdown()` first and arm an `unref()`'d `process.exit(0)` fallback after `BRIDGE_SHUTDOWN_FALLBACK_MS` (5000 ms). pi's own clean exit or the server's SIGTERM normally ends the process first, so the bridge does not cut short pi's `dispose()`, which waits for credential writes since pi 1.5.1.
 
 #### Scenario: Idle session exits through pi, not the fallback
 - **GIVEN** the session is idle

@@ -51,10 +51,12 @@
 - [x] 6.15 F2 pi-agent-settings-editor: the form sends only the patched leaf (L1) — see `packages/client/src/components/__tests__/PiSettingsPage.test.tsx`. Triple: settings `{showCacheMissNotices:true}` · toggle Cache misses off and save; separately, reset Cache misses and save · the save callback receives exactly `{notices:{cacheMisses:false}}`, and in the reset run `{notices:{cacheMisses:null}}`; no `showCacheMissNotices` in any patch (test-plan #F2)
 - [x] 6.15a F3 pi-agent-settings-editor: Updates and privacy states attribution headers are always sent (L1) — see `packages/client/src/components/__tests__/PiSettingsPage.test.tsx`. Triple: settings `{enableInstallTelemetry:false, collapseChangelog:true}` · render `PiSettingsPage` Form mode · `pi-settings-attribution-note` renders text + icon with no control; no `pi-settings-row-enableInstallTelemetry`; save callback not called (test-plan #F3)
 - [x] 6.16 X1 pi-agent-settings-editor: optimistic concurrency with the migrating write (L1) — see `packages/server/src/__tests__/pi-agent-settings.test.ts`. Triple: file `{showCacheMissNotices:true}` read (token T1); pi-style save rewrites the file migrated (token T2) · `applyPiSettingsPatch({notices:{cacheMisses:false}}, T1)` · `stale` / `409`; the file still equals pi's migrated content; no `showCacheMissNotices` reintroduced (test-plan #X1)
-- [ ] 6.17 M1 pi-api-feature-detection: the pi 1.6.1–1.7.0 adoption record: every item in the record's scenarios is present with its reason; the CHANGELOG states the floor break and the attribution-header change (test-plan: manual-only)
+- [x] 6.17 M1 pi-api-feature-detection: the pi 1.6.1–1.7.0 adoption record: every item in the record's scenarios is present with its reason; the CHANGELOG states the floor break and the attribution-header change (test-plan: manual-only)
 
 ## 5. Verification
 
 - [x] 5.1 `set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log`; no new failures beyond the known host-only list.
 - [x] 5.2 `npm run lint` and `npm run build` pass.
-- [ ] 5.3 Rebuild matrix: `npm run reload` and server restart; `/api/health` OK; the pi settings page shows four Notices rows and no Install telemetry row.
+- [x] 5.3 Rebuild matrix: `npm run reload` and server restart; `/api/health` OK; the pi settings page shows four Notices rows and no Install telemetry row.
+
+_5.3 verified against an isolated worktree server (Node 26, own HOME, port 18123): `/api/health` min/recommended/current `1.7.0`; `showCacheMissNotices` PATCH → 400; a `notices` PATCH migrated the file (legacy key removed, other leaves materialised). The Notices row rendering is covered by the F1–F3 component tests. The installed app on :8000 was not restarted (it runs `/Applications/pi-dashboard.app`, not this worktree)._
