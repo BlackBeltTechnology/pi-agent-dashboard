@@ -9,13 +9,12 @@ See proposal.md (Why). The code facts below were checked against the working tre
 - **The renderer fell back to stopped.** In `buildControlModel`, an id with no record and no matching subagent rendered `{ title: id, state: "stopped" }` (`packages/subagents-plugin/src/client/AgentControlRenderer.tsx`, unresolved branch).
 - **The producer registers before it emits.** The background spawn's `onAgentId` calls `registry.create({ agentId, … })` (producer `extensions/agent.ts:1633-1640`). `onAgentId` runs "synchronously … before `subagents:created`" (`agent.ts:1735`, `:1826`). So a `subagents:list` query made from inside the created handler already sees the record with its `bg-` id.
 - **There is a precedent for refreshing on a frame.** A question frame already triggers `publishRegistry("quiet")` (`packages/subagents-plugin/src/bridge/index.ts`, `subagents:question` handler).
-- **How the run body was built.** `extractCustomEntryBody` pretty-prints an object payload and keeps its last 64,000 characters (`packages/client/src/lib/chat/event-reducer.ts` `extractCustomEntryBody`, `CUSTOM_BODY_MAX_CHARS`). The row then gets `truncateOutputForDisplay`, which keeps the last 200 lines (`event-reducer.ts` `truncateOutputForDisplay`). `subagents:run` is `{ id, agentId, run, cwd, status, result, details }`, and `details.entries` holds the full transcript. `SubagentRunCard` calls `JSON.parse(body)` and falls back to `<Plain>` when that fails (`packages/subagents-plugin/src/client/SubagentEntryCards.tsx`).
 
 ## Goals / Non-Goals
 
-**Goals:** no running agent shown as finished during a wait; run entries render as rows for any transcript size the store passes through; no producer or protocol change.
+**Goals:** no running agent shown as finished during a wait; no producer or protocol change; every code change inside `packages/subagents-plugin`.
 
-**Non-Goals:** changing how the producer formats progress or run entries; a per-claim body seam; spawn-row duration and status semantics (the ✓ <1s shown for a background spawn); the card shown when the background limit refuses a spawn.
+**Non-Goals:** any core change (subagent behaviour never goes into core); the `subagents:run` raw JSON dump, which needs core or a new core hook and is owned by `externalize-flows-and-subagents`; changing how the producer formats progress or run entries; spawn-row duration and status semantics (the ✓ <1s shown for a background spawn); the card shown when the background limit refuses a spawn.
 
 ## Decisions
 
@@ -39,20 +38,9 @@ The background `subagents:created` handler schedules `publishRegistry("quiet")` 
 - *Why running as the default:* a blocking wait with no `ids` watches only live agents. With explicit `ids`, the record is resolved by D1 or by the text line. Running is the only state a progress id cannot be wrong about while the wait still blocks; in the rare case an agent finished between the throttled frames, the final wait result corrects it.
 - *Alternative considered:* a new "unknown" row state. Rejected: it adds a state to `BackgroundAgentRow` for a case D1 and the text already cover.
 
-### D3. Over-cap object payloads keep their top-level keys (core client)
+### D3. No core change; the run-entry dump is deferred
 
-When an object payload's pretty JSON exceeds 200 lines or reaches `CUSTOM_BODY_MAX_CHARS`, `projectOverCapObject` keeps every top-level key and replaces top-level values with `"«elided N chars»"` (N = the value's compact JSON length), largest first, values of 256 characters or less are never elided. The unchanged compact form is tried first (a body over only on lines, many keys, fits without eliding anything); then after each elision the pretty form, else the compact form, is tried; otherwise the original text is kept and tail-truncated downstream as before. Arrays are not projected.
-
-- *Why largest first:* the server already caps strings at about 4,000 characters at ingest (`packages/server/src/memory-event-store.ts`), so a run's `result` of 2–4k characters reaches the client whole. A fixed per-value threshold would elide it and the run card would show the marker instead of the result line. Eliding only what is needed keeps it.
-
-- *Why core and not the claim:* the claim receives only the already-truncated body, and the fields it needs are the ones cut off. The full payload reaches the claim only after a fetch on expand.
-- *Why a generic rule:* it helps every object payload. The generic fallback's key/value view (`parse-fallback-object.ts`) now works for large objects too.
-- *Claims audit (all 11 `custom-entry-renderer` claims):*
-  - `web-access-plugin` (`web-search-results`) counts only real arrays (`parse-web-search.ts` `summarizeSearch`). An elided `queries` value leaves it with `{ type }` instead of `{}`, so no counts are shown either way.
-  - agent-teams (`agent-teams-mail`, `-idle`, `-notice`, `-approval`, `-playbook`) and `subagents:mail` parse text bodies, not objects.
-  - `subagents:run` needs only the head keys.
-  - blackhole `OmEntryCard` (3 types) falls back to "the single array-valued property" when no known record key is an array. If the record list were elided and a small unrelated array survived, it would report a wrong count. `countRecords` therefore returns no count when any top-level value is an elided marker (`packages/blackhole-plugin/src/client/OmEntryCard.tsx`). The expanded view uses the fetched full payload and is unaffected.
-- *Alternative considered:* a per-claim body-projection seam in the plugin contract. Rejected: a heavier contract change for a hotfix; it can be added later if a claim needs nested fields.
+The `subagents:run` body is produced by core (`extractCustomEntryBody` + the 200-line display cut) before the plugin card sees it, and the fields the card needs are the ones cut off. Every fix found needs core: change the core body builder, or add a generic core hook so the plugin can own its entry (store policy ownership by `customType`). A plugin-only fallback (the card fetching the full entry from the expand endpoint) costs one request per affected row on history load. Subagent behaviour must not enter core, and `externalize-flows-and-subagents` decouples subagents from core, so this hotfix does not touch it. That change owns the fix.
 
 ### D4. Remove the stale change folder
 
@@ -64,12 +52,8 @@ When an object payload's pretty JSON exceeds 200 lines or reaches `CUSTOM_BODY_M
 - [Each spawn snapshot re-seeds quiet tracking] → it resets `lastSeen` for listed live agents and drops unlisted ones until their next frame (`bridge/index.ts` `publishRegistry`). It also applies any final status it lists, so a lost end heals sooner, not later.
 - [Offline buffer reorders a queued spawn's frames] → while disconnected, the lifecycle slot is `latest`; a later `started` replaces `created` and gets a newer sequence than the spawn snapshot (`packages/extension/src/stream-forward-buffer.ts`), so the snapshot may drain first and its identity is dropped. Heals on the next snapshot; the renderer's progress-text fallback shows the agent running meanwhile.
 - [Offline buffer keeps only the newest registry snapshot] → a spawn's quiet snapshot can replace an unsent `init` snapshot (slot keyed `scope: "registry"`), losing the init's end-by-absence healing for rows from before a reload. The quiet timer and question trigger already allow this; spawns make it more frequent. Accepted for the hotfix; the next init or quiet snapshot still applies listed statuses.
-- [Projection cost] → each elision step re-serializes the object, O(k·size) in the number of large top-level values. Typical payloads need one step; a pathological ~250 KB object with 800 large keys costs about 80 ms per row. Accepted; incremental sizing can come later if it shows up.
-- [Payload bounded at ingest before the client sees it] → the server store caps arrays over 20 items, strings around 4,000 characters, and events over 256 KiB (`memory-event-store.ts`). Run entries render as rows for everything the store passes through; a `{__truncated}` placeholder for an over-ceiling event (unlikely given the array cap) still renders as plain text.
 - [Producer changes the `progressLine` format] → anything unparsed falls back to running, never to a finished state. Covered by a test.
-- [A claim that relied on reading the tail of a large object] → no current claim does: web-search bails on partial bodies, and the run card needs the head keys.
-- [Elision hides nested data from the collapsed card] → the full payload stays available through the existing expand-fetch path.
 
 ## Migration Plan
 
-No migration. The client build and server restart pick up D2 and D3; `npm run reload` picks up D1 in sessions. Run the reload only once running background agents have finished, because a reload can stop them. Rollback = revert the commit.
+No migration. The client build and server restart pick up D2 (plugin client bundle); `npm run reload` picks up D1 (plugin bridge) in sessions. Run the reload only once running background agents have finished, because a reload can stop them. Rollback = revert the commit.
