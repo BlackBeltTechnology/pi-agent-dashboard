@@ -12,6 +12,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { flattenModelsJson } from "@blackbelt-technology/pi-dashboard-shared/models-json-reader.js";
 import { readAuthJson } from "../auth/provider-auth-storage.js";
+import { exitBarrier } from "../lifecycle/credential-exit-barrier.js";
 import { readProvidersFromDisk, resolveProbeApiKey } from "../package/provider-probe.js";
 import { discoverAllCustomProviders } from "./custom-provider-discovery.js";
 import { InternalAuthStorage } from "./internal-auth-storage.js";
@@ -154,6 +155,10 @@ export function getStreamSimpleFn(): RuntimeStreamSimpleFn | null {
   const runtime = cachedRuntime;
   if (!runtime) return null;
   return (model, context, options = {}) => {
+    // A stream may refresh a credential on start; once an exit committed, no
+    // new one starts. Gate-only (not tracked): a stream can outlive the exit
+    // budget. See change: settle-server-credential-writes-on-exit.
+    exitBarrier.assertOpen();
     const { headers, maxTokens, temperature, signal } = options;
     return runtime.streamSimple(model, context, {
       ...(headers ? { headers } : {}),
