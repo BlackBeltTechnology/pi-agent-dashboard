@@ -1,5 +1,5 @@
 import type { CodeNodeContext } from "@blackbelt-technology/pi-flows";
-import { logFailure, sh } from "./_lib.ts";
+import { hasUnmergedPaths, logFailure, sh } from "./_lib.ts";
 
 type Branch = "ok" | "conflict";
 interface Input {}
@@ -14,7 +14,8 @@ export default async function (_input: Input, ctx: CodeNodeContext): Promise<{ b
   }
   const cmd = "git rebase --autostash @{u}";
   const r = await sh(cmd, ctx, 120_000);
-  if (r.ok) {
+  // git exits 0 even when the autostash restore conflicts — check the index too.
+  if (r.ok && !(await hasUnmergedPaths(ctx))) {
     ctx.setSummary("rebased onto upstream");
     return { branch: "ok" };
   }

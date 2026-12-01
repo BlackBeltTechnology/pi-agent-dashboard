@@ -17,6 +17,24 @@ export interface RunResult {
 
 const SH_ENV = { GIT_EDITOR: "true", GIT_TERMINAL_PROMPT: "0", CI: "1" };
 
+/** Git repository-location overrides that would redirect git away from `cwd`. */
+const GIT_LOCATION_VARS = [
+  "GIT_DIR",
+  "GIT_WORK_TREE",
+  "GIT_INDEX_FILE",
+  "GIT_OBJECT_DIRECTORY",
+  "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+  "GIT_COMMON_DIR",
+  "GIT_NAMESPACE",
+];
+
+/** `env` without inherited git repository-location overrides. */
+export function withoutGitLocation(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const out = { ...env };
+  for (const k of GIT_LOCATION_VARS) delete out[k];
+  return out;
+}
+
 interface FlowToolsLike {
   shell(
     script: string,
@@ -44,7 +62,7 @@ export async function sh(cmd: string, ctx: CodeNodeContext, timeoutMs = 600_000)
     encoding: "utf8",
     timeout: timeoutMs,
     maxBuffer: 64 * 1024 * 1024,
-    env: { ...process.env, ...SH_ENV },
+    env: { ...withoutGitLocation(process.env), ...SH_ENV },
   });
   const out = `${r.stdout ?? ""}${r.stderr ?? ""}${r.error ? `\n${r.error.message}` : ""}`;
   return { ok: r.status === 0 && !r.error, out };
@@ -116,6 +134,11 @@ export function readStatus(cwd: string): Status {
   } catch {
     return {};
   }
+}
+
+/** True when the index holds unmerged paths (e.g. an autostash restore that conflicted). */
+export async function hasUnmergedPaths(ctx: CodeNodeContext): Promise<boolean> {
+  return (await sh("git diff --name-only --diff-filter=U", ctx, 10_000)).out.trim() !== "";
 }
 
 export async function rebaseInProgress(ctx: CodeNodeContext): Promise<boolean> {

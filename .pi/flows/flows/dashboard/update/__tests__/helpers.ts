@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { CodeNodeContext } from "@blackbelt-technology/pi-flows";
+import { withoutGitLocation } from "../_lib.ts";
 
 const FACADE = Symbol.for("pi-dashboard.flow-tools");
 const tmpDirs: string[] = [];
@@ -67,7 +68,7 @@ export function installFacade(script: Script = () => undefined, real = false): s
       const r = spawnSync("bash", ["-c", cmd], {
         cwd: opts.cwd,
         encoding: "utf8",
-        env: { ...process.env, ...opts.env },
+        env: { ...withoutGitLocation(process.env), ...opts.env },
       });
       return { ok: r.status === 0, out: `${r.stdout ?? ""}${r.stderr ?? ""}` };
     },
@@ -79,8 +80,9 @@ export function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", args, {
     cwd,
     encoding: "utf8",
+    // Never inherit GIT_DIR / GIT_INDEX_FILE etc. from the invoking checkout.
     env: {
-      ...process.env,
+      ...withoutGitLocation(process.env),
       GIT_AUTHOR_NAME: "t",
       GIT_AUTHOR_EMAIL: "t@t",
       GIT_COMMITTER_NAME: "t",

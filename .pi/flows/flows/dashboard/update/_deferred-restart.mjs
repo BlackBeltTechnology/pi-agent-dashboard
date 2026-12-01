@@ -2,7 +2,7 @@
 // it has completed, so a live run's flow_complete reaches the server that owns
 // it before that server goes away.
 //
-// argv (named): piPid= statusFile= logFile= projectRoot= resultsRoot= flowName=
+// argv (named): piPid= statusFile= logFile= projectRoot= resultsRoot= flowName= since=
 // Restart when every update-dashboard run record that was "running" at watcher
 // start is terminal AND either
 //   - piGone:   the invoking pi exited (automation run: engine kills it after
@@ -24,6 +24,8 @@ const args = Object.fromEntries(
 );
 const { statusFile, logFile, projectRoot, resultsRoot, flowName } = args;
 const pid = Number(args.piPid);
+// Completion baseline from launch (taken before the spawn); fall back to watcher start.
+const since = Number(args.since) || Date.now();
 
 const POLL_MS = 2_000;
 const OVERALL_CAP_MS = 60 * 60_000; // run never stopped: give up, do NOT restart
@@ -122,7 +124,7 @@ while (Date.now() - start < OVERALL_CAP_MS) {
     reportAt = Date.now();
     log("report step done; waiting for run to stop (pi exit) or hand-run grace");
   }
-  if (!completedAt && isCompleted(resultsRoot, flowName, start, status)) {
+  if (!completedAt && isCompleted(resultsRoot, flowName, since, status)) {
     completedAt = Date.now();
     log("flow completed (results file written)");
   }
@@ -135,6 +137,13 @@ while (Date.now() - start < OVERALL_CAP_MS) {
     aliveMsSinceCompleted: completedAt ? now - completedAt : 0,
   });
   if (d.restart) {
+    log(`restart condition met: branch=${d.branch}; settling ${SETTLE_MS / 1000}s`);
+    await sleep(SETTLE_MS);
+    // An automation may have started during the settle: a hand-run must not interrupt it.
+    if (d.branch === "hand-run" && !scanLiveRuns(projectRoot, Date.now()).noLiveRun) {
+      log("live automation run appeared during settle; not restarting yet");
+      continue;
+    }
     branch = d.branch;
     if (branch === "hand-run") reason = "flow completed and pi still alive (hand-run)";
     else reason = reportAt ? "run fully stopped" : "run stopped before report (flow aborted?)";
@@ -154,8 +163,7 @@ if (!reason) {
   process.exit(0);
 }
 
-log(`restarting: branch=${branch} ${reason}; settling ${SETTLE_MS / 1000}s`);
-await sleep(SETTLE_MS);
+log(`restarting: branch=${branch} ${reason}`);
 const hadViewer = viewerOpen(); // sample BEFORE restart: tab is still connected now
 const oldPid = await healthPid();
 if (sh("pi-dashboard restart", 120_000)) {

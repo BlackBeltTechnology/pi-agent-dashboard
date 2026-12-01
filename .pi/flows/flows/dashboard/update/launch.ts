@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdirSync, openSync } from "node:fs";
+import { closeSync, mkdirSync, openSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { CodeNodeContext } from "@blackbelt-technology/pi-flows";
@@ -27,6 +27,9 @@ export default async function (_input: Input, ctx: CodeNodeContext): Promise<Out
     mkdirSync(stateDir(ctx.cwd), { recursive: true });
     const logFd = openSync(restartLog(ctx.cwd), "a");
     const watcher = join(dirname(fileURLToPath(import.meta.url)), "_deferred-restart.mjs");
+    // Completion baseline taken BEFORE the spawn: report + the results write can
+    // finish before the detached watcher has even loaded.
+    const since = Date.now();
     // detached → own process group: survives the engine's kill of this pi.
     const child = spawn(
       process.execPath,
@@ -39,9 +42,19 @@ export default async function (_input: Input, ctx: CodeNodeContext): Promise<Out
         // flow-summary writes results/<flowName>.json into the pi process cwd.
         `resultsRoot=${process.cwd()}`,
         `flowName=${ctx.flowName}`,
+        `since=${since}`,
       ],
       { cwd: ctx.cwd, detached: true, stdio: ["ignore", logFd, logFd] },
     );
+    try {
+      // spawn failures (EAGAIN, ENOENT) arrive as an async "error" event.
+      await new Promise<void>((resolve, reject) => {
+        child.once("spawn", () => resolve());
+        child.once("error", reject);
+      });
+    } finally {
+      closeSync(logFd); // the child holds its own copy
+    }
     child.unref();
     const detail = `restart deferred until run finishes (watcher pid ${child.pid}, log ${restartLog(ctx.cwd)})`;
     ctx.logger(detail);
