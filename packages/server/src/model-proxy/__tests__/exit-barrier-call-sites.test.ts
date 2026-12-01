@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ServerStoppingError, exitBarrier } from "../../lifecycle/credential-exit-barrier.js";
+import { exitBarrier, ServerStoppingError } from "../../lifecycle/credential-exit-barrier.js";
 import { InternalAuthStorage } from "../internal-auth-storage.js";
 import * as singleton from "../registry-singleton.js";
 import { _setRuntimeModuleLoaderForTests, runtimeCreateOptions } from "../server-model-runtime.js";

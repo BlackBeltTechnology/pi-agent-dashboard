@@ -95,7 +95,7 @@ class ExitBarrier {
   /** Close the gate and wait (bounded) for credential writes. Concurrent callers share one wait. */
   settle(budgetMs: number = CREDENTIAL_SETTLE_BUDGET_MS, log: LogFn = defaultLog): Promise<SettleResult> {
     this.closeGate();
-    if (this.memo) return this.memo;
+    if (this.memo !== null) return this.memo;
     const run: Promise<SettleResult> = this.run(budgetMs, log).finally(() => {
       if (this.memo === run) this.memo = null;
     });

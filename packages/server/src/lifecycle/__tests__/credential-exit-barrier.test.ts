@@ -10,8 +10,8 @@ import {
 } from "../../model-proxy/server-model-runtime.js";
 import {
   CREDENTIAL_SETTLE_BUDGET_MS,
-  ServerStoppingError,
   exitBarrier,
+  ServerStoppingError,
   settleThenExit,
 } from "../credential-exit-barrier.js";
 
