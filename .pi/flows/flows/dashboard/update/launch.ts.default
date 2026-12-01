@@ -1,0 +1,9 @@
+import type { CodeNodeContext } from "@blackbelt-technology/pi-flows";
+
+interface Input {}
+interface Output { launched: string }
+
+export default async function (input: Input, ctx: CodeNodeContext): Promise<Output> {
+  // TODO: implement code node "launch"
+  return { launched: "" };
+}

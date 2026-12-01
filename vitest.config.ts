@@ -174,6 +174,9 @@ export default defineConfig({
       // ship-batch: scheduler / outcome / lock / args + the runner through injected
       // adapters. Added by add-ship-batch-orchestrator.
       ".pi/skills/ship-batch",
+      // dashboard:update project flow: code nodes + restart decision. Added by
+      // ship-update-dashboard-flow.
+      ".pi/flows/flows/dashboard/update",
       // switch-extension-source script: its prune rule guards the bridge
       // from empty-filter shadowing. Added by fix-switch-source-empty-overlay.
       ".pi/skills/switch-extension-source",

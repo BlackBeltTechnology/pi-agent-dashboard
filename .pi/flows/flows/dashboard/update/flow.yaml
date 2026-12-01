@@ -1,0 +1,66 @@
+name: update-dashboard
+description: Update a pi-agent-dashboard source checkout — git pull (ff), rebase on conflict, pnpm install + npm run build, a coding agent resolves failures (only when the @coding role is assigned), then restart/start + open the dashboard.
+
+steps:
+  - id: pull
+    type: code-decision
+    timeout: 120000
+    branches:
+      ok: build
+      diverged: rebase
+    on_error: report
+
+  - id: rebase
+    type: code-decision
+    timeout: 120000
+    branches:
+      ok: build
+      conflict: gate
+    on_error: gate
+
+  - id: gate
+    type: code-decision
+    timeout: 70000
+    outputs:
+      - name: reason
+    branches:
+      ok: resolve
+      no-role: report
+    on_error: report
+
+  - id: resolve
+    type: agent
+    agent: dashboard-update-resolver
+    task: "Attempt ${{loop.check.iteration}}/${{loop.check.max}}. Unblock the dashboard update: finish any in-progress rebase, and/or make `pnpm install && npm run build` pass."
+    on_error: report
+
+  - id: check
+    type: code-decision
+    timeout: 30000
+    branches:
+      retry: gate
+      ok: build
+    max_iterations: 3
+    on_error: report
+
+  - id: build
+    type: code-decision
+    timeout: 1200000
+    branches:
+      ok: launch
+      fail: gate
+    max_iterations: 3
+    on_error: report
+
+  - id: launch
+    type: code
+    timeout: 180000
+    outputs:
+      - name: launched
+    on_error: report
+
+  - id: report
+    type: code
+    timeout: 10000
+    outputs:
+      - name: status
