@@ -1,0 +1,2477 @@
+[
+ {
+  "capability": "agent-teams-subagents-contract",
+  "requirement": "Capability handshake",
+  "decision": "stay",
+  "target": null,
+  "reason": "agent-teams-plugin bridge constrains the lead, not the producer plugin"
+ },
+ {
+  "capability": "agent-teams-subagents-contract",
+  "requirement": "Spawn request contract",
+  "decision": "stay",
+  "target": null,
+  "reason": "agent-teams-plugin bridge constrains the lead, not the producer plugin"
+ },
+ {
+  "capability": "agent-teams-subagents-contract",
+  "requirement": "Exactly one activation executes a request",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Constrains the upstream pi-dashboard-subagents handlers/tests, not agent-teams-plugin"
+ },
+ {
+  "capability": "agent-teams-subagents-contract",
+  "requirement": "Steer request contract",
+  "decision": "stay",
+  "target": null,
+  "reason": "agent-teams-plugin bridge constrains the lead, not the producer plugin"
+ },
+ {
+  "capability": "agent-teams-subagents-contract",
+  "requirement": "Interrupt request contract",
+  "decision": "stay",
+  "target": null,
+  "reason": "agent-teams-plugin bridge constrains the lead, not the producer plugin"
+ },
+ {
+  "capability": "agent-teams-subagents-contract",
+  "requirement": "Managed children are invisible to the lead model",
+  "decision": "stay",
+  "target": null,
+  "reason": "agent-teams-plugin bridge constrains the lead, not the producer plugin"
+ },
+ {
+  "capability": "agent-teams-subagents-contract",
+  "requirement": "Stop uses the existing channel",
+  "decision": "stay",
+  "target": null,
+  "reason": "agent-teams-plugin bridge constrains the lead, not the producer plugin"
+ },
+ {
+  "capability": "agent-teams-subagents-contract",
+  "requirement": "Dependency declaration and version gate",
+  "decision": "stay",
+  "target": null,
+  "reason": "agent-teams-plugin bridge constrains the lead, not the producer plugin"
+ },
+ {
+  "capability": "agent-teams-subagents-contract",
+  "requirement": "Upstream acceptance criteria",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Constrains the upstream pi-dashboard-subagents handlers/tests, not agent-teams-plugin"
+ },
+ {
+  "capability": "agent-teams-subagents-contract",
+  "requirement": "Stable error codes and refusal reason",
+  "decision": "stay",
+  "target": null,
+  "reason": "agent-teams-plugin bridge constrains the lead, not the producer plugin"
+ },
+ {
+  "capability": "agent-teams-subagents-contract",
+  "requirement": "Same-tick settle guarantee",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Constrains the upstream pi-dashboard-subagents handlers/tests, not agent-teams-plugin"
+ },
+ {
+  "capability": "agent-tool-rendering",
+  "requirement": "Structured partialResult handling in event reducer",
+  "decision": "stay",
+  "target": null,
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it [manual override]"
+ },
+ {
+  "capability": "agent-tool-rendering",
+  "requirement": "Agent tool renderer displays live progress card",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Renderer/claim lives in packages/subagents-plugin/src/client (AgentToolRenderer.tsx) [manual override]"
+ },
+ {
+  "capability": "agent-tool-rendering",
+  "requirement": "get_subagent_result tool renderer",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Renderer/claim lives in packages/subagents-plugin/src/client (AgentToolRenderer.tsx) [manual override]"
+ },
+ {
+  "capability": "agent-tool-rendering",
+  "requirement": "steer_subagent tool renderer",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Renderer/claim lives in packages/subagents-plugin/src/client (AgentToolRenderer.tsx) [manual override]"
+ },
+ {
+  "capability": "agent-tool-rendering",
+  "requirement": "Shared AgentCardShell component",
+  "decision": "stay",
+  "target": null,
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it [manual override]"
+ },
+ {
+  "capability": "agent-tool-rendering",
+  "requirement": "Agent tool collapsed summary",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it [manual override]"
+ },
+ {
+  "capability": "agent-tool-rendering",
+  "requirement": "Agent tool auto-expand while running",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it [manual override]"
+ },
+ {
+  "capability": "agent-tool-rendering",
+  "requirement": "Generic tool renderer linkifies result text",
+  "decision": "stay",
+  "target": null,
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it [manual override]"
+ },
+ {
+  "capability": "agent-tool-rendering",
+  "requirement": "Bash tool renderer linkifies stdout and stderr",
+  "decision": "stay",
+  "target": null,
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it [manual override]"
+ },
+ {
+  "capability": "agent-tool-rendering",
+  "requirement": "Claim-provided row status",
+  "decision": "stay",
+  "target": null,
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it [manual override]"
+ },
+ {
+  "capability": "agent-tool-rendering",
+  "requirement": "Claim-owned per-row stop",
+  "decision": "stay",
+  "target": null,
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it [manual override]"
+ },
+ {
+  "capability": "agent-tool-rendering",
+  "requirement": "Subagent detail opens the full-screen page from the card",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Renderer/claim lives in packages/subagents-plugin/src/client (AgentToolRenderer.tsx) [manual override]"
+ },
+ {
+  "capability": "automation-flow-input-wiring",
+  "requirement": "Read a flow's declared inputs read-only",
+  "decision": "stay",
+  "target": null,
+  "reason": "automation-plugin UI/persistence (stays in repo)"
+ },
+ {
+  "capability": "automation-flow-input-wiring",
+  "requirement": "Wire each declared input to a literal or the trigger value",
+  "decision": "stay",
+  "target": null,
+  "reason": "automation-plugin UI/persistence (stays in repo)"
+ },
+ {
+  "capability": "automation-flow-input-wiring",
+  "requirement": "Emit wired inputs on the flow run event with type preservation",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "`flows.run` action lives in flows-plugin/src/server/automation-actions.ts"
+ },
+ {
+  "capability": "background-subagent-display",
+  "requirement": "The subagent state SHALL record a background run",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "background-subagent-display",
+  "requirement": "A background Agent call SHALL render as a started card",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "background-subagent-display",
+  "requirement": "Background subagents SHALL be listed in their own Processes group",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "background-subagent-display",
+  "requirement": "Background subagent rows SHALL keep the subagent row content",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "background-subagent-display",
+  "requirement": "A subagent row SHALL show the producer's type and task even without its created frame",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "background-subagent-display",
+  "requirement": "A truncated terminal frame SHALL still end the row",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "background-subagent-display",
+  "requirement": "An asking background row stays at the top of its group",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-abort-race",
+  "requirement": "Parallel agent batch races AbortSignal",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "pi-flows flow-execution.ts"
+ },
+ {
+  "capability": "flow-abort-race",
+  "requirement": "AbortSignal is threaded into every agent spawn path",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-agent-card",
+  "requirement": "Code nodes expose a handler-source open affordance",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-agent-card",
+  "requirement": "Agent card displays per-agent cost",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-agent-detail",
+  "requirement": "Agent detail replaces chat view",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-agent-detail",
+  "requirement": "Agent detail shows tool call history",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-agent-detail",
+  "requirement": "Agent detail shows assistant text and thinking",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-agent-detail",
+  "requirement": "Agent detail header shows agent metadata",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-agent-detail",
+  "requirement": "Agent detail opens in a dialog from the card",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-agent-provider-propagation",
+  "requirement": "Custom-provider auth SHALL be registered before spawns can occur",
+  "decision": "stay",
+  "target": null,
+  "reason": "packages/extension/src/provider-register.ts + bridge.ts (core extension)"
+ },
+ {
+  "capability": "flow-agent-provider-propagation",
+  "requirement": "Sub-agent sessions SHALL inherit the parent model registry",
+  "decision": "stay",
+  "target": null,
+  "reason": "packages/extension/src/provider-register.ts + bridge.ts (core extension)"
+ },
+ {
+  "capability": "flow-agent-provider-propagation",
+  "requirement": "Provider registration failures SHALL be observable",
+  "decision": "stay",
+  "target": null,
+  "reason": "packages/extension/src/provider-register.ts + bridge.ts (core extension)"
+ },
+ {
+  "capability": "flow-authoring-renderers",
+  "requirement": "Flows plugin claims tool-renderer slots for authoring tools",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-authoring-renderers",
+  "requirement": "Renderers read the real tool result contract",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-authoring-renderers",
+  "requirement": "View-file sub-row shows tool args",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-authoring-renderers",
+  "requirement": "New/Edit launcher issues the edit-flow skill prompt",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-authoring-renderers",
+  "requirement": "Authoring cards reconstruct from persisted tool entries on replay",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-authoring-renderers",
+  "requirement": "flow_agents list renders an expandable per-agent list",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-authoring-renderers",
+  "requirement": "flow_write card renders the shared flow graph built from tool args",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-card-grid",
+  "requirement": "Flow dashboard component with responsive card grid",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-card-grid",
+  "requirement": "Agent cards display live status",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-card-grid",
+  "requirement": "Responsive grid layout",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-card-grid",
+  "requirement": "Mobile collapsed mode",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-card-grid",
+  "requirement": "Flow dashboard header",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-card-grid",
+  "requirement": "Card secondary text and file controls meet the contrast and target-size floors",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-card-launcher",
+  "requirement": "Shared SearchableSelectDialog component",
+  "decision": "stay",
+  "target": null,
+  "reason": "SearchableSelectDialog lives in packages/client-utils/src"
+ },
+ {
+  "capability": "flow-card-launcher",
+  "requirement": "Flow selection uses searchable dialog",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-card-launcher",
+  "requirement": "Task input dialog after flow selection",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-card-status",
+  "requirement": "Session card displays flow activity badge",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-card-status",
+  "requirement": "Badge follows OpenSpecActivityBadge pattern",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-card-status",
+  "requirement": "Code and code-decision step cards",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-card-status",
+  "requirement": "Outputs section on agent and code cards",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-card-status",
+  "requirement": "Soft and hard failure states are visually distinct",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-card-status",
+  "requirement": "FlowGraph renders the new node set minimally",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-card-status",
+  "requirement": "New-node cards replay identically from persisted events",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-card-status",
+  "requirement": "Non-terminal new-node cards resolve when the flow ends",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-controls",
+  "requirement": "Abort flow button",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-controls",
+  "requirement": "Stop after turn — graceful exit at next turn boundary",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-controls",
+  "requirement": "Live flow header offers Open flow and Edit",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-event-bridge",
+  "requirement": "Event rename maps exported for forwarding",
+  "decision": "stay",
+  "target": null,
+  "reason": "flow-event-wiring.ts is core extension code"
+ },
+ {
+  "capability": "flow-event-bridge",
+  "requirement": "Lifecycle events carry nodeKind and failure outcome",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-event-bridge",
+  "requirement": "Dashboard emits inbound flow:set-edit-mode",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-event-bridge",
+  "requirement": "Flows plugin bridge declares the flow run channels",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-event-bridge",
+  "requirement": "Flows plugin bridge requests a commands resend",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-graph-edges",
+  "requirement": "Shared flow-edge derivation",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-graph-edges",
+  "requirement": "on_error routes classified and rendered by topology",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-graph-edges",
+  "requirement": "on_complete route edges render without a label",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-graph-edges",
+  "requirement": "Error-route layer hidden by default and its visibility persists",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-open-tool",
+  "requirement": "The flow_open tool is offered by the flows plugin bridge",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-open-tool",
+  "requirement": "flow_open takes exactly one of a catalog name or a definition path",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-open-tool",
+  "requirement": "A catalog name opens the catalog flow like the Open picker",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-open-tool",
+  "requirement": "A path is admitted only inside the session working directory",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-open-tool",
+  "requirement": "A directory without a flow lists candidates",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-open-tool",
+  "requirement": "A path equal to a catalog definition opens the catalog flow",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-open-tool",
+  "requirement": "An admitted path makes only that flow's own files readable",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-open-tool",
+  "requirement": "flow_open is refused while a flow runs",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-open-tool",
+  "requirement": "flow_open delivers to every viewing client and reports acknowledgements",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-open-tool",
+  "requirement": "flow_open outcomes are logged",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-panel-collapse-persistence",
+  "requirement": "Flow panel starts collapsed and keeps the user choice per session",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-parent-questions",
+  "requirement": "Question events reach the dashboard",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-parent-questions",
+  "requirement": "A run tracks its questions",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-parent-questions",
+  "requirement": "Question state only moves forward",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-parent-questions",
+  "requirement": "Run end closes leftover questions",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-parent-questions",
+  "requirement": "Live and replayed questions fold identically",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-parent-questions",
+  "requirement": "An asking step is highlighted in the graph",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-parent-questions",
+  "requirement": "The Agent cards line counts open questions",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-parent-questions",
+  "requirement": "Remaining time is formatted and refreshed",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-parent-questions",
+  "requirement": "The asking card shows the question",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-parent-questions",
+  "requirement": "The Question block fits any question length",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-parent-questions",
+  "requirement": "The question's context block is shown as data",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-parent-questions",
+  "requirement": "Ask session hands an open question to the session's model",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-parent-questions",
+  "requirement": "Sent questions are tracked per session",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-parent-questions",
+  "requirement": "Closed questions stay in the card history",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-parent-questions",
+  "requirement": "A run waiting on questions reads as waiting, not running",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-parent-questions",
+  "requirement": "The collapsed panel offers the question",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-plugin-e2e",
+  "requirement": "Anthropic bridge two-tier + listener resolution coverage",
+  "decision": "stay",
+  "target": null,
+  "reason": "Peer probe lives in shared/pi-package-resolver.ts + extension doctor checks"
+ },
+ {
+  "capability": "flow-plugin-e2e",
+  "requirement": "Flow reducer seed-on-start coverage",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Tests flows-plugin flow-reducer"
+ },
+ {
+  "capability": "flow-plugin-e2e",
+  "requirement": "Contract-pinned bridge-forward + reducer coverage",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Derives from packages/flows-plugin/src/bridge declaration and flows-plugin reducer"
+ },
+ {
+  "capability": "flow-plugin-e2e",
+  "requirement": "Subagents plugin render coverage",
+  "decision": "stay",
+  "target": null,
+  "reason": "Tests subagents-plugin render surface [manual override]"
+ },
+ {
+  "capability": "flow-plugin-e2e",
+  "requirement": "Full-stack flow render e2e with faux model and real engine",
+  "decision": "stay",
+  "target": null,
+  "reason": "Docker harness e2e under tests/e2e stays; runs against installed plugins"
+ },
+ {
+  "capability": "flow-pre-run-attach",
+  "requirement": "Attached flow renders in the flow slot as a not-started panel",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-pre-run-attach",
+  "requirement": "Starting the attached flow updates the opened panel in place",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-pre-run-attach",
+  "requirement": "A different flow starting replaces the attached flow",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-pre-run-attach",
+  "requirement": "Live flow panel keeps the selected node across run progress",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-pre-run-attach",
+  "requirement": "Attachment persists per session on the device",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-pre-run-attach",
+  "requirement": "Open flow action lives in the dock chip and the flow panel header",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-pre-run-attach",
+  "requirement": "Slot priority and Close over a finished run",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-pre-run-attach",
+  "requirement": "Path-opened flows render read-only",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-pre-run-attach",
+  "requirement": "View-only attachments ignore catalog membership",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-pre-run-attach",
+  "requirement": "A view-only definition that is no longer served says how to recover",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-question-routing",
+  "requirement": "`PromptAdapter.priority` orders adapter participation",
+  "decision": "stay",
+  "target": null,
+  "reason": "packages/extension/src/prompt-bus.ts is core"
+ },
+ {
+  "capability": "flow-question-routing",
+  "requirement": "Chat suppresses widget-bar placed prompts",
+  "decision": "stay",
+  "target": null,
+  "reason": "packages/client/src/components/ChatView.tsx is core"
+ },
+ {
+  "capability": "flow-question-routing",
+  "requirement": "Flows-plugin ships a bridge entry",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Constrains flows-plugin package.json bridge entry"
+ },
+ {
+  "capability": "flow-server-state",
+  "requirement": "Server broadcasts flow events to subscribed browsers",
+  "decision": "stay",
+  "target": null,
+  "reason": "core server EventMessage broadcast pipeline"
+ },
+ {
+  "capability": "flow-summary-view",
+  "requirement": "Flow summary replaces card grid after completion",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-summary-view",
+  "requirement": "Summary shows per-agent results",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-summary-view",
+  "requirement": "Summary is dismissable",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-summary-view",
+  "requirement": "Summary allows navigating to agent detail",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-summary-view",
+  "requirement": "Post-flow summary renders preserved agent cards",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-summary-view",
+  "requirement": "Summary lines section is collapsible beneath the cards",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-summary-view",
+  "requirement": "Expanded flow graph opens a full-size pan/zoom stage",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-summary-view",
+  "requirement": "Bidirectional graph⇄card selection highlight",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-summary-view",
+  "requirement": "Source and flow-YAML drill-ins open in dialogs",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-summary-view",
+  "requirement": "Completed summary panel collapses to its header",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-summary-view",
+  "requirement": "Completed summary header offers Run again, Open flow and Edit",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-summary-view",
+  "requirement": "Dismissal survives replay",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-summary-view",
+  "requirement": "Completed panel uses the live panel layout",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-trigger",
+  "requirement": "Task input dialog before launch",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flow-trigger",
+  "requirement": "Dashboard does not register flow slash commands",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-catalog",
+  "requirement": "Sibling sessions follow catalog changes",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-catalog",
+  "requirement": "The flows plugin publishes each session's flow catalog",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-catalog",
+  "requirement": "Catalog publish triggers",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-catalog",
+  "requirement": "Only answered probes are published",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-catalog",
+  "requirement": "The catalog survives late subscribe, reload and server restart",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-catalog",
+  "requirement": "Core carries no flow list",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core bridge/server/client/shared not to carry a flow list"
+ },
+ {
+  "capability": "flows-catalog",
+  "requirement": "The plugin server sees the same catalog",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-catalog",
+  "requirement": "Catalog timing is set in the flows plugin settings",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-dock-chip",
+  "requirement": "FLOWS chip shows only when the session has flows",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-dock-chip",
+  "requirement": "The chip names the open or last flow and its status",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-dock-chip",
+  "requirement": "Chip actions",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-dock-chip",
+  "requirement": "The pencil opens the authoring popover",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-edit-mode-settings",
+  "requirement": "Global edit-mode default in plugin config",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-edit-mode-settings",
+  "requirement": "New/Edit action gated on edit-mode",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-edit-mode-settings",
+  "requirement": "Project settings are never written implicitly",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-edit-mode-settings",
+  "requirement": "Explicit per-project edit-mode action",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-edit-mode-settings",
+  "requirement": "Edit-mode routes are guarded and narrow",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-edit-mode-settings",
+  "requirement": "Legacy plugin-config value migrates once",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "Flow rendering is packaged as a workspace plugin",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "flow_started event handling owned by flows-plugin",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "flow_agent_started event handling owned by flows-plugin",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "flow_agent_complete event handling owned by flows-plugin",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "flow tool call event handling owned by flows-plugin",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "flow_assistant_text and flow_thinking_text event handling owned by flows-plugin",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "flow_loop_iteration event handling owned by flows-plugin",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "flow_complete event handling owned by flows-plugin",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "flow_agent_error event handling owned by flows-plugin",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "Plugin disable does not crash the dashboard",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "Flows registers automation actions",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "Flow actions and the FLOWS subcard are gated separately",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "Flow types are owned by the flows plugin",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Flow types defined in flows-plugin; also guards packages/shared (guard can be re-pointed at core check after relocation)"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "Fan-out items render as a group with one card per item",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "Item-indexed events target the item card",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "Fan-out group parent status and rollup",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "flow_decision event handling owned by flows-plugin",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "Skipped status is never downgraded by flow_complete",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "Graph labels skipped, fan-out and decision nodes",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "Static YAML preview keeps object-form branches",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "Flow commands travel as plugin_action",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "Flows manifest emits lists every relayed event",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "Flow control plugin route",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "Flows plugin publishes a tool facade for flow code nodes",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "Facade resolves any registered tool by name",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "Facade runs registered tools without throwing",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "Facade run and shell stop runaway children",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "Facade shell runs bash without login profiles",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "flow_write carries dashboard-only guidance for the facade",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "Flows bridge persists run dismissals",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-plugin",
+  "requirement": "A flow-file report is accepted only from a hub-local session",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-running-status-pill",
+  "requirement": "Running-flow status pill lives in the FLOWS subcard",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "flows-running-status-pill",
+  "requirement": "Flow activity badge no longer claims `session-card-badge`",
+  "decision": "move",
+  "target": "pi-flows",
+  "reason": "Plugin code under packages/flows-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-chat-entries",
+  "requirement": "subagents:mail renders as an event card of rows",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-chat-entries",
+  "requirement": "Mail body is untrusted text",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-chat-entries",
+  "requirement": "subagents:run renders as one row",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-details-payload",
+  "requirement": "An intermediate subagent tick SHALL NOT carry the cumulative timeline",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-details-payload",
+  "requirement": "The crash-without-terminal-frame regression SHALL be pinned",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-live-cadence",
+  "requirement": "A bandwidth reduction SHALL preserve a live-looking subagent cadence",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-live-detail-reliability",
+  "requirement": "Subagent live frames buffered across a connection gap",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-live-detail-reliability",
+  "requirement": "Populated timeline is never clobbered by an empty frame",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-live-detail-reliability",
+  "requirement": "Subagent details may carry the runner session id",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-live-detail-reliability",
+  "requirement": "Subagent inspector resolves a run by its runner session id",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-live-detail-reliability",
+  "requirement": "Running subagent timeline hydrated from the durable partialResult channel",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-live-detail-reliability",
+  "requirement": "A subagent's own terminal event finalizes its Agent card",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-live-detail-reliability",
+  "requirement": "The parent run's settle finalizes any Agent card still running",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-live-detail-reliability",
+  "requirement": "A finished subagent's card is not reopened by a late progress tick",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-live-detail-reliability",
+  "requirement": "A stopped subagent is terminal wherever a completed or failed one is",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-live-reasoning",
+  "requirement": "A running subagent SHALL expose a bounded live tail of its streaming block",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-live-reasoning",
+  "requirement": "The activity indicator SHALL NOT flicker between steps",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-live-reasoning",
+  "requirement": "The collapsed running card SHALL keep a stable height",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-live-reasoning",
+  "requirement": "The expanded inspector SHALL show the in-progress block",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-live-reasoning",
+  "requirement": "A running subagent SHALL show its effective thinking level",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-live-reasoning",
+  "requirement": "The dashboard SHALL degrade gracefully for producers without a live tail",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-live-timeline",
+  "requirement": "The subagents plugin SHALL declare the subagent step and delta streams",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-live-timeline",
+  "requirement": "The client SHALL build the live timeline from step events",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-live-timeline",
+  "requirement": "The client SHALL assemble the in-progress block from delta pieces",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-live-timeline",
+  "requirement": "Streamed pieces SHALL be stored losslessly",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-live-timeline",
+  "requirement": "Reload SHALL restore the live timeline from storage",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-live-timeline",
+  "requirement": "The healed Agent card SHALL show the subagent result",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-live-timeline",
+  "requirement": "Retry steps SHALL render in the timeline",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-live-timeline",
+  "requirement": "A malformed retry entry SHALL render its valid parts",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-live-timeline",
+  "requirement": "A pending retry backoff SHALL show on the activity line",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-liveness-reconcile",
+  "requirement": "The session SHALL publish its subagent registry when its bridge initializes",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-liveness-reconcile",
+  "requirement": "The registry snapshot SHALL carry the time it was taken",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-liveness-reconcile",
+  "requirement": "A subagent its session does not run SHALL end as untracked",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-liveness-reconcile",
+  "requirement": "Reconcile SHALL NOT change a subagent it does not own",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-liveness-reconcile",
+  "requirement": "A known final status from the session SHALL be applied",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-liveness-reconcile",
+  "requirement": "Reconcile frames SHALL replay in stream order",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-liveness-reconcile",
+  "requirement": "A quiet live background agent triggers a reconcile",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-liveness-reconcile",
+  "requirement": "A quiet snapshot never ends a row by absence",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-liveness-reconcile",
+  "requirement": "The quiet-row timer does not multiply",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-liveness-reconcile",
+  "requirement": "A failed steer of a live agent triggers a reconcile",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-popout-view",
+  "requirement": "Overlay route registration",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-popout-view",
+  "requirement": "Cold-open subscription to the parent session",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-popout-view",
+  "requirement": "Subscription resolution and loading state",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-popout-view",
+  "requirement": "Page chrome and title",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-popout-view",
+  "requirement": "Not-found and empty states",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-popout-view",
+  "requirement": "Every Open reaches the full-screen subagent page",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-producer-settings-persistence",
+  "requirement": "Producer settings file location",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-producer-settings-persistence",
+  "requirement": "Fault-tolerant read with defaults",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-producer-settings-persistence",
+  "requirement": "Atomic fault-tolerant write",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-producer-settings-persistence",
+  "requirement": "Merge preserves unexposed keys",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-producer-settings-persistence",
+  "requirement": "Startup reconcile from producer file",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-producer-settings-persistence",
+  "requirement": "Write-through mirror on config change",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-producer-settings-persistence",
+  "requirement": "Max parallel subagents setting",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-producer-settings-persistence",
+  "requirement": "The setting uses the global save state",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-queue-state",
+  "requirement": "Queued subagent card is visually distinct from a running one",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-queue-state",
+  "requirement": "Wait time is not shown as run time",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-queue-state",
+  "requirement": "Queued chat row does not spin",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-run-lifecycle",
+  "requirement": "The bridge forwards questions and answers as ordered streams",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-run-lifecycle",
+  "requirement": "Background rows show when an agent asks",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-stop-control",
+  "requirement": "Each subagent row and card offers its own stop",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-stop-control",
+  "requirement": "Stop request is authenticated, validated and scoped",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-stop-control",
+  "requirement": "Stop feedback",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-stop-control",
+  "requirement": "Stopped subagent renders as final and neutral",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-stop-control",
+  "requirement": "Dock stop feedback",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagent-stop-control",
+  "requirement": "One stop state per subagent across surfaces",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Plugin code under packages/subagents-plugin (or producer) implements it"
+ },
+ {
+  "capability": "subagents-core-boundary",
+  "requirement": "Core SHALL name no subagent contract identifier",
+  "decision": "stay-modify",
+  "target": null,
+  "reason": "Core boundary gate (scripts/check-subagent-boundary.mjs); scenario names plugin path",
+  "phrase": "they SHALL be found under `packages/subagents-plugin/`"
+ },
+ {
+  "capability": "subagents-core-boundary",
+  "requirement": "Cross-plugin registries SHALL be exempt only through a reasoned allowlist",
+  "decision": "stay",
+  "target": null,
+  "reason": "Core allowlist for scripts/subagent-boundary-allowlist.json"
+ },
+ {
+  "capability": "subagents-core-boundary",
+  "requirement": "The boundary check SHALL fail on a reintroduced contract identifier",
+  "decision": "stay",
+  "target": null,
+  "reason": "Repo-wide npm test gate"
+ },
+ {
+  "capability": "subagents-core-boundary",
+  "requirement": "The plugin SHALL require producer 0.7.0 or later",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Constrains subagents plugin manifest requirement"
+ },
+ {
+  "capability": "subagents-plugin-state",
+  "requirement": "Plugin-runtime primitive `useSessionSubagents`",
+  "decision": "stay-modify",
+  "target": null,
+  "reason": "Constrains dashboard-plugin-runtime (core) exports; also names plugin location",
+  "phrase": "`SubagentState` and every other subagent wire type SHALL live in `packages/subagents-plugin/`"
+ },
+ {
+  "capability": "subagents-plugin-state",
+  "requirement": "SubagentDetailClaim consumes the primitive",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Constrains subagents-plugin SubagentDetailClaim.tsx"
+ },
+ {
+  "capability": "subagents-plugin-state",
+  "requirement": "Transitional documentation",
+  "decision": "stay",
+  "target": null,
+  "reason": "Doc of runtime primitive in dashboard-plugin-runtime"
+ },
+ {
+  "capability": "dashboard-shell-slots",
+  "requirement": "Dashboard shell SHALL contain zero flow references",
+  "decision": "stay-modify",
+  "target": null,
+  "reason": "Core requirement names a relocated plugin source path/package",
+  "phrase": "files under `packages/flows-plugin/src/`"
+ },
+ {
+  "capability": "dashboard-shell-slots",
+  "requirement": "Shell SHALL render all flow content via plugin slot claims",
+  "decision": "stay-modify",
+  "target": null,
+  "reason": "Core requirement names a relocated plugin source path/package",
+  "phrase": "`flows-plugin` claims / `flows-plugin`'s internal context"
+ },
+ {
+  "capability": "session-card-subcards",
+  "requirement": "Subcards render nothing when their content is empty",
+  "decision": "stay-modify",
+  "target": null,
+  "reason": "Core requirement names a relocated plugin source path/package",
+  "phrase": "(see `flows-plugin`)"
+ },
+ {
+  "capability": "dashboard-plugin-loader",
+  "requirement": "Server-side plugin discovery SHALL NOT depend on `process.cwd()`",
+  "decision": "stay-modify",
+  "target": null,
+  "reason": "Core requirement names a relocated plugin source path/package",
+  "phrase": "<repo>/packages/subagents-plugin"
+ },
+ {
+  "capability": "dashboard-plugin-loader",
+  "requirement": "First-party monorepo plugins SHALL ship inside the Electron bundle",
+  "decision": "stay-modify",
+  "target": null,
+  "reason": "Core requirement names a relocated plugin source path/package",
+  "phrase": "`roles-plugin`, `flows-plugin`"
+ },
+ {
+  "capability": "dashboard-plugin-loader",
+  "requirement": "plugin_action dispatches by pluginId fan-out",
+  "decision": "stay-modify",
+  "target": null,
+  "reason": "Core requirement names a relocated plugin source path/package",
+  "phrase": "`flows-plugin` and `goal-plugin` each register a `plugin_action`"
+ },
+ {
+  "capability": "dashboard-plugin-loader",
+  "requirement": "flows, kb, and automation expose working plugin_action handlers",
+  "decision": "stay-modify",
+  "target": null,
+  "reason": "Core requirement names a relocated plugin source path/package",
+  "phrase": "`flows-plugin`, `kb-plugin`, and `automation-plugin` ... flows-plugin SHALL invoke its flow-run path"
+ },
+ {
+  "capability": "addons-hub",
+  "requirement": "A recommended extension SHALL appear once on the Add-ons page",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "agent-control-rendering",
+  "requirement": "AgentControl results render as background agent rows",
+  "decision": "move",
+  "target": "pi-dashboard-subagents",
+  "reason": "Constrains the subagents plugin tool-renderer claim for AgentControl (packages/subagents-plugin/src/client)."
+ },
+ {
+  "capability": "ask-user-card-indicator",
+  "requirement": "ActivityIndicator suppression follows the same rule",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "ask-user-tool",
+  "requirement": "ask_user opts its choices into inline Other",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "bridge-decomposition",
+  "requirement": "Flow event wiring extraction",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "browser-gateway-decomposition",
+  "requirement": "Session action handler extraction",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "bundled-recommended-extensions",
+  "requirement": "Recommended manifest membership reflects first-party defaults",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "catch-all-event-forwarding",
+  "requirement": "Subscribe to all pi core event types",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "catch-all-event-forwarding",
+  "requirement": "EventBus forwarding via per-channel subscription",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "catch-all-event-forwarding",
+  "requirement": "Foreign-extension EventBus events are forwarded live",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "claude-subscription-compat",
+  "requirement": "Flow agents receive the same rewrite",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "claude-subscription-compat",
+  "requirement": "Anthropic row shows and controls the switch",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "code-quality-loop",
+  "requirement": "This change claims every `noImportCycles` site",
+  "decision": "stay",
+  "target": null,
+  "reason": "Gate ledger stays in core but its table row names packages/flows-plugin. [kept: text stays true after relocation]"
+ },
+ {
+  "capability": "command-routing",
+  "requirement": "Command routing order",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "composer-dock",
+  "requirement": "Subagent rows come from plugin contributions",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "custom-entry-rendering",
+  "requirement": "Custom entries SHALL reach the chat as first-class rows",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "custom-entry-rendering",
+  "requirement": "flow-event entries keep their dedicated rendering",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "dashboard-model-resolution",
+  "requirement": "pi-agent-dashboard SHALL register a `model:resolve` listener",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "dashboard-roles-ownership",
+  "requirement": "pi-agent-dashboard SHALL own `~/.pi/agent/providers.json#roles`, `#rolePresets`, and `#activePreset`",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "dashboard-roles-ownership",
+  "requirement": "pi-agent-dashboard SHALL NOT read or write `~/.pi/agent/providers.json#autonomousMode`",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "dashboard-roles-ownership",
+  "requirement": "The role-events back-end implementation SHALL live in its own module",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "dashboard-roles-ownership",
+  "requirement": "pi-agent-dashboard SHALL register a `role:resolve-model` listener serving the subagents harness",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "dashboard-roles-ownership",
+  "requirement": "pi-agent-dashboard SHALL define a canonical default role-name set and overlay it at read time",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "dashboard-roles-ownership",
+  "requirement": "The Roles settings panel SHALL render default roles and a setup prompt instead of an empty state",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "directory-settings-page",
+  "requirement": "Packages and Resources SHALL be pages, not co-equal tabs",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "extension-ui-system",
+  "requirement": "Decorator descriptors SHALL carry namespace and validated id",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "extension-ui-system",
+  "requirement": "Client SHALL render decorators in five named slots",
+  "decision": "stay",
+  "target": null,
+  "reason": "Slot table names FlowDashboard.tsx location of BreadcrumbSlot. [kept: text stays true after relocation]"
+ },
+ {
+  "capability": "heap-limits",
+  "requirement": "The ceiling and the subagent fan-out bound SHALL be presented as coupled",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "hide-debug-events",
+  "requirement": "Debug tool calls are hidden by default",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "in-memory-event-buffer",
+  "requirement": "The retained tail update SHALL be dropped on `tool_execution_end` ONLY when the end event subsumes it",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "in-memory-event-buffer",
+  "requirement": "Plugin-specific reduction SHALL come from the owning plugin's store policy",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "jiti-cjs-transpile-safety",
+  "requirement": "The gate's scope SHALL be a derived rule over jiti-loaded source",
+  "decision": "stay",
+  "target": null,
+  "reason": "Gate script stays; text lists flows-plugin/subagents-plugin as in-repo plugins declaring server. [kept: text stays true after relocation]"
+ },
+ {
+  "capability": "message-severity-tokens",
+  "requirement": "Tool-result error surfaces source severity colour from the shared tokens",
+  "decision": "stay-modify",
+  "target": null,
+  "reason": "Token gate stays; text names packages/subagents-plugin/src/client/AgentToolRenderer.tsx.",
+  "phrase": "`packages/subagents-plugin/src/client/AgentToolRenderer.tsx`"
+ },
+ {
+  "capability": "model-selector",
+  "requirement": "Role values persist in `\"provider/modelId\"` form",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "multiselect-dialog",
+  "requirement": "Dashboard multiselect prompts SHALL NOT be auto-dismissed by an in-process TUI adapter",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "on-demand-session-replay",
+  "requirement": "Replay reconstructs persisted flow runs",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "on-demand-session-replay",
+  "requirement": "Replayed events reach the plugin-runtime event store",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "on-demand-session-replay",
+  "requirement": "Durable replay depends on upstream flush of custom entries (KNOWN BLOCKER)",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "package-browse",
+  "requirement": "PackageBrowser SHALL render an Installed Packages section by default",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "package-browse",
+  "requirement": "Cross-scope installed badges SHALL be keyed by `source`",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "package-install",
+  "requirement": "Per-source state is shared across components",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "package-install",
+  "requirement": "Cross-kind ops are serialized by the queue",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "package-install",
+  "requirement": "The queue drains strictly FIFO in enqueue order",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "package-management",
+  "requirement": "Server moves packages between scopes via hybrid execution",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "package-management",
+  "requirement": "Move endpoint rejects already-at-destination via identity preflight",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "package-source-matching",
+  "requirement": "Canonical source matcher SHALL recognize npm-declared packages installed from a local path",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "package-update",
+  "requirement": "Server lists installed packages",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "pi-resources-view",
+  "requirement": "Collapsible resource hierarchy",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "pi-resources-view",
+  "requirement": "Resources tab SHALL be a pure browse surface",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "pi-resources-view",
+  "requirement": "Installed tab renders unified package list",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "pi-resources-view",
+  "requirement": "Installed tab move action wires to /api/packages/move",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "plugin-core-boundary",
+  "requirement": "Ratcheting allowlist",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "plugin-core-boundary",
+  "requirement": "Core sources SHALL NOT contain flow string literals",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "plugin-cwd-admission",
+  "requirement": "Automation and flows plugin routes admit the request cwd",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "plugin-entry-replay",
+  "requirement": "Plugin manifest declares owned replay entry types",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "plugin-entry-replay",
+  "requirement": "Declared entry types are excluded from generic custom-entry paths",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "plugin-entry-replay",
+  "requirement": "Undeclared plugin entries stay hidden",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "plugin-entry-replay",
+  "requirement": "Extra record fields are tolerated and ignored",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "plugin-event-forwarding",
+  "requirement": "Declarations SHALL be validated as untrusted input",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "plugin-event-forwarding",
+  "requirement": "A plugin SHALL own the event types its manifest lists",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "plugin-intent-protocol",
+  "requirement": "Reverse channel SHALL use `registerBrowserHandler` API",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "plugin-store-policy",
+  "requirement": "The store SHALL consult the owning plugin's policy for owned event types",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "plugin-synthetic-events",
+  "requirement": "A status-ended notification SHALL fire on every real session end",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "plugin-tool-update-filter",
+  "requirement": "Only the plugin claiming the tool SHALL filter it",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "session-actions-menu",
+  "requirement": "Menu groups are a fixed host-owned taxonomy",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "session-actions-menu",
+  "requirement": "Plugin contributions render inside the PLUGINS group",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "session-end-orphan-heal",
+  "requirement": "Server SHALL close every open tool call when a session ends",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "session-end-orphan-heal",
+  "requirement": "Server SHALL terminate every non-terminal subagent when a session ends",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "session-end-orphan-heal",
+  "requirement": "Client SHALL treat `healedBy:\"session_ended\"` like a superseded heal",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "session-end-orphan-heal",
+  "requirement": "A live tick SHALL reopen a `session_ended`-healed tool card",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "session-skill-registry",
+  "requirement": "The bridge SHALL populate CommandInfo.path from pi's sourceInfo",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "shared-protocol",
+  "requirement": "Flow event types recognized in event forwarding",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "shared-timeline-view",
+  "requirement": "Shared timeline renderer lives in client-utils",
+  "decision": "stay-modify",
+  "target": null,
+  "reason": "Component stays in client-utils; text names packages/subagents-plugin/ and packages/flows-plugin/.",
+  "phrase": "`packages/subagents-plugin/` and `packages/flows-plugin/` (say: the subagents and flows plugins)"
+ },
+ {
+  "capability": "shared-timeline-view",
+  "requirement": "Status enum is a normalized superset",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "shared-timeline-view",
+  "requirement": "Plugin consumer shims preserve their public API",
+  "decision": "move",
+  "target": "pi-flows+pi-dashboard-subagents",
+  "reason": "Constrains SubagentDetailView/FlowAgentDetail/FlowArchitect shims inside both plugin packages; split per plugin (subagents half -> pi-dashboard-subagents)."
+ },
+ {
+  "capability": "shell-overlay-route",
+  "requirement": "`<ShellOverlayRouteSlot>` consumer renders the first matching claim",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "trust-and-credential-boundaries",
+  "requirement": "Dashboard state is never served to an unproven caller",
+  "decision": "stay",
+  "target": null,
+  "reason": "Core requirement stays; its two scenarios cover GET /api/plugins/flows/file (packages/flows-plugin/src/server/flow-files.ts) which moves. [kept: text stays true after relocation]"
+ },
+ {
+  "capability": "url-routing",
+  "requirement": "Content-view dismissal stays on the session",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "url-routing",
+  "requirement": "Shell overlay URL reflects current state",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ },
+ {
+  "capability": "url-routing",
+  "requirement": "Plugin-owned overlay routes are dispatched exclusively via `shell-overlay-route`",
+  "decision": "stay",
+  "target": null,
+  "reason": "Constrains core/gates; flows/subagents/pi-flows is only an example, consumer or externally-owned package and the text stays true."
+ }
+]
