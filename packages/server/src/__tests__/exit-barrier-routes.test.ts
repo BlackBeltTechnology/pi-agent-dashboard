@@ -119,6 +119,21 @@ describe("exit routes settle credential writes before exiting", () => {
     expect(spawnRestart).not.toHaveBeenCalled();
   });
 
+  it("E8: a spawnRestart that throws synchronously reopens the gate", async () => {
+    await boot();
+    spawnRestart.mockImplementationOnce(() => {
+      throw new Error("spawn ENOENT");
+    });
+
+    const res = await fastify.inject({ method: "POST", url: "/api/restart", payload: {} });
+
+    expect(res.statusCode).toBe(500);
+    expect(exitBarrier.isClosed()).toBe(false);
+    expect(exitBarrier.latchedExitCode()).toBeNull();
+    await tick(400);
+    expect(exitSpy).not.toHaveBeenCalled();
+  });
+
   it("E10: an Electron restart keeps ELECTRON_RESTART_EXIT_CODE when SIGTERM races it", async () => {
     process.env.DASHBOARD_STARTER = "Electron";
     process.env.PI_DASHBOARD_ELECTRON_INSTANCE = "inst-1";

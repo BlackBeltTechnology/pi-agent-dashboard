@@ -4,7 +4,7 @@
 
 The server SHALL NOT complete an exit while a credential write through its `ModelRuntime` is in flight, for any exit it controls. A credential write is any modification the runtime has started and not yet written or failed, for example a rotated OAuth single-use refresh token. The exits it controls are: the idle auto-stop, `POST /api/shutdown`, `POST /api/restart` (both the Electron-respawn branch and the spawned-orchestrator branch), and SIGTERM / SIGINT.
 
-Before waiting, the server SHALL close an auth gate. Once the gate is closed, no new runtime auth work SHALL start: a `getAuth` or `streamSimple` call made through the server SHALL reject with `ServerStoppingError` (code `SERVER_STOPPING`) without reaching the runtime. The wait SHALL cover the dashboard's own `getAuth` calls already in flight and every modification the runtime reports pending, and SHALL repeat until a full pass finds neither, so a write that begins after a snapshot is still waited for.
+Before waiting, the server SHALL close an auth gate. Once the gate is closed, no new runtime auth work SHALL start: a `getAuth` or `streamSimple` call made through the server SHALL reject with `ServerStoppingError` (code `SERVER_STOPPING`) without reaching the runtime, except that a caller joining a resolution already in flight MAY receive its result (no new runtime work starts). The wait SHALL cover the dashboard's own `getAuth` calls already in flight and every modification the runtime reports pending, and SHALL repeat until a full pass finds neither, so a write that begins after a snapshot is still waited for.
 
 The wait SHALL be bounded by a budget (`CREDENTIAL_SETTLE_BUDGET_MS`, 2000 ms) that is smaller than every caller's kill budget (restart orchestrator SIGKILL 3 s, Electron shutdown poll 5 s, CLI 5 s). When the budget elapses the server SHALL exit anyway and write one log line carrying the count of unsettled operations and no credential, provider id or token.
 
@@ -29,7 +29,7 @@ Concurrent exit paths (for example a restart route and the SIGTERM the restart o
 - **AND** exactly one log line states the number of unsettled operations and carries no credential data
 
 #### Scenario: A refused or failed exit request leaves the gate open
-- **WHEN** `POST /api/restart` is refused for an ephemeral server, or cannot resolve the CLI path or loader
+- **WHEN** `POST /api/restart` is refused for an ephemeral server, cannot resolve the CLI path or loader, or the orchestrator spawn throws
 - **THEN** the auth gate stays open and subsequent auth work runs normally
 
 #### Scenario: Restart and its SIGTERM share one settle
