@@ -12,15 +12,17 @@ import { describe, expect, it } from "vitest";
 /**
  * Schema ↔ pi `docs/settings.md` parity (test-plan #E1). Fails when the schema
  * drifts from the installed pi's documented defaults, or when a managed key
- * sneaks into the typed set. See change: pi-settings-full-coverage (D1).
+ * sneaks into the typed set. See change: pi-settings-full-coverage (D1),
+ * update-pi-core-1-7-adopt-apis (test-plan #E7: notices.* keys, no telemetry key).
  */
 
-/** The typed set the spec enumerates (50 keys). */
+/** The typed set the spec enumerates (52 keys). */
 const SPEC_KEYS = {
   bool: [
-    "hideThinkingBlock", "showCacheMissNotices", "compaction.enabled", "branchSummary.skipPrompt", "showHardwareCursor",
+    "hideThinkingBlock", "notices.cacheMisses", "notices.cacheWarming", "notices.compactionCosts", "notices.reasoningDrops",
+    "compaction.enabled", "branchSummary.skipPrompt", "showHardwareCursor",
     "terminal.showImages", "terminal.clearOnShrink", "terminal.showTerminalProgress", "images.autoResize",
-    "images.blockImages", "enableSkillCommands", "collapseChangelog", "enableInstallTelemetry", "enableAnalytics",
+    "images.blockImages", "enableSkillCommands", "collapseChangelog", "enableAnalytics",
     "warnings.anthropicExtraUsage",
   ],
   enum: [
@@ -104,5 +106,20 @@ describe("pi settings schema parity", () => {
     expect([by("editorPaddingX")?.min, by("editorPaddingX")?.max]).toEqual([0, 3]);
     expect([by("autocompleteMaxVisible")?.min, by("autocompleteMaxVisible")?.max]).toEqual([3, 20]);
     expect(by("terminal.imageWidthCells")?.min).toBe(1);
+  });
+
+  it("E7 the four notices keys are boolean/false; the removed keys are gone from schema and docs", () => {
+    const by = (k: string) => PI_SETTINGS_SCHEMA.find((d) => d.key === k);
+    for (const k of ["cacheMisses", "cacheWarming", "compactionCosts", "reasoningDrops"]) {
+      expect(by(`notices.${k}`)?.kind, k).toBe("bool");
+      expect(by(`notices.${k}`)?.def, k).toBe(false);
+    }
+    const keys = PI_SETTINGS_SCHEMA.map((d) => d.key);
+    expect(keys).not.toContain("showCacheMissNotices");
+    expect(keys).not.toContain("enableInstallTelemetry");
+    const docs = docDefaults();
+    expect(docs.has("showCacheMissNotices")).toBe(false);
+    expect(docs.has("enableInstallTelemetry")).toBe(false);
+    expect(PI_SETTINGS_BLOCKS).toContain("notices");
   });
 });

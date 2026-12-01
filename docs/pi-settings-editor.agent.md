@@ -1,6 +1,6 @@
 # pi-settings-editor.md — pi settings editor index
 
-Pull-only condensed map. Source: docs/pi-settings-editor.md. Edits pi global `settings.json` via Settings → pi → `pi settings` (`/settings/pi-settings`). Mirrors dashboard default model into pi. Moves plain-text API keys to `auth.json`. Change: pi-settings-full-coverage (D1–D11).
+Pull-only condensed map. Source: docs/pi-settings-editor.md. Edits pi global `settings.json` via Settings → pi → `pi settings` (`/settings/pi-settings`). Mirrors dashboard default model into pi. Moves plain-text API keys to `auth.json`. Change: pi-settings-full-coverage (D1–D11), update-pi-core-1-7-adopt-apis.
 
 ## Files
 - `packages/server/src/pi-agent-settings.ts` — `readPiSettings`, `computePiSettingsEtag`, `withPiSettingsLock`, `applyPiSettingsPatch`, `validateRawKeys`, `writePiSettingsRaw`, `mirrorDefaultsToPi`, `describeParseFailure`
@@ -8,7 +8,7 @@ Pull-only condensed map. Source: docs/pi-settings-editor.md. Edits pi global `se
 - `packages/server/src/auth/pi-legacy-credentials.ts` — `detectLegacyCredentials`, `maskSecret`, `applyLegacyCredentialActions`
 - `packages/server/src/auth/provider-auth-storage.ts` — `writeCredentialIfAbsent`, `resolveAuthJsonKey`
 - `packages/server/src/pi-settings-themes.ts` — `listPiThemes`, `BUILTIN_PI_THEMES`
-- `packages/shared/src/pi-settings-schema.ts` — `PI_SETTINGS_SCHEMA` (49 keys), `checkPiSettingValue`
+- `packages/shared/src/pi-settings-schema.ts` — `PI_SETTINGS_SCHEMA` (52 keys), `checkPiSettingValue`, `migrateLegacyNotices`
 - `packages/shared/src/enabled-models-match.ts` — `stripThinkingLevel`, `matchesPattern`, `modelInScope`
 - `packages/client/src/components/settings/PiSettingsPage.tsx` — page; `deriveMirror`; `useSettingsDraftSource`
 - `packages/client/src/components/settings/ModelScopeEditor.tsx`, `PiLegacyCredentialsWarning.tsx`, `PiSettingsRows.tsx`

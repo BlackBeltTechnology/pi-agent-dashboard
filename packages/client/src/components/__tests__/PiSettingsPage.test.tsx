@@ -752,4 +752,60 @@ describe("PiSettingsPage", () => {
       expect(r.getByTestId("pi-settings-legacy-manual-openaiApiKey")).toBeTruthy();
     });
   });
+
+  // pi 1.7: notices.* replace showCacheMissNotices; enableInstallTelemetry is gone.
+  // See change: update-pi-core-1-7-adopt-apis (test-plan #F1, #F2, #F3).
+  describe("notices (pi 1.7)", () => {
+    const NOTICE_KEYS = ["cacheMisses", "cacheWarming", "compactionCosts", "reasoningDrops"].map((k) => `notices.${k}`);
+
+    it("F1 legacy-derived notices count as set, are grouped, and name their source", async () => {
+      const r = await mount({ showCacheMissNotices: true });
+      const group = r.getByTestId("pi-settings-subgroup-notices");
+      expect(group.getAttribute("role")).toBe("group");
+      expect(group.querySelector("h4")?.textContent).toBe("Notices");
+      expect(r.getByTestId("pi-settings-category-model").contains(group)).toBe(true);
+      for (const key of NOTICE_KEYS) {
+        expect(r.getByTestId(`pi-settings-changed-${key}`)).toBeTruthy();
+        expect(r.getByTestId(`pi-settings-row-${key}`).textContent).toContain("showCacheMissNotices");
+      }
+      expect(r.getByTestId("pi-settings-row-notices.cacheMisses").textContent).toContain("Cache misses");
+      expect(r.queryByTestId("pi-settings-row-showCacheMissNotices")).toBeNull();
+      expect(r.queryByText("Cache notices")).toBeNull();
+
+      fireEvent.click(r.getByTestId("pi-settings-changed-only"));
+      for (const key of NOTICE_KEYS) expect(r.getByTestId(`pi-settings-row-${key}`)).toBeTruthy();
+    });
+
+    it("F1 a stored leaf wins over the legacy value and does not name the legacy key", async () => {
+      const r = await mount({ showCacheMissNotices: true, notices: { cacheWarming: false } });
+      expect(r.getByTestId("pi-settings-field-notices.cacheWarming-false").getAttribute("aria-checked")).toBe("true");
+      expect(r.getByTestId("pi-settings-row-notices.cacheWarming").textContent).not.toContain("showCacheMissNotices");
+      expect(r.getByTestId("pi-settings-row-notices.cacheMisses").textContent).toContain("showCacheMissNotices");
+    });
+
+    it("F2 the form sends only the patched leaf, never the legacy key", async () => {
+      const off = await mount({ showCacheMissNotices: true });
+      pick(off, "notices.cacheMisses", "false");
+      await commit(off);
+      expect(off.save).toHaveBeenCalledWith({ mode: "form", patch: { notices: { cacheMisses: false } }, baseEtag: "etag-1" });
+      cleanup();
+
+      const reset = await mount({ showCacheMissNotices: true });
+      fireEvent.click(reset.getByTestId("pi-settings-reset-notices.cacheMisses"));
+      await commit(reset);
+      expect(reset.save).toHaveBeenCalledWith({ mode: "form", patch: { notices: { cacheMisses: null } }, baseEtag: "etag-1" });
+    });
+
+    it("F3 Updates and privacy states attribution headers are always sent; no telemetry row", async () => {
+      const r = await mount({ enableInstallTelemetry: false, collapseChangelog: true });
+      const note = r.getByTestId("pi-settings-attribution-note");
+      expect(note.textContent).toMatch(/attribution headers/);
+      expect(note.querySelector("svg")).toBeTruthy();
+      expect(note.querySelector("input, button, select")).toBeNull();
+      expect(r.queryByTestId("pi-settings-row-enableInstallTelemetry")).toBeNull();
+      expect(r.queryByText("Install telemetry")).toBeNull();
+      expect(r.src().isDirty).toBe(false);
+      expect(r.save).not.toHaveBeenCalled();
+    });
+  });
 });
