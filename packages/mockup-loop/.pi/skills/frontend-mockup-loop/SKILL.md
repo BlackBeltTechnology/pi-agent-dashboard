@@ -150,6 +150,18 @@ NOT apply when the surface is composed of existing app components. Say which
 exception applies whenever you build one; a static board lives in its own
 directory with a `STATIC.md` naming the exception, served with `serve_mockup`.
 
+**Every mock starts with a Locate frame.** A close-up of a part never shows where it
+lives. Every live mock you create or edit declares `locate` before it is shown: the
+whole app page built from the REAL app shell, opened at the landing view, with a
+`script` of only the steps a user takes to reach the part, ending with
+`act: "spot"` on the reviewed part (dims the rest, labels it `You are here: <say>`).
+For a part that does not exist yet, the path clicks its proposed entry point (the
+new button) and spots the new part. A mock with a `phone: true` frame also declares
+`locate.phone` (the phone walk in a real 375px pane). The site shows Locate first
+(`#<id>/locate`, `#<id>/locate-phone`); a mock without it shows `NO LOCATE`. An
+existing mock you only show (not edit) needs no Locate. Static boards (the exception
+above) and the package's example mocks are exempt.
+
 **Fidelity rules — confirm all four before showing a mock:**
 - **R1 same surroundings** — both panes render the same shell (frame
   `surroundings`, or bare in both).
@@ -166,8 +178,13 @@ wait on the real DOM, `unless` / `expect` per step) over a fixture factory
 before showing it. A paused scripted frame steps with ◀ / ▶ (back replays on
 fresh fixtures), so the reviewer can walk the interaction one step at a time.
 
-**Show it with the package tools.** Serve with `serve_mock_site{}` and show the
-returned URL to the user (LAN URL only for a phone check) — **not a screenshot**.
+**Show it with the package tools.** Serve with `serve_mock_site{}` first (the check
+runs against the running site; pass `--url` for a non-default port). Before showing
+a mock you created or edited, run `mock-check <mock-id>` and get a zero exit: it
+reports Locate problems and runs the Locate frame(s) and every scripted frame. Show
+the returned URL to the user (LAN URL only for a phone check) — **not a
+screenshot**. The first reference you give is `#<id>/locate`; for an untouched mock
+without Locate, its first frame `#<id>/1`.
 Every question to the user about a mock carries the full clickable `#ref` URL of
 each page, frame, side, ring or step it concerns (e.g. both rings when asking
 the user to pick between two variants). Render dark AND light.
@@ -224,8 +241,9 @@ the change's notes.
 - CLIs: `mock-decide list|accept|reject|reopen|adoptable|move` (the only writer
   of `decision.json`, `by: "agent"`), `mock-capture <url> <mockDir>` (HTTP →
   redacted `fixtures.har.json`; refuses on a surviving secret),
-  `mock-check <ref> [--loops N]` (headless script loops, default 3, non-zero on
-  a failed loop), `mock-video <ref> [--out f.webm]` (one loop; default under the
+  `mock-check <mock-id | ref> [--loops N]` (headless script loops, default 3, non-zero on
+  a failed loop; a mock id first reports Locate problems, then runs the Locate
+  frame(s) and every scripted frame, one line per pane with its mean loop time), `mock-video <ref> [--out f.webm]` (one loop; default under the
   project's build cache).
 - `score_mockup{url, widths?, outDir?, system?}` — Playwright breakpoint screenshots +
   scoring rubric. Chromium is declared in this package's `pi.tools` (optional

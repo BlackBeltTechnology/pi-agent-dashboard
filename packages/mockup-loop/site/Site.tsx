@@ -3,15 +3,16 @@
 // Decisions per MOCK PAGE are READ-ONLY here: written by the `mock-decide` CLI to
 // <mockDir>/decision.json, refreshed live. Only open mocks are listed unless
 // "Show accepted / rejected". Fixture-backed and scripted panes run in their own
-// isolated same-origin document (`?pane=`). See change: add-live-component-mock-site,
-// add-mock-site-exact-env.
+// isolated same-origin document (`?pane=`). A mock's Locate frame (full page + walk to
+// the part) renders first, scaled to the column. See change: add-live-component-mock-site,
+// add-mock-site-exact-env, add-mock-locate-frame.
 
 import { MOCK_CONFIG } from "virtual:mock-site/config";
 import { ERRORS, MOCKS as LOADED } from "virtual:mock-site/mocks";
 import { type ReactElement, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { frameworkProblem } from "../src/mock-site/frameworks.mjs";
 import { BASE, fromChildFrame, isOpaque, originOk, postTarget, readStore, writeStore } from "./frame-env.ts";
-import { type Decision, type Frame, InPlayer, MAX_WHY, type Mock, paneContent, RefBase, RefLink, refId, type Status, tipsOf } from "./kit.tsx";
+import { type Decision, type Frame, InPlayer, locateProblems, MAX_WHY, type Mock, paneContent, RefBase, RefLink, refId, type Status, tipsOf } from "./kit.tsx";
 
 type M = Mock & { id: string };
 const ALL: M[] = LOADED.map(({ id, mock }) => ({ ...mock, id }));
@@ -24,6 +25,28 @@ const STEP_PROBLEMS = ALL.flatMap((m) => m.frames.flatMap((f, i) => (f.script?.l
   : !f.script?.length && f.steps?.length && (f.current !== undefined || f.proposed !== undefined)
     ? [`${m.id} frame ${i + 1}: steps and current/proposed both set (steps shown)`] : [])));
 const FW_PROBLEMS = ALL.flatMap((m) => { const p = frameworkProblem(m.framework); return p ? [`${m.id}: ${p}`] : []; });
+/** Locate problems per mock (`NO LOCATE`, …): problem list, sidebar entry, title row, `mock-check <id>`. */
+const LOCATE_PROBLEMS = new Map(ALL.map((m) => [m.id, locateProblems(m)]));
+const LOCATE_PROBLEM_LINES = ALL.flatMap((m) => LOCATE_PROBLEMS.get(m.id)!.map((p) => `${m.id}: ${p}`));
+
+/** Locate pseudo-frames: `locate` (desktop page) and `locate-phone` (375px pane). Not in `m.frames`. */
+type LocateKind = "locate" | "locate-phone";
+const LOCATE_W = 1100, LOCATE_H = 640, LOCATE_PHONE_H = 760;
+const isLocate = (n: string | undefined): n is LocateKind => n === "locate" || n === "locate-phone";
+const locateKinds = (m: M): LocateKind[] => (m.locate ? (m.locate.phone ? ["locate", "locate-phone"] : ["locate"]) : []);
+/** Page size of a Locate pane (phone: 375 wide). */
+const locateSize = (m: M, k: LocateKind) => (k === "locate"
+  ? { w: m.locate!.width ?? LOCATE_W, h: m.locate!.height ?? LOCATE_H }
+  : { w: 375, h: m.locate!.phone!.height ?? LOCATE_PHONE_H });
+/** The Locate walk as a scripted frame, so panes reuse fixtures, clock, script runner and step gate. */
+function locateFrame(m: M, k: LocateKind): Frame | undefined {
+  const walk = k === "locate" ? m.locate : m.locate?.phone;
+  if (!walk) return undefined;
+  const { w, h } = locateSize(m, k);
+  const page = <div className="mk-locate-page" style={{ width: k === "locate" ? w : "100%", height: h }}>{walk.page}</div>;
+  return { title: k === "locate" ? "Locate" : "Locate (phone)", proposed: page, script: walk.script, fixtures: walk.fixtures, clockAt: walk.clockAt, phone: k === "locate-phone" };
+}
+const locateText = (m: M) => fold([m.id, m.title, m.category, m.change ?? "", "locate", ...[m.locate, m.locate?.phone].flatMap((w) => (w?.script ?? []).map((s) => s.say))].join(" "));
 const scripted = (f: Frame | undefined) => !!f?.script?.length;
 /** A pane needs its own document: phone viewport, fixtures, or a script. */
 const fixturesOf = (m: M, f: Frame) => f.fixtures ?? m.fixtures;
@@ -79,6 +102,16 @@ function Player({ f, n, base }: { f: Frame; n: number; base: string }): ReactEle
 function Overview({ m }: { m: M }): ReactElement {
   return (
     <nav className="mk-ov" aria-label="Frames">
+      {locateKinds(m).map((k) => (
+        <a key={k} href={`#${m.id}/${k}`} className="mk-ov-card">
+          <span className="mk-ov-n">L</span>
+          <span className="mk-ov-b">
+            <b>{k === "locate" ? "Locate" : "Locate (phone)"}</b>
+            <span className="mk-ov-why">Where the part lives and how to get there</span>
+            <span className="mk-ov-chips"><span className="mk-chip mk-chip-ok">{(k === "locate" ? m.locate! : m.locate!.phone!).script.length}-step walk</span>{k === "locate-phone" ? <span className="mk-chip">phone</span> : null}</span>
+          </span>
+        </a>
+      ))}
       {m.frames.map((f, i) => (
         <a key={i} href={`#${m.id}/${i + 1}`} className="mk-ov-card">
           <span className="mk-ov-n">{i + 1}</span>
@@ -210,12 +243,15 @@ function paneNode(f: Frame | undefined, side: string | undefined, step: string |
 }
 /** `?pane=<id>/<frame>/<side>[/step-<k>]` renders one pane only, in its own document. */
 const PANE = new URLSearchParams(location.search).get("pane");
+// Highlights state before the pane's first render: rings never draw (or clamp) a line that is off.
+if (PANE) applyRings(storedRings());
 function PaneOnly({ spec }: { spec: string }): ReactElement {
   const [id, n, side, step] = spec.split("/");
   const idx = /^[1-9]\d*$/.test(n ?? "") ? Number(n) - 1 : -1;
   const m = ALL.find((x) => x.id === id);
-  const f = m?.frames[idx];
-  const node = paneNode(f, side, step);
+  const locate = isLocate(n);
+  const f = m && locate ? locateFrame(m, n) : m?.frames[idx];
+  const node = paneNode(f, locate && side !== "proposed" ? undefined : side, step);
   const runtime = !!m && !!f && node !== undefined && (!!fixturesOf(m, f) || scripted(f) || f.clockAt !== undefined);
   const [ready, setReady] = useState(!runtime);
   const [gen, setGen] = useState(0);
@@ -225,6 +261,7 @@ function PaneOnly({ spec }: { spec: string }): ReactElement {
     const apply = () => { applyTheme(storedTheme()); applyRings(storedRings()); };
     apply(); addEventListener("storage", apply); dark.addEventListener("change", apply);
     document.body.classList.add("mk-pane-only", f?.phone ? "mk-pane-phone" : "mk-pane-wide");
+    if (locate) document.body.classList.add("mk-pane-locate");
     const post = () => parent.postMessage({ mkPane: spec, h: document.documentElement.scrollHeight }, postTarget());
     const ro = new ResizeObserver(post); ro.observe(document.body);
     // The observer alone can miss a late-committing runtime pane (the first height posted is the empty 240 and the body box then
@@ -243,7 +280,7 @@ function PaneOnly({ spec }: { spec: string }): ReactElement {
     };
     addEventListener("message", onMsg);
     return () => { removeEventListener("storage", apply); dark.removeEventListener("change", apply); removeEventListener("message", onMsg); ro.disconnect(); clearInterval(poll); };
-  }, [spec, f?.phone]);
+  }, [spec, f?.phone, locate]);
   useEffect(() => {
     if (!runtime || !m || !f) return;
     void import("./pane-runtime.ts").then(({ startPane }) => startPane({
@@ -270,7 +307,7 @@ type GateView = "playing" | "held" | "busy" | "stopped";
  * A scripted pane is a fixed stage: covered until its pre-measured `mkStage`, then it only grows.
  * See change: mock-player-step-controls (design D2, D4).
  */
-function PaneFrame({ spec, phone = false, width, lazy = false, scripted: isScripted = false }: { spec: string; phone?: boolean; width?: number; lazy?: boolean; scripted?: boolean }): ReactElement {
+function PaneFrame({ spec, phone = false, width, lazy = false, scripted: isScripted = false, scale }: { spec: string; phone?: boolean; width?: number; lazy?: boolean; scripted?: boolean; scale?: number }): ReactElement {
   // Start at the last height seen this session (else 240) with a loading line: no blank flash, no jump.
   const key = `mk-h:${spec}`;
   const [h, setH] = useState(() => Number(readStore("session", key)) || 240);
@@ -339,7 +376,12 @@ function PaneFrame({ spec, phone = false, width, lazy = false, scripted: isScrip
   const stepping = paused && gate !== "stopped";
   return (
     <div className="mk-phone-wrap" ref={wrap}>
-      {near ? <iframe ref={frame} className={`mk-iso${phone ? " mk-phone" : ""}`} data-pane={spec} data-mk-stage={isScripted ? (staged ? "done" : "measuring") : undefined} title={spec} src={`?pane=${encodeURIComponent(spec)}`} style={{ width: phone ? 375 : width ?? 640, height: h }} />
+      {scale !== undefined ? (
+        // Locate: the page lays out at its own width; the shell scales the whole pane to the column (k <= 1).
+        <div className="mk-scale" style={{ width: ((phone ? 375 : width ?? 640) + 2) * scale, height: (h + 2) * scale }}>
+          {near ? <iframe ref={frame} className={`mk-iso${phone ? " mk-phone" : ""}`} data-pane={spec} data-mk-stage={isScripted ? (staged ? "done" : "measuring") : undefined} title={spec} src={`?pane=${encodeURIComponent(spec)}`} style={{ width: phone ? 375 : width ?? 640, height: h, maxWidth: "none", transform: `scale(${scale})`, transformOrigin: "0 0" }} /> : null}
+        </div>
+      ) : near ? <iframe ref={frame} className={`mk-iso${phone ? " mk-phone" : ""}`} data-pane={spec} data-mk-stage={isScripted ? (staged ? "done" : "measuring") : undefined} title={spec} src={`?pane=${encodeURIComponent(spec)}`} style={{ width: phone ? 375 : width ?? 640, height: h }} />
         : <div className="mk-iso-ph" style={{ width: phone ? 377 : (width ?? 640) + 2, height: h + 2 }} />}
       {loaded ? null : <div className="mk-phone-load">{phone ? "Loading phone view…" : "Loading pane…"}</div>}
       {isScripted ? (
@@ -368,7 +410,9 @@ function findInFrame(frame: HTMLIFrameElement, ref: string): Promise<boolean> {
     const done = (ok: boolean) => { clearInterval(timer); removeEventListener("message", on); resolve(ok); };
     const on = (e: MessageEvent) => {
       if (e.source !== frame.contentWindow || !originOk(e) || e.data?.mkFound !== ref) return;
-      const top = frame.getBoundingClientRect().top + scrollY + e.data.top;
+      const b = frame.getBoundingClientRect();
+      const k = frame.offsetWidth ? b.width / frame.offsetWidth : 1; // scaled Locate pane: pane px x k
+      const top = b.top + scrollY + e.data.top * k;
       scrollTo({ top: Math.max(0, top - innerHeight / 2) });
       done(true);
     };
@@ -381,6 +425,58 @@ function findInFrame(frame: HTMLIFrameElement, ref: string): Promise<boolean> {
     };
     ask(); timer = window.setInterval(ask, 150);
   });
+}
+
+/** k = min(1, column / page width), from the width available to `ref`'s element. */
+function useFit(ref: { current: HTMLElement | null }, w: number): number {
+  const [k, setK] = useState(1);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => { const cs = getComputedStyle(el); setK(Math.min(1, (el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) / (w + 2))); };
+    fit();
+    const ro = new ResizeObserver(fit); ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref, w]);
+  return k;
+}
+/**
+ * The Locate frame (`#<id>/locate`, `#<id>/locate-phone`): one scripted pane at the page size,
+ * scaled to the column; reduced motion: one paused pane per step, the last with the spotlight.
+ */
+function LocateView({ m, k, reducedMotion }: { m: M; k: LocateKind; reducedMotion: boolean }): ReactElement {
+  const ref = `${m.id}/${k}`;
+  const side = `${ref}/proposed`;
+  const { w } = locateSize(m, k);
+  const phone = k === "locate-phone";
+  const fitRef = useRef<HTMLDivElement>(null);
+  const scale = useFit(fitRef, phone ? 375 : w);
+  const walk = phone ? m.locate!.phone! : m.locate!;
+  const label = phone ? "Locate (phone)" : "Locate";
+  return (
+    <article id={refId(ref)} className="mk-frame mk-locate">
+      <div className="mk-fh">
+        <RefLink to={ref} className="mk-fn">L</RefLink>
+        <span className="mk-ft">{label}</span>
+        <RefLink to={ref} className="mk-ref">#{ref}</RefLink>
+      </div>
+      <div className="mk-pair mk-locate-fit" ref={fitRef}>
+        <div className={`mk-pane${reducedMotion ? " mk-pane-steps" : ""}`} id={refId(side)}>
+          <RefLink to={side} className="mk-lab mk-ok">{label}</RefLink>
+          {reducedMotion ? (
+            <div className="mk-locate-steps">
+              {walk.script.map((s, i) => (
+                <div key={i} className="mk-step" id={refId(`${side}/step-${i + 1}`)}>
+                  <RefLink to={`${side}/step-${i + 1}`} className="mk-step-l"><b>L{letter(i)}</b> {s.say}</RefLink>
+                  <PaneFrame spec={`${side}/step-${i + 1}`} phone={phone} width={w} lazy scale={scale} />
+                </div>
+              ))}
+            </div>
+          ) : <PaneFrame spec={side} phone={phone} width={w} scripted scale={scale} />}
+        </div>
+      </div>
+    </article>
+  );
 }
 
 export function Site(): ReactElement {
@@ -455,10 +551,11 @@ function Shell(): ReactElement {
     return () => clearTimeout(t);
   }, [hash]);
 
-  const hits = useMemo(() => (q.trim() ? listed.map((m) => ({ m, frames: m.frames.map((f, i) => ({ f, i })).filter(({ f }) => matches(frameText(m, f), q)) })).filter((h) => h.frames.length) : []), [q, listed]);
-  const shown = q.trim() ? hits : selected ? [{ m: selected, frames: selected.frames.map((f, i) => ({ f, i })) }] : [];
+  const hits = useMemo(() => (q.trim() ? listed.map((m) => ({ m, locate: !!m.locate && matches(locateText(m), q), frames: m.frames.map((f, i) => ({ f, i })).filter(({ f }) => matches(frameText(m, f), q)) })).filter((h) => h.frames.length || h.locate) : []), [q, listed]);
+  const shown = q.trim() ? hits : selected ? [{ m: selected, locate: true, frames: selected.frames.map((f, i) => ({ f, i })) }] : [];
   const categories = [...new Set(listed.map((m) => m.category))];
-  const problems = [...ERRORS, ...STEP_PROBLEMS, ...FW_PROBLEMS, ...state.warnings];
+  const problems = [...ERRORS, ...STEP_PROBLEMS, ...FW_PROBLEMS, ...LOCATE_PROBLEM_LINES, ...state.warnings];
+  const locMarks = (m: M) => LOCATE_PROBLEMS.get(m.id)!.map((p) => <span key={p} className="mk-loc-bad">{p}</span>);
   const reducedMotion = useReducedMotion();
 
   return (
@@ -473,7 +570,7 @@ function Shell(): ReactElement {
             {listed.filter((m) => m.category === c).map((m) => (
               <a key={m.id} href={`#${m.id}`} className={`mk-item${m.id === selected?.id && !q.trim() ? " on" : ""}`} onClick={() => setQ("")}>
                 <span className="mk-it">{m.title}</span>
-                <span className="mk-im">{m.id.slice(0, 10)} - {m.frames.length} frames - <span className={`mk-pill mk-${statusOf(m)}`}><span className="d" />{statusOf(m)}</span></span>
+                <span className="mk-im">{m.id.slice(0, 10)} - {m.frames.length} frames - <span className={`mk-pill mk-${statusOf(m)}`}><span className="d" />{statusOf(m)}</span>{locMarks(m)}</span>
               </a>
             ))}
           </div>
@@ -499,11 +596,12 @@ function Shell(): ReactElement {
         {ALL.length === 0 ? (
           <div className="mk-empty mk-none"><b>No mocks yet</b><p>Create <code>mockups/&lt;yyyy-mm-dd-slug&gt;/mock.tsx</code> (or <code>openspec/changes/&lt;change&gt;/mockups/&lt;id&gt;/mock.tsx</code>).</p></div>
         ) : shown.length === 0 ? <p className="mk-empty">{q.trim() ? "No match." : "Nothing open. All mocks are decided."}</p> : null}
-        {shown.map(({ m, frames }) => (
-          <section key={m.id} className="mk-change">
+        {shown.map(({ m, locate, frames }) => (
+          <section key={m.id} className="mk-change" data-mk-locate-checked={m.id} data-mk-locate-problems={LOCATE_PROBLEMS.get(m.id)!.join(",")}
+            data-mk-panes={[...locateKinds(m).map((k) => `${m.id}/${k}/proposed`), ...m.frames.flatMap((f, i) => (["current", "proposed"] as const).filter((sd) => drives(f, sd)).map((sd) => `${m.id}/${i + 1}/${sd}`))].join(" ")}>
             <header className={`mk-ch mk-st-${statusOf(m)}`}>
               <div>
-                <h1>{m.title} <RefLink to={m.id} className="mk-ref">#{m.id}</RefLink></h1>
+                <h1>{m.title} <RefLink to={m.id} className="mk-ref">#{m.id}</RefLink>{locMarks(m)}</h1>
                 <div className="mk-meta">{m.id.slice(0, 10)} - {m.category}{m.change ? <> - <code>{m.change}</code></> : null} - {m.frames.length} frames - <span className={`mk-pill mk-${statusOf(m)}`}><span className="d" />{statusOf(m)}</span>{decOf(m) ? <span className="mk-by"> by {decOf(m)!.by}</span> : null}</div>
                 {decOf(m)?.note ? <p className="mk-note">{decOf(m)!.note}</p> : null}
               </div>
@@ -517,6 +615,7 @@ function Shell(): ReactElement {
               </section>
             ) : null}
             {frameworkProblem(m.framework) ? <div className="mk-error">{frameworkProblem(m.framework)}</div> : <>
+              {locate ? locateKinds(m).map((k) => <LocateView key={k} m={m} k={k} reducedMotion={reducedMotion} />) : null}
               {!q.trim() ? <Overview m={m} /> : null}
               {frames.map(({ f, i }) => <FrameView key={i} m={m} f={f} i={i} reducedMotion={reducedMotion} />)}
             </>}
