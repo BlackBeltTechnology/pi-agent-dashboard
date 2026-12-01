@@ -74,6 +74,9 @@ describe("classifyHttpRoad — roads", () => {
     expect(a("GET", "/api/providers")).toBe("providers.read providers");
     // See change: add-provider-models-refresh (test-plan #E8).
     expect(a("POST", "/api/providers/:name/refresh")).toBe("providers.write providers");
+    // See change: add-provider-advanced-settings (test-plan #E30).
+    expect(a("GET", "/api/provider-overrides/:provider")).toBe("providers.read providers");
+    expect(a("PUT", "/api/provider-overrides/:provider")).toBe("providers.write providers");
     expect(a("POST", "/api/packages/install")).toBe("packages.write packages");
     expect(a("POST", "/api/access/grants")).toBe("access.write access");
     expect(a("POST", "/api/tunnel-connect")).toBe("gateway.write gateway");

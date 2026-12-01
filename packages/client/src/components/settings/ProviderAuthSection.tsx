@@ -30,12 +30,13 @@
  * retire-anthropic-messages-bridge.
  */
 
+import { catalogEntry } from "@blackbelt-technology/pi-dashboard-shared/provider-env-catalog.js";
 import type { LegacyProviderIdEntry, OAuthFlowStatus, ProviderAuthStatus } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
+import { parseVertexBaseUrl } from "@blackbelt-technology/pi-dashboard-shared/vertex-regions.js";
 import {
   mdiAlert,
   mdiCheck,
   mdiClockOutline,
-  mdiContentSave,
   mdiDelete,
   mdiInformationOutline,
   mdiKeyPlus,
@@ -49,6 +50,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAsyncAction } from "../../hooks/useAsyncAction.js";
 import { PROVIDER_AUTH_EVENT } from "../../hooks/useProvidersReady.js";
 import { getApiBase } from "../../lib/api/api-context.js";
+import { type ApiRefusal, getProviderOverride, type PatchProviderEntryBody, patchProviderEntry, putProviderOverride } from "../../lib/api/provider-overrides-api.js";
 import { type ProviderHealth, refreshProviderModels, testProvider } from "../../lib/api/providers-api.js";
 import { claudeCompatStore } from "../../lib/claude-compat/claude-compat-store.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
@@ -63,18 +65,15 @@ import {
 } from "./ClaudeCompatControls.js";
 import {
   type AddDialogFlowState,
-  API_TYPE_OPTIONS,
   type CustomEndpointInput,
   countSelectable,
   isConfiguredRow,
   ProviderAddDialog,
 } from "./ProviderAddDialog.js";
+import { type EditTarget, ProviderEditDialog } from "./ProviderEditDialog.js";
 import {
   type ApiKeySaveBody,
   type ApiKeySaveFailure,
-  type EnvDraft,
-  KeyCheckFailedNotice,
-  ProviderEnvFields,
   refusalMessage,
   rowEnvSummary,
   rowEnvWarning,
@@ -137,9 +136,23 @@ async function fetchStatus(): Promise<ProviderAuthStatus[]> {
   return data;
 }
 
+/** One entry of GET /api/providers (redacted). */
+interface ProviderListEntry {
+  baseUrl?: string;
+  apiKey?: string;
+  api?: string;
+  apiKeyResolved?: boolean;
+  /** Present on a copy: the built-in provider id it copies. */
+  copyOf?: string;
+  /** Copy: the user's display name (falls back to the id's slug). */
+  displayName?: string;
+  /** Row warning the bridge catalogue computes for a copy. */
+  warning?: "needs_key" | "command_key" | "name_taken";
+}
+
 /** The redacted custom-endpoint map + cached health from GET /api/providers. */
 interface ProvidersPayload {
-  providers: Record<string, { baseUrl?: string; apiKey?: string; api?: string; apiKeyResolved?: boolean }>;
+  providers: Record<string, ProviderListEntry>;
   health: Record<string, ProviderHealth>;
 }
 
@@ -355,6 +368,8 @@ export function ProviderAuthSection({ onCredentialsChanged }: {
   // undefined = closed · null = picker · string = the selected provider's pane
   // (or the custom-endpoint sentinel).
   const [dialogProvider, setDialogProvider] = useState<string | null | undefined>(undefined);
+  // The Edit dialog's subject (every row's Edit opens it); null = closed.
+  const [editing, setEditing] = useState<{ source: "auth" | "custom"; id: string } | null>(null);
   // D4 — section-owned flow state, keyed per provider. Two concurrent flows
   // never share a timer or a failure counter (F3).
   const [flows, setFlows] = useState<Record<string, AddDialogFlowState>>({});
@@ -367,6 +382,8 @@ export function ProviderAuthSection({ onCredentialsChanged }: {
   // Bumped on every completion and on dismissal: an offer read older than the
   // latest event is dropped instead of resurrecting a stale offer.
   const radiusOfferSeqRef = useRef(0);
+  const providersRef = useRef<Record<string, ProviderListEntry>>({});
+  providersRef.current = providers.providers;
   const [pendingHealth, setPendingHealth] = useState<Set<string>>(new Set());
   const pendingHealthRef = useRef<Set<string>>(new Set());
   const addPendingHealth = useCallback((name: string) => {
@@ -482,6 +499,7 @@ export function ProviderAuthSection({ onCredentialsChanged }: {
     // A completion closes the dialog (the provider is now configured — the
     // picker entry is gone) and lands the single dispatch.
     setDialogProvider(undefined);
+    setEditing(null);
     handleChanged();
     // Anthropic subscription sign-in only: ask to turn on Claude subscription
     // compat, detached so the sign-in is never blocked. A live read decides;
@@ -728,19 +746,69 @@ export function ProviderAuthSection({ onCredentialsChanged }: {
     return null;
   }, [handleChanged, scheduleHealthReconcile, addPendingHealth]);
 
-  /** Row Edit save for an existing custom endpoint (name immutable — D3). */
-  const updateCustomEndpoint = useCallback(async (name: string, input: { baseUrl: string; apiKey: string; api: string }): Promise<string | null> => {
-    const failure = await patchCustomProvider(name, input);
-    if (failure) return failure;
+  /**
+   * One `PATCH /api/providers/:name` from the Edit dialog (custom edit, copy
+   * edit, copy create). Returns the refusal, or null on success. A custom
+   * endpoint's name is immutable (D3).
+   */
+  const saveEntry = useCallback(async (name: string, body: PatchProviderEntryBody): Promise<ApiRefusal | null> => {
+    const r = await patchProviderEntry(name, body);
+    if (!r.ok) return r;
+    const isCopy = body.copyOf !== undefined || providersRef.current[name]?.copyOf !== undefined;
     setProviders((prev) => ({
       ...prev,
-      providers: { ...prev.providers, [name]: { ...prev.providers[name], ...input } },
+      providers: {
+        ...prev.providers,
+        [name]: {
+          ...prev.providers[name],
+          ...(body.baseUrl !== undefined ? { baseUrl: body.baseUrl } : {}),
+          ...(body.apiKey !== undefined ? { apiKey: body.apiKey } : { apiKey: prev.providers[name]?.apiKey ?? "" }),
+          ...(body.api !== undefined ? { api: body.api } : {}),
+          ...(body.copyOf !== undefined ? { copyOf: body.copyOf } : {}),
+          ...(body.name !== undefined ? { displayName: body.name } : {}),
+        },
+      },
     }));
-    addPendingHealth(name);
-    scheduleHealthReconcile();
+    if (!isCopy) {
+      addPendingHealth(name);
+      scheduleHealthReconcile();
+    }
     handleChanged();
     return null;
   }, [handleChanged, scheduleHealthReconcile, addPendingHealth]);
+
+  /** Sign out from the Edit dialog's main pane. */
+  const signOutFromDialog = useCallback(async (id: string) => {
+    try {
+      await deleteProvider(id, "Failed to sign out");
+    } catch (err: any) {
+      showToast(err?.message ?? "Failed to sign out", "error");
+      return;
+    }
+    setEditing(null);
+    handleChanged();
+    showToast(i18nT("providers.signedOut", { name: statuses.find((s) => s.id === id)?.name ?? id }, "Signed out"), "success");
+  }, [handleChanged, showToast, statuses]);
+
+  /**
+   * Removing a Vertex API key also removes a Vertex-form `baseUrl` in the same
+   * action; a refused removal refuses the whole removal (D5).
+   */
+  const removeKey = useCallback(async (id: string, fallback: string) => {
+    if (catalogEntry(id)?.methods.some((m) => m.fields.some((f) => f.endpoint))) {
+      const o = await getProviderOverride(id);
+      if (o.ok && o.data.block.baseUrl && parseVertexBaseUrl(o.data.block.baseUrl) !== null) {
+        const block = { ...o.data.block };
+        delete block.baseUrl;
+        const w = o.data.writable ? await putProviderOverride(id, { block, revision: o.data.revision }) : null;
+        if (!w?.ok) {
+          const reason = w ? w.error : o.data.reason ?? "";
+          throw new Error(i18nT("providerAdvanced.removeEndpointByHand", { reason }, `The endpoint can't be removed here: ${reason} Remove it by hand under Advanced, then remove the key.`));
+        }
+      }
+    }
+    await deleteProvider(id, fallback);
+  }, []);
 
   /** Row Remove for a custom endpoint. */
   const [removingCustom, setRemovingCustom] = useState<string | null>(null);
@@ -775,7 +843,8 @@ export function ProviderAuthSection({ onCredentialsChanged }: {
   // ── List projection ──────────────────────────────────────────────────────
   const configuredAuthRows = statuses.filter(isConfiguredRow);
   const customRows = Object.entries(providers.providers)
-    .filter(([, entry]) => customEndpointConfigured(entry))
+    // A copy lists without its own key: it uses the base's.
+    .filter(([, entry]) => entry.copyOf !== undefined || customEndpointConfigured(entry))
     .map(([name, entry]) => ({ name, entry }))
     .sort((a, b) => a.name.localeCompare(b.name));
   const hasRows = configuredAuthRows.length > 0 || customRows.length > 0;
@@ -785,6 +854,16 @@ export function ProviderAuthSection({ onCredentialsChanged }: {
   const catalogueFallback = catalogueReady?.ready === false && catalogueReady.fallback;
 
   const selectableCount = countSelectable(statuses);
+
+  // The Edit dialog's subject, resolved against the live lists (a vanished row closes it).
+  let editTarget: EditTarget | null = null;
+  if (editing?.source === "auth") {
+    const row = statuses.find((x) => x.id === editing.id);
+    if (row) editTarget = { source: "auth", row, kind: authRowKind(row) as "subscription" | "api-key" | "environment", expiryText: row.expires != null ? relativeExpiry(row.expires) : undefined };
+  } else if (editing?.source === "custom") {
+    const entry = providers.providers[editing.id];
+    if (entry) editTarget = { source: "custom", name: editing.id, entry };
+  }
 
   return (
     <div className="space-y-4">
@@ -963,7 +1042,8 @@ export function ProviderAuthSection({ onCredentialsChanged }: {
               onChanged={handleChanged}
               showToast={showToast}
               onCompatSaveFailed={p.id === "anthropic" ? showCompatSaveFailed : undefined}
-              onEditKey={saveApiKey}
+              onEdit={() => setEditing({ source: "auth", id: p.id })}
+              onRemoveKey={removeKey}
             />
           ))}
           {customRows.map(({ name, entry }) => (
@@ -971,12 +1051,12 @@ export function ProviderAuthSection({ onCredentialsChanged }: {
               key={`custom:${name}`}
               name={name}
               entry={entry}
+              baseName={entry.copyOf ? statuses.find((x) => x.id === entry.copyOf)?.name ?? entry.copyOf : undefined}
               health={providers.health[name]}
               pending={pendingHealth.has(name)}
-              onTest={testProvider}
               onRefreshModels={refreshProviderModels}
               onRefreshed={handleChanged}
-              onUpdate={updateCustomEndpoint}
+              onEdit={() => setEditing({ source: "custom", id: name })}
               onRemove={() => void removeCustomEndpoint(name).catch(logRejection("ProviderAuthSection.removeCustomEndpoint"))}
               removePending={removingCustom === name}
             />
@@ -1003,48 +1083,44 @@ export function ProviderAuthSection({ onCredentialsChanged }: {
         onSaveApiKey={saveApiKey}
         onSaveCustomEndpoint={saveCustomEndpoint}
       />
+
+      {editTarget && (
+        <ProviderEditDialog
+          key={`${editing?.source}:${editing?.id}`}
+          target={editTarget}
+          flow={editing ? flows[editing.id] : undefined}
+          baseName={editTarget.source === "custom" && editTarget.entry.copyOf ? statuses.find((x) => x.id === editTarget.entry.copyOf)?.name : undefined}
+          onClose={() => setEditing(null)}
+          onStartFlow={(id) => void startFlow(id).catch(logRejection("ProviderAuthSection.startFlow"))}
+          onSendInput={sendFlowInput}
+          onCancelFlow={(id, flowId) => void cancelFlow(id, flowId).catch(logRejection("ProviderAuthSection.cancelFlow"))}
+          onSignOut={(id) => void signOutFromDialog(id).catch(logRejection("ProviderAuthSection.signOut"))}
+          onSaveApiKey={saveApiKey}
+          onSaveEntry={saveEntry}
+          onBlockSaved={handleChanged}
+          onTest={testProvider}
+        />
+      )}
     </div>
   );
 }
 
 // ── Auth rows (subscription / api-key / environment) ─────────────────────────
 
-function AuthRow({ provider, kind, onChanged, showToast, onCompatSaveFailed, onEditKey }: {
+function AuthRow({ provider, kind, onChanged, showToast, onCompatSaveFailed, onEdit, onRemoveKey }: {
   provider: ProviderAuthStatus;
   kind: RowKind;
   onChanged: () => void;
   showToast: (text: string, variant?: ToastVariant) => void;
   /** Present only on the `anthropic` row: shows the Claude subscription compat switch. */
   onCompatSaveFailed?: () => void;
-  onEditKey: (id: string, body: ApiKeySaveBody) => Promise<ApiKeySaveFailure | null>;
+  /** Edit is on EVERY row: it opens the provider dialog. */
+  onEdit: () => void;
+  /** Key removal (a Vertex key also removes its Vertex-form endpoint). */
+  onRemoveKey: (id: string, fallback: string) => Promise<void>;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState<EnvDraft | null>(null);
-  const [failure, setFailure] = useState<ApiKeySaveFailure | null>(null);
-  const [saving, setSaving] = useState(false);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
-  const refusal = failure?.code?.startsWith("provider_auth.env_") && failure.name !== undefined ? { code: failure.code, name: failure.name } : null;
-  const error = failure && !failure.keyCheck && !refusal ? failure.message : null;
   const envWarning = kind === "api-key" ? rowEnvWarning(provider) : null;
   const envSummary = kind === "api-key" ? rowEnvSummary(provider) : null;
-
-  const saveEdited = async () => {
-    if (!draft?.ready || !draft.body) return;
-    setSaving(true);
-    setFailure(null);
-    const result = await onEditKey(provider.id, draft.body);
-    if (!mounted.current) return;
-    setSaving(false);
-    if (result) {
-      setFailure(result);
-      return;
-    }
-    setEditing(false);
-  };
 
   // Sign-out / key-removal are synchronous REST deletes — confirm:"http" +
   // success toast. See change: add-async-action-feedback.
@@ -1053,7 +1129,7 @@ function AuthRow({ provider, kind, onChanged, showToast, onCompatSaveFailed, onE
     { showToast, successToast: i18nT("providers.signedOut", { name: provider.name }, `Signed out of ${provider.name}`), onSuccess: onChanged },
   );
   const remove = useAsyncAction(
-    () => deleteProvider(provider.id, "Failed to remove key"),
+    () => onRemoveKey(provider.id, "Failed to remove key"),
     { showToast, successToast: i18nT("providers.keyRemoved", { name: provider.name }, `Removed ${provider.name} key`), onSuccess: onChanged },
   );
 
@@ -1113,86 +1189,55 @@ function AuthRow({ provider, kind, onChanged, showToast, onCompatSaveFailed, onE
         </div>
         <div className="flex items-center gap-2">
           {kind === "subscription" && provider.authenticated && (
-            <>
-              <span className="flex items-center gap-1 text-xs text-green-400">
-                <Icon path={mdiCheck} size={0.5} /> {i18nT("connection.connected", undefined, "Connected")}
-              </span>
-              <button
-                onClick={signOut.bind.onClick}
-                disabled={signOut.pending}
-                className="flex items-center gap-1 px-2 py-1 text-xs rounded bg-[var(--bg-secondary)] hover:bg-red-900/30 text-[var(--text-muted)] hover:text-red-400 border border-[var(--border-secondary)] disabled:opacity-50"
-              >
-                <Icon path={mdiLogout} size={0.5} />
-                {i18nT("common.signOut", undefined, "Sign Out")}
-              </button>
-            </>
+            <span className="flex items-center gap-1 text-xs text-green-400">
+              <Icon path={mdiCheck} size={0.5} /> {i18nT("connection.connected", undefined, "Connected")}
+            </span>
           )}
-          {kind === "api-key" && !editing && (
-            <>
-              <button
-                onClick={() => setEditing(true)}
-                className="flex items-center gap-1 px-2 py-1 text-xs rounded bg-[var(--bg-secondary)] hover:bg-[var(--bg-tertiary)] text-[var(--text-secondary)] border border-[var(--border-secondary)]"
-              >
-                <Icon path={mdiPencil} size={0.45} />
-                {i18nT("common.edit", undefined, "Edit")}
-              </button>
-              <button
-                onClick={remove.bind.onClick}
-                disabled={remove.pending}
-                className="flex items-center gap-1 px-2 py-1 text-xs rounded bg-[var(--bg-secondary)] hover:bg-red-900/30 text-[var(--text-muted)] hover:text-red-400 border border-[var(--border-secondary)] disabled:opacity-50"
-              >
-                <Icon path={mdiDelete} size={0.5} />
-                {i18nT("common.remove", undefined, "Remove")}
-              </button>
-            </>
+          <EditButton onClick={onEdit} />
+          {kind === "subscription" && provider.authenticated && (
+            <button
+              onClick={signOut.bind.onClick}
+              disabled={signOut.pending}
+              className="flex items-center gap-1 px-2 py-1 text-xs rounded bg-[var(--bg-secondary)] hover:bg-red-900/30 text-[var(--text-muted)] hover:text-red-400 border border-[var(--border-secondary)] disabled:opacity-50"
+            >
+              <Icon path={mdiLogout} size={0.5} />
+              {i18nT("common.signOut", undefined, "Sign Out")}
+            </button>
+          )}
+          {kind === "api-key" && (
+            <button
+              onClick={remove.bind.onClick}
+              disabled={remove.pending}
+              className="flex items-center gap-1 px-2 py-1 text-xs rounded bg-[var(--bg-secondary)] hover:bg-red-900/30 text-[var(--text-muted)] hover:text-red-400 border border-[var(--border-secondary)] disabled:opacity-50"
+            >
+              <Icon path={mdiDelete} size={0.5} />
+              {i18nT("common.remove", undefined, "Remove")}
+            </button>
           )}
         </div>
       </div>
-
-      {/* Key entry lives in exactly two places: the Add-provider dialog, and
-          this Edit state (provider-auth-ui). Never at rest. */}
-      {kind === "api-key" && editing && (
-        // A div, not a <form>: the file picker nests inside and its buttons must not submit.
-        <div className="mt-1 space-y-2" data-testid="provider-edit"
-          onKeyDown={(e) => {
-            const target = e.target as HTMLElement;
-            if (e.key === "Enter" && target.tagName === "INPUT" && !target.closest('[role="dialog"]')) {
-              e.preventDefault();
-              void saveEdited().catch(logRejection("AuthRow.saveEdited"));
-            }
-          }}>
-          <ProviderEnvFields
-            providerId={provider.id}
-            stored={provider}
-            refusal={refusal}
-            onChange={(d) => { setDraft(d); setFailure(null); }}
-          />
-          {failure?.keyCheck && <KeyCheckFailedNotice message={failure.message} />}
-          <div className="flex items-center justify-end gap-2">
-            <button type="button" onClick={() => void saveEdited().catch(logRejection("AuthRow.saveEdited"))} disabled={saving || !draft?.ready} className="flex items-center gap-1 px-2 py-1 text-xs rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50">
-              <Icon path={mdiContentSave} size={0.5} />
-              {i18nT("common.save2", undefined, "Save")}
-            </button>
-            <button type="button" onClick={() => { setEditing(false); setFailure(null); }} className="px-2 py-1 text-xs rounded bg-[var(--bg-secondary)] text-[var(--text-muted)]">
-              {i18nT("common.cancel", undefined, "Cancel")}
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Claude subscription compat — only on the authenticated anthropic subscription row.
           See change: retire-anthropic-messages-bridge. */}
       {onCompatSaveFailed && kind === "subscription" && provider.authenticated && (
         <ClaudeCompatRowControl onSaveFailed={onCompatSaveFailed} />
       )}
-
-      {error && (
-        <div className="flex items-center gap-1 mt-1 text-xs text-red-400">
-          <Icon path={mdiAlert} size={0.45} />
-          {error}
-        </div>
-      )}
     </div>
+  );
+}
+
+/** The row's Edit control — every row has one; it opens the provider dialog. */
+function EditButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="flex items-center gap-1 px-2 py-1 text-xs rounded bg-[var(--bg-secondary)] hover:bg-[var(--bg-tertiary)] text-[var(--text-secondary)] border border-[var(--border-secondary)] disabled:opacity-50"
+    >
+      <Icon path={mdiPencil} size={0.45} />
+      {i18nT("common.edit", undefined, "Edit")}
+    </button>
   );
 }
 
@@ -1217,28 +1262,24 @@ function RefreshModelsButton({ refreshing, disabled, onClick }: { refreshing: bo
 
 // ── Custom-endpoint row ──────────────────────────────────────────────────────
 
-function CustomEndpointRow({ name, entry, health, pending, onTest, onRefreshModels, onRefreshed, onUpdate, onRemove, removePending }: {
+function CustomEndpointRow({ name, entry, baseName, health, pending, onRefreshModels, onRefreshed, onEdit, onRemove, removePending }: {
   name: string;
-  entry: { baseUrl?: string; apiKey?: string; api?: string };
+  entry: ProviderListEntry;
+  /** Display name of a copy's base provider. */
+  baseName?: string;
   health?: ProviderHealth;
   /** A write just landed; its detached probe has not been reconciled yet. */
   pending: boolean;
-  onTest: typeof testProvider;
   /** Re-fetch this provider's model list. See change: add-provider-models-refresh. */
   onRefreshModels: typeof refreshProviderModels;
   /** Funnel a successful refresh (catalogue refetch + provider-auth event). */
   onRefreshed: () => void;
-  onUpdate: (name: string, input: { baseUrl: string; apiKey: string; api: string }) => Promise<string | null>;
+  onEdit: () => void;
   onRemove: () => void;
   removePending: boolean;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [baseUrl, setBaseUrl] = useState(entry.baseUrl ?? "");
-  const [apiKey, setApiKey] = useState(entry.apiKey ?? "");
-  const [api, setApi] = useState(entry.api || API_TYPE_OPTIONS[0].value);
+  const isCopy = entry.copyOf !== undefined;
   const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [testing, setTesting] = useState(false);
   const [live, setLive] = useState<LiveTestResult | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   // Sync guard: a double click lands before the `refreshing` re-render.
@@ -1278,139 +1319,53 @@ function CustomEndpointRow({ name, entry, health, pending, onTest, onRefreshMode
     onRefreshed();
   };
 
-  const canTest = baseUrl.trim().length > 0 && apiKey.trim().length > 0 && !testing;
-  const runTest = async () => {
-    if (!canTest) return;
-    setTesting(true);
-    // `***` is the masked sentinel — the server resolves the stored key for a
-    // saved provider (provider-connection-test).
-    const result = await onTest({ name, baseUrl: baseUrl.trim(), apiKey, api });
-    setTesting(false);
-    setLive(result.ok
-      ? { ok: true, modelCount: result.modelCount }
-      : { ok: false, status: result.status, error: result.error ?? "Test failed" });
-  };
-
-  const save = async () => {
-    setSaving(true);
-    setError(null);
-    const failure = await onUpdate(name, { baseUrl: baseUrl.trim(), apiKey: apiKey.trim(), api });
-    setSaving(false);
-    if (failure) {
-      setError(failure);
-      return;
-    }
-    setEditing(false);
-  };
-
-  const view = derivePillView({ testing: testing || refreshing, live, pending, health });
+  const view = derivePillView({ testing: refreshing, live, pending, health });
+  const warning = entry.warning === "needs_key"
+    ? i18nT("providers.copyWarning.needsKey", undefined, "Needs a key")
+    : entry.warning === "command_key"
+      ? i18nT("providers.copyWarning.commandKey", { name: baseName ?? entry.copyOf ?? "" }, `Server can't use ${baseName ?? entry.copyOf}'s key command`)
+      : entry.warning === "name_taken"
+        ? i18nT("providers.copyWarning.nameTaken", undefined, "A built-in provider already uses this id, so this copy is not registered")
+        : null;
+  const copyName = entry.displayName || (entry.copyOf && name.startsWith(`${entry.copyOf}-`) ? name.slice(entry.copyOf.length + 1) : name);
 
   return (
     <div className="flex flex-col gap-1 p-3 rounded bg-[var(--bg-tertiary)] border border-[var(--border-primary)]" data-testid="provider-row" data-row-id={name} data-row-source="custom">
       <div className="flex items-center gap-3">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
-            <span className="text-sm font-medium text-[var(--text-primary)]">{name}</span>
+            <span className="text-sm font-medium text-[var(--text-primary)]">{isCopy ? `${baseName ?? entry.copyOf} · ${copyName}` : name}</span>
             <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-secondary)] text-[var(--text-secondary)]" data-testid="provider-badge">
-              {i18nT("providers.badgeCustom", undefined, "Custom endpoint")}
+              {isCopy ? i18nT("providers.badgeCopy", undefined, "Copy") : i18nT("providers.badgeCustom", undefined, "Custom endpoint")}
             </span>
-            <ProviderHealthPill view={view} />
+            {!isCopy && <ProviderHealthPill view={view} />}
           </div>
-          <div className="text-xs text-[var(--text-muted)]">
-            <code className="font-mono">{entry.baseUrl}</code>
-            {entry.api ? <> · {entry.api}</> : null}
-          </div>
+          {!isCopy && (
+            <div className="text-xs text-[var(--text-muted)]">
+              <code className="font-mono">{entry.baseUrl}</code>
+              {entry.api ? <> · {entry.api}</> : null}
+            </div>
+          )}
+          {warning && (
+            <div className="flex items-center gap-1 mt-0.5 text-xs text-[var(--severity-warning-fg)]" data-testid="provider-copy-warning">
+              <Icon path={mdiAlert} size={0.45} />
+              {warning}
+            </div>
+          )}
         </div>
-        {!editing && (
-          <div className="flex items-center gap-2">
-            <RefreshModelsButton refreshing={refreshing} disabled={removePending} onClick={() => void refreshModels()} />
-            <button
-              onClick={() => setEditing(true)}
-              disabled={refreshing}
-              className="flex items-center gap-1 px-2 py-1 text-xs rounded bg-[var(--bg-secondary)] hover:bg-[var(--bg-tertiary)] text-[var(--text-secondary)] border border-[var(--border-secondary)] disabled:opacity-50"
-            >
-              <Icon path={mdiPencil} size={0.45} />
-              {i18nT("common.edit", undefined, "Edit")}
-            </button>
-            <button
-              onClick={onRemove}
-              disabled={removePending}
-              className="flex items-center gap-1 px-2 py-1 text-xs rounded bg-[var(--bg-secondary)] hover:bg-red-900/30 text-[var(--text-muted)] hover:text-red-400 border border-[var(--border-secondary)] disabled:opacity-50"
-            >
-              <Icon path={mdiDelete} size={0.5} />
-              {i18nT("common.remove", undefined, "Remove")}
-            </button>
-          </div>
-        )}
+        <div className="flex items-center gap-2">
+          {!isCopy && <RefreshModelsButton refreshing={refreshing} disabled={removePending} onClick={() => void refreshModels()} />}
+          <EditButton onClick={onEdit} disabled={refreshing} />
+          <button
+            onClick={onRemove}
+            disabled={removePending}
+            className="flex items-center gap-1 px-2 py-1 text-xs rounded bg-[var(--bg-secondary)] hover:bg-red-900/30 text-[var(--text-muted)] hover:text-red-400 border border-[var(--border-secondary)] disabled:opacity-50"
+          >
+            <Icon path={mdiDelete} size={0.5} />
+            {i18nT("common.remove", undefined, "Remove")}
+          </button>
+        </div>
       </div>
-
-      {/* Edit state: the name is NOT editable in place — a rename is a DELETE
-          plus a PATCH upsert (the health cache is keyed by name, D3). */}
-      {editing && (
-        <div className="space-y-2 mt-1" data-testid="custom-endpoint-edit">
-          <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
-            <span>{i18nT("providers.customName", undefined, "Name")}:</span>
-            <span className="text-[var(--text-primary)] font-medium">{name}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              value={baseUrl}
-              onChange={(e) => { setBaseUrl(e.target.value); setLive(null); }}
-              placeholder="http://localhost:8000/v1"
-              aria-label={i18nT("providers.customBaseUrl", undefined, "Base URL")}
-              className="flex-1 px-2 py-1 text-xs rounded bg-[var(--bg-secondary)] border border-[var(--border-secondary)] text-[var(--text-primary)] placeholder-[var(--text-muted)] font-mono"
-            />
-            <select
-              value={api}
-              onChange={(e) => { setApi(e.target.value); setLive(null); }}
-              aria-label={i18nT("gateway.apiType", undefined, "API Type")}
-              className="px-2 py-1 text-xs rounded bg-[var(--bg-secondary)] border border-[var(--border-secondary)] text-[var(--text-primary)]"
-            >
-              {API_TYPE_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
-              ))}
-            </select>
-          </div>
-          <div className="flex items-center gap-2">
-            <input
-              type="password"
-              value={apiKey}
-              onChange={(e) => { setApiKey(e.target.value); setLive(null); }}
-              placeholder={i18nT("common.skOrEnvVarName", undefined, "sk-... or $ENV_VAR_NAME")}
-              aria-label={i18nT("gateway.apiKey", undefined, "API Key")}
-              className="flex-1 px-2 py-1 text-xs rounded bg-[var(--bg-secondary)] border border-[var(--border-secondary)] text-[var(--text-primary)] placeholder-[var(--text-muted)] font-mono"
-            />
-            <button
-              type="button"
-              onClick={() => void runTest()}
-              disabled={!canTest}
-              title={!canTest && !testing
-                ? i18nT("settings.baseUrlFirst", undefined, "Enter Base URL and API Key first")
-                : i18nT("settings.pingModels", undefined, "Ping the provider's /models endpoint")}
-              className="text-xs px-2 py-1 rounded bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
-            >
-              {testing ? (
-                <>
-                  <Icon path={mdiLoading} size={0.45} className="animate-spin" />
-                  {i18nT("common.testing", undefined, "Testing...")}
-                </>
-              ) : (
-                i18nT("common.test", undefined, "Test")
-              )}
-            </button>
-          </div>
-          <div className="flex items-center gap-2">
-            <button onClick={() => void save()} disabled={saving} className="flex items-center gap-1 px-2 py-1 text-xs rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50">
-              <Icon path={mdiContentSave} size={0.5} />
-              {i18nT("common.save2", undefined, "Save")}
-            </button>
-            <button onClick={() => { setEditing(false); setBaseUrl(entry.baseUrl ?? ""); setApiKey(entry.apiKey ?? ""); setApi(entry.api || API_TYPE_OPTIONS[0].value); setLive(null); }} className="px-2 py-1 text-xs rounded bg-[var(--bg-secondary)] text-[var(--text-muted)]">
-              {i18nT("common.cancel", undefined, "Cancel")}
-            </button>
-          </div>
-        </div>
-      )}
 
       {error && (
         <div className="flex items-center gap-1 mt-1 text-xs text-red-400" data-testid="provider-refresh-error">

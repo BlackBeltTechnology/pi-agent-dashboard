@@ -10,6 +10,10 @@ import {
   PROVIDER_KEY_ENV,
   type ProviderEnvEntry,
 } from "@blackbelt-technology/pi-dashboard-shared/provider-env-catalog.js";
+import {
+  VERTEX_REGIONS,
+  VERTEX_REGIONS_SOURCE_URL,
+} from "@blackbelt-technology/pi-dashboard-shared/vertex-regions.js";
 import { describe, expect, it } from "vitest";
 import {
   type CatalogueData,
@@ -87,5 +91,23 @@ describe("the checks fail on drift", () => {
     expect(failures).toContain("AWS_BEARER_TOKEN_BEDROCK");
     expect(failures).toContain("AWS_SECRET_ACCESS_KEY");
     expect(failures).not.toContain("ANTHROPIC_IDENTITY_TOKEN_FILE");
+  });
+});
+
+describe("endpoint-targeting fields and the Vertex region list (E51)", () => {
+  it("Vertex API-key Project + Region are endpoint fields the drift check passes over", () => {
+    const d = real();
+    const fields = method(d, "google-vertex", "api-key").fields;
+    expect(fields.map((f) => [f.name, f.endpoint])).toEqual([["vertexProject", true], ["vertexRegion", true]]);
+    // Neither is a variable name pi-ai reads: the names check stays clean.
+    expect(checkNames(d, scanned)).toEqual([]);
+  });
+
+  it("the region list holds no us or eu and names its source URL", () => {
+    expect(VERTEX_REGIONS).not.toContain("us");
+    expect(VERTEX_REGIONS).not.toContain("eu");
+    expect(VERTEX_REGIONS_SOURCE_URL).toMatch(/^https:\/\/cloud\.google\.com\//);
+    const region = method(real(), "google-vertex", "api-key").fields.find((f) => f.name === "vertexRegion");
+    expect(region?.options).toEqual(["global", ...VERTEX_REGIONS]);
   });
 });

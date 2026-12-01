@@ -414,3 +414,51 @@ describe("scope-anchor-editor-pane-controls — i18n sweep (E20)", () => {
     expect(t("editor.closeMatchingTabs", { count: 3 }, "Close {count} matching tabs")).toBe("Close 3 matching tabs");
   });
 });
+
+// See change: add-provider-advanced-settings (test-plan F15)
+describe("add-provider-advanced-settings — i18n sweep (F15)", () => {
+  const root = (() => {
+    const marker = join("src", "lib", "i18n", "i18n.tsx");
+    let dir = process.cwd();
+    for (let i = 0; i < 8; i++) {
+      if (existsSync(join(dir, marker))) return dir;
+      if (existsSync(join(dir, "packages", "client", marker))) return join(dir, "packages", "client");
+      const up = dirname(dir);
+      if (up === dir) break;
+      dir = up;
+    }
+    return process.cwd();
+  })();
+  const src = (rel: string) => join(root, "src", rel);
+  const en = readFileSync(src("lib/i18n-en-source.json"), "utf8");
+  const zh = readFileSync(src("lib/i18n/i18n-zh-CN.ts"), "utf8");
+  const hu = readFileSync(src("lib/i18n/i18n-hu.ts"), "utf8");
+  // Dialog panes, helpers and the section's new copy-row strings.
+  const files = [
+    "components/settings/ProviderEditDialog.tsx",
+    "components/settings/ProviderAdvancedPanes.tsx",
+    "components/settings/VertexEndpointFields.tsx",
+    "components/settings/provider-edit-draft.ts",
+    "components/settings/ProviderAuthSection.tsx",
+  ].map(src);
+  const referenced = new Set<string>();
+  for (const file of [...files, src("components/settings/ProviderEnvFields.tsx")]) {
+    for (const m of readFileSync(file, "utf8").matchAll(/["'`]((?:providerAdvanced|providers\.copyWarning|providers\.badgeCopy)[A-Za-z0-9_.-]*)["'`]/g)) referenced.add(m[1]);
+  }
+  for (const k of ["providerEnv.projectInvalid", "providerEnv.region", "providerEnv.regionOther", "providerEnv.regionOtherLabel", "providerEnv.regionInvalid", "providerEnv.endpointUnderAdvanced"]) referenced.add(k);
+
+  it("finds the keys the dialog references (guard against an empty extraction)", () => {
+    expect(referenced.size).toBeGreaterThan(50);
+    expect(referenced.has("providerAdvanced.saveKeyWithoutRegion")).toBe(true);
+  });
+
+  it("every new dialog key is in en, zh-CN and hu", () => {
+    const missing = { en: [] as string[], zh: [] as string[], hu: [] as string[] };
+    for (const key of referenced) {
+      if (!en.includes(`"${key}":`)) missing.en.push(key);
+      if (!zh.includes(`"${key}":`)) missing.zh.push(key);
+      if (!hu.includes(`"${key}":`)) missing.hu.push(key);
+    }
+    expect(missing).toEqual({ en: [], zh: [], hu: [] });
+  });
+});

@@ -240,7 +240,7 @@ describe("incomplete methods are not ready (E30)", () => {
     stubHost({ detect: {} });
     const { draft } = mount("deepseek");
     await waitFor(() => expect(draft()).toBeTruthy());
-    expect(draft()).toEqual({ ready: true, keyMissing: true, body: null });
+    expect(draft()).toEqual({ ready: true, keyMissing: true, body: null, method: "api-key", endpointInvalid: false });
     fireEvent.change(screen.getByTestId("env-api-key"), { target: { value: "sk-1" } });
     expect(draft().body).toEqual({ key: "sk-1" });
     expect(screen.queryByTestId("env-method")).toBeNull();
@@ -415,5 +415,90 @@ describe("cleanup", () => {
       resolve({ ok: true, json: async () => ({}) });
     });
     expect(errors).not.toHaveBeenCalled();
+  });
+});
+
+// ── Vertex API key: Project + Region ↔ baseUrl (add-provider-advanced-settings D5) ──
+
+describe("Vertex Project and Region (E48, E49)", () => {
+  const REGIONAL = "https://us-central1-aiplatform.googleapis.com/v1/projects/rackinspect-474512/locations/us-central1";
+
+  function mountVertex(baseUrl?: string) {
+    stubHost({ detect: {} });
+    const onChange = vi.fn<(d: EnvDraft) => void>();
+    const onEndpoint = vi.fn<(url: string | undefined | null) => void>();
+    const row = { id: "google-vertex", name: "V", flowType: "api_key", authenticated: true, configured: true, source: "stored", maskedKey: "AQ…x", method: "api-key", env: [] } as ProviderAuthStatus;
+    render(<ProviderEnvFields providerId="google-vertex" stored={row} onChange={onChange} endpoint={{ baseUrl, onChange: onEndpoint }} />);
+    return { draft: () => onChange.mock.calls.at(-1)?.[0] as EnvDraft, onEndpoint };
+  }
+
+  it.each([
+    ["abcde", false],
+    ["abcdef", true],
+    [`a${"b".repeat(28)}1`, true],
+    ["a".repeat(31), false],
+    ["1project", false],
+    ["project-", false],
+    ["My Project", false],
+    ["rackinspect-474512", true],
+  ])("E48: Project %s → %s", async (project, valid) => {
+    const { draft, onEndpoint } = mountVertex();
+    await screen.findByTestId("env-vertex-endpoint");
+    change("env-field-vertexProject", project);
+    if (valid) {
+      expect(screen.queryByTestId("env-vertex-project-error")).toBeNull();
+      expect(onEndpoint).toHaveBeenLastCalledWith(expect.stringMatching(/^https:\/\/aiplatform\.googleapis\.com\/v1\/projects\//));
+      expect(draft().endpointInvalid).toBe(false);
+    } else {
+      expect(screen.getByTestId("env-vertex-project-error")).toBeTruthy();
+      expect(onEndpoint).toHaveBeenLastCalledWith(null);
+      await waitFor(() => expect(draft().endpointInvalid).toBe(true));
+      expect(draft().ready).toBe(false);
+    }
+  });
+
+  it("Region is disabled until Project is set; clearing Project removes the URL", async () => {
+    const { onEndpoint } = mountVertex(REGIONAL);
+    await screen.findByTestId("env-vertex-endpoint");
+    expect((screen.getByTestId("env-field-vertexProject") as HTMLInputElement).value).toBe("rackinspect-474512");
+    expect((screen.getByTestId("env-field-vertexRegion") as HTMLSelectElement).value).toBe("us-central1");
+    change("env-field-vertexProject", "");
+    expect(onEndpoint).toHaveBeenLastCalledWith(undefined);
+    expect((screen.getByTestId("env-field-vertexRegion") as HTMLSelectElement).disabled).toBe(true);
+  });
+
+  it("E49: Other builds a regional URL for me-central2 and refuses us / Europe West", async () => {
+    const { onEndpoint } = mountVertex();
+    await screen.findByTestId("env-vertex-endpoint");
+    change("env-field-vertexProject", "rackinspect-474512");
+    change("env-field-vertexRegion", "other");
+    change("env-field-vertexRegionOther", "me-central2");
+    expect(onEndpoint).toHaveBeenLastCalledWith("https://me-central2-aiplatform.googleapis.com/v1/projects/rackinspect-474512/locations/me-central2");
+    for (const bad of ["us", "Europe West"]) {
+      change("env-field-vertexRegionOther", bad);
+      expect(screen.getByTestId("env-vertex-region-error")).toBeTruthy();
+      expect(onEndpoint).toHaveBeenLastCalledWith(null);
+    }
+  });
+
+  it("E49: global and a listed region round-trip through the stored URL", async () => {
+    mountVertex("https://aiplatform.googleapis.com/v1/projects/rackinspect-474512/locations/global");
+    await screen.findByTestId("env-vertex-endpoint");
+    expect((screen.getByTestId("env-field-vertexRegion") as HTMLSelectElement).value).toBe("global");
+  });
+
+  it("E49: a custom baseUrl disables Project and Region with the Advanced hint", async () => {
+    mountVertex("https://llm-proxy.example/vertex/v1");
+    await screen.findByTestId("env-vertex-endpoint");
+    expect((screen.getByTestId("env-field-vertexProject") as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByTestId("env-field-vertexRegion") as HTMLSelectElement).disabled).toBe(true);
+    expect(screen.getByTestId("env-vertex-endpoint").textContent).toContain("Endpoint URL set under Advanced");
+  });
+
+  it("the fields are absent without an endpoint binding (Add dialog) and on the key-file method", async () => {
+    stubHost({ detect: {} });
+    render(<ProviderEnvFields providerId="google-vertex" onChange={() => {}} />);
+    await screen.findByTestId("env-method");
+    expect(screen.queryByTestId("env-vertex-endpoint")).toBeNull();
   });
 });

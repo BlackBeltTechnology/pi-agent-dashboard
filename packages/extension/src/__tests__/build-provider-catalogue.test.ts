@@ -3,7 +3,7 @@
  * derives ProviderInfo[] from a captured ModelRegistry.
  * See change: replace-hardcoded-provider-lists.
  */
-import { describe, it, expect } from "vitest";
+import { describe, expect, it } from "vitest";
 import { _buildProviderCatalogue } from "../provider-register.js";
 
 function makeRegistry(opts: {
@@ -244,5 +244,30 @@ describe("_buildProviderCatalogue — authLabel (E16)", () => {
     });
     const [entry] = _buildProviderCatalogue(reg, {});
     expect("authLabel" in entry && entry.authLabel !== undefined).toBe(false);
+  });
+});
+
+// See change: add-provider-advanced-settings (task 3.13, test-plan E44).
+describe("_buildProviderCatalogue modelsSetByExtension", () => {
+  it("flags providers another extension registered with models/modifyModels, not the bridge's own or untouched ones", () => {
+    const reg = makeRegistry({
+      models: [
+        { provider: "google", id: "g" },
+        { provider: "proxy", id: "p" },
+        { provider: "deepseek", id: "d" },
+        { provider: "viaOauth", id: "o" },
+      ],
+    });
+    reg.getRegisteredProviderConfig = (id: string) =>
+      ({
+        google: { oauth: { modifyModels: () => [] } },
+        proxy: { baseUrl: "https://x", models: [{ id: "p" }] },
+        viaOauth: { models: [{ id: "o" }] },
+      } as Record<string, unknown>)[id];
+    const cat = _buildProviderCatalogue(reg, {}, new Set(["proxy"]));
+    expect(cat.find((c) => c.id === "google")?.modelsSetByExtension).toBe(true);
+    expect(cat.find((c) => c.id === "viaOauth")?.modelsSetByExtension).toBe(true);
+    expect(cat.find((c) => c.id === "proxy")?.modelsSetByExtension).toBeUndefined();
+    expect(cat.find((c) => c.id === "deepseek")?.modelsSetByExtension).toBeUndefined();
   });
 });

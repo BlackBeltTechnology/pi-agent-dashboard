@@ -38,6 +38,8 @@ export interface RuntimeProviderConfig {
   apiKey?: string;
   api?: string;
   headers?: Record<string, string>;
+  /** Also send `Authorization: Bearer <key>` (pi provider config). */
+  authHeader?: boolean;
   models?: unknown[];
 }
 

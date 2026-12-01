@@ -10,7 +10,13 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { flattenModelsJson } from "@blackbelt-technology/pi-dashboard-shared/models-json-reader.js";
+import { resolvePiAgentDir } from "@blackbelt-technology/pi-dashboard-shared/dashboard-paths.js";
+import {
+  flattenModelsJson,
+  parsePiJson,
+  readProviderBlocks,
+} from "@blackbelt-technology/pi-dashboard-shared/models-json-reader.js";
+import type { ProviderBlock } from "@blackbelt-technology/pi-dashboard-shared/provider-overrides.js";
 import { readAuthJson } from "../auth/provider-auth-storage.js";
 import { exitBarrier } from "../lifecycle/credential-exit-barrier.js";
 import { readProvidersFromDisk, resolveProbeApiKey } from "../package/provider-probe.js";
@@ -30,7 +36,8 @@ let lastError: string | null = null;
 // ── Disk readers ──────────────────────────────────────────────────────────────
 
 const PROVIDERS_PATH = join(homedir(), ".pi", "agent", "providers.json");
-const MODELS_PATH = join(homedir(), ".pi", "agent", "models.json");
+/** `models.json` under pi's agent dir (honours `PI_CODING_AGENT_DIR`), resolved per call. */
+const modelsPath = (): string => join(resolvePiAgentDir(), "models.json");
 
 function readProviders(): Record<string, CustomProviderEntry> {
   if (!existsSync(PROVIDERS_PATH)) return {};
@@ -42,17 +49,28 @@ function readProviders(): Record<string, CustomProviderEntry> {
   }
 }
 
-/** Exported for unit tests. Reads $HOME/.pi/agent/models.json via the shared reader. */
-export function readModels(): CustomModelEntry[] {
-  if (!existsSync(MODELS_PATH)) return [];
-  let raw: unknown;
+/** Parse `<agentDir>/models.json` as pi does (BOM, `//` comments, trailing commas); `null` when absent or broken (warned). */
+function readModelsJson(): unknown {
+  const path = modelsPath();
+  if (!existsSync(path)) return null;
   try {
-    raw = JSON.parse(readFileSync(MODELS_PATH, "utf-8"));
+    return parsePiJson(readFileSync(path, "utf-8"));
   } catch (err) {
     // A syntax error is no longer silent — warn so a broken file is diagnosable.
     console.warn(`[model-proxy] models.json parse failed: ${(err as Error).message}`);
-    return [];
+    return null;
   }
+}
+
+/** Every provider block of `models.json`, for the registry's hybrid apply. */
+export function readBlocks(): Record<string, ProviderBlock> {
+  return readProviderBlocks(readModelsJson());
+}
+
+/** Exported for unit tests. Reads `<agentDir>/models.json` via the shared reader. */
+export function readModels(): CustomModelEntry[] {
+  const raw = readModelsJson();
+  if (raw === null) return [];
   // Native nested `providers.<p>.models[]` + legacy top-level shapes, via the
   // single shared reader both registry paths use. See change:
   // honor-native-models-json-metadata.
@@ -97,14 +115,21 @@ export function getModelRegistry(): Promise<InternalRegistry> {
 async function initModelRegistry(): Promise<InternalRegistry> {
   try {
     const { runtime } = await getServerModelRuntime();
-    const authStorage = new InternalAuthStorage(runtime, readCustomProviderCreds);
+    // Custom-provider keys plus keys implied by `models.json` blocks (stored credentials still win).
+    const authStorage = new InternalAuthStorage(runtime, () => ({
+      ...(cachedRegistry?.getBlockCreds() ?? {}),
+      ...(cachedRegistry?.getSharedCopyCreds() ?? {}),
+      ...readCustomProviderCreds(),
+    }));
     cachedRuntime = runtime;
     cachedRegistry = new InternalRegistry(runtime, authStorage, {
       readProviders,
       readModels,
+      readBlocks,
       readAuth: readAugmentedAuth,
       discoverCustomProviders: discoverAllCustomProviders,
     });
+    await cachedRegistry.loadBlocks();
     // Fire-and-forget initial custom-provider discovery so /api/models reflects
     // providers.json without waiting on the first request. Non-fatal on error.
     cachedRegistry.discover().catch(() => {});
@@ -119,6 +144,11 @@ async function initModelRegistry(): Promise<InternalRegistry> {
 export async function refreshModelRegistry(): Promise<void> {
   if (!cachedRegistry) return;
   await cachedRegistry.refresh();
+}
+
+/** Provider ids pi ships built in (before any dashboard projection). */
+export async function getBuiltinProviderIds(): Promise<ReadonlySet<string>> {
+  return (await getModelRegistry()).getBuiltinIds();
 }
 
 export function disposeModelRegistry(): void {
