@@ -88,8 +88,8 @@ describe("Vertex key check", () => {
     expect(row.maskedKey).toBeTruthy();
   });
 
-  it("X3: 200 and 404 → ok", async () => {
-    for (const status of [200, 404]) {
+  it("X3: 200 → ok (a 404 is now a failure, see E33)", async () => {
+    for (const status of [200]) {
       _resetKeyChecksForTests();
       const a = await app((async () => new Response("{}", { status })) as unknown as typeof fetch);
       await putKey(a, KEY);
@@ -137,5 +137,66 @@ describe("Vertex key check", () => {
     const a = await app(f as unknown as typeof fetch);
     await a.inject({ method: "PUT", url: "/api/provider-auth/api-key", payload: { provider: "openai", key: "sk" } });
     expect(f).not.toHaveBeenCalled();
+  });
+});
+
+// See change: add-provider-advanced-settings (test-plan #E32, #E33).
+describe("Vertex key check follows the effective baseUrl", () => {
+  const GLOBAL = "https://aiplatform.googleapis.com/v1/projects/p/locations/global";
+  const REGION = "https://europe-west4-aiplatform.googleapis.com/v1/projects/p/locations/europe-west4";
+
+  it("E32: empty, global form and regional form are contacted; a custom host never is", async () => {
+    const urls: string[] = [];
+    const f = (async (u: string) => { urls.push(u); return new Response("{}", { status: 200 }); }) as unknown as typeof fetch;
+    for (const baseUrl of ["", GLOBAL, REGION]) {
+      await startVertexKeyCheck("google-vertex", KEY, "m", { fetch: f, baseUrl });
+      expect(keyCheckSnapshot().get("google-vertex")).toEqual({ state: "ok" });
+    }
+    expect(urls[0]).toMatch(/^https:\/\/aiplatform\.googleapis\.com\/v1\/publishers\/google\/models\/m:countTokens\?key=/);
+    expect(urls[1]).toMatch(/^https:\/\/aiplatform\.googleapis\.com\/v1\/projects\/p\/locations\/global\/publishers\/google\/models\/m:countTokens\?key=/);
+    expect(urls[2]).toMatch(/^https:\/\/europe-west4-aiplatform\.googleapis\.com\/v1\/projects\/p\/locations\/europe-west4\/publishers\/google\/models\/m:countTokens\?key=/);
+
+    const custom = vi.fn();
+    for (const baseUrl of ["https://llm-proxy.example/vertex/v1", "https://aiplatform.googleapis.com.evil.example/v1", "http://aiplatform.googleapis.com/v1"]) {
+      await startVertexKeyCheck("google-vertex", KEY, "m", { fetch: custom as unknown as typeof fetch, baseUrl });
+      expect(keyCheckSnapshot().get("google-vertex")).toEqual({ state: "not_checked" });
+    }
+    expect(custom).not.toHaveBeenCalled();
+  });
+
+  it("E33: 401, 403, 404, timeout, network error → failed; 200 → passed", async () => {
+    const answer = (status: number, message: string) =>
+      (async () => new Response(JSON.stringify({ error: { message } }), { status })) as unknown as typeof fetch;
+    const run = async (f: typeof fetch, timeoutMs?: number) => {
+      await startVertexKeyCheck("google-vertex", KEY, "m", { fetch: f, ...(timeoutMs ? { timeoutMs } : {}) });
+      return keyCheckSnapshot().get("google-vertex");
+    };
+    expect(await run(answer(401, "unauth"))).toMatchObject({ state: "failed", status: 401, message: "unauth" });
+    expect(await run(answer(403, "denied"))).toMatchObject({ state: "failed", status: 403, message: "denied" });
+    const nf = await run(answer(404, "Publisher Model was not found"));
+    expect(nf).toMatchObject({ state: "failed", status: 404 });
+    expect(nf?.message).toMatch(/model or region not available/i);
+    expect(nf?.message).toContain("Publisher Model was not found");
+    expect(await run((() => new Promise(() => {})) as unknown as typeof fetch, 30)).toMatchObject({ state: "failed" });
+    expect(await run((async () => { throw new TypeError("fetch failed"); }) as unknown as typeof fetch)).toEqual({ state: "failed", message: "Could not reach Google" });
+    expect(await run(answer(200, "ok"))).toEqual({ state: "ok" });
+  });
+
+  it("the save route passes the stored models.json baseUrl to the check", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pi-vkc-"));
+    const prev = process.env.PI_CODING_AGENT_DIR;
+    process.env.PI_CODING_AGENT_DIR = dir;
+    fs.writeFileSync(path.join(dir, "models.json"), JSON.stringify({ providers: { "google-vertex": { baseUrl: "https://llm-proxy.example/vertex/v1" } } }));
+    try {
+      const f = vi.fn();
+      const a = await app(f as unknown as typeof fetch);
+      await putKey(a, KEY);
+      await settle();
+      expect(f).not.toHaveBeenCalled();
+      expect((await statusRow(a)).keyCheck).toEqual({ state: "not_checked" });
+    } finally {
+      if (prev === undefined) delete process.env.PI_CODING_AGENT_DIR; else process.env.PI_CODING_AGENT_DIR = prev;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -48,6 +48,9 @@ See proposal.md - Why. Current state the approach depends on:
 - **The shipped Vertex key check** posts `countTokens` to the project-less host and treats everything except
   401/403/timeout/network as ok (`packages/server/src/auth/vertex-key-check.ts:74, 97-103`), so the original 404
   passes it.
+- **Task 0.1 re-verification: skipped.** No Vertex API key is available to the implementation run; the user
+  report above (global form 200, project-less route 404 from `europe-west1`) stays the premise. The live check is
+  the manual row M01 (task 0.2).
 
 ## Goals / Non-Goals
 

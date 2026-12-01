@@ -22,6 +22,8 @@
  * See change: honor-native-models-json-metadata (D-X2).
  */
 
+import type { ProviderBlock } from "./provider-overrides.js";
+
 /** A flattened custom-model entry as read from `models.json`. */
 export interface NativeModelEntry {
   id: string;
@@ -108,4 +110,43 @@ export function flattenModelsJson(parsed: unknown): NativeModelEntry[] {
   if (isRecord(parsed.providers)) addNestedProviders(byKey, parsed.providers);
 
   return [...byKey.values()];
+}
+
+// ── Whole-block reader (pi syntax, agentDir path) ───────────────────────────
+// See change: add-provider-advanced-settings (D4).
+
+
+/** Strip a leading UTF-8 BOM, as pi does before parsing. */
+export function stripBom(text: string): string {
+  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+}
+
+/**
+ * pi's `stripJsonComments` (`pi-coding-agent/src/utils/json.ts`): drops `//`
+ * line comments and trailing commas outside string literals. `/* *\/` comments
+ * are NOT accepted by pi and stay in (so `JSON.parse` fails, as in pi).
+ */
+export function stripJsonComments(input: string): string {
+  return input
+    .replace(/"(?:\\.|[^"\\])*"|\/\/[^\n]*/g, (m) => (m[0] === '"' ? m : ""))
+    .replace(/"(?:\\.|[^"\\])*"|,(\s*[}\]])/g, (m, tail) => tail ?? (m[0] === '"' ? m : ""));
+}
+
+/** Parse `models.json` text exactly as pi does (BOM, `//` comments, trailing commas). Throws on a syntax error. */
+export function parsePiJson(text: string): unknown {
+  return JSON.parse(stripJsonComments(stripBom(text)));
+}
+
+/**
+ * Every provider block under `providers`, with or without `models[]`.
+ * Per-provider defensive: a non-object block is skipped, never throws.
+ * Returns `{}` for a legacy shape (no `providers` object).
+ */
+export function readProviderBlocks(parsed: unknown): Record<string, ProviderBlock> {
+  const out: Record<string, ProviderBlock> = {};
+  if (!isRecord(parsed) || !isRecord(parsed.providers)) return out;
+  for (const [id, block] of Object.entries(parsed.providers)) {
+    if (isRecord(block)) out[id] = block as ProviderBlock;
+  }
+  return out;
 }

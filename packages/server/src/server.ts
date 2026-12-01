@@ -368,6 +368,7 @@ import { registerPreferencesClaudeCompatRoutes } from "./routes/preferences-clau
 import { registerPreferencesDisplayRoutes } from "./routes/preferences-display-routes.js";
 import { registerPreferencesWorktreeInitRoutes } from "./routes/preferences-worktree-init-routes.js";
 import { registerProviderAuthRoutes } from "./routes/provider-auth-routes.js";
+import { registerProviderOverrideRoutes } from "./routes/provider-override-routes.js";
 import { registerProviderRoutes } from "./routes/provider-routes.js";
 import { registerPushRoutes } from "./routes/push-routes.js";
 import { invalidateRecommendedCache, registerRecommendedRoutes } from "./routes/recommended-routes.js";
@@ -3957,6 +3958,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     return ports.length ? ports : null;
   });
   registerProviderRoutes(fastify, { networkGuard, piGateway, browserGateway, port: config.port });
+  registerProviderOverrideRoutes(fastify, { networkGuard, piGateway, port: config.port });
 
   // ── Model Proxy ───────────────────────────────────────────────────
   {

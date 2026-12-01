@@ -1,0 +1,3 @@
+# 53-windows-process-identity.ps1 — index
+
+L2 Windows (+ WSL when `QA_WSL_DISTRO` set). Runs the REAL `probeProcessStart` / `verifyAndKillWindows` / `wslLiveness` / `verifyAndKillWsl` and the real terminator against real processes via `lib/windows-process-identity-probe.ts`: probe == CIM start to the ms, creation-time boundary, real tree kill, dead pid `absent`, system pids 4/0 never killed, PATH/cwd hijack ignored, stale recorded identity ⇒ `refused-identity` (E53), 500-spawn handle-pin arm (0 reuse, W11) + non-gating control, WSL probe/liveness/group kill/confinement/restart (E55–E59). Run by `ci-windows-process-identity.yml`. See change: add-windows-process-identity.

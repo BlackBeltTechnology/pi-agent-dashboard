@@ -16,6 +16,7 @@ import {
   type DiscoveredModelRecord,
   mapAdvertisedModels,
 } from "@blackbelt-technology/pi-dashboard-shared/provider-model-metadata.js";
+import { resolveBlockValue } from "../model-proxy/models-block-apply.js";
 import {
   defaultLookupAll,
   effectivePort,
@@ -43,6 +44,10 @@ export interface ProbeInput {
   apiKey: string;
   api: ProbeApi;
   timeoutMs?: number;
+  /** Resolved block `headers` (custom endpoint); they replace same-named defaults. Never logged. */
+  extraHeaders?: Record<string, string>;
+  /** Block `authHeader: true` also sends `Authorization: Bearer <key>` (pi's meaning). */
+  authHeader?: boolean;
 }
 
 export interface ProbeRequest {
@@ -58,6 +63,10 @@ interface StoredProviderEntry {
   baseUrl: string;
   apiKey: string;
   api?: string;
+  /** Advanced settings (pi provider-config shape); only `headers`/`authHeader` reach a probe. */
+  block?: { headers?: Record<string, string>; authHeader?: boolean; [key: string]: unknown };
+  /** Set on a copy: it has no endpoint of its own to probe or discover. */
+  copyOf?: string;
 }
 
 // -- Pure: build per-API-type probe request --------------------------------
@@ -72,7 +81,42 @@ function stripTrailingSlash(url: string): string {
   return url.endsWith("/") ? url.slice(0, -1) : url;
 }
 
+/** Resolve a custom endpoint's block `headers`/`authHeader` for a probe: `$NAME` from env, a `!command` or unset reference is dropped. */
+export function resolveProbeBlockAuth(
+  block: { headers?: Record<string, string>; authHeader?: boolean } | undefined,
+  env: NodeJS.ProcessEnv = process.env,
+): { extraHeaders?: Record<string, string>; authHeader?: boolean } {
+  const out: { extraHeaders?: Record<string, string>; authHeader?: boolean } = {};
+  if (block?.headers && typeof block.headers === "object") {
+    const headers: Record<string, string> = {};
+    for (const [name, raw] of Object.entries(block.headers)) {
+      if (typeof raw !== "string") continue;
+      const r = resolveBlockValue(raw, env);
+      if (r.kind === "value") headers[name] = r.value;
+    }
+    if (Object.keys(headers).length > 0) out.extraHeaders = headers;
+  }
+  if (block?.authHeader === true) out.authHeader = true;
+  return out;
+}
+
 export function buildProbeRequest(input: {
+  baseUrl: string;
+  apiKey: string;
+  api: ProbeApi;
+  extraHeaders?: Record<string, string>;
+  authHeader?: boolean;
+}): ProbeRequest {
+  const req = buildBaseProbeRequest(input);
+  if (input.authHeader) req.headers.Authorization = `Bearer ${input.apiKey}`;
+  for (const [name, value] of Object.entries(input.extraHeaders ?? {})) {
+    for (const k of Object.keys(req.headers)) if (k.toLowerCase() === name.toLowerCase()) delete req.headers[k];
+    req.headers[name] = value;
+  }
+  return req;
+}
+
+function buildBaseProbeRequest(input: {
   baseUrl: string;
   apiKey: string;
   api: ProbeApi;
@@ -227,6 +271,8 @@ export type ResolveResult =
   | { ok: false; error: string };
 
 export const CHANGED_BASE_URL_ERROR = "Re-enter the API key to test a changed Base URL";
+export const CHANGED_HEADERS_ERROR = "Re-enter the API key to test changed headers";
+export const ENV_HEADER_BINDING_ERROR = "Environment-variable headers can only be tested as saved";
 export const ENV_KEY_BINDING_ERROR = "Environment-variable keys can only be tested with the Base URL saved with them";
 
 /**

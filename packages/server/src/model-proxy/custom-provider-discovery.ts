@@ -14,7 +14,7 @@
  * See change: add-agent-role-model-tools (Approach C).
  */
 import { isFullyAdvertised } from "@blackbelt-technology/pi-dashboard-shared/provider-model-metadata.js";
-import { listProviderModels, type ProbeApi, readProvidersFromDisk, resolveProbeApiKey } from "../package/provider-probe.js";
+import { listProviderModels, type ProbeApi, readProvidersFromDisk, resolveProbeApiKey, resolveProbeBlockAuth } from "../package/provider-probe.js";
 import type { CustomModelEntry, CustomProviderEntry } from "./internal-registry.js";
 
 const KNOWN_PROBE_APIS: ReadonlySet<string> = new Set<ProbeApi>([
@@ -46,13 +46,15 @@ export async function discoverProviderModels(
   entry: CustomProviderEntry,
 ): Promise<CustomModelEntry[]> {
   const api = (entry.api && KNOWN_PROBE_APIS.has(entry.api) ? entry.api : "openai-completions") as ProbeApi;
+  // A copy has no discovery: it is projected from its base's models.
+  if (entry.copyOf) return [];
   const baseUrl = entry.baseUrl?.trim() ?? "";
   if (!baseUrl) return [];
 
   const resolved = resolveProbeApiKey({ apiKey: entry.apiKey ?? "", name, readProviders: readProvidersFromDisk });
   if (!resolved.ok) return [];
 
-  const discovered = await listProviderModels({ baseUrl, apiKey: resolved.key, api });
+  const discovered = await listProviderModels({ baseUrl, apiKey: resolved.key, api, ...resolveProbeBlockAuth(entry.block) });
   const floor = FALLBACK[api] ?? FALLBACK["openai-completions"];
   return discovered.map(({ id, advertised }) => ({
     id,

@@ -12,8 +12,11 @@
  * See changes: add-dashboard-model-proxy (design §1), collapse-model-proxy-onto-modelruntime (D3, D5).
  */
 import { parseModelId } from "@blackbelt-technology/pi-dashboard-shared/model-id.js";
+import type { ProviderBlock } from "@blackbelt-technology/pi-dashboard-shared/provider-overrides.js";
 import type { InternalAuthStorage } from "./internal-auth-storage.js";
+import { applyBlockToModels, authSideConfig, type BlockModelsResult, resolveBlockValue } from "./models-block-apply.js";
 import { isOauthIncompatible } from "./oauth-compat.js";
+import { type BlockError, validateProviderBlocks, ValidatorMissingError } from "./pi-models-validator.js";
 import type { RuntimeProviderConfig, ServerModelRuntime } from "./server-model-runtime.js";
 
 /**
@@ -28,6 +31,12 @@ export interface CustomProviderEntry {
   baseUrl: string;
   apiKey: string;
   api?: string;
+  /** Advanced settings (pi provider-config shape). See change: add-provider-advanced-settings. */
+  block?: ProviderBlock;
+  /** Built-in provider id this entry copies: no discovery, models come from the base. */
+  copyOf?: string;
+  /** A copy's display name. */
+  name?: string;
 }
 
 export interface CustomModelEntry {
@@ -74,7 +83,19 @@ export interface InternalRegistryDeps {
   discoverCustomProviders?: (
     providers: Record<string, CustomProviderEntry>,
   ) => Promise<CustomModelEntry[]>;
+  /**
+   * Every raw provider block of `models.json` (shared reader, pi syntax). Read on
+   * each `refresh()`/`loadBlocks()`, validated per block (pi's two layers); a failing
+   * block is skipped with a registry error. Optional: absent → no blocks.
+   * See change: add-provider-advanced-settings (D4).
+   */
+  readBlocks?: () => Record<string, ProviderBlock> | Promise<Record<string, ProviderBlock>>;
+  /** Environment `$NAME` resolves from. Default `process.env`; test seam. */
+  env?: NodeJS.ProcessEnv;
 }
+
+/** Why a model is listed in diagnostics but not routable. */
+export type ExcludedReason = null | "no-credential" | "oauth-incompatible" | "command_value";
 
 /**
  * Escape a resolved literal for pi's config-value syntax. pi reads a
@@ -128,12 +149,31 @@ export class InternalRegistry {
   private reportedUnroutable = new Set<string>();
   /** Provider id → fingerprint of a config the runtime rejected: one log line, no per-lookup retry until the config changes. */
   private rejected = new Map<string, string>();
+  /** Valid `models.json` blocks (both pi layers passed) from the last `loadBlocks()`. */
+  private blocks: Record<string, ProviderBlock> = {};
+  /** Blocks skipped by validation or composition, with pi's message. */
+  private blockErrors: BlockError[] = [];
+  /** Built-in provider projections (auth-side block fields), tracked apart from `registered` (custom). id → fingerprint. */
+  private registeredBuiltin = new Map<string, string>();
+  /** Built-in provider id → fingerprint of an auth-side config the runtime rejected. */
+  private rejectedBuiltin = new Map<string, string>();
+  /** Providers whose block holds a `!command` header / `apiKey`, and models whose own headers do. See `command_value`. */
+  private commandHeaderProviders = new Set<string>();
+  private commandKeyProviders = new Set<string>();
+  private commandModels = new Set<string>();
+  /** Copy id → provider-level config (base auth fields overlaid by the copy block), from the last `getAllModels()`. */
+  private copyConfigs = new Map<string, { headers?: Record<string, string>; authHeader?: boolean }>();
 
   constructor(runtime: RuntimeCatalogue, authStorage: InternalAuthStorage, deps: InternalRegistryDeps) {
     this.runtime = runtime;
     this.authStorage = authStorage;
     this.deps = deps;
     this.builtinIds = new Set(runtime.getProviders().map((p) => p.id));
+  }
+
+  /** Provider ids pi ships before any projection (the built-in set). */
+  getBuiltinIds(): ReadonlySet<string> {
+    return this.builtinIds;
   }
 
   /**
@@ -147,7 +187,7 @@ export class InternalRegistry {
     // See change: collapse-model-proxy-onto-modelruntime (D3).
     if (this.cachedModels && !this.projectCustomProviders(this.getAllModels())) return this.cachedModels;
     const all = this.getAllModels();
-    const auth = this.deps.readAuth();
+    const auth = this.authNow();
     const filtered = all.filter((m: any) => this.canRouteModel(m, auth[m.provider]));
     this.cachedModels = filtered;
     return filtered;
@@ -191,10 +231,94 @@ export class InternalRegistry {
   async refresh(): Promise<void> {
     this.cachedModels = null;
     this.cachedAllModels = null;
+    await this.loadBlocks();
     await this.discover();
     // Re-project eagerly so a removed custom provider / field leaves the
     // runtime now, not at the next listing. See change: collapse-model-proxy-onto-modelruntime (D3).
     this.getAllModels();
+  }
+
+  /**
+   * Re-read `models.json` blocks and validate each (pi's two layers). A failing
+   * block is skipped (the bare built-in stays) and reported by `getBlockErrors()`;
+   * a missing validator skips every block (fail closed). Invalidates the caches.
+   */
+  async loadBlocks(): Promise<void> {
+    this.blockErrors = [];
+    this.blocks = {};
+    this.cachedModels = null;
+    this.cachedAllModels = null;
+    if (!this.deps.readBlocks) return;
+    let raw: Record<string, ProviderBlock>;
+    try {
+      raw = await this.deps.readBlocks();
+    } catch (err) {
+      console.warn(`[model-proxy] models.json blocks unreadable: ${(err as Error)?.message ?? "unknown error"}`);
+      return;
+    }
+    try {
+      const { valid, errors } = await validateProviderBlocks(raw, (id) => this.builtinIds.has(id));
+      this.blocks = valid;
+      this.blockErrors = errors;
+    } catch (err) {
+      if (!(err instanceof ValidatorMissingError)) throw err;
+      this.blockErrors = Object.keys(raw).map((provider) => ({ provider, message: `validator_missing: ${err.message}` }));
+    }
+    for (const e of this.blockErrors) {
+      console.warn(`[model-proxy] models.json block "${e.provider}" skipped: ${e.message.split("\n")[0]}`);
+    }
+  }
+
+  /** Registry errors: blocks skipped by validation or composition. Never holds a value. */
+  getBlockErrors(): BlockError[] {
+    return [...this.blockErrors];
+  }
+
+  /**
+   * api_key credentials implied by blocks holding a resolvable (non-command) `apiKey`.
+   * Stored credentials win: callers spread these UNDER `auth.json`.
+   */
+  getBlockCreds(): Record<string, { type: "api_key"; key: string }> {
+    const out: Record<string, { type: "api_key"; key: string }> = {};
+    const env = this.deps.env ?? process.env;
+    for (const [id, block] of Object.entries(this.blocks)) {
+      if (typeof block.apiKey !== "string") continue;
+      const r = resolveBlockValue(block.apiKey, env);
+      if (r.kind === "value" && r.value) out[id] = { type: "api_key", key: r.value };
+    }
+    return out;
+  }
+
+  private authNow(): Record<string, any> {
+    const own = { ...this.getBlockCreds(), ...this.deps.readAuth() };
+    return { ...this.sharedCopyCreds(own), ...own };
+  }
+
+  /** Copies of a built-in (ids outside the built-in set) with their base id. */
+  private copyEntries(): Array<[string, CustomProviderEntry, string]> {
+    const out: Array<[string, CustomProviderEntry, string]> = [];
+    for (const [id, e] of Object.entries(this.deps.readProviders())) {
+      if (e?.copyOf && !this.builtinIds.has(id) && this.builtinIds.has(e.copyOf)) out.push([id, e, e.copyOf]);
+    }
+    return out;
+  }
+
+  /** api_key credentials key-less copies share from their base (for the auth storage's extra creds). */
+  getSharedCopyCreds(): Record<string, { type: "api_key"; key: string }> {
+    return this.sharedCopyCreds({ ...this.getBlockCreds(), ...this.deps.readAuth() });
+  }
+
+  /** A key-less copy shares its base's usable (non-command) api_key credential. */
+  private sharedCopyCreds(auth: Record<string, any>): Record<string, { type: "api_key"; key: string }> {
+    const out: Record<string, { type: "api_key"; key: string }> = {};
+    for (const [id, e, base] of this.copyEntries()) {
+      if (e.apiKey) continue;
+      const c = auth[base];
+      if (c?.type === "api_key" && typeof c.key === "string" && c.key && !c.key.startsWith("!")) {
+        out[id] = { type: "api_key", key: c.key };
+      }
+    }
+    return out;
   }
 
   /**
@@ -225,13 +349,15 @@ export class InternalRegistry {
    * "oauth-incompatible" = only an OAuth credential and model flagged
    * oauthCompatible:false. Diagnostics only. See change: filter-oauth-incompatible-models.
    */
-  getAllAnnotated(): Array<{ model: any; excludedReason: null | "no-credential" | "oauth-incompatible" }> {
+  getAllAnnotated(): Array<{ model: any; excludedReason: ExcludedReason }> {
     const all = this.getAllModels();
-    const auth = this.deps.readAuth();
+    const auth = this.authNow();
     return all.map((model: any) => {
-      let excludedReason: null | "no-credential" | "oauth-incompatible" = null;
+      let excludedReason: ExcludedReason = null;
       if (!this.hasAuth(model.provider, auth)) {
-        excludedReason = "no-credential";
+        excludedReason = this.commandKeyProviders.has(model.provider) ? "command_value" : "no-credential";
+      } else if (this.needsCommand(model)) {
+        excludedReason = "command_value";
       } else if (!this.canRouteModel(model, auth[model.provider])) {
         excludedReason = "oauth-incompatible";
       }
@@ -248,15 +374,24 @@ export class InternalRegistry {
 
     // 1. Built-in models from the runtime (shallow-copied so we can annotate
     //    oauthCompatible without mutating the runtime's shared model objects).
+    //    A built-in's own `models.json` block is applied first (auth-side → pi,
+    //    model-side here, in pi's order). See change: add-provider-advanced-settings (D4).
+    const composed = this.composeBuiltinBlocks();
+    this.projectBuiltinBlocks(composed);
     for (const provider of this.builtinIds) {
       try {
-        for (const model of this.runtime.getModels(provider)) {
+        const list = composed.get(provider)?.models ?? this.runtime.getModels(provider);
+        for (const model of list) {
           models.push({ ...model, oauthCompatible: !isOauthIncompatible(provider, model.id) });
         }
       } catch {
         // Provider may not have models registered
       }
     }
+
+    // 1b. Copies of a built-in: the base's effective models (after its own block) stripped of
+    //     `baseUrl`/`headers`, then the copy block applied. See change: add-provider-advanced-settings (D7).
+    models.push(...this.composeCopies(composed));
 
     // 2. Custom-provider models — field-level outer join on `provider/id`.
     //    Routing (`baseUrl`, `api`, `oauthCompatible`) comes from live
@@ -276,7 +411,10 @@ export class InternalRegistry {
     const discoveredByKey = new Map<string, CustomModelEntry>();
     for (const d of this.discoveredCustomModels) discoveredByKey.set(`${d.provider}/${d.id}`, d);
     const nativeByKey = new Map<string, CustomModelEntry>();
-    for (const n of this.deps.readModels()) nativeByKey.set(`${n.provider}/${n.id}`, n);
+    const failed = new Set(this.blockErrors.map((e) => e.provider));
+    for (const n of this.deps.readModels()) {
+      if (!failed.has(n.provider)) nativeByKey.set(`${n.provider}/${n.id}`, n);
+    }
 
     for (const key of new Set([...discoveredByKey.keys(), ...nativeByKey.keys()])) {
       const routing = discoveredByKey.get(key); // discovery = routing authority (+ fallback floors)
@@ -285,8 +423,9 @@ export class InternalRegistry {
       const provider = base.provider;
       const id = base.id;
       const providerEntry = customProviders[provider];
-      const baseUrl = routing?.baseUrl || providerEntry?.baseUrl || caps?.baseUrl || "";
-      const api = routing?.api || providerEntry?.api || caps?.api || "openai-completions";
+      const block = this.blocks[provider];
+      const baseUrl = routing?.baseUrl || providerEntry?.baseUrl || caps?.baseUrl || block?.baseUrl || "";
+      const api = routing?.api || providerEntry?.api || caps?.api || block?.api || "openai-completions";
 
       const headers = caps?.headers ?? routing?.headers;
       // Provenance by WEAKEST adopted tier over the projected capability
@@ -351,6 +490,129 @@ export class InternalRegistry {
   }
 
   /**
+   * Models of every copy, same input → same copy as the bridge: base effective models without
+   * `baseUrl`/`headers`; endpoint = copy `block.baseUrl`, else the base's effective one; provider
+   * headers/authHeader = base block auth fields overlaid by the copy block. A key-less copy whose
+   * shared key is a command gets exclusion reason `command_value`.
+   */
+  private composeCopies(composed: Map<string, BlockModelsResult>): any[] {
+    this.copyConfigs.clear();
+    const out: any[] = [];
+    const env = this.deps.env ?? process.env;
+    const auth = { ...this.getBlockCreds(), ...this.deps.readAuth() };
+    const shared = this.sharedCopyCreds(auth);
+    for (const [id, entry, base] of this.copyEntries()) {
+      try {
+        const baseModels: any[] = [...(composed.get(base)?.models ?? this.runtime.getModels(base))];
+        if (baseModels.length === 0) continue;
+        const block: ProviderBlock = entry.block ?? {};
+        const baseAuth = this.blocks[base] ? authSideConfig(this.blocks[base], env) : undefined;
+        const copyAuth = authSideConfig(block, env);
+        const headers = { ...(baseAuth?.headers ?? {}), ...(copyAuth.headers ?? {}) };
+        const authHeader = copyAuth.authHeader ?? baseAuth?.authHeader;
+        this.copyConfigs.set(id, {
+          ...(Object.keys(headers).length > 0 ? { headers } : {}),
+          ...(typeof authHeader === "boolean" ? { authHeader } : {}),
+        });
+        if (baseAuth?.commandFields.some((f) => f.startsWith("headers.")) || copyAuth.commandFields.some((f) => f.startsWith("headers."))) {
+          this.commandHeaderProviders.add(id);
+        }
+        const baseCred = auth[base];
+        const sharedIsCommand =
+          !entry.apiKey &&
+          !shared[id] &&
+          ((baseCred?.type === "api_key" && typeof baseCred.key === "string" && baseCred.key.startsWith("!")) || this.commandKeyProviders.has(base));
+        if (sharedIsCommand) this.commandKeyProviders.add(id);
+
+        const stripped = baseModels.map((m) => {
+          const { baseUrl: _u, headers: _h, ...rest } = m;
+          return { ...rest, provider: id };
+        });
+        const res = applyBlockToModels(id, stripped, { ...block, baseUrl: block.baseUrl ?? baseModels[0].baseUrl }, env);
+        for (const m of res.commandModelIds) this.commandModels.add(`${id}/${m}`);
+        for (const m of res.models) out.push({ ...m, provider: id, oauthCompatible: !isOauthIncompatible(base, m.id) });
+      } catch (err) {
+        const message = (err as Error)?.message ?? "unknown error";
+        this.blockErrors.push({ provider: id, message });
+        console.warn(`[model-proxy] copy "${id}" skipped: ${message.split("\n")[0]}`);
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Compose each built-in's valid block onto the runtime's model copies (pi's order).
+   * A block that cannot compose (pi's message) is skipped with a registry error — the
+   * bare built-in stays. Also records which providers/models need a `!command`.
+   */
+  private composeBuiltinBlocks(): Map<string, BlockModelsResult> {
+    const out = new Map<string, BlockModelsResult>();
+    this.commandHeaderProviders.clear();
+    this.commandKeyProviders.clear();
+    this.commandModels.clear();
+    const env = this.deps.env ?? process.env;
+    for (const [id, block] of Object.entries(this.blocks)) {
+      if (typeof block.apiKey === "string" && block.apiKey.startsWith("!")) this.commandKeyProviders.add(id);
+      if (!this.builtinIds.has(id)) continue;
+      try {
+        const res = applyBlockToModels(id, this.runtime.getModels(id), block, env);
+        out.set(id, res);
+        for (const m of res.commandModelIds) this.commandModels.add(`${id}/${m}`);
+        const auth = authSideConfig(block, env);
+        if (auth.commandFields.some((f) => f.startsWith("headers."))) this.commandHeaderProviders.add(id);
+      } catch (err) {
+        const message = (err as Error)?.message ?? "unknown error";
+        this.blockErrors.push({ provider: id, message });
+        console.warn(`[model-proxy] models.json block "${id}" skipped: ${message.split("\n")[0]}`);
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Register each composed built-in block's auth-side fields on the runtime; unregister
+   * a built-in whose block is gone or was skipped (back to the bare built-in). Tracked in
+   * `registeredBuiltin`, apart from the custom projections in `registered`.
+   */
+  private projectBuiltinBlocks(composed: Map<string, BlockModelsResult>): void {
+    const { registerProvider, unregisterProvider } = this.runtime;
+    if (!registerProvider || !unregisterProvider) return;
+    const env = this.deps.env ?? process.env;
+    const desired = new Map<string, ReturnType<typeof authSideConfig>>();
+    for (const id of composed.keys()) desired.set(id, authSideConfig(this.blocks[id], env));
+
+    for (const id of [...this.rejectedBuiltin.keys()]) if (!desired.has(id)) this.rejectedBuiltin.delete(id);
+    for (const id of [...this.registeredBuiltin.keys()]) {
+      if (desired.has(id)) continue;
+      this.registeredBuiltin.delete(id);
+      try {
+        unregisterProvider.call(this.runtime, id);
+      } catch (err) {
+        console.warn(`[model-proxy] built-in provider "${id}" unregister failed: ${(err as Error)?.message ?? "unknown error"}`);
+      }
+    }
+    for (const [id, side] of desired) {
+      const { commandFields, unsetFields, ...config } = side;
+      for (const f of unsetFields) {
+        console.warn(`[model-proxy] models.json block "${id}": ${f} references an unset environment variable; not applied`);
+      }
+      const fingerprint = JSON.stringify(config);
+      if (this.registeredBuiltin.get(id) === fingerprint || this.rejectedBuiltin.get(id) === fingerprint) continue;
+      try {
+        if (this.registeredBuiltin.has(id)) unregisterProvider.call(this.runtime, id);
+        this.registeredBuiltin.delete(id);
+        if (Object.keys(config).length === 0) continue; // nothing auth-side (e.g. models-only block)
+        registerProvider.call(this.runtime, id, config);
+        this.registeredBuiltin.set(id, fingerprint);
+        this.rejectedBuiltin.delete(id);
+      } catch (err) {
+        this.rejectedBuiltin.set(id, fingerprint);
+        console.warn(`[model-proxy] built-in provider "${id}" block registration failed: ${(err as Error)?.message ?? "unknown error"}`);
+      }
+    }
+  }
+
+  /**
    * Project the merged non-built-in providers onto the runtime so
    * `streamSimple` can route them. A changed provider is UNREGISTERED first
    * (`registerProvider` merges, so a plain re-register would keep removed
@@ -403,7 +665,7 @@ export class InternalRegistry {
       byProvider.set(m.provider, [...(byProvider.get(m.provider) ?? []), m]);
     }
 
-    const auth = this.deps.readAuth();
+    const auth = this.authNow();
     const desired = new Map<string, RuntimeProviderConfig>();
     for (const [id, list] of byProvider) {
       const cred = auth[id];
@@ -413,10 +675,13 @@ export class InternalRegistry {
         continue;
       }
       this.reportedUnroutable.delete(id);
+      const copy = this.copyConfigs.get(id);
       desired.set(id, {
         ...(list[0].baseUrl ? { baseUrl: list[0].baseUrl } : {}),
         api: list[0].api,
         apiKey: literalConfigValue(key),
+        ...(copy?.headers ? { headers: copy.headers } : {}),
+        ...(typeof copy?.authHeader === "boolean" ? { authHeader: copy.authHeader } : {}),
         models: list.map(toRuntimeModel),
       });
     }
@@ -428,6 +693,11 @@ export class InternalRegistry {
     if (this.reportedUnroutable.has(id)) return;
     this.reportedUnroutable.add(id);
     console.warn(`[model-proxy] custom provider "${id}" has no resolvable API key; not registered for routing`);
+  }
+
+  /** The model's request needs a `!command` header the server never runs. */
+  private needsCommand(model: any): boolean {
+    return this.commandHeaderProviders.has(model.provider) || this.commandModels.has(`${model.provider}/${model.id}`);
   }
 
   private hasAuth(provider: string, auth: Record<string, any>): boolean {
@@ -445,6 +715,7 @@ export class InternalRegistry {
    */
   private canRouteModel(model: any, cred: any): boolean {
     if (!cred) return false;
+    if (this.needsCommand(model)) return false;
     if (cred.type === "api_key" && cred.key) return true;
     if (cred.type === "oauth" && (cred.access || cred.refresh)) {
       return model.oauthCompatible !== false;

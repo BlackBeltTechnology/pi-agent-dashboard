@@ -934,7 +934,8 @@ export interface ProviderEnvVarStatus {
 }
 
 export interface ProviderKeyCheck {
-  state: "pending" | "ok" | "failed";
+  /** `not_checked`: the effective `baseUrl` is not a Vertex host, so the key is never sent there. */
+  state: "pending" | "ok" | "failed" | "not_checked";
   status?: number;
   message?: string;
 }

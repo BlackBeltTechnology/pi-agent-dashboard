@@ -28,6 +28,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getApiBase } from "../../lib/api/api-context.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { PathPickerDialog } from "../primitives/PathPickerDialog.js";
+import { VertexEndpointFields } from "./VertexEndpointFields.js";
 
 /** Fixed marker shown in place of a stored secret's value; a line still carrying it is untouched. */
 export const ENV_MASK_MARKER = "••••••••";
@@ -49,6 +50,23 @@ export interface EnvDraft {
   keyMissing: boolean;
   /** The request body, or `null` when there is nothing to send. */
   body: ApiKeySaveBody | null;
+  /** The chosen sign-in method's id. */
+  method: string;
+  /** Project/Region typed but not buildable (Save must stay disabled). */
+  endpointInvalid: boolean;
+}
+
+/**
+ * The provider's endpoint `baseUrl`, for methods with endpoint-targeting
+ * fields (Vertex API key: Project + Region). Absent → those fields are not
+ * rendered (Add dialog). `onChange(url)`: a Vertex-form URL, `undefined` to
+ * remove one, `null` when the input is not buildable (nothing to change).
+ * See change: add-provider-advanced-settings (D5).
+ */
+export interface EnvEndpointBinding {
+  baseUrl: string | undefined;
+  readOnly?: boolean;
+  onChange: (baseUrl: string | undefined | null) => void;
 }
 
 /** An inline write failure. `keyCheck`: the key WAS saved but Google refused it (D8). */
@@ -159,12 +177,13 @@ function parseAdvanced(providerId: string, text: string, storedSecrets: Readonly
 
 // ── Component ────────────────────────────────────────────────────────────────
 
-export function ProviderEnvFields({ providerId, stored, refusal, onChange }: {
+export function ProviderEnvFields({ providerId, stored, refusal, onChange, endpoint }: {
   providerId: string;
   /** The stored row, for an Edit; absent on Add. */
   stored?: ProviderAuthStatus;
   refusal?: EnvRefusal | null;
   onChange: (draft: EnvDraft) => void;
+  endpoint?: EnvEndpointBinding;
 }) {
   const isEdit = stored !== undefined;
   const catalogued = catalogEntry(providerId) !== undefined;
@@ -232,6 +251,7 @@ export function ProviderEnvFields({ providerId, stored, refusal, onChange }: {
   const [typedProject, setTypedProject] = useState("");
   const [profileSel, setProfileSel] = useState<string | null>(null);
   const [picking, setPicking] = useState<string | null>(null);
+  const [endpointInvalid, setEndpointInvalid] = useState(false);
   const valueOf = (f: EnvField) => values[f.name] ?? (f.kind === "select" ? (f.default ?? "") : "");
 
   // ── Key-file inspection (D7) ───────────────────────────────────────────
@@ -275,12 +295,14 @@ export function ProviderEnvFields({ providerId, stored, refusal, onChange }: {
   const adc = found?.adc;
   const profiles = found?.profiles ?? [];
   const keepStored = isEdit && method.id === storedMethodId;
+  const endpointActive = endpoint !== undefined && method.fields.some((f) => f.endpoint);
   const profile = profileSel ?? storedValues.AWS_PROFILE ?? profiles[0]?.name ?? "";
   const profileRegion = profiles.find((p) => p.name === profile)?.region;
 
   const want = useMemo(() => {
     const out: Record<string, string> = {};
     for (const f of method.fields) {
+      if (f.endpoint) continue;
       let v = "";
       if (f.source === "keyFile") v = info?.ok ? info.project : keepStored ? (storedValues[f.name] ?? "") : "";
       else if (f.source === "adc") v = keepStored && storedValues[f.name] ? storedValues[f.name] : (adc?.project || typedProject.trim());
@@ -338,8 +360,9 @@ export function ProviderEnvFields({ providerId, stored, refusal, onChange }: {
       advanced.error === null &&
       (isEdit ? changed : true) &&
       (catalogued || isEdit ? keyOk : true);
-    return { ready, keyMissing: !keyOk, body };
-  }, [want, advanced, advancedActive, advancedInitial, storedValues, apiKey, method, storedHasKey, isEdit, inspectField, info, found, keepStored, adc, catalogued, storedMethodId, stored, allMethods]);
+    const endpointBad = endpointActive && endpointInvalid;
+    return { ready: ready && !endpointBad, keyMissing: !keyOk, body, method: method.id, endpointInvalid: endpointBad };
+  }, [endpointActive, endpointInvalid, want, advanced, advancedActive, advancedInitial, storedValues, apiKey, method, storedHasKey, isEdit, inspectField, info, found, keepStored, adc, catalogued, storedMethodId, stored, allMethods]);
 
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -357,7 +380,7 @@ export function ProviderEnvFields({ providerId, stored, refusal, onChange }: {
   }
 
   const renderField = (f: EnvField) => {
-    if (f.source === "keyFile" || f.source === "adc" || f.source === "awsProfile") return null;
+    if (f.endpoint || f.source === "keyFile" || f.source === "adc" || f.source === "awsProfile") return null;
     const label = fieldLabel(f);
     const testIds = { control: `env-field-${f.name}` };
     if (f.kind === "select") {
@@ -405,6 +428,10 @@ export function ProviderEnvFields({ providerId, stored, refusal, onChange }: {
         <TextField label={i18nT("gateway.apiKey", undefined, "API Key")} hint={null} type="password" mono autoComplete="off"
           placeholder={isEdit && storedHasKey ? i18nT("providerEnv.keyReplace", undefined, "Paste a new key to replace the stored one") : "sk-…"}
           value={apiKey} onChange={setApiKey} testIds={{ control: "env-api-key" }} />
+      ) : null}
+
+      {endpointActive && endpoint ? (
+        <VertexEndpointFields baseUrl={endpoint.baseUrl} readOnly={endpoint.readOnly} onChange={endpoint.onChange} onInvalidChange={setEndpointInvalid} />
       ) : null}
 
       {adcField ? (

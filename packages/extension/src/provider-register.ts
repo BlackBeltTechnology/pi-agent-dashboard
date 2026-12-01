@@ -23,10 +23,18 @@
  * covered by `model:resolve`.
  */
 
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { flattenModelsJson, type NativeModelEntry } from "@blackbelt-technology/pi-dashboard-shared/models-json-reader.js";
+import { resolvePiAgentDir } from "@blackbelt-technology/pi-dashboard-shared/dashboard-paths.js";
+import {
+  flattenModelsJson,
+  type NativeModelEntry,
+  parsePiJson,
+  readProviderBlocks,
+} from "@blackbelt-technology/pi-dashboard-shared/models-json-reader.js";
+import type { ProviderBlock } from "@blackbelt-technology/pi-dashboard-shared/provider-overrides.js";
 import {
   type AdvertisedModelMetadata,
   isFullyAdvertised,
@@ -43,6 +51,28 @@ interface ProviderEntry {
   baseUrl: string;
   apiKey: string;
   api?: string;
+  /** pi provider-config fields (headers, authHeader, compat, modelOverrides, models, copy baseUrl). */
+  block?: ProviderBlock;
+  /** Built-in base provider id: this entry is a copy of it (no discovery). */
+  copyOf?: string;
+  /** Optional display name of a copy (else derived from the id). */
+  name?: string;
+}
+
+/** What `reloadProviders` diffs: the entry's identity fields + block hash + copy base fingerprint. */
+interface RegisteredSnapshot {
+  baseUrl: string;
+  apiKey: string;
+  api: string;
+  blockHash: string;
+  copyOf?: string;
+  baseFp?: string;
+}
+
+/** Copy-row state surfaced on the catalogue (`copyOf`, `rowWarning`). */
+export interface CopyRowState {
+  copyOf: string;
+  warning?: "needs_key" | "name_taken";
 }
 
 type InputModality = "text" | "image";
@@ -356,7 +386,23 @@ function configPath(): string {
 const CONFIG_PATH = configPath();
 
 // Snapshot of last-registered provider entries so reloadProviders can diff.
-const lastRegistered = new Map<string, ProviderEntry>();
+const lastRegistered = new Map<string, RegisteredSnapshot>();
+
+// Per-copy catalogue state (`copyOf`, warning). Rebuilt on every copy registration.
+const copyRowStates = new Map<string, CopyRowState>();
+// Copy ids the bridge itself registered: a registry hit on such an id is ours, not a pi built-in.
+const ownedCopyIds = new Set<string>();
+
+/** Copy rows' state for the catalogue (needs-a-key / name-taken warnings). */
+export function getCopyRowStates(): ReadonlyMap<string, CopyRowState> {
+  return copyRowStates;
+}
+
+/** True when providers.json holds at least one copy (drives the post-refresh re-registration pass). */
+export function hasRegisteredCopies(): boolean {
+  for (const s of lastRegistered.values()) if (s.copyOf) return true;
+  return false;
+}
 
 // Records the enrichment outcome ("catalog" vs "fallback") for each model the
 // bridge registers from a custom provider, keyed by `provider/id`. Built-in
@@ -464,11 +510,38 @@ export function toModelInfo(m: any): {
   };
 }
 
-function entriesEqual(a: ProviderEntry, b: ProviderEntry): boolean {
+function stableJson(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(stableJson).join(",")}]`;
+  if (v && typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    return `{${Object.keys(o).sort().filter((k) => o[k] !== undefined).map((k) => `${JSON.stringify(k)}:${stableJson(o[k])}`).join(",")}}`;
+  }
+  return JSON.stringify(v) ?? "null";
+}
+
+function hashOf(v: unknown): string {
+  return createHash("sha256").update(stableJson(v)).digest("hex").slice(0, 16);
+}
+
+function snapshotOf(entry: ProviderEntry, baseFp?: string): RegisteredSnapshot {
+  return {
+    baseUrl: entry.baseUrl,
+    apiKey: entry.apiKey,
+    api: entry.api ?? "openai-completions",
+    blockHash: hashOf(entry.block ?? null),
+    ...(entry.copyOf ? { copyOf: entry.copyOf } : {}),
+    ...(baseFp !== undefined ? { baseFp } : {}),
+  };
+}
+
+function entriesEqual(a: RegisteredSnapshot, b: RegisteredSnapshot): boolean {
   return (
     a.baseUrl === b.baseUrl &&
     a.apiKey === b.apiKey &&
-    (a.api ?? "openai-completions") === (b.api ?? "openai-completions")
+    a.api === b.api &&
+    a.blockHash === b.blockHash &&
+    a.copyOf === b.copyOf &&
+    a.baseFp === b.baseFp
   );
 }
 
@@ -514,6 +587,11 @@ function loadProviders(): LoadedProviders {
             delete entry.apiKeyEnv;
           }
           delete (entry as any).modelIds;
+          // A copy's endpoint comes from base + block.baseUrl: baseUrl/apiKey may be absent.
+          if (typeof entry.copyOf === "string" && entry.copyOf) {
+            if (typeof entry.baseUrl !== "string") entry.baseUrl = "";
+            if (typeof entry.apiKey !== "string") entry.apiKey = "";
+          }
         }
         lastUnreadableError = undefined;
         return { kind: "ok", providers };
@@ -687,6 +765,7 @@ export function _buildProviderCatalogue(
   modelRegistry: any,
   piAi: PiAiHelpers,
   customIds: ReadonlySet<string> = new Set(),
+  copyStates: ReadonlyMap<string, CopyRowState> = new Map(),
 ): ProviderInfo[] {
   if (!modelRegistry) return [];
   const oauthIds = new Set<string>(
@@ -704,6 +783,8 @@ export function _buildProviderCatalogue(
   for (const m of (modelRegistry.getAll?.() ?? []) as Array<{ provider?: string }>) {
     if (m.provider) allIds.add(m.provider);
   }
+  // A copy with no registered models (needs a key) still has a row.
+  for (const id of copyStates.keys()) allIds.add(id);
   return [...allIds].map((id) => {
     let displayName = id;
     try {
@@ -752,6 +833,19 @@ export function _buildProviderCatalogue(
       if (keys && keys.length > 0) envVar = keys[0];
       if (piAi.getEnvApiKey?.(id) === "<authenticated>") ambient = true;
     } catch { /* ignore */ }
+    // Another extension set this provider's models (registered with `models` or
+    // `oauth.modifyModels`): Endpoint/Models/JSON are read-only. The bridge's own
+    // registrations are excluded. See change: add-provider-advanced-settings (D2).
+    let modelsSetByExtension = false;
+    if (!customIds.has(id)) {
+      try {
+        const cfg = modelRegistry.getRegisteredProviderConfig?.(id);
+        modelsSetByExtension =
+          (Array.isArray(cfg?.models) && cfg.models.length > 0) ||
+          typeof cfg?.oauth?.modifyModels === "function";
+      } catch { /* ignore */ }
+    }
+    const copy = copyStates.get(id);
     return {
       id,
       displayName,
@@ -763,6 +857,8 @@ export function _buildProviderCatalogue(
       ...(authLabel ? { authLabel } : {}),
       expires,
       custom: customIds.has(id) || undefined,
+      ...(modelsSetByExtension ? { modelsSetByExtension: true as const } : {}),
+      ...(copy ? { copyOf: copy.copyOf, ...(copy.warning ? { rowWarning: copy.warning } : {}) } : {}),
     };
   });
 }
@@ -807,8 +903,11 @@ export function buildProviderCatalogue(): ProviderInfo[] {
   const mr = getModelRegistry();
   if (!mr) return [];
   const piAi = _piAiModule ?? {};
-  const customIds = new Set<string>(lastRegistered.keys());
-  return _buildProviderCatalogue(mr, piAi, customIds);
+  // A copy whose id a pi built-in took is not ours: keep the built-in's auth row.
+  const customIds = new Set<string>(
+    [...lastRegistered.keys()].filter((n) => copyRowStates.get(n)?.warning !== "name_taken"),
+  );
+  return _buildProviderCatalogue(mr, piAi, customIds, copyRowStates);
 }
 
 export function getModelDisplayName(modelId: string): string {
@@ -868,12 +967,164 @@ export function preRegisterProviderAuth(pi: ExtensionAPI, name: string, entry: P
       baseUrl: entry.baseUrl,
       apiKey: toRegisterApiKey(entry.apiKey),
       api: (entry.api ?? "openai-completions") as any,
+      ...blockAuthFields(entry.block),
     });
   } catch (err: any) {
     console.error(
       `[dashboard] preRegisterProviderAuth("${name}") failed: ${err?.message ?? String(err)}`,
     );
   }
+}
+
+// -- Block application (custom endpoint + copy) ----------------------------
+
+/** `headers` / `authHeader` of a block, as `registerProvider` config fields. */
+function blockAuthFields(block?: ProviderBlock): { headers?: Record<string, string>; authHeader?: boolean } {
+  return {
+    ...(block?.headers && Object.keys(block.headers).length > 0 ? { headers: { ...block.headers } } : {}),
+    ...(typeof block?.authHeader === "boolean" ? { authHeader: block.authHeader } : {}),
+  };
+}
+
+/** Merge a block's `compat` then its per-model `modelOverrides[id]` into one model definition. */
+function applyBlockToModel(model: any, block: ProviderBlock): any {
+  let out = { ...model };
+  if (block.compat && Object.keys(block.compat).length > 0) {
+    out.compat = { ...(out.compat ?? {}), ...block.compat };
+  }
+  const ov = block.modelOverrides?.[model.id] as Record<string, any> | undefined;
+  if (ov && typeof ov === "object") {
+    out = { ...out, ...ov };
+    if (ov.cost && typeof ov.cost === "object") out.cost = { ...(model.cost ?? {}), ...ov.cost };
+    if (ov.compat && typeof ov.compat === "object") out.compat = { ...(out.compat ?? {}), ...ov.compat };
+  }
+  return out;
+}
+
+/** `block.models[]` entries replace a same-id model or are appended; `defaults(id)` fills required fields. */
+function mergeBlockModels(models: any[], block: ProviderBlock, defaults: (id: string) => any): any[] {
+  const out = [...models];
+  for (const def of block.models ?? []) {
+    if (!def || typeof (def as any).id !== "string") continue;
+    const merged = { ...defaults((def as any).id), ...def };
+    const at = out.findIndex((m) => m.id === merged.id);
+    if (at >= 0) out[at] = merged;
+    else out.push(merged);
+  }
+  return out;
+}
+
+function readBaseBlock(base: string): ProviderBlock {
+  try {
+    const path = join(resolvePiAgentDir(), "models.json");
+    if (!existsSync(path)) return {};
+    return readProviderBlocks(parsePiJson(readFileSync(path, "utf-8")))[base] ?? {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Resolve the base provider's key as a pi session does. pi's
+ * `ModelRegistry.getApiKeyForProvider` (async) runs `runtime.getAuth(base)`:
+ * stored credential first, else the models.json `apiKey` through
+ * `resolveConfigValueOrThrow` — `$NAME`/`${NAME}` read from the session env and a
+ * `!command` is EXECUTED — returning the resolved plain key; any throw → undefined.
+ */
+async function resolveSharedKey(registry: any, base: string): Promise<string | undefined> {
+  try {
+    const key = await registry?.getApiKeyForProvider?.(base);
+    return typeof key === "string" && key ? key : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Fingerprint of a copy's base: resolved key hash (shared key only), base block hash, base model ids. */
+function baseFingerprint(registry: any, entry: ProviderEntry, sharedKey: string | undefined): string {
+  const base = entry.copyOf!;
+  let ids: string[] = [];
+  try {
+    ids = ((registry?.getAll?.() ?? []) as Array<{ provider?: string; id?: string }>)
+      .filter((m) => m.provider === base && typeof m.id === "string")
+      .map((m) => m.id as string)
+      .sort();
+  } catch { /* none */ }
+  return hashOf({
+    key: entry.apiKey ? "own" : sharedKey === undefined ? null : hashOf(sharedKey),
+    block: readBaseBlock(base),
+    ids,
+  });
+}
+
+const COPY_MODEL_FIELDS = [
+  "id", "name", "api", "reasoning", "thinkingLevelMap", "input", "cost", "contextWindow", "maxTokens",
+  "compat", "samplingParams", "samplingParamsByThinkingLevel",
+] as const;
+
+/**
+ * Register a copy (`copyOf`) from its base: no discovery. Models = the session
+ * registry's effective base models stripped of `baseUrl`/`headers`; config = the
+ * base's models.json block fields overlaid by the copy block; key = own `apiKey`
+ * else the base's resolved key. Records the snapshot + catalogue row state.
+ * See change: add-provider-advanced-settings (D6).
+ */
+async function registerCopy(pi: ExtensionAPI, name: string, entry: ProviderEntry): Promise<number> {
+  const base = entry.copyOf!;
+  const registry = getModelRegistry();
+  const ownKey = !!entry.apiKey;
+  const sharedKey = ownKey ? undefined : await resolveSharedKey(registry, base);
+  lastRegistered.set(name, snapshotOf(entry, baseFingerprint(registry, entry, sharedKey)));
+  copyRowStates.delete(name);
+  if (!registry) return 0; // session_start re-registers once the registry is captured
+
+  const all = (registry.getAll?.() ?? []) as any[];
+  if (!ownedCopyIds.has(name) && all.some((m) => m?.provider === name)) {
+    copyRowStates.set(name, { copyOf: base, warning: "name_taken" });
+    console.warn(`[dashboard] copy "${name}" not registered: id is used by a pi built-in`);
+    return 0;
+  }
+  const apiKey = ownKey ? toRegisterApiKey(entry.apiKey) : sharedKey ? toRegisterApiKey(sharedKey) : undefined;
+  if (!apiKey) {
+    copyRowStates.set(name, { copyOf: base, warning: "needs_key" });
+    return 0;
+  }
+  const baseModels = all.filter((m) => m?.provider === base);
+  if (baseModels.length === 0) {
+    copyRowStates.set(name, { copyOf: base });
+    return 0;
+  }
+
+  const baseBlock = readBaseBlock(base);
+  const block: ProviderBlock = entry.block ?? {};
+  let models: any[] = baseModels.map((m) => {
+    const stripped: Record<string, unknown> = {};
+    for (const f of COPY_MODEL_FIELDS) if (m[f] !== undefined) stripped[f] = m[f];
+    return applyBlockToModel(applyBlockToModel(stripped, baseBlock), block);
+  });
+  const probe: CatalogProbe | null = typeof registry.find === "function" ? (p, id) => registry.find(p, id) ?? null : null;
+  const api = block.api ?? baseModels[0].api;
+  models = mergeBlockModels(models, block, (id) => ({ id, name: id, ...resolveLowerTiers(name, id, api, probe) }));
+
+  const baseUrl = block.baseUrl ?? baseBlock.baseUrl ?? baseModels[0].baseUrl;
+  const headers = { ...(baseBlock.headers ?? {}), ...(block.headers ?? {}) };
+  const authHeader = block.authHeader ?? baseBlock.authHeader;
+  let baseName = base;
+  try { baseName = registry.getProviderDisplayName?.(base) ?? base; } catch { /* id */ }
+  const suffix = entry.name ?? (name.startsWith(`${base}-`) ? name.slice(base.length + 1) : name);
+  pi.registerProvider(name, {
+    name: `${baseName} · ${suffix}`,
+    ...(baseUrl ? { baseUrl } : {}),
+    apiKey,
+    ...(api ? { api: api as any } : {}),
+    ...(Object.keys(headers).length > 0 ? { headers } : {}),
+    ...(typeof authHeader === "boolean" ? { authHeader } : {}),
+    models,
+  } as any);
+  ownedCopyIds.add(name);
+  copyRowStates.set(name, { copyOf: base });
+  onProvidersChanged?.();
+  return models.length;
 }
 
 async function registerEntry(
@@ -890,11 +1141,8 @@ async function registerEntry(
   // `~/.pi/agent/providers.json` to leak into Settings → Provider
   // Authentication → API Keys until the discovery probe resolves.
   // See change: fix-custom-provider-flag-race.
-  lastRegistered.set(name, {
-    baseUrl: entry.baseUrl,
-    apiKey: entry.apiKey,
-    api: entry.api ?? "openai-completions",
-  });
+  if (entry.copyOf) return registerCopy(pi, name, entry);
+  lastRegistered.set(name, snapshotOf(entry));
 
   // `prediscovered` (cache, startup or forced discovery) → NO `await` before
   // `pi.registerProvider` below, so a cache hit registers synchronously inside
@@ -946,7 +1194,7 @@ async function registerEntry(
     unionIds.push(id);
   }
 
-  const models = unionIds.map((id) => {
+  let models: any[] = unionIds.map((id) => {
     const meta = resolveMetadata(name, id, entry.api, probe, nativeForProvider.get(id), advertisedById.get(id));
     // Record enrichment confidence so models_list push sites can flag
     // assumed-vs-verified capabilities. Keyed by the registered provider name.
@@ -954,10 +1202,23 @@ async function registerEntry(
     return { id, name: id, ...meta };
   });
 
+  // Block: compat / modelOverrides merged into each model; models[] entries
+  // added or replacing by id. See change: add-provider-advanced-settings (D6).
+  const block = entry.block;
+  if (block) {
+    models = models.map((m) => applyBlockToModel(m, block));
+    models = mergeBlockModels(models, block, (id) => {
+      const meta = resolveLowerTiers(name, id, entry.api, probe);
+      enrichmentSource.set(`${name}/${id}`, meta.metadataSource);
+      return { id, name: id, ...meta };
+    });
+  }
+
   pi.registerProvider(name, {
     baseUrl: entry.baseUrl,
     apiKey: toRegisterApiKey(entry.apiKey),
     api: (entry.api ?? "openai-completions") as any,
+    ...blockAuthFields(block),
     models,
   });
 
@@ -1018,6 +1279,15 @@ async function reloadProvidersNow(
     return { added, removed, changed };
   }
 
+  // Next-state snapshots; a copy's carries its base fingerprint (resolved key,
+  // base models.json block, base model ids). See change: add-provider-advanced-settings (D6).
+  const nextSnap = new Map<string, RegisteredSnapshot>();
+  const registry = getModelRegistry();
+  for (const [name, entry] of Object.entries(current)) {
+    const sharedKey = entry.copyOf && !entry.apiKey ? await resolveSharedKey(registry, entry.copyOf) : undefined;
+    nextSnap.set(name, snapshotOf(entry, entry.copyOf ? baseFingerprint(registry, entry, sharedKey) : undefined));
+  }
+
   // Forced refresh: discover BEFORE unregistering; a failed fetch keeps the
   // working registration (a transient /models outage must not wipe a live
   // session's models). See change: add-provider-models-refresh.
@@ -1025,7 +1295,7 @@ async function reloadProvidersNow(
   for (const name of force) {
     const prev = lastRegistered.get(name);
     const next = current[name];
-    if (!prev || !next || !entriesEqual(prev, next)) continue;
+    if (!prev || !next || next.copyOf || !entriesEqual(prev, nextSnap.get(name)!)) continue;
     const found = await tryDiscoverModels(next.baseUrl, next.apiKey);
     recordProviderModelCache(name, next, found);
     if (found) forcedModels.set(name, found);
@@ -1042,8 +1312,9 @@ async function reloadProvidersNow(
         console.error(`[dashboard] unregisterProvider("${name}") failed: ${err?.message ?? String(err)}`);
       }
       lastRegistered.delete(name);
+      copyRowStates.delete(name);
       removed.push(name);
-    } else if (forcedModels.has(name) || !entriesEqual(prev, next)) {
+    } else if (forcedModels.has(name) || !entriesEqual(prev, nextSnap.get(name)!)) {
       try {
         pi.unregisterProvider(name);
       } catch (err: any) {
@@ -1250,6 +1521,8 @@ export function activate(pi: ExtensionAPI, argv: readonly string[] = process.arg
     // existing catalog untouched (the model-replacement branch is guarded by
     // models.length > 0). registerEntry() below then adds the discovered
     // models via a full re-registration. See change: fix-flow-agent-model-resolution.
+    // A copy has no discovery and no own endpoint: it registers from its base in registerEntry.
+    if (entry.copyOf) continue;
     preRegisterProviderAuth(pi, name, entry);
 
     // Usable cache entry → register its models now, synchronously (no await
@@ -1264,7 +1537,8 @@ export function activate(pi: ExtensionAPI, argv: readonly string[] = process.arg
     }
   }
 
-  const target = startupTargetProvider(argv, Object.keys(providers));
+  const startupTarget = startupTargetProvider(argv, Object.keys(providers));
+  const target = startupTarget && !providers[startupTarget]?.copyOf ? startupTarget : undefined;
   const targetCached = target !== undefined && readProviderModelCache(target, providers[target]) !== null;
   let awaited: Promise<void> = Promise.resolve();
 
@@ -1407,7 +1681,7 @@ export function activate(pi: ExtensionAPI, argv: readonly string[] = process.arg
 
     // Warn about providers missing API keys
     for (const [name, entry] of Object.entries(providers)) {
-      if (!hasApiKey(name, entry)) {
+      if (!entry.copyOf && !hasApiKey(name, entry)) {
         const hint = entry.apiKey.startsWith("$")
           ? `Set ${entry.apiKey}`
           : "Check API key";

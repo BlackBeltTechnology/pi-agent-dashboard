@@ -101,7 +101,7 @@ function catalogueNames(data: CatalogueData): Set<string> {
   for (const f of data.common) names.add(f.name.toUpperCase());
   for (const list of Object.values(data.keyEnv)) for (const n of list) names.add(n);
   for (const entry of Object.values(data.catalog)) {
-    for (const m of entry.methods) for (const f of m.fields) names.add(f.name);
+    for (const m of entry.methods) for (const f of m.fields) if (!f.endpoint) names.add(f.name);
     for (const f of entry.extraFields ?? []) names.add(f.name);
   }
   return names;

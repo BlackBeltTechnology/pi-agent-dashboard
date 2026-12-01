@@ -12,7 +12,7 @@ import { routeGitInfoRefresh } from "../bridge-polling.js";
 import type { McpTokenMintedPayload } from "../mcp-token-delivery.js";
 import { refreshAfterCredentialsReload } from "../model-refresh.js";
 import { emitPendingPrompts } from "../pending-prompt-emitter.js";
-import { buildProviderCatalogue, reloadProviders, toModelInfo } from "../provider-register.js";
+import { buildProviderCatalogue, hasRegisteredCopies, reloadProviders, toModelInfo } from "../provider-register.js";
 import { filterByEnabledModels } from "../session-sync.js";
 import { readTranscriptChunk, type TranscriptCursor } from "../transcript-backfill.js";
 import { handleUiManagement } from "../ui-modules.js";
@@ -167,6 +167,8 @@ export async function handleInboundMessage(inst: BridgeInstance, data: unknown):
       // Explicit Settings → Refresh models: force-re-register the named
       // providers so their /models list is re-fetched. Older servers omit the
       // field. See change: add-provider-models-refresh.
+      // Reload stored credentials first: a shared-key copy fingerprints the base key.
+      inst.cachedModelRegistry?.authStorage?.reload?.();
       const force = Array.isArray(msg.refreshProviders)
         ? msg.refreshProviders.filter((n: unknown): n is string => typeof n === "string")
         : [];
@@ -180,12 +182,17 @@ export async function handleInboundMessage(inst: BridgeInstance, data: unknown):
           `[dashboard] hot-reloaded providers: added=${JSON.stringify(diff.added)} removed=${JSON.stringify(diff.removed)} changed=${JSON.stringify(diff.changed)}`,
         );
       }
-      inst.cachedModelRegistry?.authStorage?.reload?.();
       // pi 0.84.0: await + inspect refresh() so getAvailable() below sees
       // the refreshed catalogue. Scoped to touched providers; an empty diff
       // (credential-only change) runs a local full refresh.
       // See changes: update-pi-core-0-84-adopt-apis, refresh-models-on-provider-change.
       await refreshAfterCredentialsReload(inst.cachedModelRegistry, diff);
+      // Copies take the base's effective models: re-register them once more after the
+      // refresh so a changed base models.json block / model list lands without a write.
+      // Snapshot-diffed, so a no-op when nothing changed. See change: add-provider-advanced-settings (D6).
+      if (hasRegisteredCopies()) {
+        await reloadProviders(pi).catch((err) => console.error("[dashboard] copy re-registration failed:", err));
+      }
     } catch (err) { console.error("[dashboard] credentials reload failed:", err); }
     // Push updated models list to dashboard client
     if (inst.cachedModelRegistry && inst.sessionReady) {

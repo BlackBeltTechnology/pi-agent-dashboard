@@ -9,6 +9,8 @@ export interface TestProviderInput {
   baseUrl: string;
   apiKey: string;
   api: string;
+  /** Block auth fields the probe also sends (masked header values are restored by name server-side). */
+  block?: { headers?: Record<string, string>; authHeader?: boolean };
 }
 
 export type TestProviderResult =

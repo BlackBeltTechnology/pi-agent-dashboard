@@ -1,0 +1,3 @@
+# 59-sudo-askpass-fallback.sh — index
+
+L2 Linux (#S78). REAL `sudo` (classic and sudo-rs) as the non-NOPASSWD `qa-sudo` user, `setsid -w` (no tty), capture helper as `SUDO_ASKPASS`, `sudo -k; sudo true` with no `-A`. Asserts: helper invoked, prompt in `argv[1]`, argc 1, parent = sudo; wrong password ⇒ 1..3 invocations from ONE ppid; helper exit 1 ⇒ exactly 1 invocation. A flavour that never calls the helper prints `UNSUPPORTED: <flavour>: helper never invoked` (recorded; fails only if no flavour works). SKIPs off Linux / without `qa-sudo` / without root-or-NOPASSWD sudo. Env: none. Provisioned by `packer/scripts/provision-linux.sh`. See change: add-sudo-credential-prompt.

@@ -503,8 +503,9 @@ describe("health pill scope and pending reconcile (E17, F10)", () => {
 
 // ── Probe (POST /api/providers/test) + live pill on the custom-endpoint row ──
 // Moved from the deleted LlmProviderCard suites (change:
-// redesign-providers-settings-page): the Test control now lives in the row's
-// edit surface for SAVED providers — the payload carries the provider's name
+// redesign-providers-settings-page): the Test control lives in the provider
+// dialog's main pane for SAVED providers (Edit on the row opens it, change
+// add-provider-advanced-settings) — the payload carries the provider's name
 // and the masked `***` key.
 
 describe("custom-endpoint row Test action (moved from LlmProviderCard)", () => {
@@ -529,9 +530,11 @@ describe("custom-endpoint row Test action (moved from LlmProviderCard)", () => {
     const c = render(<ProviderAuthSection />);
     await waitFor(() => expect(c.container.querySelector('[data-testid="provider-row"][data-row-id="local-vllm"]')).toBeTruthy());
     fireEvent.click(c.getByText("Edit"));
-    const edit = () => c.getByTestId("custom-endpoint-edit");
-    const testButton = () => within(edit()).getByRole("button", { name: "Test" }) as HTMLButtonElement;
-    return { c, edit, testButton };
+    const edit = () => within(screen.getByRole("dialog"));
+    const testButton = () => edit().getByRole("button", { name: "Test" }) as HTMLButtonElement;
+    /** The live Test pill sits in the dialog; the row keeps showing cached health. */
+    const dialogPill = () => screen.getByRole("dialog").querySelector('[data-testid="health-pill"]')!;
+    return { c, edit, testButton, dialogPill };
   }
 
   it("renders a Test control in the edit surface", async () => {
@@ -540,50 +543,49 @@ describe("custom-endpoint row Test action (moved from LlmProviderCard)", () => {
   });
 
   it("Test is disabled when the base URL is emptied and enabled again with a value", async () => {
-    const { c, testButton } = await renderRowWithProbe(scriptWithRow(), { calls: [] });
+    const { edit, testButton } = await renderRowWithProbe(scriptWithRow(), { calls: [] });
     expect(testButton().disabled).toBe(false);
-    fireEvent.change(c.getByLabelText(/base url/i), { target: { value: "" } });
+    fireEvent.change(edit().getByLabelText(/base url/i), { target: { value: "" } });
     expect(testButton().disabled).toBe(true);
-    fireEvent.change(c.getByLabelText(/base url/i), { target: { value: "http://10.0.0.9:8000/v1" } });
+    fireEvent.change(edit().getByLabelText(/base url/i), { target: { value: "http://10.0.0.9:8000/v1" } });
     expect(testButton().disabled).toBe(false);
   });
 
   it("Test is disabled when the API key is emptied", async () => {
-    const { c, testButton } = await renderRowWithProbe(scriptWithRow(), { calls: [] });
-    fireEvent.change(c.getByLabelText(/api key/i), { target: { value: "" } });
+    const { edit, testButton } = await renderRowWithProbe(scriptWithRow(), { calls: [] });
+    fireEvent.change(edit().getByLabelText(/api key/i), { target: { value: "" } });
     expect(testButton().disabled).toBe(true);
   });
 
   it("clicking Test POSTs the probe with the SAVED provider's name and masked key, then updates the pill live", async () => {
     const probe = { calls: [] as any[] };
-    const { c, testButton } = await renderRowWithProbe(scriptWithRow(), probe);
+    const { c, testButton, dialogPill } = await renderRowWithProbe(scriptWithRow(), probe);
     fireEvent.click(testButton());
     await waitFor(() => expect(probe.calls).toHaveLength(1));
     const { url, init } = probe.calls[0];
     expect(url).toContain("/api/providers/test");
     expect(init.method).toBe("POST");
     expect(JSON.parse(init.body)).toEqual({ name: "local-vllm", baseUrl: "http://10.0.0.4:8000/v1", apiKey: "***", api: "openai-completions" });
-    // The ok probe result updates the pill live: green, model count, no error line.
-    const pill = await waitFor(() => c.container.querySelector('[data-testid="health-pill"]')!);
-    expect(pill.getAttribute("data-state")).toBe("ok");
-    expect(pill.textContent).toMatch(/3 models/);
-    expect(c.container.querySelector('[data-testid="provider-error-line"]')).toBeNull();
+    // The ok probe result updates the dialog's pill live: green, model count, no error line.
+    await waitFor(() => expect(dialogPill().getAttribute("data-state")).toBe("ok"));
+    expect(dialogPill().textContent).toMatch(/3 models/);
+    expect(document.querySelector('[data-testid="provider-error-line"]')).toBeNull();
   });
 
   it("a failed Test updates the pill + error line live OVER the cached health", async () => {
     const probe = { calls: [] as any[], respond: () => ({ ok: false, status: 403, error: "forbidden now" }) };
-    const { c, testButton } = await renderRowWithProbe(
+    const { c, testButton, dialogPill } = await renderRowWithProbe(
       scriptWithRow({ "local-vllm": { ok: true, status: 200, modelCount: 5, testedAt: 1 } }),
       probe,
     );
-    // Starts connected from the cached health.
+    // The row starts connected from the cached health; the dialog's pill has no result yet.
     expect(c.container.querySelector('[data-testid="health-pill"]')!.getAttribute("data-state")).toBe("ok");
+    expect(dialogPill().getAttribute("data-state")).toBe("not-tested");
     fireEvent.click(testButton());
-    const pill = await waitFor(() => c.container.querySelector('[data-testid="health-pill"]')!);
-    await waitFor(() => expect(pill.getAttribute("data-state")).toBe("error"));
-    expect(pill.textContent).toMatch(/403/);
+    await waitFor(() => expect(dialogPill().getAttribute("data-state")).toBe("error"));
+    expect(dialogPill().textContent).toMatch(/403/);
     // align-ui-contract-recipes: the raw error is behind "Copy details", not in the visible line.
-    const line = c.container.querySelector('[data-testid="provider-error-line"]') as HTMLElement;
+    const line = document.querySelector('[data-testid="provider-error-line"]') as HTMLElement;
     expect(line.getAttribute("role")).toBe("alert");
     expect(line.textContent).not.toContain("forbidden now");
     const writeText = vi.fn(() => Promise.resolve());
@@ -592,26 +594,27 @@ describe("custom-endpoint row Test action (moved from LlmProviderCard)", () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("forbidden now"));
   });
 
-  it("discarding the edit clears the stale failed-Test result — the pill falls back to cached health", async () => {
+  it("discarding the edit drops the failed-Test result — only the row's cached health remains", async () => {
     const probe = { calls: [] as any[], respond: () => ({ ok: false, status: 401, error: "bad key" }) };
-    const { c, testButton } = await renderRowWithProbe(
+    const { c, testButton, dialogPill } = await renderRowWithProbe(
       scriptWithRow({ "local-vllm": { ok: true, modelCount: 5, testedAt: 1 } }),
       probe,
     );
     fireEvent.click(testButton());
-    await waitFor(() => expect(c.container.querySelector('[data-testid="health-pill"]')!.getAttribute("data-state")).toBe("error"));
-    // Discard (Cancel) → the live result is dropped, cached health shows again.
-    fireEvent.click(c.getByText("Cancel"));
+    await waitFor(() => expect(dialogPill().getAttribute("data-state")).toBe("error"));
+    // Discard (Cancel) → the dialog and its live result are gone; cached health shows.
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
     const pill = c.container.querySelector('[data-testid="health-pill"]')!;
     expect(pill.getAttribute("data-state")).toBe("ok");
     expect(pill.textContent).toMatch(/5 models/);
-    expect(c.container.querySelector('[data-testid="provider-error-line"]')).toBeNull();
+    expect(document.querySelector('[data-testid="provider-error-line"]')).toBeNull();
   });
 
   it("does not call the probe when the Test control is disabled", async () => {
     const probe = { calls: [] as any[] };
-    const { c, testButton } = await renderRowWithProbe(scriptWithRow(), probe);
-    fireEvent.change(c.getByLabelText(/base url/i), { target: { value: "" } });
+    const { edit, testButton } = await renderRowWithProbe(scriptWithRow(), probe);
+    fireEvent.change(edit().getByLabelText(/base url/i), { target: { value: "" } });
     fireEvent.click(testButton());
     // Flush microtasks so a (buggy) async call path would have surfaced.
     await act(async () => {});
@@ -1054,8 +1057,9 @@ describe("provider settings on rows (add-provider-env-config)", () => {
     const err = await screen.findByTestId("env-advanced-error");
     expect(err.textContent).toBe("NODE_OPTIONS is reserved and cannot be set here.");
     await waitFor(() => expect((screen.getByTestId("env-advanced") as HTMLDetailsElement).open, screen.getByTestId("env-advanced").outerHTML.slice(0, 200)).toBe(true));
-    // Still editing: the row did not close as saved.
-    expect(c.container.querySelector('[data-testid="provider-edit"]')).toBeTruthy();
+    // Still editing: the dialog did not close as saved.
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.getByTestId("provider-edit")).toBeTruthy();
   });
 
   it("a 409 credential-type conflict renders the remove-first message in the Edit pane", async () => {
@@ -1069,7 +1073,92 @@ describe("provider settings on rows (add-provider-env-config)", () => {
     fireEvent.change(await screen.findByTestId("env-api-key"), { target: { value: "AI-new" } });
     await waitFor(() => expect(save().disabled).toBe(false));
     fireEvent.click(save());
-    await waitFor(() => expect(c.container.textContent).toMatch(/different type \(oauth\).*remove it first/));
-    expect(c.container.querySelector('[data-testid="provider-edit"]')).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole("dialog").textContent).toMatch(/different type \(oauth\).*remove it first/));
+    expect(screen.getByTestId("provider-edit")).toBeTruthy();
+  });
+});
+
+// ── Edit on every row; Sign in again outlives the dialog (add-provider-advanced-settings) ──
+
+describe("Edit on every row (F13)", () => {
+  it("subscription, environment, custom endpoint and copy rows each open the dialog; Refresh models only on the custom endpoint", async () => {
+    const script: FetchScript = {
+      statusGets: 0,
+      providersGets: 0,
+      statuses: [
+        { id: "anthropic", name: "Anthropic", flowType: "auth_code", authenticated: true, configured: true, source: "stored", expires: Date.now() + 3 * 86_400_000 },
+        { id: "groq", name: "Groq", flowType: "api_key", authenticated: true, configured: true, source: "environment", envVar: "GROQ_API_KEY" },
+        { id: "openai", name: "OpenAI", flowType: "api_key", authenticated: true, configured: true, source: "stored", maskedKey: "sk-…1" },
+      ],
+      providers: {
+        "local-vllm": { baseUrl: "http://x/v1", apiKey: "***", api: "openai-completions" },
+        "openai-eu": { copyOf: "openai", apiKey: "", baseUrl: "", api: "" },
+      },
+    };
+    const { c } = await renderSection(script);
+    await waitFor(() => expect(rows(c)).toHaveLength(5));
+    const row = (id: string) => c.container.querySelector(`[data-row-id="${id}"]`) as HTMLElement;
+
+    for (const id of ["anthropic", "groq", "local-vllm", "openai-eu"]) {
+      fireEvent.click(within(row(id)).getByText("Edit"));
+      await screen.findByRole("dialog");
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    }
+    expect(within(row("local-vllm")).queryByTestId("provider-refresh-models")).toBeTruthy();
+    expect(within(row("openai-eu")).queryByTestId("provider-refresh-models")).toBeNull();
+    expect(within(row("anthropic")).queryByTestId("provider-refresh-models")).toBeNull();
+    // The copy row reads `base · name` with Edit and Remove.
+    expect(row("openai-eu").textContent).toContain("OpenAI · eu");
+    expect(within(row("openai-eu")).getByText("Edit")).toBeTruthy();
+    expect(within(row("openai-eu")).getByText("Remove")).toBeTruthy();
+  });
+
+  it("a copy row shows the warning the catalogue reports", async () => {
+    const script: FetchScript = {
+      statusGets: 0,
+      providersGets: 0,
+      statuses: [{ id: "openai", name: "OpenAI", flowType: "api_key", authenticated: true, configured: true, source: "stored", maskedKey: "sk-…1" }],
+      providers: { "openai-eu": { copyOf: "openai", apiKey: "", warning: "needs_key" } },
+    };
+    const { c } = await renderSection(script);
+    await waitFor(() => expect(c.container.querySelector('[data-testid="provider-copy-warning"]')?.textContent).toMatch(/needs a key/i));
+  });
+});
+
+describe("Sign in again outlives the dialog (F14)", () => {
+  it("closing the dialog mid-flow does not end the flow; completion shows the new credential on the row", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const old = Date.now() + 2 * 86_400_000;
+    const script: FetchScript = {
+      statusGets: 0,
+      providersGets: 0,
+      statuses: [{ id: "anthropic", name: "Anthropic", flowType: "auth_code", authenticated: true, configured: true, source: "stored", expires: old }],
+    };
+    const base = stubFetch(script);
+    let flowPolls = 0;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: any) => {
+      if (url.endsWith("/api/provider-auth/start")) return { ok: true, status: 200, json: async () => ({ flowId: "f1", provider: "anthropic", status: "pending", authUrl: "https://example.test/o" }) } as any;
+      if (/\/api\/provider-auth\/flow\/f1$/.test(url) && !init?.method) {
+        flowPolls++;
+        if (flowPolls >= 1) script.statuses = [{ ...script.statuses![0], expires: Date.now() + 30 * 86_400_000 }];
+        return { ok: true, status: 200, json: async () => ({ flowId: "f1", provider: "anthropic", status: flowPolls >= 1 ? "complete" : "pending" }) } as any;
+      }
+      return base(url, init);
+    }));
+    const c = render(<ProviderAuthSection />);
+    const row = await waitFor(() => {
+      const r = c.container.querySelector('[data-row-id="anthropic"]') as HTMLElement | null;
+      expect(r).toBeTruthy();
+      return r as HTMLElement;
+    });
+    expect(row.textContent).toMatch(/expires in 1d|expires in 2d/);
+    fireEvent.click(within(row).getByText("Edit"));
+    fireEvent.click(await screen.findByTestId("sign-in-again"));
+    // Close the dialog before the flow completes.
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await vi.advanceTimersByTimeAsync(2100);
+    await waitFor(() => expect(c.container.querySelector('[data-row-id="anthropic"]')!.textContent).toMatch(/expires in (29|30)d/));
   });
 });

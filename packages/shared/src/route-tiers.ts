@@ -292,6 +292,9 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "GET", path: "/api/provider-auth/radius/mcp", tier: "operate" },
   { method: "GET", path: "/api/provider-auth/status", tier: "operate" },
   { method: "GET", path: "/api/providers", tier: "observe" },
+  // See change: add-provider-advanced-settings (masked block; operate: it reveals header/URL structure).
+  { method: "GET", path: "/api/provider-overrides/:provider", tier: "operate" },
+  { method: "GET", path: "/api/providers/:name", tier: "operate" },
   { method: "GET", path: "/api/push/register", tier: "operate" },
   { method: "GET", path: "/api/push/vapid-public-key", tier: "observe" },
   { method: "GET", path: "/api/quota", tier: "observe" },
@@ -617,6 +620,7 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "PUT", path: "/api/plugins/team/personas/:key", tier: "operate" },
   { method: "PUT", path: "/api/provider-auth/api-key", tier: "operate" },
   { method: "PUT", path: "/api/providers", tier: "operate" },
+  { method: "PUT", path: "/api/provider-overrides/:provider", tier: "operate" },
   { method: "PUT", path: "/api/system-one/config", tier: "operate" },
   { method: "PUT", path: "/api/services/:id/secrets/:name", tier: "operate" },
   { method: "PUT", path: "/api/tools/:name", tier: "operate" },

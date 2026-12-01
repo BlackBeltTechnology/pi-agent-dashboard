@@ -36,6 +36,19 @@ describe("provider models refresh route", () => {
   });
 });
 
+// See change: add-provider-advanced-settings (test-plan #E30).
+describe("provider-override routes", () => {
+  it("are tiered operate and denylisted from MCP", async () => {
+    const { hasRouteTier } = await import("@blackbelt-technology/pi-dashboard-shared/route-tiers.js");
+    const { isDenylisted } = await import("../tools.denylist.js");
+    for (const method of ["GET", "PUT"]) {
+      expect(hasRouteTier(method, "/api/provider-overrides/:provider")).toBe(true);
+      expect(routeTier(method, "/api/provider-overrides/:provider")).toBe("operate");
+    }
+    expect(isDenylisted("/api/provider-overrides/:provider")).toBe(true);
+  });
+});
+
 describe("E14 — annotation and tier invariants", () => {
   it("every observe tool is read-only", () => {
     for (const t of GENERATED_TOOLS.filter((t) => t.tier === "observe")) {

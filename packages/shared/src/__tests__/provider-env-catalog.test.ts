@@ -19,9 +19,11 @@ const method = (provider: string, id: string) => {
 const names = (fields: { name: string }[]) => fields.map((f) => f.name);
 
 describe("provider-env-catalog: shape", () => {
-  it("Vertex offers pi's three methods; api-key lists no project/location", () => {
+  it("Vertex offers pi's three methods; api-key lists no project/location variable (endpoint fields only)", () => {
     expect(PROVIDER_ENV_CATALOG["google-vertex"].methods.map((m) => m.id).sort()).toEqual(["adc", "api-key", "service-account"]);
-    expect(method("google-vertex", "api-key").fields).toEqual([]);
+    // Project/Region set the baseUrl, not an env variable (add-provider-advanced-settings D5).
+    expect(method("google-vertex", "api-key").fields.every((f) => f.endpoint === true)).toBe(true);
+    expect(method("google-vertex", "api-key").fields.map((f) => f.name)).toEqual(["vertexProject", "vertexRegion"]);
     expect(method("google-vertex", "api-key").envPassthrough).toBe(false);
     const adc = method("google-vertex", "adc");
     expect(adc.fields.find((f) => f.name === "GOOGLE_CLOUD_PROJECT")).toMatchObject({ required: true, source: "adc" });
