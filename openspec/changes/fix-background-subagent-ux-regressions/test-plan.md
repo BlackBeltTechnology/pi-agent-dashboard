@@ -18,9 +18,10 @@ No clarification gaps: every requirement in the two delta specs fills the Triple
 | E4 | agent-control-rendering: queued line is counted | EP (queued) | L1 | automated | text `bg-q1: queued (Run — task) queued #2` | blocking wait, `details {progress:["bg-q1"]}` | no row rendered (counted only) |
 | E5 | agent-control-rendering: unknown status word | EP (invalid enum) | L1 | automated | text `bg-n1: paused (Run — task) run 1` | blocking wait | row `data-state="running"` |
 | E6 | agent-control-rendering: ended wait without final details | state-transition (running → error, details stay partial) | L1 | automated | `details {progress:["bg-zz"]}`, text `Waiting…` | row status `error` | minimal row `data-state="stopped"` (not running) |
-| E14 | agent-control-rendering: rows reorder only on a state change | state-transition (frame vs state event) | L1 | automated | running R1 (`lastFrameAt` 10) and R2 (`lastFrameAt` 20), listed R1, R2 | re-render after R1's `lastFrameAt` becomes 30 | order stays `R1, R2` on both renders |
-| E15 | agent-control-rendering: a state change moves the row | state-transition | L1 | automated | running R1, R2 listed in that order; R2 asking | render | order `R2, R1` |
-| E16 | agent-control-rendering: group order (existing #E5 updated) | decision-table | L1 | automated | older finished, R1 (10), R2 (20), asking, finished in this result | render | order `Ask, Fresh, R1, R2, Older` (running in producer order, not newest frame) |
+| O1 | agent-control-rendering: rows reorder only on a state change | state-transition (frame vs state event) | L1 | automated | running R1 (`lastFrameAt` 10) and R2 (`lastFrameAt` 20), listed R1, R2 | re-render after R1's `lastFrameAt` becomes 30 | order stays `R1, R2` on both renders |
+| O2 | agent-control-rendering: a state change moves the row, and moves it back | state-transition | L1 | automated | running R1, R2 listed in that order | R2 asking → render; then R2 running with `lastFrameAt` newer than R1 → re-render | first `R2, R1`, then `R1, R2` (fails on today's newest-frame order) |
+| O3 | agent-control-rendering: group order (updates archived background-subagent-ux #E5) | decision-table | L1 | automated | older finished, R1 (10), R2 (20), asking, finished in this result | render | order `Ask, Fresh, R1, R2, Older` (running in producer order, not newest frame) |
+| O4 | agent-control-rendering: agent finishes during a blocking wait | state-transition | L1 | automated | running R1, R2 listed R1, R2 | R1 becomes completed in session state (no entries) → render; then result with `entries:[{id: R1, kind: "done"}]` → re-render | first `R2, R1`; then `R1, R2` |
 
 ### Frontend-quirk
 
@@ -37,15 +38,16 @@ No clarification gaps: every requirement in the two delta specs fills the Triple
 | X3 | subagent-liveness-reconcile: answer without A still queries once | fault (producer does not list) | L1 | automated | bus answers `[]` | created twice for A, advance timers | exactly 1 query |
 | X4 | subagent-liveness-reconcile: foreground spawn | EP (foreground) | L1 | automated | bus answers `[]` | `subagents:created {id:"F", details:{}}`, advance timers | 0 queries |
 | X5 | subagent-liveness-reconcile: quiet snapshot leaves unlisted rows untouched | state-transition (reuse) | L1 | automated | client rows A (created) and B (running); quiet snapshot listing only A as running with `id:"bg-1"` | reducer applies the snapshot | A gets `backgroundId:"bg-1"`; B stays running with no heal marker |
+| X6 | subagent-liveness-reconcile: bridge-ready retry does not swallow the spawn link | fault/ordering (retry-armed bridge) | L1 | automated | fake bus: bridge-ready `subagents:list` unanswered, then answers `[{id:"bg-1",agentId:"A",status:"running"}]` | emit bridge-ready, then background `subagents:created {id:"A"}`, then `advanceTimersByTime(0)` | one `kind:"init"` snapshot during the created emit, then exactly one `kind:"quiet"` snapshot listing `{agentId:"A",id:"bg-1"}` after the macrotask |
 
 ---
 
 ## Coverage summary
 
 - Requirements covered: 4/4 (agent-control-rendering "Only the agents the call names are shown" and "Rows are ordered and running rows are capped"; subagent-liveness-reconcile "A background spawn links its bg- id at once" and "A quiet live background agent triggers a reconcile" (cap wording, covered by the existing quiet-reconcile #X1–#X3 suite plus X2–X4 here))
-- Scenarios by class: edge 9 · perf 0 · frontend 1 · error 5
-- Scenarios by level: L1 14 · L2 0 · L3 1
-- Scenarios by disposition: automated 15 · manual-only 0
+- Scenarios by class: edge 10 · perf 0 · frontend 1 · error 6
+- Scenarios by level: L1 16 · L2 0 · L3 1
+- Scenarios by disposition: automated 17 · manual-only 0
 
 ## New infra needed
 
