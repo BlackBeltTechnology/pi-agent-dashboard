@@ -1,0 +1,3 @@
+# trusted-types-visual.spec.ts — index
+
+F1/F2: per-diagram pixel parity enforce vs off within off-vs-off variance (+ accent tint); AsciiDoc/KaTeX/mermaid + EML parity, 0 violations, EML frame `sandbox=""`. See change: harden-client-sinks.
