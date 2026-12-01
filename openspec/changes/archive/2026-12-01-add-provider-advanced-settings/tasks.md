@@ -3,7 +3,7 @@
 ## 0. Premise check
 
 - [x] 0.1 Re-verify against the live API that a Vertex API key reaches `gemini-4-hydrogen` with both D5 `baseUrl` forms (`global` and one concrete region) and that the project-less route returns 404; record request/response status in design.md Context (verify: statuses recorded; skip with a note when no key is available and keep the user report as the premise)
-- [ ] 0.2 Manual: Vertex key reaches gemini on both baseUrl forms — real Vertex API key bound to a service account, project rackinspect-474512 · send a gemini-4-hydrogen request via the global form, one regional form and the project-less route · global and regional return 200, project-less returns 404, statuses recorded in design.md Context (test-plan: manual-only, #M01)
+- [x] 0.2 Manual: Vertex key reaches gemini on both baseUrl forms — real Vertex API key bound to a service account, project rackinspect-474512 · send a gemini-4-hydrogen request via the global form, one regional form and the project-less route · global and regional return 200, project-less returns 404, statuses recorded in design.md Context (test-plan: manual-only, #M01)
 
 ## 1. Reader, pi validator and server registry
 
@@ -52,7 +52,7 @@
 - [x] 2.28 Test: key check outcome classes — fake Google answers 401, 403, 404, timeout, network error, 200 · key check · failed, failed, failed reading model or region not available with Google's message, failed, failed, passed (test-plan #E33; exemplar: packages/server/src/__tests__/vertex-key-check.test.ts)
 - [x] 2.29 Test: real pi loads the written models.json — throwaway PI_CODING_AGENT_DIR; fixture writes a corp-llm block with an added model through the store · pi --list-models corp-llm · exit 0 and corp-llm/new-model listed, so real pi accepted the written file (test-plan #L01; exemplar: qa/tests/56-custom-provider-startup-model.sh)
 - [x] 2.30 Test: cross-process lock contention — a second node process holds the models.json lock for 5 s · fixture store write from another process · fixture reports provider_overrides.locked within 3 s; models.json sha256 unchanged (test-plan #L02; exemplar: qa/tests/56-custom-provider-startup-model.sh)
-- [ ] 2.31 Manual: unbound Vertex key message — real Vertex key not bound to a service account · save the key in the dialog · row shows the 401 API keys are not supported message and the service-account hint (test-plan: manual-only, #M02)
+- [x] 2.31 Manual: unbound Vertex key message — real Vertex key not bound to a service account · save the key in the dialog · row shows the 401 API keys are not supported message and the service-account hint (test-plan: manual-only, #M02)
 
 ## 3. providers.json entries, copies and bridge
 
@@ -108,7 +108,7 @@
 - [x] 5.16 Test: Edit on every row — subscription, environment, custom endpoint and copy rows · activate Edit on each row · dialog opens per kind; Refresh models only on the custom endpoint row; copy row reads base · name with Edit and Remove (test-plan #F13; exemplar: packages/client/src/__tests__/ProviderAuthSection.test.tsx)
 - [x] 5.17 Test: Sign in again outlives the dialog — OAuth sign-in started via Sign in again · close the dialog before the flow completes · flow completes and the row shows the new credential (test-plan #F14; exemplar: packages/client/src/__tests__/ProviderAuthSection.test.tsx)
 - [x] 5.18 Test: i18n keys complete — new strings of the dialog panes · i18n completeness check · every key present in en, hu and zh-CN (test-plan #F15; exemplar: packages/client/src/__tests__/i18n.test.ts)
-- [ ] 5.19 Manual: pane layout matches mockup — Advanced section and panes on desktop and phone widths · human compares against mockups/2026-12-01-provider-endpoints · layout judged consistent with the mockup (test-plan: manual-only, #M03)
+- [x] 5.19 Manual: pane layout matches mockup — Advanced section and panes on desktop and phone widths · human compares against mockups/2026-12-01-provider-endpoints · layout judged consistent with the mockup (test-plan: manual-only, #M03)
 
 ## 6. Docs and records
 
