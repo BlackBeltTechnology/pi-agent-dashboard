@@ -52,6 +52,7 @@ import type { EventLoopSpikeMetrics } from "../metrics/eventloop-spike-metrics.j
 import type { HydrationMetrics } from "../metrics/hydration-metrics.js";
 import { getModelProxyStatus } from "../model-proxy/registry-singleton.js";
 import { type DroppedFrameStats, EMPTY_DROPPED_FRAME_STATS, EMPTY_SOCKET_BUFFER_OCCUPANCY, type SocketBufferOccupancy } from "../pairing/browser-gateway.js";
+import { exitBarrier, settleThenExit } from "../lifecycle/credential-exit-barrier.js";
 import { recordExitIntent } from "../persistence/boot-state.js";
 import { EMPTY_STORE_RETENTION, EMPTY_TRIM_STATS, type StoreRetention, type TrimStats } from "../persistence/memory-event-store.js";
 import type { MetaPersistence } from "../persistence/meta-persistence.js";
@@ -1585,7 +1586,13 @@ export function registerSystemRoutes(
       // Tear down the zrok tunnel (and sweep orphans on our port) so restarts
       // don't leak reservations that leave stale URLs backed by nothing.
       try { await deleteTunnel(config.port); } catch { /* best-effort */ }
-      setTimeout(() => process.exit(0), 100);
+      // Point of no return: refuse new credential work, then exit only after
+      // in-flight writes (a rotated single-use refresh token) settle. The reply
+      // goes out first, so the caller's fetch timeout is not spent on the wait.
+      // See change: settle-server-credential-writes-on-exit.
+      exitBarrier.closeGate();
+      exitBarrier.commitExit(0);
+      setTimeout(() => void settleThenExit(0), 100);
       return { ok: true };
     },
   );
@@ -1657,7 +1664,12 @@ export function registerSystemRoutes(
       // runtime identity and its watchdog). `cli start` would come back Standalone.
       // See change: electron-runtime-overlay-updates.
       if (restartsViaElectron(process.env)) {
-        setTimeout(() => process.exit(ELECTRON_RESTART_EXIT_CODE), 200);
+        // Latch the code now: the orchestrator's SIGTERM may land inside the
+        // settle window and must not turn this restart into a plain exit 0.
+        // See change: settle-server-credential-writes-on-exit.
+        exitBarrier.closeGate();
+        exitBarrier.commitExit(ELECTRON_RESTART_EXIT_CODE);
+        setTimeout(() => void settleThenExit(ELECTRON_RESTART_EXIT_CODE), 200);
         return { ok: true };
       }
 
@@ -1684,6 +1696,11 @@ export function registerSystemRoutes(
       // polls the port via net, spawns the new server, polls /api/health
       // via http. No dependency on sh/lsof/curl — works on Windows too.
       // See change: fix-windows-server-parity.
+      // Point of no return (every refusal above left the gate open): refuse
+      // new credential work before the orchestrator can SIGTERM us.
+      // See change: settle-server-credential-writes-on-exit.
+      exitBarrier.closeGate();
+      exitBarrier.commitExit(0);
       spawnRestart({
         cliPath,
         loader,
@@ -1698,7 +1715,7 @@ export function registerSystemRoutes(
         dev: useDev,
       });
 
-      setTimeout(() => process.exit(0), 200);
+      setTimeout(() => void settleThenExit(0), 200);
       return { ok: true };
     },
   );

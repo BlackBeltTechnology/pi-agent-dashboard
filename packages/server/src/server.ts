@@ -236,6 +236,7 @@ import { createIndexHtmlSender } from "./lib/index-html.js";
 import { listKnownFolderCwds, type RouteAdmissionDeps } from "./lib/route-admission.js";
 import { bootParentPid, isBootParentProvablyDead } from "./lifecycle/boot-parent-liveness.js";
 import { runBoundedStartup } from "./lifecycle/bounded-startup.js";
+import { exitBarrier } from "./lifecycle/credential-exit-barrier.js";
 import { startEphemeralParentWatch } from "./lifecycle/ephemeral-parent-watch.js";
 import { ensureInstanceId } from "./lifecycle/instance-id.js";
 import {
@@ -684,6 +685,10 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   // the server listens (so no operator write can race it). Never re-derived
   // from the list afterwards. See change: retire-trusted-networks-bypass (D2).
   decideBootTrustMode();
+  // The exit barrier is a module singleton: a new server must never inherit a
+  // gate closed by a previous create/stop cycle in this process (tests, embeds).
+  // Cycles are strictly sequential. See change: settle-server-credential-writes-on-exit.
+  exitBarrier.reopen();
   // One-shot rotation of the local token + auth secret that a bare-loopback caller
   // may already have read through the `~/.pi` anchor. Must precede every read of
   // either value (the token below, `config.authConfig.secret`). Failure is closed:
@@ -5760,6 +5765,10 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: legacy server wiring, grandfathered; decompose in a dedicated refactor, not piecemeal
     async stop(opts: { exitIntent?: ExitIntent } = {}) {
       serverStopping = true;
+      // Committal: refuse new credential work (an OAuth refresh spends a
+      // single-use token) while teardown runs; waited for below.
+      // See change: settle-server-credential-writes-on-exit.
+      exitBarrier.closeGate();
       // A clean stop must also disarm the ephemeral watch so a
       // create/stop cycle in one process leaves no ticking timer.
       ephemeralParentWatch.stop();
@@ -5874,6 +5883,9 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
       for (const t of terminalManager.list()) {
         try { terminalManager.kill(t.id); } catch {}
       }
+      // Wait (bounded, never throws) for in-flight credential writes before the
+      // flows and listeners go away. Adds no delay when nothing is pending.
+      await exitBarrier.settle();
       // Abort every in-flight provider OAuth flow (releases callback ports,
       // stops device-code polls).
       try { const { abortAllFlows } = await import("./auth/provider-auth-adapter.js"); abortAllFlows(); } catch {}

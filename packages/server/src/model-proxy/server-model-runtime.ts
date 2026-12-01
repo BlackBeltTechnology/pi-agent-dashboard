@@ -58,6 +58,12 @@ export interface ServerModelRuntime {
    * Feeds the api-key fallback catalogue. See change: fix-provider-catalogue-first-run.
    */
   checkAuth(providerId: string): Promise<{ source?: string; type: "api_key" | "oauth" } | undefined>;
+  /**
+   * pi >= 1.6: resolves when every credential modification started so far is
+   * written or failed (a SNAPSHOT). Optional: older pi lacks it.
+   * See change: settle-server-credential-writes-on-exit.
+   */
+  settleCredentialWrites?(): Promise<void>;
 }
 
 export interface CreateRuntimeOptions {
@@ -131,6 +137,15 @@ async function createRuntime(): Promise<ServerModelRuntimeHandle> {
 /** The server's single runtime. Created on first call; a rejection is memoized. */
 export function getServerModelRuntime(): Promise<ServerModelRuntimeHandle> {
   pending ??= createRuntime();
+  return pending;
+}
+
+/**
+ * The memoized runtime promise if one was ever requested, else `null`. Never
+ * creates a runtime (the exit barrier must not start one just to settle it).
+ * See change: settle-server-credential-writes-on-exit.
+ */
+export function peekServerModelRuntime(): Promise<ServerModelRuntimeHandle> | null {
   return pending;
 }
 
