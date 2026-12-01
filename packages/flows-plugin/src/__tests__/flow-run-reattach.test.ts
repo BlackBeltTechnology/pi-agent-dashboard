@@ -208,6 +208,12 @@ describe("A live run reattaches from a snapshot", () => {
     expect(s!.flowState).toEqual(before);
   });
 
+  it("a malformed last snapshot leaves the newest valid one as the seed", () => {
+    const s = reduceFlowsSessionState([snapshot("R", 10, live()), complete("f", "R", "success"), snapshot("R", 10, null)]);
+    expect(s.flowState?.runId).toBe("R");
+    expect(s.flowState?.status).toBe("success");
+  });
+
   it("an earlier, superseded snapshot still counts as the run's first sight (tie-break)", () => {
     const r = fold([started("r", "R", 500)]);
     const s = reduceFlowsSessionState([snapshot("R", 500, r), started("s", "S", 500), snapshot("R", 500, r)]);

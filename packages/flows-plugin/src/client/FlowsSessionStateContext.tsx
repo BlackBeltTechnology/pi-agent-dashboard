@@ -132,13 +132,18 @@ export function reduceFlowsSessionState(
   // See change: persist-flow-run-close (D2).
   const closedRunIds = new Set<string>();
 
-  // Only the last snapshot per run is deserialized.
-  const lastSnapshotAt = new Map<string, number>();
-  events.forEach((e, i) => {
-    if (e.eventType !== FLOW_RUN_SNAPSHOT_EVENT) return;
+  // Per run, the newest snapshot that deserializes seeds its state (found
+  // backwards, so a valid last snapshot is decoded once; a malformed one is
+  // skipped, leaving the previous valid one as the seed).
+  const seedAt = new Map<string, { index: number; state: FlowState }>();
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i];
+    if (e.eventType !== FLOW_RUN_SNAPSHOT_EVENT) continue;
     const id = runIdOf(e.data ?? {});
-    if (id) lastSnapshotAt.set(id, i);
-  });
+    if (!id || seedAt.has(id)) continue;
+    const state = deserializeFlowState((e.data ?? {}).state);
+    if (state) seedAt.set(id, { index: i, state });
+  }
 
   const noteStart = (ts: number) => {
     if (lastFlowStartedAt === undefined || ts > lastFlowStartedAt) lastFlowStartedAt = ts;
@@ -206,10 +211,9 @@ export function reduceFlowsSessionState(
       // First sight counts for the rank tie-break even when this snapshot is
       // not the one that seeds the state.
       seen(runId);
-      if (lastSnapshotAt.get(runId) !== i) continue;
-      const seeded = deserializeFlowState(data.state);
-      if (!seeded) continue;
-      runs.set(runId, seeded);
+      const seed = seedAt.get(runId);
+      if (seed?.index !== i) continue;
+      runs.set(runId, seed.state);
       const ts = toEventTime(data.startedAt);
       startedAt.set(runId, ts);
       noteStart(ts);
