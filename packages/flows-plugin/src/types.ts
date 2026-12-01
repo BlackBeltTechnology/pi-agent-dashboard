@@ -94,6 +94,44 @@ export interface FlowDecisionInfo {
   notTaken: string[];
 }
 
+/** How a parent-mailbox question closed (pi-flows `flow:answer.via`). */
+export type FlowQuestionVia = "reply" | "timeout" | "cancel";
+
+/** The question's own context block (pi-flows `flow:question.context`). */
+export interface FlowQuestionContext {
+  values?: Record<string, unknown>;
+  changes?: Array<{ path?: string; added?: number; removed?: number; [k: string]: unknown }>;
+  upstream?: Record<string, unknown> | unknown[];
+  payload?: unknown;
+  text?: string;
+}
+
+/** One question a flow step asked its parent session (pi-flows 0.11+ parent
+ *  mailbox). Folded from `flow_question` / `flow_answer`; holds no receive time,
+ *  so live and replayed runs fold identically. See change: adopt-flow-parent-mailbox (D1). */
+export interface FlowQuestionState {
+  id: string;
+  runId?: string;
+  stepId?: string;
+  agent?: string;
+  /** Fan-out item that asked (`item.index` maps onto the item card). */
+  item?: { index: number; count?: number };
+  kind?: string;
+  question: string;
+  options?: string[];
+  multiSelect?: boolean;
+  allowCustom?: boolean;
+  canDecide?: boolean;
+  /** Effective timeout in seconds (pi-flows 0.14+; `0` disables). */
+  timeoutS?: number;
+  /** Expiry as epoch ms on the pi host (pi-flows 0.14+). */
+  expiresAt?: number;
+  default?: string | string[];
+  context?: FlowQuestionContext;
+  /** Set once by the first `flow_answer` (or `cancel` at run end). */
+  closed?: { via: FlowQuestionVia; answer?: string | string[]; notes?: string; decide?: boolean };
+}
+
 /** Overall flow execution status. `interrupted` = orphaned run reconciled on resume
  *  (pi-flows clear-orphaned synthesized terminal). */
 export type FlowStatus = "running" | "success" | "error" | "aborted" | "interrupted";
@@ -103,7 +141,9 @@ export interface FlowState {
   flowName: string;
   task: string;
   status: FlowStatus;
-  autonomousMode: boolean;
+  /** Parent-mailbox questions keyed by `question_id` (empty at run start).
+   *  See change: adopt-flow-parent-mailbox (D1). */
+  questions?: Record<string, FlowQuestionState>;
   /** Path to the flow YAML file (for YAML viewer) */
   flowSource?: string;
   /** pi-flows run id from `flow_started` (dismiss names the run by it).

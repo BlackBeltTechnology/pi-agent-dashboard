@@ -236,6 +236,16 @@
       "file": "packages/shared/src/recommended-extensions.ts",
       "literal": "flow_results",
       "reason": "Recommended-extension catalog data (tool names pi-flows registers)."
+    },
+    {
+      "file": "packages/shared/src/recommended-extensions.ts",
+      "literal": "flow_run",
+      "reason": "Recommended-extension catalog data (tool names pi-flows registers)."
+    },
+    {
+      "file": "packages/shared/src/recommended-extensions.ts",
+      "literal": "flow_control",
+      "reason": "Recommended-extension catalog data (tool names pi-flows registers)."
     }
   ]
 }

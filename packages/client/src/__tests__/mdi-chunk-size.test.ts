@@ -182,7 +182,14 @@ const MDI_MARKER = "mdiZodiacAquarius";
 // `plugin_event_carry` handler and generic settle heal, and the plugin catalog gained 2 keys; the deleted
 // resync loop and core subagent code did not fully offset it. 645,479 B locally, 359 B over the old cap;
 // owner-approved raise: 640 KiB (655,360 B, ~9.6 KB headroom). Not a general raise.
-const INDEX_GZ_CAP_BYTES = 640 * 1024;
+//
+// adopt-flow-parent-mailbox (2026-12-01): 640 -> 643 KiB. Unavoidably eager: the reducer's parent-mailbox
+// question folding, the `flow-questions` helpers (countdown + whole-run waiting state for the FLOWS badge and
+// the session-card bar), the Ask session store + button (`AskSession.tsx`, split from the lazy Question block
+// so the card bar does not pull it in) and the flows i18n keys. develop sat at 652,734 B (2.6 KB headroom
+// after #1235/#1236); this change -> 656,830 B locally (CI matched local), 1,470 B over. Owner-approved raise:
+// 643 KiB (658,432 B, ~1.6 KB headroom). Smallest KiB step with CI headroom; not a general raise.
+const INDEX_GZ_CAP_BYTES = 643 * 1024;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(here, "../../dist");

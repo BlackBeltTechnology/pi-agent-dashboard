@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Bridge extension capture + forwarding of pi-flows events. Listens to `flow:*` on `pi.events`, forwards them as `event_forward` messages with flow-specific `eventType` values (carrying nodeKind + failure outcome), sends autonomous-mode state, routes `/flows:delete` through the command path, uses `flow:list-flows` for command detection, and emits inbound `flow:set-edit-mode`. Forwarding loops removed; event rename maps exported for intercept.
+Bridge extension capture + forwarding of pi-flows events. Listens to `flow:*` on `pi.events`, forwards them as `event_forward` messages with flow-specific `eventType` values (carrying nodeKind + failure outcome), forwards parent-mailbox questions (`flow:question`, `flow:answer`, `flow:ask-session-result`), routes `/flows:delete` through the command path, uses `flow:list-flows` for command detection, and emits inbound `flow:set-edit-mode`. Forwarding loops removed; event rename maps exported for intercept.
 
 ## Requirements
 
@@ -53,14 +53,18 @@ The flows plugin server SHALL accept a dashboard-originated `flow.set-edit-mode`
 - **THEN** the flows plugin server SHALL NOT emit `flow:set-edit-mode`
 
 ### Requirement: Flows plugin bridge declares the flow run channels
-The flows plugin bridge SHALL emit `dashboard:register-event-forward` with `pluginId: "flows"` on activation and on every `dashboard:bridge-ready`, declaring the 15 existing flow run channels plus `flow:decision` → `flow_decision`, each with the delivery and key of its channel. Core SHALL NOT map or subscribe any `flow:*` channel itself.
+The flows plugin bridge SHALL emit `dashboard:register-event-forward` with `pluginId: "flows"` on activation and on every `dashboard:bridge-ready`, declaring the flow run channels below, each with the delivery and key of its channel. Core SHALL NOT map or subscribe any `flow:*` channel itself.
 
 #### Scenario: All flow run channels declared
 - **WHEN** the flows plugin bridge activates
-- **THEN** its declaration SHALL map these channels with `delivery: "stream"` and `key: "stepId"`: `flow:agent-started` → `flow_agent_started`, `flow:agent-complete` → `flow_agent_complete`, `flow:agent-error` → `flow_agent_error`, `flow:subagent-tool-call` → `flow_tool_call`, `flow:subagent-tool-result` → `flow_tool_result`, `flow:assistant-text` → `flow_assistant_text`, `flow:thinking-text` → `flow_thinking_text`, `flow:loop-iteration` → `flow_loop_iteration`, `flow:decision` → `flow_decision`
+- **THEN** its declaration SHALL map these channels with `delivery: "stream"` and `key: "stepId"`: `flow:agent-started` → `flow_agent_started`, `flow:agent-complete` → `flow_agent_complete`, `flow:agent-error` → `flow_agent_error`, `flow:subagent-tool-call` → `flow_tool_call`, `flow:subagent-tool-result` → `flow_tool_result`, `flow:assistant-text` → `flow_assistant_text`, `flow:thinking-text` → `flow_thinking_text`, `flow:loop-iteration` → `flow_loop_iteration`, `flow:decision` → `flow_decision`, `flow:question` → `flow_question`, `flow:answer` → `flow_answer`
 - **AND** these with `delivery: "stream"` and `key: "flowName"`: `flow:flow-started` → `flow_started`, `flow:complete` → `flow_complete`
 - **AND** this with `delivery: "stream"` and `key: "agentName"`: `flow:auto-decision` → `flow_auto_decision`
-- **AND** these with `delivery: "live"` and no key: `flow:summary-started` → `flow_summary_started`, `flow:summary-ready` → `flow_summary_ready`, `flow:summary-dismissed` → `flow_summary_dismissed`, `flow:autonomous-mode-changed` → `flow_autonomous_changed`
+- **AND** these with `delivery: "live"` and no key: `flow:summary-started` → `flow_summary_started`, `flow:summary-ready` → `flow_summary_ready`, `flow:summary-dismissed` → `flow_summary_dismissed`, `flow:ask-session-result` → `flow_ask_session_result`
+
+#### Scenario: Autonomous channel no longer declared
+- **WHEN** the flows plugin bridge activates
+- **THEN** its declaration SHALL NOT contain `flow:autonomous-mode-changed`
 
 #### Scenario: Decision event reaches the dashboard
 - **WHEN** pi-flows emits `flow:decision` while the session is ready and connected
@@ -85,6 +89,16 @@ The flows plugin bridge SHALL emit `dashboard:register-event-forward` with `plug
 - **WHEN** pi-flows emits `flow:decision` for `stepId: "triage"`
 - **THEN** the event SHALL be retained under key `triage`
 - **AND** after reconnect the bridge SHALL forward one `event_forward` with `eventType: "flow_decision"` and the emitted data
+
+#### Scenario: Question and its answer during a reconnect are retained
+- **GIVEN** the bridge connection is down
+- **WHEN** pi-flows emits `flow:agent-started`, `flow:question`, `flow:answer` and `flow:agent-complete` for `stepId: "implement"`
+- **THEN** after reconnect all four SHALL be forwarded in emission order
+
+#### Scenario: Ask-session result is live only
+- **GIVEN** the session is not ready
+- **WHEN** pi-flows emits `flow:ask-session-result`
+- **THEN** the bridge SHALL NOT forward or retain it
 
 #### Scenario: Keyless summary channel is not retained
 - **GIVEN** the session is not ready

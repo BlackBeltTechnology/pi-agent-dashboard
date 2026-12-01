@@ -14,11 +14,13 @@ max_concurrent: 2
 steps:
   - id: alpha
     type: agent
+    ask: false
     agent: e2e-alpha
     task: "[[faux:flow-agent-branch]] synthetic e2e step alpha"
 
   - id: beta
     type: agent
+    ask: false
     agent: e2e-beta
     blockedBy: [alpha]
     task: "[[faux:flow-agent-branch]] synthetic e2e step beta"

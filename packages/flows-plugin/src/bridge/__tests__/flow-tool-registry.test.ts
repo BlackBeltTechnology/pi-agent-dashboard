@@ -366,7 +366,7 @@ describe("activate with a broken registry (X4)", () => {
     vi.resetModules();
   });
 
-  it("X4: activate does not throw, slot stays unset, adapter still registered", async () => {
+  it("X4: activate does not throw, slot stays unset, the rest of activation still runs", async () => {
     vi.resetModules();
     vi.doMock("@blackbelt-technology/pi-dashboard-shared/tool-registry/index.js", async (orig) => ({
       ...(await orig<object>()),
@@ -378,6 +378,9 @@ describe("activate with a broken registry (X4)", () => {
     const pi = fakePi();
     expect(() => mod.default(pi)).not.toThrow();
     expect(slot()).toBeUndefined();
-    expect(pi.emitted).toContain("prompt:register-adapter");
+    // The run-channel declaration is emitted after the registry publish: activation
+    // continued past the broken registry. (The flow-question adapter is gone —
+    // see change: adopt-flow-parent-mailbox.)
+    expect(pi.emitted).toContain("dashboard:register-event-forward");
   });
 });

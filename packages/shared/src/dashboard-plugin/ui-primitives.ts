@@ -106,6 +106,9 @@ export interface UiAgentCardProps {
   stats?: ReactNode;
   onClick?: () => void;
   selected?: boolean;
+  /** Border accent replacing the status accent (`question`: an open flow
+   *  question). Selection still wins. See change: adopt-flow-parent-mailbox. */
+  accent?: "question";
   children?: ReactNode;
 }
 

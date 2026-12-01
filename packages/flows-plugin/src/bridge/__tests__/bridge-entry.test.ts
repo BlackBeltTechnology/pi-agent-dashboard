@@ -42,7 +42,7 @@ const runDecls = (pi: ReturnType<typeof fakePi>) =>
   );
 
 describe("flows-plugin bridge: run channel declaration (E4)", () => {
-  it("declares the 16 run channels on activate and on bridge-ready, deep-equal", () => {
+  it("declares the 18 run channels on activate and on bridge-ready, deep-equal", () => {
     const pi = fakePi();
     activate(pi);
     pi.events.emit(BRIDGE_READY_CHANNEL, {});
@@ -52,7 +52,7 @@ describe("flows-plugin bridge: run channel declaration (E4)", () => {
     const decl = decls[0].data as typeof FLOW_RUN_DECLARATION;
     expect(decl.pluginId).toBe("flows");
     const ch = decl.channels;
-    expect(Object.keys(ch)).toHaveLength(16);
+    expect(Object.keys(ch)).toHaveLength(18);
     const stepKeyed = [
       ["flow:agent-started", "flow_agent_started"],
       ["flow:agent-complete", "flow_agent_complete"],
@@ -63,6 +63,8 @@ describe("flows-plugin bridge: run channel declaration (E4)", () => {
       ["flow:thinking-text", "flow_thinking_text"],
       ["flow:loop-iteration", "flow_loop_iteration"],
       ["flow:decision", "flow_decision"],
+      ["flow:question", "flow_question"],
+      ["flow:answer", "flow_answer"],
     ];
     for (const [c, as] of stepKeyed) expect(ch[c], c).toEqual({ as, delivery: "stream", key: "stepId" });
     expect(ch["flow:flow-started"]).toEqual({ as: "flow_started", delivery: "stream", key: "flowName" });
@@ -71,7 +73,9 @@ describe("flows-plugin bridge: run channel declaration (E4)", () => {
     expect(ch["flow:summary-started"]).toEqual({ as: "flow_summary_started", delivery: "live" });
     expect(ch["flow:summary-ready"]).toEqual({ as: "flow_summary_ready", delivery: "live" });
     expect(ch["flow:summary-dismissed"]).toEqual({ as: "flow_summary_dismissed", delivery: "live" });
-    expect(ch["flow:autonomous-mode-changed"]).toEqual({ as: "flow_autonomous_changed", delivery: "live" });
+    expect(ch["flow:ask-session-result"]).toEqual({ as: "flow_ask_session_result", delivery: "live" });
+    // AUTO is gone (pi-flows 0.12). See change: adopt-flow-parent-mailbox (E22).
+    expect(ch["flow:autonomous-mode-changed"]).toBeUndefined();
     expect(Object.keys(ch).length).toBeLessThanOrEqual(32);
   });
 
@@ -79,6 +83,19 @@ describe("flows-plugin bridge: run channel declaration (E4)", () => {
     const pkg = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "../../../package.json"), "utf8"));
     expect(FLOW_RUN_DECLARATION.replayEntryTypes).toEqual(pkg["pi-dashboard-plugin"].replayEntryTypes);
     expect([...FLOW_REPLAY_ENTRY_TYPES]).toEqual(["flow-event", "flow-run-close"]);
+  });
+});
+
+describe("flows-plugin bridge: no PromptBus adapter (X4)", () => {
+  it("activates without registering a prompt adapter; the manifest still declares the bridge", () => {
+    const pi = fakePi();
+    activate(pi);
+    expect(pi.emitted.some((e) => e.channel === "prompt:register-adapter")).toBe(false);
+    const pkgDir = path.resolve(import.meta.dirname, "../../..");
+    const pkg = JSON.parse(fs.readFileSync(path.join(pkgDir, "package.json"), "utf8"));
+    const bridge = pkg["pi-dashboard-plugin"].bridge as string;
+    expect(typeof bridge === "string" && bridge.length > 0).toBe(true);
+    expect(fs.existsSync(path.resolve(pkgDir, bridge))).toBe(true);
   });
 });
 

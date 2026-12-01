@@ -114,7 +114,6 @@ const started = (flowName: string, ts: number, extra: Record<string, unknown> = 
   ev("flow_started", ts, {
     flowName,
     task: "",
-    autonomousMode: true,
     source: `/p/${flowName}/flow.yaml`,
     steps: [
       { id: "alpha", stepType: "agent", agent: "e2e-alpha", blockedBy: [] },
@@ -301,7 +300,7 @@ describe("re-attaching starts fresh (F4)", () => {
 
 // ── 5.7 F5 header controls ─────────────────────────────────────────
 describe("not-started header controls (F5)", () => {
-  it("Run/Close/AUTO, no Abort, no summary, no tabs", async () => {
+  it("Run/Close, no AUTO, no Abort, no summary, no tabs", async () => {
     const sid = nextSid();
     publishSessionEvents(sid, [started("B", 10), completed("B", 20)]);
     attach(sid, "A", { baselineStartedAt: 10 });
@@ -309,7 +308,8 @@ describe("not-started header controls (F5)", () => {
     await screen.findByTestId("flow-dashboard");
     expect(screen.getByTestId("flow-idle-run")).toBeTruthy();
     expect(screen.getByTestId("flow-idle-close")).toBeTruthy();
-    expect(screen.getByText("AUTO")).toBeTruthy();
+    expect(screen.queryByText("AUTO")).toBeNull();
+    expect(document.querySelector("button[aria-pressed]")).toBeNull();
     expect(screen.queryByTitle("Abort flow")).toBeNull();
     expect(screen.getAllByText(/not started/).length).toBeGreaterThan(0);
     expect(screen.queryByTestId("flow-summary-scrollbox")).toBeNull();
@@ -333,50 +333,23 @@ describe("not-started mobile collapsed bar (F6)", () => {
   });
 });
 
-// ── 5.9 F7 AUTO ────────────────────────────────────────────────────
-describe("autonomous toggle before the run (F7)", () => {
-  const autoOn = () => screen.getByText("AUTO").className.includes("green");
-
-  it("last known off → toggle sends the flow.toggle-autonomous plugin_action and follows the event", async () => {
+// ── AUTO and the PromptBus flow-question path are gone (pi-flows 0.12 / 0.11).
+// See change: adopt-flow-parent-mailbox (D8; test-plan X7).
+describe("no AUTO toggle and no PromptBus flow question on the idle panel", () => {
+  it("renders no aria-pressed toggle and no flow-question card for a pending flow prompt", async () => {
     const sid = nextSid();
-    publishSessionEvent(sid, ev("flow_autonomous_changed", 5, { enabled: false }));
-    attach(sid, "A");
-    const { send } = renderClaim(sid);
-    await screen.findByTestId("flow-dashboard");
-    expect(autoOn()).toBe(false);
-    fireEvent.click(screen.getByText("AUTO"));
-    expect(send).toHaveBeenCalledWith({ type: "plugin_action", pluginId: "flows", sessionId: sid, action: "flow.toggle-autonomous" });
-    act(() => publishSessionEvent(sid, ev("flow_autonomous_changed", 6, { enabled: true })));
-    expect(autoOn()).toBe(true);
-  });
-
-  it("never observed → engine default on", async () => {
-    const sid = nextSid();
-    attach(sid, "A");
-    renderClaim(sid);
-    await screen.findByTestId("flow-dashboard");
-    expect(autoOn()).toBe(true);
-  });
-});
-
-// ── 5.10 F8 questions ──────────────────────────────────────────────
-describe("idle panel questions (F8)", () => {
-  it("hides earlier-run answered/cancelled, keeps a pending one answerable", async () => {
-    const sid = nextSid();
-    const q = (requestId: string, status: InteractiveUiRequestSnapshot["status"]): InteractiveUiRequestSnapshot => ({
-      requestId,
+    const q: InteractiveUiRequestSnapshot = {
+      requestId: "r3",
       method: "custom",
-      status,
-      result: status === "resolved" ? "yes" : undefined,
-      params: { _promptBusComponent: { type: "flow-question", props: { flowId: "A", stepId: "alpha", question: `q-${requestId}`, type: "confirm" } } },
-    });
+      status: "pending",
+      params: { _promptBusComponent: { type: "flow" + "-question", props: { flowId: "A", stepId: "alpha", question: "q-r3", type: "confirm" } } },
+    };
     attach(sid, "A");
-    const { send } = renderClaim(sid, { requests: [q("r1", "resolved"), q("r2", "cancelled"), q("r3", "pending")] });
+    renderClaim(sid, { requests: [q] });
     await screen.findByTestId("flow-dashboard");
-    expect(screen.queryAllByTestId("flow-question-transcript-pill")).toHaveLength(0);
-    expect(screen.getAllByTestId("flow-question-card")).toHaveLength(1);
-    fireEvent.click(screen.getByText("Yes"));
-    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: "prompt_response", promptId: "r3", answer: "yes" }));
+    expect(document.querySelector("button[aria-pressed]")).toBeNull();
+    expect(screen.queryByText("AUTO")).toBeNull();
+    expect(screen.queryByText("q-r3")).toBeNull();
   });
 });
 
@@ -976,11 +949,9 @@ describe("completed flow renders FlowDashboard in summary mode (unify-flow-rende
     publishSessionEvents(sid, [started("A", 10)]);
     renderClaim(sid);
     expect(root()?.getAttribute("data-flow-mode")).toBe("live");
-    expect(screen.getByText("AUTO")).toBeTruthy();
     expect(screen.getByTitle("Abort flow")).toBeTruthy();
     act(() => publishSessionEvent(sid, completed("A", 20)));
     expect(root()?.getAttribute("data-flow-mode")).toBe("summary");
-    expect(screen.queryByText("AUTO")).toBeNull();
     expect(screen.queryByTitle("Abort flow")).toBeNull();
     expect(screen.queryByText("FOLLOW")).toBeNull();
     expect(screen.getByRole("button", { name: /Dismiss/ })).toBeTruthy();
@@ -1044,27 +1015,20 @@ describe("completed flow renders FlowDashboard in summary mode (unify-flow-rende
     expect(screen.queryByTestId("flow-summary-scrollbox")).toBeNull();
   });
 
-  it("F7: a question pending at completion stays visible and answerable while collapsed; answered not listed", () => {
+  it("F7: a question open at completion closes as cancelled; no node asks, the card history lists it", () => {
     const sid = nextSid();
-    const q = (requestId: string, status: InteractiveUiRequestSnapshot["status"]): InteractiveUiRequestSnapshot => ({
-      requestId,
-      method: "custom",
-      status,
-      result: status === "resolved" ? "yes" : undefined,
-      params: { _promptBusComponent: { type: "flow-question", props: { flowId: "A", stepId: "alpha", question: `q-${requestId}`, type: "confirm" } } },
-    });
-    localStorage.setItem(flowCollapseKey("summary", sid), "true");
-    publishSessionEvents(sid, [started("A", 10)]);
-    const { send } = renderClaim(sid, { collapsed: true, requests: [q("r1", "resolved"), q("r2", "pending")] });
+    publishSessionEvents(sid, [
+      started("A", 10),
+      ev("flow_agent_started", 11, { agentName: "e2e-alpha", stepId: "alpha" }),
+      ev("flow_question", 12, { question_id: "q1", stepId: "alpha", question: "Ship it?", options: ["yes", "no"] }),
+    ]);
+    renderClaim(sid);
     act(() => publishSessionEvent(sid, completed("A", 20)));
     expect(root()?.getAttribute("data-flow-mode")).toBe("summary");
-    expect(screen.getByTestId("flow-summary-panel-toggle").getAttribute("aria-expanded")).toBe("false");
-    expect(screen.getAllByTestId("flow-question-card")).toHaveLength(1);
-    expect(screen.queryAllByTestId("flow-question-transcript-pill")).toHaveLength(0);
-    const yes = screen.getByText("Yes") as HTMLButtonElement;
-    expect(yes.disabled).toBe(false);
-    fireEvent.click(yes);
-    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: "prompt_response", promptId: "r2", answer: "yes" }));
+    expect(document.querySelector("[data-asking]")).toBeNull();
+    expect(screen.queryByTestId("flow-card-question")).toBeNull();
+    expect(screen.queryByTestId("flow-question-pill")).toBeNull();
+    expect(screen.getByTestId("flow-card-question-close").textContent).toBe("cancelled");
   });
 
   it("F8: on mobile a completed flow renders its full panel; a running flow keeps the bar", () => {

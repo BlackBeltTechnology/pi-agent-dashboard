@@ -390,8 +390,9 @@ See change: add-acp-session-driver.
 - Flows bridge `packages/flows-plugin/src/bridge/flow-event-forward.ts` (`FLOW_RUN_CHANNELS`) declares 16 pi-flows channels.
 - Step channels (`agent-*`, `subagent-tool-*` → `flow_tool_*`, `assistant-text`, `thinking-text`, `loop-iteration`, `decision` → `flow_decision`) `stream`, keyed `stepId`.
 - `flow:flow-started` / `flow:complete` `stream`, keyed `flowName`.
-- `flow:auto-decision` `stream`, keyed `agentName`.
-- `summary-*` and `autonomous-mode-changed` `live`.
+- `flow:question` / `flow:answer` `stream`, keyed `stepId` (→ `flow_question` / `flow_answer`). See "Flow parent mailbox".
+- `flow:ask-session-result` `live` (→ `flow_ask_session_result`).
+- `summary-*` `live`.
 - Core `FLOW_EVENT_MAP` and `SUBAGENT_EVENT_MAP` removed. Channels plugin-declared (`packages/extension/src/flow-event-wiring.ts`).
 - Flows disabled → no flow events forwarded.
 
@@ -942,7 +943,7 @@ pi-flows runs multi-agent workflows in-process. Subagent sessions use `SessionMa
 5. React renders `FlowDashboard` (sticky card grid above ChatView), `FlowAgentDetail` (replaces chat), `FlowSummary` (post-completion). Component code lives in `packages/flows-plugin/src/client/` and is imported by the shell via `@blackbelt-technology/pi-dashboard-flows-plugin/client`. Slot-consumer-based mounting is tracked as the follow-up change `migrate-flows-jsx-to-slots`; the current shell imports the components directly. See change: extract-flows-as-plugin.
 
 **Flow controls (browser → pi-flows):**
-- Flow commands: `plugin_action { pluginId: "flows", action }`, action ∈ `flow.abort | flow.toggle-autonomous | flow.dismiss-summary | flow.run | flow.delete | flow.set-edit-mode`. Handled in `packages/flows-plugin/src/server/flow-control.ts`.
+- Flow commands: `plugin_action { pluginId: "flows", action }`, action ∈ `flow.abort | flow.ask-session | flow.dismiss-summary | flow.run | flow.delete | flow.set-edit-mode`. Handled in `packages/flows-plugin/src/server/flow-control.ts`.
 - REST: `POST /api/plugins/flows/control` (operate authority + network guard). ACP session → 409 `unsupported_for_acp`.
 - MCP tool: `flows_control`.
 - Probe channel for models: `models:get-available`.
@@ -983,7 +984,7 @@ pi-flows runs multi-agent workflows in-process. Subagent sessions use `SessionMa
 - Full pending map → new call `refused/rate-limited`; never evicts an open window.
 - Rate limit 10 calls / 10 s per session (cleared on session end) → `rate-limited`.
 - One `logger.info` per call: `flow_open session=<id> kind=<flow|path> outcome=<…> reason=<…> acks=<n>`. Never file content.
-- View-only panel: no Run, no AUTO, no Edit…. Label "view only - not registered".
+- View-only panel: no Run, no Edit…. Label "view only - not registered".
 - View-only definition fetched with `fetchFlowFile(..., {noHostFallback:true})`.
 - Load error adds "ask the agent to open it again" hint + Close.
 
@@ -7282,7 +7283,7 @@ The `.pi/skills/pi-dashboard/` directory is both a local project skill (discover
 | `POST /api/session/:id/unhide` | Unhide session |
 | `POST /api/session/spawn` | Spawn new session in a directory. Body `{cwd, agent?, model?, thinkingLevel?, initialPrompt?, attachProposal?}`; `@role` resolved once; invalid choice → 400 (before side effects) |
 | `POST /api/session/:id/resume` | Resume or fork ended session |
-| `POST /api/plugins/flows/control` | Flow controls (abort, autonomous, run, delete, edit mode). Operate authority + network guard; ACP → 409 `unsupported_for_acp` |
+| `POST /api/plugins/flows/control` | Flow controls (abort, ask-session, run, delete, edit mode). Operate authority + network guard; ACP → 409 `unsupported_for_acp` |
 | `POST /api/session/:id/model` | Set provider + model |
 | `POST /api/session/:id/thinking-level` | Set thinking level |
 | `POST /api/session/:id/attach-proposal` | Attach OpenSpec change |
@@ -8541,6 +8542,52 @@ Caps (caps.ts): `maxActiveEmbedSessionsPerVisitor` + `maxActiveEmbedSessionsGlob
 `createEmbedLifecycleController` (embed-lifecycle-controller.ts) constructed in server.ts. Reaper `start()`/`stop()` tied to server lifecycle. Dormant when `enabled: false`.
 
 See change: add-embed-session-lifecycle.
+
+## Flow parent mailbox
+
+pi-flows 0.11+ steps ask questions to a parent. Dashboard shows them in flow panel. Change: `adopt-flow-parent-mailbox`.
+
+**Events (bridge → server → client).**
+- `flow:question` → `flow_question`. `stream`, keyed `stepId`.
+- `flow:answer` → `flow_answer`. `stream`, keyed `stepId`.
+- `flow:ask-session-result` → `flow_ask_session_result`. `live`.
+- Declared in `packages/flows-plugin/src/bridge/flow-event-forward.ts` (`FLOW_RUN_CHANNELS`).
+
+**Reducer.**
+- `FlowState.questions` keyed by `question_id`.
+- First close wins (answer or cancel). Later closes ignored.
+- Run end closes leftover open questions as `cancel`.
+
+**UI.**
+- Asking step node: purple, `?` marker.
+- Agent card: Question block. Button "Ask session".
+- Whole run waiting on a question → run-level waiting state.
+
+**Ask session path.**
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant S as Server (flows plugin)
+  participant B as Bridge
+  participant F as pi-flows
+  C->>S: plugin_action flow.ask-session {questionId, requestId?}
+  S->>B: emit flow:ask-session {question_id, requestId?}
+  B->>F: flow:ask-session
+  F-->>B: flow:ask-session-result
+  F->>F: post flow:ask follow-up into session
+```
+- Payload `questionId` 1-64 chars `[A-Za-z0-9_-]`; `requestId` same charset.
+- Repeat per (sessionId, questionId) within 30 s → throttled. REST 429 `{ code: "throttled" }`.
+- REST twin: `POST /api/plugins/flows/control { sessionId, action: "flow.ask-session", questionId, requestId? }`. Operate authority.
+
+**Run attach.**
+- `flow.run` relays `notifyParent: true`. Dashboard-started runs attached; steps can ask parent session.
+- Automations stay detached.
+
+**Removed.**
+- PromptBus `FlowQuestionAdapter`. Flow questions no longer enter PromptBus / chat stream.
+- AUTO (autonomous mode): pi-flows 0.12 dropped it. `flow.toggle-autonomous`, `/dashboard:flow-auto` gone.
+- `autonomousMode` key in `providers.json` preserved as unknown key (`dashboard-roles-ownership`).
 
 ## Question stack (open prompts → one global list)
 
