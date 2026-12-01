@@ -17,8 +17,12 @@ export interface RunResult {
 
 const SH_ENV = { GIT_EDITOR: "true", GIT_TERMINAL_PROMPT: "0", CI: "1" };
 
-/** Git repository-location overrides that would redirect git away from `cwd`. */
-const GIT_LOCATION_VARS = [
+/**
+ * Git repository-location overrides that would redirect git away from `cwd`.
+ * `sh` unsets them in the script itself: the dashboard facade merges the server's
+ * process.env back into the child, so an env-level strip would not reach it.
+ */
+export const GIT_LOCATION_VARS = [
   "GIT_DIR",
   "GIT_WORK_TREE",
   "GIT_INDEX_FILE",
@@ -27,13 +31,7 @@ const GIT_LOCATION_VARS = [
   "GIT_COMMON_DIR",
   "GIT_NAMESPACE",
 ];
-
-/** `env` without inherited git repository-location overrides. */
-export function withoutGitLocation(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const out = { ...env };
-  for (const k of GIT_LOCATION_VARS) delete out[k];
-  return out;
-}
+const UNSET_GIT_LOCATION = `unset ${GIT_LOCATION_VARS.join(" ")};`;
 
 interface FlowToolsLike {
   shell(
@@ -54,15 +52,15 @@ export async function sh(cmd: string, ctx: CodeNodeContext, timeoutMs = 600_000)
     | FlowToolsLike
     | undefined;
   if (tools) {
-    const r = await tools.shell(cmd, { cwd: ctx.cwd, env: SH_ENV, timeoutMs, signal: ctx.signal });
+    const r = await tools.shell(`${UNSET_GIT_LOCATION} ${cmd}`, { cwd: ctx.cwd, env: SH_ENV, timeoutMs, signal: ctx.signal });
     return { ok: r.ok, out: r.out };
   }
-  const r = spawnSync("bash", ["-lc", cmd], {
+  const r = spawnSync("bash", ["-lc", `${UNSET_GIT_LOCATION} ${cmd}`], {
     cwd: ctx.cwd,
     encoding: "utf8",
     timeout: timeoutMs,
     maxBuffer: 64 * 1024 * 1024,
-    env: { ...withoutGitLocation(process.env), ...SH_ENV },
+    env: { ...process.env, ...SH_ENV },
   });
   const out = `${r.stdout ?? ""}${r.stderr ?? ""}${r.error ? `\n${r.error.message}` : ""}`;
   return { ok: r.status === 0 && !r.error, out };
@@ -138,7 +136,8 @@ export function readStatus(cwd: string): Status {
 
 /** True when the index holds unmerged paths (e.g. an autostash restore that conflicted). */
 export async function hasUnmergedPaths(ctx: CodeNodeContext): Promise<boolean> {
-  return (await sh("git diff --name-only --diff-filter=U", ctx, 10_000)).out.trim() !== "";
+  // Exit status only: combined output may carry login-profile noise. A failing probe counts as unmerged (fail safe).
+  return !(await sh('u="$(git diff --name-only --diff-filter=U)" && test -z "$u"', ctx, 10_000)).ok;
 }
 
 export async function rebaseInProgress(ctx: CodeNodeContext): Promise<boolean> {

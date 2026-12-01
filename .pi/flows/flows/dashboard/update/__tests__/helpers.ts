@@ -4,7 +4,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { CodeNodeContext } from "@blackbelt-technology/pi-flows";
-import { withoutGitLocation } from "../_lib.ts";
+import { GIT_LOCATION_VARS } from "../_lib.ts";
+
+/** `env` without inherited git repository-location overrides (GIT_DIR, GIT_INDEX_FILE, ...). */
+function withoutGitLocation(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const out = { ...env };
+  for (const k of GIT_LOCATION_VARS) delete out[k];
+  return out;
+}
 
 const FACADE = Symbol.for("pi-dashboard.flow-tools");
 const tmpDirs: string[] = [];
@@ -61,8 +68,10 @@ export function installFacade(script: Script = () => undefined, real = false): s
   const calls: string[] = [];
   (globalThis as Record<symbol, unknown>)[FACADE] = {
     async shell(cmd: string, opts: { cwd?: string; env?: Record<string, string> }) {
-      calls.push(cmd);
-      const s = script(cmd);
+      // Record/match the bare command: `sh` prefixes every script with `unset GIT_...;`.
+      const bare = cmd.replace(/^unset [^;]*; /, "");
+      calls.push(bare);
+      const s = script(bare);
       if (s) return s;
       if (!real) return { ok: true, out: "" };
       const r = spawnSync("bash", ["-c", cmd], {

@@ -34,7 +34,7 @@ The previous step failed. Its log is at `.pi/flows/state/update-dashboard/last-e
 
 1. For each conflicted file: read both sides, keep the upstream intent AND the local commit's intent. Never just pick one side blindly; never delete the local work.
 2. `git add <file>` once resolved (no conflict markers left — verify with `grep -n '^<<<<<<<\|^>>>>>>>' <file>`).
-3. Continue: `GIT_EDITOR=true git rebase --continue`. Repeat for every stopped commit until the rebase completes.
+3. Only while a rebase is active (`git status` says "rebase in progress"): continue with `GIT_EDITOR=true git rebase --continue`, repeating for every stopped commit until the rebase completes. Unmerged paths with no active rebase come from a conflicted autostash — skip to step 4.
 4. If a stash was auto-applied and conflicts, resolve it the same way, then `git stash drop` only after the tree is clean of markers.
 
 ## If the failure is `pnpm install` / `npm run build`
