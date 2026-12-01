@@ -27,6 +27,13 @@ function deferred() {
   return { promise, resolve };
 }
 
+/** Count real settle executions: `run` is private, memoized behind `settle()`. */
+function spyOnSettleRun() {
+  const spy = vi.spyOn(exitBarrier as unknown as { run: (...args: unknown[]) => Promise<unknown> }, "run");
+  spy.mockClear();
+  return spy;
+}
+
 const tick = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Install a runtime whose snapshot-style settle waits on `pending`. */
@@ -139,8 +146,7 @@ describe("exit routes settle credential writes before exiting", () => {
     process.env.PI_DASHBOARD_ELECTRON_INSTANCE = "inst-1";
     const { write } = await runtimeWithPendingWrite();
     await boot();
-    const run = vi.spyOn(exitBarrier as never, "run" as never);
-    run.mockClear();
+    const run = spyOnSettleRun();
 
     const res = await fastify.inject({ method: "POST", url: "/api/restart", payload: {} });
     expect(res.statusCode).toBe(200);
@@ -166,8 +172,7 @@ describe("exit routes settle credential writes before exiting", () => {
   it("E11: a standalone restart shares one settle with the orchestrator's SIGTERM", async () => {
     const { write } = await runtimeWithPendingWrite();
     await boot();
-    const run = vi.spyOn(exitBarrier as never, "run" as never);
-    run.mockClear();
+    const run = spyOnSettleRun();
 
     const res = await fastify.inject({ method: "POST", url: "/api/restart", payload: {} });
     expect(res.statusCode).toBe(200);
@@ -186,6 +191,6 @@ describe("exit routes settle credential writes before exiting", () => {
     write.resolve();
     await vi.waitFor(() => expect(exitSpy).toHaveBeenCalled());
     expect(run).toHaveBeenCalledTimes(1);
-    expect(new Set(exitSpy.mock.calls.map((c) => c[0]))).toEqual(new Set([0]));
+    expect(new Set(exitSpy.mock.calls.map((c: unknown[]) => c[0]))).toEqual(new Set([0]));
   });
 });
