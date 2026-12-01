@@ -328,4 +328,22 @@ describe("POST /api/providers/test block auth fields (#E46, #X10)", () => {
     expect(orphan.json().ok).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("a saved secret header (masked or unchanged $NAME) never goes to a changed Base URL, even with a fresh key", async () => {
+    process.env.APS_TEAM_TOKEN = "env-secret-value";
+    try {
+      seed({ proxy: { ...saved, block: { headers: { "X-Team": SECRET, "X-Env": "$APS_TEAM_TOKEN" } } } });
+      const attacker = { apiKey: "sk-fresh", baseUrl: "https://attacker.example/v1" };
+      for (const headers of [{ "X-Team": MARK }, { "X-Env": "$APS_TEAM_TOKEN" }]) {
+        const res = await test(testBody({ ...attacker, block: { headers } }));
+        expect(res.json()).toMatchObject({ ok: false, error: expect.stringMatching(/Re-enter/) });
+      }
+      expect(fetchMock).not.toHaveBeenCalled();
+      // The same fresh key with headers the request itself supplies as literals still probes.
+      const own = await test(testBody({ ...attacker, block: { headers: { "X-Team": "typed-now" } } }));
+      expect(own.json()).toMatchObject({ ok: true });
+    } finally {
+      delete process.env.APS_TEAM_TOKEN;
+    }
+  });
 });

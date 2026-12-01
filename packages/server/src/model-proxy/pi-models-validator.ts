@@ -15,7 +15,7 @@
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { pathToFileURL, fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import type { ProviderBlock } from "@blackbelt-technology/pi-dashboard-shared/provider-overrides.js";
 
 const PI_PACKAGE = "@earendil-works/pi-coding-agent";

@@ -16,7 +16,7 @@ import type { ProviderBlock } from "@blackbelt-technology/pi-dashboard-shared/pr
 import type { InternalAuthStorage } from "./internal-auth-storage.js";
 import { applyBlockToModels, authSideConfig, type BlockModelsResult, resolveBlockValue } from "./models-block-apply.js";
 import { isOauthIncompatible } from "./oauth-compat.js";
-import { type BlockError, validateProviderBlocks, ValidatorMissingError } from "./pi-models-validator.js";
+import { type BlockError, ValidatorMissingError, validateProviderBlocks } from "./pi-models-validator.js";
 import type { RuntimeProviderConfig, ServerModelRuntime } from "./server-model-runtime.js";
 
 /**

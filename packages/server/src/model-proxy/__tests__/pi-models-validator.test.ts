@@ -8,15 +8,15 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { ProviderBlock } from "@blackbelt-technology/pi-dashboard-shared/provider-overrides.js";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   _setPiModelConfigPathForTests,
   checkComposerRules,
   resolvePiModelConfigPath,
+  ValidatorMissingError,
   validateModelsJsonFile,
   validateProviderBlocks,
-  ValidatorMissingError,
 } from "../pi-models-validator.js";
 
 let dir: string;

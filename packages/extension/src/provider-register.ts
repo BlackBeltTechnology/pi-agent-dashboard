@@ -34,16 +34,16 @@ import {
   parsePiJson,
   readProviderBlocks,
 } from "@blackbelt-technology/pi-dashboard-shared/models-json-reader.js";
-import type { ProviderBlock } from "@blackbelt-technology/pi-dashboard-shared/provider-overrides.js";
 import {
   type AdvertisedModelMetadata,
   isFullyAdvertised,
   mapAdvertisedModels,
 } from "@blackbelt-technology/pi-dashboard-shared/provider-model-metadata.js";
+import type { ProviderBlock } from "@blackbelt-technology/pi-dashboard-shared/provider-overrides.js";
 import type { ProviderInfo } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { loadRoleConfig, lookupRole } from "./role-manager.js";
 import { readProviderModelCache, recordProviderModelCache } from "./provider-model-cache.js";
+import { loadRoleConfig, lookupRole } from "./role-manager.js";
 
 // -- Types ----------------------------------------------------------------
 

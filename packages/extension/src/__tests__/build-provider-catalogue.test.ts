@@ -3,7 +3,7 @@
  * derives ProviderInfo[] from a captured ModelRegistry.
  * See change: replace-hardcoded-provider-lists.
  */
-import { describe, it, expect } from "vitest";
+import { describe, expect, it } from "vitest";
 import { _buildProviderCatalogue } from "../provider-register.js";
 
 function makeRegistry(opts: {

@@ -2,10 +2,11 @@
  * Bridge registration of providers.json `block` / `copyOf` entries.
  * See change: add-provider-advanced-settings (tasks 3.2, 3.11, 3.12; test-plan E41, E43).
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
+
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { refreshAfterCredentialsReload } from "../model-refresh.js";
 
 async function importFresh() {

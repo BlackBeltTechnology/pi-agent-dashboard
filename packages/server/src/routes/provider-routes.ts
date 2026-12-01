@@ -17,12 +17,12 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import type { FastifyInstance, FastifyReply } from "fastify";
 import { ENV_MASK_MARKER, type ProviderBlock } from "@blackbelt-technology/pi-dashboard-shared/provider-overrides.js";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { auditLine, auditPrefix, auditRequestFields } from "../auth/audit-log.js";
 import { blockRevision, listModelsJsonProviderIds, readStoredBlock } from "../auth/models-json-store.js";
-import { type BlockRefusal, classifyValue, maskBlock, prepareBlock } from "../auth/provider-block-checks.js";
 import { tryReadAuthJson } from "../auth/provider-auth-storage.js";
+import { type BlockRefusal, classifyValue, maskBlock, prepareBlock } from "../auth/provider-block-checks.js";
 import { ValidatorMissingError, validateProviderBlocks } from "../model-proxy/pi-models-validator.js";
 import { collectDashboardOrigins, isSelfPointing } from "../model-proxy/recursion-guard.js";
 import { getBuiltinProviderIds, refreshModelRegistry } from "../model-proxy/registry-singleton.js";
@@ -31,6 +31,7 @@ import {
   CHANGED_HEADERS_ERROR,
   ENV_HEADER_BINDING_ERROR,
   ENV_KEY_BINDING_ERROR,
+  normalizeBaseUrl,
   type ProbeApi,
   type ProbeResult,
   probeProvider,
@@ -800,7 +801,11 @@ export function registerProviderRoutes(fastify: FastifyInstance, deps: { network
       let blockAuth: ReturnType<typeof resolveProbeBlockAuth> = {};
       let headerRefusal: string | undefined;
       if (isRec(body.block)) {
-        const saved = name && Object.hasOwn(readProvidersRaw(), name) ? readProvidersRaw()[name].block : undefined;
+        const savedEntry = name && Object.hasOwn(readProvidersRaw(), name) ? readProvidersRaw()[name] : undefined;
+        const saved = savedEntry?.block;
+        // A saved secret (masked header restored, or an unchanged `$NAME` header resolved from the
+        // server env) may only go to the Base URL it was saved with — even with a fresh key.
+        let usesSavedSecret = false;
         const savedHeaders = isRec(saved?.headers) ? (saved!.headers as Record<string, unknown>) : {};
         const savedValue = (header: string): unknown => {
           const hit = Object.keys(savedHeaders).find((k) => k.toLowerCase() === header.toLowerCase());
@@ -817,8 +822,10 @@ export function registerProviderRoutes(fastify: FastifyInstance, deps: { network
               break;
             }
             restored[header] = was;
+            usesSavedSecret = true;
             continue;
           }
+          if (value === was && classifyValue(value) === "reference") usesSavedSecret = true;
           if (value !== was) {
             changed = true;
             if (classifyValue(value) === "reference") {
@@ -831,6 +838,10 @@ export function registerProviderRoutes(fastify: FastifyInstance, deps: { network
         const authHeader = body.block.authHeader === true;
         if (authHeader !== (saved?.authHeader === true)) changed = true;
         if (!headerRefusal && apiKey === REDACTED && changed) headerRefusal = CHANGED_HEADERS_ERROR;
+        if (!headerRefusal && usesSavedSecret) {
+          const savedUrl = typeof savedEntry?.baseUrl === "string" ? normalizeBaseUrl(savedEntry.baseUrl) : null;
+          if (savedUrl === null || savedUrl !== normalizeBaseUrl(baseUrl)) headerRefusal = CHANGED_BASE_URL_ERROR;
+        }
         if (!headerRefusal) blockAuth = resolveProbeBlockAuth({ headers: restored, authHeader });
       }
       if (headerRefusal) {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  COMMON_ENV_FIELDS,
   catalogEntry,
   catalogIdFor,
-  COMMON_ENV_FIELDS,
   detectMethod,
   isSecretEnv,
   missingFields,

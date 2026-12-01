@@ -16,8 +16,8 @@ import type {
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { auditLine, auditPrefix, auditRequestFields } from "../auth/audit-log.js";
 import { listModelsJsonProviderIds, readModelsJsonBlock, writeModelsJsonBlock } from "../auth/models-json-store.js";
-import { type BlockRefusal, checkRawBodySize, maskBlock } from "../auth/provider-block-checks.js";
 import { resolveAuthJsonKey } from "../auth/provider-auth-storage.js";
+import { type BlockRefusal, checkRawBodySize, maskBlock } from "../auth/provider-block-checks.js";
 import { collectDashboardOrigins, isSelfPointing } from "../model-proxy/recursion-guard.js";
 import { getBuiltinProviderIds, refreshModelRegistry } from "../model-proxy/registry-singleton.js";
 import { getLatestCatalogue } from "../package/provider-catalogue-cache.js";
