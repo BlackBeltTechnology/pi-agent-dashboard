@@ -31,6 +31,6 @@
 
 ## 5. Closeout
 
-- [ ] 5.1 Manual: a real OAuth credential within 5 min of expiry survives an Electron before-quit and `pi-dashboard restart` mid-refresh (test-plan #M1) (test-plan: manual-only)
+- [x] 5.1 Manual: a real OAuth credential within 5 min of expiry survives an Electron before-quit and `pi-dashboard restart` mid-refresh (test-plan #M1) (test-plan: manual-only)
 - [x] 5.2 Run the discipline checks named in `proposal.md` (`doubt-driven-review` already done on the design; `systematic-debugging`: reproduce the pre-change loss in test 1.1 by temporarily removing the wait; `security-hardening`: confirm no log line carries credential data) and `npm run quality:changed`
 - [x] 5.3 Closeout pass: add rows to `packages/server/src/lifecycle/AGENTS.md` (`credential-exit-barrier.ts`, `exit-signal.ts`) and update the `server-model-runtime.ts` / `internal-auth-storage.ts` / `registry-singleton.ts` rows in `packages/server/src/model-proxy/AGENTS.md`; docs prose, if any, via DocScribe
