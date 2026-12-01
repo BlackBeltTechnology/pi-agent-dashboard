@@ -211,6 +211,23 @@ function simToolsText(context: FauxContext) {
   return fauxAssistantMessage([fauxText(`${SIM_TOOLS_MARKER}[${offeredToolNames(context).join(",")}] sim done`)]);
 }
 
+/**
+ * Every `bg-xxxxxx` id in the tool results since the last assistant message,
+ * in order (the producer's `Agent({ run_in_background })` result names the id).
+ * See change: background-subagent-ux (test-plan #F8).
+ */
+function backgroundIdsFromToolResults(context: FauxContext): string[] {
+  const ids: string[] = [];
+  for (let index = context.messages.length - 1; index >= 0; index--) {
+    const message = context.messages[index];
+    if (message.role === "assistant") break;
+    if (message.role !== "toolResult") continue;
+    const text = (message.content ?? []).map((block) => (block.type === "text" ? block.text ?? "" : "")).join(" ");
+    for (const match of text.matchAll(/\bbg-[0-9a-f]{6}\b/g)) ids.unshift(match[0]);
+  }
+  return [...new Set(ids)];
+}
+
 function lastToolResultText(context: FauxContext): string {
   for (let index = context.messages.length - 1; index >= 0; index--) {
     const message = context.messages[index];
@@ -642,6 +659,18 @@ export const SUBAGENT_FANOUT_QUEUED_TAIL = "fanout queued scenario complete";
 /** Final parent text of `subagent-background`. See change: show-background-subagents-in-dock. */
 export const SUBAGENT_BACKGROUND_TAIL = "background subagent started";
 
+/** Final parent text of `subagent-background-asking`. See change: background-subagent-ux. */
+export const SUBAGENT_BACKGROUND_ASKING_TAIL = "background asking subagent started";
+
+/** Final parent text of `subagent-background-wait`. See change: background-subagent-ux (test-plan #F8). */
+export const SUBAGENT_BACKGROUND_WAIT_TAIL = "background wait complete";
+
+/** Final parent text of `subagent-background-many-asking`. See change: background-subagent-ux (test-plan #F6). */
+export const SUBAGENT_BACKGROUND_MANY_ASKING_TAIL = "many background subagents started";
+
+/** Question the `subagent-ask-parent-inner` child posts via `ask_parent`. See change: background-subagent-ux. */
+export const SUBAGENT_ASK_PARENT_QUESTION = "which faux branch should I use?";
+
 /** Final parent text of `subagent-background-mixed`. See change: show-background-subagents-in-dock. */
 export const SUBAGENT_BACKGROUND_MIXED_TAIL = "mixed subagents complete";
 
@@ -754,6 +783,9 @@ const CHAT_MOTION_GLIDE_PRELUDE = Array.from(
 /** Closing texts of the agent-teams lead scenarios (asserted by qa/tests/60 and the L3 spec). */
 export const AGENT_TEAMS_LEAD_READY = "AGENT_TEAMS_LEAD_READY";
 export const AGENT_TEAMS_TASK_CREATED = "AGENT_TEAMS_TASK_CREATED";
+/** In-process scenarios (change: add-agent-teams-in-process, qa/tests/60..61): echo prefix of a `TeamCreate` result, closing text of the bench delete turn. */
+export const AGENT_TEAMS_INPROC_RESULT = "INPROC_TOOL_RESULT:";
+export const AGENT_TEAMS_BENCH_DELETED = "AGENT_TEAMS_BENCH_DELETED";
 /** Closing text of the agent-teams teammate scenarios (mirrored as `TEAMMATE_ACK` in the plugin harness). */
 const AGENT_TEAMS_TEAMMATE_ACK = "AGENT_TEAMS_TEAMMATE_ACK";
 
@@ -847,6 +879,89 @@ export const SCENARIOS: Record<string, Scenario> = {
       fauxAssistantMessage([fauxText(AGENT_TEAMS_TASK_CREATED)]),
     ],
     expect: { text: AGENT_TEAMS_TASK_CREATED },
+  },
+
+  // In-process mode lead scripts (change: add-agent-teams-in-process; L2 qa/tests/60-agent-teams-inproc-persistence.sh and
+  // 61-agent-teams-inproc-perf.sh). The children are the FAKE subagents extension's (`qa/fixtures/fake-subagents.ext.ts`,
+  // loaded with `-e` on the lead only); their run length comes from `FAKE_SUBAGENTS_RUN_MS` or a `[[fake-run:..]]` sentinel.
+  // Two members, each spawned in its own assistant turn (the fixture queues the second behind the first only past maxConcurrent).
+  "agent-teams-inproc-lead-spawn": {
+    script: [
+      fauxAssistantMessage([fauxToolCall("TeamCreate", { name: "e2e-inproc", mode: "in-process" })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxToolCall("TeammateSpawn", { name: "alice", model: "faux/faux-1", prompt: "Stand by for instructions." })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxToolCall("TeammateSpawn", { name: "bob", model: "faux/faux-1", prompt: "Stand by for instructions." })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxText(AGENT_TEAMS_LEAD_READY)]),
+    ],
+    expect: { text: AGENT_TEAMS_LEAD_READY },
+  },
+
+  // Four members for the perf rows (qa/tests/61, test-plan S98/S100: "4 busy children"); runs are set by the fake's env.
+  "agent-teams-inproc-lead-spawn4": {
+    script: [
+      fauxAssistantMessage([fauxToolCall("TeamCreate", { name: "e2e-inproc4", mode: "in-process" })], { stopReason: "toolUse" }),
+      ...["alice", "bob", "carol", "dave"].map((name) =>
+        fauxAssistantMessage([fauxToolCall("TeammateSpawn", { name, model: "faux/faux-1", prompt: "Stand by for instructions." })], { stopReason: "toolUse" }),
+      ),
+      fauxAssistantMessage([fauxText(AGENT_TEAMS_LEAD_READY)]),
+    ],
+    expect: { text: AGENT_TEAMS_LEAD_READY },
+  },
+
+  // Shared-process starvation (qa/tests/61, test-plan S101): a late member whose fake child blocks the LEAD event loop for
+  // 400 s (> 2x the 180 s bridge heartbeat timeout) the moment it starts and then runs forever.
+  "agent-teams-inproc-spawn-blocker": {
+    script: [
+      fauxAssistantMessage([fauxToolCall("TeammateSpawn", { name: "carl", model: "faux/faux-1", prompt: "[[fake-block:400000]] [[fake-run:forever]]" })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxText(AGENT_TEAMS_LEAD_READY)]),
+    ],
+    expect: { text: AGENT_TEAMS_LEAD_READY },
+  },
+
+  // Mail cycles (qa/tests/61, test-plan S98): 20 SendMessage calls, alternating alice and bob, one per assistant turn.
+  "agent-teams-inproc-mail-burst": {
+    script: [
+      ...Array.from({ length: 20 }, (_, i) =>
+        fauxAssistantMessage([fauxToolCall("SendMessage", { to: i % 2 === 0 ? "alice" : "bob", message: `ping ${i}` })], { stopReason: "toolUse" }),
+      ),
+      fauxAssistantMessage([fauxText(AGENT_TEAMS_TASK_CREATED)]),
+    ],
+    expect: { text: AGENT_TEAMS_TASK_CREATED },
+  },
+
+  // `TeamCreate {mode:"in-process"}` while the subagents package is absent: the turn echoes the tool result, so a qa script
+  // reading the RPC event stream sees the `mode_unavailable` code and the install hint.
+  "agent-teams-inproc-unavailable": {
+    script: [
+      fauxAssistantMessage([fauxToolCall("TeamCreate", { name: "e2e-inproc-missing", mode: "in-process" })], { stopReason: "toolUse" }),
+      (context: FauxContext) => fauxAssistantMessage([fauxText(`${AGENT_TEAMS_INPROC_RESULT} ${lastToolResultText(context)}`)]),
+    ],
+    expect: { text: AGENT_TEAMS_INPROC_RESULT },
+  },
+
+  // Spawn-latency bench cycle (qa/tests/61, test-plan S97): one team + one member per cycle, then a force delete turn.
+  // The session variant's member runs a plain faux turn; the in-process variant's child ends its run after 50 ms.
+  "agent-teams-bench-cycle-session": {
+    script: [
+      fauxAssistantMessage([fauxToolCall("TeamCreate", { name: "bench", mode: "session" })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxToolCall("TeammateSpawn", { name: "w", model: "faux/faux-1", prompt: "[[faux:plain-text]] bench" })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxText(AGENT_TEAMS_LEAD_READY)]),
+    ],
+    expect: { text: AGENT_TEAMS_LEAD_READY },
+  },
+  "agent-teams-bench-cycle-inproc": {
+    script: [
+      fauxAssistantMessage([fauxToolCall("TeamCreate", { name: "bench", mode: "in-process" })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxToolCall("TeammateSpawn", { name: "w", model: "faux/faux-1", prompt: "bench [[fake-run:50]]" })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxText(AGENT_TEAMS_LEAD_READY)]),
+    ],
+    expect: { text: AGENT_TEAMS_LEAD_READY },
+  },
+  "agent-teams-bench-delete": {
+    script: [
+      fauxAssistantMessage([fauxToolCall("TeamDelete", { force: true })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxText(AGENT_TEAMS_BENCH_DELETED)]),
+    ],
+    expect: { text: AGENT_TEAMS_BENCH_DELETED },
   },
 
   // Teammate long tool run (L1 real-pi tests: urgent end-to-end S14). A `sleep 30` the
@@ -2067,6 +2182,113 @@ export const SCENARIOS: Record<string, Scenario> = {
       fauxAssistantMessage([fauxText(SUBAGENT_BACKGROUND_TAIL)]),
     ],
     expect: { text: SUBAGENT_BACKGROUND_TAIL },
+  },
+
+  // Inner scenario: the background child posts a question to its parent via the
+  // producer's `ask_parent` tool and BLOCKS until the parent answers (nobody
+  // does in the dock specs), so its dock row sits in the `asking` state.
+  // See change: background-subagent-ux (test-plan #F6).
+  "subagent-ask-parent-inner": {
+    script: [
+      fauxAssistantMessage(
+        [fauxToolCall("ask_parent", { question: SUBAGENT_ASK_PARENT_QUESTION })],
+        { stopReason: "toolUse" },
+      ),
+      fauxAssistantMessage([fauxText("ask parent answered")]),
+    ],
+    expect: { text: "ask parent answered" },
+  },
+
+  // Inner scenario: a child that stays alive ~40 s (two `sleep 20` bash calls)
+  // so a dock with many background rows holds still while a spec scrolls it.
+  // See change: background-subagent-ux (test-plan #F6).
+  "subagent-hold-inner": {
+    script: [
+      fauxAssistantMessage([fauxToolCall("bash", { command: "sleep 20 && echo hold-one" })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxToolCall("bash", { command: "sleep 20 && echo hold-two" })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxText("hold inner complete")]),
+    ],
+    expect: { text: "hold inner complete" },
+  },
+
+  // Parent that starts ONE background child which asks a question via
+  // `ask_parent` (producer >= 0.8.1). The parent turn ends at once; the dock row
+  // turns `asking`. See change: background-subagent-ux (test-plan #F6).
+  "subagent-background-asking": {
+    script: [
+      fauxAssistantMessage(
+        [
+          fauxToolCall("Agent", {
+            subagent_type: "Explore",
+            description: "faux asking child",
+            prompt: "[[faux:subagent-ask-parent-inner]] ask the parent a question",
+            run_in_background: true,
+          }),
+        ],
+        { stopReason: "toolUse" },
+      ),
+      fauxAssistantMessage([fauxText(SUBAGENT_BACKGROUND_ASKING_TAIL)]),
+    ],
+    expect: { text: SUBAGENT_BACKGROUND_ASKING_TAIL },
+  },
+
+  // Parent that starts TWO background children (`subagent-slow-inner`, ~6 s),
+  // then calls `AgentControl({ action: "wait", ids })` naming both. A factory
+  // step reads the two `bg-` ids out of the prior tool results; the wait
+  // returns when both finish, then the parent ends with a tail text.
+  // See change: background-subagent-ux (test-plan #F8).
+  "subagent-background-wait": {
+    script: [
+      fauxAssistantMessage(
+        [1, 2].map((n) =>
+          fauxToolCall("Agent", {
+            subagent_type: "Explore",
+            description: `faux wait child ${n}`,
+            prompt: `[[faux:subagent-slow-inner]] run wait child ${n}`,
+            run_in_background: true,
+          }),
+        ),
+        { stopReason: "toolUse" },
+      ),
+      (context: FauxContext) =>
+        fauxAssistantMessage(
+          [fauxToolCall("AgentControl", { action: "wait", ids: backgroundIdsFromToolResults(context) })],
+          { stopReason: "toolUse" },
+        ),
+      fauxAssistantMessage([fauxText(SUBAGENT_BACKGROUND_WAIT_TAIL)]),
+    ],
+    expect: { text: SUBAGENT_BACKGROUND_WAIT_TAIL },
+  },
+
+  // Parent that starts SIX long-lived (`subagent-hold-inner`) background
+  // children plus ONE asking child (listed FIRST so a concurrency cap can never
+  // queue it behind the holders) in a single message: the Processes lane
+  // overflows and the asking row must stay pinned at its top.
+  // See change: background-subagent-ux (test-plan #F6).
+  "subagent-background-many-asking": {
+    script: [
+      fauxAssistantMessage(
+        [
+          fauxToolCall("Agent", {
+            subagent_type: "Explore",
+            description: "faux asking child",
+            prompt: "[[faux:subagent-ask-parent-inner]] ask the parent a question",
+            run_in_background: true,
+          }),
+          ...[1, 2, 3, 4, 5, 6].map((n) =>
+            fauxToolCall("Agent", {
+              subagent_type: "Explore",
+              description: `faux hold child ${n}`,
+              prompt: `[[faux:subagent-hold-inner]] hold child ${n}`,
+              run_in_background: true,
+            }),
+          ),
+        ],
+        { stopReason: "toolUse" },
+      ),
+      fauxAssistantMessage([fauxText(SUBAGENT_BACKGROUND_MANY_ASKING_TAIL)]),
+    ],
+    expect: { text: SUBAGENT_BACKGROUND_MANY_ASKING_TAIL },
   },
 
   // Parent that starts one FOREGROUND and one BACKGROUND subagent in ONE

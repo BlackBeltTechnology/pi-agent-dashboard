@@ -1,0 +1,3 @@
+blocked_by:
+  - change: background-subagent-ux
+    reason: "introduces the subagent-run-lifecycle capability and the asking state this change extends"

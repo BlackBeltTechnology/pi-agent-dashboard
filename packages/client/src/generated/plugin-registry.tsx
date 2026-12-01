@@ -11,7 +11,7 @@ import { FolderKbSection, catalog as kb_catalog } from "@blackbelt-technology/pi
 import { FolderMcpSection } from "@blackbelt-technology/pi-dashboard-mcp-client-plugin";
 import { catalog as roles_catalog } from "@blackbelt-technology/pi-dashboard-roles-plugin";
 import { SkillAtlasSection, FolderAtlasMenu, ProjectAtlasClaim, GlobalAtlasClaim, SkillAtlasSettings, catalog as skill_atlas_catalog } from "@blackbelt-technology/pi-dashboard-skill-atlas-plugin";
-import { isAgentResultNotReceived, agentRowStatus, agentStop, agentStopLabel, catalog as subagents_catalog, sessionEventReducer as subagents_sessionEventReducer, toolRowFinalizers as subagents_toolRowFinalizers } from "@blackbelt-technology/pi-dashboard-subagents-plugin";
+import { isAgentResultNotReceived, agentRowStatus, agentStop, agentStopLabel, SubagentMailCard, SubagentRunCard, catalog as subagents_catalog, sessionEventReducer as subagents_sessionEventReducer, toolRowFinalizers as subagents_toolRowFinalizers } from "@blackbelt-technology/pi-dashboard-subagents-plugin";
 import { FolderTeamSection, catalog as team_catalog } from "@blackbelt-technology/pi-dashboard-team-plugin";
 import { FolderSimSection, catalog as sim_catalog } from "@blackbelt-technology/pi-dashboard-sim-plugin";
 import { MemorySubcard, shouldRenderMemorySubcard, isPipelineDetailActive, OmEntryCard, catalog as blackhole_catalog } from "@blackbelt-technology/pi-dashboard-blackhole-plugin";
@@ -171,7 +171,8 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
         "emits": [
             "agent-teams:mail",
             "agent-teams:team_closed",
-            "agent-teams:changed"
+            "agent-teams:changed",
+            "agent-teams:inproc"
         ]
     },
     claims: [
@@ -757,8 +758,8 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
             },
             {
                 "slot": "shell-overlay-route",
-                "component": "SubagentPopoutClaim",
-                "module": "./src/client/SubagentPopoutClaim.tsx",
+                "component": "SubagentDetailClaim",
+                "module": "./src/client/SubagentDetailClaim.tsx",
                 "path": "/session/:sessionId/subagent/:agentId",
                 "sessionParam": "sessionId",
                 "depth": 2,
@@ -774,6 +775,22 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "rowStatus": "agentRowStatus",
                 "stop": "agentStop",
                 "stopLabel": "agentStopLabel"
+            },
+            {
+                "slot": "tool-renderer",
+                "component": "AgentControlRenderer",
+                "module": "./src/client/AgentControlRenderer.tsx",
+                "toolName": "AgentControl"
+            },
+            {
+                "slot": "custom-entry-renderer",
+                "component": "SubagentMailCard",
+                "customType": "subagents:mail"
+            },
+            {
+                "slot": "custom-entry-renderer",
+                "component": "SubagentRunCard",
+                "customType": "subagents:run"
             }
         ],
         "client": "./src/client/index.tsx",
@@ -800,8 +817,11 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
       { pluginId: "subagents", priority: 100, slot: "settings-section", tab: "general", Component: lazyClaim(() => import("../../../subagents-plugin/src/client/SubagentsSettings"), "SubagentsSettings") },
       { pluginId: "subagents", priority: 100, slot: "composer-dock-process-group", Component: lazyClaim(() => import("../../../subagents-plugin/src/client/SubagentDockGroup"), "SubagentDockGroup") },
       { pluginId: "subagents", priority: 100, slot: "composer-dock-process-group", Component: lazyClaim(() => import("../../../subagents-plugin/src/client/SubagentDockGroup"), "BackgroundSubagentDockGroup") },
-      { pluginId: "subagents", priority: 100, slot: "shell-overlay-route", path: "/session/:sessionId/subagent/:agentId", sessionParam: "sessionId", depth: 2, parentPath: "/session/:sessionId", Component: lazyClaim(() => import("../../../subagents-plugin/src/client/SubagentPopoutClaim"), "SubagentPopoutClaim") },
+      { pluginId: "subagents", priority: 100, slot: "shell-overlay-route", path: "/session/:sessionId/subagent/:agentId", sessionParam: "sessionId", depth: 2, parentPath: "/session/:sessionId", Component: lazyClaim(() => import("../../../subagents-plugin/src/client/SubagentDetailClaim"), "SubagentDetailClaim") },
       { pluginId: "subagents", priority: 100, slot: "tool-renderer", toolName: "Agent", expandWhileRunning: true, Component: lazyClaim(() => import("../../../subagents-plugin/src/client/AgentToolRenderer"), "AgentToolRenderer"), resultPending: isAgentResultNotReceived, rowStatus: agentRowStatus, stop: agentStop, stopLabel: agentStopLabel },
+      { pluginId: "subagents", priority: 100, slot: "tool-renderer", toolName: "AgentControl", Component: lazyClaim(() => import("../../../subagents-plugin/src/client/AgentControlRenderer"), "AgentControlRenderer") },
+      { pluginId: "subagents", priority: 100, slot: "custom-entry-renderer", customType: "subagents:mail", Component: SubagentMailCard },
+      { pluginId: "subagents", priority: 100, slot: "custom-entry-renderer", customType: "subagents:run", Component: SubagentRunCard },
     ],
     sessionEventReducer: subagents_sessionEventReducer,
     toolRowFinalizers: subagents_toolRowFinalizers,
@@ -1424,4 +1444,4 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
   },
 ];
 
-export const PLUGIN_REGISTRY_HASH = "690d0a91b1860ea9caa4fd8d22d01734babed9838711ee59156a1159a9a5fd36";
+export const PLUGIN_REGISTRY_HASH = "491a563579eb2d5694b0d3cfab3151dcb994b1430815c546f38709fd8d07ddbd";

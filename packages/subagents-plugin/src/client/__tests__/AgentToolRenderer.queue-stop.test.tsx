@@ -64,7 +64,7 @@ afterEach(() => {
 });
 
 describe("queued card (#E1-#E3)", () => {
-  it("#E1 with producer queue info: position, slot reading, wait time, no spinner, popout disabled", () => {
+  it("#E1 with producer queue info: position, slot reading, wait time, no spinner, Open disabled", () => {
     const { container } = render(card({ status: "queued", queuePosition: 2, activeSlots: 4, maxConcurrent: 4, durationMs: 1000 }));
     expect(screen.getByTestId("agent-queue-pill").textContent).toBe("#2 in queue");
     expect(screen.getByTestId("agent-slot-reading").textContent).toBe("4/4");
@@ -72,7 +72,7 @@ describe("queued card (#E1-#E3)", () => {
     expect(container.querySelector(".animate-spin")).toBeNull();
     expect(container.innerHTML).not.toMatch(/border-yellow-500/);
     expect(container.innerHTML).toMatch(/border-dashed/);
-    const popout = screen.getByRole("button", { name: /popout/i }) as HTMLButtonElement;
+    const popout = screen.getByRole("button", { name: /^open$/i }) as HTMLButtonElement;
     expect(popout.disabled).toBe(true);
   });
 

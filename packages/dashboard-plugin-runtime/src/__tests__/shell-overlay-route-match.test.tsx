@@ -81,7 +81,7 @@ function setupOutsideProvider(
 
 describe("useShellOverlayRouteMatched", () => {
   const FlowAgentPopoutClaim: React.FC = () => null;
-  const SubagentPopoutClaim: React.FC = () => null;
+  const SubagentDetailClaim: React.FC = () => null;
 
   const flowAgentClaim: ClaimEntry = {
     pluginId: "flows",
@@ -98,7 +98,7 @@ describe("useShellOverlayRouteMatched", () => {
     slot: "shell-overlay-route",
     path: "/session/:sessionId/subagent/:agentId",
     sessionParam: "sessionId",
-    Component: SubagentPopoutClaim,
+    Component: SubagentDetailClaim,
   };
 
   it("matches the production flow-agent popout URL with URL-encoded flow id", () => {

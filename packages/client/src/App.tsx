@@ -85,7 +85,7 @@ import { openStagingSocket } from "./lib/api/staging-socket.js";
 import { EMPTY_CANVAS_STATE } from "./lib/canvas/canvas-gate.js";
 import { useCanvasToolScalars } from "./lib/canvas/use-canvas-tool-scalars.js";
 import { composerLiveness, isComposerWorking } from "./lib/chat/composer-liveness.js";
-// SubagentPopoutPage no longer imported by the shell — it's registered via
+// SubagentDetailPage no longer imported by the shell — it's registered via
 // the subagents-plugin's `shell-overlay-route` claim and mounted through
 // `<ShellOverlayRouteSlot>` below. See change: add-flow-agent-popout.
 import { applyPromptTimeout, carryInteractiveRequests, createInitialState, deriveBannerState, reduceEvent, resolveInteractiveRequest, type SessionState } from "./lib/chat/event-reducer.js";
@@ -1673,7 +1673,7 @@ export default function App() {
   }, [selectedId, send, status]);
 
   // Cold-open subscription for plugin overlay routes is now the claim's
-  // responsibility — each claim (e.g. SubagentPopoutClaim)
+  // responsibility — each claim (e.g. SubagentDetailClaim)
   // subscribes on mount via `usePluginSend({ type: "subscribe", ... })`.
   // See change: add-flow-agent-popout.
 

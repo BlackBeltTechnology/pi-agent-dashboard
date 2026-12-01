@@ -1,7 +1,7 @@
 # Pi Dashboard Subagents Plugin
 
 Built-in Pi Dashboard plugin providing the subagent inspector — `SubagentDetailView`,
-`SubagentPopoutPage`, and the timeline-entry types.
+`SubagentDetailPage`, and the timeline-entry types.
 
 Claims the `settings-section` and `shell-overlay-route` slots. Consumes the wire
 contract emitted by `@blackbelt-technology/pi-dashboard-subagents`.
