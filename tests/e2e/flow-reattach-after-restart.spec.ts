@@ -11,6 +11,9 @@ import { byTestId, sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
  * acp-restart-midturn.spec.ts, flow-replay-after-flush.spec.ts,
  * flow-abort-plugin-action.spec.ts).
  */
+// Marker the plain-text faux scenario streams (qa/fixtures/faux-scenarios.ts).
+const PLAIN_TEXT_MARKER = "The quick brown faux jumps over the lazy dog.";
+
 async function serverPid(page: Page): Promise<number | null> {
   try {
     const res = await page.request.get("/api/health", { timeout: 5_000 });
@@ -78,7 +81,9 @@ test.describe("flow reattach after a server restart (L3)", () => {
     // pi persists custom entries only after an assistant message, so the run
     // and its close are both on disk for the post-restart replay.
     await sendPrompt(page, "[[faux:plain-text]] go");
-    await expect(page.getByText(/plain/i).first()).toBeVisible({ timeout: 60_000 });
+    // The assistant's own reply (never the echoed prompt), so the run's
+    // entries are persisted before the restart.
+    await expect(page.getByText(PLAIN_TEXT_MARKER).first()).toBeVisible({ timeout: 60_000 });
     await waitForFlowsChip(page);
     await chipRun(page).click();
     await pickFlow(page, "slow");

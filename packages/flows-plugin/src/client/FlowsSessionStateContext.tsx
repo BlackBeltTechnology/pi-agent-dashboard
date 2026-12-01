@@ -184,8 +184,8 @@ export function reduceFlowsSessionState(
       if (runId) {
         closedRunIds.add(runId);
       } else {
-        // Legacy clear-all: every run so far stays gone.
-        for (const id of runs.keys()) closedRunIds.add(id);
+        // Legacy clear-all: every run seen so far (orphans included) stays gone.
+        for (const id of order.keys()) closedRunIds.add(id);
         runs.clear();
         legacy = null;
         legacyStates.clear();
@@ -202,10 +202,13 @@ export function reduceFlowsSessionState(
       continue;
     }
     if (type === FLOW_RUN_SNAPSHOT_EVENT) {
-      if (!runId || lastSnapshotAt.get(runId) !== i) continue;
+      if (!runId) continue;
+      // First sight counts for the rank tie-break even when this snapshot is
+      // not the one that seeds the state.
+      seen(runId);
+      if (lastSnapshotAt.get(runId) !== i) continue;
       const seeded = deserializeFlowState(data.state);
       if (!seeded) continue;
-      seen(runId);
       runs.set(runId, seeded);
       const ts = toEventTime(data.startedAt);
       startedAt.set(runId, ts);

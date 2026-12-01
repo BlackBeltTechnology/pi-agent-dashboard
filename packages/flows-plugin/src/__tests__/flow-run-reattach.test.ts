@@ -208,6 +208,18 @@ describe("A live run reattaches from a snapshot", () => {
     expect(s!.flowState).toEqual(before);
   });
 
+  it("an earlier, superseded snapshot still counts as the run's first sight (tie-break)", () => {
+    const r = fold([started("r", "R", 500)]);
+    const s = reduceFlowsSessionState([snapshot("R", 500, r), started("s", "S", 500), snapshot("R", 500, r)]);
+    expect(s.flowState?.runId).toBe("S");
+  });
+
+  it("a legacy clear-all also closes orphan runs, so a later snapshot never re-shows them", () => {
+    const s = reduceFlowsSessionState([agentStarted("R", "s1"), dismissed(), snapshot("R", 10, live())]);
+    expect(s.orphanRunIds).toBeUndefined();
+    expect(s.flowState).toBeNull();
+  });
+
   it("orphans: an event without a start is an orphan until finished, closed or snapshotted", () => {
     expect(reduceFlowsSessionState([agentStarted("R", "s1")]).orphanRunIds).toEqual(["R"]);
     expect(reduceFlowsSessionState([agentStarted("R", "s1"), complete("f", "R", "success")]).orphanRunIds).toBeUndefined();
