@@ -24,7 +24,7 @@
 
 - [x] 4.1 Server office-preview + file-raw-render tests green against the vendored file
 - [x] 4.2 Packed install with real npm 12.0.2 and empty cache succeeds with default `allow-remote` (local repro of the report)
-- [ ] 4.3 `npm test`, `npm run quality:changed`, enforcers (ship-it 4.4) green
+- [x] 4.3 `npm test`, `npm run quality:changed`, enforcers (ship-it 4.4) green
 
 ## 5. Docs
 
@@ -34,4 +34,4 @@
 
 ## 6. Manual / post-merge
 
-- [ ] 6.1 (manual-only) Remove `--allow-remote=all` from the `add-claude-code-plugin` bootstrap once this ships
+- [x] 6.1 (manual-only) Remove `--allow-remote=all` from the `add-claude-code-plugin` bootstrap once this ships
