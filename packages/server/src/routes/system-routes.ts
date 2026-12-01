@@ -52,7 +52,7 @@ import type { EventLoopSpikeMetrics } from "../metrics/eventloop-spike-metrics.j
 import type { HydrationMetrics } from "../metrics/hydration-metrics.js";
 import { getModelProxyStatus } from "../model-proxy/registry-singleton.js";
 import { type DroppedFrameStats, EMPTY_DROPPED_FRAME_STATS, EMPTY_SOCKET_BUFFER_OCCUPANCY, type SocketBufferOccupancy } from "../pairing/browser-gateway.js";
-import { exitBarrier, settleThenExit } from "../lifecycle/credential-exit-barrier.js";
+import { exitBarrier, scheduleExit } from "../lifecycle/credential-exit-barrier.js";
 import { recordExitIntent } from "../persistence/boot-state.js";
 import { EMPTY_STORE_RETENTION, EMPTY_TRIM_STATS, type StoreRetention, type TrimStats } from "../persistence/memory-event-store.js";
 import type { MetaPersistence } from "../persistence/meta-persistence.js";
@@ -1592,7 +1592,7 @@ export function registerSystemRoutes(
       // See change: settle-server-credential-writes-on-exit.
       exitBarrier.closeGate();
       exitBarrier.commitExit(0);
-      setTimeout(() => void settleThenExit(0), 100);
+      scheduleExit(0, 100);
       return { ok: true };
     },
   );
@@ -1669,7 +1669,7 @@ export function registerSystemRoutes(
         // See change: settle-server-credential-writes-on-exit.
         exitBarrier.closeGate();
         exitBarrier.commitExit(ELECTRON_RESTART_EXIT_CODE);
-        setTimeout(() => void settleThenExit(ELECTRON_RESTART_EXIT_CODE), 200);
+        scheduleExit(ELECTRON_RESTART_EXIT_CODE, 200);
         return { ok: true };
       }
 
@@ -1720,7 +1720,7 @@ export function registerSystemRoutes(
         exitBarrier.reopen();
         throw err;
       }
-      setTimeout(() => void settleThenExit(0), 200);
+      scheduleExit(0, 200);
       return { ok: true };
     },
   );

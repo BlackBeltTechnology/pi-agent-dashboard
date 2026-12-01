@@ -36,6 +36,8 @@ export function createExitSignalHandler(deps: ExitSignalDeps): (signal: NodeJS.S
     } catch {
       /* best-effort */
     }
-    void deps.settleThenExit(0);
+    deps.settleThenExit(0).catch(() => {
+      deps.log("[dashboard] exit sequence failed");
+    });
   };
 }

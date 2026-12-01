@@ -164,7 +164,9 @@ describe("credential exit barrier", () => {
       await created.promise;
       return { ModelRuntime: { create: async () => fakeRuntime(new Set([d.promise])) } };
     });
-    void getServerModelRuntime();
+    getServerModelRuntime().catch(() => {
+      /* creation outcome is asserted through settle() */
+    });
     const exit = vi.fn();
 
     const done = settleThenExit(0, { exit, log });
@@ -181,7 +183,9 @@ describe("credential exit barrier", () => {
     _setRuntimeModuleLoaderForTests(async () => {
       throw new Error("boom secret-detail");
     });
-    void getServerModelRuntime().catch(() => {});
+    getServerModelRuntime().catch(() => {
+      /* creation failure is the scenario under test */
+    });
     const exit = vi.fn();
 
     await settleThenExit(0, { exit, log });
@@ -194,7 +198,9 @@ describe("credential exit barrier", () => {
   it("E6c: a creation that never finishes exits at the budget", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     _setRuntimeModuleLoaderForTests(() => new Promise<never>(() => {}));
-    void getServerModelRuntime().catch(() => {});
+    getServerModelRuntime().catch(() => {
+      /* creation failure is the scenario under test */
+    });
     const exit = vi.fn();
 
     const done = settleThenExit(0, { exit, log });
@@ -209,7 +215,9 @@ describe("credential exit barrier", () => {
     await getServerModelRuntime();
     const exit = vi.fn();
     const gate = deferred();
-    void exitBarrier.guard(() => gate.promise);
+    exitBarrier.guard(() => gate.promise).catch(() => {
+      /* the guarded call's own outcome is irrelevant here */
+    });
 
     const done = settleThenExit(0, { exit, log });
     await flush();

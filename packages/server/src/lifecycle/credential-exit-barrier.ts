@@ -74,12 +74,17 @@ class ExitBarrier {
   guard<T>(work: () => Promise<T>): Promise<T> {
     if (this.closed) return Promise.reject(new ServerStoppingError());
     const promise = work();
-    const tracked = promise.then(
-      () => undefined,
-      () => undefined,
-    );
+    // `tracked` never rejects (both arms swallow), so it is safe to wait on and
+    // removes itself once settled; the caller still sees the real `promise`.
+    const tracked: Promise<void> = promise
+      .then(
+        () => undefined,
+        () => undefined,
+      )
+      .finally(() => {
+        this.inflight.delete(tracked);
+      });
     this.inflight.add(tracked);
-    void tracked.finally(() => this.inflight.delete(tracked));
     return promise;
   }
 
@@ -187,4 +192,16 @@ export async function settleThenExit(code: number, options: SettleThenExitOption
   }
   const exit = options.exit ?? ((c: number) => process.exit(c));
   exit(exitBarrier.latchedExitCode() ?? code);
+}
+
+/**
+ * Exit with the latched code after `delayMs` (the routes reply first), settling
+ * credential writes in between. The single place a runtime-phase exit is armed.
+ */
+export function scheduleExit(code: number, delayMs: number, options: SettleThenExitOptions = {}): void {
+  setTimeout(() => {
+    settleThenExit(code, options).catch(() => {
+      console.error("[credential-barrier] exit sequence failed");
+    });
+  }, delayMs);
 }

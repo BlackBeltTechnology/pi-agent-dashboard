@@ -2,6 +2,8 @@
  * The two production sites that start runtime auth work are gated by the exit
  * barrier, and no third site exists. Pins test-plan #E1 and #T6.
  * See change: settle-server-credential-writes-on-exit.
+ *
+ * @structural-pin T6 stays-small guard: a new `.getAuth(`/`.streamSimple(` caller outside the two gated sites would start runtime auth work the exit barrier neither refuses nor waits for; only a source scan sees a call site that has no test yet
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -69,7 +71,12 @@ describe("exit gate at the auth call sites", () => {
     await new Promise((r) => setImmediate(r));
 
     const settled = vi.fn();
-    void exitBarrier.settle(2000, () => {}).then(settled);
+    exitBarrier
+      .settle(2000, () => {})
+      .then(settled)
+      .catch(() => {
+        /* settle never rejects */
+      });
     await new Promise((r) => setImmediate(r));
     expect(settled).not.toHaveBeenCalled();
 

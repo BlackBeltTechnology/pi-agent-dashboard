@@ -1,6 +1,8 @@
 /**
  * Static contracts that keep the exit barrier un-bypassable. Pins test-plan
  * #T7 and #T8. See change: settle-server-credential-writes-on-exit.
+ *
+ * @structural-pin ownership/placement guard: cli.ts is the sole SIGTERM owner and starts the daemon on import, and no stop() harness can observe that the gate closes before flows abort; a second exit-forcing owner or a raw process.exit is a source-level fact
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -49,7 +51,7 @@ describe("T8: every runtime-phase exit goes through settleThenExit", () => {
       .filter((l) => !l.trim().startsWith("//") && !l.trim().startsWith("*"))
       .join("\n");
     expect(code).not.toMatch(/process\.exit\(/);
-    expect(code.match(/settleThenExit\(/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(code.match(/scheduleExit\(/g)?.length).toBe(3);
   });
 
   it("the signal handler wiring in cli.ts uses createExitSignalHandler, not process.exit", () => {
