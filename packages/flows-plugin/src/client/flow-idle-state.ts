@@ -191,7 +191,7 @@ export function toEventTime(ts: unknown): number {
 /** Clock slack between a live `flow_started` (stamped at forward time) and its
  *  replayed copy (stamped at entry time). See change:
  *  fix-flow-reattach-per-run-state (D2). */
-export const ATTACH_CLOCK_SLACK_MS = 5_000;
+const ATTACH_CLOCK_SLACK_MS = 5_000;
 
 /** Replay catch-up: a `flow_started` more than the clock slack newer than the
  *  attach baseline, so a restart's re-stamped copy of the baseline start never

@@ -21,7 +21,7 @@ import type { FlowAgentState, FlowState } from "./types.js";
 export const FLOW_RUN_SNAPSHOT_EVENT = "flow_run_snapshot";
 
 /** Per-string cap (same as the store's generic string cap). */
-export const SNAPSHOT_STRING_CAP = 4000;
+const SNAPSHOT_STRING_CAP = 4000;
 /** Snapshot `data` budget: min(192 KiB, default 256 KiB ceiling − 8 KiB). */
 export const SNAPSHOT_BUDGET_BYTES = 192 * 1024;
 
@@ -85,52 +85,48 @@ function cards(state: SerializedFlowState): FlowAgentState[] {
   return out;
 }
 
+/** D4 step 1: empty the oldest tool bodies (keep `toolName`; keep a recorded
+ *  output as "" so a later live result never attaches to a trimmed call) until
+ *  the size estimate fits. */
+function emptyToolBodies(all: FlowAgentState[], size: number, budget: number): void {
+  for (const card of all) {
+    for (let i = 0; i < card.detailHistory.length && size > budget; i++) {
+      const e = card.detailHistory[i];
+      if (e.kind !== "tool") continue;
+      const trimmed: FlowDetailEntry = { ...e, input: "", ...(e.output !== undefined ? { output: "" } : {}) };
+      size -= byteLen(e) - byteLen(trimmed);
+      card.detailHistory[i] = trimmed;
+    }
+  }
+}
+
+/** D4 steps 2–3: drop the oldest non-log entries until the size estimate fits
+ *  (run to the end, only code-step logs remain). Returns whether any dropped. */
+function dropOldestEntries(all: FlowAgentState[], size: number, budget: number): boolean {
+  let dropped = false;
+  for (const card of all) {
+    card.detailHistory = card.detailHistory.filter((e) => {
+      if (size <= budget || isLog(card, e)) return true;
+      size -= byteLen(e) + 1;
+      dropped = true;
+      return false;
+    });
+  }
+  return dropped;
+}
+
 /**
  * Bound a snapshot `data` envelope to `budget` bytes (UTF-8 JSON). Returns `data`
  * unchanged when it fits; otherwise a trimmed copy with `state.historyTrimmed`.
+ * Running sizes are estimates (separator commas), so each pass re-measures.
  */
 export function trimToBudget(data: RunSnapshotData, budget: number = SNAPSHOT_BUDGET_BYTES): RunSnapshotData {
   if (byteLen(data) <= budget) return data;
   const copy = JSON.parse(JSON.stringify(data)) as RunSnapshotData;
   copy.state.historyTrimmed = true;
   const all = cards(copy.state);
+  emptyToolBodies(all, byteLen(copy), budget);
   let size = byteLen(copy);
-  const fits = () => size <= budget;
-
-  // 1. Empty the oldest tool bodies (keep toolName; keep a recorded output
-  //    marker so a later live result never attaches to a trimmed call).
-  for (const card of all) {
-    for (let i = 0; i < card.detailHistory.length && !fits(); i++) {
-      const e = card.detailHistory[i];
-      if (e.kind !== "tool") continue;
-      const before = byteLen(e);
-      const trimmed: FlowDetailEntry = { ...e, input: "", ...(e.output !== undefined ? { output: "" } : {}) };
-      card.detailHistory[i] = trimmed;
-      size -= before - byteLen(trimmed);
-    }
-  }
-  size = byteLen(copy);
-  if (fits()) return copy;
-
-  // 2. Drop the oldest non-log entries until it fits. Run to the end, this is
-  //    step 3 of D4 (only code-step logs remain).
-  //    The running size is an estimate (separator commas), so re-measure and
-  //    repeat while entries remain to drop.
-  while (!fits()) {
-    let dropped = false;
-    for (const card of all) {
-      if (fits()) break;
-      const kept: FlowDetailEntry[] = [];
-      for (const e of card.detailHistory) {
-        if (!fits() && !isLog(card, e)) {
-          size -= byteLen(e) + 1;
-          dropped = true;
-        } else kept.push(e);
-      }
-      card.detailHistory = kept;
-    }
-    if (!dropped) break;
-    size = byteLen(copy);
-  }
+  while (size > budget && dropOldestEntries(all, size, budget)) size = byteLen(copy);
   return copy;
 }

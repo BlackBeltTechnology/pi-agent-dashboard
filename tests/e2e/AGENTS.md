@@ -136,7 +136,7 @@ One row per file.
 | `fixtures.ts` | → `fixtures.ts.AGENTS.md` |
 | `flow-attach-before-run.spec.ts` | → `flow-attach-before-run.spec.ts.AGENTS.md` |
 | `flow-live-no-double-render.spec.ts` | → `flow-live-no-double-render.spec.ts.AGENTS.md` |
-| `flow-reattach-after-restart.spec.ts` | L3 F5: live `e2e:ask` run reattaches after `POST /api/restart` + reload via bridge `flow_run_snapshot`. F6: dashboard-aborted `e2e:slow` stays closed across restart. See change: fix-flow-reattach-per-run-state. |
+| `flow-reattach-after-restart.spec.ts` | → `flow-reattach-after-restart.spec.ts.AGENTS.md` |
 | `flow-roundtrip.spec.ts` | → `flow-roundtrip.spec.ts.AGENTS.md` |
 | `flows-dock-chip.spec.ts` | L3 FLOWS dock chip vs real pi-flows + faux: F1/F2 replayed catalog (no `flow.request-catalog` ask; same… → see `flows-dock-chip.spec.ts.AGENTS.md` |
 | `flows-edit-mode-no-project-writes.spec.ts` | → `flows-edit-mode-no-project-writes.spec.ts.AGENTS.md` |

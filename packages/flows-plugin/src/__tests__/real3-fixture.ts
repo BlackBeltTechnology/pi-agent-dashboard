@@ -63,8 +63,8 @@ export function runRecords(spec: RunSpec): FlowRecord[] {
   return recs;
 }
 
-export const T_F866 = Date.parse("2026-11-26T10:00:00Z");
-export const T_9EB0 = Date.parse("2026-11-30T10:00:00Z");
+const T_F866 = Date.parse("2026-11-26T10:00:00Z");
+const T_9EB0 = Date.parse("2026-11-30T10:00:00Z");
 export const T_D585 = Date.parse("2026-12-01T10:00:00Z");
 
 export const REAL3_RUNS: RunSpec[] = [
