@@ -62,7 +62,8 @@ beforeAll(() => {
   trackedFiles = new Set(git(["ls-files"]).split("\n").filter(Boolean));
   ownedFiles = git(["ls-files", ...OWNED])
     .split("\n")
-    .filter((f) => f && SCANNED_EXTENSIONS.test(f));
+    // Vendored third-party bundles (packages/server/vendor/xlsx) are not code this guard governs.
+    .filter((f) => f && SCANNED_EXTENSIONS.test(f) && !f.includes("/vendor/"));
 });
 
 const ARTIFACT_TEST = "packages/server/src/__tests__/pi-resource-activation-timeout.test.ts";
