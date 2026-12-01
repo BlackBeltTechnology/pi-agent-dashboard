@@ -10,7 +10,7 @@ The package SHALL expose a `pi-transcribe` bin and the `video-transcription` pi 
 The run SHALL log its progress. After discovery it SHALL log `Found <total> files: <n> to process, <m> already transcribed`. For each file it SHALL log `Processing: <file>`, then `  Audio already extracted: <mp3>` or `  Extracting audio...` for video sources, then `  Transcribing via <backend> API...` and `  Saved: <srt>` per backend, and `Done: <file>` when the file was newly transcribed.
 
 #### Scenario: Missing API key aborts the run
-- **WHEN** the Soniox backend is selected (`TRANSCRIBE_BACKEND` is empty or names `soniox`)
+- **WHEN** the Soniox backend is selected (for example `TRANSCRIBE_BACKEND` is empty, `both`, `all`, names `soniox`, or holds only unknown names)
 - **AND** `pi-transcribe` runs with no `SONIOX_API_KEY` in the environment or in any `.env` file
 - **THEN** the process prints `SONIOX_API_KEY is not set. ...` to stderr
 - **AND** exits with code 1 before it uploads anything
@@ -75,7 +75,7 @@ For each selected backend, the CLI SHALL write the transcript as UTF-8 to a sibl
 - **THEN** the run writes `meeting.srt` from Soniox and `meeting.diarize.srt` from AssemblyAI
 
 ### Requirement: Backend selection and configuration
-The configuration SHALL select backends from `TRANSCRIBE_BACKEND`. The value is case-insensitive. It accepts `soniox`, `assemblyai`, `both`, `all`, or a comma-separated list. Unknown names SHALL be dropped and duplicates SHALL be collapsed. An empty or fully unknown value SHALL fall back to `soniox`. The configuration SHALL look up each selected backend's key in this order: the environment, `.env` in the current working directory, then `.env` in the fallback directory. The fallback directory defaults to the directory of the config module itself (`packages/video-transcription/src/` when run from source), not the package root. The fallback lookup SHALL be skipped when that directory resolves to the current working directory. Soniox uses `SONIOX_API_KEY` and AssemblyAI uses `ASSEMBLY_AI_KEY`. All keys SHALL be resolved before any work starts.
+The configuration SHALL select backends from `TRANSCRIBE_BACKEND`. The value is case-insensitive. It accepts `soniox`, `assemblyai`, `both`, `all`, or a comma-separated list. Unknown names SHALL be dropped and duplicates SHALL be collapsed. An empty or fully unknown value SHALL fall back to `soniox`. The configuration SHALL look up each selected backend's key in this order: the environment, `.env` in the current working directory, then `.env` in the fallback directory. The fallback directory defaults to the package root (`packages/video-transcription/`, the parent of the config module's `src/` directory). The fallback lookup SHALL be skipped when that directory resolves to the current working directory. Soniox uses `SONIOX_API_KEY` and AssemblyAI uses `ASSEMBLY_AI_KEY`. All keys SHALL be resolved before any work starts.
 
 The configuration SHALL also apply these settings:
 - `MAX_CHUNK_HOURS` is a positive float. Otherwise the default is 4.5 hours for Soniox and 9 hours for AssemblyAI.
@@ -97,7 +97,7 @@ The configuration SHALL also apply these settings:
 - **THEN** the key resolves to `abc` with the quotes removed
 
 #### Scenario: Module-directory .env fallback
-- **WHEN** the key is in neither the environment nor `<cwd>/.env`, and `.env` beside the config module contains `SONIOX_API_KEY=abc`
+- **WHEN** the key is in neither the environment nor `<cwd>/.env`, and `.env` in the package root contains `SONIOX_API_KEY=abc`
 - **THEN** the key resolves to `abc`
 
 #### Scenario: Invalid size limit
@@ -244,12 +244,16 @@ The CLI SHALL process pending files through a worker pool with at most `TRANSCRI
 ### Requirement: SRT naming contract with speaker identification
 The SRT suffixes that transcription produces SHALL match the names the speaker identification feature uses to find the source media. Speaker identification strips `.diarize.srt`, `.named.srt` or `.srt` from a transcript name to get its media stem. It then looks for sibling media in the fixed order `.mkv`, `.mp4`, `.mov`, `.m4a`, `.mp3`, which is the same set that discovery transcribes.
 
-The contract covers only the default suffixes. A `TRANSCRIBE_SRT_SUFFIX` override other than `.srt` or `.diarize.srt` is outside it: transcription still writes the file, but speaker identification cannot map it back to its media.
+The contract covers only the suffixes speaker identification strips: `.srt`, `.diarize.srt` and `.named.srt`. Any other `TRANSCRIBE_SRT_SUFFIX` override is outside it: transcription still writes the file, but speaker identification derives the wrong stem. It then finds no media, or picks a sibling that happens to match the derived stem.
 
 #### Scenario: Custom suffix does not map back to its media (known limitation)
-- **WHEN** `TRANSCRIBE_SRT_SUFFIX=.custom.srt` produced `talk.custom.srt` from `talk.mp4`
+- **WHEN** `TRANSCRIBE_SRT_SUFFIX=.custom.srt` produced `talk.custom.srt` from `talk.mp4`, and no media named `talk.custom.<ext>` exists
 - **THEN** speaker identification strips only `.srt`, derives the stem `talk.custom`
 - **AND** finds no sibling media for it
+
+#### Scenario: Custom suffix matches the wrong media (known limitation)
+- **WHEN** `talk.custom.srt` was produced from `talk.mp4` with `TRANSCRIBE_SRT_SUFFIX=.custom.srt`, and `talk.custom.mp4` also exists
+- **THEN** media resolution for `talk.custom.srt` returns `talk.custom.mp4`, not `talk.mp4`
 
 #### Scenario: AssemblyAI output maps back to its video
 - **WHEN** `talk.diarize.srt` was produced from `talk.mp4`, and `talk.m4a` also exists
