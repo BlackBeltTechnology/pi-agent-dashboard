@@ -15,7 +15,18 @@
  * See change: add-provider-advanced-settings (D4, tasks 1.3 / 1.9).
  */
 import type { ProviderBlock } from "@blackbelt-technology/pi-dashboard-shared/provider-overrides.js";
-import { literalConfigValue } from "./internal-registry.js";
+
+/**
+ * Escape a resolved literal for pi's config-value syntax. pi reads a
+ * registered `apiKey` / header value as a TEMPLATE: a leading `!` runs a
+ * shell command and `$NAME` interpolates the environment (and a failed
+ * resolution echoes the value into its error). `$$` and `$!` are pi's escapes
+ * for a literal `$` / `!`. See change: collapse-model-proxy-onto-modelruntime (D3).
+ */
+export function literalConfigValue(value: string): string {
+  const escaped = value.replace(/\$/g, "$$$$");
+  return escaped.startsWith("!") ? `$${escaped}` : escaped;
+}
 
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const ENV_NAME_PREFIX = /^[A-Za-z_][A-Za-z0-9_]*/;

@@ -14,7 +14,7 @@
 import { parseModelId } from "@blackbelt-technology/pi-dashboard-shared/model-id.js";
 import type { ProviderBlock } from "@blackbelt-technology/pi-dashboard-shared/provider-overrides.js";
 import type { InternalAuthStorage } from "./internal-auth-storage.js";
-import { applyBlockToModels, authSideConfig, type BlockModelsResult, resolveBlockValue } from "./models-block-apply.js";
+import { applyBlockToModels, authSideConfig, type BlockModelsResult, literalConfigValue, resolveBlockValue } from "./models-block-apply.js";
 import { isOauthIncompatible } from "./oauth-compat.js";
 import { type BlockError, ValidatorMissingError, validateProviderBlocks } from "./pi-models-validator.js";
 import type { RuntimeProviderConfig, ServerModelRuntime } from "./server-model-runtime.js";
@@ -97,17 +97,8 @@ export interface InternalRegistryDeps {
 /** Why a model is listed in diagnostics but not routable. */
 export type ExcludedReason = null | "no-credential" | "oauth-incompatible" | "command_value";
 
-/**
- * Escape a resolved literal for pi's config-value syntax. pi reads a
- * registered `apiKey` / header value as a TEMPLATE: a leading `!` runs a
- * shell command and `$NAME` interpolates the environment (and a failed
- * resolution echoes the value into its error). `$$` and `$!` are pi's escapes
- * for a literal `$` / `!`. See change: collapse-model-proxy-onto-modelruntime (D3).
- */
-export function literalConfigValue(value: string): string {
-  const escaped = value.replace(/\$/g, "$$$$");
-  return escaped.startsWith("!") ? `$${escaped}` : escaped;
-}
+// `literalConfigValue` lives in the leaf `models-block-apply.ts` (no import cycle); re-exported for callers.
+export { literalConfigValue } from "./models-block-apply.js";
 
 function literalHeaders(headers: Record<string, string>): Record<string, string> {
   return Object.fromEntries(Object.entries(headers).map(([k, v]) => [k, literalConfigValue(String(v))]));
