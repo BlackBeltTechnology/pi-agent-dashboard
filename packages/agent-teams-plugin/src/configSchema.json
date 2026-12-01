@@ -115,6 +115,38 @@
       "minimum": 0,
       "maximum": 14000
     },
+    "maxTemplateBytes": {
+      "type": "integer",
+      "default": 65536,
+      "description": "Maximum size (bytes) of a team template file; larger files are listed invalid (template_too_large).",
+      "minimum": 1
+    },
+    "hookTimeoutMs": {
+      "type": "integer",
+      "default": 10000,
+      "description": "Default per-command hook timeout; always capped by the remaining op-gate budget (opGateBudgetMs). Invalid values fall back to the default.",
+      "minimum": 1
+    },
+    "hookMaxRetries": {
+      "type": "integer",
+      "default": 3,
+      "description": "Consecutive TeammateIdle hook blocks per member before the idle is accepted and the lead is notified. 0 means idle hooks never block. Invalid values fall back to the default.",
+      "minimum": 0
+    },
+    "planMaxChars": {
+      "type": "integer",
+      "default": 6000,
+      "description": "Maximum characters of a submitted plan (also bounds a plan decision's feedback). The effective cap is min(planMaxChars, maxMessageChars - 500) and 120 lines. Invalid values fall back to the default.",
+      "minimum": 1
+    },
+    "planModeTools": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": ["read", "grep", "find", "ls"],
+      "description": "Tools a member keeps while its plan is awaiting approval (read-only set). bash, edit, write and unknown names are dropped with a startup warning."
+    },
     "autoDispatch": {
       "type": "boolean",
       "default": true,
@@ -138,9 +170,72 @@
       "default": [],
       "description": "Additional absolute directory roots a per-member cwd may live under, besides the lead's cwd."
     },
+    "openspecGroupParallel": {
+      "type": "integer",
+      "default": 2,
+      "minimum": 1,
+      "description": "openspec-group: changes shipped in parallel (clamped into 1..effective maxTeammates; non-integers use the default)."
+    },
+    "openspecShipSkill": {
+      "type": "string",
+      "default": "ship-it",
+      "description": "openspec-group: skill the teammate loads first (lowercase letters, digits, dashes, at most 64 characters)."
+    },
+    "openspecReviewSkill": {
+      "type": "string",
+      "default": "review-code",
+      "description": "openspec-apply: skill of the reviewer teammate (lowercase letters, digits, dashes, at most 64 characters)."
+    },
+    "openspecWorktreeBase": {
+      "type": "string",
+      "default": "develop",
+      "description": "openspec-group: branch a new change worktree forks from (a valid git branch name, never starting with a dash)."
+    },
+    "openspecMergeBase": {
+      "type": "string",
+      "default": "develop",
+      "description": "openspec-group: branch the ship skill merges into; the completion gate looks for the archive there (a valid git branch name)."
+    },
+    "openspecLockTtlMs": {
+      "type": "integer",
+      "default": 1800000,
+      "minimum": 60000,
+      "maximum": 86400000,
+      "description": "ResourceLock: a holder that never releases loses the lock after this long (clamped into 60000..86400000)."
+    },
+    "openspecFetchTimeoutMs": {
+      "type": "integer",
+      "default": 8000,
+      "minimum": 1,
+      "maximum": 10000,
+      "description": "openspec-group completion gate: bound of `git fetch origin <merge>` (clamped to at most 10000; below 1 or non-integer uses the default)."
+    },
     "teammateMode": {
       "type": "string",
-      "description": "Default teammate mode for TeamCreate when no mode is given. Unset resolves to \"session\". Must name a registered mode."
+      "enum": ["session", "in-process"],
+      "description": "Default teammate mode for TeamCreate when no mode is given. Unset resolves to \"session\". \"in-process\" runs teammates as background children of the lead through the pi-dashboard-subagents extension (requires its newer release; otherwise mode_unavailable)."
+    },
+    "inProcessIdleTtlSec": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "In-process mode: free an idle teammate child after this many seconds. Absent (default) keeps idle children alive until they are stopped. Integer >= 1."
+    },
+    "inProcessLeanChildren": {
+      "type": "boolean",
+      "default": false,
+      "description": "In-process mode: load no discovered extensions in a teammate child (built-in tools plus the team extension only). Cheaper and isolates foreign extensions; default false (same project context as a session teammate)."
+    },
+    "inProcessCmdTimeoutMs": {
+      "type": "integer",
+      "default": 10000,
+      "minimum": 1000,
+      "maximum": 120000,
+      "description": "In-process mode: how long a command to the lead bridge may stay unacknowledged before it fails with delivery_timeout (ms, 1000-120000). Out-of-range values are rejected, never clamped."
+    },
+    "inProcessQueueTimeoutMs": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "In-process mode, opt-in: fail a teammate that waits longer than this for a subagents slot with spawn_timeout (ms, integer >= 1). Absent (default) never fails a queued teammate."
     }
   }
 }

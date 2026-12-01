@@ -5,7 +5,9 @@
  * copied.
  * See change: add-agent-teams-core.
  */
+
 import { SNAPSHOT_MAIL_LIMIT, SNAPSHOT_MAIL_TEXT_MAX } from "../shared/constants.js";
+import { IN_PROCESS_MODE } from "../shared/inproc-protocol.js";
 import type { SnapshotMail, SnapshotMember, SnapshotStats, SnapshotTask, TeamListResponse, TeamSnapshot, TeamSummary } from "../shared/snapshot.js";
 import { codePointLength, truncateCodePoints } from "../shared/text.js";
 import type { Mail, Member, Task, Team } from "../shared/types.js";
@@ -18,6 +20,7 @@ function summaryOf(store: TeamStore, team: Team): TeamSummary {
     name: team.name,
     status: team.status,
     leadConnected: team.leadConnected,
+    ...(team.leadSessionId !== undefined ? { leadSessionId: team.leadSessionId } : {}),
     members: team.members.length,
     tasks: team.tasks.length,
     rev: store.rev(team.id),
@@ -45,6 +48,9 @@ function memberView(m: Member): SnapshotMember {
     ...(m.degraded !== undefined ? { degraded: m.degraded } : {}),
     ...(m.hold !== undefined ? { hold: m.hold } : {}),
     ...(m.committer !== undefined ? { committer: m.committer } : {}),
+    // In-process members: never `proxyToken`/`childId`; the subagent view opens by `childAgentId`.
+    ...(m.childAgentId !== undefined ? { childAgentId: m.childAgentId } : {}),
+    ...(m.queuePosition !== undefined ? { queuePosition: m.queuePosition } : {}),
   };
 }
 
@@ -82,9 +88,9 @@ function mailView(m: Mail): SnapshotMail {
   };
 }
 
-export function snapshotOf(store: TeamStore, telemetry: Telemetry, team: Team): TeamSnapshot {
+export function snapshotOf(store: TeamStore, telemetry: Telemetry, team: Team, extraStats?: Readonly<Record<string, number>>): TeamSnapshot {
   const log = store.mailLog(team.id);
-  const stats: SnapshotStats = { ...telemetry.stats(team.id) };
+  const stats: SnapshotStats = { ...telemetry.stats(team.id), ...(extraStats as Partial<SnapshotStats> | undefined) };
   return {
     id: team.id,
     name: team.name,
@@ -92,8 +98,11 @@ export function snapshotOf(store: TeamStore, telemetry: Telemetry, team: Team): 
     status: team.status,
     ...(team.closeReason !== undefined ? { closeReason: team.closeReason } : {}),
     mode: team.mode,
+    // In-process only: the Team view derives the parallelism bound from these two.
+    ...(team.mode === IN_PROCESS_MODE && team.subagentsApi ? { maxTeammates: team.maxTeammates, maxConcurrent: team.subagentsApi.limits.maxConcurrent } : {}),
     committer: team.committer,
     leadConnected: team.leadConnected,
+    ...(team.leadSessionId !== undefined ? { leadSessionId: team.leadSessionId } : {}),
     leadCwd: team.leadCwd,
     rev: store.rev(team.id),
     createdAt: team.createdAt,

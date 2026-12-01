@@ -4,11 +4,14 @@
  * See change: add-subagent-inspector.
  */
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type React from "react";
+import { Router } from "wouter";
+import { memoryLocation } from "wouter/memory-location";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { SubagentState } from "../types.js";
 import { AgentToolRenderer, type ToolContext, withHostPrimitives } from "./agent-test-harness.js";
+import { subagentSlot } from "../pluginState.js";
 
 // The renderer and SubagentDetailView read the host primitives through
 // useUiPrimitive; every render is wrapped in a provider carrying them.
@@ -16,8 +19,8 @@ function wrapInProviders(ui: React.ReactElement) {
   return withHostPrimitives(ui);
 }
 
-type SessionState = { subagents: Map<string, SubagentState> };
-const createInitialState = (): SessionState => ({ subagents: new Map() });
+type SessionState = { pluginState: Map<string, unknown> };
+const createInitialState = (): SessionState => ({ pluginState: subagentSlot(new Map()) });
 
 beforeAll(() => {
   Object.defineProperty(window, "matchMedia", {
@@ -31,6 +34,13 @@ beforeAll(() => {
   });
 });
 
+/** Render inside a wouter memory router; `history` records navigations. */
+function renderAt(ui: React.ReactElement) {
+  const loc = memoryLocation({ path: "/", record: true });
+  render(<Router hook={loc.hook}>{wrapInProviders(ui)}</Router>);
+  return loc as { history: string[] };
+}
+
 function makeContext(
   session?: SessionState,
   sessionId?: string,
@@ -41,13 +51,13 @@ function makeContext(
 
 function sessionWithAgent(agentId: string, sub: Partial<SubagentState> = {}): SessionState {
   const s = createInitialState();
-  s.subagents = new Map([[agentId, {
+  s.pluginState = subagentSlot(new Map([[agentId, {
     id: agentId,
     type: "Explore",
     description: "",
     status: "running",
     ...sub,
-  } as SubagentState]]);
+  } as SubagentState]]));
   return s;
 }
 
@@ -102,31 +112,6 @@ describe("AgentToolRenderer — expand + popout", () => {
     expect(screen.getByText(/No detail available yet/i)).toBeTruthy();
   });
 
-  it("inline expand requests a resync for a running subagent with an empty timeline", () => {
-    const send = vi.fn();
-    // agentId present on the card, but NOT in the subagents map — mirrors a
-    // running subagent viewed after refresh/late-subscribe (map un-hydrated).
-    render(wrapInProviders(
-      <AgentToolRenderer
-        toolName="Agent"
-        args={{ subagent_type: "Explore", prompt: "do work" }}
-        status="running"
-        context={makeContext(createInitialState(), "sess_42", send)}
-        toolDetails={{ displayName: "explorer", status: "running", agentId: "abc123" }}
-      />
-    ));
-    fireEvent.click(screen.getByTitle(/Expand to inspect/i));
-    // `requestId` is the requester-scoping correlation token (a fresh uuid per
-    // request). See change: reduce-subagent-details-payload (C5).
-    expect(send).toHaveBeenCalledWith({
-      type: "subagent_resync_request",
-      sessionId: "sess_42",
-      agentId: "abc123",
-      requestId: expect.any(String),
-      reason: "open",
-    });
-  });
-
   it("inline expand does NOT resync when the timeline already has entries", () => {
     const send = vi.fn();
     const session = sessionWithAgent("abc123", {
@@ -146,16 +131,15 @@ describe("AgentToolRenderer — expand + popout", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  // X4 (change: resolve-subagent-inspector-by-session-id): the variant-A
-  // populated-timeline guard is preserved on the popout path too — opening the
-  // detail dialog for a subagent with non-empty entries[] sends no resync.
-  it("X4: popout does NOT resync when the timeline already has entries", async () => {
+  // X4 (change: resolve-subagent-inspector-by-session-id): the populated-timeline
+  // guard survives Open — navigating to the page sends no resync from the card.
+  it("X4: Open does NOT resync when the timeline already has entries", () => {
     const send = vi.fn();
     const session = sessionWithAgent("abc123", {
       status: "running",
       entries: [{ kind: "text", text: "hi", ts: 0 }],
     });
-    render(wrapInProviders(
+    renderAt(
       <AgentToolRenderer
         toolName="Agent"
         args={{ subagent_type: "Explore", prompt: "do work" }}
@@ -163,31 +147,16 @@ describe("AgentToolRenderer — expand + popout", () => {
         context={makeContext(session, "sess_42", send)}
         toolDetails={{ displayName: "explorer", status: "running", agentId: "abc123" }}
       />
-    ));
-    fireEvent.click(screen.getByTitle(/Open subagent detail/i));
-    expect(await screen.findByRole("dialog")).toBeTruthy();
-    // Assert the OPEN-path guard this test documents, not "no resync at all":
-    // the cadence hook fires its own `reason: "cadence"` resync 2 s after the
-    // view opens, so a slow `findByRole` under load made a broader assertion
-    // fail on a legitimate cadence tick. See change:
-    // contention-harden-real-process-tests.
-    expect(send).not.toHaveBeenCalledWith(
-      expect.objectContaining({ type: "subagent_resync_request", reason: "open" }),
     );
-    fireEvent.keyDown(document, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByTitle(/Open subagent detail/i));
+    expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ type: "subagent_resync_request" }));
   });
 
-  // These three tests OPEN the ui:dialog, whose body mounts the full
-  // SubagentDetailView subtree via a portal. They are `async` and use
-  // `findByRole`/`waitFor` (both act-wrapped) so React's concurrent scheduler
-  // flushes and the portal unmounts WITHIN the test — otherwise a deferred
-  // scheduler task can fire after the vitest worker tears jsdom down and leak
-  // a "window is not defined" unhandled error under full-suite concurrency.
-  // See change: fix-subagent-live-detail-reliability (D4).
-  it("popout opens a ui:dialog (not a new browser tab) when agentId is present", async () => {
+  // Open navigates to the full-screen page; no dialog, no new tab.
+  // See change: background-subagent-ux (D7).
+  it("Open navigates to /session/:sid/subagent/:aid (no dialog, no new tab)", () => {
     const open = vi.spyOn(window, "open").mockImplementation(() => null);
-    render(wrapInProviders(
+    const nav = renderAt(
       <AgentToolRenderer
         toolName="Agent"
         args={{ subagent_type: "Explore" }}
@@ -195,82 +164,29 @@ describe("AgentToolRenderer — expand + popout", () => {
         context={makeContext(sessionWithAgent("abc123"), "sess_42")}
         toolDetails={{ displayName: "explorer", status: "running", agentId: "abc123" }}
       />
-    ));
-    // No dialog before activation.
+    );
     expect(screen.queryByRole("dialog")).toBeNull();
-    // Title changed to "Open subagent detail" — the popout now opens the
-    // shell ui:dialog primitive.
     fireEvent.click(screen.getByTitle(/Open subagent detail/i));
-    // A dialog opens…
-    expect(await screen.findByRole("dialog")).toBeTruthy();
-    // …and NO new browser tab/window is opened.
+    expect(nav.history.at(-1)).toBe("/session/sess_42/subagent/abc123");
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(open).not.toHaveBeenCalled();
     open.mockRestore();
-    // Tear the portal down within the test (flush the scheduler).
-    fireEvent.keyDown(document, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  // F9 / design D5 — the `h-[70vh]` pin SURVIVES the flush-panel flex change.
-  // It is a deliberate definite-height choice (a stable popout as transcript
-  // entries stream in), not a workaround for the indefinite parent the panel
-  // used to be, so the primitive fix must not tempt anyone to "finish the job"
-  // and delete it. With the pin present, height stability is a CSS tautology;
-  // the real risk is its removal, which is what this asserts.
-  // See change: fix-flush-dialog-scroll-and-close-collision.
-  it("F9: the popout keeps its definite-height pin under a flush dialog", async () => {
-    render(wrapInProviders(
+  it("Open stays disabled while queued (no navigation)", () => {
+    const nav = renderAt(
       <AgentToolRenderer
         toolName="Agent"
         args={{ subagent_type: "Explore" }}
         status="running"
         context={makeContext(sessionWithAgent("abc123"), "sess_42")}
-        toolDetails={{ displayName: "explorer", status: "running", agentId: "abc123" }}
+        toolDetails={{ displayName: "explorer", status: "queued", agentId: "abc123" }}
       />
-    ));
-    fireEvent.click(screen.getByTitle(/Open subagent detail/i));
-    const dialog = await screen.findByRole("dialog");
-    // The panel itself is the flush flex column...
-    expect(dialog.className).toContain("flex-col");
-    expect(dialog.className).toContain("min-h-0");
-    // ...and the pin is still the direct child inside it.
-    expect(dialog.querySelector(".h-\\[70vh\\]")).toBeTruthy();
-    fireEvent.keyDown(document, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  });
-
-  it("detail dialog dismisses on Esc", async () => {
-    render(wrapInProviders(
-      <AgentToolRenderer
-        toolName="Agent"
-        args={{ subagent_type: "Explore" }}
-        status="running"
-        context={makeContext(sessionWithAgent("abc123"), "sess_42")}
-        toolDetails={{ displayName: "explorer", status: "running", agentId: "abc123" }}
-      />
-    ));
-    fireEvent.click(screen.getByTitle(/Open subagent detail/i));
-    expect(await screen.findByRole("dialog")).toBeTruthy();
-    fireEvent.keyDown(document, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  });
-
-  it("detail dialog dismisses on overlay click", async () => {
-    render(wrapInProviders(
-      <AgentToolRenderer
-        toolName="Agent"
-        args={{ subagent_type: "Explore" }}
-        status="running"
-        context={makeContext(sessionWithAgent("abc123"), "sess_42")}
-        toolDetails={{ displayName: "explorer", status: "running", agentId: "abc123" }}
-      />
-    ));
-    fireEvent.click(screen.getByTitle(/Open subagent detail/i));
-    const dialog = await screen.findByRole("dialog");
-    // The overlay is the sibling before the dialog panel; click it to dismiss.
-    const overlay = dialog.parentElement!.querySelector(".absolute.inset-0") as HTMLElement;
-    fireEvent.click(overlay);
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    );
+    const btn = screen.getByTitle(/Subagent id not yet available/i) as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
+    fireEvent.click(btn);
+    expect(nav.history.at(-1)).toBe("/");
   });
 
   it("popout button is disabled when agentId is missing (no dialog opens)", () => {
@@ -359,7 +275,7 @@ describe("AgentToolRenderer — background started card (D2)", () => {
 
   it("the card markup never changes while the background run progresses or ends (#F5)", () => {
     const sub = (status: SubagentState["status"]) =>
-      ({ subagents: new Map([["sub-1", { id: "sub-1", type: "docs-writer", description: "write the docs", status, background: true } as SubagentState]]) });
+      ({ pluginState: subagentSlot(new Map([["sub-1", { id: "sub-1", type: "docs-writer", description: "write the docs", status, background: true } as SubagentState]])) });
     const { container, rerender } = renderBg("complete", "running", sub("running"));
     const first = container.innerHTML;
     for (const status of ["completed", "failed", "stopped"] as const) {

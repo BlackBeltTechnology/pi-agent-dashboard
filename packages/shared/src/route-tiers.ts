@@ -68,6 +68,8 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "POST", path: "/api/access/provision/dismiss-all", tier: "operate" },
   { method: "POST", path: "/api/access/yolo", tier: "operate" },
   { method: "DELETE", path: "/api/kb/source-trust", tier: "operate" },
+  // add-self-improvement-memory: SIM reads are observe; every write (events, link, dismiss, observe, config) is operate.
+  { method: "DELETE", path: "/api/sim/unlinked/:id", tier: "operate" },
   { method: "DELETE", path: "/api/config/auth/providers/:id", tier: "control" },
   { method: "DELETE", path: "/api/device-session", tier: "observe" },
   { method: "DELETE", path: "/api/folders/goals/:id", tier: "control" },
@@ -169,6 +171,11 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "GET", path: "/api/kb/search", tier: "observe" },
   { method: "GET", path: "/api/kb/sources", tier: "observe" },
   { method: "GET", path: "/api/kb/stats", tier: "observe" },
+  // add-self-improvement-memory: SIM reads are observe; every write (events, link, dismiss, observe, config) is operate.
+  { method: "GET", path: "/api/sim/config", tier: "observe" },
+  { method: "GET", path: "/api/sim/problems", tier: "observe" },
+  { method: "GET", path: "/api/sim/problems/:id", tier: "observe" },
+  { method: "GET", path: "/api/sim/unlinked", tier: "observe" },
   { method: "GET", path: "/api/known-servers", tier: "operate" },
   { method: "GET", path: "/api/live-server/list", tier: "operate" },
   { method: "GET", path: "/api/mcp-client/effective", tier: "operate" },
@@ -204,6 +211,9 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   // Agent teams read snapshots (see change: add-agent-teams-core).
   { method: "GET", path: "/api/plugins/agent-teams/teams", tier: "observe" },
   { method: "GET", path: "/api/plugins/agent-teams/teams/:id", tier: "observe" },
+  // Agent teams templates + plans reads (see change: add-agent-teams-templates-hooks).
+  { method: "GET", path: "/api/plugins/agent-teams/templates", tier: "observe" },
+  { method: "GET", path: "/api/plugins/agent-teams/teams/:id/plans", tier: "observe" },
   // Runtime overlay (see change: electron-runtime-overlay-updates).
   { method: "GET", path: "/api/plugins/skill-atlas/graph", tier: "observe" },
   { method: "GET", path: "/api/plugins/team/agents", tier: "operate" },
@@ -271,8 +281,11 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "GET", path: "/api/preferences/display", tier: "observe" },
   { method: "GET", path: "/api/preferences/worktree-auto-init", tier: "observe" },
   { method: "GET", path: "/api/provider-auth/catalogue-ready", tier: "observe" },
+  // Host gcloud/AWS findings (names only) and key-file project/account: credential-write tier. See change: add-provider-env-config (D6, D7).
+  { method: "GET", path: "/api/provider-auth/detect", tier: "operate" },
   { method: "GET", path: "/api/provider-auth/flow/:flowId", tier: "operate" },
   { method: "GET", path: "/api/provider-auth/handlers", tier: "operate" },
+  { method: "GET", path: "/api/provider-auth/key-file", tier: "operate" },
   // Names the pi config files still holding a renamed provider id (no values). See change: update-pi-core-1-1-adopt-apis.
   { method: "GET", path: "/api/provider-auth/legacy-provider-ids", tier: "operate" },
   { method: "GET", path: "/api/provider-auth/providers", tier: "operate" },
@@ -393,6 +406,8 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   // D9: reserve / release a stable tier-5 base for a loopback port. See change: serve-live-previews-on-capability-origin.
   { method: "POST", path: "/api/live-server/preview-path", tier: "control" },
   { method: "DELETE", path: "/api/live-server/preview-path/:pid", tier: "control" },
+  // Agent teams: revoking a recorded hook confirmation (see change: add-agent-teams-templates-hooks).
+  { method: "DELETE", path: "/api/plugins/agent-teams/hook-trust", tier: "operate" },
   // Egress state is private to the preview's owner: control tier AND the minting principal (handler).
   { method: "GET", path: "/api/live-server/:id/egress", tier: "control" },
   { method: "POST", path: "/api/live-server/:id/allow-once", tier: "control" },
@@ -447,6 +462,16 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   // Runtime overlay mutations: stage / activate / roll back the dashboard
   // runtime (Electron-only). See change: electron-runtime-overlay-updates.
   { method: "POST", path: "/api/plugins/blackhole/bindings/reattach", tier: "operate" },
+  // Agent teams user controls: supervision of running work is `control` (see change: add-agent-teams-ui).
+  { method: "POST", path: "/api/plugins/agent-teams/teams/:id/members/:name/stop", tier: "control" },
+  { method: "POST", path: "/api/plugins/agent-teams/teams/:id/shutdown", tier: "control" },
+  // Agent teams (add-agent-teams-templates-hooks): start spawns sessions, plan decisions widen a tool scope,
+  // hook trust grants code execution — all `operate`.
+  { method: "POST", path: "/api/plugins/agent-teams/teams/start", tier: "operate" },
+  { method: "POST", path: "/api/plugins/agent-teams/teams/:id/members/:name/plan-decision", tier: "operate" },
+  { method: "POST", path: "/api/plugins/agent-teams/hook-trust", tier: "operate" },
+  // Agent teams (add-agent-teams-openspec): relaunch of a failed/lost group launch spawns a session — `operate`, team owner rule.
+  { method: "POST", path: "/api/plugins/agent-teams/openspec-relaunch", tier: "operate" },
   // edit-office-in-pane-with-craft-web: prepare downloads a build (control, like spawning); csp-report only bumps a counter.
   { method: "POST", path: "/api/plugins/craft-web/csp-report", tier: "control" },
   // extend-craft-web-to-all-apps: open-outcome / validator-reject counters (log only, like csp-report).
@@ -536,6 +561,10 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "POST", path: "/api/services/:id/unpin", tier: "operate" },
   { method: "POST", path: "/api/session/spawn", tier: "control" },
   { method: "POST", path: "/api/shutdown", tier: "operate" },
+  // add-self-improvement-memory: SIM reads are observe; every write (events, link, dismiss, observe, config) is operate.
+  { method: "POST", path: "/api/sim/events", tier: "operate" },
+  { method: "POST", path: "/api/sim/observe", tier: "operate" },
+  { method: "POST", path: "/api/sim/unlinked/:id/link", tier: "operate" },
   { method: "POST", path: "/api/system-one/calibration", tier: "operate" },
   { method: "POST", path: "/api/system-one/eval", tier: "operate" },
   { method: "POST", path: "/api/system-one/keys/:keyRef", tier: "operate" },
@@ -566,6 +595,8 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "PUT", path: "/api/access/pi-trust/choice", tier: "operate" },
   { method: "PUT", path: "/api/config", tier: "operate" },
   { method: "PUT", path: "/api/kb/config", tier: "operate" },
+  // add-self-improvement-memory: SIM reads are observe; every write (events, link, dismiss, observe, config) is operate.
+  { method: "PUT", path: "/api/sim/config", tier: "operate" },
   { method: "PUT", path: "/api/mcp-client/servers/:name", tier: "operate" },
   { method: "PUT", path: "/api/mcp-client/servers/:name/enabled", tier: "operate" },
   { method: "PUT", path: "/api/mcp-client/servers/:name/project-override", tier: "operate" },

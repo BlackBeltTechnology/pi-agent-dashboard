@@ -14,6 +14,7 @@ One row per file.
 | `agent-path-gate.spec.ts` | → `agent-path-gate.spec.ts.AGENTS.md` |
 | `agent-secret-guards.spec.ts` | → `agent-secret-guards.spec.ts.AGENTS.md` |
 | `agent-teams-core.spec.ts` | L3 (add-agent-teams-core, test-plan S133/S134): a faux-scripted lead (`agent-teams-lead-spawn`/`-task`)… → see `agent-teams-core.spec.ts.AGENTS.md` |
+| `agent-teams-*.spec.ts` | Ten Team-UI specs (add-agent-teams-ui; written, not run) → see `agent-teams-ui.specs.AGENTS.md`; 3 templates-hooks specs → see `agent-teams-templates-hooks.specs.AGENTS.md`; `agent-teams-inproc.spec.ts` = S107–S111 in-process Team view (add-agent-teams-in-process) |
 | `apply-fix-to-file.spec.ts` | → `apply-fix-to-file.spec.ts.AGENTS.md` |
 | `archive-service-sessions-on-end.spec.ts` | → `archive-service-sessions-on-end.spec.ts.AGENTS.md` |
 | `archived-attachment.spec.ts` | → `archived-attachment.spec.ts.AGENTS.md` |
@@ -25,7 +26,7 @@ One row per file.
 | `changed-on-disk-content-gate.spec.ts` | L3 |
 | `chat-gateway-guard-readiness.spec.ts` | → `chat-gateway-guard-readiness.spec.ts.AGENTS.md` |
 | `chat-motion.spec.ts` | → `chat-motion.spec.ts.AGENTS.md` |
-| `claude-subscription-compat.spec.ts` | #F1 sign-in prompt → Turn on → row on after reload (real compat route, staged auth reads); #F3 Landing Step ① notice → Turn on → row on. See change: retire-anthropic-messages-bridge. |
+| `claude-subscription-compat.spec.ts` | → `claude-subscription-compat.spec.ts.AGENTS.md` |
 | `composer-dock-collapse.spec.ts` | L3 composer dock collapse/peek/file open (synthetic bridge, stubbed diff/quota): 44 px one-line bar at 375 px… → see `composer-dock-collapse.spec.ts.AGENTS.md` |
 | `composer-dock.spec.ts` | L3 composer dock (synthetic bridge): collapsed default, accordion, compact chips 480 px, Kill… → see `composer-dock.spec.ts.AGENTS.md` |
 | `composer-liveness-reload.spec.ts` | → `composer-liveness-reload.spec.ts.AGENTS.md` |
@@ -68,6 +69,7 @@ One row per file.
 | `plugin-embedded-app.spec.ts` | → `plugin-embedded-app.spec.ts.AGENTS.md` |
 | `plugin-oauth-flow.spec.ts` | → `plugin-oauth-flow.spec.ts.AGENTS.md` |
 | `preview-denial-remedy.spec.ts` | → `preview-denial-remedy.spec.ts.AGENTS.md` |
+| `provider-env-config.spec.ts` | L3 provider settings vs real server (F5, F6). See change: add-provider-env-config. → see `provider-env-config.spec.ts.AGENTS.md` |
 | `provider-models-refresh.spec.ts` | → `provider-models-refresh.spec.ts.AGENTS.md` |
 | `push-webhook-settings.spec.ts` | → `push-webhook-settings.spec.ts.AGENTS.md` |
 | `README.md` | → `README.md.AGENTS.md` |
@@ -86,6 +88,8 @@ One row per file.
 | `automation-identity-restart.spec.ts` | → `automation-identity-restart.spec.ts.AGENTS.md` |
 | `automation-stop-tmux.spec.ts` | → `automation-stop-tmux.spec.ts.AGENTS.md` |
 | `background-stream-selection.spec.ts` | → `background-stream-selection.spec.ts.AGENTS.md` |
+| `background-subagent-cards.spec.ts` | → `background-subagent-cards.spec.ts.AGENTS.md` |
+| `background-subagents.spec.ts` | → `background-subagents.spec.ts.AGENTS.md` |
 | `copy-insecure-context.spec.ts` | → `copy-insecure-context.spec.ts.AGENTS.md` |
 | `drag-body-style.spec.ts` | → `drag-body-style.spec.ts.AGENTS.md` |
 | `idle-fx-pause.spec.ts` | → `idle-fx-pause.spec.ts.AGENTS.md` |
@@ -262,6 +266,7 @@ One row per file.
 | `severity-contrast.spec.ts` | → `severity-contrast.spec.ts.AGENTS.md` |
 | `settings-provider-auth-corrupt-authfile.spec.ts` | → `settings-provider-auth-corrupt-authfile.spec.ts.AGENTS.md` |
 | `sidebar-header-fit.spec.ts` | → `sidebar-header-fit.spec.ts.AGENTS.md` |
+| `sim-plugin.spec.ts` | → see `sim-plugin.spec.ts.AGENTS.md` |
 | `skill-atlas.spec.ts` | → `skill-atlas.spec.ts.AGENTS.md` |
 | `skill-provenance.spec.ts` | → `skill-provenance.spec.ts.AGENTS.md` |
 | `smoke.spec.ts` | → `smoke.spec.ts.AGENTS.md` |
@@ -273,11 +278,8 @@ One row per file.
 | `subagent-detail-dialog.spec.ts` | → `subagent-detail-dialog.spec.ts.AGENTS.md` |
 | `subagent-inspector.spec.ts` | → `subagent-inspector.spec.ts.AGENTS.md` |
 | `subagent-live-timeline.spec.ts` | → `subagent-live-timeline.spec.ts.AGENTS.md` |
-| `subagent-pull-measurements.spec.ts` | → `subagent-pull-measurements.spec.ts.AGENTS.md` |
-| `subagent-pull-under-load.spec.ts` | → `subagent-pull-under-load.spec.ts.AGENTS.md` |
 | `subagent-stop-finalize.spec.ts` | → `subagent-stop-finalize.spec.ts.AGENTS.md` |
-| `subagent-thin-tick-liveness.spec.ts` | → `subagent-thin-tick-liveness.spec.ts.AGENTS.md` |
-| `subagent-tick-throttle.spec.ts` | → `subagent-tick-throttle.spec.ts.AGENTS.md` |
+| `subagent-windowed-replay-carry.spec.ts` | → see `subagent-windowed-replay-carry.spec.ts.AGENTS.md` |
 | `submodule-folder-grouping.spec.ts` | → `submodule-folder-grouping.spec.ts.AGENTS.md` |
 | `streaming-latch-heal.spec.ts` | → `streaming-latch-heal.spec.ts.AGENTS.md` |
 | `superseded-heal.spec.ts` | → `superseded-heal.spec.ts.AGENTS.md` |
@@ -306,7 +308,7 @@ One row per file.
 | `trusted-types-config.spec.ts` | F6: Settings → Security → Trusted Types "Enforce" → Save → `POST /api/restart` → document meta `enforce` +… → see `trusted-types-config.spec.ts.AGENTS.md` |
 | `trusted-types-enforce.spec.ts` | X6: Monaco / PDF / chat / plugin settings under forced `enforce` — no page error beyond the TT-off baseline; logs violations + default hits per step. See change: harden-client-sinks. |
 | `trusted-types-perf.spec.ts` | P1: median default-policy callback time per load ≤ 20 ms under `enforce` (mermaid gallery + chat). See change: harden-client-sinks. |
-| `trusted-types-visual.spec.ts` | F1/F2: per-diagram pixel parity enforce vs off within off-vs-off variance (+ accent tint); AsciiDoc/KaTeX/mermaid + EML parity, 0 violations, EML frame `sandbox=""`. See change: harden-client-sinks. |
+| `trusted-types-visual.spec.ts` | → `trusted-types-visual.spec.ts.AGENTS.md` |
 | `ui-token-alignment.spec.ts` | → `ui-token-alignment.spec.ts.AGENTS.md` |
 | `uncommitted-indicator-commit.spec.ts` | → `uncommitted-indicator-commit.spec.ts.AGENTS.md` |
 | `untrusted-content-guard.spec.ts` | → `untrusted-content-guard.spec.ts.AGENTS.md` |

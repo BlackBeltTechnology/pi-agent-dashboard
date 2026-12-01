@@ -165,22 +165,15 @@ services:
       # PI_E2E_TRUST_MODE=pair seeds `network.trustMode: "pair"` + `pairing.acceptLanRequests: true` before boot
       # (variant harness for pair-mode-request-access.spec.ts). See change: surface-network-denial-on-health.
       PI_E2E_TRUST_MODE: "${PI_E2E_TRUST_MODE:-}"
-      # Throttle-cadence arm (change: reduce-bridge-tick-bandwidth). When "1",
-      # test-entrypoint stages the SYNTHETIC Agent-tick producer
-      # (qa/fixtures/faux-agent-ticks.ext.ts) and SKIPS the real subagents
-      # producer, so the synthetic `Agent` tool owns the tool name and drives a
-      # deterministic ≥ 10 s tick stream for the L3 cadence rows. The two never
-      # coexist (first-registration-wins). Requires PI_E2E_SEED=1. Unset =
-      # harness unchanged (real subagents).
-      PI_SYNTH_AGENT_TICKS: "${PI_SYNTH_AGENT_TICKS:-}"
-      # Bridge subagent-timeline strip (change: reduce-subagent-details-payload,
-      # D2). `0` forwards every frame UNSTRIPPED — the push arm of the
-      # pull-vs-push A/B, and the anti-vacuity arm proving the strip is what
-      # makes the pushes thin. Read per call by the bridge, but a container env
-      # var is fixed for the life of the harness, so each arm is a SEPARATE
-      # test-up. Unset = strip ON (production default).
-      # See change: verify-subagent-pull-under-load.
-      PI_DASHBOARD_SUBAGENT_STRIP: "${PI_DASHBOARD_SUBAGENT_STRIP:-}"
+      # Fake subagents arm (change: add-agent-teams-in-process, task 2.7). When "1", test-entrypoint stages
+      # qa/fixtures/fake-subagents.ext.ts (the recorded `agent-teams-subagents-contract` with scripted children)
+      # and SKIPS the real subagents producer — both answer `subagents:*`, so they never coexist. Requires
+      # PI_E2E_SEED=1. The FAKE_SUBAGENTS_* knobs (run length, maxConcurrent, progress cadence, state file) are
+      # read from the container env by the fixture. Unset = harness unchanged (real subagents).
+      PI_FAKE_SUBAGENTS: "${PI_FAKE_SUBAGENTS:-}"
+      FAKE_SUBAGENTS_RUN_MS: "${FAKE_SUBAGENTS_RUN_MS:-}"
+      FAKE_SUBAGENTS_MAX_CONCURRENT: "${FAKE_SUBAGENTS_MAX_CONCURRENT:-}"
+      FAKE_SUBAGENTS_PROGRESS_MS: "${FAKE_SUBAGENTS_PROGRESS_MS:-}"
       # Test-only back-pressure injector (change:
       # fix-backpressure-status-and-subagent-frames). Registers
       # `POST /api/test/force-shed`, which forces transcript-class frames to

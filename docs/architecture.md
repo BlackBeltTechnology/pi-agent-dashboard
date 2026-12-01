@@ -330,18 +330,17 @@ See change: add-acp-session-driver.
 - `registerEventBusForwarding`. `packages/extension/src/flow-event-wiring.ts`.
 - ONE `pi.events.on(channel, ...)` subscription per declared channel.
 - `on()` observes every emitter.
-- Declared set = keys of `SUBAGENT_EVENT_MAP` + optional `extraMaps` (currently none passed). `FLOW_EVENT_MAP` removed; flow channels plugin-declared.
+- Declared set = plugin-declared channels via `extraMaps`. Core maps removed (`FLOW_EVENT_MAP`, `SUBAGENT_EVENT_MAP`).
 - Channel list IS the contract. Undeclared channel -> never forwarded.
 - New channel -> new map entry. Identity entry when no rename wanted.
 - Retired: wildcard forwarding of any unknown channel. Unimplementable without an emit intercept.
 
 **Forward gates.** `forwardBusEvent`, same file.
 
-- Subagent channel -> forward only when `sessionReady && isActive() && connection.isConnected`.
-- Else buffer latest-wins per agent in `SubagentFrameBuffer`. Flushed on re-register / reconnect.
-- Other declared channel -> forward when `sessionReady && isActive()`.
+- Plugin `latest`-group channel -> buffered latest-wins in `StreamForwardBuffer` while not forwardable. Flushed on re-register / reconnect.
+- Declared channel -> forward when `sessionReady && isActive()`.
 - Forwarding failure never propagates to the emitter.
-- Forwarding failure drops that live frame. Nothing re-sends it. Subagent frames are the exception (buffered).
+- Forwarding failure drops that live frame. Nothing re-sends it. `latest`-group frames are the exception (buffered).
 
 **Teardown.** dispose returned by `registerEventBusForwarding`.
 
@@ -393,7 +392,7 @@ See change: add-acp-session-driver.
 - `flow:flow-started` / `flow:complete` `stream`, keyed `flowName`.
 - `flow:auto-decision` `stream`, keyed `agentName`.
 - `summary-*` and `autonomous-mode-changed` `live`.
-- Core `FLOW_EVENT_MAP` removed. `SUBAGENT_EVENT_MAP` stays core (`packages/extension/src/flow-event-wiring.ts`).
+- Core `FLOW_EVENT_MAP` and `SUBAGENT_EVENT_MAP` removed. Channels plugin-declared (`packages/extension/src/flow-event-wiring.ts`).
 - Flows disabled → no flow events forwarded.
 
 **Retention.** `StreamForwardBuffer` (`packages/extension/src/stream-forward-buffer.ts`).
@@ -448,118 +447,41 @@ See change: add-acp-session-driver.
 - KNOWN BLOCKER: pi flushes custom entries only after first assistant message.
 - `/api/health` `pluginEntries`: `declaredReplayTypes`, `replayedPluginEntries`, `rejectedPluginActions`.
 
-### Subagent Timeline Push/Pull Split (change: reduce-subagent-details-payload)
+### Subagent delivery via plugin seams (change: move-subagents-to-plugin)
 
-**Why thin ticks.**
+Replaces the core thin-tick push/pull split (change: reduce-subagent-details-payload). Core names no subagent contract.
 
-- Producer builds ONE `snapshotDetails()` object.
-- Feeds BOTH carriers: `subagents:*` EventBus frame + pi-core `tool_execution_update`.
-- `entries[]` append-only → tick size grows linearly with run length.
-- Long run = fat intermediate ticks.
-- Solution: strip timeline from intermediate ticks.
-- Push terminal frame fat.
-- Pull full timeline on demand.
+**Boundary.**
 
-**Strip module.**
+- Core carries no `subagents:*` channel, event map, frame buffer, strip, or resync frame.
+- Enforced by `scripts/check-subagent-boundary.mjs`. Runs in `npm test`.
+- Deleted from core: `SUBAGENT_EVENT_MAP`, `SubagentFrameBuffer`, `subagent-frame-strip.ts`, `subagent-forward-sites.ts`, `subagent_resync_request`, `useSubagentResyncCadence.ts`, `PI_DASHBOARD_SUBAGENT_STRIP`, tick throttle.
+- Deleted e2e: tick-throttle, pull-measurements, thin-tick-liveness, pull-under-load specs.
 
-- File: `packages/extension/src/subagent-frame-strip.ts`.
-- Exports `stripSubagentEntries`, `stripForForward`, `NON_TERMINAL_STATUSES`.
-- Strips `details.entries` on FORWARD path when frame status `queued` or `running`.
+**Generic seams.**
 
-**Allowlist, never negation.**
+- Ownership: plugin manifest declares owned channels/event types. Server sends `plugin_ownership` table (`packages/server/src/plugin-ownership.ts`).
+- Buffer: `StreamForwardBuffer` supports `latest` `group` + per-plugin `maxKeys`. Latest-wins per group key.
+- Tool-update filter: bridge event `dashboard:register-tool-update-filter`. Registry `packages/extension/src/tool-update-filter-registry.ts`. Plugin filters `tool_execution_update` carrier.
+- Server policies: `ctx.registerStorePolicy`, `registerDeliveryPolicy`, `registerReplayCarry`, `onSessionStatusEnded`, `appendEvent`. Registry `packages/server/src/plugin-policy-registry.ts`. Runtime types `packages/dashboard-plugin-runtime/src/server/plugin-policies.ts`.
+- Replay carry: server sends `plugin_event_carry` frame after `history_window`, before first `event_replay`.
+- Client state: `SessionState.pluginState` + `useSessionPluginState`. Reducer finalizer lookup `findFinalizerForEventType`.
+- Version gate: manifest `requires.piExtensionVersions`. Subagents plugin `>=0.7.0`. Unmet range → `missingRequirements` → shown by shell plugin surfaces (Settings → Plugins, plugin settings page, Add-ons issues). Plugin renders no notice, reads no status.
 
-- `NON_TERMINAL_STATUSES` = explicit allowlist.
-- Never `!terminal`.
-- `AgentStatus` also has `stopped`; negation would strip it and lose that run's timeline.
-- `stopped` counts as terminal: never stripped.
+**Subagents plugin implementations.**
 
-**Strip clones.**
+- `packages/subagents-plugin/src/bridge/index.ts` — forward channels, latest-wins buffer, tool-update filter, registry reconcile on `subagents:list`.
+- `server/store-policy.ts` — store trim/keep rules for subagent events.
+- `server/delivery-policy.ts` — per-connection delivery rules.
+- `server/session-end-heal.ts` — `onSessionStatusEnded` heal of non-terminal agents.
+- `server/replay-carry.ts` — `plugin_event_carry` payload for reconnect.
+- `client/pluginState.ts` — plugin-owned reducer state in `SessionState.pluginState`.
 
-- Strip CLONES data.
-- `SubagentFrameBuffer` retains frames BY REFERENCE.
-- Mutating strip would corrupt the pull source.
-- Fat snapshot survives intact for resync.
+**Invariants kept.**
 
-**Call-site allowlist.**
-
-- Strip applied at explicit call sites.
-- NEVER inside `sendEventForward`.
-- Sites: EventBus forward path (`flow-event-wiring.ts` `forwardBusEvent`).
-- Sites: buffered-frame flush + resync reply (`packages/extension/src/subagent-forward-sites.ts` — `flushBufferedSubagentFrames` strips, `serveSubagentResync` does NOT).
-- Sites: `tool_execution_update` carrier in `bridge.ts`.
-- Strip inside `sendEventForward` would strip the resync reply.
-- EventBus-only strip would leak every frame drained by the buffer.
-
-**Terminal frames never stripped.**
-
-- `completed`/`failed`/`aborted`/`stopped`/`error` forward full.
-- Terminal frame = durable record behind `tool_execution_end` backfill.
-- Second independent terminal guard: `stripForForward(data, channel)` never strips when `channel` in `TERMINAL_CHANNELS` (`subagents:completed`, `subagents:failed`).
-- Guard fires regardless of `details.status`.
-- Both signals must be wrong to lose a timeline.
-
-**Full-snapshot invariant preserved.**
-
-- Every frame still an idempotent FULL snapshot.
-- Latest-supersedes.
-- No delta encoding.
-- No wire key.
-- No version negotiation.
-- No producer change.
-- Dropped thin tick leaves no permanent hole.
-
-**Pull path.**
-
-- Client requests `subagent_resync_request`.
-- Bridge answers from retained fat snapshot as synthetic `subagents:started` frame.
-
-**Server resync locator.**
-
-- `locateSubagentTimeline` (`packages/server/src/persistence/memory-event-store.ts`) now also matches `subagent_*` eventTypes carrying `details.entries`.
-- Before: resync reply fell to generic pass.
-- Before: any array > 20 items became string `"[array truncated]"`.
-- Before: reducer rendered no timeline.
-- Head-tail budget now applies: head + `⋯ N steps hidden ⋯` sentinel + tail.
-- `DEFAULT_MAX_EVENT_DATA_SIZE` = 262144.
-
-**Open-inspector liveness.**
-
-- File: `packages/client/src/hooks/useSubagentResyncCadence.ts`.
-- Mounted detail view re-fires `subagent_resync_request` on backoff cadence.
-- Base 2000 ms, doubles per idle tick, ceiling 30000 ms, resets on entry growth.
-- ONE timer per subagent → inline inspector + popout do not double-fire.
-- No `emptyTimeline` precondition on this trigger (open-time trigger keeps it).
-
-**Requester-scoped delivery.**
-
-- Request carries `requestId`.
-- Bridge echoes it on reply as `__resyncRequestId`.
-- Server routes reply to that one connection (`packages/server/src/pairing/subagent-resync-routing.ts`, `ResyncRequesterRegistry`, TTL 30000 ms).
-- Unknown/expired token falls back to normal broadcast.
-
-**Counters.**
-
-- `storeTrim.subagentTicks` / `subagentTickBytes` / `subagentFatTicks` / `subagentTickFatBytes` on `/api/health` (additive).
-- Bridge `SubagentFrameStats.resyncCadence` counts pull-loop requests.
-
-**Rollback. PARTIAL, not total.**
-
-- One flag: `PI_DASHBOARD_SUBAGENT_STRIP=0` forwards unstripped.
-- Flag disables STRIPPING ONLY.
-- Wire payload returns to pre-change shape: intermediate ticks fat again.
-- These stay ACTIVE under the flag: `locateSubagentTimeline` `subagent_*` gate.
-- Stay active: resync cadence in `useSubagentResyncCadence.ts`.
-- Stay active: requester-scoped routing (`requestId` / `__resyncRequestId`).
-- Stay active: additive `storeTrim` subagent-tick counters.
-- Each of those is additive or a bug fix. None depends on the strip.
-- No producer, protocol, or store rollback exists to do.
-
-**Known regression, stated deliberately.**
-
-- Run dying with NO terminal frame (crash/kill) leaves only thin ticks in store.
-- Recovery needs a LIVE bridge with agent still in the 64-slot `SubagentFrameBuffer`.
-- Evicted or post-reset agents answer `resyncNoop`.
-- Client keeps its last rendered state.
+- Every frame = idempotent FULL snapshot. Latest-supersedes.
+- Terminal frames (`completed`/`failed`/`aborted`/`stopped`/`error`) never stripped.
+- Dropped intermediate tick leaves no permanent hole.
 
 ### Subagent concurrency and stop (change: subagent-queue-visibility)
 
@@ -1181,7 +1103,7 @@ sequenceDiagram
 
 **Relationship to existing capabilities:**
 - `interactive-ui-dialogs` / `ui-proxy` / PromptBus — handle one-shot `ctx.ui.*` dialogs (request/response, awaited). The extension-ui-system handles persistent push-based descriptors (no awaiting). Orthogonal mechanisms; both ship.
-- `extension-ui-forwarding` (per-channel declared-set forwarding) — bridge forwards via one `pi.events.on` subscription per declared channel (`registerEventBusForwarding`). Channels: core `SUBAGENT_EVENT_MAP` + plugin-declared via `dashboard:register-event-forward`. RPC probe channels (`flow:list-flows`, `roles:*`, `model:resolve`, `ui:list-modules`…) kept out of core map; plugin declarations naming one not rejected. No `emit` wrapper. The new system is the *declarative* path for UI specifically. No authored spec — file removed (0-byte placeholder since initial commit). See change: repair-corrupted-main-specs. See change: skip-rpc-probes-in-event-forwarder.
+- `extension-ui-forwarding` (per-channel declared-set forwarding) — bridge forwards via one `pi.events.on` subscription per declared channel (`registerEventBusForwarding`). Channels: plugin-declared (no core map) via `dashboard:register-event-forward`. RPC probe channels (`flow:list-flows`, `roles:*`, `model:resolve`, `ui:list-modules`…) kept out of core map; plugin declarations naming one not rejected. No `emit` wrapper. The new system is the *declarative* path for UI specifically. No authored spec — file removed (0-byte placeholder since initial commit). See change: repair-corrupted-main-specs. See change: skip-rpc-probes-in-event-forwarder.
 - pi-flows: in Phase 3 pi-flows itself adopts the system to surface registered workflows (breadcrumb), gates, and cards (agent-metric) for any flow-using extension automatically.
 
 **No-dashboard fallback:** When no bridge is connected, `ui:list-modules` is never emitted; extension listeners are dormant; slash commands fall back to existing text-output behavior. Extensions remain pi-runnable in pure-pi mode without code changes.
@@ -1817,7 +1739,7 @@ Package `packages/agent-teams-plugin/` (`@blackbelt-technology/pi-dashboard-agen
 - Entries:
   - bridge (`src/bridge/index.ts`): pi extension per session. CC-named tools. Mail → `pi.sendMessage` custom message (`customType` from `customTypeForKind`: `agent-teams-mail` default, `-idle`, `-notice`). Idle report on `agent_settled`. Teammate guards (`guard.ts`, `shell-guard.ts`).
   - server (`src/server/index.ts`): server-owned team store, `<dataDir>/teams/<id>.json` (`persistence.ts`). Request lane (`lane.ts`). Teammate spawn (`driver.ts`). Read REST routes (`routes.ts`).
-  - client (`src/client/index.tsx`): manifest registration + i18n only. No UI (change `add-agent-teams-ui`).
+  - client (`src/client/index.tsx`): eager exports only (`catalog`, `TeamBadge`, `isTeamSession`). UI claims lazy; see Team view below.
 - Lead + teammates = pi sessions. One team per lead session. No nested teams.
 - Server store = single source of truth: members, task list, mail log.
 - Lead-only tools: `TeamCreate`, `TeammateSpawn`, `TeamDelete`, `ShutdownRequest`, broadcast, urgent mail.
@@ -1829,6 +1751,77 @@ Package `packages/agent-teams-plugin/` (`@blackbelt-technology/pi-dashboard-agen
 - Security inventory: `docs/security/plugins-client-electron.md` (A2 + bundled table), `tool-call-guards.md`, `websocket-and-bridge.md`.
 - Seams used: `docs/plugin-seams.md` § Consumer: agent-teams.
 - See change: add-agent-teams-core
+
+### Agent Teams Team view (`add-agent-teams-ui`)
+
+Team view, mail cards, tool renderers, session badge: same plugin `agent-teams`. Owner rule + control tiers: [`security/plugins-client-electron.md`](security/plugins-client-electron.md) row A2.
+
+- Claims (`package.json` `pluginMeta.claims`):
+  - `session-card-badge` → `TeamBadge` (eager, predicate `isTeamSession`).
+  - `shell-overlay-route` → `TeamViewClaim` (lazy `src/client/TeamView.tsx`), path `/session/:sessionId/team`, `parentPath` `/session/:sessionId`, `presentation: content`.
+  - `custom-entry-renderer` → `MailEntryCard` for `agent-teams-mail`, `-idle`, `-notice`.
+  - `tool-renderer` ×11 → `TeamLifecycleToolRenderer` (TeamCreate, TeammateSpawn, TeamStatus, TeamDelete), `TeamMessageToolRenderer` (SendMessage), `TeamTaskToolRenderer` (TaskCreate/List/Get/Update), `TeamShutdownToolRenderer` (ShutdownRequest, ShutdownResponse).
+- Route `/session/:sessionId/team`: lead or teammate session id. Resolves via `GET /api/plugins/agent-teams/teams?sessionId=<id>`. Pick order: live over closed, then latest change, then smaller id.
+- Layout: header, then `Members · Tasks · Messages` tabs on every width (APG roving tabindex; ←/→ wrap; Home/End).
+  - Members: table ≥ `sm` (640 px), stacked cards below. Stop button: busy ∧ `viewerCanControl` ∧ team not `closing`/`closed`.
+  - Tasks: Pending · In progress · Completed sections ≥ `lg` (1024 px); grouped collapsible list below. Completed folded by default. Read-only.
+  - Messages: mail log (`MessageLog`).
+- Header: `Shut down team` iff `viewerCanControl` ∧ status ∈ {`starting`, `active`, `orphaned`}. Confirm via `ui:confirm-dialog`.
+- States: loading skeleton (`aria-busy`); `team-none` (unknown and invisible share copy); `team-not-found` (only after resolved 404); `team-error` + retry; stale notice over kept snapshot; closed banner.
+
+Live-state protocol:
+
+- Snapshot `GET /api/plugins/agent-teams/teams/:id` → `TeamUiSnapshot` = core `TeamSnapshot` + `epoch` + `viewerCanControl`.
+- `epoch`: `randomBytes(8)` hex, minted per server start (`server/epoch.ts`). Epoch change ⇒ refetch.
+- ETag strong `"<epoch>:<rev>"` (`:ro` suffix for a viewer without control); `Cache-Control: private, no-cache`, `Vary: authorization, cookie`. `If-None-Match` exact match ⇒ `304`, no body.
+- Frame `plugin_event`: `pluginId: agent-teams`, `sessionId: <lead>`, `eventType: agent-teams:changed`, `data: {teamId, epoch, rev, closed?}`. Content-free: ids + rev only.
+- Server coalesce (`server/ui-bridge.ts`): ≤1 frame per team per `CHANGED_COALESCE_MS` (1000), leading + trailing. Close = last frame, `closed: true`.
+- Client refetch (`client/teams-store.ts`): single-flight, conditional (`If-None-Match`).
+  - First use: immediate. Other triggers (frame, reconnect, tab visible): 500 ms debounce, 2000 ms max-wait.
+  - 60 s safety timer while visible. Hidden tab defers fetch.
+  - Frame stale iff epoch differs or `rev` greater. Frame during in-flight request ⇒ one follow-up.
+  - Failure keeps snapshot + stale flag. Retry 1 s, 2 s, 4 s, then 30 s.
+  - 429 honours `Retry-After` (delta-seconds or HTTP-date), clamped 1–120 s. No trigger shortens a wait.
+- Control POST (`stopMember`, `shutdownTeam`): client timeout 15 s, then refetch truth. Never auto-retried.
+- Lead stamp (`server/ui-bridge.ts`): `assignSessionRef(lead, {"agent-teams-lead": {teamId}})`; clear `{teamId: null}`. Written on diff only. Teammates keep core pluginRef key `agent-teams`.
+
+Access + controls:
+
+- `Team.owner` = `ownerKeyOf({iss, sub})` = `JSON.stringify([iss, sub])`. Set at create from host `principalOwner`; set at bind if unset.
+- `setRouteVisibility(canViewTeam)` at start. Registration failure ⇒ plugin refuses to start.
+- Invisible or unknown ⇒ `404 {"error":"not_found"}`, never 403. Hook throw or >1000 ms (`ROUTE_VISIBILITY_TIMEOUT_MS`) ⇒ fail closed.
+- Owner rule (`server/access.ts`): enforcement off ⇒ allow; no principal ⇒ deny; `urn:pi-dashboard:local-operator` ⇒ allow; else `team.owner === ownerKeyOf(principal)`; no owner ⇒ operator only.
+- `viewerCanControl` = owner rule only. Credential tier enforced by host gate (403).
+- `POST /api/plugins/agent-teams/teams/:id/members/:name/stop` (tier `control`, `route-tiers.ts:451`): 200 `{aborted:true}`; 409 `not_busy` / `not_connected`.
+- `POST /api/plugins/agent-teams/teams/:id/shutdown` (tier `control`, `route-tiers.ts:452`): 202 `{closing:true}`; 409 `team_closed`.
+- `?sessionId=`: 400 `bad_session_id` when repeated, `sessionId[]`, empty, NUL, or >128 chars.
+- Limits: read 8/s burst 16; POST writes 2/s burst 5. 429 ⇒ `rate_limited`.
+- See change: add-agent-teams-ui.
+
+### Agent Teams templates, hooks, plan approval (`add-agent-teams-templates-hooks`)
+
+Same plugin `agent-teams`. Additive over core seams (`registerOpGate`, `registerDispatchEligibility`, `registerSpawnContributor`, `registerMailKind`, `Team.overrides`, `Member.hold`). Full guide: [`agent-teams.md`](agent-teams.md). Security: [`security/agent-teams-hooks-and-plans.md`](security/agent-teams-hooks-and-plans.md).
+
+```mermaid
+flowchart LR
+  T["templates.ts<br/>user + project(trusted)"] --> S["start.ts team.start"]
+  C["bridge /agent-team"] -->|lane| S
+  D["Start team dialog"] -->|"POST teams/start"| S
+  A["agents.ts .pi/agents"] --> R["spawn-resolve.ts"]
+  S --> CORE["core createTeam · bindLead · spawnMember"]
+  R --> CORE
+  H["hooks.ts"] -->|registerOpGate| CORE
+  P["plans.ts"] -->|eligibility · mail kinds| CORE
+```
+
+- Template = markdown + YAML frontmatter. Sources `user` (`<piAgentDir>/teams/`), `project` (`<cwd>/.pi/teams/`, needs `host.isProjectTrusted`). Vars `{{goal}}`, `{{cwd}}` only.
+- Start: `/agent-team start|templates` (bridge, current session becomes lead) or `POST /api/plugins/agent-teams/teams/start` (server spawns lead, deadline `leadBindDeadline`, `closeReason: lead_spawn_failed`). Template snapshot persisted on team; frozen.
+- Teammate types: `.pi/agents/<Name>.md` re-implemented reader (`agents.ts`). Precedence + ceiling + plan floor in `spawn-resolve.ts`.
+- Hooks `TeammateIdle|TaskCreated|TaskCompleted`: op gates, exit 0 allow / 2 block / other allow (fail-open), one `opGateBudgetMs` (12 s) deadline, concurrency 2/team 4/global, `hookMaxRetries` 3. TOFU `<dataDir>/hook-trust.json` keyed `realpath(cwd)`+sha256. Frozen at start.
+- Plan approval: `planning → pending → approved`. `PlanSubmit` / `PlanDecision` tools + `plan-decision` route. Layers: spawn tool list, `setActiveTools` narrowing, `tool_call` backstop (`bridge/plan-mode.ts`).
+- Config: `maxTemplateBytes`, `hookTimeoutMs`, `hookMaxRetries`, `planMaxChars`, `planModeTools`.
+- Routes: GET `templates`, GET `teams/:id/plans` (observe); POST `teams/start`, POST `…/members/:name/plan-decision`, POST/DELETE `hook-trust` (operate).
+- See change: add-agent-teams-templates-hooks.
 
 ### Plugin Session Lifecycle Declarations (`hide-chat-gateway-sessions`)
 
@@ -2075,6 +2068,26 @@ Compatibility skew helpers in `pi-version-skew.ts` (`readPiCompatibility`, `read
 See change: collapse-model-proxy-onto-modelruntime.
 
 **Host project-trust service.** `packages/server/src/server.ts` registers `host.isProjectTrusted(cwd)` (awaited at boot) next to `host.knownFolderCwds`, plus `host.projectTrustSource` and `host.piTrustCoverInteractive`. `packages/server/src/pi/host-project-trust.ts` `createHostProjectTrustService` / `loadHostProjectTrustService` run shared `decidePiTrust` (pi's own rule + dashboard mirror; see Pi trust mirror). `coveringDashboardEntry` finds covering entry. Honours `PI_CODING_AGENT_DIR`. Pi core unresolvable → one log line (not silent untrusted). Legacy `createHostProjectTrust({recordedDecision, defaultProjectTrust})` kept for compat only; not the decision path. `mcp-client` injects it as `isProjectTrusted` so folder MCP rows load the project layer only in trusted folders. See change: migrate-mcp-to-pi-builtin, mirror-dashboard-trust-to-pi.
+
+**Host local-request service.** `packages/server/src/plugin-local-request.ts` `host.localRequest({method, url, body?, timeoutMs?})`. Registered in `packages/server/src/server.ts` beside `host.resolveCwdPolicy`. Registry key const `HOST_LOCAL_REQUEST_KEY`.
+- Why: credential-less `fastify.inject` writes refused `local_proof_required` under `requireLocalProof=true` (default). Proof = endpoint-bound HMAC over connection local addr+port, method+target, ts, nonce. Cannot mint for `inject` (no socket).
+- How: real loopback HTTP fetch to server's own listener. Header `X-Pi-Local-Proof` minted per request from in-process local token (same helper as CLI `pi-dashboard api`: `httpProofHeaders`, `localDialHost`). Route runs every normal guard (host gate, network guard, credential verify + replay cache, route-tier gate). Real client, no bypass.
+- Allowlist FIXED in source, exact pathnames, not registrant-configurable (any plugin can `consume` it; configurable list would let first consumer widen all). Only `query`-flagged entry takes query string.
+
+| Method | Path |
+|---|---|
+| POST | `/api/git/worktree` |
+| POST | `/api/git/worktree/init` |
+| POST | `/api/git/worktree/orphan-cleanup` |
+| GET | `/api/openspec/tasks` (query allowed) |
+| POST | `/api/openspec/tasks/toggle` |
+
+- Caps: request body 256 KiB (`LOCAL_REQUEST_MAX_BODY_BYTES`), response 4 MiB (`LOCAL_REQUEST_MAX_RESPONSE_BYTES`), timeout default 60 s, max 300 s.
+- No caller headers, host, or credential. Plugin never sees token or proof. Proof single-use, bound to one method + target + endpoint.
+- Result: `{ok:true, statusCode, body}` (route 4xx guard refusal still `ok:true`) or `{ok:false, code}`. Codes: `invalid_request`, `path_not_allowed`, `body_too_large`, `response_too_large`, `timeout`, `unavailable`, `unreachable`. No message echoes URL, header, proof. Nothing logged.
+- Consumer: agent-teams OpenSpec profiles, `packages/agent-teams-plugin/src/server/openspec/inject.ts` (`createInject`). Prefers service; falls back to loopback `fastify.inject` (no credential) on older host — strict `requireLocalProof` then answers 401/403, caller never retries.
+- Add route = edit allowlist in `plugin-local-request.ts`, in review, next to route-tier table.
+- See [agent-teams.md](agent-teams.md) § OpenSpec profiles. See change: add-agent-teams-openspec.
 
 #### Legacy `~/.pi-dashboard/` advisory
 
@@ -2670,7 +2683,7 @@ Run-configuring surfaces, all five now paired:
 - Settings → Sessions → Default Model — `packages/client/src/components/settings/SettingsPanel.tsx`, persists `config.defaultThinkingLevel`
 - OpenSpec run-config row — `packages/client/src/components/openspec/useOpenSpecRunConfigRow.tsx`
 - Roles → assign model to `@role` — `packages/roles-plugin/src/RolesSettingsSection.tsx`
-- Automation → Create, direct-model branch — `packages/automation-plugin/src/client/CreateAutomationDialog.tsx`
+- Automation → Create/edit, direct-model branch ("Runs as" group) — `packages/automation-plugin/src/client/AutomationEditor.tsx`, rendered inline by `AutomationBoard.tsx` (editing card or `automation-draft` card)
 
 Reference-listing surfaces, deliberately excluded: Model Proxy preferred-models list and Model Proxy alias→model table, both in `packages/client/src/components/settings/ModelProxySection.tsx`.
 
@@ -6558,6 +6571,13 @@ Introduced by change `add-rpc-stdin-dispatch-with-keeper-sidecar`. Default and o
 Per-session keeper process owns pi's stdin pipe. Keeper forwards verbatim to pi's stdin. Server no longer writes extension-slash RPC lines to the keeper (`keeperManager.writeRpc`, `keeperManager.writeRpcToSockPath`, `headlessPidRegistry.writeRpc` removed; `dispatch-router.ts` deleted).
 
 Keeper outlives dashboard server restarts. Replaced Unix `tail -f /dev/null | pi` wrapper and Windows direct-stdin pipe. Uniform durability across Unix and Windows.
+
+Keeper logging off by default. Settings > Developer toggle `keeperLog.capturePiOutput` (default `false`) gates ALL keeper log output.
+- Off: no `keeper-<id>.log`, no `keeper-launch-<id>.log`. `log()` no-op. Rotation not armed. PID sidecars (`.pid`, `.pi-pid`) still written.
+- On: lifecycle lines + pi stdout/stderr → `keeper-<id>.log` (in-place rotation at `keeperLog.maxBytes`); keeper startup stderr → `keeper-launch-<id>.log`.
+- Server sets `PI_KEEPER_CAPTURE_PI_OUTPUT=1` from config only. Deletes inherited value (case-insensitive) when off. Inherited env cannot enable.
+- Read at spawn: applies to new sessions only. Running keepers keep prior behavior.
+- Server closes launch-log fd after spawn.
 
 Three-process topology + dual-channel boundary:
 

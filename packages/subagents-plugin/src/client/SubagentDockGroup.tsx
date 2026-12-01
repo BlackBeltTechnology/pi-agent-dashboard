@@ -13,10 +13,12 @@
  *     while the lane is collapsed. The dock drops the entry when this unmounts.
  *     It also clears the stop-store entry of every subagent of its own kind
  *     whose map status is terminal (a background run has no live card to do it).
- *   - `"rows"`: mounted only while the lane body is shown. One
+ *   - `"rows"`: mounted only while the lane body is shown. Foreground: one
  *     `SubagentDockRow` per subagent: name, task, `role · steps`, elapsed,
  *     Stop (when `stoppable`) and Open → `/session/:sid/subagent/:aid`. Status
- *     `created` shows `pending` and no elapsed time.
+ *     `created` shows `pending` and no elapsed time. Background: one
+ *     `BackgroundAgentRow` (state icon, one latest line, no steps), asking rows
+ *     first in a sticky wrapper (background-subagent-ux D4).
  *
  * `useSessionSubagents` can index one state under two keys (`id` and
  * `agentSessionId`), so rows are deduped by `state.id`.
@@ -24,39 +26,33 @@
  * See change: add-composer-dock (task 3.3, design D4);
  * show-background-subagents-in-dock (D3, D4).
  */
-import { ComposerDockRow, useSessionSubagents, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { ComposerDockRow, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type { SlotProps } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-props.js";
 import {
   countSteps,
   isTerminalSubagentStatus,
-} from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/subagent-types.js";
-import { mdiOpenInNew, mdiRobotOutline, mdiTrayArrowDown } from "@mdi/js";
+} from "../subagent-types.js";
+import { mdiOpenInNew, mdiRobotOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { useEffect, useMemo, useRef } from "react";
 import { Link } from "wouter";
-import { isBackgroundSubagent } from "./sessionEventReducer.js";
+import {
+  BackgroundAgentRow,
+  DOCK_STOP_BUTTON_CLASS,
+  queuePositionOf,
+  stopMeta,
+  typeLabel,
+  viewOfSubagent,
+} from "./BackgroundAgentRow.js";
+import { useSessionSubagents } from "./pluginState.js";
+import { isBackgroundSubagent, type PluginSubagentState } from "./sessionEventReducer.js";
 import { clearSubagentStop, requestSubagentStop, useSubagentStopState } from "./subagentStop.js";
 import type { SubagentState } from "./types.js";
 
+/** Re-exported: the shell-parity test pins it here. Defined with the shared background row. */
+export { DOCK_STOP_BUTTON_CLASS };
+
 type DockGroupProps = SlotProps<"composer-dock-process-group">;
-
-/**
- * Copy of the shell's Kill button classes (`ProcessesLaneBody.tsx`
- * `ACTION_BUTTON` + `KILL_BUTTON`; the shell constant is not exported). A test
- * pins it to the shell source so the two cannot drift.
- */
-export const DOCK_STOP_BUTTON_CLASS =
-  "focus-ring inline-flex items-center gap-1 rounded px-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:cursor-not-allowed disabled:text-[var(--text-muted)] disabled:hover:bg-transparent hover:bg-[var(--tint-red-bg)] hover:text-[var(--tint-red-fg)]";
-
-/**
- * A subagent waiting for a spawn slot. The session map stores no `queued`
- * status (the tool's own details carry it), so waiting is read from the queue
- * fields: a 1-based position and no slot grant yet.
- */
-function queuePositionOf(sub: SubagentState): number | undefined {
-  const pos = sub.queuePosition;
-  return typeof pos === "number" && Number.isSafeInteger(pos) && pos > 0 && sub.slotGrantedAt === undefined ? pos : undefined;
-}
 
 const isLive = (sub: SubagentState): boolean => sub.status === "created" || sub.status === "running";
 
@@ -78,34 +74,25 @@ function subagentsOfKind(
 }
 
 type Translate = ReturnType<typeof useT>;
-type StopPhase = NonNullable<ReturnType<typeof useSubagentStopState>>["phase"];
-
-/** Stop feedback text for a row, or `undefined` when no stop is in flight. */
-function stopMeta(phase: StopPhase | undefined, t: Translate): string | undefined {
-  if (phase === "pending") return t("dockStopping", undefined, "Stopping…");
-  if (phase === "unconfirmed") return t("dockStillRunning", undefined, "Still running");
-  if (phase === "error") return t("dockStopFailed", undefined, "Stop failed");
-  return undefined;
-}
 
 /** Row meta without stop feedback: queue position, `pending`, or `type · N steps`. */
 function progressMeta(sub: SubagentState, queuePos: number | undefined, pending: boolean, t: Translate): string {
   if (queuePos !== undefined) return t("agentQueuePos", { pos: queuePos }, "#{pos} in queue");
   if (pending) return t("dockPending", undefined, "pending");
   const steps = countSteps(sub.entries);
-  if (steps === 0) return sub.type;
+  if (steps === 0) return typeLabel(sub);
   const stepsLabel =
     steps === 1
       ? t("dockStepOne", { count: steps }, "{count} step")
       : t("dockSteps", { count: steps }, "{count} steps");
-  return `${sub.type} · ${stepsLabel}`;
+  return `${typeLabel(sub)} · ${stepsLabel}`;
 }
 
-/** One subagent row: content, Stop (live + `stoppable`) and Open. Shared by both groups. */
+/** One foreground subagent row: content (`type · N steps`), Stop (live + `stoppable`) and Open. */
 export function SubagentDockRow({ sessionId, sub }: { sessionId: string; sub: SubagentState }) {
   const t = useT();
   const stopState = useSubagentStopState(sessionId, sub.id);
-  const name = sub.displayName ?? sub.type;
+  const name = sub.displayName ?? typeLabel(sub);
   const queuePos = queuePositionOf(sub);
   const pending = sub.status === "created" || queuePos !== undefined;
   const meta = stopMeta(stopState?.phase, t) ?? progressMeta(sub, queuePos, pending, t);
@@ -116,7 +103,7 @@ export function SubagentDockRow({ sessionId, sub }: { sessionId: string; sub: Su
     : t("dockStopNamed", { name }, "Stop subagent {name}");
   return (
     <ComposerDockRow
-      icon={<Icon path={isBackgroundSubagent(sub) ? mdiTrayArrowDown : mdiRobotOutline} size={0.6} />}
+      icon={<Icon path={mdiRobotOutline} size={0.6} />}
       title={name}
       detail={sub.description}
       meta={meta}
@@ -153,9 +140,7 @@ export function SubagentDockRow({ sessionId, sub }: { sessionId: string; sub: Su
 /** Shared body of both claims; `background` selects the kind and the noun. */
 function useDockGroup({ session, mode, reportSummary }: DockGroupProps, background: boolean) {
   const t = useT();
-  // Downcast the runtime's structural snapshot map to this plugin's `SubagentState`
-  // (same cast as `SubagentPopoutClaim`).
-  const all = useSessionSubagents(session.id) as unknown as ReadonlyMap<string, SubagentState>;
+  const all = useSessionSubagents(session.id);
   const active = useMemo(() => subagentsOfKind(all, background, isLive), [all, background]);
   const count = active.length;
   // The dock prints `noun` verbatim after `count`, so it must agree with the count.
@@ -186,11 +171,31 @@ function useDockGroup({ session, mode, reportSummary }: DockGroupProps, backgrou
     }
   }, [mode, all, background, session.id]);
 
-  if (mode === "summary" || count === 0) return null;
+  if (mode === "summary") return null;
+  if (count === 0) return null;
+  if (!background) {
+    return (
+      <>
+        {active.map((sub) => (
+          <SubagentDockRow key={sub.id} sessionId={session.id} sub={sub} />
+        ))}
+      </>
+    );
+  }
+  // Background rows (D4): asking rows first, pinned at the top of the group while the lane scrolls.
+  const asking = active.filter((s) => (s as PluginSubagentState).asking);
+  const rest = active.filter((s) => !(s as PluginSubagentState).asking);
   return (
     <>
-      {active.map((sub) => (
-        <SubagentDockRow key={sub.id} sessionId={session.id} sub={sub} />
+      {asking.length > 0 && (
+        <div data-testid="background-asking-pinned" className="sticky top-0 z-[1] bg-[var(--bg-secondary)]">
+          {asking.map((sub) => (
+            <BackgroundAgentRow key={sub.id} sessionId={session.id} view={viewOfSubagent(sub)} />
+          ))}
+        </div>
+      )}
+      {rest.map((sub) => (
+        <BackgroundAgentRow key={sub.id} sessionId={session.id} view={viewOfSubagent(sub)} />
       ))}
     </>
   );

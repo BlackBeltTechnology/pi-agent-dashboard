@@ -105,16 +105,28 @@ importers:
       '@blackbelt-technology/dashboard-plugin-runtime':
         specifier: ^0.11.0
         version: link:../dashboard-plugin-runtime
+      '@blackbelt-technology/pi-dashboard-client-utils':
+        specifier: ^0.11.0
+        version: link:../client-utils
       '@blackbelt-technology/pi-dashboard-shared':
         specifier: ^0.11.0
         version: link:../shared
       '@fastify/rate-limit':
         specifier: ^11.2.0
         version: 11.2.0
+      '@mdi/js':
+        specifier: ^7.4.47
+        version: 7.4.47
       fastify:
         specifier: ^5.0.0
         version: 5.12.1
+      yaml:
+        specifier: ^2.9.0
+        version: 2.9.0
     devDependencies:
+      '@blackbelt-technology/pi-dashboard-subagents':
+        specifier: 0.9.0
+        version: 0.9.0(@earendil-works/pi-ai@1.6.0(@aws-sdk/credential-provider-node@3.972.83)(@modelcontextprotocol/sdk@1.30.0(supports-color@8.1.1)(zod@4.6.5))(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@8.12.4)(ws@8.21.3)(zod@4.6.5))(@earendil-works/pi-coding-agent@1.6.0(@aws-sdk/credential-provider-node@3.972.83)(@modelcontextprotocol/sdk@1.30.0(supports-color@8.1.1)(zod@4.6.5))(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(ws@8.21.3)(zod@4.6.5))(@earendil-works/pi-tui@1.6.0)(@sinclair/typebox@0.34.52)
       '@types/react':
         specifier: ^19.0.0
         version: 19.2.18
@@ -442,6 +454,9 @@ importers:
       '@blackbelt-technology/pi-dashboard-shared':
         specifier: ^0.11.0
         version: link:../shared
+      '@blackbelt-technology/pi-dashboard-sim-plugin':
+        specifier: ^0.11.0
+        version: link:../sim-plugin
       '@blackbelt-technology/pi-dashboard-skill-atlas-plugin':
         specifier: ^0.11.0
         version: link:../skill-atlas-plugin
@@ -786,6 +801,9 @@ importers:
       fastify:
         specifier: ^5.0.0
         version: 5.12.1
+      semver:
+        specifier: ^7.7.1
+        version: 7.8.5
       wouter:
         specifier: ^3.9.0
         version: 3.10.0(react@19.2.8)
@@ -1822,6 +1840,62 @@ importers:
         specifier: ^6.0.0
         version: 6.4.3(@types/node@26.4.0)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.51.2)(tsx@4.23.12)(yaml@2.9.0)
 
+  packages/sim-extension:
+    dependencies:
+      '@blackbelt-technology/pi-dashboard-session-distiller':
+        specifier: ^0.11.0
+        version: link:../session-distiller
+      '@blackbelt-technology/pi-dashboard-shared':
+        specifier: ^0.11.0
+        version: link:../shared
+      tsx:
+        specifier: ^4.21.0
+        version: 4.23.12
+    devDependencies:
+      '@earendil-works/pi-coding-agent':
+        specifier: 1.6.0
+        version: 1.6.0(@aws-sdk/credential-provider-node@3.972.83)(@modelcontextprotocol/sdk@1.30.0(supports-color@8.1.1)(zod@4.6.5))(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(ws@8.21.3)(zod@4.6.5)
+      typebox:
+        specifier: ^1.3.6
+        version: 1.3.27
+
+  packages/sim-plugin:
+    dependencies:
+      '@blackbelt-technology/dashboard-plugin-runtime':
+        specifier: ^0.11.0
+        version: link:../dashboard-plugin-runtime
+      '@blackbelt-technology/pi-dashboard-shared':
+        specifier: ^0.11.0
+        version: link:../shared
+      '@blackbelt-technology/pi-dashboard-sim-extension':
+        specifier: ^0.11.0
+        version: link:../sim-extension
+      '@mdi/js':
+        specifier: ^7.4.47
+        version: 7.4.47
+      '@mdi/react':
+        specifier: ^1.6.1
+        version: 1.6.1
+    devDependencies:
+      '@types/react':
+        specifier: ^19.0.0
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19.0.0
+        version: 19.2.5(@types/react@19.2.18)
+      fastify:
+        specifier: ^5.0.0
+        version: 5.12.1
+      react:
+        specifier: ^19.0.0
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.0.0
+        version: 19.2.8(react@19.2.8)
+      wouter:
+        specifier: ^3.9.0
+        version: 3.10.0(react@19.2.8)
+
   packages/skill-atlas-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
@@ -2422,6 +2496,14 @@ packages:
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [win32]
+
+  '@blackbelt-technology/pi-dashboard-subagents@0.9.0':
+    resolution: {integrity: sha512-mBDWek4ZZRLud5eIGWgfer8XaVWAiBywufbmf40sUjWFnk8PEyleP+U2mawv9xz5aa351T/RhwWN51zYc7yqFw==}
+    peerDependencies:
+      '@earendil-works/pi-ai': 1.6.0
+      '@earendil-works/pi-coding-agent': 1.6.0
+      '@earendil-works/pi-tui': 1.6.0
+      '@sinclair/typebox': ^0.34.49
 
   '@borewit/text-codec@0.2.2':
     resolution: {integrity: sha512-DDaRehssg1aNrH4+2hnj1B7vnUGEjU6OIlyRdkMd0aUdIUvKXrJfXsy8LVtXAy7DRvYVluWbMspsRhz2lcW0mQ==}
@@ -4860,6 +4942,9 @@ packages:
   '@simplewebauthn/server@14.0.3':
     resolution: {integrity: sha512-D39/0fiDiYmGV+nraY9s63D1Ho2AX/waMLy22/9gUadTUuvbAnstfb4bpbHYbwZuV5ZLDYN1SmzDKuiHzKAA4Q==}
     engines: {node: '>=20.0.0'}
+
+  '@sinclair/typebox@0.34.52':
+    resolution: {integrity: sha512-XiMQh7qqVlxZzcVD+kkGMNGMzcTrDMLWI7S4x7z1MkCkbDPrekpZXEUK0eZqZFMuHQg2a2DZOcDIh9o5v3Gonw==}
 
   '@sindresorhus/is@4.6.0':
     resolution: {integrity: sha512-t09vSN3MdfsyCHoFcTRCH/iUtG7OJ0CsjzB8cjAmKc/va/kIgeDI/TxsigdncE/4be734m0cvIYwNaV4i2XqAw==}
@@ -10910,6 +10995,13 @@ snapshots:
   '@biomejs/cli-win32-x64@2.5.11':
     optional: true
 
+  '@blackbelt-technology/pi-dashboard-subagents@0.9.0(@earendil-works/pi-ai@1.6.0(@aws-sdk/credential-provider-node@3.972.83)(@modelcontextprotocol/sdk@1.30.0(supports-color@8.1.1)(zod@4.6.5))(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@8.12.4)(ws@8.21.3)(zod@4.6.5))(@earendil-works/pi-coding-agent@1.6.0(@aws-sdk/credential-provider-node@3.972.83)(@modelcontextprotocol/sdk@1.30.0(supports-color@8.1.1)(zod@4.6.5))(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(ws@8.21.3)(zod@4.6.5))(@earendil-works/pi-tui@1.6.0)(@sinclair/typebox@0.34.52)':
+    dependencies:
+      '@earendil-works/pi-ai': 1.6.0(@aws-sdk/credential-provider-node@3.972.83)(@modelcontextprotocol/sdk@1.30.0(supports-color@8.1.1)(zod@4.6.5))(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@8.12.4)(ws@8.21.3)(zod@4.6.5)
+      '@earendil-works/pi-coding-agent': 1.6.0(@aws-sdk/credential-provider-node@3.972.83)(@modelcontextprotocol/sdk@1.30.0(supports-color@8.1.1)(zod@4.6.5))(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(ws@8.21.3)(zod@4.6.5)
+      '@earendil-works/pi-tui': 1.6.0
+      '@sinclair/typebox': 0.34.52
+
   '@borewit/text-codec@0.2.2': {}
 
   '@braintree/sanitize-url@7.1.2': {}
@@ -13416,6 +13508,8 @@ snapshots:
       '@peculiar/x509': 2.1.0
       reflect-metadata: 0.2.2
 
+  '@sinclair/typebox@0.34.52': {}
+
   '@sindresorhus/is@4.6.0': {}
 
   '@smithy/core@3.33.3':
@@ -13556,7 +13650,7 @@ snapshots:
       picocolors: 1.1.1
       redent: 3.0.0
     optionalDependencies:
-      vitest: 4.1.11(@opentelemetry/api@1.9.0)(@types/node@26.4.0)(@vitest/coverage-v8@4.1.11)(jsdom@25.0.1(supports-color@8.1.1))(vite@6.4.3(@types/node@26.4.0)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.51.2)(tsx@4.23.12)(yaml@2.9.0))
+      vitest: 4.1.11(@opentelemetry/api@1.9.0)(@types/node@26.4.0)(@vitest/coverage-v8@4.1.11)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@6.4.3(@types/node@26.4.0)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.51.2)(tsx@4.23.12)(yaml@2.9.0))
 
   '@testing-library/react@16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.2.5(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
     dependencies:

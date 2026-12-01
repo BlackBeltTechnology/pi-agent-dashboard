@@ -1,7 +1,7 @@
 {
   "name": "@blackbelt-technology/pi-dashboard-subagents-plugin",
   "version": "0.11.0",
-  "description": "Subagent inspector plugin for pi-dashboard — SubagentDetailView, SubagentPopoutPage, timeline-entry types. Consumes the wire contract emitted by pi-dashboard-subagents.",
+  "description": "Subagent inspector plugin for pi-dashboard — SubagentDetailView, SubagentDetailPage, timeline-entry types. Consumes the wire contract emitted by pi-dashboard-subagents.",
   "keywords": [
     "pi-dashboard-plugin"
   ],
@@ -71,8 +71,8 @@
       },
       {
         "slot": "shell-overlay-route",
-        "component": "SubagentPopoutClaim",
-        "module": "./src/client/SubagentPopoutClaim.tsx",
+        "component": "SubagentDetailClaim",
+        "module": "./src/client/SubagentDetailClaim.tsx",
         "path": "/session/:sessionId/subagent/:agentId",
         "sessionParam": "sessionId",
         "depth": 2,
@@ -88,12 +88,31 @@
         "rowStatus": "agentRowStatus",
         "stop": "agentStop",
         "stopLabel": "agentStopLabel"
+      },
+      {
+        "slot": "tool-renderer",
+        "toolName": "AgentControl",
+        "component": "AgentControlRenderer",
+        "module": "./src/client/AgentControlRenderer.tsx"
+      },
+      {
+        "slot": "custom-entry-renderer",
+        "customType": "subagents:mail",
+        "component": "SubagentMailCard"
+      },
+      {
+        "slot": "custom-entry-renderer",
+        "customType": "subagents:run",
+        "component": "SubagentRunCard"
       }
     ],
     "requires": {
       "piExtensions": [
         "@blackbelt-technology/pi-dashboard-subagents"
-      ]
+      ],
+      "piExtensionVersions": {
+        "@blackbelt-technology/pi-dashboard-subagents": ">=0.7.0"
+      }
     },
     "bridge": "./src/bridge/index.ts"
   },

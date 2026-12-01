@@ -4,21 +4,25 @@ Server-side directory browse API plus the PathPicker UI for choosing filesystem 
 ## Requirements
 
 ### Requirement: Directory browse API
-The server SHALL expose `GET /api/browse?path=<dir>&q=<query>&detect=<0|1>` (behind `networkGuard`) that returns directory entries for the given path. The response SHALL include `{ success: true, data: { entries: Array<{ name, path, isGit?, isPi? }>, parent: string | null, current: string } }`. Only directories SHALL be listed (no files). Hidden directories (names starting with `.`) SHALL be excluded. If `path` is omitted, it SHALL default to the user's home directory. The entry limit SHALL be 200, applied AFTER filtering and ranking so best matches are never truncated.
+The server SHALL expose `GET /api/browse?path=<dir>&q=<query>&detect=<0|1>` (behind `networkGuard`) that returns directory entries for the given path. The response SHALL include `{ success: true, data: { entries: Array<{ name, path, isGit?, isPi?, isFile? }>, parent: string | null, current: string } }`. By default only directories SHALL be listed (no files) and hidden entries (names starting with `.`) SHALL be excluded.
+
+Opt-in parameters widen the listing; only the value `1` enables `files` and `hidden`: `files=1` SHALL also list files (a symbolic link to a file counts as a file), each marked `isFile: true`, after the directories; `hidden=1` SHALL also list entries whose names start with `.`; `ext=<.a,.b>` (with `files=1`; ignored otherwise) SHALL list only files with one of those comma-separated extensions, compared case-insensitively with the leading dot optional, applied before the entry limit. None of them SHALL change which paths a request may browse: the shared-root confinement below applies unchanged. For a request that is not locally trusted and sets `files=1` or `hidden=1`, no listing SHALL include an entry whose real path (symbolic links resolved) is, or lies inside, a location the shared forbidden-subjects constant names (the one `path-anchor-grants` defines for credential and browser-profile locations, such as `~/.ssh`, `~/.pi`, `~/.aws`, `~/.kube`, `~/.docker`, `~/.config/gh`, `~/.gnupg`, `~/.netrc`). The response SHALL never include file contents. If `path` is omitted, it SHALL default to the user's home directory. The forbidden set SHALL be resolved once per listing, not once per entry. Listings without either flag are unchanged. The entry limit SHALL be 200, applied AFTER filtering and ranking so best matches are never truncated; with `files=1` directories and files each get their own limit of 200.
 
 A request that is not locally trusted SHALL be confined to the shared-root set defined by the `server-capability-bounds` capability: a `path` outside every root SHALL return HTTP 403 `{ success: false, error: "path outside allowed roots" }`; a confined listing SHALL carry `confined: true` and SHALL report `parent: null` when the parent lies outside every root. Locally trusted requests SHALL be unaffected and SHALL NOT carry `confined`.
 
 When `detect` is omitted, empty, or any value other than `1`, the server SHALL skip per-entry `.git` / `.pi` detection and SHALL omit the `isGit` and `isPi` fields from each entry. The default response is therefore a single-`readdir` enumeration with no per-entry filesystem probes.
 
-When `detect=1`, the server SHALL probe each returned entry's `.git` and `.pi` paths (using `fs.access`-style detection — any error including ENOENT, EACCES, ELOOP, or race-on-deletion SHALL map to `false`) and SHALL populate `isGit` and `isPi` accordingly on every entry.
+When `detect=1`, the server SHALL probe each returned directory entry's `.git` and `.pi` paths (using `fs.access`-style detection — any error including ENOENT, EACCES, ELOOP, or race-on-deletion SHALL map to `false`) and SHALL populate `isGit` and `isPi` accordingly on every directory entry; file entries SHALL carry neither field.
 
-When `q` is omitted or empty, entries SHALL be sorted alphabetically (case-insensitive).
+When `q` is omitted or empty, entries SHALL be sorted alphabetically (case-insensitive), directories first and then files.
 
 When `q` is provided, entries SHALL be filtered case-insensitively by substring on `name` and SHALL be ranked into the following tiers, alphabetical within each tier:
 - **Tier 0** — exact case-insensitive match of `name` against `q`.
 - **Tier 1** — `name` starts with `q` (case-insensitive).
 - **Tier 2** — `q` occurs in `name` at a word boundary (preceded by the start of the string or by one of `-`, `_`, `.`, ` `, `/`), case-insensitive.
 - **Tier 3** — `q` occurs anywhere in `name` (case-insensitive).
+
+With `files=1`, directories and files are ranked separately by the same tiers, directories first.
 
 #### Scenario: Browse valid directory without detection
 - **WHEN** a GET request is made to `/api/browse?path=/home/user/projects` (no `detect`)
@@ -93,6 +97,34 @@ When `q` is provided, entries SHALL be filtered case-insensitively by substring 
 #### Scenario: Empty query treated as no filter
 - **WHEN** `q` is an empty string or only whitespace
 - **THEN** the server SHALL behave as if `q` were omitted (alphabetical, unfiltered)
+
+#### Scenario: Files listed on request
+- **WHEN** a GET request is made to `/api/browse?path=/run/secrets&files=1` and the directory holds the file `vertex-sa.json`
+- **THEN** the entries SHALL include `{ name: "vertex-sa.json", path: "/run/secrets/vertex-sa.json", isFile: true }`
+
+#### Scenario: Files omitted by default
+- **WHEN** the same directory is browsed without `files=1`
+- **THEN** no entry SHALL have `isFile: true`
+
+#### Scenario: Hidden entries listed on request
+- **WHEN** a GET request is made with `hidden=1` against a directory containing `.config` and `projects`
+- **THEN** both `.config` and `projects` SHALL appear
+
+#### Scenario: Remote hidden listing skips credential folders
+- **WHEN** a request that is not locally trusted lists `$HOME` with `hidden=1` and `$HOME` holds `.config`, `.ssh` and `.pi`
+- **THEN** `.config` SHALL appear and `.ssh` and `.pi` SHALL NOT
+
+#### Scenario: Symlinked key file is a file
+- **WHEN** `/run/secrets/vertex-sa.json` is a symbolic link to a regular file and the directory is listed with `files=1`
+- **THEN** the entry SHALL carry `isFile: true`
+
+#### Scenario: Extension filter before the limit
+- **WHEN** a directory holds 300 `.log` files and one `.json` file and is listed with `files=1&ext=.json`
+- **THEN** the `.json` file SHALL be listed
+
+#### Scenario: Opt-in listing stays confined
+- **WHEN** a non-local GET request is made with `files=1&hidden=1` for a path outside every shared root
+- **THEN** the server SHALL return HTTP 403 `{ success: false, error: "path outside allowed roots" }`
 
 ### Requirement: Directory flag classification API
 The server SHALL expose `GET /api/browse/flags?paths=<json-array>` (behind `networkGuard`) that classifies a batch of absolute paths as git repositories and/or pi projects. The `paths` query value SHALL be a URL-encoded JSON array of absolute path strings.
@@ -192,6 +224,8 @@ Directory creation SHALL be non-recursive (`fs.mkdir` without `recursive: true`)
 ### Requirement: PathPicker component
 The PathPicker SHALL browse directories via `GET /api/browse` and render an inline error region on failure. When the failure is a network-guard denial (HTTP 403 with `error: "network_not_allowed"`), the PathPicker SHALL render the server-supplied `hint` and an affordance to Settings → Servers — NOT a bare "Access denied" string. Other failures (e.g. directory not found, transport error) SHALL keep their existing error copy.
 
+The PathPicker SHALL support an opt-in **file mode**, available only with single selection. In file mode it SHALL request `files=1` (with `ext` while the extension filter is on), list files after directories with a file icon from `@mdi/js`, select a file on activation and commit the selected file path through `onSelect`; activating a directory SHALL still navigate into it, and New folder SHALL stay available (it descends into the new folder; confirming still requires a file). Before committing, the dialog SHALL verify that the chosen path is an existing file (by listing its parent with `files=1`) and SHALL commit the verified entry's path; a typed path that is not a file SHALL be refused inline. Directory mode SHALL keep verifying a directory. In file mode the picker SHALL open at the directory of the current value when there is one. File mode SHALL accept an optional list of extensions; when given, a toggle (on by default) SHALL limit the files shown to those extensions. Every picker SHALL offer a Show hidden toggle (off by default) that requests `hidden=1`. The plugin primitive `ui:path-picker` SHALL accept the same optional file-mode and extension props.
+
 The PathPicker SHALL support two selection modes:
 
 1. **Single-select** (existing behaviour, default): activating a row commits it as the answer via `onSelect`.
@@ -250,6 +284,26 @@ than icons.
 #### Scenario: Local picker shows no confinement hint
 - **WHEN** a `/api/browse` response does not carry `confined`
 - **THEN** the picker SHALL render as before, with no shared-folders hint
+
+#### Scenario: File mode commits a file
+- **WHEN** the picker is in file mode at `/run/secrets` and the user activates `vertex-sa.json`, then confirms
+- **THEN** `onSelect` SHALL be invoked with `/run/secrets/vertex-sa.json`
+
+#### Scenario: Typed path that is not a file is refused
+- **WHEN** the picker is in file mode and the user types `/run/secrets` (a directory) and confirms
+- **THEN** `onSelect` SHALL NOT be invoked and the picker SHALL say that a file must be chosen
+
+#### Scenario: Directory mode is unchanged
+- **WHEN** the picker is not in file mode
+- **THEN** it SHALL NOT request `files=1` and SHALL list no files
+
+#### Scenario: Extension filter
+- **WHEN** the picker is in file mode with extensions `[".json"]` at a directory holding `vertex-sa.json` and `db-password`
+- **THEN** only `vertex-sa.json` SHALL be listed until the user turns the filter off
+
+#### Scenario: Show hidden reaches a dot folder
+- **WHEN** the user turns on Show hidden at `/home/node/.config`
+- **THEN** the picker SHALL request `hidden=1` and list `gcloud`
 
 ### Requirement: PathPicker new folder creation
 The `PathPicker` component SHALL let users create a new directory inside the currently-browsed parent directory via two affordances:

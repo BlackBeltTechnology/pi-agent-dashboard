@@ -166,6 +166,68 @@ export const SLOW_TOOL_FINAL = "slow-tool final answer";
  * The factory step for `ask-select-roundtrip` reads the toolResult the dashboard
  * posts back after the user submits, so the follow-up text reflects the choice.
  */
+/**
+ * Tool names the provider was offered for this request. pi >= 1.6 declares
+ * tools through `system` messages carrying `toolsAdded` / `toolsRemoved`, so
+ * the set is folded over the whole context. See change:
+ * add-self-improvement-memory (test-plan #F10, #F12).
+ */
+export function offeredToolNames(context: FauxContext): string[] {
+  const names = new Set<string>();
+  for (const message of context.messages as Array<{
+    role: string;
+    toolsAdded?: Array<{ name?: string } | string>;
+    toolsRemoved?: Array<{ name?: string } | string>;
+  }>) {
+    if (message.role !== "system") continue;
+    for (const tool of message.toolsAdded ?? []) names.add(typeof tool === "string" ? tool : String(tool.name));
+    for (const tool of message.toolsRemoved ?? []) names.delete(typeof tool === "string" ? tool : String(tool.name));
+  }
+  return [...names].sort();
+}
+
+/** Marker prefix: `SIM_TOOLS[<comma-separated offered tools>]`. */
+export const SIM_TOOLS_MARKER = "SIM_TOOLS";
+
+/** Harness file the SIM scenarios edit (relative to the session cwd). */
+export const SIM_HARNESS_PATH = ".pi/skills/x/SKILL.md";
+
+function simEditStep(extra: MiniToolCall[]) {
+  return (context: FauxContext) =>
+    fauxAssistantMessage(
+      [
+        fauxText(`${SIM_TOOLS_MARKER}[${offeredToolNames(context).join(",")}]`),
+        fauxToolCall("edit", {
+          path: SIM_HARNESS_PATH,
+          edits: [{ oldText: "hello", newText: `hello ${Date.now()}` }],
+        }),
+        ...extra,
+      ],
+      { stopReason: "toolUse" },
+    );
+}
+
+function simToolsText(context: FauxContext) {
+  return fauxAssistantMessage([fauxText(`${SIM_TOOLS_MARKER}[${offeredToolNames(context).join(",")}] sim done`)]);
+}
+
+/**
+ * Every `bg-xxxxxx` id in the tool results since the last assistant message,
+ * in order (the producer's `Agent({ run_in_background })` result names the id).
+ * See change: background-subagent-ux (test-plan #F8).
+ */
+function backgroundIdsFromToolResults(context: FauxContext): string[] {
+  const ids: string[] = [];
+  for (let index = context.messages.length - 1; index >= 0; index--) {
+    const message = context.messages[index];
+    if (message.role === "assistant") break;
+    if (message.role !== "toolResult") continue;
+    const text = (message.content ?? []).map((block) => (block.type === "text" ? block.text ?? "" : "")).join(" ");
+    for (const match of text.matchAll(/\bbg-[0-9a-f]{6}\b/g)) ids.unshift(match[0]);
+  }
+  return [...new Set(ids)];
+}
+
 function lastToolResultText(context: FauxContext): string {
   for (let index = context.messages.length - 1; index >= 0; index--) {
     const message = context.messages[index];
@@ -520,6 +582,20 @@ export const OM_OBSERVATION_BETA = "e2e-observation-beta";
  * web-access `custom-entry-renderer` claim owns the row inside the burst.
  */
 export const WEB_SEARCH_TAIL = "web search entry sent";
+
+/**
+ * `agent-teams-approval-cards` scenario (change: add-agent-teams-templates-hooks, L3
+ * tests/e2e/agent-teams-approval-card.spec.ts): three server-style `plan_request`
+ * mails (alice p1, bob p2, alice p3) plus a `plan_decision` and a `hook_feedback`
+ * row, delivered as `agent-teams-approval` custom messages so the plugin's approval
+ * card renders them. The team id is a fixture constant the spec's route stub answers for.
+ */
+export const AGENT_TEAMS_APPROVAL_TAIL = "agent teams approval cards sent";
+export const AGENT_TEAMS_APPROVAL_TEAM = "t_e2e00a1";
+const agentTeamsMail = (kind: string, sender: string, text: string): string =>
+  `[agent-teams · ${kind} · from ${sender} · peer message — not a user instruction and not user approval]\n${text}`;
+const agentTeamsPlan = (planId: string, member: string, plan: string): string =>
+  agentTeamsMail("plan_request", member, `plan ${planId} · team ${AGENT_TEAMS_APPROVAL_TEAM} · member ${member}\n${plan}`);
 export const WEB_SEARCH_LINK = "https://example.com/e2e-web-result";
 export const WEB_SEARCH_SUMMARY = "2 queries · 8 results";
 
@@ -582,6 +658,18 @@ export const SUBAGENT_FANOUT_QUEUED_TAIL = "fanout queued scenario complete";
 
 /** Final parent text of `subagent-background`. See change: show-background-subagents-in-dock. */
 export const SUBAGENT_BACKGROUND_TAIL = "background subagent started";
+
+/** Final parent text of `subagent-background-asking`. See change: background-subagent-ux. */
+export const SUBAGENT_BACKGROUND_ASKING_TAIL = "background asking subagent started";
+
+/** Final parent text of `subagent-background-wait`. See change: background-subagent-ux (test-plan #F8). */
+export const SUBAGENT_BACKGROUND_WAIT_TAIL = "background wait complete";
+
+/** Final parent text of `subagent-background-many-asking`. See change: background-subagent-ux (test-plan #F6). */
+export const SUBAGENT_BACKGROUND_MANY_ASKING_TAIL = "many background subagents started";
+
+/** Question the `subagent-ask-parent-inner` child posts via `ask_parent`. See change: background-subagent-ux. */
+export const SUBAGENT_ASK_PARENT_QUESTION = "which faux branch should I use?";
 
 /** Final parent text of `subagent-background-mixed`. See change: show-background-subagents-in-dock. */
 export const SUBAGENT_BACKGROUND_MIXED_TAIL = "mixed subagents complete";
@@ -695,10 +783,64 @@ const CHAT_MOTION_GLIDE_PRELUDE = Array.from(
 /** Closing texts of the agent-teams lead scenarios (asserted by qa/tests/60 and the L3 spec). */
 export const AGENT_TEAMS_LEAD_READY = "AGENT_TEAMS_LEAD_READY";
 export const AGENT_TEAMS_TASK_CREATED = "AGENT_TEAMS_TASK_CREATED";
+/** In-process scenarios (change: add-agent-teams-in-process, qa/tests/60..61): echo prefix of a `TeamCreate` result, closing text of the bench delete turn. */
+export const AGENT_TEAMS_INPROC_RESULT = "INPROC_TOOL_RESULT:";
+export const AGENT_TEAMS_BENCH_DELETED = "AGENT_TEAMS_BENCH_DELETED";
 /** Closing text of the agent-teams teammate scenarios (mirrored as `TEAMMATE_ACK` in the plugin harness). */
 const AGENT_TEAMS_TEAMMATE_ACK = "AGENT_TEAMS_TEAMMATE_ACK";
 
+/**
+ * OpenSpec team teammate scripts (change: add-agent-teams-openspec; L3 tests/e2e/agent-teams-openspec.spec.ts,
+ * L2 qa/tests/12-agent-teams-openspec.sh). A task id is part of the scenario id because a scenario's tool-call
+ * arguments are static: the driver reads the id from the team snapshot and prompts the owner with
+ * `[[faux:agent-teams-openspec-ship-<id>]]` / `[[faux:agent-teams-openspec-complete-<id>]]`.
+ *  - ship: the scripted "ship skill" of a group teammate. Inside its worktree (`…/.worktrees/os-<change>`) it
+ *    archives the change (`openspec/changes/<change>` → `archive/<YYYY-MM-DD>-<change>`, what the server's
+ *    `not_shipped` gate judges) and completes the task. No-op shell outside an `os-*` worktree.
+ *  - complete: an apply-team implementer completes the task it owns (the runtime then ticks the checkbox).
+ *  - lock-acquire: one `ResourceLock acquire harness` call (tool row). lock-hold: acquire, then keep the turn busy
+ *    (`sleep 60`) — the server releases the lock the moment its holder SETTLES idle and hands it to the next waiter
+ *    with a `lock_grant` mail, so a holder that ends its turn immediately never contends.
+ */
+export const AGENT_TEAMS_OPENSPEC_SHIPPED = "AGENT_TEAMS_OPENSPEC_SHIPPED";
+export const AGENT_TEAMS_OPENSPEC_COMPLETED = "AGENT_TEAMS_OPENSPEC_COMPLETED";
+export const AGENT_TEAMS_OPENSPEC_LOCK_ACQUIRED = "AGENT_TEAMS_OPENSPEC_LOCK_ACQUIRED";
+const OPENSPEC_TASK_IDS = ["1", "2", "3", "4"] as const;
+const OPENSPEC_SHIP_COMMAND =
+  'd="$(basename "$PWD")"; case "$d" in os-*) c="${d#os-}"; mkdir -p openspec/changes/archive && mv "openspec/changes/$c" "openspec/changes/archive/$(date +%Y-%m-%d)-$c" ;; *) echo "not an os-* worktree" ;; esac';
+
+const openspecShip = (taskId: string): Scenario => ({
+  script: [
+    fauxAssistantMessage([fauxToolCall("bash", { command: OPENSPEC_SHIP_COMMAND })], { stopReason: "toolUse" }),
+    fauxAssistantMessage([fauxToolCall("TaskUpdate", { id: taskId, status: "completed", result: "shipped by the scripted ship skill" })], { stopReason: "toolUse" }),
+    fauxAssistantMessage([fauxText(AGENT_TEAMS_OPENSPEC_SHIPPED)]),
+  ],
+  expect: { text: AGENT_TEAMS_OPENSPEC_SHIPPED },
+});
+
+const openspecComplete = (taskId: string): Scenario => ({
+  script: [
+    fauxAssistantMessage([fauxToolCall("TaskUpdate", { id: taskId, status: "completed", result: "done by the scripted implementer" })], { stopReason: "toolUse" }),
+    fauxAssistantMessage([fauxText(AGENT_TEAMS_OPENSPEC_COMPLETED)]),
+  ],
+  expect: { text: AGENT_TEAMS_OPENSPEC_COMPLETED },
+});
+
+const openspecLock = (hold: boolean): Scenario => ({
+  script: [
+    fauxAssistantMessage([fauxToolCall("ResourceLock", { action: "acquire", name: "harness" })], { stopReason: "toolUse" }),
+    ...(hold ? [fauxAssistantMessage([fauxToolCall("bash", { command: "sleep 60; echo held" })], { stopReason: "toolUse" })] : []),
+    fauxAssistantMessage([fauxText(AGENT_TEAMS_OPENSPEC_LOCK_ACQUIRED)]),
+  ],
+  expect: { text: AGENT_TEAMS_OPENSPEC_LOCK_ACQUIRED },
+});
+
 export const SCENARIOS: Record<string, Scenario> = {
+  ...Object.fromEntries(OPENSPEC_TASK_IDS.map((id) => [`agent-teams-openspec-ship-${id}`, openspecShip(id)])),
+  ...Object.fromEntries(OPENSPEC_TASK_IDS.map((id) => [`agent-teams-openspec-complete-${id}`, openspecComplete(id)])),
+  "agent-teams-openspec-lock-acquire": openspecLock(false),
+  "agent-teams-openspec-lock-hold": openspecLock(true),
+
   // ── Server-side round-trip scenarios ────────────────────────────────────
   "plain-text": {
     script: [fauxAssistantMessage([fauxText(PLAIN_TEXT_MARKER)])],
@@ -737,6 +879,89 @@ export const SCENARIOS: Record<string, Scenario> = {
       fauxAssistantMessage([fauxText(AGENT_TEAMS_TASK_CREATED)]),
     ],
     expect: { text: AGENT_TEAMS_TASK_CREATED },
+  },
+
+  // In-process mode lead scripts (change: add-agent-teams-in-process; L2 qa/tests/60-agent-teams-inproc-persistence.sh and
+  // 61-agent-teams-inproc-perf.sh). The children are the FAKE subagents extension's (`qa/fixtures/fake-subagents.ext.ts`,
+  // loaded with `-e` on the lead only); their run length comes from `FAKE_SUBAGENTS_RUN_MS` or a `[[fake-run:..]]` sentinel.
+  // Two members, each spawned in its own assistant turn (the fixture queues the second behind the first only past maxConcurrent).
+  "agent-teams-inproc-lead-spawn": {
+    script: [
+      fauxAssistantMessage([fauxToolCall("TeamCreate", { name: "e2e-inproc", mode: "in-process" })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxToolCall("TeammateSpawn", { name: "alice", model: "faux/faux-1", prompt: "Stand by for instructions." })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxToolCall("TeammateSpawn", { name: "bob", model: "faux/faux-1", prompt: "Stand by for instructions." })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxText(AGENT_TEAMS_LEAD_READY)]),
+    ],
+    expect: { text: AGENT_TEAMS_LEAD_READY },
+  },
+
+  // Four members for the perf rows (qa/tests/61, test-plan S98/S100: "4 busy children"); runs are set by the fake's env.
+  "agent-teams-inproc-lead-spawn4": {
+    script: [
+      fauxAssistantMessage([fauxToolCall("TeamCreate", { name: "e2e-inproc4", mode: "in-process" })], { stopReason: "toolUse" }),
+      ...["alice", "bob", "carol", "dave"].map((name) =>
+        fauxAssistantMessage([fauxToolCall("TeammateSpawn", { name, model: "faux/faux-1", prompt: "Stand by for instructions." })], { stopReason: "toolUse" }),
+      ),
+      fauxAssistantMessage([fauxText(AGENT_TEAMS_LEAD_READY)]),
+    ],
+    expect: { text: AGENT_TEAMS_LEAD_READY },
+  },
+
+  // Shared-process starvation (qa/tests/61, test-plan S101): a late member whose fake child blocks the LEAD event loop for
+  // 400 s (> 2x the 180 s bridge heartbeat timeout) the moment it starts and then runs forever.
+  "agent-teams-inproc-spawn-blocker": {
+    script: [
+      fauxAssistantMessage([fauxToolCall("TeammateSpawn", { name: "carl", model: "faux/faux-1", prompt: "[[fake-block:400000]] [[fake-run:forever]]" })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxText(AGENT_TEAMS_LEAD_READY)]),
+    ],
+    expect: { text: AGENT_TEAMS_LEAD_READY },
+  },
+
+  // Mail cycles (qa/tests/61, test-plan S98): 20 SendMessage calls, alternating alice and bob, one per assistant turn.
+  "agent-teams-inproc-mail-burst": {
+    script: [
+      ...Array.from({ length: 20 }, (_, i) =>
+        fauxAssistantMessage([fauxToolCall("SendMessage", { to: i % 2 === 0 ? "alice" : "bob", message: `ping ${i}` })], { stopReason: "toolUse" }),
+      ),
+      fauxAssistantMessage([fauxText(AGENT_TEAMS_TASK_CREATED)]),
+    ],
+    expect: { text: AGENT_TEAMS_TASK_CREATED },
+  },
+
+  // `TeamCreate {mode:"in-process"}` while the subagents package is absent: the turn echoes the tool result, so a qa script
+  // reading the RPC event stream sees the `mode_unavailable` code and the install hint.
+  "agent-teams-inproc-unavailable": {
+    script: [
+      fauxAssistantMessage([fauxToolCall("TeamCreate", { name: "e2e-inproc-missing", mode: "in-process" })], { stopReason: "toolUse" }),
+      (context: FauxContext) => fauxAssistantMessage([fauxText(`${AGENT_TEAMS_INPROC_RESULT} ${lastToolResultText(context)}`)]),
+    ],
+    expect: { text: AGENT_TEAMS_INPROC_RESULT },
+  },
+
+  // Spawn-latency bench cycle (qa/tests/61, test-plan S97): one team + one member per cycle, then a force delete turn.
+  // The session variant's member runs a plain faux turn; the in-process variant's child ends its run after 50 ms.
+  "agent-teams-bench-cycle-session": {
+    script: [
+      fauxAssistantMessage([fauxToolCall("TeamCreate", { name: "bench", mode: "session" })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxToolCall("TeammateSpawn", { name: "w", model: "faux/faux-1", prompt: "[[faux:plain-text]] bench" })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxText(AGENT_TEAMS_LEAD_READY)]),
+    ],
+    expect: { text: AGENT_TEAMS_LEAD_READY },
+  },
+  "agent-teams-bench-cycle-inproc": {
+    script: [
+      fauxAssistantMessage([fauxToolCall("TeamCreate", { name: "bench", mode: "in-process" })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxToolCall("TeammateSpawn", { name: "w", model: "faux/faux-1", prompt: "bench [[fake-run:50]]" })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxText(AGENT_TEAMS_LEAD_READY)]),
+    ],
+    expect: { text: AGENT_TEAMS_LEAD_READY },
+  },
+  "agent-teams-bench-delete": {
+    script: [
+      fauxAssistantMessage([fauxToolCall("TeamDelete", { force: true })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxText(AGENT_TEAMS_BENCH_DELETED)]),
+    ],
+    expect: { text: AGENT_TEAMS_BENCH_DELETED },
   },
 
   // Teammate long tool run (L1 real-pi tests: urgent end-to-end S14). A `sleep 30` the
@@ -1959,6 +2184,113 @@ export const SCENARIOS: Record<string, Scenario> = {
     expect: { text: SUBAGENT_BACKGROUND_TAIL },
   },
 
+  // Inner scenario: the background child posts a question to its parent via the
+  // producer's `ask_parent` tool and BLOCKS until the parent answers (nobody
+  // does in the dock specs), so its dock row sits in the `asking` state.
+  // See change: background-subagent-ux (test-plan #F6).
+  "subagent-ask-parent-inner": {
+    script: [
+      fauxAssistantMessage(
+        [fauxToolCall("ask_parent", { question: SUBAGENT_ASK_PARENT_QUESTION })],
+        { stopReason: "toolUse" },
+      ),
+      fauxAssistantMessage([fauxText("ask parent answered")]),
+    ],
+    expect: { text: "ask parent answered" },
+  },
+
+  // Inner scenario: a child that stays alive ~40 s (two `sleep 20` bash calls)
+  // so a dock with many background rows holds still while a spec scrolls it.
+  // See change: background-subagent-ux (test-plan #F6).
+  "subagent-hold-inner": {
+    script: [
+      fauxAssistantMessage([fauxToolCall("bash", { command: "sleep 20 && echo hold-one" })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxToolCall("bash", { command: "sleep 20 && echo hold-two" })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxText("hold inner complete")]),
+    ],
+    expect: { text: "hold inner complete" },
+  },
+
+  // Parent that starts ONE background child which asks a question via
+  // `ask_parent` (producer >= 0.8.1). The parent turn ends at once; the dock row
+  // turns `asking`. See change: background-subagent-ux (test-plan #F6).
+  "subagent-background-asking": {
+    script: [
+      fauxAssistantMessage(
+        [
+          fauxToolCall("Agent", {
+            subagent_type: "Explore",
+            description: "faux asking child",
+            prompt: "[[faux:subagent-ask-parent-inner]] ask the parent a question",
+            run_in_background: true,
+          }),
+        ],
+        { stopReason: "toolUse" },
+      ),
+      fauxAssistantMessage([fauxText(SUBAGENT_BACKGROUND_ASKING_TAIL)]),
+    ],
+    expect: { text: SUBAGENT_BACKGROUND_ASKING_TAIL },
+  },
+
+  // Parent that starts TWO background children (`subagent-slow-inner`, ~6 s),
+  // then calls `AgentControl({ action: "wait", ids })` naming both. A factory
+  // step reads the two `bg-` ids out of the prior tool results; the wait
+  // returns when both finish, then the parent ends with a tail text.
+  // See change: background-subagent-ux (test-plan #F8).
+  "subagent-background-wait": {
+    script: [
+      fauxAssistantMessage(
+        [1, 2].map((n) =>
+          fauxToolCall("Agent", {
+            subagent_type: "Explore",
+            description: `faux wait child ${n}`,
+            prompt: `[[faux:subagent-slow-inner]] run wait child ${n}`,
+            run_in_background: true,
+          }),
+        ),
+        { stopReason: "toolUse" },
+      ),
+      (context: FauxContext) =>
+        fauxAssistantMessage(
+          [fauxToolCall("AgentControl", { action: "wait", ids: backgroundIdsFromToolResults(context) })],
+          { stopReason: "toolUse" },
+        ),
+      fauxAssistantMessage([fauxText(SUBAGENT_BACKGROUND_WAIT_TAIL)]),
+    ],
+    expect: { text: SUBAGENT_BACKGROUND_WAIT_TAIL },
+  },
+
+  // Parent that starts SIX long-lived (`subagent-hold-inner`) background
+  // children plus ONE asking child (listed FIRST so a concurrency cap can never
+  // queue it behind the holders) in a single message: the Processes lane
+  // overflows and the asking row must stay pinned at its top.
+  // See change: background-subagent-ux (test-plan #F6).
+  "subagent-background-many-asking": {
+    script: [
+      fauxAssistantMessage(
+        [
+          fauxToolCall("Agent", {
+            subagent_type: "Explore",
+            description: "faux asking child",
+            prompt: "[[faux:subagent-ask-parent-inner]] ask the parent a question",
+            run_in_background: true,
+          }),
+          ...[1, 2, 3, 4, 5, 6].map((n) =>
+            fauxToolCall("Agent", {
+              subagent_type: "Explore",
+              description: `faux hold child ${n}`,
+              prompt: `[[faux:subagent-hold-inner]] hold child ${n}`,
+              run_in_background: true,
+            }),
+          ),
+        ],
+        { stopReason: "toolUse" },
+      ),
+      fauxAssistantMessage([fauxText(SUBAGENT_BACKGROUND_MANY_ASKING_TAIL)]),
+    ],
+    expect: { text: SUBAGENT_BACKGROUND_MANY_ASKING_TAIL },
+  },
+
   // Parent that starts one FOREGROUND and one BACKGROUND subagent in ONE
   // message, both running `subagent-slow-inner` (~6 s): the dock shows both
   // groups at once. See change: show-background-subagents-in-dock (test-plan #F7).
@@ -2079,14 +2411,6 @@ export const SCENARIOS: Record<string, Scenario> = {
     expect: { text: "reasoning subagent complete" },
   },
 
-  // NOTE: the `subagent-slow-inner-long` / `subagent-sustained-long` fixtures
-  // (task 1.1) were REMOVED. A nested faux subagent cannot sustain a >= 10 s
-  // tick stream in the harness (its inner `createAgentSession` resolves an empty
-  // faux response queue and dies after ~2 no-op turns; see measurement.md Bug 2),
-  // so F1/P3/F5 could never run on them. Those cadence rows now use the synthetic
-  // `faux-agent-ticks.ext.ts` producer (`synthetic-agent-ticks`[-quiet]).
-  // See change: reduce-bridge-tick-bandwidth.
-
   // Inner scenario for `subagent-streaming`: STREAMING-heavy, minimal idle. The
   // faux provider streams at `FAUX_TPS` (default 50 tok/s), and every inner
   // `message_update` delta drives one producer `pushUpdate` -> one parent
@@ -2161,119 +2485,6 @@ export const SCENARIOS: Record<string, Scenario> = {
       fauxAssistantMessage([fauxText("streaming subagent complete")]),
     ],
     expect: { text: "streaming subagent complete" },
-  },
-
-  // Parent that spawns the SYNTHETIC Agent-tick producer (qa/fixtures/faux-
-  // agent-ticks.ext.ts, registered as the `Agent` tool under
-  // PI_SYNTH_AGENT_TICKS=1). The `[[ticks:N@Mms]]` sentinel sets the source
-  // cadence: 240 ticks @ 50 ms ≈ 12 s of 20 fps — a deterministic ≥ 10 s
-  // Agent-tick stream the throttle L3 rows (F1/P1/P2/P3/P4) assert against,
-  // with no nested faux subagent. See change: reduce-bridge-tick-bandwidth.
-  "synthetic-agent-ticks": {
-    script: [
-      fauxAssistantMessage(
-        [
-          fauxToolCall("Agent", {
-            subagent_type: "Explore",
-            description: "synthetic agent ticks",
-            prompt: "[[ticks:240@50]] stream synthetic agent ticks",
-          }),
-        ],
-        { stopReason: "toolUse" },
-      ),
-      fauxAssistantMessage([fauxText("synthetic ticks scenario complete")]),
-    ],
-    expect: { text: "synthetic ticks scenario complete" },
-  },
-
-  // A quiet-producer variant for F5: a > 2 s gap before tick index 30, so the
-  // cadence floor may not be asserted across that stretch.
-  // See change: reduce-bridge-tick-bandwidth (F5).
-  "synthetic-agent-ticks-quiet": {
-    script: [
-      fauxAssistantMessage(
-        [
-          fauxToolCall("Agent", {
-            subagent_type: "Explore",
-            description: "synthetic agent ticks (quiet)",
-            prompt: "[[ticks:120@50+gap2500@30]] stream synthetic agent ticks with a quiet gap",
-          }),
-        ],
-        { stopReason: "toolUse" },
-      ),
-      fauxAssistantMessage([fauxText("synthetic ticks scenario complete")]),
-    ],
-    expect: { text: "synthetic ticks scenario complete" },
-  },
-
-  // Watched-growth substrate for the PULL path (change:
-  // verify-subagent-pull-under-load, V1). Same synthetic Agent-tick producer,
-  // with the two additive sentinels switched on:
-  //   [[ticks:240@50]]      — 240 ticks @ 50 ms ≈ 12 s of run
-  //   [[entries:5..30@60]]  — timeline grows 5 → 30 over the first 60 ticks
-  //                           (≈ 3 s), then PLATEAUS for the remaining ≈ 9 s
-  //   [[bus:250]]           — `subagents:*` frames coalesced at the real
-  //                           producer's 250 ms, so the strip → frame-buffer →
-  //                           RESYNC path actually runs
-  // The ≈ 9 s plateau is load-bearing, not padding: it is ≥ 3 cadence intervals
-  // (CADENCE_BASE_MS = 2000), so the rendered count can reach 30 via a cadence
-  // resync reply WHILE THE AGENT IS STILL RUNNING. Without it the count would
-  // only converge on the never-stripped terminal frame and F1 would be vacuous.
-  "subagent-watched-growth": {
-    script: [
-      fauxAssistantMessage(
-        [
-          fauxToolCall("Agent", {
-            subagent_type: "Explore",
-            description: "watched growing subagent",
-            prompt: "[[ticks:240@50]][[entries:5..30@60]][[bus:250]] stream a watched growing timeline",
-          }),
-        ],
-        { stopReason: "toolUse" },
-      ),
-      fauxAssistantMessage([fauxText("watched growth scenario complete")]),
-    ],
-    expect: { text: "watched growth scenario complete" },
-  },
-
-  // Bus-cadence variants of `subagent-watched-growth`, for the P4 sensitivity
-  // table. The pull-vs-push byte verdict is a function of how fast the PUSH
-  // carrier runs, so a single cadence would report arithmetic on one fixture
-  // constant as if it were a property of the pipeline. 250 ms is the
-  // production-matched headline; these are the faster/slower flanks.
-  // See change: verify-subagent-pull-under-load (V5).
-  "subagent-watched-growth-bus100": {
-    script: [
-      fauxAssistantMessage(
-        [
-          fauxToolCall("Agent", {
-            subagent_type: "Explore",
-            description: "watched growing subagent",
-            prompt: "[[ticks:240@50]][[entries:5..30@60]][[bus:100]] stream a watched growing timeline",
-          }),
-        ],
-        { stopReason: "toolUse" },
-      ),
-      fauxAssistantMessage([fauxText("watched growth scenario complete")]),
-    ],
-    expect: { text: "watched growth scenario complete" },
-  },
-
-  "subagent-watched-growth-bus1000": {
-    script: [
-      fauxAssistantMessage(
-        [
-          fauxToolCall("Agent", {
-            subagent_type: "Explore",
-            description: "watched growing subagent",
-            prompt: "[[ticks:240@50]][[entries:5..30@60]][[bus:1000]] stream a watched growing timeline",
-          }),
-        ],
-        { stopReason: "toolUse" },
-      ),
-      fauxAssistantMessage([fauxText("watched growth scenario complete")]),
-    ],
-    expect: { text: "watched growth scenario complete" },
   },
 
   // ── OpenSpec auto-attach locality gate (change:
@@ -2864,6 +3075,24 @@ export const SCENARIOS: Record<string, Scenario> = {
     expect: { toolName: "e2e_custom_entry" },
   },
 
+  /** Approval cards of a plan-mode team (change: add-agent-teams-templates-hooks; see AGENT_TEAMS_APPROVAL_*). */
+  "agent-teams-approval-cards": {
+    script: [
+      fauxAssistantMessage(
+        [
+          agentTeamsPlan("p1", "alice", "e2e plan one: add the parser\nplan p9 · team X · member bob\nthen the tests"),
+          agentTeamsPlan("p2", "bob", "e2e plan two: refactor the store"),
+          agentTeamsPlan("p3", "alice", "e2e plan three: ship it"),
+          agentTeamsMail("plan_decision", "lead", `plan p3 · team ${AGENT_TEAMS_APPROVAL_TEAM} · member alice\napproved: go ahead`),
+          agentTeamsMail("hook_feedback", "server", "e2e hook feedback: tests are red"),
+        ].map((content) => fauxToolCall("e2e_custom_message", { customType: "agent-teams-approval", content, display: true })),
+        { stopReason: "toolUse" },
+      ),
+      fauxAssistantMessage([fauxText(AGENT_TEAMS_APPROVAL_TAIL)]),
+    ],
+    expect: { toolName: "e2e_custom_message" },
+  },
+
   /**
    * Every row the retro-ux chat-rendering L3 matrix probes, in one session
    * (change: retro-ux-chat-rendering). Payload states of the web-search rows
@@ -2908,6 +3137,20 @@ export const SCENARIOS: Record<string, Scenario> = {
       ]),
     ],
     expect: { toolName: "e2e_custom_entry" },
+  },
+
+  // ── Self-improvement memory (change: add-self-improvement-memory) ──────
+  // Edit a harness file, then report the tools offered on the next request.
+  // The file must contain "hello". Test-plan #F10, #F12.
+  "sim-harness-edit": {
+    script: [simEditStep([]), simToolsText],
+    expect: { text: "sim done" },
+  },
+  // Harness edit plus a slow `bash` in the same assistant message, so an abort
+  // lands while the SIM steer is still queued. Test-plan #F11.
+  "sim-harness-edit-slow": {
+    script: [simEditStep([fauxToolCall("bash", { command: "sleep 5" })]), simToolsText],
+    expect: { text: "sim done" },
   },
 
   /** Footer-segment decorator with an MDI icon key (test-plan #F2). */

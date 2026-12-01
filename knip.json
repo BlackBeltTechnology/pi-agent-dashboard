@@ -34,7 +34,7 @@
         "tests/e2e/*/global-{setup,teardown}.ts",
         "tests/e2e/live-preview/*.mjs",
         "tests/e2e-electron/**/*.spec.ts",
-        "qa/**/*.{ts,mjs}",
+        "qa/**/*.{ts,mjs,cjs}",
         ".pi/skills/**/scripts/*.ts",
         ".pi/skills/ship-batch/scripts/__tests__/signal-child.ts",
         "public/sw.js",
@@ -609,8 +609,25 @@
     "packages/agent-teams-plugin": {
       "entry": [
         "src/client/index.tsx",
+        "src/client/TeamView.tsx",
+        "src/client/MailEntryCard.tsx",
+        "src/client/TeamToolRenderers.tsx",
+        "src/client/ApprovalCard.tsx",
+        "src/client/PlaybookCard.tsx",
+        "src/client/StartTeamFolderAction.tsx",
+        "src/client/announcements.ts",
+        "src/client/approval-i18n.ts",
+        "src/client/inproc-i18n.ts",
+        "src/client/mail-parse.ts",
+        "src/client/start-i18n.ts",
+        "src/client/status-map.ts",
+        "src/client/teams-feeder.tsx",
+        "src/client/teams-hooks.ts",
+        "src/client/teams-store.ts",
+        "src/client/tool-families.ts",
         "src/server/index.ts",
         "src/bridge/index.ts",
+        "src/bridge/inproc-capabilities.ts",
         "src/shared/index.ts",
         "src/server/extension-points.ts",
         "**/vitest.config.ts",
@@ -837,6 +854,36 @@
         "src/bin/voiceid.ts",
         "**/vitest.config.ts",
         "**/__tests__/**/*.test.{ts,tsx}"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx,mjs}"
+      ]
+    },
+    "packages/sim-extension": {
+      "entry": [
+        "src/extension.ts",
+        "src/core/index.ts",
+        "src/cli.ts",
+        "src/core/observe/worker.mjs",
+        "bin/pi-sim.mjs",
+        "**/vitest.config.ts",
+        "**/__tests__/**/*.test.{ts,tsx}",
+        "src/__tests__/helpers/record-child.ts"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx,mjs}"
+      ]
+    },
+    "packages/sim-plugin": {
+      "entry": [
+        "src/client/index.tsx",
+        "src/client/SimOverlayClaim.tsx",
+        "src/client/SimGlobalSettings.tsx",
+        "src/server/index.ts",
+        "src/server/observe-worker.mjs",
+        "**/vitest.config.ts",
+        "**/__tests__/**/*.test.{ts,tsx}",
+        "src/server/__tests__/helpers/p3-probe.ts"
       ],
       "project": [
         "src/**/*.{ts,tsx,mjs}"

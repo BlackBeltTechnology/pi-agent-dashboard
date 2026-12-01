@@ -3,7 +3,7 @@
  *
  * Card layout:
  *   ┌──────────────────────────────────────────┐
- *   │ ⚡ name        running  ⏱ ▾ ↗           │  <- header + expand toggle + popout
+ *   │ ⚡ name        running  ⏱ ▾ ↗           │  <- header + expand toggle + open
  *   │  "description"                            │
  *   │  ▸ activity line                          │
  *   │  stats line                               │
@@ -22,10 +22,9 @@ import { useT, useUiPrimitive } from "@blackbelt-technology/dashboard-plugin-run
 import { currentSentence } from "@blackbelt-technology/pi-dashboard-client-utils/minimal-chat";
 import type { SlotProps } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-props.js";
 import {
-  countSteps,
   readLiveTail,
   type SubagentLiveTail,
-} from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/subagent-types.js";
+} from "../subagent-types.js";
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import {
   mdiArrowDown,
@@ -39,7 +38,9 @@ import {
 } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type React from "react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "wouter";
+import { subagentsOf } from "./pluginState.js";
 import { type SessionStateLike, SubagentDetailView } from "./SubagentDetailView.js";
 import {
   noteSubagentRunning,
@@ -47,7 +48,6 @@ import {
   trackInspectorMounted,
 } from "./subagent-inspector-telemetry.js";
 import { clearSubagentStop, useSubagentStopState } from "./subagentStop.js";
-import { useSubagentResyncCadence } from "./useSubagentResyncCadence.js";
 
 type ToolRendererProps = SlotProps<"tool-renderer">;
 
@@ -252,7 +252,7 @@ function ResultBlock({ text }: { text: string }) {
 }
 
 /**
- * Header-right icon cluster: expand toggle + popout button.
+ * Header-right icon cluster: expand toggle + Open button.
  *
  * Pill-style buttons (icon + text label, contrasted border, hover state)
  * so the affordances read clearly. Previously these were sub-pixel icons
@@ -264,14 +264,14 @@ function ResultBlock({ text }: { text: string }) {
 function CardControls({
   expanded,
   onToggleExpand,
-  onOpenPopout,
-  canPopout,
+  onOpenDetail,
+  canOpenDetail,
   elapsed,
 }: {
   expanded: boolean;
   onToggleExpand: () => void;
-  onOpenPopout: () => void;
-  canPopout: boolean;
+  onOpenDetail: () => void;
+  canOpenDetail: boolean;
   elapsed?: React.ReactNode;
 }) {
   const t = useT();
@@ -295,51 +295,30 @@ function CardControls({
         type="button"
         onClick={(e) => {
           e.stopPropagation();
-          if (canPopout) onOpenPopout();
+          if (canOpenDetail) onOpenDetail();
         }}
-        disabled={!canPopout}
+        disabled={!canOpenDetail}
         className={`transition-colors px-1.5 py-0.5 rounded text-[11px] inline-flex items-center gap-1 border ${
-          canPopout
+          canOpenDetail
             ? "border-[var(--border-subtle)] text-[var(--text-tertiary)] hover:text-blue-400 hover:border-blue-400/40 hover:bg-blue-400/10"
             : "border-[var(--border-subtle)] text-[var(--text-muted)] opacity-40 cursor-not-allowed"
         }`}
-        title={canPopout ? "Open subagent detail" : "Subagent id not yet available"}
+        title={canOpenDetail ? "Open subagent detail" : "Subagent id not yet available"}
       >
         <Icon path={mdiOpenInNew} size={0.5} />
-        <span>{t("agentPopout", undefined, "Popout")}</span>
+        <span>{t("agentOpenDetail", undefined, "Open")}</span>
       </button>
     </div>
   );
 }
 
-/**
- * Correlation token so a resync reply comes back to THIS browser only (C5).
- * A v4 id from `getRandomValues`, which exists on the plain-http LAN origin a
- * knock pairs onto; the native `randomUUID` does not (the secure-context scan
- * forbids a bare reference). The shell's `randomUuid()` is host-only, so the
- * plugin carries this 4-line equivalent. See change: add-lan-knock-pairing.
- */
-function newResyncRequestId(): string {
-  const b = crypto.getRandomValues(new Uint8Array(16));
-  b[6] = (b[6] & 0x0f) | 0x40; // version 4
-  b[8] = (b[8] & 0x3f) | 0x80; // variant 10xx
-  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
-}
-
 export function AgentToolRenderer({ toolInput: args, status = "running", result, toolDetails, context }: ToolRendererProps) {
   const t = useT();
   const AgentCardShell = useUiPrimitive(UI_PRIMITIVE_KEYS.agentCard);
-  const Dialog = useUiPrimitive(UI_PRIMITIVE_KEYS.dialog);
   const ElapsedBadge = useUiPrimitive(UI_PRIMITIVE_KEYS.elapsedBadge);
   const formatDuration = useUiPrimitive(UI_PRIMITIVE_KEYS.formatDuration);
   const details = toolDetails as AgentDetails | undefined;
   const [expanded, setExpanded] = useState(false);
-  // Detail popout opens in the shell `ui:dialog` primitive (parity with
-  // `flow-agent-detail`), replacing the prior `window.open(..., "_blank")`
-  // browser popout that broke on Electron/PWA/mobile.
-  // See change: fix-subagent-live-detail-reliability (D4).
-  const [detailOpen, setDetailOpen] = useState(false);
 
   // Derive display values
   const displayName = details?.displayName ?? (args?.subagent_type as string) ?? "Agent";
@@ -348,13 +327,17 @@ export function AgentToolRenderer({ toolInput: args, status = "running", result,
   const promptText = args?.prompt ? String(args.prompt) : undefined;
 
   const sessionId = context?.sessionId;
-  const session = context?.session as SessionStateLike | undefined;
+  const pluginState = (context?.session as { pluginState?: Map<string, unknown> } | undefined)?.pluginState;
+  // The tool context carries the shell's generic `pluginState`; narrow it to this plugin's slot.
+  const session = useMemo<SessionStateLike | undefined>(
+    () => (pluginState ? { subagents: subagentsOf({ pluginState }) } : undefined),
+    [pluginState],
+  );
   const agentId = details?.agentId;
-  // Popout affordance is enabled only when both the agent id and the session
-  // state are available (SubagentDetailView needs both). Disabled otherwise
-  // — no dialog opens (spec: "Detail affordance disabled without an agent id").
-  // A queued subagent has no timeline yet: the popout stays disabled until it runs.
-  const canPopout = Boolean(agentId && session) && details?.status !== "queued";
+  // Open affordance is enabled only when both the agent id and the session id
+  // are available. Disabled otherwise — no navigation (spec: "Detail affordance disabled without an agent id").
+  // A queued subagent has no timeline yet: Open stays disabled until it runs.
+  const canOpenDetail = Boolean(agentId && sessionId) && details?.status !== "queued";
   // Per-subagent stop (producer ≥ 0.6.0): shared with the chat row via the module store.
   const stopState = useSubagentStopState(sessionId, agentId);
   const liveForStop = details?.status === "queued" || details?.status === "running";
@@ -382,54 +365,19 @@ export function AgentToolRenderer({ toolInput: args, status = "running", result,
     </div>
   ) : null;
 
-  const detailDialog = agentId && session ? (
-    <Dialog open={detailOpen} onClose={() => setDetailOpen(false)} size="lg" flush>
-      {/* STAYS after the flush panel became a flex column: a DEFINITE height,
-          not a duplicated flex context. The popout must keep a stable height as
-          transcript entries stream in; shrink-to-fit would make the dialog jump.
-          See change: fix-flush-dialog-scroll-and-close-collision. */}
-      <div className="h-[70vh] overflow-hidden flex flex-col">
-        <SubagentDetailView
-          session={session}
-          agentId={agentId}
-          mode="popout"
-          sessionId={sessionId}
-          onBack={() => setDetailOpen(false)}
-        />
-      </div>
-    </Dialog>
-  ) : null;
-
-  // Request a resync when the subagent is still running but its inspector
-  // timeline is empty or the map has no entry at all (a gap swallowed its
-  // live frames, or the client subscribed after it started and state-replay
-  // does not re-synthesize subagent_* events for running agents). The bridge
-  // replays the latest snapshot in response.
-  // See change: fix-subagent-live-detail-reliability (D2);
-  // see change: fix-subagent-inline-expand-resync (inline path parity).
-  const requestResyncIfStale = () => {
-    if (!agentId || !sessionId || !context?.send) return;
-    const sub = session?.subagents.get(agentId);
-    const emptyTimeline = !sub?.entries || sub.entries.length === 0;
-    // Card status is authoritative for "still running" even when the map has
-    // no entry yet (sub === undefined) — that is exactly the not-found case.
-    const running = details?.status === "running" || details?.status === "queued" || sub?.status === "running";
-    if (running && emptyTimeline) {
-      context.send({ type: "subagent_resync_request", sessionId, agentId, requestId: newResyncRequestId(), reason: "open" });
-    }
-  };
-
-  // Open the detail dialog, resyncing first if the timeline is stale.
+  // Open goes to the full-screen detail page (no dialog).
+  // See change: background-subagent-ux (D7).
+  const [, navigate] = useLocation();
   const openDetail = () => {
-    setDetailOpen(true);
-    requestResyncIfStale();
+    if (!sessionId || !agentId) return;
+    navigate(`/session/${encodeURIComponent(sessionId)}/subagent/${encodeURIComponent(agentId)}`);
   };
 
   // P5 kill-switch signal (D1): record how much of this subagent's runtime has
   // a detail view mounted. Nothing else in the client knows a view is mounted,
   // and that share bounds the achievable win of stripping.
   // See change: reduce-subagent-details-payload (task 1.5).
-  const inspectorOpen = expanded || detailOpen;
+  const inspectorOpen = expanded;
   const liveStatus = details?.status;
   useEffect(() => {
     if (!agentId) return;
@@ -442,41 +390,12 @@ export function AgentToolRenderer({ toolInput: args, status = "running", result,
     return () => release();
   }, [agentId, inspectorOpen]);
 
-  // Open-inspector liveness (D4 v1). Intermediate frames no longer carry the
-  // timeline, so a MOUNTED view pulls it on a backoff cadence. Deliberately
-  // WITHOUT the `emptyTimeline` precondition above — that precondition is why a
-  // view watching a growing timeline never re-fires today. One timer per
-  // subagent, so inline + popout mounted together do not double-fire.
-  // See change: reduce-subagent-details-payload (F1, F3, F4).
   const sub = agentId ? session?.subagents.get(agentId) : undefined;
   // A healed row (superseded / session_ended) carries a placeholder result; the
   // subagent's own `subagent_completed` result is the real one, so prefer it.
   // See change: add-plugin-bridge-contributions (D10).
   const healedBy = (toolDetails as Record<string, unknown> | undefined)?.healedBy;
   const shownResult = typeof healedBy === "string" && healedBy && sub?.result ? sub.result : result;
-  // A streamed producer (≥ 0.3.0) delivers every step on `subagent_entry`; once
-  // the filled steps reach `entryCount` a pull would only re-send what is
-  // already here. See change: add-plugin-bridge-contributions (D9).
-  const streamComplete = sub?.entryCount !== undefined && countSteps(sub.entries) >= sub.entryCount;
-  useSubagentResyncCadence({
-    key:
-      agentId && sessionId && (expanded || detailOpen) && !streamComplete ? `${sessionId}:${agentId}` : undefined,
-    // A finalized card (e.g. a neutral settle heal while the subagent is still
-    // recorded running) stops polling. See change:
-    // finalize-agent-card-on-subagent-stop (D5c).
-    running:
-      details?.status === "running" ||
-      details?.status === "queued" ||
-      (sub?.status === "running" && status === "running"),
-    entryCount: sub?.entries?.length ?? 0,
-    onResync: () => {
-      if (agentId && sessionId && context?.send) {
-        // The token makes the reply requester-scoped instead of fanned out to
-        // every viewer of this session (C5).
-        context.send({ type: "subagent_resync_request", sessionId, agentId, requestId: newResyncRequestId(), reason: "cadence" });
-      }
-    },
-  });
 
   // Hold the last non-empty tail so the ticker never blinks out between a
   // block's end and the next block (or terminal). No extra resync on the clear
@@ -491,11 +410,8 @@ export function AgentToolRenderer({ toolInput: args, status = "running", result,
     heldTail.current = { kind: rawTail.kind, text: rawTail.text };
   }
 
-  // Toggle the inline expanded body; when expanding, resync if stale so the
-  // inline timeline hydrates the same way the popout does (previously the
-  // inline path skipped resync → "Subagent not found in this session.").
+  // Toggle the inline expanded body.
   const toggleExpand = () => {
-    if (!expanded) requestResyncIfStale();
     setExpanded((v) => !v);
   };
 
@@ -503,8 +419,8 @@ export function AgentToolRenderer({ toolInput: args, status = "running", result,
     <CardControls
       expanded={expanded}
       onToggleExpand={toggleExpand}
-      onOpenPopout={openDetail}
-      canPopout={canPopout}
+      onOpenDetail={openDetail}
+      canOpenDetail={canOpenDetail}
       elapsed={
         details?.status === "queued"
           ? (
@@ -582,7 +498,6 @@ export function AgentToolRenderer({ toolInput: args, status = "running", result,
         {!expanded && promptText && <PromptBlock text={promptText} />}
         {!expanded && shownResult && <ResultBlock text={shownResult} />}
         {expandedBody}
-        {detailDialog}
       </AgentCardShell>
     );
   }
@@ -622,7 +537,6 @@ export function AgentToolRenderer({ toolInput: args, status = "running", result,
         {stopControl}
         {!expanded && promptText && <PromptBlock text={promptText} />}
         {expandedBody}
-        {detailDialog}
       </AgentCardShell>
     );
   }
@@ -661,7 +575,6 @@ export function AgentToolRenderer({ toolInput: args, status = "running", result,
         {stopControl}
         {!expanded && promptText && <PromptBlock text={promptText} />}
         {expandedBody}
-        {detailDialog}
       </AgentCardShell>
     );
   }
@@ -684,7 +597,6 @@ export function AgentToolRenderer({ toolInput: args, status = "running", result,
         {!expanded && promptText && <PromptBlock text={promptText} />}
         {!expanded && shownResult && <ResultBlock text={shownResult} />}
         {expandedBody}
-        {detailDialog}
       </AgentCardShell>
     );
   }
@@ -722,7 +634,6 @@ export function AgentToolRenderer({ toolInput: args, status = "running", result,
       {!expanded && promptText && <PromptBlock text={promptText} />}
       {!expanded && shownResult && <ResultBlock text={shownResult} />}
       {expandedBody}
-      {detailDialog}
     </AgentCardShell>
   );
 }

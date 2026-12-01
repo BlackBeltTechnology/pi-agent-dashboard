@@ -1,71 +1,105 @@
 /**
  * subagents-plugin · bridge entry (runs inside every pi session as a pi extension).
  *
- * Declares the producer's per-step and in-progress-block streams to the main
- * dashboard bridge through the plugin event-forward registry, so core never
- * names these channels:
+ * Declares the producer's channels to the main dashboard bridge through the
+ * plugin event-forward registry, so core never names them:
+ *   - `subagents:created|started|completed|failed` → `subagent_created|started|
+ *     completed|failed` (`latest`, key `id`, group `lifecycle`): one slot per agent
+ *     across the four channels, so a terminal frame supersedes created/started
+ *     while the bridge cannot forward. `maxKeys: 256` (≈128 agents: lifecycle +
+ *     stream key each), above the 64-key default.
  *   - `subagents:entry` → `subagent_entry` (one finished timeline step)
  *   - `subagents:delta` → `subagent_delta` (append-only piece of the open block)
+ *   - `subagents:question|answer` → `subagent_question|answer` (asking state)
  * Both `stream` (every message kept in order while the bridge cannot forward),
  * keyed by `agentId` so one agent's deltas and entries keep their interleaving.
  *
- * Liveness reconcile (change: fix-background-subagent-ghost-rows, D1–D4):
- *   - `subagents:stop_result` → `subagent_stop_result` (`latest`, key `agentId`):
- *     every `subagents:stop` is answered with the COMBINED verdict of every
- *     producer activation on this bus. Producers push synchronously onto
- *     `data.verdicts`; this entry reads them in a microtask, after `emit` has
- *     run every listener. Zero verdicts (producer < 0.8.0) → no answer.
+ * Registry reconcile (change: move-subagents-to-plugin, D7):
  *   - `subagents:registry_snapshot` → `subagent_registry_snapshot` (`latest`,
- *     key `scope`): on every `dashboard:bridge-ready`, AFTER the declare, query
- *     `subagents:registry {answered, entries}` and forward the union when at
- *     least one activation answered.
+ *     key `scope`): on every `dashboard:bridge-ready`, AFTER the declare, emit
+ *     `subagents:list { out: undefined }`. A defined `out` (possibly `[]`) is
+ *     forwarded as a snapshot (`background: true`, producer `idle` kept); `out`
+ *     still unset = no answer, no snapshot. With no answer the query is retried
+ *     once, on the first `subagents:*` lifecycle emission observed (a producer
+ *     that loads late proves itself active that way). The producer fills `out`
+ *     from its first activation only, so the list may be partial (accepted; the
+ *     client's live-frame-after-`takenAt` guard covers it).
  *
  * Declares on activation AND on every `dashboard:bridge-ready` (load-order /
  * reload handshake). Every `on` / `emit` is wrapped: a stale runtime's `on`
  * throws, and a bridge entry must never break session start. Producer contract:
  * `pi-dashboard-subagents` ≥ 0.4.0 (`SubagentEntryEvent`, `SubagentDeltaEvent`);
- * ≥ 0.8.0 for stop verdicts and the registry query.
+ * ≥ 0.7.0 for the `subagents:list` query.
  * See change: add-plugin-bridge-contributions.
  */
 import {
   BRIDGE_READY_CHANNEL,
   type EventForwardDeclaration,
   REGISTER_EVENT_FORWARD_CHANNEL,
+  REGISTER_TOOL_UPDATE_FILTER_CHANNEL,
+  type ToolUpdateFilterDeclaration,
 } from "@blackbelt-technology/pi-dashboard-shared/event-forward-declaration.js";
 
-export const STOP_CHANNEL = "subagents:stop";
-export const STOP_RESULT_CHANNEL = "subagents:stop_result";
-export const REGISTRY_QUERY_CHANNEL = "subagents:registry";
+import { parseAskLine } from "../ask-line.js";
+
+export { parseAskLine };
+
+export const LIST_CHANNEL = "subagents:list";
 export const REGISTRY_SNAPSHOT_CHANNEL = "subagents:registry_snapshot";
+
+/** Producer channel → forwarded lifecycle type (one `latest` slot per `id` across the group). */
+const LIFECYCLE = { delivery: "latest", key: "id", group: "lifecycle" } as const;
 
 export const SUBAGENTS_FORWARD_DECLARATION: EventForwardDeclaration = {
   pluginId: "subagents",
+  maxKeys: 256,
   channels: {
+    "subagents:created": { as: "subagent_created", ...LIFECYCLE },
+    "subagents:started": { as: "subagent_started", ...LIFECYCLE },
+    "subagents:completed": { as: "subagent_completed", ...LIFECYCLE },
+    "subagents:failed": { as: "subagent_failed", ...LIFECYCLE },
     "subagents:entry": { as: "subagent_entry", delivery: "stream", key: "agentId" },
     "subagents:delta": { as: "subagent_delta", delivery: "stream", key: "agentId" },
-    [STOP_RESULT_CHANNEL]: { as: "subagent_stop_result", delivery: "latest", key: "agentId" },
+    // Asking state: ordered streams so a quick question → answer pair never collapses (background-subagent-ux D2).
+    "subagents:question": { as: "subagent_question", delivery: "stream", key: "agentId" },
+    "subagents:answer": { as: "subagent_answer", delivery: "stream", key: "agentId" },
     [REGISTRY_SNAPSHOT_CHANNEL]: { as: "subagent_registry_snapshot", delivery: "latest", key: "scope" },
   },
 };
 
-/** Dashboard-side subagent status vocabulary. */
-export type DashboardSubagentStatus = "created" | "running" | "completed" | "failed" | "stopped";
-export type StopPhase = "queued" | "running" | "terminal" | "unknown";
+/**
+ * `tool_execution_update` filter for the claimed `Agent` tool: drop the cumulative
+ * `details.entries` timeline of a queued/running agent (bytes per tick stay flat);
+ * terminal updates keep it. See change: move-subagents-to-plugin (D5).
+ */
+export const AGENT_TOOL_UPDATE_FILTER: ToolUpdateFilterDeclaration = {
+  pluginId: "subagents",
+  toolName: "Agent",
+  dropPaths: ["partialResult.details.entries", "details.entries"],
+  when: { path: "partialResult.details.status", in: ["queued", "running"] },
+};
 
-/** Combined answer forwarded as `subagent_stop_result`. */
-export interface StopResultPayload {
+/** Dashboard-side subagent status vocabulary (`idle`: run ended, session alive). */
+export type DashboardSubagentStatus = "created" | "running" | "idle" | "completed" | "failed" | "stopped";
+
+/** One snapshot entry: the agent, its `bg-…` id, its status and its parsed ask line. */
+export interface RegistrySnapshotEntry {
   agentId: string;
-  outcome: "stopped" | "ignored";
-  phase: StopPhase;
-  status?: "completed" | "failed" | "stopped";
-  answeredAt: number;
+  /** Producer `bg-…` id (background-subagent-ux D3). */
+  id?: string;
+  status: DashboardSubagentStatus;
+  /** Set when the agent waits for an answer; id/text absent when the ask line did not parse. */
+  asking?: { questionId?: string; question?: string };
 }
 
-/** Union of every activation's registry, forwarded as `subagent_registry_snapshot`. */
+/** The producer's `subagents:list` answer, forwarded as `subagent_registry_snapshot`. */
 export interface RegistrySnapshotPayload {
   scope: "registry";
-  entries: Array<{ agentId: string; status: DashboardSubagentStatus }>;
+  /** `init`: bridge-ready (absence ends background rows); `quiet`: periodic reconcile (listed statuses only). */
+  kind: "init" | "quiet";
+  entries: RegistrySnapshotEntry[];
   takenAt: number;
+  background: true;
 }
 
 /**
@@ -79,6 +113,8 @@ export function mapProducerStatus(status: unknown): DashboardSubagentStatus | un
       return "created";
     case "running":
       return "running";
+    case "idle":
+      return "idle";
     case "completed":
       return "completed";
     case "error":
@@ -92,45 +128,54 @@ export function mapProducerStatus(status: unknown): DashboardSubagentStatus | un
   }
 }
 
-const PHASE_RANK: Record<StopPhase, number> = { unknown: 0, terminal: 1, queued: 3, running: 4 };
-
-/**
- * Combine producer verdicts (D3): `running` > `queued` > `terminal` with
- * status > `terminal` without status > `unknown`. `outcome` is `stopped` when
- * any verdict was `queued` / `running`. `undefined` for zero valid verdicts.
- */
-export function combineVerdicts(
-  verdicts: unknown,
-): Omit<StopResultPayload, "agentId" | "answeredAt"> | undefined {
-  if (!Array.isArray(verdicts)) return undefined;
-  let best: { phase: StopPhase; status?: StopResultPayload["status"]; rank: number } | undefined;
-  for (const v of verdicts) {
-    if (!v || typeof v !== "object") continue;
-    const phase = (v as { phase?: unknown }).phase;
-    if (phase !== "queued" && phase !== "running" && phase !== "terminal" && phase !== "unknown") continue;
-    let status: StopResultPayload["status"];
-    if (phase === "terminal") {
-      const mapped = mapProducerStatus((v as { status?: unknown }).status);
-      if (mapped === "completed" || mapped === "failed" || mapped === "stopped") status = mapped;
-    }
-    // terminal-with-status ranks above terminal-without (2 vs 1).
-    const rank = phase === "terminal" && status ? 2 : PHASE_RANK[phase];
-    if (!best || rank > best.rank) best = { phase, status, rank };
-  }
-  if (!best) return undefined;
-  const outcome = best.phase === "queued" || best.phase === "running" ? "stopped" : "ignored";
-  return { outcome, phase: best.phase, ...(best.status ? { status: best.status } : {}) };
-}
-
 interface EventsLike {
   emit: (channel: string, data: unknown) => void;
   on?: (channel: string, handler: (data: unknown) => void) => unknown;
 }
 
+/** A silent live background agent older than this triggers a quiet reconcile (D3). */
+export const QUIET_AFTER_MS = 30_000;
+/** Cadence of the quiet-row check; the interval runs only while a live agent is tracked. */
+export const QUIET_CHECK_MS = 15_000;
+/**
+ * Process-global registry of quiet-row timer slots, one per event bus. An extension reload
+ * re-activates on the SAME bus (pi's resource loader keeps it), so it supersedes the previous
+ * instance; a subagent's in-process child session has its OWN bus and must not.
+ */
+const QUIET_TIMER_KEY = Symbol.for("pi-dashboard.subagents.quietTimers");
+type QuietTimerSlot = { generation: number; handle?: ReturnType<typeof setInterval> };
+
+/** Debug sink for the quiet reconcile line; defaults to stderr when `PI_DASHBOARD_DEBUG` is set. */
+export type BridgeDebugLog = (message: string, fields: Record<string, unknown>) => void;
+const defaultDebugLog: BridgeDebugLog = (message, fields) => {
+  if (process.env.PI_DASHBOARD_DEBUG) console.debug(`[subagents-plugin] ${message}`, fields);
+};
+
+const LIVE_STATUSES: ReadonlySet<string> = new Set(["created", "running"]);
+const STEER_GHOST_RESULTS: ReadonlySet<unknown> = new Set(["not_alive", "not_started"]);
+
 export default function activate(ctx: unknown): void {
-  const c = ctx as { pi?: { events?: EventsLike }; events?: EventsLike } | undefined;
+  const c = ctx as
+    | {
+        pi?: { events?: EventsLike; on?: EventsLike["on"] };
+        events?: EventsLike;
+        on?: (event: string, handler: (e: unknown, ectx: unknown) => void) => unknown;
+        sessionId?: string;
+        debugLog?: BridgeDebugLog;
+      }
+    | undefined;
   const events = c?.pi?.events ?? c?.events;
   if (!events || typeof events.emit !== "function") return;
+  const debugLog = c?.debugLog ?? defaultDebugLog;
+  let sessionId = typeof c?.sessionId === "string" ? c.sessionId : undefined;
+  try {
+    c?.on?.("session_start", (_e, ectx) => {
+      const id = (ectx as { sessionManager?: { getSessionId?: () => string } } | undefined)?.sessionManager?.getSessionId?.();
+      if (typeof id === "string") sessionId = id;
+    });
+  } catch {
+    /* no session lifecycle hook — the log line carries no session id */
+  }
   const safeEmit = (channel: string, data: unknown): boolean => {
     try {
       events.emit(channel, data);
@@ -147,46 +192,173 @@ export default function activate(ctx: unknown): void {
       /* a stale runtime's `on` throws — nothing to wire */
     }
   };
-  const declare = () => safeEmit(REGISTER_EVENT_FORWARD_CHANNEL, SUBAGENTS_FORWARD_DECLARATION);
-
-  /** Query every producer activation and forward the union (D1, D4). */
-  const publishRegistry = () => {
-    const query: { answered: number; entries: unknown[] } = { answered: 0, entries: [] };
-    if (!safeEmit(REGISTRY_QUERY_CHANNEL, query)) return;
-    if (typeof query.answered !== "number" || query.answered <= 0) return;
-    const entries: RegistrySnapshotPayload["entries"] = [];
-    const seen = new Set<string>();
-    for (const e of Array.isArray(query.entries) ? query.entries : []) {
-      if (!e || typeof e !== "object") continue;
-      const agentId = (e as { agentId?: unknown }).agentId;
-      const status = mapProducerStatus((e as { status?: unknown }).status);
-      if (typeof agentId !== "string" || !agentId || !status || seen.has(agentId)) continue;
-      seen.add(agentId);
-      entries.push({ agentId, status });
-    }
-    const snapshot: RegistrySnapshotPayload = { scope: "registry", entries, takenAt: Date.now() };
-    safeEmit(REGISTRY_SNAPSHOT_CHANNEL, snapshot);
+  const declare = () => {
+    safeEmit(REGISTER_TOOL_UPDATE_FILTER_CHANNEL, AGENT_TOOL_UPDATE_FILTER);
+    return safeEmit(REGISTER_EVENT_FORWARD_CHANNEL, SUBAGENTS_FORWARD_DECLARATION);
   };
 
+  // ── Quiet-row tracking (change: background-subagent-ux, D3) ──────────────────────
+  // `lastSeen`: live, non-asking background agents → time of their newest bus frame.
+  // `asking`: live agents waiting for an answer (silent by design, never quiet).
+  const slots = ((globalThis as Record<symbol, unknown>)[QUIET_TIMER_KEY] ??= new WeakMap()) as WeakMap<object, QuietTimerSlot>;
+  const slot = slots.get(events) ?? { generation: 0 };
+  slots.set(events, slot);
+  const generation = ++slot.generation;
+  if (slot.handle) clearInterval(slot.handle);
+  slot.handle = undefined;
+  const current = () => slot.generation === generation;
+  const lastSeen = new Map<string, number>();
+  const asking = new Set<string>();
+  /** `bg-…` id → agentId, from snapshot entries and question/answer frames. */
+  const agentOfBg = new Map<string, string>();
+
+  const syncTimer = () => {
+    if (!current()) return;
+    if (lastSeen.size > 0 && !slot.handle) {
+      const handle = setInterval(checkQuiet, QUIET_CHECK_MS);
+      (handle as { unref?: () => void }).unref?.();
+      slot.handle = handle;
+    } else if (lastSeen.size === 0 && slot.handle) {
+      clearInterval(slot.handle);
+      slot.handle = undefined;
+    }
+  };
+
+  /** Ask the producer for its list; forward a snapshot only when it answered (D7). Returns whether it did. */
+  const publishRegistry = (kind: RegistrySnapshotPayload["kind"]): boolean => {
+    const query: { out?: unknown } = { out: undefined };
+    if (!safeEmit(LIST_CHANNEL, query)) return false;
+    if (!Array.isArray(query.out)) return false;
+    const entries: RegistrySnapshotEntry[] = [];
+    const seen = new Set<string>();
+    for (const e of query.out) {
+      if (!e || typeof e !== "object") continue;
+      const rec = e as { agentId?: unknown; id?: unknown; status?: unknown; asking?: unknown };
+      const agentId = typeof rec.agentId === "string" ? rec.agentId : rec.id;
+      const status = mapProducerStatus(rec.status);
+      if (typeof agentId !== "string" || !agentId || !status || seen.has(agentId)) continue;
+      seen.add(agentId);
+      const bgId = typeof rec.id === "string" && rec.id !== agentId ? rec.id : undefined;
+      entries.push({
+        agentId,
+        ...(bgId ? { id: bgId } : {}),
+        status,
+        ...(rec.asking ? { asking: parseAskLine(rec.asking) } : {}),
+      });
+    }
+    const takenAt = Date.now();
+    // Each answer re-seeds tracking: listed live agents restart their clock, the rest drop.
+    lastSeen.clear();
+    asking.clear();
+    for (const e of entries) {
+      if (e.id) agentOfBg.set(e.id, e.agentId);
+      if (!LIVE_STATUSES.has(e.status)) continue;
+      if (e.asking) asking.add(e.agentId);
+      else lastSeen.set(e.agentId, takenAt);
+    }
+    syncTimer();
+    const snapshot: RegistrySnapshotPayload = { scope: "registry", kind, entries, takenAt, background: true };
+    safeEmit(REGISTRY_SNAPSHOT_CHANNEL, snapshot);
+    return true;
+  };
+
+  const quietReconcile = (quietAgents: number) => {
+    const answered = publishRegistry("quiet");
+    debugLog("quiet reconcile", { sessionId, quietAgents, answered });
+  };
+
+  function checkQuiet() {
+    if (!current()) return;
+    const now = Date.now();
+    let quietAgents = 0;
+    for (const at of lastSeen.values()) if (now - at >= QUIET_AFTER_MS) quietAgents++;
+    if (quietAgents > 0) quietReconcile(quietAgents);
+  }
+
+  const rec = (d: unknown): Record<string, unknown> => (d && typeof d === "object" ? (d as Record<string, unknown>) : {});
+  const str = (v: unknown): string | undefined => (typeof v === "string" && v ? v : undefined);
+  /** Resolve a frame's agent: `agentId`, else a known `bg-…` id, else `id`. */
+  const agentOf = (d: Record<string, unknown>): string | undefined =>
+    str(d.agentId) ?? (str(d.id) ? (agentOfBg.get(d.id as string) ?? (d.id as string)) : undefined);
+  const track = (channel: string, handler: (d: Record<string, unknown>) => void) =>
+    safeOn(channel, (data) => {
+      if (!current()) return;
+      handler(rec(data));
+      syncTimer();
+    });
+  const touch = (agentId: string | undefined) => {
+    if (agentId && lastSeen.has(agentId)) lastSeen.set(agentId, Date.now());
+  };
+  const isBackgroundFrame = (d: Record<string, unknown>) => rec(d.details).background === true;
+  for (const channel of ["subagents:created", "subagents:started"]) {
+    track(channel, (d) => {
+      const id = str(d.id);
+      if (id && isBackgroundFrame(d) && !asking.has(id)) lastSeen.set(id, Date.now());
+    });
+  }
+  // An end frame restarts the clock instead of untracking: the frame may be lost on its
+  // way to the dashboard, so the agent is confirmed once by the next quiet snapshot (which
+  // lists it finished, carrying the end to the client) and dropped from tracking there.
+  for (const channel of ["subagents:completed", "subagents:failed"]) {
+    track(channel, (d) => {
+      const id = str(d.id);
+      if (!id || (!lastSeen.has(id) && !asking.has(id))) return;
+      asking.delete(id);
+      lastSeen.set(id, Date.now());
+    });
+  }
+  for (const channel of ["subagents:entry", "subagents:delta"]) track(channel, (d) => touch(str(d.agentId)));
+  track("subagents:question", (d) => {
+    const agentId = str(d.agentId);
+    if (!agentId) return;
+    if (str(d.id)) agentOfBg.set(d.id as string, agentId);
+    if (!lastSeen.has(agentId) && !asking.has(agentId)) return;
+    lastSeen.delete(agentId);
+    asking.add(agentId);
+    // The frame carries only the question id: one registry refresh brings the question text
+    // (the producer sets the ask line before it emits the frame).
+    publishRegistry("quiet");
+  });
+  track("subagents:answer", (d) => {
+    const agentId = str(d.agentId);
+    if (!agentId) return;
+    if (str(d.id)) agentOfBg.set(d.id as string, agentId);
+    if (!asking.delete(agentId) && !lastSeen.has(agentId)) return;
+    lastSeen.set(agentId, Date.now());
+  });
+  // Steer ghost signal: the producer says a tracked live agent is gone — reconcile now.
+  track("subagents:steer", (d) => {
+    if (!STEER_GHOST_RESULTS.has(d.result)) return;
+    const agentId = agentOf(d);
+    if (agentId && (lastSeen.has(agentId) || asking.has(agentId))) quietReconcile(1);
+  });
+
+  // Session end: stop tracking and the interval (a superseded instance is already inert).
+  try {
+    c?.on?.("session_shutdown", () => {
+      if (!current()) return;
+      lastSeen.clear();
+      asking.clear();
+      syncTimer();
+    });
+  } catch {
+    /* no session lifecycle hook */
+  }
+
+  // One retry when bridge-ready got no answer: the first lifecycle emission proves a producer is active.
+  let retryArmed = false;
   declare();
   safeOn(BRIDGE_READY_CHANNEL, () => {
+    if (!current()) return;
     // Declare FIRST so the snapshot channel is subscribed when it is emitted.
     declare();
-    publishRegistry();
+    retryArmed = !publishRegistry("init");
   });
-  safeOn(STOP_CHANNEL, (data) => {
-    if (!data || typeof data !== "object") return;
-    const request = data as { agentId?: unknown; verdicts?: unknown };
-    const agentId = request.agentId;
-    if (typeof agentId !== "string" || !agentId) return;
-    // Read after `emit` returns: every synchronous producer listener has pushed
-    // its verdict by then, whatever the listener order. A verdict pushed later
-    // breaks the producer contract and is not counted.
-    queueMicrotask(() => {
-      const combined = combineVerdicts(request.verdicts);
-      if (!combined) return; // no producer answered (< 0.8.0): keep today's feedback
-      const answer: StopResultPayload = { agentId, ...combined, answeredAt: Date.now() };
-      safeEmit(STOP_RESULT_CHANNEL, answer);
+  for (const channel of ["subagents:created", "subagents:started", "subagents:completed", "subagents:failed"]) {
+    safeOn(channel, () => {
+      if (!retryArmed || !current()) return;
+      retryArmed = false;
+      publishRegistry("init");
     });
-  });
+  }
 }

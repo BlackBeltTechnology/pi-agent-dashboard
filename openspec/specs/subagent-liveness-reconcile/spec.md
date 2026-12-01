@@ -5,45 +5,12 @@ Defines how the dashboard corrects a subagent it shows as queued or running when
 
 ## Requirements
 
-### Requirement: The session SHALL answer every per-subagent stop
-
-When a session receives a per-subagent stop for agent A and at least one producer activation of that session handles stops, the session SHALL send exactly one `subagent_stop_result` frame for A, whatever the outcome, carrying `agentId`, `outcome` (`stopped` or `ignored`), `phase` and `answeredAt`. An answer produced while disconnected SHALL be sent once the bridge connects. When no producer activation answers, no frame SHALL be sent.
-
-#### Scenario: Stop for a subagent the session runs
-- **GIVEN** background subagent A is running in session S
-- **WHEN** the dashboard stops A
-- **THEN** S sends `subagent_stop_result { agentId: A, outcome: "stopped", phase: "running" }`
-- **AND** A's own terminal frame with status `stopped` follows as today
-
-#### Scenario: Older producer
-- **WHEN** session S runs a producer that does not answer stops and the dashboard stops A
-- **THEN** S sends no `subagent_stop_result` and the dashboard keeps its existing stop feedback
-
-### Requirement: The stop answer phase SHALL say what the session knows about the subagent
-
-`phase` SHALL be `queued` or `running` when a producer activation of the session tracked A in that phase when the stop arrived; `terminal` when an activation tracked A but A had already ended, with A's final `status` (`completed`, `failed` or `stopped`) when known; `unknown` when no activation tracks A. When several activations share the session's event bus, their answers SHALL be combined into one frame: `queued` or `running` wins over `terminal`, and `terminal` wins over `unknown`.
-
-#### Scenario: Stop for a subagent the session no longer tracks
-- **GIVEN** session S's pi process restarted, so no producer activation in S tracks A
-- **WHEN** the dashboard stops A
-- **THEN** S sends `subagent_stop_result { agentId: A, outcome: "ignored", phase: "unknown" }`
-
-#### Scenario: Stop for a subagent that already ended
-- **GIVEN** background subagent A completed in session S and S still holds its record
-- **WHEN** the dashboard stops A
-- **THEN** S sends `subagent_stop_result { agentId: A, outcome: "ignored", phase: "terminal", status: "completed" }`
-
-#### Scenario: Two activations disagree
-- **GIVEN** two producer activations share session S's event bus, one runs A and the other does not know A
-- **WHEN** the dashboard stops A
-- **THEN** S sends one `subagent_stop_result` for A with `phase: "running"` and `outcome: "stopped"`
-
 ### Requirement: The session SHALL publish its subagent registry when its bridge initializes
 
-When the dashboard bridge of a session initializes (session start, extension reload, bridge takeover) and at least one producer activation answers, the session SHALL send one `subagent_registry_snapshot` frame listing every subagent its producer activations track, each entry with `agentId` and `status` (`queued`, `running`, `completed`, `failed` or `stopped`). An empty list SHALL still be sent: it means the session runs no subagents. When no activation answers, no snapshot SHALL be sent.
+When the dashboard bridge of a session initializes (session start, extension reload, bridge takeover) and at least one producer activation answers the `subagents:list` query (its result is still unset after the emit when none answers), the session SHALL send one `subagent_registry_snapshot` frame listing every background subagent the producer reports, each entry with `agentId`, the producer's `bg-` id, `status` (`queued`, `running`, `idle`, `completed`, `failed` or `stopped`) and, when the agent waits for an answer, `asking` (question id and question text, parsed from the producer's ask line without its reply hint), and marked `background: true` and with `kind: "init"` (the delivery slot key stays `scope: "registry"`). The client SHALL keep the `bg-` id and the question on the row; an ask line that does not fully parse SHALL still mark the row as asking. `idle` is the producer's status for a background run that ended and stays alive for continuation; the dashboard SHALL end a running row listed as `idle` with the revivable heal marker `idle`, which a later live `subagent_started` clears as it clears `untracked`. An empty list SHALL still be sent: it means the session runs no background subagents. When no activation answers, no snapshot SHALL be sent.
 
 #### Scenario: Snapshot after a reload
-- **GIVEN** session S's extensions reloaded and its new producer activation tracks no subagents
+- **GIVEN** session S's extensions reloaded and its new producer activation tracks no background subagents
 - **WHEN** S's bridge initializes
 - **THEN** S sends `subagent_registry_snapshot` with no entries
 
@@ -55,7 +22,7 @@ When the dashboard bridge of a session initializes (session start, extension rel
 #### Scenario: Snapshot while subagents run
 - **GIVEN** session S runs background subagent A and foreground subagent B, and background subagent C completed earlier in this process
 - **WHEN** S's extensions reload while the activation keeps those records
-- **THEN** the snapshot lists A `running`, B `running` and C `completed`
+- **THEN** the snapshot lists A `running` and C `completed`, and does not list B
 
 #### Scenario: No producer answers
 - **WHEN** session S's bridge initializes and no producer activation is loaded
@@ -72,7 +39,7 @@ Each `subagent_registry_snapshot` SHALL carry `takenAt`, the time the registry w
 
 ### Requirement: A subagent its session does not run SHALL end as untracked
 
-When a `subagent_stop_result` with `phase: "unknown"` (or `phase: "terminal"` without a `status`) arrives for agent A, or a `subagent_registry_snapshot` without A arrives, and A is `created` or `running` in that session, the dashboard SHALL make A terminal with the heal marker `untracked`. Its dock row SHALL leave the Processes lane, any pending stop notice for A SHALL clear, and A's full-screen view SHALL say its session no longer tracks it.
+When a `subagent_stop_result` with `phase: "unknown"` (or `phase: "terminal"` without a `status`) arrives for agent A, or a `subagent_registry_snapshot` without A arrives and A is a background subagent, and A is `created` or `running` in that session, the dashboard SHALL make A terminal with the heal marker `untracked`. A registry snapshot SHALL NOT end a foreground subagent, because the producer's registry lists background runs only. Its dock row SHALL leave the Processes lane, any pending stop notice for A SHALL clear, and A's full-screen view SHALL say its session no longer tracks it.
 
 #### Scenario: Ghost row cleared by Stop
 - **GIVEN** the dock shows background subagent A as running and its row reads `Stopping…`
@@ -93,6 +60,21 @@ When a `subagent_stop_result` with `phase: "unknown"` (or `phase: "terminal"` wi
 - **GIVEN** foreground subagent A's `Agent` chat row is still running and A is `running` in the map
 - **WHEN** `subagent_stop_result { agentId: A, phase: "unknown" }` arrives
 - **THEN** A ends as untracked and its chat row stops spinning, marked with the same heal marker
+
+#### Scenario: Foreground row is not ended by a snapshot
+- **GIVEN** the dashboard shows foreground subagent B running in session S
+- **WHEN** S sends a `subagent_registry_snapshot` that does not list B
+- **THEN** B SHALL stay as it is
+
+#### Scenario: Idle background run ends its row
+- **GIVEN** the dock shows background subagent A as running
+- **WHEN** a snapshot lists A as `idle`
+- **THEN** A SHALL end with heal marker `idle` and leave the Processes lane
+
+#### Scenario: Steered idle run comes back
+- **GIVEN** A was ended with heal marker `idle`
+- **WHEN** a live `subagent_started` for A arrives after a steer
+- **THEN** A SHALL be running again and the marker SHALL be gone
 
 ### Requirement: Reconcile SHALL NOT change a subagent it does not own
 
@@ -152,3 +134,51 @@ When a `subagent_stop_result` with `phase: "terminal"` and a `status`, or a snap
 - **GIVEN** a snapshot with no entries is in the stream
 - **WHEN** subagent D is created afterwards
 - **THEN** D runs and is listed normally
+
+### Requirement: A quiet live background agent triggers a reconcile
+
+The bridge SHALL track when it last saw a frame for each background agent it knows is live and not asking (an asking agent is legitimately silent until answered). Lifecycle, entry, delta, question and answer frames SHALL all count. A question frame for a tracked agent SHALL trigger one registry refresh, so the question text (carried only by the snapshot) reaches the asking row. Each registry snapshot SHALL seed or reset that time for every live agent it lists, and SHALL drop the agents it does not list. While at least one tracked agent is live, the bridge SHALL check every 15 seconds. When some agent has had no frame and no snapshot listing for 30 seconds or more, the bridge SHALL query `subagents:list` once and publish the answer as a `subagent_registry_snapshot` with `kind: "quiet"`.
+
+#### Scenario: Lost end frame heals without reload
+- **GIVEN** background agent A shows running, but its producer already finished it and the end frame was lost
+- **WHEN** 30 seconds pass with no frame for A
+- **THEN** a quiet snapshot SHALL list A as completed, and A SHALL leave the running state
+
+#### Scenario: Streaming agent is not quiet
+- **GIVEN** A streams deltas every few seconds
+- **THEN** no quiet-row query SHALL be sent for A
+
+#### Scenario: Long silent run is not polled continuously
+- **GIVEN** A runs a single tool call for 5 minutes with no frames, and every answer lists A as `running`
+- **THEN** at most one `subagents:list` query per 30 seconds SHALL be sent for the session
+
+#### Scenario: No live agents, no polling
+- **WHEN** no background agent is tracked live in a session
+- **THEN** no quiet-row query SHALL be sent
+
+### Requirement: A quiet snapshot never ends a row by absence
+
+A snapshot with `kind: "quiet"` SHALL apply only the statuses it lists (completed, failed, stopped, or the idle heal) to rows that are live, as the bridge-ready snapshot does for listed agents. It SHALL NOT end, mark untracked or otherwise change a row that it does not list. An empty quiet snapshot SHALL change nothing.
+
+#### Scenario: Empty answer during a producer reload
+- **GIVEN** background agents A and B are running
+- **WHEN** a quiet snapshot with no entries arrives
+- **THEN** A and B SHALL stay running
+
+### Requirement: The quiet-row timer does not multiply
+
+The bridge SHALL keep at most one quiet-row timer per event bus (a subagent's in-process child session has its own bus and SHALL NOT stop the parent's timer). A re-initialized bridge entry on the same bus (extension reload) SHALL stop the previous timer before starting its own, and the bus handlers of a superseded bridge instance SHALL no longer update quiet tracking or query the registry. The timer SHALL NOT keep the process alive. Each quiet reconcile SHALL log one debug line with the session id, the quiet agent count and whether a producer answered.
+
+#### Scenario: Extension reload
+- **GIVEN** the bridge entry initialized and started its timer
+- **WHEN** the extension reloads and the bridge entry initializes again
+- **THEN** exactly one quiet-row timer SHALL be running
+
+### Requirement: A failed steer of a live agent triggers a reconcile
+
+When the bridge observes `subagents:steer` with `result` `not_alive` or `not_started` for an agent it tracks as live, it SHALL run one quiet reconcile.
+
+#### Scenario: Steering a ghost
+- **GIVEN** A shows running, but its producer no longer runs it
+- **WHEN** `subagents:steer {agentId: A, result: "not_alive"}` is observed
+- **THEN** a quiet snapshot SHALL be published

@@ -160,13 +160,16 @@ describe("provider-auth-storage", () => {
     }
   });
 
-  it("empty key string results in authenticated false with no maskedKey", async () => {
+  // A stored api-key credential counts whatever it holds (key, env, both or
+  // neither); an empty key still shows no maskedKey. See change: add-provider-env-config (D5).
+  it("empty key string is a stored credential with no maskedKey", async () => {
     const { writeCredential, getAuthStatus, removeCredential } = await import("../auth/provider-auth-storage.js");
     await writeCredential("openai", { type: "api_key", key: "" });
     try {
       const statuses = await getAuthStatus();
       const openai = statuses.find((s) => s.id === "openai-api");
-      expect(openai!.authenticated).toBe(false);
+      expect(openai!.authenticated).toBe(true);
+      expect(openai!.source).toBe("stored");
       expect(openai!.maskedKey).toBeUndefined();
     } finally {
       await removeCredential("openai");

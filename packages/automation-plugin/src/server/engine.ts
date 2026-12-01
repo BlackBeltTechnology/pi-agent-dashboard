@@ -22,8 +22,8 @@ import { isReservedEventType } from "@blackbelt-technology/pi-dashboard-shared/p
 import type {
   AutomationScope,
   DiscoveredAutomation,
-  RunMode,RunStatus, 
-  RunRecord,
+  RunMode,
+  RunRecord,RunStatus, 
   Sandbox,
   StopOutcome,
   Visibility
@@ -36,7 +36,6 @@ import {
   normalizeActionKind,
 } from "./action-registry.js";
 import { fileTrigger } from "./file-trigger.js";
-import { combineOutcomes, reasonFor, SPAWN_WINDOW_STOP_REASON } from "./stop-outcome.js";
 import { interpolate } from "./interpolate.js";
 import { resolveModel } from "./model-resolver.js";
 import {
@@ -45,13 +44,15 @@ import {
   resolveChildren,
 } from "./resolve-children.js";
 import {
-  listRuns as storeListRuns,
-  listStaleRunningRuns,
-  readChildRuns as storeReadChildRuns,
+  drainRunStore,
+  findingsFor,
+  setRunStoreWarn,
   finishParentRun as storeFinishParentRun,
   finishParentRunIfRunning as storeFinishParentRunIfRunning,
   finishRun as storeFinishRun,
   finishRunIfRunning as storeFinishRunIfRunning,
+  listRuns as storeListRuns,
+  readChildRuns as storeReadChildRuns,
   setSessionId as storeSetSessionId,
   startChildRun as storeStartChildRun,
   startParentRun as storeStartParentRun,
@@ -61,6 +62,7 @@ import { scanAutomations } from "./scanner.js";
 import { scheduleBatchTrigger } from "./schedule-batch-trigger.js";
 import { scheduleTrigger } from "./schedule-trigger.js";
 import { automationKey, createScheduler, type Scheduler } from "./scheduler.js";
+import { combineOutcomes, reasonFor, SPAWN_WINDOW_STOP_REASON } from "./stop-outcome.js";
 import { type FireContext, TriggerRegistry } from "./trigger-registry.js";
 import { WorkSourceRegistry } from "./work-source-registry.js";
 
@@ -303,6 +305,10 @@ export interface RunContext {
   finalized?: boolean;
   /** In-flight live Stop: concurrent Stops share one abort and one outcome. */
   stopInFlight?: Promise<StopOutcome>;
+  /** Epoch ms (engine clock) the run began. Age basis of the in-memory reaper pass. */
+  startedAt: number;
+  /** Epoch ms (engine clock) the live Stop began; bounds the reaper's Stop grace. */
+  stopStartedAt?: number;
 }
 
 /** Per-parent finalization counter (decision 4). */
@@ -386,12 +392,17 @@ export interface Engine {
   onSessionDeath(sessionId: string, result?: string): void;
   /**
    * Backstop sweep: any `running` run older than `config().maxRunAgeMs` is
-   * finalized `error` + its slot freed (live runs) or its on-disk record
-   * cleared (pre-existing orphans). Idempotent with every other finalize
-   * path. Driven by an internal timer and callable directly (tests).
-   * See change: finalize-automation-run-on-session-death.
+   * finalized `error` + its slot freed (live runs, in memory, no I/O) or its
+   * on-disk record cleared (pre-existing orphans, one single-flight disk pass
+   * per scope). Idempotent with every other finalize path. Driven by an
+   * internal timer and callable directly (tests); a direct call JOINS a pending
+   * disk pass and resolves only once every pass settled.
+   * See change: finalize-automation-run-on-session-death,
+   * fix-automation-run-store-eventloop-block.
    */
-  reapStaleRuns(): void;
+  reapStaleRuns(): Promise<void>;
+  /** Test seam: resolves once every write-behind run-store write has settled. */
+  flushPersistence(): Promise<void>;
   scheduler: Scheduler;
   runner: Runner;
   registry: TriggerRegistry;
@@ -425,6 +436,8 @@ export function createEngine(deps: EngineDeps): Engine {
   const log = deps.log ?? (() => {});
   const warn = deps.warn ?? ((m: string) => console.warn(m));
   const homeDir = deps.homeDir ?? os.homedir();
+  // The run store's own diagnostics (slow op, queue wait, write failure) share the engine's logger.
+  setRunStoreWarn(warn);
   const bootedAt = deps.now?.() ?? Date.now();
 
   const registry = new TriggerRegistry();
@@ -445,6 +458,36 @@ export function createEngine(deps: EngineDeps): Engine {
   // parentRunId → per-parent finalization counter. A parent finalizes exactly
   // once when its counter reaches zero. See change: add-automation-concurrent-spawn.
   const parents = new Map<string, ParentState>();
+  // Set first thing in `dispose()`; every await in the disk reaper checks it so a
+  // disposed engine writes nothing. See change: fix-automation-run-store-eventloop-block.
+  let disposed = false;
+  // scopeBase → the single in-flight disk reaper pass for that scope.
+  const diskSweeps = new Map<string, { startedAt: number; promise: Promise<void> }>();
+
+  /**
+   * The ONLY RunContext constructor: starts the child's run record and builds
+   * its context from ONE clock read, so the in-memory age (`ctx.startedAt`) and
+   * the on-disk `startedAt` agree. The record is written write-behind.
+   */
+  function makeRunContext(
+    parent: ParentState,
+    init: Omit<RunContext, "key" | "runId" | "parentRunId" | "scopeBase" | "startedAt" | "delivered">,
+  ): RunContext {
+    const startedAt = deps.now?.() ?? Date.now();
+    const rec = storeStartChildRun(parent.scopeBase, parent.parentRunId, parent.name, {
+      actionLabel: init.actionLabel,
+      at: new Date(startedAt),
+    });
+    return {
+      key: parent.key,
+      runId: rec.runId,
+      parentRunId: parent.parentRunId,
+      scopeBase: parent.scopeBase,
+      startedAt,
+      delivered: false,
+      ...init,
+    };
+  }
 
   function enqueuePending(ctx: RunContext): void {
     const q = pending.get(ctx.cwd) ?? [];
@@ -482,92 +525,174 @@ export function createEngine(deps: EngineDeps): Engine {
     }
     return undefined;
   }
-  function reapStaleRuns(): void {
+  /** Log a failed write-behind; the in-memory decision stands (design D2). */
+  function persisted(runId: string, p: Promise<unknown>): void {
+    p.catch((e) => warn(`[engine] run-store write failed for ${runId}: ${e instanceof Error ? e.message : String(e)}`));
+  }
+
+  /**
+   * In-memory reaper pass: no I/O, every tick. Finalizes live runs past max
+   * age and frees their slot, so a hung file system can never wedge a live
+   * automation. A run being stopped is left to its Stop for `STOP_GRACE_MS`,
+   * so a hung host abort cannot hold the slot forever. The abort fires only
+   * when THIS call finalized the run.
+   */
+  function reapLiveRuns(now: number, maxAgeMs: number): void {
+    for (const ctx of [...pending.values()].flat()) {
+      if (ctx.finalized) continue;
+      if (now - ctx.startedAt <= maxAgeMs) continue;
+      if (
+        ctx.stopInFlight !== undefined &&
+        ctx.stopStartedAt !== undefined &&
+        now - ctx.stopStartedAt < STOP_GRACE_MS
+      ) {
+        continue;
+      }
+      // Live wedged child — finalize it (decrements its parent counter).
+      const won = finalizeChild(ctx, {
+        status: "error",
+        error: "run exceeded max age",
+        result: "_(run exceeded max age)_",
+      });
+      if (!won) continue;
+      // A finalized run terminates its spawned session. Runs wait indefinitely
+      // on ask_user, so the reaper is the end of a wedged one — and the
+      // session's death is what clears its question from the stack. Hard
+      // kill (the session is wedged, not idle); runs after finalize, so a
+      // late end signal is a no-op. See change: add-pending-question-stack.
+      if ((ctx.sessionId || ctx.spawnToken) && deps.abortSpawnedRun) {
+        const warnAbort = (e: unknown) =>
+          warn(`[engine] reaper abort failed for ${ctx.runId}: ${e instanceof Error ? e.message : String(e)}`);
+        try {
+          void Promise.resolve(
+            deps.abortSpawnedRun({
+              ...(ctx.sessionId ? { sessionId: ctx.sessionId } : {}),
+              ...(ctx.spawnToken ? { spawnToken: ctx.spawnToken } : {}),
+            }),
+          ).catch(warnAbort);
+        } catch (e) {
+          warnAbort(e);
+        }
+      }
+      // `path=reaper` on a run whose work completed is a delivery defect, not
+      // a normal terminal state. See change: fix-automation-run-lifecycle.
+      warn(`[finalize] path=reaper run ${ctx.runId} (running > ${maxAgeMs}ms)`);
+    }
+  }
+
+  /**
+   * Disk reaper pass for ONE scope: on-disk orphans (records with no live
+   * context, left by a prior process). Every await is followed by a `disposed`
+   * check, so a disposed engine writes nothing.
+   */
+  async function reapScopeFromDisk(base: string, now: number, maxAgeMs: number): Promise<void> {
+    const records = await storeListRuns(base);
+    if (disposed) return;
+    const orphanParents: RunRecord[] = [];
+    // `children` marks a parent occurrence: never reaped directly — it finalizes
+    // via the child counter. Enumerate its children so a stale child is swept.
+    // See change: add-automation-concurrent-spawn.
+    const finishOrphan = async (rec: RunRecord): Promise<void> => {
+      if (rec.status !== "running" || now - rec.startedAt <= maxAgeMs) return;
+      if (findByRunId(rec.runId)) return; // live: the in-memory pass owns it
+      // Compare-and-set: a concurrent orphan Stop that already finalized it
+      // wins, and the reaper writes nothing. See change: polish-automation-board
+      // (design D6).
+      // `prune: false`: a freshly finalized old orphan must not be deleted by
+      // retention as it finalizes, and no listing is scheduled per orphan
+      // (design D5).
+      try {
+        const won = await storeFinishRunIfRunning(
+          base,
+          rec.runId,
+          {
+            status: "error",
+            error: "run exceeded max age",
+            result: "_(run exceeded max age)_",
+            ...(rec.parentRunId ? { parentRunId: rec.parentRunId } : {}),
+          },
+          { prune: false },
+        );
+        if (won) warn(`[finalize] path=reaper run ${rec.runId} (running > ${maxAgeMs}ms)`);
+      } catch (e) {
+        // One record's failed write must not abandon the rest of the scope; it stays `running`, so the next tick retries it.
+        warn(`[engine] reaper finalize failed for ${rec.runId}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    };
+    for (const rec of records) {
+      if (rec.children) {
+        if (rec.status === "running" && !parents.has(rec.runId)) orphanParents.push(rec);
+        for (const child of await storeReadChildRuns(base, rec)) {
+          if (disposed) return;
+          await finishOrphan(child);
+          if (disposed) return;
+        }
+        if (disposed) return;
+        continue;
+      }
+      await finishOrphan(rec); // legacy flat record
+      if (disposed) return;
+    }
+    // Orphan parents: a parent whose in-memory state died with a prior
+    // process never reaches its child counter, so it would stay `running`
+    // forever. Finalize it from disk once overdue and every child is terminal.
+    // Children are re-read AFTER the child sweep above (whose writes were
+    // awaited), so a just-reaped child counts in the same sweep.
+    for (const rec of orphanParents) {
+      if (parents.has(rec.runId) || now - rec.startedAt <= maxAgeMs) continue;
+      const kids = await storeReadChildRuns(base, rec);
+      if (disposed) return;
+      if (kids.some((k) => k.status === "running")) continue;
+      const won = await storeFinishParentRunIfRunning(
+        base,
+        rec.runId,
+        {
+          status: aggregateStatus(kids.map((k) => k.status)),
+          findings: kids.reduce((n, k) => n + (k.findings ?? 0), 0),
+        },
+        { prune: false },
+      );
+      if (won) warn(`[finalize] path=reaper orphan parent ${rec.runId} (no live state)`);
+      if (disposed) return;
+    }
+  }
+
+  /**
+   * One reaper tick. The in-memory pass always runs (sync, no I/O). The disk
+   * pass is single-flight per scope: a scheduled tick skips a pending scope
+   * (and logs it); a direct call joins it and resolves when every pass settled.
+   */
+  function sweep(opts: { scheduled: boolean }): Promise<void> {
+    if (disposed) return Promise.resolve();
     const cfg = deps.config();
     const maxAgeMs = cfg.maxRunAgeMs;
-    if (!maxAgeMs || maxAgeMs <= 0) return;
+    if (!maxAgeMs || maxAgeMs <= 0) return Promise.resolve();
     const now = deps.now?.() ?? Date.now();
+    reapLiveRuns(now, maxAgeMs);
+    const passes: Promise<void>[] = [];
     const seenBases = new Set<string>();
     for (const s of deps.listScopes()) {
       if (seenBases.has(s.base)) continue;
       seenBases.add(s.base);
-      let stale: ReturnType<typeof listStaleRunningRuns>;
-      try {
-        stale = listStaleRunningRuns(s.base, maxAgeMs, now);
-      } catch {
+      const key = path.resolve(s.base);
+      const hit = diskSweeps.get(key);
+      if (hit) {
+        if (opts.scheduled) warn(`[engine] reaper disk sweep still pending: ${now - hit.startedAt}ms scope=${s.base}`);
+        else passes.push(hit.promise);
         continue;
       }
-      // `listStaleRunningRuns` returns child + legacy-flat running records only
-      // (never a parent), so the reaper never orphan-finalizes a parent that
-      // still has live children — the parent finalizes solely via the child
-      // counter. See change: add-automation-concurrent-spawn.
-      for (const rec of stale) {
-        const ctx = findByRunId(rec.runId);
-        if (ctx) {
-          // Live wedged child — finalize it (decrements its parent counter).
-          finalizeChild(ctx, {
-            status: "error",
-            error: "run exceeded max age",
-            result: "_(run exceeded max age)_",
-          });
-          // A finalized run terminates its spawned session. Runs wait indefinitely
-          // on ask_user, so the reaper is the end of a wedged one — and the
-          // session's death is what clears its question from the stack. Hard
-          // kill (the session is wedged, not idle); runs after finalize, so a
-          // late end signal is a no-op. See change: add-pending-question-stack.
-          if ((ctx.sessionId || ctx.spawnToken) && deps.abortSpawnedRun) {
-            const warnAbort = (e: unknown) =>
-              warn(`[engine] reaper abort failed for ${rec.runId}: ${e instanceof Error ? e.message : String(e)}`);
-            try {
-              void Promise.resolve(
-                deps.abortSpawnedRun({
-                  ...(ctx.sessionId ? { sessionId: ctx.sessionId } : {}),
-                  ...(ctx.spawnToken ? { spawnToken: ctx.spawnToken } : {}),
-                }),
-              ).catch(warnAbort);
-            } catch (e) {
-              warnAbort(e);
-            }
-          }
-        } else {
-          // Pre-existing on-disk orphan (no live context) — clear the record.
-          // Compare-and-set: a concurrent orphan Stop that already finalized
-          // it wins, and the reaper writes nothing. See change:
-          // polish-automation-board (design D6).
-          storeFinishRunIfRunning(s.base, rec.runId, {
-            status: "error",
-            error: "run exceeded max age",
-            result: "_(run exceeded max age)_",
-            retention: cfg.retention,
-          });
-        }
-        // `path=reaper` on a run whose work completed is a delivery defect, not
-        // a normal terminal state. See change: fix-automation-run-lifecycle.
-        warn(`[finalize] path=reaper run ${rec.runId} (running > ${maxAgeMs}ms)`);
-      }
-      // Orphan parents: a parent whose in-memory state died with a prior
-      // process never reaches its child counter, so it would stay `running`
-      // forever. Finalize it from disk once overdue and every child is terminal
-      // (runs after the child sweep above, so a just-reaped child counts).
-      let records: ReturnType<typeof storeListRuns>;
-      try {
-        records = storeListRuns(s.base);
-      } catch {
-        continue;
-      }
-      for (const rec of records) {
-        if (!rec.children || rec.status !== "running" || parents.has(rec.runId)) continue;
-        if (now - rec.startedAt <= maxAgeMs) continue;
-        const kids = storeReadChildRuns(s.base, rec);
-        if (kids.some((k) => k.status === "running")) continue;
-        storeFinishParentRunIfRunning(s.base, rec.runId, {
-          status: aggregateStatus(kids.map((k) => k.status)),
-          findings: kids.reduce((n, k) => n + (k.findings ?? 0), 0),
-          retention: cfg.retention,
+      const entry: { startedAt: number; promise: Promise<void> } = { startedAt: now, promise: Promise.resolve() };
+      diskSweeps.set(key, entry);
+      entry.promise = reapScopeFromDisk(s.base, now, maxAgeMs)
+        .catch((e) =>
+          warn(`[engine] reaper disk sweep failed scope=${s.base}: ${e instanceof Error ? e.message : String(e)}`),
+        )
+        .finally(() => {
+          if (diskSweeps.get(key) === entry) diskSweeps.delete(key);
         });
-        warn(`[finalize] path=reaper orphan parent ${rec.runId} (no live state)`);
-      }
+      passes.push(entry.promise);
     }
+    return Promise.all(passes).then(() => undefined);
   }
 
   /** Aggregate child outcomes into a parent status (decision 4). */
@@ -583,12 +708,15 @@ export function createEngine(deps: EngineDeps): Engine {
     if (parent.finalized) return;
     parent.finalized = true;
     const cfg = deps.config();
-    storeFinishParentRun(parent.scopeBase, parent.parentRunId, {
-      status: aggregateStatus(parent.statuses),
-      findings: parent.findings,
-      ...(parent.warning ? { warning: parent.warning } : {}),
-      retention: cfg.retention,
-    });
+    persisted(
+      parent.parentRunId,
+      storeFinishParentRun(parent.scopeBase, parent.parentRunId, {
+        status: aggregateStatus(parent.statuses),
+        findings: parent.findings,
+        ...(parent.warning ? { warning: parent.warning } : {}),
+        retention: cfg.retention,
+      }),
+    );
     parents.delete(parent.parentRunId);
     // A targeted `runWorkItem` parent holds no runner slot (it never called
     // `runner.begin`); releasing here would corrupt a concurrent batch fire's
@@ -605,16 +733,23 @@ export function createEngine(deps: EngineDeps): Engine {
   function finalizeChild(
     ctx: RunContext,
     fin: { status: RunStatus; result?: string; error?: string },
-  ): void {
-    if (ctx.finalized) return;
+  ): boolean {
+    if (ctx.finalized) return false;
     ctx.finalized = true;
     const cfg = deps.config();
-    const rec = storeFinishRun(ctx.scopeBase, ctx.runId, {
-      status: fin.status,
-      ...(fin.result !== undefined ? { result: fin.result } : {}),
-      ...(fin.error ? { error: fin.error } : {}),
-      retention: cfg.retention,
-    });
+    // Decide synchronously, persist write-behind: the exactly-once decision is
+    // taken on in-memory state; `findings` comes from the same helper the store
+    // uses. See change: fix-automation-run-store-eventloop-block (D2).
+    persisted(
+      ctx.runId,
+      storeFinishRun(ctx.scopeBase, ctx.runId, {
+        status: fin.status,
+        ...(fin.result !== undefined ? { result: fin.result } : {}),
+        ...(fin.error ? { error: fin.error } : {}),
+        retention: cfg.retention,
+        parentRunId: ctx.parentRunId,
+      }),
+    );
     removePending(ctx);
     // Release a work-source lease from the terminal status: `done` drops the
     // item (ack); error/stopped/death return it to the pool (nack). Stale/
@@ -628,7 +763,7 @@ export function createEngine(deps: EngineDeps): Engine {
         warn(`[engine] lease release failed for ${ctx.runId}: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
-    const findings = rec?.findings ?? 0;
+    const findings = findingsFor(fin.result, fin.status);
     const parent = parents.get(ctx.parentRunId);
     if (parent) {
       parent.remaining -= 1;
@@ -645,6 +780,7 @@ export function createEngine(deps: EngineDeps): Engine {
       // work-source-seam.
       runner.completeRun(ctx.key);
     }
+    return true;
   }
 
   /**
@@ -662,6 +798,7 @@ export function createEngine(deps: EngineDeps): Engine {
       // this attempt instead of issuing a second abort. Guard the await: a
       // rejected abort MUST NOT skip finalization, or the child's lease would
       // never be released. See change: automation-work-source-fanout.
+      ctx.stopStartedAt = deps.now?.() ?? Date.now();
       ctx.stopInFlight = abortWithOutcome(ctx.runId, {
         ...(ctx.sessionId ? { sessionId: ctx.sessionId } : {}),
         ...(ctx.spawnToken ? { spawnToken: ctx.spawnToken } : {}),
@@ -739,6 +876,9 @@ export function createEngine(deps: EngineDeps): Engine {
   // directly (reapStaleRuns) for tests. See change:
   // finalize-automation-run-on-session-death.
   const REAP_INTERVAL_MS = 60_000;
+  // A hung host abort must not hold a slot forever: the reaper leaves a run being
+  // stopped alone for this long, then finalizes it.
+  const STOP_GRACE_MS = 60_000;
   let reapTimer: ReturnType<typeof setInterval> | null = null;
 
   /** Spawn one child session for a resolved child spec. */
@@ -759,34 +899,20 @@ export function createEngine(deps: EngineDeps): Engine {
     // throw leaves no orphan `running` record behind (nothing to finalize).
     const dispatch = buildRunDispatch(childAutomation, resolveRegistry(), fireCtx);
     const promptText = dispatch.kind === "prompt" ? dispatch.text : "";
-    const childRec = storeStartChildRun(parent.scopeBase, parent.parentRunId, parent.name, {
-      actionLabel,
-    });
-
     if (dispatch.kind === "refused") {
-      const refusedCtx = {
-        key: parent.key,
-        runId: childRec.runId,
-        parentRunId: parent.parentRunId,
+      ctx = makeRunContext(parent, {
         actionLabel,
-        scopeBase: parent.scopeBase,
         automation: childAutomation,
         cwd: normalize(runCwd),
         promptText: "",
         ...(extra?.lease ? { lease: extra.lease } : {}),
         ...(extra?.idempotencyKey ? { idempotencyKey: extra.idempotencyKey } : {}),
-        delivered: false,
-      } as RunContext;
-      ctx = refusedCtx;
+      });
       throw new Error(dispatch.reason);
     }
 
-    ctx = {
-      key: parent.key,
-      runId: childRec.runId,
-      parentRunId: parent.parentRunId,
+    ctx = makeRunContext(parent, {
       actionLabel,
-      scopeBase: parent.scopeBase,
       automation: childAutomation,
       cwd: normalize(runCwd),
       promptText,
@@ -802,8 +928,7 @@ export function createEngine(deps: EngineDeps): Engine {
           }
         : {}),
       ...(resolved.error ? { modelError: resolved.error } : {}),
-      delivered: false,
-    };
+    });
     // Non-optional alias so the async closures see a defined RunContext (the
     // outer `ctx` is `| undefined` only for the synchronous-setup catch below).
     const c: RunContext = ctx;
@@ -831,7 +956,7 @@ export function createEngine(deps: EngineDeps): Engine {
           kind: "automation",
           automationRun: {
             name: parent.name,
-            runId: childRec.runId,
+            runId: c.runId,
             visibility: vis,
             // Scope the run belongs to — orphan Stop requires it to match the
             // request. See change: polish-automation-board (design D2).
@@ -894,7 +1019,7 @@ export function createEngine(deps: EngineDeps): Engine {
         finalizeChild(c, { status: "error", error: e instanceof Error ? e.message : String(e) });
       });
 
-    log(`[engine] started child run ${childRec.runId} (${c.key}) model=${resolved.model || "(default)"}`);
+    log(`[engine] started child run ${c.runId} (${c.key}) model=${resolved.model || "(default)"}`);
     } catch (e) {
       // Synchronous setup failure (child-record write, dispatch build) AFTER the
       // item was leased. Release the lease + settle this child so the fire never
@@ -950,7 +1075,7 @@ export function createEngine(deps: EngineDeps): Engine {
 
     const settleParent = (status: RunStatus): void => {
       const rec = storeStartParentRun(scopeBase, automation.name, {});
-      storeFinishParentRun(scopeBase, rec.runId, { status, findings: 0, retention: cfg.retention });
+      persisted(rec.runId, storeFinishParentRun(scopeBase, rec.runId, { status, findings: 0, retention: cfg.retention }));
     };
 
     const source = workSources.get(sourceId);
@@ -1210,12 +1335,17 @@ export function createEngine(deps: EngineDeps): Engine {
     start(): void {
       this.refresh();
       if (!reapTimer) {
-        reapTimer = setInterval(() => reapStaleRuns(), REAP_INTERVAL_MS);
+        reapTimer = setInterval(() => {
+          void sweep({ scheduled: true }).catch((e) =>
+            warn(`[engine] reaper sweep failed: ${e instanceof Error ? e.message : String(e)}`),
+          );
+        }, REAP_INTERVAL_MS);
         if (typeof reapTimer.unref === "function") reapTimer.unref();
       }
     },
 
-    reapStaleRuns,
+    reapStaleRuns: () => sweep({ scheduled: false }),
+    flushPersistence: () => drainRunStore(),
 
     refresh(): void {
       const scopes = deps.listScopes();
@@ -1253,7 +1383,7 @@ export function createEngine(deps: EngineDeps): Engine {
       ctx.sessionId = sessionId;
       ctx.delivered = true;
       // Persist the child's sessionId on disk for the monitor link (decision 4c).
-      storeSetSessionId(ctx.scopeBase, ctx.runId, sessionId);
+      persisted(ctx.runId, storeSetSessionId(ctx.scopeBase, ctx.runId, sessionId, ctx.parentRunId));
       log(`[engine] delivering action to run ${ctx.runId} (session ${sessionId})`);
     },
 
@@ -1263,7 +1393,7 @@ export function createEngine(deps: EngineDeps): Engine {
       ctx.sessionId = sessionId;
       ctx.delivered = true;
       // Persist the child's sessionId on disk for the monitor link (decision 4c).
-      storeSetSessionId(ctx.scopeBase, ctx.runId, sessionId);
+      persisted(ctx.runId, storeSetSessionId(ctx.scopeBase, ctx.runId, sessionId, ctx.parentRunId));
       log(`[engine] delivering action to run ${ctx.runId} (session ${sessionId})`);
     },
 
@@ -1353,6 +1483,7 @@ export function createEngine(deps: EngineDeps): Engine {
     },
 
     dispose(): void {
+      disposed = true;
       scheduler.disposeAll();
       if (reapTimer) {
         clearInterval(reapTimer);

@@ -15,6 +15,34 @@ export interface SnapshotStats {
   queued: number;
   urgentAborts: number;
   rateLimited: number;
+  /**
+   * Templates-hooks counters, present only once non-zero (a core-only team's `stats` keeps its seven keys):
+   * template starts, hook outcomes and plan transitions. See change: add-agent-teams-templates-hooks.
+   */
+  templateStarts?: number;
+  hook_runs?: number;
+  hook_blocks?: number;
+  hook_errors?: number;
+  hook_timeouts?: number;
+  hook_overflow?: number;
+  hook_busy?: number;
+  plansSubmitted?: number;
+  plansApproved?: number;
+  plansRejected?: number;
+  plansCancelled?: number;
+  /**
+   * In-process mode counters (add-agent-teams-in-process), present only once non-zero: spawn / steer / nudge commands, urgent sends degraded to a
+   * steer, rejected proxied identities, unknown upstream events, command timeouts, refused emits, queue overflows.
+   */
+  inproc_spawns?: number;
+  inproc_steers?: number;
+  inproc_nudges?: number;
+  inproc_degraded_urgent?: number;
+  inproc_forbidden?: number;
+  inproc_unknown_event?: number;
+  inproc_delivery_timeout?: number;
+  inproc_emit_refused?: number;
+  inproc_queue_overflow?: number;
 }
 
 export interface TeamSummary {
@@ -22,6 +50,8 @@ export interface TeamSummary {
   name: string;
   status: TeamStatus;
   leadConnected: boolean;
+  /** The lead's session id (viewers that may see the team only); frames are scoped to it. */
+  leadSessionId?: string;
   members: number;
   tasks: number;
   rev: number;
@@ -51,6 +81,10 @@ export interface SnapshotMember {
   degraded?: string;
   hold?: string;
   committer?: Committer;
+  /** In-process members only: the subagent view id (no `sessionId`). */
+  childAgentId?: string;
+  /** In-process members only: 1-based slot-queue position while waiting for a subagents slot. */
+  queuePosition?: number;
 }
 
 export interface SnapshotTask {
@@ -91,8 +125,13 @@ export interface TeamSnapshot {
   status: TeamStatus;
   closeReason?: CloseReason;
   mode: string;
+  /** In-process teams only: the team's teammate cap and the subagents `maxConcurrent` the lead reported (the Team view states the bound when the first exceeds the second). */
+  maxTeammates?: number;
+  maxConcurrent?: number;
   committer: Committer;
   leadConnected: boolean;
+  /** The lead's session id (viewers that may see the team only); frames are scoped to it. */
+  leadSessionId?: string;
   leadCwd: string;
   rev: number;
   createdAt: number;

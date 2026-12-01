@@ -19,6 +19,8 @@
  * See change: isolate-real-process-tests.
  */
 export const REAL_PROCESS_TESTS: readonly string[] = [
+  // wrapper — spawns a real process tree to prove the boot parent-liveness probe never re-spawns. See change: fix-automation-run-store-eventloop-block.
+  "src/__tests__/boot-parent-liveness-no-spawn.test.ts",
   // full-server — spawns the installed `pi --mode rpc` and observes whether a project extension loaded
   // under each `defaultProjectTrust`. See change: harden-agent-tool-guards.
   "src/__tests__/pi-headless-trust-outcome.test.ts",
@@ -42,6 +44,9 @@ export const REAL_PROCESS_TESTS: readonly string[] = [
   "src/__tests__/cli-version.test.ts",
   // full-server — real `pi` subprocess + bridge extension + live /ws gateway.
   "src/__tests__/faux-session.integration.test.ts",
+  // full-server — real `pi --mode rpc` + faux + sim extension; asserts JSONL order and offered tools.
+  // See change: add-self-improvement-memory (test-plan F10–F12).
+  "src/__tests__/sim-session.integration.test.ts",
   // full-server — spawns a server child on process.execPath, observes the socket bind.
   "src/__tests__/gateway-socket-bind.test.ts",
   // full-server — real child as pi's pid so shutdown awaits its exit while the bridge unregister races in.

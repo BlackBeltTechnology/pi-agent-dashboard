@@ -20,15 +20,17 @@
  */
 
 import { Dialog } from "@blackbelt-technology/pi-dashboard-client-utils/Dialog";
+import { catalogEntry } from "@blackbelt-technology/pi-dashboard-shared/provider-env-catalog.js";
 import type { OAuthFlowStatus, ProviderAuthStatus } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import { mdiArrowRight, mdiLoading } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type React from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { testProvider } from "../../lib/api/providers-api.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { SearchableSelectDialog, type SelectOption } from "../primitives/SearchableSelectDialog.js";
 import { OAuthFlowView } from "./OAuthFlowView.js";
+import { type ApiKeySaveBody, type ApiKeySaveFailure, type EnvDraft, KeyCheckFailedNotice, ProviderEnvFields } from "./ProviderEnvFields.js";
 import { derivePillView, ProviderHealthPill } from "./ProviderHealthPill.js";
 
 /** API types a custom endpoint can speak (moved from the deleted LlmProviderCard). */
@@ -138,8 +140,8 @@ interface Props {
   onSendInput: (flowId: string, value: string) => Promise<void>;
   /** Cancels a live flow: DELETE server-side, stop the poll, back to the picker. */
   onCancelFlow: (id: string, flowId: string) => void;
-  /** Returns the inline error message, or null on success. */
-  onSaveApiKey: (id: string, key: string) => Promise<string | null>;
+  /** Returns the inline failure, or null on success. */
+  onSaveApiKey: (id: string, body: ApiKeySaveBody) => Promise<ApiKeySaveFailure | null>;
   onSaveCustomEndpoint: (input: CustomEndpointInput) => Promise<string | null>;
 }
 
@@ -257,7 +259,7 @@ function ProviderPane({ provider, flows, onClose, onBack, onStartFlow, onSendInp
   onStartFlow: (id: string, enterpriseDomain?: string) => void;
   onSendInput: (flowId: string, value: string) => Promise<void>;
   onCancelFlow: (id: string, flowId: string) => void;
-  onSaveApiKey: (id: string, key: string) => Promise<string | null>;
+  onSaveApiKey: (id: string, body: ApiKeySaveBody) => Promise<ApiKeySaveFailure | null>;
 }) {
   if (provider.flowType === "api_key") {
     return <ApiKeyPane provider={provider} onClose={onClose} onBack={onBack} onSave={onSaveApiKey} />;
@@ -281,54 +283,58 @@ function ApiKeyPane({ provider, onClose, onBack, onSave }: {
   provider: ProviderAuthStatus;
   onClose: () => void;
   onBack: () => void;
-  onSave: (id: string, key: string) => Promise<string | null>;
+  onSave: (id: string, body: ApiKeySaveBody) => Promise<ApiKeySaveFailure | null>;
 }) {
-  const [keyValue, setKeyValue] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [draft, setDraft] = useState<EnvDraft | null>(null);
+  const [failure, setFailure] = useState<ApiKeySaveFailure | null>(null);
   const [keyRequired, setKeyRequired] = useState(false);
   const [busy, setBusy] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  const catalogued = catalogEntry(provider.id) !== undefined;
 
   const submit = async () => {
-    if (!keyValue.trim()) {
+    if (!draft) return;
+    if (draft.keyMissing && !catalogued) {
       // Validate before writing: an empty key must not reach the API.
       setKeyRequired(true);
       return;
     }
+    if (!draft.ready || !draft.body) return;
     setKeyRequired(false);
     setBusy(true);
-    setError(null);
-    const failure = await onSave(provider.id, keyValue.trim());
+    setFailure(null);
+    const result = await onSave(provider.id, draft.body);
+    if (!mounted.current) return;
     setBusy(false);
-    if (failure) setError(failure);
+    if (result) setFailure(result);
   };
+
+  const refusal = failure?.code?.startsWith("provider_auth.env_") && failure.name !== undefined ? { code: failure.code, name: failure.name } : null;
 
   return (
     <PaneShell title={i18nT("providers.addKeyPaneTitle", { name: provider.name }, `Add ${provider.name}`)} onBack={onBack} onClose={onClose}
       footer={
-        <button type="button" data-testid="dialog-submit" onClick={() => void submit()} disabled={busy}
+        <button type="button" data-testid="dialog-submit" onClick={() => void submit()} disabled={busy || !draft?.ready}
           className="px-3 py-1.5 text-xs rounded bg-blue-600 hover:bg-blue-500 text-white font-medium disabled:opacity-50">
           {i18nT("providers.addProviderAction", undefined, "Add provider")}
         </button>
       }
     >
-      <label htmlFor="provider-api-key-input" className="block text-xs text-[var(--text-secondary)] mb-1">
-        {i18nT("gateway.apiKey", undefined, "API Key")}
-      </label>
-      <input
-        id="provider-api-key-input"
-        type="password"
-        value={keyValue}
-        onChange={(e) => { setKeyValue(e.target.value); setKeyRequired(false); }}
-        placeholder="sk-…"
-        autoComplete="off"
-        className="w-full px-2 py-1.5 text-xs rounded bg-[var(--bg-secondary)] border border-[var(--border-secondary)] text-[var(--text-primary)] placeholder-[var(--text-muted)] font-mono"
+      <ProviderEnvFields
+        providerId={provider.id}
+        refusal={refusal}
+        onChange={(d) => { setDraft(d); setKeyRequired(false); setFailure(null); }}
       />
       {keyRequired && (
         <div className="mt-1 text-xs text-red-400" data-testid="dialog-validation">
           {i18nT("providers.keyRequired", undefined, "An API key is required.")}
         </div>
       )}
-      {provider.envVar && (
+      {!catalogued && provider.envVar && (
         <div className="mt-2 text-[11px] text-[var(--text-muted)]">
           {i18nT(
             "providers.envVarHint",
@@ -337,9 +343,11 @@ function ApiKeyPane({ provider, onClose, onBack, onSave }: {
           )}
         </div>
       )}
-      {error && (
-        <div className="mt-2 text-xs text-red-400" data-testid="dialog-error">{error}</div>
-      )}
+      {failure?.keyCheck ? (
+        <div className="mt-2"><KeyCheckFailedNotice message={failure.message} /></div>
+      ) : failure && !refusal ? (
+        <div className="mt-2 text-xs text-red-400" data-testid="dialog-error">{failure.message}</div>
+      ) : null}
     </PaneShell>
   );
 }

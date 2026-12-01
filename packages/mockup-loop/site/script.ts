@@ -1,15 +1,16 @@
 // GENERIC script runner (framework-free): drives a frame's `script` on the REAL
 // rendered DOM of one pane document with Testing Library user-event, behind a
 // visible pointer + caption overlay. Bounded waits; `unless` skips a step whose
-// goal already holds, `expect` must hold after the act.
-// See change: add-mock-site-exact-env (design D4, D5).
+// goal already holds, `expect` must hold after the act. `spot` dims the pane around
+// its target and labels it ("You are here") until the pane remounts.
+// See change: add-mock-site-exact-env (design D4, D5), add-mock-locate-frame (D3).
 
 export interface ScriptStep {
   /** Caption shown while the step runs. */
   say: string;
   /** Test id (tried first) or CSS selector. Required except for a plain `wait` with `expect`. */
   target?: string;
-  act: "click" | "type" | "clear" | "hover" | "press" | "wait";
+  act: "click" | "type" | "clear" | "hover" | "press" | "wait" | "spot";
   /** Text for `type`. */
   text?: string;
   /** Key for `press`, e.g. "Enter" or "{Control>}a{/Control}". */
@@ -41,14 +42,53 @@ function findTarget(doc: Document, target: string): Element | null {
 const holds = (doc: Document, c: string | ((d: Document) => boolean)) => (typeof c === "string" ? !!findTarget(doc, c) : !!c(doc));
 const describe = (c: string | ((d: Document) => boolean)) => (typeof c === "string" ? `\`${c}\`` : "check");
 
-async function waitFor<T>(fn: () => T | null | false, timeout: number): Promise<T | null> {
+async function waitFor<T>(fn: () => T | null | false, timeout: number, signal?: AbortSignal): Promise<T | null> {
   const end = Date.now() + timeout;
   for (;;) {
     const v = fn();
     if (v) return v;
-    if (Date.now() >= end) return null;
+    if (Date.now() >= end || signal?.aborted) return null;
     await sleep(POLL_MS);
   }
+}
+
+/** Remove the spotlight of a `spot` step (and its listeners) from `doc`. */
+function clearSpot(doc: Document): void {
+  for (const el of Array.from(doc.querySelectorAll<HTMLElement & { mkOff?: () => void }>(".mk-spot"))) { el.mkOff?.(); el.remove(); }
+}
+
+/** Spotlight over `target`: dims the rest of the pane, rings the target, labels it. Never interactive; follows the target. */
+function showSpot(doc: Document, target: Element, say: string): void {
+  clearSpot(doc);
+  const win = doc.defaultView!;
+  const spot = doc.createElement("div") as HTMLDivElement & { mkOff?: () => void };
+  spot.className = "mk-spot";
+  spot.style.pointerEvents = "none";
+  spot.setAttribute("aria-hidden", "true");
+  const label = doc.createElement("span");
+  label.className = "mk-spot-label";
+  label.textContent = `You are here: ${say}`;
+  spot.append(label);
+  spot.style.borderRadius = win.getComputedStyle(target).borderRadius || "0";
+  const place = () => {
+    const b = target.getBoundingClientRect();
+    Object.assign(spot.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` });
+    // label above; else below; else (target fills the pane) inside its top edge
+    const above = b.top >= 32, below = b.bottom + 32 <= win.innerHeight;
+    spot.classList.toggle("mk-spot-below", !above && below);
+    spot.classList.toggle("mk-spot-inside", !above && !below);
+    // keep the label inside the pane: shift it left of the target's edge when it would overflow
+    label.style.left = `${Math.max(8 - b.left, Math.min(0, win.innerWidth - 8 - b.left - label.offsetWidth))}px`;
+  };
+  place();
+  // Scroll, resize and transforms (a panel sliding in, a late reflow) all move the target: follow it
+  // per frame for the spotlight's life (it lives until the loop restarts or the pane remounts).
+  let raf = win.requestAnimationFrame(function follow() {
+    place();
+    raf = win.requestAnimationFrame(follow);
+  });
+  spot.mkOff = () => win.cancelAnimationFrame(raf);
+  doc.body.append(spot);
 }
 
 export interface Overlay { readonly x: number; readonly y: number; move(x: number, y: number, instant: boolean): Promise<void>; press(on: boolean): void; caption(text: string): void; error(text: string): void; clear(): void }
@@ -79,28 +119,31 @@ export function createOverlay(doc: Document): Overlay {
     press(on) { cursor.classList.toggle("mk-down", on); },
     caption(text) { cap.textContent = text; cap.classList.toggle("on", !!text); },
     error(text) { cap.textContent = text; cap.classList.add("on", "mk-cap-err"); },
-    clear() { cap.classList.remove("on", "mk-cap-err"); cursor.classList.remove("on", "mk-down"); },
+    clear() { cap.classList.remove("on", "mk-cap-err"); cursor.classList.remove("on", "mk-down"); clearSpot(doc); },
   };
 }
 
 export type RunResult = { ok: true } | { ok: false; error: string };
 
 /**
- * Run steps 1..`upTo` (all when absent) on `doc`. `fast` = no pointer travel or
- * typing delay (reduced-motion step panes, headless checks).
+ * Run steps `from`+1..`upTo` (default: all) on `doc`. `fast` = no pointer travel or
+ * typing delay (reduced-motion step panes, headless checks, replay, pre-measure).
+ * `paused(k)` runs before step k+1 with the completed-step count k (an `unless`-skipped
+ * step counts). `signal` ends the run at the next wait (bounded pre-measure).
  */
 export async function runSteps(
   doc: Document,
   steps: ScriptStep[],
-  o: { upTo?: number; fast?: boolean; overlay?: Overlay | null; paused?: () => Promise<void> } = {},
+  o: { from?: number; upTo?: number; fast?: boolean; overlay?: Overlay | null; paused?: (k: number) => Promise<void>; signal?: AbortSignal } = {},
 ): Promise<RunResult> {
   const { default: userEvent } = await import("@testing-library/user-event");
   // No internal delay: each user-event call completes in microtasks, so another pane on
   // the same page cannot steal focus mid-action. Pacing is explicit sleeps between actions.
   const user = userEvent.setup({ document: doc, delay: null, pointerEventsCheck: 0 });
   const last = Math.min(o.upTo ?? steps.length, steps.length);
-  for (let i = 0; i < last; i++) {
-    await o.paused?.();
+  for (let i = o.from ?? 0; i < last; i++) {
+    await o.paused?.(i);
+    if (o.signal?.aborted) return { ok: false, error: "aborted" };
     const started = Date.now();
     const s = steps[i];
     const tag = `Step ${i + 1}/${steps.length} "${s.say}"`;
@@ -109,7 +152,8 @@ export async function runSteps(
     if (s.unless !== undefined && holds(doc, s.unless)) continue;
     let el: Element | null = null;
     if (s.target) {
-      el = await waitFor(() => findTarget(doc, s.target!), timeout);
+      el = await waitFor(() => findTarget(doc, s.target!), timeout, o.signal);
+      if (o.signal?.aborted) return { ok: false, error: "aborted" };
       if (!el) return { ok: false, error: `${tag} failed: no element matches \`${s.target}\` within ${timeout} ms` };
     } else if (s.act !== "wait" && s.act !== "press") {
       return { ok: false, error: `${tag} failed: act "${s.act}" needs a target` };
@@ -147,8 +191,9 @@ export async function runSteps(
         await user.keyboard(s.key?.startsWith("{") ? s.key : `{${s.key ?? "Enter"}}`);
         break;
       case "wait": break;
+      case "spot": showSpot(doc, el!, s.say); break;
     }
-    if (s.expect !== undefined && !(await waitFor(() => holds(doc, s.expect!), timeout)))
+    if (s.expect !== undefined && !(await waitFor(() => holds(doc, s.expect!), timeout, o.signal)))
       return { ok: false, error: `${tag} failed: expect ${describe(s.expect)} did not hold within ${timeout} ms` };
     if (!o.fast) await sleep(MIN_STEP_MS - (Date.now() - started));
   }

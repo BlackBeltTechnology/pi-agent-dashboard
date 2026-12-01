@@ -3,11 +3,13 @@
  * See change: fix-home-folder-scope-double-arm.
  */
 import fs from "node:fs";
+import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import Fastify from "fastify";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import Fastify, { type FastifyInstance } from "fastify";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mountAutomationRoutes } from "../server/routes.js";
+import { drainRunStore, startRun } from "../server/run-store.js";
 
 const YAML = () => `on: { kind: schedule, cron: "* * * * *" }
 action: { kind: prompt, prompt: ./prompt.md }
@@ -32,7 +34,9 @@ beforeEach(() => {
   writeAuto(H, "nightly");
   writeAuto(R, "build");
 });
-afterEach(() => {
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await drainRunStore();
   process.env.HOME = realHome;
   fs.rmSync(H, { recursive: true, force: true });
   fs.rmSync(R, { recursive: true, force: true });
@@ -63,5 +67,60 @@ describe("GET /list with cwd = $HOME", () => {
     const a = await list(R);
     expect(a.filter((x) => x.name === "build" && x.scope === "folder")).toHaveLength(1);
     expect(a.filter((x) => x.name === "nightly" && x.scope === "global")).toHaveLength(1);
+  });
+});
+
+// ── GET /runs on a slow scope: coalescing + no stall of other requests ───────
+// See change: fix-automation-run-store-eventloop-block (test-plan E9, X10; design D8).
+describe("GET /runs on a slow scope", () => {
+  const runsRoot = () => path.join(R, ".pi", "automation", "runs");
+  const delayed = (ms: number) => (real: (...a: unknown[]) => unknown) => async (...args: unknown[]) => {
+    await new Promise((r) => setTimeout(r, ms));
+    return real(...args);
+  };
+  const seed = async () => {
+    startRun(R, "a", { runId: "ra", at: new Date(1_000) });
+    startRun(R, "b", { runId: "rb", at: new Date(2_000) });
+    await drainRunStore();
+  };
+  const runs = (app: FastifyInstance, name: string) =>
+    app.inject({ method: "GET", url: `/api/plugins/automation/runs?${new URLSearchParams({ cwd: R, scope: "folder", name })}` });
+
+  it("E9: identical concurrent listings share one read; a different name reads separately", async () => {
+    await seed();
+    const realReaddir = fsp.readdir.bind(fsp) as unknown as (...a: unknown[]) => unknown;
+    const spy = vi.spyOn(fsp, "readdir").mockImplementation(delayed(300)(realReaddir) as unknown as typeof fsp.readdir);
+    const app = Fastify();
+    mountAutomationRoutes(app, { knownCwds: () => [R] });
+    await app.ready();
+    const [a1, a2, b1] = await Promise.all([runs(app, "a"), runs(app, "a"), runs(app, "b")]);
+    await app.close();
+    expect(spy.mock.calls.filter(([p]) => String(p) === runsRoot())).toHaveLength(2);
+    expect(a1.json()).toEqual(a2.json());
+    expect(a1.json().runs.map((r: { runId: string }) => r.runId)).toEqual(["ra"]);
+    expect(b1.json().runs.map((r: { runId: string }) => r.runId)).toEqual(["rb"]);
+  });
+
+  it("X10: a slow listing does not stall other requests; the JSON equals the undelayed response", async () => {
+    await seed();
+    const app = Fastify();
+    app.get("/ping", async () => ({ pong: true }));
+    mountAutomationRoutes(app, { knownCwds: () => [R] });
+    await app.ready();
+    const baseline = (await runs(app, "a")).json();
+    const realReaddir = fsp.readdir.bind(fsp) as unknown as (...a: unknown[]) => unknown;
+    const realRead = fsp.readFile.bind(fsp) as unknown as (...a: unknown[]) => unknown;
+    vi.spyOn(fsp, "readdir").mockImplementation(delayed(300)(realReaddir) as unknown as typeof fsp.readdir);
+    vi.spyOn(fsp, "readFile").mockImplementation(delayed(300)(realRead) as unknown as typeof fsp.readFile);
+    let settled = false;
+    const pending = runs(app, "a").then((r) => { settled = true; return r; });
+    const t0 = performance.now();
+    const ping = await app.inject({ method: "GET", url: "/ping" });
+    const elapsed = performance.now() - t0;
+    expect(ping.statusCode).toBe(200);
+    expect(elapsed).toBeLessThan(50);
+    expect(settled).toBe(false); // /runs is still waiting on the slow fs
+    expect((await pending).json()).toEqual(baseline);
+    await app.close();
   });
 });

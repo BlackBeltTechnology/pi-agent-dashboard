@@ -15,6 +15,7 @@ import type {
   PluginSpawnResult,
   ServerPluginContext,
 } from "@blackbelt-technology/dashboard-plugin-runtime/server";
+import { ownerFromKey } from "../shared/owner-key.js";
 import {
   AGENT_TEAMS_EVENT_MAIL,
   AGENT_TEAMS_EVENT_TEAM_CLOSED,
@@ -27,6 +28,8 @@ import type { Mail, Team } from "../shared/types.js";
 export interface ResolvedSpawnSpec {
   cwd: string;
   model?: string;
+  /** Canonical thinking level for the host spawn (`PluginSpawnOptions.thinkingLevel`); absent = host default. */
+  thinkingLevel?: string;
   /** Tool allowlist; absent = unrestricted. The server appends the team tool names before spawn. */
   tools?: string[];
   /** Resolved SKILL paths; absent = unrestricted, `[]` = none. */
@@ -53,6 +56,19 @@ interface SpawnRequest {
 
 type SpawnOutcome = { ok: true; spawnToken: string } | { ok: false; message: string };
 
+/**
+ * Options of a server-started lead. `spawnToken` lets the caller PERSIST the token
+ * (`Team.leadSpawnToken`) before the host call so the spawn can be aborted by token.
+ * There is deliberately no `initialPrompt` (design D10: the host queues it per cwd, not per identity).
+ */
+export interface LeadSpawnOptions {
+  model?: string;
+  principalOwner?: string;
+  cwd?: string;
+  spawnToken?: string;
+}
+export type { SpawnOutcome };
+
 /** Which member a driver call is about. `sessionId` is unset until the host resolves the session. */
 export interface DriverMemberRef {
   teamId: string;
@@ -63,11 +79,19 @@ export interface DriverMemberRef {
 interface AbortOutcome {
   ok: boolean;
   reason?: string;
+  /** Success with nothing to interrupt (in-process: an idle / spawning member): `abortMember` answers `details.noop` and tells nobody. */
+  noop?: "not_busy";
+  /** Extra guidance for the caller of a no-op (e.g. to use Stop for a slot-queued member). */
+  hint?: string;
 }
 
 export interface MemberDriver {
   /** Mode this driver serves (`session`). */
   readonly mode: string;
+  /** `false` ⇒ `TeammateSpawn {resume:true}` is refused (`resume_unsupported_in_process`); absent/`true` ⇒ resume allowed. */
+  readonly supportsResume?: boolean;
+  /** `true` ⇒ the driver owns the spawn deadline (queue wait, first `started`): the core spawn flow arms no `spawnTimeoutMs` timer for it. */
+  readonly ownsSpawnClock?: boolean;
   spawn(req: SpawnRequest): Promise<SpawnOutcome>;
   /** Hand mails to the member; false when it could not be handed over (stays queued). */
   deliver(ref: DriverMemberRef, mails: readonly Mail[], opts: { wake: boolean }): boolean;
@@ -75,9 +99,13 @@ export interface MemberDriver {
   shutdown(ref: DriverMemberRef): Promise<boolean>;
   isConnected(ref: DriverMemberRef): boolean;
   /** Lead-role spawn for a server-started team (`pluginRef {"agent-teams": {teamId, role:"lead"}}`). */
-  spawnLead?(team: Team, opts: { model?: string; principalOwner?: string; cwd?: string }): Promise<SpawnOutcome>;
+  spawnLead?(team: Team, opts: LeadSpawnOptions): Promise<SpawnOutcome>;
   /** Tell a lead session its team closed so its bridge drops the lead-only tools. */
   notifyTeamClosed?(sessionId: string, payload: { teamId: string; closeReason?: string }): boolean;
+  /** An urgent interrupt was unavailable and the mail goes out as a steer: count it and return the text warning for the tool result. */
+  urgentDegraded?(ref: DriverMemberRef): string | undefined;
+  /** Extra sentence for the `TeammateSpawn` result (in-process: the parallelism bound), given the team's effective teammate cap. */
+  spawnNote?(team: Team, effectiveMax: number): string | undefined;
 }
 
 /** The host members the session driver drives (a `ServerPluginContext` subset). */
@@ -93,9 +121,11 @@ export const SESSION_MODE = "session";
 
 function pluginRefFor(req: { teamId: string; member?: string; role: string; principalOwner?: string }): Record<string, unknown> {
   const { principalOwner, ...ref } = req;
+  // `principalOwner` arrives as the stored owner key; the host wants the `{iss, sub}` object (a non-key string is dropped).
+  const owner = principalOwner ? ownerFromKey(principalOwner) : undefined;
   return {
     [AGENT_TEAMS_PLUGIN_ID]: ref,
-    ...(principalOwner ? { principalOwner } : {}),
+    ...(owner ? { principalOwner: owner } : {}),
   };
 }
 
@@ -112,6 +142,7 @@ export function createSessionDriver(host: DriverHost, newToken: () => string = (
       const opts: PluginSpawnOptions = {
         cwd: spec.cwd,
         ...(spec.model ? { model: spec.model } : {}),
+        ...(spec.thinkingLevel ? { thinkingLevel: spec.thinkingLevel } : {}),
         name: `${req.teamName}/${req.member}`,
         pluginRef: pluginRefFor({
           teamId: req.teamId,
@@ -175,7 +206,7 @@ export function createSessionDriver(host: DriverHost, newToken: () => string = (
     },
 
     async spawnLead(team, opts) {
-      const token = newToken();
+      const token = opts.spawnToken ?? newToken();
       const options: PluginSpawnOptions = {
         cwd: opts.cwd ?? team.leadCwd,
         ...(opts.model ? { model: opts.model } : {}),

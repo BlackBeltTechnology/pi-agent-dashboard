@@ -2,7 +2,9 @@
 // Reference grammar for the live-component mock site. Pure: shared by the node
 // plugin, the `mock-decide` CLI, and the browser shell (no node imports).
 //   <id> | <id>/<frame> | <id>/<frame>/<side> | <id>/<frame>/<side>/<ring|step-<k>>
-// See change: add-live-component-mock-site (design D7), add-mock-site-exact-env (D5).
+// <frame> = 1-based number, `locate` or `locate-phone` (Locate side: proposed only).
+// See change: add-live-component-mock-site (design D7), add-mock-site-exact-env (D5),
+// add-mock-locate-frame (D2).
 
 /** Mock id = directory name: `<yyyy-mm-dd>-<slug>`. */
 export const MOCK_ID_RE = /^\d{4}-\d{2}-\d{2}-[a-z0-9-]+$/;
@@ -10,12 +12,14 @@ export const MOCK_ID_RE = /^\d{4}-\d{2}-\d{2}-[a-z0-9-]+$/;
 export const RING_RE = /^[A-Za-z0-9-]+$/;
 /** Step segment: `step-<k>`, k 1-based. Reserved: a ring `n` never starts with `step-`. */
 const STEP_RE = /^step-[1-9]\d*$/;
+/** Locate frame segments (not counted as frames). */
+const LOCATE_FRAMES = ["locate", "locate-phone"];
 
 /** A valid ring `n`: ref-safe and not in the reserved `step-` space. @param {unknown} n */
 export const isRingN = (n) => RING_RE.test(String(n)) && !String(n).startsWith("step-");
 
 /**
- * @typedef {{ id: string, frame?: number, side?: "current"|"proposed", ring?: string, step?: number }} Ref
+ * @typedef {{ id: string, frame?: number | "locate" | "locate-phone", side?: "current"|"proposed", ring?: string, step?: number }} Ref
  */
 
 /**
@@ -39,10 +43,12 @@ export function parseRef(input) {
   /** @type {Ref} */
   const out = { id };
   if (frame === undefined) return out;
-  if (!/^[1-9]\d*$/.test(frame)) throw new Error(`bad ref: frame "${frame}" must be 1-based`);
-  out.frame = Number(frame);
+  const locate = LOCATE_FRAMES.includes(frame);
+  if (!locate && !/^[1-9]\d*$/.test(frame)) throw new Error(`bad ref: frame "${frame}" must be 1-based`);
+  out.frame = locate ? /** @type {"locate"|"locate-phone"} */ (frame) : Number(frame);
   if (side === undefined) return out;
   if (side !== "current" && side !== "proposed") throw new Error(`bad ref: side "${side}" must be current|proposed`);
+  if (locate && side === "current") throw new Error(`bad ref: Locate frame has no side "current"`);
   out.side = side;
   if (ring === undefined) return out;
   if (ring.startsWith("step-")) {
