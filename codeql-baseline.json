@@ -94,13 +94,6 @@
     {
       "ruleId": "actions/cache-poisoning/poisonable-step",
       "file": ".github/workflows/_smoke.yml",
-      "lineHash": "402ff5c245b3b21f:1",
-      "count": 1,
-      "reason": "accepted-risk: new/relocated _smoke.yml step in a reusable workflow. Read-only token, output attached to no release; the shipped build is a cold install. Same reasoning as the sibling _smoke.yml entries (design.md D5 of harden-ci-cache-poisoning). See change: fix-npm12-remote-tarball-install."
-    },
-    {
-      "ruleId": "actions/cache-poisoning/poisonable-step",
-      "file": ".github/workflows/_smoke.yml",
       "lineHash": "408f101050c0baa6:1",
       "count": 1,
       "reason": "accepted-risk: relocated pre-existing finding (merged install steps replace dismissed #226/#227/#409/#410/#412). Read-only token, output attached to no release; the shipped build is a cold install. design.md D5 (harden-ci-cache-poisoning). See change: raise-node-floor-to-26."
@@ -115,21 +108,21 @@
     {
       "ruleId": "actions/cache-poisoning/poisonable-step",
       "file": ".github/workflows/_smoke.yml",
-      "lineHash": "50f74dcc8b43af1b:1",
-      "count": 1,
-      "reason": "accepted-risk: new/relocated _smoke.yml step in a reusable workflow. Read-only token, output attached to no release; the shipped build is a cold install. Same reasoning as the sibling _smoke.yml entries (design.md D5 of harden-ci-cache-poisoning). See change: fix-npm12-remote-tarball-install."
-    },
-    {
-      "ruleId": "actions/cache-poisoning/poisonable-step",
-      "file": ".github/workflows/_smoke.yml",
-      "lineHash": "90cfb1d100e9e4b0:1",
-      "count": 1,
-      "reason": "accepted-risk: new/relocated _smoke.yml step in a reusable workflow. Read-only token, output attached to no release; the shipped build is a cold install. Same reasoning as the sibling _smoke.yml entries (design.md D5 of harden-ci-cache-poisoning). See change: fix-npm12-remote-tarball-install."
-    },
-    {
-      "ruleId": "actions/cache-poisoning/poisonable-step",
-      "file": ".github/workflows/_smoke.yml",
       "lineHash": "97017cc9c2bcccd1:1",
+      "count": 1,
+      "reason": "accepted-risk: new/relocated _smoke.yml step in a reusable workflow. Read-only token, output attached to no release; the shipped build is a cold install. Same reasoning as the sibling _smoke.yml entries (design.md D5 of harden-ci-cache-poisoning). See change: fix-npm12-remote-tarball-install."
+    },
+    {
+      "ruleId": "actions/cache-poisoning/poisonable-step",
+      "file": ".github/workflows/_smoke.yml",
+      "lineHash": "bce98406312ba378:1",
+      "count": 1,
+      "reason": "accepted-risk: new/relocated _smoke.yml step in a reusable workflow. Read-only token, output attached to no release; the shipped build is a cold install. Same reasoning as the sibling _smoke.yml entries (design.md D5 of harden-ci-cache-poisoning). See change: fix-npm12-remote-tarball-install."
+    },
+    {
+      "ruleId": "actions/cache-poisoning/poisonable-step",
+      "file": ".github/workflows/_smoke.yml",
+      "lineHash": "d1b7a4b225dcff56:1",
       "count": 1,
       "reason": "accepted-risk: new/relocated _smoke.yml step in a reusable workflow. Read-only token, output attached to no release; the shipped build is a cold install. Same reasoning as the sibling _smoke.yml entries (design.md D5 of harden-ci-cache-poisoning). See change: fix-npm12-remote-tarball-install."
     },
@@ -153,6 +146,13 @@
       "lineHash": "dfa56f1d40f4d89:1",
       "count": 1,
       "reason": "github-dismissed (#414, won't fix): Read-only token, output attached to no release; the shipped build is a cold install. design.md D5 (harden-ci-cache-poisoning)."
+    },
+    {
+      "ruleId": "actions/cache-poisoning/poisonable-step",
+      "file": ".github/workflows/_smoke.yml",
+      "lineHash": "e2d4c6a5f5f9198f:1",
+      "count": 1,
+      "reason": "accepted-risk: new/relocated _smoke.yml step in a reusable workflow. Read-only token, output attached to no release; the shipped build is a cold install. Same reasoning as the sibling _smoke.yml entries (design.md D5 of harden-ci-cache-poisoning). See change: fix-npm12-remote-tarball-install."
     },
     {
       "ruleId": "actions/cache-poisoning/poisonable-step",
@@ -307,13 +307,6 @@
       "lineHash": "ba853c4fee67143f:1",
       "count": 1,
       "reason": "github-dismissed (#61, won't fix): operator-authz: gate: isWithinBrowseRoots packages/server/src/routes/file-routes.ts:678; control POST /api/browse/mkdir: non-local parent confined to browse roots; name checked by validateMkdirName browse.ts:209"
-    },
-    {
-      "ruleId": "js/path-injection",
-      "file": "packages/server/src/browse.ts",
-      "lineHash": "daa4b34b3fc8d92a:1",
-      "count": 1,
-      "reason": "github-dismissed (#60, won't fix): operator-authz: gate: isWithinBrowseRoots packages/server/src/routes/file-routes.ts:621; observe GET /api/browse: non-local callers confined to browse roots (realpath, ~/.ssh ~/.pi refused); out-of-root parent row withheld (:633)"
     },
     {
       "ruleId": "js/path-injection",
