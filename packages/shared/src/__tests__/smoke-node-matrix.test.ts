@@ -145,6 +145,9 @@ describe("_smoke.yml installs the packed tarballs under npm 12 defaults", () => 
 
   it("runs the packed-install smoke without overriding allow-remote/allow-git", () => {
     expect(job).toContain("scripts/test-standalone-npm-install.sh");
+    expect(job).toContain("--closure-only");
+    expect(job).toContain("--resolve-optional");
+    expect(job).not.toContain("--legacy-peer-deps");
     expect(job).not.toMatch(/allow-remote\s*=\s*all|--allow-remote|--allow-git|npm_config_allow_(remote|git)/);
   });
 });

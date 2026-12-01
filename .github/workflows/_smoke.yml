@@ -120,13 +120,14 @@ jobs:
           test "$(npm config get allow-git)" = "none"
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build
-      # --legacy-peer-deps: npm 12 (unlike npm 11) ERESOLVEs when all 72 workspace
-      # tarballs are installed together (vite ^6 peer of dashboard-plugin-runtime vs
-      # the latest @vitejs/plugin-react's vite ^8 peer). That conflict is unrelated
-      # to remote dependencies and does not occur for the root's own dependency
-      # closure; the flag keeps this job about allow-remote/allow-git only.
-      - name: Run standalone install smoke (packed tarballs, npm 12 defaults)
-        run: bash scripts/test-standalone-npm-install.sh --port 18000 --install-arg --legacy-peer-deps
+      # Installs the root package's dependency closure (what `npm i -g` pulls) and
+      # boots it, then installs each separately published tarball on its own on top
+      # of the closure. Never all workspace tarballs at once: npm 12 ERESOLVEs on that
+      # (vite ^6 peer of dashboard-plugin-runtime vs frontend-mockup-loop's optional
+      # plugin-react), which no user install produces. No peer-dependency or
+      # remote-dependency overrides are passed.
+      - name: Run standalone install smoke (npm 12 defaults, closure + each optional package)
+        run: bash scripts/test-standalone-npm-install.sh --port 18000 --closure-only --resolve-optional
 
   # Windows counterpart of standalone-install-smoke-linux. Locks down the
   # three Windows-only spawn bugs fixed in 0f2d08aa that escaped CI to a
