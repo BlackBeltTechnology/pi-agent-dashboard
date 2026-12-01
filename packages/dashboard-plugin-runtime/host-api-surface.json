@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "publicExports": [
     "AutomationActionEditorSlot",
     "ComposerContextGroup",
@@ -170,7 +170,7 @@
     "ui:markdown-content": "component<{ content: string }>",
     "ui:model-selector": "component<{ allowRoles?: false | true | undefined; current?: string | undefined; models?: ModelInfo[] | undefined; onSelect: (modelLabel: string) => void; placeholder?: string | undefined }>",
     "ui:oauth-flow": "component<{ flow: { error?: string | undefined; phase: \"error\" | \"starting\" | \"waiting\"; status?: OAuthFlowStatus | undefined }; onCancel: (flowId: string) => void; onSendInput: (flowId: string, value: string) => Promise<void> }>",
-    "ui:path-picker": "component<{ initialPath?: string | undefined; onCancel: () => void; onSelect: (absPath: string) => void; open: boolean; title?: string | undefined }>",
+    "ui:path-picker": "component<{ accept?: string[] | undefined; initialPath?: string | undefined; mode?: \"directory\" | \"file\" | undefined; onCancel: () => void; onSelect: (absPath: string) => void; open: boolean; title?: string | undefined }>",
     "ui:popover": "component<{ anchorEl: HTMLElement; children: Iterable<ReactNode> | Promise<AwaitedReactNode> | ReactElement<unknown, string | JSXElementConstructor<any>> | ReactPortal | bigint | false | null | number | string | true | undefined; offset?: number | undefined; onDismiss: () => void }>",
     "ui:searchable-select-dialog": "component<{ emptyMessage?: string | undefined; onCancel: () => void; onSelect: (value: string) => void; options: { badge?: string | undefined; badgeColor?: string | undefined; description?: string | undefined; label: string; value: string }[]; placeholder?: string | undefined; title: string }>",
     "ui:status-pill": "component<{ icon?: string | undefined; state: \"error\" | \"info\" | \"muted\" | \"running\" | \"success\" | \"warn\"; text: string; tooltip?: string | undefined }>",

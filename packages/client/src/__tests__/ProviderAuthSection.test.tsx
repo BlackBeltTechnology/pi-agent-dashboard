@@ -13,7 +13,7 @@
  * redesign-providers-settings-page.
  */
 
-import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { customEndpointConfigured, ProviderAuthSection } from "../components/settings/ProviderAuthSection.js";
 import { PROVIDER_AUTH_EVENT, useProvidersReady } from "../hooks/useProvidersReady.js";
@@ -906,5 +906,170 @@ describe("legacy Azure provider-id rename notice (F1, F2)", () => {
       expect(c.queryByTestId("legacy-provider-rename-notice")).toBeNull();
       cleanup();
     }
+  });
+});
+
+// ── add-provider-env-config — row summary, Edit pane, refusals ──────────────
+// See change: add-provider-env-config (test-plan E28, E29, E33, F3, X11).
+
+describe("provider settings on rows (add-provider-env-config)", () => {
+  const vertexKey = { id: "google-vertex", name: "Google Vertex AI", flowType: "api_key", authenticated: true, configured: true, source: "stored", maskedKey: "AI…xyz", method: "api-key", env: [] };
+  const bedrock = {
+    id: "amazon-bedrock", name: "Amazon Bedrock", flowType: "api_key", authenticated: true, configured: true, source: "stored",
+    maskedKey: "bk-…abc", method: "bearer-token",
+    env: [{ name: "AWS_SECRET_ACCESS_KEY", secret: true }, { name: "AWS_REGION", value: "us-east-1" }, { name: "MY_TOKEN", secret: true }],
+  };
+
+  /** Mount with extra routes for detect / key-file / PUT capture. */
+  async function renderRows(statuses: any[], opts: { puts?: any[]; putAnswer?: () => any; detect?: any; holdStatus?: () => boolean } = {}) {
+    const script: FetchScript = { statusGets: 0, providersGets: 0, statuses };
+    const base = stubFetch(script);
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: any) => {
+      if (opts.holdStatus?.() && url.includes("/api/provider-auth/status")) return new Promise(() => {});
+      if (url.includes("/api/provider-auth/detect")) return { ok: true, status: 200, json: async () => opts.detect ?? {} } as any;
+      if (url.includes("/api/provider-auth/key-file")) {
+        return { ok: true, status: 200, json: async () => ({ ok: true, project: "rackinspect-prod", account: "sa@x.iam" }) } as any;
+      }
+      if (url.includes("/api/provider-auth/api-key") && init?.method === "PUT") {
+        opts.puts?.push(JSON.parse(init.body));
+        return opts.putAnswer ? opts.putAnswer() : ({ ok: true, json: async () => ({ ok: true }) } as any);
+      }
+      return base(url, init);
+    }));
+    const c = render(<ProviderAuthSection />);
+    await waitFor(() => expect(rows(c).length).toBeGreaterThan(0));
+    return { c, script };
+  }
+
+  const save = () => screen.getByRole("button", { name: /^save$/i }) as HTMLButtonElement;
+  const type = (testId: string, value: string) => fireEvent.change(screen.getByTestId(testId), { target: { value } });
+
+  it("F3: a row pi cannot use shows one warning line naming what is missing; ready and passed rows show none; no pill", async () => {
+    const { c } = await renderRows([
+      { ...vertexKey, id: "google-vertex", name: "A", method: "service-account", piReady: false, missing: ["GOOGLE_CLOUD_LOCATION"], maskedKey: undefined },
+      { ...vertexKey, id: "p-b", name: "B", keyCheck: { state: "failed", status: 401, message: "API keys are not supported by this API" } },
+      { ...vertexKey, id: "p-c", name: "C", piReady: true, keyCheck: { state: "ok" } },
+      { ...vertexKey, id: "p-d", name: "D", piReady: false },
+    ]);
+    await waitFor(() => expect(rows(c)).toHaveLength(4));
+    const warn = (id: string) => c.container.querySelector(`[data-row-id="${id}"] [data-testid="provider-env-not-ready"]`)?.textContent ?? null;
+    expect(warn("google-vertex")).toMatch(/missing: Region/);
+    expect(warn("p-b")).toMatch(/API keys are not supported by this API/);
+    expect(warn("p-c")).toBeNull();
+    expect(warn("p-d")).toMatch(/cannot use this setup/);
+    expect(c.container.querySelectorAll('[data-testid="health-pill"]')).toHaveLength(0);
+  });
+
+  it("the row summary shows the method and non-secret values, never a variable name or a secret", async () => {
+    const { c } = await renderRows([{
+      id: "google-vertex", name: "Google Vertex AI", flowType: "api_key", authenticated: true, configured: true, source: "stored", method: "service-account", piReady: true,
+      env: [
+        { name: "GOOGLE_APPLICATION_CREDENTIALS", value: "/run/secrets/vertex-sa.json" },
+        { name: "GOOGLE_CLOUD_PROJECT", value: "rackinspect-prod" },
+        { name: "GOOGLE_CLOUD_LOCATION", value: "global" },
+        { name: "MY_TOKEN", secret: true },
+      ],
+    }]);
+    const text = c.container.querySelector('[data-testid="provider-env-summary"]')!.textContent!;
+    expect(text).toContain("Key file");
+    expect(text).toContain("vertex-sa.json");
+    expect(text).not.toContain("/run/secrets");
+    expect(text).toContain("rackinspect-prod");
+    expect(text).toContain("global");
+    expect(text).not.toMatch(/GOOGLE_|MY_TOKEN/);
+  });
+
+  it("an Edit of a key-only row sends only the key — no env", async () => {
+    const puts: any[] = [];
+    await renderRows([{ id: "openai", name: "OpenAI", flowType: "api_key", authenticated: true, configured: true, source: "stored", maskedKey: "sk-…9f2" }], { puts });
+    fireEvent.click(screen.getByText("Edit"));
+    expect(save().disabled).toBe(true);
+    type("env-api-key", "sk-new");
+    await waitFor(() => expect(save().disabled).toBe(false));
+    fireEvent.click(save());
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]).toEqual({ provider: "openai", key: "sk-new" });
+  });
+
+  it("E28: switching a stored key to the key file removes the key and sets the file variables", async () => {
+    const puts: any[] = [];
+    await renderRows([vertexKey], { puts, detect: { suggested: "service-account" } });
+    fireEvent.click(screen.getByText("Edit"));
+    fireEvent.change(await screen.findByTestId("env-method"), { target: { value: "service-account" } });
+    type("env-field-GOOGLE_APPLICATION_CREDENTIALS", "/run/secrets/vertex-sa.json");
+    await screen.findByTestId("env-keyfile-ok");
+    await waitFor(() => expect(save().disabled).toBe(false));
+    fireEvent.click(save());
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]).toEqual({
+      provider: "google-vertex",
+      key: null,
+      env: { set: { GOOGLE_APPLICATION_CREDENTIALS: "/run/secrets/vertex-sa.json", GOOGLE_CLOUD_PROJECT: "rackinspect-prod", GOOGLE_CLOUD_LOCATION: "global" } },
+    });
+  });
+
+  it("E29/E33: a Bedrock Edit changing only the region sends only the region — secrets stay put", async () => {
+    const puts: any[] = [];
+    await renderRows([bedrock], { puts });
+    fireEvent.click(screen.getByText("Edit"));
+    await screen.findByTestId("env-advanced");
+    expect((screen.getByTestId("env-advanced-input") as HTMLTextAreaElement).value).toMatch(/AWS_SECRET_ACCESS_KEY=•+\nMY_TOKEN=•+/);
+    type("env-field-AWS_REGION", "eu-west-1");
+    await waitFor(() => expect(save().disabled).toBe(false));
+    fireEvent.click(save());
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]).toEqual({ provider: "amazon-bedrock", env: { set: { AWS_REGION: "eu-west-1" } } });
+  });
+
+  it("the PUT response row replaces the local row before the refresh lands", async () => {
+    const answer = { ...bedrock, env: [{ name: "AWS_REGION", value: "eu-west-1" }], piReady: true };
+    let held = false;
+    const { c } = await renderRows([bedrock], {
+      putAnswer: () => { held = true; return { ok: true, json: async () => ({ ok: true, row: answer }) } as any; },
+      holdStatus: () => held,
+    });
+    fireEvent.click(screen.getByText("Edit"));
+    await screen.findByTestId("env-advanced");
+    type("env-field-AWS_REGION", "eu-west-1");
+    await waitFor(() => expect(save().disabled).toBe(false));
+    fireEvent.click(save());
+    await waitFor(() => expect(c.container.querySelector('[data-testid="provider-env-summary"]')?.textContent).toContain("eu-west-1"));
+  });
+
+  it("X11: a refused variable name renders the translated message next to the variable and is not reported as saved", async () => {
+    const answer = () => ({
+      ok: false,
+      status: 400,
+      json: async () => ({ error: "reserved", code: "provider_auth.env_name_reserved", vars: { name: "NODE_OPTIONS" } }),
+    }) as any;
+    const puts: any[] = [];
+    const { c } = await renderRows([bedrock], { puts, putAnswer: answer });
+    fireEvent.click(screen.getByText("Edit"));
+    await screen.findByTestId("env-advanced");
+    fireEvent.change(screen.getByTestId("env-advanced-input"), { target: { value: "NODE_OPTIONS=--inspect" } });
+    await waitFor(() => expect(save().disabled).toBe(false));
+    fireEvent.click(save());
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0].env.set).toEqual({ NODE_OPTIONS: "--inspect" });
+    const err = await screen.findByTestId("env-advanced-error");
+    expect(err.textContent).toBe("NODE_OPTIONS is reserved and cannot be set here.");
+    await waitFor(() => expect((screen.getByTestId("env-advanced") as HTMLDetailsElement).open, screen.getByTestId("env-advanced").outerHTML.slice(0, 200)).toBe(true));
+    // Still editing: the row did not close as saved.
+    expect(c.container.querySelector('[data-testid="provider-edit"]')).toBeTruthy();
+  });
+
+  it("a 409 credential-type conflict renders the remove-first message in the Edit pane", async () => {
+    const answer = () => ({
+      ok: false,
+      status: 409,
+      json: async () => ({ error: "conflict", code: "provider_auth.credential_type_conflict", vars: { storedType: "oauth" } }),
+    }) as any;
+    const { c } = await renderRows([vertexKey], { putAnswer: answer });
+    fireEvent.click(screen.getByText("Edit"));
+    fireEvent.change(await screen.findByTestId("env-api-key"), { target: { value: "AI-new" } });
+    await waitFor(() => expect(save().disabled).toBe(false));
+    fireEvent.click(save());
+    await waitFor(() => expect(c.container.textContent).toMatch(/different type \(oauth\).*remove it first/));
+    expect(c.container.querySelector('[data-testid="provider-edit"]')).toBeTruthy();
   });
 });

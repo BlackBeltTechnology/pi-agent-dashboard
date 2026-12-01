@@ -237,7 +237,7 @@ test.describe("redesign-providers-settings-page — connected list (L3)", () => 
     // 1 — a successful key save from the dialog.
     const picker1 = await openAddPicker(page);
     await picker1.getByRole("option", { name: "zed-api" }).click();
-    await page.locator("#provider-api-key-input").fill("sk-zed");
+    await page.getByTestId("env-api-key").fill("sk-zed");
     await page.getByTestId("dialog-submit").click();
     await expect(page.getByTestId("provider-add-dialog")).toHaveCount(0);
     expect(await events()).toBe(1);
@@ -255,7 +255,7 @@ test.describe("redesign-providers-settings-page — connected list (L3)", () => 
     // 3 — a REFUSED key write: inline error, dialog stays open, no dispatch.
     const picker3 = await openAddPicker(page);
     await picker3.getByRole("option", { name: "zed-conflict" }).click();
-    await page.locator("#provider-api-key-input").fill("sk-x");
+    await page.getByTestId("env-api-key").fill("sk-x");
     await page.getByTestId("dialog-submit").click();
     await expect(page.getByTestId("dialog-error")).toBeVisible();
     expect(await events()).toBe(2);
