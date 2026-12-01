@@ -8,8 +8,10 @@ dist/
 # macOS AppleDouble sidecars — `.DS_Store` alone does not match `._.DS_Store`.
 ._*
 .pi/proposal-queue.json
-.pi/flows/agents/
+.pi/flows/agents/*
+!.pi/flows/agents/dashboard-update-resolver.md
 .pi/flows/results/
+.pi/flows/state/
 .pi/dashboard/kb/
 # Stale TS compile output inside src/ directories.
 # Plugins ship .tsx directly via package.json exports; .js/.d.ts artifacts
