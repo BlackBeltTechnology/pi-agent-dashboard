@@ -12,7 +12,8 @@
  *   - Single source of truth on disk is `~/.pi/agent/providers.json`.
  *   - Reads tolerate missing file / malformed JSON (return empty config).
  *   - Writes use atomic tmp+rename, preserve unrelated keys (notably
- *     `providers` and pi-flows-owned `autonomousMode`).
+ *     `providers` and the legacy `autonomousMode`: pi-flows 0.12+ ignores that
+ *     key; the dashboard preserves it like any unknown key).
  *   - Handlers re-read the file on every event so cross-session updates
  *     are visible without restart.
  *
@@ -93,7 +94,8 @@ export function loadRoleConfig(): RoleConfig {
 /**
  * Atomic write of the role slice of `providers.json`. Preserves every other
  * top-level key (notably `providers` — owned by provider-register.ts — and
- * `autonomousMode` — owned by pi-flows).
+ * `autonomousMode` — legacy; pi-flows 0.12+ ignores it, preserved like any
+ * unknown key per `dashboard-roles-ownership`).
  */
 export function saveRoleConfig(roleConfig: RoleConfig): void {
   const path = configPath();

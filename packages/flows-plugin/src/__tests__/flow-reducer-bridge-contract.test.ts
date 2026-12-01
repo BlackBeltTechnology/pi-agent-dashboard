@@ -88,6 +88,19 @@ describe("flow reducer × flows bridge declaration contract", () => {
     expect(reduceFlowEvent(seeded, ev(passthrough, {}))).toBe(seeded);
   });
 
+  it("question channels fed {} leave state unchanged (E23)", () => {
+    const seeded = reduceFlowEvent(null, ev(T_STARTED, {
+      flowName: "f",
+      task: "t",
+      steps: [{ id: "s1", stepType: "agent", agent: "a1", blockedBy: [] }],
+    }));
+    for (const channel of ["flow:question", "flow:answer", "flow:ask-session-result"]) {
+      const type = FLOW_EVENT_MAP[channel];
+      expect(type, channel).toBeDefined();
+      expect(reduceFlowEvent(seeded, ev(type, {}))).toBe(seeded);
+    }
+  });
+
   it("each core lifecycle event produces an observable mutation (no silent drop)", () => {
     const started = reduceFlowEvent(null, ev(T_STARTED, {
       flowName: "f",

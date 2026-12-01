@@ -1,3 +1,5 @@
 # check-mockups.mjs — index
 
 Advisory mock check `--base <rev> [--strict]` (`npm run check:mockups`): new mock-root entries must be live (`<yyyy-mm-dd-slug>/mock.tsx`) or a dir with `STATIC.md`; loose `.html` always reported. Exports `mockEntries`, `mockFindings`. Exit 0 unless `--strict`. Ship-it 4.4 wiring is a follow-up. See change: add-mock-site-exact-env.
+
+Locate: live mocks whose source (`*.ts`/`*.tsx`) was added or modified since base (`changedMockFiles` = `A` + `M` diff + untracked; `decision.json` / notes alone never count) must declare `locate`: `locateFinding(src)` reads `mock.tsx` with the `typescript` compiler API (default-exported object literal, or a default-exported `const` bound to one; `as` / `satisfies` unwrapped; comments never count) → `NO LOCATE`, `NO PHONE LOCATE` (a `phone: true` frame in a literal `frames` array, `locate` without `phone`), `LOCATE UNKNOWN (supported: …)` (spread, call result, non-literal `frames`). `mockEntries(added, modified)` → `{entry, dir, added, source}`; live-ness judged for added entries only; `_`-prefixed dir with no `mock.tsx` and no `.html` = helper module, skipped. See change: add-mock-locate-frame.

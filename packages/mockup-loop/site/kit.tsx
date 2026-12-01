@@ -2,16 +2,19 @@
 // A mock = one PAGE (or flow); a frame = Current | Proposed panes of REAL app components.
 // The kit adds only the review layer: numbered rings around any element + reference links.
 // Import in a mock as `mock-site/kit` (plugin alias). See change: add-live-component-mock-site,
-// add-mock-site-exact-env (fixtures, script, surroundings, framework).
-import { createContext, type ReactElement, type ReactNode, useContext, useEffect, useRef, useState } from "react";
+// add-mock-site-exact-env (fixtures, script, surroundings, framework),
+// add-mock-locate-frame (Locate frame, ring line).
+import { createContext, type ReactElement, type ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { locateProblems } from "../src/mock-site/locate.mjs";
 import { isRingN, refId } from "../src/mock-site/refs.mjs";
 import type { Fixtures } from "./fixtures.ts";
+import { watchRingLine } from "./ring-line.ts";
 import type { ScriptStep } from "./script.ts";
 
 export type { FixtureReply, FixtureRequest, FixtureSocket, Fixtures, HarFixtures } from "./fixtures.ts";
 export type { ScriptStep } from "./script.ts";
-export { refId };
+export { locateProblems, refId };
 export type Status = "open" | "accepted" | "rejected";
 /** One decision per mock page, written by the `mock-decide` CLI (`by: "user"` = legacy site button). */
 export interface Decision { status: Exclude<Status, "open">; by: "user" | "agent"; note?: string; at: string }
@@ -52,6 +55,27 @@ export type Frame = FrameBase & (
 /** One state of a flow. Wrap the element whose click leads to the next step in `Tap`. */
 export interface Step { label: string; proposed: ReactNode }
 
+/** One Locate walk: the full app page and the user's path to the reviewed part, ending with `spot`. */
+export interface LocateWalk {
+  /** The whole app page (real shell components), opened at the landing view. */
+  page: ReactNode;
+  /** Steps a user takes from the landing view; the last one is `act: "spot"` on the part. */
+  script: ScriptStep[];
+  /** Network fixtures for the Locate pane (default: the mock's). */
+  fixtures?: () => Fixtures;
+  /** ISO-8601 instant the pane clock starts at on every loop. */
+  clockAt?: string;
+}
+/** Where the reviewed part lives and how a user gets there; shown first, not counted as a frame. */
+export interface Locate extends LocateWalk {
+  /** Page width in px (default 1100); a narrower review column scales the pane down. */
+  width?: number;
+  /** Page height in px (default 640). */
+  height?: number;
+  /** Phone walk in a real 375px pane; required when any frame is `phone: true`. */
+  phone?: LocateWalk & { /** Page height in px (default 760). */ height?: number };
+}
+
 /** Default export of `<root>/<id>/mock.tsx`. The id is the directory name. */
 export interface Mock {
   title: string;
@@ -63,6 +87,8 @@ export interface Mock {
   framework?: string;
   /** Network fixtures: called once per pane and per script loop (fresh state each time). */
   fixtures?: () => Fixtures;
+  /** Locate frame: the full page + the walk to the part (`#<id>/locate`). Missing -> `NO LOCATE`. */
+  locate?: Locate;
   frames: Frame[];
 }
 
@@ -99,9 +125,12 @@ export function RefLink({ to, className, children, title }: { to: string; classN
 }
 
 function Ring({ n, tip, kind, block, children }: { n: number | string; tip: string; kind: "bad" | "ok"; block?: boolean; children: ReactNode }): ReactElement {
-  // Badge = child of the ring (absolute) -> scrolls natively with the element, no JS, no lag.
+  // Line + badge = children of the ring (absolute) -> scroll natively with the element, no JS, no lag.
   // Tip = body layer (escapes pane clipping), measured on hover, closed on any scroll.
   const el = useRef<HTMLSpanElement>(null);
+  const line = useRef<HTMLSpanElement>(null);
+  // Line clamp before first paint; recomputed only on layout change (never on scroll).
+  useLayoutEffect(() => (el.current && line.current ? watchRingLine(el.current, line.current) : undefined), []);
   const [box, setBox] = useState<DOMRect | null>(null);
   useEffect(() => {
     if (!box) return;
@@ -118,6 +147,7 @@ function Ring({ n, tip, kind, block, children }: { n: number | string; tip: stri
     <span ref={el} id={ref ? refId(ref) : undefined} className={`mk-ring mk-${kind}${block ? " mk-block" : ""}`} tabIndex={0} aria-label={tip}
       onMouseEnter={show} onFocus={show} onMouseLeave={() => setBox(null)} onBlur={() => setBox(null)}>
       {children}
+      <span ref={line} className="mk-ring-line" aria-hidden />
       {ref ? <RefLink to={ref} className={`mk-ring-n mk-${kind}`}>{String(n)}</RefLink> : <span className={`mk-ring-n mk-${kind}`} aria-hidden>{String(n)}</span>}
       {!okN ? <span className="mk-long">BAD N</span> : tip.length > MAX_TIP ? <span className="mk-long">TIP &gt; {MAX_TIP}</span> : null}
       {box ? createPortal(

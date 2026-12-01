@@ -196,7 +196,7 @@ to the filename or the flow YAML label.
 
 ### Requirement: Completed summary panel collapses to its header
 
-The completed panel SHALL provide a whole-panel collapse control in its header, distinct from BOTH the per-agent row disclosure AND the summary-lines section collapse. Activating it SHALL hide the entire panel body (flow graph, Agent cards section, summary-lines section, and next-step suggestion), leaving only the header bar (flow name, status, step/duration meta, the toggle, and Dismiss) plus any still-pending flow-question card, which stays visible and answerable outside the collapsible body (see `flow-question-routing`). It SHALL default to collapsed (see `flow-panel-collapse-persistence`) and SHALL be reversible. Collapsing SHALL NOT dismiss the panel — the socket/summary remains mounted.
+The completed panel SHALL provide a whole-panel collapse control in its header, distinct from BOTH the per-agent row disclosure AND the summary-lines section collapse. Activating it SHALL hide the entire panel body (flow graph, Agent cards section, summary-lines section, and next-step suggestion), leaving only the header bar (flow name, status, step/duration meta, the toggle, and Dismiss). It SHALL default to collapsed (see `flow-panel-collapse-persistence`) and SHALL be reversible. Collapsing SHALL NOT dismiss the panel — the socket/summary remains mounted.
 
 #### Scenario: Collapse shrinks the panel to its header
 - **WHEN** the user activates the whole-panel collapse control
@@ -275,7 +275,7 @@ A completed flow SHALL render in the same flow panel component as an idle or run
 
 #### Scenario: Running-only controls are absent after completion
 - **WHEN** the panel renders a completed flow
-- **THEN** it SHALL NOT show the AUTO toggle, the Abort button, or the flow tab bar
+- **THEN** it SHALL NOT show the Abort button or the flow tab bar
 - **AND** it SHALL show the completion status, Dismiss, and the whole-panel collapse control
 
 #### Scenario: Completed panel ignores a manually selected tab
@@ -284,10 +284,10 @@ A completed flow SHALL render in the same flow panel component as an idle or run
 - **THEN** the graph and cards SHALL be those of flow `b`
 
 #### Scenario: Pending question stays visible after completion
-- **GIVEN** a flow question is still pending when the flow completes
-- **WHEN** the completed panel renders, expanded or collapsed
-- **THEN** the pending question card SHALL be visible and answerable
-- **AND** answered questions SHALL NOT be listed in the completed panel
+- **GIVEN** step `implement` asked a question that was answered while the flow ran
+- **WHEN** the completed panel renders
+- **THEN** no graph node SHALL render in the asking style
+- **AND** `implement`'s card SHALL list the question in its history (see `flow-parent-questions`)
 
 #### Scenario: Completed panel on mobile
 - **WHEN** a completed flow is shown on a mobile viewport

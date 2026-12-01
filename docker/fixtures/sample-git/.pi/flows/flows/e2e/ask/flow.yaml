@@ -1,0 +1,16 @@
+name: ask
+description: >
+  One code step that asks the parent session (pi-flows 0.14 parent mailbox):
+  `ctx.parent.ask({ question, options: [ship, rework], timeoutS, default: rework })`.
+  The task text is the timeout in seconds (default 120). Started from the panel
+  (an attached run) it stays open until answered or timed out. Drives
+  tests/e2e/flow-ask-session.spec.ts. See change: adopt-flow-parent-mailbox (F14–F16).
+task_required: false
+
+steps:
+  - id: ask
+    type: code
+    timeout: 300000
+    outputs: [via, answer]
+    inputs:
+      timeout: "${{task}}"

@@ -186,6 +186,9 @@ export const RECOMMENDED_EXTENSIONS: readonly RecommendedExtension[] = [
 		// no-op on an unchanged value. Documented, not enforced (no extension
 		// version-floor mechanism); the dashboard side is correct with older
 		// pi-flows. See change: stop-flows-edit-mode-project-writes.
+		// Parent-mailbox floor >= 0.14 (flow:question / flow:ask-session,
+		// flow_run / flow_control tools; AUTO removed in 0.12). Documented, not
+		// enforced. See change: adopt-flow-parent-mailbox.
 		source: "npm:@blackbelt-technology/pi-flows",
 		displayName: "pi-flows",
 		fallbackDescription:
@@ -207,6 +210,8 @@ export const RECOMMENDED_EXTENSIONS: readonly RecommendedExtension[] = [
 			"skill_read",
 			"ask_user",
 			"finish",
+			"flow_run",
+			"flow_control",
 		],
 		autowired: true,
 	},

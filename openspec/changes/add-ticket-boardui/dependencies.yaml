@@ -1,0 +1,7 @@
+blocked_by:
+  - change: add-ticket-common-format
+    reason: the board list is parsed with its format core (frontmatter of ticket.md, relations.md, comments.md; config.yaml workflow) from @blackbelt-technology/pi-dashboard-ticket-cycle; Jira-named column headers additionally need an optional `workflow.labels` map in config@1 (requested, design D5)
+  - change: ticket-handler-cli
+    reason: the detail panel calls `tix show <KEY> --json --root <cwd>` and `tix --version --json`, validates against its `cli-schemas/show@1`, and relies on its JSON envelope and error codes
+not_blocked_by: []
+related: []

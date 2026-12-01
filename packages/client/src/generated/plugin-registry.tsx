@@ -436,7 +436,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
             "flow:set-edit-mode",
             "flow:abort",
             "flow:architect-abort",
-            "flow:toggle-autonomous",
+            "flow:ask-session",
             "flow:summary-dismissed",
             "flow:delete-request",
             "flow:notify",

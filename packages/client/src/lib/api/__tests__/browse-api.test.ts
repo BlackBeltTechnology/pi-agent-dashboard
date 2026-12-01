@@ -54,3 +54,21 @@ describe("browse-api typed refusals (F11)", () => {
     expect((await browseDirectory("/h")).confined).toBe(true);
   });
 });
+
+describe("browseDirectory query flags (add-provider-env-config)", () => {
+  const urlOf = async (opts?: Parameters<typeof browseDirectory>[1]) => {
+    respond(200, { success: true, data: { entries: [], parent: null, current: "/" } });
+    await browseDirectory("/d", opts);
+    return String((vi.mocked(fetch).mock.calls[0] as unknown[])[0]);
+  };
+  it("sends files, hidden and comma-joined ext", async () => {
+    const u = new URL(await urlOf({ files: true, hidden: true, ext: [".json", ".pem"] }), "http://x");
+    expect(u.searchParams.get("files")).toBe("1");
+    expect(u.searchParams.get("hidden")).toBe("1");
+    expect(u.searchParams.get("ext")).toBe(".json,.pem");
+  });
+  it("sends none of them by default; ext needs files", async () => {
+    expect(await urlOf()).not.toMatch(/files|hidden|ext/);
+    expect(await urlOf({ ext: [".json"] })).not.toMatch(/ext/);
+  });
+});

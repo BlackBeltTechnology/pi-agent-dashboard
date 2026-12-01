@@ -49,7 +49,6 @@ function Summary({ flowState, sessionId, headerActions }: { flowState: FlowState
     <FlowDashboard
       flowState={flowState}
       onAbort={() => {}}
-      onToggleAutonomous={() => {}}
       onDismiss={() => {}}
       sessionId={sessionId}
       headerActions={headerActions}
@@ -117,7 +116,6 @@ function makeState(agents: FlowAgentState[]): FlowState {
     flowName: "demo-flow",
     task: "t",
     status: "success",
-    autonomousMode: false,
     agents: new Map(agents.map((a) => [a.stepId, a])),
   };
 }
