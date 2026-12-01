@@ -99,8 +99,11 @@ const RULES = [
       "See change: update-pi-core-1-5-adopt-apis. " +
       "1.6.0 moves it again (cacheWarming defaults to \"idle\", the bridge " +
       "shutdown fallback leaves pi time to save credentials, `pi.exec` reports " +
-      "128 + signal for a killed command). See change: update-pi-core-1-6-adopt-apis.",
-    minVersion: "1.6.0",
+      "128 + signal for a killed command). See change: update-pi-core-1-6-adopt-apis. " +
+      "1.7.0 moves it again (the `notices.*` settings replace " +
+      "`showCacheMissNotices`, `enableInstallTelemetry` is gone and attribution " +
+      "headers are always sent). See change: update-pi-core-1-7-adopt-apis.",
+    minVersion: "1.7.0",
   },
   {
     pkgPath: "packages/server/package.json",

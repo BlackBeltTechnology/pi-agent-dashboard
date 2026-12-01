@@ -109,7 +109,10 @@ const enumKey = (
 export const PI_SETTINGS_SCHEMA: readonly PiSettingDef[] = [
   // Model and thinking
   bool("hideThinkingBlock", false, "model", "Hide thinking blocks", "Hide thinking blocks in pi's transcript"),
-  bool("showCacheMissNotices", false, "model", "Cache notices", "Notices for cache misses, cache warming, compaction usage and provider recovery"),
+  bool("notices.cacheMisses", false, "model", "Cache misses", "Show a notice when a response re-bills a significant part of the prompt cache, such as after a model switch or an idle gap"),
+  bool("notices.cacheWarming", false, "model", "Cache warming", "Show the cost of cache warming requests"),
+  bool("notices.compactionCosts", false, "model", "Compaction costs", "Show the cost of compactions and branch summaries"),
+  bool("notices.reasoningDrops", false, "model", "Reasoning drops", "Show a notice when a provider drops reasoning items from a request, such as OpenAI reasoning items after a prefix mismatch or Anthropic thinking blocks during recovery"),
   enumKey("cacheWarming", ["off", "streaming", "idle"], "idle", "model", "Cache warming", "Keep eligible provider prompt caches warm during active runs and, with idle, for up to 30 minutes between runs; streaming warms only during active runs"),
   intKey("thinkingBudgets.minimal", null, "model", "Thinking budget: minimal", "Token budget for the minimal thinking level", { min: 0, defText: "built-in" }),
   intKey("thinkingBudgets.low", null, "model", "Thinking budget: low", "Token budget for the low thinking level", { min: 0, defText: "built-in" }),
@@ -224,7 +227,6 @@ export const PI_SETTINGS_SCHEMA: readonly PiSettingDef[] = [
 
   // Updates and privacy
   bool("collapseChangelog", false, "updates", "Condensed changelog", "Show a condensed changelog after an update; also condenses extension package changelogs"),
-  bool("enableInstallTelemetry", true, "updates", "Install telemetry", "Anonymous install/update reporting and selected provider attribution headers"),
   bool("enableAnalytics", false, "updates", "Analytics", "Opt in to analytics data sharing"),
   bool("warnings.anthropicExtraUsage", true, "updates", "Anthropic extra-usage warning", "Warn when Anthropic subscription authentication may use paid extra usage"),
 ];
@@ -239,6 +241,7 @@ export const PI_SETTINGS_BLOCKS: readonly string[] = [
   "markdown",
   "warnings",
   "thinkingBudgets",
+  "notices",
 ];
 
 const BY_KEY: ReadonlyMap<string, PiSettingDef> = new Map(PI_SETTINGS_SCHEMA.map((d) => [d.key, d]));
@@ -249,6 +252,31 @@ export const getPiSettingDef = (key: string): PiSettingDef | undefined => BY_KEY
 export function splitPiSettingKey(key: string): [string, string] | [string] {
   const dot = key.indexOf(".");
   return dot < 0 ? [key] : [key.slice(0, dot), key.slice(dot + 1)];
+}
+
+/**
+ * Replica of pi >=1.6.1 `SettingsManager.migrateSettings` for `showCacheMissNotices`
+ * (pi `dist/core/settings-manager.js` ~292-304; re-diff on every pi bump). A boolean
+ * legacy value fills the four `notices.*` leaves; leaves already present in `notices`
+ * win (a present `null` counts as set). The legacy key is always dropped, so a
+ * non-boolean value contributes nothing. Returns a new object; the input is untouched.
+ * See change: update-pi-core-1-7-adopt-apis (design D2).
+ */
+export function migrateLegacyNotices(settings: Record<string, unknown>): Record<string, unknown> {
+  const { showCacheMissNotices: legacy, ...rest } = settings;
+  if (typeof legacy !== "boolean") return structuredClone(rest);
+  const existing =
+    typeof rest.notices === "object" && rest.notices !== null ? (rest.notices as Record<string, unknown>) : {};
+  return structuredClone({
+    ...rest,
+    notices: {
+      cacheMisses: legacy,
+      cacheWarming: legacy,
+      compactionCosts: legacy,
+      reasoningDrops: legacy,
+      ...existing,
+    },
+  });
 }
 
 type KindCheck = (def: PiSettingDef, v: unknown) => string | null;
