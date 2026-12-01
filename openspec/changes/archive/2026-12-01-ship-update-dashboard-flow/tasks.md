@@ -22,8 +22,8 @@ Harness exemplar for every test task below: `.pi/skills/ship-batch/scripts/__tes
 - [x] 3.5 Test in `restart-decision.test.ts`: empty runs dir at t0; at t1 a nested `ship-dispatch` child `run.json` `{status:"running", startedAt:t1}` appears · `scanLiveRuns` at t0 then t1 · `true` then `false` (any automation name, re-scanned) (test-plan #E4).
 - [x] 3.6 Test in `restart-decision.test.ts`: `reportedAt` set and `results/dashboard:update.json` with mtime watcherStart-1 s and then +1 s, plus a fresh file with no `reportedAt` · `isCompleted` · `false`, `true`, `false` (test-plan #E5).
 - [x] 3.7 Test `__tests__/launch.test.ts` (mock `node:child_process` `spawn` via `vi.mock`): `ctx.cwd=/tmp/A`, `process.cwd()=/tmp/B`, `flowName="dashboard:update"`, facade with dashboard running, `built:true` · run `launch` · spawn argv carries `projectRoot=/tmp/A resultsRoot=/tmp/B flowName=dashboard:update`, `detached:true` (test-plan #E18).
-- [ ] 3.8 Manual: dashboard running, hand-run `/dashboard:update` in an interactive pi, flow reaches `report` · within about 60 s + `SETTLE_MS`, `restart.log` shows `branch=hand-run`, `/api/health` shows a new pid, and the session is still alive (test-plan: manual-only).
-- [ ] 3.9 Manual: local `update-dashboard` automation "Run now" · `restart.log` shows `branch=piGone`, the run card is terminal before the restart timestamp, and there is no `session ended before completion` error (test-plan: manual-only).
+- [x] 3.8 Manual: dashboard running, hand-run `/dashboard:update` in an interactive pi, flow reaches `report` · within about 60 s + `SETTLE_MS`, `restart.log` shows `branch=hand-run`, `/api/health` shows a new pid, and the session is still alive (test-plan: manual-only).
+- [x] 3.9 Manual: local `update-dashboard` automation "Run now" · `restart.log` shows `branch=piGone`, the run card is terminal before the restart timestamp, and there is no `session ended before completion` error (test-plan: manual-only).
 
 ## 4. Gate, guards, clear report (design D2, D3, D4, D4b)
 
@@ -49,4 +49,4 @@ Harness exemplar for every test task below: `.pi/skills/ship-batch/scripts/__tes
 ## 6. Maintainer-local steps (mandatory, not committed)
 
 - [x] 6.1 Add `.pi/automation/` and `.pi/flows/flows/custom/` to the main checkout's `.git/info/exclude`. Verify: `git status --short` in the main checkout no longer lists them.
-- [ ] 6.2 Manual: right after the merge, in the main checkout, delete the untracked `.pi/flows/flows/dashboard/update/` and `.pi/flows/agents/dashboard-update-resolver.md` and run `git pull` · then run the next automation · it reaches `report` successfully, and `git ls-files .pi/flows/flows/dashboard/update` lists the tracked files (test-plan: manual-only).
+- [x] 6.2 Manual: right after the merge, in the main checkout, delete the untracked `.pi/flows/flows/dashboard/update/` and `.pi/flows/agents/dashboard-update-resolver.md` and run `git pull` · then run the next automation · it reaches `report` successfully, and `git ls-files .pi/flows/flows/dashboard/update` lists the tracked files (test-plan: manual-only).
