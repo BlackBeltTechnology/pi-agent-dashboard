@@ -22,3 +22,7 @@ chat-motion: `useToolEntering(toolCallId)` latches live-arrival entry (`chat-mot
 `withClaimStop(base, claim, toolName, input, onConsumed)`: claim `stop` → `true` consumes the click + calls `onConsumed`; `ToolCallStep` passes `() => setExpanded(true)` → claim-handled stop expands the row so the claim's own feedback (subagent card stop line) shows. `false` / throw → base stop path, row unchanged. See change: drop-subagent-card-stop-button.
 
 Body renderers (built-in and plugin) receive a derived `linkContext`: `context` + `toolCwd` (`toolWorkdir(toolName,args)`, design D4) + `linkSettled` (`false` while `status==="running"`, so links wait to be pre-confirmed). Returns the same `context` object when neither changes. Test: `__tests__/ToolCallStep.test.tsx` ("link context"). See change: rich-chat-links.
+
+`expandWhenComplete` (design D3): `claimExpandWhenComplete(claim, toolName, toolDetails, session)` sync; absent/throw/non-boolean → false (throw → `warnClaimOnce`). Seeds `expanded` at mount when `status==='complete'`. Running→complete transition or real end clearing `healedBy` sets `expanded = hasImages || predicate` unless `userToggled` ref (header click only; claim-stop expand not counted). Late claim on already-complete row applies once. No predicate → `expanded` unchanged. Bursts/`×N` untouched. See change: add-agent-control-renderer.
+
+`startedAt` prop passed to plugin `tool-renderer` component (design D4). See change: add-agent-control-renderer.

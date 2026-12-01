@@ -45,3 +45,29 @@ describe("Agent tool summary stays in core (E37)", () => {
     expect(specifiers.filter((spec) => /plugin/i.test(spec))).toEqual([]);
   });
 });
+
+// See change: add-agent-control-renderer (test-plan E5).
+describe("AgentControl summary and icon (E5)", () => {
+  const rows: Array<[Record<string, unknown>, string]> = [
+    [{ action: "wait", ids: ["bg-12f7db"], until: "all" }, "Wait bg-12f7db · until all"],
+    [{ action: "wait" }, "Wait every live child · until any"],
+    [{ action: "cancel", ids: "all" }, "Cancel all"],
+    [{ action: "reply", replies: [{}, {}] }, "Reply 2 replies"],
+    [{ action: "list" }, "List"],
+    [{ action: "steer", id: "bg-1", mode: "followUp" }, "Steer bg-1 · follow-up"],
+    [{ action: "steer", id: "bg-1", mode: "steer" }, "Steer bg-1 · steer now"],
+    [{ action: "messages", id: "bg-1" }, "Messages bg-1"],
+    [{ action: "frobnicate" }, "frobnicate"],
+    [{}, "AgentControl"],
+  ];
+  it.each(rows)("%j → %s", (args, expected) => {
+    expect(getSummary("AgentControl", args)).toBe(expected);
+  });
+  it("tolerates malformed args", () => {
+    expect(getSummary("AgentControl", { action: "wait", ids: 7, until: {} })).toBe("Wait every live child · until any");
+    expect(getSummary("AgentControl", { action: "reply", replies: "x" })).toBe("Reply");
+  });
+  it("uses the robot icon", () => {
+    expect(getToolIcon("AgentControl")).toBe(mdiRobotOutline);
+  });
+});
