@@ -1,12 +1,13 @@
 import { usePluginSend, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import React from "react";
+import React, { useMemo } from "react";
 import { formatRemaining, nearestExpiry, openQuestions, waitingState } from "../flow-questions.js";
 import type { FlowState } from "../types.js";
 import { openQuestionIds } from "./ask-session-store.js";
 import { FlowActivityBadge } from "./FlowActivityBadge.js";
 import { AskSessionButton, AskSessionProvider, useAskSessionApi } from "./AskSession.js";
 import { useFlowsSessionState } from "./FlowsSessionStateContext.js";
+import { makeSafeSend } from "./send-safe.js";
 import { useMinuteClock } from "./useMinuteClock.js";
 
 /**
@@ -89,12 +90,21 @@ function FlowBadge({ flowState, onAbortFlow }: { flowState: FlowState; onAbortFl
 export function SessionFlowActionsClaim({ session }: { session: DashboardSession }) {
   const { flowState, flowStates } = useFlowsSessionState(session.id);
   const send = usePluginSend();
+  const safeSend = useMemo(() => makeSafeSend(send), [send]);
   return (
     <SessionFlowActions
       flowState={flowState}
       sessionId={session.id}
       flowStates={flowStates}
-      onAbortFlow={() => send({ type: "plugin_action", pluginId: "flows", sessionId: session.id, action: "flow.abort" })}
+      onAbortFlow={() => {
+        // Abort also closes the running slot run by runId, so it never reopens.
+        // See change: fix-flow-reattach-per-run-state (D6).
+        const msgs: Record<string, unknown>[] = [{ type: "plugin_action", pluginId: "flows", sessionId: session.id, action: "flow.abort" }];
+        if (flowState?.status === "running" && flowState.runId) {
+          msgs.push({ type: "plugin_action", pluginId: "flows", sessionId: session.id, action: "flow.dismiss-summary", payload: { runId: flowState.runId } });
+        }
+        for (const m of msgs) safeSend(m);
+      }}
     />
   );
 }

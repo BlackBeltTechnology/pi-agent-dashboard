@@ -188,11 +188,18 @@ export function toEventTime(ts: unknown): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-/** Replay catch-up: a `flow_started` strictly newer than the attach baseline. */
+/** Clock slack between a live `flow_started` (stamped at forward time) and its
+ *  replayed copy (stamped at entry time). See change:
+ *  fix-flow-reattach-per-run-state (D2). */
+export const ATTACH_CLOCK_SLACK_MS = 5_000;
+
+/** Replay catch-up: a `flow_started` more than the clock slack newer than the
+ *  attach baseline, so a restart's re-stamped copy of the baseline start never
+ *  consumes the attachment. */
 export function isAttachmentConsumed(baselineStartedAt: number | null, lastFlowStartedAt: unknown): boolean {
   if (baselineStartedAt === null) return false;
   if (lastFlowStartedAt === undefined || lastFlowStartedAt === null) return false;
-  return toEventTime(lastFlowStartedAt) > baselineStartedAt;
+  return toEventTime(lastFlowStartedAt) > baselineStartedAt + ATTACH_CLOCK_SLACK_MS;
 }
 
 /** Stored per-session attachment (see flow-attach-store.ts). */
@@ -224,13 +231,23 @@ export interface FlowSlot {
   attachmentConsumed: boolean;
 }
 
-function findRunning(
+/**
+ * The running run to show: the last running entry in rank order at or after the
+ * slot run (`liveStates` iterates in rank order). A running run older than the
+ * slot run (a phantom whose pi died before `flow_complete`) is never chosen;
+ * no slot run → none. See change: fix-flow-reattach-per-run-state (D2).
+ */
+export function findRunning(
   live: FlowState | null,
   liveStates: ReadonlyMap<string, FlowState>,
 ): FlowState | undefined {
-  if (live?.status === "running") return live;
-  let running: FlowState | undefined;
-  for (const s of liveStates.values()) if (s.status === "running") running = s;
+  if (!live) return undefined;
+  let running: FlowState | undefined = live.status === "running" ? live : undefined;
+  let reached = false;
+  for (const s of liveStates.values()) {
+    if (s === live) reached = true;
+    else if (reached && s.status === "running") running = s;
+  }
   return running;
 }
 

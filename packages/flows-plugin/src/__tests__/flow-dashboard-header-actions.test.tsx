@@ -396,3 +396,65 @@ describe("parent-mailbox questions: panel and badge", () => {
     expect(screen.getByTitle("Abort running flow")).toBeTruthy();
   });
 });
+
+/** Abort also closes the running slot run by runId (E27–E29, X4).
+ *  See change: fix-flow-reattach-per-run-state (D6). */
+describe("header Abort closes the displayed running run (E27–E29, X4)", () => {
+  const withRun = <T extends { data: Record<string, unknown> }>(e: T, runId: string): T => ({ ...e, data: { ...e.data, runId } });
+  const flowSends = (send: ReturnType<typeof vi.fn>) =>
+    send.mock.calls
+      .map(([m]) => m as Record<string, unknown>)
+      .filter((m) => m.action === "flow.abort" || m.action === "flow.dismiss-summary");
+  const abortMsg = (sid: string) => ({ type: "plugin_action", pluginId: "flows", sessionId: sid, action: "flow.abort" });
+
+  it("E27: a running, displayed slot run with a runId sends flow.abort then its dismiss", () => {
+    const sid = `hdr-S-${++n}`;
+    const send = vi.fn();
+    publishSessionEvents(sid, [withRun(started("alpha", 10, 2), "r9")]);
+    render(tree(<FlowDashboardClaim session={{ id: sid } as DashboardSession} />, send));
+    fireEvent.click(screen.getByTitle("Abort flow"));
+    expect(flowSends(send)).toEqual([
+      abortMsg(sid),
+      { type: "plugin_action", pluginId: "flows", sessionId: sid, action: "flow.dismiss-summary", payload: { runId: "r9" } },
+    ]);
+  });
+
+  it("E28: with another flow's tab selected, Abort sends only flow.abort", () => {
+    const sid = `hdr-S-${++n}`;
+    const send = vi.fn();
+    localStorage.setItem(flowCollapseKey("dashboard", sid), "false");
+    publishSessionEvents(sid, [
+      withRun(started("beta", 5, 1), "r1"),
+      withRun(completed("beta", 6), "r1"),
+      withRun(started("alpha", 10, 2), "r9"),
+    ]);
+    render(tree(<FlowDashboardClaim session={{ id: sid } as DashboardSession} />, send));
+    fireEvent.click(screen.getAllByRole("button", { name: "beta" })[0]);
+    fireEvent.click(screen.getByTitle("Abort flow"));
+    expect(flowSends(send)).toEqual([abortMsg(sid)]);
+  });
+
+  it("E29: a running slot run without a runId sends only flow.abort", () => {
+    const sid = `hdr-S-${++n}`;
+    const send = vi.fn();
+    publishSessionEvents(sid, [started("alpha", 10, 2)]);
+    render(tree(<FlowDashboardClaim session={{ id: sid } as DashboardSession} />, send));
+    fireEvent.click(screen.getByTitle("Abort flow"));
+    expect(flowSends(send)).toEqual([abortMsg(sid)]);
+  });
+
+  it("X4: a rejected dismiss send is handled; flow.abort went out and the run stays shown", async () => {
+    const sid = `hdr-S-${++n}`;
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const send = vi.fn((m: unknown) =>
+      (m as { action?: unknown }).action === "flow.dismiss-summary" ? Promise.reject(new Error("bridge down")) : undefined,
+    );
+    publishSessionEvents(sid, [withRun(started("alpha", 10, 2), "r9")]);
+    render(tree(<FlowDashboardClaim session={{ id: sid } as DashboardSession} />, send));
+    fireEvent.click(screen.getByTitle("Abort flow"));
+    await vi.waitFor(() => expect(err).toHaveBeenCalled());
+    expect(flowSends(send)[0]).toEqual(abortMsg(sid));
+    expect(screen.getByTestId("flow-dashboard")).toBeTruthy();
+    err.mockRestore();
+  });
+});

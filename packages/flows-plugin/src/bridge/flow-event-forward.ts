@@ -6,7 +6,8 @@
  *
  * Keys (design D1): step channels are `stream` keyed `stepId`; run start /
  * complete are `stream` keyed `flowName`; `flow:auto-decision` is `stream`
- * keyed `agentName`; the keyless summary / ask-session-result channels stay `live`
+ * keyed `agentName`; `flow:run-snapshot` is `stream` keyed `runId`; the keyless
+ * summary / ask-session-result channels stay `live`
  * (dropped while not ready, as before). `nodeKind` / `outcome` / `itemIndex`
  * ride inside the payload, forwarded verbatim.
  *
@@ -50,6 +51,9 @@ export const FLOW_RUN_CHANNELS: Readonly<Record<string, EventForwardChannelSpec>
   "flow:summary-ready": live("flow_summary_ready"),
   "flow:summary-dismissed": live("flow_summary_dismissed"),
   "flow:ask-session-result": live("flow_ask_session_result"),
+  // Active-run snapshot: retained per run while not ready and flushed behind
+  // earlier buffered run events. See change: fix-flow-reattach-per-run-state (D3).
+  "flow:run-snapshot": { as: "flow_run_snapshot", delivery: "stream", key: "runId" },
 });
 
 /** Persisted flow records (mirrors the manifest `replayEntryTypes`): pi-flows'
