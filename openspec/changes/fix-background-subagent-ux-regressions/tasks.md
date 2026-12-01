@@ -4,12 +4,13 @@ Write each test first and see it fail before the implementation task it covers. 
 
 ## 1. Spawn identity snapshot (bridge)
 
-- [ ] 1.1 Make a background `subagents:created` for an agent with no bg-id link schedule one deferred `publishRegistry("quiet")` (`setTimeout(0)`, unref'd, generation-checked, once per agent via `linkQueried`) in `packages/subagents-plugin/src/bridge/index.ts`; verify with `quiet-reconcile.test.ts` "spawn identity snapshot" green.
+- [ ] 1.1 Make a background `subagents:created` for an agent with no bg-id link schedule one deferred `publishRegistry("quiet")` (`setTimeout(0)`, unref'd, generation-checked; schedule decision made when the frame arrives — skip if `agentOfBg` already maps the agent or `linkQueried` has it; the timer never re-checks `agentOfBg`) in `packages/subagents-plugin/src/bridge/index.ts`; verify with `quiet-reconcile.test.ts` "spawn identity snapshot" green.
 - [ ] 1.2 Test (test-plan #X1): fake bus answering `[{id:"bg-1",agentId:"A",status:"running"}]` · emit background `subagents:created {id:"A"}` · 0 snapshots synchronously, then after `advanceTimersByTime(0)` exactly 1 `kind:"quiet"` snapshot with entry `{agentId:"A",id:"bg-1"}`. Harness exemplar: `packages/subagents-plugin/src/bridge/__tests__/quiet-reconcile.test.ts` (`fakePi`).
 - [ ] 1.3 Test (test-plan #X2): created → started → created for A · advance timers · `subagents:list` queried exactly once. Exemplar: `quiet-reconcile.test.ts`.
 - [ ] 1.4 Test (test-plan #X3): bus answers `[]` · created twice for A · exactly 1 query. Exemplar: `quiet-reconcile.test.ts`.
 - [ ] 1.5 Test (test-plan #X4): `subagents:created {id:"F", details:{}}` (foreground) · advance timers · 0 queries. Exemplar: `quiet-reconcile.test.ts`.
-- [ ] 1.6 `packages/subagents-plugin/src/bridge/AGENTS.md` rows for `index.ts` and `__tests__/quiet-reconcile.test.ts`: update.
+- [ ] 1.6 Test (test-plan #X6): bridge-ready query unanswered, then the bus answers `[{id:"bg-1",agentId:"A",status:"running"}]` · emit bridge-ready, background `subagents:created {id:"A"}`, `advanceTimersByTime(0)` · one `kind:"init"` snapshot during the created emit, then exactly one `kind:"quiet"` snapshot listing `{agentId:"A",id:"bg-1"}`. Exemplar: `quiet-reconcile.test.ts` (`fakePi`, `BRIDGE_READY_CHANNEL`).
+- [ ] 1.7 `packages/subagents-plugin/src/bridge/AGENTS.md` rows for `index.ts` and `__tests__/quiet-reconcile.test.ts`: update.
 
 ## 2. Wait progress rows (AgentControl renderer)
 
@@ -21,10 +22,11 @@ Write each test first and see it fail before the implementation task it covers. 
 - [ ] 2.6 Test (test-plan #E5): text `bg-n1: paused (Run — task) run 1` · blocking wait · row running. Exemplar: `AgentControlRenderer.test.tsx`.
 - [ ] 2.7 Test (test-plan #E6): `progress:["bg-zz"]`, row status `error` · render · minimal row `data-state="stopped"`. Exemplar: `AgentControlRenderer.test.tsx`.
 - [ ] 2.8 Make `orderRows` sort by state group, then the producer's list order (stable index); remove the `lastFrameAt` comparator and the `ControlRow.lastFrameAt` field. Verify: `AgentControlRenderer.test.tsx` ordering tests green.
-- [ ] 2.9 Test (test-plan #E14): running R1 (`lastFrameAt` 10), R2 (20) listed R1, R2 · re-render after R1's `lastFrameAt` becomes 30 · order stays `R1, R2`. Exemplar: `AgentControlRenderer.test.tsx` (`renderControl`, `rerender`).
-- [ ] 2.10 Test (test-plan #E15): running R1, R2 with R2 asking · render · order `R2, R1`. Exemplar: `AgentControlRenderer.test.tsx`.
-- [ ] 2.11 Test (test-plan #E16): update existing #E5 (`orders asking → finished in result → running by newest frame → older finished`) · render the 5-agent mix · order `Ask, Fresh, R1, R2, Older`. Exemplar: `AgentControlRenderer.test.tsx`.
-- [ ] 2.12 `packages/subagents-plugin/src/client/AGENTS.md` rows for `AgentControlRenderer.tsx` and its test: update.
+- [ ] 2.9 Test (test-plan #O1): running R1 (`lastFrameAt` 10), R2 (20) listed R1, R2 · re-render after R1's `lastFrameAt` becomes 30 · order stays `R1, R2`. Exemplar: `AgentControlRenderer.test.tsx` (`renderControl`, `rerender`).
+- [ ] 2.10 Test (test-plan #O2): running R1, R2 · R2 asking → render, then R2 running with `lastFrameAt` newer than R1 → re-render · first `R2, R1`, then `R1, R2` (must fail on today's newest-frame order). Exemplar: `AgentControlRenderer.test.tsx`.
+- [ ] 2.11 Test (test-plan #O3): update the archived background-subagent-ux #E5 test (`orders asking → finished in result → running by newest frame → older finished`) and retag it `#O3` · render the 5-agent mix · order `Ask, Fresh, R1, R2, Older`. Exemplar: `AgentControlRenderer.test.tsx`.
+- [ ] 2.12 Test (test-plan #O4): running R1, R2 listed R1, R2 · R1 completed in session state with no entries → render, then result with `entries:[{id: R1, kind: "done"}]` → re-render · first `R2, R1`, then `R1, R2`. Exemplar: `AgentControlRenderer.test.tsx`.
+- [ ] 2.13 `packages/subagents-plugin/src/client/AGENTS.md` rows for `AgentControlRenderer.tsx` and its test: update.
 
 ## 3. Client snapshot application
 

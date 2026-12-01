@@ -27,7 +27,7 @@ The bridge SHALL track when it last saw a frame for each background agent it kno
 
 ### Requirement: A background spawn links its bg- id at once
 
-When the bridge sees a background `subagents:created` frame for an agent not yet linked to a `bg-` id, it SHALL query `subagents:list` once, after that frame has been forwarded, and publish the answer as a `kind: "quiet"` registry snapshot, so the client row carries the `bg-` id before any question or quiet period. At most once per agent; never for a foreground frame. This query is outside the quiet-poll budget.
+When the bridge sees a background `subagents:created` frame for an agent not yet linked to a `bg-` id, it SHALL query `subagents:list` once, after that frame has been forwarded, and publish the answer as a `kind: "quiet"` registry snapshot, so the client row carries the `bg-` id before any question or quiet period. At most once per agent, decided when the created frame arrives; never for a foreground frame. This query is outside the quiet-poll budget.
 
 #### Scenario: Spawn snapshot carries the bg- id
 - **GIVEN** the producer registers background agent A as `bg-1` before emitting its created frame
@@ -47,6 +47,16 @@ When the bridge sees a background `subagents:created` frame for an agent not yet
 - **GIVEN** background agent B is running and not listed in A's spawn snapshot
 - **WHEN** the snapshot is applied
 - **THEN** B SHALL stay running
+
+#### Scenario: Bridge-ready retry does not swallow the spawn link
+- **GIVEN** the bridge-ready registry query got no answer, so the first lifecycle frame triggers an init retry
+- **WHEN** the first background `subagents:created` for A arrives and the retry publishes an init snapshot listing A during that frame
+- **THEN** one further quiet snapshot listing A with its `bg-` id SHALL be published after A's created frame has been forwarded
+
+#### Scenario: Spawn while offline shares the registry slot
+- **GIVEN** the bridge is not connected and an init snapshot is waiting to be sent
+- **WHEN** a background spawn publishes its link snapshot
+- **THEN** only the newest registry snapshot SHALL be kept and sent on connect, as for every registry snapshot
 
 #### Scenario: Foreground spawn
 - **WHEN** a `subagents:created` frame without `details.background: true` arrives
