@@ -1,10 +1,12 @@
 // @ts-check
 // Headless runs of a scripted frame against a RUNNING mock site:
 //   mock-check <ref> [--loops N] [--url U]   N loops (default 3), exit 1 on any failed loop
+//   mock-check <mock-id> [--loops N]         Locate problems (exit 1), then the Locate pane(s) and every
+//                                            scripted frame, N loops each; unknown id -> exit 2
 //   mock-video <ref> [--out F] [--url U]     record one loop to .webm (default: project build cache)
 // The pane page (`?pane=<id>/<frame>/<side>&mkLoops=N`) runs the script and
 // publishes `window.__mkHealth = { completed, failed, errors }`.
-// See change: add-mock-site-exact-env (design D4, D7).
+// See change: add-mock-site-exact-env (design D4, D7), add-mock-locate-frame (D8).
 
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -33,7 +35,7 @@ function parseArgs(argv) {
     else if (a === "--out") out = argv[++i];
     else pos.push(a);
   }
-  if (!pos[0]) return { ok: false, error: "missing <ref> (#<id>/<frame>[/<side>])" };
+  if (!pos[0]) return { ok: false, error: "missing <ref> (#<id>[/<frame>[/<side>]])" };
   return { ok: true, ref: pos[0], loops, url, ...(out ? { out } : {}) };
 }
 
@@ -44,8 +46,33 @@ function paneSpec(ref) {
   return `${r.id}/${r.frame}/${r.side ?? "proposed"}`;
 }
 
-/** @param {{ completed: number, failed: number, errors?: string[] }} h */
-const summary = (h) => [`completed ${h.completed}, failed ${h.failed}`, ...(h.errors ?? []).map((e) => `  ${e}`)].join("\n");
+/** @param {{ completed: number, failed: number, errors?: string[], loopMs?: number[] }} h */
+const summary = (h) => {
+  const mean = h.loopMs?.length ? `, mean ${Math.round(h.loopMs.reduce((a, b) => a + b, 0) / h.loopMs.length)} ms` : "";
+  return [`completed ${h.completed}, failed ${h.failed}${mean}`, ...(h.errors ?? []).map((e) => `  ${e}`)].join("\n");
+};
+
+/**
+ * @typedef {{ checked: string | null, problems: string[], panes: string[] }} MockPage
+ * What the site shows for `#<id>`: the shown mock section's id, its Locate problems, and its
+ * runnable pane specs (`data-mk-locate-checked`, `data-mk-locate-problems`, `data-mk-panes`).
+ * @param {string} url @param {string} id @returns {Promise<MockPage>}
+ */
+async function inspectMock(url, id) {
+  await assertSite(url);
+  const { browser } = await launchChromium(await chromium());
+  try {
+    const page = await browser.newPage();
+    await page.goto(joinUrl(url, `#${id}`));
+    const sec = await page.waitForSelector("section[data-mk-locate-checked]", { timeout: 30_000 }).catch(() => null);
+    if (!sec) return { checked: null, problems: [], panes: [] };
+    const attr = async (/** @type {string} */ n) => String((await sec.getAttribute(n)) ?? "");
+    const split = (/** @type {string} */ v, /** @type {RegExp} */ re) => v.split(re).filter(Boolean);
+    return { checked: await attr("data-mk-locate-checked"), problems: split(await attr("data-mk-locate-problems"), /,/), panes: split(await attr("data-mk-panes"), /\s+/) };
+  } finally {
+    await browser.close();
+  }
+}
 
 /** Default video file: the project's build cache, never a mock dir. @param {string} root @param {string} spec @param {string} [out] */
 export function videoPath(root, spec, out) {
@@ -96,6 +123,39 @@ async function runCheck(o, deps = {}) {
   }
 }
 
+/**
+ * `mock-check <mock-id>`: Locate problems first (exit 1, nothing run), then every pane N loops.
+ * @param {{ id: string, loops: number, url: string }} o
+ * @param {{ open?: (url: string) => Promise<{ health: any, close: () => Promise<void> }>, inspect?: (url: string, id: string) => Promise<MockPage> }} deps
+ * @returns {Promise<{ code: number, out: string }>}
+ */
+async function checkMock(o, deps) {
+  const page = await (deps.inspect ?? inspectMock)(o.url, o.id);
+  if (page.checked !== o.id) return { code: 2, out: `unknown mock ${o.id}` };
+  if (page.problems.length) return { code: 1, out: page.problems.map((p) => `${p} ${o.id}`).join("\n") };
+  const lines = [];
+  let failed = false;
+  for (const spec of page.panes) {
+    const h = await runCheck({ spec, loops: o.loops, url: o.url }, deps);
+    failed ||= h.failed > 0;
+    lines.push(`${spec}: ${summary(h)}`);
+  }
+  return { code: failed ? 1 : 0, out: lines.join("\n") || `${o.id}: no scripted panes` };
+}
+
+/**
+ * `mock-check <mock-id>` path: null when the ref names a frame (the frame path runs instead).
+ * @param {{ ref: string, loops: number, url: string }} a @param {Parameters<typeof checkMock>[1]} deps
+ * @returns {Promise<{ code: number, out: string } | null>}
+ */
+async function checkBareId(a, deps) {
+  let r;
+  try { r = parseRef(a.ref); } catch (e) { return { code: 2, out: String(/** @type {Error} */ (e).message) }; }
+  if (r.frame !== undefined) return null;
+  try { return await checkMock({ id: r.id, loops: a.loops, url: a.url }, deps); }
+  catch (e) { return { code: 1, out: String(/** @type {Error} */ (e).message).split("\n")[0] }; }
+}
+
 /** @param {{ spec: string, url: string, out: string }} o */
 async function runVideo(o) {
   await assertSite(o.url);
@@ -119,13 +179,17 @@ async function runVideo(o) {
 
 /**
  * @param {"check"|"video"} kind @param {string[]} argv @param {string} cwd
- * @param {{ open?: (url: string) => Promise<{ health: any, close: () => Promise<void> }> }} [deps]
+ * @param {{ open?: (url: string) => Promise<{ health: any, close: () => Promise<void> }>, inspect?: (url: string, id: string) => Promise<MockPage> }} [deps]
  * @returns {Promise<{ code: number, out: string }>}
  */
 export async function main(kind, argv, cwd = process.cwd(), deps = {}) {
   const a = parseArgs(argv);
-  const usage = kind === "check" ? "usage: mock-check <ref> [--loops N] [--url U]" : "usage: mock-video <ref> [--out file.webm] [--url U]";
+  const usage = kind === "check" ? "usage: mock-check <mock-id | ref> [--loops N] [--url U]" : "usage: mock-video <ref> [--out file.webm] [--url U]";
   if (!a.ok) return { code: 2, out: `${a.error}\n${usage}` };
+  if (kind === "check") {
+    const byId = await checkBareId(a, deps);
+    if (byId) return byId;
+  }
   let spec;
   try { spec = paneSpec(a.ref); } catch (e) { return { code: 2, out: String(/** @type {Error} */ (e).message) }; }
   try {

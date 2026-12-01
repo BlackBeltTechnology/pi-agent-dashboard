@@ -281,8 +281,11 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "GET", path: "/api/preferences/display", tier: "observe" },
   { method: "GET", path: "/api/preferences/worktree-auto-init", tier: "observe" },
   { method: "GET", path: "/api/provider-auth/catalogue-ready", tier: "observe" },
+  // Host gcloud/AWS findings (names only) and key-file project/account: credential-write tier. See change: add-provider-env-config (D6, D7).
+  { method: "GET", path: "/api/provider-auth/detect", tier: "operate" },
   { method: "GET", path: "/api/provider-auth/flow/:flowId", tier: "operate" },
   { method: "GET", path: "/api/provider-auth/handlers", tier: "operate" },
+  { method: "GET", path: "/api/provider-auth/key-file", tier: "operate" },
   // Names the pi config files still holding a renamed provider id (no values). See change: update-pi-core-1-1-adopt-apis.
   { method: "GET", path: "/api/provider-auth/legacy-provider-ids", tier: "operate" },
   { method: "GET", path: "/api/provider-auth/providers", tier: "operate" },

@@ -64,10 +64,7 @@ describe.skipIf(!CI_SCENARIOS)("live knip scan", () => {
 
   it("#G6 does not report a directly-imported module as unused", () => {
     // canvas-tool.ts is imported by bridge.ts; the unrooted spike called it dead.
-    for (const mod of [
-      "packages/extension/src/canvas-tool.ts",
-      "packages/flows-plugin/src/bridge/flow-question-adapter.ts",
-    ]) {
+    for (const mod of ["packages/extension/src/canvas-tool.ts"]) {
       expect(unusedFiles, `${mod} is imported directly`).not.toContain(mod);
     }
   });

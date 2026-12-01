@@ -50,8 +50,8 @@ import { useAsyncAction } from "../../hooks/useAsyncAction.js";
 import { PROVIDER_AUTH_EVENT } from "../../hooks/useProvidersReady.js";
 import { getApiBase } from "../../lib/api/api-context.js";
 import { type ProviderHealth, refreshProviderModels, testProvider } from "../../lib/api/providers-api.js";
-import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { claudeCompatStore } from "../../lib/claude-compat/claude-compat-store.js";
+import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { logRejection } from "../../lib/report-error.js";
 import { InlineMessage } from "../primitives/InlineMessage.js";
 import { Toast, type ToastVariant, useToast } from "../primitives/Toast.js";
@@ -69,6 +69,16 @@ import {
   isConfiguredRow,
   ProviderAddDialog,
 } from "./ProviderAddDialog.js";
+import {
+  type ApiKeySaveBody,
+  type ApiKeySaveFailure,
+  type EnvDraft,
+  KeyCheckFailedNotice,
+  ProviderEnvFields,
+  refusalMessage,
+  rowEnvSummary,
+  rowEnvWarning,
+} from "./ProviderEnvFields.js";
 import { derivePillView, type LiveTestResult, ProviderHealthPill } from "./ProviderHealthPill.js";
 import { fetchRadiusMcpOffer, RadiusMcpOffer, type RadiusMcpOfferInfo } from "./RadiusMcpOffer.js";
 
@@ -188,16 +198,46 @@ async function deleteProvider(id: string, fallback: string): Promise<void> {
   }
 }
 
-/** PUT an api-key credential. Returns the inline error message, or null on success. */
-async function putApiKey(id: string, key: string): Promise<string | null> {
+/** A Vertex key check is re-read once per second while pending, for at most this many reads (12 s). */
+const KEY_CHECK_POLL_MS = 1000;
+const KEY_CHECK_POLL_MAX = 12;
+
+type PutResult = { ok: true; row?: ProviderAuthStatus } | { ok: false; failure: ApiKeySaveFailure };
+
+/** PUT an api-key credential (key and/or `env` patch). Success carries the fresh status row. */
+async function putApiKey(id: string, body: ApiKeySaveBody): Promise<PutResult> {
   const res = await fetch(`${getApiBase()}/api/provider-auth/api-key`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ provider: id, key }),
+    body: JSON.stringify({ provider: id, ...body }),
   });
-  if (res.ok) return null;
-  const body = await res.json().catch(() => null);
-  return conflictMessage(body) || (body && typeof body.error === "string" ? body.error : null) || i18nT("err.apiKeyWriteFailed", undefined, "Failed to save the API key.");
+  if (res.ok) {
+    const data: any = await res.json().catch(() => null);
+    const row = data && typeof data === "object" && data.row && typeof data.row === "object" ? (data.row as ProviderAuthStatus) : undefined;
+    return { ok: true, row };
+  }
+  const data = await res.json().catch(() => null);
+  const name = typeof data?.vars?.name === "string" ? data.vars.name : undefined;
+  const message =
+    conflictMessage(data) ||
+    refusalMessage(data?.code, name) ||
+    (data && typeof data.error === "string" ? data.error : null) ||
+    i18nT("err.apiKeyWriteFailed", undefined, "Failed to save the API key.");
+  return { ok: false, failure: { message, code: typeof data?.code === "string" ? data.code : undefined, name } };
+}
+
+/** Resolves after `ms`, or early when `signal` aborts (callers re-check `signal.aborted`). */
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal.aborted) return resolve();
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => { clearTimeout(timer); resolve(); }, { once: true });
+  });
+}
+
+/** Replace `row` in `rows` by id (append when absent). */
+function upsertRow(rows: ProviderAuthStatus[], row: ProviderAuthStatus): ProviderAuthStatus[] {
+  return rows.some((r) => r.id === row.id) ? rows.map((r) => (r.id === row.id ? row : r)) : [...rows, row];
 }
 
 /** PATCH a single custom endpoint (upsert). Returns the inline error message, or null. */
@@ -338,6 +378,13 @@ export function ProviderAuthSection({ onCredentialsChanged }: {
     setPendingHealth(new Set());
   }, []);
   const reconcileTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  // Aborted on unmount: ends a pending key-check poll without touching state afterwards.
+  const unmountAbortRef = useRef(new AbortController());
+  useEffect(() => {
+    unmountAbortRef.current = new AbortController();
+    const ac = unmountAbortRef.current;
+    return () => ac.abort();
+  }, []);
   const { messages, showToast, dismissToast } = useToast();
   // Claude subscription compat prompt, asked once per Anthropic subscription
   // sign-in completion. See change: retire-anthropic-messages-bridge.
@@ -628,10 +675,38 @@ export function ProviderAuthSection({ onCredentialsChanged }: {
 
   // ── Write paths (every success funnels into handleChanged) ────────────────
 
-  /** Dialog/row api-key save. Returns the inline error, or null on success. */
-  const saveApiKey = useCallback(async (id: string, key: string): Promise<string | null> => {
-    const failure = await putApiKey(id, key);
-    if (failure) return failure;
+  /**
+   * Dialog/row api-key save. Returns the inline failure, or null on success.
+   * A Vertex key is re-read once per second while its check is pending (max
+   * 12 s), then the write closes as saved; a failed check leaves the pane
+   * open with Google's reason (the key IS saved, so the list still refreshes).
+   */
+  const saveApiKey = useCallback(async (id: string, body: ApiKeySaveBody): Promise<ApiKeySaveFailure | null> => {
+    const signal = unmountAbortRef.current.signal;
+    const result = await putApiKey(id, body);
+    if (signal.aborted) return null;
+    if (!result.ok) return result.failure;
+    let row = result.row;
+    const first = result.row;
+    if (first) setStatuses((prev) => upsertRow(prev, first));
+    if (row?.keyCheck?.state === "pending") {
+      for (let i = 0; i < KEY_CHECK_POLL_MAX && row?.keyCheck?.state === "pending"; i++) {
+        await sleep(KEY_CHECK_POLL_MS, signal);
+        if (signal.aborted) return null;
+        try {
+          const rows = await fetchStatus();
+          if (signal.aborted) return null;
+          setStatuses(rows);
+          row = rows.find((r) => r.id === id);
+        } catch {
+          // A failed read counts against the 12 s budget; the next tick retries.
+        }
+      }
+      if (row?.keyCheck?.state === "failed") {
+        handleChanged();
+        return { message: row.keyCheck.message ?? "", keyCheck: true };
+      }
+    }
     setDialogProvider(undefined);
     handleChanged();
     return null;
@@ -941,25 +1016,34 @@ function AuthRow({ provider, kind, onChanged, showToast, onCompatSaveFailed, onE
   showToast: (text: string, variant?: ToastVariant) => void;
   /** Present only on the `anthropic` row: shows the Claude subscription compat switch. */
   onCompatSaveFailed?: () => void;
-  onEditKey: (id: string, key: string) => Promise<string | null>;
+  onEditKey: (id: string, body: ApiKeySaveBody) => Promise<ApiKeySaveFailure | null>;
 }) {
   const [editing, setEditing] = useState(false);
-  const [keyValue, setKeyValue] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [draft, setDraft] = useState<EnvDraft | null>(null);
+  const [failure, setFailure] = useState<ApiKeySaveFailure | null>(null);
   const [saving, setSaving] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  const refusal = failure?.code?.startsWith("provider_auth.env_") && failure.name !== undefined ? { code: failure.code, name: failure.name } : null;
+  const error = failure && !failure.keyCheck && !refusal ? failure.message : null;
+  const envWarning = kind === "api-key" ? rowEnvWarning(provider) : null;
+  const envSummary = kind === "api-key" ? rowEnvSummary(provider) : null;
 
-  const saveEditedKey = async () => {
-    if (!keyValue.trim()) return;
+  const saveEdited = async () => {
+    if (!draft?.ready || !draft.body) return;
     setSaving(true);
-    setError(null);
-    const failure = await onEditKey(provider.id, keyValue.trim());
+    setFailure(null);
+    const result = await onEditKey(provider.id, draft.body);
+    if (!mounted.current) return;
     setSaving(false);
-    if (failure) {
-      setError(failure);
+    if (result) {
+      setFailure(result);
       return;
     }
     setEditing(false);
-    setKeyValue("");
   };
 
   // Sign-out / key-removal are synchronous REST deletes — confirm:"http" +
@@ -1016,7 +1100,16 @@ function AuthRow({ provider, kind, onChanged, showToast, onCompatSaveFailed, onE
             {kind === "api-key" && provider.maskedKey && (
               <code className="font-mono">{provider.maskedKey}</code>
             )}
+            {envSummary && (
+              <span data-testid="provider-env-summary">{provider.maskedKey ? ` · ${envSummary}` : envSummary}</span>
+            )}
           </div>
+          {envWarning && (
+            <div className="flex items-center gap-1 mt-0.5 text-xs text-[var(--severity-warning-fg)]" data-testid="provider-env-not-ready">
+              <Icon path={mdiAlert} size={0.45} />
+              {envWarning}
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-2">
           {kind === "subscription" && provider.authenticated && (
@@ -1059,23 +1152,31 @@ function AuthRow({ provider, kind, onChanged, showToast, onCompatSaveFailed, onE
       {/* Key entry lives in exactly two places: the Add-provider dialog, and
           this Edit state (provider-auth-ui). Never at rest. */}
       {kind === "api-key" && editing && (
-        <div className="flex items-center gap-2 mt-1">
-          <input
-            type="password"
-            value={keyValue}
-            onChange={(e) => setKeyValue(e.target.value)}
-            placeholder={i18nT("gateway.pasteApiKey", undefined, "Paste API key…")}
-            className="flex-1 px-2 py-1 text-xs rounded bg-[var(--bg-secondary)] border border-[var(--border-secondary)] text-[var(--text-primary)] placeholder-[var(--text-muted)] font-mono"
-            onKeyDown={(e) => { if (e.key === "Enter") void saveEditedKey().catch(logRejection("AuthRow.saveEditedKey")); }}
-            autoFocus
+        // A div, not a <form>: the file picker nests inside and its buttons must not submit.
+        <div className="mt-1 space-y-2" data-testid="provider-edit"
+          onKeyDown={(e) => {
+            const target = e.target as HTMLElement;
+            if (e.key === "Enter" && target.tagName === "INPUT" && !target.closest('[role="dialog"]')) {
+              e.preventDefault();
+              void saveEdited().catch(logRejection("AuthRow.saveEdited"));
+            }
+          }}>
+          <ProviderEnvFields
+            providerId={provider.id}
+            stored={provider}
+            refusal={refusal}
+            onChange={(d) => { setDraft(d); setFailure(null); }}
           />
-          <button onClick={() => void saveEditedKey()} disabled={saving || !keyValue.trim()} className="flex items-center gap-1 px-2 py-1 text-xs rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50">
-            <Icon path={mdiContentSave} size={0.5} />
-            {i18nT("common.save2", undefined, "Save")}
-          </button>
-          <button onClick={() => { setEditing(false); setKeyValue(""); }} className="px-2 py-1 text-xs rounded bg-[var(--bg-secondary)] text-[var(--text-muted)]">
-            {i18nT("common.cancel", undefined, "Cancel")}
-          </button>
+          {failure?.keyCheck && <KeyCheckFailedNotice message={failure.message} />}
+          <div className="flex items-center justify-end gap-2">
+            <button type="button" onClick={() => void saveEdited().catch(logRejection("AuthRow.saveEdited"))} disabled={saving || !draft?.ready} className="flex items-center gap-1 px-2 py-1 text-xs rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50">
+              <Icon path={mdiContentSave} size={0.5} />
+              {i18nT("common.save2", undefined, "Save")}
+            </button>
+            <button type="button" onClick={() => { setEditing(false); setFailure(null); }} className="px-2 py-1 text-xs rounded bg-[var(--bg-secondary)] text-[var(--text-muted)]">
+              {i18nT("common.cancel", undefined, "Cancel")}
+            </button>
+          </div>
         </div>
       )}
 

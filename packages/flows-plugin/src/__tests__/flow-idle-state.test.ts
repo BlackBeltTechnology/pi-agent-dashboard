@@ -91,7 +91,6 @@ const KINDS_STARTED_PAYLOAD = {
   flowName: "test:kinds",
   task: "",
   source: "/p/.pi/flows/flows/test/kinds/flow.yaml",
-  autonomousMode: true,
   steps: [
     { id: "a", stepType: "agent", agent: "alpha", blockedBy: [], onError: "fix" },
     { id: "fk", stepType: "fork", blockedBy: [], branches: { one: "c", two: "cd" }, onError: "fix" },

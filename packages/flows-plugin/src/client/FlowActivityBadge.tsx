@@ -12,7 +12,7 @@
 
 import { useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type { FlowStatus } from "../types.js";
-import { mdiAlertCircle, mdiCheckCircle, mdiLoading, mdiStop, mdiStopCircle } from "@mdi/js";
+import { mdiAlertCircle, mdiCheckCircle, mdiHelpCircleOutline, mdiLoading, mdiStop, mdiStopCircle } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import React, { type ReactNode } from "react";
 
@@ -30,6 +30,12 @@ export interface FlowActivityBadgeProps {
   status?: FlowStatus;
   /** When provided AND status === "running", renders an "Abort" button after the badge. */
   onAbort?: () => void;
+  /** Whole-run waiting state (open parent questions). `waiting`: a static
+   *  purple `?`, `· waiting` and the nearest time; `mixed`: spinner, counts and
+   *  a purple `?N`. See change: adopt-flow-parent-mailbox (D6). */
+  waiting?: { kind: "waiting" | "mixed"; n: number; remaining?: string | null } | null;
+  /** **Ask session** control, rendered before Abort while waiting / mixed. */
+  askSession?: ReactNode;
 }
 
 export function FlowActivityBadge({
@@ -38,23 +44,55 @@ export function FlowActivityBadge({
   agentsTotal,
   status,
   onAbort,
+  waiting,
+  askSession,
 }: FlowActivityBadgeProps) {
   const t = useT();
-  const { icon, color } = statusConfig[status ?? "running"] ?? statusConfig.running;
   const isRunning = status === "running";
+  const isWaiting = isRunning && waiting?.kind === "waiting";
+  const isMixed = isRunning && waiting?.kind === "mixed";
+  const base = statusConfig[status ?? "running"] ?? statusConfig.running;
+  const { icon, color } = isWaiting
+    ? {
+        icon: <Icon path={mdiHelpCircleOutline} size={0.45} aria-label={t("waitingAria", undefined, "waiting for an answer")} />,
+        color: "text-[var(--accent-purple-text)]",
+      }
+    : base;
 
   return (
     <div className={`text-[11px] flex items-center gap-1 ${color}`}>
       <span className="inline-flex">{icon}</span>
       <span className="truncate flex-1 min-w-0">
         {flowName}
-        {isRunning && agentsTotal != null && agentsTotal > 0 && (
+        {isWaiting && (
+          <span className="font-medium" title={t("waitingAria", undefined, "waiting for an answer")}>
+            {" · "}
+            {t("waitingShort", undefined, "waiting")}
+          </span>
+        )}
+        {isRunning && !isWaiting && agentsTotal != null && agentsTotal > 0 && (
           <span className="text-[var(--text-secondary)]"> · {agentsDone ?? 0}/{agentsTotal} agents</span>
         )}
         {!isRunning && (
           <span className="text-[var(--text-secondary)]"> · {status}</span>
         )}
       </span>
+      {isWaiting && waiting?.remaining && (
+        <span data-testid="flow-badge-remaining" className="text-[var(--text-tertiary)] flex-shrink-0">
+          {waiting.remaining}
+        </span>
+      )}
+      {isMixed && waiting && (
+        <span
+          data-testid="flow-badge-waiting-count"
+          title={t("nWaitingForAnswer", { n: waiting.n }, `${waiting.n} waiting for answer`)}
+          className="inline-flex items-center gap-0.5 rounded-full border border-[var(--tint-purple-border)] bg-[var(--tint-purple-bg)] px-1 font-medium text-[var(--accent-purple-text)] flex-shrink-0"
+        >
+          <Icon path={mdiHelpCircleOutline} size={0.4} />
+          {waiting.n}
+        </span>
+      )}
+      {(isWaiting || isMixed) && askSession}
       {isRunning && onAbort && (
         <button
           type="button"

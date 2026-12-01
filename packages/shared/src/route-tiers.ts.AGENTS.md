@@ -83,3 +83,5 @@ improve-canvas-html-and-url-ux: `/api/live-server/:id/capability` now `observe` 
 `POST /api/plugins/agent-teams/teams/:id/members/:name/stop` and `…/teams/:id/shutdown` `control` (supervision of running work; owner-gated in the plugin); MCP-denylisted by the `/api/plugins/agent-teams/` prefix. See change: add-agent-teams-ui.
 
 - `/api/sim/*` (sim-plugin): GET `config`, `problems`, `problems/:id`, `unlinked` → `observe`; POST `events`, `observe`, `unlinked/:id/link`, DELETE `unlinked/:id`, PUT `config` → `operate`. See change: add-self-improvement-memory.
+
+`GET /api/provider-auth/detect` + `GET /api/provider-auth/key-file` at `operate` (credential-write tier, same as `PUT /api/provider-auth/api-key`). See change: add-provider-env-config.

@@ -5,7 +5,8 @@ project's **real components** in Current | Proposed frames, inside the app's own
 build environment, circles the elements that change with numbered rings, drives
 real interactions with scripts over network fixtures, and shows the page-level
 decision the agent recorded with `mock-decide`. English only; nothing in it is
-app-specific. See changes: add-live-component-mock-site, add-mock-site-exact-env.
+app-specific. See changes: add-live-component-mock-site, add-mock-site-exact-env,
+add-mock-locate-frame.
 
 ## Project setup (once per project)
 
@@ -130,10 +131,49 @@ export default mock;
   ] }
   ```
 - `phone: true` with `steps`: each step renders in its own 375px iframe.
+- Rings draw a 2px line 2px outside the part, above its children and neighbours,
+  under the top bar. It never changes layout; where a pane edge or a clipping box
+  would cut it, that side is drawn just inside. A keyboard-focused ring shows a
+  thicker accent line (also with Highlights off).
 - Start from the example (in the package's source repo only, not in the npm package):
   copy `packages/mockup-loop/examples/2026-11-03-session-pills/mock.tsx` to
   `mockups/<yyyy-mm-dd-slug>/mock.tsx`. `examples/` is not a mock root, so the
   example is never listed by default; a site with no mocks shows "No mocks yet".
+
+## Locate (where the part lives)
+
+Every mock starts with a Locate frame: the whole app page and the user's path from
+the landing view to the reviewed part. It renders first (`#<id>/locate`), is not
+counted as a frame, and keeps every frame ref unchanged.
+
+```tsx
+const mock: Mock = {
+  title: "Flow panel - question node", category: "Flows",
+  locate: {
+    page: <AppPage sessions={sessions} part={<FlowPanel />} />,   // real app shell
+    script: [
+      { say: "Open the session", target: '[data-session-id="s1"]', act: "click", expect: "flow-panel" },
+      { say: "the question node", target: "question-node", act: "spot" },
+    ],
+    phone: { page: <AppPage phone sessions={sessions} part={<FlowPanel />} />, script: [ /* … ends with spot */ ] },
+  },
+  frames: [ /* … */ ],
+};
+```
+
+- `locate`: `page` (the whole page, real app shell), `script` (only the steps a user
+  takes, from the landing view), `width` (default 1100), `height` (default 640),
+  `fixtures`, `clockAt`; `phone` (`page`, `script`, `height` default 760,
+  `fixtures`, `clockAt`) is required when any frame is `phone: true`.
+- The page lays out at its own size; a narrower review column scales the whole
+  pane down (never re-flows or clips it). The Locate pane runs like a scripted
+  frame (pointer, captions, Pause, ◀ / ▶, reduced motion = one paused pane per step).
+- The walk ends with `act: "spot"` on the part. A new part: click its proposed
+  entry point, then spot the new part.
+- Problems (problem list, sidebar entry, page title; `mock-check <mock-id>` exits 1):
+  `NO LOCATE` (no `locate`), `NO PHONE LOCATE` (a phone frame, no `locate.phone`),
+  `LOCATE WITHOUT SPOT` (the walk's last step is not `spot`), `SPOT WITH UNLESS`
+  (a `spot` with `unless` in the walk). Old mocks show `NO LOCATE` until edited.
 
 ## Fixtures (network)
 
@@ -189,7 +229,11 @@ the same real shell around both panes; only the slot differs (fidelity R1).
   ] }
 ```
 
-- `act`: `click` | `type` | `clear` | `hover` | `press` (`key`) | `wait`.
+- `act`: `click` | `type` | `clear` | `hover` | `press` (`key`) | `wait` | `spot`.
+  `spot` moves the pointer to the target, dims the pane outside it, rings it and
+  labels it `You are here: <say>` until the loop ends or the pane remounts (step
+  back removes it). It ignores pointer events, follows the target and stays
+  visible with Highlights off.
   `target`: a test id (tried first) or a CSS selector; portals are found too.
 - Each step waits up to `timeout` (default 4000 ms) for its target. `unless`
   (selector or check) skips the step when it already holds; `expect` must hold
@@ -227,6 +271,10 @@ the same real shell around both panes; only the slot differs (fidelity R1).
   `#<id>/<frame>/<side>/step-<k>`.
 - `mock-check <ref> [--loops N] [--url U]` runs a frame headlessly against a
   running site (default 3 loops) and exits non-zero on any failed loop.
+  `mock-check <mock-id>` first reports the mock's Locate problems (exit 1, nothing
+  run; an id the site does not show: `unknown mock <id>`, exit 2), then runs the
+  Locate frame(s) and every scripted frame, one line per pane with its mean loop
+  time, exit 1 on any failed loop.
   `mock-video <ref> [--out f.webm]` records one loop; default
   `node_modules/.vite-mock-site/videos/` (never a mock dir), path printed.
 - Playwright's pinned Chromium missing → the cached builds are tried newest
@@ -238,6 +286,7 @@ the same real shell around both panes; only the slot differs (fidelity R1).
 |---|---|
 | `#<id>` | the page |
 | `#<id>/<frame>` | frame (1-based) |
+| `#<id>/locate` / `#<id>/locate-phone` | the Locate frame / the phone Locate frame (side `proposed` only) |
 | `#<id>/<frame>/current` / `proposed` | one side |
 | `#<id>/<frame>/<side>/<n>` | one ring, phone frames included |
 | `#<id>/<frame>/<side>/step-<k>` | step k (`steps` cards; a script step pane under reduced motion) |

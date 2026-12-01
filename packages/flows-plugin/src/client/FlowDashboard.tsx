@@ -1,25 +1,23 @@
-import {
-  type InteractiveUiRequestSnapshot,
+import {SettingsStatusPill, 
   usePluginSend,
   useSessionEvents,
-  useSessionInteractiveRequests,
   useT,
-  useUiPrimitiveOrNull,
+  useUiPrimitiveOrNull
 } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { BreadcrumbSlot } from "@blackbelt-technology/pi-dashboard-client-utils/extension-ui/BreadcrumbSlot";
 import { useMobile } from "@blackbelt-technology/pi-dashboard-client-utils/useMobile";
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import type { DashboardSession, ImageContent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import type { FlowState } from "../types.js";
-import { mdiChevronDown, mdiChevronRight, mdiChevronUp, mdiClose, mdiCloseCircleOutline, mdiLoading, mdiPlay, mdiRobotOutline, mdiStop } from "@mdi/js";
-import { SettingsStatusPill } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { mdiChevronDown, mdiChevronRight, mdiChevronUp, mdiClose, mdiCloseCircleOutline, mdiHelpCircleOutline, mdiLoading, mdiPlay, mdiStop } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import React, { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { formatRemaining, nearestExpiry, openQuestions, waitingState } from "../flow-questions.js";
+import type { FlowState } from "../types.js";
+import { openQuestionIds } from "./ask-session-store.js";
 import { FlowGraph, flowStateToGraphSteps } from "./FlowGraph.js";
 import { FlowHeaderActions } from "./FlowHeaderActions.js";
 import { FlowLaunchDialog } from "./FlowLaunchDialog.js";
-import { FlowQuestionCard } from "./FlowQuestionCard.js";
-import { FlowQuestionTranscriptPill } from "./FlowQuestionTranscriptPill.js";
+import { AskSessionButton, AskSessionProvider, useAskSessionApi } from "./AskSession.js";
 import { FlowStepCards, stepStateCounts } from "./FlowStepCards.js";
 import { FlowSummarySections, FlowSummaryStatus } from "./FlowSummary.js";
 import { type FlowsSessionState, useFlowsSessionState } from "./FlowsSessionStateContext.js";
@@ -27,10 +25,10 @@ import { type FlowTab, FlowTabBar } from "./FlowTabBar.js";
 import { FlowYamlPopoverButton } from "./FlowYamlPopoverButton.js";
 import { clearAttachment, resolveBaseline, useFlowAttachment } from "./flow-attach-store.js";
 import { useFlowCollapsePersisted } from "./flow-collapse-storage.js";
-import { fetchFlowFile, type FlowNodeFiles, useFlowNodeFiles, withNodeFiles } from "./flow-files.js";
+import { type FlowNodeFiles, fetchFlowFile, useFlowNodeFiles, withNodeFiles } from "./flow-files.js";
 import { buildIdleFlowState, type FlowAttachment, type FlowSlot, type IdleLoad, resolveFlowSlot } from "./flow-idle-state.js";
-import { makeSafeSend } from "./send-safe.js";
 import { useFlowCatalog } from "./useFlowCatalog.js";
+import { useMinuteClock } from "./useMinuteClock.js";
 
 /**
  * Selection survives run progress; it resets only when the displayed flow
@@ -115,15 +113,68 @@ interface FlowDashboardIdle {
   runDisabled?: boolean;
   /** Reason of the latest rejected start for this flow, shown inline. */
   rejectionReason?: string;
-  /** Path-opened by the agent (`flow_open`): no Run, no AUTO, a view-only label. See change: add-flow-open-tool (D7). */
+  /** Path-opened by the agent (`flow_open`): no Run, a view-only label. See change: add-flow-open-tool (D7). */
   viewOnly?: boolean;
 }
 
-export function FlowDashboard({
+type FlowDashboardProps = Parameters<typeof FlowDashboardPanel>[0];
+
+/** Purple open-question pill: `? N question(s) · <nearest>`. The count is
+ *  announced (`role="status"`); the time is not. See change: adopt-flow-parent-mailbox (D6). */
+function QuestionPill({ count, remaining }: { count: number; remaining?: string | null }) {
+  const t = useT();
+  return (
+    <span
+      data-testid="flow-question-pill"
+      className="inline-flex items-center gap-0.5 rounded-full border border-[var(--tint-purple-border)] bg-[var(--tint-purple-bg)] px-1.5 py-px text-[10px] font-medium text-[var(--accent-purple-text)] shrink-0"
+    >
+      <Icon path={mdiHelpCircleOutline} size={0.42} />
+      <span role="status" aria-live="polite">
+        {count === 1
+          ? t("questionsOne", { n: count }, `${count} question`)
+          : t("questionsMany", { n: count }, `${count} questions`)}
+      </span>
+      {remaining ? <span>{` · ${remaining}`}</span> : null}
+    </span>
+  );
+}
+
+/** Collapsed-header **Ask session**: one request per open question not yet sent. */
+function HeaderAskSession({ questionIds, testId }: { questionIds: readonly string[]; testId: string }) {
+  const api = useAskSessionApi();
+  if (!api || questionIds.length === 0) return null;
+  const unsent = api.unsent(questionIds);
+  return (
+    <AskSessionButton
+      size="line"
+      testId={testId}
+      view={{ note: "unread", disabled: unsent.length === 0, sent: false }}
+      onAsk={() => api.ask(unsent)}
+    />
+  );
+}
+
+export function FlowDashboard(props: FlowDashboardProps) {
+  // One Ask session binding per panel (cards + headers share it). Only with a
+  // session: the store folds that session's results. See change:
+  // adopt-flow-parent-mailbox (D5).
+  const { flowState, flowStates } = props;
+  const openIds = useMemo(
+    () => openQuestionIds([flowState, ...(flowStates?.values() ?? [])]),
+    [flowState, flowStates],
+  );
+  if (!props.sessionId) return <FlowDashboardPanel {...props} />;
+  return (
+    <AskSessionProvider sessionId={props.sessionId} openIds={openIds}>
+      <FlowDashboardPanel {...props} />
+    </AskSessionProvider>
+  );
+}
+
+function FlowDashboardPanel({
   flowState,
   flowStates,
   onAbort,
-  onToggleAutonomous,
   onDismiss,
   onSendPrompt,
   session,
@@ -136,7 +187,6 @@ export function FlowDashboard({
   /** All flow states (one per distinct flow run this session) for tab navigation */
   flowStates?: Map<string, FlowState>;
   onAbort: () => void;
-  onToggleAutonomous: () => void;
   onDismiss: () => void;
   onSendPrompt?: (text: string, images?: import("@blackbelt-technology/pi-dashboard-shared/types.js").ImageContent[]) => void;
   /** Phase-2 decorator host — carries breadcrumb + agent-metric descriptors. */
@@ -274,6 +324,25 @@ export function FlowDashboard({
     ? t("flowNotStarted", undefined, "not started")
     : t("stepsCount", { done: doneCount, total: totalCount }, `${doneCount}/${totalCount} steps`);
 
+  // Parent-mailbox questions: the run's open questions, the whole-run waiting
+  // state and one 30 s clock for every remaining time in this panel.
+  // See change: adopt-flow-parent-mailbox (D6).
+  const runOpen = isRunning ? openQuestions(flowState) : [];
+  const runOpenIds = runOpen.map((q) => q.id);
+  const shownOpen = openQuestions(shownState);
+  const waiting = isRunning ? waitingState(flowState) : null;
+  const now = useMinuteClock([...runOpen, ...shownOpen].some((q) => typeof q.expiresAt === "number"));
+  const remainingOf = (state: FlowState) => {
+    const at = nearestExpiry(state);
+    return at === undefined ? null : formatRemaining(at, now, t);
+  };
+  const runRemaining = runOpen.length > 0 ? remainingOf(flowState) : null;
+  const waitingText = waiting
+    ? waiting.kind === "waiting"
+      ? t("waitingForAnswer", undefined, "waiting for answer")
+      : t("nWaitingForAnswer", { n: waiting.n }, `${waiting.n} waiting for answer`)
+    : null;
+
   const handleTabClick = (tabId: string) => {
     setActiveTabId(tabId);
     setFollowMode(false); // Manual click disables follow
@@ -299,7 +368,9 @@ export function FlowDashboard({
         <span className="text-blue-400 text-sm">π</span>
         <span className="text-sm text-[var(--text-primary)] truncate flex-1">
           {flowState.flowName} · {progressText}
+          {waitingText && <span className="ml-1.5 text-[var(--accent-purple-text)] font-medium">· {waitingText}</span>}
         </span>
+        {runOpen.length > 0 && <QuestionPill count={runOpen.length} remaining={runRemaining} />}
         <span className="text-[10px] text-[var(--text-tertiary)]">tap to expand</span>
       </div>
     );
@@ -367,6 +438,7 @@ export function FlowDashboard({
           {counts.running > 0 && <SettingsStatusPill tone="info">{t("cardsRunning", { n: counts.running }, `${counts.running} running`)}</SettingsStatusPill>}
           {counts.failed > 0 && <SettingsStatusPill tone="error">{t("cardsFailed", { n: counts.failed }, `${counts.failed} failed`)}</SettingsStatusPill>}
           {counts.skipped > 0 && <SettingsStatusPill tone="neutral">{t("cardsSkipped", { n: counts.skipped }, `${counts.skipped} skipped`)}</SettingsStatusPill>}
+          {shownOpen.length > 0 && <QuestionPill count={shownOpen.length} remaining={remainingOf(shownState)} />}
         </span>
       </button>
       <div id={cardsRegionId} hidden={cardsCollapsed} className="p-2 pt-0">
@@ -378,6 +450,7 @@ export function FlowDashboard({
             sessionId={sessionId}
             selectedStepId={selectedStepId}
             onSelect={handleSelectStep}
+            now={now}
           />
         )}
       </div>
@@ -421,7 +494,17 @@ export function FlowDashboard({
         >
           <Icon path={collapsed ? mdiChevronRight : mdiChevronDown} size={0.6} />
         </span>
-        {isRunning ? (
+        {/* Every working step waits on a question → a static purple `?`
+            replaces the spinner; mixed keeps the spinner. (D6) */}
+        {isRunning && waiting?.kind === "waiting" ? (
+          <Icon
+            path={mdiHelpCircleOutline}
+            size={0.55}
+            className="text-[var(--accent-purple-text)] shrink-0"
+            aria-label={t("waitingAria", undefined, "waiting for an answer")}
+            data-testid="flow-waiting-icon"
+          />
+        ) : isRunning ? (
           <Icon path={mdiLoading} size={0.55} className="text-blue-400 animate-spin shrink-0" />
         ) : (
           <span className="text-blue-400 text-sm font-medium">π</span>
@@ -429,22 +512,19 @@ export function FlowDashboard({
         <span className="text-sm text-[var(--text-primary)] truncate flex-1">
           {flowState.flowName}
           <span className="text-[var(--text-tertiary)] ml-1.5">{progressText}</span>
+          {waitingText && (
+            <span data-testid="flow-waiting-text" className="ml-1.5 text-[var(--accent-purple-text)] font-medium">
+              · {waitingText}
+            </span>
+          )}
         </span>
 
-        {/* Controls */}
-        {!idle?.viewOnly && (
-          <button
-            onClick={(e) => { e.stopPropagation(); onToggleAutonomous(); }}
-            aria-pressed={flowState.autonomousMode}
-            className={`text-[10px] px-1.5 py-0.5 rounded border ${
-              flowState.autonomousMode
-                ? "border-green-500/40 text-green-400 bg-green-500/10"
-                : "border-[var(--border-subtle)] text-[var(--text-tertiary)]"
-            }`}
-            title={t("toggleAutonomousMode", undefined, "Toggle autonomous mode")}
-          >
-            <Icon path={mdiRobotOutline} size={0.4} className="inline mr-0.5" />AUTO
-          </button>
+        {/* Collapsed: the open-question pill and Ask session. (D6) */}
+        {collapsed && runOpen.length > 0 && (
+          <>
+            <QuestionPill count={runOpen.length} remaining={runRemaining} />
+            <HeaderAskSession questionIds={runOpenIds} testId="flow-header-ask-session" />
+          </>
         )}
         {headerActions}
         {idle && <IdleControls idle={idle} />}
@@ -470,9 +550,6 @@ export function FlowDashboard({
 
       {isSummary ? (
         <>
-          {/* A question still pending at completion stays answerable while the
-              panel is collapsed. See change: unify-flow-rendering (D1). */}
-          {sessionId && <FlowQuestionsSection sessionId={sessionId} flowId={shownState.flowName} pendingOnly />}
           {/* Completed panel: collapse unmounts the body. Everything UNDER the
               graph lives in ONE fixed-height scroll box so the panel always
               fits the viewport. See change: unify-flow-rendering (D1). */}
@@ -502,16 +579,6 @@ export function FlowDashboard({
           {/* Phase-2 breadcrumb decorator slot. See change: add-extension-ui-decorations. */}
           <BreadcrumbSlot session={session} />
 
-          {/* Pending flow-question card — head of the per-flow FIFO queue.
-             See change: route-flow-asks-to-upper-slot. */}
-          {sessionId && (
-            <FlowQuestionsSection
-              sessionId={sessionId}
-              flowId={shownState.flowName}
-              pendingOnly={!!idle}
-            />
-          )}
-
           {graphBlock}
           {cardsSection}
         </div>
@@ -520,123 +587,6 @@ export function FlowDashboard({
     </div>
   );
 }
-
-/**
- * Renders the head of the per-flow `flow-question` queue. Derived from
- * the shell's active interactive UI requests, filtered by component
- * type `flow-question` and grouped by `flowId`. The first matching
- * request is the head; queue depth shown as a "+N more queued" badge
- * on the rendered card.
- *
- * Returns null when no flow-question is pending for `flowId`.
- *
- * See change: route-flow-asks-to-upper-slot.
- */
-/** Most recent N transcript entries kept visible. See change: fix-flows-plugin-polish (C3). */
-const FLOW_QUESTION_TRANSCRIPT_CAP = 10;
-
-/**
- * Renders the per-flow flow-question transcript above the agent grid.
- *
- * Includes ALL flow-question prompts for `flowId` — pending AND answered —
- * in insertion order (oldest first), capped at {@link FLOW_QUESTION_TRANSCRIPT_CAP}.
- * Pending entries render as the interactive `FlowQuestionCard`;
- * answered/cancelled/dismissed entries render as a collapsed
- * `FlowQuestionTranscriptPill`.
- *
- * Chat suppresses widget-bar prompts (B2) so the slot is the single visible
- * site — no double-render.
- *
- * See change: fix-flows-plugin-polish (C3).
- */
-function FlowQuestionsSection({
-  sessionId,
-  flowId,
-  pendingOnly = false,
-}: {
-  sessionId: string;
-  flowId: string;
-  /** Idle panel: only still-pending questions (no earlier-run transcript).
-   *  See change: attach-flow-before-run (D2). */
-  pendingOnly?: boolean;
-}) {
-  const requests = useSessionInteractiveRequests(sessionId);
-  const send = usePluginSend();
-  // Card callbacks cannot own the send promise — discard it explicitly.
-  // See change: cleanup-client-plugin-promises.
-  const dispatch = useMemo(() => makeSafeSend(send), [send]);
-
-  const queue = useMemo<InteractiveUiRequestSnapshot[]>(() => {
-    const out: InteractiveUiRequestSnapshot[] = [];
-    for (const req of requests) {
-      const cmp = req.params._promptBusComponent as
-        | { type?: string; props?: { flowId?: unknown } }
-        | undefined;
-      if (cmp?.type !== "flow-question") continue;
-      if (cmp?.props?.flowId !== flowId) continue;
-      if (pendingOnly && req.status !== "pending") continue;
-      out.push(req);
-    }
-    return out.slice(-FLOW_QUESTION_TRANSCRIPT_CAP);
-  }, [requests, flowId, pendingOnly]);
-
-  if (queue.length === 0) return null;
-
-  const pendingCount = queue.filter((r) => r.status === "pending").length;
-
-  return (
-    <div data-testid="flow-questions-transcript" className="flex flex-col gap-1">
-      {queue.map((req) => {
-        const props =
-          (req.params._promptBusComponent as { props?: Record<string, unknown> }).props ?? {};
-        const question = typeof props.question === "string" ? props.question : "";
-        if (req.status === "pending") {
-          const submit = (answer: string) => {
-            dispatch({
-              type: "prompt_response",
-              sessionId,
-              promptId: req.requestId,
-              answer,
-              source: "dashboard-flow-question",
-            });
-          };
-          const dismiss = () => {
-            dispatch({ type: "prompt_cancel", sessionId, promptId: req.requestId });
-          };
-          return (
-            <FlowQuestionCard
-              key={req.requestId}
-              sessionId={sessionId}
-              promptId={req.requestId}
-              flowId={typeof props.flowId === "string" ? props.flowId : flowId}
-              stepId={typeof props.stepId === "string" ? props.stepId : ""}
-              question={question}
-              type={(props.type as FlowQuestionCardType) ?? "input"}
-              options={Array.isArray(props.options) ? (props.options as string[]) : undefined}
-              defaultValue={
-                typeof props.defaultValue === "string" ? props.defaultValue : undefined
-              }
-              queueDepth={pendingCount}
-              onSubmit={submit}
-              onDismiss={dismiss}
-            />
-          );
-        }
-        const answer = typeof req.result === "string" ? req.result : undefined;
-        return (
-          <FlowQuestionTranscriptPill
-            key={req.requestId}
-            question={question}
-            answer={answer}
-            status={req.status}
-          />
-        );
-      })}
-    </div>
-  );
-}
-
-type FlowQuestionCardType = "select" | "input" | "confirm" | "editor" | "multiselect";
 
 const LOADING: IdleLoad = Object.freeze({ kind: "loading" }) as IdleLoad;
 
@@ -803,8 +753,7 @@ function FlowSlotMessage({
  */
 export function FlowDashboardClaim({ session }: { session: DashboardSession }) {
   const sessionId = session.id;
-  const { flowState, flowStates, lastFlowStartedAt, lastAutonomousMode, lastRejection } =
-    useFlowsSessionState(sessionId);
+  const { flowState, flowStates, lastFlowStartedAt, lastRejection } = useFlowsSessionState(sessionId);
   const events = useSessionEvents(sessionId);
   // Viewed session's flow panel: re-asks while the catalog is unknown.
   // See change: flows-dock-chip-and-panel-actions (D3, D5).
@@ -847,14 +796,7 @@ export function FlowDashboardClaim({ session }: { session: DashboardSession }) {
   const isIdle = slot.mode === "idle";
   const run = useIdleRun(isIdle, attachment?.id, attachedName, lastRejection);
 
-  // AUTO shows the last known value (engine default on). Shallow override keeps
-  // the memoized agents / dagSteps references. (D8)
-  const idleFlowState = isIdle ? slot.flowState : undefined;
-  const autonomousMode = lastAutonomousMode ?? true;
-  const idleDisplayState = useMemo(
-    () => (idleFlowState ? { ...idleFlowState, autonomousMode } : undefined),
-    [idleFlowState, autonomousMode],
-  );
+  const idleDisplayState = isIdle ? slot.flowState : undefined;
 
   if (typeof import.meta !== "undefined" && (import.meta as { env?: { DEV?: boolean } }).env?.DEV) {
     // eslint-disable-next-line no-console
@@ -869,7 +811,7 @@ export function FlowDashboardClaim({ session }: { session: DashboardSession }) {
 
   // Flow commands go to the flows plugin server as plugin_action, which relays
   // fixed pi events. See change: update-flows-plugin (D2).
-  const flowControl = (action: "flow.abort" | "flow.toggle-autonomous") =>
+  const flowControl = (action: "flow.abort") =>
     send({ type: "plugin_action", pluginId: "flows", sessionId, action });
   // Dismiss names the run so the bridge persists it and replay keeps it gone.
   // See change: persist-flow-run-close (D3, D4).
@@ -938,7 +880,6 @@ export function FlowDashboardClaim({ session }: { session: DashboardSession }) {
             : undefined
         }
         onAbort={() => flowControl("flow.abort")}
-        onToggleAutonomous={() => flowControl("flow.toggle-autonomous")}
         onDismiss={() => dismissRun(shown.runId)}
         onSendPrompt={(text: string, images?: ImageContent[]) =>
           send({ type: "send_prompt", sessionId, text, images })

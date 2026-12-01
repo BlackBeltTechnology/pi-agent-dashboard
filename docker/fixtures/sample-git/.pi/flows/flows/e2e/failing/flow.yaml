@@ -9,5 +9,6 @@ task_required: false
 steps:
   - id: alpha
     type: agent
+    ask: false
     agent: e2e-alpha
     task: "[[faux:model-error]] failing e2e step"

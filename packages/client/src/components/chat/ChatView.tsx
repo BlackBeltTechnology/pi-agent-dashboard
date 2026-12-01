@@ -2511,7 +2511,7 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
         if (msg.role === "interactiveUi") {
           const args = msg.args as any;
           // Suppress widget-bar-placed prompts from chat. A widget-bar slot
-          // owns the render (e.g. the flow plugin's FlowQuestionCard). The
+          // owns the render (a plugin's widget-bar prompt component). The
           // shell uses the placement primitive only — no plugin-specific
           // component-type literals. See change: fix-flows-plugin-polish (B2).
           const cmp = (args?.params as Record<string, unknown> | undefined)?._promptBusComponent as

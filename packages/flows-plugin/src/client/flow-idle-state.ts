@@ -176,7 +176,7 @@ export function buildIdleFlowState(
     seq: 0,
     timestamp: 0,
     eventType: "flow_started",
-    data: { flowName: flow.name, task: "", source: flow.source, autonomousMode: true, steps },
+    data: { flowName: flow.name, task: "", source: flow.source, steps },
   } as unknown as DashboardEvent;
   // flow_started always seeds a state from null.
   return { kind: "ready", flowState: reduceFlowEvent(null, event) as FlowState };

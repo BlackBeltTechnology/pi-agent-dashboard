@@ -140,7 +140,7 @@ test.describe("redesign-providers-settings-page — Add-provider flow (L3)", () 
 
     // The highlighted provider's PANE opened (api_key flowType → key pane).
     await expect(page.getByText("Add Zed Gamma")).toBeVisible();
-    await expect(page.locator("#provider-api-key-input")).toBeVisible();
+    await expect(page.getByTestId("env-api-key")).toBeVisible();
   });
 
   // ── F6 — cross-type suppression, both directions ──────────────────────────
@@ -174,7 +174,7 @@ test.describe("redesign-providers-settings-page — Add-provider flow (L3)", () 
 
     // Enter on the highlighted suppressed entry is a no-op — no pane opens.
     await search.press("Enter");
-    await expect(page.locator("#provider-api-key-input")).toHaveCount(0);
+    await expect(page.getByTestId("env-api-key")).toHaveCount(0);
     await expect(page.getByTestId("dialog-sign-in")).toHaveCount(0);
     await expect(search).toBeVisible();
   });

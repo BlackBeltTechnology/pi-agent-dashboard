@@ -8,15 +8,18 @@ import { initPluginConfigs, publishSessionEvents } from "@blackbelt-technology/d
 import { registerUiPrimitive } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@blackbelt-technology/pi-dashboard-client-utils/useMobile", () => ({ useMobile: () => false }));
+const mobile = vi.hoisted(() => ({ value: false }));
+vi.mock("@blackbelt-technology/pi-dashboard-client-utils/useMobile", () => ({ useMobile: () => mobile.value }));
 
+import { __resetAskStoreForTests, askSession, handleAskResult } from "../client/ask-session-store.js";
 import { FlowDashboardClaim } from "../client/FlowDashboard.js";
+import { SessionFlowActionsClaim } from "../client/SessionFlowActions.js";
 import { __resetFlowAttachStoreForTests, getAttachment, setAttachment } from "../client/flow-attach-store.js";
 import { flowCollapseKey } from "../client/flow-collapse-storage.js";
-import { useIsolatedLocalStorage, completed, editMode, entry, fetchMock, publishCatalog, registry, started, tree } from "./flows-test-harness.js";
+import { useIsolatedLocalStorage, completed, editMode, entry, ev, fetchMock, publishCatalog, registry, started, tree } from "./flows-test-harness.js";
 
 useIsolatedLocalStorage();
 
@@ -48,6 +51,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  mobile.value = false;
+  __resetAskStoreForTests();
 });
 
 let n = 0;
@@ -121,36 +126,36 @@ describe("view-only (path-opened) not-started header (add-flow-open-tool E20)", 
     expect(f.mock.calls.some(([u]) => String(u).includes("/api/pi-resource-file"))).toBe(false);
   });
 
-  it("catalog attachment: Run, AUTO and Edit… present, no view-only label", async () => {
+  it("catalog attachment: Run and Edit… present, no AUTO, no view-only label", async () => {
     const sid = `hdr-S-${++n}`;
     publishCatalog(sid, [entry("ship-it")]);
     act(() => setAttachment(sid, { id: "c1", name: "ship-it", source: "/p/ship-it/flow.yaml", baselineStartedAt: 0 }));
     render(tree(<FlowDashboardClaim session={{ id: sid } as DashboardSession} />));
     await screen.findByTestId("flow-header-actions-idle");
     expect(q("flow-idle-run")).toBeTruthy();
-    expect(auto()).toBeTruthy();
+    expect(auto()).toBeNull();
+    expect(document.querySelector("button[aria-pressed]")).toBeNull();
     expect(q("flow-header-edit-button")).toBeTruthy();
     expect(q("flow-view-only-label")).toBeNull();
   });
 });
 
-/** E39: header Abort / Auto dispatch plugin_action. See change: update-flows-plugin (D2). */
-describe("header Abort / Auto dispatch (E39)", () => {
-  it("sends flow.abort then flow.toggle-autonomous; no flow_control / flow_management", () => {
+/** E39: header Abort dispatches plugin_action. See change: update-flows-plugin (D2).
+ *  AUTO is gone (X7). See change: adopt-flow-parent-mailbox (D8). */
+describe("header Abort dispatch, no AUTO (E39, X7)", () => {
+  it("sends flow.abort; no AUTO toggle; no flow_control / flow_management", () => {
     const sid = `hdr-S-${++n}`;
     const send = vi.fn();
     publishSessionEvents(sid, [
       { ...started("batch:apply", 10, 2), data: { ...started("batch:apply", 10, 2).data, autonomousMode: true } },
     ]);
     render(tree(<FlowDashboardClaim session={{ id: sid } as DashboardSession} />, send));
-    const auto = screen.getByTitle("Toggle autonomous mode");
-    expect(auto.getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelector("button[aria-pressed]")).toBeNull();
+    expect(screen.queryByTitle("Toggle autonomous mode")).toBeNull();
     fireEvent.click(screen.getByTitle("Abort flow"));
-    fireEvent.click(auto);
     const sent = send.mock.calls.map(([m]) => m as Record<string, unknown>);
     expect(sent.filter((m) => m.type === "plugin_action" && String(m.action).startsWith("flow.") && m.action !== "flow.request-catalog")).toEqual([
       { type: "plugin_action", pluginId: "flows", sessionId: sid, action: "flow.abort" },
-      { type: "plugin_action", pluginId: "flows", sessionId: sid, action: "flow.toggle-autonomous" },
     ]);
     expect(sent.some((m) => m.type === "flow_control" || m.type === "flow_management")).toBe(false);
   });
@@ -235,5 +240,159 @@ describe("completed panel collapses to its header (F6)", () => {
     expect(q("flow-header-open")).not.toBeNull();
     expect(q("flow-header-edit-button")).not.toBeNull();
     expect(screen.getByRole("button", { name: /Dismiss/ })).toBeTruthy();
+  });
+});
+
+// ── Parent-mailbox questions in the panel and the FLOWS badge ──────────────
+// See change: adopt-flow-parent-mailbox (D5, D6; test-plan E28, P1, F8–F13, X2).
+describe("parent-mailbox questions: panel and badge", () => {
+  const NOW = 1_800_000_000_000;
+  const MIN = 60_000;
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const asking = (id: string, stepId: string, extra: Record<string, unknown> = {}) =>
+    ev("flow_question", 12, { question_id: id, stepId, question: `Q ${id}?`, options: ["a", "b"], expiresAt: NOW + 58 * MIN, ...extra });
+  const runOn = (stepIds: string[]) => stepIds.map((s) => ev("flow_agent_started", 11, { agentName: s.replace("s", "a"), stepId: s }));
+  /** A running flow `ship` with `steps` steps, `running` of them started, plus question events. */
+  function seed(sid: string, steps: number, running: string[], questions: ReturnType<typeof ev>[]) {
+    publishSessionEvents(sid, [started("ship", 10, steps), ...runOn(running), ...questions]);
+  }
+  const header = () => screen.getByTestId("flow-dashboard").firstElementChild as HTMLElement;
+  const expandPanel = (sid: string) => localStorage.setItem(flowCollapseKey("dashboard", sid), "false");
+  const flowSends = (send: ReturnType<typeof vi.fn>) =>
+    send.mock.calls.map(([m]) => m as Record<string, unknown>).filter((m) => m.action === "flow.ask-session");
+
+  it("E28/F10: the Agent cards line counts open questions; the panel header shows no count", () => {
+    for (const ids of [["q1"], ["q1", "q2"]]) {
+      cleanup();
+      const sid = `hdr-S-${++n}`;
+      expandPanel(sid);
+      seed(sid, 2, ["s0", "s1"], ids.map((id, i) => asking(id, `s${i}`)));
+      render(tree(<FlowDashboardClaim session={{ id: sid } as DashboardSession} />));
+      const pill = within(screen.getByTestId("flow-agent-cards-toggle")).getByTestId("flow-question-pill");
+      expect(pill.textContent).toBe(ids.length === 1 ? "1 question · 58m" : "2 questions · 58m");
+      expect(within(pill).getByRole("status").textContent).toBe(ids.length === 1 ? "1 question" : "2 questions");
+      expect(header().textContent).not.toMatch(/question/);
+    }
+  });
+
+  it("F9: remaining time advances with no new event (one 30 s clock)", () => {
+    const sid = `hdr-S-${++n}`;
+    seed(sid, 1, ["s0"], [asking("q1", "s0")]);
+    render(tree(<FlowDashboardClaim session={{ id: sid } as DashboardSession} />));
+    const pills = () => screen.getAllByTestId("flow-question-pill").map((p) => p.textContent);
+    expect(pills()).toEqual(["1 question · 58m", "1 question · 58m"]);
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(pills()).toEqual(["1 question · 57m", "1 question · 57m"]);
+  });
+
+  it("P1/X2: one clock per panel and per badge; none without expiresAt; no time shown without it", () => {
+    const count = (questions: ReturnType<typeof ev>[]) => {
+      cleanup();
+      const sid = `hdr-S-${++n}`;
+      seed(sid, 4, ["s0", "s1", "s2", "s3"], questions);
+      const before = vi.getTimerCount();
+      render(
+        tree(
+          <>
+            <FlowDashboardClaim session={{ id: sid } as DashboardSession} />
+            <SessionFlowActionsClaim session={{ id: sid } as DashboardSession} />
+          </>,
+        ),
+      );
+      return vi.getTimerCount() - before;
+    };
+    const base = count([]);
+    const withExpiry = count(["s0", "s1", "s2", "s3"].map((s, i) => asking(`q${i}`, s)));
+    expect(withExpiry - base).toBeLessThanOrEqual(2);
+    expect(withExpiry - base).toBeGreaterThan(0);
+    const noExpiry = count(["s0", "s1", "s2", "s3"].map((s, i) => asking(`q${i}`, s, { expiresAt: undefined })));
+    expect(noExpiry - base).toBe(0);
+    for (const p of screen.getAllByTestId("flow-question-pill")) expect(p.textContent).toBe("4 questions");
+    expect(screen.queryByTestId("flow-badge-remaining")).toBeNull();
+  });
+
+  it("F11: waiting swaps the spinner for a static ?; mixed keeps the spinner and counts", () => {
+    const sid = `hdr-S-${++n}`;
+    seed(sid, 1, ["s0"], [asking("q1", "s0")]);
+    render(tree(<FlowDashboardClaim session={{ id: sid } as DashboardSession} />));
+    expect(header().querySelector(".animate-spin")).toBeNull();
+    expect(within(header()).getByTestId("flow-waiting-icon")).toBeTruthy();
+    expect(within(header()).getByTestId("flow-waiting-text").textContent).toBe("· waiting for answer");
+    cleanup();
+    const sid2 = `hdr-S-${++n}`;
+    seed(sid2, 2, ["s0", "s1"], [asking("q1", "s0")]);
+    render(tree(<FlowDashboardClaim session={{ id: sid2 } as DashboardSession} />));
+    expect(header().querySelector(".animate-spin")).not.toBeNull();
+    expect(within(header()).getByTestId("flow-waiting-text").textContent).toBe("· 1 waiting for answer");
+  });
+
+  it("F8: the collapsed header's Ask session sends only unsent ids, then disables", () => {
+    const sid = `hdr-S-${++n}`;
+    const send = vi.fn();
+    seed(sid, 3, ["s0", "s1", "s2"], [asking("q1", "s0"), asking("q2", "s1"), asking("q3", "s2")]);
+    render(tree(<FlowDashboardClaim session={{ id: sid } as DashboardSession} />, send));
+    // q1 sent (confirmed), q2 pending (clicked, no result yet).
+    const pre = vi.fn();
+    act(() => askSession(sid, ["q1", "q2"], pre));
+    const reqOf = (fn: ReturnType<typeof vi.fn>, qid: string) =>
+      (fn.mock.calls.map(([m]) => (m as { payload: { questionId: string; requestId: string } }).payload).find((p) => p.questionId === qid) as {
+        requestId: string;
+      }).requestId;
+    act(() => handleAskResult(sid, { requestId: reqOf(pre, "q1"), posted: ["q1"] }));
+    const btn = within(header()).getByTestId("flow-header-ask-session") as HTMLButtonElement;
+    expect(btn.disabled).toBe(false);
+    fireEvent.click(btn);
+    expect(flowSends(send).map((m) => (m.payload as { questionId: string }).questionId)).toEqual(["q3"]);
+    act(() => {
+      handleAskResult(sid, { requestId: reqOf(pre, "q2"), posted: ["q2"] });
+      handleAskResult(sid, { requestId: reqOf(send, "q3"), posted: ["q3"] });
+    });
+    expect((within(header()).getByTestId("flow-header-ask-session") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("F12: the phone collapsed bar reads waiting and shows the pill", () => {
+    mobile.value = true;
+    const sid = `hdr-S-${++n}`;
+    seed(sid, 1, ["s0"], [asking("q1", "s0")]);
+    render(tree(<FlowDashboardClaim session={{ id: sid } as DashboardSession} />));
+    const bar = screen.getByText(/tap to expand/).parentElement as HTMLElement;
+    expect(bar.textContent).toContain("waiting for answer");
+    expect(within(bar).getByTestId("flow-question-pill").textContent).toBe("1 question · 58m");
+  });
+
+  it("F13: FLOWS badge — running, waiting (Ask session before Abort), mixed", () => {
+    const badge = (running: string[], questions: ReturnType<typeof ev>[]) => {
+      cleanup();
+      const sid = `hdr-S-${++n}`;
+      publishSessionEvents(sid, [started("ship-feature", 10, 4), ev("flow_agent_complete", 11, { agentName: "a3", stepId: "s3", result: { success: true } }), ...runOn(running), ...questions]);
+      const { container } = render(tree(<SessionFlowActionsClaim session={{ id: sid } as DashboardSession} />));
+      return container;
+    };
+    // (a) running, no question
+    let c = badge(["s0"], []);
+    expect(c.querySelector(".animate-spin")).not.toBeNull();
+    expect(c.textContent).toContain("1/4 agents");
+    expect(screen.queryByTestId("flow-badge-ask-session")).toBeNull();
+    expect(screen.getByTitle("Abort running flow")).toBeTruthy();
+    // (b) waiting, 58 min
+    c = badge(["s0"], [asking("q1", "s0")]);
+    expect(c.querySelector(".animate-spin")).toBeNull();
+    expect(c.textContent).toContain("ship-feature · waiting");
+    expect(screen.getByTestId("flow-badge-remaining").textContent).toBe("58m");
+    const buttons = Array.from(c.querySelectorAll("button"));
+    const ask = screen.getByTestId("flow-badge-ask-session");
+    expect(buttons.indexOf(ask as HTMLButtonElement)).toBeLessThan(buttons.indexOf(screen.getByTitle("Abort running flow") as HTMLButtonElement));
+    // (c) mixed 1/4
+    c = badge(["s0", "s1"], [asking("q1", "s0")]);
+    expect(c.querySelector(".animate-spin")).not.toBeNull();
+    expect(c.textContent).toContain("1/4 agents");
+    expect(screen.getByTestId("flow-badge-waiting-count").textContent).toBe("1");
+    expect(screen.getByTestId("flow-badge-ask-session")).toBeTruthy();
+    expect(screen.getByTitle("Abort running flow")).toBeTruthy();
   });
 });

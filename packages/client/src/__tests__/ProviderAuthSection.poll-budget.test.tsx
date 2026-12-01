@@ -214,3 +214,103 @@ describe("ProviderAuthSection auth-code poll (section-owned flows)", () => {
     expect(counters.statusCalls).toBe(after);
   });
 });
+
+// ── F2 — the Vertex key-check poll budget (add-provider-env-config, D8) ──────
+
+describe("Vertex key-check poll budget (F2)", () => {
+  const vertex = { id: "google-vertex", name: "Google Vertex AI", flowType: "api_key", authenticated: false, configured: false };
+  const stored = (keyCheck: unknown) => ({ ...vertex, authenticated: true, configured: true, source: "stored", maskedKey: "AI…xyz", method: "api-key", keyCheck });
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it("a check still pending after 12 s closes the dialog as saved, stops polling, and the row shows the result on the next read", async () => {
+    let saved = false;
+    let check: unknown = { state: "pending" };
+    let statusReads = 0;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: any) => {
+      const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as any;
+      if (url.includes("/api/provider-auth/status")) {
+        statusReads++;
+        return ok(saved ? [stored(check)] : [vertex]);
+      }
+      if (url.includes("/api/provider-auth/api-key") && init?.method === "PUT") {
+        saved = true;
+        return ok({ ok: true, row: stored(check) });
+      }
+      if (url.includes("/api/provider-auth/detect")) return ok({ suggested: "service-account" });
+      if (url.includes("/api/providers")) return ok({ providers: {}, health: {} });
+      if (url.includes("/api/provider-auth/catalogue-ready")) return ok({ ready: true });
+      return ok({});
+    }));
+    const c = render(<ProviderAuthSection />);
+    fireEvent.click(await screen.findByTestId("add-provider-button"));
+    fireEvent.click(await screen.findByText("Google Vertex AI"));
+    fireEvent.change(await screen.findByTestId("env-method"), { target: { value: "api-key" } });
+    fireEvent.change(screen.getByTestId("env-api-key"), { target: { value: "AIza-test" } });
+    await waitFor(() => expect((screen.getByTestId("dialog-submit") as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByTestId("dialog-submit"));
+    await waitFor(() => expect(saved).toBe(true));
+
+    const readsBefore = statusReads;
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect(screen.queryByRole("dialog")).not.toBeNull(); // still waiting inside the budget
+    await vi.advanceTimersByTimeAsync(1_000);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    // At most one read per second for 12 s, plus the single refresh after the write.
+    await vi.advanceTimersByTimeAsync(50);
+    const during = statusReads - readsBefore;
+    expect(during).toBeLessThanOrEqual(13);
+    expect(during).toBeGreaterThanOrEqual(12);
+    expect(c.container.querySelector('[data-testid="provider-env-not-ready"]')).toBeNull();
+
+    // No more polling after the dialog closed.
+    const frozen = statusReads;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(statusReads).toBe(frozen);
+
+    // The fixture flips; the next read (any later write) shows the result on the row.
+    check = { state: "failed", status: 401, message: "API keys are not supported by this API" };
+    fireEvent.click(await screen.findByText("Edit"));
+    fireEvent.change(await screen.findByTestId("env-api-key"), { target: { value: "AIza-two" } });
+    await waitFor(() => expect((screen.getByRole("button", { name: /^save$/i }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+    await waitFor(() => expect(c.container.querySelector('[data-testid="provider-env-not-ready"]')?.textContent).toMatch(/API keys are not supported/));
+  });
+
+  it("unmounting mid-poll ends the poll", async () => {
+    let reads = 0;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: any) => {
+      const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as any;
+      if (url.includes("/api/provider-auth/status")) {
+        reads++;
+        return ok([vertex]);
+      }
+      if (url.includes("/api/provider-auth/api-key") && init?.method === "PUT") return ok({ ok: true, row: stored({ state: "pending" }) });
+      if (url.includes("/api/provider-auth/detect")) return ok({ suggested: "service-account" });
+      if (url.includes("/api/providers")) return ok({ providers: {}, health: {} });
+      if (url.includes("/api/provider-auth/catalogue-ready")) return ok({ ready: true });
+      return ok({});
+    }));
+    const c = render(<ProviderAuthSection />);
+    fireEvent.click(await screen.findByTestId("add-provider-button"));
+    fireEvent.click(await screen.findByText("Google Vertex AI"));
+    fireEvent.change(await screen.findByTestId("env-method"), { target: { value: "api-key" } });
+    fireEvent.change(screen.getByTestId("env-api-key"), { target: { value: "AIza-test" } });
+    await waitFor(() => expect((screen.getByTestId("dialog-submit") as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByTestId("dialog-submit"));
+    await vi.advanceTimersByTimeAsync(2_000);
+    c.unmount();
+    const frozen = reads;
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(reads).toBe(frozen);
+  });
+});

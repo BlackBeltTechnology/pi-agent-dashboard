@@ -95,7 +95,6 @@ function renderPanel(state: FlowState, idle = false) {
       <FlowDashboard
         flowState={state}
         onAbort={() => {}}
-        onToggleAutonomous={() => {}}
         onDismiss={() => {}}
         sessionId={SID}
         idle={idle ? { onRun: () => {}, onClose: () => {} } : undefined}

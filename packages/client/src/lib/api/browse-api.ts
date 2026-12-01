@@ -50,6 +50,12 @@ export class PathOutsideRootsError extends Error {
 export interface BrowseOptions {
   /** Optional substring query. Empty / whitespace is treated as no filter. */
   q?: string;
+  /** List files after directories (`files=1`). */
+  files?: boolean;
+  /** Include dot entries (`hidden=1`). */
+  hidden?: boolean;
+  /** Extension filter, sent as `ext=` (comma-joined); only meaningful with `files`. */
+  ext?: string[];
   /** Optional AbortSignal to cancel in-flight requests. */
   signal?: AbortSignal;
 }
@@ -62,6 +68,9 @@ export async function browseDirectory(
   if (path) params.set("path", path);
   const qTrim = (options?.q ?? "").trim();
   if (qTrim) params.set("q", qTrim);
+  if (options?.files) params.set("files", "1");
+  if (options?.hidden) params.set("hidden", "1");
+  if (options?.files && options.ext?.length) params.set("ext", options.ext.join(","));
   const qs = params.toString();
   const url = qs ? `${getApiBase()}/api/browse?${qs}` : `${getApiBase()}/api/browse`;
 

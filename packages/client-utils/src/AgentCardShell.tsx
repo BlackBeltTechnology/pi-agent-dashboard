@@ -18,12 +18,22 @@ interface Props {
   /** Whether the card is clickable/selected */
   onClick?: () => void;
   selected?: boolean;
+  /** Border accent replacing the status accent: `question` = purple (an open
+   *  flow question). Selection still wins. See change: adopt-flow-parent-mailbox. */
+  accent?: "question";
   /** Tool-specific content */
   children?: ReactNode;
 }
 
-export function AgentCardShell({ name, status, headerRight, stats, onClick, selected, children }: Props) {
+export function AgentCardShell({ name, status, headerRight, stats, onClick, selected, accent, children }: Props) {
   const { icon, color } = getStatusIcon(status);
+  // The question accent replaces the status border; selection (blue) wins.
+  const statusBorder =
+    accent === "question"
+      ? selected
+        ? ""
+        : "border-[var(--accent-purple)]"
+      : `${status === "running" ? "border-yellow-500/30" : ""} ${status === "error" ? "border-red-500/30" : ""}`;
 
   return (
     <div
@@ -31,8 +41,7 @@ export function AgentCardShell({ name, status, headerRight, stats, onClick, sele
       className={`rounded-lg border p-2.5 transition-all duration-150 flex flex-col
         ${onClick ? "cursor-pointer hover:shadow-md" : ""}
         ${selected ? "border-blue-500/60 bg-[var(--bg-surface)]" : "border-[var(--border-subtle)] bg-[color-mix(in_srgb,var(--bg-secondary),var(--bg-tertiary))]"}
-        ${status === "running" ? "border-yellow-500/30" : ""}
-        ${status === "error" ? "border-red-500/30" : ""}
+        ${statusBorder}
         ${status === "queued" ? "border-dashed !border-[var(--severity-neutral-border)]" : ""}
       `}
     >

@@ -33,8 +33,8 @@ describe("evaluateHostApi — decision table", () => {
   });
 
   it("a range that is newer than the host by a minor is incompatible", () => {
-    // One minor newer than host 2.1.0 (move-subagents-to-plugin, add-agent-control-renderer).
-    expect(evaluateHostApi({ ...base, source: "installed", range: "^2.2.0" }).status?.compatible).toBe(false);
+    // One minor newer than host 2.1.0 (add-provider-env-config: `ui:path-picker` mode/accept; adopt-flow-parent-mailbox: `ui:agent-card` accent). Then 2.2.0: add-agent-control-renderer.
+    expect(evaluateHostApi({ ...base, source: "installed", range: "^2.3.0" }).status?.compatible).toBe(false);
   });
 
   it("workspace / bundled with an unsatisfied range: warn, never refuse", () => {
