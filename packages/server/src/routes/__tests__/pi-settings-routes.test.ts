@@ -184,6 +184,25 @@ describe("pi-settings routes", () => {
       expect(JSON.parse(onDisk())).not.toHaveProperty("cacheWarming");
     });
 
+    // test-plan #E10 — pi 1.7 removed both keys and added the notices block.
+    // See change: update-pi-core-1-7-adopt-apis.
+    it.each([
+      [{ showCacheMissNotices: true }, "showCacheMissNotices"],
+      [{ enableInstallTelemetry: false }, "enableInstallTelemetry"],
+      [{ notices: null }, "notices"],
+      [{ notices: { bogus: true } }, "notices.bogus"],
+      [{ notices: { cacheMisses: "on" } }, "notices.cacheMisses"],
+    ])("E10 %j is a 400 naming %s; file and token unchanged", async (patch, field) => {
+      seed({ steeringMode: "all" });
+      const before = onDisk();
+      const etag = (await get()).etag;
+      const res = await typed(patch, etag);
+      expect(res.statusCode).toBe(400);
+      expect(res.json().errors.map((e: { field: string }) => e.field)).toContain(field);
+      expect(onDisk()).toBe(before);
+      expect((await get()).etag).toBe(etag);
+    });
+
     it("missing baseEtag → 400", async () => {
       const res = await app.inject({ method: "PUT", url: "/api/pi-settings", payload: { patch: {} } });
       expect(res.statusCode).toBe(400);
