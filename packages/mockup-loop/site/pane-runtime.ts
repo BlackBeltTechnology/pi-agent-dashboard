@@ -21,7 +21,7 @@ const MEASURE_BUDGET_MS = 15_000;
 const SETTLE_CAP_MS = 1000;
 const SETTLE_STABLE_MS = 200;
 
-export interface Health { completed: number; failed: number; errors: string[] }
+export interface Health { completed: number; failed: number; errors: string[]; /** Duration of each finished loop (ms; `mock-check` mean). */ loopMs?: number[] }
 
 export interface PaneRuntimeOptions {
   spec: string;
@@ -218,10 +218,12 @@ export async function startPane(o: PaneRuntimeOptions): Promise<void> {
   for (let i = 0; i < loops; i++) {
     if (i > 0 || measure) await reset();
     else clock?.reset();
+    const t0 = performance.now();
     const r = await playLoop(document, script, {
       spec: o.spec, n: i + 1, gate, overlay, fast, hold: o.loop === false && !checking,
       stopOnFail: !checking, reset, health, post,
     });
+    (health.loopMs ??= []).push(Math.round(performance.now() - t0));
     if (!r.ok && !checking) return; // live view stops at the failing step, showing it
     if (i + 1 < loops && gate.state.kind === "playing") await sleep(fast ? FAST_HOLD_MS : HOLD_MS);
   }
