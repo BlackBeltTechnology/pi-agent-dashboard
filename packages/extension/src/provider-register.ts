@@ -67,6 +67,8 @@ interface RegisteredSnapshot {
   blockHash: string;
   copyOf?: string;
   baseFp?: string;
+  /** Copy without its own key: the base's resolved key, compared as-is (in memory only, like `apiKey`; never hashed). */
+  baseKey?: string;
 }
 
 /** Copy-row state surfaced on the catalogue (`copyOf`, `rowWarning`). */
@@ -523,7 +525,7 @@ function hashOf(v: unknown): string {
   return createHash("sha256").update(stableJson(v)).digest("hex").slice(0, 16);
 }
 
-function snapshotOf(entry: ProviderEntry, baseFp?: string): RegisteredSnapshot {
+function snapshotOf(entry: ProviderEntry, baseFp?: string, baseKey?: string): RegisteredSnapshot {
   return {
     baseUrl: entry.baseUrl,
     apiKey: entry.apiKey,
@@ -531,6 +533,7 @@ function snapshotOf(entry: ProviderEntry, baseFp?: string): RegisteredSnapshot {
     blockHash: hashOf(entry.block ?? null),
     ...(entry.copyOf ? { copyOf: entry.copyOf } : {}),
     ...(baseFp !== undefined ? { baseFp } : {}),
+    ...(baseKey !== undefined ? { baseKey } : {}),
   };
 }
 
@@ -541,7 +544,8 @@ function entriesEqual(a: RegisteredSnapshot, b: RegisteredSnapshot): boolean {
     a.api === b.api &&
     a.blockHash === b.blockHash &&
     a.copyOf === b.copyOf &&
-    a.baseFp === b.baseFp
+    a.baseFp === b.baseFp &&
+    a.baseKey === b.baseKey
   );
 }
 
@@ -1040,7 +1044,7 @@ async function resolveSharedKey(registry: any, base: string): Promise<string | u
   }
 }
 
-/** Fingerprint of a copy's base: resolved key hash (shared key only), base block hash, base model ids. */
+/** Fingerprint of a copy's base: key source (own / shared / none), base block, base model ids. The shared key itself is compared via `RegisteredSnapshot.baseKey`. */
 function baseFingerprint(registry: any, entry: ProviderEntry, sharedKey: string | undefined): string {
   const base = entry.copyOf!;
   let ids: string[] = [];
@@ -1051,7 +1055,7 @@ function baseFingerprint(registry: any, entry: ProviderEntry, sharedKey: string 
       .sort();
   } catch { /* none */ }
   return hashOf({
-    key: entry.apiKey ? "own" : sharedKey === undefined ? null : hashOf(sharedKey),
+    key: entry.apiKey ? "own" : sharedKey === undefined ? null : "shared",
     block: readBaseBlock(base),
     ids,
   });
@@ -1074,7 +1078,7 @@ async function registerCopy(pi: ExtensionAPI, name: string, entry: ProviderEntry
   const registry = getModelRegistry();
   const ownKey = !!entry.apiKey;
   const sharedKey = ownKey ? undefined : await resolveSharedKey(registry, base);
-  lastRegistered.set(name, snapshotOf(entry, baseFingerprint(registry, entry, sharedKey)));
+  lastRegistered.set(name, snapshotOf(entry, baseFingerprint(registry, entry, sharedKey), entry.apiKey ? undefined : sharedKey));
   copyRowStates.delete(name);
   if (!registry) return 0; // session_start re-registers once the registry is captured
 
@@ -1285,7 +1289,7 @@ async function reloadProvidersNow(
   const registry = getModelRegistry();
   for (const [name, entry] of Object.entries(current)) {
     const sharedKey = entry.copyOf && !entry.apiKey ? await resolveSharedKey(registry, entry.copyOf) : undefined;
-    nextSnap.set(name, snapshotOf(entry, entry.copyOf ? baseFingerprint(registry, entry, sharedKey) : undefined));
+    nextSnap.set(name, entry.copyOf ? snapshotOf(entry, baseFingerprint(registry, entry, sharedKey), entry.apiKey ? undefined : sharedKey) : snapshotOf(entry));
   }
 
   // Forced refresh: discover BEFORE unregistering; a failed fetch keeps the

@@ -109,9 +109,9 @@ export function addModel(block: ProviderBlock, id: string): ProviderBlock {
 
 // ── Copies ───────────────────────────────────────────────────────────────────
 
-/** Lower-case, non-alphanumerics → `-`, trimmed. Empty when nothing usable is left. */
+/** Lower-case, non-alphanumerics → `-`, trimmed. Empty when nothing usable is left. Runs collapse first, so at most one `-` trims per end (linear; no `-+$` backtracking). */
 export function slugify(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
 /** Copy id: `<base>-<slug(name)>`, or `null` for an empty slug. */

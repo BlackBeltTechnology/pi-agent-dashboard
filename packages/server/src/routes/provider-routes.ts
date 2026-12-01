@@ -108,9 +108,9 @@ interface ProviderEntry {
   warning?: "needs_key" | "command_key";
 }
 
-/** Copy id slug: lower-case, every run outside `[a-z0-9]` becomes one `-`, trimmed. */
+/** Copy id slug: lower-case, every run outside `[a-z0-9]` becomes one `-`, trimmed. Runs collapse first, so at most one `-` trims per end (linear; no `-+$` backtracking). */
 function slugifyCopyName(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
 /** Hash of the stored entry (any shape), for `revision`. */
