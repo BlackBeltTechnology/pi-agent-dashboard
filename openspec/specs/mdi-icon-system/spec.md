@@ -46,8 +46,8 @@ The system SHALL use Material Design Icons (`@mdi/js` + `@mdi/react`) for all ic
 - **THEN** it SHALL display an appropriate MDI icon inline with the text label
 
 #### Scenario: Flow control buttons show MDI icons
-- **WHEN** flow dashboard controls are rendered (Auto toggle, Abort, Collapse)
-- **THEN** they SHALL display MDI icons (mdiRobotOutline, mdiStop, mdiChevronUp)
+- **WHEN** flow dashboard controls are rendered (Abort, Collapse)
+- **THEN** they SHALL display MDI icons (mdiStop, mdiChevronUp)
 
 #### Scenario: Refresh buttons show MDI refresh icon
 - **WHEN** a refresh or retry button is rendered (FileDiffView, PiResourcesView, etc.)

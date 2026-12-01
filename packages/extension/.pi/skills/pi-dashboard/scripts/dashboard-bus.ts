@@ -20,7 +20,7 @@
  *   npx tsx ./scripts/dashboard-bus.ts rename <id-prefix> <name...>
  *   npx tsx ./scripts/dashboard-bus.ts archive|unarchive <id-prefix>
  *   npx tsx ./scripts/dashboard-bus.ts resume <id-prefix> [--fork]
- *   npx tsx ./scripts/dashboard-bus.ts flow <id-prefix> <abort|toggle_autonomous|dismiss_summary>
+ *   npx tsx ./scripts/dashboard-bus.ts flow <id-prefix> <abort|dismiss_summary>
  *     (sent as the flows plugin's `plugin_action`; REST twin: POST /api/plugins/flows/control)
  *   npx tsx ./scripts/dashboard-bus.ts proposal-attach <id-prefix> <change>
  *   npx tsx ./scripts/dashboard-bus.ts proposal-detach <id-prefix>
@@ -163,13 +163,13 @@ async function main(): Promise<void> {
       }
       case "flow": {
         const id = resolveId(pos[0] ?? die("flow needs <id-prefix> <action>"));
-        const action = pos[1] as "abort" | "toggle_autonomous" | "dismiss_summary";
-        if (!["abort", "toggle_autonomous", "dismiss_summary"].includes(action)) {
-          die("flow action must be abort|toggle_autonomous|dismiss_summary");
+        const action = pos[1] as "abort" | "dismiss_summary";
+        if (!["abort", "dismiss_summary"].includes(action)) {
+          die("flow action must be abort|dismiss_summary");
         }
         // Flow commands belong to the flows plugin (plugin_action → plugin
         // server → fixed pi events). See change: update-flows-plugin.
-        const pluginAction = { abort: "flow.abort", toggle_autonomous: "flow.toggle-autonomous", dismiss_summary: "flow.dismiss-summary" }[action];
+        const pluginAction = { abort: "flow.abort", dismiss_summary: "flow.dismiss-summary" }[action];
         client.plugin("flows", pluginAction, undefined, { sessionId: id });
         console.log(`flow ${action} on ${id.slice(0, 8)}`);
         break;

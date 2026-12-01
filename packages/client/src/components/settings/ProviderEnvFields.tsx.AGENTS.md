@@ -1,0 +1,3 @@
+# ProviderEnvFields.tsx
+
+Settings pane for api-key credential (Add dialog + row Edit). Exports `ProviderEnvFields`, `EnvDraft{ready,keyMissing,body}`, `ApiKeySaveBody`, `ApiKeySaveFailure`, `EnvRefusal`, `ENV_MASK_MARKER`, `refusalMessage`, `KeyCheckFailedNotice`, `rowEnvWarning`, `rowEnvSummary`. Method dropdown from `providerMethods`; host values via `GET detect` / `GET key-file`; no var names outside Advanced `<details>`; patch = changed names only; uncatalogued keeps key-required message (ready excludes key). Client validates name syntax only; server owns reserved/limits. See change: add-provider-env-config.

@@ -48,6 +48,8 @@ describe("flowsActionContributions", () => {
     const run = flowsActionContributions(noFlows)[0]!;
     const ev = run.buildEvent!({ payload: { flow: "test:capabilities", task: "do it" }, automation: {} });
     expect(ev).toMatchObject({ eventType: "flow:run", data: { flowName: "test:capabilities", task: "do it" } });
+    // Automations stay detached (E20). See change: adopt-flow-parent-mailbox (D7).
+    expect("notifyParent" in (ev!.data as Record<string, unknown>)).toBe(false);
     // Event-dispatched flow runs emit no agent_end — the action declares how it
     // finishes so the automation engine can finalize generically.
     expect(ev!.completion!.eventType).toBe("flow_complete");

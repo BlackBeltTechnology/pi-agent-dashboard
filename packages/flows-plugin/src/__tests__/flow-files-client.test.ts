@@ -62,7 +62,6 @@ describe("withNodeFiles", () => {
     flowName: "ns:demo",
     task: "",
     status: "running",
-    autonomousMode: true,
     agents: new Map([
       ["load", card({ agentName: "load", stepId: "load", nodeKind: "code" })],
       ["fill", card({ agentName: "filler", stepId: "fill", nodeKind: "agent" })],
@@ -99,7 +98,6 @@ describe("view-only flow files", () => {
       flowName: "flows/a/flow.yaml",
       task: "",
       status: "running",
-      autonomousMode: true,
       agents: new Map([["load", card({ agentName: "load", stepId: "load", nodeKind: "code" })]]),
       dagSteps: [{ id: "load", stepType: "code", blockedBy: [] }],
     };

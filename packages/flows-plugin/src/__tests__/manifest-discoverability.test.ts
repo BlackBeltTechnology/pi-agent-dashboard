@@ -51,6 +51,24 @@ describe("flows-plugin manifest discoverability", () => {
     expect(validated.emits).toContain("flow:set-edit-mode");
   });
 
+  // E21: every relayed event, incl. flow:ask-session; AUTO is gone.
+  // See change: adopt-flow-parent-mailbox (D5, D8).
+  it("declares exactly the nine relayed events", () => {
+    const validated = validateManifest(manifest, pkg.name) as { emits?: string[]; bridge?: string };
+    expect([...(validated.emits ?? [])].sort()).toEqual([
+      "dashboard-flows:report-files",
+      "flow:abort",
+      "flow:architect-abort",
+      "flow:ask-session",
+      "flow:delete-request",
+      "flow:notify",
+      "flow:run",
+      "flow:set-edit-mode",
+      "flow:summary-dismissed",
+    ]);
+    expect(validated.emits).not.toContain("flow:toggle-autonomous");
+  });
+
   // T8: the manifest and the bridge declaration stay in sync on the persisted
   // entry types. See change: persist-flow-run-close (D1).
   it("declares replayEntryTypes flow-event + flow-run-close, mirrored by FLOW_REPLAY_ENTRY_TYPES", async () => {

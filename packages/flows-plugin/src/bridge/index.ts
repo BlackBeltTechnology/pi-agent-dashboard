@@ -7,15 +7,11 @@
  * the top-level `packages[]` array so pi-coding-agent loads it as a pi
  * extension on the next session start.
  *
- * Behavior: on activation, emit a `prompt:register-adapter` event with
- * a fresh `FlowQuestionAdapter`. The main dashboard bridge listens for
- * that event and calls `promptBus.registerAdapter(adapter)` — see the
- * existing handler in `packages/extension/src/bridge.ts`. PromptBus
- * sorts adapters by `priority`; `FlowQuestionAdapter` (priority 100)
- * therefore claims flow-tagged prompts before `DashboardDefaultAdapter`
- * (priority 9999).
+ * Registers no PromptBus adapter: pi-flows 0.11+ asks through the parent
+ * mailbox (`flow:question` / `flow:answer`, forwarded below), so the old
+ * flow-question adapter is gone. See change: adopt-flow-parent-mailbox (D8).
  *
- * Also starts the flow-files reporter (see `flow-files-reporter.ts`) and the
+ * Starts the flow-files reporter (see `flow-files-reporter.ts`) and the
  * flow catalog publisher (see `flow-catalog-publisher.ts`; change
  * flows-dock-chip-and-panel-actions), and declares every pi-flows run channel
  * plus the persisted `flow-event` entry type through the generic forward seam
@@ -36,7 +32,6 @@ import { startFlowCatalogPublisher } from "./flow-catalog-publisher.js";
 import { startFlowEventForward } from "./flow-event-forward.js";
 import { startFlowFilesReporter } from "./flow-files-reporter.js";
 import { startFlowOpenTool } from "./flow-open-tool.js";
-import { FlowQuestionAdapter } from "./flow-question-adapter.js";
 import { clearFlowTools, publishFlowTools } from "./flow-tool-registry.js";
 import { startFlowToolsGuideline } from "./flow-tools-guideline.js";
 
@@ -61,7 +56,6 @@ export default function activate(ctx: unknown): void {
   const pi = c?.pi ?? c;
   const events = (pi as { events?: { emit: (name: string, payload: unknown) => void } })?.events;
   if (!events || typeof events.emit !== "function") return;
-  events.emit("prompt:register-adapter", new FlowQuestionAdapter());
 
   announceAgentFactory(events);
   const piOn = pi as { on?: (name: string, handler: () => void) => unknown };

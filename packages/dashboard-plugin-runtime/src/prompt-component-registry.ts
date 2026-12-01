@@ -8,7 +8,7 @@
  *
  * Plugins register additional types at client init time:
  *   import { registerPromptComponent } from "@blackbelt-technology/dashboard-plugin-runtime";
- *   registerPromptComponent({ type: "flow-question", placement: "widget-bar" });
+ *   registerPromptComponent({ type: "my-plugin-prompt", placement: "widget-bar" });
  *
  * Moved from `packages/client/src/lib/prompt-component-registry.ts` so
  * plugin packages can register without crossing the shell boundary.

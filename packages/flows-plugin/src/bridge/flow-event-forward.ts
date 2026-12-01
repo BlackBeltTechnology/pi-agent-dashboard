@@ -6,7 +6,7 @@
  *
  * Keys (design D1): step channels are `stream` keyed `stepId`; run start /
  * complete are `stream` keyed `flowName`; `flow:auto-decision` is `stream`
- * keyed `agentName`; the keyless summary / autonomous channels stay `live`
+ * keyed `agentName`; the keyless summary / ask-session-result channels stay `live`
  * (dropped while not ready, as before). `nodeKind` / `outcome` / `itemIndex`
  * ride inside the payload, forwarded verbatim.
  *
@@ -39,13 +39,17 @@ export const FLOW_RUN_CHANNELS: Readonly<Record<string, EventForwardChannelSpec>
   "flow:thinking-text": step("flow_thinking_text"),
   "flow:loop-iteration": step("flow_loop_iteration"),
   "flow:decision": step("flow_decision"),
+  // pi-flows 0.11+ parent mailbox: a step's open question and its close.
+  // See change: adopt-flow-parent-mailbox (D2).
+  "flow:question": step("flow_question"),
+  "flow:answer": step("flow_answer"),
   "flow:flow-started": run("flow_started"),
   "flow:complete": run("flow_complete"),
   "flow:auto-decision": { as: "flow_auto_decision", delivery: "stream", key: "agentName" },
   "flow:summary-started": live("flow_summary_started"),
   "flow:summary-ready": live("flow_summary_ready"),
   "flow:summary-dismissed": live("flow_summary_dismissed"),
-  "flow:autonomous-mode-changed": live("flow_autonomous_changed"),
+  "flow:ask-session-result": live("flow_ask_session_result"),
 });
 
 /** Persisted flow records (mirrors the manifest `replayEntryTypes`): pi-flows'

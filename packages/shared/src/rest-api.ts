@@ -410,6 +410,8 @@ export interface BrowseEntry {
   isGit?: boolean;
   /** See `isGit` — same opt-in / detect-gated semantics. */
   isPi?: boolean;
+  /** `true` on a file entry; set only when the request used `files=1`. See change: add-provider-env-config. */
+  isFile?: boolean;
 }
 
 /**
@@ -908,7 +910,69 @@ export interface ProviderAuthStatus {
   configured?: boolean;
   /** Where this row's credential is sourced from, when configured. */
   source?: ProviderSource;
+  /**
+   * Stored api-key credential `env`, masked: secret / uncatalogued / userinfo-URL
+   * values carry `secret: true` and no `value`. See change: add-provider-env-config (D5).
+   */
+  env?: ProviderEnvVarStatus[];
+  /** pi's own verdict (`checkAuth`) for a stored api-key setup; absent when unknown. */
+  piReady?: boolean;
+  /** Detected catalogue sign-in method id. */
+  method?: string;
+  /** Required variables of `method` not set; only when `piReady === false`. */
+  missing?: string[];
+  /** One-line warnings (reserved for future use; empty today). */
+  warnings?: string[];
+  /** Vertex API-key check after a save (D8). In memory only. */
+  keyCheck?: ProviderKeyCheck;
 }
+
+export interface ProviderEnvVarStatus {
+  name: string;
+  value?: string;
+  secret?: boolean;
+}
+
+export interface ProviderKeyCheck {
+  state: "pending" | "ok" | "failed";
+  status?: number;
+  message?: string;
+}
+
+/** `PUT /api/provider-auth/api-key` body. `env` is a patch. See change: add-provider-env-config (D3). */
+export interface ProviderApiKeyPutBody {
+  provider: string;
+  key?: string | null;
+  env?: { set?: Record<string, string>; remove?: string[] };
+}
+
+/** `PUT /api/provider-auth/api-key` success answer: the provider's fresh status row. */
+export interface ProviderApiKeyPutResponse {
+  ok: true;
+  row?: ProviderAuthStatus;
+}
+
+/** `GET /api/provider-auth/detect?provider=` (D6). Names only, never secrets. */
+export interface ProviderHostDetect {
+  adc?: { project?: string; account?: string };
+  profiles?: { name: string; region?: string }[];
+  chain?: "environment" | "container role" | "web identity";
+  /** Catalogue method id to preselect. */
+  suggested?: string;
+}
+
+/** `GET /api/provider-auth/key-file?path=` (D7). */
+export type KeyFileInfo =
+  | { ok: true; project: string; account: string }
+  | {
+      ok: false;
+      error:
+        | "provider_auth.key_file_not_found"
+        | "provider_auth.key_file_too_large"
+        | "provider_auth.key_file_not_service_account"
+        | "provider_auth.key_file_outside_roots"
+        | "provider_auth.key_file_unreadable";
+    };
 
 /** Provider ids the dashboard's OAuth registry can drive. */
 export interface ProviderAuthHandlerIdsResponse {

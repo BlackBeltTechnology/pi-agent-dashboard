@@ -619,3 +619,57 @@ describe("GET /api/browse with detect param", () => {
     expect(e.isGit).toBeUndefined();
   });
 });
+
+// See change: add-provider-env-config (E35, E36)
+describe("listDirectories files / hidden / ext", () => {
+  let tmp: string;
+  beforeEach(async () => {
+    tmp = await fsp.realpath(await fsp.mkdtemp(path.join(os.tmpdir(), "browse-files-")));
+  });
+  afterEach(async () => {
+    await fsp.rm(tmp, { recursive: true, force: true });
+  });
+
+  it("E35: files after dirs with isFile (symlink included); hidden and files are opt-in", async () => {
+    await fsp.mkdir(path.join(tmp, ".config"));
+    await fsp.mkdir(path.join(tmp, "adir"));
+    await fsp.writeFile(path.join(tmp, "vertex-sa.json"), "{}");
+    await fsp.writeFile(path.join(tmp, "real.json"), "{}");
+    await fsp.symlink(path.join(tmp, "real.json"), path.join(tmp, "key.json"));
+    await fsp.symlink(path.join(tmp, "nope.json"), path.join(tmp, "dangling.json"));
+
+    const def = await listDirectories(tmp);
+    expect(def.entries).toEqual([{ name: "adir", path: path.join(tmp, "adir") }]);
+
+    const withFiles = await listDirectories(tmp, undefined, { files: true });
+    expect(withFiles.entries.map((e) => e.name)).toEqual(["adir", "key.json", "real.json", "vertex-sa.json"]);
+    expect(withFiles.entries.filter((e) => e.isFile).length).toBe(3);
+    expect(withFiles.entries[0].isFile).toBeUndefined();
+
+    const hidden = await listDirectories(tmp, undefined, { files: true, hidden: true });
+    expect(hidden.entries.map((e) => e.name)).toContain(".config");
+    expect((await listDirectories(tmp, undefined, { hidden: true })).entries.map((e) => e.name)).toEqual([".config", "adir"]);
+  });
+
+  it("detect probes directories only", async () => {
+    await fsp.mkdir(path.join(tmp, "d"));
+    await fsp.writeFile(path.join(tmp, "f.txt"), "x");
+    const r = await listDirectories(tmp, undefined, { files: true, detect: true });
+    expect(r.entries.find((e) => e.name === "d")!.isGit).toBe(false);
+    const f = r.entries.find((e) => e.name === "f.txt")!;
+    expect(f).toEqual({ name: "f.txt", path: path.join(tmp, "f.txt"), isFile: true });
+  });
+
+  it("E36: ext is case-insensitive, dot optional, before the cap; groups cap separately; ignored without files", async () => {
+    for (let i = 0; i < 300; i++) await fsp.writeFile(path.join(tmp, `a${String(i).padStart(3, "0")}.log`), "");
+    await fsp.writeFile(path.join(tmp, "zz.JSON"), "");
+    for (let i = 0; i < 250; i++) await fsp.mkdir(path.join(tmp, `d${String(i).padStart(3, "0")}`));
+    const r = await listDirectories(tmp, undefined, { files: true, ext: "json" });
+    expect(r.entries.filter((e) => !e.isFile).length).toBe(200);
+    expect(r.entries.filter((e) => e.isFile).map((e) => e.name)).toEqual(["zz.JSON"]);
+    const dotted = await listDirectories(tmp, undefined, { files: true, ext: ".json" });
+    expect(dotted.entries.filter((e) => e.isFile).map((e) => e.name)).toEqual(["zz.JSON"]);
+    const noFiles = await listDirectories(tmp, undefined, { ext: "json" });
+    expect(noFiles.entries.some((e) => e.isFile)).toBe(false);
+  });
+});

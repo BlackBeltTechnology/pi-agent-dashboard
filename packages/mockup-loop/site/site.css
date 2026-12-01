@@ -127,19 +127,36 @@ body.mk-pane-only.mk-scripted .mk-canvas { padding-bottom: 48px; }
 .mk-caption.on { opacity: .92; }
 .mk-caption.mk-cap-err { background: var(--mk-bad); color: #fff; opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .mk-cursor { transition: none; } }
+/* spot step: dims the pane outside the part, rings it, labels it; under pointer / caption, never interactive, kept with Highlights off */
+.mk-spot { position: fixed; z-index: 2147483640; pointer-events: none; box-shadow: 0 0 0 2px var(--mk-accent), 0 0 0 200vmax color-mix(in srgb, #000 45%, transparent); }
+.mk-spot-label { position: absolute; left: 0; bottom: calc(100% + 6px); width: max-content; max-width: 320px; padding: 3px 8px; border-radius: 6px; background: var(--mk-accent); color: #fff; font: 700 12.5px/1.35 system-ui; }
+.mk-spot.mk-spot-below .mk-spot-label { bottom: auto; top: calc(100% + 6px); }
+.mk-spot.mk-spot-inside .mk-spot-label { bottom: auto; top: 6px; }
 html body.mk-pane-only { margin: 0; padding: 0; background: var(--mk-panel); }
 /* zero side padding keeps the content exactly 375px; top padding leaves room for a badge above a top-edge ring */
 body.mk-pane-only .mk-canvas { border: 0; padding: 22px 0 0; border-radius: 0; }
 body.mk-pane-only .mk-ring-n { left: 0; top: -22px; } /* above the ring, never over its text; the iframe edge never clips it */
 .mk-error { margin: 12px; padding: 12px; border: 1px solid var(--mk-bad); border-radius: 8px; color: var(--mk-bad-text, var(--mk-bad)); font: 600 13px system-ui; }
+/* Locate frame (add-mock-locate-frame D1, D9): page at its own size, scaled to the column by the shell */
+.mk-scale { overflow: hidden; }
+.mk-locate-steps { display: flex; flex-direction: column; gap: 14px; padding-top: 10px; }
+.mk-locate-page { position: relative; overflow: hidden; }
+html body.mk-pane-only.mk-pane-locate .mk-canvas { padding: 0; }
+.mk-loc-bad { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid var(--mk-bad); border-radius: 4px; color: var(--mk-bad-text, var(--mk-bad)); font: 700 10.5px/16px system-ui; vertical-align: middle; }
 .mk-problems { margin: 16px 4px 0; padding: 8px 8px 8px 22px; border: 1px solid var(--mk-bad); border-radius: 8px; font-size: 12px; color: var(--mk-bad-text, var(--mk-bad)); }
 
 /* rings: outline on the element; number badge = child of the ring (scrolls with it, under the bar);
    tip = body layer above everything */
-.mk-ring { position: relative; display: inline-flex; align-items: center; flex-wrap: nowrap; gap: inherit; vertical-align: middle; outline: 3px solid; outline-offset: 4px; border-radius: 12px; cursor: help; }
+.mk-ring { position: relative; display: inline-flex; align-items: center; flex-wrap: nowrap; gap: inherit; vertical-align: middle; border-radius: 12px; cursor: help; }
 .mk-ring.mk-block { display: grid; }
-.mk-ring.mk-bad { outline-color: var(--mk-bad); } .mk-ring.mk-ok { outline-color: var(--mk-ok); }
-.mk-ring-n { position: absolute; left: -15px; top: -15px; z-index: 5; min-width: 22px; height: 22px; border-radius: 11px; color: #fff; font: 700 12px/22px system-ui; text-align: center; text-decoration: none; }
+/* ring line: positioned child (2px stroke, 2px out), above the part's children and neighbours, under the bar,
+   spotlight, pointer and caption; never interactive; inset clamped by ring-line.ts (add-mock-locate-frame D5) */
+.mk-ring-line { position: absolute; inset: -4px; z-index: 2147482990; border: 2px solid var(--mk-ok); border-radius: 14px; pointer-events: none; box-sizing: border-box; }
+.mk-ring.mk-bad > .mk-ring-line { border-color: var(--mk-bad); }
+.mk-ring-measure .mk-ring-line { display: none !important; }
+.mk-ring:focus-visible { outline: none; }
+.mk-ring:focus-visible > .mk-ring-line { display: block; border: 3px solid var(--mk-accent); }
+.mk-ring-n { position: absolute; left: -15px; top: -15px; z-index: 2147482991; min-width: 22px; height: 22px; border-radius: 11px; color: #fff; font: 700 12px/22px system-ui; text-align: center; text-decoration: none; }
 .mk-ring-n.mk-bad { background: var(--mk-bad); } .mk-ring-n.mk-ok { background: var(--mk-ok); }
 .mk-tip { position: fixed; z-index: 2147483647; transform: translate(-50%, -100%); width: max-content; max-width: 280px; padding: 6px 10px; border-radius: 8px; font: 600 13px/1.35 system-ui; color: #fff; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
 .mk-tip.mk-below { transform: translate(-50%, 0); }
@@ -152,8 +169,9 @@ body.mk-pane-only .mk-ring-n { left: 0; top: -22px; } /* above the ring, never o
 .mk-ref { font: 500 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--mk-muted); text-decoration: none; vertical-align: middle; }
 .mk-ref:hover { text-decoration: underline; }
 .mk-ring-n:hover { filter: brightness(1.15); }
-/* Highlights switch off: rings keep layout (refs + deep links still resolve), drop outline/badges/tips */
-.mk-no-rings .mk-ring { outline-color: transparent; cursor: inherit; }
+/* Highlights switch off: rings keep layout (refs + deep links still resolve), drop line/badges/tips; a focused ring stays emphasised */
+.mk-no-rings .mk-ring { cursor: inherit; }
+.mk-no-rings .mk-ring-line { display: none; }
 .mk-no-rings .mk-ring-n, .mk-no-rings .mk-ring > .mk-long { visibility: hidden; }
 @keyframes mk-hit { 0%, 60% { box-shadow: 0 0 0 6px var(--mk-accent); } 100% { box-shadow: 0 0 0 6px transparent; } }
 .mk-hit { animation: mk-hit 1.6s ease-out; border-radius: 12px; }

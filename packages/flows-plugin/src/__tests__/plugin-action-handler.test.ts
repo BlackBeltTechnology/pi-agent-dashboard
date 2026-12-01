@@ -4,8 +4,11 @@
  * `flow.new` launches the manage-flows skill; a missing sessionId is a guarded
  * no-op. See change: fix-plugin-action-fanout-and-handlers.
  */
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { askThrottleSize, resetAskThrottle } from "../server/flow-control.js";
 import { registerPlugin } from "../server/index.js";
+
+beforeEach(() => resetAskThrottle());
 
 type Handler = (msg: unknown) => void;
 
@@ -54,7 +57,7 @@ describe("flows plugin_action handler", () => {
   it("flow.run emits flow:run into the target session (not a stub)", async () => {
     const { handler, emitEventToSession } = await setup();
     handler({ pluginId: "flows", sessionId: "s1", action: "flow.run", payload: { flow: "ns:build", task: "do it" } });
-    expect(emitEventToSession).toHaveBeenCalledWith("s1", "flow:run", { flowName: "ns:build", task: "do it" });
+    expect(emitEventToSession).toHaveBeenCalledWith("s1", "flow:run", { flowName: "ns:build", task: "do it", notifyParent: true });
   });
 
   it("flow.request-catalog asks the session to report (rediscover passed through)", async () => {
@@ -160,8 +163,8 @@ describe("flow-control plugin_action: six actions (E33)", () => {
     t.send("s1", "flow.abort");
     expect(t.emits()).toEqual([["flow:abort", {}], ["flow:architect-abort", {}]]);
     t.emitEventToSession.mockClear();
-    t.send("s1", "flow.toggle-autonomous");
-    expect(t.emits()).toEqual([["flow:toggle-autonomous", {}]]);
+    t.send("s1", "flow.ask-session", { questionId: "q-1", requestId: "a-abc" });
+    expect(t.emits()).toEqual([["flow:ask-session", { question_id: "q-1", requestId: "a-abc" }]]);
     t.emitEventToSession.mockClear();
     t.send("s1", "flow.dismiss-summary");
     expect(t.emits()).toEqual([["flow:summary-dismissed", {}]]);
@@ -173,7 +176,7 @@ describe("flow-control plugin_action: six actions (E33)", () => {
     ]);
     t.emitEventToSession.mockClear();
     t.send("s1", "flow.run", { flowName: "research", task: "Find bugs" });
-    expect(t.emits()).toEqual([["flow:run", { flowName: "research", task: "Find bugs" }]]);
+    expect(t.emits()).toEqual([["flow:run", { flowName: "research", task: "Find bugs", notifyParent: true }]]);
     t.emitEventToSession.mockClear();
     // Current effective edit mode is off (no settings) → desired on emits.
     t.send("s1", "flow.set-edit-mode", { enabled: true });
@@ -223,8 +226,9 @@ describe("flow-control plugin_action: ACP refused before relay (E36)", () => {
       "flow.delete": { flowName: "x" },
       "flow.run": { flowName: "x" },
       "flow.set-edit-mode": { enabled: true },
+      "flow.ask-session": { questionId: "q-1" },
     };
-    for (const a of ["flow.abort", "flow.toggle-autonomous", "flow.dismiss-summary", "flow.run", "flow.delete", "flow.set-edit-mode"]) {
+    for (const a of ["flow.abort", "flow.ask-session", "flow.dismiss-summary", "flow.run", "flow.delete", "flow.set-edit-mode"]) {
       t.send("a1", a, payloads[a]);
     }
     await new Promise((r) => setTimeout(r, 0));
@@ -275,5 +279,84 @@ describe("REST control route forwards runId (T6b)", () => {
     const res = await handler({ body: { sessionId: "s1", action: "flow.dismiss-summary", runId: "r1" } }, reply);
     expect(res).toEqual({ success: true });
     expect(t.emits()).toEqual([["flow:summary-dismissed", { runId: "r1" }]]);
+  });
+});
+
+// ── Ask session (adopt-flow-parent-mailbox D5, D7; test-plan E16–E18, E20) ──
+describe("flow.ask-session validation (E16)", () => {
+  const ok = "a".repeat(64);
+  it.each([
+    [{ questionId: ok }, { question_id: ok }],
+    [{ questionId: "q-7f2a" }, { question_id: "q-7f2a" }],
+    [{ questionId: "q-7f2a", requestId: "a-abc" }, { question_id: "q-7f2a", requestId: "a-abc" }],
+  ] as Array<[Record<string, unknown>, Record<string, unknown>]>)("payload %j relays %j", async (payload, expected) => {
+    const t = await controlSetup();
+    t.send("s1", "flow.ask-session", payload);
+    expect(t.emits()).toEqual([["flow:ask-session", expected]]);
+    expect(t.recordRejectedAction).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ questionId: "" }],
+    [{ questionId: "a".repeat(65) }],
+    [{ questionId: null }],
+    [{ questionId: 7 }],
+    [{ questionId: "q 1" }],
+    [{}],
+    [{ questionId: "q-7f2a", requestId: "a.b" }],
+    [{ questionId: "q-7f2a", requestId: null }],
+  ] as Array<[Record<string, unknown>]>)("payload %j is invalid_payload with no emit", async (payload) => {
+    const t = await controlSetup();
+    t.send("s1", "flow.ask-session", payload);
+    expect(t.emitEventToSession).not.toHaveBeenCalled();
+    expect(t.recordRejectedAction).toHaveBeenCalledTimes(1);
+    expect(t.logger.warn).toHaveBeenCalledWith(expect.stringContaining("invalid_payload"));
+  });
+});
+
+describe("flow.ask-session throttle (E17, E18)", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("E17: a repeat within 30 s is dropped quietly; at 30 s it relays; another question relays", async () => {
+    const t = await controlSetup();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(0);
+    t.send("s1", "flow.ask-session", { questionId: "q-7f2a" });
+    vi.setSystemTime(1);
+    t.send("s1", "flow.ask-session", { questionId: "q-81a" });
+    expect(t.emits()).toHaveLength(2);
+    t.emitEventToSession.mockClear();
+    vi.setSystemTime(29_999);
+    t.send("s1", "flow.ask-session", { questionId: "q-7f2a" });
+    expect(t.emitEventToSession).not.toHaveBeenCalled();
+    expect(t.logger.info).toHaveBeenCalledWith(expect.stringContaining("throttled"));
+    expect(t.recordRejectedAction).not.toHaveBeenCalled();
+    expect(t.logger.warn).not.toHaveBeenCalled();
+    vi.setSystemTime(30_000);
+    t.send("s1", "flow.ask-session", { questionId: "q-7f2a" });
+    expect(t.emits()).toEqual([["flow:ask-session", { question_id: "q-7f2a" }]]);
+  });
+
+  it("E18: the map is bounded at 1000; the oldest pair is evicted", async () => {
+    const t = await controlSetup();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(0);
+    for (let i = 0; i <= 1000; i++) t.send("s1", "flow.ask-session", { questionId: `q-${i}` });
+    expect(askThrottleSize()).toBe(1000);
+    t.emitEventToSession.mockClear();
+    t.send("s1", "flow.ask-session", { questionId: "q-0" });
+    expect(t.emits()).toEqual([["flow:ask-session", { question_id: "q-0" }]]);
+  });
+});
+
+describe("Run attaches, AUTO gone (E20)", () => {
+  it("flow.run carries notifyParent; flow.toggle-autonomous is an unknown action", async () => {
+    const t = await controlSetup();
+    t.send("s1", "flow.run", { flowName: "research", task: "x" });
+    expect(t.emits()).toEqual([["flow:run", { flowName: "research", task: "x", notifyParent: true }]]);
+    t.emitEventToSession.mockClear();
+    t.send("s1", "flow.toggle-autonomous");
+    expect(t.emitEventToSession).not.toHaveBeenCalled();
+    expect(t.logger.warn).toHaveBeenCalledWith(expect.stringContaining("unknown flows action: flow.toggle-autonomous"));
   });
 });

@@ -7,7 +7,7 @@ Lets a user attach any available flow to a session's flow slot before it runs, s
 
 ### Requirement: Attached flow renders in the flow slot as a not-started panel
 
-Picking a flow in the Open picker, or the session's agent calling `flow_open` (see `flow-open-tool`), SHALL attach it to that session's flow slot. The slot SHALL render the same flow panel used for a running flow — header, full DAG graph with its expand dialog, the flow YAML viewer, and the node card grid — built from the flow's definition file, with every node card in the pending state and no run data (no tokens, cost, duration, tool activity, outputs, model, or questions/answers from any earlier run of that flow). The card set and graph topology (nodes and edges) SHALL match what the same flow shows at the moment a real run starts; the not-started panel SHALL NOT draw any node or edge the live panel would not. The header SHALL indicate the flow is not started, SHALL NOT offer Abort, and its expanded form SHALL offer **Run**, **Close**, and the autonomous-mode toggle (the mobile collapsed bar SHALL read as not started; controls appear when expanded), except for a view-only attachment (see "Path-opened flows render read-only"). The not-started panel SHALL NOT switch to the completed-flow summary and SHALL NOT show tabs for other flows.
+Picking a flow in the Open picker, or the session's agent calling `flow_open` (see `flow-open-tool`), SHALL attach it to that session's flow slot. The slot SHALL render the same flow panel used for a running flow — header, full DAG graph with its expand dialog, the flow YAML viewer, and the node card grid — built from the flow's definition file, with every node card in the pending state and no run data (no tokens, cost, duration, tool activity, outputs, model, or questions/answers from any earlier run of that flow). The card set and graph topology (nodes and edges) SHALL match what the same flow shows at the moment a real run starts; the not-started panel SHALL NOT draw any node or edge the live panel would not. The header SHALL indicate the flow is not started, SHALL NOT offer Abort, and its expanded form SHALL offer **Run** and **Close** (the mobile collapsed bar SHALL read as not started; controls appear when expanded), except for a view-only attachment (see "Path-opened flows render read-only"). The header SHALL NOT offer an autonomous-mode toggle. The not-started panel SHALL NOT switch to the completed-flow summary and SHALL NOT show tabs for other flows.
 
 #### Scenario: Attached flow shows graph and pending cards
 - **GIVEN** the user attaches flow `test:capabilities`
@@ -16,11 +16,11 @@ Picking a flow in the Open picker, or the session's agent calling `flow_open` (s
 
 #### Scenario: Not-started header controls
 - **WHEN** an attached flow is rendered and not started
-- **THEN** the header SHALL show **Run** and **Close**, SHALL NOT show **Abort**, and SHALL NOT show the completed-flow summary
+- **THEN** the header SHALL show **Run** and **Close**, SHALL NOT show **Abort**, SHALL NOT show an autonomous-mode toggle, and SHALL NOT show the completed-flow summary
 
 #### Scenario: Run from the not-started panel
 - **WHEN** the user activates **Run** on the not-started panel
-- **THEN** the flow launch dialog for that flow SHALL open, and submitting it SHALL start that flow in the session
+- **THEN** the flow launch dialog for that flow SHALL open, and submitting it SHALL start that flow in the session as a run attached to it (`notifyParent: true`), so its steps can ask questions and `parent: required` flows start
 - **AND** **Run** SHALL NOT be activatable again until the panel leaves the not-started state or the start is rejected
 
 #### Scenario: Start is rejected
@@ -39,9 +39,9 @@ Picking a flow in the Open picker, or the session's agent calling `flow_open` (s
 - **THEN** the panel SHALL NOT show any of those questions or answers
 
 #### Scenario: A pending question stays answerable
-- **GIVEN** a question from flow `A` is still pending in the session
+- **GIVEN** an earlier run of flow `A` in the session ended while a question was open (closed as `cancel`)
 - **WHEN** `A`'s not-started panel is shown
-- **THEN** the pending question SHALL be shown and answerable
+- **THEN** the not-started panel SHALL NOT show that question or an **Ask session** button for it
 
 #### Scenario: Attached flow no longer available
 - **GIVEN** catalog flow `A` is attached (not view-only)
@@ -54,13 +54,13 @@ Picking a flow in the Open picker, or the session's agent calling `flow_open` (s
 - **THEN** the not-started graph and the live graph at start SHALL have the same nodes and edges
 
 #### Scenario: Autonomous toggle before the run
-- **GIVEN** the session's last known autonomous mode is off
+- **GIVEN** the session saw an autonomous-mode value from an older pi-flows
 - **WHEN** an attached flow is rendered and not started
-- **THEN** the autonomous toggle SHALL show off, and activating it SHALL toggle autonomous mode for the session and update the toggle
+- **THEN** the header SHALL NOT show an autonomous-mode toggle
 
 #### Scenario: Autonomous mode never observed
-- **WHEN** an attached flow is rendered and the session has no autonomous-mode information yet
-- **THEN** the autonomous toggle SHALL show the flow engine's default (on)
+- **WHEN** an attached flow is rendered and the session has no autonomous-mode information
+- **THEN** the header SHALL NOT show an autonomous-mode toggle
 
 #### Scenario: Definition loading
 - **WHEN** the attached flow's definition is still being fetched
