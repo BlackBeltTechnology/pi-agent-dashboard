@@ -191,6 +191,8 @@ function onSubagentTerminal(state: AgentFinalizerState, event: SessionEventLike,
     toolUses: data.toolUses as number | undefined,
     ...readSubagentDetails(details),
     liveBlock: undefined,
+    // A terminal outcome never keeps a question pinned. See change: background-subagent-ux (D2).
+    asking: undefined,
     // A `__truncated` placeholder still ends the row; the view says the result was too large.
     resultTruncated: data.__truncated === true ? true : undefined,
   } as PluginSubagentState);
@@ -496,27 +498,54 @@ function onRegistrySnapshot(state: AgentFinalizerState, event: SessionEventLike,
   const data = event.data as Data;
   if (!Array.isArray(data.entries)) return state;
   const takenAt = finiteNumber(data.takenAt);
-  const listed = new Map<string, unknown>();
+  // A quiet snapshot (periodic reconcile) applies only the statuses it lists: an empty or
+  // partial answer during a producer reload never ends a row. See change: background-subagent-ux (D3).
+  const quiet = data.kind === "quiet";
+  const listed = new Map<string, Data>();
   for (const e of data.entries) {
     const agentId = e && typeof e === "object" ? stringOf((e as Data).agentId) : undefined;
-    if (agentId) listed.set(agentId, (e as Data).status);
+    if (agentId) listed.set(agentId, e as Data);
   }
   // De-dupe the dual index (agentId + agentSessionId point at one object).
   const targets = new Map<string, SubagentState>();
   for (const sub of subagentsOf(state).values()) if (!targets.has(sub.id)) targets.set(sub.id, sub);
   let next = state;
   for (const sub of targets.values()) {
+    const entry = listed.get(sub.id) ?? (sub.agentSessionId !== undefined ? listed.get(sub.agentSessionId) : undefined);
+    if (entry) next = applySnapshotIdentity(next, sub.id, entry, reconcilable(sub, takenAt));
     if (!reconcilable(sub, takenAt)) continue;
-    const inSnapshot = listed.has(sub.id) || (sub.agentSessionId !== undefined && listed.has(sub.agentSessionId));
-    const status = listed.get(sub.id) ?? (sub.agentSessionId !== undefined ? listed.get(sub.agentSessionId) : undefined);
+    const inSnapshot = entry !== undefined;
+    const status = entry?.status;
     let verdict: ReconcileVerdict | undefined;
     // The producer's registry lists background runs only: a foreground row is never "missing".
-    if (!inSnapshot) verdict = isBackgroundSubagent(sub) ? { kind: "untracked" } : undefined;
+    if (!inSnapshot) verdict = !quiet && isBackgroundSubagent(sub) ? { kind: "untracked" } : undefined;
     else if (status === "idle") verdict = { kind: "idle" };
     else if (status === "completed" || status === "failed" || status === "stopped") verdict = { kind: "status", status };
     if (verdict) next = applyReconcile(next, sub.id, verdict, event.timestamp, opts);
   }
   return next;
+}
+
+/**
+ * Store a snapshot entry's `bg-…` id, and (only for a live row no newer frame contradicts)
+ * its asking state: the parsed question when listed asking, cleared when listed without.
+ * See change: background-subagent-ux (D3).
+ */
+function applySnapshotIdentity(state: AgentFinalizerState, id: string, entry: Data, live: boolean): AgentFinalizerState {
+  const sub = subagentsOf(state).get(id) as PluginSubagentState | undefined;
+  if (!sub) return state;
+  const backgroundId = stringOf(entry.id) ?? sub.backgroundId;
+  let asking = sub.asking;
+  if (live) {
+    const a = entry.asking && typeof entry.asking === "object" ? (entry.asking as Data) : undefined;
+    const questionId = stringOf(a?.questionId);
+    const question = stringOf(a?.question);
+    asking = a ? { ...(questionId ? { questionId } : {}), ...(question ? { question } : {}) } : undefined;
+  }
+  if (backgroundId === sub.backgroundId && JSON.stringify(asking) === JSON.stringify(sub.asking)) return state;
+  const subagents = new Map(subagentsOf(state));
+  setSubagentState(subagents, { ...sub, backgroundId, asking } as PluginSubagentState);
+  return withSubagentMap(state, subagents);
 }
 
 /** Build the terminal patch of a `tool_execution_end` for its subagent. */
@@ -558,6 +587,7 @@ function onEnd(state: AgentFinalizerState, event: SessionEventLike): AgentFinali
   const healedBy = stringOf(data.healedBy);
   if (healedBy) merged.healedBy = healedBy;
   else delete merged.healedBy;
+  delete (merged as PluginSubagentState).asking;
   const subagents = new Map(subagentsOf(state));
   setSubagentState(subagents, merged);
   return withSubagentMap(state, subagents);

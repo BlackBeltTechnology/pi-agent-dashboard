@@ -27,9 +27,20 @@
  * Playwright baseURL — never hardcode :18000. Exemplars:
  * `subagent-queue-stop.spec.ts`, `session-ended-orphan-heal.spec.ts`.
  * See change: show-background-subagents-in-dock.
+ *
+ * background-subagent-ux (harness pins producer 0.8.1): #F6 an `asking` row stays
+ * pinned at the top of the Processes lane while 6 other background rows scroll
+ * (`[[faux:subagent-background-many-asking]]`); #X12 a lost end frame heals
+ * within 45 s with no reload via the 30 s quiet reconcile. (The two "#F6"
+ * titles are different change's rows; this one is test-plan #F6 of
+ * background-subagent-ux.)
  */
 import type { Locator, Page } from "@playwright/test";
-import { SUBAGENT_BACKGROUND_MIXED_TAIL, SUBAGENT_BACKGROUND_TAIL } from "../../qa/fixtures/faux-scenarios.js";
+import {
+  SUBAGENT_BACKGROUND_MANY_ASKING_TAIL,
+  SUBAGENT_BACKGROUND_MIXED_TAIL,
+  SUBAGENT_BACKGROUND_TAIL,
+} from "../../qa/fixtures/faux-scenarios.js";
 import { expect, test } from "./fixtures.js";
 import { sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
 import { dropServerFrames } from "./helpers/drop-ws-frames.js";
@@ -225,6 +236,46 @@ test.describe("background subagents (L3)", () => {
   });
 });
 
+test.describe("asking row pinned in the background group (L3, background-subagent-ux)", () => {
+  test.beforeEach(async ({ page }) => {
+    const res = await page.request.patch("/api/preferences/display", {
+      data: { reasoning: true, toolResults: true, toolCalls: { read: true, bash: true, edit: true, agent: true, generic: true } },
+    });
+    expect(res.ok()).toBeTruthy();
+  });
+
+  test("#F6 (background-subagent-ux) the asking row stays at the top of the lane while it scrolls", async ({ page }) => {
+    test.setTimeout(180_000);
+    const card = await spawnFreshGitSession(page);
+    await card.click();
+    await page.keyboard.press("Escape").catch(() => {});
+    await sendPrompt(page, "[[faux:subagent-background-many-asking]] go");
+    await openProcesses(page);
+    await expect(page.getByText(SUBAGENT_BACKGROUND_MANY_ASKING_TAIL).first()).toBeVisible({ timeout: 60_000 });
+
+    const lane = processesLane(page);
+    const pinned = lane.getByTestId("background-asking-pinned");
+    await expect(pinned.getByTestId("background-agent-row")).toHaveAttribute("data-state", "asking", { timeout: 60_000 });
+    await expect(lane.getByTestId("background-agent-row")).toHaveCount(7, { timeout: 60_000 });
+
+    // Scroll the lane's scroll container (nearest scrollable ancestor of the pinned
+    // wrapper) to the bottom, then compare the pinned box with the container's top.
+    const geometry = await pinned.evaluate((el) => {
+      let node: HTMLElement | null = el.parentElement;
+      while (node && !(node.scrollHeight > node.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(node).overflowY))) {
+        node = node.parentElement;
+      }
+      if (!node) return null;
+      node.scrollTop = node.scrollHeight;
+      return { scrolled: node.scrollTop, containerTop: node.getBoundingClientRect().top, pinnedTop: el.getBoundingClientRect().top };
+    });
+    expect(geometry, "the Processes lane body must be scrollable with 7 rows").not.toBeNull();
+    expect(geometry!.scrolled, "lane scrolled away from the top").toBeGreaterThan(0);
+    expect(Math.abs(geometry!.pinnedTop - geometry!.containerTop)).toBeLessThanOrEqual(4);
+    await expect(pinned).toBeInViewport();
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Ghost rows: a subagent end survives back-pressure; reconcile clears ghosts.
 // See change: fix-background-subagent-ghost-rows (tasks 5.2, 5.4, 5.5).
@@ -257,6 +308,38 @@ test.describe("background subagent end under back-pressure (L3)", () => {
     await setForceShed(page, false);
     await expect(dockRow(page, BG_DESC)).toHaveCount(0, { timeout: 5_000 });
     expect((await droppedFrameCounters(page)).deferredSubagentFrames).toBeGreaterThanOrEqual(1);
+  });
+
+  // A lost end frame heals through the bridge's 30 s quiet reconcile, no reload.
+  // The FIRST end frame is dropped (later ones, incl. the heal, pass); the row must
+  // stay a ghost for a moment, then leave within 45 s. See change: background-subagent-ux (test-plan #X12).
+  test("#X12 a lost end frame heals via the quiet reconcile within 45 s, no reload", async ({ page }) => {
+    test.setTimeout(240_000);
+    let dropped = 0;
+    await page.routeWebSocket(/.*/, (ws) => {
+      const server = ws.connectToServer();
+      ws.onMessage((m) => server.send(m));
+      server.onMessage((m) => {
+        if (typeof m === "string" && dropped === 0) {
+          try {
+            const f = JSON.parse(m);
+            if (f.type === "event" && (f.event?.eventType === "subagent_completed" || f.event?.eventType === "subagent_failed")) {
+              dropped++;
+              return;
+            }
+          } catch {
+            // not JSON: forward
+          }
+        }
+        ws.send(m);
+      });
+    });
+    await startBackground(page);
+    // The child (~6 s) ends in the session; its end frame never reaches the page.
+    await expect.poll(() => dropped, { timeout: 60_000 }).toBe(1);
+    await expect(dockRow(page, BG_DESC)).toHaveCount(1);
+    // No reload, no click: the quiet reconcile (30 s) re-announces the end.
+    await expect(dockRow(page, BG_DESC)).toHaveCount(0, { timeout: 45_000 });
   });
 });
 

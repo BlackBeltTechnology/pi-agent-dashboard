@@ -246,9 +246,12 @@ describe("foreground + background groups — rows (#E5)", () => {
     const bgTitles = bgView.getAllByTestId("composer-dock-row-title").map((e) => e.textContent);
     expect(bgTitles).toEqual(["bg-run", "bg-new"]);
     const metas = bgView.getAllByTestId("composer-dock-row-meta").map((e) => e.textContent);
-    expect(metas).toEqual(["Explore", "pending"]);
+    // Background rows drop `type · N steps` (background-subagent-ux D4): running has no meta, waiting reads `pending`.
+    expect(metas).toEqual(["pending"]);
     expect(bgView.getAllByTestId("composer-dock-row-elapsed")).toHaveLength(1);
-    expect(bgView.getAllByRole("link", { name: /Open subagent/ })).toHaveLength(2);
+    // Open is a link once started; disabled while waiting.
+    expect(bgView.getAllByRole("link", { name: /Open subagent/ })).toHaveLength(1);
+    expect((bgView.getByRole("button", { name: /Open subagent bg-new/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
 

@@ -53,6 +53,8 @@ const EXPECTED_DECLARATION = {
     "subagents:failed": { as: "subagent_failed", ...LIFECYCLE },
     "subagents:entry": { as: "subagent_entry", delivery: "stream", key: "agentId" },
     "subagents:delta": { as: "subagent_delta", delivery: "stream", key: "agentId" },
+    "subagents:question": { as: "subagent_question", delivery: "stream", key: "agentId" },
+    "subagents:answer": { as: "subagent_answer", delivery: "stream", key: "agentId" },
     "subagents:registry_snapshot": { as: "subagent_registry_snapshot", delivery: "latest", key: "scope" },
   },
 };

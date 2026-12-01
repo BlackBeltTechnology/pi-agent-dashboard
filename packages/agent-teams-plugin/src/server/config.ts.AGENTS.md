@@ -1,0 +1,5 @@
+# config.ts — index
+
+`createConfigReader`: per-operation config (incl. `blockSleepPolling`/`blockGitWrite`) merged over `configSchema.json` defaults, `maxTeammates` clamped 1–10 with one log line per value. Also: `maxTemplateBytes`/`hookTimeoutMs`/`hookMaxRetries`/`planMaxChars`/`planModeTools` (invalid int ⇒ default + one warning, `STRICT_INT_KEYS`; `planModeTools` sanitised to read-only set), `effectivePlanMaxChars` (min(cap, maxMessageChars−500)), `effectivePlanMaxLines`, `effectiveHookTimeoutMs` (≤ `opGateBudgetMs`), `effectiveCoalesceWindowMs`, `PLAN_MODE_ALLOWED_TOOLS`. See change: add-agent-teams-templates-hooks. `inProcessIdleTtlSec?`/`inProcessLeanChildren`/`inProcessCmdTimeoutMs` (1000–120000)/`inProcessQueueTimeoutMs?`; invalid stored value ⇒ default + one warning, never clamped; `IN_PROCESS_CMD_TIMEOUT_RANGE`. See change: add-agent-teams-in-process.
+
+Also: `TeamsConfig.openspecRaw` = RAW values of the seven `openspec*` keys (`OPENSPEC_CONFIG_KEYS`, `pickOpenspecRaw`); validated/clamped by `openspec/config.ts`, passed through verbatim here; absent keys not present. See change: add-agent-teams-openspec.

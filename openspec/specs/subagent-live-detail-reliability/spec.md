@@ -65,7 +65,7 @@ The `AgentDetails` payload of a subagent lifecycle frame (`subagent_created`/`su
 
 ### Requirement: Subagent inspector resolves a run by its runner session id
 
-The subagent inspector (the card's inline expand, the popout dialog, and the `/session/:sessionId/subagent/:agentId` route) SHALL resolve a subagent's live timeline when the `:agentId` slot holds the runner session id, provided the run's frames carried `agentSessionId`. Because the reducer dual-indexes `session.subagents`, a `subagents.get(<runner session id>)` SHALL return the same `SubagentState` as `subagents.get(<agentId>)`, and the "Subagent not found in this session." placeholder SHALL NOT be shown for a runner session id that belongs to a tracked subagent of that parent session.
+The subagent inspector (the card's inline expand and the `/session/:sessionId/subagent/:agentId` route) SHALL resolve a subagent's live timeline when the `:agentId` slot holds the runner session id, provided the run's frames carried `agentSessionId`. Because the reducer dual-indexes `session.subagents`, a `subagents.get(<runner session id>)` SHALL return the same `SubagentState` as `subagents.get(<agentId>)`, and the "Subagent not found in this session." placeholder SHALL NOT be shown for a runner session id that belongs to a tracked subagent of that parent session.
 
 #### Scenario: Deep-link with a runner session id resolves the timeline
 
