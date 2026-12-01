@@ -79,7 +79,7 @@ else
   # Build the web client first (its dist/ is shipped in the published tarball).
   ( cd packages/client && npm run build >/dev/null )
 
-  # Pack root + every workspace under packages/. `npm pack -ws --include-workspace-root`
+  # Pack root + every workspace under packages/. `npm pack --workspaces --include-workspace-root`
   # emits one .tgz per package into the cwd.
   if [[ -n "$PACK_ONLY" ]]; then
     mkdir -p "$PACK_ONLY"
@@ -87,7 +87,7 @@ else
   fi
   (
     cd "$PACK_DIR"
-    npm --prefix "$REPO_ROOT" pack -ws --include-workspace-root --pack-destination "$PACK_DIR" >/dev/null
+    npm --prefix "$REPO_ROOT" pack --workspaces --include-workspace-root --pack-destination "$PACK_DIR" >/dev/null
   )
 fi
 TGZS=("$PACK_DIR"/*.tgz)

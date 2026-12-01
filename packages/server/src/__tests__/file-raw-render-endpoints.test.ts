@@ -12,7 +12,7 @@ import { promisify } from "node:util";
 import Fastify, { type FastifyInstance } from "fastify";
 import iconv from "iconv-lite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as XLSX from "xlsx";
+import * as XLSX from "../../vendor/xlsx/xlsx.mjs";
 import { buildCsp, buildStrictCsp, type CspMode, registerCsp } from "../auth/csp.js";
 import { clearEmlCache, sanitizeBody } from "../lib/eml.js";
 import { extToContentType } from "../lib/mime-types.js";

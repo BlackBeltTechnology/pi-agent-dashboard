@@ -70,7 +70,7 @@ try {
   if ($LASTEXITCODE -ne 0) { throw "npm run build (web client) failed (exit $LASTEXITCODE)" }
 
   # Pack root + every workspace under packages/.
-  & npm --prefix $RepoRoot pack -ws --include-workspace-root --pack-destination $PackDir | Out-Null
+  & npm --prefix $RepoRoot pack --workspaces --include-workspace-root --pack-destination $PackDir | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "npm pack failed (exit $LASTEXITCODE)" }
 
   $Tgzs = @(Get-ChildItem -Path $PackDir -Filter "*.tgz" | ForEach-Object { $_.FullName })

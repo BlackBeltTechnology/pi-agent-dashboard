@@ -250,6 +250,37 @@ export function checkForbiddenPiPackages(manifests) {
 }
 
 /**
+ * Dependency specs npm 12 refuses by default (`allow-remote=none`, `allow-git=none`):
+ * http(s)/git URLs, `github:`-style hosts and the bare `user/repo[#ref]` shorthand.
+ * Registry ranges/tags, `npm:` aliases and `workspace:`/`file:`/`link:`/`catalog:`
+ * specs are fine.
+ */
+const REMOTE_SPEC_RE = /^(?:https?:|git(?:\+[a-z]+)?:|github:|gitlab:|bitbucket:|gist:|(?!\.)[\w.-]+\/[\w.-]+(?:#.*)?$)/i;
+
+/**
+ * One failure string per remote-tarball / git dependency spec in a NON-private
+ * manifest (`[{ path, pkg }]`), naming manifest, field, dep and spec. A published
+ * package carrying one fails `npm i -g` on npm 12.
+ * See change: fix-npm12-remote-tarball-install.
+ */
+export function checkRemoteSpecs(manifests) {
+  const failures = [];
+  for (const { path: rel, pkg } of manifests ?? []) {
+    if (pkg?.private === true) continue;
+    for (const field of ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]) {
+      for (const [dep, spec] of Object.entries(pkg?.[field] ?? {})) {
+        if (typeof spec === "string" && REMOTE_SPEC_RE.test(spec)) {
+          failures.push(
+            `Remote spec: ${rel} ${field}.${dep} = "${spec}" — npm 12 refuses URL-tarball/git deps (allow-remote=none); vendor it instead`,
+          );
+        }
+      }
+    }
+  }
+  return failures;
+}
+
+/**
  * The publishable manifests that may declare pi ranges: the root
  * `package.json` (a published pi package) plus every `packages/*` manifest.
  * Returns `[{ path, pkg }]` with repo-relative paths. A missing root manifest
@@ -510,6 +541,13 @@ try {
     failures.push(...checkForbiddenPiPackages(manifests));
   } catch (err) {
     failures.push(`Cannot check pi pin coherence: ${err.message}`);
+  }
+
+  // npm 12 install gate: no published manifest may carry a remote-tarball/git spec.
+  try {
+    failures.push(...checkRemoteSpecs(piManifests(repoRoot)));
+  } catch (err) {
+    failures.push(`Cannot check remote dependency specs: ${err.message}`);
   }
 
   return failures;

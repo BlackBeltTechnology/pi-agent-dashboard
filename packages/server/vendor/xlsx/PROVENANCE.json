@@ -1,0 +1,13 @@
+{
+  "name": "xlsx",
+  "version": "0.20.3",
+  "license": "Apache-2.0",
+  "sourceUrl": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+  "tarballIntegrity": "sha512-oLDq3jw7AcLqKWH2AhCpVTZl8mf6X2YReP+Neh0SJUzV/BdZYjth94tG5toiMB1PPrYtxOCfaoUCkvtuH+3AJA==",
+  "note": "Unmodified files from the SheetJS CE 0.20.3 tarball (xlsx.mjs, types/index.d.ts as xlsx.d.mts, LICENSE). Registry xlsx stops at 0.18.5 (unpatched: GHSA-4r6h-8v6p-xvw6, GHSA-5pgg-2g8v-p4x9). Vendored because npm 12 refuses remote-tarball deps. See change: fix-npm12-remote-tarball-install.",
+  "files": {
+    "LICENSE": "sha512-GyifQnrIgze5PN9bEZ6dA54v/wdb2IaXA7r5MZujFB6MMsp+39iIvzXh6iB8E6qvrlvH86iCx71okn2d4Xhzwg==",
+    "xlsx.d.mts": "sha512-3H4GW3y4VvWFgtW6+qKMAhnWj2NSCC8tMsAjiWPrN9DhUwmCBg+JvlETpgHUKAITKnUANDVCbV6Pit4nPQtzAQ==",
+    "xlsx.mjs": "sha512-JWSJtOCvsi2SntoiA7IjQpOGKo0pa/qk7AMDqIFGatZxl3FLEumdrFboAC309HvKvf3K1ey/FTce9c0k1O+S8A=="
+  }
+}

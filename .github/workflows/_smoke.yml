@@ -93,6 +93,41 @@ jobs:
       - name: Run standalone install smoke
         run: bash scripts/test-standalone-npm-install.sh --port 18000
 
+  # npm 12 defaults `allow-remote=none` / `allow-git=none`, so any published
+  # manifest carrying a URL-tarball or git dependency fails `npm i -g` with
+  # EALLOWREMOTE. The Node-bundled npm of the legs above can be older, so this
+  # job pins npm 12 and installs the packed tarballs with the DEFAULTS — it must
+  # never pass --allow-remote/--allow-git (pinned by smoke-node-matrix.test.ts).
+  # The static half is `verify-release-deps.mjs` (checkRemoteSpecs).
+  # See change: fix-npm12-remote-tarball-install.
+  standalone-install-smoke-npm12:
+    name: standalone-install-smoke (npm 12 defaults)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          # No dependency cache: keeps this job off the cache-poisoning surface.
+          node-version: 26
+      - name: Install npm 12 and assert its remote-dependency defaults
+        run: |
+          npm i -g npm@12
+          npm --version
+          test "$(npm config get allow-remote)" = "none"
+          test "$(npm config get allow-git)" = "none"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      # --legacy-peer-deps: npm 12 (unlike npm 11) ERESOLVEs when all 72 workspace
+      # tarballs are installed together (vite ^6 peer of dashboard-plugin-runtime vs
+      # the latest @vitejs/plugin-react's vite ^8 peer). That conflict is unrelated
+      # to remote dependencies and does not occur for the root's own dependency
+      # closure; the flag keeps this job about allow-remote/allow-git only.
+      - name: Run standalone install smoke (packed tarballs, npm 12 defaults)
+        run: bash scripts/test-standalone-npm-install.sh --port 18000 --install-arg --legacy-peer-deps
+
   # Windows counterpart of standalone-install-smoke-linux. Locks down the
   # three Windows-only spawn bugs fixed in 0f2d08aa that escaped CI to a
   # user-reported Windows 11 reproduction:

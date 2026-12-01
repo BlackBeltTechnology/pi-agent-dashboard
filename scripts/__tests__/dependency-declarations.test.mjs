@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { rangeIsSatisfiable, selectHostPeerRange, selectRange } from '../verify-published-imports.mjs';
-import { checkForbiddenPiPackages, checkPiRangeShapes, collectFailures, FORBIDDEN_PI_PACKAGES, piManifests } from '../verify-release-deps.mjs';
+import { checkForbiddenPiPackages, checkPiRangeShapes, checkRemoteSpecs, collectFailures, FORBIDDEN_PI_PACKAGES, piManifests } from '../verify-release-deps.mjs';
 import { budgetedWorkspaceCount, budgetMessage, budgetSeconds, withinBudget } from './helpers/publish-budget.mjs';
 
 const REPO_ROOT = resolve(import.meta.dirname, '..', '..');
@@ -143,9 +143,8 @@ describe('range selection (E19, E20, E21)', () => {
     for (const { name, manifest } of nonPrivate()) {
       for (const field of DEP_FIELDS) {
         for (const [dep, range] of Object.entries(manifest[field] ?? {})) {
-          // Non-semver specifiers: workspace/file/link, and an https URL tarball (server `xlsx`
-          // from the official SheetJS CDN — its version is pinned by office-preview E71 instead).
-          if (/^(workspace|file|link|https):/.test(range)) continue;
+          // Non-semver specifiers: workspace/file/link (URL tarballs are rejected by checkRemoteSpecs).
+          if (/^(workspace|file|link):/.test(range)) continue;
           const resolving = resolvedVersion(dep, name);
           if (!resolving) continue; // absent => unverifiable, covered by X3
           if (!rangeIsSatisfiable(range, resolving)) violations.push(`${name} ${field}.${dep}`);
@@ -460,5 +459,59 @@ describe('tsconfig.base.json paths are earendil-only (E2)', () => {
     for (const k of ['@earendil-works/pi-coding-agent', '@earendil-works/pi-ai', '@earendil-works/pi-tui']) {
       expect(Object.keys(paths)).toContain(k);
     }
+  });
+});
+
+/* ------------------------------------------------------------------
+ * fix-npm12-remote-tarball-install: no remote/git specs in published manifests
+ * ------------------------------------------------------------------ */
+
+describe('no remote-tarball or git dependency specs (npm 12 allow-remote=none)', () => {
+  const man = (deps, extra = {}) => [{ path: 'packages/server/package.json', pkg: { name: 'x', ...extra, dependencies: deps } }];
+
+  for (const spec of [
+    'https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz',
+    'http://example.com/a.tgz',
+    'git+https://github.com/o/r.git',
+    'git://github.com/o/r.git',
+    'github:o/r',
+    'gitlab:o/r',
+    'bitbucket:o/r',
+    'o/r',
+    'o/r#semver:^1.0.0',
+  ]) {
+    it(`rejects ${spec}, naming file, field and dep`, () => {
+      const failures = checkRemoteSpecs(man({ xlsx: spec }));
+      expect(failures).toHaveLength(1);
+      expect(failures[0]).toContain('packages/server/package.json');
+      expect(failures[0]).toContain('dependencies.xlsx');
+      expect(failures[0]).toContain(spec);
+    });
+  }
+
+  it('rejects in every dependency field', () => {
+    const pkg = { name: 'x' };
+    for (const f of DEP_FIELDS) pkg[f] = { a: 'https://e.com/a.tgz' };
+    expect(checkRemoteSpecs([{ path: 'p/package.json', pkg }])).toHaveLength(DEP_FIELDS.length);
+  });
+
+  it('accepts registry ranges, tags, aliases, workspace/file/link/catalog specs and scoped names', () => {
+    expect(
+      checkRemoteSpecs(
+        man({
+          a: '^1.2.3', b: '>=1 <2', c: 'latest', d: '*', e: '1.x', f: 'npm:left-pad@^1.0.0',
+          g: 'workspace:*', h: 'file:../x', i: 'link:../x', j: 'catalog:', k: '1.0.0-beta.1 || ^2',
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('ignores private packages', () => {
+    expect(checkRemoteSpecs(man({ a: 'https://e.com/a.tgz' }, { private: true }))).toEqual([]);
+  });
+
+  it('the repo manifests declare none, and collectFailures agrees', () => {
+    expect(checkRemoteSpecs(piManifests(REPO_ROOT))).toEqual([]);
+    expect(collectFailures({ repoRoot: REPO_ROOT }).filter((f) => f.includes('Remote spec'))).toEqual([]);
   });
 });

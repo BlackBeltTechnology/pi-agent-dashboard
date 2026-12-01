@@ -124,6 +124,31 @@ Cross-refs:
 - packages/server/src/cli.ts — `runForeground`
 - packages/shared/src/tool-registry/ — `ToolRegistry.resolve("pi")`
 
+## Install fails with EALLOWREMOTE on npm 12?
+
+Cause: npm 12 defaults `allow-remote=none` + `allow-git=none`. Older releases declared `xlsx@https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz` as a remote tarball dep. `npm install -g` aborts with `EALLOWREMOTE`.
+
+Fix: upgrade to a release that vendors xlsx (`packages/server/vendor/xlsx/`).
+
+```bash
+npm install -g @blackbelt-technology/pi-agent-dashboard@latest
+```
+
+Workaround on older releases (fetches the CDN tarball):
+
+```bash
+npm install -g --allow-remote=all @blackbelt-technology/pi-agent-dashboard
+# or
+npm_config_allow_remote=all npm install -g @blackbelt-technology/pi-agent-dashboard
+```
+
+- Vendored release: air-gapped / egress-restricted installs no longer need `cdn.sheetjs.com` allowlisted.
+- Older releases: CDN host must be reachable, or use the workaround on a machine that can reach it.
+
+Cross-refs:
+- docs/security/deployment-process-supply-chain.md — "Re-vendor xlsx"
+- packages/server/vendor/xlsx/PROVENANCE.json
+
 ## How do I install from source for development?
 
 Path C. Clone repo, install deps, register as pi package.

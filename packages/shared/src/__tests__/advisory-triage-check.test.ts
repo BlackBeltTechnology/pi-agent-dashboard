@@ -6,6 +6,7 @@
  * No network, no pnpm/npm process: the checker only reads the snapshot and the
  * triage file (WE57), plus package.json + pnpm-lock.yaml for the xlsx pin (WE38).
  */
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import url from "node:url";
@@ -27,16 +28,21 @@ import * as triageScript from "../../../../scripts/check-advisory-triage.mjs";
 
 interface CliIo {
   readFile?: (path: string) => string;
+  readBytes?: (path: string) => Buffer;
   stdout?: (line: string) => void;
   stderr?: (line: string) => void;
   root?: string;
 }
-const { checkTriage, checkXlsxPin, runCli } = triageScript as unknown as {
+const { checkTriage, checkVendoredXlsx, runCli } = triageScript as unknown as {
   checkTriage(input: { snapshotText: string; triageText: string }): {
     errors: Array<{ id: string; rule: string; message: string }>;
     warnings: string[];
   };
-  checkXlsxPin(input: { packageJsonText: string; lockText: string }): { errors: string[]; url?: string; version?: string };
+  checkVendoredXlsx(input: {
+    provenanceText?: string;
+    readVendorFile: (name: string) => Buffer | undefined;
+    serverPackageJsonText: string;
+  }): { errors: string[]; version?: string };
   runCli(argv: string[], io?: CliIo): number;
 };
 
@@ -232,58 +238,80 @@ describe("advisory-triage checker", () => {
   });
 });
 
-describe("xlsx CDN pin integrity (WE38)", () => {
-  const URL_PIN = "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz";
+describe("vendored xlsx integrity (replaces the CDN-pin check, WE38)", () => {
+  const sha = (b: Buffer) => `sha512-${crypto.createHash("sha512").update(b).digest("base64")}`;
+  const FILES: Record<string, Buffer> = {
+    "xlsx.mjs": Buffer.from("export const x = 1;\n"),
+    "xlsx.d.mts": Buffer.from("export declare const x: number;\n"),
+    LICENSE: Buffer.from("Apache-2.0\n"),
+  };
   const INTEGRITY = `sha512-${"A".repeat(86)}==`;
-  const pkgJson = (u = URL_PIN) => JSON.stringify({ dependencies: { xlsx: u } });
-  const lock = (resolution: string, extra = "") =>
-    `packages:\n\n  other@1.0.0:\n    resolution: {integrity: sha512-x}\n\n  xlsx@${URL_PIN}:\n    resolution: {${resolution}}${extra}\n\nsnapshots:\n\n  xlsx@${URL_PIN}: {}\n`;
+  const prov = (over: Record<string, unknown> = {}) =>
+    JSON.stringify({
+      version: "0.20.3",
+      sourceUrl: "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+      tarballIntegrity: INTEGRITY,
+      files: Object.fromEntries(Object.entries(FILES).map(([n, b]) => [n, sha(b)])),
+      ...over,
+    });
+  const server = (deps: Record<string, string> = {}) => JSON.stringify({ dependencies: deps });
+  const run = (provenanceText: string | undefined, files = FILES, serverPackageJsonText = server()) =>
+    checkVendoredXlsx({ provenanceText, readVendorFile: (n) => files[n], serverPackageJsonText });
 
-  it("the repo pin has an 88-char sha512 integrity and a version equal to the URL segment", () => {
-    const r = checkXlsxPin({ packageJsonText: read("packages/server/package.json"), lockText: read("pnpm-lock.yaml") });
+  it("the committed vendor dir matches PROVENANCE.json and the server declares no xlsx dep", () => {
+    const dir = "packages/server/vendor/xlsx";
+    const r = checkVendoredXlsx({
+      provenanceText: read(`${dir}/PROVENANCE.json`),
+      readVendorFile: (n) => fs.readFileSync(path.join(repoRoot, dir, n)),
+      serverPackageJsonText: read("packages/server/package.json"),
+    });
     expect(r.errors).toEqual([]);
     expect(r.version).toBe("0.20.3");
-    expect(r.url).toMatch(/\/xlsx-0\.20\.3\/xlsx-0\.20\.3\.tgz$/);
-    const entry = read("pnpm-lock.yaml").split("\n").find((l) => l.startsWith(`  xlsx@${r.url}:`));
-    expect(entry).toBeDefined();
-    expect(read("pnpm-lock.yaml")).toMatch(/integrity: sha512-[A-Za-z0-9+/]{86}==, tarball: https:\/\/cdn\.sheetjs\.com\/xlsx-0\.20\.3\/xlsx-0\.20\.3\.tgz/);
   });
 
-  it("passes a fixture with integrity", () => {
-    expect(checkXlsxPin({ packageJsonText: pkgJson(), lockText: lock(`integrity: ${INTEGRITY}, tarball: ${URL_PIN}`) }).errors).toEqual([]);
+  it("passes a consistent fixture", () => {
+    expect(run(prov()).errors).toEqual([]);
   });
 
-  it("a fixture lock lacking integrity fails", () => {
-    const r = checkXlsxPin({ packageJsonText: pkgJson(), lockText: lock(`tarball: ${URL_PIN}`) });
-    expect(r.errors.join("\n")).toContain("no `integrity`");
+  it("a tampered vendored file fails, naming the file", () => {
+    const r = run(prov(), { ...FILES, "xlsx.mjs": Buffer.from("export const x = 2;\n") });
+    expect(r.errors.join("\n")).toMatch(/xlsx\.mjs.*(digest|sha512)/);
   });
 
-  it("a malformed / wrong-length integrity fails", () => {
-    const r = checkXlsxPin({ packageJsonText: pkgJson(), lockText: lock(`integrity: sha512-${"A".repeat(40)}==, tarball: ${URL_PIN}`) });
-    expect(r.errors.join("\n")).toContain("not sha512");
+  it("a missing vendored file fails", () => {
+    const { LICENSE: _l, ...rest } = FILES;
+    expect(run(prov(), rest).errors.join("\n")).toContain("LICENSE");
   });
 
-  it("a lock entry for a different version / an explicit version mismatch fails", () => {
-    const other = "https://cdn.sheetjs.com/xlsx-0.20.2/xlsx-0.20.2.tgz";
-    const missing = checkXlsxPin({ packageJsonText: pkgJson(other), lockText: lock(`integrity: ${INTEGRITY}, tarball: ${URL_PIN}`) });
-    expect(missing.errors.join("\n")).toContain("no packages entry for exactly");
-    const mismatch = checkXlsxPin({
-      packageJsonText: pkgJson(),
-      lockText: lock(`integrity: ${INTEGRITY}, tarball: ${URL_PIN}`, "\n    version: 0.19.3"),
-    });
-    expect(mismatch.errors.join("\n")).toContain('lock version "0.19.3"');
+  it("missing PROVENANCE.json fails", () => {
+    expect(run(undefined).errors.join("\n")).toContain("PROVENANCE.json");
   });
 
-  it("runCli --xlsx fails on a lock without integrity and passes on the repo files", () => {
+  it("a malformed tarballIntegrity or missing required file entry fails", () => {
+    expect(run(prov({ tarballIntegrity: "sha512-short" })).errors.join("\n")).toContain("tarballIntegrity");
+    expect(run(prov({ files: { "xlsx.mjs": sha(FILES["xlsx.mjs"]) } })).errors.join("\n")).toContain("xlsx.d.mts");
+  });
+
+  it("a leftover `xlsx` dependency in the server manifest fails", () => {
+    const r = run(prov(), FILES, server({ xlsx: "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz" }));
+    expect(r.errors.join("\n")).toContain("xlsx");
+    expect(r.errors.join("\n")).toContain("vendored");
+  });
+
+  it("runCli --xlsx fails on a tampered vendor file and reads bytes via readBytes", () => {
     const files: Record<string, string> = {
       "snap.json": snapshot([A1]),
       "tri.md": triage([row({ id: A1 })]),
-      "packages/server/package.json": pkgJson(),
-      "pnpm-lock.yaml": lock(`tarball: ${URL_PIN}`),
+      "packages/server/package.json": server(),
+      "packages/server/vendor/xlsx/PROVENANCE.json": prov(),
+    };
+    const bytes: Record<string, Buffer> = {
+      ...Object.fromEntries(Object.entries(FILES).map(([n, b]) => [`packages/server/vendor/xlsx/${n}`, b])),
+      "packages/server/vendor/xlsx/xlsx.mjs": Buffer.from("tampered"),
     };
     const err: string[] = [];
-    const io = { readFile: (p: string) => files[p], stdout: () => {}, stderr: (s: string) => err.push(s) };
-    expect(runCli(["--snapshot", "snap.json", "--triage", "tri.md", "--xlsx"], io)).toBe(1);
-    expect(err.join("\n")).toContain("no `integrity`");
+    const io = { readFile: (p: string) => files[p], readBytes: (p: string) => bytes[p], stdout: () => {}, stderr: (s: string) => err.push(s) };
+    expect(runCli(["--snapshot", "snap.json", "--triage", "tri.md", "--xlsx"], io as never)).toBe(1);
+    expect(err.join("\n")).toContain("xlsx.mjs");
   });
 });
