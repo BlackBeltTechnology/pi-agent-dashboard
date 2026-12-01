@@ -17,7 +17,7 @@ import { openQuestionIds } from "./ask-session-store.js";
 import { FlowGraph, flowStateToGraphSteps } from "./FlowGraph.js";
 import { FlowHeaderActions } from "./FlowHeaderActions.js";
 import { FlowLaunchDialog } from "./FlowLaunchDialog.js";
-import { AskSessionButton, AskSessionProvider, useAskSessionApi } from "./FlowQuestionBlock.js";
+import { AskSessionButton, AskSessionProvider, useAskSessionApi } from "./AskSession.js";
 import { FlowStepCards, stepStateCounts } from "./FlowStepCards.js";
 import { FlowSummarySections, FlowSummaryStatus } from "./FlowSummary.js";
 import { type FlowsSessionState, useFlowsSessionState } from "./FlowsSessionStateContext.js";

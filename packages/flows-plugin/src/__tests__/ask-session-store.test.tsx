@@ -8,8 +8,9 @@ import { PluginContextProvider, publishSessionEvent } from "@blackbelt-technolog
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AskSessionProvider } from "../client/AskSession.js";
 import { __resetAskStoreForTests, getAskSnapshot, newRequestId } from "../client/ask-session-store.js";
-import { AskSessionProvider, FlowQuestionBlock } from "../client/FlowQuestionBlock.js";
+import { FlowQuestionBlock } from "../client/FlowQuestionBlock.js";
 import type { FlowQuestionState } from "../types.js";
 
 let seq = 0;

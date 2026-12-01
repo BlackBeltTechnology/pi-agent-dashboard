@@ -5,7 +5,7 @@ import { formatRemaining, nearestExpiry, openQuestions, waitingState } from "../
 import type { FlowState } from "../types.js";
 import { openQuestionIds } from "./ask-session-store.js";
 import { FlowActivityBadge } from "./FlowActivityBadge.js";
-import { AskSessionButton, AskSessionProvider, useAskSessionApi } from "./FlowQuestionBlock.js";
+import { AskSessionButton, AskSessionProvider, useAskSessionApi } from "./AskSession.js";
 import { useFlowsSessionState } from "./FlowsSessionStateContext.js";
 import { useMinuteClock } from "./useMinuteClock.js";
 
