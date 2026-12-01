@@ -47,4 +47,17 @@ describe("SessionFlowActionsClaim (status only)", () => {
     expect(send).toHaveBeenCalledWith({ type: "plugin_action", pluginId: "flows", sessionId: "status-run", action: "flow.abort" });
     expect(send.mock.calls.some(([m]) => (m as { type: string }).type === "flow_control")).toBe(false);
   });
+
+  // E30: the pill's Abort also closes the running run by runId.
+  // See change: fix-flow-reattach-per-run-state (D6).
+  it("E30: Abort on a running run with a runId sends flow.abort then its dismiss", () => {
+    const send = vi.fn();
+    publishSessionEvents("status-run-r9", [{ ...started, data: { ...started.data, runId: "r9" } }]);
+    renderClaim("status-run-r9", send);
+    fireEvent.click(screen.getByRole("button", { name: /abort/i }));
+    expect(send.mock.calls.map(([m]) => m)).toEqual([
+      { type: "plugin_action", pluginId: "flows", sessionId: "status-run-r9", action: "flow.abort" },
+      { type: "plugin_action", pluginId: "flows", sessionId: "status-run-r9", action: "flow.dismiss-summary", payload: { runId: "r9" } },
+    ]);
+  });
 });
