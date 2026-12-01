@@ -18,6 +18,9 @@ No clarification gaps: every requirement in the two delta specs fills the Triple
 | E4 | agent-control-rendering: queued line is counted | EP (queued) | L1 | automated | text `bg-q1: queued (Run — task) queued #2` | blocking wait, `details {progress:["bg-q1"]}` | no row rendered (counted only) |
 | E5 | agent-control-rendering: unknown status word | EP (invalid enum) | L1 | automated | text `bg-n1: paused (Run — task) run 1` | blocking wait | row `data-state="running"` |
 | E6 | agent-control-rendering: ended wait without final details | state-transition (running → error, details stay partial) | L1 | automated | `details {progress:["bg-zz"]}`, text `Waiting…` | row status `error` | minimal row `data-state="stopped"` (not running) |
+| E14 | agent-control-rendering: rows reorder only on a state change | state-transition (frame vs state event) | L1 | automated | running R1 (`lastFrameAt` 10) and R2 (`lastFrameAt` 20), listed R1, R2 | re-render after R1's `lastFrameAt` becomes 30 | order stays `R1, R2` on both renders |
+| E15 | agent-control-rendering: a state change moves the row | state-transition | L1 | automated | running R1, R2 listed in that order; R2 asking | render | order `R2, R1` |
+| E16 | agent-control-rendering: group order (existing #E5 updated) | decision-table | L1 | automated | older finished, R1 (10), R2 (20), asking, finished in this result | render | order `Ask, Fresh, R1, R2, Older` (running in producer order, not newest frame) |
 
 ### Frontend-quirk
 
@@ -39,10 +42,10 @@ No clarification gaps: every requirement in the two delta specs fills the Triple
 
 ## Coverage summary
 
-- Requirements covered: 3/3 (agent-control-rendering "Only the agents the call names are shown"; subagent-liveness-reconcile "A background spawn links its bg- id at once" and "A quiet live background agent triggers a reconcile" (cap wording, covered by the existing quiet-reconcile #X1–#X3 suite plus X2–X4 here))
-- Scenarios by class: edge 6 · perf 0 · frontend 1 · error 5
-- Scenarios by level: L1 11 · L2 0 · L3 1
-- Scenarios by disposition: automated 12 · manual-only 0
+- Requirements covered: 4/4 (agent-control-rendering "Only the agents the call names are shown" and "Rows are ordered and running rows are capped"; subagent-liveness-reconcile "A background spawn links its bg- id at once" and "A quiet live background agent triggers a reconcile" (cap wording, covered by the existing quiet-reconcile #X1–#X3 suite plus X2–X4 here))
+- Scenarios by class: edge 9 · perf 0 · frontend 1 · error 5
+- Scenarios by level: L1 14 · L2 0 · L3 1
+- Scenarios by disposition: automated 15 · manual-only 0
 
 ## New infra needed
 

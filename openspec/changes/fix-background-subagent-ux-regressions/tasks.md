@@ -1,26 +1,30 @@
 # Tasks
 
-Implemented items are checked: the hotfix was written test-first on develop, before planning (see design.md). Unchecked items remain.
+Write each test first and see it fail before the implementation task it covers. Every code change stays inside `packages/subagents-plugin`.
 
 ## 1. Spawn identity snapshot (bridge)
 
-- [x] 1.1 Background `subagents:created` for an agent with no bg-id link schedules one deferred `publishRegistry("quiet")` (`setTimeout(0)`, unref'd, generation-checked, once per agent via `linkQueried`) in `packages/subagents-plugin/src/bridge/index.ts`; verify with `quiet-reconcile.test.ts` "spawn identity snapshot" green.
-- [x] 1.2 Test (test-plan #X1): fake bus answering `[{id:"bg-1",agentId:"A",status:"running"}]` · emit background `subagents:created {id:"A"}` · 0 snapshots synchronously, then after `advanceTimersByTime(0)` exactly 1 `kind:"quiet"` snapshot with entry `{agentId:"A",id:"bg-1"}`. Harness exemplar: `packages/subagents-plugin/src/bridge/__tests__/quiet-reconcile.test.ts` (`fakePi`).
-- [x] 1.3 Test (test-plan #X2): created → started → created for A · advance timers · `subagents:list` queried exactly once. Exemplar: `quiet-reconcile.test.ts`.
-- [x] 1.4 Test (test-plan #X3): bus answers `[]` · created twice for A · exactly 1 query. Exemplar: `quiet-reconcile.test.ts`.
-- [x] 1.5 Test (test-plan #X4): `subagents:created {id:"F", details:{}}` (foreground) · advance timers · 0 queries. Exemplar: `quiet-reconcile.test.ts`.
-- [x] 1.6 `packages/subagents-plugin/src/bridge/AGENTS.md` rows for `index.ts` and `__tests__/quiet-reconcile.test.ts` updated.
+- [ ] 1.1 Make a background `subagents:created` for an agent with no bg-id link schedule one deferred `publishRegistry("quiet")` (`setTimeout(0)`, unref'd, generation-checked, once per agent via `linkQueried`) in `packages/subagents-plugin/src/bridge/index.ts`; verify with `quiet-reconcile.test.ts` "spawn identity snapshot" green.
+- [ ] 1.2 Test (test-plan #X1): fake bus answering `[{id:"bg-1",agentId:"A",status:"running"}]` · emit background `subagents:created {id:"A"}` · 0 snapshots synchronously, then after `advanceTimersByTime(0)` exactly 1 `kind:"quiet"` snapshot with entry `{agentId:"A",id:"bg-1"}`. Harness exemplar: `packages/subagents-plugin/src/bridge/__tests__/quiet-reconcile.test.ts` (`fakePi`).
+- [ ] 1.3 Test (test-plan #X2): created → started → created for A · advance timers · `subagents:list` queried exactly once. Exemplar: `quiet-reconcile.test.ts`.
+- [ ] 1.4 Test (test-plan #X3): bus answers `[]` · created twice for A · exactly 1 query. Exemplar: `quiet-reconcile.test.ts`.
+- [ ] 1.5 Test (test-plan #X4): `subagents:created {id:"F", details:{}}` (foreground) · advance timers · 0 queries. Exemplar: `quiet-reconcile.test.ts`.
+- [ ] 1.6 `packages/subagents-plugin/src/bridge/AGENTS.md` rows for `index.ts` and `__tests__/quiet-reconcile.test.ts`: update.
 
 ## 2. Wait progress rows (AgentControl renderer)
 
-- [x] 2.1 `buildControlModel(input, details, map, text?, blocking?)` parses progress lines only while the row status is `running`; unparsed id or unknown status word → `running`; the component passes `result` and `status === "running"`. Verify: `AgentControlRenderer.test.tsx` "wait progress rows" green.
-- [x] 2.2 Test (test-plan #E1): subagent `spike` with `backgroundId:"bg-cd0b64"` · blocking wait with `progress:["bg-cd0b64"]` · one row `data-state="running"`, title `spike`. Exemplar: `packages/subagents-plugin/src/client/__tests__/AgentControlRenderer.test.tsx` (`renderControl`).
-- [x] 2.3 Test (test-plan #E2): no subagent, text `bg-cd0b64: running (spike — Tool spike @free) run 1 turn 4` · blocking wait · row running, title `spike`. Exemplar: `AgentControlRenderer.test.tsx`.
-- [x] 2.4 Test (test-plan #E3): `progress:["bg-zz"]`, text `Waiting…` · blocking wait · row titled `bg-zz`, running. Exemplar: `AgentControlRenderer.test.tsx`.
-- [x] 2.5 Test (test-plan #E4): text `bg-q1: queued (Run — task) queued #2` · blocking wait · no row. Exemplar: `AgentControlRenderer.test.tsx`.
-- [x] 2.6 Test (test-plan #E5): text `bg-n1: paused (Run — task) run 1` · blocking wait · row running. Exemplar: `AgentControlRenderer.test.tsx`.
-- [x] 2.7 Test (test-plan #E6): `progress:["bg-zz"]`, row status `error` · render · minimal row `data-state="stopped"`. Exemplar: `AgentControlRenderer.test.tsx`.
-- [x] 2.8 `packages/subagents-plugin/src/client/AGENTS.md` rows for `AgentControlRenderer.tsx` and its test updated.
+- [ ] 2.1 Change `buildControlModel` to `(input, details, map, text?, blocking?)`: parse progress lines only while the row status is `running`; unparsed id or unknown status word → `running`; the component passes `result` and `status === "running"`. Verify: `AgentControlRenderer.test.tsx` "wait progress rows" green.
+- [ ] 2.2 Test (test-plan #E1): subagent `spike` with `backgroundId:"bg-cd0b64"` · blocking wait with `progress:["bg-cd0b64"]` · one row `data-state="running"`, title `spike`. Exemplar: `packages/subagents-plugin/src/client/__tests__/AgentControlRenderer.test.tsx` (`renderControl`).
+- [ ] 2.3 Test (test-plan #E2): no subagent, text `bg-cd0b64: running (spike — Tool spike @free) run 1 turn 4` · blocking wait · row running, title `spike`. Exemplar: `AgentControlRenderer.test.tsx`.
+- [ ] 2.4 Test (test-plan #E3): `progress:["bg-zz"]`, text `Waiting…` · blocking wait · row titled `bg-zz`, running. Exemplar: `AgentControlRenderer.test.tsx`.
+- [ ] 2.5 Test (test-plan #E4): text `bg-q1: queued (Run — task) queued #2` · blocking wait · no row. Exemplar: `AgentControlRenderer.test.tsx`.
+- [ ] 2.6 Test (test-plan #E5): text `bg-n1: paused (Run — task) run 1` · blocking wait · row running. Exemplar: `AgentControlRenderer.test.tsx`.
+- [ ] 2.7 Test (test-plan #E6): `progress:["bg-zz"]`, row status `error` · render · minimal row `data-state="stopped"`. Exemplar: `AgentControlRenderer.test.tsx`.
+- [ ] 2.8 Make `orderRows` sort by state group, then the producer's list order (stable index); remove the `lastFrameAt` comparator and the `ControlRow.lastFrameAt` field. Verify: `AgentControlRenderer.test.tsx` ordering tests green.
+- [ ] 2.9 Test (test-plan #E14): running R1 (`lastFrameAt` 10), R2 (20) listed R1, R2 · re-render after R1's `lastFrameAt` becomes 30 · order stays `R1, R2`. Exemplar: `AgentControlRenderer.test.tsx` (`renderControl`, `rerender`).
+- [ ] 2.10 Test (test-plan #E15): running R1, R2 with R2 asking · render · order `R2, R1`. Exemplar: `AgentControlRenderer.test.tsx`.
+- [ ] 2.11 Test (test-plan #E16): update existing #E5 (`orders asking → finished in result → running by newest frame → older finished`) · render the 5-agent mix · order `Ask, Fresh, R1, R2, Older`. Exemplar: `AgentControlRenderer.test.tsx`.
+- [ ] 2.12 `packages/subagents-plugin/src/client/AGENTS.md` rows for `AgentControlRenderer.tsx` and its test: update.
 
 ## 3. Client snapshot application
 
