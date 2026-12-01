@@ -112,4 +112,4 @@
 
 ## 6. Docs and records
 
-- [ ] 6.1 Directory `AGENTS.md` rows for every new/touched file (models.json store, validator, `vertex-regions.ts`, extracted `PaneShell`, routes) with `See change: add-provider-advanced-settings`; `docs/` prose (provider settings, `models.json` writer, server `!command` and `$NAME` rules) delegated to DocScribe (verify: rows present; `npm run check:mockups` clean)
+- [x] 6.1 Directory `AGENTS.md` rows for every new/touched file (models.json store, validator, `vertex-regions.ts`, extracted `PaneShell`, routes) with `See change: add-provider-advanced-settings`; `docs/` prose (provider settings, `models.json` writer, server `!command` and `$NAME` rules) delegated to DocScribe (verify: rows present; `npm run check:mockups` clean)

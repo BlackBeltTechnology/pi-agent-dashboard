@@ -7075,6 +7075,109 @@ The endpoint resolves `$ENV_VAR` references and the `***` REDACTED sentinel (for
 | `src/client/components/settings/ProviderAuthSection.tsx` | Settings UI component |
 | `src/client/components/settings/RadiusMcpOffer.tsx` | Inline Radius MCP offer shown after a completed `radius` sign-in |
 
+### Provider advanced settings
+
+Edit opens `ProviderEditDialog.tsx` (panes in `ProviderAdvancedPanes.tsx`). Shared `PaneShell` = title + Back footer. Change: `add-provider-advanced-settings`.
+
+Panes:
+- Main: per-kind content (sign-in facts, `ProviderEnvFields`, custom-endpoint fields + Test).
+- Advanced (collapsed): Endpoint, Models (→ one model), Edit as JSON, Add another `<name>` (copies).
+- Title `<provider> - <pane>`. One draft of whole block. Save writes once. Disabled until draft changes.
+- Endpoint/Models/JSON read-only when `writable:false`. Reasons: `provider_overrides.has_comments`, `.set_by_extension`, `.unreadable`, `.legacy_shape`, `.invalid_before`.
+
+#### Two stores
+
+```mermaid
+flowchart LR
+  D[ProviderEditDialog] -->|built-in / models.json-only| O["/api/provider-overrides/:provider"]
+  D -->|custom endpoint / copy| P["/api/providers/:name"]
+  O --> M[(agentDir/models.json providers.id)]
+  P --> J[(providers.json providers.id.block)]
+```
+
+| Provider | Block lives in | Routes |
+|---|---|---|
+| pi built-in, or only in `models.json` | `models.json` `providers.<id>` | `GET`/`PUT /api/provider-overrides/:provider` |
+| custom endpoint, copy | `providers.json#providers.<id>.block` | `GET`/`PATCH /api/providers/:name` |
+
+- `GET /api/providers/:name` (`operate`): entry, `block` masked, `revision`.
+- `PUT /api/provider-overrides/:provider` on `providers.json` id → 409 `owned_by_providers_json`.
+- Unknown id, no `models.json` block → 404.
+- Extension-set models: bridge reports `modelsSetByExtension: true` on `providers_list` catalogue entry. GET → `writable:false, reason:"provider_overrides.set_by_extension"`. PUT → 409 same code.
+- Split API-key row id `<id>-api` resolves to pi provider `<id>` on override routes (`provider-override-routes.ts`).
+- `PUT /api/providers` carries `block`, `copyOf`, unknown keys through unchanged.
+- `PATCH /api/providers/:name` keeps stored `block`/`copyOf` when omitted. Accepts `revision`; stale → 409 `stale_revision`. No `revision` → last-write-wins.
+- `block` may not hold `baseUrl`/`apiKey`/`api` → `block_field_owned_by_entry`.
+
+#### `models.json` writer (`auth/models-json-store.ts`, `auth/provider-block-checks.ts`)
+
+- Lock: `acquireLock(path, 2000, …)` from `locked-json-file.ts`. Held >2 s → 503 `provider_overrides.locked`.
+- Read, replace one key under `providers`, write tmp next to realpath, validate, rename. Symlink + mode kept. New file `0600`.
+- Tmp/rename I/O error → 500 `provider_overrides.write_failed`. Tmp deleted. `models.json` byte-identical.
+- Normalise: empty `headers`/`modelOverrides`/`models`/`compat` removed. Block with no fields → key deleted.
+- Revision: GET returns hash of stored block. PUT re-checks under lock before rename. Residual: unlocked hand edit between check and rename lost.
+- Refusals before write: `unreadable` (pi can't parse; `/* */` too), `has_comments` (`//` outside strings), `legacy_shape` (no `providers` object), `invalid_before` (file already fails pi).
+- Trailing commas + BOM not comments. Rewrite drops them. Values kept, formatting not.
+- Validation (two layers):
+  - pi `ModelConfig.load(<tmp>)`, imported by resolved path `<pi>/dist/core/model-config.js` (`model-proxy/pi-models-validator.ts`).
+  - Composer rules (dashboard fn): block needs ≥1 of `baseUrl`/`headers`/`compat`/`modelOverrides`/`models`; added model needs `baseUrl` somewhere. Parity test runs pi composer on same fixtures.
+- Import failure → fail closed, 503 `validator_missing`. Test pins path.
+- Other refusals (nothing written): body >256 KiB (262144) → 413 `too_large`; 400 `prototype_key`, `duplicate_model_id`, `orphan_mask`, `userinfo_refused`, `command_refused`, `RECURSIVE_PROXY` (self-pointing `baseUrl`). Codes under `provider_overrides.`; `PATCH` block path uses `providers.`.
+- After write: `refreshModelRegistry()` + `credentials_updated` (no `refreshProviders`). Sessions `ModelRegistry.refresh()` reload `models.json`.
+- Logs: provider, outcome, code. Never values.
+
+#### Masking value classes
+
+Follows pi resolver (`resolve-config-value`):
+- `!…` → command.
+- Unescaped `$NAME` / `${NAME}` → reference. `$$`, `$!` escape.
+- Else → literal.
+
+Rules:
+- Literal `apiKey`, header values (any depth), `baseUrl` userinfo, `baseUrl` query values → masked `ENV_MASK_MARKER`.
+- Restore keys: provider header by case-insensitive name; model header by (model id, name); `modelOverrides` header by (model id, name); userinfo/query by (path, part/param).
+- Orphan marker → `orphan_mask`.
+- References + commands shown as text.
+- New/changed command from browser → `command_refused`. Unchanged kept.
+- Userinfo refused only when new/changed.
+- `ENV_MASK_MARKER` accepted only inside `block` + override routes. Legacy `***` stays on `GET /api/providers` `apiKey`.
+
+#### Server hybrid apply (`model-proxy/models-block-apply.ts`, `internal-registry.ts`)
+
+Runtime keeps `modelsPath: null`. Shared reader parses like pi (BOM, comments, trailing commas). On each registry refresh:
+1. Auth-side (`baseUrl`, `headers`, `authHeader`, `apiKey`) → `runtime.registerProvider(id, …)` for built-ins with block. pi composer applies in `getAuth`. OAuth kept. Removed block → unregister to bare built-in.
+2. Model-side (`baseUrl`, `compat`, `modelOverrides`, `models[]`) → dashboard applies to built-in model copies in `getAllModels()`. Pi order: `models[]` entry replaces same id, overrides last. Feeds `/api/models` + `streamSimple` object.
+3. `!command` value: server never runs it. Applied without value. Credential falls back to stored. Dependent models excluded, reason `command_value`.
+4. Block fails both checks → skipped (bare built-in) + registry error.
+- `GET /api/models` excludes credentials + `headers`.
+- `radius-override.ts` keeps precedence.
+- `$NAME` resolves in server env. Session resolves in session env. May differ. Row warning reflects server.
+
+#### Copies
+
+- Offered for built-ins whose sign-in = API key only (incl. key command).
+- Id `<base>-<slug(name)>`. Empty slug refused. Collision with any registry id refused on create only.
+- `copyOf` immutable.
+- Entry in `providers.json`; row `<base> · <name>`, `custom: true`.
+- Bridge (`extension/src/provider-register.ts`): skips discovery. Models = base effective models from session `ModelRegistry`, `baseUrl`+`headers` stripped. Config = base `models.json` block (`baseUrl`, `headers`, `authHeader`) overlaid by copy `block`. `compat`/`modelOverrides` merged per model. `name` set at registration.
+- Key: copy's own `apiKey`, else `ModelRegistry.getApiKeyForProvider(base)`. Server: `auth.json[base]` + server env.
+- Shared key = command → server excludes (`command_value`). Row warning "Server can't use `<base>`'s key command". Sessions still work.
+- Snapshot (`lastRegistered`/`entriesEqual`): `baseUrl`, `apiKey`, `api`, hash of `block`, `copyOf`, copy fingerprint (resolved key hash + base block hash + base model ids). Copies re-register on `credentials_updated` + `ModelRegistry.refresh()`.
+- Discovery, catalogue cache, `provider-probe` skip `copyOf`. `POST /api/providers/:name/refresh` on copy → 400 `copy_has_no_discovery`.
+
+#### Vertex Project / Region
+
+API-key method gets `Project` + `Region` fields (`shared/src/vertex-regions.ts`, `provider-overrides.ts`). Not env vars. Write `baseUrl`.
+- Project regex `^[a-z][a-z0-9-]{4,28}[a-z0-9]$`. Invalid → inline error, Save disabled.
+- Region: `global` | pinned list | Other (`^[a-z]+-[a-z]+[0-9]+$`). Disabled until Project set. No `us`/`eu`.
+- `global` → `https://aiplatform.googleapis.com/v1/projects/<p>/locations/global`.
+- Else → `https://<r>-aiplatform.googleapis.com/v1/projects/<p>/locations/<r>`.
+- Forms parse back. Other `baseUrl` → fields disabled ("Endpoint URL set under Advanced").
+- Built-in Vertex → override write. Copy → `block.baseUrl` via `PATCH`.
+- Save order (built-in): `baseUrl` first, then credential. `baseUrl` refused → nothing written; offer Save key without region. Credential refused → restore previous `baseUrl`. Restore fails → report both, Open Endpoint action.
+- Method switch / key removal removes Vertex-form `baseUrl` in same save. Refused → save refused.
+- Key check (`vertex-key-check.ts`): runs only when effective `baseUrl` empty or Vertex-form. `countTokens` under that `baseUrl`. Other host → `not_checked` (key never sent to custom host). 401/403/timeout/network/404 → failed. Else ok.
+
 ## Terminal Emulator
 
 The dashboard includes a browser-based terminal emulator for direct shell access.
