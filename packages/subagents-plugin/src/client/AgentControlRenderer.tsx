@@ -5,20 +5,22 @@
  * One `BackgroundAgentRow` per agent the call names (`toolInput.ids` / `id`; none or
  * `"all"` = every agent), read from the tool's `details`:
  *   - `wait` / `list`: `details.agents` (producer `statusOf` / list rows);
- *   - `wait` progress (while blocking): `details.progress` ids;
+ *   - `wait` progress (while blocking): `details.progress` ids; an id no row resolves takes
+ *     its status, type and task from the tool text's progress line, else renders running;
  *   - `steer` / `reply` / `cancel`: `details.results[].id`.
  * Ids resolve through `details.agents`, then the plugin state's `backgroundId`, then an
  * agent id or name. Unresolved → a minimal row titled with the id and its result text.
  * Name, task and live line come from plugin state (a running row stays live after the
  * tool returned); `details` fills what state lacks.
  *
- * Order: asking → finished in this result → running (newest frame first) → older
- * finished. Queued agents are not rows; the header counts them. Running rows render
+ * Order: asking → finished in this result → running → older finished; within a group,
+ * the order the result lists the agents (a row moves only when its group changes). Queued agents are not rows; the header counts them. Running rows render
  * one line each, capped at 5 with "N more running · Show all". "Stop all running"
  * (≥ 2 running listed) confirms inline, then calls `requestSubagentStop` per agent.
  * `messages`, and any result without an agent list, render the tool text preformatted.
  *
  * See change: background-subagent-ux (D5).
+ * See change: fix-background-subagent-ux-regressions (D2, D2b).
  */
 import { useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type { SlotProps } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-props.js";
@@ -55,8 +57,6 @@ export interface ControlRow {
   view: BackgroundAgentView;
   /** Finished in THIS result (a wait entry, or a steer/reply/cancel result). */
   inResult: boolean;
-  /** Newest frame time, for the running order. */
-  lastFrameAt: number;
 }
 
 export interface ControlModel {
@@ -85,6 +85,28 @@ function stateOfRecord(r: Data): BackgroundRowState {
   }
 }
 
+/** Producer status words; any other word on a progress line reads as running. */
+const PRODUCER_STATUSES: ReadonlySet<string> = new Set(["queued", "running", "completed", "idle", "stopped", "error", "aborted"]);
+/** `bg-x: running (type — task) …` — anchored, no nested quantifiers (linear time). */
+const PROGRESS_LINE = /^(bg-[\w-]+): (\w+)(?: \(([^()]*)\))?/;
+
+/** Status records of a blocking wait's progress ids, read from the tool text (D2). */
+function progressRecords(ids: readonly string[], text: string | undefined): Data[] {
+  const lines = new Map<string, Data>();
+  for (const line of (text ?? "").split("\n")) {
+    const m = PROGRESS_LINE.exec(line.trim());
+    if (!m || lines.has(m[1])) continue;
+    const [type, ...task] = (m[3] ?? "").split(" — ");
+    lines.set(m[1], {
+      id: m[1],
+      status: PRODUCER_STATUSES.has(m[2]) ? m[2] : "running",
+      ...(str(type?.trim()) ? { subagent_type: type.trim() } : {}),
+      ...(str(task.join(" — ").trim()) ? { description: task.join(" — ").trim() } : {}),
+    });
+  }
+  return ids.map((id) => lines.get(id) ?? { id, status: "running" });
+}
+
 /** Ids the call names, or `undefined` for every agent. */
 function scopeOf(input: Data): string[] | undefined {
   if (Array.isArray(input.ids)) {
@@ -96,9 +118,16 @@ function scopeOf(input: Data): string[] | undefined {
 
 /**
  * Build the row model of one AgentControl call. Pure: `subagents` is the session's plugin
- * map (dual-indexed; looked up by key only).
+ * map (dual-indexed; looked up by key only). `text` is the tool's text result; it is read
+ * for progress lines only while `blocking` (the call is still running).
  */
-export function buildControlModel(input: Data, details: Data | undefined, subagents: ReadonlyMap<string, SubagentState>): ControlModel {
+export function buildControlModel(
+  input: Data,
+  details: Data | undefined,
+  subagents: ReadonlyMap<string, SubagentState>,
+  text?: string,
+  blocking?: boolean,
+): ControlModel {
   const action = str(input.action);
   if (!details || action === "messages") return { queued: 0 };
   const records = Array.isArray(details.agents) ? (details.agents.map(rec).filter(Boolean) as Data[]) : undefined;
@@ -106,7 +135,8 @@ export function buildControlModel(input: Data, details: Data | undefined, subage
   const progress = Array.isArray(details.progress) ? details.progress.filter((x): x is string => typeof x === "string") : undefined;
   if (!records && !results && !progress) return { queued: 0 };
 
-  const recordOf = (id: string) => records?.find((r) => r.id === id || r.agentId === id);
+  const textRecords = !records && !results && progress && blocking ? progressRecords(progress, text) : undefined;
+  const recordOf = (id: string) => (records ?? textRecords)?.find((r) => r.id === id || r.agentId === id);
   const distinct = new Map<string, SubagentState>();
   for (const s of subagents.values()) if (!distinct.has(s.id)) distinct.set(s.id, s);
   const subOf = (id: string, r?: Data): SubagentState | undefined => {
@@ -199,7 +229,6 @@ export function buildControlModel(input: Data, details: Data | undefined, subage
       key,
       view,
       inResult: inResult.has(id) || (sub?.id !== undefined && inResult.has(sub.id)),
-      lastFrameAt: (sub as PluginSubagentState | undefined)?.lastFrameAt ?? sub?.startedAt ?? 0,
     });
   }
   return { rows: orderRows(rows), queued };
@@ -207,18 +236,16 @@ export function buildControlModel(input: Data, details: Data | undefined, subage
 
 const FINISHED: ReadonlySet<BackgroundRowState> = new Set(["completed", "stopped", "failed"]);
 
-/** asking → finished in this result → running (newest frame first) → older finished. */
+/**
+ * asking → finished in this result → running → older finished; within a group, the listed
+ * order (stable). Frames never reorder: a row moves only when its group changes.
+ */
 function orderRows(rows: ControlRow[]): ControlRow[] {
   const rank = (r: ControlRow) =>
     r.view.state === "asking" ? 0 : FINISHED.has(r.view.state) && r.inResult ? 1 : r.view.state === "running" ? 2 : 3;
   return rows
     .map((r, i) => ({ r, i }))
-    .sort((a, b) => {
-      const d = rank(a.r) - rank(b.r);
-      if (d !== 0) return d;
-      if (rank(a.r) === 2) return b.r.lastFrameAt - a.r.lastFrameAt;
-      return a.i - b.i;
-    })
+    .sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i)
     .map(({ r }) => r);
 }
 
@@ -242,11 +269,15 @@ function PlainResult({ text }: { text: string | undefined }) {
   );
 }
 
-export function AgentControlRenderer({ toolInput, toolDetails, result, sessionId, context }: Props) {
+export function AgentControlRenderer({ toolInput, toolDetails, result, status, sessionId, context }: Props) {
   const t = useT();
   const sid = context?.sessionId ?? sessionId;
   const subagents = useSessionSubagents(sid);
-  const model = useMemo(() => buildControlModel(toolInput ?? {}, toolDetails, subagents), [toolInput, toolDetails, subagents]);
+  const blocking = status === "running";
+  const model = useMemo(
+    () => buildControlModel(toolInput ?? {}, toolDetails, subagents, result, blocking),
+    [toolInput, toolDetails, subagents, result, blocking],
+  );
   const [showAll, setShowAll] = useState(false);
   const [confirming, setConfirming] = useState(false);
   if (!model.rows) return <PlainResult text={result} />;
