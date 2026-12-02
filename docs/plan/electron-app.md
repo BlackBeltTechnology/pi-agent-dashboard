@@ -16,32 +16,28 @@ The pi-dashboard currently requires manual installation of Node.js, pi, and open
 
 ### Current Architecture (Monorepo)
 
-```
-┌────────────────────┐   WebSocket   ┌────────────────────┐   WebSocket   ┌──────────────────┐
-│ packages/extension │ ◄────────────►│ packages/server    │ ◄────────────►│ packages/client  │
-│ Bridge Extension   │  (port 9999)  │ Dashboard Server   │  (port 8000)  │ React Web UI     │
-│ (per pi session)   │               │ (Node.js detached) │               │ (Browser)        │
-└────────────────────┘               └────────────────────┘               └──────────────────┘
-                                            │
-                                     packages/shared
-                                     (types, config, mDNS,
-                                      server-identity)
+```mermaid
+flowchart LR
+    EXT["packages/extension<br/>Bridge Extension<br/>per pi session"]
+    SRV["packages/server<br/>Dashboard Server<br/>Node.js detached"]
+    CLI["packages/client<br/>React Web UI<br/>Browser"]
+    SHR["packages/shared<br/>types, config, mDNS,<br/>server-identity"]
+    EXT <-->|"WebSocket port 9999"| SRV
+    SRV <-->|"WebSocket port 8000"| CLI
+    SRV --- SHR
 ```
 
 ### With Electron
 
-```
-┌─────────────┐     WebSocket      ┌──────────────┐     WebSocket     ┌─────────────┐
-│   Bridge    │ ◄─────────────────► │  Dashboard   │ ◄───────────────► │  Electron   │
-│  Extension  │    (port 9999)      │   Server     │    (port 8000)    │  Window     │
-│  (per pi)   │                     │  (detached)  │                   │ (or Browser)│
-└─────────────┘                     └──────────────┘                   └─────────────┘
-                                          ▲
-                                          │ Launches if not running
-                                    ┌─────┴──────┐
-                                    │  Electron   │
-                                    │  Main Proc  │
-                                    └────────────┘
+```mermaid
+flowchart LR
+    EXT["Bridge Extension<br/>per pi"]
+    SRV["Dashboard Server<br/>detached"]
+    WIN["Electron Window<br/>or Browser"]
+    MAIN["Electron Main Proc"]
+    EXT <-->|"WebSocket port 9999"| SRV
+    SRV <-->|"WebSocket port 8000"| WIN
+    MAIN -->|"Launches if not running"| SRV
 ```
 
 **Key principle:** Electron is a **smart window + server bootstrapper**, not an in-process server. The dashboard server always runs as a separate detached process. This avoids:
@@ -149,23 +145,16 @@ The current `isPortOpen()` TCP probe can't distinguish the dashboard from any ot
 
 ### Electron Startup Flow
 
-```
-App Launch
-    │
-    ▼
-mDNS browse _pi-dashboard._tcp (2s timeout)
-    │
-    ├─ Found on localhost → Open BrowserWindow → done
-    │
-    ├─ Not found → GET localhost:<port>/api/health
-    │       │
-    │       ├─ Dashboard confirmed → Open BrowserWindow → done
-    │       │
-    │       ├─ Other service on port → Error: "Port X in use by another service"
-    │       │
-    │       └─ Connection refused → Launch server (detached) → retry → Open BrowserWindow
-    │
-    └─ Remote servers found → Show in server selector (user must explicitly switch)
+```mermaid
+flowchart TD
+    A["App Launch"] --> B["mDNS browse _pi-dashboard._tcp<br/>2s timeout"]
+    B -->|"Found on localhost"| W1["Open BrowserWindow<br/>done"]
+    B -->|"Not found"| H["GET localhost:port/api/health"]
+    B -->|"Remote servers found"| R["Show in server selector<br/>user must explicitly switch"]
+    H -->|"Dashboard confirmed"| W2["Open BrowserWindow<br/>done"]
+    H -->|"Other service on port"| E["Error: Port X in use by another service"]
+    H -->|"Connection refused"| L["Launch server detached<br/>retry"]
+    L --> W3["Open BrowserWindow"]
 ```
 
 ### Server Selector
@@ -240,7 +229,7 @@ Comparable to VS Code (~350MB), Cursor (~450MB), Slack (~300MB).
 
 | Runner | Target |
 |--------|--------|
-| `macos-14` | macOS universal DMG |
+| `macos-latest` | macOS universal DMG |
 | `ubuntu-latest` | Linux AppImage + deb |
 | `windows-latest` | Windows NSIS exe |
 

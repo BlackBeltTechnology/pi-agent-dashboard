@@ -43,7 +43,7 @@ Plan: package pi-dashboard as standalone Electron app (macOS/Linux/Windows), zer
 - Tooling: `@electron-forge/cli` + `plugin-vite`, `@electron/rebuild`, platform makers.
 - Targets: macOS .dmg universal (Apple Developer ID), Linux .AppImage+.deb, Windows .exe NSIS (unsigned MVP).
 - Bundle ~250MB (Electron 150 + Node 80 + app 15 + node-pty 2). Comparable VS Code/Cursor/Slack.
-- CI matrix: macos-14, ubuntu-latest, windows-latest.
+- CI matrix: macos-latest, ubuntu-latest, windows-latest.
 - npm scripts: `electron:dev`, `electron:start`, `electron:make`.
 
 ## Auto-Update

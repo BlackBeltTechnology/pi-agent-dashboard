@@ -67,11 +67,65 @@ describe("lib/runtime-release", () => {
     expect(io).toContain("`pi-dashboard-runtime-${version}-${platform}-${arch}.tgz`");
   });
 
-  it("publish.yml runtime-asset matrix equals RUNTIME_ASSET_TARGETS (asset assertion stays in sync)", () => {
-    const yml = fs.readFileSync(path.join(REPO_ROOT, ".github/workflows/publish.yml"), "utf8");
-    const job = yml.slice(yml.indexOf("\n  runtime-asset:"), yml.indexOf("\n  github-release:"));
-    const legs = [...job.matchAll(/platform:\s*(\w+),\s*arch:\s*(\w+)/g)].map((m) => `${m[1]}-${m[2]}`);
+  // The matrix lives ONLY in the reusable callee (publish.yml and the nightly
+  // call it). See change: rehearse-runtime-asset-matrix (design D1/D6).
+  const CALLEE = path.join(REPO_ROOT, ".github/workflows/_runtime-asset.yml");
+  const calleeLegs = (yml) =>
+    [...yml.matchAll(/^\s*-\s*\{\s*os:\s*([\w.-]+),\s*platform:\s*(\w+),\s*arch:\s*(\w+)\s*\}/gm)].map((m) => ({
+      os: m[1],
+      target: `${m[2]}-${m[3]}`,
+    }));
+  const matrixDrift = (yml) => {
+    const have = calleeLegs(yml).map((l) => l.target);
+    const want = RUNTIME_ASSET_TARGETS.map((t) => `${t.platform}-${t.arch}`);
+    return {
+      missing: want.filter((t) => !have.includes(t)).sort(),
+      extra: have.filter((t) => !want.includes(t)).sort(),
+    };
+  };
+  const NATIVE_RUNNER = {
+    "darwin-arm64": "macos-latest",
+    "darwin-x64": "macos-15-intel",
+    "linux-x64": "ubuntu-latest",
+    "linux-arm64": "ubuntu-24.04-arm",
+    "win32-x64": "windows-latest",
+  };
+  const runnerMismatches = (yml) =>
+    calleeLegs(yml)
+      .filter((l) => NATIVE_RUNNER[l.target] !== l.os)
+      .map((l) => `${l.target}: ${l.os} (want ${NATIVE_RUNNER[l.target]})`);
+
+  it("E1: _runtime-asset.yml matrix equals RUNTIME_ASSET_TARGETS (asset assertion stays in sync)", () => {
+    const yml = fs.readFileSync(CALLEE, "utf8");
+    const legs = calleeLegs(yml).map((l) => l.target);
+    expect(legs).toHaveLength(5);
     expect(legs.sort()).toEqual(RUNTIME_ASSET_TARGETS.map((t) => `${t.platform}-${t.arch}`).sort());
+    expect(matrixDrift(yml)).toEqual({ missing: [], extra: [] });
+  });
+
+  it("E2: a matrix missing a target is reported as drift (n-1)", () => {
+    const yml = fs.readFileSync(CALLEE, "utf8").replace(/^.*platform: win32,\s*arch: x64.*\n/m, "");
+    expect(matrixDrift(yml)).toEqual({ missing: ["win32-x64"], extra: [] });
+  });
+
+  it("E3: a matrix with an extra target is reported as drift (n+1)", () => {
+    const yml = fs
+      .readFileSync(CALLEE, "utf8")
+      .replace(/^(\s*)(- \{ os: windows-latest.*\n)/m, "$1$2$1- { os: windows-11-arm, platform: win32, arch: arm64 }\n");
+    expect(matrixDrift(yml)).toEqual({ missing: [], extra: ["win32-arm64"] });
+  });
+
+  it("E4: each target runs on its native runner; a swap names both targets", () => {
+    const yml = fs.readFileSync(CALLEE, "utf8");
+    expect(runnerMismatches(yml)).toEqual([]);
+    const swapped = yml
+      .replace("os: ubuntu-latest,", "os: __TMP__,")
+      .replace("os: ubuntu-24.04-arm,", "os: ubuntu-latest,")
+      .replace("os: __TMP__,", "os: ubuntu-24.04-arm,");
+    const bad = runnerMismatches(swapped);
+    expect(bad).toHaveLength(2);
+    expect(bad.join("\n")).toContain("linux-x64");
+    expect(bad.join("\n")).toContain("linux-arm64");
   });
 
   it("base package set excludes the meta package (design R1)", () => {

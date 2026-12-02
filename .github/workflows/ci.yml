@@ -486,6 +486,7 @@ jobs:
   # and pin integrity. The job only does work when the diff can affect the
   # package (or on develop pushes / dispatch), and always reports success
   # otherwise, so `ci-result` can need it unconditionally.
+  # See change: rehearse-runtime-asset-matrix (D3b): node-native steps, no `shell: bash`.
   blender-real:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -496,9 +497,6 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=6144
     permissions:
       contents: read
-    defaults:
-      run:
-        shell: bash
     strategy:
       fail-fast: false
       matrix:
@@ -513,18 +511,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
-        run: |
-          if [ "$EVENT" = "pull_request" ]; then
-            git fetch --no-tags origin "$BASE_REF"
-            if git diff --name-only "origin/$BASE_REF...HEAD" | grep -qE '^(packages/(blender|shared)/|\.github/workflows/ci\.yml$|vitest\.config\.ts$|pnpm-lock\.yaml$|package\.json$)'; then
-              echo "run=true" >> "$GITHUB_OUTPUT"
-            else
-              echo "run=false" >> "$GITHUB_OUTPUT"
-              echo "::notice::diff does not touch packages/blender or its inputs; real-runtime leg skipped"
-            fi
-          else
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
+        run: node scripts/blender-real-gate.mjs
 
       - if: steps.gate.outputs.run == 'true'
         uses: pnpm/action-setup@v4
@@ -543,8 +530,7 @@ jobs:
         id: cache
         if: steps.gate.outputs.run == 'true'
         run: |
-          echo "dir=$(node -p "require('path').join(require('os').tmpdir(), 'pi-blender-wasm-test-cache')")" >> "$GITHUB_OUTPUT"
-          node -e "const m=/integrity:\s*\"(sha512-[^\"]+)\"/.exec(require('fs').readFileSync('packages/blender/src/pin.ts','utf8'));if(!m){console.error('pin integrity not found');process.exit(1)}console.log('key='+require('crypto').createHash('sha256').update(m[1]).digest('hex').slice(0,16))" >> "$GITHUB_OUTPUT"
+          node -e "const fs=require('fs'),path=require('path'),os=require('os'),crypto=require('crypto');const m=/integrity:\s*\x22(sha512-[^\x22]+)\x22/.exec(fs.readFileSync('packages/blender/src/pin.ts','utf8'));if(!m){console.error('pin integrity not found');process.exit(1)}fs.appendFileSync(process.env.GITHUB_OUTPUT,'dir='+path.join(os.tmpdir(),'pi-blender-wasm-test-cache')+'\n'+'key='+crypto.createHash('sha256').update(m[1]).digest('hex').slice(0,16)+'\n')"
 
       - if: steps.gate.outputs.run == 'true'
         uses: actions/cache@v4
@@ -552,36 +538,25 @@ jobs:
           path: ${{ steps.cache.outputs.dir }}
           key: blender-wasm-${{ runner.os }}-${{ steps.cache.outputs.key }}
 
+      # One command per `run:` (bash and pwsh): pwsh propagates only the last native command's exit code.
+      - name: Create the isolated HOME for the vitest run
+        if: steps.gate.outputs.run == 'true'
+        env:
+          PI_TEST_HOME: ${{ runner.temp }}/pi-test-home
+        run: node -e "require('fs').mkdirSync(process.env.PI_TEST_HOME,{recursive:true})"
+
       - name: vitest packages/blender (real runtime, BLENDER_WASM_E2E=1)
         if: steps.gate.outputs.run == 'true'
         env:
           BLENDER_WASM_E2E: "1"
-        run: |
-          export HOME="$RUNNER_TEMP/pi-test-home"
-          mkdir -p "$HOME"
-          npx vitest run --project @blackbelt-technology/pi-dashboard-blender
+          HOME: ${{ runner.temp }}/pi-test-home
+        run: npx vitest run --project @blackbelt-technology/pi-dashboard-blender
 
       # `describeReal` skips (and vitest still passes) when the JSPI probe says `unavailable` — fail the leg
       # instead of reporting green without having run Blender on this OS.
       - name: Assert the real-runtime suites executed
         if: steps.gate.outputs.run == 'true'
-        run: |
-          node - <<'EOF'
-          const report = JSON.parse(require("node:fs").readFileSync("test-results/vitest.json", "utf8"));
-          const bad = [];
-          for (const file of ["real-binary.test.ts", "real-lifecycle.test.ts"]) {
-            const t = report.testResults.find((x) => x.name.replaceAll("\\", "/").endsWith(`/${file}`));
-            const results = t?.assertionResults ?? [];
-            const passed = results.filter((a) => a.status === "passed").length;
-            const notPassed = results.length - passed;
-            if (!t || passed === 0 || notPassed > 0) bad.push(`${file}: passed=${passed} notPassed=${notPassed}`);
-          }
-          if (bad.length > 0) {
-            console.error(`real-runtime suites did not all execute: ${bad.join("; ")}`);
-            process.exit(1);
-          }
-          console.log("real-runtime suites executed");
-          EOF
+        run: node scripts/assert-blender-real-executed.mjs
 
       - name: Upload vitest JSON report
         if: always() && steps.gate.outputs.run == 'true'

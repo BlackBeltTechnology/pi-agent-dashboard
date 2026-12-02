@@ -35,7 +35,9 @@ export const RUNTIME_BASE_PACKAGES = [
 
 /**
  * Per-platform assets (spike 1.1: host-only native optionals → no shared
- * asset). Each is built on a NATIVE runner by publish.yml `runtime-asset`;
+ * asset). Each is built on a NATIVE runner by `.github/workflows/_runtime-asset.yml`
+ * (its matrix MUST equal this list; called by publish.yml `runtime-asset` and
+ * the nightly rehearsal — see change: rehearse-runtime-asset-matrix);
  * win32-arm64 is absent (no native runner — an x64 host would install x64
  * native optionals), so GitHub-source updates there fall back to npm.
  */

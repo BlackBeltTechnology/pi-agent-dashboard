@@ -56,6 +56,16 @@ Needs `[resolve, publish]` and calls `_electron-build.yml`. Do not remove the pu
 | `artifact_name_suffix` | Optional suffix, commonly a short SHA for CI traceability |
 | `registry_url` | Optional loopback Verdaccio URL for the nightly publish-install-bundle round-trip |
 
+### `runtime-asset`
+
+Calls `_runtime-asset.yml` (`on: workflow_call`; inputs `ref`, `version`, `registry_url` default `''`). That file holds the only runtime-asset matrix (`RUNTIME_ASSET_TARGETS`): darwin-arm64 `macos-latest`, darwin-x64 `macos-15-intel`, linux-x64 `ubuntu-latest`, linux-arm64 `ubuntu-24.04-arm`, win32-x64 `windows-latest`.
+
+- **Release mode** (empty `registry_url`, called by `publish.yml`): checkout, `pnpm install --frozen-lockfile --ignore-scripts`, `node --import tsx scripts/build-runtime-asset.mjs`, upload `electron-runtime-<platform>-<arch>`.
+- **Rehearsal mode** (called by `nightly.yml` job `runtime-asset` with `ref: github.sha`, `registry_url: http://localhost:4873`): needs `resolve` only (not `verify-publish`), listed in `report.needs`. Publishes the nightly version to loopback Verdaccio from a second checkout `pub/` (own pnpm store `$RUNNER_TEMP/pnpm-store-pub`), then runs the same install+build in the pristine root against loopback. No upload.
+- No dependency cache in either mode. `MACOSX_DEPLOYMENT_TARGET=13.0` exported on the asset build.
+- Windows `tar` path (GNU tar, `scripts/build-runtime-asset.mjs:47-53`) is covered by the nightly win32-x64 leg.
+- Rehearsal gaps (design D2): `pub/` tree differs on purpose (bumped versions, regenerated lock) and never feeds the asset build; runtime lock resolves from Verdaccio URLs, not npmjs; tree is `develop` `github.sha`, not a tag; `EXDEV` copy fallback (`scripts/build-runtime-asset.mjs:119-130`) NOT exercised (no cross-device rename seen); asset has no post-build minos check.
+
 ### `github-release`
 
 Needs the completed publish and Electron artifacts, then creates the GitHub Release.
@@ -79,7 +89,8 @@ Needs the completed publish and Electron artifacts, then creates the GitHub Rele
 | `ETARGET` / `E404` on publish or install right after publish | `publish`, `electron` | Registry propagation lag on the public registry | Re-run the failed job; the rehearsal does NOT catch it (loopback Verdaccio shows a version at once) |
 | `EALLOWREMOTE` in "Set version from resolved tag" | `publish` | `publish.yml`'s own `npm version … --workspaces` under `npm@latest` refuses the `xlsx` remote tarball (fixed in 60a155465: `npm pkg set`) | Keep `npm pkg set`; the rehearsal does NOT catch a defect in `publish.yml`'s own step text, only its own copies of the commands (`nightly.yml` `verify-publish`) |
 | `npm@latest` rejects `npm pkg set`, runtime-lock generation, or a per-package publish | `publish` | npm drift | `nightly.yml` `verify-publish` (ubuntu, `npm@latest`, loopback publish) fails first on `develop`; read its `nightly` issue |
-| `tar` / `EXDEV` on Windows | `runtime-asset` | Windows runtime-asset packaging | NOT rehearsed (change `rehearse-runtime-asset-matrix`) |
+| `tar` failure on Windows | `runtime-asset` | Windows runtime-asset packaging (GNU tar path) | Read the nightly `runtime-asset` win32-x64 leg: it rehearses this path |
+| `EXDEV` in runtime-asset copy fallback | `runtime-asset` | Cross-device rename; fallback `scripts/build-runtime-asset.mjs:119-130` | NOT exercised by the rehearsal |
 | Release notes are empty | `github-release` | The versioned changelog section is missing or malformed | Repair the changelog section created by `tag-and-push` |
 | Release asset already exists | `github-release` | Tag/release state was reused | Inspect the existing release; do not overwrite blindly |
 
