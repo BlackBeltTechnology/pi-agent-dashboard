@@ -35,7 +35,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `electron-session.md` | Implementation session log. 21 phases. Branding/icons, packaging (NSIS/AppImage), `__dirname`/tsx saga, dead… → see `electron-session.md.AGENTS.md` |
 | `embedding-chat-view.md` | Subpath export `@blackbelt-technology/pi-dashboard-web/chat-embed` mounts live chat in sibling workspace. → see `embedding-chat-view.md.AGENTS.md` |
 | `examples/c4-example.md` | C4-model diagram example. Mermaid fenced blocks: `C4Context`, `C4Container`. → see `examples/c4-example.md.AGENTS.md` |
-| `faq.md` | Recurring how-to + troubleshooting Q&A → see `faq.md.AGENTS.md` |
+| `faq.md` | Recurring how-to + troubleshooting Q&A. Plugin E2E lanes (`runtime`/`absent`, removal tree, CI `ci-e2e-plugin-lanes.yml`) → see `faq.md.AGENTS.md` |
 | `features.md` | Full feature catalog. 562 capabilities. Derived from README.md + openspec/specs/. Categorized by surface. → see `features.md.AGENTS.md` |
 | `heap-limits.md` | V8 heap reference. Config keys `sessionHeap` (`maxOldSpaceMb` 512, `initialOldSpaceMb`, `maxSemiSpaceMb`) +… → see `heap-limits.md.AGENTS.md` |
 | `grammar-checker.md` | User + dev feature doc. LLM grammar + spelling + style check for composer + OpenSpec Explore/New Change…… → see `grammar-checker.md.AGENTS.md` |
@@ -65,8 +65,8 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `plugin-apps.md` | Plugin React apps embedded + standalone. `<EmbeddedApp>` (`./embedded-app`), `EmbeddedAppShellProvider`,… → see `plugin-apps.md.AGENTS.md` |
 | `plugin-claim-gates.md` | `predicate` vs `shouldRender` contract for plugin claims; slot-claims invalidation store; badge-gate rule;… → see `plugin-claim-gates.md.AGENTS.md` |
 | `plugin-intent-protocol.md` | Server-driven plugin UI. Plugins emit JSON intent trees; clients render via local primitive registry. → see `plugin-intent-protocol.md.AGENTS.md` |
-| `plugin-seams.md` | Plugin authoring guide. 3 seams (credentials store (encrypted at rest), ctx.oauth flow, bridge→server request… → see `plugin-seams.md.AGENTS.md` |
-| `plugin-ui-primitives.md` | Plugins access dashboard React primitives via runtime registry. `useUiPrimitive(key)` lookup. → see `plugin-ui-primitives.md.AGENTS.md` |
+| `plugin-seams.md` | Plugin authoring guide. `tool-renderer` claim fields `summary`/`icon`/`displayCategory`; manifest `eventGroups`; D13 late-reducer exception. 3 seams (credentials store (encrypted at rest), ctx.oauth flow, bridge→server request… → see `plugin-seams.md.AGENTS.md` |
+| `plugin-ui-primitives.md` | Plugins access dashboard React primitives via runtime registry. 27 keys = `UI_PRIMITIVE_KEYS`; host-stateful hooks (`useIsMobile`, `useActionListMenu`) via primitives. `useUiPrimitive(key)` lookup. → see `plugin-ui-primitives.md.AGENTS.md` |
 | `pnpm-workspace.yaml` | (repo root) pnpm workspace + config source of truth (package.json `pnpm.*` ignored when this exists). → see `pnpm-workspace.yaml.AGENTS.md` |
 | `team-plugin.md` | Phase 1 AI Team. `packages/team-plugin` + `packages/team-app`. → see `team-plugin.md.AGENTS.md` |
 | `vendored-relay-refresh.md` | Operator page for the vendored Playwright relay: per-file provenance kinds, the non-reorderable fetch →… → see `vendored-relay-refresh.md.AGENTS.md` |
@@ -137,7 +137,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `research/video-upscaling-dossier.md` | Research, verified 2026-10-04 (§12 log). Low-res draft → one-step refine for video-production: SoL-Refiner… → see `research/video-upscaling-dossier.md.AGENTS.md` |
 | `research/voice-personality-intent-inference.md` | Research. Voice → personality / affect / purchase intent literature + method taxonomy. → see `research/voice-personality-intent-inference.md.AGENTS.md` |
 | `research/webgl-field-and-glass-bands.md` | Implementation record. pi-dashboard.dev visual system: `site/field.js` WebGL slab field + `site/index.html`… → see `research/webgl-field-and-glass-bands.md.AGENTS.md` |
-| `runtime-plugin-clients.md` | Runtime-delivered plugin clients: import map, `/host/*` shims, trustedPlugins pin. → see `runtime-plugin-clients.md.AGENTS.md` |
+| `runtime-plugin-clients.md` | Runtime-delivered plugin clients: import map, `/host/*` shims, trustedPlugins pin. Flows+subagents producer operator steps; utilities `layer(plugin-utilities)` CSS contract; D13 late reducer. → see `runtime-plugin-clients.md.AGENTS.md` |
 | `security-map.md` | Security audit: trust boundaries, gate chain, tool-call guards, findings. → see `security-map.md.AGENTS.md` |
 | `service-bootstrap.md` | 3 starters (Electron/Bridge/Standalone) × 2 surfaces (GUI/shell). Tool resolution (pi, openspec, node, tsx, bridge). `DASHBOARD_STARTER` env, `launchSource` on `/api/health`. |
 | `session-actions-menu.md` | Desktop session card `⋯` menu. `deriveSessionMenu` → `SessionActionsMenu`; groups… → see `session-actions-menu.md.AGENTS.md` |

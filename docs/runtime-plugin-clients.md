@@ -120,6 +120,24 @@ Config: `auth.trustedPlugins: { id, clientSha256?, server?: true }[]` (`packages
 - Cache dropped on every discovery refresh + package-op completion.
 - Rebuilt bundle → status `pin-mismatch`. Plugins tab shows **Trust this version** (same endpoint, one click). No wildcard pin. Full hash + source path shown at trust time.
 
+### Flows + subagents producer (operator steps)
+
+- Install as pi-package: `pi install <producer>`. Client `untrusted`. Server `server-untrusted` (`client.refusedReason: "disabled"` while server entry unloaded).
+- Grant server trust: `POST /api/plugins/:id/trust {"server":true}`. Local operator only (`x-pi-local-token` / local proof). Restart needed for entries that register routes.
+- Pin client: `POST /api/plugins/:id/trust {"sha256":"<64 hex>"}`. Claims render after `plugins_changed`. No reload.
+- Dashboard-initiated update by local caller with `packages.write` re-pins. Replaces existing `clientSha256` only. Keeps `server:true`. Log `[plugin-trust] id=<id> action=repin-update sha=<12hex>`. One `plugins_changed`.
+- No re-pin for: terminal `pi update`, remote/paired caller, git/path sources, never-pinned plugin. Result: `pin-mismatch` + **Trust this version**.
+- Impl: `packages/server/src/auth/plugin-repin.ts`.
+- Producer build: `npm run build:dashboard`, then `npm pack`. Prepack rewrites claim `module` to `./dist/client/*.js`. Postpack restores.
+- Build script: `scripts/build-plugin-client.mjs`.
+
+#### Absent / untrusted behaviour
+
+- `Agent` rows: generic summary + wrench icon, `toolCalls.generic` pref.
+- No flows / subagents event groups on new installs. Existing `custom-event-groups` files keep them.
+- `flow-event` → generic custom-entry fallback.
+- No FLOWS subcard / dock chip.
+
 ### Freshness per surface
 
 | Surface | Grant | Revoke |
@@ -239,9 +257,20 @@ Loader: `packages/client/src/lib/plugins/runtime-plugin-loader.ts`. Per admitted
 
 ## CSS contract
 
-- Runtime plugin CSS = utilities-only Tailwind v4: `@import "tailwindcss/theme.css" theme(reference); @import "tailwindcss/utilities.css";`. No preflight. No `:root` theme redeclare.
+- Runtime plugin CSS = utilities-only Tailwind v4: `@import "tailwindcss/theme.css" theme(reference); @import "tailwindcss/utilities.css" layer(plugin-utilities);`. No preflight. No `:root` theme redeclare.
+- Host `packages/client/src/index.css` first rule: `@layer plugin-utilities, theme, base, components, utilities;`.
+- Plugin CSS never overrides host element. Unlayered rules beat every layer (old template hid host sidebar).
+- Residual: plugin-only variant class cannot override host-defined base class on a plugin element.
+- Host API 2.6.0. Rebuild third-party runtime plugins with new preset.
 - Theme via host CSS variables + `HOST_FX_CLASSES`. Both in surface snapshot.
 - SDK preset owns the template. See `publishing-plugins.md`.
+
+## Late reducer registration (D13)
+
+- Runtime loader emits `runtime-plugins-registered` with detail `reducerIds`.
+- Runtime plugin registers `sessionEventReducer` / `toolRowFinalizers` late → App refreshes every subscribed session.
+- Refresh = drop persisted replay entry, reset state, `lastSeq: 0`. Session re-folds with new reducer.
+- Seam rule: [`plugin-seams.md`](plugin-seams.md) "Enable-set change applies to LATER events" (runtime exception).
 
 ## Observability
 

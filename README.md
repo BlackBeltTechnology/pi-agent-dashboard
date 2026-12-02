@@ -670,6 +670,10 @@ pi install npm:<package> --scope global
 
 Details: [`docs/runtime-plugin-clients.md`](docs/runtime-plugin-clients.md) and [`docs/publishing-plugins.md`](docs/publishing-plugins.md).
 
+#### Flows and subagents UI
+
+Flows and subagents UI ship as separate producer packages. Without them, `Agent` rows show a generic summary and no FLOWS subcard. To enable: install the producer as a pi package, grant server trust (`POST /api/plugins/:id/trust {"server": true}`, restart), then pin its client bundle (`POST /api/plugins/:id/trust {"sha256": "<hex>"}`). See [`docs/runtime-plugin-clients.md`](docs/runtime-plugin-clients.md) "Flows + subagents producer".
+
 ---
 
 ## Troubleshooting

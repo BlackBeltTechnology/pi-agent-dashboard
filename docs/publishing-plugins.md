@@ -188,6 +188,11 @@ Package `@blackbelt-technology/dashboard-plugin-runtime`. Layers:
 ## CSS contract
 
 - Utilities-only Tailwind v4. No preflight. No `:root` theme redeclare.
+- SDK preset emits `@import "tailwindcss/utilities.css" layer(plugin-utilities);`.
+- Host `index.css` first rule: `@layer plugin-utilities, theme, base, components, utilities;`. Plugin utilities sit below host layers.
+- Plugin CSS never overrides a host element. Unlayered rules beat every layer (old template hid host sidebar). Preset emits no unlayered utilities.
+- Residual: plugin-only variant class cannot override host-defined base class on a plugin element.
+- Host API 2.6.0. Rebuild third-party runtime plugins with new preset.
 - Theme via host CSS custom properties (`index.css` `:root` / `[data-theme]`) and `HOST_FX_CLASSES`. Both in surface snapshot.
 - Public token names: those named in `packages/dashboard-plugin-skill/.pi/skills/dashboard-plugin-scaffold/references/host-design.md`.
 - Build-time plugins: client `@source` coverage = generated tracked `packages/client/src/generated/plugin-sources.css`.
@@ -261,7 +266,7 @@ Preset output:
 
 Build FAILS (`pi-dashboard-singleton-guard`, rollup `generateBundle`) when a chunk contains:
 - React (`react`, `react-dom`, `scheduler`) → import via bare specifiers. Host has ONE React. Two Reacts = broken hooks + contexts.
-- client-utils singleton modules (`useMobile`, `LayerPortal`, `escape-stack`, `ActionListMenuContext`) → use `useUiPrimitive` instead.
+- client-utils singleton modules (`useMobile`, `LayerPortal`, `escape-stack`, `ActionListMenuContext`) → use hooks/primitives instead: `useUiPrimitive(UI_PRIMITIVE_KEYS.useIsMobile)` for `useMobile`, `useUiPrimitive(UI_PRIMITIVE_KEYS.useActionListMenu)` for `ActionListMenuContext`, `ui:dialog` / `ui:dialog-portal` for `LayerPortal` / `escape-stack`. See [`plugin-ui-primitives.md`](plugin-ui-primitives.md).
 - Never import deep paths (`react/jsx-dev-runtime`, `react-dom/server`).
 - `unsafeBundleSpecifiers` = TEST ONLY (failure-variant fixtures).
 - Also never import a name that is not on the public surface. Runtime: link-time `SyntaxError: does not provide an export named` (contained per claim by `SlotErrorBoundary`).

@@ -506,6 +506,21 @@ Reducer (pure) default branch, per session:
 - `payloads` capped to last 50 (`OWNED_GROUP_PAYLOAD_CAP`). Oldest dropped. `count` kept.
 - `flow_*` traffic, once dropped, now bounded.
 
+### Manifest `eventGroups`
+
+Field `eventGroups?: {id, label, pattern, default}[]`. Ships custom event groups from plugin manifest.
+
+- `id`: kebab `^[a-z0-9][a-z0-9-]{0,63}$`. `other` + core ids rejected.
+- `pattern`: ≤256 chars, must compile. Bad group skipped + warn naming plugin + group. Plugin still loads.
+- ≤16 groups per plugin. `label` cut to 80 chars.
+- Merged only for plugins whose server entry ran. Untrusted pi-package → nothing merged, nothing written.
+- Impl: `mergePluginGroups` in `packages/shared/src/custom-event-groups-store.ts`; wired in `packages/server/src/server.ts`.
+- Order: `priority`, then plugin id. First declaration wins + one warn on duplicate.
+- Appended after user groups. Recorded in `seenShippedIds`. Never re-added.
+- Restart-to-apply.
+- Core ships only `memory`, `search`, `goals`.
+- Boot window: gateway listens before merge. Early events may get core / `other` group. Accepted.
+
 **Ownership = reducer input. Availability = NOT.** Availability (enabled, loaded, not refused) arrives late + changes. Reducer never reads it. Replay before `/api/health` answers must not collapse an enabled plugin forever.
 
 - Render-time store: `pluginAvailability` (`packages/client/src/lib/plugins/plugin-availability.ts`, hook `usePluginAvailability`). Fed by `usePluginEnabledSet` from `/api/health.plugins[]`, `plugins_changed`, runtime listing.
@@ -534,6 +549,7 @@ Plugin client entry exports (declarative, no import side effect):
 
 - Disabled plugin: slice does not run. Its events fall to default branch as owned events → group row.
 - Enable-set change applies to LATER events. Already-reduced state never replayed.
+- Exception (D13): runtime plugin registers `sessionEventReducer` / `toolRowFinalizers` late (`runtime-plugins-registered`, detail `reducerIds`) → App drops persisted replay entry, resets, `lastSeq: 0` for every subscribed session. See [`runtime-plugin-clients.md`](runtime-plugin-clients.md) "Late reducer registration".
 
 **Reducer order.** Default branch asks `findSessionEventReducer(eventType)` first. Slice found → `slice.reduce`. Else owned group fold. Tool events ask `findToolRowFinalizer(toolName)`.
 
@@ -553,7 +569,8 @@ Plugin client entry exports (declarative, no import side effect):
 - `turn_settled` keep on late tick.
 - Reducer first asks registered finalizer. None registered, or it declines → neutral heal runs. Plugin disabled → orphan Agent row still stops spinning. Synthesized `subagent_failed` folds into group row.
 - Server `open-tool-calls.ts` unchanged.
-- `tool-summary.ts` collapsed summaries/icons for `Agent`, `get_subagent_result`, `steer_subagent` stay in core. Tool-name data. Plugin absent → readable collapsed line.
+- `tool-summary.ts` collapsed summaries/icons: core keeps generic fallback only. `Agent`, `get_subagent_result`, `steer_subagent` summaries/icons now come from plugin `tool-renderer` claim fields (see below). Plugin absent → generic summary + wrench icon, `generic` category.
+- `toolCallPrefKey(name, claimCategory?)`: no `Agent` branch. Plugin absent → `toolCalls.agent=false` no longer hides `Agent` rows.
 
 `SessionState.subagents` stays a core field. Writers: only the plugin's slice + finalizers. `useSessionSubagents` signature unchanged.
 
@@ -565,6 +582,9 @@ Replace hard-coded per-tool logic in `ToolCallStep.tsx`.
 |---|---|
 | `expandWhileRunning?: boolean` | Tool row starts EXPANDED while status `running`. Card = live progress surface. Absent = false. |
 | `resultPending?: string` | Name of exported SYNC predicate `(toolDetails, session) => boolean`. `session` = `ToolContext.session`. True = result never reached this browser → shell shows neutral "recovered" badge. |
+| `summary?: string` | Name of exported SYNC `(args) => string` from entry module. Resolved like `predicate` / `resultPending`. Throw → generic summary + one warn naming plugin id + tool. Missing export → build + load fail. |
+| `icon?: string` | MDI path string. Rejected on non-`tool-renderer` claims. |
+| `displayCategory?: "read" \| "bash" \| "edit" \| "agent" \| "generic"` | Selects `toolCalls.<category>` pref key. Rejected on non-`tool-renderer` claims. |
 | `expandWhenComplete?: string` | Name of exported SYNC predicate `(toolDetails, session) => boolean`. Tool-renderer claims only. True = COMPLETE row opens expanded: on mount / burst reopen, on each running→complete transition, on real end clearing `healedBy`. Skipped once user toggles row (header click only; claim-stop expand is not a toggle). Throw / non-boolean → false + one warn (`warnClaimOnce`). Absent = unchanged. See change: add-agent-control-renderer (D3). |
 
 - Example (`packages/subagents-plugin/package.json`): claim `{toolName: "Agent", expandWhileRunning: true, resultPending: "isAgentResultNotReceived"}`. Predicate exported from client entry (own module, no lazy chunk).
