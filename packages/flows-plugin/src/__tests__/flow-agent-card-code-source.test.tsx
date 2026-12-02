@@ -22,8 +22,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 import { FlowAgentCard } from "../client/FlowAgentCard.js";
+import { registerHostStatePrimitives } from "./host-state-primitives.js";
 
 const registry = createUiPrimitiveRegistry();
+registerHostStatePrimitives(registry);
 
 // AgentCardShell: render headerRight + children + forward onClick.
 registerUiPrimitive(

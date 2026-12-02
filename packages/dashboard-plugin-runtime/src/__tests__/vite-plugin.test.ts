@@ -362,6 +362,32 @@ describe("dashboard client preset", () => {
     await expect(presetBuild(fixture)).rejects.toThrow(new RegExp(`client-utils/src/${moduleName}\\.[tj]sx?`));
   }, BUILD_TIMEOUT);
 
+  it("E19: the host-state fixture (primitives only) passes the singleton guard", async () => {
+    const out = await presetBuild("host-state");
+    fs.rmSync(out, { recursive: true, force: true });
+  }, BUILD_TIMEOUT);
+
+  // @structural-pin the guard must scan every client module of the real plugins, so the module list is read from their source dir
+  // The two real plugins, after they reach host state through primitives (D6). Entry-only: the guard scans every bundled module.
+  // See change: externalize-flows-and-subagents (task 3.6; test-plan #E19).
+  it.each(["flows-plugin", "subagents-plugin"])("E19: %s builds with the SDK preset (singleton guard passes)", async (pkg) => {
+    const root = path.resolve(FIXTURES, "../../../../..", pkg);
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "client-preset-real-"));
+    // Every client module is a lazy entry so the guard also scans modules the entry only reaches lazily (FlowDashboard, …).
+    const clientDir = path.join(root, "src/client");
+    const lazyModules = Object.fromEntries(
+      fs
+        .readdirSync(clientDir)
+        .filter((f) => f.endsWith(".tsx") && f !== "index.tsx")
+        .map((f) => [f.replace(/\.tsx$/, ""), `src/client/${f}`]),
+    );
+    try {
+      await buildDashboardClient({ root, entry: "src/client/index.tsx", lazyModules, outDir, styles: false });
+    } finally {
+      fs.rmSync(outDir, { recursive: true, force: true });
+    }
+  }, BUILD_TIMEOUT);
+
   it("unsafeBundleSpecifiers (test-only) bypasses the React half of the guard", async () => {
     const out = await presetBuild("bundle-react", { unsafeBundleSpecifiers: ["react"] });
     try {

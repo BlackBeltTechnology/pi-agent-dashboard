@@ -137,7 +137,7 @@
     "react-dom": ">=18.0.0",
     "wouter": ">=3.0.0"
   },
-  "//deps-rationale": "client-utils retained for hooks (useMobile, useZoomPan) and Phase-2 extension-ui slot consumers (AgentMetricSlot, BreadcrumbSlot, GateSlot, aggregateGateState helper). All UI primitive components (AgentCardShell, MarkdownContent, ConfirmDialog, DialogPortal, SearchableSelectDialog, ZoomControls, format-tokens, format-duration) flow through the UI primitive registry per add-plugin-ui-primitive-registry.",
+  "//deps-rationale": "client-utils retained ONLY for stateless helpers bundled into the plugin: useZoomPan, and MinimalChatView (a presentational view that reads the host through the UI primitive registry). Host components and host-stateful modules (useMobile, ActionListMenuContext, ActionList, AgentCardShell, Dialog, StatusPill, extension-ui slots) flow through the UI primitive registry; the SDK preset singleton guard refuses a bundled copy. See change: externalize-flows-and-subagents (D6).",
   "dependencies": {
     "@blackbelt-technology/dashboard-plugin-runtime": "^0.11.0",
     "@blackbelt-technology/pi-dashboard-client-utils": "^0.11.0",

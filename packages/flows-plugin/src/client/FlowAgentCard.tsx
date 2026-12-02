@@ -1,7 +1,4 @@
 import { useT, useUiPrimitive, useUiPrimitiveOrNull } from "@blackbelt-technology/dashboard-plugin-runtime";
-// AgentMetricSlot is a slot CONSUMER (Phase-2 decorator slot), not a primitive
-// — it stays as a direct import. See add-plugin-ui-primitive-registry Decision 4.
-import { AgentMetricSlot } from "@blackbelt-technology/pi-dashboard-client-utils/extension-ui/AgentMetricSlot";
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { closeLine } from "../flow-questions.js";
@@ -52,6 +49,8 @@ export function FlowAgentCard({
   const stepId = agent.stepId || agent.agentName;
   const t = useT();
   const AgentCardShell = useUiPrimitive(UI_PRIMITIVE_KEYS.agentCard);
+  // Slot via the registry. See change: externalize-flows-and-subagents (D6).
+  const AgentMetricSlot = useUiPrimitive(UI_PRIMITIVE_KEYS.agentMetricSlot);
   // Soft lookup: production registers `logBlock` (main.tsx); when absent the
   // code-node preview falls back to the reserved two-line body slot.
   const LogBlock = useUiPrimitiveOrNull(UI_PRIMITIVE_KEYS.logBlock);

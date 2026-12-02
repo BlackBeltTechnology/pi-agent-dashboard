@@ -44,17 +44,17 @@
 
 ## 3. UI primitives for host state (D6)
 
-- [ ] 3.1 Write failing tests. A runtime-loaded fixture plugin built with the SDK preset:
+- [x] 3.1 Write failing tests. A runtime-loaded fixture plugin built with the SDK preset:
   - renders `ui:action-list` inside an open host menu, where `ui:use-action-list-menu` reports it open and activating an item closes the menu;
   - sees `ui:use-is-mobile` return `true` in a phone viewport;
   - renders `ui:gate-slot` from the host module.
 
   Verify the tests fail.
-- [ ] 3.2 Add the `ui:use-is-mobile`, `ui:use-action-list-menu`, `ui:gate-slot`, `ui:breadcrumb-slot`, `ui:agent-metric-slot` and `ui:aggregate-gate-state` keys and contracts to `shared/src/dashboard-plugin/ui-primitives.ts`, and register them at dashboard startup. Bump `PLUGIN_HOST_API_VERSION` minor and regenerate `host-api-surface.json`. Run `doubt-driven-review` on the new primitives first. Verify the 3.1 tests and the surface-snapshot gate pass.
-- [ ] 3.3 Switch both plugins to primitives: `ActionList`, `AgentCardShell`, `Dialog`, `StatusPill`, `MinimalChatView`, `useMobile`, `ActionListMenuContext` and the extension-UI slots. Keep direct `client-utils` imports only for stateless helpers, and document the remaining dependency in each `package.json`. Verify the plugin suites pass and an SDK build of each plugin passes the singleton guard.
+- [x] 3.2 Add the `ui:use-is-mobile`, `ui:use-action-list-menu`, `ui:gate-slot`, `ui:breadcrumb-slot`, `ui:agent-metric-slot` and `ui:aggregate-gate-state` keys and contracts to `shared/src/dashboard-plugin/ui-primitives.ts`, and register them at dashboard startup. Bump `PLUGIN_HOST_API_VERSION` minor and regenerate `host-api-surface.json`. Run `doubt-driven-review` on the new primitives first. Verify the 3.1 tests and the surface-snapshot gate pass.
+- [x] 3.3 Switch both plugins to primitives: `ActionList`, `AgentCardShell`, `Dialog`, `StatusPill`, `MinimalChatView`, `useMobile`, `ActionListMenuContext` and the extension-UI slots. Keep direct `client-utils` imports only for stateless helpers, and document the remaining dependency in each `package.json`. Verify the plugin suites pass and an SDK build of each plugin passes the singleton guard.
 - [ ] 3.4 Update the `AGENTS.md` rows, and the primitive list in `docs/` via DocScribe. Verify the doc list matches `UI_PRIMITIVE_KEYS`.
-- [ ] 3.5 Test (test-plan #E18), level L1, harness exemplar `packages/client/src/__tests__/main-primitive-registrations.test.ts`. Triple: dashboard startup registrations · registry read · six new keys registered; `ui:use-is-mobile` returns the host `MobileProvider` value. Verify the test passes.
-- [ ] 3.6 Test (test-plan #E19), level L1, harness exemplar `packages/dashboard-plugin-runtime/src/__tests__/vite-plugin.test.ts`. Triple: fixture importing `client-utils/useMobile`; both real plugins after 3.3 · SDK preset build · fixture fails naming `useMobile`, both plugins build. Verify the test passes.
+- [x] 3.5 Test (test-plan #E18), level L1, harness exemplar `packages/client/src/__tests__/main-primitive-registrations.test.ts`. Triple: dashboard startup registrations · registry read · six new keys registered; `ui:use-is-mobile` returns the host `MobileProvider` value. Verify the test passes.
+- [x] 3.6 Test (test-plan #E19), level L1, harness exemplar `packages/dashboard-plugin-runtime/src/__tests__/vite-plugin.test.ts`. Triple: fixture importing `client-utils/useMobile`; both real plugins after 3.3 · SDK preset build · fixture fails naming `useMobile`, both plugins build. Verify the test passes.
 - [ ] 3.7 Test (test-plan #F4), level L3, harness exemplar `tests/e2e/runtime-plugin-app.spec.ts`. Triple: runtime-delivered trusted flows plugin · open the session-card action menu and activate a flows item · list renders in menu mode, host menu closed after activation. Verify the test passes.
 - [ ] 3.8 Test (test-plan #F5), level L3, harness exemplar `tests/e2e/runtime-plugin-app.spec.ts`. Triple: runtime-delivered trusted flows plugin, viewport 390×844 · open the flow dashboard · mobile layout testid present, desktop testid absent. Verify the test passes.
 

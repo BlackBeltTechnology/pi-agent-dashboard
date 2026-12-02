@@ -43,6 +43,7 @@ import { flowCollapseKey, setFlowCollapsed } from "../client/flow-collapse-stora
 import { __flowOpenSeenSizeForTests, __resetFlowOpenSeenForTests, FlowOpenListener } from "../client/FlowOpenListener.js";
 import type { FlowAttachment } from "../client/flow-idle-state.js";
 import { useIsolatedLocalStorage } from "./flows-test-harness.js";
+import { registerHostStatePrimitives } from "./host-state-primitives.js";
 
 useIsolatedLocalStorage();
 
@@ -52,6 +53,7 @@ beforeAll(() => {
 
 // ── Primitive registry ─────────────────────────────────────────────
 const registry = createUiPrimitiveRegistry();
+registerHostStatePrimitives(registry);
 const Dialog = (({ open, title, children, testId }: { open: boolean; title?: string; children?: React.ReactNode; testId?: string }) =>
   open ? <div data-testid={testId ?? "dialog"}>{title}{children}</div> : null) as unknown as {
   Footer: React.FC<{ children?: React.ReactNode }>;

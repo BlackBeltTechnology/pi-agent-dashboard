@@ -32,6 +32,7 @@ import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/das
 import type { FlowAgentState, FlowState } from "../types.js";
 import { FlowDashboard } from "../client/FlowDashboard.js";
 import { flowCollapseKey } from "../client/flow-collapse-storage.js";
+import { registerHostStatePrimitives } from "./host-state-primitives.js";
 
 // Panels default to collapsed now; these cases inspect the body, so the
 // session's summary starts expanded. See change: flows-dock-chip-and-panel-actions (D10).
@@ -57,6 +58,7 @@ function Summary({ flowState, sessionId, headerActions }: { flowState: FlowState
 }
 
 const registry = createUiPrimitiveRegistry();
+registerHostStatePrimitives(registry);
 registerUiPrimitive(
   registry,
   UI_PRIMITIVE_KEYS.markdownContent,
