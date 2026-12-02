@@ -31,6 +31,7 @@ import { setEventTypeOwners } from "../lib/plugins/event-type-owners.js";
 // `integration-keep` edge): suites import these from here, never the plugin.
 export { SUBAGENTS_PLUGIN_ID, subagentsOf } from "../../../subagents-plugin/src/client/pluginState.js";
 export { SUBAGENT_STOPPED_SENTINEL_BODY } from "../../../subagents-plugin/src/client/toolRowFinalizer.js";
+export type { AgentFinalizerState } from "../../../subagents-plugin/src/client/toolRowFinalizer.js";
 export { toolRowFinalizers };
 
 /** Register the slice and the finalizers (idempotent) and clear any test-seeded owners. */
