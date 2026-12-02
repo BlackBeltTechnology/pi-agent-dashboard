@@ -16,7 +16,7 @@ import { stubCard, stubModule } from "../../__tests__/helpers/local-fx.js";
 import {
   basicDeck,
   bodyShape,
-  buildPptx,
+  type buildPptx,
   EMU_4x3,
   graphicFrame,
   groupShape,
