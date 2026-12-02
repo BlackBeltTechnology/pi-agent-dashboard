@@ -1,4 +1,9 @@
 /**
+ * Budget lane (`*.budget.test.*`: excluded from blocking runs by `BUDGET_TEST_EXCLUDE`, collected when the
+ * nightly `budget` job sets RUN_BUDGET_TESTS=1; no env gate of its own). Moved whole from
+ * `session-diff-retention.test.ts`: the heap amounts are measured in a spawned child, so no blocking copy can
+ * assert them. See change: migrate-budget-assertions.
+ *
  * Heap-retention regression guard for issue #719 (fix-session-diff-heap-
  * retention D1). A cached per-file `gitDiff` must not pin the whole batched
  * `git diff` output. Measured in a CHILD `node --expose-gc` process (no V8 flag

@@ -109,10 +109,19 @@ describe("GET /api/grep", () => {
     const app = buildApp([root], { scanTimeoutMs: 300 });
     const url = `/api/grep?cwd=${encodeURIComponent(root)}&q=(a%2B)%2B%24&regex=true`;
     const pending = app.inject({ method: "GET", url });
-    const t0 = Date.now();
+    let scanSettled = false;
+    pending.then(
+      () => {
+        scanSettled = true;
+      },
+      () => {
+        scanSettled = true;
+      },
+    );
     const ping = await app.inject({ method: "GET", url: "/ping" });
+    // the other request was answered while the catastrophic scan was still running
     expect(ping.statusCode).toBe(200);
-    expect(Date.now() - t0).toBeLessThan(200);
+    expect(scanSettled).toBe(false);
     const res = await pending;
     expect(res.statusCode).toBe(504);
     expect(res.json()).toEqual({ success: false, error: "search timed out" });

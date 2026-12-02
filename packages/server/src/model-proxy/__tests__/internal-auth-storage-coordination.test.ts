@@ -18,44 +18,33 @@
  */
 import { createHash } from "node:crypto";
 import fs from "node:fs";
-import { createRequire } from "node:module";
-import os from "node:os";
-import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { piModelsOver } from "../../__tests__/helpers/pi-models-fixture.js";
 import {
   _setRefreshLockBudgetForTests,
   readAuthJson,
   removeCredential,
   writeCredential,
 } from "../../auth/provider-auth-storage.js";
-import { type FakeRefresh, piModelsOver } from "../../__tests__/helpers/pi-models-fixture.js";
-import { unwrapRuntimeAuthError } from "../internal-auth-storage.js";
+import {
+  AUTH_DIR,
+  AUTH_PATH,
+  type Cred,
+  driver,
+  HOUR,
+  LOCK_PATH,
+  lockfile,
+  minted,
+  OPENAI,
+  oauth,
+  PI_LOCK_OPTIONS,
+  piRefreshHolder,
+  resetAuthDir,
+  sleep,
+  writeAuth,
+} from "./helpers/auth-coordination-fixture.js";
 
-const _require = createRequire(import.meta.url);
-const lockfile = _require("proper-lockfile") as typeof import("proper-lockfile");
-const PI_LOCK_OPTIONS = { stale: 30_000, realpath: false } as const;
-
-const AUTH_DIR = path.join(os.homedir(), ".pi", "agent");
-const AUTH_PATH = path.join(AUTH_DIR, "auth.json");
-const LOCK_PATH = `${AUTH_PATH}.lock`;
-const HOUR = 3_600_000;
-
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const sha = () => createHash("sha256").update(fs.readFileSync(AUTH_PATH)).digest("hex");
-
-type Cred = Record<string, unknown>;
-const oauth = (access: string, refresh: string, expiresIn: number, extra: Cred = {}) => ({
-  type: "oauth" as const,
-  access,
-  refresh,
-  expires: Date.now() + expiresIn,
-  ...extra,
-});
-
-/** In-place write, as pi's `writeFileSync(authPath, …)` does. */
-function writeAuth(data: Record<string, unknown>): void {
-  fs.writeFileSync(AUTH_PATH, `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600 });
-}
 
 function deferred<T>() {
   let resolve!: (v: T) => void;
@@ -65,39 +54,6 @@ function deferred<T>() {
     reject = rej;
   });
   return { promise, resolve, reject };
-}
-
-const OPENAI = { type: "api_key" as const, key: "sk-openai" };
-
-/** pi-driven auth resolution for `anthropic`, with the facade's error unwrap. */
-function driver(refresh: FakeRefresh) {
-  const fx = piModelsOver({ oauth: { anthropic: refresh } });
-  const getAuth = async (signal?: AbortSignal): Promise<string | undefined> => {
-    try {
-      const result = await fx.models.getAuth("anthropic", signal ? { signal } : {});
-      return result?.auth.apiKey;
-    } catch (err) {
-      throw unwrapRuntimeAuthError(err);
-    }
-  };
-  return { ...fx, getAuth };
-}
-
-/** A refreshed credential as pi's `oauth.refresh` returns it. */
-const minted = (access = "dash-a") => ({ type: "oauth" as const, access, refresh: "r-dash", expires: Date.now() + HOUR });
-
-/**
- * A pi-like live holder: resolves once the lock is HELD, then after `holdMs`
- * writes `data` in place and releases. `done` settles on release.
- */
-async function piRefreshHolder(holdMs: number, data?: Record<string, unknown>) {
-  const release = await lockfile.lock(AUTH_PATH, { ...PI_LOCK_OPTIONS, onCompromised: () => {} });
-  const done = (async () => {
-    await sleep(holdMs);
-    if (data) writeAuth(data);
-    await release();
-  })();
-  return { done };
 }
 
 /**
@@ -118,12 +74,7 @@ async function midRefresh(mutate: () => void | Promise<void>, result: unknown = 
 }
 
 beforeEach(() => {
-  fs.mkdirSync(AUTH_DIR, { recursive: true });
-  fs.rmSync(AUTH_PATH, { force: true });
-  fs.rmSync(LOCK_PATH, { recursive: true, force: true });
-  for (const f of fs.readdirSync(AUTH_DIR)) {
-    if (f.startsWith("auth.json.corrupt-")) fs.rmSync(path.join(AUTH_DIR, f), { force: true });
-  }
+  resetAuthDir();
 });
 
 afterEach(() => {
@@ -428,14 +379,12 @@ describe("performance", () => {
       resolvedAt = Date.now();
       return r;
     });
-    const delays: number[] = [];
+    // The timer-delay p95 bound is the timed copy in internal-auth-storage-coordination.budget.test.ts.
     const firedAt: number[] = [];
     for (let i = 0; i < 20; i++) {
       await sleep(100);
-      const scheduled = Date.now();
       await new Promise<void>((r) =>
         setTimeout(() => {
-          delays.push(Date.now() - scheduled);
           firedAt.push(Date.now());
           r();
         }, 0),
@@ -444,8 +393,6 @@ describe("performance", () => {
     await expect(pending).resolves.toBe("dash-a");
     await holder;
 
-    const sorted = [...delays].sort((a, b) => a - b);
-    expect(sorted[Math.ceil(sorted.length * 0.95) - 1]).toBeLessThan(200);
     expect(Math.max(...firedAt)).toBeLessThanOrEqual(resolvedAt);
   }, 15_000);
 
@@ -457,14 +404,12 @@ describe("performance", () => {
     const pending = getAuth();
     await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
 
-    // Another process (pi's literal lock options) acquires immediately.
-    const started = Date.now();
+    // Another process (pi's literal lock options) acquires immediately: PI_LOCK_OPTIONS has no retries, so a
+    // lock held across the refresh rejects here (ELOCKED) and fails the case.
     const release = await lockfile.lock(AUTH_PATH, { ...PI_LOCK_OPTIONS, onCompromised: () => {} });
-    expect(Date.now() - started).toBeLessThan(100);
     await release();
     // An interactive dashboard write too.
     await writeCredential("other", { type: "api_key", key: "k" });
-    expect(Date.now() - started).toBeLessThan(200);
 
     d.resolve(minted());
     // The write changed only another provider; the CAS compares this one.

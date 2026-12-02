@@ -81,13 +81,23 @@ describe("deliverDomainEvent — break-glass operator (D23)", () => {
 });
 
 describe("deliverDomainEvent — decisions run concurrently, delivery stays ordered (CodeRabbit r1)", () => {
-  it("N slow policy calls cost ~one timeout, not N× (no head-of-line stall), and sockets are served in target order", async () => {
+  it("N slow policy calls overlap (no head-of-line stall), and sockets are served in target order", async () => {
     const targets = Array.from({ length: 6 }, (_, i) => ({ socket: `s${i}`, principal: { iss: "https://idp", sub: `u${i}` } as Principal }));
-    const policy = { hasPolicy: () => true, authorize: vi.fn(async () => { await new Promise((r) => setTimeout(r, 80)); return true; }) };
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const policy = {
+      hasPolicy: () => true,
+      authorize: vi.fn(async () => {
+        inFlight++;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        await new Promise((r) => setTimeout(r, 80));
+        inFlight--;
+        return true;
+      }),
+    };
     const sent: string[] = [];
-    const t0 = Date.now();
     const out = await deliverDomainEvent(targets, HostActions.domainEvent, resource, policy, (s) => sent.push(s));
-    expect(Date.now() - t0).toBeLessThan(80 * 3); // sequential would be ≥ 480 ms
+    expect(maxInFlight).toBe(6); // all six decisions were in flight together; a sequential fan-out gives 1
     expect(out).toEqual(["s0", "s1", "s2", "s3", "s4", "s5"]);
     expect(sent).toEqual(out);
   });
