@@ -356,6 +356,7 @@ describe('classification: exclusions', () => {
     expect(lower.findings).toHaveLength(0);
     const upper = analyze([
       'it("finishes under the limit", async () => {',
+      '  const limit = 1000;',
       '  const t0 = Date.now();',
       '  await work();',
       '  const elapsed = Date.now() - t0;',
@@ -363,7 +364,17 @@ describe('classification: exclusions', () => {
       '});',
     ]);
     expect(upper.findings).toHaveLength(1);
-    expect(upper.findings[0].line).toBe(5);
+    expect(upper.findings[0].line).toBe(6);
+    // G5: a free or `let` limit may hold a clock value, so the candidate is dropped
+    const free = analyze([
+      'it("finishes under the limit", async () => {',
+      '  const t0 = Date.now();',
+      '  await work();',
+      '  const elapsed = Date.now() - t0;',
+      '  expect(limit).toBeGreaterThan(elapsed);',
+      '});',
+    ]);
+    expect(free.findings).toHaveLength(0);
   });
 
   it('E46: byte sizes and call counts are not budgets', () => {
@@ -706,6 +717,558 @@ describe('fault injection (X3): the guard cannot fail a job', () => {
     });
     expect(res.errors).toEqual([{ file: 'pkg/__tests__/boom.test.ts', message: 'analyzer exploded' }]);
     expect(res.findings).toHaveLength(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Guard taint classes, G1-G5, P5 readings and the budget-exempt marker
+// (migrate-budget-assertions, tasks 1.1-1.10; test-plan G-01 ... G-41)
+// ---------------------------------------------------------------------------
+
+/** One case holding `body` (lines already indented by two), after `head`. */
+const kase = (body, head = []) => [...head, 'it("c", () => {', ...body, '});'];
+const ofKind = (res, kind) => res.findings.filter((f) => f.kind === kind);
+/** A fixture with `n` budget findings and `m` marker findings. */
+function expectCounts(lines, n, m = 0, opts) {
+  const res = analyze(lines, opts);
+  expect({ budget: budget(res).length, marker: ofKind(res, 'marker').length }).toEqual({ budget: n, marker: m });
+  return res;
+}
+
+describe('G1: an instant in an object-literal property value is not a reading (task 1.2)', () => {
+  it('G-01: an instant in an event literal leaves the byte size alone; a duration property still taints', () => {
+    expectCounts(kase(['  const rec = { timestamp: Date.now(), id: "a" };', '  expect(JSON.stringify(rec).length).toBeLessThan(500);']), 0);
+    const pos = expectCounts(
+      kase(['  const t0 = Date.now();', '  const rec = { ageMs: Date.now() - t0, id: "a" };', '  expect(rec.ageMs).toBeLessThan(500);']),
+      1,
+    );
+    expect(pos.findings[0].line).toBe(4);
+  });
+
+  it('G-02: instant plus or minus a constant stays an instant; instant minus a variable is a duration', () => {
+    expectCounts(kase(['  const rec = { expiresAt: Date.now() + 1000, n: 1 };', '  expect(Object.keys(rec).length).toBeLessThan(5);']), 0);
+    expectCounts(kase(['  const rec = { at: Date.now() - 1_000 };', '  expect(Object.keys(rec).length).toBeLessThan(5);']), 0);
+    expectCounts(kase(['  const t0 = Date.now();', '  const rec = { at: Date.now() - t0 };', '  expect(rec.at).toBeLessThan(5);']), 1);
+  });
+
+  it('G-03: a memory value in a property value still taints', () => {
+    expectCounts(kase(['  const rec = { rss: process.memoryUsage().rss };', '  expect(rec.rss).toBeLessThan(limit);']), 1);
+  });
+
+  it.each([
+    ['a declaration', ['  const rec = { t: Date.now() };', '  expect(Object.keys(rec).length).toBeLessThan(5);'], ['  const t0 = 1;', '  const rec = { ageMs: Date.now() - rec0.createdAt };', '  expect(rec.ageMs).toBeLessThan(100);']],
+    ['an assignment', ['  let rec;', '  rec = { t: Date.now() };', '  expect(Object.keys(rec).length).toBeLessThan(5);'], ['  let rec;', '  rec = { ageMs: Date.now() - rec0.createdAt };', '  expect(rec.ageMs).toBeLessThan(100);']],
+    ['a push() argument', ['  const list = [];', '  list.push({ at: Date.now() });', '  expect(list.length).toBeLessThan(5);'], ['  const list = [];', '  list.push({ ageMs: Date.now() - rec.createdAt });', '  expect(Math.max(...list.map((s) => s.ageMs))).toBeLessThan(100);']],
+    ['a set() argument', ['  const map = new Map();', '  map.set(k, { at: Date.now() });', '  expect(map.size).toBeLessThan(5);'], ['  const map = new Map();', '  map.set(k, { ageMs: Date.now() - rec.createdAt });', '  expect(map.get(k).ageMs).toBeLessThan(100);']],
+  ])('G-04: %s: instant-only literal is clean, its duration twin is reported', (_site, neg, pos) => {
+    expectCounts(kase(neg), 0);
+    expectCounts(kase(pos), 1);
+  });
+
+  it('G-04: a return expression: the instant literal is clean, the duration twin is reported', () => {
+    expectCounts(kase(['  expect(Object.keys(mk()).length).toBeLessThan(3);'], ['function mk() {', '  return { stamp: Date.now() };', '}']), 0);
+    expectCounts(kase(['  expect(mk().ageMs).toBeLessThan(3);'], ['function mk() {', '  return { ageMs: Date.now() - rec.createdAt };', '}']), 1);
+  });
+
+  it('G-05: a same-file function returning { times } or { p99Ms: h.percentile(99) / 1e6 } stays tainted', () => {
+    expectCounts(
+      kase(['  expect(Math.max(...(await run()).times)).toBeLessThan(50);'], [
+        'async function run() {',
+        '  const times = [];',
+        '  times.push(performance.now() - t0);',
+        '  return { times };',
+        '}',
+      ]),
+      1,
+    );
+    expectCounts(
+      kase(['  expect((await run()).p99Ms).toBeLessThan(50);'], [
+        'async function run() {',
+        '  const h = monitorEventLoopDelay({ resolution: 10 });',
+        '  h.enable();',
+        '  return { p99Ms: h.percentile(99) / 1e6 };',
+        '}',
+      ]),
+      1,
+    );
+  });
+
+  it('G-06: the innermost literal decides; `=> ({` is a literal, `=> {` is a block body', () => {
+    expectCounts(kase(['  const o = { outer: { t: Date.now() }, d: 1 };', '  expect(Object.keys(o).length).toBeLessThan(5);']), 0);
+    expectCounts(kase(['  const t0 = performance.now();', '  const o = { outer: { ms: performance.now() - t0 } };', '  expect(o.outer.ms).toBeLessThan(5);']), 1);
+    expectCounts(kase(['  expect(Object.keys(mk()).length).toBeLessThan(3);'], ['const mk = () => ({ t: Date.now() });']), 0);
+    expectCounts(kase(['  expect(mk()).toBeLessThan(5);'], ['const mk = () => {', '  const e = performance.now() - t0;', '  return e;', '};']), 1);
+  });
+
+  it('G-07: Date.now() minus a member chain is a duration even when the literal held only an instant', () => {
+    const res = expectCounts(kase(['  const ev = { t: Date.now() };', '  expect(Date.now() - ev.t).toBeLessThan(100);']), 1);
+    expect(res.findings[0].line).toBe(3);
+  });
+});
+
+describe('G2: a function is tainted by its own returns (task 1.3)', () => {
+  it('G-08: a deadline loop returning a byte count is clean; returning a duration is reported', () => {
+    expectCounts(
+      kase(['  expect(await waitForStableSize(f)).toBeLessThan(1000);'], [
+        'async function waitForStableSize(f) {',
+        '  const deadline = Date.now() + 1000;',
+        '  let size = 0;',
+        '  while (Date.now() < deadline) {',
+        '    size = f();',
+        '  }',
+        '  return size;',
+        '}',
+      ]),
+      0,
+    );
+    expectCounts(kase(['  expect(stamp("x")).toBeLessThan(10);'], ['function stamp(m) {', '  log.push(`${Date.now()} ${m}`);', '  return m.length;', '}']), 0);
+    expectCounts(kase(['  expect(elapsedOf()).toBeLessThan(10);'], ['function elapsedOf() {', '  return performance.now() - t0;', '}']), 1);
+  });
+
+  it.each([
+    ['(a) bare return', ['function f() {', '  const t = Date.now() - t0;', '  return;', '}'], 0],
+    ['(b) reading only in a throw', ['function f(bad) {', '  if (bad) {', '    throw new Error(performance.now() - t0);', '  }', '  return 1;', '}'], 0],
+    ['(b) reading only in a yield', ['function* f() {', '  yield performance.now() - t0;', '}'], 0],
+    ['(c) reading only in a nested return', ['function f() {', '  const g = () => {', '    return performance.now() - t0;', '  };', '  return 5;', '}'], 0],
+    ['(d) expression-bodied arrow', ['const f = () => performance.now() - t0;'], 1],
+    ['(e) function expression with a local fixed point', ['const f = function () {', '  const d = performance.now() - t0;', '  return d;', '};'], 1],
+    ['(f) arrow with a reading it does not return', ['const f = () => {', '  const t = Date.now();', '  return 5;', '};'], 0],
+  ])('G-09: %s', (_name, head, n) => {
+    expectCounts(kase(['  expect(f()).toBeLessThan(5);'], head), n);
+  });
+
+  it('G-10: the E38 loop-timing helper returning its samples stays reported', () => {
+    const res = expectCounts(
+      kase(['  expect(Math.max(...(await run()).times)).toBeLessThan(50);'], [
+        'async function run() {',
+        '  const times = [];',
+        '  for (let i = 0; i < 5; i++) {',
+        '    const s = performance.now();',
+        '    await step();',
+        '    times.push(performance.now() - s);',
+        '  }',
+        '  return { times };',
+        '}',
+      ]),
+      1,
+    );
+    expect(res.findings[0].line).toBe(11);
+  });
+
+  it('a callback assigning a local is part of the function fixed point', () => {
+    expectCounts(
+      kase(['  expect(await maxGap(during)).toBeLessThan(1000);'], [
+        'async function maxGap(during) {',
+        '  let last = Date.now();',
+        '  let max = 0;',
+        '  const timer = setInterval(() => {',
+        '    const now = Date.now();',
+        '    max = Math.max(max, now - last);',
+        '    last = now;',
+        '  }, 10);',
+        '  await during();',
+        '  return max;',
+        '}',
+      ]),
+      1,
+    );
+  });
+});
+
+describe('G3: an ordering check has neither side derived (task 1.4)', () => {
+  it.each([
+    ['(a) stored instant <= now', ['  expect(record.createdAt).toBeLessThanOrEqual(Date.now());']],
+    ['(b) now <= deadline field', ['  expect(Date.now()).toBeLessThanOrEqual(record.expiresAt);']],
+    ['(c) two instants', ['  const a = Date.now();', '  work();', '  const b = Date.now();', '  expect(a).toBeLessThan(b);']],
+    ['(d) now < a bound with no reading', ['  const DEADLINE = 5000;', '  expect(Date.now()).toBeLessThan(DEADLINE);']],
+  ])('G-11: ordering %s is not a finding', (_n, body) => {
+    expectCounts(kase(body), 0);
+  });
+
+  it.each([
+    ['(a) a duration name', ['  const t0 = performance.now();', '  const elapsed = performance.now() - t0;', '  expect(elapsed).toBeLessThan(100);']],
+    ['(b) now < t0 + 1000', ['  const t0 = Date.now();', '  expect(Date.now()).toBeLessThan(t0 + 1000);']],
+    ['(c) end < start + 50', ['  const start = performance.now();', '  const end = performance.now();', '  expect(end).toBeLessThan(start + 50);']],
+    ['(d) one side a duration', ['  const a = Date.now();', '  const b = Date.now() - t0;', '  expect(a).toBeLessThan(b);']],
+  ])('G-12: %s is reported', (_n, body) => {
+    expectCounts(kase(body), 1);
+  });
+
+  it('G-13: a collection holding only an instant is not derived; a duration in it is', () => {
+    const neg = ['  const w = world();', '  const NOW = Date.now();', '  w.starts.set(P, NOW);', '  expect(w.probe.mock.calls.length).toBeLessThanOrEqual(2);'];
+    expectCounts(kase(neg), 0);
+    const pos = ['  const t0 = Date.now();', '  const w = world();', '  w.starts.set(P, Date.now() - t0);', '  expect(w.probe.mock.calls.length).toBeLessThanOrEqual(2);'];
+    expectCounts(kase(pos), 1);
+  });
+
+  it('G-14: a destructured for-of binding over instants is still an ordering check', () => {
+    expectCounts(
+      kase([
+        '  const starts = new Map();',
+        '  starts.set("k", Date.now());',
+        '  for (const [k, t] of starts.entries()) expect(t).toBeLessThan(Date.now());',
+      ]),
+      0,
+    );
+  });
+});
+
+describe('G4: Math.abs of two instants (task 1.5)', () => {
+  it('G-15: two instants are clean; one non-reading operand or a duration pair is reported', () => {
+    expectCounts(kase(['  const t1 = Date.now();', '  work();', '  const t2 = Date.now();', '  expect(Math.abs(t1 - t2)).toBeLessThan(5);']), 0);
+    expectCounts(kase(['  expect(Math.abs(performance.now() - 5)).toBeLessThan(5);']), 1);
+    expectCounts(
+      kase([
+        '  const medA = performance.now() - a0;',
+        '  const medB = performance.now() - b0;',
+        '  expect(Math.abs(medA - medB)).toBeLessThan(5);',
+      ]),
+      1,
+    );
+  });
+});
+
+describe('G5: toBeGreaterThan reads the expect argument as the bound only when it is a constant (task 1.6)', () => {
+  const assertion = '  expect(LIMIT).toBeGreaterThan(performance.now() - t0);';
+  const withT0 = (extra = []) => [...extra, '  const t0 = performance.now();'];
+  it.each([
+    ['(a) const literal', kase([...withT0(['  const LIMIT = 2000;']), assertion])],
+    ['(b) const literal sum', kase([...withT0(['  const LIMIT = 10_000 + 20_000;']), assertion])],
+    ['(c) const with parentheses, hex and `as const`', kase([...withT0(['  const LIMIT = (1e4 + 0xFF) * 2 as const;']), assertion])],
+    ['(d) named value import', kase([...withT0(), assertion], ['import { LIMIT } from "./limits";'])],
+    ['(e) default value import', kase([...withT0(), assertion], ['import LIMIT from "./limits";'])],
+    ['(f) a literal', kase([...withT0(), '  expect(5000).toBeGreaterThan(performance.now() - t0);'])],
+  ])('G-16: %s is an upper bound on the measured difference', (_n, lines) => {
+    expectCounts(lines, 1);
+  });
+
+  it.each([
+    ['(a) member chain', kase([...withT0(), '  expect(entry.expiresAt).toBeGreaterThan(performance.now() - t0);'])],
+    ['(a) member chain, OrEqual', kase([...withT0(), '  expect(entry.expiresAt).toBeGreaterThanOrEqual(performance.now() - t0);'])],
+    ['(b) a token claim against now', kase(['  expect(payload.exp).toBeGreaterThan(Math.floor(Date.now() / 1000));'])],
+    ['(c) let', kase([...withT0(['  let LIMIT = 1000;']), assertion])],
+    ['(d) free identifier', kase([...withT0(), assertion])],
+    ['(e) a parameter', kase([...withT0(['  const check = (LIMIT) => {']), '  ' + assertion, '  };'])],
+    ['(f) a call', kase([...withT0(), '  expect(getLimit()).toBeGreaterThan(performance.now() - t0);'])],
+    ['(g) namespace member', kase([...withT0(), '  expect(ns.LIMIT).toBeGreaterThan(performance.now() - t0);'], ['import * as ns from "./limits";'])],
+    ['(h) import type', kase([...withT0(), assertion], ['import type { LIMIT } from "./limits";'])],
+    ['(i) const bound to a non-literal', kase([...withT0(['  const LIMIT = other + 1;']), assertion])],
+  ])('G-17: %s is dropped (a possible clock value)', (_n, lines) => {
+    expectCounts(lines, 0);
+  });
+
+  it('G-18: E45 rewritten: const limit is reported, the free or let limit is not', () => {
+    const body = ['  const t0 = Date.now();', '  await work();', '  const elapsed = Date.now() - t0;', '  expect(limit).toBeGreaterThan(elapsed);'];
+    const res = expectCounts(kase(['  const limit = 1000;', ...body]), 1);
+    expect(res.findings[0].line).toBe(6);
+    expectCounts(kase(body), 0);
+    expectCounts(kase(['  let limit = 1000;', ...body]), 0);
+  });
+});
+
+describe('P5 readings (task 1.7)', () => {
+  const hist = (decl) => [`  ${decl} h = monitorEventLoopDelay({ resolution: 10 });`, '  h.enable();', '  await work();'];
+  it.each([
+    ['const h.max', 'const', 'expect(h.max / 1e6).toBeLessThan(200);'],
+    ['const h.percentile(', 'const', 'expect(h.percentile(99)).toBeLessThan(limit);'],
+    ['const h.mean', 'const', 'expect(h.mean).toBeLessThan(limit);'],
+    ['let h.max', 'let', 'expect(h.max / 1e6).toBeLessThan(200);'],
+  ])('G-19: %s is a duration reading; a file whose only token is monitorEventLoopDelay is scanned', (_n, decl, assertion) => {
+    const res = expectCounts(kase([...hist(decl), `  ${assertion}`]), 1);
+    expect(res.findings[0].line).toBe(5);
+  });
+
+  it.each([
+    ['h.min', [...hist('const'), '  expect(h.min).toBeLessThan(5);']],
+    ['h.reset() and h.enable()', [...hist('const'), '  h.reset();', '  expect(reset).toBeLessThan(5);']],
+    ['a non-histogram', ['  const h = makeHist();', '  expect(h.max).toBeLessThan(5);']],
+    ['bracket form', [...hist('const'), '  expect(h["max"]).toBeLessThan(5);']],
+  ])('G-20: %s is not a reading', (_n, body) => {
+    expectCounts(kase(body), 0);
+  });
+
+  it('G-21: hrtime(arg), uptime and startLagMonitor are duration readings; no-arg hrtime forms are instants', () => {
+    expectCounts(kase(['  const t = process.hrtime();', '  work();', '  expect(process.hrtime(t)[0]).toBeLessThan(1);']), 1);
+    expectCounts(kase(['  expect(process.uptime()).toBeLessThan(5);']), 1);
+    expectCounts(kase(['  const lag = startLagMonitor();', '  expect(lag.max).toBeLessThan(50);']), 1);
+    expectCounts(kase(['  const a = process.hrtime();', '  const b = process.hrtime();', '  expect(a).toBeLessThan(b);']), 0);
+    expectCounts(kase(['  const a = process.hrtime.bigint();', '  const b = process.hrtime.bigint();', '  expect(a).toBeLessThan(b);']), 0);
+  });
+
+  it('G-22: process.cpuUsage() is not a reading', () => {
+    expectCounts(kase(['  const cpu = process.cpuUsage();', '  expect(process.cpuUsage(cpu).user).toBeLessThan(limit);']), 0);
+  });
+
+  it('G-23: withEventLoopLag( is a duration reading and admits the file past the prefilter', () => {
+    expectCounts(kase(['  const { elapsedMs } = await withEventLoopLag(fn);', '  expect(elapsedMs).toBeLessThan(LIMIT);']), 1);
+    expectCounts(kase(['  const r = await withEventLoopLag(fn);', '  expect(r.maxDelayMs).toBeLessThan(200);']), 1);
+    expectCounts(kase(['  expect(rows.length).toBeLessThan(5);']), 0); // no reading token at all: not scanned
+  });
+
+  it.each([
+    ['entries()', 'times.entries()', 'const [key, ms]'],
+    ['values()', 'times.values()', 'const ms'],
+    ['keys()', 'times.keys()', 'const ms'],
+    ['a plain name', 'times', 'const ms'],
+  ])('G-24: a for-of binding over %s carries the root taint', (_n, source, binding) => {
+    const body = (src) => [
+      '  const times = new Map();',
+      '  const plain = new Map();',
+      '  times.set(k, performance.now() - t0);',
+      `  for (${binding} of ${src}) {`,
+      `    expect(${binding.includes('[') ? 'ms' : 'ms'}).toBeLessThan(100);`,
+      '  }',
+    ];
+    expectCounts(kase(body(source)), 1);
+    expectCounts(kase(body(source.replace('times', 'plain'))), 0);
+  });
+
+  it('G-24: for await is treated the same', () => {
+    expectCounts(
+      kase(['  const times = new Map();', '  times.set(k, performance.now() - t0);', '  for await (const ms of times.values()) {', '    expect(ms).toBeLessThan(100);', '  }']),
+      1,
+    );
+  });
+
+  it('G-25: an indexed receiver before push() taints its leading identifier and its last .name', () => {
+    expectCounts(kase(['  const times = {};', '  times[k].push(performance.now() - t0);', '  expect(Math.max(...times[k])).toBeLessThan(100);']), 1);
+    expectCounts(kase(['  const d = performance.now() - t0;', '  state.samples[0].push(d);', '  expect(Math.max(...state.samples[0])).toBeLessThan(100);']), 1);
+    expectCounts(kase(['  const d = performance.now() - t0;', '  bag.list.push(d);', '  expect(Math.max(...bag.list)).toBeLessThan(100);']), 1);
+  });
+});
+
+describe('the // budget-exempt: <reason> marker (task 1.8)', () => {
+  /** A flagged assertion over a derived, non-duration count: `body` after the setup, marker text spliced by the caller. */
+  const SETUP = ['  const reg = new Map();', '  const at = Date.now() + 1_000;', '  reg.set(id, at);'];
+  const FLAGGED = '  expect(reg.size).toBeLessThanOrEqual(2);';
+
+  it('G-27: the grammar forms (a)-(e) excuse the assertion; without a marker it is reported', () => {
+    expectCounts(kase([...SETUP, FLAGGED]), 1);
+    const forms = {
+      '(a) trailing': kase([...SETUP, `${FLAGGED} // budget-exempt: entry count — shifted instant`]),
+      '(b) standalone above': kase([...SETUP, '  // budget-exempt: entry count — shifted instant', FLAGGED]),
+      '(c) no space': kase([...SETUP, `${FLAGGED} //budget-exempt:x`]),
+      '(d) colon in the reason': kase([...SETUP, `${FLAGGED} // budget-exempt: note: a:b`]),
+      '(e) first line of a split expect(': kase([...SETUP, '  expect( // budget-exempt: entry count', '    reg.size,', '  ).toBeLessThanOrEqual(2);']),
+    };
+    for (const [name, lines] of Object.entries(forms)) {
+      const res = analyze(lines);
+      expect(res.findings, name).toEqual([]);
+      expect(res.marked, name).toHaveLength(1);
+    }
+  });
+
+  it.each([
+    ['(a) case variant', '  // Budget-Exempt: x'],
+    ['(b) block comment', '  /* budget-exempt: x */'],
+    ['(c) a space in the name', '  // budget exempt: x'],
+    ['(d) inside a string', "  const s = 'x // budget-exempt: y';"],
+    ['(e) inside a template literal', '  const s = `x // budget-exempt: y`;'],
+  ])('G-28: %s is not a marker: the assertion is reported and no marker finding appears', (_n, line) => {
+    expectCounts(kase([...SETUP, line, FLAGGED]), 1, 0);
+  });
+
+  it('G-29: the guard test file itself holds marker text in strings and has no marker finding', () => {
+    const res = analyzeBudgetAssertions(SELF, readFileSync(join(REPO_ROOT, SELF), 'utf8'));
+    expect(ofKind(res, 'marker')).toEqual([]);
+  });
+
+  it.each([
+    ['(a) a: <empty>', `${FLAGGED} // budget-exempt:`],
+    ['(b) whitespace only', `${FLAGGED} // budget-exempt:    `],
+  ])('G-30: an empty reason is a marker finding and excuses nothing %s', (_n, last) => {
+    const lines = kase([...SETUP, last]);
+    const res = expectCounts(lines, 1, 1);
+    expect(ofKind(res, 'marker')[0].line).toBe(5);
+    expect(res.marked).toEqual([]);
+  });
+
+  it.each([
+    ['(a) on a continuation line', [...SETUP, '  expect(', '    reg.size, // budget-exempt: x', '  ).toBeLessThanOrEqual(2);']],
+    ['(b) two lines above', [...SETUP, '  // budget-exempt: x', '', FLAGGED]],
+    ['(c) trailing a non-flagged line above', [...SETUP, '  const n = 1; // budget-exempt: x', FLAGGED]],
+    ['(d) below the statement', [...SETUP, FLAGGED, '  // budget-exempt: x']],
+  ])('G-31: a misplaced marker %s attaches to nothing and the assertion is reported', (_n, body) => {
+    const res = expectCounts(kase(body), 1, 1);
+    expect(ofKind(res, 'marker')[0].form).toMatch(/attaches to no flagged assertion/);
+  });
+
+  it('G-32: a stale marker is a finding, also in a file whose only guard-relevant token is the marker', () => {
+    const res = analyze(kase(['  const list = [];', '  // budget-exempt: stale', '  expect(list.length).toBeLessThan(5);']));
+    expect(ofKind(res, 'marker')).toHaveLength(1);
+    const only = analyze(['// budget-exempt: stale', 'it("x", () => {});']);
+    expect(ofKind(only, 'marker')).toHaveLength(1);
+    expect(only.findings[0].line).toBe(1);
+  });
+
+  it('G-33: one marker covers one statement', () => {
+    const two = [...SETUP, '  // budget-exempt: first', FLAGGED, FLAGGED];
+    const res = expectCounts(kase(two), 1, 0);
+    expect(res.findings[0].line).toBe(7);
+    expectCounts(kase([...SETUP, '  // budget-exempt: first', FLAGGED, `${FLAGGED} // budget-exempt: second`]), 0, 0);
+  });
+
+  it.each([
+    ['(a) a duration name', ['  const t0 = Date.now();', '  const elapsed = Date.now() - t0;', '  expect(elapsed).toBeLessThan(limit); // budget-exempt: x']],
+    ['(b) Date.now() minus a member chain', ['  expect(Date.now() - job.startedAt).toBeLessThan(5000); // budget-exempt: x']],
+    ['(c) fixture (b) of D4', ['  const ev = { t: Date.now() };', '  expect(Date.now() - ev.t).toBeLessThan(100); // budget-exempt: x']],
+    ['(d) minus a let', ['  let x = 1;', '  expect(Date.now() - x).toBeLessThan(5); // budget-exempt: x']],
+    ['(d) minus a parameter', ['  const f = (x) => {', '    expect(Date.now() - x).toBeLessThan(5); // budget-exempt: x', '  };']],
+    ['(d) minus a call result', ['  expect(Date.now() - base()).toBeLessThan(5); // budget-exempt: x']],
+    ['(e) a histogram .max', ['  const h = monitorEventLoopDelay();', '  expect(h.max).toBeLessThan(5); // budget-exempt: x']],
+    ['(f) minus a const bound to a non-literal', ['  const HOUR = DAY / 24;', '  expect(Date.now() - HOUR).toBeLessThan(5); // budget-exempt: x']],
+    ['(g) a relative bound over duration medians', ['  const a = performance.now() - t0;', '  const b = performance.now() - t1;', '  expect(a).toBeLessThan(b * 1.25); // budget-exempt: x']],
+  ])('G-34: a marker on %s is refused: the assertion is reported and the marker is a finding', (_n, body) => {
+    const res = expectCounts(kase(body), 1, 1);
+    expect(ofKind(res, 'marker')[0].form).toMatch(/refused/);
+    expect(res.marked).toEqual([]);
+  });
+
+  it.each([
+    ['process.uptime()', ['  expect(process.uptime()).toBeLessThan(5); // budget-exempt: x']],
+    ['process.hrtime(t)', ['  const t = process.hrtime();', '  expect(process.hrtime(t)[0]).toBeLessThan(1); // budget-exempt: x']],
+    ['startLagMonitor()', ['  const lag = startLagMonitor();', '  expect(lag.max).toBeLessThan(50); // budget-exempt: x']],
+    ['withEventLoopLag().elapsedMs', ['  const { elapsedMs } = await withEventLoopLag(fn);', '  expect(elapsedMs).toBeLessThan(LIMIT); // budget-exempt: x']],
+    ['h.percentile(99)', ['  const h = monitorEventLoopDelay();', '  expect(h.percentile(99)).toBeLessThan(5); // budget-exempt: x']],
+    ['h.mean', ['  const h = monitorEventLoopDelay();', '  expect(h.mean).toBeLessThan(5); // budget-exempt: x']],
+    ['a taint through a function return', ['  expect(lapse()).toBeLessThan(5); // budget-exempt: x']],
+    ['an instant minus a duration', ['  const elapsed = performance.now() - t0;', '  expect(Date.now() - elapsed).toBeLessThan(5); // budget-exempt: x']],
+  ])('G-35: a marker on a bound over %s is refused', (_n, body) => {
+    const head = body[0].includes('lapse') ? ['function lapse() {', '  return performance.now() - t0;', '}'] : [];
+    const res = expectCounts(kase(body, head), 1, 1);
+    expect(ofKind(res, 'marker')[0].form).toMatch(/refused/);
+  });
+
+  it.each([
+    ['(a) process.memoryUsage() directly', ['  expect(process.memoryUsage().rss).toBeLessThan(limit); // budget-exempt: x']],
+    ['(b) memory through taint', ['  const before = process.memoryUsage().heapUsed;', '  expect(before).toBeLessThan(limit); // budget-exempt: x']],
+    ['(c) getHeapStatistics()', ['  expect(getHeapStatistics().used_heap_size).toBeLessThan(limit); // budget-exempt: x']],
+    ['(c) process.resourceUsage()', ['  expect(process.resourceUsage().maxRSS).toBeLessThan(limit); // budget-exempt: x']],
+    ['(c) rssBytes()', ['  expect(await rssBytes(pid)).toBeLessThan(limit); // budget-exempt: x']],
+    ['(d) a memory property of an object literal', ['  const rec = { rss: process.memoryUsage().rss };', '  expect(rec.rss).toBeLessThan(limit); // budget-exempt: x']],
+  ])('G-36: a marker on %s is refused', (_n, body) => {
+    const res = expectCounts(kase(body), 1, 1);
+    expect(ofKind(res, 'marker')[0].form).toMatch(/refused/);
+  });
+
+  it.each([
+    ['(a) Date.now() + 5', ['  expect(Date.now() + 5).toBeLessThan(limit);'], []],
+    ['(b) Date.now() - DAY', ['  expect(Date.now() - DAY).toBeLessThan(limit);'], ['const DAY = 86_400_000;']],
+    ['(c) Date.now() - 1_000', ['  expect(Date.now() - 1_000).toBeLessThan(limit);'], []],
+    ['(d) NOW - DAY', ['  const NOW = Date.now();', '  expect(NOW - DAY).toBeLessThan(limit);'], ['const DAY = 86_400_000;']],
+    ['(d) S + 1000', ['  const S = Date.now();', '  expect(S + 1000).toBeLessThan(limit);'], []],
+    ['(e) Date.now() - a value-imported LIMIT', ['  expect(Date.now() - LIMIT).toBeLessThan(limit);'], ['import { LIMIT } from "./x";']],
+    ['(f) t0 + timeoutMs', ['  const t0 = Date.now();', '  expect(t0 + timeoutMs).toBeLessThan(limit);'], []],
+    ['(g) an injected clock', ['  const clock = fakeClock(Date.now() - 1_000);', '  expect(clock.sleeps[0]).toBeLessThan(cap);'], []],
+  ])('G-37: %s is derived but neither duration nor memory: a marker excuses it', (_n, body, head) => {
+    expectCounts(kase(body, head), 1); // control: without a marker it is reported
+    const marked = [...body.slice(0, -1), `${body.at(-1)} // budget-exempt: x`];
+    const res = analyze(kase(marked, head));
+    expect(res.findings).toEqual([]);
+    expect(res.marked).toHaveLength(1);
+  });
+
+  it('G-37: a type-only import is not a constant, so the marker is refused', () => {
+    expectCounts(kase(['  expect(Date.now() - LIMIT).toBeLessThan(limit); // budget-exempt: x'], ['import type { LIMIT } from "./x";']), 1, 1);
+  });
+
+  it('G-38: a marker on a toBeGreaterThan whose matcher argument is a duration is refused', () => {
+    const res = expectCounts(kase(['  const LIMIT = 5000;', '  expect(LIMIT).toBeGreaterThan(performance.now() - t0); // budget-exempt: x']), 1, 1);
+    expect(ofKind(res, 'marker')[0].form).toMatch(/refused/);
+  });
+
+  it('G-39: a marker on an allow-listed assertion flags nothing and is itself a finding', () => {
+    const path = 'pkg/__tests__/x.test.ts';
+    const assertion = 'expect(Date.now() - t0).toBeLessThan(5000)';
+    const lines = kase(['  const t0 = Date.now();', `  ${assertion}; // budget-exempt: x`]);
+    const res = analyze(lines, { path, allow: [{ file: path, assertion, reason: 'process event' }] });
+    expect(res.allowed).toHaveLength(1);
+    expect(budget(res)).toEqual([]);
+    expect(ofKind(res, 'marker')).toHaveLength(1);
+    expect(res.marked).toEqual([]);
+  });
+
+  it('G-26: no guard scope rule: a top-level helper at the case indent leaks its derived taint', () => {
+    const lines = [
+      'const S = Date.now();',
+      'function restoredKeeper() {',
+      '  const w = world();',
+      '  w.starts.set(K, S - 1000);',
+      '  return w;',
+      '}',
+      'describe("d", () => {',
+      '  it("c", () => {',
+      '    const w = restoredKeeper();',
+      '    expect(w.probe.mock.calls.length).toBeLessThanOrEqual(2);',
+      '  });',
+      '});',
+    ];
+    const res = expectCounts(lines, 1);
+    expect(res.findings[0].line).toBe(10);
+    expectCounts(kase(['  f();', '  expect(x).toBeLessThan(5);'], ['let x;', 'function f() {', '  x = Date.now() - t0;', '}']), 1);
+  });
+});
+
+describe('the marker through the CLI (G-40)', () => {
+  const body = (marker) => `${kase(['  const reg = new Map();', '  reg.set(id, Date.now() + 1_000);', `  expect(reg.size).toBeLessThanOrEqual(2);${marker}`]).join('\n')}\n`;
+
+  it('a valid marker prints MARKED, never EXEMPT, and exits 0 with and without --list', () => {
+    const root = makeFixtureTree({ 'pkg/__tests__/a.test.ts': body(' // budget-exempt: entry count; shifted instant') });
+    const list = cli(['--list', '--root', root]);
+    expect(list.status).toBe(0);
+    const marked = list.stdout.split('\n').filter((l) => l.startsWith('MARKED'));
+    expect(marked).toHaveLength(1);
+    expect(marked[0]).toContain('pkg/__tests__/a.test.ts:4');
+    expect(marked[0]).toMatch(/-- budget-exempt: entry count; shifted instant$/);
+    expect(list.stdout).not.toContain('EXEMPT');
+    expect(cli(['--root', root]).status).toBe(0);
+  });
+
+  it('a refused marker and an empty-reason marker are findings that name the marker line and exit 1', () => {
+    const refused = makeFixtureTree({
+      'pkg/__tests__/a.test.ts': `${kase(['  expect(process.uptime()).toBeLessThan(5); // budget-exempt: x']).join('\n')}\n`,
+    });
+    const r1 = cli(['--root', refused]);
+    expect(r1.status).toBe(1);
+    expect(r1.stdout).toMatch(/pkg\/__tests__\/a\.test\.ts:2: budget-exempt marker refused/);
+    const empty = makeFixtureTree({ 'pkg/__tests__/a.test.ts': body(' // budget-exempt:') });
+    const r2 = cli(['--root', empty]);
+    expect(r2.status).toBe(1);
+    expect(r2.stdout).toMatch(/pkg\/__tests__\/a\.test\.ts:4: budget-exempt marker has an empty reason/);
+  });
+});
+
+describe('the guard over the real files the fixes target (G-41)', () => {
+  const read = (rel) => readFileSync(join(REPO_ROOT, rel), 'utf8');
+  const budgetLines = (rel) => analyzeBudgetAssertions(rel, read(rel)).findings.filter((f) => f.kind === 'budget').map((f) => f.line);
+  const lineOf = (rel, needle) => read(rel).split('\n').findIndex((l) => l.includes(needle)) + 1;
+
+  it('B-srv-49/50: exactly the two admitted markers and no finding', () => {
+    const rel = 'packages/server/src/__tests__/headless-pid-registry-restored-identity.test.ts';
+    const res = analyzeBudgetAssertions(rel, read(rel));
+    expect(res.findings).toEqual([]);
+    expect(res.marked.map((m) => m.line)).toEqual([647, 649]);
+    const list = cli(['--list', rel]);
+    expect(list.stdout.split('\n').filter((l) => l.startsWith('MARKED'))).toHaveLength(2);
+    expect(list.stdout).not.toMatch(/^FINDING/m);
+  });
+
+  it.each([
+    ['packages/shared/src/__tests__/platform-process.test.ts', 'performance.timeOrigin)).toBeLessThan(5000)'],
+    ['packages/server/src/__tests__/preview-pool-soak.test.ts', 'expect(Math.max(...crowded.attempts)).toBeLessThanOrEqual(100)'],
+    ['packages/google-plugin/src/bridge/__tests__/google-http.test.ts', 'expect(h.sleeps[0]).toBeLessThanOrEqual(8500)'],
+    ['packages/google-plugin/src/bridge/__tests__/google-http.test.ts', 'expect(h.sleeps[0]).toBeLessThanOrEqual(5500)'],
+    ['packages/server/src/__tests__/memory-event-store.test.ts', 'expect(JSON.stringify(broadcastPayload).length).toBeLessThanOrEqual(2_500)'],
+    ['packages/server/src/rpc-keeper/__tests__/keeper.test.ts', 'expect(size).toBeLessThan(2 * 65_536)'],
+  ])('%s: the cleared assertion %s is not a finding', (rel, needle) => {
+    const line = lineOf(rel, needle);
+    expect(line, `${needle} still in ${rel}`).toBeGreaterThan(0);
+    expect(budgetLines(rel)).not.toContain(line);
+  });
+
+  it('B-shared-17 and B-srv-95: the two edited files carry no budget finding', () => {
+    expect(budgetLines('packages/shared/src/__tests__/platform-process.test.ts')).toEqual([]);
+    expect(budgetLines('packages/server/src/__tests__/preview-pool-soak.test.ts')).toEqual([]);
   });
 });
 

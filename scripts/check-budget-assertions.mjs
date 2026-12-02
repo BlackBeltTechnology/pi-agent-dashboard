@@ -23,7 +23,8 @@
  *            set, appends `### Budget assertions in blocking lanes: <count>`
  *            and a table. Exit 0 always; an internal error is printed as
  *            `::warning::budget guard error: <message>` and also exits 0.
- *   --list   every hit, allow-listed ones with the entry that applied. Exit 0.
+ *   --list   every hit, allow-listed ones with the entry that applied, marked
+ *            ones (`MARKED … -- budget-exempt: <reason>`). Exit 0.
  *   (none)   exit 1 on any finding or internal error (wired nowhere today).
  *   --root <dir>   scan a fixture tree instead of the repo root. The liveness
  *                  allow-list holds repo-relative entries, so it applies only
@@ -37,19 +38,32 @@
  *      `beforeEach` of an enclosing `describe`, or a module-level `beforeEach`
  *      / top-level statement calls `vi.useFakeTimers()` (no argument = fakes
  *      `Date`, `performance`, `hrtime`), `vi.useFakeTimers({toFake:[…]})`
- *      naming the clock, or `vi.setSystemTime(` (`Date` only).
- *   2. Taint to a fixed point: identifiers assigned from a reading or a tainted
- *      identifier (spreads read as plain identifiers), collections receiving
- *      one through `.push(`/`.set(` (arguments read up to three lines on), and
- *      same-file functions whose body holds one.
+ *      naming the clock, or `vi.setSystemTime(` (`Date` only). Also read:
+ *      `monitorEventLoopDelay` histograms (`h.max`, `h.mean`, `h.percentile(`)
+ *      and the helper `withEventLoopLag(`.
+ *   2. Taint to a fixed point. A taint has a class: instant (a bare clock
+ *      reading), derived (arithmetic over a reading), duration (a duration
+ *      reading, or a clock minus a non-constant) or memory. Identifiers
+ *      assigned from a reading or a tainted identifier, collections receiving
+ *      one through `.push(`/`.set(` (indexed receivers included), `for … of`
+ *      bindings, and same-file functions whose own `return` holds one. An
+ *      instant or derived non-duration value in an object-literal property
+ *      does not taint the enclosing name (G1).
  *   3. Assertion statements read by parenthesis balance, across lines.
  *   4. Upper bounds only (`toBeLessThan[OrEqual]`, `toBeGreaterThan[OrEqual]`
- *      with the measurement as argument, `assert`/`.toBe(true)` over `<`/`<=`).
- *      Flagged when the measured side holds a reading and the bound side holds
- *      none, or holds one together with arithmetic (a relative budget). A bare
- *      reading on the bound side is an ordering check and is left alone.
+ *      with the measurement as argument and a constant limit as the `expect`
+ *      argument, `assert`/`.toBe(true)` over `<`/`<=`). Flagged when the
+ *      measured side holds a reading and either side is derived. A comparison
+ *      where neither side is derived is an ordering check and is left alone,
+ *      as is `Math.abs(<instant> - <instant>)`.
  *   5. `LIVENESS_ALLOW` entries drop one flagged statement each; an entry with
  *      an empty reason, no match or more than one match is itself a finding.
+ *   6. A `// budget-exempt: <reason>` line comment, trailing the flagged
+ *      statement's first line or alone on the line above it, excuses that one
+ *      statement when its measured side holds no duration or memory taint.
+ *      An empty reason, a marker attached to nothing flagged (including an
+ *      allow-listed statement) and a refused marker are findings, and an
+ *      invalid marker excuses nothing. `--list` prints a valid one as `MARKED`.
  *
  * What the guard cannot detect (a hand pass covers these):
  *   - a measurement taken in another module (helper, fixture, setup file)
@@ -58,9 +72,11 @@
  *   - a comparison done in a predicate, then asserted as a boolean
  *     (`expect(withinBudget(elapsed, n)).toBe(true)`);
  *   - scope errors of the indentation heuristic (unformatted file, a case
- *     body sharing an identifier name with an outer declaration);
+ *     body sharing an identifier name with an outer declaration, a top-level
+ *     helper whose statements sit at the case's indent);
  *   - a time budget without a clock read (`Promise.race` against `setTimeout`,
- *     `AbortSignal.timeout`, per-test timeouts used as a budget);
+ *     `withDeadline`, `AbortSignal.timeout`, poll ceilings, per-test timeouts
+ *     used as a budget);
  *   - aliased or indirect readings (`performance.now.bind`, `globalThis["x"]`,
  *     `eval`, a reading inside a template string);
  *   - hand-thrown failures (`if (ms > X) throw …`), custom matchers, snapshot
@@ -72,10 +88,11 @@
  *     read as a top-level statement (it exempts the whole file);
  *   - intent: whether an allow-listed deadline is really a liveness deadline
  *     (and whether its file is a real-process file, trade-off T-A12) is a
- *     review question; no `// budget-exempt` marker exists;
+ *     review question;
  *   - tests outside vitest: Playwright (`tests/e2e/`), `music-pytest`,
  *     `scripts/*.sh`.
  *
+ * See change: migrate-budget-assertions (design D4, D5, D6).
  * See change: stabilize-blocking-test-lanes (design D4, D5).
  */
 import { execFileSync } from "node:child_process";
@@ -119,35 +136,77 @@ export const LIVENESS_ALLOW = [
 // Source readings (D4 a/b/c)
 // ---------------------------------------------------------------------------
 
-/** `clock` is the fake-timers key that fakes this reading (null = never faked). */
+/**
+ * Source readings. `clock` is the fake-timers key that fakes this reading
+ * (null = never faked). `class` is `clock` or `memory` (D5). `duration: true`
+ * marks a reading that is already an elapsed time, not an instant. `re` is
+ * global and matches up to the reading's opening parenthesis (or the whole
+ * reading for `noCall`); `refine` may veto a match or turn it into a duration.
+ */
 const READINGS = [
   {
     kind: "performance.now()",
     clock: "performance",
-    re: /(?<![\w$])(?:(?:window|globalThis|self)\.)?performance\.now\s*\(/,
+    class: "clock",
+    re: /(?<![\w$])(?:(?:window|globalThis|self)\.)?performance\.now\s*\(/g,
   },
   {
     kind: "Date.now()",
     clock: "Date",
-    re: /(?<![\w$])(?:(?:window|globalThis|self)\.)?Date\.now\s*\(/,
+    class: "clock",
+    re: /(?<![\w$])(?:(?:window|globalThis|self)\.)?Date\.now\s*\(/g,
   },
   {
     kind: "new Date()",
     clock: "Date",
-    re: /new\s+Date\s*\(\s*\)\s*\.\s*(?:getTime|valueOf)\s*\(|[-+*/]\s*new\s+Date\s*\(\s*\)|new\s+Date\s*\(\s*\)\s*(?:[-*/]|\+(?!\+))/,
+    class: "clock",
+    noCall: true,
+    re: /new\s+Date\s*\(\s*\)(\s*\.\s*(?:getTime|valueOf)\s*\(\s*\))?/g,
+    // a bare `new Date()` is a reading only inside arithmetic
+    refine: (m, text) => {
+      if (m[1]) return {};
+      const before = /[-+*/]\s*$/.test(text.slice(0, m.index));
+      const after = /^\s*(?:[-*/]|\+(?!\+))/.test(text.slice(m.index + m[0].length));
+      return before || after ? {} : null;
+    },
   },
-  { kind: "process.hrtime()", clock: "hrtime", re: /(?<![\w$.])process\.hrtime(?:\.bigint)?\s*\(/ },
-  { kind: "process.uptime()", clock: null, re: /(?<![\w$.])process\.uptime\s*\(/ },
-  { kind: "process.memoryUsage()", clock: null, re: /(?<![\w$.])process\.memoryUsage(?:\.rss)?\s*\(/ },
-  { kind: "getHeapStatistics()", clock: null, re: /(?<![\w$])(?:v8\.)?getHeapStatistics\s*\(/ },
-  { kind: "process.resourceUsage()", clock: null, re: /(?<![\w$.])process\.resourceUsage\s*\(/ },
-  { kind: "rssBytes()", clock: null, re: /(?<![\w$])(?<!function\s+)rssBytes\s*\(/ },
-  { kind: "startLagMonitor()", clock: null, re: /(?<![\w$])(?<!function\s+)startLagMonitor\s*\(/ },
+  {
+    kind: "process.hrtime()",
+    clock: "hrtime",
+    class: "clock",
+    re: /(?<![\w$.])process\.hrtime(\.bigint)?\s*\(/g,
+    // `process.hrtime()` / `.bigint()` are instants; `process.hrtime(<arg>)` is a duration
+    refine: (m, text) => {
+      if (m[1]) return {};
+      const close = matchClose(text, m.index + m[0].length - 1);
+      const args = close < 0 ? "" : text.slice(m.index + m[0].length, close);
+      return args.trim() === "" ? {} : { duration: true };
+    },
+  },
+  { kind: "process.uptime()", clock: null, class: "clock", duration: true, re: /(?<![\w$.])process\.uptime\s*\(/g },
+  { kind: "process.memoryUsage()", clock: null, class: "memory", re: /(?<![\w$.])process\.memoryUsage(?:\.rss)?\s*\(/g },
+  { kind: "getHeapStatistics()", clock: null, class: "memory", re: /(?<![\w$])(?:v8\.)?getHeapStatistics\s*\(/g },
+  { kind: "process.resourceUsage()", clock: null, class: "memory", re: /(?<![\w$.])process\.resourceUsage\s*\(/g },
+  { kind: "rssBytes()", clock: null, class: "memory", re: /(?<![\w$])(?<!function\s+)rssBytes\s*\(/g },
+  {
+    kind: "startLagMonitor()",
+    clock: null,
+    class: "clock",
+    duration: true,
+    re: /(?<![\w$])(?<!function\s+)startLagMonitor\s*\(/g,
+  },
+  {
+    kind: "withEventLoopLag()",
+    clock: null,
+    class: "clock",
+    duration: true,
+    re: /(?<![\w$])(?<!function\s+)withEventLoopLag\s*\(/g,
+  },
 ];
 
-/** Cheap prefilter: a file without any of these tokens cannot hold a reading. */
+/** Cheap prefilter: a file without any of these tokens cannot hold a reading or a marker. */
 const READING_PREFILTER =
-  /performance|Date|hrtime|uptime|memoryUsage|getHeapStatistics|resourceUsage|rssBytes|startLagMonitor/;
+  /performance|Date|hrtime|uptime|memoryUsage|getHeapStatistics|resourceUsage|rssBytes|startLagMonitor|monitorEventLoopDelay|withEventLoopLag|budget-exempt/;
 
 const ALL_CLOCKS = ["Date", "performance", "hrtime"];
 
@@ -158,9 +217,11 @@ const ALL_CLOCKS = ["Date", "performance", "hrtime"];
 /**
  * Blank comments, string/template contents and regex literals with spaces,
  * keeping every offset and newline, so structure scans are not fooled by
- * parentheses inside strings.
+ * parentheses inside strings. The `[start, end)` range of every `//` line
+ * comment is pushed to `lineComments` (the marker grammar of D6 reads them;
+ * text inside a string, template or block comment is never recorded).
  */
-function maskSource(src) {
+function maskSource(src, lineComments = []) {
   const out = src.split("");
   const n = src.length;
   const blank = (a, b) => {
@@ -174,6 +235,7 @@ function maskSource(src) {
     if (c === "/" && d === "/") {
       let j = src.indexOf("\n", i);
       if (j < 0) j = n;
+      lineComments.push([i, j]);
       blank(i, j);
       i = j;
       continue;
@@ -444,7 +506,97 @@ function identsOf(text) {
   return [...text.matchAll(IDENT_RE)].map((m) => m[0]).filter((x) => !/^(?:const|let|var|as|of|in)$/.test(x));
 }
 
-function collectStatements(masked, starts) {
+/** The `{` opening a function body after its parameter list closed at `pc`, skipping a return-type annotation. */
+function bodyBrace(masked, pc) {
+  let i = pc + 1;
+  let angle = 0;
+  let annotated = false;
+  for (; i < masked.length; i++) {
+    const c = masked[i];
+    if (/\s/.test(c)) continue;
+    if (c === ":" && angle === 0 && !annotated) {
+      annotated = true;
+      continue;
+    }
+    if (!annotated) return c === "{" ? i : -1;
+    if (c === "<") angle++;
+    else if (c === ">" && masked[i - 1] !== "=") angle--;
+    else if (c === "(" || c === "[") {
+      const e = matchClose(masked, i);
+      if (e < 0) return -1;
+      i = e;
+    } else if (c === "{") {
+      const prev = lastSigChar(masked, i);
+      if (angle === 0 && !":|&,<(".includes(prev)) return i;
+      const e = matchClose(masked, i);
+      if (e < 0) return -1;
+      i = e;
+    } else if (c === ";") return -1;
+  }
+  return -1;
+}
+
+/**
+ * Every function body in the file: `function` declarations and expressions
+ * (`start` = the keyword) and arrow functions (`arrowAt` = the `=>`). A body is
+ * a block (`{…}`) or, for an expression-bodied arrow, the expression itself.
+ */
+function findFunctions(masked) {
+  const fns = [];
+  for (const m of masked.matchAll(/(?<![\w$.])function\b\s*\*?\s*([A-Za-z_$][\w$]*)?\s*(?:<[^>(]*>)?\s*\(/g)) {
+    const pc = matchClose(masked, m.index + m[0].length - 1);
+    if (pc < 0) continue;
+    const brace = bodyBrace(masked, pc);
+    if (brace < 0) continue;
+    const bc = matchClose(masked, brace);
+    if (bc < 0) continue;
+    fns.push({ name: m[1] ?? null, start: m.index, arrowAt: -1, bodyStart: brace, bodyEnd: bc + 1, exprBody: false });
+  }
+  for (const m of masked.matchAll(/=>/g)) {
+    let k = m.index + 2;
+    while (k < masked.length && /\s/.test(masked[k])) k++;
+    if (masked[k] === "{") {
+      const bc = matchClose(masked, k);
+      if (bc < 0) continue;
+      fns.push({ name: null, start: -1, arrowAt: m.index, bodyStart: k, bodyEnd: bc + 1, exprBody: false });
+    } else {
+      fns.push({ name: null, start: -1, arrowAt: m.index, bodyStart: k, bodyEnd: exprEnd(masked, k), exprBody: true });
+    }
+  }
+  return fns;
+}
+
+/** The function a declaration's right-hand side (starting at `from`) is, or null. */
+function functionRhs(masked, from, fns) {
+  let k = from;
+  const skipWs = () => {
+    while (k < masked.length && /\s/.test(masked[k])) k++;
+  };
+  skipWs();
+  if (/^async\b/.test(masked.slice(k, k + 6))) {
+    k += 5;
+    skipWs();
+  }
+  if (/^function\b/.test(masked.slice(k, k + 9))) return fns.find((f) => f.start === k) ?? null;
+  if (masked[k] === "(") {
+    const pc = matchClose(masked, k);
+    if (pc < 0) return null;
+    k = pc + 1;
+  } else {
+    const id = /^[A-Za-z_$][\w$]*/.exec(masked.slice(k, k + 200));
+    if (!id) return null;
+    k += id[0].length;
+  }
+  skipWs();
+  if (masked[k] === ":") {
+    const arrow = masked.indexOf("=>", k);
+    if (arrow < 0 || arrow - k > 200) return null;
+    k = arrow;
+  }
+  return masked.startsWith("=>", k) ? (fns.find((f) => f.arrowAt === k) ?? null) : null;
+}
+
+function collectStatements(masked, starts, fns) {
   const stmts = [];
   const indentAt = (offset) => {
     const ls = starts[lineOfOffset(starts, offset) - 1];
@@ -486,12 +638,31 @@ function collectStatements(masked, starts) {
     }
     const indent = indentAt(m.index);
     if (eq < 0) {
+      // `for (const x of <expr>)`: the bound names take the operand's taint (D5).
+      const forOf = /^\s*of\b/.exec(masked.slice(i, j));
+      if (forOf && /for\s*(?:await\s*)?\(\s*$/.test(masked.slice(Math.max(0, m.index - 40), m.index))) {
+        stmts.push({
+          names: identsOf(targetText),
+          expr: masked.slice(i + forOf[0].length, j),
+          start: m.index,
+          indent,
+          decl: true,
+          kind: "decl",
+        });
+        continue;
+      }
       // `let a, b;` — names only, so later assignments can resolve their scope.
       const tail = masked.slice(targetStart, j);
       stmts.push({ names: identsOf(tail), expr: "", start: m.index, indent, decl: true, kind: "decl" });
       continue;
     }
     declEquals.add(eq);
+    // `const|let f = (…) => …` / `= function …`: taint comes from the returns (G2).
+    const fnRec = functionRhs(masked, eq + 1, fns);
+    if (fnRec) {
+      stmts.push({ names: identsOf(targetText), expr: "", start: m.index, indent, decl: true, kind: "function", fn: fnRec });
+      continue;
+    }
     const end = exprEnd(masked, eq + 1);
     stmts.push({
       names: identsOf(targetText),
@@ -520,7 +691,7 @@ function collectStatements(masked, starts) {
   }
 
   // Collections: recv.push(args) / recv.set(args)
-  for (const m of masked.matchAll(/([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\.(?:push|set)\s*\(/g)) {
+  for (const m of masked.matchAll(/([A-Za-z_$][\w$]*)((?:\s*(?:\.[\w$]+|\[[^\]]*\]))*)\s*\.(?:push|set)\s*\(/g)) {
     const open = m.index + m[0].length - 1;
     let close = matchClose(masked, open);
     if (close < 0) close = masked.length;
@@ -534,9 +705,10 @@ function collectStatements(masked, starts) {
       }
       limit = nl;
     }
-    const segs = m[1].split(".");
+    // the leading identifier, plus the last segment when it is a `.name` (never an indexed one)
+    const last = /\.([\w$]+)\s*$/.exec(m[2]);
     stmts.push({
-      names: [...new Set([segs[0], segs[segs.length - 1]])],
+      names: [...new Set([m[1], ...(last ? [last[1]] : [])])],
       expr: masked.slice(open + 1, Math.min(close, limit)),
       start: m.index,
       indent: indentAt(m.index),
@@ -546,23 +718,16 @@ function collectStatements(masked, starts) {
   }
 
   // Same-file function declarations
-  for (const m of masked.matchAll(
-    /(?<![\w$.])(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)\s*(?:<[^>(]*>)?\s*\(/g,
-  )) {
-    const open = m.index + m[0].length - 1;
-    const pc = matchClose(masked, open);
-    if (pc < 0) continue;
-    const brace = masked.indexOf("{", pc);
-    if (brace < 0) continue;
-    const bc = matchClose(masked, brace);
-    if (bc < 0) continue;
+  for (const f of fns) {
+    if (!f.name || f.exprBody) continue;
     stmts.push({
-      names: [m[1]],
-      expr: masked.slice(m.index, bc + 1),
-      start: m.index,
-      indent: indentAt(m.index),
+      names: [f.name],
+      expr: "",
+      start: f.start,
+      indent: indentAt(f.start),
       decl: true,
       kind: "function",
+      fn: f,
     });
   }
   return stmts;
@@ -650,7 +815,7 @@ function fromBoolean(expr, form) {
 }
 
 /** Upper-bound candidates of an assertion (D4 "bounds from above"), possibly none. */
-function upperBounds(a) {
+function upperBounds(a, facts) {
   if (a.kind === "assert") return fromBoolean(splitTop(a.args)[0] ?? "", "assert");
   const m = a.calls[a.calls.length - 1];
   if (!m || a.negated) return [];
@@ -662,7 +827,8 @@ function upperBounds(a) {
       return [{ measured: expArg, bound: mArg, form: m.name }];
     case "toBeGreaterThan":
     case "toBeGreaterThanOrEqual":
-      return [{ measured: mArg, bound: expArg, form: m.name }];
+      // G5: `expect(X).toBeGreaterThan(M)` reads X as the bound only when X is a constant limit
+      return isConstLimit(expArg, facts) ? [{ measured: mArg, bound: expArg, form: m.name }] : [];
     case "toBe":
       return mArg.trim() === "true" ? fromBoolean(expArg, "toBe(true)") : [];
     case "toBeTruthy":
@@ -679,31 +845,442 @@ function upperBounds(a) {
 const TEST_FILE_RE = /\.test\.(?:ts|tsx|mts|mjs|js)$/;
 const isBudgetFile = (path) => /\.budget\.test\.[^/]+$/.test(path);
 
-function holdsKinds(text, readings, tainted) {
-  const kinds = new Set();
-  for (const r of readings) if (r.re.test(text)) kinds.add(r.kind);
-  if (tainted.size > 0) {
-    for (const m of text.matchAll(IDENT_RE)) {
-      const t = tainted.get(m[0]);
-      if (!t) continue;
-      if (text[m.index - 1] === "." && text.slice(m.index - 3, m.index) !== "...") continue;
-      for (const k of t) kinds.add(k);
+// --- Taint model (D4 "Taint classes") ---------------------------------------
+// A taint is `{ kinds, dur, mem, derived }`. `kinds` names the readings behind
+// it. instant = kinds without `derived`; derived = arithmetic over a reading or
+// a tainted name; `dur` / `mem` = holds a duration / memory reading (always
+// derived). `clock − <non-constant>` is a duration; `clock ± constant` and
+// `clock + <anything>` stay derived.
+
+const NUM_TOKEN = /0[xX][0-9a-fA-F_]+n?|\d[\d_]*(?:\.[\d_]*)?(?:[eE][+-]?\d+)?n?|\.\d[\d_]*(?:[eE][+-]?\d+)?/g;
+
+/** A numeric-literal expression: literals joined by `+ - * / %` and parentheses, optionally `as const`. */
+function isNumericExpr(text) {
+  const t = text.replace(/\s+as\s+const\s*$/, "").trim();
+  if (t === "") return false;
+  const rest = t.replace(NUM_TOKEN, "0");
+  if (!/^[\s0+\-*/%()]*$/.test(rest) || !rest.includes("0")) return false;
+  let depth = 0;
+  for (const c of rest) {
+    if (c === "(") depth++;
+    else if (c === ")" && --depth < 0) return false;
+  }
+  return depth === 0;
+}
+
+/** Per-file facts the taint rules need: constants, value imports, histogram bindings. */
+function fileFacts(masked) {
+  const constNames = new Set();
+  const importNames = new Set();
+  const histNames = new Set();
+  // A name bound by `const` to a numeric-literal expression, unless the file binds it again some other way.
+  const rebound = new Set();
+  for (const m of masked.matchAll(/(?<![\w$.])const\s+([A-Za-z_$][\w$]*)\s*(?::[^=;]+?)?=(?![=>])/g)) {
+    const eq = m.index + m[0].length - 1;
+    if (isNumericExpr(masked.slice(eq + 1, exprEnd(masked, eq + 1)))) constNames.add(m[1]);
+    else rebound.add(m[1]);
+  }
+  for (const m of masked.matchAll(/(?<![\w$.])(?:let|var)\s+([A-Za-z_$][\w$]*)/g)) rebound.add(m[1]);
+  for (const n of rebound) constNames.delete(n);
+  for (const m of masked.matchAll(/(?<![\w$.])import\s+(?!type\b)([^;'"`]*?)\s+from\s*["'`]/g)) {
+    const clause = m[1].trim();
+    const def = /^([A-Za-z_$][\w$]*)\s*(?:,|$)/.exec(clause);
+    if (def) importNames.add(def[1]);
+    const named = /\{([^}]*)\}/.exec(clause);
+    if (!named) continue;
+    for (const part of named[1].split(",")) {
+      const p = part.trim();
+      if (p === "" || /^type\s/.test(p)) continue;
+      const id = /\bas\s+([A-Za-z_$][\w$]*)$/.exec(p)?.[1] ?? /^[A-Za-z_$][\w$]*$/.exec(p)?.[0];
+      if (id) importNames.add(id);
     }
   }
-  return kinds;
+  for (const m of masked.matchAll(
+    /(?<![\w$.])(?:const|let)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;]+?)?=\s*(?:await\s+)?(?:[\w$]+\.)?monitorEventLoopDelay\s*\(/g,
+  )) {
+    histNames.add(m[1]);
+  }
+  const histRe =
+    histNames.size === 0
+      ? null
+      : new RegExp(`(?<![\\w$.])(?:${[...histNames].join("|")})\\.(?:(?:max|mean)(?![\\w$])|percentile\\s*\\()`, "g");
+  return { constNames, importNames, histRe };
+}
+
+/** A constant limit (G5): a numeric-literal expression, or a bare identifier bound by `const` to one or value-imported. */
+function isConstLimit(text, facts) {
+  const t = text.trim();
+  if (isNumericExpr(t)) return true;
+  return /^[A-Za-z_$][\w$]*$/.test(t) && (facts.constNames.has(t) || facts.importNames.has(t));
+}
+
+const isConstOperand = (text, facts) => isConstLimit(text.trim().replace(/^[+-]\s*/, ""), facts);
+
+/** End of the member / index / call chain that continues the primary ending at `i`. */
+function chainEnd(text, i) {
+  for (;;) {
+    let k = i;
+    while (k < text.length && /\s/.test(text[k])) k++;
+    if (text[k] === "?" && text[k + 1] === ".") k++;
+    if (text[k] === "." && text[k + 1] !== ".") {
+      k++;
+      while (k < text.length && /\s/.test(text[k])) k++;
+      const id = /^#?[A-Za-z_$][\w$]*/.exec(text.slice(k, k + 200));
+      if (!id) return i;
+      i = k + id[0].length;
+      continue;
+    }
+    if (text[i] === "[" || text[i] === "(") {
+      const c = matchClose(text, i);
+      if (c < 0) return i;
+      i = c + 1;
+      continue;
+    }
+    if (text[i] === "!" && text[i + 1] !== "=") {
+      i++; // TypeScript non-null assertion: `map.get(k)! - t0`
+      continue;
+    }
+    return i;
+  }
+}
+
+function matchOpen(s, close) {
+  let depth = 0;
+  for (let i = close; i >= 0; i--) {
+    const c = s[i];
+    if (CLOSERS.includes(c)) depth++;
+    else if (OPENERS.includes(c)) {
+      depth--;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+const ARITH = "+-*/%";
+
+/** A binary arithmetic operator right after the primary ending at `end`: `{ op, next }`. */
+function rightBinaryOp(text, end) {
+  let k = end;
+  while (k < text.length && /\s/.test(text[k])) k++;
+  const c = text[k];
+  if (!c || !ARITH.includes(c)) return null;
+  let next = k + 1;
+  if (c === "*" && text[next] === "*") next++;
+  else if ((c === "+" || c === "-") && text[next] === c) return null; // `x++`
+  if (text[next] === "=") return null; // compound assignment
+  return { op: c, next };
+}
+
+/** A binary arithmetic operator right before the primary starting at `start`: `{ op, pos }` (pos = end of the left operand). */
+function leftBinaryOp(text, start) {
+  let k = start - 1;
+  while (k >= 0 && /\s/.test(text[k])) k--;
+  const c = text[k];
+  if (!c || !ARITH.includes(c)) return null;
+  if ((c === "+" || c === "-") && text[k - 1] === c) return null; // `x--`
+  let p = k - 1;
+  if (c === "*" && text[p] === "*") p--;
+  while (p >= 0 && /\s/.test(text[p])) p--;
+  if (p < 0 || !/[\w$)\]'"`]/.test(text[p])) return null; // unary
+  if (/[\w$]/.test(text[p])) {
+    const w = /[\w$]+$/.exec(text.slice(Math.max(0, p - 12), p + 1))?.[0] ?? "";
+    if (/^(?:return|typeof|await|yield|case|void|delete|throw|in|of|else|do)$/.test(w)) return null;
+  }
+  return { op: c, pos: p + 1 };
+}
+
+/** The primary expression right after `from` (unary signs skipped). */
+function rightPrimary(text, from) {
+  let k = from;
+  while (k < text.length && /[\s+\-!~]/.test(text[k])) k++;
+  const aw = /^await\s+/.exec(text.slice(k, k + 8));
+  if (aw) k += aw[0].length;
+  const start = k;
+  if (text[k] === "(") {
+    const c = matchClose(text, k);
+    k = c < 0 ? text.length : c + 1;
+  } else {
+    const num = /^(?:0[xX][\da-fA-F_]+|(?:\d[\d_]*\.?[\d_]*|\.\d[\d_]*)(?:[eE][+-]?\d+)?)n?/.exec(text.slice(k, k + 60));
+    const id = /^[A-Za-z_$][\w$]*/.exec(text.slice(k, k + 200));
+    if (num) k += num[0].length;
+    else if (id) k += id[0].length;
+    else if (text[k] === '"' || text[k] === "'" || text[k] === "`") {
+      const e = text.indexOf(text[k], k + 1);
+      k = e < 0 ? text.length : e + 1;
+    } else return "";
+  }
+  return text.slice(start, chainEnd(text, k));
+}
+
+/** The primary expression ending at `to`. */
+function leftPrimary(text, to) {
+  let k = to;
+  while (k > 0 && /\s/.test(text[k - 1])) k--;
+  const end = k;
+  for (;;) {
+    const c = text[k - 1];
+    if (c === ")" || c === "]") {
+      const o = matchOpen(text, k - 1);
+      if (o < 0) break;
+      k = o;
+    } else if (c !== undefined && /[\w$]/.test(c)) {
+      while (k > 0 && /[\w$]/.test(text[k - 1])) k--;
+    } else if (c === ".") k--;
+    else break;
+  }
+  return text.slice(k, end);
+}
+
+/** Every reading and tainted name in `text`, with the extent of the primary it starts. */
+function scanAtoms(text, env) {
+  const atoms = [];
+  for (const r of env.readings) {
+    for (const m of text.matchAll(r.re)) {
+      const ref = r.refine ? r.refine(m, text) : {};
+      if (!ref) continue;
+      let end = m.index + m[0].length;
+      if (!r.noCall) {
+        const c = matchClose(text, end - 1);
+        end = c < 0 ? text.length : c + 1;
+      }
+      atoms.push({
+        start: m.index,
+        end: chainEnd(text, end),
+        kinds: [r.kind],
+        dur: Boolean(r.duration || ref.duration),
+        mem: r.class === "memory",
+        derived: false,
+      });
+    }
+  }
+  if (env.facts.histRe) {
+    for (const m of text.matchAll(env.facts.histRe)) {
+      let end = m.index + m[0].length;
+      if (m[0].endsWith("(")) {
+        const c = matchClose(text, end - 1);
+        end = c < 0 ? text.length : c + 1;
+      }
+      atoms.push({ start: m.index, end: chainEnd(text, end), kinds: ["monitorEventLoopDelay"], dur: true, mem: false, derived: false });
+    }
+  }
+  if (env.tainted.size > 0) {
+    for (const m of text.matchAll(IDENT_RE)) {
+      const t = env.tainted.get(m[0]);
+      if (!t) continue;
+      if (text[m.index - 1] === "." && text.slice(m.index - 3, m.index) !== "...") continue;
+      atoms.push({ start: m.index, end: chainEnd(text, m.index + m[0].length), kinds: [...t.kinds], dur: t.dur, mem: t.mem, derived: t.derived });
+    }
+  }
+  return atoms;
+}
+
+const emptyTaint = () => ({ kinds: new Set(), dur: false, mem: false, derived: false });
+
+/** The taint of an expression text. */
+function evalTaint(text, env) {
+  const res = emptyTaint();
+  for (const atom of scanAtoms(text, env)) {
+    for (const k of atom.kinds) res.kinds.add(k);
+    if (atom.mem) res.mem = true;
+    if (atom.dur) res.dur = true;
+    let derived = atom.derived || atom.mem || atom.dur;
+    if (!atom.dur && !atom.mem) {
+      const r = rightBinaryOp(text, atom.end);
+      const l = leftBinaryOp(text, atom.start);
+      if (r) {
+        derived = true;
+        if (r.op === "-" && !isConstOperand(rightPrimary(text, r.next), env.facts)) res.dur = true;
+      }
+      if (l) {
+        derived = true;
+        if (l.op === "-" && !isConstOperand(leftPrimary(text, l.pos), env.facts)) res.dur = true;
+      }
+    }
+    if (derived) res.derived = true;
+  }
+  if (res.dur || res.mem) res.derived = true;
+  return res;
+}
+
+/** `{` opens an object literal when the previous significant token cannot end an expression statement (D4 G1). */
+function isLiteralStart(text, i) {
+  let k = i - 1;
+  while (k >= 0 && /\s/.test(text[k])) k--;
+  if (k < 0) return true;
+  if ("=(,[:?|&".includes(text[k])) return true;
+  return /(?<![\w$.])return$/.test(text.slice(Math.max(0, k - 6), k + 1));
+}
+
+/**
+ * G1 (O3b): inside an object literal, a property value whose taint is neither a
+ * duration nor memory does not taint the enclosing name; it is blanked (keys
+ * too), innermost literal first. Offsets are preserved.
+ */
+function blankLiteralProps(text, env) {
+  if (!text.includes("{")) return text;
+  let cur = text;
+  const blank = (a, b) => {
+    cur = cur.slice(0, a) + " ".repeat(b - a) + cur.slice(b);
+  };
+  const opens = [];
+  for (let i = 0; i < cur.length; i++) if (cur[i] === "{" && isLiteralStart(cur, i)) opens.push(i);
+  for (const open of opens.reverse()) {
+    const close = matchClose(cur, open);
+    if (close < 0) continue;
+    const parts = [];
+    let from = open + 1;
+    let depth = 0;
+    for (let i = open + 1; i <= close; i++) {
+      const c = cur[i];
+      if (i === close || (depth === 0 && c === ",")) {
+        parts.push([from, i]);
+        from = i + 1;
+      } else if (OPENERS.includes(c)) depth++;
+      else if (CLOSERS.includes(c)) depth--;
+    }
+    for (const [a, b] of parts) {
+      const raw = cur.slice(a, b);
+      if (raw.trim() === "") continue;
+      const ps = a + (raw.length - raw.trimStart().length);
+      const pe = b - (raw.length - raw.trimEnd().length);
+      let vs = -1;
+      let keyEnd = -1;
+      if (cur.startsWith("...", ps)) vs = ps + 3;
+      else {
+        let d = 0;
+        for (let i = ps; i < pe; i++) {
+          const c = cur[i];
+          if (OPENERS.includes(c)) d++;
+          else if (CLOSERS.includes(c)) d--;
+          else if (d === 0 && c === ":") {
+            keyEnd = i;
+            break;
+          }
+        }
+        if (keyEnd >= 0) vs = keyEnd + 1;
+        else if (/^[A-Za-z_$][\w$]*$/.test(cur.slice(ps, pe))) vs = ps; // shorthand `{ times }`
+        else continue; // method, getter, …
+      }
+      const t = evalTaint(cur.slice(vs, pe), env);
+      if (keyEnd >= 0 && cur[ps] !== "[") blank(ps, keyEnd);
+      if (t.kinds.size > 0 && !t.dur && !t.mem) blank(vs, pe);
+    }
+  }
+  return cur;
+}
+
+/** The taint a statement gives its names, or null. */
+function stmtTaint(s, env, depth) {
+  if (s.kind === "function") return functionTaint(s, env, depth);
+  return s.expr ? evalTaint(blankLiteralProps(s.expr, env), env) : null;
+}
+
+/** Grow `env.tainted` from `scope` to a fixed point. */
+function runFixedPoint(scope, env, depth = 0) {
+  const { tainted } = env;
+  for (let changed = true, guard = 0; changed && guard < 50; guard++) {
+    changed = false;
+    for (const s of scope) {
+      const t = stmtTaint(s, env, depth);
+      if (!t || t.kinds.size === 0) continue;
+      for (const name of s.names) {
+        const cur = tainted.get(name) ?? emptyTaint();
+        const before = `${cur.kinds.size}${cur.dur}${cur.mem}${cur.derived}`;
+        for (const k of t.kinds) cur.kinds.add(k);
+        cur.dur ||= t.dur;
+        cur.mem ||= t.mem;
+        cur.derived ||= t.derived;
+        if (`${cur.kinds.size}${cur.dur}${cur.mem}${cur.derived}` !== before || !tainted.has(name)) {
+          tainted.set(name, cur);
+          changed = true;
+        }
+      }
+    }
+  }
+}
+
+/**
+ * G2: a function (or block-bodied arrow) is tainted iff a `return` expression
+ * at its own level holds a reading or a value tainted by a function-local fixed
+ * point. The `return`s of nested function bodies are excluded; bare
+ * `return;`, `throw` and `yield` taint nothing. An expression-bodied arrow's expression is its return.
+ */
+function functionTaint(s, env, depth) {
+  const f = s.fn;
+  const { masked, stmts, fns } = env.file;
+  if (f.exprBody) return evalTaint(blankLiteralProps(masked.slice(f.bodyStart, f.bodyEnd), env), env);
+  if (depth > 4) return null;
+  const nested = fns.filter((g) => g !== f && g.bodyStart >= f.bodyStart && g.bodyEnd <= f.bodyEnd);
+  const inNested = (pos) => nested.some((g) => pos >= g.bodyStart && pos < g.bodyEnd);
+  // Nested bodies keep their statements (a callback may assign a local), but not their `return`s.
+  const local = stmts.filter((t) => t.start >= f.bodyStart && t.start < f.bodyEnd);
+  const lenv = { ...env, tainted: new Map([...env.tainted].map(([k, v]) => [k, { ...v, kinds: new Set(v.kinds) }])) };
+  runFixedPoint(local, lenv, depth + 1);
+  const out = emptyTaint();
+  const re = /(?<![\w$.])return\b/g;
+  re.lastIndex = f.bodyStart;
+  for (let m = re.exec(masked); m && m.index < f.bodyEnd; m = re.exec(masked)) {
+    if (inNested(m.index)) continue;
+    const from = m.index + m[0].length;
+    const expr = masked.slice(from, Math.min(exprEnd(masked, from), f.bodyEnd));
+    if (expr.trim() === "") continue;
+    const t = evalTaint(blankLiteralProps(expr, lenv), lenv);
+    for (const k of t.kinds) out.kinds.add(k);
+    out.dur ||= t.dur;
+    out.mem ||= t.mem;
+    out.derived ||= t.derived;
+  }
+  return out;
+}
+
+/** G4: `Math.abs(<x> - <y>)` where both operands hold only instants compares two instants. */
+function isInstantAbs(measured, env) {
+  const t = measured.trim();
+  const m = /^Math\.abs\s*\(/.exec(t);
+  if (!m) return false;
+  const open = m[0].length - 1;
+  if (matchClose(t, open) !== t.length - 1) return false;
+  const parts = splitTop(t.slice(open + 1, -1), "-");
+  if (parts.length !== 2) return false;
+  return parts.every((p) => {
+    const r = evalTaint(p, env);
+    return r.kinds.size > 0 && !r.derived;
+  });
+}
+
+/** Every `//` line comment matching the marker grammar (D6). */
+function findMarkers(text, masked, lineComments, starts) {
+  const markers = [];
+  for (const [s, e] of lineComments) {
+    const m = /^\/\/\s*budget-exempt:(.*)$/.exec(text.slice(s, e).replace(/\r$/, ""));
+    if (!m) continue;
+    const line = lineOfOffset(starts, s);
+    markers.push({ line, trailing: /\S/.test(masked.slice(starts[line - 1], s)), reason: m[1].trim() });
+  }
+  return markers;
 }
 
 function detectHits(path, text) {
-  if (!READING_PREFILTER.test(text) || !/\b(?:expect|assert)\b/.test(text)) return [];
-  const masked = maskSource(text);
+  const none = { hits: [], markers: [] };
+  if (!READING_PREFILTER.test(text)) return none;
+  const hasAssert = /\b(?:expect|assert)\b/.test(text);
+  if (!hasAssert && !/budget-exempt/.test(text)) return none;
+  const lineComments = [];
+  const masked = maskSource(text, lineComments);
   const starts = lineIndex(text);
+  const markers = findMarkers(text, masked, lineComments, starts);
+  if (!hasAssert) return { hits: [], markers };
   const calls = findCalls(masked, text);
   const fakes = findFakes(masked, text, calls);
-  const stmts = collectStatements(masked, starts);
+  const fns = findFunctions(masked);
+  const stmts = collectStatements(masked, starts, fns);
+  const facts = fileFacts(masked);
+  const file = { masked, stmts, fns };
   const hits = [];
 
   for (const a of parseAssertions(masked)) {
-    const cands = upperBounds(a);
+    const cands = upperBounds(a, facts);
     if (cands.length === 0) continue;
 
     const kase = innermost(calls, a.start, (c) => c.kind === "case");
@@ -735,56 +1312,43 @@ function detectHits(path, text) {
       (s) => inCase(s) || isOuterDecl(s) || (outside(s) && !s.decl && outerDecl.has(s.names[0])),
     );
 
-    const tainted = new Map();
-    for (let changed = true, guard = 0; changed && guard < 50; guard++) {
-      changed = false;
-      for (const s of scope) {
-        if (!s.expr) continue;
-        const kinds = holdsKinds(s.expr, readings, tainted);
-        if (kinds.size === 0) continue;
-        for (const name of s.names) {
-          const cur = tainted.get(name) ?? new Set();
-          const before = cur.size;
-          for (const k of kinds) cur.add(k);
-          if (cur.size !== before || !tainted.has(name)) {
-            tainted.set(name, cur);
-            changed = true;
-          }
-        }
-      }
-    }
+    const env = { readings, tainted: new Map(), facts, file };
+    runFixedPoint(scope, env);
 
     for (const c of cands) {
-      const measuredKinds = holdsKinds(c.measured, readings, tainted);
-      if (measuredKinds.size === 0) continue;
-      const boundKinds = holdsKinds(c.bound, readings, tainted);
-      const relative = boundKinds.size > 0;
-      if (relative && !/[*/+\-%]/.test(c.bound)) continue; // ordering check
+      const tm = evalTaint(c.measured, env);
+      if (tm.kinds.size === 0) continue;
+      if (isInstantAbs(c.measured, env)) continue; // G4
+      const tb = evalTaint(c.bound, env);
+      if (!tm.derived && !tb.derived) continue; // G3: an ordering check, neither side derived
       const lineNo = lineOfOffset(starts, a.start);
       const firstLine = text.split("\n", lineNo)[lineNo - 1] ?? "";
       hits.push({
         line: lineNo,
-        form: `${[...measuredKinds].join(" + ")} ${relative ? "relative " : ""}upper bound (${c.form})`,
+        form: `${[...tm.kinds].join(" + ")} ${tb.kinds.size > 0 ? "relative " : ""}upper bound (${c.form})`,
         caseTitle: kase?.title ?? "",
         norm: normalizeAssertionLine(firstLine),
+        refuse: tm.dur || tm.mem,
       });
       break;
     }
   }
-  return hits;
+  return { hits, markers };
 }
 
 /**
  * Analyse one test file. Reads no file system: `path` is the repo-relative
- * path, `text` the file's content. Returns `{ findings, allowed }`:
- * `findings` are budget assertions (kind "budget") and bad allow-list entries
- * for this file (kind "allow-entry"); `allowed` are exempted assertions with
- * the entry that exempted them.
+ * path, `text` the file's content. Returns `{ findings, allowed, marked }`:
+ * `findings` are budget assertions (kind "budget"), bad allow-list entries
+ * (kind "allow-entry") and bad `// budget-exempt:` markers (kind "marker") for
+ * this file; `allowed` are exempted assertions with the entry that exempted
+ * them; `marked` are assertions excused by a valid marker.
  */
 export function analyzeBudgetAssertions(path, text, allow = LIVENESS_ALLOW) {
-  const hits = isBudgetFile(path) ? [] : detectHits(path, text);
+  const { hits, markers } = isBudgetFile(path) ? { hits: [], markers: [] } : detectHits(path, text);
   const findings = [];
   const allowed = [];
+  const marked = [];
   const exempt = new Set();
   for (const entry of allow.filter((e) => e.file === path)) {
     const matches = hits.filter((h) => h.norm === entry.assertion);
@@ -800,13 +1364,33 @@ export function analyzeBudgetAssertions(path, text, allow = LIVENESS_ALLOW) {
       allowed.push({ kind: "budget", file: path, line: matches[0].line, form: matches[0].form, caseTitle: matches[0].caseTitle, entry });
     }
   }
+  // Markers apply after the allow-list (one exemption per statement, D6 "Order").
+  const markFinding = (m, form) => findings.push({ kind: "marker", file: path, line: m.line, form, caseTitle: "" });
+  const covered = new Set();
+  for (const m of markers) {
+    const target = hits.find((h) => !exempt.has(h) && h.line === (m.trailing ? m.line : m.line + 1));
+    if (m.reason === "") markFinding(m, "budget-exempt marker has an empty reason");
+    else if (!target) {
+      markFinding(
+        m,
+        "budget-exempt marker attaches to no flagged assertion (a trailing marker shares the assertion's first line, a standalone one sits on the line above)",
+      );
+    } else if (target.refuse) {
+      markFinding(m, "budget-exempt marker refused: the measured value holds a duration or memory reading, so the bound is a budget");
+    } else if (covered.has(target)) markFinding(m, "budget-exempt marker attaches to an assertion another marker already covers");
+    else {
+      covered.add(target);
+      marked.push({ kind: "budget", file: path, line: target.line, form: target.form, caseTitle: target.caseTitle, marker: { line: m.line, reason: m.reason } });
+    }
+  }
   for (const h of hits) {
-    if (exempt.has(h)) continue;
+    if (exempt.has(h) || covered.has(h)) continue;
     findings.push({ kind: "budget", file: path, line: h.line, form: h.form, caseTitle: h.caseTitle });
   }
   findings.sort((a, b) => a.line - b.line);
   allowed.sort((a, b) => a.line - b.line);
-  return { findings, allowed };
+  marked.sort((a, b) => a.line - b.line);
+  return { findings, allowed, marked };
 }
 
 // ---------------------------------------------------------------------------
@@ -868,12 +1452,14 @@ export function runBudgetGuard({ root = REPO_ROOT, prefixes = [], analyze = anal
   const files = listScopedFiles(root).filter(inScope);
   const findings = [];
   const allowed = [];
+  const marked = [];
   const errors = [];
   for (const file of files) {
     try {
       const res = analyze(file, readFileSync(join(root, file), "utf8"), allowList);
       findings.push(...res.findings);
       allowed.push(...res.allowed);
+      marked.push(...(res.marked ?? []));
     } catch (err) {
       errors.push({ file, message: err instanceof Error ? err.message : String(err) });
     }
@@ -890,7 +1476,7 @@ export function runBudgetGuard({ root = REPO_ROOT, prefixes = [], analyze = anal
       entry,
     });
   }
-  return { files: files.length, findings, allowed, errors };
+  return { files: files.length, findings, allowed, marked, errors };
 }
 
 const cell = (s) => String(s).replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
@@ -921,13 +1507,16 @@ export function runCli({ argv = [], env = process.env, out = (l) => console.log(
     out(`::warning::budget guard error: ${esc(message)}`);
     return mode === "strict" ? 1 : 0;
   }
-  const { findings, allowed, errors } = res;
+  const { findings, allowed, marked, errors } = res;
   const errLines = errors.map((e) => `::warning::budget guard error: ${esc(`${e.file}: ${e.message}`)}`);
 
   if (mode === "list") {
     for (const f of findings) out(`FINDING  ${f.file}:${f.line}  ${f.form}${f.caseTitle ? `  (case: ${f.caseTitle})` : ""}`);
     for (const a of allowed) {
       out(`ALLOWED  ${a.file}:${a.line}  ${a.form}${a.caseTitle ? `  (case: ${a.caseTitle})` : ""}  -- allow-list entry \`${a.entry.assertion}\`: ${a.entry.reason}`);
+    }
+    for (const k of marked) {
+      out(`MARKED   ${k.file}:${k.line}  ${k.form}${k.caseTitle ? `  (case: ${k.caseTitle})` : ""}  -- budget-exempt: ${k.marker.reason}`);
     }
     for (const l of errLines) out(l);
     out(`${res.files} test file(s) scanned · ${findings.length} finding(s) · ${allowed.length} allow-listed · ${errors.length} error(s)`);

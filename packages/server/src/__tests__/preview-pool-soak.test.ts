@@ -197,7 +197,9 @@ async function measureMints(range: { from: number; to: number }, label: string, 
   await h.close();
   await release();
   lat.sort((a, b) => a - b);
-  return { attempts, p95: lat[Math.ceil(0.95 * lat.length) - 1], p50: lat[Math.floor(lat.length / 2)] };
+  // Latency is trend-only (Q48): logged here, never returned to the case that asserts.
+  console.info(`[P9] ${label}: p50/p95 ms ${lat[Math.floor(lat.length / 2)].toFixed(2)}/${lat[Math.ceil(0.95 * lat.length) - 1].toFixed(2)}`);
+  return { attempts };
 }
 
 describe("T.P9 — pool scan cost past foreign-held ports", () => {
@@ -211,7 +213,6 @@ describe("T.P9 — pool scan cost past foreign-held ports", () => {
     expect(Math.max(...empty.attempts)).toBe(1);
     expect(Math.max(...crowded.attempts)).toBeLessThanOrEqual(100);
     expect(Math.min(...crowded.attempts)).toBe(100); // exactly one attempt per port: 99 refused + the free one
-    // Latency is trend-only (Q48): recorded, never compared against a threshold.
-    console.info(`[P9] ${MINTS} mints per pool; attempts empty=${empty.attempts[0]} crowded=${crowded.attempts[0]}; p50/p95 ms empty=${empty.p50.toFixed(2)}/${empty.p95.toFixed(2)} crowded=${crowded.p50.toFixed(2)}/${crowded.p95.toFixed(2)}`);
+    console.info(`[P9] ${MINTS} mints per pool; attempts empty=${empty.attempts[0]} crowded=${crowded.attempts[0]}`);
   }, 120_000);
 });
