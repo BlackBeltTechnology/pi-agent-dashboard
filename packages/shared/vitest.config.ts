@@ -1,12 +1,13 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 import path from "node:path";
-import { PARALLEL_MAX_WORKERS } from "../../vitest.workers";
+import { BUDGET_TEST_EXCLUDE, PARALLEL_MAX_WORKERS } from "../../vitest.workers";
 
 export default defineConfig({
   test: {
     include: ["src/**/__tests__/**/*.test.ts"],
     environment: "node",
     pool: "forks",
+    exclude: [...configDefaults.exclude, ...BUDGET_TEST_EXCLUDE],
     maxWorkers: PARALLEL_MAX_WORKERS,
     // Tree-scanning lint tests (`no-direct-*`) walk the whole repo and blew the
     // 5s default under fork contention (4.8s even running alone on a loaded

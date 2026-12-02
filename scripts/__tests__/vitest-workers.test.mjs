@@ -11,9 +11,11 @@
  * See change: make-test-suite-deterministic (test-plan E15-E17, P1).
  */
 
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { configDefaults } from 'vitest/config';
 import { PARALLEL_MAX_WORKERS } from '../../vitest.workers';
 
 const REPO_ROOT = join(import.meta.dirname, '..', '..');
@@ -223,5 +225,198 @@ describe('budget lane switch (E1, change: stabilize-blocking-test-lanes D1)', ()
 
   it('RUN_BUDGET_TESTS="1" (exactly) empties the exclusion', async () => {
     expect(await budgetExcludeFor('1')).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Lane plumbing: every config that collects a budget file spreads the exclusion (L-1..L-3, L-6,
+// L-8, L-14, L-28). See change: migrate-budget-assertions (design D9, O7).
+// ---------------------------------------------------------------------------------------------
+
+const BUDGET_GLOB = '**/*.budget.test.*';
+
+/** The 20 parallel package configs that gain the spread (task 2.1). */
+const PARALLEL_SPREADERS = [
+  'shared', 'extension', 'kb', 'agent-teams-plugin', 'apple-tools', 'automation-plugin', 'blackhole-plugin',
+  'chat-gateway', 'craft-web-plugin', 'dashboard-plugin-runtime', 'gmail-plugin', 'google-plugin',
+  'mcp-client-plugin', 'mcp-server-plugin', 'memory-eval', 'path-containment-guard', 'roles-plugin',
+  'subagents-plugin', 'system-one', 'untrusted-content-guard',
+];
+/** The 4 serial configs: spread from `vitest.budget-exclude.ts` only (task 2.2). */
+const SERIAL_SPREADERS = ['deck3d', 'kb-extension', 'mockup-loop', 'electron'];
+/** 20 parallel + 4 serial + client jsdom + client node = 26 (task 2.3). */
+const LANE_CONFIGS = [
+  ...PARALLEL_SPREADERS.map((p) => ({ label: p, rel: `packages/${p}/vitest.config.ts` })),
+  ...SERIAL_SPREADERS.map((p) => ({ label: p, rel: `packages/${p}/vitest.config.ts` })),
+  { label: 'client (jsdom)', rel: 'packages/client/vitest.config.ts' },
+  { label: 'client (node)', rel: 'packages/client/vitest.node.config.ts' },
+];
+
+let importSeq = 0;
+/** Resolve a config module fresh under one `RUN_BUDGET_TESTS` value (`undefined` = unset). */
+async function resolveConfig(rel, laneValue) {
+  vi.resetModules();
+  if (laneValue === undefined) vi.stubEnv('RUN_BUDGET_TESTS', undefined);
+  else vi.stubEnv('RUN_BUDGET_TESTS', laneValue);
+  const mod = await import(`${join(REPO_ROOT, rel)}?lane-${importSeq++}`);
+  return typeof mod.default === 'function' ? await mod.default({}) : mod.default;
+}
+
+describe('every collecting config spreads the budget exclusion (L-1, L-2, L-3)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it('the lane list is the 26 configs of the inventory', () => {
+    expect(LANE_CONFIGS).toHaveLength(26);
+  });
+
+  it.each(LANE_CONFIGS)('L-1: $label excludes the budget glob AND keeps every vitest default exclusion', async ({ rel }) => {
+    const exclude = (await resolveConfig(rel, undefined)).test?.exclude ?? [];
+    expect(exclude, `${rel} drops the budget glob`).toContain(BUDGET_GLOB);
+    for (const entry of configDefaults.exclude) expect(exclude, `${rel} lost default ${entry}`).toContain(entry);
+  });
+
+  it.each(LANE_CONFIGS)('L-2: $label lifts the exclusion only for RUN_BUDGET_TESTS exactly "1"', async ({ rel }) => {
+    for (const value of ['0', 'true', '', ' 1', '01']) {
+      const exclude = (await resolveConfig(rel, value)).test?.exclude ?? [];
+      expect(exclude, `${rel} with RUN_BUDGET_TESTS=${JSON.stringify(value)}`).toContain(BUDGET_GLOB);
+    }
+    const lifted = (await resolveConfig(rel, '1')).test?.exclude ?? [];
+    expect(lifted, `${rel} ignores RUN_BUDGET_TESTS=1 (literal glob?)`).not.toContain(BUDGET_GLOB);
+    for (const entry of configDefaults.exclude) expect(lifted, `${rel} lost default ${entry} under "1"`).toContain(entry);
+  });
+
+  it('L-3: every package that holds a tracked budget file has its collecting config(s) excluding the glob', async () => {
+    const tracked = execFileSync('git', ['ls-files', '*.budget.test.*'], { cwd: REPO_ROOT, encoding: 'utf8' })
+      .split('\n')
+      .filter((f) => f && !f.endsWith('.AGENTS.md') && !f.includes('__snapshots__') && existsSync(join(REPO_ROOT, f)));
+    const configsFor = (file) => {
+      const pkg = /^packages\/([^/]+)\//.exec(file)?.[1];
+      if (pkg === 'client') return ['packages/client/vitest.config.ts', 'packages/client/vitest.node.config.ts'];
+      if (pkg === 'server') return ['packages/server/vitest.config.ts', 'packages/server/vitest.real-process.config.ts'];
+      if (pkg) return [`packages/${pkg}/vitest.config.ts`];
+      if (file.startsWith('scripts/')) return ['scripts/vitest.config.ts'];
+      return [];
+    };
+    expect(tracked.length).toBeGreaterThan(0);
+    const missing = [];
+    for (const file of tracked) {
+      const rels = configsFor(file);
+      if (rels.length === 0) missing.push(`${file}: no known collecting config`);
+      for (const rel of rels) {
+        const exclude = (await resolveConfig(rel, undefined)).test?.exclude ?? [];
+        if (!exclude.includes(BUDGET_GLOB)) missing.push(`${file}: ${rel} does not exclude ${BUDGET_GLOB}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+});
+
+describe('serial configs keep the E16 shape with the spread (L-6)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  /** E16 predicate (whole-text) and the P1 census expectation, applied to a config text. */
+  const passesE16 = (text) => /maxWorkers:\s*1\b/.test(text) && !/vitest\.workers/.test(text);
+  const censusExpects = (text) => (/vitest\.workers/.test(text) ? PARALLEL_MAX_WORKERS : 1);
+  const BODY = 'export default defineConfig({ test: { exclude: [...configDefaults.exclude, ...BUDGET_TEST_EXCLUDE], maxWorkers: 1 } });\n';
+  const variant = (importFrom, comment = '') => `import { configDefaults, defineConfig } from "vitest/config";\nimport { BUDGET_TEST_EXCLUDE } from "${importFrom}";\n${comment}${BODY}`;
+
+  it('(a) the root budget-exclude import passes E16; (b) the workers import and (c) a comment naming it fail', () => {
+    expect(passesE16(variant('../../vitest.budget-exclude'))).toBe(true);
+    expect(passesE16(variant('../../vitest.workers'))).toBe(false);
+    expect(passesE16(variant('../../vitest.budget-exclude', '// not vitest.workers, only the budget list\n'))).toBe(false);
+    // The census would expect the shared target from (b), which a serial config can never resolve.
+    expect(censusExpects(variant('../../vitest.budget-exclude'))).toBe(1);
+    expect(censusExpects(variant('../../vitest.workers'))).toBe(PARALLEL_MAX_WORKERS);
+  });
+
+  it.each(SERIAL_SPREADERS)('%s passes E16, imports the root module and still resolves maxWorkers 1 after the spread', async (pkg) => {
+    const text = readConfig(pkg);
+    expect(passesE16(text)).toBe(true);
+    expect(text).toMatch(/from\s+['"]\.\.\/\.\.\/vitest\.budget-exclude['"]/);
+    const config = await resolveConfig(`packages/${pkg}/vitest.config.ts`, undefined);
+    expect(config.test.maxWorkers).toBe(1);
+    expect(config.test.exclude).toContain(BUDGET_GLOB);
+  });
+});
+
+describe('electron-budget root project (L-8)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  const BUDGET_CFG = 'packages/electron/vitest.budget.config.ts';
+  const CONTRACT_CFG = 'packages/electron/vitest.build-contract.config.ts';
+
+  it('has the pinned shape, matches the build-contract group and spreads the lane exclusion', async () => {
+    const budget = (await resolveConfig(BUDGET_CFG, undefined)).test;
+    const contract = (await resolveConfig(CONTRACT_CFG, undefined)).test;
+    expect(budget.name).toBe('electron-budget');
+    expect(budget.include).toEqual(['src/**/*.budget.test.ts']);
+    expect(budget.environment).toBe('node');
+    expect(budget.pool).toBe('forks');
+    expect(budget.maxWorkers).toBe(PARALLEL_MAX_WORKERS);
+    expect(budget.maxWorkers).toBe(contract.maxWorkers);
+    expect(budget.globalSetup).toEqual(contract.globalSetup);
+    expect(budget.exclude).toContain(BUDGET_GLOB);
+    for (const entry of configDefaults.exclude) expect(budget.exclude).toContain(entry);
+    expect('retry' in budget).toBe(false);
+    const lifted = (await resolveConfig(BUDGET_CFG, '1')).test;
+    expect(lifted.exclude).not.toContain(BUDGET_GLOB);
+  });
+});
+
+describe('client jsdom vs node config under the lane (L-14)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it('lane unset: jsdom excludes node list + budget glob + defaults; node keeps its include and excludes defaults + budget glob', async () => {
+    const { NODE_ENV_TESTS } = await import('../../packages/client/vitest.node-tests.ts');
+    const jsdom = (await resolveConfig('packages/client/vitest.config.ts', undefined)).test;
+    const node = (await resolveConfig('packages/client/vitest.node.config.ts', undefined)).test;
+    expect(jsdom.exclude).toEqual([...configDefaults.exclude, ...NODE_ENV_TESTS, BUDGET_GLOB]);
+    expect(node.include).toEqual([...NODE_ENV_TESTS]);
+    expect(node.exclude).toEqual([...configDefaults.exclude, BUDGET_GLOB]);
+  });
+
+  it('lane "1": neither client project excludes the budget glob, so node-listed budget entries are collected', async () => {
+    const jsdom = (await resolveConfig('packages/client/vitest.config.ts', '1')).test;
+    const node = (await resolveConfig('packages/client/vitest.node.config.ts', '1')).test;
+    expect(jsdom.exclude).not.toContain(BUDGET_GLOB);
+    expect(node.exclude).toEqual([...configDefaults.exclude]);
+  });
+
+  it('the E11 string pins stay verbatim', () => {
+    expect(readConfig('client')).toContain('...NODE_ENV_TESTS');
+    expect(readFileSync(join(REPO_ROOT, 'packages/client/vitest.node.config.ts'), 'utf8')).toContain('include: [...NODE_ENV_TESTS]');
+  });
+});
+
+describe('package timeouts are untouched by the spread edits (L-28)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it.each([
+    ['packages/server/vitest.config.ts', 30_000],
+    ['packages/client/vitest.config.ts', 15_000],
+    ['packages/shared/vitest.config.ts', 30_000],
+    ['packages/extension/vitest.config.ts', 30_000],
+    ['scripts/vitest.config.ts', 30_000],
+  ])('%s testTimeout is %i', async (rel, expected) => {
+    expect((await resolveConfig(rel, undefined)).test.testTimeout).toBe(expected);
+  });
+
+  it('the client testing-library asyncUtilTimeout stays 10000', () => {
+    expect(readFileSync(join(REPO_ROOT, 'packages/client/src/test-support/virtualizer-jsdom.ts'), 'utf8')).toMatch(/configure\(\{\s*asyncUtilTimeout:\s*10_000\s*\}\)/);
   });
 });

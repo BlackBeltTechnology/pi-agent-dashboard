@@ -1,13 +1,13 @@
 import { configDefaults, defineConfig } from "vitest/config";
 import path from "node:path";
-import { PARALLEL_MAX_WORKERS } from "../../vitest.workers";
+import { BUDGET_TEST_EXCLUDE, PARALLEL_MAX_WORKERS } from "../../vitest.workers";
 import { NODE_ENV_TESTS } from "./vitest.node-tests";
 
 export default defineConfig({
   test: {
     include: ["src/**/__tests__/**/*.test.{ts,tsx}"],
     // Pure tests run under node in the sibling project (vitest.node.config.ts); never in both.
-    exclude: [...configDefaults.exclude, ...NODE_ENV_TESTS],
+    exclude: [...configDefaults.exclude, ...NODE_ENV_TESTS, ...BUDGET_TEST_EXCLUDE],
     environment: "jsdom",
     pool: "forks",
     maxWorkers: PARALLEL_MAX_WORKERS,

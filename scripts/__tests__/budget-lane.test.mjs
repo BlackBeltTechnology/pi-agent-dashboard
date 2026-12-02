@@ -329,3 +329,149 @@ describe("drift comparator (part 3)", () => {
     expect(driftFindings(["a.test.ts", "b.test.ts"], ["b.test.ts", "a.test.ts"])).toEqual([]);
   });
 });
+
+// ---------------------------------------------------------------------------------------------
+// Lane plumbing (change: migrate-budget-assertions, design D9 / O7; test-plan L-4, L-9..L-13, L-20, L-29)
+// ---------------------------------------------------------------------------------------------
+
+/** A project whose `include` is a hand-listed array (the client node-config shape). */
+const withListInclude = (list, { spread }) => `import { configDefaults, defineConfig } from "vitest/config";
+import { BUDGET_TEST_EXCLUDE } from "../../vitest.workers";
+export default defineConfig({ test: { include: ${JSON.stringify(list)}${spread ? ", exclude: [...configDefaults.exclude, ...BUDGET_TEST_EXCLUDE]" : ""} } });
+`;
+
+/** `vitest list --filesOnly` the way the check runs it, but in an arbitrary cwd; lines keep their `[project]` prefix. */
+function listIn(cwd, env, args = []) {
+  const r = spawnSync(process.execPath, [VITEST_BIN, "list", "--filesOnly", ...args], { cwd, env, encoding: "utf8", timeout: 170_000, maxBuffer: 64 * 1024 * 1024 });
+  const lines = r.stdout
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l && !/^(?:stderr|stdout)\b/i.test(l));
+  return { status: r.status, lines, files: lines.map((l) => l.replace(/^\[[^\]]*\]\s+/, "")), err: r.stderr ?? "" };
+}
+
+describe("lane plumbing: fixtures (L-4, L-9)", () => {
+  const LISTED = "packages/client/src/__tests__/a.budget.test.ts";
+
+  it("L-4: a hand-listed include naming a budget file without an exclude fails part 1; the spread fixes it", () => {
+    const bad = makeFixture({
+      "packages/client/vitest.config.ts": withListInclude(["src/__tests__/a.budget.test.ts"], { spread: false }),
+      [LISTED]: TEST_SRC,
+    });
+    const failing = check(bad);
+    expect(failing.status).toBe(1);
+    expect(failing.out).toContain(LISTED);
+    expect(failing.out).toMatch(/collected by `vitest list --filesOnly`/);
+
+    const good = makeFixture({
+      "packages/client/vitest.config.ts": withListInclude(["src/__tests__/a.budget.test.ts"], { spread: true }),
+      [LISTED]: TEST_SRC,
+    });
+    const passing = check(good);
+    expect(passing.status, passing.out).toBe(0);
+  }, 180_000);
+
+  it("L-9: a project that includes only budget files and spreads the exclusion lists no file, exits 0, and passes the lane check", () => {
+    const only = makeFixture({
+      "packages/electron/vitest.config.ts": withListInclude(["src/**/*.budget.test.ts"], { spread: true }),
+      "packages/electron/src/__tests__/zz.budget.test.ts": TEST_SRC,
+    });
+    const listed = listIn(only, cleanEnv());
+    expect(listed.status, listed.err).toBe(0);
+    expect(listed.files).toEqual([]);
+    const lane = check(only);
+    expect(lane.status, lane.out).toBe(0);
+
+    const mixed = makeFixture({
+      "packages/electron/vitest.config.ts": withListInclude(["src/**/*.budget.test.ts"], { spread: true }),
+      "packages/electron/src/__tests__/zz.budget.test.ts": TEST_SRC,
+      "packages/client/vitest.config.ts": withSpread(["src/**/__tests__/**/*.test.ts"]),
+      "packages/client/src/__tests__/a.test.ts": TEST_SRC,
+    });
+    const mixedListed = listIn(mixed, cleanEnv());
+    expect(mixedListed.status, mixedListed.err).toBe(0);
+    expect(mixedListed.files).toEqual(["packages/client/src/__tests__/a.test.ts"]);
+    const mixedLane = check(mixed);
+    expect(mixedLane.status, mixedLane.out).toBe(0);
+  }, 180_000);
+});
+
+describe("lane plumbing: electron-budget on the real tree (L-10, L-11, L-13)", () => {
+  const TEE = "packages/electron/src/lib/browser-host/__tests__/tee.budget.test.ts";
+  const electronBudgetFiles = () => trackedBudgetFiles().filter((f) => f.startsWith("packages/electron/"));
+
+  it("L-10: with the lane off no electron budget file is listed; with the lane on each one is attributed to `electron-budget`", () => {
+    const off = listIn(repoRoot, cleanEnv());
+    expect(off.status, off.err).toBe(0);
+    expect(off.files.filter((f) => /\.budget\.test\./.test(f))).toEqual([]);
+
+    const on = listIn(repoRoot, cleanEnv({ [LANE_VAR]: "1" }), [".budget.test."]);
+    expect(on.status, on.err).toBe(0);
+    const electronLines = on.lines.filter((l) => l.replace(/^\[[^\]]*\]\s+/, "").startsWith("packages/electron/"));
+    expect(electronLines.map((l) => l.replace(/^\[[^\]]*\]\s+/, "")).sort()).toEqual(electronBudgetFiles());
+    for (const line of electronLines) expect(line, "attributed to the electron-budget project").toMatch(/^\[electron-budget\]/);
+    if (fs.existsSync(path.join(repoRoot, TEE))) expect(electronLines.some((l) => l.endsWith(TEE))).toBe(true);
+  }, 240_000);
+
+  it("L-10 (R6): the electron-budget project, selected on its own with the lane on, lists exactly its files and exits 0 even when empty", () => {
+    const only = listIn(repoRoot, cleanEnv({ [LANE_VAR]: "1" }), ["--project", "electron-budget"]);
+    expect(only.status, only.err).toBe(0);
+    expect(only.files.sort()).toEqual(electronBudgetFiles());
+  }, 120_000);
+
+  it("L-11: `cd packages/electron && vitest list` with the lane off lists tests but no budget file", () => {
+    const { status, files, err } = listIn(path.join(repoRoot, "packages", "electron"), cleanEnv());
+    expect(status, err).toBe(0);
+    expect(files.length).toBeGreaterThan(10);
+    expect(files.filter((f) => /\.budget\.test\./.test(f))).toEqual([]);
+    const config = fs.readFileSync(path.join(repoRoot, "packages/electron/vitest.config.ts"), "utf8");
+    expect(config).toContain("...BUDGET_TEST_EXCLUDE");
+  }, 120_000);
+
+  it("L-13: both hand-listed electron projects are named in the root config and the collection-completeness reason, budget right after build-contract", () => {
+    const root = fs.readFileSync(path.join(repoRoot, "vitest.config.ts"), "utf8");
+    const contract = root.indexOf('"packages/electron/vitest.build-contract.config.ts",');
+    expect(contract).toBeGreaterThan(-1);
+    const after = root.slice(contract).split("\n").slice(1).find((l) => l.trim() && !l.trim().startsWith("//"));
+    expect(after?.trim()).toBe('"packages/electron/vitest.budget.config.ts",');
+
+    const completeness = fs.readFileSync(path.join(repoRoot, "packages/shared/src/__tests__/test-collection-completeness.test.ts"), "utf8");
+    const reason = /^\s*electron:\s*\n?\s*(["'`])(.*?)\1/ms.exec(completeness)?.[2] ?? "";
+    expect(reason).toContain("vitest.build-contract.config.ts");
+    expect(reason).toContain("vitest.budget.config.ts");
+  });
+});
+
+describe("lane plumbing: variable assignment and script contract (L-20, L-29)", () => {
+  const ASSIGN = new RegExp(`${LANE_VAR}["']?\\s*(?:=(?!=)|:)`);
+  const readLines = (rel) =>
+    fs
+      .readFileSync(path.join(repoRoot, rel), "utf8")
+      .split("\n")
+      .filter((l) => !/^\s*(#|\/\/|\*|\/\*)/.test(l) && ASSIGN.test(l));
+
+  it("L-20: the root exclude module, the electron budget config and the test helpers only READ the variable", () => {
+    const helperDir = path.join(repoRoot, "scripts", "__tests__", "helpers");
+    const helpers = fs.existsSync(helperDir) ? fs.readdirSync(helperDir).map((f) => `scripts/__tests__/helpers/${f}`) : [];
+    for (const rel of ["vitest.budget-exclude.ts", "packages/electron/vitest.budget.config.ts", ...helpers]) {
+      expect(fs.existsSync(path.join(repoRoot, rel)), `${rel} exists`).toBe(true);
+      // helpers may DELETE it from a child env (`env.X = undefined`-style is allowed only here); the two lane modules may not assign at all
+      if (!rel.startsWith("scripts/__tests__/helpers/")) expect(readLines(rel), rel).toEqual([]);
+    }
+    expect(fs.readFileSync(path.join(repoRoot, "vitest.budget-exclude.ts"), "utf8")).toMatch(new RegExp(`process\\.env\\.${LANE_VAR} === "1"`));
+  });
+
+  it("L-20 falsifier: the E4 pattern flags an assignment form and leaves the read form alone", () => {
+    expect(ASSIGN.test(`env.${LANE_VAR} = "1"`)).toBe(true);
+    expect(ASSIGN.test(`{ ${LANE_VAR}: undefined }`)).toBe(true);
+    expect(ASSIGN.test(`process.env.${LANE_VAR} === "1"`)).toBe(false);
+  });
+
+  it("L-29: test:budget runs one file at a time, tolerates an empty selection and filters on `.budget.test.`", () => {
+    const cmd = JSON.parse(fs.readFileSync(path.join(repoRoot, "package.json"), "utf8")).scripts["test:budget"];
+    expect(cmd.startsWith(`${LANE_VAR}=1 `)).toBe(true);
+    expect(cmd).toContain("--no-file-parallelism");
+    expect(cmd).toContain("--passWithNoTests");
+    expect(cmd).toMatch(/\s\.budget\.test\.\s*$/);
+  });
+});
