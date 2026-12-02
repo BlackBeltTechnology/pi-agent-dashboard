@@ -1,0 +1,12 @@
+name: TMP runtime-asset release-mode rehearsal (throwaway, never merged)
+on:
+  push:
+    branches: [tmp/runtime-asset-release-mode]
+permissions:
+  contents: read
+jobs:
+  runtime-asset:
+    uses: ./.github/workflows/_runtime-asset.yml
+    with:
+      ref: ${{ github.sha }}
+      version: 0.11.0
