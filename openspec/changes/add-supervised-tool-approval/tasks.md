@@ -162,12 +162,25 @@ UI reference: `mockups/index.html` + `mockups/ui-plan.md` (states a-*, b-*, c-*)
       rejected by the field); no Cancel, no preselection or autofocus;
       collapsed resolved rows per outcome (mockup b-*).
 - [ ] 5.3 Server: derive `awaitingToolApproval` from pending `supervised-tool-approval` prompts
-      beside `awaitingFileAccess` (`packages/server/src/event-wiring.ts:377-390`) (design D16).
-- [ ] 5.4 Shared predicate `awaitingOperatorApproval` in `packages/shared/src/`; every
-      `awaitingFileAccess` consumer switches to it: `SessionCard.tsx` ("Needs you"),
-      `lib/session/session-lanes.ts`, `session-status-visuals.ts`,
-      `server/src/pairing/browser-gateway.ts`; plus a toast for the new kind
-      (`useFileAccessToasts.ts` pattern) (design D16).
+      and `awaitingKind` (`permission ▸ auth ▸ question`, else null) in the same pass as
+      `awaitingFileAccess` (`packages/server/src/event-wiring.ts:429-442`); broadcast only on
+      change; reset all three on disconnect (design D16).
+- [ ] 5.3a Shared `effectiveBlockedKind(prompt)` in `packages/shared/src/`: trusted kind →
+      `permission`; valid `metadata.blockedKind` → it; `confirm` → `permission`; else
+      `question` (design D16).
+- [ ] 5.3b Bridge: `buildPromptMeta` (`extension/src/prompt-meta.ts`) copies
+      `opts.blockedKind` into `metadata.blockedKind` only when it is `permission`, `question`
+      or `auth`; never copies `kind`. The TUI adapter (`extension/src/tui-prompt-adapter.ts`)
+      passes `{ signal, blockedKind: effectiveBlockedKind(prompt) }` to the original
+      select/input/confirm (design D3, D16).
+- [ ] 5.4 Shared predicates in `packages/shared/src/`: `awaitingOperatorApproval` (trusted)
+      and `needsOperator` (trusted ∨ `awaitingKind ∈ {permission, auth}`). `SessionCard.tsx`
+      ("Needs you"), `lib/session/session-lanes.ts`, `session-status-visuals.ts` and
+      `server/src/pairing/browser-gateway.ts` switch to `needsOperator`; the toast for the new
+      kind (`useFileAccessToasts.ts` pattern) keys on the trusted kind only (design D16).
+- [ ] 5.4b `SessionCard` shows "Sign-in needed" linking to the fixed route
+      `/settings/providers` when `awaitingKind === "auth"`; the target never comes from
+      metadata (design D16). Add the chip frame to `mockups/` + `ui-plan.md` first.
 - [ ] 5.4a Client hides the mode chip only when the session's `toolGateOwner` is
       `"chat-gateway"` (design D12).
 - [ ] 5.5 Settings → Security "Tool approval (Supervised mode)" section next to
@@ -405,6 +418,19 @@ UI reference: `mockups/index.html` + `mockups/ui-plan.md` (states a-*, b-*, c-*)
       (fileAccess,toolApproval): (F,F) (T,F) (F,T) (T,T) · `awaitingOperatorApproval`;
       `SessionCard`, `session-lanes`, `session-status-visuals`, `browser-gateway` · predicate
       F/T/T/T; card "Needs you" + needs-you lane + urgency on rows 2–4 only (test-plan #E36)
+- [ ] 8.36a Attention predicate with claimed kinds — see
+      `packages/client/src/lib/__tests__/session-lanes.test.ts`. Triple: sessions
+      (trusted, awaitingKind): (F,permission) (F,auth) (F,question) (F,null) (T,question) ·
+      `needsOperator`, `awaitingOperatorApproval` · needsOperator T/T/F/F/T;
+      awaitingOperatorApproval F/F/F/F/T; no toast and no approval card for rows 1–3
+      (test-plan #E36a)
+- [ ] 8.36b `effectiveBlockedKind` precedence + bridge pass-through — see
+      `packages/extension/src/__tests__/prompt-meta.test.ts`,
+      `packages/extension/src/__tests__/tui-prompt-adapter.test.ts`. Triple: `blockedKind`
+      ∈ {permission, auth, question, "bogus", absent} × type {select, confirm} × trusted kind
+      {none, supervised-tool-approval} · `buildPromptMeta` + TUI adapter · meta keeps only the
+      3 valid values; `kind` never copied from opts; original ui.* receives the effective
+      kind; trusted always `permission` even when claim is `question` (test-plan #E36b)
 - [ ] 8.37 Server derives `awaitingToolApproval` — see
       `packages/server/src/__tests__/path-gate-attention.integration.test.ts`. Triple: session
       with no prompts · `prompt_request(kind supervised)` → `prompt_response` / `prompt_cancel` /

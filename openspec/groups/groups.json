@@ -93,6 +93,12 @@
       "name": "Separate functions to plugins",
       "color": "#ef4444",
       "order": 15
+    },
+    {
+      "id": "discord-gateway",
+      "name": "Discord Gateway",
+      "color": "#5865f2",
+      "order": 16
     }
   ],
   "assignments": {
@@ -474,7 +480,11 @@
     "fix-discovery-resurrects-archived": "queue",
     "card-sections-global-pointer": "queue",
     "fix-automation-run-store-eventloop-block": "queue",
-    "add-self-improvement-memory": "queue"
+    "add-self-improvement-memory": "queue",
+    "chat-gateway-multi-guild": "discord-gateway",
+    "chat-gateway-query-mode": "discord-gateway",
+    "chat-gateway-agent-tools": "discord-gateway",
+    "chat-gateway-discord-moderation": "discord-gateway"
   },
   "changeOrder": {
     "__ungrouped__": [
@@ -514,6 +524,12 @@
       "add-agent-teams-templates-hooks",
       "add-agent-teams-openspec",
       "add-agent-teams-in-process"
+    ],
+    "discord-gateway": [
+      "chat-gateway-multi-guild",
+      "chat-gateway-query-mode",
+      "chat-gateway-agent-tools",
+      "chat-gateway-discord-moderation"
     ]
   }
 }

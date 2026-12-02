@@ -85,9 +85,13 @@ an in-dashboard Allow once / Deny prompt.
   (command / path + collapsed diff, countdown, Deny with a reason); every other surface
   shows the plain options (design `D3`). The gate's deadline stays inside the bus-wide
   prompt timeout, so its timer is the one effective clock (design `D10`).
-- **Attention** — `awaitingToolApproval` flag beside `awaitingFileAccess`; every consumer
-  reads one shared predicate, so the "Needs you" label, lane, urgency and toast all cover
-  both (design `D16`).
+- **Attention** — `awaitingToolApproval` flag beside `awaitingFileAccess`, plus
+  `awaitingKind` derived from pi's dialog `blockedKind` (`permission | question | auth`,
+  pi 1.6.1+). The bridge forwards `blockedKind` (to the dashboard as an untrusted claim, and
+  back to pi's TUI so terminals report approvals as `permission`). Trusted
+  `awaitingOperatorApproval` drives toasts; `needsOperator` (trusted, or a claimed
+  `permission`/`auth`) drives the "Needs you" label, lane and urgency. `auth` links to
+  `/settings/providers`. A claim never gets the grant card (design `D16`).
 - **Config + Settings** — `supervisedMode.{default, timeoutSeconds (120, min 10), tools}`
   in `~/.pi/dashboard`, mirroring `agentPathGate`; a Security-tab section next to "Agent
   file access" (design `D10`).
@@ -132,8 +136,10 @@ an in-dashboard Allow once / Deny prompt.
   prompt enrichment + `toolCallId` hand-off (D14, additive to `agent-path-confinement`; no
   requirement changes); a bus-timeout read accessor on PromptBus (D10); a gateway skip for supervised prompts in
   `packages/chat-gateway` (D17); metadata pass-through at the two client prompt sites (D3); a mode chip, an approval card branch on
-  `SelectRenderer`, a Security-tab section in `packages/client`; `awaitingToolApproval`
-  derivation in `packages/server`; `supervisedMode` in `packages/shared` config.
+  `SelectRenderer`, a Security-tab section in `packages/client`; `awaitingToolApproval` +
+  `awaitingKind` derivation in `packages/server`; `effectiveBlockedKind` + the two attention
+  predicates in `packages/shared`; `blockedKind` pass-through in the bridge prompt patch
+  and TUI adapter; `supervisedMode` in `packages/shared` config.
 - **Refactor of shipped security code.** The chat-gateway guard
   (`packages/chat-gateway/src/guard/{index,policy}.ts`, `./guard` export, governed by
   `openspec/specs/chat-gateway/spec.md` "Hard in-session tool policy for spawned
@@ -161,7 +167,8 @@ an in-dashboard Allow once / Deny prompt.
 
 - `security-hardening` — the feature is a safety control gating code execution; the
   risky-tool set, fail-closed deny paths, unclassified-tool handling, and "approval ≠
-  sandbox" wording are the threat-model surface.
+  sandbox" wording are the threat-model surface. Also the extension-claimed `blockedKind`:
+  an untrusted claim must never reach the trusted grant/approval UI (D16).
 - `observability-instrumentation` — every decision (tool, summary, outcome, surface) is
   logged durably so "why did the agent stop" is diagnosable.
 - `doubt-driven-review` — extracting a shipped, spec-governed fail-closed control and

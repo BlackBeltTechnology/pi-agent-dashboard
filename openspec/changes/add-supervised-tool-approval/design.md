@@ -138,7 +138,10 @@ owns the prompt id it must `cancel()` (D10).
   selected by a `SelectRenderer` branch on `metadata.kind === "supervised-tool-approval"`
   (the registry is keyed by method, `registry.ts:11-28`; no new method). It adds the
   countdown from `deadline`, the collapsed diff, and **Deny with a reason** (mockup b-*).
-  Surfaces that do not know the kind (TUI) render the plain options.
+  Surfaces that do not know the kind (TUI) render the plain options. The TUI adapter passes
+  `blockedKind: effectiveBlockedKind(prompt)` (D16) to the original `ctx.ui.*`, so a pi
+  ≥ 1.6.1 terminal with program status (OSC 7501) reports the approval as `permission`,
+  not pi's `select` default `question`. Older pi ignores the extra option.
 - **Deny with a reason** uses the inline "Other" free-text answer: the request sets
   `allowOther: true` (`shared/src/prompt-answer.ts:73-75`, change
   `add-ask-user-inline-other`). An answer equal to `Allow once` → allow; every other answer
@@ -485,18 +488,58 @@ prompt (D14 third bullet). The path gate's "YOLO question SHALL NOT wait behind 
 prompt of the same session" (`agent-path-confinement/spec.md:331`) is unaffected because the
 path gate runs before the supervised gate and the supervised prompt opens only after it.
 
-### D16 — Attention routing: `awaitingToolApproval`
+### D16 — Attention routing: trusted approvals + pi `blockedKind` (decided 2026-11-30)
 The server derives `awaitingFileAccess` from pending prompts of the two path-gate kinds
-(`packages/server/src/event-wiring.ts:377-390`). Add a sibling flag
-`awaitingToolApproval` derived from pending `supervised-tool-approval` prompts. Every
-consumer of `awaitingFileAccess` reads a shared predicate
-`awaitingOperatorApproval(session) = awaitingFileAccess || awaitingToolApproval` in
-`packages/shared/src/` instead of the single flag: `SessionCard.tsx:127-131` ("Needs you"),
-`client/src/lib/session/session-lanes.ts` (needs-you lane), `session-status-visuals.ts`
-(urgency), `server/src/pairing/browser-gateway.ts`, and the toast hook
-(`client/src/hooks/useFileAccessToasts.ts:39`, mirrored for the new kind). No modal
-(`session-attention-routing/spec.md:93-99` precedent). No separate "Supervised" badge in the
-session list in v1 (mockup ui-plan Q1).
+(`packages/server/src/event-wiring.ts:429-442`, `FILE_ACCESS_KINDS`). Add a sibling flag
+`awaitingToolApproval` derived from pending `supervised-tool-approval` prompts, and a third
+field `awaitingKind` derived from pi's dialog vocabulary. All three come from ONE pass over
+the pending-prompt registry (`browserGateway.hasPendingPromptKind` precedent), broadcast only
+on change.
+
+**pi `blockedKind` (pi 1.6.1+).** `ctx.ui.select/confirm/input` accept
+`{ blockedKind: "permission" | "question" | "auth" }`; pi's defaults are `confirm` →
+`permission`, `select`/`input` → `question` (pi `docs/extensions.md#program-status-kind`).
+pi RPC mode does not transport it, so the bridge's `ctx.ui` patch is the only place it
+exists. Today it is lost twice: `buildPromptMeta` (`extension/src/prompt-meta.ts`) drops it,
+and the TUI adapter calls the originals with `{ signal }` only.
+
+**Two trust layers.**
+
+| Layer | Source | Grants |
+|---|---|---|
+| Trusted kinds | `metadata.kind` ∈ `agent-path-gate`, `agent-path-gate-confirm`, `supervised-tool-approval` — set only by in-bridge gates via `bus.requestWithId`; `buildPromptMeta` never copies `kind`, so extensions cannot spoof it | grant card / approval card, grant binding, file-access + approval toasts, question-stack read-only rules |
+| Claimed kind | `metadata.blockedKind` copied by `buildPromptMeta` from `opts.blockedKind`; any value outside the 3-value enum is dropped | attention only: "Needs you" rollup/lane/urgency for `permission` and `auth`; never a grant card, toast, or styling borrowed from the trusted cards |
+
+**`effectiveBlockedKind(prompt)`** in `packages/shared/src/` (pure, one definition shared by
+the bridge TUI adapter and the server):
+1. trusted kind → `permission` (a claim cannot downgrade it);
+2. valid `metadata.blockedKind` → that value;
+3. `type === "confirm"` → `permission`;
+4. otherwise → `question`.
+
+**`awaitingKind`** = the highest-precedence `effectiveBlockedKind` over the session's pending
+prompts, `permission` ▸ `auth` ▸ `question`, else `null`.
+
+**Predicates** in `packages/shared/src/`:
+- `awaitingOperatorApproval(s) = awaitingFileAccess || awaitingToolApproval` — trusted only;
+  drives toasts and anything bound to a grant.
+- `needsOperator(s) = awaitingOperatorApproval(s) || awaitingKind ∈ {permission, auth}` —
+  drives the "Needs you" label (`SessionCard.tsx`), the needs-you lane
+  (`session-lanes.ts`), urgency (`session-status-visuals.ts`) and
+  `server/src/pairing/browser-gateway.ts`. An extension prompt claiming `permission` counts
+  the same as a trusted gate here (decided 2026-11-30), but never gets the grant card.
+  `question` keeps today's behaviour (only chat-routed `ask_user` counts, per
+  `session-attention-routing`).
+
+**`auth`.** When `awaitingKind === "auth"` the card label reads "Sign-in needed" and links
+to the fixed internal route `/settings/providers` (provider-login). The link target is never
+taken from prompt metadata.
+
+Toast hook: `useFileAccessToasts.ts:39` mirrored for `supervised-tool-approval` only; claimed
+kinds raise no toast in v1. No modal (`session-attention-routing/spec.md:93-99` precedent).
+No separate "Supervised" badge in the session list in v1 (mockup ui-plan Q1). No pi floor
+bump is needed: pi < 1.6.1 ignores `blockedKind`, and the server derivation works from the
+prompt type alone.
 
 ### D17 — The chat gateway does not render supervised approvals
 The gateway renders every `prompt_request` for a bound channel

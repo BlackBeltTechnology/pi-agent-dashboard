@@ -6,7 +6,7 @@ During subscribe replay the server SHALL apply a pure compaction pass before bat
 It SHALL preserve the existing finalized-message supersession policy, including thinking and pre-tool text-flush exemptions, and additionally collapse adjacent eligible text snapshots as specified below.
 All other event types SHALL pass through untouched.
 
-Compaction is replay-only: the in-memory event store SHALL retain the full event stream, so live broadcast, on-demand tool-output fetch, and status extraction are unaffected.
+Compaction is replay-only: the in-memory store SHALL keep the full stream, leaving live broadcast, tool-output fetch and status extraction unaffected.
 
 #### Scenario: Finalized message loses its intermediate updates
 - **WHEN** the replay window contains `message_start`, 500 eligible text `message_update` events for assistant message M, and `message_end` for M, without an intervening tool start
