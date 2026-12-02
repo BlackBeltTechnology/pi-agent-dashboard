@@ -39,5 +39,8 @@ describe.runIf(CI_SCENARIOS)("root package tarball contents", () => {
     expect(set.has("tsconfig.base.json")).toBe(true);
     // Non-vacuity: the production sources the exclusions sit next to still ship.
     expect([...set].some((p) => p.startsWith("packages/server/src/"))).toBe(true);
+    // office-preview.ts imports the vendored SheetJS by relative path; the root tarball must carry it.
+    // See change: fix-npm12-remote-tarball-install.
+    expect(set.has("packages/server/vendor/xlsx/xlsx.mjs")).toBe(true);
   }, 180_000);
 });

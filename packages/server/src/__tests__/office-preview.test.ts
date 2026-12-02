@@ -10,7 +10,7 @@ import { OFFICE_SIZE_CAPS } from "@blackbelt-technology/pi-dashboard-shared/file
 import Fastify, { type FastifyInstance } from "fastify";
 import iconv from "iconv-lite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as XLSX from "xlsx";
+import * as XLSX from "../../vendor/xlsx/xlsx.mjs";
 import { ContainmentBindingRefused } from "../lib/dashboard-state-guard.js";
 import {
   applyImageCap,

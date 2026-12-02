@@ -1,3 +1,3 @@
 # check-advisory-triage.mjs — index
 
-Cross-checks `pnpm audit --json` snapshot vs `advisory-triage.md` (every GHSA one row, class in reachable|build-only|accepted, reason, link, `reachable` names owner change; stale rows warn) + `--xlsx` CDN-pin lockfile integrity. Exports `checkTriage`, `checkXlsxPin`, `runCli`. `npm run check:advisory-triage`. See change: harden-cors-and-csp-reporting.
+Cross-checks `pnpm audit --json` snapshot vs `advisory-triage.md` (every GHSA one row, class in reachable|build-only|accepted, reason, link, `reachable` names owner change; stale rows warn) + `--xlsx` vendored-SheetJS integrity (sha512 of each file in `packages/server/vendor/xlsx/PROVENANCE.json` must match disk; required files listed; server declares no `xlsx` dep). Exports `checkTriage`, `checkVendoredXlsx`, `runCli` (`io.readBytes` reads vendored binaries). `npm run check:advisory-triage`. See change: harden-cors-and-csp-reporting. See change: fix-npm12-remote-tarball-install.

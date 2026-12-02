@@ -93,6 +93,43 @@ jobs:
       - name: Run standalone install smoke
         run: bash scripts/test-standalone-npm-install.sh --port 18000
 
+  # npm 12 defaults `allow-remote=none` / `allow-git=none`, so any published
+  # manifest carrying a URL-tarball or git dependency fails `npm i -g` with
+  # EALLOWREMOTE. The Node-bundled npm of the legs above can be older, so this
+  # job pins npm 12 and installs the packed tarballs with the DEFAULTS — it must
+  # never pass --allow-remote/--allow-git (pinned by smoke-node-matrix.test.ts).
+  # The static half is `verify-release-deps.mjs` (checkRemoteSpecs).
+  # See change: fix-npm12-remote-tarball-install.
+  standalone-install-smoke-npm12:
+    name: standalone-install-smoke (npm 12 defaults)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          # No dependency cache: keeps this job off the cache-poisoning surface.
+          node-version: 26
+      - name: Install npm 12 and assert its remote-dependency defaults
+        run: |
+          npm i -g npm@12
+          npm --version
+          test "$(npm config get allow-remote)" = "none"
+          test "$(npm config get allow-git)" = "none"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      # Installs the root package's dependency closure (what `npm i -g` pulls) and
+      # boots it, then installs each separately published tarball on its own on top
+      # of the closure. Never all workspace tarballs at once: npm 12 ERESOLVEs on that
+      # (vite ^6 peer of dashboard-plugin-runtime vs frontend-mockup-loop's optional
+      # plugin-react), which no user install produces. No peer-dependency or
+      # remote-dependency overrides are passed.
+      - name: Run standalone install smoke (npm 12 defaults, closure + each optional package)
+        run: bash scripts/test-standalone-npm-install.sh --port 18000 --closure-only --resolve-optional
+
   # Windows counterpart of standalone-install-smoke-linux. Locks down the
   # three Windows-only spawn bugs fixed in 0f2d08aa that escaped CI to a
   # user-reported Windows 11 reproduction:

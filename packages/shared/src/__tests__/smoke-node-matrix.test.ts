@@ -127,3 +127,27 @@ describe("_smoke.yml Node 26 only (raise-node-floor-to-26)", () => {
     expect(code).not.toContain("engine-strict=false");
   });
 });
+
+/**
+ * npm 12 defaults `allow-remote=none`, so a published manifest carrying a URL
+ * tarball dep fails `npm i -g`. The Node-bundled npm in the legs above may be
+ * older, so a dedicated job pins npm 12 and installs the packed tarballs with
+ * defaults. See change: fix-npm12-remote-tarball-install.
+ */
+describe("_smoke.yml installs the packed tarballs under npm 12 defaults", () => {
+  const yaml = fs.readFileSync(SMOKE_WORKFLOW_PATH, "utf-8");
+  const job = extractJobBlock(yaml, "standalone-install-smoke-npm12");
+
+  it("pins npm 12 and asserts allow-remote is none", () => {
+    expect(job).toMatch(/npm i(nstall)? -g npm@12/);
+    expect(job).toMatch(/npm config get allow-remote/);
+  });
+
+  it("runs the packed-install smoke without overriding allow-remote/allow-git", () => {
+    expect(job).toContain("scripts/test-standalone-npm-install.sh");
+    expect(job).toContain("--closure-only");
+    expect(job).toContain("--resolve-optional");
+    expect(job).not.toContain("--legacy-peer-deps");
+    expect(job).not.toMatch(/allow-remote\s*=\s*all|--allow-remote|--allow-git|npm_config_allow_(remote|git)/);
+  });
+});

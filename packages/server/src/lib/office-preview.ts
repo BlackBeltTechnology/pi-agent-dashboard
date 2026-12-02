@@ -388,7 +388,8 @@ export async function parseSheet(
   opts: { rowLimit: number; colCap: number },
 ): Promise<SheetParseResult> {
   try {
-    const XLSX = (await import("xlsx")).default ?? (await import("xlsx"));
+    // Vendored SheetJS 0.20.3 (patched; the registry copy is not) — see vendor/xlsx/PROVENANCE.json.
+    const XLSX = await import("../../vendor/xlsx/xlsx.mjs");
     let encoding: string | undefined;
     let wb: any;
     if (ext === ".csv") {

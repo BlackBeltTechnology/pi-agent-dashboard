@@ -29,6 +29,16 @@
 # --tarballs <dir>:   skip build + pack, install the *.tgz already in <dir>
 # --install-arg <a>:  extra argument for `npm install` (repeatable), e.g.
 #                     --install-arg --engine-strict=false
+# --closure-only:     install only the root package's dependency closure (what
+#                     `npm i -g <root>` pulls), not all workspace tarballs
+# --resolve-optional: after the boot checks, install each non-private tarball
+#                     OUTSIDE the closure on its own (closure + that one tarball,
+#                     a real `npm install --ignore-scripts`): proves each
+#                     separately published package carries no remote/git
+#                     dependency and installs without --legacy-peer-deps. No
+#                     boot. (Not --package-lock-only / --dry-run: npm 12 refuses
+#                     the registry URL of optional platform packages there.)
+#                     (change: fix-npm12-remote-tarball-install)
 
 set -euo pipefail
 
@@ -37,6 +47,8 @@ PORT=18000
 PACK_ONLY=""
 TARBALLS_DIR=""
 INSTALL_ARGS=()
+CLOSURE_ONLY=0
+RESOLVE_OPTIONAL=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --keep) KEEP=1; shift ;;
@@ -44,6 +56,8 @@ while [[ $# -gt 0 ]]; do
     --pack-only) PACK_ONLY="$2"; shift 2 ;;
     --tarballs) TARBALLS_DIR="$2"; shift 2 ;;
     --install-arg) INSTALL_ARGS+=("$2"); shift 2 ;;
+    --closure-only) CLOSURE_ONLY=1; shift ;;
+    --resolve-optional) RESOLVE_OPTIONAL=1; shift ;;
     *) echo "unknown arg: $1" >&2; exit 2 ;;
   esac
 done
@@ -79,7 +93,7 @@ else
   # Build the web client first (its dist/ is shipped in the published tarball).
   ( cd packages/client && npm run build >/dev/null )
 
-  # Pack root + every workspace under packages/. `npm pack -ws --include-workspace-root`
+  # Pack root + every workspace under packages/. `npm pack --workspaces --include-workspace-root`
   # emits one .tgz per package into the cwd.
   if [[ -n "$PACK_ONLY" ]]; then
     mkdir -p "$PACK_ONLY"
@@ -87,11 +101,51 @@ else
   fi
   (
     cd "$PACK_DIR"
-    npm --prefix "$REPO_ROOT" pack -ws --include-workspace-root --pack-destination "$PACK_DIR" >/dev/null
+    npm --prefix "$REPO_ROOT" pack --workspaces --include-workspace-root --pack-destination "$PACK_DIR" >/dev/null
   )
 fi
 TGZS=("$PACK_DIR"/*.tgz)
 echo "[smoke] packed ${#TGZS[@]} tarballs"
+
+# Split the tarballs into the root package's dependency closure (CLOSURE_TGZS) and
+# the separately published, non-private rest (OPTIONAL_TGZS), reading each tarball's own
+# package.json (dependencies + optionalDependencies, same edges npm follows).
+CLOSURE_TGZS=()
+OPTIONAL_TGZS=()
+# Captured first so a node/tar failure stops the script under `set -e` (a failed
+# process substitution would silently leave both arrays empty).
+SPLIT=$(node -e '
+const { execFileSync } = require("node:child_process");
+const m = {};
+for (const f of process.argv.slice(1)) {
+  const j = JSON.parse(execFileSync("tar", ["-xzOf", f, "package/package.json"], { encoding: "utf8" }));
+  m[j.name] = { f, j };
+}
+const seen = new Set();
+const q = ["@blackbelt-technology/pi-agent-dashboard"];
+while (q.length) {
+  const n = q.pop();
+  if (seen.has(n) || !m[n]) continue;
+  seen.add(n);
+  for (const k of ["dependencies", "optionalDependencies"]) q.push(...Object.keys(m[n].j[k] ?? {}));
+}
+for (const n of Object.keys(m).sort()) {
+  if (m[n].j.private === true && !seen.has(n)) continue;
+  console.log((seen.has(n) ? "closure" : "optional") + "\t" + m[n].f);
+}
+' "${TGZS[@]}")
+while IFS=$'\t' read -r KIND FILE; do
+  [[ -n "$KIND" ]] || continue
+  if [[ "$KIND" == "closure" ]]; then CLOSURE_TGZS+=("$FILE"); else OPTIONAL_TGZS+=("$FILE"); fi
+done <<< "$SPLIT"
+echo "[smoke] ${#CLOSURE_TGZS[@]} tarballs in the root dependency closure, ${#OPTIONAL_TGZS[@]} published separately (non-private)"
+if [[ "$CLOSURE_ONLY" -eq 1 ]]; then
+  if [[ ${#CLOSURE_TGZS[@]} -eq 0 ]]; then
+    echo "[smoke] FAIL: --closure-only found no root package tarball" >&2
+    exit 1
+  fi
+  TGZS=("${CLOSURE_TGZS[@]}")
+fi
 if [[ -n "$PACK_ONLY" ]]; then
   echo "[smoke] --pack-only: tarballs in $PACK_DIR"
   exit 0
@@ -198,5 +252,31 @@ for LOG in "$TMP/server.log" "$TMP_HOME/.pi/dashboard/server.log"; do
   fi
 done
 echo "[smoke] ✓ no MODULE_NOT_FOUND for amaro in server logs"
+
+if [[ "$RESOLVE_OPTIONAL" -eq 1 ]]; then
+  if [[ ${#OPTIONAL_TGZS[@]} -eq 0 ]]; then
+    echo "[smoke] FAIL: --resolve-optional found no separately published tarball (split broken?)" >&2
+    exit 1
+  fi
+  FAILED=()
+  for OPT in "${OPTIONAL_TGZS[@]}"; do
+    RDIR="$TMP/resolve-$(basename "$OPT" .tgz)"
+    mkdir -p "$RDIR"
+    ( cd "$RDIR" && npm init -y >/dev/null )
+    if ( cd "$RDIR" && npm install --ignore-scripts --no-audit --no-fund \
+          "${CLOSURE_TGZS[@]}" "$OPT" ${INSTALL_ARGS[@]+"${INSTALL_ARGS[@]}"} > "$RDIR/npm.log" 2>&1 ); then
+      echo "[smoke] ✓ installs alone: $(basename "$OPT")"
+    else
+      echo "[smoke] FAIL: $(basename "$OPT") does not install alone; npm output:" >&2
+      tail -15 "$RDIR/npm.log" >&2
+      FAILED+=("$(basename "$OPT")")
+    fi
+  done
+  if [[ ${#FAILED[@]} -gt 0 ]]; then
+    echo "[smoke] FAIL: ${#FAILED[@]} separately published tarball(s) did not install alone: ${FAILED[*]}" >&2
+    exit 1
+  fi
+  echo "[smoke] ✓ all ${#OPTIONAL_TGZS[@]} separately published tarballs install alone"
+fi
 
 echo "[smoke] ✓ standalone npm install smoke passed"
