@@ -1864,7 +1864,14 @@ describe('strict-mode output: ::error annotations, step summary, guard errors (D
 });
 
 /** Prefixes whose rows have landed: each must list 0 FINDING lines (appended by each package group, deleted at the flip). */
-export const LANDED_PREFIXES = [];
+export const LANDED_PREFIXES = [
+  'packages/kb-plugin/',
+  'packages/kb/',
+  'packages/shared/',
+  'packages/extension/',
+  'packages/client/',
+  'packages/kb-extension/',
+];
 
 describe('per-package exit check (D12, A-1, A-43)', () => {
   /** Throws unless `--list <prefix>` scans at least one file and prints 0 FINDING lines. */

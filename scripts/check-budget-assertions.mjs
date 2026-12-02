@@ -125,6 +125,20 @@ export const REPO_ROOT = resolve(import.meta.dirname, "..");
  */
 export const LIVENESS_ALLOW = [
   {
+    file: "packages/kb/src/__tests__/verdict.test.ts",
+    caseTitle: "X8: an abort kills the scan child and yields an empty rename map",
+    assertion: "expect(Date.now() - t0).toBeLessThan(RENAME_SCAN_TIMEOUT_MS)",
+    reason:
+      "spawned stub `git` node child (withGitStub in verdict.test.ts; production execFileAsync(\"git\", …, {timeout: RENAME_SCAN_TIMEOUT_MS = 2000, signal}) in verdict.ts): an abort must kill the scan. Timeout: the production scan timeout, 2000 ms; the bound IS that timeout. Slack: 0 (abort fires once the stub's pid file exists, at most 100 x 20 ms of polling). Tells apart that same 2 s production timeout: abort and timeout both end in GONE, so the bound alone shows the abort won; the stub's own 60 s setTimeout and the 15_000 case timeout are further out",
+  },
+  {
+    file: "packages/kb/src/__tests__/verdict.test.ts",
+    caseTitle: "X5: a scan exceeding RENAME_SCAN_TIMEOUT_MS degrades to GONE within the bound",
+    assertion: "expect(elapsedMs).toBeLessThan(RENAME_SCAN_TIMEOUT_MS + 400)",
+    reason:
+      "spawned stub `git` node child (withGitStub in verdict.test.ts, setTimeout(() => {}, 60000)) killed by the production scan timeout (verdict.ts execFileAsync) -> GONE. Timeout: RENAME_SCAN_TIMEOUT_MS 2000. Slack: 400 ms (bound 2400). Tells apart the stub's own 60 s sleep and the 15_000 case timeout: verdict GONE is identical if the scan only ended at 14 s. Matched because withEventLoopLag() returns elapsedMs, a duration reading (helpers/event-loop-lag.ts)",
+  },
+  {
     file: "packages/server/src/__tests__/cli-stop-real.test.ts",
     caseTitle: "X6: stop of an owned server goes through /api/shutdown (intent shutdown), releases the lock and PID file",
     assertion: "expect(Date.now() - t0).toBeLessThan(150_000)",
@@ -151,6 +165,34 @@ export const LIVENESS_ALLOW = [
     assertion: "expect(maxLatencyMs).toBeLessThan(1050)",
     reason:
       "real keeper process (spawnKeeper in keeper.test.ts, mock-pi writer): the worst per-line write latency across ≥5 rotations stays inside the case's own per-line write budget, writeLineWithRpcBudget 350 ms × 3 attempts = 1050 ms (its retry loop gives up at 1050), slack 0. Tells apart the 30_000 case timeout and the 15_000 waitFor: every line still reaches pi (200 forwarded) whatever the latency",
+  },
+  {
+    file: "packages/shared/src/__tests__/cwd-guard.test.ts",
+    caseTitle: "X3: four 60 s git derivations are cut at the deadline, children die, slots free, later requests admit",
+    assertion: "expect(elapsed).toBeLessThan(3400)",
+    reason:
+      "four real git shim children (makeGitShim `sleep 60` + useGitPath in cwd-guard.test.ts, spawned by production admitCwd) are cut at the deadline. Timeout: the case's own deadlineMs 3000. Slack: 400 ms (bound 3400; the lower bound >= 2800 is not a budget). Tells apart the shim's `sleep 60` end / probeTimeoutMs 120_000: outcome indeterminate for all five is identical at any later deadline",
+  },
+  {
+    file: "packages/shared/src/__tests__/detached-spawn.test.ts",
+    caseTitle: "respects a small windowMs and does not hang on live children",
+    assertion: "expect(elapsed).toBeLessThan(500)",
+    reason:
+      "real node child (spawnDetached({cmd: process.execPath, args: [-e, setTimeout(…,5000)]}) in detached-spawn.test.ts): waitForNoCrash must return at its window, not at the child's exit. Timeout: windowMs 100. Slack: 400 ms (bound 500). Tells apart the child's own 5 s exit: gate.ok is true either way",
+  },
+  {
+    file: "packages/shared/src/__tests__/platform-process-wsl-script.test.ts",
+    caseTitle: "E24: SIGKILL after the SIGTERM wait",
+    assertion: "expect(elapsed).toBeLessThanOrEqual(2500)",
+    reason:
+      "real sh leader that traps and ignores SIGTERM (spawnLeader in platform-process-wsl-script.test.ts, trap \"\" TERM): verifyAndKillWsl must escalate to SIGKILL. Timeout: timeoutMs 500. Slack: 2 s (bound 2500; the lower bound >= 500 is not a budget). Tells apart the 30_000 case timeout (packages/shared/vitest.config.ts): the leader loops forever, so outcome killed is identical at any escalation time before it",
+  },
+  {
+    file: "packages/server/src/lib/__tests__/path-containment.test.ts",
+    caseTitle: "X1: a probe timeout fails closed, never to a derived path",
+    assertion: "expect(Date.now() - started).toBeLessThan(1_500)",
+    reason:
+      "shimmed git (makeGitShim(\"sleep 5\") on PATH via useGitPath) spawned by checkoutRootsAsync, killed at its own probe timeout (timeout: 200): the probe returns null (fails closed) at that timeout. Slack 1.3 s (bound 1_500). Tells apart the shim's own sleep-5 exit (5 s), which yields the same null, so the bound is the only discriminator",
   },
 ];
 
