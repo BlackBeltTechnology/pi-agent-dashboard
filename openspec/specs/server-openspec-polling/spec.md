@@ -720,8 +720,13 @@ offending turn.
 - **THEN** the server SHALL emit the per-turn slow-tick warning identifying that turn
 
 #### Scenario: An overdue tick still warns on wall duration
-- **WHEN** a tick's wall `durationMs` exceeds the retained wall threshold
+- **WHEN** a tick's wall `durationMs`, minus the largest per-directory jitter delay of that tick, exceeds the retained wall threshold
 - **THEN** the server SHALL still emit the wall-duration slow-tick warning
+
+#### Scenario: Jitter stagger alone does not trip the wall-duration warning
+- **GIVEN** `jitterSeconds` larger than the wall threshold and a tick whose only delay is the intentional per-directory stagger
+- **WHEN** the tick completes with wall `durationMs` near the largest stagger delay
+- **THEN** the server SHALL NOT emit the wall-duration slow-tick warning
 
 ### Requirement: Connect snapshot openspec frames are delivered as state
 

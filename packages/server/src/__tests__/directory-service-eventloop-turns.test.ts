@@ -21,7 +21,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createDirectoryService, type DirectoryService } from "../directory-service.js";
+import { createDirectoryService, type DirectoryService, phaseOffsetMs } from "../directory-service.js";
 import { createEventLoopSpikeMetrics } from "../metrics/eventloop-spike-metrics.js";
 import type { PreferencesStore } from "../persistence/preferences-store.js";
 import type { SessionManager } from "../session/memory-session-manager.js";
@@ -193,6 +193,36 @@ describe("DirectoryService — per-turn event-loop attribution", () => {
     // Each recorded turn is ~80ms (one side), NOT ~160ms (the summed span
     // across the await) — proof pre/post are not counted as one turn.
     expect(Math.max(...snap.map((s) => s.ms))).toBeLessThan(150);
+  });
+
+  it("the slow-tick wall alarm excludes the deliberate jitter stagger (no false 'slow tick')", async () => {
+    // A cwd whose phase offset under 60s jitter is > 30s: the tick's wall span
+    // is dominated by the intentional setTimeout stagger, not by poll work.
+    let cwd = "";
+    for (let i = 0; i < 1000 && !cwd; i++) {
+      const c = path.join(tmpCwd, `d${i}`);
+      if (phaseOffsetMs(c, 60) > 30_000) cwd = c;
+    }
+    fs.mkdirSync(cwd, { recursive: true });
+    const warns: string[] = [];
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation((m?: unknown) => { warns.push(String(m)); });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+    try {
+      service = createDirectoryService(
+        createMockPrefs([cwd]),
+        createMockSessions(),
+        { pollIntervalSeconds: 600, jitterSeconds: 60, useWorker: false },
+        { changeWatcher: createStubWatcher() as any, perTurnWarnMs: 100_000 },
+      );
+      service.startPolling(() => { /* no work */ });
+      await vi.advanceTimersByTimeAsync(600_000 + 60_000);
+      for (let i = 0; i < 50; i++) await new Promise((r) => setImmediate(r));
+      service.stopPolling();
+    } finally {
+      vi.useRealTimers();
+      warnSpy.mockRestore();
+    }
+    expect(warns.some((w) => /slow tick:/.test(w))).toBe(false);
   });
 
   it("4.2 a no-op tick produces no per-turn self-record above the floor and no per-turn warn", async () => {
