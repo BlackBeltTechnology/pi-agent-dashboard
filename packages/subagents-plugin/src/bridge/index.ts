@@ -301,6 +301,7 @@ export default function activate(ctx: unknown): void {
   // later so the created frame reaches the client first. The timer never re-checks `agentOfBg`:
   // a bridge-ready retry may fill it during this same emit, ahead of the created frame.
   const linkQueried = new Set<string>();
+  const linkTimers = new Set<ReturnType<typeof setTimeout>>();
   const isLinked = (agentId: string) => {
     for (const a of agentOfBg.values()) if (a === agentId) return true;
     return false;
@@ -310,8 +311,10 @@ export default function activate(ctx: unknown): void {
     if (!id || !isBackgroundFrame(d) || linkQueried.has(id) || isLinked(id)) return;
     linkQueried.add(id);
     const handle = setTimeout(() => {
+      linkTimers.delete(handle);
       if (current()) publishRegistry("quiet");
     }, 0);
+    linkTimers.add(handle);
     (handle as { unref?: () => void }).unref?.();
   });
   // An end frame restarts the clock instead of untracking: the frame may be lost on its
@@ -357,6 +360,8 @@ export default function activate(ctx: unknown): void {
       if (!current()) return;
       lastSeen.clear();
       asking.clear();
+      for (const handle of linkTimers) clearTimeout(handle);
+      linkTimers.clear();
       syncTimer();
     });
   } catch {

@@ -265,6 +265,17 @@ describe("spawn identity snapshot", () => {
     expect(queries(pi)).toBe(1);
   });
 
+  it("a session shutdown cancels a pending spawn snapshot", () => {
+    const handlers = new Map<string, (e: unknown, c: unknown) => void>();
+    const pi = fakePi(linked);
+    activate({ events: pi.events, on: (ev: string, h: (e: unknown, c: unknown) => void) => handlers.set(ev, h) });
+    pi.events.emit("subagents:created", { id: "A", ...bg });
+    handlers.get("session_shutdown")?.({}, {});
+    vi.advanceTimersByTime(0);
+    expect(queries(pi)).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("never queries for a foreground spawn (fix #X4)", () => {
     const pi = fakePi(() => []);
     activate(pi);
