@@ -1,30 +1,12 @@
 /**
  * Subagents replay-carry handler (D2): what a windowed subscribe carries across
- * the gap. test-plan E22 (carry selection), P2 (cost).
- * See change: move-subagents-to-plugin (D2).
+ * the gap. test-plan E22 (carry selection), P2 (cost; the timed copy is in `replay-carry.budget.test.ts`).
+ * See change: move-subagents-to-plugin (D2); migrate-budget-assertions (B-subag-01).
  */
-import type { ReplayCarryContext, ReplayCarryEvent } from "@blackbelt-technology/dashboard-plugin-runtime/server";
+import type { ReplayCarryEvent } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import { describe, expect, it } from "vitest";
 import { createSubagentsReplayCarry } from "../replay-carry.js";
-
-type Rec = Record<string, unknown>;
-const ev = (seq: number, eventType: string, data: Rec): ReplayCarryEvent => ({
-	seq,
-	event: { eventType, timestamp: seq, data },
-});
-const entry = (seq: number, agentId: string, index: number, blockId?: number) =>
-	ev(seq, "subagent_entry", { agentId, index, entry: { kind: "text" }, ...(blockId === undefined ? {} : { blockId }) });
-
-function ctxOf(head: ReplayCarryEvent[], gap: ReplayCarryEvent[], tail: ReplayCarryEvent[]): ReplayCarryContext {
-	return {
-		sessionId: "S",
-		gapFromSeq: (head.at(-1)?.seq ?? 0) + 1,
-		gapToSeq: (tail[0]?.seq ?? 1) - 1,
-		head,
-		tail,
-		getGapEvents: () => gap,
-	};
-}
+import { ctxOf, entry, ev, type Rec } from "./helpers/replay-carry-fixtures.js";
 
 const describeOf = (frames: ReplayCarryEvent[]) => frames.map((f) => `${f.event.eventType}:${(f.event.data as Rec).id ?? (f.event.data as Rec).agentId}:${(f.event.data as Rec).index ?? ""}`);
 
@@ -73,15 +55,13 @@ describe("subagents replay carry", () => {
 		expect((out[3].event.data as Rec).blockId).toBe(2);
 	});
 
-	it("P2: 30 open agents, 3000 gap entries stay fast and carry within the 2 MiB bound", async () => {
+	it("P2: 30 open agents, 3000 gap entries carry within the 2 MiB bound", async () => {
 		const handler = createSubagentsReplayCarry();
 		const gap: ReplayCarryEvent[] = [];
 		let seq = 1000;
 		for (let a = 0; a < 30; a++) gap.push(ev(seq++, "subagent_created", { id: `a${a}`, type: "t", description: "d" }));
 		for (let i = 0; i < 3000; i++) gap.push(entry(seq++, `a${i % 30}`, Math.floor(i / 30)));
-		const t0 = performance.now();
 		const out = (await handler(ctxOf([], gap, []))) as ReplayCarryEvent[];
-		expect(performance.now() - t0).toBeLessThan(200);
 		expect(out.length).toBe(3030);
 		expect(Buffer.byteLength(JSON.stringify(out.slice(0, 2000)))).toBeLessThan(2 * 1024 * 1024);
 	});

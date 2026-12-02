@@ -1,4 +1,9 @@
 /**
+ * Budget lane (`*.budget.test.*`: excluded from blocking runs by `BUDGET_TEST_EXCLUDE`, collected when the
+ * nightly `budget` job sets RUN_BUDGET_TESTS=1; no env gate of its own). Whole file moved from `overhead.test.ts`
+ * (its sole assertion is the bound; spec system-one-adapter "at most 5 ms at p95 per predict call").
+ * See change: migrate-budget-assertions (B-sysone-01).
+ *
  * Adapter overhead budget. Task 3.19 (test-plan P1): adapter work outside the
  * network attempt ≤ 5 ms at p95. Measured as total latency minus the attempt's
  * own latency. See change: add-system-one-registry.

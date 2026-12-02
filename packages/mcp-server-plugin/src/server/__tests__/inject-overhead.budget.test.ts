@@ -1,7 +1,11 @@
 /**
+ * Budget lane (`*.budget.test.*`: excluded from blocking runs by `BUDGET_TEST_EXCLUDE`, collected when the
+ * nightly `budget` job sets RUN_BUDGET_TESTS=1; no env gate of its own).
+ *
  * P1 (test-plan expand-mcp-tiered-surface) — the REST binder's serialization
  * hop must stay inside the 20 ms budget. In-process, in-memory inject, so this
- * measures the binder overhead, not network latency.
+ * measures the binder overhead, not network latency. Its sole assertion is the bound.
+ * See change: migrate-budget-assertions (B-mcps-01).
  */
 import { describe, expect, it } from "vitest";
 import { dispatchRpc, type DispatchDeps, type ResolvedVersion } from "../dispatch.js";

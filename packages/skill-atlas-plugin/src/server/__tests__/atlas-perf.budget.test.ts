@@ -1,5 +1,9 @@
 // @vitest-environment node
 /**
+ * Budget lane (`*.budget.test.*`: excluded from blocking runs by `BUDGET_TEST_EXCLUDE`, collected when the
+ * nightly `budget` job sets RUN_BUDGET_TESTS=1; no env gate of its own). Whole file moved from `atlas-perf.test.ts`
+ * (the graph outcomes stay covered by `atlas-service.test.ts`). See change: migrate-budget-assertions (B-atlas-02, B-atlas-03).
+ *
  * Atlas performance budget (spec "Atlas performance budget").
  * P1: unchanged request at 100 skills — p95 < 100 ms over 200 requests.
  * P2: full rebuild at 300 skills × 256 KiB bodies — < 500 ms (median of 5).

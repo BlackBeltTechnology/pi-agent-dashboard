@@ -1,11 +1,15 @@
 /**
+ * Budget lane (`*.budget.test.*`: excluded from blocking runs by `BUDGET_TEST_EXCLUDE`, collected when the
+ * nightly `budget` job sets RUN_BUDGET_TESTS=1; no env gate of its own).
+ *
  * L1 test-plan #P1 — scan latency: median ≤ 25 ms / 100 KB, and linear growth
  * (t(1 MB) / t(500 KB) ≤ 2.5). HTML fixtures exercise every layer. Sizes are
- * interleaved (9 samples each after warm-up) so noise hits both series alike.
+ * interleaved (9 samples each after warm-up) so noise hits both series alike. Whole file moved from
+ * `scan-perf.test.ts` (sole case, only bounds). See change: migrate-budget-assertions (B-ucg-01..03).
  */
 
 import { describe, expect, it } from "vitest";
-import { scan } from "../scanner/scan.js";
+import { median, timeScan } from "./test-support/scan-timing.js";
 
 function htmlFixture(bytes: number): string {
   const row =
@@ -14,17 +18,6 @@ function htmlFixture(bytes: number): string {
   let body = "<!DOCTYPE html><html><head><style>.x{display:none}</style></head><body><table>";
   while (body.length < bytes) body += row;
   return `${body.slice(0, bytes - 30)}</table></body></html>`;
-}
-
-function median(values: number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)] as number;
-}
-
-function timeScan(input: string): number {
-  const t0 = performance.now();
-  scan(input, { mode: "strip" });
-  return performance.now() - t0;
 }
 
 describe("#P1 scan latency", () => {

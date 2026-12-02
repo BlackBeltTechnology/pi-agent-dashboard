@@ -1,4 +1,9 @@
 /**
+ * Budget lane (`*.budget.test.*`: excluded from blocking runs by `BUDGET_TEST_EXCLUDE`, collected when the
+ * nightly `budget` job sets RUN_BUDGET_TESTS=1; no env gate of its own). Whole file moved from
+ * `mock-site-base-start-time.test.ts` (the `r.details.local` outcome stays covered by `mock-site-base.test.ts`).
+ * See change: migrate-budget-assertions (M-mockup-01).
+ *
  * Starting under a base costs no more than starting without one (D11): STARTS cold starts of the REAL launcher on this repo under
  * `base=/some/prefix/` against STARTS without, interleaved A/B/B/A in the same run so cache warm-up and machine load hit both alike.
  * The row asks for 5; a start here is sub-second, where 5 samples swing the median ratio by ±30 % on pure noise (observed 0.96-1.33),
