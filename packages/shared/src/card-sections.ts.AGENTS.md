@@ -14,3 +14,5 @@ Session-card section visibility model. `CARD_SECTION_IDS` (openspec/git/process/
 - `validateFocusProfile(raw)` is STRICT (write path, returns `null` on any violation) and caps sections at `FOCUS_PROFILE_MAX_KEYS` = 256. `sanitizeFocusProfile(raw)` is LENIENT (load path, drops bad entries) — a corrupt on-disk profile must not wedge startup.
 - `isPluginSectionVisible(prefs, kind, pluginId, folderKey)` resolves one per-plugin block.
 - See change: add-focus-mode-and-card-block-toggles.
+
+Directory-index row (moved here from `AGENTS.md`): Session-card section visibility model: `CARD_SECTION_IDS`, `CardSectionPrefs`, per-plugin block ids, focus-mode profile, `resolveCardSectionVisible`.

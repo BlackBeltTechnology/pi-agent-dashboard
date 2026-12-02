@@ -491,7 +491,7 @@ describe("#E21 validator fail-closed", () => {
     const t0 = Date.now();
     const pending = post(app, { cwd, path: "report.docx", expectSha1: sha1(SEED) });
     let validatorSettled = false;
-    void pending.then(() => { validatorSettled = true; });
+    pending.then(() => { validatorSettled = true; }).catch(() => undefined);
     await new Promise((r) => setTimeout(r, 300));
     const health = await app.inject({ method: "GET", url: "/api/health" });
     expect(health.statusCode).toBe(200);

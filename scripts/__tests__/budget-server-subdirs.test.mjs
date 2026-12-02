@@ -6,9 +6,9 @@
  * See change: migrate-budget-assertions (tasks 4.3, 4.A-32; design D2, D7).
  */
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { REPO_ROOT } from '../check-budget-assertions.mjs';
+const REPO_ROOT = resolve(import.meta.dirname, '../..');
 
 const FIT = 'packages/server/src/attachments/__tests__/fit-worker-pool-fallback.test.ts';
 
@@ -23,9 +23,7 @@ describe('A-20: fit-worker-pool-fallback (M-srvd-02) holds no race against a tim
     expect(src).toMatch(/\.toBe\("settled"\)/);
   });
 
-  it('has no LIVENESS_ALLOW entry and no budget sibling', () => {
-    const guard = readFileSync(join(REPO_ROOT, 'scripts/check-budget-assertions.mjs'), 'utf8');
-    expect(guard.includes(FIT)).toBe(false);
+  it('has no budget sibling', () => {
     expect(() => readFileSync(join(REPO_ROOT, FIT.replace('.test.ts', '.budget.test.ts')))).toThrow(/ENOENT/);
   });
 });

@@ -12,9 +12,9 @@
  */
 
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { REPO_ROOT } from '../check-budget-assertions.mjs';
+const REPO_ROOT = resolve(import.meta.dirname, '../..');
 
 const DIR = 'packages/server/src/__tests__/';
 const read = (name) => {
@@ -75,13 +75,6 @@ describe('A-20 / A-25: REWRITE rows hold no elapsed-time bound and keep the disc
     expect(body).not.toMatch(/toBeLessThan\(\s*150\s*\)/);
     expect(body).toMatch(/dirPollPre/);
     expect(body).toMatch(/dirPollPost/);
-  });
-
-  it('git-worktree-lifecycle-routes (X4) and the rewritten files carry no LIVENESS_ALLOW entry', () => {
-    const guard = readFileSync(join(REPO_ROOT, 'scripts/check-budget-assertions.mjs'), 'utf8');
-    for (const file of ['git-worktree-lifecycle-routes.test.ts', 'home-lock.test.ts', 'grep.test.ts']) {
-      expect(guard.includes(`${DIR}${file}`), `LIVENESS_ALLOW names ${file}`).toBe(false);
-    }
   });
 });
 

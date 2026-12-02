@@ -13,9 +13,9 @@
  */
 
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { REPO_ROOT } from '../check-budget-assertions.mjs';
+const REPO_ROOT = resolve(import.meta.dirname, '../..');
 
 const DIR = 'packages/server/src/__tests__/';
 const read = (rel) => (existsSync(join(REPO_ROOT, rel)) ? readFileSync(join(REPO_ROOT, rel), 'utf8') : null);

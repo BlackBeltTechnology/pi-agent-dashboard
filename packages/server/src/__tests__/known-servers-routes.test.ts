@@ -522,7 +522,7 @@ describe("known-servers routes (identity pinning)", () => {
       ctx.answers["slow.local:8000"] = "hang";
       const add = operator("POST", "/api/known-servers", { host: "slow.local", port: 8000 });
       let addSettled = false;
-      void add.then(() => { addSettled = true; });
+      add.then(() => { addSettled = true; }).catch(() => undefined);
       await vi.waitFor(() => expect(ctx.prove).toHaveBeenCalled());
       const del = await operator("DELETE", "/api/known-servers", { host: "b.local", port: 8000 });
       expect(del.json().success).toBe(true);

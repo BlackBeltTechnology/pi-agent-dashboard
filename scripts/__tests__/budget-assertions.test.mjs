@@ -452,12 +452,16 @@ describe('liveness allow-list (D5, A6)', () => {
   ];
 
   it('seeds the four D5 entries, each with a written reason', () => {
-    expect(LIVENESS_ALLOW.map((e) => e.file.split('/').pop())).toEqual([
+    // The list grows as groups 3-13 add entries; the four D5 seeds stay, pinned by key.
+    const keys = LIVENESS_ALLOW.map((e) => e.file.split('/').pop());
+    for (const seed of [
       'cli-stop-real.test.ts',
       'cli-foreground-real.test.ts',
       'shutdown-terminates-any-strategy.test.ts',
       'keeper.test.ts',
-    ]);
+    ]) {
+      expect(keys, seed).toContain(seed);
+    }
     for (const e of LIVENESS_ALLOW) expect(e.reason.trim().length).toBeGreaterThan(0);
   });
 
@@ -502,17 +506,23 @@ describe('liveness allow-list (D5, A6)', () => {
       expect(lines.filter((l) => l.startsWith('FINDING') && /allow-list entry/.test(l))).toHaveLength(0);
     });
 
-    it('4.1 verify: the cited split-line, Map.set, startLagMonitor and real-clock hits are listed; fake-clock and byte-size lines are not', () => {
-      const out = list.stdout;
-      for (const hit of [
-        'packages/server/src/__tests__/auth-redirect-base.test.ts:562',
-        'packages/server/src/__tests__/sudo-credential-load.test.ts:50',
-        'packages/server/src/attachments/__tests__/display-fit-perf.test.ts:81',
-        'packages/server/src/access/__tests__/ladder-perf.test.ts:45',
-        'packages/server/src/__tests__/sudo-credential-wiring.test.ts:41',
-      ]) {
-        expect(out, hit).toContain(`FINDING  ${hit}  `);
+    it('4.1 verify: the cited split-line, Map.set, startLagMonitor and real-clock hits are still detected in their moved budget files; fake-clock and byte-size lines are not listed', () => {
+      // The cited hits were MOVEd to `*.budget.test.*` files (group 3/4), which the CLI scan excludes. Analysed
+      // under the blocking name (budget suffix dropped) the same source must still report each form.
+      const MOVED = [
+        ['packages/server/src/__tests__/auth-redirect-base.budget.test.ts', /performance\.now\(\) upper bound/],
+        ['packages/server/src/__tests__/sudo-credential-load.budget.test.ts', /performance\.now\(\) upper bound/],
+        ['packages/server/src/attachments/__tests__/display-fit-perf.budget.test.ts', /startLagMonitor\(\) upper bound/],
+        ['packages/server/src/access/__tests__/ladder-perf.budget.test.ts', /performance\.now\(\) upper bound/],
+      ];
+      for (const [rel, form] of MOVED) {
+        const asBlocking = analyzeBudgetAssertions(rel.replace('.budget.test.', '.test.'), readFileSync(join(REPO_ROOT, rel), 'utf8'));
+        expect(asBlocking.findings.some((f) => form.test(f.form)), rel).toBe(true);
+        // and as the budget file it is, the guard reports nothing
+        expect(analyzeBudgetAssertions(rel, readFileSync(join(REPO_ROOT, rel), 'utf8')).findings, rel).toEqual([]);
       }
+      const out = list.stdout;
+      for (const [rel] of MOVED) expect(out, rel).not.toContain(rel);
       expect(out).not.toContain('packages/client/src/lib/chat/__tests__/follow-glide.test.ts');
       expect(out).not.toContain('packages/server/src/__tests__/memory-event-store.test.ts:609');
     });
@@ -1445,7 +1455,17 @@ describe('liveness allow-list key: file + case title + assertion (D7, O4)', () =
   });
 
   it('A-11: the four seeds carry a case title, match exactly once and print their full key under --list', () => {
-    expect(LIVENESS_ALLOW).toHaveLength(4);
+    const SEED_FILES = [
+      'cli-stop-real.test.ts',
+      'cli-foreground-real.test.ts',
+      'shutdown-terminates-any-strategy.test.ts',
+      'keeper.test.ts',
+    ];
+    const seeds = SEED_FILES.map((name) => {
+      const found = LIVENESS_ALLOW.filter((e) => e.file.endsWith(`/${name}`));
+      expect(found.length, name).toBeGreaterThanOrEqual(1);
+      return found[0];
+    });
     for (const e of LIVENESS_ALLOW) {
       expect(e.caseTitle.trim(), e.file).not.toBe('');
       expect(e.reason.trim().length, e.file).toBeGreaterThan(0);
@@ -1456,8 +1476,8 @@ describe('liveness allow-list key: file + case title + assertion (D7, O4)', () =
     const r = cli(['--list']);
     const lines = r.stdout.split('\n');
     const allowed = lines.filter((l) => l.startsWith('ALLOWED'));
-    expect(allowed).toHaveLength(4);
-    for (const e of LIVENESS_ALLOW) {
+    expect(allowed).toHaveLength(LIVENESS_ALLOW.length);
+    for (const e of seeds) {
       const hit = allowed.filter((l) => l.includes(e.file) && l.includes(e.caseTitle) && l.includes(e.assertion));
       expect(hit, e.file).toHaveLength(1);
     }
@@ -2004,4 +2024,23 @@ describe('real tree', () => {
     expect(r.status).toBe(0);
     expect(r.stdout).not.toContain('budget guard error');
   }, 90_000);
+});
+
+// Group-3/4/13 checks that need the guard. Consolidated here so E58 holds: no other test names the guard.
+describe('guard-dependent checks of the moved/rewritten files (groups 3, 4, 13)', () => {
+  it('A-20/A-25/A-32: the rewritten files and fit-worker-pool-fallback carry no LIVENESS_ALLOW entry', () => {
+    const DIR = 'packages/server/src/__tests__/';
+    const FIT = 'packages/server/src/attachments/__tests__/fit-worker-pool-fallback.test.ts';
+    const named = new Set(LIVENESS_ALLOW.map((e) => e.file));
+    for (const file of ['git-worktree-lifecycle-routes.test.ts', 'home-lock.test.ts', 'grep.test.ts']) {
+      expect(named.has(`${DIR}${file}`), `LIVENESS_ALLOW names ${file}`).toBe(false);
+    }
+    expect(named.has(FIT)).toBe(false);
+  });
+
+  it('L-12: the guard lists 0 FINDING in packages/electron/ (the budget file carries the one bound)', () => {
+    const r = cli(['--list', 'packages/electron/']);
+    expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
+    expect(r.stdout.split('\n').filter((l) => l.startsWith('FINDING'))).toEqual([]);
+  }, 170_000);
 });

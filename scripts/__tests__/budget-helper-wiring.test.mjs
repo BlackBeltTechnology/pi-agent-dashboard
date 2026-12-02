@@ -6,7 +6,8 @@
  * lint, no carve-out marker. A helper whose state a module-level `beforeEach` reassigns is COPIED, not extracted (L-39,
  * a review item), so it has no row here.
  *
- * Each package group appends its rows to `TARGETS` (task 3.8 wrote the server rows; 4.6, 5.5 … 13.9 append theirs).
+ * Each package group appends its rows to `TARGETS` (task 3.8 wrote the server rows; the integration pass added the
+ * remaining D3 named targets of groups 6, 7, 11, 12, 13).
  * Source text only: nothing is executed.
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -16,7 +17,10 @@ import { describe, expect, it } from 'vitest';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
-/** One row per D3 named helper: `helper` and every `pairs` entry are repo-relative; a pair is [blocking, budget sibling]. */
+/**
+ * One row per D3 named helper: `helper` and every `pairs` entry are repo-relative; a pair is [blocking, budget sibling].
+ * `budgetOnly` lists budget files that import the helper with no blocking counterpart (the timing helpers).
+ */
 export const TARGETS = [
   {
     helper: 'packages/server/src/model-proxy/__tests__/helpers/auth-coordination-fixture.ts',
@@ -63,6 +67,109 @@ export const TARGETS = [
       ],
     ],
   },
+  {
+    helper: 'packages/extension/src/__tests__/helpers/credential-guard-harness.ts',
+    pairs: [
+      [
+        'packages/extension/src/__tests__/credential-guard.test.ts',
+        'packages/extension/src/__tests__/credential-guard.budget.test.ts',
+      ],
+    ],
+  },
+  {
+    helper: 'packages/extension/src/__tests__/helpers/project-trust-fixtures.ts',
+    pairs: [
+      [
+        'packages/extension/src/__tests__/project-trust.test.ts',
+        'packages/extension/src/__tests__/project-trust.budget.test.ts',
+      ],
+    ],
+  },
+  {
+    helper: 'packages/extension/src/__tests__/helpers/connection-fakes.ts',
+    pairs: [
+      [
+        'packages/extension/src/__tests__/connection-dropped-frames.test.ts',
+        'packages/extension/src/__tests__/connection-dropped-frames.budget.test.ts',
+      ],
+    ],
+  },
+  {
+    helper: 'packages/extension/src/__tests__/helpers/auto-start-deps.ts',
+    pairs: [
+      [
+        'packages/extension/src/__tests__/server-auto-start-guarded.test.ts',
+        'packages/extension/src/__tests__/server-auto-start-guarded.budget.test.ts',
+      ],
+    ],
+  },
+  {
+    helper: 'packages/extension/src/path-gate/__tests__/helpers/handler-harness.ts',
+    pairs: [
+      [
+        'packages/extension/src/path-gate/__tests__/handler-carveout.test.ts',
+        'packages/extension/src/path-gate/__tests__/handler-carveout.budget.test.ts',
+      ],
+      [
+        'packages/extension/src/path-gate/__tests__/handler.test.ts',
+        'packages/extension/src/path-gate/__tests__/handler.budget.test.ts',
+      ],
+    ],
+  },
+  {
+    helper: 'packages/client/src/lib/__tests__/helpers/selection-dom.ts',
+    pairs: [
+      [
+        'packages/client/src/lib/__tests__/chat-virtual-rows.test.ts',
+        'packages/client/src/lib/__tests__/chat-virtual-rows.budget.test.ts',
+      ],
+    ],
+  },
+  {
+    helper: 'scripts/__tests__/helpers/spec-collateral-fixtures.mjs',
+    pairs: [
+      [
+        'scripts/__tests__/spec-collateral.test.mjs',
+        'scripts/__tests__/spec-collateral.budget.test.mjs',
+      ],
+    ],
+  },
+  {
+    helper: 'scripts/__tests__/helpers/build-test-index.mjs',
+    pairs: [
+      [
+        'scripts/__tests__/select-affected-tests-graph.test.mjs',
+        'scripts/__tests__/select-affected-tests-graph.budget.test.mjs',
+      ],
+    ],
+  },
+  {
+    helper: 'scripts/__tests__/helpers/client-run.mjs',
+    pairs: [
+      [
+        'scripts/__tests__/client-isolate-gate.test.mjs',
+        'scripts/__tests__/client-isolate-gate.budget.test.mjs',
+      ],
+    ],
+  },
+  {
+    helper: 'packages/agent-teams-plugin/src/server/openspec/__tests__/helpers/lifecycle-harness.ts',
+    pairs: [
+      [
+        'packages/agent-teams-plugin/src/server/openspec/__tests__/lifecycle.test.ts',
+        'packages/agent-teams-plugin/src/server/openspec/__tests__/lifecycle.budget.test.ts',
+      ],
+    ],
+  },
+  {
+    helper: 'packages/untrusted-content-guard/src/__tests__/test-support/scan-timing.ts',
+    pairs: [],
+    // both consumers are budget files (the timing helpers have no blocking caller)
+    budgetOnly: [
+      'packages/untrusted-content-guard/src/__tests__/scan-perf.budget.test.ts',
+      'packages/untrusted-content-guard/src/__tests__/scanner.budget.test.ts',
+    ],
+  },
 ];
 
 const EXPORT_RE = /^export\s+(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)/gm;
@@ -97,7 +204,7 @@ export function wiringViolations(target, read = (p) => (existsSync(join(REPO_ROO
   const helperSrc = read(target.helper);
   if (helperSrc === null) return [`${target.helper}: helper module is missing`];
   const names = exportedNames(helperSrc);
-  for (const file of target.pairs.flat()) {
+  for (const file of [...target.pairs.flat(), ...(target.budgetOnly ?? [])]) {
     const src = read(file);
     if (src === null) {
       out.push(`${file}: file is missing`);
