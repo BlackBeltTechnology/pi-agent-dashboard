@@ -165,7 +165,7 @@ alert, or fix or `--accept` by hand and delete the report — not by re-planning
 semantic review step 4.5, in that order, executed only after every automated
 scenario is harness-green and strictly before any `ship-change` step runs. Step
 4.4 SHALL run `check-conventions.mjs --base origin/develop`, the `kb dox lint`
-byte-arm gate, `i18n:lint --strict`, and `i18n:parity`. Step 4.4 SHALL also run `node scripts/codeql-local.mjs --check-baseline-diff origin/develop`. A step 4.4b SHALL run between 4.4 and 4.5: it runs the local CodeQL ratchet; when CodeQL is unavailable it logs the skip and continues; it prunes stale baseline entries with `--prune` and stages the lowered baseline; on new alerts it asks the user, per alert, to fix it or accept it into the baseline with a reason (offering the `operator-authz` reason as a preset only for `js/path-injection`, `js/command-line-injection` and `js/shell-command-constructed-from-input`), stages the baseline after each accept, applies accepts before routing fixes to the fix loop, and ends with a closing `--check-baseline-diff origin/develop` (with `--no-growth` in a headless run) that gates step 4.5; in a headless run new alerts are written to `SHIP_IT_BLOCKED.md` and the run stops. A script error (exit 2) is shown with retry/abort in an interactive run and written to `SHIP_IT_BLOCKED.md` in a headless run; a baseline-diff violation in step 4.4 or in the closing check is shown with revert/abort in an interactive run and written to `SHIP_IT_BLOCKED.md` in a headless run; neither enters the red-test fix loop. Step 4.4b SHALL change `codeql-baseline.json` only through the script's `--prune` and `--accept`. Step 4.4b SHALL NOT make a model call. The skill's
+byte-arm gate, `i18n:lint --strict`, and `i18n:parity`. Step 4.4 SHALL also run `node scripts/codeql-local.mjs --check-baseline-diff origin/develop`. Step 4.4 SHALL also run `node scripts/check-budget-assertions.mjs`; while it exits non-zero, step 4.5 SHALL NOT run and the failure goes to the step-4 fix loop. A step 4.4b SHALL run between 4.4 and 4.5: it runs the local CodeQL ratchet; when CodeQL is unavailable it logs the skip and continues; it prunes stale baseline entries with `--prune` and stages the lowered baseline; on new alerts it asks the user, per alert, to fix it or accept it into the baseline with a reason (offering the `operator-authz` reason as a preset only for `js/path-injection`, `js/command-line-injection` and `js/shell-command-constructed-from-input`), stages the baseline after each accept, applies accepts before routing fixes to the fix loop, and ends with a closing `--check-baseline-diff origin/develop` (with `--no-growth` in a headless run) that gates step 4.5; in a headless run new alerts are written to `SHIP_IT_BLOCKED.md` and the run stops. A script error (exit 2) is shown with retry/abort in an interactive run and written to `SHIP_IT_BLOCKED.md` in a headless run; a baseline-diff violation in step 4.4 or in the closing check is shown with revert/abort in an interactive run and written to `SHIP_IT_BLOCKED.md` in a headless run; neither enters the red-test fix loop. Step 4.4b SHALL change `codeql-baseline.json` only through the script's `--prune` and `--accept`. Step 4.4b SHALL NOT make a model call. The skill's
 composed-skills list SHALL name `review-code`. Step 4.5 SHALL obtain the
 reviewer prompt from the skill's prompt generator and pass it verbatim, and
 SHALL validate the fix ledger before requesting any verification round.
@@ -227,6 +227,11 @@ SHALL validate the fix ledger before requesting any verification round.
 - **WHEN** a headless run reaches the closing check of step 4.4b with a baseline that adds a key or raises a count relative to `origin/develop`
 - **THEN** the check runs with `--no-growth` and fails
 - **AND** `SHIP_IT_BLOCKED.md` names the entry and step 4.5 does not run
+
+#### Scenario: The budget guard stops the ship gate
+
+- **WHEN** a blocking-lane test holds an unlisted budget assertion
+- **THEN** step 4.4 SHALL fail on `node scripts/check-budget-assertions.mjs` and step 4.5 SHALL NOT run
 
 ### Requirement: Dependency gate at ship-it entry
 

@@ -101,8 +101,16 @@ The prohibition extends to REAL-PROCESS outcomes: a test that spawns a process
 (keeper, mock-pi, wrapper, server) SHALL assert its observable outcomes by
 polling a bounded condition, never by a one-shot read taken a fixed interval
 after an event, and SHALL NOT gate on a wall-clock budget tighter than the
-fork-count-scaled contention the suite itself creates (advisory perf budgets
-SHALL carry documented headroom for the parallel run).
+fork-count-scaled contention the suite itself creates.
+
+A wall-clock or process-memory assertion that measures performance (an operation's
+speed or memory) SHALL NOT run in a blocking lane and SHALL NOT be loosened or
+scaled in place to absorb fork contention. It SHALL move to a `*.budget.test.*` file
+of the nightly budget lane, threshold unchanged. A deadline inside a functional case
+SHALL be replaced by awaiting or polling the outcome under the package
+`testTimeout`, as "A REWRITE keeps the case blocking without a duration bound"
+states, and a real-process liveness deadline MAY instead be allow-listed in the budget
+guard as "Every budget assertion has one disposition" states.
 
 #### Scenario: Boot-heavy server test survives contention
 - **WHEN** a server test that boots a full server runs concurrently with the
@@ -165,17 +173,22 @@ SHALL carry documented headroom for the parallel run).
 
 #### Scenario: Wall-clock budgets carry contention headroom
 
-- **WHEN** a test asserts an operation completes inside a wall-clock budget
-- **THEN** the budget SHALL tolerate the parallel suite's fork contention
-- **AND** a budget that fails under a loaded 8-fork run while passing in
-  isolation SHALL be treated as a defect in the budget, not the machine
+- **WHEN** a functional test awaits an outcome under a timeout or a poll ceiling
+- **THEN** the timeout SHALL tolerate the parallel suite's fork contention
+- **AND** a timeout that fails under a loaded 8-fork run while passing in
+  isolation SHALL be treated as a defect in the timeout, not the machine
+
+#### Scenario: A performance budget moves to the budget lane instead of scaling in place
+- **WHEN** a test asserts an operation completes inside a wall-clock budget, or stays under a process-memory ceiling, and the case exists to measure that speed or memory
+- **THEN** the assertion SHALL be in a `*.budget.test.*` file with its threshold unchanged
+- **AND** a budget that fails under a loaded 8-fork run while passing in isolation SHALL NOT be widened in a blocking lane
 
 ### Requirement: Real-process tests run in a dedicated low-concurrency phase
 Server tests that spawn a real operating-system process under test SHALL be collected by a dedicated vitest project that is NOT part of the parallel unit run. Such processes include a keeper, a mock-pi, a wrapper, a signal-forwarding CLI, or a full server process whose outcome is observed through the process table, a socket, or a log file.
 
 That project SHALL NEVER run concurrently with the parallel projects on the same machine. Locally it SHALL run after the parallel projects complete. In CI it MAY instead run on its own runner. It SHALL use at most two concurrent forks and a per-test and per-hook budget of 60 s.
 
-The main server project SHALL exclude exactly the files the real-process project includes, plus `*.budget.test.*` files. A repo-lint test SHALL fail when a file is in both, when a server test file that is not a `*.budget.test.*` file is in neither, or when a test that spawns a process is added to the main project. A server `*.budget.test.*` file is in neither phase by design; the blocking budget lane check, not this lint, refuses one that the budget lane would not run. The single command `npm test` SHALL run both phases in sequence, so local coverage is unchanged.
+The main server project SHALL exclude exactly the files the real-process project includes, plus `*.budget.test.*` files. A repo-lint test SHALL fail when a file is in both, when a server test file that is not a `*.budget.test.*` file is in neither, or when a test that spawns a process is added to the main project. A server `*.budget.test.*` file is in neither phase by design; the blocking budget lane check, not this lint, refuses one that the budget lane would not run. A server budget file that spawns only through `execFile`, `execFileSync` or `execSync` matches no spawn predicate and needs no marker. A server budget file that matches the spawn predicate (a value import of `spawn`, `spawnSync` or `fork` from `node:child_process`, or a call of a listed helper) SHALL carry a `// real-process-exempt: <reason>` marker, a `//` line comment whose reason holds at least one non-whitespace character, because the budget lane runs files one at a time and needs no real-process phase. The single command `npm test` SHALL run both phases in sequence, so local coverage is unchanged.
 
 #### Scenario: Keeper rotation test is not starved
 - **WHEN** `npm test` runs on a loaded runner
@@ -195,6 +208,24 @@ The main server project SHALL exclude exactly the files the real-process project
 - **WHEN** `packages/server/src/access/__tests__/ladder-perf.budget.test.ts` exists and is not listed in the real-process project
 - **THEN** the repo-lint test SHALL pass
 - **AND** neither phase SHALL collect it, and the blocking budget lane check SHALL count it as in the budget lane
+
+#### Scenario: A budget file that only shells out needs no marker
+- **WHEN** a server `*.budget.test.ts` file runs git through `execFileSync` and imports no `spawn`, `spawnSync` or `fork`
+- **THEN** the repo-lint test SHALL pass without a `real-process-exempt` marker
+- **AND** neither phase SHALL collect it
+
+#### Scenario: A type-only import of a spawner is not a spawn
+- **WHEN** a server `*.budget.test.ts` file holds `import type { spawn } from "node:child_process"` and no other spawn form
+- **THEN** the repo-lint test SHALL pass without a `real-process-exempt` marker
+
+#### Scenario: A marker without a reason or outside a line comment does not exempt
+- **WHEN** a server `*.budget.test.ts` file value-imports `spawn` and carries `// real-process-exempt:` with a blank reason, or the text `real-process-exempt: x` only inside a string or block comment
+- **THEN** the repo-lint test SHALL fail naming the file
+
+#### Scenario: A spawning budget file carries the exemption marker
+- **WHEN** a server `*.budget.test.ts` file value-imports `spawn` from `node:child_process`
+- **THEN** the repo-lint test SHALL fail unless the file carries `// real-process-exempt: <reason>` with a non-empty reason
+- **AND** with the marker the file SHALL be in neither phase and SHALL run in the budget lane
 
 #### Scenario: Single command still covers everything
 - **WHEN** a developer runs `npm test`
@@ -270,6 +301,10 @@ The jsdom client project SHALL run with `isolate: false` only if all of the foll
 ### Requirement: Budget test files run only in the nightly budget lane
 A budget test bounds a wall-clock duration or process-memory amount from above, or one by another. A budget file is named `<name>.budget.test.<ext>`. Each vitest config collecting one SHALL exclude `*.budget.test.*` unless `RUN_BUDGET_TESTS=1`. No budget case SHALL execute in `npm test`, a PR CI lane or the publish tag gate. Of the repo's scripts, configs and workflows, only `test:budget` SHALL set `RUN_BUDGET_TESTS`. In CI only the nightly `ubuntu-latest` budget job SHALL run them.
 
+A budget file SHALL carry no opt-in environment gate of its own (`PI_BENCH`, `RUN_CI_SCENARIOS`, `CI_SCENARIOS`, an adoption flag): the lane is the opt-in, and a case a gate would skip there reads as passing without running. A condition that only selects which case registers, where every registered case executes, is not a gate. A case moved into a budget file SHALL drop such a gate. A case that stays outside the lane under a declared opt-in measurement gate is governed by "A budget-assertion guard reports budget assertions in blocking lanes".
+
+Every package with a budget file SHALL be collected by a project of the root vitest config that excludes `*.budget.test.*` unless `RUN_BUDGET_TESTS=1`. The `electron` package is not a root project, so `packages/electron/vitest.budget.config.ts` SHALL be a hand-listed root project, as `packages/electron/vitest.build-contract.config.ts` is. It SHALL include `src/**/*.budget.test.ts` and apply the budget exclusion, so it collects a file only under `RUN_BUDGET_TESTS=1`.
+
 #### Scenario: The local suite does not collect budget files
 - **WHEN** a developer runs `npm test` without `RUN_BUDGET_TESTS` set
 - **THEN** no `*.budget.test.*` file SHALL be collected, and none of its code SHALL run
@@ -283,6 +318,16 @@ A budget test bounds a wall-clock duration or process-memory amount from above, 
 - **WHEN** a developer runs `npm run test:budget`
 - **THEN** only `*.budget.test.*` files SHALL execute, one file at a time
 - **AND** a case SHALL be skipped only by a runtime gate of its own, such as the blender real-runtime gate on a machine without that runtime
+
+#### Scenario: An electron budget file is collected by a root project
+- **WHEN** `packages/electron/src/lib/browser-host/__tests__/tee.budget.test.ts` exists and `npm run test:budget` runs
+- **THEN** the root project `packages/electron/vitest.budget.config.ts` SHALL collect it
+- **AND** without `RUN_BUDGET_TESTS` that project SHALL collect no file, and the blocking lane check SHALL pass
+
+#### Scenario: A moved opt-in benchmark drops its gate
+- **WHEN** `route-admission.bench.test.ts`, which is skipped unless `PI_BENCH` is set, becomes `route-admission.budget.test.ts`
+- **THEN** the budget file SHALL hold no `PI_BENCH` gate
+- **AND** every case in it SHALL run in the nightly budget job
 
 #### Scenario: A deterministic byte budget stays blocking
 - **WHEN** a test asserts a bundle's byte size, as `mdi-chunk-size` does
@@ -301,7 +346,7 @@ A budget test bounds a wall-clock duration or process-memory amount from above, 
 - **THEN** `ci-result` SHALL still need `blender-real` and `ci-scenarios`, and neither job SHALL be `continue-on-error`
 
 ### Requirement: A blocking lane check refuses a budget file outside the budget lane
-A blocking check SHALL fail the `ci` job of PR CI and `npm test` when a vitest command of `npm test`, run without `RUN_BUDGET_TESTS`, collects a budget file, or when a tracked budget file is in no project of the root vitest config (the projects `npm run test:budget` runs) that excludes it with the budget entry, judged from the resolved project configs without setting `RUN_BUDGET_TESTS`. The check SHALL be separate from the warn-only budget-assertion guard.
+A blocking check SHALL fail the `ci` job of PR CI and `npm test` when a vitest command of `npm test`, run without `RUN_BUDGET_TESTS`, collects a budget file, or when a tracked budget file is in no project of the root vitest config (the projects `npm run test:budget` runs) that excludes it with the budget entry, judged from the resolved project configs without setting `RUN_BUDGET_TESTS`. The check SHALL be separate from the blocking budget-assertion guard.
 
 #### Scenario: A budget file a blocking run would collect fails the check
 - **WHEN** a pull request adds `packages/x/src/__tests__/a.budget.test.ts` to a package whose vitest config does not exclude `*.budget.test.*` files
@@ -336,6 +381,18 @@ The budget cases observed failing in CI before the lane existed SHALL be in budg
 ### Requirement: A budget-assertion guard reports budget assertions in blocking lanes
 A guard SHALL report each upper-bound assertion outside `*.budget.test.*` files whose measured side holds a same-file clock or process-memory reading or a listed helper call, and each relative bound. It SHALL read a multi-line assertion as one statement, trace readings through assignments, `push`/`set` collections and same-file functions within the case, and ignore a clock faked for the case. A bare reading as bound side SHALL NOT be reported.
 
+The guard SHALL NOT report these shapes, which are not budgets:
+
+- a reading or tainted identifier held only in an object-literal property value, when its taint is neither a duration nor memory, including in a same-file function's `return` expression: `{ timestamp: Date.now() }` does not make the object a reading; `return { times }` with `times` holding durations still taints;
+- a same-file function as a reading source, unless any `return` expression at its own level holds a reading or a value derived from one;
+- a comparison where neither side is derived, which is an ordering check: each side is one bare instant reading, one identifier or member chain carrying only an instant taint, or an expression holding no reading. A taint is derived when arithmetic with a reading built it, or when it holds a duration reading or a memory reading;
+- `Math.abs(a - b)` where both operands carry an instant-class taint (a bare instant reading or a name holding only instants); an operand that holds a duration or memory reading, or is derived by arithmetic over a reading, keeps the assertion reported;
+- `expect(X).toBeGreaterThan(M)` or `toBeGreaterThanOrEqual(M)` as an upper bound on `M`, when `X` may itself be a clock value. `X` counts as a constant limit only when it is a numeric-literal expression (numeric literals joined by `+ - * / %` and parentheses, optionally followed by `as const`), a `const` bound to one, or a bare identifier that is a named or default value-import (not `import type`, not a namespace member); a property or call result, such as an expiry timestamp, is treated as a possible clock value.
+
+The guard SHALL also report a reading taken from a `monitorEventLoopDelay` histogram (`.max`, `.percentile(`, `.mean`), a reading reached through a destructured `.entries()` or a `for…of` over a tainted collection, and a reading pushed into an indexed collection (`times[k].push(`). `process.cpuUsage()` SHALL NOT count as a reading. `process.hrtime(<arg>)`, `process.uptime()`, `startLagMonitor()` and the listed helper `withEventLoopLag()` SHALL be duration readings.
+
+The guard SHALL NOT report an assertion inside a `describe`, `it` or `test` declared, directly or on an enclosing `describe` at any depth, with exactly `runIf(process.env.<NAME>)`, `runIf(process.env.<NAME> === "1")`, `skipIf(!process.env.<NAME>)` or `skipIf(process.env.<NAME> !== "1")` (`process.env["<NAME>"]` equivalent) when `<NAME>` is in the guard's exported list of declared opt-in measurement gates. That list SHALL hold `KB_MEASURE` only. `PI_BENCH`, `RUN_CI_SCENARIOS`, `CI_SCENARIOS`, `RUN_CONTENTION_SOAK` and an adoption flag SHALL NOT be measurement gates. Any other condition, a reversed polarity included, SHALL NOT be a gate.
+
 #### Scenario: A memory ceiling is reported
 - **WHEN** a non-budget test file asserts `expect(process.memoryUsage().rss - rss0).toBeLessThan(limit)`
 - **THEN** the guard SHALL report the file and line
@@ -364,43 +421,346 @@ A guard SHALL report each upper-bound assertion outside `*.budget.test.*` files 
 - **WHEN** a test asserts `expect(record.createdAt).toBeLessThanOrEqual(Date.now())`
 - **THEN** the guard SHALL NOT report it
 
+#### Scenario: A timestamp stored in an object literal is not a reading
+- **WHEN** a test builds `{ timestamp: Date.now(), id: "a" }` and asserts `expect(Object.keys(record)).toHaveLength(2)` or `expect(list.length).toBeLessThan(5)` on it
+- **THEN** the guard SHALL NOT report the assertion
+
+#### Scenario: A function is a reading source only through its return value
+- **WHEN** a same-file helper calls `Date.now()` to stamp a log line and returns an unrelated value, and a case asserts an upper bound on that value
+- **THEN** the guard SHALL NOT report the assertion
+- **AND** a helper whose `return` expression holds `performance.now() - t0` SHALL still taint its callers
+
+#### Scenario: A comparison with neither side derived is an ordering check
+- **WHEN** a test asserts `expect(Date.now()).toBeLessThanOrEqual(record.expiresAt)`, or `expect(a).toBeLessThan(b)` where `a` and `b` are bare identifiers holding instants
+- **THEN** the guard SHALL NOT report the assertion
+
+#### Scenario: An instant-only count side is an ordering check
+- **WHEN** a test asserts `expect(w.probe.mock.calls.length).toBeLessThanOrEqual(2)` where `w` is tainted only by `w.starts.set(P, NOW)` and `NOW = Date.now()`
+- **THEN** the guard SHALL NOT report the assertion
+
+#### Scenario: A duration reading is derived
+- **WHEN** a test asserts `expect(elapsedMs).toBeLessThan(LIMIT)` after `const { elapsedMs } = await withEventLoopLag(fn)`, or `expect(process.hrtime(t)[0]).toBeLessThan(1)`
+- **THEN** the guard SHALL report the assertion
+
+#### Scenario: A duration in an object literal still taints
+- **WHEN** a same-file function returns `{ p99Ms: h.percentile(99) / 1e6 }`, or `{ times }` with `times` holding `performance.now() - t0` samples, and a case asserts an upper bound on the returned member
+- **THEN** the guard SHALL report the assertion
+
+#### Scenario: An elapsed value is not an ordering check
+- **WHEN** a test asserts `expect(elapsed).toBeLessThan(100)` where `const elapsed = performance.now() - t0`
+- **THEN** the guard SHALL report the assertion
+
+#### Scenario: A deadline form is not an ordering check
+- **WHEN** a test asserts `expect(Date.now()).toBeLessThan(t0 + 1000)`, or `expect(end).toBeLessThan(start + 50)` where `end` and `start` hold `performance.now()` instants
+- **THEN** the guard SHALL report the assertion, because one side is derived by arithmetic over a reading
+
+#### Scenario: An absolute difference of two instants is not a budget
+- **WHEN** a test asserts `expect(Math.abs(t1 - t2)).toBeLessThan(5)` where `t1` and `t2` are `Date.now()` readings
+- **THEN** the guard SHALL NOT report the assertion
+
+#### Scenario: An absolute difference of two durations is still reported
+- **WHEN** a test asserts `expect(Math.abs(d1 - d2)).toBeLessThan(5)` where `d1 = performance.now() - t0` and `d2 = performance.now() - t1`
+- **THEN** the guard SHALL report the assertion
+
+#### Scenario: A lower bound on a clock value is not an upper bound on the limit
+- **WHEN** a test asserts `expect(entry.expiresAt).toBeGreaterThan(Date.now() + 1000)`, where `entry.expiresAt` is a property result
+- **THEN** the guard SHALL NOT report the assertion
+- **AND** `expect(LIMIT_MS).toBeGreaterThan(performance.now() - t0)`, where `LIMIT_MS` is a `const` bound to a numeric literal, SHALL be reported as an upper bound on the measured difference
+- **AND** `expect(L).toBeGreaterThan(performance.now() - t0)` with `const L = 10_000 + 20_000` SHALL be reported
+
+#### Scenario: An event-loop-delay histogram is reported
+- **WHEN** a non-budget test asserts `expect(histogram.max / 1e6).toBeLessThan(200)` on a `monitorEventLoopDelay()` histogram, or `expect(histogram.percentile(99)).toBeLessThan(limit)`
+- **THEN** the guard SHALL report the file and line
+
+#### Scenario: A destructured entry of a tainted collection is reported
+- **WHEN** a non-budget test pushes `performance.now() - t0` into a `Map`, reads it back with `for (const [key, ms] of times.entries())` and asserts `expect(ms).toBeLessThan(100)`, or pushes into `times[k]` and asserts on `times[k]`
+- **THEN** the guard SHALL report the assertion
+
+#### Scenario: A CPU-time sample is not a reading
+- **WHEN** a test asserts an upper bound on a value computed from `process.cpuUsage()`
+- **THEN** the guard SHALL NOT report it
+
+#### Scenario: A case under a declared measurement gate is not reported
+- **WHEN** a test file declares `describe.skipIf(!process.env.KB_MEASURE)` and asserts an upper bound on an event-loop-delay reading (`withEventLoopLag(…).maxDelayMs`) inside it
+- **THEN** the guard SHALL NOT report the assertion
+
+#### Scenario: Another environment gate is not a measurement gate
+- **WHEN** a non-budget test asserts an upper bound on a `performance.now()` difference inside `describe.skipIf(!process.env.PI_BENCH)`, or inside `it.runIf(process.env.RUN_CONTENTION_SOAK)`, or inside the reversed `describe.skipIf(process.env.KB_MEASURE)`
+- **THEN** the guard SHALL report the assertion
+
 #### Scenario: A measurement taken in another module is out of reach
 - **WHEN** the clock or memory reading happens only inside an imported helper module that is not on the guard's helper list, inside a spawned child process, or the comparison happens inside a predicate function such as `withinBudget`
 - **THEN** the guard is not required to report the assertion
 
-### Requirement: The budget guard runs warn-only in PR CI
-The guard SHALL run in the `ci` job of PR CI in a warn-only mode. It SHALL write each finding as a warning annotation and the count and list to the job summary, and SHALL exit 0 whatever it finds, including on its own internal error. No job, `ci-result` input or ship gate SHALL fail because of a guard finding. It SHALL NOT analyse `*.budget.test.*` files; the blocking lane check governs them.
-
-#### Scenario: A new elapsed-time ceiling is reported, not failed
-- **WHEN** a pull request adds `const t0 = performance.now(); …; expect(performance.now() - t0).toBeLessThan(50)` to `packages/x/src/__tests__/a.test.ts`
-- **THEN** the guard step SHALL write a warning naming the file and line and list it in the job summary
-- **AND** the `ci` job SHALL NOT fail because of it
-
-#### Scenario: The guard's own error does not fail the job
-- **WHEN** the guard cannot read a file or its analyzer throws
-- **THEN** the guard step SHALL write a warning naming the error and SHALL exit 0
-
 ### Requirement: The guard's liveness allow-list holds real-process liveness deadlines with a written reason
-The guard SHALL hold a liveness allow-list for real-process liveness deadlines. Each entry SHALL name a file, the normalized first line of one assertion, and a written reason naming the process event or production timeout the bound equals. An entry SHALL exempt exactly that assertion. The guard SHALL report an entry with an empty reason, no match, or more than one match.
+The guard SHALL hold a liveness allow-list for real-process liveness deadlines. Each entry SHALL name a file, the title of the enclosing test case, the normalized first line of one assertion in that case, and a written reason. The case title SHALL be the raw source text of the innermost `it`/`test` title (string or template literal, escapes and `${…}` verbatim), whitespace runs collapsed to one space and trimmed; a non-literal title, or an assertion outside any case, SHALL use the empty title. Review SHALL admit an entry only when its reason names the spawned process or binary, or its spawn site, and the process event or the production, spec or case timeout the bound is built from, plus the slack and the outer deadline it stays below. The four entries carried from `stabilize-blocking-test-lanes` SHALL be kept with their reasons as rewritten under the new key, even when no outer deadline lies below the case timeout. An entry SHALL exempt exactly the assertion whose file, enclosing case title and normalized first line all match. The guard SHALL report an entry with an empty reason, no match, or more than one match. The guard SHALL NOT check what kind of file holds the assertion, and SHALL NOT check the content of the reason beyond its being non-empty; admission under the rule of "Every budget assertion has one disposition" is owned by review.
 
 #### Scenario: An allow-listed liveness deadline is not reported
-- **WHEN** `packages/server/src/rpc-keeper/__tests__/keeper.test.ts` asserts `expect(maxLatencyMs).toBeLessThan(1050)` and the allow-list holds that file, that text and a reason naming the production write timeout
+- **WHEN** `packages/server/src/rpc-keeper/__tests__/keeper.test.ts` asserts `expect(maxLatencyMs).toBeLessThan(1050)` inside its P1 case, and the allow-list holds that file, that case title, that text and a reason naming the keeper process and the case's own per-line write budget
 - **THEN** the guard SHALL NOT report that occurrence
-- **AND** its `--list` output SHALL show it as allow-listed
+- **AND** its `--list` output SHALL show it as allow-listed with the entry's file, case title and text
 
 #### Scenario: A trailing comment does not break a match
 - **WHEN** `packages/server/src/__tests__/cli-foreground-real.test.ts` holds `expect(Date.now() - t0).toBeLessThan(10_000 + 20_000); // classify budget + boot slack` and the allow-list entry's text is `expect(Date.now() - t0).toBeLessThan(10_000 + 20_000)`
 - **THEN** the entry SHALL match that one assertion
+
+#### Scenario: Two identical lines in different cases are told apart by the case title
+- **WHEN** `packages/flows-plugin/src/bridge/__tests__/flow-tool-registry.test.ts` holds `expect(Date.now() - t0).toBeLessThan(2_500)` in the case `E13: output over the cap is cut off and the child killed within 2 s` and again in the case `X1: timeout kills the child and its grandchild within 2 s`, and the allow-list holds one entry per case title
+- **THEN** each entry SHALL match exactly one assertion
+- **AND** the guard SHALL NOT report either entry as ambiguous
+
+#### Scenario: Admission needs no file-level check
+- **WHEN** an allow-list entry names a file outside `packages/server/vitest.real-process-files.ts`, such as a `flows-plugin` or `mockup-loop` test, and holds a non-empty reason
+- **THEN** the guard SHALL accept the entry
 
 #### Scenario: An entry without a reason is reported
 - **WHEN** an allow-list entry has an empty reason
 - **THEN** the guard SHALL report the entry
 
 #### Scenario: A stale allow-list entry is reported
-- **WHEN** an allow-list entry matches no assertion in its file
+- **WHEN** an allow-list entry matches no assertion in its file and case
 - **THEN** the guard SHALL report the entry
 
 #### Scenario: An ambiguous allow-list entry is reported
-- **WHEN** an allow-list entry's text begins two assertions in its file
+- **WHEN** an allow-list entry's text begins two assertions in its case
 - **THEN** the guard SHALL report the entry
 - **AND** it SHALL NOT exempt either assertion
+
+### Requirement: The budget guard blocks PR CI and the ship gate
+The guard SHALL run with no flag in the `ci` job of PR CI and in step 4.4 of the ship-it skill (`.pi/skills/ship-it/SKILL.md` and `SKILL.agent.md`), over the whole tree. It SHALL exit non-zero on any finding and on its own internal error, and SHALL write each finding and internal error as an error annotation. An unknown option and a failed job-summary write are internal errors. No baseline or ignore file SHALL exist. It SHALL NOT analyse `*.budget.test.*` files.
+
+#### Scenario: A new elapsed-time ceiling fails the job
+- **WHEN** a pull request adds `const t0 = performance.now(); …; expect(performance.now() - t0).toBeLessThan(50)` to `packages/x/src/__tests__/a.test.ts`
+- **THEN** the guard step SHALL write an error annotation naming the file and line and list it in the job summary
+- **AND** the `ci` job SHALL fail
+
+#### Scenario: The guard's own error fails the job
+- **WHEN** the guard cannot read a file or its analyzer throws
+- **THEN** the guard step SHALL write an error annotation naming the cause and SHALL exit non-zero
+
+#### Scenario: An unknown option fails the job
+- **WHEN** the guard runs with no mode flag and an option it does not know, such as `--wran`
+- **THEN** it SHALL write `::error::budget guard error: unknown option --wran` and SHALL exit 1
+- **AND** it SHALL NOT run the scan with the option ignored
+
+#### Scenario: A job summary that cannot be written fails the job
+- **WHEN** the guard runs over a clean tree with `GITHUB_STEP_SUMMARY` set to a path it cannot write
+- **THEN** it SHALL write an `::error::budget guard error:` annotation naming the cause and SHALL exit 1
+
+#### Scenario: The job summary lists the findings
+- **WHEN** the guard reports findings and a job summary is available
+- **THEN** it SHALL append a findings table to the job summary
+
+#### Scenario: A clean run still writes the summary heading
+- **WHEN** the guard runs with no flag over a tree with no finding and `GITHUB_STEP_SUMMARY` names a writable file
+- **THEN** it SHALL append the same heading as in `--warn` mode with a count of 0
+- **AND** it SHALL exit 0
+
+#### Scenario: `npm test` runs the guard
+- **WHEN** `npm test` runs over a tree holding a guard finding
+- **THEN** the wrapper test of the `scripts` project SHALL run the guard over the tree and fail
+
+#### Scenario: No step passes the warn flag
+- **WHEN** `ci.yml`, `.pi/skills/ship-it/SKILL.md` and `SKILL.agent.md` are read
+- **THEN** none of them SHALL pass `--warn` to the guard
+
+#### Scenario: The ship gate runs the guard
+- **WHEN** an agent follows the check list of step 4.4 of the ship-it skill
+- **THEN** the list SHALL include the guard command without `--warn`
+- **AND** a guard finding SHALL block the ship
+
+#### Scenario: The tree is clean and no baseline exists
+- **WHEN** the guard runs over the whole repository at the commit that turns it blocking
+- **THEN** it SHALL report no finding and exit 0
+- **AND** the repository SHALL hold no baseline file listing tolerated findings
+
+#### Scenario: Budget files are not analysed
+- **WHEN** a `*.budget.test.ts` file asserts an upper bound on a `performance.now()` difference
+- **THEN** the guard SHALL NOT report it
+
+### Requirement: A budget-exempt marker excuses one non-budget occurrence
+A test MAY mark a flagged non-budget assertion with `// budget-exempt: <reason>`, trailing on the first line of the flagged statement or alone on the line above it; each form attaches to that one line only. The marker SHALL exempt that occurrence only. The guard SHALL report a marker with an empty reason (which exempts nothing) or no flagged assertion, and SHALL refuse one on a duration (any clock difference not shifted by a constant) or memory reading, directly or through taint.
+
+#### Scenario: A marker excuses a count over a tainted object
+- **WHEN** a test runs `const at = Date.now() + 1_000; reg.set(id, at);` and asserts `expect(reg.size).toBeLessThanOrEqual(2)` with `// budget-exempt: entry count — the map holds a shifted instant`
+- **THEN** the guard SHALL NOT report the assertion
+- **AND** the same assertion without the marker SHALL be reported
+
+#### Scenario: A marker excuses a delay from an injected clock
+- **WHEN** a recorder `clock = fakeClock(Date.now() - 1_000)` (an instant shifted by a constant, not a duration) is injected and a test asserts `expect(clock.sleeps[0]).toBeLessThan(cap)` with a marker carrying a non-empty reason
+- **THEN** the guard SHALL NOT report the assertion
+
+#### Scenario: A marker on a duration is refused
+- **WHEN** an assertion `expect(elapsed).toBeLessThan(limit)` has a measured side `elapsed` holding `Date.now() - t0`, and carries a `budget-exempt` marker with a reason
+- **THEN** the guard SHALL report the assertion as a finding
+- **AND** it SHALL report that the marker is refused
+
+#### Scenario: A marker on a direct memory reading is refused
+- **WHEN** an assertion `expect(process.memoryUsage().rss).toBeLessThan(limit)` carries a `budget-exempt` marker with a reason
+- **THEN** the guard SHALL report the assertion as a finding
+
+#### Scenario: A marker with an empty reason is a finding
+- **WHEN** a test carries `// budget-exempt:` with nothing after the colon, trailing or above a flagged statement
+- **THEN** the guard SHALL report the marker
+- **AND** it SHALL report the flagged statement too, because an empty-reason marker exempts nothing
+
+#### Scenario: A marker away from its statement attaches to nothing
+- **WHEN** a `// budget-exempt: reason` comment sits on a continuation line of the flagged statement, two lines above its first line, or trails a code line above the statement
+- **THEN** the guard SHALL report the marker as attaching to nothing
+- **AND** it SHALL report the flagged assertion
+
+#### Scenario: A marker that flags nothing is a finding
+- **WHEN** a `// budget-exempt: stale` marker sits above an assertion the guard does not flag
+- **THEN** the guard SHALL report the marker
+
+#### Scenario: A marker on an allow-listed assertion is reported
+- **WHEN** a marker sits on an assertion that the liveness allow-list exempts, or on an assertion under a declared measurement gate
+- **THEN** the guard SHALL apply the allow-list first, so the marker's attached assertion is not flagged
+- **AND** the guard SHALL report the marker
+
+#### Scenario: A duration is a difference of two clock values
+- **WHEN** an assertion's measured side holds `Date.now() + 5` or `Date.now() - DAY` (`const DAY = 86_400_000`) and carries a marker with a reason
+- **THEN** the guard SHALL NOT treat it as a duration: a clock value minus a constant (a numeric literal, a `const` bound to one, or a value import), or plus an operand with no reading, SHALL NOT be a duration
+- **AND** `Date.now() - t0` with `t0 = Date.now()`, or `h.max` of an event-loop-delay histogram, SHALL make the marker refused
+- **AND** `Date.now() - x` where `x` is not such a constant (a `let`, a parameter, a member chain, a call) SHALL make the marker refused
+- **AND** a duration reading (`process.uptime()`, `process.hrtime(<arg>)`, `startLagMonitor()`, `withEventLoopLag()`, or an event-loop-delay histogram's `.max`/`.mean`/`.percentile(`), and any memory-class reading or taint, SHALL make the marker refused
+
+#### Scenario: A marker inside a string literal is ignored
+- **WHEN** a test file holds the string `'x // budget-exempt: y'` above a flagged assertion
+- **THEN** the guard SHALL NOT count the string as a marker
+- **AND** it SHALL report the flagged assertion
+
+#### Scenario: A marker does not waive a second occurrence
+- **WHEN** a case holds two flagged assertions and a marker on only the first
+- **THEN** the guard SHALL report the second
+
+### Requirement: Every budget assertion has one disposition
+Every upper-bound wall-clock or process-memory assertion found outside a budget file, by the guard or by a hand pass over cases the guard cannot see, SHALL end in exactly one of NOT-A-BUDGET (guard-fixed, marked or edited), EXEMPT (a gated case only), ALLOW-LIST, MOVE or REWRITE, chosen by the first matching rule R0–R8. The four entries carried from `stabilize-blocking-test-lanes` SHALL stay ALLOW-LIST. MOVE keeps no duration bound in a blocking lane.
+
+#### Scenario: R0 — not a budget
+- **WHEN** a flagged assertion is a deterministic byte size or count, a lower bound, a clock faked for the case, an injected clock, a value not derived from a real reading (for example a model threshold), an ordering check (including an overlap check asserted from start and end instants), a poll ceiling whose case title or comment states no time as a promise, or a case under a declared opt-in measurement gate
+- **THEN** the disposition SHALL be NOT-A-BUDGET, or EXEMPT for the gated case
+- **AND** a flagged one SHALL be cleared by a general guard rule, a `budget-exempt` marker, or a test edit that removes the reading from the bound
+
+#### Scenario: R1 — a real-process liveness deadline is allow-listed
+- **WHEN** the assertion is the liveness deadline of a real OS process (a `child_process` child, a real server binary or a real browser), its bound is a production, spec or case timeout plus a slack the reason states, below the outer deadline it tells apart, and it is the only thing in the case that tells the own deadline from an outer one
+- **THEN** the disposition SHALL be ALLOW-LIST
+
+#### Scenario: R2 and R3 — a memory amount and a relative bound move
+- **WHEN** the bound is a process-memory amount, or one measurement compared with another
+- **THEN** the disposition SHALL be MOVE
+
+#### Scenario: R4 — a performance measurement moves, with a functional split
+- **WHEN** a case is named as a performance measurement (a P-id, perf, bench, latency, throughput, overhead, p95, p99, a percentile, or a "budget" in a time or memory unit)
+- **THEN** the disposition SHALL be MOVE
+- **AND** a blocking copy without the bound SHALL stay when the case also asserts a functional outcome that no blocking case asserts
+
+#### Scenario: R5 — a timeout path with an asserted outcome is rewritten
+- **WHEN** the assertion bounds a timeout, abort, kill or hang path and the case asserts the outcome
+- **THEN** the disposition SHALL be REWRITE
+
+#### Scenario: R6 and R7 — complexity words and a lone bound move
+- **WHEN** the assertion bounds complexity or speed by its own words (linear, quadratic, fast, slow, "ms per", or "within N ms" as the point of the case), or is the only assertion of its case
+- **THEN** the disposition SHALL be MOVE
+
+#### Scenario: R8 — the remainder
+- **WHEN** no earlier rule matches
+- **THEN** the disposition SHALL be REWRITE if a fake clock or an overlap check can replace the bound
+- **AND** otherwise MOVE
+
+#### Scenario: A performance measurement of a spawned process moves
+- **WHEN** a case spawns a real child and asserts a per-operation latency of it, such as `P2: per-request spawn latency`, with other assertions that the requests were served
+- **THEN** R1 SHALL NOT match, because a per-operation latency is a performance measurement, not a liveness deadline
+- **AND** R4 SHALL apply
+- **AND** the bound SHALL move to a budget file, and a blocking copy SHALL keep the assertion that the requests were served
+
+#### Scenario: A real-process deadline whose outcome tells the timeouts apart is rewritten
+- **WHEN** a case waits for a spawned child under its own timeout, asserts `exited`, and also bounds the wait by a 5 s ceiling, in a case not named as performance (no rule R2–R4 matches)
+- **THEN** the disposition SHALL be REWRITE, not ALLOW-LIST
+- **AND** the ceiling SHALL be removed while `exited` stays asserted
+
+#### Scenario: A kill deadline that nothing else tells apart is allow-listed
+- **WHEN** a case runs `sh -c "cat payload; sleep 30"` through the flow tool shell, and `expect(Date.now() - t0).toBeLessThan(2_500)` is the only assertion that distinguishes a kill at the output cap from the 30 s sleep ending
+- **THEN** the disposition SHALL be ALLOW-LIST with a reason naming the child, the 2 s kill timeout, the 500 ms slack, and the 30 s sleep it stays below
+
+#### Scenario: A carried seed entry stays allow-listed
+- **WHEN** `keeper.test.ts` P1 asserts `expect(maxLatencyMs).toBeLessThan(1050)` and that assertion is one of the four carried entries
+- **THEN** its disposition SHALL be ALLOW-LIST
+
+#### Scenario: A worker thread is not a real process
+- **WHEN** a case bounds the shutdown of a `worker_threads` Worker with a duration assertion
+- **THEN** R1 SHALL NOT match
+- **AND** the case SHALL be rewritten or moved by a later rule
+
+#### Scenario: A production-policy budget is rewritten, not moved
+- **WHEN** a case asserts that a batch is admitted within the production whole-batch admission budget of 10 seconds, and asserts the admission outcome
+- **THEN** R4 SHALL NOT match, because the budget is a production policy and not a performance measurement
+- **AND** R5 SHALL apply and the case SHALL be rewritten
+
+#### Scenario: A complexity-only case moves whole
+- **WHEN** a case runs a ReDoS input and asserts only that it finishes within 100 ms
+- **THEN** the whole case SHALL move to a budget file
+- **AND** no blocking copy SHALL remain
+
+#### Scenario: An anti-vacuity partner moves with its performance case
+- **WHEN** a performance case is protected from vacuity by sibling cases in the same file that fail if the measured work is skipped, as `display-fit-perf` X1, E1, E2 and X2 do
+- **THEN** the partners SHALL move to the budget file with it
+
+#### Scenario: A poll ceiling that states no promise is not a budget
+- **WHEN** a hand-rolled `waitFor(pred, 3000)` helper polls a condition and the case title states no time
+- **THEN** the ceiling SHALL be classified NOT-A-BUDGET
+
+### Requirement: A REWRITE keeps the case blocking without a duration bound
+A REWRITE SHALL remove the duration assertion of a liveness deadline inside a functional case and keep the case in its blocking lane, where it still fails on a hang. The case SHALL await or poll the outcome under the package `testTimeout`, and SHALL NOT replace the bound with a fixed sleep or a shortened per-test timeout.
+
+#### Scenario: A deadline becomes an awaited outcome
+- **WHEN** a case asserts `expect(Date.now() - t0).toBeLessThan(1000)` after awaiting a shutdown and `ok: false` is the outcome of a timeout
+- **THEN** the rewritten case SHALL await the shutdown under the package `testTimeout` and assert `ok: false` and the reason that tells the own timeout from an outer one
+- **AND** it SHALL hold no duration assertion
+
+#### Scenario: Elapsed time under test is faked and overlap is asserted by events
+- **WHEN** the behaviour under test is the elapsed time itself, or two operations must overlap
+- **THEN** the case SHALL fake the clock, or assert the overlap from start and end events
+- **AND** it SHALL NOT assert a real duration
+
+#### Scenario: A rewritten case still fails on a hang
+- **WHEN** the code under test never settles
+- **THEN** the rewritten case SHALL fail with the package `testTimeout` error
+
+#### Scenario: A real window comes from a larger production option
+- **WHEN** a case needs the code under test to wait a real window before it decides
+- **THEN** the blocking copy SHALL pass a larger production option such as `staleMs`
+- **AND** it SHALL NOT shorten the test's own timeout or insert a fixed sleep
+
+#### Scenario: A spec-stated bound gets a timed copy in the budget lane
+- **WHEN** a capability spec states that a plugin WebSocket closes with code 1001 within 1 s, and the test asserts the close code and the 1 s bound
+- **THEN** the blocking case SHALL assert the close code without the bound
+- **AND** a copy asserting the 1 s bound SHALL be in a budget file
+
+#### Scenario: A MOVE keeps its functional half blocking
+- **WHEN** a moved case also asserts a functional outcome that no blocking case asserts
+- **THEN** a blocking copy of the case without the bound SHALL stay outside the budget file
+- **AND** a blocking copy SHALL NOT shrink the load of the original
+
+### Requirement: A time or memory bound stated in a capability spec is verified by the nightly budget lane
+A time or memory bound that a capability spec states as a performance requirement SHALL be verified by a case in a `*.budget.test.*` file of the nightly budget lane, not by a blocking lane, with the threshold unchanged. A production timeout that a spec states as behaviour SHALL stay verified by its outcome in a blocking case. A spec that names the suite, lane or gate enforcing its bound SHALL be amended by the change that moves that case.
+
+#### Scenario: A p95 bound lands in the budget lane
+- **WHEN** a capability spec states `p95 < 300 ms` for an endpoint and the enforcing assertion sits in a blocking test
+- **THEN** the case SHALL be in a `*.budget.test.*` file with the threshold `300` unchanged
+- **AND** a blocking copy without the bound SHALL remain if the case asserts a functional outcome no blocking case asserts
+
+#### Scenario: A spec-stated behavioural timeout stays blocking by its outcome
+- **WHEN** a capability spec states that a worktree batch is admitted within a 10 s production policy budget
+- **THEN** the blocking case SHALL assert the admission outcome without a duration bound
+- **AND** the spec SHALL NOT be amended
+
+#### Scenario: An opt-in measurement gate named by a spec stays true
+- **WHEN** `kb-plugin-index-jobs` states that the main-thread delay is asserted by an opt-in `KB_MEASURE=1` measurement test, not by the default test suite
+- **THEN** the `KB_MEASURE` cases SHALL stay outside a budget file under the declared gate
+- **AND** the spec text SHALL stay unchanged
+
+#### Scenario: A mismatch between a spec number and a test number is not re-tuned
+- **WHEN** a capability spec states 20 s and a test asserts 31.5 s for the same operation
+- **THEN** the case SHALL move with its existing threshold
+- **AND** the mismatch SHALL be recorded as a follow-up, not corrected in the move
