@@ -1,0 +1,48 @@
+--- lane unset root (count .budget.test. in electron):
+0
+--- lane unset in electron cwd:
+0
+--- lane 1 root:
+[electron-budget] packages/electron/src/__tests__/zz-tmp.budget.test.ts
+--- run lane 1 project:
+
+ RUN  v4.1.11 /Users/robson/Project/pi-agent-dashboard/.worktrees/os-migrate-budget-assertions
+
+No test files found, exiting with code 1
+
+projects: electron-budget
+
+|electron-budget| 
+
+include: src/**/*.budget.test.ts
+exclude:  **/node_modules/**, **/.git/**
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [test-isolation] process.env.HOME (/Users/robson) equals the real user home (/Users/robson). This would let tests read and mutate ~/.pi/, potentially killing live pi sessions. Run tests via `npm test` — it sets HOME to an ephemeral tmp dir. If you invoked vitest directly, prefix with `HOME=$(mktemp -d)`.
+ ❯ Object.setup packages/shared/src/test-support/setup-home.ts:43:11
+ ❯ TestProject._initializeGlobalSetup node_modules/vitest/dist/chunks/cli-api.CnMVyzaz.js:10813:50
+ ❯ Vitest.initializeGlobalSetup node_modules/vitest/dist/chunks/cli-api.CnMVyzaz.js:13812:35
+ ❯ node_modules/vitest/dist/chunks/cli-api.CnMVyzaz.js:13655:6
+ ❯ node_modules/vitest/dist/chunks/cli-api.CnMVyzaz.js:13684:11
+ ❯ node_modules/vitest/dist/chunks/cli-api.CnMVyzaz.js:13546:19
+ ❯ startVitest node_modules/vitest/dist/chunks/cli-api.CnMVyzaz.js:14621:8
+ ❯ start node_modules/vitest/dist/chunks/cac.uFydS1Z4.js:2340:15
+ ❯ CAC.run node_modules/vitest/dist/chunks/cac.uFydS1Z4.js:2318:2
+
+
+
+
+--- lane unset run electron-budget (empty):
+
+ RUN  v4.1.11 /Users/robson/Project/pi-agent-dashboard/.worktrees/os-migrate-budget-assertions
+
+No test files found, exiting with code 1
+
+projects: electron-budget
+
+|electron-budget| 
+
+include: src/**/*.budget.test.ts
+exclude:  **/node_modules/**, **/.git/**, **/*.budget.test.*
+

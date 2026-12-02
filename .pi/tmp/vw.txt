@@ -1,0 +1,27 @@
+14:import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+15:import { join } from 'node:path';
+16:import { afterEach, describe, expect, it, vi } from 'vitest';
+17:import { PARALLEL_MAX_WORKERS } from '../../vitest.workers';
+19:const REPO_ROOT = join(import.meta.dirname, '..', '..');
+22:const ROOT_MODULE_RE = /vitest\.(?:workers|budget-exclude)/;
+25:function nonRelativeRootImports(text) {
+30:const packageJsonNamesRootModule = (text) => ROOT_MODULE_RE.test(text);
+33:const SERIAL_PROJECTS = [
+45:function* vitestConfigs() {
+55:const configs = [...vitestConfigs()];
+57:function readConfig(pkg) {
+61:describe('worker target single source of truth (E15)', () => {
+62:  it('no config restates the parallel target as a literal', () => {
+75:  it('at least the parallel count the consolidation adopted still imports the module', () => {
+83:describe('serial projects stay serial (E16)', () => {
+91:describe('no dependency edge added (E17)', () => {
+92:  it('every importer uses a relative specifier', () => {
+100:  it('no package.json references the worker module', () => {
+111:  it('L-7: the predicates catch BOTH root modules (a mutant widening only one name is caught)', () => {
+122:describe('root budget-exclude module (L-5, D9)', () => {
+153:  it('vitest.budget-exclude.ts imports nothing (no cycle through vitest.workers.ts)', () => {
+161:  it('the eight existing spreaders still import the spread from vitest.workers, unchanged by this change', () => {
+171:describe('effective worker count unchanged (P1)', () => {
+173:  it('every importing config resolves to the shared target; serial configs to 1', async () => {
+206:describe('budget lane switch (E1, change: stabilize-blocking-test-lanes D1)', () => {
+224:  it('RUN_BUDGET_TESTS="1" (exactly) empties the exclusion', async () => {

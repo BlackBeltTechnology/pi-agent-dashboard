@@ -1,0 +1,14 @@
+[@blackbelt-technology/pi-dashboard-sim-extension] packages/sim-extension/src/__tests__/observe-perf.budget.test.ts
+[@blackbelt-technology/pi-dashboard-sim-extension] packages/sim-extension/src/__tests__/screen-linear.budget.test.ts
+[@blackbelt-technology/pi-dashboard-blender] packages/blender/src/__tests__/real-binary.budget.test.ts
+[@blackbelt-technology/pi-dashboard-subagents-plugin] packages/subagents-plugin/src/client/__tests__/SubagentEntryCards.budget.test.tsx
+[@blackbelt-technology/pi-dashboard-sim-plugin] packages/sim-plugin/src/server/__tests__/observer-perf.budget.test.ts
+[@blackbelt-technology/pi-dashboard-kb-plugin] packages/kb-plugin/src/server/__tests__/kb-search-perf.budget.test.ts
+[@blackbelt-technology/pi-dashboard-skill-atlas-plugin] packages/skill-atlas-plugin/src/client/__tests__/graph-layout.budget.test.ts
+[scripts] scripts/__tests__/dependency-declarations.budget.test.mjs
+[scripts] scripts/__tests__/knip-scan.budget.test.mjs
+[scripts] scripts/__tests__/nightly-verdaccio-publish-standalone.budget.test.mjs
+[@blackbelt-technology/pi-dashboard-server] packages/server/src/__tests__/browser-gateway-broadcast-serialize-once.budget.test.ts
+[@blackbelt-technology/pi-dashboard-server] packages/server/src/access/__tests__/ladder-perf.budget.test.ts
+[@blackbelt-technology/pi-dashboard-server] packages/server/src/access/__tests__/provisioning.budget.test.ts
+0

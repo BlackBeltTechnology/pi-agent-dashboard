@@ -1,0 +1,50 @@
+16:import { execFileSync, spawnSync } from "node:child_process";
+17:import fs from "node:fs";
+18:import { createRequire } from "node:module";
+19:import path from "node:path";
+20:import { fileURLToPath } from "node:url";
+21:import { afterAll, describe, expect, it } from "vitest";
+22:import { driftFindings } from "../check-budget-lane.mjs";
+23:import { scanBudgetFiles } from "../select-affected-tests.mjs";
+24:import { isBudgetFile } from "../test-selection/decide.mjs";
+26:const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+27:const CHECK = path.join(repoRoot, "scripts", "check-budget-lane.mjs");
+28:const LANE_VAR = ["RUN", "BUDGET", "TESTS"].join("_");
+29:const VITEST_BIN = path.join(path.dirname(createRequire(import.meta.url).resolve("vitest/package.json")), "vitest.mjs");
+32:function cleanEnv(extra = {}) {
+40:function runCheck(args = [], env = cleanEnv()) {
+45:function vitestList(args, env) {
+54:const trackedBudgetFiles = () =>
+60:describe("real tree: the budget lane is off in every blocking run", () => {
+61:  it("E2: with the lane variable unset, neither command `npm test` runs lists a budget file", () => {
+70:  it("E3: with the lane on, `vitest list --filesOnly .budget.test.` lists exactly the tracked budget files", () => {
+78:describe("lane variable is assigned in exactly one place (E4)", () => {
+97:  it("only the test:budget script in package.json assigns it", () => {
+103:  it("no vitest config, workflow, script or selector file assigns it", () => {
+124:  it("the check and this wrapper hold no assignment; the check deletes it from its own and its children's env", () => {
+134:describe("check-budget-lane.mjs on the real tree", () => {
+135:  it("E11 wrapper: with the lane and every VITEST* variable removed the check exits 0", () => {
+141:  it("E5: a parent shell exporting the lane variable changes nothing (it is removed before both `vitest list` calls)", () => {
+152:const fixtureDirs = [];
+162:const WORKERS_COPY = fs.readFileSync(path.join(repoRoot, "vitest.workers.ts"), "utf8");
+163:const BUDGET_EXCLUDE_COPY = fs.readFileSync(path.join(repoRoot, "vitest.budget-exclude.ts"), "utf8"); // re-exported by vitest.workers.ts
+164:const TEST_SRC = 'import { it } from "vitest";\nit("passes", () => {});\n';
+167:const withSpread = (include, extraExclude = "") => `import { configDefaults, defineConfig } from "vitest/config";
+168:import { BUDGET_TEST_EXCLUDE } from "../../vitest.workers";
+171:const withoutSpread = (include) => `import { defineConfig } from "vitest/config";
+179:const FIXTURE_BASE = path.join(repoRoot, "node_modules", ".cache", "budget-lane-fixtures");
+185:function makeFixture(files, { untracked = [], projects = ["packages/*/vitest.config.ts"] } = {}) {
+208:const check = (root, env = cleanEnv()) => runCheck(["--root", root], env);
+210:describe("fixture workspaces (--root)", () => {
+213:  it("E6: a budget file collected by a project without the spread fails, naming the file and the root config (part 1)", () => {
+224:  it("E7: a tracked budget file outside every project's include fails as 'runs nowhere' (part 2)", () => {
+235:  it("E8: a budget file listed in a server-like project's real-process list fails; only root-config projects count", () => {
+243:import { BUDGET_TEST_EXCLUDE } from "../../vitest.workers";
+256:  it("E10: an UNtracked budget file in a project lacking the spread still fails (part 1) yet is not in budgetFiles", () => {
+270:  it("E12: a `.budget.test.ts.snap` snapshot is not a budget file (owner decision C3)", () => {
+286:  it("X4: a project config that throws makes `vitest list` fail, so the check fails closed with an ::error line", () => {
+297:  it("a compliant fixture (budget file excluded by its project's spread, inside its include) exits 0", () => {
+308:  it("GITHUB_ACTIONS prints `::error file=<path>::` for a finding", () => {
+319:describe("drift comparator (part 3)", () => {
+320:  it("E9: a static-only path is one finding naming it", () => {
+327:  it("a listed-only path is a finding too, and equal sets are clean", () => {
