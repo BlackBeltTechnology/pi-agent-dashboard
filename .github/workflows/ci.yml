@@ -550,7 +550,9 @@ jobs:
         env:
           BLENDER_WASM_E2E: "1"
           HOME: ${{ runner.temp }}/pi-test-home
-        run: npx vitest run --project @blackbelt-technology/pi-dashboard-blender
+        # Direct entry, no `npx`: under pwsh the `.bin` shim resolved
+        # `<workspace-parent>\vitest\vitest.mjs` (MODULE_NOT_FOUND, PR #1245).
+        run: node node_modules/vitest/vitest.mjs run --project @blackbelt-technology/pi-dashboard-blender
 
       # `describeReal` skips (and vitest still passes) when the JSPI probe says `unavailable` — fail the leg
       # instead of reporting green without having run Blender on this OS.
