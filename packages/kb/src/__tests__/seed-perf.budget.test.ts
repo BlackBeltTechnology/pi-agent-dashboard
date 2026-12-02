@@ -1,3 +1,10 @@
+/**
+ * Budget lane (`*.budget.test.*`: excluded from blocking runs by `BUDGET_TEST_EXCLUDE`, collected when the
+ * nightly `budget` job sets RUN_BUDGET_TESTS=1; no env gate of its own).
+ *
+ * Seeded first index costs a fraction of an unseeded one (median <= 0.35x). Spawns real git worktrees.
+ * Moved whole from `seed-perf.test.ts`. See change: migrate-budget-assertions (B-kb-15).
+ */
 // K1 timed: a seeded first index costs a fraction of an unseeded one. See change:
 // add-kb-worktree-seed (test-plan P1).
 import { rmSync } from "node:fs";
