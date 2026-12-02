@@ -1,11 +1,15 @@
 /**
+ * Budget lane (`*.budget.test.*`: excluded from blocking runs by `BUDGET_TEST_EXCLUDE`, collected when the
+ * nightly `budget` job sets RUN_BUDGET_TESTS=1; no env gate of its own).
+ *
  * Regression guard (G8, not an SLA): registering a sudo password must not make
  * the masking pass more than 2x slower than the same pass with nothing
  * registered. The baseline is the real `user_bash` streaming wrapper
  * (`userBash({ always: true })`, so decode/encode/chunk handling is included)
  * with an empty registry and an empty vault; the measured run registers a
  * 64-char password. CI headroom: a small absolute slack is added to the 2x bound.
- * See change: add-sudo-credential-prompt (test-plan #S48).
+ * See change: add-sudo-credential-prompt (test-plan #S48), migrate-budget-assertions (M-ext-04: the whole file
+ * moves here from `sudo-askpass-redaction-perf.test.ts`, which also resolves the `maskedOut = r.out` guard finding).
  */
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
