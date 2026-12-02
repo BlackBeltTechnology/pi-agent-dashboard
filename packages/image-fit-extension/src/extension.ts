@@ -259,7 +259,7 @@ function collectImageBlocks(messages: readonly MessageLike[]): ImageBlockLike[] 
 function targetForBlock(config: ImageFitConfig, isHistorical: boolean): BlockFitTarget {
   if (isHistorical) {
     return {
-      maxEdge: config.historyMaxEdge,
+      maxEdge: Math.min(config.maxEdge, config.historyMaxEdge),
       maxBytes: config.maxBytes,
       quality: config.historyQuality,
       forceFormat: "jpeg",
