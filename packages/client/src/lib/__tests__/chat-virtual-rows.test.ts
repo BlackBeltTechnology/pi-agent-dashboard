@@ -18,6 +18,7 @@ import {
 import type { ChatMessage } from "../chat/event-reducer.js";
 import type { BurstItem, ToolBurstGroup } from "../chat/group-tool-bursts.js";
 import type { ToolCallGroup } from "../chat/group-tool-calls.js";
+import { range, resetSelectionDom, selectBetween, setupSelectionDom, span } from "./helpers/selection-dom.js";
 
 function msg(partial: Partial<ChatMessage> & { id: string }): ChatMessage {
   return { role: "assistant", content: "", timestamp: 0, ...partial };
@@ -420,9 +421,6 @@ describe("buildToolCallToRowIndex (composer dock Show)", () => {
 
 // --- keep-oversized-chat-selection: D4 retained union, copy span, live resolution ---
 
-const span = (min: number, max: number) => ({ min, max });
-const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
-
 describe("retainedSelectionRows (D4 union rule)", () => {
   it("E2: stale stored + live spans whose hull exceeds the cap retain only the four endpoints", () => {
     const out = retainedSelectionRows(span(0, 60), span(50, 110), 100, 1000);
@@ -464,33 +462,12 @@ describe("liveSelectionRowSpan (D4)", () => {
   let keyToIndex: Map<string, number>;
 
   function setup(count = 10) {
-    container = document.createElement("div");
-    rows = Array.from({ length: count }, (_, i) => {
-      const row = document.createElement("div");
-      row.setAttribute("data-index", String(i));
-      row.setAttribute("data-row-key", `k${i}`);
-      row.textContent = `row ${i}`;
-      container.appendChild(row);
-      return row;
-    });
-    document.body.appendChild(container);
-    keyToIndex = new Map(rows.map((_, i) => [`k${i}`, i]));
+    ({ container, rows, keyToIndex } = setupSelectionDom(count));
   }
 
-  function select(startNode: Node, endNode: Node) {
-    const r = document.createRange();
-    r.setStart(startNode.firstChild ?? startNode, 0);
-    const end = endNode.firstChild ?? endNode;
-    r.setEnd(end, end.textContent?.length ?? 0);
-    const sel = window.getSelection()!;
-    sel.removeAllRanges();
-    sel.addRange(r);
-  }
+  const select = selectBetween;
 
-  afterEach(() => {
-    document.body.innerHTML = "";
-    window.getSelection()?.removeAllRanges();
-  });
+  afterEach(resetSelectionDom);
 
   it("E5: resolves a reversed range, clamps a non-virtual tail endpoint, and null when collapsed", () => {
     setup();
@@ -541,18 +518,7 @@ describe("liveSelectionRowSpan (D4)", () => {
     expect(liveSelectionRowSpan(container, keyToIndex, 40, span(4, 30))).toEqual({ min: 4, max: 8 });
   });
 
-  it("P3: live read + union stays under 0.2 ms per call over a 2000-entry key map", () => {
-    setup();
-    const big = new Map<string, number>(Array.from({ length: 2000 }, (_, i) => [`k${i}`, i]));
-    select(rows[1], rows[8]);
-    const base = range(0, 15);
-    const t0 = performance.now();
-    for (let i = 0; i < 1000; i++) {
-      const live = liveSelectionRowSpan(container, big, 2000);
-      mergeCopySpan(base, retainedSelectionRows(span(1, 8), live, 100, 2000), null, 2000);
-    }
-    expect((performance.now() - t0) / 1000).toBeLessThan(0.2);
-  });
+  // P3 (0.2 ms per call over a 2000-entry key map) lives in chat-virtual-rows.budget.test.ts. See change: migrate-budget-assertions.
 });
 
 describe("buildRowKeyToIndex", () => {

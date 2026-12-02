@@ -225,6 +225,29 @@ describe("stillLoadedIn", () => {
   });
 });
 
+describe("stillLoadedIn at scale", () => {
+  // Functional half of the dry-run latency budget (`addons-toggle-routes.budget.test.ts`, #P2): the 50-folder
+  // dry run still reports every folder, without any time bound.
+  it("dry run over 50 known folders lists all 50 under the shared package", async () => {
+    env = new AddonsEnv("dry50");
+    env.addPlugin({ id: "goal", requires: [GOAL_PKG] });
+    env.addPackage(GOAL_SRC, { name: GOAL_PKG });
+    env.writeSettings({ packages: [GOAL_SRC] });
+    const dirs: string[] = [];
+    for (let i = 0; i < 50; i++) {
+      const dir = path.join(env.home, "folders", `f${i}`);
+      dirs.push(dir);
+      const entries = Array.from({ length: 19 }, (_, j) => `npm:other-${i}-${j}`);
+      entries.push(GOAL_SRC);
+      env.writeFolderSettings(dir, { packages: entries });
+    }
+    await env.makeApp({ knownDirs: dirs });
+    const res = await env.toggle("plugin:goal", { enabled: false, dryRun: true });
+    expect(res.status).toBe(200);
+    expect(res.body.stillLoadedIn[0].folders).toHaveLength(50);
+  });
+});
+
 describe("dry run + confirm token", () => {
   // test-plan #E17
   it("dry run writes nothing; the real call with its token succeeds", async () => {

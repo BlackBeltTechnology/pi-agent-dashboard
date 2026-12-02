@@ -6,7 +6,8 @@ Files in this directory. One row per source file.
 |------|---------|
 | `announcements.test.ts` | S30 / 13.19: snapshot diff + throttled announcer (0 / 3 999 / 4 000 ms), no text in events. See change: add-agent-teams-ui. |
 | `announcements.test.tsx` | Live region inside the real view (S91, S61): exists before the first change, baseline silent, ≤ 1 summary / 4 s, no text; peer payloads literal. See change: add-agent-teams-ui. |
-| `doorbell-accumulation.test.ts` | S77 / task 10.2: 7 200 frames — last append ≤ 5 ms, total ≤ 2 s; busy 2 h refetch rate, never overlapping. Prints numbers. See change: add-agent-teams-ui. |
+| `doorbell-accumulation.test.ts` | S77 / task 10.2: 7 200 frames — last append ≤ 5 ms, total ≤ 2 s; busy 2 h refetch rate, never overlapping. Prints numbers. See change: add-agent-teams-ui. S77 timing bounds moved to `doorbell-accumulation.budget.test.ts`. |
+| `doorbell-accumulation.budget.test.ts` | Budget lane (nightly): S77 7 200 frames — last append ≤ 5 ms, total ≤ 2 s. See change: migrate-budget-assertions (B-teams-01, B-teams-02) |
 | `fixtures.ts` | `makeSnapshot(spec)` typed `TeamUiSnapshot` builder. Not a test. See change: add-agent-teams-ui. |
 | `format-cwd.test.ts` | S14 folder display (whole-segment prefix, Windows drive case). See change: add-agent-teams-ui. |
 | `host-event-group.test.tsx` | S88: hidden `other` group hides mail cards via the real `CustomEntryRow`; Team view log still lists all mail. See change: add-agent-teams-ui. |
@@ -19,7 +20,8 @@ Files in this directory. One row per source file.
 | `mail-card.reducer.test.tsx` | S1, S4, S5, S87, S89 through the REAL reducer + `CustomEntryRow`: every core kind × urgent, 200-line and 64 000-char header cuts, no request / payload ignored, batched mails. See change: add-agent-teams-ui. |
 | `mail-card.test.tsx` | S2, S3, S6–S9, S60, S62, S64: sender classes, open kind set (core limits), offset-0 header, notice grouping, idle + expansion, inert text, spoofing, role look-alikes. See change: add-agent-teams-ui. |
 | `mail-fixtures.ts` | `header(kind, sender, urgent)`: an envelope line without core validation (hostile headers). See change: add-agent-teams-ui. |
-| `mail-parse.contract.test.ts` | Task 2.3: core `formatMail`/`formatEnvelope`/`formatNoticeItem` → REAL client reducer (`pi.sendMessage` arm, loaded by path) → `parseMailBody`/`parseNoticeItems`; kinds × urgent, unknown kind, notices, 199/200/201 lines, 63 999/64 000/64 001 chars, offset 0, CRLF, sender/kind grammar. See change: add-agent-teams-ui. |
+| `mail-parse.contract.test.ts` | Task 2.3: core `formatMail`/`formatEnvelope`/`formatNoticeItem` → REAL client reducer (`pi.sendMessage` arm, loaded by path) → `parseMailBody`/`parseNoticeItems`; kinds × urgent, unknown kind, notices, 199/200/201 lines, 63 999/64 000/64 001 chars, offset 0, CRLF, sender/kind grammar. See change: add-agent-teams-ui. "Is linear" bound moved to `mail-parse.contract.budget.test.ts`. |
+| `mail-parse.contract.budget.test.ts` | Budget lane (nightly): `parseNoticeItems` linear — 100 KB body < 2 s. See change: migrate-budget-assertions (B-teams-03) |
 | `inproc-team-view.test.tsx` | S107/S108/S110/S111: in-process member row (subagent link by `childAgentId`, no session link/chat, queue position text, `data-status`), header mode + bound (BVA 5/4, 4/4, 3/4, malformed), session team unchanged. See change: add-agent-teams-in-process. |
 | `pill-golden.test.tsx` | F3 golden markup: member busy + task blocked pill unchanged after `PillView` → runtime `StatusPillView` move. See change: add-agent-control-renderer (D2). |
 | `members-grid.test.tsx` | S15, S12, S121, S61, S118, S37: current task / "+N more", status ids, folder, Stop rules + inline notes, degraded member, inert text. See change: add-agent-teams-ui. |

@@ -25,7 +25,7 @@ const ROOT_CONFIG = path.join(REPO_ROOT, "vitest.config.ts");
 /** Package dir name → reason it cannot be collected by the root runner. */
 const EXCLUDED: Record<string, string> = {
   electron:
-    "only packages/electron/vitest.build-contract.config.ts runs under the root runner; the rest depend on ambient PATH/mocks never wired up (run via `cd packages/electron && npm test`)",
+    "only packages/electron/vitest.build-contract.config.ts and packages/electron/vitest.budget.config.ts (budget files, nightly lane only) run under the root runner; the rest depend on ambient PATH/mocks never wired up (run via `cd packages/electron && npm test`)",
   "pi-forms-bpmn":
     "no vitest config at the package root; its tests belong to the nested non-workspace npm project .pi/skills/openforms-mui/tools (own package-lock.json, deps installed by a best-effort postinstall)",
 };

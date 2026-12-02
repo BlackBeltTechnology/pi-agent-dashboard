@@ -65,7 +65,7 @@ describe("dispatchReload — rollout properties", () => {
 });
 
 describe("reload fan-out at scale (#P1)", () => {
-  it("reloads all 20 sessions exactly once each, well inside the 5 s budget", async () => {
+  it("reloads all 20 sessions exactly once each", async () => {
     const N = 20;
     const ids = Array.from({ length: N }, (_, i) => `S${i}`);
     const respawned: string[] = [];
@@ -87,13 +87,11 @@ describe("reload fan-out at scale (#P1)", () => {
     const targets = reloadTargetSessionIds([], ctx.headlessPidRegistry);
     expect(targets).toHaveLength(N);
 
-    const startedAt = Date.now();
     await Promise.all(targets.map((sid) => dispatchReload(sid, ctx)));
-    const elapsed = Date.now() - startedAt;
 
     // Exactly once each — no session double-respawned by the fan-out.
     expect([...respawned].sort()).toEqual([...ids].sort());
     expect(sendToSession).not.toHaveBeenCalled();
-    expect(elapsed).toBeLessThan(5000);
+    // The 5 s budget is asserted in `dispatch-reload-rollout.budget.test.ts`.
   });
 });

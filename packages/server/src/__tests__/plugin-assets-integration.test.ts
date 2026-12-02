@@ -1,40 +1,28 @@
 /**
- * `/plugin-assets` under the host's baseline CSP, and the server latency budget of the runtime-client
- * endpoints (10 runtime-eligible plugins × 50 files, warm stat cache, localhost).
+ * `/plugin-assets` under the host's baseline CSP. The server latency budget of the runtime-client endpoints (#P4)
+ * is in `plugin-assets-integration.budget.test.ts`.
  *
  * See change: decouple-plugins-from-core (tasks 6.10, 6.11; test-plan #E83 CSP half, #P4).
  */
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { clearDiscoveryCache, clearStatusStore, getPluginStatusStore, registerPluginAssetsRoute } from "@blackbelt-technology/dashboard-plugin-runtime/server";
+import { clearDiscoveryCache, clearStatusStore, registerPluginAssetsRoute } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildCsp, buildStrictCsp, registerCsp } from "../auth/csp.js";
 import { grantClientTrust } from "../auth/plugin-trust-store.js";
 import { getRuntimeClientRegistry, installRuntimeClientRegistry, resetRuntimeClientRegistry } from "../plugin-runtime-clients.js";
-import { registerPluginActivationRoutes } from "../routes/plugin-activation-routes.js";
-import { registerPluginRuntimeClientRoutes } from "../routes/plugin-runtime-client-routes.js";
+import { HOME_OVERRIDE, makeMk } from "./helpers/plugin-assets-kit.js";
 
 /** `app.inject` reaches the page as `Host: localhost:80`: the dashboard CSP frames `http://*.localhost` there (D6). */
 const PREVIEW_FRAMES = ["http://*.localhost"];
 
-const HOME_OVERRIDE = path.join(os.tmpdir(), `pi-plugin-assets-int-${process.pid}`);
 let originalHome: string | undefined;
 let repoRoot: string;
 let app: FastifyInstance | undefined;
 
-function mk(id: string, files = 50): void {
-  const dir = path.join(repoRoot, "packages", id);
-  fs.mkdirSync(path.join(dir, "dist", "client"), { recursive: true });
-  fs.writeFileSync(path.join(dir, "dist", "client", "index.js"), `export default "${id}";\n`);
-  for (let i = 1; i < files; i++) fs.writeFileSync(path.join(dir, "dist", "client", `chunk-${i}.js`), `export const n = ${i};\n`);
-  fs.writeFileSync(
-    path.join(dir, "package.json"),
-    JSON.stringify({ name: id, version: "1.0.0", "pi-dashboard-plugin": { id, displayName: id, claims: [], client: "./src/c.tsx", clientBundle: "./dist/client/index.js", hostApi: "^2.0.0" } }),
-  );
-  getPluginStatusStore().setStatus({ id, displayName: id, enabled: true, loaded: true, claims: 0 });
-}
+const mk = makeMk(() => repoRoot);
 
 beforeEach(() => {
   clearDiscoveryCache();
@@ -74,37 +62,4 @@ describe("E83: the host baseline CSP stamps /plugin-assets; there is no per-app 
     expect(ro.map((v) => v.split("; report-uri")[0])).toEqual(mode === "report" ? [buildCsp(PREVIEW_FRAMES), buildStrictCsp(undefined, PREVIEW_FRAMES)] : []);
     expect(en.map((v) => v.split("; report-uri")[0])).toEqual(mode === "enforce" ? [buildStrictCsp(undefined, PREVIEW_FRAMES)] : []);
   });
-});
-
-describe("P4: runtime-client endpoints stay within the server latency budget", () => {
-  async function p95(url: string, n = 200): Promise<number> {
-    const times: number[] = [];
-    for (let i = 0; i < n; i++) {
-      const t0 = performance.now();
-      const res = await (app as FastifyInstance).inject({ method: "GET", url });
-      times.push(performance.now() - t0);
-      expect(res.statusCode).toBe(200);
-    }
-    times.sort((a, b) => a - b);
-    return times[Math.floor(times.length * 0.95)];
-  }
-
-  it("10 admitted plugins × 50 files: GET /api/plugins and /api/plugins/runtime-clients p95 ≤ 50 ms, /plugin-assets p95 ≤ 10 ms", async () => {
-    for (let i = 0; i < 10; i++) mk(`perf${i}`);
-    const reg = installRuntimeClientRegistry({ repoRoot, declaredIds: () => ["flows"] });
-    for (let i = 0; i < 10; i++) grantClientTrust(`perf${i}`, reg.currentContentHash(`perf${i}`) as string);
-    app = Fastify({ logger: false });
-    registerPluginActivationRoutes(app, { networkGuard: async () => undefined, broadcast: () => {}, repoRoot });
-    registerPluginRuntimeClientRoutes(app, { networkGuard: async () => undefined, broadcast: () => {}, repoRoot, log: { info: () => {} } });
-    registerPluginAssetsRoute(app, { getRegistry: getRuntimeClientRegistry });
-    await app.ready();
-
-    const listing = await app.inject({ method: "GET", url: "/api/plugins/runtime-clients" });
-    expect(listing.json().plugins).toHaveLength(10);
-    const sha = reg.currentContentHash("perf4") as string;
-
-    expect(await p95("/api/plugins")).toBeLessThanOrEqual(50);
-    expect(await p95("/api/plugins/runtime-clients")).toBeLessThanOrEqual(50);
-    expect(await p95(`/plugin-assets/perf4/${sha}/chunk-9.js`)).toBeLessThanOrEqual(10);
-  }, 60_000);
 });

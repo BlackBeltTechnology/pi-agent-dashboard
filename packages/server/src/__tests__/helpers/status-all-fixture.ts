@@ -170,3 +170,19 @@ export function backdate(dir: string, ageMs = 10_000): void {
   };
   walk(dir);
 }
+
+/** 100 active changes with a labelled proposal and three deltas each (dependency-graph rebuild fixtures). */
+export function seed100(cwd: string): string[] {
+  const names: string[] = [];
+  for (let i = 0; i < 100; i++) {
+    const name = `chg-${String(i).padStart(3, "0")}`;
+    names.push(name);
+    const dep = i > 0 ? `- Depends on: \`chg-${String(i - 1).padStart(3, "0")}\`\n` : "";
+    const prose = Array.from({ length: 30 }, (_, k) => `Paragraph ${k} mentions \`chg-${String((i + k) % 100).padStart(3, "0")}\` in passing.`).join("\n");
+    writeFile(cwd, `openspec/changes/${name}/proposal.md`, `# ${name}\n\n## Dependencies\n\n${dep}\n## Why\n\n${prose}\n`);
+    for (const cap of ["alpha", "beta", `own-${i}`]) {
+      writeFile(cwd, `openspec/changes/${name}/specs/${cap}/spec.md`, "## MODIFIED Requirements\n\n### Requirement: x\n");
+    }
+  }
+  return names;
+}

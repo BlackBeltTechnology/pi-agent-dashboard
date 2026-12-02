@@ -71,8 +71,7 @@ describe("extractRecentUrls", () => {
 
   it("stays linear on a long run of trailing-strip characters (CodeQL js/polynomial-redos)", () => {
     const hostile = `https://a.test/${"!".repeat(60_000)}x`;
-    const t0 = performance.now();
+    // The 500 ms bound lives in extract-urls.budget.test.ts (nightly lane). See change: migrate-budget-assertions.
     expect(extractRecentUrls([msg(hostile)])).toEqual([hostile]);
-    expect(performance.now() - t0).toBeLessThan(500);
   });
 });

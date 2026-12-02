@@ -9,4 +9,4 @@ See change: add-skill-atlas-screen.
 | `inputs.ts` | `skillEntries(result, scope)`: project = local ∪ global ∪ packages; global = global ∪ global-scope packages; disabled excluded; `packageSource` → package origin. |
 | `routes.ts` | `GET /api/plugins/skill-atlas/graph` in an encapsulated scope with `@fastify/rate-limit` (loopback allow-listed). 400 bad params, 501 no seam. Tier row in `route-tiers.ts` (observe); MCP-denylisted. |
 | `__tests__/atlas-service.test.ts` | Membership, route, body limit, fingerprint, memo key, affected keys, push races, file errors (test-plan E2, E16–E22, F5, X2–X6, X9). |
-| `__tests__/atlas-perf.test.ts` | P1 memo-hit p95 < 100 ms at 100 skills; P2 rebuild < 500 ms at 300 × 256 KiB. |
+| `__tests__/atlas-perf.budget.test.ts` | Budget lane (`RUN_BUDGET_TESTS=1`, no env gate of its own). P1 memo-hit p95 < 100 ms at 100 skills; P2 rebuild < 500 ms at 300 × 256 KiB. Renamed from `atlas-perf.test.ts`. See change: migrate-budget-assertions. |

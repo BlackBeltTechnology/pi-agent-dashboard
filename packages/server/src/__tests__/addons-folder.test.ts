@@ -189,40 +189,6 @@ describe("folder catalog: roll-up", () => {
   });
 });
 
-describe("folder catalog: latency", () => {
-  // test-plan #P1
-  it("p95 < 300 ms with 50 features and 500 loose files", async () => {
-    env = new AddonsEnv("p1");
-    const sources: string[] = [];
-    for (let i = 0; i < 50; i++) {
-      env.addPackage(`npm:pkg-${i}`, { name: `pkg-${i}` });
-      sources.push(`npm:pkg-${i}`);
-    }
-    env.writeSettings({ packages: sources });
-    const cwd = env.makeFolder("repo");
-    const pi = path.join(cwd, ".pi");
-    for (const kind of ["skills", "prompts", "agents", "extensions"]) fs.mkdirSync(path.join(pi, kind), { recursive: true });
-    for (let i = 0; i < 125; i++) {
-      fs.writeFileSync(path.join(pi, "skills", `s${i}.md`), `---\nname: s${i}\n---\nx`);
-      fs.writeFileSync(path.join(pi, "prompts", `p${i}.md`), "hi");
-      fs.writeFileSync(path.join(pi, "agents", `a${i}.md`), `---\nname: a${i}\n---\nx`);
-      fs.writeFileSync(path.join(pi, "extensions", `e${i}.ts`), "export default {};\n");
-    }
-    env.writeFolderSettings(cwd, { packages: [delta("npm:pkg-3"), { source: "npm:pkg-4", autoload: false, skills: ["-x"] }] });
-    await env.makeApp();
-    for (let i = 0; i < 3; i++) await env.folderCatalog(cwd);
-    const times: number[] = [];
-    for (let i = 0; i < 30; i++) {
-      const t = performance.now();
-      const res = await env.folderCatalog(cwd);
-      times.push(performance.now() - t);
-      expect(res.status).toBe(200);
-    }
-    times.sort((a, b) => a - b);
-    expect(times[Math.ceil(times.length * 0.95) - 1]).toBeLessThan(300);
-  });
-});
-
 describe("folder toggle: write form", () => {
   // test-plan #E7
   it("turn off writes exactly the all-empty delta, global file untouched, one log line", async () => {

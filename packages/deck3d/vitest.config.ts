@@ -1,4 +1,6 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
+// Dependency-free root budget-lane module: this project is serial (E16). See change: migrate-budget-assertions.
+import { BUDGET_TEST_EXCLUDE } from "../../vitest.budget-exclude";
 
 /**
  * deck3d runs browser-driving suites (mermaid harvest, render/check) through a
@@ -9,6 +11,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     include: ["src/**/__tests__/**/*.test.ts"],
+    exclude: [...configDefaults.exclude, ...BUDGET_TEST_EXCLUDE],
     environment: "node",
     pool: "forks",
     maxWorkers: 1,

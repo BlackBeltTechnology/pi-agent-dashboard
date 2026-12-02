@@ -1,6 +1,6 @@
 /**
  * Pure decision logic of scripts/codeql-local.mjs (test-plan #E14, #E15, #E17,
- * #E19–#E22, #E24, #E29 writer, #P1).
+ * #E19–#E22, #E24, #E29 writer). #P1 lives in codeql-local.budget.test.mjs.
  *
  * See change: add-local-codeql-ratchet.
  */
@@ -161,15 +161,6 @@ describe("baselineGrowth (#E19–#E22)", () => {
     const triaged = baselineGrowth(baselineOf([entry(PI, "a.ts", "h:1", 2)]), baselineOf([entry(PI, "a.ts", "h:1", 2, "false-positive: x")]));
     expect(triaged.ok).toBe(true);
     expect(triaged.lines[0]).toContain("false-positive: x");
-  });
-  it("#P1 400 entries, 50 changed: pure comparison is fast", () => {
-    const mk = (n) => Array.from({ length: n }, (_, i) => entry(PI, `f${i}.ts`, `${i.toString(16)}:1`, 2, "false-positive: x"));
-    const ref = baselineOf(mk(400));
-    const work = baselineOf(mk(400).map((e, i) => (i < 50 ? { ...e, count: 1 } : e)));
-    const t = performance.now();
-    const r = baselineGrowth(ref, work);
-    expect(performance.now() - t).toBeLessThan(2000);
-    expect(r.lines).toHaveLength(50);
   });
 });
 

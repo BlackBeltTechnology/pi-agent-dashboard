@@ -1,7 +1,7 @@
 /**
  * Pure open-tool-call / open-subagent derivation over a stored event stream.
  *
- * Folded 1:1 from the change's test-plan manifest: E1–E7 and P1.
+ * Folded 1:1 from the change's test-plan manifest: E1–E7 and P1 (P1's timed scans: open-tool-calls.budget.test.ts).
  * See change: heal-orphaned-tool-cards-on-session-end.
  */
 import { readFileSync } from "node:fs";
@@ -126,24 +126,6 @@ describe("findOpenToolCalls", () => {
     ]);
     expect(findOpenToolCalls(events)).toEqual([]);
   });
-
-  it("scans a full store-cap stream in under 10 ms (#P1)", () => {
-    const events = stored(
-      Array.from({ length: 20_000 }, (_, i) => start(`t-${i}`, "bash")),
-    );
-    findOpenToolCalls(events); // warm-up: the first call pays JIT cost
-    const times: number[] = [];
-    for (let i = 0; i < 5; i++) {
-      const t0 = performance.now();
-      findOpenToolCalls(events);
-      times.push(performance.now() - t0);
-    }
-    times.sort((a, b) => a - b);
-    // 10 ms is the design bound (test-plan #P1). Shared CI runners measured a
-    // median of 11.4 ms (nightly 2026-10-22); allow headroom there, still an
-    // order of magnitude below anything that would need a scan limit.
-    expect(times[2]).toBeLessThan(process.env.CI ? 30 : 10);
-  });
 });
 
 // `findOpenSubagents` moved to the subagents plugin with the subagent heal
@@ -251,22 +233,5 @@ describe("findBackfillOpenToolCalls", () => {
   it("reports only open candidates actually present (test-plan #E8)", () => {
     const suffix = stored([start("c1", "bash"), start("c2", "bash"), end("c1")]);
     expect(findBackfillOpenToolCalls(["c1", "c2", "c3"], suffix)).toEqual(["c2"]);
-  });
-
-  it("scans a 50,000-event suffix in under 25 ms (test-plan #P1)", () => {
-    const suffix = stored([
-      ...Array.from({ length: 20 }, (_, i) => start(`c-${i}`, "bash")),
-      ...Array.from({ length: 49_980 }, (_, i) => upd(`c-${i % 20}`)),
-    ]);
-    const candidates = Array.from({ length: 20 }, (_, i) => `c-${i}`);
-    expect(findBackfillOpenToolCalls(candidates, suffix)).toHaveLength(20); // warm-up
-    const times: number[] = [];
-    for (let i = 0; i < 5; i++) {
-      const t0 = performance.now();
-      findBackfillOpenToolCalls(candidates, suffix);
-      times.push(performance.now() - t0);
-    }
-    times.sort((a, b) => a - b);
-    expect(times[2]).toBeLessThan(25);
   });
 });

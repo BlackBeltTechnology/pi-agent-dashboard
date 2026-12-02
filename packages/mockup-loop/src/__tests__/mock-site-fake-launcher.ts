@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import * as http from "node:http";
 import * as net from "node:net";
 import * as path from "node:path";
+import { vi } from "vitest";
 import { makeFixture } from "./mock-site-fixture";
 
 /**
@@ -62,3 +63,45 @@ export const httpGet = (port: number, p: string): Promise<{ status: number; body
 
 export const launchLog = (log: string): { argv: string[]; at: number }[] =>
   fs.existsSync(log) ? fs.readFileSync(log, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [];
+
+const realSetTimeout = globalThis.setTimeout;
+/** A real-time sleep that the fake timers of `runWithFakeClock` do not touch. */
+export const realSleep = (ms: number): Promise<void> => new Promise<void>((r) => realSetTimeout(r, ms));
+
+/**
+ * Advance an ALREADY-INSTALLED fake clock (`vi.useFakeTimers`, installed by the caller so the case itself fakes the clock)
+ * by `stepMs` per `realMs` of real time until `settled()` is true; `onTick(elapsedFakeMs)` runs on every step.
+ * The launcher child, sockets and probe stay real. Returns the fake time elapsed since the call.
+ */
+export async function driveFakeClock(
+  settled: () => boolean,
+  onTick: (elapsedMs: number) => void | Promise<void> = () => {},
+  { stepMs = 1000, realMs = 25 }: { stepMs?: number; realMs?: number } = {},
+): Promise<number> {
+  const t0 = Date.now();
+  let tick = 0;
+  while (!settled()) {
+    await realSleep(realMs);
+    await vi.advanceTimersByTimeAsync(stepMs);
+    tick++;
+    await onTick(Date.now() - t0);
+    if (tick > 400) throw new Error("the start never settled");
+  }
+  return Date.now() - t0;
+}
+
+/**
+ * Run `start` while the fake clock (`Date`/`setTimeout`/`clearTimeout`) advances 1 s per real 25 ms; `onTick(elapsedFakeMs)`
+ * runs on every step. See change: serve-live-previews-on-capability-origin (D11); migrate-budget-assertions (B-mockup-01).
+ */
+export async function runWithFakeClock<T>(start: () => Promise<T>, onTick: (elapsedMs: number) => void | Promise<void> = () => {}): Promise<{ result: T; elapsedMs: number; settledAt: number }> {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  let settled = false;
+  const p = start().finally(() => {
+    settled = true;
+  });
+  const elapsedMs = await driveFakeClock(() => settled, onTick);
+  const result = await p;
+  vi.useRealTimers();
+  return { result, elapsedMs, settledAt: elapsedMs };
+}

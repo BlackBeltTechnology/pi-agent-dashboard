@@ -1,6 +1,6 @@
 /**
  * chunkMarkdown link extraction: edge list, differential fuzz vs the previous
- * `matchAll` regexes (oracle), and linear-time budgets.
+ * `matchAll` regexes (oracle), and (functionally) pathological inputs; the linear-time bound is in chunker-links.budget.test.ts.
  * See change: fix-codeql-small-findings (test-plan #E3 #E4 #P3).
  */
 import { describe, expect, it } from "vitest";
@@ -47,12 +47,10 @@ describe("chunker links", () => {
     expect(diffs).toBe(0);
   });
 
-  it("P3: unclosed openers stay under 100 ms", () => {
+  it("P3: unclosed openers yield no links", () => {
+    // The 100 ms linear-time bound lives in chunker-links.budget.test.ts (budget lane).
     for (const text of ["[[a".repeat(33_000), "](a".repeat(33_000), `${"](a".repeat(33_000)})`]) {
-      const t0 = performance.now();
-      const r = links(text);
-      expect(performance.now() - t0).toBeLessThan(100);
-      expect(r).toEqual({ wikilinks: [], mdLinks: [] });
+      expect(links(text)).toEqual({ wikilinks: [], mdLinks: [] });
     }
   });
 });

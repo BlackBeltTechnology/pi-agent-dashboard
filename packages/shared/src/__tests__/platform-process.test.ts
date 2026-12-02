@@ -286,10 +286,10 @@ describe("processStartedAt", () => {
     expect(processStartedAt(42, { platform: "win32" })).toBeNull();
   });
 
-  it("reports this process within 5s of now - uptime", () => {
+  it("reports this process within 5s of its start time (performance.timeOrigin)", () => {
     const ms = processStartedAt(process.pid);
     expect(ms).not.toBeNull();
-    expect(Math.abs((ms as number) - (Date.now() - process.uptime() * 1000))).toBeLessThan(5000);
+    expect(Math.abs((ms as number) - performance.timeOrigin)).toBeLessThan(5000);
   });
 });
 

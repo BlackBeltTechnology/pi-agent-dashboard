@@ -137,13 +137,14 @@ jobs:
       # RUN_BUDGET_TESTS. See change: stabilize-blocking-test-lanes (D1).
       - name: Budget lane check
         run: node scripts/check-budget-lane.mjs
-      # Budget assertion guard (warn-only). Lists upper-bound timing/memory
-      # assertions still in blocking test files as annotations + a job-summary
-      # table; exits 0 whatever it finds. `migrate-budget-assertions` moves the
-      # hits and switches this step to the blocking no-flag mode.
-      # See change: stabilize-blocking-test-lanes (D5).
-      - name: Budget assertion guard (warn-only)
-        run: node scripts/check-budget-assertions.mjs --warn
+      # Budget assertion guard (blocking). Fails on an upper-bound timing/memory
+      # assertion in a blocking test file (::error annotations + a job-summary
+      # table) and on a guard error; the fix is a `*.budget.test.*` sibling, a
+      # structural rewrite, or a reasoned allow-list entry / `// budget-exempt:`
+      # marker. No baseline file exists: a clean tree is the contract.
+      # See change: stabilize-blocking-test-lanes (D5), migrate-budget-assertions (D12).
+      - name: Budget assertion guard
+        run: node scripts/check-budget-assertions.mjs
       # Client sink guard: raw navigation / HTML / script sinks in browser-side
       # source must go through the safe-navigation chokepoints or a named
       # Trusted Types policy. See change: harden-client-sinks (D4).

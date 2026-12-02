@@ -377,15 +377,8 @@ describe("session-load-worker-pool — in-process settle rejection is owned", ()
     const pool = createSessionLoadWorkerPool({ useWorker: false });
     try {
       const { result } = pool.load({ sessionId: "s-x9", sessionFile: "/does/not/matter" });
-      // Guard so a REVERTED fix (dropped `.catch`) surfaces as a hang, not a
-      // 30s vitest timeout.
-      let hangTimer: ReturnType<typeof setTimeout> | undefined;
-      const out = await Promise.race([
-        result,
-        new Promise((r) => {
-          hangTimer = setTimeout(() => r({ __hang: true }), 1500);
-        }),
-      ]).finally(() => clearTimeout(hangTimer));
+      // A REVERTED fix (dropped `.catch`) leaves `result` pending: the case then fails as its own `testTimeout`.
+      const out = await result;
       expect(out).toMatchObject({ success: false, error: "cancelled" });
       expect(pool.inFlight()).toBe(0); // slot released, job not leaked
       expect(

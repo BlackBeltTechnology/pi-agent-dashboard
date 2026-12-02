@@ -10625,7 +10625,7 @@ Each bullet: `**[type]** what it verifies — `file path` — (status)`. `type` 
 - **[unit]** relative path with separator: `packages/client/src/foo.ts` renders clickable — `<specs/tool-output-linkification/spec.md>` — (status: implemented)
 - **[unit]** leading dot-slash: `./bar.tsx` renders clickable — `<specs/tool-output-linkification/spec.md>` — (status: implemented)
 - **[unit]** fuzz coverage invariant: `tokens.map(t=>t.text).join("") === input` — `packages/client/src/lib/__tests__/linkify-tool-output.fuzz.test.ts` — (status: implemented)
-- **[unit]** performance: no quadratic backtracking from widened grammar — `packages/client/src/lib/__tests__/linkify-tool-output.perf.test.ts` — (status: implemented)
+- **[unit]** performance: no quadratic backtracking from widened grammar — `packages/client/src/lib/__tests__/linkify-tool-output.budget.test.ts` — (status: implemented)
 - **[ci]** `npm test` — all linkify tests pass (grep `FAIL`/`✗` returns nothing) — `n/a` — (status: implemented)
 - **[ci]** initial `npm test` confirms new test cases FAIL before implementation — `n/a` — (status: implemented)
 - **[ci]** `openspec validate linkify-any-text-extension --strict` — `n/a` — (status: implemented)

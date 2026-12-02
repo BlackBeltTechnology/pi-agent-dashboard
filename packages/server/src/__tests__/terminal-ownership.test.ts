@@ -415,8 +415,18 @@ describe("terminal frames reach only the owner (18.13)", () => {
     expect(terminalFramesSent(other)).toEqual([]);
   });
 
-  it("CodeRabbit: a live terminal_added decides all owner sockets concurrently — N slow policy calls cost ~one timeout, not N×", async () => {
-    const { gateway, live } = perTargetGateway(async () => { await new Promise((r) => setTimeout(r, 80)); return true; }, null);
+  it("CodeRabbit: a live terminal_added decides all owner sockets concurrently — N slow policy calls overlap, not run N× in sequence", async () => {
+    // Overlap is asserted from start/end events of the policy stub (no wall-clock bound): sequential decisions would
+    // never have more than one call in flight.
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const { gateway, live } = perTargetGateway(async () => {
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((r) => setTimeout(r, 80));
+      inFlight--;
+      return true;
+    }, null);
     const sockets: FakeWs[] = [];
     for (let i = 0; i < 6; i++) {
       const w = fakeWs(anna);
@@ -426,10 +436,10 @@ describe("terminal frames reach only the owner (18.13)", () => {
       sockets.push(w);
     }
     live.push({ id: "tnew", cwd: "/a", principalOwner: anna });
-    const t0 = Date.now();
+    maxInFlight = 0; // only the live terminal_added decisions count, not the connection-time ones
     gateway.broadcast({ type: "terminal_added", terminal: { id: "tnew", cwd: "/a", shell: "sh", status: "active", createdAt: 0, principalOwner: anna } } as never);
-    for (let i = 0; i < 100 && sockets.some((w) => types(w).length === 0); i++) await new Promise((r) => setTimeout(r, 10));
-    expect(Date.now() - t0).toBeLessThan(80 * 3); // sequential would be ≥ 480 ms
+    await vi.waitFor(() => expect(sockets.every((w) => types(w).length > 0)).toBe(true), { timeout: 30_000 });
+    expect(maxInFlight).toBe(6); // sequential would be 1
     for (const w of sockets) expect(types(w).map((m) => m.type)).toEqual(["terminal_added"]);
   });
 });

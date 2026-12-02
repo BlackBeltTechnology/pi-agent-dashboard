@@ -112,11 +112,13 @@ describe("fit-worker-pool — shutdown and admission edge cases", () => {
     // `fit()` routes a post-dispose job to `fallbackSettle`, which skips the
     // fit because shutdown began — but `dispose()` has already drained `jobs`,
     // so nothing is left to settle it. The caller waits forever.
-    const settled = await Promise.race([
-      pool.fit({ blocks: [{ blockIndex: 0, data: "AAAA", mimeType: "image/png" }] }).then(() => "settled"),
-      new Promise((r) => setTimeout(() => r("HUNG"), 2_000)),
-    ]);
-    while (release.length > 0) release.shift()?.();
+    // A hang is caught by the case timeout (30 s), not by a race against a timer.
+    let settled: string;
+    try {
+      settled = await pool.fit({ blocks: [{ blockIndex: 0, data: "AAAA", mimeType: "image/png" }] }).then(() => "settled");
+    } finally {
+      while (release.length > 0) release.shift()?.();
+    }
 
     expect(settled, "a fit after dispose must settle, not hang").toBe("settled");
   }, 30_000);

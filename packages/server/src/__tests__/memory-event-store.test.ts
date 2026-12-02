@@ -962,7 +962,7 @@ describe("memory-event-store", () => {
       expect(JSON.stringify(stored.data).length).toBeLessThanOrEqual(20_000);
     });
 
-    it("P1: size measurement is bounded and never full-stringifies oversized data", () => {
+    it("P1: size measurement never full-stringifies oversized data", () => {
       const spy = vi.spyOn(JSON, "stringify");
       const store = createMemoryEventStore(neverPinned, undefined, undefined, undefined, CEIL);
       const event: DashboardEvent = {
@@ -970,9 +970,7 @@ describe("memory-event-store", () => {
         timestamp: Date.now(),
         data: { huge: "S".repeat(5_000_000) },
       };
-      const start = performance.now();
       store.insertEvent("s1", event);
-      const elapsed = performance.now() - start;
       const stored = store.getEvent("s1", 1) as any;
       expect(bytesOf(stored.data)).toBeLessThanOrEqual(CEIL);
       // No stringify call was made on the 5MB string by the store.
@@ -981,7 +979,7 @@ describe("memory-event-store", () => {
         const asStr = typeof arg === "string" ? arg : "";
         expect(asStr.length).toBeLessThan(1_000_000);
       }
-      expect(elapsed).toBeLessThan(50);
+      // The `elapsed < 50 ms` bound lives in `memory-event-store.budget.test.ts`.
       spy.mockRestore();
     });
 
@@ -1187,15 +1185,6 @@ describe("memory-event-store", () => {
       const left = store.getEvents("s1", 0).filter((e) => e.event.eventType === "subagent_delta");
       expect(left).toHaveLength(0);
       expect(store.getTrimStats().collapsedDeltas).toBe(3);
-    });
-
-    it("P3: the resident completeness scan over 50k events stays under 50 ms", () => {
-      const store = createMemoryEventStore(neverPinned, 100, 60_000, undefined, CEIL);
-      for (let i = 0; i < 50_000; i++) store.insertEvent("s1", makeEvent("noise"));
-      for (let i = 0; i < 60; i++) store.insertEvent("s1", entryEv("a", i));
-      const t0 = performance.now();
-      store.insertEvent("s1", completed("a", 60));
-      expect(performance.now() - t0).toBeLessThan(50);
     });
   });
 });

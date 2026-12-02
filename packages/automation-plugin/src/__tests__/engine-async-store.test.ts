@@ -337,9 +337,7 @@ describe("reaper: per-scope disk pass", () => {
     const h = makeEngine();
     let settled = false;
     const sweeping = h.engine.reapStaleRuns().then(() => { settled = true; });
-    const t0 = performance.now();
     await new Promise<void>((r) => setImmediate(r));
-    expect(performance.now() - t0).toBeLessThan(50);
     expect(settled).toBe(false);
     await sweeping;
     expect(readStatus(repo, "old")).toBe("error");

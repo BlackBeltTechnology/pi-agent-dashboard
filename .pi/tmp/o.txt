@@ -1,0 +1,70 @@
+packages/client/src/test-support/virtualizer-jsdom.ts
+packages/server/vitest.config.ts:34:    testTimeout: 30_000,
+packages/server/vitest.config.ts:35:    // `hookTimeout` defaults to 10s INDEPENDENTLY of `testTimeout`, and four
+packages/shared/vitest.config.ts:15:    testTimeout: 30_000,
+packages/extension/vitest.config.ts:14:    testTimeout: 30_000,
+scripts/vitest.config.ts:21:    testTimeout: 30_000,
+  const all = allClientTests();
+  const node = new Set<string>(NODE_ENV_TESTS);
+  const jsdomConfig = readFileSync(join(PKG, "vitest.config.ts"), "utf8");
+  const nodeConfig = readFileSync(join(PKG, "vitest.node.config.ts"), "utf8");
+
+  it("E11: the node list names only existing test files, once each", () => {
+    expect(node.size).toBe(NODE_ENV_TESTS.length);
+    for (const file of node) expect(all, `${file} is in the node list but is not a client test`).toContain(file);
+  });
+
+  it("E11: the jsdom project excludes exactly the node list, so no file runs in both and none is dropped", () => {
+    expect(jsdomConfig).toContain("...NODE_ENV_TESTS");
+    expect(nodeConfig).toContain("include: [...NODE_ENV_TESTS]");
+    const jsdom = all.filter((f) => !node.has(f));
+    expect(jsdom.filter((f) => node.has(f))).toEqual([]);
+    expect(jsdom.length + node.size).toBe(all.length);
+    expect(node.size).toBeGreaterThan(100);
+  });
+
+  it("E12: the node project imports the worker target, no literal", () => {
+    expect(nodeConfig).toContain('from "../../vitest.workers"');
+    expect(nodeConfig).toMatch(/maxWorkers:\s*PARALLEL_MAX_WORKERS/);
+    expect(nodeConfig).not.toMatch(/maxWorkers:\s*["'\d]/);
+  });
+
+  it("E13: a DOM test stays in jsdom", () => {
+packages/client/src/test-support/virtualizer-jsdom.ts:81:configure({ asyncUtilTimeout: 10_000 });
+packages/client/vitest.config.ts:20:    // Headroom for `waitFor`-based assertions (asyncUtilTimeout raised to 10s
+      "tests",
+      // ship-it's pure decision helpers. Added by wire-local-review-gate: they
+      // gate real ship decisions but were collected by no project before.
+      ".pi/skills/ship-it",
+      // ship-batch: scheduler / outcome / lock / args + the runner through injected
+      // adapters. Added by add-ship-batch-orchestrator.
+      ".pi/skills/ship-batch",
+      // dashboard:update project flow: code nodes + restart decision. Added by
+      // ship-update-dashboard-flow.
+      ".pi/flows/flows/dashboard/update",
+      // switch-extension-source script: its prune rule guards the bridge
+      // from empty-filter shadowing. Added by fix-switch-source-empty-overlay.
+      ".pi/skills/switch-extension-source",
+      // NOTE: packages/electron as a WHOLE is intentionally NOT included here
+      // — it has pre-existing orphaned tests that depend on ambient PATH/mocks
+      // never wired up. Offline-packages tests are runnable via
+      // `cd packages/electron && npm test`. Bringing electron into the
+      // main run is tracked as a separate cleanup.
+      //
+      // Its BUILD-CONTRACT tests are the exception: they pin the shipped
+      // Electron version, the macOS support floor and the update-stream gate,
+      // and a gate no CI job runs is not a gate. That config collects a
+      // hand-listed set of pure config/predicate tests with no ambient deps.
+      // See change: upgrade-electron-runtime.
+      "packages/electron/vitest.build-contract.config.ts",
+    ],
+  },
+});
+vitest.config.ts:24:    // Out of scope, by design: packages/electron (own config, orphaned tests),
+vitest.config.ts:30:      exclude: ["**/__tests__/**", "**/test-support/**", "**/*.d.ts", "packages/electron/**"],
+vitest.config.ts:183:      // NOTE: packages/electron as a WHOLE is intentionally NOT included here
+vitest.config.ts:186:      // `cd packages/electron && npm test`. Bringing electron into the
+vitest.config.ts:193:      // See change: upgrade-electron-runtime.
+vitest.config.ts:194:      "packages/electron/vitest.build-contract.config.ts",
+packages/shared/src/__tests__/test-collection-completeness.test.ts:27:  electron:
+packages/shared/src/__tests__/test-collection-completeness.test.ts:28:    "only packages/electron/vitest.build-contract.config.ts runs under the root runner; the rest depend on ambient PATH/mocks never wired up (run via `cd packages/electron && npm test`)",

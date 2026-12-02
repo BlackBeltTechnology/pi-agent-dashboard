@@ -211,6 +211,7 @@ node scripts/knip-config.mjs            # knip.json still roots every manifest e
 node scripts/knip-ratchet.mjs           # per-class dead-code ratchet (~8s)
 node scripts/knip-ratchet.mjs --check-baseline-diff origin/develop   # ceiling not raised
 node scripts/codeql-local.mjs --check-baseline-diff origin/develop   # CodeQL baseline grew only with a reason (static, instant)
+node scripts/check-budget-assertions.mjs   # no timing/memory upper bound in a blocking test file (a failure routes to the step-4 fix loop)
 ```
 
 The plugin-boundary gate (`npm run check:plugin-boundary`) fails on a core→plugin

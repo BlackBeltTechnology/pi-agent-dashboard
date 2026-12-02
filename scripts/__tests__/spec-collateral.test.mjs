@@ -1,22 +1,14 @@
 // spec-collateral scan (change: add-spec-collateral-scan, test-plan E1–E26,
-// P1–P2, X1–X5). Pure functions are driven directly (exemplar:
+// P1, X1–X5; the P2 wall-clock case lives in spec-collateral.budget.test.mjs). Pure functions are driven directly (exemplar:
 // check-pi-settings-paths.test.mjs); the CLI runs as a child process over
 // synthetic fixture corpora in a temp dir (exemplar: check-kb-dist-fresh).
-import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { chmodSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { extractIdentifiers, renderMarkdown, scanCollateral } from "../spec-collateral.mjs";
+import { createFixtureStore, run, spec } from "./helpers/spec-collateral-fixtures.mjs";
 
-const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "spec-collateral.mjs");
-
-const spec = (...reqs) =>
-  `# Spec\n\n## Purpose\n\nx\n\n## Requirements\n\n${reqs
-    .map(([name, body]) => `### Requirement: ${name}\n\n${body}\n\n#### Scenario: s\n- **WHEN** a\n- **THEN** b\n`)
-    .join("\n")}`;
 const keys = (text) => [...extractIdentifiers(text).keys()];
 const filler = (count, prefix = "filler-cap") =>
   Array.from({ length: count }, (_, i) => ({ capability: `${prefix}-${String(i).padStart(4, "0")}`, text: spec(["Plain", "nothing here"]) }));
@@ -313,29 +305,10 @@ describe("scanCollateral", () => {
 
 // ── CLI over fixture corpora ─────────────────────────────────────────────────
 
-let root;
-beforeAll(() => {
-  root = mkdtempSync(join(tmpdir(), "spec-collateral-"));
-});
-afterAll(() => {
-  rmSync(root, { recursive: true, force: true });
-});
-
-/** Write a fixture repo: `specs` = { cap: specText }, `change` = { file: text } (paths relative to the change dir). */
-function fixture(name, { specs, change }) {
-  const dir = join(root, name);
-  for (const [cap, text] of Object.entries(specs)) {
-    mkdirSync(join(dir, "openspec", "specs", cap), { recursive: true });
-    writeFileSync(join(dir, "openspec", "specs", cap, "spec.md"), text);
-  }
-  for (const [file, text] of Object.entries(change)) {
-    const p = join(dir, "openspec", "changes", "the-change", file);
-    mkdirSync(dirname(p), { recursive: true });
-    writeFileSync(p, text);
-  }
-  return dir;
-}
-const run = (cwd, ...args) => spawnSync(process.execPath, [SCRIPT, ...args], { cwd, encoding: "utf8" });
+const store = createFixtureStore();
+beforeAll(store.setup);
+afterAll(store.teardown);
+const fixture = store.fixture;
 const fillerSpecs = (count) => Object.fromEntries(filler(count).map((s) => [s.capability, s.text]));
 
 /** ≥ 5 candidates in each list. */
@@ -408,19 +381,6 @@ describe("CLI", () => {
       expect(j[t].entries.length).toBeLessThanOrEqual(3);
       expect(j[t].omitted).toBe(full[t].entries.length - 3);
     }
-  });
-
-  it("P2 700 specs × 8 requirements with 60 identifiers completes in < 10 s", () => {
-    const ids = Array.from({ length: 60 }, (_, i) => `perfIdent${i}x`);
-    const specs = {};
-    for (let s = 0; s < 700; s++) {
-      specs[`perf-cap-${s}`] = spec(...Array.from({ length: 8 }, (_, r) => [`Req ${r}`, `mentions ${ids[(s * 8 + r) % 60]} and more prose here`]));
-    }
-    const dir = fixture("perf", { specs, change: { "proposal.md": ids.map((i) => `\`${i}\``).join(" ") } });
-    const t0 = Date.now();
-    const r = run(dir, "--change", "the-change", "--json");
-    expect(r.status).toBe(0);
-    expect(Date.now() - t0).toBeLessThan(10_000);
   });
 
   const codes = [];

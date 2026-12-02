@@ -1,0 +1,25 @@
+--- a/packages/client/vitest.config.ts
++++ b/packages/client/vitest.config.ts
+-import { PARALLEL_MAX_WORKERS } from "../../vitest.workers";
++import { BUDGET_TEST_EXCLUDE, PARALLEL_MAX_WORKERS } from "../../vitest.workers";
+-    exclude: [...configDefaults.exclude, ...NODE_ENV_TESTS],
++    exclude: [...configDefaults.exclude, ...NODE_ENV_TESTS, ...BUDGET_TEST_EXCLUDE],
+--- a/packages/client/vitest.node.config.ts
++++ b/packages/client/vitest.node.config.ts
+-import { defineConfig } from "vitest/config";
+-import { PARALLEL_MAX_WORKERS } from "../../vitest.workers";
++import { configDefaults, defineConfig } from "vitest/config";
++import { BUDGET_TEST_EXCLUDE, PARALLEL_MAX_WORKERS } from "../../vitest.workers";
+- * The jsdom project (`vitest.config.ts`) excludes the same list, so no file runs in both.
++ * The jsdom project (`vitest.config.ts`) excludes the same list, so no file runs in both. Both projects spread the
++ * budget-lane exclusion (`BUDGET_TEST_EXCLUDE`).
++    // Budget files of node-listed sources are listed in NODE_ENV_TESTS too; the blocking lane must not collect them.
++    // See change: migrate-budget-assertions (D3, D9).
++    exclude: [...configDefaults.exclude, ...BUDGET_TEST_EXCLUDE],
+--- a/packages/deck3d/vitest.config.ts
++++ b/packages/deck3d/vitest.config.ts
+-import { defineConfig } from "vitest/config";
++import { configDefaults, defineConfig } from "vitest/config";
++// Root budget-lane module, NOT vitest.workers: this project is serial (E16). See change: migrate-budget-assertions.
++import { BUDGET_TEST_EXCLUDE } from "../../vitest.budget-exclude";
++    exclude: [...configDefaults.exclude, ...BUDGET_TEST_EXCLUDE],

@@ -7,11 +7,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ForgeRateLimited } from "../git-scope/forge/types.js";
 import { SqliteFtsStore } from "../sqlite-store.js";
-import { FakeForge, fakeClock, fakeItem, git, instrumentedStore, type StoreStats, scopeFor, useGitFixture } from "./helpers/git-fixture.js";
+import { FakeForge, fakeClock, fakeItem, git, instrumentedStore, type StoreStats, scopeFor, GH_REMOTE, searchItems, useGitFixture } from "./helpers/git-fixture.js";
 
 const fx = useGitFixture();
-const GH = "https://github.com/a/r.git";
-const search = (scope: ReturnType<typeof scopeFor>, cwd: string, query = "item") => scope.search({ query, limit: 100 }, { cwd });
+const GH = GH_REMOTE;
+const search = searchItems;
 const cfg = (forge: Record<string, number> = {}) => ({ forge: { minSyncIntervalSeconds: 100, hintedMinSyncIntervalSeconds: 100, ...forge } });
 const prs = (n: number, same?: string) => Array.from({ length: n }, (_, i) => fakeItem("pr", i + 1, `item ${i + 1}`, same ? { updatedAt: same } : {}));
 const bindOf = (t: object, p: string | symbol) => {
@@ -33,9 +33,8 @@ describe("sync budget and latency", () => {
     forge.delayMs = 5000;
     forge.items = prs(1);
     const scope = scopeFor(fx, { adapterFor: () => forge, gitConfig: { searchWaitMs: 2000 } });
-    const t0 = Date.now();
+    // The "< 2500 ms" wait-budget bound lives in git-scope-sync.budget.test.ts.
     const r = await search(scope, dir);
-    expect(Date.now() - t0).toBeLessThan(2500);
     expect(r.text).toContain("forge syncing");
     await scope.shutdown(); // aborts the background request
   });

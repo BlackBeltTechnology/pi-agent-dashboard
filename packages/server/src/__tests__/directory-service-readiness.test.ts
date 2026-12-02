@@ -13,7 +13,6 @@
  */
 
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { DEFAULT_OPENSPEC_POLL } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import type { DashboardSession, OpenSpecData } from "@blackbelt-technology/pi-dashboard-shared/types.js";
@@ -21,8 +20,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDirectoryService, type DirectoryService } from "../directory-service.js";
 import { deriveOpenSpecReadiness, type ReadinessInputs } from "../openspec/readiness.js";
 import { type CliCall, CURRENT_PATCH } from "../openspec/workflow-schema.js";
-import type { PreferencesStore } from "../persistence/preferences-store.js";
-import type { SessionManager } from "../session/memory-session-manager.js";
+import { makePrefs, makeSessionMgr, mkProject, mkTmpRoot } from "./helpers/directory-service-readiness-kit.js";
 
 // ── git-operations mock: resolveConfigRoot is faked (configurable per test);
 // everything else stays real (folder-head-poll needs readHeadDisplayAsync).
@@ -96,63 +94,6 @@ vi.mock("@earendil-works/pi-coding-agent", () => ({
   },
 }));
 
-function makePrefs(opts: {
-  pinnedDirs?: string[];
-  recordedSignature?: string;
-  setOpenSpecUpdateSignature?: ReturnType<typeof vi.fn>;
-} = {}): PreferencesStore {
-  return {
-    getPinnedDirectories: () => opts.pinnedDirs ?? [],
-    getSessionOrder: () => ({}),
-    setSessionOrder: vi.fn(),
-    setPinnedDirectories: vi.fn(),
-    pinDirectory: vi.fn(),
-    unpinDirectory: vi.fn(),
-    reorderPinnedDirs: vi.fn(),
-    getFavoriteModels: () => [],
-    setFavoriteModels: vi.fn(),
-    addFavoriteModel: vi.fn(),
-    removeFavoriteModel: vi.fn(),
-    getWorkspaces: () => [],
-    createWorkspace: vi.fn(() => null),
-    renameWorkspace: vi.fn(() => false),
-    deleteWorkspace: vi.fn(() => false),
-    setWorkspaceCollapsed: vi.fn(() => false),
-    addFolderToWorkspace: vi.fn(() => false),
-    removeFolderFromWorkspace: vi.fn(() => false),
-    moveFolderToWorkspace: vi.fn(() => false),
-    reorderWorkspaceFolders: vi.fn(),
-    reorderWorkspaces: vi.fn(),
-    onWorkspacesChanged: vi.fn(() => () => {}),
-    flush: vi.fn(),
-    getDisplayPrefs: () => undefined,
-    getOpenSpecUpdateSignature: () => opts.recordedSignature,
-    getAutoInitWorktreeOnSpawn: () => false,
-    getAutoNameSessions: () => true,
-    setAutoNameSessions: vi.fn(),
-    getLiveServers: () => [],
-    setLiveServers: vi.fn(),
-    setAutoInitWorktreeOnSpawn: vi.fn(),
-    setOpenSpecUpdateSignature: opts.setOpenSpecUpdateSignature ?? vi.fn(),
-    setDisplayPrefs: vi.fn((p) => p as any),
-    dispose: vi.fn(),
-  } as unknown as PreferencesStore;
-}
-
-function makeSessionMgr(sessions: DashboardSession[] = []): SessionManager {
-  const map = new Map<string, DashboardSession>();
-  for (const s of sessions) map.set(s.id, s);
-  return {
-    register: vi.fn(),
-    restore: vi.fn(),
-    unregister: vi.fn(),
-    update: vi.fn(),
-    get: (id: string) => map.get(id),
-    listActive: () => Array.from(map.values()).filter((s) => s.status !== "ended"),
-    listAll: () => Array.from(map.values()),
-  } as unknown as SessionManager;
-}
-
 /** Minimal OpenSpecData builder for the pure derivation tests. */
 function data(over: Partial<OpenSpecData>): OpenSpecData {
   return { initialized: false, changes: [], ...over };
@@ -167,20 +108,6 @@ function inputs(over: Partial<ReadinessInputs>): ReadinessInputs {
     initialized: true,
     ...over,
   };
-}
-
-/** Real fs fixture — hasOpenspecDir comes from a genuine stat. */
-function mkProject(cwd: string, opts: { skills?: boolean; sharedSkills?: boolean } = {}): void {
-  fs.mkdirSync(path.join(cwd, "openspec", "changes"), { recursive: true });
-  if (opts.skills) {
-    fs.mkdirSync(path.join(cwd, ".pi", "skills", "openspec-explore"), { recursive: true });
-  }
-  if (opts.sharedSkills) {
-    fs.mkdirSync(path.join(cwd, ".agents", "skills", "openspec-explore"), { recursive: true });
-  }
-}
-function mkTmpRoot(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), "osx-readiness-"));
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -479,7 +406,7 @@ describe("DirectoryService — readiness fold wiring (add-openspec-init-affordan
     expect(provider).toHaveBeenCalledTimes(2);
   });
 
-  it("P4: 50-cwd stat pass is memoized per cwd — resolver called once per cwd across two ticks, fast", async () => {
+  it("P4: 50-cwd stat pass is memoized per cwd — resolver called once per cwd across two ticks", async () => {
     const { runOpenSpecList } = await import("@blackbelt-technology/pi-dashboard-shared/openspec-poller.js");
     (runOpenSpecList as any).mockResolvedValue({ changes: [] });
     const sessions = Array.from({ length: 50 }, (_, i) => {
@@ -497,12 +424,10 @@ describe("DirectoryService — readiness fold wiring (add-openspec-init-affordan
     );
     await Promise.all(sessions.map((s) => service.pollDirectoryGated(s.cwd)));
     const firstPassCalls = configRootCalls;
-    const t0 = performance.now();
     await Promise.all(sessions.map((s) => service.pollDirectoryGated(s.cwd)));
-    const elapsed = performance.now() - t0;
     expect(firstPassCalls).toBe(50); // memoized: once per cwd, not once per tick
     expect(configRootCalls).toBe(50); // second tick adds zero resolver calls
-    expect(elapsed).toBeLessThan(50); // P4 threshold: added wall time < 50ms
+    // The P4 wall-time bound (second tick adds < 50 ms) lives in `directory-service-readiness.budget.test.ts`.
   });
 
   it("X10: signature provider failure → readiness still emitted, no cwd falsely STALE", async () => {

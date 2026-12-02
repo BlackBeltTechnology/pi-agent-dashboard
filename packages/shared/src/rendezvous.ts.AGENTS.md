@@ -11,3 +11,5 @@ HOME-derived rendezvous: how a bridge learns where its dashboard is WITHOUT aski
 `null` means "no local dashboard", NEVER "ask the network" — that substitution is the hijack.
 
 Tests: `__tests__/rendezvous.test.ts`. See change: add-pi-gateway-transport-identity.
+
+Directory-index row (moved here from `AGENTS.md`): HOME-derived rendezvous record reader; resolves the local endpoint + instance identity without discovery.

@@ -197,3 +197,15 @@ export function cliHttp(status: number, headers: Record<string, string>, body: u
   const text = typeof body === "string" ? body : JSON.stringify(body);
   return { code: status >= 300 ? 1 : 0, stdout: `${head}\n\n${text}`, stderr: status >= 300 ? `gh: HTTP ${status}` : "" };
 }
+
+/** `scope.search` from `cwd` (shared by git-scope-commits and its budget sibling). See change: migrate-budget-assertions. */
+export const queryScope = (scope: GitScope, cwd: string, query: string, extra: { limit?: number; kind?: "commit" | "pr" | "issue" } = {}) => scope.search({ query, ...extra }, { cwd });
+
+/** Fresh `StoreStats` for `instrumentedStore`. */
+export const newStoreStats = (): StoreStats => ({ replaced: [], txMs: [] });
+
+/** A GitHub remote URL used by the forge-sync tests. */
+export const GH_REMOTE = "https://github.com/a/r.git";
+
+/** `scope.search` of up to 100 hits (default query "item"); shared by git-scope-sync and its budget sibling. */
+export const searchItems = (scope: GitScope, cwd: string, query = "item") => scope.search({ query, limit: 100 }, { cwd });

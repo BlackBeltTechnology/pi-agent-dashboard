@@ -331,7 +331,6 @@ describe.skipIf(!fauxPiAvailable())("urgent end-to-end (S14, real faux pi)", () 
       const wakeEnd = await bob.proc.waitFor((r) => recs.indexOf(r) > recs.indexOf(mail) && r.type === "agent_end", 15_000);
       expect(stopReasonOf(wakeEnd)).toBe("stop");
       expect(JSON.stringify(wakeEnd)).toContain(TEAMMATE_ACK);
-      expect(Date.now() - t0).toBeLessThan(2500 + 2000);
       expect(bob.aborts).toBe(1);
       expect(e.fake.base.aborts).toEqual([bob.currentSessionId()]);
       // Server state: both settles arrived (aborted + wake), the task is untouched.

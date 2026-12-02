@@ -1,6 +1,6 @@
 /**
  * DOX row matcher: differential tests against the previous regex
- * implementations (embedded verbatim as oracles) + linear-time budgets.
+ * implementations (embedded verbatim as oracles) + long-whitespace-run behaviour (the linear-time bounds are in dox-row.budget.test.ts).
  * See change: fix-codeql-small-findings (test-plan #E1 #E2 #P1 #P2).
  */
 import { execFileSync } from "node:child_process";
@@ -144,26 +144,18 @@ describe("dox-row: parity with the previous regexes", () => {
   });
 });
 
-describe("dox-row: linear time on a long whitespace run", () => {
-  const BUDGET_MS = 100;
-  const time = (fn: () => void) => {
-    const t0 = performance.now();
-    fn();
-    return performance.now() - t0;
-  };
-
-  it("P1: strict parsers stay under 100 ms", () => {
+describe("dox-row: long whitespace run (functional)", () => {
+  // The 100 ms linear-time bounds live in dox-row.budget.test.ts (budget lane).
+  it("P1: strict parsers handle a long whitespace run", () => {
     const line = `| \`a\` |${" ".repeat(100_000)}x`;
-    expect(time(() => expect(parseRows(line)).toEqual([]))).toBeLessThan(BUDGET_MS);
-    expect(time(() => expect(replaceRowPurpose(line, "a", "NEW")).toBe(line))).toBeLessThan(BUDGET_MS);
-    expect(time(() => expect(parseFileIndex(line).size).toBe(0))).toBeLessThan(BUDGET_MS);
+    expect(parseRows(line)).toEqual([]);
+    expect(replaceRowPurpose(line, "a", "NEW")).toBe(line);
+    expect(parseFileIndex(line).size).toBe(0);
   });
 
-  it("P2: authored batch (loose) stays under 100 ms", () => {
+  it("P2: authored batch (loose) handles a long whitespace run", () => {
     const tail = `x${" ".repeat(100_000)}y`;
     const line = `| \`a\` | ${tail}`;
-    let result = new Map<string, string>();
-    expect(time(() => { result = parseAuthoredBatch(line); })).toBeLessThan(BUDGET_MS);
-    expect([...result.entries()]).toEqual([["a", tail]]);
+    expect([...parseAuthoredBatch(line).entries()]).toEqual([["a", tail]]);
   });
 });

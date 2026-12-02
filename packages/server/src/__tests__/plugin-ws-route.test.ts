@@ -17,14 +17,23 @@ import {
   getWsRouteRegistry,
 } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { WebSocket as WsClient } from "ws";
-import { WebSocket, WebSocketServer } from "ws";
+import { WebSocket } from "ws";
 import { routeScopeForUrl, WsTicketStore } from "../auth/ws-ticket.js";
 import { createTestServer, type TestServerHandle } from "../test-support/test-server.js";
-import { proofFetch, withLocalProof } from "../test-support/local-credential-stamp.js";
+import { proofFetch } from "../test-support/local-credential-stamp.js";
+import {
+  closeCode,
+  type DialResult,
+  dial,
+  isOpen,
+  isStatus,
+  openSocket,
+  registerPluginScope,
+  TOGGLE_PLUGIN_ID,
+  wssInstances,
+} from "./helpers/plugin-ws-route-kit.js";
 
 let handle: TestServerHandle | undefined;
-const wssInstances: WebSocketServer[] = [];
 
 afterEach(async () => {
   if (handle) await handle.stop();
@@ -32,91 +41,6 @@ afterEach(async () => {
   for (const wss of wssInstances.splice(0)) wss.close();
   clearWsRouteRegistry();
 });
-
-type DialResult =
-  | { kind: "open" }
-  | { kind: "status"; status: number }
-  | { kind: "error" };
-
-/** Dial and report HOW it ended: 101, a refusal status, or a transport error. */
-function dial(url: string, headers: Record<string, string> = {}): Promise<DialResult> {
-  return new Promise((resolve) => {
-    const ws = new WebSocket(url, { headers: withLocalProof(url, headers) });
-    let settled = false;
-    const done = (r: DialResult) => {
-      if (settled) return;
-      settled = true;
-      try {
-        ws.close();
-      } catch {
-        /* best-effort */
-      }
-      resolve(r);
-    };
-    ws.on("open", () => done({ kind: "open" }));
-    ws.on("unexpected-response", (_req, res) => done({ kind: "status", status: res.statusCode ?? 0 }));
-    ws.on("error", () => done({ kind: "error" }));
-    setTimeout(() => done({ kind: "error" }), 5000);
-  });
-}
-
-const isStatus = (r: DialResult, code: number) => r.kind === "status" && r.status === code;
-const isOpen = (r: DialResult) => r.kind === "open";
-
-/** Open a socket and keep it open (for teardown assertions). */
-function openSocket(url: string, headers: Record<string, string> = {}): Promise<WsClient> {
-  return new Promise((resolve, reject) => {
-    const ws = new WebSocket(url, { headers: withLocalProof(url, headers) });
-    ws.on("open", () => resolve(ws));
-    ws.on("unexpected-response", (_req, res) =>
-      reject(new Error(`upgrade refused: HTTP ${res.statusCode}`)),
-    );
-    ws.on("error", (e) => reject(e));
-  });
-}
-
-/** Resolve with the close code once the socket closes. */
-function closeCode(ws: WsClient): Promise<number> {
-  return new Promise((resolve) => ws.on("close", (code) => resolve(code)));
-}
-
-/**
- * Register a fake plugin scope on the real registry, simulating a plugin
- * server entry's activation. `handleUpgrade` completes the WS handshake and
- * tracks the socket (as a real plugin must via `meta.trackSocket`).
- */
-function registerPluginScope(
-  pluginId: string,
-  scope: string,
-  pathPrefix: string,
-  admitOrigins: string[],
-  opts: { requirePluginToken?: boolean; peerCredential?: "plugin"; onUpgrade?: () => void } = {},
-): void {
-  const registry = getWsRouteRegistry();
-  const wss = new WebSocketServer({ noServer: true });
-  wssInstances.push(wss);
-  registry.beginActivation(pluginId);
-  registry.register(pluginId, scope, {
-    pathPrefix,
-    admitOrigins,
-    ...(opts.peerCredential ? { peerCredential: opts.peerCredential } : {}),
-    handleUpgrade: (request, socket, head, meta) => {
-      opts.onUpgrade?.();
-      // Optional fake per-connection credential: `?token=good` (the plugin's
-      // own secret — the ONLY credential core never evaluates).
-      if (opts.requirePluginToken && !(request.url ?? "").includes("token=good")) {
-        socket.destroy();
-        return;
-      }
-      wss.handleUpgrade(request, socket, head, (ws) => meta.trackSocket(ws));
-    },
-  });
-  registry.endActivation(pluginId);
-}
-
-// The plugin id the toggle test uses — a real discovered plugin (client-only,
-// no dependents) so POST /api/plugins/:id/toggle resolves it.
-const TOGGLE_PLUGIN_ID = "demo";
 
 // ─── #E4 — origin admission table (pinned vs empty) ────────────────────────
 describe("#E4 plugin-scope origin admission", () => {
@@ -318,7 +242,6 @@ describe("#X11 plugin toggled off", () => {
     const extClosed = closeCode(ext);
     const cdpClosed = closeCode(cdp);
 
-    const startedAt = Date.now();
     const res = await proofFetch(`http://127.0.0.1:${handle.httpPort}/api/plugins/${TOGGLE_PLUGIN_ID}/toggle`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -326,9 +249,9 @@ describe("#X11 plugin toggled off", () => {
     });
     expect(res.status).toBe(200);
 
+    // The "within 1 s" bound is timed by `plugin-ws-route.budget.test.ts` (spec plugin-ws-route).
     expect(await extClosed).toBe(1001);
     expect(await cdpClosed).toBe(1001);
-    expect(Date.now() - startedAt).toBeLessThan(1000);
 
     // Subsequent upgrades to the torn-down prefixes are a deliberate 404.
     expect(isStatus(await dial(`${base}/ws/x11-ext/a`), 404)).toBe(true);

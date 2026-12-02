@@ -12,62 +12,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConnectionManager } from "../connection.js";
+import { CONTROL_TYPES, cms, flush, isControl, MockWebSocket, mk } from "./helpers/connection-fakes.js";
 
-class MockWebSocket {
-  public url: string;
-  static instances: MockWebSocket[] = [];
-  readyState = 0;
-  onopen: (() => void) | null = null;
-  onclose: (() => void) | null = null;
-  onmessage: ((ev: { data: string }) => void) | null = null;
-  onerror: ((ev: unknown) => void) | null = null;
-  constructor(url: string) {
-    this.url = url;
-    MockWebSocket.instances.push(this);
-  }
-  sent: string[] = [];
-  failSend = false;
-  send(d: string) {
-    if (this.failSend) throw new Error("socket died");
-    this.sent.push(d);
-  }
-  open() {
-    this.readyState = 1;
-    this.onopen?.();
-  }
-  close() {
-    this.readyState = 3;
-    this.onclose?.();
-  }
-}
-
-const CONTROL_TYPES = [
-  "session_register",
-  "session_unregister",
-  "replay_complete",
-  "commands_list",
-  "models_list",
-  "providers_list",
-] as const;
-const isControl = (type: unknown) => (CONTROL_TYPES as readonly unknown[]).includes(type);
-
-const cms: ConnectionManager[] = [];
-/** Connect (the socket stays CONNECTING, so everything buffers) and return the manager + its mock socket. */
-const mk = (opts: Record<string, unknown> = {}) => {
-  const cm = new ConnectionManager({
-    url: "ws://localhost:9999",
-    WebSocketImpl: MockWebSocket as any,
-    ...opts,
-  });
-  cm.connect();
-  cms.push(cm);
-  return { cm, ws: MockWebSocket.instances.at(-1) as MockWebSocket };
-};
-/** Open the socket (flushes the buffer) and return the parsed wire frames in order. */
-const flush = (ws: MockWebSocket) => {
-  ws.open();
-  return ws.sent.map((d) => JSON.parse(d) as { type?: string; n?: number });
-};
 const warnLines = (spy: { mock: { calls: unknown[][] } }) =>
   spy.mock.calls.map((c) => String(c[0])).filter((m) => m.includes("dropped buffered message"));
 /** Per-type count for `type` in a warning line (`droppedTypes=a:1,b:2`). */
@@ -405,36 +351,15 @@ describe("ConnectionManager send buffer keeps control frames (fix-session-bridge
     expect(wire.length).toBe(4);
   });
 
-  // test-plan #P1 — generous CI bound (contended runners)
-  it("evicts 10 000 frames without re-parsing and well inside the time bound", () => {
+  // test-plan #P1 — the timed copy lives in connection-dropped-frames.budget.test.ts
+  it("evicts 10 000 frames without re-parsing", () => {
     const { cm } = mk(); // default maxBufferSize 10 000
     const frames = Array.from({ length: 20_000 }, (_, n) => ({ type: "event_forward", sessionId: "s1", n }));
     const parse = vi.spyOn(JSON, "parse");
-    const t0 = performance.now();
     for (const f of frames) cm.send(f);
-    const elapsed = performance.now() - t0;
     expect(parse).not.toHaveBeenCalled();
     parse.mockRestore();
     expect(cm.getDroppedBufferedCount()).toBe(10_000);
-    expect(elapsed).toBeLessThan(1_000);
-  });
-
-  // test-plan #P2 — capacity-scaling ratio: the SAME number of overflow evictions against a 20× larger
-  // queue. Eviction that moves the retained entries (O(queue length)) scales ~20×; O(1) stays ~1×.
-  // Median of 3 after a warm-up; the bound is generous for contended CI.
-  it("evicts in O(1) amortised: the same overflow work against a 20x larger queue stays near-constant", () => {
-    const frames = Array.from({ length: 60_000 }, (_, n) => ({ type: "event_forward", n }));
-    const run = (maxBufferSize: number) => {
-      const { cm } = mk({ maxBufferSize });
-      for (let i = 0; i < maxBufferSize; i++) cm.send(frames[i]); // fill (not timed)
-      const t0 = performance.now();
-      for (let i = maxBufferSize; i < maxBufferSize + 30_000; i++) cm.send(frames[i % frames.length]); // 30k evictions
-      return performance.now() - t0;
-    };
-    const median = (cap: number) => [run(cap), run(cap), run(cap)].sort((a, b) => a - b)[1];
-    run(1_000); // warm-up (JIT)
-    const ratio = median(20_000) / Math.max(median(1_000), 0.05);
-    expect(ratio).toBeLessThan(8);
   });
 
   // test-plan #P3

@@ -63,3 +63,5 @@ See change: add-spawn-model-choice. `SpawnResultBrowserMessage.choiceWarning?` â
 `GrantRequestMessage.action?:"read"|"write"` (write = text-doc write denial; display only, grant mode is server-held). See change: fix-file-link-editor-routing.
 
 `PluginEventCarryMessage{type:"plugin_event_carry",sessionId,pluginId,events:{seq,event}[]}` in `ServerToBrowserMessage`. Gap events one plugin carries across a windowed replay; sent after `history_window`, before first `event_replay`. Class `transcript` (default). Client applies only via that plugin's slice + finalizer. See change: move-subagents-to-plugin.
+
+Directory-index row (moved here from `AGENTS.md`): Serverâ†”Browser WebSocket message contracts: `ServerToBrowserMessage`/`BrowserToServerMessage` unions + payload types.

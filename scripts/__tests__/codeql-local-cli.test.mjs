@@ -1,7 +1,8 @@
 /**
  * scripts/codeql-local.mjs end to end against a FAKE `codeql` binary and temp
  * git repos (test-plan #E2–#E13, #E16, #E23, #E25–#E29, #P1, #X1–#X5). Real
- * CodeQL is exercised in codeql-local-real.test.mjs.
+ * CodeQL is exercised in codeql-local-real.test.mjs. The #P1 wall-clock bound lives in
+ * codeql-local-cli.budget.test.mjs (nightly lane).
  *
  * See change: add-local-codeql-ratchet.
  */
@@ -299,16 +300,14 @@ describe("--check-baseline-diff (#E23, #E27, #X5, #P1)", () => {
     expect(run(repo, ["--check-baseline-diff", "HEAD"]).status).toBe(2); // (b)
   });
 
-  it("#P1 a 400-entry diff is static and fast", () => {
+  it("#P1 a 400-entry diff is static (no codeql run)", () => {
     const repo = makeRepo();
     const mk = (n) => Array.from({ length: n }, (_, i) => entry(PI, `f${i}.ts`, `${i.toString(16)}:1`, 2, "false-positive: x"));
     writeBaselineFile(repo, baselineOf(mk(400)));
     git(repo.dir, ["add", BASELINE]);
     git(repo.dir, ["commit", "-q", "-m", "baseline"]);
     writeBaselineFile(repo, baselineOf(mk(400).map((e, i) => (i < 50 ? { ...e, count: 1 } : e))));
-    const t = performance.now();
     const r = run(repo, ["--check-baseline-diff", "HEAD"]);
-    expect(performance.now() - t).toBeLessThan(2000);
     expect(r.status).toBe(0);
     expect(r.calls).toHaveLength(0);
   });

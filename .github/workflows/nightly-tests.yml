@@ -192,11 +192,16 @@ jobs:
   budget:
     needs: select
     runs-on: ubuntu-latest
-    # Sized at about twice the measured duration (dispatch run 45087980264: the
-    # eight budget files ran serially in about 3 min incl. setup). A value above 50
-    # moves DEFER_DEADLINE_UTC_MINUTE and the watchdog cron (nightly-tests-
-    # workflow-contract.test.ts enforces the timing inequalities).
-    timeout-minutes: 10
+    # Sized by the D11 measurement (migrate-budget-assertions): run 46872249771
+    # took 20.2 min for every budget file serially; 2 × 20.2 rounded up to 5 = 45.
+    # The longest test job stays `unit` (50), so D = 245 is unchanged. A value above 50
+    # moves D and the watchdog cron together (nightly-tests-workflow-
+    # contract.test.ts enforces the timing inequalities).
+    timeout-minutes: 45
+    # test:budget runs under a throwaway HOME; pin the playwright browsers path so
+    # chromium-gated budget files find the browser installed below (no skip).
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: /home/runner/.cache/ms-playwright
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
