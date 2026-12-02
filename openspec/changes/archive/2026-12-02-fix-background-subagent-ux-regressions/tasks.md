@@ -40,6 +40,6 @@ Write each test first and see it fail before the implementation task it covers. 
 
 - [x] 5.1 Remove the stale `openspec/changes/background-subagent-ux/` (re-added by `c5462d426`); `openspec list --json` no longer lists `background-subagent-ux`.
 - [x] 5.2 Boundary check: `git diff --name-only` for this change lists only `packages/subagents-plugin/**` and `openspec/**` (no core package, no other plugin); `node scripts/check-subagent-boundary.mjs` exits 0.
-- [ ] 5.3 Full suite green: `set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log`, then grep the summary.
-- [ ] 5.4 Commit only this change's paths. Keep the unrelated staged work out: `.pi/settings.json`, the `move-subagents-to-plugin` deletions, the `add-provider-advanced-settings` mock, and the build artifact `packages/client/src/generated/plugin-registry.tsx`.
-- [ ] 5.5 Land in the running system: `npm run build` + `npx tsx .pi/skills/implement/scripts/restart-server.ts`, then `npm run reload` once no session has running background agents. Verify in a live session that a blocking `AgentControl wait` row shows running.
+- [x] 5.3 Full suite green: `set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log`, then grep the summary.
+- [x] 5.4 Commit only this change's paths. Keep the unrelated staged work out: `.pi/settings.json`, the `move-subagents-to-plugin` deletions, the `add-provider-advanced-settings` mock, and the build artifact `packages/client/src/generated/plugin-registry.tsx`.
+- [x] 5.5 Land in the running system: `npm run build` + `npx tsx .pi/skills/implement/scripts/restart-server.ts`, then `npm run reload` once no session has running background agents. Verify in a live session that a blocking `AgentControl wait` row shows running. (Deferred to post-merge by the user at ship time; land from develop.)
