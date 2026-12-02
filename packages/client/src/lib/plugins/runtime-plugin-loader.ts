@@ -250,12 +250,15 @@ function buildClaim(
 /** Serialises `load()` runs so a `plugins-changed` burst never imports one id twice. */
 let chain: Promise<void> = Promise.resolve();
 
-/** Import one entry and register it whole or not at all (every lookup that can throw runs before any mutation). */
+/**
+ * Import one entry and register it whole or not at all (every lookup that can throw runs before any mutation).
+ * Returns whether it registered a reducer slice or finalizers (state already reduced without them must re-fold).
+ */
 async function registerEntry(
   deps: RuntimeLoaderDeps,
   entry: RuntimeListingEntry,
   importModule: (url: string) => Promise<Record<string, unknown>>,
-): Promise<void> {
+): Promise<boolean> {
   const mod = await importModule(entry.entry);
   const claims = entry.claims.map((c) => buildClaim(entry, c, mod, importModule));
   const catalog = entry.i18nCatalog ? mod[entry.i18nCatalog] : undefined;
@@ -271,6 +274,7 @@ async function registerEntry(
     ...claimsToRouteDescriptors(entry.routes.map((r) => ({ slot: "shell-overlay-route", path: r.pattern, depth: r.depth, parentPath: r.parentPath }))),
   ];
   loaded.set(entry.id, entry.sha256);
+  return Boolean(slice) || finalizers.length > 0;
 }
 
 /** Why this load pass must not touch the network or the registry (remote API base wins over a missing import map). */
@@ -286,6 +290,7 @@ async function registerListing(deps: RuntimeLoaderDeps, listing: RuntimeListingE
   const listed = new Set(listing.map((p) => p.id));
   let reloadNeeded = [...loaded.keys()].some((id) => !listed.has(id));
   const registered: string[] = [];
+  const reducerIds: string[] = [];
   const names: Record<string, string> = { ...state.names };
   for (const entry of listing) {
     if (deps.buildTimeIds.has(entry.id)) continue; // the build-time plugin wins
@@ -295,24 +300,26 @@ async function registerListing(deps: RuntimeLoaderDeps, listing: RuntimeListingE
       continue;
     }
     try {
-      await registerEntry(deps, entry, importModule);
+      if (await registerEntry(deps, entry, importModule)) reducerIds.push(entry.id);
       names[entry.id] = entry.displayName;
       registered.push(entry.id);
     } catch (err) {
       console.error(`[runtime-plugins] "${entry.id}" skipped: its client entry failed to load`, err);
     }
   }
-  return { registered, names, reloadNeeded };
+  return { registered, reducerIds, names, reloadNeeded };
 }
 
 /** After new plugins registered: routes union, owners, state, then nudge the enabled set and every mounted reader. */
-function publishRegistered(deps: RuntimeLoaderDeps, registered: string[], names: Record<string, string>, reloadNeeded: boolean): void {
+function publishRegistered(deps: RuntimeLoaderDeps, registered: string[], reducerIds: string[], names: Record<string, string>, reloadNeeded: boolean): void {
   (deps.registerRoutes ?? registerPluginRouteDescriptors)([...deps.buildTimeRoutes, ...runtimeRoutes]);
   const owners = deps.registry.getEventTypeOwners();
   setEventTypeOwners(owners);
   setState({ names, reloadNeeded: state.reloadNeeded || reloadNeeded });
   // Owners first, then the enabled set and every mounted reader see the new plugin.
-  window.dispatchEvent(new CustomEvent(RUNTIME_PLUGINS_REGISTERED_EVENT, { detail: { ids: registered, owners } }));
+  // `reducerIds`: plugins whose slice/finalizers arrived after sessions were reduced — the shell re-folds them.
+  // See change: externalize-flows-and-subagents (D13).
+  window.dispatchEvent(new CustomEvent(RUNTIME_PLUGINS_REGISTERED_EVENT, { detail: { ids: registered, owners, reducerIds } }));
   bumpSlotClaimsVersion();
 }
 
@@ -330,8 +337,8 @@ async function loadOnce(deps: RuntimeLoaderDeps): Promise<void> {
     return;
   }
   setState({ status: "ready" });
-  const { registered, names, reloadNeeded } = await registerListing(deps, listing);
-  if (registered.length > 0) publishRegistered(deps, registered, names, reloadNeeded);
+  const { registered, reducerIds, names, reloadNeeded } = await registerListing(deps, listing);
+  if (registered.length > 0) publishRegistered(deps, registered, reducerIds, names, reloadNeeded);
   else if (reloadNeeded) setState({ reloadNeeded: true });
 }
 

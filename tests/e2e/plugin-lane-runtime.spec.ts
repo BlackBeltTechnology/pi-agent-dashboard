@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "./fixtures.js";
+import { openIdleGrid } from "./helpers/flow-card-grid.js";
 import { sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
 import {
   buildNextVersionTarball,
@@ -22,7 +23,7 @@ import { containerSh, countLoads, pluginRow } from "./helpers/runtime-canary.js"
 
 /**
  * L3 — the flows and subagents plugins delivered at RUNTIME (change: externalize-flows-and-subagents;
- * test-plan #F1 state, #F2, #F3, #F8, #X2; tasks 6.8–6.10, 6.13, 6.14).
+ * test-plan #F1 state, #F2, #F3, #F8, #F9, #X2; tasks 6.8–6.10, 6.13, 6.14).
  *
  * Harness: the RUNTIME lane — `scripts/e2e-plugin-lane.sh runtime` boots the docker harness from the removal tree, installs
  * both plugin tarballs as `pi-package` plugins and grants server trust + client pins through the trust endpoints.
@@ -164,6 +165,27 @@ test.describe("runtime-delivered flows + subagents plugins (removal-tree harness
       await trustLanePlugin(request, SUBAGENTS_ID, { server: false });
       await restartServer(request).catch(() => {});
     }
+  });
+
+  test("F9: a pinned plugin stylesheet cannot hide a host element — sidebar visible, flows claim styled (1440×900)", async ({ page, request }) => {
+    test.setTimeout(300_000);
+    for (const id of [FLOWS_ID, SUBAGENTS_ID]) expect(await isAdmitted(request, id), `${id} pinned + admitted`).toBe(true);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { panel } = await openIdleGrid(page, { openCards: false });
+
+    // Host sidebar: the flex wrapper around the seam (ResizableSidebar). Unlayered plugin utilities used to hide it.
+    const sidebar = page.getByTestId("drag-handle").locator("xpath=..");
+    await expect(sidebar).toBeVisible();
+    const sb = await sidebar.evaluate((el) => ({ display: getComputedStyle(el).display, width: el.getBoundingClientRect().width }));
+    expect(sb.display).not.toBe("none");
+    expect(sb.width).toBeGreaterThan(0);
+
+    // Flows claim styled: the dashboard root's `px-3 py-2 border-b` (plugin utilities) resolve to non-default values.
+    const style = await panel.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { pl: cs.paddingLeft, pt: cs.paddingTop, bb: cs.borderBottomWidth };
+    });
+    expect(style).toEqual({ pl: "12px", pt: "8px", bb: "1px" });
   });
 
   test("X2: a terminal update (v+1 over the install) needs a re-pin — pin-mismatch, Trust this version, generic rows", async ({ page, request }) => {

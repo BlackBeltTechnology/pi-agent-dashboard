@@ -303,11 +303,11 @@ test.describe("background subagent end under back-pressure (L3)", () => {
     // Saturate while the child (~6 s) is still running, so its end hits the shed branch.
     await setForceShed(page, true);
     await expect
-      .poll(async () => (await droppedFrameCounters(page)).deferredSubagentFrames, { timeout: 60_000 })
-      .toBeGreaterThanOrEqual(before.deferredSubagentFrames + 1);
+      .poll(async () => (await droppedFrameCounters(page)).deferredSubagents, { timeout: 60_000 })
+      .toBeGreaterThanOrEqual(before.deferredSubagents + 1);
     await setForceShed(page, false);
     await expect(dockRow(page, BG_DESC)).toHaveCount(0, { timeout: 5_000 });
-    expect((await droppedFrameCounters(page)).deferredSubagentFrames).toBeGreaterThanOrEqual(1);
+    expect((await droppedFrameCounters(page)).deferredSubagents).toBeGreaterThanOrEqual(1);
   });
 
   // A lost end frame heals through the bridge's 30 s quiet reconcile, no reload.

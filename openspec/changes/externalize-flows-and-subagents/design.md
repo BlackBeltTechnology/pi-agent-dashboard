@@ -181,6 +181,10 @@ After install, each plugin is refused (`server-untrusted` / `untrusted`) until a
 
 The runtime lane showed the D17 template (`decouple-plugins-from-core`) is unsafe: `@import "tailwindcss/utilities.css"` is unlayered, unlayered rules beat every layered rule, so a plugin's `.hidden` overrode the host's `hidden md:flex` sidebar. Two Tailwind builds cannot share variant ordering. Fix: the SDK preset imports utilities with `layer(plugin-utilities)`, and `client/src/index.css` declares `@layer plugin-utilities, theme, base, components, utilities;` first. A plugin can no longer override a host element. Residual risk: on a plugin element, a variant class only the plugin defines cannot override a base class the host also defines; accepted, covered by the runtime-lane E2E. Host contract change → `PLUGIN_HOST_API_VERSION` minor bump; both plugins require it. *Alternatives:* subtree-scoped CSS (every claim mount and portal needs a wrapper) and per-plugin Tailwind prefixes (rewrite every class). Rejected as larger for the same host guarantee.
 
+### D13 — A late reducer slice re-folds loaded sessions
+
+The runtime lane showed that a runtime plugin's `sessionEventReducer` / `toolRowFinalizers` register after an async `import()`, while a cold load may already have reduced the session replay (`plugin-seams.md`: "already-reduced state never replayed"). The build-time path never hit this. Fix: `RUNTIME_PLUGINS_REGISTERED_EVENT` carries `reducerIds`; when non-empty, `App.tsx` runs the existing chat refresh (`refreshChat`: drop persisted entry, reset, `lastSeq: 0`) for every subscribed session. One extra replay per subscribed session, once per page load and only for plugins with reducers. *Alternative:* hold replay processing until runtime entries load. Rejected: couples first paint to plugin import latency and to failing imports.
+
 ## Risks / Trade-offs
 
 - **[Upgrade removes the flows and subagents UI]** → release notes, plus a recommended-extensions and What's New prompt to `pi install` both producers. The absent lane proves the dashboard works meanwhile.

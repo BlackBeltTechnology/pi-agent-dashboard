@@ -39,6 +39,7 @@ Relocated requirements (REMOVED deltas) carry no new scenarios. Their behaviour 
 | E21 | plugin-runtime-client-loading › entry module carries `summary` | EP | L1 | automated | runtime entry module exporting `agentSummary`, claim `summary:"agentSummary"` | runtime registration | the registered claim's summary is the exported function; collapsed row uses it |
 | E22 | plugin-runtime-client-loading › preset template is layered | EP | L1 | automated | `clientStylesTemplate(["/abs/src"])` | generate | contains `@import "tailwindcss/utilities.css" layer(plugin-utilities);`, no unlayered utilities import |
 | E23 | plugin-runtime-client-loading › utilities-only CSS contract (host layer order) | EP | L1 | automated | `packages/client/src/index.css` | read first rule before any `@import` | `@layer plugin-utilities, theme, base, components, utilities;` |
+| E24 | plugin-runtime-client-loading › late-registered reducer slice re-folds loaded sessions | EP | L1 | automated | runtime listing: plugin with `sessionEventReducer`, plugin with `toolRowFinalizers`, plugin with neither | runtime load | one registered event with `reducerIds` = the first two, in listing order |
 
 ### Performance
 

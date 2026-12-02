@@ -374,6 +374,27 @@ describe("late event-type owners (6.18)", () => {
     expect(states.get("s2")).toBe(s2); // untouched session keeps its identity
   });
 
+  it("names the plugins that registered a reducer slice or finalizers late, so loaded sessions re-fold (#E24, D13)", async () => {
+    const details: { reducerIds?: string[] }[] = [];
+    const onRegistered = (e: Event) => details.push((e as CustomEvent).detail);
+    window.addEventListener(RUNTIME_PLUGINS_REGISTERED_EVENT, onRegistered);
+    const withSlice = listingEntry({ id: "subagents" });
+    const withFinalizer = listingEntry({ id: "fin" });
+    const plain = listingEntry({ id: "plain" });
+    const { d } = deps({
+      listing: [withSlice, withFinalizer, plain],
+      modules: {
+        [withSlice.entry]: { sessionEventReducer: { eventTypes: ["subagents:x"], reduce: (s: SessionState) => s } },
+        [withFinalizer.entry]: { toolRowFinalizers: [{ toolName: "Agent" }] },
+        [plain.entry]: {},
+      },
+    });
+    await loadRuntimePlugins(d);
+    window.removeEventListener(RUNTIME_PLUGINS_REGISTERED_EVENT, onRegistered);
+    expect(details).toHaveLength(1);
+    expect(details[0].reducerIds).toEqual(["subagents", "fin"]);
+  });
+
   it("returns the same map when nothing matches", () => {
     const st = createInitialState();
     st.messages = [raw("other_evt", 1)];

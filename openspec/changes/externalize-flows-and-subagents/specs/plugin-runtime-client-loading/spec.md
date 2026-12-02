@@ -53,6 +53,19 @@ Runtime plugin stylesheets SHALL contain Tailwind utilities only, without prefli
 
 ## ADDED Requirements
 
+### Requirement: A late-registered reducer slice re-folds loaded sessions
+
+When the runtime loader registers a plugin whose entry module exports a `sessionEventReducer` or `toolRowFinalizers`, the shell SHALL re-fold every session it has already subscribed to through the chat-refresh path: drop the session's persisted replay entry, reset its in-memory state, and resubscribe with `lastSeq: 0`. A runtime plugin without a slice or finalizers SHALL trigger no re-fold.
+
+#### Scenario: Cold load before the runtime slice arrives
+- **GIVEN** a trusted, pinned runtime subagents plugin and a session whose replay ran before the plugin's entry module finished importing
+- **WHEN** the plugin registers its reducer slice
+- **THEN** the session SHALL be replayed from `lastSeq: 0` and its subagent state (steps, dock lane) SHALL match a build-time-bundled load
+
+#### Scenario: Plugin without reducers does not refresh
+- **WHEN** a runtime plugin with claims only registers
+- **THEN** no session SHALL be reset or resubscribed
+
 ### Requirement: A dashboard-initiated update re-pins a trusted plugin
 
 When a genuinely local caller with package-write authority updates a client-pinned `pi-package` plugin through the dashboard's package operations, the server SHALL replace the pin with the updated bundle's hash on completion, keep its server trust, and log and broadcast it like any trust write. Any other update SHALL NOT re-pin.

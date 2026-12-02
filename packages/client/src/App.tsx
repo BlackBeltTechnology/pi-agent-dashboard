@@ -1302,12 +1302,16 @@ export default function App() {
   // A runtime plugin that owns event types: earlier raw rows of those types become one group row (D5 item 4, R8).
   useEffect(() => {
     const onRegistered = (e: Event) => {
-      const owners = (e as CustomEvent<{ owners?: Parameters<typeof regroupAllSessionStates>[1] }>).detail?.owners;
-      if (owners?.length) setSessionStates((prev) => regroupAllSessionStates(prev, owners));
+      const detail = (e as CustomEvent<{ owners?: Parameters<typeof regroupAllSessionStates>[1]; reducerIds?: string[] }>).detail;
+      if (detail?.owners?.length) setSessionStates((prev) => regroupAllSessionStates(prev, detail.owners!));
+      // A late reducer slice / finalizer never sees events already reduced: re-fold every subscribed
+      // session through the chat-refresh path (drop cache, reset, `lastSeq: 0`).
+      // See change: externalize-flows-and-subagents (D13).
+      if (detail?.reducerIds?.length) for (const sid of [...subscribedRef.current]) handleRefreshChat(sid);
     };
     window.addEventListener(RUNTIME_PLUGINS_REGISTERED_EVENT, onRegistered);
     return () => window.removeEventListener(RUNTIME_PLUGINS_REGISTERED_EVENT, onRegistered);
-  }, []);
+  }, [handleRefreshChat]);
 
   // Fetch the gitWorktreeEnabled preference on mount.
   // See change: openspec-worktree-spawn-button.
