@@ -8,6 +8,9 @@ import {
 } from "@blackbelt-technology/pi-dashboard-shared/plugin-bridge-register.js";
 import type { ApiResponse } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import type { FastifyInstance } from "fastify";
+import type { RepinEligibility } from "../auth/plugin-repin.js";
+import type { LocalTrustContext } from "../auth/local-proof.js";
+import { isLocallyTrusted } from "../auth/localhost-guard.js";
 import { admitOptionalCwd, sendCwdFailure } from "../lib/file-cwd-admission.js";
 import type { RouteAdmissionDeps } from "../lib/route-admission.js";
 import {
@@ -55,6 +58,15 @@ export function registerPackageRoutes(
      * no `cwd` keeps today's fallback. Absent → fail-closed (nothing is known).
      */
     routeAdmission?: RouteAdmissionDeps;
+    /**
+     * Dashboard-initiated re-pin (design D11): an accepted `update` from a genuinely-local caller is marked here so
+     * its completion may replace the pin of an already-pinned plugin. Absent → no update ever re-pins.
+     * `packages.write` is the road-classification gate that ran before this handler.
+     * See change: externalize-flows-and-subagents (task 6.5).
+     */
+    repinEligibility?: RepinEligibility;
+    /** Genuinely-local proof context (strict mode); same value the trust endpoints use. */
+    localTrust?: LocalTrustContext;
   },
 ) {
   const { packageManagerWrapper } = deps;
@@ -210,6 +222,9 @@ export function registerPackageRoutes(
           scope: effectiveScope,
           cwd,
         });
+        if (deps.repinEligibility && isLocallyTrusted({ ip: request.ip, headers: request.headers as Record<string, unknown> }, deps.localTrust)) {
+          deps.repinEligibility.mark(operationId);
+        }
         reply.code(202);
         return { success: true, data: { operationId } } satisfies ApiResponse;
       } catch (err: any) {

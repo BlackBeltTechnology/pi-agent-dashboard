@@ -30,6 +30,7 @@
     }
   },
   "files": [
+    "dist/client/",
     "src/",
     "!**/AGENTS.md",
     "!**/*.AGENTS.md",
@@ -37,6 +38,11 @@
     "!**/*.test.ts",
     "!**/*.test.tsx"
   ],
+  "scripts": {
+    "build:dashboard": "node ../../scripts/build-plugin-client.mjs build .",
+    "prepack": "node ../../scripts/build-plugin-client.mjs prepack .",
+    "postpack": "node ../../scripts/build-plugin-client.mjs postpack ."
+  },
   "pi-dashboard-plugin": {
     "id": "subagents",
     "displayName": "Subagent Inspector",
@@ -45,6 +51,9 @@
     ],
     "i18nCatalog": "catalog",
     "priority": 100,
+    "hostApi": "^2.5.0",
+    "clientBundle": "./dist/client/index.js",
+    "clientStyles": "./dist/client/client.css",
     "emits": [
       "subagents:stop"
     ],

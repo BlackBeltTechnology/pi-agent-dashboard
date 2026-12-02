@@ -9,6 +9,7 @@ Files in this directory. One row per file. Non-source area (migrated from `docs/
 | `assert-bundled-plugins-published.mjs` | Gate #X17. → see `assert-bundled-plugins-published.mjs.AGENTS.md` |
 | `assert-runtime-release.mjs` | Release shape check #X16. → see `assert-runtime-release.mjs.AGENTS.md` |
 | `blender-real-gate.mjs` | `ci.yml` `blender-real` gate step, node-native (bash+pwsh). `runGate({event,baseRef,outputFile,git,log})` appends `run=true|false` to `GITHUB_OUTPUT`; non-PR → true, no git. Exports `TOUCH_RE`, `SKIP_NOTICE`. See change: rehearse-runtime-asset-matrix. |
+| `build-plugin-client.mjs` | `build|prepack|postpack <pkgDir>`. Builds first-party plugin `dist/client/` with SDK preset (entry = manifest `client`, lazy chunk per claim `module`, utilities CSS). `prepack` rewrites packed claim `module` src→`./dist/client/<name>.js` (backup `package.json.prepack-backup`, `postpack` restores); workspace manifest unchanged. Exports `lazyModulesOf`, `rewriteManifest`. See change: externalize-flows-and-subagents (6.1). |
 | `build-runtime-canary.mjs` | Builds the runtime canary fixture + variants with the SDK preset. → see `build-runtime-canary.mjs.AGENTS.md` |
 | `build-claude-plugin-zip.mjs` | Zips `packages/claude-plugin/` (manifest at zip root) to… → see `build-claude-plugin-zip.mjs.AGENTS.md` |
 | `build.sh` | Type-check + build dashboard. Flags: --check-only (tsc --noEmit only), --client-only (Vite build only). Auto-runs npm install if node_modules absent. |

@@ -94,7 +94,7 @@
 
 ## 6. Runtime-delivery proof (D9, D11)
 
-- [ ] 6.1 Give both manifests `clientBundle`, `clientStyles` (if needed) and `hostApi` (caret of the current `PLUGIN_HOST_API_VERSION`), built with the SDK preset. Verify `npm pack` of each contains `dist/client/` and the SDK singleton guard passes.
+- [x] 6.1 Give both manifests `clientBundle`, `clientStyles` (if needed) and `hostApi` (caret of the current `PLUGIN_HOST_API_VERSION`), built with the SDK preset. Verify `npm pack` of each contains `dist/client/` and the SDK singleton guard passes.
 - [ ] 6.2 Harness runtime lane. Follow the trust setup in the existing runtime-plugin E2E specs under `tests/e2e/`. Build the harness from the removal tree, install both plugin tarballs as `pi-package` plugins, and grant server trust plus client pins through the trust endpoints. Verify the flows and subagents E2E specs pass in this lane, with `source: "pi-package"` reported for both.
 - [ ] 6.3 Add the absent-plugin smoke spec: open a transcript with `Agent`/`flow_*` activity; the generic rows settle; there is no error card and no console error. Verify it passes in the removal-tree harness with neither plugin installed.
 - [ ] 6.4 Add E2E checks:
@@ -103,9 +103,9 @@
   - groups apply after the next restart.
 
   Verify they pass.
-- [ ] 6.5 Write failing tests, then implement the dashboard-initiated re-pin. A local `operate` update of a pinned plugin re-pins and keeps server trust. A terminal update, a remote caller and a never-pinned plugin do not re-pin. Run `security-hardening` on the trust-writer path. Verify the plugin-runtime-client-loading re-pin scenarios pass as tests.
+- [x] 6.5 Write failing tests, then implement the dashboard-initiated re-pin. A local `operate` update of a pinned plugin re-pins and keeps server trust. A terminal update, a remote caller and a never-pinned plugin do not re-pin. Run `security-hardening` on the trust-writer path. Verify the plugin-runtime-client-loading re-pin scenarios pass as tests.
 - [ ] 6.6 Document the operator steps (install, trust, pin, update, re-pin) and the absent-plugin behaviour in `docs/` and `README.md`, with docs via DocScribe, and update the `AGENTS.md` rows for the touched files. Verify the steps reproduce on a clean removal-tree harness.
-- [ ] 6.7 Test (test-plan #E17), level L1, harness exemplar `packages/server/src/__tests__/plugin-trust-store.test.ts`. Triple: pinned + server-trusted plugin; callers local+`packages.write` / terminal / remote / local never-pinned · update completes · re-pin with `server:true` kept, one `plugins_changed`, 12-hex log / `pin-mismatch` / `pin-mismatch` / no pin; in case 1 every other `auth` key byte-identical and no entry added. Verify the test passes.
+- [x] 6.7 Test (test-plan #E17), level L1, harness exemplar `packages/server/src/__tests__/plugin-trust-store.test.ts`. Triple: pinned + server-trusted plugin; callers local+`packages.write` / terminal / remote / local never-pinned · update completes · re-pin with `server:true` kept, one `plugins_changed`, 12-hex log / `pin-mismatch` / `pin-mismatch` / no pin; in case 1 every other `auth` key byte-identical and no entry added. Verify the test passes.
 - [ ] 6.8 Test (test-plan #F1), level L3, harness exemplar `tests/e2e/runtime-plugin-app.spec.ts`. Triple: removal-tree harness, both tarballs installed and trusted · flows + subagents E2E specs · all pass, both `source: "pi-package"` and `client.delivery: "runtime"`. Verify the test passes.
 - [ ] 6.9 Test (test-plan #F2), level L3, harness exemplar `tests/e2e/runtime-plugin-app.spec.ts`. Triple: subagents installed, not trusted, session runs `Agent` · page load + call · generic row `Agent`, refusal reason shown, `custom-event-groups.json` unchanged. Verify the test passes.
 - [ ] 6.10 Test (test-plan #F3), level L3, harness exemplar `tests/e2e/runtime-plugin-app.spec.ts`. Triple: untrusted subagents, open session · grant server trust + pin · claims render after `plugins_changed` with no navigation; groups only after a server restart. Verify the test passes.
