@@ -213,11 +213,6 @@
       "reason": "OAuth sign-in flow input field; not pi-flows (false positive)."
     },
     {
-      "file": "packages/shared/src/custom-event-groups.ts",
-      "literal": "^pi-flows-help$",
-      "reason": "Shipped default custom-event group pattern (catalog data)."
-    },
-    {
       "file": "packages/shared/src/recommended-extensions.ts",
       "literal": "pi-flows",
       "reason": "Recommended-extension catalog data."

@@ -665,13 +665,13 @@ describe("registry-reconcile counters + byte-free register (E13/E14)", () => {
     // All three kinds are delivered and counted — no kind is second-class.
     expect(gateway.getDroppedFrameStats().statusReconcileSent).toBe(3);
     // No undocumented /api/health field appears: the counter set is fixed.
-    // `deferredSubagentFrames` is the spec'd addition of
-    // change fix-background-subagent-ghost-rows (D6).
+    // `deferredFramesByOwner` replaces `deferredSubagentFrames` (change
+    // externalize-flows-and-subagents, D5).
     expect(Object.keys(gateway.getDroppedFrameStats()).sort()).toEqual([
       "blocking",
       "bySession",
       "coalescedState",
-      "deferredSubagentFrames",
+      "deferredFramesByOwner",
       "stalledSocketsTerminated",
       "statusReconcileQueued",
       "statusReconcileSent",
@@ -809,16 +809,16 @@ describe("sendTo defers subagent end frames on a saturated socket (#F7–#F10, #
     expect(ends[0].data).toMatchObject({ id: "A", result: "done", deferredProjection: true });
     const stats = gateway.getDroppedFrameStats();
     expect(stats.total).toBe(0);
-    expect(stats.deferredSubagentFrames).toBe(1);
+    expect(stats.deferredFramesByOwner).toEqual({ subagents: 1 });
   });
 
   it("counts a deferral as deferred, not dropped: 0 before, 1 after (1.7a)", () => {
     const { gateway, client } = subscribed();
-    expect(gateway.getDroppedFrameStats().deferredSubagentFrames).toBe(0);
+    expect(gateway.getDroppedFrameStats().deferredFramesByOwner).toEqual({});
     const totalBefore = gateway.getDroppedFrameStats().total;
     client.saturate();
     gateway.broadcastEvent("S", 5, { eventType: "subagent_failed", timestamp: 1, data: { id: "A", error: "x" } });
-    expect(gateway.getDroppedFrameStats().deferredSubagentFrames).toBe(1);
+    expect(gateway.getDroppedFrameStats().deferredFramesByOwner).toEqual({ subagents: 1 });
     expect(gateway.getDroppedFrameStats().total).toBe(totalBefore);
   });
 
@@ -830,7 +830,7 @@ describe("sendTo defers subagent end frames on a saturated socket (#F7–#F10, #
     const [end] = eventsOf(client);
     expect(end.data).toEqual(data);
     expect(end.data.deferredProjection).toBeUndefined();
-    expect(gateway.getDroppedFrameStats().deferredSubagentFrames).toBe(0);
+    expect(gateway.getDroppedFrameStats().deferredFramesByOwner).toEqual({});
   });
 
   it("keeps the real end, the stop answer and the heal, in order (#F9)", () => {
@@ -868,6 +868,6 @@ describe("sendTo defers subagent end frames on a saturated socket (#F7–#F10, #
     expect(eventsOf(client)).toHaveLength(0);
     const stats = gateway.getDroppedFrameStats();
     expect(stats.total).toBe(1);
-    expect(stats.deferredSubagentFrames).toBe(0);
+    expect(stats.deferredFramesByOwner).toEqual({});
   });
 });

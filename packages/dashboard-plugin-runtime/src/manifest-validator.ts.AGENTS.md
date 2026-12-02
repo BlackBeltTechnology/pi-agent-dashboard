@@ -13,3 +13,5 @@ Validates `requires.piExtensionVersions` (object name→range; empty name / non-
 `expandWhenComplete` (tool-renderer only, string export name) validated, normalised onto claim beside `resultPending`. Emitted by codegen (`vite-plugin/index.ts`). See change: add-agent-control-renderer (D3).
 
 `tool-renderer` claim fields `summary` (string export name), `icon` (string), `displayCategory` (one of read|bash|edit|agent|generic); all rejected off `tool-renderer`, carried onto normalized claim. See change: externalize-flows-and-subagents.
+
+`eventGroups` normalized leniently (`normalizeEventGroups`): non-array → none; entries without string `id`+`pattern` dropped; never throws. Pattern length/compile enforced at merge, not here. See change: externalize-flows-and-subagents.

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isValidHostApiRange, PLUGIN_HOST_API_VERSION, satisfiesHostApi, satisfiesHostApiRange } from "../host-api.js";
 
 describe("PLUGIN_HOST_API_VERSION", () => {
-  it("is the current 2.3.0 contract", () => {
+  it("is the current 2.4.0 contract", () => {
     // 1.4.0: tool-renderer claim gains rowStatus / stop / stopLabel (change: subagent-queue-visibility).
     // 1.5.0: manifest field `replayEntryTypes` (change: update-flows-plugin).
     // 2.0.0: `useSessionSubagents` / `SubagentStateSnapshot` removed, `useSessionPluginState` and
@@ -12,7 +12,8 @@ describe("PLUGIN_HOST_API_VERSION", () => {
     // 2.2.0: runtime `StatusPillView` / `PILL_STATES` / `PillState` / `StatusGlyphEntry`, tool-renderer claim
     //        field `expandWhenComplete`, slot prop `startedAt` (change: add-agent-control-renderer).
     // 2.3.0: tool-renderer claim fields `summary` / `icon` / `displayCategory` (change: externalize-flows-and-subagents).
-    expect(PLUGIN_HOST_API_VERSION).toBe("2.3.0");
+    // 2.4.0: manifest `eventGroups` (change: externalize-flows-and-subagents).
+    expect(PLUGIN_HOST_API_VERSION).toBe("2.4.0");
   });
 });
 
@@ -67,7 +68,8 @@ describe("satisfiesHostApi", () => {
     expect(satisfiesHostApi("^2.1.0")).toBe(true);
     expect(satisfiesHostApi("^2.2.0")).toBe(true);
     expect(satisfiesHostApi("^2.3.0")).toBe(true);
-    expect(satisfiesHostApi("^2.4.0")).toBe(false);
+    expect(satisfiesHostApi("^2.4.0")).toBe(true);
+    expect(satisfiesHostApi("^2.5.0")).toBe(false);
     expect(satisfiesHostApi("^3.0.0")).toBe(false);
   });
 });

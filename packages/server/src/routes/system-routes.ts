@@ -1448,9 +1448,10 @@ export function registerSystemRoutes(
           // See change: fix-backpressure-status-and-subagent-frames.
           statusReconcileQueued: serverToBrowser.statusReconcileQueued,
           statusReconcileSent: serverToBrowser.statusReconcileSent,
-          // Subagent end / liveness frames deferred instead of shed. Not a
-          // drop. See change: fix-background-subagent-ghost-rows (D6).
-          deferredSubagentFrames: serverToBrowser.deferredSubagentFrames,
+          // Plugin-owned frames deferred instead of shed, by owner id. Not a
+          // drop. See changes: fix-background-subagent-ghost-rows (D6),
+          // externalize-flows-and-subagents (D5).
+          deferredFramesByOwner: serverToBrowser.deferredFramesByOwner,
         };
       })(),
       // Browser-socket `bufferedAmount` occupancy. The drop counters are

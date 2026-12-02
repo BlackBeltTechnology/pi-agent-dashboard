@@ -814,7 +814,7 @@ describe("a delivery policy that throws (E36)", () => {
     gateway.broadcastEvent("S", 5, { eventType: "subagent_completed", timestamp: 1, data: { id: "A" } });
     const after = gateway.getDroppedFrameStats();
     expect(after.total).toBe(before.total + 1); // shed, counted as a drop
-    expect(after.deferredSubagentFrames).toBe(before.deferredSubagentFrames); // not deferred
+    expect(after.deferredFramesByOwner).toEqual(before.deferredFramesByOwner); // not deferred
 
     // Still serving: an unrelated frame reaches the drained socket.
     client.drain();

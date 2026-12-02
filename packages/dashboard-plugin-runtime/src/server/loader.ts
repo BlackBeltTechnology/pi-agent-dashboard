@@ -589,6 +589,14 @@ export function pluginServerAllowed(
 interface LoadedSnapshot {
   packageDir: string;
   fingerprint: string;
+  /**
+   * Manifest `eventGroups` + `priority`, kept only when this plugin may
+   * contribute event groups: its server entry ran, or it is not a `pi-package`
+   * (an untrusted pi-package never reaches `recordLoaded`; a client-only
+   * pi-package never ran a server entry and so contributes nothing).
+   * See change: externalize-flows-and-subagents (D4).
+   */
+  eventGroups?: { priority: number; groups: readonly unknown[] };
 }
 const _loadedSnapshots = new Map<string, LoadedSnapshot>();
 
@@ -612,8 +620,29 @@ function packageFingerprint(plugin: DiscoveredPlugin): string {
   return `${version}|${entry}`;
 }
 
-function recordLoaded(plugin: DiscoveredPlugin): void {
-  _loadedSnapshots.set(plugin.manifest.id, { packageDir: plugin.packageDir, fingerprint: packageFingerprint(plugin) });
+function recordLoaded(plugin: DiscoveredPlugin, serverEntryRan = false): void {
+  const groups = plugin.manifest.eventGroups;
+  const contributes = serverEntryRan || plugin.source !== "pi-package";
+  _loadedSnapshots.set(plugin.manifest.id, {
+    packageDir: plugin.packageDir,
+    fingerprint: packageFingerprint(plugin),
+    ...(contributes && groups && groups.length > 0 ? { eventGroups: { priority: plugin.manifest.priority ?? 1000, groups } } : {}),
+  });
+}
+
+/**
+ * Manifest `eventGroups` of every plugin loaded in THIS process that may
+ * contribute them (see {@link LoadedSnapshot.eventGroups}). A disabled,
+ * refused, untrusted or failed plugin has no snapshot and so contributes
+ * nothing. Read once after the boot `loadServerEntries` pass (restart-to-apply).
+ * See change: externalize-flows-and-subagents (D4).
+ */
+export function getLoadedPluginEventGroups(): Array<{ pluginId: string; priority: number; groups: readonly unknown[] }> {
+  const out: Array<{ pluginId: string; priority: number; groups: readonly unknown[] }> = [];
+  for (const [pluginId, snap] of _loadedSnapshots) {
+    if (snap.eventGroups) out.push({ pluginId, ...snap.eventGroups });
+  }
+  return out;
 }
 
 /** Snapshot ids loaded this process (test/inspection seam). */
@@ -849,7 +878,7 @@ export async function loadServerEntries(deps: ServerLoadDeps): Promise<void> {
         dependents,
       });
       loadedIds.add(manifest.id);
-      recordLoaded(plugin);
+      recordLoaded(plugin, true);
       console.info(`[plugin-loader] Loaded plugin "${manifest.id}"`);
     } catch (e) {
       // A failed activation must not leave its WS routes live (spec

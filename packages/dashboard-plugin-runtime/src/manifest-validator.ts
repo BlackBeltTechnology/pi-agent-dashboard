@@ -20,6 +20,7 @@ import {
 import { isValidHostApiRange } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/host-api.js";
 import type {
   PluginClaim,
+  PluginEventGroup,
   PluginManifest,
   PluginRequirements,
   ProjectTypeRule,
@@ -875,6 +876,10 @@ export function validateManifest(raw: unknown, fallbackId = "unknown"): PluginMa
   // See change: update-flows-plugin (D3).
   const replayEntryTypes = normalizeReplayEntryTypes(m.replayEntryTypes);
 
+  // Lenient: structural normalisation only; pattern length / compile are
+  // enforced where groups merge. See change: externalize-flows-and-subagents (D4).
+  const eventGroups = normalizeEventGroups(m.eventGroups);
+
   // hostApi: `^MAJOR.MINOR[.PATCH]` or exact. See change: decouple-plugins-from-core (D7).
   if (m.hostApi !== undefined && !isValidHostApiRange(m.hostApi)) {
     throw new ManifestValidationError(
@@ -905,8 +910,30 @@ export function validateManifest(raw: unknown, fallbackId = "unknown"): PluginMa
     ...(eventTypes ? { eventTypes } : {}),
     ...(emits ? { emits } : {}),
     ...(replayEntryTypes.length > 0 ? { replayEntryTypes } : {}),
+    ...(eventGroups.length > 0 ? { eventGroups } : {}),
     ...(typeof m.hostApi === "string" ? { hostApi: m.hostApi } : {}),
   };
+}
+
+/**
+ * `eventGroups`: keep entries with a string `id` and `pattern` (label falls back
+ * to the id, `default` to visible); everything else is dropped without throwing.
+ */
+function normalizeEventGroups(value: unknown): PluginEventGroup[] {
+  if (!Array.isArray(value)) return [];
+  const out: PluginEventGroup[] = [];
+  for (const raw of value) {
+    if (!raw || typeof raw !== "object") continue;
+    const g = raw as Record<string, unknown>;
+    if (typeof g.id !== "string" || g.id === "" || typeof g.pattern !== "string") continue;
+    out.push({
+      id: g.id,
+      label: typeof g.label === "string" && g.label !== "" ? g.label : g.id,
+      pattern: g.pattern,
+      default: g.default !== false,
+    });
+  }
+  return out;
 }
 
 /** Max entries in a manifest `emits` list. */

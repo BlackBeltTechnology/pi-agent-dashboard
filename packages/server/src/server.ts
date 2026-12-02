@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { monitorEventLoopDelay } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
-import { createGatedProviderAuth, createIsPiExtensionInstalled, createPluginServiceRegistry, createPluginSessionManager, createServerPluginContext, discoverPlugins, fixtureEntryAllowed, getFileValidatorPool, getFileValidatorRegistry, getPluginStatusStore, getWsRouteRegistry, loadServerEntries, pluginServerAllowed, redactPluginConfigForClient, refreshRequirementProbesFor, registerPluginAssetsRoute, resolvePluginEnabled, type ServerLoadDeps, setDeclaredBundledPluginIds } from "@blackbelt-technology/dashboard-plugin-runtime/server";
+import { createGatedProviderAuth, createIsPiExtensionInstalled, createPluginServiceRegistry, createPluginSessionManager, createServerPluginContext, discoverPlugins, fixtureEntryAllowed, getFileValidatorPool, getFileValidatorRegistry, getLoadedPluginEventGroups, getPluginStatusStore, getWsRouteRegistry, loadServerEntries, pluginServerAllowed, redactPluginConfigForClient, refreshRequirementProbesFor, registerPluginAssetsRoute, resolvePluginEnabled, type ServerLoadDeps, setDeclaredBundledPluginIds } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import {
   createMcpClientConfigService,
   createRealConfigIO,
@@ -770,9 +770,10 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   // quarantine over the matcher's worker thread (design D3).
 
   const preferencesStore = createPreferencesStore(undefined, {
-    customEventGroupDefaults: Object.fromEntries(
-      customEventGroupsStore.definitions().map((g) => [g.id, g.default]),
-    ),
+    // A getter: plugin groups merge after this store exists (before `listen`).
+    // See change: externalize-flows-and-subagents (D4).
+    customEventGroupDefaults: () =>
+      Object.fromEntries(customEventGroupsStore.definitions().map((g) => [g.id, g.default])),
     // One-time compat-switch seed for upgraders with an anthropic sign-in.
     // See change: seed-claude-compat-on-upgrade (design D2).
     hasAnthropicCredential,
@@ -4987,6 +4988,17 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
           broadcastPluginsChanged: (plugins) => browserGateway.broadcast({ type: "plugins_changed", plugins }),
         });
         await loadServerEntries(pluginLoadDeps);
+        // Offer the manifest `eventGroups` of every plugin whose server entry
+        // loaded as shipped groups, then re-read the list for the resolver. Must
+        // run before `listen`: bridges connect (and events are stamped) only after
+        // it. A failure here leaves core's groups in force.
+        // See change: externalize-flows-and-subagents (D4).
+        try {
+          customEventGroupsStore.mergePluginGroups(getLoadedPluginEventGroups());
+          customEventGroupResolver.reload(customEventGroupsStore.list());
+        } catch (err) {
+          console.error('[custom-event-groups] plugin group merge failed; using core groups:', err);
+        }
       } catch (err) {
         console.error('[plugin-loader] Unexpected error during pre-listen load:', err);
       } finally {

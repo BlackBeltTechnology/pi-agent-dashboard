@@ -35,7 +35,10 @@ import {
 } from "../plugin-entry-stats.js";
 import { effectiveServerMaxOldSpaceMb } from "../server-heap-telemetry.js";
 import { createSessionLoadWorkerPool } from "../session/session-load-worker-pool.js";
+import { resetPluginPolicyRegistry } from "../plugin-policy-registry.js";
 import { createTestServer, type TestServerHandle } from "../test-support/test-server.js";
+import { attachCapturedWs, TEST_MAX_WS_BUFFER } from "./helpers/status-debt-fixtures.js";
+import { createSubagentsPolicyRegistry } from "./setup/subagents-reducer-slice.js";
 
 let handle: TestServerHandle | undefined;
 let savedStarter: string | undefined;
@@ -143,11 +146,42 @@ describe("GET /api/health — shape", () => {
     // Fresh server: no drops yet.
     expect(dropped.serverToBrowser.total).toBe(0);
     expect(dropped.bridgeToServer).toBe(0);
-    // Deferred subagent frames: numeric and present before any deferral.
-    // See change: fix-background-subagent-ghost-rows (D6).
-    const deferred = dropped as unknown as { deferredSubagentFrames: unknown; serverToBrowser: { deferredSubagentFrames: unknown } };
-    expect(deferred.deferredSubagentFrames).toBe(0);
-    expect(deferred.serverToBrowser.deferredSubagentFrames).toBe(0);
+    // Deferred frames by owner: an object, present (empty) before any deferral.
+    // See change: externalize-flows-and-subagents (D5).
+    const deferred = dropped as unknown as { deferredFramesByOwner: unknown; deferredSubagentFrames?: unknown; serverToBrowser: { deferredFramesByOwner: unknown; deferredSubagentFrames?: unknown } };
+    expect(deferred.deferredFramesByOwner).toEqual({});
+    expect(deferred.serverToBrowser.deferredFramesByOwner).toEqual({});
+    expect(deferred.deferredSubagentFrames).toBeUndefined();
+    expect(deferred.serverToBrowser.deferredSubagentFrames).toBeUndefined();
+  });
+
+  // E14 — deferred frames are attributed to the owning plugin id in both
+  // health locations; a deferral is not a drop.
+  it("#E14 counts deferred owner frames by plugin id in both locations", async () => {
+    delete process.env.DASHBOARD_STARTER;
+    handle = await createTestServer({ maxWsBufferBytes: TEST_MAX_WS_BUFFER });
+    resetPluginPolicyRegistry(createSubagentsPolicyRegistry());
+    try {
+      handle.server.sessionManager.register({ id: "S", cwd: "/repo/a", source: "tui" });
+      const health = async () => ((await (await fetch(`http://localhost:${handle!.httpPort}/api/health`)).json()) as { droppedFrames: Record<string, any> }).droppedFrames;
+      const client = attachCapturedWs(handle.server.browserGateway);
+      client.ws.emit("message", Buffer.from(JSON.stringify({ type: "subscribe", sessionId: "S" })));
+      await new Promise((r) => setTimeout(r, 20));
+      client.drain();
+      const before = await health();
+      expect(before.deferredFramesByOwner).toEqual({});
+      client.saturate();
+      for (let i = 0; i < 3; i++) {
+        handle.server.browserGateway.broadcastEvent("S", 5 + i, { eventType: "subagent_completed", timestamp: 1, data: { id: `A${i}`, result: "done" } });
+      }
+      const after = await health();
+      expect(after.deferredFramesByOwner).toEqual({ subagents: 3 });
+      expect(after.serverToBrowser.deferredFramesByOwner).toEqual({ subagents: 3 });
+      expect("deferredSubagentFrames" in after).toBe(false);
+      expect(after.serverToBrowser.total).toBe(before.serverToBrowser.total);
+    } finally {
+      resetPluginPolicyRegistry();
+    }
   });
 
   // T5 — the byte counters are ADDITIVE on `storeTrim`: present, and every

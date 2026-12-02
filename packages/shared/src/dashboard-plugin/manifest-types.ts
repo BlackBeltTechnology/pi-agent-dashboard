@@ -343,6 +343,20 @@ export interface FolderProject {
 }
 
 /**
+ * One custom event group a plugin manifest MAY declare (`eventGroups`).
+ * See change: externalize-flows-and-subagents (D4).
+ */
+export interface PluginEventGroup {
+  /** Stable kebab-case group id (identity for persistence and merge). */
+  id: string;
+  label: string;
+  /** Regular expression tested against a custom entry's `customType`; ≤ 256 chars. */
+  pattern: string;
+  /** Visibility when no explicit preference exists. */
+  default: boolean;
+}
+
+/**
  * The pi-dashboard-plugin manifest.
  * Declared as the `pi-dashboard-plugin` field in a package.json,
  * or as a top-level `dashboard-plugin.json` adjacent to package.json.
@@ -452,6 +466,14 @@ export interface PluginManifest {
    * See change: update-flows-plugin (D3).
    */
   replayEntryTypes?: string[];
+  /**
+   * Custom event groups this plugin contributes (same fields as a shipped group).
+   * Merged into `custom-event-groups.json` only in a server process where this
+   * plugin's server entry loaded; patterns are capped at 256 chars and must
+   * compile, else the group is skipped. Restart-to-apply. Malformed values
+   * contribute nothing. See change: externalize-flows-and-subagents (D4).
+   */
+  eventGroups?: PluginEventGroup[];
   /**
    * Host API range this plugin was built against: `^MAJOR.MINOR[.PATCH]` or an
    * exact `MAJOR.MINOR.PATCH`. Evaluated at discovery against

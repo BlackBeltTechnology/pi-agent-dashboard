@@ -48,6 +48,20 @@
     "emits": [
       "subagents:stop"
     ],
+    "eventGroups": [
+      {
+        "id": "subagents",
+        "label": "Subagents",
+        "pattern": "^subagents:|^subagent-notification$",
+        "default": true
+      },
+      {
+        "id": "diagnostics",
+        "label": "Diagnostics",
+        "pattern": "^subagent-admission-refused$",
+        "default": false
+      }
+    ],
     "targetPackage": "@blackbelt-technology/pi-dashboard-subagents",
     "client": "./src/client/index.tsx",
     "server": "./src/server/index.ts",

@@ -823,6 +823,24 @@ describe("preferences-store", () => {
       store.dispose();
     });
 
+    // change: externalize-flows-and-subagents (D4): defaults are read through a getter, so plugin
+    // groups merged after the store was built still seed gates (loaded and fresh prefs).
+    it("reads customEventGroupDefaults through a getter: groups merged later seed gates", () => {
+      fs.writeFileSync(filePath, JSON.stringify({ displayPrefs: NEW_FIELDS_LEGACY_DISPLAY_PREFS }));
+      let defaults: Record<string, boolean> = { memory: false, other: true };
+      const store = createPreferencesStore(filePath, { customEventGroupDefaults: () => defaults });
+      expect((store.getDisplayPrefs() as any).customEventGroups).toEqual({ memory: false, other: true });
+      defaults = { memory: false, subagents: true, diagnostics: false, other: true };
+      expect((store.getDisplayPrefs() as any).customEventGroups).toEqual(defaults);
+      // an explicit user choice is never overwritten by a later default
+      store.setDisplayPrefs({ customEventGroups: { diagnostics: true } });
+      expect((store.getDisplayPrefs() as any).customEventGroups.diagnostics).toBe(true);
+      store.dispose();
+      const fresh = createPreferencesStore(filePath.replace(".json", "-fresh.json"), { customEventGroupDefaults: () => defaults });
+      expect((fresh.setDisplayPrefs({}) as any).customEventGroups).toEqual(defaults);
+      fresh.dispose();
+    });
+
     it("migrates a legacy customEntryFallback=false onto customEventGroups.other at load (task 6.1)", () => {
       fs.writeFileSync(filePath, JSON.stringify({
         displayPrefs: { ...NEW_FIELDS_LEGACY_DISPLAY_PREFS, customEntryFallback: false },
@@ -835,7 +853,7 @@ describe("preferences-store", () => {
       expect(prefs.customEventGroups.other).toBe(false);
       // ...and as hidden for EVERY shipped group the old switch gated —
       // a hide-everything user keeps everything hidden (doubt-review fix)
-      for (const g of ["memory", "search", "subagents", "flows", "goals"]) {
+      for (const g of ["memory", "search", "goals"]) { // core groups; plugin groups seed via configured defaults
         expect(prefs.customEventGroups[g]).toBe(false);
       }
       // ...and for USER-CONFIGURED groups (CodeRabbit Xw): a configured id

@@ -54,6 +54,14 @@
       "flow:notify",
       "dashboard-flows:report-files"
     ],
+    "eventGroups": [
+      {
+        "id": "flows",
+        "label": "Flows help",
+        "pattern": "^pi-flows-help$",
+        "default": true
+      }
+    ],
     "replayEntryTypes": [
       "flow-event",
       "flow-run-close"

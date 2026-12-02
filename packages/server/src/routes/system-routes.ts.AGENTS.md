@@ -11,3 +11,5 @@ REST routes: config, health, shutdown, tunnel. External-editor endpoints `/api/e
 - surface-network-denial-on-health: `/api/health` emits `networkAccess:{error,hint}` iff optional dep `readNetworkVerdict(request)` true and `needsLocalProof` false; try/catch omits on throw; absent dep → no field. See change: surface-network-denial-on-health.
 
 Config save mirror: role-ref `defaultModel` → both pi keys derived on a save carrying either default key; ok mirror → `notePiMirrorWrite()`. See change: default-model-follows-role.
+
+`/api/health` `droppedFrames.deferredFramesByOwner` (and `droppedFrames.serverToBrowser.deferredFramesByOwner`) replaces `deferredSubagentFrames`. See change: externalize-flows-and-subagents.

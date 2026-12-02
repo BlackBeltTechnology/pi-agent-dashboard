@@ -1,5 +1,5 @@
 {
-  "version": "2.3.0",
+  "version": "2.4.0",
   "publicExports": [
     "AutomationActionEditorSlot",
     "ComposerContextGroup",
@@ -270,6 +270,7 @@
     "dependsOn": "?string[] | undefined",
     "displayName": "string",
     "emits": "?string[] | undefined",
+    "eventGroups": "?undefined | { default: boolean; id: string; label: string; pattern: string }[]",
     "eventTypes": "?string[] | undefined",
     "fixture": "?false | true | undefined",
     "hostApi": "?string | undefined",
