@@ -1,7 +1,7 @@
 /**
- * P1: tail latency of the runtime-fallback path. Opt-in (`PI_BENCH=1`) so the
- * default suite stays deterministic. Prints p50/p95 for the PR.
- * See change: fix-provider-catalogue-first-run (test-plan #P1, design Risks).
+ * P1: tail latency of the runtime-fallback path. Budget lane (`*.budget.test.*`: excluded from blocking
+ * runs, collected by the nightly `budget` job; no env gate of its own). Prints p50/p95 for the PR.
+ * See change: fix-provider-catalogue-first-run (test-plan #P1, design Risks), migrate-budget-assertions (D8: `PI_BENCH` gate dropped).
  */
 import Fastify from "fastify";
 import { afterAll, describe, expect, it, vi } from "vitest";
@@ -15,7 +15,7 @@ const BUDGET_MS = 50;
 
 const pct = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(xs.length * p))];
 
-describe.skipIf(process.env.PI_BENCH !== "1")("fallback catalogue latency (P1)", () => {
+describe("fallback catalogue latency (P1)", () => {
   afterAll(() => setOAuthRegistryRuntimeSource(undefined));
 
   it(`p95 < ${BUDGET_MS} ms for /status and /catalogue-ready, fired concurrently`, async () => {

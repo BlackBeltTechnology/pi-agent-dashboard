@@ -1,12 +1,15 @@
 /**
- * Performance budgets for the derived-TTL / normalized-cwd work.
+ * Budget lane (`*.budget.test.*`: excluded from blocking runs, collected by the nightly `budget` job; no env
+ * gate of its own). Performance budgets for the derived-TTL / normalized-cwd work.
  *
  * P1 — cwd normalization adds a `realpathSync` at arm and at each clear, so the
  *      per-spawn arm+clear pair carries a filesystem hit that did not exist.
  * P2 — drop reporting sits on the inbound overflow path, a hot loop.
  * P3 — 5 000 spawns that never register must not retain correlation state.
  *
- * See change: fix-spawn-correlation-ttl-coupling (test-plan P1-P3).
+ * Whole-file move of `spawn-correlation-performance.test.ts`; the functional outcomes (map size 5000 → 0 after
+ * the TTL) are asserted by `pending-client-correlations.test.ts` and `spawn-correlation-ttl-derivation.test.ts`.
+ * See change: fix-spawn-correlation-ttl-coupling (test-plan P1-P3), migrate-budget-assertions.
  */
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";

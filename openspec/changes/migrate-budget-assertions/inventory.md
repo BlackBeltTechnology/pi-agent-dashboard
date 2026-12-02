@@ -911,3 +911,10 @@ O6: one ADDED `parallel-test-execution` requirement ("a time or memory bound sta
 - **F6 existing budget file to extend, not create.** `packages/server/src/access/__tests__/ladder-perf.budget.test.ts` already holds `#P4`; B-srvd-01, B-srvd-02, B-srvd-03 append to it (its header says the blocking copy keeps the oracle). Not counted in "budget files to be created".
 - **F7 not rowed by design (P6).** Hand-rolled poll ceilings whose case title does not state the time as a promise (five `waitFor(pred, ms)` copies noted in the server-b slice, `until` in `preview-pool-upstream-stall.test.ts:92`, `waitFor` in `openspec-change-watcher-fs.test.ts:26`, WS-open `setTimeout(reject, 3000)` in 12 files) are D4 polls, not budgets; `kb/reindex-measure.test.ts:8` (no bound), `file-write-binary.test.ts:617` (`PI_PERF` measure-only, no assertion) and `dup-cookie-perf.test.ts` T.P14 (rss logged, not asserted) stay as is.
 - **F8 P11 / docs.** `harden-agent-tool-guards` is archived; T.93/T.95/T.96 are rows B-ext-20, B-ext-04, B-srv-09 (design 'Interaction'). AGENTS.md rows per new budget file stay an apply chore. (cycle 2: stale note replaced)
+
+## Implementation addendum (ship-it)
+
+| id | file:line | disposition | rule | recipe |
+|---|---|---|---|---|
+| X-srv-pz-01 | `packages/server/src/__tests__/provider-auth-status.env.test.ts:117` (#1230, X6 hanging readiness check, `Date.now() - t0 < 2_000`) | **REWRITE** | R5 | (a) delete `t0` + the bound; (b) `map.has("google-vertex") === false` and `map.get("amazon-bedrock") === true` are the own-timeout outcome (`timeoutMs: 200` drops the hung check); a hang hits the `testTimeout`. |
+| X-srv-pz-02 | `packages/server/src/__tests__/provider-override-routes.test.ts:401` (#1244, X03 `took < 3200`) | **REWRITE** | R5 | (a) delete `took < 3200`; (b) `503` + `code === "provider_overrides.locked"` and the unchanged file are the retry-window-ended outcome (the 5 s hold would have outlasted it); keep lower bound `took >= 1900` (A5). |

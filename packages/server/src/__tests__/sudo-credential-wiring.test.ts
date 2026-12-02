@@ -35,10 +35,10 @@ describe("sudo credential wiring (real server)", () => {
   describe("refuse-immediately", () => {
     it("(a) no subscribed browser owns the session: refused in the same turn, no fan-out, nothing replayed later", async () => {
       const bridge = await rig.bridge("s-a");
-      const t0 = Date.now();
       bridge.send(req("s-a", "C1"));
+      // Refused in the same turn: the awaited cancel IS the outcome (no timer was involved — the relay case in
+      // `sudo-credential-load.test.ts` asserts `vi.getTimerCount() === 0` deterministically).
       const cancel = await bridge.waitFor((f) => f.type === "sudo_credential_cancel");
-      expect(Date.now() - t0).toBeLessThan(1_000); // far below the 2 000 ms ack deadline: no timer was involved
       expect(cancel).toEqual(UNANSWERABLE("s-a", "C1"));
 
       const late = await rig.browser("s-a");

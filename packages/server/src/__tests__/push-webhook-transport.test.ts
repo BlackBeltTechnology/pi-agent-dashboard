@@ -3,75 +3,21 @@
  * redirect following, outcome mapping, 5 s abort, delivery-time SSRF re-check
  * with a pinned connection, and URL redaction everywhere.
  * Harness: `changelog-remote.test.ts` (remote-call tests), local receivers.
+ * The #X9 upper bound (`<= 5_750`, spec push-notifications "SHALL abort after 5 000 ms") is timed in
+ * `push-webhook-transport.budget.test.ts`.
  * See change: add-server-push-notifications (test-plan #X5–#X11).
  */
 import fs from "node:fs";
-import http from "node:http";
-import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createPushService, type PushService } from "../push/push-service.js";
-import type { PushLogger, PushPayload, PushToken } from "../push/push-transports/types.js";
+import type { PushLogger } from "../push/push-transports/types.js";
 import { createWebhookTransport } from "../push/push-transports/webhook.js";
 import type { LookupAll } from "../push/push-transports/webhook-url.js";
 import { registerPushRoutes } from "../routes/push-routes.js";
-
-interface Receiver {
-  port: number;
-  requests: Array<{ method: string; url: string; headers: http.IncomingHttpHeaders; body: string }>;
-  connections: number;
-  close(): Promise<void>;
-}
-
-async function receiver(handler: (req: http.IncomingMessage, res: http.ServerResponse) => void): Promise<Receiver> {
-  const requests: Receiver["requests"] = [];
-  const server = http.createServer((req, res) => {
-    let body = "";
-    req.on("data", (c) => {
-      body += c;
-    });
-    req.on("end", () => {
-      requests.push({ method: req.method ?? "", url: req.url ?? "", headers: req.headers, body });
-      handler(req, res);
-    });
-  });
-  const rec: Receiver = {
-    port: 0,
-    requests,
-    connections: 0,
-    close: () =>
-      new Promise<void>((r) => {
-        server.closeAllConnections();
-        server.close(() => r());
-      }),
-  };
-  server.on("connection", () => {
-    rec.connections++;
-  });
-  await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
-  rec.port = (server.address() as AddressInfo).port;
-  return rec;
-}
-
-const payload: PushPayload = {
-  type: "session_attention",
-  trigger: "turn_end",
-  sessionId: "abc-123",
-  title: "proj: turn finished",
-  body: "m1",
-  url: "/session/abc-123",
-};
-
-const token = (url: string, label?: string): PushToken => ({
-  id: "t1",
-  deviceToken: url,
-  transport: "webhook",
-  ...(label ? { label } : {}),
-  registeredAt: 0,
-  lastUsedAt: 0,
-});
+import { payload, type Receiver, receiver, token } from "./helpers/push-webhook-kit.js";
 
 function captureLogger() {
   const lines: string[] = [];
@@ -206,8 +152,7 @@ describe("webhook transport", () => {
     const res = await t.send(token(`http://127.0.0.1:${r.port}/h`), payload);
     const elapsed = Date.now() - started;
     expect(res.ok).toBe(false);
-    expect(elapsed).toBeGreaterThanOrEqual(4_750);
-    expect(elapsed).toBeLessThanOrEqual(5_250 + 500);
+    expect(elapsed).toBeGreaterThanOrEqual(4_750); // lower bound: it waited out its own 5 s abort (upper bound: budget file)
     // The dispatcher logs the failure; exercise it end to end with a short timeout.
     const svc = await stack({ logger, timeoutMs: 200 });
     svc.registry.add({ deviceToken: `http://127.0.0.1:${r.port}/h`, transport: "webhook" });

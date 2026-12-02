@@ -1,13 +1,14 @@
 /**
- * Latency of core cwd admission on the hot path. Opt-in (`PI_BENCH=1`) so the default suite stays
- * deterministic; prints the numbers recorded in `evidence/latency.md`.
+ * Latency of core cwd admission on the hot path. Budget lane (`*.budget.test.*`: excluded from blocking
+ * runs, collected by the nightly `budget` job; no env gate of its own); prints the numbers recorded in
+ * `evidence/latency.md`.
  *
  *  P1  direct match: p50 <= +2 ms and p99 <= +15 ms for a known set of max(30, listAll) vs 1.
  *  P2  derivation path: 0 indeterminate over 200 sequential requests on a sessionless worktree.
  *  P3  recorded: 8 concurrent derivation-path requests; one EACCES known entry + an unknown cwd.
  *
  * `PI_BENCH_LIST_ALL=<n>` sets the live `sessionManager.listAll()` size to size the known set.
- * See change: core-cwd-admission (test-plan P1–P3, design D5).
+ * See change: core-cwd-admission (test-plan P1–P3, design D5), migrate-budget-assertions (D8: `PI_BENCH` gate dropped).
  */
 
 import { writeFileSync } from "node:fs";
@@ -55,7 +56,7 @@ async function sample(app: FastifyInstance, url: string, n = N, warmup = WARMUP)
 const row = (label: string, ms: number[], extra = "") =>
   `[bench] ${label}: p50=${pct(ms, 0.5).toFixed(2)}ms p99=${pct(ms, 0.99).toFixed(2)}ms${extra}`;
 
-describe.skipIf(process.env.PI_BENCH !== "1")("core cwd admission latency", () => {
+describe("core cwd admission latency", () => {
   afterAll(() => cleanupAdmissionDirs());
 
   it(`P1: direct-match admission adds <= 2 ms p50 / <= 15 ms p99 at ${KNOWN_SIZE} known folders vs 1`, async () => {
@@ -140,7 +141,7 @@ async function fileAppWith(known: string[]): Promise<FastifyInstance> {
   return app;
 }
 
-describe.skipIf(process.env.PI_BENCH !== "1")("file-route cwd admission latency (core-file-cwd-admission D6)", () => {
+describe("file-route cwd admission latency (core-file-cwd-admission D6)", () => {
   afterAll(() => cleanupAdmissionDirs());
   const FILE_KNOWN = Math.max(100, KNOWN_SIZE);
 
