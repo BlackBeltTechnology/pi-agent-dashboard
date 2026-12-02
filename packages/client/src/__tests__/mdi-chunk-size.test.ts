@@ -322,8 +322,12 @@ const LAZY_SUBSYSTEMS: ReadonlyArray<{
   },
 ];
 
+// An entry whose scan root lives in an externalized plugin package is skipped while that package is
+// absent (removal tree / after relocation). See change: externalize-flows-and-subagents (D7, task 5.4).
+const PRESENT_LAZY_SUBSYSTEMS = LAZY_SUBSYSTEMS.filter(({ root }) => root === undefined || existsSync(root));
+
 describe("on-demand subsystems are off the cold landing (shrink-client-entry-lazy-islands)", () => {
-  for (const { name, marker, owners, root: scanRoot } of LAZY_SUBSYSTEMS) {
+  for (const { name, marker, owners, root: scanRoot } of PRESENT_LAZY_SUBSYSTEMS) {
     it(`${name}: marker is unique to its subsystem's source`, () => {
       const root = scanRoot ?? srcDir;
       const holders = walkSrc(root)

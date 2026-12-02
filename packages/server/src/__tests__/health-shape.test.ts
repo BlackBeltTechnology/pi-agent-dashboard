@@ -38,7 +38,7 @@ import { createSessionLoadWorkerPool } from "../session/session-load-worker-pool
 import { resetPluginPolicyRegistry } from "../plugin-policy-registry.js";
 import { createTestServer, type TestServerHandle } from "../test-support/test-server.js";
 import { attachCapturedWs, TEST_MAX_WS_BUFFER } from "./helpers/status-debt-fixtures.js";
-import { createSubagentsPolicyRegistry } from "./setup/subagents-reducer-slice.js";
+import { createFixturePolicyRegistry } from "./setup/fixture-plugin-slice.js";
 
 let handle: TestServerHandle | undefined;
 let savedStarter: string | undefined;
@@ -153,35 +153,6 @@ describe("GET /api/health — shape", () => {
     expect(deferred.serverToBrowser.deferredFramesByOwner).toEqual({});
     expect(deferred.deferredSubagentFrames).toBeUndefined();
     expect(deferred.serverToBrowser.deferredSubagentFrames).toBeUndefined();
-  });
-
-  // E14 — deferred frames are attributed to the owning plugin id in both
-  // health locations; a deferral is not a drop.
-  it("#E14 counts deferred owner frames by plugin id in both locations", async () => {
-    delete process.env.DASHBOARD_STARTER;
-    handle = await createTestServer({ maxWsBufferBytes: TEST_MAX_WS_BUFFER });
-    resetPluginPolicyRegistry(createSubagentsPolicyRegistry());
-    try {
-      handle.server.sessionManager.register({ id: "S", cwd: "/repo/a", source: "tui" });
-      const health = async () => ((await (await fetch(`http://localhost:${handle!.httpPort}/api/health`)).json()) as { droppedFrames: Record<string, any> }).droppedFrames;
-      const client = attachCapturedWs(handle.server.browserGateway);
-      client.ws.emit("message", Buffer.from(JSON.stringify({ type: "subscribe", sessionId: "S" })));
-      await new Promise((r) => setTimeout(r, 20));
-      client.drain();
-      const before = await health();
-      expect(before.deferredFramesByOwner).toEqual({});
-      client.saturate();
-      for (let i = 0; i < 3; i++) {
-        handle.server.browserGateway.broadcastEvent("S", 5 + i, { eventType: "subagent_completed", timestamp: 1, data: { id: `A${i}`, result: "done" } });
-      }
-      const after = await health();
-      expect(after.deferredFramesByOwner).toEqual({ subagents: 3 });
-      expect(after.serverToBrowser.deferredFramesByOwner).toEqual({ subagents: 3 });
-      expect("deferredSubagentFrames" in after).toBe(false);
-      expect(after.serverToBrowser.total).toBe(before.serverToBrowser.total);
-    } finally {
-      resetPluginPolicyRegistry();
-    }
   });
 
   // T5 — the byte counters are ADDITIVE on `storeTrim`: present, and every
@@ -741,6 +712,35 @@ describe("GET /api/health — plugins[] exposes no paths or hashes", () => {
       expect(guarded).toContain("/secret/path/gone-plugin");
     } finally {
       await h.stop();
+    }
+  });
+
+  // E14 — deferred frames are attributed to the owning plugin id in both
+  // health locations; a deferral is not a drop.
+  it("#E14 counts deferred owner frames by plugin id in both locations", async () => {
+    delete process.env.DASHBOARD_STARTER;
+    handle = await createTestServer({ maxWsBufferBytes: TEST_MAX_WS_BUFFER });
+    resetPluginPolicyRegistry(createFixturePolicyRegistry());
+    try {
+      handle.server.sessionManager.register({ id: "S", cwd: "/repo/a", source: "tui" });
+      const health = async () => ((await (await fetch(`http://localhost:${handle!.httpPort}/api/health`)).json()) as { droppedFrames: Record<string, any> }).droppedFrames;
+      const client = attachCapturedWs(handle.server.browserGateway);
+      client.ws.emit("message", Buffer.from(JSON.stringify({ type: "subscribe", sessionId: "S" })));
+      await new Promise((r) => setTimeout(r, 20));
+      client.drain();
+      const before = await health();
+      expect(before.deferredFramesByOwner).toEqual({});
+      client.saturate();
+      for (let i = 0; i < 3; i++) {
+        handle.server.browserGateway.broadcastEvent("S", 5 + i, { eventType: "fixture_ended", timestamp: 1, data: { id: `A${i}` } });
+      }
+      const after = await health();
+      expect(after.deferredFramesByOwner).toEqual({ fixture: 3 });
+      expect(after.serverToBrowser.deferredFramesByOwner).toEqual({ fixture: 3 });
+      expect("deferredSubagentFrames" in after).toBe(false);
+      expect(after.serverToBrowser.total).toBe(before.serverToBrowser.total);
+    } finally {
+      resetPluginPolicyRegistry();
     }
   });
 });

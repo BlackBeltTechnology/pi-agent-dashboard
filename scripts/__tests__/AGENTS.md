@@ -52,6 +52,7 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `fixtures/npm-view-stub.mjs` | Gate CLI npm-view stub. → see `fixtures/npm-view-stub.mjs.AGENTS.md` |
 | `helpers/ensure-dashboard-harness.mjs` | `makeCtx()` sandbox for the bootstrap tests: temp HOME, logging stub executables, fixture/pid helpers, async `run()`. |
 | `helpers/fixture-dashboard-server.mjs` | Standalone fixture `/api/health` server (modes dashboard/wrong-pid/no-pid/recovery/foreign-html/hung). |
+| `make-removal-tree.test.mjs` | `make-removal-tree.mjs`: pure transforms (`dropClientDeps`, `dropBundledPlugins`, `dropAllowlistRows`, `dropPublishEntries`) + a copy-only real run (no lockfile/registry/git) yields a tree without either plugin package. See change: externalize-flows-and-subagents (task 5.7). |
 | `merge-latest-mac.test.mjs` | Covers test-plan U6 for `merge-latest-mac.py`: the `minimu… → see `merge-latest-mac.test.mjs.AGENTS.md` |
 | `qa-pack-fixture-plugin.test.mjs` | Tests `qa/scripts/pack-fixture-plugin.mjs`. |
 | `qa-dist-only-scripts.test.mjs` | Guards QA 47–51, #E103. → `__tests__/qa-dist-only-scripts.test.mjs.AGENTS.md` |

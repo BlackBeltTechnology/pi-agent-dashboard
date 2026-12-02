@@ -14,6 +14,9 @@ import { resetPluginEntryStatsForTest, setReplayEntryTypesProvider } from "../pl
 import { createSessionLoadWorkerPool } from "../session/session-load-worker-pool.js";
 
 const REPO = path.resolve(import.meta.dirname, "../../../..");
+// The flows manifest is read from the workspace: these scenarios apply only while that package exists
+// (absent in the removal tree). See change: externalize-flows-and-subagents (task 5.4).
+const FLOWS_PRESENT = fs.existsSync(path.join(REPO, "packages/flows-plugin/package.json"));
 const TS = "2026-01-01T00:00:00.000Z";
 
 function writeSession(): string {
@@ -37,7 +40,7 @@ function writeSession(): string {
 
 afterEach(() => resetPluginEntryStatsForTest());
 
-describe("offline plugin-entry replay (X7)", () => {
+describe.skipIf(!FLOWS_PRESENT)("offline plugin-entry replay (X7)", () => {
   it("replays the discovered flows manifest's entry type, seq-ordered, with no bridge", async () => {
     const plugins = discoverPlugins(REPO);
     const flows = plugins.find((p) => p.manifest.id === "flows");

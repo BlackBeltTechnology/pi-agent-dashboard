@@ -1,6 +1,8 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+
+const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
 import { describe, expect, it, vi } from "vitest";
 import {
   countKinds,
@@ -152,7 +154,10 @@ describe("settings-kit-guard against the real tree (#E34)", () => {
 
   it("covers the claimed directories of all fifteen plugins", () => {
     const dirs = settingsRoots().map((r) => r.dir);
-    for (const pkg of FIFTEEN) expect(dirs.some((d) => d.startsWith(`packages/${pkg}/`))).toBe(true);
+    // The externalized flows/subagents plugins are only expected while their package exists. See change: externalize-flows-and-subagents (task 5.4).
+    for (const pkg of FIFTEEN.filter((p) => existsSync(resolve(REPO_ROOT, "packages", p)))) {
+      expect(dirs.some((d) => d.startsWith(`packages/${pkg}/`))).toBe(true);
+    }
   });
 
   it("passes on the repository as it stands", () => {

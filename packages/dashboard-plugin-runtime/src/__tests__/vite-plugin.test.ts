@@ -370,7 +370,8 @@ describe("dashboard client preset", () => {
   // @structural-pin the guard must scan every client module of the real plugins, so the module list is read from their source dir
   // The two real plugins, after they reach host state through primitives (D6). Entry-only: the guard scans every bundled module.
   // See change: externalize-flows-and-subagents (task 3.6; test-plan #E19).
-  it.each(["flows-plugin", "subagents-plugin"])("E19: %s builds with the SDK preset (singleton guard passes)", async (pkg) => {
+  // Only the plugin packages that exist (absent in the removal tree). See change: externalize-flows-and-subagents (task 5.4).
+  it.each(["flows-plugin", "subagents-plugin"].filter((pkg) => fs.existsSync(path.resolve(FIXTURES, "../../../../..", pkg))))("E19: %s builds with the SDK preset (singleton guard passes)", async (pkg) => {
     const root = path.resolve(FIXTURES, "../../../../..", pkg);
     const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "client-preset-real-"));
     // Every client module is a lazy entry so the guard also scans modules the entry only reaches lazily (FlowDashboard, …).

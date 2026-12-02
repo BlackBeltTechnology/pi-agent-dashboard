@@ -2,18 +2,22 @@
  * A stopped subagent's Agent card finalizes even when its tool end is lost (L1).
  * Folded from test-plan.md E1–E19, F1–F6, X1, X4.
  * See change: finalize-agent-card-on-subagent-stop.
+ * 
+ * Moved from `packages/client/src/lib/__tests__/` (same assertions) into the subagents plugin: it asserts the
+ * REAL subagents slice/finalizer, which core suites no longer register (they use the fixture plugin).
+ * See change: externalize-flows-and-subagents (task 5.2).
  */
 
 import { findToolRowFinalizer, registerToolRowFinalizer, unregisterSessionReducers } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { registerSubagentsReducerSlice, SUBAGENT_STOPPED_SENTINEL_BODY, subagentsOf } from "../../test-support/subagents-reducer-slice.js";
+import { registerSubagentsReducerSlice, SUBAGENT_STOPPED_SENTINEL_BODY, subagentsOf } from "../test-support/client-reducer-slice.js";
 import {
   createInitialState,
   reduceEvent,
   type SessionState,
   TOOL_STOPPED_SENTINEL_BODY,
-} from "../chat/event-reducer.js";
+} from "../../../client/src/lib/chat/event-reducer.js";
 
 // Never-empty fallback bodies the subagents plugin's finalizer stamps (the plugin owns the constants).
 const SUBAGENT_DONE_NO_RESULT = "subagent finished";

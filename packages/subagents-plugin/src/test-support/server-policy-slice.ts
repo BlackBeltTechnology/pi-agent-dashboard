@@ -21,27 +21,26 @@
  * that build a default store need it present.
  *
  * See change: decouple-plugins-from-core (design D5 item 11, task 4.10);
- * move-subagents-to-plugin (D3).
+ * move-subagents-to-plugin (D3); moved by externalize-flows-and-subagents (task 5.2).
  */
 import {
   registerSessionEventReducer,
   registerToolRowFinalizer,
 } from "@blackbelt-technology/dashboard-plugin-runtime/host";
-import { sessionEventReducer } from "../../../../subagents-plugin/src/client/sessionEventReducer.js";
-import { toolRowFinalizers } from "../../../../subagents-plugin/src/client/toolRowFinalizer.js";
-import { createSubagentsDeliveryPolicy } from "../../../../subagents-plugin/src/server/delivery-policy.js";
-import { createSubagentsStorePolicy } from "../../../../subagents-plugin/src/server/store-policy.js";
+import { sessionEventReducer } from "../client/sessionEventReducer.js";
+import { toolRowFinalizers } from "../client/toolRowFinalizer.js";
+import { createSubagentsDeliveryPolicy } from "../server/delivery-policy.js";
+import { createSubagentsStorePolicy } from "../server/store-policy.js";
 import {
   createPluginPolicyRegistry,
   type PluginPolicyRegistry,
   resetPluginPolicyRegistry,
-} from "../../plugin-policy-registry.js";
+} from "../../../server/src/plugin-policy-registry.js";
 
-// Single funnel for server-test → subagents-plugin imports (the allowlisted
-// `integration-keep` edge): suites import these from here, never the plugin.
-export { subagentsOf } from "../../../../subagents-plugin/src/client/pluginState.js";
-export { SUBAGENT_END_DEFER_TEXT_BYTES } from "../../../../subagents-plugin/src/server/delivery-policy.js";
-export { createSubagentsReplayCarry } from "../../../../subagents-plugin/src/server/replay-carry.js";
+// Funnel for the plugin's own suites (moved from the server setup dir).
+export { subagentsOf } from "../client/pluginState.js";
+export { SUBAGENT_END_DEFER_TEXT_BYTES } from "../server/delivery-policy.js";
+export { createSubagentsReplayCarry } from "../server/replay-carry.js";
 export { createSubagentsDeliveryPolicy, createSubagentsStorePolicy };
 
 /** A fresh registry with the subagents plugin's ownership and policies registered. */

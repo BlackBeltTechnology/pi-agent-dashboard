@@ -8,11 +8,15 @@
  * level: state converges from the next full snapshot.
  *
  * See change: reduce-subagent-details-payload.
+ * 
+ * Moved from `packages/client/src/lib/__tests__/` (same assertions) into the subagents plugin: it asserts the
+ * REAL subagents slice/finalizer, which core suites no longer register (they use the fixture plugin).
+ * See change: externalize-flows-and-subagents (task 5.2).
  */
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { describe, expect, it } from "vitest";
-import { subagentsOf } from "../../test-support/subagents-reducer-slice.js";
-import { createInitialState, reduceEvent, type SessionState } from "../chat/event-reducer.js";
+import { subagentsOf } from "../test-support/client-reducer-slice.js";
+import { createInitialState, reduceEvent, type SessionState } from "../../../client/src/lib/chat/event-reducer.js";
 
 function applyEvents(events: DashboardEvent[]): SessionState {
   return events.reduce((s, e) => reduceEvent(s, e), createInitialState());

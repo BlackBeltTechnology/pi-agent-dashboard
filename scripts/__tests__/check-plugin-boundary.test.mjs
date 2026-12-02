@@ -379,15 +379,20 @@ describe("check-plugin-boundary", () => {
     // removes rows, never up. Phase 3A (tasks 4.3/4.4): the Agent renderer + its test left core (-2 rows),
     // the vitest setup file registering the subagents reducer slice is one integration-keep row (+1).
     // Phase 3B (task 4.10): the server vitest setup file registering the slice + Agent finalizer is one more (+1).
-    it("is green with 25 rows (prod 0 / test 24 / pkg 1 / css 0)", () => {
+    // externalize-flows-and-subagents task 5.6: the 5 integration-keep rows targeting flows/subagents are deleted (-5);
+    // the moved flows→automation test adds its own row (+1) — that row lives with the flows package, so the
+    // removal tree (no `packages/flows-plugin`) carries 20 rows (`make-removal-tree.mjs` drops it).
+    const MOVED_FLOWS_TEST = "packages/flows-plugin/src/__tests__/flows-run-finalizes-on-forwarded-completion.test.ts";
+    const flowsRow = fs.existsSync(path.join(REPO_ROOT, MOVED_FLOWS_TEST)) ? 1 : 0;
+    it(`is green with ${20 + flowsRow} rows (prod 0 / test ${19 + flowsRow} / pkg 1 / css 0)`, () => {
       const r = spawnSync(process.execPath, [SCRIPT], { cwd: REPO_ROOT, encoding: "utf8" });
       expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
       const rows = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, ALLOWLIST), "utf8")).rows;
       const count = (k) => rows.filter((x) => x.kind === k).length;
       expect({ total: rows.length, prod: count("prod"), test: count("test"), pkg: count("pkg"), css: count("css") }).toEqual({
-        total: 25,
+        total: 20 + flowsRow,
         prod: 0,
-        test: 24,
+        test: 19 + flowsRow,
         pkg: 1,
         css: 0,
       });
@@ -587,5 +592,34 @@ describe("flow-literal gate on the real tree (E46)", () => {
     }
     const { DEBUG_TOOL_NAMES } = await import("../../packages/client/src/hooks/useDebugToolsVisible.js");
     expect([...DEBUG_TOOL_NAMES]).toEqual(["resources_discover"]);
+  });
+});
+
+/**
+ * X6 (test-plan): after tasks 2.4 / 5.6 no allowlist row targets either externalized plugin, and both
+ * boundary checks pass on the real tree with no STALE warning. A row whose `to` names flows/subagents, or a
+ * subagent-allowlist entry whose `file` sits in either package, would reintroduce a core edge.
+ * See change: externalize-flows-and-subagents (task 4.7).
+ */
+describe("no edge to the externalized plugins (X6)", () => {
+  const PLUGINS = ["flows-plugin", "subagents-plugin"];
+  const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(REPO_ROOT, rel), "utf8"));
+
+  it("no plugin-boundary row targets either plugin, and no subagent-boundary entry lives in one", () => {
+    const rows = readJson(ALLOWLIST).rows;
+    expect(rows.filter((r) => PLUGINS.includes(r.to)).map((r) => `${r.from} → ${r.to}`)).toEqual([]);
+    const entries = readJson("scripts/subagent-boundary-allowlist.json").entries;
+    expect(entries.filter((e) => PLUGINS.some((p) => e.file.startsWith(`packages/${p}/`)))).toEqual([]);
+  });
+
+  it.each([
+    ["check-plugin-boundary.mjs", /plugin boundary: OK/],
+    ["check-subagent-boundary.mjs", /check-subagent-boundary: ok/],
+  ])("%s passes on the real tree with no STALE warning", (script, ok) => {
+    const r = spawnSync(process.execPath, [path.join(REPO_ROOT, "scripts", script)], { encoding: "utf8", cwd: REPO_ROOT });
+    const out = `${r.stdout}${r.stderr}`;
+    expect(r.status, out).toBe(0);
+    expect(out).toMatch(ok);
+    expect(out).not.toMatch(/STALE/);
   });
 });

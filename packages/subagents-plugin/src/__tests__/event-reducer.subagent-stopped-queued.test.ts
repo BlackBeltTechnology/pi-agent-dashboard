@@ -7,12 +7,16 @@
  * Covers test-plan #E11 (reduce half), #X4 (parent abort wins), #X5 (event
  * order), #X6 (heal / late tick / settle after stop).
  * See change: subagent-queue-visibility (D4).
+ * 
+ * Moved from `packages/client/src/lib/__tests__/` (same assertions) into the subagents plugin: it asserts the
+ * REAL subagents slice/finalizer, which core suites no longer register (they use the fixture plugin).
+ * See change: externalize-flows-and-subagents (task 5.2).
  */
 
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { describe, expect, it } from "vitest";
-import { subagentsOf } from "../../test-support/subagents-reducer-slice.js";
-import { createInitialState, reduceEvent, type SessionState } from "../chat/event-reducer.js";
+import { subagentsOf } from "../test-support/client-reducer-slice.js";
+import { createInitialState, reduceEvent, type SessionState } from "../../../client/src/lib/chat/event-reducer.js";
 
 const ev = (eventType: string, data: Record<string, unknown>, timestamp = 1000): DashboardEvent => ({
   eventType,

@@ -1,4 +1,16 @@
+import { existsSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
+
+/**
+ * The two externalized plugins may be absent (the removal tree, then after
+ * relocation): their `test.projects` entries are derived from the directories
+ * that exist, so a missing package never aborts vitest with "non-existing
+ * directory". See change: externalize-flows-and-subagents (D7, task 5.5).
+ */
+const here = dirname(fileURLToPath(import.meta.url));
+const ifPresent = (project: string): string[] => (existsSync(resolve(here, project)) ? [project] : []);
 
 /**
  * Root Vitest config (Vitest 4+).
@@ -96,13 +108,13 @@ export default defineConfig({
       "packages/shell",
       "packages/dashboard-plugin-runtime",
       "packages/automation-plugin",
-      "packages/flows-plugin",
+      ...ifPresent("packages/flows-plugin"),
       "packages/roles-plugin",
       // System-1 decision adapter + its settings/supervisor plugin.
       // See change: add-system-one-registry.
       "packages/system-one",
       "packages/system-one-plugin",
-      "packages/subagents-plugin",
+      ...ifPresent("packages/subagents-plugin"),
       "packages/goal-plugin",
       // demo-plugin fixture: bridge fixture-gate contract. See change:
       // expose-plugin-credential-and-oauth-seams (D8).

@@ -52,6 +52,10 @@
     "./test-support": {
       "types": "./src/test-support/index.ts",
       "default": "./src/test-support/index.ts"
+    },
+    "./test-support/settings-kit": {
+      "types": "./src/test-support/settings-kit-harness.tsx",
+      "default": "./src/test-support/settings-kit-harness.tsx"
     }
   },
   "files": [

@@ -106,6 +106,8 @@ describe('range selection (E19, E20, E21)', () => {
       ['flows-plugin', 'dependencies', '@mdi/js', '^7.4.47'],
     ];
     for (const [ws, field, dep, expectedRange] of cases) {
+      // flows-plugin is externalized: its declarations are only checked while the package exists (See change: externalize-flows-and-subagents task 5.4).
+      if (!existsSync(join(REPO_ROOT, 'packages', ws))) continue;
       const manifest = readJson(join(REPO_ROOT, 'packages', ws, 'package.json'));
       expect(manifest[field]?.[dep], `${ws} ${field}.${dep}`).toBe(expectedRange);
       const resolving = resolvedVersion(dep, ws);

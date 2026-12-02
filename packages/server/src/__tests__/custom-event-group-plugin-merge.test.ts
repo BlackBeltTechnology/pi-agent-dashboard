@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CustomEventGroupResolver } from "../session/custom-event-group-resolver.js";
 import { createTestServer, type TestServerHandle } from "../test-support/test-server.js";
 
+const FIRST_PARTY_GROUP_PLUGINS_PRESENT = ["subagents-plugin", "flows-plugin"].every((p) => fs.existsSync(path.resolve(__dirname, "../../..", p)));
 const groupsFile = () => path.join(os.homedir(), ".pi", "dashboard", "custom-event-groups.json");
 
 let handle: TestServerHandle | undefined;
@@ -59,17 +60,21 @@ describe("E13: plugin groups merge once, before listen, before any event is stam
     expect(order.lastIndexOf("listen")).toBeGreaterThan(merge);
     expect(order.slice(0, merge)).not.toContain("stamp");
 
-    // The subagents plugin loaded: its groups are in the file and in the pref defaults.
-    const file = JSON.parse(fs.readFileSync(groupsFile(), "utf8")) as { groups: { id: string }[] };
-    expect(file.groups.map((g) => g.id)).toEqual(expect.arrayContaining(["subagents", "diagnostics", "flows"]));
-    // The preference defaults are derived from these definitions (through the getter).
-    const res = await handle.server.inject({ method: "GET", url: "/api/custom-event-groups" });
-    expect(res.statusCode).toBe(200);
-    const body = res.json() as { groups?: { id: string; default: boolean }[] } | { id: string; default: boolean }[];
-    const defs = Array.isArray(body) ? body : (body.groups ?? []);
-    expect(defs.find((g) => g.id === "subagents")?.default).toBe(true);
-    expect(defs.find((g) => g.id === "diagnostics")?.default).toBe(false);
-    expect(defs.find((g) => g.id === "flows")?.default).toBe(true);
+    // The first-party subagents + flows plugins' groups are asserted only while those packages exist (absent in the
+    // removal tree). See change: externalize-flows-and-subagents (task 5.4).
+    if (FIRST_PARTY_GROUP_PLUGINS_PRESENT) {
+      // The subagents plugin loaded: its groups are in the file and in the pref defaults.
+      const file = JSON.parse(fs.readFileSync(groupsFile(), "utf8")) as { groups: { id: string }[] };
+      expect(file.groups.map((g) => g.id)).toEqual(expect.arrayContaining(["subagents", "diagnostics", "flows"]));
+      // The preference defaults are derived from these definitions (through the getter).
+      const res = await handle.server.inject({ method: "GET", url: "/api/custom-event-groups" });
+      expect(res.statusCode).toBe(200);
+      const body = res.json() as { groups?: { id: string; default: boolean }[] } | { id: string; default: boolean }[];
+      const defs = Array.isArray(body) ? body : (body.groups ?? []);
+      expect(defs.find((g) => g.id === "subagents")?.default).toBe(true);
+      expect(defs.find((g) => g.id === "diagnostics")?.default).toBe(false);
+      expect(defs.find((g) => g.id === "flows")?.default).toBe(true);
+    }
   });
 });
 

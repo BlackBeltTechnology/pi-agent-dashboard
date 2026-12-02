@@ -1,14 +1,6 @@
 {
   "rows": [
     {
-      "from": "packages/automation-plugin/src/__tests__/flows-run-finalizes-on-forwarded-completion.test.ts",
-      "to": "flows-plugin",
-      "kind": "test",
-      "reason": "Test asserts a contract against a real collaborating plugin; no fixture covers it.",
-      "disposition": "integration-keep",
-      "removedBy": "never"
-    },
-    {
       "from": "packages/blackhole-plugin/src/server/__tests__/routes.test.ts",
       "to": "roles-plugin",
       "kind": "test",
@@ -66,14 +58,6 @@
     },
     {
       "from": "packages/client/src/__tests__/plugin-settings-consistency.test.tsx",
-      "to": "flows-plugin",
-      "kind": "test",
-      "reason": "Cross-plugin settings consistency test: enumerates every bundled plugin by design.",
-      "disposition": "integration-keep",
-      "removedBy": "never"
-    },
-    {
-      "from": "packages/client/src/__tests__/plugin-settings-consistency.test.tsx",
       "to": "goal-plugin",
       "kind": "test",
       "reason": "Cross-plugin settings consistency test: enumerates every bundled plugin by design.",
@@ -114,33 +98,9 @@
     },
     {
       "from": "packages/client/src/__tests__/plugin-settings-consistency.test.tsx",
-      "to": "subagents-plugin",
-      "kind": "test",
-      "reason": "Cross-plugin settings consistency test: enumerates every bundled plugin by design.",
-      "disposition": "integration-keep",
-      "removedBy": "never"
-    },
-    {
-      "from": "packages/client/src/__tests__/plugin-settings-consistency.test.tsx",
       "to": "system-one-plugin",
       "kind": "test",
       "reason": "Cross-plugin settings consistency test: enumerates every bundled plugin by design.",
-      "disposition": "integration-keep",
-      "removedBy": "never"
-    },
-    {
-      "from": "packages/client/src/test-support/subagents-reducer-slice.ts",
-      "to": "subagents-plugin",
-      "kind": "test",
-      "reason": "Vitest setup file registers the subagents session event reducer slice and Agent tool-row finalizer so core replay suites keep asserting SessionState.subagents (replay contract, design D5 item 11).",
-      "disposition": "integration-keep",
-      "removedBy": "never"
-    },
-    {
-      "from": "packages/server/src/__tests__/setup/subagents-reducer-slice.ts",
-      "to": "subagents-plugin",
-      "kind": "test",
-      "reason": "Server vitest setup file registers the subagents reducer slice and Agent tool-row finalizer so the replay suites folding through the client reducer keep asserting SessionState.subagents (replay contract, design D5 item 11).",
       "disposition": "integration-keep",
       "removedBy": "never"
     },
@@ -199,6 +159,14 @@
       "reason": "devDependency for host-gate-inject.test.ts and mcp-manifest-completeness.test.ts, which guard the core ROUTE_TIERS / host-gate contract against the real mcp-server plugin.",
       "disposition": "integration-keep",
       "removedBy": "none"
+    },
+    {
+      "from": "packages/flows-plugin/src/__tests__/flows-run-finalizes-on-forwarded-completion.test.ts",
+      "to": "automation-plugin",
+      "kind": "test",
+      "reason": "Moved from automation-plugin (same assertions): boots the real automation registerPlugin with the flows contribution; the flows→automation test edge relocates with the flows package. See change: externalize-flows-and-subagents (task 5.3).",
+      "disposition": "integration-keep",
+      "removedBy": "never"
     }
   ],
   "literalRows": [

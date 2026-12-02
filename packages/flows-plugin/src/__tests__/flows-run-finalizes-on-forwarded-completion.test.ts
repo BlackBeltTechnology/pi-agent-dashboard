@@ -12,15 +12,20 @@
  * finalize branch inside the test file and therefore passed while production
  * was 100% broken. Nothing here is re-implemented.
  * See change: fix-automation-run-lifecycle.
+ *
+ * Moved from `packages/automation-plugin/src/__tests__/` (same assertions): the
+ * behaviour belongs with the flows contribution; automation keeps a
+ * fixture-contribution twin (`event-dispatched-completion.fixture.test.ts`).
+ * See change: externalize-flows-and-subagents (D7, task 5.3).
  */
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FLOW_RUN_CHANNELS } from "../../../flows-plugin/src/bridge/flow-event-forward.js";
-import { flowsActionContributions } from "../../../flows-plugin/src/server/automation-actions.js";
-import { registerPlugin } from "../server/index.js";
-import { drainRunStore, listRuns, readChildRuns } from "../server/run-store.js";
+import { FLOW_RUN_CHANNELS } from "../bridge/flow-event-forward.js";
+import { flowsActionContributions } from "../server/automation-actions.js";
+import { registerPlugin } from "../../../automation-plugin/src/server/index.js";
+import { drainRunStore, listRuns, readChildRuns } from "../../../automation-plugin/src/server/run-store.js";
 
 const ENGINE_INIT_WAIT_MS = 1400;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

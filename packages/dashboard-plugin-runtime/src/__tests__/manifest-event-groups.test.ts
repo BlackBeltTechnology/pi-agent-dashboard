@@ -10,6 +10,9 @@ import { describe, expect, it } from "vitest";
 import { validateManifest } from "../manifest-validator.js";
 
 const base = { id: "x", displayName: "X", claims: [] };
+// The real flows / subagents manifests are asserted only while those packages exist (absent in the removal tree).
+// See change: externalize-flows-and-subagents (task 5.4).
+const hasPackage = (pkg: string) => fs.existsSync(path.resolve(import.meta.dirname, `../../../${pkg}/package.json`));
 const realManifest = (pkg: string) =>
   validateManifest(
     JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, `../../../${pkg}/package.json`), "utf8"))["pi-dashboard-plugin"],
@@ -34,13 +37,13 @@ describe("manifest eventGroups", () => {
     expect(m.eventGroups).toEqual([{ id: "ok", label: "Ok", pattern: "(", default: true }]);
   });
 
-  it("the real subagents manifest declares subagents (visible) and diagnostics (hidden)", () => {
+  it.skipIf(!hasPackage("subagents-plugin"))("the real subagents manifest declares subagents (visible) and diagnostics (hidden)", () => {
     const groups = realManifest("subagents-plugin").eventGroups ?? [];
     expect(groups.find((g) => g.id === "subagents")).toMatchObject({ pattern: "^subagents:|^subagent-notification$", default: true });
     expect(groups.find((g) => g.id === "diagnostics")).toMatchObject({ pattern: "^subagent-admission-refused$", default: false });
   });
 
-  it("the real flows manifest declares the flows help group", () => {
+  it.skipIf(!hasPackage("flows-plugin"))("the real flows manifest declares the flows help group", () => {
     const groups = realManifest("flows-plugin").eventGroups ?? [];
     expect(groups.find((g) => g.id === "flows")).toMatchObject({ pattern: "^pi-flows-help$", default: true });
   });

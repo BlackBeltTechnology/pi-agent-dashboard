@@ -71,14 +71,14 @@
 - [ ] 4.4 Update the `AGENTS.md` rows for every file touched in 4.1–4.3, and remove `architect_prompt_response` from `docs/security/websocket-and-bridge.md` via DocScribe. Verify `grep -r architect_prompt_response docs packages --include=*.md` returns nothing outside archived changes.
 - [x] 4.5 Test (test-plan #E15), level L1, harness exemplar `scripts/__tests__/check-subagent-boundary.test.mjs`. Triple: planted `toolName === "Agent"` in `packages/shared/src/x.ts`; UI label in `AgentSelect.tsx`; catalog row · subagents boundary check · planted line fails with file:line, the others pass. Verify the test passes.
 - [x] 4.6 Test (test-plan #E16), level L1, harness exemplar `packages/server/src/identity/__tests__/ws-message-tiers.test.ts`. Triple: tree after 4.1 · tier bijection, bus-client verb freshness, mcp generated-freshness · all pass, `architect_prompt_response` absent from both unions and the tier map. Verify the test passes.
-- [ ] 4.7 Test (test-plan #X6), level L1, harness exemplar `scripts/__tests__/check-plugin-boundary.test.mjs`. Triple: both allowlists after 2.4/5.6 · both boundary checks · pass, no row targets either plugin, no STALE warning. Verify the test passes.
+- [x] 4.7 Test (test-plan #X6), level L1, harness exemplar `scripts/__tests__/check-plugin-boundary.test.mjs`. Triple: both allowlists after 2.4/5.6 · both boundary checks · pass, no row targets either plugin, no STALE warning. Verify the test passes.
 
 ## 5. No repo dependency (D7)
 
-- [ ] 5.1 Add a fixture-plugin test-support module (reducer slice, finalizer, owned event type, tool claim) and a fixture plugin directory, and document both in their directory `AGENTS.md`. Verify the fixture smoke test passes.
-- [ ] 5.2 Move `event-reducer.subagent-stream.test.ts` and `subagents-stop-emit.test.ts` into `packages/subagents-plugin`. Repoint both `subagents-reducer-slice.ts` setup files and the remaining core tests at the fixture. Verify the client, server and subagents-plugin suites pass.
-- [ ] 5.3 Move `automation-plugin/src/__tests__/flows-run-finalizes-on-forwarded-completion.test.ts` into `packages/flows-plugin`, keeping an automation-side fixture test. Repoint `plugin-settings-consistency.test.tsx` at the fixture. Verify the automation, flows-plugin and client suites pass.
-- [ ] 5.4 Repoint the path-edge tests at the fixture plugin directory, or make them skip absent packages:
+- [x] 5.1 Add a fixture-plugin test-support module (reducer slice, finalizer, owned event type, tool claim) and a fixture plugin directory, and document both in their directory `AGENTS.md`. Verify the fixture smoke test passes.
+- [x] 5.2 Move `event-reducer.subagent-stream.test.ts` and `subagents-stop-emit.test.ts` into `packages/subagents-plugin`. Repoint both `subagents-reducer-slice.ts` setup files and the remaining core tests at the fixture. Verify the client, server and subagents-plugin suites pass.
+- [x] 5.3 Move `automation-plugin/src/__tests__/flows-run-finalizes-on-forwarded-completion.test.ts` into `packages/flows-plugin`, keeping an automation-side fixture test. Repoint `plugin-settings-consistency.test.tsx` at the fixture. Verify the automation, flows-plugin and client suites pass.
+- [x] 5.4 Repoint the path-edge tests at the fixture plugin directory, or make them skip absent packages:
   - `blackhole-plugin/.../manifest-discoverability.test.ts`
   - `dashboard-plugin-runtime/.../manifest-replay-entry-types.test.ts`
   - `client/.../mdi-chunk-size.test.ts`
@@ -87,9 +87,9 @@
   - `client/.../i18n-dock-completeness.test.ts`
 
   Then re-point the 13 `packages/kb/eval/golden.*.json` rows. Verify each suite passes, and `tsx packages/kb/eval/run-fixtures.ts` reports no missing-path row.
-- [ ] 5.5 Make the root `vitest.config.ts` projects and the `mockups` path aliases (`mockups/tsconfig.json`, `mockups/mock-site.config.ts`) tolerate absent plugin packages, by deriving them from existing directories. Verify `npm test` and `npm run test:e2e:mock-site` (type-check step) pass in the removal tree.
-- [ ] 5.6 Delete the 5 `integration-keep` rows for both plugins from `scripts/plugin-boundary-allowlist.json`. Verify `npm run check:plugin-boundary` passes.
-- [ ] 5.7 Add `scripts/make-removal-tree.mjs`. In a temp copy it removes both packages, drops their `client/package.json` dependencies and `bundledPlugins` entries, regenerates the plugin registry, and refreshes `pnpm-lock.yaml` (`pnpm install --lockfile-only`). Add a CI job that runs `pnpm install`, type-check, build, the completeness gates and the unit suites in that tree. Document the script in `scripts/AGENTS.md`. Verify the job passes.
+- [x] 5.5 Make the root `vitest.config.ts` projects and the `mockups` path aliases (`mockups/tsconfig.json`, `mockups/mock-site.config.ts`) tolerate absent plugin packages, by deriving them from existing directories. Verify `npm test` and `npm run test:e2e:mock-site` (type-check step) pass in the removal tree.
+- [x] 5.6 Delete the 5 `integration-keep` rows for both plugins from `scripts/plugin-boundary-allowlist.json`. Verify `npm run check:plugin-boundary` passes.
+- [x] 5.7 Add `scripts/make-removal-tree.mjs`. In a temp copy it removes both packages, drops their `client/package.json` dependencies and `bundledPlugins` entries, regenerates the plugin registry, and refreshes `pnpm-lock.yaml` (`pnpm install --lockfile-only`). Add a CI job that runs `pnpm install`, type-check, build, the completeness gates and the unit suites in that tree. Document the script in `scripts/AGENTS.md`. Verify the job passes.
 - [ ] 5.8 Test (test-plan #X1), level ci, harness exemplar `.github/workflows/ci.yml`. Triple: packages removed by `make-removal-tree.mjs` · CI job: frozen install, type-check, build, completeness gates, unit suites · every step exits 0. Verify the test passes.
 
 ## 6. Runtime-delivery proof (D9, D11)

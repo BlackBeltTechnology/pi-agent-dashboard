@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The subagents plugin's per-subagent stop relay passes the REAL emit seam:
  * its manifest declares `emits: ["subagents:stop"]` at a trusted priority, and a
@@ -6,20 +7,21 @@
  *
  * Covers test-plan #E10. Modelled on `plugin-emit-allowlist-integration.test.ts`.
  * See change: subagent-queue-visibility (D3).
+ * Moved from `packages/server/src/__tests__/` (same assertions) by externalize-flows-and-subagents (task 5.2).
  */
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";
-import { validateManifest } from "../../../dashboard-plugin-runtime/src/manifest-validator.js";
-import { resetEmitWarnings } from "../plugin-event-seam.js";
-import { createServer, type DashboardServer } from "../server.js";
-import { installFakePlugin, pluginCtx, resetPluginHostHarness } from "./helpers/plugin-host-harness.js";
+import { validateManifest } from "../../../../dashboard-plugin-runtime/src/manifest-validator.js";
+import { resetEmitWarnings } from "../../../../server/src/plugin-event-seam.js";
+import { createServer, type DashboardServer } from "../../../../server/src/server.js";
+import { installFakePlugin, pluginCtx, resetPluginHostHarness } from "../../../../server/src/__tests__/helpers/plugin-host-harness.js";
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-const manifestPath = path.resolve(__dirname, "../../../subagents-plugin/package.json");
+const manifestPath = path.resolve(__dirname, "../../../package.json");
 const manifest = validateManifest(JSON.parse(fs.readFileSync(manifestPath, "utf-8"))["pi-dashboard-plugin"]);
 
 function waitForOpen(ws: WebSocket): Promise<void> {

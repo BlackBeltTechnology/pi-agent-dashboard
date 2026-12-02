@@ -1,9 +1,14 @@
 /**
  * Live subagent timeline from the entry/delta streams (L1).
  * Folded from test-plan.md E9–E13, X4. See change: add-plugin-bridge-contributions (D7).
+ * 
+ * Moved from `packages/client/src/lib/__tests__/` (same assertions) into the subagents plugin: it asserts the
+ * REAL subagents slice/finalizer, which core suites no longer register (they use the fixture plugin).
+ * See change: externalize-flows-and-subagents (task 5.2).
  */
 
 import { readFileSync } from "node:fs";
+import path from "node:path";
 import {
   createSlotRegistry,
   registerSessionEventReducer,
@@ -13,10 +18,10 @@ import {
 import { __resetSessionReducersForTests } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { afterEach, describe, expect, it } from "vitest";
-import { PLUGIN_REGISTRY } from "../../generated/plugin-registry.js";
-import { disableSubagentsPlugin, registerSubagentsReducerSlice, subagentsOf } from "../../test-support/subagents-reducer-slice.js";
-import { createInitialState, reduceEvent, type SessionState } from "../chat/event-reducer.js";
-import { setEventTypeOwners } from "../plugins/event-type-owners.js";
+import { PLUGIN_REGISTRY } from "../../../client/src/generated/plugin-registry.js";
+import { disableSubagentsPlugin, registerSubagentsReducerSlice, subagentsOf } from "../test-support/client-reducer-slice.js";
+import { createInitialState, reduceEvent, type SessionState } from "../../../client/src/lib/chat/event-reducer.js";
+import { setEventTypeOwners } from "../../../client/src/lib/plugins/event-type-owners.js";
 
 const ev = (eventType: string, data: Record<string, unknown>): DashboardEvent => ({
   eventType,
@@ -241,7 +246,7 @@ describe("subagent status writers are plugin hooks", () => {
    * core reducer's source must hold no `subagents.set(` / `setSubagentState(` (spec `subagents-plugin-state`).
    */
   it("the core reducer source has no `subagents.set(` writer (E46)", () => {
-    const src = readFileSync(new URL("../chat/event-reducer.ts", import.meta.url), "utf8");
+    const src = readFileSync(path.resolve(import.meta.dirname, "../../../client/src/lib/chat/event-reducer.ts"), "utf8");
     expect(src).not.toMatch(/subagents\.set\(/);
     expect(src).not.toMatch(/setSubagentState\(/);
   });
