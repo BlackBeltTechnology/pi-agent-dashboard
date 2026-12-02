@@ -50,6 +50,7 @@ Triggers: "ship it", "build and ship this change", "run ship-it", "implement + t
 - `node scripts/knip-ratchet.mjs` (~8s)
 - `node scripts/knip-ratchet.mjs --check-baseline-diff origin/develop` (ceiling not raised; rejects deleted class)
 - `node scripts/codeql-local.mjs --check-baseline-diff origin/develop` (static)
+- `node scripts/check-budget-assertions.mjs` (no timing/memory upper bound in a blocking test file; fail → fix loop)
 - `--base` mandatory. Non-zero → fix loop; 4.5 skipped. Not in `quality:changed`.
 
 ## Step 4.4b — CodeQL ratchet (no model call)

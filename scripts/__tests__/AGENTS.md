@@ -7,7 +7,7 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `anti-slop-suite-contract.test.mjs` | Static L1 contract over `packages/anti-slop` skill suite + dashboard adapter. → see `anti-slop-suite-contract.test.mjs.AGENTS.md` |
 | `assert-bundled-plugins-complete.test.mjs` | Vitest unit tests for packages/electron/scripts/assert-bun… → see `assert-bundled-plugins-complete.test.mjs.AGENTS.md` |
 | `assert-bundled-server-plugin-load.test.mjs` | Tests for the bundled-server plugin-load gate: |
-| `budget-assertions.test.mjs` | Tests for the warn-only budget guard. → see `budget-assertions.test.mjs.AGENTS.md` |
+| `budget-assertions.test.mjs` | Tests for the blocking budget guard (incl. the whole-tree strict wrapper). → see `budget-assertions.test.mjs.AGENTS.md` |
 | `budget-helper-wiring.test.mjs` | L-37 static contract: each D3 helper in `TARGETS` exists; blocking file + `.budget.` sibling both import it; neither re-declares a name it exports; `budgetOnly` lists budget files with no blocking caller. Rows: the 16 D3 named targets (servers, extension, client, scripts, agent-teams, untrusted-content-guard); implements design D3 / task 15.7. See change: migrate-budget-assertions |
 | `budget-lane.test.mjs` | `check-budget-lane.mjs` wrapper + fixtures. → see `budget-lane.test.mjs.AGENTS.md` |
 | `budget-scripts.test.mjs` | Group 12 fault checks: L-21 `childEnv` drops lane var, keeps `CI: ""`; child `vitest list` set has no budget file and equals lane-off set. See change: migrate-budget-assertions. |

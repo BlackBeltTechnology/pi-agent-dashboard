@@ -8,7 +8,7 @@ import type { AddressInfo } from "node:net";
 import Fastify, { type FastifyInstance } from "fastify";
 import { createDuplicateCookieGate, DuplicateCookieLog } from "../../auth/duplicate-cookie-gate.js";
 
-export const quiet = () => new DuplicateCookieLog(() => {});
+const quiet = () => new DuplicateCookieLog(() => {});
 export const p95 = (xs: number[]): number => {
   const s = [...xs].sort((a, b) => a - b);
   return s[Math.min(s.length - 1, Math.floor(s.length * 0.95))];

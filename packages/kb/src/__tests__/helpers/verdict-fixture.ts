@@ -20,7 +20,7 @@ export function hit(partial: Partial<KbHit> & { body?: string }): KbHit {
 }
 
 /** A DOX table row whose subject file is `f`. */
-export const row = (f: string) => `| File | Purpose |\n|------|---------|\n| \`${f}\` | X. |\n`;
+const row = (f: string) => `| File | Purpose |\n|------|---------|\n| \`${f}\` | X. |\n`;
 
 /** A hit whose DOX row names the (absent) subject `f`. */
 export const absentHit = (f: string) => hit({ body: row(f) });

@@ -130,17 +130,115 @@ describe("ci.yml — parallel, selector-driven test jobs (E30)", () => {
   });
 });
 
+/** Why a `ci` job step is not the blocking budget assertion guard step (empty = it is). */
+function guardStepProblems(names: (string | undefined)[], ciSteps: Step[]): string[] {
+  const fixedTick = names.indexOf("Fixed-tick wait guard");
+  const problems: string[] = [];
+  if (names[fixedTick + 2] !== "Budget assertion guard") problems.push(`name is ${JSON.stringify(names[fixedTick + 2])}`);
+  const guard = ciSteps[fixedTick + 2];
+  if (guard?.run?.trim() !== "node scripts/check-budget-assertions.mjs") problems.push(`run is ${JSON.stringify(guard?.run?.trim())}`);
+  if (guard && "continue-on-error" in guard) problems.push("continue-on-error");
+  if (guard && "if" in guard) problems.push("if");
+  if (/warn/i.test(guard?.name ?? "")) problems.push("name says warn");
+  return problems;
+}
+
+/** `strict` = the command with no `--warn`; `warn` = the command with `--warn`; `absent`; `mixed` = both forms. */
+function classifyGuardCommand(text: string): "strict" | "warn" | "absent" | "mixed" {
+  const lines = text.split("\n").filter((l) => /node scripts\/check-budget-assertions\.mjs\b/.test(l) && !/^\s*#/.test(l));
+  const warn = lines.filter((l) => l.includes("--warn")).length;
+  if (lines.length === 0) return "absent";
+  if (warn === 0) return "strict";
+  return warn === lines.length ? "warn" : "mixed";
+}
+
+const SKILL_DIR = path.join(REPO_ROOT, ".pi", "skills", "ship-it");
+const SKILL_TEXT = fs.readFileSync(path.join(SKILL_DIR, "SKILL.md"), "utf8");
+const SKILL_AGENT_TEXT = fs.readFileSync(path.join(SKILL_DIR, "SKILL.agent.md"), "utf8");
+
 describe("ci.yml — budget lane is nightly-only (E11, E108; change: stabilize-blocking-test-lanes)", () => {
-  it("E11: the `ci` job runs the Budget lane check, then the warn-only assertion guard, both after the Fixed-tick wait guard and blocking", () => {
+  it("E11 / F-26: the `ci` job runs the Budget lane check, then the blocking Budget assertion guard, both after the Fixed-tick wait guard", () => {
     const names = steps("ci").map((s) => s.name);
     const fixedTick = names.indexOf("Fixed-tick wait guard");
     expect(fixedTick).toBeGreaterThanOrEqual(0);
     expect(names[fixedTick + 1]).toBe("Budget lane check");
-    expect(names[fixedTick + 2]).toBe("Budget assertion guard (warn-only)");
+    expect(names[fixedTick + 2]).toBe("Budget assertion guard");
     const [lane, guard] = [steps("ci")[fixedTick + 1], steps("ci")[fixedTick + 2]];
     expect(lane.run?.trim()).toBe("node scripts/check-budget-lane.mjs");
-    expect(guard.run).toMatch(/node scripts\/check-budget-assertions\.mjs\b.*--warn/);
+    expect(guard.run?.trim()).toBe("node scripts/check-budget-assertions.mjs");
+    expect(guard.name).not.toMatch(/warn/i);
     for (const step of [lane, guard]) expect(step).not.toHaveProperty("continue-on-error");
+    expect(guardStepProblems(names, steps("ci"))).toEqual([]);
+  });
+
+  it("F-27: the guard step and the `ci` job carry no `if:` (the guard runs on every PR); ci-result needs `ci`", () => {
+    const names = steps("ci").map((s) => s.name);
+    const guard = steps("ci")[names.indexOf("Budget assertion guard")];
+    expect(guard).toBeDefined();
+    expect(guard).not.toHaveProperty("if");
+    expect(CI.jobs.ci).not.toHaveProperty("if");
+    expect(needsOf("ci-result")).toContain("ci");
+  });
+
+  it("F-29: the flip is all-or-nothing: (ci, SKILL.md, SKILL.agent.md) is (strict, strict, strict) or (warn, absent, absent)", () => {
+    const triple = [classifyGuardCommand(CI_TEXT), classifyGuardCommand(SKILL_TEXT), classifyGuardCommand(SKILL_AGENT_TEXT)];
+    const flipped = ["strict", "strict", "strict"];
+    const unflipped = ["warn", "absent", "absent"];
+    expect([flipped, unflipped], `got ${JSON.stringify(triple)}`).toContainEqual(triple);
+  });
+
+  it("F-31: reverting any single flip artifact leaves a mixed triple or fails the E11 predicate", () => {
+    const warnCi = CI_TEXT.replace(/(node scripts\/check-budget-assertions\.mjs)\s*$/m, "$1 --warn");
+    expect(classifyGuardCommand(warnCi)).toBe("warn");
+    const ok = ["strict", "strict", "strict"];
+    const revert = (i: number, text: string): string[] => ok.map((v, j) => (j === i ? classifyGuardCommand(text) : v));
+    // each artifact reverted alone: the triple is neither fully flipped nor fully unflipped
+    for (const triple of [
+      revert(0, warnCi),
+      revert(1, SKILL_TEXT.replace(/^node scripts\/check-budget-assertions\.mjs.*\n/m, "")),
+      revert(2, SKILL_AGENT_TEXT.replace(/^.*node scripts\/check-budget-assertions\.mjs.*\n/m, "")),
+      revert(1, SKILL_TEXT.replace(/^(node scripts\/check-budget-assertions\.mjs)/m, "$1 --warn")),
+    ]) {
+      expect(["strict", "strict", "strict"]).not.toEqual(triple);
+      expect(["warn", "absent", "absent"]).not.toEqual(triple);
+    }
+    // the E11 predicate rejects the old step (name and flag), a continue-on-error and an `if`
+    const base = steps("ci");
+    const names = base.map((s) => s.name);
+    const idx = names.indexOf("Budget assertion guard");
+    const mutate = (patch: Partial<Step> & Record<string, unknown>) => base.map((s, i) => (i === idx ? { ...s, ...patch } : s));
+    expect(guardStepProblems(names, base)).toEqual([]);
+    expect(guardStepProblems(names, mutate({ run: "node scripts/check-budget-assertions.mjs --warn" })).length).toBeGreaterThan(0);
+    expect(guardStepProblems(names, mutate({ "continue-on-error": true })).length).toBeGreaterThan(0);
+    expect(guardStepProblems(names, mutate({ if: "always()" })).length).toBeGreaterThan(0);
+    const renamed = names.map((n, i) => (i === idx ? "Budget assertion guard (warn" + "-only)" : n));
+    expect(guardStepProblems(renamed, base).length).toBeGreaterThan(0);
+  });
+
+  it("F-33: no stale non-blocking wording on a line that names the budget guard, in the files the flip touches", () => {
+    const STALE = /warn[- ]only|exits 0 what(?:ever)/i;
+    const NAMES_GUARD = /budget (assertion )?guard|check-budget-assertions/i;
+    const files = [
+      ".github/workflows/ci.yml",
+      "scripts/check-budget-assertions.mjs",
+      "scripts/__tests__/budget-assertions.test.mjs",
+      "scripts/check-budget-assertions.mjs.AGENTS.md",
+      "scripts/AGENTS.md",
+      "scripts/__tests__/AGENTS.md",
+      "scripts/__tests__/budget-assertions.test.mjs.AGENTS.md",
+      "packages/shared/src/__tests__/ci-affected-selection-contract.test.ts",
+      "packages/shared/src/__tests__/ci-affected-selection-contract.test.ts.AGENTS.md",
+      ".github/workflows/AGENTS.md",
+      "docs/ci.md",
+      "docs/ci.agent.md",
+    ];
+    const hits: string[] = [];
+    for (const rel of files) {
+      fs.readFileSync(path.join(REPO_ROOT, rel), "utf8").split("\n").forEach((line, i) => {
+        if (STALE.test(line) && NAMES_GUARD.test(line)) hits.push(`${rel}:${i + 1}: ${line.trim().slice(0, 120)}`);
+      });
+    }
+    expect(hits).toEqual([]);
   });
 
   it("E11: ci-result still needs blender-real and ci-scenarios, and no job sets continue-on-error", () => {

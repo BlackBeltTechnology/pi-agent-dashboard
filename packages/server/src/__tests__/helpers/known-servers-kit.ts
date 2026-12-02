@@ -17,7 +17,7 @@ import type { createKnownServerMoves } from "../../known-server-moves.js";
 import { registerKnownServersRoutes } from "../../routes/known-servers-routes.js";
 import { stampLegacyHook } from "../../test-support/local-credential-stamp.js";
 
-export const TOKEN = "ks-local-token";
+const TOKEN = "ks-local-token";
 
 export interface Ctx {
   app: FastifyInstance;

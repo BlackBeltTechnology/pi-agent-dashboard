@@ -13,7 +13,7 @@ import { vi } from "vitest";
 import { registerProviderRoutes } from "../../routes/provider-routes.js";
 
 export const PROVIDERS_PATH = join(homedir(), ".pi", "agent", "providers.json");
-export const PROVIDERS_DIR = join(homedir(), ".pi", "agent");
+const PROVIDERS_DIR = join(homedir(), ".pi", "agent");
 
 export function writeFixture(providers: Record<string, any>, extra: Record<string, unknown> = {}): string {
   const bytes = JSON.stringify({ providers, ...extra }, null, 2) + "\n";

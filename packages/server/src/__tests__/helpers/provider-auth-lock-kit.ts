@@ -29,7 +29,7 @@ export async function storage() {
 }
 
 /** pi 0.86.1 `auth-storage.js` `withLockAsync` options — literal on purpose. */
-export const PI_LOCK_OPTIONS = { stale: 30_000, realpath: false } as const;
+const PI_LOCK_OPTIONS = { stale: 30_000, realpath: false } as const;
 
 export const sha = (p: string) => createHash("sha256").update(fs.readFileSync(p)).digest("hex");
 

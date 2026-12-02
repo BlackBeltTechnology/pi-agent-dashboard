@@ -10,7 +10,7 @@ import { DatabaseSync } from "node:sqlite";
 import { searchSessionsReplica } from "../../retrievers/hermes-session-search.js";
 import { HERMES_SCHEMA_SQL } from "./hermes-db.js";
 
-export const PERF_BASE = Date.parse("2026-01-01T00:00:00.000Z");
+const PERF_BASE = Date.parse("2026-01-01T00:00:00.000Z");
 
 /** One session, `n` messages: 8 old long rows rank last in BM25; every later row is short and ranks first. */
 export function seedHermesPerfDb(n = 45_000): DatabaseSync {

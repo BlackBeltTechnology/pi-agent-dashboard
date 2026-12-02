@@ -441,8 +441,12 @@ describe("nightly timing inequalities (E105/E106, design.md D7 \"Timing\")", () 
     expect(timingInequalities({ ...today, longest: 50 }).watchdog).toBe(true);
   });
 
-  it("L-32: the checked-in budget job is provisionally 50 minutes and the test jobs are unchanged", () => {
-    expect(wf.jobs.budget["timeout-minutes"], "provisional until the D11 measurement (migrate-budget-assertions)").toBe(50);
+  it("L-32: the checked-in budget job is sized from the D11 measurement (45 minutes) and the test jobs are unchanged", () => {
+    // D11 measurement, run 46872249771: budget job 20.2 min → ceil(2 × 20.2 / 5) × 5 = 45.
+    expect(wf.jobs.budget["timeout-minutes"], "sized from the D11 measurement (migrate-budget-assertions)").toBe(45);
+    // The test:budget script runs under a throwaway HOME; the browsers path must not depend on it,
+    // else chromium-gated budget files self-skip and fail the strict verify step.
+    expect(wf.jobs.budget.env?.PLAYWRIGHT_BROWSERS_PATH, "absolute browsers path, independent of HOME").toMatch(/^\//);
     expect(Object.keys(wf.jobs).filter((n) => !["select", "report"].includes(n)).sort()).toEqual(["budget", "ci-scenarios", "real-process", "unit"]);
   });
 
@@ -452,6 +456,37 @@ describe("nightly timing inequalities (E105/E106, design.md D7 \"Timing\")", () 
     expect(timingInequalities(sixty).deadline).toBe(false); // (a) 245 < 255
     expect(timingInequalities({ ...sixty, W: 475 }).deadline).toBe(false); // (b) only W moved
     expect(timingInequalities({ ...sixty, D: 255, W: 475 })).toEqual({ A: 85, deadline: true, watchdog: true }); // (c)
+  });
+
+  // L-33: derived minimums above 50 minutes: A = 25 + L, D = 195 + L, W = D + 10 + 5 + A + 120 = 355 + 2L.
+  it.each([
+    { L: 55, D: 250, W: 467 }, // W has slack: 465 <= 467
+    { L: 56, D: 251, W: 467 }, // W equality: 355 + 112 = 467
+    { L: 57, D: 252, W: 469 }, // W must move too
+    { L: 60, D: 255, W: 475 }, // E106
+  ])("L-33: longest $L needs D >= $D and W >= $W; moving only one fails the other inequality", ({ L, D, W }) => {
+    const at = { ...today, longest: L };
+    expect(D).toBe(195 + L);
+    expect(Math.max(W, 355 + 2 * L)).toBe(W);
+    expect(timingInequalities({ ...at, D, W })).toEqual({ A: 25 + L, deadline: true, watchdog: true }); // both moved
+    expect(timingInequalities({ ...at, D: D - 1, W }).deadline).toBe(false); // D at its derived minimum, not below
+    expect(timingInequalities({ ...at, D: today.D, W }).deadline).toBe(false); // only W moved
+    expect(timingInequalities({ ...at, D, W: today.W }).watchdog).toBe(L <= 56); // only D moved: W 467 still holds up to 56
+    expect(timingInequalities({ ...at, D, W: 355 + 2 * L - 1 }).watchdog).toBe(false); // W one below the derived minimum
+    expect(timingInequalities({ ...at, D, W: 355 + 2 * L }).watchdog).toBe(true);
+  });
+
+  it("L-34: D, the watchdog cron and the budget timeout move together (conditional: the pair is unchanged while the budget job is <= 50 minutes)", () => {
+    const L = Math.max(...Object.entries(wf.jobs).filter(([n]) => !["select", "report"].includes(n)).map(([, j]) => j["timeout-minutes"] as number));
+    const wdDoc = parseYaml(fs.readFileSync(WATCHDOG_FILE, "utf8")) as Workflow;
+    const W = cronMinuteOfDay((wdDoc.on.schedule as { cron: string }[])[0].cron);
+    if (L <= 50) {
+      // not applicable: the step-4 file set stays at today's values
+      expect({ D: DEFER_DEADLINE_UTC_MINUTE, W }).toEqual({ D: 245, W: 467 });
+    } else {
+      expect(DEFER_DEADLINE_UTC_MINUTE, `D for longest ${L}`).toBeGreaterThanOrEqual(195 + L);
+      expect(W, `W for longest ${L}`).toBeGreaterThanOrEqual(355 + 2 * L);
+    }
   });
 
   it("the checked-in files satisfy both inequalities", () => {

@@ -73,6 +73,22 @@ describe("real tree: the budget lane is off in every blocking run", () => {
     expect(files.every((f) => /\.budget\.test\./.test(f))).toBe(true);
     expect([...new Set(files)].sort()).toEqual(trackedBudgetFiles());
   }, 120_000);
+
+  // L-38 (migrate-budget-assertions): an extracted helper is never collected as a test. Helper
+  // modules sit under `helpers/` or `test-support/`; none may carry `.test.` or `.budget.` in its
+  // name, and none is listed by the blocking `vitest list` (lane unset) or the budget lane.
+  it("L-38: no helper / test-support module is named or collected as a test", () => {
+    const helpers = execFileSync("git", ["ls-files", "--", "*/helpers/*", "*/test-support/*"], { cwd: repoRoot, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
+      .split("\n")
+      .filter((f) => /\/(helpers|test-support)\/[^/]+\.(ts|tsx|mts|js|mjs)$/.test(f));
+    expect(helpers.length).toBeGreaterThan(0);
+    expect(helpers.filter((f) => /\.(test|budget)\./.test(path.basename(f)))).toEqual([]);
+    expect(helpers.filter((f) => isBudgetFile(f))).toEqual([]);
+    const { status, files } = vitestList([], cleanEnv());
+    expect(status).toBe(0);
+    const listed = new Set(files);
+    expect(helpers.filter((f) => listed.has(f))).toEqual([]);
+  }, 180_000);
 });
 
 describe("lane variable is assigned in exactly one place (E4)", () => {
@@ -580,5 +596,21 @@ describe("L-18: the formerly gated budget files execute with the gates unset (st
     const v = verifyExecuted([FILES[0]], report, repoRoot, { strict: true });
     expect(v.ok).toBe(false);
     expect(v.weak[0].reason).toMatch(/1 skipped\/pending\/todo/);
+  });
+});
+
+describe("L-30: the nightly `budget` bucket holds every tracked budget file (selector completeness)", () => {
+  it("real tree: the selector's `budgetFiles` equals `git ls-files '*.budget.test.*'` minus snapshots, so `assigned.mjs … budget` runs them all", () => {
+    const listed = scanBudgetFiles(repoRoot);
+    const tracked = execFileSync("git", ["ls-files", "-z", "--", "*.budget.test.*"], { cwd: repoRoot, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
+      .split("\0")
+      .filter(Boolean)
+      // minus snapshots and the `<file>.AGENTS.md` sidecars that share the budget file's name prefix
+      .filter((f) => !f.includes("__snapshots__") && !f.endsWith(".snap") && !f.endsWith(".md"));
+    expect(listed.length).toBeGreaterThan(0);
+    expect([...listed].sort()).toEqual([...tracked].sort());
+    expect(listed.every((f) => isBudgetFile(f))).toBe(true);
+    // a snapshot of a budget file is not a budget file (E12 stays)
+    expect(listed.some((f) => f.endsWith(".snap"))).toBe(false);
   });
 });

@@ -11,7 +11,7 @@ import { join } from "node:path";
 
 export const MiB = 1024 * 1024;
 
-export function git(cwd: string, ...args: string[]): void {
+function git(cwd: string, ...args: string[]): void {
   execFileSync("git", args, { cwd, stdio: "ignore" });
 }
 

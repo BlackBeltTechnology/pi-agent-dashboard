@@ -14,7 +14,7 @@ import { KEY_1 } from "./credential-key-kit.js";
 export const DIR = path.join(os.homedir(), ".pi", "agent");
 export const FILE = path.join(DIR, "plugin-credentials.json");
 
-export const keyedCodec = (key: Buffer) => createEnvelopeCodec("plugin-credentials", () => ({ ok: true, key }));
+const keyedCodec = (key: Buffer) => createEnvelopeCodec("plugin-credentials", () => ({ ok: true, key }));
 
 /** The pre-change call shape, over a test codec, so the existing suite keeps its text. */
 export const createPluginCredentialStore = (pluginId: string, filePath: string = FILE) =>

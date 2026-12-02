@@ -9,7 +9,7 @@ import { createMemorySessionManager } from "../session/memory-session-manager.js
 
 export const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export function waitForOpen(ws: WebSocket): Promise<void> {
+function waitForOpen(ws: WebSocket): Promise<void> {
   return new Promise((resolve, reject) => {
     if (ws.readyState === WebSocket.OPEN) return resolve();
     ws.on("open", () => resolve());
@@ -18,7 +18,7 @@ export function waitForOpen(ws: WebSocket): Promise<void> {
   });
 }
 
-export async function waitForBind(gateway: { address(): number | string | null }): Promise<number> {
+async function waitForBind(gateway: { address(): number | string | null }): Promise<number> {
   for (let i = 0; i < 200; i++) {
     const port = gateway.address();
     if (typeof port === "number") return port;

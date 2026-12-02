@@ -7,7 +7,7 @@ import { join } from "node:path";
 import kbExtension from "../../extension.js";
 import { closeKbForCwd, createReindexState, reindexNow } from "../../reindex.js";
 
-export type Res = { content: { type: string; text: string }[]; details: Record<string, unknown> };
+type Res = { content: { type: string; text: string }[]; details: Record<string, unknown> };
 export type Tool = { execute: (id: string, p: Record<string, unknown>, s: AbortSignal | undefined, u: undefined, ctx: { cwd: string }) => Promise<Res> };
 export type Handler = (event: unknown, ctx?: unknown) => Promise<unknown>;
 export const FAKE = new URL("./fake-query-worker.mjs", import.meta.url);

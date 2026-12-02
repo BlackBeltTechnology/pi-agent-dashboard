@@ -12,13 +12,13 @@ import { createEventLoopSpikeMetrics } from "../../metrics/eventloop-spike-metri
 import type { PreferencesStore } from "../../persistence/preferences-store.js";
 import type { SessionManager } from "../../session/memory-session-manager.js";
 
-export const prefs = () =>
+const prefs = () =>
   ({ getPinnedDirectories: () => [], getOpenSpecUpdateSignature: vi.fn(() => undefined), getWorkspaces: vi.fn(() => []), flush: vi.fn(), dispose: vi.fn() }) as unknown as PreferencesStore;
-export const sessions = () =>
+const sessions = () =>
   ({ register: vi.fn(), unregister: vi.fn(), update: vi.fn(), get: () => undefined, listActive: () => [], listAll: () => [] }) as unknown as SessionManager;
 
-export const POLL_TURNS = ["dirPollPre", "dirPollGate", "dirPollCli", "dirPollPost"];
-export const DEFAULT_FLOOR = 100;
+const POLL_TURNS = ["dirPollPre", "dirPollGate", "dirPollCli", "dirPollPost"];
+const DEFAULT_FLOOR = 100;
 
 /** Cold poll (builds the cache), reset the `statSync` recorder, then 3 no-op ticks. `fs` must be the mocked module. */
 export async function runStatusAllTicks(cwd: string, useWorker: boolean) {

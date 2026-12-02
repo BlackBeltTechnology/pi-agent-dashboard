@@ -2,16 +2,19 @@
  * Guard tests for `scripts/check-budget-assertions.mjs`.
  *
  * The guard lists budget assertions (upper bounds on a real-clock or memory
- * reading) still sitting in blocking test files. It is warn-only: nothing in
- * this change fails on a finding. These tests pin the classification rule
- * (design D4), the analysis and allow-list (D5) and the output/exit contract.
+ * reading) still sitting in blocking test files. It is blocking: the no-flag
+ * mode exits 1 on a finding or an internal error, and runs in PR CI, ship-it
+ * step 4.4 and `npm test` (the whole-tree wrapper below). These tests pin the
+ * classification rule (design D4), the analysis and allow-list (D5) and the
+ * output/exit contract.
  *
  * Analyzer cases drive `analyzeBudgetAssertions` with fixture strings (it reads
  * no file system); CLI cases spawn the script over `mkdtemp` fixture trees with
  * `--root`, so nothing depends on the real tree's current content, except the
  * cases that cite the real tree on purpose (E27, E49, E50).
  *
- * See change: stabilize-blocking-test-lanes (test-plan E27, E35-E58, X3).
+ * See change: stabilize-blocking-test-lanes (test-plan E27, E35-E58, X3);
+ * migrate-budget-assertions (blocking flip: F-18..F-34, A-42).
  */
 
 import { spawnSync } from 'node:child_process';
@@ -22,6 +25,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   analyzeBudgetAssertions,
   LIVENESS_ALLOW,
+  listScopedFiles,
   MEASUREMENT_GATES,
   REPO_ROOT,
   runBudgetGuard,
@@ -65,6 +69,14 @@ function cli(args, env = cleanEnv()) {
   const r = spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', env, cwd: REPO_ROOT, timeout: 120_000 });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }
+
+const readRepo = (rel) => readFileSync(join(REPO_ROOT, rel), 'utf8');
+const GUARD_COMMAND = 'node scripts/check-budget-assertions.mjs';
+/** The whole line holding the command in a skill file (for mutation copies). */
+const GUARD_COMMAND_LINE = /^.*node scripts\/check-budget-assertions\.mjs.*\n/m;
+const SKILL_FILES = ['.pi/skills/ship-it/SKILL.md', '.pi/skills/ship-it/SKILL.agent.md'];
+/** True when `text` holds the guard command on a line that does not pass `--warn`. */
+const hasStrictGuardLine = (text) => text.split('\n').some((l) => l.includes(GUARD_COMMAND) && !l.includes('--warn'));
 
 /** Analyze one fixture file (no allow-list unless given). */
 function analyze(lines, { path = 'pkg/__tests__/x.test.ts', allow = [] } = {}) {
@@ -664,9 +676,12 @@ describe('output contract: --warn, --list, no flag', () => {
     expect(cli(['--root', clean, '--list']).status).toBe(0);
   });
 
-  it('E58: the guard is wired into no blocking command: absent from ship-it, npm scripts and the vitest config; no other test references it', () => {
-    for (const rel of ['.pi/skills/ship-it/SKILL.md', 'package.json', 'vitest.config.ts']) {
-      expect(readFileSync(join(REPO_ROOT, rel), 'utf8'), rel).not.toContain('check-budget-assertions');
+  it('E58: the guard is wired into ship-it (both skill files) and into no npm script or vitest config; no other test references it', () => {
+    for (const rel of SKILL_FILES) {
+      expect(hasStrictGuardLine(readRepo(rel)), `${rel} must carry the command (not followed by --warn)`).toBe(true);
+    }
+    for (const rel of ['package.json', 'vitest.config.ts']) {
+      expect(readRepo(rel), rel).not.toContain('check-budget-assertions');
     }
     // no other test asserts anything about the guard's findings on the tree
     const list = spawnSync('git', ['ls-files', '-z', '--', '*.test.ts', '*.test.tsx', '*.test.mts', '*.test.mjs', '*.test.js'], {
@@ -678,14 +693,62 @@ describe('output contract: --warn, --list, no flag', () => {
       .split('\0')
       .filter(Boolean)
       .filter((f) => f !== SELF)
-      // The ci.yml contract (E11) legitimately names the warn-only step's command; it runs nothing.
+      // The ci.yml contract (E11, F-26..F-33) legitimately names the guard step's command; it runs nothing.
       .filter((f) => f !== 'packages/shared/src/__tests__/ci-affected-selection-contract.test.ts')
       .filter((f) => /check-budget-assertions|analyzeBudgetAssertions|runBudgetGuard/.test(readFileSync(join(REPO_ROOT, f), 'utf8')));
     expect(referencing).toEqual([]);
   });
+
+  it('F-24: the E58 pin cannot pass in the old state: a copy lacking the command, or one whose command line carries --warn, fails it', () => {
+    const skill = readRepo('.pi/skills/ship-it/SKILL.md');
+    expect(hasStrictGuardLine(skill)).toBe(true);
+    expect(hasStrictGuardLine(skill.replace(GUARD_COMMAND_LINE, ''))).toBe(false);
+    expect(hasStrictGuardLine(skill.replace(GUARD_COMMAND, `${GUARD_COMMAND} --warn`))).toBe(false);
+  });
+
+  it('F-23: SKILL.md and SKILL.agent.md carry the command; package.json and vitest.config.ts do not name the guard', () => {
+    for (const rel of SKILL_FILES) expect(hasStrictGuardLine(readRepo(rel)), rel).toBe(true);
+    for (const rel of ['package.json', 'vitest.config.ts']) expect(readRepo(rel), rel).not.toContain('check-budget-assertions');
+  });
+
+  it('F-25: no ci.yml / SKILL line that runs the guard carries --warn; --warn is used only by the X3 cases and the output-contract cases here', () => {
+    for (const rel of ['.github/workflows/ci.yml', ...SKILL_FILES]) {
+      const lines = readRepo(rel).split('\n').filter((l) => l.includes('check-budget-assertions.mjs'));
+      expect(lines.length, `${rel} names the guard command`).toBeGreaterThan(0);
+      for (const l of lines) expect(l, rel).not.toContain('--warn');
+    }
+  });
+
+  it('F-28: the command sits in the step-4.4 enforcer block, before step 4.4b / 4.5', () => {
+    const skill = readRepo('.pi/skills/ship-it/SKILL.md');
+    const h44 = skill.indexOf('### 4.4.');
+    const next = skill.indexOf('\n### ', h44 + 1);
+    expect(h44).toBeGreaterThanOrEqual(0);
+    const block = skill.slice(h44, next);
+    const fence = /```bash\n([\s\S]*?)```/.exec(block);
+    expect(fence, '### 4.4. holds a fenced bash block').not.toBeNull();
+    expect(hasStrictGuardLine(fence[1])).toBe(true);
+    expect(skill.indexOf(GUARD_COMMAND)).toBeLessThan(skill.indexOf('### 4.4b.'));
+    expect(skill.indexOf(GUARD_COMMAND)).toBeLessThan(skill.indexOf('### 4.5.'));
+
+    const agent = readRepo('.pi/skills/ship-it/SKILL.agent.md');
+    const a44 = agent.indexOf('## Step 4.4 ');
+    const a44b = agent.indexOf('## Step 4.4b');
+    expect(a44).toBeGreaterThanOrEqual(0);
+    const cmdAt = agent.indexOf(GUARD_COMMAND);
+    expect(cmdAt).toBeGreaterThan(a44);
+    expect(cmdAt).toBeLessThan(a44b);
+  });
+
+  it('F-18: no tracked budget baseline / ignore / tolerance file exists and the guard reads none', () => {
+    const tracked = spawnSync('git', ['ls-files', '-z'], { cwd: REPO_ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    const banned = tracked.stdout.split('\0').filter((f) => /budget.*(baseline|ignore|tolerat)/i.test(f));
+    expect(banned).toEqual([]);
+    expect(readFileSync(SCRIPT, 'utf8')).not.toMatch(/baseline|tolerat|budget-?ignore/i);
+  });
 });
 
-describe('fault injection (X3): the guard cannot fail a job', () => {
+describe('fault injection (X3): `--warn` cannot fail a job', () => {
   it('X3(a): an unreadable test file becomes a warning; other findings are still printed; exit 0', () => {
     if (typeof process.getuid === 'function' && process.getuid() === 0) return; // root reads chmod 000 files
     const root = makeFixtureTree({
@@ -1943,73 +2006,6 @@ describe('strict-mode output: ::error annotations, step summary, guard errors (D
   });
 });
 
-/** Prefixes whose rows have landed: each must list 0 FINDING lines (appended by each package group, deleted at the flip). */
-export const LANDED_PREFIXES = [
-  'packages/server/src/__tests__/',
-  'packages/server/',
-  'packages/kb-plugin/',
-  'packages/kb/',
-  'packages/shared/',
-  'packages/extension/',
-  'packages/client/',
-  'packages/kb-extension/',
-  'packages/agent-teams-plugin/',
-  'packages/apple-tools/',
-  'packages/automation-plugin/',
-  'packages/blackhole-plugin/',
-  'packages/blender/',
-  'packages/bus-client/',
-  'packages/chat-gateway/',
-  'packages/client-utils/',
-  'packages/craft-web-plugin/',
-  'packages/dashboard-plugin-runtime/',
-  'packages/deck3d/',
-  'packages/electron/',
-  'packages/flows-plugin/',
-  'packages/gmail-plugin/',
-  'packages/google-plugin/',
-  'packages/mcp-client-plugin/',
-  'packages/mcp-server-plugin/',
-  'packages/memory-eval/',
-  'packages/mockup-loop/',
-  'packages/nano-banana/',
-  'packages/obs-studio-plugin/',
-  'packages/path-containment-guard/',
-  'packages/roles-plugin/',
-  'packages/skill-atlas-plugin/',
-  'packages/subagents-plugin/',
-  'packages/system-one/',
-  'packages/untrusted-content-guard/',
-  'scripts/',
-  '.pi/skills/',
-];
-
-describe('per-package exit check (D12, A-1, A-43)', () => {
-  /** Throws unless `--list <prefix>` scans at least one file and prints 0 FINDING lines. */
-  function assertPrefixLanded(prefix, root) {
-    const r = cli(['--list', ...(root ? ['--root', root] : []), prefix]);
-    if (r.status !== 0) throw new Error(`${prefix}: --list exited ${r.status}\n${r.stderr}`);
-    const scanned = /(\d+) test file\(s\) scanned/.exec(r.stdout);
-    if (!scanned || Number(scanned[1]) === 0) throw new Error(`${prefix}: scanned 0 files (a prefix that matches nothing proves nothing)`);
-    const found = r.stdout.split('\n').filter((l) => l.startsWith('FINDING'));
-    if (found.length > 0) throw new Error(`${prefix}: ${found.length} unreported budget finding(s):\n${found.join('\n')}`);
-  }
-
-  for (const prefix of LANDED_PREFIXES) {
-    it(`${prefix} lists 0 FINDING lines`, () => {
-      assertPrefixLanded(prefix);
-    });
-  }
-
-  it('A-43: the helper fails naming the prefix and the FINDING line on a dirty fixture, passes a clean one, rejects an empty prefix', () => {
-    const dirty = makeFixtureTree({ 'pkg/__tests__/a.test.ts': `${ONE_BOUND.join('\n')}\n` });
-    const clean = makeFixtureTree({ 'pkg/__tests__/a.test.ts': 'it("x", () => {});\n' });
-    expect(() => assertPrefixLanded('pkg/', dirty)).toThrow(/pkg\/: 1 unreported budget finding.*FINDING +pkg\/__tests__\/a\.test\.ts:4/s);
-    expect(() => assertPrefixLanded('pkg/', clean)).not.toThrow();
-    expect(() => assertPrefixLanded('nowhere/', clean)).toThrow(/nowhere\/: scanned 0 files/);
-  });
-});
-
 describe('real tree', () => {
   it('E27: real-binary.test.ts has no budget bound left on the PR legs (0 hits)', () => {
     const r = cli(['--list', 'packages/blender/src/__tests__/real-binary.test.ts']);
@@ -2018,12 +2014,83 @@ describe('real tree', () => {
     expect(r.stdout).toMatch(/\b0 finding\(s\)/);
   });
 
-  it('runs on the real tree in reasonable time and never crashes (--warn exits 0)', () => {
+  // The whole tree, no flag, no prefix, no --root: blocking mode exits 0 only on 0 findings, so this one
+  // case subsumes every per-package exit check the flip deleted (F-19, F-20, A-42).
+  const REAL_TREE_ARGV = [];
+
+  it('runs on the real tree in reasonable time and never crashes (strict mode exits 0)', () => {
     // bounded by the case timeout (a runner limit), not by a measured budget
-    const r = cli(['--warn']);
-    expect(r.status).toBe(0);
+    const env = cleanEnv();
+    delete env.CI;
+    const r = cli(REAL_TREE_ARGV, env);
+    expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
+    const m = /(\d+) test file\(s\) scanned · 0 finding\(s\)/.exec(r.stdout);
+    expect(m, r.stdout).not.toBeNull();
+    expect(Number(m[1])).toBeGreaterThan(0);
     expect(r.stdout).not.toContain('budget guard error');
+    expect(r.stdout).not.toContain('::error');
+    // F-20: the call cannot pass vacuously: no --warn / --list / --root / prefix, and it scanned every enumerated file
+    expect(REAL_TREE_ARGV).toEqual([]);
+    expect(Number(m[1])).toBe(listScopedFiles(REPO_ROOT).length);
   }, 90_000);
+
+  it('F-21: the scripts project lists this file, so `npm test` runs the wrapper', () => {
+    const r = spawnSync(process.execPath, [join(REPO_ROOT, 'node_modules', 'vitest', 'vitest.mjs'), 'list', '--project', 'scripts', '--filesOnly'], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+      timeout: 120_000,
+    });
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toContain(SELF);
+  }, 150_000);
+
+  it('A-42: the per-package prefix table and its it.each are gone; the whole-tree wrapper above subsumes them', () => {
+    const text = readFileSync(join(REPO_ROOT, SELF), 'utf8');
+    // the identifier is spelled in pieces so this assertion does not match its own source
+    expect(text).not.toContain(['LANDED', 'PREFIXES'].join('_'));
+    expect(text).not.toMatch(/it\.each\(\s*[A-Z_]*PREFIXES/);
+    expect(text).toContain('const REAL_TREE_ARGV = []');
+  });
+
+  it('F-22: the X3 describe is titled "`--warn` cannot fail a job" and every guard call inside it passes --warn and expects exit 0', () => {
+    const text = readFileSync(join(REPO_ROOT, SELF), 'utf8');
+    const start = text.search(/^describe\('fault injection \(X3\)/m);
+    expect(start).toBeGreaterThanOrEqual(0);
+    const end = text.indexOf('\n// ----', start);
+    const block = text.slice(start, end);
+    expect(block.split('\n', 1)[0]).toBe("describe('fault injection (X3): `--warn` cannot fail a job', () => {");
+    const calls = block.match(/\b(?:cli|runCli)\(\{?[^)]*\)/g) ?? [];
+    expect(calls.length).toBeGreaterThan(0);
+    for (const call of calls) expect(call, call).toContain('--warn');
+    expect(block).toContain('expect(r.status).toBe(0)');
+    expect(block).toContain('expect(code).toBe(0)');
+  });
+
+  it.runIf(existsSync(join(REPO_ROOT, 'openspec', 'changes', 'migrate-budget-assertions')))(
+    'F-32: `openspec validate migrate-budget-assertions --strict` exits 0 (while the change is unarchived)',
+    () => {
+      const r = spawnSync(join(REPO_ROOT, 'node_modules', '.bin', 'openspec'), ['validate', 'migrate-budget-assertions', '--strict'], {
+        cwd: REPO_ROOT,
+        encoding: 'utf8',
+        timeout: 60_000,
+      });
+      expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
+      const main = readFileSync(join(REPO_ROOT, 'openspec', 'specs', 'parallel-test-execution', 'spec.md'), 'utf8');
+      expect(main).toContain(`### Requirement: The budget guard runs warn${'-only'} in PR CI`);
+    },
+    90_000,
+  );
+
+  it('F-34: docs/ci.md names vitest.budget-exclude.ts, no longer says "Six vitest configs spread it"; both ci docs name the guard as blocking', () => {
+    const ci = readRepo('docs/ci.md');
+    expect(ci).toContain('vitest.budget-exclude.ts');
+    expect(ci).not.toContain('Six vitest configs spread it');
+    for (const rel of ['docs/ci.md', 'docs/ci.agent.md']) {
+      const lines = readRepo(rel).split('\n').filter((l) => l.includes('check-budget-assertions.mjs'));
+      expect(lines.length, `${rel} names the guard`).toBeGreaterThan(0);
+      for (const l of lines) expect(l, rel).not.toContain('--warn');
+    }
+  });
 });
 
 // Group-3/4/13 checks that need the guard. Consolidated here so E58 holds: no other test names the guard.

@@ -17,7 +17,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { afterAll, beforeAll } from "vitest";
 import { mountMcpClientRoutes } from "../../routes.js";
 
-export const WORKTREES = 25;
+const WORKTREES = 25;
 
 export interface BurstFixture {
   main: () => string;

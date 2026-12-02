@@ -44,7 +44,7 @@ export function toJsonl(entries: unknown[]): string {
   return `${entries.map((e) => JSON.stringify(e)).join("\n")}\n`;
 }
 
-export function git(cwd: string, ...args: string[]): void {
+function git(cwd: string, ...args: string[]): void {
   execFileSync("git", args, { cwd, stdio: "ignore" });
 }
 

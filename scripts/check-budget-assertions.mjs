@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Budget assertion guard (warn-only).
+ * Budget assertion guard (blocking).
  *
  * A budget assertion is an assertion whose failure means "too slow" or "too
  * much memory": it bounds from above a value derived from a real-clock reading
@@ -13,9 +13,11 @@
  * structural rules are enforced by the blocking budget lane check, not here).
  *
  * This guard LISTS the budget assertions still sitting in blocking test files.
- * It is warn-only: in this change it fails nothing. `migrate-budget-assertions`
- * owns the hand pass, switches the `ci.yml` step to the no-flag mode and adds
- * the guard to ship-it.
+ * It is blocking: the no-flag mode runs in PR CI (`ci.yml`, step "Budget
+ * assertion guard"), in ship-it step 4.4 and, through the whole-tree wrapper in
+ * `scripts/__tests__/budget-assertions.test.mjs`, in `npm test`. No exemption
+ * file exists: the tree holds 0 findings. `--warn` stays as a diagnostic
+ * mode that cannot fail a job. See change: migrate-budget-assertions (D12).
  *
  * Modes and exit codes
  *   --warn   one `::warning file=<path>,line=<n>::budget assertion in a
@@ -27,7 +29,7 @@
  *            ones (`MARKED … -- budget-exempt: <reason>`). Exit 0.
  *   (none)   exit 1 on any finding or internal error; `::error file=,line=::`
  *            annotations, `::error::budget guard error: <message>` and the same
- *            summary table (wired nowhere today).
+ *            summary table (the mode CI, ship-it and `npm test` run).
  *   --root <dir>   scan a fixture tree instead of the repo root. The liveness
  *                  allow-list holds repo-relative entries, so it applies only
  *                  to the repo root; a fixture tree starts with an empty list.

@@ -13,7 +13,7 @@ import { createLiveCapabilityHook, LiveCapabilityStore } from "../../live-server
 import { createLiveServerManager, type LiveServerManager } from "../../live-server/live-server-manager.js";
 import { registerLiveServerProxy } from "../../live-server/live-server-proxy.js";
 
-export function fakePrefs() {
+function fakePrefs() {
   let store: any[] = [];
   return { getLiveServers: () => store, setLiveServers: (t: any[]) => (store = t) } as any;
 }

@@ -4054,7 +4054,7 @@ Hardened members:
 - `packages/server/src/__tests__/auth-redirect-base.test.ts` P1 — 100k-build budget 100ms → 1000ms (measured ~10ms isolated, 101ms saturated).
 - client global `asyncUtilTimeout` 5s → 10s.
 - `testTimeout: 30000` added where the 5s default applied: `packages/shared`, `packages/bus-client`, `packages/extension`, root `scripts`.
-- `packages/client/src/lib/__tests__/linkify-tool-output.perf.test.ts` 250ms → 1000ms. `packages/mcp-server-plugin/src/server/__tests__/performance.test.ts` P1 p95 1ms → 10ms.
+- `packages/client/src/lib/__tests__/linkify-tool-output.budget.test.ts` 250ms → 1000ms. `packages/mcp-server-plugin/src/server/__tests__/performance.test.ts` P1 p95 1ms → 10ms.
 
 Worktree trap: `.worktrees/<name>` checkout WITHOUT root `node_modules` resolves deps from parent checkout. Misleading failures (pi-version-skew, published-imports). Fix: `pnpm install` inside worktree before `npm test`.
 
