@@ -315,5 +315,12 @@ export function makeCtx(stubs = {}) {
   return ctx;
 }
 
+/** A dashboard that is up: fixture + matching lock metadata. Returns `{port, fx}`. */
+export async function upDashboard(ctx, extra = {}) {
+  const fx = await ctx.fixture({ mode: "dashboard", ...extra });
+  ctx.writeMeta({ pid: fx.pid, httpPort: fx.port });
+  return { port: fx.port, fx };
+}
+
 /** The standard ready output: STATUS then BASE, nothing else. */
 export const readyOut = (status, port) => `STATUS=${status}\nBASE=http://localhost:${port}\n`;
