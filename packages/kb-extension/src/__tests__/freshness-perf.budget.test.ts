@@ -1,3 +1,11 @@
+/**
+ * Budget lane (`*.budget.test.*`: excluded from blocking runs by `BUDGET_TEST_EXCLUDE`, collected when the
+ * nightly `budget` job sets RUN_BUDGET_TESTS=1; no env gate of its own).
+ *
+ * Bounded freshness on a pathological tree: elapsed and event-loop-lag bounds (P2, X10). The functional
+ * "(index is still being built" outcome stays covered by the blocking cases in `kb-search-tool.test.ts`.
+ * See change: bound-kb-search-freshness (test-plan #P2); migrate-budget-assertions (B-kbx-02, B-kbx-03, M-kbx-01, M-kbx-02).
+ */
 // Bounded freshness on a pathological tree (change: bound-kb-search-freshness,
 // test-plan #P2; K1 max event-loop delay <= 250 ms, K3 scaled-down ~5k dirs).
 import fs, { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
