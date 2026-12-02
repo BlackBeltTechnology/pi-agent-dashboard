@@ -1,7 +1,13 @@
 /**
+ * Budget lane (`*.budget.test.*`: excluded from blocking runs by `BUDGET_TEST_EXCLUDE`, collected when the
+ * nightly `budget` job sets RUN_BUDGET_TESTS=1; no env gate of its own).
+ *
  * Icon-slot render overhead (change: rich-chat-links, test-plan #P4): 5 000 file tokens rendered through
  * `LinkifiedText` inside a `LinkResolutionProvider` (icon slot + state subscription per link) vs the same text on a
- * surface with no provider (the pre-change DOM). Pattern: lib/__tests__/linkify-tool-output.perf.test.ts.
+ * surface with no provider (the pre-change DOM). Pattern: lib/__tests__/linkify-tool-output.budget.test.ts.
+ * The 5 000-button outcome is also asserted without timing in the blocking `LinkifiedText.test.tsx`.
+ *
+ * Renamed from `LinkifiedText.perf.test.tsx`. See change: migrate-budget-assertions (B-client-02).
  */
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";

@@ -2,6 +2,11 @@ import { describe, it, expect } from "vitest";
 import { tokenize } from "../chat/linkify-tool-output.js";
 
 /**
+ * Budget lane (`*.budget.test.*`: excluded from blocking runs by `BUDGET_TEST_EXCLUDE`, collected when the
+ * nightly `budget` job sets RUN_BUDGET_TESTS=1; no env gate of its own). Node-listed in
+ * `vitest.node-tests.ts`, like the perf file it replaces. Renamed from `linkify-tool-output.perf.test.ts`.
+ * See change: migrate-budget-assertions (B-client-05).
+ *
  * Perf smoke test. Design budget is < 50 ms locally for ~2 MB of grep-style
  * output; the assertion carries a hard ceiling with contention headroom.
  * Measured ~69 ms isolated; a saturated 8-fork full-suite run inflated it past
