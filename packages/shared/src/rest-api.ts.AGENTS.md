@@ -17,3 +17,5 @@ Known-servers types carry `routes`, `scheme?`, `fingerprint?`; `RemoveKnownServe
 `PairPollApproved.expiresAt?` (epoch ms; present only for a `holder:"browser"` pairing). See change: harden-auth-credentials.
 
 See change: add-spawn-model-choice. `SpawnSessionRequest` gains `model?`, `thinkingLevel?`, `initialPrompt?` (also MCP `spawn_session` input); `RestSpawnSessionRequest = SpawnSessionRequest & {attachProposal?}` (REST only).
+
+`ProviderKeyCheck.state` gains `not_checked` (key check skipped for a non-Vertex `baseUrl`). See change: add-provider-advanced-settings.

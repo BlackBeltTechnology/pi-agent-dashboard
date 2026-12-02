@@ -124,6 +124,31 @@ Cross-refs:
 - packages/server/src/cli.ts — `runForeground`
 - packages/shared/src/tool-registry/ — `ToolRegistry.resolve("pi")`
 
+## Install fails with EALLOWREMOTE on npm 12?
+
+Cause: npm 12 defaults `allow-remote=none` + `allow-git=none`. Older releases declared `xlsx@https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz` as a remote tarball dep. `npm install -g` aborts with `EALLOWREMOTE`.
+
+Fix: upgrade to a release that vendors xlsx (`packages/server/vendor/xlsx/`).
+
+```bash
+npm install -g @blackbelt-technology/pi-agent-dashboard@latest
+```
+
+Workaround on older releases (fetches the CDN tarball):
+
+```bash
+npm install -g --allow-remote=all @blackbelt-technology/pi-agent-dashboard
+# or
+npm_config_allow_remote=all npm install -g @blackbelt-technology/pi-agent-dashboard
+```
+
+- Vendored release: air-gapped / egress-restricted installs no longer need `cdn.sheetjs.com` allowlisted.
+- Older releases: CDN host must be reachable, or use the workaround on a machine that can reach it.
+
+Cross-refs:
+- docs/security/deployment-process-supply-chain.md — "Re-vendor xlsx"
+- packages/server/vendor/xlsx/PROVENANCE.json
+
 ## How do I install from source for development?
 
 Path C. Clone repo, install deps, register as pi package.
@@ -2089,11 +2114,11 @@ Cross-refs:
 
 ## Why does /ctx-stats work in some sessions but not others?
 
-Now works in every session kind. Extension commands dispatch in-process via `pi.sendUserMessage(text, {expandPromptTemplates: true, deliverAs})` (step 9), ungated (pi 1.6.0 lockstep floor). No session-kind probe, no keeper UDS route.
+Now works in every session kind. Extension commands dispatch in-process via `pi.sendUserMessage(text, {expandPromptTemplates: true, deliverAs})` (step 9), ungated (pi 1.7.0 lockstep floor). No session-kind probe, no keeper UDS route.
 
 Pi runs `_tryExecuteExtensionCommand` FIRST — before its compaction guard, before `streamingBehavior` — so headless, tmux, terminal and user-launched sessions all dispatch the same way. `deliverAs` is inert for an extension command.
 
-Below the floor: no per-feature gate. A session running a pi below `piCompatibility.minimum` (1.6.0) shows the generic `piBelowFloor` warning on the session card + chat header; dispatch itself is ungated.
+Below the floor: no per-feature gate. A session running a pi below `piCompatibility.minimum` (1.7.0) shows the generic `piBelowFloor` warning on the session card + chat header; dispatch itself is ungated.
 
 Retired by change `retire-slash-dispatch-via-expand-prompt-templates`: Path B (`pi.dispatchCommand`, never shipped upstream), Path C (headless RPC via keeper UDS), Path D (tmux / Windows Terminal error). Keeper sidecar UNCHANGED — still the durable owner of pi's stdin across dashboard restarts.
 
@@ -5094,3 +5119,23 @@ See change: prove-vault-bridge-tls.
 Other clients (MCP, curl) reusing `pi_tls_` token: hub refuses + marks on any non-proven channel. MCP and QR tokens stay plain.
 
 See change: prove-vault-bridge-tls.
+
+## Why is Advanced read-only for my provider?
+
+Dialog shows reason. Nothing writes until fixed.
+- `has_comments`: `~/.pi/agent/models.json` has `//` comment. Rewrite would drop it. Remove comment or edit file by hand.
+- `set_by_extension`: another pi extension sets provider models (e.g. `modifyModels`). Endpoint/Models/JSON locked.
+- `unreadable`: pi cannot parse file (incl. `/* */` comments). Fix syntax.
+- `legacy_shape` (no `providers` object) / `invalid_before` (file already fails pi): fix file first.
+- Vertex Region also read-only here. Use Save key without region.
+
+See change: add-provider-advanced-settings.
+
+## Vertex API key 404 on gemini model?
+
+Key sent to project-less host. Some models 404 there.
+- Provider settings → Vertex → API key → set Project + Region.
+- Writes `baseUrl` `https://<r>-aiplatform.googleapis.com/v1/projects/<p>/locations/<r>` (`global` → `https://aiplatform.googleapis.com/…/locations/global`).
+- Key check runs under that `baseUrl`. 404 → "model or region not available".
+
+See change: add-provider-advanced-settings.

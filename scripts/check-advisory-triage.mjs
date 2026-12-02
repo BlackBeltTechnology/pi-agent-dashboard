@@ -13,16 +13,17 @@
  *   - `reachable` rows name an owning change id (empty or `n/a` fails)
  * A triage id absent from the snapshot is STALE: one `warning:` line, still exit 0.
  * Rows under a heading containing "URL-tarball" (packages `pnpm audit` cannot see,
- * e.g. the xlsx CDN pin) are not diffed against the snapshot but still need a link.
+ * e.g. the formerly CDN-pinned xlsx) are not diffed against the snapshot but still need a link.
  *
- * `--xlsx` adds the CDN-pin check: the `xlsx` URL in packages/server/package.json
- * must have a pnpm-lock.yaml resolution entry for that exact URL carrying
- * `integrity: sha512-…` (88 base64 chars) whose version equals the URL's version.
+ * `--xlsx` adds the vendored-xlsx check: every file listed in
+ * packages/server/vendor/xlsx/PROVENANCE.json must hash to its recorded sha512, the
+ * required files must be listed, and the server must declare no `xlsx` dependency.
  *
  * Relative --snapshot/--triage paths resolve from the repo root.
- * Reads only the files it is given; never spawns pnpm/npm; no network. Exit 2 on
+ * Reads only the files it is given (`io.readBytes` for vendored binaries); never spawns pnpm/npm; no network. Exit 2 on
  * a script failure (unreadable / unparseable input).
  */
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -36,7 +37,6 @@ const CHANGE_DIR = "openspec/changes/archive/2026-10-23-harden-cors-and-csp-repo
 export const DEFAULT_SNAPSHOT = `${CHANGE_DIR}/advisory-audit-snapshot.json`;
 export const DEFAULT_TRIAGE = `${CHANGE_DIR}/advisory-triage.md`;
 const SERVER_PKG = "packages/server/package.json";
-const LOCKFILE = "pnpm-lock.yaml";
 
 /** `pnpm audit --json` text → Map<GHSA id, { packages: string[], severity: string }>. */
 export function parseSnapshot(text) {
@@ -158,46 +158,70 @@ export function checkTriage({ snapshotText, triageText }) {
 }
 
 const SHA512_RE = /^sha512-[A-Za-z0-9+/]{86}==$/;
-const urlVersion = (url) => /\/xlsx-([0-9][^/]*)\/xlsx-\1\.tgz$/.exec(url)?.[1];
+const VENDOR_DIR = "packages/server/vendor/xlsx";
+const VENDOR_REQUIRED = ["xlsx.mjs", "xlsx.d.mts", "LICENSE"];
+
+/** One error per vendored file that is missing or whose sha512 differs from `files[name]`. */
+function vendoredDigestErrors(files, readVendorFile) {
+  const errors = [];
+  for (const [name, digest] of Object.entries(files)) {
+    const bytes = readVendorFile(name);
+    if (bytes === undefined) {
+      errors.push(`xlsx: vendored file ${name} is missing`);
+    } else if (`sha512-${createHash("sha512").update(bytes).digest("base64")}` !== digest) {
+      errors.push(`xlsx: vendored file ${name} sha512 digest differs from PROVENANCE.json`);
+    }
+  }
+  return errors;
+}
+
+/** One error per dependency field of the server manifest that still declares `xlsx`. */
+function serverXlsxDepErrors(serverPackageJsonText) {
+  const pkg = JSON.parse(serverPackageJsonText);
+  return ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]
+    .filter((k) => pkg?.[k]?.xlsx !== undefined)
+    .map((k) => `xlsx: packages/server/package.json ${k}.xlsx must not exist — the vendored copy is the only source`);
+}
 
 /**
- * xlsx CDN-pin check. `packageJsonText` = packages/server/package.json,
- * `lockText` = pnpm-lock.yaml. Returns `{ errors: string[], url?, version? }`.
- * The lock "version" is the entry's explicit `version:` when present, else the
- * version segment of the lock's own resolution URL (pnpm records no `version:`
- * field for tarball deps); it must equal the package.json URL's version segment.
+ * Vendored-xlsx check (replaces the CDN-pin check: npm 12 refuses the URL tarball, so
+ * SheetJS 0.20.3 is vendored under packages/server/vendor/xlsx — change:
+ * fix-npm12-remote-tarball-install). `provenanceText` = PROVENANCE.json (or undefined
+ * when absent), `readVendorFile(name)` returns the file's bytes (or undefined),
+ * `serverPackageJsonText` = packages/server/package.json. Every file listed in
+ * PROVENANCE.json `files` must hash (sha512, SRI base64) to its recorded digest, the
+ * required files must be listed, and the server must not also declare `xlsx`.
+ * Returns `{ errors: string[], version? }`.
  */
-export function checkXlsxPin({ packageJsonText, lockText }) {
+export function checkVendoredXlsx({ provenanceText, readVendorFile, serverPackageJsonText }) {
   const errors = [];
-  const pkg = JSON.parse(packageJsonText);
-  const url = ["dependencies", "devDependencies", "optionalDependencies"]
-    .map((k) => pkg?.[k]?.xlsx)
-    .find((v) => typeof v === "string");
-  if (!url) return { errors: ["xlsx: no `xlsx` dependency in package.json"] };
-  const pinVersion = urlVersion(url);
-  if (!pinVersion) return { errors: [`xlsx: URL "${url}" is not of the form …/xlsx-<ver>/xlsx-<ver>.tgz`] };
-
-  const lines = lockText.split("\n");
-  const key = lines.findIndex((l) => /^ {2}['"]?xlsx@/.test(l) && l.includes(url) && l.trimEnd().endsWith(":"));
-  if (key === -1) return { errors: [`xlsx: pnpm-lock.yaml has no packages entry for exactly ${url}`], url };
-  const block = [];
-  for (let i = key + 1; i < lines.length && /^ {3,}\S/.test(lines[i]); i++) block.push(lines[i]);
-  const body = block.join("\n");
-
-  const integrity = /integrity:\s*([^,}\s]+)/.exec(body)?.[1];
-  if (!integrity) errors.push(`xlsx: lock entry for ${url} has no \`integrity\``);
-  else if (!SHA512_RE.test(integrity)) {
-    errors.push(`xlsx: lock integrity "${integrity}" is not sha512-<88 base64 chars incl. ==>`);
+  if (provenanceText === undefined) return { errors: [`xlsx: ${VENDOR_DIR}/PROVENANCE.json is missing`] };
+  let prov;
+  try {
+    prov = JSON.parse(provenanceText);
+  } catch {
+    return { errors: [`xlsx: ${VENDOR_DIR}/PROVENANCE.json is not valid JSON`] };
   }
-  const tarball = /tarball:\s*([^,}\s]+)/.exec(body)?.[1];
-  if (tarball && tarball !== url) errors.push(`xlsx: lock tarball ${tarball} differs from package.json URL ${url}`);
-
-  const explicit = /^\s*version:\s*['"]?([^'"\s]+)/m.exec(body)?.[1];
-  const lockVersion = explicit ?? urlVersion(tarball ?? url);
-  if (lockVersion !== pinVersion) {
-    errors.push(`xlsx: lock version "${lockVersion}" != package.json URL version "${pinVersion}"`);
+  if (typeof prov?.version !== "string" || !prov.version) errors.push("xlsx: PROVENANCE.json has no `version`");
+  if (!SHA512_RE.test(String(prov?.tarballIntegrity ?? ""))) {
+    errors.push("xlsx: PROVENANCE.json `tarballIntegrity` is not sha512-<88 base64 chars incl. ==>");
   }
-  return { errors, url, version: pinVersion };
+  const files = prov?.files && typeof prov.files === "object" ? prov.files : {};
+  for (const name of VENDOR_REQUIRED) {
+    if (!(name in files)) errors.push(`xlsx: PROVENANCE.json \`files\` does not list ${name}`);
+  }
+  errors.push(...vendoredDigestErrors(files, readVendorFile));
+  errors.push(...serverXlsxDepErrors(serverPackageJsonText));
+  return { errors, version: prov?.version };
+}
+
+/** `read(path)`, or undefined when it throws (absent file). */
+function tryRead(read, p) {
+  try {
+    return read(p);
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -206,6 +230,7 @@ export function checkXlsxPin({ packageJsonText, lockText }) {
  */
 export function runCli(argv, io = {}) {
   const readFile = io.readFile ?? ((p) => readFileSync(p, "utf-8"));
+  const readBytes = io.readBytes ?? ((p) => tryRead(readFileSync, p));
   const out = io.stdout ?? ((s) => process.stdout.write(`${s}\n`));
   const errOut = io.stderr ?? ((s) => process.stderr.write(`${s}\n`));
   const root = io.root ?? "";
@@ -231,9 +256,10 @@ export function runCli(argv, io = {}) {
     for (const e of errors) errOut(`error: ${e.message}`);
     let failed = errors.length > 0;
     if (xlsx) {
-      const pin = checkXlsxPin({
-        packageJsonText: readFile(abs(SERVER_PKG)),
-        lockText: readFile(abs(LOCKFILE)),
+      const pin = checkVendoredXlsx({
+        provenanceText: tryRead(readFile, abs(`${VENDOR_DIR}/PROVENANCE.json`)),
+        readVendorFile: (name) => readBytes(abs(`${VENDOR_DIR}/${name}`)),
+        serverPackageJsonText: readFile(abs(SERVER_PKG)),
       });
       for (const e of pin.errors) errOut(`error: ${e}`);
       failed ||= pin.errors.length > 0;

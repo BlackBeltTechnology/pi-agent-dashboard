@@ -14,6 +14,7 @@ import {
   PI_SETTINGS_SCHEMA,
   type PiSettingCategory,
   type PiSettingDef,
+  migrateLegacyNotices,
   splitPiSettingKey,
 } from "@blackbelt-technology/pi-dashboard-shared/pi-settings-schema.js";
 import type { PiSettingsPatch } from "../../lib/api/pi-settings-api.js";
@@ -60,8 +61,10 @@ function isStoredDisabled(def: PiSettingDef, v: unknown): boolean {
 
 export function toForm(settings: Record<string, unknown>): FormState {
   const f: FormState = {};
+  // Show the values pi derives from a legacy `showCacheMissNotices` (design D2).
+  const effective = migrateLegacyNotices(settings);
   for (const def of FORM_DEFS) {
-    const v = getSettingValue(settings, def.key);
+    const v = getSettingValue(effective, def.key);
     f[def.key] = isStoredDisabled(def, v) ? "0" : toFormString(v);
   }
   return f;

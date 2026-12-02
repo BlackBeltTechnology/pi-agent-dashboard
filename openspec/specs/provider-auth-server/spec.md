@@ -239,7 +239,7 @@ The endpoint SHALL answer `200` with a JSON array whenever `auth.json`'s bytes a
 - **THEN** the `anthropic-api` row SHALL report `configured: false`
 
 ### Requirement: Credentials updated triggers per-session model refresh
-When the server persists a credential change (`PUT /api/provider-auth/api-key`, `DELETE /api/provider-auth/:provider`, OAuth callback success, device-code completion, `PUT /api/providers`, `PATCH /api/providers/:name`, `DELETE /api/providers/:name`), it SHALL broadcast `credentials_updated` to every connected bridge so they reload `auth.json` + `~/.pi/agent/providers.json` and refresh their `ModelRegistry`. Each bridge SHALL then push a fresh per-session `models_list` (and `providers_list`) which the server forwards to browsers via the existing per-session broadcast.
+When the server persists a credential change (`PUT /api/provider-auth/api-key`, `DELETE /api/provider-auth/:provider`, OAuth callback success, device-code completion, `PUT /api/providers`, `PATCH /api/providers/:name`, `DELETE /api/providers/:name`, `PUT /api/provider-overrides/:provider`), it SHALL broadcast `credentials_updated` to every connected bridge so they reload `auth.json` + `~/.pi/agent/providers.json` and refresh their `ModelRegistry` (which reloads `models.json`). A `PUT /api/provider-overrides/:provider` write SHALL broadcast `credentials_updated` without `refreshProviders`, after refreshing the server model registry. Each bridge SHALL then push a fresh per-session `models_list` (and `providers_list`) which the server forwards to browsers via the existing per-session broadcast.
 
 The server SHALL NOT broadcast `models_refreshed` from any path. The previous design used a global broadcast that wiped every browser's `modelsMap` and re-requested only for the currently-selected session, which left previously-visited sessions in `subscribedRef` with empty dropdowns. The per-session `models_list` channel is self-healing without a wipe (see capability `model-refresh`).
 
@@ -277,6 +277,11 @@ The catalogue cache is a read consumer for `GET /api/provider-auth/status`. Its 
 #### Scenario: Stale browser query before refresh completes
 - **WHEN** a client polls `GET /api/provider-auth/status` immediately after a write, before the bridge round-trip completes
 - **THEN** the response SHALL reflect the previous catalogue (or the runtime fallback when no bridge catalogue is held) plus the just-written `auth.json` change (the server-side `auth.json` masked-key extraction is local and immediate; only the env/ambient fields lag the bridge round-trip)
+
+#### Scenario: Refresh after a provider-override write
+- **WHEN** a client saves a block via `PUT /api/provider-overrides/google-vertex`
+- **THEN** the server SHALL refresh its model registry and broadcast `credentials_updated` with no `refreshProviders`
+- **AND** each bridge SHALL run `ModelRegistry.refresh()`, re-reading `models.json`, and push a fresh per-session `models_list`
 
 ### Requirement: API key CRUD
 The server SHALL expose `PUT /api/provider-auth/api-key` accepting `{ provider, key?, env? }` to save an API key credential, and `DELETE /api/provider-auth/:provider` to remove any credential (OAuth or API key). Both SHALL write to `auth.json` atomically with file locking.
@@ -777,7 +782,7 @@ A flow SHALL live at least 10 minutes from start; when the flow publishes a devi
 
 ### Requirement: OAuth implementation is resolved from the pi runtime dependency
 
-The server SHALL obtain the OAuth provider definitions from `@earendil-works/pi-coding-agent`'s public model-runtime surface, never by importing `@earendil-works/pi-ai` directly or reaching into either package's internal file layout. Test code that asserts parity between a dashboard constant or predicate and pi's internal behaviour (a drift test) MAY read pi's internal files; server runtime code SHALL NOT. `packages/server` SHALL declare `@earendil-works/pi-coding-agent` at `^<piCompatibility.minimum>` (`^1.6.0`; see pi-core-version-check), and every other place the repository pins that version (`piCompatibility.minimum`, `piCompatibility.recommended`, the workspace override, the docker image, and the release-dependency gate's own minimum) SHALL agree. On first use the server SHALL verify the runtime exposes provider definitions and that at least one carries an OAuth login; on failure it SHALL log the resolved package version, keep serving every other route, and report the failure in `GET /api/health` so the UI can explain why sign-in is unavailable.
+The server SHALL obtain the OAuth provider definitions from `@earendil-works/pi-coding-agent`'s public model-runtime surface, never by importing `@earendil-works/pi-ai` directly or reaching into either package's internal file layout. Test code that asserts parity between a dashboard constant or predicate and pi's internal behaviour (a drift test) MAY read pi's internal files; server runtime code SHALL NOT. `packages/server` SHALL declare `@earendil-works/pi-coding-agent` at `^<piCompatibility.minimum>` (`^1.7.0`; see pi-core-version-check), and every other place the repository pins that version (`piCompatibility.minimum`, `piCompatibility.recommended`, the workspace override, the docker image, and the release-dependency gate's own minimum) SHALL agree. On first use the server SHALL verify the runtime exposes provider definitions and that at least one carries an OAuth login; on failure it SHALL log the resolved package version, keep serving every other route, and report the failure in `GET /api/health` so the UI can explain why sign-in is unavailable.
 
 #### Scenario: Correct copy resolved
 - **WHEN** the workspace also contains an older hoisted `@earendil-works/pi-ai` without OAuth provider definitions
@@ -789,7 +794,7 @@ The server SHALL obtain the OAuth provider definitions from `@earendil-works/pi-
 
 #### Scenario: Version pins agree
 - **WHEN** the release-dependency gate runs
-- **THEN** all governed pins SHALL resolve `@earendil-works/pi-coding-agent` to the same version, equal to `piCompatibility.minimum` (`1.6.0`) and not below the gate's own minimum, and the gate SHALL pass
+- **THEN** all governed pins SHALL resolve `@earendil-works/pi-coding-agent` to the same version, equal to `piCompatibility.minimum` (`1.7.0`) and not below the gate's own minimum, and the gate SHALL pass
 
 #### Scenario: Drift test may read pi internals
 - **WHEN** a dashboard test asserts that the server's `RADIUS_MCP_URL` constant equals pi's internal value
@@ -954,6 +959,46 @@ The server SHALL expose the result at `GET /api/provider-auth/legacy-provider-id
 - **WHEN** `auth.json` contains unparseable bytes and `scanLegacyProviderIds()` runs
 - **THEN** the scan SHALL return without throwing, report nothing for `auth.json`, leave `auth.json` byte-identical, and create no file (the status route's existing quarantine behaviour is unchanged)
 
+### Requirement: Credential writes settle before server exit
+
+The server SHALL NOT complete an exit while a credential write through its `ModelRuntime` is in flight, for any exit it controls. A credential write is any modification the runtime has started and not yet written or failed, for example a rotated OAuth single-use refresh token. The exits it controls are: the idle auto-stop, `POST /api/shutdown`, `POST /api/restart` (both the Electron-respawn branch and the spawned-orchestrator branch), and SIGTERM / SIGINT.
+
+Before waiting, the server SHALL close an auth gate. Once the gate is closed, no new runtime auth work SHALL start: a `getAuth` or `streamSimple` call made through the server SHALL reject with `ServerStoppingError` (code `SERVER_STOPPING`) without reaching the runtime, except that a caller joining a resolution already in flight MAY receive its result (no new runtime work starts). The wait SHALL cover the dashboard's own `getAuth` calls already in flight and every modification the runtime reports pending, and SHALL repeat until a full pass finds neither, so a write that begins after a snapshot is still waited for.
+
+The wait SHALL be bounded by a budget (`CREDENTIAL_SETTLE_BUDGET_MS`, 2000 ms) that is smaller than every caller's kill budget (restart orchestrator SIGKILL 3 s, Electron shutdown poll 5 s, CLI 5 s). When the budget elapses the server SHALL exit anyway and write one log line carrying the count of unsettled operations and no credential, provider id or token.
+
+Concurrent exit paths (for example a restart route and the SIGTERM the restart orchestrator sends) SHALL share one settle; neither SHALL shorten the other's wait or exit before it completes. A server that has not created its `ModelRuntime` SHALL NOT create one to settle. Gate closure SHALL happen only at the point of no return of an exit path: a request that is refused or fails before it commits to exiting (for example a restart refused for an ephemeral server) SHALL leave the gate open. No wire protocol or HTTP response shape changes.
+
+#### Scenario: A refresh in flight at SIGTERM is written before exit
+- **WHEN** an OAuth refresh holds a pending runtime modification and the server receives SIGTERM
+- **THEN** the process does not exit until that modification has been written or has failed
+- **AND** the exit intent is still recorded as `signal` and the metadata flush still runs
+
+#### Scenario: Auth work started after the gate closes is refused
+- **WHEN** the gate is closed and `InternalAuthStorage.getApiKeyAndHeaders` or `getStreamSimpleFn` is called
+- **THEN** it rejects with `ServerStoppingError` and the runtime is not called
+
+#### Scenario: A write that begins during the wait is still waited for
+- **WHEN** an in-flight `getAuth` starts a runtime modification after the first settle pass began
+- **THEN** the exit still waits for that modification
+
+#### Scenario: A stuck write cannot hold the exit past the budget
+- **WHEN** a runtime modification never resolves
+- **THEN** the process exits once `CREDENTIAL_SETTLE_BUDGET_MS` has elapsed
+- **AND** exactly one log line states the number of unsettled operations and carries no credential data
+
+#### Scenario: A refused or failed exit request leaves the gate open
+- **WHEN** `POST /api/restart` is refused for an ephemeral server, cannot resolve the CLI path or loader, or the orchestrator spawn throws
+- **THEN** the auth gate stays open and subsequent auth work runs normally
+
+#### Scenario: Restart and its SIGTERM share one settle
+- **WHEN** `POST /api/restart` is accepted and the orchestrator then sends SIGTERM during the wait
+- **THEN** one settle runs and the process exits once, after it completes
+
+#### Scenario: A restart keeps its exit code when SIGTERM arrives during the wait
+- **WHEN** `POST /api/restart` is accepted on an Electron-owned server and SIGTERM arrives before the exit timer fires
+- **THEN** the process exits with `ELECTRON_RESTART_EXIT_CODE`, not 0
+
 ### Requirement: Stored settings in the provider status
 `GET /api/provider-auth/status` SHALL treat every stored api-key credential as stored, whether it holds a key, an `env`, both or neither. Such a row SHALL be listed as configured with source `stored` and SHALL be removable. `maskedKey` SHALL be present only when a key is stored. The row SHALL carry `env` as a list of `{ name, value?, secret? }` masked as specified by the `provider-env-config` capability, `piReady` as specified there, and, for a catalogued provider, the detected `method`, the `missing` required names (only when `piReady` is false) and any `warnings`. A stored api-key credential whose provider has no catalogue row and is not a custom endpoint SHALL still be listed, so it can be removed.
 
@@ -1011,7 +1056,7 @@ The server SHALL expose `GET /api/provider-auth/key-file?path=<path>` behind the
 - **THEN** the response SHALL be `{ ok: false, error: "provider_auth.key_file_outside_roots" }` and the file SHALL NOT be read
 
 ### Requirement: Vertex key check after a save
-When `PUT /api/provider-auth/api-key` stores a key for `google-vertex`, the server SHALL answer without waiting, then send one token-count request for the model the catalogue names for the check to `https://aiplatform.googleapis.com` with the key, without following redirects and with a 10-second timeout. The status row SHALL carry `keyCheck: { state: "pending" | "ok" | "failed", status?, message? }`. Only a 401 or 403 answer, a timeout or a network error SHALL count as failed; any other answer (including 404 for a model the project cannot use) SHALL count as ok, because Google accepted the key. The write SHALL NOT be undone when the check fails. The result SHALL be kept in memory only (lost on restart), SHALL be dropped when the key changes or the credential is removed, and a result from an older save SHALL NOT overwrite a newer one. The key SHALL NOT appear in logs or in the result.
+When `PUT /api/provider-auth/api-key` stores a key for `google-vertex`, the server SHALL answer without waiting, then check the key with one token-count request for the model the catalogue names for the check, with the key, without following redirects and with a 10-second timeout. The check SHALL run only when the effective `google-vertex` `baseUrl` is empty or of Vertex form (`aiplatform.googleapis.com` or `<region>-aiplatform.googleapis.com`); it SHALL post under that `baseUrl`, or under `https://aiplatform.googleapis.com` when empty. For any other host the server SHALL send nothing (the key is never sent to a custom host) and the state SHALL be `not_checked`. The status row SHALL carry `keyCheck: { state: "pending" | "ok" | "failed" | "not_checked", status?, message? }`. A 401, 403 or 404 answer, a timeout or a network error SHALL count as failed (a 404 means the model or region is not available, reported with Google's message verbatim); any other answer SHALL count as ok. The write SHALL NOT be undone when the check fails. The result SHALL be kept in memory only (lost on restart), SHALL be dropped when the key changes or the credential is removed, and a result from an older save SHALL NOT overwrite a newer one. The key SHALL NOT appear in logs or in the result.
 
 #### Scenario: Unbound key
 - **WHEN** a client stores a Vertex key and Google answers 401 "API keys are not supported by this API"
@@ -1027,5 +1072,14 @@ When `PUT /api/provider-auth/api-key` stores a key for `google-vertex`, the serv
 - **THEN** the row SHALL carry a failed `keyCheck` with a timeout message and the key SHALL stay stored
 
 #### Scenario: Model the project cannot use still accepts the key
-- **WHEN** the check's token-count request answers 404 because the project cannot use that model
-- **THEN** the row SHALL carry `keyCheck: { state: "ok" }`
+- **WHEN** the check's token-count request answers 404 because the project or region cannot use that model
+- **THEN** the key SHALL stay stored
+- **AND** the row SHALL carry `keyCheck: { state: "failed", status: 404, message: <Google's message> }`
+
+#### Scenario: Regional endpoint is checked
+- **WHEN** the `google-vertex` `baseUrl` is `https://europe-west4-aiplatform.googleapis.com/v1/projects/p/locations/europe-west4`
+- **THEN** the check request SHALL be posted under that `baseUrl`
+
+#### Scenario: Custom host is not contacted
+- **WHEN** the `google-vertex` `baseUrl` is `https://llm-proxy.example/vertex/v1`
+- **THEN** no check request SHALL be sent and the row SHALL carry `keyCheck: { state: "not_checked" }`

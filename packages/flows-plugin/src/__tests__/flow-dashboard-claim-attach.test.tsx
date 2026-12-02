@@ -569,7 +569,8 @@ describe("other flow finished while the page was closed (F14)", () => {
     const sid = nextSid();
     localStorage.setItem(flowAttachKey(sid), JSON.stringify({ id: "c1", name: "A", source: "/p/A/flow.yaml", baselineStartedAt: 1000 }));
     __resetFlowAttachStoreForTests();
-    publishSessionEvents(sid, [started("B", 2000), completed("B", 2100)]);
+    // Beyond the 5 s attach clock slack (fix-flow-reattach-per-run-state D2).
+    publishSessionEvents(sid, [started("B", 7000), completed("B", 7100)]);
     renderClaim(sid);
     expect(screen.getByTestId("flow-summary-scrollbox")).toBeTruthy();
     await waitFor(() => expect(localStorage.getItem(flowAttachKey(sid))).toBeNull());

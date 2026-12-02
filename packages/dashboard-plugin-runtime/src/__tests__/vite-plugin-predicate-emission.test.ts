@@ -18,10 +18,11 @@
  * write real source files at the resolved entry path so the validator
  * actually runs against them.
  */
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { clearDiscoveryCache } from "../server/loader.js";
 
 let tmpDir: string;
@@ -241,6 +242,7 @@ describe("viteDashboardPluginsPlugin reducer exports + tool-renderer claim field
     export const sessionEventReducer = { eventTypes: ["sub_*"], reduce: (s) => s };
     export const toolRowFinalizers = [{ toolName: "Agent" }];
     export function isPending() { return true; }
+    export function opensOnResult() { return true; }
     export function rowStat() { return undefined; }
     export function stopIt() { return false; }
     export function stopLbl() { return "Stop"; }
@@ -325,5 +327,16 @@ describe("viteDashboardPluginsPlugin reducer exports + tool-renderer claim field
       pluginSource,
     );
     await expect(invokePlugin()).rejects.toThrow(/resultPending "nope"/);
+  });
+
+  // See change: add-agent-control-renderer (test-plan E7).
+  it("E7 emits expandWhenComplete as a named import; a missing export fails the build naming it", async () => {
+    const claims = (name: string) => [{ slot: "tool-renderer", toolName: "AgentControl", component: "AgentCard", expandWhenComplete: name }];
+    writePluginWithSource("sub-plugin", { id: "sub", displayName: "Sub", priority: 100, claims: claims("opensOnResult") }, pluginSource);
+    const out = await invokePlugin();
+    expect(out).toMatch(/import \{[^}]*\bopensOnResult\b[^}]*\} from/);
+    expect(out).toMatch(/expandWhenComplete: opensOnResult/);
+    writePluginWithSource("sub-plugin", { id: "sub", displayName: "Sub", priority: 100, claims: claims("nope") }, pluginSource);
+    await expect(invokePlugin()).rejects.toThrow(/expandWhenComplete "nope"/);
   });
 });

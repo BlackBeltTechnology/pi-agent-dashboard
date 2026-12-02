@@ -6,19 +6,15 @@
  * never colour alone. Pure data, no React and no `@mdi` import (lazy-module use).
  * See change: add-agent-teams-ui (design D12; mockups/ui-plan.md "D12 status table").
  */
+import { PILL_STATES, type PillState, type StatusGlyphEntry } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type { MemberStatus, TaskStatus, TeamStatus } from "../shared/types.js";
 
-/** The `ui:status-pill` states (`ui-primitives.ts`); there is no `neutral`, `muted` is the quiet one. */
-export const PILL_STATES = ["running", "success", "error", "info", "warn", "muted"] as const;
-export type PillState = (typeof PILL_STATES)[number];
+export type { PillState };
+export { PILL_STATES };
 
-export interface StatusEntry {
-  /** Shape glyph, `aria-hidden`; pairwise distinct inside one set. */
-  glyph: string;
+export interface StatusEntry extends StatusGlyphEntry {
   /** i18n key (lazy-view table), the visible text and accessible name. */
   textKey: string;
-  /** `ui:status-pill` state. */
-  pill: PillState;
 }
 
 export interface MemberStatusEntry extends StatusEntry {

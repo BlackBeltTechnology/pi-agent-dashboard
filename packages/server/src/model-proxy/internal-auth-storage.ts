@@ -21,6 +21,7 @@
  * See changes: add-dashboard-model-proxy, collapse-model-proxy-onto-modelruntime (D1, D2, D5).
  */
 import { type AuthCredential, readAuthJson } from "../auth/provider-auth-storage.js";
+import { exitBarrier } from "../lifecycle/credential-exit-barrier.js";
 import type { ServerModelRuntime } from "./server-model-runtime.js";
 
 /**
@@ -153,7 +154,10 @@ export class InternalAuthStorage {
     const ceiling = AbortSignal.timeout(this.resolutionTimeoutMs);
     let result: Awaited<ReturnType<RuntimeAuth["getAuth"]>>;
     try {
-      result = await this.runtime.getAuth(model, { signal: ceiling });
+      // Gated + tracked: a refresh may spend a single-use token, so a server
+      // exit waits for it and refuses to start a new one.
+      // See change: settle-server-credential-writes-on-exit.
+      result = await exitBarrier.guard(() => this.runtime.getAuth(model, { signal: ceiling }));
     } catch (err) {
       throw unwrapRuntimeAuthError(err);
     }

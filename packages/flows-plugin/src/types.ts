@@ -164,6 +164,9 @@ export interface FlowState {
   decisions?: Record<string, FlowDecisionInfo>;
   /** Steps marked skipped that have no card (non-agent targets). */
   skippedSteps?: string[];
+  /** Set when a run snapshot dropped detail history to fit its byte budget.
+   *  No UI. See change: fix-flow-reattach-per-run-state (D4). */
+  historyTrimmed?: boolean;
 
   /** Next flow to run (workflow stage resolution) */
   nextStep?: string | null;

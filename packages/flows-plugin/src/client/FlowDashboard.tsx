@@ -186,7 +186,9 @@ function FlowDashboardPanel({
   flowState: FlowState;
   /** All flow states (one per distinct flow run this session) for tab navigation */
   flowStates?: Map<string, FlowState>;
-  onAbort: () => void;
+  /** Abort; receives the run displayed when clicked (the slot run, or the
+   *  selected tab's run). See change: fix-flow-reattach-per-run-state (D6). */
+  onAbort: (displayed: FlowState) => void;
   onDismiss: () => void;
   onSendPrompt?: (text: string, images?: import("@blackbelt-technology/pi-dashboard-shared/types.js").ImageContent[]) => void;
   /** Phase-2 decorator host — carries breadcrumb + agent-metric descriptors. */
@@ -530,7 +532,7 @@ function FlowDashboardPanel({
         {idle && <IdleControls idle={idle} />}
         {isRunning && (
           <button
-            onClick={(e) => { e.stopPropagation(); onAbort(); }}
+            onClick={(e) => { e.stopPropagation(); onAbort(shownState); }}
             className="text-[10px] px-1.5 py-0.5 rounded border border-red-500/30 text-red-400 hover:bg-red-500/10"
             title={t("abortFlow", undefined, "Abort flow")}
           >
@@ -813,6 +815,17 @@ export function FlowDashboardClaim({ session }: { session: DashboardSession }) {
   // fixed pi events. See change: update-flows-plugin (D2).
   const flowControl = (action: "flow.abort") =>
     send({ type: "plugin_action", pluginId: "flows", sessionId, action });
+  // Abort also closes the slot run when it runs, has a runId and is the run
+  // displayed (no other tab selected), so it never reopens after a restart.
+  // A failed dismiss leaves the run visible until a dismiss event arrives.
+  // See change: fix-flow-reattach-per-run-state (D6).
+  const abort = (displayed: FlowState) => {
+    const sends = [flowControl("flow.abort")];
+    if (flowState?.status === "running" && flowState.runId && displayed === flowState) sends.push(dismissRun(flowState.runId));
+    for (const p of sends) {
+      void Promise.resolve(p).catch((err: unknown) => console.error("[flows-plugin] plugin send failed:", err));
+    }
+  };
   // Dismiss names the run so the bridge persists it and replay keeps it gone.
   // See change: persist-flow-run-close (D3, D4).
   const dismissRun = (runId: string | undefined) =>
@@ -879,7 +892,7 @@ export function FlowDashboardClaim({ session }: { session: DashboardSession }) {
               }
             : undefined
         }
-        onAbort={() => flowControl("flow.abort")}
+        onAbort={abort}
         onDismiss={() => dismissRun(shown.runId)}
         onSendPrompt={(text: string, images?: ImageContent[]) =>
           send({ type: "send_prompt", sessionId, text, images })

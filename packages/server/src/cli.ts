@@ -63,6 +63,8 @@ import {
 import { terminalSafe } from "@blackbelt-technology/pi-dashboard-shared/terminal-safe.js";
 import { defaultLocalTokenDir, ensureLocalToken, readLocalTokenIfPresent } from "./auth/local-token.js";
 import { classifyDashboardPort, type PortClassification } from "./lifecycle/classify-dashboard-port.js";
+import { settleThenExit } from "./lifecycle/credential-exit-barrier.js";
+import { createExitSignalHandler } from "./lifecycle/exit-signal.js";
 import {
   isModuleNotFoundError,
   parseModuleNotFoundError,
@@ -395,15 +397,16 @@ async function runForeground(config: ServerConfig): Promise<void> {
   // SIGTERM→SIGKILL ladder: `/api/restart` already recorded `"restart"` before
   // the ladder runs, so the later `"signal"` is a no-op.
   // See change: fix-recovery-exit-intent (D4).
-  let signalHandled = false;
-  const onExitSignal = (signal: NodeJS.Signals): void => {
-    if (signalHandled) return;
-    signalHandled = true;
-    console.log(`[dashboard] ${signal} received — flushing and exiting`);
-    try { recordExitIntent("signal"); } catch { /* best-effort */ }
-    try { server.flush(); } catch { /* best-effort */ }
-    process.exit(0);
-  };
+  //
+  // Exit waits (bounded) for in-flight credential writes: a rotated OAuth
+  // single-use refresh token must not be cut off. The handler body lives in
+  // `lifecycle/exit-signal.ts`. See change: settle-server-credential-writes-on-exit.
+  const onExitSignal = createExitSignalHandler({
+    recordExitIntent: (intent) => recordExitIntent(intent),
+    flush: () => server.flush(),
+    settleThenExit,
+    log: (message) => console.log(message),
+  });
   process.on("SIGTERM", onExitSignal);
   process.on("SIGINT", onExitSignal);
 

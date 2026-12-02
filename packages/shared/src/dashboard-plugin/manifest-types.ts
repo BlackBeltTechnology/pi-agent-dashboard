@@ -227,6 +227,14 @@ export interface PluginClaim {
    */
   resultPending?: string;
   /**
+   * `tool-renderer` claims only: exported sync predicate name
+   * `(toolDetails, session) => boolean`. True = a COMPLETE row opens expanded
+   * (mount seed, and on each running→complete transition until the user toggles).
+   * A throw or non-boolean counts as false. MUST be synchronous.
+   * See change: add-agent-control-renderer (design D3).
+   */
+  expandWhenComplete?: string;
+  /**
    * `tool-renderer` claims only: exported sync fn name
    * `(toolDetails, session) => { state: "queued" | "stopped"; label?: string } | undefined`.
    * `queued` replaces the spinner/elapsed badge of a RUNNING row with a static

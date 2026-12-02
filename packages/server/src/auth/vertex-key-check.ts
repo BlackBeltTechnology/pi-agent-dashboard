@@ -1,7 +1,8 @@
 /**
  * Background check of a Google Vertex AI API key after a save: one countTokens
- * request (generates nothing) against the global endpoint, 10 s timeout, no
- * redirects. 401/403/timeout/network error → failed; anything else → ok (Google
+ * request (generates nothing) under the effective `baseUrl` (empty = the global
+ * endpoint; a non-Vertex host is never contacted → `not_checked`), 10 s timeout, no
+ * redirects. 401/403/404/timeout/network error → failed; anything else → ok (Google
  * accepted the key). Never blocks the save, never undoes it.
  *
  * Results live in memory only (lost on restart), keyed by auth.json key with a
@@ -24,6 +25,8 @@ const checks = new Map<string, Entry>();
 let seqCounter = 0;
 
 export interface KeyCheckDeps {
+  /** Effective provider `baseUrl` (models.json block). Empty/absent = the global host. */
+  baseUrl?: string;
   fetch?: typeof fetch;
   timeoutMs?: number;
   /** Outcome log (provider, state, status) — never the key. */
@@ -44,6 +47,16 @@ export function clearKeyCheck(provider: string): void {
 /** Test seam. */
 export function _resetKeyChecksForTests(): void {
   checks.clear();
+}
+
+/** True for `aiplatform.googleapis.com` and `<region>-aiplatform.googleapis.com` over https. */
+function isVertexBaseUrl(baseUrl: string): boolean {
+  try {
+    const u = new URL(baseUrl);
+    return u.protocol === "https:" && /^([a-z0-9]+(-[a-z0-9]+)*-)?aiplatform\.googleapis\.com$/.test(u.hostname.toLowerCase()) && !u.username && !u.password;
+  } catch {
+    return false;
+  }
 }
 
 function googleMessage(body: string): string | undefined {
@@ -71,7 +84,13 @@ export function startVertexKeyCheck(provider: string, key: string, model: string
     checks.set(provider, { seq, result });
     deps.log?.({ provider, state: result.state, ...(result.status !== undefined ? { status: result.status } : {}) });
   };
-  const url = `${VERTEX_HOST}/v1/publishers/google/models/${encodeURIComponent(model)}:countTokens?key=${encodeURIComponent(key)}`;
+  const baseUrl = deps.baseUrl?.trim() ? deps.baseUrl.trim().replace(/\/+$/, "") : "";
+  // The key goes only to a Vertex host: any other `baseUrl` is never contacted.
+  if (baseUrl && !isVertexBaseUrl(baseUrl)) {
+    settle({ state: "not_checked" });
+    return Promise.resolve();
+  }
+  const url = `${baseUrl || `${VERTEX_HOST}/v1`}/publishers/google/models/${encodeURIComponent(model)}:countTokens?key=${encodeURIComponent(key)}`;
   const controller = new AbortController();
   let timedOut = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -99,6 +118,11 @@ export function startVertexKeyCheck(provider: string, key: string, model: string
       if (res.status === 401 || res.status === 403) {
         const text = await res.text().catch(() => "");
         settle({ state: "failed", status: res.status, message: googleMessage(text) ?? `HTTP ${res.status}` });
+      } else if (res.status === 404) {
+        // The original 404 (project-less route) used to pass: surface Google's message.
+        const text = await res.text().catch(() => "");
+        const google = googleMessage(text);
+        settle({ state: "failed", status: 404, message: `Model or region not available${google ? `: ${google}` : ""}` });
       } else {
         await res.body?.cancel().catch(() => {});
         settle({ state: "ok" });

@@ -213,6 +213,19 @@ describe("registration parity (#E86)", () => {
     expect(claim.stopLabel).toBe(stopLabel);
   });
 
+  // See change: add-agent-control-renderer (test-plan E8).
+  it("E8 resolves a tool-renderer claim's expandWhenComplete from the entry module", async () => {
+    const Card = () => null;
+    const opensOnResult = () => true;
+    const ext = listingEntry({
+      id: "sub-rt",
+      claims: [{ slot: "tool-renderer", toolName: "AgentControl", component: "Card", expandWhenComplete: "opensOnResult" }],
+    });
+    const { d } = deps({ listing: [ext], modules: { [ext.entry]: { Card, opensOnResult } } });
+    await loadRuntimePlugins(d);
+    expect(registry.getClaims("tool-renderer")[0].expandWhenComplete).toBe(opensOnResult);
+  });
+
   it("a missing predicate export skips the whole plugin, leaving nothing half-registered", async () => {
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
     const ext = listingEntry({ id: "broken", claims: [{ slot: "session-card-badge", component: "Badge", shouldRender: "gone" }] });

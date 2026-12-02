@@ -8,9 +8,6 @@ import {
   RESERVED_PANE_TAB_PREFIXES,
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/editor-pane-tab.js";
 import { isValidEventTypePattern } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/event-type-owners.js";
-import { isValidHostApiRange } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/host-api.js";
-import { isValidVersionRange } from "./version-range-syntax.js";
-import { normalizeReplayEntryTypes } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/replay-entry-types.js";
 import {
   FILE_HANDLER_COPY_SUFFIX_RE,
   FILE_HANDLER_EXT_RE,
@@ -20,6 +17,7 @@ import {
   FILE_HANDLER_NOTICE_MAX,
   HANDLER_MAX_BYTES,
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/file-handler.js";
+import { isValidHostApiRange } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/host-api.js";
 import type {
   PluginClaim,
   PluginManifest,
@@ -33,6 +31,7 @@ import {
   markerPatternError,
   PROJECT_NAME_RE,
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/project-markers.js";
+import { normalizeReplayEntryTypes } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/replay-entry-types.js";
 import {
   type SettingsTab,
   SLOT_DEFINITIONS,
@@ -40,6 +39,7 @@ import {
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-types.js";
 import { isUnclaimableHandlerExt } from "@blackbelt-technology/pi-dashboard-shared/file-kind.js";
 import { RESERVED_EVENT_PREFIXES } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
+import { isValidVersionRange } from "./version-range-syntax.js";
 
 /** Valid `resource-page-section` `resourceType` values. See change: add-skill-atlas-screen. */
 const RESOURCE_PAGE_TYPES: ReadonlySet<string> = new Set(["skill", "agent", "extension", "prompt", "theme"]);
@@ -501,6 +501,7 @@ function validateClaim(claim: unknown, pluginId: string, index: number): PluginC
     "predicate",
     "shouldRender",
     "resultPending",
+    "expandWhenComplete",
     "rowStatus",
     "stop",
     "stopLabel",
@@ -519,7 +520,7 @@ function validateClaim(claim: unknown, pluginId: string, index: number): PluginC
     throw new ManifestValidationError(pluginId, `claims[${index}].expandWhileRunning must be a boolean if provided`);
   }
   if (slotId !== "tool-renderer") {
-    for (const field of ["expandWhileRunning", "resultPending", "rowStatus", "stop", "stopLabel"] as const) {
+    for (const field of ["expandWhileRunning", "resultPending", "expandWhenComplete", "rowStatus", "stop", "stopLabel"] as const) {
       if (c[field] !== undefined) {
         throw new ManifestValidationError(
           pluginId,
@@ -588,6 +589,7 @@ function validateClaim(claim: unknown, pluginId: string, index: number): PluginC
     ...(typeof c.shouldRender === "string" ? { shouldRender: c.shouldRender } : {}),
     ...(c.expandWhileRunning === true ? { expandWhileRunning: true } : {}),
     ...(typeof c.resultPending === "string" ? { resultPending: c.resultPending } : {}),
+    ...(typeof c.expandWhenComplete === "string" ? { expandWhenComplete: c.expandWhenComplete } : {}),
     ...(typeof c.rowStatus === "string" ? { rowStatus: c.rowStatus } : {}),
     ...(typeof c.stop === "string" ? { stop: c.stop } : {}),
     ...(typeof c.stopLabel === "string" ? { stopLabel: c.stopLabel } : {}),

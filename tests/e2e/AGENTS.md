@@ -62,13 +62,14 @@ One row per file.
 | `markup-repair.spec.ts` | → `markup-repair.spec.ts.AGENTS.md` |
 | `model-roles-promotion.spec.ts` | → `model-roles-promotion.spec.ts.AGENTS.md` |
 | `gmail-plugin.spec.ts` | → `gmail-plugin.spec.ts.AGENTS.md` |
-| `nav-intent-egress.spec.ts` | F4/F5: overlay without `ni` → restricted egress (CDN listed); verified intent → operator egress, survives reload; stripped `ni` → restricted again. See change: harden-client-sinks. |
+| `nav-intent-egress.spec.ts` | F4/F5… → see `nav-intent-egress.spec.ts.AGENTS.md` |
 | `notify-collapse.spec.ts` | → `notify-collapse.spec.ts.AGENTS.md` |
 | `owned-event-group-row.spec.ts` | → see `owned-event-group-row.spec.ts.AGENTS.md` |
 | `pi-settings-editor.spec.ts` | L3 pi settings #F13/#F14 |
 | `plugin-embedded-app.spec.ts` | → `plugin-embedded-app.spec.ts.AGENTS.md` |
 | `plugin-oauth-flow.spec.ts` | → `plugin-oauth-flow.spec.ts.AGENTS.md` |
 | `preview-denial-remedy.spec.ts` | → `preview-denial-remedy.spec.ts.AGENTS.md` |
+| `provider-advanced-settings.spec.ts` | L3 provider Advanced settings vs real server (F01 Vertex Project/Region → models.json… → see `provider-advanced-settings.spec.ts.AGENTS.md` |
 | `provider-env-config.spec.ts` | L3 provider settings vs real server (F5, F6). See change: add-provider-env-config. → see `provider-env-config.spec.ts.AGENTS.md` |
 | `provider-models-refresh.spec.ts` | → `provider-models-refresh.spec.ts.AGENTS.md` |
 | `push-webhook-settings.spec.ts` | → `push-webhook-settings.spec.ts.AGENTS.md` |
@@ -136,6 +137,7 @@ One row per file.
 | `fixtures.ts` | → `fixtures.ts.AGENTS.md` |
 | `flow-attach-before-run.spec.ts` | → `flow-attach-before-run.spec.ts.AGENTS.md` |
 | `flow-live-no-double-render.spec.ts` | → `flow-live-no-double-render.spec.ts.AGENTS.md` |
+| `flow-reattach-after-restart.spec.ts` | → `flow-reattach-after-restart.spec.ts.AGENTS.md` |
 | `flow-roundtrip.spec.ts` | → `flow-roundtrip.spec.ts.AGENTS.md` |
 | `flows-dock-chip.spec.ts` | L3 FLOWS dock chip vs real pi-flows + faux: F1/F2 replayed catalog (no `flow.request-catalog` ask; same… → see `flows-dock-chip.spec.ts.AGENTS.md` |
 | `flows-edit-mode-no-project-writes.spec.ts` | → `flows-edit-mode-no-project-writes.spec.ts.AGENTS.md` |
@@ -215,7 +217,7 @@ One row per file.
 | `security-pair-link.spec.ts` | → `security-pair-link.spec.ts.AGENTS.md` |
 | `paging-empty-reply-exhausted.spec.ts` | → `paging-empty-reply-exhausted.spec.ts.AGENTS.md` |
 | `paging-exhausted-reconnect-rearm.spec.ts` | → `paging-exhausted-reconnect-rearm.spec.ts.AGENTS.md` |
-| `pi-1-6-floor-smoke.spec.ts` | → `pi-1-6-floor-smoke.spec.ts.AGENTS.md` |
+| `pi-1-7-floor-smoke.spec.ts` | → `pi-1-7-floor-smoke.spec.ts.AGENTS.md` |
 | `pi-runtime.spec.ts` | → `pi-runtime.spec.ts.AGENTS.md` |
 | `pi-runtime-picker.spec.ts` | → `pi-runtime-picker.spec.ts.AGENTS.md` |
 | `plugin-hash-parity.spec.ts` | → `plugin-hash-parity.spec.ts.AGENTS.md` |
@@ -306,7 +308,7 @@ One row per file.
 | `trust-mode-pair.spec.ts` | → `trust-mode-pair.spec.ts.AGENTS.md` |
 | `trusted-types-budget.spec.ts` | F3: report-mode budget over core routes, file previews, every plugin settings page and `/apps/team/` — 0 TT… → see `trusted-types-budget.spec.ts.AGENTS.md` |
 | `trusted-types-config.spec.ts` | F6: Settings → Security → Trusted Types "Enforce" → Save → `POST /api/restart` → document meta `enforce` +… → see `trusted-types-config.spec.ts.AGENTS.md` |
-| `trusted-types-enforce.spec.ts` | X6: Monaco / PDF / chat / plugin settings under forced `enforce` — no page error beyond the TT-off baseline; logs violations + default hits per step. See change: harden-client-sinks. |
+| `trusted-types-enforce.spec.ts` | X6… → see `trusted-types-enforce.spec.ts.AGENTS.md` |
 | `trusted-types-perf.spec.ts` | P1: median default-policy callback time per load ≤ 20 ms under `enforce` (mermaid gallery + chat). See change: harden-client-sinks. |
 | `trusted-types-visual.spec.ts` | → `trusted-types-visual.spec.ts.AGENTS.md` |
 | `ui-token-alignment.spec.ts` | → `ui-token-alignment.spec.ts.AGENTS.md` |

@@ -553,7 +553,7 @@ Pi owns the retry loop. Dashboard configures + observes + renders it. Attempts f
 - Final negative or non-finite → 0 (elapsed-only).
 - Parity test `packages/extension/src/__tests__/retry-delay-parity.test.ts` asserts mirror == pi-ai across grid.
 - pi 0.83 exposes retry lifecycle events to RPC/SDK consumers ONLY. ExtensionAPI has no `auto_retry_*` and nothing on EventBus. `willRetry` in 0.83 is compaction-only (`session_before_compact`/`session_compact`). Bridge is extension → must observe-synthesize.
-- Native `agent_settled` guaranteed at the 1.6.0 lockstep floor (`piCompatibility.minimum == recommended == 1.6.0`). Bridge consumes the native settle unconditionally — no version gate, no floor-pi synthesis. Floor-pi synthesis module `packages/extension/src/agent-settled.ts` DELETED. `agent_settled` remains the SOLE terminal retry signal. See change: update-pi-core-0-85-adopt-apis.
+- Native `agent_settled` guaranteed at the 1.7.0 lockstep floor (`piCompatibility.minimum == recommended == 1.7.0`). Bridge consumes the native settle unconditionally — no version gate, no floor-pi synthesis. Floor-pi synthesis module `packages/extension/src/agent-settled.ts` DELETED. `agent_settled` remains the SOLE terminal retry signal. See change: update-pi-core-0-85-adopt-apis, update-pi-core-1-7-adopt-apis.
 - Bridge follow-up drain (`bridgeFollowUp`) triggers on `agent_settled`, not `agent_end`. Forwarder schedules `drainFollowupQueue()` via `setTimeout(0)`; pi clears run-active before `agent_settled`, so `isIdle()` is true. No retry loop: a false `isIdle()` returns, the next `agent_settled` drains. Gate sequence: `packages/extension/src/followup-drain.ts`. See change: update-pi-core-1-3-adopt-apis.
 
 **3. Settings write + reload-on-save** (`packages/server/src/pi-agent-settings.ts`).
@@ -2054,7 +2054,7 @@ pi/openspec/tsx are regular npm dependencies of `@blackbelt-technology/pi-dashbo
 
 `launchSource` (returned by `/api/health`) is `"electron" | "standalone" | "bridge"`, derived from `DASHBOARD_STARTER`. Client uses it via `useLaunchSource()` to hide pi-core update UI on Electron (immutable bundle has no writable target).
 
-Compatibility skew helpers in `pi-version-skew.ts` (`readPiCompatibility`, `readCurrentPiVersion`, `computeCompatibility`) survive as pure helpers. The pinned range is `minimum: "1.6.0"`, `recommended: "1.6.0"`, `maximum: null` (lockstep — one supported pi means no conditional code paths on that artifact). `piCompatibility` unchanged: a `@earendil-works/pi-coding-agent` range, a DIFFERENT artifact from the pi-ai pin below.
+Compatibility skew helpers in `pi-version-skew.ts` (`readPiCompatibility`, `readCurrentPiVersion`, `computeCompatibility`) survive as pure helpers. The pinned range is `minimum: "1.7.0"`, `recommended: "1.7.0"`, `maximum: null` (lockstep — one supported pi means no conditional code paths on that artifact). `piCompatibility` unchanged: a `@earendil-works/pi-coding-agent` range, a DIFFERENT artifact from the pi-ai pin below.
 
 1.1.0 adds: `tool_execution_end.durationMs` preferred for tool row duration; `samplingParamsByThinkingLevel` passthrough; `GET /api/provider-auth/legacy-provider-ids` (`azure-openai-responses` -> `azure` rename scan). See change: update-pi-core-1-1-adopt-apis.
 
@@ -2064,7 +2064,7 @@ Compatibility skew helpers in `pi-version-skew.ts` (`readPiCompatibility`, `read
 
 **Below-floor session signal.** Replaces per-feature pi version gates. Bridge `sendPiVersionIfChanged` (`packages/extension/src/model-tracker.ts`) reads the running pi argv-anchored via `readRunningPiVersion` and sends `pi_version_update`; server runs `computePiBelowFloor(version, serverPiMinimum())` (`packages/server/src/pi/pi-version-skew.ts`) → sets `DashboardSession.piBelowFloor: { minimum } | null`; client `PiBelowFloorWarning` renders on `SessionCard` + `SessionHeader`. Unknown or unparseable version → no flag. `minimum` sourced from `piCompatibility.minimum`. See change: update-pi-core-1-0-adopt-apis.
 
-**pi-ai generation window.** Legacy generation REMOVED — the dashboard supports ONE **pi-ai** generation (pi >= 1.6.0). Supported range `>=1.6.0` (root `package.json` + `packages/extension/package.json` peerDependencies). Root devDependency pin `^1.6.0`. The server streams through pi-coding-agent's own **`ModelRuntime`** (ONE server runtime — see `### Single model runtime`), which owns module shape (factory API only), transcript normalization (`normalizeContext` before dispatch, else systemPrompt + tools drop silently) and OAuth relocation (`dist/oauth.js` is a TYPE-ONLY stub, never consulted; real loaders at `dist/auth/oauth/*.js`, a path NOT in the package `exports` map). `packages/extension/src/bridge.ts` streams through pi's own `ctx.modelRegistry.streamSimple`. The `packages/shared/src/piai-compat/` seam (`adaptPiAi`), its `api-table.ts` / `NON_TEXT_LAZY_FILES` helpers and `packages/shared/src/test-support/piai-factory-fixture.ts` are DELETED.
+**pi-ai generation window.** Legacy generation REMOVED — the dashboard supports ONE **pi-ai** generation (pi >= 1.7.0). Supported range `>=1.7.0` (root `package.json` + `packages/extension/package.json` peerDependencies). Root devDependency pin `^1.7.0`. The server streams through pi-coding-agent's own **`ModelRuntime`** (ONE server runtime — see `### Single model runtime`), which owns module shape (factory API only), transcript normalization (`normalizeContext` before dispatch, else systemPrompt + tools drop silently) and OAuth relocation (`dist/oauth.js` is a TYPE-ONLY stub, never consulted; real loaders at `dist/auth/oauth/*.js`, a path NOT in the package `exports` map). `packages/extension/src/bridge.ts` streams through pi's own `ctx.modelRegistry.streamSimple`. The `packages/shared/src/piai-compat/` seam (`adaptPiAi`), its `api-table.ts` / `NON_TEXT_LAZY_FILES` helpers and `packages/shared/src/test-support/piai-factory-fixture.ts` are DELETED.
 
 See change: collapse-model-proxy-onto-modelruntime.
 
@@ -2477,7 +2477,7 @@ flowchart TD
 
 **Feedback contract** — exactly one terminal `command_feedback` per reload, `command` field always `/reload`.
 
-**Bridge side** — terminal-hosted path only; ladder step 2 wins for dashboard-spawned sessions. `BridgeCommandOptions.reload` = `terminalReload.reload` (`createTerminalReload`, `packages/extension/src/terminal-reload.ts`). `ExtensionContext` has no `reload()`; only a command handler's `ExtensionCommandContext` does. So `reload()` self-dispatches `pi.sendUserMessage("/__dashboard_reload <token>", {expandPromptTemplates: true})` — pi runs `_tryExecuteExtensionCommand`, hands handler FRESH command ctx → `ctx.reload()`. No TUI bootstrap. Nothing callable captured — works every reload (retired captured-fn-on-`globalThis` path was single-use, stale ctx after first reload). No pi version gate (`update-pi-core-1-0-adopt-apis`): `supportsInProcessCommandDispatch` and `NO_RELOAD_PATH_REASON` retired — the check could never fail on a supported pi (1.6.0 floor). `BridgeCommandOptions.reload` returns `ReloadOutcome` (`{ok:true, handedOff:true}` | `{ok:false, reason}`). See change: fix-terminal-session-dashboard-reload.
+**Bridge side** — terminal-hosted path only; ladder step 2 wins for dashboard-spawned sessions. `BridgeCommandOptions.reload` = `terminalReload.reload` (`createTerminalReload`, `packages/extension/src/terminal-reload.ts`). `ExtensionContext` has no `reload()`; only a command handler's `ExtensionCommandContext` does. So `reload()` self-dispatches `pi.sendUserMessage("/__dashboard_reload <token>", {expandPromptTemplates: true})` — pi runs `_tryExecuteExtensionCommand`, hands handler FRESH command ctx → `ctx.reload()`. No TUI bootstrap. Nothing callable captured — works every reload (retired captured-fn-on-`globalThis` path was single-use, stale ctx after first reload). No pi version gate (`update-pi-core-1-0-adopt-apis`): `supportsInProcessCommandDispatch` and `NO_RELOAD_PATH_REASON` retired — the check could never fail on a supported pi (1.7.0 floor). `BridgeCommandOptions.reload` returns `ReloadOutcome` (`{ok:true, handedOff:true}` | `{ok:false, reason}`). See change: fix-terminal-session-dashboard-reload, update-pi-core-1-7-adopt-apis.
 
 **Token handshake** — slot `process.__pi_dashboard_pending_reload__ = {token, sessionId, state, armedAt}`. State `armed → started → delivered | expired`. Transitions compare-and-set — requesting instance `error` and reloaded instance `completed` mutually exclusive. `START_TIMEOUT_MS` = 5000, `FINISH_TIMEOUT_MS` = 60000, both measured from `armedAt`.
 
@@ -7007,7 +7007,7 @@ See change: add-radius-provider-login (D5, D6).
 
 **Non-goal.** Model proxy has no Radius OAuth refresh loader.
 
-**Dependency pin.** The server imports only `@earendil-works/pi-coding-agent` (`await import(...)`, public index `ModelRuntime`), never `@earendil-works/pi-ai` and never either package's `dist/` (both unreachable — export maps / hoisted `1.6.0`). Binding to the pi-ai copy pi-coding-agent was built against gives version parity by construction. Six governed pins move together: `packages/server/package.json` dep `^1.6.0`, `piCompatibility.minimum`, `piCompatibility.recommended`, the `pnpm-workspace.yaml` override, `docker/Dockerfile`, and `scripts/verify-release-deps.mjs` `minVersion` (`checkPiPinCoherence`). Every `@earendil-works` peer is `>=1.6.0` (optional, no upper bound); every `@earendil-works` devDependency is `^1.6.0`; `pnpm-workspace.yaml` overrides pin `pi-coding-agent`, `pi-ai`, `pi-tui`. See changes: update-pi-core-1-0-adopt-apis, update-pi-core-1-1-adopt-apis, update-pi-core-1-3-adopt-apis; floor moved to 1.1.0 in update-pi-core-1-1-adopt-apis, to 1.3.0 in update-pi-core-1-3-adopt-apis, to 1.5.0 in update-pi-core-1-5-adopt-apis.
+**Dependency pin.** The server imports only `@earendil-works/pi-coding-agent` (`await import(...)`, public index `ModelRuntime`), never `@earendil-works/pi-ai` and never either package's `dist/` (both unreachable — export maps / hoisted `1.7.0`). Binding to the pi-ai copy pi-coding-agent was built against gives version parity by construction. Six governed pins move together: `packages/server/package.json` dep `^1.7.0`, `piCompatibility.minimum`, `piCompatibility.recommended`, the `pnpm-workspace.yaml` override, `docker/Dockerfile`, and `scripts/verify-release-deps.mjs` `minVersion` (`checkPiPinCoherence`). Every `@earendil-works` peer is `>=1.7.0` (optional, no upper bound); every `@earendil-works` devDependency is `^1.7.0`; `pnpm-workspace.yaml` overrides pin `pi-coding-agent`, `pi-ai`, `pi-tui`. See changes: update-pi-core-1-0-adopt-apis, update-pi-core-1-1-adopt-apis, update-pi-core-1-3-adopt-apis; floor moved to 1.1.0 in update-pi-core-1-1-adopt-apis, to 1.3.0 in update-pi-core-1-3-adopt-apis, to 1.5.0 in update-pi-core-1-5-adopt-apis.
 
 **Routes** (`packages/server/src/routes/provider-auth-routes.ts`):
 
@@ -7074,6 +7074,109 @@ The endpoint resolves `$ENV_VAR` references and the `***` REDACTED sentinel (for
 | `src/server/auth/radius-mcp.ts` | Radius MCP `GET`/`POST` logic — global `mcp.json` write + reload fan-out |
 | `src/client/components/settings/ProviderAuthSection.tsx` | Settings UI component |
 | `src/client/components/settings/RadiusMcpOffer.tsx` | Inline Radius MCP offer shown after a completed `radius` sign-in |
+
+### Provider advanced settings
+
+Edit opens `ProviderEditDialog.tsx` (panes in `ProviderAdvancedPanes.tsx`). Shared `PaneShell` = title + Back footer. Change: `add-provider-advanced-settings`.
+
+Panes:
+- Main: per-kind content (sign-in facts, `ProviderEnvFields`, custom-endpoint fields + Test).
+- Advanced (collapsed): Endpoint, Models (→ one model), Edit as JSON, Add another `<name>` (copies).
+- Title `<provider> - <pane>`. One draft of whole block. Save writes once. Disabled until draft changes.
+- Endpoint/Models/JSON read-only when `writable:false`. Reasons: `provider_overrides.has_comments`, `.set_by_extension`, `.unreadable`, `.legacy_shape`, `.invalid_before`.
+
+#### Two stores
+
+```mermaid
+flowchart LR
+  D[ProviderEditDialog] -->|built-in / models.json-only| O["/api/provider-overrides/:provider"]
+  D -->|custom endpoint / copy| P["/api/providers/:name"]
+  O --> M[(agentDir/models.json providers.id)]
+  P --> J[(providers.json providers.id.block)]
+```
+
+| Provider | Block lives in | Routes |
+|---|---|---|
+| pi built-in, or only in `models.json` | `models.json` `providers.<id>` | `GET`/`PUT /api/provider-overrides/:provider` |
+| custom endpoint, copy | `providers.json#providers.<id>.block` | `GET`/`PATCH /api/providers/:name` |
+
+- `GET /api/providers/:name` (`operate`): entry, `block` masked, `revision`.
+- `PUT /api/provider-overrides/:provider` on `providers.json` id → 409 `owned_by_providers_json`.
+- Unknown id, no `models.json` block → 404.
+- Extension-set models: bridge reports `modelsSetByExtension: true` on `providers_list` catalogue entry. GET → `writable:false, reason:"provider_overrides.set_by_extension"`. PUT → 409 same code.
+- Split API-key row id `<id>-api` resolves to pi provider `<id>` on override routes (`provider-override-routes.ts`).
+- `PUT /api/providers` carries `block`, `copyOf`, unknown keys through unchanged.
+- `PATCH /api/providers/:name` keeps stored `block`/`copyOf` when omitted. Accepts `revision`; stale → 409 `stale_revision`. No `revision` → last-write-wins.
+- `block` may not hold `baseUrl`/`apiKey`/`api` → `block_field_owned_by_entry`.
+
+#### `models.json` writer (`auth/models-json-store.ts`, `auth/provider-block-checks.ts`)
+
+- Lock: `acquireLock(path, 2000, …)` from `locked-json-file.ts`. Held >2 s → 503 `provider_overrides.locked`.
+- Read, replace one key under `providers`, write tmp next to realpath, validate, rename. Symlink + mode kept. New file `0600`.
+- Tmp/rename I/O error → 500 `provider_overrides.write_failed`. Tmp deleted. `models.json` byte-identical.
+- Normalise: empty `headers`/`modelOverrides`/`models`/`compat` removed. Block with no fields → key deleted.
+- Revision: GET returns hash of stored block. PUT re-checks under lock before rename. Residual: unlocked hand edit between check and rename lost.
+- Refusals before write: `unreadable` (pi can't parse; `/* */` too), `has_comments` (`//` outside strings), `legacy_shape` (no `providers` object), `invalid_before` (file already fails pi).
+- Trailing commas + BOM not comments. Rewrite drops them. Values kept, formatting not.
+- Validation (two layers):
+  - pi `ModelConfig.load(<tmp>)`, imported by resolved path `<pi>/dist/core/model-config.js` (`model-proxy/pi-models-validator.ts`).
+  - Composer rules (dashboard fn): block needs ≥1 of `baseUrl`/`headers`/`compat`/`modelOverrides`/`models`; added model needs `baseUrl` somewhere. Parity test runs pi composer on same fixtures.
+- Import failure → fail closed, 503 `validator_missing`. Test pins path.
+- Other refusals (nothing written): body >256 KiB (262144) → 413 `too_large`; 400 `prototype_key`, `duplicate_model_id`, `orphan_mask`, `userinfo_refused`, `command_refused`, `RECURSIVE_PROXY` (self-pointing `baseUrl`). Codes under `provider_overrides.`; `PATCH` block path uses `providers.`.
+- After write: `refreshModelRegistry()` + `credentials_updated` (no `refreshProviders`). Sessions `ModelRegistry.refresh()` reload `models.json`.
+- Logs: provider, outcome, code. Never values.
+
+#### Masking value classes
+
+Follows pi resolver (`resolve-config-value`):
+- `!…` → command.
+- Unescaped `$NAME` / `${NAME}` → reference. `$$`, `$!` escape.
+- Else → literal.
+
+Rules:
+- Literal `apiKey`, header values (any depth), `baseUrl` userinfo, `baseUrl` query values → masked `ENV_MASK_MARKER`.
+- Restore keys: provider header by case-insensitive name; model header by (model id, name); `modelOverrides` header by (model id, name); userinfo/query by (path, part/param).
+- Orphan marker → `orphan_mask`.
+- References + commands shown as text.
+- New/changed command from browser → `command_refused`. Unchanged kept.
+- Userinfo refused only when new/changed.
+- `ENV_MASK_MARKER` accepted only inside `block` + override routes. Legacy `***` stays on `GET /api/providers` `apiKey`.
+
+#### Server hybrid apply (`model-proxy/models-block-apply.ts`, `internal-registry.ts`)
+
+Runtime keeps `modelsPath: null`. Shared reader parses like pi (BOM, comments, trailing commas). On each registry refresh:
+1. Auth-side (`baseUrl`, `headers`, `authHeader`, `apiKey`) → `runtime.registerProvider(id, …)` for built-ins with block. pi composer applies in `getAuth`. OAuth kept. Removed block → unregister to bare built-in.
+2. Model-side (`baseUrl`, `compat`, `modelOverrides`, `models[]`) → dashboard applies to built-in model copies in `getAllModels()`. Pi order: `models[]` entry replaces same id, overrides last. Feeds `/api/models` + `streamSimple` object.
+3. `!command` value: server never runs it. Applied without value. Credential falls back to stored. Dependent models excluded, reason `command_value`.
+4. Block fails both checks → skipped (bare built-in) + registry error.
+- `GET /api/models` excludes credentials + `headers`.
+- `radius-override.ts` keeps precedence.
+- `$NAME` resolves in server env. Session resolves in session env. May differ. Row warning reflects server.
+
+#### Copies
+
+- Offered for built-ins whose sign-in = API key only (incl. key command).
+- Id `<base>-<slug(name)>`. Empty slug refused. Collision with any registry id refused on create only.
+- `copyOf` immutable.
+- Entry in `providers.json`; row `<base> · <name>`, `custom: true`.
+- Bridge (`extension/src/provider-register.ts`): skips discovery. Models = base effective models from session `ModelRegistry`, `baseUrl`+`headers` stripped. Config = base `models.json` block (`baseUrl`, `headers`, `authHeader`) overlaid by copy `block`. `compat`/`modelOverrides` merged per model. `name` set at registration.
+- Key: copy's own `apiKey`, else `ModelRegistry.getApiKeyForProvider(base)`. Server: `auth.json[base]` + server env.
+- Shared key = command → server excludes (`command_value`). Row warning "Server can't use `<base>`'s key command". Sessions still work.
+- Snapshot (`lastRegistered`/`entriesEqual`): `baseUrl`, `apiKey`, `api`, hash of `block`, `copyOf`, copy fingerprint (resolved key hash + base block hash + base model ids). Copies re-register on `credentials_updated` + `ModelRegistry.refresh()`.
+- Discovery, catalogue cache, `provider-probe` skip `copyOf`. `POST /api/providers/:name/refresh` on copy → 400 `copy_has_no_discovery`.
+
+#### Vertex Project / Region
+
+API-key method gets `Project` + `Region` fields (`shared/src/vertex-regions.ts`, `provider-overrides.ts`). Not env vars. Write `baseUrl`.
+- Project regex `^[a-z][a-z0-9-]{4,28}[a-z0-9]$`. Invalid → inline error, Save disabled.
+- Region: `global` | pinned list | Other (`^[a-z]+-[a-z]+[0-9]+$`). Disabled until Project set. No `us`/`eu`.
+- `global` → `https://aiplatform.googleapis.com/v1/projects/<p>/locations/global`.
+- Else → `https://<r>-aiplatform.googleapis.com/v1/projects/<p>/locations/<r>`.
+- Forms parse back. Other `baseUrl` → fields disabled ("Endpoint URL set under Advanced").
+- Built-in Vertex → override write. Copy → `block.baseUrl` via `PATCH`.
+- Save order (built-in): `baseUrl` first, then credential. `baseUrl` refused → nothing written; offer Save key without region. Credential refused → restore previous `baseUrl`. Restore fails → report both, Open Endpoint action.
+- Method switch / key removal removes Vertex-form `baseUrl` in same save. Refused → save refused.
+- Key check (`vertex-key-check.ts`): runs only when effective `baseUrl` empty or Vertex-form. `countTokens` under that `baseUrl`. Other host → `not_checked` (key never sent to custom host). 401/403/timeout/network/404 → failed. Else ok.
 
 ## Terminal Emulator
 

@@ -7,11 +7,12 @@
  *
  * See change: adopt-server-driven-intent-rendering.
  */
-import type { ServerPluginContext } from "@blackbelt-technology/dashboard-plugin-runtime/server";
+import type { PluginStorePolicy, ServerPluginContext } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import type { AdmitCwdOptions } from "@blackbelt-technology/pi-dashboard-shared/cwd-guard.js";
 import { provideFlowsActions } from "./automation-actions.js";
 import { broadcastEditModeState, handleSetEditMode, migrateLegacyEditFlow, registerEditModeRoutes } from "./edit-mode.js";
 import { FLOW_REQUEST_CATALOG_ACTION } from "../flow-catalog-contract.js";
+import { FLOW_RUN_SNAPSHOT_EVENT } from "../flow-state-serialize.js";
 import { registerFlowCatalog } from "./flow-catalog.js";
 import { flowFileRegistry, registerFlowFileRoutes } from "./flow-files.js";
 import { registerFlowOpen } from "./flow-open.js";
@@ -49,12 +50,34 @@ export function makeFlowsForCwd(
   };
 }
 
+const snapshotRunId = (data: unknown): unknown => (data as { runId?: unknown } | null | undefined)?.runId;
+
+/**
+ * Store policy: a `flow_run_snapshot` is stored intact (the bridge budget keeps
+ * it under the ceiling; the generic caps would collapse its agents and history)
+ * and supersedes older snapshots of the same run. Every other flow event keeps
+ * the generic path. See change: fix-flow-reattach-per-run-state (D4).
+ */
+export const FLOWS_STORE_POLICY: PluginStorePolicy = {
+  bound: (event) => (event.eventType === FLOW_RUN_SNAPSHOT_EVENT ? event : undefined),
+  onStored: (event, view) => {
+    const runId = snapshotRunId(event.data);
+    if (event.eventType !== FLOW_RUN_SNAPSHOT_EVENT || typeof runId !== "string" || !runId) return undefined;
+    const older: number[] = [];
+    for (const r of view.resident()) {
+      if (r.event.eventType === FLOW_RUN_SNAPSHOT_EVENT && snapshotRunId(r.event.data) === runId) older.push(r.seq);
+    }
+    return older;
+  },
+};
+
 /**
  * Plugin entrypoint called by the dashboard plugin loader at boot.
  */
 export async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
   const { logger, broadcastToSubscribers, registerBrowserHandler, emitEventToSession, sendToSession } = ctx;
   logger.info("flows-plugin server entry activated (server-driven intents)");
+  ctx.registerStorePolicy?.(FLOWS_STORE_POLICY);
 
   // Publish the flows automation action (flows.run) for the automation plugin
   // to collect. Pure publisher: no consume, no automation dependency, no load

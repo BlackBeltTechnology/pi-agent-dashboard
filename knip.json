@@ -11,7 +11,8 @@
     "examples/**",
     "**/__tests__/fixtures/**",
     "packages/pi-forms-bpmn/.pi/skills/**",
-    "packages/browser-plugin/src/server/relay/vendor/**"
+    "packages/browser-plugin/src/server/relay/vendor/**",
+    "packages/server/vendor/**"
   ],
   "ignoreIssues": {
     "packages/server/src/pi/pi-resource-activation.ts": [

@@ -36,6 +36,7 @@
     "scripts/fix-pty-permissions.cjs",
     "tsconfig.base.json",
     "packages/server/src/",
+    "packages/server/vendor/",
     "packages/server/scripts/",
     "packages/server/package.json",
     "packages/server/tsconfig.json",
@@ -148,7 +149,7 @@
     "@biomejs/biome": "2.5.11",
     "@blackbelt-technology/pi-dashboard-bus-client": "^0.11.0",
     "@blackbelt-technology/pi-dashboard-shared": "^0.11.0",
-    "@earendil-works/pi-ai": "^1.6.0",
+    "@earendil-works/pi-ai": "^1.7.0",
     "@playwright/test": "1.62.1",
     "@types/node": "^26.4.0",
     "@vitest/coverage-v8": "4.1.11",
@@ -166,9 +167,9 @@
     "yaml": "^2.9.0"
   },
   "peerDependencies": {
-    "@earendil-works/pi-ai": ">=1.6.0",
-    "@earendil-works/pi-coding-agent": ">=1.6.0",
-    "@earendil-works/pi-tui": ">=1.6.0",
+    "@earendil-works/pi-ai": ">=1.7.0",
+    "@earendil-works/pi-coding-agent": ">=1.7.0",
+    "@earendil-works/pi-tui": ">=1.7.0",
     "typebox": ">=1.3.6"
   },
   "peerDependenciesMeta": {

@@ -42,7 +42,7 @@ const runDecls = (pi: ReturnType<typeof fakePi>) =>
   );
 
 describe("flows-plugin bridge: run channel declaration (E4)", () => {
-  it("declares the 18 run channels on activate and on bridge-ready, deep-equal", () => {
+  it("declares the 19 run channels on activate and on bridge-ready, deep-equal", () => {
     const pi = fakePi();
     activate(pi);
     pi.events.emit(BRIDGE_READY_CHANNEL, {});
@@ -52,7 +52,7 @@ describe("flows-plugin bridge: run channel declaration (E4)", () => {
     const decl = decls[0].data as typeof FLOW_RUN_DECLARATION;
     expect(decl.pluginId).toBe("flows");
     const ch = decl.channels;
-    expect(Object.keys(ch)).toHaveLength(18);
+    expect(Object.keys(ch)).toHaveLength(19);
     const stepKeyed = [
       ["flow:agent-started", "flow_agent_started"],
       ["flow:agent-complete", "flow_agent_complete"],
@@ -74,6 +74,8 @@ describe("flows-plugin bridge: run channel declaration (E4)", () => {
     expect(ch["flow:summary-ready"]).toEqual({ as: "flow_summary_ready", delivery: "live" });
     expect(ch["flow:summary-dismissed"]).toEqual({ as: "flow_summary_dismissed", delivery: "live" });
     expect(ch["flow:ask-session-result"]).toEqual({ as: "flow_ask_session_result", delivery: "live" });
+    // E23: the active-run snapshot channel. See change: fix-flow-reattach-per-run-state (D3).
+    expect(ch["flow:run-snapshot"]).toEqual({ as: "flow_run_snapshot", delivery: "stream", key: "runId" });
     // AUTO is gone (pi-flows 0.12). See change: adopt-flow-parent-mailbox (E22).
     expect(ch["flow:autonomous-mode-changed"]).toBeUndefined();
     expect(Object.keys(ch).length).toBeLessThanOrEqual(32);

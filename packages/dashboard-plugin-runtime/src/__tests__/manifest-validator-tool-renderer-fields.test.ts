@@ -63,4 +63,14 @@ describe("tool-renderer claim fields", () => {
       validateManifest({ id: "x", displayName: "X", priority: 100, claims: [{ slot: "settings-section", component: "S", [field]: "fn" }] }),
     ).toThrow(/tool-renderer claims only/);
   });
+
+  // See change: add-agent-control-renderer (test-plan E6).
+  it("E6 carries expandWhenComplete onto the normalized claim; rejects a non-string and off-slot use", () => {
+    expect(validateManifest(manifest({ expandWhenComplete: "fn" })).claims[0].expandWhenComplete).toBe("fn");
+    expect("expandWhenComplete" in validateManifest(manifest({})).claims[0]).toBe(false);
+    expect(() => validateManifest(manifest({ expandWhenComplete: 42 }))).toThrow(/expandWhenComplete/);
+    expect(() =>
+      validateManifest({ id: "x", displayName: "X", priority: 100, claims: [{ slot: "settings-section", component: "P", expandWhenComplete: "fn" }] }),
+    ).toThrow(/expandWhenComplete/);
+  });
 });

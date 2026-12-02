@@ -134,10 +134,10 @@ Windows note: `buildSafeArgv` wraps `.cmd`/`.bat`/extensionless names as `cmd.ex
 | Sink linter | `scripts/check-client-sinks.mjs` in CI | `.github/workflows/ci.yml:138` |
 | Dependency update / audit | no `.github/dependabot.yml`, no renovate config, no `npm/pnpm audit` CI step | rg/ls → SUP-04 |
 | Package manager | `pnpm@11.15.1` (`packageManager`); `--frozen-lockfile` in every CI install; Docker `pnpm install --frozen-lockfile` | `package.json:10`; `docker/Dockerfile:193`; workflow rg |
-| pnpm policy | `nodeLinker: hoisted`; `blockExoticSubdeps: false` (git subdeps allowed); `strictDepBuilds: false`; `ignoredBuiltDependencies` + `allowBuilds` (electron, esbuild, node-pty, sharp, koffi, protobufjs, ffmpeg-static, @ffprobe-installer/*, @fission-ai/openspec, @google/genai, fs-xattr, macos-alias = true); `minimumReleaseAgeExclude` for `@earendil-works/*@1.6.0` (incl. `@earendil-works/pi-schema@1.6.0`) (no explicit `minimumReleaseAge` key — relies on pnpm default, Needs verification) | `pnpm-workspace.yaml:10`, `:19`, `:77`, `:81-92`, `:94-120`, `:122-130` |
-| Overrides | `bonjour-service 1.4.2`, `which@<2 → 2.0.2`, `@peculiar/asn1-schema 2.10.0`, pi core trio `1.6.0` | `pnpm-workspace.yaml:33-65` |
+| pnpm policy | `nodeLinker: hoisted`; `blockExoticSubdeps: false` (git subdeps allowed); `strictDepBuilds: false`; `ignoredBuiltDependencies` + `allowBuilds` (electron, esbuild, node-pty, sharp, koffi, protobufjs, ffmpeg-static, @ffprobe-installer/*, @fission-ai/openspec, @google/genai, fs-xattr, macos-alias = true); `minimumReleaseAgeExclude` for `@earendil-works/*@1.7.0` (incl. `@earendil-works/pi-schema@1.7.0`) (no explicit `minimumReleaseAge` key — relies on pnpm default, Needs verification) | `pnpm-workspace.yaml:10`, `:19`, `:77`, `:81-92`, `:94-120`, `:122-130` |
+| Overrides | `bonjour-service 1.4.2`, `which@<2 → 2.0.2`, `@peculiar/asn1-schema 2.10.0`, pi core trio `1.7.0` | `pnpm-workspace.yaml:33-65` |
 | Root postinstall | `scripts/maybe-patch-package.cjs` + `scripts/fix-pty-permissions.cjs` (chmod 0755 node-pty `spawn-helper`) | `package.json:63`; `packages/server/src/fix-pty-permissions.ts:34` |
-| Remote tarball dep | `xlsx-0.20.3` from `cdn.sheetjs.com`, sha512 integrity in lock | `pnpm-lock.yaml:10164` |
+| Vendored xlsx (was remote tarball dep) | `xlsx@0.20.3` (SheetJS CE) vendored unmodified in `packages/server/vendor/xlsx/`; sha512 per file + tarball in `PROVENANCE.json`; no `xlsx` dep in any manifest/lock | `packages/server/vendor/xlsx/PROVENANCE.json`; `packages/server/src/lib/office-preview.ts`; `scripts/check-advisory-triage.mjs --xlsx`; `scripts/verify-release-deps.mjs` `checkRemoteSpecs`; [Re-vendor xlsx](#re-vendor-xlsx) |
 | Vendored code | browser-plugin relay = playwright-core CDP relay; provenance per file in `vendor-hashes.json` (`upstream-verbatim` / `authored`); refresh procedure doc | `docs/vendored-relay-refresh.md:1-40`; `packages/browser-plugin/src/server/relay/vendor/` |
 | Runtime install at user machine | runtime overlay `npm ci --omit=dev --allow-remote=all` (install scripts ON) from `runtime-lock.json`; recovery `npm install -g` latest; pi-core `@latest` | `runtime-stager.ts:199`; `recovery-server.ts:361-362`; `pi-core-updater.ts:91` → SUP-05 |
 | Release revoke | manual: `gh release edit --draft` stops new electron-updater resolves; full revoke = `release-revoke` skill (delete release+tag, npm deprecate); already-applied updates not recalled | `docs/release-process.md:225-248`; `.pi/skills/release-revoke/` |
@@ -231,6 +231,35 @@ flowchart LR
 
 **Release integrity.** npm provenance via OIDC (positive). Desktop/runtime artifacts: sha512 same-origin, unsigned (ELEC-04/05). PortableGit pinned sha256 (positive); Node not (SUP-03).
 
+### Re-vendor xlsx
+
+See change: fix-npm12-remote-tarball-install.
+
+Why vendored:
+- npm 12 defaults `allow-remote=none` + `allow-git=none`.
+- Remote tarball dep `xlsx@https://cdn.sheetjs.com/...` → `npm i -g` fails `EALLOWREMOTE`.
+- Registry `xlsx` frozen at 0.18.5. GHSA-4r6h-8v6p-xvw6 (proto pollution, <0.19.3). GHSA-5pgg-2g8v-p4x9 / CVE-2024-22363 (ReDoS, <0.20.2). No patched npm version.
+- Fix exists only in CDN 0.20.3.
+
+Current state:
+- `packages/server/vendor/xlsx/`: `xlsx.mjs`, `xlsx.d.mts`, `LICENSE`, `PROVENANCE.json`. Unmodified.
+- Imported by relative path from `packages/server/src/lib/office-preview.ts`.
+- Shipped via server `files: vendor/`.
+
+Procedure:
+1. Check advisory status for target version first. Registry ships patched `xlsx` → drop vendor, use registry dep.
+2. `curl -LO https://cdn.sheetjs.com/xlsx-<ver>/xlsx-<ver>.tgz`; extract.
+3. Copy unmodified: `xlsx.mjs` → `xlsx.mjs`; `types/index.d.ts` → `xlsx.d.mts`; `LICENSE` → `LICENSE`.
+4. Refresh `PROVENANCE.json`: `version`, `sourceUrl`, `tarballIntegrity` (`sha512-$(openssl dgst -sha512 -binary xlsx-<ver>.tgz | base64 -A)`), per-file `files.<name>` = `sha512-<base64>`.
+5. `npm run check:advisory-triage` (`node scripts/check-advisory-triage.mjs --xlsx`). Verifies file digests + no leftover `xlsx` dep.
+6. Release gate `scripts/verify-release-deps.mjs` `checkRemoteSpecs` (CI + release). Rejects URL/git/`github:`/shorthand dep in non-private manifest.
+7. Install smoke: `_smoke.yml` job `standalone-install-smoke-npm12` (packed tarballs, npm 12 defaults).
+
+Pitfalls:
+- Hand-edit vendored file → digest mismatch → gate fails.
+- Add `xlsx` URL dep to any manifest → `checkRemoteSpecs` fails.
+- `packages/server/src/runtime-overlay/runtime-stager.ts` still passes `--allow-remote=all`. Older releases install with CDN URL in lock. Keep until those are gone.
+
 ## Config & env knobs
 | Key | Default | Effect | path:line |
 |---|---|---|---|
@@ -283,7 +312,7 @@ flowchart LR
 | SUP-02 | Medium | npm-publish OIDC job runs unpinned npm + dependency install scripts with persisted token | `.github/workflows/publish.yml:245-249` (perms), `:251-256` (checkout, default `persist-credentials`), `:272` (`npm install -g npm@latest`), `:274` (`pnpm install --frozen-lockfile`); `pnpm-workspace.yaml:77`, `:94-120` (build scripts allowed) | Compromised `npm@latest` or allowed-build dependency script runs with `ACTIONS_ID_TOKEN_REQUEST_*` + `contents: write` → can mint npm OIDC token / push tags. `environment: npm-publish` reviewer gate only "if configured" (Needs verification in repo settings). | Build in unprivileged job, pass tarballs as artifact; publish job only `npm publish` of artifacts; pin npm version; `persist-credentials: false`; `--ignore-scripts` where possible. |
 | SUP-03 | Medium | Bundled Node.js downloaded without checksum | `packages/electron/scripts/download-node.sh:41-46`; `.github/workflows/_electron-build.yml:296-299`, `:475-476`; contrast `packages/electron/scripts/download-git-windows.mjs:147-167` | Shipped desktop runtime trusts HTTPS only; combined with unsigned binaries (ELEC-04) no integrity chain for the bundled interpreter. | Verify against `SHASUMS256.txt` (+ GPG) or pin sha256 like `_git-version.json`. |
 | SUP-04 | Low | No automated dependency vulnerability/update scanning; CodeQL ratchet local | no `.github/dependabot.yml`/renovate; no audit step (rg); `package.json:118` (`codeql` local script); `codeql-baseline.json` 93 accepted entries (50 `js/path-injection`) | Known-vuln deps undetected; CodeQL blocking depends on branch protection (Needs verification). | Add Dependabot (npm + actions), `pnpm audit --prod` in CI, required CodeQL check. |
-| SUP-05 | Low | Runtime overlay installs with scripts + remote tarballs on user machines | `packages/server/src/runtime-overlay/runtime-stager.ts:199` (`npm ci --omit=dev --allow-remote=all`); `pnpm-workspace.yaml:19` (`blockExoticSubdeps: false`); `pnpm-lock.yaml:10164` (cdn tarball) | Install-script execution on operator host at `operate` request; integrity from `runtime-lock.json` but source authenticity = ELEC-05/NET-15. | `--ignore-scripts` + targeted rebuild; signature check of overlay manifest. |
+| SUP-05 | Low | Runtime overlay installs with scripts + remote tarballs on user machines | `packages/server/src/runtime-overlay/runtime-stager.ts:199` (`npm ci --omit=dev --allow-remote=all`); `pnpm-workspace.yaml:19` (`blockExoticSubdeps: false`); older release locks still pin CDN xlsx tarball (reason for `--allow-remote=all`) | Install-script execution on operator host at `operate` request; integrity from `runtime-lock.json` but source authenticity = ELEC-05/NET-15. | `--ignore-scripts` + targeted rebuild; signature check of overlay manifest. |
 | SUP-06 | Info | Release revoke manual; applied updates not recalled | `docs/release-process.md:225-248`; `.pi/skills/release-revoke/` | Bad release remains on clients until a higher version ships. Documented. | Keep; add kill-switch min-version feed. |
 | SUP-07 | Info | Docker tool integrity = same-origin checksum / none | `docker/Dockerfile:52-56` (zrok), `:76-79` (gh), `:97-99` (jj none) | Integrity vs corruption, not authenticity. | Verify upstream signatures (gh: attestation/cosign; zrok: release signatures) or pin sha256 in Dockerfile. |
 | DEP-13 | Low | Legacy plain keys in `~/.pi/agent/settings.json` + project `<cwd>/.pi/mcp.json` not refused (new, close-security-map-high-findings) | `packages/server/src/auth/pi-legacy-credentials.ts` | `settings.json` is pi's primary editable file; refusal would break settings editor + previews. | Mitigation: `pi-legacy-credentials` moves keys to `auth.json`. Owner none. |

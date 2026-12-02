@@ -1,3 +1,5 @@
 # ProviderEnvFields.tsx
 
 Settings pane for api-key credential (Add dialog + row Edit). Exports `ProviderEnvFields`, `EnvDraft{ready,keyMissing,body}`, `ApiKeySaveBody`, `ApiKeySaveFailure`, `EnvRefusal`, `ENV_MASK_MARKER`, `refusalMessage`, `KeyCheckFailedNotice`, `rowEnvWarning`, `rowEnvSummary`. Method dropdown from `providerMethods`; host values via `GET detect` / `GET key-file`; no var names outside Advanced `<details>`; patch = changed names only; uncatalogued keeps key-required message (ready excludes key). Client validates name syntax only; server owns reserved/limits. See change: add-provider-env-config.
+
+`EnvDraft` also carries `method` (chosen method id) and `endpointInvalid`. Optional `endpoint?: EnvEndpointBinding{baseUrl,readOnly?,onChange}` renders `VertexEndpointFields` (Project/Region) on a method whose catalogue fields are `endpoint: true` (Vertex API key); absent in the Add dialog. Catalogue endpoint fields never enter `want`/env. See change: add-provider-advanced-settings.

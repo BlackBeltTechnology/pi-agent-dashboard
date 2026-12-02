@@ -99,8 +99,11 @@ const RULES = [
       "See change: update-pi-core-1-5-adopt-apis. " +
       "1.6.0 moves it again (cacheWarming defaults to \"idle\", the bridge " +
       "shutdown fallback leaves pi time to save credentials, `pi.exec` reports " +
-      "128 + signal for a killed command). See change: update-pi-core-1-6-adopt-apis.",
-    minVersion: "1.6.0",
+      "128 + signal for a killed command). See change: update-pi-core-1-6-adopt-apis. " +
+      "1.7.0 moves it again (the `notices.*` settings replace " +
+      "`showCacheMissNotices`, `enableInstallTelemetry` is gone and attribution " +
+      "headers are always sent). See change: update-pi-core-1-7-adopt-apis.",
+    minVersion: "1.7.0",
   },
   {
     pkgPath: "packages/server/package.json",
@@ -242,6 +245,37 @@ export function checkForbiddenPiPackages(manifests) {
       for (const dep of FORBIDDEN_PI_PACKAGES) {
         if (pkg?.[field]?.[dep] !== undefined) {
           failures.push(`Forbidden: ${rel} ${field}.${dep} — the legacy fork is not a supported pi`);
+        }
+      }
+    }
+  }
+  return failures;
+}
+
+/**
+ * Dependency specs npm 12 refuses by default (`allow-remote=none`, `allow-git=none`):
+ * http(s)/git URLs, `github:`-style hosts and the bare `user/repo[#ref]` shorthand.
+ * Registry ranges/tags, `npm:` aliases and `workspace:`/`file:`/`link:`/`catalog:`
+ * specs are fine.
+ */
+const REMOTE_SPEC_RE = /^(?:https?:|ssh:|[\w.-]+@[\w.-]+:|git(?:\+[a-z]+)?:|github:|gitlab:|bitbucket:|gist:|(?!\.)[\w.-]+\/[\w.-]+(?:#.*)?$)/i;
+
+/**
+ * One failure string per remote-tarball / git dependency spec in a NON-private
+ * manifest (`[{ path, pkg }]`), naming manifest, field, dep and spec. A published
+ * package carrying one fails `npm i -g` on npm 12.
+ * See change: fix-npm12-remote-tarball-install.
+ */
+export function checkRemoteSpecs(manifests) {
+  const failures = [];
+  for (const { path: rel, pkg } of manifests ?? []) {
+    if (pkg?.private === true) continue;
+    for (const field of ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]) {
+      for (const [dep, spec] of Object.entries(pkg?.[field] ?? {})) {
+        if (typeof spec === "string" && REMOTE_SPEC_RE.test(spec.trim())) {
+          failures.push(
+            `Remote spec: ${rel} ${field}.${dep} = "${spec}" — npm 12 refuses URL-tarball/git deps (allow-remote=none); vendor it instead`,
+          );
         }
       }
     }
@@ -510,6 +544,13 @@ try {
     failures.push(...checkForbiddenPiPackages(manifests));
   } catch (err) {
     failures.push(`Cannot check pi pin coherence: ${err.message}`);
+  }
+
+  // npm 12 install gate: no published manifest may carry a remote-tarball/git spec.
+  try {
+    failures.push(...checkRemoteSpecs(piManifests(repoRoot)));
+  } catch (err) {
+    failures.push(`Cannot check remote dependency specs: ${err.message}`);
   }
 
   return failures;

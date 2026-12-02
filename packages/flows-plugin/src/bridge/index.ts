@@ -33,6 +33,7 @@ import { startFlowEventForward } from "./flow-event-forward.js";
 import { startFlowFilesReporter } from "./flow-files-reporter.js";
 import { startFlowOpenTool } from "./flow-open-tool.js";
 import { clearFlowTools, publishFlowTools } from "./flow-tool-registry.js";
+import { startRunSnapshotReporter } from "./run-snapshot-reporter.js";
 import { startFlowToolsGuideline } from "./flow-tools-guideline.js";
 
 // Switch value the dashboard extension mirrors process-globally on
@@ -78,6 +79,9 @@ export default function activate(ctx: unknown): void {
   // Forward pi-flows run events (core holds no flow map) and request a
   // commands resend on rediscover / complete. See change: update-flows-plugin.
   startFlowEventForward(pi as Parameters<typeof startFlowEventForward>[0]);
+  // Report the run active in this process on each report ask, so a live run
+  // reattaches. See change: fix-flow-reattach-per-run-state (D3).
+  startRunSnapshotReporter(pi as Parameters<typeof startRunSnapshotReporter>[0]);
   // Publish this session's flow catalog through declared event forwarding.
   // See change: flows-dock-chip-and-panel-actions.
   startFlowCatalogPublisher(pi as Parameters<typeof startFlowCatalogPublisher>[0]);
