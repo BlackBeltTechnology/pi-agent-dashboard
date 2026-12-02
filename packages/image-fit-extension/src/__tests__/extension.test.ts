@@ -696,4 +696,19 @@ describe("imageFitExtension context seam", () => {
     expect(out).toBeUndefined();
     expect(resizeSpy).not.toHaveBeenCalled();
   });
+
+  it("H6: history target maxEdge is clamped to primary config.maxEdge when maxEdge < historyMaxEdge", async () => {
+    const oldJpeg = await encodeB64(400, 300, JimpMime.jpeg);
+    const recent1 = await encodeB64(100, 100, JimpMime.png);
+    const recent2 = await encodeB64(100, 100, JimpMime.png);
+    const messages = [msg([imgBlock(oldJpeg, "image/jpeg")]), msg([imgBlock(recent1)]), msg([imgBlock(recent2)])];
+
+    const out = await fitContextMessages(
+      messages,
+      { ...CONFIG, maxEdge: 256, historyMaxEdge: 512 },
+      new ContentCache(),
+    );
+    expect(out).toBe(messages);
+    expect(await decodedMaxEdge((messages[0].content as any)[0].data)).toBeLessThanOrEqual(256);
+  });
 });
