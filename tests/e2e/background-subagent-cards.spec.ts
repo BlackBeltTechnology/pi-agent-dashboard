@@ -13,6 +13,8 @@
  *
  * Covers background-subagent-ux test-plan #F8 (AgentControl rows), #F9 (mail
  * card), #F10 (run entry). The row's "tick" is `data-state="completed"`.
+ * Also covers fix-background-subagent-ux-regressions #F1: while the wait still
+ * blocks, its rows read running (titled with the subagent type), never stopped.
  *
  * Harness: baseURL comes from `.pi-test-harness.json` via Playwright config —
  * never hardcode :18000. Exemplars: `custom-entry-web-search.spec.ts`,
@@ -63,6 +65,30 @@ async function reveal(page: Page, target: Locator, toolName: string): Promise<vo
   }).toPass({ timeout: 60_000 });
 }
 
+type RowSample = { state: string | null; title: string | null };
+
+/** Sample the wait card's rows every 250 ms until the wait returns (the parent `tail` shows). */
+async function sampleRowsWhileBlocking(page: Page, control: Locator, toolRow: Locator, tail: Locator): Promise<RowSample[]> {
+  const seen: RowSample[] = [];
+  const deadline = Date.now() + 90_000;
+  while (Date.now() < deadline && !(await tail.isVisible())) {
+    if (!(await control.first().isVisible()) && (await toolRow.isVisible())) await toolRow.locator("button").first().click().catch(() => {});
+    const rows = control.getByTestId("background-agent-row");
+    const sample: RowSample[] = [];
+    for (let i = 0; i < (await rows.count().catch(() => 0)); i++) {
+      const row = rows.nth(i);
+      sample.push({
+        state: await row.getAttribute("data-state").catch(() => null),
+        title: await row.getByTestId("composer-dock-row-title").textContent().catch(() => null),
+      });
+    }
+    // Only samples taken while the wait still blocks count.
+    if (!(await tail.isVisible())) seen.push(...sample);
+    await page.waitForTimeout(250);
+  }
+  return seen;
+}
+
 test.describe("background subagent rows in the chat (real producer 0.8.1)", () => {
   test("#F8 AgentControl wait over two bg ids renders two result rows, no raw block", async ({ page }) => {
     await startScenario(page, "[[faux:subagent-background-wait]] go");
@@ -83,6 +109,24 @@ test.describe("background subagent rows in the chat (real producer 0.8.1)", () =
     await expect(page.getByTestId("agent-control-plain")).toHaveCount(0);
     // No raw `[bg-xxxxxx]` result block anywhere in the chat.
     await expect(page.locator("body")).not.toContainText(/\[bg-[0-9a-f]{6}\]/);
+  });
+
+  test("#F1 (fix) a blocking wait shows its agents running, never stopped", async ({ page }) => {
+    await startScenario(page, "[[faux:subagent-background-wait]] go");
+    const tail = page.getByText(SUBAGENT_BACKGROUND_WAIT_TAIL).first();
+    const control = page.getByTestId("agent-control");
+    const toolRow = page.locator('[data-testid="tool-call-step"][data-tool-name="AgentControl"]').first();
+    const seen = await sampleRowsWhileBlocking(page, control, toolRow, tail);
+    await expect(tail).toBeVisible();
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.filter((s) => s.state === "stopped")).toEqual([]);
+    expect(seen.some((s) => s.state === "running" && s.title === "Explore")).toBe(true);
+    for (const s of seen.filter((x) => x.state === "running")) expect(s.title).toBe("Explore");
+
+    await reveal(page, control, "AgentControl");
+    const rows = control.getByTestId("background-agent-row");
+    await expect(rows).toHaveCount(2);
+    for (let i = 0; i < 2; i++) await expect(rows.nth(i)).toHaveAttribute("data-state", "completed");
   });
 
   test("#F9 a finish with no wait active pushes a mail card with one tick row", async ({ page }) => {

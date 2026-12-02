@@ -296,6 +296,27 @@ export default function activate(ctx: unknown): void {
       if (id && isBackgroundFrame(d) && !asking.has(id)) lastSeen.set(id, Date.now());
     });
   }
+  // Spawn identity snapshot (change: fix-background-subagent-ux-regressions, D1): link the
+  // agent's `bg-…` id at spawn. Decided at frame time (once per agent); published one macrotask
+  // later so the created frame reaches the client first. The timer never re-checks `agentOfBg`:
+  // a bridge-ready retry may fill it during this same emit, ahead of the created frame.
+  const linkQueried = new Set<string>();
+  const linkTimers = new Set<ReturnType<typeof setTimeout>>();
+  const isLinked = (agentId: string) => {
+    for (const a of agentOfBg.values()) if (a === agentId) return true;
+    return false;
+  };
+  track("subagents:created", (d) => {
+    const id = str(d.id);
+    if (!id || !isBackgroundFrame(d) || linkQueried.has(id) || isLinked(id)) return;
+    linkQueried.add(id);
+    const handle = setTimeout(() => {
+      linkTimers.delete(handle);
+      if (current()) publishRegistry("quiet");
+    }, 0);
+    linkTimers.add(handle);
+    (handle as { unref?: () => void }).unref?.();
+  });
   // An end frame restarts the clock instead of untracking: the frame may be lost on its
   // way to the dashboard, so the agent is confirmed once by the next quiet snapshot (which
   // lists it finished, carrying the end to the client) and dropped from tracking there.
@@ -339,6 +360,8 @@ export default function activate(ctx: unknown): void {
       if (!current()) return;
       lastSeen.clear();
       asking.clear();
+      for (const handle of linkTimers) clearTimeout(handle);
+      linkTimers.clear();
       syncTimer();
     });
   } catch {
