@@ -259,6 +259,20 @@ describe("real-process predicate and marker on fixtures (D10)", () => {
     expect(isRealProcessTest('import { execFileSync, spawn as sp } from "node:child_process";\n')).toBe(true);
   });
 
+  it.each([
+    ['import { execFile, execFileSync, execSync } from "node:child_process";\n', false],
+    ['import { spawn } from "node:child_process";\n', true],
+    ['import { spawnSync as run } from "node:child_process";\n', true],
+    ['import { fork } from "node:child_process";\n', true],
+    ['import { type ChildProcess, execFile } from "node:child_process";\n', false],
+    ['import * as cp from "node:child_process";\ncp.fork("x");\n', true],
+    ['import * as cp from "node:child_process";\ncp.execSync("x");\n', false],
+    ['const k = await spawnKeeper({});\nconst s = await bootRealServer();\n', true],
+    ['import * as child$ from "node:child_process";\nchild$.spawn("x");\n', true],
+  ])("L-22 decision table: %j → %s", (source, expected) => {
+    expect(isRealProcessTest(source)).toBe(expected);
+  });
+
   it("does not count `import type { spawn }` or an inline `type` specifier", () => {
     expect(isRealProcessTest('import type { spawn } from "node:child_process";\n')).toBe(false);
     expect(isRealProcessTest('import { type spawn } from "node:child_process";\n')).toBe(false);
@@ -317,6 +331,16 @@ describe("server budget files and the real-process guard (E32)", () => {
     const listed = readList();
     expect(listed.filter((f) => /\.budget\.test\./.test(f))).toEqual([]);
     for (const rel of budgetFilesUnder(path.join(SERVER_DIR, "src"))) expect(listed, rel).not.toContain(rel);
+  });
+
+  it("no server budget file is a real-process test (L-25); pi-gateway-socket-transport.budget keeps no `spawn` import", () => {
+    const offenders = budgetFilesUnder(path.join(SERVER_DIR, "src")).filter((rel) => {
+      const source = fs.readFileSync(path.join(SERVER_DIR, rel), "utf-8");
+      return isRealProcessTest(source) && !hasOptOut(source);
+    });
+    expect(offenders).toEqual([]);
+    const gateway = path.join(SERVER_DIR, "src", "__tests__", "pi-gateway-socket-transport.budget.test.ts");
+    expect(isRealProcessTest(fs.readFileSync(gateway, "utf-8"))).toBe(false);
   });
 
   it("the lane check counts every present server budget file in the lane (exit 0)", () => {

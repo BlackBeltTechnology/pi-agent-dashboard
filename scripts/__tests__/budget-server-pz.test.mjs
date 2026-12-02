@@ -68,3 +68,35 @@ describe('A-22: plugin-ws-route close 1001 (B-srv-89) is a blocking outcome with
     expect(body).toMatch(/1001/);
   });
 });
+
+/** [file, case title substring] — group 3 `p`–`z` REWRITE rows (A-25): the case holds no elapsed-time upper bound (a lower bound stays). */
+const PZ_REWRITES = [
+  ['plugin-credential-store.test.ts', 'X4: contention waits for a short hold and rejects ELOCKED'],
+  ['plugin-credential-store.test.ts', 'a write with no key available is refused before the store lock is taken'],
+  ['plugin-local-request.test.ts', 'dials the loopback literal with ONE proof'],
+  ['preview-path-lookup-forwarding.test.ts', 'T.X16 (c) an upstream that never answers the WS upgrade'],
+  ['preview-pool-upstream-stall.test.ts', 'a client abort never wedges the listener'],
+  ['provider-probe.test.ts', 'stalled upstream: probe waits out timeoutMs'],
+  ['terminal-ownership.test.ts', 'CodeRabbit: a live terminal_added decides all owner sockets concurrently'],
+  ['provider-auth-status.env.test.ts', 'X6: a hanging check is bounded; others still answer'],
+  ['session-load-worker.test.ts', 'X9 a throwing pooled task settles the outer promise'],
+  ['tunnel-readiness.test.ts', 'X9: one hung provider does not delay or blank the other three'],
+];
+
+describe('A-25 (p–z half): REWRITE cases hold no elapsed-time upper bound', () => {
+  const body = (src, title) => {
+    const at = src.indexOf(title);
+    expect(at, `case "${title}" present`).toBeGreaterThan(-1);
+    const rest = src.slice(at + title.length);
+    const next = rest.search(/\n\s*(?:it|describe)(?:\.\w+)*\(/);
+    return src.slice(at, next === -1 ? undefined : at + title.length + next);
+  };
+
+  it.each(PZ_REWRITES)('%s — %s', (file, title) => {
+    const src = read(`${DIR}${file}`);
+    expect(src, `${file} exists`).not.toBeNull();
+    const text = body(src, title);
+    // a lower bound on a clock reading ("it waited its own window") is not a budget; an upper bound is
+    if (/Date\.now\(\)|performance\.now\(\)/.test(text)) expect(text).not.toMatch(/\.toBeLessThan(?:OrEqual)?\(/);
+  });
+});

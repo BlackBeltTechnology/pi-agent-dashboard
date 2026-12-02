@@ -194,6 +194,84 @@ export const LIVENESS_ALLOW = [
     reason:
       "shimmed git (makeGitShim(\"sleep 5\") on PATH via useGitPath) spawned by checkoutRootsAsync, killed at its own probe timeout (timeout: 200): the probe returns null (fails closed) at that timeout. Slack 1.3 s (bound 1_500). Tells apart the shim's own sleep-5 exit (5 s), which yields the same null, so the bound is the only discriminator",
   },
+  {
+    file: "packages/deck3d/src/parse/harvest/__tests__/x4-hang-timeout.test.ts",
+    caseTitle: "times out promptly, names the slide and closes chromium",
+    assertion: "expect(elapsedMs, `parse took ${elapsedMs} ms with a ${TIMEOUT_MS} ms harvest timeout`).toBeLessThan(20_000)",
+    reason:
+      "real `bin/deck3d parse` child plus chromium (spawn in x4-hang-timeout.test.ts via runHangingParse): the parse must exit by the injected harvest timeout hook. Timeout: DECK3D_HARVEST_TIMEOUT_MS=500 (TIMEOUT_MS). Slack: 19.5 s (bound 20_000: cold chromium launch + ~8 MB harness injection + tsx boot, about 3.5 s, per the case comment). Tells apart the 60 s production default DEFAULT_HARVEST_TIMEOUT_MS (harvest/index.ts; deck3d-mermaid-harvest spec): stderr says `timeout` either way, so only the bound tells",
+  },
+  {
+    file: "packages/flows-plugin/src/bridge/__tests__/flow-tool-registry.test.ts",
+    caseTitle: "E13: output over the cap is cut off and the child killed within 2 s",
+    assertion: "expect(Date.now() - t0).toBeLessThan(2_500)",
+    reason:
+      "real `sh -c \"cat payload; sleep 30\"` child of createFlowTools().shell (default spawn in flow-tool-registry.test.ts): killed after crossing the 64 MiB output cap. Timeout: the 2 s kill window (flows-plugin spec). Slack: 500 ms (bound 2_500). Tells apart the child's own `sleep 30` end (30 s; case timeout 30_000): ok:false is identical once the sleep ends",
+  },
+  {
+    file: "packages/flows-plugin/src/bridge/__tests__/flow-tool-registry.test.ts",
+    caseTitle: "X1: timeout kills the child and its grandchild within 2 s",
+    assertion: "expect(Date.now() - t0).toBeLessThan(2_500)",
+    reason:
+      "real `sh` child with a `sleep 30 &` grandchild (createFlowTools().shell in flow-tool-registry.test.ts): the timeoutMs kill must resolve. Timeout: the 500 ms timeoutMs option plus the 2 s kill window (flows-plugin spec) = 2_500. Slack: 0 (bound 2_500). Tells apart the vitest default testTimeout 5_000 ms (no per-case timeout; the bound stays below it) and the grandchild's own `sleep 30` end (30 s): ok:false is identical later",
+  },
+  {
+    file: "packages/flows-plugin/src/bridge/__tests__/flow-tool-registry.test.ts",
+    caseTitle: "X2: abort kills the child and its grandchild within 2 s",
+    assertion: "expect(Date.now() - t0).toBeLessThan(2_000)",
+    reason:
+      "real `sh` child with a `sleep 30 &` grandchild (createFlowTools().shell in flow-tool-registry.test.ts): an abort must resolve. Timeout: the 2 s kill window (flows-plugin spec). Slack: 0 (bound 2_000). Tells apart the vitest default testTimeout 5_000 ms (no per-case timeout; the bound stays below it) and the grandchild's own `sleep 30` end (30 s): ok:false is identical later",
+  },
+  {
+    file: "scripts/__tests__/harness-audit-armed.test.mjs",
+    caseTitle: "unarmed survives empty polls; a create event arms; armed + empty poll exits within one interval",
+    assertion: "expect(exitedAt - t0).toBeLessThan(2500)",
+    reason:
+      "`bash docker/harness-audit.sh` recorder (spawn(\"bash\", …) in harness-audit-armed.test.mjs): armed + empty poll must exit on the next poll. Timeout: one injected PI_HARNESS_AUDIT_POLL_SECS interval, 1 s (harness-audit.sh:67). Slack: 1.5 s (bound 2500). Tells apart the 4 s Promise.race (an exit at 3.9 s passes the race) and the injected 60 s max lifetime, so only the bound tells",
+  },
+  {
+    file: "scripts/__tests__/harness-audit-armed.test.mjs",
+    caseTitle: "never armed: exits at the maximum lifetime (±1 s)",
+    assertion: "expect(exitedAt - t0).toBeLessThan(5600)",
+    reason:
+      "same `bash docker/harness-audit.sh` recorder (spawn(\"bash\", …) in harness-audit-armed.test.mjs): never armed, exits at its production maximum lifetime. Timeout: PI_HARNESS_AUDIT_MAX_SECS 4 injected (harness-audit.sh:68). Slack: 1.6 s (bound 5600: ±1 s whole-second `date +%s` skew plus one poll; the lower bound >= 2900 is not a budget). Tells apart the 8 s Promise.race and the 15_000 case timeout (an exit at 7.9 s passes the race), so only the bound tells",
+  },
+  {
+    file: "scripts/__tests__/test-down-recorder.test.mjs",
+    caseTitle: "a destroy line already present: recorder stopped promptly",
+    assertion: "expect(r.ms).toBeLessThan(2000)",
+    reason:
+      "`bash docker/test-down.sh` (spawnSync(\"bash\", [TEST_DOWN]) in down(), test-down-recorder.test.mjs): with the destroy line already written it must return without waiting. Timeout: none of its own (the wait is skipped, 0 s). Slack: 2 s for process start-up (bound 2000). Tells apart the production 10 s destroy wait (test-down.sh:105) it must not enter; spawnSync has no timeout option and blocks, so the 30_000 case timeout cannot fire and the bound is the only check",
+  },
+  {
+    file: "scripts/__tests__/test-down-recorder.test.mjs",
+    caseTitle: "a late destroy line is waited for (not cut off by an early stop)",
+    assertion: "expect(r.ms).toBeLessThan(4200)",
+    reason:
+      "same `bash docker/test-down.sh` spawnSync (test-down-recorder.test.mjs): a destroy line appearing at 2 s ends the wait on the line. Timeout: the destroy line's arrival at 2 s (appendLater(…, 2000)). Slack: 2.2 s (bound 4200; the lower bound >= 1900 is not a budget). Tells apart the injected PI_HARNESS_DESTROY_WAIT_SECS 5 s ceiling: ending at the ceiling instead of on the line would still pass status, so only the bound tells",
+  },
+  {
+    file: "scripts/__tests__/test-down-recorder.test.mjs",
+    caseTitle: "(P2) no destroy line ever: the wait is bounded at 10 s (+1 s)",
+    assertion: "expect(r.ms).toBeLessThan(11500)",
+    reason:
+      "same `bash docker/test-down.sh` spawnSync (test-down-recorder.test.mjs): with no destroy line the wait ends at the production ceiling. Timeout: the production 10 s PI_HARNESS_DESTROY_WAIT_SECS default (test-down.sh:104-105; docker-test-harness spec). Slack: 1.5 s (bound 11500; the lower bound >= 9800 is not a budget). Tells apart the 20_000 case timeout: spawnSync has no timeout option, so a wait of 19 s still returns status 0 and only the bound tells",
+  },
+  {
+    file: "scripts/__tests__/test-down-recorder.test.mjs",
+    caseTitle: "${mode} recorder → one warning, marker still written, no wait, compose down runs, exit 0",
+    assertion: "expect(r.ms).toBeLessThan(1500)",
+    reason:
+      "same `bash docker/test-down.sh` spawnSync (test-down-recorder.test.mjs): a dead/absent recorder must not enter the destroy wait (test-down.sh:43,70); one statement inside a `for` over two modes. Timeout: none of its own (the wait is skipped, 0 s). Slack: 1.5 s for process start-up (bound 1500). Tells apart the production 10 s destroy wait it must not enter: spawnSync has no timeout option, so a 10 s wait still returns status 0 and the 30_000 case timeout cannot fire; only the bound tells",
+  },
+  {
+    file: "packages/agent-teams-plugin/src/server/__tests__/messaging.test.ts",
+    caseTitle:
+      "teammate inside `sleep 30`: the urgent message aborts the tool run, the member reads the mail within urgentSettleWaitMs + 2 s, the wake turn is not re-aborted, the task stays in_progress, no lead idle notice for the aborted settle",
+    assertion: "expect(Date.now() - t0).toBeLessThan(2500 + 2000)",
+    reason:
+      "faux `pi --mode rpc` teammate process (spawn(\"pi\", …) in harness/faux-pi-rpc.ts, via startRealPiLink in messaging.test.ts): the urgent mail must reach the member's session. Timeout: production urgentSettleWaitMs default 2500 (configSchema.json, used in server/mail.ts). Slack: 2 s abort window (agent-teams-messaging spec), bound 2500 + 2000. Tells apart the 15_000 waitFor deadline of the same case: the mail arrival is identical up to that outer deadline, so the bound is the only discriminator",
+  },
 ];
 
 /**

@@ -1616,6 +1616,66 @@ function changeDeltaDirs() {
   return readdirSync(dir).sort();
 }
 
+describe('A-19: a real-process deadline that tells timeouts apart stays allow-listed once; a spawned-process latency measurement moves (tasks 11.2, 11.3, 13.7)', () => {
+  const MESSAGING = 'packages/agent-teams-plugin/src/server/__tests__/messaging.test.ts';
+  const SERVE = 'packages/mockup-loop/src/__tests__/mock-site-serve.test.ts';
+  const SERVE_BUDGET = 'packages/mockup-loop/src/__tests__/mock-site-serve.budget.test.ts';
+
+  it('messaging.test.ts has exactly one LIVENESS_ALLOW entry (the sleep-30 case) and one duration bound left; it is ALLOWED, never a finding', () => {
+    const entries = LIVENESS_ALLOW.filter((e) => e.file === MESSAGING);
+    expect(entries).toHaveLength(1);
+    expect(entries[0].caseTitle).toContain('teammate inside `sleep 30`');
+    expect(entries[0].assertion).toBe('expect(Date.now() - t0).toBeLessThan(2500 + 2000)');
+    const src = readFileSync(join(REPO_ROOT, MESSAGING), 'utf8');
+    expect(src.split('\n').filter((l) => l.includes('Date.now() - t0).toBeLessThan(2500 + 2000)'))).toHaveLength(1);
+    const res = analyzeBudgetAssertions(MESSAGING, src);
+    expect(res.findings).toEqual([]);
+    expect(res.allowed).toHaveLength(1);
+  });
+
+  it('mock-site-serve.test.ts has no allow-list entry; its blocking copy keeps the URL text and the budget copy holds the 30 s bound', () => {
+    expect(LIVENESS_ALLOW.filter((e) => e.file === SERVE)).toEqual([]);
+    expect(readFileSync(join(REPO_ROOT, SERVE), 'utf8')).toContain('http://localhost:${port}');
+    expect(readFileSync(join(REPO_ROOT, SERVE_BUDGET), 'utf8')).toMatch(/toBeLessThan\(30_000\)/);
+  });
+});
+
+describe('A-18: the flows-plugin kill deadlines nothing else tells apart are allow-listed, told apart by case title (task 13.5)', () => {
+  const FLOW_TOOLS = 'packages/flows-plugin/src/bridge/__tests__/flow-tool-registry.test.ts';
+
+  it('E13, X1 and X2 each have one entry with a distinct caseTitle; E13 and X1 reasons name the sh child, sleep 30 and 500 ms', () => {
+    const entries = LIVENESS_ALLOW.filter((e) => e.file === FLOW_TOOLS);
+    // test-plan A-18 says 2 (E13, X1); inventory row B-flows-04 (X2, `:330`) is a third kill deadline the guard flags.
+    expect(entries.map((e) => e.caseTitle.split(':')[0]).sort()).toEqual(['E13', 'X1', 'X2']);
+    expect(new Set(entries.map((e) => e.caseTitle)).size).toBe(entries.length);
+    for (const e of entries.filter((x) => /^(E13|X1):/.test(x.caseTitle))) {
+      expect(e.reason, e.caseTitle).toMatch(/`sh[` ]/);
+      expect(e.reason, e.caseTitle).toContain('sleep 30');
+      expect(e.reason, e.caseTitle).toContain('500 ms');
+    }
+  });
+
+  it('--list shows every flow-tool-registry entry ALLOWED and 0 FINDING in packages/flows-plugin/', () => {
+    const r = cli(['--list', 'packages/flows-plugin/']);
+    expect(r.status, r.stderr).toBe(0);
+    const lines = r.stdout.split('\n');
+    expect(lines.filter((l) => l.startsWith('FINDING'))).toEqual([]);
+    expect(lines.filter((l) => l.startsWith('ALLOWED') && l.includes('flow-tool-registry.test.ts'))).toHaveLength(
+      LIVENESS_ALLOW.filter((e) => e.file === 'packages/flows-plugin/src/bridge/__tests__/flow-tool-registry.test.ts').length,
+    );
+  });
+});
+
+describe('A-23: the moved deck3d build budget keeps its 4_500 ms per-slide threshold; the spec is not re-tuned (task 13.3)', () => {
+  it('p1-build-budget.budget.test.ts holds MS_PER_SLIDE = 4_500 and no 20 s / 60 s re-tune; deck3d-render has no delta', () => {
+    const src = readFileSync(join(REPO_ROOT, 'packages/deck3d/src/render/__tests__/p1-build-budget.budget.test.ts'), 'utf8');
+    expect(src).toMatch(/const MS_PER_SLIDE = 4_500;/);
+    expect(src).not.toMatch(/toBeLessThanOrEqual\((20|60)[_,]?000\)/);
+    expect(existsSync(join(REPO_ROOT, 'packages/deck3d/src/render/__tests__/p1-build-budget.test.ts'))).toBe(false);
+    expect(changeDeltaDirs()).not.toContain('deck3d-render');
+  });
+});
+
 describe('A-24: no behavioural-timeout spec is amended by the change', () => {
   it('the delta capabilities are exactly parallel-test-execution and ship-it-orchestrator; the worktree 10 s admission line is untouched', () => {
     expect(changeDeltaDirs()).toEqual(['parallel-test-execution', 'ship-it-orchestrator']);
@@ -1865,12 +1925,43 @@ describe('strict-mode output: ::error annotations, step summary, guard errors (D
 
 /** Prefixes whose rows have landed: each must list 0 FINDING lines (appended by each package group, deleted at the flip). */
 export const LANDED_PREFIXES = [
+  'packages/server/src/__tests__/',
+  'packages/server/',
   'packages/kb-plugin/',
   'packages/kb/',
   'packages/shared/',
   'packages/extension/',
   'packages/client/',
   'packages/kb-extension/',
+  'packages/agent-teams-plugin/',
+  'packages/apple-tools/',
+  'packages/automation-plugin/',
+  'packages/blackhole-plugin/',
+  'packages/blender/',
+  'packages/bus-client/',
+  'packages/chat-gateway/',
+  'packages/client-utils/',
+  'packages/craft-web-plugin/',
+  'packages/dashboard-plugin-runtime/',
+  'packages/deck3d/',
+  'packages/electron/',
+  'packages/flows-plugin/',
+  'packages/gmail-plugin/',
+  'packages/google-plugin/',
+  'packages/mcp-client-plugin/',
+  'packages/mcp-server-plugin/',
+  'packages/memory-eval/',
+  'packages/mockup-loop/',
+  'packages/nano-banana/',
+  'packages/obs-studio-plugin/',
+  'packages/path-containment-guard/',
+  'packages/roles-plugin/',
+  'packages/skill-atlas-plugin/',
+  'packages/subagents-plugin/',
+  'packages/system-one/',
+  'packages/untrusted-content-guard/',
+  'scripts/',
+  '.pi/skills/',
 ];
 
 describe('per-package exit check (D12, A-1, A-43)', () => {

@@ -499,3 +499,92 @@ describe("moved case keeps its threshold: electron tee latency (L-12, task 13.4)
   });
 });
 
+
+/**
+ * L-17 / L-18 (change: migrate-budget-assertions, design D8, tasks 3.2, 12.1, 12.2): a budget file must not carry an
+ * opt-in env gate of its own (the nightly lane IS the opt-in), and the formerly gated files really execute once the
+ * gate is gone.
+ */
+const OPT_IN_GATE_NAMES = ["PI_BENCH", "RUN_CI_SCENARIOS", "CI_SCENARIOS", "KB_MEASURE"];
+const GATE_CONDITION_RE = /(?:\.(?:runIf|skipIf|skip)|\bif)\s*\(([^)]*)\)/g;
+
+/** Lines of `src` where an opt-in gate name (exact, not a prefix) sits in a `runIf/skipIf/skip/if` condition. */
+export function optInGateFindings(src) {
+  const out = [];
+  const lines = src.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    for (const m of lines[i].matchAll(GATE_CONDITION_RE)) {
+      const names = OPT_IN_GATE_NAMES.filter((n) => new RegExp(`process\\.env\\.${n}(?![\\w$])`).test(m[1]));
+      if (names.length) out.push({ line: i + 1, names });
+    }
+  }
+  return out;
+}
+
+describe("L-17: no opt-in env gate in a budget file", () => {
+  it("flags (a) PI_BENCH skipIf, (b) CI_SCENARIOS runIf, (c) RUN_CI_SCENARIOS skipIf; not (d) a sizing knob, (e) a runtime gate, (f) a registration if", () => {
+    const flagged = (s) => optInGateFindings(s).length;
+    expect(flagged('describe.skipIf(process.env.PI_BENCH !== "1")("x", () => {});')).toBe(1);
+    expect(flagged("it.runIf(process.env.CI_SCENARIOS)('x', () => {});")).toBe(1);
+    expect(flagged('describe.skipIf(process.env.RUN_CI_SCENARIOS !== "1")("x", () => {});')).toBe(1);
+    expect(flagged("const n = Number(process.env.PI_BENCH_LIST_ALL ?? 100);")).toBe(0);
+    expect(flagged('describe.skipIf(!hasBlenderRuntime)("x", () => {});')).toBe(0);
+    expect(flagged("const adopted = probe();\nif (adopted) it('x', () => {});")).toBe(0);
+    expect(optInGateFindings("a\nb\nit.runIf(process.env.KB_MEASURE)('x', () => {});")).toEqual([{ line: 3, names: ["KB_MEASURE"] }]);
+  });
+
+  it("real tree: 0 offenders over every tracked *.budget.test.* file", () => {
+    const offenders = trackedBudgetFiles().flatMap((f) =>
+      optInGateFindings(fs.readFileSync(path.join(repoRoot, f), "utf8")).map((o) => `${f}:${o.line} (${o.names.join(", ")})`),
+    );
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe("L-18: the formerly gated budget files execute with the gates unset (strict verify-executed)", () => {
+  const FILES = [
+    "packages/server/src/__tests__/route-admission.budget.test.ts",
+    "packages/server/src/__tests__/provider-auth-fallback.budget.test.ts",
+    "scripts/__tests__/client-isolate-gate.budget.test.mjs",
+    "scripts/__tests__/coverage-report.budget.test.mjs",
+  ];
+
+  it("the .bench.test.ts originals are gone and route-admission still reads PI_BENCH_LIST_ALL", () => {
+    for (const f of ["route-admission", "provider-auth-fallback"]) {
+      expect(fs.existsSync(path.join(repoRoot, `packages/server/src/__tests__/${f}.bench.test.ts`))).toBe(false);
+    }
+    expect(fs.readFileSync(path.join(repoRoot, FILES[0]), "utf8")).toContain("PI_BENCH_LIST_ALL");
+  });
+
+  it("RUN_BUDGET_TESTS=1 vitest run: 0 skipped/pending/todo and at least one assertion per file", async () => {
+    const { verifyExecuted } = await import("../test-selection/verify-executed.mjs");
+    const os = await import("node:os");
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "budget-l18-"));
+    const outputFile = path.join(dir, "report.json");
+    const env = cleanEnv({ [LANE_VAR]: "1" });
+    for (const gate of ["PI_BENCH", "RUN_CI_SCENARIOS", "CI_SCENARIOS"]) delete env[gate];
+    try {
+      spawnSync(process.execPath, [VITEST_BIN, "run", ...FILES, "--reporter=json", `--outputFile=${outputFile}`], {
+        cwd: repoRoot,
+        env,
+        encoding: "utf8",
+        timeout: 280_000,
+        maxBuffer: 64 * 1024 * 1024,
+      });
+      const report = fs.existsSync(outputFile) ? JSON.parse(fs.readFileSync(outputFile, "utf8")) : null;
+      const verdict = verifyExecuted(FILES, report, repoRoot, { strict: true });
+      expect(verdict.message).toMatch(/^all 4 assigned file\(s\) executed/);
+      expect(verdict.ok).toBe(true);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }, 300_000);
+
+  it("falsifier: a skipped assertion makes the strict verify fail", async () => {
+    const { verifyExecuted } = await import("../test-selection/verify-executed.mjs");
+    const report = { testResults: [{ name: path.join(repoRoot, FILES[0]), assertionResults: [{ status: "passed" }, { status: "skipped" }] }] };
+    const v = verifyExecuted([FILES[0]], report, repoRoot, { strict: true });
+    expect(v.ok).toBe(false);
+    expect(v.weak[0].reason).toMatch(/1 skipped\/pending\/todo/);
+  });
+});
