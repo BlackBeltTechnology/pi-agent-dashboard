@@ -19,6 +19,8 @@ export const DENYLIST: readonly DenylistEntry[] = [
     reason:
       "single-provider credential write; the whole-map set_providers row remains the MCP surface",
   },
+  // See change: add-provider-advanced-settings.
+  { pattern: "/api/provider-overrides/", reason: "per-provider models.json block (headers, apiKey, baseUrl); credential-adjacent, UI-only like /api/providers/:name" },
   // See change: add-provider-models-refresh.
   { pattern: "/api/providers/:name/refresh", reason: "UI-only Settings → Refresh models trigger" },
   { pattern: "/api/browse/create-project", reason: "UI-only first-run convenience; agents use file_mkdir" },

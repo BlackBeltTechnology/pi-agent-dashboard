@@ -1,0 +1,3 @@
+# provider-override-routes.ts — index
+
+`GET`/`PUT /api/provider-overrides/:provider` on `models.json`. Exports `registerProviderOverrideRoutes(fastify, {networkGuard, piGateway, port})`, `parseRawBlockBody(raw, prefix)` (size check on raw bytes then JSON.parse; reusable). Scoped child plugin with raw-buffer JSON parser (so `__proto__` reaches `prototype_key`). 409 `owned_by_providers_json` / `set_by_extension` (catalogue `modelsSetByExtension`), 404 unknown. After PUT: `refreshModelRegistry()` + `credentials_updated` (no `refreshProviders`). Logs `[provider-overrides] put provider outcome code`, no values. See change: add-provider-advanced-settings.

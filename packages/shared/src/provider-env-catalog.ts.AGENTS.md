@@ -1,3 +1,5 @@
 # provider-env-catalog.ts
 
 Provider settings catalogue (UX metadata; pi judges readiness). `PROVIDER_ENV_CATALOG` (methods: `id`, `key` required/optional/none, `piLoginOption`, `envPassthrough`, `fields`, `check?`; `extraFields`) for `google-vertex`, `amazon-bedrock`, `azure`, `cloudflare-*`, `anthropic`; `PROVIDER_KEY_ENV` (pi-ai API-key vars); `COMMON_ENV_FIELDS`. Helpers `catalogIdFor` (`-api` twin → bare), `catalogEntry`, `providerMethods`, `catalogField`, `validateEnvName` (pattern, prototype names, `isReservedEnvName` w/ catalogue exception), `isSecretEnv` (secret / uncatalogued / userinfo URL), `missingFields` (one-of counts once), `detectMethod`, `ENV_MAX_*`. Drift-guarded by `server/src/__tests__/provider-env-catalog.drift.test.ts`. See change: add-provider-env-config.
+
+`EnvField.endpoint?: true` = endpoint-targeting field (sets `baseUrl`, not an env var; excluded from the drift names check and `catalogField`). Vertex `api-key` method has `vertexProject` + `vertexRegion` endpoint fields. See change: add-provider-advanced-settings.

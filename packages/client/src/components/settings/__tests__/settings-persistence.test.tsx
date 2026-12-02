@@ -360,9 +360,10 @@ describe("settings panel — custom-provider writes dispatch provider-auth-event
     await waitFor(() => expect(probe().ready).toBe(true));
 
     fireEvent.click(await screen.findByText("Edit"));
-    const row = screen.getByTestId("provider-row");
-    fireEvent.change(within(row).getByLabelText(/base url/i), { target: { value: "https://api2.example.com/v1" } });
-    fireEvent.click(within(row).getByText("Save"));
+    // Edit opens the provider dialog (add-provider-advanced-settings).
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText(/base url/i), { target: { value: "https://api2.example.com/v1" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(events).toHaveLength(1));
     await waitFor(() => expect(probe().loading).toBe(false));

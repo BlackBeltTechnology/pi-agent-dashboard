@@ -12,6 +12,7 @@
  */
 
 import { isReservedEnvName } from "./vault-delivery.js";
+import { VERTEX_REGIONS } from "./vertex-regions.js";
 
 export type EnvFieldKind = "text" | "secret" | "file" | "select" | "flag";
 /** Where the pane fills a value from instead of asking for it. */
@@ -30,6 +31,12 @@ export interface EnvField {
   /** `select` only. */
   default?: string;
   source?: EnvFieldSource;
+  /**
+   * Endpoint-targeting field: sets the provider's `baseUrl` (models.json
+   * block), never an `env` variable, so `name` is not a variable name and the
+   * pi-login drift check skips it. See change: add-provider-advanced-settings (D5).
+   */
+  endpoint?: boolean;
 }
 
 export interface EnvKeyCheck {
@@ -100,7 +107,10 @@ export const PROVIDER_ENV_CATALOG: Readonly<Record<string, ProviderEnvEntry>> = 
         key: "required",
         piLoginOption: "api-key",
         envPassthrough: false,
-        fields: [],
+        fields: [
+          { name: "vertexProject", label: "Project", kind: "text", endpoint: true },
+          { name: "vertexRegion", label: "Region", kind: "select", endpoint: true, options: ["global", ...VERTEX_REGIONS], default: "global" },
+        ],
         check: { kind: "vertex-count-tokens", model: "gemini-2.5-flash" },
       },
     ],
@@ -303,7 +313,7 @@ function knownFields(providerId: string): Map<string, EnvField> {
   for (const f of COMMON_ENV_FIELDS) out.set(f.name.toUpperCase(), f);
   for (const name of Object.hasOwn(PROVIDER_KEY_ENV, id) ? PROVIDER_KEY_ENV[id] : []) out.set(name, { name, label: name, kind: "secret" });
   const entry = catalogEntry(id);
-  for (const m of entry?.methods ?? []) for (const f of m.fields) out.set(f.name.toUpperCase(), f);
+  for (const m of entry?.methods ?? []) for (const f of m.fields) if (!f.endpoint) out.set(f.name.toUpperCase(), f);
   for (const f of entry?.extraFields ?? []) out.set(f.name.toUpperCase(), f);
   return out;
 }

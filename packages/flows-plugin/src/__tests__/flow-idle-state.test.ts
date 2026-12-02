@@ -18,6 +18,8 @@ import {
   resolveFlowSlot,
 } from "../client/flow-idle-state.js";
 import { reduceFlowEvent } from "../reducer.js";
+import { deriveChipFlow } from "../client/FlowsContextGroup.js";
+import { reduceFlowsSessionState } from "../client/FlowsSessionStateContext.js";
 
 function ev(type: string, data: Record<string, unknown>): DashboardEvent {
   return { seq: 1, timestamp: 0, sessionId: "s1", eventType: type, data } as unknown as DashboardEvent;
@@ -252,10 +254,15 @@ describe("resolveFlowSlot — decision table (E6)", () => {
     expect(r.attachmentConsumed).toBe(true);
   });
 
-  it("running in flowStates (not the latest flowState) still wins", () => {
-    const r = resolveFlowSlot({ ...base, live: completed, liveStates: new Map([["R", running], ["B", completed]]) });
+  // flowStates iterates in rank order: a running run ranked after the slot run
+  // wins; one ranked before it is a phantom and never shown.
+  // See change: fix-flow-reattach-per-run-state (D2).
+  it("running in flowStates ranked after the slot run still wins; ranked before it never does", () => {
+    const r = resolveFlowSlot({ ...base, live: completed, liveStates: new Map([["B", completed], ["R", running]]) });
     expect(r.mode).toBe("live");
     expect(r.flowState).toBe(running);
+    const phantom = resolveFlowSlot({ ...base, attachment: null, live: completed, liveStates: new Map([["R", running], ["B", completed]]) });
+    expect(phantom.flowState).toBe(completed);
   });
 
   it("attached + unconsumed + ready → idle (over a completed summary)", () => {
@@ -287,7 +294,7 @@ describe("resolveFlowSlot — decision table (E6)", () => {
       ...base,
       live: completed,
       liveStates: new Map([["B", completed]]),
-      lastFlowStartedAt: 200,
+      lastFlowStartedAt: 100 + 5_001,
     });
     expect(r.mode).toBe("live");
     expect(r.flowState).toBe(completed);
@@ -332,13 +339,15 @@ describe("isAttachmentConsumed — boundary (E7)", () => {
   it("null baseline never consumes", () => {
     expect(isAttachmentConsumed(null, 5000)).toBe(false);
   });
-  it("strict > against the baseline", () => {
-    expect(isAttachmentConsumed(1000, 999)).toBe(false);
-    expect(isAttachmentConsumed(1000, 1000)).toBe(false);
-    expect(isAttachmentConsumed(1000, 1001)).toBe(true);
+  // Strict > against the baseline plus the 5 s clock slack.
+  // See change: fix-flow-reattach-per-run-state (D2).
+  it("strict > against the baseline plus the clock slack", () => {
+    expect(isAttachmentConsumed(1000, 5999)).toBe(false);
+    expect(isAttachmentConsumed(1000, 6000)).toBe(false);
+    expect(isAttachmentConsumed(1000, 6001)).toBe(true);
   });
   it("coerces ISO timestamps; NaN counts as 0", () => {
-    expect(isAttachmentConsumed(1000, "1970-01-01T00:00:01.001Z")).toBe(true);
+    expect(isAttachmentConsumed(1000, "1970-01-01T00:00:06.001Z")).toBe(true);
     expect(isAttachmentConsumed(1000, Number.NaN)).toBe(false);
   });
 });
@@ -437,5 +446,41 @@ steps:
     for (const y of ["name: t\nsteps: []", "steps:\n  - type: code", "::: not yaml [", "name: t"]) {
       expect(buildIdleFlowState(y, { name: "t" }, { lenient: true }).kind).toBe("error");
     }
+  });
+});
+
+// ── fix-flow-reattach-per-run-state (D2) ───────────────────────────
+describe("phantom running run never wins the slot (E9)", () => {
+  const at = (eventType: string, timestamp: number, data: Record<string, unknown>) =>
+    ({ seq: 1, timestamp, eventType, data }) as unknown as DashboardEvent;
+  const steps = [{ id: "s1", stepType: "agent", agent: "a", blockedBy: [] }];
+
+  it("slot, panel slot and chip resolve to the newer finished run Q, never P", () => {
+    const s = reduceFlowsSessionState([
+      at("flow_started", 1000, { flowName: "p", runId: "P", task: "", steps }),
+      at("flow_started", 2000, { flowName: "q", runId: "Q", task: "", steps }),
+      at("flow_complete", 3000, { flowName: "q", runId: "Q", status: "success" }),
+    ]);
+    expect(s.flowState?.runId).toBe("Q");
+    const slot = resolveFlowSlot({
+      live: s.flowState,
+      liveStates: s.flowStates,
+      attachment: null,
+      idle: { kind: "loading" },
+      lastFlowStartedAt: s.lastFlowStartedAt,
+      flows: [],
+    });
+    expect(slot.mode).toBe("live");
+    expect(slot.flowState?.runId).toBe("Q");
+    const chip = deriveChipFlow({ flowState: s.flowState, flowStates: s.flowStates, attachment: null });
+    expect(chip).toEqual({ name: "q", status: { kind: "done" } });
+  });
+});
+
+describe("attach baseline clock slack (F4)", () => {
+  it("a replayed start within 5 s of the baseline does not consume; beyond it does", () => {
+    const T = Date.parse("2026-12-01T10:00:00Z");
+    expect(isAttachmentConsumed(T, new Date(T + 4_000).toISOString())).toBe(false);
+    expect(isAttachmentConsumed(T, new Date(T + 6_000).toISOString())).toBe(true);
   });
 });

@@ -189,7 +189,13 @@ const MDI_MARKER = "mdiZodiacAquarius";
 // so the card bar does not pull it in) and the flows i18n keys. develop sat at 652,734 B (2.6 KB headroom
 // after #1235/#1236); this change -> 656,830 B locally (CI matched local), 1,470 B over. Owner-approved raise:
 // 643 KiB (658,432 B, ~1.6 KB headroom). Smallest KiB step with CI headroom; not a general raise.
-const INDEX_GZ_CAP_BYTES = 643 * 1024;
+//
+// fix-flow-reattach-per-run-state (2026-12-01): 643 -> 645 KiB. Unavoidably eager: the flows reducer now folds
+// per run (run map, start-time ranking, snapshot seeding via `deserializeFlowState`) and the eager FLOWS dock
+// chip hosts the orphan-run re-ask (`useRunReattach`). 659,120 B locally and on CI, 688 B over. 644 KiB
+// (659,456 B) would leave only ~340 B for CI's compressor variance. Owner-approved raise: 645 KiB (660,480 B,
+// ~1.36 KB headroom). Smallest KiB step with CI headroom; not a general raise.
+const INDEX_GZ_CAP_BYTES = 645 * 1024;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(here, "../../dist");

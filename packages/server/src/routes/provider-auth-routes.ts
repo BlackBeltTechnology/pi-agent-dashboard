@@ -23,6 +23,7 @@ import type { CatalogueReadyResponse, LegacyProviderIdsResponse } from "@blackbe
 import type { FastifyInstance } from "fastify";
 import { auditLine, auditPrefix, auditRequestFields } from "../auth/audit-log.js";
 import { beginFlow, isPluginFlow } from "../auth/begin-flow.js";
+import { readStoredBlock } from "../auth/models-json-store.js";
 import {
   abortAllFlows,
   cancelFlow,
@@ -435,7 +436,9 @@ export function registerProviderAuthRoutes(
         // D8 — a Vertex key is checked in the background; the save never waits.
         const check = providerMethods(authJsonKey).find((m) => m.check)?.check;
         if (check && typeof patch.key === "string") {
+          const blockBaseUrl = readStoredBlock(authJsonKey)?.baseUrl;
           startVertexKeyCheck(authJsonKey, patch.key, check.model, {
+            baseUrl: typeof blockBaseUrl === "string" ? blockBaseUrl : undefined,
             ...deps.keyCheck,
             log: (line) => auditLine("provider-auth", "key_check", { provider: auditPrefix(line.provider, 64), state: line.state, status: String(line.status ?? "") }),
           }).catch(() => {}); // settles its own result; never rejects, never awaited by the save

@@ -20,8 +20,9 @@ import { useState } from "react";
 import { FLOW_ICON_BUTTON_CLASS, FlowEditMenu } from "./FlowEditMenu.js";
 import { useFlowsSessionState } from "./FlowsSessionStateContext.js";
 import { useFlowAttachment } from "./flow-attach-store.js";
-import { type FlowAttachment, isAttachmentConsumed } from "./flow-idle-state.js";
+import { type FlowAttachment, findRunning, isAttachmentConsumed } from "./flow-idle-state.js";
 import { FlowActionDialogs, useFlowActions } from "./useFlowActions.js";
+import { useRunReattach } from "./useRunReattach.js";
 
 export type ChipStatus =
   | { kind: "running"; done: number; total: number }
@@ -42,8 +43,10 @@ function stepCounts(s: FlowState): { done: number; total: number } {
 }
 
 /**
- * The flow the chip names: a running flow wins (slot priority), then an
+ * The flow the chip names: a running flow wins (slot priority; the last
+ * running entry in rank order, never one older than the slot run), then an
  * attached not-yet-started flow, then the last completed flow; none → null.
+ * See change: fix-flow-reattach-per-run-state (D2).
  */
 export function deriveChipFlow(input: {
   flowState: FlowState | null;
@@ -52,8 +55,7 @@ export function deriveChipFlow(input: {
   lastFlowStartedAt?: unknown;
 }): ChipFlow | null {
   const { flowState, flowStates, attachment, lastFlowStartedAt } = input;
-  let running: FlowState | null = flowState?.status === "running" ? flowState : null;
-  if (!running) for (const s of flowStates.values()) if (s.status === "running") running = s;
+  const running = findRunning(flowState, flowStates);
   if (running) return { name: running.flowName, status: { kind: "running", ...stepCounts(running) } };
   if (attachment && !isAttachmentConsumed(attachment.baselineStartedAt, lastFlowStartedAt)) {
     return { name: attachment.name, status: { kind: "not-started" } };
@@ -97,6 +99,8 @@ export function FlowsContextGroup({ session }: { session: DashboardSession }) {
   const actions = useFlowActions(session.id, { editModeWhen: "has-flows", menuOpen: editOpen, autoAskCatalog: true });
   const { flowState, flowStates, lastFlowStartedAt } = useFlowsSessionState(session.id);
   const attachment = useFlowAttachment(session.id);
+  // Single host per viewed session for the orphan-run re-ask (D5).
+  useRunReattach(session.id);
 
   if (!actions.catalogKnown || !actions.hasFlows) return null;
 

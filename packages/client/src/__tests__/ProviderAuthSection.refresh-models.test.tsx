@@ -102,11 +102,13 @@ describe("Refresh models row control", () => {
     window.removeEventListener(PROVIDER_AUTH_EVENT, onEvent);
   });
 
-  it("is not rendered in edit mode (F4)", async () => {
+  it("is not rendered in the Edit dialog (F4)", async () => {
     const c = await mount({ refreshCalls: [] });
     expect(button(c)).toBeTruthy();
     fireEvent.click(c.getByText("Edit"));
-    expect(button(c)).toBeNull();
+    // Edit opens the provider dialog; the control stays on the row only.
+    const dialog = await c.findByRole("dialog");
+    expect(dialog.querySelector('[data-testid="provider-refresh-models"]')).toBeNull();
   });
 
   it("is disabled while the row's removal is pending (F5)", async () => {

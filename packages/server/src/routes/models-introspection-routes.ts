@@ -34,7 +34,7 @@ export interface RegistryModel {
   thinkingLevelMap?: Record<string, unknown>;
 }
 
-type ExcludedReason = null | "no-credential" | "oauth-incompatible";
+type ExcludedReason = null | "no-credential" | "oauth-incompatible" | "command_value";
 
 /** Minimal registry surface consumed by the introspection route. */
 export interface ModelsIntrospectionRegistry {

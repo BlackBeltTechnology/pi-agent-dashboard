@@ -5,7 +5,7 @@
  * See change: honor-native-models-json-metadata (test-plan E1/E2/E3/X1).
  */
 import { describe, expect, it } from "vitest";
-import { flattenModelsJson } from "../models-json-reader.js";
+import { flattenModelsJson, parsePiJson, readProviderBlocks } from "../models-json-reader.js";
 
 describe("flattenModelsJson — native nested flatten (E1)", () => {
   it("flattens providers.<p>.models[] stamping the parent provider, carrying all fields", () => {
@@ -141,5 +141,32 @@ describe("flattenModelsJson — samplingParamsByThinkingLevel passthrough (pi 1.
       providers: { p: { models: [{ id: "m", samplingParamsByThinkingLevel: byLevel }] } },
     });
     expect(out[0].samplingParamsByThinkingLevel).toEqual(byLevel);
+  });
+});
+
+describe("readProviderBlocks + parsePiJson — pi syntax, every block (E01 / task 1.5)", () => {
+  it("reads a BOM + // comment + trailing comma file; endpoint-only and override-only blocks returned, malformed absent", () => {
+    const text =
+      "\uFEFF// my models\n" +
+      JSON.stringify({
+        providers: {
+          "google-vertex": { baseUrl: "https://aiplatform.googleapis.com/v1/projects/p/locations/global" },
+          openai: { modelOverrides: { "gpt-5": { maxTokens: 1 } } },
+          bad: "a string",
+        },
+      }).replace('"bad":"a string"}', '"bad":"a string",}');
+    const blocks = readProviderBlocks(parsePiJson(text));
+    expect(Object.keys(blocks).sort()).toEqual(["google-vertex", "openai"]);
+    expect(blocks["google-vertex"].baseUrl).toContain("aiplatform");
+    expect(blocks.openai.modelOverrides).toBeDefined();
+  });
+
+  it("a legacy shape (no providers object) yields no blocks and never throws", () => {
+    expect(readProviderBlocks([{ provider: "x", id: "y" }])).toEqual({});
+    expect(readProviderBlocks(null)).toEqual({});
+  });
+
+  it("/* */ comments stay unparseable, as in pi", () => {
+    expect(() => parsePiJson('/* c */ {"providers":{}}')).toThrow();
   });
 });

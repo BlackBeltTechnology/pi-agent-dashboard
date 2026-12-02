@@ -19,17 +19,16 @@
  * See change: redesign-providers-settings-page.
  */
 
-import { Dialog } from "@blackbelt-technology/pi-dashboard-client-utils/Dialog";
 import { catalogEntry } from "@blackbelt-technology/pi-dashboard-shared/provider-env-catalog.js";
 import type { OAuthFlowStatus, ProviderAuthStatus } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import { mdiArrowRight, mdiLoading } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { testProvider } from "../../lib/api/providers-api.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { SearchableSelectDialog, type SelectOption } from "../primitives/SearchableSelectDialog.js";
 import { OAuthFlowView } from "./OAuthFlowView.js";
+import { PaneShell } from "./PaneShell.js";
 import { type ApiKeySaveBody, type ApiKeySaveFailure, type EnvDraft, KeyCheckFailedNotice, ProviderEnvFields } from "./ProviderEnvFields.js";
 import { derivePillView, ProviderHealthPill } from "./ProviderHealthPill.js";
 
@@ -224,28 +223,6 @@ function ProviderPicker({ statuses, onClose, onSelect }: {
       onCancel={onClose}
       placeholder={i18nT("providers.searchProviders", undefined, "Search providers…")}
     />
-  );
-}
-
-// ── Pane shell ───────────────────────────────────────────────────────────────
-
-function PaneShell({ title, onBack, onClose, children, footer }: {
-  title: string;
-  onBack: () => void;
-  onClose: () => void;
-  children: React.ReactNode;
-  footer?: React.ReactNode;
-}) {
-  return (
-    <Dialog open onClose={onClose} title={title} size="sm">
-      {children}
-      <div className="flex justify-end gap-2 pt-3">
-        <button type="button" onClick={onBack} className="px-3 py-1.5 text-xs rounded bg-[var(--bg-tertiary)] hover:bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-secondary)]">
-          {i18nT("common.back", undefined, "Back")}
-        </button>
-        {footer}
-      </div>
-    </Dialog>
   );
 }
 

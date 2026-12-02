@@ -5119,3 +5119,23 @@ See change: prove-vault-bridge-tls.
 Other clients (MCP, curl) reusing `pi_tls_` token: hub refuses + marks on any non-proven channel. MCP and QR tokens stay plain.
 
 See change: prove-vault-bridge-tls.
+
+## Why is Advanced read-only for my provider?
+
+Dialog shows reason. Nothing writes until fixed.
+- `has_comments`: `~/.pi/agent/models.json` has `//` comment. Rewrite would drop it. Remove comment or edit file by hand.
+- `set_by_extension`: another pi extension sets provider models (e.g. `modifyModels`). Endpoint/Models/JSON locked.
+- `unreadable`: pi cannot parse file (incl. `/* */` comments). Fix syntax.
+- `legacy_shape` (no `providers` object) / `invalid_before` (file already fails pi): fix file first.
+- Vertex Region also read-only here. Use Save key without region.
+
+See change: add-provider-advanced-settings.
+
+## Vertex API key 404 on gemini model?
+
+Key sent to project-less host. Some models 404 there.
+- Provider settings → Vertex → API key → set Project + Region.
+- Writes `baseUrl` `https://<r>-aiplatform.googleapis.com/v1/projects/<p>/locations/<r>` (`global` → `https://aiplatform.googleapis.com/…/locations/global`).
+- Key check runs under that `baseUrl`. 404 → "model or region not available".
+
+See change: add-provider-advanced-settings.

@@ -981,6 +981,20 @@ export interface ProviderInfo {
    * custom OAuth provider needs its login button.
    */
   custom?: boolean;
+  /**
+   * True when another extension registered this provider with `models` or
+   * `oauth.modifyModels` (the bridge's own registrations excluded); Endpoint /
+   * Models / JSON stay read-only. See change: add-provider-advanced-settings (D2).
+   */
+  modelsSetByExtension?: true;
+  /** Base provider id when this id is a `providers.json` copy (`copyOf`). */
+  copyOf?: string;
+  /**
+   * Copy-row warning. `needs_key`: base not signed in / key unresolvable in the
+   * session; `name_taken`: id now used by a pi built-in (copy not registered);
+   * `command_key`: base key is a command (server-side warning, set by the server).
+   */
+  rowWarning?: "needs_key" | "command_key" | "name_taken";
 }
 
 /** Role assignment info (from pi-flows role-manager) */

@@ -25,7 +25,9 @@ The FLOWS subcard SHALL render a status pill above the action button row wheneve
   per open question not yet sent, via `usePluginSend`; disabled when all are sent.
 - An "Abort" button when status is `"running"`. Click sends
   `{ type: "plugin_action", pluginId: "flows", action: "flow.abort", sessionId }`
-  via `usePluginSend`. The pill SHALL NOT send a `flow_control` message.
+  via `usePluginSend`, then, when the run carries a `runId`,
+  `{ type: "plugin_action", pluginId: "flows", action: "flow.dismiss-summary", sessionId, payload: { runId } }`
+  so the aborted run is closed and never shown again. The pill SHALL NOT send a `flow_control` message.
 
 #### Scenario: Pill renders when flow is running
 
@@ -73,6 +75,13 @@ The FLOWS subcard SHALL render a status pill above the action button row wheneve
 - **GIVEN** one open question `q-7f2` not yet sent
 - **WHEN** the user clicks **Ask session** on the pill
 - **THEN** the plugin SHALL dispatch `{ type: "plugin_action", pluginId: "flows", action: "flow.ask-session", sessionId, payload: { questionId: "q-7f2", requestId } }`
+
+#### Scenario: Pill Abort closes the run by runId
+
+- **GIVEN** the pill is rendering running run `r9`
+- **WHEN** the user clicks the "Abort" button
+- **THEN** the plugin SHALL dispatch `flow.abort` and then `flow.dismiss-summary` with `payload: { runId: "r9" }`
+- **AND** the pill SHALL NOT render for run `r9` afterwards
 
 ### Requirement: Flow activity badge no longer claims `session-card-badge`
 
