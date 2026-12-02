@@ -16,7 +16,7 @@ import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import Fastify, { type FastifyInstance } from "fastify";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { __resetPathDenials, listPathDenials } from "../access/access-denials.js";
 import { __resetAccessGrants, recordGrant } from "../access/access-grants.js";
 import { createDigestGate, type DigestGate, type DigestLane } from "../lib/digest-gate.js";
@@ -185,10 +185,9 @@ describe("GET /api/file/digest — non-regular files (E7)", () => {
     execFileSync("mkfifo", [path.join(cwd, "pipe")]);
     app = makeApp();
     await app.ready();
-    const t0 = Date.now();
+    // A blocked FIFO open would hang until the package testTimeout; no elapsed bound is asserted.
     const res = await app.inject({ method: "GET", url: digestUrl("pipe") });
     expect(res.statusCode).toBe(404);
-    expect(Date.now() - t0).toBeLessThan(1000);
   });
 
   it("404 for a missing file inside cwd", async () => {
@@ -205,13 +204,12 @@ describe("GET /api/file/digest — opted-out never held (X9)", () => {
     await fsp.writeFile(path.join(outside, "x.txt"), "x");
     app = makeApp();
     await app.ready();
-    const t0 = Date.now();
+    // A held request would hang until the package testTimeout; no elapsed bound is asserted.
     const res = await app.inject({
       method: "GET",
       url: digestUrl(path.join(outside, "x.txt")),
       headers: OPT_OUT,
     });
-    expect(Date.now() - t0).toBeLessThan(1000);
     expect(res.statusCode).toBe(403);
     const body = res.json();
     expect(body.error).toBe("path outside working directory");
@@ -240,9 +238,7 @@ describe.skipIf(!posix)("GET /api/file/digest — grant-admitted swap (X10)", ()
     await app.ready();
     for (const p of [fifo, alias]) {
       const read = await app.inject({ method: "GET", url: readUrl(p), headers: OPT_OUT });
-      const t0 = Date.now();
       const dig = await app.inject({ method: "GET", url: digestUrl(p), headers: OPT_OUT });
-      expect(Date.now() - t0).toBeLessThan(1000);
       expect(read.statusCode).toBe(403);
       expect(dig.statusCode).toBe(403);
       expect(dig.json()).toMatchObject({ success: false, error: "path outside working directory" });
@@ -305,7 +301,7 @@ describe("GET /api/file/digest — load bound (P1–P3)", () => {
     expect(done[0]).toBe("b");
   });
 
-  it("P3: a client abort releases the slot within 100 ms", async () => {
+  it("P3: a client abort releases the slot", async () => {
     const gate = createDigestGate(2);
     await bigFile("big1.bin", 200);
     await bigFile("big2.bin", 200);
@@ -322,9 +318,8 @@ describe("GET /api/file/digest — load bound (P1–P3)", () => {
     await new Promise((r) => setTimeout(r, 25));
     expect(gate.stats().active).toBeGreaterThan(0);
     await Promise.all(aborted);
-    const t0 = Date.now();
-    while (gate.stats().active > 0 && Date.now() - t0 < 1000) await new Promise((r) => setTimeout(r, 5));
-    expect(Date.now() - t0).toBeLessThan(100);
+    // The "within 100 ms" bound lives in `file-digest-endpoint.budget.test.ts`; here the slot is just released.
+    await vi.waitFor(() => expect(gate.stats().active).toBe(0), { timeout: 10_000, interval: 5 });
     expect(gate.stats().active).toBe(0);
     // A third digest is served straight away.
     await fsp.writeFile(path.join(cwd, "a.txt"), "a");

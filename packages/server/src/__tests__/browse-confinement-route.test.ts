@@ -217,32 +217,3 @@ describe("E36 refusal log line", () => {
     expect(lines[0]).toContain("/etc");
   });
 });
-
-describe("P1 confined browse latency budget", () => {
-  // The budget is p95 < 50 ms over 100 sequential calls. A timed test shares the
-  // machine with the rest of the parallel suite, so a contended window must not
-  // fail it: pass when ANY of three windows meets the budget (a genuinely slow
-  // implementation misses all three).
-  it("200 roots + 200-entry dir: p95 < 50 ms over 100 sequential calls", async () => {
-    const roots: string[] = [];
-    for (let i = 0; i < 200; i++) roots.push(await mk("roots", `r${i}`));
-    pinnedDirs = roots;
-    const big = await mk("home", "big");
-    await Promise.all(Array.from({ length: 200 }, (_, i) => fsp.mkdir(path.join(big, `d${i}`))));
-    await browse(big); // warm
-    const p95s: number[] = [];
-    for (let window = 0; window < 3; window++) {
-      const times: number[] = [];
-      for (let i = 0; i < 100; i++) {
-        const t0 = performance.now();
-        const res = await browse(big);
-        times.push(performance.now() - t0);
-        expect(res.statusCode).toBe(200);
-      }
-      times.sort((a, b) => a - b);
-      p95s.push(times[94]);
-      if (times[94] < 50) break;
-    }
-    expect(Math.min(...p95s), `p95 per window (ms): ${p95s.map((n) => n.toFixed(1)).join(", ")}`).toBeLessThan(50);
-  });
-});

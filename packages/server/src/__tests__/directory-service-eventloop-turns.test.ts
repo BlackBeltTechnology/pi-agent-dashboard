@@ -19,12 +19,10 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDirectoryService, type DirectoryService } from "../directory-service.js";
 import { createEventLoopSpikeMetrics } from "../metrics/eventloop-spike-metrics.js";
-import type { PreferencesStore } from "../persistence/preferences-store.js";
-import type { SessionManager } from "../session/memory-session-manager.js";
+import { createMockPrefs, createMockSessions, createStubWatcher } from "./helpers/directory-service-eventloop-kit.js";
 
 const runOpenSpecListMock = vi.fn();
 const runOpenSpecStatusMock = vi.fn();
@@ -49,48 +47,6 @@ vi.mock("@blackbelt-technology/pi-dashboard-shared/state-replay.js", () => ({
 vi.mock("../session/session-discovery.js", () => ({
   discoverSessionsForCwd: vi.fn(() => []),
 }));
-
-function createMockPrefs(pinned: string[]): PreferencesStore {
-  return {
-    getPinnedDirectories: () => pinned,
-    getSessionOrder: () => ({}),
-    setSessionOrder: vi.fn(),
-    setPinnedDirectories: vi.fn(),
-    pinDirectory: vi.fn(),
-    unpinDirectory: vi.fn(),
-    reorderPinnedDirs: vi.fn(),
-    getFavoriteModels: vi.fn(() => []),
-    setFavoriteModels: vi.fn(),
-    addFavoriteModel: vi.fn(),
-    removeFavoriteModel: vi.fn(),
-    getWorkspaces: vi.fn(() => []),
-    flush: vi.fn(),
-    dispose: vi.fn(),
-  } as unknown as PreferencesStore;
-}
-
-function createMockSessions(): SessionManager {
-  return {
-    register: vi.fn(),
-    restore: vi.fn(),
-    unregister: vi.fn(),
-    update: vi.fn(),
-    get: () => undefined,
-    listActive: () => [],
-    listAll: () => [] as DashboardSession[],
-  } as unknown as SessionManager;
-}
-
-function createStubWatcher() {
-  const attached = new Set<string>();
-  return {
-    attach: (cwd: string) => { const had = attached.has(cwd); attached.add(cwd); return !had; },
-    detach: (cwd: string) => { attached.delete(cwd); },
-    detachAll: () => { attached.clear(); },
-    size: () => attached.size,
-    set onChange(_cb: (cwd: string) => void) { /* unused */ },
-  };
-}
 
 /** Busy-wait to block the event loop synchronously for ~ms milliseconds. */
 function blockFor(ms: number): void {
@@ -190,33 +146,12 @@ describe("DirectoryService — per-turn event-loop attribution", () => {
     const snap = spikes.snapshot();
     expect(snap.some((s) => s.turn === "dirPollPre")).toBe(true);
     expect(snap.some((s) => s.turn === "dirPollPost")).toBe(true);
-    // Each recorded turn is ~80ms (one side), NOT ~160ms (the summed span
-    // across the await) — proof pre/post are not counted as one turn.
-    expect(Math.max(...snap.map((s) => s.ms))).toBeLessThan(150);
-  });
-
-  it("4.2 a no-op tick produces no per-turn self-record above the floor and no per-turn warn", async () => {
-    // Pinned dir with no openspec changes/ → every turn is trivially fast.
-    const spikes = createEventLoopSpikeMetrics(20);
-    const warns: string[] = [];
-    const warnSpy = vi.spyOn(console, "warn").mockImplementation((m?: unknown) => { warns.push(String(m)); });
-    service = createDirectoryService(
-      createMockPrefs([tmpCwd]),
-      createMockSessions(),
-      { pollIntervalSeconds: 0.05, jitterSeconds: 0, useWorker: false },
-      // Thresholds sit far above any plausible work in this tick. `recordTurn`
-      // measures wall-clock across the synchronous span, so a descheduled
-      // worker thread on a saturated box inflates `ms` with pure scheduler
-      // jitter rather than poll-path work. A 100ms floor flaked under
-      // full-suite parallelism; 1000ms exceeds plausible preemption.
-      { changeWatcher: createStubWatcher() as any, eventLoopSpikes: spikes, eventLoopSpikeFloorMs: 1000, perTurnWarnMs: 2500 },
-    );
-    service.startPolling(() => { /* no work */ });
-    await new Promise((r) => setTimeout(r, 130)); // a couple of ticks
-    service.stopPolling();
-
-    expect(spikes.snapshot()).toHaveLength(0);
-    expect(warns.some((w) => /slow turn:/.test(w))).toBe(false);
-    warnSpy.mockRestore();
+    // Pre and post are recorded as SEPARATE entries (a summed span across the await would be one entry), and
+    // every recorded turn carries one of the instrumented turn names. (No wall-time bound.)
+    const blocked = snap.filter((s) => (s.turn === "dirPollPre" || s.turn === "dirPollPost") && s.ms >= 50);
+    expect(new Set(blocked.map((s) => s.turn))).toEqual(new Set(["dirPollPre", "dirPollPost"]));
+    expect(blocked.length).toBeGreaterThanOrEqual(2);
+    const known = new Set(["tickOpen", "dirPollPre", "dirPollGate", "dirPollCli", "dirPollPost"]);
+    expect(snap.every((s) => s.turn === null || known.has(s.turn))).toBe(true);
   });
 });

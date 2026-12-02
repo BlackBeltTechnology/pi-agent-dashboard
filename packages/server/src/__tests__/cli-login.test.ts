@@ -99,15 +99,17 @@ describe("pi-dashboard login --local", () => {
 
   it("bounds the request: a server that accepts but never answers cannot hang the recovery command", async () => {
     const err = sink();
+    let seenSignal: AbortSignal | undefined;
     const fetchImpl = vi.fn((_url: unknown, init?: RequestInit) =>
       new Promise((_resolve, reject) => {
+        seenSignal = init?.signal ?? undefined;
         init?.signal?.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "TimeoutError" })));
       }),
     ) as unknown as typeof fetch;
-    const t0 = Date.now();
     const code = await cmdLogin(["--local"], { port: 8000 }, { fetchImpl, localToken: "lt", out: () => {}, err: err.fn, timeoutMs: 50 });
     expect(code).toBe(1);
-    expect(Date.now() - t0).toBeLessThan(2000);
+    // The command's own request timer aborted the fetch (not the outer test timeout).
+    expect(seenSignal?.aborted).toBe(true);
     expect(err.lines.join("\n")).toMatch(/dashboard not running|aborted/);
   });
 });

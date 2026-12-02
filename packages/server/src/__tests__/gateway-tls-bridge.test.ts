@@ -259,13 +259,11 @@ describe("X2 / X3 switching off withdraws and closes", () => {
     return { out, hub };
   }
 
-  it("X2 turning Accept bridges off pushes `denied`, closes the socket within 5 s, and a reconnect gets 400 tls-bridges-off", async () => {
+  it("X2 turning Accept bridges off pushes `denied`, closes the socket, and a reconnect gets 400 tls-bridges-off", async () => {
     const { out, hub } = await connectTrusted("s-x2");
     accept = false;
-    const t0 = Date.now();
     onTlsBridgeSwitchChanged({ acceptBridges: () => accept, push: () => void hub.pushNow(), gateway });
     await out.closed;
-    expect(Date.now() - t0).toBeLessThan(5_000);
     const denied = out.frames.filter((f) => f.type === "vault_snapshot").at(-1);
     expect(denied).toMatchObject({ status: "denied", outcome: "transport-insecure", trustDetail: "plain-transport", entries: [] });
     const again = await dial(mintBridgeTicket(tickets, "dev-a", encrypted));

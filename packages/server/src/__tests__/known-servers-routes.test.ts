@@ -138,136 +138,33 @@ import { EventEmitter } from "node:events";
 import { advertiseDashboard, stopAdvertising } from "@blackbelt-technology/pi-dashboard-shared/mdns-discovery.js";
 import { type ProveResult, proveServerIdentity } from "@blackbelt-technology/pi-dashboard-shared/server-pinning.js";
 import { Service } from "bonjour-service";
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify from "fastify";
 import { vi } from "vitest";
 import { ensureServerIdentity, signNonce } from "../auth/identity.js";
-import { createNetworkGuard } from "../auth/localhost-guard.js";
-import type { createKnownServerMoves } from "../known-server-moves.js";
 import { PairedDeviceRegistry } from "../pairing/paired-devices.js";
 import { PairingManager } from "../pairing/pairing.js";
 import { buildSelfServer, wirePeerServers } from "../peer-servers.js";
 import { registerKnownServersRoutes } from "../routes/known-servers-routes.js";
 import { registerPairingRoutes } from "../routes/pairing-routes.js";
-import { stampLegacyHook } from "../test-support/local-credential-stamp.js";
+import { type Ctx, createKnownServersKit } from "./helpers/known-servers-kit.js";
 
-const TOKEN = "ks-local-token";
 const T0 = "2026-01-01T00:00:00.000Z";
 const F = "sha256:FFFF";
 const G = "sha256:GGGG";
 
-interface Ctx {
-  app: FastifyInstance;
-  prove: ReturnType<typeof vi.fn>;
-  fetchImpl: ReturnType<typeof vi.fn>;
-  lookup: ReturnType<typeof vi.fn>;
-  answers: Record<string, ProveResult | "hang">;
-  moves: ReturnType<typeof createKnownServerMoves>;
-  suggest: { current?: { host: string; port: number } };
-}
-
 describe("known-servers routes (identity pinning)", () => {
-  let home: string;
-  let origHome: string;
+  const kit = createKnownServersKit();
   let ctx: Ctx;
-  const apps: FastifyInstance[] = [];
+  const { entries, seed, operator, trustedPeer, apps } = kit;
 
-  const entries = () => loadConfig().knownServers;
-  const seed = (list: unknown[]) => {
-    writeConfigPartial({ knownServers: list as never });
-  };
-
-  async function mkCtx(
-    opts: {
-      moves?: Partial<ReturnType<typeof createKnownServerMoves>>;
-      /** Use the real bounded `proveServerIdentity` over `fetchImpl` instead of the `prove` seam. */
-      realProve?: boolean;
-      fetchImpl?: typeof fetch;
-      timeouts?: { challengeMs?: number; dnsMs?: number; httpMs?: number } | null;
-      log?: (m: string) => void;
-      /** This server's own fingerprint (harden-peer-address-identity). */
-      own?: string;
-    } = {},
-  ): Promise<Ctx> {
-    const app = Fastify();
-    apps.push(app);
-    stampLegacyHook(app, TOKEN);
-    app.addHook("onRequest", async (req) => {
-      if (req.headers["x-test-device"] === "1") (req as unknown as { authVia: string }).authVia = "device";
-    });
-    const answers: Record<string, ProveResult | "hang"> = {};
-    const prove = vi.fn(async (baseUrl: string): Promise<ProveResult> => {
-      // http routes key as `host:port`; https routes keep their scheme (`https://host:port`).
-      const a = answers[baseUrl.replace(/^http:\/\//, "")];
-      if (a === "hang") return new Promise(() => {});
-      return a ?? { refused: "unreachable" };
-    });
-    const fetchImpl = vi.fn(
-      (opts.fetchImpl as never) ?? (async () => new Response(JSON.stringify({ ok: true, pid: 1 }), { status: 200 })),
-    );
-    const lookup = vi.fn(async () => ({ address: "192.168.16.9", family: 4 }));
-    const suggest: Ctx["suggest"] = {};
-    const moves = {
-      onPeer: async () => {},
-      onPeerDown: () => {},
-      suggestionFor: () => suggest.current,
-      withdraw: vi.fn(),
-      ...(opts.moves ?? {}),
-    } as unknown as ReturnType<typeof createKnownServerMoves>;
-    registerKnownServersRoutes(app, {
-      networkGuard: createNetworkGuard(["192.168.16.0/24"]),
-      getPeerServers: () => new Map(),
-      localToken: TOKEN,
-      hostAdmission: () => ({
-        allowedHosts: [],
-        publicBaseUrls: [],
-        configuredOrigins: [],
-        getLiveTunnelOrigins: () => [],
-        bindHost: "localhost",
-      }),
-      ...(opts.realProve ? {} : { prove }),
-      lookup,
-      fetchImpl: fetchImpl as unknown as typeof fetch,
-      moves,
-      ...(opts.own ? { ownFingerprint: () => opts.own } : {}),
-      log: opts.log ?? (() => {}),
-      ...(opts.timeouts === null ? {} : { timeouts: opts.timeouts ?? { challengeMs: 100, dnsMs: 100, httpMs: 80 } }),
-    });
-    await app.ready();
-    ctx = { app, prove, fetchImpl, lookup, answers, moves, suggest };
+  /** Records the kit's `ctx` locally (the kit keeps its own for `operator` / `trustedPeer`). */
+  async function mkCtx(opts: Parameters<typeof kit.mkCtx>[0] = {}): Promise<Ctx> {
+    ctx = await kit.mkCtx(opts);
     return ctx;
   }
 
-  const operator = (method: "GET" | "POST" | "DELETE", url: string, payload?: unknown) =>
-    ctx.app.inject({
-      method,
-      url,
-      remoteAddress: "192.168.16.60",
-      headers: { "x-pi-local-token": TOKEN, ...(payload ? { "content-type": "application/json" } : {}) },
-      ...(payload ? { payload: payload as Record<string, unknown> } : {}),
-    });
-  const trustedPeer = (method: "GET" | "POST" | "DELETE", url: string, payload?: unknown, headers: Record<string, string> = {}) =>
-    ctx.app.inject({
-      method,
-      url,
-      remoteAddress: "192.168.16.50",
-      headers: { ...(payload ? { "content-type": "application/json" } : {}), ...headers },
-      ...(payload ? { payload: payload as Record<string, unknown> } : {}),
-    });
-
-  beforeEach(() => {
-    home = fs.mkdtempSync(path.join(os.tmpdir(), "ks-routes-"));
-    fs.mkdirSync(path.join(home, ".pi", "dashboard"), { recursive: true });
-    fs.writeFileSync(path.join(home, ".pi", "dashboard", "config.json"), "{}");
-    origHome = process.env.HOME!;
-    process.env.HOME = home;
-  });
-
-  afterEach(async () => {
-    for (const a of apps.splice(0)) await a.close();
-    process.env.HOME = origHome;
-    fs.rmSync(home, { recursive: true, force: true });
-    vi.restoreAllMocks();
-  });
+  beforeEach(() => kit.setup());
+  afterEach(() => kit.teardown());
 
   describe("E13 add decision table", () => {
     it("pins the proven identity of a new entry", async () => {
@@ -497,15 +394,14 @@ describe("known-servers routes (identity pinning)", () => {
       expect(ctx.lookup).toHaveBeenCalledTimes(1);
     });
 
-    it("P1 a slow lookup plus a hanging HTTP answer stays within dns + http budgets", async () => {
+    // The "within dns + http budgets" wall-time bound lives in `known-servers-routes.budget.test.ts`.
+    it("P1 a slow lookup plus a hanging HTTP answer ends in a timeout", async () => {
       await mkCtx();
       ctx.lookup.mockImplementationOnce(() => new Promise((r) => setTimeout(() => r({ address: "1.1.1.1" }), 90)));
       ctx.fetchImpl.mockImplementationOnce((_u: unknown, init: RequestInit) => new Promise((_res, rej) => {
         init.signal?.addEventListener("abort", () => rej(Object.assign(new Error("t"), { name: "TimeoutError" })));
       }));
-      const t0 = Date.now();
       expect(await status()).toBe("timeout");
-      expect(Date.now() - t0).toBeLessThan(100 + 80 + 250);
     });
   });
 
@@ -624,15 +520,15 @@ describe("known-servers routes (identity pinning)", () => {
       seed([{ host: "b.local", port: 8000, addedAt: T0 }]);
       await mkCtx();
       ctx.answers["slow.local:8000"] = "hang";
-      const t0 = Date.now();
       const add = operator("POST", "/api/known-servers", { host: "slow.local", port: 8000 });
+      let addSettled = false;
+      void add.then(() => { addSettled = true; });
       await vi.waitFor(() => expect(ctx.prove).toHaveBeenCalled());
       const del = await operator("DELETE", "/api/known-servers", { host: "b.local", port: 8000 });
-      const delDone = Date.now() - t0;
       expect(del.json().success).toBe(true);
+      // Overlap, not a number: the DELETE completed while the hanging add challenge was still pending.
+      expect(addSettled).toBe(false);
       await add;
-      expect(Date.now() - t0).toBeLessThan(100 + 400); // challengeMs=100 + slack
-      expect(delDone).toBeLessThan(80);
       expect(entries().map((e) => [e.host, e.fingerprint])).toEqual([["slow.local", undefined]]);
     });
   });
@@ -645,7 +541,7 @@ describe("known-servers routes (identity pinning)", () => {
   const FULL_G = `sha256:${"B".repeat(43)}`;
   const route = (host: string, port: number, scheme: "http" | "https" = "http", source = "saved") => ({ host, port, scheme, source });
   const routeUrls = (i = 0) => entries()[i].routes.map((r) => `${r.scheme}://${r.host}:${r.port}`);
-  const rawConfig = () => JSON.parse(fs.readFileSync(path.join(home, ".pi", "dashboard", "config.json"), "utf-8"));
+  const rawConfig = () => JSON.parse(fs.readFileSync(path.join(kit.home, ".pi", "dashboard", "config.json"), "utf-8"));
 
   /** A real server identity answering the challenge, for the real bounded `proveServerIdentity`. */
   const challengeResponse = (identity: ReturnType<typeof ensureServerIdentity>, init: RequestInit) => {
@@ -655,7 +551,7 @@ describe("known-servers routes (identity pinning)", () => {
       { status: 200 },
     );
   };
-  const mkIdentity = () => ensureServerIdentity(path.join(home, `identity-${Math.random().toString(36).slice(2)}.key`));
+  const mkIdentity = () => ensureServerIdentity(path.join(kit.home, `identity-${Math.random().toString(36).slice(2)}.key`));
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
   describe("#X6 add / attach / delete decisions", () => {
@@ -940,18 +836,17 @@ describe("known-servers routes (identity pinning)", () => {
           await sleep(ms);
           return challengeResponse(identity, init as RequestInit);
         });
-      // challenge budget 300 ms: 150 ms answers in time, 450 ms does not
-      await mkCtx({ realProve: true, fetchImpl: slow(150) as never, timeouts: { challengeMs: 300, dnsMs: 100, httpMs: 80 } });
+      // The in-time half passes a LARGER challenge budget (2000 ms) so a 150 ms answer cannot race the host;
+      // the late half keeps 300 ms because a 450 ms answer is past it however loaded the host is.
+      await mkCtx({ realProve: true, fetchImpl: slow(150) as never, timeouts: { challengeMs: 2000, dnsMs: 100, httpMs: 80 } });
       expect((await addHttps()).json()).toEqual({ success: true });
       expect(entries()[0].fingerprint).toBe(identity.fingerprint);
       await operator("DELETE", "/api/known-servers", { fingerprint: identity.fingerprint });
 
-      const t0 = Date.now();
       await ctx.app.close();
       apps.splice(apps.indexOf(ctx.app), 1);
       await mkCtx({ realProve: true, fetchImpl: slow(450) as never, timeouts: { challengeMs: 300, dnsMs: 100, httpMs: 80 } });
       expect((await addHttps()).json()).toEqual({ success: true });
-      expect(Date.now() - t0).toBeLessThan(450 + 300);
       expectStoredUnpinned();
     });
   });
@@ -1102,7 +997,7 @@ describe("known-servers routes (identity pinning)", () => {
     it("attached, refused, first-write and probe lines: one each, short fingerprint, host:port, no sentinel or full fingerprint", async () => {
       // a file still in the previous shape, so the first write is the migration
       fs.writeFileSync(
-        path.join(home, ".pi", "dashboard", "config.json"),
+        path.join(kit.home, ".pi", "dashboard", "config.json"),
         JSON.stringify({ knownServers: [{ host: "a.local", port: 8000, addedAt: T0, fingerprint: FULL_F }] }),
       );
       const logs: string[] = [];
@@ -1145,14 +1040,14 @@ describe("known-servers routes (identity pinning)", () => {
   describe("#E11 first write in routes shape", () => {
     it("logs exactly one 'first written in routes shape' line over two writes, and the file ends in routes shape", async () => {
       fs.writeFileSync(
-        path.join(home, ".pi", "dashboard", "config.json"),
+        path.join(kit.home, ".pi", "dashboard", "config.json"),
         JSON.stringify({ knownServers: [{ host: "a.local", port: 8000, addedAt: T0 }] }),
       );
-      const before = fs.readFileSync(path.join(home, ".pi", "dashboard", "config.json"), "utf-8");
+      const before = fs.readFileSync(path.join(kit.home, ".pi", "dashboard", "config.json"), "utf-8");
       const logs: string[] = [];
       await mkCtx({ log: (m) => logs.push(m) });
       expect(await operator("GET", "/api/known-servers")).toBeTruthy(); // a read never rewrites
-      expect(fs.readFileSync(path.join(home, ".pi", "dashboard", "config.json"), "utf-8")).toBe(before);
+      expect(fs.readFileSync(path.join(kit.home, ".pi", "dashboard", "config.json"), "utf-8")).toBe(before);
       await operator("POST", "/api/known-servers", { host: "b.local", port: 8000 });
       await operator("POST", "/api/known-servers", { host: "c.local", port: 8000 });
       expect(logs.filter((l) => /first written in routes shape/.test(l))).toHaveLength(1);

@@ -1,0 +1,10 @@
+
+ RUN  v4.1.11 /Users/robson/Project/pi-agent-dashboard/.worktrees/os-migrate-budget-assertions/packages/server
+
+No test files found, exiting with code 1
+
+filter: packages/server/src/lib/__tests__/folder-project.budget.test.ts
+include: src/**/__tests__/**/*.test.ts
+exclude:  **/node_modules/**, **/.git/**, src/__tests__/boot-parent-liveness-no-spawn.test.ts, src/__tests__/pi-headless-trust-outcome.test.ts, src/__tests__/cli-service.test.ts, src/__tests__/cli-service-exec-signal.test.ts, src/__tests__/cli-signal-forwarding.test.ts, src/__tests__/cli-stop-real.test.ts, src/__tests__/cli-foreground-real.test.ts, src/__tests__/cli-start-real.test.ts, src/__tests__/cli-unknown-subcommand.test.ts, src/__tests__/cli-version.test.ts, src/__tests__/faux-session.integration.test.ts, src/__tests__/sim-session.integration.test.ts, src/__tests__/gateway-socket-bind.test.ts, src/__tests__/manual-close-race.test.ts, src/__tests__/pi-gateway-socket-transport.test.ts, src/__tests__/headless-shutdown-fallback.test.ts, src/__tests__/pi-dashboard-bin-wrapper.test.ts, src/__tests__/session-kill-e2e.test.ts, src/__tests__/shutdown-terminates-any-strategy.test.ts, src/lib/__tests__/purify-jiti.test.ts, src/rpc-keeper/__tests__/keeper-shutdown-kills-pi.test.ts, src/rpc-keeper/__tests__/keeper.test.ts, src/__tests__/secret-rotation-concurrent.test.ts, src/services/__tests__/secrets.test.ts, src/__tests__/credential-key-concurrent.test.ts, **/*.budget.test.*
+
+exit 1
