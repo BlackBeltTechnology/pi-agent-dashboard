@@ -4,7 +4,9 @@ Files in this directory. One row per source file.
 
 | File | Purpose |
 |------|---------|
+| `__tests__/app-mount.budget.test.ts` | Budget lane. #P4 `/plugin-assets` p95 ≤ 10 ms over 200 warm requests (10 plugins × 50 files). Spec `plugin-runtime-client-loading`. See change: migrate-budget-assertions |
 | `__tests__/ComposerDockRow.test.tsx` | Row primitive: 32 px, truncation + tooltip, enforced action target classes, elapsed advances, no timer without `startedAt`, no `aria-live`, public export; activatable title button vs plain span. See change: add-composer-dock. See change: composer-dock-collapse-and-file-open. |
+| `__tests__/helpers/plugin-assets-harness.ts` | `mkPlugin(repo,id,files)` plugin fixture writer; `bootAssets(repo,trust,withRegistry)` boots `/plugin-assets` over a runtime client registry. Shared by `app-mount.test.ts` + `app-mount.budget.test.ts`. See change: migrate-budget-assertions |
 | `__tests__/manifest-validator-emits.test.ts` | Manifest `emits` validation rows SE22/SE23/SE43. See change: harden-git-terminal-plugin-boundaries (D16). |
 | `__tests__/manifest-validator-tool-renderer-fields.test.ts` | `tool-renderer` claim fields `expandWhileRunning` (boolean) / `resultPending` (string): carried through, omitted when absent, wrong type + non-tool-renderer slot rejected. See change: decouple-plugins-from-core (task 4.5). |
 | `__tests__/secure-context.test.ts` | Tests for `secure-context.ts` (E1–E7). See change: audit-plugin-bundles-non-secure-context. |

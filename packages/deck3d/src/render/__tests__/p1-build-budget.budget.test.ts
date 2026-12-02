@@ -1,4 +1,9 @@
 /**
+ * Budget lane (`*.budget.test.*`: excluded from blocking runs by `BUDGET_TEST_EXCLUDE`, collected when the
+ * nightly `budget` job sets RUN_BUDGET_TESTS=1; no env gate of its own). Whole file moved from
+ * `p1-build-budget.test.ts`; thresholds (`MS_PER_SLIDE`) unchanged.
+ * See change: migrate-budget-assertions (B-deck3d-08, B-deck3d-09).
+ *
  * P1 (task 10.48) — render: build budget (wall time).
  *
  * `deck3d build fixtures/strategy-lab.md` (7 slides, 2 mermaid blocks, no props)

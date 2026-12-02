@@ -5,55 +5,11 @@
  *
  * See change: add-apple-tools-imcp-plugin.
  */
-import {
-  type ConfigIO,
-  createMcpClientConfigService,
-  type McpClientConfigService,
-} from "@blackbelt-technology/pi-dashboard-mcp-core";
 import { describe, expect, it } from "vitest";
-import { type BrewResult, type InstallerEnv, runInstaller, TERMINAL_STATES } from "../install.js";
+import { runInstaller, TERMINAL_STATES } from "../install.js";
+import { DEFAULT_SERVER, GLOBAL, HOME, makeEnv, makeService, memIO } from "./helpers/install-env.js";
 
-const DEFAULT_SERVER = "/Applications/iMCP.app/Contents/MacOS/imcp-server";
-const HOME = "/home/tester";
 const USER_LOCAL = `${HOME}/Applications/iMCP.app/Contents/MacOS/imcp-server`;
-const GLOBAL = "/cfg/mcp.json";
-
-/** In-memory config IO with write tracking. */
-function memIO(files: Record<string, string> = {}): ConfigIO & {
-  writes: string[];
-  store: Record<string, string>;
-} {
-  const store = { ...files };
-  const writes: string[] = [];
-  return {
-    store,
-    writes,
-    readFile: (p) => (p in store ? store[p] : null),
-    writeFileAtomic: (p, c) => {
-      store[p] = c;
-      writes.push(p);
-    },
-  };
-}
-
-
-/** Build the real service over the in-memory IO (write-only paths only). */
-function makeService(io: ConfigIO): McpClientConfigService {
-  return createMcpClientConfigService({ configIO: io, knownCwds: () => [], paths: { globalPath: () => GLOBAL, projectPath: (cwd) => `${cwd}/.pi/mcp.json` } });
-}
-
-function makeEnv(overrides: Partial<InstallerEnv> = {}): InstallerEnv {
-  return {
-    platform: "darwin",
-    homedir: HOME,
-    probeOsVersion: () => "15.3",
-    pathExists: () => false,
-    brewPath: () => "/opt/homebrew/bin/brew",
-    runBrewCask: () => ({ code: 0, stderr: "" }) as BrewResult,
-    mcps: makeService(memIO()),
-    ...overrides,
-  };
-}
 
 describe("platform gate", () => {
   it("#E1: linux → UNSUPPORTED_PLATFORM, exit 0, no writes, no subprocess", () => {
@@ -437,19 +393,7 @@ describe("install faults", () => {
 });
 
 describe("performance + determinism", () => {
-  it("#P1: 100 macOS checks p95 < 200ms", () => {
-    const env = makeEnv({ pathExists: (p) => p === DEFAULT_SERVER });
-    const times: number[] = [];
-    for (let i = 0; i < 100; i++) {
-      const t0 = performance.now();
-      runInstaller(env, { check: true });
-      times.push(performance.now() - t0);
-    }
-    times.sort((a, b) => a - b);
-    expect(times[94]).toBeLessThan(200);
-  });
-
-  it("#P2: 100 non-macOS checks p95 < 5ms AND 0 subprocesses", () => {
+  it("#P2: a non-macOS check spawns no subprocess", () => {
     let subprocs = 0;
     const env = makeEnv({
       platform: "linux",
@@ -466,14 +410,7 @@ describe("performance + determinism", () => {
         return { code: 0, stderr: "" };
       },
     });
-    const times: number[] = [];
-    for (let i = 0; i < 100; i++) {
-      const t0 = performance.now();
-      runInstaller(env, { check: true });
-      times.push(performance.now() - t0);
-    }
-    times.sort((a, b) => a - b);
-    expect(times[94]).toBeLessThan(5);
+    runInstaller(env, { check: true });
     expect(subprocs).toBe(0);
   });
 

@@ -475,3 +475,27 @@ describe("lane plumbing: variable assignment and script contract (L-20, L-29)", 
     expect(cmd).toMatch(/\s\.budget\.test\.\s*$/);
   });
 });
+
+describe("moved case keeps its threshold: electron tee latency (L-12, task 13.4)", () => {
+  const dir = "packages/electron/src/lib/browser-host/__tests__";
+  const read = (f) => fs.readFileSync(path.join(repoRoot, dir, f), "utf8");
+
+  it("L-12: tee.test.ts keeps the four E54 cases and no latency bound; tee.budget.test.ts holds the P1 case, bound 50 and p95 form, pure imports", () => {
+    const blocking = read("tee.test.ts");
+    expect(blocking.match(/^\s*it\(/gm)).toHaveLength(4);
+    expect(blocking).not.toMatch(/p95|0\.95|toBeLessThan(?:OrEqual)?\(50\)/);
+    const budget = read("tee.budget.test.ts");
+    expect(budget.match(/^\s*it\(/gm)).toHaveLength(1);
+    expect(budget).toContain("p95 receipt → onFrame ≤ 50 ms");
+    expect(budget).toContain("delays[Math.floor(0.95 * delays.length) - 1]!).toBeLessThanOrEqual(50)");
+    const specifiers = [...budget.matchAll(/^import .* from "([^"]+)";$/gm)].map((m) => m[1]);
+    expect(specifiers.sort()).toEqual(["../tee.js", "./fixtures.js", "vitest"]);
+  });
+
+  it("L-12: the guard lists 0 FINDING in packages/electron/ (the budget file carries the one bound)", () => {
+    const r = spawnSync(process.execPath, [path.join(repoRoot, "scripts", "check-budget-assertions.mjs"), "--list", "packages/electron/"], { cwd: repoRoot, env: cleanEnv(), encoding: "utf8", timeout: 170_000 });
+    expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
+    expect(r.stdout.split("\n").filter((l) => l.startsWith("FINDING"))).toEqual([]);
+  });
+});
+

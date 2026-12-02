@@ -332,3 +332,21 @@ describe("server budget files and the real-process guard (E32)", () => {
     expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
   }, 150_000);
 });
+
+/**
+ * Scope pin (change: migrate-budget-assertions, test-plan L-27): guard (c) walks `packages/server/src`
+ * only, so a budget file of another package that value-imports `spawnSync` (deck3d's P1 build budget)
+ * is not a real-process finding. A future widening of the walk must be a deliberate change.
+ */
+describe("real-process guard scope: non-server budget files (L-27)", () => {
+  const DECK3D_BUDGET = path.join(REPO_ROOT, "packages", "deck3d", "src", "render", "__tests__", "p1-build-budget.budget.test.ts");
+
+  it("a deck3d budget file that value-imports spawnSync matches the predicate, has no opt-out and is outside the walk", () => {
+    const src = fs.readFileSync(DECK3D_BUDGET, "utf-8");
+    expect(isRealProcessTest(src)).toBe(true);
+    expect(hasOptOut(src)).toBe(false);
+    const walked = serverTestFiles(path.join(SERVER_DIR, "src"));
+    expect(walked.every((rel) => rel.startsWith("src/"))).toBe(true);
+    expect(walked.filter((rel) => rel.includes("p1-build-budget"))).toEqual([]);
+  });
+});
