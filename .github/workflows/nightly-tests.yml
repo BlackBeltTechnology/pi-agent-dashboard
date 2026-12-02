@@ -192,11 +192,12 @@ jobs:
   budget:
     needs: select
     runs-on: ubuntu-latest
-    # Sized at about twice the measured duration (dispatch run 45087980264: the
-    # eight budget files ran serially in about 3 min incl. setup). A value above 50
-    # moves DEFER_DEADLINE_UTC_MINUTE and the watchdog cron (nightly-tests-
-    # workflow-contract.test.ts enforces the timing inequalities).
-    timeout-minutes: 10
+    # Provisional, pending the D11 measurement (migrate-budget-assertions): 50 is
+    # the largest value that keeps DEFER_DEADLINE_UTC_MINUTE (D = 180 + 15 + 50 =
+    # 245) while that change's budget files all run here serially. A value above
+    # 50 moves D and the watchdog cron together (nightly-tests-workflow-
+    # contract.test.ts enforces the timing inequalities).
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

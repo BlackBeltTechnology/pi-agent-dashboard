@@ -79,6 +79,25 @@ function timingInequalities(v: { C: number; select: number; longest: number; rep
   };
 }
 
+/**
+ * Pure (migrate-budget-assertions D10, L-31): what the `budget` job lacks of the binaries a spawning or
+ * browser budget file needs (git and node are on the runner; chromium, the built client, the blender runtime).
+ */
+function budgetBinaryGaps(w: Workflow): string[] {
+  const steps = w.jobs.budget?.steps ?? [];
+  const runsOf = steps.map((s) => s.run ?? "").join("\n");
+  const gaps: string[] = [];
+  if (!/playwright install chromium/.test(runsOf)) gaps.push("chromium");
+  if (!/test -f packages\/client\/dist\/index\.html/.test(runsOf)) gaps.push("client dist");
+  const cache = steps.find((s) => s.uses?.startsWith("actions/cache@"));
+  if (!/blender-wasm-/.test(String(cache?.with?.key ?? ""))) gaps.push("blender cache");
+  const budgetStep = steps.find((s) => /pnpm run test:budget "\$\{FILES\[@\]\}"/.test(s.run ?? ""));
+  if (!budgetStep) gaps.push("test:budget");
+  if (!/verify-executed\.mjs selection\.json budget\b/.test(runsOf)) gaps.push("verify strict");
+  if (steps.some((s) => s["continue-on-error"] !== undefined)) gaps.push("continue-on-error");
+  return gaps;
+}
+
 /** "m h * * *" → minute of the UTC day. */
 function cronMinuteOfDay(cron: string): number {
   const [m, h, ...rest] = cron.trim().split(/\s+/);
@@ -226,6 +245,27 @@ describe("nightly-tests.yml: job `budget` (E101, tasks 5.1/5.2)", () => {
 
   it("runs only the budget lane: no unit / real-process / ci-scenarios command", () => {
     expect(runs("budget")).not.toMatch(/test:parallel|test:real-process|test:ci-scenarios/);
+  });
+
+  it("L-31: installs the binaries the spawning / browser budget files need, and swallows no red", () => {
+    expect(budgetBinaryGaps(wf)).toEqual([]);
+  });
+
+  it("L-31 falsifier: dropping the chromium step, the dist check, the blender cache or adding continue-on-error is caught", () => {
+    const without = (pred: (s: Step) => boolean): Workflow => {
+      const clone = structuredClone(wf);
+      clone.jobs.budget.steps = (clone.jobs.budget.steps ?? []).filter((s) => !pred(s));
+      return clone;
+    };
+    expect(budgetBinaryGaps(without((s) => /playwright install chromium/.test(s.run ?? "")))).toContain("chromium");
+    expect(budgetBinaryGaps(without((s) => /packages\/client\/dist\/index\.html/.test(s.run ?? "")))).toContain("client dist");
+    expect(budgetBinaryGaps(without((s) => !!s.uses?.startsWith("actions/cache@")))).toContain("blender cache");
+    expect(budgetBinaryGaps(without((s) => /test:budget/.test(s.run ?? "")))).toContain("test:budget");
+    const swallowed = structuredClone(wf);
+    (swallowed.jobs.budget.steps ?? []).forEach((s) => {
+      if (/test:budget/.test(s.run ?? "")) s["continue-on-error"] = true;
+    });
+    expect(budgetBinaryGaps(swallowed)).toContain("continue-on-error");
   });
 
   it("no job sets job-level continue-on-error (a swallowed red would hide the lane)", () => {
@@ -391,6 +431,19 @@ describe("nightly timing inequalities (E105/E106, design.md D7 \"Timing\")", () 
     expect(timingInequalities({ ...today, W: 455 }).watchdog).toBe(true);
     expect(timingInequalities({ ...today, C: 181 }).deadline).toBe(false);
     expect(timingInequalities({ ...today, longest: 51 }).deadline).toBe(false);
+  });
+
+  it("L-32: the boundary at 50 minutes: equality passes, 51 with D unchanged fails the deadline, 49 passes", () => {
+    expect(timingInequalities({ ...today, longest: 49 }).deadline).toBe(true);
+    expect(timingInequalities({ ...today, longest: 50 }).deadline).toBe(true);
+    expect(today.D).toBe(today.C + today.select + 50); // equality: D = 180 + 15 + 50 = 245
+    expect(timingInequalities({ ...today, longest: 51 }).deadline).toBe(false);
+    expect(timingInequalities({ ...today, longest: 50 }).watchdog).toBe(true);
+  });
+
+  it("L-32: the checked-in budget job is provisionally 50 minutes and the test jobs are unchanged", () => {
+    expect(wf.jobs.budget["timeout-minutes"], "provisional until the D11 measurement (migrate-budget-assertions)").toBe(50);
+    expect(Object.keys(wf.jobs).filter((n) => !["select", "report"].includes(n)).sort()).toEqual(["budget", "ci-scenarios", "real-process", "unit"]);
   });
 
   it("E106: a 60-minute budget job needs D and W to move together (owner decision C2)", () => {

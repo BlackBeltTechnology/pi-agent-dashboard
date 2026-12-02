@@ -15,13 +15,14 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   analyzeBudgetAssertions,
   LIVENESS_ALLOW,
+  MEASUREMENT_GATES,
   REPO_ROOT,
   runBudgetGuard,
   runCli,
@@ -461,7 +462,12 @@ describe('liveness allow-list (D5, A6)', () => {
   });
 
   it('E49: an entry exempts its one assertion and is reported as allowed with the entry', () => {
-    const entry = { file: KEEPER, assertion: 'expect(maxLatencyMs).toBeLessThan(1050)', reason: 'WRITE_RPC_ATTEMPT_TIMEOUT_MS 350 x 3' };
+    const entry = {
+      file: KEEPER,
+      caseTitle: 'P1: rotation never stalls the RPC path',
+      assertion: 'expect(maxLatencyMs).toBeLessThan(1050)',
+      reason: 'per-line write budget 350 ms x 3',
+    };
     const res = analyze(keeperFixture, { path: KEEPER, allow: [entry] });
     expect(res.findings).toHaveLength(0);
     expect(res.allowed).toHaveLength(1);
@@ -514,7 +520,12 @@ describe('liveness allow-list (D5, A6)', () => {
 
   it('E50: an entry written without `;` or comment matches a line that carries both', () => {
     const path = 'packages/server/src/__tests__/cli-foreground-real.test.ts';
-    const entry = { file: path, assertion: 'expect(Date.now() - t0).toBeLessThan(10_000 + 20_000)', reason: 'classify budget + boot slack' };
+    const entry = {
+      file: path,
+      caseTitle: 'second foreground',
+      assertion: 'expect(Date.now() - t0).toBeLessThan(10_000 + 20_000)',
+      reason: 'classify budget + boot slack',
+    };
     const res = analyze(
       [
         'it("second foreground", () => {',
@@ -540,8 +551,8 @@ describe('liveness allow-list (D5, A6)', () => {
       '});',
     ];
     const allow = [
-      { file: 'pkg/__tests__/x.test.ts', assertion: 'expect(Date.now() - t0).toBeLessThan(111)', reason: '' },
-      { file: 'pkg/__tests__/x.test.ts', assertion: 'expect(Date.now() - t0).toBeLessThan(222)', reason: '   ' },
+      { file: 'pkg/__tests__/x.test.ts', caseTitle: 'a', assertion: 'expect(Date.now() - t0).toBeLessThan(111)', reason: '' },
+      { file: 'pkg/__tests__/x.test.ts', caseTitle: 'b', assertion: 'expect(Date.now() - t0).toBeLessThan(222)', reason: '   ' },
     ];
     const res = analyze(lines, { allow });
     const bad = res.findings.filter((f) => f.kind === 'allow-entry');
@@ -551,7 +562,7 @@ describe('liveness allow-list (D5, A6)', () => {
   });
 
   it('E52: an entry matching no assertion in its file is stale', () => {
-    const allow = [{ file: 'pkg/__tests__/x.test.ts', assertion: 'expect(gone).toBeLessThan(1)', reason: 'process event' }];
+    const allow = [{ file: 'pkg/__tests__/x.test.ts', caseTitle: 'is fast', assertion: 'expect(gone).toBeLessThan(1)', reason: 'process event' }];
     const res = analyze(ONE_BOUND, { allow });
     const bad = res.findings.filter((f) => f.kind === 'allow-entry');
     expect(bad).toHaveLength(1);
@@ -561,7 +572,7 @@ describe('liveness allow-list (D5, A6)', () => {
 
   it('E52: an entry whose file no longer exists is stale (runner)', () => {
     const root = makeFixtureTree({ 'pkg/__tests__/other.test.ts': 'it("x", () => {});\n' });
-    const allow = [{ file: 'pkg/__tests__/gone.test.ts', assertion: 'expect(a).toBeLessThan(1)', reason: 'process event' }];
+    const allow = [{ file: 'pkg/__tests__/gone.test.ts', caseTitle: 'x', assertion: 'expect(a).toBeLessThan(1)', reason: 'process event' }];
     const res = runBudgetGuard({ root, allow });
     const bad = res.findings.filter((f) => f.kind === 'allow-entry');
     expect(bad).toHaveLength(1);
@@ -571,21 +582,12 @@ describe('liveness allow-list (D5, A6)', () => {
 
   it('E53: an entry equal to the first line of two flagged assertions is ambiguous and exempts neither', () => {
     const line = 'expect(Date.now() - t0).toBeLessThan(500)';
-    const lines = [
-      'it("a", () => {',
-      '  const t0 = Date.now();',
-      `  ${line};`,
-      '});',
-      'it("b", () => {',
-      '  const t0 = Date.now();',
-      `  ${line}; // same text`,
-      '});',
-    ];
-    const res = analyze(lines, { allow: [{ file: 'pkg/__tests__/x.test.ts', assertion: line, reason: 'process event' }] });
+    const lines = ['it("a", () => {', '  const t0 = Date.now();', `  ${line};`, `  ${line}; // same text`, '});'];
+    const res = analyze(lines, { allow: [{ file: 'pkg/__tests__/x.test.ts', caseTitle: 'a', assertion: line, reason: 'process event' }] });
     const bad = res.findings.filter((f) => f.kind === 'allow-entry');
     expect(bad).toHaveLength(1);
     expect(bad[0].form).toMatch(/ambiguous/);
-    expect(budget(res).map((f) => f.line)).toEqual([3, 7]);
+    expect(budget(res).map((f) => f.line)).toEqual([3, 4]);
     expect(res.allowed).toHaveLength(0);
   });
 
@@ -593,6 +595,7 @@ describe('liveness allow-list (D5, A6)', () => {
     const path = 'packages/mockup-loop/src/__tests__/mock-site-serve.test.ts';
     const entry = {
       file: path,
+      caseTitle: 'serves',
       assertion: 'expect(Date.now() - t0).toBeLessThan(30_000)',
       reason: 'serve_mock_site returns once the spawned site answers; bound equals the tool start timeout',
     };
@@ -1181,7 +1184,7 @@ describe('the // budget-exempt: <reason> marker (task 1.8)', () => {
     const path = 'pkg/__tests__/x.test.ts';
     const assertion = 'expect(Date.now() - t0).toBeLessThan(5000)';
     const lines = kase(['  const t0 = Date.now();', `  ${assertion}; // budget-exempt: x`]);
-    const res = analyze(lines, { path, allow: [{ file: path, assertion, reason: 'process event' }] });
+    const res = analyze(lines, { path, allow: [{ file: path, caseTitle: 'c', assertion, reason: 'process event' }] });
     expect(res.allowed).toHaveLength(1);
     expect(budget(res)).toEqual([]);
     expect(ofKind(res, 'marker')).toHaveLength(1);
@@ -1230,11 +1233,11 @@ describe('the marker through the CLI (G-40)', () => {
     });
     const r1 = cli(['--root', refused]);
     expect(r1.status).toBe(1);
-    expect(r1.stdout).toMatch(/pkg\/__tests__\/a\.test\.ts:2: budget-exempt marker refused/);
+    expect(r1.stdout).toMatch(/::error file=pkg\/__tests__\/a\.test\.ts,line=2::budget assertion in a blocking lane: budget-exempt marker refused/);
     const empty = makeFixtureTree({ 'pkg/__tests__/a.test.ts': body(' // budget-exempt:') });
     const r2 = cli(['--root', empty]);
     expect(r2.status).toBe(1);
-    expect(r2.stdout).toMatch(/pkg\/__tests__\/a\.test\.ts:4: budget-exempt marker has an empty reason/);
+    expect(r2.stdout).toMatch(/::error file=pkg\/__tests__\/a\.test\.ts,line=4::budget assertion in a blocking lane: budget-exempt marker has an empty reason/);
   });
 });
 
@@ -1269,6 +1272,623 @@ describe('the guard over the real files the fixes target (G-41)', () => {
   it('B-shared-17 and B-srv-95: the two edited files carry no budget finding', () => {
     expect(budgetLines('packages/shared/src/__tests__/platform-process.test.ts')).toEqual([]);
     expect(budgetLines('packages/server/src/__tests__/preview-pool-soak.test.ts')).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Allow-list key, measurement gate, strict output, per-package exit check
+// (migrate-budget-assertions, tasks 1.11-1.19; test-plan A-*, F-*)
+// ---------------------------------------------------------------------------
+
+const XT = 'pkg/__tests__/x.test.ts';
+const BOUND = 'expect(Date.now() - t0).toBeLessThan(500)';
+/** An allow-list entry in the O4 key shape. */
+const entryFor = (file, caseTitle, assertion, reason = 'spawned child exits; production timeout 10 s plus 20 s slack, under the 60 s outer deadline') => ({
+  file,
+  caseTitle,
+  assertion,
+  reason,
+});
+/** Cases `titles`, each holding the same `BOUND` assertion. */
+const casesWith = (titles) => titles.flatMap((t) => [`it(${JSON.stringify(t)}, () => {`, '  const t0 = Date.now();', `  ${BOUND};`, '});']);
+const allowEntries = (res) => res.findings.filter((f) => f.kind === 'allow-entry');
+/** In-process strict/warn run: `{ code, out }`. */
+function run(argv, { env = {}, analyze: an, allow } = {}) {
+  const out = [];
+  const code = runCli({ argv, env, out: (l) => out.push(l), ...(an ? { analyze: an } : {}), ...(allow ? { allow } : {}) });
+  return { code, out };
+}
+
+describe('liveness allow-list key: file + case title + assertion (D7, O4)', () => {
+  const KEEPER = 'packages/server/src/rpc-keeper/__tests__/keeper.test.ts';
+  const P1 = 'P1: rotation never stalls the RPC path';
+  const keeperLines = [
+    `it("${P1}", async () => {`,
+    '  let maxLatencyMs = 0;',
+    '  const t0 = performance.now();',
+    '  maxLatencyMs = Math.max(maxLatencyMs, performance.now() - t0);',
+    '  expect(maxLatencyMs).toBeLessThan(1050);',
+    '});',
+  ];
+  const keeperEntry = entryFor(KEEPER, P1, 'expect(maxLatencyMs).toBeLessThan(1050)', 'keeper per-line write budget 350 ms x 3 attempts');
+
+  it('A-01: an entry keyed by file, case title and text exempts its assertion; --list prints the full key', () => {
+    const res = analyze(keeperLines, { path: KEEPER, allow: [keeperEntry] });
+    expect(res.findings).toEqual([]);
+    expect(res.allowed).toHaveLength(1);
+    const root = makeFixtureTree({ [KEEPER]: `${keeperLines.join('\n')}\n` });
+    const { code, out } = run(['--list', '--root', root], { allow: [keeperEntry] });
+    expect(code).toBe(0);
+    const allowed = out.filter((l) => l.startsWith('ALLOWED'));
+    expect(allowed).toHaveLength(1);
+    for (const part of [KEEPER, P1, keeperEntry.assertion, keeperEntry.reason]) expect(allowed[0]).toContain(part);
+    expect(out.some((l) => l.startsWith('FINDING'))).toBe(false);
+  });
+
+  it('A-02: a case title one character off is a stale entry and exempts nothing', () => {
+    const res = analyze(keeperLines, { path: KEEPER, allow: [{ ...keeperEntry, caseTitle: `${P1}.` }] });
+    expect(allowEntries(res)).toHaveLength(1);
+    expect(allowEntries(res)[0].form).toMatch(/stale/);
+    expect(budget(res)).toHaveLength(1);
+    expect(res.allowed).toEqual([]);
+  });
+
+  it('A-03: two identical lines are told apart by case title; dropping one entry reports exactly that line', () => {
+    const path = 'packages/flows-plugin/src/bridge/__tests__/flow-tool-registry.test.ts';
+    const t13 = 'E13: output over the cap is cut off and the child killed within 2 s';
+    const tx1 = 'X1: timeout kills the child and its grandchild within 2 s';
+    const a = 'expect(Date.now() - t0).toBeLessThan(2_500)';
+    const lines = [t13, tx1].flatMap((t) => [`it(${JSON.stringify(t)}, () => {`, '  const t0 = Date.now();', `  ${a};`, '});']);
+    const both = analyze(lines, { path, allow: [entryFor(path, t13, a), entryFor(path, tx1, a)] });
+    expect(both.findings).toEqual([]);
+    expect(both.allowed).toHaveLength(2);
+    const onlyE13 = analyze(lines, { path, allow: [entryFor(path, t13, a)] });
+    expect(onlyE13.allowed.map((h) => h.line)).toEqual([3]);
+    expect(onlyE13.findings.map((f) => [f.kind, f.line])).toEqual([['budget', 7]]);
+  });
+
+  it('A-04: two cases with the same title and the same line make the entry ambiguous; neither is exempted', () => {
+    const res = analyze(casesWith(['same', 'same']), { allow: [entryFor(XT, 'same', BOUND)] });
+    expect(allowEntries(res)).toHaveLength(1);
+    expect(allowEntries(res)[0].form).toMatch(/ambiguous.*2/);
+    expect(budget(res)).toHaveLength(2);
+    expect(res.allowed).toEqual([]);
+  });
+
+  it('A-05: the case title is whitespace-collapsed and trimmed; the raw multi-space entry does not match', () => {
+    const lines = ['it(`P1:   latency', '     within 1 s `, () => {', '  const t0 = Date.now();', `  ${BOUND};`, '});'];
+    const ok = analyze(lines, { allow: [entryFor(XT, 'P1: latency within 1 s', BOUND)] });
+    expect(ok.findings).toEqual([]);
+    expect(ok.allowed).toHaveLength(1);
+    const raw = analyze(lines, { allow: [entryFor(XT, 'P1:   latency\n     within 1 s ', BOUND)] });
+    expect(allowEntries(raw)[0].form).toMatch(/stale/);
+    expect(budget(raw)).toHaveLength(1);
+  });
+
+  describe('A-06: the case title is raw source text; a non-literal or out-of-case statement has ""', () => {
+    const titleOf = (lines) => budget(analyze(lines))[0]?.caseTitle;
+    const body = ['  const t0 = Date.now();', `  ${BOUND};`];
+    it('keeps a template literal and an escape verbatim', () => {
+      expect(titleOf(['it(`E${n}: x`, () => {', ...body, '});'])).toBe('E${n}: x');
+      expect(titleOf(["it('it\\'s', () => {", ...body, '});'])).toBe("it\\'s");
+    });
+    it('takes the second call of .each / .skipIf and the innermost case of nested blocks', () => {
+      expect(titleOf(['it.each([1])("t %s", () => {', ...body, '});'])).toBe('t %s');
+      expect(titleOf(['it.skipIf(c)("title", () => {', ...body, '});'])).toBe('title');
+      expect(titleOf(['describe("outer", () => {', '  it("inner", () => {', ...body, '  });', '});'])).toBe('inner');
+    });
+    it('normalizes a variable title and a statement outside any case to "" and matches only an entry with ""', () => {
+      const variable = ['it(name, () => {', ...body, '});'];
+      const outside = ['describe("d", () => {', ...body, '});'];
+      for (const lines of [variable, outside]) {
+        expect(titleOf(lines)).toBe('');
+        expect(analyze(lines, { allow: [entryFor(XT, '', BOUND)] }).findings).toEqual([]);
+      }
+      const literal = ['it("lit", () => {', ...body, '});'];
+      const res = analyze(literal, { allow: [entryFor(XT, '', BOUND)] });
+      expect(allowEntries(res)[0].form).toMatch(/stale/);
+      expect(budget(res)).toHaveLength(1);
+    });
+  });
+
+  it('A-07: a trailing comment and `;` on the assertion do not break the match', () => {
+    const path = 'packages/server/src/__tests__/cli-foreground-real.test.ts';
+    const a = 'expect(Date.now() - t0).toBeLessThan(10_000 + 20_000)';
+    const res = analyze(['it("x", () => {', '  const t0 = Date.now();', `  ${a}; // classify budget + boot slack`, '});'], {
+      path,
+      allow: [entryFor(path, 'x', a)],
+    });
+    expect(res.findings).toEqual([]);
+    expect(res.allowed).toHaveLength(1);
+  });
+
+  describe('A-08: an entry with a blank reason, no match or two matches is a finding and exempts nothing', () => {
+    it.each([
+      ['empty reason', { reason: '' }, /empty reason/, 1],
+      ['blank reason', { reason: ' ' }, /empty reason/, 1],
+      ['no match', { assertion: 'expect(gone).toBeLessThan(1)' }, /stale/, 1],
+    ])('%s', (_n, patch, re, n) => {
+      const res = analyze(casesWith(['c']), { allow: [{ ...entryFor(XT, 'c', BOUND), ...patch }] });
+      expect(allowEntries(res)).toHaveLength(1);
+      expect(allowEntries(res)[0].form).toMatch(re);
+      expect(budget(res)).toHaveLength(n);
+      expect(res.allowed).toEqual([]);
+    });
+    it('two matches in the case', () => {
+      const lines = ['it("c", () => {', '  const t0 = Date.now();', `  ${BOUND};`, `  ${BOUND};`, '});'];
+      const res = analyze(lines, { allow: [entryFor(XT, 'c', BOUND)] });
+      expect(allowEntries(res)[0].form).toMatch(/ambiguous/);
+      expect(budget(res)).toHaveLength(2);
+      expect(res.allowed).toEqual([]);
+    });
+  });
+
+  it('A-09: no file-kind or reason-content check: a flows-plugin and a mockup-loop entry with reason "x" are accepted', () => {
+    for (const path of ['packages/flows-plugin/src/bridge/__tests__/flow-tool-registry.test.ts', 'packages/mockup-loop/src/__tests__/x.test.ts']) {
+      const res = analyze(casesWith(['c']), { path, allow: [entryFor(path, 'c', BOUND, 'x')] });
+      expect(res.findings, path).toEqual([]);
+      expect(res.allowed, path).toHaveLength(1);
+    }
+  });
+
+  it('A-10: an in-scope entry whose file was not scanned is stale; an out-of-scope entry is skipped', () => {
+    const root = makeFixtureTree({ 'packages/a/src/__tests__/other.test.ts': 'it("x", () => {});\n' });
+    const inScope = entryFor('packages/a/src/__tests__/gone.test.ts', 'c', BOUND);
+    const outScope = entryFor('packages/b/src/__tests__/gone.test.ts', 'c', BOUND);
+    const { code, out } = run(['--root', root, '--list', 'packages/a/'], { allow: [inScope, outScope] });
+    expect(code).toBe(0);
+    const findings = out.filter((l) => l.startsWith('FINDING'));
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toContain('packages/a/src/__tests__/gone.test.ts');
+    expect(findings[0]).toMatch(/stale/);
+    expect(out.join('\n')).not.toContain('packages/b/');
+  });
+
+  it('A-11: the four seeds carry a case title, match exactly once and print their full key under --list', () => {
+    expect(LIVENESS_ALLOW).toHaveLength(4);
+    for (const e of LIVENESS_ALLOW) {
+      expect(e.caseTitle.trim(), e.file).not.toBe('');
+      expect(e.reason.trim().length, e.file).toBeGreaterThan(0);
+    }
+    const keeper = LIVENESS_ALLOW.find((e) => e.file.endsWith('keeper.test.ts'));
+    expect(keeper.reason).toMatch(/per-line write budget/);
+    expect(keeper.reason).not.toContain('WRITE_RPC_ATTEMPT_TIMEOUT_MS');
+    const r = cli(['--list']);
+    const lines = r.stdout.split('\n');
+    const allowed = lines.filter((l) => l.startsWith('ALLOWED'));
+    expect(allowed).toHaveLength(4);
+    for (const e of LIVENESS_ALLOW) {
+      const hit = allowed.filter((l) => l.includes(e.file) && l.includes(e.caseTitle) && l.includes(e.assertion));
+      expect(hit, e.file).toHaveLength(1);
+    }
+    expect(lines.filter((l) => l.startsWith('FINDING') && /allow-list entry/.test(l))).toEqual([]);
+  });
+});
+
+describe('opt-in measurement gate (D8, O5)', () => {
+  const gated = (where, cond) => {
+    const body = ['async () => {', '    const lag = await withEventLoopLag(fn);', '    expect(lag.maxDelayMs).toBeLessThan(200);', '  }'];
+    if (where === 'describe') return [`describe.${cond}("t", () => {`, '  it("c", ' + body[0], body[1], body[2], '  });', '});'];
+    if (where === 'it') return ['describe("d", () => {', `  it.${cond}("c", ` + body[0], body[1], body[2], '  });', '});'];
+    return [`test.${cond}("c", ` + body[0], body[1], body[2], '});'];
+  };
+  const GATE_FORMS = ['runIf(process.env.KB_MEASURE)', 'runIf(process.env.KB_MEASURE === "1")', 'skipIf(!process.env.KB_MEASURE)', 'skipIf(process.env.KB_MEASURE !== "1")'];
+
+  it('A-14: MEASUREMENT_GATES is exactly KB_MEASURE', () => {
+    expect(MEASUREMENT_GATES).toEqual(['KB_MEASURE']);
+  });
+
+  it('A-12: the four gate forms, dot or bracket access, either quote, on describe / it / test are exempt', () => {
+    for (const form of GATE_FORMS) {
+      for (const variant of [form, form.replace('process.env.KB_MEASURE', 'process.env["KB_MEASURE"]'), form.replace('process.env.KB_MEASURE', "process.env['KB_MEASURE']").replace('"1"', "'1'")]) {
+        for (const where of ['describe', 'it', 'test']) {
+          const res = analyze(gated(where, variant));
+          expect({ variant, where, findings: res.findings }).toEqual({ variant, where, findings: [] });
+          expect(res.exempt, `${where} ${variant}`).toHaveLength(1);
+          expect(res.exempt[0]).toMatchObject({ gate: 'KB_MEASURE', line: where === 'test' ? 3 : 4 });
+        }
+      }
+    }
+  });
+
+  it('A-12: --list prints EXEMPT with the gate and exits 0; strict exits 0', () => {
+    const root = makeFixtureTree({ 'pkg/__tests__/a.test.ts': `${gated('describe', GATE_FORMS[2]).join('\n')}\n` });
+    const r = cli(['--list', '--root', root]);
+    expect(r.status).toBe(0);
+    const exempt = r.stdout.split('\n').filter((l) => l.startsWith('EXEMPT'));
+    expect(exempt).toHaveLength(1);
+    expect(exempt[0]).toContain('pkg/__tests__/a.test.ts:4');
+    expect(exempt[0]).toMatch(/\(gate KB_MEASURE\)$/);
+    expect(r.stdout).not.toMatch(/^FINDING/m);
+    expect(cli(['--root', root]).status).toBe(0);
+  });
+
+  it.each([
+    'skipIf(process.env.KB_MEASURE)',
+    'runIf(!process.env.KB_MEASURE)',
+    'skipIf(process.env.KB_MEASURE === "1")',
+    'runIf(process.env.KB_MEASURE === `1`)',
+    'runIf(process.env.KB_MEASURE === "2")',
+    'skipIf(!process.env.KB_MEASURE_FILES)',
+    'skipIf(!process.env.KB_MEASURE || other)',
+  ])('A-13: %s is not a gate; the assertion is reported', (cond) => {
+    const res = analyze(gated('describe', cond));
+    expect(budget(res)).toHaveLength(1);
+    expect(res.exempt).toEqual([]);
+  });
+
+  it('A-13: process.env.KB_MEASURE read in a plain `if` is not a gate', () => {
+    const res = analyze(['if (process.env.KB_MEASURE) {', '  it("c", async () => {', '    const lag = await withEventLoopLag(fn);', '    expect(lag.maxDelayMs).toBeLessThan(200);', '  });', '}']);
+    expect(budget(res)).toHaveLength(1);
+    expect(res.exempt).toEqual([]);
+  });
+
+  it.each(['skipIf(process.env.PI_BENCH !== "1")', 'runIf(process.env.RUN_CI_SCENARIOS)', 'runIf(process.env.CI_SCENARIOS)', 'runIf(process.env.RUN_CONTENTION_SOAK)', 'skipIf(!adopted)'])(
+    'A-14: %s is not a measurement gate',
+    (cond) => {
+      const res = analyze(gated('describe', cond));
+      expect(budget(res)).toHaveLength(1);
+      expect(res.exempt).toEqual([]);
+    },
+  );
+
+  it('A-15: a gate on a describe covers depth 3; a sibling describe and a sibling it are reported; "2" is no gate', () => {
+    const c = (title) => [`it("${title}", () => {`, '  const t0 = Date.now();', `  ${BOUND};`, '});'];
+    const lines = [
+      'describe.skipIf(process.env.KB_MEASURE !== "1")("outer", () => {',
+      '  describe("mid", () => {',
+      '    describe("inner", () => {',
+      ...c('deep'),
+      '    });',
+      '  });',
+      '});',
+      'describe("sibling", () => {',
+      ...c('s'),
+      '});',
+      'describe("d2", () => {',
+      '  it.skipIf(!process.env.KB_MEASURE)("gated", () => {',
+      '    const t0 = Date.now();',
+      `    ${BOUND};`,
+      '  });',
+      ...c('ungated'),
+      '});',
+      'describe.skipIf(process.env.KB_MEASURE !== "2")("two", () => {',
+      ...c('not-a-gate'),
+      '});',
+    ];
+    const res = analyze(lines);
+    expect(res.exempt.map((e) => e.caseTitle).sort()).toEqual(['deep', 'gated']);
+    expect(budget(res).map((f) => f.caseTitle).sort()).toEqual(['not-a-gate', 's', 'ungated']);
+  });
+
+  it('G-39: a marker on a gated assertion flags nothing and is itself a finding; the gate exempts first', () => {
+    const lines = [
+      'describe.skipIf(!process.env.KB_MEASURE)("t", () => {',
+      '  it("c", () => {',
+      '    const t0 = Date.now();',
+      `    ${BOUND}; // budget-exempt: x`,
+      '  });',
+      '});',
+    ];
+    const res = analyze(lines);
+    expect(res.exempt).toHaveLength(1);
+    expect(budget(res)).toEqual([]);
+    expect(ofKind(res, 'marker')).toHaveLength(1);
+    expect(res.marked).toEqual([]);
+  });
+
+  describe('A-16: the spec-named gate stays true on the real tree', () => {
+    const FOUR = [
+      'packages/kb/src/__tests__/index-batch-budget.test.ts',
+      'packages/kb/src/__tests__/reindex-measure.test.ts',
+      'packages/kb-plugin/src/server/__tests__/kb-search-perf.test.ts',
+      'packages/kb-plugin/src/server/__tests__/reindex-measure.test.ts',
+    ];
+    it('every EXEMPT line sits in one of the four KB_MEASURE files, none renamed *.budget.test.*; the four carry no finding', () => {
+      const r = cli(['--list']);
+      const exempt = r.stdout.split('\n').filter((l) => l.startsWith('EXEMPT'));
+      for (const l of exempt) expect(FOUR.some((f) => l.includes(`${f}:`)), l).toBe(true);
+      for (const f of FOUR) {
+        const src = readFileSync(join(REPO_ROOT, f), 'utf8');
+        expect(existsSync(join(REPO_ROOT, f)), f).toBe(true);
+        expect(src, f).toMatch(/describe\.skipIf\(!process\.env\.KB_MEASURE\)/);
+        expect(analyzeBudgetAssertions(f, src).findings, f).toEqual([]);
+      }
+    });
+    it('openspec/specs/kb-plugin-index-jobs/spec.md still names KB_MEASURE=1 and the change does not delta it', () => {
+      expect(readFileSync(join(REPO_ROOT, 'openspec/specs/kb-plugin-index-jobs/spec.md'), 'utf8')).toContain('(`KB_MEASURE=1`');
+      expect(changeDeltaDirs()).not.toContain('kb-plugin-index-jobs');
+    });
+  });
+});
+
+/** The delta capability dirs of this change, wherever it lives (active, or archived by ship-change). */
+function changeDeltaDirs() {
+  const active = join(REPO_ROOT, 'openspec/changes/migrate-budget-assertions/specs');
+  const archiveRoot = join(REPO_ROOT, 'openspec/changes/archive');
+  const archived = existsSync(archiveRoot)
+    ? readdirSync(archiveRoot)
+        .filter((d) => d.endsWith('-migrate-budget-assertions'))
+        .map((d) => join(archiveRoot, d, 'specs'))
+    : [];
+  const dir = [active, ...archived].find((d) => existsSync(d));
+  if (!dir) throw new Error('the change delta specs dir was found neither active nor archived');
+  return readdirSync(dir).sort();
+}
+
+describe('A-24: no behavioural-timeout spec is amended by the change', () => {
+  it('the delta capabilities are exactly parallel-test-execution and ship-it-orchestrator; the worktree 10 s admission line is untouched', () => {
+    expect(changeDeltaDirs()).toEqual(['parallel-test-execution', 'ship-it-orchestrator']);
+    expect(readFileSync(join(REPO_ROOT, 'openspec/specs/worktree-lifecycle/spec.md'), 'utf8')).toMatch(/whole-batch admission\s+budget of 10 seconds/);
+    expect(readFileSync(join(REPO_ROOT, 'openspec/specs/kb-plugin-index-jobs/spec.md'), 'utf8')).toContain('`KB_MEASURE=1`');
+  });
+});
+
+describe('strict-mode output: ::error annotations, step summary, guard errors (D8)', () => {
+  const dir = (files) => makeFixtureTree(files);
+  const ONE = { 'pkg/__tests__/a.test.ts': `${ONE_BOUND.join('\n')}\n` };
+  const lastLine = (stdout) => stdout.trimEnd().split('\n').pop();
+
+  it('F-01: strict prints one ::error annotation per finding, no ::warning, exit 1', () => {
+    const r = cli(['--root', dir(ONE)]);
+    expect(r.status).toBe(1);
+    const lines = r.stdout.split('\n');
+    const errs = lines.filter((l) => l.startsWith('::error file='));
+    expect(errs).toHaveLength(1);
+    expect(errs[0].startsWith('::error file=pkg/__tests__/a.test.ts,line=4::budget assertion in a blocking lane: ')).toBe(true);
+    expect(lines.some((l) => l.startsWith('::warning'))).toBe(false);
+  });
+
+  it('F-02: exit 0 / 1 / 1 and the error count follow the finding count; the last line is the count', () => {
+    const two = { 'pkg/__tests__/a.test.ts': `${ONE_BOUND.join('\n')}\n`, 'pkg/__tests__/b.test.ts': `${ONE_BOUND.join('\n')}\n` };
+    const cases = [
+      [{ 'pkg/__tests__/a.test.ts': 'it("x", () => {});\n' }, 0, 0],
+      [ONE, 1, 1],
+      [two, 1, 2],
+    ];
+    for (const [files, status, k] of cases) {
+      const r = cli(['--root', dir(files)]);
+      expect(r.status).toBe(status);
+      expect(r.stdout.split('\n').filter((l) => l.startsWith('::error file='))).toHaveLength(k);
+      expect(lastLine(r.stdout)).toMatch(new RegExp(`^\\d+ test file\\(s\\) scanned · ${k} finding\\(s\\)$`));
+    }
+  });
+
+  it('F-03: a clean tree prints neither ::error nor ::warning and ends with the zero count', () => {
+    const r = cli(['--root', dir({ 'pkg/__tests__/a.test.ts': 'it("x", () => {});\n' })]);
+    expect(r.status).toBe(0);
+    expect(r.stdout).not.toMatch(/::(error|warning)/);
+    expect(lastLine(r.stdout)).toBe('1 test file(s) scanned · 0 finding(s)');
+  });
+
+  it('F-04: every annotation is one physical line: % → %25, \\n → %0A, \\r → %0D', () => {
+    const nasty = () => ({
+      findings: [{ kind: 'budget', file: 'pkg/__tests__/a.test.ts', line: 4, form: '100% slow\r\nsecond line', caseTitle: 'c' }],
+      allowed: [],
+    });
+    const { out } = run(['--root', dir(ONE)], { analyze: nasty });
+    const ann = out.filter((l) => l.startsWith('::error file='));
+    expect(ann).toHaveLength(1);
+    expect(ann[0]).toContain('100%25 slow%0D%0Asecond line');
+    expect(out.every((l) => !/[\r\n]/.test(l))).toBe(true);
+  });
+
+  it('F-05: the step summary holds the heading, the table header and one escaped row per finding', () => {
+    const body = ['it("a | b", () => {', '  const t0 = Date.now();', '  expect(Date.now() - t0).toBeLessThan(5);', '});', 'it("plain", () => {', '  const t0 = Date.now();', '  expect(Date.now() - t0).toBeLessThan(6);', '});'];
+    const root = dir({ 'pkg/__tests__/a.test.ts': `${body.join('\n')}\n` });
+    const f = join(root, 'summary.md');
+    const { code } = run(['--root', root], { env: { GITHUB_STEP_SUMMARY: f } });
+    expect(code).toBe(1);
+    const md = readFileSync(f, 'utf8');
+    expect(md).toContain('### Budget assertions in blocking lanes: 2');
+    expect(md).toContain('| Location | Form | Case |');
+    const rows = md.split('\n').filter((l) => l.startsWith('| pkg/'));
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatch(/^\| pkg\/__tests__\/a\.test\.ts:3 \| .+ \| a \\\| b \|$/);
+    expect(rows[1]).toMatch(/^\| pkg\/__tests__\/a\.test\.ts:7 \| .+ \| plain \|$/);
+  });
+
+  it('F-06: the summary is appended, never truncated', () => {
+    const root = dir(ONE);
+    const f = join(root, 'summary.md');
+    writeFileSync(f, 'previous step\n');
+    run(['--root', root], { env: { GITHUB_STEP_SUMMARY: f } });
+    const md = readFileSync(f, 'utf8');
+    expect(md.startsWith('previous step\n')).toBe(true);
+    expect(md).toContain('### Budget assertions in blocking lanes: 1');
+  });
+
+  it('F-07: without GITHUB_STEP_SUMMARY nothing is written and no guard error is printed; exit 1 is by the finding', () => {
+    const root = dir(ONE);
+    const { code, out } = run(['--root', root], { env: {} });
+    expect(code).toBe(1);
+    expect(out.some((l) => l.includes('budget guard error'))).toBe(false);
+    expect(out.join('\n')).not.toContain('###');
+  });
+
+  it('F-13: --list prints FINDING, no ::error annotation, exit 0', () => {
+    const r = cli(['--root', dir(ONE), '--list']);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toMatch(/^FINDING /m);
+    expect(r.stdout).not.toContain('::error');
+  });
+
+  it('F-15: a *.budget.test.{ts,mjs,tsx} file is not scanned in strict mode', () => {
+    const b = `${ONE_BOUND.join('\n')}\n`;
+    const root = dir({ 'pkg/__tests__/a.test.ts': b, 'pkg/__tests__/b.budget.test.ts': b, 'pkg/__tests__/c.budget.test.mjs': b, 'pkg/__tests__/d.budget.test.tsx': b });
+    const r = cli(['--root', root]);
+    const errs = r.stdout.split('\n').filter((l) => l.startsWith('::error file='));
+    expect(errs).toHaveLength(1);
+    expect(errs[0]).toContain('a.test.ts');
+    expect(r.stdout).not.toMatch(/\.budget\.test\./);
+  });
+
+  it('F-16: with no prefix the scan covers packages/, scripts/ and .pi/skills/', () => {
+    const b = `${ONE_BOUND.join('\n')}\n`;
+    const root = dir({ 'packages/x/src/__tests__/a.test.ts': b, 'scripts/__tests__/a.test.ts': b, '.pi/skills/s/__tests__/a.test.ts': b });
+    const r = cli(['--root', root]);
+    expect(r.status).toBe(1);
+    expect(r.stdout.split('\n').filter((l) => l.startsWith('::error file='))).toHaveLength(3);
+  });
+
+  it('F-17: the guard reads nothing but test sources (no baseline or ignore file)', () => {
+    const files = { ...ONE };
+    const extra = { ...ONE, 'budget-baseline.json': '{"pkg/__tests__/a.test.ts:4":true}', '.budget-ignore': 'pkg/__tests__/a.test.ts:4\n', 'scripts/check-budget-assertions.baseline.json': '["pkg/__tests__/a.test.ts:4"]' };
+    const a = cli(['--root', dir(files)]);
+    const b = cli(['--root', dir(extra)]);
+    expect(b.status).toBe(1);
+    expect(b.stdout.split('\n').filter((l) => l.startsWith('::error file='))).toEqual(a.stdout.split('\n').filter((l) => l.startsWith('::error file=')));
+  });
+
+  it('F-08: an analyzer that throws becomes an ::error guard error; the other file is still annotated; no ::warning', () => {
+    const root = dir({ 'pkg/__tests__/a.test.ts': `${ONE_BOUND.join('\n')}\n`, 'pkg/__tests__/boom.test.ts': `${ONE_BOUND.join('\n')}\n` });
+    const throwing = (path, text, allow) => {
+      if (path.endsWith('boom.test.ts')) throw new Error('analyzer exploded');
+      return analyzeBudgetAssertions(path, text, allow);
+    };
+    const { code, out } = run(['--root', root], { analyze: throwing });
+    expect(code).toBe(1);
+    expect(out.some((l) => l.startsWith('::error::budget guard error: ') && l.includes('boom.test.ts') && l.includes('analyzer exploded'))).toBe(true);
+    expect(out.some((l) => l.startsWith('::error file=pkg/__tests__/a.test.ts,line=4::'))).toBe(true);
+    expect(out.some((l) => l.startsWith('::warning'))).toBe(false);
+  });
+
+  it('F-09: a throwing analyzer on a clean file still exits 1; the count line says 0 finding(s)', () => {
+    const root = dir({ 'pkg/__tests__/a.test.ts': 'it("x", () => {});\n' });
+    const { code, out } = run(['--root', root], {
+      analyze: () => {
+        throw new Error('analyzer exploded');
+      },
+    });
+    expect(code).toBe(1);
+    expect(out.filter((l) => l.startsWith('::error::budget guard error:'))).toHaveLength(1);
+    expect(out[out.length - 1]).toMatch(/ · 0 finding\(s\)$/);
+  });
+
+  it('F-10: an unreadable file is an ::error guard error naming it; exit 1', () => {
+    if (typeof process.getuid === 'function' && process.getuid() === 0) return; // root reads chmod 000 files
+    const root = dir({ 'pkg/__tests__/a.test.ts': 'it("x", () => {});\n', 'pkg/__tests__/locked.test.ts': 'it("y", () => {});\n' });
+    chmodSync(join(root, 'pkg/__tests__/locked.test.ts'), 0o000);
+    const r = cli(['--root', root]);
+    expect(r.status).toBe(1);
+    expect(r.stdout.split('\n').some((l) => l.startsWith('::error::budget guard error: ') && l.includes('locked.test.ts'))).toBe(true);
+  });
+
+  it('F-11: a listing failure is an ::error guard error, not a ::warning; exit 1', () => {
+    const r = cli(['--root', join(tmpdir(), 'budget-guard-no-such-dir-xyz')]);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toMatch(/^::error::budget guard error: /m);
+    expect(r.stdout).not.toContain('::warning');
+  });
+
+  it('F-12: --warn on the F-01, F-08, F-10 and F-11 inputs exits 0 with ::warning only', () => {
+    const bad = join(tmpdir(), 'budget-guard-no-such-dir-xyz');
+    const boom = dir({ 'pkg/__tests__/a.test.ts': `${ONE_BOUND.join('\n')}\n`, 'pkg/__tests__/boom.test.ts': `${ONE_BOUND.join('\n')}\n` });
+    const throwing = (path, text, allow) => {
+      if (path.endsWith('boom.test.ts')) throw new Error('analyzer exploded');
+      return analyzeBudgetAssertions(path, text, allow);
+    };
+    const runs = [
+      run(['--warn', '--root', dir(ONE)]),
+      run(['--warn', '--root', boom], { analyze: throwing }),
+      run(['--warn', '--root', bad]),
+    ];
+    for (const { code, out } of runs) {
+      expect(code).toBe(0);
+      expect(out.some((l) => l.startsWith('::error'))).toBe(false);
+    }
+    expect(runs[0].out.some((l) => l.startsWith('::warning file=pkg/__tests__/a.test.ts,line=4::'))).toBe(true);
+    expect(runs[1].out.some((l) => l.startsWith('::warning::budget guard error: ') && l.includes('analyzer exploded'))).toBe(true);
+    expect(runs[2].out.some((l) => l.startsWith('::warning::budget guard error: '))).toBe(true);
+    if (typeof process.getuid === 'function' && process.getuid() !== 0) {
+      const root = dir({ 'pkg/__tests__/locked.test.ts': 'it("y", () => {});\n' });
+      chmodSync(join(root, 'pkg/__tests__/locked.test.ts'), 0o000);
+      const r = cli(['--warn', '--root', root]);
+      expect(r.status).toBe(0);
+      expect(r.stdout).toMatch(/^::warning::budget guard error: .*locked\.test\.ts/m);
+      expect(r.stdout).not.toContain('::error');
+    }
+  });
+
+  it('F-14: a failed summary write is an ::error guard error; the finding annotation is still printed; exit 1', () => {
+    const root = dir(ONE);
+    const { code, out } = run(['--root', root], { env: { GITHUB_STEP_SUMMARY: join(root, 'no-such-dir', 'summary.md') } });
+    expect(code).toBe(1);
+    expect(out.some((l) => l.startsWith('::error::budget guard error: '))).toBe(true);
+    expect(out.some((l) => l.startsWith('::error file=pkg/__tests__/a.test.ts,line=4::'))).toBe(true);
+  });
+
+  it('F-43: a clean strict run with a summary file appends the zero heading and no rows, keeping earlier content', () => {
+    const root = dir({ 'pkg/__tests__/a.test.ts': 'it("x", () => {});\n' });
+    const f = join(root, 'summary.md');
+    writeFileSync(f, 'earlier\n');
+    const { code } = run(['--root', root], { env: { GITHUB_STEP_SUMMARY: f } });
+    expect(code).toBe(0);
+    const md = readFileSync(f, 'utf8');
+    expect(md.startsWith('earlier\n')).toBe(true);
+    expect(md).toContain('### Budget assertions in blocking lanes: 0');
+    expect(md.split('\n').filter((l) => l.startsWith('| pkg/'))).toEqual([]);
+  });
+
+  it('F-41: an unknown option is a guard error in strict mode (exit 1, no scan) and a warning under --warn (exit 0)', () => {
+    const root = dir({ 'pkg/__tests__/a.test.ts': 'it("x", () => {});\n' });
+    const strict = run(['--wran', '--root', root]);
+    expect(strict.code).toBe(1);
+    expect(strict.out).toContain('::error::budget guard error: unknown option --wran');
+    expect(strict.out.some((l) => l.startsWith('::warning'))).toBe(false);
+    expect(strict.out.some((l) => /test file\(s\) scanned/.test(l))).toBe(false);
+    const warn = run(['--warn', '--wran', '--root', root]);
+    expect(warn.code).toBe(0);
+    expect(warn.out.some((l) => l.startsWith('::warning::budget guard error: unknown option --wran'))).toBe(true);
+    expect(warn.out.some((l) => l.startsWith('::error'))).toBe(false);
+  });
+
+  it('F-42: a failed summary write on a clean tree still fails strict (0 finding(s)); --warn stays exit 0', () => {
+    const root = dir({ 'pkg/__tests__/a.test.ts': 'it("x", () => {});\n' });
+    const env = { GITHUB_STEP_SUMMARY: join(root, 'no-such-dir', 'summary.md') };
+    const strict = run(['--root', root], { env });
+    expect(strict.code).toBe(1);
+    expect(strict.out.some((l) => l.startsWith('::error::budget guard error: '))).toBe(true);
+    expect(strict.out[strict.out.length - 1]).toMatch(/ · 0 finding\(s\)$/);
+    const warn = run(['--warn', '--root', root], { env });
+    expect(warn.code).toBe(0);
+    expect(warn.out.some((l) => l.startsWith('::warning::budget guard error: '))).toBe(true);
+  });
+
+  it('strict mode prints an ::error per bad allow-list entry and per refused marker', () => {
+    const root = dir({ [XT]: `${casesWith(['c']).join('\n')}\n` });
+    const { code, out } = run(['--root', root], { allow: [entryFor(XT, 'c', 'expect(gone).toBeLessThan(1)')] });
+    expect(code).toBe(1);
+    expect(out.filter((l) => l.startsWith(`::error file=${XT},line=`))).toHaveLength(2); // the budget finding + the stale entry
+  });
+});
+
+/** Prefixes whose rows have landed: each must list 0 FINDING lines (appended by each package group, deleted at the flip). */
+export const LANDED_PREFIXES = [];
+
+describe('per-package exit check (D12, A-1, A-43)', () => {
+  /** Throws unless `--list <prefix>` scans at least one file and prints 0 FINDING lines. */
+  function assertPrefixLanded(prefix, root) {
+    const r = cli(['--list', ...(root ? ['--root', root] : []), prefix]);
+    if (r.status !== 0) throw new Error(`${prefix}: --list exited ${r.status}\n${r.stderr}`);
+    const scanned = /(\d+) test file\(s\) scanned/.exec(r.stdout);
+    if (!scanned || Number(scanned[1]) === 0) throw new Error(`${prefix}: scanned 0 files (a prefix that matches nothing proves nothing)`);
+    const found = r.stdout.split('\n').filter((l) => l.startsWith('FINDING'));
+    if (found.length > 0) throw new Error(`${prefix}: ${found.length} unreported budget finding(s):\n${found.join('\n')}`);
+  }
+
+  for (const prefix of LANDED_PREFIXES) {
+    it(`${prefix} lists 0 FINDING lines`, () => {
+      assertPrefixLanded(prefix);
+    });
+  }
+
+  it('A-43: the helper fails naming the prefix and the FINDING line on a dirty fixture, passes a clean one, rejects an empty prefix', () => {
+    const dirty = makeFixtureTree({ 'pkg/__tests__/a.test.ts': `${ONE_BOUND.join('\n')}\n` });
+    const clean = makeFixtureTree({ 'pkg/__tests__/a.test.ts': 'it("x", () => {});\n' });
+    expect(() => assertPrefixLanded('pkg/', dirty)).toThrow(/pkg\/: 1 unreported budget finding.*FINDING +pkg\/__tests__\/a\.test\.ts:4/s);
+    expect(() => assertPrefixLanded('pkg/', clean)).not.toThrow();
+    expect(() => assertPrefixLanded('nowhere/', clean)).toThrow(/nowhere\/: scanned 0 files/);
   });
 });
 

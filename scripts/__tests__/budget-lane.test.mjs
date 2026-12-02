@@ -160,6 +160,7 @@ afterAll(() => {
 });
 
 const WORKERS_COPY = fs.readFileSync(path.join(repoRoot, "vitest.workers.ts"), "utf8");
+const BUDGET_EXCLUDE_COPY = fs.readFileSync(path.join(repoRoot, "vitest.budget-exclude.ts"), "utf8"); // re-exported by vitest.workers.ts
 const TEST_SRC = 'import { it } from "vitest";\nit("passes", () => {});\n';
 
 /** A project config that spreads the lane exclusion exactly like the real ones. */
@@ -188,6 +189,7 @@ function makeFixture(files, { untracked = [], projects = ["packages/*/vitest.con
   const all = {
     "vitest.config.ts": `import { defineConfig } from "vitest/config";\nexport default defineConfig({ test: { projects: ${JSON.stringify(projects)} } });\n`,
     "vitest.workers.ts": WORKERS_COPY,
+    "vitest.budget-exclude.ts": BUDGET_EXCLUDE_COPY,
     ...files,
   };
   for (const [rel, content] of Object.entries(all)) {

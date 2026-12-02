@@ -18,6 +18,17 @@ import { PARALLEL_MAX_WORKERS } from '../../vitest.workers';
 
 const REPO_ROOT = join(import.meta.dirname, '..', '..');
 
+/** The two root modules a package config may import by RELATIVE path only (E17). */
+const ROOT_MODULE_RE = /vitest\.(?:workers|budget-exclude)/;
+
+/** Specifiers of a config text that name a root module but are not relative. */
+function nonRelativeRootImports(text) {
+  return [...text.matchAll(/from\s+['"]([^'"]*vitest\.(?:workers|budget-exclude)[^'"]*)['"]/g)].map((m) => m[1]).filter((spec) => !spec.startsWith('.'));
+}
+
+/** A package.json text that mentions a root module (a published dependency edge). */
+const packageJsonNamesRootModule = (text) => ROOT_MODULE_RE.test(text);
+
 /** The 7 projects that run serial by design — pinned by the spec delta. */
 const SERIAL_PROJECTS = [
   'deck3d',
@@ -81,10 +92,7 @@ describe('no dependency edge added (E17)', () => {
   it('every importer uses a relative specifier', () => {
     const offenders = [];
     for (const { pkg, path } of configs) {
-      const text = readFileSync(path, 'utf8');
-      const m = text.match(/from\s+['"]([^'"]*vitest\.workers[^'"]*)['"]/);
-      if (!m) continue;
-      if (!m[1].startsWith('.')) offenders.push(`${pkg}: ${m[1]}`);
+      for (const spec of nonRelativeRootImports(readFileSync(path, 'utf8'))) offenders.push(`${pkg}: ${spec}`);
     }
     expect(offenders).toEqual([]);
   });
@@ -95,9 +103,68 @@ describe('no dependency edge added (E17)', () => {
       const pkgJsonPath = pkg === 'scripts' ? null : join(REPO_ROOT, 'packages', pkg, 'package.json');
       if (!pkgJsonPath) continue;
       const text = readFileSync(pkgJsonPath, 'utf8');
-      if (text.includes('vitest.workers')) offenders.push(pkg);
+      if (packageJsonNamesRootModule(text)) offenders.push(pkg);
     }
     expect(offenders).toEqual([]);
+  });
+
+  it('L-7: the predicates catch BOTH root modules (a mutant widening only one name is caught)', () => {
+    for (const name of ['vitest.workers', 'vitest.budget-exclude']) {
+      expect(nonRelativeRootImports(`import { X } from "../../${name}";`), `relative ${name}`).toEqual([]);
+      expect(nonRelativeRootImports(`import { X } from 'pi-dashboard-shared/${name}';`), `bare ${name}`).toEqual([`pi-dashboard-shared/${name}`]);
+      expect(packageJsonNamesRootModule(`{ "files": ["${name}.ts"] }`), `files ${name}`).toBe(true);
+      expect(packageJsonNamesRootModule(`{ "scripts": { "x": "tsx ${name}.ts" } }`), `scripts ${name}`).toBe(true);
+    }
+    expect(packageJsonNamesRootModule('{ "name": "p" }')).toBe(false);
+  });
+});
+
+describe('root budget-exclude module (L-5, D9)', () => {
+  const EIGHT = [
+    'packages/blender/vitest.config.ts',
+    'packages/kb-plugin/vitest.config.ts',
+    'packages/server/vitest.config.ts',
+    'packages/server/vitest.real-process.config.ts',
+    'packages/sim-extension/vitest.config.ts',
+    'packages/sim-plugin/vitest.config.ts',
+    'packages/skill-atlas-plugin/vitest.config.ts',
+    'scripts/vitest.config.ts',
+  ];
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it.each([
+    ['unset', undefined, ['**/*.budget.test.*']],
+    ['"1"', '1', []],
+    ['"0"', '0', ['**/*.budget.test.*']],
+  ])('vitest.workers re-exports vitest.budget-exclude\'s value with RUN_BUDGET_TESTS %s', async (_label, value, expected) => {
+    vi.resetModules();
+    if (value === undefined) vi.stubEnv('RUN_BUDGET_TESTS', undefined);
+    else vi.stubEnv('RUN_BUDGET_TESTS', value);
+    const exclude = await import('../../vitest.budget-exclude');
+    const workers = await import('../../vitest.workers');
+    expect(exclude.BUDGET_TEST_EXCLUDE).toEqual(expected);
+    expect(workers.BUDGET_TEST_EXCLUDE).toEqual(exclude.BUDGET_TEST_EXCLUDE);
+  });
+
+  it('vitest.budget-exclude.ts imports nothing (no cycle through vitest.workers.ts)', () => {
+    const text = readFileSync(join(REPO_ROOT, 'vitest.budget-exclude.ts'), 'utf8');
+    expect(text).not.toMatch(/^\s*import\s/m);
+    expect(text).not.toMatch(/\brequire\s*\(/);
+    expect(text).not.toMatch(/\bimport\s*\(/);
+    expect(text).not.toMatch(/from\s+['"]/);
+  });
+
+  it('the eight existing spreaders still import the spread from vitest.workers, unchanged by this change', () => {
+    for (const rel of EIGHT) {
+      const text = readFileSync(join(REPO_ROOT, rel), 'utf8');
+      expect(text, rel).toMatch(/from\s+['"][^'"]*vitest\.workers['"]/);
+      expect(text, rel).not.toContain('vitest.budget-exclude');
+      expect(text, rel).toContain('...BUDGET_TEST_EXCLUDE');
+    }
   });
 });
 

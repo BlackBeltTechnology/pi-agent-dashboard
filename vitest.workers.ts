@@ -19,12 +19,9 @@ export const PARALLEL_MAX_WORKERS = "50%" as const;
 /**
  * Budget-lane switch (change: stabilize-blocking-test-lanes, design.md D1).
  *
- * `*.budget.test.*` files are timing/size-budget tests that run ONLY in the
- * nightly budget lane (`pnpm run test:budget` sets `RUN_BUDGET_TESTS=1`). Every
- * vitest config whose project collects such a file spreads this list into
- * `test.exclude` (with `configDefaults.exclude`), so a blocking run
- * (`npm test`, PR shards) never collects one — not even its module top level.
- * Only the exact value `"1"` lifts the exclusion. Lane membership is judged by
- * `scripts/check-budget-lane.mjs`, which never sets the variable.
+ * The list lives in the dependency-free `vitest.budget-exclude.ts` so the
+ * serial projects, which never import this module, can spread it too
+ * (change: migrate-budget-assertions, design.md D9). Re-exported here so every
+ * parallel config keeps importing it from one place.
  */
-export const BUDGET_TEST_EXCLUDE: string[] = process.env.RUN_BUDGET_TESTS === "1" ? [] : ["**/*.budget.test.*"];
+export { BUDGET_TEST_EXCLUDE } from "./vitest.budget-exclude";

@@ -25,7 +25,9 @@
  *            `::warning::budget guard error: <message>` and also exits 0.
  *   --list   every hit, allow-listed ones with the entry that applied, marked
  *            ones (`MARKED … -- budget-exempt: <reason>`). Exit 0.
- *   (none)   exit 1 on any finding or internal error (wired nowhere today).
+ *   (none)   exit 1 on any finding or internal error; `::error file=,line=::`
+ *            annotations, `::error::budget guard error: <message>` and the same
+ *            summary table (wired nowhere today).
  *   --root <dir>   scan a fixture tree instead of the repo root. The liveness
  *                  allow-list holds repo-relative entries, so it applies only
  *                  to the repo root; a fixture tree starts with an empty list.
@@ -56,8 +58,11 @@
  *      measured side holds a reading and either side is derived. A comparison
  *      where neither side is derived is an ordering check and is left alone,
  *      as is `Math.abs(<instant> - <instant>)`.
- *   5. `LIVENESS_ALLOW` entries drop one flagged statement each; an entry with
- *      an empty reason, no match or more than one match is itself a finding.
+ *   5. `LIVENESS_ALLOW` entries (key: file + case title + assertion line) drop
+ *      one flagged statement each; an entry with an empty reason, no match or
+ *      more than one match is itself a finding. An assertion under a
+ *      `runIf`/`skipIf` on a `MEASUREMENT_GATES` variable is exempt (`--list`
+ *      prints `EXEMPT … (gate KB_MEASURE)`).
  *   6. A `// budget-exempt: <reason>` line comment, trailing the flagged
  *      statement's first line or alone on the line above it, excuses that one
  *      statement when its measured side holds no duration or memory taint.
@@ -103,34 +108,84 @@ export const REPO_ROOT = resolve(import.meta.dirname, "..");
 
 /**
  * Liveness deadlines of real processes (A6): blocking by design, so they are
- * not findings. `assertion` is the normalized first line of the flagged
- * statement (trim, drop a trailing `// …` comment, drop a trailing `;`).
- * An entry needs a written reason and must match exactly one flagged statement.
+ * not findings. An entry is `{ file, caseTitle, assertion, reason }` and matches
+ * a flagged statement when all three of these are equal:
+ *   - `file`: the repo-relative path;
+ *   - `caseTitle`: the innermost `it`/`test` title, raw source text with runs of
+ *     whitespace collapsed and trimmed (`""` for a non-literal title or a
+ *     statement outside any case);
+ *   - `assertion`: the normalized first line of the statement (trim, drop a
+ *     trailing `// …` comment, drop a trailing `;`).
+ * An entry with an empty reason, no match or more than one match is itself a
+ * finding. The guard checks only that; the reason's content is review's (O1,
+ * O2a): it MUST name (1) the spawned process or binary, or its spawn site, and
+ * (2) the process event, or the production / spec / case timeout, the bound is
+ * built from, plus the slack it adds. The bound must stay below the outer
+ * deadline or the alternative event it tells apart.
  */
 export const LIVENESS_ALLOW = [
   {
     file: "packages/server/src/__tests__/cli-stop-real.test.ts",
+    caseTitle: "X6: stop of an owned server goes through /api/shutdown (intent shutdown), releases the lock and PID file",
     assertion: "expect(Date.now() - t0).toBeLessThan(150_000)",
     reason:
-      "time from boot to the stop command's full reap of the owned server (it stops answering and the meta pid is gone); the bound equals the case's own timeout 150_000",
+      "real dashboard wrapper (spawn(process.execPath, [WRAPPER, …]) in cli-stop-real.test.ts, stop via spawnSync with timeout 60_000): boot, stop command, full reap of the owned server. Bound equals the case's own 150_000 timeout (inner ceilings sum to 125 s: boot waitFor 60_000 + runStop 60_000 + unanswered-port waitFor 5_000, so 25 s slack). No outer deadline below the vitest case timeout: spawnSync blocks the event loop, so vitest cannot pre-empt the wall-clock check",
   },
   {
     file: "packages/server/src/__tests__/cli-foreground-real.test.ts",
+    caseTitle: "X10: second foreground → already running + desktop-app mention, exit 1, identity files untouched",
     assertion: "expect(Date.now() - t0).toBeLessThan(10_000 + 20_000)",
     reason:
-      "a second foreground wrapper exits after classifying the live owned server; 10 s classify budget plus 20 s boot slack, under the spawnSync timeout 60_000",
+      "real foreground wrapper children (spawn at cli-foreground-real.test.ts owns the server; spawnSync(process.execPath, [WRAPPER, …]) runs the second one): the second foreground classifies the live owned server and exits. Bound = production 10 s classify budget plus 20 s stated boot slack. Tells apart the spawnSync timeout 60_000: status 1 and the output are identical whether the wrapper exits at 15 s or at 55 s",
   },
   {
     file: "packages/server/src/__tests__/shutdown-terminates-any-strategy.test.ts",
+    caseTitle: "T4 — escalates to SIGKILL against a process that ignores SIGTERM",
     assertion: `expect(elapsed, "shutdown took longer than the ladder's own bound").toBeLessThan(8000)`,
-    reason: "the shutdown escalation ladder's own bound: 1.5 s grace plus 2 s SIGTERM window",
+    reason:
+      "SIGTERM-ignoring node dummy (spawnSigtermIgnoringDummy in shutdown-terminates-any-strategy.test.ts): the shutdown escalation ladder reaches SIGKILL. Bound = production ladder 1.5 s grace + 2 s SIGTERM window = 3.5 s plus 4.5 s slack (8000, pinned generously in the case comment). Tells apart waitForDeath(pid, 12_000) inside the 30_000 case timeout: the process is dead whether the ladder takes 5 s or 11 s",
   },
   {
     file: "packages/server/src/rpc-keeper/__tests__/keeper.test.ts",
+    caseTitle: "P1: rotation never stalls the RPC path — 200 writes land across ≥5 rotations, zero drops",
     assertion: "expect(maxLatencyMs).toBeLessThan(1050)",
-    reason: "the production WRITE_RPC_ATTEMPT_TIMEOUT_MS 350 × 3 budget",
+    reason:
+      "real keeper process (spawnKeeper in keeper.test.ts, mock-pi writer): the worst per-line write latency across ≥5 rotations stays inside the case's own per-line write budget, writeLineWithRpcBudget 350 ms × 3 attempts = 1050 ms (its retry loop gives up at 1050), slack 0. Tells apart the 30_000 case timeout and the 15_000 waitFor: every line still reaches pi (200 forwarded) whatever the latency",
   },
 ];
+
+/**
+ * Opt-in measurement gates (D8, O5): an assertion under a `runIf`/`skipIf` that
+ * reads one of these environment variables in one of four exact forms is exempt
+ * (a measurement run, not a blocking one). No other variable is a gate.
+ */
+export const MEASUREMENT_GATES = ["KB_MEASURE"];
+
+/**
+ * The gate (a name in `MEASUREMENT_GATES`) a `runIf` / `skipIf` call's condition
+ * reads, or null. Only the four exact forms count, on `process.env.NAME` or
+ * `process.env["NAME"]`, either quote style; `cond` is the ORIGINAL source text
+ * (masked text blanks `"1"` and `["NAME"]`).
+ */
+function measurementGate(chain, cond) {
+  const kind = /\.(runIf|skipIf)$/.exec(chain)?.[1];
+  if (!kind) return null;
+  const c = cond
+    .replace(/process\s*\.\s*env\s*\[\s*(["'])([A-Za-z_]\w*)\1\s*\]/g, "process.env.$2")
+    .replace(/\s+/g, "")
+    .replace(/'1'/g, '"1"');
+  for (const name of MEASUREMENT_GATES) {
+    const v = `process.env.${name}`;
+    const forms = kind === "runIf" ? [v, `${v}==="1"`] : [`!${v}`, `${v}!=="1"`];
+    if (forms.includes(c)) return name;
+  }
+  return null;
+}
+
+/** A case title as the allow-list key sees it: runs of whitespace collapsed, trimmed. */
+export function normalizeCaseTitle(title) {
+  return String(title).replace(/\s+/g, " ").trim();
+}
 
 // ---------------------------------------------------------------------------
 // Source readings (D4 a/b/c)
@@ -399,6 +454,7 @@ function findCalls(masked, orig) {
     const open = m.index + m[0].length - 1;
     let close = matchClose(masked, open);
     if (close < 0) continue;
+    const firstClose = close; // the condition's close, before the curried branch moves `close`
     let titleOpen = open;
     if (CURRIED.test(m[2])) {
       let k = close + 1;
@@ -421,7 +477,8 @@ function findCalls(masked, orig) {
             ? "beforeEach"
             : "hook";
     const t = /^\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/s.exec(orig.slice(titleOpen + 1, titleOpen + 400));
-    calls.push({ kind, start: m.index, end: close + 1, title: t ? t[2] : "" });
+    const gate = kind === "hook" || kind === "beforeEach" ? null : measurementGate(m[2], orig.slice(open + 1, firstClose));
+    calls.push({ kind, start: m.index, end: close + 1, title: t ? t[2] : "", gate });
   }
   return calls;
 }
@@ -1323,10 +1380,12 @@ function detectHits(path, text) {
       if (!tm.derived && !tb.derived) continue; // G3: an ordering check, neither side derived
       const lineNo = lineOfOffset(starts, a.start);
       const firstLine = text.split("\n", lineNo)[lineNo - 1] ?? "";
+      const gated = calls.find((g) => g.gate && g.start <= a.start && a.start < g.end);
       hits.push({
         line: lineNo,
         form: `${[...tm.kinds].join(" + ")} ${tb.kinds.size > 0 ? "relative " : ""}upper bound (${c.form})`,
-        caseTitle: kase?.title ?? "",
+        caseTitle: normalizeCaseTitle(kase?.title ?? ""),
+        gate: gated?.gate ?? null,
         norm: normalizeAssertionLine(firstLine),
         refuse: tm.dur || tm.mem,
       });
@@ -1338,21 +1397,23 @@ function detectHits(path, text) {
 
 /**
  * Analyse one test file. Reads no file system: `path` is the repo-relative
- * path, `text` the file's content. Returns `{ findings, allowed, marked }`:
+ * path, `text` the file's content. Returns `{ findings, allowed, marked, exempt }`:
  * `findings` are budget assertions (kind "budget"), bad allow-list entries
  * (kind "allow-entry") and bad `// budget-exempt:` markers (kind "marker") for
  * this file; `allowed` are exempted assertions with the entry that exempted
- * them; `marked` are assertions excused by a valid marker.
+ * them; `marked` are assertions excused by a valid marker; `exempt` are
+ * assertions under a measurement gate (`MEASUREMENT_GATES`).
  */
 export function analyzeBudgetAssertions(path, text, allow = LIVENESS_ALLOW) {
   const { hits, markers } = isBudgetFile(path) ? { hits: [], markers: [] } : detectHits(path, text);
   const findings = [];
   const allowed = [];
   const marked = [];
+  const gatedHits = [];
   const exempt = new Set();
   for (const entry of allow.filter((e) => e.file === path)) {
-    const matches = hits.filter((h) => h.norm === entry.assertion);
-    const label = `${path}: ${entry.assertion}`;
+    const matches = hits.filter((h) => h.norm === entry.assertion && h.caseTitle === entry.caseTitle);
+    const label = `${path} · ${entry.caseTitle ?? ""} · ${entry.assertion}`;
     if (typeof entry.reason !== "string" || entry.reason.trim() === "") {
       findings.push({ kind: "allow-entry", file: path, line: matches[0]?.line ?? 1, form: `allow-list entry has an empty reason (${label})`, caseTitle: "", entry });
     } else if (matches.length === 0) {
@@ -1362,6 +1423,13 @@ export function analyzeBudgetAssertions(path, text, allow = LIVENESS_ALLOW) {
     } else {
       exempt.add(matches[0]);
       allowed.push({ kind: "budget", file: path, line: matches[0].line, form: matches[0].form, caseTitle: matches[0].caseTitle, entry });
+    }
+  }
+  // A measurement gate exempts the rest (D8); an allow-listed statement is already taken.
+  for (const h of hits) {
+    if (h.gate && !exempt.has(h)) {
+      exempt.add(h);
+      gatedHits.push({ kind: "budget", file: path, line: h.line, form: h.form, caseTitle: h.caseTitle, gate: h.gate });
     }
   }
   // Markers apply after the allow-list (one exemption per statement, D6 "Order").
@@ -1390,7 +1458,8 @@ export function analyzeBudgetAssertions(path, text, allow = LIVENESS_ALLOW) {
   findings.sort((a, b) => a.line - b.line);
   allowed.sort((a, b) => a.line - b.line);
   marked.sort((a, b) => a.line - b.line);
-  return { findings, allowed, marked };
+  gatedHits.sort((a, b) => a.line - b.line);
+  return { findings, allowed, marked, exempt: gatedHits };
 }
 
 // ---------------------------------------------------------------------------
@@ -1453,6 +1522,7 @@ export function runBudgetGuard({ root = REPO_ROOT, prefixes = [], analyze = anal
   const findings = [];
   const allowed = [];
   const marked = [];
+  const exempt = [];
   const errors = [];
   for (const file of files) {
     try {
@@ -1460,6 +1530,7 @@ export function runBudgetGuard({ root = REPO_ROOT, prefixes = [], analyze = anal
       findings.push(...res.findings);
       allowed.push(...res.allowed);
       marked.push(...(res.marked ?? []));
+      exempt.push(...(res.exempt ?? []));
     } catch (err) {
       errors.push({ file, message: err instanceof Error ? err.message : String(err) });
     }
@@ -1471,82 +1542,99 @@ export function runBudgetGuard({ root = REPO_ROOT, prefixes = [], analyze = anal
       kind: "allow-entry",
       file: entry.file,
       line: 1,
-      form: `stale allow-list entry, file not found among scanned test files (${entry.file}: ${entry.assertion})`,
+      form: `stale allow-list entry, file not found among scanned test files (${entry.file} · ${entry.caseTitle ?? ""} · ${entry.assertion})`,
       caseTitle: "",
       entry,
     });
   }
-  return { files: files.length, findings, allowed, marked, errors };
+  return { files: files.length, findings, allowed, marked, exempt, errors };
 }
 
 const cell = (s) => String(s).replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
 const esc = (s) => String(s).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
 
+/** Append the `--warn`/strict summary table to `file`; returns an error message or null. */
+function appendSummary(file, findings) {
+  try {
+    const rows = findings.map((f) => `| ${cell(`${f.file}:${f.line}`)} | ${cell(f.form)} | ${cell(f.caseTitle)} |`);
+    appendFileSync(
+      file,
+      `### Budget assertions in blocking lanes: ${findings.length}\n\n| Location | Form | Case |\n| --- | --- | --- |\n${rows.join("\n")}${rows.length ? "\n" : ""}`,
+    );
+    return null;
+  } catch (err) {
+    return err instanceof Error ? err.message : String(err);
+  }
+}
+
 /**
  * The CLI, with its streams injected. Returns the exit code.
- * `env` defaults to `process.env`; `out` receives one line per call.
+ * `env` defaults to `process.env`; `out` receives one line per call; `allow`
+ * overrides the allow-list (default: the repo list at the repo root, none for a
+ * `--root` fixture tree).
+ *
+ * Strict (no flag) mode writes `::error` annotations and `::error::budget guard
+ * error:` lines and fails on any finding or internal error; `--warn` writes the
+ * same as `::warning` and always exits 0 (D8 "Strict output").
  */
-export function runCli({ argv = [], env = process.env, out = (l) => console.log(l), analyze = analyzeBudgetAssertions } = {}) {
+export function runCli({ argv = [], env = process.env, out = (l) => console.log(l), analyze = analyzeBudgetAssertions, allow } = {}) {
   let mode = "strict";
   let root = REPO_ROOT;
   const prefixes = [];
+  const unknown = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--warn") mode = mode === "list" ? mode : "warn";
     else if (a === "--list") mode = "list";
     else if (a === "--root") root = resolve(argv[++i] ?? ".");
     else if (a.startsWith("--root=")) root = resolve(a.slice(7));
-    else if (a.startsWith("--")) out(`::warning::budget guard error: unknown option ${esc(a)}`);
+    else if (a.startsWith("--")) unknown.push(a);
     else prefixes.push(a);
   }
+  const level = mode === "strict" ? "error" : "warning";
+  const guardError = (message) => `::${level}::budget guard error: ${esc(message)}`;
+  for (const a of unknown) out(guardError(`unknown option ${a}`));
+  if (unknown.length > 0 && mode === "strict") return 1; // a mistyped flag must not be a silent clean pass
   let res;
   try {
-    res = runBudgetGuard({ root, prefixes, analyze });
+    res = runBudgetGuard({ root, prefixes, analyze, allow });
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    out(`::warning::budget guard error: ${esc(message)}`);
+    out(guardError(err instanceof Error ? err.message : String(err)));
     return mode === "strict" ? 1 : 0;
   }
-  const { findings, allowed, marked, errors } = res;
-  const errLines = errors.map((e) => `::warning::budget guard error: ${esc(`${e.file}: ${e.message}`)}`);
+  const { findings, allowed, marked, exempt = [], errors } = res;
+  const errLines = errors.map((e) => guardError(`${e.file}: ${e.message}`));
+  const annotation = (lvl, f) => `::${lvl} file=${esc(f.file)},line=${f.line}::budget assertion in a blocking lane: ${esc(f.form)}`;
+  const caseOf = (f) => (f.caseTitle ? `  (case: ${f.caseTitle})` : "");
 
   if (mode === "list") {
-    for (const f of findings) out(`FINDING  ${f.file}:${f.line}  ${f.form}${f.caseTitle ? `  (case: ${f.caseTitle})` : ""}`);
+    for (const f of findings) out(`FINDING  ${f.file}:${f.line}  ${f.form}${caseOf(f)}`);
     for (const a of allowed) {
-      out(`ALLOWED  ${a.file}:${a.line}  ${a.form}${a.caseTitle ? `  (case: ${a.caseTitle})` : ""}  -- allow-list entry \`${a.entry.assertion}\`: ${a.entry.reason}`);
+      out(`ALLOWED  ${a.file}:${a.line}  ${a.form}${caseOf(a)}  -- allow-list entry \`${a.entry.file}\` · \`${a.entry.caseTitle ?? ""}\` · \`${a.entry.assertion}\`: ${a.entry.reason}`);
     }
+    for (const e of exempt) out(`EXEMPT   ${e.file}:${e.line}  ${e.form}${caseOf(e)}  (gate ${e.gate})`);
     for (const k of marked) {
-      out(`MARKED   ${k.file}:${k.line}  ${k.form}${k.caseTitle ? `  (case: ${k.caseTitle})` : ""}  -- budget-exempt: ${k.marker.reason}`);
+      out(`MARKED   ${k.file}:${k.line}  ${k.form}${caseOf(k)}  -- budget-exempt: ${k.marker.reason}`);
     }
     for (const l of errLines) out(l);
     out(`${res.files} test file(s) scanned · ${findings.length} finding(s) · ${allowed.length} allow-listed · ${errors.length} error(s)`);
     return 0;
   }
 
-  if (mode === "warn") {
-    for (const f of findings) {
-      out(`::warning file=${esc(f.file)},line=${f.line}::budget assertion in a blocking lane: ${esc(f.form)}`);
-    }
-    for (const l of errLines) out(l);
-    const summary = env.GITHUB_STEP_SUMMARY;
-    if (summary) {
-      try {
-        const rows = findings.map((f) => `| ${cell(`${f.file}:${f.line}`)} | ${cell(f.form)} | ${cell(f.caseTitle)} |`);
-        appendFileSync(
-          summary,
-          `### Budget assertions in blocking lanes: ${findings.length}\n\n| Location | Form | Case |\n| --- | --- | --- |\n${rows.join("\n")}${rows.length ? "\n" : ""}`,
-        );
-      } catch (err) {
-        out(`::warning::budget guard error: ${esc(err instanceof Error ? err.message : String(err))}`);
-      }
-    }
-    return 0;
-  }
-
-  for (const f of findings) out(`${f.file}:${f.line}: ${f.form}${f.caseTitle ? ` (case: ${f.caseTitle})` : ""}`);
+  let failed = findings.length > 0 || errors.length > 0;
+  for (const f of findings) out(annotation(level, f));
   for (const l of errLines) out(l);
+  const summary = env.GITHUB_STEP_SUMMARY;
+  if (summary) {
+    const err = appendSummary(summary, findings);
+    if (err) {
+      out(guardError(err));
+      failed = true;
+    }
+  }
+  if (mode === "warn") return 0;
   out(`${res.files} test file(s) scanned · ${findings.length} finding(s)`);
-  return findings.length > 0 || errors.length > 0 ? 1 : 0;
+  return failed ? 1 : 0;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) {

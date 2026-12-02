@@ -49,7 +49,7 @@ const REAL_PROCESS_CONFIG = path.join(SERVER_DIR, "vitest.real-process.config.ts
  * a socket, or a log file — the thing that needs an idle machine.
  */
 const NAMED_SPAWN_IMPORT_RE =
-  /^import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+["']node:child_process["']/m;
+  /^import\s+\{([^}]*)\}\s+from\s+["']node:child_process["']/m; // `import type { … }` is not a value import
 /**
  * `import * as childProcess from "node:child_process"` — captures the alias.
  * `\S+` not `\w+`: `$` and `_` are legal in an identifier (`child$`).
@@ -59,8 +59,40 @@ const NAMESPACE_IMPORT_RE =
 const SPAWNERS = ["spawn", "spawnSync", "fork"];
 const HELPER_RE = /\b(?:spawnKeeper|bootRealServer)\s*\(/;
 
-/** Per-file opt-out marker: `// real-process-exempt: <reason>`. */
-const OPT_OUT_RE = /real-process-exempt:\s*\S/;
+/**
+ * Per-file opt-out marker: a `//` line comment `// real-process-exempt: <reason>` with a non-blank reason ON THE
+ * SAME LINE (`[ \t]*\S`, never `\s*`, which would cross a newline). Text inside a string, a template literal or a
+ * block comment is not a marker (change: migrate-budget-assertions, design D10).
+ */
+const OPT_OUT_COMMENT_RE = /^\/\/[ \t]*real-process-exempt:[ \t]*\S/;
+
+/** Every `//` line comment of `source`, skipping strings, template literals and block comments. */
+function lineComments(source: string): string[] {
+  const out: string[] = [];
+  const n = source.length;
+  for (let i = 0; i < n; ) {
+    const c = source[i];
+    const d = source[i + 1];
+    if (c === "/" && d === "/") {
+      let j = source.indexOf("\n", i);
+      if (j < 0) j = n;
+      out.push(source.slice(i, j));
+      i = j;
+    } else if (c === "/" && d === "*") {
+      const j = source.indexOf("*/", i + 2);
+      i = j < 0 ? n : j + 2;
+    } else if (c === '"' || c === "'" || c === "`") {
+      let j = i + 1;
+      while (j < n && source[j] !== c && (c === "`" || source[j] !== "\n")) j += source[j] === "\\" ? 2 : 1;
+      i = j + 1;
+    } else i++;
+  }
+  return out;
+}
+
+function hasOptOut(source: string): boolean {
+  return lineComments(source).some((c) => OPT_OUT_COMMENT_RE.test(c));
+}
 
 function isRealProcessTest(source: string): boolean {
   const m = source.match(NAMED_SPAWN_IMPORT_RE);
@@ -188,7 +220,7 @@ describe("real-process vitest project guard", () => {
       if (listed.has(rel)) continue;
       const source = fs.readFileSync(path.join(SERVER_DIR, rel), "utf-8");
       if (!isRealProcessTest(source)) continue;
-      if (OPT_OUT_RE.test(source)) continue;
+      if (hasOptOut(source)) continue;
       offenders.push(rel);
     }
     expect(
@@ -212,6 +244,44 @@ describe("real-process vitest project guard", () => {
       "retries are scoped to the real-process project only (CI-only, reported). " +
         "Remove `retry:` from:\n  " + offenders.join("\n  "),
     ).toEqual([]);
+  });
+});
+
+/**
+ * The predicate and the marker on fixture texts (change: migrate-budget-assertions, design D10, scenario L-1).
+ * A spawner counts only as a VALUE import, and the opt-out is a `//` line comment with a reason on the same line.
+ */
+describe("real-process predicate and marker on fixtures (D10)", () => {
+  const VALUE = 'import { spawn } from "node:child_process";\n';
+
+  it("counts a value import of spawn, spawnSync or fork", () => {
+    for (const name of SPAWNERS) expect(isRealProcessTest(`import { ${name} } from "node:child_process";\n`), name).toBe(true);
+    expect(isRealProcessTest('import { execFileSync, spawn as sp } from "node:child_process";\n')).toBe(true);
+  });
+
+  it("does not count `import type { spawn }` or an inline `type` specifier", () => {
+    expect(isRealProcessTest('import type { spawn } from "node:child_process";\n')).toBe(false);
+    expect(isRealProcessTest('import { type spawn } from "node:child_process";\n')).toBe(false);
+    expect(isRealProcessTest('import { execFileSync, type ChildProcess } from "node:child_process";\n')).toBe(false);
+  });
+
+  it("accepts a // line comment with a reason on the same line, standalone or trailing", () => {
+    expect(hasOptOut(`${VALUE}// real-process-exempt: spawns nothing at runtime\n`)).toBe(true);
+    expect(hasOptOut(`${VALUE}const x = 1; // real-process-exempt: short-lived git call\n`)).toBe(true);
+  });
+
+  it("rejects an empty reason, a reason only on the next line, and a bare marker at end of file", () => {
+    expect(hasOptOut(`${VALUE}// real-process-exempt:\n`)).toBe(false);
+    expect(hasOptOut(`${VALUE}// real-process-exempt:   \n`)).toBe(false);
+    expect(hasOptOut(`${VALUE}// real-process-exempt:\n// because git is fast\n`)).toBe(false);
+    expect(hasOptOut(`${VALUE}// real-process-exempt:`)).toBe(false);
+  });
+
+  it("rejects the marker inside a string, a template literal or a block comment", () => {
+    expect(hasOptOut(`${VALUE}const s = "// real-process-exempt: reason";\n`)).toBe(false);
+    expect(hasOptOut(`${VALUE}const s = \`// real-process-exempt: reason\`;\n`)).toBe(false);
+    expect(hasOptOut(`${VALUE}/* // real-process-exempt: reason */\n`)).toBe(false);
+    expect(hasOptOut(`${VALUE}/**\n * real-process-exempt: reason\n */\n`)).toBe(false);
   });
 });
 
