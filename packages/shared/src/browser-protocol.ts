@@ -2205,14 +2205,6 @@ export interface PluginConfigWriteBrowserMessage {
   config: Record<string, unknown>;
 }
 
-export interface ArchitectPromptResponseBrowserMessage {
-  type: "architect_prompt_response";
-  sessionId: string;
-  promptId: string;
-  answer?: string;
-  cancelled?: boolean;
-}
-
 export interface PromptResponseBrowserMessage {
   type: "prompt_response";
   sessionId: string;
@@ -2374,7 +2366,6 @@ export type BrowserToServerMessage =
   | RenameTerminalBrowserMessage
   | ForceKillBrowserMessage
   | PluginConfigWriteBrowserMessage
-  | ArchitectPromptResponseBrowserMessage
   | PromptResponseBrowserMessage
   | RoleSetBrowserMessage
   | RolePresetLoadBrowserMessage

@@ -49,7 +49,7 @@ Files in this directory. One row per source file.
 | `bind-reachability.ts` | Bind-vs-trust reachability: the ONE predicate + well-known-range table, imported by both client and server so… → see `bind-reachability.ts.AGENTS.md` |
 | `boot-state.ts` | Exit-intent vocabulary for the server boot record. Exports `ExitIntent`… → see `boot-state.ts.AGENTS.md` |
 | `bridge-register.ts` | Shared bridge registration: `findBundledExtension(baseDir)` + `registerBridgeExtension(path)`;… → see `bridge-register.ts.AGENTS.md` |
-| `browser-protocol.ts` | Server↔Browser WebSocket message contracts: `ServerToBrowserMessage`/`BrowserToServerMessage` unions + payload types. → see `browser-protocol.ts.AGENTS.md` |
+| `browser-protocol.ts` | Server↔Browser WebSocket message contracts: `ServerToBrowserMessage`/`BrowserToServerMessage` unions + payload types. → see `browser-protocol.ts.AGENTS.md` `ArchitectPromptResponseBrowserMessage` removed from `BrowserToServerMessage`. See change: externalize-flows-and-subagents (D8). |
 | `canonical-subject.ts` | Access-subject canonical form + containment (moved from server). → see `canonical-subject.ts.AGENTS.md` |
 | `card-sections.ts` | Session-card section visibility model: `CARD_SECTION_IDS`, `CardSectionPrefs`, per-plugin block ids, focus-mode profile, `resolveCardSectionVisible`. → see `card-sections.ts.AGENTS.md` |
 | `changelog-types.ts` | `ChangelogBullet` / `Release` / `Response` types for parsed CHANGELOG.md responses. See change: pi-update-whats-new-panel. |
@@ -128,7 +128,7 @@ Files in this directory. One row per source file.
 | `project-name.ts` | Portable project-name rules + `isPortableProjectName` guard. → see `project-name.ts.AGENTS.md` |
 | `project-root.ts` | `hasProjectRootMarker(dir)`: the ONE `.git`/`.pi` project-root test (`.git` dir or worktree file, or `.pi`);… → see `project-root.ts.AGENTS.md` |
 | `prompt-answer.ts` | `encodePromptAnswer` (moved from client) + `validateQuestionAnswer`. → see `prompt-answer.ts.AGENTS.md` |
-| `protocol.ts` | Extension↔Server WebSocket protocol. `ExtensionToServerMessage` + `ServerToExtensionMessage` unions. → see `protocol.ts.AGENTS.md` |
+| `protocol.ts` | Extension↔Server WebSocket protocol. `ExtensionToServerMessage` + `ServerToExtensionMessage` unions. → see `protocol.ts.AGENTS.md` `ArchitectPromptResponseExtensionMessage` removed. See change: externalize-flows-and-subagents (D8). |
 | `provider-env-catalog.ts` | → see `provider-env-catalog.ts.AGENTS.md` |
 | `provider-overrides.ts` | Shared contract of provider Advanced settings… → see `provider-overrides.ts.AGENTS.md` |
 | `question-types.ts` | `QuestionRow`/`QuestionDetail`/`BriefStatus`/`QuestionAnswerRequest`/`QuestionsUpdateMessage`. → see `question-types.ts.AGENTS.md` |
@@ -175,14 +175,14 @@ Files in this directory. One row per source file.
 | `__tests__/bundled-plugins-complete.test.ts` | bundledPlugins completeness; first-party deps are workspaces; third-party union conflict-free (E13). See change: bundle-plugin-third-party-deps. |
 | `__tests__/materialize-plugins-deps.test.ts` | `collectPluginRuntimeDeps` (E1–E8) + `findUnresolvedPluginDeps` (E9–E12). See change: bundle-plugin-third-party-deps. |
 | `terminal-types.ts` | Terminal emulator shared types… → see `terminal-types.ts.AGENTS.md` |
-| `types.ts` | Core dashboard shared type surface. Exports `DashboardSession`, `DashboardEvent`, `CommandInfo`,…… → see `types.ts.AGENTS.md` |
+| `types.ts` | Core dashboard shared type surface. Exports `DashboardSession`, `DashboardEvent`, `CommandInfo`,…… → see `types.ts.AGENTS.md` `Architect*` types, `FlowRecentTool`, `FlowDetailEntry` removed (flows-plugin owns the last two). See change: externalize-flows-and-subagents (D8). |
 | `url-policy.ts` | `classifyUrl(raw, origin|null)` → `internal|loopback|external|mailto|blocked`; pure, never throws. → see `url-policy.ts.AGENTS.md` See change: harden-client-sinks. |
 | `vault-delivery.ts` | Vault delivery constants shared by hub + bridge (feature flag, marker env, grace clamp, env-name rule). → see `vault-delivery.ts.AGENTS.md` |
 | `vault-origin.ts` | Pure `normalizeOrigin(raw)`: SSH / SCP / HTTPS spellings of one repository → `host[:port]/path`; no node… → see `vault-origin.ts.AGENTS.md` |
 | `vault-project-key.ts` | `resolveSessionProject`: the vault project key; re-exports `normalizeOrigin` (moved to `vault-origin.ts`). → see `vault-project-key.ts.AGENTS.md` |
 | `vertex-regions.ts` | Vertex API-key Project/Region… → see `vertex-regions.ts.AGENTS.md` |
 | `worktree-init-hook.ts` | Pure worktree-init hook shape + hash moved from server: `normalizeHook`, `canonicalize`, `hookDefHash`,… → see `worktree-init-hook.ts.AGENTS.md` |
-| `ws-message-tiers.ts` | `WS_MESSAGE_TIERS`, `wsMessageTier` (unlisted ⇒ operate), `LIVE_PREVIEW_TIER`, `TERMINAL_TIER`. → see `ws-message-tiers.ts.AGENTS.md` |
+| `ws-message-tiers.ts` | `WS_MESSAGE_TIERS`, `wsMessageTier` (unlisted ⇒ operate), `LIVE_PREVIEW_TIER`, `TERMINAL_TIER`. → see `ws-message-tiers.ts.AGENTS.md` `architect_prompt_response` removed (unlisted → fail-closed `operate`). See change: externalize-flows-and-subagents (D8). |
 | `zrok-env.ts` | Pure `readZrokEnvironment({homedir,fs})` returning `{found, kind: v2\|v1\|null, path, env, reason}`. → see `zrok-env.ts.AGENTS.md` |
 | `route-tiers.ts` | `ROUTE_TIERS`, `routeTier(method, pattern)`, `hasRouteTier`… → see `route-tiers.ts.AGENTS.md` |
 | `tiers.ts` | `TIERS`, `Tier`, `isTier`, `rank`, `minTier`, `defaultTierForSource`. → see `tiers.ts.AGENTS.md` |

@@ -60,17 +60,17 @@
 
 ## 4. Dead flows protocol (D8)
 
-- [ ] 4.1 Delete `architect_prompt_response` from:
+- [x] 4.1 Delete `architect_prompt_response` from:
   - `shared/src/protocol.ts`, `shared/src/browser-protocol.ts`, `shared/src/ws-message-tiers.ts`;
   - `server/src/pairing/browser-gateway.ts`, `server/src/identity/ws-message-scope.ts`, `server/src/browser-handlers/acp-guard.ts`, `server/src/acp-bridge/server-requests.ts`;
   - `mcp-server-plugin/src/server/tools.denylist.ts:151`.
 
   Then run the bus-client `codegen`, and update `server/src/__tests__/acp-pi-only-guards.test.ts`. Verify type-check passes, and so do the ws-message-tiers bijection test, the mcp generated-freshness test and the bus-client and server suites.
-- [ ] 4.2 Delete the `Architect*` types, `FlowRecentTool` and `FlowDetailEntry` from `shared/src/types.ts`, and define the latter two in `flows-plugin/src/types.ts`. Verify type-check and `no-flow-references-in-shell.test.ts` pass.
-- [ ] 4.3 Extend the subagents boundary check to flag tool-name comparisons or tool-name tables keyed `Agent`/`AgentControl`, and the identifier `deferredSubagentFrames`, and add a planted-violation test. Verify the check passes on the tree and fails on the planted violation.
+- [x] 4.2 Delete the `Architect*` types, `FlowRecentTool` and `FlowDetailEntry` from `shared/src/types.ts`, and define the latter two in `flows-plugin/src/types.ts`. Verify type-check and `no-flow-references-in-shell.test.ts` pass.
+- [x] 4.3 Extend the subagents boundary check to flag tool-name comparisons or tool-name tables keyed `Agent`/`AgentControl`, and the identifier `deferredSubagentFrames`, and add a planted-violation test. Verify the check passes on the tree and fails on the planted violation.
 - [ ] 4.4 Update the `AGENTS.md` rows for every file touched in 4.1–4.3, and remove `architect_prompt_response` from `docs/security/websocket-and-bridge.md` via DocScribe. Verify `grep -r architect_prompt_response docs packages --include=*.md` returns nothing outside archived changes.
-- [ ] 4.5 Test (test-plan #E15), level L1, harness exemplar `scripts/__tests__/check-subagent-boundary.test.mjs`. Triple: planted `toolName === "Agent"` in `packages/shared/src/x.ts`; UI label in `AgentSelect.tsx`; catalog row · subagents boundary check · planted line fails with file:line, the others pass. Verify the test passes.
-- [ ] 4.6 Test (test-plan #E16), level L1, harness exemplar `packages/server/src/identity/__tests__/ws-message-tiers.test.ts`. Triple: tree after 4.1 · tier bijection, bus-client verb freshness, mcp generated-freshness · all pass, `architect_prompt_response` absent from both unions and the tier map. Verify the test passes.
+- [x] 4.5 Test (test-plan #E15), level L1, harness exemplar `scripts/__tests__/check-subagent-boundary.test.mjs`. Triple: planted `toolName === "Agent"` in `packages/shared/src/x.ts`; UI label in `AgentSelect.tsx`; catalog row · subagents boundary check · planted line fails with file:line, the others pass. Verify the test passes.
+- [x] 4.6 Test (test-plan #E16), level L1, harness exemplar `packages/server/src/identity/__tests__/ws-message-tiers.test.ts`. Triple: tree after 4.1 · tier bijection, bus-client verb freshness, mcp generated-freshness · all pass, `architect_prompt_response` absent from both unions and the tier map. Verify the test passes.
 - [ ] 4.7 Test (test-plan #X6), level L1, harness exemplar `scripts/__tests__/check-plugin-boundary.test.mjs`. Triple: both allowlists after 2.4/5.6 · both boundary checks · pass, no row targets either plugin, no STALE warning. Verify the test passes.
 
 ## 5. No repo dependency (D7)

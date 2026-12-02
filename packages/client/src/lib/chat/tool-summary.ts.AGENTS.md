@@ -5,3 +5,5 @@ One-line tool-call summaries (`$ <cmd>`, `Read <path>`, `Grep …`, `git …`, `
 Single source shared by `ToolCallStep`/`CollapsedToolGroup`/`ToolBurstGroup`. DRY. See changes: group-tool-call-bursts, enhance-tool-call-grouping.
 
 Resolution core table → enabled `tool-renderer` claim → generic (bare tool name). `getSummary(tool,args,registry?)`, `getToolIcon(tool,registry?)`, `getClaimDisplayCategory(tool,registry?)` take structural `ToolClaimSource` (no plugin import). Core holds no `Agent` summary/icon. Throwing claim summary → generic + one `console.warn` per plugin+tool (`__resetClaimSummaryWarningsForTests`). See change: externalize-flows-and-subagents.
+
+No `AgentControl` summary/icon in core: `toolSummaries`/`toolIcons` drop it; the subagents plugin `AgentControl` claim supplies both. See change: externalize-flows-and-subagents (D2).

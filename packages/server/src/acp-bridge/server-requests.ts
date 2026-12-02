@@ -109,7 +109,6 @@ export function handleServerMessage(m: ServerToExtensionMessage, ctx: ServerRequ
     case "credentials_updated":
     case "mcp_token_minted":
     case "plugin_reply":
-    case "architect_prompt_response":
     case "role_set":
     case "role_preset_load":
     case "role_preset_save":

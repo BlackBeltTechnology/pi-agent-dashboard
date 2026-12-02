@@ -120,28 +120,31 @@ describe("tool-summary.ts boundary", () => {
   });
 });
 
-// See change: add-agent-control-renderer (test-plan E5).
-describe("AgentControl summary and icon (E5)", () => {
-  const rows: Array<[Record<string, unknown>, string]> = [
-    [{ action: "wait", ids: ["bg-12f7db"], until: "all" }, "Wait bg-12f7db · until all"],
-    [{ action: "wait" }, "Wait every live child · until any"],
-    [{ action: "cancel", ids: "all" }, "Cancel all"],
-    [{ action: "reply", replies: [{}, {}] }, "Reply 2 replies"],
-    [{ action: "list" }, "List"],
-    [{ action: "steer", id: "bg-1", mode: "followUp" }, "Steer bg-1 · follow-up"],
-    [{ action: "steer", id: "bg-1", mode: "steer" }, "Steer bg-1 · steer now"],
-    [{ action: "messages", id: "bg-1" }, "Messages bg-1"],
-    [{ action: "frobnicate" }, "frobnicate"],
-    [{}, "AgentControl"],
-  ];
-  it.each(rows)("%j → %s", (args, expected) => {
-    expect(getSummary("AgentControl", args)).toBe(expected);
+// See changes: add-agent-control-renderer (test-plan E5), externalize-flows-and-subagents (D2).
+// AgentControl presentation now comes from the subagents plugin's claim; the verb/target rows
+// moved to packages/subagents-plugin/src/client/__tests__/agentControlSummary.test.ts.
+describe("AgentControl summary and icon (E5) via claim", () => {
+  const claim = (): ClaimEntry =>
+    ({
+      pluginId: "subagents",
+      priority: 100,
+      slot: "tool-renderer",
+      toolName: "AgentControl",
+      Component: () => null,
+      summary: (args?: Record<string, unknown>) => `S:${String(args?.action ?? "")}`,
+      icon: mdiRobotOutline,
+    }) as ClaimEntry;
+  it("core ships no AgentControl summary or icon; without a claim it is generic", () => {
+    const registry = createSlotRegistry();
+    expect(Object.keys(toolSummaries)).not.toContain("AgentControl");
+    expect(Object.keys(toolIcons)).not.toContain("AgentControl");
+    expect(getSummary("AgentControl", { action: "list" }, registry)).toBe("AgentControl");
+    expect(getToolIcon("AgentControl", registry)).toBe(mdiWrenchOutline);
   });
-  it("tolerates malformed args", () => {
-    expect(getSummary("AgentControl", { action: "wait", ids: 7, until: {} })).toBe("Wait every live child · until any");
-    expect(getSummary("AgentControl", { action: "reply", replies: "x" })).toBe("Reply");
-  });
-  it("uses the robot icon", () => {
-    expect(getToolIcon("AgentControl")).toBe(mdiRobotOutline);
+  it("an enabled claim supplies the summary and the robot icon", () => {
+    const registry = createSlotRegistry();
+    registry.addClaim(claim());
+    expect(getSummary("AgentControl", { action: "list" }, registry)).toBe("S:list");
+    expect(getToolIcon("AgentControl", registry)).toBe(mdiRobotOutline);
   });
 });

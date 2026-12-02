@@ -150,7 +150,6 @@ export const DENYLIST: readonly DenylistEntry[] = [
   { pattern: "abort", reason: "duplicate-of:abort" },
   { pattern: "accept_replace_proposal", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "add_folder_to_workspace", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
-  { pattern: "architect_prompt_response", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "archive_session", reason: "duplicate-of:archive_session" },
   { pattern: "attach_proposal", reason: "duplicate-of:attach_proposal" },
   // add-pending-question-stack: answers stay human-in-the-loop.

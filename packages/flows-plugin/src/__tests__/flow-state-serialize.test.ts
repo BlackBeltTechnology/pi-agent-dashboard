@@ -2,7 +2,7 @@
  * Run-snapshot serialization and byte budget (test-plan E15–E17).
  * See change: fix-flow-reattach-per-run-state (D4).
  */
-import type { FlowDetailEntry } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+import type { FlowDetailEntry } from "../types.js";
 import { describe, expect, it } from "vitest";
 import {
   deserializeFlowState,

@@ -2555,11 +2555,6 @@ export function createBrowserGateway(
             markPreviewAccept(ws, (msg as { accept?: unknown }).accept);
             break;
           }
-          case "architect_prompt_response": {
-            // Legacy: now handled by prompt_response via PromptBus.
-            // Keep case to avoid "unhandled message" warnings from old clients.
-            break;
-          }
           case "role_set": {
             ctx.piGateway.sendToSession(msg.sessionId, {
               type: "role_set",
