@@ -42,7 +42,10 @@ describe("buildTmuxCommand (E16)", () => {
     it(`pane command true-unsets bridge vars and passes contributions via -e (exists=${exists})`, () => {
       const cmd = buildTmuxCommand("/p", exists, undefined, ["pi"], "", undefined, { CTX_FETCH_STRICT: "1" });
       const pane = cmd[cmd.length - 1];
-      expect(pane.startsWith("env -u CONTEXT_MODE_BRIDGE_DEPTH -u CONTEXT_MODE_BRIDGE_IDLE_MS pi")).toBe(true);
+      expect(pane.startsWith("env -u CONTEXT_MODE_BRIDGE_DEPTH -u CONTEXT_MODE_BRIDGE_IDLE_MS ")).toBe(true);
+      // runtime-overlay identity is true-unset too (tmux server env may carry it)
+      expect(pane).toMatch(/-u PI_DASHBOARD_EXTENSION_DIR pi$|-u PI_DASHBOARD_EXTENSION_DIR pi /);
+      expect(pane).toContain("-u PI_DASHBOARD_ELECTRON_INSTANCE");
       expect(cmd.join(" ")).not.toMatch(/-e CONTEXT_MODE_BRIDGE_/);
       const i = cmd.indexOf("CTX_FETCH_STRICT=1");
       expect(i).toBeGreaterThan(0);
