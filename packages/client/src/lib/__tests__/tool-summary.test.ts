@@ -4,8 +4,16 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { mdiFileDocumentOutline, mdiMagnify, mdiRobotOutline, mdiWrenchOutline } from "@mdi/js";
-import { describe, expect, it } from "vitest";
-import { getSummary, getToolIcon } from "../chat/tool-summary.js";
+import { createSlotRegistry, type ClaimEntry } from "@blackbelt-technology/dashboard-plugin-runtime/host";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  __resetClaimSummaryWarningsForTests,
+  getClaimDisplayCategory,
+  getSummary,
+  getToolIcon,
+  toolIcons,
+  toolSummaries,
+} from "../chat/tool-summary.js";
 
 describe("getSummary", () => {
   it("renders a known tool summary", () => {
@@ -28,17 +36,83 @@ describe("getToolIcon", () => {
   });
 });
 
-// Agent-related tools keep their collapsed summary + icon in core, as tool-name
-// data that needs no plugin (test-plan #E37; spec agent-tool-rendering).
-describe("Agent tool summary stays in core (E37)", () => {
-  it("Agent has a descriptive summary", () => {
-    expect(getSummary("Agent", { subagent_type: "Explore", description: "Fix auth bug" })).toBe("Explore: Fix auth bug");
+// Presentation for a plugin's tools comes from its enabled `tool-renderer` claim; core holds none
+// (test-plan #E1-#E4, #E37; spec plugin-tool-presentation). See change: externalize-flows-and-subagents.
+const AGENT_ARGS = { subagent_type: "Explore", description: "Fix auth bug" };
+const agentClaim = (over: Record<string, unknown> = {}): ClaimEntry =>
+  ({
+    pluginId: "subagents",
+    priority: 100,
+    slot: "tool-renderer",
+    toolName: "Agent",
+    icon: mdiRobotOutline,
+    summary: (args?: Record<string, unknown>) => `${args?.subagent_type ?? "Agent"}: ${String(args?.description ?? "")}`,
+    ...over,
+  }) as unknown as ClaimEntry;
+
+describe("claim-supplied tool presentation", () => {
+  beforeEach(() => __resetClaimSummaryWarningsForTests());
+  afterEach(() => vi.restoreAllMocks());
+
+  it("E1: an enabled claim supplies the summary and icon", () => {
+    const registry = createSlotRegistry();
+    registry.addClaim(agentClaim());
+    expect(getSummary("Agent", AGENT_ARGS, registry)).toBe("Explore: Fix auth bug");
+    expect(getToolIcon("Agent", registry)).toBe(mdiRobotOutline);
   });
 
-  it("Agent has the robot icon", () => {
-    expect(getToolIcon("Agent")).toBe(mdiRobotOutline);
+  it("E2: without a claim Agent is generic and core keeps no Agent key", () => {
+    const registry = createSlotRegistry();
+    expect(getSummary("Agent", AGENT_ARGS, registry)).toBe("Agent");
+    expect(getSummary("Agent", AGENT_ARGS)).toBe("Agent");
+    expect(getToolIcon("Agent", registry)).toBe(mdiWrenchOutline);
+    expect("Agent" in toolSummaries).toBe(false);
+    expect("Agent" in toolIcons).toBe(false);
   });
 
+  it("E3: a throwing summary falls back to generic with one warning naming plugin and tool", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const registry = createSlotRegistry();
+    registry.addClaim(
+      agentClaim({
+        summary: () => {
+          throw new Error("boom");
+        },
+      }),
+    );
+    expect(getSummary("Agent", AGENT_ARGS, registry)).toBe("Agent");
+    expect(getSummary("Agent", AGENT_ARGS, registry)).toBe("Agent");
+    expect(warn).toHaveBeenCalledTimes(1);
+    const msg = String(warn.mock.calls[0][0]);
+    expect(msg).toContain("subagents");
+    expect(msg).toContain("Agent");
+  });
+
+  it("E4: a claim of a disabled plugin is ignored", () => {
+    const registry = createSlotRegistry();
+    registry.addClaim(agentClaim());
+    registry.setEnabledSet(new Set(["other"]));
+    expect(getSummary("Agent", AGENT_ARGS, registry)).toBe("Agent");
+    expect(getToolIcon("Agent", registry)).toBe(mdiWrenchOutline);
+  });
+
+  it("a core tool keeps its core summary even when a claim exists for it", () => {
+    const registry = createSlotRegistry();
+    registry.addClaim(agentClaim({ toolName: "read", summary: () => "claimed" }));
+    expect(getSummary("read", { path: "/a" }, registry)).toBe("Read /a");
+  });
+
+  it("reads the enabled claim's displayCategory", () => {
+    const registry = createSlotRegistry();
+    registry.addClaim(agentClaim({ displayCategory: "agent" }));
+    expect(getClaimDisplayCategory("Agent", registry)).toBe("agent");
+    expect(getClaimDisplayCategory("other_tool", registry)).toBeUndefined();
+    registry.setEnabledSet(new Set());
+    expect(getClaimDisplayCategory("Agent", registry)).toBeUndefined();
+  });
+});
+
+describe("tool-summary.ts boundary", () => {
   it("tool-summary.ts imports no plugin and no plugin runtime (works with the plugin absent)", () => {
     const src = readFileSync(resolve(__dirname, "../chat/tool-summary.ts"), "utf8");
     const specifiers = [...src.matchAll(/from\s+["']([^"']+)["']/g)].map((m) => m[1]);

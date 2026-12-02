@@ -9,11 +9,6 @@
       "file": "packages/server/src/config-api.ts",
       "pattern": "subagentTick(ThrottleMs|ThrottleMigrated)",
       "reason": "Removed-setting tombstone: save deletes the stale key from old config files (task 10.1). Names no live contract."
-    },
-    {
-      "file": "packages/client/src/lib/chat/tool-summary.ts",
-      "pattern": "subagent_type",
-      "reason": "Input argument name of the pi `Agent` tool in the cross-tool one-line summary table; not a subagent wire/event contract."
     }
   ]
 }

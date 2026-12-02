@@ -3,6 +3,7 @@
  * Shows a count badge and summary; expands to reveal all individual calls.
  */
 
+import { useSlotClaimsVersion, useSlotRegistryOrNull } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { toolCallPrefKey } from "@blackbelt-technology/pi-dashboard-shared/display-prefs.js";
 import { mdiChevronDown, mdiChevronRight, mdiRepeat } from "@mdi/js";
 import { Icon } from "@mdi/react";
@@ -10,7 +11,7 @@ import React, { useState } from "react";
 import { useDisplayPrefs } from "../../hooks/useDisplayPrefs.js";
 import { useMobile } from "../../hooks/useMobile.js";
 import type { ToolCallGroup } from "../../lib/chat/group-tool-calls.js";
-import { getSummary } from "../../lib/chat/tool-summary.js";
+import { getClaimDisplayCategory, getSummary } from "../../lib/chat/tool-summary.js";
 import { MarkdownContent } from "../preview/MarkdownContent.js";
 import { CustomEntryRow } from "./CustomEntryRow.js";
 import { ToolCallStep } from "./ToolCallStep.js";
@@ -25,11 +26,14 @@ export function CollapsedToolGroup({ group, toolContext }: Props) {
   const [expanded, setExpanded] = useState(false);
   const isMobile = useMobile();
   const prefs = useDisplayPrefs();
+  // The enabled claim supplies a plugin tool's summary and display category; the version re-renders on late claims.
+  useSlotClaimsVersion();
+  const registry = useSlotRegistryOrNull();
   // Filter members by tool-kind toggle; `ask_user` is never gated.
   // Hide the entire group only if every member is gated off.
   // See change: configurable-chat-display.
   const visibleMessages = group.messages.filter((m) => {
-    const key = toolCallPrefKey(m.toolName ?? "");
+    const key = toolCallPrefKey(m.toolName ?? "", getClaimDisplayCategory(m.toolName ?? "", registry));
     return key === null || prefs.toolCalls[key];
   });
   // Third vanish path (design D8): when the per-tool gate empties the group, a
@@ -53,14 +57,14 @@ export function CollapsedToolGroup({ group, toolContext }: Props) {
     <div className={`${isMobile ? "mx-2" : "mx-4"} border-l-2 border-[var(--border-secondary)] pl-3`}>
       <button
         onClick={() => setExpanded(!expanded)}
-        title={getSummary(group.toolName, firstArgs)}
+        title={getSummary(group.toolName, firstArgs, registry)}
         className={`flex items-center gap-1.5 text-xs text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] w-full text-left ${isMobile ? "min-h-[44px] py-2" : ""}`}
         data-testid="collapsed-group"
       >
         <span className="inline-flex text-[var(--text-muted)]">
           <Icon path={mdiRepeat} size={0.55} />
         </span>
-        <span className="truncate">{getSummary(group.toolName, firstArgs)}</span>
+        <span className="truncate">{getSummary(group.toolName, firstArgs, registry)}</span>
         <span className="ml-1 px-1.5 py-0.5 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-muted)] text-[10px] font-medium">
           ×{visibleMessages.length}
         </span>
@@ -75,7 +79,7 @@ export function CollapsedToolGroup({ group, toolContext }: Props) {
             // thinking / non-empty assistant prose → lightweight inline text;
             // empty assistant / separators / rawEvent / commandFeedback → skip.
             if (row.role === "toolResult") {
-              const key = toolCallPrefKey(row.toolName ?? "");
+              const key = toolCallPrefKey(row.toolName ?? "", getClaimDisplayCategory(row.toolName ?? "", registry));
               if (key !== null && !prefs.toolCalls[key]) return null;
               return (
                 <ToolCallStep

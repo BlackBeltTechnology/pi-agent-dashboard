@@ -41,6 +41,9 @@ import { isUnclaimableHandlerExt } from "@blackbelt-technology/pi-dashboard-shar
 import { RESERVED_EVENT_PREFIXES } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 import { isValidVersionRange } from "./version-range-syntax.js";
 
+/** The `toolCalls` display-preference keys a `tool-renderer` claim's `displayCategory` may name. */
+const TOOL_CALL_CATEGORIES = ["read", "bash", "edit", "agent", "generic"] as const;
+
 /** Valid `resource-page-section` `resourceType` values. See change: add-skill-atlas-screen. */
 const RESOURCE_PAGE_TYPES: ReadonlySet<string> = new Set(["skill", "agent", "extension", "prompt", "theme"]);
 
@@ -501,6 +504,8 @@ function validateClaim(claim: unknown, pluginId: string, index: number): PluginC
     "predicate",
     "shouldRender",
     "resultPending",
+    "summary",
+    "icon",
     "expandWhenComplete",
     "rowStatus",
     "stop",
@@ -519,8 +524,19 @@ function validateClaim(claim: unknown, pluginId: string, index: number): PluginC
   if (c.expandWhileRunning !== undefined && typeof c.expandWhileRunning !== "boolean") {
     throw new ManifestValidationError(pluginId, `claims[${index}].expandWhileRunning must be a boolean if provided`);
   }
+  // `displayCategory` names a `toolCalls` display-preference key.
+  // See change: externalize-flows-and-subagents (D3).
+  if (
+    c.displayCategory !== undefined &&
+    (typeof c.displayCategory !== "string" || !(TOOL_CALL_CATEGORIES as readonly string[]).includes(c.displayCategory))
+  ) {
+    throw new ManifestValidationError(
+      pluginId,
+      `claims[${index}].displayCategory must be one of ${TOOL_CALL_CATEGORIES.join(", ")} if provided`,
+    );
+  }
   if (slotId !== "tool-renderer") {
-    for (const field of ["expandWhileRunning", "resultPending", "expandWhenComplete", "rowStatus", "stop", "stopLabel"] as const) {
+    for (const field of ["expandWhileRunning", "resultPending", "summary", "icon", "displayCategory", "expandWhenComplete", "rowStatus", "stop", "stopLabel"] as const) {
       if (c[field] !== undefined) {
         throw new ManifestValidationError(
           pluginId,
@@ -589,6 +605,9 @@ function validateClaim(claim: unknown, pluginId: string, index: number): PluginC
     ...(typeof c.shouldRender === "string" ? { shouldRender: c.shouldRender } : {}),
     ...(c.expandWhileRunning === true ? { expandWhileRunning: true } : {}),
     ...(typeof c.resultPending === "string" ? { resultPending: c.resultPending } : {}),
+    ...(typeof c.summary === "string" ? { summary: c.summary } : {}),
+    ...(typeof c.icon === "string" ? { icon: c.icon } : {}),
+    ...(typeof c.displayCategory === "string" ? { displayCategory: c.displayCategory as NonNullable<PluginClaim["displayCategory"]> } : {}),
     ...(typeof c.expandWhenComplete === "string" ? { expandWhenComplete: c.expandWhenComplete } : {}),
     ...(typeof c.rowStatus === "string" ? { rowStatus: c.rowStatus } : {}),
     ...(typeof c.stop === "string" ? { stop: c.stop } : {}),

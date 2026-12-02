@@ -56,6 +56,10 @@ export { FlowOpenListener } from "./FlowOpenListener.js";
 // (any flow event). See change: add-flows-subcard, add-session-actions-flyout.
 export { shouldRenderFlowsSubcard } from "./shouldRender.js";
 
+// Collapsed-row summaries named by the `flow_write` / `flow_agents` tool-renderer claims.
+// See change: externalize-flows-and-subagents (D3).
+export { flowAgentsSummary, flowWriteSummary } from "./toolSummaries.js";
+
 // Flow slash commands (`/flows`, `/flows:new`, `/flows:edit`, `/flows:delete`)
 // are no longer claimed by the dashboard plugin manifest. Flow operations
 // surface through buttons only (`SessionFlowActions`, `FlowLaunchDialog`,

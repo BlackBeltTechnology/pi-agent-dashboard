@@ -227,6 +227,20 @@ export interface PluginClaim {
    */
   resultPending?: string;
   /**
+   * `tool-renderer` claims only: exported sync fn name `(args) => string` giving the
+   * collapsed-row summary (and tool-group line) of the claimed tool. A throw falls back
+   * to the generic summary (one warning). MUST be synchronous.
+   * See change: externalize-flows-and-subagents (D3).
+   */
+  summary?: string;
+  /** `tool-renderer` claims only: MDI path data for the claimed tool's collapsed-row icon. */
+  icon?: string;
+  /**
+   * `tool-renderer` claims only: the `toolCalls` display-preference category
+   * (`read` | `bash` | `edit` | `agent` | `generic`) that hides/shows the claimed tool.
+   */
+  displayCategory?: "read" | "bash" | "edit" | "agent" | "generic";
+  /**
    * `tool-renderer` claims only: exported sync predicate name
    * `(toolDetails, session) => boolean`. True = a COMPLETE row opens expanded
    * (mount seed, and on each running→complete transition until the user toggles).

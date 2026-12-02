@@ -122,6 +122,15 @@ export interface ClaimEntry<S extends SlotId = SlotId> {
    */
   resultPending?(toolDetails: Record<string, unknown> | undefined, session: unknown): boolean;
   /**
+   * `tool-renderer` claims: sync collapsed-row summary resolved from the manifest's
+   * `summary` export. See change: externalize-flows-and-subagents (D3).
+   */
+  summary?(args: Record<string, unknown> | undefined): string;
+  /** `tool-renderer` claims: MDI path data for the collapsed-row icon. */
+  icon?: string;
+  /** `tool-renderer` claims: `toolCalls` display-preference category of the claimed tool. */
+  displayCategory?: "read" | "bash" | "edit" | "agent" | "generic";
+  /**
    * `tool-renderer` claims: sync predicate resolved from the manifest's
    * `expandWhenComplete` export. True = a complete row opens expanded (design D3).
    * See change: add-agent-control-renderer.

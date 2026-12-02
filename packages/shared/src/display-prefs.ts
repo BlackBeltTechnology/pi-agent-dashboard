@@ -439,15 +439,16 @@ export function migrateLegacyCustomEntryFallback<
  *   bash      → bash
  *   edit      → edit
  *   write     → edit (single mental category)
- *   Agent     → agent
  *   ask_user  → null  (non-hidable)
- *   *         → generic
+ *   *         → `claimCategory` (the enabled `tool-renderer` claim's `displayCategory`), else generic
+ *
+ * Core names no plugin tool: a plugin's category arrives via `claimCategory`.
+ * See change: externalize-flows-and-subagents (D2/D3).
  */
-export function toolCallPrefKey(toolName: string): keyof ToolCallPrefs | null {
+export function toolCallPrefKey(toolName: string, claimCategory?: keyof ToolCallPrefs): keyof ToolCallPrefs | null {
   if (toolName === "ask_user") return null;
   if (toolName === "read") return "read";
   if (toolName === "bash") return "bash";
   if (toolName === "edit" || toolName === "write") return "edit";
-  if (toolName === "Agent") return "agent";
-  return "generic";
+  return claimCategory ?? "generic";
 }

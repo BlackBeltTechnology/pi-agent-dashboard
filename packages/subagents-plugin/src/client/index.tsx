@@ -23,6 +23,7 @@
 
 
 export { catalog } from "../i18n.js";
+export { agentSummary } from "./agentSummary.js";
 export { isAgentResultNotReceived } from "./resultPending.js";
 export { agentRowStatus, agentStop, agentStopLabel } from "./subagentStop.js";
 export type { SubagentDetailMode, SubagentDetailViewProps } from "./SubagentDetailView.js";

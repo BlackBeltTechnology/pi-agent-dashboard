@@ -5,3 +5,5 @@
 `ClaimEntry` gains tool-renderer row fields: `expandWhileRunning?: boolean` (row starts expanded while `running`) and `resultPending?(toolDetails, session)` (sync predicate resolved from the manifest's export name; true → neutral "recovered" badge). See change: decouple-plugins-from-core (task 4.5).
 
 `ClaimEntry.expandWhenComplete?(toolDetails, session): boolean` (tool-renderer only; resolved from manifest export name; true → COMPLETE row opens expanded, design D3). See change: add-agent-control-renderer.
+
+`ClaimEntry` gains `summary?(args)`, `icon?`, `displayCategory?` (tool-renderer presentation). See change: externalize-flows-and-subagents.

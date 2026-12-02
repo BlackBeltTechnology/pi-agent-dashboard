@@ -11,3 +11,5 @@ Optional `emits`: static array of exact event names the plugin may emit into ses
 Validates `requires.piExtensionVersions` (object name→range; empty name / non-string / invalid semver range → `ManifestValidationError`) via in-house `isValidVersionRange` (`./version-range-syntax.ts`; no `semver` in Vite build). See change: move-subagents-to-plugin.
 
 `expandWhenComplete` (tool-renderer only, string export name) validated, normalised onto claim beside `resultPending`. Emitted by codegen (`vite-plugin/index.ts`). See change: add-agent-control-renderer (D3).
+
+`tool-renderer` claim fields `summary` (string export name), `icon` (string), `displayCategory` (one of read|bash|edit|agent|generic); all rejected off `tool-renderer`, carried onto normalized claim. See change: externalize-flows-and-subagents.

@@ -17,6 +17,7 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type ChatMessage, createInitialState, type SessionState } from "../../chat/event-reducer.js";
+import { getSummary } from "../../chat/tool-summary.js";
 import { t } from "../../i18n/i18n.js";
 import { computeBackTarget, registerPluginRouteDescriptors } from "../../nav/back-target.js";
 import { getEventTypeOwners, setEventTypeOwners } from "../event-type-owners.js";
@@ -224,6 +225,32 @@ describe("registration parity (#E86)", () => {
     const { d } = deps({ listing: [ext], modules: { [ext.entry]: { Card, opensOnResult } } });
     await loadRuntimePlugins(d);
     expect(registry.getClaims("tool-renderer")[0].expandWhenComplete).toBe(opensOnResult);
+  });
+
+  // See change: externalize-flows-and-subagents (test-plan E21).
+  it("E21 registers the claim summary as the entry export; icon/displayCategory pass through; the collapsed row uses it", async () => {
+    const Card = () => null;
+    const agentSummary = (args?: Record<string, unknown>) => `S:${String(args?.description ?? "")}`;
+    const ext = listingEntry({
+      id: "sub-rt",
+      claims: [{ slot: "tool-renderer", toolName: "Agent", component: "Card", summary: "agentSummary", icon: "M0 0h24v24H0z", displayCategory: "agent" }],
+    });
+    const { d } = deps({ listing: [ext], modules: { [ext.entry]: { Card, agentSummary } } });
+    await loadRuntimePlugins(d);
+    const claim = registry.getClaims("tool-renderer")[0];
+    expect(claim.summary).toBe(agentSummary);
+    expect(claim.icon).toBe("M0 0h24v24H0z");
+    expect(claim.displayCategory).toBe("agent");
+    expect(getSummary("Agent", { description: "x" }, registry)).toBe("S:x");
+  });
+
+  it("a missing summary export skips the whole plugin naming summary", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const ext = listingEntry({ id: "broken", claims: [{ slot: "tool-renderer", toolName: "Agent", component: "Card", summary: "gone" }] });
+    const { d } = deps({ listing: [ext], modules: { [ext.entry]: { Card: () => null } } });
+    await loadRuntimePlugins(d);
+    expect(registry.getAllClaims()).toHaveLength(0);
+    expect(err.mock.calls.some((c) => c.join(" ").includes("summary"))).toBe(true);
   });
 
   it("a missing predicate export skips the whole plugin, leaving nothing half-registered", async () => {

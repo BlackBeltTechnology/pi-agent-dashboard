@@ -301,15 +301,30 @@ describe("ToolCallStep", () => {
     expect(summarySpan!.textContent).toBe(`$ ${longCommand}`);
   });
 
-  it("renders the full Agent description in collapsed summary (no slice)", () => {
+  it("renders the full Agent description in collapsed summary (no slice) when the claim supplies the summary", () => {
     const longDesc =
       "Investigate the entire src/server directory for legacy reconnect logic and propose a rewrite";
-    const { container } = renderStep({
+    const registry = createSlotRegistry();
+    registry.addClaim({
+      pluginId: "subagents",
+      priority: 100,
+      slot: "tool-renderer",
       toolName: "Agent",
-      toolCallId: "tc-agent-long",
-      args: { subagent_type: "Explore", description: longDesc },
-      status: "running",
-    });
+      summary: (args?: Record<string, unknown>) => `${args?.subagent_type ?? "Agent"}: ${String(args?.description ?? "")}`,
+    } as ClaimEntry);
+    const { container } = render(
+      <ThemeProvider>
+        <PluginContextProvider registry={registry}>
+          <ToolCallStep
+            toolName="Agent"
+            toolCallId="tc-agent-long"
+            args={{ subagent_type: "Explore", description: longDesc }}
+            status="running"
+            context={defaultContext}
+          />
+        </PluginContextProvider>
+      </ThemeProvider>,
+    );
     const button = container.querySelector("button")!;
     expect(button.textContent).toContain(longDesc);
     expect(button.getAttribute("title")).toBe(`Explore: ${longDesc}`);
@@ -610,15 +625,22 @@ describe("ToolCallStep claim-driven behaviour", () => {
       expect(isExpanded(mount(registry, { toolName: "Agent", status: "running" }).container)).toBe(false);
     });
 
-    it("the collapsed Agent summary is identical with the plugin claim present and absent (E37)", () => {
+    // Core holds no Agent summary: the claim's `summary` drives it; without one the row is generic.
+    // See change: externalize-flows-and-subagents (E1/E2).
+    it("the collapsed Agent summary comes from the claim; without it the row shows the generic summary", () => {
       const args = { subagent_type: "Explore", description: "Fix auth bug" };
       const withPlugin = createSlotRegistry();
-      withPlugin.addClaim(stubClaim("Agent", { expandWhileRunning: true }));
+      withPlugin.addClaim(
+        stubClaim("Agent", {
+          expandWhileRunning: true,
+          summary: (a?: Record<string, unknown>) => `${a?.subagent_type}: ${a?.description}`,
+        }),
+      );
       const on = mount(withPlugin, { toolName: "Agent", status: "complete", args }).container.querySelector("button")!.textContent;
       cleanup();
       const off = mount(createSlotRegistry(), { toolName: "Agent", status: "complete", args }).container.querySelector("button")!.textContent;
       expect(on).toContain("Explore: Fix auth bug");
-      expect(on).toBe(off);
+      expect(off).toBe("Agent");
     });
 
     it("no tool-name literal for Agent remains in ToolCallStep.tsx", () => {

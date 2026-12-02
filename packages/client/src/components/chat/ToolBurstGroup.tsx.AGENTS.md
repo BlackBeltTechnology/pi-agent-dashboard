@@ -8,3 +8,5 @@ Props `onAbort?`/`onForceKill?` (from `ChatView` burst branch). Calls `useToolSt
 chat-motion: `useGroupEntering(memberIds)` — the group enters only when ALL visible members are new; members present at that first commit are passed as `initialMemberIds` so their lines ride the group's entry (`ToolCallStep.enterSuppressed`); a member joining later animates its own line. Existing running→done detection stays; when `useCompletionCue` fires (live-follow non-bulk) the glyph mounts as a keyed `chat-motion-cue` wrapper and REPLACES `tool-group-flash`; otherwise the flash is unchanged. See change: add-fluid-chat-motion.
 
 See change: fix-chat-transcript-layout (D1, #1100) — file-local `RUNNING_AUTO_OPEN_MAX_MEMBERS = 8`: `autoOpen = (pref || isMobile) ? false : isRunning && visibleMembers.length <= 8` (running member counted; hidden kinds not). Larger running burst stays collapsed with live header + stop; `override ?? autoOpen` unchanged (manual toggle wins).
+
+`useSlotRegistryOrNull` + `useSlotClaimsVersion`; registry feeds `getSummary`/`getToolIcon`/`getClaimDisplayCategory` (claim-supplied presentation). See change: externalize-flows-and-subagents.

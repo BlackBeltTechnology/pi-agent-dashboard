@@ -269,6 +269,8 @@ export function ToolCallStep({ toolName, toolCallId, args, status, result, image
     return null;
   }, [registry, toolName, claimsVersion]);
   const PluginComponent = pluginClaim?.Component;
+  // The resolved claim also supplies the collapsed summary; a stable one-claim view avoids a second registry lookup per render.
+  const claimSource = React.useMemo(() => (pluginClaim ? { getClaims: () => [pluginClaim] } : null), [pluginClaim]);
   // The claim, not the shell, says a running row starts expanded and when its
   // result never arrived (the plugin owns both notions).
   const expandsWhileRunning = pluginClaim?.expandWhileRunning === true && status === "running";
@@ -359,7 +361,7 @@ export function ToolCallStep({ toolName, toolCallId, args, status, result, image
           userToggled.current = true;
           setExpanded(!expanded);
         }}
-        title={getSummary(toolName, args)}
+        title={getSummary(toolName, args, claimSource)}
         className={`flex-1 min-w-0 flex items-center gap-1.5 text-xs text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] text-left ${isMobile ? "min-h-[44px] py-2" : ""}`}
       >
         {!hideStatusIcon && (
@@ -390,7 +392,7 @@ export function ToolCallStep({ toolName, toolCallId, args, status, result, image
             })()}
           </span>
         )}
-        <span className="truncate">{getSummary(toolName, args)}</span>
+        <span className="truncate">{getSummary(toolName, args, claimSource)}</span>
         {rowStatus?.state === "queued" ? (
           // A queued call has not run yet: its elapsed time since the call IS the
           // wait, so the counter stays (marked as wait) next to the waiting glyph.
@@ -418,7 +420,7 @@ export function ToolCallStep({ toolName, toolCallId, args, status, result, image
           <span
             data-testid="tool-recovered-badge"
             className="ml-1 shrink-0 rounded px-1 text-[10px] leading-4 bg-[var(--bg-secondary)] text-[var(--text-muted)] border border-[var(--border-subtle)]"
-            title={i18nT("chat.tool.subagentResultNotReceived", undefined, "Result not received — the subagent stopped but its result never reached this browser.")}
+            title={i18nT("common.resultNotReceived", undefined, "Result not received — the work finished but its result never reached this browser.")}
           >
             {i18nT("common.recovered", undefined, "recovered")}
           </span>

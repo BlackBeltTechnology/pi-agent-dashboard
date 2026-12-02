@@ -234,15 +234,18 @@ describe("mergeDisplayPrefs", () => {
 });
 
 describe("toolCallPrefKey", () => {
+  // E5: the category of a non-core tool comes from its claim. See change: externalize-flows-and-subagents.
   it.each([
-    ["read", "read"],
-    ["bash", "bash"],
-    ["edit", "edit"],
-    ["write", "edit"],
-    ["Agent", "agent"],
-    ["foo_tool", "generic"],
-  ])("maps %s → %s", (input, expected) => {
-    expect(toolCallPrefKey(input)).toBe(expected);
+    ["ask_user", "generic", null],
+    ["read", "agent", "read"],
+    ["write", undefined, "edit"],
+    ["Agent", "agent", "agent"],
+    ["Agent", undefined, "generic"],
+    ["my_tool", "bash", "bash"],
+    ["bash", undefined, "bash"],
+    ["foo_tool", undefined, "generic"],
+  ] as const)("maps (%s, claim %s) → %s", (input, claimCategory, expected) => {
+    expect(toolCallPrefKey(input, claimCategory)).toBe(expected);
   });
 
   it("returns null for ask_user (non-hidable)", () => {

@@ -35,6 +35,7 @@ interface ListingClaim {
   predicate?: string;
   shouldRender?: string;
   resultPending?: string;
+  summary?: string;
   expandWhenComplete?: string;
   rowStatus?: string;
   stop?: string;
@@ -172,7 +173,7 @@ function namedFunction(mod: Record<string, unknown>, name: string, what: string,
   return fn as (...args: never[]) => unknown;
 }
 
-const PASS_THROUGH_FIELDS = ["tab", "toolName", "customType", "pathPrefix", "resourceType", "command", "path", "sessionParam", "depth", "parentPath", "presentation", "config"] as const;
+const PASS_THROUGH_FIELDS = ["tab", "toolName", "customType", "pathPrefix", "resourceType", "command", "path", "sessionParam", "depth", "parentPath", "presentation", "config", "icon", "displayCategory"] as const;
 
 /** `fileHandler` claim metadata, shaped as the generated build-time registry shapes it. */
 function fileHandlerMeta(claim: ListingClaim): Record<string, unknown> {
@@ -196,6 +197,7 @@ function claimFunctions(id: string, claim: ListingClaim, mod: Record<string, unk
   if (claim.predicate) out.predicate = namedFunction(mod, claim.predicate, "predicate", id);
   if (claim.shouldRender) out.shouldRender = namedFunction(mod, claim.shouldRender, "shouldRender", id);
   if (claim.resultPending) out.resultPending = namedFunction(mod, claim.resultPending, "resultPending", id);
+  if (claim.summary) out.summary = namedFunction(mod, claim.summary, "summary", id);
   if (claim.expandWhenComplete) out.expandWhenComplete = namedFunction(mod, claim.expandWhenComplete, "expandWhenComplete", id);
   if (claim.rowStatus) out.rowStatus = namedFunction(mod, claim.rowStatus, "rowStatus", id);
   if (claim.stop) out.stop = namedFunction(mod, claim.stop, "stop", id);

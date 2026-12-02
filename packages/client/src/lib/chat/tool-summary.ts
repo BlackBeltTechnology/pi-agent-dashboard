@@ -81,7 +81,6 @@ export const toolSummaries: Record<string, (args?: Record<string, unknown>) => s
   git: (args) => `git ${String(args?.command ?? args?.args ?? "")}`.trim(),
   kb_search: (args) => `kb_search ${String(args?.query ?? "")}`.trim(),
   ask_user: (args) => `${String(args?.title ?? "ask_user")}`,
-  Agent: (args) => `${args?.subagent_type ?? "Agent"}: ${String(args?.description ?? "")}`,
   AgentControl: agentControlSummary,
   ctx_execute: (args) => `ctx_execute ${String(args?.language ?? "")}`.trim(),
   ctx_execute_file: (args) => `ctx_execute_file ${String(args?.path ?? "")}`.trim(),
@@ -94,17 +93,76 @@ export const toolSummaries: Record<string, (args?: Record<string, unknown>) => s
   ctx_insight: () => `ctx_insight`,
 };
 
-export function getSummary(toolName: string, args?: Record<string, unknown>): string {
+/**
+ * Structural view of the slot registry (no plugin-runtime import: core stays
+ * usable with every plugin absent). `getClaims("tool-renderer")` is already
+ * filtered by the enabled-plugin set.
+ */
+export interface ToolClaimSource {
+  getClaims(slotId: "tool-renderer"): ReadonlyArray<ToolPresentationClaim>;
+}
+
+/** The presentation fields of a `tool-renderer` claim. */
+export interface ToolPresentationClaim {
+  pluginId: string;
+  toolName?: string;
+  summary?(args: Record<string, unknown> | undefined): string;
+  icon?: string;
+  displayCategory?: "read" | "bash" | "edit" | "agent" | "generic";
+}
+
+/** First enabled `tool-renderer` claim for `toolName` that supplies `field`. */
+function claimFor<K extends "summary" | "icon" | "displayCategory">(
+  registry: ToolClaimSource | null | undefined,
+  toolName: string,
+  field: K,
+): (ToolPresentationClaim & Required<Pick<ToolPresentationClaim, K>>) | undefined {
+  if (!registry) return undefined;
+  return registry.getClaims("tool-renderer").find((c) => c.toolName === toolName && c[field] !== undefined) as
+    | (ToolPresentationClaim & Required<Pick<ToolPresentationClaim, K>>)
+    | undefined;
+}
+
+const warnedSummaries = new Set<string>();
+
+/** Test seam: forget which claim summaries already warned. */
+export function __resetClaimSummaryWarningsForTests(): void {
+  warnedSummaries.clear();
+}
+
+/**
+ * Collapsed-row summary. Resolution: core table → enabled claim `summary` → generic
+ * (the bare tool name). A throwing claim summary falls back to generic with one warning
+ * per plugin+tool. See change: externalize-flows-and-subagents (D3).
+ */
+export function getSummary(toolName: string, args?: Record<string, unknown>, registry?: ToolClaimSource | null): string {
   const fn = toolSummaries[toolName];
   if (fn) return fn(args);
+  const claim = claimFor(registry, toolName, "summary");
+  if (claim) {
+    try {
+      return claim.summary(args);
+    } catch (err) {
+      const key = `${claim.pluginId}:${toolName}`;
+      if (!warnedSummaries.has(key)) {
+        warnedSummaries.add(key);
+        console.warn(`[tool-renderer] summary threw for plugin "${claim.pluginId}" toolName "${toolName}"; using generic summary`, err);
+      }
+    }
+  }
   return toolName;
+}
+
+/** The enabled claim's `displayCategory` for a tool, if any (feeds `toolCallPrefKey`). */
+export function getClaimDisplayCategory(toolName: string, registry?: ToolClaimSource | null): ToolPresentationClaim["displayCategory"] {
+  return claimFor(registry, toolName, "displayCategory")?.displayCategory;
 }
 
 /**
  * `toolName → mdi icon path` for the per-kind breakdown chips + single-member
  * header glyph. Unknown kinds fall back to a generic wrench. Keys mirror the
- * `toolSummaries` map above (same tool-name space). See change:
- * enhance-tool-call-grouping.
+ * `toolSummaries` map above (same tool-name space); a plugin tool's icon comes from its
+ * enabled claim. See changes: enhance-tool-call-grouping, externalize-flows-and-subagents.
  */
 export const toolIcons: Record<string, string> = {
   read: mdiFileDocumentOutline,
@@ -118,7 +176,6 @@ export const toolIcons: Record<string, string> = {
   git: mdiSourceBranch,
   kb_search: mdiDatabaseSearchOutline,
   ask_user: mdiAccountQuestionOutline,
-  Agent: mdiRobotOutline,
   AgentControl: mdiRobotOutline,
   ctx_execute: mdiCodeBraces,
   ctx_execute_file: mdiCodeBraces,
@@ -130,6 +187,6 @@ export const toolIcons: Record<string, string> = {
 };
 
 /** mdi icon path for a tool kind; generic wrench for unknown kinds. */
-export function getToolIcon(toolName: string): string {
-  return toolIcons[toolName] ?? mdiWrenchOutline;
+export function getToolIcon(toolName: string, registry?: ToolClaimSource | null): string {
+  return toolIcons[toolName] ?? claimFor(registry, toolName, "icon")?.icon ?? mdiWrenchOutline;
 }
