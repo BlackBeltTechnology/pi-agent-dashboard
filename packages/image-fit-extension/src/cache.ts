@@ -173,15 +173,17 @@ interface ContentPolicy {
   maxEdge: number;
   maxBytes: number;
   quality: number;
+  /** Optional output format discriminator (e.g. `"jpeg"` for history compaction). */
+  outputFormat?: "png" | "jpeg";
 }
 
 /**
  * Bounded, LRU content-hash cache. Keyed by SHA-256 of
- * `${base64}|${mimeType}|${maxEdge}|${maxBytes}|${quality}` — `mimeType` is
- * part of the key because the output format is mime-derived, so two blocks
- * with identical bytes but different declared mime must not collide.
- * Evicts least-recently-used entries once the summed resized-byte cost
- * exceeds `byteBudget`.
+ * `${base64}|${mimeType}|${maxEdge}|${maxBytes}|${quality}` (plus
+ * `|${outputFormat}` when forced) — `mimeType` and `outputFormat` are part of
+ * the key so full-resolution PNG and compacted history JPEG entries for the
+ * same source image never collide. Evicts least-recently-used entries once the
+ * summed resized-byte cost exceeds `byteBudget`.
  */
 export class ContentCache {
   private readonly map = new Map<string, { entry: ContentEntry; cost: number }>();
@@ -194,8 +196,9 @@ export class ContentCache {
 
   /** Content hash for a block under the given policy. */
   keyFor(base64: string, mimeType: string, p: ContentPolicy): string {
-    const material = [base64, mimeType, String(p.maxEdge), String(p.maxBytes), String(p.quality)].join("|");
-    return createHash("sha256").update(material).digest("hex");
+    const parts = [base64, mimeType, String(p.maxEdge), String(p.maxBytes), String(p.quality)];
+    if (p.outputFormat) parts.push(p.outputFormat);
+    return createHash("sha256").update(parts.join("|")).digest("hex");
   }
 
   has(key: string): boolean {

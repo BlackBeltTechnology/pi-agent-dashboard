@@ -234,12 +234,59 @@ interface MessageLike {
   content?: unknown;
 }
 
+/** Per-block target policy shared by both full-res fitting and history compaction. */
+interface BlockFitTarget {
+  readonly maxEdge: number;
+  readonly maxBytes: number;
+  readonly quality: number;
+  /** When set, forces lossy JPEG conversion even for PNG inputs (history compaction). */
+  readonly forceFormat?: "jpeg";
+}
+
+function collectImageBlocks(messages: readonly MessageLike[]): ImageBlockLike[] {
+  const blocks: ImageBlockLike[] = [];
+  for (const message of messages) {
+    const content = message?.content;
+    // A UserMessage.content may be a plain string (no image) — skip it.
+    if (!Array.isArray(content)) continue;
+    for (const block of content) {
+      if (isImageBlock(block)) blocks.push(block);
+    }
+  }
+  return blocks;
+}
+
+function targetForBlock(config: ImageFitConfig, isHistorical: boolean): BlockFitTarget {
+  if (isHistorical) {
+    return {
+      maxEdge: config.historyMaxEdge,
+      maxBytes: config.maxBytes,
+      quality: config.historyQuality,
+      forceFormat: "jpeg",
+    };
+  }
+  return {
+    maxEdge: config.maxEdge,
+    maxBytes: config.maxBytes,
+    quality: config.quality,
+  };
+}
+
 /**
  * Role-agnostic `context`-seam core: walk every message's content blocks,
- * fit each oversize `image` block in place, and return the (mutated) message
+ * fit each candidate `image` block in place, and return the (mutated) message
  * list only when at least one block changed — otherwise `undefined` so pi keeps
- * the original list. Each block is isolated in its own try/catch (fail-open,
- * single WARN per failed block) so one bad image never blocks its siblings.
+ * the original list.
+ *
+ * When `config.keepRecentImages > 0` and the context contains more than
+ * `keepRecentImages` image blocks, only the newest `keepRecentImages` blocks
+ * stay at full resolution (`maxEdge` / `maxBytes` / `quality`). Every older
+ * image block uses the compact historical target (`historyMaxEdge` /
+ * `historyQuality` JPEG), keeping multi-screenshot sessions well below
+ * upstream body limits without rewriting the on-disk transcript.
+ *
+ * Each block is isolated in its own try/catch (fail-open, single WARN per
+ * failed block) so one bad image never blocks its siblings.
  *
  * Exported for unit tests (spy on `resize.*` / `ContentCache.prototype.*`).
  * Design: D4 (cheap-probe gate), D5 (role-agnostic traversal), D6 (fail-open).
@@ -249,31 +296,18 @@ export async function fitContextMessages(
   config: ImageFitConfig,
   cache: ContentCache,
 ): Promise<MessageLike[] | undefined> {
-  let changed = false;
-  for (const message of messages) {
-    const content = message?.content;
-    // A UserMessage.content may be a plain string (no image) — skip it.
-    if (!Array.isArray(content)) continue;
-    if (await fitContentBlocks(content, config, cache)) changed = true;
-  }
-  return changed ? (messages as MessageLike[]) : undefined;
-}
+  const imageBlocks = collectImageBlocks(messages);
+  if (imageBlocks.length === 0) return undefined;
 
-/**
- * Fit every oversize image block in one message's content array (in place).
- * Returns true if any block changed. Each block is isolated in its own
- * try/catch so one bad image never blocks its siblings (fail-open, D6).
- */
-async function fitContentBlocks(
-  content: unknown[],
-  config: ImageFitConfig,
-  cache: ContentCache,
-): Promise<boolean> {
+  const keepRecent = config.keepRecentImages ?? 0;
+  const compactBefore = keepRecent > 0 ? Math.max(0, imageBlocks.length - keepRecent) : 0;
+
   let changed = false;
-  for (const block of content) {
-    if (!isImageBlock(block)) continue;
+  for (let i = 0; i < imageBlocks.length; i++) {
+    const block = imageBlocks[i];
+    const target = targetForBlock(config, i < compactBefore);
     try {
-      const fitted = await fitImageBlock(block, config, cache);
+      const fitted = await fitImageBlock(block, target, cache);
       if (fitted) {
         block.data = fitted.data;
         block.mimeType = fitted.mimeType;
@@ -284,7 +318,7 @@ async function fitContentBlocks(
       log.warn(`[pi-image-fit] WARN could not fit image block (${block.mimeType}): ${msg}`);
     }
   }
-  return changed;
+  return changed ? (messages as MessageLike[]) : undefined;
 }
 
 function isImageBlock(block: unknown): block is ImageBlockLike {
@@ -298,47 +332,80 @@ function isImageBlock(block: unknown): block is ImageBlockLike {
 }
 
 /**
- * Fit a single oversize image block. Returns the replacement
- * `{ data, mimeType }` on resize (or cache hit), or `null` when the block is
- * already within limits (the steady-state path — no hash, no jimp decode).
- * Throws only on an undecodable oversize block (caller logs one WARN).
+ * Cheap header dimension probe with jimp fallback. Throws only when an
+ * undecodable block exceeds `maxBytes`; smaller undecodable blocks return null.
+ */
+async function resolveBlockDims(
+  buf: Buffer,
+  bytes: number,
+  maxBytes: number,
+): Promise<resize.ImageDims | null> {
+  const dims = resize.probeDimsFromHeader(buf) ?? (await resize.probeDimsFromBuffer(buf));
+  if (!dims && bytes > maxBytes) throw new Error("undecodable image bytes");
+  return dims;
+}
+
+/**
+ * Fit a single image block against a `BlockFitTarget` (either full-resolution
+ * primary limits or compact historical JPEG thumbnail limits). Returns the
+ * replacement `{ data, mimeType }` on resize/re-encode (or cache hit), or
+ * `null` when the block already satisfies the target (steady-state path —
+ * header probe only, no hash, no cache, no jimp decode). Throws only on an
+ * undecodable oversize block (caller logs one WARN).
  */
 async function fitImageBlock(
   block: ImageBlockLike,
-  config: ImageFitConfig,
+  target: BlockFitTarget,
   cache: ContentCache,
 ): Promise<{ data: string; mimeType: string } | null> {
   const buf = Buffer.from(block.data, "base64");
   const bytes = resize.estimateBytesFromBase64(block.data);
+  const dims = await resolveBlockDims(buf, bytes, target.maxBytes);
+  if (!dims) return null;
 
-  // Cheap header dims; jimp fallback only if the header can't be parsed.
-  let dims = resize.probeDimsFromHeader(buf);
-  if (!dims) {
-    dims = await resize.probeDimsFromBuffer(buf);
-    if (!dims) {
-      // Undecodable. Only a candidate (oversize by bytes) is worth a WARN;
-      // a within-byte-limit block we cannot size is left as-is, silently.
-      if (bytes > config.maxBytes) throw new Error("undecodable image bytes");
-      return null;
-    }
+  const out =
+    target.forceFormat === "jpeg"
+      ? { format: "jpeg" as const, mime: "image/jpeg" }
+      : resize.outputFormatForMime(block.mimeType);
+  const oversize = needsResize({
+    bytes,
+    maxBytes: target.maxBytes,
+    dims,
+    maxEdge: target.maxEdge,
+  });
+  const needsFormatCompaction =
+    target.forceFormat !== undefined && block.mimeType.trim().toLowerCase() !== out.mime;
+
+  if (!oversize && !needsFormatCompaction) {
+    return null; // already within target — no hash, no cache, no decode
   }
 
-  if (!needsResize({ bytes, maxBytes: config.maxBytes, dims, maxEdge: config.maxEdge })) {
-    return null; // within limits — no hash, no cache, no decode
-  }
-
-  // Oversize candidate: hash → cache lookup → resize on miss.
-  const key = cache.keyFor(block.data, block.mimeType, config);
+  // Candidate: hash → cache lookup → resize on miss.
+  const key = cache.keyFor(block.data, block.mimeType, {
+    maxEdge: target.maxEdge,
+    maxBytes: target.maxBytes,
+    quality: target.quality,
+    outputFormat: target.forceFormat,
+  });
   const hit = cache.get(key);
-  if (hit) return hit;
+  if (hit) {
+    return hit.data === block.data && hit.mimeType === block.mimeType ? null : hit;
+  }
 
-  const { format, mime } = resize.outputFormatForMime(block.mimeType);
   const { data } = await resize.resizeBuffer(
     buf,
-    { maxEdge: config.maxEdge, quality: config.quality },
-    format,
+    { maxEdge: target.maxEdge, quality: target.quality },
+    out.format,
   );
-  const entry = { data: data.toString("base64"), mimeType: mime };
+  // Format-only compaction must never inflate an already-tiny image (e.g. a
+  // small flat PNG icon whose JPEG is larger). Cache the no-op decision so
+  // subsequent turns skip re-encoding.
+  if (!oversize && data.length >= bytes) {
+    cache.set(key, { data: block.data, mimeType: block.mimeType });
+    return null;
+  }
+
+  const entry = { data: data.toString("base64"), mimeType: out.mime };
   cache.set(key, entry);
   return entry;
 }
