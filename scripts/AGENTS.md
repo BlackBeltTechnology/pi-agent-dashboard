@@ -28,6 +28,7 @@ Files in this directory. One row per file. Non-source area (migrated from `docs/
 | `check-plugin-boundary.mjs` | Core/plugin import ratchet for `ship-it` step 4.4 + `npm run… → see `check-plugin-boundary.mjs.AGENTS.md` |
 | `check-subagent-boundary.mjs` | Tree-wide gate over `packages/{extension,server,shared,client,dashboard-plugin-runtime}/src`: D9… → see `check-subagent-boundary.mjs.AGENTS.md` |
 | `codeql-anchor/plugin-routes.mjs` | → `codeql-anchor/plugin-routes.mjs.AGENTS.md` |
+| `e2e-plugin-lane.sh` | Plugin E2E lanes: `runtime` (pack both plugins, removal-tree harness, `pi-package` install, trust+restart+pin, run specs) / `absent` (removal tree, neither plugin). Always tears down; `PI_LANE_PIN`, `PI_LANE_KEEP`, `PI_LANE_SKIP_BUILD`. See change: externalize-flows-and-subagents. |
 | `host-api-surface.mjs` | Host API surface snapshot + bump gate. `--write` regenerates… → see `host-api-surface.mjs.AGENTS.md` |
 | `check-skill-frontmatter.mjs` | Skill frontmatter guard, run by ci.yml. Exit non-zero iff >=1 error; warnings never fail. → see `check-skill-frontmatter.mjs.AGENTS.md` |
 | `check-vendor-specifiers.mjs` | Static specifier guard for the vendored relay: every import under `relay/vendor/` mus… → see `check-vendor-specifiers.mjs.AGENTS.md` |

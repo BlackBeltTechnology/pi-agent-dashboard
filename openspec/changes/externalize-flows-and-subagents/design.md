@@ -177,6 +177,10 @@ R11 kept the `Agent` summary in core because the plugin always shipped with the 
 
 After install, each plugin is refused (`server-untrusted` / `untrusted`) until a local operator grants server trust and pins the client hash. When a caller that passes the trust endpoints' locality check (`isLocallyTrusted`) and holds the package-write capability (`packages.write`, the class of `POST /api/packages/*`) updates an already-pinned plugin through the dashboard's package operations, the trust writer replaces the pin with the new hash on completion. An update from a terminal or a remote caller leaves `pin-mismatch` for the operator to resolve. The E2E harness grants trust through the trust endpoints.
 
+### D12 — Runtime plugin utilities sit in a lower cascade layer (user decision during ship-it)
+
+The runtime lane showed the D17 template (`decouple-plugins-from-core`) is unsafe: `@import "tailwindcss/utilities.css"` is unlayered, unlayered rules beat every layered rule, so a plugin's `.hidden` overrode the host's `hidden md:flex` sidebar. Two Tailwind builds cannot share variant ordering. Fix: the SDK preset imports utilities with `layer(plugin-utilities)`, and `client/src/index.css` declares `@layer plugin-utilities, theme, base, components, utilities;` first. A plugin can no longer override a host element. Residual risk: on a plugin element, a variant class only the plugin defines cannot override a base class the host also defines; accepted, covered by the runtime-lane E2E. Host contract change → `PLUGIN_HOST_API_VERSION` minor bump; both plugins require it. *Alternatives:* subtree-scoped CSS (every claim mount and portal needs a wrapper) and per-plugin Tailwind prefixes (rewrite every class). Rejected as larger for the same host guarantee.
+
 ## Risks / Trade-offs
 
 - **[Upgrade removes the flows and subagents UI]** → release notes, plus a recommended-extensions and What's New prompt to `pi install` both producers. The absent lane proves the dashboard works meanwhile.

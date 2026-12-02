@@ -310,6 +310,32 @@ async function presetBuild(fixture: string, extra: Record<string, unknown> = {})
 
 const read = (dir: string, rel: string) => fs.readFileSync(path.join(dir, rel), "utf8");
 
+/** Preludes of the top-level rules/statements of a stylesheet (comments stripped). */
+function topLevelPreludes(css: string): string[] {
+  const s = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const out: string[] = [];
+  let i = 0;
+  while (i < s.length) {
+    const open = s.indexOf("{", i);
+    const semi = s.indexOf(";", i);
+    if (open < 0) break;
+    if (semi >= 0 && semi < open) {
+      out.push(s.slice(i, semi).trim());
+      i = semi + 1;
+      continue;
+    }
+    let depth = 0;
+    let end = open;
+    for (; end < s.length; end++) {
+      if (s[end] === "{") depth++;
+      else if (s[end] === "}" && --depth === 0) break;
+    }
+    out.push(s.slice(i, open).trim());
+    i = end + 1;
+  }
+  return out.filter(Boolean);
+}
+
 describe("dashboard client preset", () => {
   it("externals are exactly the host import-map specifiers", () => {
     expect([...CLIENT_PRESET_EXTERNALS]).toEqual([...HOST_IMPORT_MAP_SPECIFIERS]);
@@ -318,9 +344,14 @@ describe("dashboard client preset", () => {
   it("CSS template is utilities-only: theme as reference, utilities, no preflight, no :root", () => {
     const css = clientStylesTemplate(["/abs/src"]);
     expect(css).toContain('@import "tailwindcss/theme.css" theme(reference);');
-    expect(css).toContain('@import "tailwindcss/utilities.css";');
     expect(css).toContain('@source "/abs/src";');
     expect(css).not.toMatch(/preflight|@import "tailwindcss";|:root/);
+  });
+
+  it("CSS template imports utilities into the plugin-utilities layer, never unlayered (#E22, D12)", () => {
+    const css = clientStylesTemplate(["/abs/src"]);
+    expect(css).toContain('@import "tailwindcss/utilities.css" layer(plugin-utilities);');
+    expect(css).not.toContain('@import "tailwindcss/utilities.css";');
   });
 
   it("(f) clean fixture: ES entry + lazy chunk + utilities-only CSS; every import-map specifier external", async () => {
@@ -343,6 +374,11 @@ describe("dashboard client preset", () => {
       expect(css).toMatch(/\.grid\b/);
       expect(css).toContain("var(--bg-surface)");
       expect(css).not.toMatch(/\*,\s*::before|::backdrop|box-sizing:\s*border-box|:root|:host/);
+      // D12 (#E22): every utility sits inside @layer plugin-utilities — nothing unlayered.
+      // Global at-rules (@property, @keyframes, Tailwind's properties fallback layer) carry no cascade weight.
+      const tops = topLevelPreludes(css);
+      expect(tops).toContain("@layer plugin-utilities");
+      expect(tops.filter((t) => !/^@(layer (plugin-utilities|properties)|property |keyframes )/.test(t))).toEqual([]);
       expect(fs.readdirSync(out).filter((f) => f.endsWith(".css"))).toEqual(["client.css"]);
     } finally {
       fs.rmSync(out, { recursive: true, force: true });

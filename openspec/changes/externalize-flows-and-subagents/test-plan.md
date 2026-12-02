@@ -37,6 +37,8 @@ Relocated requirements (REMOVED deltas) carry no new scenarios. Their behaviour 
 | E19 | plugin-ui-primitive-registry › SDK build refuses a bundled host-stateful module | fault-injection (abort) | L1 | automated | fixture plugin importing `client-utils/useMobile` directly; the two real plugins after task 3.3 | SDK preset build | fixture build fails naming `useMobile`; both plugin builds succeed |
 | E20 | dashboard-plugin-loader › tool-renderer claims own tool-row behaviour (summary export) | EP | L1 | automated | claim `summary:"nonExistent"` with no such export | plugin load | plugin marked failed with a validation error naming `summary` |
 | E21 | plugin-runtime-client-loading › entry module carries `summary` | EP | L1 | automated | runtime entry module exporting `agentSummary`, claim `summary:"agentSummary"` | runtime registration | the registered claim's summary is the exported function; collapsed row uses it |
+| E22 | plugin-runtime-client-loading › preset template is layered | EP | L1 | automated | `clientStylesTemplate(["/abs/src"])` | generate | contains `@import "tailwindcss/utilities.css" layer(plugin-utilities);`, no unlayered utilities import |
+| E23 | plugin-runtime-client-loading › utilities-only CSS contract (host layer order) | EP | L1 | automated | `packages/client/src/index.css` | read first rule before any `@import` | `@layer plugin-utilities, theme, base, components, utilities;` |
 
 ### Performance
 
@@ -54,6 +56,7 @@ None. No requirement states a latency, throughput or memory budget.
 | F6 | first-party-plugin-externalization › runs with both plugins absent | state-convergence | L3 | automated | removal-tree harness, neither plugin installed; transcript with `Agent`, `AgentControl`, `flow_run`, `flow_write` calls and `subagent_*` / `flow_*` events | open the session | every tool row settles (no running spinner after replay); 0 error cards; 0 console errors; 0 failed (4xx/5xx) requests; no FLOWS subcard |
 | F7 | first-party-plugin-externalization › flow entries without the flows plugin | decision-table | L3 | automated | same harness; transcript with `flow-event` custom entries; user group matching them toggled visible, then hidden | open session; toggle the group | entries render via the generic custom-entry fallback when visible; none render when hidden |
 | F8 | plugin-runtime-client-loading › dashboard update keeps a trusted plugin working | state-transition | L3 | automated | trusted runtime subagents plugin; a v+1 tarball available to the harness | update from the dashboard's package view as the local operator | after completion the plugin is still admitted (no `pin-mismatch`); its claims render |
+| F9 | plugin-runtime-client-loading › plugin stylesheet cannot hide a host element | regression | L3 | automated | runtime lane, flows + subagents pinned, viewport 1440×900 | open the dashboard | host sidebar visible (`display` not `none`, width > 0); a flows claim renders styled |
 
 ### Error-handling
 

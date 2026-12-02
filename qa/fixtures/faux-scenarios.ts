@@ -552,6 +552,14 @@ export const CUSTOM_ENTRIES_TAIL = "all custom entries sent";
 export const CUSTOM_MESSAGE_VISIBLE = "visible custom message body";
 export const CUSTOM_MESSAGE_HIDDEN = "llm-only custom message body";
 export const CUSTOM_ENTRY_SHORT_TYPE = "e2e:state";
+
+/**
+ * `plugin-absent-transcript` scenario (change: externalize-flows-and-subagents, test-plan #F6/#F7): a transcript with
+ * `Agent` (real producer, plain-text child), `AgentControl`, `flow_run` and `flow_write` calls plus `flow-event`
+ * custom entries — what a session leaves behind when the flows/subagents DASHBOARD plugins are not installed.
+ */
+export const PLUGIN_ABSENT_TAIL = "plugin absent transcript done";
+export const PLUGIN_ABSENT_FLOW_EVENT_TYPE = "flow-event";
 export const CUSTOM_ENTRY_LONG_TYPE = "e2e:big";
 
 /**
@@ -2996,6 +3004,47 @@ export const SCENARIOS: Record<string, Scenario> = {
       fauxAssistantMessage([fauxText(CUSTOM_ENTRIES_TAIL)]),
     ],
     expect: { toolName: "e2e_custom_entry" },
+  },
+
+  "plugin-absent-transcript": {
+    script: [
+      fauxAssistantMessage(
+        [
+          fauxToolCall("Agent", {
+            subagent_type: "Explore",
+            description: "plugin absent probe",
+            prompt: "[[faux:plain-text]] run the plugin-absent probe",
+          }),
+        ],
+        { stopReason: "toolUse" },
+      ),
+      fauxAssistantMessage([fauxToolCall("AgentControl", { action: "list" })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxToolCall("flow_run", { flow: "e2e:synthetic" })], { stopReason: "toolUse" }),
+      fauxAssistantMessage(
+        [fauxToolCall("flow_write", { name: "e2e-absent-probe", content: "name: e2e-absent-probe\n" })],
+        { stopReason: "toolUse" },
+      ),
+      fauxAssistantMessage(
+        [
+          fauxToolCall("e2e_custom_entry", {
+            customType: PLUGIN_ABSENT_FLOW_EVENT_TYPE,
+            data: JSON.stringify({ seq: 1, eventType: "flow_started", data: { flowName: "e2e:synthetic" } }),
+          }),
+        ],
+        { stopReason: "toolUse" },
+      ),
+      fauxAssistantMessage(
+        [
+          fauxToolCall("e2e_custom_entry", {
+            customType: PLUGIN_ABSENT_FLOW_EVENT_TYPE,
+            data: JSON.stringify({ seq: 2, eventType: "flow_completed", data: { flowName: "e2e:synthetic" } }),
+          }),
+        ],
+        { stopReason: "toolUse" },
+      ),
+      fauxAssistantMessage([fauxText(PLUGIN_ABSENT_TAIL)]),
+    ],
+    expect: { text: PLUGIN_ABSENT_TAIL },
   },
 
   /**

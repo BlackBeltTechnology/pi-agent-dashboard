@@ -110,6 +110,8 @@
     "test:e2e:ui": "playwright test --ui",
     "pretest:e2e:chrome": "playwright install firefox webkit",
     "test:e2e:chrome": "PW_CHANNEL=chrome playwright test",
+    "test:e2e:lane:runtime": "scripts/e2e-plugin-lane.sh runtime",
+    "test:e2e:lane:absent": "scripts/e2e-plugin-lane.sh absent",
     "test:e2e:reconnect": "PI_E2E_INDEPENDENT_SESSION=1 playwright test faux-ask",
     "test:e2e:identity": "playwright test --config playwright.identity.config.ts",
     "test:e2e:dist-only": "playwright test --config playwright.dist-only.config.ts",

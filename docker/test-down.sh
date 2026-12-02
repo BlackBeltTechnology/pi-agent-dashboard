@@ -120,7 +120,7 @@ fi
 
 # Drop the per-worktree state file after a successful down (and the staged runtime canary).
 rm -f "$STATE_FILE"
-rm -rf "$(dirname "$STATE_FILE")/.pi-test-canary"
+rm -rf "$(dirname "$STATE_FILE")/.pi-test-canary" "$(dirname "$STATE_FILE")/.pi-test-plugin-lane"
 
 # Remove this worktree's baked image so per-worktree tags don't accumulate.
 # Runs AFTER down -v (no container references it). Best-effort/non-fatal: a

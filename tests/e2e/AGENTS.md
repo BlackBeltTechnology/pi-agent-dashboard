@@ -68,6 +68,8 @@ One row per file.
 | `owned-event-group-row.spec.ts` | → see `owned-event-group-row.spec.ts.AGENTS.md` |
 | `pi-settings-editor.spec.ts` | L3 pi settings #F13/#F14 |
 | `plugin-embedded-app.spec.ts` | → `plugin-embedded-app.spec.ts.AGENTS.md` |
+| `plugin-lane-absent.spec.ts` | L3 absent lane (`scripts/e2e-plugin-lane.sh absent`; skips elsewhere). F6: `[[faux:plugin-absent-transcript]]` (Agent/AgentControl/flow_run/flow_write + `flow-event` entries) settles — 0 error cards/console errors/4xx-5xx, no FLOWS subcard. F7: `flow-event` entries render via the generic card, hidden when their user group (seeded in `custom-event-groups.json`) is toggled off. See change: externalize-flows-and-subagents. |
+| `plugin-lane-runtime.spec.ts` | L3 runtime lane (`scripts/e2e-plugin-lane.sh runtime`; skips elsewhere). F1 state (both `pi-package` + `runtime`), F2 untrusted inert, F3 trust w/o reload (server trust → restart → groups → pin → claims), F8 dashboard update re-pin (lane npm shim), X2 terminal update → `pin-mismatch`. Each test restores baseline. Lane runs: `npm run test:e2e:lane:runtime` / `:absent`. See change: externalize-flows-and-subagents. |
 | `plugin-oauth-flow.spec.ts` | → `plugin-oauth-flow.spec.ts.AGENTS.md` |
 | `preview-denial-remedy.spec.ts` | → `preview-denial-remedy.spec.ts.AGENTS.md` |
 | `provider-advanced-settings.spec.ts` | L3 provider Advanced settings vs real server (F01 Vertex Project/Region → models.json… → see `provider-advanced-settings.spec.ts.AGENTS.md` |

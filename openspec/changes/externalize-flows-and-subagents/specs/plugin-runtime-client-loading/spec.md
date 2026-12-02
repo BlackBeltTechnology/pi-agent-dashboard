@@ -34,6 +34,23 @@ The `clientBundle` entry module SHALL export every static claim function the man
 - **WHEN** a runtime plugin's `tool-renderer` claim declares `summary: "agentSummary"`
 - **THEN** the shell SHALL read `agentSummary` from the entry module at registration and use it for the collapsed row
 
+### Requirement: Runtime bundles use the utilities-only CSS contract
+
+Runtime plugin stylesheets SHALL contain Tailwind utilities only, without preflight or a theme redeclaration. They SHALL theme through the host's documented CSS custom properties. The SDK preset SHALL produce stylesheets in this form. The SDK preset SHALL emit those utilities inside the `plugin-utilities` cascade layer, and the host stylesheet SHALL declare `plugin-utilities` before its own layers, so a runtime plugin stylesheet SHALL NOT override a utility on a host element.
+
+#### Scenario: Plugin styles follow the host theme
+- **WHEN** the user switches the dashboard theme
+- **THEN** a runtime plugin element styled with `bg-[var(--bg-surface)]` SHALL change with it
+
+#### Scenario: Plugin stylesheet cannot hide a host element
+- **GIVEN** a host element with `class="hidden md:flex"` and a pinned runtime plugin whose stylesheet also emits `.hidden`
+- **WHEN** the viewport is at least the `md` breakpoint
+- **THEN** the host element SHALL be displayed as `flex`
+
+#### Scenario: Preset template is layered
+- **WHEN** the SDK preset generates a plugin stylesheet
+- **THEN** it SHALL import `tailwindcss/utilities.css` with `layer(plugin-utilities)` and SHALL emit no unlayered utility rule
+
 ## ADDED Requirements
 
 ### Requirement: A dashboard-initiated update re-pins a trusted plugin

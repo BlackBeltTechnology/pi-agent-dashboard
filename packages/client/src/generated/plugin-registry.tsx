@@ -428,6 +428,8 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
             }
         ],
         "client": "./src/client/index.tsx",
+        "clientBundle": "./dist/client/index.js",
+        "clientStyles": "./dist/client/client.css",
         "server": "./src/server/index.ts",
         "bridge": "./src/bridge/index.ts",
         "configSchema": "./src/configSchema.json",
@@ -457,7 +459,8 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "pattern": "^pi-flows-help$",
                 "default": true
             }
-        ]
+        ],
+        "hostApi": "^2.6.0"
     },
     claims: [
       { pluginId: "flows", priority: 100, slot: "session-card-flows", Component: SessionFlowActionsClaim, shouldRender: shouldRenderFlowsSubcard },
@@ -811,6 +814,8 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
             }
         ],
         "client": "./src/client/index.tsx",
+        "clientBundle": "./dist/client/index.js",
+        "clientStyles": "./dist/client/client.css",
         "server": "./src/server/index.ts",
         "bridge": "./src/bridge/index.ts",
         "configSchema": "./src/configSchema.json",
@@ -842,7 +847,8 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "pattern": "^subagent-admission-refused$",
                 "default": false
             }
-        ]
+        ],
+        "hostApi": "^2.6.0"
     },
     claims: [
       { pluginId: "subagents", priority: 100, slot: "settings-section", tab: "general", Component: lazyClaim(() => import("../../../subagents-plugin/src/client/SubagentsSettings"), "SubagentsSettings") },
