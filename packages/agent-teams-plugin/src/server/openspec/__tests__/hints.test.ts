@@ -2,7 +2,8 @@
  * `<!-- after: … -->` hints of tasks.md (tasks 7.32 #E18, 7.33 #E19, 7.34 #E21): grammar and leniency, placement,
  * target validity, first-hint-wins, linear scan, and "hints do not disturb the existing parsers" (the dashboard
  * parser and, when installed, `openspec instructions apply --json` list the same checkboxes with or without them).
- * See change: add-agent-teams-openspec.
+ * The linear-scan timing bound lives in `hints.budget.test.ts` (nightly budget lane).
+ * See change: add-agent-teams-openspec, migrate-budget-assertions (B-teams-20).
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -10,11 +11,11 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { describeHintReport, type HintBox, MAX_HINT_ENTRIES, resolveHints, scanHints, stripTrailingHint } from "../hints.js";
 import { tmp } from "./env.js";
+import { boxesOf, lines } from "./helpers/hints-fixtures.js";
 import { serverTasks } from "./server-src.js";
 
 const { parseTasksMarkdown } = serverTasks;
 
-const boxesOf = (md: string): HintBox[] => parseTasksMarkdown(md).map((t) => ({ id: t.id, line: t.line, done: t.done }));
 /** Resolve hints of `md`: blockers as `id → ids`, plus the reports. */
 function run(md: string): { blockers: Record<string, string[]>; reports: ReturnType<typeof resolveHints>["reports"] } {
   const boxes = boxesOf(md);
@@ -22,7 +23,6 @@ function run(md: string): { blockers: Record<string, string[]>; reports: ReturnT
   const idOf = (line: number): string => (boxes.find((b) => b.line === line) as HintBox).id;
   return { blockers: Object.fromEntries([...out.blockers].map(([line, set]) => [idOf(line), [...set].map(idOf)])), reports: out.reports };
 }
-const lines = (...l: string[]): string => `${l.join("\n")}\n`;
 
 describe("hint grammar (7.32 #E18)", () => {
   const base = (hint: string): string => lines("## 1. A", "- [ ] 1.1 one", "- [ ] 1.2 two", "", "## 2. B", `- [ ] 2.1 three ${hint}`);
@@ -72,14 +72,6 @@ describe("hint grammar (7.32 #E18)", () => {
     expect(run(base("<!-- after: 1.1 <!-- x -->")).reports.map((x) => x.kind)).toEqual(["unknown"]);
     expect(run(base("<!-- after: 1.1 <!-- x --> -->")).blockers).toEqual({}); // text after the first `-->`: not a trailing hint at all
     expect(run(lines("## 1. A", "- [ ] 1.1 a <!-- note --> text", "- [ ] 1.2 b <!-- after: 1.1 --> not trailing")).blockers).toEqual({});
-  });
-
-  it("the scan is linear in the file size (a 900 KB file of unterminated hint starts, and 20000 boxes)", () => {
-    const start = Date.now();
-    scanHints(`- [ ] 1.1 x ${"<!-- after: ".repeat(80_000)}\n`);
-    const many = lines("## 1. A", ...Array.from({ length: 20_000 }, (_, i) => `- [ ] ${i + 1} box <!-- after: ${i} -->`));
-    resolveHints(scanHints(many), boxesOf(many));
-    expect(Date.now() - start).toBeLessThan(5000);
   });
 
   it("stripTrailingHint removes one trailing hint only", () => {
