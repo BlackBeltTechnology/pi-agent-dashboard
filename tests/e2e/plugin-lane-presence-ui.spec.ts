@@ -3,6 +3,8 @@ import { expect, type Page, test } from "./fixtures.js";
 import { ensureGitSession, FIXTURE_GIT, gotoDashboard, spawnFreshGitSession } from "./helpers/index.js";
 import { flowsChip, waitForFlowsChip } from "./helpers/flows-chip.js";
 import { collectConsoleErrors } from "./helpers/runtime-canary.js";
+import { execFileSync } from "node:child_process";
+import { resolveContainer } from "./helpers/container-proc.js";
 
 /**
  * L3 — the three generic seams phase 7 added show the flows / subagents plugin UI exactly when the plugins are present
@@ -29,7 +31,20 @@ const REMOVE = `/api/plugins/automation?scope=folder&cwd=${encodeURIComponent(FI
 const errorCards = (page: Page) =>
   page.locator('[data-testid="shell-error-fallback"], [data-testid="overlay-claim-error"], [data-testid="chat-scroll-container"] [role="alert"]');
 
+const ABSENT_DIR = `${FIXTURE_GIT}/.pi/automation/${NAME}`;
+const YAML = [
+  "on:", "  kind: schedule", `  cron: "${CRON}"`,
+  "action:", "  kind: flows.run", "  payload:", "    flow: nightly",
+  'model: "@fast"', "mode: local", "sandbox: workspace-write", "concurrency: skip", "visibility: shown", "",
+].join("\n");
+
 async function seedAutomation(request: APIRequestContext): Promise<void> {
+  if (ABSENT) {
+    // Absent lane: the create route (correctly) rejects the unregistered `flows.run` kind, so persist the file as a
+    // pre-existing automation (e.g. left by a removed plugin) directly in the container; the scanner picks it up.
+    execFileSync("docker", ["exec", "-i", resolveContainer(), "sh", "-c", `mkdir -p ${ABSENT_DIR} && cat > ${ABSENT_DIR}/automation.yaml`], { input: YAML });
+    return;
+  }
   await request.delete(REMOVE).catch(() => undefined);
   const res = await request.post("/api/plugins/automation/create", {
     data: {
@@ -78,7 +93,8 @@ test.describe(`F10: plugin UI seams (${ABSENT ? "plugins absent" : "plugins pres
   test.afterAll(async ({ browser }) => {
     const page = await browser.newPage();
     try {
-      await page.request.delete(REMOVE).catch(() => undefined);
+      if (ABSENT) execFileSync("docker", ["exec", resolveContainer(), "rm", "-rf", ABSENT_DIR]);
+      else await page.request.delete(REMOVE).catch(() => undefined);
     } finally {
       await page.close();
     }
@@ -110,8 +126,17 @@ test.describe(`F10: plugin UI seams (${ABSENT ? "plugins absent" : "plugins pres
     // Automation board: card summary.
     await gotoDashboard(page, BOARD_PATH);
     const summary = page.getByTestId(`automation-action-${NAME}`);
-    await expect(summary).toBeVisible({ timeout: 30_000 });
-    await expect(summary).toHaveText(ABSENT ? "flows.run" : "flow nightly");
+    if (ABSENT) {
+      // Without the flows plugin the server isolates the automation as invalid (unknown action kind), so the card has no
+      // action summary at all — it never renders the plugin-contributed `flow nightly` and names the bare kind instead.
+      await expect(page.getByRole("button", { name: NAME, exact: true })).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByText('unknown action kind: "flows.run"')).toBeVisible();
+      await expect(summary).toHaveCount(0);
+      await expect(page.getByText("flow nightly")).toHaveCount(0);
+    } else {
+      await expect(summary).toBeVisible({ timeout: 30_000 });
+      await expect(summary).toHaveText("flow nightly");
+    }
     await expect(errorCards(page)).toHaveCount(0);
 
     const real = consoleErrors.filter((e) => !e.startsWith("Failed to load resource"));
