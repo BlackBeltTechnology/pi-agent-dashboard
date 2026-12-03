@@ -29,6 +29,7 @@ A settings search was designed but never shipped. Every new feature adds a rail 
   - Hardening knobs move under Security & access ▸ Advanced.
 - **Honest state and words**: actual serving port, true tunnel state, config keys only as key chips, test fixtures hidden unless Developer ▸ Show test fixtures.
 - Theme and Language move into Settings ▸ Appearance; the header popover stays as a shortcut.
+- **Mock site player (review tooling, `packages/mockup-loop/site`)**: the many settings mocks loaded too much, so animations no longer start by themselves. Every scripted pane (Locate included) loads nothing until its ▶ Play overlay is clicked, plays ONCE (Replay starts over), and has a video-style step bar: click a step to play just that part. Leaving (scrolled away, another page, tab hidden) stops and unmounts it at once. Locate is ONE animation per mock with a Desktop/Phone switch, never two frames or one pane per step. Recorded in the `frontend-mockup-loop` skill.
 - **Model names before the first session**: on first setup, with a provider connected but no pi session ever started, model pickers show bare `provider/id`. Cause: `GET /api/models` (`packages/server/src/routes/models-introspection-routes.ts` `toRow`) drops the registry model's `name`, and `catalogueRowToModelInfo` (`packages/shared/src/model-catalogue.ts`) drops it too; names appear only once a session reports its model list. Fix: pass `name` through both; the closed `ModelSelector` shows the name with `provider/id` as its tooltip. Verify on a fresh install with no session started, not on a working instance.
 
 ## Capabilities
@@ -59,6 +60,7 @@ A settings search was designed but never shipped. Every new feature adds a rail 
 
 - `packages/client/src/components/settings/` (SettingsPanel.tsx, 4191 lines, is split by page), `DirectorySettings/`, `shell/LandingPage.tsx`, the add-folder and init-hook dialogs, the access-grant and sudo prompts.
 - `dashboard-plugin-runtime` field kit (reused, unchanged API).
+- `packages/mockup-loop/site/` (`Site.tsx`, `step-gate.ts`, `pane-runtime.ts`, `site.css`) and `tests/e2e/mock-site/`: mock player gate + seek bar (above).
 - `packages/server/src/routes/models-introspection-routes.ts`, `packages/shared/src/model-catalogue.ts`, `ModelSelector.tsx`: model `name` pass-through (above).
 - Plugin settings pages adopt the needs-setup pattern.
 - Mockups: `mockups/2026-12-01-settings-*` (live, real `SettingsPanel` as Current via `mockups/_locate/settings-page.tsx` + `settings.har.json`).
