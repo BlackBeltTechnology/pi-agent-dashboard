@@ -5,8 +5,7 @@
 // health / missing-fixture reports to the parent shell.
 // An embedded live pane first pre-measures its stage (one silent fast loop, `mkStage`);
 // pause / hidden / step controls go through a step gate (`mkStep` in, `mkGate` out).
-// Query params: `mkLoops=N` (stop after N loops), `mkFast=1` (no pointer travel), `mkOnce=1`
-// (play once, then rest at the end). Seek bar: `mkSeek {to, play}` in, `mkAt {k}` out.
+// Query params: `mkLoops=N` (stop after N loops), `mkFast=1` (no pointer travel).
 // See change: add-mock-site-exact-env (design D3, D4, D5), mock-player-step-controls (D2-D4).
 
 import { clockStart, createClock, installClock } from "./clock.ts";
@@ -84,10 +83,9 @@ export async function playLoop(doc: Document, script: ScriptStep[], c: LoopConte
   let from = 0;
   for (;;) {
     try {
-      const r = await runSteps(doc, script, { from, fast: c.fast, overlay: c.overlay, paused: (k) => { c.post({ mkAt: c.spec, k }); return c.gate.wait(k); } });
+      const r = await runSteps(doc, script, { from, fast: c.fast, overlay: c.overlay, paused: (k) => c.gate.wait(k) });
       report(r);
       if (!r.ok) return r;
-      c.post({ mkAt: c.spec, k: script.length });
       await c.gate.wait(script.length, c.hold);
       return r;
     } catch (e) {
@@ -186,8 +184,7 @@ export async function startPane(o: PaneRuntimeOptions): Promise<void> {
 
   const fast = params.has("mkFast");
   const want = Number(params.get("mkLoops"));
-  const once = o.loop === false || params.has("mkOnce");
-  const loops = Number.isInteger(want) && want > 0 ? want : once ? 1 : Infinity;
+  const loops = Number.isInteger(want) && want > 0 ? want : o.loop === false ? 1 : Infinity;
   const checking = params.has("mkLoops");
   const overlay = createOverlay(document);
   const reset = async () => { fx?.reset(); clock?.reset(); overlay.clear(); await o.remount(); };
@@ -196,7 +193,7 @@ export async function startPane(o: PaneRuntimeOptions): Promise<void> {
   // script must never move the reviewer's page); stepped with mkStep while paused.
   const gate = createStepGate({
     steps: N,
-    loop: !once,
+    loop: o.loop !== false,
     onHeld: (k) => overlay.caption(k === 0 ? `0/${N} start` : `${k}/${N} ${script[k - 1].say}`),
     onChange: (state) => post({ mkGate: o.spec, state }),
   });
@@ -206,7 +203,6 @@ export async function startPane(o: PaneRuntimeOptions): Promise<void> {
     if (typeof d?.mkPause === "boolean") gate.setPaused(d.mkPause);
     else if (typeof d?.mkHidden === "boolean") gate.setHidden(d.mkHidden);
     else if (d?.mkStep === 1 || d?.mkStep === -1) gate.step(d.mkStep);
-    else if (Number.isInteger(d?.mkSeek?.to)) gate.seek(d.mkSeek.to, !!d.mkSeek.play);
   });
   post({ mkReady: o.spec }); // the shell answers with the current mkHidden / mkPause state
 
@@ -224,7 +220,7 @@ export async function startPane(o: PaneRuntimeOptions): Promise<void> {
     else clock?.reset();
     const t0 = performance.now();
     const r = await playLoop(document, script, {
-      spec: o.spec, n: i + 1, gate, overlay, fast, hold: once && !checking,
+      spec: o.spec, n: i + 1, gate, overlay, fast, hold: o.loop === false && !checking,
       stopOnFail: !checking, reset, health, post,
     });
     (health.loopMs ??= []).push(Math.round(performance.now() - t0));

@@ -1,0 +1,978 @@
+diff --git a/packages/mockup-loop/.pi/skills/frontend-mockup-loop/SKILL.md b/packages/mockup-loop/.pi/skills/frontend-mockup-loop/SKILL.md
+index 68c54f2cb..dd5aa0f90 100644
+--- a/packages/mockup-loop/.pi/skills/frontend-mockup-loop/SKILL.md
++++ b/packages/mockup-loop/.pi/skills/frontend-mockup-loop/SKILL.md
+@@ -157,8 +157,10 @@ whole app page built from the REAL app shell, opened at the landing view, with a
+ `act: "spot"` on the reviewed part (dims the rest, labels it `You are here: <say>`).
+ For a part that does not exist yet, the path clicks its proposed entry point (the
+ new button) and spots the new part. A mock with a `phone: true` frame also declares
+-`locate.phone` (the phone walk in a real 375px pane). The site shows Locate first
+-(`#<id>/locate`, `#<id>/locate-phone`); a mock without it shows `NO LOCATE`. An
++`locate.phone` (the phone walk in a real 375px pane). The site shows ONE Locate
++frame first, with a Desktop / Phone switch when there is a phone walk (one
++animation, never two frames; `#<id>/locate`, `#<id>/locate-phone` opens it on
++Phone); a mock without it shows `NO LOCATE`. An
+ existing mock you only show (not edit) needs no Locate. Static boards (the exception
+ above) and the package's example mocks are exempt.
+ 
+@@ -175,8 +177,16 @@ above) and the package's example mocks are exempt.
+ interaction, give the frame a `script` (click / type / clear / hover / press /
+ wait on the real DOM, `unless` / `expect` per step) over a fixture factory
+ (`fixtures`, fresh per pane and loop). Check it with `mock-check <ref> --loops 10`
+-before showing it. A paused scripted frame steps with ◀ / ▶ (back replays on
+-fresh fixtures), so the reviewer can walk the interaction one step at a time.
++before showing it.
++
++**Animations never start by themselves (performance).** Every scripted pane,
++Locate included, loads nothing until the reviewer clicks its ▶ Play overlay. Play
++runs the script ONCE and rests on the last step (Replay starts over). Under the
++pane a video-style bar shows one segment per step: clicking a segment plays just
++that step (the steps before it replay silently on fresh fixtures) and holds there.
++Leaving stops it at once: scrolling it off screen, opening another page or hiding
++the tab unmounts the pane and brings the overlay back. Never add autoplay, a loop,
++or one pane per step to a mock.
+ 
+ **Show it with the package tools.** Serve with `serve_mock_site{}` first (the check
+ runs against the running site; pass `--url` for a non-default port). Before showing
+diff --git a/packages/mockup-loop/package.json b/packages/mockup-loop/package.json
+index d5ac56547..c016eb3b5 100644
+--- a/packages/mockup-loop/package.json
++++ b/packages/mockup-loop/package.json
+@@ -7,7 +7,8 @@
+     "mock-decide": "src/mock-site/cli.mjs",
+     "mock-capture": "src/mock-site/capture.mjs",
+     "mock-check": "src/mock-site/check.mjs",
+-    "mock-video": "src/mock-site/video.mjs"
++    "mock-video": "src/mock-site/video.mjs",
++    "mock-thumbs": "src/mock-site/thumbs-cli.mjs"
+   },
+   "repository": {
+     "type": "git",
+diff --git a/packages/mockup-loop/site/AGENTS.md b/packages/mockup-loop/site/AGENTS.md
+index c3d616fe4..359aae15f 100644
+--- a/packages/mockup-loop/site/AGENTS.md
++++ b/packages/mockup-loop/site/AGENTS.md
+@@ -5,16 +5,16 @@ Files in this directory. One row per file.
+ | File | Purpose |
+ |------|---------|
+ | `ring-line.ts` | Framework-free ring line clamp: clamp (`clampRingLine`) sets per-side inset -4px..0 so the line stays inside every clip ancestor's scroll-content box (`clipAncestors`: overflow, `contain` paint, `clip-path`) and the document box (measured with all lines hidden via `mk-ring-measure`: never adds scrollable overflow); clip boxes measured in viewport px (transformed ancestors scaled by rect / offset size), inset converted back to the ring's px; `watchRingLine` clamps now + on `ResizeObserver` (ring, clip ancestors, root) / `MutationObserver` (`.mk-canvas` childList + `class` / `style` attributes, line's own writes ignored), observers off under `mk-no-rings` (one shared class watcher per document); observers also run while the ring has focus (`focus` / `blur` → `sync`; focus shows the line with Highlights off). Never per scroll or frame. See change: add-mock-locate-frame. |
+-| `Site.tsx` | Generic mock-site shell (browser, English only). `Site()` → `PaneOnly` for `?pane=<id>/<frame>/<side>` (phone iframe: 375px content, posts height, answers `mkFind`→`mkFound` ring lookups, error panel on bad spec) else `Shell`: sidebar search/categories/status pills/Show accepted-rejected/problems list, sticky bar Accept page/Reject page/Reopen (hidden when `canDecide` false) + theme buttons, page stays shown after a decision, deep-link scroll to deepest `r-<ref>` + `.mk-hit` flash, live refresh on HMR `mock:decisions`. Reads `virtual:mock-site/config` + `/mocks`. See change: add-live-component-mock-site. Page overview (`mk-ov-card` per frame → `#<id>/<n>`), `why` line + `WHY > 120`, `steps`: `Strip` (cards `<n><letter>`, ids `<id>/<n>/proposed/step-<k>`) or `Player` (`play`, 2.5 s, Pause/dots; reduced motion → Strip), steps+panes → problems entry, "No mocks yet" empty state, `PhonePane` starts at `sessionStorage` `mk-h:<spec>` or 240px with loading line; `phone` steps: one iframe per step (`?pane=<id>/<n>/proposed/step-<k>`, `paneNode`); hidden player scenes `inert`; overview on every page. See change: fix-mock-site-ux. Decisions read-only (no Accept/Reject/Reopen, no `canDecide`); `PaneFrame` = isolated same-origin iframe (all frame + step panes lazy via IntersectionObserver, rootMargin 100px — only the top Locate pane mounts eagerly; a page loads ~2 iframes, not every one up front) with health line + Pause for scripted panes, pausing them while off-screen (IntersectionObserver → `mkHidden`, answers `mkReady`); `script` frames (`drives` by `side`; reduced motion → `ScriptStrip` one pane per step `…/<side>/step-<k>`); `paneNode` step refs on both sides for scripts; `PaneOnly` boots `pane-runtime.ts` when fixtures/script/clockAt; Missing fixtures panel per page; `frameworkProblem` page error + problems; `paneContent` surroundings. See change: add-mock-site-exact-env. Top-bar `Highlights` checkbox → `localStorage` `mk-rings` → `mk-no-rings` on `<html>` (shell + panes via `storage`). Scripted `PaneFrame` = fixed stage: ignores `mkPane` until `mkStage` (cover at stored height else 240), then `h=max(h,stage)`, grows on larger `mkPane` only, never shrinks; iframe `data-mk-stage` measuring/done; `findInFrame` waits for the stage (`STAGE_WAIT_MS` 20 s) before its 3 s budget; `PaneOnly` answers `mkFind` only when body lacks `data-mk-measuring`. Health bar = one non-wrapping line: Pause, ◀/▶ (`aria-label` Step back/forward, always-reserved slot, shown when reviewer paused + gate not `stopped`, `aria-disabled` while `busy`, post `mkStep: ±1`), counts, truncated error (`title` = full). `mkGate` → gate view; `mkReady` resets to playing. See change: mock-player-step-controls. Locate view: `LocateView` (before the overview, also on a Locate-only search hit) renders `<id>/locate[-phone]/proposed` scripted panes at the page size (default 1100x640, phone 375x760; both) scaled by `useFit` `k = min(1, column / (w+2))` (`.mk-scale` wrapper, iframe `max-width: none` + `transform: scale(k)`); reduced motion = one paused pane per step. `locateFrame` turns the walk into a pseudo-frame for `PaneOnly` (body `mk-pane-locate`); overview Locate cards first; `findInFrame` multiplies pane offsets by the iframe's scale. `LOCATE_PROBLEMS` (`locateProblems`) → problem list + `.mk-loc-bad` markers on sidebar entry and title; section attrs `data-mk-locate-checked`, `data-mk-locate-problems`, `data-mk-panes` (runnable specs for `mock-check <id>`). Frame numbers / sidebar count unchanged. A `?pane=` document applies the stored Highlights state at module load (before first render: no line drawn or clamped when off). See change: add-mock-locate-frame. |
++| `Site.tsx` | Generic mock-site shell (browser, English only). `Site()` → `PaneOnly` for `?pane=<id>/<frame>/<side>` (phone iframe: 375px content, posts height, answers `mkFind`→`mkFound` ring lookups, error panel on bad spec) else `Shell`: sidebar search/categories/status pills/Show accepted-rejected/problems list, sticky bar Accept page/Reject page/Reopen (hidden when `canDecide` false) + theme buttons, page stays shown after a decision, deep-link scroll to deepest `r-<ref>` + `.mk-hit` flash, live refresh on HMR `mock:decisions`. Reads `virtual:mock-site/config` + `/mocks`. See change: add-live-component-mock-site. Page overview (`mk-ov-card` per frame → `#<id>/<n>`), `why` line + `WHY > 120`, `steps`: `Strip` (cards `<n><letter>`, ids `<id>/<n>/proposed/step-<k>`) or `Player` (`play`, 2.5 s, Pause/dots; reduced motion → Strip), steps+panes → problems entry, "No mocks yet" empty state, `PhonePane` starts at `sessionStorage` `mk-h:<spec>` or 240px with loading line; `phone` steps: one iframe per step (`?pane=<id>/<n>/proposed/step-<k>`, `paneNode`); hidden player scenes `inert`; overview on every page. See change: fix-mock-site-ux. Decisions read-only (no Accept/Reject/Reopen, no `canDecide`); `PaneFrame` = isolated same-origin iframe (all frame + step panes lazy via IntersectionObserver, rootMargin 100px — only the top Locate pane mounts eagerly; a page loads ~2 iframes, not every one up front) with health line + Pause for scripted panes, pausing them while off-screen (IntersectionObserver → `mkHidden`, answers `mkReady`); `script` frames (`drives` by `side`; reduced motion → `ScriptStrip` one pane per step `…/<side>/step-<k>`); `paneNode` step refs on both sides for scripts; `PaneOnly` boots `pane-runtime.ts` when fixtures/script/clockAt; Missing fixtures panel per page; `frameworkProblem` page error + problems; `paneContent` surroundings. See change: add-mock-site-exact-env. Top-bar `Highlights` checkbox → `localStorage` `mk-rings` → `mk-no-rings` on `<html>` (shell + panes via `storage`). Scripted `PaneFrame` = fixed stage: ignores `mkPane` until `mkStage` (cover at stored height else 240), then `h=max(h,stage)`, grows on larger `mkPane` only, never shrinks; iframe `data-mk-stage` measuring/done; `findInFrame` waits for the stage (`STAGE_WAIT_MS` 20 s) before its 3 s budget; `PaneOnly` answers `mkFind` only when body lacks `data-mk-measuring`. Health bar = one non-wrapping line: Pause, ◀/▶ (`aria-label` Step back/forward, always-reserved slot, shown when reviewer paused + gate not `stopped`, `aria-disabled` while `busy`, post `mkStep: ±1`), counts, truncated error (`title` = full). `mkGate` → gate view; `mkReady` resets to playing. See change: mock-player-step-controls. Locate view: `LocateView` (before the overview, also on a Locate-only search hit) renders `<id>/locate[-phone]/proposed` scripted panes at the page size (default 1100x640, phone 375x760; both) scaled by `useFit` `k = min(1, column / (w+2))` (`.mk-scale` wrapper, iframe `max-width: none` + `transform: scale(k)`); reduced motion = one paused pane per step. `locateFrame` turns the walk into a pseudo-frame for `PaneOnly` (body `mk-pane-locate`); overview Locate cards first; `findInFrame` multiplies pane offsets by the iframe's scale. `LOCATE_PROBLEMS` (`locateProblems`) → problem list + `.mk-loc-bad` markers on sidebar entry and title; section attrs `data-mk-locate-checked`, `data-mk-locate-problems`, `data-mk-panes` (runnable specs for `mock-check <id>`). Frame numbers / sidebar count unchanged. A `?pane=` document applies the stored Highlights state at module load (before first render: no line drawn or clamped when off). See change: add-mock-locate-frame. Play gate: scripted panes (script frames + Locate) mount no iframe until `.mk-play-ov` ▶ is clicked; iframe `&mkOnce=1` plays once (Replay = `mkSeek {to:1,play}`); video bar `.mk-seek` = one `.mk-seg` per step (click = `mkSeek {to:j}`, before play: mount then seek on `mkReady`), `.mk-seek-cap` k/N from `mkAt`. `useStopOnLeave(ref, active, stop)`: off screen after trusted wheel/touchmove/keydown (page or pane `mkInput`) or tab hidden → unmount + overlay; layout shift without input → `scrollIntoView` back. ONE `LocateView` per mock with Desktop/Phone switch (`#<id>/locate-phone` opens Phone; hidden span keeps that ref id); `ScriptStrip` + reduced-motion per-step Locate panes removed. `Player` (steps) stopped until ▶, plays once, phone mounts only the shown step. Panes forward trusted scroll input as `mkInput`. See change: redesign-settings-ux-and-onboarding. |
+ | `clock.ts` | Framework-free pane clock: `clockStart(clockAt, pageLoad)` (ISO-8601 else page load; bad ISO throws), `createClock(start, realNow)` → `{now, reset}` (fixed start per loop, real time after), `installClock(win, clock)` (replaces `Date` / `Date.now`). See change: add-mock-site-exact-env. |
+ | `fixtures.ts` | Framework-free network fixtures: types `Fixtures` (`http` "METHOD /path/:p" handlers, `ws` by path, `har`, `passthrough`), `FixtureRequest`, `FixtureSocket`; pure `matchPath`, `resolveRequest` (http > HAR > passthrough > missing; Vite dev paths pass), `toResponse`; `installFixtures(factory, onMissing)` lazy-loads `@mswjs/interceptors` fetch/XHR/WebSocket in THIS window, 501 + report for unanswered, `reset()` = fresh factory call. See change: add-mock-site-exact-env. |
+ | `frame-env.ts` | Opaque-frame + base helpers (D11): `BASE`, `isOpaque()` (`location.origin==='null'`), `postTarget()` (`*` only while opaque), `originOk(e)`, `fromChildFrame(src)`, never-throwing `readStore`/`writeStore`, `stripBase(path)` (only paths under the base). Shell/pane messaging uses ONE known window + `e.source` checks; payloads carry no decisions/fixtures/URLs. |
+ | `kit.tsx` | Mock authoring kit, imported as `mock-site/kit`. Types `Mock` (no id: dir name is id), `Frame`, `Status`, `Decision`. `Issue` (red) / `Fix` (green) rings: badge = child of ring (no scroll lag, under sticky bar), tip portal closed on scroll, `TIP > 40` / `BAD N` lint. `RefBase` context, `RefLink` (copies URL, `target=_top`), `tipsOf`. See change: add-live-component-mock-site. `Frame` = base & (`proposed` or `steps`) union, `why`/`steps`/`play`, `Step`, `Tap` (click-target marker, pulses inside `InPlayer`), `MAX_WHY` 120. See change: fix-mock-site-ux. `Frame` gains `script`, `side`, `clockAt`, `loop`, `fixtures`, `surroundings`; `Mock` gains `framework`, `fixtures`; `Slot`, `paneContent` (surroundings in both panes or neither); ring `n` via `isRingN`; re-exports `ScriptStep`, `Fixtures` types. See change: add-mock-site-exact-env. Tip suppressed under `mk-no-rings`. `Mock.locate` (`Locate`: `page`, `script`, `width`, `height`, `fixtures`, `clockAt`, `phone`: `LocateWalk` + `height`); re-exports `locateProblems`. `Ring` renders `.mk-ring-line` child clamped by `watchRingLine` in a layout effect (no outline). See change: add-mock-locate-frame. |
+ | `main.tsx` | Browser entry served by the plugin's HTML middleware: awaits project `setup()` from `virtual:mock-site/app`, renders `<Providers><Site/></Providers>`. See change: add-live-component-mock-site. Imports `./pane-scroll-guard.ts` FIRST (before app module, shell, `setup()`). See change: mock-player-step-controls. |
+ | `pane-scroll-guard.ts` | Side-effect module (imported first by `main.tsx`): `installPaneScrollGuard(win)` runs when `?pane=` AND embedded (`parent !== window`); patches existing HTML/SVG `focus` (always `preventScroll: true`; in-pane reveal unless caller passed `preventScroll: true`), `scrollIntoView` (`true`→start, `false`→end, object→`block`, default start; instant) and `scrollIntoViewIfNeeded` (nearest) only when present. Private `reveal` scrolls in-pane ancestors with non-`visible` overflow and scroll range, then the pane window; never an ancestor document. Top-level panes keep native scrolling. See change: mock-player-step-controls. |
+-| `pane-runtime.ts` | Isolated-pane runtime (inside `?pane=`): `startPane` installs fixtures + clock before first render (`ready`), then for a driven side loops the script (`remount` with fresh fixtures + clock reset, hold 1.8 s, Pause via `mkPause` message, off-screen pause via `mkHidden` (state requested with `mkReady`), `loop:false`, reduced-motion `step` = run silently to k and stop), publishes `window.__mkHealth`, posts `mkHealth` / `mkMissing` to the shell. Params `mkLoops=N`, `mkFast=1`. See change: add-mock-site-exact-env. Embedded live driven pane (not `mkLoops`, not step-k): `measureStage` = silent fast loop (overlay first, ResizeObserver + settle after mount/each step: stable 200 ms, cap 1 s; 15 s budget via `AbortSignal`; failing step ends it) → `mkStage: spec, h` → reset → loop 1. `playLoop(doc, script, LoopContext)` (exported): steps through `gate.wait(k)`, end `wait(N, hold)`; `Rewind` → reset + silent replay `upTo` → continue `from`; other throw / replay failure = one failed loop (health once, `mkHealth` once, `gate.stop()` when `stopOnFail`). Gate from `createStepGate` (`onHeld` caption `k/N say` or `0/N start`; `onChange` → `mkGate`); listener `mkPause`/`mkHidden`/`mkStep` (parent + `originOk` only). `loop:false` live rests `held(N)`. See change: mock-player-step-controls. `Health.loopMs` (per-loop duration, `mock-check` mean). See change: add-mock-locate-frame. |
++| `pane-runtime.ts` | Isolated-pane runtime (inside `?pane=`): `startPane` installs fixtures + clock before first render (`ready`), then for a driven side loops the script (`remount` with fresh fixtures + clock reset, hold 1.8 s, Pause via `mkPause` message, off-screen pause via `mkHidden` (state requested with `mkReady`), `loop:false`, reduced-motion `step` = run silently to k and stop), publishes `window.__mkHealth`, posts `mkHealth` / `mkMissing` to the shell. Params `mkLoops=N`, `mkFast=1`. See change: add-mock-site-exact-env. Embedded live driven pane (not `mkLoops`, not step-k): `measureStage` = silent fast loop (overlay first, ResizeObserver + settle after mount/each step: stable 200 ms, cap 1 s; 15 s budget via `AbortSignal`; failing step ends it) → `mkStage: spec, h` → reset → loop 1. `playLoop(doc, script, LoopContext)` (exported): steps through `gate.wait(k)`, end `wait(N, hold)`; `Rewind` → reset + silent replay `upTo` → continue `from`; other throw / replay failure = one failed loop (health once, `mkHealth` once, `gate.stop()` when `stopOnFail`). Gate from `createStepGate` (`onHeld` caption `k/N say` or `0/N start`; `onChange` → `mkGate`); listener `mkPause`/`mkHidden`/`mkStep` (parent + `originOk` only). `loop:false` live rests `held(N)`. See change: mock-player-step-controls. `Health.loopMs` (per-loop duration, `mock-check` mean). See change: add-mock-locate-frame. `mkOnce=1` (or `loop:false`): one loop, gate `loop:false`, rests `held(N)`. `mkSeek {to, play}` → `gate.seek`. `playLoop` posts `mkAt {k}` before each step and at the end (seek-bar position). See change: redesign-settings-ux-and-onboarding. |
+ | `script.ts` | Framework-free script runner: `ScriptStep` (`say`, `target` test id first then CSS, `act` click/type/clear/hover/press/wait, `text`, `key`, `unless`, `expect`, `timeout`), `DEFAULT_STEP_TIMEOUT` 4000, `findTarget`, `createOverlay` (pointer + `n/N` caption, `--mk-*` tokens, pointer-events none, re-aims while the target moves; never scrolls, focus uses `preventScroll` so a pane cannot move the reviewer's page), `runSteps` (user-event with no internal delay = atomic actions, explicit pacing, char-by-char typing with re-focus, 700 ms minimum visible step; failure names step/caption/selector). See change: add-mock-site-exact-env. `runSteps` options `from` (default 0), `paused(k)` with completed-step count before each step (skipped steps count), `signal` (AbortSignal: ends at next wait, `{ok:false,error:'aborted'}`). See change: mock-player-step-controls. `act: "spot"`: `showSpot` (`.mk-spot` z 2147483640, dim + accent ring + `You are here: <say>` label kept inside the pane, pointer-events none, follows the target per frame for its life; label above, else below, else inside the top edge (`mk-spot-below` / `mk-spot-inside`)); clear (`clearSpot`, also from `overlay.clear()` = remount / step back). See change: add-mock-locate-frame. |
+ | `site.css` | Plain-CSS chrome (no Tailwind), `mk-` prefix, colours only via `--mk-*` tokens. `html body` specificity (bar = page colour), bar z-index 2147483000, `.mk-canvas` `contain: layout paint; isolation: isolate`, phone iframe content-box 375px + zero pane padding + inset badge. See change: add-live-component-mock-site. Pane labels = chips; overview, strip, player, tap pulse; `.mk-ring` inline-flex nowrap; pane-only canvas padding-top 22px + badge `top:-22px` (above the ring, never over its text). See change: fix-mock-site-ux. Decision-button rules removed; `.mk-iso` / `.mk-iso-ph` isolated panes, `.mk-pane-load`, `.mk-health`, `.mk-missing`, script overlay `.mk-cursor` / `.mk-caption` (fixed inside the pane, pointer-events none, reduced motion = no transition). See change: add-mock-site-exact-env. `.mk-no-rings` hides ring outline/badge (layout + ids kept). `.mk-health` one non-wrapping line (`nowrap`, overflow hidden), `.mk-health-err` ellipsis, `.mk-step-ctl` / `.mk-step-btn`, `.mk-btn[aria-disabled=true]` dimmed. See change: mock-player-step-controls. Ring line `.mk-ring-line` (inset -4px, 2px border by kind, radius 14px, z 2147482990, pointer-events none) replaces the outline; badge z 2147482991; `.mk-ring-measure` hides lines while clamping; `.mk-ring:focus-visible` = 3px `--mk-accent` line, also under `.mk-no-rings`; `.mk-no-rings .mk-ring-line` hidden. `.mk-spot` / `.mk-spot-label`; Locate `.mk-scale`, `.mk-locate-steps`, `.mk-locate-page`, `mk-pane-locate` zero canvas padding; `.mk-loc-bad` marker. See change: add-mock-locate-frame. `.mk-ring.mk-block` grid column `minmax(0, 1fr)`: a block ring is container width, never widened by nowrap/truncate content (phone panes overflowed). |
+-| `step-gate.ts` | Framework-free step gate: `createStepGate({steps, loop, onHeld, onChange})` → `StepGate` (`state`, `view` playing/held/busy/stopped, `wait(k, hold?)`, `step(±1)`, `setPaused`, `setHidden`, `stop`); `Rewind(to)` error. States `playing | held(k) | running(k,q) | rewinding | stopped` over completed steps k; Forward in held releases one step (at N: looping → next loop, `loop:false`/hold → no-op), one queued forward while running; Back → `Rewind(max(0,k-1))` (held) or `Rewind(k)` after the in-flight step; hidden holds like pause (released/queued step waits for visibility); unpause clears queue + pending back. See change: mock-player-step-controls. |
++| `step-gate.ts` | Framework-free step gate: `createStepGate({steps, loop, onHeld, onChange})` → `StepGate` (`state`, `view` playing/held/busy/stopped, `wait(k, hold?)`, `step(±1)`, `setPaused`, `setHidden`, `stop`); `Rewind(to)` error. States `playing | held(k) | running(k,q) | rewinding | stopped` over completed steps k; Forward in held releases one step (at N: looping → next loop, `loop:false`/hold → no-op), one queued forward while running; Back → `Rewind(max(0,k-1))` (held) or `Rewind(k)` after the in-flight step; hidden holds like pause (released/queued step waits for visibility); unpause clears queue + pending back. See change: mock-player-step-controls. `seek(j, play?)`: jump to step j — held → `Rewind(j-1)` now; else next `wait` rejects `Rewind(j-1)`; the landing wait releases step j (paused → holds after it; `play` → runs to the end). Dropped when stopped. See change: redesign-settings-ux-and-onboarding. |
+ | `tsconfig.json` | Browser-side type-check (`tsc -p site`): bundler resolution, react-jsx, allowJs for `../src/mock-site/refs.mjs`. See change: add-live-component-mock-site. |
+ | `virtual.d.ts` | Ambient types for `virtual:mock-site/config`, `/mocks`, `/app`, `*.css`, `import.meta.hot`. See change: add-live-component-mock-site. |
+diff --git a/packages/mockup-loop/site/Site.tsx b/packages/mockup-loop/site/Site.tsx
+index 969b15591..2dd431c45 100644
+--- a/packages/mockup-loop/site/Site.tsx
++++ b/packages/mockup-loop/site/Site.tsx
+@@ -55,6 +55,34 @@ const drives = (f: Frame, side: "current" | "proposed") => scripted(f) && ((f.si
+ const letter = (k: number) => String.fromCharCode(97 + k);
+ const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+ 
++/**
++ * Play gate exit: while `active`, call `stop` when the reviewer leaves (scrolls `ref` off screen
++ * with wheel / touch / keys, or hides the tab). A layout shift without input brings `ref` back.
++ */
++function useStopOnLeave(ref: { current: HTMLElement | null }, active: boolean, stop: () => void): void {
++  const stopRef = useRef(stop);
++  stopRef.current = stop;
++  useEffect(() => {
++    const el = ref.current;
++    if (!active || !el) return;
++    let userMoved = false;
++    const moved = (e: Event) => { if (e.isTrusted) userMoved = true; };
++    const inputs = ["wheel", "touchmove", "keydown"] as const;
++    for (const ev of inputs) addEventListener(ev, moved, { passive: true });
++    const fromPane = (e: MessageEvent) => { if (e.data?.mkInput && originOk(e) && fromChildFrame(e.source)) userMoved = true; };
++    addEventListener("message", fromPane);
++    const io = new IntersectionObserver((es) => {
++      if (es.some((e) => e.isIntersecting)) return;
++      if (userMoved) stopRef.current();
++      else el.scrollIntoView({ block: "nearest" });
++    });
++    io.observe(el);
++    const onVis = () => { if (document.hidden) stopRef.current(); };
++    document.addEventListener("visibilitychange", onVis);
++    return () => { io.disconnect(); document.removeEventListener("visibilitychange", onVis); for (const ev of inputs) removeEventListener(ev, moved); removeEventListener("message", fromPane); };
++  }, [ref, active]);
++}
++
+ /** Steps side by side: each card is a ref target `<id>/<n>/proposed/step-<k>`. */
+ function Strip({ f, base, n }: { f: Frame; base: string; n: number }): ReactElement {
+   return (
+@@ -72,27 +100,40 @@ function Strip({ f, base, n }: { f: Frame; base: string; n: number }): ReactElem
+   );
+ }
+ 
+-/** Steps animated in one pane: 2.5 s per step, Pause/Play, one dot per step. */
++/**
++ * Steps animated in one pane: stopped until ▶ is clicked, then 2.5 s per step, once (Replay
++ * restarts). A dot jumps to its step. Leaving (scrolled away, tab hidden) stops it at once.
++ * Phone players load only the shown step.
++ */
+ function Player({ f, n, base }: { f: Frame; n: number; base: string }): ReactElement {
+   const steps = f.steps!;
+   const phone = !!f.phone;
+   const [k, setK] = useState(0);
+-  const [playing, setPlaying] = useState(true);
++  const [playing, setPlaying] = useState(false);
++  const [touched, setTouched] = useState(false);
++  const box = useRef<HTMLDivElement>(null);
+   useEffect(() => {
+     if (!playing) return;
+-    const t = setInterval(() => setK((x) => (x + 1) % steps.length), 2500);
++    // Plays once: stops on the last step.
++    const t = setInterval(() => setK((x) => { if (x + 1 >= steps.length) { setPlaying(false); return x; } return x + 1; }), 2500);
+     return () => clearInterval(t);
+   }, [playing, steps.length]);
++  useStopOnLeave(box, playing, () => { setPlaying(false); setTouched(false); setK(0); });
+   return (
+-    <div className="mk-player" style={{ width: phone ? undefined : f.width ?? 320 }}>
++    <div className="mk-player" ref={box} style={{ width: phone ? undefined : f.width ?? 320 }}>
+       <div className={`mk-canvas mk-stage${phone ? " mk-stage-phone" : ""}`}>
+         <InPlayer.Provider value={true}>
+-          {steps.map((s, i) => <div key={i} className={`mk-scene${i === k ? " on" : ""}`} aria-hidden={i !== k} inert={i !== k}>{phone ? <PaneFrame spec={`${base}/step-${i + 1}`} phone lazy /> : paneContent(f, s.proposed)}</div>)}
++          {steps.map((s, i) => <div key={i} className={`mk-scene${i === k ? " on" : ""}`} aria-hidden={i !== k} inert={i !== k}>{phone ? (i === k ? <PaneFrame spec={`${base}/step-${i + 1}`} phone lazy /> : null) : paneContent(f, s.proposed)}</div>)}
+         </InPlayer.Provider>
++        {!playing && !touched ? (
++          <button type="button" className="mk-play-ov" aria-label="Play animation" onClick={() => { setTouched(true); setPlaying(true); }}>
++            <span className="mk-play-ic" aria-hidden>▶</span><span>Play</span>
++          </button>
++        ) : null}
+       </div>
+       <div className="mk-dots">
+-        <button type="button" className="mk-btn mk-pp" onClick={() => setPlaying((p) => !p)}>{playing ? "Pause" : "Play"}</button>
+-        {steps.map((s, i) => <button key={i} type="button" className={`mk-dot${i === k ? " on" : ""}`} aria-label={`Step ${n}${letter(i)} ${s.label}`} onClick={() => { setK(i); setPlaying(false); }} />)}
++        <button type="button" className="mk-btn mk-pp" onClick={() => { setTouched(true); if (!playing && k === steps.length - 1) setK(0); setPlaying((p) => !p); }}>{playing ? "Pause" : touched && k === steps.length - 1 ? "Replay" : "Play"}</button>
++        {steps.map((s, i) => <button key={i} type="button" className={`mk-dot${i === k ? " on" : ""}`} aria-label={`Step ${n}${letter(i)} ${s.label}`} onClick={() => { setK(i); setPlaying(false); setTouched(true); }} />)}
+         <span className="mk-dot-l">{n}{letter(k)} {steps[k].label}</span>
+       </div>
+     </div>
+@@ -102,16 +143,16 @@ function Player({ f, n, base }: { f: Frame; n: number; base: string }): ReactEle
+ function Overview({ m }: { m: M }): ReactElement {
+   return (
+     <nav className="mk-ov" aria-label="Frames">
+-      {locateKinds(m).map((k) => (
+-        <a key={k} href={`#${m.id}/${k}`} className="mk-ov-card">
++      {m.locate ? (
++        <a href={`#${m.id}/locate`} className="mk-ov-card">
+           <span className="mk-ov-n">L</span>
+           <span className="mk-ov-b">
+-            <b>{k === "locate" ? "Locate" : "Locate (phone)"}</b>
++            <b>Locate</b>
+             <span className="mk-ov-why">Where the part lives and how to get there</span>
+-            <span className="mk-ov-chips"><span className="mk-chip mk-chip-ok">{(k === "locate" ? m.locate! : m.locate!.phone!).script.length}-step walk</span>{k === "locate-phone" ? <span className="mk-chip">phone</span> : null}</span>
++            <span className="mk-ov-chips"><span className="mk-chip mk-chip-ok">{m.locate.script.length}-step walk</span>{m.locate.phone ? <span className="mk-chip">+ phone</span> : null}</span>
+           </span>
+         </a>
+-      ))}
++      ) : null}
+       {m.frames.map((f, i) => (
+         <a key={i} href={`#${m.id}/${i + 1}`} className="mk-ov-card">
+           <span className="mk-ov-n">{i + 1}</span>
+@@ -155,38 +196,19 @@ function StepsPane({ f, n, base, reducedMotion }: { f: Frame; n: number; base: s
+   );
+ }
+ const pane = (m: M, i: number, f: Frame, side: "current" | "proposed") =>
+-  isolated(m, f) ? <PaneFrame spec={`${m.id}/${i + 1}/${side}`} phone={!!f.phone} width={f.width} lazy scripted={drives(f, side)} />
++  isolated(m, f) ? <PaneFrame spec={`${m.id}/${i + 1}/${side}`} phone={!!f.phone} width={f.width} lazy scripted={drives(f, side)} steps={f.script?.map((s) => s.say)} />
+     : <RefBase.Provider value={`${m.id}/${i + 1}/${side}`}><div className="mk-canvas">{paneContent(f, side === "current" ? f.current : f.proposed)}</div></RefBase.Provider>;
+ 
+-/** Reduced motion: one live pane per step, paused right after it (ids `<id>/<n>/<side>/step-<k>`). */
+-function ScriptStrip({ m, f, n, side }: { m: M; f: Frame; n: number; side: "current" | "proposed" }): ReactElement {
+-  const base = `${m.id}/${n}/${side}`;
+-  return (
+-    <div className="mk-strip">
+-      {f.script!.map((s, k) => (
+-        <div key={k} className="mk-step-wrap">
+-          {k > 0 ? <span className="mk-arrow" aria-hidden>→</span> : null}
+-          <div className="mk-step" id={refId(`${base}/step-${k + 1}`)}>
+-            <RefLink to={`${base}/step-${k + 1}`} className="mk-step-l"><b>{n}{letter(k)}</b> {s.say}</RefLink>
+-            <PaneFrame spec={`${base}/step-${k + 1}`} phone={!!f.phone} width={f.width} lazy />
+-          </div>
+-        </div>
+-      ))}
+-    </div>
+-  );
+-}
+-
+ /** One frame: header, `why`, then Current | Proposed panes, its script, or its steps. */
+ function FrameView({ m, f, i, reducedMotion }: { m: M; f: Frame; i: number; reducedMotion: boolean }): ReactElement {
+   const w = f.phone ? 375 : f.width ?? 640;
+   const ref = `${m.id}/${i + 1}`;
+   const side = (s: "current" | "proposed") => {
+     const label = s === "current" ? "Current" : f.current === undefined ? "New" : "Proposed";
+-    const strip = reducedMotion && drives(f, s);
+     return (
+-      <div className={`mk-pane${strip ? " mk-pane-steps" : ""}`} id={refId(`${ref}/${s}`)} style={strip ? undefined : { width: w }}>
++      <div className="mk-pane" id={refId(`${ref}/${s}`)} style={{ width: w }}>
+         <RefLink to={`${ref}/${s}`} className={`mk-lab ${s === "current" ? "mk-bad" : "mk-ok"}`}>{label}</RefLink>
+-        {strip ? <ScriptStrip m={m} f={f} n={i + 1} side={s} /> : pane(m, i, f, s)}
++        {pane(m, i, f, s)}
+       </div>
+     );
+   };
+@@ -262,6 +284,9 @@ function PaneOnly({ spec }: { spec: string }): ReactElement {
+     apply(); addEventListener("storage", apply); dark.addEventListener("change", apply);
+     document.body.classList.add("mk-pane-only", f?.phone ? "mk-pane-phone" : "mk-pane-wide");
+     if (locate) document.body.classList.add("mk-pane-locate");
++    // Real scroll input over a pane counts as the reviewer leaving (play gate); scripted input is untrusted.
++    const input = (e: Event) => { if (e.isTrusted) parent.postMessage({ mkInput: 1 }, postTarget()); };
++    for (const ev of ["wheel", "touchmove", "keydown"]) addEventListener(ev, input, { passive: true });
+     const post = () => parent.postMessage({ mkPane: spec, h: document.documentElement.scrollHeight }, postTarget());
+     const ro = new ResizeObserver(post); ro.observe(document.body);
+     // The observer alone can miss a late-committing runtime pane (the first height posted is the empty 240 and the body box then
+@@ -302,22 +327,72 @@ function PaneOnly({ spec }: { spec: string }): ReactElement {
+ 
+ type Health = { completed: number; failed: number; error?: string };
+ type GateView = "playing" | "held" | "busy" | "stopped";
++/** A pre-rendered first state of a scripted pane (`mock-thumbs`), current for its mock's version. */
++type Thumb = { w: number; h: number; url: string };
++let thumbsP: Promise<Record<string, Thumb>> | null = null;
++/** Fetch the thumbnail index once per page; stale (other mock version) thumbnails are dropped. */
++function loadThumbs(): Promise<Record<string, Thumb>> {
++  thumbsP ??= fetch(`${BASE}__mock/thumbs`).then((r) => r.json()).then((d: { versions?: Record<string, string>; thumbs?: Record<string, { w: number; h: number; v: string; file: string }> }) => {
++    const out: Record<string, Thumb> = {};
++    for (const [spec, t] of Object.entries(d.thumbs ?? {})) {
++      if (t.v && t.v === d.versions?.[spec.split("/")[0]]) out[spec] = { w: t.w, h: t.h, url: `${BASE}__mock/thumb/${t.file}.png?v=${t.v}` };
++    }
++    return out;
++  }).catch(() => ({}));
++  return thumbsP;
++}
++function useThumb(spec: string, width: number, enabled: boolean): Thumb | null {
++  const [t, setT] = useState<Thumb | null>(null);
++  useEffect(() => {
++    if (!enabled) return;
++    let alive = true;
++    void loadThumbs().then((m) => { const x = m[spec]; if (alive) setT(x && x.w === width ? x : null); });
++    return () => { alive = false; };
++  }, [spec, width, enabled]);
++  return t;
++}
++/** Fullscreen for `ref`: toggle + the zoom that fits a `w` x `h` box to the screen (null when not fullscreen). */
++function useFullscreen(ref: { current: HTMLElement | null }, w: number, h: number): { zoom: number | null; toggle: () => void } {
++  const [zoom, setZoom] = useState<number | null>(null);
++  useEffect(() => {
++    const on = () => setZoom(document.fullscreenElement && document.fullscreenElement === ref.current ? Math.min((innerWidth * 0.96) / w, (innerHeight - 72) / h) : null);
++    on();
++    document.addEventListener("fullscreenchange", on); addEventListener("resize", on);
++    return () => { document.removeEventListener("fullscreenchange", on); removeEventListener("resize", on); };
++  }, [ref, w, h]);
++  const toggle = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void ref.current?.requestFullscreen?.(); };
++  return { zoom, toggle };
++}
++
+ /**
+  * An isolated pane: same-origin iframe sized to its content; lazy panes mount when scrolled near.
+  * A scripted pane is a fixed stage: covered until its pre-measured `mkStage`, then it only grows.
+  * See change: mock-player-step-controls (design D2, D4).
++ * Scripted panes are play-gated: nothing loads until the ▶ overlay is clicked; then the script plays once.
++ * Leaving (scrolled off screen, another page, tab hidden) unmounts the pane at once and re-arms the overlay.
++ * The overlay shows the pane's pre-rendered first state (`mock-thumbs`) at its final stage size, so
++ * Play never resizes anything; ⛶ shows the pane fullscreen, zoomed to fit.
++ * See change: redesign-settings-ux-and-onboarding (mock player gate).
+  */
+-function PaneFrame({ spec, phone = false, width, lazy = false, scripted: isScripted = false, scale }: { spec: string; phone?: boolean; width?: number; lazy?: boolean; scripted?: boolean; scale?: number }): ReactElement {
++function PaneFrame({ spec, phone = false, width, lazy = false, scripted: isScripted = false, scale, steps = [] }: { spec: string; phone?: boolean; width?: number; lazy?: boolean; scripted?: boolean; scale?: number; /** Script step captions (seek bar). */ steps?: string[] }): ReactElement {
+   // Start at the last height seen this session (else 240) with a loading line: no blank flash, no jump.
+   const key = `mk-h:${spec}`;
+   const [h, setH] = useState(() => Number(readStore("session", key)) || 240);
+   const [loaded, setLoaded] = useState(false);
+   const [near, setNear] = useState(!lazy);
+   const [health, setHealth] = useState<Health | null>(null);
+-  const [paused, setPaused] = useState(false);
+   const [staged, setStaged] = useState(false);
+   const stagedRef = useRef(false);
+   const [gate, setGate] = useState<GateView>("playing");
++  const [on, setOn] = useState(false);
++  const [at, setAt] = useState(0);
++  /** Seek bar click before the pane exists: sent once it reports ready. */
++  const pendingSeek = useRef<number | null>(null);
++  const live = !isScripted || on;
++  const W = phone ? 375 : width ?? 640;
++  const thumb = useThumb(spec, W, isScripted);
++  // A current thumbnail knows the final stage height: start there, so Play never resizes.
++  useEffect(() => { if (thumb && !stagedRef.current) setH(thumb.h); }, [thumb]);
+   const wrap = useRef<HTMLDivElement>(null);
+   const frame = useRef<HTMLIFrameElement>(null);
+   useEffect(() => {
+@@ -339,9 +414,10 @@ function PaneFrame({ spec, phone = false, width, lazy = false, scripted: isScrip
+     };
+     // (Re)loaded pane: its gate starts playing; the shell's view follows.
+     const onReady = (w: Window) => {
+-      paneState.current.paused = false; setPaused(false); setGate("playing");
+-      w.postMessage({ mkHidden: !visible.current }, postTarget());
++      setGate("playing"); setAt(0);
++      w.postMessage({ mkHidden: false }, postTarget()); // a pane only exists while on screen
+       w.postMessage({ mkPause: false }, postTarget());
++      if (pendingSeek.current !== null) { w.postMessage({ mkSeek: { to: pendingSeek.current } }, postTarget()); pendingSeek.current = null; }
+     };
+     // Pane -> shell messages, each keyed by this pane's spec.
+     const handlers: Record<string, (d: Record<string, unknown>, w: Window) => void> = {
+@@ -349,6 +425,7 @@ function PaneFrame({ spec, phone = false, width, lazy = false, scripted: isScrip
+       mkStage: (d) => { if (isScripted) onStage(d.h as number); },
+       mkHealth: (d) => setHealth({ completed: d.completed as number, failed: d.failed as number, error: d.error as string | undefined }),
+       mkGate: (d) => setGate(d.state as GateView),
++      mkAt: (d) => setAt(d.k as number),
+       mkReady: (_d, w) => onReady(w),
+     };
+     const on = (e: MessageEvent) => {
+@@ -358,41 +435,55 @@ function PaneFrame({ spec, phone = false, width, lazy = false, scripted: isScrip
+     };
+     addEventListener("message", on); return () => removeEventListener("message", on);
+   }, [spec, key, isScripted]);
+-  // Scripted panes run only while on screen: off-screen ones pause (no CPU, no focus/scroll side effects).
+-  const visible = useRef(true);
+-  const paneState = useRef({ paused: false });
+-  useEffect(() => {
+-    if (!isScripted || !near || !wrap.current) return;
+-    const io = new IntersectionObserver((es) => {
+-      visible.current = es.some((e) => e.isIntersecting);
+-      frame.current?.contentWindow?.postMessage({ mkHidden: !visible.current }, postTarget());
+-    });
+-    io.observe(wrap.current);
+-    return () => io.disconnect();
+-  }, [isScripted, near]);
+-  const togglePause = () => { const p = !paused; setPaused(p); paneState.current.paused = p; frame.current?.contentWindow?.postMessage({ mkPause: p }, postTarget()); };
+-  const busy = gate === "busy";
+-  const stepBy = (d: 1 | -1) => { if (!busy) frame.current?.contentWindow?.postMessage({ mkStep: d }, postTarget()); };
+-  const stepping = paused && gate !== "stopped";
++  // Scripted panes exist only while on screen and started: leaving unmounts them (no CPU, no requests).
++  useStopOnLeave(wrap, isScripted && on, () => { setOn(false); setLoaded(false); setAt(0); stagedRef.current = false; setStaged(false); });
++  // Video-style controls: Play plays the script once; a step segment plays just that step.
++  const N = steps.length;
++  const send = (msg: object) => frame.current?.contentWindow?.postMessage(msg, postTarget());
++  const playPause = () => {
++    if (!on) return setOn(true);
++    if (gate === "playing") send({ mkPause: true });
++    else if (at >= N) send({ mkSeek: { to: 1, play: true } });
++    else send({ mkPause: false });
++  };
++  const seek = (j: number) => {
++    if (!on) { pendingSeek.current = j; setOn(true); return; }
++    send({ mkSeek: { to: j } });
++  };
++  const k = scale ?? 1;
++  const bw = (W + 2) * k;
++  const bh = (h + 2) * k;
++  const src = `?pane=${encodeURIComponent(spec)}${isScripted ? "&mkOnce=1" : ""}`;
++  const fs = useFullscreen(wrap, bw, bh);
+   return (
+-    <div className="mk-phone-wrap" ref={wrap}>
+-      {scale !== undefined ? (
+-        // Locate: the page lays out at its own width; the shell scales the whole pane to the column (k <= 1).
+-        <div className="mk-scale" style={{ width: ((phone ? 375 : width ?? 640) + 2) * scale, height: (h + 2) * scale }}>
+-          {near ? <iframe ref={frame} className={`mk-iso${phone ? " mk-phone" : ""}`} data-pane={spec} data-mk-stage={isScripted ? (staged ? "done" : "measuring") : undefined} title={spec} src={`?pane=${encodeURIComponent(spec)}`} style={{ width: phone ? 375 : width ?? 640, height: h, maxWidth: "none", transform: `scale(${scale})`, transformOrigin: "0 0" }} /> : null}
+-        </div>
+-      ) : near ? <iframe ref={frame} className={`mk-iso${phone ? " mk-phone" : ""}`} data-pane={spec} data-mk-stage={isScripted ? (staged ? "done" : "measuring") : undefined} title={spec} src={`?pane=${encodeURIComponent(spec)}`} style={{ width: phone ? 375 : width ?? 640, height: h }} />
+-        : <div className="mk-iso-ph" style={{ width: phone ? 377 : (width ?? 640) + 2, height: h + 2 }} />}
+-      {loaded ? null : <div className="mk-phone-load">{phone ? "Loading phone view…" : "Loading pane…"}</div>}
++    <div className={`mk-phone-wrap${fs.zoom ? " mk-fs" : ""}`} ref={wrap}>
++      <div className="mk-fs-box" style={fs.zoom ? { zoom: fs.zoom } : undefined}>
++        {scale !== undefined ? (
++          // Locate: the page lays out at its own width; the shell scales the whole pane to the column (k <= 1).
++          <div className="mk-scale" style={{ width: bw, height: bh }}>
++            {near && live ? <iframe ref={frame} className={`mk-iso${phone ? " mk-phone" : ""}`} data-pane={spec} data-mk-stage={isScripted ? (staged ? "done" : "measuring") : undefined} title={spec} src={src} style={{ width: W, height: h, maxWidth: "none", transform: `scale(${scale})`, transformOrigin: "0 0" }} /> : null}
++          </div>
++        ) : near && live ? <iframe ref={frame} className={`mk-iso${phone ? " mk-phone" : ""}`} data-pane={spec} data-mk-stage={isScripted ? (staged ? "done" : "measuring") : undefined} title={spec} src={src} style={{ width: W, height: h }} />
++          : null}
++        {!live || (scale === undefined && !near) ? <div className="mk-iso-ph" style={{ width: bw, height: bh, ...(scale !== undefined ? { position: "absolute", inset: 0 } : {}), ...(thumb ? { backgroundImage: `url(${thumb.url})` } : {}) }} /> : null}
++        {!live ? (
++          <button type="button" className={`mk-play-ov${thumb ? " mk-play-thumb" : ""}`} data-mk-play={spec} aria-label="Play animation" onClick={() => setOn(true)}>
++            <span className="mk-play-ic" aria-hidden>▶</span><span>Play</span>
++          </button>
++        ) : loaded ? null : thumb ? <div className="mk-phone-load mk-thumb-cover" style={{ backgroundImage: `url(${thumb.url})` }} /> : <div className="mk-phone-load">{phone ? "Loading phone view…" : "Loading pane…"}</div>}
++      </div>
+       {isScripted ? (
+         <div className="mk-health" data-pane-health={spec}>
+-          <button type="button" className="mk-btn mk-pp" onClick={togglePause}>{paused ? "Play" : "Pause"}</button>
+-          <span className="mk-step-ctl" style={stepping ? undefined : { visibility: "hidden" }}>
+-            <button type="button" className="mk-btn mk-step-btn" aria-label="Step back" aria-disabled={busy ? "true" : undefined} onClick={() => stepBy(-1)}>◀</button>
+-            <button type="button" className="mk-btn mk-step-btn" aria-label="Step forward" aria-disabled={busy ? "true" : undefined} onClick={() => stepBy(1)}>▶</button>
+-          </span>
+-          <span>loops: {health?.completed ?? 0} completed, {health?.failed ?? 0} failed</span>
+-          {health?.error ? <span className="mk-health-err" title={health.error}>{health.error}</span> : null}
++          <button type="button" className="mk-btn mk-pp" onClick={playPause}>{on && gate === "playing" ? "Pause" : on && at >= N ? "Replay" : "Play"}</button>
++          <div className="mk-seek" role="group" aria-label="Steps">
++            {steps.map((say, i) => (
++              <button key={i} type="button" className={`mk-seg${i < at ? " done" : ""}${on && i === at ? " next" : ""}`}
++                title={`${i + 1}. ${say}`} aria-label={`Play step ${i + 1}: ${say}`} onClick={() => seek(i + 1)} />
++            ))}
++          </div>
++          <span className="mk-seek-cap">{at}/{N}{at > 0 ? ` ${steps[at - 1]}` : ""}</span>
++          {health?.failed ? <span className="mk-health-err" title={health.error}>{health.error ?? `${health.failed} failed`}</span> : null}
++          <button type="button" className="mk-btn mk-fs-btn" aria-label={fs.zoom ? "Exit fullscreen" : "Fullscreen"} title={fs.zoom ? "Exit fullscreen" : "Fullscreen"} onClick={fs.toggle}>⛶</button>
+         </div>
+       ) : null}
+     </div>
+@@ -441,44 +532,49 @@ function useFit(ref: { current: HTMLElement | null }, w: number): number {
+   return k;
+ }
+ /**
+- * The Locate frame (`#<id>/locate`, `#<id>/locate-phone`): one scripted pane at the page size,
+- * scaled to the column; reduced motion: one paused pane per step, the last with the spotlight.
++ * The Locate frame: ONE animation per mock. Desktop and phone walks share one frame behind a
++ * Desktop/Phone switch (one pane at a time); `#<id>/locate-phone` opens it on Phone.
++ * The pane is play-gated like every scripted pane.
+  */
+-function LocateView({ m, k, reducedMotion }: { m: M; k: LocateKind; reducedMotion: boolean }): ReactElement {
+-  const ref = `${m.id}/${k}`;
+-  const side = `${ref}/proposed`;
++function LocateView({ m }: { m: M }): ReactElement {
++  const kinds = locateKinds(m);
++  const fromHash = (): LocateKind => (kinds.includes("locate-phone") && location.hash.includes(`${m.id}/locate-phone`) ? "locate-phone" : "locate");
++  const [k, setK] = useState<LocateKind>(fromHash);
++  useEffect(() => { const on = () => setK(fromHash()); addEventListener("hashchange", on); return () => removeEventListener("hashchange", on); });
++  const side = `${m.id}/${k}/proposed`;
+   const { w } = locateSize(m, k);
+   const phone = k === "locate-phone";
+   const fitRef = useRef<HTMLDivElement>(null);
+   const scale = useFit(fitRef, phone ? 375 : w);
+-  const walk = phone ? m.locate!.phone! : m.locate!;
+-  const label = phone ? "Locate (phone)" : "Locate";
+   return (
+-    <article id={refId(ref)} className="mk-frame mk-locate">
++    <article id={refId(`${m.id}/locate`)} className="mk-frame mk-locate">
++      {kinds.includes("locate-phone") ? <span id={refId(`${m.id}/locate-phone`)} aria-hidden /> : null}
+       <div className="mk-fh">
+-        <RefLink to={ref} className="mk-fn">L</RefLink>
+-        <span className="mk-ft">{label}</span>
+-        <RefLink to={ref} className="mk-ref">#{ref}</RefLink>
++        <RefLink to={`${m.id}/locate`} className="mk-fn">L</RefLink>
++        <span className="mk-ft">Locate</span>
++        {kinds.length > 1 ? (
++          <span className="mk-theme" role="group" aria-label="Locate view">
++            {kinds.map((x) => <button key={x} type="button" aria-pressed={k === x} onClick={() => setK(x)}>{x === "locate" ? "Desktop" : "Phone"}</button>)}
++          </span>
++        ) : null}
++        <RefLink to={`${m.id}/${k}`} className="mk-ref">#{m.id}/{k}</RefLink>
+       </div>
+       <div className="mk-pair mk-locate-fit" ref={fitRef}>
+-        <div className={`mk-pane${reducedMotion ? " mk-pane-steps" : ""}`} id={refId(side)}>
+-          <RefLink to={side} className="mk-lab mk-ok">{label}</RefLink>
+-          {reducedMotion ? (
+-            <div className="mk-locate-steps">
+-              {walk.script.map((s, i) => (
+-                <div key={i} className="mk-step" id={refId(`${side}/step-${i + 1}`)}>
+-                  <RefLink to={`${side}/step-${i + 1}`} className="mk-step-l"><b>L{letter(i)}</b> {s.say}</RefLink>
+-                  <PaneFrame spec={`${side}/step-${i + 1}`} phone={phone} width={w} lazy scale={scale} />
+-                </div>
+-              ))}
+-            </div>
+-          ) : <PaneFrame spec={side} phone={phone} width={w} scripted scale={scale} />}
++        <div className="mk-pane" id={refId(side)}>
++          <RefLink to={side} className="mk-lab mk-ok">{phone ? "Locate (phone)" : "Locate"}</RefLink>
++          <PaneFrame key={k} spec={side} phone={phone} width={w} lazy scripted scale={scale} steps={(phone ? m.locate!.phone! : m.locate!).script.map((s) => s.say)} />
+         </div>
+       </div>
+     </article>
+   );
+ }
+ 
++/** Scripted panes of a mock with their layout width, for `mock-thumbs`: `[[spec, width], ...]`. */
++const thumbSpecs = (m: M): [string, number][] => [
++  ...locateKinds(m).map((k): [string, number] => [`${m.id}/${k}/proposed`, locateSize(m, k).w]),
++  ...m.frames.flatMap((f, i) => (["current", "proposed"] as const).filter((sd) => drives(f, sd)).map((sd): [string, number] => [`${m.id}/${i + 1}/${sd}`, f.phone ? 375 : f.width ?? 640])),
++];
++
+ export function Site(): ReactElement {
+   return PANE ? <PaneOnly spec={PANE} /> : <Shell />;
+ }
+@@ -598,6 +694,7 @@ function Shell(): ReactElement {
+         ) : shown.length === 0 ? <p className="mk-empty">{q.trim() ? "No match." : "Nothing open. All mocks are decided."}</p> : null}
+         {shown.map(({ m, locate, frames }) => (
+           <section key={m.id} className="mk-change" data-mk-locate-checked={m.id} data-mk-locate-problems={LOCATE_PROBLEMS.get(m.id)!.join(",")}
++            data-mk-thumbs={JSON.stringify(thumbSpecs(m))}
+             data-mk-panes={[...locateKinds(m).map((k) => `${m.id}/${k}/proposed`), ...m.frames.flatMap((f, i) => (["current", "proposed"] as const).filter((sd) => drives(f, sd)).map((sd) => `${m.id}/${i + 1}/${sd}`))].join(" ")}>
+             <header className={`mk-ch mk-st-${statusOf(m)}`}>
+               <div>
+@@ -615,7 +712,7 @@ function Shell(): ReactElement {
+               </section>
+             ) : null}
+             {frameworkProblem(m.framework) ? <div className="mk-error">{frameworkProblem(m.framework)}</div> : <>
+-              {locate ? locateKinds(m).map((k) => <LocateView key={k} m={m} k={k} reducedMotion={reducedMotion} />) : null}
++              {locate && m.locate ? <LocateView m={m} /> : null}
+               {!q.trim() ? <Overview m={m} /> : null}
+               {frames.map(({ f, i }) => <FrameView key={i} m={m} f={f} i={i} reducedMotion={reducedMotion} />)}
+             </>}
+diff --git a/packages/mockup-loop/site/__tests__/pane-runtime.test.ts b/packages/mockup-loop/site/__tests__/pane-runtime.test.ts
+index 6a4a5ff54..c6dba64f6 100644
+--- a/packages/mockup-loop/site/__tests__/pane-runtime.test.ts
++++ b/packages/mockup-loop/site/__tests__/pane-runtime.test.ts
+@@ -53,7 +53,8 @@ describe("playLoop rewind handling", () => {
+     expect(r.ok).toBe(false);
+     expect(c.gate.stop).toHaveBeenCalledTimes(1);
+     expect(c.health).toMatchObject({ completed: 0, failed: 1 });
+-    expect(c.post).toHaveBeenCalledTimes(1);
++    // mkAt (seek-bar position) posts are separate; health is reported once.
++    expect(vi.mocked(c.post).mock.calls.filter(([m]) => "mkHealth" in (m as object))).toHaveLength(1);
+     expect(c.post).toHaveBeenCalledWith(expect.objectContaining({ mkHealth: "m/1/proposed", failed: 1 }));
+   });
+ });
+diff --git a/packages/mockup-loop/site/__tests__/step-gate.test.ts b/packages/mockup-loop/site/__tests__/step-gate.test.ts
+index 8cf0becc0..6b21a3ffd 100644
+--- a/packages/mockup-loop/site/__tests__/step-gate.test.ts
++++ b/packages/mockup-loop/site/__tests__/step-gate.test.ts
+@@ -151,4 +151,39 @@ describe("step gate", () => {
+     void g.wait(2);
+     expect(onHeld.mock.calls).toEqual([[0], [2]]);
+   });
++
++  // Seek bar: click a step to play just that part; Play from the end replays once.
++  it("held(3) one-shot end · seek(2) → Rewind(1), then step 2 runs and holds at 2", async () => {
++    const { g } = gateOf({ loop: false });
++    const end = g.wait(3, true);
++    g.seek(2);
++    expect(await settled(end)).toEqual(new Rewind(1));
++    expect(await settled(g.wait(1))).toBe("resolved");
++    expect(g.view).toBe("busy");
++    expect(await settled(g.wait(2))).toBe("pending");
++    expect(g.state).toEqual({ kind: "held", k: 2 });
++  });
++  it("playing · seek(3) → the next wait rejects Rewind(2); step 3 runs, then holds", async () => {
++    const { g } = gateOf();
++    expect(await settled(g.wait(0))).toBe("resolved");
++    g.seek(3);
++    expect(await settled(g.wait(1))).toEqual(new Rewind(2));
++    expect(await settled(g.wait(2))).toBe("resolved");
++    expect(await settled(g.wait(3))).toBe("pending");
++  });
++  it("held end · seek(1, play) → Rewind(0), then plays through without holding", async () => {
++    const { g } = gateOf({ loop: false });
++    const end = g.wait(3, true);
++    g.seek(1, true);
++    expect(await settled(end)).toEqual(new Rewind(0));
++    for (const k of [0, 1, 2]) expect(await settled(g.wait(k))).toBe("resolved");
++    expect(g.view).toBe("playing");
++  });
++  it("stopped · seek → dropped", async () => {
++    const { g } = gateOf();
++    g.stop();
++    g.seek(2);
++    expect(await settled(g.wait(0))).toBe("resolved");
++    expect(g.view).toBe("stopped");
++  });
+ });
+diff --git a/packages/mockup-loop/site/pane-runtime.ts b/packages/mockup-loop/site/pane-runtime.ts
+index 5ede4865f..b2f04ce3f 100644
+--- a/packages/mockup-loop/site/pane-runtime.ts
++++ b/packages/mockup-loop/site/pane-runtime.ts
+@@ -5,7 +5,9 @@
+ // health / missing-fixture reports to the parent shell.
+ // An embedded live pane first pre-measures its stage (one silent fast loop, `mkStage`);
+ // pause / hidden / step controls go through a step gate (`mkStep` in, `mkGate` out).
+-// Query params: `mkLoops=N` (stop after N loops), `mkFast=1` (no pointer travel).
++// Query params: `mkThumb=1` (measure the stage, rest on the first state, publish `__mkThumb`),
++// `mkLoops=N` (stop after N loops), `mkFast=1` (no pointer travel), `mkOnce=1`
++// (play once, then rest at the end). Seek bar: `mkSeek {to, play}` in, `mkAt {k}` out.
+ // See change: add-mock-site-exact-env (design D3, D4, D5), mock-player-step-controls (D2-D4).
+ 
+ import { clockStart, createClock, installClock } from "./clock.ts";
+@@ -83,9 +85,10 @@ export async function playLoop(doc: Document, script: ScriptStep[], c: LoopConte
+   let from = 0;
+   for (;;) {
+     try {
+-      const r = await runSteps(doc, script, { from, fast: c.fast, overlay: c.overlay, paused: (k) => c.gate.wait(k) });
++      const r = await runSteps(doc, script, { from, fast: c.fast, overlay: c.overlay, paused: (k) => { c.post({ mkAt: c.spec, k }); return c.gate.wait(k); } });
+       report(r);
+       if (!r.ok) return r;
++      c.post({ mkAt: c.spec, k: script.length });
+       await c.gate.wait(script.length, c.hold);
+       return r;
+     } catch (e) {
+@@ -150,7 +153,7 @@ async function measureStage(doc: Document, script: ScriptStep[]): Promise<number
+ 
+ export async function startPane(o: PaneRuntimeOptions): Promise<void> {
+   const params = new URLSearchParams(location.search);
+-  const win = window as Window & typeof globalThis & { __mkHealth?: Health & { error?: string } };
++  const win = window as Window & typeof globalThis & { __mkHealth?: Health & { error?: string }; __mkThumb?: { h: number } };
+   let fx: { reset(): void } | null = null;
+   try {
+     if (o.fixtures) fx = await installFixtures(o.fixtures, (m) => post({ mkMissing: o.spec, method: m.method, path: m.path }));
+@@ -182,9 +185,20 @@ export async function startPane(o: PaneRuntimeOptions): Promise<void> {
+     return;
+   }
+ 
++  if (params.has("mkThumb")) {
++    // Thumbnail (`mock-thumbs`): the stage height (tallest step) and the first state, for the
++    // shell's play placeholder, so pressing Play never resizes the pane.
++    const h = await measureStage(document, script);
++    fx?.reset(); clock?.reset(); await o.remount();
++    await sleep(400);
++    win.__mkThumb = { h };
++    return;
++  }
++
+   const fast = params.has("mkFast");
+   const want = Number(params.get("mkLoops"));
+-  const loops = Number.isInteger(want) && want > 0 ? want : o.loop === false ? 1 : Infinity;
++  const once = o.loop === false || params.has("mkOnce");
++  const loops = Number.isInteger(want) && want > 0 ? want : once ? 1 : Infinity;
+   const checking = params.has("mkLoops");
+   const overlay = createOverlay(document);
+   const reset = async () => { fx?.reset(); clock?.reset(); overlay.clear(); await o.remount(); };
+@@ -193,7 +207,7 @@ export async function startPane(o: PaneRuntimeOptions): Promise<void> {
+   // script must never move the reviewer's page); stepped with mkStep while paused.
+   const gate = createStepGate({
+     steps: N,
+-    loop: o.loop !== false,
++    loop: !once,
+     onHeld: (k) => overlay.caption(k === 0 ? `0/${N} start` : `${k}/${N} ${script[k - 1].say}`),
+     onChange: (state) => post({ mkGate: o.spec, state }),
+   });
+@@ -203,6 +217,7 @@ export async function startPane(o: PaneRuntimeOptions): Promise<void> {
+     if (typeof d?.mkPause === "boolean") gate.setPaused(d.mkPause);
+     else if (typeof d?.mkHidden === "boolean") gate.setHidden(d.mkHidden);
+     else if (d?.mkStep === 1 || d?.mkStep === -1) gate.step(d.mkStep);
++    else if (Number.isInteger(d?.mkSeek?.to)) gate.seek(d.mkSeek.to, !!d.mkSeek.play);
+   });
+   post({ mkReady: o.spec }); // the shell answers with the current mkHidden / mkPause state
+ 
+@@ -220,7 +235,7 @@ export async function startPane(o: PaneRuntimeOptions): Promise<void> {
+     else clock?.reset();
+     const t0 = performance.now();
+     const r = await playLoop(document, script, {
+-      spec: o.spec, n: i + 1, gate, overlay, fast, hold: o.loop === false && !checking,
++      spec: o.spec, n: i + 1, gate, overlay, fast, hold: once && !checking,
+       stopOnFail: !checking, reset, health, post,
+     });
+     (health.loopMs ??= []).push(Math.round(performance.now() - t0));
+diff --git a/packages/mockup-loop/site/site.css b/packages/mockup-loop/site/site.css
+index 6852169c1..68bebc203 100644
+--- a/packages/mockup-loop/site/site.css
++++ b/packages/mockup-loop/site/site.css
+@@ -78,7 +78,11 @@ html body { margin: 0; background: var(--mk-page); color: var(--mk-fg); }
+ .mk-step-l { font: 500 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--mk-muted); text-decoration: none; }
+ .mk-step-l b { color: var(--mk-fg); }
+ .mk-player { display: flex; flex-direction: column; gap: 8px; padding-top: 16px; }
+-.mk-stage { display: grid; }
++.mk-stage { display: grid; position: relative; }
++/* Play gate: nothing animates (or loads, for scripted panes) until this is clicked. */
++.mk-play-ov { position: absolute; inset: 1px; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 10px; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--mk-panel) 82%, transparent); color: var(--mk-muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
++.mk-play-ov:hover, .mk-play-ov:focus-visible { color: var(--mk-accent); }
++.mk-play-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid currentColor; font-size: 16px; padding-left: 3px; }
+ .mk-stage-phone { padding: 0; width: max-content; }
+ .mk-scene { grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity .45s ease, visibility 0s linear .45s; }
+ .mk-scene.on { opacity: 1; visibility: visible; transition: opacity .45s ease; }
+@@ -107,6 +111,13 @@ body.mk-pane-only.mk-scripted .mk-canvas { padding-bottom: 48px; }
+ /* one non-wrapping line: counts, errors and step controls never change its height */
+ .mk-health { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; margin-top: 6px; font-size: 12px; color: var(--mk-muted); white-space: nowrap; overflow: hidden; }
+ .mk-health > * { flex: none; }
++/* Seek bar: one segment per script step; click = play that step. */
++.mk-seek { display: flex; flex: 1 1 auto !important; min-width: 80px; gap: 3px; align-items: center; }
++.mk-seg { flex: 1 1 0; min-width: 6px; height: 8px; padding: 0; border: 0; border-radius: 4px; background: var(--mk-line, color-mix(in srgb, var(--mk-muted) 35%, transparent)); cursor: pointer; }
++.mk-seg.done { background: var(--mk-accent); }
++.mk-seg.next { box-shadow: 0 0 0 1.5px var(--mk-accent); }
++.mk-seg:hover, .mk-seg:focus-visible { height: 12px; outline: none; box-shadow: 0 0 0 1.5px var(--mk-accent); }
++.mk-seek-cap { flex: 0 1 auto !important; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+ .mk-health-err { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--mk-bad-text, var(--mk-bad)); font-weight: 600; }
+ .mk-step-ctl { display: inline-flex; gap: 4px; }
+ .mk-step-btn { padding: 4px 10px; }
+diff --git a/packages/mockup-loop/site/step-gate.ts b/packages/mockup-loop/site/step-gate.ts
+index 62497b0d7..8187c04da 100644
+--- a/packages/mockup-loop/site/step-gate.ts
++++ b/packages/mockup-loop/site/step-gate.ts
+@@ -32,6 +32,8 @@ export interface StepGate {
+   step(dir: 1 | -1): void;
+   setPaused(on: boolean): void;
+   setHidden(on: boolean): void;
++  /** Seek bar: jump to step j (1..N) and run just that step, then hold; `play` runs on to the end. */
++  seek(j: number, play?: boolean): void;
+   /** After a failed loop: every input is dropped. */
+   stop(): void;
+ }
+@@ -62,6 +64,10 @@ export function createStepGate(o: StepGateOptions): StepGate {
+   /** Back pressed while a step ran: rewind when it ends. */
+   let back = false;
+   let lastK = 0;
++  /** Seek requested while no wait was pending: the next wait rewinds here. */
++  let seekTo: number | null = null;
++  /** After a seek's rewind: release the landing step even when paused. */
++  let seekGo = false;
+ 
+   const set = (s: GateState) => {
+     st = s;
+@@ -85,6 +91,20 @@ export function createStepGate(o: StepGateOptions): StepGate {
+     p?.reject(new Rewind(Math.max(0, k - 1)));
+   };
+ 
++  /** A pending seek: rewind to its target, or release the landing step. Null when none. */
++  const seekWait = (k: number): Promise<void> | null => {
++    if (seekTo !== null) {
++      const to = seekTo;
++      seekTo = null;
++      set({ kind: "rewinding" });
++      return Promise.reject(new Rewind(to));
++    }
++    if (!seekGo) return null;
++    seekGo = false;
++    set(paused ? { kind: "running", k, q: 0 } : { kind: "playing" });
++    return Promise.resolve();
++  };
++
+   return {
+     get state() { return st; },
+     get view() { return view; },
+@@ -92,6 +112,8 @@ export function createStepGate(o: StepGateOptions): StepGate {
+       lastK = k;
+       forced = hold;
+       if (st.kind === "stopped") return Promise.resolve();
++      const seeking = seekWait(k);
++      if (seeking !== null) return seeking;
+       if (st.kind === "running" && back) {
+         back = false;
+         set({ kind: "rewinding" });
+@@ -133,6 +155,14 @@ export function createStepGate(o: StepGateOptions): StepGate {
+       if (credit) go(st.k);
+       else if (!paused && !forced) play();
+     },
+-    stop() { pending = null; back = false; credit = false; set({ kind: "stopped" }); },
++    seek(j, play = false) {
++      if (st.kind === "stopped") return;
++      paused = !play;
++      forced = false; credit = false; back = false; seekGo = true;
++      const to = Math.max(0, Math.min(o.steps, j) - 1);
++      if (st.kind === "held") { const p = take(); set({ kind: "rewinding" }); p?.reject(new Rewind(to)); }
++      else seekTo = to;
++    },
++    stop() { pending = null; seekTo = null; seekGo = false; back = false; credit = false; set({ kind: "stopped" }); },
+   };
+ }
+diff --git a/packages/mockup-loop/src/mock-site/headless.mjs b/packages/mockup-loop/src/mock-site/headless.mjs
+index 0037bc33e..36c5df99e 100644
+--- a/packages/mockup-loop/src/mock-site/headless.mjs
++++ b/packages/mockup-loop/src/mock-site/headless.mjs
+@@ -4,6 +4,8 @@
+ //   mock-check <mock-id> [--loops N]         Locate problems (exit 1), then the Locate pane(s) and every
+ //                                            scripted frame, N loops each; unknown id -> exit 2
+ //   mock-video <ref> [--out F] [--url U]     record one loop to .webm (default: project build cache)
++//   mock-thumbs <mock-id> [--url U]          Play-placeholder thumbnails (thumbs.mjs); a passing
++//                                            `mock-check <mock-id>` also refreshes them
+ // The pane page (`?pane=<id>/<frame>/<side>&mkLoops=N`) runs the script and
+ // publishes `window.__mkHealth = { completed, failed, errors }`.
+ // See change: add-mock-site-exact-env (design D4, D7), add-mock-locate-frame (D8).
+@@ -15,6 +17,7 @@ import { joinUrl } from "./base.mjs";
+ import { launchChromium } from "./browser.mjs";
+ import { GENERATED_DIR } from "./env.mjs";
+ import { parseRef } from "./refs.mjs";
++import { makeThumbs } from "./thumbs.mjs";
+ 
+ export const DEFAULT_LOOPS = 3;
+ const DEFAULT_URL = "http://localhost:5299";
+@@ -156,6 +159,13 @@ async function checkBareId(a, deps) {
+   catch (e) { return { code: 1, out: String(/** @type {Error} */ (e).message).split("\n")[0] }; }
+ }
+ 
++/** `mock-thumbs <mock-id>`. @param {{ id: string, url: string, root: string }} o */
++async function runThumbs(o) {
++  await assertSite(o.url);
++  const { browser } = await launchChromium(await chromium());
++  try { return await makeThumbs({ ...o, browser }); } finally { await browser.close(); }
++}
++
+ /** @param {{ spec: string, url: string, out: string }} o */
+ async function runVideo(o) {
+   await assertSite(o.url);
+@@ -178,16 +188,27 @@ async function runVideo(o) {
+ }
+ 
+ /**
+- * @param {"check"|"video"} kind @param {string[]} argv @param {string} cwd
++ * @param {"check"|"video"|"thumbs"} kind @param {string[]} argv @param {string} cwd
+  * @param {{ open?: (url: string) => Promise<{ health: any, close: () => Promise<void> }>, inspect?: (url: string, id: string) => Promise<MockPage> }} [deps]
+  * @returns {Promise<{ code: number, out: string }>}
+  */
+ export async function main(kind, argv, cwd = process.cwd(), deps = {}) {
+   const a = parseArgs(argv);
+-  const usage = kind === "check" ? "usage: mock-check <mock-id | ref> [--loops N] [--url U]" : "usage: mock-video <ref> [--out file.webm] [--url U]";
++  const usage = kind === "check" ? "usage: mock-check <mock-id | ref> [--loops N] [--url U]" : kind === "thumbs" ? "usage: mock-thumbs <mock-id> [--url U]" : "usage: mock-video <ref> [--out file.webm] [--url U]";
+   if (!a.ok) return { code: 2, out: `${a.error}\n${usage}` };
++  const thumbs = async (/** @type {string} */ id) => {
++    const { findProjectRoot } = await import("./cli.mjs");
++    return (await runThumbs({ id, url: a.url, root: findProjectRoot(cwd) })).join("\n");
++  };
++  if (kind === "thumbs") {
++    try { return { code: 0, out: await thumbs(parseRef(a.ref).id) }; } catch (e) { return { code: 1, out: String(/** @type {Error} */ (e).message).split("\n")[0] }; }
++  }
+   if (kind === "check") {
+     const byId = await checkBareId(a, deps);
++    // A passing mock check refreshes its Play thumbnails (real runs only, never with injected deps).
++    if (byId?.code === 0 && !deps.open && !deps.inspect) {
++      try { byId.out += `\nthumbnails:\n${await thumbs(parseRef(a.ref).id)}`; } catch (e) { byId.out += `\nthumbnails failed: ${String(/** @type {Error} */ (e).message).split("\n")[0]}`; }
++    }
+     if (byId) return byId;
+   }
+   let spec;
+diff --git a/packages/mockup-loop/src/mock-site/plugin.mjs b/packages/mockup-loop/src/mock-site/plugin.mjs
+index 2ed25bf08..8cfc6e99d 100644
+--- a/packages/mockup-loop/src/mock-site/plugin.mjs
++++ b/packages/mockup-loop/src/mock-site/plugin.mjs
+@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
+ import { readDecisions } from "./decisions.mjs";
+ import { discoverMocks, mockRoots } from "./discover.mjs";
+ import { DEFAULT_FRAMEWORK, FRAMEWORK_ADAPTERS } from "./frameworks.mjs";
++import { mockVersion, readThumbs, thumbDir } from "./thumbs.mjs";
+ 
+ const SITE_DIR = fileURLToPath(new URL("../../site/", import.meta.url));
+ const V_CONFIG = "virtual:mock-site/config";
+@@ -162,6 +163,20 @@ export function mockSite(options) {
+         send(res, 200, { mockSite: true, decisions, warnings, errors });
+       });
+ 
++      // Play-placeholder thumbnails (`mock-thumbs`): index with each mock's current version, and the PNGs.
++      srv.middlewares.use(`${base}__mock/thumbs`, (/** @type {any} */ _req, /** @type {any} */ res) => {
++        const versions = Object.fromEntries(current().mocks.map((m) => [m.id, mockVersion(m.file)]));
++        send(res, 200, { versions, thumbs: readThumbs(projectRoot) });
++      });
++      srv.middlewares.use(`${base}__mock/thumb`, (/** @type {any} */ req, /** @type {any} */ res) => {
++        const name = (req.url ?? "").split("?", 1)[0].replace(/^\//, "");
++        const file = path.join(thumbDir(projectRoot), name);
++        if (!/^[A-Za-z0-9._~-]+\.png$/.test(name) || !fs.existsSync(file)) { res.statusCode = 404; return res.end(); }
++        res.setHeader("content-type", "image/png");
++        res.setHeader("cache-control", "no-cache");
++        fs.createReadStream(file).pipe(res);
++      });
++
+       // HTML entry (the package ships no index.html): `/` and `/?pane=…`.
+       srv.middlewares.use(async (/** @type {any} */ req, /** @type {any} */ res, /** @type {any} */ next) => {
+         // Path only: `new URL("//…", base)` reads `//` as an authority and throws, killing the site.
+diff --git a/packages/mockup-loop/src/mock-site/thumbs-cli.mjs b/packages/mockup-loop/src/mock-site/thumbs-cli.mjs
+new file mode 100755
+index 000000000..8b907e7a4
+--- /dev/null
++++ b/packages/mockup-loop/src/mock-site/thumbs-cli.mjs
+@@ -0,0 +1,8 @@
++#!/usr/bin/env node
++// @ts-check
++// mock-thumbs bin — see thumbs.mjs / headless.mjs. See change: redesign-settings-ux-and-onboarding.
++import { main } from "./headless.mjs";
++
++const { code, out } = await main("thumbs", process.argv.slice(2));
++(code ? process.stderr : process.stdout).write(out + "\n");
++process.exit(code);
+diff --git a/packages/mockup-loop/src/mock-site/thumbs.mjs b/packages/mockup-loop/src/mock-site/thumbs.mjs
+new file mode 100644
+index 000000000..3914c5555
+--- /dev/null
++++ b/packages/mockup-loop/src/mock-site/thumbs.mjs
+@@ -0,0 +1,108 @@
++// @ts-check
++// Play-placeholder thumbnails for scripted panes (generic; any project using the mock site).
++// A scripted pane loads nothing until Play is clicked; its placeholder shows a pre-rendered
++// image of the FIRST state at the pane's final stage size, so Play never resizes the page.
++//   mock-thumbs <mock-id> [--url U]   render every scripted pane of the mock (`?pane=<spec>&mkThumb=1`)
++// Files: <root>/node_modules/.vite-mock-site/thumbs/<file>.png + <file>.json `{ spec, w, h, v }`;
++// `v` = mock.tsx content hash, so an edited mock's thumbnails are ignored until regenerated.
++// See change: redesign-settings-ux-and-onboarding (mock player gate).
++
++import * as crypto from "node:crypto";
++import * as fs from "node:fs";
++import * as path from "node:path";
++import { joinUrl } from "./base.mjs";
++import { GENERATED_DIR } from "./env.mjs";
++
++/** Thumbnail directory of a project. @param {string} root */
++export const thumbDir = (root) => path.join(root, GENERATED_DIR, "thumbs");
++
++/** File stem of a pane spec: `/` -> `~`, anything outside [A-Za-z0-9._~-] dropped (no traversal). @param {string} spec */
++export const thumbFile = (spec) => spec.replace(/\//g, "~").replace(/[^A-Za-z0-9._~-]/g, "");
++
++/** Version of a mock: short hash of its mock.tsx. @param {string} file */
++export const mockVersion = (file) => {
++  try { return crypto.createHash("sha1").update(fs.readFileSync(file)).digest("hex").slice(0, 12); } catch { return ""; }
++};
++
++/**
++ * Every stored thumbnail: spec -> `{ w, h, v, file }`. Malformed files are skipped.
++ * @param {string} root @returns {Record<string, { w: number, h: number, v: string, file: string }>}
++ */
++export function readThumbs(root) {
++  /** @type {Record<string, { w: number, h: number, v: string, file: string }>} */
++  const out = {};
++  const dir = thumbDir(root);
++  if (!fs.existsSync(dir)) return out;
++  for (const name of fs.readdirSync(dir)) {
++    if (!name.endsWith(".json")) continue;
++    try {
++      const t = JSON.parse(fs.readFileSync(path.join(dir, name), "utf8"));
++      const file = name.slice(0, -5);
++      if (typeof t.spec === "string" && thumbFile(t.spec) === file && t.w > 0 && t.h > 0 && fs.existsSync(path.join(dir, `${file}.png`))) {
++        out[t.spec] = { w: t.w, h: t.h, v: String(t.v ?? ""), file };
++      }
++    } catch { /* skip malformed */ }
++  }
++  return out;
++}
++
++/** Wait for the pane's `__mkThumb`. @param {any} page @param {number} ms */
++async function waitThumb(page, ms) {
++  const end = Date.now() + ms;
++  for (;;) {
++    const t = await page.evaluate(() => /** @type {any} */ (window).__mkThumb ?? null);
++    if (t?.h > 0) return t;
++    if (Date.now() > end) return null;
++    await new Promise((r) => setTimeout(r, 200));
++  }
++}
++
++/**
++ * Render every scripted pane of mock `id` from a RUNNING site. Pane specs + widths come from the
++ * shown section's `data-mk-thumbs` (`[[spec, width], ...]`); the version from `__mock/thumbs`.
++ * @param {{ id: string, url: string, root: string, browser: any }} o
++ * @returns {Promise<string[]>} one line per pane
++ */
++export async function makeThumbs(o) {
++  const meta = await fetch(joinUrl(o.url, "__mock/thumbs")).then((r) => r.json()).catch(() => null);
++  const v = meta?.versions?.[o.id];
++  if (!v) return [`${o.id}: unknown mock (no version from ${o.url})`];
++  const shell = await o.browser.newPage();
++  await shell.goto(joinUrl(o.url, `#${o.id}`));
++  const sec = await shell.waitForSelector(`section[data-mk-locate-checked="${o.id}"][data-mk-thumbs]`, { timeout: 90_000 }).catch(() => null);
++  /** @type {[string, number][]} */
++  const panes = sec ? JSON.parse((await sec.getAttribute("data-mk-thumbs")) || "[]") : [];
++  await shell.close();
++  if (!sec) return [`${o.id}: the site did not render the mock within 90 s`];
++  const dir = thumbDir(o.root);
++  fs.mkdirSync(dir, { recursive: true });
++  const lines = [];
++  for (const [spec, w] of panes) {
++    const page = await o.browser.newPage({ viewport: { width: w, height: 4000 } });
++    try {
++      const target = joinUrl(o.url, `?pane=${encodeURIComponent(spec)}&mkThumb=1`);
++      // The live pane measures inside a frame of the thumbnail's height: re-measure at that
++      // height until it is stable, so Play lands on exactly this size.
++      let h = 0;
++      for (let i = 0; i < 4; i++) {
++        if (i > 0) await page.setViewportSize({ width: w, height: h });
++        await page.goto(target);
++        const t = await waitThumb(page, 30_000);
++        if (!t) break;
++        const next = Math.ceil(t.h);
++        if (next === h) break;
++        h = next;
++      }
++      if (!h) { lines.push(`${spec}: no thumbnail (timed out)`); continue; }
++      await page.setViewportSize({ width: w, height: h });
++      await page.waitForTimeout(300);
++      const file = thumbFile(spec);
++      await page.screenshot({ path: path.join(dir, `${file}.png`), clip: { x: 0, y: 0, width: w, height: h } });
++      fs.writeFileSync(path.join(dir, `${file}.json`), JSON.stringify({ spec, w, h, v }));
++      lines.push(`${spec}: ${w}x${h}`);
++    } finally {
++      await page.close();
++    }
++  }
++  return lines.length ? lines : [`${o.id}: no scripted panes`];
++}

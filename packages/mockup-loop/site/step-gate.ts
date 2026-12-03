@@ -32,8 +32,6 @@ export interface StepGate {
   step(dir: 1 | -1): void;
   setPaused(on: boolean): void;
   setHidden(on: boolean): void;
-  /** Seek bar: jump to step j (1..N) and run just that step, then hold; `play` runs on to the end. */
-  seek(j: number, play?: boolean): void;
   /** After a failed loop: every input is dropped. */
   stop(): void;
 }
@@ -64,10 +62,6 @@ export function createStepGate(o: StepGateOptions): StepGate {
   /** Back pressed while a step ran: rewind when it ends. */
   let back = false;
   let lastK = 0;
-  /** Seek requested while no wait was pending: the next wait rewinds here. */
-  let seekTo: number | null = null;
-  /** After a seek's rewind: release the landing step even when paused. */
-  let seekGo = false;
 
   const set = (s: GateState) => {
     st = s;
@@ -91,20 +85,6 @@ export function createStepGate(o: StepGateOptions): StepGate {
     p?.reject(new Rewind(Math.max(0, k - 1)));
   };
 
-  /** A pending seek: rewind to its target, or release the landing step. Null when none. */
-  const seekWait = (k: number): Promise<void> | null => {
-    if (seekTo !== null) {
-      const to = seekTo;
-      seekTo = null;
-      set({ kind: "rewinding" });
-      return Promise.reject(new Rewind(to));
-    }
-    if (!seekGo) return null;
-    seekGo = false;
-    set(paused ? { kind: "running", k, q: 0 } : { kind: "playing" });
-    return Promise.resolve();
-  };
-
   return {
     get state() { return st; },
     get view() { return view; },
@@ -112,8 +92,6 @@ export function createStepGate(o: StepGateOptions): StepGate {
       lastK = k;
       forced = hold;
       if (st.kind === "stopped") return Promise.resolve();
-      const seeking = seekWait(k);
-      if (seeking !== null) return seeking;
       if (st.kind === "running" && back) {
         back = false;
         set({ kind: "rewinding" });
@@ -155,14 +133,6 @@ export function createStepGate(o: StepGateOptions): StepGate {
       if (credit) go(st.k);
       else if (!paused && !forced) play();
     },
-    seek(j, play = false) {
-      if (st.kind === "stopped") return;
-      paused = !play;
-      forced = false; credit = false; back = false; seekGo = true;
-      const to = Math.max(0, Math.min(o.steps, j) - 1);
-      if (st.kind === "held") { const p = take(); set({ kind: "rewinding" }); p?.reject(new Rewind(to)); }
-      else seekTo = to;
-    },
-    stop() { pending = null; seekTo = null; seekGo = false; back = false; credit = false; set({ kind: "stopped" }); },
+    stop() { pending = null; back = false; credit = false; set({ kind: "stopped" }); },
   };
 }
