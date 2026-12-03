@@ -4981,7 +4981,7 @@ npm run test:e2e:lane:absent    # = scripts/e2e-plugin-lane.sh absent
 - Knobs: `PI_LANE_PIN="flows subagents"` (runtime: plugins to pin; default both). `PI_LANE_KEEP_UP=1` leaves harness running (tear down: `./docker/test-down.sh` in tree). `PI_LANE_KEEP=1` keeps tree + tarballs. `PI_LANE_GLOBAL_TIMEOUT_MS` default 1500000.
 - Always tears down on exit (trap) unless `PI_LANE_KEEP_UP=1`. Deletes tree + tarballs unless `PI_LANE_KEEP=1`.
 - CI: `.github/workflows/ci-e2e-plugin-lanes.yml` (`workflow_dispatch`, input `lane`).
-- Unit-level absent check: CI job `removal-tree` in `.github/workflows/ci.yml`.
+- No per-PR CI job builds the removal tree; the on-demand `absent` E2E lane is the absent check.
 - Fixture plugin for runtime-plugin tests: `packages/dashboard-plugin-runtime/src/test-support/fixture-plugin*`.
 
 See change: externalize-flows-and-subagents (tasks 6.2–6.14, design D9).

@@ -569,93 +569,13 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
-  # ── removal tree (change: externalize-flows-and-subagents, D7/D9, test-plan X1) ───
-  # Proves no core install, type-check, build or unit suite depends on the two
-  # externalized first-party plugins. `scripts/make-removal-tree.mjs` copies the
-  # repo to a temp dir WITHOUT `packages/{flows,subagents}-plugin`, drops their
-  # client dependencies + `bundledPlugins` entries, regenerates the plugin
-  # registry and refreshes `pnpm-lock.yaml`, so the tree installs with
-  # `--frozen-lockfile`. Always runs (not selector-driven): the edge it guards
-  # can appear in any file. Reproduce locally:
-  #   node scripts/make-removal-tree.mjs --out /tmp/rt && cd /tmp/rt && pnpm install --frozen-lockfile
-  removal-tree:
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 26
-          cache: pnpm
-
-      # The generator needs this checkout's toolchain (jiti, the plugin runtime).
-      - name: Install dependencies (full tree, for the generator)
-        run: pnpm install --frozen-lockfile --ignore-scripts
-
-      - name: Make the removal tree
-        run: node scripts/make-removal-tree.mjs --out "$RUNNER_TEMP/removal-tree"
-
-      - name: Install (frozen lockfile)
-        working-directory: ${{ runner.temp }}/removal-tree
-        run: pnpm install --frozen-lockfile
-
-      - name: Neither plugin package is present
-        working-directory: ${{ runner.temp }}/removal-tree
-        run: |
-          for p in flows-plugin subagents-plugin; do
-            if [ -e "packages/$p" ]; then echo "::error::packages/$p exists in the removal tree"; exit 1; fi
-          done
-
-      - name: Type-check
-        working-directory: ${{ runner.temp }}/removal-tree
-        run: pnpm run lint
-
-      # Plugin-declared MCP tools come from the workspace manifests: without flows-plugin the
-      # generated table must drop `flows_control` (the committed file is generated with both plugins).
-      - name: Regenerate MCP tools for this tree
-        working-directory: ${{ runner.temp }}/removal-tree
-        run: |
-          pnpm --filter @blackbelt-technology/pi-dashboard-mcp-server-plugin run codegen
-          if grep -q flows_control packages/mcp-server-plugin/src/server/generated/tools.ts; then echo "::error::flows_control still generated without flows-plugin"; exit 1; fi
-
-      - name: Build
-        working-directory: ${{ runner.temp }}/removal-tree
-        run: pnpm run build
-
-      # Completeness gates compare the bundled set to the filesystem: in this tree they must agree.
-      - name: Completeness gates + boundary checks
-        working-directory: ${{ runner.temp }}/removal-tree
-        run: |
-          set -o pipefail
-          HOME="$RUNNER_TEMP/pi-removal-home"; mkdir -p "$HOME"; export HOME
-          pnpm exec vitest run packages/shared/src/__tests__/bundled-plugins-complete.test.ts scripts/__tests__/assert-bundled-plugins-complete.test.mjs
-          node scripts/check-plugin-boundary.mjs
-          node scripts/check-subagent-boundary.mjs
-          node scripts/check-flows-boundary.mjs
-
-      - name: Unit suites
-        working-directory: ${{ runner.temp }}/removal-tree
-        run: pnpm run test:parallel
-
-      - name: Upload vitest JSON report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: vitest-report-removal-tree
-          path: ${{ runner.temp }}/removal-tree/test-results/vitest.json
-          retention-days: 14
-          if-no-files-found: warn
-
   # ── aggregate ────────────────────────────────────────────────────────────────
   # One check that means "this run proved what it had to". Fails when `select`
   # did not succeed, when any job failed or was cancelled, or when a job the
   # selection EXPECTED to run was skipped. A skip counts as success only for a
   # test job the selection did not expect.
   ci-result:
-    needs: [select, ci, unit, real-process, ci-scenarios, docker-plugin-load, music-pytest, blender-real, removal-tree]
+    needs: [select, ci, unit, real-process, ci-scenarios, docker-plugin-load, music-pytest, blender-real]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

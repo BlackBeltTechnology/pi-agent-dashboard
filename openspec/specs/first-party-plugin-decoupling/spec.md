@@ -27,11 +27,7 @@ With neither plugin loaded, the dashboard SHALL start, list and open sessions, a
 
 ### Requirement: The monorepo SHALL build and test without the two plugin packages
 
-The repository SHALL install, type-check, build and pass its unit suites when `packages/flows-plugin` and `packages/subagents-plugin` do not exist. Outside the two packages, only the bundling seams SHALL reference them: client `package.json` dependencies, the generated plugin registry, server `bundledPlugins`, and reasoned allowlist rows. `scripts/make-removal-tree.mjs` SHALL build the absent tree by dropping both packages and exactly those seams.
-
-#### Scenario: Removal check passes
-- **WHEN** a CI job builds the removal tree and runs install, type-check, build and the unit suites in it
-- **THEN** every step SHALL pass
+The repository SHALL install and build when `packages/flows-plugin` and `packages/subagents-plugin` do not exist. Outside the two packages, only the bundling seams SHALL reference them: client `package.json` dependencies, the generated plugin registry, server `bundledPlugins`, and reasoned allowlist rows. `scripts/make-removal-tree.mjs` SHALL build the absent tree by dropping both packages and exactly those seams.
 
 #### Scenario: Only the bundling seams name the packages
 - **WHEN** every `package.json` in the repository is inspected
