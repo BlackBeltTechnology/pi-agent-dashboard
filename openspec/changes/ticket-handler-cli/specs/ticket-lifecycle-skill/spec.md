@@ -30,7 +30,7 @@ The skill SHALL document: propose → `tix new` (or reuse a key) + `tix link --c
 
 ### Requirement: Merge and follow-up procedure
 
-The skill SHALL describe the merge procedure: merge (not rebase) the default branch, run `tix resolve`, `git add` exactly the paths it reports, and complete every reported follow-up (attachment rekey, branch and PR renames, proposal `ticket:` lines) before any further lifecycle step on a renumbered ticket.
+The skill SHALL describe the merge procedure: merge (not rebase) the default branch, run `tix resolve`, `git add` exactly the paths it reports, and complete every reported follow-up (branch and PR renames, proposal `ticket:` lines) before any further lifecycle step on a renumbered ticket.
 
 #### Scenario: Renumbered ticket
 - **WHEN** `tix resolve` reports that `T-43` became `T-44` with a branch-rename follow-up
