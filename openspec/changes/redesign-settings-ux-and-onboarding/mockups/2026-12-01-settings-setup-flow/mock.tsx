@@ -263,8 +263,8 @@ function Folder({ s, set }: { s: S; set: (p: Partial<S>) => void }) {
         </div>
       </div>
       <div className={`${CARD} mt-3`}>
-        <Row label="Also start this folder's extensions automatically" def="Off" help="Extensions and MCP servers in this folder run code with your permissions. Leave this off unless you wrote them or trust the repository.">
-          <span data-testid="setup-trust-ext" className="inline-flex"><Switch checked={s.trustExt} onChange={(v) => set({ trustExt: v })} label="Also start this folder's extensions automatically" /></span>
+        <Row label="Trust this folder" def="Off" help="pi starts this folder's own extensions, skills and MCP servers. They run with your permissions: turn on only for code you trust.">
+          <span data-testid="setup-trust-ext" className="inline-flex"><Switch checked={s.trustExt} onChange={(v) => set({ trustExt: v })} label="Trust this folder" /></span>
         </Row>
       </div>
       <p className="mt-3 text-[12px] text-[var(--text-secondary)]">No setup script in this folder, nothing else to approve.</p>

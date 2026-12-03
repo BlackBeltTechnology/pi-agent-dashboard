@@ -6,7 +6,7 @@
 //
 // Feature map (old prompt -> now):
 //   Local-proof banner + "Failed to load settings" .... full page "Open on this computer": Copy command, auto-unlock, Why?, expired copy (proof still required)
-//   Add folder: pre-checked "Also trust this folder in pi" .... OFF every time the dialog opens, plain words on what it widens, never re-checks
+//   Add folder: pre-checked "Also trust this folder in pi" -> "Trust this folder", OFF every time the dialog opens, plain words on what it widens, never re-checks
 //   "Run worktree-init hook? gate: false / command: true" .... only when a script exists: what runs, where from, Show script; Run once / Always for this folder / Don't run
 //   Per-path access prompt ............................... one prompt for the project root; "This project" remembered; "Stop asking" has a visible timer
 //   Sudo / vault modal ................................... password + "Remember for" a bounded window
@@ -141,11 +141,11 @@ function AddFolderDialog({ onClose, trust: t0 = false, fixed = false, r = "", ad
         </Row>
       </Fix>
       <Fix n={`${r}2`} tip="Off by default, never re-checks" block>
-        <Row label="Also trust this folder in pi" testId="trust-row"
+        <Row label="Trust this folder" testId="trust-row"
           help="Starts every extension and MCP server found in this folder and below, including ones added later. This is wider than the access above."
           note={trust ? "pi will run any extension or server in this folder. Turn this on only for code you wrote or reviewed." : "Off. pi asks before it starts anything it finds here."}
           noteTone={trust ? "warning" : "muted"}>
-          <Switch checked={trust} onChange={setTrust} label="Also trust this folder in pi" />
+          <Switch checked={trust} onChange={setTrust} label="Trust this folder" />
         </Row>
       </Fix>
     </Modal>
@@ -317,7 +317,7 @@ const mock: Mock = {
     },
     {
       title: "Add folder - trust stays off", width: 1200, fixtures,
-      why: "F5: 'Also trust this folder in pi' was pre-checked and re-checked itself. Now off on every open, in plain words.",
+      why: "F5: 'Also trust this folder in pi' was pre-checked and re-checked itself. Now 'Trust this folder', off on every open.",
       current: currentAccess(1),
       proposed: stage(H, <AddFolderPage />),
     },
