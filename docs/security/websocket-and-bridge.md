@@ -285,6 +285,13 @@ flowchart LR
 | `path_grant_request`, `path_yolo_request` | Persist "always allow" for raised confirm | `event-wiring.ts:1111`, `:1132` |
 | `session_move_commit` | Routing transfer by token | `pi-gateway.ts:666-757` |
 
+### Server → browser (plugin handler set)
+
+- `sessions_snapshot.pluginActionHandlers: string[]`. Connect-time set of `plugin_action` handler ids. Sorted.
+- `plugin_action_handlers { pluginIds }`. State-class broadcast on later handler registration.
+- Client use: bus-client gate (`NoPluginHandlerError`). Not an auth input; `plugin_action` tier still per `ws-message-tiers.ts`.
+- Impl `packages/server/src/pairing/browser-gateway.ts`; type `packages/shared/src/browser-protocol.ts`.
+
 ## Config & env knobs
 
 | Key | Default | Effect | path:line |

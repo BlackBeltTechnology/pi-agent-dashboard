@@ -137,7 +137,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `research/video-upscaling-dossier.md` | Research, verified 2026-10-04 (§12 log). Low-res draft → one-step refine for video-production: SoL-Refiner… → see `research/video-upscaling-dossier.md.AGENTS.md` |
 | `research/voice-personality-intent-inference.md` | Research. Voice → personality / affect / purchase intent literature + method taxonomy. → see `research/voice-personality-intent-inference.md.AGENTS.md` |
 | `research/webgl-field-and-glass-bands.md` | Implementation record. pi-dashboard.dev visual system: `site/field.js` WebGL slab field + `site/index.html`… → see `research/webgl-field-and-glass-bands.md.AGENTS.md` |
-| `runtime-plugin-clients.md` | Runtime-delivered plugin clients: import map, `/host/*` shims, trustedPlugins pin. Flows+subagents producer operator steps; utilities `layer(plugin-utilities)` CSS contract; D13 late reducer. → see `runtime-plugin-clients.md.AGENTS.md` |
+| `runtime-plugin-clients.md` | Runtime-delivered plugin clients: import map, `/host/*` shims, trustedPlugins pin. Optional pi-package runtime-delivery operator steps (flows+subagents); utilities `layer(plugin-utilities)` CSS contract; D13 late reducer. → see `runtime-plugin-clients.md.AGENTS.md` |
 | `security-map.md` | Security audit: trust boundaries, gate chain, tool-call guards, findings. → see `security-map.md.AGENTS.md` |
 | `service-bootstrap.md` | 3 starters (Electron/Bridge/Standalone) × 2 surfaces (GUI/shell). Tool resolution (pi, openspec, node, tsx, bridge). `DASHBOARD_STARTER` env, `launchSource` on `/api/health`. |
 | `session-actions-menu.md` | Desktop session card `⋯` menu. `deriveSessionMenu` → `SessionActionsMenu`; groups… → see `session-actions-menu.md.AGENTS.md` |

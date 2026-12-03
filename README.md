@@ -672,7 +672,7 @@ Details: [`docs/runtime-plugin-clients.md`](docs/runtime-plugin-clients.md) and 
 
 #### Flows and subagents UI
 
-Flows and subagents UI ship as separate producer packages. Without them, `Agent` rows show a generic summary and no FLOWS subcard. To enable: install the producer as a pi package, grant server trust (`POST /api/plugins/:id/trust {"server": true}`, restart), then pin its client bundle (`POST /api/plugins/:id/trust {"sha256": "<hex>"}`). See [`docs/runtime-plugin-clients.md`](docs/runtime-plugin-clients.md) "Flows + subagents producer".
+Flows and subagents UI ship bundled (`packages/flows-plugin`, `packages/subagents-plugin`); no separate install. Without those plugins (removal tree), `Agent` rows show a generic summary and no FLOWS subcard. Optional: deliver the plugins as pi packages at runtime. Grant server trust (`POST /api/plugins/:id/trust {"server": true}`, restart), then pin the client bundle (`POST /api/plugins/:id/trust {"sha256": "<hex>"}`). See [`docs/runtime-plugin-clients.md`](docs/runtime-plugin-clients.md) "Optional runtime delivery of pi-package plugins".
 
 ---
 

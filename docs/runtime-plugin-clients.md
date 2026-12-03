@@ -120,15 +120,17 @@ Config: `auth.trustedPlugins: { id, clientSha256?, server?: true }[]` (`packages
 - Cache dropped on every discovery refresh + package-op completion.
 - Rebuilt bundle → status `pin-mismatch`. Plugins tab shows **Trust this version** (same endpoint, one click). No wildcard pin. Full hash + source path shown at trust time.
 
-### Flows + subagents producer (operator steps)
+### Optional runtime delivery of pi-package plugins (operator steps)
 
-- Install as pi-package: `pi install <producer>`. Client `untrusted`. Server `server-untrusted` (`client.refusedReason: "disabled"` while server entry unloaded).
+Flows + subagents UI ship bundled. Runtime delivery below applies only to the `pi-package` install form.
+
+- Install as pi-package: `pi install <package>`. Client `untrusted`. Server `server-untrusted` (`client.refusedReason: "disabled"` while server entry unloaded).
 - Grant server trust: `POST /api/plugins/:id/trust {"server":true}`. Local operator only (`x-pi-local-token` / local proof). Restart needed for entries that register routes.
 - Pin client: `POST /api/plugins/:id/trust {"sha256":"<64 hex>"}`. Claims render after `plugins_changed`. No reload.
 - Dashboard-initiated update by local caller with `packages.write` re-pins. Replaces existing `clientSha256` only. Keeps `server:true`. Log `[plugin-trust] id=<id> action=repin-update sha=<12hex>`. One `plugins_changed`.
 - No re-pin for: terminal `pi update`, remote/paired caller, git/path sources, never-pinned plugin. Result: `pin-mismatch` + **Trust this version**.
 - Impl: `packages/server/src/auth/plugin-repin.ts`.
-- Producer build: `npm run build:dashboard`, then `npm pack`. Prepack rewrites claim `module` to `./dist/client/*.js`. Postpack restores.
+- Build: `npm run build:dashboard`, then `npm pack`. Prepack rewrites claim `module` to `./dist/client/*.js`. Postpack restores.
 - Build script: `scripts/build-plugin-client.mjs`.
 
 #### Absent / untrusted behaviour
@@ -261,7 +263,7 @@ Loader: `packages/client/src/lib/plugins/runtime-plugin-loader.ts`. Per admitted
 - Host `packages/client/src/index.css` first rule: `@layer plugin-utilities, theme, base, components, utilities;`.
 - Plugin CSS never overrides host element. Unlayered rules beat every layer (old template hid host sidebar).
 - Residual: plugin-only variant class cannot override host-defined base class on a plugin element.
-- Host API 2.6.0. Rebuild third-party runtime plugins with new preset.
+- Host API 2.8.0 (current; CSS layer contract since 2.6.0). Rebuild third-party runtime plugins with new preset.
 - Theme via host CSS variables + `HOST_FX_CLASSES`. Both in surface snapshot.
 - SDK preset owns the template. See `publishing-plugins.md`.
 
@@ -282,5 +284,5 @@ Loader: `packages/client/src/lib/plugins/runtime-plugin-loader.ts`. Per admitted
 
 - Canary: `tests/fixtures/runtime-canary-plugin` (id `runtime-canary`). Built by `scripts/build-runtime-canary.mjs` (`npm run build:canary`) via SDK preset. Failure variants under `variants/`: `bundled-app-kit`, `bundled-react`, `missing-export`, `throws-in-render`.
 - Surface gate: `node scripts/host-api-surface.mjs`.
-- Boundary gate: `npm run check:plugin-boundary`.
+- Boundary gate: `npm run check:plugin-boundary`. Flows/subagents identity gate: `npm run check:flows-boundary`.
 - Dist-only install: `qa/` VM clean-install scenario (change task 7.8; docker harness has a monorepo root at `/app`, so it cannot prove dist-only).

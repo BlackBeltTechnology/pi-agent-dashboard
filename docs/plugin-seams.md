@@ -458,7 +458,7 @@ ctx.serveApp({
 
 ## Shared contracts live in non-plugin packages
 
-Rule: contract used by host + plugin, or plugin + plugin → non-plugin package. Never plugin → plugin or core → plugin import. Gate: `npm run check:plugin-boundary` (`scripts/check-plugin-boundary.mjs`).
+Rule: contract used by host + plugin, or plugin + plugin → non-plugin package. Never plugin → plugin or core → plugin import. Gate: `npm run check:plugin-boundary` (`scripts/check-plugin-boundary.mjs`). Flows/subagents identity gate: `npm run check:flows-boundary`.
 
 | Contract | Home |
 |---|---|
@@ -529,6 +529,29 @@ Field `eventGroups?: {id, label, pattern, default}[]`. Ships custom event groups
   - owner unavailable → `OwnedEventGroupCard`: one collapsed row "N `<type>` events — `<displayName>` plugin unavailable". Payloads on expand.
 - Status change re-renders. Never re-reduces.
 - Plain `rawEvent` row keeps its `showDebugTools` gate.
+
+## Manifest declaration seams (phase 7)
+
+Plugin declares. Core reads every plugin's rows the same way. Rows name own prefix only.
+
+- `routeTiers: [{method, path, tier}]`. `path` under `/api/plugins/<own id>/` only. Core row wins. Undeclared plugin route → `operate`. Registered by `loadServerEntries` before routes mount (`packages/dashboard-plugin-runtime/src/server/loader.ts`). Cleared on disable / failed activation. Impl `packages/shared/src/route-tiers.ts` `registerPluginRouteTiers`.
+- `mcpDenylist: [{pattern, reason}]`. Own prefix. Non-empty `reason` required. Impl `packages/shared/src/plugin-mcp-denylist.ts`.
+- `mcpTools: [{name, description, method, path, annotations}]`. Own prefix. `name` snake_case, unique, not a core tool name. Tier from own `routeTiers`, else `operate`. Read by `readWorkspaceDeclarations` (`packages/dashboard-plugin-runtime/src/server/workspace-declarations.ts`). MCP generator reads workspace manifests only → output independent of loaded plugins.
+- `cardSections: [{id, label, slot}]`. Shell adds id to toggleable set, settings, legend. Claims in `slot` gated by visibility. Hidden in built-in focus profile (`setDeclaredCardSectionIds`, `packages/shared/src/card-sections.ts`). Hooks: `useDeclaredCardSections`; render: `PluginCardSectionSlot`. Stored values for absent id kept.
+- `toolCallCategories: [{id, label, default}]`. Core ids refused. `toolCalls` = core keys + open keyspace. Stored value never pruned; absent key → declared `default`. Claim `displayCategory` must be core or own-declared. Hook `useDeclaredToolCallCategories`; resolver `resolveToolCallPref` (`packages/shared/src/display-prefs.ts`).
+- Automation contribution `automation.action.<source>`: optional `summarize(payload)` → string. Computed server-side per `/list`, returned as `actionSummary`. Board: `actionSummary` → `N actions` (fan-out) → kind. Throw → `undefined` + one warn per source (`packages/automation-plugin/src/server/action-registry.ts`).
+
+## Bridge seams (`packages/shared/src/dashboard-plugin/bridge-seams.ts`)
+
+- `registerAskUserArgAlias(from, to = "allowOther")`. Flows bridge registers `allowCustom`. No flows bridge → `allowCustom` ignored.
+- `DELEGATION_GUIDANCE_CHANNEL` = `dashboard:delegation-guidance`. Subagents bridge emits probe `{ guidelines: [] }` before `Agent` run. Roles bridge answers with bullet. Subagents bridge appends deduped bullets to `Agent` guidelines. Roles source names no tool.
+
+## Bus-client plugin handler set
+
+- Bus-client keeps no plugin id list. Server reports `plugin_action` handler ids in `sessions_snapshot.pluginActionHandlers`. Later registration → `plugin_action_handlers` frame.
+- `plugin(id)` outside reported set → throws `NoPluginHandlerError`.
+- Before set arrives: gateway `plugin_action_error` → `onPluginError` callback; later calls for that id throw.
+- Impl `packages/bus-client/src/client.ts`. `KNOWN_PLUGIN_HANDLERS` removed.
 
 ## Session event reducer slices + tool-row finalizers
 

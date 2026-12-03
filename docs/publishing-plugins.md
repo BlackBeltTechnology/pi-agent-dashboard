@@ -178,7 +178,7 @@ Package `@blackbelt-technology/dashboard-plugin-runtime`. Layers:
 
 ## `hostApi` range
 
-- Manifest `pi-dashboard-plugin.hostApi`: `^MAJOR.MINOR[.PATCH]` or exact `MAJOR.MINOR.PATCH`. Current `PLUGIN_HOST_API_VERSION = "1.1.0"` (1.1.0 added slot `composer-dock-process-group`, `ComposerDockRow`, `ProcessGroupSummary`; claim of it needs `^1.1`) (`packages/shared/src/dashboard-plugin/host-api.ts`).
+- Manifest `pi-dashboard-plugin.hostApi`: `^MAJOR.MINOR[.PATCH]` or exact `MAJOR.MINOR.PATCH`. Current `PLUGIN_HOST_API_VERSION = "2.8.0"` (2.8.0 added manifest `mcpTools`, `routeTiers`, `mcpDenylist`, `cardSections`, `toolCallCategories`, automation `summarize`; see [`plugin-seams.md`](plugin-seams.md) "Manifest declaration seams") (`packages/shared/src/dashboard-plugin/host-api.ts`).
 - ONE range covers both halves (server entry + client). Checked at discovery. Result in `PluginStatus.hostApi`.
 - `workspace` / `bundled` source: mismatch = warning only.
 - `installed` / `pi-package` source: mismatch refuses both halves. Server entry not loaded (error `host-api`). Client `delivery: "refused"`, reason `host-api`.
@@ -192,7 +192,7 @@ Package `@blackbelt-technology/dashboard-plugin-runtime`. Layers:
 - Host `index.css` first rule: `@layer plugin-utilities, theme, base, components, utilities;`. Plugin utilities sit below host layers.
 - Plugin CSS never overrides a host element. Unlayered rules beat every layer (old template hid host sidebar). Preset emits no unlayered utilities.
 - Residual: plugin-only variant class cannot override host-defined base class on a plugin element.
-- Host API 2.6.0. Rebuild third-party runtime plugins with new preset.
+- Host API 2.8.0 (current; CSS layer contract since 2.6.0). Rebuild third-party runtime plugins with new preset.
 - Theme via host CSS custom properties (`index.css` `:root` / `[data-theme]`) and `HOST_FX_CLASSES`. Both in surface snapshot.
 - Public token names: those named in `packages/dashboard-plugin-skill/.pi/skills/dashboard-plugin-scaffold/references/host-design.md`.
 - Build-time plugins: client `@source` coverage = generated tracked `packages/client/src/generated/plugin-sources.css`.
