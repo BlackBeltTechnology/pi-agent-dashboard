@@ -2089,8 +2089,8 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
         path: p,
         hostGateMode: resolveHostGateMode(process.env.PI_DASHBOARD_HOST_GATE, liveHostGateMode()).mode,
       }),
-    onBridgeRegister: (sid, identity) => {
-      const outcome = extensionReloadGuard.onRegister(sid, identity);
+    onBridgeRegister: (sid, identity, sessionFile) => {
+      const outcome = extensionReloadGuard.onRegister(sid, identity, sessionFile);
       if (outcome !== "skipped") {
         console.log(`[runtime-overlay] bridge register session=${sid} extension=${identity?.dir ?? "(none)"} outcome=${outcome}`);
       }

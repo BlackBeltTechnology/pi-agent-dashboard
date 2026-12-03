@@ -13,6 +13,10 @@
  * Only a dispatch that lands consumes the one reload. A later register
  * (converged or not) supersedes a pending attempt.
  *
+ * The "reloaded once" record is keyed by the session's transcript file when
+ * known: pi may re-register after `/reload` under a NEW session id (same
+ * file), and an id-keyed record let that loop forever.
+ *
  * See change: electron-runtime-overlay-updates.
  */
 import fs from "node:fs";
@@ -35,7 +39,8 @@ interface ExtensionMismatch {
 type RegisterOutcome = "skipped" | "match" | "scheduled" | "mismatch";
 
 export interface ExtensionReloadGuard {
-  onRegister(sessionId: string, identity: BridgeExtensionIdentity | undefined): RegisterOutcome;
+  /** `sessionFile` links a post-reload re-register under a new id to its predecessor. */
+  onRegister(sessionId: string, identity: BridgeExtensionIdentity | undefined, sessionFile?: string): RegisterOutcome;
   /** Persisting mismatches (after the one reload). */
   mismatches(): ExtensionMismatch[];
 }
@@ -89,7 +94,7 @@ export function createExtensionReloadGuard(opts: {
   const settleMs = opts.settleMs ?? 6_000;
   const retryMs = opts.retryMs ?? 2_000;
   const maxWaitMs = opts.maxWaitMs ?? 10 * 60_000;
-  /** sessionId → runtime id whose one reload has landed. */
+  /** lineage key (sessionFile ?? sessionId) → runtime id whose one reload has landed. */
   const reloadedFor = new Map<string, string>();
   /** sessionId → pending attempt timer. */
   const pending = new Map<string, ReturnType<typeof setTimeout>>();
@@ -101,20 +106,20 @@ export function createExtensionReloadGuard(opts: {
     pending.delete(sessionId);
   };
 
-  const schedule = (sessionId: string, runtimeId: string, delay: number, deadline: number) => {
+  const schedule = (sessionId: string, key: string, runtimeId: string, delay: number, deadline: number) => {
     cancel(sessionId);
     const timer = setTimeout(() => {
       pending.delete(sessionId);
       if (opts.active()?.runtimeId !== runtimeId) return; // superseded runtime
       const retry = () => {
-        if (Date.now() + retryMs <= deadline) schedule(sessionId, runtimeId, retryMs, deadline);
+        if (Date.now() + retryMs <= deadline) schedule(sessionId, key, runtimeId, retryMs, deadline);
       };
       if (opts.isBusy?.(sessionId)) return retry();
       Promise.resolve()
         .then(() => opts.reload(sessionId))
         .then((outcome) => {
           if (FAILED_OUTCOMES.has(outcome)) retry();
-          else reloadedFor.set(sessionId, runtimeId);
+          else reloadedFor.set(key, runtimeId);
         })
         .catch((err: unknown) => {
           console.warn(`[runtime-overlay] extension reload failed session=${sessionId}: ${String(err)}`);
@@ -126,27 +131,28 @@ export function createExtensionReloadGuard(opts: {
   };
 
   return {
-    onRegister(sessionId, identity) {
+    onRegister(sessionId, identity, sessionFile) {
       const active = opts.active();
       if (!active) return "skipped";
+      const key = sessionFile || sessionId;
       const expected = realpath(active.dir);
       const reported = identity?.dir ? realpath(identity.dir) : null;
       const versionDiffers = !!active.version && !!identity?.version && identity.version !== active.version;
       if (reported === expected && !versionDiffers) {
         cancel(sessionId);
-        mismatched.delete(sessionId);
+        mismatched.delete(key);
         return "match";
       }
-      if (reloadedFor.get(sessionId) === active.runtimeId) {
+      if (reloadedFor.get(key) === active.runtimeId) {
         cancel(sessionId);
-        mismatched.set(sessionId, { sessionId, runtimeId: active.runtimeId, expected, reported, at: Date.now() });
+        mismatched.set(key, { sessionId, runtimeId: active.runtimeId, expected, reported, at: Date.now() });
         opts.onMismatch?.(
           sessionId,
           `extension_mismatch runtime=${active.runtimeId} expected=${expected}@${active.version ?? "?"} reported=${reported ?? "(none)"}@${identity?.version ?? "?"}`,
         );
         return "mismatch";
       }
-      schedule(sessionId, active.runtimeId, settleMs, Date.now() + maxWaitMs);
+      schedule(sessionId, key, active.runtimeId, settleMs, Date.now() + maxWaitMs);
       return "scheduled";
     },
     mismatches: () => [...mismatched.values()],

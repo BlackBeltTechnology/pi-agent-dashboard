@@ -99,6 +99,21 @@ describe("extension reload guard (D8)", () => {
     ]);
   });
 
+  it("a reload that re-registers under a NEW session id (same transcript) still counts as reloaded — no loop", async () => {
+    const { guard, reload, onMismatch } = setup();
+    const file = "/home/u/.pi/agent/sessions/docs/a.jsonl";
+    expect(guard.onRegister("s1", { dir: "/rt/0.9.0/ext" }, file)).toBe("scheduled");
+    await vi.advanceTimersByTimeAsync(SETTLE);
+    expect(reload).toHaveBeenCalledWith("s1");
+    // pi came back from /reload with a fresh id but the same session file
+    expect(guard.onRegister("s2", { dir: "/rt/0.9.0/ext" }, file)).toBe("mismatch");
+    await vi.advanceTimersByTimeAsync(SETTLE * 3);
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(onMismatch).toHaveBeenCalledWith("s2", expect.stringContaining("extension_mismatch"));
+    // a different transcript is a different session: it gets its own reload
+    expect(guard.onRegister("s3", { dir: "/rt/0.9.0/ext" }, "/other.jsonl")).toBe("scheduled");
+  });
+
   it("a re-register during the settle window reschedules (one reload, not two)", async () => {
     const { guard, reload } = setup();
     guard.onRegister("s1", { dir: "/rt/0.9.0/ext" });

@@ -330,6 +330,7 @@ export interface EventWiringDeps {
   onBridgeRegister?: (
     sessionId: string,
     identity: import("@blackbelt-technology/pi-dashboard-shared/protocol.js").BridgeExtensionIdentity | undefined,
+    sessionFile?: string,
   ) => void;
   /**
    * Hub half of credential-vault env delivery. Absent in minimal wirings: the
@@ -1699,7 +1700,7 @@ export function wireEvents(deps: EventWiringDeps): void {
     }
 
     if (msg.type === "session_register") {
-      if (!msg.provisional) deps.onBridgeRegister?.(sessionId, msg.extensionIdentity);
+      if (!msg.provisional) deps.onBridgeRegister?.(sessionId, msg.extensionIdentity, msg.sessionFile);
       // Release the bridge's held plugin declarations: manifest ownership table.
       // See change: move-subagents-to-plugin (D1).
       piGateway.sendToSession(sessionId, pluginOwnership.table());

@@ -162,6 +162,12 @@ After a runtime is committed or rolled back, the pi settings SHALL reference exa
 - **WHEN** a session still reports a non-matching extension after its reload for the active runtime
 - **THEN** it SHALL NOT be reloaded again for that runtime AND the mismatch SHALL be reported as a diagnostic
 
+#### Scenario: Reload re-registers under a new session id
+
+- **WHEN** a reloaded session re-registers under a new session id with the same session file AND still reports a non-matching extension
+- **THEN** it SHALL be treated as the already-reloaded session: it SHALL NOT be reloaded again for that runtime AND the mismatch SHALL be reported as a diagnostic
+- **AND** a session with a different session file SHALL still get its own single reload
+
 #### Scenario: Rollback to bundle
 
 - **WHEN** the active runtime falls back to the bundle

@@ -4,6 +4,7 @@
  * fallback and "Stop all running".
  *
  * See change: background-subagent-ux (test-plan #E1–#E8, #F11, #F12; D5).
+ * See change: fix-background-subagent-ux-regressions (test-plan #E1–#E6, #O1–#O4; D2, D2b).
  */
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -39,8 +40,11 @@ const setMap = (...subs: SubagentState[]) => {
   subagents = new Map(subs.map((s) => [s.id, s]));
 };
 
-function renderControl(toolInput: Rec, toolDetails: Rec | undefined, result = "raw tool text") {
-  return render(
+function renderControl(toolInput: Rec, toolDetails: Rec | undefined, result = "raw tool text", status = "complete") {
+  return render(controlElement(toolInput, toolDetails, result, status));
+}
+function controlElement(toolInput: Rec, toolDetails: Rec | undefined, result = "raw tool text", status = "complete") {
+  return (
     <AgentControlRenderer
       toolName="AgentControl"
       toolInput={toolInput}
@@ -48,9 +52,9 @@ function renderControl(toolInput: Rec, toolDetails: Rec | undefined, result = "r
       result={result}
       sessionId="s1"
       pluginContext={{} as never}
-      status="complete"
+      status={status as never}
       context={{ sessionId: "s1" }}
-    />,
+    />
   );
 }
 const titles = (v: ReturnType<typeof render>) => v.queryAllByTestId("composer-dock-row-title").map((e) => e.textContent);
@@ -124,7 +128,7 @@ describe("AgentControl rows", () => {
     expect(lines).toEqual(expect.arrayContaining(["Wrote FAQ", "529 overloaded"]));
   });
 
-  it("orders asking → finished in result → running by newest frame → older finished (#E5)", () => {
+  it("orders asking → finished in result → running in listed order → older finished (#O3)", () => {
     setMap(
       asSub("old", "Older", "completed", { result: "old" }),
       asSub("r1", "R1", "running", { lastFrameAt: 10 }),
@@ -145,7 +149,7 @@ describe("AgentControl rows", () => {
         entries: [{ seq: 1, id: "bg-new", kind: "done", text: "new", run: 1 }],
       },
     );
-    expect(titles(v)).toEqual(["Ask", "Fresh", "R2", "R1", "Older"]);
+    expect(titles(v)).toEqual(["Ask", "Fresh", "R1", "R2", "Older"]);
   });
 
   it("resolves ids through details.agents, then backgroundId; unresolved → minimal row (#E6)", () => {
@@ -214,5 +218,80 @@ describe("Show all (#F11)", () => {
     fireEvent.click(v.getByRole("button", { name: "Show all" }));
     expect(v.getAllByTestId("background-agent-row")).toHaveLength(22);
     expect(v.queryByTestId("agent-control-more")).toBeNull();
+  });
+});
+
+describe("wait progress rows (blocking wait)", () => {
+  const stateOf = (v: ReturnType<typeof render>) => v.getAllByTestId("background-agent-row").map((r) => r.getAttribute("data-state"));
+
+  it("resolves a linked bg id to its running subagent (#E1)", () => {
+    setMap(asSub("A", "spike", "running", { backgroundId: "bg-cd0b64" }));
+    const v = renderControl({ action: "wait", ids: ["bg-cd0b64"] }, { progress: ["bg-cd0b64"] }, "Waiting…", "running");
+    expect(titles(v)).toEqual(["spike"]);
+    expect(stateOf(v)).toEqual(["running"]);
+  });
+
+  it("reads an unresolved id from its progress line (#E2)", () => {
+    const v = renderControl(
+      { action: "wait", ids: ["bg-cd0b64"] },
+      { progress: ["bg-cd0b64"] },
+      "bg-cd0b64: running (spike — Tool spike @free) run 1 turn 4",
+      "running",
+    );
+    expect(titles(v)).toEqual(["spike"]);
+    expect(stateOf(v)).toEqual(["running"]);
+  });
+
+  it("renders an id without a line as running (#E3)", () => {
+    const v = renderControl({ action: "wait", ids: ["bg-zz"] }, { progress: ["bg-zz"] }, "Waiting…", "running");
+    expect(titles(v)).toEqual(["bg-zz"]);
+    expect(stateOf(v)).toEqual(["running"]);
+  });
+
+  it("counts a queued line without a row (#E4)", () => {
+    const v = renderControl({ action: "wait", ids: ["bg-q1"] }, { progress: ["bg-q1"] }, "bg-q1: queued (Run — task) queued #2", "running");
+    expect(v.queryAllByTestId("background-agent-row")).toHaveLength(0);
+    expect(v.getByTestId("agent-control-summary").textContent).toBe("1 queued");
+  });
+
+  it("renders an unknown status word as running (#E5)", () => {
+    const v = renderControl({ action: "wait", ids: ["bg-n1"] }, { progress: ["bg-n1"] }, "bg-n1: paused (Run — task) run 1", "running");
+    expect(stateOf(v)).toEqual(["running"]);
+  });
+
+  it("keeps the minimal stopped row once the wait ended without final details (#E6)", () => {
+    const v = renderControl({ action: "wait", ids: ["bg-zz"] }, { progress: ["bg-zz"] }, "Waiting…", "error");
+    expect(titles(v)).toEqual(["bg-zz"]);
+    expect(stateOf(v)).toEqual(["stopped"]);
+  });
+});
+
+describe("stable row order", () => {
+  const listed = { agents: [record("bg-r1", "r1", "R1", "running"), record("bg-r2", "r2", "R2", "running")], entries: [] as Rec[] };
+
+  it("a frame never reorders rows (#O1)", () => {
+    setMap(asSub("r1", "R1", "running", { lastFrameAt: 10 }), asSub("r2", "R2", "running", { lastFrameAt: 20 }));
+    const v = renderControl({ action: "wait" }, listed);
+    expect(titles(v)).toEqual(["R1", "R2"]);
+    setMap(asSub("r1", "R1", "running", { lastFrameAt: 30 }), asSub("r2", "R2", "running", { lastFrameAt: 20 }));
+    v.rerender(controlElement({ action: "wait" }, { ...listed }));
+    expect(titles(v)).toEqual(["R1", "R2"]);
+  });
+
+  it("a state change moves the row, and moves it back (#O2)", () => {
+    setMap(asSub("r1", "R1", "running", { lastFrameAt: 10 }), asSub("r2", "R2", "running", { lastFrameAt: 5, asking: { questionId: "q1" } }));
+    const v = renderControl({ action: "wait" }, listed);
+    expect(titles(v)).toEqual(["R2", "R1"]);
+    setMap(asSub("r1", "R1", "running", { lastFrameAt: 10 }), asSub("r2", "R2", "running", { lastFrameAt: 40 }));
+    v.rerender(controlElement({ action: "wait" }, { ...listed }));
+    expect(titles(v)).toEqual(["R1", "R2"]);
+  });
+
+  it("an agent finishing during the wait moves when the result lists it (#O4)", () => {
+    setMap(asSub("r1", "R1", "completed", { lastFrameAt: 10 }), asSub("r2", "R2", "running", { lastFrameAt: 20 }));
+    const v = renderControl({ action: "wait" }, listed);
+    expect(titles(v)).toEqual(["R2", "R1"]);
+    v.rerender(controlElement({ action: "wait" }, { ...listed, entries: [{ seq: 1, id: "bg-r1", kind: "done", text: "ok", run: 1 }] }));
+    expect(titles(v)).toEqual(["R1", "R2"]);
   });
 });

@@ -3,6 +3,7 @@
  * the quiet-row reconcile timer of the subagents bridge entry.
  *
  * See change: background-subagent-ux (test-plan #F5, #E13, #X1–#X3, #X6–#X11).
+ * See change: fix-background-subagent-ux-regressions (test-plan #X1–#X4, #X6: spawn identity snapshot).
  */
 import {
   BRIDGE_READY_CHANNEL,
@@ -227,5 +228,74 @@ describe("quiet-row reconcile", () => {
     vi.advanceTimersByTime(30_000);
     expect(debugLog).toHaveBeenCalledTimes(1);
     expect(debugLog.mock.calls[0][1]).toEqual({ sessionId: "sess-1", quietAgents: 2, answered: true });
+  });
+});
+
+describe("spawn identity snapshot", () => {
+  const linked = () => [{ id: "bg-1", agentId: "A", status: "running" }];
+
+  it("publishes one quiet snapshot with the bg id one macrotask after the created frame (fix #X1)", () => {
+    const pi = fakePi(linked);
+    activate(pi);
+    pi.events.emit("subagents:created", { id: "A", ...bg });
+    expect(snapshots(pi)).toHaveLength(0);
+    vi.advanceTimersByTime(0);
+    const snaps = snapshots(pi);
+    expect(snaps).toHaveLength(1);
+    expect(snaps[0]).toMatchObject({ kind: "quiet", entries: [{ agentId: "A", id: "bg-1", status: "running" }] });
+  });
+
+  it("queries once per agent across repeated lifecycle frames (fix #X2)", () => {
+    const pi = fakePi(linked);
+    activate(pi);
+    pi.events.emit("subagents:created", { id: "A", ...bg });
+    pi.events.emit("subagents:started", { id: "A", ...bg });
+    pi.events.emit("subagents:created", { id: "A", ...bg });
+    vi.advanceTimersByTime(0);
+    expect(queries(pi)).toBe(1);
+  });
+
+  it("queries once even when the producer does not list the agent (fix #X3)", () => {
+    const pi = fakePi(() => []);
+    activate(pi);
+    pi.events.emit("subagents:created", { id: "A", ...bg });
+    vi.advanceTimersByTime(0);
+    pi.events.emit("subagents:created", { id: "A", ...bg });
+    vi.advanceTimersByTime(0);
+    expect(queries(pi)).toBe(1);
+  });
+
+  it("a session shutdown cancels a pending spawn snapshot", () => {
+    const handlers = new Map<string, (e: unknown, c: unknown) => void>();
+    const pi = fakePi(linked);
+    activate({ events: pi.events, on: (ev: string, h: (e: unknown, c: unknown) => void) => handlers.set(ev, h) });
+    pi.events.emit("subagents:created", { id: "A", ...bg });
+    handlers.get("session_shutdown")?.({}, {});
+    vi.advanceTimersByTime(0);
+    expect(queries(pi)).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("never queries for a foreground spawn (fix #X4)", () => {
+    const pi = fakePi(() => []);
+    activate(pi);
+    pi.events.emit("subagents:created", { id: "F", details: {} });
+    vi.advanceTimersByTime(0);
+    expect(queries(pi)).toBe(0);
+  });
+
+  it("a bridge-ready retry does not swallow the spawn link (fix #X6)", () => {
+    let answer = false;
+    const pi = fakePi(() => (answer ? linked() : undefined));
+    activate(pi);
+    pi.events.emit(BRIDGE_READY_CHANNEL, {});
+    expect(snapshots(pi)).toHaveLength(0);
+    answer = true;
+    pi.events.emit("subagents:created", { id: "A", ...bg });
+    expect(snapshots(pi).map((s) => s.kind)).toEqual(["init"]);
+    vi.advanceTimersByTime(0);
+    const snaps = snapshots(pi);
+    expect(snaps.map((s) => s.kind)).toEqual(["init", "quiet"]);
+    expect(snaps[1]).toMatchObject({ entries: [{ agentId: "A", id: "bg-1" }] });
   });
 });

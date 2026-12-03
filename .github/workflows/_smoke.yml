@@ -170,14 +170,16 @@ jobs:
         # Exercises isVirtualMachine + defaultGetCmdline against LIVE PowerShell
         # on a real Windows host (stub unit tests can't) and asserts no wmic /
         # 'not recognized' leak to stderr. See change: replace-wmic-with-powershell.
+        # pnpm exec, not npx (all three steps): npm 11.21 (Node 26.14) npx on
+        # Windows resolves .bin shim targets against cwd -> ..\tsx\dist\cli.mjs.
         shell: pwsh
-        run: npx tsx scripts/windows-introspection-smoke.ts
+        run: pnpm exec tsx scripts/windows-introspection-smoke.ts
       - name: Windows forbidden grant-subjects smoke (platform-scoped list)
         # The host's %SystemRoot% is listed and no POSIX directory leaks in as
         # drive-rooted junk (C:\etc). Unit tests can only simulate win32 on
         # POSIX. See change: surface-denial-remedy-in-previews (test-plan #E24).
         shell: pwsh
-        run: npx tsx scripts/windows-forbidden-subjects-smoke.ts
+        run: pnpm exec tsx scripts/windows-forbidden-subjects-smoke.ts
       - name: Windows boot-parent-liveness smoke (koffi Tier-2 load)
         # Proves boot-parent-liveness Tier-2 (koffi OpenProcess +
         # WaitForSingleObject) loads on a REAL Windows host — unit tests cannot
@@ -185,7 +187,7 @@ jobs:
         # the ACTIVE tier is "tier2" (not the Tier-1 fallback). Guards a silent
         # Windows-wide degrade. See change: electron-attach-ownership-fixes (1b.4).
         shell: pwsh
-        run: npx tsx scripts/windows-liveness-smoke.ts
+        run: pnpm exec tsx scripts/windows-liveness-smoke.ts
 
   # In-place upgrade continuity on Node 26 (test-plan #X7). A server started by
   # the last release that selected jiti on Node 26 keeps `--import <jiti>` in its

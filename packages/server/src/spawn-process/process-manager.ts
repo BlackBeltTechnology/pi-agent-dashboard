@@ -372,6 +372,12 @@ export function buildSpawnEnv(
   // non-blocking finding — grandchild marker leak).
   delete env.PI_DASHBOARD_ELECTRON;
   delete env.PI_DASHBOARD_RESOURCES_PATH;
+  // Same class: the Electron runtime-overlay identity (D8). A leaked set makes
+  // a server started from inside a session (e.g. a checkout dev server) claim
+  // the Electron runtime, re-register ITS extension in settings.json and
+  // /reload every session on another extension. Electron re-stamps these on
+  // its own server spawns; no pi session reads them.
+  for (const k of RUNTIME_OVERLAY_ENV) delete env[k];
   // context-mode's bridge-internal recursion guard / idle reaper vars. A server
   // started from inside a context-mode sandbox would otherwise hand them to
   // every session, where context-mode silently disables its `ctx_*` tools.
@@ -608,6 +614,18 @@ export function buildInteractivePiArgs(options?: SessionOptions): string[] {
  * shell of its own, so `shellEscape` is still applied to the pane tokens (pi
  * invocation + session flags). Do not strip it.
  */
+/**
+ * Electron runtime-overlay identity (D8): owned by the server Electron spawned,
+ * never by its sessions. Stripped from every session env (and `env -u`'d in
+ * tmux panes, whose env comes from the long-lived tmux server).
+ */
+const RUNTIME_OVERLAY_ENV = [
+  "PI_DASHBOARD_ELECTRON_INSTANCE",
+  "PI_DASHBOARD_RUNTIME_ID",
+  "PI_DASHBOARD_RUNTIME_ORIGIN",
+  "PI_DASHBOARD_EXTENSION_DIR",
+] as const;
+
 export function buildTmuxCommand(
   cwd: string,
   sessionExists: boolean,
@@ -627,6 +645,7 @@ export function buildTmuxCommand(
     "CONTEXT_MODE_BRIDGE_DEPTH",
     "-u",
     "CONTEXT_MODE_BRIDGE_IDLE_MS",
+    ...RUNTIME_OVERLAY_ENV.flatMap((k) => ["-u", k]),
     ...piInvocation.map(shellEscape),
     ...sessionFlagsToArgv(options ?? {}).map(shellEscape),
   ].join(" ");

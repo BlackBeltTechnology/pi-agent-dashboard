@@ -147,7 +147,7 @@ Before spawning any runtime (candidate, rollback target, bundle), Electron regis
 
 Electron stamps `PI_DASHBOARD_EXTENSION_DIR` at spawn (except `devMonorepo`). Server `activeExtensionFromEnv()` validates it: Electron owner token set, dir is a real dir, `package.json#name` is the dashboard extension. Anything else → null (fail closed).
 
-On every bridge (re-)register, `createExtensionReloadGuard()` compares the bridge's reported identity (realpath dir + version) with the active one. Mismatch → one `/reload` per session per active runtime id (`reloadedFor` map → no loop). Persistent mismatch after the reload → `extension_mismatch` diagnostic for the Doctor row. Late-reconnecting bridges converge when they register.
+On every bridge (re-)register, `createExtensionReloadGuard()` compares the bridge's reported identity (realpath dir + version) with the active one. Mismatch → one `/reload` per session per active runtime id. `reloadedFor` keyed by lineage = `sessionFile ?? sessionId` (`onRegister(sid, identity, sessionFile?)`, `sessionFile` from `session_register`). Re-register under new id, same session file → no 2nd reload (id-keyed record looped every ~10s on empty session). Persistent mismatch after the reload → `extension_mismatch` diagnostic for the Doctor row. Late-reconnecting bridges converge when they register.
 
 Runtime identity env (`runtimeIdentityEnv()`): `PI_DASHBOARD_RUNTIME_ID`, `PI_DASHBOARD_RUNTIME_ORIGIN`, `PI_DASHBOARD_ELECTRON_INSTANCE` (per-app token surviving `/api/restart`). `/api/health.runtime` echoes these; `owner` gates the switch.
 
