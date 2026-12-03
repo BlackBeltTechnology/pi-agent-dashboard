@@ -1,6 +1,0 @@
-{
-  "status": "accepted",
-  "by": "user",
-  "note": "User approved (pi-flows 0.14). Frames 1-12 are the accepted design; earlier exploration frames (answer-on-card, fork fallback words, run context, parent:required badge, Run-attach options B-D, 0.13 problem) were removed. Asking = existing step node purple + ? icon (stripe kept). Agent card: purple border, 'question' badge before the kind/loop badge, Question block styled like LogBlock 'Program log' (QUESTION \u00b7 remaining, 2-line clamp, options inline if <=4 and each <=16 chars else 'N options', no options 'free answer', chevron -> full text + numbered options + context, footer 'unread' + Ask session -> disabled 'Sent' / note 'sent' (confirmed by flow:ask-session-result)). Card action row unchanged. History close lines: answered: X / timed out, took default: X / sent to the fork decider / timed out / cancelled. Agent cards line pill '? N question(s) \u00b7 next'; no count in the expanded header. Waiting run: static purple ? + 'waiting for answer' (mixed: spinner + 'N waiting for answer'); collapsed header adds pill + Ask session; FLOWS badge waiting/mixed + Ask session. Ask session emits flow:ask-session (pi-flows posts the question). Run attaches (notifyParent); AUTO removed.",
-  "at": "2026-11-30T13:27:04.165054Z"
-}
