@@ -62,7 +62,7 @@ async function build(pkgDir) {
     // Bundled client-utils helpers (MinimalChatView, useZoomPan…) carry Tailwind classes too.
     styles: m.clientStyles ? { sources: ["src", ...(fs.existsSync(clientUtils) ? [path.relative(pkgDir, clientUtils)] : [])] } : false,
   });
-  console.info(`[build-plugin-client] ${m.id} → ${path.relative(repoRoot, path.join(pkgDir, OUT_DIR))}`);
+  console.error(`[build-plugin-client] ${m.id} → ${path.relative(repoRoot, path.join(pkgDir, OUT_DIR))}`);
 }
 
 function prepack(pkgDir) {
