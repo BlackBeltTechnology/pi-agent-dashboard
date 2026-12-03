@@ -343,14 +343,14 @@ docker rmi pi-dashboard-electron-builder                 # Docker build image
 
 | Runner | Platform | Outputs | Notes |
 |--------|----------|---------|-------|
-| `macos-14` | darwin/arm64 | `.dmg` | Native ARM |
-| `macos-13` | darwin/x64 | `.dmg` | Native Intel |
+| `macos-latest` | darwin/arm64 | `.dmg` | Native ARM |
+| `macos-15-intel` | darwin/x64 | `.dmg` | Native Intel |
 | `ubuntu-latest` | linux/x64 | `.deb` + `.AppImage` | Installs dpkg, fakeroot, libarchive-tools |
 | `windows-latest` | win32/x64 | `.exe` (NSIS) | Native, no Wine needed |
 
 Each runner builds natively. No cross-compilation in CI. Release job creates draft GitHub Release with all artifacts.
 
-**macOS launch smoke (in-CI).** `_electron-build.yml` macOS legs run `qa/tests/09-electron-mac-launch.sh` after deployment-target floor check. Direct-execs built `.app` (`--disable-gpu`; seeds `first-run-done` to skip wizard); asserts `/api/health` 200 + `launchSource==electron` + server.log non-empty + no `FATAL` within 120s. Each leg execs own arch (`macos-14`→arm64, `macos-15-intel`→x64). Only dynamic launch proof on macOS; exercises `selectLaunchSource`+`spawnFromSource`+`spawnDetached` end-to-end. Boot-proof only: runner OS above advertised floor (13.0). Floor-proof on oldest allowed macOS (13.0) remains QA gap (needs macOS-13 VM). Static `otool minos` floor check stays label-only complement.
+**macOS launch smoke (in-CI).** `_electron-build.yml` macOS legs run `qa/tests/09-electron-mac-launch.sh` after deployment-target floor check. Direct-execs built `.app` (`--disable-gpu`; seeds `first-run-done` to skip wizard); asserts `/api/health` 200 + `launchSource==electron` + server.log non-empty + no `FATAL` within 120s. Each leg execs own arch (`macos-latest`→arm64, `macos-15-intel`→x64). Only dynamic launch proof on macOS; exercises `selectLaunchSource`+`spawnFromSource`+`spawnDetached` end-to-end. Boot-proof only: runner OS above advertised floor (13.0). Floor-proof on oldest allowed macOS (13.0) remains QA gap (needs macOS-13 VM). Static `otool minos` floor check stays label-only complement.
 
 **Local testing with `act`**: Only Linux jobs work (Docker-based). macOS/Windows need real runners.
 

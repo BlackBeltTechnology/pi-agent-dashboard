@@ -5,8 +5,10 @@ Files in this directory. One row per file. Non-source area (migrated from `docs/
 | File | Purpose |
 |------|---------|
 | `_windows-introspection-probe.ts` | Probe child for Windows introspection smoke. Imports real… → see `_windows-introspection-probe.ts.AGENTS.md` |
+| `assert-blender-real-executed.mjs` | `ci.yml` `blender-real` assert step. argv[2] report (default `test-results/vitest.json`). Fails unless `real-binary` + `real-lifecycle` suites have ≥1 passed + 0 notPassed; handles backslash paths. See change: rehearse-runtime-asset-matrix. |
 | `assert-bundled-plugins-published.mjs` | Gate #X17. → see `assert-bundled-plugins-published.mjs.AGENTS.md` |
 | `assert-runtime-release.mjs` | Release shape check #X16. → see `assert-runtime-release.mjs.AGENTS.md` |
+| `blender-real-gate.mjs` | `ci.yml` `blender-real` gate step, node-native (bash+pwsh). `runGate({event,baseRef,outputFile,git,log})` appends `run=true|false` to `GITHUB_OUTPUT`; non-PR → true, no git. Exports `TOUCH_RE`, `SKIP_NOTICE`. See change: rehearse-runtime-asset-matrix. |
 | `build-runtime-canary.mjs` | Builds the runtime canary fixture + variants with the SDK preset. → see `build-runtime-canary.mjs.AGENTS.md` |
 | `build-claude-plugin-zip.mjs` | Zips `packages/claude-plugin/` (manifest at zip root) to… → see `build-claude-plugin-zip.mjs.AGENTS.md` |
 | `build.sh` | Type-check + build dashboard. Flags: --check-only (tsc --noEmit only), --client-only (Vite build only). Auto-runs npm install if node_modules absent. |

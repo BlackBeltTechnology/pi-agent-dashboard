@@ -758,12 +758,6 @@ describe("publish.yml — runtime release contract (electron-runtime-release-pip
     expect(job("publish")).toMatch(/assert-bundled-plugins-published\.mjs[^\n]*\|\|[^\n]*break/);
   });
 
-  it("runtime-asset builds per platform after publish and uploads as electron-*", () => {
-    expect(job("runtime-asset")).not.toBe("");
-    expect(parseNeeds(job("runtime-asset"))).toContain("publish");
-    expect(job("runtime-asset")).toContain("scripts/build-runtime-asset.mjs");
-    expect(job("runtime-asset")).toMatch(/name:\s*electron-runtime-/);
-  });
 
   it("github-release waits for runtime-asset", () => {
     expect(parseNeeds(job("github-release"))).toContain("runtime-asset");
@@ -1057,5 +1051,181 @@ describe("publish.yml — release-gate clause 6: no budget lane on the release p
     workflows["publish.yml"] += "\n    new-callee:\n      uses: ./.github/workflows/_new.yml\n";
     workflows["_new.yml"] = "jobs:\n  x:\n    env:\n      RUN_BUDGET_TESTS: 1\n";
     expect(() => assertNoBudgetLane(workflows, scripts)).toThrow(/_new\.yml/);
+  });
+});
+
+// ── Runtime-asset callee + release call (change: rehearse-runtime-asset-matrix) ──
+// design D1/D6: the release `runtime-asset` job is a `uses:` call of the
+// reusable `_runtime-asset.yml` (release mode: no registry_url). The callee
+// keeps the release steps (install, build, upload) and never restores a cache.
+// Checked on the parsed YAML; violations name the job/step and the field.
+const RUNTIME_ASSET_CALLEE_PATH = path.join(REPO_ROOT, ".github", "workflows", "_runtime-asset.yml");
+const ELECTRON_BUILD_PATH = path.join(REPO_ROOT, ".github", "workflows", "_electron-build.yml");
+
+type GhStep = { name?: string; uses?: string; run?: string; if?: string; "working-directory"?: string; with?: Record<string, unknown> };
+
+function releaseCallViolations(publishText: string): string[] {
+  const out: string[] = [];
+  const j = parseYaml(publishText)?.jobs?.["runtime-asset"];
+  if (!j) return ["runtime-asset: job missing"];
+  const needs: string[] = Array.isArray(j.needs) ? j.needs : j.needs ? [j.needs] : [];
+  if (j.uses !== "./.github/workflows/_runtime-asset.yml") out.push(`runtime-asset: uses must be ./.github/workflows/_runtime-asset.yml (got ${JSON.stringify(j.uses)})`);
+  if (!needs.includes("publish")) out.push(`runtime-asset: needs must contain publish (got ${JSON.stringify(needs)})`);
+  if (j.with?.ref !== "${{ needs.resolve.outputs.tag }}") out.push(`runtime-asset: with.ref must be \${{ needs.resolve.outputs.tag }} (got ${JSON.stringify(j.with?.ref)})`);
+  if (j.with?.version !== "${{ needs.resolve.outputs.version }}") out.push(`runtime-asset: with.version must be \${{ needs.resolve.outputs.version }} (got ${JSON.stringify(j.with?.version)})`);
+  if (j.with && "registry_url" in j.with) out.push("runtime-asset: release call must not pass registry_url (release mode)");
+  if (j.if !== "${{ !cancelled() && needs.publish.result == 'success' }}") out.push(`runtime-asset: if must be \${{ !cancelled() && needs.publish.result == 'success' }} (got ${JSON.stringify(j.if)})`);
+  return out;
+}
+
+const stepName = (s: GhStep, i: number) => `step ${i} (${s.name ?? s.uses ?? s.run ?? "?"})`;
+
+function calleeStepViolations(calleeText: string): string[] {
+  const out: string[] = [];
+  const job = parseYaml(calleeText)?.jobs?.build;
+  if (!job) return ["_runtime-asset.yml: job build missing"];
+  const steps: GhStep[] = job.steps ?? [];
+  const expectedTimeout = "${{ inputs.registry_url != '' && 60 || 45 }}";
+  if (job["timeout-minutes"] !== expectedTimeout) out.push(`_runtime-asset.yml build: timeout-minutes must be exactly ${expectedTimeout} (got ${JSON.stringify(job["timeout-minutes"])})`);
+
+  const rootInstalls = steps.map((s, i) => [s, i] as const).filter(([s]) => /^pnpm install\b/.test(String(s.run ?? "")) && !s["working-directory"]);
+  if (rootInstalls.length !== 1) out.push(`_runtime-asset.yml: expected exactly one root pnpm install step (got ${rootInstalls.length})`);
+  for (const [s, i] of rootInstalls) {
+    const run = String(s.run).trim();
+    for (const flag of ["--frozen-lockfile", "--ignore-scripts"]) if (!run.split(/\s+/).includes(flag)) out.push(`_runtime-asset.yml ${stepName(s, i)}: root install is missing ${flag}`);
+    if (run !== "pnpm install --frozen-lockfile --ignore-scripts") out.push(`_runtime-asset.yml ${stepName(s, i)}: root install must be exactly pnpm install --frozen-lockfile --ignore-scripts`);
+  }
+
+  const builds = steps.map((s, i) => [s, i] as const).filter(([s]) => String(s.run ?? "").includes("scripts/build-runtime-asset.mjs"));
+  const buildLine = "node --import tsx scripts/build-runtime-asset.mjs --version ${{ inputs.version }} --out dist-runtime";
+  if (builds.length !== 1) out.push(`_runtime-asset.yml: expected exactly one build-runtime-asset.mjs step (got ${builds.length})`);
+  for (const [s, i] of builds) if (String(s.run).trim() !== buildLine) out.push(`_runtime-asset.yml ${stepName(s, i)}: build-runtime-asset.mjs step must run exactly ${buildLine}`);
+
+  const uploads = steps.map((s, i) => [s, i] as const).filter(([s]) => String(s.uses ?? "").startsWith("actions/upload-artifact"));
+  if (uploads.length !== 1) out.push(`_runtime-asset.yml: expected exactly one upload step (got ${uploads.length})`);
+  for (const [s, i] of uploads) {
+    if (s.with?.name !== "electron-runtime-${{ matrix.platform }}-${{ matrix.arch }}") out.push(`_runtime-asset.yml upload ${stepName(s, i)}: name must be electron-runtime-\${{ matrix.platform }}-\${{ matrix.arch }} (got ${JSON.stringify(s.with?.name)})`);
+    if (s.with?.["if-no-files-found"] !== "error") out.push(`_runtime-asset.yml upload ${stepName(s, i)}: if-no-files-found must be error`);
+  }
+
+  steps.forEach((s, i) => {
+    if (/^actions\/cache(\/|@)/.test(String(s.uses ?? ""))) out.push(`_runtime-asset.yml ${stepName(s, i)}: uses a dependency cache (${s.uses})`);
+    for (const k of ["cache", "enable-cache", "bundler-cache", "cache-from", "cache-to"]) {
+      const v = s.with?.[k];
+      if (v !== undefined && v !== null && v !== false && String(v).trim() !== "") out.push(`_runtime-asset.yml ${stepName(s, i)}: carries cache key with.${k}`);
+    }
+  });
+  return out;
+}
+
+/** The retired darwin-arm64 runner label, assembled so the repo-wide grep (test-plan #X7) stays clean. */
+const RETIRED_MACOS = ["macos", "14"].join("-");
+/** Non-comment lines naming the retired runner label. */
+function retiredRunnerLines(files: Record<string, string>): string[] {
+  const out: string[] = [];
+  for (const [file, text] of Object.entries(files))
+    text.split("\n").forEach((line, i) => {
+      if (/^\s*#/.test(line)) return;
+      if (new RegExp(`\\b${RETIRED_MACOS}\\b`).test(line)) out.push(`${file}:${i + 1}: ${line.trim()}`);
+    });
+  return out;
+}
+
+describe("runtime-asset callee + release call (rehearse-runtime-asset-matrix)", () => {
+  const publish = fs.readFileSync(WORKFLOW_PATH, "utf8");
+  const callee = fs.readFileSync(RUNTIME_ASSET_CALLEE_PATH, "utf8");
+  const electron = fs.readFileSync(ELECTRON_BUILD_PATH, "utf8");
+  const mutPublish = (fn: (j: Record<string, any>) => void) => {
+    const doc = parseYaml(publish);
+    fn(doc.jobs["runtime-asset"]);
+    return JSON.stringify(doc); // JSON is valid YAML
+  };
+  const mutCallee = (fn: (steps: GhStep[], job: Record<string, any>) => void) => {
+    const doc = parseYaml(callee);
+    fn(doc.jobs.build.steps, doc.jobs.build);
+    return JSON.stringify(doc);
+  };
+  const find = (steps: GhStep[], pred: (s: GhStep) => boolean) => steps.find(pred) as GhStep;
+  const rootInstall = (steps: GhStep[]) => find(steps, (s) => /^pnpm install\b/.test(String(s.run ?? "")) && !s["working-directory"]);
+  const upload = (steps: GhStep[]) => find(steps, (s) => String(s.uses ?? "").startsWith("actions/upload-artifact"));
+  const setupNode = (steps: GhStep[]) => find(steps, (s) => String(s.uses ?? "").startsWith("actions/setup-node"));
+
+  it("E5: release job calls the callee in release mode; github-release still gates on it", () => {
+    expect(releaseCallViolations(publish)).toEqual([]);
+    expect(calleeStepViolations(callee)).toEqual([]);
+    const gh = parseYaml(publish).jobs["github-release"];
+    expect(gh.needs).toContain("runtime-asset");
+    expect(gh.if).toContain("needs.runtime-asset.result == 'success'");
+  });
+
+  it("E6: a release call with ref github.sha fails naming runtime-asset and ref", () => {
+    const v = releaseCallViolations(mutPublish((j) => (j.with.ref = "${{ github.sha }}")));
+    expect(v.join("\n")).toMatch(/runtime-asset: with\.ref/);
+  });
+
+  it("E7: a release call passing registry_url fails naming registry_url", () => {
+    const v = releaseCallViolations(mutPublish((j) => (j.with.registry_url = "http://localhost:4873")));
+    expect(v.join("\n")).toMatch(/runtime-asset: .*registry_url/);
+  });
+
+  it("E8: a release call without needs publish fails naming publish", () => {
+    const v = releaseCallViolations(mutPublish((j) => (j.needs = ["resolve"])));
+    expect(v.join("\n")).toMatch(/runtime-asset: needs must contain publish/);
+  });
+
+  it("E9: a release call with if always() fails naming if", () => {
+    const v = releaseCallViolations(mutPublish((j) => (j.if = "${{ always() }}")));
+    expect(v.join("\n")).toMatch(/runtime-asset: if must be/);
+  });
+
+  it("E10: dropping an install flag fails naming the missing flag", () => {
+    const a = calleeStepViolations(mutCallee((st) => (rootInstall(st).run = "pnpm install --frozen-lockfile")));
+    expect(a.join("\n")).toMatch(/missing --ignore-scripts/);
+    const b = calleeStepViolations(mutCallee((st) => (rootInstall(st).run = "pnpm install --ignore-scripts")));
+    expect(b.join("\n")).toMatch(/missing --frozen-lockfile/);
+  });
+
+  it("E11: a changed build line fails naming the build-runtime-asset.mjs step", () => {
+    const v = calleeStepViolations(
+      mutCallee((st) => {
+        const s = find(st, (x) => String(x.run ?? "").includes("build-runtime-asset.mjs"));
+        s.run = String(s.run).replace("--out dist-runtime", "--out dist");
+      }),
+    );
+    expect(v.join("\n")).toMatch(/build-runtime-asset\.mjs step must run exactly/);
+  });
+
+  it("E12: upload if-no-files-found warn, or a renamed artifact, fails naming the upload step", () => {
+    const a = calleeStepViolations(mutCallee((st) => (upload(st).with!["if-no-files-found"] = "warn")));
+    expect(a.join("\n")).toMatch(/upload .*if-no-files-found/);
+    const b = calleeStepViolations(mutCallee((st) => (upload(st).with!.name = "runtime-${{ matrix.platform }}-${{ matrix.arch }}")));
+    expect(b.join("\n")).toMatch(/upload .*name must be electron-runtime-/);
+  });
+
+  it("E13: a cache in the callee (setup-node cache, actions/cache) fails naming the step", () => {
+    const a = calleeStepViolations(mutCallee((st) => (setupNode(st).with!.cache = "pnpm")));
+    expect(a.join("\n")).toMatch(/actions\/setup-node.*cache key with\.cache/);
+    const b = calleeStepViolations(mutCallee((st) => st.splice(2, 0, { uses: "actions/cache@v4", with: { path: "~/.pnpm-store", key: "k" } })));
+    expect(b.join("\n")).toMatch(/actions\/cache@v4.*dependency cache/);
+  });
+
+  it("E16: the callee timeout is exactly the two-mode expression", () => {
+    expect(calleeStepViolations(mutCallee((_s, j) => (j["timeout-minutes"] = 60))).join("\n")).toMatch(/timeout-minutes/);
+    expect(calleeStepViolations(mutCallee((_s, j) => (j["timeout-minutes"] = "${{ inputs.registry_url != '' && 60 || 60 }}"))).join("\n")).toMatch(/timeout-minutes/);
+    expect(calleeStepViolations(callee).filter((v) => v.includes("timeout"))).toEqual([]);
+  });
+
+  it("E17: the retired macOS arm64 label fails naming file and line", () => {
+    const files = { "_runtime-asset.yml": callee, "_electron-build.yml": electron, "publish.yml": publish };
+    expect(retiredRunnerLines(files)).toEqual([]);
+    const bad = electron.replace('"os":"macos-latest","platform":"darwin"', `"os":"${RETIRED_MACOS}","platform":"darwin"`);
+    expect(bad).not.toBe(electron);
+    const v = retiredRunnerLines({ ...files, "_electron-build.yml": bad });
+    expect(v).toHaveLength(1);
+    expect(v[0]).toMatch(/^_electron-build\.yml:\d+:/);
+  });
+
+  it("E18: a full-line comment naming the retired label is exempt", () => {
+    expect(retiredRunnerLines({ "publish.yml": `${publish}\n# was ${RETIRED_MACOS}\n` })).toEqual([]);
   });
 });

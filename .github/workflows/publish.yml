@@ -599,51 +599,22 @@ jobs:
   # the just-published server@X + its runtime-lock.json. Native runners only:
   # npm installs host-only native optionals (spike 1.1), so win32-arm64 (no
   # native runner) ships no asset and GitHub-source updates there fall back to
-  # npm. Matrix MUST equal RUNTIME_ASSET_TARGETS in
-  # scripts/lib/runtime-release.mjs (scripts/__tests__/runtime-release.test.mjs).
-  # Uploaded as `electron-runtime-*` so github-release's `electron-*/**/*`
-  # glob attaches it. See change: electron-runtime-release-pipeline (R3).
+  # npm. The matrix lives ONLY in the callee _runtime-asset.yml and MUST equal
+  # RUNTIME_ASSET_TARGETS in scripts/lib/runtime-release.mjs
+  # (scripts/__tests__/runtime-release.test.mjs). Release mode (no
+  # registry_url): uploads `electron-runtime-*` so github-release's
+  # `electron-*/**/*` glob attaches it. The nightly calls the same callee in
+  # rehearsal mode. See changes: electron-runtime-release-pipeline (R3),
+  # rehearse-runtime-asset-matrix.
   runtime-asset:
     needs: [resolve, publish]
     permissions:
       contents: read
     if: ${{ !cancelled() && needs.publish.result == 'success' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: macos-14,         platform: darwin, arch: arm64 }
-          - { os: macos-15-intel,   platform: darwin, arch: x64 }
-          - { os: ubuntu-latest,    platform: linux,  arch: x64 }
-          - { os: ubuntu-24.04-arm, platform: linux,  arch: arm64 }
-          - { os: windows-latest,   platform: win32,  arch: x64 }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.resolve.outputs.tag }}
-
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          # Bundled Electron Node major (packages/electron/scripts/_node-version.sh):
-          # the consumer installs the runtime under that Node.
-          node-version: 26
-          # No dependency cache: release-privileged (harden-ci-cache-poisoning D3)
-
-      # Only tsx + the stager's imports (semver, shared) are needed.
-      - run: pnpm install --frozen-lockfile --ignore-scripts
-
-      - name: Build runtime asset (${{ matrix.platform }}-${{ matrix.arch }})
-        run: node --import tsx scripts/build-runtime-asset.mjs --version ${{ needs.resolve.outputs.version }} --out dist-runtime
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: electron-runtime-${{ matrix.platform }}-${{ matrix.arch }}
-          path: dist-runtime/*
-          retention-days: 90
-          if-no-files-found: error
+    uses: ./.github/workflows/_runtime-asset.yml
+    with:
+      ref: ${{ needs.resolve.outputs.tag }}
+      version: ${{ needs.resolve.outputs.version }}
 
   # ── GitHub Release (waits for all builds) ─────────────────────
   github-release:

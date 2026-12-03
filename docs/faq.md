@@ -1611,7 +1611,7 @@ Workflow on `v*` tag:
 4. Upload to draft GitHub Release; release notes from matching `## [<version>]` section of `CHANGELOG.md`
 
 Native runners:
-- `macos-14` → arm64 `.dmg`
+- `macos-latest` → arm64 `.dmg`
 - `macos-15-intel` → x64 `.dmg`
 - `ubuntu-latest` → x64 `.deb` + `.AppImage`
 - `ubuntu-24.04-arm` → arm64 `.deb`

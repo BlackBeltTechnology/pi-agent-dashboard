@@ -1,0 +1,150 @@
+name: Runtime asset build (reusable)
+
+# Builds `pi-dashboard-runtime-<version>-<platform>-<arch>.tgz` + `.sha512` on
+# five native runners by running the consumer's own install path (stageRuntime,
+# npm source) against the server@<version> published to the registry.
+# This file holds the ONLY copy of the runtime-asset matrix; it MUST equal
+# RUNTIME_ASSET_TARGETS in scripts/lib/runtime-release.mjs
+# (scripts/__tests__/runtime-release.test.mjs).
+#
+# Consumed by:
+#   - .github/workflows/publish.yml  (release mode: registry_url empty; uploads
+#                                     `electron-runtime-<platform>-<arch>`)
+#   - .github/workflows/nightly.yml  (rehearsal mode: registry_url = loopback
+#                                     Verdaccio; publishes the nightly version
+#                                     from a second checkout `pub/`; NO upload)
+#
+# Release-privileged: no step carries a dependency-cache key, in either mode
+# (harden-ci-cache-poisoning D3). No `shell:` key: on Windows every `run:` is a
+# plain node/pnpm/npm invocation in the default pwsh.
+# See change: rehearse-runtime-asset-matrix.
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Git ref to check out (tag for release, sha for the nightly)
+        type: string
+        required: true
+      version:
+        description: Server version the asset is built for
+        type: string
+        required: true
+      registry_url:
+        description: Loopback Verdaccio URL (rehearsal mode); empty = release mode
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest,     platform: darwin, arch: arm64 }
+          - { os: macos-15-intel,   platform: darwin, arch: x64 }
+          - { os: ubuntu-latest,    platform: linux,  arch: x64 }
+          - { os: ubuntu-24.04-arm, platform: linux,  arch: arm64 }
+          - { os: windows-latest,   platform: win32,  arch: x64 }
+    runs-on: ${{ matrix.os }}
+    # Release mode keeps the 45 min of the former publish.yml job; rehearsal
+    # mode adds the publisher work (install, build, Verdaccio publish).
+    timeout-minutes: ${{ inputs.registry_url != '' && 60 || 45 }}
+    steps:
+      # Root = the asset tree: a pristine inputs.ref checkout in both modes.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      # Publisher tree (rehearsal only). The publish mutates package.json files
+      # and pnpm-lock.yaml, so it never runs in the asset tree.
+      - name: Check out the publisher tree (rehearsal)
+        if: inputs.registry_url != ''
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          path: pub
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          # Bundled Electron Node major (packages/electron/scripts/_node-version.sh):
+          # the consumer installs the runtime under that Node.
+          node-version: 26
+          # No dependency cache: release-privileged (harden-ci-cache-poisoning D3)
+
+      - name: Install the publisher tree (rehearsal)
+        if: inputs.registry_url != ''
+        working-directory: pub
+        env:
+          # `prepare` runs the client vite build, which outgrew the default heap.
+          NODE_OPTIONS: --max-old-space-size=6144
+          # Own store: the root install below stays cold, as in the release.
+          npm_config_store_dir: ${{ runner.temp }}/pnpm-store-pub
+        run: pnpm install --frozen-lockfile ${{ matrix.platform == 'linux' && matrix.arch == 'arm64' && '--ignore-scripts' || '' }}
+
+      - name: Build the publisher tree (rehearsal)
+        if: inputs.registry_url != ''
+        working-directory: pub
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: pnpm run build
+
+      - name: Install Verdaccio (rehearsal)
+        if: inputs.registry_url != ''
+        # Pinned: same pin as nightly.yml and _electron-build.yml.
+        run: npm install -g verdaccio@6.11.1
+
+      - name: Start Verdaccio (rehearsal)
+        if: inputs.registry_url != ''
+        working-directory: pub
+        env:
+          REGISTRY: ${{ inputs.registry_url }}
+        run: node scripts/nightly-verdaccio-serve.mjs
+
+      - name: Publish workspaces to Verdaccio (rehearsal)
+        if: inputs.registry_url != ''
+        working-directory: pub
+        env:
+          # Each `npm publish` prepack re-runs the client vite build; the
+          # default heap OOMs on the macOS legs (nightly run 46847728154).
+          NODE_OPTIONS: --max-old-space-size=6144
+          REGISTRY: ${{ inputs.registry_url }}
+          # Required: without it the script computes its own slug.
+          NIGHTLY_VERSION: ${{ inputs.version }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: node scripts/nightly-verdaccio-publish.mjs
+
+      # Only tsx + the stager's imports (semver, shared) are needed.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      # After the root install, so that install keeps the default registry.
+      - name: Route npm to Verdaccio for the asset build (rehearsal)
+        if: inputs.registry_url != ''
+        env:
+          REGISTRY: ${{ inputs.registry_url }}
+        run: node -e "require('fs').appendFileSync(process.env.GITHUB_ENV, 'npm_config_registry=' + process.env.REGISTRY + '\n')"
+
+      - name: Build runtime asset (${{ matrix.platform }}-${{ matrix.arch }})
+        env:
+          # The stager runs `npm ci` with install scripts; a native module
+          # compiled from source would otherwise take the runner's macOS as
+          # its floor. No-op on non-darwin legs. See design D4.
+          MACOSX_DEPLOYMENT_TARGET: '13.0'
+        run: node --import tsx scripts/build-runtime-asset.mjs --version ${{ inputs.version }} --out dist-runtime
+
+      # Release mode only: uploaded as `electron-runtime-*` so publish.yml's
+      # github-release `electron-*/**/*` glob attaches it.
+      - name: Upload runtime asset (release)
+        if: inputs.registry_url == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: electron-runtime-${{ matrix.platform }}-${{ matrix.arch }}
+          path: dist-runtime/*
+          retention-days: 90
+          if-no-files-found: error

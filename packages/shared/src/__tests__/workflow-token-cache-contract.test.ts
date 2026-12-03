@@ -59,6 +59,7 @@ const TOP_READ_FILES = [
   "publish.yml",
   "_electron-build.yml",
   "_smoke.yml",
+  "_runtime-asset.yml", // See change: rehearse-runtime-asset-matrix
   "ci-electron.yml",
   "ci-smoke.yml",
   "ci-e2e-electron.yml",
@@ -307,12 +308,30 @@ describe("workflow token + cache contract", () => {
   });
 
   it("E7: re-adding cache: pnpm to a release job fails and names file/job/step", () => {
-    for (const job of ["runtime-asset", "publish", "tag-and-push"]) {
+    // runtime-asset is a `uses:` call since rehearse-runtime-asset-matrix; its
+    // steps live in _runtime-asset.yml (covered per call site by E14).
+    for (const job of ["publish", "tag-and-push"]) {
       const vs = checkWorkflows(mutated((f) => (setupNode(f["publish.yml"].jobs[job]).with.cache = "pnpm")));
       const v = hit(vs, { rule: 1, file: "publish.yml", job });
       expect(v.length, job).toBeGreaterThan(0);
       expect(v[0].step).toMatch(/setup-node/);
     }
+  });
+
+  // See change: rehearse-runtime-asset-matrix (test-plan #E14, #E15).
+  it("E14 (rehearse-runtime-asset-matrix): a cache in the runtime-asset callee is a rule-1 violation via publish.yml:runtime-asset", () => {
+    expect(hit(checkWorkflows(real()), { rule: 1, file: "_runtime-asset.yml" })).toEqual([]);
+    const vs = checkWorkflows(mutated((f) => (setupNode(f["_runtime-asset.yml"].jobs.build).with.cache = "pnpm")));
+    const v = hit(vs, { rule: 1, file: "_runtime-asset.yml", job: "build" });
+    expect(v.length).toBeGreaterThan(0);
+    expect(v[0].step).toMatch(/setup-node/);
+    expect(v.map((x) => x.message).join("\n")).toContain("calling job publish.yml:runtime-asset ships in the release");
+  });
+
+  it("E15 (rehearse-runtime-asset-matrix): _runtime-asset.yml must carry top-level permissions {contents: read}", () => {
+    expect(hit(checkWorkflows(real()), { rule: 0, file: "_runtime-asset.yml" })).toEqual([]);
+    const vs = checkWorkflows(mutated((f) => delete f["_runtime-asset.yml"].permissions));
+    expect(hit(vs, { rule: 0, file: "_runtime-asset.yml" }).length).toBeGreaterThan(0);
   });
 
   it("E62: the nightly.yml report job (issues: write) restores no cache", () => {

@@ -38,7 +38,7 @@ The build pipeline SHALL download and include the correct Node.js binary for the
 A GitHub Actions workflow SHALL build Electron installers for all target platforms AND every supported (platform, arch) tuple. The matrix SHALL include exactly one row per published artifact; missing rows are a regression.
 
 #### Scenario: CI produces macOS arm64 DMG
-- **WHEN** the CI workflow runs on `macos-14` runner
+- **WHEN** the CI workflow runs on the GitHub-hosted arm64 macOS runner `macos-latest` (was `macos-14` until GitHub stopped scheduling it: "The configuration 'macos-14-arm64-us-default' is not supported", 2026-11-24)
 - **THEN** it SHALL produce a `.dmg` for arm64
 - **AND** the matrix row SHALL declare `platform: darwin, arch: arm64, node-arch: arm64`
 
@@ -91,7 +91,7 @@ extractor is not blind — so that a runner-image upgrade, a source-compiled
 module, or a silently-degraded extractor cannot raise it unnoticed.
 
 #### Scenario: forge.config.ts pins LSMinimumSystemVersion
-- **WHEN** the Electron app is packaged on any macOS runner (currently `macos-14` for arm64, `macos-15-intel` for x64)
+- **WHEN** the Electron app is packaged on any macOS runner (currently `macos-latest` for arm64, `macos-15-intel` for x64)
 - **THEN** `packages/electron/forge.config.ts > packagerConfig.extendInfo` SHALL set `LSMinimumSystemVersion: "13.0"`
 - **AND** the produced `<App>.app/Contents/Info.plist` SHALL contain `<key>LSMinimumSystemVersion</key><string>13.0</string>`
 
@@ -142,6 +142,10 @@ module, or a silently-degraded extractor cannot raise it unnoticed.
 - **GIVEN** the canary extracted a value from the prebuilt
 - **WHEN** the produced app binary yields no `minos`
 - **THEN** the job SHALL emit `::warning::` and pass, as before
+
+#### Scenario: A floating arm64 runner image cannot raise the floor
+- **WHEN** `macos-latest` moves to a newer macOS image without a workflow change
+- **THEN** the produced arm64 bundle SHALL still declare `LSMinimumSystemVersion` 13.0 and the post-build floor check SHALL still run on the darwin-arm64 leg
 
 ### Requirement: Local builder produces correct artifacts across arches
 The local-build helper `packages/electron/scripts/build-installer.sh` SHALL produce arch-correct macOS DMGs when invoked back-to-back with different `--arch` values, without requiring the user to manually clean intermediate caches between runs.

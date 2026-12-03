@@ -988,7 +988,7 @@ This runs CI, publishes to npm with `--provenance` for supply-chain transparency
 
 | Runner | Platform | Outputs |
 |--------|----------|---------|
-| `macos-14` | macOS arm64 | `.dmg` (Apple Silicon) |
+| `macos-latest` | macOS arm64 | `.dmg` (Apple Silicon) |
 | `macos-15-intel` | macOS x64 | `.dmg` (Intel; last GitHub-hosted x86_64 image, EOL 2027-08) |
 | `ubuntu-latest` | Linux x64 | `.deb` + `.AppImage` |
 | `ubuntu-24.04-arm` | Linux arm64 | `.deb` |
