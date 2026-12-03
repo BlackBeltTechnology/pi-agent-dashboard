@@ -144,7 +144,9 @@ describe("focus × folder chip (SessionList integration)", () => {
     const r = render(tree(OFF));
     await waitFor(() => expect(chip()).not.toBeNull());
     fireEvent.click(chip()!); // reveal the full banner
-    expect(banner()).not.toBeNull();
+    // The reveal re-renders asynchronously; asserting synchronously saw null
+    // on a loaded release runner.
+    await waitFor(() => expect(banner()).not.toBeNull());
 
     r.rerender(tree(ON));
     await waitFor(() => expect(chip()).toBeNull());
