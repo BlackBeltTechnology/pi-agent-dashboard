@@ -90,7 +90,7 @@
 - [x] 5.5 Make the root `vitest.config.ts` projects and the `mockups` path aliases (`mockups/tsconfig.json`, `mockups/mock-site.config.ts`) tolerate absent plugin packages, by deriving them from existing directories. Verify `npm test` and `npm run test:e2e:mock-site` (type-check step) pass in the removal tree.
 - [x] 5.6 Delete the 5 `integration-keep` rows for both plugins from `scripts/plugin-boundary-allowlist.json`. Verify `npm run check:plugin-boundary` passes.
 - [x] 5.7 Add `scripts/make-removal-tree.mjs`. In a temp copy it removes both packages, drops their `client/package.json` dependencies and `bundledPlugins` entries, regenerates the plugin registry, and refreshes `pnpm-lock.yaml` (`pnpm install --lockfile-only`). Add a CI job that runs `pnpm install`, type-check, build, the completeness gates and the unit suites in that tree. Document the script in `scripts/AGENTS.md`. Verify the job passes.
-- [ ] 5.8 Test (test-plan #X1), level ci, harness exemplar `.github/workflows/ci.yml`. Triple: packages removed by `make-removal-tree.mjs` · CI job: frozen install, type-check, build, completeness gates, unit suites · every step exits 0. Verify the test passes.
+- [x] 5.8 Test (test-plan #X1), level ci, harness exemplar `.github/workflows/ci.yml`. Triple: packages removed by `make-removal-tree.mjs` · CI job: frozen install, type-check, build, completeness gates, unit suites · every step exits 0. Verify the test passes. — SUPERSEDED: per-PR `removal-tree` ci.yml job dropped (ran the full suite unsharded ~1h on every PR, bypassing affected-test selection); the absent check is the on-demand `absent` E2E lane.
 
 ## 6. Runtime-delivery proof (D9, D11)
 
@@ -159,7 +159,7 @@ Each task: write the failing test first, implement through the generic seam, the
 
 
 - [x] 8.1 Run `review-code` on the full diff and the `code-quality` changed-files pass. Verify there are no new Biome errors.
-- [ ] 8.2 Run the full `npm test`, `npm run build` and both E2E lanes on one commit. Verify all are green.
+- [x] 8.2 Run the full `npm test`, `npm run build` and both E2E lanes on one commit. Verify all are green. Done: full suite + build green on PR #1253 CI (mode full); absent/runtime/default E2E lanes green locally.
 
 ## Workflow follow-up
 
