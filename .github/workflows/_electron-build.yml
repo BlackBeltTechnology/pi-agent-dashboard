@@ -270,7 +270,7 @@ jobs:
         if: matrix.platform == 'linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends dpkg fakeroot libarchive-tools libfuse2 squashfs-tools
+          sudo apt-get install -y --no-install-recommends dpkg fakeroot libarchive-tools libfuse2 squashfs-tools patchelf
           # AppImage is only supported on x64
           if [ "${{ matrix.arch }}" = "arm64" ]; then
             echo "SKIP_APPIMAGE=true" >> $GITHUB_ENV
