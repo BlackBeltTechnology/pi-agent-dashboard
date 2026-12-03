@@ -64,7 +64,8 @@
     "!**/*.AGENTS.md",
     "!**/__tests__",
     "!**/*.test.ts",
-    "!**/*.test.tsx"
+    "!**/*.test.tsx",
+    "!src/test-support/settings-kit-harness.tsx"
   ],
   "peerDependencies": {
     "@tailwindcss/vite": ">=4.1.0",

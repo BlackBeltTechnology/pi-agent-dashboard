@@ -36,7 +36,8 @@
     "!**/*.AGENTS.md",
     "!**/__tests__",
     "!**/*.test.ts",
-    "!**/*.test.tsx"
+    "!**/*.test.tsx",
+    "!src/test-support"
   ],
   "scripts": {
     "build:dashboard": "node ../../scripts/build-plugin-client.mjs build .",
