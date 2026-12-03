@@ -54,6 +54,9 @@ export interface RuntimeListingEntry {
   styles?: string;
   i18nCatalog?: string;
   eventTypes: string[];
+  /** Manifest `cardSections` / `toolCallCategories` (same shell rows as a bundled plugin). */
+  cardSections?: Array<{ id: string; label: string; slot: string }>;
+  toolCallCategories?: Array<{ id: string; label: string; default: boolean }>;
   claims: ListingClaim[];
   routes: Array<{ pattern: string; depth: 1 | 2; parentPath?: string }>;
 }
@@ -264,7 +267,13 @@ async function registerEntry(
   const catalog = entry.i18nCatalog ? mod[entry.i18nCatalog] : undefined;
   const slice = mod.sessionEventReducer;
   const finalizers = Array.isArray(mod.toolRowFinalizers) ? mod.toolRowFinalizers : [];
-  deps.registry.registerPlugin({ id: entry.id, displayName: entry.displayName, eventTypes: entry.eventTypes });
+  deps.registry.registerPlugin({
+    id: entry.id,
+    displayName: entry.displayName,
+    eventTypes: entry.eventTypes,
+    cardSections: entry.cardSections,
+    toolCallCategories: entry.toolCallCategories,
+  });
   for (const claim of claims) deps.registry.addClaim(claim);
   if (slice) registerSessionEventReducer(entry.id, slice as never);
   for (const f of finalizers) registerToolRowFinalizer(entry.id, f as never);

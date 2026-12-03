@@ -11,6 +11,8 @@ const manifest = (claim: Record<string, unknown>) => ({
   id: "subagents",
   displayName: "Subagents",
   priority: 100,
+  // `displayCategory: "agent"` must be declared by the claiming plugin (change: externalize-flows-and-subagents, C3).
+  toolCallCategories: [{ id: "agent", label: "Agent", default: true }],
   claims: [{ slot: "tool-renderer", toolName: "Agent", component: "AgentToolRenderer", ...claim }],
 });
 

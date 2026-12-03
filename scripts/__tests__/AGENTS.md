@@ -11,7 +11,7 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `blender-real-gate.test.mjs` | `runGate` with recording git fake + tmp `GITHUB_OUTPUT` (#E39–#E42). See change: rehearse-runtime-asset-matrix. |
 | `budget-assertions.test.mjs` | Tests for the warn-only budget guard. → see `budget-assertions.test.mjs.AGENTS.md` |
 | `budget-lane.test.mjs` | `check-budget-lane.mjs` wrapper + fixtures. → see `budget-lane.test.mjs.AGENTS.md` |
-| `build-plugin-client.test.mjs` | Pure `rewriteManifest`/`lazyModulesOf`; flows+subagents manifests carry `hostApi ^2.6.0`, `clientBundle`, `clientStyles`, `files` has `dist/client/`, workspace modules stay `./src/client/`. See change: externalize-flows-and-subagents (6.1). |
+| `build-plugin-client.test.mjs` | Pure `rewriteManifest`/`lazyModulesOf`; flows+subagents manifests carry `hostApi ^2.7.0`, `clientBundle`, `clientStyles`, `files` has `dist/client/`, workspace modules stay `./src/client/`. See change: externalize-flows-and-subagents (6.1). |
 | `build-runtime-canary.test.mjs` | Builds canary + variants via SDK preset; artifact shape (#E95). → see `build-runtime-canary.mjs.AGENTS.md` |
 | `check-kb-dist-fresh.test.mjs` | C1 (fix-kb-eval-measurement-integrity): fault-injection vi… → see `check-kb-dist-fresh.test.mjs.AGENTS.md` |
 | `check-mockups.test.mjs` | → `__tests__/check-mockups.test.mjs.AGENTS.md` |

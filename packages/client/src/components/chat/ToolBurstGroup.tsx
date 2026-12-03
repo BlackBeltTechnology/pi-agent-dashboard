@@ -44,7 +44,7 @@ import { CHAT_CUE_CLASS, CHAT_ENTER_CLASS, useCompletionCue, useGroupEntering } 
 import type { ChatMessage } from "../../lib/chat/event-reducer.js";
 import type { ToolBurstGroup as ToolBurstGroupData } from "../../lib/chat/group-tool-bursts.js";
 import type { ChatItem, ToolCallGroup } from "../../lib/chat/group-tool-calls.js";
-import { getClaimDisplayCategory, getSummary, getToolIcon, type ToolClaimSource } from "../../lib/chat/tool-summary.js";
+import { getClaimDisplayCategory, getSummary, getToolIcon, isToolCallKindVisible, type ToolClaimSource } from "../../lib/chat/tool-summary.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { MarkdownContent } from "../preview/MarkdownContent.js";
 import type { ToolContext } from "../tool-renderers/index.js";
@@ -180,7 +180,7 @@ export function ToolBurstGroup({ burst, toolContext, onAbort, onForceKill }: Pro
   // is never gated (toolCallPrefKey → null). Count/render reflect VISIBLE only.
   const isVisible = (name: string | undefined) => {
     const key = toolCallPrefKey(name ?? "", getClaimDisplayCategory(name ?? "", registry));
-    return key === null || prefs.toolCalls[key];
+    return key === null || isToolCallKindVisible(prefs.toolCalls, key, registry);
   };
   const visibleMembers = underlyingCalls(burst.items).filter((m) => isVisible(m.toolName));
 

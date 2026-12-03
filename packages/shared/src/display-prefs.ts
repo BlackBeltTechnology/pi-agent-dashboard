@@ -114,14 +114,22 @@ export function isNotifyRowVisible(row: NotifyRowDescriptor, minLevel: unknown):
   return LEVEL_RANK[normalizeNotifyLevel(row.level)] >= FLOOR_RANK[normalizeNotifyMinLevel(minLevel)];
 }
 
+/**
+ * Core tool-call display keys plus an OPEN keyspace: a plugin declares further
+ * categories in its manifest `toolCallCategories` and its stored value lives at
+ * `toolCalls.<id>` (never pruned while the plugin is absent). An absent
+ * plugin key resolves through the declared default, see {@link resolveToolCallPref}.
+ * See change: externalize-flows-and-subagents (C3).
+ */
 export interface ToolCallPrefs {
   read: boolean;
   bash: boolean;
   /** Includes Write (single mental category). */
   edit: boolean;
-  agent: boolean;
   /** Catch-all renderer (anything not matching a specific renderer). */
   generic: boolean;
+  /** Plugin-declared category values. */
+  [pluginCategory: string]: boolean | undefined;
 }
 
 export interface DisplayPrefs {
@@ -254,7 +262,7 @@ export const DISPLAY_PRESETS: Record<"simple" | "standard" | "everything", Displ
     toolResults: false,
     turnMetadata: false,
     debugTools: false,
-    toolCalls: { read: false, bash: false, edit: true, agent: true, generic: false },
+    toolCalls: { read: false, bash: false, edit: true, generic: false },
     reasoningAutoCollapseMs: 30000,
     keepReasoningOpenUntilTurnEnds: false,
     toolGroupDefaultCollapsed: false,
@@ -273,7 +281,7 @@ export const DISPLAY_PRESETS: Record<"simple" | "standard" | "everything", Displ
     toolResults: true,
     turnMetadata: true,
     debugTools: false,
-    toolCalls: { read: true, bash: true, edit: true, agent: true, generic: true },
+    toolCalls: { read: true, bash: true, edit: true, generic: true },
     reasoningAutoCollapseMs: 30000,
     keepReasoningOpenUntilTurnEnds: false,
     toolGroupDefaultCollapsed: false,
@@ -292,7 +300,7 @@ export const DISPLAY_PRESETS: Record<"simple" | "standard" | "everything", Displ
     toolResults: true,
     turnMetadata: true,
     debugTools: true,
-    toolCalls: { read: true, bash: true, edit: true, agent: true, generic: true },
+    toolCalls: { read: true, bash: true, edit: true, generic: true },
     reasoningAutoCollapseMs: 30000,
     keepReasoningOpenUntilTurnEnds: false,
     toolGroupDefaultCollapsed: false,
@@ -445,10 +453,26 @@ export function migrateLegacyCustomEntryFallback<
  * Core names no plugin tool: a plugin's category arrives via `claimCategory`.
  * See change: externalize-flows-and-subagents (D2/D3).
  */
-export function toolCallPrefKey(toolName: string, claimCategory?: keyof ToolCallPrefs): keyof ToolCallPrefs | null {
+export function toolCallPrefKey(toolName: string, claimCategory?: string): string | null {
   if (toolName === "ask_user") return null;
   if (toolName === "read") return "read";
   if (toolName === "bash") return "bash";
   if (toolName === "edit" || toolName === "write") return "edit";
   return claimCategory ?? "generic";
+}
+
+/**
+ * Whether a tool-call category is shown: the stored `toolCalls.<key>` when it is
+ * a boolean, else the default the declaring plugin gave it, else visible. A
+ * stored plugin value is honoured as-is; it is never pruned or rewritten.
+ * See change: externalize-flows-and-subagents (C3).
+ */
+export function resolveToolCallPref(
+  toolCalls: Readonly<Record<string, boolean | undefined>>,
+  key: string,
+  categoryDefaults?: Readonly<Record<string, boolean>>,
+): boolean {
+  const stored = toolCalls[key];
+  if (typeof stored === "boolean") return stored;
+  return categoryDefaults?.[key] ?? true;
 }

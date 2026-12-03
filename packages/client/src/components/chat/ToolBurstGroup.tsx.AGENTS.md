@@ -10,3 +10,4 @@ chat-motion: `useGroupEntering(memberIds)` — the group enters only when ALL vi
 See change: fix-chat-transcript-layout (D1, #1100) — file-local `RUNNING_AUTO_OPEN_MAX_MEMBERS = 8`: `autoOpen = (pref || isMobile) ? false : isRunning && visibleMembers.length <= 8` (running member counted; hidden kinds not). Larger running burst stays collapsed with live header + stop; `override ?? autoOpen` unchanged (manual toggle wins).
 
 `useSlotRegistryOrNull` + `useSlotClaimsVersion`; registry feeds `getSummary`/`getToolIcon`/`getClaimDisplayCategory` (claim-supplied presentation). See change: externalize-flows-and-subagents.
+- Visibility via `isToolCallKindVisible`. See change: externalize-flows-and-subagents (phase 7).

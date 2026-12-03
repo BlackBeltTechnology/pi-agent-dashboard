@@ -11,7 +11,7 @@ import React, { useState } from "react";
 import { useDisplayPrefs } from "../../hooks/useDisplayPrefs.js";
 import { useMobile } from "../../hooks/useMobile.js";
 import type { ToolCallGroup } from "../../lib/chat/group-tool-calls.js";
-import { getClaimDisplayCategory, getSummary } from "../../lib/chat/tool-summary.js";
+import { getClaimDisplayCategory, getSummary, isToolCallKindVisible } from "../../lib/chat/tool-summary.js";
 import { MarkdownContent } from "../preview/MarkdownContent.js";
 import { CustomEntryRow } from "./CustomEntryRow.js";
 import { ToolCallStep } from "./ToolCallStep.js";
@@ -34,7 +34,7 @@ export function CollapsedToolGroup({ group, toolContext }: Props) {
   // See change: configurable-chat-display.
   const visibleMessages = group.messages.filter((m) => {
     const key = toolCallPrefKey(m.toolName ?? "", getClaimDisplayCategory(m.toolName ?? "", registry));
-    return key === null || prefs.toolCalls[key];
+    return key === null || isToolCallKindVisible(prefs.toolCalls, key, registry);
   });
   // Third vanish path (design D8): when the per-tool gate empties the group, a
   // visible absorbed custom row must still render. CustomEntryRow applies its
@@ -80,7 +80,7 @@ export function CollapsedToolGroup({ group, toolContext }: Props) {
             // empty assistant / separators / rawEvent / commandFeedback → skip.
             if (row.role === "toolResult") {
               const key = toolCallPrefKey(row.toolName ?? "", getClaimDisplayCategory(row.toolName ?? "", registry));
-              if (key !== null && !prefs.toolCalls[key]) return null;
+              if (key !== null && !isToolCallKindVisible(prefs.toolCalls, key, registry)) return null;
               return (
                 <ToolCallStep
                   key={row.id}

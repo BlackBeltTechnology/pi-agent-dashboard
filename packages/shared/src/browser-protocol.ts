@@ -692,6 +692,12 @@ export interface SessionsSnapshotMessage {
    */
   endedTotals: Record<string, number>;
   /**
+   * PluginIds with a registered `plugin_action` handler at connect time (later changes arrive as
+   * `plugin_action_handlers`). The bus-client keeps no id list of its own.
+   * See change: externalize-flows-and-subagents (C4).
+   */
+  pluginActionHandlers?: string[];
+  /**
    * Folder group key → archived-session count, from the in-memory archive
    * index. Folders with count 0 are omitted. See change:
    * archive-sessions-lazy-load.
@@ -1094,6 +1100,18 @@ export interface PluginActionErrorMessage {
 }
 
 /**
+ * Server → browser: the pluginIds that currently have a registered
+ * `plugin_action` handler, broadcast when the set changes after connect (the
+ * connect-time set rides `sessions_snapshot.pluginActionHandlers`), so a client
+ * (the bus-client) keeps no list of plugin ids of its own.
+ * See change: externalize-flows-and-subagents (C4).
+ */
+export interface PluginActionHandlersMessage {
+  type: "plugin_action_handlers";
+  pluginIds: string[];
+}
+
+/**
  * Server → browser: a `retry_session` could not be delivered (unknown or
  * disconnected session, or a bridge lacking the handler). Structured
  * negative-ack, mirroring `plugin_action_error` — never a silent drop. The
@@ -1321,6 +1339,7 @@ export type ServerToBrowserMessage =
   | PluginsChangedMessage
   | EditorTabOpenMessage
   | PluginActionErrorMessage
+  | PluginActionHandlersMessage
   | RetrySessionErrorMessage
   | ArchiveSessionErrorMessage
   | PiTrustMirrorErrorMessage

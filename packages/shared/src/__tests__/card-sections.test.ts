@@ -4,6 +4,8 @@ import {
   type CardSectionPrefs,
   countFolderOverrides,
   DEFAULT_FOCUS_PROFILE,
+  defaultFocusValue,
+  setDeclaredCardSectionIds,
   folderKeyForSession,
   isValidSectionId,
   parentOf,
@@ -17,10 +19,37 @@ import {
 describe("CARD_SECTION_IDS", () => {
   it("lists exactly the toggleable sections (no context bar)", () => {
     expect([...CARD_SECTION_IDS]).toEqual([
-      "openspec", "git", "process", "kb", "status", "flows", "memory", "tags", "spawn",
+      "openspec", "git", "process", "kb", "status", "memory", "tags", "spawn",
       "openspec-badge", "folder-git", "folder-banner", "folder-openspec", "folder-create",
       "folder-ended", "fx-status-animation", "fx-selected-glow",
     ]);
+  });
+});
+
+// See change: externalize-flows-and-subagents (D10 C2; test-plan E28).
+describe("plugin-declared sections vs core constants", () => {
+  it("core constants name no flows section", () => {
+    expect([...CARD_SECTION_IDS]).not.toContain("flows");
+    expect(Object.keys(DEFAULT_FOCUS_PROFILE.sections)).not.toContain("flows");
+  });
+
+  it("the built-in focus profile hides a declared section, and stops when it is no longer declared", () => {
+    const prefs: CardSectionPrefs = { focus: { enabled: true } };
+    expect(resolveCardSectionVisible(prefs, "/a", "flows")).toBe(true);
+    setDeclaredCardSectionIds(["flows"]);
+    try {
+      expect(defaultFocusValue("flows")).toBe(false);
+      expect(resolveCardSectionVisible(prefs, "/a", "flows")).toBe(false);
+      // Focus off: normal resolution, stored value honoured.
+      expect(resolveCardSectionVisible({ global: { flows: true } }, "/a", "flows")).toBe(true);
+    } finally {
+      setDeclaredCardSectionIds([]);
+    }
+    expect(resolveCardSectionVisible(prefs, "/a", "flows")).toBe(true);
+  });
+
+  it("a stored flows value survives resolution while the plugin is absent", () => {
+    expect(resolveCardSectionVisible({ global: { flows: false } }, "/a", "flows")).toBe(false);
   });
 });
 

@@ -24,6 +24,7 @@ import {
   mdiWeb,
   mdiWrenchOutline,
 } from "@mdi/js";
+import { resolveToolCallPref } from "@blackbelt-technology/pi-dashboard-shared/display-prefs.js";
 import { t } from "../i18n/i18n.js";
 
 export const toolSummaries: Record<string, (args?: Record<string, unknown>) => string> = {
@@ -56,6 +57,8 @@ export const toolSummaries: Record<string, (args?: Record<string, unknown>) => s
  */
 export interface ToolClaimSource {
   getClaims(slotId: "tool-renderer"): ReadonlyArray<ToolPresentationClaim>;
+  /** Plugin-declared tool-call categories (manifest `toolCallCategories`), for their default visibility. */
+  getToolCallCategories?(): ReadonlyArray<{ id: string; default: boolean }>;
 }
 
 /** The presentation fields of a `tool-renderer` claim. */
@@ -64,7 +67,7 @@ export interface ToolPresentationClaim {
   toolName?: string;
   summary?(args: Record<string, unknown> | undefined): string;
   icon?: string;
-  displayCategory?: "read" | "bash" | "edit" | "agent" | "generic";
+  displayCategory?: string;
 }
 
 /** First enabled `tool-renderer` claim for `toolName` that supplies `field`. */
@@ -112,6 +115,21 @@ export function getSummary(toolName: string, args?: Record<string, unknown>, reg
 /** The enabled claim's `displayCategory` for a tool, if any (feeds `toolCallPrefKey`). */
 export function getClaimDisplayCategory(toolName: string, registry?: ToolClaimSource | null): ToolPresentationClaim["displayCategory"] {
   return claimFor(registry, toolName, "displayCategory")?.displayCategory;
+}
+
+/**
+ * Whether the tool-call category `key` (from `toolCallPrefKey`) is shown: the stored
+ * `toolCalls.<key>`, else the default its declaring plugin gave it, else visible.
+ * See change: externalize-flows-and-subagents (C3).
+ */
+export function isToolCallKindVisible(
+  toolCalls: Readonly<Record<string, boolean | undefined>>,
+  key: string,
+  registry?: ToolClaimSource | null,
+): boolean {
+  const defaults: Record<string, boolean> = {};
+  for (const c of registry?.getToolCallCategories?.() ?? []) defaults[c.id] = c.default;
+  return resolveToolCallPref(toolCalls, key, defaults);
 }
 
 /**

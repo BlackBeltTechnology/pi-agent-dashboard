@@ -4,6 +4,8 @@
  * The registry holds a Map<SlotId, ClaimEntry[]> pre-sorted by
  * (priority asc, pluginId asc) for deterministic render order.
  */
+import { setDeclaredCardSectionIds } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
+import type { PluginCardSection, PluginToolCallCategory } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/manifest-types.js";
 import type { EventTypeOwner } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/event-type-owners.js";
 import type { FileHandlerClaimMeta } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/file-handler.js";
 import type { SlotId, SlotPredicateInput } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-types.js";
@@ -129,7 +131,7 @@ export interface ClaimEntry<S extends SlotId = SlotId> {
   /** `tool-renderer` claims: MDI path data for the collapsed-row icon. */
   icon?: string;
   /** `tool-renderer` claims: `toolCalls` display-preference category of the claimed tool. */
-  displayCategory?: "read" | "bash" | "edit" | "agent" | "generic";
+  displayCategory?: string;
   /**
    * `tool-renderer` claims: sync predicate resolved from the manifest's
    * `expandWhenComplete` export. True = a complete row opens expanded (design D3).
@@ -174,7 +176,16 @@ export interface PluginSummary {
   displayName: string;
   /** Event types the plugin owns: exact names or `prefix_*`. */
   eventTypes?: readonly string[];
+  /** Session-card sections the plugin declares (manifest `cardSections`). */
+  cardSections?: readonly PluginCardSection[];
+  /** `toolCalls` display categories the plugin declares (manifest `toolCallCategories`). */
+  toolCallCategories?: readonly PluginToolCallCategory[];
 }
+
+/** A declared card section with the id of the plugin that owns it. */
+export type DeclaredCardSection = PluginCardSection & { pluginId: string };
+/** A declared tool-call category with the id of the plugin that owns it. */
+export type DeclaredToolCallCategory = PluginToolCallCategory & { pluginId: string };
 
 /** {@link PluginSummary} plus the plugin's claims, for the activation UI. */
 export interface PluginActivationSummary {
@@ -238,6 +249,14 @@ export interface SlotRegistry {
    * `setEnabledSet`. Sorted by id.
    */
   getEventTypeOwners(): EventTypeOwner[];
+  /**
+   * Card sections declared by registered, ENABLED plugins (manifest
+   * `cardSections`), sorted by plugin id then declaration order.
+   * See change: externalize-flows-and-subagents (C2).
+   */
+  getCardSections(): DeclaredCardSection[];
+  /** Tool-call categories declared by registered, ENABLED plugins (manifest `toolCallCategories`). */
+  getToolCallCategories(): DeclaredToolCallCategory[];
 }
 
 function compareClaims(a: ClaimEntry, b: ClaimEntry): number {
@@ -300,6 +319,22 @@ export function createSlotRegistry(): SlotRegistry {
 
     registerPlugin(summary: PluginSummary): void {
       summaries.set(summary.id, summary);
+      // The built-in focus profile hides every declared section (ids are never named in core).
+      setDeclaredCardSectionIds([...summaries.values()].flatMap((x) => (x.cardSections ?? []).map((c) => c.id)));
+    },
+
+    getCardSections(): DeclaredCardSection[] {
+      return [...summaries.values()]
+        .filter((x) => enabledSet === null || enabledSet.has(x.id))
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .flatMap((x) => (x.cardSections ?? []).map((c) => ({ ...c, pluginId: x.id })));
+    },
+
+    getToolCallCategories(): DeclaredToolCallCategory[] {
+      return [...summaries.values()]
+        .filter((x) => enabledSet === null || enabledSet.has(x.id))
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .flatMap((x) => (x.toolCallCategories ?? []).map((c) => ({ ...c, pluginId: x.id })));
     },
 
     getAllPluginsForActivationUi(): PluginActivationSummary[] {

@@ -21,6 +21,10 @@ export {
   buildGraph,
   /** @deprecated Import `ClaimEntry` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   type ClaimEntry,
+  /** @deprecated Import `DeclaredCardSection` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  type DeclaredCardSection,
+  /** @deprecated Import `DeclaredToolCallCategory` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  type DeclaredToolCallCategory,
   /** @deprecated Import `CommandRouteSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   CommandRouteSlot,
   /** @deprecated Import `ComposerContextGroupSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
@@ -261,6 +265,12 @@ export {
   useShellSessionOrNull,
   /** @deprecated Import `useSlotClaimsVersion` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   useSlotClaimsVersion,
+  /** @deprecated Import `PluginCardSectionSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  PluginCardSectionSlot,
+  /** @deprecated Import `useDeclaredCardSections` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  useDeclaredCardSections,
+  /** @deprecated Import `useDeclaredToolCallCategories` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  useDeclaredToolCallCategories,
   /** @deprecated Import `useSlotHasAnyClaims` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   useSlotHasAnyClaims,
   /** @deprecated Import `useSlotHasClaimsForSession` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */

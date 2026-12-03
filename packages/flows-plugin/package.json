@@ -68,13 +68,63 @@
         "default": true
       }
     ],
+    "routeTiers": [
+      {
+        "method": "GET",
+        "path": "/api/plugins/flows/file",
+        "tier": "observe"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/flows/files",
+        "tier": "observe"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/flows/flow-inputs",
+        "tier": "observe"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/flows/edit-mode-default",
+        "tier": "observe"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/flows/edit-mode-state",
+        "tier": "observe"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/flows/control",
+        "tier": "operate"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/plugins/flows/edit-mode-default",
+        "tier": "operate"
+      }
+    ],
+    "mcpDenylist": [
+      {
+        "pattern": "/api/plugins/flows/",
+        "reason": "plugin-internal"
+      }
+    ],
+    "cardSections": [
+      {
+        "id": "flows",
+        "label": "FLOWS",
+        "slot": "session-card-flows"
+      }
+    ],
     "replayEntryTypes": [
       "flow-event",
       "flow-run-close"
     ],
     "i18nCatalog": "catalog",
     "priority": 100,
-    "hostApi": "^2.6.0",
+    "hostApi": "^2.7.0",
     "clientBundle": "./dist/client/index.js",
     "clientStyles": "./dist/client/client.css",
     "configSchema": "./src/configSchema.json",

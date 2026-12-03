@@ -35,4 +35,4 @@ export * from "./runtime-client-registry.js";
 export * from "./plugin-policies.js";
 export * from "./server-context.js";
 export * from "./service-probes/model-proxy.js";
-export * from "./ws-route-registry.js";
+export * from "./ws-route-registry.js";export * from "./workspace-declarations.js";

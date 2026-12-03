@@ -2486,7 +2486,6 @@ export const huCatalog: Record<string, string> = {
   "settings.sourceProviders": "LLM-szolgáltatók",
   "settings.spawnStrategy": "+Munkamenet-stratégia",
   "settings.tokenStatsBar": "Token-statisztika sáv",
-  "settings.toolAgent": "Ügynök",
   "settings.toolBash": "Bash",
   "settings.toolCallsHeader": "Eszközhívások – ezeket a típusokat mutassa",
   "settings.toolEdit": "Szerkesztés / Írás",

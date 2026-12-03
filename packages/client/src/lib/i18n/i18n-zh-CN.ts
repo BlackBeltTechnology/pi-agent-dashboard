@@ -1766,7 +1766,6 @@ export const zhCNCatalog: Record<string, string> = {
   "settings.toolRead": "读取",
   "settings.toolBash": "Bash",
   "settings.toolEdit": "编辑 / 写入",
-  "settings.toolAgent": "Agent",
   "settings.toolOther": "其他",
   "settings.resetDefaults": "恢复默认",
   "settings.addProvider": "添加提供商",

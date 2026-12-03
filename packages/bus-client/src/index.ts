@@ -4,7 +4,7 @@
  *
  * See OpenSpec change: add-dashboard-bus-client-scripting.
  */
-export { BusClient, KNOWN_PLUGIN_HANDLERS } from "./client.js";
+export { BusClient } from "./client.js";
 export type {
   BusClientOptions,
   SpawnOptions,

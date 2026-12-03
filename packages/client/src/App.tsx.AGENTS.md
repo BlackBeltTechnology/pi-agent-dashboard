@@ -96,3 +96,4 @@ See change: add-spawn-model-choice. Mirrors `spawnDefaults` into `setSpawnDefaul
 `pathKeyPlatform` state (`NodeJS.Platform | undefined`): set by `setPathKeyPlatform` handler dep, reset to `undefined` in `clearInMemoryState`, passed to `SessionList` as `archiveKeyPlatform`. Static pin: `__tests__/app-clear-path-key-platform.test.ts`. See change: fix-archive-fold-key-and-filter-chips.
 
 `EMPTY_STEERING: readonly (SteerEntryView|string)[]`; ChatView gets `onCancelSteer={removeSteeringEntry}` / `onClearSteers={clearSteeringEntries}`. See change: bridge-owned-cancellable-steer.
+- Passes manifest `cardSections` / `toolCallCategories` into `registerPlugin` for every bundled plugin. See change: externalize-flows-and-subagents (phase 7).

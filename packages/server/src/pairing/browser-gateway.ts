@@ -114,6 +114,9 @@ export function frameClassOf(
     case "collapsed_folders_updated":
     case "group_by_prefs_updated":
     case "card_sections_updated":
+    // Latest handler-id report wins; the bus-client keeps no id list of its own.
+    // See change: externalize-flows-and-subagents (C4).
+    case "plugin_action_handlers":
     case "favorite_models_updated":
     case "display_prefs_updated":
     case "reachability_updated":
@@ -2119,6 +2122,10 @@ export function createBrowserGateway(
         // Archived counts come from the index, not the (non-resident) sessions.
         // See change: archive-sessions-lazy-load.
         archivedCountByCwd: sessionArchive?.countsByKey() ?? {},
+        // The pluginIds with a registered `plugin_action` handler ride the snapshot (no extra
+        // connect frame); a later registration is broadcast as `plugin_action_handlers`.
+        // See change: externalize-flows-and-subagents (C4).
+        pluginActionHandlers: [...pluginActionHandlers.keys()].sort(),
         // The client keys archive state with the server's own path-key
         // platform. See change: fix-archive-fold-key-and-filter-chips.
         ...(sessionArchive ? { pathKeyPlatform: sessionArchive.pathKeyPlatform } : {}),
@@ -2802,6 +2809,8 @@ export function createBrowserGateway(
         );
       }
       pluginActionHandlers.set(pluginId, handler);
+      // A handler registered after browsers connected: tell them the set changed.
+      if (wss.clients.size > 0) broadcast({ type: "plugin_action_handlers", pluginIds: [...pluginActionHandlers.keys()].sort() });
     },
 
     registerDisconnectHandler(handler) {

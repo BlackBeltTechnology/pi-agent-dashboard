@@ -28,6 +28,8 @@ import {
 } from "../dependency-graph.js";
 import { validateManifest } from "../manifest-validator.js";
 import { type ClientLayout, evaluateClientLayout } from "./client-layout.js";
+import { registerPluginMcpDenylist, unregisterPluginMcpDenylist } from "@blackbelt-technology/pi-dashboard-shared/plugin-mcp-denylist.js";
+import { registerPluginRouteTiers, unregisterPluginRouteTiers } from "@blackbelt-technology/pi-dashboard-shared/route-tiers.js";
 import { getFileValidatorRegistry } from "./file-validator-registry.js";
 import { fixtureEntryAllowed } from "./fixture-gate.js";
 import { evaluateHostApi } from "./host-api-gate.js";
@@ -662,6 +664,27 @@ export function wasLoadedThisProcess(id: string): boolean {
   return _loadedSnapshots.has(id);
 }
 
+/**
+ * Hand a plugin's manifest `routeTiers` / `mcpDenylist` to the shared registries.
+ * Called only for a plugin about to run its server entry (an untrusted or
+ * disabled plugin contributes nothing), and BEFORE that entry mounts routes.
+ * Rows outside the plugin's own prefix are re-rejected here (defence in depth
+ * behind the manifest validator). See change: externalize-flows-and-subagents (C1, C8).
+ */
+function registerManifestDeclarations(plugin: DiscoveredPlugin): void {
+  const { id, routeTiers, mcpDenylist } = plugin.manifest;
+  const tiers = registerPluginRouteTiers(id, routeTiers ?? []);
+  const deny = registerPluginMcpDenylist(id, mcpDenylist ?? []);
+  for (const r of [...tiers.rejected, ...deny.rejected]) {
+    console.warn(`[plugin-loader] Plugin "${id}": declaration rejected: ${JSON.stringify(r)}`);
+  }
+}
+
+function unregisterManifestDeclarations(id: string): void {
+  unregisterPluginRouteTiers(id);
+  unregisterPluginMcpDenylist(id);
+}
+
 /** Forget load snapshots (tests). */
 export function clearLoadedSnapshots(): void {
   _loadedSnapshots.clear();
@@ -715,6 +738,9 @@ export async function loadServerEntries(deps: ServerLoadDeps): Promise<void> {
   for (const plugin of orderedPlugins) {
     const { manifest } = plugin;
     if (deps.onlyIds && !deps.onlyIds.has(manifest.id)) continue;
+    // Every pass starts clean: a plugin that is now disabled, refused or untrusted keeps no
+    // declared tier / denylist row from an earlier pass (re-registered below only on activation).
+    unregisterManifestDeclarations(manifest.id);
     const enabled = deps.isEnabled(manifest.id);
     const dependsOn = manifest.dependsOn ?? [];
     const dependents = dependentsById.get(manifest.id) ?? [];
@@ -849,6 +875,7 @@ export async function loadServerEntries(deps: ServerLoadDeps): Promise<void> {
     // A re-activation pass starts from a clean validator set (stale entries from a
     // previous activation must not satisfy the fail-closed check).
     getFileValidatorRegistry().unregisterPlugin(manifest.id);
+    registerManifestDeclarations(plugin);
     const ctx = deps.createContext(plugin);
     // Open the plugin's WS-route activation window around its server entry:
     // `ctx.registerWsRoute` succeeds only inside this window (spec
@@ -885,6 +912,7 @@ export async function loadServerEntries(deps: ServerLoadDeps): Promise<void> {
       // add-browser-relay / plugin-ws-route: disable OR failure tears down).
       getWsRouteRegistry().teardownPlugin(manifest.id);
       getFileValidatorRegistry().unregisterPlugin(manifest.id);
+      unregisterManifestDeclarations(manifest.id);
       const msg = e instanceof Error ? e.message : String(e);
       store.setStatus({
         id: manifest.id,

@@ -7,3 +7,4 @@ Single source shared by `ToolCallStep`/`CollapsedToolGroup`/`ToolBurstGroup`. DR
 Resolution core table → enabled `tool-renderer` claim → generic (bare tool name). `getSummary(tool,args,registry?)`, `getToolIcon(tool,registry?)`, `getClaimDisplayCategory(tool,registry?)` take structural `ToolClaimSource` (no plugin import). Core holds no `Agent` summary/icon. Throwing claim summary → generic + one `console.warn` per plugin+tool (`__resetClaimSummaryWarningsForTests`). See change: externalize-flows-and-subagents.
 
 No `AgentControl` summary/icon in core: `toolSummaries`/`toolIcons` drop it; the subagents plugin `AgentControl` claim supplies both. See change: externalize-flows-and-subagents (D2).
+- `isToolCallKindVisible(toolCalls,key,registry)`; `ToolClaimSource.getToolCallCategories?`; claim `displayCategory` is an open string. See change: externalize-flows-and-subagents (phase 7).

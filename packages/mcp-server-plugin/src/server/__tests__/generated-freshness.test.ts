@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { routeTier } from "@blackbelt-technology/pi-dashboard-shared/route-tiers.js";
+import { workspaceRouteTier } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import { describe, expect, it } from "vitest";
 import { build, readmeBlockFor } from "../../../codegen/generate-tools.js";
 import { GENERATED_VERB_TIERS } from "@blackbelt-technology/pi-dashboard-shared/mcp/verb-tiers.generated.js";
@@ -19,6 +19,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PKG_ROOT = path.resolve(__dirname, "..", "..", "..");
 const GENERATED = path.join(PKG_ROOT, "src/server/generated/tools.ts");
 const README = path.join(PKG_ROOT, "README.md");
+// Static tiers + workspace manifests' declared rows (change: externalize-flows-and-subagents, C1).
+const workspaceTier = workspaceRouteTier(path.resolve(PKG_ROOT, "..", ".."));
 const VERB_TIERS_FILE = path.join(PKG_ROOT, "..", "shared", "src", "mcp", "verb-tiers.generated.ts");
 
 function readmeBlock(): string {
@@ -33,18 +35,18 @@ function readmeBlock(): string {
  */
 describe("E17 — generated tool artefacts are fresh", () => {
   it("the checked-in generated file matches a fresh build", () => {
-    const { content, tools } = build(routeTier);
+    const { content, tools } = build(workspaceTier);
     expect(fs.readFileSync(GENERATED, "utf8")).toBe(content);
     expect(tools.length).toBe(GENERATED_TOOLS.length);
   });
 
   it("the README catalogue block matches a fresh build", () => {
-    const { tools } = build(routeTier);
+    const { tools } = build(workspaceTier);
     expect(readmeBlock()).toBe(readmeBlockFor(tools));
   });
 
   it("is NOT vacuous — a hand-edited description no longer matches", () => {
-    const { content } = build(routeTier);
+    const { content } = build(workspaceTier);
     const tampered = content.replace(
       /"name":"list_sessions","description":"[^"]*"/,
       '"name":"list_sessions","description":"HAND-EDITED"',
@@ -60,7 +62,7 @@ describe("E17 — generated tool artefacts are fresh", () => {
  */
 describe("E12 — shared verb-tier table is generated and fresh", () => {
   it("the checked-in shared file matches a fresh build", () => {
-    const { verbTiersContent } = build(routeTier);
+    const { verbTiersContent } = build(workspaceTier);
     expect(fs.readFileSync(VERB_TIERS_FILE, "utf8")).toBe(verbTiersContent);
   });
 
@@ -69,7 +71,7 @@ describe("E12 — shared verb-tier table is generated and fresh", () => {
   });
 
   it("is NOT vacuous — a changed tier no longer matches", () => {
-    const { verbTiersContent } = build(routeTier);
+    const { verbTiersContent } = build(workspaceTier);
     const tampered = verbTiersContent.replace(/"tier":"(observe|control|operate)"/, '"tier":"nonsense"');
     expect(tampered).not.toBe(verbTiersContent);
   });
@@ -91,7 +93,7 @@ describe("E47 — answer tools are absent from every generated artifact", () => 
   });
 
   it("a fresh build agrees (freshness + tier file equals GENERATED_TOOLS name+tier)", () => {
-    const { content, verbTiersContent } = build(routeTier);
+    const { content, verbTiersContent } = build(workspaceTier);
     expect(fs.readFileSync(GENERATED, "utf8")).toBe(content);
     expect(fs.readFileSync(VERB_TIERS_FILE, "utf8")).toBe(verbTiersContent);
     expect(GENERATED_VERB_TIERS).toEqual(GENERATED_TOOLS.map((t) => ({ name: t.name, tier: t.tier })));
@@ -101,7 +103,7 @@ describe("E47 — answer tools are absent from every generated artifact", () => 
 // test-plan #E21 — see change: add-spawn-model-choice.
 describe("E21 — spawn_session schema follows the widened SpawnSessionRequest", () => {
   it("advertises cwd, agent, model, thinkingLevel, initialPrompt — never attachProposal", () => {
-    const { tools } = build(routeTier);
+    const { tools } = build(workspaceTier);
     const spawn = tools.find((t) => t.name === "spawn_session");
     const props = Object.keys(spawn?.inputSchema.properties ?? {}).sort();
     expect(props).toEqual(["agent", "cwd", "initialPrompt", "model", "thinkingLevel"]);
@@ -118,6 +120,6 @@ describe("retired flow verbs (E43)", () => {
     }
     const flows = GENERATED_TOOLS.find((t) => t.name === "flows_control");
     expect(flows?.bind).toMatchObject({ kind: "rest", method: "POST", path: "/api/plugins/flows/control" });
-    expect(routeTier("POST", "/api/plugins/flows/control")).toBe("operate");
+    expect(workspaceTier("POST", "/api/plugins/flows/control")).toBe("operate");
   });
 });

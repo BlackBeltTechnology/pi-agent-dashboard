@@ -3,8 +3,18 @@
  * invariants. Totality over the REAL registered route set (core + plugin
  * routes attributed at load) lives in `http-road-classification-live.test.ts`.
  */
-import { hasRouteTier, ROUTE_TIERS, routeTier } from "@blackbelt-technology/pi-dashboard-shared/route-tiers.js";
-import { describe, expect, it } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { readWorkspaceDeclarations } from "@blackbelt-technology/dashboard-plugin-runtime/server";
+import {
+  clearPluginRouteTiers,
+  hasRouteTier,
+  registerPluginRouteTiers,
+  ROUTE_TIERS,
+  routeTier,
+} from "@blackbelt-technology/pi-dashboard-shared/route-tiers.js";
+import { afterEach, describe, expect, it } from "vitest";
 import { classifyHttpRoad } from "../http-road-classification.js";
 
 describe("classifyHttpRoad — invariants over ROUTE_TIERS", () => {
@@ -98,8 +108,14 @@ describe("classifyHttpRoad — roads", () => {
     expect(row?.tier).toBe("observe");
   });
 
-  it("flows edit-mode routes: both GETs observe, the global-default PUT operate (#E12)", () => {
+  // The flows rows live in the flows manifest now (change: externalize-flows-and-subagents, C1):
+  // register the workspace manifest's declared tiers exactly as the loader does before asserting.
+  afterEach(() => clearPluginRouteTiers());
+  const flowsLoaded = fs.existsSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../flows-plugin/package.json"));
+  it.skipIf(!flowsLoaded)("flows edit-mode routes: both GETs observe, the global-default PUT operate (#E12)", () => {
     // See change: stop-flows-edit-mode-project-writes (D5).
+    const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../..");
+    registerPluginRouteTiers("flows", readWorkspaceDeclarations(root).routeTiers.filter((r) => r.path.startsWith("/api/plugins/flows/")));
     expect(hasRouteTier("GET", "/api/plugins/flows/edit-mode-default")).toBe(true);
     expect(hasRouteTier("GET", "/api/plugins/flows/edit-mode-state")).toBe(true);
     expect(hasRouteTier("PUT", "/api/plugins/flows/edit-mode-default")).toBe(true);

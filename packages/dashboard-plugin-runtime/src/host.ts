@@ -164,6 +164,9 @@ export {
   useShellOverlayRouteDepth,
   useShellOverlayRouteMatched,
   useShellOverlayRoutePresentation,
+  PluginCardSectionSlot,
+  useDeclaredCardSections,
+  useDeclaredToolCallCategories,
   useSlotHasAnyClaims,
   useSlotHasClaimsForSession,
   useSlotHasVisibleClaimsForSession,
@@ -177,6 +180,8 @@ export {
 export {
   type ClaimEntry,
   createSlotRegistry,
+  type DeclaredCardSection,
+  type DeclaredToolCallCategory,
   type FolderDescriptor,
   forActionId,
   forCommand,

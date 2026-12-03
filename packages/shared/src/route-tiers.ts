@@ -252,13 +252,6 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   // edit-office-in-pane-with-craft-web: per-app availability of the embedded Office editors (read-only).
   { method: "GET", path: "/api/plugins/craft-web/status", tier: "observe" },
   // attach-flow-before-run: read-only flow file access (exact reported files).
-  { method: "GET", path: "/api/plugins/flows/file", tier: "observe" },
-  { method: "GET", path: "/api/plugins/flows/files", tier: "observe" },
-  { method: "GET", path: "/api/plugins/flows/flow-inputs", tier: "observe" },
-  // stop-flows-edit-mode-project-writes: effective edit mode (read-only) and
-  // the global `flows.editFlow` default (PUT writes ~/.pi/agent/settings.json).
-  { method: "GET", path: "/api/plugins/flows/edit-mode-default", tier: "observe" },
-  { method: "GET", path: "/api/plugins/flows/edit-mode-state", tier: "observe" },
   { method: "GET", path: "/api/plugins/gmail/accounts", tier: "operate" },
   { method: "GET", path: "/api/plugins/gmail/state", tier: "operate" },
   { method: "GET", path: "/api/plugins/google/oauth/callback", tier: "operate" },
@@ -269,8 +262,6 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   // add-obs-studio-plugin: instance list + status are reads (never start OBS);
   // the screenshot (desktop / webcam pixels) and every toggle are `operate`,
   // and the plugin additionally requires `identity.hasOperateAuthority`.
-  // subagent-queue-visibility: heap ceiling read for the "Max parallel subagents" warning.
-  { method: "GET", path: "/api/plugins/subagents/limits", tier: "observe" },
   { method: "GET", path: "/api/plugins/obs-studio/instances", tier: "observe" },
   { method: "GET", path: "/api/plugins/obs-studio/:service/status", tier: "observe" },
   { method: "GET", path: "/api/plugins/obs-studio/:service/screenshot", tier: "operate" },
@@ -499,16 +490,10 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   // Pins a client bundle hash or grants pi-package server trust: operate AND isLocallyTrusted (a remote operate bearer is refused).
   { method: "POST", path: "/api/plugins/:id/trust", tier: "operate" },
   { method: "POST", path: "/api/plugins/automation/create", tier: "control" },
-  // update-flows-plugin: flow commands (abort / auto / dismiss / run / delete /
-  // edit mode) — replaces POST /api/session/:id/flow-control; operate + the
-  // plugin's operate-authority predicate.
-  { method: "POST", path: "/api/plugins/flows/control", tier: "operate" },
   { method: "POST", path: "/api/plugins/automation/run", tier: "control" },
   { method: "POST", path: "/api/plugins/automation/stop", tier: "control" },
   { method: "POST", path: "/api/plugins/automation/update", tier: "control" },
   { method: "POST", path: "/api/plugins/gmail/accounts", tier: "operate" },
-  // subagent-queue-visibility (D3): per-subagent stop; the handler also requires operate authority.
-  { method: "POST", path: "/api/plugins/subagents/stop", tier: "operate" },
   { method: "POST", path: "/api/plugins/obs-studio/:service/record", tier: "operate" },
   { method: "POST", path: "/api/plugins/obs-studio/:service/scene", tier: "operate" },
   { method: "POST", path: "/api/plugins/obs-studio/:service/virtualcam", tier: "operate" },
@@ -610,7 +595,6 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "PUT", path: "/api/pi-settings", tier: "operate" },
   { method: "PUT", path: "/api/pi-settings/raw", tier: "operate" },
   { method: "PUT", path: "/api/plugins/blackhole/config", tier: "operate" },
-  { method: "PUT", path: "/api/plugins/flows/edit-mode-default", tier: "operate" },
   { method: "PUT", path: "/api/plugins/gmail/client", tier: "operate" },
   { method: "PUT", path: "/api/plugins/gmail/setup", tier: "operate" },
   { method: "PUT", path: "/api/plugins/google/clients", tier: "operate" },
@@ -637,13 +621,86 @@ const TIER_BY_ROUTE = new Map<string, Tier>(
 );
 
 /**
- * Required tier for a REST route pattern. Unlisted → `operate` (fail closed).
+ * Tiers declared by plugin manifests (`routeTiers`), keyed by plugin id. Filled
+ * by the plugin loader before a plugin's routes mount; never read for core
+ * routes (the static table wins) and never widened beyond the plugin's own
+ * `/api/plugins/<id>/` prefix. See change: externalize-flows-and-subagents (C1).
  */
-export function routeTier(method: string, path: string): Tier {
-  return TIER_BY_ROUTE.get(`${method.toUpperCase()} ${path}`) ?? "operate";
+const PLUGIN_TIERS = new Map<string, Map<string, Tier>>();
+
+const PLUGIN_TIER_METHODS: ReadonlySet<string> = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
+const TIER_VALUES: ReadonlySet<string> = new Set(["observe", "control", "operate"]);
+
+/** The route prefix a plugin may declare tiers (and MCP denylist entries) under. */
+export function pluginRoutePrefix(pluginId: string): string {
+  return `/api/plugins/${pluginId}/`;
 }
 
-/** Whether the map has an explicit entry for a route (completeness check). */
+/**
+ * Whether `p` lies under `/api/plugins/<pluginId>/` (no traversal or empty
+ * segments; the bare prefix itself only with `allowBare`, for denylist prefixes). Shared by the manifest validator, the registry and the MCP denylist.
+ */
+export function isUnderPluginPrefix(pluginId: string, p: unknown, opts: { allowBare?: boolean } = {}): p is string {
+  if (typeof p !== "string" || !pluginId) return false;
+  const prefix = pluginRoutePrefix(pluginId);
+  if (!p.startsWith(prefix)) return false;
+  if (p.length === prefix.length) return opts.allowBare === true;
+  return !p.slice(prefix.length).split("/").some((seg, i, all) => seg === ".." || seg === "." || (seg === "" && i !== all.length - 1));
+}
+
+/**
+ * Register one plugin's declared tiers (replacing any earlier rows of the same
+ * plugin). Fail closed: a row outside the plugin's own prefix, with an unknown
+ * method or an unknown tier is rejected and contributes nothing.
+ */
+export function registerPluginRouteTiers(
+  pluginId: string,
+  rows: readonly RouteTierEntry[],
+): { accepted: number; rejected: RouteTierEntry[] } {
+  const map = new Map<string, Tier>();
+  const rejected: RouteTierEntry[] = [];
+  for (const row of rows) {
+    const method = typeof row?.method === "string" ? row.method.toUpperCase() : "";
+    if (!isUnderPluginPrefix(pluginId, row?.path) || !PLUGIN_TIER_METHODS.has(method) || !TIER_VALUES.has(row.tier)) {
+      rejected.push(row);
+      continue;
+    }
+    map.set(`${method} ${row.path}`, row.tier);
+  }
+  if (map.size > 0) PLUGIN_TIERS.set(pluginId, map);
+  else PLUGIN_TIERS.delete(pluginId);
+  return { accepted: map.size, rejected };
+}
+
+/** Drop a plugin's declared tiers (disabled, refused or failed activation). */
+export function unregisterPluginRouteTiers(pluginId: string): void {
+  PLUGIN_TIERS.delete(pluginId);
+}
+
+/** Drop every plugin-declared tier (tests). */
+export function clearPluginRouteTiers(): void {
+  PLUGIN_TIERS.clear();
+}
+
+function pluginTier(key: string): Tier | undefined {
+  for (const map of PLUGIN_TIERS.values()) {
+    const t = map.get(key);
+    if (t !== undefined) return t;
+  }
+  return undefined;
+}
+
+/**
+ * Required tier for a REST route pattern. Core row, else a loaded plugin's
+ * declared row, else `operate` (fail closed).
+ */
+export function routeTier(method: string, path: string): Tier {
+  const key = `${method.toUpperCase()} ${path}`;
+  return TIER_BY_ROUTE.get(key) ?? pluginTier(key) ?? "operate";
+}
+
+/** Whether the map (core or a loaded plugin's declared rows) has an explicit entry for a route. */
 export function hasRouteTier(method: string, path: string): boolean {
-  return TIER_BY_ROUTE.has(`${method.toUpperCase()} ${path}`);
+  const key = `${method.toUpperCase()} ${path}`;
+  return TIER_BY_ROUTE.has(key) || pluginTier(key) !== undefined;
 }

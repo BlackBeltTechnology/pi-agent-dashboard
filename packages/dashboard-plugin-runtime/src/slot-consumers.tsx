@@ -12,7 +12,7 @@ import type { IntentNode } from "@blackbelt-technology/pi-dashboard-shared/dashb
 import type { ProcessGroupSummary } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-props.js";
 import type { SlotId } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-types.js";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { useLocation, useRoute } from "wouter";
 import { IntentRenderer } from "./intent-renderer.js";
 import { useSlotIntents } from "./intent-store.js";
@@ -23,7 +23,16 @@ import { useShellSessionOrNull } from "./shell-sessions-context.js";
 import { useSlotClaimsVersion } from "./slot-claims-invalidation.js";
 import { SlotErrorBoundary } from "./slot-error-boundary.js";
 import type { FolderDescriptor } from "./slot-registry.js";
-import { forActionId, forFolder, forSession, forSessionRendered, forToolName, type SlotRegistry } from "./slot-registry.js";
+import {
+  type DeclaredCardSection,
+  type DeclaredToolCallCategory,
+  forActionId,
+  forFolder,
+  forSession,
+  forSessionRendered,
+  forToolName,
+  type SlotRegistry,
+} from "./slot-registry.js";
 
 /**
  * Returns true when at least one plugin claim exists for `slotId` AND matches
@@ -92,6 +101,51 @@ export function useSlotPluginIds(slotId: SlotId): string[] {
   const registry = useSlotRegistryOrNull();
   if (!registry) return [];
   return [...new Set(registry.getClaims(slotId).map((c) => c.pluginId))].sort();
+}
+
+/**
+ * Session-card sections the loaded plugins declare in their manifest
+ * `cardSections` (enabled plugins only). Drives the generated section rows in
+ * the card-sections settings and the claim-gated subcards on the session card.
+ * See change: externalize-flows-and-subagents (C2).
+ */
+export function useDeclaredCardSections(): DeclaredCardSection[] {
+  const version = useSlotClaimsVersion();
+  const registry = useSlotRegistryOrNull();
+  return useMemo(() => (registry ? registry.getCardSections() : []), [registry, version]);
+}
+
+/**
+ * `toolCalls` display categories the loaded plugins declare in their manifest
+ * `toolCallCategories` (enabled plugins only). See change: externalize-flows-and-subagents (C3).
+ */
+export function useDeclaredToolCallCategories(): DeclaredToolCallCategory[] {
+  const version = useSlotClaimsVersion();
+  const registry = useSlotRegistryOrNull();
+  return useMemo(() => (registry ? registry.getToolCallCategories() : []), [registry, version]);
+}
+
+/**
+ * Renders the claims ONE plugin holds in a card-section slot (the declared
+ * `cardSections[].slot`), with the session as props. The section gate
+ * (visibility, wrapper) lives in the host; this only mounts the plugin's claims.
+ */
+export function PluginCardSectionSlot({ slot, pluginId, session }: { slot: SlotId; pluginId: string; session: DashboardSession }) {
+  useSlotClaimsVersion();
+  const registry = useSlotRegistryOrNull();
+  const intents = useSlotIntents(slot, session.id);
+  const claims = registry
+    ? forSessionRendered(registry.getClaims(slot), session).filter((c) => c.pluginId === pluginId)
+    : [];
+  if (!claims.length && intents.size === 0) return null;
+  return (
+    <>
+      {claims.map((c) => renderClaim(c as Parameters<typeof renderClaim>[0], slot, { session }))}
+      {Array.from(intents.entries())
+        .filter(([pid]) => pid === pluginId)
+        .map(([pid, intent]) => renderIntent(pid, slot, intent, session.id))}
+    </>
+  );
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

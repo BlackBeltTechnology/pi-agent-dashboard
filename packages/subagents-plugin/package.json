@@ -51,7 +51,7 @@
     ],
     "i18nCatalog": "catalog",
     "priority": 100,
-    "hostApi": "^2.6.0",
+    "hostApi": "^2.7.0",
     "clientBundle": "./dist/client/index.js",
     "clientStyles": "./dist/client/client.css",
     "emits": [
@@ -69,6 +69,31 @@
         "label": "Diagnostics",
         "pattern": "^subagent-admission-refused$",
         "default": false
+      }
+    ],
+    "routeTiers": [
+      {
+        "method": "GET",
+        "path": "/api/plugins/subagents/limits",
+        "tier": "observe"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/subagents/stop",
+        "tier": "operate"
+      }
+    ],
+    "mcpDenylist": [
+      {
+        "pattern": "/api/plugins/subagents/",
+        "reason": "per-subagent stop + heap-ceiling read behind the dashboard card / settings field; UI-only"
+      }
+    ],
+    "toolCallCategories": [
+      {
+        "id": "agent",
+        "label": "Agent",
+        "default": true
       }
     ],
     "targetPackage": "@blackbelt-technology/pi-dashboard-subagents",

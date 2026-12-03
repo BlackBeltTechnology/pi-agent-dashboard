@@ -15,3 +15,4 @@ Validates `requires.piExtensionVersions` (object name→range; empty name / non-
 `tool-renderer` claim fields `summary` (string export name), `icon` (string), `displayCategory` (one of read|bash|edit|agent|generic); all rejected off `tool-renderer`, carried onto normalized claim. See change: externalize-flows-and-subagents.
 
 `eventGroups` normalized leniently (`normalizeEventGroups`): non-array → none; entries without string `id`+`pattern` dropped; never throws. Pattern length/compile enforced at merge, not here. See change: externalize-flows-and-subagents.
+- Normalizes `routeTiers` / `mcpDenylist` (own `/api/plugins/<id>/` prefix, warn+skip), `cardSections` (valid non-core id, known slot), `toolCallCategories` (core ids refused); claim `displayCategory` must be core or own-declared. See change: externalize-flows-and-subagents (phase 7).

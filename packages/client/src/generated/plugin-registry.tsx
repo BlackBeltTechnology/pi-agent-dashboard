@@ -460,7 +460,57 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "default": true
             }
         ],
-        "hostApi": "^2.6.0"
+        "routeTiers": [
+            {
+                "method": "GET",
+                "path": "/api/plugins/flows/file",
+                "tier": "observe"
+            },
+            {
+                "method": "GET",
+                "path": "/api/plugins/flows/files",
+                "tier": "observe"
+            },
+            {
+                "method": "GET",
+                "path": "/api/plugins/flows/flow-inputs",
+                "tier": "observe"
+            },
+            {
+                "method": "GET",
+                "path": "/api/plugins/flows/edit-mode-default",
+                "tier": "observe"
+            },
+            {
+                "method": "GET",
+                "path": "/api/plugins/flows/edit-mode-state",
+                "tier": "observe"
+            },
+            {
+                "method": "POST",
+                "path": "/api/plugins/flows/control",
+                "tier": "operate"
+            },
+            {
+                "method": "PUT",
+                "path": "/api/plugins/flows/edit-mode-default",
+                "tier": "operate"
+            }
+        ],
+        "mcpDenylist": [
+            {
+                "pattern": "/api/plugins/flows/",
+                "reason": "plugin-internal"
+            }
+        ],
+        "cardSections": [
+            {
+                "id": "flows",
+                "label": "FLOWS",
+                "slot": "session-card-flows"
+            }
+        ],
+        "hostApi": "^2.7.0"
     },
     claims: [
       { pluginId: "flows", priority: 100, slot: "session-card-flows", Component: SessionFlowActionsClaim, shouldRender: shouldRenderFlowsSubcard },
@@ -848,7 +898,32 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "default": false
             }
         ],
-        "hostApi": "^2.6.0"
+        "routeTiers": [
+            {
+                "method": "GET",
+                "path": "/api/plugins/subagents/limits",
+                "tier": "observe"
+            },
+            {
+                "method": "POST",
+                "path": "/api/plugins/subagents/stop",
+                "tier": "operate"
+            }
+        ],
+        "mcpDenylist": [
+            {
+                "pattern": "/api/plugins/subagents/",
+                "reason": "per-subagent stop + heap-ceiling read behind the dashboard card / settings field; UI-only"
+            }
+        ],
+        "toolCallCategories": [
+            {
+                "id": "agent",
+                "label": "Agent",
+                "default": true
+            }
+        ],
+        "hostApi": "^2.7.0"
     },
     claims: [
       { pluginId: "subagents", priority: 100, slot: "settings-section", tab: "general", Component: lazyClaim(() => import("../../../subagents-plugin/src/client/SubagentsSettings"), "SubagentsSettings") },

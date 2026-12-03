@@ -12,6 +12,7 @@ import {
   type RegisteredSource,
   SettingsDraftProvider,
   type SettingsDraftRegistry,
+  useDeclaredToolCallCategories,
   useSlotIntents,
 } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { LayerPortal } from "@blackbelt-technology/pi-dashboard-client-utils/LayerPortal";
@@ -3218,6 +3219,8 @@ function DisplayPrefsSection() {
       customEventGroups?: CustomEventGroupsPatch;
     };
   const customGroups = useCustomEventGroups();
+  // Tool-call categories loaded plugins declare (manifest `toolCallCategories`): one toggle each.
+  const toolCategories = useDeclaredToolCallCategories();
   const patch = useCallback((partial: DisplayPrefsPatch) => {
     setDraft((prev) => ({
       ...prev,
@@ -3337,7 +3340,9 @@ function DisplayPrefsSection() {
         <ToggleField label={t("settings.toolRead", undefined, "Read")} value={prefs.toolCalls.read} onChange={(v) => patch({ toolCalls: { read: v } })} hint={i18nT("settings.hint.toolRead", undefined, "File reads.")} />
         <ToggleField label={t("settings.toolBash", undefined, "Bash")} value={prefs.toolCalls.bash} onChange={(v) => patch({ toolCalls: { bash: v } })} hint={i18nT("settings.hint.toolBash", undefined, "Shell commands.")} />
         <ToggleField label={t("settings.toolEdit", undefined, "Edit / Write")} value={prefs.toolCalls.edit} onChange={(v) => patch({ toolCalls: { edit: v } })} hint={i18nT("settings.hint.toolEditWrite", undefined, "File mutations.")} />
-        <ToggleField label={t("settings.toolAgent", undefined, "Agent")} value={prefs.toolCalls.agent} onChange={(v) => patch({ toolCalls: { agent: v } })} hint={i18nT("settings.hint.toolAgent", undefined, "New subagent sessions.")} />
+        {toolCategories.map((c) => (
+          <ToggleField key={`${c.pluginId}:${c.id}`} label={c.label} value={prefs.toolCalls[c.id] ?? c.default} onChange={(v) => patch({ toolCalls: { [c.id]: v } })} hint={i18nT("settings.hint.toolPluginCategory", { category: c.label }, "Tool calls in the {category} category.")} />
+        ))}
         <ToggleField label={t("settings.toolOther", undefined, "Other")} value={prefs.toolCalls.generic} onChange={(v) => patch({ toolCalls: { generic: v } })} hint={i18nT("settings.hint.toolOther", undefined, "Every remaining tool, incl. MCP tools.")} />
       </div>
       <div className="pt-2">

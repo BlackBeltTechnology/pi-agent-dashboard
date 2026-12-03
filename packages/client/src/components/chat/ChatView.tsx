@@ -22,7 +22,7 @@ import { attachmentOriginalUrl } from "../../lib/chat/attachment-original-url.js
 import { ChatMotionContext, type ChatMotionValue } from "../../lib/chat/chat-motion-context.js";
 import { assembleClipboardParts, buildOutsideClipboardText, buildSelectionClipboardText, splitRangeAroundContainer } from "../../lib/chat/chat-selection-copy.js";
 import { buildRowKeyToIndex, buildToolCallToRowIndex, buildTurnToFirstRowIndex, computeRowTextChars, estimateVirtualRowSize, isBurst, isGroup, liveSelectionRowSpan, mergeCopySpan, rangeRowSpanInContainer, rangeToRowIndexSpan, retainedSelectionRows, type SelectionRowSpan, virtualRowKey } from "../../lib/chat/chat-virtual-rows.js";
-import { getClaimDisplayCategory } from "../../lib/chat/tool-summary.js";
+import { getClaimDisplayCategory, isToolCallKindVisible } from "../../lib/chat/tool-summary.js";
 import { collapseRepeatedNotifies } from "../../lib/chat/collapse-repeated-notifies.js";
 import { findActiveInteractiveToolResultIds, findRetriedErrorIds, findSurfaceSuppressedErrorIds } from "../../lib/chat/collapse-retried-errors.js";
 // RetryBanner + ErrorBanner replaced by the unified SessionBanner mounted
@@ -1137,7 +1137,7 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
         case "toolResult": {
           if (!showDebugTools && isDebugTool(msg.toolName ?? "")) return false;
           const kindKey = toolCallPrefKey(msg.toolName ?? "", getClaimDisplayCategory(msg.toolName ?? "", slotRegistry));
-          if (kindKey !== null && !prefs.toolCalls[kindKey]) return false;
+          if (kindKey !== null && !isToolCallKindVisible(prefs.toolCalls, kindKey, slotRegistry)) return false;
           if (hiddenToolResultIds.has(msg.id)) return false;
           return true;
         }
@@ -2405,7 +2405,7 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
           // Gate by tool-kind preference. `ask_user` is non-hidable
           // (toolCallPrefKey returns null → always render).
           const kindKey = toolCallPrefKey(msg.toolName ?? "", getClaimDisplayCategory(msg.toolName ?? "", slotRegistry));
-          if (kindKey !== null && !prefs.toolCalls[kindKey]) return null;
+          if (kindKey !== null && !isToolCallKindVisible(prefs.toolCalls, kindKey, slotRegistry)) return null;
           if (hiddenToolResultIds.has(msg.id)) return null;
           if (retriedErrorIds.has(msg.id) || surfaceSuppressedIds.has(msg.id)) {
             return (

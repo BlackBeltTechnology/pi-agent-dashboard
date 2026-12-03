@@ -5,3 +5,4 @@
 `chatMotion: boolean` (default `true` in all three presets; field-by-field in `mergeDisplayPrefs`) gates arrival-driven chat motion. Effective motion also needs no `prefers-reduced-motion` and a visible document (`useChatMotion`). See change: add-fluid-chat-motion.
 
 `toolCallPrefKey(tool, claimCategory?)`: `ask_user`→null; read/bash/edit/write core; else `claimCategory ?? "generic"`. No `Agent` branch. See change: externalize-flows-and-subagents.
+- `ToolCallPrefs` = core keys (`read`,`bash`,`edit`,`generic`) + open plugin keyspace; presets drop `agent`; `resolveToolCallPref(toolCalls,key,defaults)`; `toolCallPrefKey` claim category is a string. See change: externalize-flows-and-subagents (phase 7).

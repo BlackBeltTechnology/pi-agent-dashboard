@@ -23,7 +23,7 @@ afterEach(() => {
 function writePlugin(claim: Record<string, unknown>, source: string) {
   const pkgDir = path.join(tmpDir, "packages", "alpha-plugin");
   fs.mkdirSync(path.join(pkgDir, "src", "client"), { recursive: true });
-  const m = { id: "alpha", displayName: "A", claims: [{ slot: "tool-renderer", toolName: "Agent", component: "Body", ...claim }] };
+  const m = { id: "alpha", displayName: "A", toolCallCategories: [{ id: "agent", label: "Agent", default: true }], claims: [{ slot: "tool-renderer", toolName: "Agent", component: "Body", ...claim }] };
   fs.writeFileSync(path.join(pkgDir, "package.json"), JSON.stringify({ name: "alpha-plugin", "pi-dashboard-plugin": { ...m, client: "./src/client/index.tsx" } }));
   fs.writeFileSync(path.join(pkgDir, "src", "client", "index.tsx"), source);
 }

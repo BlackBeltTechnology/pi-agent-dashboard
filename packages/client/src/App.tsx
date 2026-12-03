@@ -290,6 +290,8 @@ for (const entry of PLUGIN_REGISTRY) {
     id: entry.manifest.id,
     displayName: entry.manifest.displayName,
     eventTypes: entry.manifest.eventTypes,
+    cardSections: entry.manifest.cardSections,
+    toolCallCategories: entry.manifest.toolCallCategories,
   });
   for (const claim of entry.claims) {
     _pluginRegistry.addClaim(claim);

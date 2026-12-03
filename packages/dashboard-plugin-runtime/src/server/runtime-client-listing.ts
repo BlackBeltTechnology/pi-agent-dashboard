@@ -6,7 +6,7 @@
  *
  * See change: decouple-plugins-from-core (task 6.11).
  */
-import type { PluginClaim } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/manifest-types.js";
+import type { PluginCardSection, PluginClaim, PluginToolCallCategory } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/manifest-types.js";
 import { PLUGIN_ASSETS_PREFIX } from "./plugin-assets-route.js";
 import { type AdmittedRuntimePlugin, assetRelPath } from "./runtime-client-registry.js";
 
@@ -30,6 +30,9 @@ export interface RuntimeClientListingEntry {
   /** Export name of the i18n catalog inside the entry module (not a URL). */
   i18nCatalog?: string;
   eventTypes: string[];
+  /** Manifest `cardSections` / `toolCallCategories`, so a runtime plugin gets the same shell rows as a bundled one. */
+  cardSections?: PluginCardSection[];
+  toolCallCategories?: PluginToolCallCategory[];
   claims: Array<Omit<PluginClaim, "module"> & { module?: string }>;
   routes: RuntimeRouteDescriptor[];
 }
@@ -69,6 +72,8 @@ export function toListingEntry(admitted: AdmittedRuntimePlugin): RuntimeClientLi
     ...(admitted.styles ? { styles: assetUrl(id, sha256, admitted.styles) } : {}),
     ...(m.i18nCatalog ? { i18nCatalog: m.i18nCatalog } : {}),
     eventTypes: m.eventTypes ? [...m.eventTypes] : [],
+    ...(m.cardSections ? { cardSections: m.cardSections.map((c) => ({ ...c })) } : {}),
+    ...(m.toolCallCategories ? { toolCallCategories: m.toolCallCategories.map((c) => ({ ...c })) } : {}),
     claims,
     routes: routeDescriptors(m.claims),
   };

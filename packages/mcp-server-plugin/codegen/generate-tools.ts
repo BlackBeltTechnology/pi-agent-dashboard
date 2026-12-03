@@ -417,8 +417,10 @@ export function readmeBlockFor(tools: readonly GeneratedTool[]): string {
 }
 
 async function main(): Promise<void> {
-  const { routeTier } = await import("@blackbelt-technology/pi-dashboard-shared/route-tiers.js");
-  const { tools, content, verbTiersContent } = build(routeTier);
+  // Static core tiers plus the workspace manifests' declared `routeTiers` (never loaded-plugin
+  // state), so the output is independent of which plugins load. See change: externalize-flows-and-subagents (C1).
+  const { workspaceRouteTier } = await import("@blackbelt-technology/dashboard-plugin-runtime/server");
+  const { tools, content, verbTiersContent } = build(workspaceRouteTier(REPO_ROOT));
   fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
   fs.writeFileSync(OUT_FILE, content, "utf8");
   fs.mkdirSync(path.dirname(VERB_TIERS_FILE), { recursive: true });

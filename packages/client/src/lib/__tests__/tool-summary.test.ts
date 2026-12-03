@@ -11,6 +11,7 @@ import {
   getClaimDisplayCategory,
   getSummary,
   getToolIcon,
+  isToolCallKindVisible,
   toolIcons,
   toolSummaries,
 } from "../chat/tool-summary.js";
@@ -146,5 +147,26 @@ describe("AgentControl summary and icon (E5) via claim", () => {
     registry.addClaim(claim());
     expect(getSummary("AgentControl", { action: "list" }, registry)).toBe("S:list");
     expect(getToolIcon("AgentControl", registry)).toBe(mdiRobotOutline);
+  });
+});
+
+// See change: externalize-flows-and-subagents (D10 C3; test-plan E29, E30).
+describe("isToolCallKindVisible — plugin-declared categories", () => {
+  const withAgent = () => {
+    const registry = createSlotRegistry();
+    registry.registerPlugin({ id: "subagents", displayName: "Subagents", toolCallCategories: [{ id: "agent", label: "Agent", default: true }] });
+    return registry;
+  };
+  const core = { read: true, bash: true, edit: true, generic: true };
+
+  it("an absent key resolves through the declared default", () => {
+    expect(isToolCallKindVisible(core, "agent", withAgent())).toBe(true);
+  });
+  it("a stored false hides the declared category and a stored true shows it", () => {
+    expect(isToolCallKindVisible({ ...core, agent: false }, "agent", withAgent())).toBe(false);
+    expect(isToolCallKindVisible({ ...core, agent: true }, "agent", withAgent())).toBe(true);
+  });
+  it("core keys read their stored value", () => {
+    expect(isToolCallKindVisible({ ...core, bash: false }, "bash", withAgent())).toBe(false);
   });
 });

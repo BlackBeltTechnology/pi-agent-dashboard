@@ -1178,7 +1178,7 @@ let dirty =
         toolResults: false,
         turnMetadata: false,
         debugTools: false,
-        toolCalls: { read: false, bash: false, edit: false, agent: false, generic: false },
+        toolCalls: { read: false, bash: false, edit: false, generic: false },
         reasoningAutoCollapseMs: 30000,
         keepReasoningOpenUntilTurnEnds: false,
         toolGroupDefaultCollapsed: false,

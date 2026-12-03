@@ -1,0 +1,11 @@
+{
+  "name": "decl-fail",
+  "pi-dashboard-plugin": {
+    "id": "decl-fail",
+    "displayName": "decl-fail",
+    "claims": [],
+    "server": "./server.mjs",
+    "routeTiers": [{ "method": "GET", "path": "/api/plugins/decl-fail/read", "tier": "observe" }],
+    "mcpDenylist": [{ "pattern": "/api/plugins/decl-fail/", "reason": "fixture" }]
+  }
+}
