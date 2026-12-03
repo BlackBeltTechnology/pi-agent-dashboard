@@ -288,7 +288,7 @@ function workspaceDeclaredEntries(): readonly DenylistEntry[] {
 }
 
 /** Static entries plus the entries declared by workspace and loaded plugins. */
-export function allDenylistEntries(): readonly DenylistEntry[] {
+function allDenylistEntries(): readonly DenylistEntry[] {
   return [...DENYLIST, ...workspaceDeclaredEntries(), ...listPluginMcpDenylist()];
 }
 

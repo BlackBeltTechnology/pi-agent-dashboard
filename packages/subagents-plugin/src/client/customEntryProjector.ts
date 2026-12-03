@@ -9,10 +9,10 @@
 import type { CustomEntryProjector } from "@blackbelt-technology/dashboard-plugin-runtime";
 
 /** Max chars of `result` kept on the projected body. */
-export const SUBAGENT_RUN_RESULT_MAX_CHARS = 4000;
+const SUBAGENT_RUN_RESULT_MAX_CHARS = 4000;
 
 /** Keep `id, agentId, run, cwd, status` + capped `result`; drop `details`. Non-objects pass through. */
-export function projectSubagentRun(content: unknown): unknown {
+function projectSubagentRun(content: unknown): unknown {
   if (!content || typeof content !== "object" || Array.isArray(content)) return content;
   const c = content as Record<string, unknown>;
   const out: Record<string, unknown> = {};

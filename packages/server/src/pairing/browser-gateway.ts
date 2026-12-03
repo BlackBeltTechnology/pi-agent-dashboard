@@ -205,7 +205,7 @@ export function deferKeyOfEvent(
  * policy produced the key), for the per-owner health counter. `undefined` when
  * {@link deferKeyOfEvent} yields no key. See change: externalize-flows-and-subagents (D5).
  */
-export function deferOwnerOfEvent(
+function deferOwnerOfEvent(
   msg: ServerToBrowserMessage,
   registry: PluginPolicyRegistry = getPluginPolicyRegistry(),
 ): string | undefined {

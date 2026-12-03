@@ -41,7 +41,7 @@ import { createSubagentsStorePolicy } from "../server/store-policy.js";
 export { subagentsOf } from "../client/pluginState.js";
 export { SUBAGENT_END_DEFER_TEXT_BYTES } from "../server/delivery-policy.js";
 export { createSubagentsReplayCarry } from "../server/replay-carry.js";
-export { createSubagentsDeliveryPolicy, createSubagentsStorePolicy };
+export { createSubagentsStorePolicy };
 
 /** A fresh registry with the subagents plugin's ownership and policies registered. */
 export function createSubagentsPolicyRegistry(): PluginPolicyRegistry {

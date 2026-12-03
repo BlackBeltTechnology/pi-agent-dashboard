@@ -62,7 +62,7 @@ export function updateCoversPlugin(source: string, plugin: Pick<RepinCandidate, 
  * Replace the pin of every already-pinned plugin the update covers whose bundle hash changed. Returns the
  * re-pinned ids (empty = nothing written). Does not broadcast.
  */
-export async function repinAfterDashboardUpdate(deps: RepinDeps, update: { source: string }): Promise<string[]> {
+async function repinAfterDashboardUpdate(deps: RepinDeps, update: { source: string }): Promise<string[]> {
   return withSettingsWriteLock(TRUST_WRITE_LOCK_KEY, async () => {
     deps.clearHashCache();
     const fresh = new Map<string, string>();
