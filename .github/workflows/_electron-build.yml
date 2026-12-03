@@ -977,7 +977,9 @@ jobs:
           $env:CSC_LINK = ""
           # --publish never: electron-builder auto-detects CI and otherwise
           # tries to publish to GitHub Releases (needs GH_TOKEN). We only build.
-          npx electron-builder --win nsis --$arch `
+          # pnpm exec, not npx: npm 11.21 (Node 26.14) npx on Windows resolves
+          # .bin shim targets against cwd -> packages\electron-builder\cli.js.
+          pnpm exec electron-builder --win nsis --$arch `
             --prepackaged "out/PI-Dashboard-win32-$arch" `
             --config electron-builder-nsis.json `
             --publish never
