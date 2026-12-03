@@ -158,7 +158,7 @@ Each task: write the failing test first, implement through the generic seam, the
 - [x] 7.29 (D14) Add the `customEntryProjectors` seam (runtime type + host registration, Vite registry carry, loader + `App.tsx` registration, `reducerIds`, both reducer custom arms with warn-once fallback), the subagents `subagents:run` projector, and bump host API to 2.9.0. Verify the run card renders for a large entry.
 - [x] 7.30 Test (test-plan #E38–#E41), level L1, harness exemplar `packages/client/src/lib/__tests__/event-reducer.custom-entries.test.ts`. Triple: `subagents:run` with a 300-line `details` timeline; throwing projector; plugin disabled; projector-only runtime plugin · reduce live and replay, render `SubagentRunCard`, load listing · run card (no raw dump); generic row + one warn; generic row; id in `reducerIds`. Verify the test fails first, then passes.
 
-- [ ] 8.1 Run `review-code` on the full diff and the `code-quality` changed-files pass. Verify there are no new Biome errors.
+- [x] 8.1 Run `review-code` on the full diff and the `code-quality` changed-files pass. Verify there are no new Biome errors.
 - [ ] 8.2 Run the full `npm test`, `npm run build` and both E2E lanes on one commit. Verify all are green.
 
 ## Workflow follow-up

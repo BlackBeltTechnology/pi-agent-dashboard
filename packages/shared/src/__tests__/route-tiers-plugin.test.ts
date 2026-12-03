@@ -51,6 +51,16 @@ describe("registerPluginRouteTiers", () => {
     expect(routeTier("GET", "/api/plugins/flows/ok")).toBe("observe");
   });
 
+  it("rejects encoded, query, fragment and backslash forms the consumer could read differently", () => {
+    const r = registerPluginRouteTiers("flows", [
+      { method: "GET", path: "/api/plugins/flows/%2e%2e/config", tier: "observe" },
+      { method: "GET", path: "/api/plugins/flows/x?y=1", tier: "observe" },
+      { method: "GET", path: "/api/plugins/flows/x#y", tier: "observe" },
+      { method: "GET", path: "/api/plugins/flows/..\\config", tier: "observe" },
+    ]);
+    expect(r.rejected).toHaveLength(4);
+  });
+
   it("an undeclared plugin route fails closed to operate", () => {
     registerPluginRouteTiers("flows", [{ method: "GET", path: "/api/plugins/flows/file", tier: "observe" }]);
     expect(routeTier("GET", "/api/plugins/flows/x")).toBe("operate");

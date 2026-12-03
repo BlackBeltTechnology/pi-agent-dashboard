@@ -282,7 +282,8 @@ function workspaceDeclaredEntries(): readonly DenylistEntry[] {
     const root = findMonorepoRoot();
     workspaceEntries = root ? readWorkspaceDeclarations(root).mcpDenylist : [];
   } catch {
-    workspaceEntries = [];
+    // Not memoised: a transient read failure must not drop the declared rows for the process lifetime.
+    return [];
   }
   return workspaceEntries;
 }

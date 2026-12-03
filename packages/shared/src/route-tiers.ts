@@ -645,6 +645,8 @@ export function isUnderPluginPrefix(pluginId: string, p: unknown, opts: { allowB
   const prefix = pluginRoutePrefix(pluginId);
   if (!p.startsWith(prefix)) return false;
   if (p.length === prefix.length) return opts.allowBare === true;
+  // Raw-string check: refuse forms a consumer could decode or split differently (`%2e%2e`, query, fragment, `\`).
+  if (/[%?#\\]/.test(p)) return false;
   return !p.slice(prefix.length).split("/").some((seg, i, all) => seg === ".." || seg === "." || (seg === "" && i !== all.length - 1));
 }
 
