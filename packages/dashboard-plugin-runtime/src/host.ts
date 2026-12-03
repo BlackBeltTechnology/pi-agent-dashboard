@@ -106,6 +106,8 @@ export {
   subscribeSessionDataKey,
 } from "./session-data-store.js";
 export {
+  findCustomEntryProjector,
+  registerCustomEntryProjector,
   findFinalizerForEventType,
   findPluginSessionReducers,
   findSessionEventReducer,

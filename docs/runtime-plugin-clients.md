@@ -263,7 +263,7 @@ Loader: `packages/client/src/lib/plugins/runtime-plugin-loader.ts`. Per admitted
 - Host `packages/client/src/index.css` first rule: `@layer plugin-utilities, theme, base, components, utilities;`.
 - Plugin CSS never overrides host element. Unlayered rules beat every layer (old template hid host sidebar).
 - Residual: plugin-only variant class cannot override host-defined base class on a plugin element.
-- Host API 2.8.0 (current; CSS layer contract since 2.6.0). Rebuild third-party runtime plugins with new preset.
+- Host API 2.9.0 (current; CSS layer contract since 2.6.0). Rebuild third-party runtime plugins with new preset.
 - Theme via host CSS variables + `HOST_FX_CLASSES`. Both in surface snapshot.
 - SDK preset owns the template. See `publishing-plugins.md`.
 

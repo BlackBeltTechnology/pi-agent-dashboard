@@ -17,6 +17,7 @@ import {
   isDenylisted,
   MANIFEST,
 } from "@blackbelt-technology/pi-dashboard-mcp-server-plugin/manifest";
+import { readWorkspaceDeclarations } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import {
   hasRouteTier,
   ROUTE_TIERS,
@@ -206,7 +207,9 @@ describe("E20 — /api/file/digest is registered, observe-tier and denylisted", 
 
 describe("generated rows resolve to a manifest row", () => {
   it("counts and names line up", () => {
-    expect(GENERATED_TOOLS.map((t) => t.name).sort()).toEqual(MANIFEST.map((r) => r.name).sort());
+    // Plugin-declared tools (manifest `mcpTools`, e.g. flows_control) join the generated table without a host MANIFEST row.
+    const declared = readWorkspaceDeclarations(REPO_ROOT).mcpTools.map((t) => t.name);
+    expect(GENERATED_TOOLS.map((t) => t.name).sort()).toEqual([...MANIFEST.map((r) => r.name), ...declared].sort());
   });
 });
 

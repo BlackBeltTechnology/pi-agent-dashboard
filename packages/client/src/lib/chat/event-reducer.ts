@@ -3,7 +3,7 @@
  * (state, event) → new state
  */
 
-import { findFinalizerForEventType, findPluginSessionReducers, findSessionEventReducer, findToolRowFinalizer, listToolRowFinalizers } from "@blackbelt-technology/dashboard-plugin-runtime/host";
+import { findCustomEntryProjector, findFinalizerForEventType, findPluginSessionReducers, findSessionEventReducer, findToolRowFinalizer, listToolRowFinalizers } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import {
   type EventTypeOwner,
   matchEventTypeOwner,
@@ -1167,6 +1167,28 @@ export function truncateLines(text: string | unknown, maxLines: number): string 
  */
 export const CUSTOM_BODY_MAX_CHARS = 64_000;
 
+const warnedProjectors = new Set<string>();
+
+/**
+ * Apply the enabled plugin's `customEntryProjectors` entry for `customType` to the
+ * raw payload BEFORE extraction + truncation (design D14). A throw falls back to the
+ * raw content with one `console.warn` per (plugin, customType). Core names no type.
+ */
+function projectCustomEntryContent(customType: string, content: unknown): unknown {
+  const found = findCustomEntryProjector(customType);
+  if (!found) return content;
+  try {
+    return found.projector.project(content);
+  } catch (err) {
+    const key = `${found.pluginId}\u0000${customType}`;
+    if (!warnedProjectors.has(key)) {
+      warnedProjectors.add(key);
+      console.warn(`[event-reducer] custom entry projector of plugin "${found.pluginId}" threw for "${customType}"; showing raw content`, err);
+    }
+    return content;
+  }
+}
+
 function extractCustomEntryBody(content: unknown): string {
   const body = extractCustomEntryBodyUncapped(content);
   return body.length > CUSTOM_BODY_MAX_CHARS
@@ -2283,7 +2305,9 @@ export function reduceEvent(
             ...(typeof msg.groupId === "string" && msg.groupId !== "" ? { groupId: msg.groupId } : {}),
             // Extraction first, truncation second, AT ROW CREATION — live and
             // replay render identically (D4).
-            content: truncateOutputForDisplay(extractCustomEntryBody(msg.content)),
+            content: truncateOutputForDisplay(extractCustomEntryBody(
+              typeof msg.customType === "string" ? projectCustomEntryContent(msg.customType, msg.content) : msg.content,
+            )),
             timestamp: event.timestamp,
             // entryId/nonce deliberately NOT stamped: bridge id resolution is
             // unreliable for custom messages (no entry_persisted correlation
@@ -2486,7 +2510,7 @@ export function reduceEvent(
           // the catch-all `other` group.
           ...(groupId ? { groupId } : {}),
           // Extraction first, truncation second, AT ROW CREATION (D4).
-          content: truncateOutputForDisplay(extractCustomEntryBody(data.data)),
+          content: truncateOutputForDisplay(extractCustomEntryBody(projectCustomEntryContent(customType, data.data))),
           timestamp: event.timestamp,
           // The entryId arrives IN the event payload (bridge/replay both know
           // it exactly), so it is reliable here — unlike the live message_end

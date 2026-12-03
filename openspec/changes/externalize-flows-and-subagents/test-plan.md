@@ -53,6 +53,10 @@ Phase 7 rows (E25–E36, X7, F10) cover the remaining in-repo couplings C1–C11
 | E35 | automation-action-registry › contribution MAY supply its card summary | decision-table | L1 | automated | (`summarize` → `flow nightly`); (no contribution); (`summarize` throws); (fan-out of 3) | board lists automations | `flow nightly`; `flows.run`; `flows.run` + one warning naming the source; `3 actions`; automation source has no `"flows.run"` |
 | E36 | (design D10 C10) `workflowRun` decision | EP | L1 | automated (only if 7.10 renames) | persisted question with legacy `workflowRun`; new prompt with the generic field | load snapshot, build brief, render dialog | both render the workflow block |
 | E37 | first-party-plugin-decoupling › MCP tools declared by plugin manifests (design D10 7.11b) | decision-table | L1 | automated | manifest `mcpTools` rows: own-prefix valid; foreign prefix / traversal / bad name / bad method / duplicate; workspace with flows and without (removal tree); a row whose name collides with a core tool | validate manifest; generate MCP table from workspace manifests | valid row kept, others dropped with a warning naming the plugin; flows present → identical `flows_control` row (`operate`, `POST /api/plugins/flows/control`); flows absent → no `flows_control`; collision / foreign prefix skipped at generation; core `tools.manifest.ts` holds no flows row |
+| E38 | plugin-runtime-client-loading › plugin projects its custom entry body | EP | L1 | automated | `subagents:run` entry with a 300-line `details` timeline, subagents enabled | reduce (live + replay), render `SubagentRunCard` | body keeps status/result, `details` dropped, `subagent-run-card` rendered, no raw JSON |
+| E39 | plugin-runtime-client-loading › throwing projector falls back | error | L1 | automated | projector that throws; three entries of its type | reduce | generic raw rows, exactly one `console.warn` per (plugin, type) |
+| E40 | plugin-runtime-client-loading › disabled plugin projects nothing | EP | L1 | automated | subagents disabled; `subagents:run` entry | reduce | generic truncated body |
+| E41 | plugin-runtime-client-loading › projector-only plugin re-folds | EP | L1 | automated | runtime listing: plugin exporting only `customEntryProjectors`, plain plugin | runtime load | `reducerIds` = the projector plugin; projector registered |
 
 ### Performance
 
@@ -93,9 +97,9 @@ None. No requirement states a latency, throughput or memory budget.
 ## Coverage summary
 
 - Requirements covered: every ADDED/MODIFIED behavioural requirement in the deltas.
-- Scenarios by class: edge 36 · perf 0 · frontend 10 · error 4 · manual 1
-- Scenarios by level: L1 38 · L3 11 · ci 1
-- Scenarios by disposition: automated 50 · manual-only 1
+- Scenarios by class: edge 38 · perf 0 · frontend 10 · error 5 · manual 1
+- Scenarios by level: L1 42 · L3 11 · ci 1
+- Scenarios by disposition: automated 54 · manual-only 1
 
 ## New infra needed
 

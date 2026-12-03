@@ -139,11 +139,12 @@ export function createPackageCompletionHandler<R extends { success: boolean; sco
     const repinning = deps.repin?.(result); // consumed on every completion, even a failed one
     if (!result.success) return;
     deps.invalidateRecommendedCache();
-    const runDiscovery = () =>
+    const runDiscovery = (): void => {
       deps.discovery()?.onPackageOperationComplete(result).catch((e) => {
         console.error("[plugin-loader] discovery after package operation failed:", e);
       });
-    if (repinning) {
+    };
+    if (repinning !== undefined) {
       void repinning
         .catch((e) => console.error("[plugin-trust] re-pin after package update failed (plugin stays pin-mismatch):", e))
         .then(runDiscovery);

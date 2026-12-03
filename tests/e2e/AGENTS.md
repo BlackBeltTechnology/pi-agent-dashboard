@@ -13,13 +13,13 @@ One row per file.
 | `agent-credential-refusal.spec.ts` | → `agent-credential-refusal.spec.ts.AGENTS.md` |
 | `agent-path-gate.spec.ts` | → `agent-path-gate.spec.ts.AGENTS.md` |
 | `agent-secret-guards.spec.ts` | → `agent-secret-guards.spec.ts.AGENTS.md` |
-| `agent-teams-core.spec.ts` | L3 (add-agent-teams-core, test-plan S133/S134): a faux-scripted lead (`agent-teams-lead-spawn`/`-task`)… → see `agent-teams-core.spec.ts.AGENTS.md` |
+| `agent-teams-core.spec.ts` | L3 (add-agent-teams-core, test-plan S133/S134): a faux-scrip… → see `agent-teams-core.spec.ts.AGENTS.md` |
 | `agent-teams-*.spec.ts` | Ten Team-UI specs (add-agent-teams-ui; written, not run) → see `agent-teams-ui.specs.AGENTS.md`; 3 templates-hooks specs → see `agent-teams-templates-hooks.specs.AGENTS.md`; `agent-teams-inproc.spec.ts` = S107–S111 in-process Team view (add-agent-teams-in-process) |
 | `apply-fix-to-file.spec.ts` | → `apply-fix-to-file.spec.ts.AGENTS.md` |
 | `archive-service-sessions-on-end.spec.ts` | → `archive-service-sessions-on-end.spec.ts.AGENTS.md` |
 | `archived-attachment.spec.ts` | → `archived-attachment.spec.ts.AGENTS.md` |
 | `archived-session-view.spec.ts` | → `archived-session-view.spec.ts.AGENTS.md` |
-| `canvas-chip-tray-overlay.spec.ts` | L3 canvas chip tray in the composer-column slot (`composer-stack-anchor`): no chrome moves,… → see `canvas-chip-tray-overlay.spec.ts.AGENTS.md` |
+| `canvas-chip-tray-overlay.spec.ts` | L3 canvas chip tray in the composer-column slot (`composer-s… → see `canvas-chip-tray-overlay.spec.ts.AGENTS.md` |
 | `canvas-egress-banner.spec.ts` | L3 |
 | `canvas-loopback-url-chip.spec.ts` | L3 |
 | `canvas-static-mockup.spec.ts` | L3 |
@@ -27,8 +27,8 @@ One row per file.
 | `chat-gateway-guard-readiness.spec.ts` | → `chat-gateway-guard-readiness.spec.ts.AGENTS.md` |
 | `chat-motion.spec.ts` | → `chat-motion.spec.ts.AGENTS.md` |
 | `claude-subscription-compat.spec.ts` | → `claude-subscription-compat.spec.ts.AGENTS.md` |
-| `composer-dock-collapse.spec.ts` | L3 composer dock collapse/peek/file open (synthetic bridge, stubbed diff/quota): 44 px one-line bar at 375 px… → see `composer-dock-collapse.spec.ts.AGENTS.md` |
-| `composer-dock.spec.ts` | L3 composer dock (synthetic bridge): collapsed default, accordion, compact chips 480 px, Kill… → see `composer-dock.spec.ts.AGENTS.md` |
+| `composer-dock-collapse.spec.ts` | L3 composer dock collapse/peek/file open (synthetic bridge, stubbed diff/qu… → see `composer-dock-collapse.spec.ts.AGENTS.md` |
+| `composer-dock.spec.ts` | L3 composer dock (synthetic bridge): collapsed default, acco… → see `composer-dock.spec.ts.AGENTS.md` |
 | `composer-liveness-reload.spec.ts` | → `composer-liveness-reload.spec.ts.AGENTS.md` |
 | `composer-session-strip.spec.ts` | → `composer-session-strip.spec.ts.AGENTS.md` |
 | `context-mode-settings.spec.ts` | → `context-mode-settings.spec.ts.AGENTS.md` |
@@ -37,23 +37,23 @@ One row per file.
 | `credential-guard-chat.spec.ts` | → `credential-guard-chat.spec.ts.AGENTS.md` |
 | `credential-vault-locked.spec.ts` | → `credential-vault-locked.spec.ts.AGENTS.md` |
 | `csp-report-sink-oauth.spec.ts` | WF5: report sink POST public to armed OAuth gate; GET / unknown label gated. → see `csp-report-sink-oauth.spec.ts.AGENTS.md` |
-| `csp-strict-enforce.spec.ts` | WF2/WF3/WF6/WF7 under `PI_DASHBOARD_CSP=enforce`: no `unsafe-*`, nonce == import-map nonce, inline-script… → see `csp-strict-enforce.spec.ts.AGENTS.md` |
-| `csp-strict-report.spec.ts` | WF1/WF4 in default `report` harness: zero strict `script-src*` violations on core + plugin routes;… → see `csp-strict-report.spec.ts.AGENTS.md` |
-| `csp-report-delivery.spec.ts` | F1 in default `report` harness: `/` carries `report-uri` only (no `report-to`, no `Reporting-Endpoints`);… → see `csp-report-delivery.spec.ts.AGENTS.md` |
-| `editor-pane-chrome.spec.ts` | Editor-pane chrome L3 (pane bar, document bar, rail Search, bulk close, Search tabs:… → see `editor-pane-chrome.spec.ts.AGENTS.md` |
+| `csp-strict-enforce.spec.ts` | WF2/WF3/WF6/WF7 under `PI_DASHBOARD_CSP=enforce`: no `unsafe… → see `csp-strict-enforce.spec.ts.AGENTS.md` |
+| `csp-strict-report.spec.ts` | WF1/WF4 in default `report` harness: zero strict `script-src… → see `csp-strict-report.spec.ts.AGENTS.md` |
+| `csp-report-delivery.spec.ts` | F1 in default `report` harness: `/` carries `report-uri` onl… → see `csp-report-delivery.spec.ts.AGENTS.md` |
+| `editor-pane-chrome.spec.ts` | Editor-pane chrome L3 (pane bar, document bar, rail Search… → see `editor-pane-chrome.spec.ts.AGENTS.md` |
 | `editor-pane-file-handler.spec.ts` | → `editor-pane-file-handler.spec.ts.AGENTS.md` |
-| `electron-pages-trusted-types.spec.ts` | F6: Electron bundled pages (`file://`, stubbed preload bridges) render hostile data as text under the… → see `electron-pages-trusted-types.spec.ts.AGENTS.md` |
+| `electron-pages-trusted-types.spec.ts` | F6: Electron bundled pages (`file://`, stubbed preload bridg… → see `electron-pages-trusted-types.spec.ts.AGENTS.md` |
 | `first-run-create-project.spec.ts` | → `first-run-create-project.spec.ts.AGENTS.md` |
 | `first-run-skip-providers.spec.ts` | → `first-run-skip-providers.spec.ts.AGENTS.md` |
 | `flow-code-node-tools.spec.ts` | → `flow-code-node-tools.spec.ts.AGENTS.md` |
 | `flows-host-state-primitives.spec.ts` | → `flows-host-state-primitives.spec.ts.AGENTS.md` |
-| `folder-banner-contrast.spec.ts` | L3 retrust banner on untrusted `sample-hook-ok`: #F1 contrast (text 4.5, glyph 3), #F2 action colour = region… → see `folder-banner-contrast.spec.ts.AGENTS.md` |
+| `folder-banner-contrast.spec.ts` | L3 retrust banner on untrusted `sample-hook-ok`: #F1 contrast (text 4.5, gl… → see `folder-banner-contrast.spec.ts.AGENTS.md` |
 | `hermes-model-override.spec.ts` | → `hermes-model-override.spec.ts.AGENTS.md` |
 | `kb-settings-sources-search.spec.ts` | → `kb-settings-sources-search.spec.ts.AGENTS.md` |
 | `known-server-stale-name.spec.ts` | → `known-server-stale-name.spec.ts.AGENTS.md` |
 | `mock-site/` | Live-component mock site E2E (own config `playwright.mock-site.config.ts`, self-started site); see `mock-site/AGENTS.md`. See change: add-live-component-mock-site. |
-| `live-preview/` | Live-preview L3 suite (own config `playwright.live-preview.config.ts`, host-run isolated server +… → see `live-preview/.AGENTS.md` |
-| `pair-mode-request-access.spec.ts` | F7/F8 (variant harness `PI_E2E_TRUST_MODE=pair`, `PI_E2E_OAUTH=0`; skips elsewhere): unpaired browser shows… → see `pair-mode-request-access.spec.ts.AGENTS.md` |
+| `live-preview/` | Live-preview L3 suite (own config `playwright.live-preview.c… → see `live-preview/.AGENTS.md` |
+| `pair-mode-request-access.spec.ts` | F7/F8 (variant harness `PI_E2E_TRUST_MODE=pair`, `PI_E2E_OAU… → see `pair-mode-request-access.spec.ts.AGENTS.md` |
 | `peer-shared-bridge.spec.ts` | → `peer-shared-bridge.spec.ts.AGENTS.md` |
 | `large-selection.spec.ts` | → `large-selection.spec.ts.AGENTS.md` |
 | `large-session-resume-replay.spec.ts` | → `large-session-resume-replay.spec.ts.AGENTS.md` |
@@ -68,11 +68,12 @@ One row per file.
 | `owned-event-group-row.spec.ts` | → see `owned-event-group-row.spec.ts.AGENTS.md` |
 | `pi-settings-editor.spec.ts` | L3 pi settings #F13/#F14 |
 | `plugin-embedded-app.spec.ts` | → `plugin-embedded-app.spec.ts.AGENTS.md` |
-| `plugin-lane-absent.spec.ts` | L3 absent lane (`scripts/e2e-plugin-lane.sh absent`; skips elsewhere). F6: `[[faux:plugin-absent-transcript]]` (Agent/AgentControl/flow_run/flow_write + `flow-event` entries) settles — 0 error cards/console errors/4xx-5xx, no FLOWS subcard. F7: `flow-event` entries render via the generic card, hidden when their user group (seeded in `custom-event-groups.json`) is toggled off. See change: externalize-flows-and-subagents. |
-| `plugin-lane-runtime.spec.ts` | L3 runtime lane (`scripts/e2e-plugin-lane.sh runtime`; skips elsewhere). F1 state (both `pi-package` + `runtime`), F2 untrusted inert, F3 trust w/o reload (server trust → restart → groups → pin → claims), F8 dashboard update re-pin (lane npm shim), F9 (1440×900, both pinned) host sidebar not hidden by plugin CSS + flows dashboard padding/border styled (D12 layer), X2 terminal update → `pin-mismatch`. Each test restores baseline. Lane runs: `npm run test:e2e:lane:runtime` / `:absent`. See change: externalize-flows-and-subagents. |
+| `plugin-lane-absent.spec.ts` | L3 absent lane (`scripts/e2e-plugin-lane.sh absent`; skips elsewhere). → see `plugin-lane-absent.spec.ts.AGENTS.md` |
+| `plugin-lane-presence-ui.spec.ts` | L3 F10: FLOWS chip/switch, Agent toggle, `flow nightly` summary per lane. → see `plugin-lane-presence-ui.spec.ts.AGENTS.md` |
+| `plugin-lane-runtime.spec.ts` | L3 runtime lane (`scripts/e2e-plugin-lane.sh runtime`; skips elsewhere. → see `plugin-lane-runtime.spec.ts.AGENTS.md` |
 | `plugin-oauth-flow.spec.ts` | → `plugin-oauth-flow.spec.ts.AGENTS.md` |
 | `preview-denial-remedy.spec.ts` | → `preview-denial-remedy.spec.ts.AGENTS.md` |
-| `provider-advanced-settings.spec.ts` | L3 provider Advanced settings vs real server (F01 Vertex Project/Region → models.json… → see `provider-advanced-settings.spec.ts.AGENTS.md` |
+| `provider-advanced-settings.spec.ts` | L3 provider Advanced settings vs real server (F01 Vertex Pro… → see `provider-advanced-settings.spec.ts.AGENTS.md` |
 | `provider-env-config.spec.ts` | L3 provider settings vs real server (F5, F6). See change: add-provider-env-config. → see `provider-env-config.spec.ts.AGENTS.md` |
 | `provider-models-refresh.spec.ts` | → `provider-models-refresh.spec.ts.AGENTS.md` |
 | `push-webhook-settings.spec.ts` | → `push-webhook-settings.spec.ts.AGENTS.md` |
@@ -107,7 +108,7 @@ One row per file.
 | `browser-relay.spec.ts` | → `browser-relay.spec.ts.AGENTS.md` |
 | `bus-client-goal-plugin-action.spec.ts` | → `bus-client-goal-plugin-action.spec.ts.AGENTS.md` |
 | `chat-attachment-two-phase.spec.ts` | → `chat-attachment-two-phase.spec.ts.AGENTS.md` |
-| `chat-image-only-send.spec.ts` | #1136: directory home still needs text (image only → send disabled, no spawn, S63); chat image-only send via… → see `chat-image-only-send.spec.ts.AGENTS.md` |
+| `chat-image-only-send.spec.ts` | #1136: directory home still needs text (image only → send di… → see `chat-image-only-send.spec.ts.AGENTS.md` |
 | `chat-pane-below-floor-allocation.spec.ts` | → `chat-pane-below-floor-allocation.spec.ts.AGENTS.md` |
 | `chat-render-fx.spec.ts` | → `chat-render-fx.spec.ts.AGENTS.md` |
 | `chat-render-perf.spec.ts` | → `chat-render-perf.spec.ts.AGENTS.md` |
@@ -142,7 +143,7 @@ One row per file.
 | `flow-live-no-double-render.spec.ts` | → `flow-live-no-double-render.spec.ts.AGENTS.md` |
 | `flow-reattach-after-restart.spec.ts` | → `flow-reattach-after-restart.spec.ts.AGENTS.md` |
 | `flow-roundtrip.spec.ts` | → `flow-roundtrip.spec.ts.AGENTS.md` |
-| `flows-dock-chip.spec.ts` | L3 FLOWS dock chip vs real pi-flows + faux: F1/F2 replayed catalog (no `flow.request-catalog` ask; same… → see `flows-dock-chip.spec.ts.AGENTS.md` |
+| `flows-dock-chip.spec.ts` | L3 FLOWS dock chip vs real pi-flows + faux: F1/F2 replayed c… → see `flows-dock-chip.spec.ts.AGENTS.md` |
 | `flows-edit-mode-no-project-writes.spec.ts` | → `flows-edit-mode-no-project-writes.spec.ts.AGENTS.md` |
 | `folder-action-banner.spec.ts` | → `folder-action-banner.spec.ts.AGENTS.md` |
 | `folder-actions-menu.spec.ts` | → `folder-actions-menu.spec.ts.AGENTS.md` |
@@ -189,7 +190,7 @@ One row per file.
 | `notify-channel.spec.ts` | → `notify-channel.spec.ts.AGENTS.md` |
 | `notify-min-level.spec.ts` | → `notify-min-level.spec.ts.AGENTS.md` |
 | `oauth-redirect-base.spec.ts` | → `oauth-redirect-base.spec.ts.AGENTS.md` |
-| `oauth-open-enrolment.spec.ts` | L3 (change: close-security-map-high-findings, D3). E110: github session cookie rejected (401 + cleared) while… → see `oauth-open-enrolment.spec.ts.AGENTS.md` |
+| `oauth-open-enrolment.spec.ts` | L3 (change: close-security-map-high-findings, D3). E110: github session coo… → see `oauth-open-enrolment.spec.ts.AGENTS.md` |
 | `openspec-artifact-dialog.spec.ts` | → `openspec-artifact-dialog.spec.ts.AGENTS.md` |
 | `openspec-board-drop-contrast.spec.ts` | → `openspec-board-drop-contrast.spec.ts.AGENTS.md` |
 | `openspec-board-drop-indicator.spec.ts` | → `openspec-board-drop-indicator.spec.ts.AGENTS.md` |
@@ -213,7 +214,7 @@ One row per file.
 | `remote-access-wizard.spec.ts` | → `remote-access-wizard.spec.ts.AGENTS.md` |
 | `remote-browse-confinement.spec.ts` | → `remote-browse-confinement.spec.ts.AGENTS.md` |
 | `replay-live-tool-not-orphaned.spec.ts` | L3 restart mid-call |
-| `replay-live-tool-not-orphaned.backfill.spec.ts` | L3 #F15/#F16: tail-only `WINDOW` armed in `beforeAll` (restored exactly in `afterAll`);… → see `replay-live-tool-not-orphaned.backfill.spec.ts.AGENTS.md` |
+| `replay-live-tool-not-orphaned.backfill.spec.ts` | L3 #F15/#F16: tail-only `WINDOW` armed in `beforeAll` (resto… → see `replay-live-tool-not-orphaned.backfill.spec.ts.AGENTS.md` |
 | `retro-ux-plugin-settings-wave-2.spec.ts` | → `retro-ux-plugin-settings-wave-2.spec.ts.AGENTS.md` |
 | `runtime-extension-reload-convergence.spec.ts` | → `runtime-extension-reload-convergence.spec.ts.AGENTS.md` |
 | `runtime-updates-remote-local.spec.ts` | → `runtime-updates-remote-local.spec.ts.AGENTS.md` |
@@ -256,12 +257,12 @@ One row per file.
 | `services-settings.spec.ts` | → `services-settings.spec.ts.AGENTS.md` |
 | `session-actions-menu.spec.ts` | → `session-actions-menu.spec.ts.AGENTS.md` |
 | `session-context-injection.spec.ts` | → `session-context-injection.spec.ts.AGENTS.md` |
-| `session-deep-link-embed.spec.ts` | L3 #F10-#F13, #F17, #F20: `?embed=1` hides the sidebar (desktop + narrow), persists in-app, prefix URL… → see `session-deep-link-embed.spec.ts.AGENTS.md` |
+| `session-deep-link-embed.spec.ts` | L3 #F10-#F13, #F17, #F20: `?embed=1` hides the sidebar (desk… → see `session-deep-link-embed.spec.ts.AGENTS.md` |
 | `session-ended-orphan-heal.spec.ts` | → `session-ended-orphan-heal.spec.ts.AGENTS.md` |
 | `session-heap-settings.spec.ts` | → `session-heap-settings.spec.ts.AGENTS.md` |
 | `session-history-load-state.spec.ts` | → `session-history-load-state.spec.ts.AGENTS.md` |
 | `session-list-group-by.spec.ts` | → `session-list-group-by.spec.ts.AGENTS.md` |
-| `session-not-found.spec.ts` | L3 #F14-#F16, #F18, #F19: inline not-found, ended-outside-window via `?id=` lookup, no diff fetch for unknown… → see `session-not-found.spec.ts.AGENTS.md` |
+| `session-not-found.spec.ts` | L3 #F14-#F16, #F18, #F19: inline not-found, ended-outside-window via `?id=`… → see `session-not-found.spec.ts.AGENTS.md` |
 | `session-reap.spec.ts` | → `session-reap.spec.ts.AGENTS.md` |
 | `session-spawn.spec.ts` | → `session-spawn.spec.ts.AGENTS.md` |
 | `session-state-honesty.spec.ts` | → `session-state-honesty.spec.ts.AGENTS.md` |
@@ -309,8 +310,8 @@ One row per file.
 | `tool-output-links.spec.ts` | → `tool-output-links.spec.ts.AGENTS.md` |
 | `tool-output-selection.spec.ts` | → `tool-output-selection.spec.ts.AGENTS.md` |
 | `trust-mode-pair.spec.ts` | → `trust-mode-pair.spec.ts.AGENTS.md` |
-| `trusted-types-budget.spec.ts` | F3: report-mode budget over core routes, file previews, every plugin settings page and `/apps/team/` — 0 TT… → see `trusted-types-budget.spec.ts.AGENTS.md` |
-| `trusted-types-config.spec.ts` | F6: Settings → Security → Trusted Types "Enforce" → Save → `POST /api/restart` → document meta `enforce` +… → see `trusted-types-config.spec.ts.AGENTS.md` |
+| `trusted-types-budget.spec.ts` | F3: report-mode budget over core routes, file previews, ever… → see `trusted-types-budget.spec.ts.AGENTS.md` |
+| `trusted-types-config.spec.ts` | F6: Settings → Security → Trusted Types "Enforce" → Save → `… → see `trusted-types-config.spec.ts.AGENTS.md` |
 | `trusted-types-enforce.spec.ts` | X6… → see `trusted-types-enforce.spec.ts.AGENTS.md` |
 | `trusted-types-perf.spec.ts` | P1: median default-policy callback time per load ≤ 20 ms under `enforce` (mermaid gallery + chat). See change: harden-client-sinks. |
 | `trusted-types-visual.spec.ts` | → `trusted-types-visual.spec.ts.AGENTS.md` |
@@ -334,4 +335,4 @@ One row per file.
 | `folder-accordion.spec.ts` | → `folder-accordion.spec.ts.AGENTS.md` |
 | `untrusted-content-guard-posture.spec.ts` | → `untrusted-content-guard-posture.spec.ts.AGENTS.md` |
 | `untrusted-content-guard-project-layer.spec.ts` | → `untrusted-content-guard-project-layer.spec.ts.AGENTS.md` |
-| `prompt-draft-persistence.spec.ts` | #1117 prompt-answer drafts: Other text survives a session switch (S40), batch step+answers survive a reload… → see `prompt-draft-persistence.spec.ts.AGENTS.md` |
+| `prompt-draft-persistence.spec.ts` | #1117 prompt-answer drafts: Other text survives a session sw… → see `prompt-draft-persistence.spec.ts.AGENTS.md` |

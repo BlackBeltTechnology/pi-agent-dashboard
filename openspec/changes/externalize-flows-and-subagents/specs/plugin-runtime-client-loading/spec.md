@@ -70,6 +70,29 @@ When the runtime loader registers a plugin whose entry module exports a `session
 - **WHEN** a runtime plugin with claims only registers
 - **THEN** no session SHALL be reset or resubscribed
 
+### Requirement: A plugin projects its custom entry body before display truncation
+
+A plugin's client entry MAY export `customEntryProjectors: CustomEntryProjector[]` (`{ customType, project(content) }`, pure and synchronous; public type, host-only registration). For a custom message or custom entry whose `customType` an ENABLED plugin projects, the shell's reducer SHALL apply `project(raw)` BEFORE body extraction and display truncation, identically live and on replay. A projector that throws SHALL fall back to the raw content with one `console.warn` per plugin and custom type. The shell SHALL name no plugin entry type, and a plugin that exports only projectors SHALL count toward `reducerIds` (already-built rows rebuild).
+
+#### Scenario: Large subagents run renders the run card
+- **GIVEN** the subagents plugin is enabled and a `subagents:run` entry whose `details` holds a 300-line timeline
+- **WHEN** the entry is reduced, live or on replay
+- **THEN** the row body SHALL keep `status`, `result`, `id`, `agentId` and `run`, drop `details`, and render the run card, not the raw JSON dump
+
+#### Scenario: Throwing projector falls back
+- **GIVEN** a projector that throws for its custom type
+- **WHEN** several entries of that type are reduced
+- **THEN** each row SHALL use the generic body and exactly one warning SHALL be logged for that plugin and type
+
+#### Scenario: Disabled plugin projects nothing
+- **GIVEN** the subagents plugin is disabled
+- **WHEN** a `subagents:run` entry is reduced
+- **THEN** the row SHALL be the generic custom-entry body
+
+#### Scenario: Projector-only plugin re-folds
+- **WHEN** the runtime loader registers a plugin exporting only `customEntryProjectors`
+- **THEN** its id SHALL be in `reducerIds`
+
 ### Requirement: A dashboard-initiated update re-pins a trusted plugin
 
 When a genuinely local caller with package-write authority updates a client-pinned `pi-package` plugin through the dashboard's package operations, the server SHALL replace the pin with the updated bundle's hash on completion, keep its server trust, and log and broadcast it like any trust write. Any other update SHALL NOT re-pin.

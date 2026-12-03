@@ -19,23 +19,26 @@
  * See change: decouple-plugins-from-core (design D5 item 11); moved by externalize-flows-and-subagents (task 5.2).
  */
 import {
+  registerCustomEntryProjector,
   registerSessionEventReducer,
   registerToolRowFinalizer,
 } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { __resetSessionReducersForTests } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
 import { setEventTypeOwners } from "../../../client/src/lib/plugins/event-type-owners.js";
+import { customEntryProjectors } from "../client/customEntryProjector.js";
 import { sessionEventReducer } from "../client/sessionEventReducer.js";
 import { toolRowFinalizers } from "../client/toolRowFinalizer.js";
 
 // Funnel for the plugin's own suites that fold events through the core reducer.
 export { SUBAGENTS_PLUGIN_ID, subagentsOf } from "../client/pluginState.js";
 export { SUBAGENT_STOPPED_SENTINEL_BODY } from "../client/toolRowFinalizer.js";
-export { toolRowFinalizers };
+export { customEntryProjectors, toolRowFinalizers };
 
 /** Register the slice and the finalizers (idempotent) and clear any test-seeded owners. */
 export function registerSubagentsReducerSlice(): void {
   registerSessionEventReducer("subagents", sessionEventReducer);
   for (const finalizer of toolRowFinalizers) registerToolRowFinalizer("subagents", finalizer);
+  for (const projector of customEntryProjectors) registerCustomEntryProjector("subagents", projector);
   setEventTypeOwners([]);
 }
 

@@ -262,6 +262,18 @@ describe("viteDashboardPluginsPlugin reducer exports + tool-renderer claim field
     expect(out).toMatch(/toolRowFinalizers: sub_toolRowFinalizers,/);
   });
 
+  it("carries a customEntryProjectors export into the registry entry (D14)", async () => {
+    writePluginWithSource(
+      "proj-plugin",
+      { id: "proj", displayName: "Proj", priority: 100, claims: [{ slot: "tool-renderer", toolName: "x", component: "AgentCard" }] },
+      'export const customEntryProjectors = [{ customType: "proj:x", project: (c) => c }];\nexport function AgentCard() { return null; }',
+    );
+    const out = await invokePlugin();
+    expect(out).toMatch(/customEntryProjectors as proj_customEntryProjectors/);
+    expect(out).toMatch(/customEntryProjectors: proj_customEntryProjectors,/);
+    expect(out).toMatch(/customEntryProjectors\?: import\(/);
+  });
+
   it("a plugin without those exports gets no reducer fields", async () => {
     writePluginWithSource(
       "plain-plugin",

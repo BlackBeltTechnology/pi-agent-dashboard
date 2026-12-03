@@ -597,6 +597,17 @@ Plugin client entry exports (declarative, no import side effect):
 
 `SessionState.subagents` stays a core field. Writers: only the plugin's slice + finalizers. `useSessionSubagents` signature unchanged.
 
+### Custom entry projectors
+
+Plugin owns shape of its custom entry body → exports `customEntryProjectors: CustomEntryProjector[]` (`{ customType, project(content) }`; pure, sync). Type public; `registerCustomEntryProjector` host-only. Registry carries export; shell registers per plugin. Enabled-set filtered.
+
+- Reducer applies `project(raw)` BEFORE extract + truncate on both custom arms (`message_end` custom, `custom_entry`). Live == replay.
+- Why: truncation keeps tail; head (status/result) lost; plugin card cannot parse. Projector shrinks payload first.
+- Throw → raw content, one `console.warn` per (plugin, customType).
+- Projector-only plugin counts toward `reducerIds` (late runtime load → re-fold).
+- Example: subagents `subagents:run` → keep `id,agentId,run,cwd,status`, `result` ≤ 4000 chars, drop `details`.
+- Added host API 2.9.0. See change: externalize-flows-and-subagents (D14).
+
 ### `tool-renderer` claim fields
 
 Replace hard-coded per-tool logic in `ToolCallStep.tsx`.

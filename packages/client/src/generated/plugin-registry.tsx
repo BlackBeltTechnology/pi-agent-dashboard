@@ -11,7 +11,7 @@ import { FolderKbSection, catalog as kb_catalog } from "@blackbelt-technology/pi
 import { FolderMcpSection } from "@blackbelt-technology/pi-dashboard-mcp-client-plugin";
 import { catalog as roles_catalog } from "@blackbelt-technology/pi-dashboard-roles-plugin";
 import { SkillAtlasSection, FolderAtlasMenu, ProjectAtlasClaim, GlobalAtlasClaim, SkillAtlasSettings, catalog as skill_atlas_catalog } from "@blackbelt-technology/pi-dashboard-skill-atlas-plugin";
-import { isAgentResultNotReceived, agentSummary, agentRowStatus, agentStop, agentStopLabel, agentControlSummary, SubagentMailCard, SubagentRunCard, catalog as subagents_catalog, sessionEventReducer as subagents_sessionEventReducer, toolRowFinalizers as subagents_toolRowFinalizers } from "@blackbelt-technology/pi-dashboard-subagents-plugin";
+import { isAgentResultNotReceived, agentSummary, agentRowStatus, agentStop, agentStopLabel, agentControlSummary, SubagentMailCard, SubagentRunCard, catalog as subagents_catalog, sessionEventReducer as subagents_sessionEventReducer, toolRowFinalizers as subagents_toolRowFinalizers, customEntryProjectors as subagents_customEntryProjectors } from "@blackbelt-technology/pi-dashboard-subagents-plugin";
 import { FolderTeamSection, catalog as team_catalog } from "@blackbelt-technology/pi-dashboard-team-plugin";
 import { FolderSimSection, catalog as sim_catalog } from "@blackbelt-technology/pi-dashboard-sim-plugin";
 import { MemorySubcard, shouldRenderMemorySubcard, isPipelineDetailActive, OmEntryCard, catalog as blackhole_catalog } from "@blackbelt-technology/pi-dashboard-blackhole-plugin";
@@ -35,6 +35,8 @@ export interface RegistryEntry {
   sessionEventReducer?: import("@blackbelt-technology/dashboard-plugin-runtime").SessionEventReducerSlice<any>;
   /** Tool-row finalizers the client entry exports as `toolRowFinalizers`. Registered by the shell via `./host`. */
   toolRowFinalizers?: import("@blackbelt-technology/dashboard-plugin-runtime").ToolRowFinalizer<any>[];
+  /** Custom-entry body projectors the client entry exports as `customEntryProjectors`. Registered by the shell via `./host`. */
+  customEntryProjectors?: import("@blackbelt-technology/dashboard-plugin-runtime").CustomEntryProjector[];
   /** Plugin i18n catalog (unprefixed keys). Merged under plugin.<id>.* by the shell. */
   catalog?: import("@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/manifest-types.js").PluginI18nCatalog;
 }
@@ -522,7 +524,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "slot": "session-card-flows"
             }
         ],
-        "hostApi": "^2.8.0"
+        "hostApi": "^2.9.0"
     },
     claims: [
       { pluginId: "flows", priority: 100, slot: "session-card-flows", Component: SessionFlowActionsClaim, shouldRender: shouldRenderFlowsSubcard },
@@ -935,7 +937,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "default": true
             }
         ],
-        "hostApi": "^2.8.0"
+        "hostApi": "^2.9.0"
     },
     claims: [
       { pluginId: "subagents", priority: 100, slot: "settings-section", tab: "general", Component: lazyClaim(() => import("../../../subagents-plugin/src/client/SubagentsSettings"), "SubagentsSettings") },
@@ -949,6 +951,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
     ],
     sessionEventReducer: subagents_sessionEventReducer,
     toolRowFinalizers: subagents_toolRowFinalizers,
+    customEntryProjectors: subagents_customEntryProjectors,
     catalog: subagents_catalog,
   },
   {

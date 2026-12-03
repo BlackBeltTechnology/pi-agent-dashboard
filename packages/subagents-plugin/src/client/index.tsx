@@ -41,6 +41,7 @@ export { SubagentDetailView } from "./SubagentDetailView.js";
 // Hot-slot (`custom-entry-renderer`) claims load eagerly from this entry, not lazily by
 // `module` (no suspense gap in chat history). See change: background-subagent-ux (D6).
 export { SubagentMailCard, SubagentRunCard } from "./SubagentEntryCards.js";
+export { customEntryProjectors } from "./customEntryProjector.js";
 export { sessionEventReducer } from "./sessionEventReducer.js";
 export { agentRowStatus, agentStop, agentStopLabel } from "./subagentStop.js";
 export { toolRowFinalizers } from "./toolRowFinalizer.js";

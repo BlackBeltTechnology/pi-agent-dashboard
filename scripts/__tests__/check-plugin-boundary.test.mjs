@@ -584,7 +584,6 @@ describe("flow-literal gate on the real tree (E46)", () => {
     expect([...files].sort()).toEqual([
       "packages/client/src/components/settings/ProviderAuthSection.tsx",
       "packages/server/src/routes/provider-auth-routes.ts",
-      "packages/shared/src/custom-event-groups.ts",
       "packages/shared/src/recommended-extensions.ts",
     ]);
     for (const rel of ["packages/shared/src/state-replay.ts", "packages/extension/src/custom-entry-forward.ts"]) {

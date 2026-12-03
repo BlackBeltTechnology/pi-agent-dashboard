@@ -14,6 +14,7 @@
 import { bumpSlotClaimsVersion, lazyClaim } from "@blackbelt-technology/dashboard-plugin-runtime";
 import {
   type ClaimEntry,
+  registerCustomEntryProjector,
   registerSessionEventReducer,
   registerToolRowFinalizer,
   type SlotRegistry,
@@ -267,6 +268,7 @@ async function registerEntry(
   const catalog = entry.i18nCatalog ? mod[entry.i18nCatalog] : undefined;
   const slice = mod.sessionEventReducer;
   const finalizers = Array.isArray(mod.toolRowFinalizers) ? mod.toolRowFinalizers : [];
+  const projectorList = Array.isArray(mod.customEntryProjectors) ? mod.customEntryProjectors : [];
   deps.registry.registerPlugin({
     id: entry.id,
     displayName: entry.displayName,
@@ -277,13 +279,14 @@ async function registerEntry(
   for (const claim of claims) deps.registry.addClaim(claim);
   if (slice) registerSessionEventReducer(entry.id, slice as never);
   for (const f of finalizers) registerToolRowFinalizer(entry.id, f as never);
+  for (const p of projectorList) registerCustomEntryProjector(entry.id, p as never);
   registerPluginCatalog(entry.id, catalog as never);
   runtimeRoutes = [
     ...runtimeRoutes,
     ...claimsToRouteDescriptors(entry.routes.map((r) => ({ slot: "shell-overlay-route", path: r.pattern, depth: r.depth, parentPath: r.parentPath }))),
   ];
   loaded.set(entry.id, entry.sha256);
-  return Boolean(slice) || finalizers.length > 0;
+  return Boolean(slice) || finalizers.length > 0 || projectorList.length > 0;
 }
 
 /** Why this load pass must not touch the network or the registry (remote API base wins over a missing import map). */

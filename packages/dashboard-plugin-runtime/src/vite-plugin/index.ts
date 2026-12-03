@@ -446,7 +446,7 @@ function jsStringLiteral(value: string): string {
 }
 
 /** Client-entry export names carried into the registry entry (design D5 item 6). */
-const REDUCER_EXPORTS = ["sessionEventReducer", "toolRowFinalizers"] as const;
+const REDUCER_EXPORTS = ["sessionEventReducer", "toolRowFinalizers", "customEntryProjectors"] as const;
 
 function reducerAlias(pluginId: string, exportName: string): string {
   return `${pluginId.replace(/[^a-zA-Z0-9_$]/g, "_")}_${exportName}`;
@@ -575,6 +575,8 @@ function generateRegistryContent(entries: PluginEntry[], repoRoot: string): stri
   lines.push("  sessionEventReducer?: import(\"@blackbelt-technology/dashboard-plugin-runtime\").SessionEventReducerSlice<any>;");
   lines.push("  /** Tool-row finalizers the client entry exports as `toolRowFinalizers`. Registered by the shell via `./host`. */");
   lines.push("  toolRowFinalizers?: import(\"@blackbelt-technology/dashboard-plugin-runtime\").ToolRowFinalizer<any>[];");
+  lines.push("  /** Custom-entry body projectors the client entry exports as `customEntryProjectors`. Registered by the shell via `./host`. */");
+  lines.push("  customEntryProjectors?: import(\"@blackbelt-technology/dashboard-plugin-runtime\").CustomEntryProjector[];");
   lines.push("  /** Plugin i18n catalog (unprefixed keys). Merged under plugin.<id>.* by the shell. */");
   lines.push("  catalog?: import(\"@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/manifest-types.js\").PluginI18nCatalog;");
   lines.push("}");

@@ -241,7 +241,8 @@
         "src/test-support/index.ts",
         "**/vitest.config.ts",
         "**/__tests__/**/*.test.{ts,tsx}",
-        "src/__tests__/fixtures/ws-route-plugins/**"
+        "src/__tests__/fixtures/ws-route-plugins/**",
+        "src/__tests__/fixtures/declaration-plugins/packages/*/server.mjs"
       ],
       "project": [
         "src/**/*.{ts,tsx,mjs}"

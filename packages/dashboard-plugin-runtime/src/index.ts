@@ -83,6 +83,8 @@ export {
   type FolderMenuStore,
   /** @deprecated Import `findEditorPaneTabClaim` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   findEditorPaneTabClaim,
+  /** @deprecated Import `findCustomEntryProjector` from `@blackbelt-technology/dashboard-plugin-runtime/host`. Removed after one minor release. */
+  findCustomEntryProjector,
   /** @deprecated Import `findFinalizerForEventType` from `@blackbelt-technology/dashboard-plugin-runtime/host`. Removed after one minor release. */
   findFinalizerForEventType,
   /** @deprecated Import `findPluginSessionReducers` from `@blackbelt-technology/dashboard-plugin-runtime/host`. Removed after one minor release. */
@@ -177,6 +179,8 @@ export {
   type ReturnTargetStore,
   /** @deprecated Import `randomUuid` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   randomUuid,
+  /** @deprecated Import `registerCustomEntryProjector` from `@blackbelt-technology/dashboard-plugin-runtime/host`. Removed after one minor release. */
+  registerCustomEntryProjector,
   /** @deprecated Import `registerSessionEventReducer` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   registerSessionEventReducer,
   /** @deprecated Import `registerToolRowFinalizer` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */

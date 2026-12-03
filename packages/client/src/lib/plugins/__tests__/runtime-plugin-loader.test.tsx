@@ -6,6 +6,7 @@
  */
 import {
   createSlotRegistry,
+  findCustomEntryProjector,
   getSlotClaimsVersion,
   PluginContextProvider,
   SessionCardBadgeSlot,
@@ -393,6 +394,25 @@ describe("late event-type owners (6.18)", () => {
     window.removeEventListener(RUNTIME_PLUGINS_REGISTERED_EVENT, onRegistered);
     expect(details).toHaveLength(1);
     expect(details[0].reducerIds).toEqual(["subagents", "fin"]);
+  });
+
+  it("counts a projector-only plugin toward reducerIds and registers its projector (#E41, D14)", async () => {
+    const details: { reducerIds?: string[] }[] = [];
+    const onRegistered = (e: Event) => details.push((e as CustomEvent).detail);
+    window.addEventListener(RUNTIME_PLUGINS_REGISTERED_EVENT, onRegistered);
+    const proj = listingEntry({ id: "projonly" });
+    const plain = listingEntry({ id: "plain2" });
+    const { d } = deps({
+      listing: [proj, plain],
+      modules: {
+        [proj.entry]: { customEntryProjectors: [{ customType: "projonly:x", project: () => "p" }] },
+        [plain.entry]: {},
+      },
+    });
+    await loadRuntimePlugins(d);
+    window.removeEventListener(RUNTIME_PLUGINS_REGISTERED_EVENT, onRegistered);
+    expect(details[0].reducerIds).toEqual(["projonly"]);
+    expect(findCustomEntryProjector("projonly:x")?.pluginId).toBe("projonly");
   });
 
   it("returns the same map when nothing matches", () => {
