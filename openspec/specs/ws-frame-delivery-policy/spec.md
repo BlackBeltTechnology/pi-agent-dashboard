@@ -117,14 +117,19 @@ counter for dropped state frames because no code path drops one.
 The endpoint SHALL additionally report the status-reconcile counters: the number
 of session ids recorded as owed after a shed `session_updated`, and the number of
 reconcile frames sent. Both SHALL be numeric and SHALL be present before any
-reconcile has occurred. It SHALL also report `deferredSubagentFrames`, the number of
-subagent end and liveness frames deferred instead of shed; it SHALL be numeric and
-present before any deferral has occurred.
+reconcile has occurred. It SHALL also report `deferredFramesByOwner`, an object
+mapping each owning plugin id to the number of its frames deferred by its
+delivery policy instead of shed, in every place the health output carried
+`deferredSubagentFrames` (under `droppedFrames` and under
+`droppedFrames.serverToBrowser`). It SHALL be present (possibly empty) before any
+deferral has occurred, SHALL keep counts for the process lifetime, and SHALL NOT
+carry a field named after one plugin.
 
 #### Scenario: Counters present on health
 
 - **WHEN** `/api/health` is fetched
 - **THEN** `droppedFrames.coalescedState` and `droppedFrames.stalledSocketsTerminated` SHALL be numeric fields
+- **AND** `droppedFrames.deferredFramesByOwner` SHALL be an object
 
 #### Scenario: Coalesce is not a drop
 
@@ -146,8 +151,8 @@ present before any deferral has occurred.
 
 #### Scenario: A deferred subagent frame is counted, not dropped
 
-- **WHEN** a subagent end frame is deferred for a saturated socket
-- **THEN** `deferredSubagentFrames` SHALL increment
+- **WHEN** a subagent end frame owned by the `subagents` plugin is deferred for a saturated socket
+- **THEN** `droppedFrames.deferredFramesByOwner.subagents` and `droppedFrames.serverToBrowser.deferredFramesByOwner.subagents` SHALL increment
 - **AND** `droppedFrames.serverToBrowser.total` SHALL NOT increment
 
 ### Requirement: Socket buffer occupancy SHALL be observable

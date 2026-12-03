@@ -72,7 +72,7 @@ When the runtime loader registers a plugin whose entry module exports a `session
 
 ### Requirement: A plugin projects its custom entry body before display truncation
 
-A plugin's client entry MAY export `customEntryProjectors: CustomEntryProjector[]` (`{ customType, project(content) }`, pure and synchronous; public type, host-only registration). For a custom message or custom entry whose `customType` an ENABLED plugin projects, the shell's reducer SHALL apply `project(raw)` BEFORE body extraction and display truncation, identically live and on replay. A projector that throws SHALL fall back to the raw content with one `console.warn` per plugin and custom type. The shell SHALL name no plugin entry type, and a plugin that exports only projectors SHALL count toward `reducerIds` (already-built rows rebuild).
+A plugin's client entry MAY export `customEntryProjectors` (`{ customType, project(content) }`). For a `customType` an enabled plugin projects, the shell SHALL apply `project(raw)` before body extraction and display truncation, identically live and on replay. The shell SHALL name no plugin entry type.
 
 #### Scenario: Large subagents run renders the run card
 - **GIVEN** the subagents plugin is enabled and a `subagents:run` entry whose `details` holds a 300-line timeline

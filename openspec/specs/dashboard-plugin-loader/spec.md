@@ -369,6 +369,18 @@ interface PluginManifest {
   server?: string;               // optional path to server entry
   bridge?: string;               // optional path to pi-extension entry
   configSchema?: string;         // optional path to JSON Schema for config
+  eventGroups?: Array<{          // optional custom event groups (see plugin-manifest-registries)
+    id: string; label: string; pattern: string; default: boolean;
+  }>;
+  routeTiers?: Array<{           // tiers of own /api/plugins/<id>/ routes (see plugin-manifest-registries)
+    method: string; path: string; tier: string;
+  }>;
+  mcpDenylist?: Array<{ pattern: string; reason: string }>;
+                                 // own /api/plugins/<id>/ prefixes hidden from MCP
+  cardSections?: Array<{ id: string; label: string; slot: string }>;
+                                 // session-card sections gating this plugin's claims in `slot`
+  toolCallCategories?: Array<{ id: string; label: string; default: boolean }>;
+                                 // toolCalls display-pref categories this plugin owns
   claims: PluginClaim[];
 }
 
@@ -387,6 +399,11 @@ interface PluginClaim {
                                  //   Used by useSlotHasClaimsForSession (and
                                  //   sibling helpers) to gate the wrapper subcard
                                  //   without speculative rendering.
+  summary?: string;              // tool-renderer only: name of an exported sync
+                                 //   function (args) => string for the collapsed row
+  icon?: string;                 // tool-renderer only: MDI path data for the collapsed row
+  displayCategory?: string;      // "read" | "bash" | "edit" | "generic", or a category
+                                 //   this plugin declares in toolCallCategories (tool-renderer only)
 }
 ```
 
@@ -395,7 +412,7 @@ The `predicate` and `shouldRender` fields differ in intent:
 - `predicate(props): boolean` filters claims at the registry level. Use it when the claim is structurally inapplicable to a target (e.g. wrong cwd, wrong source). A claim that fails its predicate is removed from the slot's claim list entirely and never mounted.
 - `shouldRender(props): boolean` runs alongside `predicate` but at the wrapper-gate layer. Use it when the claim's component conditionally returns `null` based on dynamic state (e.g. "extension not installed", "user not authenticated"). A claim whose `shouldRender` returns `false` is NOT mounted inside the slot, AND counts as absent for the purposes of `useSlotHasClaimsForSession` (so the wrapper hides).
 
-Both functions MUST be synchronous. Plugins requiring async state SHALL maintain a sync-readable cache and return a closed-by-default value while the cache is unpopulated.
+`predicate`, `shouldRender` and `summary` MUST be synchronous. Plugins requiring async state SHALL maintain a sync-readable cache and return a closed-by-default value while the cache is unpopulated. `summary`, `icon` and `displayCategory` SHALL be rejected on any claim whose slot is not `tool-renderer`.
 
 #### Scenario: Manifest read from package.json
 
@@ -422,6 +439,16 @@ Both functions MUST be synchronous. Plugins requiring async state SHALL maintain
 
 - **WHEN** a manifest contains `"shouldRender": "nonExistent"` and no such export exists on the client entry
 - **THEN** the loader SHALL log a validation error and mark the plugin as failed (same severity as missing `component` export)
+
+#### Scenario: Summary field outside tool-renderer is rejected
+
+- **WHEN** a `session-card-badge` claim declares `"summary": "agentSummary"`
+- **THEN** manifest validation SHALL reject the claim and name the field
+
+#### Scenario: Category the plugin does not declare is rejected
+
+- **WHEN** a `tool-renderer` claim declares `"displayCategory": "agent"` and its plugin declares no `agent` tool-call category
+- **THEN** manifest validation SHALL reject the claim and name the field
 
 ### Requirement: Plugin discovery scans monorepo packages on startup
 
@@ -1002,7 +1029,7 @@ Entries of source 4 SHALL be skipped silently when they resolve to a file or to 
 - **AND** each enabled, `hostApi`-admitted plugin's server entry SHALL be activated, ready to broadcast intents, except a `pi-package` entry without a server-trust grant ("`pi-package` server entries require operator trust")
 
 #### Scenario: Installed copy of a bundled id is shadowed on an npm-global host
-- **WHEN** an npm-global host serves a build whose `bundledPluginIds` contains `flows`, and `flows` exists both under `resources/plugins` and under `~/.pi/dashboard/plugins` at another version
+- **WHEN** an npm-global host serves a build whose `bundledPluginIds` contains `goal`, and `goal` exists both under `resources/plugins` and under `~/.pi/dashboard/plugins` at another version
 - **THEN** the `resources/plugins` copy SHALL win with `source: "bundled"`, its server entry SHALL be loaded, and the `~/.pi/dashboard/plugins` copy SHALL appear in `shadowed` with `source: "installed"`
 
 #### Scenario: Electron winner is chosen by existing copy
@@ -1014,7 +1041,7 @@ Entries of source 4 SHALL be skipped silently when they resolve to a file or to 
 - **THEN** that copy SHALL win by plain priority with `source: "installed"`, even at another version
 
 #### Scenario: Undeclared build keeps the plain priority order
-- **WHEN** the served build has no `bundledPluginIds` and `flows` exists under both `~/.pi/dashboard/plugins` and `resources/plugins`
+- **WHEN** the served build has no `bundledPluginIds` and `goal` exists under both `~/.pi/dashboard/plugins` and `resources/plugins`
 - **THEN** the `~/.pi/dashboard/plugins` copy SHALL win, as before this change
 
 #### Scenario: pi-installed plugin is discovered
@@ -1026,8 +1053,8 @@ Entries of source 4 SHALL be skipped silently when they resolve to a file or to 
 - **THEN** discovery SHALL skip it without a log line
 
 #### Scenario: Workspace copy shadows a pi-installed copy
-- **WHEN** id `subagents` is declared both under `<repo>/packages/subagents-plugin` and by a `packages[]` entry at another version
-- **THEN** exactly one status entry SHALL exist for `subagents`, with `source: "workspace"` and `shadowed: [{ source: "pi-package", packageDir: <path> }]`
+- **WHEN** id `example` is declared both under `<repo>/packages/example-plugin` and by a `packages[]` entry at another version
+- **THEN** exactly one status entry SHALL exist for `example`, with `source: "workspace"` and `shadowed: [{ source: "pi-package", packageDir: <path> }]`
 - **AND** only the workspace copy's server entry SHALL be loaded
 
 ### Requirement: The Plugins tab SHALL surface plugin errors visibly and copyably
@@ -1604,9 +1631,9 @@ can service `plugin_action` concurrently without one shadowing another.
 
 #### Scenario: Two plugins register plugin_action, both reachable
 
-- **GIVEN** `flows-plugin` and `goal-plugin` each register a `plugin_action`
+- **GIVEN** `kb-plugin` and `goal-plugin` each register a `plugin_action`
   handler
-- **WHEN** a `plugin_action` with `pluginId:"flows"` arrives, then one with
+- **WHEN** a `plugin_action` with `pluginId:"kb"` arrives, then one with
   `pluginId:"goal"` arrives
 - **THEN** each SHALL be delivered to its own plugin's handler, regardless of
   plugin load order
@@ -2325,7 +2352,7 @@ A plugin's client entry MAY export `sessionEventReducer: { eventTypes, reduce }`
 
 ### Requirement: Tool-renderer claims own tool-row behaviour
 
-A `tool-renderer` claim MAY declare `expandWhileRunning: boolean`, `resultPending` and `expandWhenComplete` (each predicate field is the name of an exported sync predicate). The shell SHALL use these fields, not hard-coded tool names, for auto-expansion and pending-result detection. A row that mounts complete SHALL start expanded when its claim's `expandWhenComplete(toolDetails, session)` returns true. While mounted and not toggled by the user, a row SHALL set `expanded` to `hasImages || predicate` on each transition from running to complete and when a real end replaces a heal (`healedBy` cleared); a claim without the predicate SHALL leave `expanded` unchanged. A throw or non-boolean SHALL count as false and warn once. With no matching claim the shell SHALL fall back to the built-in renderer, then `GenericToolRenderer`.
+A `tool-renderer` claim MAY declare `expandWhileRunning: boolean`, `resultPending` and `expandWhenComplete` (each predicate field is the name of an exported sync predicate), `summary` (the name of an exported sync function), `icon` and `displayCategory`. The shell SHALL use these fields, not hard-coded tool names, for auto-expansion, pending-result detection, the collapsed summary and icon, and the display-preference category. A row that mounts complete SHALL start expanded when its claim's `expandWhenComplete(toolDetails, session)` returns true. While mounted and not toggled by the user, a row SHALL set `expanded` to `hasImages || predicate` on each transition from running to complete and when a real end replaces a heal (`healedBy` cleared); a claim without the predicate SHALL leave `expanded` unchanged. A throw or non-boolean SHALL count as false and warn once. With no matching claim the shell SHALL fall back to the built-in renderer, then `GenericToolRenderer`, and to the generic summary and the `generic` category.
 
 #### Scenario: Agent rows without the plugin
 - **WHEN** the subagents plugin is disabled and an `Agent` tool call is rendered
@@ -2356,6 +2383,11 @@ A `tool-renderer` claim MAY declare `expandWhileRunning: boolean`, `resultPendin
 - **GIVEN** an `Agent` row expanded by `expandWhileRunning`
 - **WHEN** it completes
 - **THEN** the row SHALL stay expanded
+
+#### Scenario: Agent rows without the plugin
+- **WHEN** the subagents plugin is disabled and an `Agent` tool call is rendered
+- **THEN** the row SHALL render with `GenericToolRenderer` and SHALL NOT auto-expand
+- **AND** its collapsed summary SHALL be the generic summary
 
 ### Requirement: Plugins finalize their own tool rows; generic heals stay in core
 

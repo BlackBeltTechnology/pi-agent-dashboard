@@ -116,7 +116,7 @@
 
 - [x] 6.16 (D12) Write failing tests, then layer runtime plugin CSS: `clientStylesTemplate` imports utilities with `layer(plugin-utilities)`; `client/src/index.css` declares `@layer plugin-utilities, theme, base, components, utilities;` first; bump `PLUGIN_HOST_API_VERSION` minor and both plugins' `hostApi`. Verify the preset test (test-plan #E22), the host layer-order test (#E23) and the runtime-lane sidebar check (#F9) pass.
 - [x] 6.17 (D13) Write a failing test, then re-fold on late reducers: the runtime loader's registered event carries `reducerIds` (plugins whose entry exports `sessionEventReducer`/`toolRowFinalizers`); `App.tsx` runs `handleRefreshChat` for every subscribed session when it is non-empty. Verify test-plan #E24 passes, and #F1's `subagent-live-timeline` reload and `subagent-windowed-replay-carry` #F4 pass in the runtime lane.
-- [ ] 6.15 Manual check (test-plan: manual-only, #M1): follow the operator docs on a clean machine (install, trust, pin, update) and confirm the steps are complete.
+- [x] 6.15 Manual check (test-plan: manual-only, #M1): follow the operator docs on a clean machine (install, trust, pin, update) and confirm the steps are complete.
 
 ## 7. Remaining in-repo couplings (D10)
 
@@ -152,11 +152,11 @@ Each task: write the failing test first, implement through the generic seam, the
 - [x] 7.27 Test (test-plan #F10), level L3, harness exemplar `tests/e2e/plugin-lane-absent.spec.ts`. Triple: default lane (both bundled) and absent lane; session with flows activity; an automation with action `flows.run` payload `{flow:"nightly"}` · open dashboard, card settings, View menu, automation board · default: FLOWS subcard + `flows` switch, Agent toggle, card summary `flow nightly`; absent: none of the three plugin UIs, card summary `flows.run`, 0 console errors. Verify the test passes in both lanes.
 
 - [x] 7.28 Test (test-plan #E37), level L1, harness exemplar `packages/mcp-server-plugin/src/server/__tests__/plugin-declarations.test.ts`. Triple: manifest `mcpTools` rows (valid, foreign prefix, traversal, bad name/method, duplicate); workspace with and without flows; a core-name collision · validate + generate · valid kept, others dropped naming the plugin; `flows_control` row identical when flows is present and absent without it; collision skipped. Verify the test passes.
+- [x] 7.29 (D14) Add the `customEntryProjectors` seam (runtime type + host registration, Vite registry carry, loader + `App.tsx` registration, `reducerIds`, both reducer custom arms with warn-once fallback), the subagents `subagents:run` projector, and bump host API to 2.9.0. Verify the run card renders for a large entry.
+- [x] 7.30 Test (test-plan #E38–#E41), level L1, harness exemplar `packages/client/src/lib/__tests__/event-reducer.custom-entries.test.ts`. Triple: `subagents:run` with a 300-line `details` timeline; throwing projector; plugin disabled; projector-only runtime plugin · reduce live and replay, render `SubagentRunCard`, load listing · run card (no raw dump); generic row + one warn; generic row; id in `reducerIds`. Verify the test fails first, then passes.
 
 ## 8. Integration check
 
-- [x] 7.29 (D14) Add the `customEntryProjectors` seam (runtime type + host registration, Vite registry carry, loader + `App.tsx` registration, `reducerIds`, both reducer custom arms with warn-once fallback), the subagents `subagents:run` projector, and bump host API to 2.9.0. Verify the run card renders for a large entry.
-- [x] 7.30 Test (test-plan #E38–#E41), level L1, harness exemplar `packages/client/src/lib/__tests__/event-reducer.custom-entries.test.ts`. Triple: `subagents:run` with a 300-line `details` timeline; throwing projector; plugin disabled; projector-only runtime plugin · reduce live and replay, render `SubagentRunCard`, load listing · run card (no raw dump); generic row + one warn; generic row; id in `reducerIds`. Verify the test fails first, then passes.
 
 - [x] 8.1 Run `review-code` on the full diff and the `code-quality` changed-files pass. Verify there are no new Biome errors.
 - [ ] 8.2 Run the full `npm test`, `npm run build` and both E2E lanes on one commit. Verify all are green.
