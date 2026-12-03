@@ -204,7 +204,9 @@ describe("hook confirmation (F2, S15)", () => {
     expect(step.textContent).toContain("When a task is completed");
     expect(step.textContent).toContain("Timeout 5000 ms");
     expect(screen.getByTestId("start-hooks-fingerprint").textContent).toBe("Fingerprint h1");
-    expect(document.activeElement).toBe(screen.getByTestId("start-hooks-deny"));
+    // Focus moves in a passive effect after the step renders; wait for it
+    // (asserting right after findByTestId saw <body> on a loaded runner).
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("start-hooks-deny")));
     fireEvent.click(screen.getByTestId("start-hooks-allow"));
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(posts()).toEqual([
