@@ -19,6 +19,7 @@
  * See change: replace-wmic-with-powershell.
  */
 import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildSafeArgv } from "@blackbelt-technology/pi-dashboard-shared/platform/exec.js";
@@ -27,7 +28,10 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..");
 const probe = path.join(here, "_windows-introspection-probe.ts");
 
-const { argv, spawnOptions } = buildSafeArgv("npx", ["tsx", probe]);
+// node + resolved tsx CLI, not `npx tsx`: npm 11.21 (Node 26.14) npx on
+// Windows resolves .bin shim targets against cwd -> ..\tsx\dist\cli.mjs.
+const tsxCli = createRequire(import.meta.url).resolve("tsx/cli");
+const { argv, spawnOptions } = buildSafeArgv(process.execPath, [tsxCli, probe]);
 const r = spawnSync(argv[0], argv.slice(1), {
   cwd: repoRoot,
   encoding: "utf-8",
