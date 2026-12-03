@@ -36,10 +36,10 @@ Core SHALL NOT ship a collapsed summary, icon or display-preference category for
 
 ### Requirement: A tool-renderer claim MAY assign a display-preference category
 
-A `tool-renderer` claim SHALL be able to name the `toolCalls` display-preference category (`read`, `bash`, `edit`, `agent`, `generic`) that hides or shows its tool. Without an enabled claim category, a non-pi-core tool SHALL fall in `generic`. `ask_user` SHALL stay non-hidable regardless of any claim.
+A `tool-renderer` claim SHALL be able to name the `toolCalls` display-preference category that hides or shows its tool: a core category (`read`, `bash`, `edit`, `generic`) or a category its own plugin declares (`plugin-manifest-registries`). Without an enabled claim category, a non-pi-core tool SHALL fall in `generic`. `ask_user` SHALL stay non-hidable regardless of any claim.
 
 #### Scenario: Claim puts Agent in the agent category
-- **GIVEN** the subagents plugin claims `Agent` with category `agent` and `displayPrefs.toolCalls.agent = false`
+- **GIVEN** the subagents plugin declares category `agent`, claims `Agent` with it, and `displayPrefs.toolCalls.agent = false`
 - **WHEN** an `Agent` tool call renders
 - **THEN** the row SHALL be hidden
 

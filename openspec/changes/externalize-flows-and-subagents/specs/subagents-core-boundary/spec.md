@@ -17,11 +17,3 @@ Production sources under `packages/extension/src`, `packages/server/src`, `packa
 #### Scenario: Plugin owns the contract
 - **WHEN** the subagent wire types and event names are searched for
 - **THEN** they SHALL be found in the subagents plugin's package and nowhere in core
-
-## REMOVED Requirements
-
-### Requirement: The plugin SHALL require producer 0.7.0 or later
-
-**Reason**: Constrains code that moves out of this repository with the subagents dashboard plugin (change `externalize-flows-and-subagents`, D10).
-
-**Migration**: The requirement moves unchanged to `pi-dashboard-subagents/openspec/specs/subagents-core-boundary/spec.md`; the `pi-dashboard-subagents` repository owns it from relocation on.

@@ -75,26 +75,6 @@ can service `plugin_action` concurrently without one shadowing another.
 - **THEN** the gateway SHALL surface a structured "no handler for pluginId" error
   to the sender and SHALL NOT silently discard the message
 
-### Requirement: flows, kb, and automation expose working plugin_action handlers
-
-`kb-plugin` and `automation-plugin` SHALL each register a production
-`plugin_action` handler that dispatches to its existing server core. The flows
-plugin, when installed from `pi-flows` and loaded, SHALL do the same.
-
-#### Scenario: flows plugin_action runs a flow
-
-- **WHEN** a `plugin_action` with `pluginId:"flows"`, `action:"flow.run"` and a
-  valid payload arrives
-- **THEN** the loaded flows plugin SHALL invoke its flow-run path (not a logging stub) and
-  report the outcome
-
-#### Scenario: kb and automation mutations reach their cores
-
-- **WHEN** a `plugin_action` targets `kb` (e.g. reindex) or `automation` (e.g. run)
-  with a valid payload
-- **THEN** the respective plugin SHALL execute the operation through its existing
-  server core and return a result
-
 ### Requirement: Plugin manifest format
 
 A first-party plugin SHALL be a monorepo package with a `pi-dashboard-plugin` field in its `package.json` (or, alternatively, a `dashboard-plugin.json` adjacent to `package.json`). The manifest SHALL conform to the following schema:
@@ -111,6 +91,15 @@ interface PluginManifest {
   eventGroups?: Array<{          // optional custom event groups (see plugin-manifest-registries)
     id: string; label: string; pattern: string; default: boolean;
   }>;
+  routeTiers?: Array<{           // tiers of own /api/plugins/<id>/ routes (see plugin-manifest-registries)
+    method: string; path: string; tier: string;
+  }>;
+  mcpDenylist?: Array<{ pattern: string; reason: string }>;
+                                 // own /api/plugins/<id>/ prefixes hidden from MCP
+  cardSections?: Array<{ id: string; label: string; slot: string }>;
+                                 // session-card sections gating this plugin's claims in `slot`
+  toolCallCategories?: Array<{ id: string; label: string; default: boolean }>;
+                                 // toolCalls display-pref categories this plugin owns
   claims: PluginClaim[];
 }
 
@@ -132,8 +121,8 @@ interface PluginClaim {
   summary?: string;              // tool-renderer only: name of an exported sync
                                  //   function (args) => string for the collapsed row
   icon?: string;                 // tool-renderer only: MDI path data for the collapsed row
-  displayCategory?: "read" | "bash" | "edit" | "agent" | "generic";
-                                 // tool-renderer only: toolCalls display-pref category
+  displayCategory?: string;      // "read" | "bash" | "edit" | "generic", or a category
+                                 //   this plugin declares in toolCallCategories (tool-renderer only)
 }
 ```
 
@@ -175,40 +164,46 @@ The `predicate` and `shouldRender` fields differ in intent:
 - **WHEN** a `session-card-badge` claim declares `"summary": "agentSummary"`
 - **THEN** manifest validation SHALL reject the claim and name the field
 
+#### Scenario: Category the plugin does not declare is rejected
+
+- **WHEN** a `tool-renderer` claim declares `"displayCategory": "agent"` and its plugin declares no `agent` tool-call category
+- **THEN** manifest validation SHALL reject the claim and name the field
+
 ### Requirement: Tool-renderer claims own tool-row behaviour
 
-A `tool-renderer` claim MAY declare `expandWhileRunning: boolean`, `resultPending` (the name of an exported sync predicate), `summary` (the name of an exported sync function), `icon` and `displayCategory`. The shell SHALL use these fields, not hard-coded tool names, for auto-expansion, pending-result detection, the collapsed summary and icon, and the display-preference category. With no matching claim the shell SHALL fall back to the built-in renderer, then `GenericToolRenderer`, and to the generic summary and the `generic` category.
+A `tool-renderer` claim MAY declare `expandWhileRunning: boolean`, `resultPending` and `expandWhenComplete` (each predicate field is the name of an exported sync predicate), `summary` (the name of an exported sync function), `icon` and `displayCategory`. The shell SHALL use these fields, not hard-coded tool names, for auto-expansion, pending-result detection, the collapsed summary and icon, and the display-preference category. A row that mounts complete SHALL start expanded when its claim's `expandWhenComplete(toolDetails, session)` returns true. While mounted and not toggled by the user, a row SHALL set `expanded` to `hasImages || predicate` on each transition from running to complete and when a real end replaces a heal (`healedBy` cleared); a claim without the predicate SHALL leave `expanded` unchanged. A throw or non-boolean SHALL count as false and warn once. With no matching claim the shell SHALL fall back to the built-in renderer, then `GenericToolRenderer`, and to the generic summary and the `generic` category.
+
+#### Scenario: Agent rows without the plugin
+- **WHEN** the subagents plugin is disabled and an `Agent` tool call is rendered
+- **THEN** the row SHALL render with `GenericToolRenderer` and SHALL NOT auto-expand
+
+#### Scenario: Completed row seeded open by its claim
+- **GIVEN** a claim whose `expandWhenComplete` returns true for the row's `toolDetails`
+- **WHEN** the completed row mounts (or the claim registers after mount)
+- **THEN** the row SHALL render expanded
+- **AND** a row of the same claim without images whose predicate returns false SHALL render collapsed
+
+#### Scenario: Throwing predicate falls back to collapsed
+- **WHEN** `expandWhenComplete` throws for a completed row
+- **THEN** the row SHALL render collapsed and one warning SHALL name the plugin id and tool name
+
+#### Scenario: Running row settles to the predicate
+- **GIVEN** a row expanded by `expandWhileRunning` and never toggled
+- **WHEN** it transitions to complete and `expandWhenComplete` returns false
+- **THEN** the row SHALL collapse
+- **AND** had the user toggled it while running, it SHALL keep the user's state
+
+#### Scenario: Real end after a settle heal
+- **GIVEN** a collapsed, untoggled row healed with `healedBy:"turn_settled"`
+- **WHEN** the real end arrives and the predicate returns true for its details
+- **THEN** the row SHALL expand
+
+#### Scenario: Claim without the predicate keeps running expansion
+- **GIVEN** an `Agent` row expanded by `expandWhileRunning`
+- **WHEN** it completes
+- **THEN** the row SHALL stay expanded
 
 #### Scenario: Agent rows without the plugin
 - **WHEN** the subagents plugin is disabled and an `Agent` tool call is rendered
 - **THEN** the row SHALL render with `GenericToolRenderer` and SHALL NOT auto-expand
 - **AND** its collapsed summary SHALL be the generic summary
-
-### Requirement: First-party monorepo plugins SHALL ship inside the Electron bundle
-
-`bundle-server.mjs` SHALL copy every first-party plugin listed in `packages/server/package.json#piDashboard.bundledPlugins` (each a `pi-dashboard-plugin` package under `packages/`) into `<bundle>/resources/plugins/<id>/`, EXCEPT plugins whose manifest declares `fixture: true`. The runtime `findBundledPluginsDir()` SHALL locate the resulting directory at `~/.pi-dashboard/resources/plugins/` after extraction.
-
-The bundled set SHALL include at minimum: `roles-plugin`. Fixture-only plugins (e.g. `demo-plugin`) SHALL be excluded. Plugins shipped by their producer packages (flows, subagents) SHALL NOT be bundled.
-
-Every package in a bundled plugin's `dependencies` (first-party and third-party; `peerDependencies` and `optionalDependencies` excluded) SHALL be resolvable from `<bundle>/resources/plugins/<id>/` inside the bundle, so a bundled plugin's server entry never fails to load because a declared dependency is absent.
-
-#### Scenario: Bundled plugins land under resources/plugins
-
-- **WHEN** `npm run electron:bundle-server` completes
-- **THEN** `packages/electron/resources/server/resources/plugins/` SHALL contain a subdirectory per bundled plugin id, each with a valid `package.json` carrying a `pi-dashboard-plugin` manifest.
-
-#### Scenario: Fresh Electron install discovers bundled plugins
-
-- **WHEN** a fresh `~/.pi-dashboard/` is populated from the bundle and the server starts
-- **THEN** `discoverPlugins()` SHALL return at least the bundled set, AND `/api/plugins` SHALL list them with their manifest summaries.
-
-#### Scenario: Bundled plugin third-party imports resolve
-
-- **WHEN** a fresh Electron install starts the bundled server with `gmail-plugin` enabled
-- **THEN** the plugin's server entry SHALL load without `Cannot find module 'oauth4webapi'`
-- **AND** `/api/plugins` SHALL report `gmail` as loaded with no error
-
-#### Scenario: Producer-shipped plugins are not bundled
-
-- **WHEN** `npm run electron:bundle-server` completes after relocation
-- **THEN** `resources/plugins/` SHALL contain neither `flows-plugin` nor `subagents-plugin`

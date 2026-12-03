@@ -6,7 +6,7 @@ No open clarifications. Two slots were resolved against code during design:
 - **Generic summary:** the bare tool name plus the wrench icon (`client/src/lib/chat/tool-summary.ts#getSummary`, `getToolIcon`).
 - **Load order:** manifest `priority` ascending, then id ascending (`dashboard-plugin-runtime/src/server/loader.ts:388`).
 
-Relocated requirements (REMOVED deltas) carry no new scenarios. Their behaviour moves unchanged to the producer repos, and X3 guards drift.
+Phase 7 rows (E25–E36, X7, F10) cover the remaining in-repo couplings C1–C11 (design.md › D10).
 
 ---
 
@@ -40,6 +40,18 @@ Relocated requirements (REMOVED deltas) carry no new scenarios. Their behaviour 
 | E22 | plugin-runtime-client-loading › preset template is layered | EP | L1 | automated | `clientStylesTemplate(["/abs/src"])` | generate | contains `@import "tailwindcss/utilities.css" layer(plugin-utilities);`, no unlayered utilities import |
 | E23 | plugin-runtime-client-loading › utilities-only CSS contract (host layer order) | EP | L1 | automated | `packages/client/src/index.css` | read first rule before any `@import` | `@layer plugin-utilities, theme, base, components, utilities;` |
 | E24 | plugin-runtime-client-loading › late-registered reducer slice re-folds loaded sessions | EP | L1 | automated | runtime listing: plugin with `sessionEventReducer`, plugin with `toolRowFinalizers`, plugin with neither | runtime load | one registered event with `reducerIds` = the first two, in listing order |
+| E25 | plugin-manifest-registries › manifest MAY declare its route tiers | decision-table | L1 | automated | subagents manifest tier `POST /api/plugins/subagents/stop` = `operate`; a flows row for `/api/config`; an undeclared `/api/plugins/flows/x` | route classification for an `observe` caller | stop refused below `operate`; `/api/config` row rejected with a warning naming `flows` and the path, its tier unchanged; undeclared route fail-closed; `route-tiers.ts` has no flows/subagents path |
+| E26 | plugin-manifest-registries › MCP denylist entries; route tiers (MCP generator) | EP | L1 | automated | workspace manifests with `routeTiers` + `mcpDenylist`; one entry with `reason: ""` | MCP tool generation with no plugin loaded, then all loaded | outputs identical; no tool under `/api/plugins/flows/` or `/api/plugins/subagents/`; empty-reason entry rejected naming the plugin; `tools.denylist.ts` has no flows/subagents row |
+| E27 | plugin-manifest-registries › session-card sections; session-card-section-visibility › toggleable section set | state-transition | L1 | automated | flows declares `{id:"flows", slot:"session-card-flows"}`; stored global `flows = hidden` | render card with flows loaded; then flows absent, open settings, save prefs | FLOWS subcard hidden; absent: no `flows` switch, stored `flows = hidden` byte-identical |
+| E28 | focus-mode › built-in default focus profile | EP | L1 | automated | `CARD_SECTION_IDS`, `DEFAULT_FOCUS_PROFILE`; flows loaded with declared section | read constants; resolve built-in profile | no `flows` in either constant; resolved profile hides `flows` |
+| E29 | plugin-manifest-registries › tool-call display categories; dashboard-plugin-loader › manifest format | decision-table | L1 | automated | subagents declares `agent`; a manifest declaring `bash`; a claim `displayCategory:"agent"` whose plugin declares none | validate; render View menu and Settings with and without subagents | Agent toggle only with subagents; `bash` rejected naming the plugin; undeclared category rejected naming `displayCategory` |
+| E30 | chat-display-preferences › global display preferences (stored plugin keys) | state-transition | L1 | automated | stored `toolCalls = {read:true, bash:true, edit:true, agent:false, generic:true}` | load with subagents; PATCH another field; load + save with subagents absent; apply each preset | `Agent` rows hidden; stored `agent:false` kept after each step; every preset holds only `read`, `bash`, `edit`, `generic` |
+| E31 | dashboard-bus-client › plugin-action passthrough | state-transition | L1 | automated | client before the server report; then report `goal`,`kb`,`automation` | `plugin("flows", …)`, `plugin("goal", …)` | before: gateway `plugin_action_error` surfaces as `NoPluginHandlerError`; after: flows throws `NoPluginHandlerError`, goal sent; no `KNOWN_PLUGIN_HANDLERS` in source |
+| E32 | first-party-plugin-decoupling › core prompt registry pre-registers only core types | EP | L1 | automated | fresh prompt component registry, no plugin | read entries | no `architect-prompt` entry |
+| E33 | first-party-plugin-decoupling › core ask_user normalization holds no producer alias | decision-table | L1 | automated | (alias registered, `allowCustom:"true"`); (no alias, `allowCustom:true`); (alias registered, `allowOther:false` + `allowCustom:true`) | normalize `ask_user` args | `allowOther:true`; `allowOther` absent; `allowOther:false`; `allowCustom` deleted in all three |
+| E34 | role-agent-guidance › roles plugin adds role guidance to the Agent tool | state-transition | L1 | automated | roles with an assigned model; subagents bridge loaded, then absent | agent run start | loaded: one bullet on `Agent` guidelines; absent: no bullet, no error; roles source has no `"Agent"` tool literal |
+| E35 | automation-action-registry › contribution MAY supply its card summary | decision-table | L1 | automated | (`summarize` → `flow nightly`); (no contribution); (`summarize` throws); (fan-out of 3) | board lists automations | `flow nightly`; `flows.run`; `flows.run` + one warning naming the source; `3 actions`; automation source has no `"flows.run"` |
+| E36 | (design D10 C10) `workflowRun` decision | EP | L1 | automated (only if 7.10 renames) | persisted question with legacy `workflowRun`; new prompt with the generic field | load snapshot, build brief, render dialog | both render the workflow block |
 
 ### Performance
 
@@ -49,26 +61,25 @@ None. No requirement states a latency, throughput or memory budget.
 
 | id | requirement | technique | level | disposition | input | trigger | expected observable (invariant) |
 |----|-------------|-----------|-------|-------------|-------|---------|---------------------------------|
-| F1 | first-party-plugin-externalization › e2e lane, runtime-delivered | state-convergence | L3 | automated | removal-tree harness; both plugin tarballs installed as `pi-package`; server trust + client pins granted | flows and subagents E2E specs run | all pass; `/api/plugins` reports both with `source: "pi-package"` and `client.delivery: "runtime"` |
-| F2 | first-party-plugin-externalization › trust stays default-deny (untrusted is inert) | state-convergence | L3 | automated | subagents tarball installed, not trusted; session runs an `Agent` call | page load + tool call | `Agent` row renders with the generic renderer and summary `Agent`; plugin list shows refusal reason `server-untrusted`/`untrusted`; `custom-event-groups.json` unchanged |
-| F3 | first-party-plugin-externalization › trust activates without a page reload | state-transition | L3 | automated | untrusted subagents plugin, open session page | operator grants server trust + pins the client | subagents claims render after `plugins_changed` with no navigation; groups absent until a server restart, present after |
+| F1 | first-party-plugin-decoupling › e2e lane, runtime-delivered | state-convergence | L3 | automated | removal-tree harness; both plugin tarballs installed as `pi-package`; server trust + client pins granted | flows and subagents E2E specs run | all pass; `/api/plugins` reports both with `source: "pi-package"` and `client.delivery: "runtime"` |
+| F2 | first-party-plugin-decoupling › trust stays default-deny (untrusted is inert) | state-convergence | L3 | automated | subagents tarball installed, not trusted; session runs an `Agent` call | page load + tool call | `Agent` row renders with the generic renderer and summary `Agent`; plugin list shows refusal reason `server-untrusted`/`untrusted`; `custom-event-groups.json` unchanged |
+| F3 | first-party-plugin-decoupling › trust activates without a page reload | state-transition | L3 | automated | untrusted subagents plugin, open session page | operator grants server trust + pins the client | subagents claims render after `plugins_changed` with no navigation; groups absent until a server restart, present after |
 | F4 | plugin-ui-primitive-registry › runtime plugin reads host menu state | state-convergence | L3 | automated | runtime-delivered trusted flows plugin; session with flows | open the session-card action menu; activate a flows item | action list renders in menu mode; after activation the host menu is closed |
 | F5 | plugin-ui-primitive-registry › runtime plugin reads the host mobile flag | state-convergence | L3 | automated | runtime-delivered trusted flows plugin; viewport 390×844 | open the flow dashboard | the mobile layout variant renders (its mobile testid present, desktop testid absent) |
-| F6 | first-party-plugin-externalization › runs with both plugins absent | state-convergence | L3 | automated | removal-tree harness, neither plugin installed; transcript with `Agent`, `AgentControl`, `flow_run`, `flow_write` calls and `subagent_*` / `flow_*` events | open the session | every tool row settles (no running spinner after replay); 0 error cards; 0 console errors; 0 failed (4xx/5xx) requests; no FLOWS subcard |
-| F7 | first-party-plugin-externalization › flow entries without the flows plugin | decision-table | L3 | automated | same harness; transcript with `flow-event` custom entries; user group matching them toggled visible, then hidden | open session; toggle the group | entries render via the generic custom-entry fallback when visible; none render when hidden |
+| F6 | first-party-plugin-decoupling › runs with both plugins absent | state-convergence | L3 | automated | removal-tree harness, neither plugin installed; transcript with `Agent`, `AgentControl`, `flow_run`, `flow_write` calls and `subagent_*` / `flow_*` events | open the session | every tool row settles (no running spinner after replay); 0 error cards; 0 console errors; 0 failed (4xx/5xx) requests; no FLOWS subcard |
+| F7 | first-party-plugin-decoupling › flow entries without the flows plugin | decision-table | L3 | automated | same harness; transcript with `flow-event` custom entries; user group matching them toggled visible, then hidden | open session; toggle the group | entries render via the generic custom-entry fallback when visible; none render when hidden |
 | F8 | plugin-runtime-client-loading › dashboard update keeps a trusted plugin working | state-transition | L3 | automated | trusted runtime subagents plugin; a v+1 tarball available to the harness | update from the dashboard's package view as the local operator | after completion the plugin is still admitted (no `pin-mismatch`); its claims render |
 | F9 | plugin-runtime-client-loading › plugin stylesheet cannot hide a host element | regression | L3 | automated | runtime lane, flows + subagents pinned, viewport 1440×900 | open the dashboard | host sidebar visible (`display` not `none`, width > 0); a flows claim renders styled |
+| F10 | plugin-manifest-registries › session-card sections + tool-call categories; automation-action-registry › card summary | state-convergence | L3 | automated | default lane (both bundled) and absent lane; session with flows activity; automation with action `flows.run` payload `{flow:"nightly"}` | open dashboard, Session cards settings, View menu, automation board | default: FLOWS subcard and `flows` switch, Agent toggle, card summary `flow nightly`; absent: none of the three, card summary `flows.run`, 0 console errors |
 
 ### Error-handling
 
 | id | requirement | technique | level | disposition | fault | trigger | expected observable |
 |----|-------------|-----------|-------|-------------|-------|---------|---------------------|
-| X1 | first-party-plugin-externalization › monorepo builds and tests without the two plugins | fault-injection (abort: packages removed) | ci | automated | `packages/flows-plugin` and `packages/subagents-plugin` deleted by `make-removal-tree.mjs` | CI job runs `pnpm install --frozen-lockfile`, type-check, build, completeness gates, unit suites | every step exits 0 |
+| X1 | first-party-plugin-decoupling › monorepo builds and tests without the two plugins | fault-injection (abort: packages removed) | ci | automated | `packages/flows-plugin` and `packages/subagents-plugin` deleted by `make-removal-tree.mjs` | CI job runs `pnpm install --frozen-lockfile`, type-check, build, completeness gates, unit suites | every step exits 0 |
 | X2 | plugin-runtime-client-loading › terminal update needs a re-pin | fault-injection (abort: pin mismatch) | L3 | automated | trusted runtime plugin replaced on disk by a v+1 tarball outside the dashboard | next plugin status read / page refresh | status `pin-mismatch`; Plugins tab offers "Trust this version"; `Agent` rows generic until re-pinned |
-| X3 | (design D10) relocation drift check | fault-injection (abort: drift) | ci | automated | one live requirement named by a REMOVED delta edited after planning | task 7.3 drift check runs | exits non-zero naming the capability and requirement |
-| X4 | dashboard-plugin-loader › discovery (producer layout) | fault-injection (abort: nested layout) | L3 | automated | producer package with the manifest at its root and entry paths prefixed `./dashboard-plugin/` | `pi install` of the packed producer + trust grants | plugin discovered as `pi-package`; client admitted; a claim renders |
-| X5 | dashboard-plugin-loader › producer-shipped plugins are not bundled | EP | electron | automated | tree after task 7.4 | `npm run electron:bundle-server` | `resources/plugins/` contains neither `flows-plugin` nor `subagents-plugin`; completeness gate passes |
 | X6 | (design D7) no edge to the externalized plugins | EP | L1 | automated | `scripts/plugin-boundary-allowlist.json` and `scripts/subagent-boundary-allowlist.json` after tasks 2.4 / 5.6 | both boundary checks | pass; no row targets either plugin; no STALE warning |
+| X7 | first-party-plugin-decoupling › boundary gate enforces the plugin boundary | fault-injection (abort: planted violation) | L1 | automated | planted `"flows"` in a core section list, `/api/plugins/subagents/x` in a core table, `"flows.run"` in automation, `"architect-prompt"` in the runtime, `toolCalls.agent` in a core default; a reasoned catalog row; a stale allowlist row | boundary gate | each plant fails naming file:line; catalog row passes; stale row reported; tree after 7.1–7.11 passes |
 
 ### Manual
 
@@ -80,12 +91,12 @@ None. No requirement states a latency, throughput or memory budget.
 
 ## Coverage summary
 
-- Requirements covered: every ADDED/MODIFIED behavioural requirement in the deltas. Location-neutral MODIFIED rewrites and the 234 relocated requirements are behaviour-neutral and guarded by X3.
-- Scenarios by class: edge 21 · perf 0 · frontend 8 · error 6 · manual 1
-- Scenarios by level: L1 22 · L3 10 · ci 2 · electron 1
-- Scenarios by disposition: automated 35 · manual-only 1
+- Requirements covered: every ADDED/MODIFIED behavioural requirement in the deltas.
+- Scenarios by class: edge 36 · perf 0 · frontend 10 · error 4 · manual 1
+- Scenarios by level: L1 38 · L3 11 · ci 1
+- Scenarios by disposition: automated 50 · manual-only 1
 
 ## New infra needed
 
-- `scripts/make-removal-tree.mjs`, and a removal-tree variant of the docker harness (X1, F1–F8, X2, X4).
+- `scripts/make-removal-tree.mjs`, and a removal-tree variant of the docker harness (X1, F1–F9, the absent half of F10, X2).
 - A harness step that installs local tarballs as `pi-package` plugins and grants trust through the trust endpoints (F1–F8, X2).

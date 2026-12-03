@@ -56,26 +56,41 @@ See proposal.md › Why. This section records the evidence the design rests on (
 - The plugins import `client-utils` directly. flows imports `useMobile`, `ActionList`, `ActionListMenuContext`, `useZoomPan`, `minimal-chat` and `extension-ui/{GateSlot,BreadcrumbSlot,AgentMetricSlot}`. subagents imports `minimal-chat`, `agent-card-utils`, `StatusPill`, `Dialog` and `AgentCardShell`.
 - A runtime bundle would carry its own copy of `useMobile` and `ActionListMenuContext` (the SDK guard refuses this), and duplicated components.
 
-**Producer repos:** `../pi-flows` (0.14.0) and `../pi-dashboard-subagents` (0.8.1) are pi packages with their own `openspec/`. The subagents producer source names `get_subagent_result`/`steer_subagent` only in a scope comment (`extensions/agent.ts:12-13`). Neither is registered.
+**Remaining in-repo couplings** (found after phases 1–6; phase 7 removes them, D10):
+
+| Id | Location | Coupling |
+|---|---|---|
+| C1 | `shared/src/route-tiers.ts:255-261,273,505,511,613` | tier rows for `/api/plugins/flows/*` and `/api/plugins/subagents/{limits,stop}` |
+| C2 | `shared/src/card-sections.ts:22,67`; `client/src/lib/session/card-section-meta.ts:69-74`; `client/src/components/session/SessionCard.tsx:966` | `"flows"` in `CARD_SECTION_IDS`, the default focus profile and the section meta; `useCardSectionVisible(session,"flows")` |
+| C3 | `shared/src/display-prefs.ts:122,257,276,295`; `client/src/components/chat/ChatViewMenu.tsx:280`; `client/src/components/settings/SettingsPanel.tsx:3340` | `ToolCallPrefs.agent`, its preset values and the `settings.toolAgent` toggle |
+| C4 | `bus-client/src/client.ts:46,467,479` | `KNOWN_PLUGIN_HANDLERS` lists `"flows"` |
+| C5 | `dashboard-plugin-runtime/src/prompt-component-registry.ts:35-38` | pre-registered `"architect-prompt"`; no renderer found in `packages/*/src` |
+| C6 | `extension/src/ask-user-tool.ts:117-130` | pi-flows `allowCustom` alias in `rescueAllowOther`; `../pi-flows/extensions/flow-engine/tools/ask-user.ts` still names `allowCustom` |
+| C7 | `roles-plugin/src/bridge/index.ts:17,22-24` | `AGENT_TOOL = "Agent"`; roles attaches its guideline to the subagents tool |
+| C8 | `mcp-server-plugin/src/server/tools.denylist.ts:88,90` | `/api/plugins/flows/` and `/api/plugins/subagents/` denylist rows |
+| C9 | `automation-plugin/src/client/AutomationBoard.tsx:1037-1045` | `if (kind === "flows.run")` card summary |
+| C10 | `server/src/questions/question-snapshot.ts:148`, `questions/brief-prompt.ts:84-86`, `shared/src/question-types.ts:53`, `client/src/components/questions/QuestionDialog.tsx:234` | `workflowRun` prompt metadata; producer not yet confirmed |
+| C11 | `extension/src/bridge-handlers/dispatch.ts:366-370` | stale comments naming `architect_prompt_response` and pi-flows routing |
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Core production code compares or keys no tool name of either plugin and holds none of their event groups, types or health fields. No package depends on either plugin.
-- Both plugins work as trusted runtime plugins on a tree without their source before they leave the monorepo.
-- Every spec requirement that constrains only plugin code leaves with the code; core requirements stay.
+- All flows- and subagents-specific code lives only in `packages/flows-plugin` and `packages/subagents-plugin`. Core packages and other plugins reach them only through generic seams.
+- Core builds, tests and runs with both packages absent (removal tree).
+- Both plugins also load as trusted runtime `pi-package` plugins on the removal tree. This proves they use only the public plugin surface.
+- A boundary gate keeps every removed coupling from returning.
 
 **Non-Goals:**
-- **Manifest-declared route tiers.** The `/api/plugins/{flows,subagents}/*` rows stay in `shared/src/route-tiers.ts` as allowlisted registry data (inert when the plugin is absent). `routeTier()` is a frozen table that the MCP codegen also reads with no plugins loaded (`mcp-server-plugin/.../generated-freshness.test.ts:38-40`, `tools.manifest.ts:98`). Making it plugin-fed needs mutable auth state and a design for the MCP side, so it is its own change.
-- **Renames:** `workflowRun` question metadata (persisted and read by the client) and `extension/src/flow-event-wiring.ts` (named by the staying `flow-event-bridge` requirement).
+- **Moving code to other repos.** Both plugins stay in this monorepo, stay build-time bundled (client dependencies and `bundledPlugins` stay), and keep their capability specs here. Nothing moves to `pi-flows` or `pi-dashboard-subagents`.
+- **Renames:** `extension/src/flow-event-wiring.ts` (named by the staying `flow-event-bridge` requirement).
 - **Other extractions:** context-mode (`ctx_*`), `canvas`, `ask_user`, `git`, `kb_search`, OpenSpec. Their `tool-summary.ts` rows stay.
-- **Named slots:** replacing `session-card-flows` / `session-card-memory`.
+- **Named slots:** renaming `session-card-flows` / `session-card-memory`. Phase 7 only moves the section id that gates them.
 - **Trust:** any trust exemption for first-party `pi-package` plugins.
-- **Other work:** the nine other stale active-change duplicates, and producer-repo work beyond receiving the moved code and specs.
+- **Other work:** the nine other stale active-change duplicates.
 
 ## Decisions
 
-### D1 — Prove before move
+### D1 — Prove, then close the remaining couplings
 
 ```mermaid
 graph LR
@@ -83,15 +98,16 @@ graph LR
   P2[2 event groups + counter] --> P5
   P3[3 UI primitives] --> P6
   P4[4 dead code] --> P5
-  P5[5 no repo dependency] --> P6[6 removal tree: runtime + absent lanes]
-  P6 --> P7[7 relocation]
+  P5[5 removal tree: no repo dependency] --> P6[6 runtime + absent lanes]
+  P6 --> P7[7 remaining in-repo couplings + boundary gate]
+  P7 --> P8[8 integration check]
 ```
 
-Phases 1–6 land with both plugins in `packages/`. Phase 6 runs them from a tree that does not contain them. Phase 7 moves code and specs. *Alternative:* move first. Rejected: failures would span three repos with no working baseline.
+Phases 1–6 land with both plugins in `packages/` and bundled. Phase 6 runs them from a tree that does not contain them, which exposes any coupling that bypasses the public plugin surface. Phase 7 removes the couplings found after that (C1–C11) and extends the boundary gate. *Alternative:* a gate alone. Rejected: a gate cannot tell a generic seam from a hidden dependency; the absent and runtime lanes can.
 
 ### D2 — Reverse R11: presentation comes from the claim
 
-R11 kept the `Agent` summary in core because the plugin always shipped with the dashboard; that premise is gone. Accepted costs, limited to the plugin being absent or untrusted:
+R11 kept the `Agent` summary in core because the plugin always shipped with the dashboard. That couples core to one plugin, and the plugin can be disabled, untrusted or absent. Accepted costs, limited to the plugin being absent or untrusted:
 - `Agent` rows get the generic summary.
 - Legacy `get_subagent_result` / `steer_subagent` rows get the generic summary.
 - `toolCalls.agent = false` stops hiding `Agent` rows; they follow `generic`.
@@ -143,7 +159,7 @@ R11 kept the `Agent` summary in core because the plugin always shipped with the 
 - **Core tests** that need a slice or finalizer register a fixture plugin.
 - **Path-edge tests** switch to a fixture plugin directory (manifest discoverability, replay entry types, plugin event seam, lane verdicts), or exclude absent packages (`mdi-chunk-size`, `i18n-dock-completeness`). The kb eval golden rows are re-pointed at a stable in-repo path.
 - **Gate rows:** the 5 `integration-keep` rows, the flows event-group literal rows and the stale `subagent-boundary-allowlist.json` row are deleted.
-- `client/package.json` keeps both dependencies until phase 7.
+- `client/package.json` keeps both dependencies and `bundledPlugins` keeps both entries. They are the bundling seams; the removal tree drops exactly them.
 
 ### D8 — Dead flows protocol
 
@@ -161,21 +177,47 @@ R11 kept the `Agent` summary in core because the plugin always shipped with the 
 - The completeness gates and discovery stay unchanged: in the removal tree, filesystem and lists agree.
 - The runtime lane first runs `npm pack` on both plugins in the full tree (with `clientBundle` and `hostApi` added in phase 6), then installs the tarballs as `pi-package` plugins in the removal-tree harness.
 
-### D10 — Relocation keeps history, specs and ids
+### D10 — Remaining couplings become plugin-declared seams (phase 7)
 
-- **Code:** `git subtree split` each package into the producer repo under `dashboard-plugin/`. The loader reads the manifest from the pi-package root (`dashboard-plugin-runtime/src/server/loader.ts:210-217`). So the producer's root `package.json` carries the `pi-dashboard-plugin` manifest, with every entry path (`client`, `clientBundle`, `server`, `bridge`, `configSchema`, claim `module`s) prefixed `./dashboard-plugin/`, plus `files`. `clientBundle` stays a dedicated `dashboard-plugin/dist/client/` directory. The bridge entry is not listed in `pi.extensions`. The manifest ids stay `flows` / `subagents`, so `config.plugins.<id>` and enablement carry over. Subagents' self-referential `requires.piExtensions` entry is dropped, because the plugin now ships inside its producer.
-- **Dependencies:** the published `dashboard-plugin-runtime`, `pi-dashboard-shared` and `pi-dashboard-client-utils` (0.11.0, public), with a caret on the dashboard minor that matches `hostApi`.
-- **Specs:** each requirement was classified as move, stay or stay-modify by the code it constrains (`relocation-map.json` in this change: 352 rows, covering every requirement of the flow and subagent capabilities plus every other requirement that mentions either plugin. 234 move, 107 stay, 11 stay-modify. This change's own core-behaviour deltas are not relocation rows and are not in the map).
-  - The moved requirements are REMOVED deltas here, and are copied unchanged into `<producer>/openspec/specs/<capability>/spec.md` by task 7.3.
-  - stay-modify requirements get location-neutral wording (MODIFIED deltas).
-  - Requirements that constrain core code stay, including `flow-event-bridge` "Event rename maps exported for forwarding", `flow-question-routing`'s `PromptAdapter` requirements, `flow-agent-provider-propagation`, `flow-server-state`, the harness requirements of `flow-plugin-e2e`, and `agent-tool-rendering`'s generic-renderer, claim-mechanism and reducer requirements.
-  - The `subagent-multi-run-liveness` draft moves to `pi-dashboard-subagents/openspec/changes/`.
-- **Host API:** each phase that changes the recorded surface (claim fields, manifest fields, primitive keys) bumps `PLUGIN_HOST_API_VERSION` minor and regenerates `host-api-surface.json` in the same commit. The producers' `hostApi` caret targets the final version.
-- **This repo:** remove both packages and every reference listed in Context. The docker image bakes both producer packages through `ARG PI_FLOWS_VERSION` and a new `ARG PI_DASHBOARD_SUBAGENTS_VERSION`, as it bakes pi-flows today.
+Each coupling moves behind a seam that names no plugin. The plugin supplies its own row; core and other plugins read every plugin's rows the same way. Pattern: the automation precedent (`automation.action.<source>` via `ctx.provide`, collected by `consumeAll`).
 
-### D11 — Trust stays default-deny; dashboard updates follow the pin (user decision)
+```mermaid
+graph TB
+  subgraph flows-plugin / subagents-plugin
+    M[manifest: routeTiers, mcpDenylist, cardSections, toolCallCategories]
+    P[ctx.provide automation.action.flows + summarize]
+    B[bridge: ask_user alias, Agent guideline attach]
+  end
+  M --> RT[route-tier lookup]
+  M --> MCP[mcp-server-plugin denylist + generator]
+  M --> CS[card-section set, focus profile, section meta]
+  M --> TC[toolCalls categories, View menu, Settings]
+  P --> AU[automation board summary]
+  H[server plugin_action handler registry] --> BC[bus-client handler set]
+  R[roles bridge: guideline channel] --> B
+```
 
-After install, each plugin is refused (`server-untrusted` / `untrusted`) until a local operator grants server trust and pins the client hash. When a caller that passes the trust endpoints' locality check (`isLocallyTrusted`) and holds the package-write capability (`packages.write`, the class of `POST /api/packages/*`) updates an already-pinned plugin through the dashboard's package operations, the trust writer replaces the pin with the new hash on completion. An update from a terminal or a remote caller leaves `pin-mismatch` for the operator to resolve. The E2E harness grants trust through the trust endpoints.
+| Id | Seam | Notes |
+|---|---|---|
+| C1 | manifest `routeTiers` | Own `/api/plugins/<id>/` prefix only, else rejected. Joins the lookup before the plugin's routes mount. Undeclared plugin routes keep the fail-closed default. The MCP generator reads the static table plus workspace manifests, so `generated-freshness.test.ts` stays independent of loaded plugins. Replaces the earlier non-goal; the frozen table stays for core routes. Run `security-hardening` + `doubt-driven-review`. |
+| C2 | manifest `cardSections` (`id`, `label`, `slot`) | Shell gates the plugin's claims in `slot`. Stored values for an absent plugin's id are kept (open keyspace); section-id validation is unchanged. |
+| C3 | manifest `toolCallCategories` (`id`, `label`, `default`) | `toolCalls` becomes core keys plus an open keyspace, like `customEventGroups`. Stored `toolCalls.agent` stays; an absent key resolves to the declared `default` (`true`, matching every current preset). `displayCategory` must name a core or own-declared category. |
+| C4 | server handler registry | Bus-client keeps no id list; it uses the handler ids the server reports, and before that surfaces the gateway's `plugin_action_error`. Pick the report channel (connect handshake or an existing read) during 7.x after reading the gateway. |
+| C5 | delete | No renderer for `architect-prompt` found; delete unless 7.x finds one, then flows registers it. |
+| C6 | bridge argument alias | Flows bridge registers `allowCustom` → `allowOther`. Without the flows bridge, `allowCustom` is ignored (accepted, like D2). Drop instead if 7.x shows pi-flows calls never reach this tool. |
+| C7 | roles guideline channel | Roles publishes the bullet without naming a tool; subagents bridge reads it and attaches it to `Agent`. |
+| C8 | manifest `mcpDenylist` | Own prefix and non-empty reason required. |
+| C9 | contribution `summarize(payload)` | Optional field on `automation.action.<source>`; computed server-side, rendered by the board; fallback is the kind. |
+| C10 | investigate, then decide | If only pi-flows emits `workflowRun`, rename to a generic prompt-context field with read-compat for persisted questions; else record why it stays generic. |
+| C11 | comment fix | No behaviour change. |
+
+**Boundary gate.** Extend `scripts/check-plugin-boundary.mjs` (or `check-subagent-boundary.mjs` plus a flows sibling) to fail on: `"flows"` / `"subagents"` as table, list, switch or comparison literals; `/api/plugins/flows|subagents` paths; `"flows.run"` and `"architect-prompt"`; `toolCalls.agent` or an `agent` key in a core `toolCalls` default. Scope: production sources of every package except the two plugins. Allowlist rows need a reason; catalog data (recommended extensions) is the default allowed class. Planted-violation tests per shape.
+
+**Host API.** C1–C3 add manifest fields and C9 adds a contribution field → `PLUGIN_HOST_API_VERSION` minor bump and `host-api-surface.json` regenerated in the same commit; both plugins' `hostApi` follow.
+
+### D11 — Runtime-path trust stays default-deny; dashboard updates follow the pin (user decision)
+
+Trust applies to the optional runtime delivery path only: a plugin installed as a `pi-package`. The bundled path is unchanged and needs no grant. A `pi-package` plugin is refused (`server-untrusted` / `untrusted`) until a local operator grants server trust and pins the client hash. When a caller that passes the trust endpoints' locality check (`isLocallyTrusted`) and holds the package-write capability (`packages.write`, the class of `POST /api/packages/*`) updates an already-pinned plugin through the dashboard's package operations, the trust writer replaces the pin with the new hash on completion. An update from a terminal or a remote caller leaves `pin-mismatch` for the operator to resolve. The E2E harness grants trust through the trust endpoints.
 
 ### D12 — Runtime plugin utilities sit in a lower cascade layer (user decision during ship-it)
 
@@ -187,16 +229,16 @@ The runtime lane showed that a runtime plugin's `sessionEventReducer` / `toolRow
 
 ## Risks / Trade-offs
 
-- **[Upgrade removes the flows and subagents UI]** → release notes, plus a recommended-extensions and What's New prompt to `pi install` both producers. The absent lane proves the dashboard works meanwhile.
-- **[Terminal updates hide the plugin UI until re-pin]** → the `pin-mismatch` notice offers "Trust this version". Dashboard-initiated updates re-pin (D11).
-- **[Version skew]** The producers import `pi-dashboard-shared` internals that no surface gate covers → a caret on the dashboard minor, and producer CI against the `hostApi` floor and ceiling.
+- **[Absent-plugin degradation (D2, C6)]** → accepted and documented: generic summaries, `Agent` in `generic`, `allowCustom` ignored without the flows bridge.
+- **[Persisted prefs (C2, C3)]** Stored `flows` section values and `toolCalls.agent` must keep working → open keyspaces, never pruned; tests cover load, PATCH and absent-plugin saves.
+- **[Plugin-declared auth data (C1, C8)]** A manifest could try to loosen tiers or hide routes it does not own → own-prefix rule, fail-closed default for undeclared plugin routes, `security-hardening` review.
+- **[MCP freshness (C1, C8)]** Generated MCP output could start depending on loaded plugins → the generator reads workspace manifests, never runtime state.
+- **[Terminal updates hide the plugin UI until re-pin]** (runtime path only) → the `pin-mismatch` notice offers "Trust this version". Dashboard-initiated updates re-pin (D11).
 - **[Primitive growth]** Six new primitive keys become API commitments → recorded by the surface snapshot gate, plus a minor `PLUGIN_HOST_API_VERSION` bump.
-- **[Absent-plugin degradation (D2)]** → accepted and documented.
-- **[Spec drift between planning and phase 7]** → task 7.3 compares every REMOVED and MODIFIED requirement in this change's deltas with the live spec text, and fails on drift.
-- **[Double bridge load]** → a manifest test in each producer repo.
+- **[Gate false positives]** UI text and role names that say "Agent" or "flows" → the gate matches code shapes (tables, comparisons, paths), not words; reasoned allowlist rows.
 
 ## Migration Plan
 
 1. Phases 1–5 are each revertible by `git revert`. The only persisted-data effect is that new installs no longer seed the flows and subagents groups.
 2. Phase 6 adds the removal tree and two E2E lanes. Default builds are unchanged.
-3. Phase 7 is the irreversible ship point. It lands only after the runtime lane is green on two consecutive CI runs and both producer packages are published with the plugin. Rollback: restore the packages from the subtree split, and restore the dependencies, `bundledPlugins` and the specs from git history.
+3. Phase 7 is revertible per task. Its persisted-data effects are additive: stored `toolCalls.agent` and `flows` section values are read as plugin-declared keys, never rewritten. No irreversible step remains in this change.
