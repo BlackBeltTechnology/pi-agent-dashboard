@@ -14,7 +14,7 @@
  *
  * If this test fails, port the offending step to `node` (cross-OS) or
  * split it per-OS (`bash` for POSIX, `pwsh` for Windows) and gate each
- * arm with an `if:` filter on `matrix.platform`.
+ * arm with an `if:` host filter (`runner.os != 'Windows'` / `== 'Windows'`).
  *
  * See change: eliminate-bash-on-windows-runners, rehearse-runtime-asset-matrix.
  *
@@ -22,9 +22,11 @@
  * therefore identical):
  *
  *   - A job is expanded into matrix "legs" (axes cross product, `exclude`,
- *     `include` merge/append). A leg is Windows-reachable when `runs-on`
- *     names `windows-*`, its `os` matches `windows-*`, or its `platform` is
- *     `win32`. A matrix that is an expression (`${{ fromJSON(...) }}`, or a
+ *     `include` merge into ORIGINAL combinations only, else append as a
+ *     separate leg). A leg is Windows-reachable when `runs-on` names
+ *     `windows-*`, the matrix key `runs-on` references (`${{ matrix.<k> }}`)
+ *     matches `windows-*` on that leg, its `os` matches `windows-*`, or its
+ *     `platform` is `win32`. A matrix that is an expression (`${{ fromJSON(...) }}`, or a
  *     key of it) cannot be resolved statically and counts as
  *     Windows-reachable with every value unknown.
  *   - Effective shell of a step = step `shell:` else job
@@ -41,7 +43,8 @@
  *   - runner comparison  : `runner.os ==|!= 'Windows'`
  *   - conjunction        : `<expr> && <expr>`
  *   - disjunction        : `<expr> || <expr>`
- *   - negation           : `!<expr>`, `!(<expr>)`
+ *   - negation           : `!(<expr>)`, `!true`, `!false` (an unparenthesized
+ *                          `!a == b` binds as `(!a) == b` in GitHub → fails closed)
  *   - parens             : `(<expr>)`
  *   - optional `${{ … }}` wrapper
  *
@@ -88,6 +91,8 @@ interface LegInfo {
   vals: Record<string, Val>;
   /** `runs-on` names a Windows runner, so every leg of the job is Windows. */
   forced: boolean;
+  /** Matrix key `runs-on` reads (`${{ matrix.<key> }}`), if any. */
+  runsOnKey: string | null;
 }
 
 function isExpr(v: unknown): boolean {
@@ -114,6 +119,12 @@ function runsOnNamesWindows(runsOn: unknown): boolean {
         : [(runsOn as { labels?: unknown }).labels]
       : [runsOn];
   return labels.some((l) => typeof l === "string" && WINDOWS_OS_RE.test(l));
+}
+
+/** The matrix key a `runs-on: ${{ matrix.<key> }}` expression reads, if any. */
+function runsOnMatrixKey(runsOn: unknown): string | null {
+  const m = typeof runsOn === "string" ? runsOn.match(/^\s*\$\{\{\s*matrix\.([\w-]+)\s*\}\}\s*$/) : null;
+  return m ? m[1] : null;
 }
 
 /** Expand `strategy.matrix` into legs (GitHub semantics, approximated). */
@@ -155,11 +166,14 @@ function expandMatrix(matrix: unknown): Record<string, Val>[] {
       (leg) => !Object.entries(ex).every(([k, v]) => leg[k] === scalar(v)),
     );
   }
+  // GitHub merges an include entry only into ORIGINAL combinations; appended
+  // rows stay separate legs and are never overwritten by a later entry.
+  const original = [...legs];
   for (const inc of asList(m.include)) {
     const entry = Object.fromEntries(
       Object.entries(inc).map(([k, v]) => [k, scalar(v)]),
     ) as Record<string, Val>;
-    const matches = legs.filter((leg) =>
+    const matches = original.filter((leg) =>
       Object.entries(entry).every(
         ([k, v]) => !axes.includes(k) || leg[k] === v || v === UNKNOWN,
       ),
@@ -179,6 +193,10 @@ function expandMatrix(matrix: unknown): Record<string, Val>[] {
 
 function isWindowsLeg(leg: LegInfo): boolean {
   if (leg.forced) return true;
+  if (leg.runsOnKey !== null) {
+    const host = leg.vals[leg.runsOnKey];
+    if (host === UNKNOWN || (typeof host === "string" && WINDOWS_OS_RE.test(host))) return true;
+  }
   const { os, platform } = leg.vals;
   if (os === UNKNOWN || platform === UNKNOWN) return true;
   if (typeof os === "string" && WINDOWS_OS_RE.test(os)) return true;
@@ -249,9 +267,19 @@ function evaluate(expr: string, ctx: EvalCtx): boolean {
   const andSplit = splitTop(e, "&&");
   if (andSplit) return evaluate(andSplit[0], ctx) && evaluate(andSplit[1], ctx);
 
-  if (e.startsWith("!")) return !evaluate(e.slice(1), ctx);
   if (e.startsWith("(") && e.endsWith(")") && balanced(e.slice(1, -1))) {
     return evaluate(e.slice(1, -1), ctx);
+  }
+  if (e.startsWith("!")) {
+    const operand = e.slice(1).trim();
+    // `!` binds tighter than `==`/`!=` in GitHub: only a whole parenthesized
+    // group or a bare boolean may follow; anything else fails closed.
+    const whole =
+      operand === "true" ||
+      operand === "false" ||
+      (operand.startsWith("(") && operand.endsWith(")") && balanced(operand.slice(1, -1)));
+    if (!whole) throw new Error(`unparenthesized negation: ${expr}`);
+    return !evaluate(operand, ctx);
   }
 
   const atom = e.match(
@@ -336,9 +364,10 @@ export function checkWorkflowText(workflow: string, text: string): Violation[] {
     if (!Array.isArray(steps)) continue;
 
     const forced = runsOnNamesWindows(job["runs-on"]);
+    const runsOnKey = runsOnMatrixKey(job["runs-on"]);
     const strategy = job.strategy as { matrix?: unknown } | undefined;
     const legs = expandMatrix(strategy?.matrix)
-      .map((vals): LegInfo => ({ vals, forced }))
+      .map((vals): LegInfo => ({ vals, forced, runsOnKey }))
       .filter(isWindowsLeg);
     if (legs.length === 0) continue;
 
@@ -389,7 +418,7 @@ function assertNoViolations(vs: Violation[]): void {
     `Found ${vs.length} bash-on-Windows step(s).\n` +
       vs.map(formatViolation).join("\n") +
       `\n\nPort each offender to .mjs (cross-OS) OR split per-OS ` +
-      `(bash gated by 'matrix.platform != \\'win32\\'' for POSIX, ` +
+      "(bash gated by `if: runner.os != 'Windows'` for POSIX, " +
       `pwsh for Windows).\n` +
       `See change: eliminate-bash-on-windows-runners.`,
   );
@@ -452,6 +481,87 @@ jobs:
     expect(vs).toHaveLength(1);
     expect(vs[0]).toMatchObject({ workflow: WF, job: "build", step: "Do thing" });
     expect(formatViolation(vs[0])).toContain("fixture.yml");
+  });
+
+  it("E31b appended include rows stay separate legs: Windows first is still reachable", () => {
+    // GitHub merges an include entry only into ORIGINAL axis combinations;
+    // a later entry never overwrites an earlier appended row.
+    const vs = checkWorkflowText(
+      WF,
+      `
+jobs:
+  build:
+    runs-on: \${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, platform: win32, arch: x64 }
+          - { os: ubuntu-latest, platform: linux, arch: x64 }
+    steps:
+      - name: Do thing
+        shell: bash
+        run: echo hi
+`,
+    );
+    expect(vs).toHaveLength(1);
+    expect(vs[0]).toMatchObject({ job: "build", step: "Do thing" });
+  });
+
+  it("E31c runs-on from a matrix key makes a windows-* value of that key Windows-reachable", () => {
+    const vs = checkWorkflowText(
+      WF,
+      `
+jobs:
+  build:
+    runs-on: \${{ matrix.runner }}
+    strategy:
+      matrix:
+        runner: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Do thing
+        shell: bash
+        run: echo hi
+`,
+    );
+    expect(vs).toHaveLength(1);
+    expect(vs[0]).toMatchObject({ job: "build", step: "Do thing" });
+  });
+
+  it("E31d an unparenthesized negation binds to the operand (GitHub precedence), parenthesized negation exempts", () => {
+    const fixture = (ifExpr: string) => `
+jobs:
+  build:
+    runs-on: \${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, platform: win32 }
+    steps:
+      - name: Bash step
+        if: \${{ ${ifExpr} }}
+        shell: bash
+        run: echo hi
+`;
+    // GitHub: (!matrix.platform) != 'darwin' → false != 'darwin' → true on win32.
+    expect(checkWorkflowText(WF, fixture("!matrix.platform != 'darwin'"))).toHaveLength(1);
+    // !(win32 != darwin) → false on win32: exempt.
+    expect(checkWorkflowText(WF, fixture("!(matrix.platform != 'darwin')"))).toEqual([]);
+  });
+
+  it("E31e the failure message recommends a host guard (runner.os), not a matrix key", () => {
+    const vs = checkWorkflowText(
+      WF,
+      `
+jobs:
+  win:
+    runs-on: windows-latest
+    steps:
+      - name: Plain
+        shell: bash
+        run: echo hi
+`,
+    );
+    expect(() => assertNoViolations(vs)).toThrow(/runner\.os != 'Windows'/);
   });
 
   it("E32 job-level default bash on an os list fails naming the step line", () => {
