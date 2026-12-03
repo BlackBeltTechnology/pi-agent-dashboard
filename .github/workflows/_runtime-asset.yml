@@ -110,6 +110,9 @@ jobs:
         if: inputs.registry_url != ''
         working-directory: pub
         env:
+          # Each `npm publish` prepack re-runs the client vite build; the
+          # default heap OOMs on the macOS legs (nightly run 46847728154).
+          NODE_OPTIONS: --max-old-space-size=6144
           REGISTRY: ${{ inputs.registry_url }}
           # Required: without it the script computes its own slug.
           NIGHTLY_VERSION: ${{ inputs.version }}

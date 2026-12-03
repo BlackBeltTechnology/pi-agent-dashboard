@@ -264,6 +264,11 @@ function rehearsalViolations(nightly: string, callees: Record<string, string>): 
         const store = st.env?.npm_config_store_dir;
         if (isInstall && st["working-directory"] === "pub" && (store === undefined || String(store).trim() === ""))
           out.push(`${label}: the pub/ install must set npm_config_store_dir (own store)`);
+        // The publish's prepack re-runs the client vite build: the default heap
+        // (~2 GB on macOS runners) OOMs there (nightly run 46847728154).
+        const buildsClient = /^pnpm (install|run build)\b|nightly-verdaccio-publish\.mjs/.test(String(st.run ?? ""));
+        if (buildsClient && st["working-directory"] === "pub" && !/--max-old-space-size=\d+/.test(String(st.env?.NODE_OPTIONS ?? "")))
+          out.push(`${label}: a pub/ install/build/publish step must raise the heap (env NODE_OPTIONS --max-old-space-size)`);
         if (isInstall && st["working-directory"] === undefined && store !== undefined)
           out.push(`${label}: the root install must not set npm_config_store_dir (cold store, as in the release)`);
         if (String(st.uses ?? "").startsWith("actions/upload-artifact") && String(st.if ?? "").trim() !== "inputs.registry_url == ''")
@@ -386,6 +391,19 @@ describe("nightly.yml — release-rehearsal contract (schedule-release-rehearsal
     fires(nightly, withCallee(callees, mut(callee, /\n {10}npm_config_store_dir: .*\n/, "\n")), /publisher tree \(rehearsal\)\): the pub\/ install must set npm_config_store_dir/);
     const anchor = "      - name: Install dependencies\n";
     fires(nightly, withCallee(callees, mut(callee, anchor, `${anchor}        env:\n          npm_config_store_dir: /tmp/s\n`)), /Install dependencies\): the root install must not set npm_config_store_dir/);
+  });
+
+  it("RRAM #E29b: a pub/ install, build or Verdaccio publish without a raised heap fails", () => {
+    const { nightly, callees } = real();
+    const callee = callees["_runtime-asset.yml"];
+    for (const name of ["Install the publisher tree (rehearsal)", "Build the publisher tree (rehearsal)", "Publish workspaces to Verdaccio (rehearsal)"]) {
+      const start = callee.indexOf(`      - name: ${name}\n`);
+      const end = callee.indexOf("\n      - ", start + 1);
+      const block = callee.slice(start, end);
+      const stripped = block.replace(/\n {10}NODE_OPTIONS: .*/, "");
+      expect(stripped).not.toBe(block);
+      fires(nightly, withCallee(callees, mut(callee, block, stripped)), new RegExp(`${name.replace(/[()]/g, "\\$&")}\\): a pub/ install/build/publish step must raise the heap`));
+    }
   });
 
   it("RRAM #E30: an npm publish in the callee fails naming _runtime-asset.yml", () => {
