@@ -33,6 +33,7 @@ import type {
   ActionDescriptor,
   AutomationConfig,
   AutomationScope,
+  DiscoveredAutomation,
   RunRecord,
   StopOutcome,
 } from "../shared/automation-types.js";
@@ -132,6 +133,12 @@ export interface AutomationRouteHooks {
    */
   listActions?: (cwd?: string) => ActionDescriptor[];
   /**
+   * Card summary for an action `kind` + payload, from the contribution's
+   * `summarize` (undefined → the board falls back to the kind). Throws are
+   * swallowed. See change: externalize-flows-and-subagents (C9).
+   */
+  summarizeAction?: (kind: string, payload: Record<string, unknown>) => string | undefined;
+  /**
    * All registered action ids (cwd-independent), for schema validation on the
    * `/list` + `/definition` routes so plugin-backed automations parse as valid.
    * See change: register-plugin-automation-events.
@@ -175,6 +182,18 @@ export function mountAutomationRoutes(
   fastify: FastifyInstance,
   hooks: AutomationRouteHooks = {},
 ): void {
+  /** Attach the contribution-computed card summary of a single-action automation. */
+  const withActionSummary = (a: DiscoveredAutomation): DiscoveredAutomation => {
+    const action = a.config?.action;
+    if (!a.valid || !action || (a.config?.actions && a.config.actions.length > 0) || !hooks.summarizeAction) return a;
+    try {
+      const payload = (action.payload && typeof action.payload === "object" ? action.payload : {}) as Record<string, unknown>;
+      const summary = hooks.summarizeAction(action.kind, payload);
+      return typeof summary === "string" && summary.length > 0 ? { ...a, actionSummary: summary } : a;
+    } catch {
+      return a;
+    }
+  };
   /** Content read through the host guard; `null` = refused or no seam (fail closed). Other failures reject. */
   const guardedRead = async (absPath: string): Promise<string | null> =>
     hooks.readFileGuarded ? hooks.readFileGuarded(absPath) : null;
@@ -345,7 +364,7 @@ export function mountAutomationRoutes(
         hooks.actionIds?.(),
         hooks.workSourceIds?.(),
       );
-      return { automations };
+      return { automations: automations.map(withActionSummary) };
     });
   });
 

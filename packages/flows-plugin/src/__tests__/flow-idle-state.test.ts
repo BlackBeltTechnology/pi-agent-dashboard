@@ -8,8 +8,9 @@
  */
 
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import type { FlowState } from "../types.js";
 import { describe, expect, it } from "vitest";
+import { deriveChipFlow } from "../client/FlowsContextGroup.js";
+import { reduceFlowsSessionState } from "../client/FlowsSessionStateContext.js";
 import { deriveFlowEdges } from "../client/flow-edges.js";
 import {
   buildIdleFlowState,
@@ -18,8 +19,7 @@ import {
   resolveFlowSlot,
 } from "../client/flow-idle-state.js";
 import { reduceFlowEvent } from "../reducer.js";
-import { deriveChipFlow } from "../client/FlowsContextGroup.js";
-import { reduceFlowsSessionState } from "../client/FlowsSessionStateContext.js";
+import type { FlowState } from "../types.js";
 
 function ev(type: string, data: Record<string, unknown>): DashboardEvent {
   return { seq: 1, timestamp: 0, sessionId: "s1", eventType: type, data } as unknown as DashboardEvent;

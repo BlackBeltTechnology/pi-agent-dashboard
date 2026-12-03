@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { describe, expect, it } from "vitest";
-import { createSubagentsPolicyRegistry } from "../../__tests__/setup/subagents-reducer-slice.js";
+import { createFixturePolicyRegistry } from "../../__tests__/setup/fixture-plugin-slice.js";
 import type { StoredEvent } from "../../persistence/memory-event-store.js";
 import { findBackfillOpenToolCalls, findOpenToolCalls as findOpenToolCallsRaw, type ToolIdentityResolver } from "../open-tool-calls.js";
 
@@ -17,7 +17,7 @@ import { findBackfillOpenToolCalls, findOpenToolCalls as findOpenToolCallsRaw, t
  * identity (the heal names no plugin field). Here: the real subagents policy.
  * See change: move-subagents-to-plugin (D3, task 5.3).
  */
-const registry = createSubagentsPolicyRegistry();
+const registry = createFixturePolicyRegistry();
 const resolveIdentity: ToolIdentityResolver = (toolName, update) =>
   registry.resolveToolStorePolicy(toolName)?.identity?.(update);
 const findOpenToolCalls = (events: StoredEvent[]) => findOpenToolCallsRaw(events, resolveIdentity);
@@ -66,30 +66,6 @@ function recordedUpdate(toolCallId: string, agentId: string): DashboardEvent {
 }
 
 describe("findOpenToolCalls", () => {
-  it("returns every unclosed start of the last turn, with the Agent's agentId (#E1)", () => {
-    const events = stored([
-      ev("agent_start", {}),
-      start("A", "Agent"),
-      recordedUpdate("A", "ag-1"),
-      start("B", "bash"),
-    ]);
-    expect(findOpenToolCalls(events)).toEqual([
-      { toolCallId: "A", toolName: "Agent", ...AGENT_ID("ag-1") },
-      { toolCallId: "B", toolName: "bash" },
-    ]);
-  });
-
-  it("reads agentId from the nested recorded path, not a flat data.details (#E2)", () => {
-    const nested = stored([ev("agent_start", {}), start("A", "Agent"), recordedUpdate("A", "ag-1")]);
-    expect(findOpenToolCalls(nested)[0].identity).toEqual({ details: { agentId: "ag-1" } });
-
-    const flat = stored([
-      ev("agent_start", {}),
-      start("A", "Agent"),
-      ev("tool_execution_update", { toolCallId: "A", details: { agentId: "ag-1" } }),
-    ]);
-    expect(findOpenToolCalls(flat)[0].identity).toBeUndefined();
-  });
 
   it("is scoped to the last agent_start — earlier turns are not reopened (#E3)", () => {
     const events = stored([
@@ -180,15 +156,6 @@ describe("findOpenToolCalls — nested calls are never healed (E16)", () => {
 // must not bound the scan, or a real death never heals the tail.
 // See change: fix-replay-fabricates-orphan-end-for-live-calls (D4).
 describe("findOpenToolCalls — synthetic reconnect agent_start", () => {
-  it("walks past a synthetic agent_start (test-plan #E7)", () => {
-    const events = stored([
-      ev("agent_start", {}),
-      start("A", "Agent"),
-      recordedUpdate("A", "ag-1"),
-      ev("agent_start", { synthetic: true }),
-    ]);
-    expect(findOpenToolCalls(events)).toEqual([{ toolCallId: "A", toolName: "Agent", ...AGENT_ID("ag-1") }]);
-  });
 
   it("an unmarked agent_start still bounds the scan (test-plan #E8)", () => {
     const events = stored([start("C", "bash"), ev("agent_start", {})]);

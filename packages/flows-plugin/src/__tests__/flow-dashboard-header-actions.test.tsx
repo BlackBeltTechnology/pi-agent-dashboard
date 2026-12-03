@@ -4,8 +4,9 @@
  * enabled, Abort is present. The opened header swaps the opened flow.
  * See change: flows-dock-chip-and-panel-actions (test-plan E24).
  */
-import { initPluginConfigs, publishSessionEvents } from "@blackbelt-technology/dashboard-plugin-runtime/host";
+
 import { registerUiPrimitive } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { initPluginConfigs, publishSessionEvents } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -16,10 +17,10 @@ vi.mock("@blackbelt-technology/pi-dashboard-client-utils/useMobile", () => ({ us
 
 import { __resetAskStoreForTests, askSession, handleAskResult } from "../client/ask-session-store.js";
 import { FlowDashboardClaim } from "../client/FlowDashboard.js";
-import { SessionFlowActionsClaim } from "../client/SessionFlowActions.js";
 import { __resetFlowAttachStoreForTests, getAttachment, setAttachment } from "../client/flow-attach-store.js";
 import { flowCollapseKey } from "../client/flow-collapse-storage.js";
-import { useIsolatedLocalStorage, completed, editMode, entry, ev, fetchMock, publishCatalog, registry, started, tree } from "./flows-test-harness.js";
+import { SessionFlowActionsClaim } from "../client/SessionFlowActions.js";
+import { completed, editMode, entry, ev, fetchMock, publishCatalog, registry, started, tree, useIsolatedLocalStorage } from "./flows-test-harness.js";
 
 useIsolatedLocalStorage();
 

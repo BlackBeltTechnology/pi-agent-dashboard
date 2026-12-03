@@ -104,6 +104,7 @@ export {
 export type {
   SessionEventReducerSlice,
   ToolRowFinalizer,
+  CustomEntryProjector,
   ToolRowFinalizerOpts,
 } from "./session-event-reducers.js";
 export {

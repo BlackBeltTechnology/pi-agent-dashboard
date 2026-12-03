@@ -50,7 +50,9 @@ function rootProjects(): string[] {
   const src = fs.readFileSync(ROOT_CONFIG, "utf8");
   const block = src.slice(src.indexOf("projects:"));
   const body = block.slice(block.indexOf("["), block.indexOf("],") + 1);
-  return [...body.matchAll(/^\s*"([^"]+)"/gm)].map((m) => m[1]);
+  // `...ifPresent("packages/x")` entries are collected whenever the package exists (removal tree drops them).
+  // See change: externalize-flows-and-subagents (5.5).
+  return [...body.matchAll(/^\s*(?:\.\.\.ifPresent\()?"([^"]+)"/gm)].map((m) => m[1]);
 }
 
 /** Package dirs a root project collects: `packages/<p>` or `packages/<p>/<config>`. */

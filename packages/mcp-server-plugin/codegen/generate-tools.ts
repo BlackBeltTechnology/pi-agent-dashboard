@@ -290,13 +290,52 @@ export interface BuildResult {
   verbTiersContent: string;
 }
 
+/** A plugin-declared tool (manifest `mcpTools`) as read from the workspace manifests. */
+export interface PluginToolDecl {
+  pluginId: string;
+  name: string;
+  description: string;
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  path: string;
+  annotations: { readOnlyHint: boolean; destructiveHint: boolean };
+}
+
+/**
+ * Plugin-declared tools as permissive-body `rest` rows. Fail closed even for a manifest the
+ * runtime validator already filtered: a row outside the owner's `/api/plugins/<id>/` prefix, with
+ * a `..` segment, or whose name collides with a core (or earlier plugin) tool is skipped with a
+ * warning. The tier comes from the route-tier lookup (`tierFor`), so an undeclared route is `operate`.
+ */
+function pluginToolRows(decls: readonly PluginToolDecl[]): ToolRow[] {
+  const taken = new Set(MANIFEST.map((r) => r.name));
+  const rows: ToolRow[] = [];
+  for (const d of decls) {
+    const prefix = `/api/plugins/${d.pluginId}/`;
+    const okPath = d.path.startsWith(prefix) && !d.path.split("/").some((seg) => seg === ".." || seg === ".");
+    if (!okPath || taken.has(d.name)) {
+      console.warn(`[mcp-codegen] plugin "${d.pluginId}" tool "${d.name}" skipped (${okPath ? "name collision" : "path outside own prefix"})`);
+      continue;
+    }
+    taken.add(d.name);
+    rows.push({
+      name: d.name,
+      description: d.description,
+      annotations: d.annotations,
+      input: "ToolJsonBody",
+      bind: { kind: "rest", method: d.method, path: d.path },
+    });
+  }
+  return rows;
+}
+
 /** Build the generated tool list + the emitted file content (pure). */
 export function build(
   routeTier: (m: string, p: string) => string,
+  pluginTools: readonly PluginToolDecl[] = [],
 ): BuildResult {
   const { checker, source } = loadSharedProgram();
   const tools: GeneratedTool[] = [];
-  for (const row of MANIFEST) {
+  for (const row of [...MANIFEST, ...pluginToolRows(pluginTools)]) {
     const inputSchema = schemaForRow(row, checker, source);
     tools.push({
       name: row.name,
@@ -417,8 +456,11 @@ export function readmeBlockFor(tools: readonly GeneratedTool[]): string {
 }
 
 async function main(): Promise<void> {
-  const { routeTier } = await import("@blackbelt-technology/pi-dashboard-shared/route-tiers.js");
-  const { tools, content, verbTiersContent } = build(routeTier);
+  // Static core tiers plus the workspace manifests' declared `routeTiers` (never loaded-plugin
+  // state), so the output is independent of which plugins load. See change: externalize-flows-and-subagents (C1).
+  const { workspaceRouteTier } = await import("@blackbelt-technology/dashboard-plugin-runtime/server");
+  const { readWorkspaceDeclarations } = await import("@blackbelt-technology/dashboard-plugin-runtime/server");
+  const { tools, content, verbTiersContent } = build(workspaceRouteTier(REPO_ROOT), readWorkspaceDeclarations(REPO_ROOT).mcpTools);
   fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
   fs.writeFileSync(OUT_FILE, content, "utf8");
   fs.mkdirSync(path.dirname(VERB_TIERS_FILE), { recursive: true });

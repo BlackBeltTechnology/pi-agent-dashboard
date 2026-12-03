@@ -17,6 +17,10 @@ vi.mock("@earendil-works/pi-ai", () => ({
   StringEnum: vi.fn(() => ({})),
 }));
 
+import {
+  clearAskUserArgAliases,
+  registerAskUserArgAlias,
+} from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/bridge-seams.js";
 import { registerAskUserTool } from "../ask-user-tool.js";
 import { patchUiForPromptBus } from "../bridge-handlers/ui-prompt-patch.js";
 
@@ -729,6 +733,7 @@ describe("ask_user inline Other opt-in", () => {
 
   // #E11
   it("rescue: allowCustom alias and boolean coercion", async () => {
+    registerAskUserArgAlias("allowCustom");
     const { tool } = setup();
     const a = tool.prepareArguments({ method: "select", title: "Q", options: ["A", "B"], allowCustom: false });
     expect(a.allowOther).toBe(false);
@@ -750,7 +755,28 @@ describe("ask_user inline Other opt-in", () => {
     expect("allowCustom" in b.questions[0]).toBe(false);
   });
 
+  // #E33 row 2: core holds no producer alias; an unregistered `allowCustom` is dropped, never mapped.
+  // Spec: "allowCustom SHALL be ignored" (core must not name the producer field, so it is not deleted).
+  it("E33 no alias registered: allowCustom is ignored and allowOther stays absent", () => {
+    clearAskUserArgAliases();
+    const { tool } = setup();
+    const a = tool.prepareArguments({ method: "select", title: "Q", options: ["A"], allowCustom: true });
+    expect("allowOther" in a).toBe(false);
+    const b = tool.prepareArguments({ method: "batch", title: "T", questions: [{ method: "select", title: "s", options: ["A"], allowCustom: "true" }] });
+    expect("allowOther" in b.questions[0]).toBe(false);
+  });
+
+  // #E33 row 1: string coercion through a registered alias.
+  it("E33 alias registered: allowCustom string true maps to allowOther true", () => {
+    registerAskUserArgAlias("allowCustom");
+    const { tool } = setup();
+    const a = tool.prepareArguments({ method: "select", title: "Q", options: ["A"], allowCustom: "true" });
+    expect(a.allowOther).toBe(true);
+    expect("allowCustom" in a).toBe(false);
+  });
+
   it("rescue: alias loses to an explicit allowOther", () => {
+    registerAskUserArgAlias("allowCustom");
     const { tool } = setup();
     const a = tool.prepareArguments({ method: "select", title: "Q", options: ["A"], allowOther: true, allowCustom: false });
     expect(a.allowOther).toBe(true);

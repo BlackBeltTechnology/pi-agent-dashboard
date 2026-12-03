@@ -21,7 +21,10 @@ import * as clientEntry from "../client/index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PACKAGE_JSON = resolve(here, "../../package.json");
-const FLOWS_PACKAGE_JSON = resolve(here, "../../../flows-plugin/package.json");
+// A fixture plugin directory stands in for the flows plugin (priority 100): the test pins blackhole's
+// priority against ANY plugin that ships the default, so it needs no first-party package on disk.
+// See change: externalize-flows-and-subagents (D7, task 5.4).
+const FIXTURE_PACKAGE_JSON = resolve(here, "../../../dashboard-plugin-runtime/src/test-support/fixture-plugin/package.json");
 
 function readManifest(path: string): { priority?: number; claims: Array<Record<string, unknown>> } {
   const pkg = JSON.parse(readFileSync(path, "utf-8")) as Record<string, unknown>;
@@ -57,10 +60,10 @@ describe("blackhole session-surface manifest discoverability", () => {
     expect((clientEntry as Record<string, unknown>)[claim!.component as string]).toBe(undefined);
   });
 
-  it("priority is strictly HIGHER than flows' — lowest wins content-view on overlap (E12)", () => {
-    const flows = readManifest(FLOWS_PACKAGE_JSON);
-    expect(typeof flows.priority).toBe("number");
-    expect(manifest.priority!).toBeGreaterThan(flows.priority!);
+  it("priority is strictly HIGHER than the default-priority (100) plugin's — lowest wins content-view on overlap (E12)", () => {
+    const other = readManifest(FIXTURE_PACKAGE_JSON);
+    expect(other.priority).toBe(100);
+    expect(manifest.priority!).toBeGreaterThan(other.priority!);
   });
 
   it("no claim entry carries a per-claim priority field (E12)", () => {

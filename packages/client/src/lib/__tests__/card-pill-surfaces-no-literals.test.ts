@@ -14,7 +14,7 @@
  * See change: fix-folder-card-pill-contrast (design D7, D8).
  */
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -23,7 +23,7 @@ const PACKAGES = join(import.meta.dirname, "..", "..", "..", "..");
 const CLIENT = join(PACKAGES, "client", "src", "components");
 const SESSION_LIST = join(CLIENT, "session", "SessionList.tsx");
 
-const FILES: readonly string[] = [
+const ALL_FILES: readonly string[] = [
   join(CLIENT, "folder", "FolderActionBanner.tsx"),
   join(CLIENT, "worktree", "WorktreeInitButton.tsx"),
   join(CLIENT, "worktree", "WorktreeInitChip.tsx"),
@@ -38,6 +38,10 @@ const FILES: readonly string[] = [
   join(CLIENT, "openspec", "OpenSpecGroupPills.tsx"),
   join(PACKAGES, "flows-plugin", "src", "client", "FlowActivityBadge.tsx"),
 ];
+
+// A surface inside an externalized plugin package (flows `FlowActivityBadge`) is scanned only while that package
+// exists (absent in the removal tree). See change: externalize-flows-and-subagents (task 5.4).
+const FILES: readonly string[] = ALL_FILES.filter((f) => existsSync(f));
 
 /** Same shape as the theme-token-guard `rawPalette` arm (22 hues, numeric shade). */
 const HUES = "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose";

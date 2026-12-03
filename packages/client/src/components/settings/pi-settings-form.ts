@@ -11,10 +11,10 @@
  */
 import {
   checkPiSettingValue,
+  migrateLegacyNotices,
   PI_SETTINGS_SCHEMA,
   type PiSettingCategory,
   type PiSettingDef,
-  migrateLegacyNotices,
   splitPiSettingKey,
 } from "@blackbelt-technology/pi-dashboard-shared/pi-settings-schema.js";
 import type { PiSettingsPatch } from "../../lib/api/pi-settings-api.js";

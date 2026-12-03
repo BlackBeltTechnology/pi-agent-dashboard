@@ -1,3 +1,5 @@
 # custom-event-groups-store.ts — index
 
 Node-side store for `~/.pi/dashboard/custom-event-groups.json`. `CustomEventGroupsStore` — versioned envelope, lazy load, atomic tmp+rename persist, fail-open validation (bad entry skipped, others retained), `seenShippedIds` upgrade-merge, reserved `other` synthesized last. See change: add-custom-event-group-filters.
+
+`mergePluginGroups(contribs: PluginEventGroupContribution[])` offers loaded plugins' manifest `eventGroups` as shipped groups next to `SHIPPED_CUSTOM_EVENT_GROUPS`; invalidates cache, next `list()` reloads. Order: `priority` asc then plugin id asc; first declaration of a group id wins, warning names both plugin ids. Skips (warn names plugin + group, plugin still loads): bad id (`^[a-z0-9][a-z0-9-]{0,63}$`, not `other`), core id, pattern missing / >256 chars / uncompilable, >16 groups per plugin. Label cut to 80. Same upgrade-merge rules (appended after user groups, `seenShippedIds`, never re-added). Caller passes ONLY loaded plugins. See change: externalize-flows-and-subagents.

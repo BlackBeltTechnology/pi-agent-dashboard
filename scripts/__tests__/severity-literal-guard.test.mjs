@@ -69,7 +69,9 @@ function walkClientSources() {
 
 describe("governed tool-result error surfaces use severity tokens, not raw red literals", () => {
   it("every governed file still exists (the allowlist has not silently rotted)", () => {
-    const missing = GOVERNED.filter((f) => !fs.existsSync(path.join(repoRoot, f)));
+    // A governed file inside an externalized plugin package is only expected while that package exists.
+    // See change: externalize-flows-and-subagents (task 5.4).
+    const missing = GOVERNED.filter((f) => !fs.existsSync(path.join(repoRoot, f)) && fs.existsSync(path.join(repoRoot, f.split("/").slice(0, 2).join("/"))));
     expect(missing, `governed files not found: ${missing.join(", ")}`).toEqual([]);
   });
 
@@ -112,7 +114,7 @@ describe("the moved Agent renderer stays governed; non-error surfaces are unaffe
   const MOVED = "packages/subagents-plugin/src/client/AgentToolRenderer.tsx";
   const UNGOVERNED = "packages/client/src/components/some/DeleteButton.tsx";
 
-  it("a raw red literal injected into the moved renderer fails with file:line", () => {
+  it.skipIf(!fs.existsSync(path.join(repoRoot, MOVED)))("a raw red literal injected into the moved renderer fails with file:line", () => {
     const real = fs.readFileSync(path.join(repoRoot, MOVED), "utf8");
     const injected = `${real}\nconst leaked = "text-red-400";\n`;
     const injectedLine = injected.split("\n").indexOf('const leaked = "text-red-400";') + 1;

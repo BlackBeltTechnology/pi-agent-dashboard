@@ -310,6 +310,32 @@ async function presetBuild(fixture: string, extra: Record<string, unknown> = {})
 
 const read = (dir: string, rel: string) => fs.readFileSync(path.join(dir, rel), "utf8");
 
+/** Preludes of the top-level rules/statements of a stylesheet (comments stripped). */
+function topLevelPreludes(css: string): string[] {
+  const s = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const out: string[] = [];
+  let i = 0;
+  while (i < s.length) {
+    const open = s.indexOf("{", i);
+    const semi = s.indexOf(";", i);
+    if (open < 0) break;
+    if (semi >= 0 && semi < open) {
+      out.push(s.slice(i, semi).trim());
+      i = semi + 1;
+      continue;
+    }
+    let depth = 0;
+    let end = open;
+    for (; end < s.length; end++) {
+      if (s[end] === "{") depth++;
+      else if (s[end] === "}" && --depth === 0) break;
+    }
+    out.push(s.slice(i, open).trim());
+    i = end + 1;
+  }
+  return out.filter(Boolean);
+}
+
 describe("dashboard client preset", () => {
   it("externals are exactly the host import-map specifiers", () => {
     expect([...CLIENT_PRESET_EXTERNALS]).toEqual([...HOST_IMPORT_MAP_SPECIFIERS]);
@@ -318,9 +344,14 @@ describe("dashboard client preset", () => {
   it("CSS template is utilities-only: theme as reference, utilities, no preflight, no :root", () => {
     const css = clientStylesTemplate(["/abs/src"]);
     expect(css).toContain('@import "tailwindcss/theme.css" theme(reference);');
-    expect(css).toContain('@import "tailwindcss/utilities.css";');
     expect(css).toContain('@source "/abs/src";');
     expect(css).not.toMatch(/preflight|@import "tailwindcss";|:root/);
+  });
+
+  it("CSS template imports utilities into the plugin-utilities layer, never unlayered (#E22, D12)", () => {
+    const css = clientStylesTemplate(["/abs/src"]);
+    expect(css).toContain('@import "tailwindcss/utilities.css" layer(plugin-utilities);');
+    expect(css).not.toContain('@import "tailwindcss/utilities.css";');
   });
 
   it("(f) clean fixture: ES entry + lazy chunk + utilities-only CSS; every import-map specifier external", async () => {
@@ -343,6 +374,11 @@ describe("dashboard client preset", () => {
       expect(css).toMatch(/\.grid\b/);
       expect(css).toContain("var(--bg-surface)");
       expect(css).not.toMatch(/\*,\s*::before|::backdrop|box-sizing:\s*border-box|:root|:host/);
+      // D12 (#E22): every utility sits inside @layer plugin-utilities — nothing unlayered.
+      // Global at-rules (@property, @keyframes, Tailwind's properties fallback layer) carry no cascade weight.
+      const tops = topLevelPreludes(css);
+      expect(tops).toContain("@layer plugin-utilities");
+      expect(tops.filter((t) => !/^@(layer (plugin-utilities|properties)|property |keyframes )/.test(t))).toEqual([]);
       expect(fs.readdirSync(out).filter((f) => f.endsWith(".css"))).toEqual(["client.css"]);
     } finally {
       fs.rmSync(out, { recursive: true, force: true });
@@ -360,6 +396,33 @@ describe("dashboard client preset", () => {
     ["(e) ActionListMenuContext", "action-list-menu-context", "ActionListMenuContext"],
   ])("%s fails the build naming the module", async (_label, fixture, moduleName) => {
     await expect(presetBuild(fixture)).rejects.toThrow(new RegExp(`client-utils/src/${moduleName}\\.[tj]sx?`));
+  }, BUILD_TIMEOUT);
+
+  it("E19: the host-state fixture (primitives only) passes the singleton guard", async () => {
+    const out = await presetBuild("host-state");
+    fs.rmSync(out, { recursive: true, force: true });
+  }, BUILD_TIMEOUT);
+
+  // @structural-pin the guard must scan every client module of the real plugins, so the module list is read from their source dir
+  // The two real plugins, after they reach host state through primitives (D6). Entry-only: the guard scans every bundled module.
+  // See change: externalize-flows-and-subagents (task 3.6; test-plan #E19).
+  // Only the plugin packages that exist (absent in the removal tree). See change: externalize-flows-and-subagents (task 5.4).
+  it.each(["flows-plugin", "subagents-plugin"].filter((pkg) => fs.existsSync(path.resolve(FIXTURES, "../../../../..", pkg))))("E19: %s builds with the SDK preset (singleton guard passes)", async (pkg) => {
+    const root = path.resolve(FIXTURES, "../../../../..", pkg);
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "client-preset-real-"));
+    // Every client module is a lazy entry so the guard also scans modules the entry only reaches lazily (FlowDashboard, …).
+    const clientDir = path.join(root, "src/client");
+    const lazyModules = Object.fromEntries(
+      fs
+        .readdirSync(clientDir)
+        .filter((f) => f.endsWith(".tsx") && f !== "index.tsx")
+        .map((f) => [f.replace(/\.tsx$/, ""), `src/client/${f}`]),
+    );
+    try {
+      await buildDashboardClient({ root, entry: "src/client/index.tsx", lazyModules, outDir, styles: false });
+    } finally {
+      fs.rmSync(outDir, { recursive: true, force: true });
+    }
   }, BUILD_TIMEOUT);
 
   it("unsafeBundleSpecifiers (test-only) bypasses the React half of the guard", async () => {

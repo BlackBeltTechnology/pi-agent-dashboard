@@ -794,7 +794,7 @@ function AutomationCard({
                 {t("cardNext", undefined, "next")} {relativeFire(next, now)}
               </span>
             )}
-            <span data-testid={`automation-action-${a.name}`}>{actionSummary(cfg)}</span>
+            <span data-testid={`automation-action-${a.name}`}>{actionSummary(a)}</span>
             <span>{cfg?.model ?? "?"}</span>
             <span data-testid={`automation-mode-${a.name}`}>{t("cardMode", undefined, "mode:")} {cfg?.mode ?? "?"}</span>
           </div>
@@ -1034,17 +1034,13 @@ function RunRow({ run: r, now, nav }: { run: RunRecord; now: Date; nav: RunNav }
   );
 }
 
-/** Action summary: "flow <name>" for flows.run, "N actions" for a fan-out, else the kind. */
-function actionSummary(cfg: AutomationConfig | undefined): string {
+/** Action summary: the server-computed contribution summary, "N actions" for a fan-out, else the kind.
+ *  See change: externalize-flows-and-subagents (C9). */
+function actionSummary(a: DiscoveredAutomation): string {
+  const cfg = a.config;
   if (!cfg) return "?";
   if (cfg.actions && cfg.actions.length > 0) return `${cfg.actions.length} actions`;
-  const kind = cfg.action?.kind;
-  if (kind === "flows.run") {
-    const p = cfg.action?.payload as Record<string, unknown> | undefined;
-    const flow = typeof p?.flow === "string" ? p.flow : typeof p?.flowName === "string" ? p.flowName : undefined;
-    if (flow) return `flow ${flow}`;
-  }
-  return kind ?? "?";
+  return a.actionSummary ?? cfg.action?.kind ?? "?";
 }
 
 /** Humanised schedule (raw cron as fallback); event triggers list their events. */

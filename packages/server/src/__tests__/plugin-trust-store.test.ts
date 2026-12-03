@@ -8,7 +8,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { loadConfig } from "@blackbelt-technology/pi-dashboard-shared/config.js";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import Fastify from "fastify";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createRepinEligibility, createRepinHook, updateCoversPlugin } from "../auth/plugin-repin.js";
 import { isServerTrusted } from "../auth/plugin-server-trust.js";
 import {
   grantClientTrust,
@@ -18,6 +20,8 @@ import {
   updateTrustedPlugins,
 } from "../auth/plugin-trust-store.js";
 import { writeConfigPartial } from "../config-api.js";
+import { createPackageCompletionHandler } from "../plugin-discovery-wiring.js";
+import { registerPackageRoutes } from "../routes/package-routes.js";
 
 let testDir: string;
 let configFile: string;
@@ -113,5 +117,134 @@ describe("E80 only the trust writer changes trustedPlugins", () => {
     expect(raw().auth.trustedPlugins).toBeUndefined();
     expect(raw().auth.capabilityRoutePlugins).toEqual(["wall"]);
     expect(readTrustedPlugins()).toEqual([]);
+  });
+});
+
+/**
+ * E17 — dashboard-initiated update re-pins (design D11). Harness: the real `POST /api/packages/update` route,
+ * the real completion handler + re-pin hook + trust writer over a temp HOME; only the package wrapper and the
+ * discovery refresh (which owns the ONE `plugins_changed`) are fakes.
+ * See change: externalize-flows-and-subagents (tasks 6.5, 6.7).
+ */
+describe("E17 dashboard-initiated update re-pins a pinned plugin", () => {
+  const OLD = "1".repeat(64);
+  const NEW = "2".repeat(64);
+  const SOURCE = "npm:@acme/ext-pkg";
+  const authBlock = { secret: "s3cret", bypassHosts: ["10.0.0.0/8"], capabilityRoutePlugins: ["wall"], futureKey: { nested: [1, 2] } };
+  let bundleHash: string;
+  let plugins: { id: string; source: string; packageName: string; hostApiRefused: boolean }[];
+  let broadcasts: number;
+  let logs: string[];
+
+  beforeEach(() => {
+    bundleHash = OLD;
+    plugins = [{ id: "ext", source: "pi-package", packageName: "@acme/ext-pkg", hostApiRefused: false }];
+    broadcasts = 0;
+    logs = [];
+  });
+
+  /** Seed config, wire route + completion handler, run `caller` against the update route, then complete the op. */
+  async function updateFrom(remoteAddress: string | undefined, trusted: unknown[] = [{ id: "ext", clientSha256: OLD, server: true }]) {
+    fs.writeFileSync(configFile, JSON.stringify({ port: 8123, auth: { ...authBlock, trustedPlugins: trusted } }, null, 2));
+    const eligibility = createRepinEligibility();
+    const hook = createRepinHook(eligibility, {
+      listPlugins: () => plugins,
+      currentHash: () => bundleHash,
+      clearHashCache: () => {},
+      log: { info: (m) => logs.push(m) },
+    });
+    const complete = createPackageCompletionHandler<{ operationId: string; action: string; source: string; scope: string; success: boolean }>({
+      broadcastComplete: () => {},
+      invalidateRecommendedCache: () => {},
+      discovery: () => ({ onPackageOperationComplete: async () => void broadcasts++ }),
+      refreshProbes: () => {},
+      repin: hook,
+    });
+    const app = Fastify();
+    registerPackageRoutes(app, {
+      packageManagerWrapper: { run: async () => "op-1" } as never,
+      repinEligibility: eligibility,
+    });
+    if (remoteAddress) {
+      // The dashboard update runs; the bundle on disk is now the new version.
+      bundleHash = NEW;
+      const res = await app.inject({ method: "POST", url: "/api/packages/update", payload: { source: SOURCE, scope: "global" }, remoteAddress });
+      expect(res.statusCode).toBe(202);
+      complete({ operationId: "op-1", action: "update", source: SOURCE, scope: "global", success: true });
+    } else {
+      // Terminal `pi update`: the dashboard never sees an operation; only the bundle changes.
+      bundleHash = NEW;
+    }
+    await vi.waitFor(() => expect(remoteAddress ? broadcasts : 1).toBe(1));
+    await app.close();
+  }
+
+  it("local caller + packages.write: pin = new hash, server:true kept, one plugins_changed, 12-hex log, other auth keys byte-identical", async () => {
+    await updateFrom("127.0.0.1");
+    expect(readTrustedPlugins()).toEqual([{ id: "ext", clientSha256: NEW, server: true }]);
+    expect(broadcasts).toBe(1);
+    expect(logs).toEqual([`[plugin-trust] id=ext action=repin-update sha=${NEW.slice(0, 12)}`]);
+    expect(logs.join("\n")).not.toContain(NEW);
+    const { trustedPlugins, ...otherAuth } = raw().auth;
+    expect(JSON.stringify(otherAuth)).toBe(JSON.stringify(authBlock));
+    expect(trustedPlugins).toHaveLength(1);
+    expect(raw().port).toBe(8123);
+  });
+
+  it("terminal update (never seen by the dashboard): pin unchanged, bundle hash differs → pin-mismatch", async () => {
+    await updateFrom(undefined);
+    expect(readTrustedPlugins()).toEqual([{ id: "ext", clientSha256: OLD, server: true }]);
+    expect(bundleHash).not.toBe(readTrustedPlugins()[0].clientSha256);
+    expect(logs).toEqual([]);
+  });
+
+  it("remote caller: update runs but nothing is marked; pin unchanged → pin-mismatch", async () => {
+    await updateFrom("203.0.113.9");
+    expect(readTrustedPlugins()).toEqual([{ id: "ext", clientSha256: OLD, server: true }]);
+    expect(bundleHash).toBe(NEW);
+    expect(logs).toEqual([]);
+    expect(broadcasts).toBe(1); // discovery still refreshes once
+  });
+
+  it("local caller, never-pinned plugin (server-only entry or no entry): no pin written, no entry added", async () => {
+    await updateFrom("127.0.0.1", [{ id: "ext", server: true }]);
+    expect(readTrustedPlugins()).toEqual([{ id: "ext", server: true }]);
+    await updateFrom("127.0.0.1", []);
+    expect(readTrustedPlugins()).toEqual([]);
+    expect(logs).toEqual([]);
+  });
+
+  it("hardening: another pinned plugin of a different package, a refused host API, a non-pi-package source and a failed op are not re-pinned", async () => {
+    plugins = [
+      { id: "ext", source: "pi-package", packageName: "@acme/ext-pkg", hostApiRefused: true },
+      { id: "other", source: "pi-package", packageName: "@acme/other", hostApiRefused: false },
+      { id: "ws", source: "workspace", packageName: "@acme/ext-pkg", hostApiRefused: false },
+    ];
+    await updateFrom("127.0.0.1", [
+      { id: "ext", clientSha256: OLD },
+      { id: "other", clientSha256: OLD },
+      { id: "ws", clientSha256: OLD },
+    ]);
+    expect(readTrustedPlugins().map((e) => e.clientSha256)).toEqual([OLD, OLD, OLD]);
+  });
+
+  it("a failed operation consumes the mark and re-pins nothing", () => {
+    const eligibility = createRepinEligibility();
+    const hook = createRepinHook(eligibility, { listPlugins: () => plugins, currentHash: () => NEW, clearHashCache: () => {}, log: { info: () => {} } });
+    eligibility.mark("op-x");
+    expect(hook({ operationId: "op-x", action: "update", source: SOURCE, success: false })).toBeUndefined();
+    expect(eligibility.consume("op-x")).toBe(false);
+  });
+
+  it("source matching: npm names with/without version or prefix, update-all; git/path sources never match", () => {
+    const p = { source: "pi-package", packageName: "@acme/ext-pkg" };
+    expect(updateCoversPlugin("npm:@acme/ext-pkg", p)).toBe(true);
+    expect(updateCoversPlugin("npm:@acme/ext-pkg@1.2.3", p)).toBe(true);
+    expect(updateCoversPlugin("@acme/ext-pkg", p)).toBe(true);
+    expect(updateCoversPlugin("", p)).toBe(true);
+    expect(updateCoversPlugin("npm:@acme/other", p)).toBe(false);
+    expect(updateCoversPlugin("git:github.com/acme/ext-pkg", p)).toBe(false);
+    expect(updateCoversPlugin("/abs/path", p)).toBe(false);
+    expect(updateCoversPlugin("npm:@acme/ext-pkg", { ...p, source: "workspace" })).toBe(false);
   });
 });

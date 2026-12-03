@@ -41,7 +41,7 @@ describe("customEntryFallback override sweep (task 6.1)", () => {
     const override = readMeta("a").displayPrefsOverride;
     // the FULL gated population seeds hidden — not just the catch-all
     expect(override.customEventGroups.other).toBe(false);
-    for (const g of ["memory", "search", "subagents", "flows", "goals"]) {
+    for (const g of ["memory", "search", "goals"]) {
       expect(override.customEventGroups[g]).toBe(false);
     }
     expect(override.customEntryFallback).toBeUndefined();

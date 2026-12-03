@@ -9,6 +9,7 @@ Files in this directory. One row per file. Non-source area (migrated from `docs/
 | `assert-bundled-plugins-published.mjs` | Gate #X17. → see `assert-bundled-plugins-published.mjs.AGENTS.md` |
 | `assert-runtime-release.mjs` | Release shape check #X16. → see `assert-runtime-release.mjs.AGENTS.md` |
 | `blender-real-gate.mjs` | `ci.yml` `blender-real` gate step, node-native (bash+pwsh). `runGate({event,baseRef,outputFile,git,log})` appends `run=true|false` to `GITHUB_OUTPUT`; non-PR → true, no git. Exports `TOUCH_RE`, `SKIP_NOTICE`. See change: rehearse-runtime-asset-matrix. |
+| `build-plugin-client.mjs` | `build|prepack|postpack <pkgDir>`. Builds first-party plugin `dist/client/` with SDK preset (entry = manifest `client`, lazy chunk per claim `module`, utilities CSS). `prepack` rewrites packed claim `module` src→`./dist/client/<name>.js` (backup `package.json.prepack-backup`, `postpack` restores); workspace manifest unchanged. Exports `lazyModulesOf`, `rewriteManifest`. See change: externalize-flows-and-subagents (6.1). |
 | `build-runtime-canary.mjs` | Builds the runtime canary fixture + variants with the SDK preset. → see `build-runtime-canary.mjs.AGENTS.md` |
 | `build-claude-plugin-zip.mjs` | Zips `packages/claude-plugin/` (manifest at zip root) to… → see `build-claude-plugin-zip.mjs.AGENTS.md` |
 | `build.sh` | Type-check + build dashboard. Flags: --check-only (tsc --noEmit only), --client-only (Vite build only). Auto-runs npm install if node_modules absent. |
@@ -24,9 +25,11 @@ Files in this directory. One row per file. Non-source area (migrated from `docs/
 | `check-loader-neutral-source.mjs` | Loader-neutral source gate (AST; server scope). → see `check-loader-neutral-source.mjs.AGENTS.md` |
 | `check-mockups.mjs` | → `check-mockups.mjs.AGENTS.md` |
 | `check-pi-settings-paths.mjs` | Guard, run by ci.yml: no machine-specific path or empty resource filter in committed `.pi/settings.json`… → see `check-pi-settings-paths.mjs.AGENTS.md` |
+| `check-flows-boundary.mjs` | Tree-wide gate: flows/subagents plugin ids as quoted literals, `/api/plugins/flows|subagents`, `flows.run`, `architect-prompt`, `toolCalls.agent`/`toolAgent`/`agent` key in a `toolCalls` default, `flows_control` outside `packages/{flows,subagents}-plugin` `src`. Exempt: tests, generated, i18n. Allowlist rows need a reason; stale rows warn. Wired: `npm test`, `check:flows-boundary`, ship-it 4.4, removal-tree CI. See change: externalize-flows-and-subagents. |
 | `check-plugin-boundary.mjs` | Core/plugin import ratchet for `ship-it` step 4.4 + `npm run… → see `check-plugin-boundary.mjs.AGENTS.md` |
 | `check-subagent-boundary.mjs` | Tree-wide gate over `packages/{extension,server,shared,client,dashboard-plugin-runtime}/src`: D9… → see `check-subagent-boundary.mjs.AGENTS.md` |
 | `codeql-anchor/plugin-routes.mjs` | → `codeql-anchor/plugin-routes.mjs.AGENTS.md` |
+| `e2e-plugin-lane.sh` | Plugin E2E lanes: `runtime` (pack both plugins, removal-tree harness, `pi-package` install, trust+restart+pin, run specs) / `absent` (removal tree, neither plugin). Always tears down; `PI_LANE_PIN`, `PI_LANE_KEEP`, `PI_LANE_SKIP_BUILD`. See change: externalize-flows-and-subagents. |
 | `host-api-surface.mjs` | Host API surface snapshot + bump gate. `--write` regenerates… → see `host-api-surface.mjs.AGENTS.md` |
 | `check-skill-frontmatter.mjs` | Skill frontmatter guard, run by ci.yml. Exit non-zero iff >=1 error; warnings never fail. → see `check-skill-frontmatter.mjs.AGENTS.md` |
 | `check-vendor-specifiers.mjs` | Static specifier guard for the vendored relay: every import under `relay/vendor/` mus… → see `check-vendor-specifiers.mjs.AGENTS.md` |
@@ -58,6 +61,7 @@ Files in this directory. One row per file. Non-source area (migrated from `docs/
 | `windows-forbidden-subjects-smoke.ts` | Windows-only smoke (`_smoke.yml` Windows leg): `forbiddenG… → see `windows-forbidden-subjects-smoke.ts.AGENTS.md` |
 | `z-layer-lint.mjs` | Overlay z-index ratchet (spec overlay-layering). Freezes raw numeric `z-[NNNN]`/`z-<n>` in… → see `z-layer-lint.mjs.AGENTS.md` |
 | `z-layer-baseline.json` | Frozen baseline for `z-layer-lint.mjs` — the current raw-z occurrences (Tier-B inline popovers +… → see `z-layer-baseline.json.AGENTS.md` |
+| `make-removal-tree.mjs` | Builds the removal tree: temp copy (`git ls-files -co`) without `packages/{flows,subagents}-plugin`; drops their `client/package.json` deps + `server/package.json#piDashboard.bundledPlugins` entries; regenerates the plugin registry with this checkout's runtime; `pnpm install --lockfile-only`. CLI `--out <dir> --skip-lockfile --keep-registry`, prints the tree path. Exports `makeRemovalTree`, `dropClientDeps`, `dropBundledPlugins`. Used by the on-demand `absent`/`runtime` E2E lanes (`e2e-plugin-lane.sh`); no per-PR CI job. See change: externalize-flows-and-subagents (D9, task 5.7). |
 | `maybe-patch-package.cjs` | postinstall guard: runs patch-package only when module resolvable + patches/ dir exists. → see `maybe-patch-package.cjs.AGENTS.md` |
 | `merge-latest-mac.py` | Merges the arm64 + x64 `latest-mac.yml` update-metadata legs into one file… → see `merge-latest-mac.py.AGENTS.md` |
 | `measure-replay-compaction.mjs` | Measures the `compact-warm-replay-stream` (#399) win: events / bytes /… → see `measure-replay-compaction.mjs.AGENTS.md` |
@@ -85,6 +89,7 @@ Files in this directory. One row per file. Non-source area (migrated from `docs/
 | `spec-collateral.mjs` | Advisory OpenSpec post-archive contradiction scan; exit 0/2, never 1. → see `spec-collateral.mjs.AGENTS.md` |
 | `split-large-agents.mjs` | One-off Node script. Splits over-large directory `AGENTS.md` file-based. → see `split-large-agents.mjs.AGENTS.md` |
 | `stop-dashboard.sh` | Stops pi-dashboard server. Reads port from ~/.pi/dashboard/config.json (default 8000); lsof -ti :PORT; SIGTERM, SIGKILL fallback after 5s. |
+| `flows-boundary-allowlist.json` | `{file, pattern, reason}` rows for `check-flows-boundary.mjs`. One row: catalog data `recommended-extensions.ts` `dashboardPlugin: "subagents"`. See change: externalize-flows-and-subagents. |
 | `subagent-boundary-allowlist.json` | `{file, pattern, reason}` rows forgiving a hit line for `check-subagent-boundary.mjs`. → see `subagent-boundary-allowlist.json.AGENTS.md` |
 | `sync-versions-spec.js` | Pure helper extracted from sync-versions.js for unit tests. → see `sync-versions-spec.js.AGENTS.md` |
 | `sync-versions.js` | Post-bump release helper. Reads every workspace `package.json`, enforces lockstep versions, rewrites every… → see `sync-versions.js.AGENTS.md` |

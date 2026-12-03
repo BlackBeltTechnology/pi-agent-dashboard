@@ -55,6 +55,10 @@ export {
   createReturnTargetStore,
   /** @deprecated Import `createSlotRegistry` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   createSlotRegistry,
+  /** @deprecated Import `DeclaredCardSection` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  type DeclaredCardSection,
+  /** @deprecated Import `DeclaredToolCallCategory` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  type DeclaredToolCallCategory,
   /** @deprecated Import `detectCycles` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   detectCycles,
   /** @deprecated Import `EditorPaneTabLabelSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
@@ -79,6 +83,8 @@ export {
   type FolderMenuStore,
   /** @deprecated Import `findEditorPaneTabClaim` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   findEditorPaneTabClaim,
+  /** @deprecated Import `findCustomEntryProjector` from `@blackbelt-technology/dashboard-plugin-runtime/host`. Removed after one minor release. */
+  findCustomEntryProjector,
   /** @deprecated Import `findFinalizerForEventType` from `@blackbelt-technology/dashboard-plugin-runtime/host`. Removed after one minor release. */
   findFinalizerForEventType,
   /** @deprecated Import `findPluginSessionReducers` from `@blackbelt-technology/dashboard-plugin-runtime/host`. Removed after one minor release. */
@@ -87,8 +93,6 @@ export {
   findSessionEventReducer,
   /** @deprecated Import `findToolRowFinalizer` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   findToolRowFinalizer,
-  /** @deprecated Import `listToolRowFinalizers` from `@blackbelt-technology/dashboard-plugin-runtime/host`. Removed after one minor release. */
-  listToolRowFinalizers,
   /** @deprecated Import `forActionId` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   forActionId,
   /** @deprecated Import `forCommand` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
@@ -141,8 +145,12 @@ export {
   isWidgetBarPrompt,
   /** @deprecated Import `keyToString` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   keyToString,
+  /** @deprecated Import `listToolRowFinalizers` from `@blackbelt-technology/dashboard-plugin-runtime/host`. Removed after one minor release. */
+  listToolRowFinalizers,
   /** @deprecated Import `PluginActivationSummary` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   type PluginActivationSummary,
+  /** @deprecated Import `PluginCardSectionSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  PluginCardSectionSlot,
   /** @deprecated Import `PluginContextProvider` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   PluginContextProvider,
   /** @deprecated Import `PluginContextProviderProps` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
@@ -171,6 +179,8 @@ export {
   type ReturnTargetStore,
   /** @deprecated Import `randomUuid` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   randomUuid,
+  /** @deprecated Import `registerCustomEntryProjector` from `@blackbelt-technology/dashboard-plugin-runtime/host`. Removed after one minor release. */
+  registerCustomEntryProjector,
   /** @deprecated Import `registerSessionEventReducer` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   registerSessionEventReducer,
   /** @deprecated Import `registerToolRowFinalizer` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
@@ -237,6 +247,10 @@ export {
   UnknownPrimitive,
   /** @deprecated Import `unregisterSessionReducers` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   unregisterSessionReducers,
+  /** @deprecated Import `useDeclaredCardSections` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  useDeclaredCardSections,
+  /** @deprecated Import `useDeclaredToolCallCategories` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  useDeclaredToolCallCategories,
   /** @deprecated Import `useEditorPaneTabClaim` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   useEditorPaneTabClaim,
   /** @deprecated Import `useFolderMenuItems` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */

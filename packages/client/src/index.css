@@ -1,3 +1,6 @@
+/* Runtime plugin utilities (SDK preset, `layer(plugin-utilities)`) rank BELOW every host layer,
+   so a plugin stylesheet never overrides a host element. See change: externalize-flows-and-subagents (D12). */
+@layer plugin-utilities, theme, base, components, utilities;
 @import "tailwindcss";
 /* AsciiDoc / docx preview typography, scoped to `.asciidoc-body`.
    See change: asciidoc-support. */

@@ -114,6 +114,9 @@ export function frameClassOf(
     case "collapsed_folders_updated":
     case "group_by_prefs_updated":
     case "card_sections_updated":
+    // Latest handler-id report wins; the bus-client keeps no id list of its own.
+    // See change: externalize-flows-and-subagents (C4).
+    case "plugin_action_handlers":
     case "favorite_models_updated":
     case "display_prefs_updated":
     case "reachability_updated":
@@ -198,6 +201,24 @@ export function deferKeyOfEvent(
 }
 
 /**
+ * Plugin id that owns the defer decision for `msg` (the owner whose delivery
+ * policy produced the key), for the per-owner health counter. `undefined` when
+ * {@link deferKeyOfEvent} yields no key. See change: externalize-flows-and-subagents (D5).
+ */
+function deferOwnerOfEvent(
+  msg: ServerToBrowserMessage,
+  registry: PluginPolicyRegistry = getPluginPolicyRegistry(),
+): string | undefined {
+  if (msg.type !== "event") return undefined;
+  const { sessionId } = msg as { sessionId?: unknown };
+  const event = (msg as { event?: DashboardEvent }).event;
+  if (typeof sessionId !== "string" || !event || typeof event !== "object" || typeof event.eventType !== "string") {
+    return undefined;
+  }
+  return registry.deferOwnerOf(event, sessionId);
+}
+
+/**
  * Bounded copy of a deferred event frame for the pending map: the owner's
  * delivery policy `project`ion of the event (a throwing policy leaves the frame
  * unchanged). See change: move-subagents-to-plugin (D10).
@@ -225,8 +246,8 @@ import { handleAcceptReplaceProposal, handleArchiveSession, handleAttachProposal
 import { clearGapState, handleHistoryBackfill, handleSubscribe, sendEventBatches } from "../browser-handlers/subscription-handler.js";
 import { handleCloseInlineTerminal, handleCreateTerminal, handleKillTerminal, handleOpenInlineTerminal, handleRenameTerminal } from "../browser-handlers/terminal-handler.js";
 import { listKnownFolderCwds } from "../lib/route-admission.js";
-import { getPluginPolicyRegistry, type PluginPolicyRegistry } from "../plugin-policy-registry.js";
 import { createPendingResumeRegistry, type PendingResumeRegistry } from "../pending/pending-resume-registry.js";
+import { getPluginPolicyRegistry, type PluginPolicyRegistry } from "../plugin-policy-registry.js";
 import { relayBrowserPromptResponse } from "../questions/question-answer.js";
 import { createQuestionBroadcaster, createQuestionVisibility, type QuestionBroadcaster } from "../questions/question-broadcast.js";
 import type { QuestionStore } from "../questions/question-store.js";
@@ -234,8 +255,8 @@ import type { ReplayState } from "../session/hydration-state.js";
 import { createViewedSessionTracker, type ViewedSessionTracker } from "../session/viewed-session-tracker.js";
 import type { SudoBrowserSeam, SudoCredentialRelay } from "../sudo-credential/relay.js";
 import type { TerminalManager } from "../terminal/terminal-manager.js";
-import { isSocketLocallyTrusted } from "./socket-locality.js";
 import { ResyncRequesterRegistry, resyncRequestIdOf } from "./resync-requester-registry.js";
+import { isSocketLocallyTrusted } from "./socket-locality.js";
 import { decideWsTier, type TieredSocket, WS_CLOSE_SESSION_REVOKED } from "./ws-tier-gate.js";
 
 /** Per-socket set of message types already logged as tier-refused (bounded by the type count). */
@@ -275,11 +296,12 @@ export interface DroppedFrameStats {
   /** Reconcile registry frames actually PUT ON THE WIRE after drain (all kinds). */
   statusReconcileSent: number;
   /**
-   * Subagent end / liveness frames DEFERRED (bounded copy, pending map) where a
-   * transcript frame would be shed. Not a drop: `total` never moves for it.
-   * See change: fix-background-subagent-ghost-rows (D6).
+   * Plugin-owned frames DEFERRED (bounded copy, pending map) where a transcript
+   * frame would be shed, keyed by owning plugin id. Not a drop: `total` never
+   * moves for it. See changes: fix-background-subagent-ghost-rows (D6),
+   * externalize-flows-and-subagents (D5).
    */
-  deferredSubagentFrames: number;
+  deferredFramesByOwner: Record<string, number>;
 }
 
 /** Owed registry kind — the frame shape the reconcile must rebuild (D2). */
@@ -335,7 +357,7 @@ export const EMPTY_DROPPED_FRAME_STATS: DroppedFrameStats = {
   stalledSocketsTerminated: 0,
   statusReconcileQueued: 0,
   statusReconcileSent: 0,
-  deferredSubagentFrames: 0,
+  deferredFramesByOwner: {},
 };
 
 export interface BrowserGateway {
@@ -1127,7 +1149,7 @@ export function createBrowserGateway(
   let coalescedState = 0;
   let stalledSocketsTerminated = 0;
   /** Subagent end / liveness frames deferred instead of shed (D6). */
-  let deferredSubagentFrames = 0;
+  const deferredFramesByOwner = new Map<string, number>();
   const STATE_FLUSH_INTERVAL_MS = 250;
   let lastStateFlushWarnAt = 0;
 
@@ -1516,11 +1538,13 @@ export function createBrowserGateway(
           ws.bufferedAmount <= CRITICAL_FRAME_CEILING &&
           (ctx.criticalBudget === undefined || ctx.criticalBudget.remaining > 0);
         if (!exempt) {
-          // A subagent end / liveness frame is never shed: defer a bounded
-          // copy as state instead (D6). See change: fix-background-subagent-ghost-rows.
+          // A plugin-owned end / liveness frame (per its delivery policy) is
+          // never shed: defer a bounded copy as state instead (D6).
+          // See changes: fix-background-subagent-ghost-rows, externalize-flows-and-subagents (D5).
           const deferKey = ctx?.critical === true ? undefined : deferKeyOfEvent(msg);
           if (deferKey !== undefined) {
-            deferredSubagentFrames++;
+            const deferOwner = deferOwnerOfEvent(msg);
+            if (deferOwner !== undefined) deferredFramesByOwner.set(deferOwner, (deferredFramesByOwner.get(deferOwner) ?? 0) + 1);
             sendState(ws, deferKey, JSON.stringify(projectDeferredEventFrame(msg)));
             return false;
           }
@@ -2098,6 +2122,10 @@ export function createBrowserGateway(
         // Archived counts come from the index, not the (non-resident) sessions.
         // See change: archive-sessions-lazy-load.
         archivedCountByCwd: sessionArchive?.countsByKey() ?? {},
+        // The pluginIds with a registered `plugin_action` handler ride the snapshot (no extra
+        // connect frame); a later registration is broadcast as `plugin_action_handlers`.
+        // See change: externalize-flows-and-subagents (C4).
+        pluginActionHandlers: [...pluginActionHandlers.keys()].sort(),
         // The client keys archive state with the server's own path-key
         // platform. See change: fix-archive-fold-key-and-filter-chips.
         ...(sessionArchive ? { pathKeyPlatform: sessionArchive.pathKeyPlatform } : {}),
@@ -2534,11 +2562,6 @@ export function createBrowserGateway(
             markPreviewAccept(ws, (msg as { accept?: unknown }).accept);
             break;
           }
-          case "architect_prompt_response": {
-            // Legacy: now handled by prompt_response via PromptBus.
-            // Keep case to avoid "unhandled message" warnings from old clients.
-            break;
-          }
           case "role_set": {
             ctx.piGateway.sendToSession(msg.sessionId, {
               type: "role_set",
@@ -2786,6 +2809,8 @@ export function createBrowserGateway(
         );
       }
       pluginActionHandlers.set(pluginId, handler);
+      // A handler registered after browsers connected: tell them the set changed.
+      if (wss.clients.size > 0) broadcast({ type: "plugin_action_handlers", pluginIds: [...pluginActionHandlers.keys()].sort() });
     },
 
     registerDisconnectHandler(handler) {
@@ -3007,7 +3032,7 @@ export function createBrowserGateway(
         stalledSocketsTerminated,
         statusReconcileQueued,
         statusReconcileSent,
-        deferredSubagentFrames,
+        deferredFramesByOwner: Object.fromEntries(deferredFramesByOwner),
       };
     },
 

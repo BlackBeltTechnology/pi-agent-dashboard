@@ -15,9 +15,9 @@
  * See change: attach-flow-before-run (D1, D3, D4), unify-flow-rendering (D4, D5).
  */
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import type { FlowState } from "../types.js";
 import { parse as parseYaml } from "yaml";
 import { reduceFlowEvent } from "../reducer.js";
+import type { FlowState } from "../types.js";
 
 /** One step of the pi-flows 0.5.0 `flow:flow-started` payload. */
 interface StartedStep {

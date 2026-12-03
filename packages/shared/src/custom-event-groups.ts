@@ -43,10 +43,12 @@ export interface ClientCustomEventGroup {
 export const RESERVED_OTHER_GROUP_ID = "other";
 
 /**
- * Shipped default groups, covering the emitters inventoried in the proposal
- * (12 distinct `customType` values across 3901 gated rows; `om.*` alone is
- * 74%, plus `subagent-admission-refused`). `memory` and `diagnostics` default
- * to HIDDEN — the observable behavior change called out in the CHANGELOG.
+ * Core's own shipped default groups. `memory` defaults to HIDDEN — the
+ * observable behavior change called out in the CHANGELOG. Groups for the
+ * subagents and flows plugins (`subagents`, `diagnostics`, `flows`) are NOT
+ * here: each plugin declares them in its manifest `eventGroups` and the server
+ * merges them through `CustomEventGroupsStore.mergePluginGroups`.
+ * See change: externalize-flows-and-subagents (D4).
  *
  * Order matters: resolution is first-match-wins, and upgrade-merge appends
  * newly shipped groups AFTER user-authored entries, so a later-shipped group
@@ -55,15 +57,11 @@ export const RESERVED_OTHER_GROUP_ID = "other";
 export const SHIPPED_CUSTOM_EVENT_GROUPS: readonly CustomEventGroup[] = [
   { id: "memory", label: "Memory telemetry", pattern: "^om\\.", default: false },
   { id: "search", label: "Web search results", pattern: "^web-search-results$", default: true },
-  { id: "subagents", label: "Subagents", pattern: "^subagents:|^subagent-notification$", default: true },
-  { id: "flows", label: "Flows help", pattern: "^pi-flows-help$", default: true },
   { id: "goals", label: "Goals", pattern: "^pi-goal-hermes:", default: true },
-  // Forensic records (subagent fan-out admission refusals). Hidden by default:
-  // the refused tool call already shows its reason. See change: render-unclaimed-custom-entries.
-  // No longer written (the admission gate was removed, change: subagent-queue-visibility);
-  // kept so OLD transcripts still carrying these entries stay hidden by default.
-  { id: "diagnostics", label: "Diagnostics", pattern: "^subagent-admission-refused$", default: false },
 ];
+
+/** Max length of a plugin-declared group `pattern`. See change: externalize-flows-and-subagents (D4). */
+export const MAX_PLUGIN_EVENT_GROUP_PATTERN_LENGTH = 256;
 
 /** The reserved catch-all as a group (synthesized, never shipped). */
 export const RESERVED_OTHER_GROUP: CustomEventGroup = {

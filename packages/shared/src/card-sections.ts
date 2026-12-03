@@ -19,7 +19,6 @@ export const CARD_SECTION_IDS = [
   "process",
   "kb",
   "status",
-  "flows",
   "memory",
   "tags",
   "spawn",
@@ -64,7 +63,7 @@ export const FOCUS_PROFILE_MAX_KEYS = 256;
 export const DEFAULT_FOCUS_PROFILE: Required<Pick<FocusProfile, "folderListMode">> & { sections: Record<string, boolean> } = {
   sections: Object.fromEntries(
     [
-      "openspec", "openspec-badge", "git", "tags", "spawn", "kb", "status", "flows", "memory",
+      "openspec", "openspec-badge", "git", "tags", "spawn", "kb", "status", "memory",
       "folder-git", "folder-banner", "folder-openspec", "folder-create", "folder-ended",
       "fx-status-animation", "fx-selected-glow",
     ].map((id) => [id, false]),
@@ -208,10 +207,24 @@ export function parentOf(id: string): string | null {
 
 const isFxId = (id: string) => id.startsWith("fx-");
 
-/** The built-in profile's value for `id` (explicit list, else the per-plugin prefix rule). */
+/**
+ * Section ids loaded plugins declare in their manifest `cardSections`. The
+ * shell replaces this set whenever the plugin registry changes; the built-in
+ * focus profile hides every member (no id is named in core).
+ * See change: externalize-flows-and-subagents (C2).
+ */
+let declaredSectionIds: ReadonlySet<string> = new Set();
+
+/** Replace the set of plugin-declared card-section ids (shell wiring). */
+export function setDeclaredCardSectionIds(ids: Iterable<string>): void {
+  declaredSectionIds = new Set(ids);
+}
+
+/** The built-in profile's value for `id` (explicit list, a plugin-declared section, else the per-plugin prefix rule). */
 export function defaultFocusValue(id: string): boolean | undefined {
   const v = own(DEFAULT_FOCUS_PROFILE.sections, id);
   if (v !== undefined) return v;
+  if (declaredSectionIds.has(id)) return false;
   return PLUGIN_PREFIX_RE.test(id) ? false : undefined;
 }
 

@@ -27,11 +27,11 @@
 
 import { useSessionEvents } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import type { FlowState } from "../types.js";
 import { useMemo } from "react";
 import { FLOW_CATALOG_EVENT, type FlowCatalogEntry, parseCatalogPayload } from "../flow-catalog-contract.js";
 import { deserializeFlowState, FLOW_RUN_SNAPSHOT_EVENT } from "../flow-state-serialize.js";
 import { isFlowEvent, reduceFlowEvent } from "../reducer.js";
+import type { FlowState } from "../types.js";
 import { toEventTime } from "./flow-idle-state.js";
 
 /** Shape exposed to flows-plugin components for a single session. */

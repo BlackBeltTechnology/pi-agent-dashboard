@@ -39,24 +39,6 @@ function thinUpdate(toolCallId: string, activity: string): DashboardEvent {
 }
 
 describe("thin subagent ticks downstream", () => {
-  // 6.1 — collapse: `entriesSurvive` is vacuously true when `entries` is
-  // absent, so a thin predecessor is cleanly subsumed and the counter moves.
-  it("6.1: thin ticks subsume under the collapse predicate and count as collapsed", () => {
-    const store = createMemoryEventStore(neverPinned);
-    store.insertEvent("s1", thinUpdate("tc1", "step 1")); // creating tick (pinned)
-    store.insertEvent("s1", thinUpdate("tc1", "step 2"));
-    store.insertEvent("s1", thinUpdate("tc1", "step 3"));
-    store.insertEvent("s1", thinUpdate("tc1", "step 4"));
-
-    // Unchanged policy: the creating tick stays pinned, every other superseded
-    // update collapses — thin ticks are not a special case.
-    expect(store.getTrimStats().collapsedUpdates).toBe(2);
-    const events = store.getEvents("s1", 1);
-    expect(events).toHaveLength(2);
-    const details = (events[1].event.data as any).partialResult.details;
-    expect(details.activity).toBe("step 4");
-    expect(details.entries).toBeUndefined();
-  });
 
   it("6.1: a FAT tick is never subsumed by a thin successor", () => {
     const store = createMemoryEventStore(neverPinned);

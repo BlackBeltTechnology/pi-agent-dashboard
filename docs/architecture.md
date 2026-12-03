@@ -614,7 +614,7 @@ Pi owns the retry loop. Dashboard configures + observes + renders it. Attempts f
 
 **Custom UI components:**
 - Extensions register adapters via `pi.events.emit("prompt:register-adapter", adapter)`
-- Adapters return custom `PromptClaim` with arbitrary component types (e.g. `"architect-prompt"`)
+- Adapters return custom `PromptClaim` with plugin-defined component types (core names none; unregistered type → inline dialog)
 - Client-side registry maps type strings to render placement; unknown types fall back to `"generic-dialog"`
 
 **Message passthrough:**
@@ -710,7 +710,7 @@ Status-based dispatch rests on invariant: `register()` is only path to non-ended
 
 **Health.** `/api/health#droppedFrames` counters `statusReconcileQueued` (entries recorded owed) + `statusReconcileSent` (reconcile frames re-sent) count every registry kind. No new `/api/health` field. Accepted health-counter shift: shed reorders move from `droppedFrames.total` to `coalescedState`. `/api/health#socketBufferOccupancy` = `{ max, p95, msAboveThreshold }` over browser-socket `bufferedAmount`; typed-zero fallback `EMPTY_SOCKET_BUFFER_OCCUPANCY`. Sampled at the send-decision sites, which already read `bufferedAmount` for the shed predicate — **not** on a timer. A periodic sampler was implemented first and rejected: it breaks the "zero timers on an unsaturated socket" invariant (`browser-gateway-critical-frames` P3/E9). Time-above-threshold uses a per-socket entry/exit span (`occupancyAboveSince`); the hot exit branch is gated on `size > 0`.
 
-**Subagent end / liveness frames are deferred, not shed** (change: fix-background-subagent-ghost-rows). `deferKeyOfEvent(msg)` keys `subagent_completed` / `subagent_failed` (real end `subagent_end:<sid>:<id>`, heal `subagent_heal:<sid>:<id>`), `subagent_stop_result` (`subagent_stop_result:<sid>:<agentId>`) and `subagent_registry_snapshot` (`subagent_registry_snapshot:<sid>`); no string id → no key → shed. `frameClassOf` is unchanged (still `transcript`). Healthy socket → full frame. Where `sendTo` would shed, a bounded projection (`projectDeferredSubagentFrame`: no timeline, `result`/`error` ≤ 8 KB, `deferredProjection:true`) goes to `sendState` under its key. Counted `/api/health#droppedFrames.deferredSubagentFrames` (also under `serverToBrowser`) — not a drop. The client replay persister never caches a `deferredProjection` event.
+**Plugin-owned end / liveness frames are deferred, not shed** (changes: fix-background-subagent-ghost-rows, externalize-flows-and-subagents). Where `sendTo` would shed a transcript frame, `deferKeyOfEvent(msg)` asks the plugin that owns the event type. Its delivery policy (`deferKey`) supplies a key; no owner, no policy, no key, or a throw means the frame is shed. `frameClassOf` is unchanged (still `transcript`). A healthy socket gets the full frame. Otherwise the owner's `project` makes a bounded copy that goes to `sendState` under the key. `PluginPolicyRegistry.deferOwnerOf` names the owner, and `/api/health#droppedFrames.deferredFramesByOwner` (also under `serverToBrowser`) counts deferrals per plugin id (`{}` until the first deferral, process lifetime). A deferral is not a drop: `serverToBrowser.total` is unchanged. The client replay persister never caches a `deferredProjection` event.
 
 **`msAboveThreshold` is OBSERVATION-based, not continuous wall-clock.** Sampling happens at send decisions, so a crossing that starts and ends between two decisions is never observed, and a reported duration is bounded by the samples that delimit it. `getSocketBufferOccupancy()` adds spans still open at read time (else an in-progress stall reports 0), and SETTLES a span whose socket has since drained or closed — without that, an event-driven sampler leaves such a span open forever and it grows on every health read (unbounded over-report). Settling deletes the entry, so a later exit cannot accrue it twice.
 
@@ -1495,6 +1495,8 @@ flowchart LR
 - Remote-server mode (`getApiBase()` non-empty) + Vite `--dev` page: loader does nothing.
 
 **Core/plugin boundary.** `npm run check:plugin-boundary` (`scripts/check-plugin-boundary.mjs`, ratcheting `scripts/plugin-boundary-allowlist.json`, vitest wrapper). Plugin set from manifests. Flow-literal check: string literals starting `flow:` / `flow_` / `flow-` or containing `pi-flows` in non-test `packages/{extension,server,shared,client}/src` fail unless in allowlist `literalRows`. Shared contracts + `packages/mcp-core` in `docs/plugin-seams.md`.
+
+**Flows/subagents boundary.** `npm run check:flows-boundary` (`scripts/check-flows-boundary.mjs`, allowlist `scripts/flows-boundary-allowlist.json`). Scans `packages/*/src` except `flows-plugin` + `subagents-plugin`. Fails on: quoted `"flows"` / `"subagents"` literals in code, `/api/plugins/flows|subagents` paths, `"flows.run"`, `"architect-prompt"`, `toolCalls.agent` / `toolAgent` / `agent` key in `toolCalls` default, `flows_control`. Allowlist rows need `reason`; default-allowed class = catalog data (`recommended-extensions.ts`). Wired into `npm test`, ship-it 4.4.
 
 **Absent-owner UX.** Manifest `eventTypes` → one group row per owned event type; availability decided at render time by `pluginAvailability`. Subagent state written by subagents-plugin slice + finalizers; generic heals in core. See `docs/plugin-seams.md`.
 
@@ -8735,7 +8737,7 @@ flowchart LR
 - Taken once, at first observation. Best-effort. Never completed retroactively.
 - Last assistant text: ≤ 8192 chars (read window 32 KB).
 - Tool calls: ≤ 5 newest, one-line summary ≤ 120 chars, `ask_user` skipped.
-- `metadata.workflowRun` copied when present.
+- Generic `metadata` copied when present. `metadata.workflowRun` = optional producer-agnostic key; no in-repo emitter (change `externalize-flows-and-subagents` D10 / C10).
 - Absent part → `reason`: `none` (never produced) or `evicted` (event seq gap).
 - Redact before persist and before generation. Stored with `redactionVersion`.
 

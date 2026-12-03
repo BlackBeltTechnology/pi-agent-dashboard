@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { monitorEventLoopDelay } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
-import { createGatedProviderAuth, createIsPiExtensionInstalled, createPluginServiceRegistry, createPluginSessionManager, createServerPluginContext, discoverPlugins, fixtureEntryAllowed, getFileValidatorPool, getFileValidatorRegistry, getPluginStatusStore, getWsRouteRegistry, loadServerEntries, pluginServerAllowed, redactPluginConfigForClient, refreshRequirementProbesFor, registerPluginAssetsRoute, resolvePluginEnabled, type ServerLoadDeps, setDeclaredBundledPluginIds } from "@blackbelt-technology/dashboard-plugin-runtime/server";
+import { createGatedProviderAuth, createIsPiExtensionInstalled, createPluginServiceRegistry, createPluginSessionManager, createServerPluginContext, discoverPlugins, fixtureEntryAllowed, getFileValidatorPool, getFileValidatorRegistry, getLoadedPluginEventGroups, getPluginStatusStore, getWsRouteRegistry, loadServerEntries, pluginServerAllowed, redactPluginConfigForClient, refreshRequirementProbesFor, registerPluginAssetsRoute, resolvePluginEnabled, type ServerLoadDeps, setDeclaredBundledPluginIds } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import {
   createMcpClientConfigService,
   createRealConfigIO,
@@ -139,6 +139,7 @@ import { resolveRpContext } from "./auth/passkey/rp-context.js";
 import { UserDirectory } from "./auth/passkey/user-directory.js";
 import type { OAuthLoginFlow } from "./auth/pi-oauth-types.js";
 import { createPluginCredentialStore } from "./auth/plugin-credential-store.js";
+import { createRepinEligibility, createRepinHook } from "./auth/plugin-repin.js";
 import { isServerTrusted } from "./auth/plugin-server-trust.js";
 import { bearerChannelOf, isProvenTls } from "./auth/proven-tls.js";
 import { setOAuthRegistryRuntimeSource } from "./auth/provider-auth-registry.js";
@@ -293,9 +294,6 @@ import { createPendingPromptAcks } from "./pending/pending-prompt-acks.js";
 import { createPendingResumeIntentRegistry } from "./pending/pending-resume-intent-registry.js";
 import { createPendingWorktreeBaseRegistry } from "./pending/pending-worktree-base-registry.js";
 import { recordExitIntent, resolveExitIntent, resolveExitRecord, stampBootStart } from "./persistence/boot-state.js";
-import { createPluginEventAppender } from "./plugin-append-event.js";
-import { buildPluginOwnership, createPluginOwnership } from "./plugin-ownership.js";
-import { getPluginPolicyRegistry } from "./plugin-policy-registry.js";
 import { createMemoryEventStore, DEFAULT_MAX_EVENT_DATA_SIZE, DEFAULT_MAX_STRING_SIZE, type EventStore } from "./persistence/memory-event-store.js";
 import { createMetaPersistence } from "./persistence/meta-persistence.js";
 import { migrateCustomEntryFallbackOverrides } from "./persistence/migrate-custom-entry-fallback.js";
@@ -308,11 +306,14 @@ import { PiCoreUpdater } from "./pi/pi-core-updater.js";
 import { createPiGateway, type GatewayConn } from "./pi/pi-gateway.js";
 import { listGlobalSkills } from "./pi/pi-resource-scanner.js";
 import { createPiDefaultRemirror, setActivePiDefaultRemirror } from "./pi-default-remirror.js";
+import { createPluginEventAppender } from "./plugin-append-event.js";
 import { createPackageCompletionHandler, createPluginDiscoveryWiring, type PluginDiscoveryWiring } from "./plugin-discovery-wiring.js";
 import { getReplayEntryTypes, recordRejectedPluginAction, setReplayEntryTypesProvider } from "./plugin-entry-stats.js";
 import * as pluginEventSeam from "./plugin-event-seam.js";
 import { pluginIntentCache } from "./plugin-intent-cache.js";
 import { createHostLocalRequest, HOST_LOCAL_REQUEST_KEY } from "./plugin-local-request.js";
+import { buildPluginOwnership, createPluginOwnership } from "./plugin-ownership.js";
+import { getPluginPolicyRegistry } from "./plugin-policy-registry.js";
 import { createPluginRequestLane } from "./plugin-request-lane.js";
 import { getRuntimeClientRegistry, installRuntimeClientRegistry, logRuntimeAdmissions } from "./plugin-runtime-clients.js";
 import { configureProjectSeed, resolveAutoSeedEnabled, sweepKnownProjects } from "./project-seed.js";
@@ -770,9 +771,10 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   // quarantine over the matcher's worker thread (design D3).
 
   const preferencesStore = createPreferencesStore(undefined, {
-    customEventGroupDefaults: Object.fromEntries(
-      customEventGroupsStore.definitions().map((g) => [g.id, g.default]),
-    ),
+    // A getter: plugin groups merge after this store exists (before `listen`).
+    // See change: externalize-flows-and-subagents (D4).
+    customEventGroupDefaults: () =>
+      Object.fromEntries(customEventGroupsStore.definitions().map((g) => [g.id, g.default])),
     // One-time compat-switch seed for upgraders with an anthropic sign-in.
     // See change: seed-claude-compat-on-upgrade (design D2).
     hasAnthropicCredential,
@@ -3496,8 +3498,25 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   // See change: remove-pi-model-proxy-upstream-references (D1).
   let modelProxyMounted = false;
 
+  // Dashboard-initiated re-pin (design D11): the update route marks local-caller operations; the completion
+  // handler re-pins before the discovery refresh. See change: externalize-flows-and-subagents (task 6.5).
+  const repinEligibility = createRepinEligibility();
+  const repinHook = createRepinHook(repinEligibility, {
+    listPlugins: () =>
+      discoverPlugins().map((p) => ({
+        id: p.manifest.id,
+        source: p.source,
+        packageName: p.packageName,
+        hostApiRefused: Boolean(p.hostApiRefusal),
+      })),
+    currentHash: (id) => getRuntimeClientRegistry()?.currentContentHash(id),
+    clearHashCache: () => getRuntimeClientRegistry()?.clearContentHashCache(),
+    log: { info: (m) => console.log(m) },
+  });
+
   // On completion: broadcast to browsers + invalidate the recommended cache
   packageManagerWrapper.setCompleteListener(createPackageCompletionHandler<OperationResult>({
+    repin: repinHook,
     broadcastComplete: (result) => {
       browserGateway.broadcastToAll({
         type: "package_operation_complete",
@@ -3555,7 +3574,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     return count;
   });
 
-  registerPackageRoutes(fastify, { packageManagerWrapper, routeAdmission: fileRouteAdmission });
+  registerPackageRoutes(fastify, { packageManagerWrapper, routeAdmission: fileRouteAdmission, repinEligibility, localTrust });
   registerPackageHealthRoutes(fastify, { packageManagerWrapper });
   registerResourceActivationRoutes(fastify, {
     networkGuard,
@@ -4987,6 +5006,17 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
           broadcastPluginsChanged: (plugins) => browserGateway.broadcast({ type: "plugins_changed", plugins }),
         });
         await loadServerEntries(pluginLoadDeps);
+        // Offer the manifest `eventGroups` of every plugin whose server entry
+        // loaded as shipped groups, then re-read the list for the resolver. Must
+        // run before `listen`: bridges connect (and events are stamped) only after
+        // it. A failure here leaves core's groups in force.
+        // See change: externalize-flows-and-subagents (D4).
+        try {
+          customEventGroupsStore.mergePluginGroups(getLoadedPluginEventGroups());
+          customEventGroupResolver.reload(customEventGroupsStore.list());
+        } catch (err) {
+          console.error('[custom-event-groups] plugin group merge failed; using core groups:', err);
+        }
       } catch (err) {
         console.error('[plugin-loader] Unexpected error during pre-listen load:', err);
       } finally {

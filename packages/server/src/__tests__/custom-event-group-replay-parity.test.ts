@@ -44,7 +44,11 @@ describe("replay groupId parity (task 4.3)", () => {
   it("replayed custom rows tag identically to the live path", async () => {
     const matcher = new CustomEventGroupMatcher();
     try {
-      const groups: CustomEventGroup[] = [...SHIPPED_CUSTOM_EVENT_GROUPS];
+      // Core groups plus the subagents plugin's manifest group (merged at boot).
+      const groups: CustomEventGroup[] = [
+        ...SHIPPED_CUSTOM_EVENT_GROUPS,
+        { id: "subagents", label: "Subagents", pattern: "^subagents:|^subagent-notification$", default: true },
+      ];
       const resolver = new CustomEventGroupResolver(groups, matcher);
       const entries = [
         entry("om.observations.recorded"),

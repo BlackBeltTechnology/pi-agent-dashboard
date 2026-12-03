@@ -42,6 +42,7 @@ import { type ArrivalInput, type ArrivalToolRow, ArrivalTracker, BULK_ARRIVAL_LI
 import { derivePendingFreeFloating } from "../../lib/chat/pending-free-floating.js";
 import { computeAnchorCorrection } from "../../lib/chat/selection-anchor.js";
 import { splitTopLevelBlocks } from "../../lib/chat/split-markdown-blocks.js";
+import { getClaimDisplayCategory, isToolCallKindVisible } from "../../lib/chat/tool-summary.js";
 import { usePacedText } from "../../lib/chat/use-paced-text.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import {
@@ -1135,8 +1136,8 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
           return prefs.reasoning;
         case "toolResult": {
           if (!showDebugTools && isDebugTool(msg.toolName ?? "")) return false;
-          const kindKey = toolCallPrefKey(msg.toolName ?? "");
-          if (kindKey !== null && !prefs.toolCalls[kindKey]) return false;
+          const kindKey = toolCallPrefKey(msg.toolName ?? "", getClaimDisplayCategory(msg.toolName ?? "", slotRegistry));
+          if (kindKey !== null && !isToolCallKindVisible(prefs.toolCalls, kindKey, slotRegistry)) return false;
           if (hiddenToolResultIds.has(msg.id)) return false;
           return true;
         }
@@ -1181,7 +1182,8 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
           return true;
       }
     },
-    [prefs, showDebugTools, hiddenToolResultIds, panelRequestIds, availability],
+    // biome-ignore lint/correctness/useExhaustiveDependencies: `claimsVersion` is the invalidation key for the claim category lookup
+    [prefs, showDebugTools, hiddenToolResultIds, panelRequestIds, availability, slotRegistry, claimsVersion],
   );
   const displayRows = useMemo(() => {
     const rows = groupedMessages.filter(isRowVisible);
@@ -2402,8 +2404,8 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
           if (!showDebugTools && isDebugTool(msg.toolName ?? "")) return null;
           // Gate by tool-kind preference. `ask_user` is non-hidable
           // (toolCallPrefKey returns null → always render).
-          const kindKey = toolCallPrefKey(msg.toolName ?? "");
-          if (kindKey !== null && !prefs.toolCalls[kindKey]) return null;
+          const kindKey = toolCallPrefKey(msg.toolName ?? "", getClaimDisplayCategory(msg.toolName ?? "", slotRegistry));
+          if (kindKey !== null && !isToolCallKindVisible(prefs.toolCalls, kindKey, slotRegistry)) return null;
           if (hiddenToolResultIds.has(msg.id)) return null;
           if (retriedErrorIds.has(msg.id) || surfaceSuppressedIds.has(msg.id)) {
             return (

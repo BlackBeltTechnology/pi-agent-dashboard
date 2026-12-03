@@ -13,11 +13,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
+  type ClientCustomEventGroup,
+  type CustomEventGroup,
+  MAX_PLUGIN_EVENT_GROUP_PATTERN_LENGTH,
   RESERVED_OTHER_GROUP,
   RESERVED_OTHER_GROUP_ID,
   SHIPPED_CUSTOM_EVENT_GROUPS,
-  type ClientCustomEventGroup,
-  type CustomEventGroup,
 } from "./custom-event-groups.js";
 
 /** Path to the groups file. Exposed for tests and logging. */
@@ -36,6 +37,94 @@ export interface CustomEventGroupsStoreDeps {
   filePath?: string;
   /** Logger hook (defaults to console.warn). Tests inject a sink. */
   warn?(message: string): void;
+}
+
+/**
+ * One loaded plugin's manifest `eventGroups`, as handed to
+ * {@link CustomEventGroupsStore.mergePluginGroups}. `groups` is untyped on
+ * purpose: manifest data is untrusted and re-validated here.
+ */
+export interface PluginEventGroupContribution {
+  pluginId: string;
+  /** Manifest `priority` (default 1000); lower loads first. */
+  priority?: number;
+  groups: readonly unknown[];
+}
+
+/** Plugin group id: kebab-case, bounded. */
+const PLUGIN_GROUP_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+/** Max groups taken from one plugin and max label length (bounds untrusted manifest data). */
+const MAX_PLUGIN_GROUPS = 16;
+const MAX_PLUGIN_GROUP_LABEL = 80;
+
+/**
+ * Validate and order the groups of every loaded plugin: plugins in `priority`
+ * ascending then id ascending order; a group is skipped (with a warning naming
+ * the plugin and group) when its id is malformed, reserved, a core shipped id or
+ * already offered by an earlier plugin, or when its pattern is missing, over
+ * {@link MAX_PLUGIN_EVENT_GROUP_PATTERN_LENGTH} characters or does not compile.
+ * A bad group never prevents its siblings or the plugin from loading.
+ */
+function resolvePluginGroups(
+  contribs: readonly PluginEventGroupContribution[],
+  warn: (message: string) => void,
+): CustomEventGroup[] {
+  const ordered = [...contribs].sort(
+    (a, b) => (a.priority ?? 1000) - (b.priority ?? 1000) || (a.pluginId < b.pluginId ? -1 : a.pluginId > b.pluginId ? 1 : 0),
+  );
+  const coreIds = new Set(SHIPPED_CUSTOM_EVENT_GROUPS.map((g) => g.id));
+  const owners = new Map<string, string>();
+  const out: CustomEventGroup[] = [];
+  for (const { pluginId, groups } of ordered) {
+    if (!Array.isArray(groups)) continue;
+    let taken = 0;
+    for (const raw of groups) {
+      const g = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : undefined;
+      const id = typeof g?.id === "string" ? g.id : undefined;
+      const tag = `plugin "${pluginId}" group "${typeof id === "string" ? id : "?"}"`;
+      if (!g || id === undefined || !PLUGIN_GROUP_ID.test(id) || id === RESERVED_OTHER_GROUP_ID) {
+        warn(`${tag}: invalid or reserved id; skipping it`);
+        continue;
+      }
+      if (typeof g.pattern !== "string") {
+        warn(`${tag}: missing \`pattern\`; skipping it`);
+        continue;
+      }
+      if (g.pattern.length > MAX_PLUGIN_EVENT_GROUP_PATTERN_LENGTH) {
+        warn(`${tag}: pattern longer than ${MAX_PLUGIN_EVENT_GROUP_PATTERN_LENGTH} characters; skipping it`);
+        continue;
+      }
+      try {
+        // eslint-disable-next-line no-new
+        new RegExp(g.pattern);
+      } catch {
+        warn(`${tag}: uncompilable pattern; skipping it`);
+        continue;
+      }
+      if (coreIds.has(id)) {
+        warn(`${tag}: id belongs to a core group; skipping it`);
+        continue;
+      }
+      const owner = owners.get(id);
+      if (owner !== undefined) {
+        warn(`group id "${id}" declared by plugins "${owner}" and "${pluginId}"; keeping "${owner}"'s, ignoring "${pluginId}"'s`);
+        continue;
+      }
+      if (taken >= MAX_PLUGIN_GROUPS) {
+        warn(`${tag}: more than ${MAX_PLUGIN_GROUPS} groups declared; skipping it`);
+        continue;
+      }
+      taken++;
+      owners.set(id, pluginId);
+      out.push({
+        id,
+        label: typeof g.label === "string" && g.label !== "" ? g.label.slice(0, MAX_PLUGIN_GROUP_LABEL) : id,
+        pattern: g.pattern,
+        default: g.default !== false,
+      });
+    }
+  }
+  return out;
 }
 
 /**
@@ -91,6 +180,8 @@ export class CustomEventGroupsStore {
   private readonly warn: (message: string) => void;
   private cache: CustomEventGroup[] | null = null;
   private seenShippedIds: string[] = [];
+  /** Validated groups of every loaded plugin, in load order. Empty until merged. */
+  private pluginGroups: CustomEventGroup[] = [];
 
   constructor(deps: CustomEventGroupsStoreDeps = {}) {
     this.filePath = deps.filePath ?? defaultCustomEventGroupsPath();
@@ -101,6 +192,22 @@ export class CustomEventGroupsStore {
   list(): CustomEventGroup[] {
     if (this.cache === null) this.cache = this.load();
     return this.cache;
+  }
+
+  /**
+   * Offer the `eventGroups` of every plugin whose server entry loaded as
+   * shipped groups, next to core's {@link SHIPPED_CUSTOM_EVENT_GROUPS}, under
+   * the same upgrade-merge rules (appended after user groups, recorded in
+   * `seenShippedIds`, never re-added after deletion). Pass ONLY loaded
+   * plugins: an untrusted / disabled / failed plugin must contribute nothing and
+   * nothing is written on its behalf. Replaces any earlier merge and invalidates
+   * the cache, so the next `list()` reloads; the caller re-reads it
+   * (restart-to-apply: group ids stamped before the merge are not revisited).
+   * See change: externalize-flows-and-subagents (D4).
+   */
+  mergePluginGroups(contribs: readonly PluginEventGroupContribution[]): void {
+    this.pluginGroups = resolvePluginGroups(contribs, this.warn);
+    this.cache = null;
   }
 
   /** Client-facing definitions (id/label/default, resolution order — no pattern). */
@@ -174,7 +281,7 @@ export class CustomEventGroupsStore {
     let changed = false;
     const userGroupIds = new Set(groups.map((g) => g.id));
     const appended: CustomEventGroup[] = [];
-    for (const shipped of SHIPPED_CUSTOM_EVENT_GROUPS) {
+    for (const shipped of this.shipped()) {
       if (!this.seenShippedIds.includes(shipped.id)) {
         this.seenShippedIds.push(shipped.id);
         changed = true;
@@ -189,9 +296,15 @@ export class CustomEventGroupsStore {
     return { groups, changed };
   }
 
+  /** Core's shipped groups followed by the merged plugin groups. */
+  private shipped(): readonly CustomEventGroup[] {
+    return [...SHIPPED_CUSTOM_EVENT_GROUPS, ...this.pluginGroups];
+  }
+
   private shippedGroups(): CustomEventGroup[] {
-    const groups = [...SHIPPED_CUSTOM_EVENT_GROUPS.map((g) => ({ ...g })), { ...RESERVED_OTHER_GROUP }];
-    this.seenShippedIds = SHIPPED_CUSTOM_EVENT_GROUPS.map((g) => g.id);
+    const shipped = this.shipped();
+    const groups = [...shipped.map((g) => ({ ...g })), { ...RESERVED_OTHER_GROUP }];
+    this.seenShippedIds = shipped.map((g) => g.id);
     return groups;
   }
 

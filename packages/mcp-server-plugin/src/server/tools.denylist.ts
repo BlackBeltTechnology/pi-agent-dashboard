@@ -3,6 +3,9 @@
  * expand-mcp-tiered-surface, D6). Each entry carries a reason; the completeness
  * test fails a route/verb that is neither bound in the manifest nor listed here.
  */
+import { findMonorepoRoot, readWorkspaceDeclarations } from "@blackbelt-technology/dashboard-plugin-runtime/server";
+import { listPluginMcpDenylist } from "@blackbelt-technology/pi-dashboard-shared/plugin-mcp-denylist.js";
+
 export interface DenylistEntry {
   /** A route PATH (exact) or path PREFIX (trailing `/`), or a WS verb name. */
   pattern: string;
@@ -85,9 +88,6 @@ export const DENYLIST: readonly DenylistEntry[] = [
   { pattern: "/api/system-one/", reason: "decision-model config, key entry and managed-process control; UI-only" },
   { pattern: "/api/plugins/hermes-memory/", reason: "plugin-internal config" },
   { pattern: "/api/plugins/context-mode-settings/", reason: "plugin-internal config; writes a file under ~/.pi and alters session env" },
-  { pattern: "/api/plugins/flows/", reason: "plugin-internal" },
-  // See change: subagent-queue-visibility.
-  { pattern: "/api/plugins/subagents/", reason: "per-subagent stop + heap-ceiling read behind the dashboard card / settings field; UI-only" },
   { pattern: "/api/tools/", reason: "tool-registry UI" },
   // add-service-registry-core: service mutations start processes and write
   // secrets; core keeps the whole surface out of MCP (skills use the CLI).
@@ -150,7 +150,6 @@ export const DENYLIST: readonly DenylistEntry[] = [
   { pattern: "abort", reason: "duplicate-of:abort" },
   { pattern: "accept_replace_proposal", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "add_folder_to_workspace", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
-  { pattern: "architect_prompt_response", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "archive_session", reason: "duplicate-of:archive_session" },
   { pattern: "attach_proposal", reason: "duplicate-of:attach_proposal" },
   // add-pending-question-stack: answers stay human-in-the-loop.
@@ -271,12 +270,36 @@ export const DENYLIST: readonly DenylistEntry[] = [
 ];
 
 /**
+ * Entries plugins declare in their manifest `mcpDenylist`, read from the
+ * workspace manifests (never from loaded-plugin state, so tool generation does
+ * not depend on which plugins are loaded). Memoised; absent outside a checkout.
+ * See change: externalize-flows-and-subagents (C8).
+ */
+let workspaceEntries: readonly DenylistEntry[] | undefined;
+function workspaceDeclaredEntries(): readonly DenylistEntry[] {
+  if (workspaceEntries) return workspaceEntries;
+  try {
+    const root = findMonorepoRoot();
+    workspaceEntries = root ? readWorkspaceDeclarations(root).mcpDenylist : [];
+  } catch {
+    // Not memoised: a transient read failure must not drop the declared rows for the process lifetime.
+    return [];
+  }
+  return workspaceEntries;
+}
+
+/** Static entries plus the entries declared by workspace and loaded plugins. */
+function allDenylistEntries(): readonly DenylistEntry[] {
+  return [...DENYLIST, ...workspaceDeclaredEntries(), ...listPluginMcpDenylist()];
+}
+
+/**
  * Whether a route path or WS verb is denylisted. A trailing `/` marks a path
  * PREFIX; otherwise the match is EXACT (so `/api/sessions` does not deny
- * `/api/sessions/archived`).
+ * `/api/sessions/archived`). Includes plugin-declared entries.
  */
 export function isDenylisted(name: string): boolean {
-  return DENYLIST.some((e) =>
+  return allDenylistEntries().some((e) =>
     e.pattern.endsWith("/") ? name.startsWith(e.pattern) : name === e.pattern,
   );
 }

@@ -12,6 +12,10 @@ export default defineConfig({
     environment: "jsdom",
     pool: "forks",
     maxWorkers: PARALLEL_MAX_WORKERS,
+    // `src/server/__tests__/core-*` moved from packages/server and boot a full server: same
+    // budget as packages/server/vitest.config.ts. See change: externalize-flows-and-subagents (5.2).
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
     globalSetup: ["@blackbelt-technology/pi-dashboard-shared/test-support/setup-home.ts"],
     // Per-file HOME isolation for the HOME-writing test(s) under parallelism.
     // See change: parallelize-test-suite.

@@ -14,8 +14,10 @@ import { memoryLocation } from "wouter/memory-location";
 import { FlowAgentCard } from "../client/FlowAgentCard.js";
 import { FlowStepCards } from "../client/FlowStepCards.js";
 import type { FlowAgentState, FlowQuestionState, FlowState } from "../types.js";
+import { registerHostStatePrimitives } from "./host-state-primitives.js";
 
 const registry = createUiPrimitiveRegistry();
+registerHostStatePrimitives(registry);
 registerUiPrimitive(
   registry,
   UI_PRIMITIVE_KEYS.agentCard,

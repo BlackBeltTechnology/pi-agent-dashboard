@@ -37,7 +37,7 @@ import {
 } from "./helpers/load-fixtures.js";
 // Aliased: this file already owns a StateWs-typed `asWs` for its own fixtures.
 import { attachCapturedWs, buildDebtGateway, asWs as debtAsWs, TEST_MAX_WS_BUFFER } from "./helpers/status-debt-fixtures.js";
-import { createSubagentsPolicyRegistry } from "./setup/subagents-reducer-slice.js";
+import { createFixturePolicyRegistry } from "./setup/fixture-plugin-slice.js";
 
 const MAX_WS_BUFFER = 4 * 1024 * 1024; // gateway default
 const MB = 1024 * 1024;
@@ -758,26 +758,6 @@ describe("collapsed-folder frames (X7)", () => {
 const evFrame = (sessionId: string, eventType: string, data: Record<string, unknown>, seq = 1) =>
   ({ type: "event", sessionId, seq, event: { eventType, timestamp: 1, data } }) as unknown as ServerToBrowserMessage;
 
-describe("owner delivery policy keys (E35)", () => {
-  it("keys a real end and a heal distinctly, none without a string id, none with the plugin absent", () => {
-    const registry = createSubagentsPolicyRegistry();
-    const realEnd = deferKeyOfEvent(evFrame("S", "subagent_completed", { id: "A" }), registry);
-    const heal = deferKeyOfEvent(evFrame("S", "subagent_completed", { id: "A", healedBy: "session_ended" }), registry);
-    expect(realEnd).toBeDefined();
-    expect(heal).toBeDefined();
-    expect(realEnd).not.toBe(heal);
-    expect(realEnd).toContain("S");
-    expect(realEnd).toContain("A");
-    expect(deferKeyOfEvent(evFrame("S", "subagent_completed", {}), registry)).toBeUndefined();
-    expect(deferKeyOfEvent(evFrame("S", "subagent_completed", { id: 42 }), registry)).toBeUndefined();
-    // A non-owned type never gets a key from the subagents policy.
-    expect(deferKeyOfEvent(evFrame("S", "tool_execution_end", { id: "A" }), registry)).toBeUndefined();
-    // Plugin absent: no owner, no policy, no key — shed like any transcript frame.
-    const absent = createPluginPolicyRegistry();
-    expect(deferKeyOfEvent(evFrame("S", "subagent_completed", { id: "A" }), absent)).toBeUndefined();
-  });
-});
-
 describe("a delivery policy that throws (E36)", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout", "Date"] });
@@ -814,7 +794,7 @@ describe("a delivery policy that throws (E36)", () => {
     gateway.broadcastEvent("S", 5, { eventType: "subagent_completed", timestamp: 1, data: { id: "A" } });
     const after = gateway.getDroppedFrameStats();
     expect(after.total).toBe(before.total + 1); // shed, counted as a drop
-    expect(after.deferredSubagentFrames).toBe(before.deferredSubagentFrames); // not deferred
+    expect(after.deferredFramesByOwner).toEqual(before.deferredFramesByOwner); // not deferred
 
     // Still serving: an unrelated frame reaches the drained socket.
     client.drain();
@@ -822,5 +802,25 @@ describe("a delivery policy that throws (E36)", () => {
     client.frames.length = 0;
     gateway.broadcastEvent("S", 6, { eventType: "agent_start", timestamp: 2, data: {} });
     expect(client.framesOfType("event")).toHaveLength(1);
+  });
+});
+
+describe("owner delivery policy keys (E35, fixture plugin)", () => {
+  it("keys a real end and a heal distinctly, none without a string id, none with the plugin absent", () => {
+    const registry = createFixturePolicyRegistry();
+    const realEnd = deferKeyOfEvent(evFrame("S", "fixture_ended", { id: "A" }), registry);
+    const heal = deferKeyOfEvent(evFrame("S", "fixture_ended", { id: "A", healedBy: "session_ended" }), registry);
+    expect(realEnd).toBeDefined();
+    expect(heal).toBeDefined();
+    expect(realEnd).not.toBe(heal);
+    expect(realEnd).toContain("S");
+    expect(realEnd).toContain("A");
+    expect(deferKeyOfEvent(evFrame("S", "fixture_ended", {}), registry)).toBeUndefined();
+    expect(deferKeyOfEvent(evFrame("S", "fixture_ended", { id: 42 }), registry)).toBeUndefined();
+    // A non-owned type never gets a key from the owner's policy.
+    expect(deferKeyOfEvent(evFrame("S", "tool_execution_end", { id: "A" }), registry)).toBeUndefined();
+    // Plugin absent: no owner, no policy, no key — shed like any transcript frame.
+    const absent = createPluginPolicyRegistry();
+    expect(deferKeyOfEvent(evFrame("S", "fixture_ended", { id: "A" }), absent)).toBeUndefined();
   });
 });

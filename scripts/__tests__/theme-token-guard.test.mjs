@@ -182,6 +182,9 @@ describe("every plugin client tree is guarded (#E35)", () => {
       "packages/flows-plugin/src/client",
       "packages/gmail-plugin/src/client",
     ]) {
+      // Externalized plugins (flows/subagents) are only expected while their package exists.
+      // See change: externalize-flows-and-subagents (task 5.4).
+      if (!existsSync(join(REPO_ROOT, dir))) continue;
       expect(SCAN_ROOTS).toContain(dir);
     }
     expect(SCAN_ROOTS).toEqual(expect.arrayContaining(pluginClientRoots()));

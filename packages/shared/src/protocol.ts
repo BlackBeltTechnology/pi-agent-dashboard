@@ -1528,14 +1528,6 @@ export interface McpTokenMintedExtensionMessage {
   url?: string;
 }
 
-export interface ArchitectPromptResponseExtensionMessage {
-  type: "architect_prompt_response";
-  sessionId: string;
-  promptId: string;
-  answer?: string;
-  cancelled?: boolean;
-}
-
 export interface RoleSetExtensionMessage {
   type: "role_set";
   sessionId: string;
@@ -1823,7 +1815,6 @@ export type ServerToExtensionMessage =
   | CredentialsUpdatedMessage
   | McpTokenMintedExtensionMessage
   | PluginReplyMessage
-  | ArchitectPromptResponseExtensionMessage
   | PromptResponseServerMessage
   | SudoCredentialResponseServerMessage
   | SudoCredentialCancelServerMessage

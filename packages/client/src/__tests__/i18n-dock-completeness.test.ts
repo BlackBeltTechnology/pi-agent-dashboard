@@ -75,15 +75,4 @@ describe("composer dock i18n completeness (9.4)", () => {
       [...src.matchAll(/"(dock\.[\w.]+)":/g)].map((m) => m[1] as string).sort();
     expect(dockKeys(huSrc)).toEqual(dockKeys(zhSrc));
   });
-
-  it("subagents-plugin dock row strings are in both plugin locales", () => {
-    const pluginSrc = read(path.resolve(CLIENT_SRC, "../../subagents-plugin/src/i18n.ts"));
-    const rows = read(path.resolve(CLIENT_SRC, "../../subagents-plugin/src/client/SubagentDockGroup.tsx"));
-    const used = [...rows.matchAll(/\bt\(\s*"(dock\w+)"/g)].map((m) => m[1] as string);
-    expect(used.length).toBeGreaterThan(0);
-    for (const key of new Set(used)) {
-      // once per locale block (zh-CN, hu)
-      expect(pluginSrc.split(`${key}:`).length - 1, key).toBe(2);
-    }
-  });
 });
