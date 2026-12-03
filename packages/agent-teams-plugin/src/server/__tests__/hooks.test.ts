@@ -631,7 +631,10 @@ describe("hook process confinement — documented limits (12.29, #S12)", () => {
 
   it.skipIf(!fs.existsSync("/usr/bin/setsid") && !fs.existsSync("/bin/setsid"))("a setsid daemon leaves the process group and survives the tree kill (documented limit)", async () => {
     const { h, cwd, out } = realSetup();
-    const team = h.makeTeam({ leadCwd: cwd, hooks: hooksOf([{ command: `setsid sleep 40 & echo $! > ${out("daemon.pid")}; sleep 30`, timeoutMs: 3000 }]) });
+    // The daemon writes its OWN pid from inside the new session, so the file
+    // exists only after setsid() ran. `echo $!` after the fork raced the tree
+    // kill on a loaded runner (child still in the hook's group -> killed).
+    const team = h.makeTeam({ leadCwd: cwd, hooks: hooksOf([{ command: `setsid sh -c 'echo $$ > ${out("daemon.pid")}; exec sleep 40' & sleep 30`, timeoutMs: 3000 }]) });
     const gate = completion(h, team);
     await waitFor(() => fs.existsSync(out("daemon.pid")) && fs.readFileSync(out("daemon.pid"), "utf8").trim() !== "");
     await advance(h.clock, 3000);
