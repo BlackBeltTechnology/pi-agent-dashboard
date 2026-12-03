@@ -1,0 +1,308 @@
+// Security & access > Folder access: what pi may touch without asking, and how long.
+// Current = the REAL Access page (YOLO bar, grants, prompts log, provisioning requests, pi trust mirror, path gate on one page).
+// Audit: F11 (jargon: "PROVISIONING REQUESTS", "grant stores", "defaultProjectTrust"), F12, F13 (permanent YOLO bar in folder settings),
+// audit §4 (batch grant, remember per project, YOLO with scope + expiry, pi trust unchecked), ui-plan §3 + §7.
+//
+// Feature map (old control -> where it is now):
+//   Access > YOLO "Stop asking for a while" ............. "Stop asking" section: scope + length + Start; running = countdown pill + Stop now (+15 min in ⋮)
+//   Directory Settings > YOLO bar (permanent) ........... same section, scope fixed to the folder (folder scope frame)
+//   Access > grants list ................................ "Folders pi can use": ItemRow per folder, Remove in ⋮ (confirms), Add folder button
+//   Access > prompts log (verdicts, refusals) ........... "Recent questions": what pi asked, your answer, when; "Forget this answer" in ⋮
+//   Access > Provisioning requests ...................... "Waiting for you": a project asks for folders in its .pi/access.json, allow line by line
+//   Access > pi trust mirror ............................ "Trusted in pi": switch OFF by default + list, Stop trusting in ⋮ (confirms)
+//   Access > agent path gate ............................ Advanced: "Check files outside the session folder" + "Remember a no for"
+//   Protection kept: every grant bounded and listed, YOLO always ends, sudo and other folders still ask, trust opt-in.
+import { Advanced, BTN, BTN_PRIMARY, ItemRow, NextPhone, NextSettings, NumberInput, PageHeader, Row, type SaveState, Section, Select, Switch } from "@locate/settings-next.tsx";
+import { SettingsPage } from "@locate/settings-page.tsx";
+import har from "@locate/settings.har.json";
+import { SettingsNotice, SettingsStatusPill } from "@rt/settings-fields.tsx";
+import { mdiCheckCircleOutline, mdiClockOutline, mdiFolderLockOpen, mdiFolderOutline, mdiFolderPlusOutline, mdiShieldCheckOutline, mdiTimerSandEmpty } from "@mdi/js";
+import { Icon } from "@mdi/react";
+import { Fix, type Fixtures, Issue, type Mock } from "mock-site/kit";
+import { type ReactNode, useEffect, useState } from "react";
+
+const fixtures = (): Fixtures => ({
+  har,
+});
+const stage = (h: number, n: ReactNode) => <div className="relative" style={{ height: h }}>{n}</div>;
+
+// ---------------------------------------------------------------------------------------------
+// Data
+// ---------------------------------------------------------------------------------------------
+interface Grant { id: string; name: string; path: string; meta: string; ends?: string }
+const GRANTS: Grant[] = [
+  { id: "dash", name: "pi-agent-dashboard", path: "~/Projects/Pi-Packages/pi-agent-dashboard", meta: "Read & edit · added Nov 28 · used 5 min ago" },
+  { id: "kb", name: "pi-kb-indexer", path: "~/Projects/Pi-Packages/pi-kb-indexer", meta: "Read & edit · until 4:12 PM", ends: "Ends in 42 min" },
+  { id: "dot", name: "dotfiles", path: "~/dotfiles", meta: "Read only · added Nov 12 · used 3 days ago" },
+];
+interface Ask { id: string; what: string; answer: "Allowed" | "Denied"; how: string; when: string }
+const ASKS: Ask[] = [
+  { id: "a1", what: "Read ~/Projects/Pi-Packages/pi-kb-indexer/README.md", answer: "Allowed", how: "Just this once", when: "9 min ago" },
+  { id: "a2", what: "Edit ~/dotfiles/.zshrc", answer: "Denied", how: "Asked in a session", when: "2 h ago" },
+  { id: "a3", what: "Read ~/Downloads/design-spec.pdf", answer: "Allowed", how: "Just this once", when: "Yesterday" },
+];
+const REQ_LINES = [
+  { id: "r1", path: "~/Projects/Pi-Packages/pi-agent-dashboard", mode: "Read only" },
+  { id: "r2", path: "~/.cache/pi-kb", mode: "Read & edit" },
+];
+
+const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+/** Countdown pill: warning while running, error under 5 minutes. `live` ticks; stills stay frozen. */
+function CountdownPill({ secs, live }: { secs: number; live?: boolean }) {
+  const [left, setLeft] = useState(secs);
+  useEffect(() => { setLeft(secs); }, [secs]);
+  useEffect(() => { if (!live) return; const t = setInterval(() => setLeft((v) => Math.max(0, v - 1)), 1000); return () => clearInterval(t); }, [live]);
+  return (
+    <SettingsStatusPill tone={left < 300 ? "error" : "warning"}>
+      <span data-testid="yolo-pill"><Icon path={mdiTimerSandEmpty} size={0.5} aria-hidden className="mr-1 inline" /><span className="tabular-nums">{mmss(left)}</span><span className="sr-only"> left before pi asks again</span></span>
+    </SettingsStatusPill>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Confirm dialog (S5): destructive actions name what they remove
+// ---------------------------------------------------------------------------------------------
+interface Confirm { kind: "grant" | "trust"; id: string }
+function ConfirmDialog({ title, body, action, onCancel, onConfirm, fixed = false }: { title: string; body: string; action: string; onCancel: () => void; onConfirm: () => void; fixed?: boolean }) {
+  return (
+    <div className={`${fixed ? "fixed" : "absolute"} inset-0 z-10 flex items-center justify-center bg-[var(--bg-primary)]/80 p-4`} data-testid="confirm-dialog">
+      <div role="dialog" aria-modal="true" aria-label={title} className="w-full max-w-[400px] rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-4 shadow-lg">
+        <h3 className="text-base font-semibold text-[var(--text-primary)]">{title}</h3>
+        <p className="mt-1 text-[13px] text-[var(--text-secondary)]">{body}</p>
+        <div className="mt-4 flex justify-end gap-2">
+          <button type="button" className={BTN} onClick={onCancel} data-testid="confirm-cancel">Cancel</button>
+          <button type="button" className={BTN_PRIMARY} onClick={onConfirm} data-testid="confirm-ok">{action}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Page body
+// ---------------------------------------------------------------------------------------------
+interface Opts {
+  /** Folder scope: only this folder's rows, scope of "Stop asking" fixed. */
+  folder?: boolean;
+  grants?: Grant[]; yolo?: { secs: number } | null; yoloScope?: "folder" | "global"; confirm?: Confirm | null;
+  review?: boolean; trusted?: string[]; trustSwitch?: boolean; gateOff?: boolean; advancedOpen?: boolean; live?: boolean; r?: string;
+}
+interface Ctl {
+  grants: Grant[]; setGrants: (g: Grant[]) => void; confirm: Confirm | null; setConfirm: (c: Confirm | null) => void;
+  trusted: string[]; setTrusted: (t: string[]) => void;
+}
+function useCtl(o: Opts): Ctl {
+  const [grants, setGrants] = useState<Grant[]>(o.grants ?? GRANTS);
+  const [confirm, setConfirm] = useState<Confirm | null>(o.confirm ?? null);
+  const [trusted, setTrusted] = useState<string[]>(o.trusted ?? ["dash"]);
+  return { grants, setGrants, confirm, setConfirm, trusted, setTrusted };
+}
+const nameOf = (id: string) => GRANTS.find((g) => g.id === id)?.name ?? id;
+function dialogFor(ctl: Ctl, fixed = false) {
+  const c = ctl.confirm;
+  if (!c) return null;
+  const done = () => ctl.setConfirm(null);
+  if (c.kind === "grant") {
+    return <ConfirmDialog fixed={fixed} title={`Remove access to ${nameOf(c.id)}?`} body="pi will ask again the next time it needs files there." action="Remove" onCancel={done}
+      onConfirm={() => { ctl.setGrants(ctl.grants.filter((g) => g.id !== c.id)); done(); }} />;
+  }
+  return <ConfirmDialog fixed={fixed} title={`Stop trusting ${nameOf(c.id)} in pi?`} body="pi will ask before it starts extensions or servers found in this folder." action="Stop trusting" onCancel={done}
+    onConfirm={() => { ctl.setTrusted(ctl.trusted.filter((t) => t !== c.id)); done(); }} />;
+}
+
+function Body({ ctl, folder = false, yolo: y0 = null, yoloScope: s0 = "folder", review: v0 = false, trustSwitch: t0 = false, gateOff = false, advancedOpen = false, live, r = "", onDirty }: Opts & { ctl: Ctl; onDirty?: (d: boolean) => void }) {
+  const [yolo, setYolo] = useState(y0);
+  const [scope, setScope] = useState(s0);
+  const [mins, setMins] = useState("15");
+  const [review, setReview] = useState(v0);
+  const [allowed, setAllowed] = useState<string[]>([]);
+  const [asks, setAsks] = useState(ASKS);
+  const [trustNew, setTrustNew] = useState(t0);
+  const [gate, setGate] = useState(!gateOff);
+  const { grants, setGrants, setConfirm, trusted } = ctl;
+  const shown = folder ? grants.filter((g) => g.id === "dash") : grants;
+  const lines = REQ_LINES.filter((l) => !allowed.includes(l.id));
+  const visibleAsks = folder ? asks.filter((a) => !a.what.includes("Downloads")) : asks;
+  const folderName = "pi-agent-dashboard";
+  return (
+    <div>
+      <PageHeader title="Folder access" description={folder ? `What pi may touch in ${folderName} without asking.` : "What pi may touch without asking, and for how long."} />
+
+      <Fix n={`${r}1`} tip="Scope, length and a visible countdown" block>
+        <Section title="Stop asking" testId="yolo"
+          help="For a set time, pi stops asking before it uses files in the folder you pick. Sudo and other folders still ask. It ends by itself.">
+          {yolo ? (
+            <ItemRow icon={mdiTimerSandEmpty} testId="yolo-running" title={scope === "global" ? "Not asking in any folder" : `Not asking in ${folderName}`}
+              meta="Started 3:12 PM · ends 4:12 PM" status={<CountdownPill secs={yolo.secs} live={live} />}
+              action={<button type="button" className={BTN_PRIMARY} data-testid="yolo-stop" onClick={() => setYolo(null)}>Stop now</button>}
+              menu={[{ label: "Add 15 minutes", onSelect: () => setYolo({ secs: yolo.secs + 900 }) }]} />
+          ) : (
+            <Row label="Stop asking for a while" testId="yolo-start" note={!folder && scope === "global" ? "Every folder pi can reach stops asking until the time ends." : undefined} noteTone="warning">
+              {!folder && <Select label="Where" width="w-44" value={scope} onChange={(v) => setScope(v as "folder" | "global")} options={[{ value: "folder", label: `Only ${folderName}` }, { value: "global", label: "Global" }]} />}
+              <Select label="For how long" width="w-28" value={mins} onChange={setMins} options={[{ value: "15", label: "15 min" }, { value: "30", label: "30 min" }, { value: "60", label: "1 hour" }]} />
+              <button type="button" className={BTN} data-testid="yolo-go" onClick={() => setYolo({ secs: Number(mins) * 60 })}>Start</button>
+            </Row>
+          )}
+        </Section>
+      </Fix>
+
+      <Fix n={`${r}2`} tip="One row per folder, Remove in ⋮" block>
+        <Section title={`Folders pi can use · ${shown.length}`} testId="grants"
+          actions={<button type="button" className={BTN} data-testid="grant-add"><Icon path={mdiFolderPlusOutline} size={0.55} aria-hidden />Add folder</button>}
+          help="pi can read and edit these folders and everything below them without asking.">
+          {shown.length === 0 && <div className="text-[13px] text-[var(--text-secondary)]" data-testid="grants-empty">No folder yet. pi asks the first time it needs one.</div>}
+          {shown.map((g) => (
+            <ItemRow key={g.id} testId={`grant-${g.id}`} icon={mdiFolderOutline} title={g.name} help={<code className="font-mono break-all">{g.path}</code>} meta={g.meta}
+              status={g.ends ? <SettingsStatusPill tone="info">{g.ends}</SettingsStatusPill> : undefined}
+              menu={[{ label: g.meta.startsWith("Read only") ? "Change to read & edit" : "Change to read only" }, { label: "Remove", danger: true, onSelect: () => setConfirm({ kind: "grant", id: g.id }) }]} />
+          ))}
+        </Section>
+      </Fix>
+
+      {!folder && (
+        <Fix n={`${r}3`} tip="Asks from projects, in plain words" block>
+          <Section title={`Waiting for you · ${lines.length ? 1 : 0}`} testId="requests"
+            help="A project can list the folders it needs in its .pi/access.json. Nothing is allowed until you say so.">
+            {lines.length === 0 && <div className="text-[13px] text-[var(--text-secondary)]">Nothing is waiting.</div>}
+            {lines.length > 0 && (
+              <>
+                <ItemRow testId="request-kb" icon={mdiFolderLockOpen} title="pi-kb-indexer wants 2 folders" meta="From its .pi/access.json · 12 min ago"
+                  action={<button type="button" className={BTN} data-testid="request-review" onClick={() => setReview(!review)}>{review ? "Hide" : "Review"}</button>}
+                  menu={[{ label: "Deny all", danger: true, onSelect: () => setAllowed(REQ_LINES.map((l) => l.id)) }]} />
+                {review && lines.map((l) => (
+                  <div key={l.id} className="pl-4">
+                    <ItemRow testId={`request-line-${l.id}`} icon={mdiFolderOutline} title={<code className="font-mono text-[12px]">{l.path}</code>} meta={l.mode}
+                      action={<button type="button" className={BTN} onClick={() => { setAllowed([...allowed, l.id]); setGrants([...grants, { id: l.id, name: l.path.split("/").pop() ?? l.path, path: l.path, meta: `${l.mode} · added just now` }]); }}>Allow</button>}
+                      menu={[{ label: "Skip this folder", onSelect: () => setAllowed([...allowed, l.id]) }]} />
+                  </div>
+                ))}
+              </>
+            )}
+          </Section>
+        </Fix>
+      )}
+
+      <Fix n={`${r}${folder ? 3 : 4}`} tip="What pi asked, what you said" block>
+        <Section title="Recent questions" testId="asks" help="The last answers you gave. Forgetting one means pi asks again.">
+          {visibleAsks.length === 0 && <div className="text-[13px] text-[var(--text-secondary)]">pi has not asked anything yet.</div>}
+          {visibleAsks.map((a) => (
+            <ItemRow key={a.id} testId={`ask-${a.id}`} icon={a.answer === "Allowed" ? mdiCheckCircleOutline : mdiClockOutline} title={a.what} meta={`${a.answer} · ${a.how} · ${a.when}`}
+              menu={[{ label: "Forget this answer", onSelect: () => setAsks(asks.filter((x) => x.id !== a.id)) }]} />
+          ))}
+        </Section>
+      </Fix>
+
+      <Fix n={`${r}${folder ? 4 : 5}`} tip="Off by default, listed when on" block>
+        <Section title="Trusted in pi" testId="pi-trust"
+          help="Trusting a folder lets pi start every extension and MCP server found there, including ones added later. That is wider than folder access.">
+          <Row label={folder ? "Trust this folder in pi" : "Trust folders in pi when I add them"} testId="trust-new" note={trustNew ? "Wider than access: pi starts any extension or server it finds." : undefined} noteTone="warning">
+            <Switch checked={trustNew} onChange={setTrustNew} label={folder ? "Trust this folder in pi" : "Trust folders in pi when I add them"} />
+          </Row>
+          {(folder ? trusted.filter((t) => t === "dash") : trusted).map((t) => (
+            <ItemRow key={t} testId={`trusted-${t}`} icon={mdiShieldCheckOutline} title={nameOf(t)} meta="Extensions and servers start without asking"
+              menu={[{ label: "Stop trusting", danger: true, onSelect: () => setConfirm({ kind: "trust", id: t }) }]} />
+          ))}
+        </Section>
+      </Fix>
+
+      {!folder && (
+        <Fix n={`${r}6`} tip="The file check, off needs a Save" block>
+          <Advanced open={advancedOpen} count={2}>
+            <Row label="Check files outside the session folder" testId="path-gate" keyName="access.pathGate" def="On"
+              help="When pi reads or writes outside the folder of its session, it asks first. Turning this off removes that check."
+              note={gate ? undefined : "pi can read and change files anywhere you can."} noteTone="warning">
+              <Switch checked={gate} onChange={(v) => { setGate(v); onDirty?.(v !== !gateOff); }} label="Check files outside the session folder" />
+            </Row>
+            <Row label="Remember a “no” for" testId="gate-memory" keyName="access.denyMemorySeconds" def="120 s" help="After you say no, pi will not ask again for the same file for this long.">
+              <NumberInput label="Remember a no for" value={120} unit="sec" />
+            </Row>
+          </Advanced>
+        </Fix>
+      )}
+    </div>
+  );
+}
+
+function Page(o: Opts & { scope?: "global" | "folder"; h?: number }) {
+  const [dirty, setDirty] = useState(!!o.gateOff);
+  const ctl = useCtl(o);
+  const bar: SaveState = dirty ? { kind: "dirty", count: 1 } : { kind: "clean" };
+  return <NextSettings page="folder-access" scope={o.scope ?? "global"} setup={null} saveBar={bar} dirty={dirty ? ["folder-access"] : []} overlay={dialogFor(ctl)} children={<Body {...o} ctl={ctl} onDirty={setDirty} />} />;
+}
+
+function PhoneBody({ r }: { r: string }) {
+  const ctl = useCtl({});
+  return <><Body ctl={ctl} r={r} yolo={{ secs: 3480 }} />{dialogFor(ctl, true)}</>;
+}
+
+const Current = ({ n }: { n: number }) => <Issue n={n} tip="YOLO, grants, logs on one page" block>{stage(900, <SettingsPage page="access" />)}</Issue>;
+
+const mock: Mock = {
+  title: "Folder access - grants, stop asking, pi trust",
+  category: "Settings",
+  change: "redesign-settings-ux-and-onboarding",
+  locate: {
+    page: <SettingsPage page="access" />, fixtures, width: 1200, height: 760,
+    script: [{ say: "Access today: YOLO, grants, trust, path gate", target: '[data-testid="settings-content"]', act: "spot" }],
+    phone: { page: <SettingsPage page="access" />, fixtures, script: [{ say: "Access today", target: '[data-testid="settings-content"]', act: "spot" }] },
+  },
+  frames: [
+    {
+      title: "Folder access - desktop", width: 1200, fixtures,
+      why: "F11/F13: jargon sections and a permanent YOLO bar -> plain sections, Stop asking with scope, length and a countdown.",
+      current: <Current n={1} />,
+      proposed: stage(1700, <Page />),
+    },
+    {
+      title: "Stop asking - states", width: 1200, fixtures,
+      why: "YOLO stays opt-in and always ends: pick scope and length, watch the countdown, stop early. Global warns.",
+      steps: [
+        { label: "off", proposed: stage(520, <Page r="a" />) },
+        { label: "Global chosen", proposed: stage(520, <Page yoloScope="global" r="b" />) },
+        { label: "running", proposed: stage(520, <Page yolo={{ secs: 3480 }} r="c" />) },
+        { label: "under 5 minutes", proposed: stage(520, <Page yolo={{ secs: 252 }} r="d" />) },
+      ],
+    },
+    {
+      title: "Grants - empty, review, remove", width: 1200, fixtures,
+      why: "S11/S5: an empty state says what happens next; project asks are allowed line by line; Remove confirms.",
+      steps: [
+        { label: "no folder yet", proposed: stage(900, <Page grants={[]} trusted={[]} r="e" />) },
+        { label: "review a project's ask", proposed: stage(1000, <Page review r="f" />) },
+        { label: "remove asks first", proposed: stage(900, <Page confirm={{ kind: "grant", id: "dot" }} r="g" />) },
+        { label: "stop trusting asks first", proposed: stage(900, <Page confirm={{ kind: "trust", id: "dash" }} r="h" />) },
+      ],
+    },
+    {
+      title: "Path check - off needs a Save", width: 1200, fixtures,
+      why: "The path check stays on by default. Turning it off shows what it removes and waits for Save.",
+      proposed: stage(1700, <Page gateOff advancedOpen r="i" />),
+    },
+    {
+      title: "Folder scope - one folder", width: 1200, fixtures,
+      why: "F13: the same page in the shared shell (no separate modal, no permanent bar). Scope of Stop asking is fixed.",
+      proposed: stage(1100, <Page scope="folder" folder r="j" />),
+    },
+    {
+      title: "Folder access - click through", width: 1200, fixtures,
+      why: "Start a 15 min Stop asking, see the countdown, stop it; Remove names the folder and Cancel keeps it (S5).",
+      proposed: stage(900, <Page live r="k" />),
+      script: [
+        { say: "Pick how long, then Start", target: "yolo-go", act: "click" },
+        { say: "A countdown pill shows what is left", target: "yolo-running", act: "spot" },
+        { say: "Stop now ends it", target: "yolo-stop", act: "click" },
+        { say: "Open the menu of dotfiles", target: '[data-testid="grant-dot"] [data-testid="next-menu"]', act: "click" },
+        { say: "Remove", target: '[data-testid="grant-dot"] [role="menuitem"]:last-child', act: "click" },
+        { say: "The confirm names the folder", target: "confirm-dialog", act: "spot" },
+        { say: "Cancel keeps it", target: "confirm-cancel", act: "click" },
+      ],
+    },
+    {
+      title: "Folder access - phone", phone: true, fixtures,
+      why: "F10: sections stack, rows keep a ⋮ menu, the countdown pill stays on the row, confirm fits the screen.",
+      current: <Issue n={1} tip="Everything stacked, no hierarchy" block><div style={{ height: 760 }}><SettingsPage page="access" /></div></Issue>,
+      proposed: <Fix n={1} tip="Countdown and Stop now on the row" block><div style={{ height: 760 }}><NextPhone page="folder-access" setup={null} pages={{ "folder-access": <PhoneBody r="p" /> }} /></div></Fix>,
+    },
+  ],
+};
+export default mock;

@@ -1,0 +1,256 @@
+// Security & access > Devices: pair a phone, see paired devices, choose how devices get in.
+// Current = the REAL Security page (pair link, paired devices, trust mode, trusted networks are all in it).
+// Audit: F7 (pairing spread over Gateway + Security), F11 (jargon), F10 (phone), audit §4 (pairing: QR + numeric code kept, never auto-approve).
+//
+// Feature map (old control -> where it is now):
+//   Security > "Pair a device" (link row) ........................... Pair a device card: QR + numeric code, endpoint, expiry, "New code"
+//   Gateway > Connect a device (QR payload, no_reachable_endpoint) .. Pair a device card (empty state explains how to make it reachable)
+//   Gateway > "Devices on this network: accept requests" ............ "Let devices on this network ask to join" toggle in the pairing card
+//   Pair requests (pending, approve by typing the code) ............. "A device wants to join" row: code must match, Approve / Reject
+//   Security > Paired devices (list, revoke) ........................ Paired devices (ItemRow per device; Unpair + Rename in the ⋮ menu, Unpair confirms)
+//   Paired devices > revoked list ................................... "Recently unpaired" collapsed list
+//   Security > Network access trust mode (Pair / Trust networks) .... "How devices get in": Pair each device (recommended); Trust whole networks in Advanced (legacy)
+//   Security > Trusted networks (CIDR list) ......................... Advanced > list editor with "+ Add" and suggestions from this computer's networks
+//   Security > Users ................................................ Advanced > "People who signed in" (read-only list)
+//   Protection kept: QR + numeric code, nothing auto-approved, legacy never the default, wide ranges warned.
+import { Advanced, BTN, BTN_PRIMARY, ItemRow, NextPhone, NextSettings, PageHeader, Row, Section, type SaveState, Switch } from "@locate/settings-next.tsx";
+import { SettingsPage } from "@locate/settings-page.tsx";
+import har from "@locate/settings.har.json";
+import { SettingsNotice, SettingsStatusPill } from "@rt/settings-fields.tsx";
+import { mdiCellphone, mdiChevronRight, mdiLan, mdiPlus, mdiRefresh, mdiTablet } from "@mdi/js";
+import { Icon } from "@mdi/react";
+import { Fix, type Fixtures, Issue, type Mock } from "mock-site/kit";
+import { type ReactNode, useState } from "react";
+
+const fixtures = (): Fixtures => ({ http: {}, har });
+const H = 900;
+const CODE = "482 913";
+
+/** Illustrative QR: deterministic cells + three finder squares, token colours only. */
+function Qr({ size = 148 }: { size?: number }) {
+  const n = 25;
+  const cells: ReactNode[] = [];
+  const finder = (x: number, y: number) => x < 8 && y < 8 || x > n - 9 && y < 8 || x < 8 && y > n - 9;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    if (finder(x, y)) continue;
+    if (((x * 7 + y * 13 + x * y * 3) % 5) < 2) cells.push(<rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" />);
+  }
+  const f = (ox: number, oy: number) => (
+    <g key={`${ox}${oy}`}><rect x={ox} y={oy} width="7" height="7" /><rect x={ox + 1} y={oy + 1} width="5" height="5" style={{ fill: "var(--bg-primary)" }} /><rect x={ox + 2} y={oy + 2} width="3" height="3" /></g>
+  );
+  return (
+    <svg role="img" aria-label="QR code to scan with your phone (illustration)" width={size} height={size} viewBox={`-1 -1 ${n + 2} ${n + 2}`} style={{ fill: "var(--text-primary)" }} data-testid="pair-qr">
+      <rect x="-1" y="-1" width={n + 2} height={n + 2} style={{ fill: "var(--bg-primary)" }} />
+      {cells}{f(0, 0)}{f(n - 7, 0)}{f(0, n - 7)}
+    </svg>
+  );
+}
+
+interface Device { id: string; name: string; meta: string; last: string }
+const DEVICES: Device[] = [
+  { id: "iphone", name: "Dana's iPhone 15", meta: "Safari on iOS 19 · paired 2 days ago", last: "Active 5 minutes ago" },
+  { id: "ipad", name: "Dana's iPad", meta: "Safari on iPadOS 19 · paired 3 weeks ago", last: "Last seen 6 days ago" },
+];
+
+type Phase = "unreachable" | "ready" | "request" | "done";
+interface Opts { phase?: Phase; devices?: Device[]; confirm?: string | null; legacy?: boolean; advancedOpen?: boolean; r?: string }
+interface Ctl { devices: Device[]; setDevices: (d: Device[]) => void; confirm: string | null; setConfirm: (c: string | null) => void }
+function useCtl(d0: Device[] = DEVICES, c0: string | null = null): Ctl {
+  const [devices, setDevices] = useState<Device[]>(d0);
+  const [confirm, setConfirm] = useState<string | null>(c0);
+  return { devices, setDevices, confirm, setConfirm };
+}
+function dialogFor(ctl: Ctl, fixed = false) {
+  const t = ctl.devices.find((d) => d.id === ctl.confirm);
+  if (!t) return null;
+  return <ConfirmDialog fixed={fixed} device={t} onCancel={() => ctl.setConfirm(null)} onConfirm={() => { ctl.setDevices(ctl.devices.filter((x) => x.id !== t.id)); ctl.setConfirm(null); }} />;
+}
+
+function ConfirmDialog({ device, onCancel, onConfirm, fixed = false }: { device: Device; onCancel: () => void; onConfirm: () => void; fixed?: boolean }) {
+  return (
+    <div className={`${fixed ? "fixed" : "absolute"} inset-0 z-10 flex items-center justify-center bg-[var(--bg-primary)]/80 p-4`} data-testid="unpair-dialog">
+      <div role="dialog" aria-modal="true" aria-label={`Unpair ${device.name}`} className="w-full max-w-[400px] rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-4 shadow-lg">
+        <h3 className="text-base font-semibold text-[var(--text-primary)]">Unpair {device.name}?</h3>
+        <p className="mt-1 text-[13px] text-[var(--text-secondary)]">It loses access right away. To use it again, pair it with a new code.</p>
+        <div className="mt-4 flex justify-end gap-2">
+          <button type="button" className={BTN} onClick={onCancel} data-testid="unpair-cancel">Cancel</button>
+          <button type="button" className={BTN_PRIMARY} onClick={onConfirm} data-testid="unpair-confirm">Unpair</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function NetworkList({ items, onChange }: { items: string[]; onChange: (v: string[]) => void }) {
+  const sugg = [{ v: "192.168.10.0/24", t: "This Wi-Fi (en0)" }, { v: "100.64.0.0/10", t: "Your whole tailnet" }];
+  return (
+    <Row stacked label="Trusted networks" keyName="security.trustedNetworks" help="Any device inside these ranges gets in without a code." testId="trusted-networks">
+      <div className="flex flex-col divide-y divide-[var(--border-secondary)] rounded-md border border-[var(--border-secondary)] px-2">
+        {items.length === 0 && <div className="py-2 text-[12px] text-[var(--text-secondary)]">None yet, so nothing is trusted.</div>}
+        {items.map((it) => (
+          <ItemRow key={it} icon={mdiLan} title={<code className="font-mono">{it}</code>}
+            status={it.startsWith("100.64") ? <SettingsStatusPill tone="warning">Very wide</SettingsStatusPill> : undefined}
+            menu={[{ label: "Remove", danger: true, onSelect: () => onChange(items.filter((x) => x !== it)) }]} />
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {sugg.filter((g) => !items.includes(g.v)).map((g) => (
+          <button key={g.v} type="button" className={BTN} onClick={() => onChange([...items, g.v])}><Icon path={mdiPlus} size={0.55} aria-hidden />{g.t}</button>
+        ))}
+        <button type="button" className={BTN}><Icon path={mdiPlus} size={0.55} aria-hidden />Other range</button>
+      </div>
+    </Row>
+  );
+}
+
+function Body({ phase: p0 = "ready", legacy: l0 = false, advancedOpen = false, r = "", ctl, onDirty }: Opts & { ctl: Ctl; onDirty?: (d: boolean) => void }) {
+  const [phase, setPhase] = useState<Phase>(p0);
+  const { devices, setDevices, setConfirm } = ctl;
+  const [lan, setLan] = useState(true);
+  const [legacy, setLegacy] = useState(l0);
+  const [nets, setNets] = useState<string[]>(l0 ? ["192.168.10.0/24"] : []);
+  const pick = (v: boolean) => { setLegacy(v); onDirty?.(v); };
+  return (
+    <div>
+      <PageHeader title="Devices" description="Phones and computers that may open this dashboard." />
+      <Fix n={`${r}1`} tip="QR + code, with a real empty state" block>
+        <Section title="Pair a device" help="Open the dashboard on the other device, then scan the code or type the numbers. You approve each device once." testId="pair">
+          {phase === "unreachable" ? (
+            <SettingsNotice tone="warning" testId="pair-unreachable" actions={<button type="button" className={BTN_PRIMARY}>Choose the phone preset<Icon path={mdiChevronRight} size={0.5} aria-hidden /></button>}>
+              Other devices can't reach this dashboard yet. It only listens on this computer.
+            </SettingsNotice>
+          ) : (
+            <div className="flex flex-wrap items-center gap-4">
+              <Qr />
+              <div className="min-w-0 flex-1 basis-52">
+                <div className="text-[12px] text-[var(--text-secondary)]">Or type this code on the device</div>
+                <div className="mt-0.5 font-mono text-3xl font-semibold tracking-widest text-[var(--text-primary)]" data-testid="pair-code">{CODE}</div>
+                <div className="mt-1 text-[12px] text-[var(--text-secondary)]">Expires in 4 min · <code className="font-mono">192.168.10.172:8000</code></div>
+                <button type="button" className={`${BTN} mt-2`}><Icon path={mdiRefresh} size={0.55} aria-hidden />New code</button>
+              </div>
+            </div>
+          )}
+          {phase === "request" && (
+            <SettingsNotice tone="info" testId="pair-request" actions={<><button type="button" className={BTN_PRIMARY} onClick={() => { setPhase("done"); setDevices([{ id: "pixel", name: "Pixel 9", meta: "Chrome on Android 16", last: "Active now" }, ...devices]); }}>Approve</button><button type="button" className={BTN} onClick={() => setPhase("ready")}>Reject</button></>}>
+              <strong>Pixel 9 wants to join.</strong> Approve only if its screen shows <strong className="font-mono">{CODE}</strong>.
+            </SettingsNotice>
+          )}
+          {phase === "done" && <SettingsNotice tone="success">Pixel 9 is paired.</SettingsNotice>}
+          <Row label="Let devices on this network ask to join" keyName="pairing.lanRequests" def="On" testId="lan-requests"
+            help="A phone on your Wi-Fi can ask to connect. You still approve it by comparing the code. Without TLS, traffic on your network is not encrypted.">
+            <Switch checked={lan} onChange={setLan} label="Let devices on this network ask to join" />
+          </Row>
+        </Section>
+      </Fix>
+      <Fix n={`${r}2`} tip="One row per device, Unpair in ⋮" block>
+        <Section title={`Paired devices · ${devices.length}`} testId="paired-devices">
+          {devices.length === 0 && <div className="text-[13px] text-[var(--text-secondary)]">No device yet. Scan the code above to add one.</div>}
+          {devices.map((d) => (
+            <ItemRow key={d.id} testId={`device-${d.id}`} icon={d.id === "ipad" ? mdiTablet : mdiCellphone} title={d.name} meta={`${d.meta} · ${d.last}`}
+              status={d.last === "Active now" ? <SettingsStatusPill tone="success">Active now</SettingsStatusPill> : undefined}
+              menu={[{ label: "Rename" }, { label: "Unpair", danger: true, onSelect: () => setConfirm(d.id) }]} />
+          ))}
+          <Row label="Recently unpaired" help="Devices you unpaired in the last 30 days, so you can tell what changed." testId="recently-unpaired">
+            <span className="text-[13px] text-[var(--text-secondary)]">None</span>
+          </Row>
+        </Section>
+      </Fix>
+      <Fix n={`${r}3`} tip="Pair each device, the safe default" block>
+        <Section title="How devices get in" testId="how-in">
+          <Row label="Each device pairs once with a code" keyName="security.trustMode" def="pair" testId="trust-mode"
+            help="Every phone, laptop or browser is approved once and can be unpaired on its own."
+            status={<SettingsStatusPill tone="success">Recommended</SettingsStatusPill>}>
+            <span className="text-[13px] text-[var(--text-secondary)]">{legacy ? "Not in use" : "In use"}</span>
+          </Row>
+        </Section>
+      </Fix>
+      <Fix n={`${r}4`} tip="Legacy mode hidden, with a warning" block>
+        <Advanced open={advancedOpen} count={3}>
+          <Row label="Trust whole networks" keyName="security.trustMode = legacy" def="Off" testId="legacy-toggle"
+            help="Any device on the listed networks gets full access without a code. Use only on a network you fully control."
+            status={<SettingsStatusPill tone="warning">Legacy</SettingsStatusPill>}>
+            <Switch checked={legacy} onChange={pick} label="Trust whole networks" />
+          </Row>
+          {legacy && (
+            <>
+              <SettingsNotice tone="warning" testId="legacy-warning">Anyone on these networks, guests included, gets full control without pairing.</SettingsNotice>
+              <NetworkList items={nets} onChange={setNets} />
+            </>
+          )}
+          <Row label="People who signed in" keyName="users" help="People who signed in through the tunnel. Sign-in is set up in Remote access." testId="signed-in">
+            <span className="text-[13px] text-[var(--text-secondary)]">No one yet</span>
+          </Row>
+        </Advanced>
+      </Fix>
+    </div>
+  );
+}
+
+function Page(o: Opts) {
+  const [dirty, setDirty] = useState(!!o.legacy);
+  const ctl = useCtl(o.devices, o.confirm ?? null);
+  const bar: SaveState = dirty ? { kind: "dirty", count: 2 } : { kind: "clean" };
+  return <NextSettings page="devices" setup={null} saveBar={bar} dirty={dirty ? ["devices"] : []} overlay={dialogFor(ctl)} children={<Body {...o} ctl={ctl} onDirty={setDirty} />} />;
+}
+
+function PhoneBody({ r }: { r: string }) {
+  const ctl = useCtl();
+  return <><Body ctl={ctl} r={r} />{dialogFor(ctl, true)}</>;
+}
+
+const stage = (h: number, n: ReactNode) => <div style={{ height: h }}>{n}</div>;
+
+const mock: Mock = {
+  title: "Devices - pair, list, how devices get in",
+  category: "Settings",
+  change: "redesign-settings-ux-and-onboarding",
+  locate: {
+    page: <SettingsPage page="security" />, fixtures, width: 1200, height: 760,
+    script: [{ say: "Security: pairing and trust today", target: '[data-testid="settings-content"]', act: "spot" }],
+    phone: { page: <SettingsPage page="security" />, fixtures, script: [{ say: "Security: pairing and trust today", target: '[data-testid="settings-content"]', act: "spot" }] },
+  },
+  frames: [
+    {
+      title: "Devices - desktop", width: 1200, fixtures,
+      why: "F7/F11: pairing is a link row to another page; trust mode and networks are config words -> one Devices page.",
+      current: <Issue n={1} tip="Pairing is a link to another page" block>{stage(H, <SettingsPage page="security" />)}</Issue>,
+      proposed: stage(1250, <Page />),
+    },
+    {
+      title: "Devices - pairing states", width: 1200, fixtures,
+      why: "Audit §4: QR + numeric code kept, nothing auto-approved. Draw each state a first-time user meets.",
+      steps: [
+        { label: "no reachable address", proposed: stage(760, <Page phase="unreachable" devices={[]} r="s" />) },
+        { label: "code ready", proposed: stage(1100, <Page phase="ready" devices={[]} r="t" />) },
+        { label: "device asks to join", proposed: stage(1200, <Page phase="request" r="u" />) },
+        { label: "approved", proposed: stage(1200, <Page phase="done" r="v" />) },
+      ],
+    },
+    {
+      title: "Devices - unpair and legacy", width: 1200, fixtures,
+      why: "Remove asks first (issue #1216); legacy trust sits under Advanced with a plain warning and a Save bar.",
+      steps: [
+        { label: "unpair confirm", proposed: stage(900, <Page confirm="iphone" r="w" />) },
+        { label: "legacy chosen", proposed: stage(1500, <Page legacy advancedOpen r="x" />) },
+      ],
+    },
+    {
+      title: "Devices - click through", width: 1200, fixtures,
+      why: "Unpair lives in the ⋮ menu; the confirm names the device; Cancel keeps it (S5, #1216).",
+      proposed: stage(900, <Page r="y" />),
+      script: [
+        { say: "Open the menu of Dana's iPhone", target: '[data-testid="device-iphone"] [data-testid="next-menu"]', act: "click" },
+        { say: "Unpair", target: '[data-testid="device-iphone"] [role="menuitem"]:last-child', act: "click" },
+        { say: "Confirm names the device", target: "unpair-dialog", act: "spot" },
+        { say: "Cancel keeps it", target: "unpair-cancel", act: "click" },
+      ],
+    },
+    {
+      title: "Devices - phone", phone: true, fixtures,
+      why: "F10: QR on top, device rows with a ⋮ menu, confirm fills the screen.",
+      current: <Issue n={2} tip="Long form, pair link buried" block><div style={{ height: 760 }}><SettingsPage page="security" /></div></Issue>,
+      proposed: <Fix n={2} tip="QR first, devices below" block><div style={{ height: 760 }}><NextPhone page="devices" setup={null} pages={{ devices: <PhoneBody r="p" /> }} /></div></Fix>,
+    },
+  ],
+};
+export default mock;
