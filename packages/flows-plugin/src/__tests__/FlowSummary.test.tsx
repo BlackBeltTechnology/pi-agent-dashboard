@@ -14,7 +14,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import type React from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { FlowHeaderActions } from "../client/FlowHeaderActions.js";
-import { useIsolatedLocalStorage, entry, fetchMock, registry as harnessRegistry, publishCatalog, started, tree as harnessTree } from "./flows-test-harness.js";
+import { entry, fetchMock, registry as harnessRegistry, tree as harnessTree, publishCatalog, started, useIsolatedLocalStorage } from "./flows-test-harness.js";
 
 useIsolatedLocalStorage();
 
@@ -29,9 +29,10 @@ import {
   UiPrimitiveProvider,
 } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
-import type { FlowAgentState, FlowState } from "../types.js";
 import { FlowDashboard } from "../client/FlowDashboard.js";
 import { flowCollapseKey } from "../client/flow-collapse-storage.js";
+import type { FlowAgentState, FlowState } from "../types.js";
+import { registerHostStatePrimitives } from "./host-state-primitives.js";
 
 // Panels default to collapsed now; these cases inspect the body, so the
 // session's summary starts expanded. See change: flows-dock-chip-and-panel-actions (D10).
@@ -57,6 +58,7 @@ function Summary({ flowState, sessionId, headerActions }: { flowState: FlowState
 }
 
 const registry = createUiPrimitiveRegistry();
+registerHostStatePrimitives(registry);
 registerUiPrimitive(
   registry,
   UI_PRIMITIVE_KEYS.markdownContent,
@@ -486,12 +488,12 @@ describe("summary mode header actions (E23)", () => {
   });
 });
 
+import type { DashboardEvent as E57Event } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 /**
  * E57: frozen cards from the plugin slice; a late per-step event after
  * completion changes nothing. See change: update-flows-plugin (flow-summary-view).
  */
 import { reduceFlowEvent } from "../reducer.js";
-import type { DashboardEvent as E57Event } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 
 describe("summary mode frozen cards from the plugin slice (E57)", () => {
   const ev = (eventType: string, data: Record<string, unknown>) =>

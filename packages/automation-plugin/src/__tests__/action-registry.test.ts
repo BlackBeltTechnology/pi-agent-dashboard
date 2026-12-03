@@ -249,3 +249,39 @@ describe("collection ignores entries whose provider is not the key source (SE19)
     expect(warn).toHaveBeenCalledTimes(1);
   });
 });
+
+// test-plan #E35 (server half): `summarize(payload)` on an action contribution.
+// See change: externalize-flows-and-subagents (C9).
+describe("action summary (E35)", () => {
+  const reg = (summarize?: (p: Record<string, unknown>) => string | undefined) => ({
+    id: "x.run",
+    source: "x",
+    label: "X",
+    buildPrompt: () => "p",
+    ...(summarize ? { summarize } : {}),
+  });
+
+  it("returns the contribution's summary", () => {
+    const r = new ActionRegistry({ warn: () => {} });
+    r.register(reg((p) => `flow ${String(p.flow)}`));
+    expect(r.summarize("x.run", { flow: "nightly" })).toBe("flow nightly");
+  });
+
+  it("returns undefined for an unknown kind or a contribution without summarize", () => {
+    const r = new ActionRegistry({ warn: () => {} });
+    r.register(reg());
+    expect(r.summarize("x.run", {})).toBeUndefined();
+    expect(r.summarize("nope.run", {})).toBeUndefined();
+  });
+
+  it("a throwing or non-string summarize yields undefined and one warning naming the source", () => {
+    const warn = vi.fn();
+    const r = new ActionRegistry({ warn });
+    r.register(reg(() => { throw new Error("boom"); }));
+    expect(r.summarize("x.run", {})).toBeUndefined();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain('"x"');
+    r.summarize("x.run", {});
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+});

@@ -15,12 +15,18 @@
  *
  * See change: surface-concurrent-ask-user-prompts, harden-multi-ask-panel.
  */
+
+import { registerPromptComponent } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MultiAskPanel } from "../components/chat/MultiAskPanel.js";
 import { ThemeProvider } from "../components/settings/ThemeProvider.js";
 import type { ChatMessage, InteractiveUiRequest } from "../lib/chat/event-reducer.js";
 import { derivePendingFreeFloating } from "../lib/chat/pending-free-floating.js";
+
+// The core registry pre-registers no widget-bar type; a plugin registers its own. Stand-in for one.
+// See change: externalize-flows-and-subagents (C5).
+registerPromptComponent({ type: "test-widget-bar", placement: "widget-bar" });
 
 afterEach(() => cleanup());
 
@@ -209,7 +215,7 @@ describe("derivePendingFreeFloating — panel-vs-inline placement", () => {
   it("E3 a widget-bar ask never enters the panel", () => {
     const wb = {
       ...confirmReq("pw", "Architect", "plan"),
-      params: { title: "Architect", _promptBusComponent: { type: "architect-prompt" } },
+      params: { title: "Architect", _promptBusComponent: { type: "test-widget-bar" } },
     };
     const messages: ChatMessage[] = [uiRow("pw"), uiRow("p1")];
     const requests = [wb, confirmReq("p1", "Free ask", "y")];
@@ -221,7 +227,7 @@ describe("derivePendingFreeFloating — panel-vs-inline placement", () => {
   it("E4 widget-bar precedence beats tool-pairing", () => {
     const wb = {
       ...confirmReq("pw", "Architect", "plan"),
-      params: { title: "Architect", _promptBusComponent: { type: "architect-prompt" } },
+      params: { title: "Architect", _promptBusComponent: { type: "test-widget-bar" } },
     };
     const messages: ChatMessage[] = [uiRow("pw", "tool-call-9"), uiRow("p1")];
     const requests = [wb, confirmReq("p1", "Free ask", "y")];

@@ -16,7 +16,7 @@
  * See change: add-plugin-ui-primitive-registry.
  */
 import type { ComponentType, ReactNode } from "react";
-import type { ModelInfo } from "../types.js";
+import type { DashboardSession, DecoratorDescriptor, ModelInfo } from "../types.js";
 
 /**
  * Frozen set of stable string keys identifying registered UI primitives.
@@ -85,6 +85,20 @@ export const UI_PRIMITIVE_KEYS = {
   /** Small elapsed-time badge: live ticking from `startedAt`, static for `duration`.
    *  See change: decouple-plugins-from-core (D8). */
   elapsedBadge: "ui:elapsed-badge",
+  /** Hook: the host's mobile-layout flag (viewport < 768px wide OR < 600px tall).
+   *  See change: externalize-flows-and-subagents (D6). */
+  useIsMobile: "ui:use-is-mobile",
+  /** Hook: the enclosing host action-list menu state, `undefined` outside a menu.
+   *  See change: externalize-flows-and-subagents (D6). */
+  useActionListMenu: "ui:use-action-list-menu",
+  /** Gate banner for one flow, from the session's `gate` decorators. */
+  gateSlot: "ui:gate-slot",
+  /** Breadcrumb step indicator, from the session's `breadcrumb` decorators. */
+  breadcrumbSlot: "ui:breadcrumb-slot",
+  /** Per-agent metric line, from the session's `agent-metric` decorators. */
+  agentMetricSlot: "ui:agent-metric-slot",
+  /** Helper: aggregate `gate` decorators for a flow (most-restrictive-wins). */
+  aggregateGateState: "ui:aggregate-gate-state",
 } as const;
 
 /** Union of all valid UI primitive keys (literal-string narrowed). */
@@ -446,6 +460,43 @@ export interface UiElapsedBadgeProps {
   duration?: number;
 }
 
+/**
+ * State of the host action-list menu enclosing a claim (`ui:use-action-list-menu`).
+ * See change: externalize-flows-and-subagents (D6).
+ */
+export interface UiActionListMenuState {
+  /** Called after an enabled item was activated (handler already ran); the host closes its menu. */
+  onActivate?: () => void;
+  /** True while the hosting menu is open (undefined when the host does not report it). */
+  open?: boolean;
+}
+
+/** Session slice the extension-UI slot primitives read. */
+export type UiDecoratedSession = Pick<DashboardSession, "uiDecorators"> | undefined;
+
+/** Props of `ui:gate-slot`. */
+export interface UiGateSlotProps {
+  session: UiDecoratedSession;
+  flowId: string;
+}
+
+/** Props of `ui:breadcrumb-slot`. */
+export interface UiBreadcrumbSlotProps {
+  session: UiDecoratedSession;
+}
+
+/** Props of `ui:agent-metric-slot`. */
+export interface UiAgentMetricSlotProps {
+  session: UiDecoratedSession;
+  agentId: string;
+}
+
+/** Result of `ui:aggregate-gate-state`: `available:false` when any gate blocks; reasons newline-joined. */
+export interface UiGateState {
+  available: boolean;
+  reason?: string;
+}
+
 export interface UiPrimitiveMap {
   "ui:agent-card": ComponentType<UiAgentCardProps>;
   "ui:markdown-content": ComponentType<UiMarkdownContentProps>;
@@ -468,6 +519,12 @@ export interface UiPrimitiveMap {
   "ui:path-picker": ComponentType<UiPathPickerDialogProps>;
   "ui:chat-view": ComponentType<UiChatViewProps>;
   "ui:elapsed-badge": ComponentType<UiElapsedBadgeProps>;
+  "ui:use-is-mobile": () => boolean;
+  "ui:use-action-list-menu": () => UiActionListMenuState | undefined;
+  "ui:gate-slot": ComponentType<UiGateSlotProps>;
+  "ui:breadcrumb-slot": ComponentType<UiBreadcrumbSlotProps>;
+  "ui:agent-metric-slot": ComponentType<UiAgentMetricSlotProps>;
+  "ui:aggregate-gate-state": (decorators: Record<string, DecoratorDescriptor> | undefined, flowId: string) => UiGateState;
 }
 
 /**

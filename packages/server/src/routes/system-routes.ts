@@ -14,8 +14,8 @@ import type { ServerToBrowserMessage } from "@blackbelt-technology/pi-dashboard-
 import type { BridgeLoadSource, PluginStatus } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/plugin-status.js";
 import { parseLaunchSource } from "@blackbelt-technology/pi-dashboard-shared/dashboard-starter.js";
 import { ELECTRON_RESTART_EXIT_CODE, restartsViaElectron } from "@blackbelt-technology/pi-dashboard-shared/electron-restart.js";
-import { GENERIC_NETWORK_DENIED_HINT, type HealthNetworkAccessField, NETWORK_NOT_ALLOWED } from "@blackbelt-technology/pi-dashboard-shared/network-denial-signal.js";
 import { LOCAL_PROOF_REQUIRED } from "@blackbelt-technology/pi-dashboard-shared/local-proof-signal.js";
+import { GENERIC_NETWORK_DENIED_HINT, type HealthNetworkAccessField, NETWORK_NOT_ALLOWED } from "@blackbelt-technology/pi-dashboard-shared/network-denial-signal.js";
 import { ToolResolver, whichSync } from "@blackbelt-technology/pi-dashboard-shared/platform/binary-lookup.js";
 import { getGitSourceReadout } from "@blackbelt-technology/pi-dashboard-shared/platform/git-source.js";
 import { resolveNativeTsLoader } from "@blackbelt-technology/pi-dashboard-shared/platform/ts-loader-select.mjs";
@@ -46,13 +46,13 @@ import {
   runtimePluginRegistryHash,
 } from "../lib/client-dist.js";
 import { bootParentPid, computeBootParentAlive, readLivePpid } from "../lifecycle/boot-parent-liveness.js";
+import { exitBarrier, scheduleExit } from "../lifecycle/credential-exit-barrier.js";
 import { ensureInstanceId, instanceIdHealthFields } from "../lifecycle/instance-id.js";
 import { computeEffectiveLaunchSource } from "../lifecycle/launch-source-effective.js";
 import type { EventLoopSpikeMetrics } from "../metrics/eventloop-spike-metrics.js";
 import type { HydrationMetrics } from "../metrics/hydration-metrics.js";
 import { getModelProxyStatus } from "../model-proxy/registry-singleton.js";
 import { type DroppedFrameStats, EMPTY_DROPPED_FRAME_STATS, EMPTY_SOCKET_BUFFER_OCCUPANCY, type SocketBufferOccupancy } from "../pairing/browser-gateway.js";
-import { exitBarrier, scheduleExit } from "../lifecycle/credential-exit-barrier.js";
 import { recordExitIntent } from "../persistence/boot-state.js";
 import { EMPTY_STORE_RETENTION, EMPTY_TRIM_STATS, type StoreRetention, type TrimStats } from "../persistence/memory-event-store.js";
 import type { MetaPersistence } from "../persistence/meta-persistence.js";
@@ -105,9 +105,9 @@ import {
   readRuntimeState,
 } from "@blackbelt-technology/pi-dashboard-shared/runtime-overlay/state.js";
 import { recognizeTrustedTypesMode } from "@blackbelt-technology/pi-dashboard-shared/trusted-types-mode.js";
-import { createRuntimeHealthProvider, redactRuntimeHealth } from "../runtime-overlay/runtime-health.js";
 import { getPluginEntryStats } from "../plugin-entry-stats.js";
 import { getPluginPolicyRegistry } from "../plugin-policy-registry.js";
+import { createRuntimeHealthProvider, redactRuntimeHealth } from "../runtime-overlay/runtime-health.js";
 import type { NetworkGuard } from "./route-deps.js";
 
 /**
@@ -1448,9 +1448,10 @@ export function registerSystemRoutes(
           // See change: fix-backpressure-status-and-subagent-frames.
           statusReconcileQueued: serverToBrowser.statusReconcileQueued,
           statusReconcileSent: serverToBrowser.statusReconcileSent,
-          // Subagent end / liveness frames deferred instead of shed. Not a
-          // drop. See change: fix-background-subagent-ghost-rows (D6).
-          deferredSubagentFrames: serverToBrowser.deferredSubagentFrames,
+          // Plugin-owned frames deferred instead of shed, by owner id. Not a
+          // drop. See changes: fix-background-subagent-ghost-rows (D6),
+          // externalize-flows-and-subagents (D5).
+          deferredFramesByOwner: serverToBrowser.deferredFramesByOwner,
         };
       })(),
       // Browser-socket `bufferedAmount` occupancy. The drop counters are

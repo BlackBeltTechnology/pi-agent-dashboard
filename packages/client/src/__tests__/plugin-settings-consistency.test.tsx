@@ -16,7 +16,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { applyPluginConfigUpdate, CurrentPluginLayer, createSlotRegistry, PluginContextProvider, type RegisteredSource, SettingsDraftProvider, type SettingsDraftRegistry } from "@blackbelt-technology/dashboard-plugin-runtime/host";
-import { withUiPrimitiveProvider } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
+import { FixtureSettings, withUiPrimitiveProvider } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import type React from "react";
@@ -30,21 +30,21 @@ import { DEFAULTS, KNOWN_KEYS } from "../../../blackhole-plugin/src/shared/black
 import { BrowserSettings } from "../../../browser-plugin/src/client/BrowserSettings.js";
 import { ChatGatewaySettings } from "../../../chat-gateway/src/client/ChatGatewaySettings.js";
 import { CostSettings } from "../../../cost-estimator/src/client/CostEstimator.js";
-import { FlowsSettings } from "../../../flows-plugin/src/client/FlowsSettings.js";
 import { GoalPluginSettings } from "../../../goal-plugin/src/client/GoalPluginSettings.js";
 import { GrammarSettings } from "../../../grammar-plugin/src/GrammarSettings.js";
 import { McpSettings } from "../../../mcp-client-plugin/src/client/McpSettings.js";
 import { ObsSettingsCard } from "../../../obs-studio-plugin/src/client/ObsSettingsCard.js";
 import { QuotaSettings } from "../../../quota-plugin/src/QuotaSettings.js";
-import { SubagentsSettings } from "../../../subagents-plugin/src/client/SubagentsSettings.js";
 import { SystemOneSettings } from "../../../system-one-plugin/src/client/SystemOneSettings.js";
 
 const PACKAGES_ROOT = path.resolve(__dirname, "../../..");
+/** Fixture plugin directory (relative to `packages/`). */
+const FIXTURE_DIR = "dashboard-plugin-runtime/src/test-support/fixture-plugin";
 
 type FetchRoute = (url: string, init?: RequestInit) => unknown;
 
 interface PluginCase {
-  /** Package directory under `packages/`. */
+  /** Package directory under `packages/` (or the fixture plugin directory). */
   dir: string;
   Component: () => React.ReactElement;
   /** Fixture `plugin_config_update` payloads, by plugin id (own id first). */
@@ -215,8 +215,9 @@ const PLUGINS: PluginCase[] = [
   { dir: "system-one-plugin", Component: SystemOneSettings, routes: [["/keys", { keys: {} }], ["/consumers", { consumers: [] }], ["/config", SYSTEM_ONE_CONFIG]], ready: "system-one-settings", minSwitches: 1 },
   { dir: "obs-studio-plugin", Component: ObsSettingsCard, routes: [["/instances", { instances: [] }]], ready: "obs-settings-none", minSwitches: 0 },
   { dir: "goal-plugin", Component: GoalPluginSettings, ready: "goal-settings-auto-respawn-default", minSwitches: 1 },
-  { dir: "flows-plugin", Component: FlowsSettings, configs: { flows: {} }, ready: "flows-edit-mode-toggle", minSwitches: 1 },
-  { dir: "subagents-plugin", Component: SubagentsSettings, configs: { subagents: { inheritContext: true } }, ready: "[role=switch]", minSwitches: 1 },
+  // The fixture plugin stands in for the externalized flows/subagents panels (their E6 checks live in
+  // each plugin's own `settings-kit-adoption.test.tsx`). See change: externalize-flows-and-subagents (task 5.3).
+  { dir: FIXTURE_DIR, Component: FixtureSettings, configs: { fixture: {} }, ready: "fixture-enabled-toggle", minSwitches: 1 },
 ];
 
 function installFetch(routes: Array<[string, unknown]> = []) {

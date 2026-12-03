@@ -3,9 +3,18 @@
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { type ClaimEntry, createSlotRegistry } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { mdiFileDocumentOutline, mdiMagnify, mdiRobotOutline, mdiWrenchOutline } from "@mdi/js";
-import { describe, expect, it } from "vitest";
-import { getSummary, getToolIcon } from "../chat/tool-summary.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  __resetClaimSummaryWarningsForTests,
+  getClaimDisplayCategory,
+  getSummary,
+  getToolIcon,
+  isToolCallKindVisible,
+  toolIcons,
+  toolSummaries,
+} from "../chat/tool-summary.js";
 
 describe("getSummary", () => {
   it("renders a known tool summary", () => {
@@ -28,17 +37,83 @@ describe("getToolIcon", () => {
   });
 });
 
-// Agent-related tools keep their collapsed summary + icon in core, as tool-name
-// data that needs no plugin (test-plan #E37; spec agent-tool-rendering).
-describe("Agent tool summary stays in core (E37)", () => {
-  it("Agent has a descriptive summary", () => {
-    expect(getSummary("Agent", { subagent_type: "Explore", description: "Fix auth bug" })).toBe("Explore: Fix auth bug");
+// Presentation for a plugin's tools comes from its enabled `tool-renderer` claim; core holds none
+// (test-plan #E1-#E4, #E37; spec plugin-tool-presentation). See change: externalize-flows-and-subagents.
+const AGENT_ARGS = { subagent_type: "Explore", description: "Fix auth bug" };
+const agentClaim = (over: Record<string, unknown> = {}): ClaimEntry =>
+  ({
+    pluginId: "subagents",
+    priority: 100,
+    slot: "tool-renderer",
+    toolName: "Agent",
+    icon: mdiRobotOutline,
+    summary: (args?: Record<string, unknown>) => `${args?.subagent_type ?? "Agent"}: ${String(args?.description ?? "")}`,
+    ...over,
+  }) as unknown as ClaimEntry;
+
+describe("claim-supplied tool presentation", () => {
+  beforeEach(() => __resetClaimSummaryWarningsForTests());
+  afterEach(() => vi.restoreAllMocks());
+
+  it("E1: an enabled claim supplies the summary and icon", () => {
+    const registry = createSlotRegistry();
+    registry.addClaim(agentClaim());
+    expect(getSummary("Agent", AGENT_ARGS, registry)).toBe("Explore: Fix auth bug");
+    expect(getToolIcon("Agent", registry)).toBe(mdiRobotOutline);
   });
 
-  it("Agent has the robot icon", () => {
-    expect(getToolIcon("Agent")).toBe(mdiRobotOutline);
+  it("E2: without a claim Agent is generic and core keeps no Agent key", () => {
+    const registry = createSlotRegistry();
+    expect(getSummary("Agent", AGENT_ARGS, registry)).toBe("Agent");
+    expect(getSummary("Agent", AGENT_ARGS)).toBe("Agent");
+    expect(getToolIcon("Agent", registry)).toBe(mdiWrenchOutline);
+    expect("Agent" in toolSummaries).toBe(false);
+    expect("Agent" in toolIcons).toBe(false);
   });
 
+  it("E3: a throwing summary falls back to generic with one warning naming plugin and tool", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const registry = createSlotRegistry();
+    registry.addClaim(
+      agentClaim({
+        summary: () => {
+          throw new Error("boom");
+        },
+      }),
+    );
+    expect(getSummary("Agent", AGENT_ARGS, registry)).toBe("Agent");
+    expect(getSummary("Agent", AGENT_ARGS, registry)).toBe("Agent");
+    expect(warn).toHaveBeenCalledTimes(1);
+    const msg = String(warn.mock.calls[0][0]);
+    expect(msg).toContain("subagents");
+    expect(msg).toContain("Agent");
+  });
+
+  it("E4: a claim of a disabled plugin is ignored", () => {
+    const registry = createSlotRegistry();
+    registry.addClaim(agentClaim());
+    registry.setEnabledSet(new Set(["other"]));
+    expect(getSummary("Agent", AGENT_ARGS, registry)).toBe("Agent");
+    expect(getToolIcon("Agent", registry)).toBe(mdiWrenchOutline);
+  });
+
+  it("a core tool keeps its core summary even when a claim exists for it", () => {
+    const registry = createSlotRegistry();
+    registry.addClaim(agentClaim({ toolName: "read", summary: () => "claimed" }));
+    expect(getSummary("read", { path: "/a" }, registry)).toBe("Read /a");
+  });
+
+  it("reads the enabled claim's displayCategory", () => {
+    const registry = createSlotRegistry();
+    registry.addClaim(agentClaim({ displayCategory: "agent" }));
+    expect(getClaimDisplayCategory("Agent", registry)).toBe("agent");
+    expect(getClaimDisplayCategory("other_tool", registry)).toBeUndefined();
+    registry.setEnabledSet(new Set());
+    expect(getClaimDisplayCategory("Agent", registry)).toBeUndefined();
+  });
+});
+
+describe("tool-summary.ts boundary", () => {
   it("tool-summary.ts imports no plugin and no plugin runtime (works with the plugin absent)", () => {
     const src = readFileSync(resolve(__dirname, "../chat/tool-summary.ts"), "utf8");
     const specifiers = [...src.matchAll(/from\s+["']([^"']+)["']/g)].map((m) => m[1]);
@@ -46,28 +121,52 @@ describe("Agent tool summary stays in core (E37)", () => {
   });
 });
 
-// See change: add-agent-control-renderer (test-plan E5).
-describe("AgentControl summary and icon (E5)", () => {
-  const rows: Array<[Record<string, unknown>, string]> = [
-    [{ action: "wait", ids: ["bg-12f7db"], until: "all" }, "Wait bg-12f7db · until all"],
-    [{ action: "wait" }, "Wait every live child · until any"],
-    [{ action: "cancel", ids: "all" }, "Cancel all"],
-    [{ action: "reply", replies: [{}, {}] }, "Reply 2 replies"],
-    [{ action: "list" }, "List"],
-    [{ action: "steer", id: "bg-1", mode: "followUp" }, "Steer bg-1 · follow-up"],
-    [{ action: "steer", id: "bg-1", mode: "steer" }, "Steer bg-1 · steer now"],
-    [{ action: "messages", id: "bg-1" }, "Messages bg-1"],
-    [{ action: "frobnicate" }, "frobnicate"],
-    [{}, "AgentControl"],
-  ];
-  it.each(rows)("%j → %s", (args, expected) => {
-    expect(getSummary("AgentControl", args)).toBe(expected);
+// See changes: add-agent-control-renderer (test-plan E5), externalize-flows-and-subagents (D2).
+// AgentControl presentation now comes from the subagents plugin's claim; the verb/target rows
+// moved to packages/subagents-plugin/src/client/__tests__/agentControlSummary.test.ts.
+describe("AgentControl summary and icon (E5) via claim", () => {
+  const claim = (): ClaimEntry =>
+    ({
+      pluginId: "subagents",
+      priority: 100,
+      slot: "tool-renderer",
+      toolName: "AgentControl",
+      Component: () => null,
+      summary: (args?: Record<string, unknown>) => `S:${String(args?.action ?? "")}`,
+      icon: mdiRobotOutline,
+    }) as ClaimEntry;
+  it("core ships no AgentControl summary or icon; without a claim it is generic", () => {
+    const registry = createSlotRegistry();
+    expect(Object.keys(toolSummaries)).not.toContain("AgentControl");
+    expect(Object.keys(toolIcons)).not.toContain("AgentControl");
+    expect(getSummary("AgentControl", { action: "list" }, registry)).toBe("AgentControl");
+    expect(getToolIcon("AgentControl", registry)).toBe(mdiWrenchOutline);
   });
-  it("tolerates malformed args", () => {
-    expect(getSummary("AgentControl", { action: "wait", ids: 7, until: {} })).toBe("Wait every live child · until any");
-    expect(getSummary("AgentControl", { action: "reply", replies: "x" })).toBe("Reply");
+  it("an enabled claim supplies the summary and the robot icon", () => {
+    const registry = createSlotRegistry();
+    registry.addClaim(claim());
+    expect(getSummary("AgentControl", { action: "list" }, registry)).toBe("S:list");
+    expect(getToolIcon("AgentControl", registry)).toBe(mdiRobotOutline);
   });
-  it("uses the robot icon", () => {
-    expect(getToolIcon("AgentControl")).toBe(mdiRobotOutline);
+});
+
+// See change: externalize-flows-and-subagents (D10 C3; test-plan E29, E30).
+describe("isToolCallKindVisible — plugin-declared categories", () => {
+  const withAgent = () => {
+    const registry = createSlotRegistry();
+    registry.registerPlugin({ id: "subagents", displayName: "Subagents", toolCallCategories: [{ id: "agent", label: "Agent", default: true }] });
+    return registry;
+  };
+  const core = { read: true, bash: true, edit: true, generic: true };
+
+  it("an absent key resolves through the declared default", () => {
+    expect(isToolCallKindVisible(core, "agent", withAgent())).toBe(true);
+  });
+  it("a stored false hides the declared category and a stored true shows it", () => {
+    expect(isToolCallKindVisible({ ...core, agent: false }, "agent", withAgent())).toBe(false);
+    expect(isToolCallKindVisible({ ...core, agent: true }, "agent", withAgent())).toBe(true);
+  });
+  it("core keys read their stored value", () => {
+    expect(isToolCallKindVisible({ ...core, bash: false }, "bash", withAgent())).toBe(false);
   });
 });

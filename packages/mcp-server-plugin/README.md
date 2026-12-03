@@ -84,7 +84,6 @@ caller's tier. Do not edit the table by hand.
 | `list_automation` | observe | GET /api/plugins/automation/list |
 | `run_automation` | control | POST /api/plugins/automation/run |
 | `stop_automation` | control | POST /api/plugins/automation/stop |
-| `flows_control` | operate | POST /api/plugins/flows/control |
 | `list_models` | observe | GET /api/models |
 | `list_providers` | observe | GET /api/providers |
 | `set_providers` | operate | PUT /api/providers |
@@ -187,6 +186,7 @@ caller's tier. Do not edit the table by hand.
 | `openspec_groups_assignments` | control | PUT /api/openspec/groups/assignments |
 | `openspec_groups_change_order` | control | PUT /api/openspec/groups/change-order |
 | `pi_retry` | control | PUT /api/pi-retry |
+| `flows_control` | operate | POST /api/plugins/flows/control |
 
 <!-- tools:end -->
 

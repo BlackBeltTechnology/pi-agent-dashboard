@@ -1,6 +1,8 @@
 /**
  * Client path of `plugin_event_carry` — test-plan F1, F2 for change:
  * move-subagents-to-plugin (D2). Drives the REAL hook with real state setters.
+ * Core copy drives the FIXTURE plugin (the real-subagents twin lives in
+ * `packages/subagents-plugin/src/__tests__/`). See change: externalize-flows-and-subagents (task 5.2).
  */
 import type { ServerToBrowserMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
@@ -9,7 +11,7 @@ import { useRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { createInitialState, type SessionState } from "../../lib/chat/event-reducer.js";
 import { HISTORY_GAP_ROW_ID, type HistoryGapState } from "../../lib/chat/history-gap.js";
-import { subagentsOf } from "../../test-support/subagents-reducer-slice.js";
+import { fixtureOf } from "../../test-support/fixture-plugin-slice.js";
 import { type MessageHandlerSetters, useMessageHandler } from "../useMessageHandler.js";
 
 const SID = "s1";
@@ -48,11 +50,11 @@ const headTailReplay = (): ServerToBrowserMessage => ({
   ],
 }) as ServerToBrowserMessage;
 const carryOf = (events: Array<{ seq: number; event: DashboardEvent }>): ServerToBrowserMessage =>
-  ({ type: "plugin_event_carry", sessionId: SID, pluginId: "subagents", events }) as ServerToBrowserMessage;
+  ({ type: "plugin_event_carry", sessionId: SID, pluginId: "fixture", events }) as ServerToBrowserMessage;
 
-const entry = (index: number) => ev("subagent_entry", { agentId: "a1", index, entry: { kind: "text", text: `s${index}` } });
+const entry = (index: number) => ev("fixture_progress", { id: "a1", index });
 const carry90 = () => carryOf([
-  { seq: 9000, event: ev("subagent_created", { id: "a1", type: "t", description: "d" }) },
+  { seq: 9000, event: ev("fixture_started", { id: "a1" }) },
   ...Array.from({ length: 89 }, (_, i) => ({ seq: 9001 + i, event: entry(i) })),
 ]);
 
@@ -69,7 +71,7 @@ describe("plugin_event_carry client path", () => {
     expect(state.messages.some((m) => m.id === HISTORY_GAP_ROW_ID)).toBe(true);
     expect(h.get().gaps.get(SID)!.gapCount).toBe(12019);
     expect(h.get().maxSeqs.get(SID)).toBe(maxSeq);
-    expect(subagentsOf(state).get("a1")?.entries?.length).toBe(89);
+    expect(fixtureOf(state).get("a1")?.events).toBe(90);
   });
 
   it("carry before a head-tail replay survives the replay's reset", () => {
@@ -77,10 +79,10 @@ describe("plugin_event_carry client path", () => {
     h.fire(windowMsg);
     h.fire(carry90());
     h.fire(headTailReplay());
-    expect(subagentsOf(h.get().states.get(SID)!).get("a1")?.entries?.length).toBe(89);
+    expect(fixtureOf(h.get().states.get(SID)!).get("a1")?.events).toBe(90);
   });
 
-  it("F2: backfilling a range that contains a carried seq leaves the timeline with index 5 once", () => {
+  it("F2: backfilling a range that contains a carried seq folds it once", () => {
     const h = mount();
     h.fire(windowMsg);
     h.fire(headTailReplay());
@@ -93,9 +95,8 @@ describe("plugin_event_carry client path", () => {
       servedTo: 9007,
       remainingGapCount: 100,
     } as ServerToBrowserMessage);
-    const entries = subagentsOf(h.get().states.get(SID)!).get("a1")!.entries!;
-    expect(entries.filter((e) => e !== undefined)).toHaveLength(89);
-    expect(entries[5]).toEqual({ kind: "text", text: "s5" });
+    // A carried seq re-delivered by a backfill folds once (the per-index timeline twin is the plugin's own test).
+    expect(fixtureOf(h.get().states.get(SID)!).get("a1")?.events).toBe(90);
   });
 
   it("a carry for a plugin with no slice changes nothing", () => {
@@ -103,7 +104,7 @@ describe("plugin_event_carry client path", () => {
     h.fire(windowMsg);
     h.fire(headTailReplay());
     const before = h.get().states.get(SID)!;
-    h.fire({ type: "plugin_event_carry", sessionId: SID, pluginId: "nope", events: [{ seq: 9000, event: ev("subagent_created", { id: "x" }) }] } as ServerToBrowserMessage);
+    h.fire({ type: "plugin_event_carry", sessionId: SID, pluginId: "nope", events: [{ seq: 9000, event: ev("fixture_started", { id: "x" }) }] } as ServerToBrowserMessage);
     expect(h.get().states.get(SID)).toBe(before);
   });
 });

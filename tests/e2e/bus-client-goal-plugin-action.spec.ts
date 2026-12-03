@@ -44,7 +44,7 @@ async function spawnSession(client: BusClient, cwd: string): Promise<string> {
  *            and the deny-gate specifically rejects an unhandled pluginId
  *            (`plugin("<bogus>", …)` → NoPluginHandlerError) — proving goal is
  *            the allowed handler, not a blanket pass. The probe id MUST stay
- *            outside `KNOWN_PLUGIN_HANDLERS` (goal, flows, kb, automation); it
+ *            outside the handler set the server reports (`plugin_action_handlers`); it
  *            is a synthetic token, never a real plugin name that can be added.
  *            See change: stabilize-browser-e2e (baseline triage 4.2 drift:
  *            `flows` became a known handler, so it no longer trips the gate).

@@ -6,7 +6,7 @@
  * See change: harden-trust-and-credential-boundaries (D3; T-E21, E22);
  * harden-git-terminal-plugin-boundaries (D16; test-plan #SE24, #SE25, #SE40, #SP1, #SP5, #SX7).
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -254,15 +254,20 @@ describe("undeclared-emit warnings", () => {
   });
 });
 
-describe("E11 — flows manifest admits flow:set-edit-mode", () => {
-  // See change: stop-flows-edit-mode-project-writes (D5, test-plan #E11).
-  it("the seam delivers flow:set-edit-mode from plugin flows (real manifest emits)", () => {
-    const pkg = JSON.parse(readFileSync(resolve(__dirname, "../../../flows-plugin/package.json"), "utf-8")) as {
-      "pi-dashboard-plugin": { emits: string[] };
-    };
+describe("E11 — a manifest's declared emits are admitted by the seam", () => {
+  // See change: stop-flows-edit-mode-project-writes (D5, test-plan #E11). The fixture plugin directory is always
+  // present; the real flows manifest is asserted only while that package exists (absent in the removal tree).
+  // See change: externalize-flows-and-subagents (D7, task 5.4).
+  const flowsManifest = resolve(__dirname, "../../../flows-plugin/package.json");
+  const manifests: Array<[string, string, string]> = [
+    ["fixture", resolve(__dirname, "../../../dashboard-plugin-runtime/src/test-support/fixture-plugin/package.json"), "fixture:set-flag"],
+    ...(existsSync(flowsManifest) ? [["flows", flowsManifest, "flow:set-edit-mode"] as [string, string, string]] : []),
+  ];
+  it.each(manifests)("the seam delivers %s's declared emit from its real manifest", (id, file, eventType) => {
+    const pkg = JSON.parse(readFileSync(file, "utf-8")) as { "pi-dashboard-plugin": { emits: string[] } };
     const send = vi.fn(() => true);
-    const { emitter } = fakeHost({ flows: pkg["pi-dashboard-plugin"].emits });
-    expect(emitter("flows", send)("flow:set-edit-mode", { enabled: true })).toBe(true);
-    expect(send).toHaveBeenCalledWith("s1", expect.objectContaining({ eventType: "flow:set-edit-mode", data: { enabled: true } }));
+    const { emitter } = fakeHost({ [id]: pkg["pi-dashboard-plugin"].emits });
+    expect(emitter(id, send)(eventType, { enabled: true })).toBe(true);
+    expect(send).toHaveBeenCalledWith("s1", expect.objectContaining({ eventType, data: { enabled: true } }));
   });
 });

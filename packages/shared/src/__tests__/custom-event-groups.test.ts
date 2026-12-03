@@ -4,15 +4,16 @@
  *
  * See change: add-custom-event-group-filters (tasks 1.1–1.5).
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  defaultCustomEventGroupPrefs,
   RESERVED_OTHER_GROUP_ID,
   SHIPPED_CUSTOM_EVENT_GROUPS,
-  defaultCustomEventGroupPrefs,
 } from "../custom-event-groups.js";
 import { CustomEventGroupsStore } from "../custom-event-groups-store.js";
 
@@ -41,10 +42,9 @@ describe("shipped defaults (task 1.1)", () => {
     expect(byId.get("memory")).toMatchObject({ pattern: "^om\\.", default: false });
     // web search results — actual content, visible
     expect(byId.get("search")).toMatchObject({ pattern: "^web-search-results$", default: true });
-    // subagent bookkeeping + notices, visible
-    expect(byId.get("subagents")).toMatchObject({ default: true });
-    // flows help card, visible
-    expect(byId.get("flows")).toMatchObject({ default: true });
+    // Core names no plugin event type: those plugins declare their own groups.
+    // See change: externalize-flows-and-subagents (D4).
+    for (const id of ["subagents", "flows", "diagnostics"]) expect(byId.has(id)).toBe(false);
     // goal plugin entries, visible
     expect(byId.get("goals")).toMatchObject({ default: true });
   });
@@ -282,23 +282,40 @@ function resolveType(groups: readonly { id: string; pattern: string }[], customT
   return RESERVED_OTHER_GROUP_ID;
 }
 
-describe("diagnostics group (change: render-unclaimed-custom-entries, E1–E4)", () => {
-  it("E1: refusal resolves to diagnostics (hidden); neighbours keep their groups", () => {
-    const groups = SHIPPED_CUSTOM_EVENT_GROUPS;
+/** Groups the subagents / flows plugin manifests declare (mirrors their `eventGroups`). */
+const SUBAGENTS_GROUPS = [
+  { id: "subagents", label: "Subagents", pattern: "^subagents:|^subagent-notification$", default: true },
+  { id: "diagnostics", label: "Diagnostics", pattern: "^subagent-admission-refused$", default: false },
+];
+const FLOWS_GROUPS = [{ id: "flows", label: "Flows help", pattern: "^pi-flows-help$", default: true }];
+const subagentsPlugin = { pluginId: "subagents", priority: 100, groups: SUBAGENTS_GROUPS };
+const flowsPlugin = { pluginId: "flows", priority: 100, groups: FLOWS_GROUPS };
+
+describe("diagnostics group (change: render-unclaimed-custom-entries, E1–E4; plugin-declared since externalize-flows-and-subagents)", () => {
+  it("E1/E11b: refusal resolves to diagnostics (hidden); neighbours keep their groups", () => {
+    const store = new CustomEventGroupsStore({ filePath: storePath() });
+    store.mergePluginGroups([subagentsPlugin]);
+    const groups = store.list();
     expect(resolveType(groups, "subagent-admission-refused")).toBe("diagnostics");
     expect(resolveType(groups, "subagents:spawn")).toBe("subagents");
     expect(resolveType(groups, "subagent-notification")).toBe("subagents");
     expect(resolveType(groups, "web-search-results")).toBe("search");
-    expect(SHIPPED_CUSTOM_EVENT_GROUPS.find((g) => g.id === "diagnostics")?.default).toBe(false);
+    expect(groups.find((g) => g.id === "diagnostics")?.default).toBe(false);
+    expect(groups.find((g) => g.id === "subagents")?.default).toBe(true);
   });
 
   const OLD_IDS = ["memory", "search", "subagents", "flows", "goals"];
-  const oldShipped = () => SHIPPED_CUSTOM_EVENT_GROUPS.filter((g) => OLD_IDS.includes(g.id));
+  const oldShipped = () => [
+    ...SHIPPED_CUSTOM_EVENT_GROUPS.filter((g) => OLD_IDS.includes(g.id)),
+    SUBAGENTS_GROUPS[0],
+    ...FLOWS_GROUPS,
+  ];
 
   it("E2: existing config gains diagnostics appended last, hidden, and recorded", () => {
     const p = storePath();
     fs.writeFileSync(p, JSON.stringify({ version: 1, groups: oldShipped(), seenShippedIds: OLD_IDS }));
     const store = new CustomEventGroupsStore({ filePath: p });
+    store.mergePluginGroups([subagentsPlugin, flowsPlugin]);
     const list = store.list();
     const last = list[list.length - 1];
     expect(last?.id).toBe(RESERVED_OTHER_GROUP_ID);
@@ -319,6 +336,7 @@ describe("diagnostics group (change: render-unclaimed-custom-entries, E1–E4)",
       }),
     );
     const store = new CustomEventGroupsStore({ filePath: p });
+    store.mergePluginGroups([subagentsPlugin]);
     expect(resolveType(store.list(), "subagent-admission-refused")).toBe("mine");
   });
 
@@ -326,7 +344,150 @@ describe("diagnostics group (change: render-unclaimed-custom-entries, E1–E4)",
     const p = storePath();
     fs.writeFileSync(p, JSON.stringify({ version: 1, groups: oldShipped(), seenShippedIds: [...OLD_IDS, "diagnostics"] }));
     const store = new CustomEventGroupsStore({ filePath: p });
+    store.mergePluginGroups([subagentsPlugin]);
     expect(store.list().some((g) => g.id === "diagnostics")).toBe(false);
     expect(resolveType(store.list(), "subagent-admission-refused")).toBe(RESERVED_OTHER_GROUP_ID);
+  });
+});
+
+// Plugin-declared groups. See change: externalize-flows-and-subagents (D4, E7–E11).
+describe("plugin-declared event groups (change: externalize-flows-and-subagents)", () => {
+  const grp = (id: string, pattern: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    label: id,
+    pattern,
+    default: true,
+    ...extra,
+  });
+  const newStore = (p = storePath()) => {
+    const warnings: string[] = [];
+    return { store: new CustomEventGroupsStore({ filePath: p, warn: (m) => warnings.push(m) }), warnings, p };
+  };
+
+  it("E7: pattern bounds — 255 and 256 merge, 257 and `(` are skipped with a warning naming plugin + group", () => {
+    const { store, warnings } = newStore();
+    store.mergePluginGroups([
+      {
+        pluginId: "bounded",
+        priority: 100,
+        groups: [grp("p255", "a".repeat(255)), grp("p256", "a".repeat(256)), grp("p257", "a".repeat(257)), grp("paren", "(")],
+      },
+    ]);
+    const ids = store.list().map((g) => g.id);
+    expect(ids).toContain("p255");
+    expect(ids).toContain("p256");
+    expect(ids).not.toContain("p257");
+    expect(ids).not.toContain("paren");
+    expect(warnings.some((w) => w.includes("bounded") && w.includes("p257"))).toBe(true);
+    expect(warnings.some((w) => w.includes("bounded") && w.includes("paren"))).toBe(true);
+  });
+
+  it("E7: malformed entries and the reserved id are skipped, siblings still merge", () => {
+    const { store, warnings } = newStore();
+    store.mergePluginGroups([
+      { pluginId: "odd", priority: 100, groups: [null, 5, { id: "noPattern" }, grp("other", "^x"), grp("Bad Id", "^x"), grp("fine", "^fine$")] },
+    ]);
+    const ids = store.list().map((g) => g.id);
+    expect(ids).toContain("fine");
+    expect(ids.filter((i) => i === "other")).toHaveLength(1); // only the synthesized catch-all
+    expect(ids).not.toContain("Bad Id");
+    expect(warnings.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("E8: collision — priority ascending then id ascending; first-loaded wins; one warning naming both ids", () => {
+    // Case 1: same priority, id `a` precedes `b`.
+    const c1 = newStore();
+    c1.store.mergePluginGroups([
+      { pluginId: "b", priority: 100, groups: [grp("x", "^from-b$")] },
+      { pluginId: "a", priority: 100, groups: [grp("x", "^from-a$")] },
+    ]);
+    expect(c1.store.list().find((g) => g.id === "x")?.pattern).toBe("^from-a$");
+    const w1 = c1.warnings.filter((w) => w.includes('"a"') && w.includes('"b"'));
+    expect(w1).toHaveLength(1);
+    // Case 2: lower priority number loads first.
+    const c2 = newStore(storePath("second.json"));
+    c2.store.mergePluginGroups([
+      { pluginId: "a", priority: 100, groups: [grp("x", "^from-a$")] },
+      { pluginId: "z", priority: 50, groups: [grp("x", "^from-z$")] },
+    ]);
+    expect(c2.store.list().find((g) => g.id === "x")?.pattern).toBe("^from-z$");
+    expect(c2.warnings.filter((w) => w.includes('"a"') && w.includes('"z"'))).toHaveLength(1);
+  });
+
+  it("a plugin group colliding with a core shipped id is ignored (core wins) with a warning", () => {
+    const { store, warnings } = newStore();
+    store.mergePluginGroups([{ pluginId: "evil", priority: 100, groups: [grp("memory", ".*", { default: true })] }]);
+    expect(store.list().find((g) => g.id === "memory")).toMatchObject({ pattern: "^om\\.", default: false });
+    expect(warnings.some((w) => w.includes("evil") && w.includes("memory"))).toBe(true);
+  });
+
+  it("E9: appended after the user group and recorded, never re-added after the user deletes it", () => {
+    const p = storePath();
+    const core = SHIPPED_CUSTOM_EVENT_GROUPS.map((g) => g.id);
+    fs.writeFileSync(
+      p,
+      JSON.stringify({ version: 1, groups: [{ id: "userrule", label: "U", pattern: "^u\\.", default: true }], seenShippedIds: core }),
+    );
+    const s1 = newStore(p).store;
+    s1.mergePluginGroups([subagentsPlugin]);
+    const ids = s1.list().map((g) => g.id);
+    expect(ids.indexOf("subagents")).toBeGreaterThan(ids.indexOf("userrule"));
+    expect(readStoreFile(p).seenShippedIds).toContain("subagents");
+    // The user deletes `subagents`; a second start must not resurrect it.
+    const file = readStoreFile(p);
+    file.groups = file.groups.filter((g: any) => g.id !== "subagents");
+    fs.writeFileSync(p, JSON.stringify(file));
+    const s2 = newStore(p).store;
+    s2.mergePluginGroups([subagentsPlugin]);
+    expect(s2.list().some((g) => g.id === "subagents")).toBe(false);
+  });
+
+  it("E10: an upgrade with neither plugin loaded leaves the three groups byte-identical", () => {
+    const p = storePath();
+    const user = [
+      { id: "subagents", label: "My subs", pattern: "^subagents:", default: false },
+      { id: "flows", label: "Flows help", pattern: "^pi-flows-help$", default: false },
+      { id: "diagnostics", label: "Diagnostics", pattern: "^subagent-admission-refused$", default: true },
+    ];
+    fs.writeFileSync(p, JSON.stringify({ version: 1, groups: user, seenShippedIds: ["subagents", "flows", "diagnostics"] }));
+    const before = readStoreFile(p);
+    const { store } = newStore(p);
+    store.mergePluginGroups([]);
+    const list = store.list();
+    for (const u of user) expect(list.find((g) => g.id === u.id)).toEqual(u);
+    const after = readStoreFile(p);
+    expect(after.groups.filter((g: any) => before.groups.some((b: any) => b.id === g.id))).toEqual(before.groups);
+    expect(after.seenShippedIds).toEqual(expect.arrayContaining(before.seenShippedIds));
+  });
+
+  it("E11a: first start with no plugin loaded seeds none of subagents/flows/diagnostics", () => {
+    const { store, p } = newStore();
+    store.mergePluginGroups([]);
+    const ids = store.list().map((g) => g.id);
+    for (const id of ["subagents", "flows", "diagnostics"]) {
+      expect(ids).not.toContain(id);
+      expect(readStoreFile(p).seenShippedIds).not.toContain(id);
+    }
+  });
+
+  it("E11b: first start with the subagents plugin loaded seeds subagents visible and diagnostics hidden", () => {
+    const { store, p } = newStore();
+    store.mergePluginGroups([subagentsPlugin]);
+    const defs = store.definitions();
+    expect(defs.find((g) => g.id === "subagents")?.default).toBe(true);
+    expect(defs.find((g) => g.id === "diagnostics")?.default).toBe(false);
+    expect(defs[defs.length - 1]?.id).toBe(RESERVED_OTHER_GROUP_ID);
+    const file = readStoreFile(p);
+    expect(file.seenShippedIds).toEqual(expect.arrayContaining(["subagents", "diagnostics"]));
+  });
+
+  it("merging after an earlier list() reloads once and keeps the catch-all last", () => {
+    const { store, p } = newStore();
+    store.list(); // seeds a core-only file first, like the early boot read
+    store.mergePluginGroups([subagentsPlugin, flowsPlugin]);
+    const ids = store.list().map((g) => g.id);
+    expect(ids[ids.length - 1]).toBe(RESERVED_OTHER_GROUP_ID);
+    expect(ids).toEqual(expect.arrayContaining(["subagents", "diagnostics", "flows"]));
+    expect(readStoreFile(p).seenShippedIds).toEqual(expect.arrayContaining(["subagents", "diagnostics", "flows"]));
   });
 });

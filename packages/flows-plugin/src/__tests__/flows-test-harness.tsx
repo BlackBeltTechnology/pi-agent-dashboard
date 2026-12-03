@@ -11,8 +11,10 @@ import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/t
 import type React from "react";
 import { vi } from "vitest";
 import type { FlowCatalogEntry } from "../flow-catalog-contract.js";
+import { registerHostStatePrimitives } from "./host-state-primitives.js";
 
 export const registry = createUiPrimitiveRegistry();
+registerHostStatePrimitives(registry);
 const Dialog = (({ children, testId }: { children?: React.ReactNode; testId?: string }) => (
   <div data-testid={testId ?? "dialog"}>{children}</div>
 )) as unknown as { Footer: React.FC<{ children?: React.ReactNode }>; Cancel: React.FC<{ onClick: () => void; children?: React.ReactNode }> };

@@ -8,7 +8,7 @@
 # spawn, resume, set_model/thinking, rename, hide/unhide,
 # attach/detach_proposal) should use scripts/dashboard-bus.ts — the typed WS bus.
 # Flow commands are the flows plugin's: POST /api/plugins/flows/control
-#   '{"sessionId":"<id>","action":"flow.abort"}' (or bus `flow <id> abort`).
+#   '{"sessionId":"<id>","action":"flow.abort"}' (or bus `plugin flows flow.abort --session <id>`).
 #
 # Usage:
 #   ./dashboard-api.sh METHOD PATH [JSON_BODY]

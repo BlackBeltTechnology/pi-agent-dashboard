@@ -9,10 +9,18 @@
  * `FlowState.groups`, and a decision's chosen routes on its card.
  * See change: update-flows-plugin (D5, D6).
  */
-import type { FlowDetailEntry, FlowRecentTool } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+/** A recent tool call displayed on an agent card */
+export interface FlowRecentTool {
+  toolName: string;
+  inputPreview: string;
+}
 
-// Shared with the core architect state (not flow-run specific); re-exported.
-export type { FlowDetailEntry, FlowRecentTool };
+/** Detail history entry for agent detail view */
+export type FlowDetailEntry =
+  | { kind: "tool"; toolName: string; input: unknown; output?: unknown; isError: boolean }
+  | { kind: "text"; text: string }
+  | { kind: "thinking"; text: string }
+  | { kind: "error"; text: string };
 
 /** Status of a flow agent card */
 export type FlowAgentStatus = "pending" | "running" | "complete" | "error" | "blocked" | "skipped";

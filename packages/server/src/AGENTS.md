@@ -69,5 +69,5 @@ Files in this directory. One row per source file.
 | `runtime-publication.ts` | Startup publication of the diagnostic `runtime.resolved` block into RAW `~/.pi/dashboard/config.json` (never… → see `runtime-publication.ts.AGENTS.md` |
 | `runtime-resolution.ts` | Process-lifetime holder for the ladder-resolved pi spawn runtime. → see `runtime-resolution.ts.AGENTS.md` |
 | `server-heap-telemetry.ts` | Heap + GC telemetry for the SERVER process. Exports `startServerHeapTelemetry`,… → see `server-heap-telemetry.ts.AGENTS.md` |
-| `server.ts` | Dashboard HTTP + WebSocket server. Exports `ServerConfig`, `DashboardServer`, `createServer(config)`. → see `server.ts.AGENTS.md` |
+| `server.ts` | Dashboard HTTP + WebSocket server. Exports `ServerConfig`, `DashboardServer`, `createServer(config)`. → see `server.ts.AGENTS.md` After `loadServerEntries` and before `listen`: `customEventGroupsStore.mergePluginGroups(getLoadedPluginEventGroups())` then `customEventGroupResolver.reload(store.list())`; prefs store reads group defaults through a getter. Pi gateway listeners start BEFORE plugin entries load. See change: externalize-flows-and-subagents. |
 | `system-open-capability.ts` | System file-open capability: `systemOpenCapability`, `buildOpenCommand`/`buildRevealCommand`/`runOpener`… → see `system-open-capability.ts.AGENTS.md` |

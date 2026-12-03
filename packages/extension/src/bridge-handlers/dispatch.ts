@@ -363,11 +363,9 @@ export async function handleInboundMessage(inst: BridgeInstance, data: unknown):
     });
     return;
   }
-  // Legacy architect_prompt_response routing REMOVED.
-  // Previously routed to flow:prompt-response + cancelAllPending().
-  // Now handled by PromptBus: dashboard sends prompt_response,
-  // bus calls respond(), adapters get onResponse() for cross-cancellation.
-  // Route flow control messages to pi-flows via pi.events
+  // Legacy architect_prompt_response routing REMOVED: PromptBus handles
+  // prompt_response (bus calls respond(), adapters get onResponse() for
+  // cross-cancellation). Flow control is handled by the flows plugin.
   // Generic plugin-registered event emission. A dashboard plugin action
   // (e.g. automation) emits a configured event INTO this session; the
   // bridge relays it onto pi.events. Decoupled: the bridge does not know

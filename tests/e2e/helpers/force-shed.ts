@@ -29,13 +29,16 @@ export async function setForceShed(page: Page, enabled: boolean): Promise<void> 
   expect(body.json?.data?.forceShed).toBe(enabled);
 }
 
-/** `/api/health#droppedFrames` counters a back-pressure spec reads. */
-export async function droppedFrameCounters(page: Page): Promise<{ total: number; deferredSubagentFrames: number }> {
+/**
+ * `/api/health#droppedFrames` counters a back-pressure spec reads. `deferredSubagents` =
+ * `deferredFramesByOwner.subagents` (owner-keyed since externalize-flows-and-subagents D5; `{}` until the first deferral).
+ */
+export async function droppedFrameCounters(page: Page): Promise<{ total: number; deferredSubagents: number }> {
   return page.evaluate(async () => {
     const health = await (await fetch("/api/health")).json();
     return {
       total: health.droppedFrames.serverToBrowser.total as number,
-      deferredSubagentFrames: health.droppedFrames.deferredSubagentFrames as number,
+      deferredSubagents: (health.droppedFrames.deferredFramesByOwner?.subagents ?? 0) as number,
     };
   });
 }

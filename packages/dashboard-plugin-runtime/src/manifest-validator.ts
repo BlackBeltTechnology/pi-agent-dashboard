@@ -3,6 +3,7 @@
  * Validates PluginManifest and PluginClaim objects.
  */
 
+import { CARD_SECTION_IDS, isValidSectionId } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
 import {
   PANE_TAB_PREFIX_RE,
   RESERVED_PANE_TAB_PREFIXES,
@@ -19,9 +20,15 @@ import {
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/file-handler.js";
 import { isValidHostApiRange } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/host-api.js";
 import type {
+  PluginCardSection,
   PluginClaim,
+  PluginEventGroup,
   PluginManifest,
+  PluginMcpDenylistEntry,
+  PluginMcpTool,
   PluginRequirements,
+  PluginRouteTier,
+  PluginToolCallCategory,
   ProjectTypeRule,
   SettingsNavHint,
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/manifest-types.js";
@@ -39,7 +46,16 @@ import {
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-types.js";
 import { isUnclaimableHandlerExt } from "@blackbelt-technology/pi-dashboard-shared/file-kind.js";
 import { RESERVED_EVENT_PREFIXES } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
+import { isUnderPluginPrefix, type RouteTierEntry } from "@blackbelt-technology/pi-dashboard-shared/route-tiers.js";
 import { isValidVersionRange } from "./version-range-syntax.js";
+
+/**
+ * The core `toolCalls` display-preference keys. A `tool-renderer` claim's
+ * `displayCategory` may name one of these or a category its own plugin declares
+ * in `toolCallCategories`. See change: externalize-flows-and-subagents (C3).
+ */
+const CORE_TOOL_CALL_CATEGORIES = ["read", "bash", "edit", "generic"] as const;
+const TOOL_CALL_CATEGORY_ID_RE = /^[a-z][a-z0-9-]{0,31}$/;
 
 /** Valid `resource-page-section` `resourceType` values. See change: add-skill-atlas-screen. */
 const RESOURCE_PAGE_TYPES: ReadonlySet<string> = new Set(["skill", "agent", "extension", "prompt", "theme"]);
@@ -268,7 +284,7 @@ function validateSiblingExtensions(c: Record<string, unknown>, extensions: strin
   return out;
 }
 
-function validateClaim(claim: unknown, pluginId: string, index: number): PluginClaim {
+function validateClaim(claim: unknown, pluginId: string, index: number, ownCategories: ReadonlySet<string> = new Set()): PluginClaim {
   if (!claim || typeof claim !== "object") {
     throw new ManifestValidationError(pluginId, `claims[${index}] is not an object`);
   }
@@ -501,6 +517,8 @@ function validateClaim(claim: unknown, pluginId: string, index: number): PluginC
     "predicate",
     "shouldRender",
     "resultPending",
+    "summary",
+    "icon",
     "expandWhenComplete",
     "rowStatus",
     "stop",
@@ -519,8 +537,20 @@ function validateClaim(claim: unknown, pluginId: string, index: number): PluginC
   if (c.expandWhileRunning !== undefined && typeof c.expandWhileRunning !== "boolean") {
     throw new ManifestValidationError(pluginId, `claims[${index}].expandWhileRunning must be a boolean if provided`);
   }
+  // `displayCategory` names a `toolCalls` display-preference key: core, or one this
+  // plugin declares in `toolCallCategories`. See change: externalize-flows-and-subagents (D3, C3).
+  if (
+    c.displayCategory !== undefined &&
+    (typeof c.displayCategory !== "string" ||
+      !((CORE_TOOL_CALL_CATEGORIES as readonly string[]).includes(c.displayCategory) || ownCategories.has(c.displayCategory)))
+  ) {
+    throw new ManifestValidationError(
+      pluginId,
+      `claims[${index}].displayCategory must be one of ${CORE_TOOL_CALL_CATEGORIES.join(", ")} or a category declared in this plugin's toolCallCategories if provided`,
+    );
+  }
   if (slotId !== "tool-renderer") {
-    for (const field of ["expandWhileRunning", "resultPending", "expandWhenComplete", "rowStatus", "stop", "stopLabel"] as const) {
+    for (const field of ["expandWhileRunning", "resultPending", "summary", "icon", "displayCategory", "expandWhenComplete", "rowStatus", "stop", "stopLabel"] as const) {
       if (c[field] !== undefined) {
         throw new ManifestValidationError(
           pluginId,
@@ -589,6 +619,9 @@ function validateClaim(claim: unknown, pluginId: string, index: number): PluginC
     ...(typeof c.shouldRender === "string" ? { shouldRender: c.shouldRender } : {}),
     ...(c.expandWhileRunning === true ? { expandWhileRunning: true } : {}),
     ...(typeof c.resultPending === "string" ? { resultPending: c.resultPending } : {}),
+    ...(typeof c.summary === "string" ? { summary: c.summary } : {}),
+    ...(typeof c.icon === "string" ? { icon: c.icon } : {}),
+    ...(typeof c.displayCategory === "string" ? { displayCategory: c.displayCategory as NonNullable<PluginClaim["displayCategory"]> } : {}),
     ...(typeof c.expandWhenComplete === "string" ? { expandWhenComplete: c.expandWhenComplete } : {}),
     ...(typeof c.rowStatus === "string" ? { rowStatus: c.rowStatus } : {}),
     ...(typeof c.stop === "string" ? { stop: c.stop } : {}),
@@ -748,7 +781,10 @@ export function validateManifest(raw: unknown, fallbackId = "unknown"): PluginMa
     throw new ManifestValidationError(pluginId, "manifest.claims must be an array");
   }
 
-  const claims: PluginClaim[] = m.claims.map((c, i) => validateClaim(c, pluginId, i));
+  // Declared before the claims: a claim's `displayCategory` is checked against them.
+  const toolCallCategories = normalizeToolCallCategories(m.toolCallCategories, pluginId);
+  const ownCategories = new Set(toolCallCategories.map((cat) => cat.id));
+  const claims: PluginClaim[] = m.claims.map((c, i) => validateClaim(c, pluginId, i, ownCategories));
 
   // Check for duplicate (slot, toolName) or (slot, command) pairs within one plugin
   const toolRendererNames = new Set<string>();
@@ -856,6 +892,16 @@ export function validateManifest(raw: unknown, fallbackId = "unknown"): PluginMa
   // See change: update-flows-plugin (D3).
   const replayEntryTypes = normalizeReplayEntryTypes(m.replayEntryTypes);
 
+  // Lenient: structural normalisation only; pattern length / compile are
+  // enforced where groups merge. See change: externalize-flows-and-subagents (D4).
+  const eventGroups = normalizeEventGroups(m.eventGroups);
+  // Lenient + warn: rejected rows contribute nothing, the plugin still loads.
+  // See change: externalize-flows-and-subagents (D10).
+  const routeTiers = normalizeRouteTiers(m.routeTiers, pluginId);
+  const mcpDenylist = normalizeMcpDenylist(m.mcpDenylist, pluginId);
+  const mcpTools = normalizeMcpTools(m.mcpTools, pluginId);
+  const cardSections = normalizeCardSections(m.cardSections, pluginId);
+
   // hostApi: `^MAJOR.MINOR[.PATCH]` or exact. See change: decouple-plugins-from-core (D7).
   if (m.hostApi !== undefined && !isValidHostApiRange(m.hostApi)) {
     throw new ManifestValidationError(
@@ -886,8 +932,159 @@ export function validateManifest(raw: unknown, fallbackId = "unknown"): PluginMa
     ...(eventTypes ? { eventTypes } : {}),
     ...(emits ? { emits } : {}),
     ...(replayEntryTypes.length > 0 ? { replayEntryTypes } : {}),
+    ...(eventGroups.length > 0 ? { eventGroups } : {}),
+    ...(routeTiers.length > 0 ? { routeTiers } : {}),
+    ...(mcpDenylist.length > 0 ? { mcpDenylist } : {}),
+    ...(mcpTools.length > 0 ? { mcpTools } : {}),
+    ...(cardSections.length > 0 ? { cardSections } : {}),
+    ...(toolCallCategories.length > 0 ? { toolCallCategories } : {}),
     ...(typeof m.hostApi === "string" ? { hostApi: m.hostApi } : {}),
   };
+}
+
+/**
+ * `eventGroups`: keep entries with a string `id` and `pattern` (label falls back
+ * to the id, `default` to visible); everything else is dropped without throwing.
+ */
+function normalizeEventGroups(value: unknown): PluginEventGroup[] {
+  if (!Array.isArray(value)) return [];
+  const out: PluginEventGroup[] = [];
+  for (const raw of value) {
+    if (!raw || typeof raw !== "object") continue;
+    const g = raw as Record<string, unknown>;
+    if (typeof g.id !== "string" || g.id === "" || typeof g.pattern !== "string") continue;
+    out.push({
+      id: g.id,
+      label: typeof g.label === "string" && g.label !== "" ? g.label : g.id,
+      pattern: g.pattern,
+      default: g.default !== false,
+    });
+  }
+  return out;
+}
+
+/**
+ * `routeTiers`: rows `{method, path, tier}` under the plugin's own
+ * `/api/plugins/<id>/` prefix. A foreign-prefix, malformed or unknown-tier row is
+ * dropped with a warning naming the plugin and path; siblings stay.
+ */
+function normalizeRouteTiers(value: unknown, pluginId: string): PluginRouteTier[] {
+  if (!Array.isArray(value)) return [];
+  const out: PluginRouteTier[] = [];
+  for (const raw of value) {
+    const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    const entry = { method: typeof r.method === "string" ? r.method.toUpperCase() : "", path: r.path, tier: r.tier } as RouteTierEntry;
+    const ok =
+      isUnderPluginPrefix(pluginId, entry.path) &&
+      ["GET", "POST", "PUT", "PATCH", "DELETE"].includes(entry.method) &&
+      (entry.tier === "observe" || entry.tier === "control" || entry.tier === "operate");
+    if (!ok) {
+      console.warn(`[plugin:${pluginId}] routeTiers row ignored (${entry.method} ${String(r.path)}): path must be under /api/plugins/${pluginId}/ with a known method and tier`);
+      continue;
+    }
+    out.push({ method: entry.method, path: entry.path, tier: entry.tier });
+  }
+  return out;
+}
+
+/** `mcpDenylist`: `{pattern, reason}` rows under the plugin's own prefix with a non-empty reason; others dropped with a warning. */
+function normalizeMcpDenylist(value: unknown, pluginId: string): PluginMcpDenylistEntry[] {
+  if (!Array.isArray(value)) return [];
+  const out: PluginMcpDenylistEntry[] = [];
+  for (const raw of value) {
+    const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    const reason = typeof r.reason === "string" ? r.reason.trim() : "";
+    if (!isUnderPluginPrefix(pluginId, r.pattern, { allowBare: true }) || reason === "") {
+      console.warn(`[plugin:${pluginId}] mcpDenylist entry ignored (${String(r.pattern)}): pattern must be under /api/plugins/${pluginId}/ and reason non-empty`);
+      continue;
+    }
+    out.push({ pattern: r.pattern, reason });
+  }
+  return out;
+}
+
+const MCP_TOOL_NAME_RE = /^[a-z][a-z0-9_]{2,63}$/;
+
+/**
+ * `mcpTools`: REST tools bound to the plugin's OWN `/api/plugins/<id>/` prefix (known method,
+ * `[a-z][a-z0-9_]{2,63}` name, non-empty description, unique name). Anything else is dropped with
+ * a warning naming the plugin; siblings stay. Annotations default to non-read-only, non-destructive.
+ * See change: externalize-flows-and-subagents (task 7.11b).
+ */
+function normalizeMcpTools(value: unknown, pluginId: string): PluginMcpTool[] {
+  if (!Array.isArray(value)) return [];
+  const out: PluginMcpTool[] = [];
+  const seen = new Set<string>();
+  for (const raw of value) {
+    const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    const method = typeof r.method === "string" ? r.method.toUpperCase() : "";
+    const name = typeof r.name === "string" ? r.name : "";
+    const description = typeof r.description === "string" ? r.description.trim() : "";
+    const ann = (r.annotations && typeof r.annotations === "object" ? r.annotations : {}) as Record<string, unknown>;
+    const ok =
+      MCP_TOOL_NAME_RE.test(name) &&
+      !seen.has(name) &&
+      description !== "" &&
+      ["GET", "POST", "PUT", "PATCH", "DELETE"].includes(method) &&
+      isUnderPluginPrefix(pluginId, r.path);
+    if (!ok) {
+      console.warn(`[plugin:${pluginId}] mcpTools entry ignored (${name || "?"} ${method} ${String(r.path)}): needs a unique snake_case name, a description, a known method and a path under /api/plugins/${pluginId}/`);
+      continue;
+    }
+    seen.add(name);
+    out.push({
+      name,
+      description,
+      method: method as PluginMcpTool["method"],
+      path: r.path as string,
+      annotations: { readOnlyHint: ann.readOnlyHint === true, destructiveHint: ann.destructiveHint === true },
+    });
+  }
+  return out;
+}
+
+/** Section ids owned by the shell's per-plugin / directory / effect families, never declarable. */
+const RESERVED_SECTION_PREFIXES = ["badge-", "actionbar-", "pill-", "folder-", "fx-"] as const;
+
+/**
+ * `cardSections`: `{id, label, slot}`; the id must be a valid, non-core,
+ * non-reserved section id and `slot` a known slot. Others dropped with a warning.
+ */
+function normalizeCardSections(value: unknown, pluginId: string): PluginCardSection[] {
+  if (!Array.isArray(value)) return [];
+  const out: PluginCardSection[] = [];
+  for (const raw of value) {
+    const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    const id = r.id;
+    const ok =
+      isValidSectionId(id) &&
+      !(CARD_SECTION_IDS as readonly string[]).includes(id) &&
+      !RESERVED_SECTION_PREFIXES.some((p) => id.startsWith(p)) &&
+      typeof r.slot === "string" &&
+      VALID_SLOT_IDS.has(r.slot);
+    if (!ok) {
+      console.warn(`[plugin:${pluginId}] cardSections entry ignored (${String(id)}): needs a valid non-core id and a known slot`);
+      continue;
+    }
+    out.push({ id: id as string, label: typeof r.label === "string" && r.label !== "" ? r.label : (id as string), slot: r.slot as string });
+  }
+  return out;
+}
+
+/** `toolCallCategories`: `{id, label, default}`; core ids and malformed ids refused with a warning. */
+function normalizeToolCallCategories(value: unknown, pluginId: string): PluginToolCallCategory[] {
+  if (!Array.isArray(value)) return [];
+  const out: PluginToolCallCategory[] = [];
+  for (const raw of value) {
+    const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    const id = r.id;
+    if (typeof id !== "string" || !TOOL_CALL_CATEGORY_ID_RE.test(id) || (CORE_TOOL_CALL_CATEGORIES as readonly string[]).includes(id)) {
+      console.warn(`[plugin:${pluginId}] toolCallCategories entry ignored (${String(id)}): id must match [a-z][a-z0-9-]{0,31} and not be a core category`);
+      continue;
+    }
+    out.push({ id, label: typeof r.label === "string" && r.label !== "" ? r.label : id, default: r.default !== false });
+  }
+  return out;
 }
 
 /** Max entries in a manifest `emits` list. */

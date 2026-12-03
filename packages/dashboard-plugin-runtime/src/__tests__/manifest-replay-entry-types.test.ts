@@ -18,12 +18,18 @@ function setFor(manifest: unknown, enabled: boolean) {
 }
 
 describe("manifest replayEntryTypes (E9)", () => {
-  it("the real flows manifest declares flow-event and flow-run-close", () => {
-    const pkg = JSON.parse(
-      fs.readFileSync(path.resolve(import.meta.dirname, "../../../flows-plugin/package.json"), "utf8"),
-    );
+  // The fixture plugin directory is always present; the real flows manifest is asserted
+  // only while that package exists (absent in the removal tree / after relocation).
+  // See change: externalize-flows-and-subagents (D7, task 5.4).
+  const flowsManifest = path.resolve(import.meta.dirname, "../../../flows-plugin/package.json");
+  const manifests: Array<[string, string, string[]]> = [
+    ["the fixture manifest", path.resolve(import.meta.dirname, "../test-support/fixture-plugin/package.json"), ["fixture-event", "fixture-run-close"]],
+    ...(fs.existsSync(flowsManifest) ? [["the real flows manifest", flowsManifest, ["flow-event", "flow-run-close"]] as [string, string, string[]]] : []),
+  ];
+  it.each(manifests)("%s declares its replay entry types", (_label, file, expected) => {
+    const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
     const m = validateManifest(pkg["pi-dashboard-plugin"]);
-    expect(m.replayEntryTypes).toEqual(["flow-event", "flow-run-close"]);
+    expect(m.replayEntryTypes).toEqual(expected);
   });
 
   it("an enabled plugin contributes its types to the replay set", () => {

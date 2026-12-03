@@ -31,7 +31,6 @@ export type MessageScope = "session" | "session-list" | "non-session";
 export const SESSION_OWNED_MESSAGES: ReadonlySet<string> = new Set([
   "abort",
   "accept_replace_proposal",
-  "architect_prompt_response",
   "archive_session",
   "attach_proposal",
   "clear_followup_entries",

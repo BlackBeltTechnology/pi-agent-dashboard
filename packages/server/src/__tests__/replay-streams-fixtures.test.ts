@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { createInitialState, reduceEvent, type SessionState } from "../../../client/src/lib/chat/event-reducer.js";
-import "../../../client/src/test-support/subagents-reducer-slice.js"; // the reducer's subagent_* arms are a plugin slice now (decouple-plugins-from-core)
+import "../../../client/src/test-support/fixture-plugin-slice.js"; // the reducer's subagent_* arms are a plugin slice now (decouple-plugins-from-core)
 import type { StoredEvent } from "../persistence/memory-event-store.js";
 import {
   plainMessageWindow,
@@ -58,11 +58,5 @@ describe("replay-stream fixtures reduce sanely with the current reducer", () => 
     const s = reduceAll(streamingTailWindow());
     expect(contentOf(s, "assistant")).toEqual(["First message, complete."]);
     expect(s.streamingText).toBe("Second message, still arriving right now.");
-  });
-
-  it("subagent-interleaved → subagent state tracked, parent message finalized", () => {
-    const s = reduceAll(subagentInterleavedWindow());
-    expect(contentOf(s, "assistant")[0]).toBe("Delegating to a subagent, then summarizing.");
-    expect(s.messages.some((m) => m.toolCallId === "call-sa")).toBe(true);
   });
 });

@@ -13,3 +13,5 @@ Extension↔Server WebSocket protocol. `ExtensionToServerMessage` + `ServerToExt
 See change: add-spawn-model-choice. `SpawnNewSessionMessage` gains `model?` / `thinkingLevel?` (bridge inheritance).
 
 `QueueUpdateToServerMessage.steering: (SteerEntryView|string)[]` (BREAKING wire; legacy strings one release). `RemoveSteeringEntryToExtensionMessage`, `ClearSteeringEntriesToExtensionMessage` in `ServerToExtensionMessage`. See change: bridge-owned-cancellable-steer.
+
+- `ArchitectPromptResponseExtensionMessage` removed. See change: externalize-flows-and-subagents (D8).

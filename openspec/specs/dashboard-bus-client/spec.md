@@ -73,24 +73,33 @@ otherwise.
 ### Requirement: Plugin-action passthrough (goal-plugin today)
 
 The client SHALL expose a `plugin(pluginId, action, payload)` primitive that emits
-a `plugin_action` message. As-built only `goal-plugin` registers a working
-`plugin_action` handler; the client SHALL support it and SHALL surface a clear
-error for pluginIds with no server-side handler until the follow-up change
-(`fix-plugin-action-fanout-and-handlers`) universalizes the seam.
+a `plugin_action` message. The client SHALL hold no list of plugin ids. It SHALL
+take the set of pluginIds with a registered server-side `plugin_action` handler
+from the server's handler registry, and SHALL throw `NoPluginHandlerError` for a
+pluginId outside that set rather than silently dropping the message. Before the
+set is known it SHALL send the message and surface the gateway's structured
+`plugin_action_error` as the same error.
 
 #### Scenario: Plugin action reaches the working goal handler
 
-- **WHEN** `plugin("goal", "set-subgoal", { text })` is called
+- **WHEN** `plugin("goal", "set-subgoal", { text })` is called and the server reports a `goal` handler
 - **THEN** the client SHALL send `{type:"plugin_action", pluginId:"goal",
   action:"set-subgoal", payload:{ text }}` and the server-side goal plugin handler
   SHALL receive it
 
 #### Scenario: Unhandled plugin id errors clearly
 
-- **GIVEN** `flows`/`kb`/`automation` have no working `plugin_action` handler yet
-- **WHEN** `plugin("flows", …)` is called
+- **GIVEN** the server reports no handler for pluginId `x`
+- **WHEN** `plugin("x", …)` is called
 - **THEN** the client SHALL surface an explicit "no handler for pluginId" error
   rather than silently dropping the message
+
+#### Scenario: Handler set follows the loaded plugins
+
+- **GIVEN** the flows plugin is absent and the server reports handlers `goal`, `kb`, `automation`
+- **WHEN** `plugin("flows", …)` is called
+- **THEN** the client SHALL throw `NoPluginHandlerError`
+- **AND** the bus-client source SHALL contain no `KNOWN_PLUGIN_HANDLERS` list
 
 ### Requirement: Reads are bus-consistent
 

@@ -5,11 +5,11 @@
  */
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import * as serialize from "../flow-state-serialize.js";
 import { reduceFlowsSessionState } from "../client/FlowsSessionStateContext.js";
+import * as serialize from "../flow-state-serialize.js";
 import { reduceFlowEvent } from "../reducer.js";
 import type { FlowState } from "../types.js";
-import { REAL3_RUNS, T_D585, real3Records, replayEvents } from "./real3-fixture.js";
+import { REAL3_RUNS, real3Records, replayEvents, T_D585 } from "./real3-fixture.js";
 
 vi.mock("../flow-state-serialize.js", async (orig) => {
   const actual = await orig<typeof import("../flow-state-serialize.js")>();

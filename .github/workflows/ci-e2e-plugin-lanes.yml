@@ -1,0 +1,69 @@
+name: CI E2E Plugin Lanes
+
+# Opt-in plugin E2E lanes (change: externalize-flows-and-subagents, tasks 6.2-6.14; design D9).
+# Both lanes boot the docker test harness from the REMOVAL TREE (scripts/make-removal-tree.mjs: no workspace copy of
+# the flows / subagents plugins):
+#   runtime  both plugin tarballs installed as `pi-package` plugins, trust + client pins granted through the trust
+#            endpoints (specs: plugin-lane-runtime, flows-host-state-primitives)
+#   absent   neither plugin (specs: plugin-lane-absent)
+# Manual dispatch only — the default CI path is unchanged and no slower. Run locally with
+# `npm run test:e2e:lane:runtime` / `npm run test:e2e:lane:absent`.
+
+on:
+  workflow_dispatch:
+    inputs:
+      lane:
+        description: "Lane to run"
+        required: false
+        default: "both"
+        type: choice
+        options: [both, runtime, absent]
+
+concurrency:
+  group: ci-e2e-plugin-lanes-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lane:
+    name: plugin lane (${{ matrix.lane }})
+    if: >-
+      github.event.inputs.lane == 'both' || github.event.inputs.lane == matrix.lane
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [runtime, absent]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium
+
+      # The wrapper packs the plugins (runtime), builds the removal tree, boots the harness, grants trust, runs the
+      # lane's specs and tears everything down (trap). GitHub runners refuse the overlay mount: TEST_COPY_MODE=1.
+      - name: Run plugin lane
+        run: scripts/e2e-plugin-lane.sh ${{ matrix.lane }}
+        env:
+          CI: "1"
+          PW_E2E_BOOT_TIMEOUT_MS: "1200000"
+          TEST_COPY_MODE: "1"
+
+      - name: Teardown (belt and braces)
+        if: ${{ always() }}
+        run: |
+          if [ -f "$HOME/.cache/pi-e2e-plugin-lane/tree/.pi-test-harness.json" ]; then
+            (cd "$HOME/.cache/pi-e2e-plugin-lane/tree" && ./docker/test-down.sh) || true
+          fi

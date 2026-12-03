@@ -5,13 +5,14 @@
  * splice, and a live top-level tick revives an elided row.
  *
  * Promoted from the spike (commit 4dd743584) and extended with test-plan
- * scenarios F1–F9. The subagents finalizer is registered by the vitest setup
- * file (`test-support/subagents-reducer-slice.ts`).
+ * scenarios F1–F7 (core). The fixture plugin is registered by the vitest setup file
+ * (`test-support/fixture-plugin-slice.ts`); F8/F9 (the real Agent finalizer) live in
+ * `packages/subagents-plugin/src/__tests__/event-reducer.revive-elided.test.ts`.
+ * See change: externalize-flows-and-subagents (task 5.2).
  * See change: fix-backfill-elides-live-tools (D2, D3).
  */
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { describe, expect, it } from "vitest";
-import { subagentsOf } from "../../test-support/subagents-reducer-slice.js";
 import {
   createInitialState,
   finalizeBackfillSegment,
@@ -27,20 +28,20 @@ const fold = (events: DashboardEvent[], from: SessionState = createInitialState(
   events.reduce((s, e) => reduceEvent(s, e), from);
 
 const assistantStart = () => evt("message_start", { message: { role: "assistant", content: [] } });
-const toolStart = (id: string, toolName = "Agent", ts = 1000) =>
+const toolStart = (id: string, toolName = "FixtureTool", ts = 1000) =>
   evt("tool_execution_start", { toolCallId: id, toolName, args: { description: `apply ${id}` } }, ts);
 const agentTick = (id: string, details: Record<string, unknown> = { agentId: `a-${id}`, status: "running" }, ts = 5000) =>
   evt(
     "tool_execution_update",
-    { toolCallId: id, toolName: "Agent", partialResult: { content: [{ type: "text", text: "working" }], details } },
+    { toolCallId: id, toolName: "FixtureTool", partialResult: { content: [{ type: "text", text: "working" }], details } },
     ts,
   );
-const realEnd = (id: string, toolName = "Agent") =>
+const realEnd = (id: string, toolName = "FixtureTool") =>
   evt("tool_execution_end", { toolCallId: id, toolName, isError: false, result: "done" }, 9000);
 const sessionEndedHeal = (id: string) =>
   evt("tool_execution_end", {
     toolCallId: id,
-    toolName: "Agent",
+    toolName: "FixtureTool",
     isError: true,
     result: "parent session ended",
     healedBy: "session_ended",
@@ -91,7 +92,7 @@ describe("backfill elides a still-running tool (spike reproduction)", () => {
 describe("reviveElidedRow on a top-level tool_execution_update (F1–F7)", () => {
   /** A spliced elided Agent row carrying stale heal-settled details. */
   function elidedAgent(inferences = 3): SessionState {
-    const s = splice(tail(inferences), [toolStart("r", "Agent", 1000)]);
+    const s = splice(tail(inferences), [toolStart("r", "FixtureTool", 1000)]);
     return {
       ...s,
       messages: s.messages.map((m) =>
@@ -122,7 +123,7 @@ describe("reviveElidedRow on a top-level tool_execution_update (F1–F7)", () =>
   });
 
   it("F3: a nested update naming the elided root never revives it", () => {
-    const base = splice(tail(), [toolStart("r", "Agent")]);
+    const base = splice(tail(), [toolStart("r", "FixtureTool")]);
     const s = reduceEvent(
       base,
       evt("tool_execution_update", { toolCallId: "child", toolName: "Bash", parentToolCallId: "r", partialResult: "x" }),
@@ -162,50 +163,16 @@ describe("reviveElidedRow on a top-level tool_execution_update (F1–F7)", () =>
   });
 });
 
-describe("revive vs the Agent finalizer (F8, F9)", () => {
-  it("F8: a late tick for a subagent the client records terminal leaves the elided card as it was", () => {
-    let s = splice(tail(), [toolStart("r", "Agent")]);
-    s = reduceEvent(s, evt("subagent_completed", { id: "ag-1", result: "R" }));
-    expect(subagentsOf(s).get("ag-1")?.status).toBe("completed");
-    s = reduceEvent(s, agentTick("r", { agentId: "ag-1", status: "running" }));
-    expect(row(s, "r")?.toolStatus).toBe("elided");
-    expect(s.toolCalls.get("r")?.status).not.toBe("running");
-  });
-
-  it("F8b: a tick WITHOUT partialResult for a terminal subagent's row also leaves it elided", () => {
-    let s = splice(tail(), [toolStart("r", "Agent")]);
-    s = {
-      ...s,
-      messages: s.messages.map((m) => (m.toolCallId === "r" ? { ...m, toolDetails: { agentId: "ag-1" } } : m)),
-    };
-    s = reduceEvent(s, evt("subagent_completed", { id: "ag-1", result: "R" }));
-    s = reduceEvent(s, evt("tool_execution_update", { toolCallId: "r", toolName: "Agent" }));
-    expect(row(s, "r")?.toolStatus).toBe("elided");
-    expect(s.toolCalls.has("r")).toBe(false);
-    // A plain-string partial result (forwarded unthrottled) takes the same path.
-    s = reduceEvent(s, evt("tool_execution_update", { toolCallId: "r", toolName: "Agent", partialResult: "late text" }));
-    expect(row(s, "r")?.toolStatus).toBe("elided");
-    expect(s.toolCalls.has("r")).toBe(false);
-  });
-
-  it("F9: an unknown subagent's tick revives the row AND hydrates the subagent", () => {
-    let s = splice(tail(), [toolStart("r", "Agent")]);
-    s = reduceEvent(s, agentTick("r", { agentId: "ag-2", status: "running" }));
-    expect(row(s, "r")?.toolStatus).toBe("running");
-    expect(subagentsOf(s).get("ag-2")?.status).toBe("running");
-  });
-});
-
 describe("seedRunningToolCall", () => {
-  const keptRow = { id: "tool-c1", role: "toolResult", content: "Agent", toolName: "Agent", toolCallId: "c1", toolStatus: "running", timestamp: 9, startedAt: 9 } as SessionState["messages"][number];
+  const keptRow = { id: "tool-c1", role: "toolResult", content: "FixtureTool", toolName: "FixtureTool", toolCallId: "c1", toolStatus: "running", timestamp: 9, startedAt: 9 } as SessionState["messages"][number];
 
   it("leaves an existing RUNNING entry untouched (same Map)", () => {
-    const map = new Map([["c1", { toolCallId: "c1", toolName: "Agent", status: "running" as const, startedAt: 5, emittedAtInferenceSeq: 1 }]]);
+    const map = new Map([["c1", { toolCallId: "c1", toolName: "FixtureTool", status: "running" as const, startedAt: 5, emittedAtInferenceSeq: 1 }]]);
     expect(seedRunningToolCall(map, keptRow, 4)).toBe(map);
   });
 
   it("restores a TERMINAL entry the server reports open to running, refreshing only its inference stamp", () => {
-    const map = new Map([["c1", { toolCallId: "c1", toolName: "Agent", status: "complete" as const, startedAt: 5, emittedAtInferenceSeq: 1 }]]);
+    const map = new Map([["c1", { toolCallId: "c1", toolName: "FixtureTool", status: "complete" as const, startedAt: 5, emittedAtInferenceSeq: 1 }]]);
     const out = seedRunningToolCall(map, keptRow, 4);
     expect(out).not.toBe(map);
     expect(out.get("c1")).toMatchObject({ status: "running", startedAt: 5, emittedAtInferenceSeq: 4 });

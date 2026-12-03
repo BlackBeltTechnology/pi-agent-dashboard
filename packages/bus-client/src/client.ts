@@ -16,6 +16,8 @@
 import crypto from "node:crypto";
 import type {
   BrowserToServerMessage,
+  PluginActionErrorMessage,
+  PluginActionHandlersMessage,
   ResumeResultBrowserMessage,
   ServerToBrowserMessage,
   SessionAddedMessage,
@@ -39,11 +41,6 @@ import {
 } from "./errors.js";
 import { discoverHost, discoverPort } from "./port-discovery.js";
 import { isTicketExpired, TICKET_TTL_MS, type Ticket, type WsTicketScope } from "./ticket.js";
-
-/** PluginIds with a working server-side `plugin_action` handler as-built.
- *  flows/kb/automation lit up by change: fix-plugin-action-fanout-and-handlers
- *  (pluginId fan-out + real per-plugin handlers). */
-export const KNOWN_PLUGIN_HANDLERS: readonly string[] = ["goal", "flows", "kb", "automation"] as const;
 
 const DEFAULT_WAIT_TIMEOUT_MS = 30_000;
 
@@ -83,6 +80,12 @@ export interface BusClientOptions {
   clock?: () => number;
   /** Injectable fetch (default global `fetch`) — for ticket minting. */
   fetchImpl?: typeof fetch;
+  /**
+   * Called with a `NoPluginHandlerError` when the gateway answers a `plugin_action` with
+   * `plugin_action_error` (the only signal before the server has reported its handler set).
+   * See change: externalize-flows-and-subagents (C4).
+   */
+  onPluginError?: (err: NoPluginHandlerError) => void;
   /** Injectable WebSocket ctor (default `ws`). */
   WebSocketCtor?: new (url: string) => AnyWebSocket;
   /**
@@ -136,6 +139,15 @@ export class BusClient {
   #sessions = new Map<string, DashboardSession>();
   #waiters = new Set<Waiter>();
   #proofHeaders: ((method: string, url: string) => Record<string, string>) | undefined;
+  /**
+   * PluginIds the server reports a `plugin_action` handler for (`plugin_action_handlers`, sent on
+   * connect and whenever the set changes). `undefined` until the first report; the client keeps no
+   * id list of its own. See change: externalize-flows-and-subagents (C4).
+   */
+  #pluginHandlers: ReadonlySet<string> | undefined;
+  /** PluginIds the gateway refused with `plugin_action_error` (learned before any report). */
+  #refusedPluginIds = new Set<string>();
+  readonly #onPluginError: ((err: NoPluginHandlerError) => void) | undefined;
 
   constructor(opts: BusClientOptions = {}) {
     this.#host = discoverHost(opts.host);
@@ -143,6 +155,7 @@ export class BusClient {
     this.#clock = opts.clock ?? Date.now;
     this.#fetch = opts.fetchImpl ?? fetch;
     this.#proofHeaders = opts.proofHeaders;
+    this.#onPluginError = opts.onPluginError;
     this.#WebSocketCtor =
       opts.WebSocketCtor ?? (NodeWebSocket as unknown as new (url: string) => AnyWebSocket);
   }
@@ -278,6 +291,11 @@ export class BusClient {
       case "sessions_snapshot": {
         const snap = msg as SessionsSnapshotMessage;
         this.#sessions = new Map(snap.sessions.map((s) => [s.id, s]));
+        // The server's `plugin_action` handler ids ride the snapshot (absent = not reported).
+        if (snap.pluginActionHandlers) {
+          this.#pluginHandlers = new Set(snap.pluginActionHandlers);
+          this.#refusedPluginIds.clear();
+        }
         break;
       }
       case "session_added": {
@@ -294,6 +312,18 @@ export class BusClient {
       case "session_removed": {
         const rem = msg as SessionRemovedMessage;
         this.#sessions.delete(rem.sessionId);
+        break;
+      }
+      case "plugin_action_handlers": {
+        const report = msg as PluginActionHandlersMessage;
+        this.#pluginHandlers = new Set(report.pluginIds);
+        this.#refusedPluginIds.clear();
+        break;
+      }
+      case "plugin_action_error": {
+        const refused = msg as PluginActionErrorMessage;
+        this.#refusedPluginIds.add(refused.pluginId);
+        this.#onPluginError?.(new NoPluginHandlerError(refused.pluginId));
         break;
       }
       default:
@@ -463,12 +493,12 @@ export class BusClient {
   }
 
   /**
-   * Emit a `plugin_action`. Only pluginIds with a working server-side handler
-   * (`KNOWN_PLUGIN_HANDLERS`: goal, flows, kb, automation) are allowed; others
-   * throw `NoPluginHandlerError` rather than silently dropping the message. The
-   * server fans out by pluginId (change: fix-plugin-action-fanout-and-handlers),
-   * so an unknown pluginId that slips past this guard yields a structured
-   * `plugin_action_error` from the gateway.
+   * Emit a `plugin_action`. The client holds no list of plugin ids: once the server has
+   * reported its handler set (`plugin_action_handlers`) a pluginId outside it throws
+   * `NoPluginHandlerError` rather than silently dropping the message. Before the report the
+   * message is sent, and the gateway's structured `plugin_action_error` surfaces as the same
+   * error (via `onPluginError`; later calls for that id then throw). See changes:
+   * fix-plugin-action-fanout-and-handlers, externalize-flows-and-subagents (C4).
    */
   plugin(
     pluginId: string,
@@ -476,7 +506,7 @@ export class BusClient {
     payload?: Record<string, unknown>,
     opts: { sessionId?: string | null } = {},
   ): void {
-    if (!KNOWN_PLUGIN_HANDLERS.includes(pluginId)) {
+    if (this.#pluginHandlers ? !this.#pluginHandlers.has(pluginId) : this.#refusedPluginIds.has(pluginId)) {
       throw new NoPluginHandlerError(pluginId);
     }
     this.send({

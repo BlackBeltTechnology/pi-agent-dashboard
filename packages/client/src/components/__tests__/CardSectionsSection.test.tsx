@@ -14,10 +14,15 @@ import { CardSectionsSection } from "../settings/CardSectionsSection.js";
 
 afterEach(() => cleanup());
 
-function renderSection(prefs: CardSectionPrefs) {
+// The `flows` row exists only while the flows plugin declares it (manifest `cardSections`).
+// See change: externalize-flows-and-subagents (C2; test-plan E27).
+function renderSection(prefs: CardSectionPrefs, opts: { flowsDeclared?: boolean } = {}) {
   const send = vi.fn();
   const registry = createSlotRegistry();
   registry.addClaim({ pluginId: "flows", priority: 100, slot: "session-card-flows", Component: () => null });
+  if (opts.flowsDeclared !== false) {
+    registry.registerPlugin({ id: "flows", displayName: "Flows", cardSections: [{ id: "flows", label: "FLOWS", slot: "session-card-flows" }] });
+  }
   render(
     <PluginContextProvider registry={registry}>
       <CardSectionsProvider value={{ prefs, send }}>
@@ -63,6 +68,11 @@ describe("CardSectionsSection", () => {
     renderSection({});
     expect(screen.getByTestId("card-sections-global-flows")).toBeTruthy();
     expect(screen.queryByTestId("card-sections-global-memory")).toBeNull();
+  });
+
+  it("renders no flows switch when the plugin declares no section", () => {
+    renderSection({ global: { flows: false } }, { flowsDeclared: false });
+    expect(screen.queryByTestId("card-sections-global-flows")).toBeNull();
   });
 });
 

@@ -20,6 +20,8 @@ import type {
   PluginStatus,
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/plugin-status.js";
 import { listPiPackages } from "@blackbelt-technology/pi-dashboard-shared/pi-package-resolver.js";
+import { registerPluginMcpDenylist, unregisterPluginMcpDenylist } from "@blackbelt-technology/pi-dashboard-shared/plugin-mcp-denylist.js";
+import { registerPluginRouteTiers, unregisterPluginRouteTiers } from "@blackbelt-technology/pi-dashboard-shared/route-tiers.js";
 import {
   buildGraph,
   detectCycles,
@@ -589,6 +591,14 @@ export function pluginServerAllowed(
 interface LoadedSnapshot {
   packageDir: string;
   fingerprint: string;
+  /**
+   * Manifest `eventGroups` + `priority`, kept only when this plugin may
+   * contribute event groups: its server entry ran, or it is not a `pi-package`
+   * (an untrusted pi-package never reaches `recordLoaded`; a client-only
+   * pi-package never ran a server entry and so contributes nothing).
+   * See change: externalize-flows-and-subagents (D4).
+   */
+  eventGroups?: { priority: number; groups: readonly unknown[] };
 }
 const _loadedSnapshots = new Map<string, LoadedSnapshot>();
 
@@ -612,8 +622,29 @@ function packageFingerprint(plugin: DiscoveredPlugin): string {
   return `${version}|${entry}`;
 }
 
-function recordLoaded(plugin: DiscoveredPlugin): void {
-  _loadedSnapshots.set(plugin.manifest.id, { packageDir: plugin.packageDir, fingerprint: packageFingerprint(plugin) });
+function recordLoaded(plugin: DiscoveredPlugin, serverEntryRan = false): void {
+  const groups = plugin.manifest.eventGroups;
+  const contributes = serverEntryRan || plugin.source !== "pi-package";
+  _loadedSnapshots.set(plugin.manifest.id, {
+    packageDir: plugin.packageDir,
+    fingerprint: packageFingerprint(plugin),
+    ...(contributes && groups && groups.length > 0 ? { eventGroups: { priority: plugin.manifest.priority ?? 1000, groups } } : {}),
+  });
+}
+
+/**
+ * Manifest `eventGroups` of every plugin loaded in THIS process that may
+ * contribute them (see {@link LoadedSnapshot.eventGroups}). A disabled,
+ * refused, untrusted or failed plugin has no snapshot and so contributes
+ * nothing. Read once after the boot `loadServerEntries` pass (restart-to-apply).
+ * See change: externalize-flows-and-subagents (D4).
+ */
+export function getLoadedPluginEventGroups(): Array<{ pluginId: string; priority: number; groups: readonly unknown[] }> {
+  const out: Array<{ pluginId: string; priority: number; groups: readonly unknown[] }> = [];
+  for (const [pluginId, snap] of _loadedSnapshots) {
+    if (snap.eventGroups) out.push({ pluginId, ...snap.eventGroups });
+  }
+  return out;
 }
 
 /** Snapshot ids loaded this process (test/inspection seam). */
@@ -631,6 +662,27 @@ export function loadedPackageChanged(plugin: DiscoveredPlugin): boolean {
 /** Whether this id's server side ran in this process (snapshot exists). */
 export function wasLoadedThisProcess(id: string): boolean {
   return _loadedSnapshots.has(id);
+}
+
+/**
+ * Hand a plugin's manifest `routeTiers` / `mcpDenylist` to the shared registries.
+ * Called only for a plugin about to run its server entry (an untrusted or
+ * disabled plugin contributes nothing), and BEFORE that entry mounts routes.
+ * Rows outside the plugin's own prefix are re-rejected here (defence in depth
+ * behind the manifest validator). See change: externalize-flows-and-subagents (C1, C8).
+ */
+function registerManifestDeclarations(plugin: DiscoveredPlugin): void {
+  const { id, routeTiers, mcpDenylist } = plugin.manifest;
+  const tiers = registerPluginRouteTiers(id, routeTiers ?? []);
+  const deny = registerPluginMcpDenylist(id, mcpDenylist ?? []);
+  for (const r of [...tiers.rejected, ...deny.rejected]) {
+    console.warn(`[plugin-loader] Plugin "${id}": declaration rejected: ${JSON.stringify(r)}`);
+  }
+}
+
+function unregisterManifestDeclarations(id: string): void {
+  unregisterPluginRouteTiers(id);
+  unregisterPluginMcpDenylist(id);
 }
 
 /** Forget load snapshots (tests). */
@@ -686,6 +738,9 @@ export async function loadServerEntries(deps: ServerLoadDeps): Promise<void> {
   for (const plugin of orderedPlugins) {
     const { manifest } = plugin;
     if (deps.onlyIds && !deps.onlyIds.has(manifest.id)) continue;
+    // Every pass starts clean: a plugin that is now disabled, refused or untrusted keeps no
+    // declared tier / denylist row from an earlier pass (re-registered below only on activation).
+    unregisterManifestDeclarations(manifest.id);
     const enabled = deps.isEnabled(manifest.id);
     const dependsOn = manifest.dependsOn ?? [];
     const dependents = dependentsById.get(manifest.id) ?? [];
@@ -820,6 +875,7 @@ export async function loadServerEntries(deps: ServerLoadDeps): Promise<void> {
     // A re-activation pass starts from a clean validator set (stale entries from a
     // previous activation must not satisfy the fail-closed check).
     getFileValidatorRegistry().unregisterPlugin(manifest.id);
+    registerManifestDeclarations(plugin);
     const ctx = deps.createContext(plugin);
     // Open the plugin's WS-route activation window around its server entry:
     // `ctx.registerWsRoute` succeeds only inside this window (spec
@@ -849,13 +905,14 @@ export async function loadServerEntries(deps: ServerLoadDeps): Promise<void> {
         dependents,
       });
       loadedIds.add(manifest.id);
-      recordLoaded(plugin);
+      recordLoaded(plugin, true);
       console.info(`[plugin-loader] Loaded plugin "${manifest.id}"`);
     } catch (e) {
       // A failed activation must not leave its WS routes live (spec
       // add-browser-relay / plugin-ws-route: disable OR failure tears down).
       getWsRouteRegistry().teardownPlugin(manifest.id);
       getFileValidatorRegistry().unregisterPlugin(manifest.id);
+      unregisterManifestDeclarations(manifest.id);
       const msg = e instanceof Error ? e.message : String(e);
       store.setStatus({
         id: manifest.id,

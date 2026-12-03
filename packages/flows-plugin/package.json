@@ -30,6 +30,7 @@
     }
   },
   "files": [
+    "dist/client/",
     "src/",
     "!**/AGENTS.md",
     "!**/*.AGENTS.md",
@@ -37,6 +38,11 @@
     "!**/*.test.ts",
     "!**/*.test.tsx"
   ],
+  "scripts": {
+    "build:dashboard": "node ../../scripts/build-plugin-client.mjs build .",
+    "prepack": "node ../../scripts/build-plugin-client.mjs prepack .",
+    "postpack": "node ../../scripts/build-plugin-client.mjs postpack ."
+  },
   "pi-dashboard-plugin": {
     "id": "flows",
     "displayName": "Flows",
@@ -54,12 +60,85 @@
       "flow:notify",
       "dashboard-flows:report-files"
     ],
+    "eventGroups": [
+      {
+        "id": "flows",
+        "label": "Flows help",
+        "pattern": "^pi-flows-help$",
+        "default": true
+      }
+    ],
+    "routeTiers": [
+      {
+        "method": "GET",
+        "path": "/api/plugins/flows/file",
+        "tier": "observe"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/flows/files",
+        "tier": "observe"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/flows/flow-inputs",
+        "tier": "observe"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/flows/edit-mode-default",
+        "tier": "observe"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/flows/edit-mode-state",
+        "tier": "observe"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/flows/control",
+        "tier": "operate"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/plugins/flows/edit-mode-default",
+        "tier": "operate"
+      }
+    ],
+    "mcpTools": [
+      {
+        "name": "flows_control",
+        "description": "POST /api/plugins/flows/control",
+        "method": "POST",
+        "path": "/api/plugins/flows/control",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false
+        }
+      }
+    ],
+    "mcpDenylist": [
+      {
+        "pattern": "/api/plugins/flows/",
+        "reason": "plugin-internal"
+      }
+    ],
+    "cardSections": [
+      {
+        "id": "flows",
+        "label": "FLOWS",
+        "slot": "session-card-flows"
+      }
+    ],
     "replayEntryTypes": [
       "flow-event",
       "flow-run-close"
     ],
     "i18nCatalog": "catalog",
     "priority": 100,
+    "hostApi": "^2.9.0",
+    "clientBundle": "./dist/client/index.js",
+    "clientStyles": "./dist/client/client.css",
     "configSchema": "./src/configSchema.json",
     "client": "./src/client/index.tsx",
     "server": "./src/server/index.ts",
@@ -93,12 +172,16 @@
         "slot": "tool-renderer",
         "component": "FlowWriteToolRenderer",
         "module": "./src/client/FlowWriteToolRenderer.tsx",
-        "toolName": "flow_write"
+        "toolName": "flow_write",
+        "summary": "flowWriteSummary",
+        "icon": "M22.61,19L13.53,9.91C14.46,7.57 14,4.81 12.09,2.91C9.79,0.61 6.21,0.4 3.66,2.26L7.5,6.11L6.08,7.5L2.25,3.69C0.39,6.23 0.6,9.82 2.9,12.11C4.76,13.97 7.47,14.46 9.79,13.59L18.9,22.7C19.29,23.09 19.92,23.09 20.31,22.7L22.61,20.4C23,20 23,19.39 22.61,19M19.61,20.59L10.15,11.13C9.54,11.58 8.86,11.85 8.15,11.95C6.79,12.15 5.36,11.74 4.32,10.7C3.37,9.76 2.93,8.5 3,7.26L6.09,10.35L10.33,6.11L7.24,3C8.5,2.95 9.73,3.39 10.68,4.33C11.76,5.41 12.17,6.9 11.92,8.29C11.8,9 11.5,9.66 11.04,10.25L20.5,19.7L19.61,20.59Z"
       },
       {
         "slot": "tool-renderer",
         "component": "FlowAgentsToolRenderer",
-        "toolName": "flow_agents"
+        "toolName": "flow_agents",
+        "summary": "flowAgentsSummary",
+        "icon": "M22.61,19L13.53,9.91C14.46,7.57 14,4.81 12.09,2.91C9.79,0.61 6.21,0.4 3.66,2.26L7.5,6.11L6.08,7.5L2.25,3.69C0.39,6.23 0.6,9.82 2.9,12.11C4.76,13.97 7.47,14.46 9.79,13.59L18.9,22.7C19.29,23.09 19.92,23.09 20.31,22.7L22.61,20.4C23,20 23,19.39 22.61,19M19.61,20.59L10.15,11.13C9.54,11.58 8.86,11.85 8.15,11.95C6.79,12.15 5.36,11.74 4.32,10.7C3.37,9.76 2.93,8.5 3,7.26L6.09,10.35L10.33,6.11L7.24,3C8.5,2.95 9.73,3.39 10.68,4.33C11.76,5.41 12.17,6.9 11.92,8.29C11.8,9 11.5,9.66 11.04,10.25L20.5,19.7L19.61,20.59Z"
       },
       {
         "slot": "settings-section",
@@ -125,7 +208,7 @@
     "react-dom": ">=18.0.0",
     "wouter": ">=3.0.0"
   },
-  "//deps-rationale": "client-utils retained for hooks (useMobile, useZoomPan) and Phase-2 extension-ui slot consumers (AgentMetricSlot, BreadcrumbSlot, GateSlot, aggregateGateState helper). All UI primitive components (AgentCardShell, MarkdownContent, ConfirmDialog, DialogPortal, SearchableSelectDialog, ZoomControls, format-tokens, format-duration) flow through the UI primitive registry per add-plugin-ui-primitive-registry.",
+  "//deps-rationale": "client-utils retained ONLY for stateless helpers bundled into the plugin: useZoomPan, and MinimalChatView (a presentational view that reads the host through the UI primitive registry). Host components and host-stateful modules (useMobile, ActionListMenuContext, ActionList, AgentCardShell, Dialog, StatusPill, extension-ui slots) flow through the UI primitive registry; the SDK preset singleton guard refuses a bundled copy. See change: externalize-flows-and-subagents (D6).",
   "dependencies": {
     "@blackbelt-technology/dashboard-plugin-runtime": "^0.12.0",
     "@blackbelt-technology/pi-dashboard-client-utils": "^0.12.0",

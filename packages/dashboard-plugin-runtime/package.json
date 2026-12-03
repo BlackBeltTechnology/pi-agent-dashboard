@@ -52,6 +52,10 @@
     "./test-support": {
       "types": "./src/test-support/index.ts",
       "default": "./src/test-support/index.ts"
+    },
+    "./test-support/settings-kit": {
+      "types": "./src/test-support/settings-kit-harness.tsx",
+      "default": "./src/test-support/settings-kit-harness.tsx"
     }
   },
   "files": [
@@ -60,7 +64,8 @@
     "!**/*.AGENTS.md",
     "!**/__tests__",
     "!**/*.test.ts",
-    "!**/*.test.tsx"
+    "!**/*.test.tsx",
+    "!src/test-support/settings-kit-harness.tsx"
   ],
   "peerDependencies": {
     "@tailwindcss/vite": ">=4.1.0",

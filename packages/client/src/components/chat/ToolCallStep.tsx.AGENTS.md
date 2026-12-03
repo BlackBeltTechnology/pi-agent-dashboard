@@ -26,3 +26,5 @@ Body renderers (built-in and plugin) receive a derived `linkContext`: `context` 
 `expandWhenComplete` (design D3): `claimExpandWhenComplete(claim, toolName, toolDetails, session)` sync; absent/throw/non-boolean → false (throw → `warnClaimOnce`). Seeds `expanded` at mount when `status==='complete'`. Running→complete transition or real end clearing `healedBy` sets `expanded = hasImages || predicate` unless `userToggled` ref (header click only; claim-stop expand not counted). Late claim on already-complete row applies once. No predicate → `expanded` unchanged. Bursts/`×N` untouched. See change: add-agent-control-renderer.
 
 `startedAt` prop passed to plugin `tool-renderer` component (design D4). See change: add-agent-control-renderer.
+
+Collapsed summary via `getSummary(tool,args,claimSource)`; `claimSource` = memoized one-claim view of the resolved `pluginClaim`. Badge tooltip key `common.resultNotReceived` (neutral; subagent wording dropped). See change: externalize-flows-and-subagents.

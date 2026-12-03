@@ -1,8 +1,7 @@
-import { useT } from "@blackbelt-technology/dashboard-plugin-runtime";
-import { ActionList } from "@blackbelt-technology/pi-dashboard-client-utils/ActionList";
-import { ActionListMenuContext } from "@blackbelt-technology/pi-dashboard-client-utils/ActionListMenuContext";
+import { useT, useUiPrimitive } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import { useContext, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { FlowActionDialogs, type FlowActions, useFlowActions } from "./useFlowActions.js";
 
 /**
@@ -44,7 +43,9 @@ export function flowMenuItems(
  */
 export function SessionFlowMenuClaim({ session }: { session: DashboardSession }) {
   const t = useT();
-  const menuOpen = useContext(ActionListMenuContext)?.open;
+  const ActionList = useUiPrimitive(UI_PRIMITIVE_KEYS.actionList);
+  const useActionListMenu = useUiPrimitive(UI_PRIMITIVE_KEYS.useActionListMenu);
+  const menuOpen = useActionListMenu()?.open;
   const actions = useFlowActions(session.id, { editModeWhen: "flowless", menuOpen });
 
   // Ask for the catalog on each menu closed → open transition.

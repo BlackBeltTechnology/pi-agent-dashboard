@@ -47,7 +47,6 @@ export const WS_MESSAGE_TIERS: Readonly<Record<string, Tier>> = {
   abort: "control",
   accept_replace_proposal: "control",
   add_folder_to_workspace: "control",
-  architect_prompt_response: "control",
   archive_session: "control",
   attach_proposal: "control",
   clear_followup_entries: "control",

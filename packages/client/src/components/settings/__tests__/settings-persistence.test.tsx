@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SettingsPanel } from "../SettingsPanel.js";
 import { PROVIDER_AUTH_EVENT, useProvidersReady } from "../../../hooks/useProvidersReady.js";
+import { SettingsPanel } from "../SettingsPanel.js";
 
 // Persistence behaviour after the reorganisation: debugTools now commits
 // through the buffered display-prefs draft source instead of the deleted

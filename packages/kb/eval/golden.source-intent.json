@@ -307,13 +307,13 @@
     },
     {
       "q": "reducer subagent entries slice cap partialResult",
-      "expect": "packages/flows-plugin/src/AGENTS.md",
-      "openedFile": "packages/flows-plugin/src/flow-reducer.ts"
+      "expect": "packages/client/src/lib/chat/event-reducer.ts.AGENTS.md",
+      "openedFile": "packages/client/src/lib/chat/event-reducer.ts"
     },
     {
       "q": "reconcilePluginBridgePackages register dashboard plugin bridges into pi settings packages[]",
-      "expect": "packages/flows-plugin/src/client/AGENTS.md",
-      "openedFile": "packages/flows-plugin/src/client/SessionFlowActions.tsx"
+      "expect": "packages/shared/src/plugin-bridge-register.ts.AGENTS.md",
+      "openedFile": "packages/shared/src/plugin-bridge-register.ts"
     },
     {
       "q": "hermes memory plugin settings page",
@@ -502,13 +502,13 @@
     },
     {
       "q": "inheritContext compressed snapshot parent conversation maxChars subagent spawn",
-      "expect": "packages/subagents-plugin/src/client/AGENTS.md",
-      "openedFile": "packages/subagents-plugin/src/client/SubagentsSettings.tsx"
+      "expect": "packages/extension/src/commit-draft-agent.ts.AGENTS.md",
+      "openedFile": "packages/extension/src/commit-draft-agent.ts"
     },
     {
       "q": "SubagentFrameBuffer resync snapshots agentId",
-      "expect": "packages/subagents-plugin/src/client/AGENTS.md",
-      "openedFile": "packages/subagents-plugin/src/client/types.ts"
+      "expect": "packages/server/src/pairing/browser-gateway.ts.AGENTS.md",
+      "openedFile": "packages/server/src/pairing/browser-gateway.ts"
     },
     {
       "q": "bridge init openspec-poller verify-release-deps worktreeInit shim PATH",

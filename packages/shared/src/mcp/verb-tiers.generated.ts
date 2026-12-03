@@ -70,7 +70,6 @@ export const GENERATED_VERB_TIERS: readonly GeneratedVerbTier[] = [
   {"name":"list_automation","tier":"observe"},
   {"name":"run_automation","tier":"control"},
   {"name":"stop_automation","tier":"control"},
-  {"name":"flows_control","tier":"operate"},
   {"name":"list_models","tier":"observe"},
   {"name":"list_providers","tier":"observe"},
   {"name":"set_providers","tier":"operate"},
@@ -173,4 +172,5 @@ export const GENERATED_VERB_TIERS: readonly GeneratedVerbTier[] = [
   {"name":"openspec_groups_assignments","tier":"control"},
   {"name":"openspec_groups_change_order","tier":"control"},
   {"name":"pi_retry","tier":"control"},
+  {"name":"flows_control","tier":"operate"},
 ];

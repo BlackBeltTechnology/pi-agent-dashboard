@@ -31,6 +31,14 @@ function loadManifests() {
   return out;
 }
 
+/**
+ * Externalized first-party plugins: assertions that read their real manifests apply only while the package
+ * exists (absent in the removal tree / after relocation). See change: externalize-flows-and-subagents (task 5.4).
+ */
+const hasPackage = (dir: string) => fs.existsSync(path.join(PACKAGES, dir, "package.json"));
+const FLOWS_PRESENT = hasPackage("flows-plugin");
+const SUBAGENTS_PRESENT = hasPackage("subagents-plugin");
+
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];
   const walk = (d: string) => {
@@ -63,10 +71,10 @@ describe("emitEventToSession caller inventory (task 6.22)", () => {
     // Recorded inventory (design.md D16): automation (dynamic, via accepted actions) + flows,
     // + subagents (`subagents:stop`, change: subagent-queue-visibility D3)
     // + agent-teams (`agent-teams:mail` / `agent-teams:team_closed`, change: add-agent-teams-core D5).
-    expect(emitters.sort()).toEqual(["agent-teams", "automation", "flows", "subagents"]);
+    expect(emitters.sort()).toEqual(["agent-teams", "automation", ...(FLOWS_PRESENT ? ["flows"] : []), ...(SUBAGENTS_PRESENT ? ["subagents"] : [])]);
   });
 
-  it("flows declares exactly the event types it emits; automation declares none of its own", () => {
+  it.skipIf(!FLOWS_PRESENT)("flows declares exactly the event types it emits; automation declares none of its own", () => {
     const m = loadManifests();
     // flow:set-edit-mode: the explicit per-project edit-mode action.
     // See change: stop-flows-edit-mode-project-writes (D5).
@@ -88,7 +96,7 @@ describe("emitEventToSession caller inventory (task 6.22)", () => {
   });
 });
 
-describe("real flows + automation manifests under enforcement (SE26)", () => {
+describe.skipIf(!FLOWS_PRESENT)("real flows + automation manifests under enforcement (SE26)", () => {
   // Plugin code is deliberately not imported (core/plugin boundary ratchet): the flows contribution is
   // restated structurally. The collector itself is covered in automation-plugin's own tests.
   const FLOW_FILES_REQUEST_EVENT = "dashboard-flows:report-files";
@@ -117,7 +125,7 @@ describe("real flows + automation manifests under enforcement (SE26)", () => {
 });
 
 /** E38: every relayed flow event passes the emits gate; manifest replay types; no /flows command route. See change: update-flows-plugin. */
-describe("flows manifest emits + claims (E38)", () => {
+describe.skipIf(!FLOWS_PRESENT)("flows manifest emits + claims (E38)", () => {
   const RELAYED = [
     "flow:run",
     "flow:set-edit-mode",

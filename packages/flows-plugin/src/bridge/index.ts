@@ -27,14 +27,16 @@
  *
  * See change: route-flow-asks-to-upper-slot.
  */
+
+import { registerAskUserArgAlias } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/bridge-seams.js";
 import { claudeCompatExtension } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/claude-compat.js";
 import { startFlowCatalogPublisher } from "./flow-catalog-publisher.js";
 import { startFlowEventForward } from "./flow-event-forward.js";
 import { startFlowFilesReporter } from "./flow-files-reporter.js";
 import { startFlowOpenTool } from "./flow-open-tool.js";
 import { clearFlowTools, publishFlowTools } from "./flow-tool-registry.js";
-import { startRunSnapshotReporter } from "./run-snapshot-reporter.js";
 import { startFlowToolsGuideline } from "./flow-tools-guideline.js";
+import { startRunSnapshotReporter } from "./run-snapshot-reporter.js";
 
 // Switch value the dashboard extension mirrors process-globally on
 // `preferences_update` (`packages/extension/src/bridge.ts` BRIDGE_KEY). Flow
@@ -53,6 +55,10 @@ function announceAgentFactory(events: { emit: (name: string, payload: unknown) =
 }
 
 export default function activate(ctx: unknown): void {
+  // pi-flows documents `allowCustom` on `ask_user`; map it to the core `allowOther`
+  // through the generic argument-alias seam (core names no producer field).
+  // See change: externalize-flows-and-subagents (C6).
+  registerAskUserArgAlias("allowCustom");
   const c = ctx as { pi?: { events?: { emit: (name: string, payload: unknown) => void } }; events?: unknown };
   const pi = c?.pi ?? c;
   const events = (pi as { events?: { emit: (name: string, payload: unknown) => void } })?.events;

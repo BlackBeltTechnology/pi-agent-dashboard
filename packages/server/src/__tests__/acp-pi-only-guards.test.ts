@@ -7,7 +7,6 @@ import { describe, expect, it, vi } from "vitest";
 import { type AcpGuardContext, guardAcpBrowserMessage, UNSUPPORTED_FOR_ACP } from "../browser-handlers/acp-guard.js";
 
 const OPS: Array<Record<string, unknown>> = [
-  { type: "architect_prompt_response", answer: "x" },
   { type: "retry_session" },
   { type: "stop_after_turn" },
   { type: "role_set", role: "r", modelId: "m" },

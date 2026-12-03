@@ -4965,6 +4965,27 @@ PI_E2E_TRUSTED_NETWORKS=203.0.113.0/24 PI_E2E_OAUTH_NO_BYPASS=1 npx playwright t
 
 See change: harden-cors-and-csp-reporting, fix-csp-report-delivery.
 
+## Plugin E2E lanes (runtime / absent)
+
+Run locally:
+```bash
+npm run test:e2e:lane:runtime   # = scripts/e2e-plugin-lane.sh runtime
+npm run test:e2e:lane:absent    # = scripts/e2e-plugin-lane.sh absent
+```
+- Script: `scripts/e2e-plugin-lane.sh <runtime|absent> [playwright args]`.
+- `runtime`: build + `npm pack` flows + subagents in this tree. Install both as pi-package. Grant server trust + client pin via trust endpoints. Restart so groups apply.
+- `absent`: removal tree only. Neither plugin present.
+- Removal tree: `node scripts/make-removal-tree.mjs [--out <dir>]`. Temp copy minus `packages/{flows,subagents}-plugin`.
+- Tree default under `PI_LANE_ROOT` (default `~/.cache/pi-e2e-plugin-lane`). NOT `/tmp`: docker daemon must mount it.
+- Harness boots from tree: `docker/test-up.sh` with `PI_E2E_PLUGIN_LANE=<lane>`. Tarballs via `PI_E2E_PLUGIN_TARBALLS`.
+- Knobs: `PI_LANE_PIN="flows subagents"` (runtime: plugins to pin; default both). `PI_LANE_KEEP_UP=1` leaves harness running (tear down: `./docker/test-down.sh` in tree). `PI_LANE_KEEP=1` keeps tree + tarballs. `PI_LANE_GLOBAL_TIMEOUT_MS` default 1500000.
+- Always tears down on exit (trap) unless `PI_LANE_KEEP_UP=1`. Deletes tree + tarballs unless `PI_LANE_KEEP=1`.
+- CI: `.github/workflows/ci-e2e-plugin-lanes.yml` (`workflow_dispatch`, input `lane`).
+- No per-PR CI job builds the removal tree; the on-demand `absent` E2E lane is the absent check.
+- Fixture plugin for runtime-plugin tests: `packages/dashboard-plugin-runtime/src/test-support/fixture-plugin*`.
+
+See change: externalize-flows-and-subagents (tasks 6.2–6.14, design D9).
+
 ### Bus client denial
 
 - `OffBoxError` carries `.status` + `.error`.

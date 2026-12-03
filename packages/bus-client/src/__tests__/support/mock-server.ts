@@ -10,12 +10,12 @@
  */
 import crypto from "node:crypto";
 import http from "node:http";
-import { WebSocketServer, type WebSocket } from "ws";
 import type {
   BrowserToServerMessage,
   ServerToBrowserMessage,
 } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+import { type WebSocket, WebSocketServer } from "ws";
 
 export interface MockServerOptions {
   /** Deny every ticket mint with 403 (off-box / untrusted-network scenario). */
@@ -24,6 +24,14 @@ export interface MockServerOptions {
   sessions?: DashboardSession[];
   /** Ticket TTL (default 15 000, matching the server). */
   ticketTtlMs?: number;
+  /**
+   * Plugin ids with a `plugin_action` handler. When set, the server reports them on connect
+   * (`sessions_snapshot.pluginActionHandlers`, like the real gateway) and answers a
+   * `plugin_action` for any other id with `plugin_action_error`. Unset = no report and no error.
+   */
+  pluginHandlers?: string[];
+  /** Answer a `plugin_action` for an id outside `refusePluginIds` with nothing, for those ids with `plugin_action_error`, without reporting the set. */
+  refusePluginIds?: string[];
 }
 
 export interface MockServer {
@@ -92,6 +100,13 @@ export async function startMockServer(opts: MockServerOptions = {}): Promise<Moc
           return;
         }
         received.push(msg);
+        if (msg.type === "plugin_action") {
+          const id = (msg as { pluginId: string }).pluginId;
+          const refused = opts.pluginHandlers ? !opts.pluginHandlers.includes(id) : (opts.refusePluginIds ?? []).includes(id);
+          if (refused) {
+            ws.send(JSON.stringify({ type: "plugin_action_error", pluginId: id, error: `no plugin_action handler for pluginId "${id}"` }));
+          }
+        }
         for (const w of [...messageWaiters]) {
           if (w.predicate(msg)) {
             messageWaiters.delete(w);
@@ -100,9 +115,14 @@ export async function startMockServer(opts: MockServerOptions = {}): Promise<Moc
         }
       });
       ws.on("close", () => sockets.delete(ws));
-      // Snapshot on connect (mirrors browser-gateway).
+      // Snapshot on connect (mirrors browser-gateway), carrying the handler ids like the real one.
       ws.send(
-        JSON.stringify({ type: "sessions_snapshot", sessions, orders: {} }),
+        JSON.stringify({
+          type: "sessions_snapshot",
+          sessions,
+          orders: {},
+          ...(opts.pluginHandlers ? { pluginActionHandlers: opts.pluginHandlers } : {}),
+        }),
       );
     });
   });
