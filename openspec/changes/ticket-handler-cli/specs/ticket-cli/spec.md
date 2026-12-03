@@ -2,7 +2,7 @@
 
 ### Requirement: Tickets root resolution
 
-`tix` SHALL operate on `tickets/` in the root repository: the superproject's working tree from inside a submodule, else the current repository's top level. `--root <dir>` / `TIX_ROOT` SHALL select `<dir>/tickets/` without git; every command except `resolve` and `validate --base` SHALL work there. Commands other than `init`, `--version` and `--help` SHALL fail with `not-a-ticket-repo` when the root has no `tickets/config.yaml`.
+`tix` SHALL operate on `tickets/` in the root repository: the superproject's working tree from inside a submodule, else the current repository's top level. `--root <dir>` / `TIX_ROOT` SHALL select `<dir>/tickets/` without git; every command except those listed under "Root mode limits" SHALL work there. Commands other than `init`, `--version` and `--help` SHALL fail with `not-a-ticket-repo` when the root has no `tickets/config.yaml`.
 
 #### Scenario: Run from inside a submodule
 - **WHEN** `tix list` runs with the cwd inside a submodule of a superproject that has `tickets/config.yaml`
@@ -19,6 +19,18 @@
 #### Scenario: Repository without tickets
 - **WHEN** `tix show T-1` runs in a repository without `tickets/config.yaml`
 - **THEN** it SHALL exit non-zero with error code `not-a-ticket-repo` and write nothing
+
+### Requirement: Root mode limits
+
+In `--root` / `TIX_ROOT` mode `init`, `resolve`, `fetch` and `--base` on any command SHALL fail with `usage` naming `--root`, or `TIX_ROOT` when root mode came from the variable.
+
+#### Scenario: Excluded command in root mode
+- **WHEN** `tix fetch T-1 a-7HM2QX --root /tmp/out` runs
+- **THEN** it SHALL fail with `usage` (exit 2) naming `--root` and write nothing
+
+#### Scenario: Root mode from the variable
+- **WHEN** `TIX_ROOT=/tmp/out tix resolve` runs
+- **THEN** it SHALL fail with `usage` naming `TIX_ROOT`
 
 ### Requirement: JSON output contract
 
@@ -42,7 +54,7 @@ With `--json`, every command SHALL write exactly one JSON document to stdout: `{
 
 ### Requirement: Result shapes
 
-The package SHALL ship, under `cli-schemas/` and exported as `./cli-schemas/*`, one JSON Schema per command `result` and per error code's `details`. Within envelope version 1 a schema SHALL only gain optional properties. `validation-failed` details SHALL carry `diagnostics`, and `conflict` details SHALL carry `paths`, `conflicts`, `warnings` and `followUps`.
+The package SHALL ship, under `cli-schemas/` and exported as `./cli-schemas/*`, one JSON Schema per command `result` and per error code's `details`. Within envelope version 1 a schema SHALL only gain optional properties. `validation-failed` details SHALL carry `diagnostics`, and `conflict` details SHALL carry a `cause`, one of `merge` (every `resolve` conflict, with `paths`, `conflicts`, `warnings` and `followUps`), `journal` or `lfs-url`.
 
 #### Scenario: Result matches its published schema
 - **WHEN** any command runs with `--json`
@@ -58,7 +70,7 @@ The package SHALL ship, under `cli-schemas/` and exported as `./cli-schemas/*`, 
 
 ### Requirement: Single write path
 
-Every state change SHALL append its event lines to each touched folder (both ends of a relation; child, old and new parent on a reparent) and rewrite or delete that folder's derived files through the format core in the same command. A command rejected by a precondition SHALL leave the tree and the git-common-dir state byte-identical. On an I/O failure `tix` SHALL restore every touched file and fail with `io`. `tix` SHALL never stage, commit or push.
+Every state change SHALL append its event lines to each touched folder (both ends of a relation; child, old and new parent on a reparent) and rewrite or delete that folder's derived files through the format core in the same command. A command rejected by a precondition SHALL leave the tree and the git-common-dir state byte-identical apart from lock artefacts. On an I/O failure `tix` SHALL restore every touched file and fail with `io`. `tix` SHALL never commit or push.
 
 #### Scenario: Derived state follows the event
 - **WHEN** `tix move T-1 in-review` succeeds
@@ -66,31 +78,47 @@ Every state change SHALL append its event lines to each touched folder (both end
 
 #### Scenario: Rejected write changes nothing
 - **WHEN** `tix move T-1 done` or `tix new Saga "X"` is rejected by a precondition
-- **THEN** every file under `tickets/` and under `<git-common-dir>/tix/` SHALL be byte-identical to its state before the command
+- **THEN** every file under `tickets/` and under `<git-common-dir>/tix/` SHALL be byte-identical to its state before the command, apart from lock artefacts
 
 #### Scenario: Last relation removed
 - **WHEN** `T-1` has a single relation and `tix unlink T-1 --rel blocks T-2` succeeds
 - **THEN** `T-1/relations.md` SHALL no longer exist and `tix validate` SHALL pass
+
+#### Scenario: Missing final newline blocks a write
+- **WHEN** the last line of `T-1/events.jsonl` is a complete event without `\n` and `tix move T-1 in-review` runs
+- **THEN** it SHALL fail with `validation-failed` naming `T-1/events.jsonl` and the remedy `tix validate --fix-derived`, and `tickets/` and `<git-common-dir>/tix/` SHALL be byte-identical apart from lock artefacts (creating and removing `tickets/.lock` and the keys lock, and moving a stale lock to `<git-common-dir>/tix/broken-*`)
+
+#### Scenario: Torn last line blocks a write
+- **WHEN** `T-1/events.jsonl` ends with an unparseable line and `tix note T-1 "x"` runs
+- **THEN** it SHALL fail with `validation-failed` naming the remedy `tix validate --fix-derived --drop-torn-line T-1` and write nothing
+
+#### Scenario: Far-future event blocks a write
+- **WHEN** the newest event of `T-1` is two days ahead of the clock and `tix move T-1 in-review` runs
+- **THEN** it SHALL fail with `validation-failed` whose message tells the user to check the clock, and write nothing
 
 #### Scenario: Clock behind the newest event
 - **WHEN** the machine clock is one hour behind the newest event of `T-1` and `tix move T-1 in-review` succeeds
 - **THEN** the new event's `ts` SHALL be later than every existing event and the folded status SHALL be `in-review`
 
 #### Scenario: No git side effects
-- **WHEN** any `tix` command succeeds
-- **THEN** the git index and `HEAD` SHALL be unchanged
+- **WHEN** any `tix` command other than `attach` succeeds
+- **THEN** `HEAD` and the staged content of the git index SHALL be unchanged; after `attach` only the index entry of the file it added SHALL differ
+
+### Requirement: Lock artefacts
+
+The only lock artefacts a command may leave behind when it is rejected SHALL be creating and removing `tickets/.lock` and the keys lock, and moving a stale lock to `<git-common-dir>/tix/broken-*`; `validate --fix-derived` SHALL prune `broken-*` files older than 24 h.
+
+#### Scenario: Rejected write after breaking a stale lock
+- **WHEN** a dead same-host process left `tickets/.lock` and `tix move T-1 done` is then rejected by a precondition
+- **THEN** the only differences under `tickets/` and `<git-common-dir>/tix/` SHALL be the removed `tickets/.lock` and one new `broken-*` file
 
 ### Requirement: Write lock
 
-Write commands, `resolve` and `validate` SHALL hold `tickets/.lock` (created exclusively with pid, host, start time and token, mtime refreshed while held). Editors and uploads SHALL run outside it. A live or recently written unreadable lock SHALL be waited on, then `lock-busy`. A lock SHALL be broken only when its pid is dead on this host, or when it is a foreign or unreadable lock idle for 2 minutes. A writer SHALL re-confirm ownership before each folder it writes.
+Write commands, `resolve` and `validate --fix-derived` SHALL hold `tickets/.lock`, and plain `validate` only while re-checking folders with errors (a busy lock then turns into a warning, never exit 3), (created exclusively with pid, host, start time and token, mtime refreshed while held). Editors SHALL run outside it. A writer SHALL re-confirm ownership before each folder it writes.
 
 #### Scenario: Parallel claims
 - **WHEN** two agents in one working tree run `tix next` concurrently and one eligible ticket exists
 - **THEN** exactly one SHALL claim it and the other SHALL get no ticket
-
-#### Scenario: Live long holder is not broken
-- **WHEN** a same-host process with a live pid has held the lock for 11 minutes while refreshing it
-- **THEN** another writer SHALL wait and fail with `lock-busy`, never break it
 
 #### Scenario: Lost lock is never written through
 - **WHEN** a writer's lock was broken and replaced before its next folder write
@@ -99,6 +127,18 @@ Write commands, `resolve` and `validate` SHALL hold `tickets/.lock` (created exc
 #### Scenario: Folder changed during an editor session
 - **WHEN** `tix edit T-1` is waiting on the editor and another command appends an event to `T-1`
 - **THEN** the edit SHALL fail with `stale` and write nothing
+
+### Requirement: Lock waiting and breaking
+
+A live or recently written unreadable lock SHALL be waited on up to `TIX_LOCK_TIMEOUT_MS` inclusive (default 10000; `0` = no wait; an empty, non-integer or negative value is `usage`, checked only by commands that wait), then `lock-busy`. A lock SHALL be broken only when its pid is dead on this host, or when it is a foreign or unreadable lock idle for 2 minutes.
+
+#### Scenario: Lock wait is bounded
+- **WHEN** a live same-host process holds the lock and `TIX_LOCK_TIMEOUT_MS=500 tix note T-1 "x"` runs
+- **THEN** it SHALL fail with `lock-busy` and exit code 3 once 500 ms of injected clock time have passed since its first lock attempt, and nothing SHALL be written
+
+#### Scenario: Live long holder is not broken
+- **WHEN** a same-host process with a live pid has held the lock for 11 minutes while refreshing it
+- **THEN** another writer SHALL wait and fail with `lock-busy`, never break it
 
 ### Requirement: Interrupted multi-folder writes
 
@@ -138,11 +178,15 @@ The person SHALL be the first of: `--as <name>` or `TIX_PERSON` (a canonical `pe
 
 ### Requirement: Key allocation
 
-A new key SHALL be `<prefix>-<n>`, `n` one more than the highest number with that prefix across the working tree, the base ref's `tickets/` (`--base`, else `TIX_BASE`, else `origin/HEAD`; absent counts as empty), and every number reserved by any worktree of the same clone. `tix` SHALL NOT fetch to allocate a key.
+A new key SHALL be `<prefix>-<n>`, `n` one more than the highest number with that prefix across the working tree, the base ref's `tickets/` (`--base`, else `TIX_BASE`, else `origin/HEAD`; a base without `tickets/` counts as empty; an explicit `--base`/`TIX_BASE` that does not resolve SHALL fail with `usage`; a missing `origin/HEAD` SHALL only warn), and, outside `--root` mode, every number reserved by any worktree of the same clone. `tix` SHALL NOT fetch to allocate a key.
 
 #### Scenario: Base is ahead
 - **WHEN** the working tree's highest key is `T-40` and `origin/develop:tickets/` holds `T-42`
 - **THEN** `tix new` SHALL allocate `T-43`
+
+#### Scenario: Mistyped base
+- **WHEN** `tix new Task "X" --base origin/devlop` runs and `origin/devlop` does not exist
+- **THEN** it SHALL fail with `usage` naming `origin/devlop` and create no folder
 
 #### Scenario: Two worktrees of one clone
 - **WHEN** two worktrees of the same clone run `tix new` concurrently with identical trees
@@ -150,11 +194,43 @@ A new key SHALL be `<prefix>-<n>`, `n` one more than the highest number with tha
 
 ### Requirement: Querying tickets
 
-`tix list` SHALL return the tickets matching every given filter (`--status`, `--type`, `--parent`, `--module`, `--component`, `--assignee`, `--has-comments`, `--theme`) using the format core's condition evaluator, with `comments.md` frontmatter for the comment filters. `tix show KEY` SHALL return static fields, derived state, events, relations, changes, PRs, commits, comments and attachments. Neither SHALL read `index.md`.
+`tix list` SHALL return the tickets matching every given filter (`--status`, `--type`, `--parent`, `--module`, `--component`, `--assignee`, `--has-comments`, `--theme`) using the format core's condition evaluator, with `comments.md` frontmatter for the comment filters, as `result: {tickets, warnings}`. `tix show KEY` SHALL return static fields, derived state, events, relations, changes, PRs, commits, comments and attachments. Neither SHALL read `index.md`.
 
 #### Scenario: Filter by module
 - **WHEN** `tix list --module judo-tatami --status todo --json` runs
-- **THEN** `result` SHALL be the tickets whose `referenced_modules` contains `judo-tatami` and whose `status` is `todo`
+- **THEN** `result.tickets` SHALL be the tickets whose `referenced_modules` contains `judo-tatami` and whose `status` is `todo`
+
+### Requirement: Damaged tickets on read
+
+A ticket whose own sources do not parse (for `show` every file of the folder; for `list` and `next` its `ticket.md` frontmatter, `relations.md` and `comments.md` frontmatter) SHALL make `tix show` fail with `validation-failed` and its diagnostics; `tix list` and `tix next` SHALL skip it, warn on stderr and name it in `result.warnings`. `show`, `list`, `next` and plain `validate` SHALL re-read a file that does not parse once after 50 ms before reporting it.
+
+#### Scenario: Damaged ticket in a list
+- **WHEN** `T-2/ticket.md` has unparseable frontmatter and `tix list --json` runs on a tree holding `T-1`, `T-2` and `T-3`
+- **THEN** it SHALL exit 0, `result.tickets` SHALL hold `T-1` and `T-3`, `result.warnings` SHALL name `T-2`, and stderr SHALL carry a warning for `T-2`
+
+#### Scenario: Concurrent append is not damage
+- **WHEN** `tix show T-1 --json` reads `T-1/events.jsonl` while another `tix` process is appending its last line
+- **THEN** after one re-read it SHALL succeed and return the complete event list
+
+#### Scenario: Next skips a damaged ticket
+- **WHEN** the only initial-state tickets are `T-2` (unparseable frontmatter) and `T-4`, and `tix next --json` runs
+- **THEN** it SHALL claim `T-4` and name `T-2` in `result.warnings`
+
+#### Scenario: Show a damaged ticket
+- **WHEN** `tix show T-2 --json` runs and `T-2/events.jsonl` ends with a torn line
+- **THEN** it SHALL fail with `validation-failed` and `error.details.diagnostics` SHALL name `T-2/events.jsonl`
+
+### Requirement: Damaged tickets in index and resolve
+
+`tix index` SHALL fail with `validation-failed` when any ticket's sources do not parse, writing nothing. `tix resolve` SHALL fail with `validation-failed` only when a side's or the merge base's blob does not parse, never for conflict markers in working-tree files.
+
+#### Scenario: Index refuses a partial result
+- **WHEN** `T-2/ticket.md` has unparseable frontmatter and `tix index` runs
+- **THEN** it SHALL fail with `validation-failed` naming `T-2/ticket.md` and `index.md` SHALL be byte-identical
+
+#### Scenario: Resolve reads blobs, not conflicted files
+- **WHEN** `T-1/events.jsonl` in the working tree holds conflict markers after a merge and `tix resolve` runs
+- **THEN** it SHALL union both sides' events from the blobs and SHALL NOT fail with `validation-failed`
 
 ### Requirement: Workflow enforcement
 
@@ -192,9 +268,21 @@ A new key SHALL be `<prefix>-<n>`, `n` one more than the highest number with tha
 - **WHEN** `T-1` is assigned to another person and `tix release T-1` runs without `--force`
 - **THEN** it SHALL fail with `assigned-to-other`
 
+### Requirement: Release
+
+`tix release KEY` on the person's own ticket SHALL clear the assignee, move the ticket back to `workflow.initial` when `config.yaml` allows that transition from its current state (else leave the status), and remove its claims entry.
+
+#### Scenario: Release own claimed ticket
+- **WHEN** `T-1` is `in-progress`, assigned to the person with a claims entry, and `config.yaml` allows `in-progress` → `todo`, and `tix release T-1` runs
+- **THEN** `T-1` SHALL be unassigned and `todo`, and the claims entry SHALL be gone
+
+#### Scenario: Release without a way back
+- **WHEN** the config has no transition from `in-review` to `workflow.initial` and `tix release T-1` runs on the person's `in-review` ticket
+- **THEN** `T-1` SHALL be unassigned and stay `in-review`
+
 ### Requirement: Next ticket
 
-`tix next [--component C] [--module M]` SHALL claim the first ticket in `workflow.initial` that is unassigned or the person's own and not claimed by another worktree of the clone within 24 hours, ordered by `priorities` (empty last), then `rank` (empty last), then key. With no match it SHALL succeed with `result: null`.
+`tix next [--component C] [--module M]` SHALL claim the first ticket in `workflow.initial` that is unassigned or the person's own and not claimed by another worktree of the clone less than 24 hours ago, ordered by `priorities` (empty last), then `rank` (empty last), then key. Its result SHALL be `{ticket, warnings}`; with no match it SHALL succeed with `result.ticket: null`.
 
 #### Scenario: Next orders by priority then rank
 - **WHEN** initial-state tickets `T-1` (Low, rank 1000), `T-2` (High, rank 5000) and `T-3` (High, rank 2000) exist
@@ -202,7 +290,7 @@ A new key SHALL be `<prefix>-<n>`, `n` one more than the highest number with tha
 
 #### Scenario: Two worktrees ask for work
 - **WHEN** two worktrees of one clone run `tix next` and only `T-3` is eligible
-- **THEN** one SHALL claim `T-3` and the other SHALL get `result: null`
+- **THEN** one SHALL claim `T-3` and the other SHALL get `result.ticket: null`
 
 ### Requirement: Links and relations
 
@@ -254,7 +342,7 @@ A new key SHALL be `<prefix>-<n>`, `n` one more than the highest number with tha
 
 ### Requirement: Editing static fields
 
-`tix edit KEY` with field flags (`--title`, `--type`, `--priority`, `--rank`, `--parent`, `--component`, `--module`, `--label`, `--fix-version`, `--add-*`/`--remove-*`, `--body-file`) SHALL change those fields without a prompt and record one `edit` event listing the changed keys, `description` for the body. Without field flags it SHALL open `$EDITOR` only on a TTY without `--json`, else `usage`. Derived keys SHALL NOT change; a no-op SHALL add no event.
+`tix edit KEY` with field flags (`--title`, `--type`, `--priority`, `--rank`, `--parent`, `--component`, `--module`, `--label`, `--fix-version`, `--add-*`/`--remove-*`, `--body-file`) SHALL change those fields without a prompt and record one `edit` event listing the changed keys, `description` for the body. Without field flags it SHALL open `$EDITOR` only on a TTY without `--json` (on Windows only when `EDITOR` is set), else `usage`. Derived keys SHALL NOT change; a no-op SHALL add no event.
 
 #### Scenario: Non-interactive rank change
 - **WHEN** `tix edit T-1 --rank 1500 --json` runs with stdin closed
@@ -282,23 +370,75 @@ A new key SHALL be `<prefix>-<n>`, `n` one more than the highest number with tha
 
 ### Requirement: Attachments
 
-`tix attach KEY <file>` SHALL upload to `gs://<bucket>/<prefix>/<KEY>/<a-id>-<sanitized name>` (the format core's `sanitizeFileName`) without overwriting, and record `sha256`, size and MIME type. `repo:<path>@<sha>` and `http(s)` URLs SHALL be recorded without upload. `tix attach KEY --rekey` SHALL copy branch-only objects to the ticket's current key and rewrite their rows.
+`tix attach KEY <file>` SHALL copy the file to `tickets/<KEY>/attachments/<a-id>-<sanitized name>` (the format core's `sanitizeFileName`) and record the row (`location` `attachments/<a-id>-<sanitized name>`, `sha256`, size, MIME type) and its event. It SHALL refuse to overwrite an existing path. `repo:<path>@<sha>` and `http(s)` URLs SHALL be recorded without a file.
 
-#### Scenario: Upload never overwrites
-- **WHEN** the target object already exists in the bucket
-- **THEN** `tix attach` SHALL fail with `exists` and record no attachment row
+#### Scenario: Attach never overwrites
+- **WHEN** `tickets/T-1/attachments/<a-id>-<name>` already exists
+- **THEN** `tix attach` SHALL fail with `exists`, leave the existing file unchanged and record no attachment row
 
-#### Scenario: Repo reference needs no gcloud
-- **WHEN** `tix attach T-1 repo:models/a.model@3f2c1d0` runs on a machine without `gcloud`
+#### Scenario: Repo reference needs no git-lfs
+- **WHEN** `tix attach T-1 repo:models/a.model@3f2c1d0` runs on a machine without `git-lfs`
 - **THEN** it SHALL record the reference and succeed
+
+### Requirement: Attachment staging in Git LFS
+
+In git, `tix attach KEY <file>` SHALL stage the stored file so the Git LFS clean filter creates the object, and SHALL fail with `external-tool` naming `git-lfs` when `git-lfs` is missing; in `--root` mode it SHALL store the file without staging and need no `git-lfs`. Staging that one file SHALL be `tix`'s only change to staged content. The bytes SHALL reach the LFS server only with the user's `git push`.
+
+#### Scenario: Attached file is staged as an LFS pointer
+- **WHEN** `tix attach T-1 shot.png` succeeds in a repository set up by `tix init`
+- **THEN** the index SHALL hold an LFS pointer for `tickets/T-1/attachments/<a-id>-shot.png` whose oid equals the row's `sha256`, and `tix validate` SHALL pass
+
+#### Scenario: Attach without git-lfs
+- **WHEN** `git-lfs` is not installed and `tix attach T-1 shot.png` runs
+- **THEN** it SHALL fail with `external-tool` and write no file and no row
+
+### Requirement: Staged attachment is an LFS pointer
+
+After staging, `tix attach` SHALL verify that the staged blob is an LFS pointer whose oid equals the computed `sha256`, else unstage, remove the file and fail with `external-tool`, so raw bytes are never committed.
+
+#### Scenario: LFS filter not active
+- **WHEN** `git-lfs` is installed but `filter.lfs` is not configured and `tix attach T-1 shot.png` runs
+- **THEN** it SHALL fail with `external-tool`, the index SHALL hold no entry for the file, and no file or row SHALL remain
 
 ### Requirement: Attachment fetch
 
-`tix fetch KEY <id>` SHALL download to `<cache>/tix/<KEY>/<id>`, where `<cache>` is `XDG_CACHE_HOME` or `~/.cache`, through a partial file, and SHALL fail with `validation-failed` on a `sha256` mismatch.
+`tix fetch KEY <id>` SHALL download exactly that one file in place, although `fetchexclude = tickets/**` is committed, and SHALL then verify the file against the row's `sha256`, failing with `validation-failed` on a mismatch and restoring the pointer file. It SHALL use no cache directory. Without `git-lfs` it SHALL fail with `external-tool` and a message naming `git-lfs`; every other command, `validate` included, SHALL work without `git-lfs`.
 
-#### Scenario: Corrupt download
-- **WHEN** the fetched bytes do not match the recorded `sha256`
-- **THEN** `tix fetch` SHALL delete the partial file and fail with `validation-failed`
+#### Scenario: File appears in place
+- **WHEN** `tix fetch T-1 a-7HM2QX` runs in a clone holding only the pointer for that attachment
+- **THEN** `tickets/T-1/attachments/a-7HM2QX-<name>` SHALL hold the content, its sha256 SHALL equal the row, and no other attachment SHALL be downloaded
+
+#### Scenario: Row disagrees with the content
+- **WHEN** the pulled file's sha256 differs from the row's `sha256`
+- **THEN** `tix fetch` SHALL fail with `validation-failed` naming the file
+
+#### Scenario: git-lfs missing
+- **WHEN** `git-lfs` is not installed and `tix fetch T-1 a-7HM2QX` runs
+- **THEN** it SHALL fail with `external-tool` and a message naming `git-lfs`, while `tix validate` and `tix show T-1` SHALL still succeed
+
+### Requirement: Fetch input checks
+
+Before running `git lfs`, `tix fetch` SHALL check the row: a `location` whose basename does not match `<id>-[A-Za-z0-9._-]+` inside `tickets/<KEY>/attachments/` SHALL fail with `validation-failed` naming the row; a `repo:` or URL row SHALL fail with `usage`.
+
+#### Scenario: Glob in a recorded location
+- **WHEN** the row of `a-7HM2QX` records the location `attachments/a-7HM2QX-*` and `tix fetch T-1 a-7HM2QX` runs
+- **THEN** it SHALL fail with `validation-failed` naming the row and run no `git lfs` command
+
+#### Scenario: Fetch of a reference row
+- **WHEN** `a-9K2M4P` records `repo:models/a.model@3f2c1d0` and `tix fetch T-1 a-9K2M4P` runs
+- **THEN** it SHALL fail with `usage`
+
+### Requirement: LFS server authentication
+
+`tix` SHALL store and pass no LFS credentials. `tix fetch`, and the user's `git push` of files staged by `tix attach`, SHALL authenticate through the git credential helper configured for the LFS host: the git host by default, or the server named by `lfs.url` (e.g. with a personal access token). No other command SHALL need LFS credentials.
+
+#### Scenario: Fetch from a separate LFS server
+- **WHEN** the committed `.lfsconfig` sets `url` to a separate LFS server and `tix fetch T-1 a-7HM2QX` runs
+- **THEN** `tix` SHALL run `git lfs pull` without credential arguments, leaving authentication to the git credential helper for that server
+
+#### Scenario: Validate needs no LFS credentials
+- **WHEN** `tix validate` runs on a pointer-only checkout with no credential for the LFS server
+- **THEN** it SHALL check every `attachments/` row against its pointer without contacting the LFS server
 
 ### Requirement: Reindex
 
@@ -349,8 +489,8 @@ When folder unions hold two different `create` ids during a merge, `tix resolve`
 - **THEN** `tix resolve` SHALL fail with `conflict` at the first step that shows it and SHALL change no default-branch ticket
 
 #### Scenario: Follow-ups reported
-- **WHEN** the renumbered ticket has a `gs://` attachment and the branch name contains the old key
-- **THEN** `followUps` SHALL list `tix attach T-44 --rekey` and the branch name, and neither SHALL be changed
+- **WHEN** the renumbered ticket has an attachment file and the branch name contains the old key
+- **THEN** the attachment SHALL be under `T-44/attachments/` with its row unchanged, `paths` SHALL list both its old and new path, and `followUps` SHALL list the branch name, which SHALL NOT be changed
 
 ### Requirement: Validation entry point
 
@@ -368,17 +508,29 @@ When folder unions hold two different `create` ids during a merge, `tix resolve`
 - **WHEN** develop gained a reindex commit after the branch was cut and the branch did not touch `index.md`
 - **THEN** `tix validate --base origin/develop` SHALL report no `index.md` error
 
+#### Scenario: Unresolvable base ref
+- **WHEN** `tix validate --base origin/no-such-branch` runs
+- **THEN** it SHALL fail with `usage` (exit 2) and the message SHALL name `origin/no-such-branch`
+
+#### Scenario: No merge base
+- **WHEN** `tix validate --base origin/develop` runs in a shallow clone where `origin/develop` resolves but has no merge base with `HEAD`
+- **THEN** it SHALL fail with `usage` naming `origin/develop`
+
 #### Scenario: Loosened schema
 - **WHEN** a PR edits `tickets/.schema/ticket@1.json` so that it equals no bundled version
 - **THEN** `tix validate` SHALL fail with a drift diagnostic
 
 ### Requirement: Derived-file repair
 
-`tix validate --fix-derived` SHALL, under the lock, replay journals, delete `.tix-tmp` leftovers, re-derive every ticket whose sources parse, and delete emptied optional files, without losing data. A torn last event line SHALL stay an error unless `--drop-torn-line <KEY>` names that ticket.
+`tix validate --fix-derived` SHALL, under the lock, replay journals, delete `.tix-tmp` leftovers idle for 2 minutes, re-derive every ticket whose sources parse, and delete emptied optional files, without losing data. A complete last event without a trailing newline SHALL get its `\n` appended. A torn (unparseable) last event line SHALL stay an error unless `--drop-torn-line <KEY>` names that ticket.
 
 #### Scenario: Repair after an interrupted write
 - **WHEN** `T-1/events.jsonl` ends with a `move` to `in-review`, `T-1/ticket.md` still says `in-progress` and an untracked `T-1/.ticket.md.tix-tmp` exists, and `tix validate --fix-derived` runs
 - **THEN** `T-1/ticket.md` SHALL say `in-review`, the temp file SHALL be gone, and no error SHALL be reported
+
+#### Scenario: Missing final newline repaired
+- **WHEN** the last line of `T-1/events.jsonl` is a complete event without a trailing newline and `tix validate --fix-derived` runs
+- **THEN** the file SHALL end with that event plus `\n` and no error SHALL be reported
 
 #### Scenario: Torn line is not silently dropped
 - **WHEN** `T-1/events.jsonl` ends with an unterminated, unparseable line and `tix validate --fix-derived` runs without `--drop-torn-line`
@@ -390,7 +542,7 @@ When folder unions hold two different `create` ids during a merge, `tix resolve`
 
 ### Requirement: Safe subprocess and file handling
 
-`tix` SHALL start `git`, `gcloud` and `$EDITOR` with argument arrays, never through a shell. It SHALL reject keys and ids that do not match their patterns before using them in a path. It SHALL write only under `tickets/`, the attachment cache, `<git-common-dir>/tix/` (or a `--root` journal beside `tickets/`), a private `os.tmpdir()` directory for the editor, and the files `init` is specified to write.
+`tix` SHALL start `git` (including `git lfs`) and `$EDITOR` with argument arrays, never through a shell. It SHALL reject keys and ids that do not match their patterns, and attachment locations outside `tickets/<KEY>/attachments/`, before using them in a path.
 
 #### Scenario: Path traversal key
 - **WHEN** `tix show ../../etc` runs
@@ -398,8 +550,96 @@ When folder unions hold two different `create` ids during a merge, `tix resolve`
 
 #### Scenario: Hostile file name
 - **WHEN** `tix attach T-1 'docs/a b;$(id).png'` runs
-- **THEN** no shell SHALL be invoked and the object name SHALL end in `-` followed by the format core's `sanitizeFileName` of `a b;$(id).png`
+- **THEN** no shell SHALL be invoked and the stored file name SHALL end in `-` followed by the format core's `sanitizeFileName` of `a b;$(id).png`
 
 #### Scenario: Hostile attachment name on fetch
-- **WHEN** `attachments.md` records the file name `../../.bashrc` for attachment `a-7HM2QX`
-- **THEN** `tix fetch` SHALL write only `<cache>/tix/<KEY>/a-7HM2QX`
+- **WHEN** `attachments.md` records the location `attachments/../../.bashrc` for attachment `a-7HM2QX`
+- **THEN** `tix fetch` SHALL fail with `validation-failed` naming the row and write no file
+
+### Requirement: Write confinement
+
+`tix` SHALL write only under `tickets/`, the git index and object store through `attach`'s `git add` and `fetch`'s checkout of that one file, `<git-common-dir>/tix/` (or a `--root` journal beside `tickets/`), git-lfs's object store under `<git-common-dir>/lfs/`, a private `os.tmpdir()` directory for the editor, and the files `init` is specified to write.
+
+#### Scenario: Writes stay confined
+- **WHEN** `new`, `move`, `link`, `note`, `edit`, `attach` and `fetch` run in a temp repository with a temp `HOME`
+- **THEN** a before/after snapshot of the repository, `HOME` and `os.tmpdir()` SHALL differ only under the listed paths
+
+### Requirement: Performance budgets
+
+`tix show` SHALL finish in under 1 s at p95 of 20 runs on its largest-ticket fixture regardless of tree size, `tix list` in under 3 s at p95 (the slowest of 10 runs), and a full-tree `tix validate` in under 60 s in one run, both on a synthetic 6,324-ticket tree following the JNG distribution (design D17).
+
+#### Scenario: Largest ticket shown in time
+- **WHEN** `tix show T-1 --json --root <fixture>` runs 20 times and `T-1` has a 64 KB description, 600 events, 500 relations, 20 comments totalling 32 KB and 30 attachment rows
+- **THEN** the p95 wall time SHALL be under 1 s
+
+#### Scenario: Show cost independent of tree size
+- **WHEN** the same ticket is shown in a tree of 1 ticket and in a tree of 6,324 tickets
+- **THEN** both p95 wall times SHALL be under 1 s and the 6,324-ticket median SHALL exceed the 1-ticket median by at most 100 ms
+
+#### Scenario: List over the full tree
+- **WHEN** `tix list --status todo --json` runs 10 times on the 6,324-ticket tree
+- **THEN** the slowest run SHALL take under 3 s
+
+#### Scenario: Validate over the full tree
+- **WHEN** `tix validate` runs once on the 6,324-ticket tree
+- **THEN** it SHALL finish in under 60 s and report no error
+
+#### Scenario: JNG-shaped tickets
+- **WHEN** `tix show --json --root <fixture>` runs 20 times each on a ticket shaped like JNG-3541 (32 KB description) and one shaped like JNG-3491 (221 children, 227 events)
+- **THEN** each p95 wall time SHALL be under 1 s
+
+#### Scenario: CI's validate in git mode
+- **WHEN** `tix validate --base origin/develop` runs once in a synthetic repository holding the 6,324-ticket tree with a two-commit history
+- **THEN** it SHALL finish in under 60 s
+
+### Requirement: Budget measurement
+
+The budgets SHALL be measured in the nightly `ticket-cycle-budget` job (`*.budget.test.ts`, not `npm test`) over fixtures generated from a fixed seed, in `--root` mode except git-mode `validate --base`, with 2 discarded warm-up runs for `show` and `list` only.
+
+#### Scenario: Budget tests stay out of npm test
+- **WHEN** `npm test` runs
+- **THEN** no `packages/ticket-cycle` `*.budget.test.ts` file SHALL execute
+
+### Requirement: Validation of event dates and LFS configuration
+
+`tix validate` SHALL report an event dated more than one day ahead of now as an error. `tix validate --base <ref>` SHALL warn when the branch changes `lfs.url`, `fetchexclude` or the `tickets/` lines of `.gitattributes` versus the base.
+
+#### Scenario: Fast clock caught in CI
+- **WHEN** `T-1/events.jsonl` holds an event dated three days ahead of now and `tix validate` runs
+- **THEN** it SHALL fail with `validation-failed` and a diagnostic naming that event
+
+#### Scenario: LFS server redirected in a PR
+- **WHEN** the branch changes `url` in `.lfsconfig` and `tix validate --base origin/develop` runs
+- **THEN** it SHALL succeed with a warning naming `.lfsconfig` and the changed key
+
+### Requirement: Stale derived files on show
+
+When derived keys still disagree with the fold after the re-read, `tix show` SHALL return the fold's values and name the stale derived file in `result.warnings`, an optional property of the `show` result.
+
+#### Scenario: Show after an interrupted rename
+- **WHEN** `T-1/events.jsonl` ends with a `move` to `in-review` and `T-1/ticket.md` still says `in-progress`, and `tix show T-1 --json` runs
+- **THEN** `result.status` SHALL be `in-review` and `result.warnings` SHALL name `T-1/ticket.md`
+
+### Requirement: Supported platforms
+
+Every `tix` command SHALL work on Linux, macOS and Windows. A qa smoke per OS SHALL pack the package, install it globally on a clean VM and run `tix --version`, `init`, `new`, `move`, `validate`, and `attach` plus `fetch` against a local LFS remote.
+
+#### Scenario: Linux and macOS install smoke
+- **WHEN** the packed package is installed globally on a clean Linux or macOS VM and the smoke commands run in a fresh git repository
+- **THEN** every command SHALL exit 0 and the final `tix validate` SHALL report no error
+
+#### Scenario: Windows install smoke
+- **WHEN** the same smoke runs on a clean Windows VM with `core.autocrlf=true`
+- **THEN** every command SHALL exit 0, `tickets/` files SHALL keep LF line endings, and the final `tix validate` SHALL report no error
+
+### Requirement: LFS push readiness
+
+In git mode `tix attach` SHALL fail with `external-tool` naming `git lfs install` when the root `.gitattributes` does not track the attachment path with `filter=lfs`, and SHALL warn, naming `git lfs install`, when no `git lfs pre-push` is found in the effective hooks directory's `pre-push` hook.
+
+#### Scenario: Missing pre-push hook
+- **WHEN** `core.hooksPath` points to a directory without a git-lfs `pre-push` hook and `tix attach T-1 shot.png` runs
+- **THEN** it SHALL succeed and warn naming `git lfs install` and the `core.hooksPath` directory
+
+#### Scenario: Attachment path not tracked by LFS
+- **WHEN** `.gitattributes` lacks the `tickets/*/attachments/**` LFS line and `tix attach T-1 shot.png` runs
+- **THEN** it SHALL fail with `external-tool` and write no file and no row

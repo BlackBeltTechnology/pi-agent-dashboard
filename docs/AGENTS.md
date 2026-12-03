@@ -145,6 +145,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `skills-as-subagents.md` | Skill↔subagent bridge analysis. Wrap skill via thin `.pi/agents/<Name>.md` (model role, `inherit_context`,… → see `skills-as-subagents.md.AGENTS.md` |
 | `slash-command.md` | Bridge routes typed `/foo` chat text to pi handlers. `parseSendPrompt` + `bridge.ts::sessionPrompt` 11-step… → see `slash-command.md.AGENTS.md` See change: update-pi-core-1-0-adopt-apis. |
 | `system-one.md` | Shared decision registry. `@blackbelt-technology/pi-system-one` library (`predict` over… → see `system-one.md.AGENTS.md` |
+| `ticket-boardui.md` | Design of openspec change `add-ticket-boardui`. Read-only board plugin `packages/ticket-boardui-plugin`. Ships before Jira cutover. Moved from judo-ng. → see `ticket-boardui.md.AGENTS.md`. See change: add-ticket-boardui. |
 | `ui-contract.md` | (repo root) Cross-screen design control plane. Single source of truth for visual consistency. → see `ui-contract.md.AGENTS.md` |
 | `untrusted-plugin-ui-gap.md` | Read-only gap analysis. Untrusted plugin UI via descriptor protocol vs React path. 53% claims blocked. → see `untrusted-plugin-ui-gap.md.AGENTS.md` |
 | `user-features.md` | End-user feature subset curated from features.md. → see `user-features.md.AGENTS.md` |

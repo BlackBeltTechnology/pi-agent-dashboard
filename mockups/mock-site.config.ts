@@ -42,5 +42,7 @@ export default defineMockSite({
         .filter(([, dir]) => existsSync(pkg(dir)))
         .map(([alias, dir]) => [alias, pkg(`${dir}/src`)]),
     ),
+    // Proposed ticket board (mock-only app code shared by the add-ticket-boardui mocks; helper dir, not a mock).
+    "@ticket-board": path.join(__dirname, "..", "openspec", "changes", "add-ticket-boardui", "mockups", "_board"),
   },
 });

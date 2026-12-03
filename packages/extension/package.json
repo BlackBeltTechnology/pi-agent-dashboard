@@ -1,6 +1,6 @@
 {
   "name": "@blackbelt-technology/pi-dashboard-extension",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "Pi bridge extension for pi-dashboard",
   "license": "MIT",
   "type": "module",
@@ -55,8 +55,8 @@
     "!**/*.test.tsx"
   ],
   "dependencies": {
-    "@blackbelt-technology/pi-dashboard-bus-client": "^0.11.0",
-    "@blackbelt-technology/pi-dashboard-shared": "^0.11.0",
+    "@blackbelt-technology/pi-dashboard-bus-client": "^0.12.0",
+    "@blackbelt-technology/pi-dashboard-shared": "^0.12.0",
     "@fission-ai/openspec": "1.14.3",
     "minimatch": "^11.0.3",
     "ws": "^8.18.0"

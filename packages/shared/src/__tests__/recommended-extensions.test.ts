@@ -46,6 +46,9 @@ describe("RECOMMENDED_EXTENSIONS manifest", () => {
 				"@blackbelt-technology/pi-untrusted-content-guard",
 				"@blackbelt-technology/pi-dashboard-deck3d",
 				"@blackbelt-technology/pi-dashboard-music-production",
+				"@blackbelt-technology/pi-dashboard-obs-studio-plugin",
+				"@blackbelt-technology/pi-dashboard-craft-web-plugin",
+				"@blackbelt-technology/pi-dashboard-sim-extension",
 			].sort(),
 		);
 	});
@@ -227,6 +230,9 @@ describe("getRecommendedByStatus", () => {
 				"@blackbelt-technology/pi-dashboard-blender",
 				"@blackbelt-technology/pi-dashboard-deck3d",
 				"@blackbelt-technology/pi-dashboard-music-production",
+				"@blackbelt-technology/pi-dashboard-obs-studio-plugin",
+				"@blackbelt-technology/pi-dashboard-craft-web-plugin",
+				"@blackbelt-technology/pi-dashboard-sim-extension",
 			].sort(),
 		);
 	});

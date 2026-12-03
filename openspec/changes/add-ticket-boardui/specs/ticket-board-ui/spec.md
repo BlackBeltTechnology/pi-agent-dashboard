@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Folder entry and board route
-For a folder of project type `tix-tickets` the sidebar entry SHALL fetch `/summary` and render nothing while pending or when `isTicketRepo` is false; otherwise it SHALL render "Tickets", with the open count once `/summary` provides it, linking to the full-page `shell-overlay-route` `/folder/:encodedCwd/tickets/*?`. `/folder/:encodedCwd/tickets/<KEY>` SHALL open the board with that ticket's detail panel.
+For a folder of project type `tix-tickets` the sidebar entry SHALL fetch `/summary` and render nothing while pending or when `isTicketRepo` is false; otherwise it SHALL render "Tickets", with the open count once `/summary` provides it, linking to the full-page `shell-overlay-route` `/folder/:encodedCwd/tickets/*?`. It SHALL refetch `/summary` when `ticket_board_changed` arrives for its folder. `/folder/:encodedCwd/tickets/<KEY>` SHALL open the board with that ticket's detail panel.
 
 #### Scenario: Deep link
 - **WHEN** the user opens `/folder/<encodedCwd>/tickets/T-7`
@@ -38,7 +38,7 @@ The folder menu of a ticket folder SHALL offer "Open ticket board", opening the 
 - **THEN** the board route of that folder SHALL open
 
 ### Requirement: Columns from the workflow
-The board SHALL render one column per `workflow.states` entry in configured order. Column headers SHALL use `workflow.labels.<state>` when configured, else the state key. The first `done`-category state SHALL show only tickets resolved within the last 14 days (UTC dates). One "Show closed" toggle SHALL request `closed=1` and reveal both the older done tickets and every later `done`-category state. The plugin SHALL contain no project-specific state, type, relation or field names.
+The board SHALL render one column per `workflow.states` entry in configured order. Column headers SHALL use `workflow.labels.<state>` when configured, else the state key. The first `done`-category state SHALL show only tickets whose `resolved` UTC date is on or after today's UTC date minus 14 days; a done ticket with an empty `resolved` counts as older. One "Show closed" toggle SHALL request `closed=1` and reveal both the older done tickets and every later `done`-category state. The plugin SHALL contain no project-specific state, type, relation or field names.
 
 #### Scenario: Configured order
 - **WHEN** `config.yaml` lists states `todo, in-progress, in-review, blocked, done, cancelled`
@@ -53,14 +53,34 @@ The board SHALL render one column per `workflow.states` entry in configured orde
 - **THEN** the `in-review` column header SHALL read "Ready For Test"
 
 ### Requirement: Card content and order
-Each card SHALL show key, title, type and priority badges, the assignee name, the parent key, a relation count, up to 3 `referenced_modules` chips plus a count, and the comment count. Cards in a column SHALL be ordered by ascending `rank`, unranked cards after ranked ones by `created` then key.
+Each card SHALL show key, title, type and priority badges, the assignee name, the parent key, a relation count, up to 3 `referenced_modules` chips plus a count, up to 3 label chips plus a count, and the comment count. Cards in a column SHALL be ordered by ascending `rank`, then `created`, then key in the format core's key order, with unranked cards after ranked ones.
 
 #### Scenario: Unranked last
 - **WHEN** a column holds tickets with rank 1000, rank 3000 and no rank
 - **THEN** they SHALL render in the order 1000, 3000, unranked
 
+#### Scenario: Label chips
+- **WHEN** a ticket has labels `to-be-revised`, `ux`, `backend` and `infra`
+- **THEN** its card SHALL show 3 label chips and "+1"
+
 ### Requirement: Read-only interaction
-The board SHALL offer no control that changes a ticket: cards are not draggable and no move, claim, comment, reorder, create or edit action exists. The detail panel SHALL show a "Commands" block with the `tix` commands for the ticket (`tix move <KEY> <state>`, `tix claim <KEY>`, `tix note <KEY> "…"`, `tix edit <KEY>`), each with a copy button and no run button. A `move` command SHALL be offered only for states matching `^[a-z][a-z0-9-]*$`.
+The board SHALL offer no control that changes a ticket: cards are not draggable and no move, claim, comment, reorder, create or edit action exists. The detail panel SHALL show a "Commands" block with the `tix` commands for the ticket (`tix move <KEY> <state>`, `tix claim <KEY>`, `tix note <KEY> "<text>"`, `tix edit <KEY>`, where `<text>` and `<reason>` are placeholders to replace), each with a copy button and no run button. Only commands `tix` accepts for the ticket's current status SHALL be offered: `tix move` only to states reachable by a configured `workflow.transitions` edge from that status, with `--reason "<reason>"` when the target state has no outgoing transitions, and `tix claim` only while the status is `workflow.initial`, the ticket is unassigned and the workflow has exactly one start state. A `move` command SHALL be offered only for states matching `^[a-z][a-z0-9_-]*$`.
+
+#### Scenario: Terminal move carries a reason
+- **WHEN** a `todo` ticket can move to `cancelled` and `cancelled` has no outgoing transitions
+- **THEN** the offered command SHALL be `tix move <KEY> cancelled --reason "<reason>"`
+
+#### Scenario: Only configured transitions
+- **WHEN** the workflow allows `todo → in-progress` but not `todo → done`
+- **THEN** a `todo` ticket SHALL offer `tix move <KEY> in-progress` and no `tix move <KEY> done`
+
+#### Scenario: Claim only from the initial state
+- **WHEN** a ticket is `in-progress` and `workflow.initial` is `todo`
+- **THEN** no `tix claim` command SHALL be offered
+
+#### Scenario: No claim of an assigned ticket
+- **WHEN** a `todo` ticket is assigned to `ada`
+- **THEN** no `tix claim` command SHALL be offered
 
 #### Scenario: Unsafe state name
 - **WHEN** `config.yaml` defines a state `done; rm -rf ~`
@@ -71,18 +91,33 @@ The board SHALL offer no control that changes a ticket: cards are not draggable 
 - **THEN** the client SHALL have sent only `GET` requests to `/api/plugins/ticket-boardui/`
 
 ### Requirement: Filters in the URL
-The filter bar SHALL filter by text (key or title), assignee, component, module, type, priority and label, plus a "Mine" shortcut. Filter state SHALL live in the URL query. "Mine" SHALL filter on `assignee` equal to the `hostPerson` from `/header` and SHALL be disabled with a hint when `hostPerson` is absent.
+The filter bar SHALL filter by text (key or title), assignee, component, module, type, priority and label. Filter state SHALL live in the URL query. There SHALL be no "Mine" shortcut in v1.
 
 #### Scenario: Shared filter link
 - **WHEN** a user opens `/folder/<encodedCwd>/tickets?module=judo-tatami&priority=high`
 - **THEN** only tickets with module `judo-tatami` and priority `high` SHALL be shown and the filter bar SHALL show both filters active
 
-#### Scenario: Unknown host user
-- **WHEN** no `people` entry matches the host user
-- **THEN** "Mine" SHALL be disabled and explain why
+#### Scenario: Own tickets via the assignee filter
+- **WHEN** a user opens `/folder/<encodedCwd>/tickets?assignee=ada`
+- **THEN** only tickets assigned to `ada` SHALL be shown, and the filter bar SHALL offer no "Mine" control
+
+### Requirement: Filter semantics
+Different filters SHALL combine with AND. A filter key repeated in the URL (`label=a&label=b`) SHALL match any of its values. The text filter SHALL match a case-insensitive substring of the key or the title. A URL value that matches no ticket SHALL stay shown as an active filter with zero results.
+
+#### Scenario: Several values of one filter
+- **WHEN** a user opens `/folder/<encodedCwd>/tickets?label=ux&label=backend&priority=high`
+- **THEN** only `high`-priority tickets carrying `ux` or `backend` SHALL be shown
+
+#### Scenario: Case-insensitive text
+- **WHEN** the text filter is `jng-12`
+- **THEN** tickets `JNG-12` and `JNG-120` SHALL be shown
+
+#### Scenario: Unknown value kept
+- **WHEN** a user opens a board URL with `module=no-such-module`
+- **THEN** the filter bar SHALL show that filter active and the board SHALL show zero tickets
 
 ### Requirement: Detail panel
-The detail panel SHALL render the sections of the `tix show` result it recognises (description and comments through the `ui:markdown-content` primitive, history, relations grouped by configured direction, linked openspec changes opening on the OpenSpec board, attachments), the card fields for anything missing, and the `tix` version. Every other ticket string SHALL render as escaped text.
+The detail panel SHALL render the sections of the `tix show` result it recognises (description and comments through the `ui:markdown-content` primitive, history, relations grouped by configured direction, linked openspec changes opening on the OpenSpec board, PRs and commits, attachments), the card fields for anything missing, and the `tix` version. Every other ticket string SHALL render as escaped text.
 
 #### Scenario: Ticket markdown is sanitized
 - **WHEN** a ticket description contains `<script>` or an `onerror` attribute
@@ -93,46 +128,93 @@ The detail panel SHALL render the sections of the `tix show` result it recognise
 - **THEN** the panel SHALL render the other sections and show the comment count from the card
 
 ### Requirement: Safe links
-Links in the detail panel SHALL be clickable only for `http:` and `https:`; `gs://` and repository references SHALL render as copyable text; any other scheme SHALL render as plain text.
+Links in the detail panel SHALL be clickable only for `http:` and `https:`; Git LFS attachment paths (`attachments/<id>-<name>`) and repository references SHALL render as copyable text; any other scheme SHALL render as plain text.
+
+#### Scenario: LFS attachment path
+- **WHEN** an attachment row's location is `attachments/58123-screenshot.png`
+- **THEN** it SHALL render as copyable text, not as a link
 
 #### Scenario: Unsafe link scheme
 - **WHEN** an attachment row points to `javascript:alert(1)`
 - **THEN** it SHALL render as plain text, not as a link
 
 ### Requirement: Detail errors
-With a `detailError` the panel SHALL show the card fields and a matching hint: install `tix`, retry after a timeout, open the ticket with `tix show` for a too-large detail, or use a terminal for an unsafe folder path.
+With a `detailError` the panel SHALL show the card fields and a matching hint: reinstall or update the dashboard when its bundled `tix` is missing, retry after a timeout, open the ticket with `tix show <KEY>` in a terminal for a too-large detail or a `tix_failed` (naming the `tixCode` when present). A 503 `busy` answer SHALL show the card fields and a "busy, retry" hint with a retry button.
+
+#### Scenario: Busy detail
+- **WHEN** `/ticket` answers 503 `busy`
+- **THEN** the panel SHALL show the card fields, a "busy" hint and a retry button that refetches `/ticket`
+
+#### Scenario: tix error hint
+- **WHEN** the detail response carries `detailError: "tix_failed"` and `tixCode: "validation-failed"`
+- **THEN** the panel SHALL show the card fields, `validation-failed`, and the command `tix show <KEY>` to run in a terminal
+
+#### Scenario: Deep link to an unreadable ticket
+- **WHEN** the user opens `/folder/<encodedCwd>/tickets/T-3` and `/ticket` answers 404 `unreadable_ticket`
+- **THEN** the board SHALL show that the ticket could not be read, with the diagnostic message, instead of a detail panel
 
 #### Scenario: tix missing hint
 - **WHEN** the detail response carries `detailError: "tix_missing"`
-- **THEN** the panel SHALL show the card fields and an install hint for `tix`
+- **THEN** the panel SHALL show the card fields and a hint to reinstall or update the dashboard
 
 ### Requirement: Newer format banner
-When `/board` carries `formatTooNew`, the board SHALL show one banner asking to update the dashboard and no per-card errors.
+When `/board` carries `formatTooNew`, the board SHALL show one banner asking to update the dashboard, and the read-error list SHALL NOT name the newer-format files.
 
 #### Scenario: Banner instead of errors
-- **WHEN** `/board` returns `formatTooNew: true`
-- **THEN** one banner SHALL be shown and no card SHALL show an error badge
+- **WHEN** `/board` returns `formatTooNew: true` and `diagnostics` is empty
+- **THEN** one banner SHALL be shown and no read-error indicator SHALL be shown
+
+### Requirement: Read errors
+When `/board` returns `diagnostics`, the top bar SHALL show "N tickets could not be read" (N = `diagnosticsTotal`), opening a list of each key with its plain-text message. When `diagnosticsTotal` exceeds the returned entries, the list SHALL end with "and M more — run tix validate" (M = `diagnosticsTotal` minus the entries shown). Cards SHALL carry no error badge.
+
+#### Scenario: More errors than returned
+- **WHEN** `/board` returns 200 `diagnostics` and `diagnosticsTotal: 500`
+- **THEN** the top bar SHALL read "500 tickets could not be read" and the list SHALL show 200 entries followed by "and 300 more — run tix validate"
+
+#### Scenario: Unreadable ticket listed
+- **WHEN** `/board` returns `diagnostics` for `T-2` with the message `invalid frontmatter`
+- **THEN** the top bar SHALL read "1 ticket could not be read" and its list SHALL show `T-2` with `invalid frontmatter`
 
 ### Requirement: Live board
-The client SHALL refetch the affected cards with `/board?keys=` when it receives `ticket_board_changed` for its folder (the whole board for `keys: "*"`), without a page reload and without losing filter, scroll or open-panel state. While open, it SHALL refresh `/header` every 60 s.
+The client SHALL refetch the affected cards with `/board?keys=` when it receives `ticket_board_changed` for its folder (the whole board for `keys: "*"`), drop the cards listed in `removedKeys` and the cards whose keys the refetch lists in `diagnostics`, and refetch the whole board when the refetch carries `formatTooNew`, lists a key in `diagnostics`, or returns a card for a key on the read-error list (so the banner, the list and N stay exact), and refetch the open detail panel when its key is affected, without a page reload and without losing filter, scroll or open-panel state. While open, it SHALL refresh `/header` every 60 s.
 
 #### Scenario: Terminal move shows up
 - **WHEN** `tix move T-1 in-review` runs while the board is open
 - **THEN** within 1 s `T-1` SHALL appear in the `in-review` column and the open detail panel SHALL stay open
 
+#### Scenario: Open panel follows its ticket
+- **WHEN** the detail panel of `T-1` is open and `tix note T-1 "x"` runs
+- **THEN** the panel SHALL refetch `/ticket?key=T-1` within 1 s and stay open
+
+#### Scenario: Deleted ticket leaves the board
+- **WHEN** a refetch answers with `removedKeys: ["T-2"]`
+- **THEN** the card for `T-2` SHALL no longer be shown
+
+#### Scenario: Ticket breaks while the board is open
+- **WHEN** `T-3`'s frontmatter becomes malformed and the refetch lists `T-3` in `diagnostics`
+- **THEN** the client SHALL refetch the whole board, the card for `T-3` SHALL no longer be shown and the read-error list SHALL name `T-3`
+
+#### Scenario: Fixed ticket leaves the read-error list
+- **WHEN** `T-3` is on the read-error list and a refetch returns a card for `T-3`
+- **THEN** the client SHALL refetch the whole board and `T-3` SHALL no longer be on the read-error list
+
 ### Requirement: Git header
-The top bar SHALL show the current branch, "N tickets changed, not committed" with the keys, "default branch has newer ticket changes" when reported, and "live updates off" with a refresh button when `liveUpdates` is false.
+The top bar SHALL show the current branch (when the header reports one), "N tickets changed, not committed" with the keys, "default branch has newer ticket changes" when reported, and "live updates off" with a refresh button when `liveUpdates` is false.
 
 #### Scenario: Uncommitted changes listed
 - **WHEN** the header state lists `T-1` and `T-2` as uncommitted
 - **THEN** the header SHALL read "2 tickets changed, not committed" and list both keys
 
 ### Requirement: Responsive and accessible
-The board SHALL lay out columns horizontally on desktop, wrap them at ≤ 900 px and stack them at ≤ 540 px. Long columns SHALL be virtualized. Cards SHALL be keyboard-focusable and open the detail panel with Enter; copy buttons SHALL carry an accessible name containing the full command. The UI SHALL meet WCAG 2.2 AA contrast in dark and light themes using only `ui-contract.md` tokens.
+The board SHALL lay out columns horizontally on desktop, wrap them at ≤ 900 px and stack them at ≤ 540 px. Columns SHALL be virtualized: a column holding 1,000 cards SHALL mount at most 60 card elements at once. Cards SHALL be keyboard-focusable and open the detail panel with Enter; copy buttons SHALL carry an accessible name containing the full command. The UI SHALL meet WCAG 2.2 AA contrast in dark and light themes using only `ui-contract.md` tokens.
 
 #### Scenario: Keyboard open
 - **WHEN** a keyboard user tabs to a card and presses Enter
 - **THEN** that ticket's detail panel SHALL open and receive focus
+
+#### Scenario: Long column
+- **WHEN** a column holds 1,000 cards
+- **THEN** at most 60 card elements SHALL be mounted, and scrolling the column to its end SHALL show the last card
 
 #### Scenario: Phone width
 - **WHEN** the board renders at 375 px width
