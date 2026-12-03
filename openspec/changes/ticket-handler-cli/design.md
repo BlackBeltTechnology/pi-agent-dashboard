@@ -1,21 +1,22 @@
 ## Context
 
-Input: judo-ng `docs/local-ticket-cycle.md` (the `tix` lifecycle; its open questions 1–3 are decided) and `docs/ticket-common.md` (the format). Consumer expectations:
-- **Jira importer:** judo-ng `openspec/changes/import-jira-tickets/` needs `tix init` and `tix validate`. Its PR body comes from `tix show --json`, and its skills call `tix new | link | move | note --json`. The importer is Python (its `design.md` D1). It writes a scratch tree `<out>/tickets/**`, re-derives it and validates it with `tix` (its D9, tasks 2.5).
-- **Read-only board:** `add-ticket-boardui` (this repo; judo-ng `docs/ticket-boardui.md`) never writes tickets. Its server spawns only `tix show KEY --json --root <cwd>` and `tix --version` (`add-ticket-boardui/design.md` D2, D10; `specs/ticket-board-api/spec.md`). Its "Mine" filter matches the host user through the `people` aliases (its D9). Ordering and field edits are `tix edit` in a terminal. Ticket-only changes on develop are left to the ticket cycle (`ticket-boardui.md` open question 2).
+Input: [`docs/local-ticket-cycle.md`](../../../docs/local-ticket-cycle.md) (the `tix` lifecycle; its open questions 1–3 are decided) and [`docs/ticket-common.md`](../../../docs/ticket-common.md) (the format). Consumer expectations:
+- **Jira importer:** judo-ng `openspec/changes/import-jira-tickets/` needs `tix init` and `tix validate`. Its PR body comes from `tix show --json`, and its skills call `tix new | link | move | note --json`. The importer is Python (its `design.md` D1). It writes a scratch tree `<out>/tickets/**`, re-derives it and validates it with `tix` (its D1 pipeline, tasks 2.5).
+- **Read-only board:** `add-ticket-boardui` (this repo; [`docs/ticket-boardui.md`](../../../docs/ticket-boardui.md)) never writes tickets. Its server spawns only `tix show KEY --json --root <cwd>` and `tix --version` (`add-ticket-boardui/design.md` D2, D10; `specs/ticket-board-api/spec.md`). Its "Mine" filter matches the host user through the `people` aliases (its D9). Ordering and field edits are `tix edit` in a terminal. Ticket-only changes on develop are left to the ticket cycle (`ticket-boardui.md` open question 2).
 
-What `add-ticket-common-format` provides (in flight, blocking; see `dependencies.yaml`). Citations are to that change's files as of its 16:32 revision:
+What `add-ticket-common-format` provides (in flight, blocking; see `dependencies.yaml`). Citations are to that change's files as of its working tree on 2026-12-03 (LFS rework, not yet committed):
 - **Package:**
   - `packages/ticket-cycle/` with `package.json`: `exports` `.` → `dist/format/index.js`, `./schemas/*` and `./templates/*`; `files` incl. `schemas/`, `templates/`, `dist/` and the `AGENTS.md` negations; a build (design D1, tasks 1.1).
   - Runtime deps `yaml`, `ajv`, `ajv-formats`.
   - The publish wiring (tasks 1.2).
-- **Schemas and templates:** `schemas/*@1.json`, plus `templates/config.yaml`, `templates/frontmatter-binding.yaml` and `templates/tickets-guide.md`. `tix init` writes the last two as `tickets/.frontmatter.yaml` and `tickets/AGENTS.md` (tasks 2.1–2.3).
+- **Schemas and templates:** `schemas/*@1.json`, plus `templates/config.yaml`, `templates/frontmatter-binding.yaml` and `templates/tickets-guide.md`. `tix init` writes the last two as `tickets/.frontmatter.yaml` and `tickets/AGENTS.md` (tasks 2.1–2.3). The Git LFS lines come from `templates/gitattributes` and `templates/lfsconfig` (tasks 2.3), merged into the root `.gitattributes` / `.lfsconfig`.
 - **Skill:** `.pi/skills/ticket-cycle/SKILL.md` with the format section only (tasks 1.3).
 - **Format core** (no filesystem writes, no network):
   - YAML layer and kb-safe emitter (design D3, tasks 3.1).
   - Bundled schema registry with the `.schema/` drift check, where a copy is valid when it equals some bundled version (3.2).
   - Event parse, fold and per-event transition check (3.3).
   - Pinned `compareKeys`, `compareIds`, `compareStrings`, `slug` and `sanitizeFileName` (D5).
+  - The attachment rule: every `attachments/` row's `sha256` and `size` equal the LFS pointer's oid and size, checked without downloading (D9).
   - Folder-only derivation of the derived `ticket.md` keys, facts line, `Parent:` line, the whole `relations.md`, and the `comments.md` / `attachments.md` frontmatter (D5).
   - Folder state, the single condition evaluator (`tix list` must use it), `searchWeight`, and the safe `comment_themes` matcher (D7, 3.6).
   - A tree check over a read adapter and a **tracked-file list** (D10, 3.7).
@@ -47,13 +48,12 @@ Repo conventions:
 **Goals:**
 - One writer for ticket state; a rejected command never writes.
 - A versioned `--json` surface with published result and error-detail schemas.
-- Offline by default: only `attach` and `fetch` use the network.
+- Offline by default: only `fetch` uses the network (`attach` stages locally; bytes reach the LFS server with the user's `git push`).
 - Workflow-agnostic: state names come from `config.yaml`, never from code.
 
 **Non-Goals:**
-- Git index or history operations. `tix` never stages, commits, pushes or fetches.
+- Git index or history operations. `tix` never commits, pushes or fetches refs; the only index write is `attach` staging its own file (`fetch` may refresh that file's stat data, never staged content), and the only download is `fetch` pulling one LFS object.
 - Any change to the format or the format core's exports. Format gaps are reported back, not patched in `tix`.
-- Windows support for `attach` / `fetch`, because `gcloud.cmd` needs a shell.
 - Changes to openspec skills, kb, boardUI or judo-ng.
 
 ## Decisions
@@ -66,30 +66,30 @@ Repo conventions:
   - `files` gains `bin/`, `cli-schemas/` and `.pi/skills/`;
   - `engines.node` is set to `>=22.19.0` when the format change has not set it.
 
-  The missing `.pi/skills/` entry belongs in `add-ticket-common-format` and is reported back. This change adds it in case it lands first.
+  `add-ticket-common-format` adds `.pi/skills/` to `files` (its task 1.1); this change keeps it.
 - **Shim:** `bin/tix.mjs` resolves `dist/cli/main.js` at runtime. When it is missing, the shim prints the build command and exits 4; with `--json` it writes the error envelope (`external-tool`). Import errors other than "module not found" are re-thrown, not masked.
 - **Dependencies and install:** no runtime dependency beyond the format core's. Users install globally, and CI uses `npx -p`.
 
 ### D2. Commands, exec, output
 - **Commands:** each is `run(args, ctx) → Result | TixError` over an injected `root`, `fs`, `exec`, `clock`, `env`, `rng` and `stdinIsTTY`.
-- **Exec module:** `src/cli/exec.ts` is the only `node:child_process` importer, with the marker on its import line. It uses `execFile` with argument arrays and never a shell, runs `git -C <repo root>`, and sets `windowsHide: true` for `git` and `gcloud`.
+- **Exec module:** `src/cli/exec.ts` is the only `node:child_process` importer, with the marker on its import line. It uses `execFile` with argument arrays and never a shell, runs `git -C <repo root>`, and sets `windowsHide: true` for `git` (including `git lfs`).
 - **Envelope:** `{v:1, ok, command, result}` or `{v:1, ok:false, command, error:{code, message, details?}}`.
-  - `result` and `error.details` each have a JSON Schema per command or code in `cli-schemas/`. For example `validation-failed` → `{diagnostics}`, `conflict` → `{paths, conflicts, warnings, followUps}`, `usage` → `{candidates?}`.
+  - `result` and `error.details` each have a JSON Schema per command or code in `cli-schemas/`. For example `validation-failed` → `{diagnostics}`, `conflict` → `{cause, …}`, where `cause: merge` carries `{paths, conflicts, warnings, followUps}`, `cause: journal` names the journal and `cause: lfs-url` names both URLs, `usage` → `{candidates?}`.
   - Within `v:1` schemas only gain optional properties.
   - Human-readable warnings go to stderr. Structured warnings are part of `result` / `details`.
-- **Exit codes:** 0 ok; 1 domain error; 2 `usage`; 3 `lock-busy`; 4 `external-tool` (git/gcloud/editor/missing build); 5 `io` (filesystem error).
+- **Exit codes:** 0 ok; 1 domain error; 2 `usage`; 3 `lock-busy`; 4 `external-tool` (git/git-lfs/editor/missing build); 5 `io` (filesystem error).
 - **Global flags:** `tix --version` and `tix --help` need no root and never fail on a missing `tickets/`. `--version --json` returns `{version}`.
-- **`--root` mode:** `--root <dir>` / `TIX_ROOT` selects `<dir>/tickets/` without git. Every command except `resolve` and `validate --base` works there, and identity skips the git steps (D6).
+- **`--root` mode:** `--root <dir>` / `TIX_ROOT` selects `<dir>/tickets/` without git. Every command except `init`, `resolve`, `validate --base` and `fetch` works there (those fail with `usage` naming `--root`, or `TIX_ROOT` when root mode came from the variable), and identity skips the git steps (D6).
 
 ### D3. Write transaction
 1. **Prepare outside the lock:**
-   - The editor runs on a file in `os.tmpdir()/tix-<rand>/` (mode 0700, removed in `finally`).
-   - Uploads run here as well.
+   - The editor runs on a file in `os.tmpdir()/tix-<rand>/` (mode 0700, removed in `finally`; on Windows the mode has no effect and the directory is private through the user profile's ACL).
    - For `edit`, record the `events.jsonl` length and hash of each folder the edit will touch.
+   - For `attach`, copy and hash the file into its temp path (D12).
 2. **Lock** (D4).
 3. **Re-read and check:**
    - Re-read the folders and `config.yaml`.
-   - `edit` fails with `stale` if a recorded folder changed. `attach` re-checks only key existence and id uniqueness.
+   - `edit` fails with `stale` if a recorded folder changed. `attach` re-checks key existence, id uniqueness, that the target path is absent, and the newline and far-future checks below on its folder.
    - Preconditions, all before any write:
      - key and values known;
      - transition allowed for the observed `from`;
@@ -98,6 +98,8 @@ Repo conventions:
      - bodies contain no unfenced conflict-marker line;
      - every touched `events.jsonl` ends with a newline;
      - the newest instant in each touched folder is not more than one day ahead of now.
+
+     A failed newline or far-future check is corrupt committed data: the command fails with `validation-failed`, its diagnostics name the file, and the message names the remedy for the cause: a complete last event without `\n` → `tix validate --fix-derived` (appends the `\n`); an unparseable last line → `tix validate --fix-derived --drop-torn-line <KEY>`; a far-future event → no automatic fix, check the local clock, and a wrongly dated event is a human repair reviewed in a PR. A 0-byte `events.jsonl` has no `create` and is corrupt in the same way. `validate --fix-derived` is the repair path and is not subject to these checks. `tix validate` reports any event more than one day ahead of now as an error, so CI rejects events written by a machine whose clock runs fast.
 4. **Compute in memory:**
    - Build all event lines for every touched folder, each `move` carrying `from`. Each `ts` is clamped to max(now, newest instant in that folder + 1 ms).
    - Reserve keys (D4).
@@ -106,7 +108,7 @@ Repo conventions:
 6. **Write, per folder:**
    - Re-check the lock token (fencing).
    - Append that folder's event lines in one `appendFile`.
-   - Replace changed files through `.<name>.tix-tmp` + `rename`.
+   - Replace changed files through `.<name>.tix-tmp` + `rename`. On Windows a `rename` or unlink that fails with `EPERM`/`EBUSY`/`EACCES` because a lock-free reader has the file open is retried with backoff for up to 1 s before `io`; lock breaking does the same.
    - Delete emptied files.
 7. **Clean up:** remove the journal, then unlock.
 
@@ -115,7 +117,7 @@ Derivation is folder-only (format D5), so no folder other than the touched ones 
 **Failure handling:**
 - **I/O error in step 6:** `tix` truncates appended `events.jsonl` files to their recorded length, restores deleted or replaced files from in-memory copies, removes temp files and fails with `io`. A burned reserved number is harmless.
 - **Crash:**
-  - A leftover journal makes the next write fail with `conflict` until `tix validate --fix-derived` runs. That command replays each folder's missing journal lines by event id, so a half-written relation pair is completed, never guessed. It then deletes the journal and `*.tix-tmp`, re-derives, and deletes emptied files.
+  - A leftover journal makes the next write fail with `conflict` until `tix validate --fix-derived` runs. That command replays each folder's missing journal lines by event id, so a half-written relation pair is completed, never guessed. It then deletes the journal and `*.tix-tmp` files idle for 2 minutes (a younger one may belong to an in-flight `attach`), re-derives, and deletes emptied files.
   - A torn last line stays an error unless `--drop-torn-line <KEY>` names that folder.
 - **Producer input contract for `--fix-derived`:** the producer writes `events.jsonl`, the static `ticket.md` frontmatter keys and description, and the comment and attachment entries. `tix` writes everything derived. The importer relies on exactly this.
 
@@ -123,20 +125,23 @@ Derivation is folder-only (format D5), so no folder other than the touched ones 
 - In git: `git ls-files --cached --others --exclude-standard -- tickets/`, so new untracked tickets count and ignored files (`.lock`, `*.tix-tmp`) do not.
 - In `--root` mode: every file under `tickets/` except `.lock` and `*.tix-tmp`.
 
-**Reads:** `list` and `show` take no lock. If `show` sees derived keys disagreeing with the fold, it retries once after 50 ms; this is the window between append and rename in step 6. `validate` takes the lock.
+**Damaged tickets on read:** each command parses only its own sources. `show` parses every file of the folder. `list` and `next` read folder state (`ticket.md` frontmatter plus `relations.md`, format core) and `comments.md` frontmatter, never `events.jsonl`. A ticket whose sources do not parse makes `show` fail with `validation-failed` and its diagnostics. `list` and `next` skip it, write a warning to stderr, and name it in `result.warnings`; `list`'s result is `{tickets, warnings}`. `index` fails with `validation-failed`, because it must not write a partial result. `resolve` reads both sides and the merge base from blobs, so conflict markers in working-tree files are its normal input; it fails with `validation-failed` only when a side's or the base's blob does not parse. CI `tix validate` still fails on the damage.
+
+**Reads:** `show`, `list`, `next`'s scan and plain `validate` take no lock. When `show` sees derived keys disagreeing with the fold, or any of these reads hits a file that does not parse, it re-reads once after 50 ms before reporting; this covers the window between append and rename in step 6. If the derived keys still disagree, `show` returns the fold's values and names the stale derived file in `result.warnings` (`--fix-derived` repairs it). Plain `validate` scans without the lock, then re-checks only the folders with errors once under a short lock (acquired like a writer's, waiting up to `TIX_LOCK_TIMEOUT_MS`; if the lock stays busy it reports the unconfirmed errors with a warning instead of `lock-busy`, so plain `validate` never exits 3) and reports the errors that persist, so a long check never blocks writers and a concurrent write is not reported as damage. `validate --fix-derived` holds the lock throughout.
 
 ### D4. Lock, heartbeat, reservation and claims
 - **Lock:** `tickets/.lock` (gitignored, so it is outside the tracked layout). It is created with `open(…,'wx')`, and the record `{pid, host, started, token}` is written in the same call.
-- **Heartbeat:** holders refresh the lock's mtime every 30 s. This covers long `validate` or `resolve` runs over thousands of tickets.
+- **Heartbeat:** holders refresh the lock's mtime every 30 s. This covers long `validate --fix-derived` or `resolve` runs over thousands of tickets.
 - **Unreadable record:** a missing or unparseable record counts as live until its mtime is 2 minutes old.
-- **Waiting:** a writer polls every 100 ms up to `TIX_LOCK_TIMEOUT` (10 s), then fails with `lock-busy`.
+- **Waiting:** a writer polls every 100 ms up to `TIX_LOCK_TIMEOUT_MS` (an attempt at exactly the deadline still counts) (default 10000; the repo's `*_TIMEOUT_MS` convention), then fails with `lock-busy`. The wait is measured from the first lock attempt. `0` fails at the first busy attempt; an empty, non-integer or negative value is `usage`. Only commands that wait on the lock read the variable, so a bad inherited value never breaks a lock-free read.
 - **Stale:** a lock is stale when its pid is dead on this host, or when the host differs (or the pid cannot be checked) and the mtime is 2 minutes old. A live same-host holder is never broken.
-- **Breaking:** rename the lock into `<git-common-dir>/tix/broken-<rand>`; on `EXDEV` or in `--root` mode, unlink it. Then retry `wx`. A writer whose lock was broken fails the per-folder fencing check in D3 step 6.
+- **Breaking:** rename the lock into `<git-common-dir>/tix/broken-<rand>`; on `EXDEV` or in `--root` mode, unlink it. Then retry `wx`. A writer whose lock was broken fails the per-folder fencing check in D3 step 6. `validate --fix-derived` prunes `broken-*` files older than 24 h under the lock. These lock moves, and creating and removing the locks, are the only "lock artefacts" a rejected command may leave.
 - **Key reservation:** `<git-common-dir>/tix/keys`, under a `wx` lock in the same directory, records every number allocated by `new` and every `K′` allocated by `resolve`. Two worktrees of one clone therefore never allocate the same key.
 - **Claims:** `<git-common-dir>/tix/claims` records `{key, worktree, person, ts}` for `claim` and `next`.
-  - `next` skips keys claimed by another existing worktree within the last 24 h.
+  - `next` skips keys claimed by another existing worktree less than 24 h ago (age < 24 h).
   - `claim` on such a key fails with `assigned-to-other` unless `--force`.
-  - Entries of removed worktrees, or older than 24 h, are pruned.
+  - Entries of removed worktrees, or 24 h old or older, are pruned.
+- **`--root` mode:** a scratch tree has a single writer, so there is no key reservation and no claims registry; keys come from the tree alone, `--base` on any command is `usage` naming `--root`, and an inherited `TIX_BASE` is ignored with a warning.
 
 ### D5. Ids, time, comment rendering
 - **Ids and time:** ids come from `crypto.randomInt`, re-drawn on a clash. `ts` is clamped as in D3. Comment `created` is the clamped UTC minute.
@@ -157,7 +162,7 @@ Derivation is folder-only (format D5), so no folder other than the touched ones 
 - **Roles:** `reporter`, `assignee` and comment authors are the person.
 
 ### D7. Key allocation
-- **Base ref:** `--base` > `TIX_BASE` > `origin/HEAD`. With none, `tix` warns and allocates from the working tree and the reservation file.
+- **Base ref:** `--base` > `TIX_BASE` > `origin/HEAD`. An explicitly given `--base` or `TIX_BASE` that does not resolve fails with `usage` naming it. Only a missing `origin/HEAD` falls back, with the warning "no base ref; allocating from the working tree and reservations only".
 - **Next number:** max over the base's `tickets/` (empty when absent), the working tree and the reservation file, plus one. `tix` never fetches.
 
 ### D8. `tix resolve`
@@ -171,6 +176,7 @@ Derivation is folder-only (format D5), so no folder other than the touched ones 
   - **Branch-only** always means "id absent from the default side's version of that file".
 - **Scope:** every ticket folder changed on either side since the merge base. Three-way bases come from the merge-base blobs, not only from index stage 1.
 - **Lock:** `resolve` holds the lock (D4) for its whole run.
+- **Conflicted files:** working-tree ticket files with conflict markers are expected; `resolve` never parses them, only the blobs (damaged-ticket rule, D3).
 - **Union:**
   - `events.jsonl`, comment sections and attachment rows are unioned by id.
   - The same id with different content fails with `conflict`.
@@ -183,7 +189,8 @@ Derivation is folder-only (format D5), so no folder other than the touched ones 
   - Under a rebase, `resolve` fails with `conflict` and asks for `git rebase --abort` followed by a merge.
   - Under a merge, colliding branch tickets are renumbered in key order from one cursor (`K′`, `K″`, …), reserved in the reservation file, until no collision remains. Each default-side folder is restored from `MERGE_HEAD`. In scope, branch-only events and branch-changed static `parent` values that target an old key are rewritten, then everything is re-derived.
 - **Output:** `resolve` writes only under `tickets/` and never touches the index. The result (or `error.details` on `conflict`) carries `paths`, `conflicts`, `warnings` and `followUps`.
-  - Follow-ups: `tix attach K′ --rekey`, proposals with `ticket: K` (root repo and submodules), the branch name, the PR title and commit subjects.
+  - Attachment files move with the renamed folder; their rows' relative `location` stays valid, so no attachment follow-up exists. `paths` lists both the old and the new attachment path, so `git add` records the move; the default side's files under the old key are restored from `MERGE_HEAD` and left alone.
+  - Follow-ups: proposals with `ticket: K` (root repo and submodules), the branch name, the PR title and commit subjects.
   - The skill tells the agent to `git add` exactly `paths` and to finish the follow-ups first.
 - **`validate --base`:** reports a folder whose `create` id differs from the base's folder with the same key. Conflicted PRs may not run CI (unverified), so `resolve` is the primary guard.
 
@@ -191,7 +198,7 @@ Derivation is folder-only (format D5), so no folder other than the touched ones 
 - **`ticket.md`:** frontmatter with the static keys in schema order, through the core's kb-safe emitter, plus the derived keys. Body: `# <title>`, the core's facts and `Parent:` lines, a blank line, then the description.
 - **Comment section:** per format, with demoted body headings (D5).
 - **Attachment row:** per the format table.
-- **`index.md`:** frontmatter `schema`, `project`, `tickets`, `open`, `done`. Body: one table `key | title | status | comments`, ordered by `compareKeys`. The size for a 6,500-ticket tree is measured in task 3.9.
+- **`index.md`:** frontmatter `schema`, `project`, `tickets`, `open`, `done`. Body: one table `key | title | status | comments`, ordered by `compareKeys`. The size for a 6,324-ticket tree is measured in task 3.9.
 - **Byte stability:** within a schema version, output is byte-stable across package versions, guarded by golden tests.
 
 ### D10. Workflow semantics from `config.yaml`
@@ -201,6 +208,7 @@ Derivation is folder-only (format D5), so no folder other than the touched ones 
   - Assigns the ticket to the person, and moves it to the start state when it is in `workflow.initial`.
   - It is a no-op only for the person's own ticket outside the initial state.
   - Outside the initial state, it only assigns.
+- **`release`:** on the person's own ticket it clears the assignee, moves the ticket back to `workflow.initial` when the config has that transition from the current state (else status unchanged), and removes the claims entry.
 - **`next`:** picks among initial-state tickets that are unassigned or the person's own and not claimed by another worktree. Order: `priorities` order with an empty priority last, then `rank` with empty last, then `compareKeys`.
 
 ### D11. `edit`, parents and links
@@ -210,35 +218,39 @@ Derivation is folder-only (format D5), so no folder other than the touched ones 
   - List flags replace the list, with `--add-*` / `--remove-*` variants.
   - `--body-file F|-` replaces the description.
   - One `edit` event lists the changed keys, using `description` for the body.
-- **Editor mode:** only on a TTY without `--json` and without field flags. `$EDITOR` (else `vi`) is parsed with POSIX shell-word rules (quotes honoured), with no shell. Changed derived or unknown keys are `usage`.
+- **Editor mode:** only on a TTY without `--json` and without field flags. `$EDITOR` (else `vi`; on Windows `EDITOR` must be set, else `usage` pointing to the field flags) is parsed with POSIX shell-word rules (quotes honoured), with no shell. Changed derived or unknown keys are `usage`. On Windows an editor that resolves to a `.cmd`/`.bat` shim (e.g. `code.cmd`) cannot start without a shell, so `edit` fails with `external-tool` naming the field flags as the alternative; an `.exe` editor works.
 - **`link` / `unlink`:**
   - `--rel parent|child` is `usage`.
   - `--change <name>` links every active change directory with that name (root repo and submodules), or one chosen with `--path`.
   - `--change <name> --archived` relinks: for each linked path of that name whose directory has moved to `archive/<date>-<name>` (newest date wins), it writes `unlink` of the old path plus `link` of the archived path.
   - Only `http(s)` URLs are accepted.
 
-### D12. Attachments
-- **Upload:**
-  - Outside the lock: hash the file, choose the object `<prefix>/<KEY>/<a-id>-<sanitizeFileName(base)>`, `describe` it (fail with `exists` if present), `cp --no-clobber` with `sha256` metadata (flag confirmed in task 3.8, else `objects update`), then `describe` again and compare.
-  - Under the lock: insert the row.
-  - When the row insert fails, `error.details` names the orphaned object.
-- **References:** `repo:` and `http(s)` references are recorded without upload.
-- **`fetch`:** downloads to `${XDG_CACHE_HOME:-~/.cache}/tix/<KEY>/<id>` via `.part`, then verifies `sha256`. This deviates from upstream's `<id>-<name>` because names are untrusted; the deviation is reported back.
-- **`tix attach KEY --rekey`:** copies each branch-only `gs://` object named under another key to the right name, then rewrites those rows. The old objects stay (retention).
+### D12. Attachments (Git LFS)
+- **Backend:** Git LFS only, on any LFS server: the git host's own LFS by default, or a separate LFS server (e.g. a self-hosted Gitea) named by `url` in the committed `.lfsconfig` `[lfs]` section (`tix init --lfs-url`, D14). git-lfs then sends every LFS object of the repo there; the git repo stays where it is. GCS bucket rejected in favour of Git LFS: one backend with the LFS server's access (no Google group, service account or IAM), integrity from the pointer oid, and clones get pointer files only.
+- **Access and authentication:** attachments have the LFS server's access: the git host's (same as the repo) by default, the separate server's when `lfs.url` is set. `tix` stores no credentials; `fetch` and the `git push` after `attach` authenticate through the normal git credential helper for the LFS host (for a separate server e.g. a personal access token). Only `attach` (push) and `fetch` need it; CI never does, because CI checks out pointers only. With a separate LFS server the git host's web UI shows only the pointer; `tix fetch` is the way to read a file.
+- **`attach`:**
+  - Outside the lock: in git mode check `git-lfs` is installed and the root `.gitattributes` tracks the path with `filter=lfs`, (a deterministic check). It also looks for `git lfs pre-push` in the effective hooks directory's `pre-push` (`core.hooksPath` honoured); this is a text heuristic, so a miss is only a warning naming `git lfs install`, or adding `git lfs pre-push "$@"` to the custom hook when `core.hooksPath` is set (without the hook a push sends pointers without objects; recovery is `git lfs push --all`); choose the path `tickets/<KEY>/attachments/<a-id>-<sanitizeFileName(base)>`; copy and hash the file into `.<name>.tix-tmp` beside it, so copying never holds the lock. `git add`'s clean filter still re-hashes the file under the lock, so a very large attachment makes concurrent writers wait (the largest JNG ticket holds 75 MB of attachments; a multi-GB file can exceed `TIX_LOCK_TIMEOUT_MS`, see Risks). `--root` mode needs no `git-lfs`.
+  - Under the lock: fail with `exists` if the path is present (files are never overwritten), rename the temp file into place, stage it with `git add` (the LFS clean filter creates the object), then read the staged blob (`git cat-file`) and require an LFS pointer whose oid equals the computed `sha256`; otherwise the filter is not active, so unstage, remove and fail with `external-tool` (raw bytes must never be committed). Then insert the row and event. On any failure the file is unstaged and removed, along with an `attachments/` directory the command created; when unstaging itself fails (e.g. `.git/index.lock` held), `error.details` carries the exact `git restore --staged <path>` command. In `--root` mode the file is renamed into place without staging.
+  - The bytes reach the LFS server with the normal `git push` of the branch. Pushed objects cannot practically be deleted from the git host's LFS (on a separate server deletion is the operator's choice); attachments are treated as permanent either way, so a file is content-scanned (secrets, personal data) before `attach`.
+- **References:** `repo:` and `http(s)` references are recorded without a file and need no `git-lfs`.
+- **`fetch`:** `git lfs pull --include "tickets/<KEY>/attachments/<file>" --exclude ""`, then verifies `sha256`; git-lfs already checks the bytes against the pointer oid, so a mismatch means the row's `sha256` is wrong: `fetch` fails naming both hashes and the row as the likely fault, and, only if `fetch` itself replaced the pointer, restores it from the stage-0 index entry (else `HEAD`). Whether the command-line include/exclude override the committed `fetchexclude` is **unverified** (`docs/local-ticket-cycle.md` leaves it to implementation); task 3.8 checks it, and the fallback is `git -c lfs.fetchexclude= lfs pull --include <path>`. The file appears in place in the working tree; `tix` keeps no cache of its own (git-lfs keeps its object store under `<git-common-dir>/lfs/`). `fetch` changes no staged content; git may refresh that path's index stat data. `<file>` comes from the row's untrusted `location`: its basename must match `<id>-[A-Za-z0-9._-]+` (the `sanitizeFileName` output set) inside `tickets/<KEY>/attachments/`, so no glob or comma reaches `--include`; otherwise `fetch` fails with `validation-failed` naming the row, and `tix validate` reports the same row. A `repo:` or URL row has no file: `fetch` fails with `usage`. Needs git, so not in `--root` mode.
+- **`validate`:** the format core reads the pointer (or hashes a smudged file); no download and no `git-lfs` needed.
 
 ### D13. Generated CI workflow
 `templates/github-workflow.yml` is rendered by `tix init` with the package version, the Node version (minimum of `engines.node`) and the default branch.
 - **`validate` job:** runs on every `pull_request` with no path filter. Checkout uses `fetch-depth: 0` and no submodules. `BASE_REF` comes through `env:`, and the job runs `npx -y -p <pkg>@<version> tix validate --base "origin/$BASE_REF"`. `contents: read`.
 - **`reindex` job:** runs on `push` to the default branch with `paths: tickets/**` and `concurrency`, with `contents: write`. Up to three attempts of: fetch, hard-reset to `origin/<default>`, `tix index`, and when changed, commit `chore(tickets): reindex` and push.
-- **`validate --base`:** compares `index.md` against the merge base.
+- **`validate --base`:** compares `index.md` against the merge base. A `--base` ref that does not resolve, or has no merge base with `HEAD` (shallow clone, unrelated history), fails with `usage` (exit 2) naming the ref; the checks are never silently skipped.
 - **Drift:**
   - `validate` uses the core's drift rule: each `.schema/` file equals some bundled version, and `.frontmatter.yaml` equals a bundled binding template or a documented switch state.
   - A running version newer than the workflow pin is a warning.
-  - `tix init` writes a `CODEOWNERS` recommendation for `tickets/.schema/`, `tickets/.frontmatter.yaml` and the workflow (printed and in the README). Drift detection catches mistakes, not a hostile PR.
+  - `tix init` writes a `CODEOWNERS` recommendation for `tickets/.schema/`, `tickets/.frontmatter.yaml`, `.lfsconfig`, `.gitattributes` and the workflow (printed and in the README). Drift detection catches mistakes, not a hostile PR.
+  - `validate --base` warns when the PR changes `lfs.url`, `fetchexclude` or the `tickets/` lines of `.gitattributes` versus the base, since that redirects or exposes attachment bytes.
 
 ### D14. `tix init` re-runs
 - **Files under `tickets/` and the workflow** are created when missing and never overwritten.
 - **`.gitignore`:** lines are appended when missing (`tickets/.lock`, `tickets/**/.*.tix-tmp`).
+- **Git LFS:** the root `.gitattributes` gains `tickets/*/attachments/** filter=lfs diff=lfs merge=lfs -text` and the root `.lfsconfig` gains `[lfs] fetchexclude = tickets/**` when missing, so clone, checkout and CI (`actions/checkout` has `lfs: false` by default) get pointer files only. With `--lfs-url <url>` the `[lfs]` section also gains `url = <url>` next to `fetchexclude`; a newly created `.lfsconfig` without it holds only `fetchexclude`, and a re-run without `--lfs-url` leaves an existing `url` untouched. An existing `.lfsconfig` is merged, never clobbered: an existing `fetchexclude` whose comma list lacks the literal `tickets/**` is extended to `<old>,tickets/**`, and an existing `fetchinclude` is left alone (it is one comma-separated value; a second key would drop one of them). Values are written with `git config -f .lfsconfig`, which escapes them. `--lfs-url` accepts only an absolute `https` URL (plain `http` only for a loopback host, for local tests; a credential must never travel in clear text) without whitespace, control characters or `#;"\` (else `usage`, exit 2); an existing different `url` fails with `conflict` naming both URLs (changing the LFS server is a deliberate hand edit), the same `url` is a no-op. Because `lfs.url` redirects every LFS object of the repo, `init --lfs-url` warns when `.gitattributes` already tracks LFS paths outside `tickets/`: objects already pushed for them become unfetchable unless copied to the new server. Before the LFS line, `.gitattributes` gains `tickets/** text eol=lf`, so Windows checkouts with `core.autocrlf` keep ticket files byte-identical; the attachment line's `-text` overrides it for attachments. The eol line is inserted before an existing LFS line, never appended after it. It is repo setup owned by `tix init`, not a format rule. `init` needs no `git-lfs`. `init` needs git (submodule check, root files), so it is not available in `--root` mode.
 - **kb config:** the `frontmatter` keys in `.pi/dashboard/knowledge_base.json` are re-derived from the **current** `tickets/config.yaml` on every run, merged through `kbFrontmatterConfig(config, existing)`. judo-ng can therefore re-run `tix init` after filling its 13 relation pairs.
 - **Validation:** `tix validate` warns when the kb config lacks derived keys.
 - **`tix migrate`** re-derives the kb keys too.
@@ -289,26 +301,52 @@ References:
 
 Guidance only. No `openspec-*` skill changes.
 
+### D17. Performance budgets and platform
+Sized from the public JNG Jira (6,324 issues, fetched 2026-12-03). Per-ticket maxima: description 32 KB (JNG-3541), 285 changelog entries (JNG-1193), 221 children (JNG-3491), 9 comments / 13.5 KB, 15 attachments; p99 is 11.9 KB description, 42 entries, 11 relations. Corpus: ~3.3 MB description text, ~0.34 MB comment text, ~46,600 changelog entries.
+- **`show`:** < 1 s p95 (20 runs) on the largest-ticket fixture (64 KB description, 600 events, 500 relations, 20 comments / 32 KB, 30 attachment rows) and on copies shaped like JNG-3541 (text-heavy) and JNG-3491 (epic), independent of tree size: median on the 6,324-ticket tree ≤ median on a 1-ticket tree + 100 ms. `show` reads one folder, so the fixed cost is Node start-up and module/schema loading. The board's 10 s kill (`add-ticket-boardui` `ticket-board-api` spec) is the hard ceiling, not the target.
+- **`list`:** < 3 s at p95 (D-c; with 10 runs, the slowest run), on a synthetic 6,324-ticket tree following the JNG distribution.
+- **`validate`** (full tree): < 60 s in one run on the same tree in `--root` mode; and `validate --base` in git mode (CI's command) < 60 s on a synthetic repo holding that tree with a two-commit history.
+- **Measurement:** a seeded generator (fixed seed, the D17 distribution: per-ticket sizes drawn from the measured percentiles, epics with up to 221 children) builds the trees; `show` and `list` run in `--root` mode (the board's path) on key `T-1` of the largest-ticket fixture, with 2 warm-up runs discarded. The timed tests are `*.budget.test.ts` files, so they run only in the nightly budget lane (`npm run test:budget`, one file at a time; `openspec/specs/parallel-test-execution/spec.md`), not in `npm test`. These tests run in their own nightly job `ticket-cycle-budget` (ubuntu-latest, `timeout-minutes: 25`), not in the shared budget job, whose 10-minute limit is already ~3 min used and where caches do not survive. Warm-ups apply to `show` and `list` only; `show` 20 runs per fixture, `list` 10, `validate` one run per mode; trees are generated per run from the seed (~1 min, measured in the task). `validate`'s single run is a hard ceiling far above its expected time, accepted as a trade-off against job time. A miss fails the test.
+- **LFS in tests:** `attach`/`fetch` tests use git-lfs with a `file://` LFS remote (standalone transfer agent) or a loopback server; CI installs git-lfs; locally these tests skip with a stated reason when git-lfs is absent. The qa smoke VMs install git-lfs as a provisioning step (minimum version for the `file://` standalone transfer agent: unverified, checked in the smoke task).
+- **Platform:** Linux, macOS and Windows, all commands. A qa smoke on each OS (`qa/tests/*.sh` for Linux/macOS, `*.ps1` for Windows) packs the package, installs it globally on a clean VM and runs `tix --version`, `init`, `new`, `move`, `validate`, and `attach` + `fetch` against a local LFS remote. Windows specifics: `USERNAME` identity fallback (D6), `.cmd` editors (D11), `tickets/** text eol=lf` (D14).
+
 ## Risks / Trade-offs
 
-- **The format change is still moving** (several revisions during this planning) → this design cites its 16:32 revision. The implementation starts only after `add-ticket-common-format` is archived, and task 0.1 re-checks every citation.
+- **The format change is still moving** (several revisions during this planning) → this design cites its 2026-12-03 working tree. The implementation starts only after `add-ticket-common-format` is archived, and task 0.1 re-checks every citation.
 - **Branch protection blocks the reindex push** → allow GitHub Actions to bypass, or push with a deploy key. A stale `index.md` breaks nothing.
 - **Renumbering cannot rename branches, PR titles or proposals** → these are reported as follow-ups, and the skill blocks lifecycle steps until they are done.
 - **Journal replay depends on the git common dir surviving** → the alternative is a manual pair fix reported by `validate`.
 - **Claims registry is clone-local** → cross-clone duplicate claims surface as `resolve` assign warnings.
 - **`--as` is unauthenticated** → write access and PR review are the controls.
 - **A PR can weaken its own check** → mitigated by the `CODEOWNERS` recommendation.
-- **Windows: no `attach` / `fetch`** → `external-tool` with a clear message.
+- **A very large attachment holds the lock while `git add` hashes it** → concurrent writers wait and may hit `lock-busy`; the README advises attaching multi-GB files when no agent is writing.
+- **LFS objects are permanent once pushed** → files are never overwritten and are content-scanned before `attach`.
+- **LFS quota/cost** → owned by whoever runs the LFS server (the git host's plan by default, the separate server's operator otherwise); ~2.3 GB at the judo-ng import plus low growth, settled in `import-jira-tickets` before the import. `fetchexclude` keeps bandwidth to on-demand `fetch`.
+- **A separate LFS server holds the only copy of the attachment bytes** (the git host has pointers only) → that server needs its own backup.
 
 ## Migration Plan
 
 1. Implement after `add-ticket-common-format` is archived.
-2. judo-ng runs `tix init --prefix JNG --bucket <bucket>`, fills `config.yaml`, and re-runs `tix init` to refresh the kb facets (`import-jira-tickets` step 1). The importer validates with `tix validate --root`.
+2. judo-ng runs `tix init --prefix JNG` (with `--lfs-url` when it uses a separate LFS server; see `import-jira-tickets`), fills `config.yaml`, and re-runs `tix init` to refresh the kb facets (`import-jira-tickets` step 1). The importer validates with `tix validate --root`.
 3. Rollback: un-pin or revert the package version. `tix init` only adds files and lines.
 
 ## Open Questions
 
 Reported back to `add-ticket-common-format`; none changes this change's specs or tasks:
-- `.pi/skills/` is missing from its `files`; this change adds it too.
-- upstream `fetch` cache naming (`<id>` vs `<id>-<name>`).
-- `TIX_LOCK_TIMEOUT` default (10 s) may need tuning.
+- `TIX_LOCK_TIMEOUT_MS` default (10000) may need tuning.
+
+Scenario-design gate (2026-12-03): the drafted scenario catalog (89 rows covering all 154 spec scenarios) needs these answers before `test-plan.md` is written. Recommended answer first.
+
+1. Linking to a key with the local prefix that has no folder (`tix link T-1 --rel blocks T-999`, no `--url`): (a) `unknown-key`, only other prefixes are external and need `--url` (recommended); (b) `usage`, any key without a folder needs `--url`; (c) accepted as external when `--url` is given.
+2. `tix note --theme X` with `X` not in `config.yaml`: (a) `unknown-value`, nothing written (recommended; like unknown types and priorities); (b) note written, theme dropped with a warning; (c) note written with the theme as given.
+3. Empty or whitespace-only `--reason` on a terminal move: (a) `reason-required` (recommended); (b) `usage`; (c) accepted, empty comment written.
+4. Loopback hosts accepted for `--lfs-url http://`: (a) `127.0.0.1` and `::1` only; (b) those plus `localhost` (recommended); (c) all of `127.0.0.0/8`, `::1` and `localhost`.
+5. Error code when `tix migrate` fails and restores the tree: (a) always `validation-failed`; (b) always `io`; (c) `validation-failed` for a failed step or post-migration validation, `io` only for filesystem errors (recommended).
+6. Reindex job after three failed push attempts: (a) job fails; (b) job passes with a `::warning::` annotation (recommended; a stale `index.md` breaks nothing); (c) job passes silently.
+7. Time limit for a hung `git` / `git lfs` call: (a) none, rely on git's own timeouts; (b) 120 s on `git lfs pull` only, then `external-tool` (recommended; the only network call); (c) a new `TIX_EXEC_TIMEOUT_MS` for every subprocess.
+8. Result fields for "no change" / "skipped": (a) `index` and `migrate` return `result.changed: false`, `init` returns `result.created` and `result.skipped` (recommended); (b) `result.written: []` plus `result.skipped` everywhere; (c) `result.files: [{path, action}]`.
+9. Upper bound of `--rank`: (a) integers up to 2^53 − 1, larger is `usage` (recommended); (b) the format schema's bound; (c) 2^31 − 1.
+
+Decided at the same gate and already applied: a lock attempt at exactly the deadline counts (D4); a claim is active while its age is under 24 h (D4); `release` clears the assignee, moves back to `workflow.initial` when allowed and removes the claim (D10).
+
+`command-executor` is not modified: its "Single-source child_process module" requirement covers `packages/server|extension|electron|shared/src` only (`openspec/specs/command-executor/spec.md:9`). `packages/ticket-cycle` is published standalone and cannot depend on the shared wrapper, so `src/cli/exec.ts` uses the per-line `ban:child_process-ok` marker that the enforcement test admits (`packages/shared/src/__tests__/no-direct-child-process.test.ts:73`). The requirement's scenario wording ("every `.ts` file under `packages/*/src/`") is broader than its SHALL; that mismatch pre-dates this change (kb uses the marker too) and is reported back.
