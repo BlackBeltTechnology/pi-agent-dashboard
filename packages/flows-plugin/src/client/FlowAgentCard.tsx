@@ -1,11 +1,11 @@
 import { useT, useUiPrimitive, useUiPrimitiveOrNull } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import { closeLine } from "../flow-questions.js";
-import type { FlowAgentState, FlowQuestionState } from "../types.js";
 import { mdiCallSplit, mdiCodeBraces, mdiCodeTags, mdiEyeOffOutline, mdiEyeOutline, mdiFileDocumentOutline, mdiHelpCircleOutline, mdiRefresh, mdiSourceBranch } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import React, { useState } from "react";
+import { closeLine } from "../flow-questions.js";
+import type { FlowAgentState, FlowQuestionState } from "../types.js";
 import { FlowAgentDetail } from "./FlowAgentDetail.js";
 import { FlowQuestionBlock } from "./FlowQuestionBlock.js";
 import { useOpenFileInEditor } from "./flow-files.js";

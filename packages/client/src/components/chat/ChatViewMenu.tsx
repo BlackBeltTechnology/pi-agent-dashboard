@@ -6,6 +6,7 @@
  * See change: configurable-chat-display.
  */
 
+import { useDeclaredToolCallCategories } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import type {
   DisplayPrefs,
   NotifyMinLevel,
@@ -16,7 +17,6 @@ import {
   NOTIFY_MIN_LEVELS,
   normalizeNotifyMinLevel,
 } from "@blackbelt-technology/pi-dashboard-shared/display-prefs.js";
-import { useDeclaredToolCallCategories } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { mdiCircleSmall, mdiCog } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type React from "react";

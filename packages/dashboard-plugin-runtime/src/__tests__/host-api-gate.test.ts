@@ -33,8 +33,8 @@ describe("evaluateHostApi — decision table", () => {
   });
 
   it("a range that is newer than the host by a minor is incompatible", () => {
-    // One minor newer than host 2.7.0 (history: 2.1.0 (add-provider-env-config: `ui:path-picker` mode/accept; adopt-flow-parent-mailbox: `ui:agent-card` accent). Then 2.2.0: add-agent-control-renderer; 2.3.0: externalize-flows-and-subagents tool-renderer claim fields; 2.4.0: manifest `eventGroups`; 2.5.0: host-state UI primitives; 2.6.0: plugin-utilities CSS layer; 2.7.0: manifest routeTiers/mcpDenylist/cardSections/toolCallCategories).
-    expect(evaluateHostApi({ ...base, source: "installed", range: "^2.8.0" }).status?.compatible).toBe(false);
+    // One minor newer than host 2.8.0 (history: 2.1.0 (add-provider-env-config: `ui:path-picker` mode/accept; adopt-flow-parent-mailbox: `ui:agent-card` accent). Then 2.2.0: add-agent-control-renderer; 2.3.0: externalize-flows-and-subagents tool-renderer claim fields; 2.4.0: manifest `eventGroups`; 2.5.0: host-state UI primitives; 2.6.0: plugin-utilities CSS layer; 2.7.0: manifest routeTiers/mcpDenylist/cardSections/toolCallCategories; 2.8.0: manifest mcpTools).
+    expect(evaluateHostApi({ ...base, source: "installed", range: "^2.9.0" }).status?.compatible).toBe(false);
   });
 
   it("workspace / bundled with an unsatisfied range: warn, never refuse", () => {

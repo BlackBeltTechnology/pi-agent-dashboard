@@ -20,6 +20,8 @@ import type {
   PluginStatus,
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/plugin-status.js";
 import { listPiPackages } from "@blackbelt-technology/pi-dashboard-shared/pi-package-resolver.js";
+import { registerPluginMcpDenylist, unregisterPluginMcpDenylist } from "@blackbelt-technology/pi-dashboard-shared/plugin-mcp-denylist.js";
+import { registerPluginRouteTiers, unregisterPluginRouteTiers } from "@blackbelt-technology/pi-dashboard-shared/route-tiers.js";
 import {
   buildGraph,
   detectCycles,
@@ -28,8 +30,6 @@ import {
 } from "../dependency-graph.js";
 import { validateManifest } from "../manifest-validator.js";
 import { type ClientLayout, evaluateClientLayout } from "./client-layout.js";
-import { registerPluginMcpDenylist, unregisterPluginMcpDenylist } from "@blackbelt-technology/pi-dashboard-shared/plugin-mcp-denylist.js";
-import { registerPluginRouteTiers, unregisterPluginRouteTiers } from "@blackbelt-technology/pi-dashboard-shared/route-tiers.js";
 import { getFileValidatorRegistry } from "./file-validator-registry.js";
 import { fixtureEntryAllowed } from "./fixture-gate.js";
 import { evaluateHostApi } from "./host-api-gate.js";

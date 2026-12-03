@@ -8,9 +8,10 @@
  * Drives the FIXTURE plugin (`dashboard-plugin-runtime/test-support`), not a first-party one.
  * See change: move-subagents-to-plugin (D8, task 9.10); externalize-flows-and-subagents (task 5.2).
  */
+
+import { fixtureToolRowFinalizer } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fixtureToolRowFinalizer } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
 import { disableFixturePlugin, FIXTURE_PLUGIN_ID, registerFixtureSlice } from "../../test-support/fixture-plugin-slice.js";
 import { createInitialState, reduceEvent } from "../chat/event-reducer.js";
 

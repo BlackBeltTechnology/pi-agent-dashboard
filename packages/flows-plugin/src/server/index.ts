@@ -9,15 +9,15 @@
  */
 import type { PluginStorePolicy, ServerPluginContext } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import type { AdmitCwdOptions } from "@blackbelt-technology/pi-dashboard-shared/cwd-guard.js";
-import { provideFlowsActions } from "./automation-actions.js";
-import { broadcastEditModeState, handleSetEditMode, migrateLegacyEditFlow, registerEditModeRoutes } from "./edit-mode.js";
 import { FLOW_REQUEST_CATALOG_ACTION } from "../flow-catalog-contract.js";
 import { FLOW_RUN_SNAPSHOT_EVENT } from "../flow-state-serialize.js";
+import { provideFlowsActions } from "./automation-actions.js";
+import { broadcastEditModeState, handleSetEditMode, migrateLegacyEditFlow, registerEditModeRoutes } from "./edit-mode.js";
 import { registerFlowCatalog } from "./flow-catalog.js";
-import { flowFileRegistry, registerFlowFileRoutes } from "./flow-files.js";
-import { registerFlowOpen } from "./flow-open.js";
-import { mountFlowInputsRoute } from "./flow-inputs.js";
 import { FLOW_CONTROL_ACTIONS, type FlowControlDeps, registerFlowControlRoute, runFlowControl } from "./flow-control.js";
+import { flowFileRegistry, registerFlowFileRoutes } from "./flow-files.js";
+import { mountFlowInputsRoute } from "./flow-inputs.js";
+import { registerFlowOpen } from "./flow-open.js";
 import { renderSessionFlowActions } from "./render-actions.js";
 import { stateStore } from "./state-store.js";
 

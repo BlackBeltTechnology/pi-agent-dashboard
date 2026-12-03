@@ -5,9 +5,9 @@
  * (priority asc, pluginId asc) for deterministic render order.
  */
 import { setDeclaredCardSectionIds } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
-import type { PluginCardSection, PluginToolCallCategory } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/manifest-types.js";
 import type { EventTypeOwner } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/event-type-owners.js";
 import type { FileHandlerClaimMeta } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/file-handler.js";
+import type { PluginCardSection, PluginToolCallCategory } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/manifest-types.js";
 import type { SlotId, SlotPredicateInput } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-types.js";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 

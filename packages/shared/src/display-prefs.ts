@@ -7,12 +7,13 @@
  *
  * See change: configurable-chat-display.
  */
-import { normalizeNotifyLevel } from "./notify.js";
-import type { NotifyLevel } from "./protocol.js";
+
 import {
   defaultCustomEventGroupPrefs,
   SHIPPED_CUSTOM_EVENT_GROUPS,
 } from "./custom-event-groups.js";
+import { normalizeNotifyLevel } from "./notify.js";
+import type { NotifyLevel } from "./protocol.js";
 
 /**
  * Minimum `ctx.ui.notify` level that renders as a chat row.

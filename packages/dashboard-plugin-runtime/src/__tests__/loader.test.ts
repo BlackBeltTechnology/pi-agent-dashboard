@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildGraph, computeToggleImpact } from "../dependency-graph.js";
 import {
   clearDiscoveryCache,
+  clearLoadedSnapshots,
   clearStatusStore,
   deterministicSerializePlugins,
   discoverPlugins,
-  clearLoadedSnapshots,
   getLoadedPluginEventGroups,
   getPluginStatusStore,
   loadServerEntries,

@@ -21,10 +21,6 @@ export {
   buildGraph,
   /** @deprecated Import `ClaimEntry` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   type ClaimEntry,
-  /** @deprecated Import `DeclaredCardSection` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
-  type DeclaredCardSection,
-  /** @deprecated Import `DeclaredToolCallCategory` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
-  type DeclaredToolCallCategory,
   /** @deprecated Import `CommandRouteSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   CommandRouteSlot,
   /** @deprecated Import `ComposerContextGroupSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
@@ -59,6 +55,10 @@ export {
   createReturnTargetStore,
   /** @deprecated Import `createSlotRegistry` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   createSlotRegistry,
+  /** @deprecated Import `DeclaredCardSection` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  type DeclaredCardSection,
+  /** @deprecated Import `DeclaredToolCallCategory` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  type DeclaredToolCallCategory,
   /** @deprecated Import `detectCycles` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   detectCycles,
   /** @deprecated Import `EditorPaneTabLabelSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
@@ -91,8 +91,6 @@ export {
   findSessionEventReducer,
   /** @deprecated Import `findToolRowFinalizer` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   findToolRowFinalizer,
-  /** @deprecated Import `listToolRowFinalizers` from `@blackbelt-technology/dashboard-plugin-runtime/host`. Removed after one minor release. */
-  listToolRowFinalizers,
   /** @deprecated Import `forActionId` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   forActionId,
   /** @deprecated Import `forCommand` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
@@ -145,8 +143,12 @@ export {
   isWidgetBarPrompt,
   /** @deprecated Import `keyToString` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   keyToString,
+  /** @deprecated Import `listToolRowFinalizers` from `@blackbelt-technology/dashboard-plugin-runtime/host`. Removed after one minor release. */
+  listToolRowFinalizers,
   /** @deprecated Import `PluginActivationSummary` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   type PluginActivationSummary,
+  /** @deprecated Import `PluginCardSectionSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  PluginCardSectionSlot,
   /** @deprecated Import `PluginContextProvider` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   PluginContextProvider,
   /** @deprecated Import `PluginContextProviderProps` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
@@ -241,6 +243,10 @@ export {
   UnknownPrimitive,
   /** @deprecated Import `unregisterSessionReducers` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   unregisterSessionReducers,
+  /** @deprecated Import `useDeclaredCardSections` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  useDeclaredCardSections,
+  /** @deprecated Import `useDeclaredToolCallCategories` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  useDeclaredToolCallCategories,
   /** @deprecated Import `useEditorPaneTabClaim` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   useEditorPaneTabClaim,
   /** @deprecated Import `useFolderMenuItems` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
@@ -265,12 +271,6 @@ export {
   useShellSessionOrNull,
   /** @deprecated Import `useSlotClaimsVersion` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   useSlotClaimsVersion,
-  /** @deprecated Import `PluginCardSectionSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
-  PluginCardSectionSlot,
-  /** @deprecated Import `useDeclaredCardSections` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
-  useDeclaredCardSections,
-  /** @deprecated Import `useDeclaredToolCallCategories` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
-  useDeclaredToolCallCategories,
   /** @deprecated Import `useSlotHasAnyClaims` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   useSlotHasAnyClaims,
   /** @deprecated Import `useSlotHasClaimsForSession` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */

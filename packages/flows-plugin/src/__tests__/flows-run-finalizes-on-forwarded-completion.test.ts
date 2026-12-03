@@ -22,10 +22,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FLOW_RUN_CHANNELS } from "../bridge/flow-event-forward.js";
-import { flowsActionContributions } from "../server/automation-actions.js";
 import { registerPlugin } from "../../../automation-plugin/src/server/index.js";
 import { drainRunStore, listRuns, readChildRuns } from "../../../automation-plugin/src/server/run-store.js";
+import { FLOW_RUN_CHANNELS } from "../bridge/flow-event-forward.js";
+import { flowsActionContributions } from "../server/automation-actions.js";
 
 const ENGINE_INIT_WAIT_MS = 1400;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

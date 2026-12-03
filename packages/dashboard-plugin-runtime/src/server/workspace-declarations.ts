@@ -1,11 +1,11 @@
 /**
- * Manifest-declared registry rows (`routeTiers`, `mcpDenylist`) of every
+ * Manifest-declared registry rows (`routeTiers`, `mcpDenylist`, `mcpTools`) of every
  * WORKSPACE plugin, read from disk without loading anything. Deterministic
  * (workspace source only, no pi-package or installed plugins), so generated
  * artefacts such as the MCP tool table do not depend on loaded-plugin state.
  * See change: externalize-flows-and-subagents (C1, C8).
  */
-import type { PluginMcpDenylistEntry } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/manifest-types.js";
+import type { PluginMcpDenylistEntry, PluginMcpTool } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/manifest-types.js";
 import { ROUTE_TIERS, type RouteTierEntry } from "@blackbelt-technology/pi-dashboard-shared/route-tiers.js";
 import type { Tier } from "@blackbelt-technology/pi-dashboard-shared/tiers.js";
 import { discoverPlugins } from "./loader.js";
@@ -13,14 +13,17 @@ import { discoverPlugins } from "./loader.js";
 export interface WorkspaceDeclarations {
   routeTiers: RouteTierEntry[];
   mcpDenylist: PluginMcpDenylistEntry[];
+  /** Plugin-declared MCP tools (manifest `mcpTools`), tagged with their owner. */
+  mcpTools: Array<PluginMcpTool & { pluginId: string }>;
 }
 
 /** Aggregate the validated declarations of every plugin under `<repoRoot>/packages`. */
 export function readWorkspaceDeclarations(repoRoot: string): WorkspaceDeclarations {
-  const out: WorkspaceDeclarations = { routeTiers: [], mcpDenylist: [] };
+  const out: WorkspaceDeclarations = { routeTiers: [], mcpDenylist: [], mcpTools: [] };
   for (const plugin of discoverPlugins(repoRoot)) {
     out.routeTiers.push(...(plugin.manifest.routeTiers ?? []));
     out.mcpDenylist.push(...(plugin.manifest.mcpDenylist ?? []));
+    out.mcpTools.push(...(plugin.manifest.mcpTools ?? []).map((t) => ({ ...t, pluginId: plugin.manifest.id })));
   }
   return out;
 }

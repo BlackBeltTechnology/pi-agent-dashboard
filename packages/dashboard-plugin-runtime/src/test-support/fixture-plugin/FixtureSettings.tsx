@@ -7,8 +7,8 @@
 // biome-ignore lint/correctness/noUndeclaredDependencies: test-only support module; react is a peer of this package
 import { type ReactElement, useState } from "react";
 import { usePluginConfig } from "../../plugin-context.js";
-import { ToggleField } from "../../settings-fields.js";
 import { useSettingsDraftSource } from "../../settings-draft-context.js";
+import { ToggleField } from "../../settings-fields.js";
 
 export function FixtureSettings(): ReactElement {
   const config = usePluginConfig<{ enabled?: boolean }>();

@@ -28,7 +28,7 @@ describe("build-plugin-client", () => {
     it(`${pkg}: manifest declares hostApi + dedicated client bundle; workspace claim modules stay source paths`, () => {
       const json = JSON.parse(fs.readFileSync(path.join(root, "packages", pkg, "package.json"), "utf8"));
       const m = json["pi-dashboard-plugin"];
-      expect(m.hostApi).toBe("^2.7.0");
+      expect(m.hostApi).toBe("^2.8.0");
       expect(m.clientBundle).toBe("./dist/client/index.js");
       expect(m.clientStyles).toBe("./dist/client/client.css");
       expect(json.files).toContain("dist/client/");

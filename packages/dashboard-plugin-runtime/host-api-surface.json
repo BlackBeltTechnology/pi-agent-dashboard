@@ -1,5 +1,5 @@
 {
-  "version": "2.7.0",
+  "version": "2.8.0",
   "publicExports": [
     "AutomationActionEditorSlot",
     "ComposerContextGroup",
@@ -290,6 +290,7 @@
     "i18nCatalog": "?string | undefined",
     "id": "string",
     "mcpDenylist": "?undefined | { pattern: string; reason: string }[]",
+    "mcpTools": "?undefined | { annotations: { destructiveHint: boolean; readOnlyHint: boolean }; description: string; method: \"DELETE\" | \"GET\" | \"PATCH\" | \"POST\" | \"PUT\"; name: string; path: string }[]",
     "priority": "?number | undefined",
     "projectTypes": "?undefined | { markers: string[]; type: string }[]",
     "replayEntryTypes": "?string[] | undefined",

@@ -42,9 +42,9 @@ import {
   SUBAGENT_BACKGROUND_TAIL,
 } from "../../qa/fixtures/faux-scenarios.js";
 import { expect, test } from "./fixtures.js";
-import { sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
 import { dropServerFrames } from "./helpers/drop-ws-frames.js";
 import { droppedFrameCounters, setForceShed } from "./helpers/force-shed.js";
+import { sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
 import { OperatorSession } from "./helpers/operator-session.js";
 
 const op = new OperatorSession();

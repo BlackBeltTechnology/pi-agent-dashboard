@@ -16,6 +16,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { DELEGATION_GUIDANCE_CHANNEL } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/bridge-seams.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import kbExtension from "../../../kb-extension/src/extension.js";
 import rolesBridge from "../../../roles-plugin/src/bridge/index.js";
@@ -77,6 +78,7 @@ describe("first-party injectors keep structured contributions provider-visible",
   ])("%s: every contribution reaches the provider prompt", async (_label, kbFirst) => {
     const build = await loadBuildSystemPrompt();
     const handlers: Handler[] = [];
+    const listeners = new Map<string, Array<(d: any) => void>>();
     const pi = {
       on: (evt: string, h: Handler) => {
         if (evt === "before_agent_start") handlers.push(h);
@@ -86,8 +88,11 @@ describe("first-party injectors keep structured contributions provider-visible",
       events: {
         emit: (channel: string, data: any) => {
           if (channel === "roles:get-all") data.roles = { fast: "anthropic/claude-haiku-4-5" };
+          for (const h of listeners.get(channel) ?? []) h(data);
         },
-        on: () => {},
+        on: (channel: string, h: (d: any) => void) => {
+          listeners.set(channel, [...(listeners.get(channel) ?? []), h]);
+        },
       },
     };
     // Real sessions load the roles plugin bridge last (settings `packages[]`);
@@ -102,6 +107,16 @@ describe("first-party injectors keep structured contributions provider-visible",
       kbExtension(pi as any);
     }
     rolesBridge(pi);
+    // Stand-in for the subagents bridge (the delegation-tool owner): probes the generic
+    // guidance channel and attaches the bullets to `Agent`. The roles bridge names no tool.
+    // See change: externalize-flows-and-subagents (C7).
+    handlers.push((event: any) => {
+      const opts = event.systemPromptOptions;
+      if (!opts.selectedTools.includes("Agent")) return;
+      const probe: { guidelines: string[] } = { guidelines: [] };
+      pi.events.emit(DELEGATION_GUIDANCE_CHANNEL, probe);
+      opts.toolGuidelines.Agent = [...(opts.toolGuidelines.Agent ?? []), ...probe.guidelines];
+    });
 
     const options: Record<string, any> = {
       cwd,

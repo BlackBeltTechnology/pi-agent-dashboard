@@ -88,6 +88,41 @@ describe("manifest mcpDenylist", () => {
   });
 });
 
+// test-plan #E37: plugin-declared MCP tools, own prefix only. See change: externalize-flows-and-subagents (task 7.11b).
+describe("manifest mcpTools", () => {
+  const row = { name: "flows_control", description: "POST /api/plugins/flows/control", method: "post", path: "/api/plugins/flows/control" };
+  it("keeps an own-prefix row, normalizing the method and defaulting annotations", () => {
+    const m = validateManifest({ ...base, mcpTools: [row] });
+    expect(m.mcpTools).toEqual([
+      {
+        name: "flows_control",
+        description: "POST /api/plugins/flows/control",
+        method: "POST",
+        path: "/api/plugins/flows/control",
+        annotations: { readOnlyHint: false, destructiveHint: false },
+      },
+    ]);
+  });
+
+  it("drops foreign-prefix, traversal, bad-name, bad-method and duplicate rows with a warning naming the plugin", () => {
+    const m = validateManifest({
+      ...base,
+      mcpTools: [
+        { ...row, name: "a_core", path: "/api/sessions" },
+        { ...row, name: "a_other", path: "/api/plugins/other/x" },
+        { ...row, name: "a_trav", path: "/api/plugins/flows/../x" },
+        { ...row, name: "Bad-Name" },
+        { ...row, name: "a_method", method: "TRACE" },
+        { ...row, name: "a_nodesc", description: "" },
+        row,
+        row,
+      ],
+    });
+    expect(m.mcpTools?.map((t) => t.name)).toEqual(["flows_control"]);
+    expect(warned()).toContain("flows");
+  });
+});
+
 describe("manifest cardSections", () => {
   it("keeps well-formed sections", () => {
     const m = validateManifest({ ...base, cardSections: [{ id: "flows", label: "Flows", slot: "session-card-flows" }] });
@@ -167,5 +202,6 @@ describe("real first-party manifests", () => {
     expect(m.cardSections).toEqual([expect.objectContaining({ id: "flows", slot: "session-card-flows" })]);
     expect(m.routeTiers).toHaveLength(7);
     expect(m.mcpDenylist?.[0]?.pattern).toBe("/api/plugins/flows/");
+    expect(m.mcpTools?.map((t) => t.name)).toEqual(["flows_control"]);
   });
 });

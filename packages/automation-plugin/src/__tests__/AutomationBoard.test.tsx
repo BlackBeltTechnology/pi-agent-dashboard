@@ -1054,3 +1054,40 @@ describe("AutomationBoard inline editor", () => {
     await waitFor(() => expect(document.activeElement).toBe(view.getByTestId("edit-fresh")));
   });
 });
+
+// test-plan #E35: the card shows the server-computed `actionSummary` a contribution's
+// `summarize` produced; the board knows no action kind. See change: externalize-flows-and-subagents (C9).
+describe("AutomationBoard action summary (E35)", () => {
+  const withAction = (action: unknown, extra: Partial<DiscoveredAutomation> = {}): DiscoveredAutomation[] => [
+    {
+      name: "x",
+      scope: "folder",
+      dir: "/r/.pi/automation/x",
+      valid: true,
+      config: { ...nightlyConfig, action } as AutomationConfig,
+      ...extra,
+    },
+  ];
+  async function summaryOf(list: DiscoveredAutomation[]): Promise<string | null> {
+    vi.mocked(fetchAutomations).mockResolvedValueOnce({ ok: true, automations: list });
+    const { getByTestId } = renderBoard({ params });
+    await waitFor(() => expect(getByTestId("automation-action-x")).toBeTruthy());
+    return getByTestId("automation-action-x").textContent;
+  }
+
+  it("shows the server-computed summary", async () => {
+    expect(
+      await summaryOf(withAction({ kind: "flows.run", payload: { flow: "nightly" } }, { actionSummary: "flow nightly" })),
+    ).toBe("flow nightly");
+  });
+
+  it("falls back to the kind when no summary was computed (no contribution / summarize threw)", async () => {
+    expect(await summaryOf(withAction({ kind: "flows.run", payload: { flow: "nightly" } }))).toBe("flows.run");
+  });
+
+  it("fan-out shows N actions", async () => {
+    const list = withAction({ kind: "prompt" });
+    list[0].config = { ...nightlyConfig, actions: [{ kind: "a" }, { kind: "b" }, { kind: "c" }] } as unknown as AutomationConfig;
+    expect(await summaryOf(list)).toBe("3 actions");
+  });
+});

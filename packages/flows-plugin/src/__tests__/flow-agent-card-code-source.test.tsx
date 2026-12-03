@@ -15,13 +15,13 @@ import {
   UiPrimitiveProvider,
 } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
-import type { FlowAgentState } from "../types.js";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import type React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 import { FlowAgentCard } from "../client/FlowAgentCard.js";
+import type { FlowAgentState } from "../types.js";
 import { registerHostStatePrimitives } from "./host-state-primitives.js";
 
 const registry = createUiPrimitiveRegistry();

@@ -10,12 +10,12 @@
  */
 import crypto from "node:crypto";
 import http from "node:http";
-import { WebSocketServer, type WebSocket } from "ws";
 import type {
   BrowserToServerMessage,
   ServerToBrowserMessage,
 } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+import { type WebSocket, WebSocketServer } from "ws";
 
 export interface MockServerOptions {
   /** Deny every ticket mint with 403 (off-box / untrusted-network scenario). */

@@ -26,11 +26,6 @@
 import { EventEmitter } from "node:events";
 import type { ServerToBrowserMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { BrowserGateway } from "../../../../server/src/pairing/browser-gateway.js";
-import { createBrowserGateway, deferKeyOfEvent, frameClassOf } from "../../../../server/src/pairing/browser-gateway.js";
-import { createMemoryEventStore } from "../../../../server/src/persistence/memory-event-store.js";
-import { createPluginPolicyRegistry, resetPluginPolicyRegistry } from "../../../../server/src/plugin-policy-registry.js";
-import { createMemorySessionManager } from "../../../../server/src/session/memory-session-manager.js";
 import type { DrainingWs } from "../../../../server/src/__tests__/helpers/draining-ws.js";
 import { createDrainingWs } from "../../../../server/src/__tests__/helpers/draining-ws.js";
 import {
@@ -43,6 +38,11 @@ import {
 } from "../../../../server/src/__tests__/helpers/load-fixtures.js";
 // Aliased: this file already owns a StateWs-typed `asWs` for its own fixtures.
 import { attachCapturedWs, buildDebtGateway, asWs as debtAsWs, TEST_MAX_WS_BUFFER } from "../../../../server/src/__tests__/helpers/status-debt-fixtures.js";
+import type { BrowserGateway } from "../../../../server/src/pairing/browser-gateway.js";
+import { createBrowserGateway, deferKeyOfEvent, frameClassOf } from "../../../../server/src/pairing/browser-gateway.js";
+import { createMemoryEventStore } from "../../../../server/src/persistence/memory-event-store.js";
+import { createPluginPolicyRegistry, resetPluginPolicyRegistry } from "../../../../server/src/plugin-policy-registry.js";
+import { createMemorySessionManager } from "../../../../server/src/session/memory-session-manager.js";
 import { createSubagentsPolicyRegistry } from "../../test-support/server-policy-slice.js";
 
 const MAX_WS_BUFFER = 4 * 1024 * 1024; // gateway default

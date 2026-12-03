@@ -9,6 +9,7 @@
  * group-tool-call-bursts.
  */
 
+import { resolveToolCallPref } from "@blackbelt-technology/pi-dashboard-shared/display-prefs.js";
 import {
   mdiAccountQuestionOutline,
   mdiCodeBraces,
@@ -24,7 +25,6 @@ import {
   mdiWeb,
   mdiWrenchOutline,
 } from "@mdi/js";
-import { resolveToolCallPref } from "@blackbelt-technology/pi-dashboard-shared/display-prefs.js";
 import { t } from "../i18n/i18n.js";
 
 export const toolSummaries: Record<string, (args?: Record<string, unknown>) => string> = {

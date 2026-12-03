@@ -15,8 +15,8 @@
  */
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { afterEach, describe, expect, it } from "vitest";
-import { disableSubagentsPlugin, registerSubagentsReducerSlice, subagentsOf } from "../test-support/client-reducer-slice.js";
 import { createInitialState, reduceEvent, type SessionState, TOOL_STOPPED_SENTINEL_BODY } from "../../../client/src/lib/chat/event-reducer.js";
+import { disableSubagentsPlugin, registerSubagentsReducerSlice, subagentsOf } from "../test-support/client-reducer-slice.js";
 
 function apply(events: DashboardEvent[], from: SessionState = createInitialState()): SessionState {
   return events.reduce((s, e) => reduceEvent(s, e), from);

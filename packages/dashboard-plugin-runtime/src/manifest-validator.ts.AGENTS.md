@@ -16,3 +16,5 @@ Validates `requires.piExtensionVersions` (object name→range; empty name / non-
 
 `eventGroups` normalized leniently (`normalizeEventGroups`): non-array → none; entries without string `id`+`pattern` dropped; never throws. Pattern length/compile enforced at merge, not here. See change: externalize-flows-and-subagents.
 - Normalizes `routeTiers` / `mcpDenylist` (own `/api/plugins/<id>/` prefix, warn+skip), `cardSections` (valid non-core id, known slot), `toolCallCategories` (core ids refused); claim `displayCategory` must be core or own-declared. See change: externalize-flows-and-subagents (phase 7).
+
+`normalizeMcpTools`: manifest `mcpTools` own-prefix rows, snake_case name, known method, unique (7.11b). See change: externalize-flows-and-subagents.

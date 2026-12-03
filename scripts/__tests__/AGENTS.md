@@ -16,6 +16,7 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `check-kb-dist-fresh.test.mjs` | C1 (fix-kb-eval-measurement-integrity): fault-injection vi… → see `check-kb-dist-fresh.test.mjs.AGENTS.md` |
 | `check-mockups.test.mjs` | → `__tests__/check-mockups.test.mjs.AGENTS.md` |
 | `check-pi-settings-paths.test.mjs` | Drives `absoluteSourceViolations`, `emptyFilterViolations` and `main` directly… → see `check-pi-settings-paths.test.mjs.AGENTS.md` |
+| `check-flows-boundary.test.mjs` | `check-flows-boundary.mjs` on tmp trees (#X7): each planted shape fails with file:line, plugin packages/tests/generated exempt, comments pass, reasoned allowlist row passes, stale row reported, empty reason = exit 2, real tree clean. See change: externalize-flows-and-subagents. |
 | `check-plugin-boundary.test.mjs` | `check-plugin-boundary.mjs` CLI on tmp `packages/*` trees (test-plan #E1–#E8) + r… → see `check-plugin-boundary.test.mjs.AGENTS.md` |
 | `check-subagent-boundary.test.mjs` | `check-subagent-boundary.mjs` CLI on tmp trees (#E39: `subagent_*` case, prose, SUBAGENTSTATE, allowlisted… → see `check-subagent-boundary.test.mjs.AGENTS.md` |
 | `client-sinks.test.mjs` | `check-client-sinks.mjs` tests. See change: harden-client-sinks. |

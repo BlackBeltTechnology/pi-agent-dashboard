@@ -105,6 +105,18 @@
         "tier": "operate"
       }
     ],
+    "mcpTools": [
+      {
+        "name": "flows_control",
+        "description": "POST /api/plugins/flows/control",
+        "method": "POST",
+        "path": "/api/plugins/flows/control",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false
+        }
+      }
+    ],
     "mcpDenylist": [
       {
         "pattern": "/api/plugins/flows/",
@@ -124,7 +136,7 @@
     ],
     "i18nCatalog": "catalog",
     "priority": 100,
-    "hostApi": "^2.7.0",
+    "hostApi": "^2.8.0",
     "clientBundle": "./dist/client/index.js",
     "clientStyles": "./dist/client/client.css",
     "configSchema": "./src/configSchema.json",

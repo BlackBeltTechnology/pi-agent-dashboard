@@ -3,8 +3,8 @@
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { type ClaimEntry, createSlotRegistry } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { mdiFileDocumentOutline, mdiMagnify, mdiRobotOutline, mdiWrenchOutline } from "@mdi/js";
-import { createSlotRegistry, type ClaimEntry } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   __resetClaimSummaryWarningsForTests,

@@ -503,6 +503,18 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "reason": "plugin-internal"
             }
         ],
+        "mcpTools": [
+            {
+                "name": "flows_control",
+                "description": "POST /api/plugins/flows/control",
+                "method": "POST",
+                "path": "/api/plugins/flows/control",
+                "annotations": {
+                    "readOnlyHint": false,
+                    "destructiveHint": false
+                }
+            }
+        ],
         "cardSections": [
             {
                 "id": "flows",
@@ -510,7 +522,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "slot": "session-card-flows"
             }
         ],
-        "hostApi": "^2.7.0"
+        "hostApi": "^2.8.0"
     },
     claims: [
       { pluginId: "flows", priority: 100, slot: "session-card-flows", Component: SessionFlowActionsClaim, shouldRender: shouldRenderFlowsSubcard },
@@ -923,7 +935,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "default": true
             }
         ],
-        "hostApi": "^2.7.0"
+        "hostApi": "^2.8.0"
     },
     claims: [
       { pluginId: "subagents", priority: 100, slot: "settings-section", tab: "general", Component: lazyClaim(() => import("../../../subagents-plugin/src/client/SubagentsSettings"), "SubagentsSettings") },

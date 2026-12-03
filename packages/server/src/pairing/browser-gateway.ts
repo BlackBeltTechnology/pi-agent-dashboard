@@ -246,8 +246,8 @@ import { handleAcceptReplaceProposal, handleArchiveSession, handleAttachProposal
 import { clearGapState, handleHistoryBackfill, handleSubscribe, sendEventBatches } from "../browser-handlers/subscription-handler.js";
 import { handleCloseInlineTerminal, handleCreateTerminal, handleKillTerminal, handleOpenInlineTerminal, handleRenameTerminal } from "../browser-handlers/terminal-handler.js";
 import { listKnownFolderCwds } from "../lib/route-admission.js";
-import { getPluginPolicyRegistry, type PluginPolicyRegistry } from "../plugin-policy-registry.js";
 import { createPendingResumeRegistry, type PendingResumeRegistry } from "../pending/pending-resume-registry.js";
+import { getPluginPolicyRegistry, type PluginPolicyRegistry } from "../plugin-policy-registry.js";
 import { relayBrowserPromptResponse } from "../questions/question-answer.js";
 import { createQuestionBroadcaster, createQuestionVisibility, type QuestionBroadcaster } from "../questions/question-broadcast.js";
 import type { QuestionStore } from "../questions/question-store.js";
@@ -255,8 +255,8 @@ import type { ReplayState } from "../session/hydration-state.js";
 import { createViewedSessionTracker, type ViewedSessionTracker } from "../session/viewed-session-tracker.js";
 import type { SudoBrowserSeam, SudoCredentialRelay } from "../sudo-credential/relay.js";
 import type { TerminalManager } from "../terminal/terminal-manager.js";
-import { isSocketLocallyTrusted } from "./socket-locality.js";
 import { ResyncRequesterRegistry, resyncRequestIdOf } from "./resync-requester-registry.js";
+import { isSocketLocallyTrusted } from "./socket-locality.js";
 import { decideWsTier, type TieredSocket, WS_CLOSE_SESSION_REVOKED } from "./ws-tier-gate.js";
 
 /** Per-socket set of message types already logged as tier-refused (bounded by the type count). */

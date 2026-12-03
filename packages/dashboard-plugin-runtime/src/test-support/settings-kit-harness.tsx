@@ -11,13 +11,14 @@
  * See change: externalize-flows-and-subagents (D7, task 5.3).
  */
 // biome-ignore lint/correctness/noUndeclaredDependencies: test-only support module (devDependencies of this package)
+
+import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import { act, render, waitFor } from "@testing-library/react";
 import type React from "react";
 // biome-ignore lint/correctness/noUndeclaredDependencies: test-only support module (devDependencies of this package)
 import { vi } from "vitest";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
-import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import {
   applyPluginConfigUpdate,
   CurrentPluginLayer,

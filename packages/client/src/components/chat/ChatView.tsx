@@ -22,7 +22,6 @@ import { attachmentOriginalUrl } from "../../lib/chat/attachment-original-url.js
 import { ChatMotionContext, type ChatMotionValue } from "../../lib/chat/chat-motion-context.js";
 import { assembleClipboardParts, buildOutsideClipboardText, buildSelectionClipboardText, splitRangeAroundContainer } from "../../lib/chat/chat-selection-copy.js";
 import { buildRowKeyToIndex, buildToolCallToRowIndex, buildTurnToFirstRowIndex, computeRowTextChars, estimateVirtualRowSize, isBurst, isGroup, liveSelectionRowSpan, mergeCopySpan, rangeRowSpanInContainer, rangeToRowIndexSpan, retainedSelectionRows, type SelectionRowSpan, virtualRowKey } from "../../lib/chat/chat-virtual-rows.js";
-import { getClaimDisplayCategory, isToolCallKindVisible } from "../../lib/chat/tool-summary.js";
 import { collapseRepeatedNotifies } from "../../lib/chat/collapse-repeated-notifies.js";
 import { findActiveInteractiveToolResultIds, findRetriedErrorIds, findSurfaceSuppressedErrorIds } from "../../lib/chat/collapse-retried-errors.js";
 // RetryBanner + ErrorBanner replaced by the unified SessionBanner mounted
@@ -43,6 +42,7 @@ import { type ArrivalInput, type ArrivalToolRow, ArrivalTracker, BULK_ARRIVAL_LI
 import { derivePendingFreeFloating } from "../../lib/chat/pending-free-floating.js";
 import { computeAnchorCorrection } from "../../lib/chat/selection-anchor.js";
 import { splitTopLevelBlocks } from "../../lib/chat/split-markdown-blocks.js";
+import { getClaimDisplayCategory, isToolCallKindVisible } from "../../lib/chat/tool-summary.js";
 import { usePacedText } from "../../lib/chat/use-paced-text.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import {

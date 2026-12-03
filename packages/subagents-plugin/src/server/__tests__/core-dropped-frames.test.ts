@@ -16,13 +16,13 @@
 
 import type { ServerToBrowserMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createDrainingWs } from "../../../../server/src/__tests__/helpers/draining-ws.js";
+import { type buildLoadGateway, makeStubPiGateway, seedSessions, subscribeWs } from "../../../../server/src/__tests__/helpers/load-fixtures.js";
+import { asWs, attachCapturedWs, buildDebtGateway, TEST_MAX_WS_BUFFER } from "../../../../server/src/__tests__/helpers/status-debt-fixtures.js";
 import { createBrowserGateway, deferKeyOfEvent, frameClassOf, projectDeferredEventFrame } from "../../../../server/src/pairing/browser-gateway.js";
 import { createMemoryEventStore } from "../../../../server/src/persistence/memory-event-store.js";
 import { resetPluginPolicyRegistry } from "../../../../server/src/plugin-policy-registry.js";
 import { createMemorySessionManager } from "../../../../server/src/session/memory-session-manager.js";
-import { createDrainingWs } from "../../../../server/src/__tests__/helpers/draining-ws.js";
-import { type buildLoadGateway, makeStubPiGateway, seedSessions, subscribeWs } from "../../../../server/src/__tests__/helpers/load-fixtures.js";
-import { asWs, attachCapturedWs, buildDebtGateway, TEST_MAX_WS_BUFFER } from "../../../../server/src/__tests__/helpers/status-debt-fixtures.js";
 import { createSubagentsPolicyRegistry, SUBAGENT_END_DEFER_TEXT_BYTES } from "../../test-support/server-policy-slice.js";
 
 const MAX_WS_BUFFER = 4 * 1024 * 1024; // gateway default

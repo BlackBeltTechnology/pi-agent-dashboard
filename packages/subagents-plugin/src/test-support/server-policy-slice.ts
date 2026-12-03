@@ -27,15 +27,15 @@ import {
   registerSessionEventReducer,
   registerToolRowFinalizer,
 } from "@blackbelt-technology/dashboard-plugin-runtime/host";
-import { sessionEventReducer } from "../client/sessionEventReducer.js";
-import { toolRowFinalizers } from "../client/toolRowFinalizer.js";
-import { createSubagentsDeliveryPolicy } from "../server/delivery-policy.js";
-import { createSubagentsStorePolicy } from "../server/store-policy.js";
 import {
   createPluginPolicyRegistry,
   type PluginPolicyRegistry,
   resetPluginPolicyRegistry,
 } from "../../../server/src/plugin-policy-registry.js";
+import { sessionEventReducer } from "../client/sessionEventReducer.js";
+import { toolRowFinalizers } from "../client/toolRowFinalizer.js";
+import { createSubagentsDeliveryPolicy } from "../server/delivery-policy.js";
+import { createSubagentsStorePolicy } from "../server/store-policy.js";
 
 // Funnel for the plugin's own suites (moved from the server setup dir).
 export { subagentsOf } from "../client/pluginState.js";

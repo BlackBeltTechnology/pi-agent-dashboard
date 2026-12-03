@@ -373,6 +373,23 @@ export interface PluginMcpDenylistEntry {
   reason: string;
 }
 
+/**
+ * One MCP tool a plugin manifest MAY declare (`mcpTools`): a permissive-JSON-body REST tool
+ * bound to the plugin's own `/api/plugins/<id>/` prefix. The tier comes from the plugin's
+ * `routeTiers` (undeclared → `operate`). See change: externalize-flows-and-subagents (task 7.11b).
+ */
+export interface PluginMcpTool {
+  /** Tool name (`[a-z][a-z0-9_]{2,63}`); must not collide with a core tool. */
+  name: string;
+  /** Non-empty description. */
+  description: string;
+  /** Uppercase HTTP method. */
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  /** Fastify path under `/api/plugins/<own id>/`. */
+  path: string;
+  annotations: { readOnlyHint: boolean; destructiveHint: boolean };
+}
+
 /** One session-card section a plugin manifest MAY declare (`cardSections`). */
 export interface PluginCardSection {
   /** Section id (`[a-z0-9-]{1,64}`, not a core section id). */
@@ -521,6 +538,12 @@ export interface PluginManifest {
    * (non-empty reason required). See change: externalize-flows-and-subagents (C8).
    */
   mcpDenylist?: PluginMcpDenylistEntry[];
+  /**
+   * MCP tools bound to this plugin's own `/api/plugins/<id>/` routes; read from the
+   * workspace manifest by the MCP generator. Foreign prefixes are dropped.
+   * See change: externalize-flows-and-subagents (task 7.11b).
+   */
+  mcpTools?: PluginMcpTool[];
   /**
    * Session-card sections this plugin owns: the shell toggles, lists and
    * focus-hides each id and gates the plugin's claims in `slot` by it.

@@ -13,9 +13,9 @@ import { useMobile } from "../../hooks/useMobile.js";
 import type { ToolCallGroup } from "../../lib/chat/group-tool-calls.js";
 import { getClaimDisplayCategory, getSummary, isToolCallKindVisible } from "../../lib/chat/tool-summary.js";
 import { MarkdownContent } from "../preview/MarkdownContent.js";
+import type { ToolContext } from "../tool-renderers/index.js";
 import { CustomEntryRow } from "./CustomEntryRow.js";
 import { ToolCallStep } from "./ToolCallStep.js";
-import type { ToolContext } from "../tool-renderers/index.js";
 
 interface Props {
   group: ToolCallGroup;

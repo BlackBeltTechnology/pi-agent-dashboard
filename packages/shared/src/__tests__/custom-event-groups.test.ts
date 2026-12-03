@@ -4,15 +4,16 @@
  *
  * See change: add-custom-event-group-filters (tasks 1.1–1.5).
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  defaultCustomEventGroupPrefs,
   RESERVED_OTHER_GROUP_ID,
   SHIPPED_CUSTOM_EVENT_GROUPS,
-  defaultCustomEventGroupPrefs,
 } from "../custom-event-groups.js";
 import { CustomEventGroupsStore } from "../custom-event-groups-store.js";
 

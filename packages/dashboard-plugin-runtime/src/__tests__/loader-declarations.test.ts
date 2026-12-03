@@ -6,7 +6,7 @@
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { listPluginMcpDenylist, clearPluginMcpDenylist } from "@blackbelt-technology/pi-dashboard-shared/plugin-mcp-denylist.js";
+import { clearPluginMcpDenylist, listPluginMcpDenylist } from "@blackbelt-technology/pi-dashboard-shared/plugin-mcp-denylist.js";
 import { clearPluginRouteTiers, routeTier } from "@blackbelt-technology/pi-dashboard-shared/route-tiers.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearDiscoveryCache, clearStatusStore, loadServerEntries } from "../server/loader.js";

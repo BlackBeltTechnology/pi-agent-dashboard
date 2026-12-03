@@ -29,28 +29,24 @@ export { computeLayout, FlowGraph, flowStateToGraphSteps } from "./FlowGraph.js"
 // Input-wiring editor claimed into automation-plugin's `automation-action-editor`
 // slot for `flows.run`. See change: wire-flow-inputs-in-automation.
 export { FlowLaunchDialog } from "./FlowLaunchDialog.js";
-export type { FlowsPluginConfig } from "./FlowsSettings.js";
-
-// Settings section (global edit-mode default) — manifest `settings-section` claim.
-export { FlowTabBar } from "./FlowTabBar.js";
-// Authoring tool-renderers (main-session timeline) — referenced by the
-// manifest's `tool-renderer` claims. See change: rework-flows-plugin-for-new-pi-flows.
-export { SessionFlowActions, SessionFlowActionsClaim } from "./SessionFlowActions.js";
-
-// `session-card-action-bar` claim: flow actions (Run / Open / New-Edit / Delete)
-// in the session actions menu + dialogs + edit-mode reconcile, and its
-// availability gate. See change: add-session-actions-flyout.
-export { flowsActionsAvailable, hasFlowsCommand } from "./flowsActionsGate.js";
-export { SessionFlowMenuClaim } from "./SessionFlowMenuClaim.js";
-
+// `shell-headless` claim: always-mounted receiver of the agent `flow_open` pin
+// (stores + acks on every connected browser). See change: add-flow-open-tool.
+export { FlowOpenListener } from "./FlowOpenListener.js";
 // `composer-context-group` claim: the FLOWS dock chip. Eager: a hot composer
 // slot must not suspend (lazy-plugin-claims policy). See change:
 // flows-dock-chip-and-panel-actions.
 export { FlowsContextGroup } from "./FlowsContextGroup.js";
-
-// `shell-headless` claim: always-mounted receiver of the agent `flow_open` pin
-// (stores + acks on every connected browser). See change: add-flow-open-tool.
-export { FlowOpenListener } from "./FlowOpenListener.js";
+export type { FlowsPluginConfig } from "./FlowsSettings.js";
+// Settings section (global edit-mode default) — manifest `settings-section` claim.
+export { FlowTabBar } from "./FlowTabBar.js";
+// `session-card-action-bar` claim: flow actions (Run / Open / New-Edit / Delete)
+// in the session actions menu + dialogs + edit-mode reconcile, and its
+// availability gate. See change: add-session-actions-flyout.
+export { flowsActionsAvailable, hasFlowsCommand } from "./flowsActionsGate.js";
+// Authoring tool-renderers (main-session timeline) — referenced by the
+// manifest's `tool-renderer` claims. See change: rework-flows-plugin-for-new-pi-flows.
+export { SessionFlowActions, SessionFlowActionsClaim } from "./SessionFlowActions.js";
+export { SessionFlowMenuClaim } from "./SessionFlowMenuClaim.js";
 
 // Manifest-level shouldRender predicate for the `session-card-flows` claim
 // (any flow event). See change: add-flows-subcard, add-session-actions-flyout.

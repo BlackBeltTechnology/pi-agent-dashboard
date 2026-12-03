@@ -15,8 +15,8 @@
  *     rendering path). Core names no type. See change: update-flows-plugin (D3).
  */
 import {
-  RESERVED_OTHER_GROUP_ID,
   type CustomEventGroup,
+  RESERVED_OTHER_GROUP_ID,
 } from "@blackbelt-technology/pi-dashboard-shared/custom-event-groups.js";
 import type { CustomEventGroupMatcher } from "./custom-event-group-matcher.js";
 

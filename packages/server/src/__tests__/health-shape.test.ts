@@ -18,6 +18,9 @@
  * that contract. See change: fix-cli-control-electron-server (design D6).
  */
 
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { DEFAULT_MEMORY_LIMITS } from "@blackbelt-technology/pi-dashboard-shared/memory-limits.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
@@ -25,17 +28,14 @@ import {
   createMemoryEventStore,
   EMPTY_TRIM_STATS,
 } from "../persistence/memory-event-store.js";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import {
   recordRejectedPluginAction,
   resetPluginEntryStatsForTest,
   setReplayEntryTypesProvider,
 } from "../plugin-entry-stats.js";
+import { resetPluginPolicyRegistry } from "../plugin-policy-registry.js";
 import { effectiveServerMaxOldSpaceMb } from "../server-heap-telemetry.js";
 import { createSessionLoadWorkerPool } from "../session/session-load-worker-pool.js";
-import { resetPluginPolicyRegistry } from "../plugin-policy-registry.js";
 import { createTestServer, type TestServerHandle } from "../test-support/test-server.js";
 import { attachCapturedWs, TEST_MAX_WS_BUFFER } from "./helpers/status-debt-fixtures.js";
 import { createFixturePolicyRegistry } from "./setup/fixture-plugin-slice.js";

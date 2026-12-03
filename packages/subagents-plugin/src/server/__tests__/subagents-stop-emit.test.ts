@@ -15,9 +15,9 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";
 import { validateManifest } from "../../../../dashboard-plugin-runtime/src/manifest-validator.js";
+import { installFakePlugin, pluginCtx, resetPluginHostHarness } from "../../../../server/src/__tests__/helpers/plugin-host-harness.js";
 import { resetEmitWarnings } from "../../../../server/src/plugin-event-seam.js";
 import { createServer, type DashboardServer } from "../../../../server/src/server.js";
-import { installFakePlugin, pluginCtx, resetPluginHostHarness } from "../../../../server/src/__tests__/helpers/plugin-host-harness.js";
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

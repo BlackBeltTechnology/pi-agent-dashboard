@@ -10,8 +10,8 @@ import { readWorkspaceDeclarations } from "@blackbelt-technology/dashboard-plugi
 import {
   clearPluginRouteTiers,
   hasRouteTier,
-  registerPluginRouteTiers,
   ROUTE_TIERS,
+  registerPluginRouteTiers,
   routeTier,
 } from "@blackbelt-technology/pi-dashboard-shared/route-tiers.js";
 import { afterEach, describe, expect, it } from "vitest";

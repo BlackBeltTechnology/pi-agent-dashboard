@@ -5,7 +5,6 @@ import {
   countFolderOverrides,
   DEFAULT_FOCUS_PROFILE,
   defaultFocusValue,
-  setDeclaredCardSectionIds,
   folderKeyForSession,
   isValidSectionId,
   parentOf,
@@ -13,6 +12,7 @@ import {
   resolveCardSectionVisible,
   resolveFolderListMode,
   sanitizeFocusProfile,
+  setDeclaredCardSectionIds,
   validateFocusProfile,
 } from "../card-sections.js";
 

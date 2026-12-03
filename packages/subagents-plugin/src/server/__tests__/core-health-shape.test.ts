@@ -24,26 +24,26 @@
  * that contract. See change: fix-cli-control-electron-server (design D6).
  */
 
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { DEFAULT_MEMORY_LIMITS } from "@blackbelt-technology/pi-dashboard-shared/memory-limits.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
+import { attachCapturedWs, TEST_MAX_WS_BUFFER } from "../../../../server/src/__tests__/helpers/status-debt-fixtures.js";
 import {
   createMemoryEventStore,
   EMPTY_TRIM_STATS,
 } from "../../../../server/src/persistence/memory-event-store.js";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import {
   recordRejectedPluginAction,
   resetPluginEntryStatsForTest,
   setReplayEntryTypesProvider,
 } from "../../../../server/src/plugin-entry-stats.js";
+import { resetPluginPolicyRegistry } from "../../../../server/src/plugin-policy-registry.js";
 import { effectiveServerMaxOldSpaceMb } from "../../../../server/src/server-heap-telemetry.js";
 import { createSessionLoadWorkerPool } from "../../../../server/src/session/session-load-worker-pool.js";
-import { resetPluginPolicyRegistry } from "../../../../server/src/plugin-policy-registry.js";
 import { createTestServer, type TestServerHandle } from "../../../../server/src/test-support/test-server.js";
-import { attachCapturedWs, TEST_MAX_WS_BUFFER } from "../../../../server/src/__tests__/helpers/status-debt-fixtures.js";
 import { createSubagentsPolicyRegistry } from "../../test-support/server-policy-slice.js";
 
 let handle: TestServerHandle | undefined;

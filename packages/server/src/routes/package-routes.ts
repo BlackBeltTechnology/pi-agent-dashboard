@@ -8,9 +8,9 @@ import {
 } from "@blackbelt-technology/pi-dashboard-shared/plugin-bridge-register.js";
 import type { ApiResponse } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import type { FastifyInstance } from "fastify";
-import type { RepinEligibility } from "../auth/plugin-repin.js";
 import type { LocalTrustContext } from "../auth/local-proof.js";
 import { isLocallyTrusted } from "../auth/localhost-guard.js";
+import type { RepinEligibility } from "../auth/plugin-repin.js";
 import { admitOptionalCwd, sendCwdFailure } from "../lib/file-cwd-admission.js";
 import type { RouteAdmissionDeps } from "../lib/route-admission.js";
 import {

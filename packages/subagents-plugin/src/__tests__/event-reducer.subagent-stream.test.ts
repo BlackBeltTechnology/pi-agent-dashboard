@@ -19,9 +19,9 @@ import { __resetSessionReducersForTests } from "@blackbelt-technology/dashboard-
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { PLUGIN_REGISTRY } from "../../../client/src/generated/plugin-registry.js";
-import { disableSubagentsPlugin, registerSubagentsReducerSlice, subagentsOf } from "../test-support/client-reducer-slice.js";
 import { createInitialState, reduceEvent, type SessionState } from "../../../client/src/lib/chat/event-reducer.js";
 import { setEventTypeOwners } from "../../../client/src/lib/plugins/event-type-owners.js";
+import { disableSubagentsPlugin, registerSubagentsReducerSlice, subagentsOf } from "../test-support/client-reducer-slice.js";
 
 const ev = (eventType: string, data: Record<string, unknown>): DashboardEvent => ({
   eventType,

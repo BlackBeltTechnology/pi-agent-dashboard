@@ -15,7 +15,6 @@
 import { describe, expect, it } from "vitest";
 import { createInitialState, reduceEvent, type SessionState } from "../../../../client/src/lib/chat/event-reducer.js";
 import "../../test-support/client-reducer-slice.js"; // the reducer's subagent_* arms are a plugin slice now (decouple-plugins-from-core)
-import type { StoredEvent } from "../../../../server/src/persistence/memory-event-store.js";
 import {
   plainMessageWindow,
   streamingTailWindow,
@@ -23,6 +22,7 @@ import {
   textToolTextWindow,
   thinkingMessageWindow,
 } from "../../../../server/src/__tests__/fixtures/replay-streams.js";
+import type { StoredEvent } from "../../../../server/src/persistence/memory-event-store.js";
 
 export function reduceAll(stored: StoredEvent[]): SessionState {
   return stored.reduce((s, e) => reduceEvent(s, e.event), createInitialState());

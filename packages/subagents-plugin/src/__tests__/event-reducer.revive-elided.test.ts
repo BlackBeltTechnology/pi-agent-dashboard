@@ -14,7 +14,6 @@
  */
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { describe, expect, it } from "vitest";
-import { subagentsOf } from "../test-support/client-reducer-slice.js";
 import {
   createInitialState,
   finalizeBackfillSegment,
@@ -23,6 +22,7 @@ import {
   type SessionState,
   seedRunningToolCall,
 } from "../../../client/src/lib/chat/event-reducer.js";
+import { subagentsOf } from "../test-support/client-reducer-slice.js";
 
 const evt = (eventType: string, data: Record<string, unknown> = {}, ts = 1000): DashboardEvent =>
   ({ eventType, timestamp: ts, data }) as DashboardEvent;

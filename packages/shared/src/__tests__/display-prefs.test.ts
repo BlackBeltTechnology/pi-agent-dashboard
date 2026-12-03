@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
-  DISPLAY_PRESETS,
-  type DisplayPrefs,
-  NOTIFY_MIN_LEVELS,
-  isNotifyRowVisible,
-  mergeDisplayPrefs,
-  migrateLegacyCustomEntryFallback,
-  normalizeNotifyMinLevel,
-  toolCallPrefKey,
-} from "../display-prefs.js";
-import {
   RESERVED_OTHER_GROUP_ID,
   SHIPPED_CUSTOM_EVENT_GROUPS,
 } from "../custom-event-groups.js";
+import {
+  DISPLAY_PRESETS,
+  type DisplayPrefs,
+  isNotifyRowVisible,
+  mergeDisplayPrefs,
+  migrateLegacyCustomEntryFallback,
+  NOTIFY_MIN_LEVELS,
+  normalizeNotifyMinLevel,
+  toolCallPrefKey,
+} from "../display-prefs.js";
 
 const PRESET_NAMES = ["simple", "standard", "everything"] as const;
 

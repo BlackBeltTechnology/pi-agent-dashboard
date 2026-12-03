@@ -11,8 +11,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   clearPluginRouteTiers,
   hasRouteTier,
-  registerPluginRouteTiers,
   ROUTE_TIERS,
+  registerPluginRouteTiers,
   routeTier,
   unregisterPluginRouteTiers,
 } from "../route-tiers.js";

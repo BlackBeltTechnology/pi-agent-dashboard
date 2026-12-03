@@ -14,9 +14,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { describe, expect, it } from "vitest";
-import { createSubagentsPolicyRegistry } from "../../test-support/server-policy-slice.js";
 import type { StoredEvent } from "../../../../server/src/persistence/memory-event-store.js";
 import { findBackfillOpenToolCalls, findOpenToolCalls as findOpenToolCallsRaw, type ToolIdentityResolver } from "../../../../server/src/session/open-tool-calls.js";
+import { createSubagentsPolicyRegistry } from "../../test-support/server-policy-slice.js";
 
 /**
  * The claiming plugin's store-policy `identity` hook recovers a claimed tool's

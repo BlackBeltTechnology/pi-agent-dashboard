@@ -14,8 +14,7 @@
  * Pure; shared by the bridge (build) and the client (seed).
  * See change: fix-flow-reattach-per-run-state (D4).
  */
-import type { FlowDetailEntry } from "./types.js";
-import type { FlowAgentState, FlowState } from "./types.js";
+import type { FlowAgentState, FlowDetailEntry, FlowState } from "./types.js";
 
 /** Dashboard event type of a bridge run snapshot (bus channel `flow:run-snapshot`). */
 export const FLOW_RUN_SNAPSHOT_EVENT = "flow_run_snapshot";

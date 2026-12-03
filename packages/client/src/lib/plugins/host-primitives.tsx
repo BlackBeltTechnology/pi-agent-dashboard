@@ -18,6 +18,7 @@ import {
   type UiPrimitiveRegistry,
 } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { ActionList } from "@blackbelt-technology/pi-dashboard-client-utils/ActionList";
+import { ActionListMenuContext } from "@blackbelt-technology/pi-dashboard-client-utils/ActionListMenuContext";
 import { AgentCardShell } from "@blackbelt-technology/pi-dashboard-client-utils/AgentCardShell";
 import {
   formatDuration,
@@ -26,15 +27,14 @@ import {
 import { Confirm } from "@blackbelt-technology/pi-dashboard-client-utils/Confirm";
 import { Dialog } from "@blackbelt-technology/pi-dashboard-client-utils/Dialog";
 import { DialogPortal } from "@blackbelt-technology/pi-dashboard-client-utils/DialogPortal";
-import { Popover } from "@blackbelt-technology/pi-dashboard-client-utils/Popover";
-import { SearchableSelectDialog } from "@blackbelt-technology/pi-dashboard-client-utils/SearchableSelectDialog";
-import { StatusPill } from "@blackbelt-technology/pi-dashboard-client-utils/StatusPill";
-import { ActionListMenuContext } from "@blackbelt-technology/pi-dashboard-client-utils/ActionListMenuContext";
-import { ZoomControls } from "@blackbelt-technology/pi-dashboard-client-utils/ZoomControls";
 import { AgentMetricSlot } from "@blackbelt-technology/pi-dashboard-client-utils/extension-ui/AgentMetricSlot";
 import { BreadcrumbSlot } from "@blackbelt-technology/pi-dashboard-client-utils/extension-ui/BreadcrumbSlot";
 import { aggregateGateState, GateSlot } from "@blackbelt-technology/pi-dashboard-client-utils/extension-ui/GateSlot";
+import { Popover } from "@blackbelt-technology/pi-dashboard-client-utils/Popover";
+import { SearchableSelectDialog } from "@blackbelt-technology/pi-dashboard-client-utils/SearchableSelectDialog";
+import { StatusPill } from "@blackbelt-technology/pi-dashboard-client-utils/StatusPill";
 import { useMobile } from "@blackbelt-technology/pi-dashboard-client-utils/useMobile";
+import { ZoomControls } from "@blackbelt-technology/pi-dashboard-client-utils/ZoomControls";
 import type {
   UiActionListMenuState,
   UiConfirmDialogProps,

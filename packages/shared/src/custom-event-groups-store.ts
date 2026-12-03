@@ -13,12 +13,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
-  RESERVED_OTHER_GROUP,
-  MAX_PLUGIN_EVENT_GROUP_PATTERN_LENGTH,
-  RESERVED_OTHER_GROUP_ID,
-  SHIPPED_CUSTOM_EVENT_GROUPS,
   type ClientCustomEventGroup,
   type CustomEventGroup,
+  MAX_PLUGIN_EVENT_GROUP_PATTERN_LENGTH,
+  RESERVED_OTHER_GROUP,
+  RESERVED_OTHER_GROUP_ID,
+  SHIPPED_CUSTOM_EVENT_GROUPS,
 } from "./custom-event-groups.js";
 
 /** Path to the groups file. Exposed for tests and logging. */

@@ -3,6 +3,7 @@
  * Validates PluginManifest and PluginClaim objects.
  */
 
+import { CARD_SECTION_IDS, isValidSectionId } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
 import {
   PANE_TAB_PREFIX_RE,
   RESERVED_PANE_TAB_PREFIXES,
@@ -19,14 +20,15 @@ import {
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/file-handler.js";
 import { isValidHostApiRange } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/host-api.js";
 import type {
-  PluginClaim,
   PluginCardSection,
+  PluginClaim,
   PluginEventGroup,
+  PluginManifest,
   PluginMcpDenylistEntry,
+  PluginMcpTool,
+  PluginRequirements,
   PluginRouteTier,
   PluginToolCallCategory,
-  PluginManifest,
-  PluginRequirements,
   ProjectTypeRule,
   SettingsNavHint,
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/manifest-types.js";
@@ -44,7 +46,6 @@ import {
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-types.js";
 import { isUnclaimableHandlerExt } from "@blackbelt-technology/pi-dashboard-shared/file-kind.js";
 import { RESERVED_EVENT_PREFIXES } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
-import { CARD_SECTION_IDS, isValidSectionId } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
 import { isUnderPluginPrefix, type RouteTierEntry } from "@blackbelt-technology/pi-dashboard-shared/route-tiers.js";
 import { isValidVersionRange } from "./version-range-syntax.js";
 
@@ -898,6 +899,7 @@ export function validateManifest(raw: unknown, fallbackId = "unknown"): PluginMa
   // See change: externalize-flows-and-subagents (D10).
   const routeTiers = normalizeRouteTiers(m.routeTiers, pluginId);
   const mcpDenylist = normalizeMcpDenylist(m.mcpDenylist, pluginId);
+  const mcpTools = normalizeMcpTools(m.mcpTools, pluginId);
   const cardSections = normalizeCardSections(m.cardSections, pluginId);
 
   // hostApi: `^MAJOR.MINOR[.PATCH]` or exact. See change: decouple-plugins-from-core (D7).
@@ -933,6 +935,7 @@ export function validateManifest(raw: unknown, fallbackId = "unknown"): PluginMa
     ...(eventGroups.length > 0 ? { eventGroups } : {}),
     ...(routeTiers.length > 0 ? { routeTiers } : {}),
     ...(mcpDenylist.length > 0 ? { mcpDenylist } : {}),
+    ...(mcpTools.length > 0 ? { mcpTools } : {}),
     ...(cardSections.length > 0 ? { cardSections } : {}),
     ...(toolCallCategories.length > 0 ? { toolCallCategories } : {}),
     ...(typeof m.hostApi === "string" ? { hostApi: m.hostApi } : {}),
@@ -996,6 +999,46 @@ function normalizeMcpDenylist(value: unknown, pluginId: string): PluginMcpDenyli
       continue;
     }
     out.push({ pattern: r.pattern, reason });
+  }
+  return out;
+}
+
+const MCP_TOOL_NAME_RE = /^[a-z][a-z0-9_]{2,63}$/;
+
+/**
+ * `mcpTools`: REST tools bound to the plugin's OWN `/api/plugins/<id>/` prefix (known method,
+ * `[a-z][a-z0-9_]{2,63}` name, non-empty description, unique name). Anything else is dropped with
+ * a warning naming the plugin; siblings stay. Annotations default to non-read-only, non-destructive.
+ * See change: externalize-flows-and-subagents (task 7.11b).
+ */
+function normalizeMcpTools(value: unknown, pluginId: string): PluginMcpTool[] {
+  if (!Array.isArray(value)) return [];
+  const out: PluginMcpTool[] = [];
+  const seen = new Set<string>();
+  for (const raw of value) {
+    const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    const method = typeof r.method === "string" ? r.method.toUpperCase() : "";
+    const name = typeof r.name === "string" ? r.name : "";
+    const description = typeof r.description === "string" ? r.description.trim() : "";
+    const ann = (r.annotations && typeof r.annotations === "object" ? r.annotations : {}) as Record<string, unknown>;
+    const ok =
+      MCP_TOOL_NAME_RE.test(name) &&
+      !seen.has(name) &&
+      description !== "" &&
+      ["GET", "POST", "PUT", "PATCH", "DELETE"].includes(method) &&
+      isUnderPluginPrefix(pluginId, r.path);
+    if (!ok) {
+      console.warn(`[plugin:${pluginId}] mcpTools entry ignored (${name || "?"} ${method} ${String(r.path)}): needs a unique snake_case name, a description, a known method and a path under /api/plugins/${pluginId}/`);
+      continue;
+    }
+    seen.add(name);
+    out.push({
+      name,
+      description,
+      method: method as PluginMcpTool["method"],
+      path: r.path as string,
+      annotations: { readOnlyHint: ann.readOnlyHint === true, destructiveHint: ann.destructiveHint === true },
+    });
   }
   return out;
 }

@@ -4,7 +4,6 @@
  * Maps component type strings to metadata about how to render prompts.
  * Built-in types:
  *   - "generic-dialog"    — default interactive dialog, inline placement
- *   - "architect-prompt"  — widget-bar placement
  *
  * Plugins register additional types at client init time:
  *   import { registerPromptComponent } from "@blackbelt-technology/dashboard-plugin-runtime";
@@ -29,12 +28,6 @@ const registry = new Map<string, PromptComponentInfo>();
 registry.set("generic-dialog", {
   type: "generic-dialog",
   placement: "inline",
-});
-
-// Register architect prompt (widget bar rendering)
-registry.set("architect-prompt", {
-  type: "architect-prompt",
-  placement: "widget-bar",
 });
 
 /**

@@ -1,5 +1,5 @@
-import { configDefaults, defineConfig } from "vitest/config";
 import path from "node:path";
+import { configDefaults, defineConfig } from "vitest/config";
 import { PARALLEL_MAX_WORKERS } from "../../vitest.workers";
 import { NODE_ENV_TESTS } from "./vitest.node-tests";
 

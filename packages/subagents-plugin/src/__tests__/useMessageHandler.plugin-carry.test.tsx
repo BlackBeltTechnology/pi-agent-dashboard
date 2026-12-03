@@ -9,9 +9,9 @@ import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/t
 import { act, renderHook } from "@testing-library/react";
 import { useRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { type MessageHandlerSetters, useMessageHandler } from "../../../client/src/hooks/useMessageHandler.js";
 import { createInitialState, type SessionState } from "../../../client/src/lib/chat/event-reducer.js";
 import { HISTORY_GAP_ROW_ID, type HistoryGapState } from "../../../client/src/lib/chat/history-gap.js";
-import { type MessageHandlerSetters, useMessageHandler } from "../../../client/src/hooks/useMessageHandler.js";
 import { subagentsOf } from "../test-support/client-reducer-slice.js";
 
 const SID = "s1";

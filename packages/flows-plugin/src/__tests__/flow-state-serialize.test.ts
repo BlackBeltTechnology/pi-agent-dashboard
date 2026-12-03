@@ -2,7 +2,7 @@
  * Run-snapshot serialization and byte budget (test-plan E15–E17).
  * See change: fix-flow-reattach-per-run-state (D4).
  */
-import type { FlowDetailEntry } from "../types.js";
+
 import { describe, expect, it } from "vitest";
 import {
   deserializeFlowState,
@@ -11,7 +11,7 @@ import {
   serializeFlowState,
   trimToBudget,
 } from "../flow-state-serialize.js";
-import type { FlowAgentState, FlowState } from "../types.js";
+import type { FlowAgentState, FlowDetailEntry, FlowState } from "../types.js";
 
 const KiB = 1024;
 const bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;

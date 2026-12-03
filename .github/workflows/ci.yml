@@ -613,6 +613,14 @@ jobs:
         working-directory: ${{ runner.temp }}/removal-tree
         run: pnpm run lint
 
+      # Plugin-declared MCP tools come from the workspace manifests: without flows-plugin the
+      # generated table must drop `flows_control` (the committed file is generated with both plugins).
+      - name: Regenerate MCP tools for this tree
+        working-directory: ${{ runner.temp }}/removal-tree
+        run: |
+          pnpm --filter @blackbelt-technology/pi-dashboard-mcp-server-plugin run codegen
+          if grep -q flows_control packages/mcp-server-plugin/src/server/generated/tools.ts; then echo "::error::flows_control still generated without flows-plugin"; exit 1; fi
+
       - name: Build
         working-directory: ${{ runner.temp }}/removal-tree
         run: pnpm run build
@@ -626,6 +634,7 @@ jobs:
           pnpm exec vitest run packages/shared/src/__tests__/bundled-plugins-complete.test.ts scripts/__tests__/assert-bundled-plugins-complete.test.mjs
           node scripts/check-plugin-boundary.mjs
           node scripts/check-subagent-boundary.mjs
+          node scripts/check-flows-boundary.mjs
 
       - name: Unit suites
         working-directory: ${{ runner.temp }}/removal-tree

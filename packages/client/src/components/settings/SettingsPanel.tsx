@@ -1,8 +1,8 @@
 import {
   FieldShell,
   NumberField,
-  SelectField,
   RoleRef,
+  SelectField,
   SettingsNotice,
   TextField,
   ToggleField,
@@ -37,10 +37,10 @@ import {
 } from "@blackbelt-technology/pi-dashboard-shared/heap-limits.js";
 // Type-only import — erased at bundle time, so the rule above holds.
 import type { HostGateMode } from "@blackbelt-technology/pi-dashboard-shared/host-admission.js";
-import { DEFAULT_SUDO_CREDENTIAL_PROMPT, type SudoCredentialPromptConfig } from "@blackbelt-technology/pi-dashboard-shared/sudo-credential.js";
 import { DEFAULT_MEMORY_LIMITS } from "@blackbelt-technology/pi-dashboard-shared/memory-limits.js";
 import { mergeModelOptions } from "@blackbelt-technology/pi-dashboard-shared/model-catalogue.js";
 import type { GroupByMode, GroupByPrefs } from "@blackbelt-technology/pi-dashboard-shared/session-group-by.js";
+import { DEFAULT_SUDO_CREDENTIAL_PROMPT, type SudoCredentialPromptConfig } from "@blackbelt-technology/pi-dashboard-shared/sudo-credential.js";
 import type { ModelInfo } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { mdiAlert, mdiAlertCircleOutline, mdiAlertOutline, mdiArrowLeft, mdiBookOpenPageVariant, mdiCheckCircle, mdiChevronDown, mdiChevronRight, mdiChip, mdiClipboardText, mdiCloseCircle, mdiCog, mdiContentSave, mdiCubeOutline, mdiDelete, mdiFileDocumentEditOutline, mdiKey, mdiLoading, mdiLock, mdiPackageVariant, mdiPackageVariantClosed, mdiPalette, mdiPlay, mdiPlus, mdiPuzzle, mdiPuzzleOutline, mdiRestart, mdiRobotOutline, mdiServer, mdiShieldCheck, mdiShieldKey, mdiTextBoxOutline, mdiTune, mdiTunnel, mdiUpdate, mdiViewDashboard, mdiWeb, mdiWrench } from "@mdi/js";
 import { Icon } from "@mdi/react";
@@ -71,10 +71,10 @@ import {
 } from "../../lib/gateway/gateway-config-ops.js";
 import { fetchAutoInitWorktreePref, fetchAutoNameSessionsPref, setAutoInitWorktreePref, setAutoNameSessionsPref } from "../../lib/git/git-api.js";
 import { t as i18nT, LANGUAGE_OPTIONS, type Language, useI18n } from "../../lib/i18n/i18n.js";
-import { resolvedMirrorDefaults, roleDefaultView, useRolesSnapshot } from "../../lib/roles/useRolesSnapshot.js";
 import { buildPiResourceFileUrl } from "../../lib/nav/route-builders.js";
 import { displayTrustMode, parseTrustPosture, resolveClientTrustMode, type TrustPosture } from "../../lib/network-trust/trust-posture.js";
 import { logRejection } from "../../lib/report-error.js";
+import { resolvedMirrorDefaults, roleDefaultView, useRolesSnapshot } from "../../lib/roles/useRolesSnapshot.js";
 import { needsAttention } from "../../lib/services/services-model.js";
 import { RESERVED_SETTINGS_LABELS, resolveSettingsPromotions } from "../../lib/settings-promotions.js";
 import { useCustomEventGroups } from "../../lib/state/custom-event-groups.js";
@@ -101,7 +101,6 @@ import { RESOURCE_PAGE_TYPE, type ResourcePageId, ScopedResourceGrid } from "../
 import { AccessPromptsSection } from "./AccessPromptsSection.js";
 import { AccessSection } from "./AccessSection.js";
 import { AgentPathGateSection } from "./AgentPathGateSection.js";
-import { SudoCredentialSection } from "./SudoCredentialSection.js";
 import { AllowedHostsSection } from "./AllowedHostsSection.js";
 import { CanvasTypesSettingsSection } from "./CanvasTypesSettingsSection.js";
 import { CardSectionsSection } from "./CardSectionsSection.js";
@@ -122,6 +121,7 @@ import { PluginNotFoundNotice, PluginSettingsPage } from "./PluginSettingsPage.j
 import { ProviderAuthSection } from "./ProviderAuthSection.js";
 import { PushNotificationsSection } from "./PushNotificationsSection.js";
 import { RetrySettingsSection } from "./RetrySettingsSection.js";
+import { SudoCredentialSection } from "./SudoCredentialSection.js";
 import { ThinkingLevelSelector } from "./ThinkingLevelSelector.js";
 import { SpawnFailuresSection, ToolsSection } from "./ToolsSection.js";
 import { TrustedTypesSection } from "./TrustedTypesSection.js";
