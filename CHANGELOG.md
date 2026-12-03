@@ -10,6 +10,14 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ## [Unreleased]
 
+### Added
+
+### Changed
+
+### Fixed
+
+## [0.12.0] - 2026-12-03
+
 ### Fixed
 
 - **Release darwin-arm64 legs run on `macos-latest`; the runtime assets are rehearsed every night.** GitHub no longer schedules `macos-14`, so the darwin-arm64 Electron and runtime-asset legs of a tag run would never start; both now use `macos-latest`. The release `runtime-asset` job moved into the reusable `.github/workflows/_runtime-asset.yml`, which the nightly also calls against a loopback Verdaccio (no upload, no public write), so a Windows `tar` failure surfaces the next morning instead of at release time. The no-bash-on-Windows lint now also covers flow-style and `fromJSON` matrices, `defaults.run.shell` and unnamed steps; the bash it found in `_electron-build.yml` and the `ci.yml` `blender-real` job is gone. See change: rehearse-runtime-asset-matrix.
