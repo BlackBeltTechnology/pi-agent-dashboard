@@ -100,6 +100,12 @@ flowchart LR
 - Not `continue-on-error`: the operator dispatching it wants a red run when Discord rejects the post. The in-pipeline `discord-announce` stays best-effort.
 - `scripts/discord-release-announce.mjs` is reused unchanged (the new script writes the `gh release view` JSON to a temp file and runs it with that file and the tag), so chunking, titles, 429 handling and `allowed_mentions` stay identical.
 - Re-announcing a tag twice is not prevented; the runbook says to check the channel first.
+- Security-hardening outcome (task 4.10), no open findings:
+  - Input: `TAG` reaches the job only as `env`; the script checks the anchored regex before any `gh` call and passes it as one argv element (`spawnSync`, no shell), so `;id`, spaces and newlines are rejected (E7) and cannot inject.
+  - Secret: `DISCORD_WEBHOOK_URL` is read from `env` only, never logged and never on argv; the `gh` child gets it blanked; `discord-release-announce.mjs` redacts the URL and its last two path segments from Discord error bodies and replaces network errors (which can embed the URL) with a fixed message (X16).
+  - Token scope: top-level and job `permissions: contents: read`; `GH_TOKEN` only reads the release; checkout is sparse (two scripts) with `persist-credentials: false`, so no token is left in `.git/config`.
+  - Output: release text cannot ping anyone (`allowed_mentions: {parse: []}`, X15); refusal messages carry only the validated tag and `gh`'s stderr.
+  - Trigger: `workflow_dispatch` needs repo write access; no `release:`/`pull_request_target` trigger, so no untrusted actor can start it.
 
 Alternative considered: a `workflow_dispatch` path inside `publish.yml`. Rejected: `publish.yml` dispatch already means "cut a release" (`tag-and-push`); a second mode widens the blast radius of a mis-dispatch.
 
