@@ -197,6 +197,25 @@ On `v*` tag push, `publish.yml`:
    - Calls `softprops/action-gh-release@v2` with
      `body_path: release-notes.md`, `draft: true`, all Electron artifacts
      attached.
+   - Update metadata, before upload (softprops dedups assets by basename):
+     - `Install pyyaml for the update-metadata merges` — one install, guarded
+       on any `latest-mac.yml` / `latest.yml` under `electron-*`.
+     - `Merge macOS update metadata` — `scripts/merge-latest-yml.py` → one
+       `latest-mac.yml` (arm64 + x64). Output unchanged.
+     - `Merge Windows update metadata (x64 + arm64 → one latest.yml)` — x64
+       first, duplicate `latest.yml` deleted.
+     - `Verify Windows update metadata against the installers` — `merge-latest-yml.py --verify <latest.yml> --version "$RELEASE_VERSION" <electron-win32-* dirs>`.
+       Exit 1, one `::error::` per problem → job red → no Release uploaded.
+       Checks: `files[]` `.exe` set == `PI-Dashboard-Setup-*.exe` on disk;
+       size + base64 sha512 match; root `version` == release; x64 first;
+       root `path`/`sha512` == `files[0]`.
+   - Why Windows merge: both Windows legs emit `latest.yml`. v0.11.0 shipped
+     arm64-only `files[]` (x64 clients offered arm64 installer). v0.12.0
+     `github-release` 404'd on asset update. electron-updater reads one
+     `latest.yml` for all Windows arches.
+   - Verify red after npm publish → npm already live, no public Release.
+     Recover: [release-pipeline runbook](../.pi/skills/ci-troubleshoot/references/release-pipeline.md)
+     → "Finish a release by hand" / "Correct a release's update metadata".
 4. **`discord-announce` job** — posts release notes to community Discord.
    `needs: [resolve, github-release]`; runs alongside `site-redeploy`.
    Fires only when `github-release` succeeded AND `is_prerelease != 'true'`
@@ -268,6 +287,30 @@ Rollback: delete `DISCORD_RELEASE_WEBHOOK` secret (job skips, exits 0) or
 delete `discord-announce` job.
 
 Community invite: <https://discord.gg/DrNebZ3pF5>.
+
+### Manual re-announce
+
+`.github/workflows/announce-release.yml` — `workflow_dispatch` only, required
+input `tag` (e.g. `v0.12.0`). Use when release finished outside `publish.yml`
+and `discord-announce` never ran.
+
+```bash
+gh workflow run announce-release.yml --ref develop -f tag=v0.12.0
+```
+
+Or Actions tab → *Announce release* → *Run workflow*.
+
+Runs `node scripts/announce-release.mjs`:
+
+- Validates tag format first (`vMAJOR.MINOR.PATCH[-pre]`).
+- Refuses missing / draft release ("not found or still a draft").
+- Refuses prerelease.
+- `DISCORD_RELEASE_WEBHOOK` unset → logs skip, run green.
+- Else posts via `scripts/discord-release-announce.mjs` (same format,
+  `allowed_mentions: {parse: []}`).
+- Not best-effort: Discord failure → red run.
+- Not deduplicated. Check `#releases` before re-running.
+- Token `contents: read`.
 
 ## Rollback: bad auto-update release
 
