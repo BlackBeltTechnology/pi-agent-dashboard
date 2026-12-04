@@ -135,10 +135,25 @@ const START_SLACK_MS = 2000;
  */
 const owned = new Map<string, http.Server>();
 
-/** dev+ino of the socket inode each server bound, to tell it from a replacement. */
+/** dev+ino+ctime of the socket inode each server bound, to tell it from a replacement. */
 const boundInodes = new WeakMap<http.Server, string>();
 
-const inodeKey = (st: fs.Stats): string => `${st.dev}:${st.ino}`;
+/**
+ * Identity of the inode at `p` (lstat, no follow), or null when absent.
+ * dev+ino alone is NOT enough: after our close unlinks the socket, a replacement
+ * created at the same path can get the SAME inode number (Linux reuses freed
+ * inodes), and unbind then deleted the successor's socket. ctimeNs (set by our
+ * chmod right before recording) differs for any later-created inode; if ours
+ * ever changes, unbind only leaves a stale file behind (the safe side).
+ */
+function inodeKeyOf(p: string): string | null {
+  try {
+    const st = fs.lstatSync(p, { bigint: true });
+    return `${st.dev}:${st.ino}:${st.ctimeNs}`;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Bind an `http.Server` on `socketPath`, `0600` in a `0700` directory.
@@ -178,8 +193,8 @@ export async function bindGatewaySocket(opts: BindGatewaySocketOptions): Promise
       /* best-effort */
     }
     owned.set(socketPath, server);
-    const bound = lstatOrNull(socketPath);
-    if (bound) boundInodes.set(server, inodeKey(bound));
+    const bound = inodeKeyOf(socketPath);
+    if (bound) boundInodes.set(server, bound);
     writeOwnerPid(socketPath, startedAt);
     return server;
   } finally {
@@ -388,7 +403,7 @@ export async function unbindGatewaySocket(
       // Only the very socket inode WE bound is ours to remove: after close
       // another actor may have put a file, symlink or a different socket there.
       const now = lstatOrNull(socketPath);
-      const still = server !== null && now?.isSocket() && boundInodes.get(server) === inodeKey(now);
+      const still = server !== null && now?.isSocket() && boundInodes.get(server) === inodeKeyOf(socketPath);
       const targets = still ? [socketPath, `${socketPath}.pid`] : [`${socketPath}.pid`];
       for (const p of targets) {
         try {
