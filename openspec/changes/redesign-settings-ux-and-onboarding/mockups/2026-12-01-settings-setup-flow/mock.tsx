@@ -94,8 +94,15 @@ interface S {
   model: string; allowed: boolean; trustExt: boolean; pair: "waiting" | "paired"; started: boolean; why: boolean;
   /** Provider connected through the shared Add provider dialog ("Other provider"). */
   other: CatalogEntry | null; adding: boolean;
+  /** Preset already saved on the server; Continue on Welcome saves the picked one. */
+  saved: Preset; signIn: boolean; inWorkspace: boolean;
+  /** Listen address changed: offer the restart, wait for the server to answer again, then it is back. */
+  restart: "none" | "offer" | "restarting" | "back";
 }
-const INIT: S = { step: "welcome", expired: false, copied: false, unlocked: false, preset: "local", provider: "anthropic", key: "", test: "idle", count: 0, model: "", allowed: false, trustExt: false, pair: "waiting", started: false, why: false, other: null, adding: false };
+const INIT: S = { step: "welcome", expired: false, copied: false, unlocked: false, preset: "local", provider: "anthropic", key: "", test: "idle", count: 0, model: "", allowed: false, trustExt: false, pair: "waiting", started: false, why: false, other: null, adding: false, saved: "local", signIn: false, inWorkspace: false, restart: "none" };
+const folderDone = (s: S) => s.allowed || s.inWorkspace;
+/** Derived, never stored: Welcome never gates; open at the first counted step not done. */
+const startStep = (s: S): Step => s.test !== "ok" ? (s.model || folderDone(s) ? "provider" : "welcome") : !s.model ? "model" : !folderDone(s) ? "folder" : "ready";
 const stepsFor = (p: Preset): Step[] => ["welcome", "provider", "model", "folder", ...(p === "local" ? [] : (["phone"] as Step[])), "ready"];
 const COUNTED: Step[] = ["provider", "model", "folder"];
 const LABEL: Record<Step, string> = { lock: "Unlock", welcome: "Welcome", provider: "Connect a model", model: "Default model", folder: "Project folder", phone: "Pair your phone (optional)", ready: "Ready" };
@@ -116,8 +123,10 @@ function Indicator({ s }: { s: S }) {
         {list.map((st, k) => {
           // A skipped step stays visible in amber (Connect a model skipped => no default model either).
           const skipped = s.test === "skipped" && (st === "provider" || st === "model");
+          const counted = { provider: s.test === "ok", model: !!s.model, folder: folderDone(s) };
+          const done = st === "welcome" ? Object.values(counted).some(Boolean) : st in counted && counted[st as keyof typeof counted];
           return <span key={st} title={skipped ? `${LABEL[st]}: skipped` : LABEL[st]} data-testid={skipped ? `setup-skipped-${st}` : undefined}
-            className={`h-1.5 flex-1 rounded-full ${skipped ? "bg-[var(--severity-warning-fg)]" : k < i ? "bg-[var(--severity-success-fg)]" : k === i ? "bg-[var(--accent-primary)]" : "bg-[var(--bg-tertiary)]"}`} />;
+            className={`h-1.5 flex-1 rounded-full ${skipped ? "bg-[var(--severity-warning-fg)]" : k === i ? "bg-[var(--accent-primary)]" : k < i || done ? "bg-[var(--severity-success-fg)]" : "bg-[var(--bg-tertiary)]"}`} />;
         })}
       </div>
       <div className="mt-2 flex items-center gap-2 text-[12px] text-[var(--text-secondary)]">
@@ -135,16 +144,17 @@ function Lock({ s, set }: { s: S; set: (p: Partial<S>) => void }) {
       <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-[var(--bg-tertiary)] text-[var(--accent-primary)]"><Icon path={mdiLock} size={1} aria-hidden /></div>
       <h1 className={H2}>Open the dashboard on this computer</h1>
       <p className={LEAD}>Run this once in a terminal on the computer where pi runs.</p>
-      {s.expired && <div className="mt-4"><SettingsNotice tone="warning" testId="setup-expired">Your access expired after 1 hour idle. Run the command again.</SettingsNotice></div>}
+      {s.expired && <div className="mt-4"><SettingsNotice tone="warning" testId="setup-expired">Your access expired. Run the command again.</SettingsNotice></div>}
       <div className={`${CARD} mt-4`}>
         <div className="flex items-center gap-3">
           <code className="min-w-0 flex-1 rounded-md bg-[var(--bg-primary)] px-3 py-2.5 font-mono text-[14px] text-[var(--text-primary)]">pi-dashboard open</code>
           <div onClickCapture={() => set({ copied: true })}><SettingsCopyButton text="pi-dashboard open" label="Copy command" testId="setup-copy" /></div>
         </div>
         <div role="status" data-testid="setup-wait" className={`mt-4 flex items-center gap-2 text-[13px] ${s.unlocked ? "text-[var(--severity-success-fg)]" : "text-[var(--text-secondary)]"}`}>
-          {s.unlocked ? <><Icon path={mdiCheckCircle} size={0.7} aria-hidden />Unlocked. Continuing…</> : <><Spinner />Waiting… this page unlocks as soon as you run it.</>}
+          {s.unlocked ? <><Icon path={mdiCheckCircle} size={0.7} aria-hidden />Unlocked. Opening setup…</> : <><Spinner />Waiting… this page unlocks as soon as you run it.</>}
         </div>
       </div>
+      <p data-testid="setup-other-browser" className="mt-3 text-[13px] text-[var(--text-secondary)]">Opened in another browser? Run the command, then paste the one-time link it prints into this browser.</p>
       <div className="mt-4">
         <button type="button" aria-expanded={s.why} onClick={() => set({ why: !s.why })} className="focus-ring inline-flex min-h-[32px] items-center gap-1 rounded text-[13px] font-semibold text-[var(--text-primary)]">
           <Icon path={s.why ? mdiChevronDown : mdiChevronRight} size={0.6} aria-hidden />Why do I need this?
@@ -168,6 +178,8 @@ function Welcome({ s, set }: { s: S; set: (p: Partial<S>) => void }) {
             details={<ul className="list-disc pl-4">{p.changes.map((t) => <li key={t}>{t}</li>)}</ul>} />
         ))}
       </div>
+      {s.preset === "anywhere" && s.saved === "anywhere" && !s.signIn && <div className="mt-3"><SettingsNotice tone="warning" testId="setup-tunnel-off">⚠ Tunnel stays off until sign-in is set up in Security › Remote access.</SettingsNotice></div>}
+      {s.restart === "offer" && <div className="mt-3"><SettingsNotice tone="warning" testId="setup-restart-note">Saved. The listen address changes on restart.</SettingsNotice></div>}
     </div>
   );
 }
@@ -301,6 +313,9 @@ function Phone({ s, set }: { s: S; set: (p: Partial<S>) => void }) {
     <div data-testid="setup-phone">
       <h1 className={H2}>Pair your phone</h1>
       <p className={LEAD}>On the same Wi-Fi, scan the code, then type the 6 digits.</p>
+      {s.restart === "restarting" ? (
+        <div role="status" data-testid="setup-restart-wait" className={`${CARD} mt-4 flex items-center gap-2 text-[13px] text-[var(--text-secondary)]`}><Spinner />Waiting for the restart…</div>
+      ) : (<>
       <div className={`${CARD} mt-4 flex flex-col items-center gap-4 sm:flex-row`}>
         <Qr />
         <div className="min-w-0 flex-1 text-center sm:text-left">
@@ -312,7 +327,8 @@ function Phone({ s, set }: { s: S; set: (p: Partial<S>) => void }) {
       <div role="status" data-testid="setup-pair-state" className={`mt-3 flex items-center gap-2 text-[13px] ${s.pair === "paired" ? "font-semibold text-[var(--severity-success-fg)]" : "text-[var(--text-secondary)]"}`}>
         {s.pair === "paired" ? <><Icon path={mdiCheckCircle} size={0.7} aria-hidden />Dana's iPhone is paired.</> : <><Spinner />Waiting for your phone…</>}
       </div>
-      {s.pair === "waiting" && <button type="button" className="focus-ring mt-3 min-h-[32px] text-[13px] font-semibold text-[var(--text-secondary)] underline" onClick={() => set({ step: "ready" })}>Pair later in Settings › Devices</button>}
+      </>)}
+      {s.restart !== "restarting" && s.pair === "waiting" && <button type="button" className="focus-ring mt-3 min-h-[32px] text-[13px] font-semibold text-[var(--text-secondary)] underline" onClick={() => set({ step: "ready" })}>Pair later in Settings › Devices</button>}
     </div>
   );
 }
@@ -330,8 +346,9 @@ function CheckRow({ ok, title, detail, fix, onFix }: { ok: boolean; title: strin
 function Ready({ s, set }: { s: S; set: (p: Partial<S>) => void }) {
   const p = providerOf(s);
   const prov = s.test === "ok";
-  const can = prov && s.allowed;
-  const done3 = prov && !!s.model && s.allowed;
+  const fold = folderDone(s);
+  const can = prov && fold;
+  const done3 = prov && !!s.model && fold;
   const preset = PRESETS.find((x) => x.id === s.preset)!;
   return (
     <div data-testid="setup-ready">
@@ -342,7 +359,7 @@ function Ready({ s, set }: { s: S; set: (p: Partial<S>) => void }) {
         <CheckRow ok title={preset.title} detail={preset.changes[0]} />
         <CheckRow ok={prov} title="Model provider" detail={prov ? `${p.name.replace(" API key", "")} connected · ${s.count} models available (tested)` : s.test === "skipped" ? "Skipped. pi cannot answer until a provider is connected." : "Not connected yet."} fix="Connect" onFix={() => set({ step: "provider", test: "idle" })} />
         <CheckRow ok={prov && !!s.model} title="Default model" detail={s.model ? `${s.model} for new sessions` : prov ? "Not chosen yet." : "Needs a model provider first."} fix={prov ? "Choose" : undefined} onFix={() => set({ step: "model" })} />
-        <CheckRow ok={s.allowed} title="Project folder" detail={s.allowed ? `${FOLDER} added. Extensions start automatically: ${s.trustExt ? "yes" : "no"}.` : `${FOLDER} is not added yet.`} fix="Add folder" />
+        <CheckRow ok={fold} title="Project folder" detail={s.allowed ? `${FOLDER} added. Extensions start automatically: ${s.trustExt ? "yes" : "no"}.` : s.inWorkspace ? "Folder in workspace Main." : `${FOLDER} is not added yet.`} fix="Add folder" />
         {s.preset !== "local" && <CheckRow ok={s.pair === "paired"} title="Phone (optional)" detail={s.pair === "paired" ? "Dana's iPhone is paired." : "Optional. Not counted in setup."} fix="Pair" />}
       </ul>
       {!can && <div className="mt-3"><SettingsNotice tone="warning">Connect a model and add a folder to start a session. Both are one click from here.</SettingsNotice></div>}
@@ -359,7 +376,7 @@ function Ready({ s, set }: { s: S; set: (p: Partial<S>) => void }) {
 // Flow container: one column, indicator, footer
 // ---------------------------------------------------------------------------------------------
 export function SetupFlow({ init, auto = false }: { init?: Partial<S>; auto?: boolean }) {
-  const [s, setS] = useState<S>({ ...INIT, ...init });
+  const [s, setS] = useState<S>(() => { const b = { ...INIT, ...init }; return init?.step ? b : { ...b, step: startStep(b) }; });
   const set = (p: Partial<S>) => setS((x) => ({ ...x, ...p }));
   // Mock only: running `pi-dashboard open` in a terminal is simulated 1.2 s after the Copy click.
   useEffect(() => {
@@ -371,14 +388,20 @@ export function SetupFlow({ init, auto = false }: { init?: Partial<S>; auto?: bo
     if (s.step === "lock" && s.unlocked && auto) { const t = setTimeout(() => set({ step: "welcome" }), 700); return () => clearTimeout(t); }
   }, [s.step, s.unlocked, auto]);
   useEffect(() => {
-    if (s.step === "phone" && s.pair === "waiting" && auto) { const t = setTimeout(() => set({ pair: "paired" }), 1200); return () => clearTimeout(t); }
-  }, [s.step, s.pair, auto]);
+    if (s.restart === "restarting" && auto) { const t = setTimeout(() => set({ restart: "back" }), 2000); return () => clearTimeout(t); }
+  }, [s.restart, auto]);
+  useEffect(() => {
+    if (s.step === "phone" && s.pair === "waiting" && auto && s.restart !== "restarting") { const t = setTimeout(() => set({ pair: "paired" }), 1200); return () => clearTimeout(t); }
+  }, [s.step, s.pair, auto, s.restart]);
 
   const list = stepsFor(s.preset);
   const i = list.indexOf(s.step);
-  const next = () => set({ step: list[Math.min(i + 1, list.length - 1)] });
+  const go = () => set({ step: list[Math.min(i + 1, list.length - 1)] });
+  // Welcome: Continue saves the preset; a new listen address (phone / anywhere) offers the restart first.
+  const next = () => s.step === "welcome" && s.preset !== s.saved
+    ? set({ saved: s.preset, restart: s.preset === "local" ? "none" : "offer", ...(s.preset === "local" ? { step: list[i + 1] } : {}) }) : go();
   const back = () => set({ step: list[Math.max(i - 1, 0)] });
-  const gate: Record<string, boolean> = { welcome: true, provider: s.test === "ok", model: !!s.model, folder: s.allowed, phone: s.pair === "paired", ready: false };
+  const gate: Record<string, boolean> = { welcome: true, provider: s.test === "ok", model: !!s.model, folder: folderDone(s), phone: s.pair === "paired", ready: false };
   const body = s.step === "lock" ? <Lock s={s} set={set} /> : s.step === "welcome" ? <Welcome s={s} set={set} /> : s.step === "provider" ? <Provider s={s} set={set} />
     : s.step === "model" ? <Model s={s} set={set} /> : s.step === "folder" ? <Folder s={s} set={set} /> : s.step === "phone" ? <Phone s={s} set={set} /> : <Ready s={s} set={set} />;
   return (
@@ -391,7 +414,9 @@ export function SetupFlow({ init, auto = false }: { init?: Partial<S>; auto?: bo
             {i > 0 && <button type="button" className={BTN} onClick={back} data-testid="setup-back">Back</button>}
             <span className="flex-1" />
             {s.step === "provider" && s.test !== "ok" && <button type="button" className="focus-ring min-h-[32px] text-[13px] font-semibold text-[var(--text-secondary)] underline" onClick={() => set({ test: "skipped", step: "folder" })} data-testid="setup-skip">Skip for now</button>}
-            <button type="button" className={`${BTN_PRIMARY} disabled:opacity-50`} disabled={!gate[s.step]} onClick={next} data-testid="setup-continue">Continue</button>
+            {s.step === "welcome" && s.restart === "offer"
+              ? <button type="button" className={BTN_PRIMARY} onClick={() => set({ restart: "restarting", step: list[i + 1] })} data-testid="setup-restart">Restart now</button>
+              : <button type="button" className={`${BTN_PRIMARY} disabled:opacity-50`} disabled={!gate[s.step]} onClick={next} data-testid="setup-continue">Continue</button>}
           </div>
         )}
         {s.step === "ready" && i > 0 && !s.started && <div className="mt-4"><button type="button" className={BTN} onClick={back}>Back</button></div>}
@@ -553,6 +578,48 @@ const mock: Mock = {
         { say: "Get started 1 of 3", target: "next-rail-setup", act: "click" },
         { say: "Setup resumes at the next step", target: "setup-resume", act: "spot" },
       ],
+    },
+    {
+      title: "Setup flow - coming back", width: 1200, fixtures,
+      why: "Setup opens at the first counted step not done; Welcome's bar shows passed once any counted step is done.",
+      steps: [
+        STEP("provider done", <Fix n={15} tip="Opens at Default model" block><SetupFlow init={{ ...OK }} /></Fix>, 560),
+        STEP("only folder done", <Fix n={16} tip="Opens at Connect a model" block><SetupFlow init={{ allowed: true }} /></Fix>, 720),
+        STEP("nothing done", <Fix n={17} tip="Opens at Welcome" block><SetupFlow init={{}} /></Fix>, 780),
+      ],
+    },
+    {
+      title: "Setup flow - anywhere without sign-in", width: 1200,
+      why: "From anywhere is saved, but the tunnel stays off until sign-in exists. One warning line says so.",
+      proposed: <Fix n={18} tip="Saved; tunnel waits for sign-in" block>{box(<SetupFlow init={{ step: "welcome", preset: "anywhere", saved: "anywhere", restart: "offer" }} />, 820)}</Fix>,
+    },
+    {
+      title: "Setup flow - restart before pairing (script)", width: 1200, fixtures,
+      why: "A phone preset changes the listen address: Restart now first, then Pair your phone waits until the server answers.",
+      proposed: <Fix n={19} tip="Restart now, then wait for the server" block>{box(<SetupFlow init={{ step: "welcome", ...OK, model: "claude-sonnet-5-5", allowed: true }} auto />, 820)}</Fix>,
+      script: [
+        { say: "Pick phone", target: "setup-preset-lan", act: "click" },
+        { say: "Continue saves", target: "setup-continue", act: "click", expect: (d) => !!d.querySelector('[data-testid="setup-restart"]') },
+        { say: "Restart now", target: "setup-restart", act: "click" },
+        { say: "Continue", target: "setup-continue", act: "click" },
+        { say: "Continue", target: "setup-continue", act: "click" },
+        { say: "Continue", target: "setup-continue", act: "click", expect: (d) => !!d.querySelector('[data-testid="setup-restart-wait"], [data-testid="setup-phone"]') },
+        { say: "Waiting for the restart", target: "setup-phone", act: "spot" },
+        { say: "QR once the server answers", target: "setup-pair-state", act: "spot" },
+      ],
+    },
+    {
+      title: "Setup flow - restart states", width: 1200, fixtures,
+      why: "Pairing shows no address or QR until the server answers after the restart.",
+      steps: [
+        STEP("waiting", <Fix n={20} tip="No address or QR yet" block><SetupFlow init={{ step: "phone", preset: "lan", saved: "lan", restart: "restarting", ...OK, model: "claude-sonnet-5-5", allowed: true }} /></Fix>, 480),
+        STEP("answered", <SetupFlow init={{ step: "phone", preset: "lan", saved: "lan", restart: "back", ...OK, model: "claude-sonnet-5-5", allowed: true }} />, 640),
+      ],
+    },
+    {
+      title: "Setup flow - ready, folder in a workspace", width: 1200, fixtures,
+      why: "Project folder is ticked when a folder is pinned or is in a workspace.",
+      proposed: <Fix n={21} tip="Workspace counts as a folder" block>{box(<SetupFlow init={{ step: "ready", ...OK, model: "claude-sonnet-5-5", inWorkspace: true }} />, 640)}</Fix>,
     },
     {
       title: "Setup flow - phone", phone: true, fixtures,

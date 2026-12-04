@@ -86,12 +86,14 @@ function posture(saved: PresetId): Layer[] {
   ];
 }
 
-function Posture({ saved }: { saved: PresetId }) {
+const ENV_CHIP = <code data-testid="env-chip" className="rounded border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">PI_DASHBOARD_HOST_GATE</code>;
+
+function Posture({ saved, envGate = false }: { saved: PresetId; envGate?: boolean }) {
   return (
     <Section title="Effective posture" help="What is true right now, layer by layer. Change opens the page that controls it." testId="posture">
       {posture(saved).map((l) => (
         <Row key={l.id} label={l.name} help={l.why} testId={`posture-${l.id}`}>
-          <SettingsStatusPill tone={l.tone}>{l.pill}</SettingsStatusPill>
+          {envGate && l.id === "host-check" ? <>{ENV_CHIP}<SettingsStatusPill tone="info">Set by environment</SettingsStatusPill></> : <SettingsStatusPill tone={l.tone}>{l.pill}</SettingsStatusPill>}
           <button type="button" className={TEXT_BTN}>Change</button>
         </Row>
       ))}
@@ -149,7 +151,7 @@ function Advanceds({ open }: { open: boolean }) {
 }
 
 /** The page + its Save bar, wired together so the script frame can click through. */
-function Overview({ start = "local", pick, saved: savedProp, advancedOpen = false, phone = false, r = "" }: { start?: PresetId; pick?: PresetId; saved?: boolean; advancedOpen?: boolean; phone?: boolean; r?: string }) {
+function Overview({ start = "local", pick, saved: savedProp, advancedOpen = false, phone = false, r = "", envGate = false }: { start?: PresetId; pick?: PresetId; saved?: boolean; advancedOpen?: boolean; phone?: boolean; r?: string; envGate?: boolean }) {
   const [sel, setSel] = useState<PresetId>(pick ?? start);
   const [base, setBase] = useState<PresetId>(savedProp ? (pick ?? start) : start);
   const [justSaved, setJustSaved] = useState(!!savedProp);
@@ -182,6 +184,7 @@ function Overview({ start = "local", pick, saved: savedProp, advancedOpen = fals
               {rows.map(([k, from, to]) => (
                 <Row key={k} label={k}><span className="text-[13px]"><span className="text-[var(--text-secondary)] line-through">{from}</span> → <strong className="text-[var(--text-primary)]">{to}</strong></span></Row>
               ))}
+              {envGate && <Row label="Host check" testId="preview-host-check"><span className="flex items-center gap-2">{ENV_CHIP}<SettingsStatusPill tone="info">Set by environment</SettingsStatusPill></span></Row>}
             </Section>
             {sel === "phone" && <SettingsNotice tone="info" className="mb-6">After saving, pair your phone with a QR code.</SettingsNotice>}
             {sel === "anywhere" && <SettingsNotice tone="warning" className="mb-6">Anywhere needs sign-in. Set it up first, then Save.</SettingsNotice>}
@@ -193,7 +196,7 @@ function Overview({ start = "local", pick, saved: savedProp, advancedOpen = fals
           {base === "phone" ? "Saved. Pair your phone to connect it." : "Saved. The tunnel is on, behind sign-in."}
         </SettingsNotice>
       )}
-      <Fix n={`${r}3`} tip="Every layer: status, why, change" block><Posture saved={base} /></Fix>
+      <Fix n={`${r}3`} tip="Every layer: status, why, change" block><Posture saved={base} envGate={envGate} /></Fix>
       <Fix n={`${r}4`} tip="Expert knobs, on the same page" block><Advanceds open={advancedOpen} /></Fix>
     </>
   );
@@ -239,6 +242,14 @@ const mock: Mock = {
         { label: "1 pick phone", proposed: <div style={{ height: 1100 }}><Overview pick="phone" r="s" /></div> },
         { label: "2 saved, pair next", proposed: <div style={{ height: 1000 }}><Overview start="local" pick="phone" saved r="t" /></div> },
         { label: "3 anywhere needs sign-in", proposed: <div style={{ height: 1100 }}><Overview pick="anywhere" r="u" /></div> },
+      ],
+    },
+    {
+      title: "Security overview - host check set by environment", width: 1200, fixtures,
+      why: "PI_DASHBOARD_HOST_GATE decides the host check. The preview and posture say so; Save leaves it alone.",
+      steps: [
+        { label: "1 pick phone", proposed: <div style={{ height: 1100 }}><Overview pick="phone" envGate r="e" /></div> },
+        { label: "2 saved, host check unchanged", proposed: <div style={{ height: 1000 }}><Overview start="local" pick="phone" saved envGate r="f" /></div> },
       ],
     },
     {

@@ -88,6 +88,25 @@ const shell = (o: { page?: string; q?: string; scope?: "global" | "folder"; dirt
 );
 const IN = '[data-testid="next-search"]';
 
+/** Mock only: Esc in an EMPTY search box closes Settings (the existing url-routing shortcut). Esc with text is left to the rail (clears). */
+function EscCloses({ children }: { children: ReactNode }) {
+  const [closed, setClosed] = useState(false);
+  if (closed) {
+    return (
+      <div role="status" data-testid="settings-closed" className="flex h-full flex-col items-center justify-center gap-1 bg-[var(--bg-primary)] text-[13px] text-[var(--text-secondary)]">
+        <span className="font-semibold text-[var(--text-primary)]">Settings closed</span>
+        <code className="font-mono text-[12px]">/settings/server → /</code>
+      </div>
+    );
+  }
+  return (
+    <div className="h-full" onKeyDownCapture={(e) => {
+      const t = e.target as HTMLInputElement;
+      if (e.key === "Escape" && t.matches?.(IN) && t.value === "") { e.stopPropagation(); setClosed(true); }
+    }}>{children}</div>
+  );
+}
+
 const mock: Mock = {
   title: "Settings search - type in the rail, results replace the page list",
   category: "Settings",
@@ -136,6 +155,17 @@ const mock: Mock = {
         { say: "Type “heap”", target: IN, act: "type", text: "heap", expect: (d) => !!d.querySelector('[data-testid="next-search-results"]') },
         { say: "Esc clears", target: IN, act: "press", key: "Escape", expect: (d) => !d.querySelector('[data-testid="next-search-results"]') },
         { say: "The page list is back; Server still open", target: "next-rail", act: "spot" },
+      ],
+    },
+    {
+      title: "Settings search - Esc twice (script)", width: 1200,
+      why: "Esc with text clears the box; Esc in the empty box closes Settings.",
+      proposed: frameOf(<EscCloses>{shell({ page: "server" })}</EscCloses>),
+      script: [
+        { say: "Type “heap”", target: IN, act: "type", text: "heap", expect: (d) => !!d.querySelector('[data-testid="next-search-results"]') },
+        { say: "Esc clears the text", target: IN, act: "press", key: "Escape", expect: (d) => !d.querySelector('[data-testid="next-search-results"]') },
+        { say: "Empty box: Esc again closes Settings", target: IN, act: "press", key: "Escape", expect: (d) => !!d.querySelector('[data-testid="settings-closed"]') },
+        { say: "Settings is closed", target: "settings-closed", act: "spot" },
       ],
     },
     {

@@ -73,7 +73,7 @@ function ServerBody({ saved = 8000, edit, serving = 8300, pending = false, resta
       </Section>
       <Section title="Restart">
         <ItemRow title="Restart server" testId="server-restart" meta="Running since 09:12 today (up 7 h) · 3 sessions keep going"
-          action={<button type="button" className={restartPrimary ? BTN_PRIMARY : BTN} data-testid="next-restart-server"><Icon path={mdiRestart} size={0.6} aria-hidden />Restart server</button>} />
+          action={<button type="button" className={restartPrimary ? BTN_PRIMARY : BTN} data-testid="settings-restart-button" data-restart-pending={pending ? "true" : "false"}><Icon path={mdiRestart} size={0.6} aria-hidden />Restart server{pending && <span data-testid="settings-restart-pending-dot" role="img" aria-label="Restart pending" className="ml-1 inline-block size-2 rounded-full bg-[var(--severity-warning-fg)]" />}</button>} />
         {pending && <SettingsNotice tone="info">Saved changes to the web port and memory apply when the server restarts.</SettingsNotice>}
       </Section>
       <Advanced count={7} label="Session memory limits">

@@ -89,13 +89,16 @@ function Lockout({ phase = "never", why: w0 = false, r = "" }: { phase?: LockPha
         <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-[var(--bg-tertiary)] text-[var(--accent-primary)]"><Icon path={mdiLock} size={1} aria-hidden /></div>
         <h1 className="text-xl font-semibold">Open the dashboard on this computer</h1>
         <p className="mt-1 text-[13px] text-[var(--text-secondary)]">Run this once in a terminal on the computer where pi runs.</p>
-        {phase === "expired" && <div className="mt-4"><Fix n={`${r}1`} tip="Expired is not 'never allowed'" block><SettingsNotice tone="warning" testId="lock-expired">Your access expired after 1 hour idle. Run the command again.</SettingsNotice></Fix></div>}
+        {phase === "expired" && <div className="mt-4"><Fix n={`${r}1`} tip="Expired is not 'never allowed'" block><SettingsNotice tone="warning" testId="lock-expired">Your authorization expired. Run the command again.</SettingsNotice></Fix></div>}
         <div className="mt-4 rounded-xl border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-4">
           <Fix n={`${r}2`} tip="One command, one Copy button" block>
             <div className="flex items-center gap-3">
               <code className="min-w-0 flex-1 rounded-md bg-[var(--bg-primary)] px-3 py-2.5 font-mono text-[14px]">pi-dashboard open</code>
               <SettingsCopyButton text="pi-dashboard open" label="Copy command" testId="lock-copy" />
             </div>
+          </Fix>
+          <Fix n={`${r}5`} tip="Other browser: paste the printed link" block>
+            <p data-testid="lock-other-browser" className="mt-3 text-[13px] text-[var(--text-secondary)]">Opened in another browser? Run the command, then paste the one-time link it prints into this browser.</p>
           </Fix>
           <Fix n={`${r}3`} tip="Unlocks itself, no refresh" block>
             <div role="status" data-testid="lock-wait" className={`mt-4 flex items-center gap-2 text-[13px] ${phase === "unlocked" ? "text-[var(--severity-success-fg)]" : "text-[var(--text-secondary)]"}`}>
@@ -217,20 +220,28 @@ function HookPage({ r, open0 = true, showScript, hook = true, state0 = "waiting"
 // 4. File access grant: one prompt for the project root, remembered per project, timer for "Stop asking"
 // ---------------------------------------------------------------------------------------------
 type Choice = "once" | "project" | "stop";
-function GrantDialog({ choice: c0 = "project", why = false, fixed = false, r = "", onClose }: { choice?: Choice; why?: boolean; fixed?: boolean; r?: string; onClose?: () => void }) {
+const JOINED = ["packages/shared/src/protocol.ts", "packages/shared/src/types.ts", "docs/architecture.md"];
+const RUNG_PREFIX: Record<string, string> = { session: "packages/server/", shared: "packages/shared/", project: "", parent: "" };
+function GrantDialog({ choice: c0 = "project", why = false, fixed = false, r = "", onClose, paths = JOINED, rung0 = "project" }: { choice?: Choice; why?: boolean; fixed?: boolean; r?: string; onClose?: () => void; paths?: string[]; rung0?: string }) {
   const [choice, setChoice] = useState<Choice>(c0);
   const [mins, setMins] = useState("60");
-  const [rung, setRung] = useState("project");
+  const [rung, setRung] = useState(rung0);
+  const left = paths.filter((x) => !x.startsWith(RUNG_PREFIX[rung] ?? ""));
   return (
     <Modal title="Let pi work in pi-agent-dashboard?" fixed={fixed} testId="grant-dialog" label="Let pi work in pi-agent-dashboard?"
       footer={<><button type="button" className={BTN} data-testid="grant-deny" onClick={onClose}>Don't allow</button><button type="button" className={BTN_PRIMARY} data-testid="grant-allow" onClick={onClose}>Allow</button></>}>
-      <p className="text-[13px] text-[var(--text-secondary)]">pi wants to read <code className="font-mono text-[12px] text-[var(--text-primary)]">packages/shared/src/protocol.ts</code>. It is outside the folder of this session, <code className="font-mono text-[12px] text-[var(--text-primary)]">packages/server</code>.</p>
+      <p className="text-[13px] text-[var(--text-secondary)]">pi wants to read {paths.length === 1 ? "this path" : `these ${paths.length} paths`}. {paths.length === 1 ? "It is" : "They are"} outside the folder of this session, <code className="font-mono text-[12px] text-[var(--text-primary)]">packages/server</code>.</p>
+      <Fix n={`${r}7`} tip="Every joined path is listed" block>
+        <ul data-testid="grant-paths" className="flex flex-col gap-1">
+          {paths.map((x) => <li key={x}><code className={`${CODE} block`}>{x}</code></li>)}
+        </ul>
+      </Fix>
       <Fix n={`${r}1`} tip="Whole project once, not file by file" block>
         <div role="radiogroup" aria-label="How long" className="flex flex-col gap-2">
           <OptionCard testId="grant-project" selected={choice === "project"} onSelect={() => setChoice("project")} title="This project" badge={<SettingsStatusPill tone="success">Recommended</SettingsStatusPill>}
             summary={<><code className="font-mono">{ROOT}</code> and below.</>}
             details="pi can read and edit files in this project. Other folders still ask. We remember this for the project." />
-          <OptionCard testId="grant-once" selected={choice === "once"} onSelect={() => setChoice("once")} title="Just this once" summary="Only this file, only now." />
+          <OptionCard testId="grant-once" selected={choice === "once"} onSelect={() => setChoice("once")} title="Just this once" summary={paths.length === 1 ? "Only this path, only now." : `Only the ${paths.length} paths listed, only now.`} />
           <OptionCard testId="grant-stop" selected={choice === "stop"} onSelect={() => setChoice("stop")} title="Stop asking for a while" summary="No file questions in this project until the timer ends." />
         </div>
       </Fix>
@@ -238,10 +249,14 @@ function GrantDialog({ choice: c0 = "project", why = false, fixed = false, r = "
         <Row stacked label="Folder" testId="grant-ladder" help="Start narrow. Each step up covers everything below it.">
           <Select label="Folder" width="w-full" value={rung} onChange={setRung} options={[
             { value: "session", label: "packages/server (this session)" },
+            { value: "shared", label: "packages/shared" },
             { value: "project", label: `${ROOT} (project)` },
             { value: "parent", label: "~/Projects/Pi-Packages (parent)" },
           ]} />
         </Row>
+        {left.length > 0 && left.length < paths.length && (
+          <SettingsNotice tone="info" testId="grant-left">{left.join(", ")} is outside this folder. It asks again as its own prompt.</SettingsNotice>
+        )}
       </Fix>
       <Fix n={`${r}3`} tip="Trust is a separate switch, off" block>
         <TrustRow testId="grant-trust" />
@@ -370,6 +385,8 @@ const mock: Mock = {
       why: "Per-path prompts -> one for the project root, remembered. 'Stop asking' shows a timer and ends. Nonce check kept.",
       steps: [
         { label: "default: this project", proposed: stage(H, <Page overlay={<GrantDialog r="g" />} />) },
+        { label: "narrower folder: one path left", proposed: stage(H, <Page overlay={<GrantDialog rung0="shared" r="n" />} />) },
+        { label: "the left path asks again", proposed: stage(H, <Page overlay={<GrantDialog paths={["docs/architecture.md"]} r="m" />} />) },
         { label: "Stop asking chosen", proposed: stage(H, <Page overlay={<GrantDialog choice="stop" r="s" />} />) },
         { label: "while it runs", proposed: stage(260, <div className="bg-[var(--bg-primary)] p-4"><Fix n={1} tip="Countdown pill + Stop now" block><SessionBar /></Fix></div>) },
         { label: "Why? opened", proposed: stage(H, <Page overlay={<GrantDialog why r="w" />} />) },
