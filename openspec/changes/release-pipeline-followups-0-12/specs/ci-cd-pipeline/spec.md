@@ -23,11 +23,11 @@ The publish workflow SHALL attach `latest.yml`, `latest-mac.yml`, and `latest-li
 - **THEN** a single `latest.yml` SHALL be uploaded whose `files[]` array references both `PI-Dashboard-Setup-<version>-x64.exe` and `PI-Dashboard-Setup-<version>-arm64.exe`
 - **AND** the x64 entry SHALL come first, and the root `path` and `sha512` SHALL equal that entry's `url` and `sha512`
 
-#### Scenario: Merged Windows metadata must cover every installer
+#### Scenario: Merged Windows metadata is verified against the installers
 
-- **GIVEN** the merged `latest.yml`
-- **WHEN** the set of `.exe` names in its `files[]` differs from the set of `PI-Dashboard-Setup-*.exe` files in the Windows artifacts
-- **THEN** the workflow SHALL exit non-zero before the upload step and SHALL NOT publish the release
+- **GIVEN** the merged `latest.yml` and the downloaded Windows installers
+- **WHEN** the `.exe` names in its `files[]` differ from the `PI-Dashboard-Setup-*.exe` files present, or an entry's `sha512` or `size` does not match its file, or the root `version` differs from the release version, or `files[]` is not x64-first, or the root `path`/`sha512` differ from the first entry
+- **THEN** the `github-release` job SHALL exit non-zero before the upload step and SHALL NOT publish the GitHub Release
 
 #### Scenario: All metadata uploaded in one release-creation step
 
