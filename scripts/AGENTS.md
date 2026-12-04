@@ -5,6 +5,7 @@ Files in this directory. One row per file. Non-source area (migrated from `docs/
 | File | Purpose |
 |------|---------|
 | `_windows-introspection-probe.ts` | Probe child for Windows introspection smoke. Imports real… → see `_windows-introspection-probe.ts.AGENTS.md` |
+| `announce-release.mjs` | Manual Discord re-announce of a published release, run by `announce-release.yml`. Validates `TAG` (`^v\d+.\d+.\d+(-pre)?$`) before any `gh` call; `gh release view` fail → "not found or still a draft"; refuses draft/prerelease; unset `DISCORD_WEBHOOK_URL` → skip exit 0; posts via `discord-release-announce.mjs` (exit code propagates). Webhook env-only, never on argv. Tests `__tests__/announce-release.test.mjs`. See change: release-pipeline-followups-0-12. |
 | `assert-blender-real-executed.mjs` | `ci.yml` `blender-real` assert step. argv[2] report (default `test-results/vitest.json`). Fails unless `real-binary` + `real-lifecycle` suites have ≥1 passed + 0 notPassed; handles backslash paths. See change: rehearse-runtime-asset-matrix. |
 | `assert-bundled-plugins-published.mjs` | Gate #X17. → see `assert-bundled-plugins-published.mjs.AGENTS.md` |
 | `assert-runtime-release.mjs` | Release shape check #X16. → see `assert-runtime-release.mjs.AGENTS.md` |
@@ -63,7 +64,7 @@ Files in this directory. One row per file. Non-source area (migrated from `docs/
 | `z-layer-baseline.json` | Frozen baseline for `z-layer-lint.mjs` — the current raw-z occurrences (Tier-B inline popovers +… → see `z-layer-baseline.json.AGENTS.md` |
 | `make-removal-tree.mjs` | Builds the removal tree: temp copy (`git ls-files -co`) without `packages/{flows,subagents}-plugin`; drops their `client/package.json` deps + `server/package.json#piDashboard.bundledPlugins` entries; regenerates the plugin registry with this checkout's runtime; `pnpm install --lockfile-only`. CLI `--out <dir> --skip-lockfile --keep-registry`, prints the tree path. Exports `makeRemovalTree`, `dropClientDeps`, `dropBundledPlugins`. Used by the on-demand `absent`/`runtime` E2E lanes (`e2e-plugin-lane.sh`); no per-PR CI job. See change: externalize-flows-and-subagents (D9, task 5.7). |
 | `maybe-patch-package.cjs` | postinstall guard: runs patch-package only when module resolvable + patches/ dir exists. → see `maybe-patch-package.cjs.AGENTS.md` |
-| `merge-latest-mac.py` | Merges the arm64 + x64 `latest-mac.yml` update-metadata legs into one file… → see `merge-latest-mac.py.AGENTS.md` |
+| `merge-latest-yml.py` | Merges per-arch `latest-mac.yml` / Windows `latest.yml` update-metadata legs (x64-first `.exe` order) + `--verify` of merged Windows `latest.yml`… → see `merge-latest-yml.py.AGENTS.md` |
 | `measure-replay-compaction.mjs` | Measures the `compact-warm-replay-stream` (#399) win: events / bytes /… → see `measure-replay-compaction.mjs.AGENTS.md` |
 | `migrate-child-process-imports.sh` | One-shot sed migration: rewrites `from "node:child_process"` to platform/exec wrapper. → see `migrate-child-process-imports.sh.AGENTS.md` |
 | `mutation-harness.mjs` | Manifest-driven mutation runner for the promise-rule ladder: breaks a covered… → see `mutation-harness.mjs.AGENTS.md` |

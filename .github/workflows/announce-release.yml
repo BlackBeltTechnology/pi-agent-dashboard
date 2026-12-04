@@ -1,0 +1,45 @@
+# Manual Discord announcement of an already-published release.
+#
+# For a release finished outside publish.yml (e.g. a draft completed by hand),
+# whose in-pipeline `discord-announce` job never ran. Dispatch-only: releases
+# created with GITHUB_TOKEN cannot start runs, and a `release:` trigger would
+# double-announce pipeline releases. Not best-effort: a refused tag, a draft /
+# prerelease / missing release, or a Discord failure turns the run red.
+# Re-announcing is not deduplicated — check the channel first.
+#
+# The tag and the webhook reach the shell through `env` only (never `${{ }}`
+# inside `run:`); all checks live in scripts/announce-release.mjs.
+# See change: release-pipeline-followups-0-12 (D4).
+name: Announce release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Published release tag to announce (e.g. v0.12.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/announce-release.mjs
+            scripts/discord-release-announce.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Post release notes to Discord
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
+        run: node scripts/announce-release.mjs
