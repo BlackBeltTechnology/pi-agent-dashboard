@@ -84,11 +84,11 @@ The scenario name is kept on purpose (MODIFIED keeps every name); the switch no 
 
 ### Requirement: The Access page discloses pi trust conferred by the dashboard
 
-Security & access ▸ Folder access, in its "Trusted in pi" section, SHALL show, for every mirrorable entry, whether it confers pi trust and a control for its choice, and SHALL list the effective dashboard trust — folder, source and subtree coverage — next to the entries recorded in pi's own trust store, naming the pi agent directory whose store it lists. The section SHALL start with "Trust folders added without a dialog", a switch that shows the real value of `piTrustMirror.sources.pinned` (the stored value, else its default on; it applies only to pinned folders created without a dialog, since every dialog opens with "Trust this folder" off) and writes `sources.pinned` on Save, followed by the other `piTrustMirror` settings (`enabled`, `coverInteractive`, `liveQuery`, the other `sources.<id>`), all through the Save bar. It SHALL state that dashboard trust takes precedence over pi's `defaultProjectTrust`, SHALL state that, unless `coverInteractive` is on in the config of the machine the session runs on, it applies to dashboard-spawned headless sessions only, that live entries end with their source, that server-side views (such as the folder MCP page) count live entries whatever the session kind while each pi session still applies `coverInteractive`, that bridges on other machines are trusted only when the content of pi's trust-requiring resources matches the server's, and SHALL state that sessions started with `--no-approve` or `--no-extensions`, and pi's own CLI commands, do not use it. Entries that do not count SHALL be shown with their reason code (`forbidden-folder`, `not-project-root`, `hook-changed`, `source-off`, `source-not-installed`, `identity-mismatch`, `choice-unreadable`, `not-covered`) and a readable label. The section SHALL list every bridge reason code (including `identity-weak`, `live-timeout`, `live-unreachable`, `live-refused`, `live-unsupported`, `live-rate-limited`, `live-not-covered`, `live-error`) with its label, so a code from a bridge log can be looked up. Each trusted folder row SHALL offer "Stop trusting" in its ⋮ menu behind a confirm.
+Security & access › Folder access, in its "Trusted in pi" section, SHALL show, for every mirrorable entry, whether it confers pi trust and a control for its choice, and SHALL list the effective dashboard trust — folder, source and subtree coverage — next to the entries recorded in pi's own trust store, naming the pi agent directory whose store it lists. The section SHALL start with "Trust folders added without a dialog", a switch that shows the real value of `piTrustMirror.sources.pinned` (the stored value, else its default on; it applies only to pinned folders created without a dialog, since every dialog opens with "Trust this folder" off) and writes `sources.pinned` on Save, followed by the other `piTrustMirror` settings (`enabled`, `coverInteractive`, `liveQuery`, the other `sources.<id>`), all through the Save bar. It SHALL state that dashboard trust takes precedence over pi's `defaultProjectTrust`, SHALL state that, unless `coverInteractive` is on in the config of the machine the session runs on, it applies to dashboard-spawned headless sessions only, that live entries end with their source, that server-side views (such as the folder MCP page) count live entries whatever the session kind while each pi session still applies `coverInteractive`, that bridges on other machines are trusted only when the content of pi's trust-requiring resources matches the server's, and SHALL state that sessions started with `--no-approve` or `--no-extensions`, and pi's own CLI commands, do not use it. Entries that do not count SHALL be shown with their reason code (`forbidden-folder`, `not-project-root`, `hook-changed`, `source-off`, `source-not-installed`, `identity-mismatch`, `choice-unreadable`, `not-covered`) and a readable label. The section SHALL list every bridge reason code (including `identity-weak`, `live-timeout`, `live-unreachable`, `live-refused`, `live-unsupported`, `live-rate-limited`, `live-not-covered`, `live-error`) with its label, so a code from a bridge log can be looked up. Each trusted folder row SHALL offer "Stop trusting" in its ⋮ menu behind a confirm.
 
 #### Scenario: Ignored grant explains itself
 - **WHEN** a persisted access grant on `/private/tmp` exists
-- **THEN** Folder access ▸ Trusted in pi SHALL show it as not conferring pi trust with the reason code `forbidden-folder`
+- **THEN** Security & access › Folder access › Trusted in pi SHALL show it as not conferring pi trust with the reason code `forbidden-folder`
 
 #### Scenario: Effective list shows the source
 - **GIVEN** the pin was made without a dialog, or with "Trust this folder" on
@@ -97,27 +97,27 @@ Security & access ▸ Folder access, in its "Trusted in pi" section, SHALL show,
 
 #### Scenario: Changed hook is explained
 - **WHEN** the repo `/r` hook changed after it was trusted
-- **THEN** Folder access ▸ Trusted in pi SHALL show the `/r` entry as not conferring pi trust with the reason code `hook-changed` and the label "hook changed — re-approve"
+- **THEN** Security & access › Folder access › Trusted in pi SHALL show the `/r` entry as not conferring pi trust with the reason code `hook-changed` and the label "hook changed — re-approve"
 
 #### Scenario: Not-covered code is listed with its label
-- **WHEN** Folder access ▸ Trusted in pi lists the bridge reason codes
+- **WHEN** Security & access › Folder access › Trusted in pi lists the bridge reason codes
 - **THEN** it SHALL list `not-covered` with a readable label stating that no dashboard trust source covers the folder
 
 #### Scenario: Pinned-folder default is the stored source value
 - **GIVEN** config holds no `piTrustMirror.sources.pinned`
-- **WHEN** Folder access ▸ Trusted in pi opens
+- **WHEN** Security & access › Folder access › Trusted in pi opens
 - **THEN** "Trust folders added without a dialog" SHALL read on (the default `true`), and turning it off SHALL change nothing until Save
 - **AND** the Add a folder dialog SHALL still open with "Trust this folder" off
 - **AND** with `piTrustMirror.sources.pinned: false` stored, the switch SHALL read off
 - **AND** Save after toggling SHALL write `sources.pinned` with the new value
 
 #### Scenario: Stop trusting asks first
-- **WHEN** the operator chooses ⋮ ▸ Stop trusting on the `pi-agent-dashboard` row
+- **WHEN** the operator chooses ⋮ › Stop trusting on the `pi-agent-dashboard` row
 - **THEN** a dialog titled "Stop trusting pi-agent-dashboard in pi?" SHALL say "pi will ask before it starts extensions or servers found in this folder." and Cancel SHALL change nothing
 
 ### Requirement: The Access page discloses live pi trust
 
-Security & access ▸ Folder access ▸ Trusted in pi SHALL list live entries in the effective dashboard trust with their source and lifetime ("until dashboard restarts", "YOLO until <time>", "YOLO while the server runs"), and SHALL show the `liveQuery` and `liveQueryTimeoutMs` settings.
+Security & access › Folder access › Trusted in pi SHALL list live entries in the effective dashboard trust with their source and lifetime ("until dashboard restarts", "YOLO until <time>", "YOLO while the server runs"), and SHALL show the `liveQuery` and `liveQueryTimeoutMs` settings.
 
 #### Scenario: YOLO root is listed with its end
 - **WHEN** YOLO is active with root `/w` until 14:30

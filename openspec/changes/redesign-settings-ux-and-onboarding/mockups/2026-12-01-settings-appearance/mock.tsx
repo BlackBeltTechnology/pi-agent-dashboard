@@ -1,14 +1,14 @@
-// Settings > Workspace > Appearance: theme mode + palette, Language, App name on home screen.
+// Settings › Workspace › Appearance: theme mode + palette, Language, App name on home screen.
 // Current = the REAL SettingsPanel "general" (no theme at all, F8) and "themes" (pi TUI themes, look like dashboard themes).
 // Proposed = shared next shell + the header Appearance popover content (mode + the real THEMES palette list) as a page.
 // Audit: F8 (theme is only in the header popover; Themes page = pi terminal themes), F11 (jargon "PWA Display Name").
 //
 // Feature map:
-//   Header ◐ popover: Mode (System/Light/Dark)            -> Appearance > Theme > Mode (popover stays as a shortcut)
-//   Header ◐ popover: Palette (9 themes)                  -> Appearance > Theme > Palette (same THEMES list)
-//   General > Interface > Language                        -> Appearance > Language
-//   General > PWA Display Name (dashboardName)            -> Appearance > Home screen > "App name on home screen" (keyLabel dashboardName)
-//   Resources > Themes (pi TUI themes)                    -> unchanged home Extend > Library; Appearance links to it with a plain label "Terminal themes"
+//   Header ◐ popover: Mode (System/Light/Dark)            -> Appearance › Theme › Mode (popover stays as a shortcut)
+//   Header ◐ popover: Palette (9 themes)                  -> Appearance › Theme › Palette (same THEMES list)
+//   General › Interface › Language                        -> Appearance › Language
+//   General › PWA Display Name (dashboardName)            -> Appearance › Home screen › "App name on home screen" (keyLabel dashboardName)
+//   Resources › Themes (pi TUI themes)                    -> unchanged home Extend › Library; Appearance links to it with a plain label "Terminal themes"
 //   Density                                               -> none exists today; not added (nothing to drop)
 import { Advanced, BTN, NextPhone, NextSettings, PageHeader, Row, Section, Segmented, Select, TextInput } from "@locate/settings-next.tsx";
 import { SettingsPage } from "@locate/settings-page.tsx";
@@ -78,12 +78,12 @@ function AppearanceBody({ dirty = false, name = "Dana's MacBook" }: { dirty?: bo
           help="The name under the app icon. Leave empty to use this machine's name. Helps tell installs from several machines or tunnels apart."
           status={dirty ? <SettingsStatusPill tone="info">Changed</SettingsStatusPill> : undefined}>
           {dirty && <button type="button" className="focus-ring text-[12px] font-semibold text-[var(--accent-primary)]" onClick={() => setAppName("Dana's MacBook")}>Reset</button>}
-          <TextInput label="App name on home screen" value={appName} onChange={setAppName} placeholder="Auto from machine name" width="w-56" />
+          <TextInput label="App name" value={appName} onChange={setAppName} placeholder="Auto from machine name" width="w-56" />
         </Row>
       </Section>
       <Advanced label="Terminal themes">
         <p className="text-[13px] text-[var(--text-secondary)]">pi's terminal UI has its own themes. They never change this dashboard.</p>
-        <div><button type="button" className={BTN}>Open Library ▸ Themes</button></div>
+        <div><button type="button" className={BTN}>Open Terminal themes</button></div>
       </Advanced>
     </>
   );
@@ -115,7 +115,7 @@ const mock: Mock = {
     },
     {
       title: "Appearance - pi Themes page looks like dashboard themes", width: 1200, fixtures,
-      why: "F8: Resources > Themes lists pi TUI themes; users think it styles the dashboard. Proposed labels them 'Terminal themes'.",
+      why: "F8: Resources › Themes lists pi TUI themes; users think it styles the dashboard. Proposed labels them 'Terminal themes'.",
       current: (
         <Issue n={2} tip="pi terminal themes, not the dashboard" block>
           <div style={{ height: 760 }}><SettingsPage page="themes" /></div>
@@ -162,7 +162,7 @@ function AppearanceBodyWithTerminalOpen() {
       <Section title="Theme"><ThemeControls /></Section>
       <Advanced label="Terminal themes" open>
         <p className="text-[13px] text-[var(--text-secondary)]">pi's terminal UI has its own themes (for example dracula, nord). They never change this dashboard.</p>
-        <div><button type="button" className={BTN}>Open Library ▸ Themes</button></div>
+        <div><button type="button" className={BTN}>Open Terminal themes</button></div>
       </Advanced>
     </>
   );

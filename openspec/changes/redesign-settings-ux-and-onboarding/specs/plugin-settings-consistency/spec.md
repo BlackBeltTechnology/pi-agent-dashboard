@@ -2,7 +2,7 @@
 
 ### Requirement: Plugin settings bodies do not repeat the host identity
 
-The host renders the page header of every add-on settings page: the add-on's display name, one plain sentence, and an on/off switch labelled "<name> on". A plugin settings body SHALL NOT render a heading or label whose text equals the plugin's display name or id. A switch inside a body SHALL NOT be labelled "Enabled", "Enable" or "On"; it SHALL name what it controls. Config keys are unchanged by a label change.
+The host renders the page header of every add-on settings page: the add-on's display name, one plain sentence, and an on/off switch labelled "<name> on", with no plugin id and no "Enabled" label. The only exception is the Gmail redirect stub, whose header has no switch. A plugin settings body SHALL NOT render a heading or label whose text equals the plugin's display name or id. A switch inside a body SHALL NOT be labelled "Enabled", "Enable" or "On"; it SHALL name what it controls. Config keys are unchanged by a label change.
 
 #### Scenario: Quota body has no title header
 - **WHEN** the user opens `/settings/plugins/quota`
@@ -35,13 +35,13 @@ Add-on settings pages SHALL sit in their own collapsible rail group "Add-on sett
 
 ### Requirement: Needs-setup add-on pages show a setup card first
 
-An add-on page whose add-on cannot work yet SHALL show, under the header, one card: "Not set up yet", the "Needs setup" pill, one line saying why (for example "Hermes isn't installed on this computer."), and one primary action "Set up <name>". Its fields SHALL stay collapsed behind one line ("Settings (24) appear after setup."). Once set up, the page SHALL show a one-line success notice and the fields, with rare options in a collapsed Advanced disclosure. Phones SHALL show the same card.
+An add-on page whose add-on cannot work yet SHALL show, under the header, one card: "Not set up yet", the "Needs setup" pill, one line saying why (for example "Hermes isn't installed on this computer."), and one primary action "Set up <name>". Its fields SHALL stay collapsed behind one line ("Settings (23) appear after setup."). Once set up, the page SHALL show a one-line success notice and the fields, with rare options in a collapsed Advanced disclosure. Phones SHALL show the same card.
 
 #### Scenario: Fields wait until setup
 - **GIVEN** Hermes memory is not installed
 - **WHEN** its settings page renders
 - **THEN** the page SHALL show "Not set up yet" and "Set up Hermes"
-- **AND** no field SHALL render, only "Settings (24) appear after setup."
+- **AND** no field SHALL render, only "Settings (23) appear after setup."
 
 #### Scenario: Fields appear after setup
 - **GIVEN** Hermes memory is installed and running
@@ -50,13 +50,18 @@ An add-on page whose add-on cannot work yet SHALL show, under the header, one ca
 
 ### Requirement: Add-on pages follow one page pattern
 
-After the header, each add-on page SHALL follow one pattern: a simple form (a few rows in one section, rare options in Advanced, edits through the Save bar); needs setup (above); an entity list (one row per item with one status pill, an "Add …" button opening a dialog, and Edit / Restart / Remove in the row's ⋮ menu, Remove asking first); or a redirect stub (one line and one link, no fields).
+After the header, each add-on page SHALL follow one pattern: a simple form (a few rows in one section, rare options in Advanced, edits through the Save bar); needs setup (above); an entity list (one row per item with one status pill, an "Add …" button opening a dialog, and Edit / Restart / Remove in the row's ⋮ menu, Edit / Start / Remove for a stopped item, Remove asking first); or a redirect stub (one line and one link, no fields).
 
 #### Scenario: Remove asks first
 - **GIVEN** the MCP servers page lists "Linear"
 - **WHEN** the user picks Remove in Linear's ⋮ menu
 - **THEN** a dialog SHALL ask "Remove Linear?" with Cancel and Remove
 - **AND** Cancel SHALL leave the list unchanged
+
+#### Scenario: Stopped server menu
+- **GIVEN** the MCP servers page lists a stopped server
+- **WHEN** the user opens its ⋮ menu
+- **THEN** the menu SHALL offer Edit, Start and Remove, in that order
 
 ### Requirement: Gmail settings page is a redirect stub
 
@@ -69,22 +74,22 @@ While Google Connect is usable, the Gmail add-on page SHALL show the header "Gma
 
 ### Requirement: Test fixtures are hidden unless turned on
 
-Test fixture add-ons SHALL NOT appear in the Add-on settings group, the Add-ons list or settings search unless System ▸ Developer ▸ "Show test fixtures" is on. That switch is kept in this browser only and applies at once. When on, Developer SHALL list the fixtures and say "N test add-ons now appear in Add-on settings.", and fixture rows SHALL show the pill "Test fixture". The Add-ons Installed tab SHALL end with a line saying how many fixtures are hidden and where to show them.
+Test fixture add-ons SHALL NOT appear in the Add-on settings group, the Add-ons list or settings search unless System › Developer › "Show test fixtures" is on. That switch is kept in this browser only and applies at once. When on, Developer SHALL list the fixtures and say "N test add-ons now appear in Add-on settings.", and fixture rows SHALL show the pill "Test fixture". The Add-ons Installed tab SHALL end with a line saying how many fixtures are hidden and where to show them.
 
 #### Scenario: Fixtures hidden by default
 - **GIVEN** "Show test fixtures" is off
 - **WHEN** the Add-ons Installed tab renders
 - **THEN** "Demo Plugin" and "Fixture Trusted Policy" SHALL NOT be listed
-- **AND** the tab SHALL end with "2 test fixtures are hidden. Turn on System > Developer > Show test fixtures to list them."
+- **AND** the tab SHALL end with "2 test fixtures are hidden. Turn on System › Developer › Show test fixtures to list them."
 
 #### Scenario: Turning the switch on
-- **WHEN** the user turns on "Show test fixtures" in System ▸ Developer
+- **WHEN** the user turns on "Show test fixtures" in System › Developer
 - **THEN** Developer SHALL list the fixtures with "3 test add-ons now appear in Add-on settings." for three fixtures
 - **AND** no Save bar change SHALL be counted
 
 ### Requirement: Add-ons page tabs
 
-Extend ▸ Add-ons SHALL show the tabs Installed, Browse and a third tab labelled only with the ⚠ sign and the count of add-ons that need attention (accessible name "Needs attention: N"); the word "problem" SHALL NOT be shown. Above the tabs a notice "N add-ons need attention." SHALL offer "Show them", which opens that tab. The tab SHALL list each add-on under "Needs attention" with one sentence why and one action (Install, Turn on MCP servers, Remove).
+Extend › Add-ons SHALL show the tabs Installed, Browse and a third tab labelled only with the ⚠ sign and the count of add-ons that need attention (accessible name "Needs attention: N"); the word "problem" SHALL NOT be shown. Above the tabs a notice "N add-ons need attention." SHALL offer "Show them", which opens that tab. The tab SHALL list each add-on under "Needs attention" with one sentence why and one action (Install, Turn on MCP servers, Remove).
 
 #### Scenario: Warning tab shows sign and count
 - **GIVEN** 6 add-ons need attention

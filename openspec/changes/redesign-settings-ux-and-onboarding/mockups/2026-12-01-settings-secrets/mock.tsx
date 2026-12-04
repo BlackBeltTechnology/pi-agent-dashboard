@@ -1,17 +1,17 @@
-// Security & access > Secrets: saved accounts, saved variables, how long sudo is remembered.
+// Security & access › Secrets: saved accounts, saved variables, how long sudo is remembered.
 // Current = the REAL Vault page (frame 1). Sudo credential sits on today's Access page.
 // Audit: F11 (jargon: "Account / Variable / Project grant / Session env", "Expose it as a variable"), naive-walkthrough #11
 // (a second place for API keys, nothing says which to use), audit §4 sudo/vault (surface the grace hours, keep them bounded).
 //
 // Feature map (old control -> where it is now):
-//   Vault > Accounts (list, add, delete) ............................ Saved accounts (ItemRow; Delete in the ⋮ menu, Delete confirms; no Reveal, no Copy)
-//   Vault > Add account ............................................. "Add" dialog, type Account (name, user, secret)
-//   Vault > Variables (tabs kept) ................................... Variables tab: one card per variable, masked value, Delete confirms
-//   Vault > "Expose it as a variable" ............................... Add dialog, type Variable: "Name sessions see it under"
-//   Vault > Import candidates (auth.json) ........................... Advanced > "Import from another tool"
-//   Vault > Project grants / Session env ............................ Advanced > link row to Folder access
-//   Access > Sudo credential (grace hours) .......................... "Remember sudo for" select = sudoCredentialPrompt.cacheMinutes (default 5 min, never longer than 60)
-//   Protection kept: values always masked (no Reveal, no Copy), delete confirms, sudo memory is bounded and can be "Ask every time".
+//   Vault › Accounts (list, add, delete) ............................ Saved accounts (ItemRow; Delete in the ⋮ menu, Delete confirms; no Reveal, no Copy)
+//   Vault › Add account ............................................. "Add" dialog, type Account (name, user, secret)
+//   Vault › Variables (tabs kept) ................................... Variables tab: one card per variable, Set / Not set only, Delete confirms
+//   Vault › "Expose it as a variable" ............................... Add dialog, type Variable: "Name sessions see it under"
+//   Vault › Import candidates (auth.json) ........................... Advanced › "Import from another tool"
+//   Vault › Project grants / Session env ............................ Advanced › link row to Folder access
+//   Access › Sudo credential (grace hours) .......................... "Remember sudo for" select = sudoCredentialPrompt.cacheMinutes (default 5 min, never longer than 60)
+//   Protection kept: values never shown (only Set / Not set; no Reveal, no Copy), delete confirms, sudo memory is bounded and can be "Ask every time".
 import { Advanced, BTN, BTN_PRIMARY, CONTROL, ItemRow, NextPhone, NextSettings, PageHeader, Row, Section, Segmented, Select, TextInput } from "@locate/settings-next.tsx";
 import { SettingsPage } from "@locate/settings-page.tsx";
 import har from "@locate/settings.har.json";
@@ -28,10 +28,11 @@ interface Secret { id: string; kind: "account" | "variable"; name: string; sub: 
 const SECRETS: Secret[] = [
   { id: "gh", kind: "account", name: "GitHub", sub: "dana-miller", value: "ghp_4Kc9Zt1xQm7vB2Lr", used: "Used in 2 folders" },
   { id: "npm", kind: "account", name: "npm registry", sub: "dana.miller", value: "npm_8Hs2Qw5Ye0Nd3Fa", used: "Used in 1 folder" },
-  { id: "hub", kind: "account", name: "Docker Hub", sub: "danam", value: "dckr_pat_Vx7Rj2Tn9Ub", used: "Not used yet" },
+  { id: "hub", kind: "account", name: "Docker Hub", sub: "danam", value: "", used: "Not used yet" },
   { id: "poly", kind: "variable", name: "POLY_PIZZA_KEY", sub: "", value: "pp_live_29Ac81Dd", used: "Seen by the Demo plugin" },
 ];
-const mask = (v: string) => `••••••••${v.slice(-4)}`;
+/** Never a tail or partial value: a secret is only "Set" or "Not set". */
+const state = (v: string) => (v ? "Set" : "Not set");
 
 type Tab = "accounts" | "variables" | "grants" | "env";
 interface Opts { tab?: Tab; secrets?: Secret[]; confirm?: string | null; add?: boolean; addKind?: "account" | "variable"; filled?: boolean; sudo?: string; r?: string; advancedOpen?: boolean }
@@ -107,19 +108,19 @@ function SecretRow({ s, onDelete }: { s: Secret; onDelete: () => void }) {
   return (
     <ItemRow testId={`secret-${s.id}`} icon={s.kind === "account" ? (s.id === "gh" ? mdiSourceBranch : mdiKeyVariant) : mdiVariable}
       title={s.name}
-      meta={<><span className="font-mono">{mask(s.value)}</span>{s.sub && ` · ${s.sub}`} · {s.used}</>}
+      meta={<><span data-testid={`state-${s.id}`}>{state(s.value)}</span>{s.sub && ` · ${s.sub}`} · {s.used}</>}
       menu={[{ label: "Delete", danger: true, onSelect: onDelete }]} />
   );
 }
 
-/** One card per variable: name, masked value, who sees it, Delete. */
+/** One card per variable: name, Set or Not set, who sees it, Delete. */
 function VarCard({ s, onDelete }: { s: Secret; onDelete: () => void }) {
   return (
     <div data-testid={`var-${s.id}`} className="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-3">
       <Icon path={mdiVariable} size={0.8} aria-hidden className="text-[var(--text-secondary)]" />
       <div className="min-w-0 flex-1">
         <code className="font-mono text-[13px] font-semibold text-[var(--text-primary)]">{s.name}</code>
-        <div className="text-[12px] text-[var(--text-secondary)]"><span className="font-mono">{mask(s.value)}</span> · {s.used}</div>
+        <div className="text-[12px] text-[var(--text-secondary)]"><span data-testid={`state-${s.id}`}>{state(s.value)}</span> · {s.used}</div>
       </div>
       <button type="button" className={BTN} onClick={onDelete} data-testid={`var-delete-${s.id}`}>Delete</button>
     </div>
@@ -138,7 +139,7 @@ function Body({ o, ctl }: { o: Opts; ctl: Ctl }) {
   return (
     <div>
       <PageHeader title="Secrets" description="Passwords and keys the dashboard keeps for you." />
-      <Fix n={`${r}1`} tip="Vault tabs kept, values masked" block>
+      <Fix n={`${r}1`} tip="Vault tabs kept, Set or Not set only" block>
         <div role="tablist" aria-label="Vault" className="mb-3 flex gap-1 border-b border-[var(--border-secondary)]">
           {tabs.map(([v, l]) => (
             <button key={v} type="button" role="tab" aria-selected={tab === v} data-testid={`tab-${v}`} onClick={() => setTab(v)}
@@ -167,7 +168,7 @@ function Body({ o, ctl }: { o: Opts; ctl: Ctl }) {
           </Section>
         )}
         {tab === "env" && (
-          <Section title="Session env" testId="env" help="Variables a running session was given. Values stay masked.">
+          <Section title="Session env" testId="env" help="Variables a running session was given. Values are never shown.">
             <div className="text-[13px] text-[var(--text-secondary)]">No session is using a variable right now.</div>
           </Section>
         )}
@@ -222,7 +223,7 @@ const mock: Mock = {
     },
     {
       title: "Secrets - states", width: 1200, fixtures,
-      why: "Values stay masked: no Reveal, no Copy. An empty list says what to do next.",
+      why: "Values are never shown: only Set or Not set. No Reveal, no Copy. An empty list says what to do next.",
       steps: [
         { label: "variables tab", proposed: stage(1000, <Page tab="variables" r="s" />) },
         { label: "sudo: 1 hour (longest)", proposed: stage(1000, <Page sudo="60" r="t" />) },
@@ -252,7 +253,7 @@ const mock: Mock = {
     },
     {
       title: "Secrets - phone", phone: true, fixtures,
-      why: "F10: one column, masked rows with a ⋮ menu, dialogs fill the screen.",
+      why: "F10: one column, Set / Not set rows with a ⋮ menu, dialogs fill the screen.",
       current: <Issue n={2} tip="Tabs and tables, wide on a phone" block><div style={{ height: 760 }}><SettingsPage page="vault" /></div></Issue>,
       proposed: <Fix n={2} tip="Rows with ⋮, one column" block><div style={{ height: 760 }}><NextPhone page="secrets" setup={null} pages={{ secrets: <PhoneBody r="p" /> }} /></div></Fix>,
     },

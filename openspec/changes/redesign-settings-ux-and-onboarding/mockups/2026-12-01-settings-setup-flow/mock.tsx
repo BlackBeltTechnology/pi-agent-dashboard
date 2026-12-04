@@ -9,11 +9,11 @@
 //   Landing "Create your first project" / pin folder -> S4 Project folder (add folder, trust opt-in unchecked)
 //   Landing "Start your first session" -> S6 Ready (ticks only verified steps)
 //   Provider "Skip" (providersSkipped) -> "Skip for now" on S2; Ready shows it as not connected
-//   Pair a device (Security > Devices) -> S5 Pair your phone (only for the phone presets)
+//   Pair a device (Security › Devices) -> S5 Pair your phone (only for the phone presets)
 //   Settings rail "Get started 1 of 3" -> resumes /setup at the next step
 import { AddProviderDialog, CATALOGUE_TOTAL, type CatalogEntry } from "@locate/add-provider.tsx";
 import { DashboardPage } from "@locate/dashboard-page.tsx";
-import { BTN, BTN_PRIMARY, CONTROL, NextSettings, OptionCard, PageHeader, Row, Switch, TRUST_PRESETS } from "@locate/settings-next.tsx";
+import { BTN, BTN_PRIMARY, CONTROL, OptionCard, Row, Switch, TRUST_PRESETS } from "@locate/settings-next.tsx";
 import har from "@locate/settings.har.json";
 import { ModelSelector } from "@app/components/settings/ModelSelector.tsx";
 import { ThemeProvider } from "@app/components/settings/ThemeProvider.tsx";
@@ -23,7 +23,7 @@ import type { ModelInfo } from "@blackbelt-technology/pi-dashboard-shared/types.
 import { createSlotRegistry, PluginContextProvider } from "@rt/host.ts";
 import { UiPrimitiveProvider } from "@rt/index.ts";
 import { SettingsCopyButton, SettingsNotice, SettingsStatusPill } from "@rt/settings-fields.tsx";
-import { mdiAlertCircleOutline, mdiCheckCircle, mdiChevronDown, mdiChevronRight, mdiCircleOutline, mdiFolderOutline, mdiLoading, mdiLock, mdiMonitor, mdiWeb, mdiWifi } from "@mdi/js";
+import { mdiAlertCircleOutline, mdiCheckCircle, mdiChevronDown, mdiChevronRight, mdiFolderOutline, mdiLoading, mdiLock, mdiMonitor, mdiWeb, mdiWifi } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { Fix, type Fixtures, Issue, type Mock } from "mock-site/kit";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
@@ -37,10 +37,10 @@ const FOLDER = "~/code/pi-agent-dashboard";
 // ---------------------------------------------------------------------------------------------
 type Preset = "local" | "lan" | "anywhere";
 type Step = "lock" | "welcome" | "provider" | "model" | "folder" | "phone" | "ready";
-type Test = "idle" | "testing" | "ok" | "rejected" | "skipped";
+type Test = "idle" | "testing" | "ok" | "rejected" | "unreachable" | "skipped";
 type ProviderId = "anthropic" | "claude-oauth" | "openai" | "google" | "openrouter" | "ollama" | "other";
 
-/** Copy from the shared TRUST_PRESETS (style lock S10: same words as Settings > Security & access > Overview). */
+/** Copy from the shared TRUST_PRESETS (style lock S10: same words as Settings › Security & access › Overview). */
 const PRESET_ICON: Record<Preset, string> = { local: mdiMonitor, lan: mdiWifi, anywhere: mdiWeb };
 const PRESETS = TRUST_PRESETS.map((p) => ({ ...p, id: p.id as Preset, icon: PRESET_ICON[p.id as Preset], rec: p.id === "local" }));
 
@@ -91,7 +91,7 @@ const fixtures = (): Fixtures => ({
 // ---------------------------------------------------------------------------------------------
 interface S {
   step: Step; expired: boolean; copied: boolean; unlocked: boolean; preset: Preset; provider: ProviderId; key: string; test: Test; count: number;
-  model: string; allowed: boolean; trustExt: boolean; pair: "waiting" | "paired"; started: boolean; why: boolean;
+  model: string; allowed: boolean; trustExt: boolean; pair: "waiting" | "paired" | "expired"; started: boolean; why: boolean;
   /** Provider connected through the shared Add provider dialog ("Other provider"). */
   other: CatalogEntry | null; adding: boolean;
   /** Preset already saved on the server; Continue on Welcome saves the picked one. */
@@ -103,6 +103,8 @@ const INIT: S = { step: "welcome", expired: false, copied: false, unlocked: fals
 const folderDone = (s: S) => s.allowed || s.inWorkspace;
 /** Derived, never stored: Welcome never gates; open at the first counted step not done. */
 const startStep = (s: S): Step => s.test !== "ok" ? (s.model || folderDone(s) ? "provider" : "welcome") : !s.model ? "model" : !folderDone(s) ? "folder" : "ready";
+/** bindHost each preset writes (see the Security overview mock): the server restarts only when it changes. */
+const BIND: Record<Preset, string> = { local: "127.0.0.1", lan: "0.0.0.0", anywhere: "127.0.0.1" };
 const stepsFor = (p: Preset): Step[] => ["welcome", "provider", "model", "folder", ...(p === "local" ? [] : (["phone"] as Step[])), "ready"];
 const COUNTED: Step[] = ["provider", "model", "folder"];
 const LABEL: Record<Step, string> = { lock: "Unlock", welcome: "Welcome", provider: "Connect a model", model: "Default model", folder: "Project folder", phone: "Pair your phone (optional)", ready: "Ready" };
@@ -151,7 +153,7 @@ function Lock({ s, set }: { s: S; set: (p: Partial<S>) => void }) {
           <div onClickCapture={() => set({ copied: true })}><SettingsCopyButton text="pi-dashboard open" label="Copy command" testId="setup-copy" /></div>
         </div>
         <div role="status" data-testid="setup-wait" className={`mt-4 flex items-center gap-2 text-[13px] ${s.unlocked ? "text-[var(--severity-success-fg)]" : "text-[var(--text-secondary)]"}`}>
-          {s.unlocked ? <><Icon path={mdiCheckCircle} size={0.7} aria-hidden />Unlocked. Opening setup…</> : <><Spinner />Waiting… this page unlocks as soon as you run it.</>}
+          {s.unlocked ? <><Icon path={mdiCheckCircle} size={0.7} aria-hidden />Unlocked. Opening setup…</> : <><Spinner />Waiting. This page opens as soon as you run it.</>}
         </div>
       </div>
       <p data-testid="setup-other-browser" className="mt-3 text-[13px] text-[var(--text-secondary)]">Opened in another browser? Run the command, then paste the one-time link it prints into this browser.</p>
@@ -159,7 +161,7 @@ function Lock({ s, set }: { s: S; set: (p: Partial<S>) => void }) {
         <button type="button" aria-expanded={s.why} onClick={() => set({ why: !s.why })} className="focus-ring inline-flex min-h-[32px] items-center gap-1 rounded text-[13px] font-semibold text-[var(--text-primary)]">
           <Icon path={s.why ? mdiChevronDown : mdiChevronRight} size={0.6} aria-hidden />Why do I need this?
         </button>
-        {s.why && <p data-testid="setup-why" className="mt-1 text-[13px] text-[var(--text-secondary)]">pi can read and change your files. Other programs, or a web page open in another tab, could try to control it through this port. Running the command proves that you are at this computer, so only this browser gets in.</p>}
+        {s.why && <p data-testid="setup-why" className="mt-1 text-[13px] text-[var(--text-secondary)]">pi can read and change your files. A program or web page on this computer could try to control it through this port. The command proves you are at this computer, so only this browser gets in.</p>}
       </div>
     </div>
   );
@@ -178,7 +180,7 @@ function Welcome({ s, set }: { s: S; set: (p: Partial<S>) => void }) {
             details={<ul className="list-disc pl-4">{p.changes.map((t) => <li key={t}>{t}</li>)}</ul>} />
         ))}
       </div>
-      {s.preset === "anywhere" && s.saved === "anywhere" && !s.signIn && <div className="mt-3"><SettingsNotice tone="warning" testId="setup-tunnel-off">⚠ Tunnel stays off until sign-in is set up in Security › Remote access.</SettingsNotice></div>}
+      {s.preset === "anywhere" && s.saved === "anywhere" && !s.signIn && <div className="mt-3"><SettingsNotice tone="warning" testId="setup-tunnel-off" actions={<button type="button" className={BTN} data-testid="setup-open-remote">Set up sign-in</button>}>Set up sign-in first. It is in Security &amp; access › Remote access.</SettingsNotice></div>}
       {s.restart === "offer" && <div className="mt-3"><SettingsNotice tone="warning" testId="setup-restart-note">Saved. The listen address changes on restart.</SettingsNotice></div>}
     </div>
   );
@@ -192,7 +194,7 @@ function Provider({ s, set }: { s: S; set: (p: Partial<S>) => void }) {
     try {
       const r = await fetch("/api/setup/test-provider", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ provider: p.id, key: s.key }) });
       if (r.ok) { const b = (await r.json()) as { models: number }; set({ test: "ok", count: b.models }); } else set({ test: "rejected" });
-    } catch { set({ test: "rejected" }); }
+    } catch { set({ test: "unreachable" }); }
   };
   return (
     <div>
@@ -224,8 +226,10 @@ function Provider({ s, set }: { s: S; set: (p: Partial<S>) => void }) {
           <button type="button" data-testid="setup-test" disabled={s.test === "testing" || (p.kind === "key" && !s.key)} onClick={run} className={`${BTN_PRIMARY} disabled:opacity-50`}>
             {s.test === "testing" ? <><Spinner />Testing…</> : p.kind === "oauth" ? "Sign in and test" : "Test & save"}
           </button>
+          {s.test === "idle" && (p.kind !== "key" || s.key) && <span data-testid="setup-not-tested" className="text-[12px] text-[var(--text-secondary)]">Not tested</span>}
           {s.test === "ok" && <span data-testid="setup-test-ok" role="status" className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--severity-success-fg)]"><Icon path={mdiCheckCircle} size={0.7} aria-hidden />Connected · {s.count} models available</span>}
         </div>
+        {s.test === "unreachable" && <div className="mt-3"><SettingsNotice tone="error" testId="setup-test-unreachable" role="alert" onRetry={run}>Couldn't reach {p.name.replace(" API key", "")}.</SettingsNotice></div>}
         {s.test === "rejected" && <div className="mt-3"><SettingsNotice tone="error" testId="setup-test-error" role="alert">This key was rejected (401). Check it and try again.</SettingsNotice></div>}
       </div>
       )}
@@ -241,9 +245,9 @@ function Model({ s, set }: { s: S; set: (p: Partial<S>) => void }) {
   return (
     <div data-testid="setup-model">
       <h1 className={H2}>Pick your default model</h1>
-      <p className={LEAD}>New sessions start with this model. You can change it any time.</p>
+      <p className={LEAD}>New sessions start with this model.</p>
       <div className={`${CARD} mt-4`}>
-        <Row label="Default model" help={`${rec} is a good balance of speed and quality to start with. Roles and per-session changes come later.`} />
+        <Row label="Default model" help={`${rec} is a good balance of speed and quality to start with. You can change it any time; roles and per-session changes come later.`} />
         <div className="mt-2 flex items-center gap-3">
           <div className="min-w-0 flex-1"><ModelSelector current={s.model ? `${s.provider === "claude-oauth" ? "anthropic" : s.provider}/${s.model}` : undefined} models={models} placeholder="Choose a model" onSelect={(m) => set({ model: m.split("/").slice(1).join("/") || m })} /></div>
           {s.model !== rec && <button type="button" className={BTN} data-testid="setup-use-recommended" onClick={() => set({ model: rec })}>Use {rec}</button>}
@@ -276,7 +280,8 @@ function Folder({ s, set }: { s: S; set: (p: Partial<S>) => void }) {
         </div>
       </div>
       <div className={`${CARD} mt-3`}>
-        <Row label="Trust this folder" def="Off" help="Starts every extension and MCP server found in this folder and below. Off every time it shows, same as the Add folder dialog.">
+        <Row label="Trust this folder" def="Off" help="Starts every extension and MCP server found in this folder and below, including ones added later. This is wider than the access above."
+          note={s.trustExt ? "pi will run any extension or server in this folder. Turn this on only for code you wrote or reviewed." : "Off. pi asks before it starts anything it finds here."} noteTone={s.trustExt ? "warning" : "muted"}>
           <span data-testid="setup-trust-ext" className="inline-flex"><Switch checked={s.trustExt} onChange={(v) => set({ trustExt: v })} label="Trust this folder" /></span>
         </Row>
       </div>
@@ -321,14 +326,16 @@ function Phone({ s, set }: { s: S; set: (p: Partial<S>) => void }) {
         <div className="min-w-0 flex-1 text-center sm:text-left">
           <div className="text-[12px] font-semibold uppercase text-[var(--text-secondary)]">Pairing code</div>
           <div className="font-mono text-3xl font-bold tracking-widest text-[var(--text-primary)]">482 915</div>
-          <div className="mt-1 break-all text-[12px] text-[var(--text-secondary)]">Valid 5 min · 192.168.1.24:8000/pair</div>
+          <div className="mt-1 break-all text-[12px] text-[var(--text-secondary)]">{s.pair === "expired" ? "Expired" : "Valid 5 min"} · 192.168.1.24:8000/pair</div>
         </div>
       </div>
       <div role="status" data-testid="setup-pair-state" className={`mt-3 flex items-center gap-2 text-[13px] ${s.pair === "paired" ? "font-semibold text-[var(--severity-success-fg)]" : "text-[var(--text-secondary)]"}`}>
-        {s.pair === "paired" ? <><Icon path={mdiCheckCircle} size={0.7} aria-hidden />Dana's iPhone is paired.</> : <><Spinner />Waiting for your phone…</>}
+        {s.pair === "paired" ? <><Icon path={mdiCheckCircle} size={0.7} aria-hidden />Dana's iPhone is paired.</>
+          : s.pair === "expired" ? <><span data-testid="setup-code-expired">Code expired</span><button type="button" className={BTN} data-testid="setup-new-code" onClick={() => set({ pair: "waiting" })}>New code</button></>
+          : <><Spinner />Waiting for your phone…</>}
       </div>
       </>)}
-      {s.restart !== "restarting" && s.pair === "waiting" && <button type="button" className="focus-ring mt-3 min-h-[32px] text-[13px] font-semibold text-[var(--text-secondary)] underline" onClick={() => set({ step: "ready" })}>Pair later in Settings › Devices</button>}
+      {s.restart !== "restarting" && s.pair !== "paired" && <button type="button" className="focus-ring mt-3 min-h-[32px] text-[13px] font-semibold text-[var(--text-secondary)] underline" onClick={() => set({ step: "ready" })}>Pair later in Settings › Devices</button>}
     </div>
   );
 }
@@ -353,14 +360,15 @@ function Ready({ s, set }: { s: S; set: (p: Partial<S>) => void }) {
   return (
     <div data-testid="setup-ready">
       <h1 className={H2}>{s.started ? "Your first session is starting" : "You're ready"}</h1>
-      <p className={LEAD}>{done3 ? "Setup is finished. Phone pairing is optional." : "Only checked steps are ticked. The rest can wait."}</p>
+      <p className={LEAD}>{done3 ? "Setup is finished." : "Only checked steps are ticked."}</p>
       <ul data-testid="setup-summary" className={`${CARD} mt-4 divide-y divide-[var(--border-secondary)] py-1`}>
-        <CheckRow ok title="This computer is unlocked" detail="Stays unlocked until 1 hour idle." />
+        <CheckRow ok title="This computer is unlocked" detail="You opened the dashboard here with pi-dashboard open." />
         <CheckRow ok title={preset.title} detail={preset.changes[0]} />
-        <CheckRow ok={prov} title="Model provider" detail={prov ? `${p.name.replace(" API key", "")} connected · ${s.count} models available (tested)` : s.test === "skipped" ? "Skipped. pi cannot answer until a provider is connected." : "Not connected yet."} fix="Connect" onFix={() => set({ step: "provider", test: "idle" })} />
+        <CheckRow ok={prov} title="Model provider" detail={prov ? `${p.name.replace(" API key", "")} connected · ${s.count} models available (tested)` : s.test === "skipped" ? "Skipped. pi cannot answer until a provider is connected." : s.test === "idle" && s.key ? "Not tested." : s.test === "unreachable" ? `Couldn't reach ${p.name.replace(" API key", "")}.` : "Not connected yet."}
+          fix={s.test === "idle" && s.key ? "Test" : s.test === "unreachable" ? "Retry" : "Connect"} onFix={() => set({ step: "provider", test: s.test === "idle" || s.test === "unreachable" ? s.test : "idle" })} />
         <CheckRow ok={prov && !!s.model} title="Default model" detail={s.model ? `${s.model} for new sessions` : prov ? "Not chosen yet." : "Needs a model provider first."} fix={prov ? "Choose" : undefined} onFix={() => set({ step: "model" })} />
-        <CheckRow ok={fold} title="Project folder" detail={s.allowed ? `${FOLDER} added. Extensions start automatically: ${s.trustExt ? "yes" : "no"}.` : s.inWorkspace ? "Folder in workspace Main." : `${FOLDER} is not added yet.`} fix="Add folder" />
-        {s.preset !== "local" && <CheckRow ok={s.pair === "paired"} title="Phone (optional)" detail={s.pair === "paired" ? "Dana's iPhone is paired." : "Optional. Not counted in setup."} fix="Pair" />}
+        <CheckRow ok={fold} title="Project folder" detail={s.allowed ? `${FOLDER} added. Extensions start automatically: ${s.trustExt ? "yes" : "no"}.` : s.inWorkspace ? "Folder in workspace Main." : `${FOLDER} is not added yet.`} fix="Add folder" onFix={() => set({ step: "folder" })} />
+        {s.preset !== "local" && <CheckRow ok={s.pair === "paired"} title="Phone (optional)" detail={s.pair === "paired" ? "Dana's iPhone is paired." : "Optional. Not counted in setup."} fix="Pair" onFix={() => set({ step: "phone" })} />}
       </ul>
       {!can && <div className="mt-3"><SettingsNotice tone="warning">Connect a model and add a folder to start a session. Both are one click from here.</SettingsNotice></div>}
       <div className="mt-4">
@@ -398,8 +406,9 @@ export function SetupFlow({ init, auto = false }: { init?: Partial<S>; auto?: bo
   const i = list.indexOf(s.step);
   const go = () => set({ step: list[Math.min(i + 1, list.length - 1)] });
   // Welcome: Continue saves the preset; a new listen address (phone / anywhere) offers the restart first.
+  const bindChanged = BIND[s.preset] !== BIND[s.saved];
   const next = () => s.step === "welcome" && s.preset !== s.saved
-    ? set({ saved: s.preset, restart: s.preset === "local" ? "none" : "offer", ...(s.preset === "local" ? { step: list[i + 1] } : {}) }) : go();
+    ? set({ saved: s.preset, restart: bindChanged ? "offer" : "none", ...(bindChanged ? {} : { step: list[i + 1] }) }) : go();
   const back = () => set({ step: list[Math.max(i - 1, 0)] });
   const gate: Record<string, boolean> = { welcome: true, provider: s.test === "ok", model: !!s.model, folder: folderDone(s), phone: s.pair === "paired", ready: false };
   const body = s.step === "lock" ? <Lock s={s} set={set} /> : s.step === "welcome" ? <Welcome s={s} set={set} /> : s.step === "provider" ? <Provider s={s} set={set} />
@@ -447,25 +456,6 @@ function RealLanding() {
   );
 }
 
-/** Settings rail entry resuming setup (ui-plan §6: "Get started 1 of 3"). */
-export function ResumeCard() {
-  const done = ["Welcome: Only this computer", "Model: Anthropic connected · 14 models"];
-  return (
-    <>
-      <PageHeader title="Continue setup" description="Setup is its own page. It opens where you left off." />
-      <div data-testid="setup-resume" className={CARD}>
-        <ul className="divide-y divide-[var(--border-secondary)]">
-          {done.map((d) => <li key={d} className="flex items-center gap-2 py-2 text-[13px] text-[var(--text-primary)]"><Icon path={mdiCheckCircle} size={0.7} aria-hidden className="text-[var(--severity-success-fg)]" />{d}</li>)}
-          <li className="flex items-center gap-2 py-2 text-[13px] font-semibold text-[var(--text-primary)]"><Icon path={mdiCircleOutline} size={0.7} aria-hidden />Next: Pick your default model</li>
-          <li className="flex items-center gap-2 py-2 text-[13px] text-[var(--text-secondary)]"><Icon path={mdiCircleOutline} size={0.7} aria-hidden />Then: Project folder · Ready</li>
-        </ul>
-        <button type="button" className={`${BTN_PRIMARY} mt-3`}>Continue setup<Icon path={mdiChevronRight} size={0.7} aria-hidden /></button>
-      </div>
-    </>
-  );
-}
-const Dummy = () => <><PageHeader title="Appearance" description="Theme, palette, language." /></>;
-
 const STEP = (label: string, node: ReactNode, h = H) => ({ label, proposed: box(node, h) });
 
 const mock: Mock = {
@@ -500,6 +490,8 @@ const mock: Mock = {
         STEP("welcome", <Fix n={4} tip="Each card says what it turns on" block><SetupFlow init={{ step: "welcome" }} /></Fix>, 780),
         STEP("key typed", <SetupFlow init={{ step: "provider", key: "sk-ant-api03-typo" }} />, 720),
         STEP("rejected", <Fix n={5} tip="Plain 401 message, not done" block><SetupFlow init={{ step: "provider", key: "sk-ant-api03-typo", test: "rejected" }} /></Fix>, 720),
+        STEP("not tested", <SetupFlow init={{ step: "provider", key: "sk-ant-api03-demo-key" }} />, 720),
+        STEP("can't reach", <Fix n={22} tip="Couldn't reach it, with Retry" block><SetupFlow init={{ step: "provider", key: "sk-ant-api03-demo-key", test: "unreachable" }} /></Fix>, 720),
         STEP("connected", <Fix n={6} tip="Tested: count of models" block><SetupFlow init={{ step: "provider", ...OK }} /></Fix>, 720),
       ],
     },
@@ -517,8 +509,10 @@ const mock: Mock = {
       why: "Phone pairing only for the phone presets; Ready ticks only verified steps (F2).",
       steps: [
         STEP("pair: waiting", <Fix n={9} tip="QR + code, waiting state" block><SetupFlow init={{ step: "phone", preset: "lan", ...OK, model: "claude-sonnet-5-5", allowed: true }} /></Fix>, 640),
+        STEP("pair: code expired", <Fix n={23} tip="Code expired, New code" block><SetupFlow init={{ step: "phone", preset: "lan", ...OK, model: "claude-sonnet-5-5", allowed: true, pair: "expired" }} /></Fix>, 640),
         STEP("pair: done", <SetupFlow init={{ step: "phone", preset: "lan", ...OK, model: "claude-sonnet-5-5", allowed: true, pair: "paired" }} />, 640),
         STEP("ready", <Fix n={10} tip="Ticks only verified steps" block><SetupFlow init={{ step: "ready", ...OK, model: "claude-sonnet-5-5", allowed: true }} /></Fix>, 640),
+        STEP("ready: key not tested", <Fix n={24} tip="Not tested, with Test" block><SetupFlow init={{ step: "ready", key: "sk-ant-api03-demo-key", allowed: true }} /></Fix>, 640),
         STEP("ready: skipped model", <Fix n={11} tip="Skipped = shown as not done" block><SetupFlow init={{ step: "ready", test: "skipped", allowed: true }} /></Fix>, 640),
       ],
     },
@@ -571,15 +565,6 @@ const mock: Mock = {
       ],
     },
     {
-      title: "Setup flow - resume from Settings", width: 1200,
-      why: "'Get started 1 of 3' in the rail reopens setup at the next step, not at the start.",
-      proposed: box(<NextSettings page="appearance" children={<Dummy />} pages={{ setup: <ResumeCard /> }} setup={{ done: 1, total: 3 }} />, 640),
-      script: [
-        { say: "Get started 1 of 3", target: "next-rail-setup", act: "click" },
-        { say: "Setup resumes at the next step", target: "setup-resume", act: "spot" },
-      ],
-    },
-    {
       title: "Setup flow - coming back", width: 1200, fixtures,
       why: "Setup opens at the first counted step not done; Welcome's bar shows passed once any counted step is done.",
       steps: [
@@ -590,8 +575,8 @@ const mock: Mock = {
     },
     {
       title: "Setup flow - anywhere without sign-in", width: 1200,
-      why: "From anywhere is saved, but the tunnel stays off until sign-in exists. One warning line says so.",
-      proposed: <Fix n={18} tip="Saved; tunnel waits for sign-in" block>{box(<SetupFlow init={{ step: "welcome", preset: "anywhere", saved: "anywhere", restart: "offer" }} />, 820)}</Fix>,
+      why: "From anywhere is saved; the warning line says to set up sign-in first. No restart: the listen address does not change.",
+      proposed: <Fix n={18} tip="Sign-in first, then anywhere" block>{box(<SetupFlow init={{ step: "welcome", preset: "anywhere", saved: "anywhere" }} />, 820)}</Fix>,
     },
     {
       title: "Setup flow - restart before pairing (script)", width: 1200, fixtures,

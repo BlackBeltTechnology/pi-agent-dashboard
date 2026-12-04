@@ -1,29 +1,29 @@
-// Settings > Workspace > Sessions: six plain sections instead of 13 stacked ones.
+// Settings › Workspace › Sessions: six plain sections instead of 13 stacked ones.
 // Current = the REAL SettingsPanel "sessions" (New session defaults, Session list, Lifecycle & recovery, Session memory, Worktrees, Retry, Push, Focus).
 // Proposed = shared next shell: New sessions · Session list · Worktrees · Reliability · Notifications · Advanced.
 // Audit: F7 (Default model lives in 4 places), F11 (jargon: "ask_user", "+Session register timeout", "V8 heap"), F6 (long flat page).
 //
 // Feature map (Sessions page today -> proposed):
-//   Default model + thinking level (defaultModel, defaultThinkingLevel) -> New sessions > READ-ONLY link row "Default model: claude-sonnet-5-5 · Change" -> Models > Default model & roles (F7)
-//   Auto-name sessions (autoNameSessions) + @naming role pointer         -> New sessions > "Name new sessions for me" (pointer kept)
-//   Default grouping None/Status/Location (defaultGroupBy)               -> Session list > "Group sessions by"
-//   Reattach placement (reattachPlacement)                               -> Session list > "When a session reconnects"
-//   Put completed session first (completedFirst)                         -> Session list > "Move finished sessions to the top"
-//   Put question session first (questionFirst)                           -> Session list > "Move sessions that ask a question to the top"
-//   Folder list classic/accordion + Peek folders (folderListMode, folderAttentionPeek) -> Session list > "Folder list" + nested "Peek at folders that need you" (only for accordion)
-//   Archive after N days / Archive sweep interval                        -> Session list > "Archive ended sessions after" + "Check every" (nested)
-//   Focus mode (enable, profile, save current, reset, customize)         -> Session list > Focus mode (disclosure inside the section)
+//   Default model + thinking level (defaultModel, defaultThinkingLevel) -> New sessions › READ-ONLY link row "Default model: claude-sonnet-5-5 · Change" -> Models › Default model & roles (F7)
+//   Auto-name sessions (autoNameSessions) + @naming role pointer         -> New sessions › "Name new sessions for me" (pointer kept)
+//   Default grouping None/Status/Location (defaultGroupBy)               -> Session list › "Group sessions by"
+//   Reattach placement (reattachPlacement)                               -> Session list › "When a session reconnects"
+//   Put completed session first (completedFirst)                         -> Session list › "Move finished sessions to the top"
+//   Put question session first (questionFirst)                           -> Session list › "Move sessions that ask a question to the top"
+//   Folder list classic/accordion + Peek folders (folderListMode, folderAttentionPeek) -> Session list › "Folder list" + nested "Peek at folders that need you" (only for accordion)
+//   Archive after N days / Archive sweep interval                        -> Session list › "Archive ended sessions after" + "Check every" (nested)
+//   Focus mode (enable, profile, save current, reset, customize)         -> Session list › Focus mode (disclosure inside the section)
 //   Worktrees: Show New Worktree buttons (gitWorktreeEnabled)            -> Worktrees
-//   Worktree auto-init (worktreeAutoInit)                                -> Worktrees > "Run a folder's worktree setup script automatically"
-//   Retry: Enabled, Max attempts, Base delay, Max delay                  -> Reliability > "Retry when the provider fails" (+ nested numbers)
+//   Worktree auto-init (worktreeAutoInit)                                -> Worktrees › "Run a folder's worktree setup script automatically"
+//   Retry: Enabled, Max attempts, Base delay, Max delay                  -> Reliability › "Retry when the provider fails" (+ nested numbers)
 //   Retry: Provider / SDK request controls (timeout, retries, max server delay) -> Reliability > under the retry group, collapsed
-//   Reopen sessions after shutdown (reopenSessionsAfterShutdown)         -> Reliability > "After a shutdown or crash"
-//   ask_user prompt timeout (askUserPromptTimeoutSeconds)                -> Reliability > "A question waits for your answer for"
-//   +Session register timeout (spawnRegisterTimeoutMs)                   -> Reliability > "Give a new session this long to connect"
+//   Reopen sessions after shutdown (reopenSessionsAfterShutdown)         -> Reliability › "After a shutdown or crash"
+//   ask_user prompt timeout (askUserPromptTimeoutSeconds)                -> Reliability › "A question waits for your answer for"
+//   +Session register timeout (spawnRegisterTimeoutMs)                   -> Reliability › "Give a new session this long to connect"
 //   Push notifications: this browser, destinations, test, remove, add webhook -> Notifications
-//   Session memory heap ceiling (sessionHeap.maxOldSpaceMb)              -> Advanced > "Memory limit per session"
-//   +Session strategy Headless/Tmux (spawnStrategy)                      -> Advanced > "How +Session starts pi"
-//   Windows Git & Bash source / Bash for agent commands (windowsGitSource, windowsBashSource) -> Advanced > Windows only (shown here for review; hidden on macOS/Linux)
+//   Session memory heap ceiling (sessionHeap.maxOldSpaceMb)              -> Advanced › "Memory limit per session"
+//   +Session strategy Headless/Tmux (spawnStrategy)                      -> Advanced › "How +Session starts pi"
+//   Windows Git & Bash source / Bash for agent commands (windowsGitSource, windowsBashSource) -> Advanced › Windows only (shown here for review; hidden on macOS/Linux)
 import { Advanced, BTN, NextPhone, NextSettings, NumberInput, OverflowMenu, PageHeader, Row, Section, Segmented, Select, Switch, TextInput } from "@locate/settings-next.tsx";
 import { SettingsPage } from "@locate/settings-page.tsx";
 import har from "@locate/settings.har.json";
@@ -86,12 +86,12 @@ function SessionsBody({ dirty = false, spawnTimeout = "30000", windows = true }:
       <PageHeader title="Sessions" description="How sessions start, how the list behaves, and what to do when things fail." />
 
       <Section title="New sessions">
-        <Row label="Default model" testId="sessions-default-model-row" help="Used for brand-new sessions. A resumed session keeps its own model. Set in one place only (Models ▸ Default model & roles).">
+        <Row label="Default model" testId="sessions-default-model-row" help="Used for brand-new sessions. A resumed session keeps its own model. Set in one place only (Models › Default model & roles).">
           <span className="text-[13px] text-[var(--text-primary)]"><span className="font-mono">claude-sonnet-5-5</span> · thinking medium</span>
-          <button type="button" className={TEXT_BTN} data-testid="sessions-change-default-model">Change</button>
+          <button type="button" className={TEXT_BTN} data-testid="sessions-change-default-model">Open in Models</button>
         </Row>
         <Sw id="auto-name" label="Name new sessions for me" v={autoName} set={setAutoName} key_="autoNameSessions"
-          help="pi names a session after its topic. The model is your Naming role (Models ▸ Default model & roles); if none is set, the Fast role is used." />
+          help="pi names a session after its topic. The model is your Naming role (Models › Default model & roles); if none is set, the Fast role is used." />
       </Section>
 
       <Section title="Session list">
@@ -172,7 +172,7 @@ function SessionsBody({ dirty = false, spawnTimeout = "30000", windows = true }:
       <Advanced label="Advanced" count={windows ? 5 : 3}>
         <div className="flex flex-col divide-y divide-[var(--border-secondary)] [&>*]:py-2.5">
           <Num id="heap" label="Memory limit per session" v={heap} set={(v) => setHeap(N(v))} unit="MB" key_="sessionHeap.maxOldSpaceMb" def="512"
-            help="Caps the JavaScript memory of each new pi session. Applies to sessions started after you change it. Not the same as Server ▸ memory, which limits stored events." />
+            help="Caps the JavaScript memory of each new pi session. Applies to sessions started after you change it. Not the same as Server › memory, which limits stored events." />
           <Sel id="strategy" label="How + Session starts pi" v={strategy} set={setStrategy} key_="spawnStrategy" help="Tmux keeps a terminal you can join from a shell. Headless runs detached and uses less."
             options={[{ value: "headless", label: "Headless (lighter)" }, { value: "tmux", label: "Tmux (attachable)" }]} />
           {windows && (

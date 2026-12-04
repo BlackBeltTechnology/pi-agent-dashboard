@@ -53,7 +53,7 @@ Agent instructions, Folder access); the DirectorySettings surface becomes those 
 opens from the first item of the folder-cog menu (`FolderActionsMenu`, item
 `directory-settings` relabelled "Folder settings"; "Remove from sidebar" last). Group
 sessions by, Unpin, Project setup, Refresh folder and Index now move into Folder settings;
-Group sessions by goes to Folder settings ▸ Session cards; Unpin, Project setup,
+Group sessions by goes to Folder settings › Session cards; Unpin, Project setup,
 Refresh folder and Index now await a placement mock approved before build (task 16.3). Settings opens on the last page used and
 renders the shell before data arrives (skeletons, not a full-panel loading line).
 
@@ -101,7 +101,7 @@ done (Welcome is never "done"; a preset that changes `bindHost` offers "Restart 
 Pair your phone; "From anywhere" without sign-in leaves the tunnel off). Setup is finished when Connect a model,
 Default model and Project folder are done; nothing is stored (Pair later and Skip are not
 remembered). Settings shows "Get started k of 3" until finished and opens the start page at the next step. "Other provider" opens the same Add
-provider dialog as Models ▸ Providers.
+provider dialog as Models › Providers.
 
 ## A6 — Security easing (all protections kept)
 
@@ -147,7 +147,7 @@ session ever started.
   the existing tests; `code-simplification` after each page.
 - Moving controls breaks muscle memory: aliases redirect old ids, and search finds every
   control.
-- Restart moves to System ▸ Server and keeps `settings-restart-button`,
+- Restart moves to System › Server and keeps `settings-restart-button`,
   `settings-restart-pending-dot` and `data-restart-pending` (asserted by
   `tests/e2e/bind-reachability-advisory.spec.ts`).
 - Security wording changes touch reviewed prompts: `security-hardening` review per prompt.
@@ -350,13 +350,13 @@ Open points:
 
 ## Test-plan clarifications (C1–C25)
 
-C1 Expiry wording: 12 hours idle (real LOCAL_PROOF_IDLE_MS). Fix settings-setup-flow.
+C1 Expiry: 12 hours idle (real LOCAL_PROOF_IDLE_MS) is behaviour only; the copy names no hours: "Your access expired. Run the command again." (trust-and-credential-boundaries), and Ready shows no "Stays unlocked until …" line.
 C2 One lockout screen; use the trust-and-credential-boundaries wording in both specs.
 C3 (superseded by V1) Get started total = 3: Connect a model, Default model, Project folder. Pair your phone is optional and never counted.
 C4 Welcome = the trust preset. Picking it writes the preset's existing keys on Continue (same write path as Overview presets); done = preset saved.
 C5 `/setup` renders the start page (inside the dashboard, sidebar visible), same as decision 5. No standalone page.
 C6 Built-in drafts never block page switches, so search shows no unsaved-changes dialog either.
-C7 `auth.bypassHosts` ("Hosts that skip sign-in") lives on Devices ▸ Advanced; search points there. Overview ▸ Advanced keeps "Paths that skip sign-in" (`auth.bypassUrls`).
+C7 `auth.bypassHosts` ("Hosts that skip sign-in") lives on Security & access › Devices › Advanced; search points there. Security & access › Overview › Advanced keeps "Paths that skip sign-in" (`auth.bypassUrls`).
 C8 "Add 15 minutes" is removed everywhere (incl. directory-settings-page).
 C9 A new Stop asking while one runs = a fresh activation: the end time becomes now + the new length.
 C10 Add a requirement (trust-and-credential-boundaries or access-grant-dialog): access denials for paths under the same project root that arrive while a prompt for that root is open join that ONE dialog (one prompt per project root); different roots get separate prompts.
@@ -393,7 +393,7 @@ C25 Malformed or unknown `:encodedCwd`: Folder settings shows "This folder isn't
 ## Doubt review cycle 3 (2026-12-04) — agent calls (overridable)
 
 - H1 Setup opens at Welcome when no counted step is done, else at the first counted step not done; Welcome is never "done".
-- H2 "From anywhere" chosen in setup without sign-in: saves the other keys, tunnel stays off with a notice pointing to Security ▸ Remote access.
+- H2 "From anywhere" chosen in setup without sign-in: saves the other keys, tunnel stays off with a notice pointing to Security & access › Remote access.
 - H3 A setup preset that changes `bindHost` offers "Restart now" before Pair your phone; pairing waits until the LAN address answers.
 - H4 Ready ticks Project folder for a pinned or workspace folder.
 

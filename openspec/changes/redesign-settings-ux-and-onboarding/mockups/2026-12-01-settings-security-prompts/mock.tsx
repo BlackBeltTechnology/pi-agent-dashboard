@@ -58,16 +58,16 @@ function Disclosure({ label, children, open: o0 = false, testId }: { label: stri
 // ---------------------------------------------------------------------------------------------
 // Page behind the dialogs: a short Folder access stub so the shell is real and Cancel has somewhere to land.
 // ---------------------------------------------------------------------------------------------
-function Behind({ onAdd, hook, hookState, onReview }: { onAdd?: () => void; hook?: boolean; hookState?: "waiting" | "once" | "always" | "never"; onReview?: () => void }) {
+function Behind({ hook, hookState, onReview }: { hook?: boolean; hookState?: "waiting" | "once" | "always" | "never"; onReview?: () => void }) {
   return (
     <div>
-      <PageHeader title="Folder access" description="Where pi may work without asking." />
-      <Section title="Folders pi can use" actions={onAdd && <button type="button" className={BTN} data-testid="add-folder-open" onClick={onAdd}>Add folder</button>}>
-        <ItemRow icon={mdiFolderOutline} title="pi-agent-dashboard" meta={`${ROOT} · read & edit`}
+      <PageHeader title="Folder access" description="What pi may touch without asking, and for how long." />
+      <Section title="Folders pi can use · 2">
+        <ItemRow icon={mdiFolderOutline} title="pi-agent-dashboard" meta="Read & edit" help={ROOT}
           status={hook && hookState === "waiting" ? <SettingsStatusPill tone="neutral">Setup script</SettingsStatusPill> : hook && hookState === "always" ? <SettingsStatusPill tone="success">Setup script runs</SettingsStatusPill> : undefined}
           action={hook && hookState === "waiting" ? <button type="button" className={BTN} data-testid="hook-review" onClick={onReview}>Review</button> : undefined}
           menu={[{ label: "Change to read only" }, { label: "Remove", danger: true }]} />
-        <ItemRow icon={mdiFolderOutline} title="dotfiles" meta="~/dotfiles · read & edit" menu={[{ label: "Change to read only" }, { label: "Remove", danger: true }]} />
+        <ItemRow icon={mdiFolderOutline} title="dotfiles" meta="Read & edit" help="~/dotfiles" menu={[{ label: "Change to read only" }, { label: "Remove", danger: true }]} />
       </Section>
     </div>
   );
@@ -89,7 +89,7 @@ function Lockout({ phase = "never", why: w0 = false, r = "" }: { phase?: LockPha
         <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-[var(--bg-tertiary)] text-[var(--accent-primary)]"><Icon path={mdiLock} size={1} aria-hidden /></div>
         <h1 className="text-xl font-semibold">Open the dashboard on this computer</h1>
         <p className="mt-1 text-[13px] text-[var(--text-secondary)]">Run this once in a terminal on the computer where pi runs.</p>
-        {phase === "expired" && <div className="mt-4"><Fix n={`${r}1`} tip="Expired is not 'never allowed'" block><SettingsNotice tone="warning" testId="lock-expired">Your authorization expired. Run the command again.</SettingsNotice></Fix></div>}
+        {phase === "expired" && <div className="mt-4"><Fix n={`${r}1`} tip="Expired is not 'never allowed'" block><SettingsNotice tone="warning" testId="lock-expired">Your access expired. Run the command again.</SettingsNotice></Fix></div>}
         <div className="mt-4 rounded-xl border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-4">
           <Fix n={`${r}2`} tip="One command, one Copy button" block>
             <div className="flex items-center gap-3">
@@ -149,7 +149,7 @@ function AddFolderPage({ r, open0 = true, trust, fixed }: { r?: string; open0?: 
   const [done, setDone] = useState(false);
   return (
     <Shell overlay={open ? <AddFolderDialog r={r} trust={trust} fixed={fixed} onClose={() => setOpen(false)} added={() => setDone(true)} /> : undefined}>
-      <Behind onAdd={() => setOpen(true)} />
+      <Behind />
       {done && <SettingsNotice tone="success" testId="added-note">Added pi-agent-dashboard. pi is not trusted there.</SettingsNotice>}
     </Shell>
   );
@@ -200,6 +200,13 @@ function HookDialog({ showScript = false, onClose, onChoose, fixed = false, r = 
       <Fix n={`${r}4`} tip="Trust is a separate switch, off" block>
         <TrustRow testId="hook-trust" />
       </Fix>
+      <Fix n={`${r}5`} tip="Each button says how long it lasts" block>
+        <dl data-testid="hook-durations" className="flex flex-col gap-1 text-[12px] text-[var(--text-secondary)]">
+          <div><dt className="inline font-semibold text-[var(--text-primary)]">Run once: </dt><dd className="inline">runs it now, asks again next time.</dd></div>
+          <div><dt className="inline font-semibold text-[var(--text-primary)]">Always for this folder: </dt><dd className="inline">runs it every time, until you change it in Folder settings.</dd></div>
+          <div><dt className="inline font-semibold text-[var(--text-primary)]">Don't run: </dt><dd className="inline">skips it this time, asks again next time.</dd></div>
+        </dl>
+      </Fix>
     </Modal>
   );
 }
@@ -210,7 +217,7 @@ function HookPage({ r, open0 = true, showScript, hook = true, state0 = "waiting"
   return (
     <Shell overlay={open ? <HookDialog r={r} showScript={showScript} fixed={fixed} onClose={() => setOpen(false)} onChoose={setState} /> : undefined}>
       <Behind hook={hook} hookState={state} onReview={() => setOpen(true)} />
-      {state === "always" && <SettingsNotice tone="success">The setup script runs for new worktrees here. Change this in Folder access.</SettingsNotice>}
+      {state === "always" && <SettingsNotice tone="success">The setup script runs for new worktrees here. Change this in Folder settings.</SettingsNotice>}
       {state === "never" && <SettingsNotice tone="info">Not run. Review it again any time.</SettingsNotice>}
     </Shell>
   );
@@ -222,9 +229,12 @@ function HookPage({ r, open0 = true, showScript, hook = true, state0 = "waiting"
 type Choice = "once" | "project" | "stop";
 const JOINED = ["packages/shared/src/protocol.ts", "packages/shared/src/types.ts", "docs/architecture.md"];
 const RUNG_PREFIX: Record<string, string> = { session: "packages/server/", shared: "packages/shared/", project: "", parent: "" };
-function GrantDialog({ choice: c0 = "project", why = false, fixed = false, r = "", onClose, paths = JOINED, rung0 = "project" }: { choice?: Choice; why?: boolean; fixed?: boolean; r?: string; onClose?: () => void; paths?: string[]; rung0?: string }) {
+const RUNG_PATH: Record<string, string> = { session: `${ROOT}/packages/server`, shared: `${ROOT}/packages/shared`, project: ROOT, parent: "~/Projects/Pi-Packages" };
+const NOW = { h: 3, m: 12 }; // fixture clock: 3:12 PM
+const endsAt = (mins: number) => { const t = NOW.h * 60 + NOW.m + mins; return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")} PM`; };
+function GrantDialog({ choice: c0 = "project", why = false, fixed = false, r = "", onClose, paths = JOINED, rung0 = "project", yoloTrust = true, mins0 = "60" }: { choice?: Choice; why?: boolean; fixed?: boolean; r?: string; onClose?: () => void; paths?: string[]; rung0?: string; yoloTrust?: boolean; mins0?: string }) {
   const [choice, setChoice] = useState<Choice>(c0);
-  const [mins, setMins] = useState("60");
+  const [mins, setMins] = useState(mins0);
   const [rung, setRung] = useState(rung0);
   const left = paths.filter((x) => !x.startsWith(RUNG_PREFIX[rung] ?? ""));
   return (
@@ -239,8 +249,8 @@ function GrantDialog({ choice: c0 = "project", why = false, fixed = false, r = "
       <Fix n={`${r}1`} tip="Whole project once, not file by file" block>
         <div role="radiogroup" aria-label="How long" className="flex flex-col gap-2">
           <OptionCard testId="grant-project" selected={choice === "project"} onSelect={() => setChoice("project")} title="This project" badge={<SettingsStatusPill tone="success">Recommended</SettingsStatusPill>}
-            summary={<><code className="font-mono">{ROOT}</code> and below.</>}
-            details="pi can read and edit files in this project. Other folders still ask. We remember this for the project." />
+            summary={<><code className="font-mono" data-testid="grant-project-path">{RUNG_PATH[rung]}</code> and below.</>}
+            details="pi can read and edit files in this folder and below. Other folders still ask. We remember this for the project." />
           <OptionCard testId="grant-once" selected={choice === "once"} onSelect={() => setChoice("once")} title="Just this once" summary={paths.length === 1 ? "Only this path, only now." : `Only the ${paths.length} paths listed, only now.`} />
           <OptionCard testId="grant-stop" selected={choice === "stop"} onSelect={() => setChoice("stop")} title="Stop asking for a while" summary="No file questions in this project until the timer ends." />
         </div>
@@ -263,12 +273,14 @@ function GrantDialog({ choice: c0 = "project", why = false, fixed = false, r = "
       </Fix>
       {choice === "stop" && (
         <Fix n={`${r}4`} tip="Stop asking never trusts the folder" block>
-          <SettingsNotice tone="info" testId="grant-pi-trust">Stop asking does not trust this folder in pi. Extensions and servers found there still ask.</SettingsNotice>
+          {yoloTrust
+            ? <SettingsNotice tone="warning" testId="grant-pi-trust">These folders are trusted in pi until it ends. Extensions and servers found there will run.</SettingsNotice>
+            : <SettingsNotice tone="info" testId="grant-pi-trust">Stop asking does not trust this folder in pi. Extensions and servers found there still ask.</SettingsNotice>}
         </Fix>
       )}
       {choice === "stop" && (
         <Fix n={`${r}5`} tip="Timer is visible, always ends" block>
-          <Row label="Stop asking for" testId="grant-timer" note="Ends within 1 hour. A countdown shows at the top of the session; Stop now ends it early." noteTone="warning"
+          <Row label="Stop asking for" testId="grant-timer" note={`Ends at ${endsAt(Number(mins))}. A countdown shows at the top of the session; Stop now ends it early.`} noteTone="warning"
             help="Applies to this project only. Sudo and other folders still ask.">
             <Select label="Duration" width="w-36" value={mins} onChange={setMins} options={[{ value: "15", label: "15 minutes" }, { value: "60", label: "1 hour" }] } />
           </Row>
@@ -312,10 +324,10 @@ function SudoDialog({ wrong = false, remember: r0 = "5", fixed = false, r = "", 
       </Fix>
       <Row stacked label="Your Mac password" help="Kept on this computer and forgotten when the time below ends.">
         <input type="password" aria-label="Your Mac password" aria-invalid={wrong || undefined} defaultValue={wrong ? "••••••••" : ""} className="focus-ring min-h-[32px] w-full rounded-md border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-2 text-[13px] text-[var(--text-primary)] aria-[invalid=true]:border-[var(--severity-error-border)]" />
-        {wrong && <div role="alert" className="text-[12px] text-[var(--severity-error-fg)]">That password didn't work. 2 tries left.</div>}
+        {wrong && <div role="alert" className="text-[12px] text-[var(--severity-error-fg)]">That password didn't work.</div>}
       </Row>
       <Fix n={`${r}2`} tip="Remember for a fixed window" block>
-        <Row label="Remember for" testId="sudo-remember" keyName="sudoCredentialPrompt.cacheMinutes" def="5 min" help="Until then pi will not ask again for sudo. Longer windows follow the operator setting."
+        <Row label="Remember for" testId="sudo-remember" help="Until then pi will not ask again for sudo. Longer windows follow the operator setting."
           note={ends ? `Ends at ${ends}. Ask again after that.` : "pi asks every time."} noteTone={ends ? "warning" : "muted"}>
           <Select label="Remember for" width="w-40" value={remember} onChange={setRemember} options={[{ value: "0", label: "Don't remember" }, { value: "5", label: "5 minutes" }, { value: "15", label: "15 minutes" }, { value: "60", label: "1 hour" }].filter((o) => Number(o.value) <= CACHE_MINUTES)} />
         </Row>
@@ -361,13 +373,12 @@ const mock: Mock = {
     },
     {
       title: "Add folder - trust turned on", width: 1200, fixtures,
-      why: "Turning trust on is allowed, but the wider reach is stated next to the switch. Reopening starts off again.",
+      why: "Turning trust on is allowed, but the wider reach is stated next to the switch. Every new open starts off again.",
       proposed: stage(H, <AddFolderPage trust r="t" />),
       script: [
         { say: "Trust starts off", target: "trust-row", act: "spot" },
         { say: "Turn it on: a warning appears", target: '[data-testid="trust-row"] [role="switch"]', act: "click" },
         { say: "Add the folder", target: "add-folder-confirm", act: "click" },
-        { say: "Reopen: trust is off again", target: "add-folder-open", act: "click" },
       ],
     },
     {
@@ -388,6 +399,7 @@ const mock: Mock = {
         { label: "narrower folder: one path left", proposed: stage(H, <Page overlay={<GrantDialog rung0="shared" r="n" />} />) },
         { label: "the left path asks again", proposed: stage(H, <Page overlay={<GrantDialog paths={["docs/architecture.md"]} r="m" />} />) },
         { label: "Stop asking chosen", proposed: stage(H, <Page overlay={<GrantDialog choice="stop" r="s" />} />) },
+        { label: "Stop asking, 15 minutes, no pi trust", proposed: stage(H, <Page overlay={<GrantDialog choice="stop" mins0="15" yoloTrust={false} r="y" />} />) },
         { label: "while it runs", proposed: stage(260, <div className="bg-[var(--bg-primary)] p-4"><Fix n={1} tip="Countdown pill + Stop now" block><SessionBar /></Fix></div>) },
         { label: "Why? opened", proposed: stage(H, <Page overlay={<GrantDialog why r="w" />} />) },
       ],

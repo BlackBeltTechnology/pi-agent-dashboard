@@ -1,4 +1,4 @@
-// Workspace > Agent instructions: two panes (instruction files only + editor with Preview), scope-aware.
+// Workspace › Agent instructions: two panes (instruction files only + editor with Preview), scope-aware.
 // Current = the REAL Instructions page (SettingsPanel /settings/instructions over the HAR): "No markdown files", no way to create one.
 // Proposed = shared next shell; file list limited to AGENTS.md, CLAUDE.md and .pi/**/*.md with scope badges; "Create AGENTS.md" empty state.
 // Audit: F14 (Global Instructions has no "Create AGENTS.md"; the folder tree lists every .md recursively), F13 (folder settings = a second shell).
@@ -7,8 +7,8 @@
 // Feature map (every old control -> where it is now):
 //   Global Instructions: file list + editor ("Select a file to edit")   -> left pane (files) + right pane (editor), Global scope
 //   Global Instructions: no create                                      -> empty state "Create AGENTS.md" (starter text), also "Add a file" under the list
-//   Folder > Instructions: tree of every .md under the folder           -> Global/folder scope switch; list shows ONLY AGENTS.md, CLAUDE.md, .pi/**/*.md
-//   Folder > Instructions edits only that folder's files                -> badges "This folder" / "Global"; Global files are read-only here with "Edit in Global"
+//   Folder › Instructions: tree of every .md under the folder           -> separate Folder settings page; list shows ONLY AGENTS.md, CLAUDE.md, .pi/**/*.md
+//   Folder › Instructions edits only that folder's files                -> badges "This folder" / "Global"; Global files are read-only here with "Edit in Global"
 //   Editor: free textarea, own save                                     -> monospace editor, Edit | Preview toggle; edits feed the shell Save bar (unsaved count, Discard, Save)
 //   Delete / rename a file                                              -> toolbar ⋮ (Copy path, Delete…) with a confirm
 import { BTN, BTN_PRIMARY, CONTROL, HelpTip, NextPhone, NextSettings, OverflowMenu, PageHeader, ScopeCtx, type SaveState, Segmented } from "@locate/settings-next.tsx";
@@ -261,12 +261,11 @@ function EmptyState({ scope, onCreate }: { scope: Scope; onCreate: () => void })
 }
 
 // ---------------------------------------------------------------------------------------------
-// Page body (follows the rail's scope switch; on a phone the page has its own switch)
+// Page body (Global in Settings; the folder variant is the separate Folder settings page)
 // ---------------------------------------------------------------------------------------------
-function InstructionsBody({ st, inline = false, notice = false }: { st: St; inline?: boolean; notice?: boolean }) {
+function InstructionsBody({ st, notice = false }: { st: St; notice?: boolean }) {
   const ctx = useContext(ScopeCtx);
-  const [local, setLocal] = useState<Scope>("global");
-  const scope: Scope = inline ? local : ctx.scope;
+  const scope: Scope = ctx.scope;
   const entries: Entry[] = [
     ...st.files(scope).map((path) => ({ scope, path })),
     ...(scope === "folder" ? st.files("global").map((path) => ({ scope: "global" as Scope, path })) : []),
@@ -282,7 +281,6 @@ function InstructionsBody({ st, inline = false, notice = false }: { st: St; inli
       <PageHeader
         title="Agent instructions"
         description={scope === "folder" ? `Rules pi reads in ${FOLDER}, on top of Global.` : "Rules pi reads at the start of every session, in every folder."}
-        scopeNote={inline && <Segmented label="Editing" value={scope} onChange={(v) => setLocal(v as Scope)} options={[{ value: "global", label: "Global" }, { value: "folder", label: FOLDER }]} />}
       />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
         <FileList st={st} entries={entries} active={empty ? null : active} scope={scope} onPick={(e) => st.setSel((x) => ({ ...x, [scope]: e.path }))} onAdd={add} />
@@ -308,7 +306,7 @@ function Phone({ init }: { init?: Init }) {
   const st = useInstructions(init);
   return (
     <div style={{ height: 760 }}>
-      <NextPhone page="agent-instructions" saveBar={barOf(st)} pages={{ "agent-instructions": <InstructionsBody st={st} inline /> }} />
+      <NextPhone page="agent-instructions" saveBar={barOf(st)} pages={{ "agent-instructions": <InstructionsBody st={st} /> }} />
     </div>
   );
 }
@@ -332,20 +330,19 @@ const mock: Mock = {
       proposed: <Fix n={1} tip="Files list, editor, Preview" block><Desk /></Fix>,
     },
     {
-      title: "Agent instructions - folder scope", width: 1200, fixtures,
+      title: "Folder settings - Agent instructions", width: 1200, fixtures,
       why: "F14/F13: the folder list showed every .md. Now only instruction files, with scope badges; Global stays read-only here.",
       proposed: <Fix n={2} tip="Folder files + Global badge rows" block><Desk scope="folder" /></Fix>,
     },
     {
-      title: "Agent instructions - edit, preview, switch scope", width: 1200, fixtures,
-      why: "The reviewer judges the loop: pick a file, type, see the Save bar count it, flip Preview, move to the folder.",
+      title: "Agent instructions - edit and preview", width: 1200, fixtures,
+      why: "The reviewer judges the loop: pick a file, type, see the Save bar count it, flip Preview.",
       proposed: <Desk />,
       script: [
         { say: "Pick the Global SYSTEM.md", target: '[data-testid="ai-file-global-pi-agent-system-md"]', act: "click", expect: (d) => !!d.querySelector('textarea[aria-label="Edit SYSTEM.md"]') },
         { say: "Type a new line", target: '[data-testid="ai-textarea"]', act: "type", text: "Keep answers brief. Say what you are unsure about. Prefer examples." },
         { say: "Save bar counts it", target: "next-save-bar", act: "spot", expect: (d) => !!d.querySelector('[data-testid="next-save-bar"]') },
         { say: "Preview", target: '[data-testid="ai-toolbar"] [role="radio"]:nth-child(2)', act: "click", expect: (d) => !!d.querySelector('[data-testid="ai-preview"]') },
-        { say: "Now this folder", target: "next-scope-folder", act: "click", expect: (d) => !!d.querySelector('[data-testid="ai-file-folder-agents-md"]') },
       ],
     },
     {
@@ -378,9 +375,9 @@ const mock: Mock = {
     },
     {
       title: "Agent instructions - phone", phone: true, fixtures,
-      why: "F10: panes stack (files above, editor below); the page carries its own Global / folder switch.",
+      why: "F10: panes stack (files above, editor below); the page is Global only.",
       current: <Issue n={8} tip="Same dead end on a phone" block><div style={{ height: 760 }}><SettingsPage page="instructions" /></div></Issue>,
-      proposed: <Fix n={8} tip="Stacked panes, own scope switch" block><Phone init={DIRTY} /></Fix>,
+      proposed: <Fix n={8} tip="Stacked panes, Global only" block><Phone init={DIRTY} /></Fix>,
     },
   ],
 };

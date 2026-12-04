@@ -1,10 +1,11 @@
 // Decision board (static, no script): the way into a folder's settings.
 // Decided 2026-12-03 (user): Settings is GLOBAL ONLY - no folder picker or switch in Settings (A and C
 // rejected; today's "Global | <folder>" switch has room for one folder only). A folder's settings open
-// from that folder (B). Open: which control in the folder header (I1 / I2). The header already has a
+// from that folder (B): the way in is the first item of the folder ⚙ menu (I2). The header already has a
 // folder-cog "Folder actions" menu, so a second cog is out.
 import { FullSite } from "@locate/full-site.tsx";
 import { NextSettings } from "@locate/settings-next.tsx";
+import { SettingsPage } from "@locate/settings-page.tsx";
 import har from "@locate/settings.har.json";
 import { mdiDotsHorizontal, mdiFolderCogOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
@@ -27,10 +28,14 @@ const mock: Mock = {
   category: "Settings",
   change: "redesign-settings-ux-and-onboarding",
   fixtures,
+  locate: {
+    page: <SettingsPage page="general" />, fixtures, width: 1200, height: H,
+    script: [{ say: "Today, folder settings are a separate screen", target: '[data-testid="settings-nav-rail"]', act: "spot" }],
+  },
   frames: [
     {
       title: "Settings stays global only (decided); rows show which folders differ", width: 1200,
-      why: "No scope control. A folder's own settings open from that folder (card menu - Folder settings).",
+      why: "No scope control. A folder's own settings open from that folder (the folder ⚙ menu, first item: Folder settings).",
       current,
       proposed: <Fix n="1" tip="Differences shown on the row" block>{shell({ scopeUi: "overrides" })}</Fix>,
     },

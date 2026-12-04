@@ -70,7 +70,7 @@ Group membership SHALL respect the folder's existing placement gating rather tha
 an add-to-workspace item SHALL appear only where that affordance renders today, a
 and a remove-from-workspace item only for workspace-owned folders. The menu SHALL NOT contain
 the Pin / Unpin toggle, Group sessions by (urgency sort), Project setup, Skill Atlas, Refresh folder or
-Index now items; they live in Folder settings (Skill Atlas on Settings ▸ Library ▸ Skills). This prohibition covers only the Pin / Unpin toggle: "Remove from sidebar" (which sends `unpin_directory`) stays the menu's last item.
+Index now items; they live in Folder settings (Skill Atlas on Settings › Extend › Library › Skills). This prohibition covers only the Pin / Unpin toggle: "Remove from sidebar" (which sends `unpin_directory`) stays the menu's last item.
 
 The `directory` group SHALL additionally contain a **manage-worktrees** item,
 opening the shared worktree list in `manage` mode for that folder's `cwd`. It is

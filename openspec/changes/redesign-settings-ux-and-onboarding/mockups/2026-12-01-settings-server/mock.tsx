@@ -1,15 +1,15 @@
-// System > Server: honest ports (the port actually serving), idle shutdown, memory, Restart, and a link out for the Gateway.
+// System › Server: honest ports (the port actually serving), idle shutdown, memory, Restart, and a link out for the Gateway.
 // Current = REAL SettingsPanel "server" (shows HTTP Port 8000 while the page is served on :8300). Proposed = NextSettings + field kit.
 // Audit: F12 (HTTP Port 8000 on :8300; "Enable Gateway" on while Gateway page says "Not connected"), F11 (jargon), P7 (honest state).
 //
 // Feature map (every control on today's Server page -> where it is now):
-//   HTTP Port                                     -> Ports > "Web port" + a live line "Serving on :8300 · saved value 8000 applies after restart"
-//   Pi Gateway Port + "Currently serving bridges on a local socket: …" -> Ports > "pi connection port" + plain live line about the socket
-//   Listen Interface (Local only / All interfaces / Specific interface) -> Ports > "Who can connect" (same 3 choices, why in the `?`)
+//   HTTP Port                                     -> Ports › "Web port" + a live line "Serving on :8300 · saved value 8000 applies after restart"
+//   Pi Gateway Port + "Currently serving bridges on a local socket: …" -> Ports › "pi connection port" + plain live line about the socket
+//   Listen Interface (Local only / All interfaces / Specific interface) -> Ports › "Who can connect" (same 3 choices, why in the `?`)
 //   Auto Shutdown + Idle before shutdown (s)      -> Idle shutdown section (unchanged, second field appears when on)
-//   Gateway: Enable Gateway, Enable Watchdog, Probe interval, Failure Threshold, Probe timeout -> REMOVED here: ItemRow link to Security & access > Remote access > Tunnel (all five kept there)
-//   Server memory (V8 heap) > Server heap ceiling + divergence warning -> Memory section "Server memory limit" + the running-vs-saved line
-//   Memory Limits: Max Events/Session, Max Bytes/Session, Max string truncation, Max WebSocket buffer, Max Total Event Bytes, Max Cached Sessions, Max Replay Events -> Memory > Advanced "Session memory limits" (7 Rows, key + default in the `?`)
+//   Gateway: Enable Gateway, Enable Watchdog, Probe interval, Failure Threshold, Probe timeout -> REMOVED here: ItemRow link to Security & access › Remote access › Tunnel (all five kept there)
+//   Server memory (V8 heap) › Server heap ceiling + divergence warning -> Memory section "Server memory limit" + the running-vs-saved line
+//   Memory Limits: Max Events/Session, Max Bytes/Session, Max string truncation, Max WebSocket buffer, Max Total Event Bytes, Max Cached Sessions, Max Replay Events -> Memory › Advanced "Session memory limits" (7 Rows, key + default in the `?`)
 //   Header Restart button                          -> "Restart server" ItemRow (facts in the meta line) on this page + Save bar "Saved · Restart now"
 import { Advanced, BTN, BTN_PRIMARY, ItemRow, NextPhone, NextSettings, NumberInput, PageHeader, Row, type SaveState, Section, Select, Switch } from "@locate/settings-next.tsx";
 import { SettingsPage } from "@locate/settings-page.tsx";
@@ -71,11 +71,6 @@ function ServerBody({ saved = 8000, edit, serving = 8300, pending = false, resta
           status={<SettingsStatusPill tone="success">Tunnel up</SettingsStatusPill>}
           action={<button type="button" data-testid="next-remote-link" className={BTN}>Open</button>} />
       </Section>
-      <Section title="Restart">
-        <ItemRow title="Restart server" testId="server-restart" meta="Running since 09:12 today (up 7 h) · 3 sessions keep going"
-          action={<button type="button" className={restartPrimary ? BTN_PRIMARY : BTN} data-testid="settings-restart-button" data-restart-pending={pending ? "true" : "false"}><Icon path={mdiRestart} size={0.6} aria-hidden />Restart server{pending && <span data-testid="settings-restart-pending-dot" role="img" aria-label="Restart pending" className="ml-1 inline-block size-2 rounded-full bg-[var(--severity-warning-fg)]" />}</button>} />
-        {pending && <SettingsNotice tone="info">Saved changes to the web port and memory apply when the server restarts.</SettingsNotice>}
-      </Section>
       <Advanced count={7} label="Session memory limits">
         <Num label="Events kept per session" testId="server-max-events" keyName="memoryLimits.maxEventsPerSession" value={200} help="Older events are trimmed from the middle so the start of the chat survives. 0 = unlimited. Needs a restart." />
         <Num label="Size kept per session" unit="MiB" testId="server-max-bytes" keyName="memoryLimits.maxBytesPerSession" value={64} help="Oldest tool and subagent noise goes first. A floor applies; health shows the effective value. 0 = unlimited." />
@@ -85,6 +80,11 @@ function ServerBody({ saved = 8000, edit, serving = 8300, pending = false, resta
         <Num label="Sessions kept in memory" testId="server-max-cached" keyName="memoryLimits.maxCachedSessions" value={100} help="Beyond this, the least recently used idle session is evicted." />
         <Num label="Events sent when reopening" testId="server-max-replay" keyName="memoryLimits.maxReplayEvents" value={500} help="Keeps the start and the latest messages; earlier ones load on demand. 0 = unlimited." />
       </Advanced>
+      <Section title="Restart">
+        <ItemRow title="Restart server" testId="server-restart" meta="Running since 09:12 today (up 7 h) · 3 sessions keep going"
+          action={<button type="button" className={restartPrimary ? BTN_PRIMARY : BTN} data-testid="settings-restart-button" data-restart-pending={pending ? "true" : "false"}><Icon path={mdiRestart} size={0.6} aria-hidden />Restart server{pending && <span data-testid="settings-restart-pending-dot" role="img" aria-label="Restart pending" className="ml-1 inline-block size-2 rounded-full bg-[var(--severity-warning-fg)]" />}</button>} />
+        {pending && <SettingsNotice tone="info">Saved changes to the web port and memory apply when the server restarts.</SettingsNotice>}
+      </Section>
     </>
   );
 }

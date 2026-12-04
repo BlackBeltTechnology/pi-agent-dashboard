@@ -1,4 +1,4 @@
-// Extend > Services: tabs Services / Runtimes. Plain descriptions; runtime detection that cannot hang.
+// Extend › Services: tabs Services / Runtimes. Plain descriptions; runtime detection that cannot hang.
 // Current = the REAL pages (SettingsPanel /settings/services and /settings/runtimes). Proposed = shared next shell.
 // Audit: F11 (jargon: "Host VM", "hypervisor", "unavailable"), F12 (state truth), F4 (two rail items for one idea).
 // Feature map (every old control -> where it is now):

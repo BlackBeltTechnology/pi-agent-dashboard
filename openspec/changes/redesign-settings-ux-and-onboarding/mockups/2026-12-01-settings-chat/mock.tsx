@@ -1,28 +1,28 @@
-// Settings > Workspace > Chat: the chat display toggles, regrouped.
+// Settings › Workspace › Chat: the chat display toggles, regrouped.
 // Current = the REAL SettingsPanel "general", scrolled to "Chat display" (~25 switches, 7x the same sentence, F6).
 // Proposed = shared next shell + Message elements / Reasoning (nested dependency chain) / Tool calls / Files, Advanced for the rest.
 // Audit: F6 (54 toggles on General, one sentence repeated 7x), F11 (jargon: "om.* memory telemetry", "reasoning inline flow").
 //
-// Feature map (General > Chat display today -> proposed):
-//   Token stats bar (tokenStatsBar)                      -> Message elements > Token and cost line
-//   Context usage bar (contextUsageBar)                  -> Message elements > Context usage bar
-//   Turn metadata separators (turnMetadata)              -> Message elements > Line between turns
-//   Per-turn change summary (changeSummaryTable)         -> Message elements > Files changed per turn
-//   Reserve process line at idle (reserveProcessLineAtIdle) -> Message elements > Keep the status line's space when idle
-//   Extension notifications (notifyMinLevel)             -> Message elements > Extension notifications
-//   Fluid chat motion (chatMotion)                       -> Message elements > Smooth motion
-//   Reasoning blocks (reasoning)                         -> Reasoning > Show the model's reasoning (parent)
+// Feature map (General › Chat display today -> proposed):
+//   Token stats bar (tokenStatsBar)                      -> Message elements › Token and cost line
+//   Context usage bar (contextUsageBar)                  -> Message elements › Context usage bar
+//   Turn metadata separators (turnMetadata)              -> Message elements › Line between turns
+//   Per-turn change summary (changeSummaryTable)         -> Message elements › Files changed per turn
+//   Reserve process line at idle (reserveProcessLineAtIdle) -> Message elements › Keep the status line's space when idle
+//   Extension notifications (notifyMinLevel)             -> Message elements › Extension notifications
+//   Fluid chat motion (chatMotion)                       -> Message elements › Smooth motion
+//   Reasoning blocks (reasoning)                         -> Reasoning › Show the model's reasoning (parent)
 //   Reasoning auto-collapse (reasoningAutoCollapseMs)    -> Reasoning > nested under parent, disabled when parent off
 //   Keep reasoning open until turn ends                  -> Reasoning > nested under auto-collapse, disabled when it is 0 / parent off
 //   Inline reasoning flow (reasoningInlineFlow)          -> Reasoning > nested under parent ("No height limit")
 //   Keep tool groups collapsed (toolGroupDefaultCollapsed) -> Tool calls
-//   Tool result bodies (toolResults)                     -> Tool calls > Show what a tool returned
-//   Tool types Read / Bash / Edit-Write / Agent / Other  -> Tool calls > "Show these tools" (5 chips)
-//   Debug events (debugTools)                            -> Advanced > Show raw bridge events
-//   Custom event groups (7 groups + the 7x sentence)     -> Advanced > Extension entries (sentence once)
+//   Tool result bodies (toolResults)                     -> Tool calls › Show what a tool returned
+//   Tool types Read / Bash / Edit-Write / Agent / Other  -> Tool calls › "Show these tools" (5 chips)
+//   Debug events (debugTools)                            -> Advanced › Show raw bridge events
+//   Custom event groups (7 groups + the 7x sentence)     -> Advanced › Extension entries (sentence once)
 //   Reset to defaults                                    -> page footer link
-//   Editor large-file limit (editor.largeFileLimitMb)    -> Files > Large-file limit (1-256 MB, inline validation)
-import { Advanced, BTN, NextPhone, NextSettings, NumberInput, PageHeader, Row, Section, Select, Switch } from "@locate/settings-next.tsx";
+//   Editor large-file limit (editor.largeFileLimitMb)    -> Files › Large-file limit (1-256 MB, inline validation)
+import { Advanced, BTN, HelpTip, NextPhone, NextSettings, NumberInput, PageHeader, Row, Section, Select, Switch } from "@locate/settings-next.tsx";
 import { SettingsPage } from "@locate/settings-page.tsx";
 import har from "@locate/settings.har.json";
 import { SettingsStatusPill } from "@rt/settings-fields.tsx";
@@ -98,7 +98,7 @@ function ChatBody({ dirty = false, limit = "10", limitError }: { dirty?: boolean
   );
   return (
     <>
-      <PageHeader title="Chat" description="Choose what the chat view shows. A session can override this from its View menu." />
+      <PageHeader title="Chat" description={<>Choose what the chat view shows.<HelpTip label="Chat view">A session can override this from its View menu.</HelpTip></>} />
       <Section title="Message elements">
         {sw("tokens", "Token and cost line", tokens, setTokens, "tokenStatsBar", "Token counts and cost under each answer.")}
         {sw("context", "Context usage bar", ctx, setCtx, "contextUsageBar", "How full the model's context window is. Hide it if you never reach the limit.", { status: changed })}
@@ -108,7 +108,7 @@ function ChatBody({ dirty = false, limit = "10", limitError }: { dirty?: boolean
         {sw("motion", "Smooth motion", motion, setMotion, "chatMotion", "Animate new rows and glide to the newest text. Off automatically if your system asks for reduced motion.")}
         <Row label="Extension notifications" testId="chat-notify" keyName="notifyMinLevel" help="Errors and questions that need an answer always appear.">
           <Select label="Extension notifications" value={notify} onChange={setNotify}
-            options={[{ value: "all", label: "Everything" }, { value: "success", label: "Results and problems" }, { value: "warnings", label: "Problems only" }, { value: "errors", label: "Failures only" }]} />
+            options={[{ value: "all", label: "Everything" }, { value: "success", label: "Results and warnings" }, { value: "warnings", label: "Warnings only" }, { value: "errors", label: "Failures only" }]} />
         </Row>
       </Section>
 

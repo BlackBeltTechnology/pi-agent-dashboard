@@ -24,20 +24,20 @@ A Settings or Folder settings URL that names a retired page id SHALL `replace`-n
 
 ### Requirement: Library tabs are addressed by URL
 
-Settings ▸ Library SHALL be addressed as `/settings/library/<tab>` and Folder settings ▸ Library as `/folder/:cwd/settings/library/<tab>`, with `<tab>` one of `skills`, `agents`, `prompts`, `themes`. Folder settings SHALL match `/folder/:encodedCwd/settings/:page?/:sub?`; the second segment SHALL be read only for `library`. Switching tabs SHALL change the URL; `/settings/library` with no tab SHALL open Skills.
+Settings › Extend › Library SHALL be addressed as `/settings/library/<tab>` and Folder settings › Library as `/folder/:cwd/settings/library/<tab>`, with `<tab>` one of `skills`, `agents`, `prompts`, `themes`. Folder settings SHALL match `/folder/:encodedCwd/settings/:page?/:sub?`; the second segment SHALL be read only for `library`. Switching tabs SHALL change the URL; `/settings/library` with no tab SHALL open Skills.
 
 #### Scenario: Library tab deep link
 - **WHEN** a client navigates directly to `/settings/library/prompts`
-- **THEN** Settings ▸ Library SHALL render with the Prompts tab selected
+- **THEN** Settings › Extend › Library SHALL render with the Prompts tab selected
 - **AND** the URL SHALL remain `/settings/library/prompts`
 
 #### Scenario: Folder Library tab deep link
 - **WHEN** a client navigates directly to `/folder/<encodedCwd>/settings/library/agents`
-- **THEN** Folder settings ▸ Library SHALL render with the Agents tab selected
+- **THEN** Folder settings › Library SHALL render with the Agents tab selected
 
 #### Scenario: Second folder segment ignored elsewhere
 - **WHEN** a client navigates directly to `/folder/<encodedCwd>/settings/session-cards/anything`
-- **THEN** Folder settings ▸ Session cards SHALL render and the trailing segment SHALL be ignored
+- **THEN** Folder settings › Session cards SHALL render and the trailing segment SHALL be ignored
 
 ## MODIFIED Requirements
 

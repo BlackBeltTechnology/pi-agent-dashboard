@@ -18,7 +18,7 @@ First-run setup SHALL have its own route, `/setup` (deep link and resume), not t
 - **THEN** **Continue** SHALL be disabled
 
 ### Requirement: Setup steps and order
-After unlock, the steps SHALL be, in order: Welcome, Connect a model, Default model, Project folder, Pair your phone, Ready. Pair your phone SHALL be included only when the Welcome choice is "This computer and my phone" or "From anywhere"; with "Only this computer" there SHALL be 5 steps.
+After unlock, the steps SHALL be, in order: Welcome, Connect a model, Default model, Project folder, "Pair your phone (optional)", Ready. Pair your phone SHALL be included only when the Welcome choice is "This computer and my phone" or "From anywhere"; with "Only this computer" there SHALL be 5 steps.
 
 #### Scenario: Only this computer has five steps
 - **GIVEN** "Only this computer" is chosen on Welcome
@@ -29,12 +29,24 @@ After unlock, the steps SHALL be, in order: Welcome, Connect a model, Default mo
 - **THEN** the step indicator SHALL count 6 steps with Pair your phone before Ready
 
 ### Requirement: Step indicator
-Every step after unlock SHALL show a progress bar (`role="progressbar"`, label "Setup progress") with one segment per step: done steps green, the current step accent, later steps neutral, skipped steps amber. Below it: "Step <n> of <total> · <step name>" and "Saved. You can close this page and come back."
+Every step after unlock SHALL show a progress bar (`role="progressbar"`, label "Setup progress"), one segment per step: done green, current accent, later neutral, skipped amber (also when current). Below it: "Get started <k> of 3 · <step name>" on the three counted steps, "Get started · <step name>" on Welcome and Ready, "Optional · <step name>" on the phone step, and "Saved. You can close this page and come back."
 
 #### Scenario: Indicator names the step
 - **GIVEN** Only this computer and the Default model step
-- **THEN** the indicator SHALL read "Step 3 of 5 · Default model"
+- **THEN** the indicator SHALL read "Get started 2 of 3 · Default model"
 - **AND** SHALL show "Saved. You can close this page and come back."
+
+#### Scenario: Phone step is optional
+- **GIVEN** "This computer and my phone" and the phone step
+- **THEN** the indicator SHALL read "Optional · Pair your phone (optional)"
+
+#### Scenario: Welcome and Ready are not counted
+- **WHEN** the Welcome step or the Ready step renders
+- **THEN** the indicator SHALL read "Get started · Welcome" or "Get started · Ready"
+
+#### Scenario: Skipped current step stays amber
+- **GIVEN** Connect a model was skipped and the user goes back to it
+- **THEN** its segment SHALL stay amber, titled "Connect a model: skipped"
 
 ### Requirement: Unlock screen for an unauthorized browser
 When the browser is not authorized for local control, `/setup` SHALL first show the one full-page lockout screen of `trust-and-credential-boundaries` (no separate setup unlock screen), with its command, "Copy command", other-browser line and waiting status. Once the command authorized this browser, it SHALL show "Unlocked. Opening setup…" and go to Welcome on the start page. The local proof SHALL still be required.
@@ -92,7 +104,7 @@ On **Continue**, Welcome SHALL write the chosen preset's existing config keys th
 - **GIVEN** an install without sign-in and "From anywhere" selected on Welcome
 - **WHEN** the user activates **Continue**
 - **THEN** the preset's non-tunnel keys SHALL be written and `tunnel.enabled` SHALL stay off
-- **AND** Welcome SHALL show "Tunnel stays off until sign-in is set up in Security › Remote access." and Connect a model SHALL open
+- **AND** Welcome SHALL show "Set up sign-in first. It is in Security & access › Remote access." with a "Set up sign-in" button and Connect a model SHALL open
 
 ### Requirement: Restart before pairing when the address changes
 When the Welcome preset changes `bindHost`, **Continue** SHALL show "Restart now" (the existing restart action) before Pair your phone. Pair your phone SHALL show its address and QR code only once the server answers on the LAN address; until then it SHALL show "Waiting for the restart…".
@@ -229,7 +241,7 @@ The Project folder step SHALL show a "Trust this folder" switch that is OFF by d
 - **THEN** no setup-script prompt SHALL appear and the step SHALL show "No setup script in this folder, nothing else to approve."
 
 ### Requirement: Optional phone pairing step
-Pair your phone SHALL show a QR code, the 6-digit pairing code, "Valid 5 min · <address>/pair" and the status "Waiting for your phone…", which turns into "<device> is paired." It SHALL offer "Pair later in Settings › Devices", which goes to Ready without pairing. The step is optional and SHALL NEVER count toward Get started or setup finished; "Pair later" SHALL NOT be remembered. When the code expires, the step SHALL show "Code expired" and a "New code" button.
+Pair your phone SHALL show a QR code, the 6-digit pairing code, "Valid 5 min · <address>/pair" and the status "Waiting for your phone…", which turns into "<device> is paired." It SHALL offer "Pair later in Settings › Security & access › Devices", which goes to Ready without pairing. The step is optional and SHALL NEVER count toward Get started or setup finished; "Pair later" SHALL NOT be remembered. When the code expires, the step SHALL show "Code expired" and a "New code" button.
 
 #### Scenario: Phone pairs
 - **GIVEN** the Pair your phone step
@@ -237,8 +249,8 @@ Pair your phone SHALL show a QR code, the 6-digit pairing code, "Valid 5 min · 
 - **THEN** the status SHALL read "Dana's iPhone is paired." and **Continue** SHALL be enabled
 
 #### Scenario: Pair later
-- **WHEN** the user activates "Pair later in Settings › Devices"
-- **THEN** Ready SHALL open with the Phone row not ticked
+- **WHEN** the user activates "Pair later in Settings › Security & access › Devices"
+- **THEN** Ready SHALL open with the "Phone (optional)" row not ticked
 - **AND** Get started SHALL NOT count Pair your phone, and an unpaired phone SHALL NOT keep setup unfinished
 
 #### Scenario: Pairing code expires
@@ -248,7 +260,7 @@ Pair your phone SHALL show a QR code, the 6-digit pairing code, "Valid 5 min · 
 - **AND** activating "New code" SHALL show a fresh 6-digit code valid for 5 minutes
 
 ### Requirement: Ready ticks only verified steps
-Ready SHALL list: This computer is unlocked, the chosen preset, Model provider, Default model, Project folder, and Phone (phone presets only). A row SHALL be ticked only for a verified state: a provider whose model list loads, a set `defaultModel` that resolves, a folder pinned or in a workspace, a paired phone. An unticked row SHALL show a warning marker and its fix button (Connect, Choose, Add folder, Pair).
+Ready SHALL list: This computer is unlocked, the chosen preset, Model provider, Default model, Project folder, and "Phone (optional)" (phone presets only). A row SHALL be ticked only for a verified state: a provider whose model list loads, a set `defaultModel` that resolves, a folder pinned or in a workspace, a paired phone. An unticked row SHALL show a warning marker and its fix button (Connect, Choose, Add folder, Pair).
 
 #### Scenario: Verified rows are ticked
 - **GIVEN** Anthropic tested with 14 models, claude-sonnet-5-5 chosen and the folder added
@@ -332,7 +344,7 @@ While setup is unfinished, the Settings rail and the phone Settings list (never 
 #### Scenario: Resume from Settings
 - **GIVEN** "Only this computer" is saved and Connect a model is done
 - **WHEN** the user activates "Get started 1 of 3" in the Settings rail
-- **THEN** the start page SHALL open at Default model with "Step 3 of 5 · Default model"
+- **THEN** the start page SHALL open at Default model with "Get started 2 of 3 · Default model"
 - **AND** the first two indicator bars SHALL show as done
 
 #### Scenario: Phone preset still counts three

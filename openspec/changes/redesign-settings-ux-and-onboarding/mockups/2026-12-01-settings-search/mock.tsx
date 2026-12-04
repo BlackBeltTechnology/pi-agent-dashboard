@@ -9,7 +9,7 @@
 //   `/` or Cmd/Ctrl+K focuses the box · keyword matches say why ("matches tunnel") · config keys match
 //   · changed fields keep a dot · unsaved edits are guarded (Save / Discard / Stay) · folder scope
 //   searches this folder first, then "Global" settings that affect folders.
-import { ADDON_PAGES, Advanced, BTN, BTN_PRIMARY, FlashCtx, findItem, NEXT_GROUPS, NextPhone, NextSettings, NumberInput, PageHeader, Row, type SearchHit, Section, Select, Switch, TextInput } from "@locate/settings-next.tsx";
+import { ADDON_PAGES, Advanced, BTN, BTN_PRIMARY, FlashCtx, HelpTip, findItem, NEXT_GROUPS, NextPhone, NextSettings, NumberInput, PageHeader, Row, type SearchHit, Section, Select, Switch, TextInput } from "@locate/settings-next.tsx";
 import { type Entry, INDEX, settingsSearch as search } from "@locate/settings-index.ts";
 import { SettingsPage } from "@locate/settings-page.tsx";
 import har from "@locate/settings.har.json";
@@ -48,7 +48,7 @@ function PageBody({ page }: { page: string }) {
   const adv = entries.filter((e) => e.section === "Advanced");
   return (
     <>
-      <PageHeader title={f?.item.label ?? page} description="A sketch of this page from the search index. Its own mock draws it in full." />
+      <PageHeader title={f?.item.label ?? page} description={<>A sketch of this page from the search index.<HelpTip label="This sketch">Its own mock draws it in full.</HelpTip></>} />
       {[...new Set(normal.map((e) => e.section))].map((s) => (
         <Section key={s} title={s}>{normal.filter((e) => e.section === s).map((e) => <Field key={e.id} e={e} />)}</Section>
       ))}
@@ -138,11 +138,11 @@ const mock: Mock = {
     },
     {
       title: "Settings search - config key (script)", width: 1200,
-      why: "Config keys work too: bypassHosts lands in Overview > Advanced, opened for you (P2, P6).",
+      why: "Config keys work too: bypassHosts lands in Overview › Advanced, opened for you (P2, P6).",
       proposed: frameOf(shell()),
       script: [
         { say: "Type a config key", target: IN, act: "type", text: "bypassHosts", expect: (d) => !!d.querySelector('[data-testid="search-hit-bypass-hosts"]') },
-        { say: "Security & access > Overview > Advanced", target: "search-hit-bypass-hosts", act: "spot" },
+        { say: "Security & access › Overview › Advanced", target: "search-hit-bypass-hosts", act: "spot" },
         { say: "Pick it", target: "search-hit-bypass-hosts", act: "click", expect: (d) => !!d.querySelector('[data-flash="true"]') },
         { say: "Advanced opens, the field pulses", target: '[data-flash="true"]', act: "spot" },
       ],

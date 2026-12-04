@@ -2,29 +2,29 @@
 
 ### Requirement: The sudo prompt shows the command and a bounded Remember for
 
-The sudo modal SHALL be titled "pi needs your password for sudo", SHALL show each command in flight in full under "pi wants to run", a password field and a "Remember for" select. Its options SHALL be "Just this time", "15 minutes" and "1 hour", plus the configured `cacheMinutes` window (already clamped 0–60 on parse) when it is none of these, preselected. Options longer than `cacheMinutes` SHALL be hidden. When `cacheMinutes` is 0 only "Just this time" SHALL be offered.
+The sudo modal SHALL be titled "pi needs your password for sudo", SHALL show each command in flight in full under "pi wants to run", a password field and a "Remember for" select. Its options SHALL be "Don't remember", "5 minutes", "15 minutes" and "1 hour", plus the configured `cacheMinutes` window (already clamped 0–60 on parse) when it is none of these, preselected. Options longer than `cacheMinutes` SHALL be hidden. When `cacheMinutes` is 0 only "Don't remember" SHALL be offered.
 
 #### Scenario: Default follows the configured window
 
 - **GIVEN** `sudoCredentialPrompt.cacheMinutes` is 5
 - **WHEN** the sudo modal opens
-- **THEN** "Remember for" SHALL offer only Just this time and 5 minutes, with "5 minutes" selected
+- **THEN** "Remember for" SHALL offer only "Don't remember" and "5 minutes", with "5 minutes" selected
 
 #### Scenario: Longer choices are hidden
 
 - **GIVEN** `sudoCredentialPrompt.cacheMinutes` is 15
 - **WHEN** the sudo modal opens
-- **THEN** "Remember for" SHALL offer Just this time and 15 minutes, with "15 minutes" selected, and SHALL NOT offer "1 hour"
+- **THEN** "Remember for" SHALL offer "Don't remember", "5 minutes" and "15 minutes", with "15 minutes" selected, and SHALL NOT offer "1 hour"
 
 #### Scenario: Ask every time is respected
 
 - **GIVEN** `sudoCredentialPrompt.cacheMinutes` is 0
 - **WHEN** the sudo modal opens
-- **THEN** "Remember for" SHALL offer only "Just this time"
+- **THEN** "Remember for" SHALL offer only "Don't remember"
 
 ### Requirement: The Remember for choice shows its end time
 
-A chosen window SHALL show the note "Ends at <time>. Ask again after that."; "Just this time" SHALL show "pi asks every time." A rejected password SHALL mark the field invalid with "That password didn't work." and SHALL cache nothing.
+A chosen window SHALL show the note "Ends at <time>. Ask again after that."; "Don't remember" SHALL show "pi asks every time." A rejected password SHALL mark the field invalid with "That password didn't work." and SHALL cache nothing.
 
 #### Scenario: Remember for one hour
 
@@ -32,9 +32,9 @@ A chosen window SHALL show the note "Ends at <time>. Ask again after that."; "Ju
 - **WHEN** the operator picks "1 hour" at 3:42 PM and runs the command
 - **THEN** the note SHALL have read "Ends at 4:42 PM. Ask again after that." and pi SHALL ask again for sudo after 4:42 PM
 
-#### Scenario: Just this time
+#### Scenario: Don't remember
 
-- **WHEN** the operator picks "Just this time"
+- **WHEN** the operator picks "Don't remember"
 - **THEN** the note SHALL read "pi asks every time." and the password SHALL NOT be cached
 
 #### Scenario: Wrong password
@@ -44,7 +44,7 @@ A chosen window SHALL show the note "Ends at <time>. Ask again after that."; "Ju
 
 ### Requirement: Secrets shows how long sudo is remembered
 
-Security & access ▸ Secrets SHALL have a "Sudo" section with a "Remember sudo for" select writing `cacheMinutes` through the Save bar. Its options SHALL be "Ask every time" (0), "15 minutes" and "1 hour", plus the stored value when it is none of these (default "5 minutes"). No option SHALL exceed 60 minutes (`cacheMinutes` is already clamped 0–60 on parse). With a window chosen the row note SHALL read "Next prompt after <window>."
+Security & access › Secrets SHALL have a "Sudo" section with a "Remember sudo for" select writing `cacheMinutes` through the Save bar. Its options SHALL be "Ask every time" (0), "5 minutes" (the default), "15 minutes", "30 minutes" and "1 hour", plus the stored value when it is none of these. No option SHALL exceed 60 minutes (`cacheMinutes` is already clamped 0–60 on parse). With a window chosen the row note SHALL read "Next prompt after <window>."
 
 #### Scenario: Ask every time
 
@@ -93,7 +93,7 @@ This is a protocol change: the `sudo_credential_response` message (browser → s
 ## MODIFIED Requirements
 
 ### Requirement: In-memory per-session password cache
-The bridge SHALL cache the entered password in memory only, per session, for the window chosen in the modal's "Remember for" (default `sudoCredentialPrompt.cacheMinutes`, default 5, 0 disables; never more than min(`cacheMinutes`, 60) minutes; "Just this time" stores nothing) from entry, and SHALL answer a gated helper request from a fresh entry with no modal. It SHALL clear the cache on session end or restart, server-connection loss, explicit forget, expiry, disable or a rejected password.
+The bridge SHALL cache the entered password in memory only, per session, for the window chosen in the modal's "Remember for" (default `sudoCredentialPrompt.cacheMinutes`, default 5, 0 disables; never more than min(`cacheMinutes`, 60) minutes; "Don't remember" stores nothing) from entry, and SHALL answer a gated helper request from a fresh entry with no modal. It SHALL clear the cache on session end or restart, server-connection loss, explicit forget, expiry, disable or a rejected password.
 
 #### Scenario: Reuse within the window skips the modal
 - **WHEN** a second sudo in the same session runs 2 minutes after a successful entry with the default window
@@ -117,7 +117,7 @@ The bridge SHALL cache the entered password in memory only, per session, for the
 
 #### Scenario: Cache is never persisted
 - **WHEN** the cache holds a canary password
-- **THEN** no disk file, log line, transcript, JSONL or message to the LLM contains it, and `cacheMinutes=0` or "Just this time" stores nothing
+- **THEN** no disk file, log line, transcript, JSONL or message to the LLM contains it, and `cacheMinutes=0` or "Don't remember" stores nothing
 
 #### Scenario: Gate precedes the cache
 - **WHEN** a helper request fails the in-flight or single-pending gate while the cache is fresh

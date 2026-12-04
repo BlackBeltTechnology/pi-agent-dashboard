@@ -1,14 +1,14 @@
-// Models > Default model & roles: ONE Default model (+ thinking level) for new sessions, the proxy and pi; roles with presets.
+// Models › Default model & roles: ONE Default model (+ thinking level) for new sessions, the proxy and pi; roles with presets.
 // Current = REAL SettingsPanel "providers" (the proxy's own Default Model field). The Model roles plugin page is NOT mountable in the shared SettingsPage
 // (its plugin slot registry is empty there: the page renders only its header card), so the 7 orange warnings are described in `why`, not drawn.
 // Proposed = NextSettings + the REAL ModelSelector (@app) with the merged model/thinking chip; roles list is the roles page content, calmer.
 // Audit: F7 (Default model lives in 4 places that disagree), F11 (7 orange "No model assigned" warnings).
 //
 // Feature map (every control today -> where it is now):
-//   Sessions > New session defaults: Default model + thinking          -> Default model card here (Sessions keeps a read-only link row)
-//   pi settings > Default model row (defaultProvider/defaultModel/defaultThinkingLevel, "Open Default model") -> same card; the pi page row becomes a link here
-//   Providers > API Proxy > Default Model (optional)                    -> "Model proxy: follows Default model" row; override lives in Model proxy > Advanced
-//   Model roles page: Enabled switch, plugin details                    -> Advanced > "Roles add-on" (Row + Switch)
+//   Sessions › New session defaults: Default model + thinking          -> Default model card here (Sessions keeps a read-only link row)
+//   pi settings › Default model row (defaultProvider/defaultModel/defaultThinkingLevel, "Open Default model") -> same card; the pi page row becomes a link here
+//   Providers › API Proxy › Default Model (optional)                    -> "Model proxy: follows Default model" row; override lives in Model proxy › Advanced
+//   Model roles page: Enabled switch, plugin details                    -> Advanced › "Roles add-on" (Row + Switch)
 //   Roles: @planning @coding @compact @fast @review @vision @research @naming -> one Row each (? = what it does, Select, "Use default model" first); "Own model" pill only when overridden
 //   Role: + Add custom role                                             -> "Add custom role" under Custom
 //   Role: + Save current as preset (and apply presets)                  -> Presets chips + "Save current as preset"
@@ -116,10 +116,10 @@ function Pointer({ where, was, now }: { where: string; was: string; now: ReactNo
 function Places() {
   return (
     <div className="grid gap-3 p-4 bg-[var(--bg-primary)]" style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
-      <Pointer where="Sessions > New sessions" was="Default model [select] Thinking level [select]" now={<><b>Default model</b> claude-sonnet-5-5 · medium <span className="text-[var(--text-secondary)]">Change in Models</span></>} />
-      <Pointer where="pi > Model and thinking" was="defaultProvider / defaultModel / defaultThinkingLevel" now={<><b>Default model</b> managed in Models, Default model & roles</>} />
+      <Pointer where="Sessions › New sessions" was="Default model [select] Thinking level [select]" now={<><b>Default model</b> claude-sonnet-5-5 · medium <span className="text-[var(--text-secondary)]">Open in Models</span></>} />
+      <Pointer where="pi › Model and thinking" was="defaultProvider / defaultModel / defaultThinkingLevel" now={<><b>Default model</b> managed in Models, Default model & roles</>} />
       <Pointer where="Model proxy" was="Default Model (optional) [text box]" now={<><b>Follows the Default model</b> <span className="text-[var(--text-secondary)]">Override under Advanced</span></>} />
-      <Pointer where="Model roles (plugin page)" was="Plugins > Model roles" now={<><b>Roles</b> now live under Default model & roles</>} />
+      <Pointer where="Model roles (plugin page)" was="Plugins › Model roles" now={<><b>Roles</b> now live under Default model & roles</>} />
     </div>
   );
 }
@@ -129,7 +129,7 @@ function UnsetFrame() {
   const [model, setModel] = useState("");
   return (
     <div style={{ height: H }}>
-      <NextSettings page="default-model" setup={{ done: model ? 3 : 2, total: 3 }}
+      <NextSettings page="default-model" setup={{ done: model ? 2 : 1, total: 3 }}
         railStatus={model ? undefined : { "default-model": { tone: "warning", label: "Not set" } }}
         children={<DefaultModelBody unset onModel={setModel} />} />
     </div>

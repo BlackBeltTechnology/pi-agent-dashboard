@@ -1,22 +1,22 @@
 ## ADDED Requirements
 
-### Requirement: The Access surface is Security & access ▸ Folder access
+### Requirement: The Access surface is Security & access › Folder access
 
-The review-and-revoke surface formerly at `Settings → Access` SHALL be the page Security & access ▸ Folder access (page id `folder-access`, route `/settings/folder-access`). The old route `/settings/access` SHALL redirect there. Wherever this capability says "the Access page", it SHALL mean Folder access. The page header SHALL read "Folder access" with the one sentence "What pi may touch without asking, and for how long."
+The review-and-revoke surface formerly at `Settings → Access` SHALL be the page Security & access › Folder access (page id `folder-access`, route `/settings/folder-access`). The old route `/settings/access` SHALL redirect there. Wherever this capability says "the Access page", it SHALL mean Folder access. The page header SHALL read "Folder access" with the one sentence "What pi may touch without asking, and for how long."
 
 #### Scenario: Old route lands on Folder access
 
 - **WHEN** the operator opens `/settings/access`
-- **THEN** the Settings overlay SHALL show the Folder access page and the rail SHALL highlight Security & access ▸ Folder access
+- **THEN** the Settings overlay SHALL show the Folder access page and the rail SHALL highlight Security & access › Folder access
 
 #### Scenario: Header names the page in plain words
 
-- **WHEN** the operator opens Settings ▸ Security & access ▸ Folder access
+- **WHEN** the operator opens Settings › Security & access › Folder access
 - **THEN** the title SHALL be "Folder access" and the sentence SHALL be "What pi may touch without asking, and for how long."
 
 ### Requirement: Folder access sections and order
 
-Folder access SHALL show, in this order: "Stop asking", "Folders pi can use · N", "Waiting for you · N", "Recent questions", "Trusted in pi", "Other grants", then a collapsed "Advanced" disclosure. Headings SHALL be plain words, never store or mechanism names such as "PROVISIONING REQUESTS" or "defaultProjectTrust". Settings ▸ Folder access SHALL list every folder, with no scope switch. Folder settings ▸ Folder access SHALL show only that folder's rows, without "Waiting for you" and "Advanced".
+Folder access SHALL show, in this order: "Stop asking", "Folders pi can use · N", "Waiting for you · N", "Recent questions", "Trusted in pi", "Other grants", then a collapsed "Advanced" disclosure. Headings SHALL be plain words, never store names such as "PROVISIONING REQUESTS" or "defaultProjectTrust". In Settings, Folder access SHALL list every folder, with no scope switch. Folder settings › Folder access SHALL show only that folder's rows, without "Waiting for you" and "Advanced".
 
 #### Scenario: Settings order lists every folder
 
@@ -26,7 +26,7 @@ Folder access SHALL show, in this order: "Stop asking", "Folders pi can use · N
 
 #### Scenario: Folder settings shows one folder
 
-- **WHEN** the operator opens Folder settings for `pi-agent-dashboard` (folder-cog menu ▸ Folder settings) on Folder access
+- **WHEN** the operator opens Folder settings for `pi-agent-dashboard` (folder-cog menu › Folder settings) on Folder access
 - **THEN** the sentence SHALL read "What pi may touch in pi-agent-dashboard without asking."
 - **AND** "Folders pi can use" SHALL list only that folder, and "Waiting for you" and "Advanced" SHALL be absent
 
@@ -36,14 +36,14 @@ Each row under "Folders pi can use" SHALL show the folder name, one meta line (a
 
 #### Scenario: Remove asks first
 
-- **WHEN** the operator chooses ⋮ ▸ Remove on the `dotfiles` row
+- **WHEN** the operator chooses ⋮ › Remove on the `dotfiles` row
 - **THEN** a dialog titled "Remove access to dotfiles?" SHALL say "pi will ask again the next time it needs files there." with Cancel and Remove
 - **AND** Cancel SHALL keep the row and its grant
 
 #### Scenario: Change to read only keeps the read grant
 
 - **GIVEN** `pi-agent-dashboard` holds a read grant and a write grant
-- **WHEN** the operator chooses ⋮ ▸ Change to read only
+- **WHEN** the operator chooses ⋮ › Change to read only
 - **THEN** only the write grant SHALL be revoked and the row meta SHALL start with "Read only"
 
 #### Scenario: Empty list says what happens next
@@ -90,7 +90,7 @@ A request's ⋮ menu SHALL hold "Deny all", which SHALL dismiss every pending pr
 #### Scenario: Deny all dismisses every request
 
 - **GIVEN** three pending provisioning requests and an operate-tier tab holding a capability
-- **WHEN** the operator chooses ⋮ ▸ Deny all
+- **WHEN** the operator chooses ⋮ › Deny all
 - **THEN** all three SHALL end `dismissed`, each SHALL count toward its project root's cooldown, and no grant SHALL be recorded
 
 #### Scenario: Read-only without a capability
@@ -106,13 +106,13 @@ A request's ⋮ menu SHALL hold "Deny all", which SHALL dismiss every pending pr
 #### Scenario: Forget makes pi ask again
 
 - **GIVEN** a recorded "Allowed · Just this once" answer for `~/Projects/Pi-Packages/pi-kb-indexer/README.md`
-- **WHEN** the operator chooses ⋮ ▸ Forget this answer
+- **WHEN** the operator chooses ⋮ › Forget this answer
 - **THEN** the row SHALL disappear and no grant SHALL be created
 
 #### Scenario: Forgetting a refusal ends its protection only by choice
 
 - **GIVEN** a remembered "Denied" answer for `~/dotfiles/.zshrc`
-- **WHEN** the operator chooses ⋮ ▸ Forget this answer
+- **WHEN** the operator chooses ⋮ › Forget this answer
 - **THEN** the next denial of that file SHALL prompt again, and until then a running Stop asking SHALL still refuse it
 
 ### Requirement: Stop asking on Folder access has a scope, a length and a countdown
@@ -157,7 +157,7 @@ While running, the section SHALL show one row "Not asking in <folder>" (or "Not 
 
 ### Requirement: Folder access Advanced holds the agent path check
 
-Folder access ▸ Advanced SHALL hold "Check files outside the session folder" (a switch for `agentPathGate.enabled`, default on) and the existing prompting switch (`accessGrants.promptEnabled`, default on). Both SHALL go through the Save bar. Turning the check off SHALL show the note "pi can read and change files anywhere you can." and SHALL change nothing until Save.
+Security & access › Folder access › Advanced SHALL hold "Check files outside the session folder" (a switch for `agentPathGate.enabled`, default on) and the existing prompting switch (`accessGrants.promptEnabled`, default on). Both SHALL go through the Save bar. Turning the check off SHALL show the note "pi can read and change files anywhere you can." and SHALL change nothing until Save.
 
 #### Scenario: Turning the check off waits for Save
 
@@ -176,7 +176,7 @@ When `PI_DASHBOARD_AGENT_PATH_GATE` overrides `agentPathGate.enabled`, "Check fi
 
 ### Requirement: Other grants lists the remaining stores
 
-Folder access ▸ "Other grants · N" SHALL list the CORS origins, the KB source trust entries and the preview-egress origins, each row naming its subject, its store in plain words (no store key) and, for preview egress, its project, with "Remove" in its ⋮ menu behind a confirm naming the subject. With no entry the section SHALL say that nothing else is allowed rather than show an error.
+Security & access › Folder access › "Other grants · N" SHALL list the CORS origins, the KB source trust entries and the preview-egress origins, each row naming its subject, its store in plain words (no store key) and, for preview egress, its project, with "Remove" in its ⋮ menu behind a confirm naming the subject. With no entry the section SHALL say that nothing else is allowed rather than show an error.
 
 #### Scenario: Preview origin listed with its project
 
@@ -186,12 +186,12 @@ Folder access ▸ "Other grants · N" SHALL list the CORS origins, the KB source
 
 #### Scenario: Remove asks first
 
-- **WHEN** the operator chooses ⋮ ▸ Remove on a CORS origin row and then Cancel
+- **WHEN** the operator chooses ⋮ › Remove on a CORS origin row and then Cancel
 - **THEN** the origin SHALL stay allowed
 
-### Requirement: Security & access ▸ Overview offers three trust presets
+### Requirement: Security & access › Overview offers three trust presets
 
-Security & access ▸ Overview (page id `security-overview`) SHALL ask "Who can reach this dashboard" with three option cards, the three trust presets and nothing else: "Only this computer" ("Nobody else can open the dashboard."), "This computer and my phone" ("Devices on your Wi-Fi, each paired once with a code.") and "From anywhere" ("A private link through a tunnel. Sign-in required."). The saved preset SHALL carry an "In use" pill; only the selected card SHALL list what it changes.
+Security & access › Overview (page id `security-overview`) SHALL ask "Who can reach this dashboard" with three option cards, the three trust presets and nothing else: "Only this computer" ("Nobody else can open the dashboard."), "This computer and my phone" ("Devices on your Wi-Fi, each paired once with a code.") and "From anywhere" ("A private link through a tunnel. Sign-in required."). The saved preset SHALL carry an "In use" pill; only the selected card SHALL list what it changes.
 
 #### Scenario: Cards and saved preset
 
@@ -278,9 +278,9 @@ Below the presets, Overview SHALL show "Effective posture", derived from the sav
 - **WHEN** the operator selects "From anywhere" without saving
 - **THEN** "Reachable from" SHALL still read "This computer" and "Tunnel" SHALL read "Off"
 
-### Requirement: Hardening knobs live under Overview ▸ Advanced
+### Requirement: Hardening knobs live under Security & access › Overview › Advanced
 
-Overview ▸ Advanced (7 settings, collapsed) SHALL hold "Host check" (Enforce (recommended) / Report only), "Extra allowed host names" (list editor, empty "None added. Local hosts need no entry."), "Listen on" (This computer only / All network cards / One address), "Trusted Types", "Content Security Policy", "Paths that skip sign-in" (list editor, empty "None. Every request needs sign-in or pairing.") and "Trust whole networks" (Legacy pill, "Open Devices"). Edits go through the Save bar.
+That Advanced disclosure (7 settings, collapsed) SHALL hold "Host check" (Enforce (recommended) / Report only), "Extra allowed host names" (list editor, empty "None added. Local hosts need no entry."), "Listen on" (This computer only / All network cards / One address), "Trusted Types", "Content Security Policy", "Paths that skip sign-in" (list editor, empty "None. Every request needs sign-in or pairing.") and "Trust whole networks" (Legacy pill, "Open Devices"). Edits go through the Save bar.
 
 #### Scenario: Advanced is collapsed with a count
 
@@ -290,13 +290,13 @@ Overview ▸ Advanced (7 settings, collapsed) SHALL hold "Host check" (Enforce (
 #### Scenario: Legacy trust is only a link here
 
 - **WHEN** Advanced is opened
-- **THEN** "Trust whole networks" SHALL offer only "Open Devices", which opens Security & access ▸ Devices
+- **THEN** "Trust whole networks" SHALL offer only "Open Devices", which opens Security & access › Devices
 
 ## MODIFIED Requirements
 
 ### Requirement: Unified Access settings surface
 
-The dashboard SHALL list every access grant across all nine stores: path-anchor grants, `config.trustedNetworks`, `auth.bypassHosts`, CORS origins, pinned directories, KB source trust, worktree-init hook trust, project trust, and preview-egress origins. `config.trustedNetworks` and `auth.bypassHosts` SHALL be listed on Security & access ▸ Devices ▸ Advanced; on Folder access, path-anchor grants SHALL be under "Folders pi can use", pinned directories, worktree-init hook trust and project trust under "Trusted in pi", and CORS origins, KB source trust and preview-egress origins under "Other grants". Each entry SHALL show its subject and its store; preview-egress entries SHALL also show their project.
+The dashboard SHALL list every access grant across all nine stores: path-anchor grants, `config.trustedNetworks`, `auth.bypassHosts`, CORS origins, pinned directories, KB source trust, worktree-init hook trust, project trust, and preview-egress origins. `config.trustedNetworks` and `auth.bypassHosts` SHALL be listed on Security & access › Devices › Advanced; on Folder access, path-anchor grants SHALL be under "Folders pi can use", pinned directories, worktree-init hook trust and project trust under "Trusted in pi", and CORS origins, KB source trust and preview-egress origins under "Other grants". Each entry SHALL show its subject and its store; preview-egress entries SHALL also show their project.
 
 `auth.bypassHosts` SHALL be listed as its own store rather than folded into trusted networks, because it is a separate persisted field that the network guard merges with `trustedNetworks` at runtime, and it is the canonical UI write path for host trust.
 
@@ -304,7 +304,7 @@ When the effective network trust mode (`network.trustMode`, see the `trusted-net
 
 #### Scenario: Grants from every store are listed
 
-- **WHEN** Folder access and Devices ▸ Advanced are opened
+- **WHEN** Folder access and Security & access › Devices › Advanced are opened
 - **THEN** together they SHALL show entries drawn from each of the grant stores that holds at least one entry
 
 #### Scenario: Empty state
@@ -315,13 +315,13 @@ When the effective network trust mode (`network.trustMode`, see the `trusted-net
 #### Scenario: bypassHosts entries are distinguishable from trustedNetworks
 
 - **GIVEN** a host is present in `auth.bypassHosts` and a CIDR is present in `config.trustedNetworks`
-- **WHEN** Devices ▸ Advanced lists them
+- **WHEN** Security & access › Devices › Advanced lists them
 - **THEN** each SHALL be labelled with the store it came from, so revoking targets the correct field
 
 #### Scenario: Network stores relabelled in pair mode
 
 - **GIVEN** the effective trust mode is `"pair"` and `auth.bypassHosts` holds `192.168.16.0/24`
-- **WHEN** Devices ▸ Advanced lists it
+- **WHEN** Security & access › Devices › Advanced lists it
 - **THEN** its heading SHALL describe networks that may ask to join
 - **AND** its Remove action SHALL remain
 
@@ -335,7 +335,7 @@ When the effective network trust mode (`network.trustMode`, see the `trusted-net
 
 Folder access SHALL list the access requests currently pending a verdict and, under "Recent questions", the recent verdicts, each showing its subject, the answer and how it was given, and — for a verdict that created a grant — the grant it produced. A pending entry SHALL be answerable from this page, so the operator has a prompt-free path to the same outcome.
 
-When the effective network trust mode is `"pair"`, a network-plane denial SHALL NOT be a pending access request (no network grant exists to answer with); the refused peer is shown on Security & access ▸ Devices instead, and the device obtains access by pairing. Other planes are unaffected.
+When the effective network trust mode is `"pair"`, a network-plane denial SHALL NOT be a pending access request (no network grant exists to answer with); the refused peer is shown on Security & access › Devices instead, and the device obtains access by pairing. Other planes are unaffected.
 
 #### Scenario: A pending request is visible and answerable
 

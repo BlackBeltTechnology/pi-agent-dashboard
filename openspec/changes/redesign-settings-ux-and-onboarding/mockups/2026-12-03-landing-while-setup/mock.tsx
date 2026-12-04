@@ -1,7 +1,7 @@
 // Decision board (static, no script): what a first-run user sees instead of the full, empty dashboard.
 // Decided 2026-12-03: D1 = setup inside the full site, keeping today's greeting (E full-screen rejected).
 // Current = the WHOLE real site (real SessionList sidebar + first-run LandingPage), because the
-// first-look clutter is the problem (user, 2026-12-03). Proposed views reuse ONLY accepted parts:
+// first-look clutter is what to fix (user, 2026-12-03). Proposed views reuse ONLY accepted parts:
 // `SetupFlow` (= /setup) from the accepted setup-flow mock. After Skip or leaving, the SAME start page
 // shows again at the next step (user, 2026-12-03): no separate "Continue setup" card on the start page.
 // Research (2026-12-03):
@@ -11,7 +11,8 @@
 // - NN/g: pushed tutorials get skipped; dismiss must be reversible (nngroup.com/articles/onboarding-tutorials).
 // - A first choice only if it changes the next task; ticks only for verified work; afterwards a
 //   compact summary, never modal + checklist + tour at once (onboardingoptimization.com).
-// No Locate and no script on purpose: a small, motion-free question board.
+// Locate shows the whole site today; no frame script on purpose: a small, motion-free question board.
+import { DashboardPage } from "@locate/dashboard-page.tsx";
 import { FullSite } from "@locate/full-site.tsx";
 import { BTN } from "@locate/settings-next.tsx";
 import har from "@locate/settings.har.json";
@@ -27,7 +28,7 @@ const box = (n: ReactNode, h = H) => <div style={{ height: h }}>{n}</div>;
 const current = <Issue n="1" tip="Full dashboard before anything works" block>{box(<FullSite />)}</Issue>;
 
 /** Today's greeting (same markup as LandingPage), kept above the setup. "Three" -> "A few":
- *  the setup has 5 steps. */
+ *  the setup counts 3 steps (Connect a model, Default model, Project folder). */
 function Greeting() {
   return (
     <div className="text-center">
@@ -58,6 +59,11 @@ const mock: Mock = {
   category: "Settings",
   change: "redesign-settings-ux-and-onboarding",
   fixtures,
+  locate: {
+    page: <FullSite />, fixtures, width: 1280, height: 680,
+    script: [{ say: "The whole site a first-run user lands on", target: '[data-testid="full-site"]', act: "spot" }],
+    phone: { page: <DashboardPage phone sessions={[]} part={<div />} />, fixtures, script: [{ say: "The phone start screen", target: '[data-testid="mobile-shell"]', act: "spot" }] },
+  },
   frames: [
     {
       title: "D1 - greeting + setup inside the full site (chosen)", width: 1280,

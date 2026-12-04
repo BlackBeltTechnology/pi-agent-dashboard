@@ -56,7 +56,7 @@ Form mode SHALL render one row per typed-patch key, grouped into the categories 
 
 ### Requirement: pi settings page
 
-**Reason**: The page moves to System ▸ pi with Form · JSON tabs that keep unsaved edits across tabs (no switch prompt), a full-height JSON editor with live validation, and the Save bar (mock `settings-pi`).
+**Reason**: The page moves to System › pi with Form · JSON tabs that keep unsaved edits across tabs (no switch prompt), a full-height JSON editor with live validation, and the Save bar (mock `settings-pi`).
 
 **Migration**: See "pi page under System", "pi page saves through the Save bar", "Keys edited elsewhere show as link rows" and the JSON editor requirements below.
 
@@ -64,7 +64,7 @@ Form mode SHALL render one row per typed-patch key, grouped into the categories 
 
 ### Requirement: pi page under System
 
-Settings ▸ System ▸ pi (page id `pi`; the old page id `pi-settings` redirects) SHALL edit pi's global settings file. Its header SHALL read "pi" with one sentence naming `~/.pi/agent/settings.json`. The page SHALL show, in order: the Pi runtime card, a one-line notice when provider keys still sit in pi's file ("N provider keys still sit in pi's file. Move them to Providers." with "Review and clean up"), then the tabs Form and JSON. The Sessions page SHALL NOT contain a pi settings section.
+Settings › System › pi (page id `pi`; the old page id `pi-settings` redirects) SHALL edit pi's global settings file. Its header SHALL read "pi" with one sentence naming `~/.pi/agent/settings.json`. The page SHALL show, in order: the Pi runtime card, a one-line notice when provider keys still sit in pi's file ("N provider keys still sit in pi's file. Move them to Providers." with "Review and clean up"), then the tabs Form and JSON. The Sessions page SHALL NOT contain a pi settings section.
 
 #### Scenario: Page replaces the Sessions section
 - **WHEN** the user opens Settings
@@ -73,7 +73,7 @@ Settings ▸ System ▸ pi (page id `pi`; the old page id `pi-settings` redirect
 
 #### Scenario: Old page id redirects
 - **WHEN** the user opens `/settings/pi-settings`
-- **THEN** Settings SHALL show System ▸ pi
+- **THEN** Settings SHALL show System › pi
 
 ### Requirement: pi page saves through the Save bar
 
@@ -133,7 +133,7 @@ The page SHALL state that saving reloads running sessions, and that it edits the
 
 ### Requirement: Keys edited elsewhere show as link rows
 
-Keys with their own editor SHALL render as link rows, not controls: the default-model keys (read-only value plus "Open in Models"), `retry.*` (Retry editor), `packages` and `extensions` (Add-ons), `skills` (Library ▸ Skills).
+Keys with their own editor SHALL render as link rows, not controls: the default-model keys (read-only value plus "Open in Models"), `retry.*` (Retry editor), `packages` and `extensions` (Add-ons), `skills` (Extend › Library › Skills).
 
 #### Scenario: Default model row links to Models
 - **WHEN** the Form tab renders Model and thinking

@@ -10,7 +10,7 @@ The bind host the predicate evaluates MUST be the host the server actually resol
 - **AND** `auth.bypassHosts` contains `192.168.1.0/24`
 - **WHEN** the Trusted networks section renders
 - **THEN** the advisory SHALL NOT be displayed
-- **AND** the System ▸ Server "Restart server" control SHALL indicate a pending restart
+- **AND** the System › Server "Restart server" control SHALL indicate a pending restart
 
 #### Scenario: Flag or environment still wins over a saved config value
 - **GIVEN** the server was started with `--host 127.0.0.1`
@@ -23,7 +23,7 @@ The bind host the predicate evaluates MUST be the host the server actually resol
 - **GIVEN** the server bound `127.0.0.1` at boot
 - **WHEN** config.json is edited to `0.0.0.0` while the server runs
 - **THEN** `resolvedBindHost` SHALL still report `127.0.0.1`
-- **AND** the System ▸ Server "Restart server" control SHALL indicate a pending restart
+- **AND** the System › Server "Restart server" control SHALL indicate a pending restart
 
 #### Scenario: Pending bind host change is pushed to connected browsers
 - **GIVEN** a browser socket is connected with `pendingBindHost` equal to `127.0.0.1`
@@ -59,17 +59,17 @@ The bind host the predicate evaluates MUST be the host the server actually resol
 
 ### Requirement: Reachability advisory in the Trusted Networks section
 
-When the bind reachability predicate reports at least one unreachable trusted entry, the Trusted networks section (Security & access ▸ Devices ▸ Advanced) MUST display an advisory stating that the dashboard is not listening on an interface that can serve those entries. The advisory SHALL be advisory only: it SHALL NOT alter request-guard behavior and SHALL NOT allow or deny any request differently.
+When the bind reachability predicate reports at least one unreachable trusted entry, the Trusted networks section (Security & access › Devices › Advanced) MUST display an advisory stating that the dashboard is not listening on an interface that can serve those entries. The advisory SHALL be advisory only: it SHALL NOT alter request-guard behavior and SHALL NOT allow or deny any request differently.
 
 #### Scenario: Advisory shown for an unreachable trusted network
 - **GIVEN** the loaded config has `bindHost` `127.0.0.1` and `auth.bypassHosts` containing `192.168.1.0/24`
-- **WHEN** the user opens Security & access ▸ Devices
+- **WHEN** the user opens Security & access › Devices
 - **THEN** the Trusted networks section SHALL display the reachability advisory
 - **AND** the advisory SHALL name the unreachable entry
 
 #### Scenario: Advisory hidden when every trusted entry is reachable
 - **GIVEN** the loaded config has `bindHost` `0.0.0.0` and `auth.bypassHosts` containing `192.168.1.0/24`
-- **WHEN** the user opens Security & access ▸ Devices
+- **WHEN** the user opens Security & access › Devices
 - **THEN** the reachability advisory SHALL NOT be displayed
 
 #### Scenario: Advisory appears immediately on adding an unreachable entry
@@ -87,7 +87,7 @@ When the bind reachability predicate reports at least one unreachable trusted en
 
 #### Scenario: Restart signal persists until the running bind catches up
 - **GIVEN** the user saved `bindHost` as `0.0.0.0` and the server has not restarted
-- **WHEN** the user opens System ▸ Server
+- **WHEN** the user opens System › Server
 - **THEN** the "Restart server" button (`data-testid="settings-restart-button"`) SHALL carry `data-restart-pending="true"` and render `settings-restart-pending-dot`
 - **AND** it SHALL clear once `resolvedBindHost` matches `pendingBindHost`
 
@@ -129,12 +129,12 @@ The server SHALL publish a top-level `reachability` object `{ resolvedBindHost, 
 
 #### Scenario: Flag-set bind shows no pending restart
 - **GIVEN** the server was started with `--host 0.0.0.0` and config.json sets `bindHost` to `127.0.0.1`
-- **WHEN** the user opens System ▸ Server
+- **WHEN** the user opens System › Server
 - **THEN** the "Restart server" button SHALL NOT carry `data-restart-pending="true"`
 
 ### Requirement: Pending restart shows on the Server Restart control
 
-Whenever `pendingBindHost` differs from `resolvedBindHost`, the System ▸ Server "Restart server" control SHALL indicate a pending restart (`data-restart-pending="true"` and `settings-restart-pending-dot`), and a save that changes `bindHost` SHALL put the Save bar into its needs-restart state, whether or not the advisory is shown. The overlay header SHALL carry no restart signal. The advisory says the setup cannot work; the Restart control says a change is not live yet.
+Whenever `pendingBindHost` differs from `resolvedBindHost`, the System › Server "Restart server" control SHALL indicate a pending restart (`data-restart-pending="true"` and `settings-restart-pending-dot`), and a save that changes `bindHost` SHALL put the Save bar into its needs-restart state, whether or not the advisory is shown. The overlay header SHALL carry no restart signal. The advisory says the setup cannot work; the Restart control says a change is not live yet.
 
 #### Scenario: Overlay header shows no restart signal
 - **GIVEN** `pendingBindHost` differs from `resolvedBindHost`
@@ -143,7 +143,7 @@ Whenever `pendingBindHost` differs from `resolvedBindHost`, the System ▸ Serve
 
 ### Requirement: Advisory offers remediation and keeps the restart notice
 
-The advisory SHALL offer a control that sets `bindHost` to `0.0.0.0` in the working draft and a link to the System ▸ Server listen-interface picker, and SHALL state that the change takes effect only after a restart. Once remediation is applied but the running bind has not caught up, the Trusted networks section SHALL still state that a restart is required; that notice SHALL NOT disappear with the advisory.
+The advisory SHALL offer a control that sets `bindHost` to `0.0.0.0` in the working draft and a link to the System › Server listen-interface picker, and SHALL state that the change takes effect only after a restart. Once remediation is applied but the running bind has not caught up, the Trusted networks section SHALL still state that a restart is required; that notice SHALL NOT disappear with the advisory.
 
 #### Scenario: Restart notice outlives the advisory
 - **GIVEN** the advisory was shown and the user saved `bindHost` as `0.0.0.0` without restarting

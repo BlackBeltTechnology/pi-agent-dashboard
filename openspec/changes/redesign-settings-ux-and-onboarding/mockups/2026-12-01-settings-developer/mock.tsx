@@ -1,4 +1,4 @@
-// System > Developer: tools for people who build pi or its plugins. Nobody else needs this page.
+// System › Developer: tools for people who build pi or its plugins. Nobody else needs this page.
 // Current = the REAL Developer page (17 toggles in front of everyone; fixture plugins mixed into the add-on list).
 // Audit: F15 (fixture plugins clutter Add-on settings), F12 (internals toggles in front of novices), naive-walkthrough row 44.
 //

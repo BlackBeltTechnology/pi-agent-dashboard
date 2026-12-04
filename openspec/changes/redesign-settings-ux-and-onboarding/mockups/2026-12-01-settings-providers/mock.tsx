@@ -1,4 +1,4 @@
-// Models > Providers: connected list with health, "Add provider" with Test & save, Remove confirm.
+// Models › Providers: connected list with health, "Add provider" with Test & save, Remove confirm.
 // Current = REAL SettingsPanel "providers" over captured fixtures (R2). Proposed = NextSettings + the real
 // ProviderHealthPill (@app) for the status pill; the add dialog is the SHARED `@locate/add-provider.tsx` (also used by setup).
 // Audit: F2 (fake key counts as connected), F11 (catalogue jargon), F17 (picker ↓ / "(API Key)" search / Advanced open), P5 (remove confirms, #1216).
@@ -9,8 +9,8 @@
 //   Connected row (name, type badge, masked key, Edit, Remove)     -> ItemRow: name, ONE meta line "API key · sk-ant…x7Q", ProviderHealthPill, primary Edit, ⋮ (Remove -> confirm dialog, Copy details)
 //   Add dialog: picker, key field, env fields, advanced            -> Add provider dialog: picker (search incl. "(API Key)", arrows) -> key -> Test & save; Advanced collapsed (Base URL, Extra headers)
 //   Per-provider scope editor / custom-endpoint health             -> Edit dialog keeps scope + endpoint; health pill is the same real ProviderHealthPill
-//   API Proxy section (toggle, default, preferred, aliases, 2nd port, keys) -> MOVED to Models > Model proxy (compact text link at the bottom)
-import { BTN, BTN_PRIMARY, ItemRow, NextPhone, NextSettings, PageHeader, Section } from "@locate/settings-next.tsx";
+//   API Proxy section (toggle, default, preferred, aliases, 2nd port, keys) -> MOVED to Models › Model proxy (compact text link at the bottom)
+import { BTN, BTN_PRIMARY, HelpTip, ItemRow, NextPhone, NextSettings, PageHeader, Section } from "@locate/settings-next.tsx";
 import { AddProviderDialog } from "@locate/add-provider.tsx";
 import { SettingsPage } from "@locate/settings-page.tsx";
 import har from "@locate/settings.har.json";
@@ -51,7 +51,7 @@ export function ProvidersBody({ confirm = false }: { confirm?: boolean }) {
   const [adding, setAdding] = useState(false);
   return (
     <>
-      <PageHeader title="Providers" description="Connect the AI services pi can use. A key is tested before it is saved."
+      <PageHeader title="Providers" description={<>Connect the AI services pi can use.<HelpTip label="Provider keys">A key is tested before it is saved.</HelpTip></>}
         actions={<button type="button" className={BTN_PRIMARY} data-testid="next-add-provider" onClick={() => setAdding(true)}>Add provider</button>} />
       <Section title="Connected" help="Models from these providers appear in the model picker.">
         {ROWS.map((r) => <ProviderRow key={r.id} r={r} confirming={confirm && r.id === "vllm"} />)}
@@ -128,7 +128,7 @@ const mock: Mock = {
       why: "Remove acts at once today, with no confirm (issue #1216) -> one dialog says what disappears.",
       steps: [
         { label: "Remove clicked", proposed: <Fix n={6} tip="Confirm before removing" block><RemoveConfirm /></Fix> },
-        { label: "removed", proposed: ph(<><PageHeader title="Providers" description="Connect the AI services pi can use. A key is tested before it is saved." /><Section title="Connected">{ROWS.slice(0, 2).map((r) => <ProviderRow key={r.id} r={r} />)}</Section></>) },
+        { label: "removed", proposed: ph(<><PageHeader title="Providers" description={<>Connect the AI services pi can use.<HelpTip label="Provider keys">A key is tested before it is saved.</HelpTip></>} /><Section title="Connected">{ROWS.slice(0, 2).map((r) => <ProviderRow key={r.id} r={r} />)}</Section></>) },
       ],
     },
     {

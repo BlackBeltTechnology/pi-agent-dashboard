@@ -1,6 +1,6 @@
 // Shared PROPOSED Settings shell (helper module, NOT a mock: `_`-prefixed dir, no mock.tsx).
 // The redesigned Settings chrome every page mock of change redesign-settings-ux-and-onboarding
-// composes: header with breadcrumb, rail (scope switch, search, Get started, 6 groups + Add-on
+// composes: header with breadcrumb, rail (search, Get started, 5 groups + Add-on
 // settings), a fixed 760 px content column with a page header, and the Save bar. Phone: a grouped
 // list -> page drill-down. Built only from ui-contract.md recipes (settings rail, settings field
 // kit via @rt, SettingsStatusPill) and theme tokens: no raw colours.
@@ -15,7 +15,7 @@ import {
   mdiWeb, mdiWrench,
 } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import { mdiCheck, mdiClose, mdiDotsVertical, mdiEarth, mdiHelpCircleOutline } from "@mdi/js";
+import { mdiAlertCircle, mdiCheck, mdiClose, mdiDotsVertical, mdiEarth, mdiHelpCircleOutline } from "@mdi/js";
 import { createContext, type ReactNode, type RefObject, useContext, useEffect, useId, useRef, useState } from "react";
 
 /** Field id a search pick asked to highlight (a `Row` whose `testId` matches rings + scrolls). */
@@ -53,16 +53,16 @@ export const NEXT_GROUPS: NextGroup[] = [
     { id: "devices", label: "Devices", icon: mdiDevices },
     { id: "folder-access", label: "Folder access", icon: mdiFolderLockOpen, folder: true },
     { id: "secrets", label: "Secrets", icon: mdiShieldKey },
-    { id: "other-dashboards", label: "Other dashboards", icon: mdiServerNetwork },
   ] },
   { id: "system", label: "System", items: [
     { id: "pi", label: "pi", icon: mdiTune },
     { id: "server", label: "Server", icon: mdiServer },
+    { id: "other-dashboards", label: "Other dashboards", icon: mdiServerNetwork },
     { id: "developer", label: "Developer", icon: mdiWrench },
   ] },
 ];
 
-/** Plugin settings pages (the 17 with UI today), A-Z, renamed where the old name said nothing. */
+/** Plugin settings pages (the 20 with UI today), A-Z, renamed where the old name said nothing. */
 export const ADDON_PAGES: NextItem[] = [
   { id: "p-apple", label: "Apple Tools", icon: mdiPuzzle },
   { id: "p-automations", label: "Automations", icon: mdiPuzzle },
@@ -74,6 +74,7 @@ export const ADDON_PAGES: NextItem[] = [
   { id: "p-discord", label: "Discord bridge", icon: mdiPuzzle },
   { id: "p-flows", label: "Flows", icon: mdiPuzzle },
   { id: "p-goal", label: "Goal", icon: mdiPuzzle, status: { tone: "neutral", label: "Needs setup" } },
+  { id: "p-gmail", label: "Gmail", icon: mdiPuzzle },
   { id: "p-google", label: "Google accounts", icon: mdiAccountKey },
   { id: "p-grammar", label: "Grammar & spelling", icon: mdiPuzzle },
   { id: "p-hermes", label: "Hermes memory", icon: mdiPuzzle, status: { tone: "neutral", label: "Needs setup" } },
@@ -146,7 +147,7 @@ export const FOLDERS: FolderInfo[] = [
 export type ScopeUi = "switch" | "picker" | "overrides" | "rail-group";
 export const folderTotal = (f: FolderInfo) => Object.values(f.setHere).reduce((a, b) => a + b, 0);
 /** What page bodies read to render Inherited / Set in this folder. */
-export const ScopeCtx = createContext<{ scope: "global" | "folder"; folder: FolderInfo; ui: ScopeUi; openFolder?: (f: FolderInfo | null) => void }>({ scope: "global", folder: FOLDERS[0], ui: "switch" });
+export const ScopeCtx = createContext<{ scope: "global" | "folder"; folder: FolderInfo; ui: ScopeUi; openFolder?: (f: FolderInfo | null) => void }>({ scope: "global", folder: FOLDERS[0], ui: "overrides" });
 
 /** Keep both ends of a long name: "kestrel-logistics-c…2026-migration" (the end is what tells folders apart). */
 export function midEllipsis(s: string, max = 28): string {
@@ -438,7 +439,7 @@ export interface NextRailProps {
   /** Called on a picked hit (default: navigate to its page). */
   onSearchPick?: (hit: SearchHit) => void;
   searchQuery?: string;
-  /** Folder scope version (see FOLDERS block). Default "switch". */
+  /** Folder scope version (see FOLDERS block). Default "overrides"; only the "current" frames of folder-scope pass "switch". */
   scopeUi?: ScopeUi;
   /** Static review: open the Applies to menu on first render. */
   scopeMenuOpen?: boolean;
@@ -449,7 +450,7 @@ export interface NextRailProps {
   railStatus?: Record<string, NonNullable<NextItem["status"]>>;
 }
 
-export function NextRail({ page, onNavigate, scope = "global", onScope, folder = "pi-agent-dashboard", dirty = [], setup = { done: 1, total: 3 }, addonsOpen = false, searchIndex, onSearchPick, searchQuery, scopeUi = "switch", folderInfo = FOLDERS[0], onFolder, railStatus = {}, scopeMenuOpen }: NextRailProps) {
+export function NextRail({ page, onNavigate, scope = "global", onScope, folder = "pi-agent-dashboard", dirty = [], setup = { done: 1, total: 3 }, addonsOpen = false, searchIndex, onSearchPick, searchQuery, scopeUi = "overrides", folderInfo = FOLDERS[0], onFolder, railStatus = {}, scopeMenuOpen }: NextRailProps) {
   const [open, setOpen] = useState(addonsOpen || ADDON_PAGES.some((p) => p.id === page));
   const [searching, setSearching] = useState(!!searchQuery);
   const group = scopeUi === "rail-group";
@@ -502,7 +503,7 @@ export function NextRail({ page, onNavigate, scope = "global", onScope, folder =
 // ---------------------------------------------------------------------------------------------
 // Save bar (ui-plan.md §4): hidden when clean; dirty / saved / restart states; tokens only.
 // ---------------------------------------------------------------------------------------------
-export type SaveState = { kind: "clean" } | { kind: "dirty"; count: number; invalid?: string; saveLabel?: string } | { kind: "saved" } | { kind: "restart" };
+export type SaveState = { kind: "clean" } | { kind: "dirty"; count: number; invalid?: string; saveLabel?: string } | { kind: "saved" } | { kind: "restart" } | { kind: "error"; reason: string };
 
 export function SaveBar({ state, onSave, onDiscard }: { state: SaveState; onSave?: () => void; onDiscard?: () => void }) {
   if (state.kind === "clean") return null;
@@ -525,6 +526,16 @@ export function SaveBar({ state, onSave, onDiscard }: { state: SaveState; onSave
         <span role="status" className="flex items-center gap-1.5 text-[13px] text-[var(--severity-success-fg)]">
           <Icon path={mdiCheckCircle} size={0.6} aria-hidden /> Saved
         </span>
+      )}
+      {state.kind === "error" && (
+        <>
+          <span role="alert" data-testid="next-save-error" className="flex items-center gap-1.5 text-[13px] text-[var(--severity-error-fg)]">
+            <Icon path={mdiAlertCircle} size={0.6} aria-hidden /> Couldn't save. {state.reason}
+          </span>
+          <span className="flex-1" />
+          <button type="button" className={BTN} onClick={onDiscard} data-testid="next-discard">Discard</button>
+          <button type="button" className={BTN_PRIMARY} onClick={onSave} data-testid="next-retry">Retry</button>
+        </>
       )}
       {state.kind === "restart" && (
         <>
@@ -782,7 +793,7 @@ export function OptionCard({ selected, icon, title, summary, badge, details, onS
 /** ONE copy source for the trust presets (Overview, setup flow, search) - fixes copy drift D7. */
 export const TRUST_PRESETS = [
   { id: "local", title: "Only this computer", summary: "Nobody else can open the dashboard.", changes: ["Listens on this computer only", "No sign-in needed"] },
-  { id: "lan", title: "This computer and my phone", summary: "Devices on your Wi-Fi, each paired once with a code.", changes: ["Listens on your Wi-Fi address", "Each device pairs once with a 6-digit code", "Other networks stay blocked"] },
+  { id: "lan", title: "This computer and my phone", summary: "Devices on your Wi-Fi, each paired once with a code.", changes: ["Listens on your Wi-Fi address", "Each device pairs once with a code", "Other networks stay blocked"] },
   { id: "anywhere", title: "From anywhere", summary: "A private link through a tunnel. Sign-in required.", changes: ["Starts a tunnel (zrok)", "Sign-in or a paired device is required", "The tunnel address is allowed, nothing else"] },
 ] as const;
 
@@ -836,7 +847,7 @@ export interface NextSettingsProps {
   railStatus?: NextRailProps["railStatus"];
 }
 
-export function NextSettings({ page: initial, pages = {}, children, saveBar = { kind: "clean" }, scope: initialScope = "global", folder, dirty, setup, overlay, searchIndex, searchQuery, scopeUi = "switch", folderId, railStatus, scopeMenuOpen }: NextSettingsProps) {
+export function NextSettings({ page: initial, pages = {}, children, saveBar = { kind: "clean" }, scope: initialScope = "global", folder, dirty, setup, overlay, searchIndex, searchQuery, scopeUi = "overrides", folderId, railStatus, scopeMenuOpen }: NextSettingsProps) {
   const [page, setPage] = useState(initial);
   const [scope, setScope] = useState<"global" | "folder">(initialScope);
   const [fi, setFi] = useState<FolderInfo>(FOLDERS.find((f) => f.id === folderId) ?? FOLDERS[0]);
@@ -845,7 +856,7 @@ export function NextSettings({ page: initial, pages = {}, children, saveBar = { 
     setFi(f); setScope("folder");
     if (!findItem(page)?.item.folder) setPage("session-cards");
   };
-  // B: the folder's own Settings, opened from the folder (card ⋮ › Folder settings), never from a switch.
+  // B: the folder's own Settings, opened from the folder (the folder ⚙ menu, first item: Folder settings), never from a switch.
   const folderPage = scopeUi === "overrides" && scope === "folder";
   const banner = scope === "folder" && (scopeUi === "picker" || scopeUi === "rail-group");
   const [flash, setFlash] = useState<string | null>(null);

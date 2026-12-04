@@ -7,7 +7,7 @@
 // Audit: F14 (editor fixed 320 px, no focus/validation/save feedback), F7 (Default model row), F12.
 //
 // Feature map (every control on today's pi settings page + Pi runtime box -> where it is now):
-//   General > Pi runtime box (New sessions lane, Server imports lane, Keep both in sync, Automatic, custom entry paths)
+//   General › Pi runtime box (New sessions lane, Server imports lane, Keep both in sync, Automatic, custom entry paths)
 //                                                      -> Pi runtime card: version + "Change…" panel (two lanes, Keep in sync, Advanced custom paths)
 //   Legacy credentials warning (what it is, move to Providers / delete in JSON, JSON note) -> one-line compact SettingsNotice with "Review and clean up" (runs from Form tab)
 //   Form | JSON mode switch (+ unsaved-switch prompt)    -> Form / JSON tabs; unsaved edits are carried by the Save bar, no switch prompt
@@ -17,7 +17,7 @@
 //   Rows: label + config key (monospace) + control       -> Row: label + `?` (hint, key, default) + control; "Changed" pill only when edited; Default model row links to Models
 //   "Sync defaults", managed-keys list, conflict/reload  -> Advanced under the form (Sync defaults, Keys managed elsewhere); reload note in the Save bar region
 //   JSON: Monaco 320 px, no toolbar, errors only on save -> fills height (min 480), Format / Validate / Show defaults / Copy path (BTN toolbar), gutter markers, error list with jump, ~/ paths
-import { Advanced, BTN, CONTROL, ItemRow, NextPhone, NextSettings, PageHeader, Row, type SaveState, Section, Select, Switch, TextInput } from "@locate/settings-next.tsx";
+import { Advanced, BTN, CONTROL, HelpTip, ItemRow, NextPhone, NextSettings, PageHeader, Row, type SaveState, Section, Select, Switch, TextInput } from "@locate/settings-next.tsx";
 import { SettingsPage } from "@locate/settings-page.tsx";
 import har from "@locate/settings.har.json";
 import { SettingsFacts, SettingsNotice, SettingsStatusPill } from "@rt/settings-fields.tsx";
@@ -202,7 +202,7 @@ function PiBody({ tab, text, onText, savedText, onForm, legacy = true }: { tab: 
   );
   return (
     <>
-      <PageHeader title="pi" description="The pi program and its own settings file (~/.pi/agent/settings.json)." />
+      <PageHeader title="pi" description={<>The pi program and its own settings file (~/.pi/agent/settings.json).<HelpTip label="pi settings file">Saving reloads running sessions. This edits the global file; a project <code className="font-mono">.pi/settings.json</code> may override it.</HelpTip></>} />
       <RuntimeCard />
       {legacy && (
         <div className="mb-4"><SettingsNotice tone="warning" actions={<button type="button" className={BTN}>Review and clean up</button>}>

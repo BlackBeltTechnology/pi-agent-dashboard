@@ -92,7 +92,7 @@ ArrowDown and ArrowUp SHALL move the active result. Enter, or a click on a resul
 #### Scenario: Enter opens the page and pulses the field
 - **GIVEN** the user typed "tunnel" and moved with ArrowDown then ArrowUp
 - **WHEN** the user presses Enter
-- **THEN** Security & access › Remote access SHALL open with "Reach the dashboard from anywhere" pulsing
+- **THEN** Security & access › Remote access SHALL open with "Reachable by link" pulsing
 - **AND** the search box SHALL be empty and the page list SHALL be back in the rail
 
 #### Scenario: A field under Advanced is revealed

@@ -1,14 +1,14 @@
-// Extend > Library: Skills / Agents / Prompts / Terminal themes as tabs of ONE page; Skill Atlas is a button on the Skills list.
+// Extend › Library: Skills / Agents / Prompts / Terminal themes as tabs of ONE page; Skill Atlas is a button on the Skills list.
 // Current = the REAL resource pages (SettingsPanel /settings/skills, /themes). Proposed = shared next shell.
 // Audit: F4 (Skill Atlas listed twice, Skills / Extensions / Agents sprawl), F8 (pi Themes look like the dashboard theme), F11 (raw paths).
 // Feature map (every old control -> where it is now):
-//  Skills page: scope chip (global / folder), refresh icon, "Filter N skills" box, skill cards (toggle, scope, package, path) -> Library > Skills ItemRow: name, one meta line, switch; scope + package + path in the `?`, "Show file" / "Copy path" in the ⋮ menu
+//  Skills page: scope chip (global / folder), refresh icon, "Filter N skills" box, skill cards (toggle, scope, package, path) -> Library › Skills ItemRow: name, one meta line, switch; scope + package + path in the `?`, "Show file" / "Copy path" in the ⋮ menu
 //  "No single session is reporting skills for this folder." -> Library header line: "Skills for ~/code/pi-agent-dashboard come from ... (all projects)" + Refresh
-//  Agents page (list, filter, toggle, scope)               -> Library > Agents (empty state explains what an agent is + how to add)
-//  Prompts page (list, filter, toggle, scope)              -> Library > Prompts (empty state: what a prompt template is + how to add)
-//  Themes (pi) page ("No theme resources.")                -> Library > Terminal themes, labelled as terminal-only, link to Appearance for the dashboard theme
-//  Extensions page (bridge toggle)                         -> Extend > Add-ons (kind "pi extension"); not duplicated here
-//  Skill Atlas (listed under Resources AND as a plugin page) -> Library > Skills: "Skill Atlas" button (one entry; it maps the skills, so it is not a list tab)
+//  Agents page (list, filter, toggle, scope)               -> Library › Agents (empty state explains what an agent is + how to add)
+//  Prompts page (list, filter, toggle, scope)              -> Library › Prompts (empty state: what a prompt template is + how to add)
+//  Themes (pi) page ("No theme resources.")                -> Library › Terminal themes, labelled as terminal-only, link to Appearance for the dashboard theme
+//  Extensions page (bridge toggle)                         -> Extend › Add-ons (kind "pi extension"); not duplicated here
+//  Skill Atlas (listed under Resources AND as a plugin page) -> Library › Skills: "Skill Atlas" button (one entry; it maps the skills, so it is not a list tab)
 //  Folder scope: Skills/Agents/Prompts/Themes in directory settings -> same tabs under the folder scope switch (Inherited / Set here chips)
 import { BTN, HelpTip, ItemRow, NextPhone, NextSettings, PageHeader, Section, Switch } from "@locate/settings-next.tsx";
 import { SettingsPage } from "@locate/settings-page.tsx";

@@ -1,18 +1,18 @@
-// Security & access > Overview: "Who can reach this dashboard?" presets + effective posture + Advanced.
+// Security & access › Overview: "Who can reach this dashboard?" presets + effective posture + Advanced.
 // Current = the REAL Security page (and, in frame 2, the real Access page). Proposed = shared next shell (ui-plan.md §2, §7).
 // Audit: F7 (remote access spread over 5 places), F11 (jargon), F12 (state contradicts itself); audit §4 (host gate, trust mode, tunnel+auth).
 //
 // Feature map (old control -> where it is now):
-//   Security > Network access trust mode (Pair / Trust networks) ... preset sets "Pair each device"; mode radio lives in Devices > Advanced (link row here)
-//   Security > Trusted networks .................................... Devices > Advanced (link row here)
-//   Security > Allowed hostnames (mode, additional, admitted, refusals) . Advanced > "Host check" + "Allowed hostnames" (written by the preset)
-//   Access > listen interface (local / all / specific) ............. Advanced > "Listen on" radios (written by the preset)
-//   Access > AllowedHosts (host gate mode enforce/report) ........... Advanced > "Host check"
-//   Access > Trusted Types / CSP .................................... Advanced > "Content security"
-//   Security > Bypass URL prefixes ................................. Advanced > "Paths that skip sign-in" (list editor)
-//   Security > OAuth providers / Allowed users / Redirect base ...... Remote access > Sign-in (own mock)
-//   Gateway > Enable Gateway / provider / reserved name / watchdog .. Remote access > Tunnel (own mock)
-//   Server > Enable Gateway ......................................... Remote access > Tunnel (one switch)
+//   Security › Network access trust mode (Pair / Trust networks) ... preset sets "Pair each device"; mode radio lives in Devices › Advanced (link row here)
+//   Security › Trusted networks .................................... Devices › Advanced (link row here)
+//   Security › Allowed hostnames (mode, additional, admitted, refusals) . Advanced › "Host check" + "Allowed hostnames" (written by the preset)
+//   Access › listen interface (local / all / specific) ............. Advanced › "Listen on" radios (written by the preset)
+//   Access › AllowedHosts (host gate mode enforce/report) ........... Advanced › "Host check"
+//   Access › Trusted Types / CSP .................................... Advanced › "Content security"
+//   Security › Bypass URL prefixes ................................. Advanced › "Paths that skip sign-in" (list editor)
+//   Security › OAuth providers / Allowed users / Redirect base ...... Remote access › Sign-in (own mock)
+//   Gateway › Enable Gateway / provider / reserved name / watchdog .. Remote access › Tunnel (own mock)
+//   Server › Enable Gateway ......................................... Remote access › Tunnel (one switch)
 //   Local proof (pi_dash_local cookie) .............................. Posture checklist row "This browser is proven local" (+ lockout screen in security-prompts mock)
 //   Header "Local Offline" remote-access menu ....................... posture checklist
 import { Advanced, BTN, BTN_PRIMARY, HelpTip, NextPhone, NextSettings, OptionCard, OverflowMenu, PageHeader, Row, Section, Select, TRUST_PRESETS, type SaveState } from "@locate/settings-next.tsx";
@@ -104,12 +104,10 @@ function Posture({ saved, envGate = false }: { saved: PresetId; envGate?: boolea
 const CHANGES: Record<PresetId, Record<PresetId, [string, string, string][]>> = {
   local: { local: [], phone: [
     ["Listens on", "this computer only", "all network cards"],
-    ["Allowed host names", "localhost", "+ 192.168.10.172, *.local"],
     ["Devices", "none needed", "pair each one"],
   ], anywhere: [
     ["Tunnel", "off", "on (zrok)"],
     ["Sign-in", "not needed", "required first"],
-    ["Allowed host names", "localhost", "+ the tunnel address"],
   ] },
   phone: { local: [], phone: [], anywhere: [] },
   anywhere: { local: [], phone: [], anywhere: [] },
@@ -142,7 +140,7 @@ function Advanceds({ open }: { open: boolean }) {
         </Row>
         <ListEditor label="Paths that skip sign-in" keyName="auth.bypassUrls" items={bypass} onChange={setBypass} addLabel="Add path" empty="None. Every request needs sign-in or pairing."
           help="Requests to these paths are not checked. Add one only for webhooks you trust, such as /webhooks/github." />
-        <Row label="Trust whole networks" status={<SettingsStatusPill tone="warning">Legacy</SettingsStatusPill>} help="Today: off. Pairing each device is used instead. The switch and the network list live in Devices > Advanced.">
+        <Row label="Trust whole networks" status={<SettingsStatusPill tone="warning">Legacy</SettingsStatusPill>} help="Today: off. Pairing each device is used instead. The switch and the network list live in Devices › Advanced.">
           <button type="button" className={TEXT_BTN}>Open Devices</button>
         </Row>
       </div>
@@ -157,15 +155,15 @@ function Overview({ start = "local", pick, saved: savedProp, advancedOpen = fals
   const [justSaved, setJustSaved] = useState(!!savedProp);
   const dirty = sel !== base;
   const rows = CHANGES[base][sel];
-  const bar: SaveState = dirty ? { kind: "dirty", count: Math.max(rows.length, 1), ...(sel === "anywhere" ? { saveLabel: "Set up sign-in first" } : {}) } : justSaved ? { kind: "saved" } : { kind: "clean" };
+  const bar: SaveState = !dirty && justSaved && base === "phone" ? { kind: "restart" } : dirty ? { kind: "dirty", count: Math.max(rows.length, 1), ...(sel === "anywhere" ? { saveLabel: "Set up sign-in first" } : {}) } : justSaved ? { kind: "saved" } : { kind: "clean" };
   const body = (
     <>
-      <PageHeader title="Overview" description="Pick who can reach this dashboard. The settings behind it are filled in for you." />
+      <PageHeader title="Overview" description="Pick who can reach this dashboard." />
       <Fix n={`${r}1`} tip="Three plain answers, not 5 pages" block>
         <section className="mb-6" data-testid="who-can-reach">
           <div className="mb-2 flex min-h-[24px] items-center gap-1.5">
             <h3 className="text-[13px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">Who can reach this dashboard</h3>
-            <HelpTip label="Who can reach this dashboard" keyName="bindHost, network.trustMode, tunnel.enabled, hostGate.mode">Each answer sets the listen address, device pairing, the tunnel and the host check together.</HelpTip>
+            <HelpTip label="Who can reach this dashboard" keyName="bindHost, network.trustMode, tunnel.enabled, hostGate.mode">Each answer sets the listen address, device pairing, the tunnel and the host check together, so the settings behind it are filled in for you.</HelpTip>
           </div>
           <div role="radiogroup" aria-label="Who can reach this dashboard" className="flex flex-col gap-2">
             {PRESETS.map((p) => (
@@ -187,7 +185,7 @@ function Overview({ start = "local", pick, saved: savedProp, advancedOpen = fals
               {envGate && <Row label="Host check" testId="preview-host-check"><span className="flex items-center gap-2">{ENV_CHIP}<SettingsStatusPill tone="info">Set by environment</SettingsStatusPill></span></Row>}
             </Section>
             {sel === "phone" && <SettingsNotice tone="info" className="mb-6">After saving, pair your phone with a QR code.</SettingsNotice>}
-            {sel === "anywhere" && <SettingsNotice tone="warning" className="mb-6">Anywhere needs sign-in. Set it up first, then Save.</SettingsNotice>}
+            {sel === "anywhere" && <SettingsNotice tone="warning" className="mb-6" actions={<button type="button" className={BTN} data-testid="open-remote-access">Set up sign-in</button>}>Set up sign-in first.</SettingsNotice>}
           </div>
         </Fix>
       )}
@@ -240,7 +238,7 @@ const mock: Mock = {
       why: "Pick a card, read the preview, then Save. Nothing changes before Save; protections stay.",
       steps: [
         { label: "1 pick phone", proposed: <div style={{ height: 1100 }}><Overview pick="phone" r="s" /></div> },
-        { label: "2 saved, pair next", proposed: <div style={{ height: 1000 }}><Overview start="local" pick="phone" saved r="t" /></div> },
+        { label: "2 saved, restart and pair", proposed: <div style={{ height: 1000 }}><Overview start="local" pick="phone" saved r="t" /></div> },
         { label: "3 anywhere needs sign-in", proposed: <div style={{ height: 1100 }}><Overview pick="anywhere" r="u" /></div> },
       ],
     },

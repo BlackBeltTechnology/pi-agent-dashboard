@@ -1,18 +1,20 @@
-// Security & access > Folder access: what pi may touch without asking, and how long.
+// Security & access › Folder access: what pi may touch without asking, and how long.
 // Current = the REAL Access page (YOLO bar, grants, prompts log, provisioning requests, pi trust mirror, path gate on one page).
 // Audit: F11 (jargon: "PROVISIONING REQUESTS", "grant stores", "defaultProjectTrust"), F12, F13 (permanent YOLO bar in folder settings),
 // audit §4 (batch grant, remember per project, YOLO with scope + expiry, pi trust unchecked), ui-plan §3 + §7.
 //
 // Feature map (old control -> where it is now):
-//   Access > YOLO "Stop asking for a while" ............. "Stop asking" section: scope + length + Start; running = countdown pill + Stop now 
-//   Directory Settings > YOLO bar (permanent) ........... same section, scope fixed to the folder (folder scope frame)
-//   Access > grants list ................................ "Folders pi can use": ItemRow per folder, Remove in ⋮ (confirms); no Add folder, no widening to read & edit here
-//   Access > prompts log (verdicts, refusals) ........... "Recent questions": what pi asked, your answer, when; "Forget this answer" in ⋮
-//   Access > Provisioning requests ...................... "Waiting for you": a project asks for folders in its .pi/access.json, allow line by line
-//   Access > pi trust mirror ............................ "Trusted in pi": switch OFF by default + list, Stop trusting in ⋮ (confirms)
-//   Access > agent path gate ............................ Advanced: "Check files outside the session folder" + "Remember a no for"
+//   Access › YOLO "Stop asking for a while" ............. "Stop asking" section: scope + length + Start; running = countdown pill + Stop now 
+//   Directory Settings › YOLO bar (permanent) ........... same section, scope fixed to the folder (folder scope frame)
+//   Access › grants list ................................ "Folders pi can use": ItemRow per folder, Remove in ⋮ (confirms); no Add folder, no widening to read & edit here
+//   Access › prompts log (verdicts, refusals) ........... "Recent questions": what pi asked, your answer, when; "Forget this answer" in ⋮
+//   Access › Provisioning requests ...................... "Waiting for you": a project asks for folders in its .pi/access.json, allow line by line
+//   Access › pi trust mirror ............................ "Trusted in pi": switch OFF by default + list, Stop trusting in ⋮ (confirms)
+//   Access › agent path gate ............................ Advanced: "Check files outside the session folder" + "Ask before using files" (accessGrants.promptEnabled)
+//   Access > hook trust, CORS, KB, preview egress ....... "Trusted in pi" (setup scripts) and "Other grants" (own section, Remove in ⋮ behind a confirm)
+//   Access > pending access requests .................... "Waiting for you": answerable here (Allow / Deny), then listed under "Recent questions"
 //   Protection kept: every grant bounded and listed, YOLO always ends (1 hour max), sudo and other folders still ask, trust opt-in.
-import { Advanced, BTN, BTN_PRIMARY, ItemRow, NextPhone, NextSettings, NumberInput, PageHeader, Row, type SaveState, Section, Select, Switch } from "@locate/settings-next.tsx";
+import { Advanced, BTN, BTN_PRIMARY, ItemRow, NextPhone, NextSettings, PageHeader, Row, type SaveState, Section, Select, Switch } from "@locate/settings-next.tsx";
 import { SettingsPage } from "@locate/settings-page.tsx";
 import har from "@locate/settings.har.json";
 import { SettingsNotice, SettingsStatusPill } from "@rt/settings-fields.tsx";
@@ -41,6 +43,13 @@ const ASKS: Ask[] = [
   { id: "a2", what: "Edit ~/dotfiles/.zshrc", answer: "Denied", how: "Asked in a session", when: "2 h ago" },
   { id: "a3", what: "Read ~/Downloads/design-spec.pdf", answer: "Allowed", how: "Just this once", when: "Yesterday" },
 ];
+interface Other { id: string; name: string; store: string }
+const OTHERS: Other[] = [
+  { id: "o1", name: "https://dash.dana-home.example", store: "Website allowed to call the dashboard" },
+  { id: "o2", name: "~/Notes/kb", store: "Knowledge base source you trust" },
+  { id: "o3", name: "https://cdn.tailwindcss.com", store: "Preview may load from it · project /p" },
+];
+const HOOKS = [{ id: "dash", name: "pi-agent-dashboard", meta: "Setup script runs for new worktrees · Always for this folder" }];
 const REQ_LINES = [
   { id: "r1", path: "~/Projects/Pi-Packages/pi-agent-dashboard", mode: "Read only" },
   { id: "r2", path: "~/.cache/pi-kb", mode: "Read & edit" },
@@ -68,7 +77,7 @@ function CountdownPill({ secs, live }: { secs: number; live?: boolean }) {
 // ---------------------------------------------------------------------------------------------
 // Confirm dialog (S5): destructive actions name what they remove
 // ---------------------------------------------------------------------------------------------
-interface Confirm { kind: "grant" | "trust"; id: string }
+interface Confirm { kind: "grant" | "trust" | "hook" | "other"; id: string }
 function ConfirmDialog({ title, body, action, onCancel, onConfirm, fixed = false }: { title: string; body: string; action: string; onCancel: () => void; onConfirm: () => void; fixed?: boolean }) {
   return (
     <div className={`${fixed ? "fixed" : "absolute"} inset-0 z-10 flex items-center justify-center bg-[var(--bg-primary)]/80 p-4`} data-testid="confirm-dialog">
@@ -91,17 +100,20 @@ interface Opts {
   /** Folder scope: only this folder's rows, scope of "Stop asking" fixed. */
   folder?: boolean;
   grants?: Grant[]; yolo?: { secs: number } | null; yoloScope?: "folder" | "global"; confirm?: Confirm | null;
-  review?: boolean; trusted?: string[]; trustSwitch?: boolean; gateOff?: boolean; advancedOpen?: boolean; live?: boolean; r?: string;
+  review?: boolean; trusted?: string[]; trustSwitch?: boolean; gateOff?: boolean; envGate?: boolean; advancedOpen?: boolean; live?: boolean; r?: string;
 }
 interface Ctl {
   grants: Grant[]; setGrants: (g: Grant[]) => void; confirm: Confirm | null; setConfirm: (c: Confirm | null) => void;
   trusted: string[]; setTrusted: (t: string[]) => void;
+  hooks: typeof HOOKS; setHooks: (h: typeof HOOKS) => void; others: Other[]; setOthers: (o: Other[]) => void;
 }
 function useCtl(o: Opts): Ctl {
   const [grants, setGrants] = useState<Grant[]>(o.grants ?? GRANTS);
   const [confirm, setConfirm] = useState<Confirm | null>(o.confirm ?? null);
-  const [trusted, setTrusted] = useState<string[]>(o.trusted ?? ["dash"]);
-  return { grants, setGrants, confirm, setConfirm, trusted, setTrusted };
+  const [trusted, setTrusted] = useState<string[]>(o.trusted ?? ["dash", "kb"]);
+  const [hooks, setHooks] = useState(HOOKS);
+  const [others, setOthers] = useState(OTHERS);
+  return { grants, setGrants, confirm, setConfirm, trusted, setTrusted, hooks, setHooks, others, setOthers };
 }
 const nameOf = (id: string) => GRANTS.find((g) => g.id === id)?.name ?? id;
 function dialogFor(ctl: Ctl, fixed = false) {
@@ -112,11 +124,20 @@ function dialogFor(ctl: Ctl, fixed = false) {
     return <ConfirmDialog fixed={fixed} title={`Remove access to ${nameOf(c.id)}?`} body="pi will ask again the next time it needs files there." action="Remove" onCancel={done}
       onConfirm={() => { ctl.setGrants(ctl.grants.filter((g) => g.id !== c.id)); done(); }} />;
   }
+  if (c.kind === "hook") {
+    return <ConfirmDialog fixed={fixed} title={`Stop running the setup script in ${nameOf(c.id)}?`} body="pi will ask before it runs the script again." action="Stop running" onCancel={done}
+      onConfirm={() => { ctl.setHooks(ctl.hooks.filter((h) => h.id !== c.id)); done(); }} />;
+  }
+  if (c.kind === "other") {
+    const name = ctl.others.find((o) => o.id === c.id)?.name ?? c.id;
+    return <ConfirmDialog fixed={fixed} title={`Remove ${name}?`} body="It will no longer be allowed. pi or the dashboard will ask again when it is needed." action="Remove" onCancel={done}
+      onConfirm={() => { ctl.setOthers(ctl.others.filter((o) => o.id !== c.id)); done(); }} />;
+  }
   return <ConfirmDialog fixed={fixed} title={`Stop trusting ${nameOf(c.id)} in pi?`} body="pi will ask before it starts extensions or servers found in this folder." action="Stop trusting" onCancel={done}
     onConfirm={() => { ctl.setTrusted(ctl.trusted.filter((t) => t !== c.id)); done(); }} />;
 }
 
-function Body({ ctl, folder = false, yolo: y0 = null, yoloScope: s0 = "folder", review: v0 = false, trustSwitch: t0 = true, gateOff = false, advancedOpen = false, live, r = "", onDirty }: Opts & { ctl: Ctl; onDirty?: (d: boolean) => void }) {
+function Body({ ctl, folder = false, yolo: y0 = null, yoloScope: s0 = "folder", review: v0 = false, trustSwitch: t0 = true, gateOff = false, envGate = false, advancedOpen = false, live, r = "", onDirty }: Opts & { ctl: Ctl; onDirty?: (d: boolean) => void }) {
   const [yolo, setYolo] = useState(y0);
   const [scope, setScope] = useState(s0);
   const [mins, setMins] = useState("15");
@@ -125,9 +146,16 @@ function Body({ ctl, folder = false, yolo: y0 = null, yoloScope: s0 = "folder", 
   const [asks, setAsks] = useState(ASKS);
   const [trustNew, setTrustNew] = useState(t0);
   const [gate, setGate] = useState(!gateOff);
-  const { grants, setGrants, setConfirm, trusted } = ctl;
+  const [prompting, setPrompting] = useState(true);
+  const [pending, setPending] = useState([{ id: "p1", what: "Read ~/Documents/budget.xlsx", age: "1 min ago" }]);
+  const { grants, setGrants, setConfirm, trusted, hooks, others } = ctl;
   const shown = folder ? grants.filter((g) => g.id === "dash") : grants;
   const lines = REQ_LINES.filter((l) => !allowed.includes(l.id));
+  const waiting = (lines.length ? 1 : 0) + pending.length;
+  const answerPending = (id: string, what: string, answer: "Allowed" | "Denied") => {
+    setPending(pending.filter((x) => x.id !== id));
+    setAsks([{ id: `n-${id}`, what, answer, how: answer === "Allowed" ? "Just this once" : "From this page", when: "just now" }, ...asks]);
+  };
   const visibleAsks = folder ? asks.filter((a) => !a.what.includes("Downloads")) : asks;
   const folderName = "pi-agent-dashboard";
   return (
@@ -142,7 +170,7 @@ function Body({ ctl, folder = false, yolo: y0 = null, yoloScope: s0 = "folder", 
               meta="Started 3:12 PM · ends 4:12 PM" status={<CountdownPill secs={yolo.secs} live={live} />}
               action={<button type="button" className={BTN_PRIMARY} data-testid="yolo-stop" onClick={() => setYolo(null)}>Stop now</button>} />
           ) : (
-            <Row label="Stop asking for a while" testId="yolo-start" note={!folder && scope === "global" ? "Every folder pi can reach stops asking until the time ends." : undefined} noteTone="warning">
+            <Row label="Stop asking for a while" testId="yolo-start" note={!folder && scope === "global" ? "Every folder pi can reach stops asking until the time ends. These folders are trusted in pi until it ends." : "These folders are trusted in pi until it ends."} noteTone={!folder && scope === "global" ? "warning" : "muted"}>
               {!folder && <Select label="Where" width="w-44" value={scope} onChange={(v) => setScope(v as "folder" | "global")} options={[{ value: "folder", label: `Only ${folderName}` }, { value: "global", label: "Global" }]} />}
               <Select label="For how long" width="w-28" value={mins} onChange={setMins} options={[{ value: "15", label: "15 min" }, { value: "30", label: "30 min" }, { value: "60", label: "1 hour" }]} />
               <button type="button" className={BTN} data-testid="yolo-go" onClick={() => setYolo({ secs: Number(mins) * 60 })}>Start</button>
@@ -165,9 +193,14 @@ function Body({ ctl, folder = false, yolo: y0 = null, yoloScope: s0 = "folder", 
 
       {!folder && (
         <Fix n={`${r}3`} tip="Asks from projects, in plain words" block>
-          <Section title={`Waiting for you · ${lines.length ? 1 : 0}`} testId="requests"
-            help="A project can list the folders it needs in its .pi/access.json. Nothing is allowed until you say so.">
-            {lines.length === 0 && <div className="text-[13px] text-[var(--text-secondary)]">Nothing is waiting.</div>}
+          <Section title={`Waiting for you · ${waiting}`} testId="requests"
+            help="A project can list the folders it needs in its .pi/access.json, and a session can ask for a file. Nothing is allowed until you say so.">
+            {waiting === 0 && <div className="text-[13px] text-[var(--text-secondary)]">Nothing is waiting.</div>}
+            {pending.map((x) => (
+              <ItemRow key={x.id} testId={`access-request-${x.id}`} icon={mdiClockOutline} title={x.what} meta={`pi is asking in a session · ${x.age}`}
+                action={<button type="button" className={BTN} data-testid={`access-allow-${x.id}`} onClick={() => answerPending(x.id, x.what, "Allowed")}>Allow</button>}
+                menu={[{ label: "Deny", danger: true, onSelect: () => answerPending(x.id, x.what, "Denied") }]} />
+            ))}
             {lines.length > 0 && (
               <>
                 <ItemRow testId="request-kb" icon={mdiFolderLockOpen} title="pi-kb-indexer wants 2 folders" meta="From its .pi/access.json · 12 min ago"
@@ -197,28 +230,46 @@ function Body({ ctl, folder = false, yolo: y0 = null, yoloScope: s0 = "folder", 
       </Fix>
 
       <Fix n={`${r}${folder ? 4 : 5}`} tip="On by default, listed when on" block>
-        <Section title="Trusted in pi" testId="pi-trust"
+        <Section title={`Trusted in pi · ${trusted.length + hooks.length}`} testId="pi-trust"
           help="Trusting a folder lets pi start every extension and MCP server found there, including ones added later. That is wider than folder access.">
           <Row label="Trust folders added without a dialog" def="On" help={"Dialogs always open with \"Trust this folder\" off."} testId="trust-new" note={trustNew ? "Wider than access: pi starts any extension or server it finds." : undefined} noteTone="warning">
             <Switch checked={trustNew} onChange={setTrustNew} label="Trust folders added without a dialog" />
           </Row>
           {(folder ? trusted.filter((t) => t === "dash") : trusted).map((t) => (
             <ItemRow key={t} testId={`trusted-${t}`} icon={mdiShieldCheckOutline} title={nameOf(t)} meta="Extensions and servers start without asking"
+              status={t === "kb" ? <SettingsStatusPill tone="neutral">by default</SettingsStatusPill> : undefined}
               menu={[{ label: "Stop trusting", danger: true, onSelect: () => setConfirm({ kind: "trust", id: t }) }]} />
+          ))}
+          {(folder ? hooks.filter((h) => h.id === "dash") : hooks).map((h) => (
+            <ItemRow key={`hook-${h.id}`} testId={`hook-${h.id}`} icon={mdiShieldCheckOutline} title={`Setup script · ${h.name}`} meta={h.meta}
+              menu={[{ label: "Stop running", danger: true, onSelect: () => setConfirm({ kind: "hook", id: h.id }) }]} />
           ))}
         </Section>
       </Fix>
 
       {!folder && (
-        <Fix n={`${r}6`} tip="The file check, off needs a Save" block>
+        <Fix n={`${r}6`} tip="Everything else that is allowed" block>
+          <Section title={`Other grants · ${others.length}`} testId="others" help="Websites, knowledge base sources and preview addresses you have allowed. Remove asks first.">
+            {others.length === 0 && <div className="text-[13px] text-[var(--text-secondary)]">Nothing else is allowed.</div>}
+            {others.map((o) => (
+              <ItemRow key={o.id} testId={`other-${o.id}`} icon={mdiShieldCheckOutline} title={o.name} meta={o.store}
+                menu={[{ label: "Remove", danger: true, onSelect: () => setConfirm({ kind: "other", id: o.id }) }]} />
+            ))}
+          </Section>
+        </Fix>
+      )}
+
+      {!folder && (
+        <Fix n={`${r}7`} tip="The file check, off needs a Save" block>
           <Advanced open={advancedOpen} count={2}>
-            <Row label="Check files outside the session folder" testId="path-gate" keyName="agentPathGate.*" def="On"
-              help="When pi reads or writes outside the folder of its session, it asks first. Turning this off removes that check."
-              note={gate ? undefined : "pi can read and change files anywhere you can."} noteTone="warning">
-              <Switch checked={gate} onChange={(v) => { setGate(v); onDirty?.(v !== !gateOff); }} label="Check files outside the session folder" />
+            <Row label="Check files outside the session folder" testId="path-gate" keyName="agentPathGate.enabled" def="On"
+              status={envGate ? <SettingsStatusPill tone="info">Set by environment</SettingsStatusPill> : undefined}
+              help={envGate ? "The environment sets this (PI_DASHBOARD_AGENT_PATH_GATE=off), so it cannot be changed here." : "When pi reads or writes outside the folder of its session, it asks first. Turning this off removes that check."}
+              note={envGate || !gate ? "pi can read and change files anywhere you can." : undefined} noteTone="warning">
+              <Switch checked={envGate ? false : gate} disabled={envGate} onChange={(v) => { setGate(v); onDirty?.(v !== !gateOff); }} label="Check files outside the session folder" />
             </Row>
-            <Row label="Remember a “no” for" testId="gate-memory" keyName="agentPathGate.*" def="120 s" help="After you say no, pi will not ask again for the same file for this long.">
-              <NumberInput label="Remember a no for" value={120} unit="sec" />
+            <Row label="Ask before using files" testId="prompt-enabled" keyName="accessGrants.promptEnabled" def="On" help="pi shows an access prompt when it needs a folder you have not allowed. Off: it refuses without asking.">
+              <Switch checked={prompting} onChange={(v) => { setPrompting(v); onDirty?.(v === false || gate === false); }} label="Ask before using files" />
             </Row>
           </Advanced>
         </Fix>
@@ -255,7 +306,7 @@ const mock: Mock = {
       title: "Folder access - desktop", width: 1200, fixtures,
       why: "F11/F13: jargon sections and a permanent YOLO bar -> plain sections, Stop asking with scope, length and a countdown.",
       current: <Current n={1} />,
-      proposed: stage(1700, <Page />),
+      proposed: stage(2300, <Page />),
     },
     {
       title: "Stop asking - states", width: 1200, fixtures,
@@ -278,9 +329,14 @@ const mock: Mock = {
       ],
     },
     {
+      title: "Path check - set by the environment", width: 1200, fixtures,
+      why: "PI_DASHBOARD_AGENT_PATH_GATE decides the path check. The switch shows the effective value and is read-only.",
+      proposed: stage(1900, <Page envGate advancedOpen r="z" />),
+    },
+    {
       title: "Path check - off needs a Save", width: 1200, fixtures,
       why: "The path check stays on by default. Turning it off shows what it removes and waits for Save.",
-      proposed: stage(1700, <Page gateOff advancedOpen r="i" />),
+      proposed: stage(2300, <Page gateOff advancedOpen r="i" />),
     },
     {
       title: "Folder scope - one folder", width: 1200, fixtures,

@@ -2,7 +2,7 @@
 
 ### Requirement: Global defaults in Settings
 
-Settings ▸ Workspace ▸ Session cards (`/settings/session-cards`) SHALL hold the global defaults: one on/off switch per toggleable section, under plain names, in the groups Card rows, Plugin rows, Lines, Folder card and Effects. The page SHALL show no scope switch and no "Inherited" / "Set in this folder" chips; a row that folders set differently SHALL show the chip "Differs in N folders" ("Differs in 1 folder"). Each switch SHALL apply at once, without the Save bar. The old ALL-CAPS name SHALL appear only in the row's `?` help ("Was \"GIT\"."). Old links to the General block (`/settings/general?scroll=card-sections-settings`) SHALL open this page.
+Settings › Workspace › Session cards (`/settings/session-cards`) SHALL hold the global defaults: one on/off switch per toggleable section, under plain names, in the groups Card rows, Plugin rows, Lines, Folder card and Effects. The page SHALL show no scope switch and no "Inherited" / "Set in this folder" chips; a row that folders set differently SHALL show the chip "Differs in N folders" ("Differs in 1 folder"). Each switch SHALL apply at once, without the Save bar. The old ALL-CAPS name SHALL appear only in the row's `?` help ("Was \"GIT\"."). Old links to the General block (`/settings/general?scroll=card-sections-settings`) SHALL open this page.
 
 #### Scenario: Override count shown
 
@@ -27,11 +27,11 @@ Settings ▸ Workspace ▸ Session cards (`/settings/session-cards`) SHALL hold 
 #### Scenario: Old General link opens the page
 
 - **WHEN** the user opens `/settings/general?scroll=card-sections-settings`
-- **THEN** Settings SHALL show Workspace ▸ Session cards
+- **THEN** Settings SHALL show Workspace › Session cards
 
 ### Requirement: Inline legend menu
 
-Subcard legend titles on the desktop session card SHALL NOT carry an options control. Section visibility SHALL instead be reachable from the session actions menu's VIEW group: **Card sections…** (label and place in the menu unchanged; a card-menu redesign is deferred) opens the GLOBAL Settings ▸ Workspace ▸ Session cards (`/settings/session-cards`). The global defaults there replace the former legend action "Hide everywhere"; the per-folder Global / Show / Hide controls stay on Folder settings ▸ Session cards (`directory-settings-page`).
+Subcard legend titles on the desktop session card SHALL NOT carry an options control. Section visibility SHALL instead be reachable from the session actions menu's VIEW group: **Card sections…** (label and place in the menu unchanged; a card-menu redesign is deferred) opens the GLOBAL Settings › Workspace › Session cards (`/settings/session-cards`). The global defaults there replace the former legend action "Hide everywhere"; the per-folder Global / Show / Hide controls stay on Folder settings › Session cards (`directory-settings-page`).
 
 The item SHALL NOT trigger card selection. The former legend menu's immediate hide with an Undo toast stays retired; changes are made, and reverted, on that page.
 
@@ -55,14 +55,14 @@ The item SHALL NOT trigger card selection. The former legend menu's immediate hi
 
 #### Scenario: Hide everywhere is reachable through defaults
 
-- **WHEN** the user opens Settings ▸ Workspace ▸ Session cards (`/settings/session-cards`) and turns "Git status" off
+- **WHEN** the user opens Settings › Workspace › Session cards (`/settings/session-cards`) and turns "Git status" off
 - **THEN** the git row SHALL disappear from every session card that has no folder override showing it
 
 #### Scenario: Card sections reachable from the menu
 
 - **GIVEN** a session card in `/a`
 - **WHEN** the user activates **Card sections…** in that session's actions menu
-- **THEN** the app SHALL open Settings ▸ Workspace ▸ Session cards (`/settings/session-cards`), not Folder settings
+- **THEN** the app SHALL open Settings › Workspace › Session cards (`/settings/session-cards`), not Folder settings
 - **AND** the session SHALL NOT become selected as a side effect
 
 ## REMOVED Requirements
@@ -117,7 +117,7 @@ The Plugin rows group SHALL list only sections contributed by an installed add-o
 
 ### Requirement: Session cards Effects are global only
 
-The Effects group ("Animated status colours", "Glow on the selected card") SHALL show only on Settings ▸ Session cards and SHALL be hidden in Folder settings. A Focus mode note SHALL sit in a collapsed Advanced disclosure on Settings ▸ Session cards, pointing to Sessions ▸ Session list.
+The Effects group ("Animated status colours", "Glow on the selected card") SHALL show only on Settings › Workspace › Session cards and SHALL be hidden in Folder settings. A Focus mode note SHALL sit in a collapsed Advanced disclosure on Settings › Workspace › Session cards, pointing to Workspace › Sessions › Session list.
 
 #### Scenario: Effects hidden in Folder settings
 

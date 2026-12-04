@@ -1,30 +1,30 @@
-// Settings > Workspace > Session cards: THE card settings, one page for global AND folder scope.
+// Settings › Workspace › Session cards: THE card settings, one page for global AND folder scope.
 // Current = the REAL SettingsPanel "general" scrolled to "Session card sections" (30 ALL-CAPS switches, no preview, F6)
 //           + the REAL folder page (DirectorySettings, page "cards": tri-state + live preview) rendered with fixture prefs.
 // Proposed = shared next shell; the good folder pattern (tri-state Global/Show/Hide + live preview) promoted to the global page.
-// Audit: F6 (54 toggles / ~30 ALL-CAPS card switches, no preview), F13 (folder settings = a second shell), §2 "Folder > Session cards works: promote it".
+// Audit: F6 (54 toggles / ~30 ALL-CAPS card switches, no preview), F13 (folder settings = a second shell), §2 "Folder › Session cards works: promote it".
 //
 // Feature map (every id in lib/session/card-section-meta.ts, plus the pages that held it):
-//   openspec "OPENSPEC"                  -> Card rows > "OpenSpec change" (+ "Manage OpenSpec opt-outs" link kept)
-//   git "GIT"                            -> Card rows > "Git status"
-//   process "PROCESS"                    -> Card rows > "Running processes"
-//   kb "KB"                              -> Plugin rows > "Knowledge base row"      (offered only when the add-on is installed)
-//   status "STATUS"                      -> Plugin rows > "Goal and automation badges"
-//   flows "FLOWS"                        -> Plugin rows > "Flows"
-//   memory "MEMORY"                      -> Plugin rows > "Memory"
+//   openspec "OPENSPEC"                  -> Card rows › "OpenSpec change" (+ "Manage OpenSpec opt-outs" link kept)
+//   git "GIT"                            -> Card rows › "Git status"
+//   process "PROCESS"                    -> Card rows › "Running processes"
+//   kb "KB"                              -> Plugin rows › "Knowledge base row"      (offered only when the add-on is installed)
+//   status "STATUS"                      -> Plugin rows › "Goal and automation badges"
+//   flows "FLOWS"                        -> Plugin rows › "Flows"
+//   memory "MEMORY"                      -> Plugin rows › "Memory"
 //   badge-<plugin> / actionbar-<plugin>  -> Plugin rows > one row per installed add-on ("Goal badge", "Flows actions")
 //   pill-<plugin>                        -> Folder card > one row per add-on ("OpenSpec pill" etc.)
-//   openspec-badge "OpenSpec phase line" -> Lines > "OpenSpec phase line"
-//   tags "Tags strip"                    -> Lines > "Tags"
-//   spawn "+Session / +Worktree buttons" -> Lines > "New session / New worktree buttons"
-//   Context usage bar (link row)         -> Lines > "Context usage bar" -> Chat page link (kept)
+//   openspec-badge "OpenSpec phase line" -> Lines › "OpenSpec phase line"
+//   tags "Tags strip"                    -> Lines › "Tags"
+//   spawn "+Session / +Worktree buttons" -> Lines › "New session / New worktree buttons"
+//   Context usage bar (link row)         -> Lines › "Context usage bar" -> Chat page link (kept)
 //   folder-git / -banner / -openspec / -create / -ended -> Folder card (5 rows)
 //   fx-status-animation / fx-selected-glow (global only) -> Effects (hidden in folder scope, as today)
 //   "N folder(s) override this" count    -> global scope row sub-line (kept)
-//   Folder: tri-state, "overridden", Reset to global, override summary, "Edit global defaults ->" -> folder scope (same page), Reset kept, link becomes the scope switch
-//   Card menu "Card sections..." entry    -> step frame: deep-links to this page (opens folder scope for that card's folder)
-//   Focus mode notice (FocusNotice)       -> Sessions > Session list > Focus mode; this page shows a one-line pointer when Focus is on
-import { Advanced, BTN, NextPhone, NextSettings, Origin, PageHeader, Row, Section, Segmented, Switch } from "@locate/settings-next.tsx";
+//   Folder: tri-state, "overridden", Reset to global, override summary -> the separate Folder settings page (opened from the folder ⚙ menu), Reset kept
+//   Card menu "Card sections..." entry    -> step frame: deep-links to this page (the GLOBAL page)
+//   Focus mode notice (FocusNotice)       -> Sessions › Session list › Focus mode; this page shows a one-line pointer when Focus is on
+import { Advanced, BTN, HelpTip, NextPhone, NextSettings, Origin, PageHeader, Row, Section, Segmented, Switch } from "@locate/settings-next.tsx";
 import { SettingsPage } from "@locate/settings-page.tsx";
 import har from "@locate/settings.har.json";
 import { cardSectionFolderKey } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
@@ -43,7 +43,7 @@ import { SettingsStatusPill } from "@rt/settings-fields.tsx";
 import { mdiDotsVertical, mdiOpenInNew } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { Fix, type Fixtures, Issue, type Mock, Tap } from "mock-site/kit";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 
@@ -59,7 +59,7 @@ type GroupId = "rows" | "plugin" | "folder" | "lines" | "effects";
 interface CardDef { id: string; group: GroupId; label: string; old: string; desc: string; globalOnly?: boolean; link?: { text: string; to: string } }
 
 const ROWS: CardDef[] = [
-  { id: "openspec", group: "rows", label: "OpenSpec change", old: "OPENSPEC", desc: "The attached change, its artifact chips and workflow actions. Hiding this does not turn OpenSpec off.", link: { text: "Manage OpenSpec opt-outs", to: "Extend ▸ OpenSpec" } },
+  { id: "openspec", group: "rows", label: "OpenSpec change", old: "OPENSPEC", desc: "The attached change, its artifact chips and workflow actions. Hiding this does not turn OpenSpec off.", link: { text: "Manage OpenSpec opt-outs", to: "Extend › OpenSpec" } },
   { id: "git", group: "rows", label: "Git status", old: "GIT", desc: "Branch, pull request, worktree pill, and uncommitted / ahead / behind counts." },
   { id: "process", group: "rows", label: "Running processes", old: "PROCESS", desc: "Running shell commands and background processes. When hidden, a background process still shows a warning chip." },
   { id: "kb", group: "plugin", label: "Knowledge base row", old: "KB", desc: "Knowledge-base status (worktree sessions only)." },
@@ -97,23 +97,6 @@ const INITIAL: Prefs = { global: { tags: false, "fx-selected-glow": false }, fol
 const gVis = (p: Prefs, id: string) => p.global[id] ?? true;
 const vis = (p: Prefs, scope: Scope, id: string) => (scope === "folder" ? (p.folder[id] ?? gVis(p, id)) : gVis(p, id));
 type Scope = "global" | "folder";
-
-/** The rail's scope switch is the one control; the page body follows it (observes aria-checked). */
-function useShellScope(initial: Scope) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [scope, setScope] = useState<Scope>(initial);
-  useEffect(() => {
-    const root = ref.current?.closest('[data-testid="next-settings"]');
-    const sw = root?.querySelector('[data-testid="next-scope-folder"]');
-    if (!sw) return;
-    const read = () => setScope(sw.getAttribute("aria-checked") === "true" ? "folder" : "global");
-    read();
-    const mo = new MutationObserver(read);
-    mo.observe(sw, { attributes: true, attributeFilter: ["aria-checked"] });
-    return () => mo.disconnect();
-  }, []);
-  return [ref, scope, setScope] as const;
-}
 
 // ---------------------------------------------------------------------------------------------
 // Live preview (synthetic session card + folder card), driven by the same resolver as the rows.
@@ -184,7 +167,7 @@ function CardRow({ r, prefs, scope, setPrefs }: { r: CardDef; prefs: Prefs; scop
   const n = FOLDER_OVERRIDE_COUNTS[r.id];
   const status = folderScope
     ? (over !== null ? <span data-testid={`card-origin-${r.id}`}><Origin kind="set-here" /></span> : undefined)
-    : (!r.globalOnly && n ? <span data-testid={`card-count-${r.id}`}><SettingsStatusPill tone="neutral">{n} folder{n === 1 ? "" : "s"} override{n === 1 ? "s" : ""}</SettingsStatusPill></span> : undefined);
+    : (!r.globalOnly && n ? <span data-testid={`card-count-${r.id}`}><SettingsStatusPill tone="neutral">Differs in {n} {n === 1 ? "folder" : "folders"}</SettingsStatusPill></span> : undefined);
   const triValue = over === null ? "inherit" : over ? "show" : "hide";
   return (
     <Row label={r.label} testId={`card-row-${r.id}`} keyName={r.id} status={status}
@@ -203,7 +186,7 @@ function CardRow({ r, prefs, scope, setPrefs }: { r: CardDef; prefs: Prefs; scop
 
 function ContextBarRow() {
   return (
-    <Row label="Context usage bar" testId="card-row-context-bar" keyName="contextUsageBar" help="Set once for the whole chat, in Chat ▸ Message elements.">
+    <Row label="Context usage bar" testId="card-row-context-bar" keyName="contextUsageBar" help="Set once for the whole chat, in Chat › Message elements.">
       <button type="button" className={TEXT_BTN} data-testid="card-context-bar-link">Open Chat <Icon path={mdiOpenInNew} size={0.5} aria-hidden /></button>
     </Row>
   );
@@ -212,22 +195,19 @@ function ContextBarRow() {
 // ---------------------------------------------------------------------------------------------
 // Page body
 // ---------------------------------------------------------------------------------------------
-function CardsBody({ initialScope = "global", inlineScope = false, prefs0 = INITIAL }: { initialScope?: Scope; inlineScope?: boolean; prefs0?: Prefs }) {
-  const [ref, scope, setScope] = useShellScope(initialScope);
+function CardsBody({ scope = "global", prefs0 = INITIAL }: { scope?: Scope; prefs0?: Prefs }) {
+  const [groupBy, setGroupBy] = useState("default");
   const [prefs, setPrefs] = useState<Prefs>(prefs0);
   const overrideCount = Object.values(prefs.folder).filter((v) => v !== null && v !== undefined).length;
-  const sc = scope; // in the shell the rail drives `scope`; on a phone the inline switch does
+  const sc = scope; // Settings is global; the folder page is a separate frame opened from the folder
   const groups = ORDER.filter((g) => !(sc === "folder" && g === "effects"));
   return (
-    <div ref={ref} data-testid="cards-page">
+    <div data-testid="cards-page">
       <PageHeader
         title="Session cards"
         description={sc === "folder"
-          ? `What cards show in ${FOLDER}. Inherited rows follow Global.`
-          : "What every session card and folder card shows, for all projects."}
-        scopeNote={inlineScope && (
-          <Segmented label="Editing" value={sc} onChange={(v) => setScope(v as Scope)} options={[{ value: "global", label: "Global" }, { value: "folder", label: FOLDER }]} />
-        )}
+          ? <>What cards show in {FOLDER}.<HelpTip label="Folder card settings">Rows marked Inherited follow the global page. Set a row here to differ for this folder only.</HelpTip></>
+          : "What session cards and folder cards show."}
       />
       <div className="sm:sticky sm:top-0 z-10 -mx-2 mb-4 bg-[var(--bg-primary)] px-2 pb-3 pt-1" data-testid="cards-preview-wrap">
         <Fix n={2} tip="Live preview follows every click" block>
@@ -246,6 +226,14 @@ function CardsBody({ initialScope = "global", inlineScope = false, prefs0 = INIT
           <button type="button" className={BTN} disabled={overrideCount === 0} data-testid="cards-reset" onClick={() => setPrefs({ ...prefs, folder: {} })}>Reset to global</button>
         </div>
       )}
+      {sc === "folder" && (
+        <Section title="Session list" help="How this folder's sessions are grouped in the list. Use default follows the global grouping." testId="cards-group-sessions">
+          <Row label="Group sessions by" testId="folder-group-by" keyName="defaultGroupBy" status={groupBy === "default" ? <Origin kind="inherited" /> : <Origin kind="set-here" />}>
+            <Segmented label="Group sessions by" value={groupBy} onChange={setGroupBy}
+              options={[{ value: "none", label: "None" }, { value: "status", label: "Status" }, { value: "folder", label: "Folder" }, { value: "default", label: "Use default" }]} />
+          </Row>
+        </Section>
+      )}
       {groups.map((g) => (
         <Section key={g} title={GROUP_TITLES[g].title} help={GROUP_TITLES[g].lead} testId={`cards-group-${g}`}>
           {ROWS.filter((r) => r.group === g).map((r) => <CardRow key={r.id} r={r} prefs={prefs} scope={sc} setPrefs={setPrefs} />)}
@@ -254,7 +242,7 @@ function CardsBody({ initialScope = "global", inlineScope = false, prefs0 = INIT
       ))}
       {sc === "global" && (
         <Advanced label="Focus mode" >
-          <p className="text-[13px] text-[var(--text-secondary)]">Focus mode (a minimal sidebar) can override these rows while it is on. Edit its profile in Sessions ▸ Session list.</p>
+          <p className="text-[13px] text-[var(--text-secondary)]">Focus mode (a minimal sidebar) can override these rows while it is on. Edit its profile in Sessions › Session list.</p>
         </Advanced>
       )}
     </div>
@@ -343,8 +331,8 @@ const mock: Mock = {
       ),
     },
     {
-      title: "Session cards - folder page (today's good pattern)", width: 1200, fixtures,
-      why: "§2: the folder page has tri-state + preview, but in a second modal shell (F13). Proposed: same page, same shell.",
+      title: "Folder settings - Session cards (today's good pattern)", width: 1200, fixtures,
+      why: "§2: the folder page has tri-state + preview, but in a second modal shell (F13). Proposed: same shell, titled with the folder; opened from the folder ⚙ menu, first item.",
       current: (
         <Issue n={3} tip="Good pattern, but a second shell" block>
           <div style={{ height: 1000 }}><CurrentFolderCards /></div>
@@ -352,13 +340,13 @@ const mock: Mock = {
       ),
       proposed: (
         <Fix n={3} tip="Same shell, Origin chips, Reset" block>
-          <div style={{ height: 1000 }}><NextSettings page="session-cards" scope="folder" folder={FOLDER} setup={null} children={<CardsBody initialScope="folder" />} /></div>
+          <div style={{ height: 1000 }}><NextSettings page="session-cards" scope="folder" folder={FOLDER} setup={null} children={<CardsBody scope="folder" />} /></div>
         </Fix>
       ),
     },
     {
       title: "Session cards - toggle a row, preview updates", width: 1200, fixtures,
-      why: "The reviewer judges the loop: a click changes the row and the preview at once; the rail switch moves to folder scope.",
+      why: "The reviewer judges the loop: a click changes the row and the preview at once.",
       proposed: <div style={{ height: 820 }}><NextSettings page="session-cards" setup={null} children={<CardsBody />} /></div>,
       script: [
         { say: "Hide the folder's git line", target: '[data-testid="card-row-folder-git"] [role="switch"]', act: "click", expect: (d) => !d.querySelector('[data-testid="pv-folder"] [data-testid="git-branch-btn"]') },
@@ -368,11 +356,10 @@ const mock: Mock = {
       ],
     },
     {
-      title: "Session cards - folder scope", width: 1200, fixtures,
-      why: "P9: the scope moves to the folder; rows become tri-state with Origin chips; effects hide (global only).",
-      proposed: <div style={{ height: 820 }}><NextSettings page="session-cards" setup={null} children={<CardsBody />} /></div>,
+      title: "Folder settings - Session cards, edit a row", width: 1200, fixtures,
+      why: "P9: the folder's own page; rows are tri-state with Origin chips, plus Group sessions by; effects hide (global only).",
+      proposed: <div style={{ height: 820 }}><NextSettings page="session-cards" scope="folder" folder={FOLDER} setup={null} children={<CardsBody scope="folder" />} /></div>,
       script: [
-        { say: "Switch to the folder", target: "next-scope-folder", act: "click", expect: (d) => !!d.querySelector('[data-testid="card-row-folder-git"] [role="radio"]') },
         { say: "Hide the git line in this folder only", target: '[data-testid="card-row-folder-git"] [role="radio"]:nth-child(3)', act: "click", expect: (d) => !d.querySelector('[data-testid="pv-folder"] [data-testid="git-branch-btn"]') },
         { say: "It is now set in this folder", target: "card-origin-folder-git", act: "spot" },
         { say: "Reset to global", target: "cards-reset", act: "click", expect: (d) => !!d.querySelector('[data-testid="pv-folder"] [data-testid="git-branch-btn"]') },
@@ -380,17 +367,17 @@ const mock: Mock = {
     },
     {
       title: "Session cards - card menu deep link", width: 1000, fixtures,
-      why: "Entry 3 of 3: the card's ⋮ menu 'Card sections…' opens this page in that folder's scope. Card is a stand-in.",
+      why: "Entry 3 of 3: the card's ⋮ menu 'Card sections…' opens the global page. Card is a stand-in.",
       steps: [
         { label: "card menu", proposed: <Fix n={4} tip="Entry point stays on the card" block><div style={{ height: 300, paddingTop: 12 }}><CardWithMenu open /></div></Fix> },
-        { label: "lands on the page", proposed: <Fix n={5} tip="Opens Session cards, folder scope" block><div style={{ height: 760 }}><NextSettings page="session-cards" scope="folder" folder={FOLDER} setup={null} children={<CardsBody initialScope="folder" />} /></div></Fix> },
+        { label: "lands on the page", proposed: <Fix n={5} tip="Opens the global Session cards page" block><div style={{ height: 760 }}><NextSettings page="session-cards" setup={null} children={<CardsBody />} /></div></Fix> },
       ],
     },
     {
       title: "Session cards - phone", phone: true, fixtures,
-      why: "F10: the rail switch is absent on a phone, so the page carries its own Global / folder switch; rows stack.",
+      why: "F10: on a phone the page drills down from the grouped list; rows stack.",
       current: <Issue n={6} tip="Same 30 switches, no preview" block><div style={{ height: 760 }}><SettingsPage path="/settings/general?scroll=card-sections-settings" /></div></Issue>,
-      proposed: <Fix n={6} tip="Preview + grouped rows, own scope switch" block><div style={{ height: 760 }}><NextPhone page="session-cards" pages={{ "session-cards": <CardsBody inlineScope /> }} /></div></Fix>,
+      proposed: <Fix n={6} tip="Preview + grouped rows" block><div style={{ height: 760 }}><NextPhone page="session-cards" pages={{ "session-cards": <CardsBody /> }} /></div></Fix>,
     },
   ],
 };

@@ -86,7 +86,7 @@ The route `/folder/:cwd/settings/:page?/:sub?` SHALL render Folder settings for 
 
 ### Requirement: Folder settings SHALL show only the folder pages
 
-Folder settings SHALL list only the pages a folder can override, in their usual groups: Extend ▸ Add-ons, Library; Workspace ▸ Session cards, Agent instructions; Security & access ▸ Folder access. It SHALL NOT show Get started or the Add-on settings group. Its header SHALL read "Folder settings" followed by the folder's full name and "in <parent path>", with the full path on hover; it SHALL show no scope switch, folder picker or folder banner.
+Folder settings SHALL list only the pages a folder can override, in their usual groups: Extend › Add-ons, Library; Workspace › Session cards, Agent instructions; Security & access › Folder access. It SHALL NOT show Get started or the Add-on settings group. Its header SHALL read "Folder settings" followed by the folder's full name and "in <parent path>", with the full path on hover; it SHALL show no scope switch, folder picker or folder banner.
 
 #### Scenario: Only folder pages remain
 
@@ -123,13 +123,13 @@ The folder header's folder-cog menu (`FolderActionsMenu`) SHALL keep its cog tri
 - **WHEN** the folder-cog menu is open
 - **THEN** it SHALL NOT list "Group sessions by", "Unpin", "Project setup", "Skill Atlas", "Refresh folder" or "Index now"
 
-### Requirement: Group sessions by moves to Folder settings ▸ Session cards
+### Requirement: Group sessions by moves to Folder settings › Session cards
 
-The "Group sessions by" choice leaving the folder-cog menu SHALL be offered on Folder settings ▸ Session cards for that folder, with its current choices and config keys (`session-list-group-by`).
+The "Group sessions by" choice leaving the folder-cog menu SHALL be offered on Folder settings › Session cards for that folder, with its current choices and config keys (`session-list-group-by`).
 
 #### Scenario: Group sessions by on Session cards
 
-- **WHEN** the user opens Folder settings ▸ Session cards for `pi-agent-dashboard`
+- **WHEN** the user opens Folder settings › Session cards for `pi-agent-dashboard`
 - **THEN** a "Group sessions by" control SHALL be offered for that folder
 
 ### Requirement: Moved folder actions are reachable from Folder settings
@@ -146,15 +146,15 @@ Unpin (Pin for an unpinned folder), Project setup, Refresh folder and Index now,
 - **WHEN** the user activates "Refresh folder"
 - **THEN** the refresh request SHALL reach the server for that folder
 
-### Requirement: Skill Atlas is on Settings ▸ Library ▸ Skills only
+### Requirement: Skill Atlas is on Settings › Extend › Library › Skills only
 
-Skill Atlas, leaving the folder-cog menu, SHALL be a button on Settings ▸ Extend ▸ Library ▸ Skills (global, `skill-atlas`). Folder settings SHALL NOT offer it.
+Skill Atlas, leaving the folder-cog menu, SHALL be a button on Settings › Extend › Library › Skills (global, `skill-atlas`). Folder settings SHALL NOT offer it.
 
 #### Scenario: Skill Atlas from Library
 
-- **WHEN** the user opens Settings ▸ Library on the Skills tab
+- **WHEN** the user opens Settings › Extend › Library on the Skills tab
 - **THEN** a "Skill Atlas" button SHALL be offered
-- **AND** Folder settings ▸ Library SHALL show no Skill Atlas button
+- **AND** Folder settings › Library SHALL show no Skill Atlas button
 
 ### Requirement: Folder settings SHALL mark where each value comes from
 
@@ -268,7 +268,7 @@ The editor SHALL show the file path, its scope badge, an "Edit | Preview" switch
 
 ### Requirement: Global files SHALL be read-only in Folder settings
 
-In Folder settings a Global file SHALL open read-only with the line "Comes from Global, so it is read-only here." and an "Edit in Global" button that opens Settings ▸ Agent instructions (`/settings/agent-instructions`) with that file selected. Its ⋮ menu SHALL NOT be offered.
+In Folder settings a Global file SHALL open read-only with the line "Comes from Global, so it is read-only here." and an "Edit in Global" button that opens Settings › Workspace › Agent instructions (`/settings/agent-instructions`) with that file selected. Its ⋮ menu SHALL NOT be offered.
 
 #### Scenario: Edit in Global
 
@@ -325,7 +325,7 @@ Selecting a file SHALL push `?file=<encoded path>` on the Agent instructions rou
 
 #### Scenario: Global file in Folder settings uses the global prefix
 
-- **GIVEN** Folder settings ▸ Agent instructions for a folder that has its own `AGENTS.md`
+- **GIVEN** Folder settings › Agent instructions for a folder that has its own `AGENTS.md`
 - **WHEN** the user picks the Global `AGENTS.md` under "Also applies"
 - **THEN** the URL SHALL become `…/settings/agent-instructions?file=global:AGENTS.md`
 - **AND** the editor SHALL show the Global file read-only

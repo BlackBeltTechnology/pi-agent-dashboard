@@ -17,7 +17,7 @@ A filesystem or working-directory prompt SHALL be titled "Let pi work in <projec
 
 ### Requirement: A filesystem prompt offers its answers as plain choices
 
-A filesystem prompt on a held denial SHALL offer three choice cards: "This project" (allow always for the selected rung, showing "<rung> and below."), "Just this once" ("Only this file, only now.", allow once) and "Stop asking for a while" (see `access-grant-yolo`). On a deferred denial "Just this once" SHALL be absent. Choosing a card grants nothing; only "Allow" applies it. "Don't allow", Esc or closing the dialog SHALL deny.
+A filesystem prompt on a held denial SHALL offer three choice cards: "This project" (allow always for the selected rung, showing "<rung> and below."), "Just this once" ("Only this path, only now.", or "Only the N paths listed, only now." for several paths; allow once) and "Stop asking for a while" (see `access-grant-yolo`). On a deferred denial "Just this once" SHALL be absent. Choosing a card grants nothing; only "Allow" applies it. "Don't allow", Esc or closing the dialog SHALL deny.
 
 #### Scenario: Remembered for the project
 

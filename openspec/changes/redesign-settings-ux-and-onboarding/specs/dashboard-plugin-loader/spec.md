@@ -2,7 +2,7 @@
 
 ### Requirement: Plugin-contributed `settings-section` claims SHALL render ONLY under the owning plugin's row
 
-Every `settings-section` claim SHALL be rendered on the owning plugin's dedicated settings page at `/settings/plugins/<pluginId>`. No other `SettingsPanel` page SHALL render plugin-contributed `settings-section` content, with exactly one exception: the roles plugin's `settings-section`, when honoured through the existing promotions mechanism (allowlisted group `models`, first-party plugin; see settings-panel "Models nav group"), SHALL render as the Roles section of Models ▸ Default model & roles (`/settings/default-model`), and `/settings/plugins/roles` SHALL `replace`-navigate there. No other plugin SHALL gain this exception.
+Every `settings-section` claim SHALL be rendered on the owning plugin's dedicated settings page at `/settings/plugins/<pluginId>`. No other `SettingsPanel` page SHALL render plugin-contributed `settings-section` content, with exactly one exception: the roles plugin's `settings-section`, when honoured through the existing promotions mechanism (allowlisted group `models`, first-party plugin; see settings-panel "Models nav group"), SHALL render as the Roles section of Models › Default model & roles (`/settings/default-model`), and `/settings/plugins/roles` SHALL `replace`-navigate there. No other plugin SHALL gain this exception.
 
 `SettingsPanel.tsx` SHALL NOT import or render `SettingsSectionSlot` from `dashboard-plugin-runtime`. The legacy `<SettingsSectionSlot tab="..." />` invocations previously fired from every settings page SHALL be removed. `SettingsSectionByPluginSlot` SHALL be the only consumer of `settings-section` claims.
 
@@ -12,9 +12,9 @@ The `claim.tab` field SHALL remain accepted by the manifest validator (preservin
 
 `SettingsSectionByPluginSlot` SHALL render BOTH refs-registry claims AND intent broadcasts for `settings-section`, filtered to the owning plugin id, so intent-driven and JSON-Schema-descriptor contributions continue to render after `SettingsSectionSlot` stops consuming the slot.
 
-The plugin's settings page SHALL render host-owned chrome above the plugin's own contribution: display name, plugin id, a status pill only when the plugin is not healthy, an enable switch labelled "Enabled", declared dependencies (`dependsOn`, `dependents`), plus any load error and unsatisfied requirements. Claimed slot ids SHALL render only when the Developer "Show plugin internals" preference is on, inside a collapsed "Plugin internals" disclosure. Status pill words SHALL be human: "Off" (disabled), "Not loaded", "Needs setup" (unsatisfied requirements), "Failed to load" (error), "Status unknown" (none reported). Chrome SHALL be limited to fields `GET /api/plugins` returns; it SHALL NOT require `version`, `description`, `source`, or `icon`, which the plugin row does not carry. The plugin's `settings-section` contributions SHALL be rendered beneath that chrome, ordered by the slot registry's existing comparator (ascending `priority`, default 1000, tie-broken by `pluginId` lexicographic order). A plugin SHALL NOT be able to suppress, replace, or opt out of the host chrome.
+The plugin's settings page SHALL render a host-owned page header above the plugin's own contribution: the display name as title, one plain sentence (the claim's `nav.description` or the installed package's description; omitted when neither exists), a status pill only when the plugin is not healthy, and an on/off switch labelled "<display name> on" (never "Enabled" and never the plugin id), plus any load error and unsatisfied requirements. The plugin id and declared dependencies (`dependsOn`, `dependents`) SHALL appear only inside a collapsed "Details" disclosure below the header. Claimed slot ids SHALL render only when the Developer "Show plugin internals" preference is on, inside a collapsed "Plugin internals" disclosure. Status pill words SHALL be human: "Off" (disabled), "Not loaded", "Needs setup" (unsatisfied requirements), "Failed to load" (error), "Status unknown" (none reported). Chrome SHALL be limited to fields `GET /api/plugins` returns; it SHALL NOT require `version`, `description`, `source`, or `icon`, which the plugin row does not carry. The plugin's `settings-section` contributions SHALL be rendered beneath that chrome, ordered by the slot registry's existing comparator (ascending `priority`, default 1000, tie-broken by `pluginId` lexicographic order). A plugin SHALL NOT be able to suppress, replace, or opt out of the host chrome.
 
-For a PROMOTED plugin page the host SHALL render a COMPACT chrome variant instead: `nav.label` as the page title, `nav.description` (when present) as a lede, and a provenance line "Provided by the <displayName> plugin" (with Unicode Cc/Cf characters removed from `displayName` at render) carrying the "Enabled" switch and a disclosure that reveals the plugin id, declared dependencies (`dependsOn`) and dependents; the disclosure SHALL list claimed slot ids only when the Developer "Show plugin internals" preference is on. The status pill SHALL render in the header (never inside the disclosure) only when the plugin is not healthy — `disabled`, `error`, `not loaded`, unknown status (none reported), or unsatisfied requirements — and SHALL be absent when the plugin is enabled, loaded and has every requirement met; load errors and missing-requirement banners SHALL render exactly as in the full chrome. The compact variant is selected by the host from the honoured promotion; the plugin still cannot suppress or replace it.
+For a PROMOTED plugin page the host SHALL render a COMPACT chrome variant instead: `nav.label` as the page title, `nav.description` (when present) as a lede, the switch "<nav.label> on" in the header, and a provenance line "Provided by the <displayName> plugin" (with Unicode Cc/Cf characters removed from `displayName` at render) with a disclosure that reveals the plugin id, declared dependencies (`dependsOn`) and dependents; the disclosure SHALL list claimed slot ids only when the Developer "Show plugin internals" preference is on. The status pill SHALL render in the header (never inside the disclosure) only when the plugin is not healthy — `disabled`, `error`, `not loaded`, unknown status (none reported), or unsatisfied requirements — and SHALL be absent when the plugin is enabled, loaded and has every requirement met; load errors and missing-requirement banners SHALL render exactly as in the full chrome. The compact variant is selected by the host from the honoured promotion; the plugin still cannot suppress or replace it.
 
 A plugin's row in the Plugins activation index SHALL display a settings affordance for every plugin. The affordance SHALL be clickable only when that plugin CONTRIBUTES SETTINGS — i.e. at least one `settings-section` refs claim is registered for its id OR a `settings-section` intent is present for it — and SHALL navigate to `/settings/plugins/<pluginId>`; otherwise the affordance SHALL be rendered disabled (reduced opacity, `cursor-not-allowed`, tooltip indicating no settings are available). The activation index SHALL NOT render plugin settings inline.
 
@@ -65,7 +65,7 @@ The settings page of a plugin that is installed but disabled SHALL still resolve
 
 #### Scenario: Activation index does not render settings inline
 
-- **WHEN** the user opens Extend ▸ Add-ons and clicks the settings affordance on the `flows` row
+- **WHEN** the user opens Extend › Add-ons and clicks the settings affordance on the `flows` row
 - **THEN** the client SHALL navigate to `/settings/plugins/flows`
 - **AND** no `settings-section` content SHALL be rendered inside the activation list itself
 
@@ -94,7 +94,7 @@ The settings page of a plugin that is installed but disabled SHALL still resolve
 #### Scenario: Promoted page renders compact chrome
 - **WHEN** first-party plugin `budget` is promoted into `models` and healthy and the user opens `/settings/plugins/budget`
 - **THEN** the page title SHALL be `Budget` with the `nav.description` lede
-- **AND** a "Provided by the Budget plugin" line SHALL carry the "Enabled" switch
+- **AND** the header SHALL carry the switch "Budget on" and a "Provided by the Budget plugin" line
 - **AND** no status pill SHALL render, and the plugin id, dependencies and dependents SHALL be visible only after the details disclosure is opened
 - **AND** the claimed-slot list SHALL appear in that disclosure only when the Developer "Show plugin internals" preference is on
 
@@ -113,7 +113,8 @@ The settings page of a plugin that is installed but disabled SHALL still resolve
 
 #### Scenario: Full chrome hides slot ids by default
 - **WHEN** the Developer "Show plugin internals" preference is off and the user opens `/settings/plugins/quota`
-- **THEN** the full chrome SHALL show the plugin id and dependencies
+- **THEN** the header SHALL show the name, one sentence and the switch "Provider quota on", with no plugin id
+- **AND** the plugin id and dependencies SHALL be visible only after the "Details" disclosure is opened
 - **AND** no claimed slot id SHALL be visible
 
 #### Scenario: Roles section renders on Default model & roles

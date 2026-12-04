@@ -1,13 +1,13 @@
-// Models > Model proxy: today's "API Proxy" section lifted out of Providers into its own page, in plain words.
+// Models › Model proxy: today's "API Proxy" section lifted out of Providers into its own page, in plain words.
 // Current = REAL SettingsPanel "providers" (API Proxy is the lower half). Proposed = NextSettings + field kit.
 // Audit: F7 (proxy has its own Default Model), F11 ("path-prefix-less base URLs", "API keys" next to provider keys), F9 (save contract).
 //
 // Feature map (every control in the old API Proxy section -> where it is now):
 //   API Proxy switch (expose /v1/chat/completions + /v1/messages)  -> "Share models with other apps" switch + the two addresses with Copy
-//   Default Model (optional, used when request omits model)       -> row "Default model: follows Default model" (read-only link); override under Advanced > "Use a different default"
+//   Default Model (optional, used when request omits model)       -> row "Default model: follows Default model" (read-only link); override under Advanced › "Use a different default"
 //   Preferred Models (ordered fallback; supersedes Default)       -> "Preferred models" ItemRows, ⋮ = Move up / Move down / Remove, Add model
 //   Model Aliases (short name -> fully-qualified model)           -> "Model aliases" ItemRows (⋮ Remove) + Add alias
-//   Second Port (optional, clients that hardcode /v1-less URLs)   -> Advanced > "Extra port" ("Extra port for apps that can't use a /v1 path")
+//   Second Port (optional, clients that hardcode /v1-less URLs)   -> Advanced › "Extra port" ("Extra port for apps that can't use a /v1 path")
 //   API KEYS list, refresh, "No API keys yet.", + New API key      -> "Access keys for apps" (renamed: not provider keys): ItemRow list (⋮ Revoke), Refresh, New app key
 import { Advanced, BTN, BTN_PRIMARY, ItemRow, NextPhone, NextSettings, PageHeader, Row, Section, Switch, TextInput } from "@locate/settings-next.tsx";
 import { SettingsPage } from "@locate/settings-page.tsx";
@@ -43,7 +43,7 @@ export function ProxyBody({ on = true, aliasDraft = false, newKey = false }: { o
     <>
       <PageHeader title="Model proxy" description="Let editors, scripts and other apps use your connected models through one local address." />
       <Section title="Sharing">
-        <Row label="Share models with other apps" testId="proxy-enabled" keyName="apiProxy.enabled" help="Apps on this computer can call your connected providers, without holding the provider keys."
+        <Row label="Share models with other apps" testId="proxy-enabled" keyName="modelProxy.enabled" help="Apps on this computer can call your connected providers, without holding the provider keys."
           status={on !== enabled || aliasDraft ? <SettingsStatusPill tone="info">Changed</SettingsStatusPill> : undefined}
           note={enabled ? undefined : "Off: apps cannot connect. Your settings below are kept."}>
           <Switch label="Share models with other apps" checked={enabled} onChange={setEnabled} />
@@ -51,9 +51,9 @@ export function ProxyBody({ on = true, aliasDraft = false, newKey = false }: { o
         {enabled && <Address label="OpenAI-style address" url="http://localhost:8300/v1" />}
         {enabled && <Address label="Anthropic-style address" url="http://localhost:8300/v1/messages" />}
         <Row label="Default model" testId="proxy-default" help="Used for requests that name no model. It follows the Default model; override under Advanced."
-          status={<SettingsStatusPill tone="neutral">Follows default</SettingsStatusPill>}>
+          status={<SettingsStatusPill tone="neutral">Follows default model</SettingsStatusPill>}>
           <code className={MONO}>claude-sonnet-5-5</code>
-          <button type="button" data-testid="next-default-link" className="focus-ring text-[13px] font-semibold text-[var(--accent-primary)] hover:underline">Change</button>
+          <button type="button" data-testid="next-default-link" className="focus-ring text-[13px] font-semibold text-[var(--accent-primary)] hover:underline">Open in Models</button>
         </Row>
       </Section>
       <div className={enabled ? "" : "opacity-60"} aria-disabled={!enabled}>
@@ -78,8 +78,8 @@ export function ProxyBody({ on = true, aliasDraft = false, newKey = false }: { o
           <div className="flex gap-2"><button type="button" className={BTN_PRIMARY}>New app key</button><button type="button" className={BTN}>Refresh</button></div>
         </Section>
         <Advanced count={2}>
-          <Row label="Extra port" testId="proxy-second-port" keyName="apiProxy.secondPort" help="Extra port for apps that can't use a /v1 path."><TextInput label="Extra port" mono width="w-40" value={port} onChange={setPort} placeholder="e.g. 9876" /></Row>
-          <Row label="Use a different default" testId="proxy-default-override" keyName="apiProxy.defaultModel" help="Leave empty to follow the Default model. Fill in only if the proxy should answer with another model."><TextInput label="Use a different default" mono width="w-56" value="" onChange={noop} placeholder="e.g. anthropic/claude-3-5-sonnet" /></Row>
+          <Row label="Extra port" testId="proxy-second-port" keyName="modelProxy.secondPort" help="Extra port for apps that can't use a /v1 path."><TextInput label="Extra port" mono width="w-40" value={port} onChange={setPort} placeholder="e.g. 9876" /></Row>
+          <Row label="Use a different default" testId="proxy-default-override" keyName="modelProxy.defaultModel" help="Leave empty to follow the Default model. Fill in only if the proxy should answer with another model."><TextInput label="Use a different default" mono width="w-56" value="" onChange={noop} placeholder="e.g. anthropic/claude-3-5-sonnet" /></Row>
         </Advanced>
       </div>
     </>

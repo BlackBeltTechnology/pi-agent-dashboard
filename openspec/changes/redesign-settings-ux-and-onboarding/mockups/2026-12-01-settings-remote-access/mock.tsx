@@ -1,27 +1,26 @@
-// Security & access > Remote access: the tunnel (ONE honest switch) + Sign-in that guards it.
+// Security & access › Remote access: the tunnel (ONE honest switch) + Sign-in that guards it.
 // Current = the REAL Gateway page (frame 1) and the REAL Security page (frame 2). Proposed = shared next shell.
 // Audit: F7 (5 places), F11 (jargon, fake-looking placeholders), F12 ("Enable Gateway" on while "Not connected"), audit §4 (tunnel never without auth).
 //
 // Feature map (old control -> where it is now):
-//   Server > "Enable Gateway" switch ................................ Tunnel > the ONE switch (tunnel.enabled), state Off / Connecting / Online at <url>
-//   Gateway > Provider zrok / ngrok / tailscale / zerotier .......... Tunnel > "Provider" radio cards with readiness pill (Refresh kept)
-//   Gateway > Mode Public / Private ................................. Tunnel > "Who can open the link"
-//   Gateway > Connect / Not connected ............................... Tunnel switch + state line (no separate Connect button)
-//   Gateway > Reserved URL name ..................................... Tunnel > "Reserved link name" (zrok.persistent)
-//   Gateway > Gateway URLs + "Add gateway URL" ...................... Advanced > "Extra links" list editor with "+ Add"
-//   Server > Watchdog (enabled, interval, failures, probe timeout) .. Advanced > "Keep the link alive" (watchdog.*)
-//   Gateway > Devices on this network (accept requests) ............. Devices page (link row in Advanced)
-//   Gateway > Connect a device (QR) ................................. Devices page (own mock)
-//   Security > OAuth providers GitHub / Google / Keycloak / OIDC .... Sign-in > provider rows (Set up / On)
-//   Security > Allowed users (textarea) ............................. Sign-in > "Who may sign in" list editor with "+ Add"
-//   Security > OAuth redirect base URL .............................. Sign-in > "Public address for sign-in" (+ "Use the tunnel address")
-//   Security > Bypass URL prefixes .................................. Overview > Advanced (link row in Advanced here)
-//   NEW protection kept: tunnel cannot be switched on without sign-in OR a paired device.
+//   Server › "Enable Gateway" switch ................................ Tunnel › the ONE switch (tunnel.enabled), state Off / Connecting / Online at <url>
+//   Gateway › Provider zrok / ngrok / tailscale / zerotier .......... Tunnel › "Provider" radio cards with readiness pill (Refresh kept)
+//   Gateway › Mode Public / Private ................................. Tunnel › "Who can open the link"
+//   Gateway › Connect / Not connected ............................... Tunnel switch + state line (no separate Connect button)
+//   Gateway › Reserved URL name ..................................... Tunnel › "Reserved link name" (zrok.persistent)
+//   Gateway › Gateway URLs + "Add gateway URL" ...................... Advanced › "Extra links" list editor with "+ Add"
+//   Server › Watchdog (enabled, interval, failures, probe timeout) .. Advanced › "Keep the link alive" (watchdog.*)
+//   Gateway › Devices on this network (accept requests) ............. Devices page (link row in Advanced)
+//   Gateway › Connect a device (QR) ................................. Devices page (own mock)
+//   Security › OAuth providers GitHub / Google / Keycloak / OIDC .... Sign-in › provider rows (Set up / On)
+//   Security › Allowed users (textarea) ............................. Sign-in › "Who may sign in" list editor with "+ Add"
+//   Security › OAuth redirect base URL .............................. Sign-in › "Public address for sign-in" (+ "Use the tunnel address")
+//   Security › Bypass URL prefixes .................................. Overview › Advanced (link row in Advanced here)
 import { Advanced, BTN, BTN_PRIMARY, HelpTip, ItemRow, NextPhone, NextSettings, NumberInput, OptionCard, OverflowMenu, PageHeader, Row, Section, Switch, TextInput } from "@locate/settings-next.tsx";
 import { SettingsPage } from "@locate/settings-page.tsx";
 import har from "@locate/settings.har.json";
 import { SettingsCopyButton, SettingsNotice, SettingsStatusPill } from "@rt/settings-fields.tsx";
-import { mdiCheckCircle, mdiChevronRight, mdiGithub, mdiLoading, mdiLock, mdiOpenInNew, mdiPlus, mdiWeb } from "@mdi/js";
+import { mdiCheckCircle, mdiChevronDown, mdiChevronRight, mdiGithub, mdiLoading, mdiLock, mdiOpenInNew, mdiPlus, mdiWeb } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { Fix, type Fixtures, Issue, type Mock } from "mock-site/kit";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -82,9 +81,52 @@ function ProviderRow({ name, on, onToggle, extra }: { name: string; on: boolean;
   );
 }
 
-interface Opts { signin?: boolean; tunnel?: TunnelState; users?: string[]; advancedOpen?: boolean; r?: string }
+interface Opts { signin?: boolean; tunnel?: TunnelState; users?: string[]; advancedOpen?: boolean; nets?: number; r?: string }
 
-function Body({ signin: s0 = false, tunnel: t0 = "off", users: u0, advancedOpen = false, r = "" }: Opts) {
+/** The one Status section of the page (spec remote-access-wizard): Off / On, what guards the link, and the networks admitted without sign-in. */
+type Load = "loading" | "unknown" | undefined;
+/** Never show a default (Off) while the source is still loading; a failed read says "unknown" with Retry. */
+function LoadRow({ load, onRetry, testId }: { load: "loading" | "unknown"; onRetry: () => void; testId: string }) {
+  return load === "loading" ? (
+    <Row label="Checking…" help="Reading the tunnel and the configuration." testId={testId}>
+      <span role="status" className="inline-flex items-center gap-1.5 text-[13px] text-[var(--text-secondary)]"><Icon path={mdiLoading} size={0.6} aria-hidden className="animate-spin motion-reduce:animate-none" />Loading</span>
+    </Row>
+  ) : (
+    <Row label="Unknown" help="The state could not be read, so it is not shown as Off." testId={testId}
+      note="Couldn't read the current state." noteTone="warning">
+      <button type="button" className={BTN} data-testid={`${testId}-retry`} onClick={onRetry}>Retry</button>
+    </Row>
+  );
+}
+
+function StatusSection({ on, nets = 0, onSetup, onOff, load, onRetry = () => {} }: { on: Result | null; nets?: number; onSetup: () => void; onOff: () => void; load?: Load; onRetry?: () => void }) {
+  return (
+    <Section title="Status" testId="remote-status">
+      {load ? <LoadRow load={load} onRetry={onRetry} testId="status-load" /> : on ? (
+        <>
+          <Row label="On" status={<SettingsStatusPill tone="success">{on.kind === "private" ? "Only my devices" : "Public link"}</SettingsStatusPill>} testId="remote-on" help={on.guard}>
+            <button type="button" className={BTN} onClick={onOff}>Turn off</button>
+          </Row>
+          <Row label="Link" help="Open it on any device that is allowed.">
+            <span className="flex min-w-0 items-center gap-1"><span className="truncate font-mono text-[12px] text-[var(--text-primary)]">{on.url}</span><SettingsCopyButton text={on.url} label="Copy link" /></span>
+          </Row>
+        </>
+      ) : (
+        <Row label="Off" help="Only this computer can open the dashboard." testId="remote-off">
+          <button type="button" className={BTN_PRIMARY} data-testid="remote-setup-btn" onClick={onSetup}>Set up remote access</button>
+        </Row>
+      )}
+      {!load && nets > 0 && (
+        <SettingsNotice tone="warning" testId="remote-nets-warning" actions={<button type="button" className={TEXT_BTN}>Open Devices › Advanced<Icon path={mdiChevronRight} size={0.5} aria-hidden /></button>}>
+          {nets} {nets === 1 ? "network is" : "networks are"} admitted without sign-in.
+        </SettingsNotice>
+      )}
+    </Section>
+  );
+}
+
+function Body({ signin: s0 = false, tunnel: t0 = "off", users: u0, advancedOpen = true, nets = 0, r = "" }: Opts) {
+  const [dialog, setDialog] = useState(false);
   const [signin, setSignin] = useState(s0);
   const [gh, setGh] = useState(s0);
   const [google, setGoogle] = useState(false);
@@ -100,7 +142,6 @@ function Body({ signin: s0 = false, tunnel: t0 = "off", users: u0, advancedOpen 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const signinOk = signin && (gh || google || kc || oidc) && users.length > 0;
-  const gated = !signinOk && tunnel === "off";
   const flip = () => {
     if (tunnel === "off") { setTunnel("connecting"); timer.current = setTimeout(() => setTunnel("online"), 1400); }
     else { if (timer.current) clearTimeout(timer.current); setTunnel("off"); }
@@ -112,23 +153,24 @@ function Body({ signin: s0 = false, tunnel: t0 = "off", users: u0, advancedOpen 
     : undefined;
   const line = (
     <span data-testid="tunnel-line">
-      {tunnel === "off" && (gated ? <span data-testid="tunnel-gated">Locked until sign-in is set up</span> : "Off. No link exists.")}
+      {tunnel === "off" && "Off. No link exists."}
       {tunnel === "connecting" && "Connecting to zrok. The link appears in a few seconds."}
       {tunnel === "online" && <>Online at <code className="font-mono text-[12px] text-[var(--text-primary)]">{URL_ONLINE}</code></>}
       {tunnel === "error" && "No link could be made."}
     </span>
   );
-  const noteTone = gated ? "warning" : tunnel === "error" ? "error" : tunnel === "online" ? "success" : "muted";
+  const noteTone = tunnel === "error" ? "error" : tunnel === "online" ? "success" : "muted";
   return (
     <>
-      <PageHeader title="Remote access" description="Reach this dashboard away from this computer. Sign-in guards the link." />
+      <PageHeader title="Remote access" description="Open this dashboard from your phone or another computer." />
+      <StatusSection on={tunnel === "online" ? { kind: "public", url: URL_ONLINE, guard: signinOk ? "GitHub sign-in. Only dana-miller for now." : "Anyone with the link can reach it." } : null} nets={nets} onSetup={() => setDialog(true)} onOff={flip} />
+      <Advanced open={advancedOpen} count={7}>
       <Fix n={`${r}1`} tip="One switch, honest state" block>
-        <Section title="Tunnel" help="A tunnel gives this dashboard a link that works away from this computer. It only goes online once sign-in or a paired device guards it." testId="tunnel">
+        <Section title="Tunnel" help="A tunnel gives this dashboard a link that works away from this computer." testId="tunnel">
           <Row label="Reachable by link" status={pill} note={line} noteTone={noteTone} keyName="tunnel.enabled" testId="tunnel-state"
-            help={gated ? "Locked until sign-in is set up below. Turning the link off closes it at once." : "Turns the link on or off. Turning it off closes it at once."}>
+            help="Turns the link on or off. Turning it off closes it at once.">
             {tunnel === "online" && <><SettingsCopyButton text={URL_ONLINE} label="Copy link" /><button type="button" className={BTN}><Icon path={mdiOpenInNew} size={0.55} aria-hidden />Open</button></>}
-            {gated && <button type="button" className={TEXT_BTN}>Set up sign-in<Icon path={mdiChevronRight} size={0.5} aria-hidden /></button>}
-            <span data-testid="tunnel-switch" className="inline-flex"><Switch label="Reachable by link" checked={tunnel === "connecting" || tunnel === "online"} onChange={flip} disabled={gated} /></span>
+            <span data-testid="tunnel-switch" className="inline-flex"><Switch label="Reachable by link" checked={tunnel === "connecting" || tunnel === "online"} onChange={flip}/></span>
           </Row>
           {tunnel === "error" && (
             <SettingsNotice tone="error" onRetry={() => setTunnel("off")} details="zrok: executable not found in PATH"
@@ -151,15 +193,15 @@ function Body({ signin: s0 = false, tunnel: t0 = "off", users: u0, advancedOpen 
         </Section>
       </Fix>
       <Fix n={`${r}2`} tip="Sign-in guards the link" block>
-        <Section title="Sign-in" help="Who is allowed through the tunnel. Needed before the link can go online. A paired device also counts as protection: pair one in Devices if you would rather not use an account." testId="signin">
+        <Section title="Sign-in" help="Who is allowed through the tunnel. You can also pair a device in Devices instead of using an account." testId="signin">
           <ProviderRow name="GitHub" on={gh} onToggle={() => { setGh(!gh); syncSignin(!gh, google, kc, oidc); }} />
           <ProviderRow name="Google" on={google} onToggle={() => { setGoogle(!google); syncSignin(gh, !google, kc, oidc); }} />
           <ProviderRow name="Keycloak" on={kc} onToggle={() => { setKc(!kc); syncSignin(gh, google, !kc, oidc); }} extra="Your own Keycloak server." />
           <ProviderRow name="Other OpenID Connect" on={oidc} onToggle={() => { setOidc(!oidc); syncSignin(gh, google, kc, !oidc); }} extra="Any provider that speaks OpenID Connect." />
-          <ListEditor label="Who may sign in" keyName="security.allowedUsers" items={users} onChange={setUsers} addLabel="Add person" addTestId="add-user" testId="allowed-users"
+          <ListEditor label="Who may sign in" keyName="auth.allowedUsers" items={users} onChange={setUsers} addLabel="Add person" addTestId="add-user" testId="allowed-users"
             empty="Nobody yet. Add yourself first." kind={(v) => (v.startsWith("*@") ? "Whole domain" : v.includes("@") ? "Email" : "GitHub name")}
             help="A GitHub name, an email address, or a whole domain written as *@your-company.com. Only these people get past sign-in." />
-          <Row label="Public address for sign-in" keyName="security.oauthRedirectBase" testId="redirect-base" stacked
+          <Row label="Public address for sign-in" keyName="auth.redirectBaseUrl" testId="redirect-base" stacked
             help="The address people type in their browser. Register this same address with the sign-in provider.">
             <div className="flex items-center gap-2">
               <TextInput label="Public address for sign-in" value={redirect} onChange={setRedirect} mono />
@@ -170,18 +212,18 @@ function Body({ signin: s0 = false, tunnel: t0 = "off", users: u0, advancedOpen 
         </Section>
       </Fix>
       <Fix n={`${r}3`} tip="Keep-alive and links, folded away" block>
-        <Advanced open={advancedOpen} count={6}>
           <div className="flex flex-col divide-y divide-[var(--border-secondary)] [&>*]:py-2.5">
             <Row label="Keep the link alive" keyName="tunnel.watchdog.enabled" help="Checks the link and reconnects it if it drops."><Switch label="Keep the link alive" checked={wd} onChange={setWd} /></Row>
-            <Row label="Check every" keyName="watchdog.intervalMs" help="How often the link is tested."><NumberInput label="Check every" unit="s" value={60} /></Row>
-            <Row label="Reconnect after" keyName="watchdog.failureThreshold" help="Failed checks in a row."><NumberInput label="Reconnect after" unit="fails" value={2} /></Row>
-            <Row label="Wait up to" keyName="watchdog.probeTimeoutMs" help="Time to wait for each check."><NumberInput label="Wait up to" unit="s" value={10} /></Row>
-            <ListEditor label="Extra links" keyName="gateway.urls" items={extra} onChange={setExtra} addLabel="Add a link" empty="None. The tunnel link above is used." sample="https://pi.dana-home.example"
+            <Row label="Check every" keyName="tunnel.watchdog.intervalMs" help="How often the link is tested."><NumberInput label="Check every" unit="s" value={60} /></Row>
+            <Row label="Reconnect after" keyName="tunnel.watchdog.failureThreshold" help="Failed checks in a row."><NumberInput label="Reconnect after" unit="fails" value={2} /></Row>
+            <Row label="Wait up to" keyName="tunnel.watchdog.probeTimeoutMs" help="Time to wait for each check."><NumberInput label="Wait up to" unit="s" value={10} /></Row>
+            <ListEditor label="Extra links" keyName="publicBaseUrls" items={extra} onChange={setExtra} addLabel="Add a link" empty="None. The tunnel link above is used." sample="https://pi.dana-home.example"
               help="Another address that reaches this dashboard, such as one from a reverse proxy." />
-            <Row label="Paths that skip sign-in" help="Paths that skip sign-in and devices on this network are changed in Overview > Advanced and Devices."><button type="button" className={TEXT_BTN}>Open Overview</button></Row>
+            <Row label="Paths that skip sign-in" help="Paths that skip sign-in and devices on this network are changed in Overview › Advanced and Devices."><button type="button" className={TEXT_BTN}>Open Overview</button></Row>
           </div>
-        </Advanced>
       </Fix>
+      </Advanced>
+      {dialog && <RemoteSetupDialog onClose={() => setDialog(false)} onDone={() => setDialog(false)} nets={nets} />}
     </>
   );
 }
@@ -212,12 +254,27 @@ function useBusy(): [string | null, (what: string, fn: () => void) => void] {
   return [busy, (what, fn) => { setBusy(what); setTimeout(() => { setBusy(null); fn(); }, 900); }];
 }
 
-export function RemoteSetupDialog({ onClose, onDone, start = "who" }: { onClose: () => void; onDone: (r: Result) => void; start?: GStep }) {
+export interface DlgInit { kind0?: Kind; installed0?: boolean; token0?: string; signedIn0?: boolean; addrOpen0?: boolean; load0?: Load; primary?: string | null; nets?: number }
+export function RemoteSetupDialog({ onClose, onDone, start = "who", kind0 = "private", installed0 = false, token0 = "", signedIn0 = false, addrOpen0 = false, load0, primary = null, nets = 0 }: { onClose: () => void; onDone: (r: Result) => void; start?: GStep } & DlgInit) {
   const [step, setStep] = useState<GStep>(start);
-  const [kind, setKind] = useState<Kind>("private");
-  const [installed, setInstalled] = useState(false);
-  const [token, setToken] = useState("");
-  const [signedIn, setSignedIn] = useState(false);
+  const [kind, setKind] = useState<Kind>(kind0);
+  const [installed, setInstalled] = useState(installed0);
+  const [token, setToken] = useState(token0);
+  const [signedIn, setSignedIn] = useState(signedIn0);
+  const [addr, setAddr] = useState<"reserved" | "temp">("reserved");
+  const [addrOpen, setAddrOpen] = useState(addrOpen0);
+  const [load, setLoad] = useState<Load>(load0);
+  const loadRows = load ? (
+    <ul className="m-0 list-none p-0" data-testid="remote-load-rows">
+      {["Checking the provider", "Checking the address"].map((t) => (
+        <li key={t} className="flex items-center gap-2 py-1.5 text-[13px] text-[var(--text-secondary)]">
+          {load === "loading"
+            ? <><Icon path={mdiLoading} size={0.65} aria-hidden className="animate-spin motion-reduce:animate-none" role="status" />{t}…</>
+            : <><span className="flex-1">{t}: unknown</span><button type="button" className={BTN} data-testid="remote-load-retry" onClick={() => setLoad("loading")}>Retry</button></>}
+        </li>
+      ))}
+    </ul>
+  ) : null;
   const [busy, run] = useBusy();
   const result: Result = kind === "private"
     ? { kind, url: TS_URL, guard: "Only your devices. A new device pairs with a code." }
@@ -228,7 +285,7 @@ export function RemoteSetupDialog({ onClose, onDone, start = "who" }: { onClose:
     who: { label: "Continue", ok: true, go: () => setStep(kind) },
     private: { label: "Turn on", ok: true, go: () => run("Connecting…", () => setStep("done")) },
     public: { label: "Continue", ok: installed && token !== "", go: () => setStep("signin") },
-    signin: { label: "Turn on", ok: signedIn, go: () => run("Connecting…", () => setStep("done")) },
+    signin: { label: "Turn on", ok: signedIn && nets === 0, go: () => run("Connecting…", () => setStep("done")) },
     done: null,
   };
   const n = next[step];
@@ -245,19 +302,41 @@ export function RemoteSetupDialog({ onClose, onDone, start = "who" }: { onClose:
                 summary="A public link. People sign in first." />
             </div>
           )}
-          {step === "private" && (
+          {step === "who" && kind === "private" && primary && (
+            <SettingsNotice tone="warning" testId="remote-primary-warning" actions={<button type="button" className={TEXT_BTN}>Open Remote access › Advanced<Icon path={mdiChevronRight} size={0.5} aria-hidden /></button>}>
+              {primary} is connected and stays your provider. Turn it off first, then switch to Tailscale under Security &amp; access › Remote access › Advanced.
+            </SettingsNotice>
+          )}
+          {(step === "private" || step === "public") && loadRows}
+          {step === "private" && !load && (
             <ul className="m-0 list-none p-0">
               <Check ok>Tailscale is running, signed in as dana@</Check>
               <Check ok>This Mac is mac-type.tail37f828.ts.net</Check>
               <Check ok={false}>Your phone: install Tailscale, then pair it with a code</Check>
             </ul>
           )}
-          {step === "public" && (
+          {step === "public" && !load && (
             <ul className="m-0 list-none p-0">
               <Check ok={installed} testId="remote-zrok-install">
                 <span className="flex-1">{installed ? "zrok is installed" : "zrok (free) is not installed"}</span>
                 {!installed && <button type="button" className={BTN} data-testid="remote-install" disabled={!!busy} onClick={() => run("Installing…", () => setInstalled(true))}>{busy ? <><Spin />Installing…</> : "Install zrok"}</button>}
               </Check>
+              {installed && (
+                <li data-testid="remote-address" className="py-1">
+                  <button type="button" aria-expanded={addrOpen} onClick={() => setAddrOpen(!addrOpen)} className="focus-ring flex w-full items-center gap-2 rounded py-1 text-left text-[13px] text-[var(--text-primary)]">
+                    <Icon path={mdiCheckCircle} size={0.65} aria-hidden className="text-[var(--severity-success-fg)]" />
+                    <span className="flex-1">{addr === "reserved" ? "Public address: robson-home.shares.zrok.io" : "Public address: a temporary address"}</span>
+                    <Icon path={addrOpen ? mdiChevronDown : mdiChevronRight} size={0.6} aria-hidden />
+                  </button>
+                  {addrOpen && (
+                    <div className="ml-6 mt-1 flex flex-wrap items-center gap-2 text-[12px] text-[var(--text-secondary)]">
+                      <span>{addr === "reserved" ? "Reserved name: robson-home. The link stays the same each time." : "A new link each time you connect."}</span>
+                      {addr === "reserved" && <button type="button" className={BTN} data-testid="remote-temp-address" onClick={() => setAddr("temp")}>Use a temporary address</button>}
+                    </div>
+                  )}
+                </li>
+              )}
+              {token0 && token === token0 ? <Check ok testId="remote-token-saved">zrok token is saved</Check> : (
               <li className="py-1.5">
                 <Row stacked label="zrok token" help="Free. Create an account at zrok.io and copy the token it shows. Kept on this computer.">
                   <span className="flex items-center gap-2">
@@ -266,10 +345,16 @@ export function RemoteSetupDialog({ onClose, onDone, start = "who" }: { onClose:
                   </span>
                 </Row>
               </li>
+              )}
             </ul>
           )}
           {step === "signin" && (
             <>
+              {nets > 0 && (
+                <SettingsNotice tone="warning" testId="remote-who-may-enter" actions={<button type="button" className={TEXT_BTN}>Open Devices › Advanced<Icon path={mdiChevronRight} size={0.5} aria-hidden /></button>}>
+                  {nets} {nets === 1 ? "network gets" : "networks get"} full access without sign-in. The link stays off until that is fixed.
+                </SettingsNotice>
+              )}
               {signedIn
                 ? <ul className="m-0 list-none p-0"><Check ok testId="remote-signed-in">Signed in as dana-miller. Only you can open the link.</Check></ul>
                 : <button type="button" className={`${BTN} w-full justify-center min-h-[40px]`} data-testid="remote-github" disabled={!!busy} onClick={() => run("Waiting for GitHub…", () => setSignedIn(true))}>
@@ -282,7 +367,7 @@ export function RemoteSetupDialog({ onClose, onDone, start = "who" }: { onClose:
             <div data-testid="remote-done-body">
               <div className="flex items-center gap-2 rounded-md border border-[var(--border-secondary)] bg-[var(--bg-primary)] px-3 py-2">
                 <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-[var(--text-primary)]">{result.url}</span>
-                <SettingsCopyButton value={result.url} />
+                <SettingsCopyButton text={result.url} label="Copy link" />
               </div>
               <p className="mt-2 flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)]"><Icon path={mdiLock} size={0.5} aria-hidden />{result.guard}</p>
             </div>
@@ -304,33 +389,18 @@ export function RemoteSetupDialog({ onClose, onDone, start = "who" }: { onClose:
 }
 
 /** The page after the redesign: ONE status card + one button; the manual controls live under Advanced. */
-function EasyBody({ on: on0 = null, dialog: d0 = false, start }: { on?: Result | null; dialog?: boolean; start?: GStep }) {
+function EasyBody({ on: on0 = null, dialog: d0 = false, start, nets = 0, dlg, load: l0 }: { on?: Result | null; dialog?: boolean; start?: GStep; nets?: number; dlg?: DlgInit; load?: Load }) {
   const [on, setOn] = useState<Result | null>(on0);
+  const [load, setLoad] = useState<Load>(l0);
   const [dialog, setDialog] = useState(d0);
   return (
     <>
       <PageHeader title="Remote access" description="Open this dashboard from your phone or another computer." />
-      <Section title="Status" testId="remote-status">
-        {on ? (
-          <>
-            <Row label="On" status={<SettingsStatusPill tone="success">{on.kind === "private" ? "Only my devices" : "Public link"}</SettingsStatusPill>} testId="remote-on"
-              help={on.guard}>
-              <button type="button" className={BTN} onClick={() => setOn(null)}>Turn off</button>
-            </Row>
-            <Row label="Link" help="Open it on any device that is allowed.">
-              <span className="flex min-w-0 items-center gap-1"><span className="truncate font-mono text-[12px] text-[var(--text-primary)]">{on.url}</span><SettingsCopyButton value={on.url} /></span>
-            </Row>
-          </>
-        ) : (
-          <Row label="Off" help="Only this computer can open the dashboard." testId="remote-off">
-            <button type="button" className={BTN_PRIMARY} data-testid="remote-setup-btn" onClick={() => setDialog(true)}>Set up remote access</button>
-          </Row>
-        )}
-      </Section>
-      <Advanced count={9} label="Advanced: tunnel service, link name, sign-in providers">
-        <p className="text-[13px] text-[var(--text-secondary)]">Today's detailed controls (frames 1 to 4) live here, unchanged.</p>
+      <StatusSection on={on} nets={nets} load={load} onRetry={() => setLoad("loading")} onSetup={() => setDialog(true)} onOff={() => setOn(null)} />
+      <Advanced count={7} label="Advanced: keep the link alive, extra links">
+        <p className="text-[13px] text-[var(--text-secondary)]">The switch, provider, link name, sign-in, keep-alive and extra links (frames 1 to 4) live here, unchanged.</p>
       </Advanced>
-      {dialog && <RemoteSetupDialog start={start} onClose={() => setDialog(false)} onDone={(r) => { setOn(r); setDialog(false); }} />}
+      {dialog && <RemoteSetupDialog start={start} {...dlg} nets={nets} onClose={() => setDialog(false)} onDone={(r) => { setOn(r); setDialog(false); }} />}
     </>
   );
 }
@@ -351,7 +421,7 @@ const mock: Mock = {
   frames: [
     {
       title: "Remote access - tunnel desktop", width: 1200, fixtures,
-      why: "F12: 'Enable Gateway' on while 'Not connected'; F7: 3 pages -> one switch with its true state, locked until sign-in.",
+      why: "F12: 'Enable Gateway' on while 'Not connected'; F7: 3 pages -> one switch with its true state.",
       current: <Issue n={1} tip="Switch on, page says Not connected" block>{stage(H, <SettingsPage page="gateway" />)}</Issue>,
       proposed: stage(1500, page({ signin: false, tunnel: "off" })),
     },
@@ -365,7 +435,7 @@ const mock: Mock = {
       title: "Remote access - the switch, step by step", width: 1200, fixtures,
       why: "Honest states: Off (locked), Off (ready), Connecting, Online at the real URL, and a clear error.",
       steps: [
-        { label: "locked: no sign-in", proposed: stage(960, page({ signin: false, tunnel: "off", r: "s" })) },
+        { label: "off: no sign-in yet", proposed: stage(960, page({ signin: false, tunnel: "off", r: "s" })) },
         { label: "ready to switch on", proposed: stage(960, page({ signin: true, tunnel: "off", r: "t" })) },
         { label: "connecting", proposed: stage(960, page({ signin: true, tunnel: "connecting", r: "u" })) },
         { label: "online", proposed: stage(960, page({ signin: true, tunnel: "online", r: "v" })) },
@@ -374,15 +444,11 @@ const mock: Mock = {
     },
     {
       title: "Remote access - turn it on", width: 1200, fixtures,
-      why: "Judge the interaction: add yourself, the switch unlocks, flip it, the state goes Connecting then Online.",
+      why: "Judge the interaction: flip the switch, the state goes Connecting then Online.",
       proposed: stage(960, page({ signin: false, tunnel: "off", r: "x" })),
       script: [
-        { say: "Switch is locked", target: "tunnel-gated", act: "spot" },
-        { say: "Set up GitHub sign-in", target: "signin-GitHub", act: "click" },
-        { say: "Add a person", target: "add-user", act: "click" },
-        { say: "Type a GitHub name", target: 'input[aria-label="Who may sign in"]', act: "type", text: "dana-miller" },
-        { say: "Confirm", target: 'input[aria-label="Who may sign in"]', act: "press", key: "Enter" },
-        { say: "The switch unlocks", target: '[data-testid="tunnel-switch"] button', act: "click" },
+        { say: "The link is off", target: "tunnel-line", act: "spot" },
+        { say: "Flip the switch", target: '[data-testid="tunnel-switch"] button', act: "click" },
         { say: "State says Connecting", target: "tunnel-line", act: "spot", expect: (d: Document) => !!d.querySelector('[data-testid="tunnel-line"]')?.textContent?.includes("Connecting") },
       ],
     },
@@ -421,8 +487,36 @@ const mock: Mock = {
       proposed: stage(520, easy({ on: { kind: "private", url: TS_URL, guard: "Only your devices. A new device pairs with a code." } })),
     },
     {
+      title: "Remote access - setup dialog states", width: 1200, fixtures,
+      why: "The gates the spec adds: a public address you can make temporary, sign-in blocked while networks skip it, and no provider switch while one is connected.",
+      steps: [
+        { label: "public address, opened", proposed: <Fix n={6} tip="Address row, temporary option" block>{stage(700, easy({ dialog: true, start: "public", dlg: { kind0: "public", installed0: true, token0: "zrok_demo_token", addrOpen0: true } }))}</Fix> },
+        { label: "who may enter: 1 network", proposed: <Fix n={7} tip="Sign-in gate, Turn on off" block>{stage(700, easy({ dialog: true, start: "signin", nets: 1, dlg: { kind0: "public", installed0: true, token0: "zrok_demo_token", signedIn0: true } }))}</Fix> },
+        { label: "zrok is connected", proposed: <Fix n={8} tip="Provider stays until turned off" block>{stage(700, easy({ dialog: true, start: "who", dlg: { kind0: "private", primary: "zrok" } }))}</Fix> },
+      ],
+    },
+    {
+      title: "Remote access - loading and unknown", width: 1200, fixtures,
+      why: "No default is shown as fact: Status and the dialog's ✓ rows show a loading line until read; a failed read says unknown with Retry.",
+      steps: [
+        { label: "status loading", proposed: <Fix n={10} tip="Loading, never a default Off" block>{stage(460, easy({ load: "loading" }))}</Fix> },
+        { label: "status unknown", proposed: <Fix n={11} tip="Unknown with Retry, not Off" block>{stage(460, easy({ load: "unknown" }))}</Fix> },
+        { label: "✓ rows loading", proposed: <Fix n={12} tip="Rows load before they tick" block>{stage(700, easy({ dialog: true, start: "private", dlg: { load0: "loading" } }))}</Fix> },
+        { label: "✓ rows unknown", proposed: <Fix n={13} tip="Unknown rows with Retry" block>{stage(700, easy({ dialog: true, start: "public", dlg: { kind0: "public", installed0: true, load0: "unknown" } }))}</Fix> },
+        { label: "all ✓ rows kept listed", proposed: <Fix n={14} tip="Satisfied rows stay, with values" block>{stage(700, easy({ dialog: true, start: "public", dlg: { kind0: "public", installed0: true, token0: "zrok_demo_token" } }))}</Fix> },
+      ],
+    },
+    {
+      title: "Remote access - networks without sign-in", width: 1200, fixtures,
+      why: "Status counts networks admitted without sign-in and links to Devices › Advanced.",
+      steps: [
+        { label: "off, 1 network", proposed: <Fix n={9} tip="Count of open networks, with a link" block>{stage(520, easy({ nets: 1 }))}</Fix> },
+        { label: "on, 2 networks", proposed: stage(560, easy({ nets: 2, on: { kind: "public", url: URL_ONLINE, guard: "GitHub sign-in. Only dana-miller for now." } })) },
+      ],
+    },
+    {
       title: "Remote access - phone", phone: true, fixtures,
-      why: "F10: provider cards and the switch stack in one column; the lock reason stays beside the switch.",
+      why: "F10: provider cards and the switch stack in one column; the state line stays beside the switch.",
       current: <Issue n={3} tip="Provider chips and Connect button" block><div style={{ height: 760 }}><SettingsPage page="gateway" /></div></Issue>,
       proposed: <Fix n={3} tip="Switch, state and reason up top" block><div style={{ height: 760 }}><NextPhone page="remote-access" setup={null} pages={{ "remote-access": <Body signin tunnel="online" r="p" /> }} /></div></Fix>,
     },

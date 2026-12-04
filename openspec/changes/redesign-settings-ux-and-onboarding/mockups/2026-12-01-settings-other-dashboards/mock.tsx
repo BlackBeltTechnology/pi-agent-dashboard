@@ -1,12 +1,12 @@
-// Security & access > Other dashboards: dashboards on other computers you can open from here.
+// Security & access › Other dashboards: dashboards on other computers you can open from here.
 // Current = the REAL Remote Servers page (frame 1; known servers + "Scan network" + "Add server manually").
 // Audit: F11 (jargon: server / peer / discovery), F7 (reachability shown nowhere until you click), audit §4 (nothing is added or trusted automatically).
 //
 // Feature map (old control -> where it is now):
 //   Remote Servers > known servers list ............................. Known dashboards (ItemRow: Open primary, status pill, ⋮ Rename / Forget)
-//   Remote Servers > Remove ......................................... ⋮ > Forget (confirms, names the dashboard)
-//   Remote Servers > Add server manually ............................ "Add" dialog: address -> Test -> name -> Save (Save only after a good test)
-//   Remote Servers > Scan network (discovery) ....................... "Find on this network" switch + ? help; results list with Add
+//   Remote Servers › Remove ......................................... ⋮ > Forget (confirms, names the dashboard)
+//   Remote Servers › Add server manually ............................ "Add" dialog: address -> Test -> name -> Save (Save only after a good test)
+//   Remote Servers › Scan network (discovery) ....................... "Find on this network" switch + ? help; results list with Add
 //   Protection kept: discovery is OFF by default, found dashboards are never added or trusted automatically, Add still needs a passing Test.
 import { BTN, BTN_PRIMARY, ItemRow, NextPhone, NextSettings, PageHeader, Row, Section, Switch, TextInput } from "@locate/settings-next.tsx";
 import { SettingsPage } from "@locate/settings-page.tsx";

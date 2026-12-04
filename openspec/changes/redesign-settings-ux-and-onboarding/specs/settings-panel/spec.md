@@ -200,7 +200,7 @@ The Settings shell (header, rail, search box) SHALL first paint within 200 ms of
 - **WHEN** the user opens Settings from the sidebar button 20 times
 - **THEN** the p95 time from click to an interactive page body (not a skeleton) SHALL be at most 500 ms
 
-### Requirement: Restart lives on System ▸ Server
+### Requirement: Restart lives on System › Server
 
 The overlay header SHALL NOT render a Restart button. The Server page SHALL end with a "Restart" section holding a "Restart server" row: one meta line (running since, sessions keep going) and a "Restart server" button. That button SHALL keep `data-testid="settings-restart-button"`, its pending dot `data-testid="settings-restart-pending-dot"` and the `data-restart-pending` attribute. The Save bar's restart state SHALL offer "Restart now". Both SHALL use the existing `/api/restart` path.
 
@@ -211,13 +211,13 @@ The overlay header SHALL NOT render a Restart button. The Server page SHALL end 
 
 #### Scenario: Restart from the Server page
 
-- **WHEN** the user opens System ▸ Server
+- **WHEN** the user opens System › Server
 - **THEN** a "Restart server" row SHALL show a meta line such as "Running since 09:12 today (up 7 h) · 3 sessions keep going"
 - **AND** activating its "Restart server" button SHALL restart the server through `/api/restart`
 
 #### Scenario: Restart keeps its test ids
 - **GIVEN** a saved change needs a restart
-- **WHEN** the user opens System ▸ Server
+- **WHEN** the user opens System › Server
 - **THEN** the "Restart server" button SHALL carry `data-testid="settings-restart-button"` and `data-restart-pending="true"`
 - **AND** an element with `data-testid="settings-restart-pending-dot"` SHALL render on it
 
@@ -264,18 +264,18 @@ The pi settings JSON editor, the Agent instructions editor and the service JSON 
 
 ### Requirement: Sessions page shows the Default model as a read-only link row
 
-The Sessions page's first section "New sessions" SHALL open with a read-only "Default model" row showing the saved model and thinking level (for example `claude-sonnet-5-5 · thinking medium`) and a "Change" text button that opens Models ▸ Default model & roles. The Sessions page SHALL NOT render a model or thinking-level control. The row's `?` help SHALL say the default applies to brand-new sessions and a resumed session keeps its own model.
+The Sessions page's first section "New sessions" SHALL open with a read-only "Default model" row showing the saved model and thinking level (for example `claude-sonnet-5-5 · thinking medium`) and an "Open in Models" text button that opens Models › Default model & roles. The Sessions page SHALL NOT render a model or thinking-level control. The row's `?` help SHALL say the default applies to brand-new sessions and a resumed session keeps its own model.
 
 #### Scenario: Link row on Sessions
 
 - **GIVEN** `defaultModel` is `anthropic/claude-sonnet-5-5` and `defaultThinkingLevel` is `medium`
 - **WHEN** the Sessions page renders
-- **THEN** its first row SHALL read "Default model" with `claude-sonnet-5-5 · thinking medium` and a "Change" button
+- **THEN** its first row SHALL read "Default model" with `claude-sonnet-5-5 · thinking medium` and an "Open in Models" button
 - **AND** no model selector or thinking-level select SHALL render on the page
 
 #### Scenario: Change opens the one home
 
-- **WHEN** the user activates "Change" on that row
+- **WHEN** the user activates "Open in Models" on that row
 - **THEN** Settings SHALL navigate to `/settings/default-model`
 
 #### Scenario: Brand-new-only caveat is in the help
@@ -285,7 +285,7 @@ The Sessions page's first section "New sessions" SHALL open with a read-only "De
 
 ### Requirement: Default model & roles is the one home of the Default model
 
-Models ▸ Default model & roles (`default-model`) SHALL be the only page with a Default model control. Its sections SHALL be: "Default model" (Default model picker, Thinking level), "Roles" (one row per role with "Use default model" first, an "Own model" pill only when a role has its own model, "Add custom role", presets, "Save current as preset"), and Advanced ("Roles add-on" switch). Edits SHALL join the Save bar.
+Models › Default model & roles (`default-model`) SHALL be the only page with a Default model control. Its sections SHALL be: "Default model" (Default model picker, Thinking level), "Roles" (one row per role with "Use default model" first, an "Own model" pill only when a role has its own model, "Add custom role", presets, "Save current as preset"), and Advanced ("Roles add-on" switch). Edits SHALL join the Save bar.
 
 #### Scenario: Page sections
 
@@ -308,7 +308,7 @@ Models ▸ Default model & roles (`default-model`) SHALL be the only page with a
 
 - **WHEN** the pi page or the Model proxy page renders
 - **THEN** neither SHALL render its own Default model control
-- **AND** each SHALL show a row that links to Default model & roles (Model proxy: "follows Default model", with its override under Model proxy ▸ Advanced)
+- **AND** each SHALL show a row with an "Open in Models" link to Default model & roles (Model proxy: the pill "Follows default model", with its override under Models › Model proxy › Advanced)
 
 ### Requirement: Missing Default model is flagged in one sweep
 
@@ -352,7 +352,7 @@ While no Default model is saved, Default model & roles SHALL show a warning noti
 
 ### Requirement: Library page holds global resources as tabs
 
-Extend ▸ Library (`library`) SHALL show the global skills, agents, prompt templates and pi terminal themes as the tabs Skills, Agents, Prompts and Terminal themes of one page. Skill Atlas SHALL be a button on the Skills tab, not a separate list. pi extensions SHALL be listed on Extend ▸ Add-ons, not on Library. The Terminal themes tab SHALL say it does not change the dashboard theme. The tab SHALL be in the URL, `/settings/library/<tab>` (`skills`, `agents`, `prompts`, `themes`).
+Extend › Library (`library`) SHALL show the global skills, agents, prompt templates and pi terminal themes as the tabs Skills, Agents, Prompts and Terminal themes of one page. Skill Atlas SHALL be a button on the Skills tab, not a separate list. pi extensions SHALL be listed on Extend › Add-ons, not on Library. The Terminal themes tab SHALL say it does not change the dashboard theme. The tab SHALL be in the URL, `/settings/library/<tab>` (`skills`, `agents`, `prompts`, `themes`).
 
 #### Scenario: One Library page with tabs
 
@@ -370,9 +370,9 @@ Extend ▸ Library (`library`) SHALL show the global skills, agents, prompt temp
 - **WHEN** the user opens the Terminal themes tab
 - **THEN** it SHALL state that a terminal theme sets pi's colours in a terminal and does not change this dashboard
 
-### Requirement: System ▸ pi opens with the pi runtime card
+### Requirement: System › pi opens with the pi runtime card
 
-The System ▸ pi page SHALL open with a "Pi runtime" section: one row naming the running pi version (for example "pi 1.6.0") with a "Change…" action that opens the runtime picker (new-session lane, server-import lane, keep in sync, custom paths under Advanced). The row itself SHALL contribute no dirty state; only a change made in the picker SHALL.
+The System › pi page SHALL open with a "Pi runtime" section: one row naming the running pi version (for example "pi 1.6.0") with a "Change…" action that opens the runtime picker (new-session lane, server-import lane, keep in sync, custom paths under Advanced). The row itself SHALL contribute no dirty state; only a change made in the picker SHALL.
 
 #### Scenario: Runtime card on the pi page
 
@@ -497,7 +497,7 @@ Every retired Settings page id (each id in today's `SETTINGS_PAGE_ALIASES` and `
 ## MODIFIED Requirements
 
 ### Requirement: Settings panel view
-The settings panel SHALL render in a route-backed overlay container in the main content area when the route matches `/settings/:page?/:sub?`: a `Dialog` over a scrim over the pinned background underlay on desktop, and a `MobileShell` depth-1 detail panel on mobile. The route that launched it SHALL remain visible behind it as the pinned underlay, rendered from the frozen background path rather than the current location. It SHALL display a fixed header (back button, "Settings" title, breadcrumb `› <group> › <page>`; no Restart button, see "Restart lives on System ▸ Server"), the rail (see "Settings rail groups and order"), and a content area for the active page. The header SHALL remain visible at all times regardless of scroll position. A single `SettingsPanel` instance SHALL remain mounted across page changes so unsaved edits on any page persist until Save. Persistence SHALL be driven by a dirty-gated **Save Bar** (see "Settings Save Bar"), not by a header Save button.
+The settings panel SHALL render in a route-backed overlay container in the main content area when the route matches `/settings/:page?/:sub?`: a `Dialog` over a scrim over the pinned background underlay on desktop, and a `MobileShell` depth-1 detail panel on mobile. The route that launched it SHALL remain visible behind it as the pinned underlay, rendered from the frozen background path rather than the current location. It SHALL display a fixed header (back button, "Settings" title, breadcrumb `› <group> › <page>`; no Restart button, see "Restart lives on System › Server"), the rail (see "Settings rail groups and order"), and a content area for the active page. The header SHALL remain visible at all times regardless of scroll position. A single `SettingsPanel` instance SHALL remain mounted across page changes so unsaved edits on any page persist until Save. Persistence SHALL be driven by a dirty-gated **Save Bar** (see "Settings Save Bar"), not by a header Save button.
 
 Dismissing the panel — via the back button, `Esc`, or a backdrop click — SHALL leave the settings surface entirely and return to the route that launched it. Because in-panel navigation pushes history entries, dismissal SHALL NOT be implemented as a single history step.
 
@@ -552,12 +552,17 @@ A config key's Save Bar page attribution is resolved from `CONFIG_FIELD_PAGE` by
 #### Scenario: Sessions page sections
 - **WHEN** the Sessions page is rendered
 - **THEN** its sections SHALL be, in order: New sessions, Session list, Worktrees, Reliability, Notifications, then a collapsed Advanced
-- **AND** it SHALL NOT render the pi settings editor, which lives on System ▸ pi
+- **AND** it SHALL NOT render the pi settings editor, which lives on System › pi
 
 #### Scenario: PWA display name lives on General
 - **WHEN** the Appearance page is rendered
-- **THEN** the `dashboardName` field SHALL appear as "App name on home screen"
+- **THEN** the `dashboardName` field SHALL appear as "App name" in the "Home screen" section
 - **AND** the Sessions page SHALL NOT render a `dashboardName` field
+
+#### Scenario: Appearance page sections
+- **WHEN** the Appearance page is rendered
+- **THEN** its sections SHALL be Theme (Mode, Palette), Language (one "Language" select), Home screen ("App name"), then a collapsed "Terminal themes" disclosure
+- **AND** that disclosure's "Open Terminal themes" button SHALL open the Terminal themes tab of Settings › Extend › Library
 
 #### Scenario: PWA display name lights the General chip
 - **WHEN** the user edits `dashboardName`
@@ -753,9 +758,9 @@ plugin configuration and managed services are global, and `plugins` and
 - **AND** SHALL NOT render a blank page
 
 ### Requirement: Trusted Networks section on Security tab
-Security & access ▸ Devices SHALL hold the network-trust controls that edit `network.trustMode` and `config.auth.bypassHosts`; `network` and `auth.bypassHosts` SHALL map to the Devices page.
+Security & access › Devices SHALL hold the network-trust controls that edit `network.trustMode` and `config.auth.bypassHosts`; `network` and `auth.bypassHosts` SHALL map to the Devices page.
 
-**Trust mode control.** A "How devices get in" section SHALL show "Each device pairs once with a code" (`"pair"`, the default). Devices ▸ Advanced SHALL hold a "Trust whole networks" switch (`"legacy"`) and the Trusted networks list. The control SHALL reflect the **saved** mode (never re-derived from the draft list) and SHALL be written only through Save; a saved change SHALL write `network.trustMode` with `network.trustModeOrigin: "operator"`. When the draft selects `"pair"` while the saved mode is `"legacy"`, a warning callout SHALL state, before Save, the number of device addresses (`/api/health` `trustPosture.networkOnly.distinctPeers`, when greater than zero and disclosed; else generic copy) refused until each pairs, that a paired browser opens its live UI only with the `operate` tier, and that another dashboard switching to this server in-page loses images and previews until this dashboard is opened directly. When `pairing.acceptLanRequests` is off, that callout SHALL say devices cannot request access until it is on and offer a checkbox, unchecked by default, that turns it on in the same Save. When the saved mode is `"legacy"` and that number is greater than zero, a migration warning callout SHALL state the count and recommend pairing.
+**Trust mode control.** A "How devices get in" section SHALL show "Each device pairs once with a code" (`"pair"`, the default). Security & access › Devices › Advanced SHALL hold a "Trust whole networks" switch (`"legacy"`) and the Trusted networks list. The control SHALL reflect the **saved** mode (never re-derived from the draft list) and SHALL be written only through Save; a saved change SHALL write `network.trustMode` with `network.trustModeOrigin: "operator"`. When the draft selects `"pair"` while the saved mode is `"legacy"`, a warning callout SHALL state, before Save, the number of device addresses (`/api/health` `trustPosture.networkOnly.distinctPeers`, when greater than zero and disclosed; else generic copy) refused until each pairs, that a paired browser opens its live UI only with the `operate` tier, and that another dashboard switching to this server in-page loses images and previews until this dashboard is opened directly. When `pairing.acceptLanRequests` is off, that callout SHALL say devices cannot request access until it is on and offer a checkbox, unchecked by default, that turns it on in the same Save. When the saved mode is `"legacy"` and that number is greater than zero, a migration warning callout SHALL state the count and recommend pairing.
 
 In `"pair"` mode with `pairing.acceptLanRequests` off, an information callout SHALL state that devices cannot request access until LAN requests are accepted, with a control that turns it on through Save. A stored unrecognised `network.trustMode` SHALL render as pair with a warning callout naming the value and offering to save an explicit choice.
 
@@ -766,7 +771,7 @@ In `"pair"` mode with `pairing.acceptLanRequests` off, an information callout SH
 **List.** Order: mode control → consequence or migration callout → list heading and description → bind reachability advisory → refused-peer rows → entry list → add controls → legacy-only full-access warning. Entries SHALL be rows whose Remove lives in the ⋮ menu. An add control SHALL offer the host's non-loopback IPv4 interfaces from `GET /api/network-interfaces`, showing each interface's `label` and offering its `suggestions` (never raw `cidr`/device name); a `wide` suggestion SHALL be marked and carry the mode-appropriate explanation, and every offer SHALL state the range in its label. `wide` means broader than the reference network of the path that produced it (the exact peer for block events; the interface's own network for interfaces). Offers SHALL be deduplicated on the suggestion `value` by this control only (never by the endpoint), keeping the first interface's `label`. A `pointToPoint` interface with no suggestion SHALL be shown as unofferable with an explanation. An "Other range" entry SHALL accept exact IP, wildcard (`10.0.0.*`) or CIDR (`192.168.1.0/24`). In `"legacy"` mode the warning "Anyone on a trusted network has full access to the dashboard without authentication. Only use on private networks you control." SHALL show (omitted while the migration callout shows); in `"pair"` mode it SHALL NOT. Adding SHALL write `config.auth.bypassHosts`, never top-level `config.trustedNetworks`; removing SHALL remove from `config.auth.bypassHosts` only.
 
 #### Scenario: Section writes to auth.bypassHosts, not trustedNetworks
-- **WHEN** the user adds `192.168.1.0/24` in Devices ▸ Advanced ▸ Trusted networks and clicks Save
+- **WHEN** the user adds `192.168.1.0/24` in Security & access › Devices › Advanced › Trusted networks and clicks Save
 - **THEN** the saved config SHALL have `auth.bypassHosts` containing `192.168.1.0/24`
 - **AND** the saved config SHALL NOT have `192.168.1.0/24` added to top-level `trustedNetworks`
 
@@ -899,10 +904,10 @@ The settings panel SHALL load current config via `GET /api/config` without block
 - **THEN** the Save bar SHALL show its error state with a Retry action
 
 ### Requirement: Settings panel displays configurable dashboard options
-Extend ▸ Add-ons SHALL manage globally installed pi packages together with plugins and pi extensions: its Installed tab SHALL list them, its Browse tab SHALL search and install packages in global scope, each row SHALL offer Update when an update is available, and Uninstall SHALL live in the row's ⋮ menu and confirm before acting.
+Extend › Add-ons SHALL manage globally installed pi packages together with plugins and pi extensions: its Installed tab SHALL list them, its Browse tab SHALL search and install packages in global scope, each row SHALL offer Update when an update is available, and Uninstall SHALL live in the row's ⋮ menu and confirm before acting.
 
 #### Scenario: View global packages in settings
-- **WHEN** the user opens Extend ▸ Add-ons
+- **WHEN** the user opens Extend › Add-ons
 - **THEN** the Installed tab SHALL list every globally installed pi package with the kind chip "Package"
 
 #### Scenario: Browse packages from settings
@@ -918,7 +923,7 @@ Extend ▸ Add-ons SHALL manage globally installed pi packages together with plu
 - **THEN** the package is updated via `POST /api/packages/update` with the package source and `scope: "global"`
 
 ### Requirement: OpenSpec section exposes `openspec.enabled` toggle
-Extend ▸ OpenSpec SHALL render a "Watch OpenSpec changes" switch bound to `DashboardConfig.openspec.enabled`, whose `?` help says that turning it off hides all OpenSpec UI surfaces and stops background polling. While it is off, the other `openspec.*` polling controls (interval, concurrency, change detection, jitter) SHALL collapse away, keeping their values so turning it back on restores them. The switch SHALL save through the Save bar (`PUT /api/config`).
+Extend › OpenSpec SHALL render a "Watch OpenSpec changes" switch bound to `DashboardConfig.openspec.enabled`, whose `?` help says that turning it off hides all OpenSpec UI surfaces and stops background polling. While it is off, the other `openspec.*` polling controls (interval, concurrency, change detection, jitter) SHALL collapse away, keeping their values so turning it back on restores them. The switch SHALL save through the Save bar (`PUT /api/config`).
 
 #### Scenario: Toggle present in OpenSpec settings block
 - **WHEN** the user opens `/settings/openspec`
@@ -948,7 +953,7 @@ Using a hardcoded `/api/preferences/display` path SHALL NOT be acceptable — it
 
 #### Scenario: DisplayPrefsSection fetch uses getApiBase
 - **GIVEN** the dashboard is served from a non-root URL (e.g., `/dashboard/`)
-- **WHEN** the user changes a display preference in Settings ▸ Workspace ▸ Chat and saves
+- **WHEN** the user changes a display preference in Settings › Workspace › Chat and saves
 - **THEN** the PATCH request goes to `<apiBase>/api/preferences/display` (not a hardcoded `/api/preferences/display`)
 
 ### Requirement: Settings Save Bar
@@ -968,7 +973,7 @@ The Save Bar SHALL sit at the bottom of the content column, present only while t
 - **AND** the Save Bar SHALL NOT appear on account of that write
 
 #### Scenario: The Providers page keeps its dirty attribution for other sources
-- **WHEN** the user adds a model alias on Models ▸ Model proxy, whose `modelProxy` key is attributed to the Model proxy page
+- **WHEN** the user adds a model alias on Models › Model proxy, whose `modelProxy` key is attributed to the Model proxy page
 - **THEN** the Save Bar SHALL appear with "1 unsaved change" and the Model proxy rail item SHALL show the dirty dot
 - **AND** the navigation guard SHALL still fire for that edit
 
@@ -1042,11 +1047,11 @@ The **host** SHALL assign that page id. Any settings draft source registered fro
 
 ### Requirement: Plugins nav group lists enabled plugins with settings
 
-The rail's **Add-on settings** group (see `plugin-settings-consistency` "Add-on settings rail group") SHALL list exactly those plugins that are **enabled in config** AND CONTRIBUTE SETTINGS AND are NOT given a built-in home, sorted A–Z by display name. "Contributes settings" SHALL mean the plugin registers at least one `settings-section` refs claim OR has a `settings-section` intent in the intent store — the predicate that governs route eligibility. Each item SHALL link to `/settings/plugins/<pluginId>` and SHALL show a status pill only for a state the row cannot otherwise show (Needs setup, error). A plugin whose settings have a built-in home (the roles plugin in Default model & roles; Skill Atlas on Library ▸ Skills; see "Models nav group") SHALL NOT be listed.
+The rail's **Add-on settings** group (see `plugin-settings-consistency` "Add-on settings rail group") SHALL list exactly those plugins that are **enabled in config** AND CONTRIBUTE SETTINGS AND are NOT given a built-in home, sorted A–Z by display name. "Contributes settings" SHALL mean the plugin registers at least one `settings-section` refs claim OR has a `settings-section` intent in the intent store — the predicate that governs route eligibility. Each item SHALL link to `/settings/plugins/<pluginId>` and SHALL show a status pill only for a state the row cannot otherwise show (Needs setup, error). A plugin whose settings have a built-in home (the roles plugin in Default model & roles; Skill Atlas on Extend › Library › Skills; see "Models nav group") SHALL NOT be listed.
 
 The group SHALL be **collapsed by default**, SHALL show its page count, and SHALL expose its expanded state to assistive technology. It SHALL expand automatically while a child page is active, without overwriting the persisted choice; an explicit expand or collapse SHALL persist across reloads on this browser. On a phone the group SHALL show its first five pages and a "Show all <n>" row.
 
-Membership SHALL key on the plugin's `enabled` flag, NOT on `loaded`; an enabled plugin that failed to load or has unmet requirements SHALL stay listed. A disabled plugin SHALL NOT be listed; it stays reachable from Extend ▸ Add-ons, whose row SHALL show it is off.
+Membership SHALL key on the plugin's `enabled` flag, NOT on `loaded`; an enabled plugin that failed to load or has unmet requirements SHALL stay listed. A disabled plugin SHALL NOT be listed; it stays reachable from Extend › Add-ons, whose row SHALL show it is off.
 
 #### Scenario: Subtree starts collapsed
 - **GIVEN** the user never toggled the Add-on settings group on this browser
@@ -1076,7 +1081,7 @@ Membership SHALL key on the plugin's `enabled` flag, NOT on `loaded`; an enabled
 #### Scenario: Promoted plugin is a pointer, not a child
 - **WHEN** plugin `roles` is enabled and claims `settings-section` promoted into `models`
 - **THEN** the Add-on settings group SHALL NOT list it
-- **AND** its roles SHALL be edited in the Roles section of Models ▸ Default model & roles
+- **AND** its roles SHALL be edited in the Roles section of Models › Default model & roles
 
 #### Scenario: Intent-only plugin is listed and routable
 - **WHEN** plugin `x` is enabled, registers NO `settings-section` refs claim, and a `settings-section` intent for `x` is present in the intent store
@@ -1090,14 +1095,14 @@ Membership SHALL key on the plugin's `enabled` flag, NOT on `loaded`; an enabled
 #### Scenario: Disabled plugin is omitted from the rail
 - **WHEN** plugin `subagents` claims `settings-section` and is disabled in config
 - **THEN** the Add-on settings group SHALL NOT contain "Subagent inspector"
-- **AND** its Extend ▸ Add-ons row SHALL show its switch off
+- **AND** its Extend › Add-ons row SHALL show its switch off
 
 #### Scenario: Plugin without settings is omitted from the rail
 - **WHEN** plugin `demo` is enabled and registers no `settings-section` claim
 - **THEN** the Add-on settings group SHALL NOT contain a `Demo` item
 
 #### Scenario: Toggling a plugin updates the rail
-- **WHEN** the user turns plugin `flows` off on Extend ▸ Add-ons
+- **WHEN** the user turns plugin `flows` off on Extend › Add-ons
 - **THEN** the "Flows" item SHALL be removed from the rail without a page reload
 
 #### Scenario: The open plugin child is the active nav entry
@@ -1116,7 +1121,7 @@ Each `displayPrefs` field SHALL have exactly one control across the entire setti
 
 #### Scenario: Debug events has a single control
 - **WHEN** the settings panel is rendered across all pages
-- **THEN** exactly one control for `displayPrefs.debugTools` SHALL exist, "Show raw bridge events" under Chat ▸ Advanced
+- **THEN** exactly one control for `displayPrefs.debugTools` SHALL exist, "Show raw bridge events" under Workspace › Chat › Advanced
 
 #### Scenario: Debug events commits through the draft source
 - **WHEN** the user toggles the debug-events control
@@ -1125,7 +1130,7 @@ Each `displayPrefs` field SHALL have exactly one control across the entire setti
 
 ### Requirement: Chat display preferences are a single section on General
 
-Chat-display preferences SHALL be rendered on Workspace ▸ **Chat** only, in the sections "Message elements", "Reasoning" and "Tool calls", with the custom event groups and debug events under Chat ▸ Advanced, all registering a single `display-prefs` draft source. The reasoning auto-collapse and keep-open controls SHALL be indented beneath the reasoning toggle that gates them.
+Chat-display preferences SHALL be rendered on Workspace › **Chat** only, in the sections "Message elements", "Reasoning" and "Tool calls", with the custom event groups and debug events under Workspace › Chat › Advanced, all registering a single `display-prefs` draft source. The reasoning auto-collapse and keep-open controls SHALL be indented beneath the reasoning toggle that gates them.
 
 The Developer page SHALL NOT render a chat-display section.
 
@@ -1143,7 +1148,7 @@ The Developer page SHALL NOT render a chat-display section.
 - **THEN** the auto-collapse and keep-open controls SHALL be indented beneath "Show the model's reasoning"
 
 ### Requirement: OAuth redirect base input on the Security page
-Security & access ▸ Remote access ▸ Sign-in SHALL provide a "Public address for sign-in" input writing `auth.redirectBaseUrl` through the existing `PUT /api/config` path, with a "Use tunnel address" button that fills in the live tunnel URL. Its `?` help SHALL state (a) that the value is the public origin the provider calls back to and (b) that the identical callback URL must also be registered with the OAuth provider — the config field alone is not sufficient.
+Security & access › Remote access › Sign-in SHALL provide a "Public address for sign-in" input writing `auth.redirectBaseUrl` through the existing `PUT /api/config` path, with a "Use tunnel address" button that fills in the live tunnel URL. Its `?` help SHALL state (a) that the value is the public origin the provider calls back to and (b) that the identical callback URL must also be registered with the OAuth provider — the config field alone is not sufficient.
 
 An empty input SHALL be sent as an explicit empty string, which clears the override. Omitting the key from the write would PRESERVE the previous value instead, so the cleared state SHALL NOT be expressed by omission.
 
@@ -1157,7 +1162,7 @@ An empty input SHALL be sent as an explicit empty string, which clears the overr
 
 ### Requirement: Notify-level control on the General chat-display section
 
-Chat ▸ Message elements SHALL render exactly one control for
+Workspace › Chat › Message elements SHALL render exactly one control for
 `displayPrefs.notifyMinLevel`, labelled "Extension notifications" and committed
 through the existing `display-prefs` draft source. It SHALL be a 4-value select
 (`all` "Everything" / `success` "Results and problems" / `warnings` "Problems
@@ -1194,7 +1199,7 @@ explicit override rather than clearing it.
 
 ### Requirement: Trusted Networks section hosts the bind reachability advisory
 
-The network-trust controls on Security & access ▸ Devices SHALL render the bind reachability advisory whose condition, content, and remediation behaviour are defined by the `server-bind-host` capability. This requirement governs **placement only**; it SHALL NOT restate the advisory's condition or copy. The advisory SHALL appear between the Trusted networks list description and its entry list, in the same position as the block-event trust banner; when its condition holds, Devices ▸ Advanced SHALL open so the advisory is visible. Relative ordering when both are present is governed by `server-bind-host`.
+The network-trust controls on Security & access › Devices SHALL render the bind reachability advisory whose condition, content, and remediation behaviour are defined by the `server-bind-host` capability. This requirement governs **placement only**; it SHALL NOT restate the advisory's condition or copy. The advisory SHALL appear between the Trusted networks list description and its entry list, in the same position as the block-event trust banner; when its condition holds, Security & access › Devices › Advanced SHALL open so the advisory is visible. Relative ordering when both are present is governed by `server-bind-host`.
 
 #### Scenario: Advisory renders above the entry list
 - **GIVEN** the bind reachability condition holds
@@ -1251,7 +1256,7 @@ Catalogue rows SHALL be projected to the client `ModelInfo` shape by one shared 
 ### Requirement: Catalogue-unavailable renders as a callout beside the Default Model control
 
 When the catalogue request fails — `503` with code `MODEL_PROXY_RUNTIME_MISSING`, any other
-non-2xx status, or a network failure — Models ▸ Default model & roles SHALL render an explicit
+non-2xx status, or a network failure — Models › Default model & roles SHALL render an explicit
 notice in its Default model section stating that the model catalogue could not be loaded. The
 notice SHALL be rendered by the page itself and SHALL NOT require the model selector popover to be
 openable.
@@ -1281,7 +1286,7 @@ A successful response carrying an empty list SHALL NOT render this notice.
 
 ### Requirement: Default thinking level control paired with the default model
 
-Models ▸ Default model & roles SHALL render a "Thinking level" row directly below the Default
+Models › Default model & roles SHALL render a "Thinking level" row directly below the Default
 model row in the "Default model" section, bound to `config.defaultThinkingLevel`. When the user
 changes it, the panel SHALL include `defaultThinkingLevel` in the partial sent to `PUT /api/config`.
 
@@ -1359,7 +1364,7 @@ For settings search (`settings-search`), the helper's scroll target SHALL also a
 
 #### Scenario: Scroll to a field under Advanced
 - **WHEN** navigation is requested to the Devices page with the "Hosts that skip sign-in" field as the scroll target
-- **THEN** the panel SHALL open Devices ▸ Advanced and scroll that field into view
+- **THEN** the panel SHALL open Security & access › Devices › Advanced and scroll that field into view
 
 #### Scenario: Navigate with a scroll target
 - **WHEN** navigation is requested to the pi page with the Pi runtime section as the scroll target
@@ -1412,7 +1417,7 @@ For settings search (`settings-search`), the helper's scroll target SHALL also a
 - **THEN** after consumption the URL SHALL read `/settings/plugins/kb`
 
 ### Requirement: Reasoning sub-controls SHALL be grouped and visible when reasoning is off
-Chat ▸ Reasoning SHALL group the reasoning sub-controls (auto-collapse delay, keep-open-until-turn-ends, inline flow) under the "Show the model's reasoning" switch. When `reasoning` is off, the sub-controls SHALL remain visible in a disabled state rather than being hidden, so the controls are discoverable. The `reasoningInlineFlow` control SHALL be disabled when `reasoning` is off.
+Workspace › Chat › Reasoning SHALL group the reasoning sub-controls (auto-collapse delay, keep-open-until-turn-ends, inline flow) under the "Show the model's reasoning" switch. When `reasoning` is off, the sub-controls SHALL remain visible in a disabled state rather than being hidden, so the controls are discoverable. The `reasoningInlineFlow` control SHALL be disabled when `reasoning` is off.
 
 #### Scenario: Sub-controls visible but disabled when reasoning is off
 - **WHEN** `reasoning` is `false` on the Chat page
@@ -1423,7 +1428,7 @@ Chat ▸ Reasoning SHALL group the reasoning sub-controls (auto-collapse delay, 
 - **THEN** the three reasoning sub-controls SHALL render enabled and reflect the effective preference values
 
 ### Requirement: Custom-entry fallback control on the View page
-Chat ▸ Advanced SHALL provide a switch for the `customEntryFallback` preference, placed with the extension-entry controls (the custom event groups). The switch SHALL honor the global and per-session override plumbing, including the View popover's instant-apply semantics when surfaced there.
+Workspace › Chat › Advanced SHALL provide a switch for the `customEntryFallback` preference, placed with the extension-entry controls (the custom event groups). The switch SHALL honor the global and per-session override plumbing, including the View popover's instant-apply semantics when surfaced there.
 
 #### Scenario: Toggling the fallback applies to the chat
 - **WHEN** the user toggles the custom-entry fallback switch on the Chat page and saves
@@ -1431,7 +1436,7 @@ Chat ▸ Advanced SHALL provide a switch for the `customEntryFallback` preferenc
 - **AND** custom-entry rows in the open session SHALL appear or disappear accordingly
 
 ### Requirement: Allowed hostnames section on Security tab
-Security & access ▸ Overview ▸ Advanced SHALL hold the host check with four parts, in this order: (1) a "Host check" select offering `Enforce (recommended)` and `Report only`, bound to `hostGate.mode`, whose `?` help states the consequence; when the server reports the mode is set by `PI_DASHBOARD_HOST_GATE` the control SHALL be disabled and state that reason; (2) a read-only **Currently admitted** list from `GET /api/host-gate` `admitted` (never re-derived on the client), grouped by source, each row with a text source pill (`loopback`, `IP address`, `bind address`, `.local`, `public base URL`, `CORS origin`, `live tunnel`, `TLS certificate`, `allowed host`) and, for sources edited elsewhere, a link to that page instead of a remove control; (3) an **Allowed hostnames** editor bound to the draft `allowedHosts` that, on blur, marks any entry containing a scheme, port, or path, or failing the gate's hostname regex (shared from `packages/shared`), as invalid and states the bare hostname to enter (or that the name cannot be admitted); (4) a **Recent refusals** list from `GET /api/host-gate` `recent` with hostname, count, last-seen, an outcome pill reading the entry's own `outcome`, and an **Allow** button appending the hostname to the draft `allowedHosts`; rows already in the editor SHALL be hidden; an empty list SHALL read "No refusals since start." `hostGate.mode` and `allowedHosts` SHALL persist only through Save (`computeConfigPartial`; `CONFIG_FIELD_PAGE` maps them to `security-overview`). A trust preset MAY write them in the same draft (`access-settings-tab`). All parts SHALL be keyboard operable, every control SHALL have an accessible name, and state SHALL never be conveyed by colour alone.
+Security & access › Overview › Advanced SHALL hold the host check with four parts, in this order: (1) a "Host check" select offering `Enforce (recommended)` and `Report only`, bound to `hostGate.mode`, whose `?` help states the consequence; when the server reports the mode is set by `PI_DASHBOARD_HOST_GATE` the control SHALL be disabled and state that reason; (2) a read-only **Currently admitted** list from `GET /api/host-gate` `admitted` (never re-derived on the client), grouped by source, each row with a text source pill (`loopback`, `IP address`, `bind address`, `.local`, `public base URL`, `CORS origin`, `live tunnel`, `TLS certificate`, `allowed host`) and, for sources edited elsewhere, a link to that page instead of a remove control; (3) an **Allowed hostnames** editor bound to the draft `allowedHosts` that, on blur, marks any entry containing a scheme, port, or path, or failing the gate's hostname regex (shared from `packages/shared`), as invalid and states the bare hostname to enter (or that the name cannot be admitted); (4) a **Recent refusals** list from `GET /api/host-gate` `recent` with hostname, count, last-seen, an outcome pill reading the entry's own `outcome`, and an **Allow** button appending the hostname to the draft `allowedHosts`; rows already in the editor SHALL be hidden; an empty list SHALL read "No refusals since start." `hostGate.mode` and `allowedHosts` SHALL persist only through Save (`computeConfigPartial`; `CONFIG_FIELD_PAGE` maps them to `security-overview`). A trust preset MAY write them in the same draft (`access-settings-tab`). All parts SHALL be keyboard operable, every control SHALL have an accessible name, and state SHALL never be conveyed by colour alone.
 
 #### Scenario: Mode switch states its consequence inline
 - **WHEN** the operator selects `Enforce (recommended)`
@@ -1468,7 +1473,7 @@ Security & access ▸ Overview ▸ Advanced SHALL hold the host check with four 
 - **THEN** the list SHALL show a row `host.example.ts.net` with pill `TLS certificate` and a link to Remote access, and no remove control
 
 ### Requirement: Gateway URL row shows host admission
-Each row of Security & access ▸ Remote access ▸ Advanced ▸ "Extra links" (the gateway URLs) and of the setup guide SHALL show an informational **Host admitted** pill after its status text when the row URL's hostname is present in the live `publicBaseUrls` (via `resolvePublicBaseUrls`) or `cors.allowedOrigins` hosts of the current config, with a `title` explaining that the hostname is an allowed Host because it is a gateway URL. The pill SHALL NOT be a control, SHALL be absent when the hostname is in neither list, and SHALL NOT depend on the row's `data-status`.
+Each row of Security & access › Remote access › Advanced › "Extra links" (the gateway URLs) and of the setup guide SHALL show an informational **Host admitted** pill after its status text when the row URL's hostname is present in the live `publicBaseUrls` (via `resolvePublicBaseUrls`) or `cors.allowedOrigins` hosts of the current config, with a `title` explaining that the hostname is an allowed Host because it is a gateway URL. The pill SHALL NOT be a control, SHALL be absent when the hostname is in neither list, and SHALL NOT depend on the row's `data-status`.
 
 #### Scenario: Pill on an OK row
 - **WHEN** an Extra links row for `https://pi.example.com` has status `ok` and `publicBaseUrls` contains `https://pi.example.com`
@@ -1484,7 +1489,7 @@ Each row of Security & access ▸ Remote access ▸ Advanced ▸ "Extra links" (
 
 ### Requirement: Models nav group
 
-The rail SHALL render a **Models** group as its FIRST group, holding the built-in pages Providers, Default model & roles and Model proxy, followed by every PROMOTED plugin page that has no built-in home, ordered by the promotion's `order` (ascending, default 1000), then `nav.label`, then plugin id. The roles plugin's promotion SHALL render as the Roles section of Default model & roles, not as a separate item. A plugin promoted into `resources` SHALL open from Extend ▸ Library (Skill Atlas: a button on the Skills tab), not as a rail item.
+The rail SHALL render a **Models** group as its FIRST group, holding the built-in pages Providers, Default model & roles and Model proxy, followed by every PROMOTED plugin page that has no built-in home, ordered by the promotion's `order` (ascending, default 1000), then `nav.label`, then plugin id. The roles plugin's promotion SHALL render as the Roles section of Default model & roles, not as a separate item. A plugin promoted into `resources` SHALL open from Extend › Library (Skill Atlas: a button on the Skills tab), not as a rail item.
 
 A plugin page is PROMOTED into a group when ALL hold: the plugin declares a `settings-section` claim with a `nav` hint whose `group` names that group; the group id is on the promotion allowlist, which SHALL contain exactly `models` and `resources`; the plugin's npm package is in the `@blackbelt-technology/` scope, exposed by the server as the `GET /api/plugins` boolean `firstParty` (the client SHALL NOT re-derive it; NOT manifest `priority`); and `nav.label` does not collide, after NFKC normalisation, trimming and case-folding, with any RESERVED label — every built-in page and group label in English and every shipped locale. Among promoted hints labels SHALL be unique; the one sorting first (by `order`, then plugin id) wins. A hint failing any condition SHALL be ignored and the plugin SHALL stay an ordinary Add-on settings item. With several `nav`-bearing claims, the first that satisfies every condition SHALL be honoured.
 
@@ -1539,7 +1544,7 @@ A promoted entry SHALL use `nav.label` as its label, the generic plugin icon and
 - **WHEN** promoted plugin `budget` is disabled in config
 - **THEN** the Models group SHALL still list `Budget` with an "off" marker
 - **AND** `/settings/plugins/budget` SHALL render the disabled notice and a re-enable action, without mounting the plugin body
-- **AND** its Extend ▸ Add-ons row SHALL state it is shown in the Models group
+- **AND** its Extend › Add-ons row SHALL state it is shown in the Models group
 
 #### Scenario: Save Bar names the promoted page
 - **WHEN** the user edits a control on a promoted page without saving
@@ -1547,7 +1552,7 @@ A promoted entry SHALL use `nav.label` as its label, the generic plugin icon and
 
 #### Scenario: Trusted plugin is promoted into Resources
 - **WHEN** plugin `skill-atlas` (package `@blackbelt-technology/pi-dashboard-skill-atlas-plugin`) is enabled and claims `{ slot: "settings-section", nav: { group: "resources", label: "Skill Atlas" } }`
-- **THEN** Extend ▸ Library's Skills tab SHALL show a "Skill Atlas" button
+- **THEN** Extend › Library's Skills tab SHALL show a "Skill Atlas" button
 - **AND** the rail SHALL list no separate Skill Atlas item
 
 #### Scenario: Resources label colliding with a built-in page is ignored
@@ -1610,7 +1615,7 @@ The rail SHALL use no raw palette classes or hex/rgba literals. All rail text SH
 ### Requirement: Settings panel exposes the editor large-file limit
 
 The settings panel SHALL expose a **Large-file limit** number field (unit `MB` inside the box) in
-Workspace ▸ Chat ▸ Files, bound to the dashboard config field `editor.largeFileLimitMb`. The field
+Workspace › Chat › Files, bound to the dashboard config field `editor.largeFileLimitMb`. The field
 SHALL show `10` when the config omits it. The field SHALL accept only an integer in `1`–`256`; an
 out-of-range or non-integer entry SHALL be flagged inline and SHALL block Save until corrected. As
 a backstop, the config parser SHALL round a finite number in the config file to the nearest integer
@@ -1624,7 +1629,7 @@ SHALL NOT change the server's office conversion size caps or the digest ceiling.
 
 #### Scenario: Default is shown when the field is absent
 - **GIVEN** the dashboard config has no `editor` block
-- **WHEN** the user opens Settings ▸ Workspace ▸ Chat
+- **WHEN** the user opens Settings › Workspace › Chat
 - **THEN** the Large-file limit field shows `10`
 
 #### Scenario: Out-of-range entry is refused at entry
@@ -1659,10 +1664,10 @@ SHALL NOT change the server's office conversion size caps or the digest ceiling.
 - **AND** the pane shows the too-large fallback naming the office cap
 
 ### Requirement: Security page exposes the Trusted Types mode
-Security & access ▸ Overview ▸ Advanced SHALL offer a "Trusted Types" select with the choices Default (report only, or off when the CSP is off; stores no key), Enforce, Report only and Off, bound to `security.trustedTypes`. The control SHALL save through the Save bar, and saving a changed value SHALL show the Save bar's restart state.
+Security & access › Overview › Advanced SHALL offer a "Trusted Types" select with the choices Default (report only, or off when the CSP is off; stores no key), Enforce, Report only and Off, bound to `security.trustedTypes`. The control SHALL save through the Save bar, and saving a changed value SHALL show the Save bar's restart state.
 
 #### Scenario: Selecting Report only saves the key
-- **WHEN** an operator selects "Report only" in Overview ▸ Advanced and saves
+- **WHEN** an operator selects "Report only" in Security & access › Overview › Advanced and saves
 - **THEN** the save sends `security.trustedTypes: "report"` and no other changed key on its account
 - **AND** the Save bar shows its restart state
 
@@ -1675,7 +1680,7 @@ Security & access ▸ Overview ▸ Advanced SHALL offer a "Trusted Types" select
 - **THEN** the save sends no `security` key on its account
 
 ### Requirement: Trusted Types control is read-only under an environment override
-When `GET /api/config` reports a non-null `trustedTypesEnvOverride`, the Trusted Types control in Security & access ▸ Overview ▸ Advanced SHALL be read-only and SHALL name `PI_DASHBOARD_TRUSTED_TYPES` and the mode it sets.
+When `GET /api/config` reports a non-null `trustedTypesEnvOverride`, the Trusted Types control in Security & access › Overview › Advanced SHALL be read-only and SHALL name `PI_DASHBOARD_TRUSTED_TYPES` and the mode it sets.
 
 #### Scenario: Environment override locks the control
 - **WHEN** `GET /api/config` returns `trustedTypesEnvOverride: "report"`
@@ -1683,7 +1688,7 @@ When `GET /api/config` reports a non-null `trustedTypesEnvOverride`, the Trusted
 
 ### Requirement: Default model may follow a model role
 
-The Default Model control on Models ▸ Default model & roles SHALL offer the model-selector Role tab. Picking a role SHALL set `defaultModel` to the bare role ref `@<role>` (not the role's current model) and `defaultThinkingLevel` to `""`, and include both in the partial sent to `PUT /api/config`. When `defaultModel` is a role ref (`@<role>` or a hand-written `@<role>:<level>`), the control SHALL display it through the shared role-ref display: the role token with the model the role resolves to in the live role map. Picking a concrete model on the Models tab SHALL replace a role ref with that `provider/id`.
+The Default Model control on Models › Default model & roles SHALL offer the model-selector Role tab. Picking a role SHALL set `defaultModel` to the bare role ref `@<role>` (not the role's current model) and `defaultThinkingLevel` to `""`, and include both in the partial sent to `PUT /api/config`. When `defaultModel` is a role ref (`@<role>` or a hand-written `@<role>:<level>`), the control SHALL display it through the shared role-ref display: the role token with the model the role resolves to in the live role map. Picking a concrete model on the Models tab SHALL replace a role ref with that `provider/id`.
 
 #### Scenario: Picking a role persists the ref
 - **GIVEN** role `planning` resolves to `anthropic/claude-sonnet-5-5`
@@ -1709,7 +1714,7 @@ The Default Model control on Models ▸ Default model & roles SHALL offer the mo
 
 ### Requirement: Default model callout explains what a role default resolves to
 
-While `defaultModel` is a role ref and the roles API answers, the Default model section of Models ▸ Default model & roles SHALL show a follow hint rendering the role ref through the shared role-ref display (role + the `provider/id` it resolves to in the live role map) plus the active preset name, stating that a preset switch changes the model of the next new session. When the role does not resolve to a `provider/id` (unknown, unassigned, or assigned a value without `provider/`), it SHALL instead show a warning-tone notice with the role ref, the active preset name, and the statement that new sessions use pi's own default model until the role is assigned; this notice SHALL replace the pi-mirror skip notice for the same save. With no active named preset, both SHALL omit the preset name. The page SHALL read the roles API when it mounts and after each Default Model pick. When the roles API does not answer, neither SHALL render.
+While `defaultModel` is a role ref and the roles API answers, the Default model section of Models › Default model & roles SHALL show a follow hint rendering the role ref through the shared role-ref display (role + the `provider/id` it resolves to in the live role map) plus the active preset name, stating that a preset switch changes the model of the next new session. When the role does not resolve to a `provider/id` (unknown, unassigned, or assigned a value without `provider/`), it SHALL instead show a warning-tone notice with the role ref, the active preset name, and the statement that new sessions use pi's own default model until the role is assigned; this notice SHALL replace the pi-mirror skip notice for the same save. With no active named preset, both SHALL omit the preset name. The page SHALL read the roles API when it mounts and after each Default Model pick. When the roles API does not answer, neither SHALL render.
 
 #### Scenario: Follow hint names preset and resolved model
 - **GIVEN** `defaultModel` is `@planning`, the active preset is `Anthropic`, and `planning` resolves to `anthropic/claude-sonnet-5-5`
@@ -1736,18 +1741,18 @@ While `defaultModel` is a role ref and the roles API answers, the Default model 
 
 ### Requirement: Default model is the first control on the Sessions page
 
-**Reason**: The Default model has one home, Models ▸ Default model & roles (F7: it lived in four places that disagreed). The Sessions page keeps only a read-only link row.
+**Reason**: The Default model has one home, Models › Default model & roles (F7: it lived in four places that disagreed). The Sessions page keeps only a read-only link row.
 
 **Migration**: See "Sessions page shows the Default model as a read-only link row" and "Default model & roles is the one home of the Default model". `defaultModel` and `defaultThinkingLevel` keys are unchanged; `/settings/sessions` keeps working.
 
 ### Requirement: Settings SHALL expose global resources as per-type card pages
 
-**Reason**: The five Resources pages (Skills, Agents, Extensions, Prompts, Themes) become one Extend ▸ Library page with tabs; pi extensions move to Extend ▸ Add-ons (F4 sprawl, F8 pi themes looked like the dashboard theme).
+**Reason**: The five Resources pages (Skills, Agents, Extensions, Prompts, Themes) become one Extend › Library page with tabs; pi extensions move to Extend › Add-ons (F4 sprawl, F8 pi themes looked like the dashboard theme).
 
 **Migration**: See "Library page holds global resources as tabs". `/settings/skills|agents|prompts|themes` replace-navigate to `/settings/library/<tab>` on the matching tab and `/settings/extensions` to `/settings/add-ons` (see "Canonical and legacy settings URLs").
 
 ### Requirement: General page renders a pi runtime status row
 
-**Reason**: The General page no longer exists; the pi runtime box moves to the top of System ▸ pi, and its picker moves with it from Developer.
+**Reason**: The General page no longer exists; the pi runtime box moves to the top of System › pi, and its picker moves with it from Developer.
 
-**Migration**: See "System ▸ pi opens with the pi runtime card". `/settings/general` replace-navigates to `/settings/appearance`; runtime override keys are unchanged.
+**Migration**: See "System › pi opens with the pi runtime card". `/settings/general` replace-navigates to `/settings/appearance`; runtime override keys are unchanged.

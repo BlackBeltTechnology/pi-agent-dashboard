@@ -1,19 +1,19 @@
-// Extend > Add-ons: ONE catalog replacing Add-ons hub + Plugins (21 toggles) + Extensions + Packages.
+// Extend › Add-ons: ONE catalog replacing Add-ons hub + Plugins (21 toggles) + Extensions + Packages.
 // Current = the REAL SettingsPanel at /settings/add-ons (and /settings/plugins for the 2nd surface). Proposed = shared next shell.
 // Audit: F4 (Add-ons / Plugins / Extensions / Packages / Skills synonyms, fixtures visible), F11 (jargon), F12 ("6" badge unexplained).
 // Feature map (every old control -> where it is now):
 //  Add-ons hub header "Check Now" + "Last checked"        -> page header action "Check for updates" + "Last checked 11m ago"
-//  "What are extensions and plugins?" glossary (4 cards)   -> one-line "What's the difference?" disclosure (same text, 4 cards when open)
+//  "What are extensions and plugins?" glossary (4 cards)   -> a ? tip beside the kind chips (same text)
 //  Labels legend (dashboard UI / extension / bridge / ...) -> kind chips (Dashboard plugin, pi extension, Skill, Package); kind shown per row only when ungrouped
-//  Tabs Installed (31) / Updates (1) / Discover / Issues (6)-> tabs Installed / Browse / Problems; Updates = "Update available" status pill + status filter + "Update" button per row
+//  Tabs Installed (31) / Updates (1) / Discover / Issues (6)-> tabs Installed / Browse / ⚠ (needs attention); Updates = "Update available" status pill + status filter + "Update" button per row
 //  Local-source banner ("1 add-ons run from local source")  -> "Local source" origin pill on the row + Origin filter
 //  "Delivered by" facts (pi-dashboard 31 / community / pi core) -> Origin filter select with counts
 //  Filter box, Local source / From pi-dashboard / Community / Has dashboard UI / Agent only / Disabled chips -> Search box + kind chips + one "Filter" popover (From, Status, Group by)
 //  Group by (kind)                                          -> "Group by" Select inside the Filter popover (Kind / None)
-//  Core / Agent + dashboard / Dashboard-only sections       -> Group by Kind headings (Core, pi extension, Dashboard plugin, ...)
+//  Core / Agent + dashboard / Dashboard-only sections       -> Group by Kind headings (Package, pi extension, Dashboard plugin, ...)
 //  Plugins page: 21 enable checkboxes + On pill + cog       -> ItemRow switch (no On pill) + "Settings" in the row menu (cog)
 //  Plugins: "requires pi extension X [Install]", "depends on" -> row notice "Needs pi extension X" + Install; "Needs MCP client" dependency note
-//  Plugins: Fixture Trusted Policy (test), Demo Plugin (fixture) -> hidden unless System > Developer > Show test fixtures
+//  Plugins: Fixture Trusted Policy (test), Demo Plugin (fixture) -> hidden unless System › Developer › Show test fixtures
 //  Extensions page (bridge toggle), Packages (folder scope)  -> rows of kind pi extension / Package; folder scope = same list with Inherited/Added chips (folder mock)
 //  Electron runtime updates banner                          -> Updates row "pi (core agent) 1.6.0 -> 1.7.0 Update" (pill + button)
 //  Row menu (remove, details, README)                      -> row ⋮ menu: Settings, Update, Show files, Uninstall (confirm)
@@ -21,7 +21,7 @@ import { BTN, HelpTip, ItemRow, NextPhone, NextSettings, PageHeader, Section, Se
 import { SettingsPage } from "@locate/settings-page.tsx";
 import har from "@locate/settings.har.json";
 import { SettingsNotice, SettingsStatusPill } from "@rt/settings-fields.tsx";
-import { mdiChevronDown, mdiChevronRight, mdiFilterVariant, mdiMagnify, mdiRefresh } from "@mdi/js";
+import { mdiFilterVariant, mdiMagnify, mdiRefresh } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { Fix, type Fixtures, Issue, type Mock } from "mock-site/kit";
 import { useState } from "react";
@@ -61,7 +61,7 @@ const PROBLEMS = [
   { id: "p6", name: "~/code/old-bridge", why: "This local add-on's folder no longer exists, so pi cannot load it.", action: "Remove" },
 ];
 
-const TOTAL: Record<string, number> = { Core: 1, "pi extension": 4, "Dashboard plugin": 21, Skill: 5 };
+const TOTAL: Record<string, number> = { Package: 1, "pi extension": 4, "Dashboard plugin": 21, Skill: 5 };
 const CHIP = "focus-ring inline-flex items-center gap-1 min-h-[32px] rounded-full border px-3 text-[12px] font-semibold";
 const chipCls = (on: boolean) => `${CHIP} ${on ? "border-[var(--accent-primary)] bg-[var(--bg-tertiary)] text-[var(--text-primary)]" : "border-[var(--border-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`;
 
@@ -74,32 +74,6 @@ function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; labe
           {t.label}{t.badge && <SettingsStatusPill tone={t.badge.tone}>{t.badge.text}</SettingsStatusPill>}
         </button>
       ))}
-    </div>
-  );
-}
-
-function Glossary() {
-  const [open, setOpen] = useState(false);
-  const card = (t: string, sub: string, body: string) => (
-    <div className="rounded-md border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-2.5">
-      <div className="text-[13px] font-semibold text-[var(--text-primary)]">{t}</div>
-      <div className="text-[11px] text-[var(--text-secondary)]">{sub}</div>
-      <p className="mt-1 text-[12px] text-[var(--text-primary)]">{body}</p>
-    </div>
-  );
-  return (
-    <div className="mb-2" data-testid="addons-glossary">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="addons-glossary-toggle" className="focus-ring flex min-h-[32px] items-center gap-1 rounded text-[13px] font-semibold text-[var(--tint-blue-fg)]">
-        <Icon path={open ? mdiChevronDown : mdiChevronRight} size={0.6} aria-hidden />What&apos;s the difference?
-      </button>
-      {open && (
-        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
-          {card("pi extension", "Runs inside pi, in every session", "Changes what the AI agent can do: new tools and commands during a session.")}
-          {card("Skill", "Read by pi when a task matches", "Written know-how for the AI: step-by-step instructions for a kind of task. No code runs.")}
-          {card("Dashboard plugin", "Runs in this dashboard only", "Changes what you see and control here: new screens, settings pages, card sections.")}
-          <p className="text-[12px] text-[var(--text-secondary)] sm:col-span-3"><b className="text-[var(--text-primary)]">Package</b>: what you install, from npm, git or a folder. One package can hold any mix of the above.</p>
-        </div>
-      )}
     </div>
   );
 }
@@ -146,7 +120,7 @@ export function AddOnsBody({ tab: initialTab = "installed", showFixtures = false
   const kinds: { id: Kind; n: number }[] = [{ id: "Dashboard plugin", n: 21 }, { id: "pi extension", n: 4 }, { id: "Skill", n: 5 }, { id: "Package", n: 1 }];
   const rows = ROWS.filter((r) => (showFixtures || !r.fixture) && (kind === "all" || r.kind === kind) && r.name.toLowerCase().includes(q.toLowerCase()));
   const order: Kind[] = ["Package", "pi extension", "Dashboard plugin", "Skill"];
-  const groups = group === "kind" ? order.map((k) => ({ k: k === "Package" ? "Core" : k, items: rows.filter((r) => r.kind === k) })).filter((g) => g.items.length) : [{ k: "", items: rows }];
+  const groups = group === "kind" ? order.map((k) => ({ k, items: rows.filter((r) => r.kind === k) })).filter((g) => g.items.length) : [{ k: "", items: rows }];
   return (
     <>
       <PageHeader title="Add-ons" description="Plugins, extensions, skills and packages that add to pi or this dashboard."
@@ -154,11 +128,16 @@ export function AddOnsBody({ tab: initialTab = "installed", showFixtures = false
       <SettingsNotice tone="warning" testId="addons-problems-notice" actions={<button type="button" className={BTN} data-testid="addons-see-problems" onClick={() => setTab("problems")}>Show them</button>}>
         6 add-ons need attention.
       </SettingsNotice>
-      <div className="mt-3"><Glossary /></div>
       <Tabs tabs={[{ id: "installed", label: "Installed" }, { id: "browse", label: "Browse" }, { id: "problems", label: "", aria: "Needs attention: 6", badge: { tone: "warning", text: "6" } }]} value={tab} onChange={setTab} />
       {tab === "installed" && (
         <div data-testid="addons-installed">
           <div className="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="Kind">
+            <HelpTip label="the difference between kinds">
+              <span className="block"><b>pi extension</b>: runs inside pi, in every session. Adds tools and commands for the agent.</span>
+              <span className="mt-1 block"><b>Skill</b>: written know-how pi reads when a task matches. No code runs.</span>
+              <span className="mt-1 block"><b>Dashboard plugin</b>: runs in this dashboard only. Adds screens, settings pages and card sections.</span>
+              <span className="mt-1 block"><b>Package</b>: what you install, from npm, git or a folder. One package can hold any mix of the above.</span>
+            </HelpTip>
             <button type="button" aria-pressed={kind === "all"} className={chipCls(kind === "all")} onClick={() => setKind("all")}>All 31</button>
             {kinds.map((k) => <button key={k.id} type="button" aria-pressed={kind === k.id} data-testid={`addons-kind-${k.id.replace(/\s+/g, "-")}`} className={chipCls(kind === k.id)} onClick={() => setKind(k.id)}>{k.id} {k.n}</button>)}
           </div>
@@ -188,7 +167,7 @@ export function AddOnsBody({ tab: initialTab = "installed", showFixtures = false
           ))}
           {rows.length === 0 && <div className="flex items-center gap-3 text-[13px] text-[var(--text-secondary)]">Nothing matches.<button type="button" className={BTN} onClick={() => { setQ(""); setKind("all"); }}>Clear filter</button></div>}
           <p data-testid="addons-fixtures-note" className="text-[12px] text-[var(--text-secondary)]">
-            {showFixtures ? "Test fixtures are shown because System > Developer > Show test fixtures is on." : "2 test fixtures are hidden. Turn on System > Developer > Show test fixtures to list them."}
+            {showFixtures ? "Test fixtures are shown because System › Developer › Show test fixtures is on." : "2 test fixtures are hidden. Turn on System › Developer › Show test fixtures to list them."}
           </p>
         </div>
       )}
@@ -241,9 +220,9 @@ const mock: Mock = {
     },
     {
       title: "Add-ons - tabs and fixtures", width: 1200, fixtures,
-      why: "The ⚠ tab explains each of the 6; Browse reuses search; fixtures appear only with Developer > Show test fixtures.",
+      why: "The ⚠ tab explains each of the 6; Browse reuses search; fixtures appear only with Developer › Show test fixtures.",
       steps: [
-        { label: "problems", proposed: <Fix n={3} tip="Each problem says what to do" block><div style={{ height: 760 }}><NextSettings page="add-ons" setup={null}><AddOnsBody tab="problems" /></NextSettings></div></Fix> },
+        { label: "needs attention", proposed: <Fix n={3} tip="Each ⚠ says what to do" block><div style={{ height: 760 }}><NextSettings page="add-ons" setup={null}><AddOnsBody tab="problems" /></NextSettings></div></Fix> },
         { label: "browse", proposed: <div style={{ height: 760 }}><NextSettings page="add-ons" setup={null}><AddOnsBody tab="browse" /></NextSettings></div> },
         { label: "fixtures shown", proposed: <Fix n={4} tip="Only when Developer toggle is on" block><div style={{ height: 1100 }}><NextSettings page="add-ons" setup={null}><AddOnsBody showFixtures /></NextSettings></div></Fix> },
       ],
@@ -256,7 +235,7 @@ const mock: Mock = {
         { say: "Filter to Skills", target: "addons-kind-Skill", act: "click", expect: (d) => !!d.querySelector('[data-testid="addon-row-doctor"]') },
         { say: "Back to Dashboard plugins", target: "addons-kind-Dashboard-plugin", act: "click" },
         { say: "Turn Cost off", target: '[data-testid="addon-row-cost"] [role="switch"]', act: "click", expect: (d) => d.querySelector('[data-testid="addon-row-cost"] [role="switch"]')?.getAttribute("aria-checked") === "false" },
-        { say: "See the 6 problems", target: "addons-see-problems", act: "click", expect: (d) => !!d.querySelector('[data-testid="addons-problems"]') },
+        { say: "See the 6 add-ons", target: "addons-see-problems", act: "click", expect: (d) => !!d.querySelector('[data-testid="addons-problems"]') },
       ],
     },
     {

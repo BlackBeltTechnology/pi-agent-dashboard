@@ -60,12 +60,12 @@ While the start page shows the setup, a secondary "Skip setup" button SHALL be v
 - **THEN** it SHALL show the greeting and the Connect a model step again
 
 ### Requirement: Coming back opens the same start page at the next step
-There SHALL be no separate "Continue setup" card and no tour. After Skip setup or leaving, the start page SHALL stay the same (greeting + setup steps) and open at the next unfinished step with progress kept: earlier indicator bars done, for example "Step 3 of 5 · Default model". After setup is finished (Connect a model, Default model and Project folder done; a phone need not be paired), the start page SHALL show the normal post-setup view, with no setup content.
+There SHALL be no separate "Continue setup" card and no tour. After Skip setup or leaving, the start page SHALL stay the same (greeting + setup steps) and open at the next unfinished step with progress kept: earlier indicator bars done, for example "Get started 2 of 3 · Default model". After setup is finished (Connect a model, Default model and Project folder done; a phone need not be paired), the start page SHALL show the normal post-setup view, with no setup content.
 
 #### Scenario: Progress is kept
 - **GIVEN** "Only this computer" was saved on Welcome, Connect a model is done and the user left the start page
 - **WHEN** the user comes back to the start page
-- **THEN** it SHALL show the greeting and the Default model step with "Step 3 of 5 · Default model"
+- **THEN** it SHALL show the greeting and the Default model step with "Get started 2 of 3 · Default model"
 - **AND** the first two indicator bars SHALL show as done
 
 #### Scenario: Normal view after Finish

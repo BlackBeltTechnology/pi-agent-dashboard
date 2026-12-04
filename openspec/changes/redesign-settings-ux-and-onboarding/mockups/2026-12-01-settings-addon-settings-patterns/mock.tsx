@@ -20,11 +20,23 @@ const fixtures = (): Fixtures => ({ http: {}, har });
 const stage = (h: number, n: ReactNode) => <div style={{ height: h }}>{n}</div>;
 
 /** Same header on every add-on page: name, one plain sentence, On/Off. */
+const DEPS: Record<string, { id: string; deps: string }> = {
+  "Grammar & spelling": { id: "grammar", deps: "None." },
+  "Hermes memory": { id: "hermes-memory", deps: "Needs the pi extension pi-hermes-memory." },
+  "MCP servers": { id: "mcp-client", deps: "None." },
+};
+
 function AddonHeader({ title, description, on = true, onChange, r }: { title: string; description: string; on?: boolean; onChange?: (v: boolean) => void; r: string }) {
   const [v, setV] = useState(on);
   return (
     <Fix n={`${r}1`} tip="Same header on every page" block>
       <PageHeader title={title} description={description} actions={<Switch checked={onChange ? on : v} onChange={onChange ?? setV} label={`${title} on`} />} />
+      {DEPS[title] && (
+        <Advanced label="Details">
+          <Row label="Add-on id" testId="addon-details-id"><code className="font-mono text-[12px] text-[var(--text-primary)]">{DEPS[title].id}</code></Row>
+          <Row label="Depends on" testId="addon-details-deps"><span className="text-[13px] text-[var(--text-primary)]">{DEPS[title].deps}</span></Row>
+        </Advanced>
+      )}
     </Fix>
   );
 }
@@ -75,8 +87,8 @@ function Hermes({ ready = false, r = "" }: { ready?: boolean; r?: string }) {
               <button type="button" className={BTN_PRIMARY} data-testid="setup-btn" onClick={() => setReady(true)}>Set up Hermes<Icon path={mdiChevronRight} size={0.5} aria-hidden /></button>
             </div>
           </Fix>
-          <Fix n={`${r}3`} tip="24 fields hidden until it works" block>
-            <section className="mb-5 rounded-lg border border-[var(--border-secondary)] px-3 py-2.5 text-[13px] text-[var(--text-secondary)]" data-testid="collapsed-fields">Settings (24) appear after setup.</section>
+          <Fix n={`${r}3`} tip="23 fields hidden until it works" block>
+            <section className="mb-5 rounded-lg border border-[var(--border-secondary)] px-3 py-2.5 text-[13px] text-[var(--text-secondary)]" data-testid="collapsed-fields">Settings (23) appear after setup.</section>
           </Fix>
         </>
       ) : (
@@ -214,7 +226,7 @@ const mock: Mock = {
     },
     {
       title: "Pattern 2 - needs setup (Hermes memory)", width: 1200, fixtures,
-      why: "F15: not installed = one line and one Set up button; 24 fields wait until it works.",
+      why: "F15: not installed = one line and one Set up button; 23 fields wait until it works.",
       steps: [
         { label: "needs setup", proposed: stage(560, <Frame page="p-hermes" body={<Hermes r="s" />} />) },
         { label: "after setup", proposed: stage(660, <Frame page="p-hermes" body={<Hermes ready r="t" />} />) },

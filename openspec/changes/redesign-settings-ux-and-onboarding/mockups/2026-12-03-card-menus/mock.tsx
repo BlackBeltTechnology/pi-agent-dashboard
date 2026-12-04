@@ -46,10 +46,10 @@ const REORDER = [
   `${ITEM("remove-from-sidebar")}{order:99;border-top:1px solid var(--border-secondary)}`,
 ].join("");
 const FOLDER_OUT = hide([
-  "folder-menu-radio-group-group-by", // Group sessions by -> Folder settings > Session cards
+  "folder-menu-radio-group-group-by", // Group sessions by -> Folder settings › Session cards
   "folder-menu-item-pin", // Pin / Unpin -> drag in the sidebar, or Folder settings
   "folder-menu-item-project-setup", // Project setup -> Folder settings
-  "folder-menu-group-open", // Skill Atlas -> Library
+  "folder-menu-item-skill-atlas", // Skill Atlas -> Library (OpenSpec archive / specs stay)
   "folder-menu-group-maintenance", // Refresh folder, Index now -> Folder settings
 ]);
 

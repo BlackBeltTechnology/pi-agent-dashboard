@@ -5,7 +5,7 @@
 // Shared parts live in `@locate/settings-next.tsx` (FOLDERS, ScopePicker, FolderBanner, FolderRailGroup, OverrideChip).
 // Audit: F13 (two settings shells, folder settings hard to find). ui-plan.md P9.
 import {
-  BTN, FOLDERS, NextSettings, Origin, OverflowMenu, OverrideChip, PageHeader, Row, ScopeCtx, Section, Switch,
+  FOLDERS, NextSettings, Origin, OverrideChip, PageHeader, Row, ScopeCtx, Section, Switch,
 } from "@locate/settings-next.tsx";
 import { SettingsPage } from "@locate/settings-page.tsx";
 import har from "@locate/settings.har.json";
@@ -18,7 +18,7 @@ const [DASH] = FOLDERS;
 
 /** Session cards, scope-aware: folder view shows Inherited / Set in this folder; B's global view shows which folders differ. */
 function SessionCardsBody() {
-  const { scope, folder, ui, openFolder } = useContext(ScopeCtx);
+  const { scope, folder, ui } = useContext(ScopeCtx);
   const inFolder = scope === "folder";
   const own = inFolder ? folder.setHere["session-cards"] ?? 0 : 0;
   // The session's folder sets Git status and Tags itself (its setHere count is 2).
@@ -26,25 +26,15 @@ function SessionCardsBody() {
   const [v, setV] = useState({ openspec: true, git: !(inFolder && folder.id === DASH.id), tags: inFolder && folder.id === DASH.id, procs: true });
   const origin = (k: "git" | "tags" | "openspec" | "procs") => (inFolder ? <Origin kind={setHere(k as "git" | "tags") ? "set-here" : "inherited"} /> : undefined);
   const differs = (k: "git" | "tags") => (ui === "overrides" && !inFolder ? <OverrideChip entries={[{ folder: DASH, value: k === "git" ? "Off" : "On" }]} /> : undefined);
-  const more = (label: string) => (ui === "overrides" && !inFolder
-    ? <OverflowMenu label={`More for ${label}`} actions={[{ label: "Set for a folder…" }, { label: "Reset to default" }]} /> : null);
   const row = (k: "openspec" | "git" | "tags" | "procs", label: string, help: string, keyName: string) => (
     <Row label={label} help={help} keyName={keyName} testId={`row-${k}`}
       status={k === "git" || k === "tags" ? differs(k) ?? origin(k) : origin(k)}>
-      <span className="flex items-center gap-1"><Switch checked={v[k]} onChange={(x) => setV({ ...v, [k]: x })} label={label} />{more(label)}</span>
+      <Switch checked={v[k]} onChange={(x) => setV({ ...v, [k]: x })} label={label} />
     </Row>
   );
   return (
     <>
-      <PageHeader title="Session cards" description={inFolder ? "Card rows for sessions in this folder." : "What every session card shows."} />
-      {ui === "overrides" && !inFolder && (
-        <div data-testid="came-from" className="mb-4 flex items-center gap-2 rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] px-3 py-2 text-[13px]">
-          <span className="min-w-0 flex-1 whitespace-nowrap text-[var(--text-secondary)]" title={DASH.path}>
-            <span className="font-semibold text-[var(--text-primary)]">{DASH.name}</span> sets 2 of these itself
-          </span>
-          <button type="button" className={BTN} data-testid="open-folder-settings" onClick={() => openFolder?.(DASH)}>Open folder settings</button>
-        </div>
-      )}
+      <PageHeader title="Session cards" description={inFolder ? "Card rows for sessions in this folder." : "What session cards and folder cards show."} />
       <Section title="Card rows">
         {row("openspec", "OpenSpec change", "The change this session is working on.", "cardSections.openspec")}
         {row("git", "Git status", "Branch, ahead/behind and changed files.", "cardSections.git")}
@@ -88,18 +78,16 @@ const mock: Mock = {
     },
     {
       title: "B - Settings stays global", width: 1200, fixtures,
-      why: "No scope control. A row a folder overrides says so; ⋮ › 'Set for a folder…'. Your folder gets one line with a way in.",
+      why: "No scope control. A row a folder overrides says so. The way in to a folder's settings is the folder ⚙ menu, first item.",
       proposed: <Fix n={3} tip="No mode; differences shown on the row" block>{shell({ scopeUi: "overrides" })}</Fix>,
       script: [
         { say: "Which folders differ?", target: '[data-testid="row-git"] [data-testid="next-override-chip"]', act: "click", expect: (d) => !!d.querySelector('[data-testid="next-override-list"]') },
         { say: "Folder and its value", target: "next-override-list", act: "spot" },
-        { say: "Open the folder's own settings", target: "open-folder-settings", act: "click", expect: (d) => !!d.querySelector('[data-testid="next-folder-title"]') },
-        { say: "Titled with the folder, only folder pages", target: "next-folder-title", act: "spot" },
       ],
     },
     {
       title: "B - folder settings (opened from the folder)", width: 1200, fixtures,
-      why: "Opened from the folder (card ⋮ › Folder settings). The title names the folder; the rail has only folder pages.",
+      why: "Opened from the folder: its ⚙ menu, first item. The title names the folder; the rail has only folder pages.",
       proposed: shell({ scopeUi: "overrides", scope: "folder", folderId: "long" }),
     },
     {

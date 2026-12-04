@@ -1,15 +1,15 @@
-// Extend > OpenSpec: watch OpenSpec changes, per-folder opt-outs, check interval under Advanced.
+// Extend › OpenSpec: watch OpenSpec changes, per-folder opt-outs, check interval under Advanced.
 // Current = the REAL OpenSpec page (SettingsPanel /settings/openspec over the HAR): profile, background polling, jitter, workflow buttons,
 //           all knobs visible (greyed) when the feature is off, jargon ("openspec list / openspec status", "mtime", "Jitter").
 // Proposed = shared next shell; one switch, a folder list with per-folder switches, polling knobs in plain words under Advanced.
 // Audit: F11 (jargon), naive-walkthrough #37 (disabled toggle with all its settings still shown), ui-plan §3 ("a disabled feature collapses its knobs").
 //
 // Feature map (every old control -> where it is now):
-//   Enable OpenSpec background checks (switch)         -> Watching > "Watch OpenSpec changes"
+//   Enable OpenSpec background checks (switch)         -> Watching › "Watch OpenSpec changes"
 //   Disabled switch, every knob still shown (greyed)   -> knobs collapse away when the switch is off (frame "off")
-//   Profile / workflow buttons (ff, verify, sync, bulk-archive, onboard) -> Card buttons > "Workflow buttons" (Core | Expanded)
-//   Poll interval (openspec list / status)             -> Advanced > "Check every" (seconds)
-//   Jitter                                             -> Advanced > "Spread checks out" (seconds, plain words)
+//   Profile / workflow buttons (ff, verify, sync, bulk-archive, onboard) -> Card buttons › "Workflow buttons" (Core | Expanded)
+//   Poll interval (openspec list / status)             -> Advanced › "Check every" (seconds)
+//   Jitter                                             -> Advanced › "Spread checks out" (seconds, plain words)
 //   Per-folder opt-out (Session cards: "Manage OpenSpec opt-outs") -> Folders list: one switch per folder; the Session cards link lands here
 import { Advanced, BTN, ItemRow, NextPhone, NextSettings, NumberInput, OverflowMenu, PageHeader, Row, type SaveState, Section, Select, shortName, Switch } from "@locate/settings-next.tsx";
 import { SettingsPage } from "@locate/settings-page.tsx";

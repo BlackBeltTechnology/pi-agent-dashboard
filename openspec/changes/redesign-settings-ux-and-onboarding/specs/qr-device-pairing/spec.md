@@ -1,24 +1,25 @@
 ## ADDED Requirements
 
-### Requirement: Security & access ▸ Devices hosts the pairing view
+### Requirement: Security & access › Devices hosts the pairing view
 
-The one operator-side pairing view, formerly the Gateway "Connect a device" surface, SHALL be the "Pair a device" section of Security & access ▸ Devices (page id `devices`). Wherever this capability names the Gateway pairing view or settings page for pairing, it SHALL mean Devices ▸ Pair a device. The Remote access dialog's "Open it on the device" step SHALL still render the same view. No other settings page SHALL render a pairing QR, pairing copy-string or approval control.
+The one operator-side pairing view, formerly the Gateway "Connect a device" surface, SHALL be the "Pair a device" section of Security & access › Devices (page id `devices`). Wherever this capability names the Gateway pairing view or settings page for pairing, it SHALL mean Security & access › Devices › Pair a device. The setup flow's Pair your phone step SHALL render the same view. No other settings page SHALL render a pairing QR, pairing copy-string or approval control.
 
 #### Scenario: Pairing lives on Devices
 
-- **WHEN** the operator opens Security & access ▸ Devices with a TLS pairing endpoint available
+- **WHEN** the operator opens Security & access › Devices with a TLS pairing endpoint available
 - **THEN** "Pair a device" SHALL show the QR, the copy-string, the full fingerprint, the TTL countdown and the advertised `urls[]`
 
 #### Scenario: Remote access shows no second pairing view
 
-- **WHEN** the operator opens Security & access ▸ Remote access
+- **WHEN** the operator opens Security & access › Remote access
 - **THEN** no pairing QR, pairing copy-string or approval control SHALL be rendered there
 
-#### Scenario: Start-a-tunnel action leads to Remote access
+#### Scenario: No reachable address offers the phone preset
 
-- **GIVEN** `GET /api/pair/payload` returns `no_reachable_endpoint`
-- **WHEN** Devices ▸ Pair a device renders
-- **THEN** the start-a-tunnel action SHALL open Security & access ▸ Remote access, and the explanation and the `http://localhost` note SHALL still render
+- **GIVEN** `GET /api/pair/payload` returns `no_reachable_endpoint` and the server listens on this computer only
+- **WHEN** Security & access › Devices › Pair a device renders
+- **THEN** it SHALL show the notice "Other devices can't reach this dashboard yet. It only listens on this computer." with the action "Choose the phone preset"
+- **AND** that action SHALL open Security & access › Overview, and the `http://localhost` note SHALL still render
 
 ### Requirement: Paired devices are listed on Devices with a confirm before unpairing
 
@@ -26,7 +27,7 @@ Devices SHALL list "Paired devices · N", one row per device with its name, one 
 
 #### Scenario: Unpair asks first
 
-- **WHEN** the operator chooses ⋮ ▸ Unpair on "Dana's iPhone 15" and then Cancel
+- **WHEN** the operator chooses ⋮ › Unpair on "Dana's iPhone 15" and then Cancel
 - **THEN** the device SHALL stay paired and listed
 
 #### Scenario: Unpair revokes at once
@@ -36,7 +37,7 @@ Devices SHALL list "Paired devices · N", one row per device with its name, one 
 
 ### Requirement: A waiting device on Devices is approved only by typing its code
 
-When a device is pending, Devices ▸ Pair a device SHALL show "<device> wants to join." with the typed-code approval control and "Reject". Approval SHALL require typing the confirmation code shown on the device; a one-click Approve SHALL NOT be offered.
+When a device is pending, Security & access › Devices › Pair a device SHALL show "<device> wants to join." with the typed-code approval control and "Reject". Approval SHALL require typing the confirmation code shown on the device; a one-click Approve SHALL NOT be offered.
 
 #### Scenario: No one-click approve
 
@@ -48,6 +49,6 @@ When a device is pending, Devices ▸ Pair a device SHALL show "<device> wants t
 
 ### Requirement: Security settings routes to the pairing surface
 
-**Reason**: Security & access ▸ Devices now holds both the pairing view and the paired-devices list, so no page links to a pairing surface elsewhere.
+**Reason**: Security & access › Devices now holds both the pairing view and the paired-devices list, so no page links to a pairing surface elsewhere.
 
-**Migration**: See "Security & access ▸ Devices hosts the pairing view" and "Paired devices are listed on Devices with a confirm before unpairing". `/settings/security` redirects to Overview, whose posture row "Devices" links to Devices.
+**Migration**: See "Security & access › Devices hosts the pairing view" and "Paired devices are listed on Devices with a confirm before unpairing". `/settings/security` redirects to Overview, whose posture row "Devices" links to Devices.
