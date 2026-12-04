@@ -37,12 +37,12 @@ Every step after unlock SHALL show a progress bar (`role="progressbar"`, label "
 - **AND** SHALL show "Saved. You can close this page and come back."
 
 ### Requirement: Unlock screen for an unauthorized browser
-When the browser is not authorized for local control, `/setup` SHALL first show the one full-page lockout screen of `trust-and-credential-boundaries` (no separate setup unlock screen), with its command, "Copy command", other-browser line and waiting status. Once the command authorized this browser, it SHALL show "Unlocked. Opening settings…" and go to Welcome. The local proof SHALL still be required.
+When the browser is not authorized for local control, `/setup` SHALL first show the one full-page lockout screen of `trust-and-credential-boundaries` (no separate setup unlock screen), with its command, "Copy command", other-browser line and waiting status. Once the command authorized this browser, it SHALL show "Unlocked. Opening setup…" and go to Welcome on the start page. The local proof SHALL still be required.
 
 #### Scenario: Page unlocks by itself
 - **GIVEN** the unlock screen is shown
 - **WHEN** the user runs `pi-dashboard open` on the computer where pi runs
-- **THEN** the status SHALL change to "Unlocked. Opening settings…" and Welcome SHALL open without a reload
+- **THEN** the status SHALL change to "Unlocked. Opening setup…" and Welcome SHALL open on the start page without a reload
 
 #### Scenario: No unlock without the proof
 - **GIVEN** the unlock screen is shown on loopback
@@ -50,7 +50,7 @@ When the browser is not authorized for local control, `/setup` SHALL first show 
 - **THEN** the screen SHALL keep waiting and SHALL NOT show Welcome
 
 ### Requirement: Unlock screen explains why and handles expiry
-The unlock screen SHALL offer a collapsed "Why do I need this?" disclosure explaining that running the command proves the user is at this computer, so only this browser gets in (the `trust-and-credential-boundaries` text). When `/api/health` reports `localProof: "expired"` (12 h idle or the 30-day absolute expiry), it SHALL show the warning "Your access expired. Run the command again." without naming a duration.
+The unlock screen SHALL offer a collapsed "Why do I need this?" disclosure explaining that running the command proves the user is at this computer, so only this browser gets in (the `trust-and-credential-boundaries` text). When `/api/health` reports `localProof: "expired"` (12 h idle expiry), it SHALL show the warning "Your access expired. Run the command again." without naming a duration.
 
 #### Scenario: Why disclosure
 - **WHEN** the user opens "Why do I need this?"
@@ -168,7 +168,7 @@ Default model SHALL ask "Pick your default model" and offer the models of the te
 - **THEN** the same model SHALL be shown as the Default model
 
 ### Requirement: Project folder step adds a working folder
-Project folder SHALL let the user choose an existing folder ("Change…") and add it with **Add folder**, which pins it as a working folder in the sidebar. It SHALL create no access grant: pi asks through the normal access prompt the first time it needs access. The step SHALL be done when at least one folder is pinned; **Continue** SHALL need that.
+Project folder SHALL let the user choose an existing folder ("Change…") and add it with **Add folder**, which pins it as a working folder in the sidebar. It SHALL create no access grant: pi asks through the normal access prompt the first time it needs access. The step SHALL be done when at least one folder is pinned or is in a workspace; **Continue** SHALL need that.
 
 #### Scenario: Adding the folder
 - **GIVEN** the folder `~/code/pi-agent-dashboard`
@@ -186,20 +186,30 @@ Project folder SHALL let the user choose an existing folder ("Change…") and ad
 - **WHEN** the Project folder step renders
 - **THEN** the step SHALL count as done and **Continue** SHALL be enabled
 
+#### Scenario: Folder in a workspace counts
+- **GIVEN** no folder is pinned and one folder is in a workspace
+- **WHEN** the Project folder step renders
+- **THEN** the step SHALL count as done and **Continue** SHALL be enabled
+
 ### Requirement: Trust this folder is off by default
-The Project folder step SHALL show a "Trust this folder" switch that is OFF by default and SHALL never turn itself on. Its help SHALL say that pi then starts the folder's own extensions, skills and MCP servers with the user's permissions. A setup-script prompt SHALL appear only when the folder has a setup script; otherwise the step SHALL say "No setup script in this folder, nothing else to approve."
+The Project folder step SHALL show a "Trust this folder" switch that is OFF by default and SHALL never turn itself on. It SHALL be the Add folder dialog's switch, with the same existing write path. Its help SHALL say pi then starts the folder's own extensions, skills and MCP servers with the user's permissions. A setup-script prompt SHALL appear only when the folder has a setup script; otherwise the step SHALL say "No setup script in this folder, nothing else to approve."
 
 #### Scenario: Trust stays off after allowing
 - **GIVEN** the Project folder step
 - **WHEN** the user activates **Add folder** and then **Continue**
 - **THEN** "Trust this folder" SHALL still be off and the folder SHALL NOT be trusted for its extensions
 
+#### Scenario: Same switch as the Add folder dialog
+- **GIVEN** the Project folder step
+- **WHEN** the user turns "Trust this folder" on and activates **Add folder**
+- **THEN** the folder SHALL be trusted through the same write path as the Add folder dialog's switch
+
 #### Scenario: No hook, no hook prompt
 - **GIVEN** a folder without a setup script
 - **THEN** no setup-script prompt SHALL appear and the step SHALL show "No setup script in this folder, nothing else to approve."
 
 ### Requirement: Optional phone pairing step
-Pair your phone SHALL show a QR code, the 6-digit pairing code, "Valid 5 min · <address>/pair" and the status "Waiting for your phone…", which turns into "<device> is paired." It SHALL offer "Pair later in Settings › Devices", which goes to Ready without pairing. The step is optional: "Pair later" SHALL count as done for Get started and the total. When the code expires, the step SHALL show "Code expired" and a "New code" button.
+Pair your phone SHALL show a QR code, the 6-digit pairing code, "Valid 5 min · <address>/pair" and the status "Waiting for your phone…", which turns into "<device> is paired." It SHALL offer "Pair later in Settings › Devices", which goes to Ready without pairing. The step is optional and SHALL NEVER count toward Get started or setup finished; "Pair later" SHALL NOT be remembered. When the code expires, the step SHALL show "Code expired" and a "New code" button.
 
 #### Scenario: Phone pairs
 - **GIVEN** the Pair your phone step
@@ -209,7 +219,7 @@ Pair your phone SHALL show a QR code, the 6-digit pairing code, "Valid 5 min · 
 #### Scenario: Pair later
 - **WHEN** the user activates "Pair later in Settings › Devices"
 - **THEN** Ready SHALL open with the Phone row not ticked
-- **AND** Pair your phone SHALL count as done in Get started
+- **AND** Get started SHALL NOT count Pair your phone, and an unpaired phone SHALL NOT keep setup unfinished
 
 #### Scenario: Pairing code expires
 - **GIVEN** the Pair your phone step and no phone paired
@@ -261,29 +271,38 @@ Setup state SHALL be derived live from existing state; nothing new SHALL be pers
 - **THEN** Default model SHALL NOT count as done and setup SHALL open there
 
 ### Requirement: Setup step done states
-Each step SHALL be done when: Welcome, the config matches a preset or differs from first-run defaults; Connect a model, a stored credential's model list loads; Default model, `defaultModel` is set and resolves; Project folder, at least one folder is pinned; Pair your phone, a device is paired or "Pair later" was chosen (optional, counted as done).
+Each step SHALL be done when: Welcome, the config matches a preset or differs from first-run defaults; Connect a model, a stored credential's model list loads; Default model, `defaultModel` is set and resolves; Project folder, at least one folder is pinned or is in a workspace; Pair your phone, a device is paired. Setup SHALL be finished, derived only and never stored, when Connect a model, Default model and Project folder are done; Welcome, Pair your phone and Ready SHALL NOT count.
 
 #### Scenario: Pinned folder makes Project folder done
 - **GIVEN** Welcome, Connect a model and Default model are done and a folder is pinned in the sidebar
 - **WHEN** the user opens `/setup`
 - **THEN** setup SHALL open past Project folder, at the next step not done
 
+#### Scenario: Finished without a paired phone
+- **GIVEN** "This computer and my phone" is saved, Connect a model, Default model and Project folder are done and no phone is paired
+- **THEN** setup SHALL count as finished and Get started SHALL NOT show
+
+#### Scenario: Skipped step shows again next visit
+- **GIVEN** Connect a model was skipped with "Skip for now", or setup was hidden with "Skip setup"
+- **WHEN** the user opens the dashboard in a new visit
+- **THEN** the start page SHALL show setup again at the first required step not done
+
 ### Requirement: Get started in the Settings rail
-While setup is unfinished, the Settings rail and the phone Settings list (never Folder settings) SHALL show "Get started" with a "<done> of <total>" pill; total counts the chosen preset's indicator steps, Ready included (5, or 6 with Pair your phone). It SHALL close Settings and open the start page at the next unfinished step, with progress kept. There SHALL be no separate "Continue setup" page. Get started SHALL disappear once setup is finished.
+While setup is unfinished, the Settings rail and the phone Settings list (never Folder settings) SHALL show "Get started" with a "<k> of 3" pill; k counts done steps among Connect a model, Default model and Project folder, for every preset. It SHALL close Settings and open the start page at the next unfinished step, with progress kept. There SHALL be no separate "Continue setup" page. Get started SHALL disappear once setup is finished.
 
 #### Scenario: Resume from Settings
-- **GIVEN** "Only this computer" is saved and 2 of 5 setup steps are done
-- **WHEN** the user activates "Get started 2 of 5" in the Settings rail
+- **GIVEN** "Only this computer" is saved and Welcome and Connect a model are done
+- **WHEN** the user activates "Get started 1 of 3" in the Settings rail
 - **THEN** the start page SHALL open at Default model with "Step 3 of 5 · Default model"
 - **AND** the first two indicator bars SHALL show as done
 
-#### Scenario: Phone preset counts six
+#### Scenario: Phone preset still counts three
 - **GIVEN** "This computer and my phone" is saved and Welcome and Connect a model are done
-- **THEN** the rail SHALL show "Get started 2 of 6"
+- **THEN** the rail SHALL show "Get started 1 of 3" (the six indicator steps do not change the count)
 
 #### Scenario: Hidden when done
-- **GIVEN** every setup step is done
-- **THEN** the rail SHALL NOT show Get started
+- **GIVEN** Connect a model, Default model and Project folder are done
+- **THEN** the rail SHALL NOT show Get started and the start page SHALL NOT show setup
 
 ### Requirement: First chat with a rejected key points to Providers
 When a chat request fails because the provider rejected the key (HTTP 401), the chat SHALL show a notice "This key was rejected" with a "Fix in Providers" action that opens Settings › Models › Providers, instead of the raw error body.

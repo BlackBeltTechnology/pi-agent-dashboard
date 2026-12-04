@@ -80,7 +80,7 @@ function posture(saved: PresetId): Layer[] {
     { id: "reachable", name: "Reachable from", tone: any ? "warning" : phone ? "info" : "success", pill: any ? "Anywhere" : phone ? "This network" : "This computer", why: any ? "Anyone with the link can reach the sign-in page." : phone ? "Devices on 192.168.10.0/24 can reach the pairing page." : "Nothing outside this computer can connect." },
     { id: "devices", name: "Devices", tone: phone || any ? "info" : "neutral", pill: phone || any ? "Pair each device" : "Not needed", why: phone || any ? "0 devices paired. Each new device needs a one-time code you approve." : "No other device can ask to join." },
     { id: "tunnel", name: "Tunnel", tone: any ? "info" : "neutral", pill: any ? "Connecting" : "Off", why: any ? "zrok is starting. The public link appears here when it is online." : "No public link exists." },
-    { id: "tunnel-signin", name: "Sign-in for the tunnel", tone: any ? "warning" : "neutral", pill: any ? "Not set up" : "Not needed", why: any ? "The tunnel stays off until GitHub, Google or a paired device is set up." : "Only matters when the tunnel is on." },
+    { id: "tunnel-signin", name: "Sign-in for the tunnel", tone: any ? "warning" : "neutral", pill: any ? "Not set up" : "Not needed", why: any ? "Anywhere needs GitHub, Google or another sign-in before it can be saved." : "Only matters when the tunnel is on." },
     { id: "folder-access", name: "Folder access", tone: "success", pill: "Asking first", why: "Agents ask before touching folders outside their project. 1 folder allowed so far." },
     { id: "csp-status", name: "Content security", tone: "neutral", pill: "Report only", why: "Browser script rules are logged, not blocked. Fine for everyday use." },
   ];
@@ -155,7 +155,7 @@ function Overview({ start = "local", pick, saved: savedProp, advancedOpen = fals
   const [justSaved, setJustSaved] = useState(!!savedProp);
   const dirty = sel !== base;
   const rows = CHANGES[base][sel];
-  const bar: SaveState = dirty ? { kind: "dirty", count: Math.max(rows.length, 1) } : justSaved ? { kind: "saved" } : { kind: "clean" };
+  const bar: SaveState = dirty ? { kind: "dirty", count: Math.max(rows.length, 1), ...(sel === "anywhere" ? { saveLabel: "Set up sign-in first" } : {}) } : justSaved ? { kind: "saved" } : { kind: "clean" };
   const body = (
     <>
       <PageHeader title="Overview" description="Pick who can reach this dashboard. The settings behind it are filled in for you." />
@@ -184,13 +184,13 @@ function Overview({ start = "local", pick, saved: savedProp, advancedOpen = fals
               ))}
             </Section>
             {sel === "phone" && <SettingsNotice tone="info" className="mb-6">After saving, pair your phone with a QR code.</SettingsNotice>}
-            {sel === "anywhere" && <SettingsNotice tone="warning" className="mb-6">The tunnel stays off until sign-in is set up.</SettingsNotice>}
+            {sel === "anywhere" && <SettingsNotice tone="warning" className="mb-6">Anywhere needs sign-in. Set it up first, then Save.</SettingsNotice>}
           </div>
         </Fix>
       )}
       {!dirty && justSaved && base !== "local" && (
         <SettingsNotice tone="success" className="mb-6" actions={base === "phone" ? <button type="button" className={BTN_PRIMARY}>Pair your phone</button> : <button type="button" className={BTN_PRIMARY}>Set up sign-in</button>}>
-          {base === "phone" ? "Saved. Pair your phone to connect it." : "Saved. Set up sign-in before the tunnel starts."}
+          {base === "phone" ? "Saved. Pair your phone to connect it." : "Saved. The tunnel is on, behind sign-in."}
         </SettingsNotice>
       )}
       <Fix n={`${r}3`} tip="Every layer: status, why, change" block><Posture saved={base} /></Fix>

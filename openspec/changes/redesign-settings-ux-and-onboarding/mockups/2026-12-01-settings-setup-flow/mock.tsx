@@ -10,7 +10,7 @@
 //   Landing "Start your first session" -> S6 Ready (ticks only verified steps)
 //   Provider "Skip" (providersSkipped) -> "Skip for now" on S2; Ready shows it as not connected
 //   Pair a device (Security > Devices) -> S5 Pair your phone (only for the phone presets)
-//   Settings rail "Get started 2 of 5" -> resumes /setup at the next step
+//   Settings rail "Get started 1 of 3" -> resumes /setup at the next step
 import { AddProviderDialog, CATALOGUE_TOTAL, type CatalogEntry } from "@locate/add-provider.tsx";
 import { DashboardPage } from "@locate/dashboard-page.tsx";
 import { BTN, BTN_PRIMARY, CONTROL, NextSettings, OptionCard, PageHeader, Row, Switch, TRUST_PRESETS } from "@locate/settings-next.tsx";
@@ -97,7 +97,8 @@ interface S {
 }
 const INIT: S = { step: "welcome", expired: false, copied: false, unlocked: false, preset: "local", provider: "anthropic", key: "", test: "idle", count: 0, model: "", allowed: false, trustExt: false, pair: "waiting", started: false, why: false, other: null, adding: false };
 const stepsFor = (p: Preset): Step[] => ["welcome", "provider", "model", "folder", ...(p === "local" ? [] : (["phone"] as Step[])), "ready"];
-const LABEL: Record<Step, string> = { lock: "Unlock", welcome: "Welcome", provider: "Connect a model", model: "Default model", folder: "Project folder", phone: "Pair your phone", ready: "Ready" };
+const COUNTED: Step[] = ["provider", "model", "folder"];
+const LABEL: Record<Step, string> = { lock: "Unlock", welcome: "Welcome", provider: "Connect a model", model: "Default model", folder: "Project folder", phone: "Pair your phone (optional)", ready: "Ready" };
 
 const CARD = "rounded-xl border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-4";
 const H2 = "text-xl font-semibold text-[var(--text-primary)]";
@@ -120,7 +121,7 @@ function Indicator({ s }: { s: S }) {
         })}
       </div>
       <div className="mt-2 flex items-center gap-2 text-[12px] text-[var(--text-secondary)]">
-        <span className="font-semibold text-[var(--text-primary)]">Step {i + 1} of {list.length}</span><span aria-hidden>·</span><span>{LABEL[s.step]}</span>
+        <span className="font-semibold text-[var(--text-primary)]">{COUNTED.includes(s.step) ? `Get started ${COUNTED.indexOf(s.step) + 1} of ${COUNTED.length}` : s.step === "phone" ? "Optional" : "Get started"}</span><span aria-hidden>·</span><span>{LABEL[s.step]}</span>
         <span className="flex-1" /><span>Saved. You can close this page and come back.</span>
       </div>
     </div>
@@ -263,7 +264,7 @@ function Folder({ s, set }: { s: S; set: (p: Partial<S>) => void }) {
         </div>
       </div>
       <div className={`${CARD} mt-3`}>
-        <Row label="Trust this folder" def="Off" help="pi starts this folder's own extensions, skills and MCP servers. They run with your permissions: turn on only for code you trust.">
+        <Row label="Trust this folder" def="Off" help="Starts every extension and MCP server found in this folder and below. Off every time it shows, same as the Add folder dialog.">
           <span data-testid="setup-trust-ext" className="inline-flex"><Switch checked={s.trustExt} onChange={(v) => set({ trustExt: v })} label="Trust this folder" /></span>
         </Row>
       </div>
@@ -330,18 +331,19 @@ function Ready({ s, set }: { s: S; set: (p: Partial<S>) => void }) {
   const p = providerOf(s);
   const prov = s.test === "ok";
   const can = prov && s.allowed;
+  const done3 = prov && !!s.model && s.allowed;
   const preset = PRESETS.find((x) => x.id === s.preset)!;
   return (
     <div data-testid="setup-ready">
       <h1 className={H2}>{s.started ? "Your first session is starting" : "You're ready"}</h1>
-      <p className={LEAD}>Only checked steps are ticked. The rest can wait.</p>
+      <p className={LEAD}>{done3 ? "Setup is finished. Phone pairing is optional." : "Only checked steps are ticked. The rest can wait."}</p>
       <ul data-testid="setup-summary" className={`${CARD} mt-4 divide-y divide-[var(--border-secondary)] py-1`}>
         <CheckRow ok title="This computer is unlocked" detail="Stays unlocked until 1 hour idle." />
         <CheckRow ok title={preset.title} detail={preset.changes[0]} />
         <CheckRow ok={prov} title="Model provider" detail={prov ? `${p.name.replace(" API key", "")} connected · ${s.count} models available (tested)` : s.test === "skipped" ? "Skipped. pi cannot answer until a provider is connected." : "Not connected yet."} fix="Connect" onFix={() => set({ step: "provider", test: "idle" })} />
         <CheckRow ok={prov && !!s.model} title="Default model" detail={s.model ? `${s.model} for new sessions` : prov ? "Not chosen yet." : "Needs a model provider first."} fix={prov ? "Choose" : undefined} onFix={() => set({ step: "model" })} />
         <CheckRow ok={s.allowed} title="Project folder" detail={s.allowed ? `${FOLDER} added. Extensions start automatically: ${s.trustExt ? "yes" : "no"}.` : `${FOLDER} is not added yet.`} fix="Add folder" />
-        {s.preset !== "local" && <CheckRow ok={s.pair === "paired"} title="Phone" detail={s.pair === "paired" ? "Dana's iPhone is paired." : "No phone paired yet."} fix="Pair" />}
+        {s.preset !== "local" && <CheckRow ok={s.pair === "paired"} title="Phone (optional)" detail={s.pair === "paired" ? "Dana's iPhone is paired." : "Optional. Not counted in setup."} fix="Pair" />}
       </ul>
       {!can && <div className="mt-3"><SettingsNotice tone="warning">Connect a model and add a folder to start a session. Both are one click from here.</SettingsNotice></div>}
       <div className="mt-4">
@@ -420,7 +422,7 @@ function RealLanding() {
   );
 }
 
-/** Settings rail entry resuming setup (ui-plan §6: "Get started 2 of 5"). */
+/** Settings rail entry resuming setup (ui-plan §6: "Get started 1 of 3"). */
 export function ResumeCard() {
   const done = ["Welcome: Only this computer", "Model: Anthropic connected · 14 models"];
   return (
@@ -545,10 +547,10 @@ const mock: Mock = {
     },
     {
       title: "Setup flow - resume from Settings", width: 1200,
-      why: "'Get started 2 of 5' in the rail reopens setup at the next step, not at the start.",
-      proposed: box(<NextSettings page="appearance" children={<Dummy />} pages={{ setup: <ResumeCard /> }} setup={{ done: 2, total: 5 }} />, 640),
+      why: "'Get started 1 of 3' in the rail reopens setup at the next step, not at the start.",
+      proposed: box(<NextSettings page="appearance" children={<Dummy />} pages={{ setup: <ResumeCard /> }} setup={{ done: 1, total: 3 }} />, 640),
       script: [
-        { say: "Get started 2 of 5", target: "next-rail-setup", act: "click" },
+        { say: "Get started 1 of 3", target: "next-rail-setup", act: "click" },
         { say: "Setup resumes at the next step", target: "setup-resume", act: "spot" },
       ],
     },

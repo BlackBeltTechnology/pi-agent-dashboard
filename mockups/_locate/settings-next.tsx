@@ -449,7 +449,7 @@ export interface NextRailProps {
   railStatus?: Record<string, NonNullable<NextItem["status"]>>;
 }
 
-export function NextRail({ page, onNavigate, scope = "global", onScope, folder = "pi-agent-dashboard", dirty = [], setup = { done: 2, total: 5 }, addonsOpen = false, searchIndex, onSearchPick, searchQuery, scopeUi = "switch", folderInfo = FOLDERS[0], onFolder, railStatus = {}, scopeMenuOpen }: NextRailProps) {
+export function NextRail({ page, onNavigate, scope = "global", onScope, folder = "pi-agent-dashboard", dirty = [], setup = { done: 1, total: 3 }, addonsOpen = false, searchIndex, onSearchPick, searchQuery, scopeUi = "switch", folderInfo = FOLDERS[0], onFolder, railStatus = {}, scopeMenuOpen }: NextRailProps) {
   const [open, setOpen] = useState(addonsOpen || ADDON_PAGES.some((p) => p.id === page));
   const [searching, setSearching] = useState(!!searchQuery);
   const group = scopeUi === "rail-group";
@@ -502,7 +502,7 @@ export function NextRail({ page, onNavigate, scope = "global", onScope, folder =
 // ---------------------------------------------------------------------------------------------
 // Save bar (ui-plan.md §4): hidden when clean; dirty / saved / restart states; tokens only.
 // ---------------------------------------------------------------------------------------------
-export type SaveState = { kind: "clean" } | { kind: "dirty"; count: number; invalid?: string } | { kind: "saved" } | { kind: "restart" };
+export type SaveState = { kind: "clean" } | { kind: "dirty"; count: number; invalid?: string; saveLabel?: string } | { kind: "saved" } | { kind: "restart" };
 
 export function SaveBar({ state, onSave, onDiscard }: { state: SaveState; onSave?: () => void; onDiscard?: () => void }) {
   if (state.kind === "clean") return null;
@@ -518,7 +518,7 @@ export function SaveBar({ state, onSave, onDiscard }: { state: SaveState; onSave
           {state.invalid && <span className="text-[12px] text-[var(--severity-error-fg)]">{state.invalid}</span>}
           <span className="flex-1" />
           <button type="button" className={BTN} onClick={onDiscard} data-testid="next-discard">Discard</button>
-          <button type="button" className={`${BTN_PRIMARY} disabled:opacity-40`} disabled={!!state.invalid} onClick={onSave} data-testid="next-save">Save</button>
+          <button type="button" className={`${BTN_PRIMARY} disabled:opacity-40`} disabled={!!state.invalid || !!state.saveLabel} onClick={onSave} data-testid="next-save">{state.saveLabel ?? "Save"}</button>
         </>
       )}
       {state.kind === "saved" && (
@@ -894,7 +894,7 @@ export function NextSettings({ page: initial, pages = {}, children, saveBar = { 
 // ---------------------------------------------------------------------------------------------
 // Phone (P10): grouped list -> page with back arrow.
 // ---------------------------------------------------------------------------------------------
-export function NextPhone({ page: initial = null, pages = {}, saveBar = { kind: "clean" }, setup = { done: 2, total: 5 }, searchIndex, searchQuery }: { page?: string | null; pages?: Record<string, ReactNode>; saveBar?: SaveState; setup?: { done: number; total: number } | null; searchIndex?: RailSearchProps["searchIndex"]; searchQuery?: string }) {
+export function NextPhone({ page: initial = null, pages = {}, saveBar = { kind: "clean" }, setup = { done: 1, total: 3 }, searchIndex, searchQuery }: { page?: string | null; pages?: Record<string, ReactNode>; saveBar?: SaveState; setup?: { done: number; total: number } | null; searchIndex?: RailSearchProps["searchIndex"]; searchQuery?: string }) {
   const [page, setPage] = useState<string | null>(initial);
   const [searching, setSearching] = useState(!!searchQuery);
   const [flash, setFlash] = useState<string | null>(null);

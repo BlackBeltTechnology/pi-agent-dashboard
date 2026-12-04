@@ -78,14 +78,14 @@ A Global settings row whose value some folders set differently SHALL show a chip
 
 ### Requirement: Get started entry in the settings rail
 
-While first-run setup is incomplete, the rail SHALL show "Get started" directly below the search box with an info pill `<done> of <total>`; total = the chosen preset's steps incl. Ready (5, or 6 with Pair your phone). Activating it SHALL close Settings and open the start page at the next unfinished step, with no separate setup screen or "Continue setup" card. It SHALL be absent once every step is verified and never shown in Folder settings. On a phone it SHALL be the first settings row.
+While first-run setup is incomplete, the rail SHALL show "Get started" directly below the search box with an info pill `<k> of 3`; k counts Connect a model, Default model and Project folder only, for every preset. Activating it SHALL close Settings and open the start page at the next unfinished step, with no separate setup screen or "Continue setup" card. It SHALL be absent once those three are done and never shown in Folder settings. On a phone it SHALL be the first settings row.
 
 #### Scenario: Setup in progress
 
-- **GIVEN** "Only this computer" is saved and two of its five setup steps are verified
+- **GIVEN** "Only this computer" is saved, Connect a model and Default model are done and no folder is pinned or in a workspace
 - **WHEN** the rail renders
-- **THEN** a "Get started" item SHALL show the pill `2 of 5`
-- **AND** with "This computer and my phone" saved instead, the pill SHALL read `2 of 6`
+- **THEN** a "Get started" item SHALL show the pill `2 of 3`
+- **AND** with "This computer and my phone" saved instead, the pill SHALL still read `2 of 3`
 
 #### Scenario: Get started opens the start page at the next step
 
@@ -96,15 +96,15 @@ While first-run setup is incomplete, the rail SHALL show "Get started" directly 
 
 #### Scenario: Setup complete
 
-- **GIVEN** every step of the chosen preset's setup (five or six) is verified
+- **GIVEN** Connect a model, Default model and Project folder are done and no phone is paired
 - **WHEN** the rail renders
 - **THEN** no "Get started" item SHALL render
 
 #### Scenario: Count follows a fixed step
 
-- **GIVEN** "Only this computer" is saved and the rail shows `2 of 5` because no Default model is saved
+- **GIVEN** Connect a model and Project folder are done and the rail shows `2 of 3` because no Default model is saved
 - **WHEN** the user saves a Default model on Default model & roles
-- **THEN** the pill SHALL read `3 of 5`
+- **THEN** "Get started" SHALL disappear because setup is finished
 
 ### Requirement: Settings page header
 

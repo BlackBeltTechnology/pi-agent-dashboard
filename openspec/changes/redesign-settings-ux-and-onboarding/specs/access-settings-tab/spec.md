@@ -220,11 +220,11 @@ Picking a different preset SHALL change nothing until Save. It SHALL show "What 
 
 - **WHEN** the operator selects "From anywhere"
 - **THEN** the preview SHALL list "Tunnel: off → on (zrok)" and "Sign-in: not needed → required first"
-- **AND** the notice "The tunnel stays off until sign-in is set up." SHALL show
+- **AND** while no sign-in is set up, the notice "Set up sign-in first" SHALL show with a "Set up sign-in" button and Save SHALL be blocked
 
 ### Requirement: Trust presets never weaken a protection
 
-Every preset SHALL write `network.trustMode: "pair"` and SHALL NOT write `hostGate.mode: "report"`, `"legacy"`, `allowedHosts` or `requireLocalProof`. Host admission already admits loopback, IP literals, `*.local` and live tunnel hosts; operator `allowedHosts` entries SHALL be preserved. New server gating: "From anywhere" SHALL NOT bring the tunnel online until sign-in (a provider with at least one allowed person) or a paired device guards it.
+Every preset SHALL write `network.trustMode: "pair"` and SHALL NOT write `hostGate.mode: "report"`, `"legacy"`, `allowedHosts` or `requireLocalProof`. Host admission already admits loopback, IP literals, `*.local` and live tunnel hosts; operator `allowedHosts` entries SHALL be preserved.
 
 #### Scenario: No blanket private range
 
@@ -232,12 +232,6 @@ Every preset SHALL write `network.trustMode: "pair"` and SHALL NOT write `hostGa
 - **WHEN** "This computer and my phone" is saved on a computer whose Wi-Fi address is `192.168.10.172`
 - **THEN** `allowedHosts` SHALL still be exactly `["pi.example.test"]` and SHALL NOT gain any address or CIDR
 - **AND** a phone opening `http://192.168.10.172:<port>` SHALL pass the host check
-
-#### Scenario: Tunnel waits for sign-in
-
-- **GIVEN** no sign-in provider and no paired device exist
-- **WHEN** "From anywhere" is saved
-- **THEN** the tunnel SHALL NOT be online and the notice "Saved. Set up sign-in before the tunnel starts." SHALL show with a "Set up sign-in" button
 
 #### Scenario: Local proof is untouched
 
@@ -250,6 +244,23 @@ Every preset SHALL write `network.trustMode: "pair"` and SHALL NOT write `hostGa
 - **WHEN** the operator selects a different preset and activates Save
 - **THEN** the preview row and the "Host check" posture row SHALL show "Set by environment"
 - **AND** Save SHALL NOT change `hostGate.mode`
+
+### Requirement: From anywhere needs sign-in before its Save
+
+Only the "From anywhere" preset SHALL require sign-in (a provider with at least one allowed person) before its Save turns `tunnel.enabled` on; without it, Save SHALL be blocked with the notice "Set up sign-in first". There is no new server tunnel rule; existing installs and manual tunnel settings SHALL be unchanged.
+
+#### Scenario: Anywhere Save waits for sign-in
+
+- **GIVEN** no sign-in provider with an allowed person exists
+- **WHEN** the operator selects "From anywhere" and tries to Save
+- **THEN** Save SHALL be blocked with the notice "Set up sign-in first" and a "Set up sign-in" button
+- **AND** `tunnel.enabled` SHALL NOT be written
+
+#### Scenario: Manual tunnel settings are unchanged
+
+- **GIVEN** no sign-in provider exists and `tunnel.enabled` is turned on in Remote access
+- **WHEN** the operator saves
+- **THEN** the tunnel SHALL start as it does today, with no new server rule
 
 ### Requirement: Overview shows the effective posture
 

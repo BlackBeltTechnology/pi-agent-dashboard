@@ -100,7 +100,7 @@ function Lockout({ phase = "never", why: w0 = false, r = "" }: { phase?: LockPha
           <Fix n={`${r}3`} tip="Unlocks itself, no refresh" block>
             <div role="status" data-testid="lock-wait" className={`mt-4 flex items-center gap-2 text-[13px] ${phase === "unlocked" ? "text-[var(--severity-success-fg)]" : "text-[var(--text-secondary)]"}`}>
               {phase === "unlocked"
-                ? <><Icon path={mdiCheckCircle} size={0.7} aria-hidden />Unlocked. Opening settings…</>
+                ? <><Icon path={mdiCheckCircle} size={0.7} aria-hidden />Unlocked. Opening setup…</>
                 : <><Icon path={mdiLoading} size={0.7} aria-hidden className="animate-spin motion-reduce:animate-none" />Waiting. This page opens as soon as you run it.</>}
             </div>
           </Fix>
@@ -284,6 +284,8 @@ function SessionBar({ left = "59:48" }: { left?: string }) {
 // ---------------------------------------------------------------------------------------------
 // 5. Sudo
 // ---------------------------------------------------------------------------------------------
+/** Fixture operator setting (sudoCredentialPrompt.cacheMinutes): choices never go past it. */
+const CACHE_MINUTES = 5;
 function SudoDialog({ wrong = false, remember: r0 = "5", fixed = false, r = "", onClose }: { wrong?: boolean; remember?: string; fixed?: boolean; r?: string; onClose?: () => void }) {
   const [remember, setRemember] = useState(r0);
   const ends = remember === "0" ? null : remember === "5" ? "3:47 PM" : remember === "15" ? "3:57 PM" : "4:42 PM";
@@ -298,9 +300,9 @@ function SudoDialog({ wrong = false, remember: r0 = "5", fixed = false, r = "", 
         {wrong && <div role="alert" className="text-[12px] text-[var(--severity-error-fg)]">That password didn't work. 2 tries left.</div>}
       </Row>
       <Fix n={`${r}2`} tip="Remember for a fixed window" block>
-        <Row label="Remember for" testId="sudo-remember" keyName="sudoCredentialPrompt.cacheMinutes" def="5 min" help="Until then pi will not ask again for sudo. After it ends, pi asks again."
+        <Row label="Remember for" testId="sudo-remember" keyName="sudoCredentialPrompt.cacheMinutes" def="5 min" help="Until then pi will not ask again for sudo. Longer windows follow the operator setting."
           note={ends ? `Ends at ${ends}. Ask again after that.` : "pi asks every time."} noteTone={ends ? "warning" : "muted"}>
-          <Select label="Remember for" width="w-40" value={remember} onChange={setRemember} options={[{ value: "0", label: "Just this time" }, { value: "5", label: "5 minutes" }, { value: "15", label: "15 minutes" }, { value: "60", label: "1 hour" }]} />
+          <Select label="Remember for" width="w-40" value={remember} onChange={setRemember} options={[{ value: "0", label: "Don't remember" }, { value: "5", label: "5 minutes" }, { value: "15", label: "15 minutes" }, { value: "60", label: "1 hour" }].filter((o) => Number(o.value) <= CACHE_MINUTES)} />
         </Row>
       </Fix>
     </Modal>
@@ -375,12 +377,11 @@ const mock: Mock = {
     },
     {
       title: "Sudo - remember for a window", width: 1200, fixtures,
-      why: "Sudo remembers for a bounded window: 5 min by default, 1 hour at most, with its end time. The command shows in full.",
+      why: "Sudo remembers for a bounded window: 5 min by default, never past the operator setting, with its end time. The command shows in full.",
       steps: [
         { label: "5 minutes (default)", proposed: stage(H, <Page overlay={<SudoDialog r="u" />} />) },
-        { label: "1 hour (longest)", proposed: stage(H, <Page overlay={<SudoDialog remember="60" r="y" />} />) },
         { label: "wrong password", proposed: stage(H, <Page overlay={<SudoDialog wrong r="v" />} />) },
-        { label: "just this time", proposed: stage(H, <Page overlay={<SudoDialog remember="0" r="x" />} />) },
+        { label: "don't remember", proposed: stage(H, <Page overlay={<SudoDialog remember="0" r="x" />} />) },
       ],
     },
     {

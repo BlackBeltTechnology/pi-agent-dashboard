@@ -129,7 +129,7 @@ function UnsetFrame() {
   const [model, setModel] = useState("");
   return (
     <div style={{ height: H }}>
-      <NextSettings page="default-model" setup={{ done: model ? 3 : 2, total: 5 }}
+      <NextSettings page="default-model" setup={{ done: model ? 3 : 2, total: 3 }}
         railStatus={model ? undefined : { "default-model": { tone: "warning", label: "Not set" } }}
         children={<DefaultModelBody unset onModel={setModel} />} />
     </div>

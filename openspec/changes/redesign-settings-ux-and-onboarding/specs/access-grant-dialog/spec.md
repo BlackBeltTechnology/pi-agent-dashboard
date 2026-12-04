@@ -49,8 +49,21 @@ A filesystem prompt SHALL offer a collapsed "Why am I seeing this?" disclosure r
 - **WHEN** the operator opens "Why am I seeing this?"
 - **THEN** the text above SHALL appear and the control SHALL report `aria-expanded="true"`
 
+### Requirement: Answering a joined prompt settles each denial
+Answering SHALL settle each joined denial on its own, re-checked against the resulting grant. "Just this once" SHALL apply to the listed subjects only. A joined denial the chosen rung does not cover SHALL be re-prompted as its own prompt.
+
+#### Scenario: Joined prompt lists every subject
+- **GIVEN** 3 denials for `src/a.ts`, `src/b.ts` and `docs/c.md` under `pi-agent-dashboard` joined into one prompt
+- **WHEN** the prompt renders
+- **THEN** it SHALL list all 3 subjects
+
+#### Scenario: Uncovered denial is re-prompted on its own
+- **GIVEN** one prompt holding denials for `pi-agent-dashboard/src/a.ts` and `pi-agent-dashboard/docs/b.md`
+- **WHEN** the operator selects the rung `pi-agent-dashboard/src` with "This project" and activates **Allow**
+- **THEN** `src/a.ts` SHALL be released and `docs/b.md` SHALL open as its own prompt
+
 ### Requirement: One filesystem prompt per project root
-This is a server change, not UI-only: the server SHALL group pending filesystem denials by (project root, action) for display, so a denial joins the open prompt with the same project root and action instead of raising a second dialog. A read and a write denial SHALL be separate prompts; a different project root SHALL get its own prompt. Answering SHALL settle each joined denial on its own, re-checked against the resulting grant; joining SHALL NOT widen what an answer grants.
+This is a server change (`packages/server/src/access/pending-grant-registry.ts`, grouping key at :203): the server SHALL group pending FILESYSTEM denials only by (project root, action), so a denial joins the open prompt with the same root and action instead of raising a second dialog. Read and write SHALL be separate prompts; a different root gets its own. The joined prompt SHALL list every joined subject. Joining SHALL NOT widen what an answer grants.
 
 #### Scenario: Denials in one project share one prompt
 - **GIVEN** 3 denials for paths under `~/Projects/Pi-Packages/pi-agent-dashboard` arrive within 100 ms
@@ -76,14 +89,14 @@ This is a server change, not UI-only: the server SHALL group pending filesystem 
 #### Scenario: Just this once and deny-memory apply per denial
 - **GIVEN** one prompt holding 3 joined read denials
 - **WHEN** the operator picks "Just this once" and activates **Allow**
-- **THEN** each of the 3 held requests SHALL be allowed once and no grant SHALL be recorded
+- **THEN** each of the 3 listed requests, and only those, SHALL be allowed once and no grant SHALL be recorded
 - **AND** when the operator instead activates "Don't allow", each denial SHALL be denied and remembered on its own as today
 
 #### Scenario: A joined denial outside the chosen rung stays pending
 - **GIVEN** one prompt holding denials for `pi-agent-dashboard/src/a.ts` and `pi-agent-dashboard/docs/b.md`
 - **WHEN** the operator selects the rung `pi-agent-dashboard/src` with "This project" and activates **Allow**
 - **THEN** the `src/a.ts` request SHALL be released
-- **AND** the `docs/b.md` denial SHALL stay pending in a prompt
+- **AND** the `docs/b.md` denial SHALL stay pending and be re-prompted as its own prompt
 
 ## MODIFIED Requirements
 

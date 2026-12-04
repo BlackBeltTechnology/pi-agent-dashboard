@@ -41,6 +41,7 @@ The Add a folder dialog (pinning a folder) SHALL show "Trust this folder" off ea
 The dashboard config SHALL hold `piTrustMirror` with `enabled` (default true), `coverInteractive` (default false), `liveQuery` (default true), `liveQueryTimeoutMs` (milliseconds, default 300 for a local bridge and 1000 for a remote one, clamped to 50–1000, a non-finite value reads as the default) and `sources.<id>`, defaulting to true for worktree-init, workflow, pinned folders, folder-workspaces and YOLO, and to false for access grants. Every dialog that creates a mirrorable entry (the setup-script prompt's "Always for this folder" and any session-scope hook trust, workflow trust, Add a folder (pin), "Add Folder" into a workspace, access-grant prompt "This project", a provisioning line whose folder is a project root, and a session-scoped access grant) SHALL show a "Trust this folder" switch that is off each time the dialog opens, whatever `sources.<id>` says, SHALL state that trusting lets every project extension and MCP server in the folder and below — including ones added later — start with pi, which is wider than folder access or approving one setup script, and SHALL store the operator's choice for that entry together with the entry (in memory only for a server-lifetime entry). The setup-script prompt's "Run once" and "Don't run" SHALL create no mirrorable entry. Entries created before this change, or without a dialog (moving a folder between workspaces keeps its choice), follow the source default; Folder access SHALL mark them "by default". Every surface that activates Stop asking (YOLO) SHALL state, while `sources.yolo` is true, that its roots are also trusted in pi until it ends. Storing a choice SHALL NOT change the format existing readers of the source store rely on.
 
 #### Scenario: Checkbox follows the source default
+The scenario name is kept on purpose (MODIFIED keeps every name); the switch no longer follows the source default.
 - **WHEN** `sources.worktreeInit` is true and the setup-script prompt opens
 - **THEN** "Trust this folder" SHALL be off; the source default SHALL NOT pre-set the switch
 
@@ -90,6 +91,7 @@ Security & access ▸ Folder access, in its "Trusted in pi" section, SHALL show,
 - **THEN** Folder access ▸ Trusted in pi SHALL show it as not conferring pi trust with the reason code `forbidden-folder`
 
 #### Scenario: Effective list shows the source
+- **GIVEN** the pin was made without a dialog, or with "Trust this folder" on
 - **WHEN** `/Users/me/Documents` is pinned
 - **THEN** the effective list SHALL show `/Users/me/Documents`, source "pinned folder", covering subfolders
 

@@ -69,16 +69,16 @@ A settings search was designed but never shipped. Every new feature adds a rail 
 ## Non-goals
 
 - No protection is removed or weakened: local proof, the `enforce` host gate, `pair` trust mode, the capability nonce, and the path-gate deny memory all stay.
-- No change to config file formats, and no new or re-meant config keys; no default changes. Server / protocol changes are limited to: `/api/health` reporting an expired local proof, access-prompt grouping by project root, a per-answer sudo remember window, tunnel gating until sign-in or a paired device, Folder settings' refresh request reaching the server, and the model `name` pass-through. Everything else is a UI move.
+- No change to config file formats, and no new or re-meant config keys; no config default changes (UI defaults such as "Trust this folder" off on open are UI changes). Server / protocol changes are limited to: `/api/health` reporting an expired local proof, filesystem access-prompt grouping by project root, a per-answer sudo remember window (never above `cacheMinutes`), Folder settings' refresh request reaching the server, and the model `name` pass-through. Everything else is a UI move.
 - No new design tokens.
 - The overlay flapping bug (F3) is fixed in its own change (`systematic-debugging`). This change only records it.
 
 ## Impact
 
-- `packages/client/src/components/settings/` (SettingsPanel.tsx, 4191 lines, is split by page), `DirectorySettings/`, `shell/LandingPage.tsx`, the add-folder and init-hook dialogs, the access-grant and sudo prompts.
+- `packages/client/src/components/settings/` (SettingsPanel.tsx, 4196 lines, is split by page), `DirectorySettings/`, `shell/LandingPage.tsx`, the add-folder and init-hook dialogs, the access-grant and sudo prompts.
 - `dashboard-plugin-runtime` field kit and folder-menu contribution API (reused, unchanged); host consumers change (Folder settings renders `maintenance` contributions as buttons).
 - `packages/shared`: `SettingsTab` / `VALID_SETTINGS_TABS` (new page ids + aliases), the sudo credential response message (remember window), health `localProof: "expired"`.
-- `packages/server`: health local-proof signal, pending-grant registry grouping, sudo cache window, tunnel gating, `RegistryModel.name`.
+- `packages/server`: health local-proof signal, pending-grant registry grouping, sudo cache window, `RegistryModel.name`.
 - `packages/extension`: sudo cache honours the per-answer window.
 - Plugins: roles (promoted section), kb / goal / automation (folder-menu entries now rendered in Folder settings).
 - Instructions picker: the folder tree, resizable column, collapse persistence and phone master/detail are removed in favour of the flat list of instruction files (as the agent-instructions mock shows); their stored prefs are no longer read.
@@ -90,7 +90,7 @@ A settings search was designed but never shipped. Every new feature adds a rail 
 ## Discipline Skills
 
 - `doubt-driven-review`: before the IA and security presets stand (public route aliases, trust defaults).
-- `security-hardening`: lockout screen, trust presets, prompt batching, default changes.
+- `security-hardening`: lockout screen, trust presets, prompt batching, sudo remember window.
 - `systematic-debugging`: F3 overlay flapping.
 - `performance-optimization`: F16, settings opens in 3–10 s (Doherty threshold).
 - `code-simplification`: splitting SettingsPanel.tsx.

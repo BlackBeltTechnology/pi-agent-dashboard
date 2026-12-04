@@ -2,9 +2,7 @@
 
 ### Requirement: Directory surface SHALL open as a settings page
 
-The route `/folder/:cwd/settings/:page?` SHALL render Folder settings for that folder: a surface separate from Settings, built from the same page parts, rail search and Save bar, not a separately styled modal. Its page ids SHALL be `add-ons`, `library`, `session-cards`, `agent-instructions` and `folder-access`; `add-ons` SHALL be the default when `:page?` is omitted. Settings (`/settings`) SHALL NOT switch into a folder (`settings-panel` "Settings is global only"). When `:cwd` is malformed or names a folder not in the sidebar, Folder settings SHALL show "This folder isn't in your sidebar" with a link back to the dashboard, and SHALL NOT crash.
-
-The entry point SHALL be the item "Folder settings" (formerly "Directory Settings") in the folder header's folder-cog menu (see "Folder-cog menu opens with Folder settings"). It SHALL NOT render on the directory card itself (git row or tier-0 banner).
+The route `/folder/:cwd/settings/:page?/:sub?` SHALL render Folder settings for that folder: a surface separate from Settings, built from the same page parts, rail search and Save bar. Its page ids SHALL be `add-ons`, `library`, `session-cards`, `agent-instructions` and `folder-access`; `add-ons` SHALL be the default when `:page?` is omitted. When `:cwd` is malformed or not in the sidebar, it SHALL show "This folder isn't in your sidebar" with a link back to the dashboard, and SHALL NOT crash.
 
 #### Scenario: Menu item opens Directory Settings
 
@@ -74,13 +72,13 @@ The entry point SHALL be the item "Folder settings" (formerly "Directory Setting
 
 ### Requirement: Instructions tree column SHALL be resizable and persisted
 
-**Reason**: The file list has a fixed width next to the editor in the mock; no resize gutter is shown.
+**Reason**: The file list has a fixed width next to the editor in the mock; no resize gutter is shown. The `tree-gutter` test id is retired with the instructions tree (approved exception to keeping every `data-testid`).
 
 **Migration**: None. The stored `dashboard:`-namespaced width key is no longer read.
 
 ### Requirement: Instructions page SHALL use a master/detail layout on mobile
 
-**Reason**: On a phone the panes stack (files above, editor below) (mock `settings-agent-instructions`, phone frame).
+**Reason**: On a phone the panes stack (files above, editor below) (mock `settings-agent-instructions`, phone frame). The `instructions-back-confirm` test id is retired with the phone master-detail (approved exception to keeping every `data-testid`).
 
 **Migration**: See "Agent instructions SHALL stack its panes on a phone".
 
@@ -102,6 +100,14 @@ Folder settings SHALL list only the pages a folder can override, in their usual 
 - **WHEN** its Folder settings open
 - **THEN** the header SHALL read "Folder settings" with `kestrel-logistics-customer-portal-frontend-2026-migration` and "in ~/Work/clients/kestrel-logistics"
 - **AND** hovering the folder name SHALL show the full path
+
+### Requirement: Folder settings is entered from the folder-cog menu
+
+The entry point to Folder settings SHALL be the item "Folder settings" (formerly "Directory Settings") in the folder header's folder-cog menu. It SHALL NOT render on the directory card itself (git row or tier-0 banner). Settings (`/settings`) SHALL NOT switch into a folder (`settings-panel` "Settings is global only").
+
+#### Scenario: No entry on the directory card
+- **WHEN** a directory card renders its git row or tier-0 banner
+- **THEN** no "Folder settings" or "Directory Settings" control SHALL render on it
 
 ### Requirement: Folder-cog menu opens with Folder settings
 

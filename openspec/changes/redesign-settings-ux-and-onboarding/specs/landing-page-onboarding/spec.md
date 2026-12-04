@@ -9,7 +9,7 @@
 **Migration**: The setup step Connect a model (`settings-setup-flow`) connects a provider inline with **Test & save** and counts only a tested provider. Settings › Models › Providers stays the place to manage providers.
 
 ### Requirement: Step ② Add folder
-**Reason**: Replaced by the setup step Project folder, which picks the folder and asks one access question.
+**Reason**: Replaced by the setup step Project folder, which pins it as a working folder; no access grant.
 **Migration**: The Project folder step (`settings-setup-flow`) with its "Change…" folder picker; the sidebar "Add folder" button keeps opening `AddFoldersDialog`. `POST /api/browse/create-project` is not removed.
 
 ### Requirement: Step ③ Start session
@@ -60,7 +60,7 @@ While the start page shows the setup, a secondary "Skip setup" button SHALL be v
 - **THEN** it SHALL show the greeting and the Connect a model step again
 
 ### Requirement: Coming back opens the same start page at the next step
-There SHALL be no separate "Continue setup" card and no tour. After Skip setup or leaving, the start page SHALL stay the same (greeting + setup steps) and open at the next unfinished step with progress kept: earlier indicator bars done, for example "Step 3 of 5 · Default model". After setup is finished, the start page SHALL show the normal post-setup view, with no setup content.
+There SHALL be no separate "Continue setup" card and no tour. After Skip setup or leaving, the start page SHALL stay the same (greeting + setup steps) and open at the next unfinished step with progress kept: earlier indicator bars done, for example "Step 3 of 5 · Default model". After setup is finished (Connect a model, Default model and Project folder done; a phone need not be paired), the start page SHALL show the normal post-setup view, with no setup content.
 
 #### Scenario: Progress is kept
 - **GIVEN** "Only this computer" was saved on Welcome, Connect a model is done and the user left the start page
@@ -74,7 +74,7 @@ There SHALL be no separate "Continue setup" card and no tour. After Skip setup o
 - **THEN** it SHALL show the normal post-setup view, without setup steps or any setup card
 
 ### Requirement: Start page ticks only verified steps
-The start page SHALL tick a setup step only for its verified state, as in `/setup`, derived live: a provider with a stored credential whose model list loads (re-tested on load), a set `defaultModel` that resolves, a pinned folder, a paired phone (or Pair later). `useProvidersReady()` (any stored credential) alone SHALL NOT tick Connect a model; a stored credential whose model list has not loaded SHALL show as "not tested" with a **Test** button, never a tick.
+The start page SHALL tick a setup step only for its verified state, as in `/setup`, derived live: a provider with a stored credential whose model list loads (re-tested on load), a set `defaultModel` that resolves, a folder pinned or in a workspace, a paired phone (optional, never counted). `useProvidersReady()` (any stored credential) alone SHALL NOT tick Connect a model; a stored credential whose model list has not loaded SHALL show as "not tested" with a **Test** button, never a tick.
 
 #### Scenario: Untested key is not done
 - **GIVEN** a provider key was stored outside setup and its model list does not load on the re-test

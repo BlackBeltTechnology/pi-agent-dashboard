@@ -17,14 +17,14 @@ Part A page by page.
 
 ## A0 — Current code (cited)
 
-- One 4191-line component holds every page: `SettingsPanel`
-  `packages/client/src/components/settings/SettingsPanel.tsx:627`; rail groups built
-  inline as `navGroups` `:1359`, rendered `:1528`; page-id aliases `SETTINGS_PAGE_ALIASES`
-  `:552`, resolved `:614`; Save bar `data-testid="settings-save-bar"` `:2976` with per-page
+- One 4196-line component holds every page: `SettingsPanel`
+  `packages/client/src/components/settings/SettingsPanel.tsx:628`; rail groups built
+  inline as `navGroups` `:1360`, rendered `:1528`; page-id aliases `SETTINGS_PAGE_ALIASES`
+  `:553`, resolved `:614`; Save bar `data-testid="settings-save-bar"` `:2977` with per-page
   entries `:2986-2992`; plugin promotions `resolveSettingsPromotions`
-  (`packages/client/src/lib/settings-promotions.js`, imported `:78`).
-- Routes: `/settings/:page?/:sub?` `packages/client/src/App.tsx:582`, folder settings
-  `/folder/:encodedCwd/settings/:page?` `packages/client/src/App.tsx:597` and
+  (`packages/client/src/lib/settings-promotions.js`, imported `:79`).
+- Routes: `/settings/:page?/:sub?` `packages/client/src/App.tsx:585`, folder settings
+  `/folder/:encodedCwd/settings/:page?` `packages/client/src/App.tsx:600` (today) and
   `packages/client/src/components/shell/ShellContent.tsx:144`.
 - Folder settings are a separate surface: `packages/client/src/components/DirectorySettings/`
   (`DirectorySettings.tsx`, `InstructionsPage.tsx`, `CardSectionsPage.tsx`, `PackagesPage.tsx`).
@@ -47,7 +47,7 @@ Rail groups in this order: Models, Extend, Workspace, Security & access, System,
 the collapsible Add-on settings group (A–Z). Page homes follow ui-plan §3 exactly. Every
 old page id stays valid through `SETTINGS_PAGE_ALIASES` (redirect, never dropped). Settings is
 global only (no scope switch or picker). Folder settings = a separate surface at
-`/folder/:encodedCwd/settings/:page?`, built from the same page modules, titled with the
+`/folder/:cwd/settings/:page?/:sub?`, built from the same page modules, titled with the
 folder's full name and listing only the folder pages (Add-ons, Library, Session cards,
 Agent instructions, Folder access); the DirectorySettings surface becomes those pages. It
 opens from the first item of the folder-cog menu (`FolderActionsMenu`, item
@@ -76,7 +76,7 @@ dirty / saved / needs-restart; each rail item shows a dirty dot; entity actions 
 their APIs at once; Remove / Unpair / Uninstall confirm (#1216). Editors (pi JSON, Agent
 instructions, service JSON) register as draft sources; invalid JSON blocks Save. Exceptions
 that apply at once (no draft): Session cards and Group sessions by. Dirty attribution uses
-`CONFIG_FIELD_PAGE` (`SettingsPanel.tsx:353`) re-pointed to the new page ids, with `auth`
+`CONFIG_FIELD_PAGE` (`SettingsPanel.tsx:354`) re-pointed to the new page ids, with `auth`
 resolved per field. The pi page sends ONE request per Save: a raw write of the JSON when
 the JSON tab is dirty (it already contains Form edits), else the typed PATCH.
 
@@ -92,11 +92,12 @@ new is persisted:
 | Welcome | current config matches a preset, or differs from first-run defaults (upgraded install: shown done, Continue writes nothing) |
 | Connect a model | a provider has a stored credential and its model list loads (re-tested on load; `provider-health-cache.ts` is in-memory only, a speed-up) |
 | Default model | `defaultModel` is set and resolves |
-| Project folder | at least one folder is pinned: the user chooses a folder and adds it as a working folder; no access grant is created (pi asks through the normal prompt later) |
-| Pair your phone | optional; "Pair later" counts as done |
+| Project folder | at least one folder is pinned or in a workspace: the user chooses a folder and adds it as a working folder; no access grant is created (pi asks through the normal prompt later) |
+| Pair your phone | optional; never counted |
 
-"Skip setup" hides it for the current visit only. Settings shows "Get started k of N"
-until done and opens the start page at the next step. "Other provider" opens the same Add
+"Skip setup" hides it for the current visit only. Setup is finished when Connect a model,
+Default model and Project folder are done; nothing is stored (Pair later and Skip are not
+remembered). Settings shows "Get started k of 3" until finished and opens the start page at the next step. "Other provider" opens the same Add
 provider dialog as Models ▸ Providers.
 
 ## A6 — Security easing (all protections kept)
@@ -105,7 +106,7 @@ Mostly UI over existing endpoints, with these named server / protocol changes:
 
 - Lockout: `/api/health` adds `localProof: "expired"` when a presented local-proof cookie
   has expired (today it only reports `"required"`,
-  `packages/server/src/routes/system-routes.ts:1278`; expired and missing both read
+  `packages/server/src/routes/system-routes.ts:1279`; expired and missing both read
   `null` in `packages/server/src/auth/local-proof.ts:96-98`). The screen polls every 2 s
   and, for the different-browser case, says: "Opened in another browser? Run the command, then
   paste the one-time link it prints into this browser." (no link or token shown by the UI).
@@ -113,14 +114,15 @@ Mostly UI over existing endpoints, with these named server / protocol changes:
   `network.trustMode`, `tunnel.enabled`, `hostGate.mode`, sign-in via the existing auth
   keys; never `allowedHosts` (host-admission admits loopback, IP literals, `*.local` and
   live tunnel hosts; operator entries are preserved). `PI_DASHBOARD_HOST_GATE` wins and
-  shows "Set by environment". New gating: the tunnel stays offline until sign-in or a
-  paired device guards it.
-- One access prompt per project root and action: the pending-grant registry groups by
-  (project root, action) for display (today `(plane, action, subject)`,
-  `packages/server/src/pending-grant-registry.ts:78`); per-denial verdicts and deny memory
+  shows "Set by environment". No new tunnel rule: only the "Anywhere" preset's Save
+  requires sign-in first ("Set up sign-in first"); existing tunnels are unchanged.
+- One filesystem access prompt per project root and action: the pending-grant registry
+  groups filesystem denials by (project root, action) for display (today
+  `(plane, action, subject)`, `packages/server/src/access/pending-grant-registry.ts:203`);
+  the prompt lists every joined subject; per-denial verdicts and deny memory
   stay; grants still come only from prompts.
 - Sudo: the credential response message gains an optional per-answer remember window
-  (≤ 60 min, clamped like `cacheMinutes`), browser → server → bridge.
+  (never above the operator's `cacheMinutes`, max 60), browser → server → bridge.
 - "Trust this folder" is off on every dialog open; the `sources.pinned` switch shows its
   real value as "Trust folders added without a dialog". No default changes.
 - The init-hook prompt appears only when a hook exists.
@@ -138,7 +140,7 @@ session ever started.
 
 ## A8 — Risks
 
-- The split of a 4191-line component is the largest risk: move one page at a time behind
+- The split of a 4196-line component is the largest risk: move one page at a time behind
   the existing tests; `code-simplification` after each page.
 - Moving controls breaks muscle memory: aliases redirect old ids, and search finds every
   control.
@@ -221,7 +223,7 @@ phone steps load only the shown step's static pane (static content, not an anima
 ### B6 — Thumbnails
 
 - **Thumbnail = stage.** When a current thumbnail exists the pane's stage is its
-  height (D2 `mkStageH`); no live pre-measure, so no 938 vs 970 px mismatch (spike
+  height (B2 `mkStageH`); no live pre-measure, so no 938 vs 970 px mismatch (spike
   finding: top-level vs embedded `stageHeight` differ by 32 px). Growth stays only for
   live content taller than the stage.
 - Runtime `mkThumb=1`: `measureStage`, remount at step 0, publish `window.__mkThumb={h}`.
@@ -327,7 +329,7 @@ Binding for the build; recorded from the planning session. Mocks remain the sour
 Conflicts: keep the writer's resolutions 1-9 (12-hour expiry; mock preset names; "Why?" labels as in the mocks; setup-script dialog keeps a "Trust this folder" switch, off on open; trusted-networks list in both modes; tunnel offline until sign-in or a paired device guards it; real config keys; sudo cache capped at 60 min, so Secrets offers at most 1 hour; "Dismiss all pending" semantics kept, label may read "Deny all").
 Open points:
 1. Folder access "Add folder" / "Change to read & edit": the existing rule (the Access page reviews and revokes, never creates grants) STAYS. Do not specify these controls. Note them as a mock deviation awaiting user approval.
-2. "Trust folders in pi when I add them" maps to the existing pinned-folder per-source default of the pi trust mirror (no new key). The mock shows it off.
+2. "Trust folders added without a dialog" (was "Trust folders in pi when I add them") maps to the existing `sources.pinned` default of the pi trust mirror (no new key) and shows its real value, on by default (U2).
 3. CORS origins, KB source trust and preview-egress grants: listed on Folder access under an "Other grants" section.
 4. The Trusted in pi section keeps the piTrustMirror switches, reason codes and live-trust settings.
 5. "Run once" in the setup-script dialog = no stored trust.
@@ -347,7 +349,7 @@ Open points:
 
 C1 Expiry wording: 12 hours idle (real LOCAL_PROOF_IDLE_MS). Fix settings-setup-flow.
 C2 One lockout screen; use the trust-and-credential-boundaries wording in both specs.
-C3 Get started total = the steps in the chosen preset's indicator, Ready included: Only this computer = 5; phone / anywhere presets = 6 (adds Pair your phone).
+C3 (superseded by V1) Get started total = 3: Connect a model, Default model, Project folder. Pair your phone is optional and never counted.
 C4 Welcome = the trust preset. Picking it writes the preset's existing keys on Continue (same write path as Overview presets); done = preset saved.
 C5 `/setup` renders the start page (inside the dashboard, sidebar visible), same as decision 5. No standalone page.
 C6 Built-in drafts never block page switches, so search shows no unsaved-changes dialog either.
@@ -358,16 +360,16 @@ C10 Add a requirement (trust-and-credential-boundaries or access-grant-dialog): 
 C11 Other dashboards lives under System.
 C12 Yes: a preset that changes `bindHost` puts the Save bar into its needs-restart state.
 C13 An expired pairing code shows "Code expired" + "New code".
-C14 The "Trust folders in pi when I add them" switch shows the EFFECTIVE value of `sources.pinned` (stored, else its current default `true`) and writes `sources.pinned` on Save. No default changes.
+C14 (label per U2: "Trust folders added without a dialog") The switch shows the EFFECTIVE value of `sources.pinned` (stored, else its current default `true`) and writes `sources.pinned` on Save. No default changes.
 C15 Library tabs are encoded as `/settings/library/<tab>`; old ids redirect to their tab.
 C16 Folder Session cards and Group sessions by apply at once.
-C17 A stored `cacheMinutes` above 60 shows as 60 with a notice "Stored value above the 60-minute limit; 60 is used."
+C17 (revised) `cacheMinutes` is clamped 0-60 on parse, so there is no stored-above-60 case and no notice. The per-answer window never exceeds `cacheMinutes` (V2).
 C18 While the JSON tab holds invalid JSON, the Form tab is read-only with a notice "Fix the JSON first".
 C19 Proposal and design get corrected by the parent (not you).
 C20 Budgets: settings shell first paint <= 200 ms after navigation (data may still load); open-to-interactive p95 <= 500 ms on the seeded harness; search results update <= 50 ms per keystroke; lockout poll every 2 s.
 C21 Yes: 0 serious or critical axe violations is the gate.
 C22 "Show all N" only when there are more than 5 add-on pages.
-C23 Esc in an empty search box does nothing.
+C23 (superseded) Esc in an empty search box closes Settings, as today.
 C24 Test & save times out after 15 s: "Couldn't reach <provider>. Check your network and try again." + Retry; network failure shows the same message.
 C25 Malformed or unknown `:encodedCwd`: Folder settings shows "This folder isn't in your sidebar" with a link back to the dashboard.
 
@@ -376,3 +378,12 @@ C25 Malformed or unknown `:encodedCwd`: Folder settings shows "This folder isn't
 - U1 Setup "Project folder" = choose a folder and add it as a working folder (pin); no access grant; pi asks through the normal prompt later.
 - U2 The `sources.pinned` switch shows its real value (on by default), labelled "Trust folders added without a dialog".
 - Esc keeps the existing shortcut (empty search box → closes Settings); replaces C23.
+
+## Doubt review cycle 2 (2026-12-04) — user decisions
+
+- V1 Setup finished = Connect a model + Default model + Project folder (pinned or workspace folder); derived, nothing stored; "Get started k of 3"; phone pairing never counted.
+- V2 Sudo "Remember for" choices never exceed the operator's `cacheMinutes`.
+- V3 No new tunnel server rule; only the "Anywhere" preset requires sign-in before its Save.
+- V4 The setup step's "Trust this folder" switch is the Add folder dialog's switch (same write, off on open).
+- Retired test ids (approved): `tree-gutter`, `instructions-back-confirm` (removed instructions tree / phone master-detail).
+

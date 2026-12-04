@@ -24,7 +24,7 @@ A Settings or Folder settings URL that names a retired page id SHALL `replace`-n
 
 ### Requirement: Library tabs are addressed by URL
 
-Settings ▸ Library SHALL be addressed as `/settings/library/<tab>` and Folder settings ▸ Library as `/folder/:encodedCwd/settings/library/<tab>`, with `<tab>` one of `skills`, `agents`, `prompts`, `themes`. Folder settings SHALL match `/folder/:encodedCwd/settings/:page?/:sub?`; the second segment SHALL be read only for `library`. Switching tabs SHALL change the URL; `/settings/library` with no tab SHALL open Skills.
+Settings ▸ Library SHALL be addressed as `/settings/library/<tab>` and Folder settings ▸ Library as `/folder/:cwd/settings/library/<tab>`, with `<tab>` one of `skills`, `agents`, `prompts`, `themes`. Folder settings SHALL match `/folder/:encodedCwd/settings/:page?/:sub?`; the second segment SHALL be read only for `library`. Switching tabs SHALL change the URL; `/settings/library` with no tab SHALL open Skills.
 
 #### Scenario: Library tab deep link
 - **WHEN** a client navigates directly to `/settings/library/prompts`

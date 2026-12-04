@@ -1,5 +1,14 @@
 ## ADDED Requirements
 
+### Requirement: The localProof health field admits nothing
+
+When `/api/health` reports `localProof`, the client SHALL show the full-page lockout screen with a copyable `pi-dashboard open` command. The field SHALL NOT admit anything: it only tells the client which screen to show.
+
+#### Scenario: Reported field does not admit a request
+- **GIVEN** `/api/health` reports `localProof: "required"` to a bare local tab
+- **WHEN** that tab calls a `control` route
+- **THEN** the route SHALL refuse with `local_proof_required` and the lockout screen SHALL show
+
 ### Requirement: An unproven local browser sees a full-page lockout screen
 
 When `/api/health` reports `localProof` for this browser, the client SHALL replace the app (and the first-run `/setup` route, which shows this same screen and wording) with one full-page lockout screen titled "Open the dashboard on this computer", showing the command `pi-dashboard open` with a "Copy command" button and a waiting status line. A settings or provider load refused for missing local proof SHALL show this screen, never "Failed to load settings".
@@ -32,13 +41,13 @@ The lockout screen SHALL offer a collapsed "Why do I need this?" disclosure. Ope
 
 ### Requirement: The lockout screen unlocks itself without weakening local proof
 
-While shown, the lockout screen SHALL poll `/api/health` every 2 s. When this browser presents a valid local-proof cookie (for example after `pi-dashboard open` opened a tab in the same browser), the status SHALL change to "Unlocked. Opening settings…" and the app SHALL load without a manual refresh. Polling SHALL admit nothing: a bare loopback request without proof SHALL never unlock, and loopback SHALL NOT be trusted automatically.
+While shown, the lockout screen SHALL poll `/api/health` every 2 s. When this browser presents a valid local-proof cookie (for example after `pi-dashboard open` opened a tab in the same browser), the status SHALL change to "Unlocked. Opening setup…" and the app SHALL load without a manual refresh (Welcome on the start page while setup is unfinished). Polling SHALL admit nothing: a bare loopback request without proof SHALL never unlock, and loopback SHALL NOT be trusted automatically.
 
 #### Scenario: Unlocks after the command
 
 - **GIVEN** the lockout screen is shown in a browser
 - **WHEN** `pi-dashboard open` sets the local-proof cookie in that same browser
-- **THEN** on its next poll, within 2 s, the screen SHALL show "Unlocked. Opening settings…" and load the app
+- **THEN** on its next poll, within 2 s, the screen SHALL show "Unlocked. Opening setup…" and load the app
 
 #### Scenario: Waiting never trusts loopback
 
@@ -48,19 +57,13 @@ While shown, the lockout screen SHALL poll `/api/health` every 2 s. When this br
 
 ### Requirement: Expired authorization is told apart from never authorized
 
-This is a server change: `/api/health` SHALL report `localProof: "expired"` when the browser presented a local-proof cookie that has expired (12 h idle, or the 30-day absolute expiry). The lockout screen SHALL then show, above the command, the warning "Your access expired. Run the command again." without naming a duration. Everything else on the screen and every refusal SHALL be the same as for a browser that was never authorized.
+This is a server change: `/api/health` SHALL report `localProof: "expired"` when the browser presented a local-proof cookie that has expired after 12 h idle. At the absolute cap the browser drops the cookie, so it reads `localProof: "required"`. The lockout screen SHALL then show, above the command, the warning "Your access expired. Run the command again." without naming a duration. Everything else on the screen and every refusal SHALL be the same as for a browser that was never authorized.
 
 #### Scenario: Expired copy
 
 - **GIVEN** this browser's local-proof cookie was last used more than 12 hours ago
 - **WHEN** the dashboard loads
 - **THEN** the lockout screen SHALL show "Your access expired. Run the command again." and SHALL NOT name a number of hours
-
-#### Scenario: Absolute expiry is reported as expired
-
-- **GIVEN** this browser's local-proof cookie was issued more than 30 days ago and used within the last 12 hours
-- **WHEN** the dashboard loads
-- **THEN** `/api/health` SHALL report `localProof: "expired"` and the lockout screen SHALL show "Your access expired. Run the command again."
 
 #### Scenario: Expired admits nothing
 
@@ -96,7 +99,7 @@ Every security prompt SHALL state its reason in plain words, without mechanism w
 ## MODIFIED Requirements
 
 ### Requirement: A refused local browser is told how to authorize itself
-When `requireLocalProof` is in effect, `/api/health` SHALL report `localProof` only to a caller that is genuinely local (loopback, no forwarding header), unauthenticated (no session, device bearer or device cookie), and without valid local proof: `"expired"` when it presents a local-proof cookie signed for this port whose idle or absolute window has passed, else `"required"`. It SHALL omit the field for every other caller, decided by the same predicate that produces the `local_proof_required` refusal. The client SHALL show the full-page lockout screen with a copyable `pi-dashboard open` command. The field SHALL NOT admit anything.
+When `requireLocalProof` is in effect, `/api/health` SHALL report `localProof` only to a caller that is genuinely local (loopback, no forwarding header), unauthenticated (no session, device bearer or device cookie), and without valid local proof: `"expired"` when it presents a local-proof cookie signed for this port whose 12 h idle window has passed, else `"required"`. It SHALL omit the field for every other caller, decided by the same predicate that produces the `local_proof_required` refusal.
 
 #### Scenario: bare local tab sees the remedy
 - **WHEN** `requireLocalProof` is in effect and a browser tab opened at `http://localhost:<port>` without a proof cookie loads the dashboard
