@@ -50,7 +50,7 @@ A filesystem prompt SHALL offer a collapsed "Why am I seeing this?" disclosure r
 - **THEN** the text above SHALL appear and the control SHALL report `aria-expanded="true"`
 
 ### Requirement: One filesystem prompt per project root
-A filesystem access denial for a path under a project root SHALL join the open prompt for that same project root instead of raising a second dialog, so at most one prompt is open per project root. A denial under a different project root SHALL get its own prompt. Answering the prompt SHALL settle every denial that joined it, each re-checked against the resulting grant; joining SHALL NOT widen what an answer grants.
+This is a server change, not UI-only: the server SHALL group pending filesystem denials by (project root, action) for display, so a denial joins the open prompt with the same project root and action instead of raising a second dialog. A read and a write denial SHALL be separate prompts; a different project root SHALL get its own prompt. Answering SHALL settle each joined denial on its own, re-checked against the resulting grant; joining SHALL NOT widen what an answer grants.
 
 #### Scenario: Denials in one project share one prompt
 - **GIVEN** 3 denials for paths under `~/Projects/Pi-Packages/pi-agent-dashboard` arrive within 100 ms
@@ -67,6 +67,23 @@ A filesystem access denial for a path under a project root SHALL join the open p
 - **GIVEN** a prompt is open for `~/Projects/Pi-Packages/pi-agent-dashboard`
 - **WHEN** a denial arrives for a path under `~/code/other-repo`
 - **THEN** a separate prompt SHALL open for `other-repo`
+
+#### Scenario: Read and write are separate prompts
+- **GIVEN** a read prompt is open for `pi-agent-dashboard`
+- **WHEN** a write denial arrives for a path under the same project root
+- **THEN** a separate write prompt SHALL open for `pi-agent-dashboard`
+
+#### Scenario: Just this once and deny-memory apply per denial
+- **GIVEN** one prompt holding 3 joined read denials
+- **WHEN** the operator picks "Just this once" and activates **Allow**
+- **THEN** each of the 3 held requests SHALL be allowed once and no grant SHALL be recorded
+- **AND** when the operator instead activates "Don't allow", each denial SHALL be denied and remembered on its own as today
+
+#### Scenario: A joined denial outside the chosen rung stays pending
+- **GIVEN** one prompt holding denials for `pi-agent-dashboard/src/a.ts` and `pi-agent-dashboard/docs/b.md`
+- **WHEN** the operator selects the rung `pi-agent-dashboard/src` with "This project" and activates **Allow**
+- **THEN** the `src/a.ts` request SHALL be released
+- **AND** the `docs/b.md` denial SHALL stay pending in a prompt
 
 ## MODIFIED Requirements
 

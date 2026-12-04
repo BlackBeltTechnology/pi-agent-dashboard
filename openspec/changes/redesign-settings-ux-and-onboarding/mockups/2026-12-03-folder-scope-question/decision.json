@@ -1,6 +1,6 @@
 {
-  "status": "rejected",
+  "status": "accepted",
   "by": "agent",
-  "note": "user 2026-12-03: Settings is global only; folder settings open from the folder card's cog menu (2026-12-03-card-menus)",
-  "at": "2026-12-03T15:37:15.716Z"
+  "note": "user 2026-12-03: B accepted (Settings global only; frames 1 and 4 binding); A/C and the I1/I2 way-in frames superseded by 2026-12-03-card-menus",
+  "at": "2026-12-04T09:12:38.456Z"
 }

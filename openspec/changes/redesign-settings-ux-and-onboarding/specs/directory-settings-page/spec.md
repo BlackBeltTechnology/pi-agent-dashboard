@@ -128,12 +128,17 @@ The "Group sessions by" choice leaving the folder-cog menu SHALL be offered on F
 
 ### Requirement: Moved folder actions are reachable from Folder settings
 
-Unpin (Pin for an unpinned folder), Project setup, Refresh folder and Index now, which leave the folder-cog menu, SHALL be reachable from Folder settings for that folder, each with its current behaviour, labels, badges and config keys. This change does not fix which Folder settings page holds them; their placement is to be mocked and approved before build.
+Unpin (Pin for an unpinned folder), Project setup, Refresh folder and Index now, which leave the folder-cog menu, SHALL be reachable from Folder settings for that folder, each with its current behaviour, labels, badges and config keys. Refresh folder and Index now SHALL render as buttons from the folder-menu `maintenance` contributions (`folder-actions-menu`). Only these four actions await their placement mock, approved before build.
 
 #### Scenario: Maintenance and setup actions in Folder settings
 
 - **WHEN** the user opens Folder settings for `pi-agent-dashboard`
 - **THEN** "Unpin", "Project setup", "Refresh folder" and "Index now" SHALL be reachable from it with their current behaviour
+
+#### Scenario: Refresh folder works with the sidebar closed
+- **GIVEN** Folder settings is open on a phone, so no sidebar section of the folder is mounted
+- **WHEN** the user activates "Refresh folder"
+- **THEN** the refresh request SHALL reach the server for that folder
 
 ### Requirement: Skill Atlas is on Settings ▸ Library ▸ Skills only
 

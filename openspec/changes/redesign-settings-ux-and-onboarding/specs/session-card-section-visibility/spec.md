@@ -31,16 +31,16 @@ Settings ▸ Workspace ▸ Session cards (`/settings/session-cards`) SHALL hold 
 
 ### Requirement: Inline legend menu
 
-Subcard legend titles on the desktop session card SHALL NOT carry an options control. Section visibility SHALL instead be reachable from the session actions menu's VIEW group: **Card sections…** (label and place in the menu unchanged) opens Folder settings ▸ Session cards (`/folder/:cwd/settings/session-cards`, see `directory-settings-page`) for the session's group folder (`gitWorktree.mainPath` for worktree sessions). The per-folder Global / Show / Hide controls live there; the global defaults on Settings ▸ Workspace ▸ Session cards replace the former legend action "Hide everywhere".
+Subcard legend titles on the desktop session card SHALL NOT carry an options control. Section visibility SHALL instead be reachable from the session actions menu's VIEW group: **Card sections…** (label and place in the menu unchanged; a card-menu redesign is deferred) opens the GLOBAL Settings ▸ Workspace ▸ Session cards (`/settings/session-cards`). The global defaults there replace the former legend action "Hide everywhere"; the per-folder Global / Show / Hide controls stay on Folder settings ▸ Session cards (`directory-settings-page`).
 
 The item SHALL NOT trigger card selection. The former legend menu's immediate hide with an Undo toast stays retired; changes are made, and reverted, on that page.
 
 #### Scenario: Hide in folder with undo
 
 - **GIVEN** a session card in `/a` showing the header git row
-- **WHEN** the user activates **Card sections…** in that session's actions menu and sets "Git status" to Hide
-- **THEN** the git row SHALL disappear from every card in `/a`
-- **AND** setting "Git status" back to Global on that page SHALL restore `/a`'s previous `git` value
+- **WHEN** the user activates **Card sections…** in that session's actions menu and turns "Git status" off on the global Session cards page
+- **THEN** the git row SHALL disappear from every card in `/a` (no folder override shows it)
+- **AND** turning "Git status" back on on that page SHALL restore it
 
 #### Scenario: Menu reachable by keyboard
 
@@ -62,7 +62,7 @@ The item SHALL NOT trigger card selection. The former legend menu's immediate hi
 
 - **GIVEN** a session card in `/a`
 - **WHEN** the user activates **Card sections…** in that session's actions menu
-- **THEN** the app SHALL open Folder settings for `/a` on its Session cards page (`/folder/<encoded /a>/settings/session-cards`)
+- **THEN** the app SHALL open Settings ▸ Workspace ▸ Session cards (`/settings/session-cards`), not Folder settings
 - **AND** the session SHALL NOT become selected as a side effect
 
 ## REMOVED Requirements

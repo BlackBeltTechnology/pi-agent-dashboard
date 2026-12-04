@@ -45,7 +45,7 @@ While the search box holds a non-blank query, the rail SHALL hide its page list 
 - **THEN** a polite live region SHALL read "3 results"
 
 ### Requirement: What search finds
-Search SHALL match every query word, case-insensitively, against: page and group names, field labels, field descriptions and help text, section names, config keys, keywords, plugin pages in Add-on settings, and the Get started steps. Results SHALL be ranked (label matches first) and capped at 12. Results SHALL update within 50 ms of each keystroke.
+The search index SHALL be a static index of the built-in pages merged at runtime with the runtime list of add-on settings pages. Search SHALL match every query word, case-insensitively, against page titles, row labels, help text, keywords, config keys and the Get started steps. Results SHALL be ranked (label matches first) and capped at 12. Results SHALL update within 50 ms of each keystroke.
 
 #### Scenario: Help text finds the pairing setup
 - **WHEN** the user types "qr code"
@@ -64,6 +64,11 @@ Search SHALL match every query word, case-insensitively, against: page and group
 - **WHEN** the user types "port"
 - **THEN** results SHALL be listed under each matching page, for example System › Server and Models › Model proxy
 
+#### Scenario: A newly loaded add-on page is searchable
+- **GIVEN** an add-on whose settings page was not in the list when Settings opened
+- **WHEN** the add-on loads and the user types its page title
+- **THEN** the results SHALL include that page under "Add-on settings" without a rebuild of the built-in index
+
 #### Scenario: Results keep up with typing
 - **GIVEN** the full index (built-in pages and 19 add-on pages)
 - **WHEN** the user types a 1–3 word query
@@ -74,7 +79,7 @@ Each result SHALL show the field or page label with the matched words marked, th
 
 #### Scenario: Keyword match says why
 - **WHEN** the user types "oom"
-- **THEN** "Memory limit per session (MB)" SHALL be listed with the reason "matches “oom”" and the key `session.heapMb`
+- **THEN** "Memory limit per session (MB)" SHALL be listed with the reason "matches “oom”" and the key `sessionHeap.maxOldSpaceMb`
 
 #### Scenario: Changed field keeps its dot
 - **GIVEN** "Context usage bar" was changed
@@ -82,7 +87,7 @@ Each result SHALL show the field or page label with the matched words marked, th
 - **THEN** its result row SHALL show the changed dot
 
 ### Requirement: Picking a result opens the page and pulses the field
-ArrowDown and ArrowUp SHALL move the active result. Enter, or a click on a result, SHALL open its page, scroll the matched field into view and pulse it (an accent outline that animates only when motion is allowed, for about 3 seconds), open a collapsed Advanced section holding it, clear the query and bring the page list back. A Get started result SHALL open that setup step.
+ArrowDown and ArrowUp SHALL move the active result. Enter, or a click on a result, SHALL open its page, scroll the matched field into view and pulse it (an accent outline that animates only when motion is allowed, for about 3 seconds), open a collapsed Advanced section holding it, clear the query and bring the page list back. A Get started result SHALL open that setup step. Field jumps SHALL use new field scroll targets, beyond today's section allowlist.
 
 #### Scenario: Enter opens the page and pulses the field
 - **GIVEN** the user typed "tunnel" and moved with ArrowDown then ArrowUp
@@ -95,17 +100,17 @@ ArrowDown and ArrowUp SHALL move the active result. Enter, or a click on a resul
 - **THEN** Security & access › Devices SHALL open with its Advanced section expanded and that field pulsing
 
 ### Requirement: Esc and Clear restore the page list
-Pressing Esc in the search box, or activating "Clear search", SHALL empty the query and bring the page list back without changing the open page. "Clear search" SHALL leave focus in the box. Esc in an empty search box SHALL do nothing: Settings SHALL stay open on the same page.
+Pressing Esc in a search box that holds text, or activating "Clear search", SHALL empty the query and bring the page list back without changing the open page. "Clear search" SHALL leave focus in the box. Esc in an empty search box SHALL keep the existing shortcut (`url-routing`: Esc dismisses Settings) and close Settings, as today.
 
 #### Scenario: Esc restores the page list
 - **GIVEN** System › Server is open and the user typed "heap"
 - **WHEN** the user presses Esc
 - **THEN** the results SHALL disappear, the page list SHALL be back and System › Server SHALL still be open
 
-#### Scenario: Esc in an empty box does nothing
+#### Scenario: Esc in an empty box closes Settings
 - **GIVEN** System › Server is open and the search box is empty and focused
 - **WHEN** the user presses Esc
-- **THEN** Settings SHALL stay open on System › Server and the URL SHALL stay `/settings/server`
+- **THEN** Settings SHALL close as it does today and the URL SHALL leave `/settings/server`
 
 ### Requirement: No-result state suggests words
 When nothing matches, the rail SHALL show "No settings match “<query>”", the line "Try a shorter word or a setting name such as port." and suggestion chips "tunnel", "theme" and "heap"; a chip SHALL replace the query with its word.

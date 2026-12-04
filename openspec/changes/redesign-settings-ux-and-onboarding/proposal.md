@@ -18,7 +18,7 @@ A settings search was designed but never shipped. Every new feature adds a rail 
 - **Settings search** across pages, fields, plugin pages and config keys (`/`, ⌘K). It navigates to the matched field and highlights it.
 - **Settings is global only; Folder settings is its own surface** (decided 2026-12-03, mocks `2026-12-03-card-menus`, `2026-12-03-folder-scope-question`). Settings has no scope switch or folder picker; a row some folder overrides says "Differs in N folder(s)". A folder's settings open from the folder card's folder-cog menu, where "Folder settings" (renamed from Directory Settings) is the first item and "Remove from sidebar" the last. Folder settings use the same page look, are titled with the folder's full name, list only the folder pages and mark rows "Inherited" / "Set in this folder". Group sessions by, Unpin, Project setup, Refresh folder and Index now leave the menu for Folder settings; Skill Atlas moves to Library. The session card ⋮ menu is unchanged (deferred).
 - **One save contract**: field edits go through the Save bar (dirty, saved and restart states, a dirty dot per page). Entity actions apply at once; destructive ones ask to confirm (#1216). Editors join the Save bar.
-- **Card settings**: the global page adopts the folder pattern (tri-state + live preview) with plain names. The card ⋮ menu deep-links to it.
+- **Card settings**: the global page uses plain names and a live preview of the real folder card; folder overrides live in Folder settings. The card ⋮ menu's "Card sections…" opens the global page (the menu itself is unchanged).
 - **Editors**: the pi settings JSON editor fills the available height and gets validation, an error list and a Save. Agent instructions get "Create AGENTS.md" and list instruction files only.
 - **First-run setup on the start page** (decided 2026-12-03, mock `2026-12-03-landing-while-setup`): inside the full dashboard, the start page keeps today's greeting and shows the setup steps themselves: usage preset, connect a model with **Test & save**, Default model, project folder, optional phone pairing, ready. "Skip setup" is always visible and hides it for the current visit; coming back opens the same page at the next step. A lockout screen comes first when the browser isn't authorized. Steps tick only when verified. `/setup` deep-links to the same start page.
 - **Security easing that keeps every protection**:
@@ -48,25 +48,40 @@ A settings search was designed but never shipped. Every new feature adds a rail 
 - `mockup-site-environment`: import aliases derived from the project; options aliases win.
 - `settings-panel`: rail IA, global-only Settings, save contract, page header, phone list → page.
 - `directory-settings-page`: becomes Folder settings, opened from the folder-cog menu's first item.
-- `session-card-section-visibility`: global tri-state + live preview.
+- `session-card-section-visibility`: global page with plain names + live preview of the real folder card; "Differs in N folder(s)" chip; folder overrides only in Folder settings.
 - `pi-agent-settings-editor`: JSON editor height, validation, Save bar.
 - `landing-page-onboarding`, `first-run-wizard`: setup flow, verified checklist.
 - `trust-and-credential-boundaries`: lockout / expired-authorization screen (proof still required).
-- `pi-trust-mirror`: default unchecked when adding a folder.
+- `pi-trust-mirror`: "Trust this folder" is off on every dialog open; the `sources.pinned` switch shows its real value as "Trust folders added without a dialog" (no default changes).
 - `access-settings-tab`, `trusted-networks`: moved into Security & access; trust presets.
 - `plugin-settings-consistency`: needs-setup pattern, fixtures hidden, renamed rail labels.
+- `folder-actions-menu`: "Folder settings" first, "Remove from sidebar" last; Group sessions by, Pin/Unpin, Project setup, Skill Atlas and the maintenance group leave the menu.
+- `session-list-group-by`, `pinned-directories-ui`, `skill-atlas`: their menu entries move (Group sessions by → Folder settings ▸ Session cards; Unpin → Folder settings; Skill Atlas → Settings ▸ Library ▸ Skills).
+- `access-grant-dialog`: project-root default rung; one prompt per project root and action (server grouping).
+- `access-grant-yolo`: "Stop asking" from a prompt = a fresh activation with scope + length (≤ 1 h); no add-time control.
+- `sudo-credential-prompt`: per-answer "Remember for" (≤ 60 min) with end time (protocol field).
+- `worktree-init-hook`: prompt only when a hook exists; script path, Show script, durations in words.
+- `credential-vault`, `lan-knock-pairing`, `qr-device-pairing`, `remote-access-wizard`: UI moves into Security & access (Secrets, Devices, Remote access); protections unchanged.
+- `url-routing`: old settings ids redirect (replace); `/settings/library/<tab>`; Folder settings `:sub` segment.
+- `dashboard-plugin-loader`: the roles plugin's settings section is promoted onto Models ▸ Default model & roles (the one allowlisted exception).
+- `custom-provider-model-registry`: `GET /api/models` rows carry the model `name`.
 
 ## Non-goals
 
 - No protection is removed or weakened: local proof, the `enforce` host gate, `pair` trust mode, the capability nonce, and the path-gate deny memory all stay.
-- No change to config file formats or keys. Moves are UI only.
+- No change to config file formats, and no new or re-meant config keys; no default changes. Server / protocol changes are limited to: `/api/health` reporting an expired local proof, access-prompt grouping by project root, a per-answer sudo remember window, tunnel gating until sign-in or a paired device, Folder settings' refresh request reaching the server, and the model `name` pass-through. Everything else is a UI move.
 - No new design tokens.
 - The overlay flapping bug (F3) is fixed in its own change (`systematic-debugging`). This change only records it.
 
 ## Impact
 
 - `packages/client/src/components/settings/` (SettingsPanel.tsx, 4191 lines, is split by page), `DirectorySettings/`, `shell/LandingPage.tsx`, the add-folder and init-hook dialogs, the access-grant and sudo prompts.
-- `dashboard-plugin-runtime` field kit (reused, unchanged API).
+- `dashboard-plugin-runtime` field kit and folder-menu contribution API (reused, unchanged); host consumers change (Folder settings renders `maintenance` contributions as buttons).
+- `packages/shared`: `SettingsTab` / `VALID_SETTINGS_TABS` (new page ids + aliases), the sudo credential response message (remember window), health `localProof: "expired"`.
+- `packages/server`: health local-proof signal, pending-grant registry grouping, sudo cache window, tunnel gating, `RegistryModel.name`.
+- `packages/extension`: sudo cache honours the per-answer window.
+- Plugins: roles (promoted section), kb / goal / automation (folder-menu entries now rendered in Folder settings).
+- Instructions picker: the folder tree, resizable column, collapse persistence and phone master/detail are removed in favour of the flat list of instruction files (as the agent-instructions mock shows); their stored prefs are no longer read.
 - `packages/mockup-loop/` (`site/Site.tsx`, `step-gate.ts`, `pane-runtime.ts`, `site.css`; `src/mock-site/plugin.mjs`, `headless.mjs`, `env.mjs`, `refs.mjs`, new `thumbs.mjs` + `mock-thumbs` bin; README, `references/live-mock-site.md`, the `frontend-mockup-loop` skill) and `tests/e2e/mock-site/` (`mock-player`, `mock-locate`, `mock-site` specs): mock player (above).
 - `packages/server/src/routes/models-introspection-routes.ts`, `packages/shared/src/model-catalogue.ts`, `ModelSelector.tsx`: model `name` pass-through (above).
 - Plugin settings pages adopt the needs-setup pattern.

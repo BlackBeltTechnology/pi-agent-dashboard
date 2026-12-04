@@ -202,7 +202,7 @@ The Settings shell (header, rail, search box) SHALL first paint within 200 ms of
 
 ### Requirement: Restart lives on System ▸ Server
 
-The overlay header SHALL NOT render a Restart button. The Server page SHALL end with a "Restart" section holding a "Restart server" row: one meta line (running since, sessions keep going) and a "Restart server" button. The Save bar's restart state SHALL offer "Restart now". Both SHALL use the existing `/api/restart` path.
+The overlay header SHALL NOT render a Restart button. The Server page SHALL end with a "Restart" section holding a "Restart server" row: one meta line (running since, sessions keep going) and a "Restart server" button. That button SHALL keep `data-testid="settings-restart-button"`, its pending dot `data-testid="settings-restart-pending-dot"` and the `data-restart-pending` attribute. The Save bar's restart state SHALL offer "Restart now". Both SHALL use the existing `/api/restart` path.
 
 #### Scenario: No Restart in the header
 
@@ -214,6 +214,12 @@ The overlay header SHALL NOT render a Restart button. The Server page SHALL end 
 - **WHEN** the user opens System ▸ Server
 - **THEN** a "Restart server" row SHALL show a meta line such as "Running since 09:12 today (up 7 h) · 3 sessions keep going"
 - **AND** activating its "Restart server" button SHALL restart the server through `/api/restart`
+
+#### Scenario: Restart keeps its test ids
+- **GIVEN** a saved change needs a restart
+- **WHEN** the user opens System ▸ Server
+- **THEN** the "Restart server" button SHALL carry `data-testid="settings-restart-button"` and `data-restart-pending="true"`
+- **AND** an element with `data-testid="settings-restart-pending-dot"` SHALL render on it
 
 ### Requirement: Entity actions apply at once and confirm destructive ones
 
@@ -323,7 +329,7 @@ While no Default model is saved, Default model & roles SHALL show a warning noti
 
 ### Requirement: Model pickers show model names before any session has started
 
-`GET /api/models` (`models-introspection-routes.ts` `toRow`) SHALL include the registry model's `name` on each row that has one, and `catalogueRowToModelInfo` SHALL pass it through as `ModelInfo.name`. The closed `ModelSelector` SHALL show the selected model's name, with `provider/id` as its tooltip; with no name it SHALL show `provider/id`. This SHALL hold on a fresh install where no pi session has ever started.
+`RegistryModel` (server) and `CatalogueModelRow` (shared) SHALL gain an optional `name`, which `GET /api/models` (`toRow`) SHALL carry (`custom-provider-model-registry`), and `catalogueRowToModelInfo` SHALL pass it through as `ModelInfo.name`. The closed `ModelSelector` SHALL show the selected model's name, with `provider/id` as its tooltip; with no name it SHALL show `provider/id`. This SHALL hold on a fresh install where no pi session has ever started.
 
 #### Scenario: Names on a fresh install
 
@@ -392,6 +398,102 @@ Settings pages, Folder settings pages, the start page with setup and the lockout
 - **WHEN** axe-core scans Providers, Overview, Devices, Folder access, pi (JSON tab), Folder settings Session cards, the start page at Welcome and the lockout screen
 - **THEN** each scan SHALL report 0 serious and 0 critical violations
 
+### Requirement: Retired settings page ids redirect
+Every retired Settings page id (each id in today's `SETTINGS_PAGE_ALIASES` and `VALID_SETTINGS_TABS` that is not a new page id, plus `network` and `pairing`) SHALL `replace`-navigate to the new page below, with no extra history entry. Ids that keep their page (`server`, `sessions`, `providers`, `add-ons`, `openspec`, `services`, `developer`) SHALL open as they are. An unknown id SHALL open the last page used and replace the URL with it.
+
+#### Scenario: general redirects
+- **WHEN** the user opens `/settings/general`
+- **THEN** the URL SHALL be replaced with `/settings/appearance`
+
+#### Scenario: security redirects
+- **WHEN** the user opens `/settings/security`
+- **THEN** the URL SHALL be replaced with `/settings/security-overview`
+
+#### Scenario: remote redirects
+- **WHEN** the user opens `/settings/remote`
+- **THEN** the URL SHALL be replaced with `/settings/other-dashboards`
+
+#### Scenario: servers redirects
+- **WHEN** the user opens `/settings/servers`
+- **THEN** the URL SHALL be replaced with `/settings/other-dashboards`
+
+#### Scenario: gateway redirects
+- **WHEN** the user opens `/settings/gateway`
+- **THEN** the URL SHALL be replaced with `/settings/remote-access`
+
+#### Scenario: access redirects
+- **WHEN** the user opens `/settings/access`
+- **THEN** the URL SHALL be replaced with `/settings/folder-access`
+
+#### Scenario: vault redirects
+- **WHEN** the user opens `/settings/vault`
+- **THEN** the URL SHALL be replaced with `/settings/secrets`
+
+#### Scenario: instructions redirects
+- **WHEN** the user opens `/settings/instructions`
+- **THEN** the URL SHALL be replaced with `/settings/agent-instructions`
+
+#### Scenario: pi-settings redirects
+- **WHEN** the user opens `/settings/pi-settings`
+- **THEN** the URL SHALL be replaced with `/settings/pi`
+
+#### Scenario: network redirects
+- **WHEN** the user opens `/settings/network`
+- **THEN** the URL SHALL be replaced with `/settings/devices`
+
+#### Scenario: pairing redirects
+- **WHEN** the user opens `/settings/pairing`
+- **THEN** the URL SHALL be replaced with `/settings/devices`
+
+#### Scenario: bare plugins redirects
+- **WHEN** the user opens `/settings/plugins`
+- **THEN** the URL SHALL be replaced with `/settings/add-ons`
+
+#### Scenario: plugins/roles redirects
+- **WHEN** the user opens `/settings/plugins/roles`
+- **THEN** the URL SHALL be replaced with `/settings/default-model`
+
+#### Scenario: advanced redirects
+- **WHEN** the user opens `/settings/advanced`
+- **THEN** the URL SHALL be replaced with `/settings/developer`
+
+#### Scenario: packages redirects
+- **WHEN** the user opens `/settings/packages`
+- **THEN** the URL SHALL be replaced with `/settings/add-ons`
+
+#### Scenario: extensions redirects
+- **WHEN** the user opens `/settings/extensions`
+- **THEN** the URL SHALL be replaced with `/settings/add-ons`
+
+#### Scenario: runtimes redirects
+- **WHEN** the user opens `/settings/runtimes`
+- **THEN** the URL SHALL be replaced with `/settings/services` with the Runtimes tab selected
+
+#### Scenario: skills redirects
+- **WHEN** the user opens `/settings/skills`
+- **THEN** the URL SHALL be replaced with `/settings/library/skills`
+
+#### Scenario: agents redirects
+- **WHEN** the user opens `/settings/agents`
+- **THEN** the URL SHALL be replaced with `/settings/library/agents`
+
+#### Scenario: prompts redirects
+- **WHEN** the user opens `/settings/prompts`
+- **THEN** the URL SHALL be replaced with `/settings/library/prompts`
+
+#### Scenario: themes redirects
+- **WHEN** the user opens `/settings/themes`
+- **THEN** the URL SHALL be replaced with `/settings/library/themes`
+
+#### Scenario: Kept ids open as they are
+- **WHEN** the user opens `/settings/server`, `/settings/sessions`, `/settings/providers`, `/settings/add-ons`, `/settings/openspec`, `/settings/services` or `/settings/developer`
+- **THEN** that page SHALL render and the URL SHALL NOT change
+
+#### Scenario: Unknown id opens the last page used
+- **GIVEN** the last page used on this browser is Chat
+- **WHEN** the user opens `/settings/bogus`
+- **THEN** the URL SHALL be replaced with `/settings/chat` and the Chat page SHALL render
+
 ## MODIFIED Requirements
 
 ### Requirement: Settings panel view
@@ -407,7 +509,7 @@ The pages and their content are those of `mockups/ui-plan.md` §3: **Providers**
 
 Within a page, controls SHALL be grouped into sections by concern, and a control whose effect is gated by another control on the same page SHALL be rendered indented beneath its gating control.
 
-A config key's Save Bar page attribution is resolved from `CONFIG_FIELD_PAGE` by **top-level** key; where one top-level key's fields live on more than one page (for example `auth`: sign-in on Remote access, `auth.bypassHosts` on Devices, `auth.bypassUrls` on Overview), attribution SHALL be resolved by the field's two-segment path. A field SHALL NOT be rendered on a page other than the one it maps to, because the rail dirty dot would then mark the wrong page.
+A config key's Save Bar page attribution is resolved from `CONFIG_FIELD_PAGE` by **top-level** key, mapped to the new page ids (for example `net`, `trustedNetworks` and `pairing` → `devices`; `editor` → `chat`); where one top-level key's fields live on more than one page, attribution SHALL be resolved per field by its two-segment path: `auth.bypassHosts` → `devices`, `auth.bypassUrls` → `security-overview`, the sign-in fields of `auth` → `remote-access`. A field SHALL NOT be rendered on a page other than the one it maps to, because the rail dirty dot would then mark the wrong page.
 
 **Exception — advisory remediation controls.** A page MAY render a control that writes another page's key when ALL of the following hold: the control is part of an advisory whose condition is surfaced to the user on the rendering page (the condition MAY also be reported on non-UI surfaces such as a log or an API field); the advisory names the setting being changed and the page that owns it; and the advisory also offers navigation to the owning page. Such a control is NOT a field: it SHALL NOT render the owning page's editor, SHALL write a single determinate value rather than expose the value space, and SHALL be reachable only while its advisory condition holds. The dirty state SHALL be attributed to the **owning** page, unchanged — the exception permits the write, it does not re-attribute it.
 
@@ -467,6 +569,14 @@ A config key's Save Bar page attribution is resolved from `CONFIG_FIELD_PAGE` by
 - **THEN** the `tunnel.watchdog.*` fields SHALL appear under its Advanced as "Keep the link alive"
 - **AND** the Server page SHALL render no tunnel field, only a row linking to Remote access
 
+#### Scenario: auth fields light their own pages
+- **WHEN** the user edits "Hosts that skip sign-in" (`auth.bypassHosts`), then "Paths that skip sign-in" (`auth.bypassUrls`), then a sign-in provider field of `auth`
+- **THEN** the dirty dot SHALL appear on Devices, then on Overview, then on Remote access, and on no other page
+
+#### Scenario: Moved keys light their new pages
+- **WHEN** the user edits a `trustedNetworks` entry, then the `editor` large-file limit
+- **THEN** the dirty dot SHALL appear on Devices, then on Chat
+
 #### Scenario: Dependent control is indented
 - **WHEN** the Server page renders `shutdownIdleSeconds`
 - **THEN** it SHALL be rendered beneath the `autoShutdown` switch that gates it, shown only while that switch is on
@@ -516,7 +626,7 @@ A config key's Save Bar page attribution is resolved from `CONFIG_FIELD_PAGE` by
 - **AND** it SHALL keep the page id and URL segment `services`
 
 ### Requirement: Canonical and legacy settings URLs
-The settings panel SHALL be addressable at the canonical path `/settings/:page?` and SHALL continue to honor the legacy query form `/settings?tab=<id>` indefinitely. Resolution SHALL run inside the single mounted panel in this order: (1) a valid route `:page`; (2) a valid legacy `?tab=<id>`, which SHALL trigger a history-`replace` navigation to `/settings/<id>`; (3) otherwise the last page used (see "Settings opens on the last page used") via history-`replace`. Old page ids SHALL never be dropped: the alias map SHALL be applied before validation and an aliased `:page` SHALL be replace-navigated to its new home: `general → appearance`, `security → security-overview`, `gateway → remote-access`, `remote → other-dashboards`, `servers → other-dashboards`, `access → folder-access`, `vault → secrets`, `pi-settings → pi`, `instructions → agent-instructions`, `advanced → developer`, `packages → add-ons`, `extensions → add-ons`, `plugins` (bare) `→ add-ons`, `runtimes → services` (Runtimes tab), and `skills`, `agents`, `prompts`, `themes → library/<tab>` (matching tab, for example `/settings/agents → /settings/library/agents`). A canonical `/settings/:page?/:sub?` URL MAY additionally carry the one-shot `?scroll=<section data-testid>` parameter, which the panel consumes and removes (see "Page navigation accepts an optional section scroll target"); it SHALL NOT affect page resolution.
+The settings panel SHALL be addressable at the canonical path `/settings/:page?` and SHALL continue to honor the legacy query form `/settings?tab=<id>` indefinitely. Resolution SHALL run inside the single mounted panel in this order: (1) a valid route `:page`; (2) a valid legacy `?tab=<id>`, which SHALL trigger a history-`replace` navigation to `/settings/<id>`; (3) otherwise the last page used (see "Settings opens on the last page used") via history-`replace`. Old page ids SHALL never be dropped: the alias map SHALL be applied before validation and an aliased `:page` SHALL be replace-navigated to its new home: `general → appearance`, `security → security-overview`, `gateway → remote-access`, `remote → other-dashboards`, `servers → other-dashboards`, `access → folder-access`, `vault → secrets`, `pi-settings → pi`, `instructions → agent-instructions`, `network → devices`, `pairing → devices`, `advanced → developer`, `packages → add-ons`, `extensions → add-ons`, `plugins` (bare) `→ add-ons`, `plugins/roles → default-model`, `runtimes → services` (Runtimes tab), and `skills`, `agents`, `prompts`, `themes → library/<tab>` (matching tab, for example `/settings/agents → /settings/library/agents`). The full table is "Retired settings page ids redirect". A canonical `/settings/:page?/:sub?` URL MAY additionally carry the one-shot `?scroll=<section data-testid>` parameter, which the panel consumes and removes (see "Page navigation accepts an optional section scroll target"); it SHALL NOT affect page resolution.
 
 #### Scenario: Canonical page URL
 - **WHEN** the user opens `/settings/devices`
@@ -1244,6 +1354,12 @@ The panel's internal page-navigation helper SHALL accept an optional target iden
 The internal helper's scroll target SHALL be transient and SHALL NOT be encoded in the route. The only query-encoded section target is the external one-shot `?scroll=` parameter, which is honoured only on a canonical `/settings/:page?/:sub?` URL (see "Canonical and legacy settings URLs").
 
 Navigation from outside the panel MAY name a section with a one-shot `?scroll=<section data-testid>` query parameter on a canonical `/settings/:page?/:sub?` URL (alias, invalid-page and legacy `?tab=` rewrites MAY drop it). The panel SHALL consume it exactly once: after the destination page's data has loaded and the page has rendered, it SHALL scroll the element with that `data-testid` into view and then remove the parameter with a history replace (any `:sub` segment preserved, no extra history entry). A parameter naming no rendered element SHALL be removed without scrolling. If the page data never loads, the parameter MAY remain and no scroll SHALL occur. A value that is not 1–64 characters of `[A-Za-z0-9_-]` SHALL be removed without querying the DOM, and no value SHALL cause the panel to fail to render. The parameter SHALL NOT change which page renders, and SHALL also be honoured when it arrives while the panel is already mounted, including a repeat arrival of the same value.
+
+For settings search (`settings-search`), the helper's scroll target SHALL also accept a field: every field in the search index SHALL carry a new scroll target, beyond today's section allowlist, and a field inside a collapsed Advanced section SHALL open that section before scrolling.
+
+#### Scenario: Scroll to a field under Advanced
+- **WHEN** navigation is requested to the Devices page with the "Hosts that skip sign-in" field as the scroll target
+- **THEN** the panel SHALL open Devices ▸ Advanced and scroll that field into view
 
 #### Scenario: Navigate with a scroll target
 - **WHEN** navigation is requested to the pi page with the Pi runtime section as the scroll target

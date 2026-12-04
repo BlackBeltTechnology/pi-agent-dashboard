@@ -48,18 +48,36 @@ While shown, the lockout screen SHALL poll `/api/health` every 2 s. When this br
 
 ### Requirement: Expired authorization is told apart from never authorized
 
-When `/api/health` reports `localProof: "expired"`, the lockout screen SHALL show, above the command, the warning "Your access expired after 12 hours idle. Run the command again." The idle span named SHALL be the local-proof cookie's real idle window. Everything else on the screen and every refusal SHALL be the same as for a browser that was never authorized.
+This is a server change: `/api/health` SHALL report `localProof: "expired"` when the browser presented a local-proof cookie that has expired (12 h idle, or the 30-day absolute expiry). The lockout screen SHALL then show, above the command, the warning "Your access expired. Run the command again." without naming a duration. Everything else on the screen and every refusal SHALL be the same as for a browser that was never authorized.
 
 #### Scenario: Expired copy
 
 - **GIVEN** this browser's local-proof cookie was last used more than 12 hours ago
 - **WHEN** the dashboard loads
-- **THEN** the lockout screen SHALL show "Your access expired after 12 hours idle. Run the command again."
+- **THEN** the lockout screen SHALL show "Your access expired. Run the command again." and SHALL NOT name a number of hours
+
+#### Scenario: Absolute expiry is reported as expired
+
+- **GIVEN** this browser's local-proof cookie was issued more than 30 days ago and used within the last 12 hours
+- **WHEN** the dashboard loads
+- **THEN** `/api/health` SHALL report `localProof: "expired"` and the lockout screen SHALL show "Your access expired. Run the command again."
 
 #### Scenario: Expired admits nothing
 
 - **WHEN** a request presents an idle-expired local-proof cookie
 - **THEN** it SHALL be refused exactly like a request with no cookie
+
+### Requirement: The lockout screen helps when the command opens another browser
+
+The lockout screen SHALL say: "Opened in another browser? Run the command, then paste the one-time link it prints into this browser." The UI SHALL NOT show any link or token and SHALL offer no control to copy one. This SHALL NOT weaken local proof: the screen stays locked until this browser presents a valid local-proof cookie.
+
+#### Scenario: No cookie arrives in this browser
+
+- **GIVEN** the lockout screen is shown in a browser that is not the default browser
+- **WHEN** the operator ran `pi-dashboard open` and no local-proof cookie reached this browser
+- **THEN** the screen SHALL still show "Copy command" and the line "Opened in another browser? Run the command, then paste the one-time link it prints into this browser."
+- **AND** it SHALL show no link or token and no "Copy link" control
+- **AND** the screen SHALL stay locked
 
 ### Requirement: Every security prompt says why it appears
 

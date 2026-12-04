@@ -126,19 +126,19 @@ function Advanceds({ open }: { open: boolean }) {
         <Row label="Host check" keyName="hostGate.mode" help="Refuses requests that arrive under a host name not on the list. This is what stops DNS rebinding. Report only just logs." testId="host-check-mode">
           <Select value={mode} onChange={setMode} label="Host check" options={[{ value: "enforce", label: "Enforce (recommended)" }, { value: "report", label: "Report only" }]} />
         </Row>
-        <ListEditor label="Extra allowed host names" keyName="hostGate.allowedHosts" items={hosts} onChange={setHosts} addLabel="Add host name" empty="None added. The presets fill the list for you."
+        <ListEditor label="Extra allowed host names" keyName="allowedHosts" items={hosts} onChange={setHosts} addLabel="Add host name" empty="None added. Local hosts need no entry."
           help="Bare host names only: no https:// and no port. Admitted now: localhost, any IP address, *.local, live-preview hosts." />
-        <Row label="Listen on" keyName="access.listen" testId="listen-on"
+        <Row label="Listen on" keyName="bindHost" testId="listen-on"
           help="This computer only: other devices cannot connect. All network cards: anything on your Wi-Fi or LAN can reach the port; the host check and pairing still apply. One address: en0 · 192.168.10.172 or utun0 · 100.74.191.63 (tailnet).">
           <Select value={listen} onChange={setListen} label="Listen on" options={[{ value: "local", label: "This computer only" }, { value: "all", label: "All network cards" }, { value: "specific", label: "One address" }]} />
         </Row>
-        <Row label="Trusted Types" keyName="trustedTypes" help="Blocks risky script injection in the browser. Enforce without testing can break pages, so it starts as report only.">
+        <Row label="Trusted Types" keyName="security.trustedTypes" help="Blocks risky script injection in the browser. Enforce without testing can break pages, so it starts as report only.">
           <Select value={tt} onChange={setTt} label="Trusted Types" options={[{ value: "default", label: "Default (report only)" }, { value: "enforce", label: "Enforce" }, { value: "off", label: "Off" }]} />
         </Row>
-        <Row label="Content Security Policy" keyName="csp.mode" help="Which scripts and sites a page may load. Report only logs what it would block." testId="csp">
+        <Row label="Content Security Policy" keyName="PI_DASHBOARD_CSP (environment)" help="Which scripts and sites a page may load. Report only logs what it would block." testId="csp">
           <Select value={csp} onChange={setCsp} label="Content Security Policy" options={[{ value: "report", label: "Report only" }, { value: "enforce", label: "Enforce" }, { value: "off", label: "Off" }]} />
         </Row>
-        <ListEditor label="Paths that skip sign-in" keyName="security.bypassUrlPrefixes" items={bypass} onChange={setBypass} addLabel="Add path" empty="None. Every request needs sign-in or pairing."
+        <ListEditor label="Paths that skip sign-in" keyName="auth.bypassUrls" items={bypass} onChange={setBypass} addLabel="Add path" empty="None. Every request needs sign-in or pairing."
           help="Requests to these paths are not checked. Add one only for webhooks you trust, such as /webhooks/github." />
         <Row label="Trust whole networks" status={<SettingsStatusPill tone="warning">Legacy</SettingsStatusPill>} help="Today: off. Pairing each device is used instead. The switch and the network list live in Devices > Advanced.">
           <button type="button" className={TEXT_BTN}>Open Devices</button>
@@ -163,7 +163,7 @@ function Overview({ start = "local", pick, saved: savedProp, advancedOpen = fals
         <section className="mb-6" data-testid="who-can-reach">
           <div className="mb-2 flex min-h-[24px] items-center gap-1.5">
             <h3 className="text-[13px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">Who can reach this dashboard</h3>
-            <HelpTip label="Who can reach this dashboard" keyName="access.listen, hostGate.allowedHosts, trustMode, tunnel.enabled">Each answer sets the listen address, allowed host names, device pairing and the tunnel together.</HelpTip>
+            <HelpTip label="Who can reach this dashboard" keyName="bindHost, network.trustMode, tunnel.enabled, hostGate.mode">Each answer sets the listen address, device pairing, the tunnel and the host check together.</HelpTip>
           </div>
           <div role="radiogroup" aria-label="Who can reach this dashboard" className="flex flex-col gap-2">
             {PRESETS.map((p) => (

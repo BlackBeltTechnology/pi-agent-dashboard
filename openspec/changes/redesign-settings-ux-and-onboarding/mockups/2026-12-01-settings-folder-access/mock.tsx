@@ -116,7 +116,7 @@ function dialogFor(ctl: Ctl, fixed = false) {
     onConfirm={() => { ctl.setTrusted(ctl.trusted.filter((t) => t !== c.id)); done(); }} />;
 }
 
-function Body({ ctl, folder = false, yolo: y0 = null, yoloScope: s0 = "folder", review: v0 = false, trustSwitch: t0 = false, gateOff = false, advancedOpen = false, live, r = "", onDirty }: Opts & { ctl: Ctl; onDirty?: (d: boolean) => void }) {
+function Body({ ctl, folder = false, yolo: y0 = null, yoloScope: s0 = "folder", review: v0 = false, trustSwitch: t0 = true, gateOff = false, advancedOpen = false, live, r = "", onDirty }: Opts & { ctl: Ctl; onDirty?: (d: boolean) => void }) {
   const [yolo, setYolo] = useState(y0);
   const [scope, setScope] = useState(s0);
   const [mins, setMins] = useState("15");
@@ -196,11 +196,11 @@ function Body({ ctl, folder = false, yolo: y0 = null, yoloScope: s0 = "folder", 
         </Section>
       </Fix>
 
-      <Fix n={`${r}${folder ? 4 : 5}`} tip="Off by default, listed when on" block>
+      <Fix n={`${r}${folder ? 4 : 5}`} tip="On by default, listed when on" block>
         <Section title="Trusted in pi" testId="pi-trust"
           help="Trusting a folder lets pi start every extension and MCP server found there, including ones added later. That is wider than folder access.">
-          <Row label="Trust folders in pi when I add them" testId="trust-new" note={trustNew ? "Wider than access: pi starts any extension or server it finds." : undefined} noteTone="warning">
-            <Switch checked={trustNew} onChange={setTrustNew} label="Trust folders in pi when I add them" />
+          <Row label="Trust folders added without a dialog" def="On" help={"Dialogs always open with \"Trust this folder\" off."} testId="trust-new" note={trustNew ? "Wider than access: pi starts any extension or server it finds." : undefined} noteTone="warning">
+            <Switch checked={trustNew} onChange={setTrustNew} label="Trust folders added without a dialog" />
           </Row>
           {(folder ? trusted.filter((t) => t === "dash") : trusted).map((t) => (
             <ItemRow key={t} testId={`trusted-${t}`} icon={mdiShieldCheckOutline} title={nameOf(t)} meta="Extensions and servers start without asking"

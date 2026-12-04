@@ -6,7 +6,7 @@
 // Feature map (today -> now):
 //   Local-proof banner + "Failed to load settings" dead end -> S0 "Open on this computer" (Copy command, auto-unlock, Why?, expired copy)
 //   Landing checklist "Connect a model provider" (drops into full Settings) -> S2 Connect a model (inline, Test & save)
-//   Landing "Create your first project" / pin folder -> S4 Project folder (one access question, trust opt-in unchecked)
+//   Landing "Create your first project" / pin folder -> S4 Project folder (add folder, trust opt-in unchecked)
 //   Landing "Start your first session" -> S6 Ready (ticks only verified steps)
 //   Provider "Skip" (providersSkipped) -> "Skip for now" on S2; Ready shows it as not connected
 //   Pair a device (Security > Devices) -> S5 Pair your phone (only for the phone presets)
@@ -255,11 +255,11 @@ function Folder({ s, set }: { s: S; set: (p: Partial<S>) => void }) {
         </div>
       </div>
       <div className={`${CARD} mt-3`} data-testid="setup-access">
-        <Row label={`Let pi read and change files in ${FOLDER} and below?`} help="Without this, pi asks before every file. You can take it back in Settings › Security & access › Folder access." />
+        <Row label={`Add ${FOLDER} as a working folder?`} help="pi asks through the normal access prompt the first time it needs access." />
         <div className="mt-3 flex items-center gap-3">
           {s.allowed
-            ? <span role="status" data-testid="setup-allowed" className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--severity-success-fg)]"><Icon path={mdiCheckCircle} size={0.7} aria-hidden />Allowed in {FOLDER}</span>
-            : <><button type="button" data-testid="setup-allow" onClick={() => set({ allowed: true })} className={BTN_PRIMARY}>Allow</button><button type="button" className={BTN} onClick={noop}>Not now</button></>}
+            ? <span role="status" data-testid="setup-allowed" className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--severity-success-fg)]"><Icon path={mdiCheckCircle} size={0.7} aria-hidden />Added {FOLDER}</span>
+            : <><button type="button" data-testid="setup-add-folder" onClick={() => set({ allowed: true })} className={BTN_PRIMARY}>Add folder</button><button type="button" className={BTN} onClick={noop}>Not now</button></>}
         </div>
       </div>
       <div className={`${CARD} mt-3`}>
@@ -340,10 +340,10 @@ function Ready({ s, set }: { s: S; set: (p: Partial<S>) => void }) {
         <CheckRow ok title={preset.title} detail={preset.changes[0]} />
         <CheckRow ok={prov} title="Model provider" detail={prov ? `${p.name.replace(" API key", "")} connected · ${s.count} models available (tested)` : s.test === "skipped" ? "Skipped. pi cannot answer until a provider is connected." : "Not connected yet."} fix="Connect" onFix={() => set({ step: "provider", test: "idle" })} />
         <CheckRow ok={prov && !!s.model} title="Default model" detail={s.model ? `${s.model} for new sessions` : prov ? "Not chosen yet." : "Needs a model provider first."} fix={prov ? "Choose" : undefined} onFix={() => set({ step: "model" })} />
-        <CheckRow ok={s.allowed} title="Project folder" detail={s.allowed ? `${FOLDER}: pi may read and change files. Extensions start automatically: ${s.trustExt ? "yes" : "no"}.` : `${FOLDER} is not allowed yet.`} fix="Allow" />
+        <CheckRow ok={s.allowed} title="Project folder" detail={s.allowed ? `${FOLDER} added. Extensions start automatically: ${s.trustExt ? "yes" : "no"}.` : `${FOLDER} is not added yet.`} fix="Add folder" />
         {s.preset !== "local" && <CheckRow ok={s.pair === "paired"} title="Phone" detail={s.pair === "paired" ? "Dana's iPhone is paired." : "No phone paired yet."} fix="Pair" />}
       </ul>
-      {!can && <div className="mt-3"><SettingsNotice tone="warning">Connect a model and allow the folder to start a session. Both are one click from here.</SettingsNotice></div>}
+      {!can && <div className="mt-3"><SettingsNotice tone="warning">Connect a model and add a folder to start a session. Both are one click from here.</SettingsNotice></div>}
       <div className="mt-4">
         {s.started
           ? <div role="status" data-testid="setup-started" className="inline-flex items-center gap-2 text-[14px] font-semibold text-[var(--severity-success-fg)]"><Spinner />Opening claude-sonnet-5-5 in {FOLDER}…</div>
@@ -481,8 +481,8 @@ const mock: Mock = {
       why: "The model list comes from the tested provider; one plain access question; trust box is off (F5).",
       steps: [
         STEP("default model", <Fix n={7} tip="Real ModelSelector, tested models" block><SetupFlow init={{ step: "model", ...OK, model: "claude-sonnet-5-5" }} /></Fix>, 560),
-        STEP("folder", <Fix n={8} tip="One question; trust box unchecked" block><SetupFlow init={{ step: "folder", ...OK, model: "claude-sonnet-5-5" }} /></Fix>, 700),
-        STEP("allowed", <SetupFlow init={{ step: "folder", ...OK, model: "claude-sonnet-5-5", allowed: true }} />, 700),
+        STEP("folder", <Fix n={8} tip="Add folder; trust box unchecked" block><SetupFlow init={{ step: "folder", ...OK, model: "claude-sonnet-5-5" }} /></Fix>, 700),
+        STEP("added", <SetupFlow init={{ step: "folder", ...OK, model: "claude-sonnet-5-5", allowed: true }} />, 700),
       ],
     },
     {
@@ -511,7 +511,7 @@ const mock: Mock = {
         { say: "Continue", target: "setup-continue", act: "click" },
         { say: "Use the recommended model", target: "setup-use-recommended", act: "click", expect: (d) => !!d.querySelector('[data-testid="setup-model-picked"]') },
         { say: "Continue", target: "setup-continue", act: "click" },
-        { say: "Allow the folder", target: "setup-allow", act: "click" },
+        { say: "Add the folder", target: "setup-add-folder", act: "click" },
         { say: "The extensions switch stays off", target: "setup-trust-ext", act: "spot" },
         { say: "Continue", target: "setup-continue", act: "click" },
         { say: "Only verified steps are ticked", target: "setup-summary", act: "spot" },
@@ -574,7 +574,7 @@ const mock: Mock = {
       script: [
         { say: "Skip for now", target: "setup-skip", act: "click", expect: (d) => !!d.querySelector('[data-testid="setup-skipped-model"]') },
         { say: "Model steps stay amber", target: "setup-indicator", act: "spot" },
-        { say: "Allow the folder", target: "setup-allow", act: "click" },
+        { say: "Add the folder", target: "setup-add-folder", act: "click" },
         { say: "Continue", target: "setup-continue", act: "click", expect: (d) => !!d.querySelector('[data-testid="setup-ready"]') },
         { say: "Ready says what is missing", target: "setup-summary", act: "spot" },
         { say: "Connect jumps back", target: "setup-fix-connect", act: "click", expect: (d) => !!d.querySelector('[data-testid="provider-anthropic"]') },

@@ -53,43 +53,86 @@ Agent instructions, Folder access); the DirectorySettings surface becomes those 
 opens from the first item of the folder-cog menu (`FolderActionsMenu`, item
 `directory-settings` relabelled "Folder settings"; "Remove from sidebar" last). Group
 sessions by, Unpin, Project setup, Refresh folder and Index now move into Folder settings;
-their exact placement is mocked and approved before build (task 16.3). Settings opens on the last page used and
+Group sessions by goes to Folder settings ▸ Session cards; Unpin, Project setup,
+Refresh folder and Index now await a placement mock approved before build (task 16.3). Settings opens on the last page used and
 renders the shell before data arrives (skeletons, not a full-panel loading line).
 
 ## A3 — Search
 
-The rail search box (combobox) searches a static index built from the page registry:
-page titles, row labels, HelpTip text, config keys, plugin page titles. Results replace
-the page list in the rail, grouped by page; the open page stays. Enter/click navigates
-via the existing section-scroll target and pulses the field. `/` and ⌘K focus it.
+The rail search box (combobox) searches one index merged at runtime: a static part built
+from the built-in page registry (page titles, row labels, HelpTip text, keywords, config
+keys, the Get started steps) plus the runtime list of add-on settings pages (`/api/plugins`).
+Results replace the page list in the rail, grouped by page; the open page stays. Enter /
+click navigates and pulses the field; field-level jumps (and opening an Advanced block)
+need new scroll targets beyond today's section allowlist (`SCROLL_TARGET_RE`,
+`packages/client/src/components/settings/SettingsPanel.tsx:626`). `/` and ⌘K focus it.
+Esc keeps the existing shortcut: with text it clears the box; in an empty box it closes
+Settings (url-routing).
 
 ## A4 — Save contract
 
 One draft store for the whole shell: rows write to the draft; the Save bar shows
 dirty / saved / needs-restart; each rail item shows a dirty dot; entity actions call
 their APIs at once; Remove / Unpair / Uninstall confirm (#1216). Editors (pi JSON, Agent
-instructions, service JSON) register as draft sources; invalid JSON blocks Save.
+instructions, service JSON) register as draft sources; invalid JSON blocks Save. Exceptions
+that apply at once (no draft): Session cards and Group sessions by. Dirty attribution uses
+`CONFIG_FIELD_PAGE` (`SettingsPanel.tsx:353`) re-pointed to the new page ids, with `auth`
+resolved per field. The pi page sends ONE request per Save: a raw write of the JSON when
+the JSON tab is dirty (it already contains Form edits), else the typed PATCH.
 
 ## A5 — First-run setup
 
-The setup steps render on the start page (`LandingPage` slot of the shell), under
-today's greeting, inside the full dashboard; `/setup` deep-links there. Resumable from
-server-verified state: providers with a tested key, a Default model set, a granted folder,
-an optional paired device. "Skip setup" hides it for the current visit only. Settings
-shows "Get started k of N" until done and opens the start page at the next step. "Other provider" opens the
-same Add provider dialog as Models ▸ Providers.
+The setup steps render on the start page (`LandingPage`,
+`packages/client/src/components/shell/LandingPage.tsx:314`), under today's greeting,
+inside the full dashboard; `/setup` deep-links there. Step state is DERIVED live; nothing
+new is persisted:
+
+| Step | Done when |
+|---|---|
+| Welcome | current config matches a preset, or differs from first-run defaults (upgraded install: shown done, Continue writes nothing) |
+| Connect a model | a provider has a stored credential and its model list loads (re-tested on load; `provider-health-cache.ts` is in-memory only, a speed-up) |
+| Default model | `defaultModel` is set and resolves |
+| Project folder | at least one folder is pinned: the user chooses a folder and adds it as a working folder; no access grant is created (pi asks through the normal prompt later) |
+| Pair your phone | optional; "Pair later" counts as done |
+
+"Skip setup" hides it for the current visit only. Settings shows "Get started k of N"
+until done and opens the start page at the next step. "Other provider" opens the same Add
+provider dialog as Models ▸ Providers.
 
 ## A6 — Security easing (all protections kept)
 
-UI-only changes over the existing endpoints: the lockout screen polls the health
-verdict; trust presets write the existing host-gate, trust-mode, tunnel and sign-in keys
-together; one access prompt per project root uses the existing grant scope; "Trust this
-folder" defaults off; the init-hook prompt is shown only when a hook exists; sudo uses the
-existing grace window. Config formats and keys do not change.
+Mostly UI over existing endpoints, with these named server / protocol changes:
+
+- Lockout: `/api/health` adds `localProof: "expired"` when a presented local-proof cookie
+  has expired (today it only reports `"required"`,
+  `packages/server/src/routes/system-routes.ts:1278`; expired and missing both read
+  `null` in `packages/server/src/auth/local-proof.ts:96-98`). The screen polls every 2 s
+  and, for the different-browser case, says: "Opened in another browser? Run the command, then
+  paste the one-time link it prints into this browser." (no link or token shown by the UI).
+- Trust presets write only existing keys together on Save: `bindHost`,
+  `network.trustMode`, `tunnel.enabled`, `hostGate.mode`, sign-in via the existing auth
+  keys; never `allowedHosts` (host-admission admits loopback, IP literals, `*.local` and
+  live tunnel hosts; operator entries are preserved). `PI_DASHBOARD_HOST_GATE` wins and
+  shows "Set by environment". New gating: the tunnel stays offline until sign-in or a
+  paired device guards it.
+- One access prompt per project root and action: the pending-grant registry groups by
+  (project root, action) for display (today `(plane, action, subject)`,
+  `packages/server/src/pending-grant-registry.ts:78`); per-denial verdicts and deny memory
+  stay; grants still come only from prompts.
+- Sudo: the credential response message gains an optional per-answer remember window
+  (≤ 60 min, clamped like `cacheMinutes`), browser → server → bridge.
+- "Trust this folder" is off on every dialog open; the `sources.pinned` switch shows its
+  real value as "Trust folders added without a dialog". No default changes.
+- The init-hook prompt appears only when a hook exists.
+- Folder settings renders the folder-menu `maintenance` contributions (Refresh folder,
+  KB Index now) as buttons through the unchanged contribution API; its refresh request
+  goes to the server, so it works with no sidebar section mounted.
 
 ## A7 — Model names before the first session
 
-`toRow` and `catalogueRowToModelInfo` pass `name` through; the closed `ModelSelector`
+`RegistryModel` (`packages/server/src/routes/models-introspection-routes.ts:18-32`) and
+`CatalogueModelRow` (`packages/shared/src/model-catalogue.ts:21-30`) gain `name`; `toRow`
+(`:51`) and `catalogueRowToModelInfo` (`:44`) pass it through; the closed `ModelSelector`
 shows the name with `provider/id` as its tooltip. Verified on a fresh install with no
 session ever started.
 
@@ -99,6 +142,9 @@ session ever started.
   the existing tests; `code-simplification` after each page.
 - Moving controls breaks muscle memory: aliases redirect old ids, and search finds every
   control.
+- Restart moves to System ▸ Server and keeps `settings-restart-button`,
+  `settings-restart-pending-dot` and `data-restart-pending` (asserted by
+  `tests/e2e/bind-reachability-advisory.spec.ts`).
 - Security wording changes touch reviewed prompts: `security-hardening` review per prompt.
 
 # Part B — Mock site player (review tooling)
@@ -268,7 +314,7 @@ Binding for the build; recorded from the planning session. Mocks remain the sour
 
 ## User decisions
 
-1. Settings is GLOBAL ONLY: no scope switch, no "Applies to" picker, no folder banner, no Inherited / Set in this folder chips inside Settings (the folder-scope mock's A and C are rejected). A global row that some folder overrides may say so ("1 different in 1 folder"): B, frame 3 of mockups/2026-12-03-folder-scope-question.
+1. Settings is GLOBAL ONLY: no scope switch, no "Applies to" picker, no folder banner, no Inherited / Set in this folder chips inside Settings (the folder-scope mock's A and C are rejected). A global row that some folder overrides may say so ("Differs in N folder(s)"): B, frame 3 of mockups/2026-12-03-folder-scope-question.
 2. Folder settings = a separate surface, titled with the folder's full name ("in <parent path>"), showing only the folder pages: Add-ons, Library, Session cards, Agent instructions, Folder access. Mocks: mockups/2026-12-03-folder-scope-question frame 4, and the B frames of mockups/2026-12-01-settings-folder-scope.
 3. The way in: the folder header's existing folder-cog menu (FolderActionsMenu). "Folder settings" (renamed from "Directory Settings"; the old name and routes keep redirecting) is the FIRST item, "Remove from sidebar" the LAST. These move out of the menu into Folder settings: Group sessions by, Unpin, Project setup, Refresh folder, Index now. Skill Atlas moves to Library. Mock: mockups/2026-12-03-card-menus.
 4. Session card ⋮ menu: NO change (deferred to a later change).
@@ -325,3 +371,8 @@ C23 Esc in an empty search box does nothing.
 C24 Test & save times out after 15 s: "Couldn't reach <provider>. Check your network and try again." + Retry; network failure shows the same message.
 C25 Malformed or unknown `:encodedCwd`: Folder settings shows "This folder isn't in your sidebar" with a link back to the dashboard.
 
+## Doubt review cycle 1 (2026-12-03) — user decisions
+
+- U1 Setup "Project folder" = choose a folder and add it as a working folder (pin); no access grant; pi asks through the normal prompt later.
+- U2 The `sources.pinned` switch shows its real value (on by default), labelled "Trust folders added without a dialog".
+- Esc keeps the existing shortcut (empty search box → closes Settings); replaces C23.

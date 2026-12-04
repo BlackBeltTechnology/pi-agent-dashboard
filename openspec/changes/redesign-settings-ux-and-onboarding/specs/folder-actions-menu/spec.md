@@ -55,7 +55,7 @@ another's.
 Menu items SHALL be grouped by concern under host-defined headings, rendered in a stable
 order. A group SHALL render only when it contains at least one item.
 
-The menu SHALL open with the item "Folder settings" (formerly "Directory Settings") above every group and SHALL end with "Remove from sidebar" below every group. Between them the taxonomy SHALL be the four verb groups `WORKSPACE · DIRECTORY · CREATE · OPEN`; the former `MAINTENANCE` group (the unified refresh and the KB action item) moves to Folder settings. Grouping SHALL be by verb, never one
+The menu SHALL open with the item "Folder settings" (formerly "Directory Settings") above every group and SHALL end with "Remove from sidebar" below every group. Between them the taxonomy SHALL be the four verb groups `WORKSPACE · DIRECTORY · CREATE · OPEN`; the menu SHALL stop rendering the `maintenance` group. The plugin runtime API SHALL stay unchanged: Folder settings SHALL render the folder-menu contributions of group `maintenance` (for example KB "Index now" and core "Refresh folder") as buttons, through the same contribution objects. Grouping SHALL be by verb, never one
 group per plugin — per-plugin grouping produces single-item groups and leaks the extension
 architecture into the user's mental model. Every action previously rendered by a slot pill
 SHALL be an item in this taxonomy or a control in Folder settings:
@@ -69,8 +69,8 @@ SHALL be an item in this taxonomy or a control in Folder settings:
 Group membership SHALL respect the folder's existing placement gating rather than widening it:
 an add-to-workspace item SHALL appear only where that affordance renders today, a
 and a remove-from-workspace item only for workspace-owned folders. The menu SHALL NOT contain
-pin / unpin, Group sessions by (urgency sort), Project setup, Skill Atlas, Refresh folder or
-Index now items; they live in Folder settings (Skill Atlas on Settings ▸ Library ▸ Skills).
+the Pin / Unpin toggle, Group sessions by (urgency sort), Project setup, Skill Atlas, Refresh folder or
+Index now items; they live in Folder settings (Skill Atlas on Settings ▸ Library ▸ Skills). This prohibition covers only the Pin / Unpin toggle: "Remove from sidebar" (which sends `unpin_directory`) stays the menu's last item.
 
 The `directory` group SHALL additionally contain a **manage-worktrees** item,
 opening the shared worktree list in `manage` mode for that folder's `cwd`. It is
@@ -125,11 +125,23 @@ mounted.
 - **WHEN** the menu opens
 - **THEN** the workspace group heading SHALL NOT render
 
+#### Scenario: Maintenance contributions render in Folder settings
+- **GIVEN** the KB plugin contributes a folder-menu item "Index now" in group `maintenance`
+- **WHEN** the folder actions menu opens and then Folder settings opens for the same folder
+- **THEN** the menu SHALL render no `maintenance` group and no "Index now" item
+- **AND** Folder settings SHALL render "Index now" as a button from the same contribution object, and activating it SHALL run that contribution's action
+
+#### Scenario: Remove from sidebar is not a pin item
+- **GIVEN** a pinned folder outside any workspace
+- **WHEN** the folder actions menu opens
+- **THEN** it SHALL contain no Pin / Unpin toggle
+- **AND** its last item SHALL be "Remove from sidebar"
+
 ### Requirement: The three plain slot refreshes collapse to one
 
 The per-slot plain refresh controls (automations, goals, OpenSpec) SHALL be replaced by a single refresh control in Folder settings, not in the folder actions menu — per-slot refetch is data plumbing leaking into the UI.
 
-Activating it SHALL refresh every slot the folder currently renders: the refreshers registered by plugin sections **and** the host-owned OpenSpec refresher, which is a `SessionList` prop rather than a registration. Defining the fan-out as "registered refreshers" alone would silently exclude OpenSpec. Each section keeps its own data hook. A section that is not mounted is not refreshed, which is harmless because it fetches on mount.
+Activating it SHALL send the refresh request for the folder to the server, so the refresh takes effect even when no sidebar section is mounted (for example when Folder settings is open on a phone). Mounted sections SHALL also refetch: the refreshers registered by plugin sections **and** the host-owned OpenSpec refresher, which is a `SessionList` prop rather than a registration. Each section keeps its own data hook.
 
 The KB controls (`reindex` / `index now` / `retry`) SHALL fold into **one** reindex control in Folder settings that remains distinct from that refresh, because rebuilding an index is not refetching a view. That item SHALL keep the KB stale badge and SHALL reflect the KB's state (retry vs index-now vs reindex) through its label and disabled state, not through separate items.
 
@@ -139,6 +151,11 @@ The KB controls (`reindex` / `index now` / `retry`) SHALL fold into **one** rein
 - **THEN** exactly one plain refresh control SHALL render there
 - **AND** the folder actions menu SHALL render no refresh item
 - **AND** activating it SHALL refetch all three slots, including the host-owned OpenSpec section
+
+#### Scenario: Refresh reaches the server with no section mounted
+- **GIVEN** Folder settings is open for a folder and no sidebar section of that folder is mounted
+- **WHEN** the user activates "Refresh folder"
+- **THEN** the refresh request for that folder SHALL reach the server
 
 #### Scenario: KB reindex stays distinct and badged
 

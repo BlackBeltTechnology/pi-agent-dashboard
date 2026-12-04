@@ -191,7 +191,7 @@ Folder access ▸ "Other grants · N" SHALL list the CORS origins, the KB source
 
 ### Requirement: Security & access ▸ Overview offers three trust presets
 
-Security & access ▸ Overview (page id `security-overview`) SHALL ask "Who can reach this dashboard" with three option cards from `TRUST_PRESETS` only: "Only this computer" ("Nobody else can open the dashboard."), "This computer and my phone" ("Devices on your Wi-Fi, each paired once with a code.") and "From anywhere" ("A private link through a tunnel. Sign-in required."). The saved preset SHALL carry an "In use" pill; only the selected card SHALL list what it changes.
+Security & access ▸ Overview (page id `security-overview`) SHALL ask "Who can reach this dashboard" with three option cards, the three trust presets and nothing else: "Only this computer" ("Nobody else can open the dashboard."), "This computer and my phone" ("Devices on your Wi-Fi, each paired once with a code.") and "From anywhere" ("A private link through a tunnel. Sign-in required."). The saved preset SHALL carry an "In use" pill; only the selected card SHALL list what it changes.
 
 #### Scenario: Cards and saved preset
 
@@ -201,13 +201,13 @@ Security & access ▸ Overview (page id `security-overview`) SHALL ask "Who can 
 
 ### Requirement: A trust preset previews and writes its settings together on Save
 
-Picking a different preset SHALL change nothing until Save. It SHALL show "What will change when you save" with one row per setting as old → new, and the Save bar SHALL count the changes. Save SHALL write together the listen address (`bindHost`), allowed host names (`allowedHosts`), `hostGate.mode`, `network.trustMode` and `tunnel.enabled`. Discard SHALL restore the saved preset. A saved preset that changes `bindHost` SHALL put the Save bar into its restart state.
+Picking a different preset SHALL change nothing until Save. It SHALL show "What will change when you save" with one row per setting as old → new, and the Save bar SHALL count the changes. Save SHALL write together only existing keys: `bindHost`, `network.trustMode`, `tunnel.enabled`, `hostGate.mode` (the preset's value) and the sign-in requirement (existing auth keys). Discard SHALL restore the saved preset. A saved preset that changes `bindHost` SHALL put the Save bar into its restart state.
 
 #### Scenario: Phone preset preview
 
 - **GIVEN** "Only this computer" is in use
 - **WHEN** the operator selects "This computer and my phone"
-- **THEN** the preview SHALL list "Listens on: this computer only → all network cards", "Allowed host names: localhost → + 192.168.10.172, *.local" and "Devices: none needed → pair each one"
+- **THEN** the preview SHALL list "Listens on: this computer only → all network cards" and "Devices: none needed → pair each one" and SHALL NOT list allowed host names
 - **AND** the notice "After saving, pair your phone with a QR code." SHALL show and no config SHALL be written
 
 #### Scenario: Saved phone preset leads to pairing
@@ -219,17 +219,19 @@ Picking a different preset SHALL change nothing until Save. It SHALL show "What 
 #### Scenario: Anywhere preset needs sign-in first
 
 - **WHEN** the operator selects "From anywhere"
-- **THEN** the preview SHALL list "Tunnel: off → on (zrok)", "Sign-in: not needed → required first" and "Allowed host names: localhost → + the tunnel address"
+- **THEN** the preview SHALL list "Tunnel: off → on (zrok)" and "Sign-in: not needed → required first"
 - **AND** the notice "The tunnel stays off until sign-in is set up." SHALL show
 
 ### Requirement: Trust presets never weaken a protection
 
-Every preset SHALL write `hostGate.mode: "enforce"` and `network.trustMode: "pair"`, and SHALL NOT write `"report"`, `"legacy"` or `requireLocalProof`. Allowed host names SHALL come from detected interface addresses, `*.local` and the tunnel host, never a blanket private range. "From anywhere" SHALL NOT bring the tunnel online until sign-in (a provider with at least one allowed person) or a paired device guards it.
+Every preset SHALL write `network.trustMode: "pair"` and SHALL NOT write `hostGate.mode: "report"`, `"legacy"`, `allowedHosts` or `requireLocalProof`. Host admission already admits loopback, IP literals, `*.local` and live tunnel hosts; operator `allowedHosts` entries SHALL be preserved. New server gating: "From anywhere" SHALL NOT bring the tunnel online until sign-in (a provider with at least one allowed person) or a paired device guards it.
 
 #### Scenario: No blanket private range
 
+- **GIVEN** config stores `allowedHosts: ["pi.example.test"]`
 - **WHEN** "This computer and my phone" is saved on a computer whose Wi-Fi address is `192.168.10.172`
-- **THEN** `allowedHosts` SHALL gain `192.168.10.172` and `*.local` and SHALL NOT gain any CIDR covering private ranges
+- **THEN** `allowedHosts` SHALL still be exactly `["pi.example.test"]` and SHALL NOT gain any address or CIDR
+- **AND** a phone opening `http://192.168.10.172:<port>` SHALL pass the host check
 
 #### Scenario: Tunnel waits for sign-in
 
@@ -241,6 +243,13 @@ Every preset SHALL write `hostGate.mode: "enforce"` and `network.trustMode: "pai
 
 - **WHEN** any preset is saved
 - **THEN** `requireLocalProof` SHALL keep its stored value
+
+#### Scenario: Host check set by the environment
+
+- **GIVEN** `PI_DASHBOARD_HOST_GATE` is set in the environment
+- **WHEN** the operator selects a different preset and activates Save
+- **THEN** the preview row and the "Host check" posture row SHALL show "Set by environment"
+- **AND** Save SHALL NOT change `hostGate.mode`
 
 ### Requirement: Overview shows the effective posture
 
@@ -260,7 +269,7 @@ Below the presets, Overview SHALL show "Effective posture", derived from the sav
 
 ### Requirement: Hardening knobs live under Overview ▸ Advanced
 
-Overview ▸ Advanced (7 settings, collapsed) SHALL hold "Host check" (Enforce (recommended) / Report only), "Extra allowed host names" (list editor, empty "None added. The presets fill the list for you."), "Listen on" (This computer only / All network cards / One address), "Trusted Types", "Content Security Policy", "Paths that skip sign-in" (list editor, empty "None. Every request needs sign-in or pairing.") and "Trust whole networks" (Legacy pill, "Open Devices"). Edits go through the Save bar.
+Overview ▸ Advanced (7 settings, collapsed) SHALL hold "Host check" (Enforce (recommended) / Report only), "Extra allowed host names" (list editor, empty "None added. Local hosts need no entry."), "Listen on" (This computer only / All network cards / One address), "Trusted Types", "Content Security Policy", "Paths that skip sign-in" (list editor, empty "None. Every request needs sign-in or pairing.") and "Trust whole networks" (Legacy pill, "Open Devices"). Edits go through the Save bar.
 
 #### Scenario: Advanced is collapsed with a count
 

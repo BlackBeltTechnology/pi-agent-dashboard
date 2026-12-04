@@ -37,7 +37,7 @@ Every step after unlock SHALL show a progress bar (`role="progressbar"`, label "
 - **AND** SHALL show "Saved. You can close this page and come back."
 
 ### Requirement: Unlock screen for an unauthorized browser
-When the browser is not authorized for local control, `/setup` SHALL first show the one full-page lockout screen of `trust-and-credential-boundaries` (no separate setup unlock screen): "Open the dashboard on this computer" with the command `pi-dashboard open`, a "Copy command" button and the status "Waiting. This page opens as soon as you run it." Once the command authorized this browser, it SHALL show "Unlocked. Opening settings…" and go to Welcome. The local proof SHALL still be required.
+When the browser is not authorized for local control, `/setup` SHALL first show the one full-page lockout screen of `trust-and-credential-boundaries` (no separate setup unlock screen), with its command, "Copy command", other-browser line and waiting status. Once the command authorized this browser, it SHALL show "Unlocked. Opening settings…" and go to Welcome. The local proof SHALL still be required.
 
 #### Scenario: Page unlocks by itself
 - **GIVEN** the unlock screen is shown
@@ -50,7 +50,7 @@ When the browser is not authorized for local control, `/setup` SHALL first show 
 - **THEN** the screen SHALL keep waiting and SHALL NOT show Welcome
 
 ### Requirement: Unlock screen explains why and handles expiry
-The unlock screen SHALL offer a collapsed "Why do I need this?" disclosure explaining that running the command proves the user is at this computer, so only this browser gets in (the `trust-and-credential-boundaries` text). When the authorization expired after the local-proof cookie's real idle window (12 hours, `LOCAL_PROOF_IDLE_MS`), it SHALL show the warning "Your access expired after 12 hours idle. Run the command again."
+The unlock screen SHALL offer a collapsed "Why do I need this?" disclosure explaining that running the command proves the user is at this computer, so only this browser gets in (the `trust-and-credential-boundaries` text). When `/api/health` reports `localProof: "expired"` (12 h idle or the 30-day absolute expiry), it SHALL show the warning "Your access expired. Run the command again." without naming a duration.
 
 #### Scenario: Why disclosure
 - **WHEN** the user opens "Why do I need this?"
@@ -59,10 +59,10 @@ The unlock screen SHALL offer a collapsed "Why do I need this?" disclosure expla
 #### Scenario: Expired authorization copy
 - **GIVEN** the browser's authorization expired
 - **WHEN** the unlock screen renders
-- **THEN** it SHALL show "Your access expired after 12 hours idle. Run the command again."
+- **THEN** it SHALL show "Your access expired. Run the command again." and SHALL NOT name a number of hours
 
 ### Requirement: Welcome asks how the dashboard will be used
-Welcome SHALL ask "How will you use pi dashboard?" with three choice cards from the shared trust presets, in order: "Only this computer" (marked Recommended, selected by default), "This computer and my phone", "From anywhere". The selected card SHALL list what it changes. The page SHALL say "You can change this later in Settings."
+Welcome SHALL ask "How will you use pi dashboard?" with three choice cards, the same three trust presets as Settings, in order: "Only this computer" (marked Recommended, selected by default), "This computer and my phone", "From anywhere". The selected card SHALL list what it changes. The page SHALL say "You can change this later in Settings."
 
 #### Scenario: Default choice
 - **WHEN** Welcome opens for the first time
@@ -74,13 +74,19 @@ Welcome SHALL ask "How will you use pi dashboard?" with three choice cards from 
 - **THEN** both SHALL show the same preset titles, summaries and change lists
 
 ### Requirement: Welcome saves the chosen preset
-On **Continue**, Welcome SHALL write the chosen preset's existing config keys through the same write path as the Overview presets. Welcome SHALL count as done once the preset is saved.
+On **Continue**, Welcome SHALL write the chosen preset's existing config keys through the same write path as the Overview presets. Welcome SHALL count as done when the current config matches a preset, or when the config differs from the first-run defaults (an upgraded install). Setup SHALL never rewrite an upgraded install: there Welcome SHALL show as done and **Continue** SHALL write nothing.
 
 #### Scenario: Continue saves the preset
 - **GIVEN** "This computer and my phone" is selected on Welcome
 - **WHEN** the user activates **Continue**
 - **THEN** the preset's existing keys SHALL be written through the Overview preset write path
 - **AND** Welcome SHALL count as done and Connect a model SHALL open
+
+#### Scenario: Upgraded install is not rewritten
+- **GIVEN** an existing install whose config differs from the first-run defaults and matches no preset
+- **WHEN** the user opens `/setup` and reaches Welcome
+- **THEN** Welcome SHALL show as done
+- **AND** activating **Continue** SHALL write no config
 
 ### Requirement: Connect a model offers popular providers and every other provider
 Connect a model SHALL show six provider cards: Anthropic API key, Claude Pro/Max sign-in, OpenAI, Google Gemini, OpenRouter, Ollama (local), then an "Other provider" card that names how many more exist. "Other provider" SHALL open the same Add provider dialog as Settings › Models › Providers.
@@ -122,12 +128,17 @@ A key provider SHALL show a password field and a **Test & save** button that is 
 - **THEN** the error SHALL disappear and the step SHALL wait for a new test
 
 ### Requirement: Stored but untested credentials are not done
-Connect a model SHALL count as done only when a provider passed **Test & save** and returned its model list. Any-stored-credential readiness (`useProvidersReady()`) SHALL NOT count. A stored but untested credential SHALL show as "not tested" with a **Test** button, never a tick, on Connect a model and on Ready.
+Connect a model SHALL count as done only when a provider has a stored credential AND its model list loads; stored credentials SHALL be re-tested on load (the in-memory health cache is only a speed-up). Any-stored-credential readiness (`useProvidersReady()`) alone SHALL NOT count. A stored credential whose model list has not loaded SHALL show as "not tested" with a **Test** button, never a tick, on Connect a model and on Ready.
 
 #### Scenario: Stored key shows not tested
-- **GIVEN** an Anthropic key stored earlier and never tested
+- **GIVEN** an Anthropic key stored earlier whose model list does not load on the re-test
 - **WHEN** Connect a model renders
 - **THEN** Anthropic SHALL show "not tested" with a **Test** button and **Continue** SHALL stay disabled
+
+#### Scenario: Stored key whose model list loads is done
+- **GIVEN** an Anthropic key stored earlier, outside setup
+- **WHEN** `/setup` loads and the re-test loads Anthropic's model list
+- **THEN** Connect a model SHALL count as done with "Connected · 14 models available"
 
 #### Scenario: Testing the stored key ticks the step
 - **GIVEN** the stored key shows "not tested"
@@ -156,20 +167,31 @@ Default model SHALL ask "Pick your default model" and offer the models of the te
 - **WHEN** the user opens Settings › Models › Default model & roles
 - **THEN** the same model SHALL be shown as the Default model
 
-### Requirement: Project folder step asks one access question
-Project folder SHALL show the chosen folder with a "Change…" button and ask "Let pi read and change files in <folder> and below?" with **Allow** and **Not now**. After Allow it SHALL show "Allowed in <folder>". **Continue** SHALL need the folder allowed.
+### Requirement: Project folder step adds a working folder
+Project folder SHALL let the user choose an existing folder ("Change…") and add it with **Add folder**, which pins it as a working folder in the sidebar. It SHALL create no access grant: pi asks through the normal access prompt the first time it needs access. The step SHALL be done when at least one folder is pinned; **Continue** SHALL need that.
 
-#### Scenario: Allowing the folder
+#### Scenario: Adding the folder
 - **GIVEN** the folder `~/code/pi-agent-dashboard`
-- **WHEN** the user activates **Allow**
-- **THEN** the step SHALL show "Allowed in ~/code/pi-agent-dashboard" and enable **Continue**
+- **WHEN** the user activates **Add folder**
+- **THEN** the folder SHALL be pinned in the sidebar and **Continue** SHALL be enabled
+- **AND** no access grant SHALL be recorded for it
+
+#### Scenario: Access is asked later
+- **GIVEN** the folder was added in setup
+- **WHEN** the first session needs to read a file in it
+- **THEN** the normal access prompt (`access-grant-dialog`) SHALL ask
+
+#### Scenario: Already pinned folder counts
+- **GIVEN** a folder is already pinned in the sidebar
+- **WHEN** the Project folder step renders
+- **THEN** the step SHALL count as done and **Continue** SHALL be enabled
 
 ### Requirement: Trust this folder is off by default
 The Project folder step SHALL show a "Trust this folder" switch that is OFF by default and SHALL never turn itself on. Its help SHALL say that pi then starts the folder's own extensions, skills and MCP servers with the user's permissions. A setup-script prompt SHALL appear only when the folder has a setup script; otherwise the step SHALL say "No setup script in this folder, nothing else to approve."
 
 #### Scenario: Trust stays off after allowing
 - **GIVEN** the Project folder step
-- **WHEN** the user activates **Allow** and then **Continue**
+- **WHEN** the user activates **Add folder** and then **Continue**
 - **THEN** "Trust this folder" SHALL still be off and the folder SHALL NOT be trusted for its extensions
 
 #### Scenario: No hook, no hook prompt
@@ -177,7 +199,7 @@ The Project folder step SHALL show a "Trust this folder" switch that is OFF by d
 - **THEN** no setup-script prompt SHALL appear and the step SHALL show "No setup script in this folder, nothing else to approve."
 
 ### Requirement: Optional phone pairing step
-Pair your phone SHALL show a QR code, the 6-digit pairing code, "Valid 5 min · <address>/pair" and the status "Waiting for your phone…", which turns into "<device> is paired." It SHALL offer "Pair later in Settings › Devices", which goes to Ready without pairing. When the code expires, the step SHALL show "Code expired" and a "New code" button.
+Pair your phone SHALL show a QR code, the 6-digit pairing code, "Valid 5 min · <address>/pair" and the status "Waiting for your phone…", which turns into "<device> is paired." It SHALL offer "Pair later in Settings › Devices", which goes to Ready without pairing. The step is optional: "Pair later" SHALL count as done for Get started and the total. When the code expires, the step SHALL show "Code expired" and a "New code" button.
 
 #### Scenario: Phone pairs
 - **GIVEN** the Pair your phone step
@@ -187,6 +209,7 @@ Pair your phone SHALL show a QR code, the 6-digit pairing code, "Valid 5 min · 
 #### Scenario: Pair later
 - **WHEN** the user activates "Pair later in Settings › Devices"
 - **THEN** Ready SHALL open with the Phone row not ticked
+- **AND** Pair your phone SHALL count as done in Get started
 
 #### Scenario: Pairing code expires
 - **GIVEN** the Pair your phone step and no phone paired
@@ -195,10 +218,10 @@ Pair your phone SHALL show a QR code, the 6-digit pairing code, "Valid 5 min · 
 - **AND** activating "New code" SHALL show a fresh 6-digit code valid for 5 minutes
 
 ### Requirement: Ready ticks only verified steps
-Ready SHALL list: This computer is unlocked, the chosen preset, Model provider, Default model, Project folder, and Phone (phone presets only). A row SHALL be ticked only for a verified state: a tested provider, a chosen model from it, an allowed folder, a paired phone. An unticked row SHALL show a warning marker and its fix button (Connect, Choose, Allow, Pair).
+Ready SHALL list: This computer is unlocked, the chosen preset, Model provider, Default model, Project folder, and Phone (phone presets only). A row SHALL be ticked only for a verified state: a provider whose model list loads, a set `defaultModel` that resolves, a pinned folder, a paired phone. An unticked row SHALL show a warning marker and its fix button (Connect, Choose, Add folder, Pair).
 
 #### Scenario: Verified rows are ticked
-- **GIVEN** Anthropic tested with 14 models, claude-sonnet-5-5 chosen and the folder allowed
+- **GIVEN** Anthropic tested with 14 models, claude-sonnet-5-5 chosen and the folder added
 - **THEN** Model provider SHALL read "Anthropic connected · 14 models available (tested)" with a tick
 - **AND** Project folder SHALL report "Extensions start automatically: no."
 
@@ -213,7 +236,7 @@ Ready SHALL list: This computer is unlocked, the chosen preset, Model provider, 
 - **THEN** the Connect a model step SHALL open
 
 ### Requirement: Starting the first session from Ready
-"Start your first session" SHALL be enabled only when a provider is tested and the folder is allowed; otherwise Ready SHALL show "Connect a model and allow the folder to start a session. Both are one click from here." Starting SHALL open the Default model in the folder and show "Opening <model> in <folder>…".
+"Start your first session" SHALL be enabled only when a provider is connected and a folder is added; otherwise Ready SHALL show "Connect a model and add a folder to start a session. Both are one click from here." Starting SHALL open the Default model in the folder and show "Opening <model> in <folder>…".
 
 #### Scenario: Start disabled without a provider
 - **GIVEN** Connect a model was skipped
@@ -225,12 +248,25 @@ Ready SHALL list: This computer is unlocked, the chosen preset, Model provider, 
 - **THEN** the heading SHALL become "Your first session is starting" with "Opening claude-sonnet-5-5 in ~/code/pi-agent-dashboard…"
 
 ### Requirement: Setup is resumable
-Each finished step SHALL be saved when it is reached, so closing the page or reloading loses nothing. Reopening `/setup` SHALL open at the first step that is not done, judged from the verified state (saved preset for Welcome, tested provider, chosen model, allowed folder, paired device).
+Setup state SHALL be derived live from existing state; nothing new SHALL be persisted and no new config key SHALL be added. Each step's own change (preset, credential, Default model, pinned folder, paired device) is saved when made, so closing the page or reloading loses nothing. Reopening `/setup` SHALL open at the first step that is not done (see "Setup step done states").
 
 #### Scenario: Reopen continues where it stopped
 - **GIVEN** Welcome (the preset saved) and Connect a model are done
 - **WHEN** the user closes `/setup` and opens it again
 - **THEN** setup SHALL open at Default model
+
+#### Scenario: Default model that no longer resolves
+- **GIVEN** `defaultModel` is set to a model the connected provider no longer lists
+- **WHEN** the user opens `/setup`
+- **THEN** Default model SHALL NOT count as done and setup SHALL open there
+
+### Requirement: Setup step done states
+Each step SHALL be done when: Welcome, the config matches a preset or differs from first-run defaults; Connect a model, a stored credential's model list loads; Default model, `defaultModel` is set and resolves; Project folder, at least one folder is pinned; Pair your phone, a device is paired or "Pair later" was chosen (optional, counted as done).
+
+#### Scenario: Pinned folder makes Project folder done
+- **GIVEN** Welcome, Connect a model and Default model are done and a folder is pinned in the sidebar
+- **WHEN** the user opens `/setup`
+- **THEN** setup SHALL open past Project folder, at the next step not done
 
 ### Requirement: Get started in the Settings rail
 While setup is unfinished, the Settings rail and the phone Settings list (never Folder settings) SHALL show "Get started" with a "<done> of <total>" pill; total counts the chosen preset's indicator steps, Ready included (5, or 6 with Pair your phone). It SHALL close Settings and open the start page at the next unfinished step, with progress kept. There SHALL be no separate "Continue setup" page. Get started SHALL disappear once setup is finished.

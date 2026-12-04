@@ -14,7 +14,7 @@
 
 ### Requirement: Step ③ Start session
 **Reason**: Replaced by the setup step Ready.
-**Migration**: "Start your first session" on Ready (`settings-setup-flow`) starts the first session in the allowed folder once a provider is tested and the folder is allowed.
+**Migration**: "Start your first session" on Ready (`settings-setup-flow`) starts the first session in the added folder once a provider is connected and a folder is added.
 
 ### Requirement: Step ① can be skipped
 **Reason**: Skipping moves into the setup flow.
@@ -74,10 +74,10 @@ There SHALL be no separate "Continue setup" card and no tour. After Skip setup o
 - **THEN** it SHALL show the normal post-setup view, without setup steps or any setup card
 
 ### Requirement: Start page ticks only verified steps
-The start page SHALL tick a setup step only for its verified state, as in `/setup`: a provider tested with **Test & save**, a Default model chosen from it, an allowed folder, a paired phone. `useProvidersReady()` (any stored credential) SHALL NOT tick Connect a model; a stored but untested credential SHALL show as "not tested" with a **Test** button, never a tick.
+The start page SHALL tick a setup step only for its verified state, as in `/setup`, derived live: a provider with a stored credential whose model list loads (re-tested on load), a set `defaultModel` that resolves, a pinned folder, a paired phone (or Pair later). `useProvidersReady()` (any stored credential) alone SHALL NOT tick Connect a model; a stored credential whose model list has not loaded SHALL show as "not tested" with a **Test** button, never a tick.
 
 #### Scenario: Untested key is not done
-- **GIVEN** a provider key was stored outside setup and never tested
+- **GIVEN** a provider key was stored outside setup and its model list does not load on the re-test
 - **AND** `useProvidersReady()` reports `ready=true`
 - **WHEN** the start page renders
 - **THEN** Connect a model SHALL NOT be ticked

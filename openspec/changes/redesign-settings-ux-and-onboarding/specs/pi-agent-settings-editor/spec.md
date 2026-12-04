@@ -77,11 +77,11 @@ Settings ▸ System ▸ pi (page id `pi`; the old page id `pi-settings` redirect
 
 ### Requirement: pi page saves through the Save bar
 
-Form and JSON edits SHALL mark the page dirty and join the Save bar ("N unsaved changes · Discard · Save") and the unsaved-changes guard; the page SHALL NOT render its own Save button. Switching between the Form and JSON tabs SHALL NOT ask and SHALL NOT discard unsaved edits. One Save SHALL write the Form and JSON edits together; the JSON tab SHALL show unsaved Form edits. When both tabs changed the same key, the last-edited tab SHALL win and a notice SHALL say so.
+Form and JSON edits SHALL mark the page dirty and join the Save bar ("N unsaved changes · Discard · Save") and the unsaved-changes guard; the page SHALL NOT render its own Save button. Switching between the Form and JSON tabs SHALL NOT ask and SHALL NOT discard unsaved edits. The JSON tab SHALL show unsaved Form edits. One Save SHALL write both tabs' edits (one request). When both tabs changed the same key, the last-edited tab SHALL win and a notice SHALL say so.
 
 #### Scenario: Form edit commits through unified Save
 - **WHEN** the user changes Steering mode in the Form tab and presses Save in the Save bar
-- **THEN** the typed patch SHALL be sent and, on success, the page SHALL no longer be dirty
+- **THEN** exactly one request, the typed patch, SHALL be sent and, on success, the page SHALL no longer be dirty
 
 #### Scenario: Switching tabs keeps unsaved edits
 - **GIVEN** an unsaved edit in the Form tab
@@ -97,8 +97,22 @@ Form and JSON edits SHALL mark the page dirty and join the Save bar ("N unsaved 
 #### Scenario: Last-edited tab wins a conflict
 - **GIVEN** the user changed a key in the Form tab, then changed the same key to another value in the JSON tab
 - **WHEN** the user presses Save in the Save bar
-- **THEN** the JSON value SHALL be written in one save with the other edits
+- **THEN** the JSON value SHALL be written in the one raw write with the other edits
 - **AND** a notice SHALL say the JSON tab's value was used
+
+### Requirement: pi page Save sends one request
+
+One Save on the pi page SHALL send exactly one request: when the JSON tab is dirty, one raw write of the JSON draft (which already includes the Form edits); otherwise the typed PATCH. A failed Save SHALL keep the draft and show the error.
+
+#### Scenario: Dirty JSON tab saves with one raw write
+- **GIVEN** the user changed Steering mode in the Form tab and `theme` in the JSON tab
+- **WHEN** the user presses Save in the Save bar
+- **THEN** exactly one raw write of the JSON draft SHALL be sent, holding both changes, and no typed patch SHALL be sent
+
+#### Scenario: Failed Save keeps the draft
+- **GIVEN** a dirty JSON tab
+- **WHEN** the user presses Save and the write fails
+- **THEN** the draft SHALL stay as it was, the page SHALL stay dirty and the error SHALL be shown
 
 ### Requirement: pi page shows failed writes
 

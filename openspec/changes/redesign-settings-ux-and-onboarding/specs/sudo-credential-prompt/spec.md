@@ -2,7 +2,7 @@
 
 ### Requirement: The sudo prompt shows the command and a bounded Remember for
 
-The sudo modal SHALL be titled "pi needs your password for sudo", SHALL show each command in flight in full under "pi wants to run", a password field, and a "Remember for" select. Its options SHALL be "Just this time", "15 minutes" and "1 hour", plus the configured `cacheMinutes` window when it is none of these, preselected. No option SHALL exceed 60 minutes; a stored value above 60 SHALL preselect "1 hour". When `cacheMinutes` is 0 only "Just this time" SHALL be offered.
+The sudo modal SHALL be titled "pi needs your password for sudo", SHALL show each command in flight in full under "pi wants to run", a password field, and a "Remember for" select. Its options SHALL be "Just this time", "15 minutes" and "1 hour", plus the configured `cacheMinutes` window (already clamped 0–60 on parse) when it is none of these, preselected. No option SHALL exceed 60 minutes. When `cacheMinutes` is 0 only "Just this time" SHALL be offered.
 
 #### Scenario: Default follows the configured window
 
@@ -15,12 +15,6 @@ The sudo modal SHALL be titled "pi needs your password for sudo", SHALL show eac
 - **GIVEN** `sudoCredentialPrompt.cacheMinutes` is 0
 - **WHEN** the sudo modal opens
 - **THEN** "Remember for" SHALL offer only "Just this time"
-
-#### Scenario: Stored window above one hour
-
-- **GIVEN** `sudoCredentialPrompt.cacheMinutes` is 90
-- **WHEN** the sudo modal opens
-- **THEN** "Remember for" SHALL offer Just this time, 15 minutes and 1 hour with "1 hour" selected
 
 ### Requirement: The Remember for choice shows its end time
 
@@ -43,7 +37,7 @@ A chosen window SHALL show the note "Ends at <time>. Ask again after that."; "Ju
 
 ### Requirement: Secrets shows how long sudo is remembered
 
-Security & access ▸ Secrets SHALL have a "Sudo" section with a "Remember sudo for" select writing `cacheMinutes` through the Save bar. Its options SHALL be "Ask every time" (0), "15 minutes" and "1 hour", plus the stored value when it is none of these (default "5 minutes"). No option SHALL exceed 60 minutes; a stored value above 60 SHALL show "1 hour" and the notice "Stored value above the 60-minute limit; 60 is used." With a window chosen the row note SHALL read "Next prompt after <window>."
+Security & access ▸ Secrets SHALL have a "Sudo" section with a "Remember sudo for" select writing `cacheMinutes` through the Save bar. Its options SHALL be "Ask every time" (0), "15 minutes" and "1 hour", plus the stored value when it is none of these (default "5 minutes"). No option SHALL exceed 60 minutes (`cacheMinutes` is already clamped 0–60 on parse). With a window chosen the row note SHALL read "Next prompt after <window>."
 
 #### Scenario: Ask every time
 
@@ -61,11 +55,25 @@ Security & access ▸ Secrets SHALL have a "Sudo" section with a "Remember sudo 
 - **WHEN** the select is opened
 - **THEN** it SHALL offer no option longer than 1 hour
 
-#### Scenario: Stored value above the limit
+### Requirement: The sudo answer carries its remember window
 
-- **GIVEN** config stores `sudoCredentialPrompt.cacheMinutes: 90`
-- **WHEN** Secrets is opened
-- **THEN** "Remember sudo for" SHALL read "1 hour" with the notice "Stored value above the 60-minute limit; 60 is used."
+This is a protocol change: the `sudo_credential_response` message (browser → server → bridge) SHALL carry an optional per-answer remember window in minutes, set from the modal's "Remember for". The server relay and the bridge SHALL each clamp it to 0–60; a missing window SHALL mean the configured `cacheMinutes`. `cacheMinutes` 0 SHALL still disable caching whatever the answer carries.
+
+#### Scenario: Answer carries the chosen window
+
+- **WHEN** the operator picks "15 minutes" and submits the password
+- **THEN** the `sudo_credential_response` relayed to the bridge SHALL carry a remember window of 15 and the bridge SHALL cache for 15 minutes
+
+#### Scenario: Answer without a window uses the configured one
+
+- **GIVEN** `sudoCredentialPrompt.cacheMinutes` is 5
+- **WHEN** a `sudo_credential_response` without a remember window reaches the bridge
+- **THEN** the bridge SHALL cache for 5 minutes
+
+#### Scenario: Window above the limit is clamped
+
+- **WHEN** a `sudo_credential_response` carries a remember window of 90
+- **THEN** the server relay and the bridge SHALL clamp it to 60 and the bridge SHALL cache for at most 60 minutes
 
 ## MODIFIED Requirements
 
