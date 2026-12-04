@@ -547,6 +547,13 @@ describe("publish.yml — release-gate contract (gate-publish-on-smoke-and-tests
     }
   });
 
+  it("clause 2b: ci-checks re-runs only the failed test files once (rerun-once)", () => {
+    // A full-suite release gate hit a different timing flake on every attempt
+    // (v0.12.0). The rerun script refuses on no report / no failed file / too
+    // many failed files, so a real break still fails the gate.
+    expect(ciChecksBlock).toContain("run: pnpm test || node scripts/rerun-failed-tests.mjs");
+  });
+
   it("clause 3: smoke job uses _smoke.yml with ref from resolve", () => {
     const needs = parseNeeds(smokeBlock);
     if (!needs.includes("resolve")) {
