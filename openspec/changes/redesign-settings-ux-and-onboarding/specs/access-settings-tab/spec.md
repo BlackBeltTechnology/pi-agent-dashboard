@@ -64,7 +64,14 @@ Each row under "Folders pi can use" SHALL show the folder name, one meta line (a
 
 ### Requirement: Waiting for you lists provisioning requests in plain words
 
-"Waiting for you · N" SHALL show each pending provisioning request as one row "<project> wants N folders" with meta "From its .pi/access.json · <age>" and a "Review" action. Review SHALL expand one row per line with its path, its mode, an "Allow" action and "Skip this folder" in the ⋮ menu; no line SHALL be preselected. The section help SHALL say nothing is allowed until the operator says so. With no request it SHALL show "Nothing is waiting."
+"Waiting for you · N" SHALL show each pending provisioning request as a row "<project> wants N folders" with meta "From its .pi/access.json · <age>" and "Review". Review SHALL expand one row per line with its path, its mode, an "Allow" action and "Skip this folder" in the ⋮ menu; no line SHALL be preselected. Its help SHALL say nothing is allowed until the operator says so. It SHALL also list pending session access requests, answerable there. With no request it SHALL show "Nothing is waiting."
+
+#### Scenario: A session access request waits here
+
+- **GIVEN** a session asked to read `~/Downloads/report.pdf` and the prompt is unanswered
+- **WHEN** the operator opens Folder access
+- **THEN** "Waiting for you · 1" SHALL list that request with its path
+- **AND** answering it there SHALL settle the same request as the prompt
 
 #### Scenario: Lines are allowed one by one
 
@@ -117,7 +124,12 @@ A request's ⋮ menu SHALL hold "Deny all", which SHALL dismiss every pending pr
 
 ### Requirement: Stop asking on Folder access has a scope, a length and a countdown
 
-The "Stop asking" section SHALL activate YOLO with a "Where" select ("Only <folder>" for each offered root, or "Global", never preselected), a "For how long" select (15 min, 30 min, 1 hour) and a "Start" button. Choosing Global SHALL warn "Every folder pi can reach stops asking until the time ends." While `piTrustMirror.sources.yolo` is true it SHALL say the roots are also trusted in pi until it ends.
+The "Stop asking" section SHALL activate YOLO with a "Where" select ("Only <folder>" for each offered root, or "Global"; preselected to "Only <folder>" for the first offered root, never to "Global"), a "For how long" select (15 min, 30 min, 1 hour) and a "Start" button. Choosing Global SHALL warn "Every folder pi can reach stops asking until the time ends." While `piTrustMirror.sources.yolo` is true it SHALL say the roots are also trusted in pi until it ends.
+
+#### Scenario: Where starts on the project
+
+- **WHEN** the operator opens Settings › Security & access › Folder access with `pi-agent-dashboard` as the first offered root
+- **THEN** "Where" SHALL show "Only pi-agent-dashboard" and SHALL NOT start on "Global"
 
 #### Scenario: Global warns
 
@@ -280,12 +292,22 @@ Below the presets, Overview SHALL show "Effective posture", derived from the sav
 
 ### Requirement: Hardening knobs live under Security & access › Overview › Advanced
 
-That Advanced disclosure (7 settings, collapsed) SHALL hold "Host check" (Enforce (recommended) / Report only), "Extra allowed host names" (list editor, empty "None added. Local hosts need no entry."), "Listen on" (This computer only / All network cards / One address), "Trusted Types", "Content Security Policy", "Paths that skip sign-in" (list editor, empty "None. Every request needs sign-in or pairing.") and "Trust whole networks" (Legacy pill, "Open Devices"). Edits go through the Save bar.
+That Advanced disclosure (6 settings, collapsed) SHALL hold "Host check" (Enforce (recommended) / Report only), "Extra allowed host names" (list), "Trusted Types", "Content Security Policy" (read-only "Set by environment", `PI_DASHBOARD_CSP`), "Paths that skip sign-in" (list) and "Trust whole networks" (Legacy pill, "Open Devices"). Edits go through the Save bar.
 
 #### Scenario: Advanced is collapsed with a count
 
 - **WHEN** Overview is opened
-- **THEN** a collapsed "Advanced" disclosure SHALL read "7 settings"
+- **THEN** a collapsed "Advanced" disclosure SHALL read "6 settings"
+
+#### Scenario: Empty lists say so
+
+- **WHEN** Advanced is opened with no extra host names and no paths that skip sign-in
+- **THEN** the lists SHALL read "None added. Local hosts need no entry." and "None. Every request needs sign-in or pairing."
+
+#### Scenario: Content Security Policy is read-only
+
+- **WHEN** Advanced is opened
+- **THEN** the "Content Security Policy" row SHALL show "Set by environment" with no control and no config key, and SHALL count among the 6 settings
 
 #### Scenario: Legacy trust is only a link here
 
@@ -333,14 +355,14 @@ When the effective network trust mode (`network.trustMode`, see the `trusted-net
 
 ### Requirement: The Access surface shows pending prompts and recent verdicts
 
-Folder access SHALL list the access requests currently pending a verdict and, under "Recent questions", the recent verdicts, each showing its subject, the answer and how it was given, and — for a verdict that created a grant — the grant it produced. A pending entry SHALL be answerable from this page, so the operator has a prompt-free path to the same outcome.
+Folder access SHALL list the access requests currently pending a verdict under "Waiting for you" and, under "Recent questions", the recent verdicts, each showing its subject, the answer and how it was given, and — for a verdict that created a grant — the grant it produced. A pending entry SHALL be answerable from this page, so the operator has a prompt-free path to the same outcome.
 
 When the effective network trust mode is `"pair"`, a network-plane denial SHALL NOT be a pending access request (no network grant exists to answer with); the refused peer is shown on Security & access › Devices instead, and the device obtains access by pairing. Other planes are unaffected.
 
 #### Scenario: A pending request is visible and answerable
 
 - **WHEN** an access request is pending a verdict
-- **THEN** it SHALL be listed on Folder access
+- **THEN** it SHALL be listed on Folder access under "Waiting for you"
 - **AND** it SHALL be answerable there
 
 #### Scenario: A verdict links to the grant it created

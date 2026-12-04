@@ -130,7 +130,11 @@ When any network other than loopback is admitted without sign-in, the Remote acc
 - **THEN** Status SHALL show ⚠ 1 and a link to Security & access › Devices › Advanced
 
 ### Requirement: Remote access manual controls sit under Advanced
-Remote access SHALL keep today's manual controls in one collapsed "Advanced" disclosure with one count: the "Reachable by link" switch (`tunnel.enabled`, states Off / Connecting / Online at <url> / Could not connect), "Provider", "Reserved link name", Sign-in with "Who may sign in" (`auth.allowedUsers`) and "Public address for sign-in" (`auth.redirectBaseUrl`), "Keep the link alive" and "Extra links". The switch works as today; no new tunnel rule.
+Remote access SHALL keep today's manual controls in one collapsed "Advanced" disclosure: the "Reachable by link" switch (`tunnel.enabled`, states Off / Connecting / Online at <url> / Could not connect), "Provider", "Reserved link name", Sign-in with "Who may sign in" (`auth.allowedUsers`) and "Public address for sign-in" (`auth.redirectBaseUrl`), "Keep the link alive" with its three numbers (`tunnel.watchdog.*`) and "Extra links": 10 settings. The switch works as today; no new tunnel rule.
+
+#### Scenario: Advanced counts its settings
+- **WHEN** Remote access renders
+- **THEN** the collapsed disclosure SHALL be labelled "Advanced" and read "10 settings"
 
 #### Scenario: Turn the link on by hand
 - **GIVEN** the tunnel is off and zrok is ready

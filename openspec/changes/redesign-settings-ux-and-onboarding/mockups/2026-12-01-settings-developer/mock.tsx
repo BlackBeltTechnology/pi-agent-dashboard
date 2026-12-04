@@ -64,8 +64,8 @@ function Body({ fixturesOn = false, build = false, r = "", onDirty }: Opts) {
       </Fix>
       <Fix n={`${r}4`} tip="Debug switches, off by default" block>
         <Section title="Debugging" testId="dev-debug">
-          <Row label="Verbose bridge log" keyName="debug.bridge" def="Off" help="Logs every message between pi and the dashboard. Produces a lot of text."><Switch checked={verbose} onChange={(v) => { setVerbose(v); onDirty?.(true); }} label="Verbose bridge log" /></Row>
-          <Row label="Show live connection traffic" keyName="debug.ws" def="Off" help="Shows each WebSocket message in the browser console. Only in this browser."><Switch checked={ws} onChange={setWs} label="Show live connection traffic" /></Row>
+          <Row label="Verbose bridge log" def="Off" help="Logs every message between pi and the dashboard. Produces a lot of text."><Switch checked={verbose} onChange={(v) => { setVerbose(v); onDirty?.(true); }} label="Verbose bridge log" /></Row>
+          <Row label="Show live connection traffic" def="Off" help="Shows each WebSocket message in the browser console. Only in this browser."><Switch checked={ws} onChange={setWs} label="Show live connection traffic" /></Row>
           <Row label="Log files" help="Opens the folder that holds the session logs."><button type="button" className={BTN}>Open folder</button></Row>
         </Section>
       </Fix>

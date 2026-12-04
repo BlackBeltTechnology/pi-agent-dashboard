@@ -38,12 +38,13 @@ Titled "Run this folder's setup script?", the prompt SHALL say "<project> has a 
 
 ### Requirement: The setup-script prompt states how long each choice lasts
 
-The prompt SHALL offer "Don't run", "Always for this folder" and "Run once", each saying in words how long it lasts: "Run once" runs it this time and asks again next time (scope `once`, no stored trust); "Always for this folder" lasts until the hook's definition changes (scope `project`); "Don't run" runs nothing and stores nothing. It SHALL also show the "Trust this folder" switch, off each time it opens (see `pi-trust-mirror`).
+The prompt SHALL offer "Don't run", "Always for this folder" and "Run once", each saying in words how long it lasts: "Run once" runs it this time and asks again next time (scope `once`, no stored trust); "Always for this folder" runs it every time until the operator changes it in Folder settings (scope `project`; a changed definition asks again); "Don't run" runs nothing and stores nothing. It SHALL also show the "Trust this folder" switch, off each time it opens (see `pi-trust-mirror`).
 
 #### Scenario: After Always
 
 - **WHEN** the operator chooses "Always for this folder"
-- **THEN** trust SHALL be recorded with scope `project` and the notice "The setup script runs for new worktrees here. Change this in Folder access." SHALL show
+- **THEN** trust SHALL be recorded with scope `project` and the notice "The setup script runs for new worktrees here. Change this in Folder settings." SHALL show
+- **AND** the prompt SHALL have said "runs it every time, until you change it in Folder settings."
 
 #### Scenario: Run once asks again next time
 

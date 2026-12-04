@@ -116,9 +116,9 @@ function Pointer({ where, was, now }: { where: string; was: string; now: ReactNo
 function Places() {
   return (
     <div className="grid gap-3 p-4 bg-[var(--bg-primary)]" style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
-      <Pointer where="Sessions › New sessions" was="Default model [select] Thinking level [select]" now={<><b>Default model</b> claude-sonnet-5-5 · medium <span className="text-[var(--text-secondary)]">Open in Models</span></>} />
+      <Pointer where="Sessions › New sessions" was="Default model [select] Thinking level [select]" now={<><b>Default model</b> claude-sonnet-5-5 · thinking medium <span className="text-[var(--text-secondary)]">Open in Models</span></>} />
       <Pointer where="pi › Model and thinking" was="defaultProvider / defaultModel / defaultThinkingLevel" now={<><b>Default model</b> managed in Models, Default model & roles</>} />
-      <Pointer where="Model proxy" was="Default Model (optional) [text box]" now={<><b>Follows the Default model</b> <span className="text-[var(--text-secondary)]">Override under Advanced</span></>} />
+      <Pointer where="Model proxy" was="Default Model (optional) [text box]" now={<><b>Follows default model</b> <span className="text-[var(--text-secondary)]">Override under Advanced</span></>} />
       <Pointer where="Model roles (plugin page)" was="Plugins › Model roles" now={<><b>Roles</b> now live under Default model & roles</>} />
     </div>
   );

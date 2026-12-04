@@ -2,7 +2,7 @@
 // Current = the REAL SettingsPanel over fixtures captured from an isolated dashboard (R2).
 // Proposed = the shared next shell (`@locate/settings-next.tsx`, ui-plan.md §2/§4/P10).
 // Audit: F4 (46-item rail, no search), F9 (4 save models), F10 (phone strip), F13 (two shells), F16 (opens on General).
-import { HelpTip, NextPhone, NextSettings, PageHeader, Row, Section, Select, Switch } from "@locate/settings-next.tsx";
+import { HelpTip, NextPhone, NextSettings, PageHeader, Row, Section, Switch } from "@locate/settings-next.tsx";
 import { SettingsPage } from "@locate/settings-page.tsx";
 import har from "@locate/settings.har.json";
 import { SettingsStatusPill } from "@rt/settings-fields.tsx";
@@ -16,17 +16,17 @@ const H = 760;
 function ChatBody({ dirty = false }: { dirty?: boolean }) {
   const [a, setA] = useState(true);
   const [b, setB] = useState(!dirty);
-  const [t, setT] = useState("compact");
+  const [t, setT] = useState(false);
   return (
     <>
-      <PageHeader title="Chat" description={<>What the chat view shows.<HelpTip label="Chat view">A session can override this from its View menu.</HelpTip></>} />
+      <PageHeader title="Chat" description={<>Choose what the chat view shows.<HelpTip label="Chat view">A session can override this from its View menu.</HelpTip></>} />
       <Section title="Message elements">
         <Row label="Token and cost line" help="Token counts and cost under each answer." keyName="tokenStatsBar" def="On" testId="token-stats"><Switch checked={a} onChange={setA} label="Token and cost line" /></Row>
         <Row label="Context usage bar" help="How full the model's context window is. Hide it if you never reach the limit." keyName="contextUsageBar" def="On"
           status={dirty ? <SettingsStatusPill tone="info">Changed</SettingsStatusPill> : undefined} testId="context-bar"><Switch checked={b} onChange={setB} label="Context usage bar" /></Row>
-        <Row label="Tool calls" help="How tool calls appear in the chat." keyName="toolCalls" def="Compact" testId="tool-calls">
-          <Select value={t} onChange={setT} label="Tool calls" options={[{ value: "compact", label: "Compact (one line each)" }, { value: "full", label: "Full output" }]} />
-        </Row>
+      </Section>
+      <Section title="Tool calls">
+        <Row label="Start tool groups folded" help="Consecutive tool calls open folded; click to unfold." keyName="toolGroupDefaultCollapsed" def="Off" testId="tool-calls"><Switch checked={t} onChange={setT} label="Start tool groups folded" /></Row>
       </Section>
     </>
   );

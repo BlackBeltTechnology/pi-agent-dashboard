@@ -249,7 +249,7 @@ function GrantDialog({ choice: c0 = "project", why = false, fixed = false, r = "
       <Fix n={`${r}1`} tip="Whole project once, not file by file" block>
         <div role="radiogroup" aria-label="How long" className="flex flex-col gap-2">
           <OptionCard testId="grant-project" selected={choice === "project"} onSelect={() => setChoice("project")} title="This project" badge={<SettingsStatusPill tone="success">Recommended</SettingsStatusPill>}
-            summary={<><code className="font-mono" data-testid="grant-project-path">{RUNG_PATH[rung]}</code> and below.</>}
+            summary={<><code className="font-mono" data-testid="grant-project-path">{RUNG_PATH[rung]}</code> and below. Saved in <code className="font-mono" data-testid="grant-store">access-grants.json</code>.</>}
             details="pi can read and edit files in this folder and below. Other folders still ask. We remember this for the project." />
           <OptionCard testId="grant-once" selected={choice === "once"} onSelect={() => setChoice("once")} title="Just this once" summary={paths.length === 1 ? "Only this path, only now." : `Only the ${paths.length} paths listed, only now.`} />
           <OptionCard testId="grant-stop" selected={choice === "stop"} onSelect={() => setChoice("stop")} title="Stop asking for a while" summary="No file questions in this project until the timer ends." />
@@ -301,7 +301,7 @@ function SessionBar({ left = "59:48" }: { left?: string }) {
         <span className="text-[13px] font-semibold text-[var(--text-primary)]">Fix flaky reconnect test</span>
         <span className="text-[12px] text-[var(--text-secondary)]">pi-agent-dashboard</span>
         <span className="flex-1" />
-        <SettingsStatusPill tone="warning"><Icon path={mdiTimerSandEmpty} size={0.5} aria-hidden className="mr-1 inline" />Not asking · <span className="tabular-nums">{left}</span><span className="sr-only"> left, files in this project</span></SettingsStatusPill>
+        <SettingsStatusPill tone="warning"><Icon path={mdiTimerSandEmpty} size={0.5} aria-hidden className="mr-1 inline" /><span aria-hidden>Not asking · <span className="tabular-nums" data-testid="not-asking-time">{left}</span></span><span className="sr-only">{left} left before pi asks again</span></SettingsStatusPill>
         <button type="button" className={BTN} data-testid="stop-now">Stop now</button>
       </div>
     </div>

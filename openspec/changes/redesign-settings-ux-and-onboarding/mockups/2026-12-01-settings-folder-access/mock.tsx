@@ -9,7 +9,7 @@
 //   Access › grants list ................................ "Folders pi can use": ItemRow per folder, Remove in ⋮ (confirms); no Add folder, no widening to read & edit here
 //   Access › prompts log (verdicts, refusals) ........... "Recent questions": what pi asked, your answer, when; "Forget this answer" in ⋮
 //   Access › Provisioning requests ...................... "Waiting for you": a project asks for folders in its .pi/access.json, allow line by line
-//   Access › pi trust mirror ............................ "Trusted in pi": switch OFF by default + list, Stop trusting in ⋮ (confirms)
+//   Access › pi trust mirror ............................ "Trusted in pi": "Trust folders added without a dialog" ON by default (piTrustMirror.sources.pinned, saved with the Save bar), effective list with source + lifetime, ignored entries with reason codes, pi agent directory, every other piTrustMirror switch under "Trust settings", Stop trusting in ⋮ (confirms)
 //   Access › agent path gate ............................ Advanced: "Check files outside the session folder" + "Ask before using files" (accessGrants.promptEnabled)
 //   Access > hook trust, CORS, KB, preview egress ....... "Trusted in pi" (setup scripts) and "Other grants" (own section, Remove in ⋮ behind a confirm)
 //   Access > pending access requests .................... "Waiting for you": answerable here (Allow / Deny), then listed under "Recent questions"
@@ -18,7 +18,7 @@ import { Advanced, BTN, BTN_PRIMARY, ItemRow, NextPhone, NextSettings, PageHeade
 import { SettingsPage } from "@locate/settings-page.tsx";
 import har from "@locate/settings.har.json";
 import { SettingsNotice, SettingsStatusPill } from "@rt/settings-fields.tsx";
-import { mdiCheckCircleOutline, mdiClockOutline, mdiFolderLockOpen, mdiFolderOutline, mdiShieldCheckOutline, mdiTimerSandEmpty } from "@mdi/js";
+import { mdiCheckCircleOutline, mdiClockOutline, mdiFolderLockOpen, mdiFolderOutline, mdiShieldAlertOutline, mdiShieldCheckOutline, mdiTimerSandEmpty } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { Fix, type Fixtures, Issue, type Mock } from "mock-site/kit";
 import { type ReactNode, useEffect, useState } from "react";
@@ -49,6 +49,22 @@ const OTHERS: Other[] = [
   { id: "o2", name: "~/Notes/kb", store: "Knowledge base source you trust" },
   { id: "o3", name: "https://cdn.tailwindcss.com", store: "Preview may load from it · project /p" },
 ];
+/** Effective dashboard trust: folder, source, lifetime (spec pi-trust-mirror). */
+const TRUST: Record<string, { name: string; meta: string; dflt?: boolean }> = {
+  dash: { name: "pi-agent-dashboard", meta: "Pinned folder · covers subfolders · until you stop trusting" },
+  kb: { name: "pi-kb-indexer", meta: "Folder in a workspace · covers subfolders · until you stop trusting", dflt: true },
+  docs: { name: "~/Documents", meta: "Pinned folder · covers subfolders · until you stop trusting", dflt: true },
+};
+const IGNORED = [
+  { id: "tmp", name: "/private/tmp", code: "forbidden-folder", meta: "Access grant · not trusted in pi: pi never trusts this folder" },
+  { id: "hook", name: "~/Projects/pi-experiments", code: "hook-changed", meta: "Setup script · hook changed — re-approve" },
+];
+const CODES: [string, string][] = [
+  ["forbidden-folder", "pi never trusts this folder"], ["not-project-root", "not a project root"], ["hook-changed", "hook changed — re-approve"], ["source-off", "this trust source is off"],
+  ["source-not-installed", "the source is not installed"], ["identity-mismatch", "folder identity differs"], ["choice-unreadable", "the stored choice cannot be read"], ["not-covered", "no dashboard trust source covers this folder"],
+  ["identity-weak", "the bridge identity is weak"], ["live-timeout", "the live check timed out"], ["live-unreachable", "the live check could not reach the dashboard"], ["live-refused", "the dashboard refused the live check"],
+  ["live-unsupported", "the bridge cannot do a live check"], ["live-rate-limited", "live checks are rate limited"], ["live-not-covered", "the live check found no covering entry"], ["live-error", "the live check failed"],
+];
 const HOOKS = [{ id: "dash", name: "pi-agent-dashboard", meta: "Setup script runs for new worktrees · Always for this folder" }];
 const REQ_LINES = [
   { id: "r1", path: "~/Projects/Pi-Packages/pi-agent-dashboard", mode: "Read only" },
@@ -61,6 +77,16 @@ function TrustSwitch() {
   return <span className="inline-flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)]">Trust this folder<Switch checked={on} onChange={setOn} label="Trust this folder" /></span>;
 }
 
+/** A piTrustMirror setting switch; a change marks the page dirty (Save bar). */
+function MirrorSwitch({ label, keyName, init, def, help, onDirty, testId }: { label: string; keyName: string; init: boolean; def: string; help: string; onDirty?: (key: string, d: boolean) => void; testId?: string }) {
+  const [on, setOn] = useState(init);
+  return (
+    <Row label={label} keyName={keyName} def={def} help={help} testId={testId}>
+      <Switch checked={on} onChange={(v) => { setOn(v); onDirty?.(keyName, v !== init); }} label={label} />
+    </Row>
+  );
+}
+
 const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 /** Countdown pill: warning while running, error under 5 minutes. `live` ticks; stills stay frozen. */
 function CountdownPill({ secs, live }: { secs: number; live?: boolean }) {
@@ -69,7 +95,7 @@ function CountdownPill({ secs, live }: { secs: number; live?: boolean }) {
   useEffect(() => { if (!live) return; const t = setInterval(() => setLeft((v) => Math.max(0, v - 1)), 1000); return () => clearInterval(t); }, [live]);
   return (
     <SettingsStatusPill tone={left < 300 ? "error" : "warning"}>
-      <span data-testid="yolo-pill"><Icon path={mdiTimerSandEmpty} size={0.5} aria-hidden className="mr-1 inline" /><span className="tabular-nums">{mmss(left)}</span><span className="sr-only"> left before pi asks again</span></span>
+      <span data-testid="yolo-pill"><Icon path={mdiTimerSandEmpty} size={0.5} aria-hidden className="mr-1 inline" /><span aria-hidden>Not asking · <span className="tabular-nums">{mmss(left)}</span></span><span className="sr-only">{mmss(left)} left before pi asks again</span></span>
     </SettingsStatusPill>
   );
 }
@@ -110,12 +136,12 @@ interface Ctl {
 function useCtl(o: Opts): Ctl {
   const [grants, setGrants] = useState<Grant[]>(o.grants ?? GRANTS);
   const [confirm, setConfirm] = useState<Confirm | null>(o.confirm ?? null);
-  const [trusted, setTrusted] = useState<string[]>(o.trusted ?? ["dash", "kb"]);
+  const [trusted, setTrusted] = useState<string[]>(o.trusted ?? ["dash", "kb", "docs"]);
   const [hooks, setHooks] = useState(HOOKS);
   const [others, setOthers] = useState(OTHERS);
   return { grants, setGrants, confirm, setConfirm, trusted, setTrusted, hooks, setHooks, others, setOthers };
 }
-const nameOf = (id: string) => GRANTS.find((g) => g.id === id)?.name ?? id;
+const nameOf = (id: string) => GRANTS.find((g) => g.id === id)?.name ?? TRUST[id]?.name ?? id;
 function dialogFor(ctl: Ctl, fixed = false) {
   const c = ctl.confirm;
   if (!c) return null;
@@ -137,7 +163,7 @@ function dialogFor(ctl: Ctl, fixed = false) {
     onConfirm={() => { ctl.setTrusted(ctl.trusted.filter((t) => t !== c.id)); done(); }} />;
 }
 
-function Body({ ctl, folder = false, yolo: y0 = null, yoloScope: s0 = "folder", review: v0 = false, trustSwitch: t0 = true, gateOff = false, envGate = false, advancedOpen = false, live, r = "", onDirty }: Opts & { ctl: Ctl; onDirty?: (d: boolean) => void }) {
+function Body({ ctl, folder = false, yolo: y0 = null, yoloScope: s0 = "folder", review: v0 = false, trustSwitch: t0 = true, gateOff = false, envGate = false, advancedOpen = false, live, r = "", onDirty }: Opts & { ctl: Ctl; onDirty?: (key: string, d: boolean) => void }) {
   const [yolo, setYolo] = useState(y0);
   const [scope, setScope] = useState(s0);
   const [mins, setMins] = useState("15");
@@ -232,18 +258,49 @@ function Body({ ctl, folder = false, yolo: y0 = null, yoloScope: s0 = "folder", 
       <Fix n={`${r}${folder ? 4 : 5}`} tip="On by default, listed when on" block>
         <Section title={`Trusted in pi · ${trusted.length + hooks.length}`} testId="pi-trust"
           help="Trusting a folder lets pi start every extension and MCP server found there, including ones added later. That is wider than folder access.">
-          <Row label="Trust folders added without a dialog" def="On" help={"Dialogs always open with \"Trust this folder\" off."} testId="trust-new" note={trustNew ? "Wider than access: pi starts any extension or server it finds." : undefined} noteTone="warning">
-            <Switch checked={trustNew} onChange={setTrustNew} label="Trust folders added without a dialog" />
+          <Row label="Trust folders added without a dialog" def="On" keyName="piTrustMirror.sources.pinned" help={"Dialogs always open with \"Trust this folder\" off."} testId="trust-new" note={trustNew ? "Wider than access: pi starts any extension or server it finds." : undefined} noteTone="warning">
+            <Switch checked={trustNew} onChange={(v) => { setTrustNew(v); onDirty?.("pinned", v !== t0); }} label="Trust folders added without a dialog" />
           </Row>
+          {!folder && (
+            <>
+              <Row label="Which trust wins" testId="trust-precedence"
+                help="Dashboard trust takes precedence over pi's defaultProjectTrust. Unless coverInteractive is on in the config of the machine the session runs on, it applies to dashboard-spawned headless sessions only. Live entries end with their source. Server-side views such as the folder MCP page count live entries whatever the session kind, while each pi session still applies coverInteractive. Bridges on other machines are trusted only when the content of pi's trust-requiring resources matches the server's. Sessions started with --no-approve or --no-extensions, and pi's own CLI commands, do not use it." />
+              <Row label="pi agent directory" testId="trust-agent-dir" help="The entries recorded in pi's own trust store in this directory are listed with the dashboard's.">
+                <code className="font-mono text-[12px] text-[var(--text-primary)]">~/.pi/agent</code>
+              </Row>
+              <Advanced label="Trust settings " count={8}>
+                <MirrorSwitch label="Use dashboard trust in pi" keyName="piTrustMirror.enabled" init def="On" help="Off: dashboard trust is never used, pi asks as it did before." onDirty={onDirty} testId="mirror-enabled" />
+                <MirrorSwitch label="Also cover sessions you start yourself" keyName="piTrustMirror.coverInteractive" init={false} def="Off" help="Off: dashboard trust covers dashboard-started headless sessions only." onDirty={onDirty} testId="mirror-cover-interactive" />
+                <MirrorSwitch label="Ask the running session" keyName="piTrustMirror.liveQuery" init def="On" help="A session asks the dashboard live, so a trusted folder is covered at once." onDirty={onDirty} testId="mirror-live-query" />
+                <MirrorSwitch label="Setup scripts" keyName="piTrustMirror.sources.worktreeInit" init def="On" help="Folders whose setup script you approved with Always." onDirty={onDirty} />
+                <MirrorSwitch label="Workflows" keyName="piTrustMirror.sources.workflow" init def="On" help="Folders whose workflow you trusted." onDirty={onDirty} />
+                <MirrorSwitch label="Folders in workspaces" keyName="piTrustMirror.sources.folderWorkspaces" init def="On" help="Folders you added to a workspace." onDirty={onDirty} />
+                <MirrorSwitch label="Stop asking" keyName="piTrustMirror.sources.yolo" init def="On" help="Folders covered while Stop asking runs." onDirty={onDirty} testId="mirror-yolo" />
+                <MirrorSwitch label="Access grants" keyName="piTrustMirror.sources.accessGrants" init={false} def="Off" help="Project roots you gave folder access to." onDirty={onDirty} />
+              </Advanced>
+            </>
+          )}
           {(folder ? trusted.filter((t) => t === "dash") : trusted).map((t) => (
-            <ItemRow key={t} testId={`trusted-${t}`} icon={mdiShieldCheckOutline} title={nameOf(t)} meta="Extensions and servers start without asking"
-              status={t === "kb" ? <SettingsStatusPill tone="neutral">by default</SettingsStatusPill> : undefined}
+            <ItemRow key={t} testId={`trusted-${t}`} icon={mdiShieldCheckOutline} title={nameOf(t)} meta={TRUST[t]?.meta ?? "Extensions and servers start without asking"}
+              status={TRUST[t]?.dflt ? <SettingsStatusPill tone="neutral">by default</SettingsStatusPill> : undefined}
               menu={[{ label: "Stop trusting", danger: true, onSelect: () => setConfirm({ kind: "trust", id: t }) }]} />
           ))}
           {(folder ? hooks.filter((h) => h.id === "dash") : hooks).map((h) => (
             <ItemRow key={`hook-${h.id}`} testId={`hook-${h.id}`} icon={mdiShieldCheckOutline} title={`Setup script · ${h.name}`} meta={h.meta}
               menu={[{ label: "Stop running", danger: true, onSelect: () => setConfirm({ kind: "hook", id: h.id }) }]} />
           ))}
+          {!folder && IGNORED.map((x) => (
+            <ItemRow key={x.id} testId={`ignored-${x.id}`} icon={mdiShieldAlertOutline} title={x.name} meta={x.meta}
+              status={<SettingsStatusPill tone="warning"><code className="font-mono">{x.code}</code></SettingsStatusPill>} />
+          ))}
+          {!folder && (
+            <details data-testid="trust-codes" className="text-[13px] text-[var(--text-secondary)]">
+              <summary className="focus-ring min-h-[32px] cursor-pointer rounded font-semibold text-[var(--text-primary)]">Reason codes · {CODES.length}</summary>
+              <dl className="mt-1 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
+                {CODES.map(([c, l]) => <div key={c} className="contents"><dt><code className="font-mono text-[12px] text-[var(--text-primary)]">{c}</code></dt><dd>{l}</dd></div>)}
+              </dl>
+            </details>
+          )}
         </Section>
       </Fix>
 
@@ -266,10 +323,10 @@ function Body({ ctl, folder = false, yolo: y0 = null, yoloScope: s0 = "folder", 
               status={envGate ? <SettingsStatusPill tone="info">Set by environment</SettingsStatusPill> : undefined}
               help={envGate ? "The environment sets this (PI_DASHBOARD_AGENT_PATH_GATE=off), so it cannot be changed here." : "When pi reads or writes outside the folder of its session, it asks first. Turning this off removes that check."}
               note={envGate || !gate ? "pi can read and change files anywhere you can." : undefined} noteTone="warning">
-              <Switch checked={envGate ? false : gate} disabled={envGate} onChange={(v) => { setGate(v); onDirty?.(v !== !gateOff); }} label="Check files outside the session folder" />
+              <Switch checked={envGate ? false : gate} disabled={envGate} onChange={(v) => { setGate(v); onDirty?.("gate", v !== !gateOff); }} label="Check files outside the session folder" />
             </Row>
             <Row label="Ask before using files" testId="prompt-enabled" keyName="accessGrants.promptEnabled" def="On" help="pi shows an access prompt when it needs a folder you have not allowed. Off: it refuses without asking.">
-              <Switch checked={prompting} onChange={(v) => { setPrompting(v); onDirty?.(v === false || gate === false); }} label="Ask before using files" />
+              <Switch checked={prompting} onChange={(v) => { setPrompting(v); onDirty?.("prompt", v === false); }} label="Ask before using files" />
             </Row>
           </Advanced>
         </Fix>
@@ -279,10 +336,13 @@ function Body({ ctl, folder = false, yolo: y0 = null, yoloScope: s0 = "folder", 
 }
 
 function Page(o: Opts & { scope?: "global" | "folder"; h?: number }) {
-  const [dirty, setDirty] = useState(!!o.gateOff);
+  // One Save bar count per changed setting (each key counted once).
+  const [changed, setChanged] = useState<string[]>(o.gateOff ? ["gate"] : []);
+  const count = changed.length;
   const ctl = useCtl(o);
-  const bar: SaveState = dirty ? { kind: "dirty", count: 1 } : { kind: "clean" };
-  return <NextSettings page="folder-access" scope={o.scope ?? "global"} setup={null} saveBar={bar} dirty={dirty ? ["folder-access"] : []} overlay={dialogFor(ctl)} children={<Body {...o} ctl={ctl} onDirty={setDirty} />} />;
+  const bar: SaveState = count ? { kind: "dirty", count } : { kind: "clean" };
+  const onDirty = (key: string, d: boolean) => setChanged((c) => (d ? (c.includes(key) ? c : [...c, key]) : c.filter((k) => k !== key)));
+  return <NextSettings page="folder-access" scope={o.scope ?? "global"} setup={null} saveBar={bar} dirty={count ? ["folder-access"] : []} overlay={dialogFor(ctl)} children={<Body {...o} ctl={ctl} onDirty={onDirty} />} />;
 }
 
 function PhoneBody({ r }: { r: string }) {
@@ -306,7 +366,7 @@ const mock: Mock = {
       title: "Folder access - desktop", width: 1200, fixtures,
       why: "F11/F13: jargon sections and a permanent YOLO bar -> plain sections, Stop asking with scope, length and a countdown.",
       current: <Current n={1} />,
-      proposed: stage(2300, <Page />),
+      proposed: stage(3000, <Page />),
     },
     {
       title: "Stop asking - states", width: 1200, fixtures,
@@ -331,12 +391,12 @@ const mock: Mock = {
     {
       title: "Path check - set by the environment", width: 1200, fixtures,
       why: "PI_DASHBOARD_AGENT_PATH_GATE decides the path check. The switch shows the effective value and is read-only.",
-      proposed: stage(1900, <Page envGate advancedOpen r="z" />),
+      proposed: stage(2600, <Page envGate advancedOpen r="z" />),
     },
     {
       title: "Path check - off needs a Save", width: 1200, fixtures,
       why: "The path check stays on by default. Turning it off shows what it removes and waits for Save.",
-      proposed: stage(2300, <Page gateOff advancedOpen r="i" />),
+      proposed: stage(3000, <Page gateOff advancedOpen r="i" />),
     },
     {
       title: "Folder scope - one folder", width: 1200, fixtures,

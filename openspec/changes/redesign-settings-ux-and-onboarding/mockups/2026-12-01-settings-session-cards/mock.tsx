@@ -12,8 +12,8 @@
 //   status "STATUS"                      -> Plugin rows › "Goal and automation badges"
 //   flows "FLOWS"                        -> Plugin rows › "Flows"
 //   memory "MEMORY"                      -> Plugin rows › "Memory"
-//   badge-<plugin> / actionbar-<plugin>  -> Plugin rows > one row per installed add-on ("Goal badge", "Flows actions")
-//   pill-<plugin>                        -> Folder card > one row per add-on ("OpenSpec pill" etc.)
+//   badge-<plugin> / actionbar-<plugin>  -> Plugin rows › one row per installed add-on ("Goal badge", "Flows actions")
+//   pill-<plugin>                        -> Folder card › one row per add-on ("OpenSpec pill" etc.)
 //   openspec-badge "OpenSpec phase line" -> Lines › "OpenSpec phase line"
 //   tags "Tags strip"                    -> Lines › "Tags"
 //   spawn "+Session / +Worktree buttons" -> Lines › "New session / New worktree buttons"
@@ -24,7 +24,7 @@
 //   Folder: tri-state, "overridden", Reset to global, override summary -> the separate Folder settings page (opened from the folder ⚙ menu), Reset kept
 //   Card menu "Card sections..." entry    -> step frame: deep-links to this page (the GLOBAL page)
 //   Focus mode notice (FocusNotice)       -> Sessions › Session list › Focus mode; this page shows a one-line pointer when Focus is on
-import { Advanced, BTN, HelpTip, NextPhone, NextSettings, Origin, PageHeader, Row, Section, Segmented, Switch } from "@locate/settings-next.tsx";
+import { Advanced, BTN, HelpTip, NextPhone, NextSettings, Origin, OverrideChip, FOLDERS, PageHeader, Row, Section, Segmented, Switch } from "@locate/settings-next.tsx";
 import { SettingsPage } from "@locate/settings-page.tsx";
 import har from "@locate/settings.har.json";
 import { cardSectionFolderKey } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
@@ -39,7 +39,6 @@ import { I18nProvider } from "@app/lib/i18n/i18n.tsx";
 import { createHostPrimitiveRegistry } from "@app/lib/plugins/host-primitives.tsx";
 import { createSlotRegistry, PluginContextProvider } from "@rt/host.ts";
 import { UiPrimitiveProvider } from "@rt/index.ts";
-import { SettingsStatusPill } from "@rt/settings-fields.tsx";
 import { mdiDotsVertical, mdiOpenInNew } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { Fix, type Fixtures, Issue, type Mock, Tap } from "mock-site/kit";
@@ -167,7 +166,7 @@ function CardRow({ r, prefs, scope, setPrefs }: { r: CardDef; prefs: Prefs; scop
   const n = FOLDER_OVERRIDE_COUNTS[r.id];
   const status = folderScope
     ? (over !== null ? <span data-testid={`card-origin-${r.id}`}><Origin kind="set-here" /></span> : undefined)
-    : (!r.globalOnly && n ? <span data-testid={`card-count-${r.id}`}><SettingsStatusPill tone="neutral">Differs in {n} {n === 1 ? "folder" : "folders"}</SettingsStatusPill></span> : undefined);
+    : (!r.globalOnly && n ? <span data-testid={`card-count-${r.id}`}><OverrideChip entries={FOLDERS.slice(0, n).map((folder) => ({ folder, value: "Hidden" }))} /></span> : undefined);
   const triValue = over === null ? "inherit" : over ? "show" : "hide";
   return (
     <Row label={r.label} testId={`card-row-${r.id}`} keyName={r.id} status={status}
@@ -206,7 +205,7 @@ function CardsBody({ scope = "global", prefs0 = INITIAL }: { scope?: Scope; pref
       <PageHeader
         title="Session cards"
         description={sc === "folder"
-          ? <>What cards show in {FOLDER}.<HelpTip label="Folder card settings">Rows marked Inherited follow the global page. Set a row here to differ for this folder only.</HelpTip></>
+          ? <>What cards show in {FOLDER}.<HelpTip label="Folder card settings">Rows left on Global follow the global page. Set a row here to differ for this folder only.</HelpTip></>
           : "What session cards and folder cards show."}
       />
       <div className="sm:sticky sm:top-0 z-10 -mx-2 mb-4 bg-[var(--bg-primary)] px-2 pb-3 pt-1" data-testid="cards-preview-wrap">
@@ -230,7 +229,7 @@ function CardsBody({ scope = "global", prefs0 = INITIAL }: { scope?: Scope; pref
         <Section title="Session list" help="How this folder's sessions are grouped in the list. Use default follows the global grouping." testId="cards-group-sessions">
           <Row label="Group sessions by" testId="folder-group-by" keyName="defaultGroupBy" status={groupBy === "default" ? <Origin kind="inherited" /> : <Origin kind="set-here" />}>
             <Segmented label="Group sessions by" value={groupBy} onChange={setGroupBy}
-              options={[{ value: "none", label: "None" }, { value: "status", label: "Status" }, { value: "folder", label: "Folder" }, { value: "default", label: "Use default" }]} />
+              options={[{ value: "none", label: "None" }, { value: "status", label: "Status" }, { value: "folder", label: "Folder" }, { value: "default", label: "Use default (Status)" }]} />
           </Row>
         </Section>
       )}
@@ -241,7 +240,7 @@ function CardsBody({ scope = "global", prefs0 = INITIAL }: { scope?: Scope; pref
         </Section>
       ))}
       {sc === "global" && (
-        <Advanced label="Focus mode" >
+        <Advanced label="Advanced">
           <p className="text-[13px] text-[var(--text-secondary)]">Focus mode (a minimal sidebar) can override these rows while it is on. Edit its profile in Sessions › Session list.</p>
         </Advanced>
       )}

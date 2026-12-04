@@ -8,15 +8,15 @@
 //   Auto-name sessions (autoNameSessions) + @naming role pointer         -> New sessions › "Name new sessions for me" (pointer kept)
 //   Default grouping None/Status/Location (defaultGroupBy)               -> Session list › "Group sessions by"
 //   Reattach placement (reattachPlacement)                               -> Session list › "When a session reconnects"
-//   Put completed session first (completedFirst)                         -> Session list › "Move finished sessions to the top"
-//   Put question session first (questionFirst)                           -> Session list › "Move sessions that ask a question to the top"
+//   Put completed session first (completedFirst)                         -> Session list › "Finished sessions on top"
+//   Put question session first (questionFirst)                           -> Session list › "Sessions with a question on top"
 //   Folder list classic/accordion + Peek folders (folderListMode, folderAttentionPeek) -> Session list › "Folder list" + nested "Peek at folders that need you" (only for accordion)
 //   Archive after N days / Archive sweep interval                        -> Session list › "Archive ended sessions after" + "Check every" (nested)
 //   Focus mode (enable, profile, save current, reset, customize)         -> Session list › Focus mode (disclosure inside the section)
 //   Worktrees: Show New Worktree buttons (gitWorktreeEnabled)            -> Worktrees
-//   Worktree auto-init (worktreeAutoInit)                                -> Worktrees › "Run a folder's worktree setup script automatically"
+//   Worktree auto-init (no config key of its own; trust follows piTrustMirror.sources.worktreeInit) -> Worktrees › "Run setup script automatically"
 //   Retry: Enabled, Max attempts, Base delay, Max delay                  -> Reliability › "Retry when the provider fails" (+ nested numbers)
-//   Retry: Provider / SDK request controls (timeout, retries, max server delay) -> Reliability > under the retry group, collapsed
+//   Retry: Provider / SDK request controls (timeout, retries, max server delay) -> Reliability › under the retry group, collapsed
 //   Reopen sessions after shutdown (reopenSessionsAfterShutdown)         -> Reliability › "After a shutdown or crash"
 //   ask_user prompt timeout (askUserPromptTimeoutSeconds)                -> Reliability › "A question waits for your answer for"
 //   +Session register timeout (spawnRegisterTimeoutMs)                   -> Reliability › "Give a new session this long to connect"
@@ -126,7 +126,7 @@ function SessionsBody({ dirty = false, spawnTimeout = "30000", windows = true }:
       <Section title="Worktrees">
         <Sw id="wt-buttons" label="Show New Worktree buttons" v={wtButtons} set={setWtButtons} key_="gitWorktreeEnabled"
           help="Shows + Worktree on folders and on OpenSpec rows. It only hides the buttons; tools can still create worktrees." />
-        <Sw id="wt-init" label="Run setup script automatically" v={wtInit} set={setWtInit} key_="worktreeAutoInit"
+        <Sw id="wt-init" label="Run setup script automatically" v={wtInit} set={setWtInit}
           help="After a worktree session is created, run the folder's setup script, but only if you already trusted that script. An untrusted script still waits for you to click Initialize." />
       </Section>
 

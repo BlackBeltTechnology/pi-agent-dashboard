@@ -27,13 +27,13 @@ Choosing "Stop asking for a while" in a filesystem prompt SHALL show a "Stop ask
 
 ### Requirement: A running Stop asking shows a countdown in the session
 
-While a YOLO session covers a session's folder, that session's header SHALL show a warning pill "Not asking · <mm:ss>" with the screen-reader text "left, files in this project", and a "Stop now" button that ends YOLO at once. No surface SHALL offer to add time to a running session ("Add 15 minutes" or similar). The only way to change the end time SHALL be a new, explicit Stop asking activation, whose end time is now + its chosen length (at most 1 hour).
+While a YOLO session covers a session's folder, that session's header SHALL show a warning pill "Not asking · <mm:ss>" with the screen-reader text "left before pi asks again", and a "Stop now" button that ends YOLO at once. No surface SHALL offer to add time to a running session ("Add 15 minutes" or similar). The only way to change the end time SHALL be a new, explicit Stop asking activation, whose end time is now + its chosen length (at most 1 hour).
 
 #### Scenario: Countdown pill in the session
 
 - **GIVEN** Stop asking is running with 59:48 left
 - **WHEN** the session is shown
-- **THEN** its header SHALL show "Not asking · 59:48" and "Stop now", and screen readers SHALL hear "left, files in this project"
+- **THEN** its header SHALL show "Not asking · 59:48" and "Stop now", and screen readers SHALL hear "left before pi asks again"
 
 #### Scenario: Stop now
 

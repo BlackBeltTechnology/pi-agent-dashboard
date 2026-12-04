@@ -93,7 +93,7 @@ new is persisted:
 | Connect a model | a provider has a stored credential and its model list loads (re-tested on load; `provider-health-cache.ts` is in-memory only, a speed-up) |
 | Default model | `defaultModel` is set and resolves |
 | Project folder | at least one folder is pinned or in a workspace: the user chooses a folder and adds it as a working folder; no access grant is created (pi asks through the normal prompt later) |
-| Pair your phone | optional; never counted |
+| Pair your phone | optional; never counted; renders the Devices › Pair a device view (W1); "From anywhere" pairs through the tunnel link, else "Pair later" (W2) |
 | Ready | summary; ticks Project folder when a folder is pinned or in a workspace |
 
 "Skip setup" hides it for the current visit only. Setup opens at Welcome when no counted step is done, else at the first counted step not
@@ -321,7 +321,7 @@ Binding for the build; recorded from the planning session. Mocks remain the sour
 
 1. Settings is GLOBAL ONLY: no scope switch, no "Applies to" picker, no folder banner, no Inherited / Set in this folder chips inside Settings (the folder-scope mock's A and C are rejected). A global row that some folder overrides may say so ("Differs in N folder(s)"): B, frame 3 of mockups/2026-12-03-folder-scope-question.
 2. Folder settings = a separate surface, titled with the folder's full name ("in <parent path>"), showing only the folder pages: Add-ons, Library, Session cards, Agent instructions, Folder access. Mocks: mockups/2026-12-03-folder-scope-question frame 4, and the B frames of mockups/2026-12-01-settings-folder-scope.
-3. The way in: the folder header's existing folder-cog menu (FolderActionsMenu). "Folder settings" (renamed from "Directory Settings"; the old name and routes keep redirecting) is the FIRST item, "Remove from sidebar" the LAST. These move out of the menu into Folder settings: Group sessions by, Unpin, Project setup, Refresh folder, Index now. Skill Atlas moves to Library. Mock: mockups/2026-12-03-card-menus.
+3. The way in: the folder header's existing folder-cog menu (FolderActionsMenu). "Folder settings" (renamed from "Directory Settings"; the old name and routes keep redirecting) is the FIRST item, "Remove from sidebar" the LAST. These move out of the menu into Folder settings: Group sessions by, Pin, Project setup, Refresh folder, Index now. Folder settings also shows "Remove from sidebar" (never "Unpin"), with the menu item's confirm when sessions are running (W3). Skill Atlas moves to Library. Mock: mockups/2026-12-03-card-menus.
 4. Session card ⋮ menu: NO change (deferred to a later change).
 5. First run: the start page (Landing, inside the full dashboard, sidebar visible) shows today's greeting (π, "Welcome to pi-dashboard", "A few quick steps to get your first session running.") and then the setup steps themselves, plus an always-visible "Skip setup". After Skip or leaving, the same start page opens at the next step. No separate Continue card, no full-screen setup. Settings "Get started k/5 (superseded by V1: k of 3)" opens the start page at the next step. Mock: mockups/2026-12-03-landing-while-setup.
 6. Confirmed: /settings/general → appearance; first open with no remembered page → Providers; unknown page ids → last page used; other old-id redirects as written; auth-key two-segment dirty attribution; session-cards edits apply at once (no Save bar there); pi page: one Save applies Form+JSON, the JSON tab shows Form edits, last-edited tab wins on conflict with a notice; `?file=` names a Global file with a `global:` prefix; instruction files = AGENTS.md / CLAUDE.md at the folder root plus nested AGENTS.md (no skill or agent markdown); a literal `~/` is saved unchanged (rewritten for display only).
@@ -373,7 +373,7 @@ C20 Budgets: settings shell first paint <= 200 ms after navigation (data may sti
 C21 Yes: 0 serious or critical axe violations is the gate.
 C22 "Show all N" only when there are more than 5 add-on pages.
 C23 (superseded) Esc in an empty search box closes Settings, as today.
-C24 Test & save times out after 15 s: "Couldn't reach <provider>. Check your network and try again." + Retry; network failure shows the same message.
+C24 Test & save times out after 15 s: "Couldn't reach <provider>." + Retry; network failure shows the same message.
 C25 Malformed or unknown `:encodedCwd`: Folder settings shows "This folder isn't in your sidebar" with a link back to the dashboard.
 
 ## Doubt review cycle 1 (2026-12-03) — user decisions
@@ -396,4 +396,10 @@ C25 Malformed or unknown `:encodedCwd`: Folder settings shows "This folder isn't
 - H2 "From anywhere" chosen in setup without sign-in: saves the other keys, tunnel stays off with a notice pointing to Security & access › Remote access.
 - H3 A setup preset that changes `bindHost` offers "Restart now" before Pair your phone; pairing waits until the LAN address answers.
 - H4 Ready ticks Project folder for a pinned or workspace folder.
+
+## UI-consistency cycle 2 (2026-12-04) — user decisions
+
+- W1 Setup "Pair your phone" renders the same pairing view as Security & access › Devices › Pair a device (QR, link/copy string, fingerprint, URLs, the device's 8-digit code typed on the dashboard, approval); no setup-only pairing code card.
+- W2 "From anywhere" in setup: the phone step pairs through the tunnel link and shows the pairing view only once the tunnel is on, else "Pair later"; no Wi-Fi address; no restart (`bindHost` stays `127.0.0.1`).
+- W3 "Remove from sidebar" everywhere, Folder settings too (never "Unpin"), with the same confirm when sessions are running.
 

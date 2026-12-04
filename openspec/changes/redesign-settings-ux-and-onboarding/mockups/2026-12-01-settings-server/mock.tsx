@@ -9,8 +9,8 @@
 //   Auto Shutdown + Idle before shutdown (s)      -> Idle shutdown section (unchanged, second field appears when on)
 //   Gateway: Enable Gateway, Enable Watchdog, Probe interval, Failure Threshold, Probe timeout -> REMOVED here: ItemRow link to Security & access › Remote access › Tunnel (all five kept there)
 //   Server memory (V8 heap) › Server heap ceiling + divergence warning -> Memory section "Server memory limit" + the running-vs-saved line
-//   Memory Limits: Max Events/Session, Max Bytes/Session, Max string truncation, Max WebSocket buffer, Max Total Event Bytes, Max Cached Sessions, Max Replay Events -> Memory › Advanced "Session memory limits" (7 Rows, key + default in the `?`)
-//   Header Restart button                          -> "Restart server" ItemRow (facts in the meta line) on this page + Save bar "Saved · Restart now"
+//   Memory Limits: Max Events/Session, Max Bytes/Session, Max string truncation, Max WebSocket buffer, Max Total Event Bytes, Max Cached Sessions, Max Replay Events -> Advanced "Session memory limits" (before Restart; 7 Rows, key + default in the `?`)
+//   Header Restart button                          -> "Restart server" ItemRow (facts in the meta line) on this page + Save bar "Saved. Restart the server to apply port changes." + Restart now
 import { Advanced, BTN, BTN_PRIMARY, ItemRow, NextPhone, NextSettings, NumberInput, PageHeader, Row, type SaveState, Section, Select, Switch } from "@locate/settings-next.tsx";
 import { SettingsPage } from "@locate/settings-page.tsx";
 import har from "@locate/settings.har.json";
@@ -25,9 +25,9 @@ const H = 1180;
 const noop = () => {};
 
 /** One number Row: hint -> `?`, key -> `?`, unit inside the box. */
-function Num({ label, help, keyName, unit, value, onChange = noop, status, note, noteTone, testId }: { label: string; help: string; keyName: string; unit?: string; value: number; onChange?: (v: number) => void; status?: ReactNode; note?: ReactNode; noteTone?: "warning" | "success" | "muted"; testId: string }) {
+function Num({ label, help, keyName, unit, value, onChange = noop, status, note, noteTone, testId, indent }: { label: string; help: string; keyName: string; unit?: string; value: number; onChange?: (v: number) => void; status?: ReactNode; note?: ReactNode; noteTone?: "warning" | "success" | "muted"; testId: string; indent?: boolean }) {
   return (
-    <Row label={label} help={help} keyName={keyName} status={status} note={note} noteTone={noteTone} testId={testId}>
+    <Row indent={indent} label={label} help={help} keyName={keyName} status={status} note={note} noteTone={noteTone} testId={testId}>
       <NumberInput label={label} unit={unit} value={value} onChange={(v) => onChange(Number(v.replace(/\D/g, "")) || 0)} />
     </Row>
   );
@@ -59,7 +59,7 @@ function ServerBody({ saved = 8000, edit, serving = 8300, pending = false, resta
         <Row label="Stop the server when idle" testId="server-auto-shutdown" keyName="autoShutdown" help="Stops the server once no session has been active for the time below. Off keeps it running.">
           <Switch label="Stop the server when idle" checked={idle} onChange={setIdle} />
         </Row>
-        {idle && <Num label="Idle for" unit="s" testId="server-idle-seconds" keyName="shutdownIdleSeconds" value={600} help="Counts from the last session event, not the last page view." />}
+        {idle && <Num indent label="Idle for" unit="s" testId="server-idle-seconds" keyName="shutdownIdleSeconds" value={600} help="Counts from the last session event, not the last page view." />}
       </Section>
       <Section title="Memory" help="Server memory takes effect on the next restart.">
         <Num label="Server memory limit" unit="MB" testId="server-heap" keyName="serverHeap.maxOldSpaceMb" value={4096}

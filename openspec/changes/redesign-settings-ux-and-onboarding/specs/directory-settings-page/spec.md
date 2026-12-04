@@ -134,12 +134,19 @@ The "Group sessions by" choice leaving the folder-cog menu SHALL be offered on F
 
 ### Requirement: Moved folder actions are reachable from Folder settings
 
-Unpin (Pin for an unpinned folder), Project setup, Refresh folder and Index now, which leave the folder-cog menu, SHALL be reachable from Folder settings for that folder, each with its current behaviour, labels, badges and config keys. Refresh folder and Index now SHALL render as buttons from the folder-menu `maintenance` contributions (`folder-actions-menu`). Only these four actions await their placement mock, approved before build.
+Pin (for an unpinned folder), Project setup, Refresh folder and Index now, which leave the folder-cog menu, SHALL be reachable from Folder settings for that folder, each with its current behaviour, labels, badges and config keys. A pinned or workspace-owned folder SHALL offer "Remove from sidebar" there (never "Unpin"), with the menu item's behaviour and confirm. Refresh folder and Index now SHALL render as buttons from the folder-menu `maintenance` contributions (`folder-actions-menu`).
 
 #### Scenario: Maintenance and setup actions in Folder settings
 
 - **WHEN** the user opens Folder settings for `pi-agent-dashboard`
-- **THEN** "Unpin", "Project setup", "Refresh folder" and "Index now" SHALL be reachable from it with their current behaviour
+- **THEN** "Remove from sidebar", "Project setup", "Refresh folder" and "Index now" SHALL be reachable from it with their current behaviour
+- **AND** no control SHALL read "Unpin"
+
+#### Scenario: Remove from sidebar in Folder settings confirms live sessions
+- **GIVEN** a pinned folder with two sessions whose status is not `ended`
+- **WHEN** the user activates "Remove from sidebar" in its Folder settings
+- **THEN** the same confirm dialog as the folder-cog menu item SHALL open listing both live sessions
+- **AND** nothing SHALL be sent until the user confirms
 
 #### Scenario: Refresh folder works with the sidebar closed
 - **GIVEN** Folder settings is open on a phone, so no sidebar section of the folder is mounted

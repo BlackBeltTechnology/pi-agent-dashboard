@@ -9,6 +9,25 @@ The one operator-side pairing view, formerly the Gateway "Connect a device" surf
 - **WHEN** the operator opens Security & access › Devices with a TLS pairing endpoint available
 - **THEN** "Pair a device" SHALL show the QR, the copy-string, the full fingerprint, the TTL countdown and the advertised `urls[]`
 
+#### Scenario: Setup renders the Devices pairing view
+
+- **GIVEN** "This computer and my phone" is saved and the setup flow is on Pair your phone
+- **WHEN** the step renders
+- **THEN** it SHALL show the same QR, link, copy-string, full fingerprint, URLs and typed-code approval as Devices › Pair a device
+- **AND** it SHALL show no setup-only pairing code card
+
+#### Scenario: From anywhere pairs through the tunnel link
+
+- **GIVEN** "From anywhere" is saved (`bindHost` stays `127.0.0.1`) and the tunnel is on
+- **WHEN** the setup flow's Pair your phone step renders
+- **THEN** the pairing view SHALL advertise the tunnel link and no Wi-Fi address, and no restart SHALL be offered
+
+#### Scenario: From anywhere with the tunnel off
+
+- **GIVEN** "From anywhere" is saved and the tunnel is off
+- **WHEN** the setup flow's Pair your phone step renders
+- **THEN** it SHALL show no pairing view, only "Pair later in Settings › Security & access › Devices"
+
 #### Scenario: Remote access shows no second pairing view
 
 - **WHEN** the operator opens Security & access › Remote access
@@ -43,7 +62,7 @@ When a device is pending, Security & access › Devices › Pair a device SHALL 
 
 - **GIVEN** "Pixel 9" is pending
 - **WHEN** Devices renders the request
-- **THEN** approving SHALL require the operator to type the code shown on the Pixel 9, and a wrong code SHALL pair nothing
+- **THEN** approving SHALL require the operator to type on the dashboard the 8-digit code shown on the Pixel 9 (for example "4821 7730"), and a wrong code SHALL pair nothing
 
 ## REMOVED Requirements
 

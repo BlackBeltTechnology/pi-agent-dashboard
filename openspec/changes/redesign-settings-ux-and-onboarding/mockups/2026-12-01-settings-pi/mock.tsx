@@ -1,4 +1,4 @@
-// System > pi: Pi runtime card, legacy-credentials warning, pi settings Form + the redesigned JSON editor (ui-plan §5).
+// System › pi: Pi runtime card, legacy-credentials warning, pi settings Form + the redesigned JSON editor (ui-plan §5).
 // Current = REAL SettingsPanel "pi-settings" (the JSON tab is opened by a current-side script click on the real Monaco editor).
 // Proposed = NextSettings + field kit. EDITOR STAND-IN: Monaco is lazy-loaded and its workers cannot mount inside a mock pane, so the
 // Proposed JSON editor is a faithful stand-in (a real <textarea> with a line-number gutter, real JSON.parse validation, line:col errors,
@@ -88,9 +88,10 @@ function FormTab({ onChange }: { onChange: (key: string) => void }) {
       </Section>
       {rows.some((r) => r.cat === "Interaction") && <Section title="Interaction">{rows.filter((r) => r.cat === "Interaction").map((r) => <PiFormRow key={r.key} r={r} v={vals[r.key]} set={(v) => { setVals({ ...vals, [r.key]: v }); onChange(r.key); }} />)}</Section>}
       {rows.length === 0 && <SettingsNotice tone="info">No setting matches "{q}". Clear the filter to see all 71.</SettingsNotice>}
-      <Advanced count={2}>
+      <Advanced count={3}>
         <Row label="Sync defaults" testId="pi-sync-defaults" help="Copy the dashboard's recommended values into pi's file."><button type="button" className={BTN}>Sync defaults</button></Row>
-        <SettingsFacts rows={[["Managed elsewhere", <code key="k" className="font-mono">packages, dashboardPluginBridges</code>]]} />
+        <Row label="Packages" testId="pi-packages-link" keyName="packages" help="The packages pi loads are managed in Add-ons, not here."><button type="button" className="focus-ring text-[13px] font-semibold text-[var(--accent-primary)] hover:underline">Open Add-ons</button></Row>
+        <SettingsFacts rows={[["Managed elsewhere", <code key="k" className="font-mono">dashboardPluginBridges, _dashboardManagedPackages, lastChangelogVersion, extensionChangelogVersions</code>]]} />
       </Advanced>
     </>
   );

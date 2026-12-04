@@ -503,7 +503,7 @@ export function NextRail({ page, onNavigate, scope = "global", onScope, folder =
 // ---------------------------------------------------------------------------------------------
 // Save bar (ui-plan.md §4): hidden when clean; dirty / saved / restart states; tokens only.
 // ---------------------------------------------------------------------------------------------
-export type SaveState = { kind: "clean" } | { kind: "dirty"; count: number; invalid?: string; saveLabel?: string } | { kind: "saved" } | { kind: "restart" } | { kind: "error"; reason: string };
+export type SaveState = { kind: "clean" } | { kind: "dirty"; count: number; invalid?: string; saveLabel?: string } | { kind: "saving" } | { kind: "saved" } | { kind: "restart" } | { kind: "error"; reason: string };
 
 export function SaveBar({ state, onSave, onDiscard }: { state: SaveState; onSave?: () => void; onDiscard?: () => void }) {
   if (state.kind === "clean") return null;
@@ -521,6 +521,11 @@ export function SaveBar({ state, onSave, onDiscard }: { state: SaveState; onSave
           <button type="button" className={BTN} onClick={onDiscard} data-testid="next-discard">Discard</button>
           <button type="button" className={`${BTN_PRIMARY} disabled:opacity-40`} disabled={!!state.invalid || !!state.saveLabel} onClick={onSave} data-testid="next-save">{state.saveLabel ?? "Save"}</button>
         </>
+      )}
+      {state.kind === "saving" && (
+        <span role="status" data-testid="next-saving" className="flex items-center gap-1.5 text-[13px] text-[var(--text-secondary)]">
+          <span aria-hidden className="size-3 rounded-full border-2 border-[var(--border-strong)] border-t-[var(--accent-primary)] motion-safe:animate-spin" /> Saving…
+        </span>
       )}
       {state.kind === "saved" && (
         <span role="status" className="flex items-center gap-1.5 text-[13px] text-[var(--severity-success-fg)]">
@@ -793,8 +798,8 @@ export function OptionCard({ selected, icon, title, summary, badge, details, onS
 /** ONE copy source for the trust presets (Overview, setup flow, search) - fixes copy drift D7. */
 export const TRUST_PRESETS = [
   { id: "local", title: "Only this computer", summary: "Nobody else can open the dashboard.", changes: ["Listens on this computer only", "No sign-in needed"] },
-  { id: "lan", title: "This computer and my phone", summary: "Devices on your Wi-Fi, each paired once with a code.", changes: ["Listens on your Wi-Fi address", "Each device pairs once with a code", "Other networks stay blocked"] },
-  { id: "anywhere", title: "From anywhere", summary: "A private link through a tunnel. Sign-in required.", changes: ["Starts a tunnel (zrok)", "Sign-in or a paired device is required", "The tunnel address is allowed, nothing else"] },
+  { id: "lan", title: "This computer and my phone", summary: "Devices on your Wi-Fi, each paired once with a code.", changes: ["Listens on all network cards", "Each device pairs once with a code", "Other networks stay blocked"] },
+  { id: "anywhere", title: "From anywhere", summary: "A private link through a tunnel. Sign-in required.", changes: ["Starts a tunnel (zrok)", "Sign-in is required", "The tunnel address is allowed, nothing else"] },
 ] as const;
 
 /** "Advanced" disclosure inside a page (P4), disclosure-section recipe. Collapsed by default. */
@@ -880,8 +885,8 @@ export function NextSettings({ page: initial, pages = {}, children, saveBar = { 
         )}
         {found && !folderPage && (
           <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-[13px] text-[var(--text-secondary)]">
-            <Icon path={mdiChevronRight} size={0.55} aria-hidden />{found.group}
-            <Icon path={mdiChevronRight} size={0.55} aria-hidden /><span className="text-[var(--text-primary)] font-semibold">{found.item.label}</span>
+            <span aria-hidden>›</span>{found.group}
+            <span aria-hidden>›</span><span className="text-[var(--text-primary)] font-semibold">{found.item.label}</span>
           </nav>
         )}
       </div>

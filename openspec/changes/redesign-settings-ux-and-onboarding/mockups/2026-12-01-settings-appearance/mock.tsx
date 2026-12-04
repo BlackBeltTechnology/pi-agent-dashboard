@@ -64,7 +64,7 @@ function AppearanceBody({ dirty = false, name = "Dana's MacBook" }: { dirty?: bo
   const [appName, setAppName] = useState(name);
   return (
     <>
-      <PageHeader title="Appearance" description="How the dashboard looks in this browser." />
+      <PageHeader title="Appearance" description="How the dashboard looks and what it is called on your home screen." />
       <Section title="Theme" help="Mode and palette are per browser, so your phone can differ from your laptop. The ◐ button in the top bar opens the same choices." testId="appearance-theme-section">
         <ThemeControls dirty={dirty} />
       </Section>
@@ -75,7 +75,7 @@ function AppearanceBody({ dirty = false, name = "Dana's MacBook" }: { dirty?: bo
       </Section>
       <Section title="Home screen" help="Used when you install the dashboard as an app on your phone or computer.">
         <Row label="App name" testId="appearance-app-name" keyName="dashboardName" def="This machine's name"
-          help="The name under the app icon. Leave empty to use this machine's name. Helps tell installs from several machines or tunnels apart."
+          help="The name under the app icon. Leave empty to use this machine's name. Helps tell installs from several machines or tunnels apart. Saved on the server, so every browser sees it."
           status={dirty ? <SettingsStatusPill tone="info">Changed</SettingsStatusPill> : undefined}>
           {dirty && <button type="button" className="focus-ring text-[12px] font-semibold text-[var(--accent-primary)]" onClick={() => setAppName("Dana's MacBook")}>Reset</button>}
           <TextInput label="App name" value={appName} onChange={setAppName} placeholder="Auto from machine name" width="w-56" />
@@ -158,7 +158,7 @@ const mock: Mock = {
 function AppearanceBodyWithTerminalOpen() {
   return (
     <>
-      <PageHeader title="Appearance" description="How the dashboard looks in this browser." />
+      <PageHeader title="Appearance" description="How the dashboard looks and what it is called on your home screen." />
       <Section title="Theme"><ThemeControls /></Section>
       <Advanced label="Terminal themes" open>
         <p className="text-[13px] text-[var(--text-secondary)]">pi's terminal UI has its own themes (for example dracula, nord). They never change this dashboard.</p>

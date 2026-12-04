@@ -1,10 +1,10 @@
-// Security & access › Other dashboards: dashboards on other computers you can open from here.
+// System › Other dashboards: dashboards on other computers you can open from here.
 // Current = the REAL Remote Servers page (frame 1; known servers + "Scan network" + "Add server manually").
 // Audit: F11 (jargon: server / peer / discovery), F7 (reachability shown nowhere until you click), audit §4 (nothing is added or trusted automatically).
 //
 // Feature map (old control -> where it is now):
 //   Remote Servers > known servers list ............................. Known dashboards (ItemRow: Open primary, status pill, ⋮ Rename / Forget)
-//   Remote Servers › Remove ......................................... ⋮ > Forget (confirms, names the dashboard)
+//   Remote Servers › Remove ......................................... ⋮ › Forget (confirms, names the dashboard)
 //   Remote Servers › Add server manually ............................ "Add" dialog: address -> Test -> name -> Save (Save only after a good test)
 //   Remote Servers › Scan network (discovery) ....................... "Find on this network" switch + ? help; results list with Add
 //   Protection kept: discovery is OFF by default, found dashboards are never added or trusted automatically, Add still needs a passing Test.
@@ -128,7 +128,7 @@ function Body({ o, ctl }: { o: Opts; ctl: Ctl }) {
       </Fix>
       <Fix n={`${r}2`} tip="Search is a switch, off by default" block>
         <Section title="Find on this network" testId="discovery">
-          <Row label="Look for dashboards on this network" keyName="discovery.enabled" def="Off" testId="discovery-switch"
+          <Row label="Look for dashboards on this network" def="Off" testId="discovery-switch"
             help="Shows dashboards running on your Wi-Fi so you can add them. This computer also becomes visible to them. Nothing is added until you choose Add.">
             <Switch checked={disc} onChange={setDisc} label="Look for dashboards on this network" />
           </Row>

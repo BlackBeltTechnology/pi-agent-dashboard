@@ -107,7 +107,7 @@ On **Continue**, Welcome SHALL write the chosen preset's existing config keys th
 - **AND** Welcome SHALL show "Set up sign-in first. It is in Security & access › Remote access." with a "Set up sign-in" button and Connect a model SHALL open
 
 ### Requirement: Restart before pairing when the address changes
-When the Welcome preset changes `bindHost`, **Continue** SHALL show "Restart now" (the existing restart action) before Pair your phone. Pair your phone SHALL show its address and QR code only once the server answers on the LAN address; until then it SHALL show "Waiting for the restart…".
+When the preset saved on Welcome changes `bindHost`, **Continue** SHALL show "Restart now" (the existing restart action) before Pair your phone. Pair your phone SHALL show the pairing view only once the server answers on the LAN address; until then it SHALL show "Waiting for the restart…". "From anywhere" keeps `bindHost` at `127.0.0.1`, so it SHALL NOT offer a restart.
 
 #### Scenario: Restart offered after a bindHost change
 - **GIVEN** "Only this computer" is saved and "This computer and my phone" is picked on Welcome
@@ -117,8 +117,13 @@ When the Welcome preset changes `bindHost`, **Continue** SHALL show "Restart now
 #### Scenario: Pairing waits for the restart
 - **GIVEN** the user reached Pair your phone after the `bindHost` change
 - **WHEN** the server does not yet answer on the LAN address
-- **THEN** the step SHALL show "Waiting for the restart…" and no address or QR code
-- **AND** once the server answers on the LAN address the QR code and "Valid 5 min · <address>/pair" SHALL appear
+- **THEN** the step SHALL show "Waiting for the restart…" and no QR code or link
+- **AND** once the server answers on the LAN address the Devices pairing view SHALL appear
+
+#### Scenario: From anywhere needs no restart
+- **GIVEN** "Only this computer" is saved and "From anywhere" is picked on Welcome
+- **WHEN** the user activates **Continue**
+- **THEN** no "Restart now" SHALL be shown and `bindHost` SHALL stay `127.0.0.1`
 
 ### Requirement: Connect a model offers popular providers and every other provider
 Connect a model SHALL show six provider cards: Anthropic API key, Claude Pro/Max sign-in, OpenAI, Google Gemini, OpenRouter, Ollama (local), then an "Other provider" card that names how many more exist. "Other provider" SHALL open the same Add provider dialog as Settings › Models › Providers.
@@ -151,7 +156,7 @@ A key provider SHALL show a password field and a **Test & save** button that is 
 #### Scenario: Test that cannot reach the provider
 - **GIVEN** a key is typed
 - **WHEN** **Test & save** gets no answer within 15 s, or the network request fails
-- **THEN** the step SHALL show "Couldn't reach <provider>. Check your network and try again." with a **Retry** button
+- **THEN** the step SHALL show "Couldn't reach <provider>." with a **Retry** button
 - **AND** nothing SHALL be saved and **Continue** SHALL stay disabled
 
 #### Scenario: Editing the key resets the test
@@ -224,7 +229,7 @@ Project folder SHALL let the user choose an existing folder ("Change…") and ad
 - **THEN** the step SHALL count as done and **Continue** SHALL be enabled
 
 ### Requirement: Trust this folder is off by default
-The Project folder step SHALL show a "Trust this folder" switch that is OFF by default and SHALL never turn itself on. It SHALL be the Add folder dialog's switch, with the same existing write path. Its help SHALL say pi then starts the folder's own extensions, skills and MCP servers with the user's permissions. A setup-script prompt SHALL appear only when the folder has a setup script; otherwise the step SHALL say "No setup script in this folder, nothing else to approve."
+The Project folder step SHALL show a "Trust this folder" switch that is OFF by default and SHALL never turn itself on. It SHALL be the Add folder dialog's switch, with the same existing write path. Its help and its Off/On notes SHALL be the Add folder dialog's text (`pi-trust-mirror`). A setup-script prompt SHALL appear only when the folder has a setup script; otherwise the step SHALL say "No setup script in this folder, nothing else to approve."
 
 #### Scenario: Trust stays off after allowing
 - **GIVEN** the Project folder step
@@ -241,11 +246,17 @@ The Project folder step SHALL show a "Trust this folder" switch that is OFF by d
 - **THEN** no setup-script prompt SHALL appear and the step SHALL show "No setup script in this folder, nothing else to approve."
 
 ### Requirement: Optional phone pairing step
-Pair your phone SHALL show a QR code, the 6-digit pairing code, "Valid 5 min · <address>/pair" and the status "Waiting for your phone…", which turns into "<device> is paired." It SHALL offer "Pair later in Settings › Security & access › Devices", which goes to Ready without pairing. The step is optional and SHALL NEVER count toward Get started or setup finished; "Pair later" SHALL NOT be remembered. When the code expires, the step SHALL show "Code expired" and a "New code" button.
+Pair your phone SHALL render the same pairing view as Security & access › Devices › Pair a device (`qr-device-pairing`), with no setup-only pairing code card. Once a device is approved it SHALL show "<device> is paired." It SHALL offer "Pair later in Settings › Security & access › Devices", which goes to Ready without pairing. The step is optional and SHALL NEVER count toward Get started or setup finished; "Pair later" SHALL NOT be remembered.
+
+#### Scenario: Same pairing view as Devices
+- **GIVEN** "This computer and my phone" is saved and the server answers on the LAN address
+- **WHEN** Pair your phone renders
+- **THEN** it SHALL show the Devices pairing view: QR code, link with Copy, copy string, full fingerprint and URLs
+- **AND** it SHALL show no "Pairing code" card and no 6-digit code
 
 #### Scenario: Phone pairs
-- **GIVEN** the Pair your phone step
-- **WHEN** the phone completes pairing with the code
+- **GIVEN** the Pair your phone step and "Dana's iPhone" asks to join
+- **WHEN** the user types the 8-digit code the phone shows ("4821 7730") and approves
 - **THEN** the status SHALL read "Dana's iPhone is paired." and **Continue** SHALL be enabled
 
 #### Scenario: Pair later
@@ -255,9 +266,22 @@ Pair your phone SHALL show a QR code, the 6-digit pairing code, "Valid 5 min · 
 
 #### Scenario: Pairing code expires
 - **GIVEN** the Pair your phone step and no phone paired
-- **WHEN** 5 minutes pass
-- **THEN** the step SHALL show "Code expired" and a "New code" button
-- **AND** activating "New code" SHALL show a fresh 6-digit code valid for 5 minutes
+- **WHEN** the pairing link's time runs out
+- **THEN** the step SHALL show "Code expired" and a "New code" button, as on Devices
+- **AND** activating "New code" SHALL show a fresh QR code and link
+
+### Requirement: From anywhere pairs through the tunnel link
+With "From anywhere" saved, Pair your phone SHALL pair through the tunnel link. It SHALL show the pairing view only while the tunnel is on; otherwise it SHALL show no pairing view and offer "Pair later in Settings › Security & access › Devices". It SHALL never show a Wi-Fi address.
+
+#### Scenario: Tunnel on
+- **GIVEN** "From anywhere" is saved and the tunnel is connected at `https://robson-home.shares.zrok.io`
+- **WHEN** Pair your phone renders
+- **THEN** the pairing view SHALL use the tunnel link and SHALL show no Wi-Fi address
+
+#### Scenario: Tunnel off
+- **GIVEN** "From anywhere" is saved and the tunnel is off
+- **WHEN** Pair your phone renders
+- **THEN** no QR code or link SHALL be shown and "Pair later in Settings › Security & access › Devices" SHALL be offered
 
 ### Requirement: Ready ticks only verified steps
 Ready SHALL list: This computer is unlocked, the chosen preset, Model provider, Default model, Project folder, and "Phone (optional)" (phone presets only). A row SHALL be ticked only for a verified state: a provider whose model list loads, a set `defaultModel` that resolves, a folder pinned or in a workspace, a paired phone. An unticked row SHALL show a warning marker and its fix button (Connect, Choose, Add folder, Pair).
@@ -295,7 +319,7 @@ Ready SHALL list: This computer is unlocked, the chosen preset, Model provider, 
 - **THEN** the heading SHALL become "Your first session is starting" with "Opening claude-sonnet-5-5 in ~/code/pi-agent-dashboard…"
 
 ### Requirement: Setup is resumable
-Setup state SHALL be derived live from existing state; nothing new SHALL be persisted and no new config key SHALL be added. Each step's own change (preset, credential, Default model, pinned folder, paired device) is saved when made, so closing the page or reloading loses nothing. Reopening `/setup` SHALL open at Welcome when no counted step (Connect a model, Default model, Project folder) is done, otherwise at the first counted step not done.
+Setup state SHALL be derived live from existing state; nothing new SHALL be persisted and no new config key SHALL be added. Each step's change is saved when made, so closing or reloading loses nothing. Reopening `/setup` SHALL open at Welcome when no counted step (Connect a model, Default model, Project folder) is done, otherwise at the first counted step not done; with all three done setup is finished and SHALL NOT reopen at Pair your phone.
 
 #### Scenario: Reopen continues where it stopped
 - **GIVEN** the preset is saved and Connect a model is done
@@ -325,9 +349,10 @@ The step indicator SHALL show Welcome's bar as done once any counted step (Conne
 Welcome SHALL never be done and SHALL never gate resume. Each other step SHALL be done when: Connect a model, a stored credential's model list loads; Default model, `defaultModel` is set and resolves; Project folder, at least one folder is pinned or is in a workspace; Pair your phone, a device is paired. Setup SHALL be finished, derived only and never stored, when Connect a model, Default model and Project folder are done; Welcome, Pair your phone and Ready SHALL NOT count.
 
 #### Scenario: Pinned folder makes Project folder done
-- **GIVEN** Connect a model and Default model are done and a folder is pinned in the sidebar
-- **WHEN** the user opens `/setup`
-- **THEN** setup SHALL open past Project folder, at the next step not done
+- **GIVEN** "This computer and my phone" is saved, Connect a model and Default model are done, a folder is pinned in the sidebar and no phone is paired
+- **WHEN** the user opens the dashboard
+- **THEN** Project folder SHALL count as done and setup SHALL count as finished
+- **AND** the start page SHALL NOT show setup and SHALL NOT open Pair your phone
 
 #### Scenario: Finished without a paired phone
 - **GIVEN** "This computer and my phone" is saved, Connect a model, Default model and Project folder are done and no phone is paired

@@ -32,7 +32,8 @@ The Add a folder dialog (pinning a folder) SHALL show "Trust this folder" off ea
 #### Scenario: Setup step starts off
 
 - **WHEN** the first-run setup reaches the project folder step
-- **THEN** "Trust this folder" SHALL be off, with the help "pi starts this folder's own extensions, skills and MCP servers. They run with your permissions: turn on only for code you trust."
+- **THEN** "Trust this folder" SHALL be off, with the Add folder dialog's help "Starts every extension and MCP server found in this folder and below, including ones added later. This is wider than the access above."
+- **AND** its note SHALL read "Off. pi asks before it starts anything it finds here."; turned on it SHALL read "pi will run any extension or server in this folder. Turn this on only for code you wrote or reviewed."
 
 ## MODIFIED Requirements
 

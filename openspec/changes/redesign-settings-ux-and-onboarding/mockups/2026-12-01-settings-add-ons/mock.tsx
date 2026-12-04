@@ -97,7 +97,7 @@ function AddonRow({ r, on, onToggle, grouped }: { r: AddOn; on: boolean; onToggl
       <ItemRow title={r.name} meta={meta} status={status}
         help={<>v{r.version} · from {r.origin}.{r.dep ? ` Works through ${r.dep}.` : ""}{r.needs ? ` ${r.blurb}` : ""}</>}
         action={r.needs ? <button type="button" className={BTN}>Install</button> : undefined}
-        toggle={always ? <span className="text-[12px] text-[var(--text-secondary)]">Always on</span> : <Switch checked={on && !r.needs} disabled={!!r.needs} onChange={onToggle} label={`${r.name} enabled`} />}
+        toggle={always ? <span className="text-[12px] text-[var(--text-secondary)]">Always on</span> : <Switch checked={on && !r.needs} disabled={!!r.needs} onChange={onToggle} label={`${r.name} on`} />}
         menu={menu} />
       {confirm && (
         <div role="alertdialog" aria-label={`Uninstall ${r.name}`} className="mt-1.5 flex flex-wrap items-center gap-2 text-[12px] text-[var(--severity-error-fg)]">

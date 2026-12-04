@@ -5,7 +5,7 @@
 // Shared parts live in `@locate/settings-next.tsx` (FOLDERS, ScopePicker, FolderBanner, FolderRailGroup, OverrideChip).
 // Audit: F13 (two settings shells, folder settings hard to find). ui-plan.md P9.
 import {
-  FOLDERS, NextSettings, Origin, OverrideChip, PageHeader, Row, ScopeCtx, Section, Switch,
+  FOLDERS, NextSettings, Origin, OverrideChip, PageHeader, Row, ScopeCtx, Section, Segmented, Switch,
 } from "@locate/settings-next.tsx";
 import { SettingsPage } from "@locate/settings-page.tsx";
 import har from "@locate/settings.har.json";
@@ -16,30 +16,31 @@ const fixtures = (): Fixtures => ({ http: {}, har });
 const H = 700;
 const [DASH] = FOLDERS;
 
-/** Session cards, scope-aware: folder view shows Inherited / Set in this folder; B's global view shows which folders differ. */
+/** Session cards, scope-aware: global = switches (+ "Differs in N folders" in B); folder = tri-state Global / Show / Hide as in the Session cards mock. */
 function SessionCardsBody() {
   const { scope, folder, ui } = useContext(ScopeCtx);
   const inFolder = scope === "folder";
-  const own = inFolder ? folder.setHere["session-cards"] ?? 0 : 0;
+  const mine = inFolder && folder.id === DASH.id;
   // The session's folder sets Git status and Tags itself (its setHere count is 2).
-  const setHere = (k: "git" | "tags") => inFolder && folder.id === DASH.id && own > 0 && (k === "git" || k === "tags");
-  const [v, setV] = useState({ openspec: true, git: !(inFolder && folder.id === DASH.id), tags: inFolder && folder.id === DASH.id, procs: true });
-  const origin = (k: "git" | "tags" | "openspec" | "procs") => (inFolder ? <Origin kind={setHere(k as "git" | "tags") ? "set-here" : "inherited"} /> : undefined);
-  const differs = (k: "git" | "tags") => (ui === "overrides" && !inFolder ? <OverrideChip entries={[{ folder: DASH, value: k === "git" ? "Off" : "On" }]} /> : undefined);
-  const row = (k: "openspec" | "git" | "tags" | "procs", label: string, help: string, keyName: string) => (
-    <Row label={label} help={help} keyName={keyName} testId={`row-${k}`}
-      status={k === "git" || k === "tags" ? differs(k) ?? origin(k) : origin(k)}>
-      <Switch checked={v[k]} onChange={(x) => setV({ ...v, [k]: x })} label={label} />
+  const [v, setV] = useState({ openspec: true, git: true, tags: false, process: true });
+  const [tri, setTri] = useState<Record<string, string>>({ openspec: "inherit", git: mine ? "hide" : "inherit", tags: mine ? "show" : "inherit", process: "inherit" });
+  const differs = (k: string) => (ui === "overrides" && !inFolder && (k === "git" || k === "tags") ? <OverrideChip entries={[{ folder: DASH, value: k === "git" ? "Hidden" : "Shown" }]} /> : undefined);
+  const row = (k: "openspec" | "git" | "tags" | "process", label: string, help: string) => (
+    <Row label={label} help={help} keyName={k} testId={`row-${k}`}
+      status={inFolder ? (tri[k] !== "inherit" ? <Origin kind="set-here" /> : undefined) : differs(k)}>
+      {inFolder
+        ? <Segmented label={label} value={tri[k]} onChange={(x) => setTri({ ...tri, [k]: x })} options={[{ value: "inherit", label: "Global" }, { value: "show", label: "Show" }, { value: "hide", label: "Hide" }]} />
+        : <Switch checked={v[k]} onChange={(x) => setV({ ...v, [k]: x })} label={label} />}
     </Row>
   );
   return (
     <>
-      <PageHeader title="Session cards" description={inFolder ? "Card rows for sessions in this folder." : "What session cards and folder cards show."} />
+      <PageHeader title="Session cards" description={inFolder ? `What cards show in ${folder.name}.` : "What session cards and folder cards show."} />
       <Section title="Card rows">
-        {row("openspec", "OpenSpec change", "The change this session is working on.", "cardSections.openspec")}
-        {row("git", "Git status", "Branch, ahead/behind and changed files.", "cardSections.git")}
-        {row("tags", "Tags", "Labels you put on the session.", "cardSections.tags")}
-        {row("procs", "Running processes", "Dev servers and watchers the session started.", "cardSections.processes")}
+        {row("openspec", "OpenSpec change", "The change this session is working on.")}
+        {row("git", "Git status", "Branch, ahead/behind and changed files.")}
+        {row("tags", "Tags", "Labels you put on the session.")}
+        {row("process", "Running processes", "Dev servers and watchers the session started.")}
       </Section>
     </>
   );
@@ -73,7 +74,7 @@ const mock: Mock = {
     },
     {
       title: "A - a folder chosen (long name)", width: 1200, fixtures,
-      why: "Full name where there is room, one short form in the rail. Rows say Inherited or Set in this folder.",
+      why: "Full name where there is room, one short form in the rail. Rows left on Global are plain; a row set here says Set in this folder.",
       proposed: shell({ scopeUi: "picker", scope: "folder", folderId: "long" }),
     },
     {

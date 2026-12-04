@@ -12,9 +12,9 @@
 //   Extension notifications (notifyMinLevel)             -> Message elements › Extension notifications
 //   Fluid chat motion (chatMotion)                       -> Message elements › Smooth motion
 //   Reasoning blocks (reasoning)                         -> Reasoning › Show the model's reasoning (parent)
-//   Reasoning auto-collapse (reasoningAutoCollapseMs)    -> Reasoning > nested under parent, disabled when parent off
-//   Keep reasoning open until turn ends                  -> Reasoning > nested under auto-collapse, disabled when it is 0 / parent off
-//   Inline reasoning flow (reasoningInlineFlow)          -> Reasoning > nested under parent ("No height limit")
+//   Reasoning auto-collapse (reasoningAutoCollapseMs)    -> Reasoning › nested under parent, disabled when parent off
+//   Keep reasoning open until turn ends                  -> Reasoning › nested under auto-collapse, disabled when it is 0 / parent off
+//   Inline reasoning flow (reasoningInlineFlow)          -> Reasoning › nested under parent ("No height limit")
 //   Keep tool groups collapsed (toolGroupDefaultCollapsed) -> Tool calls
 //   Tool result bodies (toolResults)                     -> Tool calls › Show what a tool returned
 //   Tool types Read / Bash / Edit-Write / Agent / Other  -> Tool calls › "Show these tools" (5 chips)
@@ -148,7 +148,7 @@ function ChatBody({ dirty = false, limit = "10", limitError }: { dirty?: boolean
 
       <Advanced label="Advanced" count={GROUPS.length + 1}>
         <div className="flex flex-col divide-y divide-[var(--border-secondary)] [&>*]:py-2.5">
-          {sw("debug", "Show raw bridge events", debug, setDebug, "debugTools", "Raw traffic between pi and the dashboard (flow:list-flows, resources_discover). Noisy; for diagnosing problems.")}
+          {sw("debug", "Show raw bridge events", debug, setDebug, "debugTools", "Raw traffic between pi and the dashboard (flow:list-flows, resources_discover). Noisy; for debugging.")}
           {GROUPS.map((g) => (
             <Row key={g.id} label={g.label} testId={`chat-group-${g.id}`} keyName={`customEventGroups.${g.id}`}
               help={g.id === "memory" ? "Extension entry group from ~/.pi/dashboard/custom-event-groups.json; edits apply after a restart. Hidden by default." : "Extension entry group from ~/.pi/dashboard/custom-event-groups.json; edits apply after a restart."}>

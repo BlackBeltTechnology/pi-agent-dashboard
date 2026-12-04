@@ -12,7 +12,7 @@
 //   Vault › Project grants / Session env ............................ Advanced › link row to Folder access
 //   Access › Sudo credential (grace hours) .......................... "Remember sudo for" select = sudoCredentialPrompt.cacheMinutes (default 5 min, never longer than 60)
 //   Protection kept: values never shown (only Set / Not set; no Reveal, no Copy), delete confirms, sudo memory is bounded and can be "Ask every time".
-import { Advanced, BTN, BTN_PRIMARY, CONTROL, ItemRow, NextPhone, NextSettings, PageHeader, Row, Section, Segmented, Select, TextInput } from "@locate/settings-next.tsx";
+import { Advanced, BTN, BTN_PRIMARY, CONTROL, ItemRow, NextPhone, NextSettings, OverflowMenu, PageHeader, Row, type SaveState, Section, Segmented, Select, TextInput } from "@locate/settings-next.tsx";
 import { SettingsPage } from "@locate/settings-page.tsx";
 import har from "@locate/settings.har.json";
 import { SettingsNotice } from "@rt/settings-fields.tsx";
@@ -23,6 +23,7 @@ import { type ReactNode, useState } from "react";
 
 const fixtures = (): Fixtures => ({ http: {}, har });
 const H = 900;
+const SUDO_SAVED = "5";
 
 interface Secret { id: string; kind: "account" | "variable"; name: string; sub: string; value: string; used: string }
 const SECRETS: Secret[] = [
@@ -122,12 +123,12 @@ function VarCard({ s, onDelete }: { s: Secret; onDelete: () => void }) {
         <code className="font-mono text-[13px] font-semibold text-[var(--text-primary)]">{s.name}</code>
         <div className="text-[12px] text-[var(--text-secondary)]"><span data-testid={`state-${s.id}`}>{state(s.value)}</span> · {s.used}</div>
       </div>
-      <button type="button" className={BTN} onClick={onDelete} data-testid={`var-delete-${s.id}`}>Delete</button>
+      <OverflowMenu label={s.name} actions={[{ label: "Delete", danger: true, onSelect: onDelete }]} />
     </div>
   );
 }
 
-function Body({ o, ctl }: { o: Opts; ctl: Ctl }) {
+function Body({ o, ctl, onSudo }: { o: Opts; ctl: Ctl; onSudo?: (v: string) => void }) {
   const r = o.r ?? "";
   const [tab, setTab] = useState<Tab>(o.tab ?? "accounts");
   const [sudo, setSudo] = useState(o.sudo ?? "5");
@@ -178,7 +179,7 @@ function Body({ o, ctl }: { o: Opts; ctl: Ctl }) {
           <Row label="Remember sudo for" keyName="sudoCredentialPrompt.cacheMinutes" def="5 min" testId="sudo-grace"
             help="After you enter your password once, the dashboard reuses it for this long, 1 hour at most. Choose Ask every time to be asked on each use."
             note={ends}>
-            <Select label="Remember sudo for" value={sudo} onChange={setSudo} width="w-44" options={[{ value: "0", label: "Ask every time" }, { value: "5", label: "5 minutes" }, { value: "15", label: "15 minutes" }, { value: "30", label: "30 minutes" }, { value: "60", label: "1 hour" }]} />
+            <Select label="Remember sudo for" value={sudo} onChange={(v) => { setSudo(v); onSudo?.(v); }} width="w-44" options={[{ value: "0", label: "Ask every time" }, { value: "5", label: "5 minutes" }, { value: "15", label: "15 minutes" }, { value: "30", label: "30 minutes" }, { value: "60", label: "1 hour" }]} />
           </Row>
         </Section>
       </Fix>
@@ -195,7 +196,11 @@ function Body({ o, ctl }: { o: Opts; ctl: Ctl }) {
 
 function Page(o: Opts) {
   const ctl = useCtl(o);
-  return <NextSettings page="secrets" setup={null} overlay={dialogs(ctl, o)} children={<Body o={o} ctl={ctl} />} />;
+  // Changing "Remember sudo for" is a setting like any other: it waits for the Save bar (saved value: 5 minutes).
+  const [sudo, setSudo] = useState(o.sudo ?? SUDO_SAVED);
+  const dirty = sudo !== SUDO_SAVED;
+  const bar: SaveState = dirty ? { kind: "dirty", count: 1 } : { kind: "clean" };
+  return <NextSettings page="secrets" setup={null} saveBar={bar} dirty={dirty ? ["secrets"] : []} overlay={dialogs(ctl, o)} children={<Body o={o} ctl={ctl} onSudo={setSudo} />} />;
 }
 function PhoneBody({ r }: { r: string }) {
   const o: Opts = { r };

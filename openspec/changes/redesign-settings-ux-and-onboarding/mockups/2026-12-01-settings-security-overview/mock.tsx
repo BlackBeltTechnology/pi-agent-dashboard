@@ -6,9 +6,9 @@
 //   Security › Network access trust mode (Pair / Trust networks) ... preset sets "Pair each device"; mode radio lives in Devices › Advanced (link row here)
 //   Security › Trusted networks .................................... Devices › Advanced (link row here)
 //   Security › Allowed hostnames (mode, additional, admitted, refusals) . Advanced › "Host check" + "Allowed hostnames" (written by the preset)
-//   Access › listen interface (local / all / specific) ............. Advanced › "Listen on" radios (written by the preset)
+//   Access › listen interface ...................................... System › Server › "Who can connect" (written by the preset)
 //   Access › AllowedHosts (host gate mode enforce/report) ........... Advanced › "Host check"
-//   Access › Trusted Types / CSP .................................... Advanced › "Content security"
+//   Access › Trusted Types / CSP .................................... Advanced › "Content Security Policy" (read-only: PI_DASHBOARD_CSP)
 //   Security › Bypass URL prefixes ................................. Advanced › "Paths that skip sign-in" (list editor)
 //   Security › OAuth providers / Allowed users / Redirect base ...... Remote access › Sign-in (own mock)
 //   Gateway › Enable Gateway / provider / reserved name / watchdog .. Remote access › Tunnel (own mock)
@@ -86,7 +86,8 @@ function posture(saved: PresetId): Layer[] {
   ];
 }
 
-const ENV_CHIP = <code data-testid="env-chip" className="rounded border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">PI_DASHBOARD_HOST_GATE</code>;
+const envChip = (name: string, testId = "env-chip") => <code data-testid={testId} className="rounded border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">{name}</code>;
+const ENV_CHIP = envChip("PI_DASHBOARD_HOST_GATE");
 
 function Posture({ saved, envGate = false }: { saved: PresetId; envGate?: boolean }) {
   return (
@@ -115,28 +116,22 @@ const CHANGES: Record<PresetId, Record<PresetId, [string, string, string][]>> = 
 
 function Advanceds({ open }: { open: boolean }) {
   const [mode, setMode] = useState("enforce");
-  const [listen, setListen] = useState("local");
   const [hosts, setHosts] = useState<string[]>([]);
   const [tt, setTt] = useState("default");
-  const [csp, setCsp] = useState("report");
   const [bypass, setBypass] = useState<string[]>([]);
   return (
-    <Advanced open={open} count={7}>
+    <Advanced open={open} count={6}>
       <div className="flex flex-col divide-y divide-[var(--border-secondary)] [&>*]:py-2.5">
         <Row label="Host check" keyName="hostGate.mode" help="Refuses requests that arrive under a host name not on the list. This is what stops DNS rebinding. Report only just logs." testId="host-check-mode">
           <Select value={mode} onChange={setMode} label="Host check" options={[{ value: "enforce", label: "Enforce (recommended)" }, { value: "report", label: "Report only" }]} />
         </Row>
         <ListEditor label="Extra allowed host names" keyName="allowedHosts" items={hosts} onChange={setHosts} addLabel="Add host name" empty="None added. Local hosts need no entry."
           help="Bare host names only: no https:// and no port. Admitted now: localhost, any IP address, *.local, live-preview hosts." />
-        <Row label="Listen on" keyName="bindHost" testId="listen-on"
-          help="This computer only: other devices cannot connect. All network cards: anything on your Wi-Fi or LAN can reach the port; the host check and pairing still apply. One address: en0 · 192.168.10.172 or utun0 · 100.74.191.63 (tailnet).">
-          <Select value={listen} onChange={setListen} label="Listen on" options={[{ value: "local", label: "This computer only" }, { value: "all", label: "All network cards" }, { value: "specific", label: "One address" }]} />
-        </Row>
         <Row label="Trusted Types" keyName="security.trustedTypes" help="Blocks risky script injection in the browser. Enforce without testing can break pages, so it starts as report only.">
           <Select value={tt} onChange={setTt} label="Trusted Types" options={[{ value: "default", label: "Default (report only)" }, { value: "enforce", label: "Enforce" }, { value: "off", label: "Off" }]} />
         </Row>
-        <Row label="Content Security Policy" keyName="PI_DASHBOARD_CSP (environment)" help="Which scripts and sites a page may load. Report only logs what it would block." testId="csp">
-          <Select value={csp} onChange={setCsp} label="Content Security Policy" options={[{ value: "report", label: "Report only" }, { value: "enforce", label: "Enforce" }, { value: "off", label: "Off" }]} />
+        <Row label="Content Security Policy" help="Which scripts and sites a page may load. The environment decides it; it cannot be changed here." testId="csp">
+          {envChip("PI_DASHBOARD_CSP", "csp-env-chip")}<SettingsStatusPill tone="info">Set by environment</SettingsStatusPill>
         </Row>
         <ListEditor label="Paths that skip sign-in" keyName="auth.bypassUrls" items={bypass} onChange={setBypass} addLabel="Add path" empty="None. Every request needs sign-in or pairing."
           help="Requests to these paths are not checked. Add one only for webhooks you trust, such as /webhooks/github." />
@@ -190,7 +185,7 @@ function Overview({ start = "local", pick, saved: savedProp, advancedOpen = fals
         </Fix>
       )}
       {!dirty && justSaved && base !== "local" && (
-        <SettingsNotice tone="success" className="mb-6" actions={base === "phone" ? <button type="button" className={BTN_PRIMARY}>Pair your phone</button> : <button type="button" className={BTN_PRIMARY}>Set up sign-in</button>}>
+        <SettingsNotice tone="success" className="mb-6" actions={base === "phone" ? <button type="button" className={BTN_PRIMARY}>Pair your phone</button> : undefined}>
           {base === "phone" ? "Saved. Pair your phone to connect it." : "Saved. The tunnel is on, behind sign-in."}
         </SettingsNotice>
       )}
@@ -206,7 +201,7 @@ function Overview({ start = "local", pick, saved: savedProp, advancedOpen = fals
 
 /** Phone body wrapper (NextPhone owns the save bar slot). */
 function PhoneOverview() {
-  return <NextPhone page="security-overview" pages={{ "security-overview": <Overview phone pick="phone" /> }} saveBar={{ kind: "dirty", count: 3 }} setup={null} />;
+  return <NextPhone page="security-overview" pages={{ "security-overview": <Overview phone pick="phone" /> }} saveBar={{ kind: "dirty", count: CHANGES.local.phone.length }} setup={null} />;
 }
 
 const stage = (n: ReactNode) => <div style={{ height: H }}>{n}</div>;
@@ -229,7 +224,7 @@ const mock: Mock = {
     },
     {
       title: "Security overview - Advanced opened", width: 1200, fixtures,
-      why: "F7/F11: the second page (Access) carries listen interface, Trusted Types, grants; all land under Advanced.",
+      why: "F7/F11: Trusted Types and the hardening lists land under Advanced; listen interface is on Server.",
       current: <Issue n={2} tip="Listen interface buried on Access" block>{stage(<SettingsPage page="access" />)}</Issue>,
       proposed: <div style={{ height: 1180 }}><Overview advancedOpen /></div>,
     },

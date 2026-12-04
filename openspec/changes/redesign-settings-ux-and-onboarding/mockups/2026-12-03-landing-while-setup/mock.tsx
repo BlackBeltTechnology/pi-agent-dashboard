@@ -2,7 +2,7 @@
 // Decided 2026-12-03: D1 = setup inside the full site, keeping today's greeting (E full-screen rejected).
 // Current = the WHOLE real site (real SessionList sidebar + first-run LandingPage), because the
 // first-look clutter is what to fix (user, 2026-12-03). Proposed views reuse ONLY accepted parts:
-// `SetupFlow` (= /setup) from the accepted setup-flow mock. After Skip or leaving, the SAME start page
+// `SetupFlow` (setup on the start page, beside the sidebar) from the accepted setup-flow mock. After Skip or leaving, the SAME start page
 // shows again at the next step (user, 2026-12-03): no separate "Continue setup" card on the start page.
 // Research (2026-12-03):
 // - Linear: setup full screen outside the app shell; form left, blurred preview of the real app

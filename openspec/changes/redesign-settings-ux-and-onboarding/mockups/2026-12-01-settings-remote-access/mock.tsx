@@ -1,4 +1,5 @@
 // Security & access › Remote access: the tunnel (ONE honest switch) + Sign-in that guards it.
+// Advanced: ONE disclosure labelled "Advanced", count 10 (see ADV_COUNT).
 // Current = the REAL Gateway page (frame 1) and the REAL Security page (frame 2). Proposed = shared next shell.
 // Audit: F7 (5 places), F11 (jargon, fake-looking placeholders), F12 ("Enable Gateway" on while "Not connected"), audit §4 (tunnel never without auth).
 //
@@ -27,6 +28,8 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 
 const fixtures = (): Fixtures => ({ http: {}, har });
 const H = 900;
+/** Settings under Advanced, one count: switch, Provider, Reserved link name, Who may sign in, Public address for sign-in, Keep the link alive (+ 3 numbers), Extra links. */
+const ADV_COUNT = 10;
 const URL_ONLINE = "https://dana-macbook.share.zrok.io";
 const TEXT_BTN = "focus-ring inline-flex min-h-[32px] items-center gap-1 rounded px-1.5 text-[13px] font-semibold text-[var(--accent-primary)] hover:bg-[var(--bg-hover)]";
 
@@ -117,7 +120,7 @@ function StatusSection({ on, nets = 0, onSetup, onOff, load, onRetry = () => {} 
         </Row>
       )}
       {!load && nets > 0 && (
-        <SettingsNotice tone="warning" testId="remote-nets-warning" actions={<button type="button" className={TEXT_BTN}>Open Devices › Advanced<Icon path={mdiChevronRight} size={0.5} aria-hidden /></button>}>
+        <SettingsNotice tone="warning" testId="remote-nets-warning" actions={<button type="button" className={TEXT_BTN}>Open Security &amp; access › Devices › Advanced<Icon path={mdiChevronRight} size={0.5} aria-hidden /></button>}>
           {nets} {nets === 1 ? "network is" : "networks are"} admitted without sign-in.
         </SettingsNotice>
       )}
@@ -164,7 +167,7 @@ function Body({ signin: s0 = false, tunnel: t0 = "off", users: u0, advancedOpen 
     <>
       <PageHeader title="Remote access" description="Open this dashboard from your phone or another computer." />
       <StatusSection on={tunnel === "online" ? { kind: "public", url: URL_ONLINE, guard: signinOk ? "GitHub sign-in. Only dana-miller for now." : "Anyone with the link can reach it." } : null} nets={nets} onSetup={() => setDialog(true)} onOff={flip} />
-      <Advanced open={advancedOpen} count={7}>
+      <Advanced open={advancedOpen} count={ADV_COUNT}>
       <Fix n={`${r}1`} tip="One switch, honest state" block>
         <Section title="Tunnel" help="A tunnel gives this dashboard a link that works away from this computer." testId="tunnel">
           <Row label="Reachable by link" status={pill} note={line} noteTone={noteTone} keyName="tunnel.enabled" testId="tunnel-state"
@@ -193,7 +196,7 @@ function Body({ signin: s0 = false, tunnel: t0 = "off", users: u0, advancedOpen 
         </Section>
       </Fix>
       <Fix n={`${r}2`} tip="Sign-in guards the link" block>
-        <Section title="Sign-in" help="Who is allowed through the tunnel. You can also pair a device in Devices instead of using an account." testId="signin">
+        <Section title="Sign-in" help="Who is allowed through the tunnel." testId="signin">
           <ProviderRow name="GitHub" on={gh} onToggle={() => { setGh(!gh); syncSignin(!gh, google, kc, oidc); }} />
           <ProviderRow name="Google" on={google} onToggle={() => { setGoogle(!google); syncSignin(gh, !google, kc, oidc); }} />
           <ProviderRow name="Keycloak" on={kc} onToggle={() => { setKc(!kc); syncSignin(gh, google, !kc, oidc); }} extra="Your own Keycloak server." />
@@ -219,7 +222,7 @@ function Body({ signin: s0 = false, tunnel: t0 = "off", users: u0, advancedOpen 
             <Row label="Wait up to" keyName="tunnel.watchdog.probeTimeoutMs" help="Time to wait for each check."><NumberInput label="Wait up to" unit="s" value={10} /></Row>
             <ListEditor label="Extra links" keyName="publicBaseUrls" items={extra} onChange={setExtra} addLabel="Add a link" empty="None. The tunnel link above is used." sample="https://pi.dana-home.example"
               help="Another address that reaches this dashboard, such as one from a reverse proxy." />
-            <Row label="Paths that skip sign-in" help="Paths that skip sign-in and devices on this network are changed in Overview › Advanced and Devices."><button type="button" className={TEXT_BTN}>Open Overview</button></Row>
+            <Row label="Paths that skip sign-in" help="Paths that skip sign-in are in Security &amp; access › Overview › Advanced. Networks that skip it are in Security &amp; access › Devices › Advanced."><button type="button" className={TEXT_BTN}>Open Security &amp; access › Overview › Advanced</button></Row>
           </div>
       </Fix>
       </Advanced>
@@ -303,7 +306,7 @@ export function RemoteSetupDialog({ onClose, onDone, start = "who", kind0 = "pri
             </div>
           )}
           {step === "who" && kind === "private" && primary && (
-            <SettingsNotice tone="warning" testId="remote-primary-warning" actions={<button type="button" className={TEXT_BTN}>Open Remote access › Advanced<Icon path={mdiChevronRight} size={0.5} aria-hidden /></button>}>
+            <SettingsNotice tone="warning" testId="remote-primary-warning" actions={<button type="button" className={TEXT_BTN}>Open Security &amp; access › Remote access › Advanced<Icon path={mdiChevronRight} size={0.5} aria-hidden /></button>}>
               {primary} is connected and stays your provider. Turn it off first, then switch to Tailscale under Security &amp; access › Remote access › Advanced.
             </SettingsNotice>
           )}
@@ -351,7 +354,7 @@ export function RemoteSetupDialog({ onClose, onDone, start = "who", kind0 = "pri
           {step === "signin" && (
             <>
               {nets > 0 && (
-                <SettingsNotice tone="warning" testId="remote-who-may-enter" actions={<button type="button" className={TEXT_BTN}>Open Devices › Advanced<Icon path={mdiChevronRight} size={0.5} aria-hidden /></button>}>
+                <SettingsNotice tone="warning" testId="remote-who-may-enter" actions={<button type="button" className={TEXT_BTN}>Open Security &amp; access › Devices › Advanced<Icon path={mdiChevronRight} size={0.5} aria-hidden /></button>}>
                   {nets} {nets === 1 ? "network gets" : "networks get"} full access without sign-in. The link stays off until that is fixed.
                 </SettingsNotice>
               )}
@@ -397,7 +400,7 @@ function EasyBody({ on: on0 = null, dialog: d0 = false, start, nets = 0, dlg, lo
     <>
       <PageHeader title="Remote access" description="Open this dashboard from your phone or another computer." />
       <StatusSection on={on} nets={nets} load={load} onRetry={() => setLoad("loading")} onSetup={() => setDialog(true)} onOff={() => setOn(null)} />
-      <Advanced count={7} label="Advanced: keep the link alive, extra links">
+      <Advanced count={ADV_COUNT}>
         <p className="text-[13px] text-[var(--text-secondary)]">The switch, provider, link name, sign-in, keep-alive and extra links (frames 1 to 4) live here, unchanged.</p>
       </Advanced>
       {dialog && <RemoteSetupDialog start={start} {...dlg} nets={nets} onClose={() => setDialog(false)} onDone={(r) => { setOn(r); setDialog(false); }} />}
@@ -433,7 +436,7 @@ const mock: Mock = {
     },
     {
       title: "Remote access - the switch, step by step", width: 1200, fixtures,
-      why: "Honest states: Off (locked), Off (ready), Connecting, Online at the real URL, and a clear error.",
+      why: "Honest states: Off, Off with sign-in ready, Connecting, Online at the real URL, and a clear error.",
       steps: [
         { label: "off: no sign-in yet", proposed: stage(960, page({ signin: false, tunnel: "off", r: "s" })) },
         { label: "ready to switch on", proposed: stage(960, page({ signin: true, tunnel: "off", r: "t" })) },

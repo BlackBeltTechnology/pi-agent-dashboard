@@ -100,7 +100,7 @@ function Hermes({ ready = false, r = "" }: { ready?: boolean; r?: string }) {
           <Fix n={`${r}3`} tip="Fields appear only now" block>
             <Section title="Memory" testId="hermes-fields">
               <Row label="Memory folder" keyName="hermes.store" def="~/.hermes/memory" help="Where Hermes keeps what it remembers."><TextInput label="Memory folder" value={store} onChange={setStore} width="w-64" mono /></Row>
-              <Row label="Remember across projects" keyName="hermes.crossProject" def="Off" help="When on, a fact learned in one folder can be used in another."><Switch checked={false} label="Remember across projects" /></Row>
+              <Row label="Remember across projects" def="Off" help="When on, a fact learned in one folder can be used in another."><Switch checked={false} label="Remember across projects" /></Row>
             </Section>
             <Advanced count={21} />
           </Fix>

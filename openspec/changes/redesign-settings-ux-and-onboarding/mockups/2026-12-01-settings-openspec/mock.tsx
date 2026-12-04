@@ -31,7 +31,7 @@ const FOLDER_LIST: Folder[] = [
 ];
 
 interface Init { enabled?: boolean; off?: string[]; interval?: string; adv?: boolean; none?: boolean; profile?: string }
-const DEFAULTS = { enabled: true, off: ["pi-kb-indexer"], interval: "30", stagger: "5", profile: "core" };
+const DEFAULTS = { enabled: true, off: ["pi-kb-indexer"], interval: "60", stagger: "5", spawns: "3", detect: "mtime", profile: "core" };
 
 function useOpenSpec(init: Init = {}) {
   const base = { ...DEFAULTS, off: init.off ?? DEFAULTS.off };
@@ -39,13 +39,15 @@ function useOpenSpec(init: Init = {}) {
   const [off, setOff] = useState<string[]>(base.off);
   const [interval, setInterval_] = useState(init.interval ?? DEFAULTS.interval);
   const [stagger, setStagger] = useState(DEFAULTS.stagger);
+  const [spawns, setSpawns] = useState(DEFAULTS.spawns);
+  const [detect, setDetect] = useState(DEFAULTS.detect);
   const [profile, setProfile] = useState(init.profile ?? DEFAULTS.profile);
   const n = Number(interval);
   const bad = interval.trim() === "" || !Number.isFinite(n) || n < 5;
   const changed = (enabled !== DEFAULTS.enabled ? 1 : 0) + off.filter((x) => !DEFAULTS.off.includes(x)).length + DEFAULTS.off.filter((x) => !off.includes(x)).length
-    + (interval !== DEFAULTS.interval ? 1 : 0) + (stagger !== DEFAULTS.stagger ? 1 : 0) + (profile !== DEFAULTS.profile ? 1 : 0);
+    + (interval !== DEFAULTS.interval ? 1 : 0) + (stagger !== DEFAULTS.stagger ? 1 : 0) + (spawns !== DEFAULTS.spawns ? 1 : 0) + (detect !== DEFAULTS.detect ? 1 : 0) + (profile !== DEFAULTS.profile ? 1 : 0);
   const bar: SaveState = changed === 0 ? { kind: "clean" } : { kind: "dirty", count: changed, invalid: bad ? "Check every needs 5 seconds or more" : undefined };
-  return { enabled, setEnabled, off, setOff, interval, setInterval_, stagger, setStagger, profile, setProfile, bad, bar, changed };
+  return { enabled, setEnabled, off, setOff, interval, setInterval_, stagger, setStagger, spawns, setSpawns, detect, setDetect, profile, setProfile, bad, bar, changed };
 }
 type St = ReturnType<typeof useOpenSpec>;
 
@@ -102,8 +104,8 @@ function OpenSpecBody({ st, adv, none }: { st: St; adv?: boolean; none?: boolean
               <Select label="Workflow buttons" value={st.profile} onChange={st.setProfile} width="w-40" options={[{ value: "core", label: "Core" }, { value: "expanded", label: "Expanded" }]} />
             </Row>
           </Section>
-          <Advanced count={2} open={adv}>
-            <Row label="Check every" keyName="openspec.pollIntervalSeconds" def="30 seconds"
+          <Advanced count={4} open={adv}>
+            <Row label="Check every" keyName="openspec.pollIntervalSeconds" def="60 seconds"
               help="How often each watched folder is checked. A lower number is fresher but uses more of your computer."
               note={st.bad ? "Use 5 seconds or more." : undefined} noteTone="error">
               <NumberInput label="Check every" unit="sec" value={st.interval} onChange={st.setInterval_} invalid={st.bad} />
@@ -111,6 +113,14 @@ function OpenSpecBody({ st, adv, none }: { st: St; adv?: boolean; none?: boolean
             <Row label="Spread checks out" keyName="openspec.jitterSeconds" def="5 seconds"
               help="Adds a random wait so many folders are not all checked at the same moment.">
               <NumberInput label="Spread checks out" unit="sec" value={st.stagger} onChange={st.setStagger} />
+            </Row>
+            <Row label="Checks at the same time" keyName="openspec.maxConcurrentSpawns" def="3"
+              help="How many folders may be checked at once, 1 to 16. A lower number is gentler on your computer.">
+              <NumberInput label="Checks at the same time" value={st.spawns} onChange={st.setSpawns} />
+            </Row>
+            <Row label="Skip unchanged changes" keyName="openspec.changeDetection" def="Skip unchanged"
+              help="Skip unchanged re-reads a change only when its files changed. Always re-reads every change on every check.">
+              <Select label="Skip unchanged changes" value={st.detect} onChange={st.setDetect} width="w-48" options={[{ value: "mtime", label: "Skip unchanged" }, { value: "always", label: "Always re-read" }]} />
             </Row>
           </Advanced>
         </>
@@ -183,7 +193,7 @@ const mock: Mock = {
     },
     {
       title: "OpenSpec - states", width: 1200, fixtures,
-      why: "Advanced holds two timing knobs; a bad interval blocks Save; no OpenSpec folders: one line, one action.",
+      why: "Advanced holds four check knobs; a bad interval blocks Save; no OpenSpec folders: one line, one action.",
       steps: [
         { label: "advanced", proposed: <Fix n={3} tip="Two timing knobs, collapsed by default" block><Desk adv h={900} /></Fix> },
         { label: "bad interval", proposed: <Fix n={4} tip="Save blocked, reason shown" block><Desk adv init={{ interval: "2" }} h={900} /></Fix> },

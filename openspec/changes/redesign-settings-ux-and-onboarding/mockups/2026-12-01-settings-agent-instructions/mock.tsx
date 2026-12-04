@@ -1,13 +1,13 @@
 // Workspace › Agent instructions: two panes (instruction files only + editor with Preview), scope-aware.
 // Current = the REAL Instructions page (SettingsPanel /settings/instructions over the HAR): "No markdown files", no way to create one.
-// Proposed = shared next shell; file list limited to AGENTS.md, CLAUDE.md and .pi/**/*.md with scope badges; "Create AGENTS.md" empty state.
+// Proposed = shared next shell; file list limited to the root AGENTS.md, CLAUDE.md and nested AGENTS.md files with scope badges; "Create AGENTS.md" empty state.
 // Audit: F14 (Global Instructions has no "Create AGENTS.md"; the folder tree lists every .md recursively), F13 (folder settings = a second shell).
-// ui-plan §3 (scope switch, "Create AGENTS.md" when none, instruction files only) + §5 (two panes, Preview toggle) + §4 (editors feed the Save bar).
+// ui-plan §3 ("Create AGENTS.md" when none, instruction files only) + §5 (two panes, Preview toggle) + §4 (editors feed the Save bar).
 //
 // Feature map (every old control -> where it is now):
 //   Global Instructions: file list + editor ("Select a file to edit")   -> left pane (files) + right pane (editor), Global scope
 //   Global Instructions: no create                                      -> empty state "Create AGENTS.md" (starter text), also "Add a file" under the list
-//   Folder › Instructions: tree of every .md under the folder           -> separate Folder settings page; list shows ONLY AGENTS.md, CLAUDE.md, .pi/**/*.md
+//   Folder › Instructions: tree of every .md under the folder           -> separate Folder settings page; list shows ONLY the root AGENTS.md, CLAUDE.md and nested AGENTS.md
 //   Folder › Instructions edits only that folder's files                -> badges "This folder" / "Global"; Global files are read-only here with "Edit in Global"
 //   Editor: free textarea, own save                                     -> monospace editor, Edit | Preview toggle; edits feed the shell Save bar (unsaved count, Discard, Save)
 //   Delete / rename a file                                              -> toolbar ⋮ (Copy path, Delete…) with a confirm
@@ -65,17 +65,17 @@ Web dashboard to monitor and control pi sessions. Three parts: bridge extension,
 `;
 const FOLDER_CLAUDE = `See AGENTS.md. Everything for Claude Code lives there.
 `;
-const FOLDER_TESTING = `# Testing
+const FOLDER_CLIENT = `# Client
 
-- Unit tests sit next to the file, named \`*.test.ts\`.
-- Browser tests live in \`tests/e2e/\` and run only on request.
-- Never rerun a failing suite to read the error: save the output once, then search it.
+- React + Tailwind. Components sit next to their tests.
+- Use theme tokens, never raw colours.
+- Client changes need a build.
 `;
-const FOLDER_RELEASE = `# Releasing
+const FOLDER_SERVER = `# Server
 
-1. Update CHANGELOG.md.
-2. Run \`npm run build\`.
-3. Tag the commit and push the tag.
+- Node, WebSocket on two ports.
+- Server changes need a restart.
+- Keep handlers small and tested.
 `;
 const STARTER = `# ${FOLDER}
 
@@ -92,14 +92,14 @@ Rules pi reads at the start of every session in this folder.
 `;
 
 const GLOBAL_PATHS = ["~/.pi/agent/AGENTS.md", "~/.pi/agent/SYSTEM.md"];
-const FOLDER_PATHS = ["AGENTS.md", "CLAUDE.md", ".pi/instructions/release.md", ".pi/instructions/testing.md"];
+const FOLDER_PATHS = ["AGENTS.md", "CLAUDE.md", "packages/server/AGENTS.md", "packages/client/AGENTS.md"];
 const SEED: Record<string, string> = {
   [key("global", GLOBAL_PATHS[0])]: GLOBAL_AGENTS,
   [key("global", GLOBAL_PATHS[1])]: GLOBAL_SYSTEM,
   [key("folder", FOLDER_PATHS[0])]: FOLDER_AGENTS,
   [key("folder", FOLDER_PATHS[1])]: FOLDER_CLAUDE,
-  [key("folder", FOLDER_PATHS[2])]: FOLDER_RELEASE,
-  [key("folder", FOLDER_PATHS[3])]: FOLDER_TESTING,
+  [key("folder", FOLDER_PATHS[2])]: FOLDER_SERVER,
+  [key("folder", FOLDER_PATHS[3])]: FOLDER_CLIENT,
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -274,7 +274,7 @@ function InstructionsBody({ st, notice = false }: { st: St; notice?: boolean }) 
   const picked = st.sel[scope];
   const active = entries.find((e) => e.path === picked && (e.scope === scope || scope === "folder")) ?? own[0] ?? null;
   const create = () => st.create(scope, scope === "global" ? GLOBAL_PATHS[0] : "AGENTS.md", scope === "global" ? GLOBAL_AGENTS.split("\n")[0] + "\n\n- \n" : STARTER);
-  const add = () => st.create(scope, scope === "global" ? "~/.pi/agent/notes.md" : ".pi/instructions/new-file.md", "# New file\n\n- \n");
+  const add = () => st.create(scope, scope === "global" ? "~/.pi/agent/notes.md" : "src/AGENTS.md", "# New file\n\n- \n");
   const empty = own.length === 0;
   return (
     <div data-testid="ai-page">

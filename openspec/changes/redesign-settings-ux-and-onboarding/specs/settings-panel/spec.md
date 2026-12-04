@@ -21,7 +21,7 @@ The Settings rail SHALL list its pages in five groups, in order of importance: *
 
 - **WHEN** the rail renders
 - **THEN** Security & access SHALL list Overview, Remote access, Devices, Folder access, Secrets in that order
-- **AND** System SHALL list pi, Server, Developer, Other dashboards in that order
+- **AND** System SHALL list pi, Server, Other dashboards, Developer in that order
 
 ### Requirement: Rail warnings show only a sign and a count
 
@@ -146,9 +146,9 @@ Below the `md` breakpoint Settings SHALL render as a grouped list, not a tab str
 
 #### Scenario: Add-on settings shows five then all
 
-- **GIVEN** 19 add-on settings pages
+- **GIVEN** 20 add-on settings pages (the Gmail stub included)
 - **WHEN** the phone list renders
-- **THEN** the Add-on settings section SHALL show five pages and a "Show all 19" row
+- **THEN** the Add-on settings section SHALL show five pages and a "Show all 20" row
 - **AND** with exactly 5 add-on pages, it SHALL show all 5 and no "Show all" row
 
 ### Requirement: Settings opens on the last page used
@@ -196,7 +196,7 @@ The Settings shell (header, rail, search box) SHALL first paint within 200 ms of
 - **THEN** the rail, search box and header "Server" SHALL be visible within 200 ms
 
 #### Scenario: Open-to-interactive budget
-- **GIVEN** the seeded test harness with 19 add-on pages and config answered normally
+- **GIVEN** the seeded test harness with 20 add-on pages and config answered normally
 - **WHEN** the user opens Settings from the sidebar button 20 times
 - **THEN** the p95 time from click to an interactive page body (not a skeleton) SHALL be at most 500 ms
 
@@ -505,7 +505,7 @@ When the panel holds unsaved edits, a dismissal gesture SHALL prompt before disc
 
 On desktop (`md` and up) the rail SHALL render as a fixed-width vertical column left of the content. Below `md` Settings SHALL render as a grouped list that drills down to a page (see "Phone settings list drills down to a page"). At no viewport width SHALL the content area collapse to zero width or be positioned outside the visible viewport. The default page when no `:page` is given SHALL be the last page used (see "Settings opens on the last page used").
 
-The pages and their content are those of `mockups/ui-plan.md` §3: **Providers**, **Default model & roles** (`defaultModel`, `defaultThinkingLevel`, roles), **Model proxy** (`modelProxy`); **Add-ons**, **Library**, **Services** (tabs Services, Runtimes), **OpenSpec**; **Appearance** (theme, Interface language, `dashboardName`), **Chat** (display preferences, `editor.largeFileLimitMb`), **Session cards**, **Sessions** (`spawnStrategy`, session list, worktrees, reliability incl. `askUserPromptTimeoutSeconds` and `spawnRegisterTimeoutMs`, notifications, `sessionHeap`), **Agent instructions**; **Overview**, **Remote access** (`tunnel.*` incl. `tunnel.watchdog.*`, sign-in), **Devices**, **Folder access**, **Secrets**; **pi** (pi runtime, pi `settings.json`), **Server** (`port`, `piPort`, `bindHost`, `autoShutdown`, `shutdownIdleSeconds`, `serverHeap`, `memoryLimits.*`, Restart), **Developer**, **Other dashboards**.
+The pages and their content are those of `mockups/ui-plan.md` §3: **Providers**, **Default model & roles** (`defaultModel`, `defaultThinkingLevel`, roles), **Model proxy** (`modelProxy`); **Add-ons**, **Library**, **Services** (tabs Services, Runtimes), **OpenSpec**; **Appearance** (theme, Interface language, `dashboardName`), **Chat** (display preferences, `editor.largeFileLimitMb`), **Session cards**, **Sessions** (`spawnStrategy`, session list, worktrees, reliability incl. `askUserPromptTimeoutSeconds` and `spawnRegisterTimeoutMs`, notifications, `sessionHeap`), **Agent instructions**; **Overview**, **Remote access** (`tunnel.*` incl. `tunnel.watchdog.*`, sign-in), **Devices**, **Folder access**, **Secrets**; **pi** (pi runtime, pi `settings.json`), **Server** (`port`, `piPort`, `bindHost`, `autoShutdown`, `shutdownIdleSeconds`, `serverHeap`, `memoryLimits.*`, Restart), **Other dashboards**, **Developer**.
 
 Within a page, controls SHALL be grouped into sections by concern, and a control whose effect is gated by another control on the same page SHALL be rendered indented beneath its gating control.
 
@@ -595,7 +595,7 @@ A config key's Save Bar page attribution is resolved from `CONFIG_FIELD_PAGE` by
 
 #### Scenario: Advisory remediation does not render the owning editor
 - **WHEN** the Devices page displays the bind reachability advisory
-- **THEN** the listen-interface picker SHALL NOT be rendered on the Devices page
+- **THEN** the Server "Who can connect" choice SHALL NOT be rendered on the Devices page
 - **AND** the advisory SHALL offer navigation to the Server page
 
 #### Scenario: Remediation control disappears with its condition
@@ -760,23 +760,23 @@ plugin configuration and managed services are global, and `plugins` and
 ### Requirement: Trusted Networks section on Security tab
 Security & access › Devices SHALL hold the network-trust controls that edit `network.trustMode` and `config.auth.bypassHosts`; `network` and `auth.bypassHosts` SHALL map to the Devices page.
 
-**Trust mode control.** A "How devices get in" section SHALL show "Each device pairs once with a code" (`"pair"`, the default). Security & access › Devices › Advanced SHALL hold a "Trust whole networks" switch (`"legacy"`) and the Trusted networks list. The control SHALL reflect the **saved** mode (never re-derived from the draft list) and SHALL be written only through Save; a saved change SHALL write `network.trustMode` with `network.trustModeOrigin: "operator"`. When the draft selects `"pair"` while the saved mode is `"legacy"`, a warning callout SHALL state, before Save, the number of device addresses (`/api/health` `trustPosture.networkOnly.distinctPeers`, when greater than zero and disclosed; else generic copy) refused until each pairs, that a paired browser opens its live UI only with the `operate` tier, and that another dashboard switching to this server in-page loses images and previews until this dashboard is opened directly. When `pairing.acceptLanRequests` is off, that callout SHALL say devices cannot request access until it is on and offer a checkbox, unchecked by default, that turns it on in the same Save. When the saved mode is `"legacy"` and that number is greater than zero, a migration warning callout SHALL state the count and recommend pairing.
+**Trust mode control.** A "How devices get in" section SHALL show "Each device pairs once with a code" (`"pair"`, the default). Security & access › Devices › Advanced SHALL hold a "Trust whole networks" switch (`"legacy"`) and the trusted list. The control SHALL reflect the **saved** mode (never re-derived from the draft list) and SHALL be written only through Save; a saved change SHALL write `network.trustMode` with `network.trustModeOrigin: "operator"`. When the draft selects `"pair"` while the saved mode is `"legacy"`, a warning callout SHALL state, before Save, the number of device addresses (`/api/health` `trustPosture.networkOnly.distinctPeers`, when greater than zero and disclosed; else generic copy) refused until each pairs, that a paired browser opens its live UI only with the `operate` tier, and that another dashboard switching to this server in-page loses images and previews until this dashboard is opened directly. When `pairing.acceptLanRequests` is off, that callout SHALL say devices cannot request access until it is on and offer a checkbox, unchecked by default, that turns it on in the same Save. When the saved mode is `"legacy"` and that number is greater than zero, a migration warning callout SHALL state the count and recommend pairing.
 
 In `"pair"` mode with `pairing.acceptLanRequests` off, an information callout SHALL state that devices cannot request access until LAN requests are accepted, with a control that turns it on through Save. A stored unrecognised `network.trustMode` SHALL render as pair with a warning callout naming the value and offering to save an explicit choice.
 
-**Mode-dependent copy.** The list SHALL be headed "Trusted networks — admitted without sign-in" in `"legacy"` mode and "Networks that may request access" in `"pair"` mode. In `"pair"` mode the description SHALL state that private ranges may always request access, that added ranges extend who may request access, and that listing a network never grants access. Wide-range explanations SHALL say "grants unauthenticated access to the whole range" only in `"legacy"` mode; in `"pair"` mode they SHALL say every device in the range may request access.
+**Mode-dependent copy.** The list SHALL be headed "Hosts that skip sign-in" in `"legacy"` mode and "Networks that may ask to join" in `"pair"` mode. In `"pair"` mode the description SHALL state that private ranges may always request access, that added ranges extend who may request access, and that listing a network never grants access. Wide-range explanations SHALL say "grants unauthenticated access to the whole range" only in `"legacy"` mode; in `"pair"` mode they SHALL say every device in the range may request access.
 
 **Refused peers (block events).** In `"legacy"` mode block-event rows SHALL keep their Trust actions. In `"pair"` mode a refused peer SHALL be an information callout with no Trust action: an eligible peer (private range or listed) SHALL be told to choose Request access and be approved with a code; a non-eligible peer SHALL get one action that adds that exact address to the list, labelled as allowing requests from it (not access).
 
 **List.** Order: mode control → consequence or migration callout → list heading and description → bind reachability advisory → refused-peer rows → entry list → add controls → legacy-only full-access warning. Entries SHALL be rows whose Remove lives in the ⋮ menu. An add control SHALL offer the host's non-loopback IPv4 interfaces from `GET /api/network-interfaces`, showing each interface's `label` and offering its `suggestions` (never raw `cidr`/device name); a `wide` suggestion SHALL be marked and carry the mode-appropriate explanation, and every offer SHALL state the range in its label. `wide` means broader than the reference network of the path that produced it (the exact peer for block events; the interface's own network for interfaces). Offers SHALL be deduplicated on the suggestion `value` by this control only (never by the endpoint), keeping the first interface's `label`. A `pointToPoint` interface with no suggestion SHALL be shown as unofferable with an explanation. An "Other range" entry SHALL accept exact IP, wildcard (`10.0.0.*`) or CIDR (`192.168.1.0/24`). In `"legacy"` mode the warning "Anyone on a trusted network has full access to the dashboard without authentication. Only use on private networks you control." SHALL show (omitted while the migration callout shows); in `"pair"` mode it SHALL NOT. Adding SHALL write `config.auth.bypassHosts`, never top-level `config.trustedNetworks`; removing SHALL remove from `config.auth.bypassHosts` only.
 
 #### Scenario: Section writes to auth.bypassHosts, not trustedNetworks
-- **WHEN** the user adds `192.168.1.0/24` in Security & access › Devices › Advanced › Trusted networks and clicks Save
+- **WHEN** the user adds `192.168.1.0/24` in the Security & access › Devices › Advanced trusted list and clicks Save
 - **THEN** the saved config SHALL have `auth.bypassHosts` containing `192.168.1.0/24`
 - **AND** the saved config SHALL NOT have `192.168.1.0/24` added to top-level `trustedNetworks`
 
 #### Scenario: Add Local Network dropdown populates from network interfaces
-- **WHEN** the user opens the Trusted networks add control
+- **WHEN** the user opens the trusted list's add control
 - **THEN** the UI SHALL call `GET /api/network-interfaces`
 - **AND** offer each interface's `suggestions` labelled with its `label` (for example "This Wi-Fi (en0)")
 - **AND** selecting a suggestion SHALL add its `value` to the list and `auth.bypassHosts`
@@ -826,7 +826,7 @@ In `"pair"` mode with `pairing.acceptLanRequests` off, an information callout SH
 
 #### Scenario: Info hint shown when top-level trustedNetworks is non-empty
 - **WHEN** the loaded config has non-empty top-level `trustedNetworks` entries
-- **THEN** the Trusted networks list SHALL display an informational hint indicating additional entries exist in `config.json` under `trustedNetworks` that are also active but edited via that file
+- **THEN** the trusted list SHALL display an informational hint indicating additional entries exist in `config.json` under `trustedNetworks` that are also active but edited via that file
 
 #### Scenario: No hint when top-level trustedNetworks is empty
 - **WHEN** the loaded config has empty or missing top-level `trustedNetworks`
@@ -850,7 +850,7 @@ In `"pair"` mode with `pairing.acceptLanRequests` off, an information callout SH
 
 #### Scenario: Pair-mode copy
 - **WHEN** the effective mode is `"pair"`
-- **THEN** the list SHALL be headed "Networks that may request access"
+- **THEN** the list SHALL be headed "Networks that may ask to join"
 - **AND** the full-access warning SHALL NOT be shown
 
 #### Scenario: Refused LAN peer in pair mode offers no Trust action
@@ -904,7 +904,7 @@ The settings panel SHALL load current config via `GET /api/config` without block
 - **THEN** the Save bar SHALL show its error state with a Retry action
 
 ### Requirement: Settings panel displays configurable dashboard options
-Extend › Add-ons SHALL manage globally installed pi packages together with plugins and pi extensions: its Installed tab SHALL list them, its Browse tab SHALL search and install packages in global scope, each row SHALL offer Update when an update is available, and Uninstall SHALL live in the row's ⋮ menu and confirm before acting.
+Extend › Add-ons SHALL manage globally installed pi packages together with plugins and pi extensions: its Installed tab SHALL list them, its Browse tab SHALL search and install packages in global scope, a row with an update available SHALL show the "Update available" pill and offer "Update to <version>" in its ⋮ menu, and Uninstall SHALL live in the row's ⋮ menu and confirm before acting.
 
 #### Scenario: View global packages in settings
 - **WHEN** the user opens Extend › Add-ons
@@ -919,7 +919,7 @@ Extend › Add-ons SHALL manage globally installed pi packages together with plu
 - **THEN** the package is removed via `POST /api/packages/remove` with `scope: "global"`
 
 #### Scenario: Update from settings
-- **WHEN** the user clicks "Update" on a package row showing "Update available"
+- **WHEN** the user picks "Update to 1.7.0" in the ⋮ menu of a package row showing "Update available"
 - **THEN** the package is updated via `POST /api/packages/update` with the package source and `scope: "global"`
 
 ### Requirement: OpenSpec section exposes `openspec.enabled` toggle
@@ -958,9 +958,9 @@ Using a hardcoded `/api/preferences/display` path SHALL NOT be acceptable — it
 
 ### Requirement: Settings Save Bar
 
-Provider credentials, custom provider endpoints, every entity action (see "Entity actions apply at once and confirm destructive ones"), every action on the Services pages, and the per-cwd OpenSpec Workflow Schema actions are NOT a Save Bar source: they commit on their own action and SHALL NOT contribute a draft, a baseline, or an unsaved-changes count.
+Provider credentials, custom provider endpoints, every entity action (see "Entity actions apply at once and confirm destructive ones"), every action on the Services pages, the Session cards section switches (global and per folder), and the per-cwd OpenSpec Workflow Schema actions are NOT a Save Bar source: they commit on their own action and SHALL NOT contribute a draft, a baseline, or an unsaved-changes count.
 
-The Save Bar SHALL sit at the bottom of the content column, present only while the draft is dirty or a save result is showing. Its states SHALL be: **dirty** ("<n> unsaved change(s)" · Discard · Save), **saving**, **saved** ("Saved" with a check, then hidden after about 2 s), **restart** ("Saved." + what the restart applies + "Restart now"), and **error** (Retry). Save SHALL be interactive in the dirty state except while a field or editor holds invalid input; then Save SHALL be disabled and the bar SHALL name the problem field. Pages with unsaved edits SHALL be shown by the rail dirty dots (see "Per-page dirty indicators"); saving remains a single global fan-out.
+The Save Bar SHALL sit at the bottom of the content column, present only while the draft is dirty or a save result is showing. Its states SHALL be: **dirty** ("<n> unsaved change(s)" · Discard · Save), **saving**, **saved** ("Saved" with a check, then hidden after about 2 s), **restart** ("Saved." + what the restart applies + "Restart now"), and **error** ("Couldn't save. <reason>" · Discard · Retry). Save SHALL be interactive in the dirty state except while a field or editor holds invalid input; then Save SHALL be disabled and the bar SHALL name the problem field. Pages with unsaved edits SHALL be shown by the rail dirty dots (see "Per-page dirty indicators"); saving remains a single global fan-out.
 
 #### Scenario: Bar hidden when clean
 - **WHEN** the user opens Settings and makes no edits
@@ -993,7 +993,7 @@ The Save Bar SHALL sit at the bottom of the content column, present only while t
 
 #### Scenario: Error state offers retry
 - **WHEN** Save completes with at least one failed source
-- **THEN** the Save Bar SHALL remain visible in an error state with a Retry action
+- **THEN** the Save Bar SHALL remain visible reading "Couldn't save. <reason>" with Discard and Retry
 - **AND** the unsaved-changes count SHALL reflect only the still-dirty sources
 
 #### Scenario: Bar names every dirty page
@@ -1065,10 +1065,10 @@ Membership SHALL key on the plugin's `enabled` flag, NOT on `loaded`; an enabled
 - **AND** the persisted collapsed choice SHALL remain unchanged
 
 #### Scenario: Mobile list follows the same rule
-- **GIVEN** a 375px-wide viewport and 19 add-on settings pages
+- **GIVEN** a 375px-wide viewport and 20 add-on settings pages
 - **WHEN** the user opens the settings list
-- **THEN** the Add-on settings section SHALL show its first five pages and a "Show all 19" row
-- **AND** tapping "Show all 19" SHALL list every page in place without navigating
+- **THEN** the Add-on settings section SHALL show its first five pages and a "Show all 20" row
+- **AND** tapping "Show all 20" SHALL list every page in place without navigating
 
 #### Scenario: User choice persists
 - **WHEN** the user expands the group and reloads `/settings/chat`
@@ -1165,7 +1165,7 @@ An empty input SHALL be sent as an explicit empty string, which clears the overr
 Workspace › Chat › Message elements SHALL render exactly one control for
 `displayPrefs.notifyMinLevel`, labelled "Extension notifications" and committed
 through the existing `display-prefs` draft source. It SHALL be a 4-value select
-(`all` "Everything" / `success` "Results and problems" / `warnings` "Problems
+(`all` "Everything" / `success` "Results and warnings" / `warnings` "Warnings
 only" / `errors` "Failures only"), not a toggle.
 
 The per-session chat View popover SHALL expose the same field as a
@@ -1199,12 +1199,12 @@ explicit override rather than clearing it.
 
 ### Requirement: Trusted Networks section hosts the bind reachability advisory
 
-The network-trust controls on Security & access › Devices SHALL render the bind reachability advisory whose condition, content, and remediation behaviour are defined by the `server-bind-host` capability. This requirement governs **placement only**; it SHALL NOT restate the advisory's condition or copy. The advisory SHALL appear between the Trusted networks list description and its entry list, in the same position as the block-event trust banner; when its condition holds, Security & access › Devices › Advanced SHALL open so the advisory is visible. Relative ordering when both are present is governed by `server-bind-host`.
+The network-trust controls on Security & access › Devices SHALL render the bind reachability advisory whose condition, content, and remediation behaviour are defined by the `server-bind-host` capability. This requirement governs **placement only**; it SHALL NOT restate the advisory's condition or copy. The advisory SHALL appear between the trusted list's description and its entry list, in the same position as the block-event trust banner; when its condition holds, Security & access › Devices › Advanced SHALL open so the advisory is visible. Relative ordering when both are present is governed by `server-bind-host`.
 
 #### Scenario: Advisory renders above the entry list
 - **GIVEN** the bind reachability condition holds
 - **WHEN** the Devices page renders
-- **THEN** the advisory SHALL appear between the Trusted networks description and its entry list
+- **THEN** the advisory SHALL appear between the trusted list's description and its entry list
 
 ### Requirement: Catalogue rows are projected by a single shared pure mapper
 

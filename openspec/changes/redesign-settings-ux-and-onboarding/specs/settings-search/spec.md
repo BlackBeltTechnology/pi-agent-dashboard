@@ -50,7 +50,7 @@ The search index SHALL be a static index of the built-in pages merged at runtime
 #### Scenario: Help text finds the pairing setup
 - **WHEN** the user types "qr code"
 - **THEN** the results SHALL include "Pair a device" under Security & access › Devices
-- **AND** SHALL include "Pair your phone" under Get started
+- **AND** SHALL include "Pair your phone (optional)" under Get started
 
 #### Scenario: A config key finds its field
 - **WHEN** the user types "bypassHosts"
@@ -70,7 +70,7 @@ The search index SHALL be a static index of the built-in pages merged at runtime
 - **THEN** the results SHALL include that page under "Add-on settings" without a rebuild of the built-in index
 
 #### Scenario: Results keep up with typing
-- **GIVEN** the full index (built-in pages and 19 add-on pages)
+- **GIVEN** the full index (built-in pages and 20 add-on pages, the Gmail stub included)
 - **WHEN** the user types a 1–3 word query
 - **THEN** the results SHALL update within 50 ms of each keystroke
 

@@ -2,13 +2,13 @@
 
 ### Requirement: Effective bind host is the predicate's input
 
-The bind host the predicate evaluates MUST be the host the server actually resolved: `--host`, else `PI_DASHBOARD_HOST`, else `config.bindHost`, else the default. `config.bindHost` alone is NOT a valid input. The predicate's input SHALL be the unsaved listen-interface draft when one exists, else `pendingBindHost`. The server SHALL evaluate its own startup log and reported field against `pendingBindHost` by the same rule.
+The bind host the predicate evaluates MUST be the host the server actually resolved: `--host`, else `PI_DASHBOARD_HOST`, else `config.bindHost`, else the default. `config.bindHost` alone is NOT a valid input. The predicate's input SHALL be the unsaved System › Server "Who can connect" draft when one exists, else `pendingBindHost`. The server SHALL evaluate its own startup log and reported field against `pendingBindHost` by the same rule.
 
 #### Scenario: Saved but unrestarted does not re-show the advisory
 - **GIVEN** `resolvedBindHost` is `127.0.0.1`
 - **AND** config.json now sets `bindHost` to `0.0.0.0` with no overriding flag or environment variable, so `pendingBindHost` is `0.0.0.0`
 - **AND** `auth.bypassHosts` contains `192.168.1.0/24`
-- **WHEN** the Trusted networks section renders
+- **WHEN** the Devices › Advanced trusted list renders
 - **THEN** the advisory SHALL NOT be displayed
 - **AND** the System › Server "Restart server" control SHALL indicate a pending restart
 
@@ -46,7 +46,7 @@ The bind host the predicate evaluates MUST be the host the server actually resol
 
 #### Scenario: Unsaved draft edit governs the predicate
 - **GIVEN** the server resolved its bind host to `127.0.0.1`
-- **AND** the user has changed the listen interface to `0.0.0.0` in an unsaved draft
+- **AND** the user has changed "Who can connect" to `0.0.0.0` in an unsaved draft
 - **WHEN** the predicate is evaluated
 - **THEN** it SHALL use the draft value and report no unreachable entry
 
@@ -59,12 +59,12 @@ The bind host the predicate evaluates MUST be the host the server actually resol
 
 ### Requirement: Reachability advisory in the Trusted Networks section
 
-When the bind reachability predicate reports at least one unreachable trusted entry, the Trusted networks section (Security & access › Devices › Advanced) MUST display an advisory stating that the dashboard is not listening on an interface that can serve those entries. The advisory SHALL be advisory only: it SHALL NOT alter request-guard behavior and SHALL NOT allow or deny any request differently.
+When the bind reachability predicate reports at least one unreachable trusted entry, the trusted list under Security & access › Devices › Advanced (headed "Hosts that skip sign-in" in legacy mode, "Networks that may ask to join" in pair mode) MUST display an advisory stating that the dashboard is not listening on an interface that can serve those entries. The advisory SHALL be advisory only: it SHALL NOT alter request-guard behavior and SHALL NOT allow or deny any request differently.
 
 #### Scenario: Advisory shown for an unreachable trusted network
 - **GIVEN** the loaded config has `bindHost` `127.0.0.1` and `auth.bypassHosts` containing `192.168.1.0/24`
 - **WHEN** the user opens Security & access › Devices
-- **THEN** the Trusted networks section SHALL display the reachability advisory
+- **THEN** the Devices › Advanced trusted list SHALL display the reachability advisory
 - **AND** the advisory SHALL name the unreachable entry
 
 #### Scenario: Advisory hidden when every trusted entry is reachable
@@ -74,7 +74,7 @@ When the bind reachability predicate reports at least one unreachable trusted en
 
 #### Scenario: Advisory appears immediately on adding an unreachable entry
 - **GIVEN** the loaded config has `bindHost` `127.0.0.1` and no trusted entries
-- **WHEN** the user adds `192.168.1.0/24` via the Trusted networks section
+- **WHEN** the user adds `192.168.1.0/24` via the Devices › Advanced trusted list
 - **THEN** the reachability advisory SHALL appear without requiring a Save
 
 #### Scenario: Inline remediation sets bindHost in the draft
@@ -94,19 +94,19 @@ When the bind reachability predicate reports at least one unreachable trusted en
 #### Scenario: Advisory and block-event banner coexist
 - **GIVEN** the bind host is `10.0.0.5` and `auth.bypassHosts` contains `192.168.1.0/24`
 - **AND** a denial has been recorded for a peer at `10.0.0.9`
-- **WHEN** the Trusted networks section renders
+- **WHEN** the Devices › Advanced trusted list renders
 - **THEN** both the reachability advisory and the block-event trust banner SHALL be displayed
 - **AND** the advisory SHALL be rendered first
 
 #### Scenario: Link remediation navigates to the picker
 - **GIVEN** the reachability advisory is displayed
-- **WHEN** the user activates the change-listen-interface link
+- **WHEN** the user activates the "Who can connect" link
 - **THEN** the app SHALL navigate to `/settings/server`
 - **AND** unsaved edits on the Devices page SHALL be preserved
 
 #### Scenario: Advisory states the restart requirement
 - **WHEN** the reachability advisory is displayed
-- **THEN** it SHALL state that changing the listen interface requires a restart
+- **THEN** it SHALL state that changing "Who can connect" requires a restart
 
 #### Scenario: Guard behavior unchanged
 - **GIVEN** the reachability advisory is displayed
@@ -143,12 +143,12 @@ Whenever `pendingBindHost` differs from `resolvedBindHost`, the System › Serve
 
 ### Requirement: Advisory offers remediation and keeps the restart notice
 
-The advisory SHALL offer a control that sets `bindHost` to `0.0.0.0` in the working draft and a link to the System › Server listen-interface picker, and SHALL state that the change takes effect only after a restart. Once remediation is applied but the running bind has not caught up, the Trusted networks section SHALL still state that a restart is required; that notice SHALL NOT disappear with the advisory.
+The advisory SHALL offer a control that sets `bindHost` to `0.0.0.0` in the working draft and a link to the System › Server "Who can connect" choice, and SHALL state that the change takes effect only after a restart. Once remediation is applied but the running bind has not caught up, the Devices › Advanced trusted list SHALL still state that a restart is required; that notice SHALL NOT disappear with the advisory.
 
 #### Scenario: Restart notice outlives the advisory
 - **GIVEN** the advisory was shown and the user saved `bindHost` as `0.0.0.0` without restarting
-- **WHEN** the Trusted networks section renders
-- **THEN** the advisory SHALL be gone and the section SHALL still state that a restart is required
+- **WHEN** the Devices › Advanced trusted list renders
+- **THEN** the advisory SHALL be gone and the list SHALL still state that a restart is required
 
 ### Requirement: Advisory and block-event banner are independent
 
@@ -156,5 +156,5 @@ The advisory and the block-event trust banner MAY be displayed at the same time 
 
 #### Scenario: Banner alone without an unreachable entry
 - **GIVEN** every trusted entry is reachable and a denial was recorded for a peer
-- **WHEN** the Trusted networks section renders
+- **WHEN** the Devices › Advanced trusted list renders
 - **THEN** the block-event trust banner SHALL be displayed without the advisory

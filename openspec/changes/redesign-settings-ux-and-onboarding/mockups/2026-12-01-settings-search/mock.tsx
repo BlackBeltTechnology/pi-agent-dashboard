@@ -7,8 +7,8 @@
 // Current = the REAL SettingsPanel (no search, 46 items).
 // Feature map: search index = NEXT_GROUPS pages + ADDON_PAGES + ~70 real fields/keys below.
 //   `/` or Cmd/Ctrl+K focuses the box · keyword matches say why ("matches tunnel") · config keys match
-//   · changed fields keep a dot · unsaved edits are guarded (Save / Discard / Stay) · folder scope
-//   searches this folder first, then "Global" settings that affect folders.
+//   · changed fields keep a dot · unsaved edits are guarded (Save / Discard / Stay) · folder settings
+//   search only that folder's pages (no Global hits).
 import { ADDON_PAGES, Advanced, BTN, BTN_PRIMARY, FlashCtx, HelpTip, findItem, NEXT_GROUPS, NextPhone, NextSettings, NumberInput, PageHeader, Row, type SearchHit, Section, Select, Switch, TextInput } from "@locate/settings-next.tsx";
 import { type Entry, INDEX, settingsSearch as search } from "@locate/settings-index.ts";
 import { SettingsPage } from "@locate/settings-page.tsx";
@@ -138,11 +138,11 @@ const mock: Mock = {
     },
     {
       title: "Settings search - config key (script)", width: 1200,
-      why: "Config keys work too: bypassHosts lands in Overview › Advanced, opened for you (P2, P6).",
+      why: "Config keys work too: bypassHosts lands in Devices › Advanced, opened for you (P2, P6).",
       proposed: frameOf(shell()),
       script: [
         { say: "Type a config key", target: IN, act: "type", text: "bypassHosts", expect: (d) => !!d.querySelector('[data-testid="search-hit-bypass-hosts"]') },
-        { say: "Security & access › Overview › Advanced", target: "search-hit-bypass-hosts", act: "spot" },
+        { say: "Security & access › Devices › Advanced", target: "search-hit-bypass-hosts", act: "spot" },
         { say: "Pick it", target: "search-hit-bypass-hosts", act: "click", expect: (d) => !!d.querySelector('[data-flash="true"]') },
         { say: "Advanced opens, the field pulses", target: '[data-flash="true"]', act: "spot" },
       ],
@@ -170,11 +170,11 @@ const mock: Mock = {
     },
     {
       title: "Settings search - states", width: 1200,
-      why: "Why a keyword matched; several pages; folder scope; unsaved guard; a miss that suggests words.",
+      why: "Why a keyword matched; several pages; Folder settings; unsaved guard; a miss that suggests words.",
       steps: [
         { label: "match reason + key", proposed: <Fix n={2} tip="Why it matched + the key" block>{frameOf(shell({ q: "oom" }), 640)}</Fix> },
         { label: "several pages", proposed: frameOf(shell({ q: "port" }), 640) },
-        { label: "folder scope", proposed: <Fix n={3} tip="This folder first, then global" block>{frameOf(shell({ page: "session-cards", q: "card", scope: "folder" }), 640)}</Fix> },
+        { label: "folder settings", proposed: <Fix n={3} tip="Only this folder's pages" block>{frameOf(shell({ page: "session-cards", q: "card", scope: "folder" }), 640)}</Fix> },
         { label: "unsaved guard", proposed: <Fix n={4} tip="Save, discard or stay" block>{frameOf(shell({ dirty: true, q: "heap", guard: true }), 640)}</Fix> },
         { label: "no result", proposed: frameOf(shell({ q: "zzz" }), 640) },
       ],

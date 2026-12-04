@@ -48,42 +48,42 @@ flowchart LR
 Group order = importance (user, 2026-12-02): **Models, Extend (add-ons), Workspace**, then Security & access, System. Warnings show only the sign + count (⚠ 6), never the word "problem"; words go to screen readers.
 
 Rail top: a scope switch `Global ▾ | <folder>` (folder scope shows only the scopable pages: Agent instructions, Session cards, Add-ons, Library, Folder access), then the **search box** (a real input, combobox; typing replaces the page list with grouped results IN the rail, the open page stays open, Enter/click navigates and pulses the field, Esc/clear restores the page list; `/` or ⌘K focuses it; no separate search screen; from the design notes of the never-shipped `settings-search` mockup), then **Get started** while setup is incomplete.
-Rail bottom: nothing. **Restart** moves from the header to System ▸ Server, plus the Save bar's "Needs restart" state.
+Rail bottom: nothing. **Restart** moves from the header to System › Server, plus the Save bar's "Needs restart" state.
 Phone: the rail becomes a grouped list (group headings kept). Tap → page with a back arrow. The active page is in the title bar.
 
 ## 3. Feature map (KEEP ALL FEATURES)
 
-| Today (page ▸ section/control) | Proposed home |
+| Today (page › section/control) | Proposed home |
 |---|---|
-| Header ◐ Appearance popover (mode, 9 palettes) | Workspace ▸ Appearance (the popover stays as a shortcut) |
-| General ▸ Language, PWA Display Name ("App name on home screen"), Editor large-file limit | Workspace ▸ Appearance (Language, App name) · Workspace ▸ Chat ▸ Files (large-file limit) |
-| General ▸ Chat display (~17 toggles), custom event groups | Workspace ▸ Chat: groups Message elements / Reasoning (dependency chain nested) / Tool calls; custom event groups under "Advanced" |
-| General ▸ Session card sections (~30 toggles), Folder ▸ Session cards, card ⋮ Card sections… | Workspace ▸ Session cards (tri-state + live preview, the folder pattern), scope switch to the folder; card ⋮ deep-links there |
-| General ▸ Focus | Workspace ▸ Sessions ▸ Session list |
-| General ▸ Pi runtime box | System ▸ pi (top) |
-| Sessions ▸ New session defaults: Default model + thinking | Models ▸ Default model & roles (Sessions shows a read-only link row) |
-| Sessions ▸ +Session strategy, grouping, list, reattach, completed first, archive, lifecycle, heap, worktrees, auto-init, retry, push, auto-name, ask_user timeouts, Windows git path | Workspace ▸ Sessions (sections: New sessions · Session list · Worktrees · Reliability (retry, lifecycle, timeouts) · Notifications · Advanced (heap, git path)) |
-| Providers ▸ connected list, Add, env fields, health, scope editor | Models ▸ Providers (Add → "Test & save") |
-| Providers ▸ API Proxy (preferred models, aliases, second port, proxy keys) | Models ▸ Model proxy ("Proxy keys" renamed so it isn't confused with provider keys) |
-| Model roles (roles plugin, promoted) + pi settings "Default model" + proxy "Default model" | Models ▸ Default model & roles (one default; roles + presets; proxy default = "follows Default model" unless overridden in Model proxy ▸ Advanced) |
-| pi settings Form/JSON (71 keys), legacy credentials warning | System ▸ pi (Form · JSON tabs; full-height editor, Save bar, inline validation) |
-| Server ▸ ports, idle shutdown, heap, memory, WS buffer | System ▸ Server (shows the actual serving port; Restart lives here) |
-| Server ▸ Enable Gateway + Watchdog, Gateway page (providers, reserved name) | Security & access ▸ Remote access: one status card + **Set up remote access** guided dialog (Only my devices via Tailscale → one click; Anyone with the link → install zrok, token, Sign in with GitHub). Tunnel switch, provider, link name under Advanced |
-| Security ▸ OAuth providers, Allowed users, Redirect base, Bypass URL prefixes | Remote access guided dialog asks for sign-in only on the public path (still required there); providers, people, bypass prefixes under Advanced |
-| Security ▸ Network access trust mode, Trusted networks, Pair a device, Paired devices, Users | Security & access ▸ Devices |
-| Security ▸ Allowed hostnames, Access ▸ listen interface, AllowedHosts, TrustedTypes, CSP | Security & access ▸ Overview ▸ Advanced (written by the preset) |
-| Access ▸ grants, prompts log, provisioning requests, YOLO, pi trust mirror, path gate | Security & access ▸ Folder access ("Stop asking" with a timer, scope and expiry) |
-| Access ▸ Sudo credential, Vault (accounts, import, variables, project grants, session env) | Security & access ▸ Secrets (Vault tabs + "Remember sudo for" window) |
-| Remote Servers (known servers, discovery) | Security & access ▸ Other dashboards |
-| Add-ons hub, Plugins (21 toggles), Extensions, Packages (folder) | Extend ▸ Add-ons (Installed · Browse · Problems; kind chips; enable toggle per row) |
-| Skills, Agents, Prompts, Themes (pi), Skill Atlas | Extend ▸ Library (tabs Skills · Agents · Prompts · Terminal themes; Skill Atlas = a button on Skills) |
-| All services, Runtimes | Extend ▸ Services (tabs) |
-| OpenSpec | Extend ▸ OpenSpec (polling knobs under Advanced; a disabled feature collapses its knobs) |
-| Plugin settings pages (17 + fixtures) | Add-on settings group A–Z; "Needs setup" pages show a setup card first and their fields collapsed; fixtures hidden unless System ▸ Developer ▸ "Show test fixtures"; Gmail stub → redirect to Google accounts |
-| Developer (17 toggles, plugin internals) | System ▸ Developer |
-| Instructions (global) + Folder ▸ Instructions | Workspace ▸ Agent instructions (scope switch; "Create AGENTS.md" when none; the folder tree lists only instruction files, not every `.md`) |
-| Folder ▸ YOLO bar | Folder scope ▸ Folder access ("Stop asking in this folder") |
-| Folder ▸ Add-ons equation UI | Folder scope ▸ Add-ons: "Inherited 4 · Added here 2 · Turned off 0" chips + list |
+| Header ◐ Appearance popover (mode, 9 palettes) | Workspace › Appearance (the popover stays as a shortcut) |
+| General › Language, PWA Display Name ("App name on home screen"), Editor large-file limit | Workspace › Appearance (Language, App name) · Workspace › Chat › Files (large-file limit) |
+| General › Chat display (~17 toggles), custom event groups | Workspace › Chat: groups Message elements / Reasoning (dependency chain nested) / Tool calls; custom event groups under "Advanced" |
+| General › Session card sections (~30 toggles), Folder › Session cards, card ⋮ Card sections… | Workspace › Session cards (tri-state + live preview, the folder pattern), scope switch to the folder; card ⋮ deep-links there |
+| General › Focus | Workspace › Sessions › Session list |
+| General › Pi runtime box | System › pi (top) |
+| Sessions › New session defaults: Default model + thinking | Models › Default model & roles (Sessions shows a read-only link row) |
+| Sessions › +Session strategy, grouping, list, reattach, completed first, archive, lifecycle, heap, worktrees, auto-init, retry, push, auto-name, ask_user timeouts, Windows git path | Workspace › Sessions (sections: New sessions · Session list · Worktrees · Reliability (retry, lifecycle, timeouts) · Notifications · Advanced (heap, git path)) |
+| Providers › connected list, Add, env fields, health, scope editor | Models › Providers (Add → "Test & save") |
+| Providers › API Proxy (preferred models, aliases, second port, proxy keys) | Models › Model proxy ("Proxy keys" renamed so it isn't confused with provider keys) |
+| Model roles (roles plugin, promoted) + pi settings "Default model" + proxy "Default model" | Models › Default model & roles (one default; roles + presets; proxy default = "follows Default model" unless overridden in Model proxy › Advanced) |
+| pi settings Form/JSON (71 keys), legacy credentials warning | System › pi (Form · JSON tabs; full-height editor, Save bar, inline validation) |
+| Server › ports, idle shutdown, heap, memory, WS buffer | System › Server (shows the actual serving port; Restart lives here) |
+| Server › Enable Gateway + Watchdog, Gateway page (providers, reserved name) | Security & access › Remote access: one status card + **Set up remote access** guided dialog (Only my devices via Tailscale → one click; Anyone with the link → install zrok, token, Sign in with GitHub). Tunnel switch, provider, link name under Advanced |
+| Security › OAuth providers, Allowed users, Redirect base, Bypass URL prefixes | Remote access guided dialog asks for sign-in only on the public path (still required there); providers, people, bypass prefixes under Advanced |
+| Security › Network access trust mode, Trusted networks, Pair a device, Paired devices, Users | Security & access › Devices |
+| Security › Allowed hostnames, Access › listen interface, AllowedHosts, TrustedTypes, CSP | Security & access › Overview › Advanced (written by the preset) |
+| Access › grants, prompts log, provisioning requests, YOLO, pi trust mirror, path gate | Security & access › Folder access ("Stop asking" with a timer, scope and expiry) |
+| Access › Sudo credential, Vault (accounts, import, variables, project grants, session env) | Security & access › Secrets (Vault tabs + "Remember sudo for" window) |
+| Remote Servers (known servers, discovery) | Security & access › Other dashboards |
+| Add-ons hub, Plugins (21 toggles), Extensions, Packages (folder) | Extend › Add-ons (Installed · Browse · Problems; kind chips; enable toggle per row) |
+| Skills, Agents, Prompts, Themes (pi), Skill Atlas | Extend › Library (tabs Skills · Agents · Prompts · Terminal themes; Skill Atlas = a button on Skills) |
+| All services, Runtimes | Extend › Services (tabs) |
+| OpenSpec | Extend › OpenSpec (polling knobs under Advanced; a disabled feature collapses its knobs) |
+| Plugin settings pages (17 + fixtures) | Add-on settings group A–Z; "Needs setup" pages show a setup card first and their fields collapsed; fixtures hidden unless System › Developer › "Show test fixtures"; Gmail stub → redirect to Google accounts |
+| Developer (17 toggles, plugin internals) | System › Developer |
+| Instructions (global) + Folder › Instructions | Workspace › Agent instructions (scope switch; "Create AGENTS.md" when none; the folder tree lists only instruction files, not every `.md`) |
+| Folder › YOLO bar | Folder scope › Folder access ("Stop asking in this folder") |
+| Folder › Add-ons equation UI | Folder scope › Add-ons: "Inherited 4 · Added here 2 · Turned off 0" chips + list |
 
 ## 4. Save contract (P5)
 

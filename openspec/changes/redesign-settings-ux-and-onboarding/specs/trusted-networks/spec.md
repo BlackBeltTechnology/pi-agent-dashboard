@@ -66,7 +66,7 @@ The trusted networks list under Security & access › Devices › Advanced SHALL
 #### Scenario: Empty list
 
 - **WHEN** no entry exists
-- **THEN** the list SHALL read "None yet, so nothing is trusted."
+- **THEN** the list SHALL read "None yet. Only private ranges may ask to join."
 
 ## MODIFIED Requirements
 
