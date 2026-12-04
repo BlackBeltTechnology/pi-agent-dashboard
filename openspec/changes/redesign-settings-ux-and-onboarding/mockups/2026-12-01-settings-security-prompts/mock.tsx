@@ -123,24 +123,13 @@ function Lockout({ phase = "never", why: w0 = false, r = "" }: { phase?: LockPha
 // ---------------------------------------------------------------------------------------------
 function AddFolderDialog({ onClose, trust: t0 = false, fixed = false, r = "", added }: { onClose?: () => void; trust?: boolean; fixed?: boolean; r?: string; added?: () => void }) {
   const [trust, setTrust] = useState(t0);
-  const [mode, setMode] = useState("allow");
   return (
     <Modal title="Add a folder" fixed={fixed} testId="add-folder-dialog" label="Add a folder"
       footer={<><button type="button" className={BTN} data-testid="add-folder-cancel" onClick={onClose}>Cancel</button><button type="button" className={BTN_PRIMARY} data-testid="add-folder-confirm" onClick={() => { added?.(); onClose?.(); }}>Add folder</button></>}>
       <Row stacked label="Folder" help="Pick the folder pi should work in. Subfolders are included.">
         <TextInput label="Folder" mono value={ROOT} />
       </Row>
-      <Fix n={`${r}1`} tip="One plain question about access" block>
-        <Row label="Let pi read and edit files here" help="It can use this folder and everything below it. It cannot reach other folders.">
-          <div role="radiogroup" aria-label="Access for this folder" className="inline-flex gap-0.5 rounded-md border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] p-0.5">
-            {[["allow", "Yes"], ["ask", "Ask me each time"]].map(([v, l]) => (
-              <button key={v} type="button" role="radio" aria-checked={mode === v} onClick={() => setMode(v)}
-                className={`focus-ring min-h-[28px] rounded px-2.5 text-[12px] font-semibold ${mode === v ? "bg-[var(--bg-primary)] text-[var(--text-primary)] shadow-sm" : "text-[var(--text-secondary)]"}`}>{l}</button>
-            ))}
-          </div>
-        </Row>
-      </Fix>
-      <Fix n={`${r}2`} tip="Off by default, never re-checks" block>
+      <Fix n={`${r}1`} tip="Off by default, never re-checks" block>
         <Row label="Trust this folder" testId="trust-row"
           help="Starts every extension and MCP server found in this folder and below, including ones added later. This is wider than the access above."
           note={trust ? "pi will run any extension or server in this folder. Turn this on only for code you wrote or reviewed." : "Off. pi asks before it starts anything it finds here."}
@@ -171,6 +160,17 @@ set -e
 pnpm install --frozen-lockfile
 cp ../.env.local .env.local
 echo "worktree ready"`;
+/** "Trust this folder" switch: off every time it shows, never re-checks. */
+function TrustRow({ testId }: { testId: string }) {
+  const [on, setOn] = useState(false);
+  return (
+    <Row label="Trust this folder" testId={testId} help="Starts every extension and MCP server found in this folder and below. This is wider than running the script."
+      note={on ? "pi will run any extension or server in this folder. Turn this on only for code you wrote or reviewed." : "Off. pi asks before it starts anything it finds here."} noteTone={on ? "warning" : "muted"}>
+      <Switch checked={on} onChange={setOn} label="Trust this folder" />
+    </Row>
+  );
+}
+
 function HookDialog({ showScript = false, onClose, onChoose, fixed = false, r = "" }: { showScript?: boolean; onClose?: () => void; onChoose?: (c: "once" | "always" | "never") => void; fixed?: boolean; r?: string }) {
   const pick = (c: "once" | "always" | "never") => { onChoose?.(c); onClose?.(); };
   return (
@@ -193,6 +193,9 @@ function HookDialog({ showScript = false, onClose, onChoose, fixed = false, r = 
       </Fix>
       <Fix n={`${r}3`} tip="The risk, in one line" block>
         <p className="text-[12px] text-[var(--severity-warning-fg)]">It runs as you and can change anything you can. Run it only if you trust this project.</p>
+      </Fix>
+      <Fix n={`${r}4`} tip="Trust is a separate switch, off" block>
+        <TrustRow testId="hook-trust" />
       </Fix>
     </Modal>
   );
@@ -217,6 +220,7 @@ type Choice = "once" | "project" | "stop";
 function GrantDialog({ choice: c0 = "project", why = false, fixed = false, r = "", onClose }: { choice?: Choice; why?: boolean; fixed?: boolean; r?: string; onClose?: () => void }) {
   const [choice, setChoice] = useState<Choice>(c0);
   const [mins, setMins] = useState("60");
+  const [rung, setRung] = useState("project");
   return (
     <Modal title="Let pi work in pi-agent-dashboard?" fixed={fixed} testId="grant-dialog" label="Let pi work in pi-agent-dashboard?"
       footer={<><button type="button" className={BTN} data-testid="grant-deny" onClick={onClose}>Don't allow</button><button type="button" className={BTN_PRIMARY} data-testid="grant-allow" onClick={onClose}>Allow</button></>}>
@@ -230,15 +234,32 @@ function GrantDialog({ choice: c0 = "project", why = false, fixed = false, r = "
           <OptionCard testId="grant-stop" selected={choice === "stop"} onSelect={() => setChoice("stop")} title="Stop asking for a while" summary="No file questions in this project until the timer ends." />
         </div>
       </Fix>
+      <Fix n={`${r}2`} tip="Pick how wide, one step at a time" block>
+        <Row stacked label="Folder" testId="grant-ladder" help="Start narrow. Each step up covers everything below it.">
+          <Select label="Folder" width="w-full" value={rung} onChange={setRung} options={[
+            { value: "session", label: "packages/server (this session)" },
+            { value: "project", label: `${ROOT} (project)` },
+            { value: "parent", label: "~/Projects/Pi-Packages (parent)" },
+          ]} />
+        </Row>
+      </Fix>
+      <Fix n={`${r}3`} tip="Trust is a separate switch, off" block>
+        <TrustRow testId="grant-trust" />
+      </Fix>
       {choice === "stop" && (
-        <Fix n={`${r}2`} tip="Timer is visible, always ends" block>
-          <Row label="Stop asking for" testId="grant-timer" note="Ends at 4:12 PM. A countdown shows at the top of the session; Stop now ends it early." noteTone="warning"
+        <Fix n={`${r}4`} tip="Stop asking never trusts the folder" block>
+          <SettingsNotice tone="info" testId="grant-pi-trust">Stop asking does not trust this folder in pi. Extensions and servers found there still ask.</SettingsNotice>
+        </Fix>
+      )}
+      {choice === "stop" && (
+        <Fix n={`${r}5`} tip="Timer is visible, always ends" block>
+          <Row label="Stop asking for" testId="grant-timer" note="Ends within 1 hour. A countdown shows at the top of the session; Stop now ends it early." noteTone="warning"
             help="Applies to this project only. Sudo and other folders still ask.">
-            <Select label="Duration" width="w-36" value={mins} onChange={setMins} options={[{ value: "15", label: "15 minutes" }, { value: "60", label: "1 hour" }, { value: "240", label: "4 hours" }]} />
+            <Select label="Duration" width="w-36" value={mins} onChange={setMins} options={[{ value: "15", label: "15 minutes" }, { value: "60", label: "1 hour" }] } />
           </Row>
         </Fix>
       )}
-      <Fix n={`${r}3`} tip="The reason behind every prompt" block>
+      <Fix n={`${r}6`} tip="The reason behind every prompt" block>
         <Disclosure label="Why am I seeing this?" open={why} testId="grant-why">pi only touches files you have let it use. Anything outside the session's own folder needs a yes. Choosing "This project" once means you won't be asked again for it.</Disclosure>
       </Fix>
     </Modal>
@@ -263,9 +284,9 @@ function SessionBar({ left = "59:48" }: { left?: string }) {
 // ---------------------------------------------------------------------------------------------
 // 5. Sudo
 // ---------------------------------------------------------------------------------------------
-function SudoDialog({ wrong = false, remember: r0 = "60", fixed = false, r = "", onClose }: { wrong?: boolean; remember?: string; fixed?: boolean; r?: string; onClose?: () => void }) {
+function SudoDialog({ wrong = false, remember: r0 = "5", fixed = false, r = "", onClose }: { wrong?: boolean; remember?: string; fixed?: boolean; r?: string; onClose?: () => void }) {
   const [remember, setRemember] = useState(r0);
-  const ends = remember === "0" ? null : remember === "15" ? "3:57 PM" : "4:42 PM";
+  const ends = remember === "0" ? null : remember === "5" ? "3:47 PM" : remember === "15" ? "3:57 PM" : "4:42 PM";
   return (
     <Modal title="pi needs your password for sudo" fixed={fixed} testId="sudo-dialog" label="pi needs your password for sudo"
       footer={<><button type="button" className={BTN} data-testid="sudo-cancel" onClick={onClose}>Cancel</button><button type="button" className={BTN_PRIMARY} data-testid="sudo-run" onClick={onClose}>Run command</button></>}>
@@ -277,9 +298,9 @@ function SudoDialog({ wrong = false, remember: r0 = "60", fixed = false, r = "",
         {wrong && <div role="alert" className="text-[12px] text-[var(--severity-error-fg)]">That password didn't work. 2 tries left.</div>}
       </Row>
       <Fix n={`${r}2`} tip="Remember for a fixed window" block>
-        <Row label="Remember for" testId="sudo-remember" help="Until then pi will not ask again for sudo. After it ends, pi asks again."
+        <Row label="Remember for" testId="sudo-remember" keyName="sudoCredentialPrompt.cacheMinutes" def="5 min" help="Until then pi will not ask again for sudo. After it ends, pi asks again."
           note={ends ? `Ends at ${ends}. Ask again after that.` : "pi asks every time."} noteTone={ends ? "warning" : "muted"}>
-          <Select label="Remember for" width="w-40" value={remember} onChange={setRemember} options={[{ value: "0", label: "Just this time" }, { value: "15", label: "15 minutes" }, { value: "60", label: "1 hour" }]} />
+          <Select label="Remember for" width="w-40" value={remember} onChange={setRemember} options={[{ value: "0", label: "Just this time" }, { value: "5", label: "5 minutes" }, { value: "15", label: "15 minutes" }, { value: "60", label: "1 hour" }]} />
         </Row>
       </Fix>
     </Modal>
@@ -354,9 +375,10 @@ const mock: Mock = {
     },
     {
       title: "Sudo - remember for a window", width: 1200, fixtures,
-      why: "Sudo asks again each time. Now a bounded 'Remember for' with its end time; the command is shown in full.",
+      why: "Sudo remembers for a bounded window: 5 min by default, 1 hour at most, with its end time. The command shows in full.",
       steps: [
-        { label: "1 hour (default)", proposed: stage(H, <Page overlay={<SudoDialog r="u" />} />) },
+        { label: "5 minutes (default)", proposed: stage(H, <Page overlay={<SudoDialog r="u" />} />) },
+        { label: "1 hour (longest)", proposed: stage(H, <Page overlay={<SudoDialog remember="60" r="y" />} />) },
         { label: "wrong password", proposed: stage(H, <Page overlay={<SudoDialog wrong r="v" />} />) },
         { label: "just this time", proposed: stage(H, <Page overlay={<SudoDialog remember="0" r="x" />} />) },
       ],

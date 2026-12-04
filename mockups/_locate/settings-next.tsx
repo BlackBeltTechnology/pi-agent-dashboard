@@ -201,8 +201,8 @@ function FolderOptions({ selected, onPick, all = true }: { selected: string | nu
   );
 }
 
-function usePopover(): [boolean, (v: boolean) => void, RefObject<HTMLDivElement | null>] {
-  const [open, setOpen] = useState(false);
+function usePopover(initial = false): [boolean, (v: boolean) => void, RefObject<HTMLDivElement | null>] {
+  const [open, setOpen] = useState(initial);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -215,8 +215,8 @@ function usePopover(): [boolean, (v: boolean) => void, RefObject<HTMLDivElement 
 }
 
 /** A: explicit "Applies to" picker. Defaults to Global; never switches by itself. */
-export function ScopePicker({ scope, folder, onPick }: { scope: "global" | "folder"; folder: FolderInfo; onPick: (f: FolderInfo | null) => void }) {
-  const [open, setOpen, ref] = usePopover();
+export function ScopePicker({ scope, folder, onPick, menuOpen }: { scope: "global" | "folder"; folder: FolderInfo; onPick: (f: FolderInfo | null) => void; menuOpen?: boolean }) {
+  const [open, setOpen, ref] = usePopover(menuOpen);
   const inFolder = scope === "folder";
   return (
     <div ref={ref} className="relative" data-testid="next-scope-picker">
@@ -440,6 +440,8 @@ export interface NextRailProps {
   searchQuery?: string;
   /** Folder scope version (see FOLDERS block). Default "switch". */
   scopeUi?: ScopeUi;
+  /** Static review: open the Applies to menu on first render. */
+  scopeMenuOpen?: boolean;
   folderInfo?: FolderInfo;
   /** A/C: pick a folder (null = Global). */
   onFolder?: (f: FolderInfo | null) => void;
@@ -447,7 +449,7 @@ export interface NextRailProps {
   railStatus?: Record<string, NonNullable<NextItem["status"]>>;
 }
 
-export function NextRail({ page, onNavigate, scope = "global", onScope, folder = "pi-agent-dashboard", dirty = [], setup = { done: 2, total: 5 }, addonsOpen = false, searchIndex, onSearchPick, searchQuery, scopeUi = "switch", folderInfo = FOLDERS[0], onFolder, railStatus = {} }: NextRailProps) {
+export function NextRail({ page, onNavigate, scope = "global", onScope, folder = "pi-agent-dashboard", dirty = [], setup = { done: 2, total: 5 }, addonsOpen = false, searchIndex, onSearchPick, searchQuery, scopeUi = "switch", folderInfo = FOLDERS[0], onFolder, railStatus = {}, scopeMenuOpen }: NextRailProps) {
   const [open, setOpen] = useState(addonsOpen || ADDON_PAGES.some((p) => p.id === page));
   const [searching, setSearching] = useState(!!searchQuery);
   const group = scopeUi === "rail-group";
@@ -456,7 +458,7 @@ export function NextRail({ page, onNavigate, scope = "global", onScope, folder =
   return (
     <nav data-testid="next-rail" aria-label="Settings" className="shrink-0 w-60 flex flex-col gap-2 overflow-y-auto border-r border-[var(--border-primary)] p-2">
       {scopeUi === "switch" && <ScopeSwitch folder={folder} scope={scope} onScope={(s) => onScope?.(s)} />}
-      {scopeUi === "picker" && <ScopePicker scope={scope} folder={folderInfo} onPick={(f) => onFolder?.(f)} />}
+      {scopeUi === "picker" && <ScopePicker scope={scope} folder={folderInfo} onPick={(f) => onFolder?.(f)} menuOpen={scopeMenuOpen} />}
       <RailSearch scope={scope} searchIndex={searchIndex} initialQuery={searchQuery} onActive={setSearching}
         onPick={(h) => (onSearchPick ? onSearchPick(h) : onNavigate(h.page))} />
       {searching ? null : <>
@@ -828,11 +830,13 @@ export interface NextSettingsProps {
   searchQuery?: string;
   /** Folder scope version and the folder in scope (default the session's folder). */
   scopeUi?: ScopeUi;
+  /** Static review: open the Applies to menu on first render. */
+  scopeMenuOpen?: boolean;
   folderId?: string;
   railStatus?: NextRailProps["railStatus"];
 }
 
-export function NextSettings({ page: initial, pages = {}, children, saveBar = { kind: "clean" }, scope: initialScope = "global", folder, dirty, setup, overlay, searchIndex, searchQuery, scopeUi = "switch", folderId, railStatus }: NextSettingsProps) {
+export function NextSettings({ page: initial, pages = {}, children, saveBar = { kind: "clean" }, scope: initialScope = "global", folder, dirty, setup, overlay, searchIndex, searchQuery, scopeUi = "switch", folderId, railStatus, scopeMenuOpen }: NextSettingsProps) {
   const [page, setPage] = useState(initial);
   const [scope, setScope] = useState<"global" | "folder">(initialScope);
   const [fi, setFi] = useState<FolderInfo>(FOLDERS.find((f) => f.id === folderId) ?? FOLDERS[0]);
@@ -871,7 +875,7 @@ export function NextSettings({ page: initial, pages = {}, children, saveBar = { 
         )}
       </div>
       <div className="flex min-h-0 flex-1">
-        <NextRail page={page} onNavigate={setPage} scope={scope} onScope={setScope} folder={folder} dirty={dirty} setup={setup} scopeUi={folderPage ? "overrides" : scopeUi} folderInfo={fi} onFolder={pickFolder} railStatus={railStatus}
+        <NextRail page={page} onNavigate={setPage} scope={scope} onScope={setScope} folder={folder} dirty={dirty} setup={setup} scopeUi={folderPage ? "overrides" : scopeUi} folderInfo={fi} onFolder={pickFolder} railStatus={railStatus} scopeMenuOpen={scopeMenuOpen}
           searchIndex={searchIndex} searchQuery={searchQuery} onSearchPick={(h) => { setPage(h.page); setFlash(h.field ?? null); }} />
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="min-h-0 flex-1 overflow-y-auto" data-testid="next-content">

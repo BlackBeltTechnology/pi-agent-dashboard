@@ -5,14 +5,14 @@
 // Feature map (old control -> where it is now):
 //   Security > "Pair a device" (link row) ........................... Pair a device card: QR + numeric code, endpoint, expiry, "New code"
 //   Gateway > Connect a device (QR payload, no_reachable_endpoint) .. Pair a device card (empty state explains how to make it reachable)
-//   Gateway > "Devices on this network: accept requests" ............ "Let devices on this network ask to join" toggle in the pairing card
-//   Pair requests (pending, approve by typing the code) ............. "A device wants to join" row: code must match, Approve / Reject
+//   Gateway > "Devices on this network: accept requests" ............ "Let devices on this network ask to join" toggle in the pairing card (pairing.acceptLanRequests, OFF by default)
+//   Pair requests (pending, approve by typing the code) ............. "A device wants to join" row: type the code it shows, Approve stays off until it matches; Reject
 //   Security > Paired devices (list, revoke) ........................ Paired devices (ItemRow per device; Unpair + Rename in the ⋮ menu, Unpair confirms)
 //   Paired devices > revoked list ................................... "Recently unpaired" collapsed list
 //   Security > Network access trust mode (Pair / Trust networks) .... "How devices get in": Pair each device (recommended); Trust whole networks in Advanced (legacy)
 //   Security > Trusted networks (CIDR list) ......................... Advanced > list editor with "+ Add" and suggestions from this computer's networks
 //   Security > Users ................................................ Advanced > "People who signed in" (read-only list)
-//   Protection kept: QR + numeric code, nothing auto-approved, legacy never the default, wide ranges warned.
+//   Protection kept: QR + numeric code, typed code to approve (no one-click Approve), LAN requests off by default, nothing auto-approved, legacy never the default, wide ranges warned.
 import { Advanced, BTN, BTN_PRIMARY, ItemRow, NextPhone, NextSettings, PageHeader, Row, Section, type SaveState, Switch } from "@locate/settings-next.tsx";
 import { SettingsPage } from "@locate/settings-page.tsx";
 import har from "@locate/settings.har.json";
@@ -53,7 +53,7 @@ const DEVICES: Device[] = [
 ];
 
 type Phase = "unreachable" | "ready" | "request" | "done";
-interface Opts { phase?: Phase; devices?: Device[]; confirm?: string | null; legacy?: boolean; advancedOpen?: boolean; r?: string }
+interface Opts { typed?: string; phase?: Phase; devices?: Device[]; confirm?: string | null; legacy?: boolean; advancedOpen?: boolean; r?: string }
 interface Ctl { devices: Device[]; setDevices: (d: Device[]) => void; confirm: string | null; setConfirm: (c: string | null) => void }
 function useCtl(d0: Device[] = DEVICES, c0: string | null = null): Ctl {
   const [devices, setDevices] = useState<Device[]>(d0);
@@ -84,7 +84,7 @@ function ConfirmDialog({ device, onCancel, onConfirm, fixed = false }: { device:
 function NetworkList({ items, onChange }: { items: string[]; onChange: (v: string[]) => void }) {
   const sugg = [{ v: "192.168.10.0/24", t: "This Wi-Fi (en0)" }, { v: "100.64.0.0/10", t: "Your whole tailnet" }];
   return (
-    <Row stacked label="Trusted networks" keyName="security.trustedNetworks" help="Any device inside these ranges gets in without a code." testId="trusted-networks">
+    <Row stacked label="Trusted networks" keyName="auth.bypassHosts" help="Any device inside these ranges gets in without a code." testId="trusted-networks">
       <div className="flex flex-col divide-y divide-[var(--border-secondary)] rounded-md border border-[var(--border-secondary)] px-2">
         {items.length === 0 && <div className="py-2 text-[12px] text-[var(--text-secondary)]">None yet, so nothing is trusted.</div>}
         {items.map((it) => (
@@ -103,10 +103,13 @@ function NetworkList({ items, onChange }: { items: string[]; onChange: (v: strin
   );
 }
 
-function Body({ phase: p0 = "ready", legacy: l0 = false, advancedOpen = false, r = "", ctl, onDirty }: Opts & { ctl: Ctl; onDirty?: (d: boolean) => void }) {
+function Body(o: Opts & { ctl: Ctl; onDirty?: (d: boolean) => void }) {
+  const { phase: p0 = "ready", legacy: l0 = false, advancedOpen = false, r = "", ctl, onDirty } = o;
   const [phase, setPhase] = useState<Phase>(p0);
   const { devices, setDevices, setConfirm } = ctl;
-  const [lan, setLan] = useState(true);
+  const [lan, setLan] = useState(false);
+  const [typed, setTyped] = useState(o.typed ?? "");
+  const match = typed.replace(/\D/g, "") === CODE.replace(" ", "");
   const [legacy, setLegacy] = useState(l0);
   const [nets, setNets] = useState<string[]>(l0 ? ["192.168.10.0/24"] : []);
   const pick = (v: boolean) => { setLegacy(v); onDirty?.(v); };
@@ -131,13 +134,15 @@ function Body({ phase: p0 = "ready", legacy: l0 = false, advancedOpen = false, r
             </div>
           )}
           {phase === "request" && (
-            <SettingsNotice tone="info" testId="pair-request" actions={<><button type="button" className={BTN_PRIMARY} onClick={() => { setPhase("done"); setDevices([{ id: "pixel", name: "Pixel 9", meta: "Chrome on Android 16", last: "Active now" }, ...devices]); }}>Approve</button><button type="button" className={BTN} onClick={() => setPhase("ready")}>Reject</button></>}>
-              <strong>Pixel 9 wants to join.</strong> Approve only if its screen shows <strong className="font-mono">{CODE}</strong>.
+            <SettingsNotice tone="info" testId="pair-request" actions={<><button type="button" className={BTN_PRIMARY} disabled={!match} data-testid="pair-approve" onClick={() => { setPhase("done"); setDevices([{ id: "pixel", name: "Pixel 9", meta: "Chrome on Android 16", last: "Active now" }, ...devices]); }}>Approve</button><button type="button" className={BTN} onClick={() => setPhase("ready")}>Reject</button></>}>
+              <strong>Pixel 9 wants to join.</strong> Type the code shown on its screen to approve it.
+              <input aria-label="Code shown on the device" inputMode="numeric" placeholder="000 000" value={typed} onChange={(e) => setTyped(e.target.value)} data-testid="pair-code-input"
+                className="focus-ring mt-2 block min-h-[32px] w-40 rounded-md border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-2 font-mono text-[14px] tracking-widest text-[var(--text-primary)]" />
             </SettingsNotice>
           )}
           {phase === "done" && <SettingsNotice tone="success">Pixel 9 is paired.</SettingsNotice>}
-          <Row label="Let devices on this network ask to join" keyName="pairing.lanRequests" def="On" testId="lan-requests"
-            help="A phone on your Wi-Fi can ask to connect. You still approve it by comparing the code. Without TLS, traffic on your network is not encrypted.">
+          <Row label="Let devices on this network ask to join" keyName="pairing.acceptLanRequests" def="Off" testId="lan-requests"
+            help="A phone on your Wi-Fi can ask to connect. You still approve it by typing its code. Without TLS, traffic on your network is not encrypted.">
             <Switch checked={lan} onChange={setLan} label="Let devices on this network ask to join" />
           </Row>
         </Section>
@@ -157,7 +162,7 @@ function Body({ phase: p0 = "ready", legacy: l0 = false, advancedOpen = false, r
       </Fix>
       <Fix n={`${r}3`} tip="Pair each device, the safe default" block>
         <Section title="How devices get in" testId="how-in">
-          <Row label="Each device pairs once with a code" keyName="security.trustMode" def="pair" testId="trust-mode"
+          <Row label="Each device pairs once with a code" keyName="network.trustMode" def="pair" testId="trust-mode"
             help="Every phone, laptop or browser is approved once and can be unpaired on its own."
             status={<SettingsStatusPill tone="success">Recommended</SettingsStatusPill>}>
             <span className="text-[13px] text-[var(--text-secondary)]">{legacy ? "Not in use" : "In use"}</span>
@@ -165,8 +170,12 @@ function Body({ phase: p0 = "ready", legacy: l0 = false, advancedOpen = false, r
         </Section>
       </Fix>
       <Fix n={`${r}4`} tip="Legacy mode hidden, with a warning" block>
-        <Advanced open={advancedOpen} count={3}>
-          <Row label="Trust whole networks" keyName="security.trustMode = legacy" def="Off" testId="legacy-toggle"
+        <Advanced open={advancedOpen} count={4}>
+          <Row label="Addresses this dashboard answers on" keyName="bindHost · allowedHosts" testId="bind-hosts"
+            help="Which network address it listens on and which host names it accepts. Other devices can only reach it when these allow it.">
+            <span className="text-[13px] text-[var(--text-secondary)]">This computer only</span>
+          </Row>
+          <Row label="Trust whole networks" keyName="network.trustMode" def="Off" testId="legacy-toggle"
             help="Any device on the listed networks gets full access without a code. Use only on a network you fully control."
             status={<SettingsStatusPill tone="warning">Legacy</SettingsStatusPill>}>
             <Switch checked={legacy} onChange={pick} label="Trust whole networks" />
@@ -177,7 +186,7 @@ function Body({ phase: p0 = "ready", legacy: l0 = false, advancedOpen = false, r
               <NetworkList items={nets} onChange={setNets} />
             </>
           )}
-          <Row label="People who signed in" keyName="users" help="People who signed in through the tunnel. Sign-in is set up in Remote access." testId="signed-in">
+          <Row label="People who signed in" keyName="auth.redirectBaseUrl" help="People who signed in through the tunnel. Sign-in is set up in Remote access." testId="signed-in">
             <span className="text-[13px] text-[var(--text-secondary)]">No one yet</span>
           </Row>
         </Advanced>
@@ -218,11 +227,12 @@ const mock: Mock = {
     },
     {
       title: "Devices - pairing states", width: 1200, fixtures,
-      why: "Audit §4: QR + numeric code kept, nothing auto-approved. Draw each state a first-time user meets.",
+      why: "Audit §4: QR + code kept; approving needs the typed code. Draw each state a first-time user meets.",
       steps: [
         { label: "no reachable address", proposed: stage(760, <Page phase="unreachable" devices={[]} r="s" />) },
         { label: "code ready", proposed: stage(1100, <Page phase="ready" devices={[]} r="t" />) },
         { label: "device asks to join", proposed: stage(1200, <Page phase="request" r="u" />) },
+        { label: "code typed", proposed: stage(1200, <Page phase="request" typed="482 913" r="z" />) },
         { label: "approved", proposed: stage(1200, <Page phase="done" r="v" />) },
       ],
     },

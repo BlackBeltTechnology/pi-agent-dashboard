@@ -55,7 +55,7 @@ function SessionCardsBody() {
   );
 }
 
-const pages = { "session-cards": <SessionCardsBody /> };
+export const pages = { "session-cards": <SessionCardsBody /> };
 const shell = (p: Partial<Parameters<typeof NextSettings>[0]>) => (
   <div style={{ height: H }}><NextSettings page="session-cards" setup={null} pages={pages} {...p} /></div>
 );

@@ -4,18 +4,18 @@
 // (a second place for API keys, nothing says which to use), audit §4 sudo/vault (surface the grace hours, keep them bounded).
 //
 // Feature map (old control -> where it is now):
-//   Vault > Accounts (list, add, delete) ............................ Saved accounts (ItemRow; Copy / Reveal / Delete in the ⋮ menu, Delete confirms)
+//   Vault > Accounts (list, add, delete) ............................ Saved accounts (ItemRow; Delete in the ⋮ menu, Delete confirms; no Reveal, no Copy)
 //   Vault > Add account ............................................. "Add" dialog, type Account (name, user, secret)
-//   Vault > Variables ............................................... Saved variables (ItemRow, masked value, same ⋮ menu)
+//   Vault > Variables (tabs kept) ................................... Variables tab: one card per variable, masked value, Delete confirms
 //   Vault > "Expose it as a variable" ............................... Add dialog, type Variable: "Name sessions see it under"
 //   Vault > Import candidates (auth.json) ........................... Advanced > "Import from another tool"
 //   Vault > Project grants / Session env ............................ Advanced > link row to Folder access
-//   Access > Sudo credential (grace hours) .......................... "Remember sudo for" select (never longer than 4 hours)
-//   Protection kept: values masked by default, Reveal is explicit, delete confirms, sudo memory is bounded and can be "Ask every time".
+//   Access > Sudo credential (grace hours) .......................... "Remember sudo for" select = sudoCredentialPrompt.cacheMinutes (default 5 min, never longer than 60)
+//   Protection kept: values always masked (no Reveal, no Copy), delete confirms, sudo memory is bounded and can be "Ask every time".
 import { Advanced, BTN, BTN_PRIMARY, CONTROL, ItemRow, NextPhone, NextSettings, PageHeader, Row, Section, Segmented, Select, TextInput } from "@locate/settings-next.tsx";
 import { SettingsPage } from "@locate/settings-page.tsx";
 import har from "@locate/settings.har.json";
-import { SettingsNotice, SettingsStatusPill } from "@rt/settings-fields.tsx";
+import { SettingsNotice } from "@rt/settings-fields.tsx";
 import { mdiChevronRight, mdiKeyVariant, mdiPlus, mdiSourceBranch, mdiVariable } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { Fix, type Fixtures, Issue, type Mock } from "mock-site/kit";
@@ -33,7 +33,8 @@ const SECRETS: Secret[] = [
 ];
 const mask = (v: string) => `••••••••${v.slice(-4)}`;
 
-interface Opts { secrets?: Secret[]; revealed?: string | null; confirm?: string | null; add?: boolean; addKind?: "account" | "variable"; filled?: boolean; sudo?: string; r?: string; advancedOpen?: boolean; copied?: string | null }
+type Tab = "accounts" | "variables" | "grants" | "env";
+interface Opts { tab?: Tab; secrets?: Secret[]; confirm?: string | null; add?: boolean; addKind?: "account" | "variable"; filled?: boolean; sudo?: string; r?: string; advancedOpen?: boolean }
 interface Ctl { secrets: Secret[]; setSecrets: (s: Secret[]) => void; confirm: string | null; setConfirm: (c: string | null) => void; add: boolean; setAdd: (b: boolean) => void }
 function useCtl(o: Opts): Ctl {
   const [secrets, setSecrets] = useState<Secret[]>(o.secrets ?? SECRETS);
@@ -82,7 +83,7 @@ function AddDialog({ kind: k0 = "account", filled, onClose, onSave, fixed }: { k
         {kind === "account" && (
           <Row stacked label="Username"><TextInput label="Username" value={user} onChange={setUser} placeholder="dana-miller" /></Row>
         )}
-        <Row stacked label={kind === "account" ? "Password or token" : "Value"} help="Stored on this computer. It is hidden after you save and only shown if you choose Reveal.">
+        <Row stacked label={kind === "account" ? "Password or token" : "Value"} help="Stored on this computer. It is hidden after you save and is never shown or copied again.">
           <input type="password" aria-label="Secret value" value={value} onChange={(e) => setValue(e.target.value)} className={`${CONTROL} w-full font-mono`} data-testid="add-value" />
         </Row>
       </div>
@@ -102,58 +103,88 @@ function dialogs(ctl: Ctl, o: Opts, fixed = false) {
   return null;
 }
 
-function SecretRow({ s, shown, copied, onReveal, onDelete }: { s: Secret; shown: boolean; copied: boolean; onReveal: () => void; onDelete: () => void }) {
+function SecretRow({ s, onDelete }: { s: Secret; onDelete: () => void }) {
   return (
     <ItemRow testId={`secret-${s.id}`} icon={s.kind === "account" ? (s.id === "gh" ? mdiSourceBranch : mdiKeyVariant) : mdiVariable}
-      title={s.kind === "variable" ? <code className="font-mono">{s.name}</code> : s.name}
-      meta={<><span className="font-mono">{shown ? s.value : mask(s.value)}</span>{s.sub && ` · ${s.sub}`} · {s.used}</>}
-      status={copied ? <SettingsStatusPill tone="success">Copied</SettingsStatusPill> : undefined}
-      menu={[{ label: "Copy" }, { label: shown ? "Hide" : "Reveal", onSelect: onReveal }, { label: "Delete", danger: true, onSelect: onDelete }]} />
+      title={s.name}
+      meta={<><span className="font-mono">{mask(s.value)}</span>{s.sub && ` · ${s.sub}`} · {s.used}</>}
+      menu={[{ label: "Delete", danger: true, onSelect: onDelete }]} />
+  );
+}
+
+/** One card per variable: name, masked value, who sees it, Delete. */
+function VarCard({ s, onDelete }: { s: Secret; onDelete: () => void }) {
+  return (
+    <div data-testid={`var-${s.id}`} className="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-3">
+      <Icon path={mdiVariable} size={0.8} aria-hidden className="text-[var(--text-secondary)]" />
+      <div className="min-w-0 flex-1">
+        <code className="font-mono text-[13px] font-semibold text-[var(--text-primary)]">{s.name}</code>
+        <div className="text-[12px] text-[var(--text-secondary)]"><span className="font-mono">{mask(s.value)}</span> · {s.used}</div>
+      </div>
+      <button type="button" className={BTN} onClick={onDelete} data-testid={`var-delete-${s.id}`}>Delete</button>
+    </div>
   );
 }
 
 function Body({ o, ctl }: { o: Opts; ctl: Ctl }) {
   const r = o.r ?? "";
-  const [revealed, setRevealed] = useState<string | null>(o.revealed ?? null);
-  const [sudo, setSudo] = useState(o.sudo ?? "1 hour");
+  const [tab, setTab] = useState<Tab>(o.tab ?? "accounts");
+  const [sudo, setSudo] = useState(o.sudo ?? "5");
   const accounts = ctl.secrets.filter((s) => s.kind === "account");
   const vars = ctl.secrets.filter((s) => s.kind === "variable");
   const addBtn = (kind: string) => <button type="button" className={BTN} onClick={() => ctl.setAdd(true)} data-testid={`add-${kind}`}><Icon path={mdiPlus} size={0.55} aria-hidden />Add</button>;
-  const list = (items: Secret[], empty: string) => (
-    <div className="flex flex-col divide-y divide-[var(--border-secondary)]">
-      {items.length === 0 && <div className="py-2 text-[13px] text-[var(--text-secondary)]">{empty}</div>}
-      {items.map((s) => <SecretRow key={s.id} s={s} shown={revealed === s.id} copied={o.copied === s.id} onReveal={() => setRevealed(revealed === s.id ? null : s.id)} onDelete={() => ctl.setConfirm(s.id)} />)}
-    </div>
-  );
+  const tabs: [Tab, string][] = [["accounts", "Accounts"], ["variables", "Variables"], ["grants", "Project grants"], ["env", "Session env"]];
+  const ends = sudo === "0" ? undefined : `Next prompt after ${sudo === "60" ? "1 hour" : `${sudo} minutes`}.`;
   return (
     <div>
       <PageHeader title="Secrets" description="Passwords and keys the dashboard keeps for you." />
-      <Fix n={`${r}1`} tip="Plain list, values masked" block>
-        <Section title={`Saved accounts · ${accounts.length}`} actions={addBtn("account")} help="Sign-ins for sites your sessions use, like GitHub or npm. Model provider keys live in Models." testId="accounts">
-          {list(accounts, "No account yet. Add one so sessions can sign in for you.")}
-        </Section>
+      <Fix n={`${r}1`} tip="Vault tabs kept, values masked" block>
+        <div role="tablist" aria-label="Vault" className="mb-3 flex gap-1 border-b border-[var(--border-secondary)]">
+          {tabs.map(([v, l]) => (
+            <button key={v} type="button" role="tab" aria-selected={tab === v} data-testid={`tab-${v}`} onClick={() => setTab(v)}
+              className={`focus-ring min-h-[36px] border-b-2 px-3 text-[13px] font-semibold ${tab === v ? "border-[var(--accent-primary)] text-[var(--text-primary)]" : "border-transparent text-[var(--text-secondary)]"}`}>{l}</button>
+          ))}
+        </div>
+        {tab === "accounts" && (
+          <Section title={`Saved accounts · ${accounts.length}`} actions={addBtn("account")} help="Sign-ins for sites your sessions use, like GitHub or npm. Model provider keys live in Models." testId="accounts">
+            <div className="flex flex-col divide-y divide-[var(--border-secondary)]">
+              {accounts.length === 0 && <div className="py-2 text-[13px] text-[var(--text-secondary)]">No account yet. Add one so sessions can sign in for you.</div>}
+              {accounts.map((s) => <SecretRow key={s.id} s={s} onDelete={() => ctl.setConfirm(s.id)} />)}
+            </div>
+          </Section>
+        )}
+        {tab === "variables" && (
+          <Section title={`Saved variables · ${vars.length}`} actions={addBtn("variable")} help="A named value that sessions can read, like an API key. They see the name, never the list." testId="variables">
+            <div className="flex flex-col gap-2">
+              {vars.length === 0 && <div className="text-[13px] text-[var(--text-secondary)]">No variable yet.</div>}
+              {vars.map((s) => <VarCard key={s.id} s={s} onDelete={() => ctl.setConfirm(s.id)} />)}
+            </div>
+          </Section>
+        )}
+        {tab === "grants" && (
+          <Section title="Project grants" testId="grants" help="Each folder asks before it first uses a secret. Review those choices in Folder access.">
+            <button type="button" className={`${BTN} self-start`}>Open Folder access<Icon path={mdiChevronRight} size={0.5} aria-hidden /></button>
+          </Section>
+        )}
+        {tab === "env" && (
+          <Section title="Session env" testId="env" help="Variables a running session was given. Values stay masked.">
+            <div className="text-[13px] text-[var(--text-secondary)]">No session is using a variable right now.</div>
+          </Section>
+        )}
       </Fix>
-      <Fix n={`${r}2`} tip="Variable, in words anyone gets" block>
-        <Section title={`Saved variables · ${vars.length}`} actions={addBtn("variable")} help="A named value that sessions can read, like an API key. They see the name, never the list." testId="variables">
-          {list(vars, "No variable yet.")}
-        </Section>
-      </Fix>
-      <Fix n={`${r}3`} tip="Sudo memory, bounded" block>
+      <Fix n={`${r}2`} tip="Sudo memory: 5 min default, 1 hour max" block>
         <Section title="Sudo" testId="sudo">
-          <Row label="Remember sudo for" keyName="vault.graceHours" def="1 hour" testId="sudo-grace"
-            help="After you enter your password once, the dashboard reuses it for this long. Choose Ask every time to be asked on each use."
-            note={sudo === "Ask every time" ? undefined : `Next prompt after ${sudo === "15 minutes" ? "15 minutes" : sudo}.`}>
-            <Select label="Remember sudo for" value={sudo} onChange={setSudo} width="w-44" options={["Ask every time", "15 minutes", "1 hour", "4 hours"]} />
+          <Row label="Remember sudo for" keyName="sudoCredentialPrompt.cacheMinutes" def="5 min" testId="sudo-grace"
+            help="After you enter your password once, the dashboard reuses it for this long, 1 hour at most. Choose Ask every time to be asked on each use."
+            note={ends}>
+            <Select label="Remember sudo for" value={sudo} onChange={setSudo} width="w-44" options={[{ value: "0", label: "Ask every time" }, { value: "5", label: "5 minutes" }, { value: "15", label: "15 minutes" }, { value: "30", label: "30 minutes" }, { value: "60", label: "1 hour" }]} />
           </Row>
         </Section>
       </Fix>
-      <Fix n={`${r}4`} tip="Rare jobs tucked away" block>
-        <Advanced open={o.advancedOpen} count={2}>
+      <Fix n={`${r}3`} tip="Rare jobs tucked away" block>
+        <Advanced open={o.advancedOpen} count={1}>
           <Row label="Import from another tool" help="Copy sign-ins from a file another tool already saved." testId="import">
             <span className="text-[13px] text-[var(--text-secondary)]">system-one auth.json not found</span>
-          </Row>
-          <Row label="Which folders may use a secret" help="Each folder asks before it first uses a secret. Review those choices in Folder access." testId="grants">
-            <button type="button" className={BTN}>Open Folder access<Icon path={mdiChevronRight} size={0.5} aria-hidden /></button>
           </Row>
         </Advanced>
       </Fix>
@@ -185,18 +216,18 @@ const mock: Mock = {
   frames: [
     {
       title: "Secrets - desktop", width: 1200, fixtures,
-      why: "F11: Account / Variable / Project grant / Session env -> two plain lists and one sudo setting.",
-      current: <Issue n={1} tip="Four jargon tabs, no guidance" block>{stage(H, <SettingsPage page="vault" />)}</Issue>,
+      why: "F11: Jargon tabs -> plain lists in tabs, per-variable cards, one bounded sudo setting.",
+      current: <Issue n={1} tip="Jargon tabs, no guidance" block>{stage(H, <SettingsPage page="vault" />)}</Issue>,
       proposed: stage(1000, <Page />),
     },
     {
       title: "Secrets - states", width: 1200, fixtures,
-      why: "Masked by default; Reveal is explicit; an empty list says what to do next.",
+      why: "Values stay masked: no Reveal, no Copy. An empty list says what to do next.",
       steps: [
-        { label: "revealed one", proposed: stage(1000, <Page revealed="gh" r="s" />) },
-        { label: "copied", proposed: stage(1000, <Page copied="npm" r="t" />) },
+        { label: "variables tab", proposed: stage(1000, <Page tab="variables" r="s" />) },
+        { label: "sudo: 1 hour (longest)", proposed: stage(1000, <Page sudo="60" r="t" />) },
         { label: "empty", proposed: stage(1000, <Page secrets={[]} r="u" />) },
-        { label: "sudo: ask every time", proposed: stage(1000, <Page sudo="Ask every time" r="v" />) },
+        { label: "sudo: ask every time", proposed: stage(1000, <Page sudo="0" r="v" />) },
       ],
     },
     {
@@ -204,18 +235,16 @@ const mock: Mock = {
       why: "One Add dialog for both kinds; Delete names the secret and what breaks (#1216).",
       steps: [
         { label: "add an account", proposed: stage(900, <Page add r="w" />) },
-        { label: "add a variable", proposed: stage(900, <Page add addKind="variable" filled r="x" />) },
+        { label: "add a variable", proposed: stage(900, <Page add addKind="variable" filled tab="variables" r="x" />) },
         { label: "delete confirm", proposed: stage(900, <Page confirm="gh" r="y" />) },
       ],
     },
     {
       title: "Secrets - click through", width: 1200, fixtures,
-      why: "Reveal and Delete live in the ⋮ menu; Delete confirms and Cancel keeps it.",
+      why: "Delete lives in the ⋮ menu; Delete confirms and Cancel keeps it.",
       proposed: stage(900, <Page r="z" />),
       script: [
         { say: "Open the menu of GitHub", target: '[data-testid="secret-gh"] [data-testid="next-menu"]', act: "click" },
-        { say: "Reveal shows the value", target: '[data-testid="secret-gh"] [role="menuitem"]:nth-child(2)', act: "click" },
-        { say: "Open the menu again", target: '[data-testid="secret-gh"] [data-testid="next-menu"]', act: "click" },
         { say: "Delete", target: '[data-testid="secret-gh"] [role="menuitem"]:last-child', act: "click" },
         { say: "Confirm names the secret", target: "delete-dialog", act: "spot" },
         { say: "Cancel keeps it", target: "delete-cancel", act: "click" },

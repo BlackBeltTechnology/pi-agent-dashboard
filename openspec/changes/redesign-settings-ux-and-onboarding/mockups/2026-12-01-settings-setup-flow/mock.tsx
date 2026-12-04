@@ -356,7 +356,7 @@ function Ready({ s, set }: { s: S; set: (p: Partial<S>) => void }) {
 // ---------------------------------------------------------------------------------------------
 // Flow container: one column, indicator, footer
 // ---------------------------------------------------------------------------------------------
-function SetupFlow({ init, auto = false }: { init?: Partial<S>; auto?: boolean }) {
+export function SetupFlow({ init, auto = false }: { init?: Partial<S>; auto?: boolean }) {
   const [s, setS] = useState<S>({ ...INIT, ...init });
   const set = (p: Partial<S>) => setS((x) => ({ ...x, ...p }));
   // Mock only: running `pi-dashboard open` in a terminal is simulated 1.2 s after the Copy click.
@@ -421,7 +421,7 @@ function RealLanding() {
 }
 
 /** Settings rail entry resuming setup (ui-plan §6: "Get started 2 of 5"). */
-function ResumeCard() {
+export function ResumeCard() {
   const done = ["Welcome: Only this computer", "Model: Anthropic connected · 14 models"];
   return (
     <>

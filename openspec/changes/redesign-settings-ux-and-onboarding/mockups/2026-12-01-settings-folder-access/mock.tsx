@@ -4,19 +4,19 @@
 // audit §4 (batch grant, remember per project, YOLO with scope + expiry, pi trust unchecked), ui-plan §3 + §7.
 //
 // Feature map (old control -> where it is now):
-//   Access > YOLO "Stop asking for a while" ............. "Stop asking" section: scope + length + Start; running = countdown pill + Stop now (+15 min in ⋮)
+//   Access > YOLO "Stop asking for a while" ............. "Stop asking" section: scope + length + Start; running = countdown pill + Stop now 
 //   Directory Settings > YOLO bar (permanent) ........... same section, scope fixed to the folder (folder scope frame)
-//   Access > grants list ................................ "Folders pi can use": ItemRow per folder, Remove in ⋮ (confirms), Add folder button
+//   Access > grants list ................................ "Folders pi can use": ItemRow per folder, Remove in ⋮ (confirms); no Add folder, no widening to read & edit here
 //   Access > prompts log (verdicts, refusals) ........... "Recent questions": what pi asked, your answer, when; "Forget this answer" in ⋮
 //   Access > Provisioning requests ...................... "Waiting for you": a project asks for folders in its .pi/access.json, allow line by line
 //   Access > pi trust mirror ............................ "Trusted in pi": switch OFF by default + list, Stop trusting in ⋮ (confirms)
 //   Access > agent path gate ............................ Advanced: "Check files outside the session folder" + "Remember a no for"
-//   Protection kept: every grant bounded and listed, YOLO always ends, sudo and other folders still ask, trust opt-in.
+//   Protection kept: every grant bounded and listed, YOLO always ends (1 hour max), sudo and other folders still ask, trust opt-in.
 import { Advanced, BTN, BTN_PRIMARY, ItemRow, NextPhone, NextSettings, NumberInput, PageHeader, Row, type SaveState, Section, Select, Switch } from "@locate/settings-next.tsx";
 import { SettingsPage } from "@locate/settings-page.tsx";
 import har from "@locate/settings.har.json";
 import { SettingsNotice, SettingsStatusPill } from "@rt/settings-fields.tsx";
-import { mdiCheckCircleOutline, mdiClockOutline, mdiFolderLockOpen, mdiFolderOutline, mdiFolderPlusOutline, mdiShieldCheckOutline, mdiTimerSandEmpty } from "@mdi/js";
+import { mdiCheckCircleOutline, mdiClockOutline, mdiFolderLockOpen, mdiFolderOutline, mdiShieldCheckOutline, mdiTimerSandEmpty } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { Fix, type Fixtures, Issue, type Mock } from "mock-site/kit";
 import { type ReactNode, useEffect, useState } from "react";
@@ -45,6 +45,12 @@ const REQ_LINES = [
   { id: "r1", path: "~/Projects/Pi-Packages/pi-agent-dashboard", mode: "Read only" },
   { id: "r2", path: "~/.cache/pi-kb", mode: "Read & edit" },
 ];
+
+/** "Trust this folder" switch, off every time it shows. */
+function TrustSwitch() {
+  const [on, setOn] = useState(false);
+  return <span className="inline-flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)]">Trust this folder<Switch checked={on} onChange={setOn} label="Trust this folder" /></span>;
+}
 
 const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 /** Countdown pill: warning while running, error under 5 minutes. `live` ticks; stills stay frozen. */
@@ -134,8 +140,7 @@ function Body({ ctl, folder = false, yolo: y0 = null, yoloScope: s0 = "folder", 
           {yolo ? (
             <ItemRow icon={mdiTimerSandEmpty} testId="yolo-running" title={scope === "global" ? "Not asking in any folder" : `Not asking in ${folderName}`}
               meta="Started 3:12 PM · ends 4:12 PM" status={<CountdownPill secs={yolo.secs} live={live} />}
-              action={<button type="button" className={BTN_PRIMARY} data-testid="yolo-stop" onClick={() => setYolo(null)}>Stop now</button>}
-              menu={[{ label: "Add 15 minutes", onSelect: () => setYolo({ secs: yolo.secs + 900 }) }]} />
+              action={<button type="button" className={BTN_PRIMARY} data-testid="yolo-stop" onClick={() => setYolo(null)}>Stop now</button>} />
           ) : (
             <Row label="Stop asking for a while" testId="yolo-start" note={!folder && scope === "global" ? "Every folder pi can reach stops asking until the time ends." : undefined} noteTone="warning">
               {!folder && <Select label="Where" width="w-44" value={scope} onChange={(v) => setScope(v as "folder" | "global")} options={[{ value: "folder", label: `Only ${folderName}` }, { value: "global", label: "Global" }]} />}
@@ -148,13 +153,12 @@ function Body({ ctl, folder = false, yolo: y0 = null, yoloScope: s0 = "folder", 
 
       <Fix n={`${r}2`} tip="One row per folder, Remove in ⋮" block>
         <Section title={`Folders pi can use · ${shown.length}`} testId="grants"
-          actions={<button type="button" className={BTN} data-testid="grant-add"><Icon path={mdiFolderPlusOutline} size={0.55} aria-hidden />Add folder</button>}
           help="pi can read and edit these folders and everything below them without asking.">
           {shown.length === 0 && <div className="text-[13px] text-[var(--text-secondary)]" data-testid="grants-empty">No folder yet. pi asks the first time it needs one.</div>}
           {shown.map((g) => (
             <ItemRow key={g.id} testId={`grant-${g.id}`} icon={mdiFolderOutline} title={g.name} help={<code className="font-mono break-all">{g.path}</code>} meta={g.meta}
               status={g.ends ? <SettingsStatusPill tone="info">{g.ends}</SettingsStatusPill> : undefined}
-              menu={[{ label: g.meta.startsWith("Read only") ? "Change to read & edit" : "Change to read only" }, { label: "Remove", danger: true, onSelect: () => setConfirm({ kind: "grant", id: g.id }) }]} />
+              menu={[...(g.meta.startsWith("Read only") ? [] : [{ label: "Change to read only" }]), { label: "Remove", danger: true, onSelect: () => setConfirm({ kind: "grant", id: g.id }) }]} />
           ))}
         </Section>
       </Fix>
@@ -172,7 +176,7 @@ function Body({ ctl, folder = false, yolo: y0 = null, yoloScope: s0 = "folder", 
                 {review && lines.map((l) => (
                   <div key={l.id} className="pl-4">
                     <ItemRow testId={`request-line-${l.id}`} icon={mdiFolderOutline} title={<code className="font-mono text-[12px]">{l.path}</code>} meta={l.mode}
-                      action={<button type="button" className={BTN} onClick={() => { setAllowed([...allowed, l.id]); setGrants([...grants, { id: l.id, name: l.path.split("/").pop() ?? l.path, path: l.path, meta: `${l.mode} · added just now` }]); }}>Allow</button>}
+                      action={<><TrustSwitch /><button type="button" className={BTN} onClick={() => { setAllowed([...allowed, l.id]); setGrants([...grants, { id: l.id, name: l.path.split("/").pop() ?? l.path, path: l.path, meta: `${l.mode} · added just now` }]); }}>Allow</button></>}
                       menu={[{ label: "Skip this folder", onSelect: () => setAllowed([...allowed, l.id]) }]} />
                   </div>
                 ))}
@@ -195,8 +199,8 @@ function Body({ ctl, folder = false, yolo: y0 = null, yoloScope: s0 = "folder", 
       <Fix n={`${r}${folder ? 4 : 5}`} tip="Off by default, listed when on" block>
         <Section title="Trusted in pi" testId="pi-trust"
           help="Trusting a folder lets pi start every extension and MCP server found there, including ones added later. That is wider than folder access.">
-          <Row label={folder ? "Trust this folder in pi" : "Trust folders in pi when I add them"} testId="trust-new" note={trustNew ? "Wider than access: pi starts any extension or server it finds." : undefined} noteTone="warning">
-            <Switch checked={trustNew} onChange={setTrustNew} label={folder ? "Trust this folder in pi" : "Trust folders in pi when I add them"} />
+          <Row label="Trust folders in pi when I add them" testId="trust-new" note={trustNew ? "Wider than access: pi starts any extension or server it finds." : undefined} noteTone="warning">
+            <Switch checked={trustNew} onChange={setTrustNew} label="Trust folders in pi when I add them" />
           </Row>
           {(folder ? trusted.filter((t) => t === "dash") : trusted).map((t) => (
             <ItemRow key={t} testId={`trusted-${t}`} icon={mdiShieldCheckOutline} title={nameOf(t)} meta="Extensions and servers start without asking"
@@ -208,12 +212,12 @@ function Body({ ctl, folder = false, yolo: y0 = null, yoloScope: s0 = "folder", 
       {!folder && (
         <Fix n={`${r}6`} tip="The file check, off needs a Save" block>
           <Advanced open={advancedOpen} count={2}>
-            <Row label="Check files outside the session folder" testId="path-gate" keyName="access.pathGate" def="On"
+            <Row label="Check files outside the session folder" testId="path-gate" keyName="agentPathGate.*" def="On"
               help="When pi reads or writes outside the folder of its session, it asks first. Turning this off removes that check."
               note={gate ? undefined : "pi can read and change files anywhere you can."} noteTone="warning">
               <Switch checked={gate} onChange={(v) => { setGate(v); onDirty?.(v !== !gateOff); }} label="Check files outside the session folder" />
             </Row>
-            <Row label="Remember a “no” for" testId="gate-memory" keyName="access.denyMemorySeconds" def="120 s" help="After you say no, pi will not ask again for the same file for this long.">
+            <Row label="Remember a “no” for" testId="gate-memory" keyName="agentPathGate.*" def="120 s" help="After you say no, pi will not ask again for the same file for this long.">
               <NumberInput label="Remember a no for" value={120} unit="sec" />
             </Row>
           </Advanced>
