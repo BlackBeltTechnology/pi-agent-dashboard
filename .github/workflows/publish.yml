@@ -119,7 +119,12 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm run lint
-      - run: pnpm test
+      # Rerun-once: the whole ~60k-test suite in one job hit 1-2 DIFFERENT
+      # timing flakes per release attempt (v0.12.0: 7 distinct in 4 runs).
+      # On failure, re-run ONLY the failed files once (+ the skipped
+      # real-process phase); refuses on no report / no failed file / > 5 files.
+      - name: pnpm test (failed files re-run once)
+        run: pnpm test || node scripts/rerun-failed-tests.mjs
       - run: pnpm run build
 
   # ── release-gate: smoke (standalone-install-smoke matrix) ─────────────────

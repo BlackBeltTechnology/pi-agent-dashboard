@@ -74,6 +74,7 @@ Files in this directory. One row per file. Non-source area (migrated from `docs/
 | `reload-all.sh` | Build bridge + reload all pi sessions Inline per-request proof mint (byte-identical to shared `mintProof`,… → see `reload-all.sh.AGENTS.md` |
 | `repair-main-specs.mjs` | Structural repair of corrupted `openspec/specs/**/spec.md`. → see `repair-main-specs.mjs.AGENTS.md` |
 | `repair-meta-source.mjs` | Removes `source: "dashboard"` from every `~/.pi/agent/sessions/**/*.meta.json`. Atomic tmp+rename. → see `repair-meta-source.mjs.AGENTS.md` |
+| `rerun-failed-tests.mjs` | Release-gate rerun-once (`publish.yml` ci-checks: `pnpm test || node scripts/rerun-failed-tests.mjs`). `selectRerunFiles(report, root, max=MAX_RERUN_FILES=5)` reads `test-results/vitest.json` failed files; re-runs only them once via `pnpm run test:parallel`, then the skipped `test:real-process`. Refuses (exit 1) on no report / no failed file / > 5 files; each re-run file → `::warning`. v0.12.0: full-suite gate hit 7 distinct timing flakes in 4 runs. Test: `__tests__/rerun-failed-tests.test.mjs`. |
 | `runtime-e2e-registry.mjs` | E2E registry fixture. → see `runtime-e2e-registry.mjs.AGENTS.md` |
 | `seed-sessions-window.mjs` | E2E-only seed: writes >120 ended session `.meta.json`/`.jsonl` records across… → see `seed-sessions-window.mjs.AGENTS.md` |
 | `seed-settings-compaction.mjs` | E2E-only seed: writes `compaction.keepRecentTokens` (default 1) into pi… → see `seed-settings-compaction.mjs.AGENTS.md` |
