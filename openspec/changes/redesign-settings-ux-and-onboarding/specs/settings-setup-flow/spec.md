@@ -74,19 +74,39 @@ Welcome SHALL ask "How will you use pi dashboard?" with three choice cards, the 
 - **THEN** both SHALL show the same preset titles, summaries and change lists
 
 ### Requirement: Welcome saves the chosen preset
-On **Continue**, Welcome SHALL write the chosen preset's existing config keys through the same write path as the Overview presets. Welcome SHALL count as done when the current config matches a preset, or when the config differs from the first-run defaults (an upgraded install). Setup SHALL never rewrite an upgraded install: there Welcome SHALL show as done and **Continue** SHALL write nothing.
+On **Continue**, Welcome SHALL write the chosen preset's existing config keys through the same write path as the Overview presets, only when the user picked a preset different from the current config; otherwise it SHALL write nothing, so an upgraded install is never rewritten. Welcome SHALL never count as done. "From anywhere" without sign-in set up SHALL save the preset's non-tunnel keys and leave `tunnel.enabled` off.
 
 #### Scenario: Continue saves the preset
 - **GIVEN** "This computer and my phone" is selected on Welcome
 - **WHEN** the user activates **Continue**
 - **THEN** the preset's existing keys SHALL be written through the Overview preset write path
-- **AND** Welcome SHALL count as done and Connect a model SHALL open
+- **AND** Connect a model SHALL open
 
 #### Scenario: Upgraded install is not rewritten
 - **GIVEN** an existing install whose config differs from the first-run defaults and matches no preset
-- **WHEN** the user opens `/setup` and reaches Welcome
-- **THEN** Welcome SHALL show as done
-- **AND** activating **Continue** SHALL write no config
+- **WHEN** the user reaches Welcome and activates **Continue** without picking a card
+- **THEN** no config SHALL be written
+- **AND** Welcome SHALL NOT count as done
+
+#### Scenario: From anywhere without sign-in keeps the tunnel off
+- **GIVEN** an install without sign-in and "From anywhere" selected on Welcome
+- **WHEN** the user activates **Continue**
+- **THEN** the preset's non-tunnel keys SHALL be written and `tunnel.enabled` SHALL stay off
+- **AND** Welcome SHALL show "Tunnel stays off until sign-in is set up in Security › Remote access." and Connect a model SHALL open
+
+### Requirement: Restart before pairing when the address changes
+When the Welcome preset changes `bindHost`, **Continue** SHALL show "Restart now" (the existing restart action) before Pair your phone. Pair your phone SHALL show its address and QR code only once the server answers on the LAN address; until then it SHALL show "Waiting for the restart…".
+
+#### Scenario: Restart offered after a bindHost change
+- **GIVEN** "Only this computer" is saved and "This computer and my phone" is picked on Welcome
+- **WHEN** the user activates **Continue**
+- **THEN** "Restart now" SHALL be shown before Pair your phone
+
+#### Scenario: Pairing waits for the restart
+- **GIVEN** the user reached Pair your phone after the `bindHost` change
+- **WHEN** the server does not yet answer on the LAN address
+- **THEN** the step SHALL show "Waiting for the restart…" and no address or QR code
+- **AND** once the server answers on the LAN address the QR code and "Valid 5 min · <address>/pair" SHALL appear
 
 ### Requirement: Connect a model offers popular providers and every other provider
 Connect a model SHALL show six provider cards: Anthropic API key, Claude Pro/Max sign-in, OpenAI, Google Gemini, OpenRouter, Ollama (local), then an "Other provider" card that names how many more exist. "Other provider" SHALL open the same Add provider dialog as Settings › Models › Providers.
@@ -228,12 +248,17 @@ Pair your phone SHALL show a QR code, the 6-digit pairing code, "Valid 5 min · 
 - **AND** activating "New code" SHALL show a fresh 6-digit code valid for 5 minutes
 
 ### Requirement: Ready ticks only verified steps
-Ready SHALL list: This computer is unlocked, the chosen preset, Model provider, Default model, Project folder, and Phone (phone presets only). A row SHALL be ticked only for a verified state: a provider whose model list loads, a set `defaultModel` that resolves, a pinned folder, a paired phone. An unticked row SHALL show a warning marker and its fix button (Connect, Choose, Add folder, Pair).
+Ready SHALL list: This computer is unlocked, the chosen preset, Model provider, Default model, Project folder, and Phone (phone presets only). A row SHALL be ticked only for a verified state: a provider whose model list loads, a set `defaultModel` that resolves, a folder pinned or in a workspace, a paired phone. An unticked row SHALL show a warning marker and its fix button (Connect, Choose, Add folder, Pair).
 
 #### Scenario: Verified rows are ticked
 - **GIVEN** Anthropic tested with 14 models, claude-sonnet-5-5 chosen and the folder added
 - **THEN** Model provider SHALL read "Anthropic connected · 14 models available (tested)" with a tick
 - **AND** Project folder SHALL report "Extensions start automatically: no."
+
+#### Scenario: Workspace folder ticks Project folder
+- **GIVEN** Anthropic tested, claude-sonnet-5-5 chosen, no folder pinned and one folder in a workspace
+- **THEN** the Project folder row SHALL be ticked
+- **AND** "Start your first session" SHALL be enabled
 
 #### Scenario: Skipped provider is not ticked
 - **GIVEN** Connect a model was skipped
@@ -246,7 +271,7 @@ Ready SHALL list: This computer is unlocked, the chosen preset, Model provider, 
 - **THEN** the Connect a model step SHALL open
 
 ### Requirement: Starting the first session from Ready
-"Start your first session" SHALL be enabled only when a provider is connected and a folder is added; otherwise Ready SHALL show "Connect a model and add a folder to start a session. Both are one click from here." Starting SHALL open the Default model in the folder and show "Opening <model> in <folder>…".
+"Start your first session" SHALL be enabled only when a provider is connected and a folder is pinned or in a workspace; otherwise Ready SHALL show "Connect a model and add a folder to start a session. Both are one click from here." Starting SHALL open the Default model in the folder and show "Opening <model> in <folder>…".
 
 #### Scenario: Start disabled without a provider
 - **GIVEN** Connect a model was skipped
@@ -258,10 +283,10 @@ Ready SHALL list: This computer is unlocked, the chosen preset, Model provider, 
 - **THEN** the heading SHALL become "Your first session is starting" with "Opening claude-sonnet-5-5 in ~/code/pi-agent-dashboard…"
 
 ### Requirement: Setup is resumable
-Setup state SHALL be derived live from existing state; nothing new SHALL be persisted and no new config key SHALL be added. Each step's own change (preset, credential, Default model, pinned folder, paired device) is saved when made, so closing the page or reloading loses nothing. Reopening `/setup` SHALL open at the first step that is not done (see "Setup step done states").
+Setup state SHALL be derived live from existing state; nothing new SHALL be persisted and no new config key SHALL be added. Each step's own change (preset, credential, Default model, pinned folder, paired device) is saved when made, so closing the page or reloading loses nothing. Reopening `/setup` SHALL open at Welcome when no counted step (Connect a model, Default model, Project folder) is done, otherwise at the first counted step not done.
 
 #### Scenario: Reopen continues where it stopped
-- **GIVEN** Welcome (the preset saved) and Connect a model are done
+- **GIVEN** the preset is saved and Connect a model is done
 - **WHEN** the user closes `/setup` and opens it again
 - **THEN** setup SHALL open at Default model
 
@@ -270,11 +295,25 @@ Setup state SHALL be derived live from existing state; nothing new SHALL be pers
 - **WHEN** the user opens `/setup`
 - **THEN** Default model SHALL NOT count as done and setup SHALL open there
 
+#### Scenario: Nothing counted opens Welcome
+- **GIVEN** the preset was saved on Welcome and no counted step is done
+- **WHEN** the user opens `/setup` again
+- **THEN** setup SHALL open at Welcome
+
+### Requirement: Welcome bar shows passed
+The step indicator SHALL show Welcome's bar as done once any counted step (Connect a model, Default model, Project folder) is done, derived and never stored. Welcome SHALL still not count toward "Get started k of 3".
+
+#### Scenario: Welcome bar turns green after a counted step
+- **GIVEN** Connect a model is done and no other counted step is
+- **WHEN** the setup step indicator renders
+- **THEN** the first two bars (Welcome and Connect a model) SHALL show done
+- **AND** "Get started" SHALL read `1 of 3`
+
 ### Requirement: Setup step done states
-Each step SHALL be done when: Welcome, the config matches a preset or differs from first-run defaults; Connect a model, a stored credential's model list loads; Default model, `defaultModel` is set and resolves; Project folder, at least one folder is pinned or is in a workspace; Pair your phone, a device is paired. Setup SHALL be finished, derived only and never stored, when Connect a model, Default model and Project folder are done; Welcome, Pair your phone and Ready SHALL NOT count.
+Welcome SHALL never be done and SHALL never gate resume. Each other step SHALL be done when: Connect a model, a stored credential's model list loads; Default model, `defaultModel` is set and resolves; Project folder, at least one folder is pinned or is in a workspace; Pair your phone, a device is paired. Setup SHALL be finished, derived only and never stored, when Connect a model, Default model and Project folder are done; Welcome, Pair your phone and Ready SHALL NOT count.
 
 #### Scenario: Pinned folder makes Project folder done
-- **GIVEN** Welcome, Connect a model and Default model are done and a folder is pinned in the sidebar
+- **GIVEN** Connect a model and Default model are done and a folder is pinned in the sidebar
 - **WHEN** the user opens `/setup`
 - **THEN** setup SHALL open past Project folder, at the next step not done
 
@@ -291,13 +330,13 @@ Each step SHALL be done when: Welcome, the config matches a preset or differs fr
 While setup is unfinished, the Settings rail and the phone Settings list (never Folder settings) SHALL show "Get started" with a "<k> of 3" pill; k counts done steps among Connect a model, Default model and Project folder, for every preset. It SHALL close Settings and open the start page at the next unfinished step, with progress kept. There SHALL be no separate "Continue setup" page. Get started SHALL disappear once setup is finished.
 
 #### Scenario: Resume from Settings
-- **GIVEN** "Only this computer" is saved and Welcome and Connect a model are done
+- **GIVEN** "Only this computer" is saved and Connect a model is done
 - **WHEN** the user activates "Get started 1 of 3" in the Settings rail
 - **THEN** the start page SHALL open at Default model with "Step 3 of 5 · Default model"
 - **AND** the first two indicator bars SHALL show as done
 
 #### Scenario: Phone preset still counts three
-- **GIVEN** "This computer and my phone" is saved and Welcome and Connect a model are done
+- **GIVEN** "This computer and my phone" is saved and Connect a model is done
 - **THEN** the rail SHALL show "Get started 1 of 3" (the six indicator steps do not change the count)
 
 #### Scenario: Hidden when done

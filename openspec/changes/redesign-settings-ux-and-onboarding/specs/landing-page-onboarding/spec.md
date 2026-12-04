@@ -14,7 +14,7 @@
 
 ### Requirement: Step ③ Start session
 **Reason**: Replaced by the setup step Ready.
-**Migration**: "Start your first session" on Ready (`settings-setup-flow`) starts the first session in the added folder once a provider is connected and a folder is added.
+**Migration**: "Start your first session" on Ready (`settings-setup-flow`) starts the first session in the added folder once a provider is connected and a folder is pinned or in a workspace.
 
 ### Requirement: Step ① can be skipped
 **Reason**: Skipping moves into the setup flow.
@@ -37,7 +37,7 @@ While setup is unfinished (and not skipped in the current visit), the start page
 - **AND** below it the Welcome setup step with the step indicator
 
 #### Scenario: Start page resumes at the next step
-- **GIVEN** Welcome and Connect a model are done
+- **GIVEN** Connect a model is done
 - **WHEN** the start page renders
 - **THEN** it SHALL show the Default model step, not Welcome
 

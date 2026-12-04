@@ -89,7 +89,7 @@ While first-run setup is incomplete, the rail SHALL show "Get started" directly 
 
 #### Scenario: Get started opens the start page at the next step
 
-- **GIVEN** Welcome and Connect a model are done and no Default model is saved
+- **GIVEN** Connect a model is done and no Default model is saved
 - **WHEN** the user activates "Get started" in the rail
 - **THEN** Settings SHALL close and the start page SHALL show the greeting "Welcome to pi-dashboard" above the setup at the Default model step
 - **AND** the sidebar SHALL stay visible

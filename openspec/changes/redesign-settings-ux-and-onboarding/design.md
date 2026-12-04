@@ -89,13 +89,16 @@ new is persisted:
 
 | Step | Done when |
 |---|---|
-| Welcome | current config matches a preset, or differs from first-run defaults (upgraded install: shown done, Continue writes nothing) |
+| Welcome | never "done", not counted; Continue writes only a preset different from the current config (an upgraded install is never rewritten) |
 | Connect a model | a provider has a stored credential and its model list loads (re-tested on load; `provider-health-cache.ts` is in-memory only, a speed-up) |
 | Default model | `defaultModel` is set and resolves |
 | Project folder | at least one folder is pinned or in a workspace: the user chooses a folder and adds it as a working folder; no access grant is created (pi asks through the normal prompt later) |
 | Pair your phone | optional; never counted |
+| Ready | summary; ticks Project folder when a folder is pinned or in a workspace |
 
-"Skip setup" hides it for the current visit only. Setup is finished when Connect a model,
+"Skip setup" hides it for the current visit only. Setup opens at Welcome when no counted step is done, else at the first counted step not
+done (Welcome is never "done"; a preset that changes `bindHost` offers "Restart now" before
+Pair your phone; "From anywhere" without sign-in leaves the tunnel off). Setup is finished when Connect a model,
 Default model and Project folder are done; nothing is stored (Pair later and Skip are not
 remembered). Settings shows "Get started k of 3" until finished and opens the start page at the next step. "Other provider" opens the same Add
 provider dialog as Models ▸ Providers.
@@ -320,13 +323,13 @@ Binding for the build; recorded from the planning session. Mocks remain the sour
 2. Folder settings = a separate surface, titled with the folder's full name ("in <parent path>"), showing only the folder pages: Add-ons, Library, Session cards, Agent instructions, Folder access. Mocks: mockups/2026-12-03-folder-scope-question frame 4, and the B frames of mockups/2026-12-01-settings-folder-scope.
 3. The way in: the folder header's existing folder-cog menu (FolderActionsMenu). "Folder settings" (renamed from "Directory Settings"; the old name and routes keep redirecting) is the FIRST item, "Remove from sidebar" the LAST. These move out of the menu into Folder settings: Group sessions by, Unpin, Project setup, Refresh folder, Index now. Skill Atlas moves to Library. Mock: mockups/2026-12-03-card-menus.
 4. Session card ⋮ menu: NO change (deferred to a later change).
-5. First run: the start page (Landing, inside the full dashboard, sidebar visible) shows today's greeting (π, "Welcome to pi-dashboard", "A few quick steps to get your first session running.") and then the setup steps themselves, plus an always-visible "Skip setup". After Skip or leaving, the same start page opens at the next step. No separate Continue card, no full-screen setup. Settings "Get started k/5" opens the start page at the next step. Mock: mockups/2026-12-03-landing-while-setup.
+5. First run: the start page (Landing, inside the full dashboard, sidebar visible) shows today's greeting (π, "Welcome to pi-dashboard", "A few quick steps to get your first session running.") and then the setup steps themselves, plus an always-visible "Skip setup". After Skip or leaving, the same start page opens at the next step. No separate Continue card, no full-screen setup. Settings "Get started k/5 (superseded by V1: k of 3)" opens the start page at the next step. Mock: mockups/2026-12-03-landing-while-setup.
 6. Confirmed: /settings/general → appearance; first open with no remembered page → Providers; unknown page ids → last page used; other old-id redirects as written; auth-key two-segment dirty attribution; session-cards edits apply at once (no Save bar there); pi page: one Save applies Form+JSON, the JSON tab shows Form edits, last-edited tab wins on conflict with a notice; `?file=` names a Global file with a `global:` prefix; instruction files = AGENTS.md / CLAUDE.md at the folder root plus nested AGENTS.md (no skill or agent markdown); a literal `~/` is saved unchanged (rewritten for display only).
 7. Always: use real config keys and keep every protection.
 
 ## Security decisions
 
-Conflicts: keep the writer's resolutions 1-9 (12-hour expiry; mock preset names; "Why?" labels as in the mocks; setup-script dialog keeps a "Trust this folder" switch, off on open; trusted-networks list in both modes; tunnel offline until sign-in or a paired device guards it; real config keys; sudo cache capped at 60 min, so Secrets offers at most 1 hour; "Dismiss all pending" semantics kept, label may read "Deny all").
+Conflicts: keep the writer's resolutions 1-9 (12-hour expiry; mock preset names; "Why?" labels as in the mocks; setup-script dialog keeps a "Trust this folder" switch, off on open; trusted-networks list in both modes; tunnel offline until sign-in or a paired device guards it (superseded by V3: no new tunnel rule); real config keys; sudo cache capped at 60 min, so Secrets offers at most 1 hour; "Dismiss all pending" semantics kept, label may read "Deny all").
 Open points:
 1. Folder access "Add folder" / "Change to read & edit": the existing rule (the Access page reviews and revokes, never creates grants) STAYS. Do not specify these controls. Note them as a mock deviation awaiting user approval.
 2. "Trust folders added without a dialog" (was "Trust folders in pi when I add them") maps to the existing `sources.pinned` default of the pi trust mirror (no new key) and shows its real value, on by default (U2).
@@ -386,4 +389,11 @@ C25 Malformed or unknown `:encodedCwd`: Folder settings shows "This folder isn't
 - V3 No new tunnel server rule; only the "Anywhere" preset requires sign-in before its Save.
 - V4 The setup step's "Trust this folder" switch is the Add folder dialog's switch (same write, off on open).
 - Retired test ids (approved): `tree-gutter`, `instructions-back-confirm` (removed instructions tree / phone master-detail).
+
+## Doubt review cycle 3 (2026-12-04) — agent calls (overridable)
+
+- H1 Setup opens at Welcome when no counted step is done, else at the first counted step not done; Welcome is never "done".
+- H2 "From anywhere" chosen in setup without sign-in: saves the other keys, tunnel stays off with a notice pointing to Security ▸ Remote access.
+- H3 A setup preset that changes `bindHost` offers "Restart now" before Pair your phone; pairing waits until the LAN address answers.
+- H4 Ready ticks Project folder for a pinned or workspace folder.
 
