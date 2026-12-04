@@ -15,3 +15,5 @@ Binds the gateway unix-domain socket without ever destroying a live one (D9, def
 Tests: `__tests__/gateway-socket-bind.test.ts` (test-plan X1, X2, X3, E18, E1–E8, X10–X13).
 See change: add-pi-gateway-transport-identity.
 See change: fix-gateway-socket-stale-owner.
+
+Replacement-socket identity: `inodeKeyOf(path)` = bigint lstat `dev:ino:ctimeNs` recorded after the post-bind `chmod`; `unbindGatewaySocket` removes the socket only on an exact match. dev+ino alone let a replacement socket that reused the freed inode number be deleted (Linux; caught by real-process test "unbind never removes a different socket that replaced the path after close" in the v0.12.0 release gate).
