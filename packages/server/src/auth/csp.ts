@@ -109,9 +109,9 @@ export function previewFrameSources(
   const out = [`http://*.localhost${portPart}`];
   if (isIP(host.hostname) === 4) {
     if (resolved.ipDnsSuffix) out.push(`http://*.${host.hostname.replaceAll(".", "-")}.${resolved.ipDnsSuffix}${portPart}`);
-    // 127.x can never mint tier 3 (needs a non-loopback Host IP), so it gets no `:*` frame allowance.
-    // See change: enable-remote-preview-origins-by-default (D2).
-    if (resolved.pool && !host.hostname.startsWith("127.")) out.push(`http://${host.hostname}:*`);
+    // 127.x and 0.0.0.0 can never mint tier 3 (needs a non-loopback, bound Host IP; some browsers route 0.0.0.0 to localhost), so
+    // they get no `:*` frame allowance. See change: enable-remote-preview-origins-by-default (D2).
+    if (resolved.pool && !host.hostname.startsWith("127.") && host.hostname !== "0.0.0.0") out.push(`http://${host.hostname}:*`);
   }
   const wc = resolved.wildcard;
   if (wc?.scheme === "http") out.push(`http://*.${wc.suffix}${portSuffix(wc.port)}`);

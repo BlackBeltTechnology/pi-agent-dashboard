@@ -61,7 +61,7 @@ describe("pool frame-src entry follows the effective pool and a non-loopback IPv
         const lan = previewFrameSources("192.168.1.5:8000", 8000, r);
         expect(lan.includes(POOL), "LAN IPv4 Host").toBe(hasPool(label));
         // loopback / IPv6 / hostname never get the pool entry, whatever the pool
-        for (const h of ["127.0.0.1:8000", "127.0.0.2:8000", "[::1]:8000", "dash.example.com:8000", "localhost:8000"]) {
+        for (const h of ["127.0.0.1:8000", "127.0.0.2:8000", "0.0.0.0:8000", "[::1]:8000", "dash.example.com:8000", "localhost:8000"]) {
           expect(previewFrameSources(h, 8000, r).some((e) => e.endsWith(":*")), h).toBe(false);
         }
         expect(previewFrameSources("[::1]:8000", 8000, r)).toEqual([]);
