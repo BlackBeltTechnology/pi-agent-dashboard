@@ -349,7 +349,7 @@ function createRuntime(pi: ExtensionAPI, deps: BrowserToolDeps) {
     const state = ownState ?? stateFor(parsed.session);
     const missing = ownState?.attached ? undefined : missingFileTarget(parsed);
     if (missing) {
-      return { result: errorResult(`The file target does not exist: ${missing}. Serve just-written files over HTTP with serve_mockup and open that http:// URL instead of file://.`, { command: safeCommand }) };
+      return { result: errorResult(`The file target does not exist: ${redactTickets(missing)}. Serve just-written files over HTTP with serve_mockup and open that http:// URL instead of file://.`, { command: safeCommand }) };
     }
     return { parsed, safeCommand, state, ownState };
   }
@@ -519,8 +519,8 @@ function createRuntime(pi: ExtensionAPI, deps: BrowserToolDeps) {
     } catch {
       /* cannot tell: fall through and register */
     }
-    registered = true;
     register();
+    registered = true;
   }
 
   function warnClash(ctx: ToolCtx | undefined): void {

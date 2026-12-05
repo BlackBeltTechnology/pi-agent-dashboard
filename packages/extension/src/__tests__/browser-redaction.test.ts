@@ -46,6 +46,14 @@ describe("no ticket leaks", () => {
     expect(everything(r2, log.mock.calls)).not.toContain(SECRET);
   });
 
+  it("a missing file:// target carrying a ticket is redacted in the refusal", async () => {
+    const h = makeHarness(undefined, { fs: { existsSync: () => false, readFileSync: vi.fn(), unlinkSync: vi.fn(), mkdtempSync: vi.fn(), writeFileSync: vi.fn(), chmodSync: vi.fn() } as never });
+    const r = await h.run(`open file:///tmp/gone.html?ticket=${SECRET}`);
+    expect(r.isError).toBe(true);
+    expect(everything(r)).not.toContain(SECRET);
+    expect(h.text(r)).toContain("ticket=***");
+  });
+
   it("over-limit output: temp file holds ticket=***", async () => {
     const big = `${Array.from({ length: 5000 }, (_, i) => `l${i} ticket=${SECRET}`).join("\n")}`;
     const h = makeHarness((argv) => (argv.includes("snapshot") ? { stdout: big } : undefined), { tmpdir: () => tmp });
