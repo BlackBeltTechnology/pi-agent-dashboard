@@ -691,7 +691,7 @@ Every upload to the GitHub Release SHALL include the matching `latest*.yml` meta
 #### Scenario: Windows release contains installer + latest.yml
 
 - **WHEN** a production tag publishes
-- **THEN** the GitHub Release SHALL contain the NSIS `.exe` AND `latest.yml`
+- **THEN** the GitHub Release SHALL contain both the x64 and the arm64 NSIS `.exe` files AND a single `latest.yml` referencing both, the x64 installer first
 
 #### Scenario: macOS release contains DMGs + latest-mac.yml
 
@@ -702,6 +702,14 @@ Every upload to the GitHub Release SHALL include the matching `latest*.yml` meta
 
 - **WHEN** a production tag publishes
 - **THEN** the GitHub Release SHALL contain the `.AppImage` AND `latest-linux.yml`
+
+#### Scenario: Operator corrects the metadata of a published release
+
+- **GIVEN** a published release whose installers are attached and whose `latest*.yml` is wrong
+- **WHEN** an operator replaces only the `latest*.yml` asset with one that lists every attached installer of that platform, each `files[]` entry naming an attached installer with matching `sha512` and `size`
+- **THEN** the release SHALL NOT be considered failed, because it still holds every installer together with matching metadata
+- **AND** the replacement SHALL still meet every other rule this capability sets for that metadata file (root `version`, `path`, `sha512` and `releaseDate`, and the x64-first `files[]` order for Windows); no rule is waived for an operator correction
+- **AND** this applies to a recorded operator action only; workflow runs SHALL still not edit a release after creation
 
 ### Requirement: Build-config parity lint
 
