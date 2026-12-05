@@ -56,7 +56,7 @@
 - [x] 6.1 Per-file records with `See change: update-pi-core-1-8-adopt-apis`: `packages/mcp-core/AGENTS.md` (`schema/mcp-config.schema.json` row: "pi 1.8.0 server-entry schema"), `packages/mcp-core/src/AGENTS.md` (`pi-rules.ts` row "mirror of pi 1.8.0", new `pi-rules.test.ts` row), the `packages/server/src/__tests__` record for `pi-mcp-schema-parity.test.ts` if that directory keeps one, `packages/extension/src/path-gate/AGENTS.md` (`roots.ts`, `decide.ts` rows), `packages/shared/src/enabled-models-match.ts.AGENTS.md`.
 - [x] 6.2 CHANGELOG `## [Unreleased]`: pi floor 1.8.0 (BREAKING for publishable peers), MCP `protocol` and `clientRegistration` in the editor, path-gate own-transcript carve-out, `minimatch` security bump.
 - [x] 6.3 Delegate `docs/` prose to DocScribe in caveman style: stale `1.7.0` floor mentions (`rg '1\.7\.0' docs`) and stale replica versions (`rg -n 'pi 1\.1\.0' docs`, e.g. `docs/architecture.md` saying `pi-rules.ts` mirrors pi 1.1.0).
-- [ ] 6.4 Review the pi 1.8.0 adoption record and the amended 1.4–1.5 record against the shipped code: every item still classified with a reason that holds (test-plan: manual-only, #M1).
+- [x] 6.4 Review the pi 1.8.0 adoption record and the amended 1.4–1.5 record against the shipped code: every item still classified with a reason that holds (test-plan: manual-only, #M1).
 
 ## 7. Verify
 
