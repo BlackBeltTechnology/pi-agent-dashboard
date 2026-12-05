@@ -33,12 +33,24 @@ export function stripThinkingLevel(pattern: string): string {
   return pattern;
 }
 
-/** True when `pattern` (suffix already stripped) covers the model. */
+/**
+ * True when `pattern` (suffix already stripped) covers the model.
+ *
+ * minimatch ≥ 11.0.9 throws on a pattern it rejects (too long, or brace
+ * expansion too large). pi lets that throw escape for a glob pattern and fails;
+ * this replica deliberately reports "no match" instead, because its callers
+ * (bridge model filtering, the settings scope editor) must not crash on user
+ * input. See change: update-pi-core-1-8-adopt-apis (D4).
+ */
 export function matchesPattern(model: { provider: string; id: string }, pattern: string): boolean {
-  return (
-    minimatch(`${model.provider}/${model.id}`, pattern, { nocase: true }) ||
-    minimatch(model.id, pattern, { nocase: true })
-  );
+  try {
+    return (
+      minimatch(`${model.provider}/${model.id}`, pattern, { nocase: true }) ||
+      minimatch(model.id, pattern, { nocase: true })
+    );
+  } catch {
+    return false;
+  }
 }
 
 /** True when any of the raw `enabledModels` entries covers the model. Empty list = no entry matches. */

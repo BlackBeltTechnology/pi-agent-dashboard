@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://pi-dashboard.local/schemas/mcp-config.schema.json",
   "title": "pi built-in MCP server entry",
-  "description": "Hand-authored from pi 1.1.0 dist/core/mcp-servers.d.ts (McpServerConfig). Describes one `mcpServers.<name>` entry of ~/.pi/agent/mcp.json or <cwd>/.pi/mcp.json so the dashboard client can render editors without hard-coding field lists. Annotations: x-transport marks the two mutually exclusive transports (command xor url); x-secret marks credential-bearing fields (masked in the editor, redacted when inherited, omitted from folder copies); x-global-only marks fields pi reads only from the global file. The writer additionally mirrors pi's validateMcpServerConfig rules (pi-rules.ts).",
+  "description": "Hand-authored from pi 1.1.0 dist/core/mcp-servers.d.ts (McpServerConfig); protocol and oauth.clientRegistration added for pi 1.8.0 (kept in key parity with pi's schemas/mcp.schema.json). Describes one `mcpServers.<name>` entry of ~/.pi/agent/mcp.json or <cwd>/.pi/mcp.json so the dashboard client can render editors without hard-coding field lists. Annotations: x-transport marks the two mutually exclusive transports (command xor url); x-secret marks credential-bearing fields (masked in the editor, redacted when inherited, omitted from folder copies); x-global-only marks fields pi reads only from the global file. The writer additionally mirrors pi's validateMcpServerConfig rules (pi-rules.ts).",
   "$defs": {
     "Exposure": {
       "enum": ["codemode", "deferred", "direct", "hidden", "codemode-deferred"],
@@ -18,7 +18,8 @@
         "callbackUrl": { "type": "string" },
         "scope": { "type": "string" },
         "clientName": { "type": "string", "minLength": 1 },
-        "authServerMetadataUrl": { "type": "string" }
+        "authServerMetadataUrl": { "type": "string" },
+        "clientRegistration": { "type": "string", "enum": ["auto", "dcr", "cimd"] }
       }
     },
     "AuthConfig": {
@@ -57,6 +58,7 @@
         "exposure": { "$ref": "#/$defs/Exposure" },
         "toolExposure": { "type": "object", "additionalProperties": { "$ref": "#/$defs/Exposure" } },
         "timeout": { "type": "number", "exclusiveMinimum": 0 },
+        "protocol": { "type": "string", "enum": ["auto", "2026-07-28"], "description": "MCP protocol revision to use (pi default: auto)." },
         "enabled": { "type": "boolean" }
       }
     }
