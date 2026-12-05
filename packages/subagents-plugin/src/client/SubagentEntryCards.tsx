@@ -2,84 +2,174 @@
  * The plugin's `custom-entry-renderer` claims for the producer's chat entries
  * (pi-dashboard-subagents 0.8.x):
  *   - `subagents:mail` → `SubagentMailCard`: "Background subagent updates · N events", then one
- *     `BackgroundAgentRow` per event parsed from the producer's `render()` lines.
- *   - `subagents:run`  → `SubagentRunCard`: one `BackgroundAgentRow` for the run end.
+ *     `RosterRow` per event parsed from the producer's `render()` text.
+ *   - `subagents:run`  → `SubagentRunCard`: "Background run ended · run N" with one `RosterRow`;
+ *     "Show run details" loads the full persisted entry through the slot's payload seam.
  *
  * The body is producer/model-influenced text (untrusted): parsed with anchored line regexes
- * only and rendered as React text nodes — no markdown, no HTML, no links built from it.
- * `→ …` hint lines and the "answer all at once" line are addressed to the model and dropped.
- * A body that does not parse renders verbatim, preformatted, in the same chrome.
+ * in linear time. Questions, ids and headers render as text nodes; outcomes only through
+ * the host markdown primitive (`OutcomeBlock`). Producer hint lines (`  → continue it:` /
+ * `  → reply now:` + `AgentControl(`) and the "answer all at once" line are addressed to the
+ * model and dropped. A body that does not parse renders verbatim, preformatted.
  *
  * See change: background-subagent-ux (D6).
+ * See change: add-designed-subagent-cards (D3, D5, D6).
  */
 import { useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type { CustomEntryRendererProps } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-props.js";
-import { mdiBellOutline } from "@mdi/js";
+import { mdiBellOutline, mdiChevronDown, mdiChevronUp, mdiTimerSandEmpty } from "@mdi/js";
 import { Icon } from "@mdi/react";
+import { useEffect, useState } from "react";
 import type { SubagentState } from "../subagent-types.js";
-import { BackgroundAgentRow, type BackgroundAgentView, type BackgroundRowState, viewOfSubagent } from "./BackgroundAgentRow.js";
+import { typeLabel } from "./BackgroundAgentRow.js";
 import { useSessionSubagents } from "./pluginState.js";
-import type { PluginSubagentState } from "./sessionEventReducer.js";
+import {
+  EntryList,
+  formatTokens,
+  OutcomeBlock,
+  RosterRow,
+  type RosterState,
+  type RosterStats,
+  type RosterView,
+  resolveOpenAgent,
+  STORE_CUT_RE,
+} from "./RosterRow.js";
+
+type Data = Record<string, unknown>;
+const str = (v: unknown): string | undefined => (typeof v === "string" && v ? v : undefined);
+const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+const rec = (v: unknown): Data | undefined => (v && typeof v === "object" && !Array.isArray(v) ? (v as Data) : undefined);
 
 /** One parsed mail event. */
-interface MailEvent {
+export interface MailEvent {
   bgId: string;
-  state: Extract<BackgroundRowState, "asking" | "completed" | "stopped" | "failed">;
+  state: Extract<RosterState, "asking" | "done" | "stopped" | "failed">;
+  run?: number;
+  cwd?: string;
+  /** Outcome summary (all lines) or question text. */
   text?: string;
   questionId?: string;
+  /** Question without its closing quote. */
+  partial?: boolean;
 }
 
 const BLOCKED_RE = /^⏸ (bg-[\w-]+) is BLOCKED\b/;
-// Matched against the right-trimmed line; no adjacent overlapping quantifiers (linear time).
-const QUESTION_RE = /^\s+([\w-]+): "(.*)"$/;
-const OUTCOME_RE = /^([✓■✗]) (bg-[\w-]+) (\w+) \(run \d+(?:[^)\d][^)]*)?\): (.*)$/;
-const OUTCOME_STATE: Record<string, MailEvent["state"]> = { "✓": "completed", "■": "stopped", "✗": "failed" };
+// Anchored; `\d+` is followed by a group that cannot start with a digit (linear time).
+const OUTCOME_RE = /^([✓■✗]) (bg-[\w-]+) (\w+) \(run (\d+)((?:[^)\d][^)]*)?)\): (.*)$/;
+const OUTCOME_STATE: Record<string, MailEvent["state"]> = { "✓": "done", "■": "stopped", "✗": "failed" };
+/** The producer's model-addressed hint lines (two-space indent + label + `AgentControl(`). */
+const HINT_RE = /^ {2}→ (?:continue it|reply now): AgentControl\(/;
+const ALL_AT_ONCE_RE = /^answer all at once: AgentControl\(/;
+const QUESTION_START_RE = /^ {2}([\w-]+): "/;
+const CWD_RE = /, cwd (.*)$/;
+/** The reducer's display cut marker. */
+const DISPLAY_CUT_RE = /«\d+ earlier lines hidden»/;
 
-/** Parse the producer's mail body into events (hint lines dropped). Empty = nothing parsed. */
-function parseMailBody(body: string): MailEvent[] {
+/** Drop trailing blank lines. */
+function trimTrailing(lines: string[]): string[] {
+  let end = lines.length;
+  while (end > 0 && lines[end - 1].trim() === "") end--;
+  return lines.slice(0, end);
+}
+
+/**
+ * Parse the producer's mail body (design D6). Each event's text runs to the next event
+ * line, a producer hint line, the "answer all at once" line, or the end. Linear time.
+ */
+export function parseMailBody(body: string): MailEvent[] {
   const events: MailEvent[] = [];
-  let pendingAsk: MailEvent | undefined;
+  let cur: MailEvent | undefined;
+  let buf: string[] = [];
+  let collecting = false;
+  let inQuestion = false;
+  const finish = () => {
+    if (!cur) return;
+    const lines = trimTrailing(buf);
+    if (cur.state === "asking") {
+      if (inQuestion || lines.length) {
+        const last = lines.length ? lines[lines.length - 1].trimEnd() : "";
+        if (last.endsWith('"')) {
+          lines[lines.length - 1] = last.slice(0, -1);
+          cur.partial = undefined;
+        } else cur.partial = true;
+        cur.text = lines.join("\n") || undefined;
+      }
+    } else {
+      cur.text = lines.join("\n") || undefined;
+    }
+    cur = undefined;
+    buf = [];
+    collecting = false;
+    inQuestion = false;
+  };
   for (const raw of body.split("\n")) {
     const line = raw.trimEnd();
     const blocked = BLOCKED_RE.exec(line);
     if (blocked) {
-      pendingAsk = { bgId: blocked[1], state: "asking" };
-      events.push(pendingAsk);
-      continue;
-    }
-    const q = pendingAsk ? QUESTION_RE.exec(line) : null;
-    if (q && pendingAsk) {
-      pendingAsk.questionId = q[1];
-      pendingAsk.text = q[2];
-      pendingAsk = undefined;
+      finish();
+      cur = { bgId: blocked[1], state: "asking" };
+      events.push(cur);
+      collecting = true;
       continue;
     }
     const outcome = OUTCOME_RE.exec(line);
     if (outcome) {
-      pendingAsk = undefined;
-      events.push({ bgId: outcome[2], state: OUTCOME_STATE[outcome[1]], text: outcome[4] || undefined });
+      finish();
+      const cwd = CWD_RE.exec(outcome[5] ?? "")?.[1];
+      cur = { bgId: outcome[2], state: OUTCOME_STATE[outcome[1]], run: Number(outcome[4]), ...(cwd ? { cwd } : {}) };
+      events.push(cur);
+      buf = [outcome[6]];
+      collecting = true;
+      continue;
     }
-    // Everything else (header, `→` hints, "answer all at once", blank) is dropped.
+    if (HINT_RE.test(raw) || ALL_AT_ONCE_RE.test(raw)) {
+      finish();
+      continue;
+    }
+    if (!cur || !collecting) continue; // header, or text after a hint
+    if (cur.state === "asking" && !inQuestion) {
+      const q = QUESTION_START_RE.exec(raw);
+      if (q) {
+        cur.questionId = q[1];
+        inQuestion = true;
+        buf.push(raw.slice(q[0].length));
+      }
+      continue;
+    }
+    buf.push(raw);
   }
+  finish();
   return events;
 }
 
-/** The plugin subagent whose `backgroundId` (or agent id) is `id`. */
-function findSubagent(map: ReadonlyMap<string, SubagentState>, id: string | undefined): SubagentState | undefined {
-  if (!id) return undefined;
-  const direct = map.get(id);
-  if (direct) return direct;
-  for (const s of map.values()) if ((s as PluginSubagentState).backgroundId === id) return s;
-  return undefined;
+/** The current run of a subagent, when the plugin state tracks one. */
+const currentRunOf = (sub: SubagentState | undefined): number | undefined => num((sub as { run?: unknown } | undefined)?.run);
+
+/** Live stats of a subagent (only shown when its current run equals the event's run). */
+function liveStats(sub: SubagentState): RosterStats {
+  return {
+    tokens: sub.tokens?.total !== undefined ? formatTokens(sub.tokens.total) : undefined,
+    durationMs: sub.durationMs,
+  };
 }
 
-/** Row view for an event: identity from plugin state, state + line from the event. */
-function eventView(sub: SubagentState | undefined, title: string, state: BackgroundRowState, latest: string | undefined): BackgroundAgentView {
-  const base = sub ? viewOfSubagent(sub) : { title };
-  return { ...base, state, latest, startedAt: undefined, stoppable: false };
+function mailView(e: MailEvent, i: number, subagents: ReadonlyMap<string, SubagentState>): RosterView {
+  const openAgentId = resolveOpenAgent(subagents, { bgId: e.bgId });
+  const sub = openAgentId ? subagents.get(openAgentId) : undefined;
+  const sameRun = sub !== undefined && e.run !== undefined && currentRunOf(sub) === e.run;
+  return {
+    key: `${e.bgId}-${i}`,
+    bgId: e.bgId,
+    title: sub ? (sub.displayName ?? typeLabel(sub)) : e.bgId,
+    type: sub?.type,
+    task: sub?.description || undefined,
+    state: e.state,
+    openAgentId,
+    stats: { ...(sameRun && sub ? liveStats(sub) : {}), run: e.run, cwd: e.cwd },
+    ...(e.state === "asking" ? { question: { text: e.text, id: e.questionId, partial: e.partial } } : {}),
+    ...(e.state !== "asking" && e.text ? { outcome: { text: e.text, failed: e.state === "failed" } } : {}),
+  };
 }
-
-const firstLine = (s: string | undefined): string | undefined => s?.trim().split("\n")[0]?.trim() || undefined;
 
 function Plain({ body }: { body: string }) {
   return (
@@ -97,6 +187,7 @@ export function SubagentMailCard({ body, sessionId }: CustomEntryRendererProps) 
   const subagents = useSessionSubagents(sessionId ?? "");
   const events = parseMailBody(body);
   const count = events.length;
+  const cut = STORE_CUT_RE.test(body) || DISPLAY_CUT_RE.test(body);
   return (
     <div className="text-xs" data-testid="subagent-mail-card">
       <div className="flex items-center gap-1.5 px-1 pb-2 text-[var(--text-secondary)]">
@@ -114,53 +205,162 @@ export function SubagentMailCard({ body, sessionId }: CustomEntryRendererProps) 
       ) : (
         <div className={LIST_CLASS} style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
           {events.map((e, i) => {
-            const sub = findSubagent(subagents, e.bgId);
-            return (
-              <BackgroundAgentRow
-                key={`${e.bgId}-${i}`}
-                sessionId={sessionId}
-                view={eventView(sub, e.bgId, e.state, e.state === "asking" ? e.text : firstLine(e.text))}
-              />
-            );
+            const view = mailView(e, i, subagents);
+            return <RosterRow key={view.key} sessionId={sessionId} view={view} />;
           })}
+        </div>
+      )}
+      {cut && (
+        <div data-testid="subagent-mail-cut" className="mt-1.5 px-1 text-[11px] text-[var(--text-tertiary)]">
+          {t("mailCutInTransit", undefined, "Part of this update was cut in transit")}
         </div>
       )}
     </div>
   );
 }
 
-const RUN_STATE: Record<string, BackgroundRowState> = {
-  completed: "completed",
-  idle: "completed",
+const RUN_STATE: Record<string, RosterState> = {
+  completed: "done",
+  idle: "done",
   stopped: "stopped",
   failed: "failed",
   error: "failed",
-  aborted: "failed",
+  aborted: "aborted",
 };
 
-/** `subagents:run`: one run end (`{ id, agentId, run, status?, result }`). */
-export function SubagentRunCard({ body, sessionId }: CustomEntryRendererProps) {
+/** "Show run details" toggle + the loaded run timeline (design D3). */
+function RunDetails({
+  expanded,
+  onToggle,
+  loading,
+  shown,
+  failed,
+}: {
+  expanded: boolean;
+  onToggle: () => void;
+  loading: boolean;
+  shown: Data | undefined;
+  failed: boolean;
+}) {
+  const t = useT();
+  const details = rec(shown?.details);
+  const entries = expanded && Array.isArray(details?.entries) ? (details.entries as unknown[]) : undefined;
+  const omitted = num(details?.entriesOmitted);
+  return (
+    <>
+      <button
+        type="button"
+        data-testid="run-details-toggle"
+        aria-expanded={expanded}
+        aria-busy={loading ? true : undefined}
+        onClick={onToggle}
+        className="focus-ring mt-1 inline-flex items-center gap-0.5 rounded px-1 text-[11px] font-medium text-[var(--accent-text)] hover:underline"
+      >
+        <Icon path={expanded ? mdiChevronUp : mdiChevronDown} size={0.5} aria-hidden="true" />
+        {expanded ? t("runHideDetails", undefined, "Hide run details") : t("runShowDetails", undefined, "Show run details")}
+        {loading && <span className="ml-1 text-[var(--text-tertiary)]">{t("runLoading", undefined, "Loading…")}</span>}
+      </button>
+      {failed && expanded && (
+        <div data-testid="run-details-unavailable" className="mt-1 px-1 text-[11px] text-[var(--text-tertiary)]">
+          {t("runFullEntryUnavailable", undefined, "Full entry unavailable")}
+        </div>
+      )}
+      {entries && !failed && (
+        <div className="mt-2 px-1" data-testid="run-timeline">
+          <div className="text-[11px] font-medium text-[var(--text-secondary)]">
+            {t("runTimeline", undefined, "Run timeline")}
+            {omitted ? (
+              <span data-testid="run-timeline-omitted" className="font-normal text-[var(--text-tertiary)]">
+                {" · "}
+                {t("runEntriesOmitted", { count: omitted }, "{count} earlier entries omitted")}
+              </span>
+            ) : null}
+          </div>
+          <EntryList entries={entries} testId="run-timeline-entries" />
+        </div>
+      )}
+    </>
+  );
+}
+
+/** `subagents:run`: one run end (`{ id, agentId, run, status?, result, subagentType?, … }`). */
+export function SubagentRunCard({ body, sessionId, entryId, expanded, onToggle, payload, payloadError, payloadLoading }: CustomEntryRendererProps) {
+  const t = useT();
   const subagents = useSessionSubagents(sessionId ?? "");
-  let data: Record<string, unknown> | undefined;
+  // The host hook clears `payload` before each refetch: keep the last one visible.
+  const [lastPayload, setLastPayload] = useState<Data | undefined>(undefined);
+  const fresh = rec(payload);
+  useEffect(() => {
+    if (fresh) setLastPayload(fresh);
+  }, [fresh]);
+  const shown = expanded && !payloadError ? (fresh ?? lastPayload) : undefined;
+  const failedLoad = expanded && payloadError !== undefined;
+
+  let data: Data | undefined;
   try {
-    const parsed: unknown = JSON.parse(body);
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) data = parsed as Record<string, unknown>;
+    data = rec(JSON.parse(body));
   } catch {
     data = undefined;
   }
   const result = typeof data?.result === "string" ? data.result : undefined;
   const statusState = typeof data?.status === "string" && Object.hasOwn(RUN_STATE, data.status) ? RUN_STATE[data.status] : undefined;
-  const state = statusState ?? (data?.status === undefined && result ? "completed" : undefined);
-  if (!data || !state) return <Plain body={body} />;
-  const bgId = typeof data.id === "string" ? data.id : undefined;
-  const agentId = typeof data.agentId === "string" ? data.agentId : undefined;
-  const sub = findSubagent(subagents, agentId) ?? findSubagent(subagents, bgId);
+  const state = statusState ?? (data?.status === undefined && result ? "done" : undefined);
+  const details = entryId ? (
+    <RunDetails expanded={expanded} onToggle={onToggle} loading={payloadLoading} shown={shown} failed={failedLoad} />
+  ) : null;
+  if (!data || !state) {
+    const plainResult = str(shown?.result);
+    return (
+      <div data-testid="subagent-run-card-plain">
+        <Plain body={body} />
+        {plainResult && <OutcomeBlock key="payload" text={plainResult} />}
+        {details}
+      </div>
+    );
+  }
+  const bgId = str(data.id);
+  const agentId = str(data.agentId);
+  const openAgentId = resolveOpenAgent(subagents, { agentId, bgId });
+  const sub = openAgentId ? subagents.get(openAgentId) : undefined;
+  const run = num(data.run);
+  const fullResult = str(shown?.result);
+  const outcomeText = fullResult ?? result;
+  const view: RosterView = {
+    key: bgId ?? agentId ?? "run",
+    bgId: bgId ?? agentId,
+    title: sub?.displayName ?? str(data.subagentType) ?? (sub ? typeLabel(sub) : undefined) ?? bgId ?? agentId ?? "subagent",
+    type: str(data.subagentType) ?? sub?.type,
+    task: str(data.description) ?? (sub?.description || undefined),
+    state,
+    openAgentId,
+    stats: {
+      run,
+      turns: num(data.turnCount),
+      tokens: str(data.tokens),
+      durationMs: num(data.durationMs),
+      cwd: str(data.cwd),
+    },
+  };
   return (
     <div className={LIST_CLASS} data-testid="subagent-run-card">
-      <BackgroundAgentRow
-        sessionId={sessionId}
-        view={eventView(sub, bgId ?? agentId ?? "subagent", state, state === "stopped" ? undefined : firstLine(result))}
-      />
+      <div className="flex items-center gap-1.5 px-1 pt-0.5 text-[var(--text-secondary)]">
+        <Icon path={mdiTimerSandEmpty} size={0.6} aria-hidden="true" />
+        <span className="font-medium text-[var(--text-primary)]">{t("runHeader", undefined, "Background run ended")}</span>
+        {run !== undefined && <span className="text-[var(--text-tertiary)]">· {t("statRun", { n: run }, "run {n}")}</span>}
+      </div>
+      <RosterRow sessionId={sessionId} view={view} />
+      {outcomeText && (
+        <div className="-mt-1 pb-1 pl-11 pr-1.5">
+          <OutcomeBlock
+            key={fullResult ? "payload" : "body"}
+            text={outcomeText}
+            failed={state === "failed"}
+            plain={failedLoad}
+            initiallyOpen={fullResult !== undefined}
+          />
+        </div>
+      )}
+      {details && <div className="pl-10">{details}</div>}
     </div>
   );
 }

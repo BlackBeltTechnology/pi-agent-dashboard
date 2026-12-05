@@ -13,7 +13,7 @@ vi.mock("@blackbelt-technology/dashboard-plugin-runtime", async (importOriginal)
   useSessionPluginState: () => new Map(),
 }));
 
-const { SubagentMailCard } = await import("../SubagentEntryCards.js");
+const { SubagentMailCard, parseMailBody } = await import("../SubagentEntryCards.js");
 
 const props = (customType: string, body: string): CustomEntryRendererProps => ({
   customType,
@@ -34,6 +34,17 @@ describe("subagents:mail parsing budget", () => {
     const v = render(<SubagentMailCard {...props("subagents:mail", body)} />);
     expect(performance.now() - start).toBeLessThan(1_000);
     expect(v.getByTestId("subagent-entry-plain")).toBeTruthy();
+  });
+
+  it("parses adversarial multi-line events in linear time (add-designed-subagent-cards D6)", () => {
+    const body =
+      `⏸ bg-1 is BLOCKED until you answer\n  q1: "${'"'.repeat(50_000)}\n${"  → reply now: x\n".repeat(20_000)}` +
+      `✓ bg-2 done (run 1${", cwd ".repeat(20_000)}): ${"y".repeat(50_000)}`;
+    const parse = parseMailBody;
+    const start = performance.now();
+    const events = parse(body);
+    expect(performance.now() - start).toBeLessThan(1_000);
+    expect(events.map((e) => e.bgId)).toEqual(["bg-1", "bg-2"]);
   });
 
 });
