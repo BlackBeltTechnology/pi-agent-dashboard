@@ -145,7 +145,7 @@ export function isStartError(text: string): boolean {
   return START_ERRORS.some((s) => text.includes(s));
 }
 
-/** Guarded pid parse: `process.kill(0|-1, 0)` would signal a process group, so only plain positive safe integers count. */
+/** Guarded pid parse: a liveness probe on pid 0 or -1 would signal a process group, so only plain positive safe integers count. */
 export function parsePid(raw: string | undefined): number | undefined {
   const t = raw?.trim();
   if (t === undefined || !/^\d+$/.test(t)) return undefined;

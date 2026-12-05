@@ -3,7 +3,7 @@
  */
 import { beforeEach, describe, expect, it } from "vitest";
 import { sessionName } from "../browser-tool.js";
-import { makeHarness, OWN, resetBrowserState, SID } from "./browser-tool-harness.js";
+import { makeHarness, OWN, resetBrowserState } from "./browser-tool-harness.js";
 
 beforeEach(resetBrowserState);
 
@@ -76,6 +76,5 @@ describe("sequences", () => {
     await h.run("--session mytask open https://x");
     await h.shutdown("quit");
     expect(closes(h)).toHaveLength(0);
-    void SID;
   });
 });

@@ -2,7 +2,7 @@
  * Missing file:// target guard (test-plan #BE6). See change: add-dashboard-browser-tool.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { makeHarness, resetBrowserState, STATE_KEY } from "./browser-tool-harness.js";
+import { makeHarness, resetBrowserState } from "./browser-tool-harness.js";
 
 beforeEach(resetBrowserState);
 
@@ -56,6 +56,5 @@ describe("file:// guard", () => {
     const r = await h.run("open file:///tmp/gone/index.html");
     expect(r.isError).toBeFalsy();
     expect(existsSync).not.toHaveBeenCalled();
-    void STATE_KEY;
   });
 });

@@ -22,6 +22,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { isProcessAlive } from "@blackbelt-technology/pi-dashboard-shared/platform/process.js";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, formatSize, truncateHead } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
@@ -236,7 +237,7 @@ function createRuntime(pi: ExtensionAPI, deps: BrowserToolDeps) {
   const homedir = deps.homedir ?? os.homedir;
   const tmpdir = deps.tmpdir ?? os.tmpdir;
   const fsx = deps.fs ?? fs;
-  const isPidAlive = deps.isPidAlive ?? defaultIsPidAlive;
+  const isPidAlive = deps.isPidAlive ?? ((pid: number) => isProcessAlive(pid, { epermAlive: true }));
   const log = deps.log ?? ((m: string) => console.warn(`[browser-tool] ${m}`));
 
   let cliOk = false;
@@ -533,15 +534,6 @@ function createRuntime(pi: ExtensionAPI, deps: BrowserToolDeps) {
   }
 
   return { execute, onShutdown, onSessionStart };
-}
-
-function defaultIsPidAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    return (e as NodeJS.ErrnoException).code === "EPERM";
-  }
 }
 
 // ── registration ────────────────────────────────────────────────────────
