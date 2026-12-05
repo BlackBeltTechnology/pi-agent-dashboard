@@ -74,7 +74,7 @@ export function parseViewCommand(
  * `send_prompt`); offered only when the session reports the `btw` capability.
  * See change: add-btw-side-thread.
  */
-export const BTW_COMMANDS: CommandInfo[] = [
+const BTW_COMMANDS: CommandInfo[] = [
   { name: "btw", description: "Ask the side thread a question", source: "builtin" },
   { name: "btw:new", description: "Start a new side thread", source: "builtin" },
   { name: "btw:clear", description: "Clear the side thread", source: "builtin" },

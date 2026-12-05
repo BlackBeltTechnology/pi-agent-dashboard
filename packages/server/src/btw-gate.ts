@@ -20,11 +20,11 @@ export const BTW_UNAVAILABLE_MESSAGE =
   "Side thread unavailable for this session — it needs a pi session running the side-thread-capable dashboard bridge (not available for ACP, team or older sessions).";
 
 /** Feedback for a browser-origin `/btw:inject` / `/btw:summarize` prompt (old client, no preview). */
-export const BTW_UPDATE_DASHBOARD_MESSAGE =
+const BTW_UPDATE_DASHBOARD_MESSAGE =
   "Update the dashboard: hand-off from the side thread needs the preview in the latest dashboard, so /btw:inject and /btw:summarize were not sent.";
 
 /** The one capability test: `session_register.capabilities.btw === 1`, copied onto the record. */
-export function hasBtwCapability(session: Pick<DashboardSession, "capabilities"> | undefined): boolean {
+function hasBtwCapability(session: Pick<DashboardSession, "capabilities"> | undefined): boolean {
   return session?.capabilities?.btw === 1;
 }
 
@@ -61,13 +61,13 @@ export function btwCommandRefusal(
 }
 
 /** Minimal deps to surface a refusal in a session's chat as `command_feedback`. */
-export interface BtwFeedbackDeps {
+interface BtwFeedbackDeps {
   eventStore: { insertEvent(sessionId: string, event: any): number; getEvent?(sessionId: string, seq: number): any };
   broadcastEvent(sessionId: string, seq: number, event: any): void;
 }
 
 /** Store + fan out a `command_feedback` error (never logs the prompt text). */
-export function emitBtwRefusalFeedback(
+function emitBtwRefusalFeedback(
   deps: BtwFeedbackDeps,
   sessionId: string,
   message: string,

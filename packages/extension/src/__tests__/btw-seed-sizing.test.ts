@@ -288,7 +288,7 @@ describe("bounded copy size (E20, E21, E46–E50)", () => {
     persisted(h, seedRec("User: some copy"));
     persisted(h, turnRec("t1", "Q1", "a".repeat(need)));
     h.ctl.hydrate();
-    const before = JSON.stringify(h.lastState() ?? null);
+    const before = JSON.stringify(h.ctl.snapshot().thread);
     const turnsBefore = h.records().filter((r) => r.kind === "turn").length;
     await h.ask(Q);
     expect(h.streamSimple).not.toHaveBeenCalled();
@@ -298,7 +298,7 @@ describe("bounded copy size (E20, E21, E46–E50)", () => {
     expect(st.notice?.message).toBe("thread too long; start a new thread");
     expect(st.thread?.turns).toHaveLength(1);
     expect(st.busy).toBe(false);
-    void before;
+    expect(JSON.stringify(st.thread)).toBe(before);
   });
 
   it("E27: an unresolvable session model is refused with the registry error; nothing recorded", async () => {

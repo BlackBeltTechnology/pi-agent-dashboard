@@ -64,7 +64,7 @@ export const inFlight = (turnId: string, over: Partial<NonNullable<BtwStateSnaps
   ...over,
 });
 
-export const btwSession = (over: Partial<DashboardSession> = {}): DashboardSession =>
+const btwSession = (over: Partial<DashboardSession> = {}): DashboardSession =>
   makeSession({ capabilities: { btw: 1 }, ...over });
 
 export interface BtwCtl {

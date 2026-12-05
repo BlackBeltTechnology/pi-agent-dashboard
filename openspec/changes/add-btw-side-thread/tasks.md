@@ -2,7 +2,7 @@
 
 ## 1. Spike: engine and cost (design D1, D4, Risks)
 
-- [ ] 1.1 Spike `ctx.modelRegistry.streamSimple` with a flattened ~50k-token seed while the main session streams in the same process, on the Anthropic and OpenAI providers in use and on one extension-registered provider: confirm deltas stream, an `AbortSignal` stops it, and record input tokens and cache reads for two consecutive thread turns; write the numbers into design.md Risks.
+- [x] 1.1 Spike `ctx.modelRegistry.streamSimple` with a flattened ~50k-token seed while the main session streams in the same process, on the Anthropic and OpenAI providers in use and on one extension-registered provider: confirm deltas stream, an `AbortSignal` stops it, and record input tokens and cache reads for two consecutive thread turns; write the numbers into design.md Risks.
 
 ## 2. Shared protocol, payload and replay
 
