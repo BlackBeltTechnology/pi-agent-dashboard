@@ -307,6 +307,9 @@ describe("tier 3 by principal, Host and bind (test-plan #RE3) and relayed mints 
     expect(second.tier).toBe(4);
     expect(t.mintLines().at(-1)).toMatch(/ principal=device pool=exhausted$/);
     expect(t.logs.filter((l) => l.includes("pool exhausted"))).toHaveLength(1);
+    // exactly ONE mint line per request: the skipped tier-3 candidate must not log a phantom `tier=legacy` line of its own
+    expect(t.mintLines(), "one line for the session mint, one for the fallen-through device mint").toHaveLength(2);
+    expect(t.mintLines().filter((l) => l.includes("tier=legacy"))).toHaveLength(0);
   });
 
   it("RE3/RE4: the recorded peer is the normalised socket address, so an IPv4-mapped form re-mints onto the same entry", async () => {

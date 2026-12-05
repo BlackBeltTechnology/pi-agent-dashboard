@@ -273,8 +273,7 @@ export function registerLiveServerRoutes(
     } else {
       const alloc = await pool.allocate(principalKeyOf(m.principal), m.hostIp);
       if (!alloc.ok) {
-        mintLog(request, "legacy", m.id, undefined, alloc.reason === "exhausted" ? "pool-exhausted" : alloc.reason, m.principal);
-        skip.reason = alloc.reason;
+        skip.reason = alloc.reason; // the fall-through mint logs the one line for this request (`pool=<reason>`)
         return null;
       }
       fixed = { origin: alloc.origin, originHost: alloc.originHost, poolPort: alloc.port };
