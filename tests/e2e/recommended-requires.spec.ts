@@ -32,14 +32,23 @@ test.describe("recommended extensions — requires probe", () => {
     if (await packagesNav.isVisible().catch(() => false)) {
       await packagesNav.click();
     }
+    // The Add-ons hub moved the recommended list under the Discover tab (addons-hub-declutter).
+    const discover = page.getByRole("tab", { name: /^Discover/ });
+    if (await discover.isVisible().catch(() => false)) {
+      await discover.click();
+    }
     await page.getByTestId("package-browser").waitFor({ state: "visible", timeout: 15_000 });
 
     // The recommended list loads async (server enrich + requirement probe).
-    const requiresBadge = page.getByTestId("recommended-requires-pi-dashboard-video-transcription");
+    const requiresBadge = page.getByTestId("recommended-requires-@blackbelt-technology/pi-dashboard-video-transcription");
     await expect(requiresBadge).toBeVisible({ timeout: 30_000 });
 
     // The badge names the declared binary requirement.
     await expect(requiresBadge).toContainText("ffmpeg");
+
+    // pi-agent-browser is no longer recommended (add-dashboard-browser-tool).
+    await expect(page.getByText("npm:pi-agent-browser")).toHaveCount(0);
+    await expect(page.getByTestId("recommended-requires-pi-agent-browser")).toHaveCount(0);
 
     // Entries WITHOUT a `requires` declaration carry no requires row.
     await expect(

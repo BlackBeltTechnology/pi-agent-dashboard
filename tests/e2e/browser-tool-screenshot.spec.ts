@@ -42,6 +42,8 @@ test.describe("browser tool — inline screenshot", () => {
     await sendPrompt(page, "[[faux:browser-screenshot]] go");
     await expect(page.getByText("browser screenshot captured").first()).toBeVisible({ timeout: 30_000 });
 
+    // The generic tool card is collapsed by default; expand it to reach the image.
+    await page.getByText("browser", { exact: true }).first().click();
     const shot = page.locator('img[src^="data:image/png;base64,"], img[src*="agent-browser/tmp/shot.png"], img[src*="/api/"]').first();
     await expect(shot).toBeVisible({ timeout: 30_000 });
     expect(await shot.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(1);
@@ -50,6 +52,7 @@ test.describe("browser tool — inline screenshot", () => {
 
     await page.reload();
     await card.click().catch(() => {});
+    await page.getByText("browser", { exact: true }).first().click();
     const again = page.locator('img[src^="data:image/png;base64,"], img[src*="shot.png"], img[src*="/api/"]').first();
     await expect(again).toBeVisible({ timeout: 30_000 });
   });
