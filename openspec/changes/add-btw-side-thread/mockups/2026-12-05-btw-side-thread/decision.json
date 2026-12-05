@@ -1,0 +1,6 @@
+{
+  "status": "accepted",
+  "by": "agent",
+  "note": "User chose A: thread in a new composer-dock lane with its own composer. Follow-up: lane body must keep the thread composer visible (transcript scrolls, composer pinned) — the mock shows it cut off by the dock height cap.",
+  "at": "2026-12-05T20:10:39.866Z"
+}

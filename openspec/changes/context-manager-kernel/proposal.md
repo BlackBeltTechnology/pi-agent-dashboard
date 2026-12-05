@@ -47,27 +47,54 @@ consumers instead of more hook owners.
   lessons in phase 3. Like the bridge and kb-extension, the kernel never
   forces the prompt; a prompt forced by a third-party handler is logged, not
   spliced. One per-turn message, on user runs only, carries onboarding nudges
-  (whole) and, from phase 3, budgeted cues.
-- **Scopes:** `docs` (kb-extension's store and code path, unchanged; the
-  default for `context_search` in this phase); `lessons`
+  (whole) and, from phase 3, budgeted cues. kb-extension stays the doctrine's
+  content provider; the kernel is the single injection owner while active.
+- **Chassis fidelity:** `tool_result` composition mirrors pi 1.7.0 (five
+  fields, `structuredContent` cleared when `content` changes without it).
+  The kernel uses no settlement hook, so it runs unchanged in
+  `pi-dashboard-subagents` (≥0.5.0) children, whose loaders strip
+  `turn_end`/`agent_end`/`agent_before_settle`/`agent_settled`.
+- **Scopes:** every kernel search (and every `docs`/`lessons` fetch,
+  including `docs` neighbours) runs
+  in kb's shared query worker, worker-only (git `context_get` keeps
+  `kb_get`'s primary-key reads; the git provider's refresh keeps its
+  asynchronous wait of at most `git.searchWaitMs`): a disabled or unavailable worker gives the scope outcome
+  `failed` with a status line, never an on-thread search (the standalone
+  `kb_search` keeps its fallback). `docs` (kb-extension's store and code
+  path: bounded freshness wait, then worker retrieval with lessons paths
+  excluded in the query; the default for `context_search` in this phase);
+  `lessons`
   (a separate node:sqlite kb database under
   `<root>/.pi/dashboard/context_manager/`, over `<root>/.pi/lessons/` (`<root>`
-  = git toplevel) and `~/.pi/agent/lessons/`; searched when named); `git`
-  (kb-extension's shipped git scope via its provider; searched when named,
-  results stay untrusted); `sessions` and `web` (registered, empty until
-  phases 2 and 4).
+  = git toplevel) and `~/.pi/agent/lessons/`; searched when named; searched
+  and fetched through the same shared query worker; first builds coalesced
+  in-process and claimed across processes; no synchronous lock wait);
+  `git` (kb-extension's shipped git scope via its provider, whose BM25 query
+  moves into the worker; searched when named, results stay untrusted);
+  `sessions` and `web` (registered, empty until phases 2 and 4).
 - **Tools:**
   - `context_search(query, scope?, limit?, format?, doc_type?, kind?)`:
     per-scope search, fused with Reciprocal Rank Fusion; `details.untrusted`
-    is the OR across the fused scopes. Abstention is off by default;
+    is the OR across the fused scopes. Each scope ends in one terminal
+    outcome (kb's `ok | stale | building | timeout | failed | cancelled`,
+    plus `unavailable` and `empty`); non-ok outcomes print `kb_search`'s
+    status lines, and the tool's abort signal reaches every scope, so Stop
+    keeps working. One scope renders untagged and byte-identical to
+    `kb_search` (for `docs`: when no lessons root lies under a docs
+    source; otherwise the lessons exclusion applies, K6); several scopes render tagged, and a fused page with a git
+    hit keeps git's "data, not instructions" line. Abstention is off by default;
     a per-project calibration script writes a floor only when held-out
     Recall@10, P@1 and MRR hold. This change runs it for this repo.
-  - `context_get(ref, scope?, section?, neighbors?)`.
-- **Aliases:** `kb_search`/`kb_get`/`kb_neighbors` stay active, declared
-  and unchanged in this phase. At cutover their declarations are hidden via
-  `context_search`'s `prepareLoadout` (`hiddenDeclarations`); a pi 1.3.0
-  spike showed direct calls to hidden tools still execute, while `deferred`
-  or inactive tools do not resolve. Umbrella D6 is amended.
+  - `context_get(ref, scope?, section?, neighbors?)`, with `kb_get`'s
+    section-missing marker and ambiguous-path candidate list.
+- **Aliases:** `kb_search`/`kb_get`/`kb_neighbors` and `kb_guard_pause`
+  stay active, declared and unchanged in this phase. At cutover all four
+  declarations are hidden via `context_search`'s `prepareLoadout`
+  (`hiddenDeclarations`); a pi 1.3.0 spike, re-verified on pi 1.7.0 on
+  2026-12-05, showed direct calls to hidden tools still execute, while
+  `deferred` or inactive tools do not resolve. Umbrella D6 is amended. A
+  contract test covers all four hidden tools now; the doctrine-injection
+  tool-listing rule is qualified to "active and not hidden".
 
 ## Capabilities
 
@@ -82,9 +109,20 @@ consumers instead of more hook owners.
 - `kb-doctrine-injection`:
   - while the kernel is active, the doctrine arrives in the kernel's pinned
     `context` section instead of kb-extension's `dox_doctrine` section;
-  - first-contact and migration nudges arrive in the kernel's per-turn message.
+  - first-contact and migration nudges arrive in the kernel's per-turn message
+    on the first eligible (`user`) run;
+  - kb-extension's `dox_doctrine` delivery applies only while the kernel is
+    not active;
+  - a kb tool is listed in `<tools>`/`<rules>` while active **and not
+    declaration-hidden**.
 - `kb-read-discipline`: `context_search` and `context_get` reset the guard
-  chain.
+  chain only when the called tool is the context manager's own (by
+  `sourceInfo` identity, as the overlap refusal checks); new projects get the table from whichever owner injects the
+  doctrine; the substitution table, fall-through and guard nudges name one
+  tool family, renamed together if ever.
+- `pi-api-feature-detection`: the pi 1.2.0–1.3.0 adoption record moves
+  `before_agent_start.messageType` from "audited, not consumed" to
+  "adopted", by `context-manager-kernel` (2026-12-05).
 
 ## Impact
 
@@ -96,19 +134,48 @@ consumers instead of more hook owners.
     `before_agent_start`) registers in the chassis registry and checks it per
     event.
   - The `kb_search`/`kb_get`/`kb_neighbors` bodies are exposed as the docs
-    provider.
+    provider. Each takes the call's abort signal and returns kb's outcome
+    (hits or a status), never a throw.
+  - `queryWorkerHost` is imported from `packages/kb` (moved, see below).
+  - `session_shutdown` releases only its own session's worker requests
+    (`release(owner)`) instead of the process-wide `shutdown()`, so a child
+    session's shutdown no longer cancels the parent's queries.
   - The doctrine body is split into a pinned provider and a message provider.
-  - The guard reset set gains the new tools.
-- **Unchanged:** `packages/kb` (used as the engine).
+  - The guard reset set gains the new tools, gated on their `sourceInfo`.
+  - The `kb_neighbors` body becomes the docs neighbours provider, which
+    reads the graph through the worker's `fetch` op (`kb_neighbors`
+    itself is unchanged).
+- **Changed:** `packages/kb` gains the shared query-worker host
+  (`queryWorkerHost`, its worker entry and `query-worker.mjs`), moved from
+  `packages/kb-extension/src/` with behaviour unchanged; its singleton is
+  held on a `globalThis` key so the kernel and kb-extension share one worker
+  per process. kb-extension re-imports it. Then the host gains
+  `workerOnly`, per-owner `release`, and an acknowledged `closeDb(dbPath,
+  { hold })` (the worker acks the close) that serves as the deletion
+  barrier for the kernel's one delete path, `/context purge`. The worker's `fetch` op gains a `neighbors: { node, depth }`
+  variant (`store.neighbors`). kb's search gains an `excludePaths` filter (absent = today's SQL),
+  and `GitScope.search` an optional worker path with a signal and a
+  per-probe timeout for its synchronous `git` probes. Store,
+  indexer and ranking are otherwise unchanged.
 - **Changed:** `.gitignore` gains `.pi/dashboard/context_manager/`.
 - **Flag off (default):** no behaviour change for any session. Flag on
   beside the old packages: also none (refusal).
-- **Compatibility:** pi peer `>=1.3.0` (the repo-wide floor; premises first
-  verified on 0.87.1, re-verified on 1.3.0 by umbrella task 1.1b); node:sqlite
-  only.
+- **Compatibility:** pi peer `>=1.7.0` (the repo-wide floor; premises first
+  verified on 0.87.1, re-verified on 1.3.0 by umbrella task 1.1b on
+  2026-10-21, and re-verified on pi 1.7.0 on 2026-12-05 by a spike, umbrella
+  task 1.1c; the tested premises still hold); node:sqlite only. This change
+  is the first dashboard consumer of `before_agent_start.messageType`; a
+  MODIFIED `pi-api-feature-detection` delta reclassifies it in the
+  1.2.0–1.3.0 adoption record from "audited, not consumed" to adopted
+  (2026-12-05). A contract test pins
+  that a manual Retry turn arrives as `messageType: "custom"`, the premise
+  umbrella D2 relies on.
 - **Rollback:** flag off or remove the package; delete
-  `<root>/.pi/dashboard/context_manager/`. The kb store is never written by
-  the kernel.
+  `<root>/.pi/dashboard/context_manager/` with `/context purge` while a
+  kernel session runs (after other processes' kernel sessions end), or
+  directly once none runs. The kb store is never written by the kernel. The worker-host move is its own commit and reverts alone; the
+  host extensions and kb-extension's shutdown change form a second commit
+  that also reverts alone.
 - **Not in this phase:** the lesson format and `lesson` (phase 3), the session
   index and forks (phase 2), the web tap and `codemode` intent indexing
   (phase 4), the plugin and the recommended entry (phase 6).
@@ -118,7 +185,8 @@ consumers instead of more hook owners.
 - `doubt-driven-review`: the new public tool surface and alias semantics
   (applied during planning; four cycles, single- and cross-model).
 - `performance-optimization`: the chassis sits on every tool event; there is a
-  p95 budget in the specs.
+  p95 budget in the specs. No kernel search runs on the session thread
+  (lessons go through kb's shared query worker).
 - `observability-instrumentation`: the new hooks, the refusal path and
   `/context status`.
 - `review-code`: before commit.

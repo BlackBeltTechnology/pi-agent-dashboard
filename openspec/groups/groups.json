@@ -2,103 +2,119 @@
   "schemaVersion": 1,
   "groups": [
     {
+      "id": "browser-ux",
+      "name": "Browser UX",
+      "order": 0
+    },
+    {
+      "id": "engineering-pipeline-pocock-adoption",
+      "name": "Engineering pipeline (Pocock adoption)",
+      "order": 1
+    },
+    {
+      "id": "ticketing",
+      "name": "Ticketing",
+      "color": "#22c55e",
+      "order": 2
+    },
+    {
       "id": "agent-teams",
       "name": "Agent Teams",
       "color": "#8b5cf6",
-      "order": 0
+      "order": 3
     },
     {
       "id": "queue",
       "name": "Queue",
       "color": "#ef4444",
-      "order": 1
+      "order": 4
     },
     {
       "id": "ui",
       "name": "Current",
       "color": "#22c55e",
-      "order": 2
+      "order": 5
     },
     {
       "id": "harden-security",
       "name": "Harden Security",
       "color": "#3b82f6",
-      "order": 3
+      "order": 6
     },
     {
       "id": "future",
       "name": "Future",
       "color": "#f97316",
-      "order": 4
+      "order": 7
     },
     {
       "id": "artcraft-craft-apps",
       "name": "ArtCraft Craft Apps",
-      "order": 5
+      "order": 8
     },
     {
       "id": "project-workflows",
       "name": "Project Workflows",
       "color": "#14b8a6",
-      "order": 6
+      "order": 9
     },
     {
       "id": "vault",
       "name": "Vault",
       "color": "#f97316",
-      "order": 7
+      "order": 10
     },
     {
       "id": "security",
       "name": "Security",
       "color": "#ef4444",
-      "order": 8
+      "order": 11
     },
     {
       "id": "copilot-assistant",
       "name": "Copilot / Assistant",
-      "order": 9
+      "order": 12
     },
     {
       "id": "customer-web-chat",
       "name": "Customer Web Chat",
-      "order": 10
+      "order": 13
     },
     {
       "id": "unify-context-manager",
       "name": "Unify Context Manager",
       "color": "#06b6d4",
-      "order": 11
+      "order": 14
     },
     {
       "id": "next-phase",
       "name": "Next phase",
       "color": "#3b82f6",
-      "order": 12
+      "order": 15
     },
     {
       "id": "electrun-execution",
       "name": "Electrun execution",
       "color": "#a855f7",
-      "order": 13
+      "order": 16
     },
     {
       "id": "ui-extensions",
       "name": "UI Extensions",
       "color": "#eab308",
-      "order": 14
+      "order": 17
     },
     {
       "id": "separate-functions-to-plugins",
       "name": "Separate functions to plugins",
       "color": "#ef4444",
-      "order": 15
+      "order": 18
     },
     {
       "id": "discord-gateway",
       "name": "Discord Gateway",
       "color": "#5865f2",
-      "order": 16
+      "order": 19
     }
   ],
   "assignments": {
@@ -484,7 +500,19 @@
     "chat-gateway-multi-guild": "discord-gateway",
     "chat-gateway-query-mode": "discord-gateway",
     "chat-gateway-agent-tools": "discord-gateway",
-    "chat-gateway-discord-moderation": "discord-gateway"
+    "chat-gateway-discord-moderation": "discord-gateway",
+    "add-ticket-handling-tool": "ticketing",
+    "ticket-handler-cli": "ticketing",
+    "add-ticket-common-format": "ticketing",
+    "add-ticket-boardui": "ticketing",
+    "fix-blackhole-plugin-session-fallback-default": "unify-context-manager",
+    "add-workflow-schema-planning-rules-patch": "engineering-pipeline-pocock-adoption",
+    "refine-eng-disciplines-from-pocock": "engineering-pipeline-pocock-adoption",
+    "add-deepen-modules-and-domain-glossary-skills": "engineering-pipeline-pocock-adoption",
+    "add-portable-openspec-pipeline": "engineering-pipeline-pocock-adoption",
+    "add-dashboard-browser-tool": "browser-ux",
+    "harden-mock-site-lifecycle": "browser-ux",
+    "enable-remote-preview-origins-by-default": "browser-ux"
   },
   "changeOrder": {
     "__ungrouped__": [
@@ -492,14 +520,13 @@
       "retest-plain-language-hard-battery",
       "track-pi-anthropic-tool-removal-fix",
       "ab-test-rlm-delegation-claim",
-      "fix-npm12-remote-tarball-install",
       "migrate-budget-assertions",
-      "rehearse-runtime-asset-matrix",
-      "settle-server-credential-writes-on-exit",
-      "chat-gateway-agent-tools",
-      "chat-gateway-discord-moderation",
-      "chat-gateway-multi-guild",
-      "chat-gateway-query-mode"
+      "add-macos-update-zip",
+      "fix-blackhole-plugin-session-fallback-default",
+      "release-pipeline-followups-0-12",
+      "sync-pi-shell-git-on-path",
+      "update-pi-core-1-8-adopt-apis",
+      "subagent-multi-run-liveness"
     ],
     "queue": [
       "fix-automation-run-store-eventloop-block",
@@ -530,6 +557,23 @@
       "chat-gateway-query-mode",
       "chat-gateway-agent-tools",
       "chat-gateway-discord-moderation"
+    ],
+    "ticketing": [
+      "add-ticket-boardui",
+      "ticket-handler-cli",
+      "add-ticket-handling-tool",
+      "add-ticket-common-format"
+    ],
+    "engineering-pipeline-pocock-adoption": [
+      "add-workflow-schema-planning-rules-patch",
+      "refine-eng-disciplines-from-pocock",
+      "add-deepen-modules-and-domain-glossary-skills",
+      "add-portable-openspec-pipeline"
+    ],
+    "browser-ux": [
+      "add-dashboard-browser-tool",
+      "harden-mock-site-lifecycle",
+      "enable-remote-preview-origins-by-default"
     ]
   }
 }
