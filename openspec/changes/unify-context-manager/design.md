@@ -5,25 +5,46 @@
 See `proposal.md` (Why) and `docs/research/unified-context-manager-exploration.md`
 for the measurements referenced below.
 
-State today (pi 1.3.0, this host; re-checked 2026-10-21, first written on 0.87.1):
+State today (pi 1.7.0, this host; re-checked 2026-12-05 on pi 1.7.0, previously
+2026-10-21 on 1.3.0, first written on 0.87.1):
 
 | Plane | License | LOC | Engine | Hooks it owns |
 |---|---|---:|---|---|
-| pi-hermes-memory 0.9.10 | MIT | ~17.8k | better-sqlite3 | before_agent_start, message_end, session_before_compact, turn_end, tool_result, resources_discover |
-| pi-blackhole 0.5.15 | MIT | ~38.7k (`pi-base` 8.4k) | JSONL `custom` entries | context, session_before_compact, turn_end, agent_start/end, `AgentSession.compact` monkeypatch (`src/om/inline-compaction.ts`) |
-| context-mode 1.0.169 | Elastic-2.0 | compiled only | better-sqlite3 + MCP child | tool_call, tool_result, before_agent_start, context, session_before_compact, turn_end, before_provider_response |
+| pi-hermes-memory 0.11.0 | MIT | ~18.3k | better-sqlite3 | before_agent_start, message_end, session_start, session_shutdown, session_before_compact, turn_end, tool_result, resources_discover |
+| pi-blackhole 0.5.20 | MIT | ~40.9k (`pi-base` 8.4k) | JSONL `custom` entries | context, session_before_compact, turn_end, agent_start/end, `AgentSession.compact` monkeypatch (`src/om/inline-compaction.ts`) |
+| context-mode 2.2.4 installed (latest 2.2.7) | Elastic-2.0 | compiled only | better-sqlite3 + MCP child | tool_call, tool_result, before_agent_start, context, session_before_compact, turn_end, before_provider_response |
 | kb + kb-extension | ours | ~8.1k | node:sqlite | before_agent_start, tool_call, tool_result, turn_start |
+| sim-extension (`add-self-improvement-memory`) | ours | ~3.2k | JSON files (`.pi/sim/`, `~/.pi/agent/sim/`) | session_start, session_tree, session_compact, agent_end, tool_result (`packages/sim-extension/src/extension.ts:228-250`); steer-message delivery (`:224`) |
 | pi built-ins (0.99+) | pi | — | QuickJS | `codemode`, `tool_search`, MCP client |
 
 Upstream changes consumed since the first draft:
 - hermes 0.9.10: per-entry recall counters (`hit_count`, `last_hit_at`,
   bumped on every `memory_search` return) and `consolidationUsageSignals`;
   chunked consolidation. Used by `import-hermes` (D10).
+- hermes 0.9.11–0.11.0: memory child subprocesses restricted to
+  `memory_add/replace/remove` (`MEMORY_WRITE_TOOL_NAMES`, env marker
+  `PI_HERMES_MEMORY_CHILD`; 0.9.11, #275/#280), direct transport through
+  `ctx.modelRegistry` for extension providers (0.9.11), `skillsEnabled` flag
+  (0.10.0), session indexing skips non-session JSONL, strips a BOM and honours
+  `sessionIndexExclude` (0.11.0, #223). No change to store format, hooks,
+  tools or the default `policy-only` mode. 0.12.0 exists on git main only
+  (FTS quoting fix).
 - blackhole 0.5.7–0.5.15: observation/reflection `supersedes`, reflection
   evidence timestamps, `[User Decisions]` from question tools,
   `/blackhole-export mode:timeline days:N` plus headless `--blackhole-export`.
   Pi 1.x support still goes through the `AgentSession.compact` patch, so D3
   stands.
+- blackhole 0.5.16–0.5.20: `subagentMemory` (default `"off"`: OM workers and
+  injection off in detected subagents; compaction not gated), `sessionFallback`
+  default `false` (the blackhole-plugin default flip is a separate fix change),
+  the observer skips `custom_message` entries, and summary fixes (empty
+  compaction, headerless summaries, overflow minimal cut). It still patches
+  `AgentSession.prototype.compact` (`src/om/inline-compaction.ts:781`), so D3
+  stands.
+- pi 1.4–1.7: nothing changes the boundary hooks, `before_agent_start`,
+  `sendMessage`, tool exposure or nested-call hooks (spike, 2026-12-05). Tool
+  declarations reach the request as system-message `toolsAdded` /
+  `toolsRemoved` deltas (pi ≥1.6).
 - pi-web-access 0.42–0.44: `toolExposure: "deferred"` and
   `toolActivation: "none"` (web tools reachable only via `codemode` /
   `tool_search`). D8 must therefore see nested calls.
@@ -31,8 +52,10 @@ Upstream changes consumed since the first draft:
   `harden-untrusted-content-ingestion` (D8) are shipped.
 Constraints:
 - pi dispatches handlers in load order. `before_agent_start` replacing
-  `systemPrompt` invalidates the prompt cache, and hermes, context-mode and kb all
-  do this today.
+  `systemPrompt` invalidates the prompt cache, and context-mode does this today.
+  hermes ≥0.9.10 appends its static policy through
+  `systemPromptOptions.appendSystemPrompt` on pi ≥0.86 (`index.ts:328-330`),
+  and the bridge and kb-extension moved to sections (D2).
 - pi 0.87 added actionable `turn_end` / `agent_before_settle` boundaries that
   accept `CompactionEntryDraft`, `CustomMessageEntryDraft` and
   `ContextEditEntryDraft` entries plus `continue: true`. It also exports
@@ -51,14 +74,25 @@ Constraints:
   (default 4; excess calls queue — the dashboard admission gate was removed by
   subagent-queue-visibility), and the heap coupling in
   `packages/shared/src/heap-limits.ts`.
+- Subagent children run without settlement hooks. `pi-dashboard-subagents`
+  ≥0.5.0 strips `turn_end`, `agent_end`, `agent_before_settle` and
+  `agent_settled` handlers from child loaders (`extensions/agent.ts`
+  `stripChildSettlementHandlers`; v0.9.0 `runAgentTool` creates the child with
+  `SessionManager.inMemory`). Accepted: dashboard subagents, background
+  subagents and in-process teammates never run the fork's boundary compaction
+  and rely on pi's own auto-compaction. The non-persisted boundary path covers
+  `commit-draft-agent` and SDK sessions (`context-manager-blackhole-fork`).
+  blackhole's `subagentMemory: "off"` also keeps OM workers and injection off
+  in detected children.
 
 ## Goals / Non-Goals
 
 **Goals**
-- Exactly one extension subscribes to each context-relevant pi hook, for the
-  context planes (hermes, blackhole, context-mode, kb). Extensions that only
-  transform media for the provider (`image-fit-extension`'s `context`
-  handler) are outside this goal (`context-manager-blackhole-fork` B7).
+- Exactly one extension subscribes to each context-relevant pi hook. The goal
+  is scoped to the context planes (hermes, blackhole, context-mode, kb, sim).
+  The bridge, `untrusted-content-guard`, `path-gate`, `image-fit-extension`
+  (media-only `context` handler, `context-manager-blackhole-fork` B7) and
+  `claude-compat` keep their own subscriptions.
 - Four model-facing tools and one per-turn injection block, with the pinned tier
   kept byte-stable. Sandbox execution is pi's `codemode`.
 - One index engine (node:sqlite via `packages/kb`) and no native SQLite addon.
@@ -125,18 +159,32 @@ third-party store" risk that dominated the predecessor design (its D3).
 context-mode is Elastic-2.0, compiled-only, and its useful 97% is the sandbox,
 which pi's built-in `codemode` now provides (D7).
 
-**Fork bases:** hermes 0.9.10, blackhole 0.5.15 (the versions installed on
-2026-10-21). Phase 2 re-checks for newer upstream releases before forking.
+**Fork bases:** hermes 0.11.0 (git tag `v0.11.0`, commit `ccdae89`; npm
+`latest` 2026-11-10; its tests exist only in git) and blackhole 0.5.20 (git tag
+`v0.5.20`, commit `72f1d646`). Both are the versions installed on 2026-12-05
+(the 2026-10-21 bases were hermes 0.9.10 and blackhole 0.5.15). Never fork
+hermes 0.9.10: 0.9.11 is the first version whose distiller child processes are
+tool-restricted, and the fork keeps that allowlist adapted to lesson-write
+tools. Phase 2 re-checks for newer upstream releases before forking.
 
 **How:**
 - Upstream copyright notices are kept in `packages/context-manager/NOTICE`.
 - Each forked module carries a header naming its upstream path and version.
-- Dropped at fork time: blackhole `src/pi-base/` (~8.4k), `src/changelog/`,
-  `src/om/status-bar.ts` (footer, superseded by the dashboard plugin), TUI
-  commands, `extension-root-migration.ts`, `project-memory-migration.ts`.
-  blackhole grew from ~32.7k to ~38.7k LOC since the first draft (0.5.9 already
-  removed its dead TUI overlays), so phase 2 recounts the drop list and states
-  the shed LOC against the 0.5.15 base.
+- Dropped at fork time, blackhole: `src/pi-base/` (8,447), `src/changelog/`
+  (645), `src/om/status-bar.ts` (415; footer, superseded by the dashboard
+  plugin) and TUI commands. About 10.6k LOC is dropped and about 30k kept.
+  blackhole grew from ~32.7k to ~40.9k LOC since the first draft (0.5.9 already
+  removed its dead TUI overlays).
+- Dropped at fork time, hermes (it has no settings framework, changelog or
+  footer): `extension-root-migration.ts` (723), `project-memory-migration.ts`
+  (93), every `/memory-*` command handler incl. `skills-command.ts` (1.3k) and
+  `auto-consolidate.ts`, the store engine replaced by lesson files
+  (`sqlite-native.ts`, `db.ts`, `sqlite-memory-store.ts`, `memory-store.ts`,
+  `atomic-lock-coordinator.ts`), and the `session-*` indexer/parser/search
+  (replaced by D9). About 14k LOC is dropped. Kept (~4k): the distillers,
+  `review-memory-ops`, `pi-child-process` + watchdog, `skill-tool`,
+  `skill-store`, `skill-utils` and `content-scanner`.
+- Phase 2 recounts both drop lists against the fork bases.
 
 **Alternatives:**
 - Keep wrapping (predecessor): rejected, the shim stays forever.
@@ -162,7 +210,10 @@ which pi's built-in `codemode` now provides (D7).
   (`messageType: "custom"`). Pinned sections are set for both kinds (they are
   byte-stable, so no delta is appended). The per-turn cue message (channel C,
   `prompt` triggers) is attached only when `messageType === "user"`, since a
-  custom run has no prompt to match.
+  custom run has no prompt to match. A manual Retry turn arrives as
+  `messageType: "custom"` (`pi-dashboard:retry`, spec
+  `agent-session-context-injection`), so it gets the pinned sections but no
+  per-turn cue message; kernel contract test E50 pins this.
 
 **Alternative:** per-turn `systemPrompt` rewrite (today's behaviour). Rejected:
 it busts the cache every turn.
@@ -176,13 +227,18 @@ it busts the cache every turn.
   operations and token estimates), so `context-manager-blackhole-fork` B5
   vendors pi's `prepareCompaction` (MIT) with a drift test. It returns
   `{ entries: [...event.entries, CompactionEntryDraft] }`.
-- Spike (pi 1.3.0, 2026-10-21): `continue` is **not** needed. A draft
+- Spike (pi 1.3.0, 2026-10-21; re-verified on pi 1.7.0, 2026-12-05):
+  `continue` is **not** needed. A draft
   returned at `turn_end` applies to the next request of a run that continues
   anyway (tool results pending); one returned at `agent_before_settle`
   persists for the next prompt. pi persists an ordinary `compaction` entry
   (`tokensBefore` computed by pi, `fromHook: true`, `details` kept). The guard
   is: at most one compaction per boundary, none when the previous boundary
-  already compacted.
+  already compacted. Upstream blackhole rejects the draft path partly because
+  a final assistant-text turn is not continuable: `continue: true` with
+  `canContinue: false` is reported as invalid (`agent-session.js:574,1654`).
+  The fork's contract tests cover that case (`context-manager-blackhole-fork`
+  B12).
 - **pi emits no `session_compact` for a boundary compaction** (spike). The
   dashboard bridge therefore synthesizes the live event when it sees a new
   `compaction` entry (phase 2a), as `state-replay.ts` already does on reload.
@@ -193,13 +249,13 @@ it busts the cache every turn.
   `image-fit-extension`'s media-only `context` handler stays separate
   (`context-manager-blackhole-fork` B7).
 
-**Alternative:** keep `om/inline-compaction.ts` (blackhole 0.5.15 still
+**Alternative:** keep `om/inline-compaction.ts` (blackhole 0.5.20 still
 recognises the pi 0.85–1.x shapes, including the 0.87
 `_refreshFinalizedContext()` indirection, and fails closed). Rejected: a
 private-API patch whose job pi 0.87+ does publicly, and which every pi release
 has had to re-chase.
 
-**Consequence:** none on the pi floor; the repo already requires pi ≥1.3.0.
+**Consequence:** none on the pi floor; the repo already requires pi ≥1.7.0.
 
 ### D4: Lessons are files; the index and stats can be rebuilt
 Lesson files:
@@ -215,17 +271,25 @@ Lesson files:
 - Ontology block: lessons reuse the OKF-aligned `kb:` extension from
   `add-kb-semantic-annotation-plane` (design §9.4): top-level
   `type: kb:Lesson`, typed edges in `kb.relations[]` as
-  `{predicate, object, status, source}`, no separate entity array.
-  - Objects are deterministic entities taken from observed tool events,
-    never from prose: `path:`, `symbol:`, `cmd:`, `err:` (normalised
-    signature), `pkg:`, `env:`, `change:` (OpenSpec), `session:`.
-  - Closed predicate set, each with a consumer: `kb:about` (lesson →
-    path/symbol; the anchors used for staleness), `kb:fixes` (error →
-    command, from the fault→fix pair), `kb:supersedes` (lesson → lesson),
+  `{subject?, predicate, object, status, source}` (subject defaults to the
+  lesson itself), no separate entity array and no annotator map.
+  - Subjects and objects are deterministic entities taken from observed tool
+    events, never from prose: `path:<repo-relative POSIX path>`,
+    `symbol:<repo-relative path>#<name>`, `cmd:`, `err:` (normalised
+    signature), `pkg:` (npm package), `env:`, `change:<change dir name,
+    archive date prefix stripped>` (OpenSpec), `session:`, `lesson:<id>`.
+    Global-scope lessons carry no `path:`/`symbol:` entities.
+  - Closed predicate set, each with a consumer: `kb:anchoredTo` (lesson →
+    path/symbol; the anchors used for staleness; named apart from
+    `add-kb-semantic-annotation-plane`'s `kb:about`, which stays the
+    LLM-sourced `skos:Concept` edge — re-check 2026-12-05), `kb:fixes` (error →
+    command, from the fault→fix pair), `kb:supersedes` (lesson → `lesson:<id>`),
     `kb:decidedIn` (rationale → OpenSpec change), `kb:replacedBy`
     (command/package → successor).
   - `source: deterministic`, so no annotator run and no review queue for
-    these edges. LLM-extracted open-ontology relations stay out of lessons
+    these edges; kb honours them only for files under `<repo>/.pi/lessons/`
+    or `~/.pi/agent/lessons/`, read from a filesystem source, with
+    `type: kb:Lesson` (`add-kb-semantic-annotation-plane` design §10 D4). LLM-extracted open-ontology relations stay out of lessons
     unless a Tier R ablation shows a gain.
   - Measured (ontology ablation over 856 hermes memories, 56 valid Tier R
     positives, `claude-opus-5` judge): an entity field plus an entity-overlap
@@ -338,19 +402,43 @@ Writes and indexing:
 - **`context_search(query, scope?)`:** runs kb retrieval per scope and fuses
   across scopes with Reciprocal Rank Fusion. The `docs` scope keeps kb's
   current ranking and lanes unchanged.
+- **Retrieval runs off the session thread** (`context-manager-kernel` K4, K6,
+  K10):
+  - `kb_search` already retrieves in a process-wide query worker
+    (`queryWorkerHost`, today `packages/kb-extension/src/query-worker-host.ts`).
+    It moves into `packages/kb`, so the kernel uses it directly. Every scope,
+    `lessons` included, searches through that same worker; no kernel search
+    runs on the session thread. `close(dbPath)` is posted before a db
+    directory is deleted.
+  - Freshness uses kb's bounded, abortable `awaitFreshness`, not an unbounded
+    `reindexNow` await.
+  - Fusion awaits per-scope outcomes
+    (`ok|cancelled|timeout|failed|building|stale`) and prints `kb_search`'s
+    status lines for non-ok scopes. The tool
+    `signal` is passed through, so Stop keeps working. The perf test states
+    the worker cold start.
+  - `lessons.db` is created through kb's atomic first-index path
+    (`runIndexAtomic`; `getKb` returns null for an absent db). Every session
+    of the repo shares it, so writers use `BEGIN IMMEDIATE` + `busy_timeout`.
+  - `context_get` reuses kb_get's shared `resolveFetch`/`renderFetch`: the
+    section-missing marker and the ambiguous-path candidate list.
 - **`context_get(ref)`:** covers the section, neighbours, `#N` session expand
   and lesson body.
 - **`lesson(action: add|update|retire, …)`:** validates triggers with the replay
   gate and runs the PII/secret scrub before a project-scope write.
 - **`skill_manage`:** forked from hermes with a trimmed description.
 - No `exec`: sandbox execution is pi's `codemode` (D7).
-- **Old names (`context-manager-kernel` K8, spike on pi 1.3.0, 2026-10-21):**
+- **Old names (`context-manager-kernel` K8, spike on pi 1.3.0, 2026-10-21;
+  re-verified on pi 1.7.0, 2026-12-05):**
   - Until cutover the `kb_*` names stay active, declared and unchanged (the
     doctrine still names them).
   - At cutover `context_search` carries a `prepareLoadout` hook returning
     `hiddenDeclarations` for the old names: their declarations leave the
-    request and the system prompt, and a **direct** model call (habit, stale
-    skill text) still executes. The spike confirmed both.
+    request's system-message `toolsAdded` delta and the system prompt, and a
+    **direct** model call (habit, stale skill text) still executes. The spike
+    confirmed both. The persisted transcript still declares them.
+  - `kb_guard_pause` is hidden together with `kb_search`, `kb_get` and
+    `kb_neighbors`; it stays callable through `hiddenDeclarations`.
   - Rejected: `exposure: "deferred"` (a direct call returns `Tool <name> not
     found` unless `tool_search` activated it first) and inactive tools (same
     result; the 0.87.1 finding).
@@ -420,6 +508,12 @@ surface we would have to harden ourselves.
 - It indexes tool results (error text) as well as user/assistant text; hermes
   indexes only user/assistant/system messages, so a failure's own error
   output is unsearchable today.
+- The pi sessions dir also holds non-session JSONL (pi-subagents
+  `subagent-artifacts/`) and BOM-prefixed files. Ingest strips a leading BOM,
+  sniffs the first line for `{"type":"session"}` and skips other files, and
+  honours an exclude list (hermes 0.11.0 `isSessionFile` /
+  `sessionIndexExclude`, #223). It also skips hermes' ephemeral
+  `pi-hermes-prompt-` review sessions.
 - Ranking is BM25 with recency as a tiebreak and a score floor (D5
   abstention). Hermes returns the 10 newest FTS matches. Spike B (Tier R)
   measured: newest-first helped user-flagged recurrences (48% vs 33%)
@@ -508,11 +602,15 @@ surface we would have to harden ourselves.
 
 `/lessons import-hermes` feeds the 812 existing entries through the same
 triage. Status-type entries are archived to the `sessions` scope instead of
-becoming lessons. hermes 0.9.10's `hit_count` / `last_hit_at` (recorded on
-every `memory_search` return) are carried as a triage feature and a review
-sort key: a recalled entry is evidence of use, a never-recalled one is a weaker
-keep candidate (tie-breaker only, as hermes uses it). Counters start at
-0.9.10, so entries older than that read as "unknown", not "unused".
+becoming lessons. hermes' `hit_count` / `last_hit_at` (present since 0.9.10;
+recorded on every `memory_search` return while `usageHitTrackingEnabled`,
+default `true`) are carried as a triage feature and a review sort key: a
+recalled entry is evidence of use, a never-recalled one is a weaker keep
+candidate (tie-breaker only, as hermes uses it). Counters start at 0.9.10, so
+entries older than that read as "unknown", not "unused". An operator who set
+`usageHitTrackingEnabled: false` has no counters at all; import then treats
+every entry as "unknown". Import skips hermes' review-child rows
+(`pi-hermes-prompt-`).
 
 blackhole's `/blackhole-export mode:timeline days:N` (headless via
 `pi --blackhole-export "…" --no-session -p`) is an optional miner input:
@@ -583,7 +681,14 @@ cutover it reads upstream blackhole's store; after it, the fork's.
 
 ### D12: A single dashboard plugin
 - `packages/context-manager-plugin` merges the settings of hermes-memory-plugin,
-  blackhole-plugin and kb-plugin into one settings section.
+  blackhole-plugin and kb-plugin into one settings section, and sim-plugin at
+  phase 6 (D14).
+- `context-mode-settings-plugin` (`add-context-mode-settings-plugin`, archived
+  2026-10-08) is retired at cutover: deleted, not merged, because context-mode
+  leaves the recommended list and is uninstalled. Its
+  `~/.pi/context-mode/settings.json` stays on disk for rollback.
+- Client tool-summary rows for `context_search`, `context_get` and `lesson`
+  come through the plugin `tool-renderer` claim.
 - It adds a lessons browser and review queue, miner jobs, the System-1
   configuration (mode, URL/key, managed install status) and a store-hygiene
   view that is read-only for the old stores.
@@ -621,6 +726,35 @@ cutover it reads upstream blackhole's store; after it, the fork's.
 - **Cues (phase 3):** a lesson may name a git ref in `anchors`. Staleness
   verdicts over git refs are a phase-3 question, not part of this decision.
 
+### D14: SIM folds in at phase 6
+- `add-self-improvement-memory` (archived 2026-11-29) shipped
+  `packages/sim-extension` and `packages/sim-plugin`:
+  - tool `sim` (`record`/`view`), `defaultActive: false`, activated on the
+    first harness edit;
+  - hooks `session_start`, `session_tree`, `session_compact`, `agent_end`,
+    `tool_result` (`packages/sim-extension/src/extension.ts:228-250`);
+  - delivery via `pi.sendMessage(..., {deliverAs: "steer", triggerTurn: true})`
+    (`:224`), outside any injection budget.
+- SIM is memory for the harness editor; lessons (D4) are memory for
+  task-solving policy. Different consumers, different formats (SIM stores JSON
+  attempts/events, so moving between them needs a conversion script;
+  `docs/research/self-improvement-memory-adaptation.md`, "SIM vs lessons
+  (unify-context-manager)").
+- **At phase 6 (`context-manager-plugin-cutover`):**
+  - SIM's `tool_result` and `agent_end` work becomes chassis consumers;
+  - its delivery goes through the budgeted message channel;
+  - `sim` becomes a `lesson` action or a hidden alias, so the four-tool
+    target holds;
+  - sim-plugin merges into `context-manager-plugin` (D12).
+- **Until then** SIM is a known second injection channel and a second
+  `tool_result` subscriber. The hook-ownership goal counts it as a context
+  plane; the kernel's overlap refusal (K2) does not list it.
+- Both SIM and the kernel call `pi.setActiveTools`; both must
+  read-modify-write the active list.
+
+**Alternative:** keep SIM standalone and exclude it from the four-tool,
+one-injection metric. Rejected: it keeps a second unbudgeted channel.
+
 ## Superseded proposals and carry-overs
 
 Four earlier changes are superseded; none had started implementation
@@ -632,7 +766,7 @@ Four earlier changes are superseded; none had started implementation
 | `memory-retrieval-injection` | Category pinning → pinned tier; "injected ⇒ used" → `fired`/`followed`; prompt sanitising before FTS → `prompt` triggers; fail-safe → chassis fail-open | 1, 3 |
 | `distill-hermes-memory-into-skills` | Shareability gate (`target ≠ user` + scrub), `project IS NULL` exclusion, cross-dedup against lessons and sidecars, human-confirmed routing; maturity as a triage feature | 5 |
 | `add-automatic-session-kb-index` | Lifecycle-triggered ingest (`LiveIdle`/`Ended`, mtime fallback), watermark + hash idempotency, subagent sessions excluded by default (in-process subagents use `SessionManager.inMemory`, so they write no JSONL), distiller `signal` facet on session chunks | 2b |
-| `add-automatic-session-kb-index` | The shared scrub module (`scrub.ts`), also imported by `add-lora-dataset-export-skill` | 3 |
+| `add-automatic-session-kb-index` | The shared scrub module (`scrub.ts`), built on `packages/shared/src/secret-patterns.ts` (already used by `packages/memory-eval` and SIM) instead of a new rule table; also imported by `add-lora-dataset-export-skill` | 3 |
 
 Related but not superseded: `add-system-one-registry` (it amends D11 so the
 miner consumes its adapter; the amendment lands with that change),
@@ -640,23 +774,30 @@ miner consumes its adapter; the amendment lands with that change),
 `harden-untrusted-content-ingestion` (D8; both shipped),
 `add-codegraph-code-plane` (the `code` scope), `add-session-step-table`
 (a candidate source for task 2.1 eval cases and the miner's labels),
-`add-kb-git-forge-scope` (the `git` scope, D13; shipped).
+`add-kb-git-forge-scope` (the `git` scope, D13; shipped),
+`add-self-improvement-memory` (SIM, D14; archived 2026-11-29),
+`add-context-mode-settings-plugin` (retired at cutover, D12; archived
+2026-10-08), `add-memory-eval-tier-r` (Tier R of task 2.1; archived
+2026-10-11).
 
 ## Risks / Trade-offs
 
 | Risk | Mitigation |
 |---|---|
-| We own ~30k forked LOC | Drop the ~12k listed in D1. Behavioural tests replace the dropped upstream CI. Each forked module carries its upstream header so fixes can be cherry-picked. |
-| Tool rename breaks prompts, skills and doctrine | Old names stay callable for one release, undeclared via `prepareLoadout` `hiddenDeclarations` (spike-verified on pi 1.3.0: direct calls still execute; D6, K8). The doctrine update is part of the cutover phase. |
+| We own ~34k forked LOC (blackhole ~30k, hermes ~4k) | Drop the ~25k listed in D1 (blackhole ~10.6k, hermes ~14k). Behavioural tests replace the dropped upstream CI. Each forked module carries its upstream header so fixes can be cherry-picked. |
+| Tool rename breaks prompts, skills and doctrine | Old names stay callable for one release, undeclared via `prepareLoadout` `hiddenDeclarations` (spike-verified on pi 1.3.0 and re-verified on 1.7.0: direct calls still execute; D6, K8). The doctrine update is part of the cutover phase. |
 | `codemode` hides tool calls inside scripts | Nested calls pass `tool_call`/`tool_result` with `parentToolCallId`; the tap, cue matcher and web tap handle them explicitly (D5, D8, D9), with contract tests that drive a real `codemode` script. |
 | Cue false positives teach the model to ignore cards | Explicit triggers, the replay gate (df ≤ 3%), per-lesson `followed` precision with automatic demotion, strict budgets and a silent default. |
 | Lesson files in the repo and web content as a prompt-injection path | Lesson writes go through `lesson` and PR review. Cards are length-capped and delivered in delimited blocks. Web content passes the untrusted-content scanner before indexing. `security-hardening` is applied per phase. |
 | The matcher adds hot-path latency to every tool call | Globs and regexes are precompiled. The budget is measured in the lessons phase (`performance-optimization`). The System-1 relevance gate runs only after a trigger has matched. |
-| The boundary API is relatively new (pi 0.87) | The repo floor is pi 1.3.0. Contract tests against a real `AgentSession` with a fake provider cover compaction, continuation and cancellation. |
+| The boundary API is relatively new (pi 0.87) | The repo floor is pi 1.7.0. Contract tests against a real `AgentSession` with a fake provider cover compaction, continuation and cancellation. |
 | Mid-migration double ownership (old packages still installed) | The manager detects the old packages by package identity (tool `sourceInfo`, never tool names) once per turn epoch, then stays inert (dispatches nothing, hides its tools) with one notice until they are removed (`context-manager-kernel` K2). |
 | `git` scope spends forge API quota from many sessions | Single sync owner per git common dir, lazy sync only on a named `git` scope, minimum interval, rate floor (`add-kb-git-forge-scope` G4). D13 makes these invariants of the absorbed scope. |
 | Team-shared lessons leak personal data | A PII/secret scrub gates writes to project scope. The miner's `sensitive` check is only advisory. |
 | System-1 expectations are too high | Opt-in only. The bake-off numbers are documented in D11. |
+| Forked distillers spawn pi child processes that could edit the user's repo (hermes ≤0.9.10 gave them the full toolset) | Fork from 0.11.0 and keep the 0.9.11 allowlist and `PI_HERMES_MEMORY_CHILD` marker, adapted to lesson-write tools. A phase-3 test proves a child cannot call `edit`, `write` or `bash`. |
+| Subagent children never compact on the boundary path (stripped settlement hooks) | Accepted; they rely on pi's auto-compaction. A fork test drives a producer-style child with stripped handlers: the fork registers, never compacts, raises no error. |
+| SIM stays a second injection channel until phase 6 | Stated in D14; phase 6 routes its delivery through the budgeted message channel. |
 
 ## Migration Plan
 

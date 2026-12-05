@@ -1,14 +1,14 @@
 # Test Plan — context-manager-blackhole-fork
 
-Stage: design   Generated: 2026-10-21
+Stage: design   Generated: 2026-10-21   Re-checked: 2026-12-05 (pi 1.7.0, pi-blackhole v0.5.20; incremental: rows E55–E61 added, E3/E26–E29 amended)
 
 Hard gate: no spec gap. Every requirement carries concrete inputs, triggers
 and thresholds (budgets: 2 ms threshold check, 0.5 ms bridge look; ≥95% tests
 ported; six parity branch shapes).
 
 Level legend (this repo): **L1** = vitest under `packages/*/src/**/__tests__/`.
-"(contract)" = L1 against a real pi 1.3.0 `AgentSession` from the repo's
-`node_modules`, with pi-ai's faux provider (kernel helper
+"(contract)" = L1 against a real pi `AgentSession` from the repo's
+`node_modules` (1.7.0; floor `>=1.7.0`), with pi-ai's faux provider (kernel helper
 `packages/context-manager/src/__tests__/helpers/agent-session.ts`). No
 scenario needs L2 or L3: the live divider is a reducer fact
 (`event-reducer-compaction.test.ts`), not a rendered-UI one.
@@ -23,7 +23,7 @@ scenario needs L2 or L3: the live divider is a reducer fact
 |----|-------------|-----------|-------|-------------|-------|---------|---------------------|
 | E1 | boundary: delivered on boundary API | state-transition (contract) | L1 | automated | persisted session, `midRunCompaction: off`, `compactAfterTokens` below the run's growth | one run with two tool turns | branch gains exactly 1 `compaction` entry after the run's last message; next prompt's request carries its summary and no message before `firstKeptEntryId`; `ctx.compact` spy not called |
 | E2 | boundary: delivered on boundary API | state-transition (contract) | L1 | automated | persisted session, `midRunCompaction: resume`, threshold crossed after turn 1 | run with 3 tool turns | request of turn 2 carries the summary + kept entries; run not aborted (`agent_end` outcome `completed`) |
-| E3 | boundary: delivered on boundary API | decision-table (contract) | L1 | automated | `SessionManager.inMemory` session × mode ∈ {off, resume, pause}, threshold crossed mid-run | one run | compaction entry present before `agent_settled` in all three; `ctx.compact` never called |
+| E3 | boundary: delivered on boundary API | decision-table (contract) | L1 | automated | `SessionManager.inMemory` harness session that keeps its settlement handlers (not a producer child; see E55) × mode ∈ {off, resume, pause}, threshold crossed mid-run | one run | compaction entry present before `agent_settled` in all three; `ctx.compact` never called |
 | E4 | boundary: delivered on boundary API | EP (contract) | L1 | automated | persisted session, `midRunCompaction: pause`, threshold crossed at turn 1 | one run | `ctx.compact` called once at `turn_end`; pi emits `session_compact`; `agent_before_settle` returns no draft |
 | E5 | boundary: gates | EP | L1 | automated | boundary event whose `context.contextMessages` end with an assistant tool call without result; threshold met | `turn_end` consumer | returns no draft |
 | E6 | boundary: gates | EP | L1 | automated | branch ending: assistant tool call (no result) then a custom entry; threshold met | `turn_end` consumer | returns no draft |
@@ -46,10 +46,10 @@ scenario needs L2 or L3: the live divider is a reducer fact
 | E23 | boundary: context replay | invariant | L1 | automated | session with an append-mode compaction chain | `context` hook through the chassis | messages byte-equal to upstream `compaction-context.ts` output on the same input |
 | E24 | observational: provenance | invariant | L1 | automated | every `.ts` under `src/blackhole/` | provenance test | each starts with the forked, pi-vendored or new-file header; `NOTICE` names pi-blackhole and pi |
 | E25 | observational: provenance | invariant | L1 | automated | `FORK.md` and the source tree | kept-LOC test | non-test LOC of forked-header files equals `FORK.md` kept total; no `pi-base/`, `changelog/`, `om/status-bar.ts`, `om/inline-compaction.ts` |
-| E26 | observational: provenance | BVA | L1 | automated | upstream kept-module test list (tag v0.5.15) vs ported tests | provenance test | ported share ≥ 95%; each missing file listed in `FORK.md` with a reason |
-| E27 | observational: config/state compat | state-transition (contract) | L1 | automated | temp agent dir; session run with upstream `pi-blackhole@0.5.15` (pending file, cooldown, `om.*` entries) | resume with the fork active | observer continues from recorded coverage; `/context memory` lists upstream observations |
-| E28 | observational: config/state compat | state-transition (contract) | L1 | automated | session run with the fork (incl. a boundary compaction with marker) | resume with upstream `pi-blackhole@0.5.15` | upstream continues from coverage; its details validator accepts the entry; `/blackhole-memory` lists fork observations |
-| E29 | observational: config/state compat | decision-table | L1 | automated | `observeAfterTokens` in global file, project file, both, `PI_BLACKHOLE_OBSERVE_AFTER_TOKENS` | load config | precedence equals upstream (env > project > global > default); no file written in any case |
+| E26 | observational: provenance | BVA | L1 | automated | upstream kept-module test list (tag v0.5.20: 162 files) vs ported tests | provenance test | ported share ≥ 95% (≥154 of 162); each missing file listed in `FORK.md` with a reason |
+| E27 | observational: config/state compat | state-transition (contract) | L1 | automated | temp agent dir; session run with upstream `pi-blackhole@0.5.20` (pending file, cooldown, `om.*` entries) | resume with the fork active | observer continues from recorded coverage; `/context memory` lists upstream observations |
+| E28 | observational: config/state compat | state-transition (contract) | L1 | automated | session run with the fork (incl. a boundary compaction with marker) | resume with upstream `pi-blackhole@0.5.20` | upstream continues from coverage; its details validator accepts the entry; `/blackhole-memory` lists fork observations |
+| E29 | observational: config/state compat | decision-table | L1 | automated | `observeAfterTokens` in global file, project file, both, `PI_BLACKHOLE_OBSERVE_AFTER_TOKENS` | load config | precedence equals upstream (env > project > global > default); with no file and no env, `subagentMemory === "off"` and `sessionFallback === false` (0.5.20 defaults); no file written in any case |
 | E30 | observational: registration | state-transition (contract) | L1 | automated | `pi-blackhole` npm source registered + context-manager flag on | session start + 1 prompt | state `refused` at `session_start`; no fork consumer called (spy); no fork `recall`; upstream `recall` callable |
 | E31 | observational: registration | state-transition (contract) | L1 | automated | active session that used `recall`, persisted | resume | `recall` in `getActiveTools()` |
 | E32 | observational: registration | EP | L1 | automated | active session | `/context memory off`, then a turn above `observeAfterTokens` | observer not launched; no config file written; output names the dashboard setting |
@@ -75,6 +75,13 @@ scenario needs L2 or L3: the live divider is a reducer fact
 | E52 | plugin-settings: self-gate | decision-table | L1 | automated | registry ∈ {pi-blackhole only, context-manager only, both, neither} | settings route/gate | form for the first three; not-installed state for neither |
 | E53 | session-pipeline: detection | EP | L1 | automated | registry holds the context-manager package only | `GET /api/plugins/blackhole/status` | `200 { installed: true }` |
 | E54 | session-pipeline: detection | EP | L1 | automated | local-path install record whose package.json `name` is `@blackbelt-technology/pi-dashboard-context-manager` | `installedMatchesName(record, name)` | true |
+| E55 | boundary: stripped subagent child | state-transition (contract) | L1 | automated | `SessionManager.inMemory` harness session loading the fork through a producer-style loader (`extensionsOverride` = `stripChildSettlementHandlers`, removing `turn_end`/`agent_end`/`agent_before_settle`/`agent_settled`); flag on; `compactAfterTokens` below the run's growth | one run with two tool turns | context-manager state `active`; 0 compaction entries with `details["context-manager.boundary"]`; `ctx.compact` spy not called; 0 `[context-manager]` warnings; 0 extension errors |
+| E56 | boundary: subagent memory off | decision-table (contract) | L1 | automated | non-persisted harness session (handlers kept) detected as child (`PI_BLACKHOLE_ROOT_SESSIONS` holds a different session id); `subagentMemory` unset; branch with recorded `om.observations.recorded` entries; threshold crossed | one run | 1 boundary compaction entry persisted; its `details["om.folded"]` is undefined; observer and reflector worker spies called 0 times |
+| E57 | boundary: continuation (final assistant-text turn) | state-transition (contract) | L1 | automated | persisted session, `midRunCompaction: resume`; faux provider: turn 1 tool call, turn 2 assistant text only; threshold crossed at turn 2 | one run | `turn_end` of turn 2 returns a draft with no `continue`; 1 compaction entry persisted; provider request count = 2 (no third request); `agent_before_settle` returns no draft; next prompt's request carries the summary |
+| E58 | boundary: continuation (`canContinue: false`) | state-transition (contract) | L1 | automated | persisted session, `midRunCompaction: off`, threshold crossed; run ends with assistant text; a second test extension returns `{ continue: true }` from `agent_before_settle` | end of run | 1 compaction entry persisted; 1 extension error `agent_before_settle requested continuation without runnable model context`; no further provider request; `agent_settled` fires; the fork's returned result has `continue` undefined |
+| E59 | observational: custom_message-anchored coverage | state-transition (contract) | L1 | automated | E27 rig; fixture session whose `om.observations.coverage` marker is anchored at a `custom_message` entry (as upstream < 0.5.19 wrote) | resume with the fork active, then 2 turns each above `observeAfterTokens` | the prefix up to the anchor is re-observed in exactly 1 new `om.observations.recorded` entry; the second turn adds no observation covering that prefix |
+| E60 | boundary: persisted entry shape | EP (contract) | L1 | automated | boundary draft with `firstKeptEntryId: null` ("compact everything") at `agent_before_settle` | end of run, then next prompt | persisted entry: `firstKeptEntryId === id`, `systemMessage.role === "system"`, `fromHook === true`, `tokensBefore > 0`, marker present; next request has the summary and no pre-compaction message; fork `context` replay output equals the same chain with `firstKeptEntryId: ""`; bridge synthesizes exactly 1 `session_compact` for it |
+| E61 | observational: test agent-dir isolation | invariant | L1 | automated | parent env with `PI_CODING_AGENT_DIR=<homedir>/.pi/agent` and `PI_BLACKHOLE_ROOT_SESSIONS`, `PI_BLACKHOLE_SUBAGENT_MARKERS` set | context-manager vitest project starts (ported `setup.ts` via `setupFiles`) | inside a test `PI_CODING_AGENT_DIR` is strictly under `os.tmpdir()` with no `.pi` segment (`isSafeTestAgentDir` true); the two markers are undefined; deleting `PI_CODING_AGENT_DIR` in one test re-pins it before the next |
 
 ### Performance
 
@@ -107,10 +114,12 @@ None: no rendered UI changes; the divider is a reducer fact covered by E43/E48.
 
 - Requirements covered: 17/17
   - boundary-compaction 7 · observational-memory 4 · context-manager-runtime 2 · compaction-boundary-replay 2 (ADDED + MODIFIED) · blackhole-plugin-settings 1 · blackhole-plugin-session-pipeline 1
-- Scenarios by class: edge 54 · perf 2 · frontend 0 · error 3 · manual 1
-- Scenarios by level: L1 59 (16 via the contract harness) · L2 0 · L3 0 · — 1
-- Scenarios by disposition: automated 59 · manual-only 1
+- Scenarios by class: edge 61 · perf 2 · frontend 0 · error 3 · manual 1
+- Scenarios by level: L1 66 (22 via the contract harness) · L2 0 · L3 0 · — 1
+- Scenarios by disposition: automated 66 · manual-only 1
 
 ## New infra needed
 
-- Compatibility rig (E27, E28, E34, E35): load `pi-blackhole@0.5.15` (devDependency) as an extension in a temp `PI_CODING_AGENT_DIR` within the contract harness, and run headless `pi -p` against the repo's pi 1.3.0. Extends the kernel's contract harness; no new level.
+- Compatibility rig (E27, E28, E34, E35, E59): load `pi-blackhole@0.5.20` (devDependency) as an extension in a temp `PI_CODING_AGENT_DIR` within the contract harness, and run headless `pi -p` against the repo's pi 1.7.0. Extends the kernel's contract harness; no new level.
+- Producer-style child loader (E55): the contract harness accepts an `extensionsOverride`; the test applies the producer's `stripChildSettlementHandlers` (`@blackbelt-technology/pi-dashboard-subagents` 0.9.0, `extensions/agent.ts:641-653`; imported if the package `exports` allow it, else a local copy of its four-event `CHILD_STRIPPED_EVENTS` list citing that path). No new level.
+- Agent-dir pin (E61): port upstream `tests/setup.ts` + `tests/agent-dir-guard.ts`, registered via `setupFiles` in `packages/context-manager/vitest.config.ts`.

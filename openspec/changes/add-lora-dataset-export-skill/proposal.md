@@ -3,7 +3,8 @@
 > Research basis: `docs/research/lora-dataset-from-pi-logs.md` Parts 1–6 (pipeline), 4.6
 > (success detector), and Part 9 (this is the **on-demand** downstream, deliberately
 > NOT automatic). Depends on `context-manager-lessons-and-cues` (umbrella
-> `unify-context-manager` task 1.3) for the shared scrub.
+> `unify-context-manager` task 1.3) for the shared scrub, which builds on
+> `packages/shared/src/secret-patterns.ts` (already used by `packages/memory-eval` and SIM).
 > **Note (2026-10-05):** the original scrub owner `add-automatic-session-kb-index`
 > was archived as superseded by `unify-context-manager`.
 

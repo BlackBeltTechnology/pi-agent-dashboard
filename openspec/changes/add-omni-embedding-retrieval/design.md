@@ -11,7 +11,7 @@ Current state that shapes the approach (verified in source):
 - `mergeConfig` deep-merges only top-level `NESTED_KEYS`, one level deep (`config.ts:183-208`).
 - `kb_search` JSON output is a bare array (`kb-extension/src/extension.ts:230`); `kb search --json` likewise (`cli.ts:304`).
 - `packages/kb` is "Zero runtime deps (node:sqlite)".
-- **`unify-context-manager` (in flight)** replaces `kb_search`/`kb_get`/… with five tools (`context_search` fusing per-scope kb retrieval by RRF; `docs` scope keeps kb ranking) and sets the goal "one index engine (node:sqlite via `packages/kb`) and **no native SQLite addon**".
+- **`unify-context-manager` (in flight)** replaces `kb_search`/`kb_get`/… with four tools (`context_search` fusing per-scope kb retrieval by RRF; `docs` scope keeps kb ranking) and sets the goal "one index engine (node:sqlite via `packages/kb`) and **no native SQLite addon**".
 - `add-kb-semantic-annotation-plane` (in flight): indexer SHALL NOT invoke any LLM or embedding model.
 - Ovis checkpoint = full `Qwen2_5OmniForConditionalGeneration` (Thinker+Talker+token2wav, ~11 GB bf16), ms-swift template `qwen2_5_omni_emb`, no reference encode snippet.
 
@@ -67,6 +67,7 @@ A modality is usable only when validated; `kb embed --media` refuses unvalidated
 1. Async `hybridSearch(store, embedder, vec, query, opts)` (`packages/kb/src/hybrid.ts`): embed query (bounded by `omni.queryTimeoutMs`, default 400 ms) → in-memory kNN top-K (`omni.candidateK`, default 50) with metadata filters → `DenseCandidate[] = {root, chunkId, rank}`.
 2. Sync `store.search(q, { ...opts, dense })` — new optional `SearchOpts.dense`. `SqliteFtsStore.search` draws its BM25 pool as today, hydrates dense candidates from its own tables (dropping ones that no longer exist), RRF-fuses (`k`, `denseWeight`) **before** its existing page steps, then runs them unchanged: exact dedup → MMR → source dedup → lane quota → rerank hook → parent expansion. Every lexical page guarantee holds by construction. `dense` absent → byte-identical lexical path.
 3. Timeout/error/unvalidated/unavailable → `store.search(q, opts)` without `dense`; fallback counted per process.
+Docs `kb_search` retrieval now runs in the shared query worker (`runQuery(store, req)`; the host moves to `packages/kb` per `unify-context-manager` D6), so the worker `SearchRequest` must carry `dense` (plain, structured-cloneable `{root, chunkId, rank}[]`) and embed + kNN run in the session before the worker call.
 Latency: the timeout bounds embed + kNN; hydration + fusion run inside sync `store.search` and are covered by the existing search-latency measurement (`eval/measure-search-latency.ts`, extended with a hybrid row).
 Status: `kb search --hybrid` prints one dense-status line to stderr; JSON/condensed bodies unchanged. (Tool-level `details` status is the follow-up change's job.)
 `searchOptsFromConfig` gains the `omni` keys; `evaluateAsync(searchFn, golden, opts)` shares scoring code with `evaluate`, so eval runs the exact `hybridSearch` the CLI runs.
