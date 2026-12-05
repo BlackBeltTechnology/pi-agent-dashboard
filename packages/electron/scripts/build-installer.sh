@@ -12,7 +12,7 @@
 #   ./build-installer.sh --help
 #
 # What it produces:
-#   macOS   → .dmg                          in out/make/
+#   macOS   → .dmg + update .zip            in out/make/
 #   Linux   → .deb + .AppImage              in out/make/
 #   Windows → .zip                          in out/make/zip/<arch>/
 #             (Docker path is ZIP-only. NSIS Setup.exe is CI-only —
@@ -360,7 +360,8 @@ build_native_one_arch() {
   # fix-electron-auto-update-pipeline D1); electron-builder produces the DMG /
   # AppImage + latest-*.yml + app-update.yml (the update metadata
   # electron-updater needs) from the Forge-packaged app in --prepackaged mode.
-  #   darwin → electron-forge package (signs) → electron-builder --mac dmg
+  #   darwin → electron-forge package (signs) → electron-builder --mac (DMG + ZIP,
+  #            targets from electron-builder.yml; see change: add-macos-update-zip)
   #   linux  → electron-forge make (.deb)     → electron-builder --linux AppImage
   # CSC_IDENTITY_AUTO_DISCOVERY=false on the darwin step so electron-builder
   # wraps the Forge-signed .app without re-signing/stripping the signature.
@@ -379,8 +380,9 @@ build_native_one_arch() {
       find "$ELECTRON_DIR/out" -maxdepth 2 -type d 2>/dev/null | head -20 || true
       exit 1
     fi
-    echo "→ Wrapping DMG via electron-builder (arch=$target_arch): $app_path"
-    CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dmg \
+    echo "→ Wrapping DMG + update ZIP via electron-builder (arch=$target_arch): $app_path"
+    # No CLI target: mac.target [dmg, zip] in electron-builder.yml decides.
+    CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac \
       --prepackaged "$app_path" \
       --config electron-builder.yml \
       -c.mac.artifactName="PI-Dashboard-\${version}-${target_arch}.\${ext}" \
