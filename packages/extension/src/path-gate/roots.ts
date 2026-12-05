@@ -12,6 +12,7 @@ import * as fs from "node:fs";
 import os from "node:os";
 import nodePath from "node:path";
 import { checkoutRootsAsync, isBoundCheckoutAsync } from "@blackbelt-technology/pi-dashboard-shared/platform/git.js";
+import { PI_AGENT_ASK_READ_DIRS } from "@blackbelt-technology/pi-dashboard-shared/agent-credential-files.js";
 import { samePath } from "@blackbelt-technology/pi-dashboard-shared/platform/paths.js";
 import type { GateRoots } from "./decide.js";
 
@@ -25,6 +26,17 @@ export interface PiResources {
   docsDir?: string;
   skillDirs: string[];
   contextFiles: string[];
+}
+
+/**
+ * True when `dir` is, or contains, `root` — lexically, and case-folded too so a
+ * case-insensitive volume never slips through (dropping an own dir only adds prompts).
+ */
+function containsPath(dir: string, root: string): boolean {
+  return [[dir, root], [dir.toLowerCase(), root.toLowerCase()]].some(([d, r]) => {
+    const rel = nodePath.relative(d, r);
+    return rel === "" || (!rel.startsWith("..") && !nodePath.isAbsolute(rel));
+  });
 }
 
 function realpathOr(p: string): string {
@@ -154,9 +166,13 @@ export class RootsProvider {
     // Own session folders: pi's reported dir and the transcript's folder (they differ for a
     // file resumed from outside its default folder under pi ≥ 1.8.0). See change:
     // update-pi-core-1-8-adopt-apis (D5).
+    // A folder that is (or contains) a shared `<agentDir>/sessions` root is never "own": a
+    // transcript resumed from the root itself would otherwise exempt every project's transcripts.
+    const sharedRoots = agentDirs.flatMap((d) => PI_AGENT_ASK_READ_DIRS.map((sub) => nodePath.join(d, sub)));
     const own = [sessionDir, sessionFile ? nodePath.dirname(sessionFile) : undefined]
       .filter((x): x is string => !!x)
-      .map(realpathOr);
+      .map(realpathOr)
+      .filter((o) => !sharedRoots.some((r) => containsPath(o, r) || containsPath(o, realpathOr(r))));
     const ownSessionDirs = [...new Set(own)];
     this.cachedKey = key;
     this.cachedStatic = { readOnly: ro, readWrite: rw, askRead: { agentDirs, ownSessionDirs } };

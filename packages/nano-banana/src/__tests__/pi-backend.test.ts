@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { batchGenerate, generateImage } from "../nano-banana.js";
 import { DEFAULT_PI_MODEL, FLASH_PI_MODEL, PI_PROVIDER, type PiImageResponse, type PiImageRuntime, type PiModule } from "../pi-backend.js";
@@ -535,7 +536,7 @@ describe("batch on the pi backend", () => {
  */
 describe("bundled OpenRouter catalog keeps the defaults (#X4)", () => {
   function catalogFile(): string {
-    let dir = path.dirname(new URL(import.meta.url).pathname);
+    let dir = path.dirname(fileURLToPath(import.meta.url));
     for (;;) {
       const f = path.join(dir, "node_modules", "@earendil-works", "pi-ai", "dist", "providers", "data", "openrouter.json");
       if (fs.existsSync(f)) return f;

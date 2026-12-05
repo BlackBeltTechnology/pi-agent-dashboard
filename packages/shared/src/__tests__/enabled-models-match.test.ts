@@ -6,6 +6,7 @@
  * on user input. See change: update-pi-core-1-8-adopt-apis (D4, test-plan #X2,
  * #X3).
  */
+import { minimatch } from "minimatch";
 import { describe, expect, it } from "vitest";
 import { matchesPattern, modelInScope } from "../enabled-models-match.js";
 
@@ -14,6 +15,8 @@ const REJECTED = `${"{a,b,c,d,e,f,g,h,i,j}".repeat(6)}*`;
 
 describe("enabledModels replica never throws (#X2)", () => {
   it("a pattern minimatch rejects matches nothing instead of throwing", () => {
+    // Guard: the fixture really is one minimatch rejects, so the next assertions exercise the catch.
+    expect(() => minimatch("anthropic/x", REJECTED, { nocase: true })).toThrow();
     expect(() => matchesPattern({ provider: "anthropic", id: "x" }, REJECTED)).not.toThrow();
     expect(matchesPattern({ provider: "anthropic", id: "x" }, REJECTED)).toBe(false);
   });

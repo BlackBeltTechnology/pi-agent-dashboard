@@ -54,6 +54,11 @@ test.describe("pi 1.8.0 floor smoke", () => {
       )
       .toEqual({ current: FLOOR, error: undefined });
 
+    // test-plan #F2: no below-floor warning on the session card or the chat header
+    // (PiBelowFloorWarning). Checked after the session reported its pi and ran a tool.
+    await expect(card.getByTestId("pi-below-floor-warning")).toHaveCount(0);
+    await expect(page.getByTestId("pi-below-floor-warning")).toHaveCount(0);
+
     // The completed single-call group's header carries a duration: `NNNms` or
     // `N.Ns` (ToolBurstGroup.formatDuration), never an empty/running state.
     const header = page.getByTestId("tool-burst-header").first();

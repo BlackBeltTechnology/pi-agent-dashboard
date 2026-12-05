@@ -234,6 +234,23 @@ describe("own-session carve-out covers the reported dir and the transcript's fol
     expect(offers(third)).toEqual(["Allow once", "Deny"]);
   });
 
+  // CodeRabbit PR #1258 (security): a transcript (or a session dir) that IS the shared
+  // `<agentDir>/sessions` root must never make every project's transcripts "own".
+  it("a transcript directly in the sessions root, or the root as session dir, exempts nothing", async () => {
+    for (const [dir, file] of [
+      [OWN, `${AGENT}/sessions/x.jsonl`],
+      [`${AGENT}/sessions`, undefined],
+      [AGENT, undefined],
+    ] as const) {
+      const r = await provider(dir, file).roots([], false, "/w/repo");
+      const d = run(`${AGENT}/sessions/--w-third--/z.jsonl`, { roots: { ...roots(), askRead: r.askRead } });
+      expect(asks(d), `${dir} + ${String(file)}`).toBe(true);
+    }
+    // the per-cwd own folder keeps its exemption
+    const own = await provider(OWN, `${AGENT}/sessions/x.jsonl`).roots([], false, "/w/repo");
+    expect(run(`${OWN}/y.jsonl`, { roots: { ...roots(), askRead: own.askRead } }).verdict).toBe("in-root");
+  });
+
   it("#E16: no transcript and an empty session dir → no own-session carve-out, no throw", async () => {
     const p = provider("", undefined);
     const r = await p.roots([], false, "/w/repo");
