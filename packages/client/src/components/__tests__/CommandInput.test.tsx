@@ -275,6 +275,15 @@ describe("Play/Stop buttons", () => {
     expect(stopBtn).not.toBeNull();
   });
 
+  it("a pointer press on Stop keeps focus in the textarea (no footer collapse shifting the card mid-click)", () => {
+    const onAbort = vi.fn();
+    const { container } = renderInput({ sessionStatus: "streaming", onAbort });
+    const stopBtn = container.querySelector('[data-testid="stop-button"]')!;
+    expect(fireEvent.mouseDown(stopBtn)).toBe(false);
+    fireEvent.click(stopBtn);
+    expect(onAbort).toHaveBeenCalledTimes(1);
+  });
+
   it("hides Stop button when idle", () => {
     const onAbort = vi.fn();
     const { container } = renderInput({ sessionStatus: "idle", onAbort });

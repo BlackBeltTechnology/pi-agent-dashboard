@@ -988,6 +988,11 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
   } else if ((isWorking || pendingIdle) && canStop) {
     actionButton = (
       <button
+        // Keep focus in the textarea on a pointer press: blurring it collapses the
+        // focus-revealed footer, the card shifts down between mousedown and mouseup and
+        // the click misses Stop (e.g. right after an Enter-submitted `/btw`).
+        // See change: add-btw-side-thread.
+        onMouseDown={(e) => e.preventDefault()}
         onClick={() => {
           if (pendingPrompt === "sending") {
             onCancelPending?.();
