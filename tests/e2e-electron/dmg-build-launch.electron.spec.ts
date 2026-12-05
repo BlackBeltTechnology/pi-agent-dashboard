@@ -3,7 +3,7 @@
  * dashboard (change: fix-local-electron-dmg-build, task 5.2 automated).
  *
  * `npm run electron:build` now produces the macOS DMG via
- * `electron-forge package` → `electron-builder --mac dmg --prepackaged`
+ * `electron-forge package` → `electron-builder --mac --prepackaged` (DMG + ZIP from config)
  * (mirrors CI `_electron-build.yml`). This spec proves the produced DMG is
  * runnable: it MOUNTS the DMG, launches the REAL `.app` binary from the
  * read-only volume via Playwright `_electron`, and asserts the packaged binary
