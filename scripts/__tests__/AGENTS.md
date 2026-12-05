@@ -65,6 +65,8 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `select-affected-tests.test.mjs` | Selector layers (E1–E27) → see `select-affected-tests.test.mjs.AGENTS.md` |
 | `select-affected-tests-cli.test.mjs` | Selector CLI (X2–X8) → see `select-affected-tests-cli.test.mjs.AGENTS.md` |
 | `select-affected-tests-graph.test.mjs` | Real-tree graph build (X1, P1). → see `select-affected-tests-graph.test.mjs.AGENTS.md` |
+| `slow-tier-args.test.mjs` | `slow-tier-args.mjs` over fixture workspaces (E1–E7, X1). → see `slow-tier-args.test.mjs.AGENTS.md` |
+| `slow-tier-lane.test.mjs` | Real-tree lane collection (E8, E9), switch-assignment scan (E11, E12), `check-slow-tier-lane.mjs` fixtures (E22–E24, E26, X4). → see `slow-tier-lane.test.mjs.AGENTS.md` |
 | `test-selection-data.test.mjs` | Selection data contract (E29). → see `test-selection-data.test.mjs.AGENTS.md` |
 | `fixed-tick-waits.test.mjs` | Guard tests + vitest wrapper for `check-fixed-tick-waits.m… → see `fixed-tick-waits.test.mjs.AGENTS.md` |
 | `jiti-cjs-transpile-safety.test.mjs` | Repo gate: jiti CJS transpile safety. → see `jiti-cjs-transpile-safety.test.mjs.AGENTS.md` |

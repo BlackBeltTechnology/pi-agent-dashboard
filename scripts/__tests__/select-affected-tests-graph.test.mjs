@@ -103,4 +103,12 @@ describe("graph builder on the current tree", () => {
     });
     expect(sel.mode).toBe("full");
   });
+
+  // change: purge-low-signal-tests (test-plan E10, design D1): the slow tier is excluded on the command line,
+  // never in a vitest config, so the selector's glob (which honours project `exclude`) still sees every entry.
+  it("E10: every slow-tier manifest entry is a key of the index", () => {
+    const manifest = JSON.parse(fs.readFileSync(path.join(repoRoot, "scripts/test-selection/slow-tier.json"), "utf8"));
+    expect(manifest.length).toBeGreaterThan(0);
+    for (const entry of manifest) expect(Object.keys(index.tests), entry).toContain(entry);
+  });
 });

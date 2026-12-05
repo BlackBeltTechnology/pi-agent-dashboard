@@ -17,7 +17,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `chat-gateway.agent.md` | Pull-only companion for `chat-gateway.md`. Setup, boundaries, team controls, config keys, dashboard-session… → see `chat-gateway.agent.md.AGENTS.md` |
 | `chat-gateway.md` | Operator setup guide for `@blackbelt-technology/pi-dashboard-chat-gateway-plugin`. → see `chat-gateway.md.AGENTS.md` |
 | `chat-motion.md` | Fluid chat motion. `chatMotion` pref (rollback PATCH). Arrival entry, paced reveal, trailing edge, glide follow-scroll attributed as `pin-bottom`, idle/energy bound. See change: add-fluid-chat-motion. |
-| `ci.md` | Affected-test CI, budget lane, nightly rerun-once. ci.yml jobs; `decide()` layers; fail-safes. → see `ci.agent.md`. See change: speed-up-ci-affected-tests, stabilize-blocking-test-lanes. |
+| `ci.md` | Affected-test CI, budget lane, slow tier, nightly rerun-once. ci.yml jobs; `decide()` layers; fail-safes; slow-tier manifest + `RUN_SLOW_TESTS` lane. → see `ci.agent.md`. See change: speed-up-ci-affected-tests, stabilize-blocking-test-lanes, purge-low-signal-tests. |
 | `ci.agent.md` | Pull-only map for `ci.md`: selection, budget lane, rerun-once. → see `ci.md`. |
 | `code-quality.md` | Biome ratchet. Rules graduate one-way off→warn→error; cleanup lands first, severity flip second. CodeQL ratchet section. → see `code-quality.md.AGENTS.md` |
 | `codeql-baseline.json` | (repo root) CodeQL ratchet baseline; edit via `scripts/codeql-local.mjs`. → see `codeql-baseline.json.AGENTS.md` |

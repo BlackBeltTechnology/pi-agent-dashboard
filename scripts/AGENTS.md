@@ -28,6 +28,7 @@ Files in this directory. One row per file. Non-source area (migrated from `docs/
 | `check-pi-settings-paths.mjs` | Guard, run by ci.yml: no machine-specific path or empty resource filter in committed `.pi/settings.json`… → see `check-pi-settings-paths.mjs.AGENTS.md` |
 | `check-flows-boundary.mjs` | Tree-wide gate: flows/subagents plugin ids as quoted literals, `/api/plugins/flows|subagents`, `flows.run`, `architect-prompt`, `toolCalls.agent`/`toolAgent`/`agent` key in a `toolCalls` default, `flows_control` outside `packages/{flows,subagents}-plugin` `src`. Exempt: tests, generated, i18n. Allowlist rows need a reason; stale rows warn. Wired: `npm test`, `check:flows-boundary`, ship-it 4.4, removal-tree CI. See change: externalize-flows-and-subagents. |
 | `check-plugin-boundary.mjs` | Core/plugin import ratchet for `ship-it` step 4.4 + `npm run… → see `check-plugin-boundary.mjs.AGENTS.md` |
+| `check-slow-tier-lane.mjs` | Blocking slow-tier lane check (ci.yml `ci` job, after budget lane). → see `check-slow-tier-lane.mjs.AGENTS.md` |
 | `check-subagent-boundary.mjs` | Tree-wide gate over `packages/{extension,server,shared,client,dashboard-plugin-runtime}/src`: D9… → see `check-subagent-boundary.mjs.AGENTS.md` |
 | `codeql-anchor/plugin-routes.mjs` | → `codeql-anchor/plugin-routes.mjs.AGENTS.md` |
 | `e2e-plugin-lane.sh` | Plugin E2E lanes: `runtime` (pack both plugins, removal-tree harness, `pi-package` install, trust+restart+pin, run specs) / `absent` (removal tree, neither plugin). Always tears down; `PI_LANE_PIN`, `PI_LANE_KEEP`, `PI_LANE_SKIP_BUILD`. See change: externalize-flows-and-subagents. |
@@ -48,6 +49,7 @@ Files in this directory. One row per file. Non-source area (migrated from `docs/
 | `rebuild-restart.sh` | Build (+ optional `--check` tsc) → verify served client (`node scripts/sync-served-client.mjs`) →… → see `rebuild-restart.sh.AGENTS.md` |
 | `refresh-vendor.mjs` | Owns the vendored-relay refresh: copy → verify upstream (in memory, before any write) → patch → rehash. → see `refresh-vendor.mjs.AGENTS.md` |
 | `site-drift-decision.mjs` | Decision script of `.github/workflows/site-drift-check.yml`: live… → see `site-drift-decision.mjs.AGENTS.md` |
+| `slow-tier-args.mjs` | Slow-tier manifest → `vitest run` `--exclude` args (`test:parallel`), `--list` (`test:slow`). → see `slow-tier-args.mjs.AGENTS.md` |
 | `stage-runtime-canary.mjs` | Stages runtime canary for the harness. → see `stage-runtime-canary.mjs.AGENTS.md` |
 | `sync-claude-plugin.mjs` | Derives the control skill's `references/api-reference.md` from the extension… → see `sync-claude-plugin.mjs.AGENTS.md` |
 | `sync-served-client.mjs` | Resolves the served destination via the SERVER's `resolveStaticClientDir`… → see `sync-served-client.mjs.AGENTS.md` |

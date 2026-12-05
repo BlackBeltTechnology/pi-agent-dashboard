@@ -123,7 +123,11 @@ jobs:
       # timing flakes per release attempt (v0.12.0: 7 distinct in 4 runs).
       # On failure, re-run ONLY the failed files once (+ the skipped
       # real-process phase); refuses on no report / no failed file / > 5 files.
+      # The release gate runs the slow tier too (switch inherited by the `test:parallel` retry);
+      # the budget lane stays nightly-only. See change: purge-low-signal-tests (D5).
       - name: pnpm test (failed files re-run once)
+        env:
+          RUN_SLOW_TESTS: "1"
         run: pnpm test || node scripts/rerun-failed-tests.mjs
       - run: pnpm run build
 

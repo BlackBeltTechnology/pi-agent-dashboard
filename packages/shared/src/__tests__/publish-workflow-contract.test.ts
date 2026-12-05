@@ -1293,3 +1293,30 @@ describe("publish.yml — Windows update metadata merge + verify (release-pipeli
     expect(out.join("\n")).toMatch(/^github-release: verify step must run before softprops/m);
   });
 });
+
+describe("publish.yml — the release gate runs the slow tier (purge-low-signal-tests: E28)", () => {
+  const pub = parseYaml(fs.readFileSync(WORKFLOW_PATH, "utf8")) as { jobs: Record<string, { steps?: { run?: string; env?: Record<string, string> }[] }> };
+  const testStep = (pub.jobs["ci-checks"].steps ?? []).find((s) => /pnpm test\b/.test(s.run ?? ""));
+
+  it("E28: the ci-checks test step sets the lane switch and its run line is unchanged", () => {
+    expect(testStep, "ci-checks has a `pnpm test` step").toBeDefined();
+    expect(testStep?.env?.["RUN_SLOW_TESTS"]).toBe("1");
+    expect(testStep?.run?.trim()).toBe("pnpm test || node scripts/rerun-failed-tests.mjs");
+  });
+
+  it("E28: no other publish.yml job sets the lane switch", () => {
+    for (const [name, job] of Object.entries(pub.jobs)) {
+      if (name === "ci-checks") continue;
+      expect(JSON.stringify(job), name).not.toMatch(/RUN_SLOW_TESTS/);
+    }
+  });
+
+  it("E28: the budget lane stays out (no RUN_BUDGET_TESTS / test:budget outside comments)", () => {
+    const code = fs
+      .readFileSync(WORKFLOW_PATH, "utf8")
+      .split("\n")
+      .filter((l) => !/^\s*#/.test(l))
+      .join("\n");
+    expect(code).not.toMatch(/RUN_BUDGET_TESTS|test:budget/);
+  });
+});

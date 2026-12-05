@@ -8,11 +8,14 @@
  *
  *   full   ← forced (dispatch / ci:full) | global input | unmapped outside file
  *   affected = graph ∪ open-edge ∪ always-run ∪ path-literal ∪ package fallback
- *              ∪ trigger map  − slow tier unless edited (applied last, logged)
+ *              ∪ trigger map
+ *   slow tier removed LAST, in BOTH modes (logged), unless the file itself is
+ *   edited, `includeSlowTier` is set (nightly, workflow_dispatch), or the full
+ *   selection was forced by a selector failure (fail open).
  *
  * Deselection happens for exactly two reasons: the graph proves a test
  * unaffected, or the file is on the slow-tier manifest. Every other kind of
- * uncertainty widens the selection.
+ * uncertainty widens the selection. See change: purge-low-signal-tests (D4).
  */
 
 /** Unit shards in ci.yml / nightly-tests.yml. The matrix length must equal this. */
@@ -150,6 +153,9 @@ export function assignShards(files, timings, shardCount = SHARD_COUNT) {
  * @param {object} input
  * @param {string[]} input.changed          repo-relative changed paths (no rename detection)
  * @param {string|null} input.forceFull     reason when the run is forced full (dispatch, ci:full, error)
+ * @param {boolean} [input.failureForced]   the forced full is a selector failure (unresolvable base, graph or data
+ *                                          error): the slow tier is kept (fail open)
+ * @param {boolean} [input.includeSlowTier] keep every slow-tier file (nightly, workflow_dispatch)
  * @param {object} input.index              { tests, openModules, globalInputs, leafErrors }
  *   tests[path] = { deps: string[], phase: "parallel"|"real-process", locations: string[], gated: boolean }
  * @param {object} input.data               { triggers, coveredElsewhere, slowTier }
@@ -157,7 +163,7 @@ export function assignShards(files, timings, shardCount = SHARD_COUNT) {
  * @param {number} [input.shardCount]
  * @param {string[]} [input.budgetFiles]    git-tracked budget files (filename scan; never from the index)
  */
-export function decide({ changed, forceFull = null, index, data, timings = {}, shardCount = SHARD_COUNT, budgetFiles = [] }) {
+export function decide({ changed, forceFull = null, failureForced = false, includeSlowTier = false, index, data, timings = {}, shardCount = SHARD_COUNT, budgetFiles = [] }) {
   const tests = index.tests;
   const allTests = Object.keys(tests).sort();
   const changedSet = new Set(changed);
@@ -236,8 +242,10 @@ export function decide({ changed, forceFull = null, index, data, timings = {}, s
   if (mode === "full") {
     for (const k of Object.keys(selected)) delete selected[k];
     for (const t of allTests) selected[t] = "full";
-  } else {
-    // Slow tier: applied LAST, over every layer; re-included only when edited.
+  }
+  // Slow tier: applied LAST, over every layer and in both modes; a file stays only when it is edited,
+  // `includeSlowTier` is set, or a selector failure forced the full run (fail open).
+  if (!includeSlowTier && !failureForced) {
     for (const t of Object.keys(selected).sort()) {
       if (slowTier.has(t) && !changedSet.has(t)) {
         delete selected[t];

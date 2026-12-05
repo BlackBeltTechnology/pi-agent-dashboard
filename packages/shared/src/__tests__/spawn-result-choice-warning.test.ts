@@ -1,7 +1,7 @@
 /**
  * `spawn_result.choiceWarning` is optional and additive.
  * test-plan: E26. See change: add-spawn-model-choice.
- * Exemplar: spawn-session-attach-proposal.test.ts.
+ * Exemplar: access-grant-protocol.test.ts.
  */
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { SpawnResultBrowserMessage } from "../browser-protocol.js";

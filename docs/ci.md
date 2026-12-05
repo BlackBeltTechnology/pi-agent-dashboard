@@ -92,7 +92,7 @@ Full mode selects every test. Triggers:
 - `path-literal` — test source holds string literal naming a top-level entry or `packages/<p>`. Leading `./` / `../` stripped. Template literal counts up to first `${`. Heuristic only ever adds.
 - `package-fallback` — unreached changed file under `packages/<p>/` → selects tests under `packages/<p>/` + tests whose graph enters it. `packages/<p>/package.json` change scoped same — package fallback, not full.
 - `trigger-map` — `scripts/test-selection/triggers.json`. Glob → test globs. Matches EVERY changed file — reached or not, inside or outside `packages/`. Only adds. Covers readers graph + literal layers miss: repo-wide scanners (`packages/**`, `scripts/**` → all `scripts/__tests__`), `**/*.md` → dox-byte-gate, repo-hygiene (AGENTS.md byte cap), skill-frontmatter; `biome.json`, `knip*.json`. Unreached outside-`packages/` file with a trigger hit → not unmapped.
-- `slow-tier` — `scripts/test-selection/slow-tier.json`. Currently only `scripts/__tests__/async-semantics-mutation.test.mjs`. Applied LAST, over every layer. Re-included when edited. Deselection logged.
+- `slow-tier` — `scripts/test-selection/slow-tier.json`. Entries + admission: see `## Slow tier`. Applied LAST, over every layer. Re-included when edited. Deselection logged.
 
 ### covered-elsewhere
 
@@ -299,6 +299,45 @@ Inputs: `select` 15, `unit` 50, `real-process` 30, `ci-scenarios` 40, `budget` 1
 - `--label <label>`, `--name <text>`, `--no-close-on-rerun`: jobs-only mode only. See Nightly rehearsal reporter.
 - Usage error (missing `--reports`/`--expected`) → exit 1.
 - Env: `NEEDS_JSON`, `GITHUB_RUN_ATTEMPT`, `GITHUB_EVENT_NAME`, `GITHUB_STEP_SUMMARY`.
+
+## Slow tier (`scripts/test-selection/slow-tier.json`)
+
+Slow files stay out of the default lane. Change: purge-low-signal-tests (D2, D3, D5, D6).
+
+- Admission (D3): test file, median ≥10 s run alone, ≥1 assertion.
+- Manifest: JSON array of repo-relative posix paths. Current: `scripts/__tests__/async-semantics-mutation.test.mjs` only.
+- Entry constraints (`scripts/check-slow-tier-lane.mjs`, blocking `ci` job, after budget lane check):
+  - git-tracked
+  - not `*.budget.test.*`
+  - not listed in `packages/server/vitest.real-process-files.ts`
+  - does not read `process.env.RUN_CI_SCENARIOS`
+  - project-relative path unique across vitest projects
+  - `*.test.*` / `*.spec.*`, exists, no whitespace or glob char (`slow-tier-args.mjs`)
+- Exclusion on command line only, never in a vitest config. Selector test index keeps seeing every file.
+- `scripts/slow-tier-args.mjs`:
+  - default: prints `--exclude <project-relative path>` pairs
+  - `RUN_SLOW_TESTS=1`: prints nothing
+  - `--list`: prints manifest entries, switch ignored
+  - invalid manifest: stderr, exit 1, `vitest` never starts (fail closed)
+- `npm run test:parallel`: `SLOW_ARGS=$(node scripts/slow-tier-args.mjs) && … vitest run $SLOW_ARGS`.
+- `npm run test:slow`: `FILES=$(node scripts/slow-tier-args.mjs --list) && RUN_SLOW_TESTS=1 … vitest run $FILES`.
+- `RUN_SLOW_TESTS=1` set ONLY in:
+  - `ci.yml` unit-shard step `vitest (assigned files)`
+  - `nightly-tests.yml` step `vitest (assigned files)`
+  - `publish.yml` `ci-checks` step `pnpm test (failed files re-run once)`
+  - `npm run test:slow`
+  - `scripts/check-slow-tier-lane.mjs` children (both states)
+- Local `npm test`: switch unset → tier excluded.
+- Selection (`scripts/select-affected-tests.mjs`):
+
+| Mode | Slow files kept |
+|---|---|
+| `--full --include-slow-tier` (nightly; `ci.yml` `workflow_dispatch`) | all |
+| affected PR, global-input full, `ci:full` (`--full --base … --merge-base`) | only slow files the diff edits |
+| failure-forced full (unresolvable base, graph build error, bad rule file) | all (fail open) |
+
+- Audit: `slowTierDeselected` list + `counts.slowTierDeselected`.
+- Repro of slow file from shard: `RUN_SLOW_TESTS=1 pnpm run test:parallel <file>`.
 
 ## Local reproduction
 
