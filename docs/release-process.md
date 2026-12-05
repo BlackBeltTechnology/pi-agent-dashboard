@@ -183,8 +183,17 @@ On `v*` tag push, `publish.yml`:
    `npm publish --workspaces`; ships as native installers via Electron
    job.
 
-2. **`electron` job (matrix)** — builds DMG (macOS arm64), DEB + AppImage
-   (Linux x64 + arm64), NSIS `Setup.exe` + ZIP (Windows x64 + arm64).
+2. **`electron` job (matrix)** — builds DMG + update ZIP (macOS arm64 + x64),
+   DEB + AppImage (Linux x64 + arm64), NSIS `Setup.exe` + ZIP (Windows x64 + arm64).
+   Darwin leg (`_electron-build.yml`): runs `electron-builder --mac
+   --prepackaged <.app>` with no CLI target (`mac.target: [dmg, zip]` in
+   `packages/electron/electron-builder.yml`). CLI target (e.g. a bare `dmg`
+   arg after `--mac`) overrides config, drops ZIP. Emits `PI-Dashboard-<v>-<arch>.dmg`,
+   `.zip`, `.zip.blockmap`, `latest-mac.yml`. Then step "Verify the macOS
+   update ZIP round-trips the .app": `scripts/zip-roundtrip-check.sh
+   <src.app> <zip>` → `ditto -x -k` into `$RUNNER_TEMP` (never `out/`);
+   manifest diff (path·mode·sha256; symlinks readlink); `codesign-strict-check.sh`
+   on extracted .app; `codesign --verify --deep --strict` exit-status parity.
    Per-user NSIS artifact `PI-Dashboard-Setup-<version>-<arch>.exe`; portable
    `.exe` dropped; `.zip` unchanged. appId `hu.blackbelt.pi-dashboard`
    immutable after first NSIS release — changing it strands installed users
@@ -201,7 +210,9 @@ On `v*` tag push, `publish.yml`:
      - `Install pyyaml for the update-metadata merges` — one install, guarded
        on any `latest-mac.yml` / `latest.yml` under `electron-*`.
      - `Merge macOS update metadata` — `scripts/merge-latest-yml.py` → one
-       `latest-mac.yml` (arm64 + x64). Output unchanged.
+       `latest-mac.yml` (arm64 + x64). Input: `find electron-darwin-* -name
+       latest-mac.yml | LC_ALL=C sort` → arm64 leg first → deterministic
+       bytes. Root `path`/`sha512` = arm64 leg `files[0]`.
      - `Merge Windows update metadata (x64 + arm64 → one latest.yml)` — x64
        first, duplicate `latest.yml` deleted.
      - `Verify Windows update metadata against the installers` — `merge-latest-yml.py --verify <latest.yml> --version "$RELEASE_VERSION" <electron-win32-* dirs>`.
@@ -209,10 +220,29 @@ On `v*` tag push, `publish.yml`:
        Checks: `files[]` `.exe` set == `PI-Dashboard-Setup-*.exe` on disk;
        size + base64 sha512 match; root `version` == release; x64 first;
        root `path`/`sha512` == `files[0]`.
+     - `Verify merged macOS update metadata` — `merge-latest-yml.py --verify
+       <latest-mac.yml> --version "$RELEASE_VERSION" --platform mac
+       <electron-darwin-* dirs>`. Runs after Windows verify, before upload.
+       Exit 1 → no Release created. Checks: every `.dmg`/`.zip` in `files[]`
+       with matching sha512 + size; no extra entries; exactly one `.zip` per
+       arch with a `.dmg`; root `version` + every filename version token =
+       release; root `path`/`sha512` == `files[0]`; `minimumSystemVersion`
+       present. `.blockmap` ignored.
+     - `Assert update metadata present for each installer` also fails when an
+       `electron-darwin-*` dir has `.dmg` but no `.zip` (dmg ⇒ zip).
    - Why Windows merge: both Windows legs emit `latest.yml`. v0.11.0 shipped
      arm64-only `files[]` (x64 clients offered arm64 installer). v0.12.0
      `github-release` 404'd on asset update. electron-updater reads one
      `latest.yml` for all Windows arches.
+   - Why macOS ZIP: electron-updater 6.8.9 `MacUpdater` installs ZIP only
+     (`findFile(files, "zip", ["pkg","dmg"])`, else
+     `ERR_UPDATER_ZIP_FILE_NOT_FOUND`). v0.7.0 → v0.12.x shipped DMG-only
+     `latest-mac.yml` → Macs saw updates, never installed. ZIP per arch
+     routed by `arm64` token in URL (`filterFilesForArch`).
+   - Asset size: ~+580 MB per release (two ZIPs ≈ DMG size each + blockmaps).
+   - ZIP install needs Developer-ID signing (`macos-notarization`).
+     Ad-hoc builds (`codesign -dv` → `Signature=adhoc`) cannot auto-update;
+     one-time reinstall from DMG.
    - Verify red after npm publish → npm already live, no public Release.
      Recover: [release-pipeline runbook](../.pi/skills/ci-troubleshoot/references/release-pipeline.md)
      → "Finish a release by hand" / "Correct a release's update metadata".
@@ -316,6 +346,8 @@ Runs `node scripts/announce-release.mjs`:
 
 Production tags `vX.Y.Z` publish immediately, not draft.
 Production releases ship `latest.yml`, `latest-mac.yml`, `latest-linux.yml`.
+macOS release assets: `.dmg` (manual install) + `.zip` + `.zip.blockmap` (auto-update).
+Bad macOS ZIP → same supersede path below; `latest-mac.yml` must list both arch ZIPs.
 electron-updater clients resolve `/releases/latest`.
 
 Stop NEW clients updating to bad release: flip release back to draft.

@@ -77,6 +77,14 @@ export default defineConfig({
 			// See change: guard-server-heap-and-store-coupling (E7 E8 E10 X5).
 			"src/lib/__tests__/launch-source-heap.test.ts",
 			"src/lib/__tests__/server-watchdog.test.ts",
+			// macOS update ZIP routing (real electron-updater filterFilesForArch + findFile),
+			// the consented-update attempt state machine (updater injected via seams) and
+			// the failure dialog (deps as arguments), plus the ZIP round-trip checker.
+			// See change: add-macos-update-zip (E3 E4 E16 X1-X10 F1-F3 F5-F7).
+			"src/__tests__/mac-update-routing.test.ts",
+			"src/__tests__/app-updater-attempt.test.ts",
+			"src/__tests__/update-dialogs.test.ts",
+			"src/__tests__/zip-roundtrip-check.test.ts",
 		],
 		environment: "node",
 		pool: "forks",
