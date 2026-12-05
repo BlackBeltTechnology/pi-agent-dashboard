@@ -12,10 +12,16 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Added
 
+- MCP editor: pi 1.8.0's `protocol` key (`auto` / `2026-07-28`) and `oauth.clientRegistration` (`auto` / `dcr` / `cimd`) render as selects; the pi-rule mirror follows pi 1.8.0's check order and messages, and a parity test against pi's published `mcp.schema.json` catches the next schema drift. (update-pi-core-1-8-adopt-apis)
+
 ### Changed
+
+- **BREAKING (publishable peers):** pi floor, pin and every `@earendil-works` pi peer move to `1.8.0` (`>=1.8.0`, optional). (update-pi-core-1-8-adopt-apis)
+- `minimatch` raised to `^11.0.9` in `shared` and `extension` (pi's version, GHSA fixes); an `enabledModels` pattern minimatch rejects now counts as no match instead of throwing. (update-pi-core-1-8-adopt-apis)
 
 ### Fixed
 
+- Path gate: a session resumed from outside its default folder (pi 1.8.0 reports the cwd's default session directory) can read its own transcript folder without a prompt; the gate's roots refresh once pi lazily creates the session directory. (update-pi-core-1-8-adopt-apis)
 - **macOS update ZIP packaging.** Each macOS build now ships a per-arch update ZIP (`PI-Dashboard-<version>-<arch>.zip`) next to the DMG, and `latest-mac.yml` lists it. Before, Macs found new releases but could never install them (`ERR_UPDATER_ZIP_FILE_NOT_FOUND`). In-app installation on macOS still needs Developer-ID-signed builds (the separate `macos-notarization` change); until then Squirrel.Mac rejects the update and the new dialog says so. The release fails before publishing if the macOS metadata misses a ZIP or carries a wrong hash, size or version. A failed update after you click **Download** now shows a dialog with the cause, the log path and a link to the Releases page instead of doing nothing.
 - **macOS: reinstall once from the DMG.** Existing macOS installs are ad-hoc signed and cannot auto-update to the first Developer-ID-signed release that carries the update ZIP. Install that signed release from its DMG once; later releases then update in-app. Reinstalling this (unsigned) release does not enable in-app updates.
 

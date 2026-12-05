@@ -9,13 +9,13 @@ import { errorFields, validateServerEntry } from "../schema-validation.js";
 const props = schema.$defs.ServerEntry.properties as Record<string, Record<string, unknown>>;
 
 describe("mcp-config.schema.json", () => {
-  it("describes pi 1.0.0's entry fields", () => {
+  it("describes pi 1.8.0's entry fields", () => {
     expect(Object.keys(props).sort()).toEqual(
-      ["args", "auth", "command", "cwd", "description", "enabled", "env", "exposure", "headers", "oauth", "timeout", "toolExposure", "type", "url"].sort(),
+      ["args", "auth", "command", "cwd", "description", "enabled", "env", "exposure", "headers", "oauth", "protocol", "timeout", "toolExposure", "type", "url"].sort(),
     );
     const oauth = schema.$defs.OAuthConfig.properties as Record<string, Record<string, unknown>>;
     expect(Object.keys(oauth)).toEqual(
-      expect.arrayContaining(["clientId", "clientSecret", "callbackPort", "callbackUrl", "scope", "clientName", "authServerMetadataUrl"]),
+      expect.arrayContaining(["clientId", "clientSecret", "callbackPort", "callbackUrl", "scope", "clientName", "clientRegistration", "authServerMetadataUrl"]),
     );
   });
 

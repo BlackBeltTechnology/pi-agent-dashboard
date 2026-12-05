@@ -1,15 +1,16 @@
 import { expect, test } from "./fixtures.js";
 import { sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
 
-// L3 — docker smoke on the 1.7.0 lockstep floor.
+// L3 — docker smoke on the 1.8.0 lockstep floor.
 //
-// change: update-pi-core-1-7-adopt-apis (test-plan #E12; previously update-pi-core-1-6-adopt-apis #P2, update-pi-core-1-5-adopt-apis #F1,
+// change: update-pi-core-1-8-adopt-apis (test-plan #F2; previously update-pi-core-1-7-adopt-apis #E12,
+// update-pi-core-1-6-adopt-apis #P2, update-pi-core-1-5-adopt-apis #F1,
 // update-pi-core-1-3-adopt-apis #X4,
 // originally update-pi-core-1-1-adopt-apis #F3).
 //
 // The harness image installs `@earendil-works/pi-coding-agent@<docker/Dockerfile
 // pin>`, so this spec proves the whole floor move end to end: a session spawns
-// and registers on pi 1.7.0, `/api/health` reports that pi as the running one
+// and registers on pi 1.8.0, `/api/health` reports that pi as the running one
 // (no below-floor error), and a faux `read` tool call completes with a visible
 // duration on its row.
 //
@@ -17,9 +18,9 @@ import { sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
 // `.pi-test-harness.json#dashboardPort` (see fixtures.ts / global-setup.ts).
 // Scenario args: qa/fixtures/faux-scenarios.ts → toolScenario("read", { path }).
 const READ_PATH = "src/example.ts";
-const FLOOR = "1.7.0";
+const FLOOR = "1.8.0";
 
-test.describe("pi 1.7.0 floor smoke", () => {
+test.describe("pi 1.8.0 floor smoke", () => {
   test.beforeEach(async ({ page }) => {
     // The container seeds NO display prefs; without toolCalls/toolResults no tool
     // group renders. Send a COMPLETE prefs object (see enhance-tool-call-grouping).
@@ -33,14 +34,14 @@ test.describe("pi 1.7.0 floor smoke", () => {
     expect(res.ok()).toBeTruthy();
   });
 
-  test("session registers on pi 1.7.0, health reports it, the tool row shows a duration", async ({ page }) => {
+  test("session registers on pi 1.8.0, health reports it, the tool row shows a duration", async ({ page }) => {
     const card = await spawnFreshGitSession(page);
     await card.click();
 
     await sendPrompt(page, "[[faux:tool-read]] go");
     await expect(page.getByText(READ_PATH).first()).toBeVisible({ timeout: 30_000 });
 
-    // /api/health: the running pi is the 1.7.0 floor and nothing is flagged.
+    // /api/health: the running pi is the 1.8.0 floor and nothing is flagged.
     await expect
       .poll(
         async () => {
@@ -52,6 +53,13 @@ test.describe("pi 1.7.0 floor smoke", () => {
         { timeout: 30_000, intervals: [500] },
       )
       .toEqual({ current: FLOOR, error: undefined });
+
+    // test-plan #F2: no below-floor warning on the session card or the chat header
+    // (PiBelowFloorWarning). Wait for the session's reported pi first: the header shows
+    // `pi <version>` only once `piVersion` is set and the session is NOT below floor.
+    await expect(page.getByTestId("session-header-pi-version")).toHaveText(`pi ${FLOOR}`, { timeout: 30_000 });
+    await expect(card.getByTestId("pi-below-floor-warning")).toHaveCount(0);
+    await expect(page.getByTestId("pi-below-floor-warning")).toHaveCount(0);
 
     // The completed single-call group's header carries a duration: `NNNms` or
     // `N.Ns` (ToolBurstGroup.formatDuration), never an empty/running state.
