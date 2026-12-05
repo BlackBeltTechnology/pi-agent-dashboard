@@ -70,6 +70,10 @@ describe("consented update attempt", () => {
     savedDev = process.env.ELECTRON_DEV;
     (process as { resourcesPath?: unknown }).resourcesPath = "/tmp/pi-test-resources";
     delete process.env.ELECTRON_DEV;
+    // getUpdateLogPath() requires "electron"; without a downloaded binary the
+    // npm package's index.js would try to DOWNLOAD Electron (seconds, network).
+    // The override makes it resolve a path string instantly → logPath null.
+    vi.stubEnv("ELECTRON_OVERRIDE_DIST_PATH", "/tmp/pi-test-electron-dist");
   });
   afterEach(() => {
     h?.cleanup();
@@ -81,6 +85,7 @@ describe("consented update attempt", () => {
     (process as { resourcesPath?: unknown }).resourcesPath = savedResources;
     if (savedDev !== undefined) process.env.ELECTRON_DEV = savedDev;
     else delete process.env.ELECTRON_DEV;
+    vi.unstubAllEnvs();
     vi.useRealTimers();
   });
 
