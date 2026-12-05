@@ -98,6 +98,9 @@
 
 - [ ] M-P4 Manual check: proposal › performance; open each 'redesign-settings-ux-and-onboarding' mock page, before and after · request count recorded in the change (task 5.4) · [judgment: numbers recorded, compared by a human] (test-plan: manual-only)
 - [ ] M-F30 Manual check: player › overall look; settings mocks in the mock site · reviewer plays, scrubs, fullscreen · [judgment: overlay, thumbnail and bar look right and follow the mocks] (test-plan: manual-only)
+- [ ] M-AF42 Manual check: proposal › ALWAYS follow the mocks; every Part A page, Folder settings, start-page setup, prompts in the running mock site vs the app · reviewer compares side by side · [judgment: layout, order, labels and states match the approved mocks] (test-plan: manual-only)
+- [ ] M-AF43 Manual check: tcb › Every security prompt says why it appears; all security prompts · reviewer reads the copy · [judgment: plain, non-alarming words; reason understandable to a first-time user] (test-plan: manual-only)
+- [ ] M-AF44 Manual check: sp/lpo › phone; a real phone on the LAN (paired) · reviewer walks Settings and setup with touch · [judgment: tap targets and scrolling feel right; nothing awkward to reach] (test-plan: manual-only)
 
 ## 8. Settings shell (design A1, A2, A4) - verify against mockups/2026-12-01-settings-shell
 - [ ] 8.1 Promote the shared parts the mocks use (`mockups/_locate/settings-next.tsx`: Row, HelpTip, Section, ItemRow, OverflowMenu, OptionCard, PageHeader, Advanced, Segmented) into `packages/client/src/components/settings/kit/`, tokens only; unit tests for each part's accessible name and description

@@ -393,7 +393,7 @@ Ids are prefixed `A` (AE / AP / AF / AX) so they never collide with Part B's E /
 
 ### Coverage summary
 
-- Requirements in scope: 208 non-REMOVED requirements across 25 capabilities. Every ADDED requirement has at least one row. A MODIFIED requirement whose only change is a page move or rename gets a route or placement row; its unchanged legacy scenarios keep their existing tests.
+- Requirements in scope: 246 non-REMOVED requirements across 29 capabilities (recounted 2026-12-04 after the doubt-review and UI-consistency passes). Every ADDED requirement has at least one row. A MODIFIED requirement whose only change is a page move or rename gets a route or placement row; its unchanged legacy scenarios keep their existing tests.
 - Scenarios by class: edge 131 · perf 4 · frontend 44 · error 24
 - Scenarios by level: L1 32 · L2 131 · L3 37 · manual 3
 - Scenarios by disposition: automated 200 · manual-only 3
