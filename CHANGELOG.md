@@ -16,6 +16,18 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Fixed
 
+## [0.12.1] - 2026-12-05
+
+### Added
+
+- **Manual Discord re-announce.** A new `Announce release` workflow (dispatch with a release tag) posts the notes of an already-published release to Discord, for releases finished outside the normal pipeline.
+
+### Fixed
+
+- **Gateway socket unbind no longer deletes a replacement socket.** Shutting down the server compares the socket file's device, inode and change time before removing it, so it never deletes a socket that a newer server created and that reused the same inode. This fix shipped in the 0.12.0 desktop apps but was missing from the 0.12.0 npm packages.
+- **Windows auto-update serves each architecture its own installer.** The release now publishes one `latest.yml` listing both the x64 and arm64 installers (x64 first), checked against the installer files before the release goes public. Before this, one architecture's update metadata overwrote the other's.
+- **Windows on ARM: reinstall once.** If your Windows-on-ARM machine auto-updated to 0.12.0 before the 0.12.0 metadata was corrected, it now runs the x64 build under emulation and will keep updating to x64. Install `PI-Dashboard-Setup-0.12.1-arm64.exe` once by hand to switch back to the native build.
+
 ## [0.12.0] - 2026-12-03
 
 ### Fixed
