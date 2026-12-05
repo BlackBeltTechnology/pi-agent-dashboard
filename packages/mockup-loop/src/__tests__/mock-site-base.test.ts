@@ -26,7 +26,8 @@ function fakePi(onProbe?: (p: Probe) => void) {
     registerTool: (t: Tool) => tools.set(t.name, t),
     registerCommand() {},
     on() {},
-    events: { emit: (_c: string, d: Probe) => { emitted.push(Object.assign(d, { at: Date.now() })); onProbe?.(d); } },
+    // Only the base-reservation probe: `mockup:served` (R4) is a separate event with its own tests.
+    events: { emit: (c: string, d: Probe) => { if (c !== "mock-site:base-reservation") return; emitted.push(Object.assign(d, { at: Date.now() })); onProbe?.(d); } },
   };
   frontendMockupLoop(pi);
   return { tool: tools.get("serve_mock_site")!, emitted };

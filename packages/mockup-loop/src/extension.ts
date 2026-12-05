@@ -40,6 +40,7 @@ import { DEFAULT_MOCK_SITE_PORT, children as mockSiteChildren, type ReservationE
 import { loadContract, refreshContract } from "./presets/contract.js";
 import { listPresets, resolvePreset } from "./presets/registry.js";
 import { loadRubric, validateMockup } from "./presets/validators.js";
+import { announceServed, type ServedEvents } from "./served-announce.js";
 
 // ──────────────────────────────────────────────────────────────────────────
 // Module state — running mockup servers, keyed by bound port.
@@ -246,6 +247,12 @@ Read the full skill: /skill:frontend-mockup-loop`;
 // Extension
 // ──────────────────────────────────────────────────────────────────────────
 
+/** Result text when a host answered `mockup:served`: it shows the server itself. No host or tool is named. */
+const SHOWN_LINE = "Shown by the host — tap the chip to open it; this works from any device that can reach the host.";
+/** Result text when no host answered: machine-local localhost, address-dependent LAN, and where a remote viewer must go. */
+const UNANSWERED_NOTE =
+  "`localhost` is local to this machine and the LAN URL depends on the address in use; a remote viewer needs the host's own preview facility.";
+
 export default function frontendMockupLoop(pi: ExtensionAPI): void {
   // ── serve_mockup ─────────────────────────────────────────────────────────
   pi.registerTool({
@@ -319,18 +326,27 @@ export default function frontendMockupLoop(pi: ExtensionAPI): void {
         const local = `http://localhost:${port}/${token}/`;
         const ip = lan ? lanIp() : null;
         const lanUrl = lan ? (ip ? `http://${ip}:${port}/${token}/` : "(no LAN IPv4 detected)") : undefined;
-        const lines = [`Serving ${root}`, `  local: ${local}`];
-        if (lanUrl) lines.push(`  LAN:   ${lanUrl}`);
+        // R4: tell the host a server is up; an answering host shows it itself (any device), localhost stays "this machine only".
+        const shown = await announceServed((pi as { events?: ServedEvents }).events, { kind: "mockup", port, path: `/${token}/`, title: "Mockup" });
+        const lines = [`Serving ${root}`];
+        if (shown) {
+          lines.push(SHOWN_LINE, `  local (this machine only): ${local}`);
+          if (lanUrl) lines.push(`  LAN (address-dependent): ${lanUrl}`);
+        } else {
+          lines.push(`  local: ${local}`);
+          if (lanUrl) lines.push(`  LAN:   ${lanUrl}`);
+        }
         lines.push(
           "",
           lan
             ? "Show the local URL to the user. Use the LAN URL only for a phone check."
             : "Show the local URL to the user. It is loopback-only (this machine); pass lan:true for a phone check.",
+          ...(shown ? [] : [UNANSWERED_NOTE]),
           `Use relative asset links (style.css, not /style.css). Stop with serve_mockup{stop:true,port:${port}}.`,
         );
         return {
           content: [{ type: "text", text: lines.join("\n") }],
-          details: { port, root, local, ...(lanUrl ? { lan: lanUrl } : {}) },
+          details: { port, root, local, ...(lanUrl ? { lan: lanUrl } : {}), ...(shown ? { shown: true } : {}) },
         };
       } catch (err) {
         return { content: [{ type: "text", text: `serve_mockup failed: ${String(err)}` }], details: {} };
@@ -359,15 +375,20 @@ export default function frontendMockupLoop(pi: ExtensionAPI): void {
       }
       const r = await startMockSite({ ...params, events: (pi as { events?: ReservationEvents }).events });
       if (!r.ok) return { content: [{ type: "text", text: `serve_mock_site failed: ${r.error}` }], details: { error: r.error } };
-      const lines = [`Mock site for ${r.root}`, `  local: ${r.local}`];
+      // R4: announce to the host (path = the site's base, default "/"); same answered / unanswered text rules as serve_mockup.
+      const shown = await announceServed((pi as { events?: ServedEvents }).events, { kind: "mock-site", port: r.port, path: r.base ?? "/", title: "Mock site" });
+      const lines = [`Mock site for ${r.root}`];
+      if (shown) lines.push(SHOWN_LINE, `  local (this machine only): ${r.local}`);
+      else lines.push(`  local: ${r.local}`);
       if (params.lan) {
-        lines.push(`  LAN:   ${r.lan ?? "(no LAN IPv4 detected)"}`);
+        lines.push(`  ${shown ? "LAN (address-dependent):" : "LAN:  "} ${r.lan ?? "(no LAN IPv4 detected)"}`);
         lines.push("LAN clients are view-only. Project sources are readable on the LAN while it runs.");
       }
       lines.push(`  launcher: ${r.launcher}`, `  app config: ${r.config}`);
       if (r.note) lines.push(r.note);
+      if (!shown) lines.push(UNANSWERED_NOTE);
       lines.push("", `Show the URL to the user, with #ref links for anything you ask about. Record decisions with the CLI: mock-decide accept|reject <ref> [note]. Stop: serve_mock_site{stop:true,port:${r.port}}.`);
-      return { content: [{ type: "text", text: lines.join("\n") }], details: { port: r.port, local: r.local, lan: r.lan, root: r.root, launcher: r.launcher, config: r.config } };
+      return { content: [{ type: "text", text: lines.join("\n") }], details: { port: r.port, local: r.local, lan: r.lan, root: r.root, launcher: r.launcher, config: r.config, ...(shown ? { shown: true } : {}) } };
     },
   });
 

@@ -715,7 +715,16 @@ function sanitizeLogField(value: string, max = 200): string {
 export const GUARD_DENY_REASON = {
   unparseableUrl: "unparseable-url",
   noPassCondition: "not-local-not-trusted-not-authenticated",
+  /**
+   * A refused `/live/<id>/~c/…` or `/preview/…` path: the capability did not validate (expired, revoked, bogus), so
+   * the normal rules refused it. Diagnostic only — admission is unchanged.
+   * See change: enable-remote-preview-origins-by-default (D7, R5).
+   */
+  capabilityUnvalidated: "capability-unvalidated",
 } as const;
+
+/** `/live/<id>/~c/<token>…` (legacy capability path) or `/preview/…` (tier-5 path): a capability-bearing preview path. */
+const CAPABILITY_PATH = /^\/(?:live\/[^/]+\/~c\/|preview\/)/;
 
 export interface GuardDenialLogEntry {
   path: string;
@@ -850,7 +859,11 @@ export function createNetworkGuardHook(opts: NetworkGuardHookOptions) {
 
     // The logged path is the RAW (decoded) one: it is what the caller actually
     // sent, so a probe is recorded faithfully. Detail is bounded + sanitized.
-    emitDenial(target.raw, request.ip, GUARD_DENY_REASON.noPassCondition);
+    emitDenial(
+      target.raw,
+      request.ip,
+      CAPABILITY_PATH.test(target.raw) ? GUARD_DENY_REASON.capabilityUnvalidated : GUARD_DENY_REASON.noPassCondition,
+    );
     sendNetworkDenied(request, reply, opts.localTrust);
   };
 }

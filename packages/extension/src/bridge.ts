@@ -57,6 +57,7 @@ import { localCredentialPlan, proofFailureLogCause } from "./local-token-header.
 import { inlineMessageText, type ReadFileOutcome } from "./markdown-image-inliner.js";
 import { createMcpDashboardRegistrar, type McpRegistrationApi, } from "./mcp-token-delivery.js";
 import { COALESCE_WINDOW_MS, MessageUpdateCoalescer } from "./message-update-coalescer.js";
+import { createMockupServedLink, installMockupServedListener } from "./mockup-served-link.js";
 import { resetReconnectCaches as _resetReconnectCaches, sendCwdMissingIfChanged as _sendCwdMissingIfChanged, sendModelUpdateIfChanged as _sendModelUpdateIfChanged, sendPiVersionIfChanged as _sendPiVersionIfChanged, sendSessionNameIfChanged as _sendSessionNameIfChanged } from "./model-tracker.js";
 import { createPathGate } from "./path-gate/index.js";
 import { Suppression } from "./path-gate/suppression.js";
@@ -79,7 +80,6 @@ import { tryDispatchExtensionCommand } from "./slash-dispatch.js";
 import { buildSpawnNewSessionMessage } from "./spawn-new-session.js";
 import { captureSpawnTokenAtActivation } from "./spawn-token.js";
 import { admitSteer, createSteerBuffer } from "./steer-buffer.js";
-import { ToolUpdateFilterRegistry } from "./tool-update-filter-registry.js";
 import { createSudoAskpass, createSudoConfigReader } from "./sudo-askpass/index.js";
 import { sudoMaskState } from "./sudo-askpass/sudo-mask-registry.js";
 import {
@@ -87,6 +87,7 @@ import {
   isBridgeReentry,
   RELOAD_COMMAND_NAME,
 } from "./terminal-reload.js";
+import { ToolUpdateFilterRegistry } from "./tool-update-filter-registry.js";
 import { createTransportDiagnostics } from "./transport-diagnostics.js";
 import { refreshUiModules, type UiModulesBridgeCtx } from "./ui-modules.js";
 import { drainUsageAndSend, makeCacheWarmingDecisionHandler, UsageDrain, } from "./usage-drain.js";
@@ -1121,6 +1122,13 @@ function initBridge(pi: ExtensionAPI) {
   });
   inst.previewPathLink = previewPathLink;
   const disposeBaseReservation = installBaseReservationListener(pi.events, () => (isActive() ? previewPathLink : undefined));
+  // R4: the serve tools' neutral `mockup:served` event is forwarded as `canvas_server_declare`; the server surfaces the
+  // confirm chip and answers `canvas_server_declare_result` (bridge waits ≤ 1500 ms). See change: enable-remote-preview-origins-by-default.
+  const mockupServedLink = createMockupServedLink({
+    send: (m) => inst.connection.sendIfOpen(m),
+    sessionId: () => inst.sessionId ?? "",
+  });
+  const disposeMockupServed = installMockupServedListener(pi.events, () => (isActive() ? mockupServedLink : undefined));
 
   // Credential vault: applies the hub's granted env values to process.env and
   // reconciles on every connect and session_start. State lives on `process`, so
@@ -1317,12 +1325,15 @@ function initBridge(pi: ExtensionAPI) {
       pluginLaneDown();
       pathGate.reset();
       previewPathLink.reset();
+      mockupServedLink.reset();
       vaultDelivery.onClose();
       sudoAskpass.onClose();
     },
     onMessage: safe(async (data: unknown) => {
     // Sudo prompt answers are consumed here (never re-emitted); the identity is only observed.
     if (isActive() && sudoAskpass.onServerMessage(data)) return;
+    // `canvas_server_declare_result` answers a `mockup:served` announcement (R4); consumed here, never re-dispatched.
+    if (isActive() && mockupServedLink.handleResult(data as Parameters<typeof mockupServedLink.handleResult>[0])) return;
     return handleInboundMessage(inst, data);
   }),
     onReconnect: safe(() => {
@@ -2181,6 +2192,7 @@ function initBridge(pi: ExtensionAPI) {
     // longer replaces any host function. See change: fix-automation-run-lifecycle.
     disposeEventBusForwarding();
     disposeBaseReservation();
+    disposeMockupServed();
     pluginForwardRegistry.dispose();
     toolUpdateFilters.dispose();
     inst.connection.disconnect();

@@ -34,6 +34,7 @@ import {
   isViewerId,
   type LiveCapabilityStore,
   type LivePolicy,
+  normalizePeerIp,
   principalKeyOf,
   sessionKeyOf,
 } from "../live-server/live-capability.js";
@@ -47,8 +48,8 @@ import { type LiveLogSink, liveLog } from "../live-server/live-log.js";
 import type { LiveServerManager } from "../live-server/live-server-manager.js";
 import { safeSegments } from "../live-server/live-static.js";
 import { previewLogHash, splitHostHeader } from "../live-server/preview-origin.js";
-import type { PreviewPool } from "../live-server/preview-pool.js";
 import type { PreviewPathStore } from "../live-server/preview-path-store.js";
+import type { PreviewPool } from "../live-server/preview-pool.js";
 import { reservePreviewPath } from "../live-server/preview-reserve.js";
 import { selectMintTier } from "../live-server/preview-tier.js";
 import type { NetworkGuard } from "./route-deps.js";
@@ -87,8 +88,11 @@ function capabilityPrincipalOf(request: FastifyRequest): CapabilityPrincipal {
   const identityFields = identity
     ? { identity, ...(typeof r.principalExpiresAt === "number" ? { identityExpiresAt: r.principalExpiresAt } : {}) }
     : {};
+  // Device and network principals are bound to the minting socket address (the pool refuses any other peer).
+  const peerIp = normalizePeerIp(request.ip);
+  const peerFields = peerIp ? { peerIp } : {};
   if (r.authVia === "device") {
-    return { kind: "device", tier: r.principalTier, deviceId: r.principalDeviceId, ...identityFields };
+    return { kind: "device", tier: r.principalTier, deviceId: r.principalDeviceId, ...peerFields, ...identityFields };
   }
   if (r.authVia === "session") {
     const cookie = r.cookies?.[COOKIE_NAME];
@@ -102,8 +106,16 @@ function capabilityPrincipalOf(request: FastifyRequest): CapabilityPrincipal {
   }
   // No credential: a genuine same-host caller, or one admitted by network trust
   // alone (`legacy`). The latter's tokens must not outlive a switch to `pair`.
-  return { kind: canDiscloseAccessPosture(request) ? "local" : "network", ...identityFields };
+  return canDiscloseAccessPosture(request) ? { kind: "local", ...identityFields } : { kind: "network", ...peerFields, ...identityFields };
 }
+
+/** Why a tier-3 candidate did not get a pool listener (closed vocabulary of the mint log's `pool=` field). */
+type PoolSkip = "ineligible-principal" | "relayed-mint" | "host-not-bound" | "disabled" | "exhausted" | "principal-cap";
+
+const isLoopbackAddress = (ip: string | undefined): boolean => {
+  const v = normalizePeerIp(ip);
+  return !!v && (v.startsWith("127.") || v === "::1");
+};
 
 /** Scripts on a mint: open → as asked; restricted → only `local-only` exposure or the viewer's explicit `runScripts`. */
 function scriptsGranted(egress: LivePolicy["egress"], exposure: "local-only" | "exposed", body: Record<string, unknown>): boolean {
@@ -137,6 +149,10 @@ export interface LiveServerRouteDeps {
   previewPaths?: PreviewPathStore;
   /** Tier-3 pool (D5); absent ⇒ tier 3 is never selected. */
   pool?: PreviewPool;
+  /** Is the minting principal still live (paired device unexpired, network trust still `legacy`)? Gates tier 3 for device / network principals. Absent ⇒ live. */
+  principalLive?: (principal: CapabilityPrincipal) => boolean;
+  /** The live trusted-network predicate for a socket peer. Absent ⇒ a network-trust principal never gets tier 3. */
+  networkTrust?: (peer: string, headers: Record<string, unknown>) => boolean;
   /** Is any connected browser a tier-5 viewer (D9)? Absent ⇒ the reserve route is not registered. */
   hasTier5Viewer?: () => boolean;
   /** Exposure service; absent ⇒ treated as `exposed` (fail closed). */
@@ -174,7 +190,15 @@ export function registerLiveServerRoutes(
   const { networkGuard, capabilities } = deps;
   const log = (event: string, fields?: Record<string, unknown>) => liveLog(deps.log, event, fields);
   /** D13 mint line: tier, target, h (hash8 of label|pid, never the secret), via (the request's Host), peerLocal, reason. */
-  const mintLog = (request: FastifyRequest, tier: number | string, target: string, secret: string | undefined, reason: string): void =>
+  const mintLog = (
+    request: FastifyRequest,
+    tier: number | string,
+    target: string,
+    secret: string | undefined,
+    reason: string,
+    principal: CapabilityPrincipal,
+    pool?: PoolSkip,
+  ): void =>
     log("mint", {
       tier,
       target,
@@ -182,7 +206,38 @@ export function registerLiveServerRoutes(
       via: String(request.headers.host ?? "").slice(0, 64),
       peerLocal: isLocallyTrusted({ ip: request.ip, headers: request.headers as Record<string, unknown> }),
       reason,
+      principal: principal.kind,
+      ...(pool ? { pool } : {}),
     });
+
+  /**
+   * Can this principal get a tier-3 listener on `hostIp`? Sessions need a `sessionKey`; a paired device a `deviceId`; a network-trust
+   * principal must pass the SAME trust predicate the pool re-checks per request (so a minted `k` can always redeem); device and
+   * network principals must be live now and must not be RELAYED (forwarding headers, or a loopback source with a non-loopback Host IP:
+   * the pool binds the minting socket address, which a relay would record as its own). Local principals stay out (tier 1 owns them).
+   */
+  const poolEligibility = (
+    request: FastifyRequest,
+    principal: CapabilityPrincipal,
+    hostIp: string,
+    forwardingHeaders: boolean,
+  ): { ok: true } | { ok: false; reason: PoolSkip } => {
+    const pool = deps.pool;
+    if (!pool) return { ok: false, reason: "disabled" };
+    const headers = request.headers as Record<string, unknown>;
+    let eligible = false;
+    if (principal.kind === "session") eligible = !!principal.sessionKey;
+    else if (principal.kind === "device") eligible = !!principal.deviceId && (deps.principalLive?.(principal) ?? true);
+    else if (principal.kind === "network") {
+      eligible = !!principal.peerIp && (deps.networkTrust?.(principal.peerIp, headers) ?? false) && (deps.principalLive?.(principal) ?? true);
+    }
+    if (!eligible) return { ok: false, reason: "ineligible-principal" };
+    if (principal.kind !== "session" && (forwardingHeaders || (isLoopbackAddress(request.ip) && !isLoopbackAddress(hostIp)))) {
+      return { ok: false, reason: "relayed-mint" };
+    }
+    if (!pool.canServeHost(hostIp)) return { ok: false, reason: "host-not-bound" };
+    return { ok: true };
+  };
 
 
   /** Tier 3 (D5): reuse the principal's live pool listener or bind a new one; returns the mint response, or `null` to fall through. */
@@ -199,6 +254,7 @@ export function registerLiveServerRoutes(
       ancestors: string[];
       hostIp: string;
     },
+    skip: { reason?: PoolSkip },
   ): Promise<LiveCapabilityMintResponse | null> => {
     const pool = deps.pool;
     if (!pool || !capabilities) return null;
@@ -217,16 +273,20 @@ export function registerLiveServerRoutes(
     } else {
       const alloc = await pool.allocate(principalKeyOf(m.principal), m.hostIp);
       if (!alloc.ok) {
-        mintLog(request, "legacy", m.id, undefined, alloc.reason === "exhausted" ? "pool-exhausted" : alloc.reason);
+        mintLog(request, "legacy", m.id, undefined, alloc.reason === "exhausted" ? "pool-exhausted" : alloc.reason, m.principal);
+        skip.reason = alloc.reason;
         return null;
       }
       fixed = { origin: alloc.origin, originHost: alloc.originHost, poolPort: alloc.port };
     }
     const minted = capabilities.mint(m.id, m.principal, { ...opts, preview: { ...base, fixed } });
     const k = minted.poolPort !== undefined ? pool.issueK(minted.poolPort) : null;
-    if (!k || !minted.origin) return null; // the listener went away between allocation and mint: fall through
+    if (!k || !minted.origin) {
+      skip.reason = "exhausted";
+      return null; // the listener went away between allocation and mint: fall through
+    }
     liveServerManager.use(m.id);
-    mintLog(request, 3, m.id, undefined, "first-match");
+    mintLog(request, 3, m.id, undefined, "first-match", m.principal);
     return { success: true, ok: true, tier: 3, origin: minted.origin, path: `/?k=${k}`, expiresAt: minted.expiresAt, tokenId: minted.tokenId, policy: minted.policy };
   };
 
@@ -403,13 +463,19 @@ export function registerLiveServerRoutes(
           accept: body.accept,
           kind,
         };
-        // Tier 3 is for login-session principals (a `Path=/` cookie) on a Host IP the bind address can answer (D5).
+        // Tier 3 is for session, paired-device and (legacy trust mode) network-trust principals on a Host IP the bind address can answer (D5, D9).
         const hostIp = splitHostHeader(request.headers.host)?.hostname ?? "";
-        const poolEligible = !!deps.pool && principal.kind === "session" && !!principal.sessionKey && deps.pool.canServeHost(hostIp);
+        const eligibility = poolEligibility(request, principal, hostIp, tierInput.forwardingHeaders);
+        const poolEligible = eligibility.ok;
         let decision = selectMintTier({ ...tierInput, poolEligible });
+        // `pool=<reason>` is logged when tier 3 WAS a candidate (an eligible principal would have got it) but was skipped.
+        let poolSkip: PoolSkip | undefined;
+        if (!eligibility.ok && selectMintTier({ ...tierInput, poolEligible: true }).tier === 3) poolSkip = eligibility.reason;
         if (decision.tier === 3 && deps.pool) {
-          const t3 = await mintTier3(request, { id, kind, principal, egress, scripts, viewerId, exposure, ancestors: decision.ancestors, hostIp: decision.hostIp });
+          const skip: { reason?: PoolSkip } = {};
+          const t3 = await mintTier3(request, { id, kind, principal, egress, scripts, viewerId, exposure, ancestors: decision.ancestors, hostIp: decision.hostIp }, skip);
           if (t3) return t3;
+          poolSkip = skip.reason;
           decision = selectMintTier({ ...tierInput, poolEligible: false }); // pool exhausted / capped / bind failed: tier 4 or 5
         }
         const binding = decision.tier === 1 || decision.tier === 2 || decision.tier === 4 ? decision : undefined;
@@ -422,7 +488,7 @@ export function registerLiveServerRoutes(
           });
           if (m.ok) {
             liveServerManager.use(id);
-            mintLog(request, 5, id, m.pid, "first-match");
+            mintLog(request, 5, id, m.pid, "first-match", principal, poolSkip);
             return {
               success: true,
               ok: true,
@@ -434,7 +500,7 @@ export function registerLiveServerRoutes(
               ...(m.restartRequired ? { restartRequired: true } : {}),
             } satisfies LiveCapabilityMintResponse;
           }
-          mintLog(request, "legacy", id, undefined, m.reason === "adoption-refused" ? "adoption-refused" : "pid-cap"); // at a cap: fall back to the legacy path below
+          mintLog(request, "legacy", id, undefined, m.reason === "adoption-refused" ? "adoption-refused" : "pid-cap", principal); // at a cap: fall back to the legacy path below
         }
         const minted = capabilities.mint(id, principal, {
           kind,
@@ -447,7 +513,7 @@ export function registerLiveServerRoutes(
         liveServerManager.use(id);
         const { token, tokenId, expiresAt, policy } = minted;
         if (binding && minted.origin) {
-          mintLog(request, minted.tier, id, minted.token, "first-match");
+          mintLog(request, minted.tier, id, minted.token, "first-match", principal, poolSkip);
           // A site started under a tier-5 base: the frame must load THAT base on the capability origin (D7/D9). The minter
           // learns the pid, so it becomes a revocation-only holder (D-U7).
           const livePid = kind === "port" ? (deps.previewPaths?.currentPid(id) ?? null) : null;
@@ -464,7 +530,7 @@ export function registerLiveServerRoutes(
             ...(livePid ? { base: `/preview/${livePid}/` } : {}),
           } satisfies LiveCapabilityMintResponse;
         }
-        mintLog(request, "legacy", id, undefined, decision.reason ?? "no-match");
+        mintLog(request, "legacy", id, undefined, decision.reason ?? "no-match", principal, poolSkip);
         return {
           success: true,
           ok: true,

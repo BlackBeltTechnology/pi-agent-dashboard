@@ -82,6 +82,18 @@ export interface CanvasAccumulator {
   ) => void;
   /** Reset a session's buffer with no settle (abort / termination). */
   resetTurn: (sessionId: string) => void;
+  /**
+   * Surface the confirm chip for a server a serve tool started (bridge `canvas_server_declare`, R4): the SAME chip path as a
+   * `canvas` server declare — tracked for expiry, NO probe/fetch (the human's tap probes). A repeat for the same session
+   * re-broadcasts, so the client keeps one chip carrying the refreshed `path`/`title`.
+   * See change: enable-remote-preview-origins-by-default (D5).
+   */
+  declareServer: (
+    sessionId: string,
+    port: number,
+    title?: string,
+    extra?: { path?: string; declarationId?: string },
+  ) => void;
 }
 
 /** Map a declare `mode` onto the two-state lifecycle the intent message carries. */
@@ -104,6 +116,17 @@ export function createCanvasAccumulator(
     if (port === undefined) return;
     activeChips.delete(sessionId);
     deps.broadcastServerChipExpire(sessionId, port);
+  }
+
+  /** The chip path shared by a `canvas` server declare and a bridge announcement. */
+  function surfaceChip(
+    sessionId: string,
+    port: number,
+    title: string | undefined,
+    extra: { path?: string; declarationId?: string },
+  ): void {
+    activeChips.set(sessionId, port);
+    deps.broadcastServerChip(sessionId, port, title, extra);
   }
 
   function pushCandidate(
@@ -145,8 +168,7 @@ export function createCanvasAccumulator(
       const result = normalizeCanvasDeclare(args as CanvasDeclareInput | undefined, cwd);
       if (!result.ok) return;
       if ("chip" in result) {
-        activeChips.set(sessionId, result.chip.port);
-        deps.broadcastServerChip(sessionId, result.chip.port, result.chip.title, {
+        surfaceChip(sessionId, result.chip.port, result.chip.title, {
           path: result.chip.path,
           declarationId: callId,
         });
@@ -207,5 +229,8 @@ export function createCanvasAccumulator(
       }
     },
     resetTurn,
+    declareServer(sessionId, port, title, extra) {
+      surfaceChip(sessionId, port, title, { path: extra?.path, declarationId: extra?.declarationId });
+    },
   };
 }

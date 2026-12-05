@@ -14,6 +14,8 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Changed
 
+- **Live previews get their own origin by default (tier 3 port pool `18600-18699`).** Without any `liveServer.previewOrigins` config, a signed-in browser that opens the dashboard by its LAN IP now gets a preview on `http://<ip>:<port>` (root-absolute assets and Vite dev servers work) instead of the `/preview/<pid>/` path. Nothing listens until a preview is opened. If you reach the dashboard through a forwarded or published port inside `18600-18699`, tier 3 is disabled for you with a log line naming the key, or set `liveServer.previewOrigins.portPool: "off"` to opt out explicitly (an invalid value also disables it and never falls back to the default). IP origins on ports `18600-18699` are now treated as preview origins on every IP host (never routed to the dashboard, never CORS-admitted), and the dashboard page CSP no longer allows `http://127.x:*` frames. Refused `/live/<id>/~c/…` and `/preview/…` requests are logged as `reason=capability-unvalidated`. In the Docker image the range is on by default but only mints for a `Host` IP the container owns; see `docker/README.md` "Live previews".
+
 ### Fixed
 
 ## [0.12.1] - 2026-12-05

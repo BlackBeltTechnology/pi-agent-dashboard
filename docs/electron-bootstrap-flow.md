@@ -190,6 +190,7 @@ Runtime identity env (`runtimeIdentityEnv()`): `PI_DASHBOARD_RUNTIME_ID`, `PI_DA
 | Bundled-server missing → `BundledServerMissingError` | corrupted-install signal |
 | Bundle is final runtime fallback | `resolveAndSpawnRuntime` falls through to `bundled` |
 | One writer per runtime state file | server → `request.json`, Electron → `state.json` |
+| Live previews in local window = tier 1 | `loadWithLocalProof(win, http://localhost:<port>)` (`main.ts`). Local proof + loopback Host ⇒ `<label>.localhost` origin. Remote-connect windows load remote address ⇒ behave like browsers (tier 3/5 by Host). No Electron code for tiers. See `architecture.md` § Capability origins and tiers |
 
 ## Zombie adoption
 

@@ -3813,7 +3813,9 @@ flowchart TD
 
 Source: `packages/server/src/live-server/` (`preview-origin.ts`, `preview-dispatch.ts`, `preview-pool.ts`, `preview-preflight.ts`, `preview-path-store.ts`, `preview-reserve.ts`, `preview-viewers.ts`, `preview-path-bridge.ts`, `live-server-proxy.ts`, `live-capability.ts`), `packages/server/src/auth/duplicate-cookie-gate.ts`, `packages/shared/src/preview-origins.ts`, `packages/server/src/routes/live-server-routes.ts`.
 
-Config: `liveServer.previewOrigins` = `{ enabled, wildcard: {suffix, forHosts[], scheme?}, portPool: "a-b", ipDnsSuffix }`.
+Config: `liveServer.previewOrigins` = `{ enabled, wildcard: {suffix, forHosts[], scheme?}, portPool: "a-b" | "off", ipDnsSuffix }`.
+
+Tier 3 on by default (change: enable-remote-preview-origins-by-default). No `portPool` ⇒ resolver applies `PREVIEW_POOL_DEFAULT = "18600-18699"` (`packages/shared/src/preview-origins.ts`). `portPool: "off"` or invalid ⇒ tier 3 off, NO fallback to default. `enabled:false` ⇒ all tiers off. Boot log: `[live-preview] tiers: 1, 3(18600-18699 default), 5`.
 
 ##### Mint negotiation
 - Client `POST /api/live-server/:id/capability` with `accept: ["origin","preview"]`.
@@ -3828,7 +3830,7 @@ First match wins. Tier input = RAW `Host` header + socket peer. Never `request.p
 |---|---|---|---|
 | 1 | Host `localhost` / `127.0.0.1`; peer loopback; no forwarding header; no TLS | `http://<label>.localhost:<port>` | `/` |
 | 2 | Host ∈ `wildcard.forHosts` | `<scheme>://<label>.<suffix>[:port]` | `/` |
-| 3 | login session principal; IPv4 Host the bind answers; pool port free | `http://<ip>:<poolPort>` | `/?k=<one-shot secret>` |
+| 3 | session or paired-device principal (+ network principal in `legacy` trust mode only); IPv4 Host the bind answers; pool port free | `http://<ip>:<poolPort>` | `/?k=<one-shot secret>` |
 | 4 | IPv4 Host; `ipDnsSuffix` set | `http://<label>.<a-b-c-d>.<suffix>[:port]` | `/` |
 | 5 | no earlier tier matches (incl. IPv6 Host, pool full) | dashboard origin | `/preview/<pid>/` |
 | legacy | no/invalid `accept`; or `enabled:false` | dashboard origin | `/live/<id>/~c/<token>/` |
@@ -3842,20 +3844,51 @@ First match wins. Tier input = RAW `Host` header + socket peer. Never `request.p
 
 ##### Tier 3 (port pool)
 - `portPool` `"a-b"`: ≤100 ports, all ≥1024. Excludes dashboard, gateway, TLS, model-proxy ports.
-- Invalid value ⇒ tier 3 off. Logged once.
-- Eligible principal: login session cookie `pi_dash_token` (`Path=/`) only.
+- Default `PREVIEW_POOL_DEFAULT` `18600-18699` (exactly the 100-port cap). Applied in `resolvePreviewOrigins`, not `parsePreviewOrigins`. Dashboard `port` inside range ⇒ tier 3 off, existing log line.
+- `"off"` = tier-3-only opt-out and rollback. Invalid value ⇒ tier 3 off, logged once. Typo never opens a different range.
+- Lazy listeners. Nothing binds at boot. Bind only in `allocate()` for a live capability, on `config.host` (`deps.bindHost()`). Loopback-only dashboard ⇒ loopback-only pool ⇒ tier 3 cannot mint (needs non-loopback IPv4 Host the bind answers: `canServeHost`).
+- Eligible principals: login session (`pi_dash_token`, `Path=/`); paired device; network-trust principal in `legacy` trust mode only (`pair` mode: `admissionTrustedNetworks()` = `[]`, admits nobody). Local principal stays out (tier 1).
+- Relayed mint (forwarding headers, or loopback peer with non-loopback Host) for device/network ⇒ no tier 3. Falls to tier 4/5. Mint log `pool=relayed-mint`.
+- Device/network entry records `peerIp` = mint `request.ip`. Network `principalKey` = `network:<peerIp>`. `findReusable` has peer term.
 - One plain-HTTP listener per live capability, lowest free pool port. `EADDRINUSE` ⇒ skip next port.
 - ≤8 listeners per principal. Pool full ⇒ tier 4/5 with log `pool exhausted`. Never an error.
 - Listener released on every capability deletion: expiry, revoke, eviction, config change, shutdown.
-- Pool ports in `ownPorts`. No target may point at them. Forbidden to mock site.
-- Opt-in in Docker: see `docker/README.md` § Live previews.
+- Pool ports in `ownPorts`. No target may point at them. Forbidden to mock site (`mock-site-serve.ts` duplicate `DEFAULT_POOL`, parity test with `PREVIEW_POOL_DEFAULT`).
+- IP-literal origin inside pool range = preview-shaped (`preview-origin.ts`). Dashboard reached via forwarded/published port in range (`docker -p 18650:8000`, `ssh -L 18650:…`) ⇒ host gate `403`. Remedy `portPool:"off"` or other range.
+- CSP `frame-src http://<ip>:*` only for non-loopback IPv4 Host with resolved pool.
+- Docker: on by default but mints only when Host IP is a container interface. Published-port users stay tier 5. See `docker/README.md` § Live previews.
+- Plain HTTP on LAN. Accepted. Use tier 2 or `portPool:"off"` where confidentiality matters.
+- Mint log: `principal=<kind>`; skipped tier 3 adds `pool=<ineligible-principal|relayed-mint|host-not-bound|disabled|exhausted|principal-cap>`. Guard denial on `/live/<id>/~c/…` and `/preview/…` logs `reason=capability-unvalidated`.
 
 Pool-port request pipeline (in order, first failure stops):
 1. Fixed Host binding. Else `403`.
-2. Minting session cookie matches. Else `404`.
-3. One-shot `?k=` hop: sets host-only `pi_dash_pool_<port>` (`HttpOnly; SameSite=Strict; Path=/`), then redirects to clean URL. `to` must be single-slash root-relative, no `\` or control chars, ≤2048; else `/`.
-4. Later requests: cookie `pi_dash_pool_<port>` required. Else `404`.
-5. `Origin` present ⇒ must equal entry origin. Else `404` (upgrades `403`).
+2. Principal check. Session: minting session cookie matches. Device/network: no dashboard credential on pool port (device cookie `Path=/api/`, never copied). Socket peer must equal `peerIp` (IPv4-mapped form normalised; entry without `peerIp` refuses all). Network arm re-reads `isTrustedSource(…, admissionTrustedNetworks(), …)` per request. Else `404`.
+3. `deps.principalLive(principal)` per request (HTTP + upgrade). Device = `pairedDeviceRegistry.isActive(id)` (O(1)). Fail ⇒ `404` + `revokeByPoolPort(port,"revoked")`. Revoke/expire ends access at next request. Refusal reasons `principal-revoked`, `peer-mismatch`, `network-untrusted`.
+4. One-shot `?k=` hop: sets host-only `pi_dash_pool_<port>` (`HttpOnly; SameSite=Strict; Path=/; Max-Age`), then redirects to clean URL. `Max-Age` = `max(1, ceil((expiresAt - now)/1000))` to capability ABSOLUTE expiry; idle expiry ends earlier. Applies to sessions too. `to` must be single-slash root-relative, no `\` or control chars, ≤2048; else `/`.
+5. Later requests: cookie `pi_dash_pool_<port>` required. Else `404`.
+6. `Origin` present ⇒ must equal entry origin. Else `404` (upgrades `403`).
+
+Revocation:
+- `pairedDeviceRegistry.onRevoked` listener registered AFTER `liveCapabilities` exists ⇒ `revokeByDevice` closes listeners at once.
+- Store `sweep` (60 s) pass over tier-3 entries calls `isPrincipalLive`. Expiry / `pair`-mode flip ends open WS within one sweep.
+- Per-request `principalLive` = backstop.
+
+Accepted residuals:
+- Peer binding is not identity. NAT, CGNAT, VPN, Docker bridge share address.
+- Origin-less same-host cross-port GET reaches sibling pool port with its cookie. Capabilities of one principal not mutually isolated. Prefer `scripts:false` for untrusted previews.
+- Header-less relay from non-loopback address undetectable. Tier 3 `?k=` hop 404s. Remedy `portPool:"off"`.
+- `legacy` mode + wide trusted CIDR: 13 peers × 8 listeners exhaust 100 ports. Degrades to tier 5.
+- Up to 100 `pi_dash_pool_<n>` cookies host-wide. Bounded by `Max-Age` ≤ 2 h.
+
+Viewer visibility:
+- `LiveHeader` `PreviewTierBadge` from `capability.tier`: `1-4` "Own origin (tier N)", `5` "Path preview", `legacy` "Legacy path". `role=status`, text only, i18n `live.tier.*` (en + hu).
+- Tier 5/legacy badge carries remedy hint (port + static targets). Branches on IP vs hostname Host: hostname/tunnel ⇒ points to wildcard domain (tier 3 is plain-http IP only).
+
+Serve-tool chip:
+- `serve_mockup` / `serve_mock_site` emit in-process `mockup:served {kind, port, path, title?, pending?, signal}` (`packages/mockup-loop/src/served-announce.ts`). First listener sets `pending`. 2 s bound. No listener ⇒ no wait.
+- Bridge `packages/extension/src/mockup-served-link.ts` validates port/path, sends WS `canvas_server_declare {requestId, sessionId, port, path, title?}`. Waits ≤1500 ms for `canvas_server_declare_result {requestId, ok}`.
+- Server `canvas-server-declare.ts` takes session from connection. Refuses dashboard-own / pool port via `portRefusal`. Calls `canvasAccumulator.declareServer(...)`. Same confirm chip as `canvas` `kind:'server'`. Probe only on tap. No zero-tap open. Route follows viewer address (tier 1/3/5).
+- Unanswered ⇒ tool text fallback: `localhost` machine-local, not remote-viewable.
 
 ##### Tier 4
 - `ipDnsSuffix` (e.g. `sslip.io`). IPv4 Host only.

@@ -27,21 +27,32 @@ export type ServeResult =
   | { ok: true; port: number; local: string; lan: string | null; root: string; launcher: string; config: string; base: string | null; note?: string }
   | { ok: false; error: string };
 
-/** Ports the mock site must never take: 8000, PI_DASHBOARD_PORT, ~/.pi/dashboard/config.json port + the tier-3 preview pool. */
+/**
+ * The tier-3 preview pool range the host applies when its `portPool` setting is absent. This package is
+ * published standalone and cannot import `shared`, so the value is duplicated; a parity test pins it to
+ * `PREVIEW_POOL_DEFAULT`. See change: enable-remote-preview-origins-by-default (D6).
+ */
+export const DEFAULT_POOL = "18600-18699";
+
+/** Ports the mock site must never take: 8000, PI_DASHBOARD_PORT, ~/.pi/dashboard/config.json port + the effective tier-3 preview pool. */
 function forbiddenPorts(env: NodeJS.ProcessEnv = process.env, home: string = os.homedir()): Set<number> {
   const out = new Set<number>([8000]);
   const p = Number(env.PI_DASHBOARD_PORT);
   if (Number.isInteger(p) && p > 0) out.add(p);
+  // Tier-3 pool ports belong to the dashboard's preview listeners (`liveServer.previewOrigins.portPool`, "a-b", ≤ 100 ports):
+  // absent → the built-in default; `"off"` or invalid → tier 3 is off server-side, so nothing is reserved.
+  let pool: unknown = DEFAULT_POOL;
   try {
     const cfg = JSON.parse(fs.readFileSync(path.join(home, ".pi", "dashboard", "config.json"), "utf8"));
     const c = Number(cfg?.port);
     if (Number.isInteger(c) && c > 0) out.add(c);
-    // Tier-3 pool ports belong to the dashboard's preview listeners (`liveServer.previewOrigins.portPool`, "a-b", ≤ 100 ports).
-    const m = /^(\d{1,5})-(\d{1,5})$/.exec(String(cfg?.liveServer?.previewOrigins?.portPool ?? ""));
-    if (m && Number(m[2]) >= Number(m[1]) && Number(m[2]) - Number(m[1]) < 100) for (let p2 = Number(m[1]); p2 <= Number(m[2]); p2++) out.add(p2);
+    const configured = cfg?.liveServer?.previewOrigins?.portPool;
+    if (configured !== undefined && configured !== null) pool = configured;
   } catch {
     /* no config */
   }
+  const m = /^(\d{1,5})-(\d{1,5})$/.exec(String(pool));
+  if (m && Number(m[2]) >= Number(m[1]) && Number(m[2]) - Number(m[1]) < 100) for (let p2 = Number(m[1]); p2 <= Number(m[2]); p2++) out.add(p2);
   return out;
 }
 

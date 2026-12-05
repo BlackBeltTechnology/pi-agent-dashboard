@@ -110,9 +110,9 @@ describe("mint / reserve / drop lines (E156)", () => {
     const pid = t5.path.split("/")[2];
     const token = legacy.path.split("/")[4];
     expect(lines).toEqual([
-      `[live-preview] mint tier=1 target=vite-5173 h=${previewLogHash(label)} via=localhost:8000 peerLocal=true reason=first-match`,
-      `[live-preview] mint tier=5 target=vite-5173 h=${previewLogHash(pid)} via=localhost:8000 peerLocal=true reason=first-match`,
-      `[live-preview] mint tier=legacy target=vite-5173 via=localhost:8000 peerLocal=true reason=no-accept`,
+      `[live-preview] mint tier=1 target=vite-5173 h=${previewLogHash(label)} via=localhost:8000 peerLocal=true reason=first-match principal=local`,
+      `[live-preview] mint tier=5 target=vite-5173 h=${previewLogHash(pid)} via=localhost:8000 peerLocal=true reason=first-match principal=local`,
+      `[live-preview] mint tier=legacy target=vite-5173 via=localhost:8000 peerLocal=true reason=no-accept principal=local`,
     ]);
     const all = lines.join("\n");
     for (const secret of [label, pid, token, t1.origin]) expect(all).not.toContain(secret);

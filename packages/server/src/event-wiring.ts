@@ -20,12 +20,11 @@ import { handlePathGateRefusal, handlePathYoloRequest } from "./access/agent-yol
 import { announceableGrantStoreId } from "./access/grant-store-id.js";
 import { recordRefusal } from "./access/refusal-ledger.js";
 import { type PendingAttachment, prepareEventForIngest } from "./attachments/attachment-ingest.js";
-import { createPluginOwnership, type PluginOwnership } from "./plugin-ownership.js";
-import { getPluginPolicyRegistry } from "./plugin-policy-registry.js";
 import { createAttachmentResolver } from "./attachments/attachment-resolver.js";
 import { AUTO_NAME_OUTCOMES, autoNameOutcomes } from "./auto-name-outcome-store.js";
 import { choiceToSpawnOptions, resolveSpawnChoice } from "./browser-handlers/spawn-choice.js";
 import { createCanvasAccumulator } from "./canvas/canvas-accumulator.js";
+import { handleCanvasServerDeclare } from "./canvas/canvas-server-declare.js";
 import { readEffectiveCanvasTypes } from "./canvas/canvas-settings.js";
 import type { DirectoryService } from "./directory-service.js";
 import { captureLifecycleTimestamp } from "./embed-lifecycle/lifecycle-event-capture.js";
@@ -42,6 +41,8 @@ import type { PreferencesStore } from "./persistence/preferences-store.js";
 import type { GatewayConn, PiGateway } from "./pi/pi-gateway.js";
 import { computePiBelowFloor, serverPiMinimum } from "./pi/pi-version-skew.js";
 import { sessionCommandRegistry } from "./pi/session-skill-registry.js";
+import { createPluginOwnership, type PluginOwnership } from "./plugin-ownership.js";
+import { getPluginPolicyRegistry } from "./plugin-policy-registry.js";
 import { buildPreferencesUpdate } from "./preferences-relay.js";
 import { scheduleProjectSeed } from "./project-seed.js";
 import { routeReloadFeedback } from "./rpc-keeper/dispatch-reload.js";
@@ -1176,6 +1177,20 @@ export function wireEvents(deps: EventWiringDeps): void {
     if (msg.type === "preview_path_release") {
       const bridge = deps.previewPathBridge?.();
       if (bridge) handlePreviewPathRelease(sessionId, msg, bridge);
+      return;
+    }
+    // Serve-tool announcement (R4): the bridge forwards `mockup:served`; the session is the CONNECTION's `sessionId`
+    // (the gateway's ownership gate already refuses a frame naming another session), the port is checked against the
+    // dashboard-own / pool set, and the SAME confirm chip as a `canvas` server declare surfaces — no probe before the tap.
+    // See change: enable-remote-preview-origins-by-default (D5).
+    if (msg.type === "canvas_server_declare") {
+      piGateway.sendToSession(
+        sessionId,
+        handleCanvasServerDeclare(sessionId, msg, {
+          portRefusal: deps.previewPathBridge?.()?.reserve.portRefusal,
+          declareServer: canvasAccumulator.declareServer,
+        }),
+      );
       return;
     }
     if (msg.type === "path_grant_request") {

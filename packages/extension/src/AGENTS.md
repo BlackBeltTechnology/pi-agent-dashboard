@@ -31,6 +31,7 @@ Files in this directory. One row per source file.
 | `bridge-ticket-client.ts` | Mints the credential a REMOTE bridge needs to open a gateway connection (§6 made TCP bridge auth mandatory). → see `bridge-ticket-client.ts.AGENTS.md` |
 | `bridge-tls-checks.ts` | `checkTlsCall` runs TLS checks in order `tls-only-token`, `tls-verify-disabled`; `certValidationFor`. See change: prove-vault-bridge-tls. |
 | `bridge.ts` | Main bridge extension entry (default export). Connects to dashboard server, forwards pi events via… → see… →… → see `bridge.ts.AGENTS.md` |
+| `canvas-tool.ts` | Registers the `canvas` tool (file/url/server declare; fire-and-forget). Guidelines: declare a loopback server you started (`kind:'server'`), never rely on a pasted `localhost` link when the user may be remote. See change: enable-remote-preview-origins-by-default. |
 | `default-model-apply.ts` | `applyDefaultModel(deps)` → pending model string or `null`. → see `default-model-apply.ts.AGENTS.md` |
 | `command-handler.ts` | Command routing: `!`/`!!` bash, `/compact`, slash commands. → see `command-handler.ts.AGENTS.md` |
 | `connect-target.ts` | `parseConnectTarget()` / `describeConnectTarget()` — parses the overloaded `/dashboard connect <target>`… → see `connect-target.ts.AGENTS.md` |
@@ -65,6 +66,7 @@ Files in this directory. One row per source file.
 | `message-update-coalescer.ts` | Bridge-side coalescer for streaming text snapshots. Exports `COALESCE_WINDOW_MS` (50), class… → see `message-update-coalescer.ts.AGENTS.md` |
 | `model-refresh.ts` | Shared `ModelRegistry.refresh()` handling: `reportRefresh(pending,label)` surfaces abort/per-provider errors… → see `model-refresh.ts.AGENTS.md` |
 | `model-tracker.ts` | Diff-and-send trackers for model / session name / git info / pi version / cwd-missing; `readRunningPiVersion`… → see `model-tracker.ts.AGENTS.md` |
+| `mockup-served-link.ts` | Bridge half of the serve-tool announcement: `createMockupServedLink` sends `canvas_server_declare`, waits ≤ 1500 ms (`RESULT_TIMEOUT_MS`, below the tool's 2 s) for `canvas_server_declare_result`, ignores a later one; `installMockupServedListener` answers neutral `mockup:served` (first listener sets `probe.pending` → `{shown:"canvas"}` / `null`; invalid port/path = unanswered, nothing sent). Shape rules from shared `canvas-server-declare.ts`. Installed in `bridge.ts` next to the base-reservation listener. See change: enable-remote-preview-origins-by-default. |
 | `multiselect-decode.ts` | Pure helper decoding `PromptResponse` into `string[] | undefined`. → see `multiselect-decode.ts.AGENTS.md` |
 | `multiselect-list.ts` | TUI multi-select component implementing pi-tui `ComponentLike`. Exports `MultiSelectList`, `ComponentLike`. → see `multiselect-list.ts.AGENTS.md` |
 | `multiselect-polyfill.ts` | Polyfill `ctx.ui.multiselect`. Exports `polyfillMultiselect`, `PolyfillCtx`. → see `multiselect-polyfill.ts.AGENTS.md` |
