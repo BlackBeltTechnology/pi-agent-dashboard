@@ -713,7 +713,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t MAC_YML < <(find electron-darwin-* -name 'latest-mac.yml' 2>/dev/null || true)
+          # LC_ALL=C sort: arm64 precedes x64 whatever the find order or locale,
+          # so the merged bytes (root path/sha512 included) are deterministic.
+          # See change: add-macos-update-zip (D3).
+          mapfile -t MAC_YML < <(find electron-darwin-* -name 'latest-mac.yml' 2>/dev/null | LC_ALL=C sort || true)
           if [ "${#MAC_YML[@]}" -le 1 ]; then
             echo "${#MAC_YML[@]} latest-mac.yml found — no merge needed"; exit 0
           fi
@@ -759,6 +762,26 @@ jobs:
           fi
           python3 scripts/merge-latest-yml.py --verify "${WIN_YML[0]:-electron-win32-missing/latest.yml}" --version "$RELEASE_VERSION" "${WIN_DIRS[@]}"
 
+      # Fail BEFORE the upload unless the merged latest-mac.yml lists exactly the
+      # DMGs + ZIPs present (blockmaps excluded) with matching sha512 + size,
+      # exactly one ZIP per arch that has a DMG (MacUpdater installs only the
+      # ZIP), the release version (root + every filename), root path/sha512 =
+      # files[0], and minimumSystemVersion. Scoped to electron-darwin-* so the
+      # Windows portable ZIPs cannot satisfy it.
+      # See change: add-macos-update-zip (D3).
+      - name: Verify merged macOS update metadata
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
+        run: |
+          set -euo pipefail
+          mapfile -t MAC_YML < <(find electron-darwin-* -name 'latest-mac.yml' 2>/dev/null | LC_ALL=C sort || true)
+          mapfile -t MAC_DIRS < <(find . -maxdepth 1 -type d -name 'electron-darwin-*' | LC_ALL=C sort)
+          if [ "${#MAC_DIRS[@]}" -eq 0 ]; then
+            echo "no macOS artifacts — nothing to verify"; exit 0
+          fi
+          python3 scripts/merge-latest-yml.py --verify "${MAC_YML[0]:-electron-darwin-missing/latest-mac.yml}" --version "$RELEASE_VERSION" --platform mac "${MAC_DIRS[@]}"
+
       # The merged file is what electron-updater actually reads, so assert the
       # OS gate survived the merge here rather than trusting the per-leg
       # intermediate. test-plan U6. See change: upgrade-electron-runtime.
@@ -801,6 +824,18 @@ jobs:
           check '*.exe' 'latest.yml' 'Windows'
           check '*.dmg' 'latest-mac.yml' 'macOS'
           check '*.AppImage' 'latest-linux.yml' 'Linux'
+          # macOS: a DMG without an update ZIP leaves Macs unable to update
+          # (ERR_UPDATER_ZIP_FILE_NOT_FOUND). Per arch dir, scoped to
+          # electron-darwin-* so a Windows ZIP cannot satisfy it.
+          # See change: add-macos-update-zip (D3).
+          for d in electron-darwin-*; do
+            [ -d "$d" ] || continue
+            if find "$d" -type f -name '*.dmg' 2>/dev/null | grep -q .; then
+              if ! find "$d" -type f -name '*.zip' 2>/dev/null | grep -q .; then
+                echo "::error::$d has a macOS DMG but no update .zip"; fail=1
+              fi
+            fi
+          done
           exit $fail
 
       # The downloadable Claude plugin (claude.ai Customize > Plugins > Upload

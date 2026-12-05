@@ -45,7 +45,7 @@ function make(over: Partial<PathGateDeps> = {}, answers: Array<string | undefine
       readOnly: [AGENT],
       readWrite: [OWN],
       grants,
-      askRead: { agentDirs: [AGENT, "/srv/pi-agent"], ownSessionDir: OWN },
+      askRead: { agentDirs: [AGENT, "/srv/pi-agent"], ownSessionDirs: [OWN] },
     }),
     getGrants: () => [],
     getSensitiveDirs: () => ["/h/.ssh", "/h/.pi"],
@@ -171,7 +171,7 @@ describe("RootsProvider carve-out set", () => {
       const r = await mk({ sessionDir: "/h/.pi/agent/sessions/own" }).roots([], false, "/w/repo");
       const dirs = r.askRead?.agentDirs ?? [];
       expect(dirs).toEqual(expect.arrayContaining([nodePath.join(os.homedir(), ".pi", "agent"), "/srv/pi-agent", "/opt/third"]));
-      expect(r.askRead?.ownSessionDir).toBe("/h/.pi/agent/sessions/own");
+      expect(r.askRead?.ownSessionDirs).toEqual(["/h/.pi/agent/sessions/own"]);
     } finally {
       if (prev === undefined) delete process.env.PI_CODING_AGENT_DIR;
       else process.env.PI_CODING_AGENT_DIR = prev;

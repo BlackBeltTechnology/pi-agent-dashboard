@@ -514,10 +514,11 @@ jobs:
       # ships its own AppRun and needs no patch. See change:
       # fix-electron-auto-update-pipeline.)
 
-      # ── macOS: Forge package (signs) → electron-builder DMG + metadata ──
+      # ── macOS: Forge package (signs) → electron-builder DMG + ZIP + metadata ──
       # forge.config.ts no longer has a DMG maker; electron-builder produces the
-      # DMG from the Forge-packaged .app via --prepackaged so the build also
-      # emits latest-mac.yml + app-update.yml that electron-updater needs.
+      # DMG and the update ZIP from the Forge-packaged .app via --prepackaged so
+      # the build also emits latest-mac.yml + app-update.yml that
+      # electron-updater needs (MacUpdater installs the ZIP).
       # forge package applies osxSign/osxNotarize (gated on APPLE_IDENTITY);
       # CSC_IDENTITY_AUTO_DISCOVERY=false stops electron-builder re-signing.
       # See change: fix-electron-auto-update-pipeline (D1).
@@ -560,12 +561,16 @@ jobs:
           node scripts/assert-bundle-file-budget.mjs "$APP_PATH/Contents/Resources" --platform darwin --arch ${{ matrix.arch }}
           node scripts/assert-packaged-preloads.mjs
           bash scripts/codesign-strict-check.sh "$APP_PATH"
-          # 2. Wrap into a DMG + emit latest-mac.yml + app-update.yml. Do NOT
-          #    re-sign (Forge already did): disable cert auto-discovery.
+          # 2. Wrap into a DMG + update ZIP and emit latest-mac.yml +
+          #    app-update.yml. Do NOT re-sign (Forge already did): disable cert
+          #    auto-discovery. `--mac` names no target: electron-builder.yml
+          #    mac.target [dmg, zip] is the single source of truth (a CLI target
+          #    would override it and drop the ZIP). See change: add-macos-update-zip.
           export CSC_IDENTITY_AUTO_DISCOVERY=false
-          # Tag the DMG basename by host arch so the arm64 + x64 legs don't
-          # collide on upload (softprops dedups by basename).
-          npx electron-builder --mac dmg \
+          # Tag the DMG/ZIP basenames by host arch so the arm64 + x64 legs don't
+          # collide on upload (softprops dedups by basename); MacUpdater routes
+          # on the `arm64` token in the ZIP URL.
+          npx electron-builder --mac \
             --prepackaged "$APP_PATH" \
             --config electron-builder.yml \
             -c.mac.artifactName='PI-Dashboard-${version}-${{ matrix.arch }}.${ext}' \
@@ -654,6 +659,29 @@ jobs:
           node packages/electron/scripts/inject-update-min-system-version.mjs "$MAC_YML"
           echo "--- $MAC_YML ---"
           cat "$MAC_YML"
+
+      - name: Verify the macOS update ZIP round-trips the .app
+        # The ZIP is what Squirrel.Mac installs. Extract it OUTSIDE out/ (so no
+        # later `find out …` step or the out/make/** upload sees the copy) and
+        # require: (1) the same files (path · mode · sha256) and symlinks
+        # (target) as the source .app, (2) codesign-strict-check.sh passes on the
+        # extracted .app, (3) strict codesign --verify agrees on source and
+        # extracted (meaningful once builds are Developer-ID signed). Nothing is
+        # signed or altered. test-plan E15. See change: add-macos-update-zip (D4).
+        if: matrix.platform == 'darwin'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd packages/electron
+          APP_PATH=$(find out -maxdepth 2 -name '*.app' -type d | head -1)
+          ZIP=$(find out/make -maxdepth 2 -type f -name 'PI-Dashboard-*-${{ matrix.arch }}.zip' | head -1)
+          if [ -z "$APP_PATH" ] || [ -z "$ZIP" ]; then
+            echo "::error::macOS update ZIP or source .app missing (app='$APP_PATH' zip='$ZIP')"
+            find out/make -maxdepth 2 -type f | head -30 || true
+            exit 1
+          fi
+          ls -l "$ZIP" "$ZIP.blockmap" 2>/dev/null || true
+          bash scripts/zip-roundtrip-check.sh "$APP_PATH" "$ZIP"
 
       - name: Smoke the AppImage on Ubuntu 22.04 (glibc floor)
         # test-plan X4. Electron majors have moved the glibc floor before, and

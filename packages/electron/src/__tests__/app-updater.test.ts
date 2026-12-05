@@ -1,12 +1,12 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  initAutoUpdater,
-  classifyUpdateError,
-  checkForUpdatesNow,
-  downloadAndInstall,
-  quitAndInstall,
   __setTestAutoUpdater,
   type AppUpdateCallbacks,
+  checkForUpdatesNow,
+  classifyUpdateError,
+  downloadAndInstall,
+  initAutoUpdater,
+  quitAndInstall,
 } from "../lib/app-updater.js";
 
 describe("app-updater", () => {
@@ -117,7 +117,7 @@ describe("download vs quit are distinct entry points", () => {
     const downloadUpdate = vi.fn();
     const quitAndInstallFn = vi.fn();
     __setTestAutoUpdater({ downloadUpdate, quitAndInstall: quitAndInstallFn });
-    downloadAndInstall();
+    downloadAndInstall("1.0.0");
     expect(downloadUpdate).toHaveBeenCalledOnce();
     expect(quitAndInstallFn).not.toHaveBeenCalled();
     quitAndInstall();
