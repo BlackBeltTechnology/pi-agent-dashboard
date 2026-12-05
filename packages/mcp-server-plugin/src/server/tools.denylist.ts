@@ -166,6 +166,7 @@ export const DENYLIST: readonly DenylistEntry[] = [
   { pattern: "browser_relay_input", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "browser_relay_subscribe", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "browser_relay_unsubscribe", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
+  { pattern: "btw_command", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "clear_followup_entries", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "clear_steering_entries", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "close_inline_terminal", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },

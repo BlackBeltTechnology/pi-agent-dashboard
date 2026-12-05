@@ -22,6 +22,7 @@ import {
   type LifecycleAction,
 } from "../browser-handlers/session-lifecycle.js";
 import { sendTierRefusal, tierRefusalFor } from "../auth/route-tier-gate.js";
+import { btwSendRefusal } from "../btw-gate.js";
 import { attachRenameTarget, detachShouldClearName } from "../openspec/proposal-attach-naming.js";
 import type { BrowserGateway } from "../pairing/browser-gateway.js";
 import { requestArchive } from "../browser-handlers/session-meta-handler.js";
@@ -174,6 +175,14 @@ export function registerSessionApi(fastify: FastifyInstance, deps: SessionApiDep
       // `prompt_received`, which is what makes delivery observable without
       // gating this response on a round trip.
       // See change: fix-spawn-correlation-ttl-coupling (D7).
+      // Side-thread gate (D2): a `/btw` prompt for a session without the `btw`
+      // capability is refused visibly, before anything is forwarded.
+      // `sendToSession` enforces the same rule. See change: add-btw-side-thread.
+      const btwRefusal = btwSendRefusal(result.session, { type: "send_prompt", text });
+      if (btwRefusal) {
+        reply.code(409);
+        return { success: false, transmitted: false, error: btwRefusal } satisfies ApiResponse;
+      }
       const promptId = randomUUID();
       const sent = piGateway.sendToSession(id, {
         type: "send_prompt",

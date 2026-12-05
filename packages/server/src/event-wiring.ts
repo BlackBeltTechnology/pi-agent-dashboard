@@ -25,6 +25,7 @@ import { getPluginPolicyRegistry } from "./plugin-policy-registry.js";
 import { createAttachmentResolver } from "./attachments/attachment-resolver.js";
 import { AUTO_NAME_OUTCOMES, autoNameOutcomes } from "./auto-name-outcome-store.js";
 import { choiceToSpawnOptions, resolveSpawnChoice } from "./browser-handlers/spawn-choice.js";
+import { sendPromptExplainingBtwRefusal as sendPromptWithBtwGate } from "./btw-gate.js";
 import { createCanvasAccumulator } from "./canvas/canvas-accumulator.js";
 import { readEffectiveCanvasTypes } from "./canvas/canvas-settings.js";
 import type { DirectoryService } from "./directory-service.js";
@@ -523,6 +524,9 @@ export function wireEvents(deps: EventWiringDeps): void {
     if (piGateway.getConnectedSessionIds().length === 0) {
       invalidateCatalogue();
     }
+    // Arm the side-thread bridge-lost grace (10 s, then the in-flight turn is
+    // marked interrupted). See change: add-btw-side-thread (D8).
+    if (disconnectedSessionId) browserGateway.btwRelay.onBridgeLost(disconnectedSessionId);
     // A gate prompt cannot be answered through a closed bridge: drop the derived
     // flag now; the replay exit re-derives it from the replayed prompts.
     // See change: ask-agent-file-access-in-chat (D7).
@@ -758,6 +762,9 @@ export function wireEvents(deps: EventWiringDeps): void {
     // reap) that never produce an inbound `session_unregister` message.
     // See change: fix-spawn-correlation-ttl-coupling (D7).
     pendingPromptAcks?.evictSession(sessionId);
+    // The side-thread cache (and its grace timer) dies with the session.
+    // See change: add-btw-side-thread (D8).
+    browserGateway.btwRelay.forget(sessionId);
     const session = sessionManager.get(sessionId);
     if (session) {
       // Liveness + the death reason are written eagerly by `onEnded` above (the
@@ -1133,6 +1140,22 @@ export function wireEvents(deps: EventWiringDeps): void {
     };
   }
 
+  /**
+   * Registration-time `send_prompt` (initial prompt, pending resume): a `/btw`
+   * prompt for a session without the capability is explained in its chat
+   * instead of being dropped silently. See change: add-btw-side-thread (D2).
+   */
+  const sendPromptExplainingBtwRefusal = (
+    sessionId: string,
+    msg: Extract<import("@blackbelt-technology/pi-dashboard-shared/protocol.js").ServerToExtensionMessage, { type: "send_prompt" }>,
+  ): void => {
+    sendPromptWithBtwGate(
+      { sessionManager, piGateway, eventStore, broadcastEvent: (sid, seq, ev) => browserGateway.broadcastEvent(sid, seq, ev) },
+      sessionId,
+      msg,
+    );
+  };
+
   const coreGatewayEventHandler = (sessionId: string, msg: ExtensionToServerMessage, conn?: GatewayConn): void => {
     // Any processed bridge message keeps a replaying session out of the idle
     // exit (prompt re-sends count, not only event_forward).
@@ -1155,6 +1178,18 @@ export function wireEvents(deps: EventWiringDeps): void {
       // `conn` is the SENDING socket's own origin + channel (never the session record's).
       // See change: harden-bridge-session-claim (D3).
       dispatchPluginRequest?.(sessionId, msg, conn);
+      return;
+    }
+
+    // Side thread (D8): cache + fan out, never stored as chat events. Early
+    // and allocation-light — one frame per streamed delta.
+    // See change: add-btw-side-thread.
+    if (msg.type === "btw_delta") {
+      browserGateway.btwRelay.onDelta(msg);
+      return;
+    }
+    if (msg.type === "btw_state") {
+      browserGateway.btwRelay.onState(sessionId, msg.state);
       return;
     }
 
@@ -1701,6 +1736,9 @@ export function wireEvents(deps: EventWiringDeps): void {
 
     if (msg.type === "session_register") {
       if (!msg.provisional) deps.onBridgeRegister?.(sessionId, msg.extensionIdentity, msg.sessionFile);
+      // A bridge back within the grace cancels the side-thread interruption; its
+      // follow-up `btw_state` resynchronizes. See change: add-btw-side-thread (D8).
+      if (!msg.provisional) browserGateway.btwRelay.onBridgeBack(sessionId);
       // Release the bridge's held plugin declarations: manifest ownership table.
       // See change: move-subagents-to-plugin (D1).
       piGateway.sendToSession(sessionId, pluginOwnership.table());
@@ -2028,7 +2066,7 @@ export function wireEvents(deps: EventWiringDeps): void {
           // applies the compat switch before the run starts.
           // See change: retire-anthropic-messages-bridge (design D3, #E10).
           piGateway.sendToSession(sessionId, buildPreferencesUpdate(preferencesStore));
-          piGateway.sendToSession(sessionId, { type: "send_prompt", sessionId, text: prompt });
+          sendPromptExplainingBtwRefusal(sessionId, { type: "send_prompt", sessionId, text: prompt });
         }
       }
 
@@ -2158,7 +2196,7 @@ export function wireEvents(deps: EventWiringDeps): void {
 
       const pendingResume = browserGateway.pendingResumeRegistry.consume(msg.cwd);
       if (pendingResume) {
-        piGateway.sendToSession(sessionId, {
+        sendPromptExplainingBtwRefusal(sessionId, {
           type: "send_prompt",
           sessionId,
           text: pendingResume.text,
