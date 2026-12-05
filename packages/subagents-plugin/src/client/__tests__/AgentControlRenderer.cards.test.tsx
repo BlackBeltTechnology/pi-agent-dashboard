@@ -407,3 +407,31 @@ describe("unknown details (#X3)", () => {
     expect(v.queryAllByTestId("roster-row")).toHaveLength(0);
   });
 });
+
+describe("CodeRabbit round 1 regressions", () => {
+  it("a finished call keeps a record's asking state when live state lacks the question", () => {
+    setMap(asSub("ask", "Asker", "running"));
+    const v = renderControl({ action: "wait" }, { agents: [record("bg-ask", "ask", "Asker", "running", { asking: '⏸asking q7 "Proceed?" (3s)' })] });
+    expect(v.getByTestId("roster-row").getAttribute("data-state")).toBe("asking");
+    expect(v.getByTestId("roster-question-text").textContent).toBe("Proceed?");
+  });
+
+  it("a progress row finished in live state shows the live outcome", () => {
+    setMap(asSub("A", "spike", "completed", { backgroundId: "bg-cd0b64", result: "spike done" }));
+    const v = renderControl({ action: "wait", ids: ["bg-cd0b64"] }, { progress: ["bg-cd0b64"] }, "Waiting…", "running");
+    expect(v.getByTestId("roster-row").getAttribute("data-state")).toBe("done");
+    expect(v.getByTestId("roster-outcome").textContent).toBe("spike done");
+  });
+
+  it("a blocking wait scoped by agent id still lists the agent's progress row", () => {
+    setMap(asSub("c6cbe8a9-4623", "spike", "running", { backgroundId: "bg-cd0b64" }));
+    const v = renderControl({ action: "wait", ids: ["c6cbe8a9"] }, { progress: ["bg-cd0b64"] }, "Waiting…", "running");
+    expect(titles(v)).toEqual(["spike"]);
+  });
+
+  it("wait footers render with the plain-text fallback", () => {
+    const v = renderControl({ action: "wait" }, { nothingToWait: true }, "Nothing to wait for.");
+    expect(v.getByTestId("agent-control-plain").textContent).toBe("Nothing to wait for.");
+    expect(v.getAllByTestId("agent-control-footer").map((e) => e.getAttribute("data-flag"))).toEqual(["nothingToWait"]);
+  });
+});

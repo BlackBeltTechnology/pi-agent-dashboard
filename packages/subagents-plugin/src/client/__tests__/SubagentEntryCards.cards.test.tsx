@@ -240,3 +240,21 @@ describe("subagents:run card (#E26–#E29, #F1, #X1, #X2)", () => {
     expect(v.queryByTestId("run-timeline")).toBeNull();
   });
 });
+
+describe("CodeRabbit round 1 regressions (run card)", () => {
+  const body = (data: Record<string, unknown>) => JSON.stringify({ id: "bg-f30fa1", agentId: "A", run: 1, ...data });
+
+  it("an empty fetched result replaces the stored outcome", () => {
+    const b = body({ status: "completed", result: "Stored result" });
+    const v = render(<SubagentRunCard {...runProps(b, { entryId: "e1", expanded: true, payload: { result: "", details: { entries: [] } } })} />);
+    expect(v.queryByTestId("roster-outcome")).toBeNull();
+    expect(v.container.textContent).not.toContain("Stored result");
+  });
+
+  it("identity comes from the entry before session state", () => {
+    setMap(asSub("A", { displayName: "Impl", backgroundId: "bg-f30fa1" }));
+    const v = render(<SubagentRunCard {...runProps(body({ status: "completed", result: "ok", subagentType: "CodeReviewer", description: "Review" }))} />);
+    expect(v.getByTestId("roster-row-title").textContent).toBe("CodeReviewer");
+    expect(v.getByTestId("roster-row-task").textContent).toBe("Review");
+  });
+});

@@ -119,6 +119,13 @@ function scopeOf(input: Data): string[] | undefined {
   return str(input.id) ? [input.id as string] : undefined;
 }
 
+/** A progress record plus the agent id its `bg-` id resolves to (Open rule), when one does. */
+function withResolvedAgentId(r: Data, subagents: ReadonlyMap<string, SubagentState>): Data {
+  if (str(r.agentId)) return r;
+  const agentId = resolveOpenAgent(subagents, { bgId: str(r.id) });
+  return agentId ? { ...r, agentId } : r;
+}
+
 /** Canonical identity of a result agent record. */
 const canonOf = (r: Data): string => str(r.agentId) ?? str(r.id) ?? "";
 
@@ -187,10 +194,14 @@ function agentView(
   let activity = str(r.activity);
   // Snapshot authority: a finished record keeps its own state. Live state drives
   // only rows the snapshot shows as live (or does not know).
+  let liveView: ReturnType<typeof viewOfSubagent> | undefined;
   if (!snapshotFinal && sub) {
-    const v = viewOfSubagent(sub);
-    state = LIVE_STATE[v.state];
-    if (blocking && v.state === "running") activity = v.latest ?? activity;
+    liveView = viewOfSubagent(sub);
+    state = LIVE_STATE[liveView.state];
+    // A finished call keeps the record's question when live state has none; a blocking
+    // wait follows live state (an answer moves the row back to running).
+    if (!blocking && recState === "asking" && state === "running") state = "asking";
+    if (blocking && liveView.state === "running") activity = liveView.latest ?? activity;
   }
   const title = sub?.displayName ?? str(r.subagent_type) ?? (sub ? typeLabel(sub) : undefined) ?? bgId ?? agentId ?? "?";
   const view: RosterView = {
@@ -227,6 +238,11 @@ function agentView(
     const failed = state === "failed";
     const text = failed ? (str(r.error) ?? str(r.result) ?? str(mailOut?.text)) : (str(r.result) ?? str(mailOut?.text));
     if (text) view.outcome = { text, failed };
+  } else if (sub && liveView && FINISHED_STATES.has(state)) {
+    // No terminal snapshot: the outcome comes from the same live observation as the state.
+    const failed = state === "failed";
+    const text = failed ? (str(sub.error) ?? str(sub.result)) : str(sub.result);
+    if (text) view.outcome = { text, failed };
   }
   return view;
 }
@@ -251,6 +267,8 @@ export function buildControlModel(
 
   // An ended wait without final details knows only the ids (→ Unknown unless resolved).
   let list: Data[] = records ?? (blocking ? progressRecords(progress ?? [], text) : (progress ?? []).map((id) => ({ id })));
+  // Progress names agents by `bg-` id only: add the resolved agent id so an agent-id scope matches.
+  if (!records) list = list.map((r) => withResolvedAgentId(r, subagents));
   const scope = scopeOf(input);
   if (scope) {
     const chosen = scopeMatch(list, scope);
@@ -520,7 +538,14 @@ export function AgentControlRenderer({ toolInput, toolDetails, result, status, s
   // blocking wait keeps the card so its budget bar shows.
   const plainOnly = !isError && !isMessages && !resultRows && !model.rows && !truncated;
   const budget = blocking && action === "wait" && typeof startedAt === "number";
-  if (plainOnly && !budget) return <PlainResult text={result} />;
+  const footer =
+    !blocking &&
+    action === "wait" &&
+    (toolDetails?.timedOut === true ||
+      toolDetails?.interrupted === true ||
+      toolDetails?.nothingToWait === true ||
+      typeof toolDetails?.clampedTimeoutS === "number");
+  if (plainOnly && !budget && !footer) return <PlainResult text={result} />;
 
   const rows = model.rows ?? [];
   const running = rows.filter((r) => r.view.state === "running");

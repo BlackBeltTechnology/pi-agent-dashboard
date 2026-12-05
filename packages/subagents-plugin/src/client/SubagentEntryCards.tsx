@@ -329,12 +329,14 @@ export function SubagentRunCard({ body, sessionId, entryId, expanded, onToggle, 
   const openAgentId = resolveOpenAgent(subagents, { agentId, bgId });
   const sub = openAgentId ? subagents.get(openAgentId) : undefined;
   const run = num(data.run);
-  const fullResult = str(shown?.result);
+  // A fetched result replaces the stored one, even when empty.
+  const fullResult = typeof shown?.result === "string" ? shown.result : undefined;
   const outcomeText = fullResult ?? result;
   const view: RosterView = {
     key: bgId ?? agentId ?? "run",
     bgId: bgId ?? agentId,
-    title: sub?.displayName ?? str(data.subagentType) ?? (sub ? typeLabel(sub) : undefined) ?? bgId ?? agentId ?? "subagent",
+    // Identity from the entry first, session state as the fallback (older entries).
+    title: str(data.subagentType) ?? sub?.displayName ?? (sub ? typeLabel(sub) : undefined) ?? bgId ?? agentId ?? "subagent",
     type: str(data.subagentType) ?? sub?.type,
     task: str(data.description) ?? (sub?.description || undefined),
     state,
