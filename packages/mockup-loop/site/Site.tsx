@@ -55,6 +55,34 @@ const drives = (f: Frame, side: "current" | "proposed") => scripted(f) && ((f.si
 const letter = (k: number) => String.fromCharCode(97 + k);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
+/**
+ * Play gate exit: while `active`, call `stop` when the reviewer leaves (scrolls `ref` off screen
+ * with wheel / touch / keys, or hides the tab). A layout shift without input brings `ref` back.
+ */
+function useStopOnLeave(ref: { current: HTMLElement | null }, active: boolean, stop: () => void): void {
+  const stopRef = useRef(stop);
+  stopRef.current = stop;
+  useEffect(() => {
+    const el = ref.current;
+    if (!active || !el) return;
+    let userMoved = false;
+    const moved = (e: Event) => { if (e.isTrusted) userMoved = true; };
+    const inputs = ["wheel", "touchmove", "keydown"] as const;
+    for (const ev of inputs) addEventListener(ev, moved, { passive: true });
+    const fromPane = (e: MessageEvent) => { if (e.data?.mkInput && originOk(e) && fromChildFrame(e.source)) userMoved = true; };
+    addEventListener("message", fromPane);
+    const io = new IntersectionObserver((es) => {
+      if (es.some((e) => e.isIntersecting)) return;
+      if (userMoved) stopRef.current();
+      else el.scrollIntoView({ block: "nearest" });
+    });
+    io.observe(el);
+    const onVis = () => { if (document.hidden) stopRef.current(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { io.disconnect(); document.removeEventListener("visibilitychange", onVis); for (const ev of inputs) removeEventListener(ev, moved); removeEventListener("message", fromPane); };
+  }, [ref, active]);
+}
+
 /** Steps side by side: each card is a ref target `<id>/<n>/proposed/step-<k>`. */
 function Strip({ f, base, n }: { f: Frame; base: string; n: number }): ReactElement {
   return (
@@ -72,27 +100,40 @@ function Strip({ f, base, n }: { f: Frame; base: string; n: number }): ReactElem
   );
 }
 
-/** Steps animated in one pane: 2.5 s per step, Pause/Play, one dot per step. */
+/**
+ * Steps animated in one pane: stopped until ▶ is clicked, then 2.5 s per step, once (Replay
+ * restarts). A dot jumps to its step. Leaving (scrolled away, tab hidden) stops it at once.
+ * Phone players load only the shown step.
+ */
 function Player({ f, n, base }: { f: Frame; n: number; base: string }): ReactElement {
   const steps = f.steps!;
   const phone = !!f.phone;
   const [k, setK] = useState(0);
-  const [playing, setPlaying] = useState(true);
+  const [playing, setPlaying] = useState(false);
+  const [touched, setTouched] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!playing) return;
-    const t = setInterval(() => setK((x) => (x + 1) % steps.length), 2500);
+    // Plays once: stops on the last step.
+    const t = setInterval(() => setK((x) => { if (x + 1 >= steps.length) { setPlaying(false); return x; } return x + 1; }), 2500);
     return () => clearInterval(t);
   }, [playing, steps.length]);
+  useStopOnLeave(box, playing, () => { setPlaying(false); setTouched(false); setK(0); });
   return (
-    <div className="mk-player" style={{ width: phone ? undefined : f.width ?? 320 }}>
+    <div className="mk-player" ref={box} style={{ width: phone ? undefined : f.width ?? 320 }}>
       <div className={`mk-canvas mk-stage${phone ? " mk-stage-phone" : ""}`}>
         <InPlayer.Provider value={true}>
-          {steps.map((s, i) => <div key={i} className={`mk-scene${i === k ? " on" : ""}`} aria-hidden={i !== k} inert={i !== k}>{phone ? <PaneFrame spec={`${base}/step-${i + 1}`} phone /> : paneContent(f, s.proposed)}</div>)}
+          {steps.map((s, i) => <div key={i} className={`mk-scene${i === k ? " on" : ""}`} aria-hidden={i !== k} inert={i !== k}>{phone ? (i === k ? <PaneFrame spec={`${base}/step-${i + 1}`} phone lazy /> : null) : paneContent(f, s.proposed)}</div>)}
         </InPlayer.Provider>
+        {!playing && !touched ? (
+          <button type="button" className="mk-play-ov" aria-label="Play animation" onClick={() => { setTouched(true); setPlaying(true); }}>
+            <span className="mk-play-ic" aria-hidden>▶</span><span>Play</span>
+          </button>
+        ) : null}
       </div>
       <div className="mk-dots">
-        <button type="button" className="mk-btn mk-pp" onClick={() => setPlaying((p) => !p)}>{playing ? "Pause" : "Play"}</button>
-        {steps.map((s, i) => <button key={i} type="button" className={`mk-dot${i === k ? " on" : ""}`} aria-label={`Step ${n}${letter(i)} ${s.label}`} onClick={() => { setK(i); setPlaying(false); }} />)}
+        <button type="button" className="mk-btn mk-pp" onClick={() => { setTouched(true); if (!playing && k === steps.length - 1) setK(0); setPlaying((p) => !p); }}>{playing ? "Pause" : touched && k === steps.length - 1 ? "Replay" : "Play"}</button>
+        {steps.map((s, i) => <button key={i} type="button" className={`mk-dot${i === k ? " on" : ""}`} aria-label={`Step ${n}${letter(i)} ${s.label}`} onClick={() => { setK(i); setPlaying(false); setTouched(true); }} />)}
         <span className="mk-dot-l">{n}{letter(k)} {steps[k].label}</span>
       </div>
     </div>
@@ -102,16 +143,16 @@ function Player({ f, n, base }: { f: Frame; n: number; base: string }): ReactEle
 function Overview({ m }: { m: M }): ReactElement {
   return (
     <nav className="mk-ov" aria-label="Frames">
-      {locateKinds(m).map((k) => (
-        <a key={k} href={`#${m.id}/${k}`} className="mk-ov-card">
+      {m.locate ? (
+        <a href={`#${m.id}/locate`} className="mk-ov-card">
           <span className="mk-ov-n">L</span>
           <span className="mk-ov-b">
-            <b>{k === "locate" ? "Locate" : "Locate (phone)"}</b>
+            <b>Locate</b>
             <span className="mk-ov-why">Where the part lives and how to get there</span>
-            <span className="mk-ov-chips"><span className="mk-chip mk-chip-ok">{(k === "locate" ? m.locate! : m.locate!.phone!).script.length}-step walk</span>{k === "locate-phone" ? <span className="mk-chip">phone</span> : null}</span>
+            <span className="mk-ov-chips"><span className="mk-chip mk-chip-ok">{m.locate.script.length}-step walk</span>{m.locate.phone ? <span className="mk-chip">+ phone</span> : null}</span>
           </span>
         </a>
-      ))}
+      ) : null}
       {m.frames.map((f, i) => (
         <a key={i} href={`#${m.id}/${i + 1}`} className="mk-ov-card">
           <span className="mk-ov-n">{i + 1}</span>
@@ -155,26 +196,8 @@ function StepsPane({ f, n, base, reducedMotion }: { f: Frame; n: number; base: s
   );
 }
 const pane = (m: M, i: number, f: Frame, side: "current" | "proposed") =>
-  isolated(m, f) ? <PaneFrame spec={`${m.id}/${i + 1}/${side}`} phone={!!f.phone} width={f.width} lazy={!f.phone} scripted={drives(f, side)} />
+  isolated(m, f) ? <PaneFrame spec={`${m.id}/${i + 1}/${side}`} phone={!!f.phone} width={f.width} lazy scripted={drives(f, side)} steps={f.script?.map((s) => s.say)} />
     : <RefBase.Provider value={`${m.id}/${i + 1}/${side}`}><div className="mk-canvas">{paneContent(f, side === "current" ? f.current : f.proposed)}</div></RefBase.Provider>;
-
-/** Reduced motion: one live pane per step, paused right after it (ids `<id>/<n>/<side>/step-<k>`). */
-function ScriptStrip({ m, f, n, side }: { m: M; f: Frame; n: number; side: "current" | "proposed" }): ReactElement {
-  const base = `${m.id}/${n}/${side}`;
-  return (
-    <div className="mk-strip">
-      {f.script!.map((s, k) => (
-        <div key={k} className="mk-step-wrap">
-          {k > 0 ? <span className="mk-arrow" aria-hidden>→</span> : null}
-          <div className="mk-step" id={refId(`${base}/step-${k + 1}`)}>
-            <RefLink to={`${base}/step-${k + 1}`} className="mk-step-l"><b>{n}{letter(k)}</b> {s.say}</RefLink>
-            <PaneFrame spec={`${base}/step-${k + 1}`} phone={!!f.phone} width={f.width} lazy={!f.phone} />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 /** One frame: header, `why`, then Current | Proposed panes, its script, or its steps. */
 function FrameView({ m, f, i, reducedMotion }: { m: M; f: Frame; i: number; reducedMotion: boolean }): ReactElement {
@@ -182,11 +205,10 @@ function FrameView({ m, f, i, reducedMotion }: { m: M; f: Frame; i: number; redu
   const ref = `${m.id}/${i + 1}`;
   const side = (s: "current" | "proposed") => {
     const label = s === "current" ? "Current" : f.current === undefined ? "New" : "Proposed";
-    const strip = reducedMotion && drives(f, s);
     return (
-      <div className={`mk-pane${strip ? " mk-pane-steps" : ""}`} id={refId(`${ref}/${s}`)} style={strip ? undefined : { width: w }}>
+      <div className="mk-pane" id={refId(`${ref}/${s}`)} style={{ width: w }}>
         <RefLink to={`${ref}/${s}`} className={`mk-lab ${s === "current" ? "mk-bad" : "mk-ok"}`}>{label}</RefLink>
-        {strip ? <ScriptStrip m={m} f={f} n={i + 1} side={s} /> : pane(m, i, f, s)}
+        {pane(m, i, f, s)}
       </div>
     );
   };
@@ -262,6 +284,9 @@ function PaneOnly({ spec }: { spec: string }): ReactElement {
     apply(); addEventListener("storage", apply); dark.addEventListener("change", apply);
     document.body.classList.add("mk-pane-only", f?.phone ? "mk-pane-phone" : "mk-pane-wide");
     if (locate) document.body.classList.add("mk-pane-locate");
+    // Real scroll input over a pane counts as the reviewer leaving (play gate); scripted input is untrusted.
+    const input = (e: Event) => { if (e.isTrusted) parent.postMessage({ mkInput: 1 }, postTarget()); };
+    for (const ev of ["wheel", "touchmove", "keydown"]) addEventListener(ev, input, { passive: true });
     const post = () => parent.postMessage({ mkPane: spec, h: document.documentElement.scrollHeight }, postTarget());
     const ro = new ResizeObserver(post); ro.observe(document.body);
     // The observer alone can miss a late-committing runtime pane (the first height posted is the empty 240 and the body box then
@@ -302,22 +327,72 @@ function PaneOnly({ spec }: { spec: string }): ReactElement {
 
 type Health = { completed: number; failed: number; error?: string };
 type GateView = "playing" | "held" | "busy" | "stopped";
+/** A pre-rendered first state of a scripted pane (`mock-thumbs`), current for its mock's version. */
+type Thumb = { w: number; h: number; url: string };
+let thumbsP: Promise<Record<string, Thumb>> | null = null;
+/** Fetch the thumbnail index once per page; stale (other mock version) thumbnails are dropped. */
+function loadThumbs(): Promise<Record<string, Thumb>> {
+  thumbsP ??= fetch(`${BASE}__mock/thumbs`).then((r) => r.json()).then((d: { versions?: Record<string, string>; thumbs?: Record<string, { w: number; h: number; v: string; file: string }> }) => {
+    const out: Record<string, Thumb> = {};
+    for (const [spec, t] of Object.entries(d.thumbs ?? {})) {
+      if (t.v && t.v === d.versions?.[spec.split("/")[0]]) out[spec] = { w: t.w, h: t.h, url: `${BASE}__mock/thumb/${t.file}.png?v=${t.v}` };
+    }
+    return out;
+  }).catch(() => ({}));
+  return thumbsP;
+}
+function useThumb(spec: string, width: number, enabled: boolean): Thumb | null {
+  const [t, setT] = useState<Thumb | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    let alive = true;
+    void loadThumbs().then((m) => { const x = m[spec]; if (alive) setT(x && x.w === width ? x : null); });
+    return () => { alive = false; };
+  }, [spec, width, enabled]);
+  return t;
+}
+/** Fullscreen for `ref`: toggle + the zoom that fits a `w` x `h` box to the screen (null when not fullscreen). */
+function useFullscreen(ref: { current: HTMLElement | null }, w: number, h: number): { zoom: number | null; toggle: () => void } {
+  const [zoom, setZoom] = useState<number | null>(null);
+  useEffect(() => {
+    const on = () => setZoom(document.fullscreenElement && document.fullscreenElement === ref.current ? Math.min((innerWidth * 0.96) / w, (innerHeight - 72) / h) : null);
+    on();
+    document.addEventListener("fullscreenchange", on); addEventListener("resize", on);
+    return () => { document.removeEventListener("fullscreenchange", on); removeEventListener("resize", on); };
+  }, [ref, w, h]);
+  const toggle = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void ref.current?.requestFullscreen?.(); };
+  return { zoom, toggle };
+}
+
 /**
  * An isolated pane: same-origin iframe sized to its content; lazy panes mount when scrolled near.
  * A scripted pane is a fixed stage: covered until its pre-measured `mkStage`, then it only grows.
  * See change: mock-player-step-controls (design D2, D4).
+ * Scripted panes are play-gated: nothing loads until the ▶ overlay is clicked; then the script plays once.
+ * Leaving (scrolled off screen, another page, tab hidden) unmounts the pane at once and re-arms the overlay.
+ * The overlay shows the pane's pre-rendered first state (`mock-thumbs`) at its final stage size, so
+ * Play never resizes anything; ⛶ shows the pane fullscreen, zoomed to fit.
+ * See change: redesign-settings-ux-and-onboarding (mock player gate).
  */
-function PaneFrame({ spec, phone = false, width, lazy = false, scripted: isScripted = false, scale }: { spec: string; phone?: boolean; width?: number; lazy?: boolean; scripted?: boolean; scale?: number }): ReactElement {
+function PaneFrame({ spec, phone = false, width, lazy = false, scripted: isScripted = false, scale, steps = [] }: { spec: string; phone?: boolean; width?: number; lazy?: boolean; scripted?: boolean; scale?: number; /** Script step captions (seek bar). */ steps?: string[] }): ReactElement {
   // Start at the last height seen this session (else 240) with a loading line: no blank flash, no jump.
   const key = `mk-h:${spec}`;
   const [h, setH] = useState(() => Number(readStore("session", key)) || 240);
   const [loaded, setLoaded] = useState(false);
   const [near, setNear] = useState(!lazy);
   const [health, setHealth] = useState<Health | null>(null);
-  const [paused, setPaused] = useState(false);
   const [staged, setStaged] = useState(false);
   const stagedRef = useRef(false);
   const [gate, setGate] = useState<GateView>("playing");
+  const [on, setOn] = useState(false);
+  const [at, setAt] = useState(0);
+  /** Seek bar click before the pane exists: sent once it reports ready. */
+  const pendingSeek = useRef<number | null>(null);
+  const live = !isScripted || on;
+  const W = phone ? 375 : width ?? 640;
+  const thumb = useThumb(spec, W, isScripted);
+  // A current thumbnail knows the final stage height: start there, so Play never resizes.
+  useEffect(() => { if (thumb && !stagedRef.current) setH(thumb.h); }, [thumb]);
   const wrap = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
@@ -339,9 +414,10 @@ function PaneFrame({ spec, phone = false, width, lazy = false, scripted: isScrip
     };
     // (Re)loaded pane: its gate starts playing; the shell's view follows.
     const onReady = (w: Window) => {
-      paneState.current.paused = false; setPaused(false); setGate("playing");
-      w.postMessage({ mkHidden: !visible.current }, postTarget());
+      setGate("playing"); setAt(0);
+      w.postMessage({ mkHidden: false }, postTarget()); // a pane only exists while on screen
       w.postMessage({ mkPause: false }, postTarget());
+      if (pendingSeek.current !== null) { w.postMessage({ mkSeek: { to: pendingSeek.current } }, postTarget()); pendingSeek.current = null; }
     };
     // Pane -> shell messages, each keyed by this pane's spec.
     const handlers: Record<string, (d: Record<string, unknown>, w: Window) => void> = {
@@ -349,6 +425,7 @@ function PaneFrame({ spec, phone = false, width, lazy = false, scripted: isScrip
       mkStage: (d) => { if (isScripted) onStage(d.h as number); },
       mkHealth: (d) => setHealth({ completed: d.completed as number, failed: d.failed as number, error: d.error as string | undefined }),
       mkGate: (d) => setGate(d.state as GateView),
+      mkAt: (d) => setAt(d.k as number),
       mkReady: (_d, w) => onReady(w),
     };
     const on = (e: MessageEvent) => {
@@ -358,41 +435,55 @@ function PaneFrame({ spec, phone = false, width, lazy = false, scripted: isScrip
     };
     addEventListener("message", on); return () => removeEventListener("message", on);
   }, [spec, key, isScripted]);
-  // Scripted panes run only while on screen: off-screen ones pause (no CPU, no focus/scroll side effects).
-  const visible = useRef(true);
-  const paneState = useRef({ paused: false });
-  useEffect(() => {
-    if (!isScripted || !near || !wrap.current) return;
-    const io = new IntersectionObserver((es) => {
-      visible.current = es.some((e) => e.isIntersecting);
-      frame.current?.contentWindow?.postMessage({ mkHidden: !visible.current }, postTarget());
-    });
-    io.observe(wrap.current);
-    return () => io.disconnect();
-  }, [isScripted, near]);
-  const togglePause = () => { const p = !paused; setPaused(p); paneState.current.paused = p; frame.current?.contentWindow?.postMessage({ mkPause: p }, postTarget()); };
-  const busy = gate === "busy";
-  const stepBy = (d: 1 | -1) => { if (!busy) frame.current?.contentWindow?.postMessage({ mkStep: d }, postTarget()); };
-  const stepping = paused && gate !== "stopped";
+  // Scripted panes exist only while on screen and started: leaving unmounts them (no CPU, no requests).
+  useStopOnLeave(wrap, isScripted && on, () => { setOn(false); setLoaded(false); setAt(0); stagedRef.current = false; setStaged(false); });
+  // Video-style controls: Play plays the script once; a step segment plays just that step.
+  const N = steps.length;
+  const send = (msg: object) => frame.current?.contentWindow?.postMessage(msg, postTarget());
+  const playPause = () => {
+    if (!on) return setOn(true);
+    if (gate === "playing") send({ mkPause: true });
+    else if (at >= N) send({ mkSeek: { to: 1, play: true } });
+    else send({ mkPause: false });
+  };
+  const seek = (j: number) => {
+    if (!on) { pendingSeek.current = j; setOn(true); return; }
+    send({ mkSeek: { to: j } });
+  };
+  const k = scale ?? 1;
+  const bw = (W + 2) * k;
+  const bh = (h + 2) * k;
+  const src = `?pane=${encodeURIComponent(spec)}${isScripted ? "&mkOnce=1" : ""}`;
+  const fs = useFullscreen(wrap, bw, bh);
   return (
-    <div className="mk-phone-wrap" ref={wrap}>
-      {scale !== undefined ? (
-        // Locate: the page lays out at its own width; the shell scales the whole pane to the column (k <= 1).
-        <div className="mk-scale" style={{ width: ((phone ? 375 : width ?? 640) + 2) * scale, height: (h + 2) * scale }}>
-          {near ? <iframe ref={frame} className={`mk-iso${phone ? " mk-phone" : ""}`} data-pane={spec} data-mk-stage={isScripted ? (staged ? "done" : "measuring") : undefined} title={spec} src={`?pane=${encodeURIComponent(spec)}`} style={{ width: phone ? 375 : width ?? 640, height: h, maxWidth: "none", transform: `scale(${scale})`, transformOrigin: "0 0" }} /> : null}
-        </div>
-      ) : near ? <iframe ref={frame} className={`mk-iso${phone ? " mk-phone" : ""}`} data-pane={spec} data-mk-stage={isScripted ? (staged ? "done" : "measuring") : undefined} title={spec} src={`?pane=${encodeURIComponent(spec)}`} style={{ width: phone ? 375 : width ?? 640, height: h }} />
-        : <div className="mk-iso-ph" style={{ width: phone ? 377 : (width ?? 640) + 2, height: h + 2 }} />}
-      {loaded ? null : <div className="mk-phone-load">{phone ? "Loading phone view…" : "Loading pane…"}</div>}
+    <div className={`mk-phone-wrap${fs.zoom ? " mk-fs" : ""}`} ref={wrap}>
+      <div className="mk-fs-box" style={fs.zoom ? { zoom: fs.zoom } : undefined}>
+        {scale !== undefined ? (
+          // Locate: the page lays out at its own width; the shell scales the whole pane to the column (k <= 1).
+          <div className="mk-scale" style={{ width: bw, height: bh }}>
+            {near && live ? <iframe ref={frame} className={`mk-iso${phone ? " mk-phone" : ""}`} data-pane={spec} data-mk-stage={isScripted ? (staged ? "done" : "measuring") : undefined} title={spec} src={src} style={{ width: W, height: h, maxWidth: "none", transform: `scale(${scale})`, transformOrigin: "0 0" }} /> : null}
+          </div>
+        ) : near && live ? <iframe ref={frame} className={`mk-iso${phone ? " mk-phone" : ""}`} data-pane={spec} data-mk-stage={isScripted ? (staged ? "done" : "measuring") : undefined} title={spec} src={src} style={{ width: W, height: h }} />
+          : null}
+        {!live || (scale === undefined && !near) ? <div className="mk-iso-ph" style={{ width: bw, height: bh, ...(scale !== undefined ? { position: "absolute", inset: 0 } : {}), ...(thumb ? { backgroundImage: `url(${thumb.url})` } : {}) }} /> : null}
+        {!live ? (
+          <button type="button" className={`mk-play-ov${thumb ? " mk-play-thumb" : ""}`} data-mk-play={spec} aria-label="Play animation" onClick={() => setOn(true)}>
+            <span className="mk-play-ic" aria-hidden>▶</span><span>Play</span>
+          </button>
+        ) : loaded ? null : thumb ? <div className="mk-phone-load mk-thumb-cover" style={{ backgroundImage: `url(${thumb.url})` }} /> : <div className="mk-phone-load">{phone ? "Loading phone view…" : "Loading pane…"}</div>}
+      </div>
       {isScripted ? (
         <div className="mk-health" data-pane-health={spec}>
-          <button type="button" className="mk-btn mk-pp" onClick={togglePause}>{paused ? "Play" : "Pause"}</button>
-          <span className="mk-step-ctl" style={stepping ? undefined : { visibility: "hidden" }}>
-            <button type="button" className="mk-btn mk-step-btn" aria-label="Step back" aria-disabled={busy ? "true" : undefined} onClick={() => stepBy(-1)}>◀</button>
-            <button type="button" className="mk-btn mk-step-btn" aria-label="Step forward" aria-disabled={busy ? "true" : undefined} onClick={() => stepBy(1)}>▶</button>
-          </span>
-          <span>loops: {health?.completed ?? 0} completed, {health?.failed ?? 0} failed</span>
-          {health?.error ? <span className="mk-health-err" title={health.error}>{health.error}</span> : null}
+          <button type="button" className="mk-btn mk-pp" onClick={playPause}>{on && gate === "playing" ? "Pause" : on && at >= N ? "Replay" : "Play"}</button>
+          <div className="mk-seek" role="group" aria-label="Steps">
+            {steps.map((say, i) => (
+              <button key={i} type="button" className={`mk-seg${i < at ? " done" : ""}${on && i === at ? " next" : ""}`}
+                title={`${i + 1}. ${say}`} aria-label={`Play step ${i + 1}: ${say}`} onClick={() => seek(i + 1)} />
+            ))}
+          </div>
+          <span className="mk-seek-cap">{at}/{N}{at > 0 ? ` ${steps[at - 1]}` : ""}</span>
+          {health?.failed ? <span className="mk-health-err" title={health.error}>{health.error ?? `${health.failed} failed`}</span> : null}
+          <button type="button" className="mk-btn mk-fs-btn" aria-label={fs.zoom ? "Exit fullscreen" : "Fullscreen"} title={fs.zoom ? "Exit fullscreen" : "Fullscreen"} onClick={fs.toggle}>⛶</button>
         </div>
       ) : null}
     </div>
@@ -441,43 +532,48 @@ function useFit(ref: { current: HTMLElement | null }, w: number): number {
   return k;
 }
 /**
- * The Locate frame (`#<id>/locate`, `#<id>/locate-phone`): one scripted pane at the page size,
- * scaled to the column; reduced motion: one paused pane per step, the last with the spotlight.
+ * The Locate frame: ONE animation per mock. Desktop and phone walks share one frame behind a
+ * Desktop/Phone switch (one pane at a time); `#<id>/locate-phone` opens it on Phone.
+ * The pane is play-gated like every scripted pane.
  */
-function LocateView({ m, k, reducedMotion }: { m: M; k: LocateKind; reducedMotion: boolean }): ReactElement {
-  const ref = `${m.id}/${k}`;
-  const side = `${ref}/proposed`;
+function LocateView({ m }: { m: M }): ReactElement {
+  const kinds = locateKinds(m);
+  const fromHash = (): LocateKind => (kinds.includes("locate-phone") && location.hash.includes(`${m.id}/locate-phone`) ? "locate-phone" : "locate");
+  const [k, setK] = useState<LocateKind>(fromHash);
+  useEffect(() => { const on = () => setK(fromHash()); addEventListener("hashchange", on); return () => removeEventListener("hashchange", on); });
+  const side = `${m.id}/${k}/proposed`;
   const { w } = locateSize(m, k);
   const phone = k === "locate-phone";
   const fitRef = useRef<HTMLDivElement>(null);
   const scale = useFit(fitRef, phone ? 375 : w);
-  const walk = phone ? m.locate!.phone! : m.locate!;
-  const label = phone ? "Locate (phone)" : "Locate";
   return (
-    <article id={refId(ref)} className="mk-frame mk-locate">
+    <article id={refId(`${m.id}/locate`)} className="mk-frame mk-locate">
+      {kinds.includes("locate-phone") ? <span id={refId(`${m.id}/locate-phone`)} aria-hidden /> : null}
       <div className="mk-fh">
-        <RefLink to={ref} className="mk-fn">L</RefLink>
-        <span className="mk-ft">{label}</span>
-        <RefLink to={ref} className="mk-ref">#{ref}</RefLink>
+        <RefLink to={`${m.id}/locate`} className="mk-fn">L</RefLink>
+        <span className="mk-ft">Locate</span>
+        {kinds.length > 1 ? (
+          <span className="mk-theme" role="group" aria-label="Locate view">
+            {kinds.map((x) => <button key={x} type="button" aria-pressed={k === x} onClick={() => setK(x)}>{x === "locate" ? "Desktop" : "Phone"}</button>)}
+          </span>
+        ) : null}
+        <RefLink to={`${m.id}/${k}`} className="mk-ref">#{m.id}/{k}</RefLink>
       </div>
       <div className="mk-pair mk-locate-fit" ref={fitRef}>
-        <div className={`mk-pane${reducedMotion ? " mk-pane-steps" : ""}`} id={refId(side)}>
-          <RefLink to={side} className="mk-lab mk-ok">{label}</RefLink>
-          {reducedMotion ? (
-            <div className="mk-locate-steps">
-              {walk.script.map((s, i) => (
-                <div key={i} className="mk-step" id={refId(`${side}/step-${i + 1}`)}>
-                  <RefLink to={`${side}/step-${i + 1}`} className="mk-step-l"><b>L{letter(i)}</b> {s.say}</RefLink>
-                  <PaneFrame spec={`${side}/step-${i + 1}`} phone={phone} width={w} lazy scale={scale} />
-                </div>
-              ))}
-            </div>
-          ) : <PaneFrame spec={side} phone={phone} width={w} scripted scale={scale} />}
+        <div className="mk-pane" id={refId(side)}>
+          <RefLink to={side} className="mk-lab mk-ok">{phone ? "Locate (phone)" : "Locate"}</RefLink>
+          <PaneFrame key={k} spec={side} phone={phone} width={w} lazy scripted scale={scale} steps={(phone ? m.locate!.phone! : m.locate!).script.map((s) => s.say)} />
         </div>
       </div>
     </article>
   );
 }
+
+/** Scripted panes of a mock with their layout width, for `mock-thumbs`: `[[spec, width], ...]`. */
+const thumbSpecs = (m: M): [string, number][] => [
+  ...locateKinds(m).map((k): [string, number] => [`${m.id}/${k}/proposed`, locateSize(m, k).w]),
+  ...m.frames.flatMap((f, i) => (["current", "proposed"] as const).filter((sd) => drives(f, sd)).map((sd): [string, number] => [`${m.id}/${i + 1}/${sd}`, f.phone ? 375 : f.width ?? 640])),
+];
 
 export function Site(): ReactElement {
   return PANE ? <PaneOnly spec={PANE} /> : <Shell />;
@@ -598,6 +694,7 @@ function Shell(): ReactElement {
         ) : shown.length === 0 ? <p className="mk-empty">{q.trim() ? "No match." : "Nothing open. All mocks are decided."}</p> : null}
         {shown.map(({ m, locate, frames }) => (
           <section key={m.id} className="mk-change" data-mk-locate-checked={m.id} data-mk-locate-problems={LOCATE_PROBLEMS.get(m.id)!.join(",")}
+            data-mk-thumbs={JSON.stringify(thumbSpecs(m))}
             data-mk-panes={[...locateKinds(m).map((k) => `${m.id}/${k}/proposed`), ...m.frames.flatMap((f, i) => (["current", "proposed"] as const).filter((sd) => drives(f, sd)).map((sd) => `${m.id}/${i + 1}/${sd}`))].join(" ")}>
             <header className={`mk-ch mk-st-${statusOf(m)}`}>
               <div>
@@ -615,7 +712,7 @@ function Shell(): ReactElement {
               </section>
             ) : null}
             {frameworkProblem(m.framework) ? <div className="mk-error">{frameworkProblem(m.framework)}</div> : <>
-              {locate ? locateKinds(m).map((k) => <LocateView key={k} m={m} k={k} reducedMotion={reducedMotion} />) : null}
+              {locate && m.locate ? <LocateView m={m} /> : null}
               {!q.trim() ? <Overview m={m} /> : null}
               {frames.map(({ f, i }) => <FrameView key={i} m={m} f={f} i={i} reducedMotion={reducedMotion} />)}
             </>}

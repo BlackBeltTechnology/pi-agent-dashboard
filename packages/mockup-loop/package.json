@@ -7,7 +7,8 @@
     "mock-decide": "src/mock-site/cli.mjs",
     "mock-capture": "src/mock-site/capture.mjs",
     "mock-check": "src/mock-site/check.mjs",
-    "mock-video": "src/mock-site/video.mjs"
+    "mock-video": "src/mock-site/video.mjs",
+    "mock-thumbs": "src/mock-site/thumbs-cli.mjs"
   },
   "repository": {
     "type": "git",

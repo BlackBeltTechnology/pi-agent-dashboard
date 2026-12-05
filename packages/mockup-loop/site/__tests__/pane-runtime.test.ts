@@ -53,7 +53,8 @@ describe("playLoop rewind handling", () => {
     expect(r.ok).toBe(false);
     expect(c.gate.stop).toHaveBeenCalledTimes(1);
     expect(c.health).toMatchObject({ completed: 0, failed: 1 });
-    expect(c.post).toHaveBeenCalledTimes(1);
+    // mkAt (seek-bar position) posts are separate; health is reported once.
+    expect(vi.mocked(c.post).mock.calls.filter(([m]) => "mkHealth" in (m as object))).toHaveLength(1);
     expect(c.post).toHaveBeenCalledWith(expect.objectContaining({ mkHealth: "m/1/proposed", failed: 1 }));
   });
 });

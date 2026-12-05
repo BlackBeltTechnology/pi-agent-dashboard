@@ -78,7 +78,11 @@ html body { margin: 0; background: var(--mk-page); color: var(--mk-fg); }
 .mk-step-l { font: 500 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--mk-muted); text-decoration: none; }
 .mk-step-l b { color: var(--mk-fg); }
 .mk-player { display: flex; flex-direction: column; gap: 8px; padding-top: 16px; }
-.mk-stage { display: grid; }
+.mk-stage { display: grid; position: relative; }
+/* Play gate: nothing animates (or loads, for scripted panes) until this is clicked. */
+.mk-play-ov { position: absolute; inset: 1px; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 10px; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--mk-panel) 82%, transparent); color: var(--mk-muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.mk-play-ov:hover, .mk-play-ov:focus-visible { color: var(--mk-accent); }
+.mk-play-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid currentColor; font-size: 16px; padding-left: 3px; }
 .mk-stage-phone { padding: 0; width: max-content; }
 .mk-scene { grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity .45s ease, visibility 0s linear .45s; }
 .mk-scene.on { opacity: 1; visibility: visible; transition: opacity .45s ease; }
@@ -107,6 +111,13 @@ body.mk-pane-only.mk-scripted .mk-canvas { padding-bottom: 48px; }
 /* one non-wrapping line: counts, errors and step controls never change its height */
 .mk-health { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; margin-top: 6px; font-size: 12px; color: var(--mk-muted); white-space: nowrap; overflow: hidden; }
 .mk-health > * { flex: none; }
+/* Seek bar: one segment per script step; click = play that step. */
+.mk-seek { display: flex; flex: 1 1 auto !important; min-width: 80px; gap: 3px; align-items: center; }
+.mk-seg { flex: 1 1 0; min-width: 6px; height: 8px; padding: 0; border: 0; border-radius: 4px; background: var(--mk-line, color-mix(in srgb, var(--mk-muted) 35%, transparent)); cursor: pointer; }
+.mk-seg.done { background: var(--mk-accent); }
+.mk-seg.next { box-shadow: 0 0 0 1.5px var(--mk-accent); }
+.mk-seg:hover, .mk-seg:focus-visible { height: 12px; outline: none; box-shadow: 0 0 0 1.5px var(--mk-accent); }
+.mk-seek-cap { flex: 0 1 auto !important; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
 .mk-health-err { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--mk-bad-text, var(--mk-bad)); font-weight: 600; }
 .mk-step-ctl { display: inline-flex; gap: 4px; }
 .mk-step-btn { padding: 4px 10px; }

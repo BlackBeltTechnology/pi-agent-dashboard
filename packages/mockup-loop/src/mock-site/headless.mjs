@@ -4,6 +4,8 @@
 //   mock-check <mock-id> [--loops N]         Locate problems (exit 1), then the Locate pane(s) and every
 //                                            scripted frame, N loops each; unknown id -> exit 2
 //   mock-video <ref> [--out F] [--url U]     record one loop to .webm (default: project build cache)
+//   mock-thumbs <mock-id> [--url U]          Play-placeholder thumbnails (thumbs.mjs); a passing
+//                                            `mock-check <mock-id>` also refreshes them
 // The pane page (`?pane=<id>/<frame>/<side>&mkLoops=N`) runs the script and
 // publishes `window.__mkHealth = { completed, failed, errors }`.
 // See change: add-mock-site-exact-env (design D4, D7), add-mock-locate-frame (D8).
@@ -15,6 +17,7 @@ import { joinUrl } from "./base.mjs";
 import { launchChromium } from "./browser.mjs";
 import { GENERATED_DIR } from "./env.mjs";
 import { parseRef } from "./refs.mjs";
+import { makeThumbs } from "./thumbs.mjs";
 
 export const DEFAULT_LOOPS = 3;
 const DEFAULT_URL = "http://localhost:5299";
@@ -156,6 +159,13 @@ async function checkBareId(a, deps) {
   catch (e) { return { code: 1, out: String(/** @type {Error} */ (e).message).split("\n")[0] }; }
 }
 
+/** `mock-thumbs <mock-id>`. @param {{ id: string, url: string, root: string }} o */
+async function runThumbs(o) {
+  await assertSite(o.url);
+  const { browser } = await launchChromium(await chromium());
+  try { return await makeThumbs({ ...o, browser }); } finally { await browser.close(); }
+}
+
 /** @param {{ spec: string, url: string, out: string }} o */
 async function runVideo(o) {
   await assertSite(o.url);
@@ -178,16 +188,27 @@ async function runVideo(o) {
 }
 
 /**
- * @param {"check"|"video"} kind @param {string[]} argv @param {string} cwd
+ * @param {"check"|"video"|"thumbs"} kind @param {string[]} argv @param {string} cwd
  * @param {{ open?: (url: string) => Promise<{ health: any, close: () => Promise<void> }>, inspect?: (url: string, id: string) => Promise<MockPage> }} [deps]
  * @returns {Promise<{ code: number, out: string }>}
  */
 export async function main(kind, argv, cwd = process.cwd(), deps = {}) {
   const a = parseArgs(argv);
-  const usage = kind === "check" ? "usage: mock-check <mock-id | ref> [--loops N] [--url U]" : "usage: mock-video <ref> [--out file.webm] [--url U]";
+  const usage = kind === "check" ? "usage: mock-check <mock-id | ref> [--loops N] [--url U]" : kind === "thumbs" ? "usage: mock-thumbs <mock-id> [--url U]" : "usage: mock-video <ref> [--out file.webm] [--url U]";
   if (!a.ok) return { code: 2, out: `${a.error}\n${usage}` };
+  const thumbs = async (/** @type {string} */ id) => {
+    const { findProjectRoot } = await import("./cli.mjs");
+    return (await runThumbs({ id, url: a.url, root: findProjectRoot(cwd) })).join("\n");
+  };
+  if (kind === "thumbs") {
+    try { return { code: 0, out: await thumbs(parseRef(a.ref).id) }; } catch (e) { return { code: 1, out: String(/** @type {Error} */ (e).message).split("\n")[0] }; }
+  }
   if (kind === "check") {
     const byId = await checkBareId(a, deps);
+    // A passing mock check refreshes its Play thumbnails (real runs only, never with injected deps).
+    if (byId?.code === 0 && !deps.open && !deps.inspect) {
+      try { byId.out += `\nthumbnails:\n${await thumbs(parseRef(a.ref).id)}`; } catch (e) { byId.out += `\nthumbnails failed: ${String(/** @type {Error} */ (e).message).split("\n")[0]}`; }
+    }
     if (byId) return byId;
   }
   let spec;

@@ -151,4 +151,39 @@ describe("step gate", () => {
     void g.wait(2);
     expect(onHeld.mock.calls).toEqual([[0], [2]]);
   });
+
+  // Seek bar: click a step to play just that part; Play from the end replays once.
+  it("held(3) one-shot end · seek(2) → Rewind(1), then step 2 runs and holds at 2", async () => {
+    const { g } = gateOf({ loop: false });
+    const end = g.wait(3, true);
+    g.seek(2);
+    expect(await settled(end)).toEqual(new Rewind(1));
+    expect(await settled(g.wait(1))).toBe("resolved");
+    expect(g.view).toBe("busy");
+    expect(await settled(g.wait(2))).toBe("pending");
+    expect(g.state).toEqual({ kind: "held", k: 2 });
+  });
+  it("playing · seek(3) → the next wait rejects Rewind(2); step 3 runs, then holds", async () => {
+    const { g } = gateOf();
+    expect(await settled(g.wait(0))).toBe("resolved");
+    g.seek(3);
+    expect(await settled(g.wait(1))).toEqual(new Rewind(2));
+    expect(await settled(g.wait(2))).toBe("resolved");
+    expect(await settled(g.wait(3))).toBe("pending");
+  });
+  it("held end · seek(1, play) → Rewind(0), then plays through without holding", async () => {
+    const { g } = gateOf({ loop: false });
+    const end = g.wait(3, true);
+    g.seek(1, true);
+    expect(await settled(end)).toEqual(new Rewind(0));
+    for (const k of [0, 1, 2]) expect(await settled(g.wait(k))).toBe("resolved");
+    expect(g.view).toBe("playing");
+  });
+  it("stopped · seek → dropped", async () => {
+    const { g } = gateOf();
+    g.stop();
+    g.seek(2);
+    expect(await settled(g.wait(0))).toBe("resolved");
+    expect(g.view).toBe("stopped");
+  });
 });

@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { readDecisions } from "./decisions.mjs";
 import { discoverMocks, mockRoots } from "./discover.mjs";
 import { DEFAULT_FRAMEWORK, FRAMEWORK_ADAPTERS } from "./frameworks.mjs";
+import { mockVersion, readThumbs, thumbDir } from "./thumbs.mjs";
 
 const SITE_DIR = fileURLToPath(new URL("../../site/", import.meta.url));
 const V_CONFIG = "virtual:mock-site/config";
@@ -160,6 +161,20 @@ export function mockSite(options) {
         const { mocks, errors } = current();
         const { decisions, warnings } = readDecisions(mocks);
         send(res, 200, { mockSite: true, decisions, warnings, errors });
+      });
+
+      // Play-placeholder thumbnails (`mock-thumbs`): index with each mock's current version, and the PNGs.
+      srv.middlewares.use(`${base}__mock/thumbs`, (/** @type {any} */ _req, /** @type {any} */ res) => {
+        const versions = Object.fromEntries(current().mocks.map((m) => [m.id, mockVersion(m.file)]));
+        send(res, 200, { versions, thumbs: readThumbs(projectRoot) });
+      });
+      srv.middlewares.use(`${base}__mock/thumb`, (/** @type {any} */ req, /** @type {any} */ res) => {
+        const name = (req.url ?? "").split("?", 1)[0].replace(/^\//, "");
+        const file = path.join(thumbDir(projectRoot), name);
+        if (!/^[A-Za-z0-9._~-]+\.png$/.test(name) || !fs.existsSync(file)) { res.statusCode = 404; return res.end(); }
+        res.setHeader("content-type", "image/png");
+        res.setHeader("cache-control", "no-cache");
+        fs.createReadStream(file).pipe(res);
       });
 
       // HTML entry (the package ships no index.html): `/` and `/?pane=…`.
