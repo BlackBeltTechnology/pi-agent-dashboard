@@ -91,6 +91,17 @@ describe("#F3 lane header shows status and Stop", () => {
     expect(ctl.prompts).toEqual([]);
   });
 
+  it("pressing either Stop answer control keeps focus (no main-composer blur shifting the dock mid-click)", () => {
+    renderBtw({
+      initial: snap({ thread: thread([turn("t1")]), inFlight: inFlight("t2", { partial: "par" }) }),
+    });
+    open();
+    for (const id of ["btw-lane-stop", "btw-stop"]) {
+      const notPrevented = fireEvent.mouseDown(screen.getByTestId(id));
+      expect(notPrevented, id).toBe(false);
+    }
+  });
+
   it("idle: count only, no Stop action", () => {
     renderBtw({ initial: snap({ thread: thread([turn("t1"), turn("t2")]) }) });
     expect(within(lane() as HTMLElement).getByText("2 exchanges")).toBeTruthy();

@@ -42,6 +42,14 @@ const RED_NOTICE =
 
 // The lane body pins its chrome and scrolls only the transcript, so it may be taller than other
 // lanes (bounded by the chat column minus the main composer; the compact sheet gets more).
+/**
+ * Pointer press on a Stop control keeps focus where it is. Moving focus out of the main
+ * composer collapses its footer, which shifts the whole dock down between mousedown and
+ * mouseup, so the click lands on the container and Stop never fires. Keyboard use is unchanged.
+ * See change: add-btw-side-thread.
+ */
+const keepFocus = (e: { preventDefault(): void }): void => e.preventDefault();
+
 const BODY_CLASS = "flex max-h-[min(32rem,60vh)] min-h-0 flex-col overflow-hidden pb-2 pr-2";
 const COMPACT_BODY_CLASS = "flex max-h-[min(40rem,75vh)] min-h-0 flex-col overflow-hidden pb-2";
 
@@ -439,6 +447,7 @@ function ThreadComposer({
             data-testid="btw-stop"
             aria-label={t("dock.btw.stopAnswerLabel", undefined, "Stop side-thread answer")}
             title={t("dock.btw.stopAnswerTitle", undefined, "Stops only the side thread")}
+            onMouseDown={keepFocus}
             onClick={onStop}
             className={THREAD_BTN}
           >
@@ -644,6 +653,7 @@ export function useBtwLane(input: BtwLaneInput | undefined): DockLane | null {
         data-testid="btw-lane-stop"
         aria-label={t("dock.btw.stopAnswerLabel", undefined, "Stop side-thread answer")}
         title={t("dock.btw.stopAnswerTitle", undefined, "Stops only the side thread")}
+        onMouseDown={keepFocus}
         onClick={() => input.onCommand({ op: "abort" })}
         className={BTN}
       >
