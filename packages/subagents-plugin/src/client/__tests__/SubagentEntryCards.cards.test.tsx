@@ -98,7 +98,7 @@ answer all at once: AgentControl({ action: "reply", replies: [{ id, question_id,
     const sub = (run: number) => asSub("A", { backgroundId: "bg-3817a3", run, tokens: { input: 1, output: 1, total: 41_200 }, durationMs: 5_000 });
     setMap(sub(1));
     const same = render(<SubagentMailCard {...props("subagents:mail", body)} />);
-    expect(same.getByTestId("roster-row-stats").textContent).toBe("run 1 · 41.2k tokens · 5s · .worktrees/os-x");
+    expect(same.getByTestId("roster-row-stats").textContent).toBe("run 1 · 41k tokens · 5s · .worktrees/os-x");
     same.unmount();
     setMap(sub(2));
     const other = render(<SubagentMailCard {...props("subagents:mail", body)} />);

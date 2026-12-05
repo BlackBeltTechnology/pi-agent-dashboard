@@ -394,7 +394,7 @@ function WaitBudget({ startedAt, timeoutS }: { startedAt: number; timeoutS: numb
           style={{ width: `${pct}%` }}
         />
       </div>
-      <div data-testid="agent-control-budget-text" className="mt-0.5 text-[10px] tabular-nums text-[var(--text-muted)]">
+      <div data-testid="agent-control-budget-text" className="mt-0.5 text-[11px] tabular-nums text-[var(--text-tertiary)]">
         {t("controlBudget", { elapsed, timeout: timeoutS }, "{elapsed}s of {timeout}s")}
       </div>
     </div>

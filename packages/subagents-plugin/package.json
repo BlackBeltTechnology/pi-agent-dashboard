@@ -152,12 +152,14 @@
       {
         "slot": "custom-entry-renderer",
         "customType": "subagents:mail",
-        "component": "SubagentMailCard"
+        "component": "SubagentMailCard",
+        "module": "./src/client/SubagentEntryCards.tsx"
       },
       {
         "slot": "custom-entry-renderer",
         "customType": "subagents:run",
-        "component": "SubagentRunCard"
+        "component": "SubagentRunCard",
+        "module": "./src/client/SubagentEntryCards.tsx"
       }
     ],
     "requires": {

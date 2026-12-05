@@ -6,6 +6,7 @@
  * See change: add-designed-subagent-cards.
  */
 import { withUiPrimitiveProvider } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
+import { formatTokens } from "@blackbelt-technology/pi-dashboard-client-utils/agent-card-utils";
 import type { UiPrimitiveMap } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import { render } from "@testing-library/react";
 import type React from "react";
@@ -35,7 +36,10 @@ const RealMarkdown: React.FC<{ content: string }> = ({ content }) => (
 
 function withCardPrimitives(ui: React.ReactElement, real = false): React.ReactElement {
   return withUiPrimitiveProvider(
-    { "ui:markdown-content": (real ? RealMarkdown : StubMarkdown) as UiPrimitiveMap["ui:markdown-content"] },
+    {
+      "ui:markdown-content": (real ? RealMarkdown : StubMarkdown) as UiPrimitiveMap["ui:markdown-content"],
+      "ui:format-tokens": formatTokens,
+    },
     ui,
   );
 }

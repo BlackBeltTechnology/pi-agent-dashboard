@@ -133,11 +133,6 @@ function shortCwd(cwd: string): string {
   return cwd.replace(/^.*\/(\.worktrees\/[^/]+)$/, "$1").replace(/^\/(?:Users|home)\/[^/]+\//, "~/");
 }
 
-/** `12.3k` style token count from the client's numeric total. */
-export function formatTokens(total: number): string {
-  return total >= 1000 ? `${(total / 1000).toFixed(1)}k` : String(total);
-}
-
 function statsLine(stats: RosterStats | undefined, t: Translate): string | undefined {
   if (!stats) return undefined;
   const parts = [
@@ -208,7 +203,7 @@ function Avatar({ seed, compact }: { seed: string; compact?: boolean }) {
     <span
       aria-hidden="true"
       className={`inline-flex shrink-0 items-center justify-center rounded-md border font-semibold tracking-wide ${
-        compact ? "h-5 w-5 text-[9px]" : "h-7 w-7 text-[10px]"
+        compact ? "h-5 w-5 text-[11px]" : "h-7 w-7 text-[11px]"
       } ${TINTS[h]}`}
     >
       {initials}
@@ -268,7 +263,7 @@ function OpenControl({ sessionId, view }: { sessionId: string | undefined; view:
       data-testid="roster-open-disabled"
       aria-label={t("rowOpenNotLoaded", { name: view.title }, "Open subagent {name}: not loaded in this view")}
       title={notLoaded}
-      className="inline-flex shrink-0 cursor-not-allowed items-center rounded p-0.5 text-[var(--text-muted)] opacity-60"
+      className="inline-flex shrink-0 cursor-not-allowed items-center rounded p-0.5 text-[var(--text-tertiary)] opacity-60"
     >
       <Icon path={mdiOpenInNew} size={0.55} aria-hidden="true" />
     </button>
@@ -476,7 +471,7 @@ export function EntryList({ entries, from = 0, testId }: { entries: readonly unk
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: entries are positional (index = entry number).
           <li key={i} data-testid="entry-line" data-error={err ? "true" : undefined} className="flex min-w-0 gap-2">
-            <span className="w-8 shrink-0 text-right tabular-nums text-[var(--text-muted)]">{from + i}</span>
+            <span className="w-8 shrink-0 text-right tabular-nums text-[var(--text-tertiary)]">{from + i}</span>
             <span
               className={`w-14 shrink-0 truncate ${
                 err ? "text-[var(--severity-error-fg)]" : e.kind === "tool" ? "text-[var(--accent-text)]" : "text-[var(--text-tertiary)]"

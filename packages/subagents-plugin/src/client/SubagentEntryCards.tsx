@@ -15,8 +15,9 @@
  * See change: background-subagent-ux (D6).
  * See change: add-designed-subagent-cards (D3, D5, D6).
  */
-import { useT } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { useT, useUiPrimitive } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type { CustomEntryRendererProps } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-props.js";
+import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import { mdiBellOutline, mdiChevronDown, mdiChevronUp, mdiTimerSandEmpty } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { useEffect, useState } from "react";
@@ -25,7 +26,6 @@ import { typeLabel } from "./BackgroundAgentRow.js";
 import { useSessionSubagents } from "./pluginState.js";
 import {
   EntryList,
-  formatTokens,
   OutcomeBlock,
   RosterRow,
   type RosterState,
@@ -61,7 +61,8 @@ const OUTCOME_STATE: Record<string, MailEvent["state"]> = { "✓": "done", "■"
 const HINT_RE = /^ {2}→ (?:continue it|reply now): AgentControl\(/;
 const ALL_AT_ONCE_RE = /^answer all at once: AgentControl\(/;
 const QUESTION_START_RE = /^ {2}([\w-]+): "/;
-const CWD_RE = /, cwd (.*)$/;
+/** The event line's worktree marker (`…, cwd <path>`): located with `indexOf`, no regex (CodeQL js/polynomial-redos). */
+const CWD_MARK = ", cwd ";
 /** The reducer's display cut marker. */
 const DISPLAY_CUT_RE = /«\d+ earlier lines hidden»/;
 
@@ -115,7 +116,9 @@ export function parseMailBody(body: string): MailEvent[] {
     const outcome = OUTCOME_RE.exec(line);
     if (outcome) {
       finish();
-      const cwd = CWD_RE.exec(outcome[5] ?? "")?.[1];
+      const rest = outcome[5] ?? "";
+      const at = rest.indexOf(CWD_MARK);
+      const cwd = at >= 0 ? rest.slice(at + CWD_MARK.length) : undefined;
       cur = { bgId: outcome[2], state: OUTCOME_STATE[outcome[1]], run: Number(outcome[4]), ...(cwd ? { cwd } : {}) };
       events.push(cur);
       buf = [outcome[6]];
@@ -145,15 +148,17 @@ export function parseMailBody(body: string): MailEvent[] {
 /** The current run of a subagent, when the plugin state tracks one. */
 const currentRunOf = (sub: SubagentState | undefined): number | undefined => num((sub as { run?: unknown } | undefined)?.run);
 
+type FormatTokens = (n: number) => string;
+
 /** Live stats of a subagent (only shown when its current run equals the event's run). */
-function liveStats(sub: SubagentState): RosterStats {
+function liveStats(sub: SubagentState, formatTokens: FormatTokens): RosterStats {
   return {
     tokens: sub.tokens?.total !== undefined ? formatTokens(sub.tokens.total) : undefined,
     durationMs: sub.durationMs,
   };
 }
 
-function mailView(e: MailEvent, i: number, subagents: ReadonlyMap<string, SubagentState>): RosterView {
+function mailView(e: MailEvent, i: number, subagents: ReadonlyMap<string, SubagentState>, formatTokens: FormatTokens): RosterView {
   const openAgentId = resolveOpenAgent(subagents, { bgId: e.bgId });
   const sub = openAgentId ? subagents.get(openAgentId) : undefined;
   const sameRun = sub !== undefined && e.run !== undefined && currentRunOf(sub) === e.run;
@@ -165,7 +170,7 @@ function mailView(e: MailEvent, i: number, subagents: ReadonlyMap<string, Subage
     task: sub?.description || undefined,
     state: e.state,
     openAgentId,
-    stats: { ...(sameRun && sub ? liveStats(sub) : {}), run: e.run, cwd: e.cwd },
+    stats: { ...(sameRun && sub ? liveStats(sub, formatTokens) : {}), run: e.run, cwd: e.cwd },
     ...(e.state === "asking" ? { question: { text: e.text, id: e.questionId, partial: e.partial } } : {}),
     ...(e.state !== "asking" && e.text ? { outcome: { text: e.text, failed: e.state === "failed" } } : {}),
   };
@@ -185,6 +190,7 @@ const LIST_CLASS = "grid gap-0.5 rounded-lg border border-[var(--border-secondar
 export function SubagentMailCard({ body, sessionId }: CustomEntryRendererProps) {
   const t = useT();
   const subagents = useSessionSubagents(sessionId ?? "");
+  const formatTokens = useUiPrimitive(UI_PRIMITIVE_KEYS.formatTokens);
   const events = parseMailBody(body);
   const count = events.length;
   const cut = STORE_CUT_RE.test(body) || DISPLAY_CUT_RE.test(body);
@@ -205,7 +211,7 @@ export function SubagentMailCard({ body, sessionId }: CustomEntryRendererProps) 
       ) : (
         <div className={LIST_CLASS} style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
           {events.map((e, i) => {
-            const view = mailView(e, i, subagents);
+            const view = mailView(e, i, subagents, formatTokens);
             return <RosterRow key={view.key} sessionId={sessionId} view={view} />;
           })}
         </div>
