@@ -190,8 +190,12 @@ re-reading the raw event is literally a second parse, which this change's own sp
 with a `SHALL NOT`; and leaving the collapse in place preserves a silent-green bias in
 the error label, which is the precise bug class this change exists to expose.
 
-So the shared type changes: `isError?: boolean`, with `trajectory.ts` preserving absence
-and every existing distiller consumer updated. This deliberately widens the change beyond
+So the shared type changes: `isError?: boolean` (optional **key**, not a required
+`boolean | undefined`), with `trajectory.ts` **omitting** the key when the raw field is
+absent (conditional spread, never `isError: m.isError`, which would always create the key)
+and every existing distiller consumer updated. Absence is therefore key-level:
+`'isError' in result` is false, and `errorFieldPresent` is that key test. Tests pin both
+`toBeUndefined()` and key absence, because a JSON round-trip erases the difference. This deliberately widens the change beyond
 its original single-module scope — accepted, because the alternative is a dataset whose
 primary step-level label is quietly wrong.
 
@@ -224,8 +228,8 @@ the thing actually wanted — an episode with enough steps to carry signal.
 
 ### 8. Provenance columns instead of baked-in corrections
 
-`model`, `startedAt`, `project`, `harnessArm`, `doctrineEra`, `extractorVersion`,
-`featureSchemaVersion`. Recency decay, model stratification, and arm exclusion are
+`model`, `startedAt`, `project`, `harnessArm`, `doctrineEra`, `contextEra`
+(Decision 10), `extractorVersion`, `featureSchemaVersion`. Recency decay, model stratification, and arm exclusion are
 downstream decisions.
 
 `doctrineEra` is load-bearing: sessions before and after the `AGENTS.md` `pipefail` fix
@@ -255,12 +259,115 @@ extractor must fail loudly if `arms.json` is absent rather than silently tagging
 (`<repo>/.worktrees/ab-trimmed` ⊂ `<repo>`), so a naive `startsWith` mis-tags every arm-B
 session as arm A — silently restoring the exact contamination this column exists to
 prevent. Sessions matching neither arm get `harnessArm = null` and are **included**;
-only explicitly-tagged arms are excluded by default. `arms.json` holds machine-specific
+only explicitly-tagged arms whose path is **not** the repo root are excluded by default
+(Decision 11, C4). `arms.json` holds machine-specific
 absolute paths, so they are resolved relative to the repo root before comparison, keeping
 the output independent of where the checkout lives.
 
 Since the extractor is scoped to this repo, `doctrineEra` is now well-defined for every
 row it emits, and is pinned to the commit that lands the `pipefail` fix.
+
+*Superseded in part by Decision 11:* the manifest is every `scripts/ab-context/arms*.json`,
+not `arms.json` alone, and a `.worktrees/ab-*` catch-all tags harness worktrees no
+manifest names.
+
+### 10. `kbBeforeGrep` counts context-manager retrieval as kb; `contextEra` marks the cutover
+
+*Decision (re-check 2026-12-05, D5).* A call counts as **kb-equivalent** when it is any
+`kb_*` call (as before), a `context_search` whose `scope` is absent, `"docs"`, or an array
+containing `"docs"`, or a `context_get` whose `scope` is absent or `"docs"`. Other
+`context_*` scopes (`git`, `lessons`, `sessions`, `web`) are not kb-equivalent.
+"Absent ⇒ docs" is the kernel's **phase-qualified** default (`context-manager-kernel`,
+`context-retrieval-tools`: `context_search` "default in this phase: `docs` only";
+`context_get` default `docs`), not a permanent one. Trigger: if a later phase adds a scope
+to the default set, absent-scope calls change meaning, so the rule MUST be revised and
+`extractorVersion` bumped (the `contextEra` boundary versions the doctrine text, not this
+default). The enum
+is total per episode: `kb-first` when a kb-equivalent call precedes the first `rg`/`grep`
+invocation (or occurs with no grep at all), `grep-first` when a grep invocation precedes
+any kb-equivalent call, `n/a` when neither occurs.
+
+A new provenance column `contextEra ∈ {pre-context-manager, post-context-manager}` marks
+the context-manager cutover, exactly like `doctrineEra`: a constant boundary timestamp
+(the commit that lands `context-manager-plugin-cutover`, the phase that swaps the
+injected doctrine from `kb_*` to `context_*`) covered by `extractorVersion`, never read
+from live `git log`. Until that change lands the constant is unset and every row is
+`pre-context-manager`; setting it bumps `extractorVersion`, forcing a full re-extract.
+The report breaks `kbBeforeGrep` down by `contextEra`.
+
+*Rationale.* After the cutover the docs-first doctrine names `context_search`, so a
+`kb_*`-only detector would report every compliant post-cutover session as `grep-first` —
+a fabricated doctrine regression. Restricting to the docs scope keeps the feature's
+meaning ("consulted the docs KB before grepping"); `git`/`lessons` lookups answer a
+different question. The era column keeps the two doctrine texts from being pooled, for
+the same reason `doctrineEra` exists.
+
+*Rejected.* (a) Count only `kb_*` — post-cutover compliance reads as violation. (b) Count
+every `context_*` call regardless of scope — a `git` or `lessons` lookup is not a docs
+consult. (c) Infer the era from tool names seen in the session — kernel tools exist
+before the doctrine cutover, so tool presence does not mark which doctrine was injected.
+(d) Derive the boundary from `git log` at run time — output would depend on repo history,
+not on (JSONL × `extractorVersion`).
+
+### 11. Harness arms: every `arms*.json` manifest plus a `.worktrees/ab-*` catch-all
+
+*Decision (re-check 2026-12-05, D6).* The extractor reads every
+`scripts/ab-context/arms*.json` (today `arms.json`, `arms.calibration.json`,
+`arms.thinking.json`). Each arm whose value is a path (a string) contributes an exact,
+repo-relative-suffix cwd matcher (Decision 8 rules unchanged) labelled
+`<manifest stem>:<arm key>` — e.g. `arms:B`, `arms.calibration:A`. An arm whose value is
+not a path (e.g. `arms.thinking.json`'s `{ "model": … }`) contributes no cwd matcher; the
+report lists such arms as "not cwd-matchable". When several manifests match one cwd, the
+label is their sorted, `+`-joined labels (`arms.calibration:A+arms:A`). Catch-all: a
+session whose cwd is `<repo>/.worktrees/ab-<name>` or below it, and that no manifest arm
+matches exactly, is tagged `unknown-arm`. Every tagged session — including
+`unknown-arm` — is a harness arm. **Default exclusion (C4, resolved 2026-12-05):** the
+default report excludes only arms whose path is not the repo root, plus `unknown-arm`. A
+session whose matched arms all sit at the repo root (`arms:A`, `arms.calibration:A` — the
+baseline arm, indistinguishable from ordinary main-checkout work) keeps its label and
+stays in; the report counts those sessions. Excluding them would drop most of the
+in-scope corpus, since baseline-arm runs and ordinary sessions share the repo-root cwd. A missing
+`arms.json` or any unparsable `arms*.json` aborts the run naming the file.
+
+*Rationale.* `arms.json` alone misses the calibration and thinking runs, and harness
+worktrees created for a future arm file (or deleted with their manifest) would silently
+re-enter the observational corpus as ordinary `pi-agent-dashboard` sessions — the same
+contamination Decision 8 exists to stop. `.worktrees/ab-*` is the harness's own worktree
+naming convention, so the catch-all is cheap and conservative: it can only exclude more.
+
+*Rejected.* (a) `arms.json` only — misses other manifests. (b) A prefix match on every
+manifest arm — Decision 8 already showed that tags every feature worktree as arm A.
+(c) Drop sessions under `.worktrees/ab-*` silently — the count must be reported.
+(d) Bare arm keys (`A`, `B`) as labels — collide across manifests.
+
+### 12. SIM's oracle treats an absent `isError` as unknown (fixed in this change)
+
+*Decision (re-check 2026-12-05, D7).* Making `ToolResult.isError` optional (Decision 9)
+reaches a shipped package: `packages/sim-extension/src/core/observe/sessions.ts:111`
+builds oracle runs with `ok: !p.result.isError`, so an absent flag reads as a
+**successful** run and can resolve a self-improvement attempt as `fixed`. This change
+fixes it: `OracleRun.ok` becomes `boolean | null` (`isError === false` → `true`,
+`isError === true` → `false`, absent → `null`), and `run.ts` skips `ok === null` runs, so
+an unknown verdict produces no oracle outcome. The `err:` signature line
+(`sessions.ts:107`, `if (p.result.isError)`) already treats absence as "not an error" and
+stays. The signal cache (`cache.ts` `VERSION`) bumps 1 → 2 so signals cached under the old
+reading are re-extracted.
+
+*Rationale.* The same silent-green bug as Decision 9, one package over: an unknown exit
+status became evidence of success in an outcome that users read as "the fix worked".
+Leaving it for a follow-up would ship the type change while knowingly relocating the bug.
+
+*Rejected.* (a) Defer to a SIM change — ships a known false-`fixed` path. (b) Treat absent
+as failure (`missed`) — the mirror-image fabrication. (c) Keep `ok: boolean` and drop
+absent runs inside `extractSignals` — hides the unknown count from anyone auditing the
+cache.
+
+*Compatibility / rollback.* Behaviour change in `sim-extension` (self-improvement
+observation): runs without the flag stop producing outcomes; frozen oracle outcomes stay
+as they are unless `pi-sim observe --redo`, while provisional ones (< 30 days) re-evaluate
+under the new rule. The cache bump costs one
+re-read of session files on first observation. Rollback = revert the commit; the cache
+version then rebuilds again.
 
 ## Risks / Trade-offs
 
@@ -287,17 +394,23 @@ row it emits, and is pinned to the commit that lands the `pipefail` fix.
   ≥90% threshold and the reported precision would come from the same CV, which is
   threshold-on-test optimism. Nesting fixes the methodology but not the sample: with a few
   dozen positives split across folds, per-cell counts reach single digits and the interval
-  spans most of [0,1]. → Nested split *plus* a stated minimum per-cell positive count below
-  which the behavioural channel is **suppressed entirely** rather than reported with a
-  meaningless interval. Correct-but-useless statistics are their own failure mode.
+  spans most of [0,1]. → Nested split *plus* a per-cell suppression rule (C2, resolved
+  2026-12-05): a cell (log-availability stratum × `doctrineEra`) emits behavioural labels
+  only when the Wilson 95% (z = 1.96) half-width of its outer-split precision
+  p̂ = TP / (TP + FP) is strictly below 0.15; otherwise, including n = 0, the channel is
+  **suppressed** in that cell. At p̂ = 1 the boundary falls between n = 8 (≈ 0.162,
+  suppressed) and n = 9 (≈ 0.150, emitted). Chosen over a fixed positive count because the
+  half-width scales with p̂ as well as n — a 9/9 cell is usable, a 9/18 cell (≈ 0.21) is not.
+  Correct-but-useless statistics are their own failure mode.
 - **Cold-pass cost, and "streaming" overstated** — `readSession` is `readFileSync` of a
   whole session file, so reuse (Decision 1) means the pipeline streams *across* sessions
   but not *within* one. Peak RSS is bounded by the largest single in-scope session, and
   the bound is **not** that file's size: a whole-file Buffer, plus the parsed event graph
   (several× for text-heavy NDJSON), plus the retained `Trajectory` are live
   simultaneously. → Measure the real peak on the largest in-scope session and set the
-  stated bound from that measurement. Do not derive it from file size, and do not claim a
-  streaming guarantee the reused reader cannot provide.
+  stated bound from that measurement (C1, resolved 2026-12-05: bound = 2× the measurement;
+  see "Measured cold-pass budget" below, filled by task 9.2a). Do not derive it from file
+  size, and do not claim a streaming guarantee the reused reader cannot provide.
 - **Determinism is not free** — byte-identical output requires pinned JSON key order,
   pinned number formatting, and a **total** row order (`startedAt` alone ties at
   same-second granularity; `sessionId` + `stepIndex` are needed as tiebreakers). Any
@@ -315,13 +428,30 @@ row it emits, and is pinned to the commit that lands the `pipefail` fix.
   *this repo in July*. → Provenance columns make the skew measurable; the report breaks
   every statistic down by month and model. Not solvable, only surfaced.
 
+## Measured cold-pass budget
+
+Filled in by task 9.2a before P1/P2 are authored (test-plan C1):
+
+| Measure | Value |
+|---|---|
+| Largest in-scope session (path hash, bytes) | _pending task 9.2a_ |
+| Extractor peak RSS on that session (`process.resourceUsage().maxRSS`, child process) | _pending task 9.2a_ (M) |
+| Bound used by P1/P2 and the spec (`PEAK_RSS_BOUND_BYTES`) | 2 × M |
+
+The bound lives in source as `PEAK_RSS_BOUND_BYTES` with this table cited beside it;
+re-measure and update both if `readSession`/`buildTrajectory` change shape.
+
 ## Migration Plan
 
-New module and new output directory; nothing existing changes shape.
+New module and new output directory; the only existing shapes that change are
+`ToolResult.isError` (Decision 9) and SIM's `OracleRun.ok` + signal-cache version
+(Decision 12).
 
 - Output under `~/.pi/agent/distill-session-knowledge/<cwd-hash>/steptable/`, beside the
   existing watermark state.
-- No server, client, or extension change; nothing to rebuild or restart.
+- No server or client change, conditional on every task 0.2c consumer disposition being leave-as-is (verified so at planning time; `sim-extension` is the one "change"). `sim-extension` changes (Decision 12): its signal cache
+  rebuilds once (cache `VERSION` 2); `npm run reload` picks up the extension. Rollback =
+  revert; the cache rebuilds again.
 - Rollback = delete the output directory. There is no persistent state to unwind and no
   consumer in this change.
 - Forward migration on any schema or extractor change = full re-extract, triggered

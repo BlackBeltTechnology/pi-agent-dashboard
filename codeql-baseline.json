@@ -45,6 +45,13 @@
     {
       "ruleId": "actions/cache-poisoning/poisonable-step",
       "file": ".github/workflows/_electron-build.yml",
+      "lineHash": "81b0199ec98111ca:1",
+      "count": 1,
+      "reason": "accepted-risk: new darwin step runs packages/electron/scripts/zip-roundtrip-check.sh (add-macos-update-zip). Release caller passes use_dependency_cache: false (default false); cached callers (ci-electron, nightly) produce dev/nightly artifacts attached to no release. design.md D4 (harden-ci-cache-poisoning); pinned by workflow-token-cache-contract.test.ts."
+    },
+    {
+      "ruleId": "actions/cache-poisoning/poisonable-step",
+      "file": ".github/workflows/_electron-build.yml",
       "lineHash": "83bf59a0f706d5a9:1",
       "count": 1,
       "reason": "github-dismissed (#437, won't fix): Release caller passes use_dependency_cache: false (default false); cached callers (ci-electron, nightly) produce dev/nightly artifacts attached to no release. design.md D4 (harden-ci-cache-poisoning); pinned by workflow-token-cache-contract.test.ts."
@@ -192,6 +199,20 @@
     {
       "ruleId": "actions/cache-poisoning/poisonable-step",
       "file": ".github/workflows/publish.yml",
+      "lineHash": "388fb0c9a77a55ee:1",
+      "count": 1,
+      "reason": "accepted-risk: relocated pre-existing finding (replaces dismissed #238-#240 after the release-gate rerun-once edit). Read-only token, output attached to no release; the shipped build is a cold install. design.md D5 (harden-ci-cache-poisoning)."
+    },
+    {
+      "ruleId": "actions/cache-poisoning/poisonable-step",
+      "file": ".github/workflows/publish.yml",
+      "lineHash": "3dcbef471c5e01fd:1",
+      "count": 1,
+      "reason": "accepted-risk: relocated pre-existing finding (replaces dismissed #238-#240 after the release-gate rerun-once edit). Read-only token, output attached to no release; the shipped build is a cold install. design.md D5 (harden-ci-cache-poisoning)."
+    },
+    {
+      "ruleId": "actions/cache-poisoning/poisonable-step",
+      "file": ".github/workflows/publish.yml",
       "lineHash": "3e0037de27c57875:1",
       "count": 1,
       "reason": "github-dismissed (#241, won't fix): Read-only token, output attached to no release; the shipped build is a cold install. design.md D5 (harden-ci-cache-poisoning)."
@@ -199,23 +220,9 @@
     {
       "ruleId": "actions/cache-poisoning/poisonable-step",
       "file": ".github/workflows/publish.yml",
-      "lineHash": "51307dc305acf86b:1",
+      "lineHash": "d5d3730efd8e8ed3:1",
       "count": 1,
-      "reason": "github-dismissed (#240, won't fix): Read-only token, output attached to no release; the shipped build is a cold install. design.md D5 (harden-ci-cache-poisoning)."
-    },
-    {
-      "ruleId": "actions/cache-poisoning/poisonable-step",
-      "file": ".github/workflows/publish.yml",
-      "lineHash": "5a60420c933c9b2a:1",
-      "count": 1,
-      "reason": "github-dismissed (#239, won't fix): Read-only token, output attached to no release; the shipped build is a cold install. design.md D5 (harden-ci-cache-poisoning)."
-    },
-    {
-      "ruleId": "actions/cache-poisoning/poisonable-step",
-      "file": ".github/workflows/publish.yml",
-      "lineHash": "96d7a3ca87ba219e:1",
-      "count": 1,
-      "reason": "github-dismissed (#238, won't fix): Read-only token, output attached to no release; the shipped build is a cold install. design.md D5 (harden-ci-cache-poisoning)."
+      "reason": "accepted-risk: relocated pre-existing finding (replaces dismissed #238-#240 after the release-gate rerun-once edit). Read-only token, output attached to no release; the shipped build is a cold install. design.md D5 (harden-ci-cache-poisoning)."
     },
     {
       "ruleId": "js/path-injection",

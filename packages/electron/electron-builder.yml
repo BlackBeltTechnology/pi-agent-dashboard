@@ -1,4 +1,4 @@
-# electron-builder config for macOS (DMG) and Linux (AppImage).
+# electron-builder config for macOS (DMG + update ZIP) and Linux (AppImage).
 #
 # Why this exists: @electron-forge/maker-* does NOT emit the `latest*.yml`
 # update-metadata + `app-update.yml` that electron-updater requires. This
@@ -35,7 +35,11 @@ publish:
 npmRebuild: false
 
 mac:
-  target: dmg
+  # dmg = the download-and-install artifact; zip = what electron-updater's
+  # MacUpdater installs (it throws ERR_UPDATER_ZIP_FILE_NOT_FOUND without one).
+  # The CLI must not name a target (a CLI target overrides this list).
+  # See change: add-macos-update-zip (D1).
+  target: [dmg, zip]
   icon: resources/icon.icns
   # Arch-tagged so the arm64 + x64 matrix legs land distinct release assets
   # (replaces the JS-composed basename workaround from
