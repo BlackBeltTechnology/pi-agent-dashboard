@@ -1,7 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CONFIG_FIELD_PAGE, computeConfigPartial, NumberField, SelectField, TextField, ToggleField } from "../SettingsPanel.js";
-import { SettingsPanel } from "../SettingsPanel.js";
+import { CONFIG_FIELD_PAGE, computeConfigPartial, NumberField, SelectField, SettingsPanel, TextField, ToggleField } from "../SettingsPanel.js";
 
 const { fetchAutoInitWorktreePref, setAutoInitWorktreePref } = vi.hoisted(() => ({
   fetchAutoInitWorktreePref: vi.fn(),
@@ -219,8 +218,8 @@ describe("host-gate fields — Save diff + page mapping", () => {
   });
 
   it("maps both fields to the security page for the dirty dot", () => {
-    expect(CONFIG_FIELD_PAGE.allowedHosts).toBe("security");
-    expect(CONFIG_FIELD_PAGE.hostGate).toBe("security");
+    expect(CONFIG_FIELD_PAGE.allowedHosts).toBe("security-overview");
+    expect(CONFIG_FIELD_PAGE.hostGate).toBe("security-overview");
   });
 });
 

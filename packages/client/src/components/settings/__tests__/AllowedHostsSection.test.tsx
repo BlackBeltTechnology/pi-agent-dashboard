@@ -93,7 +93,7 @@ function setPath(path: string) {
 
 async function renderSecurityPanel(overrides?: Record<string, unknown>) {
   global.fetch = mockPanelFetch(overrides);
-  setPath("/settings/security");
+  setPath("/settings/security-overview");
   render(<SettingsPanel />);
   await waitFor(() => screen.getByText("Allowed hostnames"));
 }
@@ -254,24 +254,21 @@ describe("AllowedHostsSection — Security page integration", () => {
     setAutoInitWorktreePref.mockResolvedValue(true);
     gateFixture = { ...GATE_DEFAULT };
     gateStatus = 200;
-    setPath("/settings/security");
+    setPath("/settings/security-overview");
   });
 
   afterEach(() => cleanup());
 
-  // test-plan #F1 — composition: heading between Network access and Pair a
-  // device, radios, empty refusals copy.
-  it("renders the section between Network access and Pair a device", async () => {
+  // test-plan #F1 — composition: Allowed hostnames lives on Security & access › Overview; the
+  // Network access radios and Pair a device moved to Devices (one page per concern).
+  it("renders the section on Overview, away from the Devices controls", async () => {
     await renderSecurityPanel();
-    await waitFor(() => screen.getByText("Network access"));
+    await waitFor(() => screen.getByText("Allowed hostnames"));
 
-    const content = screen.getByTestId("settings-content");
-    const text = content.textContent ?? "";
-    const positions = ["Network access", "Allowed hostnames", "Pair a device"].map((s) => text.indexOf(s));
-    positions.forEach((pos, i) => expect(pos, `"${["Network access", "Allowed hostnames", "Pair a device"][i]}" missing`).toBeGreaterThan(-1));
-    for (let i = 1; i < positions.length; i++) {
-      expect(positions[i], "Allowed hostnames must sit between its neighbours").toBeGreaterThan(positions[i - 1]);
-    }
+    const text = screen.getByTestId("settings-content").textContent ?? "";
+    expect(text).toContain("Allowed hostnames");
+    expect(text).not.toContain("Network access");
+    expect(text).not.toContain("Pair a device");
     expect(screen.getByRole("radio", { name: "Report only", checked: true })).toBeTruthy();
     expect(screen.getByRole("radio", { name: "Enforce", checked: false })).toBeTruthy();
     // Empty-state copy renders once the gate fetch lands (recent: []).
@@ -282,7 +279,7 @@ describe("AllowedHostsSection — Security page integration", () => {
   it("states the Enforce consequence inline without confirm or fetch", async () => {
     const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
     global.fetch = mockPanelFetch();
-    setPath("/settings/security");
+    setPath("/settings/security-overview");
     render(<SettingsPanel />);
     await waitFor(() => screen.getByText("Allowed hostnames"));
     const fetchSpy = global.fetch as ReturnType<typeof vi.fn>;
@@ -311,7 +308,7 @@ describe("AllowedHostsSection — Security page integration", () => {
   // test-plan #F1 (harden-server-request-surfaces): absent hostGate.mode shows enforce.
   it("shows enforce when hostGate.mode is absent from the config payload", async () => {
     global.fetch = mockPanelFetch({ hostGate: undefined });
-    setPath("/settings/security");
+    setPath("/settings/security-overview");
     render(<SettingsPanel />);
     await waitFor(() => screen.getByText("Allowed hostnames"));
     expect(screen.getByRole("radio", { name: "Enforce", checked: true })).toBeTruthy();
@@ -321,7 +318,7 @@ describe("AllowedHostsSection — Security page integration", () => {
   // test-plan #F2: copy names enforce as the default and report as the opt-out.
   it("copy describes enforce as the default and names the report opt-out", async () => {
     global.fetch = mockPanelFetch({ hostGate: undefined });
-    setPath("/settings/security");
+    setPath("/settings/security-overview");
     render(<SettingsPanel />);
     await waitFor(() => screen.getByText("Allowed hostnames"));
     const html = document.body.textContent ?? "";
@@ -373,7 +370,7 @@ describe("AllowedHostsSection — Security page integration", () => {
     // the click unmounts the Security page.
     const link = within(row!).getByRole("button", { name: /Gateway/ });
     fireEvent.click(link);
-    expect(window.location.pathname).toBe("/settings/gateway");
+    expect(window.location.pathname).toBe("/settings/remote-access");
 
     // The client never re-derives admission (design D8): the section must not
     // import the server-side derive helper.
@@ -394,7 +391,7 @@ describe("AllowedHostsSection — Security page integration", () => {
     expect(within(row!).getByText("TLS certificate")).toBeTruthy();
     expect(within(row!).queryByRole("button", { name: /remove/i })).toBeNull();
     fireEvent.click(within(row!).getByRole("button", { name: /Gateway/ }));
-    expect(window.location.pathname).toBe("/settings/gateway");
+    expect(window.location.pathname).toBe("/settings/remote-access");
   });
 
   // test-plan #F5 (Save half) — the panel Save persists the appended host.
@@ -408,7 +405,7 @@ describe("AllowedHostsSection — Security page integration", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Allow proxy-int.corp" }));
     const saveBar = await waitFor(() => screen.getByTestId("settings-save-bar"));
-    expect(within(saveBar).getByRole("button", { name: "Security" })).toBeTruthy();
+    expect(within(saveBar).getByRole("button", { name: "Overview" })).toBeTruthy();
 
     fireEvent.click(screen.getByTestId("save-btn"));
     await waitFor(() => expect(panelPutCalls().length).toBeGreaterThan(0));
@@ -425,7 +422,7 @@ describe("AllowedHostsSection — Security page integration", () => {
     vi.useFakeTimers();
     try {
       global.fetch = mockPanelFetch();
-      setPath("/settings/security");
+      setPath("/settings/security-overview");
       render(<SettingsPanel />);
       await act(async () => { await vi.advanceTimersByTimeAsync(0); });
       expect(screen.getByRole("button", { name: "Allow proxy-int.corp" })).toBeTruthy();

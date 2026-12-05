@@ -108,12 +108,12 @@ describe("settings access page", () => {
   afterEach(() => cleanup());
 
   // 7.1 — the tab is in the nav rail and routes to its page id.
-  it("adds the Access page to the nav and routes /settings/access", async () => {
+  it("adds Folder access to the nav and routes /settings/folder-access", async () => {
     render(<SettingsPanel />);
     await waitFor(() => screen.getByText("Interface"));
 
-    gotoPage("Access");
-    await waitFor(() => expect(window.location.pathname).toBe("/settings/access"));
+    gotoPage("Folder access");
+    await waitFor(() => expect(window.location.pathname).toBe("/settings/folder-access"));
     const section = await waitFor(() => screen.getByTestId("access-section"));
     expect(section).toBeTruthy();
   });
@@ -364,7 +364,7 @@ describe("settings access page — network trust", () => {
   });
   afterEach(() => cleanup());
 
-  it("F7 (legacy, upgrade, 3): warning banner with a count and a link to Security", async () => {
+  it("F7 (legacy, upgrade, 3): warning banner with a count and a link to Devices", async () => {
     await openAccess(posture("legacy", "upgrade", 3));
     const banner = await screen.findByTestId("access-network-trust-banner");
     expect(banner.getAttribute("data-severity")).toBe("warning");
@@ -372,7 +372,7 @@ describe("settings access page — network trust", () => {
     expect(banner.textContent).toContain("3 device addresses");
     const link = within(banner).getByRole("link");
     fireEvent.click(link);
-    await waitFor(() => expect(window.location.pathname).toBe("/settings/security"));
+    await waitFor(() => expect(window.location.pathname).toBe("/settings/devices"));
   });
 
   it("F7 (legacy, operator, 1): info banner", async () => {

@@ -44,9 +44,8 @@ export function foldSettingsLabel(label: string): string {
 
 /**
  * Built-in settings page + nav group labels as `[i18n key, English source]`.
- * Mirrors the `navGroups` table in `SettingsPanel.tsx` (English lives at call
- * sites; the drift guard is a SettingsPanel test asserting every rendered rail
- * label is reserved).
+ * Mirrors the page registry (`components/settings/pages/registry.ts`; English lives there; the
+ * drift guard is a SettingsPanel test asserting every rendered rail label is reserved).
  */
 const BUILT_IN_SETTINGS_LABELS: ReadonlyArray<readonly [string, string]> = [
   ["settings.groupModels", "Models"],
@@ -58,6 +57,27 @@ const BUILT_IN_SETTINGS_LABELS: ReadonlyArray<readonly [string, string]> = [
   ["settings.groupAddons", "Add-ons"],
   ["settings.groupResources", "Resources"],
   ["settings.groupAdvanced", "Advanced"],
+  // The redesigned rail (change: redesign-settings-ux-and-onboarding). The retired labels above stay
+  // reserved: an old bookmark or a translated label must not let an add-on impersonate a page.
+  ["settings.groupExtend", "Extend"],
+  ["settings.groupWorkspace", "Workspace"],
+  ["settings.groupSecurityAccess", "Security & access"],
+  ["settings.groupSystem", "System"],
+  ["settings.groupAddonSettings", "Add-on settings"],
+  ["settings.defaultModelRoles", "Default model & roles"],
+  ["settings.modelProxy", "Model proxy"],
+  ["settings.library", "Library"],
+  ["settings.appearance", "Appearance"],
+  ["settings.chat", "Chat"],
+  ["settings.sessionCards", "Session cards"],
+  ["settings.agentInstructions", "Agent instructions"],
+  ["settings.securityOverview", "Overview"],
+  ["settings.remoteAccess", "Remote access"],
+  ["settings.devices", "Devices"],
+  ["settings.folderAccess", "Folder access"],
+  ["settings.secrets", "Secrets"],
+  ["settings.piPage", "pi"],
+  ["settings.otherDashboards", "Other dashboards"],
   ["settings.general", "General"],
   ["common.server", "Server"],
   ["settings.sessions", "Sessions"],

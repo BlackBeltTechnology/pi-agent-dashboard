@@ -77,7 +77,7 @@ function chatDisplayPage() {
   render(<SettingsPanel />);
   return waitFor(() => screen.getByText("Interface")).then(() => {
     const rail = screen.getByTestId("settings-nav-rail");
-    fireEvent.click(within(rail).getByRole("button", { name: "General" }));
+    fireEvent.click(within(rail).getByRole("button", { name: "Chat" }));
     return waitFor(() => screen.getByText(/Chat display/i));
   });
 }
@@ -93,7 +93,7 @@ describe("settings chat-display — reasoningInlineFlow + custom event groups (E
     vi.restoreAllMocks();
     fetchAutoInitWorktreePref.mockResolvedValue(false);
     setAutoInitWorktreePref.mockResolvedValue(true);
-    window.history.replaceState({}, "", "/settings/general");
+    window.history.replaceState({}, "", "/settings/appearance");
     global.fetch = mockFetchConfig();
   });
 

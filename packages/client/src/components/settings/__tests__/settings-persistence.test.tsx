@@ -65,9 +65,10 @@ const gotoPage = (name: string) =>
 const prefsPatches = () => calls.filter((c) => c.url === "/api/preferences/display" && c.method === "PATCH");
 const configPuts = () => calls.filter((c) => c.url === "/api/config" && c.method === "PUT");
 
-async function openPanel() {
+async function openPanel(page = "Appearance") {
   render(<SettingsPanel />);
   await waitFor(() => screen.getByText("Interface"));
+  if (page !== "Appearance") gotoPage(page);
 }
 
 /**
@@ -100,14 +101,14 @@ describe("settings persistence after the reorganisation", () => {
 
   // test-plan #F15 — the whole point of deleting the instant-apply toggle.
   it("buffers a debug-events toggle instead of PATCHing immediately", async () => {
-    await openPanel();
+    await openPanel("Chat");
     await toggle("Debug events");
 
     // No write yet — the old DebugToolsToggle would have PATCHed here.
     expect(prefsPatches()).toHaveLength(0);
 
     const saveBar = await waitFor(() => screen.getByTestId("settings-save-bar"));
-    expect(within(saveBar).getByRole("button", { name: "General" })).toBeTruthy();
+    expect(within(saveBar).getByRole("button", { name: "Chat" })).toBeTruthy();
 
     fireEvent.click(screen.getByTestId("save-btn"));
     await waitFor(() => expect(prefsPatches()).toHaveLength(1));
@@ -115,9 +116,9 @@ describe("settings persistence after the reorganisation", () => {
   });
 
   // ── gate-notify-rows-by-level ──────────────────────────────────────────
-  // 2.30 / test-plan #F8 — exactly one control, on General.
-  it("renders exactly one notifyMinLevel control, on the General page", async () => {
-    await openPanel();
+  // 2.30 / test-plan #F8 — exactly one control, on Chat.
+  it("renders exactly one notifyMinLevel control, on the Chat page", async () => {
+    await openPanel("Chat");
     const selects = await waitFor(() => {
       const found = Array.from(
         document.querySelectorAll<HTMLSelectElement>("select"),
@@ -145,7 +146,7 @@ describe("settings persistence after the reorganisation", () => {
 
   // 2.31 / test-plan #F9 — buffered through the display-prefs draft source.
   it("buffers a notify-level change and persists it only on Save", async () => {
-    await openPanel();
+    await openPanel("Chat");
     const select = await waitFor(() => {
       const found = Array.from(
         document.querySelectorAll<HTMLSelectElement>("select"),
@@ -162,25 +163,23 @@ describe("settings persistence after the reorganisation", () => {
     // Buffered — nothing written yet.
     expect(prefsPatches()).toHaveLength(0);
 
-    // …and it dirties General, like its ToggleField neighbours.
+    // …and it dirties Chat, like its ToggleField neighbours.
     const saveBar = await waitFor(() => screen.getByTestId("settings-save-bar"));
-    expect(within(saveBar).getByRole("button", { name: "General" })).toBeTruthy();
+    expect(within(saveBar).getByRole("button", { name: "Chat" })).toBeTruthy();
 
     fireEvent.click(screen.getByTestId("save-btn"));
     await waitFor(() => expect(prefsPatches()).toHaveLength(1));
     expect(prefsPatches()[0].body.notifyMinLevel).toBe("warnings");
   });
 
-  // test-plan #F18 — partial.tunnel is one top-level key, attributed to Server.
-  it("attributes a watchdog edit to the Server chip", async () => {
-    await openPanel();
-    gotoPage("Server");
-    await waitFor(() => screen.getByText("Memory Limits"));
+  // test-plan #F18 — partial.tunnel is one top-level key, attributed to Remote access.
+  it("attributes a watchdog edit to the Remote access chip", async () => {
+    await openPanel("Remote access");
 
     await toggle(/Enable Watchdog/i);
 
     const saveBar = await waitFor(() => screen.getByTestId("settings-save-bar"));
-    expect(within(saveBar).getByRole("button", { name: "Server" })).toBeTruthy();
+    expect(within(saveBar).getByRole("button", { name: "Remote access" })).toBeTruthy();
   });
 
   // test-plan #F19 — the leave guard still sees the relocated key.
@@ -202,7 +201,7 @@ describe("settings persistence after the reorganisation", () => {
   });
 
   // test-plan #X1
-  it("stays dirty and keeps the General chip when the config save fails", async () => {
+  it("stays dirty and keeps the Appearance chip when the config save fails", async () => {
     global.fetch = mockFetch({ configPut: () => Promise.resolve({ ok: false, json: () => Promise.resolve({ success: false, error: "boom" }) }) });
     await openPanel();
 
@@ -211,9 +210,9 @@ describe("settings persistence after the reorganisation", () => {
     fireEvent.click(await waitFor(() => screen.getByTestId("save-btn")));
 
     await waitFor(() => expect(configPuts()).toHaveLength(1));
-    // No false-clean: the bar is still there, still naming General.
+    // No false-clean: the bar is still there, still naming Appearance.
     const saveBar = await waitFor(() => screen.getByTestId("settings-save-bar"));
-    expect(within(saveBar).getByRole("button", { name: "General" })).toBeTruthy();
+    expect(within(saveBar).getByRole("button", { name: "Appearance" })).toBeTruthy();
   });
 
   // test-plan #X2
@@ -238,7 +237,7 @@ describe("settings persistence after the reorganisation", () => {
   // test-plan #X3 — the buffered path must not lose what instant-apply wrote.
   it("does not silently drop debug-events when the prefs save fails", async () => {
     global.fetch = mockFetch({ prefsPatch: () => Promise.resolve({ ok: false, json: () => Promise.resolve({ success: false }) }) });
-    await openPanel();
+    await openPanel("Chat");
 
     await toggle("Debug events");
     fireEvent.click(await waitFor(() => screen.getByTestId("save-btn")));

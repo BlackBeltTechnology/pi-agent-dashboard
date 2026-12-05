@@ -1,0 +1,19 @@
+# DOX — packages/client/src/components/settings/kit
+
+Files in this directory. One row per source file. See change: redesign-settings-ux-and-onboarding.
+
+| File | Purpose |
+|------|---------|
+| `Advanced.tsx` | `Advanced` disclosure, collapsed, count label, `aria-expanded`/`aria-controls` (S12). |
+| `ConfirmDialog.tsx` | `ConfirmDialog` for Remove/Unpair/Uninstall/Reset (#1216). `alertdialog` named by title; Cancel focused first; Esc/backdrop cancel; confirm acts at once, never opens the Save bar. |
+| `DiffersChip.tsx` | `DiffersChip` "Differs in <n> folder(s)" chip on a Global row; list of folders + value + Open → `buildFolderSettingsUrl(cwd, page)`. Renders nothing without overrides. Per-folder data supplied by the page (19.13). |
+| `HelpTip.tsx` | `HelpTip` `?` button, name `About <label>`; tooltip on hover+focus+tap, Esc closes (WCAG 1.4.13); `keyName` + `def` lines. Config keys live here, never in the row. |
+| `ItemRow.tsx` | `ItemRow` entity row (S4/S5): icon, title, ONE meta line, status pill, primary action, toggle, ⋮ menu. Group named by title. |
+| `OptionCard.tsx` | `OptionCard` radio card: title + one summary line (`aria-describedby`); details only when selected (S7). |
+| `OverflowMenu.tsx` | `OverflowMenu` ⋮ menu, trigger `More actions for <label>`, Esc/outside press close. Exports `MenuAction`. |
+| `PageHeader.tsx` | `PageHeader` title + one sentence (S9); `actionsRef` slot where `PageActions` portals the page primary action. |
+| `Row.tsx` | `Row` setting row (S1/S2): label + HelpTip + status left, control right, one-line `note`. Exports `FlashCtx` (search pulse), `NoteTone`. |
+| `Section.tsx` | `Section` (S3): uppercase title + `?` + bordered card with dividers; region named by title. |
+| `Segmented.tsx` | `Segmented` radiogroup for 2-4 choices. |
+| `index.ts` | Barrel: every kit part + `BTN`, `BTN_PRIMARY`, `CONTROL` class recipes. Tokens only; promoted from `mockups/_locate/settings-next.tsx`. |
+| `styles.ts` | Shared class recipes `CONTROL`, `BTN`, `BTN_PRIMARY` (one primary per page). |

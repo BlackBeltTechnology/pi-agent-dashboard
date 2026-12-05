@@ -61,6 +61,6 @@ describe("computeConfigPartial security.trustedTypes", () => {
   });
 
   it("is routed to the security page", () => {
-    expect(CONFIG_FIELD_PAGE.security).toBe("security");
+    expect(CONFIG_FIELD_PAGE.security).toBe("security-overview");
   });
 });

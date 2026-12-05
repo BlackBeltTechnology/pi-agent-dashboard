@@ -3,7 +3,7 @@
  * sessions write no keeper log files — in every locale (test-plan #F1).
  * See change: keeper-log-toggle-gates-all-output.
  *
- * @structural-pin the en hint exists only as the inline t() fallback in SettingsPanel.tsx, so its copy is read from source
+ * @structural-pin the en hint exists only as the inline t() fallback in DeveloperPage.tsx, so its copy is read from source
  */
 
 import { readFileSync } from "node:fs";
@@ -23,9 +23,9 @@ const OLD = {
 };
 
 function enInlineDefault(): string {
-  const src = readFileSync(join(SRC, "components", "settings", "SettingsPanel.tsx"), "utf8");
+  const src = readFileSync(join(SRC, "components", "settings", "pages", "DeveloperPage.tsx"), "utf8");
   const m = src.match(/t\("settings\.capturePiOutputHint", undefined, "([^"]+)"\)/);
-  if (!m) throw new Error("capturePiOutputHint inline default not found in SettingsPanel.tsx");
+  if (!m) throw new Error("capturePiOutputHint inline default not found in DeveloperPage.tsx");
   return m[1];
 }
 

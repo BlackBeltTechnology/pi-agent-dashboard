@@ -26,6 +26,9 @@ function setPath(path: string) {
   window.history.replaceState({}, "", path);
 }
 
+// The last page used is remembered in this browser's localStorage: never let one test open the next.
+beforeEach(() => window.localStorage.clear());
+
 // Mock model-proxy-api (called by ModelProxySection when proxy is enabled)
 vi.mock("../../lib/api/model-proxy-api.js", () => ({
   listApiKeys: vi.fn().mockResolvedValue({ keys: [], revoked: [] }),
@@ -90,7 +93,7 @@ describe("SettingsPanel", () => {
     cleanup();
   });
 
-  it("renders the left-nav rail with grouped pages and defaults to General", async () => {
+  it("renders the left-nav rail with grouped pages and opens General's successor, Appearance", async () => {
     global.fetch = mockFetchConfig();
 
     render(<SettingsPanel />);
@@ -99,13 +102,13 @@ describe("SettingsPanel", () => {
       expect(screen.getByText("Settings")).toBeTruthy();
       expect(screen.getByTestId("settings-nav-rail")).toBeTruthy();
       // Nav items (one per page).
-      expect(screen.getByRole("button", { name: "General" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Appearance" })).toBeTruthy();
       expect(screen.getByRole("button", { name: "Sessions" })).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Remote Servers" })).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Security" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Other dashboards" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Overview" })).toBeTruthy();
       expect(screen.getByRole("button", { name: "OpenSpec" })).toBeTruthy();
       expect(screen.getByRole("button", { name: "Developer" })).toBeTruthy();
-      // General page content: Interface section, default selection.
+      // Appearance page content: Interface section, default selection.
       expect(screen.getByText("Interface")).toBeTruthy();
     });
   });
@@ -144,7 +147,7 @@ describe("SettingsPanel", () => {
     render(<SettingsPanel />);
     await waitFor(() => screen.getByText("Interface"));
 
-    expect(screen.getByRole("button", { name: "General" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("button", { name: "Appearance" }).getAttribute("aria-current")).toBe("page");
 
     // Switch to Server page.
     gotoPage("Server");
@@ -155,27 +158,27 @@ describe("SettingsPanel", () => {
     });
   });
 
-  it("redirects bare /settings to /settings/general", async () => {
+  it("redirects bare /settings to the last page used, Providers on a first open", async () => {
     global.fetch = mockFetchConfig();
     setPath("/settings");
 
     render(<SettingsPanel />);
 
     await waitFor(() => {
-      expect(window.location.pathname).toBe("/settings/general");
-      expect(screen.getByText("Interface")).toBeTruthy();
+      expect(window.location.pathname).toBe("/settings/providers");
+      expect(screen.getByText("Provider Authentication")).toBeTruthy();
     });
   });
 
   it("renders a canonical page URL directly", async () => {
     global.fetch = mockFetchConfig();
-    setPath("/settings/security");
+    setPath("/settings/remote-access");
 
     render(<SettingsPanel />);
 
     await waitFor(() => {
       expect(screen.getByText("Authentication")).toBeTruthy();
-      expect(window.location.pathname).toBe("/settings/security");
+      expect(window.location.pathname).toBe("/settings/remote-access");
     });
   });
 
@@ -186,13 +189,13 @@ describe("SettingsPanel", () => {
     render(<SettingsPanel />);
 
     await waitFor(() => {
-      expect(window.location.pathname).toBe("/settings/security");
+      expect(window.location.pathname).toBe("/settings/security-overview");
       expect(window.location.search).toBe("");
-      expect(screen.getByText("Authentication")).toBeTruthy();
+      expect(screen.getByText("Allowed hostnames")).toBeTruthy();
     });
   });
 
-  it("aliases legacy ?tab=advanced → developer and ?tab=servers → remote", async () => {
+  it("aliases legacy ?tab=advanced → developer and ?tab=servers → other-dashboards", async () => {
     global.fetch = mockFetchConfig();
     setPath("/settings?tab=advanced");
 
@@ -207,7 +210,7 @@ describe("SettingsPanel", () => {
     setPath("/settings?tab=servers");
     render(<SettingsPanel />);
     await waitFor(() => {
-      expect(window.location.pathname).toBe("/settings/remote");
+      expect(window.location.pathname).toBe("/settings/other-dashboards");
       // one merged Servers section (group-servers-by-identity): no separate Known Servers / Network Discovery
       expect(screen.getByRole("heading", { level: 2, name: "Servers" })).toBeTruthy();
       expect(screen.queryByText("Known Servers")).toBeNull();
@@ -215,15 +218,15 @@ describe("SettingsPanel", () => {
     });
   });
 
-  it("falls back to general for an unknown page id", async () => {
+  it("falls back to the last page used for an unknown page id (Providers when none)", async () => {
     global.fetch = mockFetchConfig();
     setPath("/settings/bogus");
 
     render(<SettingsPanel />);
 
     await waitFor(() => {
-      expect(window.location.pathname).toBe("/settings/general");
-      expect(screen.getByText("Interface")).toBeTruthy();
+      expect(window.location.pathname).toBe("/settings/providers");
+      expect(screen.getByText("Provider Authentication")).toBeTruthy();
     });
   });
 
@@ -258,21 +261,23 @@ describe("SettingsPanel", () => {
     },
   );
 
-  it.each(["/settings/package", "/settings/add-on"])("E6: near-miss %s still falls back to general", async (bad) => {
+  it.each(["/settings/package", "/settings/add-on"])("E6: near-miss %s still falls back to the last page used", async (bad) => {
     global.fetch = mockFetchConfig();
     setPath(bad);
 
     render(<SettingsPanel />);
 
     await waitFor(() => {
-      expect(window.location.pathname).toBe("/settings/general");
+      expect(window.location.pathname).toBe("/settings/providers");
     });
   });
 
-  it("shows loading state initially", () => {
+  it("renders the shell with a skeleton while the config loads, never a 'Loading settings...' line", async () => {
     global.fetch = vi.fn().mockReturnValue(new Promise(() => {})); // never resolves
     render(<SettingsPanel />);
-    expect(screen.getByText("Loading settings...")).toBeTruthy();
+    expect(await screen.findByTestId("settings-nav-rail")).toBeTruthy();
+    expect(screen.getByTestId("settings-page-skeleton")).toBeTruthy();
+    expect(screen.queryByText("Loading settings...")).toBeNull();
   });
 
   it("renders each section on exactly one page (dedup)", async () => {
@@ -358,7 +363,7 @@ describe("SettingsPanel", () => {
       },
     };
     global.fetch = mockFetchConfig(configWithAuth);
-    setPath("/settings/security");
+    setPath("/settings/security-overview");
 
     render(<SettingsPanel />);
 
@@ -388,7 +393,7 @@ describe("SettingsPanel", () => {
       }
       return Promise.resolve({ ok: false, json: () => Promise.resolve(null) });
     });
-    setPath("/settings/security");
+    setPath("/settings/security-overview");
 
     render(<SettingsPanel />);
     await waitFor(() => screen.getByTestId("bypass-urls-textarea"));
@@ -407,7 +412,7 @@ describe("SettingsPanel", () => {
   // the tree, and the link to the Gateway pairing surface is present.
   it("Security renders no pairing QR, copy-string, or approval controls; link present", async () => {
     global.fetch = mockFetchConfig();
-    setPath("/settings/security");
+    setPath("/settings/devices");
 
     render(<SettingsPanel />);
     await waitFor(() => screen.getByTestId("security-pair-link"));
@@ -450,7 +455,7 @@ describe("SettingsPanel", () => {
       }
       return Promise.resolve({ ok: false, json: () => Promise.resolve(null) });
     });
-    setPath("/settings/security");
+    setPath("/settings/devices");
 
     render(<SettingsPanel />);
 
@@ -513,7 +518,7 @@ describe("SettingsPanel", () => {
       }
       return Promise.resolve({ ok: false, json: () => Promise.resolve(null) });
     });
-    setPath("/settings/providers");
+    setPath("/settings/model-proxy");
 
     render(<SettingsPanel />);
     await waitFor(() => screen.getByTestId("default-model-input"));
@@ -558,7 +563,7 @@ describe("SettingsPanel", () => {
       }
       return Promise.resolve({ ok: false, json: () => Promise.resolve(null) });
     });
-    setPath("/settings/providers");
+    setPath("/settings/model-proxy");
 
     render(<SettingsPanel />);
     await waitFor(() => screen.getByTestId("preferred-models-editor"));
@@ -607,7 +612,7 @@ describe("SettingsPanel", () => {
       }
       return Promise.resolve({ ok: false, json: () => Promise.resolve(null) });
     });
-    setPath("/settings/providers");
+    setPath("/settings/model-proxy");
 
     render(<SettingsPanel />);
     await waitFor(() => screen.getByTestId("model-aliases-editor"));
@@ -826,7 +831,7 @@ describe("SettingsPanel default thinking level", () => {
     vi.restoreAllMocks();
     fetchAutoInitWorktreePref.mockResolvedValue(false);
     setAutoInitWorktreePref.mockResolvedValue(true);
-    setPath("/settings/sessions");
+    setPath("/settings/default-model");
   });
   afterEach(() => cleanup());
 
@@ -931,7 +936,8 @@ describe("SettingsPanel default thinking level", () => {
 
 // Resources nav group (global-scope per-type card pages).
 // See change: resources-card-tabs.
-describe("SettingsPanel Resources group", () => {
+// The Resources group is retired: skills, agents, prompts and themes are tabs of Extend › Library.
+describe("SettingsPanel Library page (resources)", () => {
   const piResourcesData = {
     local: { extensions: [], skills: [], prompts: [], agents: [] },
     global: {
@@ -963,21 +969,26 @@ describe("SettingsPanel Resources group", () => {
   });
   afterEach(() => cleanup());
 
-  it("lists a Resources group with the five per-type pages", async () => {
+  it("lists no Resources group; Library holds the per-type pages as tabs", async () => {
     global.fetch = mockFetchWithResources();
     render(<SettingsPanel />);
     await waitFor(() => screen.getByTestId("settings-nav-rail"));
     const rail = screen.getByTestId("settings-nav-rail");
-    expect(rail.textContent).toContain("Resources");
+    expect(rail.textContent).not.toContain("Resources");
     for (const label of ["Skills", "Agents", "Extensions", "Prompts", "Themes"]) {
-      expect(screen.getByRole("button", { name: label })).toBeTruthy();
+      expect(within(rail).queryByRole("button", { name: label })).toBeNull();
     }
+    expect(within(rail).getByRole("button", { name: "Library" })).toBeTruthy();
+    fireEvent.click(within(rail).getByRole("button", { name: "Library" }));
+    await waitFor(() => screen.getByTestId("settings-page-tabs"));
+    expect(within(screen.getByTestId("settings-page-tabs")).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Skills", "Agents", "Prompts", "Terminal themes"]);
   });
 
   it("renders global agent cards with no scope filter and a global pill", async () => {
     global.fetch = mockFetchWithResources();
     setPath("/settings/agents");
     render(<SettingsPanel />);
+    await waitFor(() => expect(window.location.pathname).toBe("/settings/library/agents"));
     await waitFor(() => screen.getByTestId("resource-card-grid"));
     expect(screen.getByTestId("resource-card-grid").getAttribute("data-type")).toBe("agent");
     const cards = screen.getAllByTestId("resource-card");
@@ -987,13 +998,13 @@ describe("SettingsPanel Resources group", () => {
     expect(screen.getByTestId("resource-global-pill")).toBeTruthy();
   });
 
-  it("falls back to general for an unknown page id (registry gate)", async () => {
+  it("falls back to the last page used for an unknown page id (registry gate)", async () => {
     global.fetch = mockFetchWithResources();
     setPath("/settings/bogus-xyz");
     render(<SettingsPanel />);
     await waitFor(() => {
-      expect(window.location.pathname).toBe("/settings/general");
-      expect(screen.getByText("Interface")).toBeTruthy();
+      expect(window.location.pathname).toBe("/settings/providers");
+      expect(screen.getByText("Provider Authentication")).toBeTruthy();
     });
   });
 });
@@ -1112,7 +1123,7 @@ describe("SettingsPanel model catalogue", () => {
     vi.restoreAllMocks();
     fetchAutoInitWorktreePref.mockResolvedValue(false);
     setAutoInitWorktreePref.mockResolvedValue(true);
-    setPath("/settings/sessions");
+    setPath("/settings/default-model");
   });
   afterEach(() => { cleanup(); vi.useRealTimers(); });
 
@@ -1219,7 +1230,7 @@ describe("SettingsPanel model catalogue", () => {
       }
       return Promise.resolve({ ok: false, json: () => Promise.resolve(null) });
     });
-    setPath("/settings/providers");
+    setPath("/settings/model-proxy");
     render(<SettingsPanel availableModels={[{ provider: "anthropic", id: "claude-4" }]} />);
     await waitFor(() => screen.getByTestId("preferred-models-editor"));
     const editor = screen.getByTestId("preferred-models-editor");
@@ -1345,6 +1356,8 @@ describe("SettingsPanel model catalogue", () => {
     // …then R1 answers, and being the LAST response it is what renders.
     pending[0](jsonRes(200, { object: "list", data: [{ id: "openai/r1-model", provider: "openai" }] }));
 
+    // The proxy editors live on Model proxy; the catalogue they read is the shell-wide one.
+    gotoPage("Model proxy");
     const editor = await screen.findByTestId("preferred-models-editor");
     fireEvent.click(within(editor).getByTestId("model-selector-button"));
     await waitFor(() => {
@@ -1367,7 +1380,7 @@ describe("SettingsPanel model catalogue", () => {
       }
       return fetchMock(url, options);
     });
-    setPath("/settings/sessions");
+    setPath("/settings/default-model");
     render(<SettingsPanel />);
     await waitFor(() => expect(screen.queryByTestId("default-model-catalogue-loading")).toBeNull());
 
@@ -1377,7 +1390,7 @@ describe("SettingsPanel model catalogue", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Remove/ }));
     await waitFor(() => expect(screen.queryByTestId("default-model-catalogue-loading")).toBeNull());
 
-    gotoPage("Sessions");
+    gotoPage("Default model & roles");
     await waitFor(() => expect(screen.getByTestId("default-model-catalogue-unavailable")).toBeTruthy());
     fireEvent.click(screen.getByTestId("model-selector-button"));
     expect(screen.getAllByTestId("model-row").some((r) => r.textContent?.includes("gpt-5"))).toBe(true);
@@ -1421,7 +1434,7 @@ describe("SettingsPanel default model favorites (model-picker-everywhere-favorit
     vi.restoreAllMocks();
     fetchAutoInitWorktreePref.mockResolvedValue(false);
     setAutoInitWorktreePref.mockResolvedValue(true);
-    setPath("/settings/sessions");
+    setPath("/settings/default-model");
   });
   afterEach(() => cleanup());
 
@@ -1542,7 +1555,7 @@ describe("SettingsPanel — editor large-file limit (gate-changed-on-disk-by-con
 
   it("shows 10 when the config omits the editor block", async () => {
     global.fetch = mockFetchConfig();
-    setPath("/settings/general");
+    setPath("/settings/chat");
     render(<SettingsPanel />);
     await waitFor(() => screen.getByText(LABEL));
     expect(field().value).toBe("10");
@@ -1550,7 +1563,7 @@ describe("SettingsPanel — editor large-file limit (gate-changed-on-disk-by-con
 
   it("E17: 1 and 256 are valid; 0, 257, 12.5 and abc are flagged and block Save", async () => {
     global.fetch = mockFetchConfig();
-    setPath("/settings/general");
+    setPath("/settings/chat");
     render(<SettingsPanel />);
     await waitFor(() => screen.getByText(LABEL));
 
@@ -1573,7 +1586,7 @@ describe("SettingsPanel — editor large-file limit (gate-changed-on-disk-by-con
     }
   });
 
-  it("E18: 10 → 64 marks General dirty before save and PUTs { editor: { largeFileLimitMb: 64 } }", async () => {
+  it("E18: 10 → 64 marks Chat dirty before save and PUTs { editor: { largeFileLimitMb: 64 } }", async () => {
     let putBody: any;
     global.fetch = vi.fn().mockImplementation((url: string, options?: any) => {
       if (url === "/api/config" && !options?.method) {
@@ -1585,13 +1598,13 @@ describe("SettingsPanel — editor large-file limit (gate-changed-on-disk-by-con
       }
       return Promise.resolve({ ok: false, json: () => Promise.resolve(null) });
     });
-    setPath("/settings/general");
+    setPath("/settings/chat");
     render(<SettingsPanel />);
     await waitFor(() => screen.getByText(LABEL));
 
     fireEvent.change(field(), { target: { value: "64" } });
     await waitFor(() => screen.getByTestId("settings-save-bar"));
-    expect(screen.getByTestId("save-bar-page-general")).toBeTruthy();
+    expect(screen.getByTestId("save-bar-page-chat")).toBeTruthy();
 
     fireEvent.click(screen.getByTestId("save-btn"));
     await waitFor(() => expect(putBody).toBeDefined());
@@ -1610,7 +1623,7 @@ describe("SettingsPanel — editor large-file limit (gate-changed-on-disk-by-con
       }
       return Promise.resolve({ ok: false, json: () => Promise.resolve(null) });
     });
-    setPath("/settings/general");
+    setPath("/settings/chat");
     render(<SettingsPanel />);
     await waitFor(() => screen.getByText(LABEL));
 
@@ -1629,25 +1642,27 @@ describe("SettingsPanel — editor large-file limit (gate-changed-on-disk-by-con
     expect(putBody).toBeUndefined();
   });
 
-  it("computeConfigPartial: unchanged limit emits no editor key; CONFIG_FIELD_PAGE maps editor to general", async () => {
+  it("computeConfigPartial: unchanged limit emits no editor key; CONFIG_FIELD_PAGE maps editor to chat", async () => {
     const { computeConfigPartial, CONFIG_FIELD_PAGE } = await import("../settings/SettingsPanel.js");
     const base = { ...mockConfig } as any;
     expect(computeConfigPartial(base, base).editor).toBeUndefined();
     expect(computeConfigPartial({ ...base, editor: { largeFileLimitMb: 64 } }, base)).toEqual({
       editor: { largeFileLimitMb: 64 },
     });
-    expect(CONFIG_FIELD_PAGE.editor).toBe("general");
+    expect(CONFIG_FIELD_PAGE.editor).toBe("chat");
   });
 });
 
 // Models nav group + promoted plugin entries.
 // See change: promote-model-roles-settings (test-plan #F1, #F4, #X1).
 describe("SettingsPanel Models nav group", () => {
-  const rolesNav = { group: "models", label: "Model roles", description: "Pick which model answers each @role." };
+  const rolesNav = { group: "models", label: "Budget", description: "Pick how much each model may cost." };
+  // `budget` stands for any first-party add-on that asks for a Models entry. (`roles` itself has a
+  // built-in home on Default model & roles and never gets a rail entry.)
   function rolesRow(o: { firstParty?: boolean; nav?: boolean; status?: Record<string, unknown> } = {}) {
     return {
-      id: "roles",
-      displayName: "Roles",
+      id: "budget",
+      displayName: "Budget",
       priority: 100,
       ...(o.firstParty === undefined ? {} : { firstParty: o.firstParty }),
       hasServer: true,
@@ -1657,7 +1672,7 @@ describe("SettingsPanel Models nav group", () => {
         { slot: "settings-section", component: "BuiltInRolesSettings", ...(o.nav === false ? {} : { nav: rolesNav }) },
       ],
       requires: null,
-      status: { id: "roles", displayName: "Roles", enabled: true, loaded: true, claims: 1, ...(o.status ?? {}) },
+      status: { id: "budget", displayName: "Budget", enabled: true, loaded: true, claims: 1, ...(o.status ?? {}) },
     };
   }
   function mockFetchWithPlugins(rows: unknown[]) {
@@ -1688,23 +1703,23 @@ describe("SettingsPanel Models nav group", () => {
     vi.unstubAllGlobals();
   });
 
-  it("F1: Models is the first group, holding Providers then Model roles; General stays active", async () => {
+  it("F1: Models is the first group, holding Providers, Default model & roles, Model proxy then a promoted add-on; Appearance stays active", async () => {
     vi.stubGlobal("fetch", mockFetchWithPlugins([rolesRow({ firstParty: true })]));
     render(<SettingsPanel />);
     const rail = await screen.findByTestId("settings-nav-rail");
-    await waitFor(() => expect(within(rail).getByTestId("nav-promoted-roles")).toBeTruthy());
-    const groups = rail.querySelectorAll("[data-testid^='settings-nav-group-']");
+    await waitFor(() => expect(within(rail).getByTestId("nav-promoted-budget")).toBeTruthy());
+    const groups = rail.querySelectorAll("[data-testid^='settings-nav-group-']:not([data-testid^='settings-nav-group-label-'])");
     expect(groups[0].getAttribute("data-testid")).toBe("settings-nav-group-models");
     expect(groups[0].textContent).toContain("Models");
-    expect(groupItems(groups[0])).toEqual(["Providers", "Model roles"]);
-    const ext = within(rail).getByTestId("settings-nav-group-add-ons");
+    expect(groupItems(groups[0])).toEqual(["Providers", "Default model & roles", "Model proxy", "Budget"]);
+    const ext = within(rail).getByTestId("settings-nav-group-extend");
     expect(groupItems(ext)).not.toContain("Providers");
     const active = rail.querySelectorAll("[aria-current='page']");
     expect(active).toHaveLength(1);
-    expect(active[0].textContent).toContain("General");
+    expect(active[0].textContent).toContain("Appearance");
   });
 
-  it("Resources promotion: built-ins first, then Skill Atlas; Plugins keeps a never-active pointer (add-skill-atlas-screen #E25)", async () => {
+  it("Skill Atlas and Roles have built-in homes (Library, Default model & roles): no rail entry (add-skill-atlas-screen #E25)", async () => {
     const atlasRow = {
       ...rolesRow({ firstParty: true, nav: false }),
       id: "skill-atlas",
@@ -1712,15 +1727,16 @@ describe("SettingsPanel Models nav group", () => {
       claims: [{ slot: "settings-section", component: "SkillAtlasSettings", nav: { group: "resources", label: "Skill Atlas" } }],
       status: { id: "skill-atlas", displayName: "Skill Atlas", enabled: true, loaded: true, claims: 1 },
     };
-    vi.stubGlobal("fetch", mockFetchWithPlugins([atlasRow]));
+    const rolesPlugin = { ...rolesRow({ firstParty: true }), id: "roles", displayName: "Roles", status: { id: "roles", displayName: "Roles", enabled: true, loaded: true, claims: 1 } };
+    vi.stubGlobal("fetch", mockFetchWithPlugins([atlasRow, rolesPlugin]));
     render(<SettingsPanel />);
     const rail = await screen.findByTestId("settings-nav-rail");
-    await waitFor(() => expect(within(rail).getByTestId("nav-promoted-skill-atlas")).toBeTruthy());
-    const resources = within(rail).getByTestId("settings-nav-group-resources");
-    expect(groupItems(resources)).toEqual(["Skills", "Agents", "Extensions", "Prompts", "Themes", "Skill Atlas"]);
-    const pointer = within(rail).getByTestId("nav-plugin-pointer-skill-atlas");
-    expect(pointer.textContent).toContain("Resources");
-    expect(pointer.getAttribute("aria-current")).toBeNull();
+    await act(async () => {});
+    for (const id of ["skill-atlas", "roles"]) {
+      expect(within(rail).queryByTestId(`nav-promoted-${id}`)).toBeNull();
+      expect(within(rail).queryByTestId(`nav-plugin-${id}`)).toBeNull();
+    }
+    expect(rail.textContent).not.toContain("Resources");
   });
 
   it("F4: a promoted entry carries the same error health dot a Plugins child uses", async () => {
@@ -1730,21 +1746,21 @@ describe("SettingsPanel Models nav group", () => {
     );
     render(<SettingsPanel />);
     const rail = await screen.findByTestId("settings-nav-rail");
-    const dot = await within(rail).findByTestId("nav-plugin-status-roles");
+    const dot = await within(rail).findByTestId("nav-plugin-status-budget");
     expect(dot.className).toContain("--severity-error-fg"); // severity token (align-ui-contract-recipes), no raw accent fill
     expect(dot.getAttribute("aria-label")).toBe("error");
-    expect(within(rail).getByTestId("nav-promoted-roles").contains(dot)).toBe(true);
+    expect(within(rail).getByTestId("nav-promoted-budget").contains(dot)).toBe(true);
   });
 
-  it("X1: an older server (no firstParty, no nav) leaves Providers alone in Models", async () => {
+  it("X1: an older server (no firstParty, no nav) leaves Models to its built-in pages", async () => {
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     vi.stubGlobal("fetch", mockFetchWithPlugins([rolesRow({ nav: false })]));
     render(<SettingsPanel />);
     const rail = await screen.findByTestId("settings-nav-rail");
-    await waitFor(() => expect(within(rail).getByTestId("nav-plugin-roles")).toBeTruthy());
-    expect(groupItems(within(rail).getByTestId("settings-nav-group-models"))).toEqual(["Providers"]);
-    expect(within(rail).queryByTestId("nav-promoted-roles")).toBeNull();
-    expect(within(rail).getByTestId("nav-plugin-roles").textContent).toContain("Roles");
+    await waitFor(() => expect(within(rail).getByTestId("nav-plugin-budget")).toBeTruthy());
+    expect(groupItems(within(rail).getByTestId("settings-nav-group-models"))).toEqual(["Providers", "Default model & roles", "Model proxy"]);
+    expect(within(rail).queryByTestId("nav-promoted-budget")).toBeNull();
+    expect(within(rail).getByTestId("nav-plugin-budget").textContent).toContain("Budget");
     expect(errSpy).not.toHaveBeenCalled();
   });
 
@@ -1753,11 +1769,12 @@ describe("SettingsPanel Models nav group", () => {
     vi.stubGlobal("fetch", mockFetchWithPlugins([]));
     render(<SettingsPanel />);
     const rail = await screen.findByTestId("settings-nav-rail");
-    const labels = Array.from(rail.querySelectorAll("button")).map((b) => (b.textContent ?? "").trim());
+    // The Add-on settings toggle is named by its group label span (checked with the group labels).
+    const labels = Array.from(rail.querySelectorAll("button:not([data-testid='nav-plugins-toggle'])")).map((b) => (b.textContent ?? "").trim());
     const groupLabels = Array.from(rail.querySelectorAll("[data-testid^='settings-nav-group-label-']")).map(
       (el) => (el.textContent ?? "").trim(),
     );
-    expect(groupLabels.length).toBe(8); // + Services (add-services-settings-ui), + pi (pi-settings-full-coverage)
+    expect(groupLabels).toEqual(["Models", "Extend", "Workspace", "Security & access", "System", "Add-on settings"]);
     for (const label of [...labels, ...groupLabels]) {
       expect(RESERVED_SETTINGS_LABELS.has(foldSettingsLabel(label))).toBe(true);
     }
@@ -1769,7 +1786,7 @@ describe("SettingsPanel TrustedNetworks dropdown overlay-layering", () => {
     vi.restoreAllMocks();
     fetchAutoInitWorktreePref.mockResolvedValue(false);
     setAutoInitWorktreePref.mockResolvedValue(true);
-    setPath("/settings/security");
+    setPath("/settings/devices");
   });
   afterEach(() => cleanup());
 
@@ -1855,17 +1872,16 @@ describe("SettingsPanel Add-ons rail + collapsed Plugins subtree", () => {
     localStorage.clear();
   });
 
-  it("groups Add-ons, Plugins and OpenSpec under the ADD-ONS rail group", async () => {
+  it("groups Add-ons, Library, Services and OpenSpec under the Extend rail group", async () => {
     vi.stubGlobal("fetch", mockFetchPlugins(rows));
     render(<SettingsPanel />);
     const rail = await screen.findByTestId("settings-nav-rail");
-    const group = within(rail).getByTestId("settings-nav-group-add-ons");
-    expect(within(group).getByTestId("settings-nav-group-label-add-ons").textContent).toBe("Add-ons");
-    const names = Array.from(group.querySelectorAll("button"))
-      .map((b) => (b.textContent ?? "").trim())
-      .filter((n) => ["Add-ons", "Plugins", "OpenSpec"].includes(n));
-    expect(names).toEqual(["Add-ons", "Plugins", "OpenSpec"]);
+    const group = within(rail).getByTestId("settings-nav-group-extend");
+    expect(within(group).getByTestId("settings-nav-group-label-extend").textContent).toBe("Extend");
+    const names = Array.from(group.querySelectorAll("button")).map((b) => (b.textContent ?? "").trim());
+    expect(names).toEqual(["Add-ons", "Library", "Services", "OpenSpec"]);
     expect(within(rail).queryByRole("button", { name: "Packages" })).toBeNull();
+    expect(within(rail).queryByRole("button", { name: "Plugins" })).toBeNull();
   });
 
   it("F3: starts collapsed with a child count; auto-expands on a child page without writing storage", async () => {
@@ -1897,7 +1913,7 @@ describe("SettingsPanel Add-ons rail + collapsed Plugins subtree", () => {
     first.unmount();
     cleanup();
 
-    setPath("/settings/general");
+    setPath("/settings/appearance");
     const second = render(<SettingsPanel />);
     rail = await screen.findByTestId("settings-nav-rail");
     expect((await within(rail).findByTestId("nav-plugins-toggle")).getAttribute("aria-expanded")).toBe("false");
@@ -1907,7 +1923,7 @@ describe("SettingsPanel Add-ons rail + collapsed Plugins subtree", () => {
     expect(within(rail).getByTestId("nav-plugins-toggle").getAttribute("aria-expanded")).toBe("true");
     expect(within(rail).getByTestId("nav-plugin-flows")).toBeTruthy();
     // Expanding in place never navigates.
-    expect(window.location.pathname).toBe("/settings/general");
+    expect(window.location.pathname).toBe("/settings/appearance");
     expect(localStorage.getItem(PREF_KEY)).toBe("true");
     second.unmount();
     cleanup();
@@ -1940,7 +1956,7 @@ describe("SettingsPanel pi settings + default-model mirror", () => {
     vi.restoreAllMocks();
     fetchAutoInitWorktreePref.mockResolvedValue(false);
     setAutoInitWorktreePref.mockResolvedValue(true);
-    setPath("/settings/sessions");
+    setPath("/settings/default-model");
   });
   afterEach(() => cleanup());
 
@@ -1960,7 +1976,7 @@ describe("SettingsPanel pi settings + default-model mirror", () => {
     await saveThinkingHigh();
     const warning = await screen.findByTestId("default-model-pi-mirror-warning");
     expect(warning.textContent).toMatch(/busy/);
-    expect(screen.getByText("Settings saved")).toBeTruthy();
+    expect(await screen.findByTestId("settings-saved")).toBeTruthy();
   });
 
   it("F11 a skipped mirror shows an info notice", async () => {
@@ -1975,20 +1991,21 @@ describe("SettingsPanel pi settings + default-model mirror", () => {
     global.fetch = mockFetch({ success: true });
     render(<SettingsPanel availableModels={MODELS} />);
     await saveThinkingHigh();
-    await screen.findByText("Settings saved");
+    await screen.findByTestId("settings-saved");
     expect(screen.queryByTestId("default-model-pi-mirror-warning")).toBeNull();
     expect(screen.queryByTestId("default-model-pi-mirror-skipped")).toBeNull();
   });
 
-  it("F1 the rail has a pi settings item and the Sessions page has no pi settings section", async () => {
+  it("F1 the rail has a pi item under System and the Sessions page has no pi settings section", async () => {
+    setPath("/settings/sessions");
     global.fetch = mockFetch();
     render(<SettingsPanel availableModels={MODELS} />);
     await screen.findByTestId("retry-settings-section");
     expect(screen.queryByTestId("pi-settings-section")).toBeNull();
     expect(screen.queryByTestId("pi-settings-page")).toBeNull();
     const rail = await screen.findByTestId("settings-nav-rail");
-    const group = within(rail).getByTestId("settings-nav-group-pi");
-    expect(within(group).getByRole("button", { name: /pi settings/i })).toBeTruthy();
+    const group = within(rail).getByTestId("settings-nav-group-system");
+    expect(within(group).getByRole("button", { name: "pi" })).toBeTruthy();
   });
 
   it("F1 the pi settings page renders its notes under /settings/pi-settings", async () => {
@@ -2067,7 +2084,7 @@ describe("SettingsPanel Security ▸ Network access", () => {
 
   const radio = (mode: "pair" | "legacy") => screen.getByTestId(`network-trust-mode-${mode}`) as HTMLInputElement;
   const openSecurity = async () => {
-    setPath("/settings/security");
+    setPath("/settings/devices");
     render(<SettingsPanel />);
     await waitFor(() => screen.getByTestId("network-trust-mode-pair"));
   };
@@ -2336,7 +2353,7 @@ describe("SettingsPanel Security ▸ Network access", () => {
 
   it("F1 network is mapped to the Security page's dirty dot", async () => {
     const { CONFIG_FIELD_PAGE, computeConfigPartial } = await import("../settings/SettingsPanel.js");
-    expect(CONFIG_FIELD_PAGE.network).toBe("security");
+    expect(CONFIG_FIELD_PAGE.network).toBe("devices");
     const base = { ...mockConfig, network: { trustMode: "legacy" } } as any;
     expect(computeConfigPartial({ ...base, network: { trustMode: "pair" } }, base)).toEqual({ network: { trustMode: "pair" } });
     expect(computeConfigPartial(base, base)).toEqual({});
@@ -2394,7 +2411,7 @@ describe("SettingsPanel — Add-ons issue badge", () => {
     // The count must not leak into the button's accessible name; it is its description.
     const rail = screen.getByTestId("settings-nav-rail");
     const button = within(rail).getByRole("button", { name: "Add-ons" });
-    expect(document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent).toBe("2 add-on issues");
+    expect(document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent).toBe("2 add-ons need attention");
   });
 
   it("shows no badge when there are no issues", async () => {
@@ -2443,14 +2460,14 @@ describe("SettingsPanel — Security open-enrolment banner (#F1–#F3)", () => {
     vi.restoreAllMocks();
     fetchAutoInitWorktreePref.mockResolvedValue(false);
     setAutoInitWorktreePref.mockResolvedValue(true);
-    setPath("/settings/security");
+    setPath("/settings/remote-access");
   });
   afterEach(() => cleanup());
 
   it("#F1 no banner for []; role=status text banner naming the provider and mode (refused / open); above the provider list; no secret", async () => {
     global.fetch = fetchWithDiagnostics(() => []);
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByTestId("bypass-urls-textarea"));
+    await waitFor(() => screen.getByTestId("redirect-base-url-input"));
     await waitFor(() =>
       expect((global.fetch as any).mock.calls.some(([u]: [string]) => u === "/api/auth/diagnostics")).toBe(true),
     );
@@ -2478,7 +2495,7 @@ describe("SettingsPanel — Security open-enrolment banner (#F1–#F3)", () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     global.fetch = fetchWithDiagnostics(() => "403");
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByTestId("bypass-urls-textarea"));
+    await waitFor(() => screen.getByTestId("redirect-base-url-input"));
     await waitFor(() =>
       expect((global.fetch as any).mock.calls.some(([u]: [string]) => u === "/api/auth/diagnostics")).toBe(true),
     );
@@ -2510,7 +2527,7 @@ describe("SettingsPanel — Security open-enrolment banner (#F1–#F3)", () => {
       expect((global.fetch as any).mock.calls.filter(([u]: [string]) => u === "/api/auth/diagnostics").length).toBeGreaterThanOrEqual(3),
     );
     expect(screen.queryByTestId("open-enrolment-banner")).toBeNull();
-    expect(screen.getByTestId("bypass-urls-textarea")).toBeTruthy();
+    expect(screen.getByTestId("redirect-base-url-input")).toBeTruthy();
   });
 });
 
@@ -2570,7 +2587,7 @@ describe("SettingsPanel Default model role ref (F1–F7)", () => {
     vi.restoreAllMocks();
     fetchAutoInitWorktreePref.mockResolvedValue(false);
     setAutoInitWorktreePref.mockResolvedValue(true);
-    setPath("/settings/sessions");
+    setPath("/settings/default-model");
   });
   afterEach(() => cleanup());
 
@@ -2723,7 +2740,7 @@ describe("SettingsPanel Default model role ref (F1–F7)", () => {
     fireEvent.click(within(selector).getByTestId("thinking-level-button"));
     fireEvent.click(Array.from(screen.getByTestId("thinking-level-dropdown").querySelectorAll("button")).find((b) => b.textContent === "low")!);
     await save();
-    await screen.findByText("Settings saved");
+    await screen.findByTestId("settings-saved");
     expect(screen.getByTestId("default-model-dangling")).toBeTruthy();
     expect(screen.queryByTestId("default-model-pi-mirror-skipped")).toBeNull();
   });

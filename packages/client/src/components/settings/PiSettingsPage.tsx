@@ -590,7 +590,7 @@ export function PiSettingsPage({
   }, [formBase, scopeBase, jsonBase, clearMessages]);
 
   // page: "pi-settings" — must match the rail item this page renders on.
-  useSettingsDraftSource({ id: "pi-settings", page: "pi-settings", isDirty, commit, reset });
+  useSettingsDraftSource({ id: "pi-settings", page: "pi", isDirty, commit, reset });
 
   const reloadFromDisk = useCallback(async () => {
     clearMessages();

@@ -69,7 +69,7 @@ interface RowOpts {
   error?: string;
   claims?: boolean;
   dependsOn?: string[];
-  /** settings-section nav hint + first-party flag (promote-model-roles-settings). */
+  /** settings-section nav hint + first-party flag (promote-model-budget-settings). */
   nav?: { group: string; label: string; description?: string; order?: number };
   firstParty?: boolean;
 }
@@ -183,24 +183,24 @@ function broadcastSettingsIntent(pluginId: string) {
 describe("plugin settings routes", () => {
   // (test-plan #E1)
   it("resolves /settings/plugins/<id> to that plugin's page, with no redirect", async () => {
-    await mount("/settings/plugins/roles", [pluginRow({ id: "roles", displayName: "Roles" })]);
-    expect(await screen.findByTestId("plugin-settings-page-roles")).toBeTruthy();
-    expect(screen.getByTestId("plugin-page-title").textContent).toBe("Roles");
+    await mount("/settings/plugins/budget", [pluginRow({ id: "budget", displayName: "Budget" })]);
+    expect(await screen.findByTestId("plugin-settings-page-budget")).toBeTruthy();
+    expect(screen.getByTestId("plugin-page-title").textContent).toBe("Budget");
     // The old single-segment pattern `replace`d a deep link to General.
-    expect(window.location.pathname).toBe("/settings/plugins/roles");
+    expect(window.location.pathname).toBe("/settings/plugins/budget");
   });
 
   // (test-plan #E2)
   it("resolves the bare /settings/plugins route to the activation index", async () => {
-    await mount("/settings/plugins", [pluginRow({ id: "roles", displayName: "Roles" })]);
+    await mount("/settings/plugins", [pluginRow({ id: "budget", displayName: "Budget" })]);
     expect(await screen.findByTestId("plugins-section")).toBeTruthy();
-    expect(screen.queryByTestId("plugin-settings-page-roles")).toBeNull();
+    expect(screen.queryByTestId("plugin-settings-page-budget")).toBeNull();
     expect(screen.queryByTestId("plugin-not-found-notice")).toBeNull();
   });
 
   // (test-plan #E3) — plugin ids come from URLs users paste.
   it("falls back to the index with a notice for an unknown plugin id", async () => {
-    await mount("/settings/plugins/not-installed", [pluginRow({ id: "roles" })]);
+    await mount("/settings/plugins/not-installed", [pluginRow({ id: "budget" })]);
     expect(await screen.findByTestId("plugin-not-found-notice")).toBeTruthy();
     expect(screen.getByTestId("plugins-section")).toBeTruthy();
     expect(window.location.pathname).toBe("/settings/plugins/not-installed");
@@ -227,14 +227,14 @@ describe("plugin settings routes", () => {
     // Slot claims are developer data: listed only with "Show plugin internals" on (#E28).
     localStorage.setItem(PLUGIN_INTERNALS_KEY, "true");
     await mount("/settings/plugins/flows", [
-      pluginRow({ id: "flows", displayName: "Flows", dependsOn: ["roles"] }),
+      pluginRow({ id: "flows", displayName: "Flows", dependsOn: ["budget"] }),
     ]);
     const chrome = await screen.findByTestId("plugin-page-chrome");
     expect(chrome.textContent).not.toContain("undefined");
     expect(chrome.textContent).not.toContain("NaN");
     expect(chrome.textContent).toContain("Flows");
     expect(chrome.textContent).toContain("flows");
-    expect(within(chrome).getByTestId("plugin-page-depends-on").textContent).toContain("roles");
+    expect(within(chrome).getByTestId("plugin-page-depends-on").textContent).toContain("budget");
     expect(within(chrome).getByTestId("plugin-page-slots").textContent).toContain(
       "settings-section",
     );
@@ -243,10 +243,10 @@ describe("plugin settings routes", () => {
   // Design D1: the chrome is unconditional — a plugin body that renders nothing
   // still yields a full header.
   it("renders full chrome even when the plugin body renders nothing", async () => {
-    await mount("/settings/plugins/roles", [pluginRow({ id: "roles", displayName: "Roles" })]);
+    await mount("/settings/plugins/budget", [pluginRow({ id: "budget", displayName: "Budget" })]);
     const chrome = await screen.findByTestId("plugin-page-chrome");
     expect(within(chrome).getByTestId("plugin-page-title")).toBeTruthy();
-    expect(within(chrome).getByTestId("plugin-page-toggle-roles")).toBeTruthy();
+    expect(within(chrome).getByTestId("plugin-page-toggle-budget")).toBeTruthy();
   });
 
   // Design D6: chrome only, no body, plus a re-enable affordance.
@@ -300,42 +300,43 @@ describe("plugin nav-rail membership", () => {
   // (test-plan #E10)
   it("orders children alphabetically by display name", async () => {
     await mount("/settings/plugins", [
-      pluginRow({ id: "roles", displayName: "Roles" }),
+      pluginRow({ id: "budget", displayName: "Budget" }),
       pluginRow({ id: "automation", displayName: "Automation" }),
       pluginRow({ id: "flows", displayName: "Flows" }),
     ]);
     const rail = screen.getByTestId("settings-nav-rail");
     await waitFor(() => {
-      expect(within(rail).getByTestId("nav-plugin-roles")).toBeTruthy();
+      expect(within(rail).getByTestId("nav-plugin-budget")).toBeTruthy();
     });
     const order = Array.from(rail.querySelectorAll("[data-testid^='nav-plugin-']"))
       .map((el) => el.getAttribute("data-testid"))
       .filter((id): id is string => !!id && !id.startsWith("nav-plugin-status-"));
-    expect(order).toEqual(["nav-plugin-automation", "nav-plugin-flows", "nav-plugin-roles"]);
+    expect(order).toEqual(["nav-plugin-automation", "nav-plugin-budget", "nav-plugin-flows"]);
   });
 
   // Design D8a: exactly one active entry; the parent is active only on the index.
   it("marks the child active on a plugin page and the parent active on the index", async () => {
-    await mount("/settings/plugins/roles", [pluginRow({ id: "roles", displayName: "Roles" })]);
+    await mount("/settings/plugins/budget", [pluginRow({ id: "budget", displayName: "Budget" })]);
     const rail = screen.getByTestId("settings-nav-rail");
     await waitFor(() => {
-      expect(within(rail).getByTestId("nav-plugin-roles")).toBeTruthy();
+      expect(within(rail).getByTestId("nav-plugin-budget")).toBeTruthy();
     });
     const active = Array.from(rail.querySelectorAll("[aria-current='page']"));
     expect(active).toHaveLength(1);
-    expect(active[0].getAttribute("data-testid")).toBe("nav-plugin-roles");
+    expect(active[0].getAttribute("data-testid")).toBe("nav-plugin-budget");
   });
 
-  it("marks the Plugins parent active on the activation index", async () => {
-    await mount("/settings/plugins", [pluginRow({ id: "roles", displayName: "Roles" })]);
+  it("marks Add-ons active on the activation index (/settings/plugins redirects there)", async () => {
+    await mount("/settings/plugins", [pluginRow({ id: "budget", displayName: "Budget" })]);
     const rail = screen.getByTestId("settings-nav-rail");
     await waitFor(() => {
-      expect(within(rail).getByTestId("nav-plugin-roles")).toBeTruthy();
+      expect(within(rail).getByTestId("nav-plugin-budget")).toBeTruthy();
     });
     const active = Array.from(rail.querySelectorAll("[aria-current='page']"));
     expect(active).toHaveLength(1);
-    expect(active[0].getAttribute("data-testid")).toBeNull();
-    expect(active[0].textContent).toContain("Plugins");
+    expect(active[0].getAttribute("data-testid")).toBe("nav-add-ons");
+    expect(active[0].textContent).toContain("Add-ons");
+    expect(window.location.pathname).toBe("/settings/add-ons");
   });
 
   // (test-plan #X7) — a failing plugin list must not take Settings down.
@@ -358,7 +359,7 @@ describe("plugin nav-rail membership", () => {
     );
     render(<SettingsPanel />);
     const rail = await screen.findByTestId("settings-nav-rail");
-    expect(within(rail).getByRole("button", { name: /Plugins/ })).toBeTruthy();
+    expect(within(rail).getByRole("button", { name: /Add-ons/ })).toBeTruthy();
     expect(rail.querySelectorAll("[data-testid^='nav-plugin-']")).toHaveLength(0);
   });
 });
@@ -414,70 +415,66 @@ describe("intent-only plugins are first-class", () => {
 });
 
 // Promoted plugin pages: Models entry, Plugins pointer row, disabled state.
-// See change: promote-model-roles-settings (test-plan #F2, #F3, #X2).
+// See change: promote-model-budget-settings (test-plan #F2, #F3, #X2).
 describe("promoted plugin pages", () => {
-  const rolesNav = { group: "models", label: "Model roles", description: "Pick which model answers each @role." };
-  const roles = (o: Partial<RowOpts> = {}) =>
-    pluginRow({ id: "roles", displayName: "Roles", nav: rolesNav, firstParty: true, ...o });
+  const budgetNav = { group: "models", label: "Model budget", description: "Pick which model answers each @role." };
+  const budget = (o: Partial<RowOpts> = {}) =>
+    pluginRow({ id: "budget", displayName: "Budget", nav: budgetNav, firstParty: true, ...o });
 
-  it("F2: Plugins subtree shows a never-active pointer; the Models entry is the single active one", async () => {
-    await mount("/settings/plugins/roles", [
-      roles(),
+  it("F2: a promoted add-on is listed once, in Models, as the single active entry; never as an Add-on settings pointer", async () => {
+    await mount("/settings/plugins/budget", [
+      budget(),
       pluginRow({ id: "flows", displayName: "Flows" }),
       pluginRow({ id: "goal", displayName: "Goal" }),
     ]);
     const rail = screen.getByTestId("settings-nav-rail");
-    await waitFor(() => expect(within(rail).getByTestId("nav-plugin-pointer-roles")).toBeTruthy());
-    const order = Array.from(
-      rail.querySelectorAll("[data-testid^='nav-plugin-flows'], [data-testid^='nav-plugin-goal'], [data-testid='nav-plugin-pointer-roles']"),
-    )
+    await waitFor(() => expect(within(rail).getByTestId("nav-promoted-budget")).toBeTruthy());
+    const order = Array.from(rail.querySelectorAll("[data-testid^='nav-plugin-flows'], [data-testid^='nav-plugin-goal']"))
       .map((el) => el.getAttribute("data-testid"))
       .filter((id) => id && !id.startsWith("nav-plugin-status-"));
-    expect(order).toEqual(["nav-plugin-flows", "nav-plugin-goal", "nav-plugin-pointer-roles"]);
-    const pointer = within(rail).getByTestId("nav-plugin-pointer-roles");
-    expect(pointer.textContent).toContain("Roles");
-    expect(pointer.textContent).toContain("Models");
-    expect(within(rail).queryByTestId("nav-plugin-roles")).toBeNull();
+    expect(order).toEqual(["nav-plugin-flows", "nav-plugin-goal"]);
+    expect(within(rail).queryByTestId("nav-plugin-pointer-budget")).toBeNull();
+    expect(within(rail).queryByTestId("nav-plugin-budget")).toBeNull();
+    const models = within(rail).getByTestId("settings-nav-group-models");
+    expect(within(models).getByTestId("nav-promoted-budget").textContent).toContain("Model budget");
     const active = Array.from(rail.querySelectorAll("[aria-current='page']"));
     expect(active).toHaveLength(1);
-    expect(active[0].getAttribute("data-testid")).toBe("nav-promoted-roles");
-    expect(active[0].textContent).toContain("Model roles");
-    act(() => {
-      pointer.click();
-    });
-    expect(window.location.pathname).toBe("/settings/plugins/roles");
-    expect(pointer.getAttribute("aria-current")).toBeNull();
+    expect(active[0].getAttribute("data-testid")).toBe("nav-promoted-budget");
+    expect(active[0].textContent).toContain("Model budget");
+    expect(window.location.pathname).toBe("/settings/plugins/budget");
   });
 
   it("F3: a disabled promoted plugin stays in Models (off), has no pointer, and renders no body", async () => {
-    await mount("/settings/plugins/roles", [roles({ enabled: false })]);
+    await mount("/settings/plugins/budget", [budget({ enabled: false })]);
     const rail = screen.getByTestId("settings-nav-rail");
-    const entry = await within(rail).findByTestId("nav-promoted-roles");
-    expect(within(entry).getByTestId("nav-promoted-off-roles")).toBeTruthy();
-    expect(within(rail).queryByTestId("nav-plugin-pointer-roles")).toBeNull();
-    expect(within(rail).queryByTestId("nav-plugin-roles")).toBeNull();
+    const entry = await within(rail).findByTestId("nav-promoted-budget");
+    expect(within(entry).getByTestId("nav-promoted-off-budget")).toBeTruthy();
+    expect(within(rail).queryByTestId("nav-plugin-pointer-budget")).toBeNull();
+    expect(within(rail).queryByTestId("nav-plugin-budget")).toBeNull();
     expect(await screen.findByTestId("plugin-page-disabled-notice")).toBeTruthy();
     expect(screen.getByTestId("plugin-page-reenable-btn")).toBeTruthy();
-    expect(screen.queryByTestId("plugin-page-body-roles")).toBeNull();
+    expect(screen.queryByTestId("plugin-page-body-budget")).toBeNull();
   });
 
   it("F8: a markup-looking nav label renders as literal text in the rail and title", async () => {
-    await mount("/settings/plugins/roles", [roles({ nav: { group: "models", label: "<b>x</b>" } })]);
+    await mount("/settings/plugins/budget", [budget({ nav: { group: "models", label: "<b>x</b>" } })]);
     const rail = screen.getByTestId("settings-nav-rail");
-    const entry = await within(rail).findByTestId("nav-promoted-roles");
+    const entry = await within(rail).findByTestId("nav-promoted-budget");
     expect(entry.textContent).toContain("<b>x</b>");
     expect(entry.querySelector("b")).toBeNull();
     expect((await screen.findByTestId("plugin-page-title")).textContent).toBe("<b>x</b>");
   });
 
   it("X2: a promoted plugin that is not installed does not appear; its URL falls back to the index", async () => {
-    await mount("/settings/plugins/roles", [pluginRow({ id: "flows", displayName: "Flows" })]);
+    await mount("/settings/plugins/budget", [pluginRow({ id: "flows", displayName: "Flows" })]);
     expect(await screen.findByTestId("plugin-not-found-notice")).toBeTruthy();
     expect(screen.getByTestId("plugins-section")).toBeTruthy();
     const rail = screen.getByTestId("settings-nav-rail");
     const models = within(rail).getByTestId("settings-nav-group-models");
     expect(Array.from(models.querySelectorAll("button")).map((b) => (b.textContent ?? "").trim())).toEqual([
       "Providers",
+      "Default model & roles",
+      "Model proxy",
     ]);
   });
 });

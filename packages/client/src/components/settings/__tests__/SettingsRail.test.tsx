@@ -33,9 +33,9 @@ vi.mock("../PluginSettingsPage.js", async () => {
   const { useSettingsDraftSource } = await import("@blackbelt-technology/dashboard-plugin-runtime");
   return {
     PluginNotFoundNotice: () => createElement("div"),
-    PluginSettingsPage: () => {
-      useSettingsDraftSource({ id: "plugin:roles", page: "plugins/roles", isDirty: true, commit: async () => {}, reset: () => {} });
-      return createElement("div", { "data-testid": "roles-body-stub" });
+    PluginSettingsPage: ({ row }: { row: { id: string } }) => {
+      useSettingsDraftSource({ id: `plugin:${row.id}`, page: `plugins/${row.id}`, isDirty: true, commit: async () => {}, reset: () => {} });
+      return createElement("div", { "data-testid": `${row.id}-body-stub` });
     },
   };
 });
@@ -94,7 +94,9 @@ beforeEach(() => {
   fetchAutoInitWorktreePref.mockResolvedValue(false);
   setAutoInitWorktreePref.mockResolvedValue(true);
   plugins = [
+    // `roles` has a built-in home (Default model & roles): never a rail entry.
     pluginRow("roles", {}, { group: "models", label: "Model roles" }),
+    pluginRow("budget", {}, { group: "models", label: "Budget" }),
     pluginRow("quota"),
     pluginRow("other", {}, undefined, { loaded: false }),
   ];
@@ -112,7 +114,7 @@ describe("settings rail (#E12)", () => {
     expect(html).not.toContain("--text-muted");
     expect(html).not.toContain("text-muted");
     expect(html).not.toContain("opacity-60");
-    const idle = within(rail()).getByRole("button", { name: "General" });
+    const idle = within(rail()).getByRole("button", { name: "Chat" });
     expect(idle.className).toContain("text-[var(--text-secondary)]");
   });
 
@@ -141,7 +143,7 @@ describe("settings rail (#E12)", () => {
     expect(cls).toContain("before:bottom-0");
     expect(cls).toContain("md:before:left-0");
     expect(cls).not.toContain("bg-blue-600");
-    const idle = within(rail()).getByRole("button", { name: "General" });
+    const idle = within(rail()).getByRole("button", { name: "Chat" });
     expect(idle.className).not.toContain("before:bg-[var(--accent-primary)]");
     expect(idle.className).not.toContain("font-semibold");
   });
@@ -173,9 +175,9 @@ describe("settings rail (#E12)", () => {
   });
 
   it("a dirty page's indicator is a severity token, not a palette class", async () => {
-    mount("/settings/plugins/roles");
-    await screen.findByTestId("roles-body-stub");
-    const dirty = await within(rail()).findAllByTestId("nav-dirty-plugins/roles");
+    mount("/settings/plugins/budget");
+    await screen.findByTestId("budget-body-stub");
+    const dirty = await within(rail()).findAllByTestId("nav-dirty-plugins/budget");
     expect(dirty.length).toBeGreaterThan(0);
     for (const d of dirty) {
       expect(d.className).toContain("bg-[var(--severity-warning-fg)]");
@@ -187,28 +189,28 @@ describe("settings rail (#E12)", () => {
   it("a promoted plugin row is not dimmed, in secondary text, with its status dot on a severity token", async () => {
     mount("/settings/services");
     await screen.findByTestId("services-list-page");
-    const promoted = await within(rail()).findByTestId("nav-promoted-roles");
+    const promoted = await within(rail()).findByTestId("nav-promoted-budget");
     expect(promoted.className).not.toContain("opacity-60");
     expect(promoted.className).toContain("text-[var(--text-secondary)]");
-    const dot = within(promoted).getByTestId("nav-plugin-status-roles");
+    const dot = within(promoted).getByTestId("nav-plugin-status-budget");
     expect(dot.className).toContain("bg-[var(--severity-success-fg)]");
     expect(dot.getAttribute("aria-label")).toBe("loaded");
     expect(dot.getAttribute("role")).toBe("img");
   });
 
   it("a disabled promoted plugin stays listed with its off marker, undimmed and at least 12 px", async () => {
-    plugins = [pluginRow("roles", {}, { group: "models", label: "Model roles" }, { enabled: false, loaded: false })];
+    plugins = [pluginRow("budget", {}, { group: "models", label: "Budget" }, { enabled: false, loaded: false })];
     mount("/settings/services");
     await screen.findByTestId("services-list-page");
-    const promoted = await within(rail()).findByTestId("nav-promoted-roles");
+    const promoted = await within(rail()).findByTestId("nav-promoted-budget");
     expect(promoted.className).not.toContain("opacity-60");
-    const off = within(promoted).getByTestId("nav-promoted-off-roles");
+    const off = within(promoted).getByTestId("nav-promoted-off-budget");
     expect(off.textContent).toBe("off");
     expect(off.className).toContain("text-xs");
     expect(off.className).not.toContain("text-[10px]");
   });
 
-  it("plugin child rows and pointer hints: no muted colour; the hint is at least 12 px", async () => {
+  it("add-on rows: no muted colour; a promoted plugin is listed once", async () => {
     // A plugin route forces the plugins group open, so its children render.
     mount("/settings/plugins/quota");
     const toggle = await screen.findByTestId("nav-plugins-toggle");
@@ -226,20 +228,18 @@ describe("settings rail (#E12)", () => {
     expect(idle.className).toContain("min-h-[36px]");
     expect(idle.className).not.toContain("text-muted");
     expect(within(idle).getByTestId("nav-plugin-status-other").className).toContain("bg-[var(--severity-warning-fg)]");
-    // the pointer to the promoted plugin: undimmed, secondary, hint at 12 px
-    const pointer = await within(rail()).findByTestId("nav-plugin-pointer-roles");
-    expect(pointer.className).not.toContain("opacity-60");
-    expect(pointer.className).toContain("text-[var(--text-secondary)]");
-    expect(pointer.getAttribute("aria-current")).toBeNull();
-    const hint = pointer.querySelector("span.ml-auto") as HTMLElement;
-    expect(hint.className).toContain("text-xs");
-    expect(hint.textContent).toContain("↗");
+    // a promoted plugin is listed once, in Models, never again in the Add-on settings group
+    expect(within(rail()).queryByTestId("nav-plugin-budget")).toBeNull();
+    expect(within(rail()).queryByTestId("nav-plugin-pointer-budget")).toBeNull();
+    // `roles` has a built-in home, so it has no rail entry at all
+    expect(within(rail()).queryByTestId("nav-plugin-roles")).toBeNull();
+    expect(within(rail()).queryByTestId("nav-promoted-roles")).toBeNull();
   });
 
   it("the rendered rail holds no raw palette class, hex or rgba literal", async () => {
-    mount("/settings/plugins/roles");
-    await screen.findByTestId("roles-body-stub");
-    await within(rail()).findAllByTestId("nav-dirty-plugins/roles");
+    mount("/settings/plugins/budget");
+    await screen.findByTestId("budget-body-stub");
+    await within(rail()).findAllByTestId("nav-dirty-plugins/budget");
     const html = rail().outerHTML;
     expect(html).not.toMatch(/\b(?:text|bg|border|ring|outline|divide|shadow|from|via|to)-(?:green|orange|blue|yellow|indigo|red|amber|purple|emerald|sky)-\d/);
     expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);

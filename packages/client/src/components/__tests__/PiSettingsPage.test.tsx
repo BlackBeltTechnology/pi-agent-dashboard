@@ -119,9 +119,9 @@ describe("PiSettingsPage", () => {
     expect(r.getByTestId("pi-settings-save-status").textContent).toContain("Reloaded 2");
   });
 
-  it("registers under the pi-settings page", async () => {
+  it("registers under the pi page", async () => {
     const r = await mount();
-    expect(r.src().page).toBe("pi-settings");
+    expect(r.src().page).toBe("pi");
   });
 
   it("builds a nested patch and deletes a cleared field with null", async () => {

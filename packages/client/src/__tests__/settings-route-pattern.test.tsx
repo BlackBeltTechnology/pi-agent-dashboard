@@ -42,7 +42,7 @@ const CLIENT_SRC = path.resolve(
 );
 
 /**
- * @structural-pin route patterns live in App.tsx and SettingsPanel.tsx string literals; both sites must stay widened together
+ * @structural-pin route patterns live in App.tsx and settings-controller.ts string literals; both sites must stay widened together
  */
 describe("settings route pattern", () => {
   // Both route sites must carry the second segment. `SettingsPanel` owns the
@@ -50,7 +50,7 @@ describe("settings route pattern", () => {
   // only the panel leaves a bookmarked plugin page falling through to the
   // dashboard root, with the settings view never mounted. (task 2.4)
   it("is widened at BOTH route sites, not just the panel", () => {
-    for (const rel of ["App.tsx", "components/settings/SettingsPanel.tsx"]) {
+    for (const rel of ["App.tsx", "components/settings/settings-controller.ts"]) {
       const src = fs.readFileSync(path.join(CLIENT_SRC, rel), "utf-8");
       expect(src, rel).toContain('useRoute("/settings/:page?/:sub?")');
       expect(src, rel).not.toContain('useRoute("/settings/:page?")');
