@@ -1319,6 +1319,8 @@ describe("publish.yml — the release gate runs the slow tier (purge-low-signal-
       .filter((l) => !/^\s*#/.test(l))
       .join("\n");
     expect(code).not.toMatch(/RUN_BUDGET_TESTS|test:budget/);
+  });
+});
 
 // ── macOS update ZIP: build invocations + publish wiring ─────────────────
 // MacUpdater throws ERR_UPDATER_ZIP_FILE_NOT_FOUND unless latest-mac.yml lists
