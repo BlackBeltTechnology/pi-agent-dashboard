@@ -378,3 +378,230 @@ describe.skipIf(!havePyyaml)("--verify: merged Windows metadata matches the inst
     expect(errorLines(r.out).join("\n")).toContain(path.join(root, "merged", "latest.yml"));
   });
 });
+
+// ── macOS DMG + ZIP merge and --platform mac verify ──────────────────────────
+// MacUpdater only installs a .zip, so the merged latest-mac.yml must list one
+// ZIP per built arch with real hashes. See change: add-macos-update-zip (D3).
+
+function macZipLeg({ arch, version = "0.13.0", min = "21.0.0" }) {
+  const lines = [`version: ${version}`, "files:"];
+  for (const ext of ["zip", "dmg"]) {
+    lines.push(`  - url: PI-Dashboard-${version}-${arch}.${ext}`, `    sha512: sha-${arch}-${ext}`, "    size: 10");
+  }
+  lines.push(
+    `path: PI-Dashboard-${version}-${arch}.zip`,
+    `sha512: sha-${arch}-zip`,
+    "releaseDate: '2026-12-04T00:00:00.000Z'",
+    `minimumSystemVersion: ${min}`,
+    "",
+  );
+  return lines.join("\n");
+}
+
+function macLegTree(order) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "merge-latest-mac-"));
+  const byArch = {};
+  for (const arch of ["arm64", "x64"]) {
+    const p = path.join(root, `electron-darwin-${arch}`, "latest-mac.yml");
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, macZipLeg({ arch }));
+    byArch[arch] = p;
+  }
+  return order.map((a) => byArch[a]);
+}
+
+const cSort = (paths) => {
+  const r = spawnSync("sort", { input: `${paths.join("\n")}\n`, encoding: "utf8", env: { ...process.env, LC_ALL: "C" } });
+  return r.stdout.trim().split("\n");
+};
+
+describe.skipIf(!havePyyaml)("E5: macOS DMG+ZIP merge keeps every ZIP and is deterministic", () => {
+  it("sorted args twice, and reversed args through LC_ALL=C sort, give the same 4-entry file", () => {
+    const outs = [macLegTree(["arm64", "x64"]), macLegTree(["arm64", "x64"]), cSort(macLegTree(["x64", "arm64"]))].map(
+      (paths) => mergeFiles(paths),
+    );
+    for (const r of outs) expect(r.status, r.stdout).toBe(0);
+    expect(urlsOf(outs[0].merged)).toEqual([
+      "PI-Dashboard-0.13.0-arm64.zip",
+      "PI-Dashboard-0.13.0-arm64.dmg",
+      "PI-Dashboard-0.13.0-x64.zip",
+      "PI-Dashboard-0.13.0-x64.dmg",
+    ]);
+    expect(outs[1].merged).toBe(outs[0].merged);
+    expect(outs[2].merged).toBe(outs[0].merged);
+    // Root keys = the arm64 leg's first entry.
+    expect(outs[0].merged).toMatch(/^path: PI-Dashboard-0\.13\.0-arm64\.zip$/m);
+    expect(outs[0].merged).toMatch(/^sha512: sha-arm64-zip$/m);
+  });
+});
+
+// A release-shaped macOS tree: electron-darwin-<arch>/ dirs holding the real
+// DMG/ZIP bytes, plus a merged latest-mac.yml built from them unless overridden.
+function macRelease({ archs = ["arm64", "x64"], version = "0.13.0", zips = {}, extra = [] } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "verify-latest-mac-"));
+  const info = {};
+  const put = (arch, name) => {
+    const dir = path.join(root, `electron-darwin-${arch}`, "make");
+    fs.mkdirSync(dir, { recursive: true });
+    const buf = Buffer.from(`bytes of ${name}`);
+    fs.writeFileSync(path.join(dir, name), buf);
+    info[name] = { url: name, sha512: sha512b64(buf), size: buf.length };
+  };
+  for (const arch of archs) {
+    for (const z of zips[arch] ?? [`PI-Dashboard-${version}-${arch}.zip`]) put(arch, z);
+    put(arch, `PI-Dashboard-${version}-${arch}.dmg`);
+  }
+  for (const [arch, name] of extra) put(arch, name);
+  const dirs = archs.map((a) => path.join(root, `electron-darwin-${a}`));
+  return { root, dirs, info };
+}
+
+function macYml({ entries, version = "0.13.0", rootPath, rootSha, min = "21.0.0" }) {
+  const lines = [`version: ${version}`, "files:"];
+  for (const e of entries) lines.push(`  - url: ${e.url}`, `    sha512: ${e.sha512}`, `    size: ${e.size}`);
+  lines.push(`path: ${rootPath ?? entries[0].url}`, `sha512: ${rootSha ?? entries[0].sha512}`, "releaseDate: '2026-12-04T00:00:00Z'");
+  if (min !== null) lines.push(`minimumSystemVersion: ${min}`);
+  return `${lines.join("\n")}\n`;
+}
+
+function verifyMac(root, ymlContent, dirs, version = "0.13.0") {
+  const yml = path.join(root, "merged", "latest-mac.yml");
+  fs.mkdirSync(path.dirname(yml), { recursive: true });
+  fs.writeFileSync(yml, ymlContent);
+  const res = spawnSync("python3", [SCRIPT, "--verify", yml, "--version", version, "--platform", "mac", ...dirs], { encoding: "utf8" });
+  return { status: res.status, out: `${res.stdout ?? ""}${res.stderr ?? ""}` };
+}
+
+const all = (info) => Object.values(info);
+const errs = (r) => errorLines(r.out).join("\n");
+
+describe.skipIf(!havePyyaml)("--verify --platform mac: merged latest-mac.yml matches the DMGs + ZIPs", () => {
+  it("E6: a consistent set passes with no ::error::", () => {
+    const { root, dirs, info } = macRelease({ extra: [["arm64", "PI-Dashboard-0.13.0-arm64.zip.blockmap"]] });
+    delete info["PI-Dashboard-0.13.0-arm64.zip.blockmap"];
+    const r = verifyMac(root, macYml({ entries: all(info) }), dirs);
+    expect(r.status, r.out).toBe(0);
+    expect(errorLines(r.out)).toEqual([]);
+  });
+
+  it("E7: 0 ZIPs for arm64 fails naming the missing arm64 ZIP", () => {
+    const { root, dirs, info } = macRelease({ zips: { arm64: [] } });
+    const r = verifyMac(root, macYml({ entries: all(info) }), dirs);
+    expect(r.status).toBe(1);
+    expect(errs(r)).toMatch(/arm64.*no ZIP|no ZIP.*arm64/);
+  });
+
+  it("E7: exactly 1 ZIP per arch passes", () => {
+    const { root, dirs, info } = macRelease();
+    expect(verifyMac(root, macYml({ entries: all(info) }), dirs).status).toBe(0);
+  });
+
+  it("E7: 2 listed ZIPs for arm64 fails naming the duplicate", () => {
+    const { root, dirs, info } = macRelease({
+      zips: { arm64: ["PI-Dashboard-0.13.0-arm64.zip", "PI-Dashboard-0.13.0-arm64-copy.zip"] },
+    });
+    const r = verifyMac(root, macYml({ entries: all(info) }), dirs);
+    expect(r.status).toBe(1);
+    expect(errs(r)).toContain("PI-Dashboard-0.13.0-arm64-copy.zip");
+  });
+
+  for (const ext of ["zip", "dmg"]) {
+    for (const field of ["sha512", "size"]) {
+      it(`E8: a wrong ${field} on the ${ext.toUpperCase()} entry fails naming file + field`, () => {
+        const { root, dirs, info } = macRelease();
+        const name = `PI-Dashboard-0.13.0-x64.${ext}`;
+        const e = info[name];
+        info[name] = field === "size" ? { ...e, size: e.size + 1 } : { ...e, sha512: `${e.sha512[0] === "A" ? "B" : "A"}${e.sha512.slice(1)}` };
+        const r = verifyMac(root, macYml({ entries: all(info) }), dirs);
+        expect(r.status).toBe(1);
+        expect(errs(r)).toMatch(new RegExp(`${name.replace(/\./g, "\\.")}.*${field}`));
+      });
+    }
+  }
+
+  it("E9a: a root version other than the release version fails", () => {
+    const { root, dirs, info } = macRelease();
+    const r = verifyMac(root, macYml({ entries: all(info), version: "0.12.9" }), dirs);
+    expect(r.status).toBe(1);
+    expect(errs(r)).toMatch(/0\.13\.0/);
+    expect(errs(r)).toMatch(/0\.12\.9/);
+  });
+
+  it("E9b: a filename carrying another version token fails", () => {
+    const { root, dirs, info } = macRelease({ zips: { arm64: ["PI-Dashboard-0.12.9-arm64.zip"] } });
+    const r = verifyMac(root, macYml({ entries: all(info) }), dirs);
+    expect(r.status).toBe(1);
+    expect(errs(r)).toMatch(/PI-Dashboard-0\.12\.9-arm64\.zip.*version/);
+  });
+
+  it("E10a: root path ≠ files[0].url fails", () => {
+    const { root, dirs, info } = macRelease();
+    const r = verifyMac(root, macYml({ entries: all(info), rootPath: "PI-Dashboard-0.13.0-x64.zip" }), dirs);
+    expect(r.status).toBe(1);
+    expect(errs(r)).toMatch(/root path/);
+  });
+
+  it("E10b: root sha512 ≠ files[0].sha512 fails", () => {
+    const { root, dirs, info } = macRelease();
+    const r = verifyMac(root, macYml({ entries: all(info), rootSha: "nope" }), dirs);
+    expect(r.status).toBe(1);
+    expect(errs(r)).toMatch(/root sha512/);
+  });
+
+  it("E10c: a missing minimumSystemVersion fails", () => {
+    const { root, dirs, info } = macRelease();
+    const r = verifyMac(root, macYml({ entries: all(info), min: null }), dirs);
+    expect(r.status).toBe(1);
+    expect(errs(r)).toMatch(/minimumSystemVersion/);
+  });
+
+  // CodeRabbit (PR #1257): the version token is compared exactly, and the arch
+  // is read from the filename suffix, so a prerelease version that itself
+  // carries an arch-like segment still pairs correctly.
+  it("E9c: a same-prefix prerelease filename under a stable version fails", () => {
+    const { root, dirs, info } = macRelease({ zips: { arm64: ["PI-Dashboard-0.13.0-rc.1-arm64.zip"] } });
+    const r = verifyMac(root, macYml({ entries: all(info) }), dirs);
+    expect(r.status).toBe(1);
+    expect(errs(r)).toMatch(/PI-Dashboard-0\.13\.0-rc\.1-arm64\.zip.*version/);
+  });
+
+  it("E9d: a prerelease version with an arm64 segment pairs each arch by its suffix", () => {
+    const version = "0.13.0-rc-arm64";
+    const { root, dirs, info } = macRelease({ version });
+    const r = verifyMac(root, macYml({ entries: all(info), version }), dirs, version);
+    expect(r.status, r.out).toBe(0);
+  });
+
+  it("E11c: a non-mapping files[] entry fails", () => {
+    const { root, dirs, info } = macRelease();
+    const yml = macYml({ entries: all(info) }).replace("path:", "  - just-a-string\npath:");
+    const r = verifyMac(root, yml, dirs);
+    expect(r.status).toBe(1);
+    expect(errs(r)).toMatch(/not a mapping/);
+  });
+
+  it("E11a: a listed foo.zip with no file fails as an extra entry", () => {
+    const { root, dirs, info } = macRelease();
+    const r = verifyMac(root, macYml({ entries: [...all(info), { url: "foo.zip", sha512: "x", size: 1 }] }), dirs);
+    expect(r.status).toBe(1);
+    expect(errs(r)).toMatch(/extra entry.*foo\.zip|foo\.zip.*extra entry/);
+  });
+
+  it("E11b: a .zip.blockmap sidecar is not an installer", () => {
+    const { root, dirs, info } = macRelease({ extra: [["arm64", "PI-Dashboard-0.13.0-arm64.zip.blockmap"]] });
+    delete info["PI-Dashboard-0.13.0-arm64.zip.blockmap"];
+    const r = verifyMac(root, macYml({ entries: all(info) }), dirs);
+    expect(r.status, r.out).toBe(0);
+  });
+
+  it("E12: a Windows ZIP does not satisfy the macOS arm64 ZIP", () => {
+    const { root, dirs, info } = macRelease({ zips: { arm64: [] } });
+    const winDir = path.join(root, "electron-win32-x64", "zip", "x64");
+    fs.mkdirSync(winDir, { recursive: true });
+    fs.writeFileSync(path.join(winDir, "PI-Dashboard-win32-x64.zip"), "win");
+    const r = verifyMac(root, macYml({ entries: all(info) }), dirs);
+    expect(r.status).toBe(1);
+    expect(errs(r)).toMatch(/arm64/);
+    expect(errs(r)).toMatch(/ZIP/);
+  });
+});

@@ -1562,11 +1562,11 @@ npm run build                         # web client
 cd packages/electron
 bash scripts/download-node.sh         # bundled Node.js
 electron-forge package --platform=darwin --arch=<a>   # sign .app
-npx electron-builder --mac dmg --prepackaged <.app>   # DMG + update metadata
+npx electron-builder --mac --prepackaged <.app>   # DMG + update ZIP + metadata (targets from electron-builder.yml)
 ```
 
 Outputs in `packages/electron/out/make/`:
-- macOS: `.dmg`
+- macOS: `.dmg` + update `.zip`
 - Linux: `.deb` + `.AppImage`
 - Windows: `.zip` (NSIS `Setup.exe` CI-only)
 
@@ -1632,8 +1632,8 @@ Workflow on `v*` tag:
 4. Upload to draft GitHub Release; release notes from matching `## [<version>]` section of `CHANGELOG.md`
 
 Native runners:
-- `macos-latest` → arm64 `.dmg`
-- `macos-15-intel` → x64 `.dmg`
+- `macos-latest` → arm64 `.dmg` + `.zip`
+- `macos-15-intel` → x64 `.dmg` + `.zip`
 - `ubuntu-latest` → x64 `.deb` + `.AppImage`
 - `ubuntu-24.04-arm` → arm64 `.deb`
 - `windows-latest` → x64 NSIS `Setup.exe` + `.zip`
@@ -1663,6 +1663,33 @@ Diagnostics:
 Production tags `vX.Y.Z` publish automatically → reach stable channel. Pre-release tags `-rc.N` stay drafts → invisible to stable users.
 
 See change: fix-electron-auto-update-pipeline.
+
+## macOS app finds an update but won't install it
+
+Symptom: app shows update available, Download completes or stalls, app never relaunches on new version.
+
+Cause (releases ≤ v0.12.x): `latest-mac.yml` listed DMG only. electron-updater `MacUpdater` installs ZIP only → throws `ERR_UPDATER_ZIP_FILE_NOT_FOUND`. Update found, never installable.
+
+Fix (from `add-macos-update-zip`): release ships DMG + `.zip` per arch. `latest-mac.yml` lists both. Arm64 Macs (incl. Rosetta) take arm64 ZIP; x64 Macs take x64 ZIP.
+
+Prerequisite: Developer-ID signing + notarisation (`macos-notarization`). Squirrel.Mac applies update only when running + new app are Developer-ID signed with matching designated requirement. Check: `codesign -dv /Applications/pi-dashboard.app` → `Signature=adhoc` = not eligible.
+
+One-time fix: ad-hoc install cannot auto-update to first signed + ZIP release. Reinstall from the DMG on the Releases page.
+
+What the app shows: after Download click, any failure of that attempt → one "Update Failed" dialog with cause + log path + "Open Releases Page" button. Messages:
+- ZIP missing → "This release has no macOS update package — install the DMG from the Releases page."
+- Signature rejected → "macOS rejected the update's signature — install the DMG manually."
+- Staging timeout (30 min) → "macOS did not finish preparing the update — install the DMG manually."
+
+Log: `electron-main.log` in Electron logs dir (`app.getPath('logs')`, under `~/Library/Logs/`). Menu "View Update Log" reveals it in Finder. Grep `[updater]`.
+
+Check a release's metadata:
+```
+curl -sL https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v<v>/latest-mac.yml
+```
+Must list both `PI-Dashboard-<v>-arm64.zip` and `PI-Dashboard-<v>-x64.zip`. Only DMG → release predates fix; install DMG manually.
+
+See change: add-macos-update-zip.
 
 ## How do I get an installer for a feature branch without cutting a release?
 
@@ -2135,11 +2162,11 @@ Cross-refs:
 
 ## Why does /ctx-stats work in some sessions but not others?
 
-Now works in every session kind. Extension commands dispatch in-process via `pi.sendUserMessage(text, {expandPromptTemplates: true, deliverAs})` (step 9), ungated (pi 1.7.0 lockstep floor). No session-kind probe, no keeper UDS route.
+Now works in every session kind. Extension commands dispatch in-process via `pi.sendUserMessage(text, {expandPromptTemplates: true, deliverAs})` (step 9), ungated (pi 1.8.0 lockstep floor). No session-kind probe, no keeper UDS route.
 
 Pi runs `_tryExecuteExtensionCommand` FIRST — before its compaction guard, before `streamingBehavior` — so headless, tmux, terminal and user-launched sessions all dispatch the same way. `deliverAs` is inert for an extension command.
 
-Below the floor: no per-feature gate. A session running a pi below `piCompatibility.minimum` (1.7.0) shows the generic `piBelowFloor` warning on the session card + chat header; dispatch itself is ungated.
+Below the floor: no per-feature gate. A session running a pi below `piCompatibility.minimum` (1.8.0) shows the generic `piBelowFloor` warning on the session card + chat header; dispatch itself is ungated.
 
 Retired by change `retire-slash-dispatch-via-expand-prompt-templates`: Path B (`pi.dispatchCommand`, never shipped upstream), Path C (headless RPC via keeper UDS), Path D (tmux / Windows Terminal error). Keeper sidecar UNCHANGED — still the durable owner of pi's stdin across dashboard restarts.
 
