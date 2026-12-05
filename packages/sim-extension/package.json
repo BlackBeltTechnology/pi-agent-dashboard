@@ -1,6 +1,6 @@
 {
   "name": "@blackbelt-technology/pi-dashboard-sim-extension",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "description": "Self-Improvement Memory (SIM) for the pi harness: records why a harness edit (AGENTS.md, skills, agents, settings) was made and what it predicted, delivers past records to sessions that edit the harness, and observes outcomes from later sessions.",
   "type": "module",
   "license": "MIT",
@@ -43,8 +43,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@blackbelt-technology/pi-dashboard-session-distiller": "^0.12.0",
-    "@blackbelt-technology/pi-dashboard-shared": "^0.12.0",
+    "@blackbelt-technology/pi-dashboard-session-distiller": "^0.12.1",
+    "@blackbelt-technology/pi-dashboard-shared": "^0.12.1",
     "tsx": "^4.21.0"
   },
   "peerDependencies": {
