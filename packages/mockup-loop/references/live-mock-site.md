@@ -166,8 +166,9 @@ const mock: Mock = {
   `fixtures`, `clockAt`; `phone` (`page`, `script`, `height` default 760,
   `fixtures`, `clockAt`) is required when any frame is `phone: true`.
 - The page lays out at its own size; a narrower review column scales the whole
-  pane down (never re-flows or clips it). The Locate pane runs like a scripted
-  frame (pointer, captions, Pause, ◀ / ▶, reduced motion = one paused pane per step).
+  pane down (never re-flows or clips it). One Locate frame per mock, with a
+  Desktop / Phone switch when a phone walk exists (`#<id>/locate-phone` opens Phone);
+  it plays like any scripted pane (Play gate, step bar; reduced motion changes nothing).
 - The walk ends with `act: "spot"` on the part. A new part: click its proposed
   entry point, then spot the new part.
 - Problems (problem list, sidebar entry, page title; `mock-check <mock-id>` exits 1):
@@ -241,24 +242,33 @@ the same real shell around both panes; only the slot differs (fidelity R1).
   `Step n/N "say" failed: …` with the selector.
 - `side`: `proposed` (default) | `current` | `both`. `script` wins over `steps`
   (both set = reported problem).
-- Clock: starts at `clockAt` (default: page load) on every loop, then real time,
-  so "18m ago" reads the same each loop. Loops remount with fresh fixtures, hold,
-  repeat; **Pause** under the pane; `loop: false` stops at the end. The pane
-  label shows completed / failed loop counts.
+- Clock: starts at `clockAt` (default: page load) on every run, then real time,
+  so "18m ago" reads the same each run. No autoplay and no loops in the site:
+  a scripted pane **loads nothing until Play** (a placeholder with a ▶ overlay),
+  then plays once with fresh fixtures and rests on its last step. Headless
+  `mock-check` / `mock-video` still loop N times; `loop: false` is accepted (the
+  site always plays once).
 - A pointer moves to each target before acting and a caption shows `n/N say`;
   both live inside the pane and ignore pointer events.
-- Fixed stage: on every page load a scripted pane first runs one silent fast
-  loop behind its "Loading pane…" line (15 s budget; not counted in health),
-  measuring after each step, then appears at its tallest height and keeps it,
-  so the site never moves while it loops. Content taller in the live loop grows
-  it once; it never shrinks while the page is open. First visit in a tab: the
-  240 px placeholder is replaced once. An edited mock is re-measured on reload.
-- Paused panes step: **◀** / **▶** beside **Pause** walk the script one step
-  at a time (disabled while a step or rewind runs; hidden after a failed loop).
-  The caption rests on `k/N say` of the last finished step, or `0/N start`.
-  Forward at the end starts the next loop (`loop: false`: nothing). Back
-  remounts with fresh fixtures and replays the earlier steps silently; the
-  pane clock restarts at `clockAt`.
+- Step bar under every scripted pane: **Play / Pause / Replay**, one segment per
+  step (click = play just that step, mounting the pane first when needed; id
+  `r-<id>/<frame>/<side>/step-<k>`), `k/N <caption>`, and the failure text. After a
+  failure Replay or a segment loads a fresh pane document. Fixed one-line height.
+- Leaving stops: scrolling the pane off screen (wheel, touch, keys, scrollbar, a
+  reference link), another mock, or a hidden tab unmounts the pane and shows the
+  overlay again. A layout shift without input brings the pane back instead.
+- Fixed stage and thumbnails: `mock-thumbs <mock-id> [--url U]` renders each scripted
+  pane's first state (per pane and concrete theme, Highlights off) at its final stage
+  height into `node_modules/.vite-mock-site/thumbs/` with the project files it loaded.
+  A current thumbnail (every recorded file unchanged, same width and theme) is the
+  overlay image and gives the stage height up front (`mkStageH`: no measuring run,
+  no resize on Play). Otherwise the pane shows a plain overlay, the page lists
+  `NO THUMBNAIL <spec>`, and Play measures first (15 s budget) behind
+  "Loading pane…". `mock-check <mock-id>` renders thumbnails after the loops pass
+  (`--no-thumbs` skips, `--strict-thumbs` makes a failed one exit 1, 180 s budget; a
+  failed thumbnail is otherwise a warning naming the pane).
+- ⛶ shows a pane fullscreen (only when the browser allows fullscreen): it drops the
+  column scale and zooms the pane to fit the screen.
 - An embedded pane never scrolls the reviewer's page: `focus()` and
   `scrollIntoView()` (runner and mocked components alike) scroll only the
   pane's own scroll containers and window. A component relying on page-level
@@ -267,14 +277,14 @@ the same real shell around both panes; only the slot differs (fidelity R1).
   `<dialog>.showModal()` initial focus, label activation), and a `focus`
   captured before the guard ran. Top-level `?pane=` pages (`mock-check`,
   `mock-video`) keep native scrolling.
-- Reduced motion: no animation; one live pane per step, paused after it, as
-  `#<id>/<frame>/<side>/step-<k>`.
+- `?pane=<id>/<frame>/<side>/step-<k>` documents (run silently to step k, stop) stay
+  for headless use; the site itself no longer renders a pane per step.
 - `mock-check <ref> [--loops N] [--url U]` runs a frame headlessly against a
   running site (default 3 loops) and exits non-zero on any failed loop.
   `mock-check <mock-id>` first reports the mock's Locate problems (exit 1, nothing
   run; an id the site does not show: `unknown mock <id>`, exit 2), then runs the
   Locate frame(s) and every scripted frame, one line per pane with its mean loop
-  time, exit 1 on any failed loop.
+  time, exit 1 on any failed loop; then the thumbnails (see above).
   `mock-video <ref> [--out f.webm]` records one loop; default
   `node_modules/.vite-mock-site/videos/` (never a mock dir), path printed.
 - Playwright's pinned Chromium missing → the cached builds are tried newest
@@ -289,7 +299,7 @@ the same real shell around both panes; only the slot differs (fidelity R1).
 | `#<id>/locate` / `#<id>/locate-phone` | the Locate frame / the phone Locate frame (side `proposed` only) |
 | `#<id>/<frame>/current` / `proposed` | one side |
 | `#<id>/<frame>/<side>/<n>` | one ring, phone frames included |
-| `#<id>/<frame>/<side>/step-<k>` | step k (`steps` cards; a script step pane under reduced motion) |
+| `#<id>/<frame>/<side>/step-<k>` | step k (`steps` cards; a script pane's step-bar segment: scrolled to and flashed, the pane is not started) |
 
 A ring `n` never starts with `step-` (shown as `BAD N`).
 
@@ -330,3 +340,13 @@ A mock made before its change exists gets a `mockups/AGENTS.md` row ending
 lists the offer: accepted mocks first `(accepted)`, open ones `(open)`, rejected
 ones never. The whole directory (including an untracked `decision.json`) moves to
 `openspec/changes/<name>/mockups/<id>/` and keeps working there.
+
+## Derived imports (aliases)
+
+The site resolves imports like the app: options `aliases` first, then the app build
+config's aliases, other plugins' entries, then the TypeScript `paths` of the app's
+nearest `tsconfig.json` (following `extends` and `references`; a catch-all `"*"` is
+skipped). Workspace packages (`pnpm-workspace.yaml` / `package.json` `workspaces`)
+resolve `<name>/<subpath>` into the package directory when normal resolution (including
+the package's `exports`) finds nothing. The derived entries are logged once on start.
+

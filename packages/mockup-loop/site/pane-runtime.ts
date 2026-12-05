@@ -6,7 +6,7 @@
 // An embedded live pane first pre-measures its stage (one silent fast loop, `mkStage`);
 // pause / hidden / step controls go through a step gate (`mkStep` in, `mkGate` out).
 // Query params: `mkThumb=1` (measure the stage, rest on the first state, publish `__mkThumb`),
-// `mkLoops=N` (stop after N loops), `mkFast=1` (no pointer travel), `mkOnce=1`
+// `mkStageH=<px>` (the shell's thumbnail height: skip the measuring run), `mkLoops=N` (stop after N loops), `mkFast=1` (no pointer travel), `mkOnce=1`
 // (play once, then rest at the end). Seek bar: `mkSeek {to, play}` in, `mkAt {k}` out.
 // See change: add-mock-site-exact-env (design D3, D4, D5), mock-player-step-controls (D2-D4).
 
@@ -33,6 +33,8 @@ export interface PaneRuntimeOptions {
   driven: boolean;
   clockAt?: string;
   loop?: boolean;
+  /** Running inside the shell's iframe (default: `parent !== window`). */
+  embedded?: boolean;
   /** Reduced-motion step pane: run silently up to this step, then stop. */
   step?: number;
   /** Re-render the pane content (new React key); resolves after commit. */
@@ -188,6 +190,7 @@ export async function startPane(o: PaneRuntimeOptions): Promise<void> {
   if (params.has("mkThumb")) {
     // Thumbnail (`mock-thumbs`): the stage height (tallest step) and the first state, for the
     // shell's play placeholder, so pressing Play never resizes the pane.
+    document.body.classList.add("mk-scripted"); // the live pane's caption room (overlay), so both measure the same height
     const h = await measureStage(document, script);
     fx?.reset(); clock?.reset(); await o.remount();
     await sleep(400);
@@ -221,8 +224,13 @@ export async function startPane(o: PaneRuntimeOptions): Promise<void> {
   });
   post({ mkReady: o.spec }); // the shell answers with the current mkHidden / mkPause state
 
-  // Embedded live pane: measure the stage behind the shell's loading cover, then start.
-  const measure = parent !== window && !checking;
+  // Embedded live pane: the shell passes a current thumbnail's height (`mkStageH`: no measuring run,
+  // the stage is known at once); otherwise measure behind the shell's loading cover, then start.
+  const embedded = o.embedded ?? parent !== window;
+  const givenH = Number(params.get("mkStageH"));
+  const stageGiven = Number.isFinite(givenH) && givenH > 0;
+  const measure = embedded && !checking && !stageGiven;
+  if (embedded && !checking && stageGiven) post({ mkStage: o.spec, h: Math.ceil(givenH) });
   if (measure) {
     document.body.dataset.mkMeasuring = "1";
     const h = await measureStage(document, script);

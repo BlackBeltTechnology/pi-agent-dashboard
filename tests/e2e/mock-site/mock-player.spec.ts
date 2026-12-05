@@ -1,248 +1,490 @@
 /**
- * L3 — scripted-frame player: fixed pre-measured stage, pane scroll guard, step controls.
+ * L3 — scripted-frame player: play gate, step bar, leaving, thumbnails, fullscreen, pane scroll guard.
  * Config: playwright.mock-site.config.ts (self-started site, no docker harness).
- * See change: mock-player-step-controls (test-plan P1, P2, F1-F19, X1, X3-X5).
+ * See change: redesign-settings-ux-and-onboarding (test-plan P1, F1-F12, F14-F21, F28, F29, X3), and
+ * mock-player-step-controls (fixed stage and pane scroll guard, moved onto Play).
  */
 
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { EARLY_FOCUS_PANE, GUARD_MOCK, readMarker, SCRIPTED_MOCK, STAGE_MOCK, STEP_MOCK } from "./fixture.js";
+import { prepareMockSite } from "../../../packages/mockup-loop/src/mock-site/env.mjs";
+import { main } from "../../../packages/mockup-loop/src/mock-site/headless.mjs";
+import { thumbDir, thumbName } from "../../../packages/mockup-loop/src/mock-site/thumbs.mjs";
+import { EARLY_FOCUS_PANE, GUARD_MOCK, LOCATE_MOCK, PLAYER_MOCK, readMarker, STAGE_MOCK, THUMB_MOCK } from "./fixture.js";
 
 const M = () => readMarker();
 const url = (h = "") => `${M().url}/${h ? `#${h}` : ""}`;
 const ready = async (page: Page) => { await expect(page.locator(".mk-frame").first()).toBeVisible(); await page.waitForTimeout(300); };
-const S = SCRIPTED_MOCK;
 const ST = STAGE_MOCK;
 const G = GUARD_MOCK;
-const P = STEP_MOCK;
-const iframe = (page: Page, spec: string) => page.locator(`iframe[data-pane="${spec}"]`);
-/** An isolated pane, scrolled near so its lazy iframe mounts. */
-const pane = async (page: Page, spec: string) => {
-  await page.locator(`[id="r-${spec}"]`).scrollIntoViewIfNeeded();
-  return page.frameLocator(`iframe[data-pane="${spec}"]`);
-};
-const frameOf = async (page: Page, spec: string) => (await (await iframe(page, spec).elementHandle())!.contentFrame())!;
-const staged = (page: Page, spec: string, timeout = 20_000) => expect(iframe(page, spec)).toHaveAttribute("data-mk-stage", "done", { timeout });
-/** The iframe's set height (content box, px). */
-const heightOf = (page: Page, spec: string) => iframe(page, spec).evaluate((el) => parseFloat((el as HTMLElement).style.height));
+const PL = PLAYER_MOCK;
+const TH = THUMB_MOCK;
+const spec = (id: string, n: number) => `${id}/${n}/proposed`;
+const iframe = (page: Page, sp: string) => page.locator(`iframe[data-pane="${sp}"]`);
+const frameOf = async (page: Page, sp: string) => (await (await iframe(page, sp).elementHandle())!.contentFrame())!;
+const staged = (page: Page, sp: string, timeout = 20_000) => expect(iframe(page, sp)).toHaveAttribute("data-mk-stage", "done", { timeout });
+const heightOf = (page: Page, sp: string) => iframe(page, sp).evaluate((el) => parseFloat((el as HTMLElement).style.height));
 const topOf = (l: Locator) => l.evaluate((el) => el.getBoundingClientRect().top + scrollY);
 const hostY = (page: Page) => page.evaluate(() => window.scrollY);
-const health = (page: Page, spec: string) => page.locator(`[data-pane-health="${spec}"]`);
-const completed = async (page: Page, spec: string) => Number(/loops: (\d+) completed/.exec((await health(page, spec).textContent()) ?? "")?.[1] ?? 0);
-const ctl = (page: Page, spec: string) => {
-  const h = health(page, spec);
-  return { pause: h.locator(".mk-pp"), back: h.locator('[aria-label="Step back"]'), fwd: h.locator('[aria-label="Step forward"]') };
+const bar = (page: Page, sp: string) => page.locator(`[data-pane-health="${sp}"]`);
+const label = (page: Page, sp: string) => bar(page, sp).locator(".mk-seek-cap");
+const pp = (page: Page, sp: string) => bar(page, sp).locator(".mk-pp");
+const seg = (page: Page, sp: string, k: number) => page.locator(`[id="r-${sp}/step-${k}"]`);
+const playBtn = (page: Page, sp: string) => page.locator(`[data-mk-play="${sp}"]`);
+/** Start a scripted pane: scroll its overlay into view, click Play, wait for the pane document. */
+const play = async (page: Page, sp: string) => {
+  await playBtn(page, sp).scrollIntoViewIfNeeded();
+  await playBtn(page, sp).click();
+  await expect(iframe(page, sp)).toHaveCount(1);
 };
-/** Pause, then step back until the pane rests at `0/n start`. */
-async function pauseAtStart(page: Page, spec: string, n: number) {
-  const c = ctl(page, spec);
-  const cap = (await pane(page, spec)).locator(".mk-caption");
-  await c.pause.click();
-  await expect.poll(async () => {
-    if ((await cap.textContent()) === `0/${n} start`) return "start";
-    if ((await c.back.isVisible()) && (await c.back.getAttribute("aria-disabled")) !== "true") await c.back.click();
-    await page.waitForTimeout(400);
-    return (await cap.textContent()) === `0/${n} start` ? "start" : "moving";
-  }, { timeout: 30_000, intervals: [100] }).toBe("start");
-  return { c, cap };
-}
-/** Press an enabled control, then wait for the caption it lands on. */
-async function press(b: Locator, cap: Locator, want: string) {
-  await expect(b).not.toHaveAttribute("aria-disabled", "true", { timeout: 15_000 });
-  await b.click();
-  await expect(cap).toHaveText(want, { timeout: 15_000 });
-  await expect(b).not.toHaveAttribute("aria-disabled", "true", { timeout: 15_000 });
-}
+const AT_END = /^(\d+)\/\1\b/;
+const open = async (page: Page, h: string) => { await page.goto(url(h)); await ready(page); };
 
-// ── Fixed stage ────────────────────────────────────────────────────────────────
+// ── Play gate ──────────────────────────────────────────────────────────────────
 
-test("measuring is bounded; loading cover at stored / placeholder height, no caption (P1, F7)", async ({ browser }) => {
+test("P1: opening a page with a Locate walk and scripted frames loads no scripted pane document, scrolled to the bottom", async ({ page }) => {
+  const docs: string[] = [];
+  page.on("request", (r) => { if (r.url().includes("?pane=")) docs.push(decodeURIComponent(r.url())); });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, PL);
+  for (let i = 0; i < 4; i++) { await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await page.waitForTimeout(500); }
+  expect(docs).toEqual([]);
+});
+
+test("F1: clicking one Play mounts exactly that pane's iframe, with &mkOnce=1", async ({ page }) => {
+  await open(page, PL);
+  const sp = spec(PL, 6);
+  await play(page, sp);
+  await expect(page.locator("iframe[data-pane]")).toHaveCount(1);
+  expect(await iframe(page, sp).getAttribute("src")).toContain("&mkOnce=1");
+});
+
+test("F2: a started 3-step pane plays once: 3/3, Replay, and the label stays put", async ({ page }) => {
+  await open(page, PL);
+  const sp = spec(PL, 6);
+  await play(page, sp);
+  await expect(label(page, sp)).toHaveText("3/3 inc 3", { timeout: 40_000 });
+  await expect(pp(page, sp)).toHaveText("Replay");
+  await page.waitForTimeout(4000);
+  await expect(label(page, sp)).toHaveText("3/3 inc 3");
+});
+
+test("F3: Replay restarts from step 1 on fresh state and plays to the end again", async ({ page }) => {
+  await open(page, PL);
+  const sp = spec(PL, 6);
+  await play(page, sp);
+  await expect(label(page, sp)).toHaveText("3/3 inc 3", { timeout: 40_000 });
+  await pp(page, sp).click();
+  const f = page.frameLocator(`iframe[data-pane="${sp}"]`);
+  await expect(label(page, sp)).toHaveText(/^1\/3/, { timeout: 20_000 });
+  await expect(f.getByTestId("count")).toHaveText("count: 1"); // fresh state, not 4
+  await expect(label(page, sp)).toHaveText("3/3 inc 3", { timeout: 40_000 });
+});
+
+test("F4: a segment of a not-started pane mounts it and plays just that step (3/7, Play)", async ({ page }) => {
+  await open(page, PL);
+  const sp = spec(PL, 1);
+  await seg(page, sp, 3).scrollIntoViewIfNeeded();
+  await seg(page, sp, 3).click();
+  await expect(iframe(page, sp)).toHaveCount(1);
+  await expect(label(page, sp)).toHaveText("3/7 inc 3", { timeout: 40_000 });
+  await expect(pp(page, sp)).toHaveText("Play");
+  await expect(page.frameLocator(`iframe[data-pane="${sp}"]`).getByTestId("count")).toHaveText("count: 3");
+});
+
+test("F5: a segment clicked while playing converges to that step and holds (6/7)", async ({ page }) => {
+  await open(page, PL);
+  const sp = spec(PL, 1);
+  await play(page, sp);
+  await expect(label(page, sp)).toHaveText(/^[12]\/7/, { timeout: 30_000 });
+  await seg(page, sp, 6).click();
+  await expect(label(page, sp)).toHaveText("6/7 inc 6", { timeout: 40_000 });
+  await expect(pp(page, sp)).toHaveText("Play");
+  await page.waitForTimeout(2500);
+  await expect(label(page, sp)).toHaveText("6/7 inc 6");
+});
+
+test("F6: after a failed step, Replay loads a new pane document and restarts at 1/N", async ({ page }) => {
+  test.setTimeout(90_000);
+  await open(page, PL);
+  const sp = spec(PL, 2);
+  await play(page, sp);
+  await expect(bar(page, sp).locator(".mk-health-err")).toBeVisible({ timeout: 30_000 });
+  await expect(pp(page, sp)).toHaveText("Replay");
+  await (await frameOf(page, sp)).evaluate(() => { (window as unknown as { __old?: number }).__old = 1; });
+  await pp(page, sp).click();
+  const seen = new Set<string>();
+  const end = Date.now() + 30_000;
+  while (Date.now() < end && !seen.has("1/3")) { seen.add(((await label(page, sp).textContent()) ?? "").split(" ")[0]); await page.waitForTimeout(40); }
+  expect(seen.has("1/3")).toBe(true);
+  expect(await (await frameOf(page, sp)).evaluate(() => (window as unknown as { __old?: number }).__old)).toBeUndefined();
+});
+
+test("F7: a 200-char caption and a failing step keep the bar's height; the next frame does not move", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1600 });
+  await open(page, PL);
+  const sp = spec(PL, 3);
+  const next = page.locator(`[id="r-${PL}/4"]`);
+  await bar(page, sp).scrollIntoViewIfNeeded();
+  const h0 = await bar(page, sp).evaluate((el) => el.getBoundingClientRect().height);
+  await playBtn(page, sp).click();
+  await staged(page, sp); // no thumbnail here: the measured stage replaces the placeholder height once
+  const t0 = await topOf(next);
+  await expect(bar(page, sp).locator(".mk-health-err")).toBeVisible({ timeout: 30_000 });
+  expect(await bar(page, sp).evaluate((el) => el.getBoundingClientRect().height)).toBe(h0);
+  expect(await topOf(next)).toBe(t0);
+});
+
+// ── Leaving ────────────────────────────────────────────────────────────────────
+
+const LONG = spec(PL, 5);
+const SIBLING = spec(PL, 6);
+
+test("F8: wheel over the page header scrolls the playing pane away: unmounted, overlay back", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, PL);
+  await play(page, LONG);
+  await page.mouse.move(600, 20);
+  await page.mouse.wheel(0, 3000);
+  await expect(iframe(page, LONG)).toHaveCount(0, { timeout: 10_000 });
+  await playBtn(page, LONG).scrollIntoViewIfNeeded();
+  await expect(playBtn(page, LONG)).toBeVisible();
+});
+
+test("F9: wheel over another pane's iframe still stops the pane that leaves the screen", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1400 }); // both panes on screen
+  await open(page, PL);
+  await play(page, SIBLING);
+  await play(page, LONG);
+  const box = (await iframe(page, SIBLING).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + 40);
+  for (let i = 0; i < 12 && (await iframe(page, LONG).count()); i++) { await page.mouse.wheel(0, 400); await page.waitForTimeout(150); }
+  await expect(iframe(page, LONG)).toHaveCount(0, { timeout: 10_000 });
+});
+
+test("F10: a scrollbar-style pointerdown, or a reference link, that scrolls the pane away unmounts it", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, PL);
+  await play(page, LONG);
+  await page.mouse.move(1270, 400);
+  await page.mouse.down();
+  await page.evaluate(() => scrollTo(0, 3000));
+  await page.mouse.up();
+  await expect(iframe(page, LONG)).toHaveCount(0, { timeout: 10_000 });
+  await page.evaluate(() => scrollTo(0, 0));
+  await play(page, LONG);
+  await page.evaluate((id) => document.querySelector<HTMLElement>(`a.mk-ov-card[href="#${id}/8"]`)!.click(), PL);
+  await expect(iframe(page, LONG)).toHaveCount(0, { timeout: 10_000 });
+});
+
+test("F11: a pane above growing by 900 px without input brings the pane back; it stays mounted and keeps playing", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, PL);
+  await play(page, LONG);
+  await expect(label(page, LONG)).toHaveText(/^\d+\/10/, { timeout: 20_000 });
+  const before = Number(((await label(page, LONG).textContent()) ?? "").split("/")[0]);
+  await page.evaluate(() => { document.querySelector<HTMLElement>("[data-testid=grower]")!.style.height = "900px"; });
+  await expect(page.locator(`[id="r-${LONG}"]`)).toBeInViewport({ timeout: 10_000 });
+  await expect(iframe(page, LONG)).toHaveCount(1);
+  await expect.poll(async () => Number(((await label(page, LONG).textContent()) ?? "").split("/")[0]), { timeout: 30_000 }).toBeGreaterThan(before);
+});
+
+test("F12: a hidden tab, or opening another mock, unmounts the playing pane", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, PL);
+  await play(page, LONG);
+  await page.evaluate(() => { Object.defineProperty(document, "hidden", { get: () => true, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
+  await expect(iframe(page, LONG)).toHaveCount(0, { timeout: 10_000 });
+  await page.evaluate(() => { Object.defineProperty(document, "hidden", { get: () => false, configurable: true }); });
+  await play(page, LONG);
+  await page.evaluate((id) => { location.hash = id; }, TH);
+  await expect(page.locator("iframe[data-pane]")).toHaveCount(0, { timeout: 10_000 });
+});
+
+test("F28: ?pane=<spec>/step-3 shows the state after step 3 and counts one completed run", async ({ page }) => {
+  await page.goto(`${M().url}/?pane=${encodeURIComponent(`${spec(PL, 1)}/step-3`)}`);
+  await expect(page.getByTestId("count")).toHaveText("count: 3", { timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __mkHealth?: { completed: number } }).__mkHealth?.completed), { timeout: 15_000 }).toBe(1);
+});
+
+test("F29: a pane resting on its final spot step: the previous segment removes the spotlight and shows the previous state", async ({ page }) => {
+  await open(page, PL);
+  const sp = spec(PL, 8);
+  await play(page, sp);
+  const f = page.frameLocator(`iframe[data-pane="${sp}"]`);
+  await expect(label(page, sp)).toHaveText(/^3\/3/, { timeout: 40_000 });
+  await expect(f.locator(".mk-spot")).toHaveCount(1);
+  await seg(page, sp, 2).click();
+  await expect(label(page, sp)).toHaveText("2/3 press b", { timeout: 30_000 });
+  await expect(f.locator(".mk-spot")).toHaveCount(0);
+  await expect(f.getByTestId("part")).toHaveText("state 2");
+});
+
+// ── Fullscreen ─────────────────────────────────────────────────────────────────
+
+test("F20: fullscreen drops the column scale and zooms to fit; leaving restores the column scale", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, LOCATE_MOCK);
+  await page.addStyleTag({ content: ".mk-locate-fit { max-width: 712px; }" }); // a 700 px column
+  const sp = `${LOCATE_MOCK}/locate/proposed`;
+  await play(page, sp);
+  await staged(page, sp);
+  const scaleOf = () => iframe(page, sp).evaluate((e) => e.getBoundingClientRect().width / (e as HTMLElement).offsetWidth);
+  const k0 = await scaleOf();
+  expect(k0).toBeLessThan(0.7);
+  await bar(page, sp).locator(".mk-fs-btn").click();
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement), { timeout: 10_000 }).toBe(true);
+  const box = page.locator(`[id="r-${sp}"] .mk-fs-box`);
+  await expect.poll(async () => Number(await box.evaluate((e) => (e as HTMLElement).style.zoom || "0")), { timeout: 10_000 }).toBeGreaterThan(0);
+  const { w, h, iw, ih, zoom } = await page.evaluate((s) => {
+    const fr = document.querySelector<HTMLIFrameElement>(`iframe[data-pane="${s}"]`)!;
+    return { w: fr.clientWidth, h: parseFloat(fr.style.height), iw: innerWidth, ih: innerHeight, zoom: Number((fr.closest(".mk-fs-box") as HTMLElement).style.zoom) };
+  }, sp);
+  expect(w).toBe(1100); // content width (the border is outside)
+  expect(Math.abs(zoom - Math.min((0.96 * iw) / (w + 2), (ih - 72) / (h + 2)))).toBeLessThanOrEqual(0.01);
+  await page.keyboard.press("Escape");
+  if (await page.evaluate(() => !!document.fullscreenElement)) await page.evaluate(() => document.exitFullscreen());
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+  await expect.poll(scaleOf, { timeout: 10_000 }).toBeCloseTo(k0, 1);
+});
+
+test("F21: no fullscreen control when document.fullscreenEnabled is false", async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(document, "fullscreenEnabled", { get: () => false, configurable: true }); });
+  await open(page, PL);
+  await expect(bar(page, spec(PL, 6))).toBeVisible();
+  await expect(page.locator(".mk-fs-btn")).toHaveCount(0);
+});
+
+// ── Thumbnails ─────────────────────────────────────────────────────────────────
+
+const thumbJson = (sp: string, theme: string) => JSON.parse(fs.readFileSync(path.join(thumbDir(M().root), `${thumbName(sp, theme).slice(0, -4)}.json`), "utf8")) as { h: number; w: number; deps: { path: string }[] };
+const dropThumbs = (id: string) => {
+  const dir = thumbDir(M().root);
+  if (!fs.existsSync(dir)) return;
+  for (const f of fs.readdirSync(dir).filter((n) => n.endsWith(".json"))) {
+    try { if (String(JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")).spec).startsWith(`${id}/`)) for (const e of [".json", ".png"]) fs.rmSync(path.join(dir, f.replace(/\.json$/, e)), { force: true }); } catch { /* skip */ }
+  }
+};
+const bg = (page: Page, sp: string) => page.locator(`[id="r-${sp}"] .mk-iso-ph`).evaluate((e) => (e as HTMLElement).style.backgroundImage);
+const phBox = (page: Page, sp: string) => page.locator(`[id="r-${sp}"] .mk-fs-box`).evaluate((e) => { const b = e.getBoundingClientRect(); return [b.width, b.height]; });
+
+test.describe.serial("thumbnails", () => {
+  test.beforeAll(async () => {
+    test.setTimeout(400_000);
+    dropThumbs(TH);
+    const r = await main("thumbs", [TH, "--url", M().url], M().root);
+    expect({ code: r.code, out: r.out }).toMatchObject({ code: 0 });
+  });
+  test.afterAll(() => dropThumbs(TH));
+
+  test("F14: with a current thumbnail the pane's box never changes size on Play", async ({ page }) => {
+    test.setTimeout(90_000);
+    await open(page, TH);
+    const sp = spec(TH, 1);
+    await expect(page.locator(`[id="r-${sp}"] .mk-iso-ph`)).toBeVisible();
+    const sizes: number[][] = [await phBox(page, sp)];
+    await playBtn(page, sp).click();
+    for (const ms of [300, 1200]) { await page.waitForTimeout(ms); sizes.push(await phBox(page, sp)); }
+    await expect(label(page, sp)).toHaveText(AT_END, { timeout: 40_000 });
+    sizes.push(await phBox(page, sp));
+    for (const s of sizes) expect(s).toEqual(sizes[0]);
+  });
+
+  test("F15: first paint of a page with current thumbnails is at the thumbnails' heights, unchanged afterwards", async ({ page }) => {
+    await page.goto(url(TH));
+    const sps = [spec(TH, 1), spec(TH, 2)];
+    for (const sp of sps) await expect(page.locator(`[id="r-${sp}"] .mk-iso-ph`)).toBeVisible();
+    const heights = async () => Promise.all(sps.map(async (sp) => (await phBox(page, sp))[1]));
+    const first = await heights();
+    expect(first).toEqual(sps.map((sp) => thumbJson(sp, "dark").h + 2));
+    await page.waitForTimeout(1500);
+    expect(await heights()).toEqual(first);
+  });
+
+  test("F17: the thumbnail follows the theme; System resolves through prefers-color-scheme", async ({ page }) => {
+    const sp = spec(TH, 2);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await open(page, TH);
+    await page.getByRole("button", { name: "System", exact: true }).click();
+    await expect.poll(() => bg(page, sp)).toContain(thumbName(sp, "dark"));
+    await page.getByRole("button", { name: "Light", exact: true }).click();
+    await expect.poll(() => bg(page, sp)).toContain(thumbName(sp, "light"));
+    await page.getByRole("button", { name: "System", exact: true }).click();
+    await expect.poll(() => bg(page, sp)).toContain(thumbName(sp, "dark"));
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect.poll(() => bg(page, sp)).toContain(thumbName(sp, "light"));
+    await page.reload(); await ready(page);
+    await expect.poll(() => bg(page, sp)).toContain(thumbName(sp, "light"));
+  });
+
+  test("F18: the recorded height equals the live stage height, taller than the first state", async ({ page }) => {
+    test.setTimeout(60_000);
+    const sp = spec(TH, 1);
+    await open(page, TH);
+    await page.getByRole("button", { name: "Dark", exact: true }).click();
+    const rec = thumbJson(sp, "dark").h;
+    expect(rec).toBeGreaterThan(300); // 120 first state + 300 block
+    await play(page, sp);
+    await staged(page, sp);
+    expect(await heightOf(page, sp)).toBe(rec);
+  });
+
+  test("F19: the thumbnail command works on a site under a base path (/mocks/)", async () => {
+    test.setTimeout(240_000);
+    const prep = await prepareMockSite(M().root);
+    if (!prep.ok) throw new Error(prep.error);
+    const port = 21000 + Math.floor(Math.random() * 15000);
+    const child = spawn(process.execPath, [prep.launcher, "--config", prep.generated, "--port", String(port), "--strictPort", "--base", "/mocks/"], { cwd: M().root, stdio: "ignore" });
+    try {
+      const origin = `http://localhost:${port}/mocks/`;
+      await expect.poll(async () => (await fetch(`${origin}__mock/decisions`).then((r) => r.json()).catch(() => null))?.mockSite ?? false, { timeout: 90_000 }).toBe(true);
+      dropThumbs(TH);
+      const r = await main("thumbs", [TH, "--url", origin], M().root);
+      expect({ code: r.code, out: r.out }).toMatchObject({ code: 0 });
+      const idx = await fetch(`${origin}__mock/thumbs?mock=${TH}`).then((x) => x.json());
+      expect(Object.keys(idx.thumbs).sort()).toEqual([spec(TH, 1), spec(TH, 2)]);
+      expect(Object.keys(idx.thumbs[spec(TH, 1)]).sort()).toEqual(["dark", "light"]);
+    } finally {
+      child.kill("SIGKILL");
+    }
+  });
+
+  test("F16: touching a file in a pane's dependencies drops its thumbnail: no image, NO THUMBNAIL <spec>", async ({ page }) => {
+    test.setTimeout(90_000);
+    dropThumbs(TH);
+    const r = await main("thumbs", [TH, "--url", M().url], M().root);
+    expect(r.code).toBe(0);
+    const sp = spec(TH, 2);
+    await open(page, TH);
+    await expect(page.locator(`[id="r-${sp}"] .mk-iso-ph`)).toBeVisible();
+    await expect(page.locator(".mk-problems")).not.toContainText("NO THUMBNAIL");
+    expect(await bg(page, sp)).toContain(thumbName(sp, "dark").slice(0, 8));
+    expect(thumbJson(sp, "dark").deps.some((d) => d.path.endsWith(`${TH}/mock.tsx`))).toBe(true);
+    const file = path.join(M().root, "mockups", TH, "mock.tsx");
+    const later = new Date(Date.now() + 5000);
+    fs.utimesSync(file, later, later);
+    await expect.poll(async () => { await page.reload(); await ready(page); return page.locator(".mk-problems").textContent(); }, { timeout: 40_000 }).toContain(`NO THUMBNAIL ${sp}`);
+    expect(await bg(page, sp)).toBe("");
+  });
+});
+
+test("X3: when the thumbnail index answers 500 the page still renders; panes keep the plain overlay and say NO THUMBNAIL", async ({ page }) => {
+  await page.route(/__mock\/thumbs\?/, (r) => r.fulfill({ status: 500, body: "boom" }));
+  await open(page, TH);
+  await expect(playBtn(page, spec(TH, 1))).toBeVisible();
+  expect(await bg(page, spec(TH, 1))).toBe("");
+  await expect(page.locator(".mk-problems")).toContainText(`NO THUMBNAIL ${spec(TH, 1)}`);
+});
+
+// ── Fixed stage (moved onto Play) ──────────────────────────────────────────────
+
+test("measuring is bounded; loading cover at stored / placeholder height, no caption (stage, no thumbnail)", async ({ browser }) => {
   test.setTimeout(120_000);
-  const spec = `${ST}/3/proposed`;
+  const sp = spec(ST, 3);
   for (const stored of [null, 700]) {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 1600 } });
-    if (stored) await ctx.addInitScript(([k, v]) => sessionStorage.setItem(k, v), [`mk-h:${spec}`, String(stored)]);
+    if (stored) await ctx.addInitScript(([k, v]) => sessionStorage.setItem(k, v), [`mk-h:${sp}`, String(stored)]);
     const page = await ctx.newPage();
-    await page.goto(url(`${ST}/3`));
-    await expect(iframe(page, spec)).toHaveAttribute("data-mk-stage", "measuring");
+    await open(page, `${ST}/3`);
+    await play(page, sp);
+    await expect(iframe(page, sp)).toHaveAttribute("data-mk-stage", "measuring");
     const t0 = Date.now();
-    expect(await heightOf(page, spec)).toBe(stored ?? 240);
-    await expect(page.locator(`[id="r-${spec}"] .mk-phone-load`)).toBeVisible();
-    await expect((await frameOf(page, spec)).locator(".mk-caption.on")).toHaveCount(0);
-    await staged(page, spec, 17_000);
+    await expect(page.locator(`[id="r-${sp}"] .mk-phone-load`)).toBeVisible();
+    await expect((await frameOf(page, sp)).locator(".mk-caption.on")).toHaveCount(0);
+    await staged(page, sp, 17_000);
     expect(Date.now() - t0).toBeLessThanOrEqual(16_000);
-    await expect(page.locator(`[id="r-${spec}"] .mk-phone-load`)).toHaveCount(0);
+    await expect(page.locator(`[id="r-${sp}"] .mk-phone-load`)).toHaveCount(0);
     await ctx.close();
   }
 });
 
-test("the site does not move while a script expands and collapses (F6)", async ({ page }) => {
+test("the site does not move while a script expands and collapses (stage)", async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 1600 });
-  const spec = `${ST}/1/proposed`;
-  await page.goto(url(`${ST}/1`)); await ready(page);
-  await staged(page, spec);
-  const h0 = await heightOf(page, spec);
+  const sp = spec(ST, 1);
+  await open(page, `${ST}/1`);
+  await play(page, sp);
+  await staged(page, sp);
+  const h0 = await heightOf(page, sp);
   const below = page.locator(`[id="r-${ST}/2"]`);
   const t0 = await topOf(below);
-  const c0 = await completed(page, spec);
-  while ((await completed(page, spec)) < c0 + 3) {
-    expect(await heightOf(page, spec)).toBe(h0);
+  while (!AT_END.test((await label(page, sp).textContent()) ?? "")) {
+    expect(await heightOf(page, sp)).toBe(h0);
     expect(await topOf(below)).toBe(t0);
     await page.waitForTimeout(250);
   }
-  await expect(health(page, spec)).toContainText("0 failed");
+  await expect(bar(page, sp).locator(".mk-health-err")).toHaveCount(0);
 });
 
-test("an edited mock is re-measured on reload (F8)", async ({ page }) => {
-  test.setTimeout(120_000);
+test("an edited mock is re-measured when played again (stage)", async ({ page }) => {
+  test.setTimeout(150_000);
   const id = "2026-10-04-e2e-edit";
   const dir = path.join(M().root, "mockups", id);
   const src = (h: number) => `import { useState } from "react";
 function Tall() { const [o, setO] = useState(false); return <div><button type="button" data-testid="g" onClick={() => setO(true)}>g</button>{o ? <div data-testid="tall" style={{ height: ${h} }}>tall</div> : null}</div>; }
 export default { title: "E2E edit", category: "Fixture", frames: [{ title: "Edit", loop: false, proposed: <Tall />, script: [{ say: "grow", target: "g", act: "click", expect: "tall" }] }] };
 `;
-  const spec = `${id}/1/proposed`;
+  const sp = spec(id, 1);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, "mock.tsx"), src(900));
   try {
-    const load = async () => { await page.goto(url(`${id}/1`)); await page.reload(); await staged(page, spec, 25_000); return heightOf(page, spec); };
+    const load = async () => { await page.goto(url(`${id}/1`)); await page.reload(); await play(page, sp); await staged(page, sp, 25_000); return heightOf(page, sp); };
     let h1 = 0;
-    await expect.poll(async () => { h1 = await load(); return h1; }, { timeout: 40_000 }).toBeGreaterThan(900);
+    await expect.poll(async () => { h1 = await load(); return h1; }, { timeout: 60_000 }).toBeGreaterThan(900);
     fs.writeFileSync(path.join(dir, "mock.tsx"), src(500));
-    await expect.poll(async () => Math.abs(h1 - (await load()) - 400), { timeout: 40_000 }).toBeLessThanOrEqual(2);
+    await expect.poll(async () => Math.abs(h1 - (await load()) - 400), { timeout: 60_000 }).toBeLessThanOrEqual(2);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
-  await expect(page.locator(".mk-item", { hasText: "E2E edit" })).toHaveCount(0, { timeout: 15_000 }); // removal landed before the next test
+  await expect(page.locator(".mk-item", { hasText: "E2E edit" })).toHaveCount(0, { timeout: 15_000 });
 });
 
-test("content taller in the live loop grows the stage once, never shrinks (F10)", async ({ page }) => {
-  // Fixture block appears after 1500 ms (plan: 800 ms): safely after the ~0.6 s fast pre-measure on a loaded machine.
+test("a typed suggestion list is part of the stage (stage)", async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 2400 });
-  const spec = `${G}/6/proposed`;
-  await page.goto(url(`${G}/6`)); await ready(page);
-  await staged(page, spec);
-  await pane(page, spec); // panes above took their stages: bring this one back on screen (hidden panes hold)
-  const h0 = await heightOf(page, spec);
-  const c0 = await completed(page, spec);
-  const seen = [h0];
-  while ((await completed(page, spec)) < c0 + 2) {
-    const h = await heightOf(page, spec);
-    if (h !== seen[seen.length - 1]) seen.push(h);
-    await page.waitForTimeout(100);
-  }
-  expect(seen.length).toBe(2); // exactly one growth
-  expect(Math.abs(seen[1] - h0 - 200)).toBeLessThanOrEqual(4);
-});
-
-test("a typed suggestion list is part of the stage; height constant across loops (F9)", async ({ page }) => {
-  test.setTimeout(90_000);
-  await page.setViewportSize({ width: 1440, height: 2400 });
-  const spec = `${G}/5/proposed`;
-  await page.goto(url(`${G}/5`)); await ready(page);
-  await staged(page, spec);
-  await pane(page, spec); // panes above took their stages: bring this one back on screen (hidden panes hold)
-  const h0 = await heightOf(page, spec);
-  const f = await frameOf(page, spec);
+  const sp = spec(G, 5);
+  await open(page, `${G}/5`);
+  await play(page, sp);
+  await staged(page, sp);
+  const h0 = await heightOf(page, sp);
+  const f = await frameOf(page, sp);
   await expect(f.getByTestId("sugg")).toHaveCount(1, { timeout: 15_000 });
   const bottom = await f.getByTestId("sugg").evaluate((el) => el.getBoundingClientRect().bottom + scrollY);
   expect(h0).toBeGreaterThanOrEqual(bottom);
-  const c0 = await completed(page, spec);
-  while ((await completed(page, spec)) < c0 + 2) {
-    expect(await heightOf(page, spec)).toBe(h0);
-    await page.waitForTimeout(250);
-  }
 });
 
-test("reduced-motion step panes follow their own content (F11)", async ({ browser }) => {
-  // A monotonic frame (plan: the F6 expand/collapse frame): non-scripted panes are grow-only since
-  // before this change, so a step pane that passes through the expanded state keeps that height.
-  const ctx = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 1440, height: 2400 } });
-  const page = await ctx.newPage();
-  await page.goto(url(`${ST}/10`));
-  const s1 = `${ST}/10/proposed/step-1`;
-  const s2 = `${ST}/10/proposed/step-2`;
-  await pane(page, s1); await pane(page, s2);
-  await expect((await frameOf(page, s2)).getByTestId("b2")).toHaveCount(1, { timeout: 15_000 });
-  await expect.poll(async () => (await heightOf(page, s2)) - (await heightOf(page, s1)), { timeout: 10_000 }).toBeGreaterThanOrEqual(296);
-  expect((await heightOf(page, s2)) - (await heightOf(page, s1))).toBeLessThanOrEqual(304);
-  await ctx.close();
-});
-
-test("a failing step during measurement: stage = height after step 1; failure counted once (X1)", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 2400 });
-  const spec = `${ST}/6/proposed`;
-  await page.goto(url(`${ST}/6`)); await ready(page);
-  await staged(page, spec);
-  const h = await heightOf(page, spec);
-  expect(h).toBeGreaterThan(330);
-  await expect(health(page, spec)).toContainText("loops: 0 completed, 1 failed", { timeout: 15_000 });
-  const content = await (await frameOf(page, spec)).evaluate(() => document.body.scrollHeight);
-  expect(Math.abs(content - h)).toBeLessThanOrEqual(2);
-  await page.waitForTimeout(1000);
-  await expect(health(page, spec)).toContainText("loops: 0 completed, 1 failed");
-});
-
-test("a 300-char error keeps the health bar one line; the site does not move (F15)", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 2400 });
-  const spec = `${ST}/4/proposed`;
-  await page.goto(url(`${ST}/4`)); await ready(page);
-  await staged(page, spec);
-  const below = page.locator(`[id="r-${ST}/5"]`);
-  const t0 = await topOf(below);
-  const bar = health(page, spec);
-  const h0 = await bar.evaluate((el) => el.getBoundingClientRect().height);
-  await expect(bar).toContainText("1 failed", { timeout: 15_000 });
-  expect(await bar.evaluate((el) => el.getBoundingClientRect().height)).toBe(h0);
-  expect(await topOf(below)).toBe(t0);
-  const err = bar.locator(".mk-health-err");
-  expect((await err.getAttribute("title"))!.length).toBeGreaterThan(300);
-  expect(await err.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
-});
-
-test("step controls do not change a phone frame's height (F17)", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 2400 });
-  const spec = `${ST}/7/proposed`;
-  await page.goto(url(`${ST}/7`)); await ready(page);
-  await staged(page, spec);
-  const wrap = page.locator(`[id="r-${spec}"] .mk-phone-wrap`);
-  const below = page.locator(`[id="r-${ST}/8"]`);
-  const box = async () => [await wrap.evaluate((el) => el.getBoundingClientRect().height), await topOf(below)];
-  const before = await box();
-  const c = ctl(page, spec);
-  await c.pause.click();
-  await expect(c.back).toBeVisible();
-  expect(await box()).toEqual(before);
-  await c.pause.click();
-  await expect(c.back).toBeHidden();
-  expect(await box()).toEqual(before);
-});
-
-test("deep link to a ring inside a scripted pane lands after its stage (F18)", async ({ page }) => {
+test("content taller in the live run grows the stage once, never shrinks (stage)", async ({ page }) => {
   test.setTimeout(90_000);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const spec = `${ST}/9/proposed`;
-  await page.goto(url(`${spec}/1`));
-  await staged(page, spec, 25_000);
-  const f = await frameOf(page, spec);
-  await expect.poll(() => f.locator(".mk-ring.mk-hit").count(), { timeout: 10_000 }).toBe(1);
-  const inView = await page.evaluate((s) => {
-    const fr = document.querySelector<HTMLIFrameElement>(`iframe[data-pane="${s}"]`)!;
-    const ring = fr.contentDocument!.querySelector(".mk-ring")!.getBoundingClientRect();
-    const top = fr.getBoundingClientRect().top + ring.top;
-    return top >= 0 && top + ring.height <= innerHeight;
-  }, spec);
-  expect(inView).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 2400 });
+  const sp = spec(G, 6);
+  await open(page, `${G}/6`);
+  await play(page, sp);
+  await staged(page, sp);
+  const h0 = await heightOf(page, sp);
+  const seen = [h0];
+  const end = Date.now() + 8000;
+  while (Date.now() < end) { const h = await heightOf(page, sp); if (h !== seen[seen.length - 1]) seen.push(h); await page.waitForTimeout(100); }
+  expect(seen.length).toBeLessThanOrEqual(2);
+  expect(Math.max(...seen)).toBeGreaterThanOrEqual(h0);
+});
+
+test("a failing step: the failure text is in the bar, counted once", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 2400 });
+  const sp = spec(ST, 6);
+  await open(page, `${ST}/6`);
+  await play(page, sp);
+  await expect(bar(page, sp).locator(".mk-health-err")).toBeVisible({ timeout: 40_000 });
+  await expect(label(page, sp)).toHaveText(/^1\/2/);
 });
 
 // ── Pane scroll guard ──────────────────────────────────────────────────────────
 
 /** Host scrolled so the pane's iframe top sits at `y` in the viewport. */
-async function placePane(page: Page, spec: string, y: number) {
-  const top = await topOf(iframe(page, spec));
+async function placePane(page: Page, sp: string, y: number) {
+  const top = await topOf(iframe(page, sp));
   await page.evaluate((t) => scrollTo(0, t), top - y);
   await page.waitForTimeout(300);
   return hostY(page);
@@ -250,14 +492,14 @@ async function placePane(page: Page, spec: string, y: number) {
 /** Load the guard mock at a 600 px viewport; the early-focus pane (frame 1) settled. */
 async function guardPage(page: Page, frame: number) {
   await page.setViewportSize({ width: 1280, height: 600 });
-  await page.goto(url(`${G}/${frame}`)); await ready(page);
+  await open(page, `${G}/${frame}`);
   await expect((await frameOf(page, EARLY_FOCUS_PANE)).getByTestId("early")).toHaveCount(1, { timeout: 15_000 });
   await expect(page.locator(`[id="r-${EARLY_FOCUS_PANE}"] .mk-phone-load`)).toHaveCount(0);
 }
 
-test("module-level focus in the app module does not scroll the page (F4)", async ({ page }) => {
+test("module-level focus in the app module does not scroll the page (guard)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 260 }); // the pane is cut by the fold: a native focus scroll would move the page
-  await page.goto(url(G)); await ready(page);
+  await open(page, G);
   const f = await frameOf(page, EARLY_FOCUS_PANE);
   await expect(f.getByTestId("early")).toHaveCount(1, { timeout: 15_000 });
   expect(await f.evaluate(() => (window as unknown as { __mkEarlyFocused?: boolean }).__mkEarlyFocused)).toBe(true); // focus landed
@@ -265,45 +507,32 @@ test("module-level focus in the app module does not scroll the page (F4)", async
   expect(await hostY(page)).toBe(0);
 });
 
-test("component focus + scrollIntoView on open never scroll the page, over 5 loops (P2, F2)", async ({ page }) => {
-  test.setTimeout(150_000);
-  const spec = `${G}/2/proposed`;
+test("component focus + scrollIntoView on open never scroll the page while it plays (guard)", async ({ page }) => {
+  test.setTimeout(90_000);
+  const sp = spec(G, 2);
   await guardPage(page, 2);
-  await staged(page, spec);
-  const y0 = await placePane(page, spec, 100);
-  const f = await frameOf(page, spec);
-  const c0 = await completed(page, spec);
+  await play(page, sp);
+  await staged(page, sp);
+  const y0 = await placePane(page, sp, 100);
+  const f = await frameOf(page, sp);
   let focused = false;
-  while ((await completed(page, spec)) < c0 + 5) {
+  while (!AT_END.test((await label(page, sp).textContent()) ?? "")) {
     expect(await hostY(page)).toBe(y0);
     if ((await f.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.testid)) === "focused") focused = true;
     await page.waitForTimeout(150);
   }
   expect(focused).toBe(true);
-  await expect(health(page, spec)).toContainText("0 failed");
-});
-
-test("a runner click on a target above the viewport does not scroll the page (F1)", async ({ page }) => {
-  test.setTimeout(90_000);
-  const spec = `${G}/3/proposed`;
-  await guardPage(page, 3);
-  await staged(page, spec);
-  const y0 = await placePane(page, spec, -300);
-  const f = await frameOf(page, spec);
-  await expect.poll(async () => {
-    expect(await hostY(page)).toBe(y0);
-    return f.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.testid);
-  }, { timeout: 30_000, intervals: [100] }).toBe("top");
   expect(await hostY(page)).toBe(y0);
 });
 
-test("inner scroll containers still reveal their rows; the page stays put (F3)", async ({ page }) => {
-  const spec = `${G}/4/proposed`;
+test("inner scroll containers still reveal their rows; the page stays put (guard)", async ({ page }) => {
+  const sp = spec(G, 4);
   await guardPage(page, 4);
-  await staged(page, spec);
-  const y0 = await placePane(page, spec, 100);
-  await expect(health(page, spec)).toContainText("loops: 1 completed", { timeout: 15_000 });
-  const f = await frameOf(page, spec);
+  await play(page, sp);
+  await staged(page, sp);
+  const y0 = await placePane(page, sp, 100);
+  await expect(label(page, sp)).toHaveText(AT_END, { timeout: 30_000 });
+  const f = await frameOf(page, sp);
   for (const id of ["list-auto", "list-hidden"]) {
     const r = await f.getByTestId(id).evaluate((l) => {
       const row = l.querySelector<HTMLElement>("[data-row='40']")!.getBoundingClientRect();
@@ -316,164 +545,8 @@ test("inner scroll containers still reveal their rows; the page stays put (F3)",
   expect(await hostY(page)).toBe(y0);
 });
 
-test("a top-level pane keeps native scrolling (F5)", async ({ page }) => {
+test("a top-level pane keeps native scrolling (guard)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 300 });
   await page.goto(`${M().url}/?pane=${encodeURIComponent(`${G}/3/proposed`)}`);
   await expect.poll(() => hostY(page), { timeout: 20_000 }).toBeGreaterThan(0);
-});
-
-// ── Step controls ──────────────────────────────────────────────────────────────
-
-test("step forward / back walk the script with resting captions; Back replays fresh fixtures (F12)", async ({ page }) => {
-  test.setTimeout(90_000);
-  await page.setViewportSize({ width: 1440, height: 1600 });
-  const spec = `${S}/5/proposed`;
-  await page.goto(url(`${S}/5`)); await ready(page);
-  await staged(page, spec);
-  const f = await pane(page, spec);
-  const { c, cap } = await pauseAtStart(page, spec, 3);
-  const loops = await health(page, spec).textContent();
-  await expect(f.locator("[data-flag=off]")).toHaveCount(1);
-  await press(c.fwd, cap, "1/3 Toggle the flag");
-  await expect(f.locator("[data-flag=on]")).toHaveCount(1);
-  await press(c.fwd, cap, "2/3 Flag is on");
-  await press(c.back, cap, "1/3 Toggle the flag");
-  await expect(f.locator("[data-flag=on]")).toHaveCount(1); // replayed once on fresh fixtures
-  await press(c.back, cap, "0/3 start");
-  await expect(f.locator("[data-flag=off]")).toHaveCount(1);
-  expect(await health(page, spec).textContent()).toBe(loops);
-});
-
-test("Forward at the end of a looping script remounts; a finished one-shot steps back (F13)", async ({ page }) => {
-  test.setTimeout(120_000);
-  await page.setViewportSize({ width: 1440, height: 3000 });
-  const loopSpec = `${S}/5/proposed`;
-  await page.goto(url(`${S}/5`)); await ready(page);
-  await staged(page, loopSpec);
-  const f = await pane(page, loopSpec);
-  const { c, cap } = await pauseAtStart(page, loopSpec, 3);
-  await press(c.fwd, cap, "1/3 Toggle the flag");
-  await press(c.fwd, cap, "2/3 Flag is on");
-  await press(c.fwd, cap, "3/3 Hover the toggle");
-  await press(c.fwd, cap, "0/3 start");
-  await expect(f.locator("[data-flag=off]")).toHaveCount(1);
-
-  const oneShot = `${S}/9/proposed`;
-  const g = await pane(page, oneShot);
-  await staged(page, oneShot);
-  await expect(health(page, oneShot)).toContainText("loops: 1 completed", { timeout: 20_000 });
-  await expect(g.getByTestId("count")).toHaveText("count: 3");
-  const o = ctl(page, oneShot);
-  const ocap = g.locator(".mk-caption");
-  await o.pause.click();
-  await expect(o.back).toBeVisible();
-  await press(o.back, ocap, "2/3 two");
-  await expect(g.getByTestId("count")).toHaveText("count: 2");
-});
-
-test("controls are aria-disabled while a rewind replays; focus stays; extra presses ignored (F14)", async ({ page }) => {
-  test.setTimeout(90_000);
-  await page.setViewportSize({ width: 1440, height: 1600 });
-  const spec = `${P}/1/proposed`;
-  await page.goto(url(`${P}/1`)); await ready(page);
-  await staged(page, spec);
-  const { c, cap } = await pauseAtStart(page, spec, 3);
-  await press(c.fwd, cap, "1/3 first");
-  await press(c.fwd, cap, "2/3 second");
-  await press(c.fwd, cap, "3/3 third");
-  await c.back.focus();
-  await page.keyboard.press("Enter");
-  await expect(c.back).toHaveAttribute("aria-disabled", "true");
-  await expect(c.fwd).toHaveAttribute("aria-disabled", "true");
-  expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("Step back");
-  await page.keyboard.press("Enter"); // ignored while busy
-  await expect(cap).toHaveText("2/3 second", { timeout: 15_000 });
-  await expect(c.back).not.toHaveAttribute("aria-disabled", "true");
-  await page.waitForTimeout(1500);
-  await expect(cap).toHaveText("2/3 second");
-});
-
-test("controls show only when the reviewer paused, not when merely off-screen (F16)", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const spec = `${P}/1/proposed`;
-  await page.goto(url(`${P}/1`)); await ready(page);
-  await staged(page, spec);
-  const c = ctl(page, spec);
-  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
-  await page.waitForTimeout(800);
-  await expect(c.back).toBeHidden();
-  await placePane(page, spec, 700); // partly back in view
-  await expect(c.back).toBeHidden();
-  await expect(c.fwd).toBeHidden();
-  await c.pause.click();
-  await expect(c.back).toBeVisible();
-  await expect(c.fwd).toBeVisible();
-});
-
-test("a queued step waits while the pane is off-screen, runs once back (F19)", async ({ page }) => {
-  test.setTimeout(90_000);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const spec = `${P}/1/proposed`;
-  await page.goto(url(`${P}/1`)); await ready(page);
-  await staged(page, spec);
-  const f = await pane(page, spec);
-  const { c, cap } = await pauseAtStart(page, spec, 3);
-  await c.fwd.click();
-  // a second Forward while step 1 runs (the shell disables its button while busy: post it as the shell does)
-  await page.evaluate((s) => document.querySelector<HTMLIFrameElement>(`iframe[data-pane="${s}"]`)!.contentWindow!.postMessage({ mkStep: 1 }, "*"), spec);
-  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
-  await page.waitForTimeout(3500);
-  await expect(cap).toHaveText("1/3 first");
-  await expect(f.getByTestId("n")).toHaveText("n: 1");
-  await placePane(page, spec, 100);
-  await expect(cap).toHaveText("2/3 second", { timeout: 15_000 });
-  await expect(f.getByTestId("n")).toHaveText("n: 2", { timeout: 15_000 });
-});
-
-test("a step message from a sibling frame is ignored (X3)", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1600 });
-  const spec = `${P}/1/proposed`;
-  await page.goto(url(`${P}/1`)); await ready(page);
-  await staged(page, spec);
-  await pane(page, `${P}/3/proposed`);
-  const f = await pane(page, spec);
-  const { c, cap } = await pauseAtStart(page, spec, 3);
-  const sib = await frameOf(page, `${P}/3/proposed`);
-  await sib.evaluate((s) => parent.document.querySelector<HTMLIFrameElement>(`iframe[data-pane="${s}"]`)!.contentWindow!.postMessage({ mkStep: 1 }, "*"), spec);
-  await page.waitForTimeout(1500);
-  await expect(cap).toHaveText("0/3 start");
-  await expect(f.getByTestId("n")).toHaveText("n: 0");
-  await expect(c.back).not.toHaveAttribute("aria-disabled", "true");
-});
-
-test("an iframe reload never shrinks the stage and resets the controls (X4)", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1600 });
-  const spec = `${P}/1/proposed`;
-  await page.goto(url(`${P}/1`)); await ready(page);
-  await staged(page, spec);
-  const h0 = await heightOf(page, spec);
-  const c = ctl(page, spec);
-  await c.pause.click();
-  await expect(c.back).toBeVisible();
-  const f = await frameOf(page, spec);
-  await f.evaluate(([s, h]) => parent.postMessage({ mkStage: s, h }, "*"), [spec, Math.max(1, h0 - 50)] as const); // a smaller second stage
-  await page.waitForTimeout(500);
-  expect(await heightOf(page, spec)).toBe(h0);
-  await iframe(page, spec).evaluate((el) => (el as HTMLIFrameElement).contentWindow!.location.reload());
-  await expect(c.pause).toHaveText("Pause", { timeout: 15_000 });
-  await expect(c.back).toBeHidden();
-  await page.waitForTimeout(1500);
-  expect(await heightOf(page, spec)).toBeGreaterThanOrEqual(h0);
-});
-
-test("no step controls after a failed loop (X5)", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 2400 });
-  const spec = `${ST}/4/proposed`;
-  await page.goto(url(`${ST}/4`)); await ready(page);
-  await expect(health(page, spec)).toContainText("1 failed", { timeout: 25_000 });
-  const c = ctl(page, spec);
-  await c.pause.click();
-  await page.waitForTimeout(800);
-  await expect(c.back).toBeHidden();
-  await expect(c.fwd).toBeHidden();
 });

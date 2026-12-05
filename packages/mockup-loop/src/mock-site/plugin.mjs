@@ -8,10 +8,11 @@ import * as fs from "node:fs";
 import { createRequire } from "node:module";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import { discoverWorkspaces, tsPathAliases, workspaceFallback, workspaceOf } from "./aliases.mjs";
 import { readDecisions } from "./decisions.mjs";
 import { discoverMocks, mockRoots } from "./discover.mjs";
 import { DEFAULT_FRAMEWORK, FRAMEWORK_ADAPTERS } from "./frameworks.mjs";
-import { mockVersion, readThumbs, thumbDir } from "./thumbs.mjs";
+import { createThumbIndex, thumbDir, thumbFileHandler } from "./thumbs.mjs";
 
 const SITE_DIR = fileURLToPath(new URL("../../site/", import.meta.url));
 const V_CONFIG = "virtual:mock-site/config";
@@ -80,8 +81,23 @@ export function mockSite(options) {
     { id: "light", label: "Light", attrs: { "data-theme": "light" } },
   ];
   const current = () => discoverMocks(projectRoot);
+  const thumbIndex = createThumbIndex({ dir: thumbDir(projectRoot), themes: themes.filter((t) => !t.system).map((t) => t.id) });
   /** The resolved Vite `base` (always ends with `/`). The plugin mounts BEFORE Vite's base middleware, so paths arrive unstripped. */
   let base = "/";
+  const workspaces = [...new Map([options.projectRoot, options.appRoot].flatMap((r) => (r ? discoverWorkspaces(path.resolve(r)) : [])).map((p) => [p.name, p])).values()];
+  let logged = false;
+  /** Options aliases first, then the app's and other plugins' entries, then TypeScript `paths`; logged once. @param {any} cfg */
+  const deriveAliases = (cfg) => {
+    const opt = [{ find: /^mock-site\/kit$/, replacement: path.join(siteDir, "kit.tsx") }, ...Object.entries(options.aliases ?? {}).map(([find, replacement]) => ({ find, replacement }))];
+    const cur = cfg.resolve?.alias ?? [];
+    const rest = Array.isArray(cur) ? cur : Object.entries(cur).map(([find, replacement]) => ({ find, replacement }));
+    const ts = tsPathAliases(options.appRoot ? path.resolve(options.appRoot) : projectRoot);
+    cfg.resolve = { ...cfg.resolve, alias: [...opt, ...rest, ...ts] };
+    if (!logged) {
+      logged = true;
+      console.log(`mock-site: derived ${ts.length} TypeScript path alias(es)${ts.length ? ` (${ts.map((e) => String(e.find)).join(", ")})` : ""}, ${workspaces.length} workspace package(s) for subpath fallback`);
+    }
+  };
 
   return {
     name: "mock-site",
@@ -90,20 +106,20 @@ export function mockSite(options) {
     configResolved(c) {
       base = typeof c.base === "string" && c.base.startsWith("/") ? c.base.replace(/\/*$/, "/") : "/";
     },
-    async config() {
+    // Post order: this hook MUTATES `cfg.resolve.alias` so the final first-match order is options aliases, the app
+    // build config's aliases, other plugins' entries, TypeScript paths (a returned list would merge in FRONT).
+    config: { order: "post", async handler(/** @type {any} */ cfg) {
       if (lan) {
         const { version } = await import("vite");
         if (!isLanSafeVite(version)) throw new Error(`mock-site: LAN mode refused on vite ${version} (known server.fs.deny bypass); upgrade vite (>=5.4.21 <6, >=6.4.1 except 6.4.4, >=7.0.8, >=7.1.11)`);
       }
       const { mocks } = current();
+      deriveAliases(cfg);
       return {
         root: mockupsDir,
         cacheDir: path.join(projectRoot, "node_modules", ".vite-mock-site"),
         appType: "custom",
-        resolve: {
-          alias: [{ find: /^mock-site\/kit$/, replacement: path.join(siteDir, "kit.tsx") }, ...Object.entries(options.aliases ?? {}).map(([find, replacement]) => ({ find, replacement }))],
-          dedupe: fw.dedupe,
-        },
+        resolve: { dedupe: fw.dedupe },
         optimizeDeps: {
           entries: [path.join(siteDir, "main.tsx"), ...mocks.map((m) => m.file)],
           include: [...fw.include, ...peers],
@@ -121,11 +137,17 @@ export function mockSite(options) {
           },
         },
       };
-    },
-    /** @param {string} id */
-    resolveId(id) {
+    } },
+    /**
+     * Virtual modules; then a workspace subpath fallback: a `<package>/<sub>` import normal resolution (incl. the
+     * package's `exports`) misses maps into the package directory when that file exists.
+     * @this {any} @param {string} id @param {string} [importer]
+     */
+    async resolveId(id, importer) {
       if (id === V_CONFIG || id === V_APP || id === V_MOCKS) return "\0" + id;
-      return null;
+      if (!workspaceOf(workspaces, id)) return null;
+      if (await this.resolve(id, importer, { skipSelf: true })) return null;
+      return workspaceFallback(workspaces, id);
     },
     /** @param {string} id */
     load(id) {
@@ -163,19 +185,22 @@ export function mockSite(options) {
         send(res, 200, { mockSite: true, decisions, warnings, errors });
       });
 
-      // Play-placeholder thumbnails (`mock-thumbs`): index with each mock's current version, and the PNGs.
-      srv.middlewares.use(`${base}__mock/thumbs`, (/** @type {any} */ _req, /** @type {any} */ res) => {
-        const versions = Object.fromEntries(current().mocks.map((m) => [m.id, mockVersion(m.file)]));
-        send(res, 200, { versions, thumbs: readThumbs(projectRoot) });
+      // Play-placeholder thumbnails (`mock-thumbs`): the current-only index (cached per mock, dropped on any
+      // watcher change) and the PNGs (hardened: one decoded segment, pattern, inside the dir, regular file).
+      srv.middlewares.use(`${base}__mock/thumbs`, (/** @type {any} */ req, /** @type {any} */ res) => {
+        try {
+          const q = new URL(req.url ?? "/", "http://x").searchParams;
+          const id = q.get("mock") ?? "";
+          /** @type {Record<string, number> | undefined} */
+          let widths;
+          try { widths = q.get("widths") ? JSON.parse(/** @type {string} */ (q.get("widths"))) : undefined; } catch { widths = undefined; }
+          send(res, 200, { thumbs: thumbIndex.get(id, widths) });
+        } catch (e) {
+          send(res, 500, { error: String(/** @type {Error} */ (e)?.message ?? e) });
+        }
       });
-      srv.middlewares.use(`${base}__mock/thumb`, (/** @type {any} */ req, /** @type {any} */ res) => {
-        const name = (req.url ?? "").split("?", 1)[0].replace(/^\//, "");
-        const file = path.join(thumbDir(projectRoot), name);
-        if (!/^[A-Za-z0-9._~-]+\.png$/.test(name) || !fs.existsSync(file)) { res.statusCode = 404; return res.end(); }
-        res.setHeader("content-type", "image/png");
-        res.setHeader("cache-control", "no-cache");
-        fs.createReadStream(file).pipe(res);
-      });
+      srv.middlewares.use(`${base}__mock/thumb`, thumbFileHandler(() => thumbDir(projectRoot)));
+      for (const ev of ["add", "change", "unlink"]) srv.watcher.on(ev, () => thumbIndex.invalidate());
 
       // HTML entry (the package ships no index.html): `/` and `/?pane=…`.
       srv.middlewares.use(async (/** @type {any} */ req, /** @type {any} */ res, /** @type {any} */ next) => {

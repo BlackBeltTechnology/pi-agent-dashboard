@@ -187,3 +187,50 @@ describe("step gate", () => {
     expect(g.view).toBe("stopped");
   });
 });
+
+// redesign-settings-ux-and-onboarding (test-plan E1-E5): the seek bar plays any one step.
+describe("step gate seek (redesign)", () => {
+  it("E1: held at the one-shot end (N=3) · seek(2) → pending wait rejects Rewind(1); wait(1) resolves; wait(2) pending; held(2)", async () => {
+    const { g } = gateOf({ loop: false });
+    const end = g.wait(3, true);
+    g.seek(2);
+    expect(await settled(end)).toEqual(new Rewind(1));
+    expect(await settled(g.wait(1))).toBe("resolved");
+    expect(await settled(g.wait(2))).toBe("pending");
+    expect(g.state).toEqual({ kind: "held", k: 2 });
+  });
+  it("E2: playing after wait(0) (N=3) · seek(3) → wait(1) rejects Rewind(2); wait(2) resolves; wait(3) pending", async () => {
+    const { g } = gateOf();
+    expect(await settled(g.wait(0))).toBe("resolved");
+    g.seek(3);
+    expect(await settled(g.wait(1))).toEqual(new Rewind(2));
+    expect(await settled(g.wait(2))).toBe("resolved");
+    expect(await settled(g.wait(3))).toBe("pending");
+  });
+  it("E3: held at the one-shot end · seek(1, true) → Rewind(0); wait(0..2) resolve; view playing", async () => {
+    const { g } = gateOf({ loop: false });
+    const end = g.wait(3, true);
+    g.seek(1, true);
+    expect(await settled(end)).toEqual(new Rewind(0));
+    for (const k of [0, 1, 2]) expect(await settled(g.wait(k))).toBe("resolved");
+    expect(g.view).toBe("playing");
+  });
+  it("E4: running(1,0) on N=7 · seek(6) → the step-2 end rejects Rewind(5); wait(5) resolves, wait(6) pending", async () => {
+    const { g, w } = heldAt(1, { steps: 7 });
+    g.step(1);
+    await settled(w);
+    expect(g.state).toEqual({ kind: "running", k: 1, q: 0 });
+    g.seek(6);
+    expect(await settled(g.wait(2))).toEqual(new Rewind(5));
+    expect(await settled(g.wait(5))).toBe("resolved");
+    expect(await settled(g.wait(6))).toBe("pending");
+  });
+  it("E5: stopped · seek(2) → no rejection; wait(0) resolves; view stays stopped", async () => {
+    const { g } = gateOf();
+    g.stop();
+    g.seek(2);
+    expect(await settled(g.wait(0))).toBe("resolved");
+    expect(g.view).toBe("stopped");
+  });
+});
+

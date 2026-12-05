@@ -186,7 +186,13 @@ pane a video-style bar shows one segment per step: clicking a segment plays just
 that step (the steps before it replay silently on fresh fixtures) and holds there.
 Leaving stops it at once: scrolling it off screen, opening another page or hiding
 the tab unmounts the pane and brings the overlay back. Never add autoplay, a loop,
-or one pane per step to a mock.
+or one pane per step to a mock. One Locate frame per mock (Desktop / Phone switch);
+⛶ shows a pane fullscreen. A pre-rendered thumbnail (`mock-thumbs <mock-id>`; also
+refreshed by a passing `mock-check <mock-id>`, unless `--no-thumbs`; `--strict-thumbs`
+makes a failed one exit 1) sits behind the overlay and fixes the pane's height, so
+Play never resizes the page; the page lists `NO THUMBNAIL <spec>` for a pane
+without a current one. Imports resolve like the app (options aliases, the app's
+aliases, tsconfig `paths`, workspace-package subpaths).
 
 **Show it with the package tools.** Serve with `serve_mock_site{}` first (the check
 runs against the running site; pass `--url` for a non-default port). Before showing
@@ -253,7 +259,9 @@ the change's notes.
   redacted `fixtures.har.json`; refuses on a surviving secret),
   `mock-check <mock-id | ref> [--loops N]` (headless script loops, default 3, non-zero on
   a failed loop; a mock id first reports Locate problems, then runs the Locate
-  frame(s) and every scripted frame, one line per pane with its mean loop time), `mock-video <ref> [--out f.webm]` (one loop; default under the
+  frame(s) and every scripted frame, one line per pane with its mean loop time, then the
+  Play thumbnails: `--no-thumbs`, `--strict-thumbs`), `mock-thumbs <mock-id>` (Play
+  thumbnails per pane and theme), `mock-video <ref> [--out f.webm]` (one loop; default under the
   project's build cache).
 - `score_mockup{url, widths?, outDir?, system?}` — Playwright breakpoint screenshots +
   scoring rubric. Chromium is declared in this package's `pi.tools` (optional
