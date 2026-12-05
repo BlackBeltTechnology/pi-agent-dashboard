@@ -55,7 +55,9 @@ test.describe("pi 1.8.0 floor smoke", () => {
       .toEqual({ current: FLOOR, error: undefined });
 
     // test-plan #F2: no below-floor warning on the session card or the chat header
-    // (PiBelowFloorWarning). Checked after the session reported its pi and ran a tool.
+    // (PiBelowFloorWarning). Wait for the session's reported pi first: the header shows
+    // `pi <version>` only once `piVersion` is set and the session is NOT below floor.
+    await expect(page.getByTestId("session-header-pi-version")).toHaveText(`pi ${FLOOR}`, { timeout: 30_000 });
     await expect(card.getByTestId("pi-below-floor-warning")).toHaveCount(0);
     await expect(page.getByTestId("pi-below-floor-warning")).toHaveCount(0);
 

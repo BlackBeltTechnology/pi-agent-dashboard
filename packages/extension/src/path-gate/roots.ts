@@ -14,6 +14,7 @@ import nodePath from "node:path";
 import { checkoutRootsAsync, isBoundCheckoutAsync } from "@blackbelt-technology/pi-dashboard-shared/platform/git.js";
 import { PI_AGENT_ASK_READ_DIRS } from "@blackbelt-technology/pi-dashboard-shared/agent-credential-files.js";
 import { samePath } from "@blackbelt-technology/pi-dashboard-shared/platform/paths.js";
+import { defaultResolveEnv, isWithinRoot } from "@blackbelt-technology/pi-dashboard-shared/tool-path-resolve.js";
 import type { GateRoots } from "./decide.js";
 
 /** Same per-probe budget `file-read-containment` uses. */
@@ -29,14 +30,12 @@ export interface PiResources {
 }
 
 /**
- * True when `dir` is, or contains, `root` — lexically, and case-folded too so a
- * case-insensitive volume never slips through (dropping an own dir only adds prompts).
+ * True when `dir` is, or contains, `root`: the gate's own component-wise, NFC-normalised
+ * containment, exact and case-folded (dropping an own dir only adds prompts).
  */
 function containsPath(dir: string, root: string): boolean {
-  return [[dir, root], [dir.toLowerCase(), root.toLowerCase()]].some(([d, r]) => {
-    const rel = nodePath.relative(d, r);
-    return rel === "" || (!rel.startsWith("..") && !nodePath.isAbsolute(rel));
-  });
+  const env = defaultResolveEnv();
+  return isWithinRoot(root, dir, env, false) || isWithinRoot(root, dir, env, true);
 }
 
 function realpathOr(p: string): string {

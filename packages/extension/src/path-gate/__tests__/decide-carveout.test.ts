@@ -251,6 +251,23 @@ describe("own-session carve-out covers the reported dir and the transcript's fol
     expect(run(`${OWN}/y.jsonl`, { roots: { ...roots(), askRead: own.askRead } }).verdict).toBe("in-root");
   });
 
+  // CodeRabbit PR #1258: the shared-root exclusion is component-wise (a `..pi-agent`
+  // name is not a parent step) and NFC-normalised, like the gate's own containment.
+  it("the shared-root exclusion treats `..name` as a name and compares NFC forms", async () => {
+    const mk = (agentDir: string, sessionFile: string) =>
+      new RootsProvider({
+        getCwd: () => "/w/repo",
+        getSessionDir: () => "",
+        getSessionFile: () => sessionFile,
+        getPiResources: () => ({ agentDir, skillDirs: [], contextFiles: [] }),
+        probe: async () => [],
+      }).roots([], false, "/w/repo");
+    const dots = await mk("/srv/..pi-agent", "/srv/x.jsonl");
+    expect(dots.askRead?.ownSessionDirs).toEqual([]);
+    const nfc = await mk("/h/cafe\u0301/agent", "/h/caf\u00e9/agent/sessions/x.jsonl");
+    expect(nfc.askRead?.ownSessionDirs).toEqual([]);
+  });
+
   it("#E16: no transcript and an empty session dir → no own-session carve-out, no throw", async () => {
     const p = provider("", undefined);
     const r = await p.roots([], false, "/w/repo");
