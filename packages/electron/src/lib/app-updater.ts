@@ -149,9 +149,18 @@ let _testAutoUpdater: any = null;
 export function __setTestAutoUpdater(mock: any): void {
   _testAutoUpdater = mock;
 }
-let _testNativeUpdater: any = null;
+/** The slice of Electron's native `autoUpdater` (Squirrel.Mac) this module uses. */
+interface NativeUpdaterLike {
+  on(event: "update-downloaded", listener: () => void): unknown;
+  removeListener(event: "update-downloaded", listener: () => void): unknown;
+}
+/** The slice of electron-updater's `autoUpdater` the check helpers use. */
+interface CheckingUpdater {
+  checkForUpdates(): unknown;
+}
+let _testNativeUpdater: NativeUpdaterLike | null = null;
 /** Test seam: stands in for Electron's native `autoUpdater` (Squirrel.Mac). */
-export function __setTestNativeUpdater(mock: any): void {
+export function __setTestNativeUpdater(mock: NativeUpdaterLike | null): void {
   _testNativeUpdater = mock;
 }
 let _testPlatform: NodeJS.Platform | null = null;
@@ -165,7 +174,7 @@ export function __setTestLogSink(sink: ((severity: UpdateErrorSeverity, msg: str
 
 const platform = (): NodeJS.Platform => _testPlatform ?? process.platform;
 
-function getNativeUpdater(): any | null {
+function getNativeUpdater(): NativeUpdaterLike | null {
   if (_testNativeUpdater) return _testNativeUpdater;
   try {
     return require("electron").autoUpdater ?? null;
@@ -201,9 +210,9 @@ function isAttemptError(): boolean {
 }
 
 /** Every check this module issues is tracked so its errors are not misattributed. */
-function trackedCheck(autoUpdater: any): Promise<any> {
+function trackedCheck(autoUpdater: CheckingUpdater): Promise<unknown> {
   checksInFlight++;
-  let p: Promise<any>;
+  let p: Promise<unknown>;
   try {
     p = Promise.resolve(autoUpdater.checkForUpdates());
   } catch (err) {
@@ -214,7 +223,7 @@ function trackedCheck(autoUpdater: any): Promise<any> {
   });
 }
 
-function scheduledCheck(autoUpdater: any): void {
+function scheduledCheck(autoUpdater: CheckingUpdater): void {
   if (bytesInFlight()) {
     logUpdate("debug", `scheduled check skipped: update ${attempt?.version} is ${attemptState}`);
     return;
@@ -282,7 +291,7 @@ export function initAutoUpdater(callbacks: AppUpdateCallbacks): () => void {
       attemptState = "downloaded";
     }
   };
-  nativeUpdater?.on?.("update-downloaded", onNativeDownloaded);
+  nativeUpdater?.on("update-downloaded", onNativeDownloaded);
 
   autoUpdater.on("error", (err: Error) => {
     // Surface to the log file with a severity tier — never silently swallow.
@@ -303,7 +312,7 @@ export function initAutoUpdater(callbacks: AppUpdateCallbacks): () => void {
     if (intervalTimer) clearInterval(intervalTimer);
     intervalTimer = null;
     clearStagingTimer();
-    nativeUpdater?.removeListener?.("update-downloaded", onNativeDownloaded);
+    nativeUpdater?.removeListener("update-downloaded", onNativeDownloaded);
     attemptState = "idle";
     attempt = null;
     checksInFlight = 0;
@@ -329,7 +338,10 @@ export async function checkForUpdatesNow(): Promise<ManualCheckResult> {
   }
 
   try {
-    const result = await trackedCheck(autoUpdater);
+    const result = (await trackedCheck(autoUpdater)) as
+      | { isUpdateAvailable?: boolean; updateInfo?: { version?: string } }
+      | null
+      | undefined;
     const info = result?.updateInfo;
     // electron-updater resolves `isUpdateAvailable` on v6; fall back to a
     // version comparison against the running app when absent.

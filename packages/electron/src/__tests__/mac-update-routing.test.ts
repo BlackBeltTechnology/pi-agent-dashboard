@@ -9,11 +9,11 @@
  *
  * See change: add-macos-update-zip (D2).
  */
-import { describe, expect, it } from "vitest";
-// Deep imports: neither symbol is part of the package's main entry typings in
-// a form usable without an Electron runtime.
+
+// Deep imports: the main entry instantiates the platform updater on import.
 import { MacUpdater } from "electron-updater/out/MacUpdater.js";
 import { findFile } from "electron-updater/out/providers/Provider.js";
+import { describe, expect, it } from "vitest";
 
 const BASE = "https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/";
 
@@ -32,9 +32,13 @@ const MERGED = resolved([
   "PI-Dashboard-0.13.0-x64.dmg",
 ]);
 
-const pick = (files: ReturnType<typeof resolved>, isArm64Mac: boolean) =>
-  // biome-ignore lint/suspicious/noExplicitAny: the 6.x static is untyped in out/*.d.ts.
-  findFile((MacUpdater as any).filterFilesForArch(files, isArm64Mac), "zip", ["pkg", "dmg"])?.info.url;
+type Files = ReturnType<typeof resolved>;
+// `filterFilesForArch` is a protected static; reach it through a structural view.
+const filterFilesForArch = (MacUpdater as unknown as { filterFilesForArch(files: Files, isArm64Mac: boolean): Files })
+  .filterFilesForArch;
+
+const pick = (files: Files, isArm64Mac: boolean) =>
+  findFile(filterFilesForArch(files, isArm64Mac), "zip", ["pkg", "dmg"])?.info.url;
 
 describe("E3: merged latest-mac.yml routes each Mac to its own arch ZIP", () => {
   it("an arm64 Mac (incl. Rosetta) gets the arm64 ZIP", () => {

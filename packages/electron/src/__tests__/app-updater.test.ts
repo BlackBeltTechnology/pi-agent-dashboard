@@ -1,19 +1,19 @@
 import { EventEmitter } from "node:events";
-import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  initAutoUpdater,
-  classifyUpdateError,
-  checkForUpdatesNow,
-  downloadAndInstall,
-  quitAndInstall,
-  describeUpdateError,
-  getUpdateAttemptState,
-  STAGING_TIMEOUT_MS,
   __setTestAutoUpdater,
+  __setTestLogSink,
   __setTestNativeUpdater,
   __setTestPlatform,
-  __setTestLogSink,
   type AppUpdateCallbacks,
+  checkForUpdatesNow,
+  classifyUpdateError,
+  describeUpdateError,
+  downloadAndInstall,
+  getUpdateAttemptState,
+  initAutoUpdater,
+  quitAndInstall,
+  STAGING_TIMEOUT_MS,
 } from "../lib/app-updater.js";
 
 describe("app-updater", () => {

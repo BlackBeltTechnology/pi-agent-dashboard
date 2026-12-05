@@ -96,7 +96,6 @@ import fs from "node:fs";
 import { isProcessAlive } from "@blackbelt-technology/pi-dashboard-shared/platform/process.js";
 import { handleCheckForUpdates, setupAppMenu, showDoctorDialog } from "./lib/app-menu.js";
 import { downloadAndInstall, initAutoUpdater, quitAndInstall } from "./lib/app-updater.js";
-import { showUpdateFailureDialog } from "./lib/update-dialogs.js";
 import { createAttachEvaluator } from "./lib/attach-evaluation.js";
 import { registerBundledBridgeExtension } from "./lib/bridge-register.js";
 import { startBrowserHost } from "./lib/browser-host/electron-main.js";
@@ -133,6 +132,7 @@ import {
 import { type ServerWindowsHandle, startServerWindows } from "./lib/server-windows-main.js";
 import { createTray, destroyTray, type TrayOwnership } from "./lib/tray.js";
 import { startUpdateChecker } from "./lib/update-checker.js";
+import { showUpdateFailureDialog } from "./lib/update-dialogs.js";
 import { notifyUpdatesAvailable } from "./lib/update-notifier.js";
 import { loadWindowState, saveWindowState } from "./lib/window-state.js";
 import { addDismissedVersionSkew, readDismissedVersionSkews, readModeFile } from "./lib/wizard-state.js";
@@ -702,13 +702,13 @@ function startUpdaters(): void {
     // tell the user once. Undo the "Restart Now" quitting state so closing the
     // window hides to tray again. See change: add-macos-update-zip (D5).
     onDownloadError: (info) => {
-      void showUpdateFailureDialog(info, {
+      showUpdateFailureDialog(info, {
         showMessageBox: (options) => dialog.showMessageBox(options),
         openExternal: safeOpenExternal,
         resetQuitState: () => {
           isQuitting = false;
         },
-      });
+      }).catch((err: unknown) => log(`update failure dialog failed: ${err instanceof Error ? err.message : String(err)}`));
     },
   });
 }
