@@ -18,3 +18,5 @@ Validates `requires.piExtensionVersions` (object name→range; empty name / non-
 - Normalizes `routeTiers` / `mcpDenylist` (own `/api/plugins/<id>/` prefix, warn+skip), `cardSections` (valid non-core id, known slot), `toolCallCategories` (core ids refused); claim `displayCategory` must be core or own-declared. See change: externalize-flows-and-subagents (phase 7).
 
 `normalizeMcpTools`: manifest `mcpTools` own-prefix rows, snake_case name, known method, unique (7.11b). See change: externalize-flows-and-subagents.
+
+`replayEntryTypes` declaring a core-reserved `dashboard.*` type (e.g. `dashboard.btw`) is REJECTED with `ManifestValidationError` (checked on the raw value; other malformed values stay lenient). See change: add-btw-side-thread (D3).

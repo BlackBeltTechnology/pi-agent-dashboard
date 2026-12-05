@@ -6,9 +6,10 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { isCoreReservedEntryType } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
 import { computeReplayEntryTypes } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/replay-entry-types.js";
 import { describe, expect, it } from "vitest";
-import { validateManifest } from "../manifest-validator.js";
+import { ManifestValidationError, validateManifest } from "../manifest-validator.js";
 
 const base = { id: "x", displayName: "X", claims: [] };
 
@@ -57,5 +58,21 @@ describe("manifest replayEntryTypes (E9)", () => {
 
   it("absent field leaves the manifest without replayEntryTypes", () => {
     expect(validateManifest(base).replayEntryTypes).toBeUndefined();
+  });
+
+  // test-plan #E32 — add-btw-side-thread: `dashboard.*` is core-reserved.
+  it.each([["dashboard.btw"], ["dashboard.x"]])("E32: a manifest declaring %s is rejected", (type) => {
+    expect(() => validateManifest({ ...base, replayEntryTypes: [type] })).toThrow(ManifestValidationError);
+    expect(() => validateManifest({ ...base, replayEntryTypes: ["flow-event", type] })).toThrow(/core-reserved/);
+  });
+
+  it("E32: the validator's reserved prefix matches the shared definition", () => {
+    for (const t of ["dashboard.btw", "dashboard.x", "dashboard."]) expect(isCoreReservedEntryType(t)).toBe(true);
+    expect(isCoreReservedEntryType("flow-event")).toBe(false);
+    expect(() => validateManifest({ ...base, replayEntryTypes: ["dashboard.btw"] })).toThrow(/core-reserved/);
+  });
+
+  it("E32: an ordinary type is still accepted", () => {
+    expect(validateManifest({ ...base, replayEntryTypes: ["flow-event"] }).replayEntryTypes).toEqual(["flow-event"]);
   });
 });

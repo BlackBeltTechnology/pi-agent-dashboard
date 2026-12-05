@@ -5,6 +5,12 @@ Files in this directory. One row per source file.
 | File | Purpose |
 |------|---------|
 | `__tests__/claude-compat-pi-docs-canary.test.ts` | #E5 canary: workspace pi `dist/core/system-prompt.js` `buildSystemPrompt` renders one anchored docs block… → see `__tests__/claude-compat-pi-docs-canary.test.ts.AGENTS.md` |
+| `__tests__/btw-capability.test.ts` | Side-thread capability in `session_register` (E16, X16), replay wiring (`btwEntries`, no `custom_entry`), bridge wiring source guards. See change: add-btw-side-thread. |
+| `__tests__/btw-controller.test.ts` | Side-thread controller: busy, clear/new, abort, staleness, hydration/restart, reconnect snapshot, logs (E34, E41–E45, E52, E53, X1, X3–X6, X9–X11, X16). See change: add-btw-side-thread. |
+| `__tests__/btw-dispatch.test.ts` | `btw_command` through `handleInboundMessage`: prompt allowance (E18, E19), side Stop vs main abort (X4, X5). See change: add-btw-side-thread. |
+| `__tests__/btw-handoff.test.ts` | Hand-off prepare/confirm and follow-up delivery (E35–E40, E51, X2). See change: add-btw-side-thread. |
+| `__tests__/btw-routing.test.ts` | Routing step 8b through the real command handler (E1–E5, E7–E9, E15, X13). See change: add-btw-side-thread. |
+| `__tests__/btw-seed-sizing.test.ts` | Context copy, safe cut, bounded size (E20–E28, E46–E50, X12). See change: add-btw-side-thread. |
 | `__tests__/claude-compat.test.ts` | Shared compat rewrite: #E1 guards, #E2 anchored match, #E3 idempotence, #E4 other contributions kept, #X3… → see `__tests__/claude-compat.test.ts.AGENTS.md` |
 | `__tests__/credential-guard-wiring.test.ts` | E48 default-on (no config import), E53 guard beats gate-off / grant / YOLO with 0 gate prompts, E54… → see `__tests__/credential-guard-wiring.test.ts.AGENTS.md` |
 | `__tests__/credential-guard.test.ts` | E49–E52, E55–E63, X15, X16: path tools × protected targets, symlink, grep dir rule, missing path = cwd,… → see `__tests__/credential-guard.test.ts.AGENTS.md` |
@@ -31,6 +37,8 @@ Files in this directory. One row per source file.
 | `bridge-ticket-client.ts` | Mints the credential a REMOTE bridge needs to open a gateway connection (§6 made TCP bridge auth mandatory). → see `bridge-ticket-client.ts.AGENTS.md` |
 | `bridge-tls-checks.ts` | `checkTlsCall` runs TLS checks in order `tls-only-token`, `tls-verify-disabled`; `certValidationFor`. See change: prove-vault-bridge-tls. |
 | `bridge.ts` | Main bridge extension entry (default export). Connects to dashboard server, forwards pi events via… → see… →… → see `bridge.ts.AGENTS.md` |
+| `btw-controller.ts` | Side-thread (`/btw`) controller: `createBtwController(deps)`, `btwOpDrawsAllowance`, `createBtwHandoffDelivery`. → see `btw-controller.ts.AGENTS.md` |
+| `btw-seed.ts` | Pure seed serializer + request sizing for the side thread: `serializeSeed`, `buildBtwRequest`. → see `btw-seed.ts.AGENTS.md` |
 | `default-model-apply.ts` | `applyDefaultModel(deps)` → pending model string or `null`. → see `default-model-apply.ts.AGENTS.md` |
 | `command-handler.ts` | Command routing: `!`/`!!` bash, `/compact`, slash commands. → see `command-handler.ts.AGENTS.md` |
 | `connect-target.ts` | `parseConnectTarget()` / `describeConnectTarget()` — parses the overloaded `/dashboard connect <target>`… → see `connect-target.ts.AGENTS.md` |

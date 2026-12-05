@@ -105,6 +105,15 @@ function validateProjectTypes(raw: unknown, pluginId: string): ProjectTypeRule[]
   });
 }
 
+/**
+ * Prefix that makes a custom entry type core-reserved (no plugin may declare it
+ * in `replayEntryTypes`). Mirrors the shared `CORE_RESERVED_ENTRY_PREFIX`
+ * (btw.ts); kept local so the native TS loader that imports this module needs
+ * no extra shared file — a test pins the two together.
+ * See change: add-btw-side-thread (D3).
+ */
+const CORE_RESERVED_ENTRY_PREFIX = "dashboard.";
+
 export class ManifestValidationError extends Error {
   public readonly pluginId: string;
   public readonly reason: string;
@@ -891,6 +900,19 @@ export function validateManifest(raw: unknown, fallbackId = "unknown"): PluginMa
   // Lenient: a malformed value contributes nothing, never a load failure (G6).
   // See change: update-flows-plugin (D3).
   const replayEntryTypes = normalizeReplayEntryTypes(m.replayEntryTypes);
+  // Core-reserved `dashboard.*` entry types (the side thread's `dashboard.btw`)
+  // belong to core: a plugin may not own, replay or hide them — rejected, not
+  // dropped, so the author sees it. Checked on the raw value so a malformed
+  // sibling cannot mask it. See change: add-btw-side-thread (D3).
+  if (Array.isArray(m.replayEntryTypes)) {
+    const reserved = (m.replayEntryTypes as unknown[]).find((t) => typeof t === "string" && t.startsWith(CORE_RESERVED_ENTRY_PREFIX));
+    if (reserved !== undefined) {
+      throw new ManifestValidationError(
+        pluginId,
+        `manifest.replayEntryTypes: "${String(reserved)}" is a core-reserved entry type (dashboard.*) and cannot be declared by a plugin`,
+      );
+    }
+  }
 
   // Lenient: structural normalisation only; pattern length / compile are
   // enforced where groups merge. See change: externalize-flows-and-subagents (D4).

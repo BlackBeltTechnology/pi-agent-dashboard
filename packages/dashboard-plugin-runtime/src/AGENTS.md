@@ -5,6 +5,7 @@ Files in this directory. One row per source file.
 | File | Purpose |
 |------|---------|
 | `__tests__/ComposerDockRow.test.tsx` | Row primitive: 32 px, truncation + tooltip, enforced action target classes, elapsed advances, no timer without `startedAt`, no `aria-live`, public export; activatable title button vs plain span. See change: add-composer-dock. See change: composer-dock-collapse-and-file-open. |
+| `__tests__/manifest-replay-entry-types.test.ts` | Manifest `replayEntryTypes`: declared/hidden sets, lenient malformed values, core-reserved `dashboard.*` rejected (#E32). See change: update-flows-plugin, add-btw-side-thread. |
 | `__tests__/manifest-validator-emits.test.ts` | Manifest `emits` validation rows SE22/SE23/SE43. See change: harden-git-terminal-plugin-boundaries (D16). |
 | `__tests__/manifest-validator-tool-renderer-fields.test.ts` | `tool-renderer` claim fields `expandWhileRunning` (boolean) / `resultPending` (string): carried through, omitted when absent, wrong type + non-tool-renderer slot rejected. See change: decouple-plugins-from-core (task 4.5). |
 | `__tests__/secure-context.test.ts` | Tests for `secure-context.ts` (E1–E7). See change: audit-plugin-bundles-non-secure-context. |
