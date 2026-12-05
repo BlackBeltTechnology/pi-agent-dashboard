@@ -487,3 +487,60 @@ describe("action-keyed entries (#S34, #S35)", () => {
     expect(formatTransition(transitions[0])).toContain("action=write");
   });
 });
+
+describe("AE129 one filesystem prompt per project root (display grouping)", () => {
+  const ROOT = "/home/me/Projects/Pi-Packages/pi-agent-dashboard";
+  const grouped = (subject: string, over: Partial<DenialInput> = {}): DenialInput =>
+    fs(subject, { groupRoot: ROOT, ancestors: [ROOT], ...over });
+
+  it("3 read denials in one root: each keeps its own entry, all prompted, one dialog's worth of charges", () => {
+    const outs = [`${ROOT}/src`, `${ROOT}/docs`, `${ROOT}/packages`].map((s, i) => reg.record(grouped(s), OK, T0 + i));
+    expect(outs.every((o) => o.kind === "prompt")).toBe(true);
+    expect(new Set(outs.map((o) => (o as { entry: PendingGrant }).entry.promptId)).size).toBe(3);
+    expect(reg.list(T0).every((e) => e.prompted && e.groupRoot === ROOT)).toBe(true);
+    // counted as one dialog: the plane rate window holds one sample, so 4 more roots still fit
+    expect(reg.countChannelDialogs("sock-A")).toBe(1);
+  });
+
+  it("a write denial in the same root is a separate dialog (own group)", () => {
+    reg.record(grouped(`${ROOT}/src`), OK, T0);
+    const w = reg.record(grouped(`${ROOT}/src`, { action: "write", channel: "sock-B" }), OK, T0 + 1);
+    expect(w.kind).toBe("prompt");
+    expect(reg.countChannelDialogs("sock-A") + reg.countChannelDialogs("sock-B")).toBe(2);
+    // a second write denial in the root joins the open write dialog: still two dialogs
+    expect(reg.record(grouped(`${ROOT}/docs`, { action: "write" }), OK, T0 + 2).kind).toBe("prompt");
+    expect(reg.countChannelDialogs("sock-A") + reg.countChannelDialogs("sock-B")).toBe(2);
+  });
+
+  it("a different root is a separate dialog", () => {
+    reg.record(grouped(`${ROOT}/src`), OK, T0);
+    reg.record(grouped("/home/me/code/other-repo/src", { groupRoot: "/home/me/code/other-repo", ancestors: ["/home/me/code/other-repo"], channel: "sock-B" }), OK, T0 + 1);
+    expect(reg.countChannelDialogs("sock-A") + reg.countChannelDialogs("sock-B")).toBe(2);
+  });
+
+  it("joining never widens: a rung another joined entry offers is unoffered for this one, and the entry stays pending", () => {
+    const a = (reg.record(grouped(`${ROOT}/src`, { ancestors: [ROOT] }), OK, T0) as { entry: PendingGrant }).entry;
+    const b = (reg.record(grouped(`${ROOT}/docs`, { ancestors: [ROOT] }), OK, T0 + 1) as { entry: PendingGrant }).entry;
+    // answer both with the `src` rung: a is its own subject (ok), b does not offer it
+    expect(reg.settle(answer(a, "allow-always", `${ROOT}/src`), T0 + 2).ok).toBe(true);
+    const r = reg.settle(answer(b, "allow-always", `${ROOT}/src`), T0 + 2);
+    expect(r).toEqual({ ok: false, reason: "unoffered-subject" });
+    expect(reg.get(b.promptId)).toBeDefined();
+  });
+
+  it("per-denial deny memory: a denied subject backs off on its own, a sibling in the group does not", () => {
+    const a = (reg.record(grouped(`${ROOT}/src`), OK, T0) as { entry: PendingGrant }).entry;
+    reg.record(grouped(`${ROOT}/docs`), OK, T0 + 1);
+    reg.settle(answer(a, "deny"), T0 + 2);
+    const again = reg.record(grouped(`${ROOT}/src`), OK, T0 + 3);
+    expect(again).toMatchObject({ kind: "recorded", reason: "backoff" });
+    const sibling = reg.record(grouped(`${ROOT}/packages`), OK, T0 + 3);
+    expect(sibling.kind).toBe("prompt");
+  });
+
+  it("no groupRoot: behaviour unchanged (each subject is its own dialog)", () => {
+    reg.record(fs("/a"), OK, T0);
+    reg.record(fs("/b", { channel: "sock-B" }), OK, T0 + 1);
+    expect(reg.countChannelDialogs("sock-A") + reg.countChannelDialogs("sock-B")).toBe(2);
+  });
+});

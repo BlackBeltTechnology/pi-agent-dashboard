@@ -11,3 +11,5 @@ B20: every outbound `error`/`message`/`stderr` (HTTP + WS `worktree_init_failed`
 Worktree init session scope keeps `piTrust` choice in memory. See change: mirror-dashboard-trust-live-remote.
 
 Create and init: `POST /api/git/worktree` takes the per-repo lock (`withRepoLock`) around `addWorktree`; `POST /api/git/worktree/init` runs through the shared `startWorktreeInit` (trust grant stays here; responses unchanged). Gate cache moved to `git-worktree/start-worktree-init.ts`. See change: add-plugin-spawn-worktree.
+
+`POST /api/git/worktree/init` confirm scope also accepts `once`: runs this request (`startWorktreeInit({trustOnceHash})`), records no trust in either store, next run is `init_untrusted`; other scope values `bad_request`. Test AE119. See change: redesign-settings-ux-and-onboarding.

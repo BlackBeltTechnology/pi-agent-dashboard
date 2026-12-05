@@ -88,6 +88,13 @@ export interface DenialInput {
   store: string;
   /** Offered ancestors (filesystem ladder); a verdict may name one of these. */
   ancestors?: readonly string[];
+  /**
+   * Filesystem only: the project root the denied subject lies in, when the caller found one. Denials
+   * with the same `(plane, action, mode, groupRoot)` share ONE dialog (display grouping): each still
+   * keeps its own entry, verdict, backoff and deny memory, and an answer is validated against that
+   * entry's own offered rungs, so joining never widens a grant. See change: redesign-settings-ux-and-onboarding.
+   */
+  groupRoot?: string;
 }
 
 /** Whether the caller's ladder permits a prompt at all. */
@@ -111,6 +118,8 @@ export interface PendingGrant {
   dialogChannel?: string;
   store: string;
   ancestors: readonly string[];
+  /** Project root this entry's dialog is grouped under (filesystem display grouping); absent = own dialog. */
+  groupRoot?: string;
   recordedAt: number;
   expiresAt: number;
   prompted: boolean;
@@ -203,6 +212,13 @@ const keyOf = (plane: string, subject: string): string => `${plane}\u0000${subje
 /** Entry + backoff key: `(plane, action, subject)`. Rate windows stay keyed by plane / channel. */
 const entryKeyOf = (plane: string, action: GrantAction, subject: string): string =>
   `${plane}\u0000${action}\u0000${subject}`;
+
+/** Dialog-group key: entries with one key share a dialog. Absent root = no grouping. */
+const groupKeyOf = (e: { plane: string; action: GrantAction; mode: string; groupRoot?: string }): string | undefined =>
+  e.groupRoot ? `${e.plane}\u0000${e.action}\u0000${e.mode}\u0000${e.groupRoot}` : undefined;
+
+/** The dialog an entry is shown in: its group, else itself. */
+const dialogIdOf = (e: PendingGrant): string => groupKeyOf(e) ?? e.promptId;
 
 export class PendingGrantRegistry {
   private readonly byId = new Map<string, PendingGrant>();
@@ -302,6 +318,7 @@ export class PendingGrantRegistry {
       channel: input.channel,
       store: input.store,
       ancestors: [...(input.ancestors ?? [])],
+      ...(input.groupRoot ? { groupRoot: input.groupRoot } : {}),
       recordedAt: now,
       expiresAt: now + GRANT_ENTRY_TTL_MS,
       prompted: false,
@@ -332,12 +349,17 @@ export class PendingGrantRegistry {
 
   /** Mark an entry prompted, charge its dialog to `dialogChannel`, charge the rate windows. */
   private promote(entry: PendingGrant, now: number, dialogChannel: string): RecordOutcome {
+    // Joining an open group dialog opens nothing new: it is charged to the dialog's owner and adds no
+    // rate-window sample (the window counts dialogs, not the denials listed in them).
+    const leader = this.openGroupDialog(entry);
     entry.prompted = true;
     entry.suppressedBy = undefined;
-    entry.dialogChannel = dialogChannel;
+    entry.dialogChannel = leader?.dialogChannel ?? dialogChannel;
     this.stats.prompted += 1;
-    this.pushWindow(this.planePrompts, entry.plane, now);
-    this.pushWindow(this.channelPrompts, keyOf(entry.plane, dialogChannel), now);
+    if (!leader) {
+      this.pushWindow(this.planePrompts, entry.plane, now);
+      this.pushWindow(this.channelPrompts, keyOf(entry.plane, dialogChannel), now);
+    }
     this.transition("prompted", entry);
     return { kind: "prompt", entry };
   }
@@ -441,6 +463,8 @@ export class PendingGrantRegistry {
   private floodReason(entry: PendingGrant, key: string, now: number, dialogChannel: string): FloodReason | undefined {
     const until = this.backoffUntil.get(key);
     if (until !== undefined && now < until) return "backoff";
+    // The group's dialog is already open: this denial only adds a line to it.
+    if (this.openGroupDialog(entry)) return undefined;
     if (this.countChannelDialogs(dialogChannel, entry) >= GRANT_CHANNEL_MAX_DIALOGS) return "channel-concurrent";
     if (this.countDialogs(entry) >= GRANT_MAX_CONCURRENT_DIALOGS) return "concurrent-cap";
     if (
@@ -486,17 +510,26 @@ export class PendingGrantRegistry {
     return n;
   }
 
-  private countDialogs(except: PendingGrant): number {
-    let n = 0;
-    for (const e of this.byId.values()) if (e.prompted && e !== except) n += 1;
-    return n;
+  /** A prompted entry (other than `entry`) already showing the dialog `entry` would join, if any. */
+  private openGroupDialog(entry: PendingGrant): PendingGrant | undefined {
+    const key = groupKeyOf(entry);
+    if (!key) return undefined;
+    for (const e of this.byId.values()) if (e.prompted && e !== entry && groupKeyOf(e) === key) return e;
+    return undefined;
   }
 
-  /** Open dialogs charged to `channel` (by `dialogChannel`, never the entry share). */
+  /** Open dialogs, a group counting once. */
+  private countDialogs(except: PendingGrant): number {
+    const ids = new Set<string>();
+    for (const e of this.byId.values()) if (e.prompted && e !== except) ids.add(dialogIdOf(e));
+    return ids.size;
+  }
+
+  /** Open dialogs charged to `channel` (by `dialogChannel`, never the entry share), a group counting once. */
   countChannelDialogs(channel: string, except?: PendingGrant): number {
-    let n = 0;
-    for (const e of this.byId.values()) if (e.prompted && e.dialogChannel === channel && e !== except) n += 1;
-    return n;
+    const ids = new Set<string>();
+    for (const e of this.byId.values()) if (e.prompted && e.dialogChannel === channel && e !== except) ids.add(dialogIdOf(e));
+    return ids.size;
   }
 
   private pushWindow(map: Map<string, number[]>, key: string, now: number): void {

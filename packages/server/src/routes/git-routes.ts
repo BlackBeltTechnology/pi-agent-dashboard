@@ -579,6 +579,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
         return { success: true, data: { ran: false, skippedReason: "no_hook" } } satisfies ApiResponse;
       }
       const hash = hookDefHash(hook);
+      let runOnceHash: string | undefined;
       if (typeof body.confirmHash === "string" && body.confirmHash === hash) {
         // Strict scope validation (no upward coercion): omitted → project
         // (backward compatible); exactly `session`|`project` honored; any other
@@ -586,12 +587,16 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
         // malformed value can never escalate an ephemeral-intent confirm into a
         // permanent on-disk grant. See change: add-session-scoped-init-trust.
         const rawScope = body.scope;
-        if (rawScope !== undefined && rawScope !== "session" && rawScope !== "project") {
+        if (rawScope !== undefined && rawScope !== "session" && rawScope !== "project" && rawScope !== "once") {
           return { success: false, code: "bad_request", error: "invalid scope" } satisfies ApiResponse;
         }
-        const scope = rawScope === "session" ? "session" : "project";
+        // `once` ("Run once") records no trust in either store: it runs this request only.
+        const scope = rawScope === "session" ? "session" : rawScope === "once" ? "once" : "project";
+        runOnceHash = scope === "once" ? hash : undefined;
         const mirror = scope === "project" ? getPiTrustMirror() : undefined;
-        if (mirror) {
+        if (scope === "once") {
+          // nothing recorded
+        } else if (mirror) {
           // Choice → trust store (strict) → snapshot; a failure of the first two
           // fails the grant. See change: mirror-dashboard-trust-to-pi.
           try {
@@ -615,7 +620,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
       // plugin-spawn hook also uses. No `skipIfRunning`: a click restarts a live run, as before.
       // See change: add-plugin-spawn-worktree (design D6).
       const requestId = typeof body.requestId === "string" && body.requestId.length > 0 ? body.requestId : undefined;
-      const started = await startWorktreeInit(validated.cwd, { registry: worktreeInitRegistry, requestId });
+      const started = await startWorktreeInit(validated.cwd, { registry: worktreeInitRegistry, requestId, trustOnceHash: runOnceHash });
       switch (started.status) {
         case "untrusted":
           // Echo the hash so the client confirms with `confirmHash` without

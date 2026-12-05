@@ -71,7 +71,7 @@ export interface SudoHarness {
 }
 
 /** Sessions `s1` and `s2` are owned by `OWNER`. */
-export function makeSudoHarness(opts: { active?: boolean; ackDeadlineMs?: number } = {}): SudoHarness {
+export function makeSudoHarness(opts: { active?: boolean; ackDeadlineMs?: number; cacheMinutes?: number } = {}): SudoHarness {
   const bridgeFrames: SudoHarness["bridgeFrames"] = [];
   const sendToSession = vi.fn((sessionId: string, msg: ServerToExtensionMessage) => {
     // The gateway also sends request_* frames on subscribe; only the relay's frames matter here.
@@ -108,6 +108,7 @@ export function makeSudoHarness(opts: { active?: boolean; ackDeadlineMs?: number
     browsers: gateway.sudoSeam,
     sendToBridge: (sessionId, msg) => sendToSession(sessionId, msg),
     isBridgeTrusted: () => trusted.value,
+    ...(opts.cacheMinutes !== undefined ? { cacheMinutes: () => opts.cacheMinutes! } : {}),
     ...(opts.ackDeadlineMs !== undefined ? { ackDeadlineMs: opts.ackDeadlineMs } : {}),
   });
   gateway.setSudoCredentialRelay(relay);

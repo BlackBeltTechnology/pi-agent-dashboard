@@ -1298,6 +1298,11 @@ export interface SudoCredentialResponseBrowserMessage {
   sessionId: string;
   callId: string;
   password: string;
+  /**
+   * Optional per-answer remember window in minutes ("Remember for"). Clamped to
+   * 0..min(`cacheMinutes`, 60) by the relay and the bridge; absent = configured `cacheMinutes`; 0 = don't remember.
+   */
+  rememberMinutes?: number;
 }
 
 export interface SudoCredentialCancelBrowserMessage {
@@ -2948,6 +2953,14 @@ export interface GrantRequestMessage {
    * See change: fix-file-link-editor-routing (D2).
    */
   action?: "read" | "write";
+  /**
+   * Filesystem only: the project root this denial lies in. Requests sharing `(plane, action, groupRoot)`
+   * are ONE prompt: list every `subject`, answer each `promptId` on its own. Display only: each answer is
+   * validated against that entry's own offered rungs, so joining never widens a grant. A request the chosen
+   * rung does not cover stays pending (`unoffered-subject`) and is shown as its own prompt.
+   * See change: redesign-settings-ux-and-onboarding.
+   */
+  groupRoot?: string;
   copy: GrantPromptCopy;
 }
 

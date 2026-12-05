@@ -426,6 +426,7 @@ import { removePid, writePid } from "./spawn-process/server-pid.js";
 import { createSessionTerminator } from "./spawn-process/session-terminator.js";
 import { registerSpawnEnvContributorForPlugin, setSpawnEnvPluginEnabledCheck } from "./spawn-process/spawn-env-contributors.js";
 import { armSpawnWatchdog } from "./spawn-process/spawn-register-watchdog.js";
+import { requirePromptCapability } from "./access/grant-response-gate.js";
 import { createSudoCredentialRelay } from "./sudo-credential/relay.js";
 import { createTerminalGateway } from "./terminal/terminal-gateway.js";
 import { createTerminalManager, deriveTranscriptCapBytes } from "./terminal/terminal-manager.js";
@@ -2063,6 +2064,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     browsers: browserGateway.sudoSeam,
     sendToBridge: (sessionId, msg) => piGateway.sendToSession(sessionId, msg),
     isBridgeTrusted: (sessionId) => vaultDelivery.isBridgeTrusted(sessionId),
+    cacheMinutes: () => loadConfig().sudoCredentialPrompt.cacheMinutes,
   });
   browserGateway.setSudoCredentialRelay(sudoCredential);
   onVaultRoutingChanged = (sessionId, declared) => vaultDelivery.handleRegister(sessionId, declared);
@@ -2427,14 +2429,17 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     operatorChannels: () => promptChannelCount(),
   });
   installGrantCoordinator(grantCoordinator);
-  browserGateway.registerHandler("grant_response", (msg) => {
-    grantCoordinator
-      .onResponse(msg)
-      .then(() => storePiTrustChoiceOfVerdict(piTrustMirror, msg))
-      .catch((err: unknown) => {
-        console.error(`[access-grant] grant_response failed: ${(err as Error)?.message ?? err}`);
-      });
-  });
+  browserGateway.registerHandler(
+    "grant_response",
+    requirePromptCapability(browserGateway.holdsLiveCapability, (msg) => {
+      grantCoordinator
+        .onResponse(msg)
+        .then(() => storePiTrustChoiceOfVerdict(piTrustMirror, msg))
+        .catch((err: unknown) => {
+          console.error(`[access-grant] grant_response failed: ${(err as Error)?.message ?? err}`);
+        });
+    }),
+  );
   // Access provisioning (change: add-access-provisioning): the registry wired to the gateway's
   // operator sockets (live capability AND operate tier), with its per-request expiry timers.
   const provisioning = installProvisioning({

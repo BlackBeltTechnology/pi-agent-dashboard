@@ -113,3 +113,12 @@ describe("mergeModelOptions", () => {
     expect(samples[Math.floor(samples.length * 0.95)]).toBeLessThan(50);
   });
 });
+
+describe("catalogueRowToModelInfo name pass-through", () => {
+  it("AE30: keeps name when present, no name property otherwise", () => {
+    expect(
+      catalogueRowToModelInfo({ provider: "anthropic", id: "anthropic/claude-sonnet-5-5", name: "Claude Sonnet 5.5" }),
+    ).toEqual({ provider: "anthropic", id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" });
+    expect("name" in catalogueRowToModelInfo({ provider: "openai", id: "openai/gpt-5" })).toBe(false);
+  });
+});

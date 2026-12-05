@@ -45,6 +45,37 @@ afterEach(() => {
   fs.rmSync(testDir, { recursive: true, force: true });
 });
 
+describe("GET /api/config editor large-file limit backstop", () => {
+  // AE21: parser clamps whatever the file holds; JSON.stringify(NaN) writes null.
+  const cases: Array<[string, unknown, number]> = [
+    ["5000", 5000, 256],
+    ["0", 0, 1],
+    ["-3", -3, 1],
+    ["2.4", 2.4, 2],
+    ["2.6", 2.6, 3],
+    ['"64"', "64", 10],
+    ["null", null, 10],
+    ["NaN", Number.NaN, 10],
+  ];
+  for (const [label, input, expected] of cases) {
+    it(`AE21: largeFileLimitMb ${label} -> ${expected}`, async () => {
+      fs.writeFileSync(configFile, JSON.stringify({ port: 8000, editor: { largeFileLimitMb: input } }));
+      const app = makeApp();
+      const get = await app.inject({ method: "GET", url: "/api/config", remoteAddress: "127.0.0.1" });
+      expect(get.json().data.editor.largeFileLimitMb).toBe(expected);
+      await app.close();
+    });
+  }
+
+  it("AE21: missing value -> 10", async () => {
+    fs.writeFileSync(configFile, JSON.stringify({ port: 8000, editor: {} }));
+    const app = makeApp();
+    const get = await app.inject({ method: "GET", url: "/api/config", remoteAddress: "127.0.0.1" });
+    expect(get.json().data.editor.largeFileLimitMb).toBe(10);
+    await app.close();
+  });
+});
+
 describe("PUT /api/config editor", () => {
   it("stores largeFileLimitMb, serves it on GET, needs no restart, broadcasts config_updated", async () => {
     const app = makeApp();

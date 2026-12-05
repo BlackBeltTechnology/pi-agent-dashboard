@@ -18,6 +18,8 @@ import type { FastifyInstance } from "fastify";
 export interface RegistryModel {
   id: string;
   provider: string;
+  /** Human-friendly label; passed through when non-empty. */
+  name?: string;
   reasoning?: boolean;
   input?: string[];
   contextWindow?: number;
@@ -52,6 +54,7 @@ function toRow(m: RegistryModel, excludedReason?: ExcludedReason) {
   return {
     id: `${m.provider}/${m.id}`,
     provider: m.provider,
+    ...(m.name ? { name: m.name } : {}),
     ...(m.reasoning != null ? { reasoning: m.reasoning } : {}),
     ...(m.input ? { input: m.input } : {}),
     ...(m.contextWindow ? { contextWindow: m.contextWindow } : {}),

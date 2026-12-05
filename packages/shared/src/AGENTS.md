@@ -161,6 +161,7 @@ Files in this directory. One row per source file.
 | `session-meta.ts` | `SessionMeta` sidecar shape + read/write/merge. Adds `originDeviceId?` — origin gates FILESYSTEM READS, so it… → see `session-meta.ts.AGENTS.md` |
 | `state-replay.ts` | Synthesizes dashboard `event_forward` messages from persisted pi session entries for post-reconnect chat… → see `state-replay.ts.AGENTS.md` |
 | `stats-extractor.ts` | Extracts `StatsData` (tokensIn/out, cost, turnUsage, optional contextUsage) from a `turn_end` event's… → see `stats-extractor.ts.AGENTS.md` |
+| `sudo-credential.ts` | Sudo prompt constants + clamps (`clampSudoCacheMinutes`, `clampSudoTimeoutMs`, `parseSudoCredentialPrompt`). `clampSudoRememberMinutes(raw, cacheMinutes)`: per-answer `rememberMinutes` → 0..min(cacheMinutes,60), absent = cacheMinutes; run by relay AND bridge. See change: redesign-settings-ux-and-onboarding. |
 | `terminal-safe.ts` | `INVISIBLE_OR_SEPARATOR` + `terminalSafe`. → see `terminal-safe.ts.AGENTS.md` |
 | `tls-only-token.ts` | TLS-only bridge token marker. Exports `TLS_ONLY_TOKEN_PREFIX="pi_tls_"`, `isTlsOnlyToken`,… → see `tls-only-token.ts.AGENTS.md` |
 | `tls-status.ts` | Browser-safe wire types of `/api/health.tls`: `TlsGate`, `TlsSourceStatus`, `TlsCertStatus` (held, notAfter… → see `tls-status.ts.AGENTS.md` |

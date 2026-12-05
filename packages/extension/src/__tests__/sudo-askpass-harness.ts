@@ -76,7 +76,7 @@ export interface Harness {
   ask(prompt?: string, ppid?: number): Promise<HelperReply>;
   requests(): Array<Record<string, any>>;
   cacheFrames(): Array<Record<string, any>>;
-  respond(callId: string, password: unknown, sessionId?: string): void;
+  respond(callId: string, password: unknown, sessionId?: string, rememberMinutes?: unknown): void;
   cancel(callId: string, reason?: "unanswerable"): void;
   forget(): void;
   /** Start a bash tool call that stays in flight until `endTool`. */
@@ -125,8 +125,14 @@ export function createHarness(opts: { cfg?: Partial<SudoCredentialPromptConfig>;
     ask: (prompt = "[sudo] password for u: ", ppid = 4242) => askSocket(ctl.socketPath() as string, prompt, ppid),
     requests: () => frames.filter((f) => f.type === "sudo_credential_request"),
     cacheFrames: () => frames.filter((f) => f.type === "sudo_credential_cache"),
-    respond: (callId, password, sessionId = SESSION) => {
-      ctl.onServerMessage({ type: "sudo_credential_response", sessionId, callId, password });
+    respond: (callId, password, sessionId = SESSION, rememberMinutes) => {
+      ctl.onServerMessage({
+        type: "sudo_credential_response",
+        sessionId,
+        callId,
+        password,
+        ...(rememberMinutes === undefined ? {} : { rememberMinutes }),
+      });
     },
     cancel: (callId, reason) => {
       ctl.onServerMessage({ type: "sudo_credential_cancel", sessionId: SESSION, callId, ...(reason ? { reason } : {}) });
