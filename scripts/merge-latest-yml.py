@@ -190,15 +190,21 @@ def verify(yml_path, version, dirs):
 # `*.zip.blockmap` sidecars out.
 MAC_INSTALLER_RE = re.compile(r"^PI-Dashboard-\d.*\.(dmg|zip)$")
 MAC_ARCHS = ("arm64", "x64", "universal")
+# `PI-Dashboard-<version>-<arch>.<ext>`: the arch is the LAST hyphen segment, the
+# version everything between the prefix and it (a prerelease such as
+# `0.13.0-rc-arm64` may itself contain an arch-like segment).
+MAC_NAME_RE = re.compile(r"^PI-Dashboard-(.+)-([A-Za-z0-9_]+)\.(dmg|zip)$")
+
+
+def mac_name_parts(name):
+    """(version, arch) parsed from the basename, or (None, None)."""
+    m = MAC_NAME_RE.match(name)
+    return (m.group(1), m.group(2)) if m else (None, None)
 
 
 def mac_arch(name):
-    """The arch token, as a hyphen-delimited segment of the basename."""
-    segs = os.path.splitext(name)[0].split("-")
-    for arch in MAC_ARCHS:
-        if arch in segs:
-            return arch
-    return None
+    arch = mac_name_parts(name)[1]
+    return arch if arch in MAC_ARCHS else None
 
 
 def find_mac_installers(dirs):
@@ -228,6 +234,9 @@ def verify_mac(yml_path, version, dirs):
 
     problems = []
     entries = [fe for fe in doc["files"] if isinstance(fe, dict)]
+    for i, fe in enumerate(doc["files"]):
+        if not isinstance(fe, dict):
+            problems.append(f"{yml_path}: files[{i}] is not a mapping ({fe!r})")
     listed = [str(fe.get("url")) for fe in entries]
 
     for name in sorted(set(installers) - set(listed)):
@@ -243,8 +252,11 @@ def verify_mac(yml_path, version, dirs):
             problems.append(f"{yml_path}: {url} size {fe.get('size')} != file size {size}")
         if fe.get("sha512") != sha512_b64(path):
             problems.append(f"{yml_path}: {url} sha512 does not match the file")
-        if not url.startswith(f"PI-Dashboard-{version}-"):
-            problems.append(f"{yml_path}: {url} filename version token is not {version}")
+        name_version, name_arch = mac_name_parts(url)
+        if name_version != version:
+            problems.append(f"{yml_path}: {url} filename version token {name_version} is not {version}")
+        if name_arch not in MAC_ARCHS:
+            problems.append(f"{yml_path}: {url} has no known arch suffix ({', '.join(MAC_ARCHS)})")
 
     names = set(installers) | set(listed)
     dmg_archs = sorted({mac_arch(n) for n in names if n.endswith(".dmg")} - {None})

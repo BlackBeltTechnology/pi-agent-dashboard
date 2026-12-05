@@ -85,6 +85,12 @@ describe("X11: main.ts wires the failure dialog into startUpdaters", () => {
     expect(body).toMatch(/resetQuitState:\s*\(\)\s*=>\s*\{?\s*isQuitting\s*=\s*false/);
   });
 
+  // CodeRabbit (PR #1257): a ready dialog left open across a failed or replaced
+  // attempt must not set the quit flag or install.
+  it("Restart Now acts only while the attempt can still install", () => {
+    expect(body).toMatch(/response === 0 && canInstallUpdate\(\)/);
+  });
+
   it("passes the consented version to downloadAndInstall", () => {
     expect(body).toMatch(/downloadAndInstall\(version\)/);
     expect(body).not.toMatch(/downloadAndInstall\(\)/);

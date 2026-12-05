@@ -49,7 +49,7 @@ export type ManualCheckResult =
 let intervalTimer: ReturnType<typeof setInterval> | null = null;
 let stagingTimer: ReturnType<typeof setTimeout> | null = null;
 let attemptState: UpdateAttemptState = "idle";
-let attempt: { id: number; version: string } | null = null;
+let attempt: { id: number; version: string; installRequested: boolean } | null = null;
 let attemptSeq = 0;
 let checksInFlight = 0;
 let activeCallbacks: AppUpdateCallbacks | null = null;
@@ -202,11 +202,20 @@ function reportAttemptFailure(err: unknown, cause?: string): void {
   });
 }
 
-/** An `error` belongs to the attempt unless a check could have raised it. */
+/**
+ * An `error` belongs to the attempt unless a check could have raised it. Once
+ * the user chose Restart Now (`quitAndInstall`), install errors are the
+ * attempt's even while a check is in flight.
+ */
 function isAttemptError(): boolean {
   if (!attempt) return false;
   if (bytesInFlight()) return true;
-  return attemptState === "downloaded" && checksInFlight === 0;
+  return attemptState === "downloaded" && (checksInFlight === 0 || attempt.installRequested);
+}
+
+/** True while the current attempt can be applied (macOS staging or downloaded). */
+export function canInstallUpdate(): boolean {
+  return attempt !== null && (attemptState === "staging" || attemptState === "downloaded");
 }
 
 /** Every check this module issues is tracked so its errors are not misattributed. */
@@ -378,7 +387,7 @@ export function downloadAndInstall(version: string): void {
   if (!autoUpdater) return;
   clearStagingTimer();
   const id = ++attemptSeq;
-  attempt = { id, version };
+  attempt = { id, version, installRequested: false };
   attemptState = "downloading";
   // downloadUpdate() rejects on failure, usually alongside an `error` event;
   // reportAttemptFailure reports once per attempt, so the second is a no-op.
@@ -391,7 +400,11 @@ export function downloadAndInstall(version: string): void {
   }
   if (pending && typeof (pending as Promise<unknown>).catch === "function") {
     (pending as Promise<unknown>).catch((err) => {
-      if (attempt?.id === id) reportAttemptFailure(err);
+      if (attempt?.id !== id) return;
+      // A rejection without an `error` event was never logged by the listener.
+      const e = err instanceof Error ? err : new Error(String(err));
+      logUpdate(classifyUpdateError(e), `${e.message}\n${e.stack || ""}`.trim());
+      reportAttemptFailure(err);
     });
   }
 }
@@ -400,6 +413,7 @@ export function downloadAndInstall(version: string): void {
  * Quit and install the downloaded update immediately.
  */
 export function quitAndInstall(): void {
+  if (attempt) attempt.installRequested = true;
   const autoUpdater = getAutoUpdater();
   autoUpdater?.quitAndInstall();
 }

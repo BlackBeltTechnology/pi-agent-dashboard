@@ -555,6 +555,31 @@ describe.skipIf(!havePyyaml)("--verify --platform mac: merged latest-mac.yml mat
     expect(errs(r)).toMatch(/minimumSystemVersion/);
   });
 
+  // CodeRabbit (PR #1257): the version token is compared exactly, and the arch
+  // is read from the filename suffix, so a prerelease version that itself
+  // carries an arch-like segment still pairs correctly.
+  it("E9c: a same-prefix prerelease filename under a stable version fails", () => {
+    const { root, dirs, info } = macRelease({ zips: { arm64: ["PI-Dashboard-0.13.0-rc.1-arm64.zip"] } });
+    const r = verifyMac(root, macYml({ entries: all(info) }), dirs);
+    expect(r.status).toBe(1);
+    expect(errs(r)).toMatch(/PI-Dashboard-0\.13\.0-rc\.1-arm64\.zip.*version/);
+  });
+
+  it("E9d: a prerelease version with an arm64 segment pairs each arch by its suffix", () => {
+    const version = "0.13.0-rc-arm64";
+    const { root, dirs, info } = macRelease({ version });
+    const r = verifyMac(root, macYml({ entries: all(info), version }), dirs, version);
+    expect(r.status, r.out).toBe(0);
+  });
+
+  it("E11c: a non-mapping files[] entry fails", () => {
+    const { root, dirs, info } = macRelease();
+    const yml = macYml({ entries: all(info) }).replace("path:", "  - just-a-string\npath:");
+    const r = verifyMac(root, yml, dirs);
+    expect(r.status).toBe(1);
+    expect(errs(r)).toMatch(/not a mapping/);
+  });
+
   it("E11a: a listed foo.zip with no file fails as an extra entry", () => {
     const { root, dirs, info } = macRelease();
     const r = verifyMac(root, macYml({ entries: [...all(info), { url: "foo.zip", sha512: "x", size: 1 }] }), dirs);

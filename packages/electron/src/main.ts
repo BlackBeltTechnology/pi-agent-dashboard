@@ -95,7 +95,7 @@ log("Importing lib modules...");
 import fs from "node:fs";
 import { isProcessAlive } from "@blackbelt-technology/pi-dashboard-shared/platform/process.js";
 import { handleCheckForUpdates, setupAppMenu, showDoctorDialog } from "./lib/app-menu.js";
-import { downloadAndInstall, initAutoUpdater, quitAndInstall } from "./lib/app-updater.js";
+import { canInstallUpdate, downloadAndInstall, initAutoUpdater, quitAndInstall } from "./lib/app-updater.js";
 import { createAttachEvaluator } from "./lib/attach-evaluation.js";
 import { registerBundledBridgeExtension } from "./lib/bridge-register.js";
 import { startBrowserHost } from "./lib/browser-host/electron-main.js";
@@ -688,7 +688,9 @@ function startUpdaters(): void {
         buttons: ["Restart Now", "Later"],
         defaultId: 0,
       }).then(({ response }) => {
-        if (response === 0) {
+        // The dialog can outlive its attempt (macOS staging failure, a newer
+        // Download): act only while that attempt can still install.
+        if (response === 0 && canInstallUpdate()) {
           // Let quitAndInstall's app.quit() through the quit guard + close handler.
           isQuitting = true;
           quitAndInstall();

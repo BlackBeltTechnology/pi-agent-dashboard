@@ -15,11 +15,13 @@ import {
   __setTestLogSink,
   __setTestNativeUpdater,
   __setTestPlatform,
+  canInstallUpdate,
   checkForUpdatesNow,
   describeUpdateError,
   downloadAndInstall,
   getUpdateAttemptState,
   initAutoUpdater,
+  quitAndInstall,
   STAGING_TIMEOUT_MS,
 } from "../lib/app-updater.js";
 
@@ -156,6 +158,39 @@ describe("consented update attempt", () => {
     t.au.emit("update-downloaded", { version: "0.13.0" });
     t.au.emit("error", errorWith("Could not install the update"));
     expect(t.cb.onDownloadError).toHaveBeenCalledOnce();
+  });
+
+  // CodeRabbit (PR #1257): once the user chose Restart Now, an install error is
+  // the attempt's even while a scheduled check is in flight.
+  it("X8b: after quitAndInstall, an error reports even with a check in flight", async () => {
+    const t = setup("linux", () => new Promise(() => {}));
+    downloadAndInstall("0.13.0");
+    t.au.emit("update-downloaded", { version: "0.13.0" });
+    await vi.advanceTimersByTimeAsync(DAY);
+    expect(t.au.checkForUpdates).toHaveBeenCalled();
+    quitAndInstall();
+    t.au.emit("error", errorWith("AppImage directory not writable"));
+    expect(t.cb.onDownloadError).toHaveBeenCalledOnce();
+  });
+
+  it("X8c: canInstallUpdate is true only while the attempt is staging or downloaded", () => {
+    const t = setup("darwin");
+    expect(canInstallUpdate()).toBe(false);
+    downloadAndInstall("0.13.0");
+    expect(canInstallUpdate()).toBe(false);
+    t.au.emit("update-downloaded", { version: "0.13.0" });
+    expect(canInstallUpdate()).toBe(true);
+    t.au.emit("error", errorWith("Code signature did not pass validation"));
+    expect(canInstallUpdate()).toBe(false);
+  });
+
+  it("X2b: a download rejection with no error event is logged and reported", async () => {
+    const t = setup();
+    t.au.downloadUpdate.mockImplementation(() => Promise.reject(errorWith("sha512 checksum mismatch")));
+    downloadAndInstall("0.13.0");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.cb.onDownloadError).toHaveBeenCalledOnce();
+    expect(t.logs.some(([sev, msg]) => sev === "error" && msg.includes("sha512 checksum mismatch"))).toBe(true);
   });
 
   it("X9: three errors in one attempt report once", () => {
