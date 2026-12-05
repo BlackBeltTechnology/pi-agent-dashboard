@@ -1,6 +1,6 @@
 {
   "name": "@blackbelt-technology/pi-dashboard-subagents-plugin",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "description": "Subagent inspector plugin for pi-dashboard — SubagentDetailView, SubagentDetailPage, timeline-entry types. Consumes the wire contract emitted by pi-dashboard-subagents.",
   "keywords": [
     "pi-dashboard-plugin"
@@ -177,9 +177,9 @@
   },
   "//deps-rationale": "client-utils retained ONLY for stateless helpers bundled into the plugin: MinimalChatView (a presentational view that reads the host through the UI primitive registry) and currentSentence. Host components and host-stateful modules flow through the UI primitive registry; the SDK preset singleton guard refuses a bundled copy. See change: externalize-flows-and-subagents (D6).",
   "dependencies": {
-    "@blackbelt-technology/dashboard-plugin-runtime": "^0.12.0",
-    "@blackbelt-technology/pi-dashboard-client-utils": "^0.12.0",
-    "@blackbelt-technology/pi-dashboard-shared": "^0.12.0",
+    "@blackbelt-technology/dashboard-plugin-runtime": "^0.12.1",
+    "@blackbelt-technology/pi-dashboard-client-utils": "^0.12.1",
+    "@blackbelt-technology/pi-dashboard-shared": "^0.12.1",
     "@mdi/js": "^7.4.47",
     "@mdi/react": "^1.6.1"
   },

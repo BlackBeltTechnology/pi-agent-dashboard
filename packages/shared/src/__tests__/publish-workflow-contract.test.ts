@@ -1236,3 +1236,60 @@ describe("runtime-asset callee + release call (rehearse-runtime-asset-matrix)", 
     expect(retiredRunnerLines({ "publish.yml": `${publish}\n# was ${RETIRED_MACOS}\n` })).toEqual([]);
   });
 });
+
+// ── Windows update metadata: merge + verify before the upload ────────────
+// Both Windows legs emit a `latest.yml`; softprops keys assets by basename, so
+// they must be merged into one (x64 first) and the merged file verified
+// against the installers BEFORE `softprops/action-gh-release` publishes the
+// Release. test-plan #X10. See change: release-pipeline-followups-0-12 (D3).
+function winMetadataViolations(publishText: string): string[] {
+  const out: string[] = [];
+  const steps: GhStep[] = parseYaml(publishText).jobs["github-release"].steps ?? [];
+  const idx = (pred: (s: GhStep) => boolean) => steps.findIndex(pred);
+  const run = (s: GhStep) => String(s.run ?? "");
+  const pip = idx((s) => /pip install --quiet pyyaml/.test(run(s)));
+  const mac = idx((s) => /merge-latest-yml\.py "\$\{MAC_YML\[@\]\}"/.test(run(s)));
+  const win = idx((s) => /merge-latest-yml\.py "\$\{WIN_YML\[@\]\}"/.test(run(s)));
+  const verify = idx((s) => /merge-latest-yml\.py --verify/.test(run(s)));
+  const upload = idx((s) => String(s.uses ?? "").startsWith("softprops/action-gh-release"));
+
+  if (pip < 0) out.push("github-release: no `pip install --quiet pyyaml` step");
+  else if (!/latest-mac\.yml/.test(run(steps[pip])) || !/latest\.yml/.test(run(steps[pip]).replace(/latest-mac\.yml/g, "")) || !/electron-\*/.test(run(steps[pip])))
+    out.push("github-release: pyyaml install must be guarded on any latest-mac.yml or latest.yml under electron-*");
+  if (mac < 0) out.push("github-release: macOS merge step must call scripts/merge-latest-yml.py");
+  else if (/pip install/.test(run(steps[mac]))) out.push("github-release: macOS merge step must not install pyyaml itself");
+  if (win < 0) out.push("github-release: no Windows merge step calling scripts/merge-latest-yml.py");
+  else if (!/find electron-win32-\*[^\n]*\|\| true/.test(run(steps[win]))) out.push("github-release: Windows merge step lacks the `|| true` find guard");
+  if (verify < 0) out.push("github-release: no Windows verify step (merge-latest-yml.py --verify)");
+  else {
+    const v = steps[verify] as GhStep & { env?: Record<string, string> };
+    if (!/--version "\$RELEASE_VERSION"/.test(run(v))) out.push("github-release: verify step must pass --version \"$RELEASE_VERSION\"");
+    if (v.env?.RELEASE_VERSION !== "${{ needs.resolve.outputs.version }}")
+      out.push("github-release: verify step env.RELEASE_VERSION must be needs.resolve.outputs.version");
+    if (/\$\{\{/.test(run(v))) out.push("github-release: verify step run: must not interpolate ${{ }} (use env)");
+  }
+  if (pip >= 0 && ((mac >= 0 && pip > mac) || (win >= 0 && pip > win))) out.push("github-release: pyyaml install must precede both merges");
+  if (win >= 0 && verify >= 0 && verify < win) out.push("github-release: verify step must run after the Windows merge");
+  if (upload < 0) out.push("github-release: no softprops/action-gh-release step");
+  else if (verify >= 0 && verify > upload) out.push("github-release: verify step must run before softprops/action-gh-release");
+  return out;
+}
+
+describe("publish.yml — Windows update metadata merge + verify (release-pipeline-followups-0-12)", () => {
+  const publish = fs.readFileSync(WORKFLOW_PATH, "utf8");
+
+  it("X10: the real publish.yml merges and verifies Windows metadata before the upload", () => {
+    expect(winMetadataViolations(publish)).toEqual([]);
+  });
+
+  it("X10: moving the verify step after softprops fails naming github-release", () => {
+    const doc = parseYaml(publish);
+    const steps: GhStep[] = doc.jobs["github-release"].steps;
+    const vi = steps.findIndex((s) => /merge-latest-yml\.py --verify/.test(String(s.run ?? "")));
+    expect(vi).toBeGreaterThan(-1);
+    const [v] = steps.splice(vi, 1);
+    steps.push(v);
+    const out = winMetadataViolations(JSON.stringify(doc));
+    expect(out.join("\n")).toMatch(/^github-release: verify step must run before softprops/m);
+  });
+});

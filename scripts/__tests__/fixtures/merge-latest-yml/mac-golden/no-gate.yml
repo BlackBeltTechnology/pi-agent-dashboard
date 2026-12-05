@@ -1,0 +1,11 @@
+version: 0.7.1
+files:
+- url: PI-Dashboard-0.7.1-arm64.dmg
+  sha512: sha-arm64
+  size: 123
+- url: PI-Dashboard-0.7.1-x64.dmg
+  sha512: sha-x64
+  size: 123
+path: PI-Dashboard-0.7.1-arm64.dmg
+sha512: sha-arm64
+releaseDate: '2026-08-22T00:00:00.000Z'
