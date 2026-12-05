@@ -1,0 +1,35 @@
+/**
+ * `matchesPattern` / `modelInScope` on minimatch ≥ 11.0.9, which throws on a
+ * pattern it rejects as too long or too expansive. pi lets that throw escape
+ * for a glob pattern; the replica reports "no match" instead, because its
+ * callers (bridge model filtering, the settings scope editor) must not crash
+ * on user input. See change: update-pi-core-1-8-adopt-apis (D4, test-plan #X2,
+ * #X3).
+ */
+import { describe, expect, it } from "vitest";
+import { matchesPattern, modelInScope } from "../enabled-models-match.js";
+
+const SONNET = { provider: "anthropic", id: "claude-sonnet-4" };
+const REJECTED = `${"{a,b,c,d,e,f,g,h,i,j}".repeat(6)}*`;
+
+describe("enabledModels replica never throws (#X2)", () => {
+  it("a pattern minimatch rejects matches nothing instead of throwing", () => {
+    expect(() => matchesPattern({ provider: "anthropic", id: "x" }, REJECTED)).not.toThrow();
+    expect(matchesPattern({ provider: "anthropic", id: "x" }, REJECTED)).toBe(false);
+  });
+
+  it("modelInScope skips the rejected entry and still honours the next one", () => {
+    expect(modelInScope(SONNET, [REJECTED, "*sonnet*"])).toBe(true);
+    expect(modelInScope(SONNET, [REJECTED])).toBe(false);
+  });
+});
+
+describe("normal globs are unaffected (#X3)", () => {
+  it.each([
+    ["*sonnet*", true],
+    ["anthropic/*", true],
+    ["openai/*", false],
+  ])("%s → %s", (pattern, expected) => {
+    expect(matchesPattern(SONNET, pattern)).toBe(expected);
+  });
+});

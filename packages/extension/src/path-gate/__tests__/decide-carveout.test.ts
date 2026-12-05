@@ -8,6 +8,7 @@ import nodePath from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildOptions, decidePathAccess, type GateRoots } from "../decide.js";
 import type { ResolveEnv } from "../resolve.js";
+import { RootsProvider } from "../roots.js";
 
 const DIRS = ["/", "/w", "/w/repo", "/w/other", "/h", "/h/.pi", "/h/.pi/agent", "/srv", "/srv/pi-agent", "/opt", "/opt/third"];
 const posixEnv = (over: Partial<ResolveEnv> = {}): ResolveEnv => ({
@@ -30,7 +31,7 @@ const roots = (over: Partial<GateRoots> = {}): GateRoots => ({
   readOnly: [AGENT],
   readWrite: [OWN],
   grants: [],
-  askRead: { agentDirs: [AGENT, "/srv/pi-agent", "/opt/third"], ownSessionDir: OWN },
+  askRead: { agentDirs: [AGENT, "/srv/pi-agent", "/opt/third"], ownSessionDirs: [OWN] },
   ...over,
 });
 const run = (rawPath: string, over: Record<string, unknown> = {}) =>
@@ -198,10 +199,47 @@ describe("T.27: win32 flavour", () => {
     isDirectory: () => false,
   });
   it("matches drive/case-insensitively", () => {
-    const r = roots({ askRead: { agentDirs: ["C:\\Users\\u\\.pi\\agent", "D:\\pi"], ownSessionDir: undefined }, workspace: ["C:\\w\\repo"], readOnly: ["C:\\Users\\u\\.pi\\agent"] });
+    const r = roots({ askRead: { agentDirs: ["C:\\Users\\u\\.pi\\agent", "D:\\pi"], ownSessionDirs: [] }, workspace: ["C:\\w\\repo"], readOnly: ["C:\\Users\\u\\.pi\\agent"] });
     for (const t of ["C:\\Users\\u\\.pi\\agent\\models.json", "c:\\users\\u\\.pi\\agent\\SESSIONS\\x\\a.jsonl", "D:\\pi\\mcp.json"]) {
       const d = run(t, { env: win, roots: r, cwd: "C:\\w\\repo", caseInsensitive: true, isUngrantable: () => false });
       expect(asks(d), t).toBe(true);
     }
+  });
+});
+
+/**
+ * pi 1.8.0: `SessionManager.open(<file>)` reports the cwd's default session
+ * directory, not the opened file's folder, so a resumed transcript can live
+ * outside `getSessionDir()`. Both folders are the session's own.
+ * See change: update-pi-core-1-8-adopt-apis (D5, test-plan #E15, #E16).
+ */
+describe("own-session carve-out covers the reported dir and the transcript's folder", () => {
+  const OLD = `${AGENT}/sessions/--w-old--`;
+  const provider = (sessionDir: string, sessionFile: string | undefined) =>
+    new RootsProvider({
+      getCwd: () => "/w/repo",
+      getSessionDir: () => sessionDir,
+      getSessionFile: () => sessionFile,
+      getPiResources: () => ({ agentDir: AGENT, skillDirs: [], contextFiles: [] }),
+      probe: async () => [],
+    });
+
+  it("#E15: the transcript folder and the reported dir are silent; a third session's folder asks", async () => {
+    const r = await provider(OWN, `${OLD}/x.jsonl`).roots([], false, "/w/repo");
+    const decide = (t: string) => run(t, { roots: { ...roots(), askRead: r.askRead } });
+    expect(decide(`${OLD}/x.jsonl`).verdict).toBe("in-root");
+    expect(decide(`${OWN}/y.jsonl`).verdict).toBe("in-root");
+    const third = decide(`${AGENT}/sessions/--w-third--/z.jsonl`);
+    expect(asks(third)).toBe(true);
+    expect(offers(third)).toEqual(["Allow once", "Deny"]);
+  });
+
+  it("#E16: no transcript and an empty session dir → no own-session carve-out, no throw", async () => {
+    const p = provider("", undefined);
+    const r = await p.roots([], false, "/w/repo");
+    expect(r.askRead?.ownSessionDirs ?? []).toEqual([]);
+    const d = run(`${OWN}/a.jsonl`, { roots: { ...roots(), askRead: r.askRead } });
+    expect(asks(d)).toBe(true);
+    expect(offers(d)).toEqual(["Allow once", "Deny"]);
   });
 });

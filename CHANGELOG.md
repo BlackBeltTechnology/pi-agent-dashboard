@@ -12,9 +12,16 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Added
 
+- MCP editor: pi 1.8.0's `protocol` key (`auto` / `2026-07-28`) and `oauth.clientRegistration` (`auto` / `dcr` / `cimd`) render as selects; the pi-rule mirror follows pi 1.8.0's check order and messages, and a parity test against pi's published `mcp.schema.json` catches the next schema drift. (update-pi-core-1-8-adopt-apis)
+
 ### Changed
 
+- **BREAKING (publishable peers):** pi floor, pin and every `@earendil-works` pi peer move to `1.8.0` (`>=1.8.0`, optional). (update-pi-core-1-8-adopt-apis)
+- `minimatch` raised to `^11.0.9` in `shared` and `extension` (pi's version, GHSA fixes); an `enabledModels` pattern minimatch rejects now counts as no match instead of throwing. (update-pi-core-1-8-adopt-apis)
+
 ### Fixed
+
+- Path gate: a session resumed from outside its default folder (pi 1.8.0 reports the cwd's default session directory) can read its own transcript folder without a prompt; the gate's roots refresh once pi lazily creates the session directory. (update-pi-core-1-8-adopt-apis)
 
 ## [0.12.1] - 2026-12-05
 

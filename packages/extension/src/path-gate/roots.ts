@@ -1,7 +1,8 @@
 /**
  * Root set for the agent path gate (D2): workspace (cwd + bound checkout roots),
  * built-in read-only roots (pi agent dir, skills, pi docs, loaded context files)
- * and built-in read+write roots (tmpdir, `/tmp`, session dir). All real-pathed once.
+ * and built-in read+write roots (tmpdir, `/tmp`, session dir). Real-pathed once, and
+ * again once the lazily created session dir exists.
  *
  * The checkout probe starts at `session_start` and is bounded; a decision that
  * needs it waits up to `PROBE_BOUND_MS`, else falls back to cwd only (fail closed).
@@ -68,6 +69,8 @@ export function withBound<T>(p: Promise<T>, ms: number, fallback: T): Promise<T>
 export interface RootsProviderOptions {
   getCwd: () => string;
   getSessionDir: () => string | undefined;
+  /** The session's transcript file; its folder is the session's own too (pi ≥ 1.8.0 resume). */
+  getSessionFile?: () => string | undefined;
   getPiResources: () => PiResources;
   probe?: (cwd: string) => Promise<string[]>;
   probeBoundMs?: number;
@@ -133,8 +136,12 @@ export class RootsProvider {
       res = { agentDir: "", skillDirs: [], contextFiles: [] };
     }
     const sessionDir = this.opts.getSessionDir();
+    const sessionFile = this.opts.getSessionFile?.();
     const envAgentDir = process.env.PI_CODING_AGENT_DIR;
-    const key = JSON.stringify([res, sessionDir, envAgentDir]);
+    // pi ≥ 1.8.0 creates the session dir lazily: key on its existence so the roots are
+    // rebuilt with the real path once it exists (realpathOr stays lexical before).
+    const sessionDirExists = sessionDir ? fs.existsSync(sessionDir) : false;
+    const key = JSON.stringify([res, sessionDir, sessionFile, sessionDirExists, envAgentDir]);
     if (this.cachedStatic && key === this.cachedKey) return this.cachedStatic;
     const ro = [res.agentDir, res.docsDir, ...res.skillDirs, ...res.contextFiles]
       .filter((x): x is string => !!x)
@@ -144,9 +151,15 @@ export class RootsProvider {
     // built independently of the read-only root list; lexical and real-pathed forms.
     const dirs = [nodePath.join(os.homedir(), ".pi", "agent"), envAgentDir, res.agentDir].filter((x): x is string => !!x);
     const agentDirs = [...new Set(dirs.flatMap((d) => [d, realpathOr(d)]))];
-    const ownSessionDir = sessionDir ? realpathOr(sessionDir) : undefined;
+    // Own session folders: pi's reported dir and the transcript's folder (they differ for a
+    // file resumed from outside its default folder under pi ≥ 1.8.0). See change:
+    // update-pi-core-1-8-adopt-apis (D5).
+    const own = [sessionDir, sessionFile ? nodePath.dirname(sessionFile) : undefined]
+      .filter((x): x is string => !!x)
+      .map(realpathOr);
+    const ownSessionDirs = [...new Set(own)];
     this.cachedKey = key;
-    this.cachedStatic = { readOnly: ro, readWrite: rw, askRead: { agentDirs, ownSessionDir } };
+    this.cachedStatic = { readOnly: ro, readWrite: rw, askRead: { agentDirs, ownSessionDirs } };
     return this.cachedStatic;
   }
 }
