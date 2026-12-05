@@ -17,8 +17,8 @@ Test tasks are folded from `test-plan.md`, one per scenario row. Within each gro
   - Update the `packages/electron/AGENTS.md` and `packages/electron/scripts/AGENTS.md` rows.
 
   Verify: tasks 1.1–1.4 pass, and `grep -rn -- '--mac dmg' packages/electron .github tests` is empty.
-- [ ] 1.6 CI: ZIP round-trip on real artifacts (test-plan #E15). Exemplar: the existing darwin steps in `.github/workflows/_electron-build.yml` (`codesign-strict-check.sh` step). Triple: both darwin legs of a pre-merge `ci-electron.yml` dispatch (unsigned; skill `validate-ci-workflow-pre-merge`) · the ZIP integrity step runs · it is green on arm64 and x64, the artifacts per arch are `.dmg`, `.zip`, `.zip.blockmap` and `latest-mac.yml`, and nothing is extracted under `out/`. Record the measured ZIP sizes in the PR.
-- [ ] 1.7 Manual: local single-arch build emits the ZIP (test-plan: manual-only, #E17). On a darwin host, run `npm run electron:build`. `out/` holds `PI-Dashboard-<v>-<arch>.zip`, listed in `latest-mac.yml` with a matching sha512 (`shasum -a 512 <zip> | xxd -r -p | base64`).
+- [x] 1.6 CI: ZIP round-trip on real artifacts (test-plan #E15). Exemplar: the existing darwin steps in `.github/workflows/_electron-build.yml` (`codesign-strict-check.sh` step). Triple: both darwin legs of a pre-merge `ci-electron.yml` dispatch (unsigned; skill `validate-ci-workflow-pre-merge`) · the ZIP integrity step runs · it is green on arm64 and x64, the artifacts per arch are `.dmg`, `.zip`, `.zip.blockmap` and `latest-mac.yml`, and nothing is extracted under `out/`. Record the measured ZIP sizes in the PR.
+- [x] 1.7 Manual: local single-arch build emits the ZIP (test-plan: manual-only, #E17). On a darwin host, run `npm run electron:build`. `out/` holds `PI-Dashboard-<v>-<arch>.zip`, listed in `latest-mac.yml` with a matching sha512 (`shasum -a 512 <zip> | xxd -r -p | base64`).
 
 ## 2. Merge + verify gate in publish
 
@@ -81,7 +81,7 @@ Test tasks are folded from `test-plan.md`, one per scenario row. Within each gro
   - an `app-menu.ts` `handleCheckForUpdates()` `pending` branch.
 
   Add the `update-dialogs.ts` row to `packages/electron/src/lib/AGENTS.md` and update the `main.ts`/`app-menu.ts` rows. Verify: tasks 4.1–4.3 and 1.2 pass.
-- [ ] 4.5 Manual: end-to-end failure on a real packaged app (test-plan: manual-only, #X12). Build a scratch checkout at `npm pkg set version=0.0.1 -w packages/electron` and click **Download** (and "Restart Now" on the ZIP path):
+- [x] 4.5 Manual: end-to-end failure on a real packaged app (test-plan: manual-only, #X12). Build a scratch checkout at `npm pkg set version=0.0.1 -w packages/electron` and click **Download** (and "Restart Now" on the ZIP path):
   - the ZIP-missing or the signature dialog appears;
   - "Open Releases Page" opens the browser;
   - closing the window hides to tray afterwards.
@@ -96,7 +96,7 @@ Test tasks are folded from `test-plan.md`, one per scenario row. Within each gro
 
   Verify: the sections exist, and `kb_search "macOS update zip"` returns them.
 - [x] 5.2 `CHANGELOG.md` `## [Unreleased]`: add a Fixed entry plus a note that macOS users reinstall once from the DMG for the first signed + ZIP release. Verify: the entry is present.
-- [ ] 5.3 Full gate: `set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log` green, and `npm run quality:changed` clean. Verify: the log summary grep shows zero failures.
+- [x] 5.3 Full gate: `set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log` green, and `npm run quality:changed` clean. Verify: the log summary grep shows zero failures.
 
 ## Workflow follow-up
 
