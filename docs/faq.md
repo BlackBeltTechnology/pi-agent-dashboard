@@ -5160,3 +5160,14 @@ Key sent to project-less host. Some models 404 there.
 - Key check runs under that `baseUrl`. 404 → "model or region not available".
 
 See change: add-provider-advanced-settings.
+
+## `/btw` vs `pi-btw`?
+
+Dashboard has native `/btw` side thread. Third-party `pi-btw` package also registers `/btw`.
+- Dashboard input (browser composer, REST prompt): `/btw` + `/btw:<sub>` route to dashboard side thread. Native wins over installed `pi-btw`. Never reaches `pi-btw` or LLM.
+- `btw:*` commands from `pi-btw` (e.g. `btw:tangent`) hidden from dashboard autocomplete. Dashboard refuses unknown `/btw:<sub>`.
+- Terminal input: untouched. Bridge sees dashboard input only. `pi-btw` works as before there.
+- `pi-btw` draws overlay via `ctx.ui.custom`. No-op in RPC (dashboard-spawned) sessions → invisible in browser. Hence native thread.
+- Dashboard thread: no tools, no `/btw:tangent` contextless mode, one thread per session. Details: `docs/btw-side-thread.md`.
+
+See change: add-btw-side-thread.

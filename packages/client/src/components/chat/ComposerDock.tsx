@@ -1,7 +1,7 @@
 /**
  * ComposerDock — the surface above the composer card that shows the bound
  * session's live context as collapsible lanes (Processes, Changes, OpenSpec,
- * Queue, Context) plus the YOLO footer. A sibling of `CommandInput`, never part
+ * Queue, Side thread, Context) plus the YOLO footer. A sibling of `CommandInput`, never part
  * of it: the visual join is CSS only (inset by `mx-5`, 8px inside the card's
  * edges so it reads as a drawer sliding out from behind it; bottom edge tucked
  * 12px under the card's rounded top with a negative margin; composer-root drops
@@ -198,7 +198,7 @@ function LaneRow({
         )}
       </div>
       {open && lane.expandable && lane.renderBody && (
-        <div id={bodyId} className={`${LANE_BODY} pl-9`}>
+        <div id={bodyId} className={`${lane.bodyClassName ?? LANE_BODY} pl-9`}>
           {lane.renderBody()}
         </div>
       )}
@@ -249,7 +249,7 @@ function CompactSheet({
           </div>
         )}
       </div>
-      {open && lane.renderBody && <div className={`${LANE_BODY} pl-3`}>{lane.renderBody()}</div>}
+      {open && lane.renderBody && <div className={`${lane.compactBodyClassName ?? lane.bodyClassName ?? LANE_BODY} pl-3`}>{lane.renderBody()}</div>}
     </div>
   );
 }
@@ -444,6 +444,19 @@ function ComposerDockInner({
   useEffect(() => {
     if (openLane !== null && effectiveOpen === null) onOpenLaneChange(null);
   }, [openLane, effectiveOpen, onOpenLaneChange]);
+
+  // Side thread: closing the lane (Escape inside it) unmounts the body the focus sat in; hand focus
+  // back to the lane's toggle/chip. Never steals focus that already landed elsewhere.
+  // See change: add-btw-side-thread (design D7).
+  const prevOpenRef = useRef(effectiveOpen);
+  useLayoutEffect(() => {
+    const prev = prevOpenRef.current;
+    prevOpenRef.current = effectiveOpen;
+    if (prev !== "btw" || effectiveOpen === "btw") return;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    rootRef.current?.querySelector<HTMLElement>('[data-dock-toggle="btw"]')?.focus();
+  }, [effectiveOpen]);
 
   // Compact flip: remember whether focus sat inside the open lane while the old
   // layout is still mounted; restore it to that lane's chip/toggle afterwards.

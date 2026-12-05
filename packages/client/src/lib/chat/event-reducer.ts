@@ -20,10 +20,12 @@ import {
 // @blackbelt-technology/dashboard-plugin-runtime to derive their own
 // state; useMessageHandler.ts mirrors every msg.event into the
 // per-session-events store the plugin runtime owns.
+import type { BtwStateSnapshot } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
 import { parseSkillBlock, type SkillBlock } from "@blackbelt-technology/pi-dashboard-shared/skill-block-parser.js";
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { matchesEventTypePattern } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/event-type-owners.js";
 import { ownerOfEventType } from "../plugins/event-type-owners.js";
+import { applyBtwReplay } from "./btw-state.js";
 import { isPluginEntryType } from "../plugins/plugin-entry-types.js";
 import {
   applyNestedEnd,
@@ -519,6 +521,12 @@ export interface SessionState {
    * See change: fix-streaming-text-vs-interactive-ui-order.
    */
   streamingTextFlushed?: boolean;
+  /**
+   * Side-thread (`/btw`) slice for this session: written by the `btw_state` /
+   * `btw_delta` messages and the replayed `btw_state` event (`lib/chat/btw-state.ts`),
+   * never by a chat row. See change: add-btw-side-thread.
+   */
+  btw?: BtwStateSnapshot;
 }
 
 export function createInitialState(): SessionState {
@@ -3081,6 +3089,14 @@ export function reduceEvent(
           args: { command, status } as any,
         },
       ];
+      break;
+    }
+
+    case "btw_state": {
+      // Replayed side-thread snapshot (state-replay core path): thread + staleness
+      // only, and NEVER a chat row. See change: add-btw-side-thread.
+      const snapshot = (data as { state?: BtwStateSnapshot }).state;
+      if (snapshot && typeof snapshot === "object") return applyBtwReplay(next, snapshot);
       break;
     }
 

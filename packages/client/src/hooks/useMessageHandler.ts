@@ -19,6 +19,7 @@ import type { DiscoveredServerInfo } from "../components/connectivity/ServerSele
 import type { ToastVariant } from "../components/primitives/Toast.js";
 import { EMPTY_CANVAS_STATE, reduceCanvasChip, reduceCanvasIntent } from "../lib/canvas/canvas-gate.js";
 import { foldLiveEvents, type QueuedLiveEvent } from "../lib/chat/coalesce-live-events.js";
+import { applyBtwDelta, applyBtwSnapshot } from "../lib/chat/btw-state.js";
 import { addInteractiveRequest, addNotify, applyPromptReceived, carryInteractiveRequests, carryPendingPrompt, createInitialState, dismissInteractiveRequest, finalizeBackfillSegment, reduceCarriedEvent, reduceEvent, reseatTimedNotifies, retailPendingInteractiveRows, seedRunningToolCall, type SessionState } from "../lib/chat/event-reducer.js";
 import {
   createHistoryGapRow,
@@ -919,6 +920,30 @@ export function useMessageHandler(
         scheduleLiveFlush();
         break;
       }
+
+      // Side thread (`/btw`): the bridge's snapshot replaces the slice; a delta
+      // appends to the in-flight partial when it matches (turn id, newer seq).
+      // Never touches `messages`. See change: add-btw-side-thread.
+      case "btw_state":
+        if (!msg.state || typeof msg.state !== "object") break;
+        setSessionStates((prev) => {
+          const next = new Map(prev);
+          next.set(msg.sessionId, applyBtwSnapshot(prev.get(msg.sessionId) ?? createInitialState(), msg.state));
+          return next;
+        });
+        break;
+
+      case "btw_delta":
+        setSessionStates((prev) => {
+          const current = prev.get(msg.sessionId);
+          if (!current) return prev;
+          const folded = applyBtwDelta(current, msg);
+          if (folded === current) return prev;
+          const next = new Map(prev);
+          next.set(msg.sessionId, folded);
+          return next;
+        });
+        break;
 
       // Bridge ack for an idle-scoped optimistic send. fresh:true promotes the
       // pendingPrompt bubble to "sent"; fresh:false drops it (the send raced

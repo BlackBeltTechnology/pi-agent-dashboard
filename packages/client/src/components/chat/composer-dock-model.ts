@@ -11,10 +11,10 @@
 import { type ReactNode, useCallback, useState } from "react";
 import { t } from "../../lib/i18n/i18n.js";
 
-export type DockLaneKey = "processes" | "changes" | "openspec" | "queue" | "context";
+export type DockLaneKey = "processes" | "changes" | "openspec" | "queue" | "btw" | "context";
 
 /** Fixed lane order, top to bottom. */
-export const DOCK_LANE_ORDER: readonly DockLaneKey[] = ["processes", "changes", "openspec", "queue", "context"];
+export const DOCK_LANE_ORDER: readonly DockLaneKey[] = ["processes", "changes", "openspec", "queue", "btw", "context"];
 
 export interface DockLane {
   key: DockLaneKey;
@@ -50,6 +50,15 @@ export interface DockLane {
    * whose content element is empty counts as empty.
    */
   hideWhenEmpty?: boolean;
+  /**
+   * Replaces the default lane-body box (`grid`, 200px cap, scrolls as a whole). A lane that pins its
+   * own chrome and scrolls only a region inside it (Side thread) supplies a flex column with a taller
+   * cap. Applies to the row layout, and to the compact sheet unless `compactBodyClassName` is set.
+   * See change: add-btw-side-thread (design D7).
+   */
+  bodyClassName?: string;
+  /** Compact-sheet override of `bodyClassName` (the sheet may use more height). */
+  compactBodyClassName?: string;
 }
 
 export type MaybeDockLane = DockLane | null | undefined | false;
@@ -65,6 +74,8 @@ export function dockLaneLabel(key: DockLaneKey): string {
       return t("dock.lane.openspec", undefined, "OpenSpec");
     case "queue":
       return t("dock.lane.queue", undefined, "Queue");
+    case "btw":
+      return t("dock.lane.btw", undefined, "Side thread");
     case "context":
       return t("dock.lane.context", undefined, "Context");
   }
