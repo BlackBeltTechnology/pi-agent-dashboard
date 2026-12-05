@@ -294,16 +294,16 @@ const INSTALL_HINTS: Record<string, InstallHints> = {
   },
   "agent-browser": {
     darwin: {
-      manual: "pi install npm:pi-agent-browser",
-      url: "https://www.npmjs.com/package/pi-agent-browser",
+      manual: "npm install -g agent-browser && agent-browser install",
+      url: "https://www.npmjs.com/package/agent-browser",
     },
     win32: {
-      manual: "pi install npm:pi-agent-browser",
-      url: "https://www.npmjs.com/package/pi-agent-browser",
+      manual: "npm install -g agent-browser && agent-browser install",
+      url: "https://www.npmjs.com/package/agent-browser",
     },
     linux: {
-      manual: "pi install npm:pi-agent-browser",
-      url: "https://www.npmjs.com/package/pi-agent-browser",
+      manual: "npm install -g agent-browser && agent-browser install",
+      url: "https://www.npmjs.com/package/agent-browser",
     },
   },
   "pi-doc-engine": {
@@ -1018,10 +1018,11 @@ export function registerDefaultTools(registry: ToolRegistry, deps?: StrategyDeps
     classify,
     installHints: INSTALL_HINTS.chromium,
   });
-  // agent-browser — the browser skill's CLI. Ships as a pi EXTENSION,
-  // not an npm bin, so the install hint names `pi install` (a choice the
-  // user makes explicitly; the registry stays recommend-only).
-  // See change: add-skill-tool-provisioning (task 4.2).
+  // agent-browser — the browser skill's CLI (npm package `agent-browser`,
+  // >= 0.41.2). The dashboard bridge ships the `browser` tool that wraps it;
+  // the CLI itself is a global npm install the user makes explicitly (the
+  // registry stays recommend-only).
+  // See changes: add-skill-tool-provisioning (task 4.2), add-dashboard-browser-tool.
   registry.register({
     name: "agent-browser",
     kind: "binary",

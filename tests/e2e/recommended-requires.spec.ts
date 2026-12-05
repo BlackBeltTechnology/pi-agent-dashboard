@@ -5,18 +5,22 @@ import { byTestId, gotoDashboard } from "./helpers/index.js";
 //
 // The dashboard's Recommended Extensions card (inside PackageBrowser on the
 // Settings → Packages tab) renders a per-requirement badge for any entry that
-// declares `requires`. `pi-agent-browser` declares `requires.binaries:
-// ["agent-browser"]`; the server probes it via the shared ToolRegistry and
+// declares `requires`. `pi-dashboard-video-transcription` declares
+// `requires.binaries: ["ffmpeg", "ffprobe"]`; the server probes it via the shared ToolRegistry and
 // returns a `requirements` report, which the card renders as a
 // satisfied (green) / missing (amber) badge under `recommended-requires-<id>`.
 //
-// In the disposable test container `agent-browser` is not on PATH, so the
+// In the disposable test container `ffmpeg` is not on PATH, so the
 // badge renders in the "missing" state — but the assertion here is presence +
 // the requirement name, not the satisfied state (which is environment-bound).
 //
+// `pi-agent-browser` used to be the example here; it left the recommended list
+// when the bridge started shipping the `browser` tool (change:
+// add-dashboard-browser-tool), so a declaring entry that remains is used.
+//
 // See change: align-pi-080-and-publish-baseline-packages (Piece A).
 test.describe("recommended extensions — requires probe", () => {
-  test("pi-agent-browser shows its agent-browser requirement badge", async ({ page }) => {
+  test("pi-dashboard-video-transcription shows its ffmpeg requirement badge", async ({ page }) => {
     await gotoDashboard(page);
 
     // Settings → Packages tab hosts PackageBrowser → RecommendedExtensions.
@@ -31,11 +35,11 @@ test.describe("recommended extensions — requires probe", () => {
     await page.getByTestId("package-browser").waitFor({ state: "visible", timeout: 15_000 });
 
     // The recommended list loads async (server enrich + requirement probe).
-    const requiresBadge = page.getByTestId("recommended-requires-pi-agent-browser");
+    const requiresBadge = page.getByTestId("recommended-requires-pi-dashboard-video-transcription");
     await expect(requiresBadge).toBeVisible({ timeout: 30_000 });
 
     // The badge names the declared binary requirement.
-    await expect(requiresBadge).toContainText("agent-browser");
+    await expect(requiresBadge).toContainText("ffmpeg");
 
     // Entries WITHOUT a `requires` declaration carry no requires row.
     await expect(

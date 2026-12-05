@@ -34,10 +34,21 @@ declare module "@earendil-works/pi-coding-agent" {
     exec(
       command: string,
       args: string[],
-      options?: { timeout?: number },
+      options?: { timeout?: number; signal?: AbortSignal },
     ): Promise<{ stdout: string; stderr: string; code: number; killed: boolean; truncated: boolean }>;
+    /** Registered tools (throws while extensions are still loading). */
+    getAllTools(): Array<{ name: string; sourceInfo?: { path?: string; source?: string } }>;
     events: EventBus;
   }
+
+  /** Output truncation helpers (dist/core/tools/truncate.d.ts), used by the `browser` tool. */
+  export const DEFAULT_MAX_BYTES: number;
+  export const DEFAULT_MAX_LINES: number;
+  export function formatSize(bytes: number): string;
+  export function truncateHead(
+    content: string,
+    options?: { maxLines?: number; maxBytes?: number },
+  ): { content: string; truncated: boolean; totalLines: number; totalBytes: number; outputLines: number; outputBytes: number };
 }
 
 declare module "@earendil-works/pi-ai" {

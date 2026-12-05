@@ -12,9 +12,15 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Added
 
+- The bridge now ships its own `browser` tool (agent-browser wrapper): one isolated browser per pi session (`--session pi-<hash>`), quote-aware arguments, own-only shutdown, CLI floor 0.41.2, one-shot start repair, relay/`file://` hints and a warning when `npm:pi-agent-browser` is still installed. Opt out with `PI_DASHBOARD_BROWSER_TOOL=off`.
+
 ### Changed
 
+- `pi-agent-browser` is no longer in the recommended extensions; install the CLI with `npm install -g agent-browser && agent-browser install`. Migration: remove `npm:pi-agent-browser` from `packages` in `~/.pi/agent/settings.json` (keep it if the bridge is disabled or `PI_DASHBOARD_BROWSER_TOOL=off`). The new tool does not support Windows yet.
+
 ### Fixed
+
+- `browser` tool: `eval "…"` and quoted arguments work, shutdown no longer closes other sessions' browsers.
 
 ## [0.12.1] - 2026-12-05
 
