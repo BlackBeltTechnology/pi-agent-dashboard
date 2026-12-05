@@ -158,6 +158,8 @@ describe("step 8b routing", () => {
       onFollowupSent: (text) => h.buffer.push({ text }), // would hold the RAW text if it leaked
     });
     await handler.handle(prompt("/btw:summarize"));
+    // The side-thread op is detached from the inbound pump: wait for its completion.
+    await vi.waitFor(() => expect(h.buffer.entries()).toHaveLength(1));
     const entries = h.buffer.entries();
     expect(entries).toHaveLength(1);
     expect(entries[0].text).toContain("SUMMARY-X");
@@ -176,6 +178,8 @@ describe("step 8b routing", () => {
     const sessionPrompt = vi.fn();
     const handler = createCommandHandler(pi as never, "s1", { eventSink: vi.fn(), btw: h.ctl, sessionPrompt });
     await handler.handle(prompt("/btw hi"));
+    // The side-thread op is detached from the inbound pump: wait for its completion.
+    await vi.waitFor(() => expect(h.lastState()?.thread?.turns[0]?.question).toBe("hi"));
     expect(h.feedback.length).toBeGreaterThanOrEqual(1);
     expect(h.states().length).toBeGreaterThanOrEqual(1);
     expect(pi.sendUserMessage).not.toHaveBeenCalled();

@@ -143,6 +143,20 @@ const UNAVAILABLE = "side thread unavailable";
 const INJECT_HEADING = "Context from my side thread (/btw) — exchanges since the last hand-off:";
 const SUMMARY_HEADING = "Summary of my side thread (/btw):";
 
+/**
+ * Run a side-thread operation WITHOUT awaiting it. The bridge's inbound pump is
+ * serialized (connection.ts), so awaiting a whole model call there would hold
+ * every later message — main `abort`, `send_prompt`, side Stop — until the
+ * answer ends. The controller reserves its in-flight slot synchronously, so a
+ * later command still sees it (busy / abort). Logs the error class only.
+ * See change: add-btw-side-thread (design D1, D8).
+ */
+export function detachBtwOp(op: Promise<void>): void {
+  op.catch((err: unknown) => {
+    console.error(`[dashboard] side thread: operation failed (${err instanceof Error ? err.name : "error"})`);
+  });
+}
+
 /** Whether a `btw_command` spends one token of the prompt allowance (design D2 "Rate bound"). */
 export function btwOpDrawsAllowance(cmd: { op?: unknown; text?: unknown; mode?: unknown }): boolean {
   switch (cmd.op) {

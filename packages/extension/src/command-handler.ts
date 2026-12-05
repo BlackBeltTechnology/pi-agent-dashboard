@@ -5,6 +5,7 @@ import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { type ParsedBtwCommand, parseBtwCommand } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
+import { detachBtwOp } from "./btw-controller.js";
 import { resolveDashboardPorts } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import { imageBlockData, imageBlockMime } from "@blackbelt-technology/pi-dashboard-shared/image-block.js";
 import { diffOr } from "@blackbelt-technology/pi-dashboard-shared/platform/git.js";
@@ -473,7 +474,8 @@ async function routeBtwPrompt(
     feedback("completed", "the side thread opens in the dashboard — use /btw <question> there");
     return;
   }
-  await options.btw.handlePrompt(cmd);
+  // Detached: never hold the serialized inbound pump for a whole model call.
+  detachBtwOp(Promise.resolve(options.btw.handlePrompt(cmd)));
 }
 
 export interface CommandHandler {

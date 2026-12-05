@@ -9,7 +9,7 @@ import type { ServerToExtensionMessage, TranscriptRequestMessage } from "@blackb
 import { decideTranscriptRequest } from "@blackbelt-technology/pi-dashboard-shared/transcript-request-guard.js";
 import { applyAutoNameRestore } from "../auto-session-namer.js";
 import { routeGitInfoRefresh } from "../bridge-polling.js";
-import { btwOpDrawsAllowance } from "../btw-controller.js";
+import { btwOpDrawsAllowance, detachBtwOp } from "../btw-controller.js";
 import type { McpTokenMintedPayload } from "../mcp-token-delivery.js";
 import { refreshAfterCredentialsReload } from "../model-refresh.js";
 import { emitPendingPrompts } from "../pending-prompt-emitter.js";
@@ -82,7 +82,8 @@ export async function handleInboundMessage(inst: BridgeInstance, data: unknown):
       inst.btw?.noteRefusal("rate_limited", "side thread: inbound command rate limit reached — retry shortly");
       return;
     }
-    await inst.btw?.handleCommand(msg as never, "browser");
+    // Detached: never hold the serialized inbound pump for a whole model call.
+    if (inst.btw) detachBtwOp(inst.btw.handleCommand(msg as never, "browser"));
     return;
   }
   const gated = turnStartingCommand(msg as { type?: unknown; action?: unknown });

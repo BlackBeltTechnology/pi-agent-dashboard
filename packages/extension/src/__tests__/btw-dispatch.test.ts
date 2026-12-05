@@ -40,7 +40,10 @@ function setup(rate = "30/10", extra: Record<string, unknown> = {}) {
 describe("rate bound (E18, E19)", () => {
   it("E18: 30 asks are answered at 30/10; the 31st is refused naming the limit and makes no model call", async () => {
     const { h, run, feedbacks } = setup("30/10");
-    for (let i = 0; i < 30; i++) await run({ type: "btw_command", op: "ask", text: `q${i}` });
+    for (let i = 0; i < 30; i++) {
+      await run({ type: "btw_command", op: "ask", text: `q${i}` });
+      await h.ctl.whenIdle(); // dispatch is detached: await each answer's completion
+    }
     expect(h.streamSimple).toHaveBeenCalledTimes(30);
     expect(feedbacks()).toEqual([]);
     await run({ type: "btw_command", op: "ask", text: "q31" });
@@ -92,6 +95,39 @@ describe("rate bound (E18, E19)", () => {
   });
 });
 
+describe("serialized inbound pump is never held by a side-thread call (F21/F22 regression)", () => {
+  it("btw_command ask dispatch settles while the side answer is still streaming, so a later abort is processed", async () => {
+    const { h, run } = setup();
+    h.setStreaming(true);
+    h.queue({ deltas: ["abc"], hold: deferred() });
+    let settled = false;
+    const dispatched = run({ type: "btw_command", op: "ask", text: "q" }).then(() => { settled = true; });
+    for (let i = 0; i < 5; i++) await tick();
+    expect(settled).toBe(true);
+    await dispatched;
+    for (let i = 0; i < 5 && h.ctl.snapshot().inFlight?.partial !== "abc"; i++) await tick();
+    expect(h.ctl.snapshot().inFlight?.partial).toBe("abc");
+    await run({ type: "btw_command", op: "abort" });
+    await h.ctl.whenIdle();
+    expect(h.streamCalls[0].options.signal.aborted).toBe(true);
+    expect(h.records().find((r) => r.kind === "turn")).toMatchObject({ status: "stopped", answer: "abc" });
+  });
+
+  it("send_prompt '/btw q' settles while the side answer is still streaming", async () => {
+    const { h } = setup();
+    h.queue({ deltas: ["abc"], hold: deferred() });
+    const pi = { sendUserMessage: vi.fn(), getCommands: vi.fn().mockReturnValue([]), on: vi.fn() };
+    const handler = createCommandHandler(pi as never, "S1", { eventSink: vi.fn(), btw: h.ctl });
+    let settled = false;
+    const handled = Promise.resolve(handler.handle({ type: "send_prompt", sessionId: "S1", text: "/btw q" } as never)).then(() => { settled = true; });
+    for (let i = 0; i < 5; i++) await tick();
+    expect(settled).toBe(true);
+    await handled;
+    expect(h.streamSimple).toHaveBeenCalledTimes(1);
+    expect(pi.sendUserMessage).not.toHaveBeenCalled();
+  });
+});
+
 describe("abort independence (X4, X5)", () => {
   function withMainAbort() {
     const abort = vi.fn();
@@ -127,6 +163,7 @@ describe("abort independence (X4, X5)", () => {
     expect(h.streamCalls[0].options.signal.aborted).toBe(false);
     hold.resolve();
     await turn;
+    await h.ctl.whenIdle();
     expect(h.records().find((r) => r.kind === "turn")).toMatchObject({ status: "done", answer: "full answer" });
   });
 });
