@@ -1,18 +1,41 @@
 /**
  * Electron app auto-updater using electron-updater + GitHub Releases.
  * Checks on launch and every 24 hours.
+ *
+ * A *consented update attempt* runs from the user's **Download** click until
+ * it fails, is replaced by a new Download, or the process exits:
+ *   idle → downloading → [staging, darwin only] → downloaded
+ * On darwin, electron-updater emits `update-downloaded` BEFORE Squirrel.Mac has
+ * fetched and validated the ZIP; Squirrel failures arrive later as `error`
+ * events, so `staging` lasts until Electron's native `update-downloaded`.
+ * No scheduled check runs while bytes are in flight (downloading/staging), so
+ * every error in those states belongs to the attempt. The first one is
+ * reported once via `onDownloadError`. See change: add-macos-update-zip (D5).
  */
 
 // electron-updater is a runtime dependency that only works in packaged apps.
 // In dev mode, we skip it entirely.
 
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24h
+/** Bound on macOS Squirrel staging before the attempt is reported as failed. */
+export const STAGING_TIMEOUT_MS = 30 * 60_000;
+
+/** What a consented update attempt that failed reports to the UI. */
+export interface UpdateFailureInfo {
+  version: string;
+  cause: string;
+  logPath: string | null;
+}
 
 export interface AppUpdateCallbacks {
   onUpdateAvailable: (version: string) => void;
   onUpdateDownloaded: (version: string) => void;
   onError: (error: Error) => void;
+  /** First failure of a consented attempt (Download click → restart). */
+  onDownloadError?: (info: UpdateFailureInfo) => void;
 }
+
+export type UpdateAttemptState = "idle" | "downloading" | "staging" | "downloaded";
 
 export type UpdateErrorSeverity = "debug" | "warn" | "error";
 
@@ -20,9 +43,23 @@ export type UpdateErrorSeverity = "debug" | "warn" | "error";
 export type ManualCheckResult =
   | { type: "up-to-date"; version: string }
   | { type: "update-available"; version: string }
+  | { type: "pending"; version: string }
   | { type: "error"; message: string };
 
 let intervalTimer: ReturnType<typeof setInterval> | null = null;
+let stagingTimer: ReturnType<typeof setTimeout> | null = null;
+let attemptState: UpdateAttemptState = "idle";
+let attempt: { id: number; version: string } | null = null;
+let attemptSeq = 0;
+let checksInFlight = 0;
+let activeCallbacks: AppUpdateCallbacks | null = null;
+
+/** Current consented-attempt state (diagnostics + tests). */
+export function getUpdateAttemptState(): UpdateAttemptState {
+  return attemptState;
+}
+
+const bytesInFlight = () => attemptState === "downloading" || attemptState === "staging";
 
 /**
  * Classify an `autoUpdater` error by severity so callers can route it to the
@@ -45,6 +82,29 @@ export function classifyUpdateError(err: Error): UpdateErrorSeverity {
   return "warn";
 }
 
+const SIGNATURE_RE = /signature|codesign|code sign|not signed|designated requirement|squirrel|shipit/;
+
+/**
+ * User-facing cause for a failed consented attempt. Pure and platform-aware:
+ * macOS-specific advice (the DMG, Squirrel's signature check) never shows on
+ * Windows or Linux.
+ */
+export function describeUpdateError(err: unknown, platform: NodeJS.Platform): string {
+  const code = (err as { code?: unknown })?.code;
+  const msg = (err instanceof Error ? err.message : String(err ?? "")).toLowerCase();
+  if (code === "ERR_UPDATER_ZIP_FILE_NOT_FOUND") {
+    return "This release has no macOS update package — install the DMG from the Releases page.";
+  }
+  if (code === "ERR_UPDATER_INVALID_SIGNATURE" || SIGNATURE_RE.test(msg)) {
+    return platform === "darwin"
+      ? "macOS rejected the update's signature — install the DMG manually."
+      : "The update's signature could not be verified. Download the installer from the Releases page.";
+  }
+  return "The update could not be downloaded or installed. Download it from the Releases page; details are in the log file.";
+}
+
+const STAGING_TIMEOUT_CAUSE = "macOS did not finish preparing the update — install the DMG manually.";
+
 /**
  * Absolute path to the Electron main-process log file the updater writes to.
  * Resolved via `app.getPath('logs')`. Returns null when electron's `app` is
@@ -63,6 +123,10 @@ export function getUpdateLogPath(): string | null {
 
 /** Append a severity-tagged line to the update log file. Best-effort. */
 function logUpdate(severity: UpdateErrorSeverity, msg: string): void {
+  if (_testLogSink) {
+    _testLogSink(severity, msg);
+    return;
+  }
   const logPath = getUpdateLogPath();
   if (!logPath) return;
   try {
@@ -84,6 +148,78 @@ function logUpdate(severity: UpdateErrorSeverity, msg: string): void {
 let _testAutoUpdater: any = null;
 export function __setTestAutoUpdater(mock: any): void {
   _testAutoUpdater = mock;
+}
+let _testNativeUpdater: any = null;
+/** Test seam: stands in for Electron's native `autoUpdater` (Squirrel.Mac). */
+export function __setTestNativeUpdater(mock: any): void {
+  _testNativeUpdater = mock;
+}
+let _testPlatform: NodeJS.Platform | null = null;
+export function __setTestPlatform(platform: NodeJS.Platform | null): void {
+  _testPlatform = platform;
+}
+let _testLogSink: ((severity: UpdateErrorSeverity, msg: string) => void) | null = null;
+export function __setTestLogSink(sink: ((severity: UpdateErrorSeverity, msg: string) => void) | null): void {
+  _testLogSink = sink;
+}
+
+const platform = (): NodeJS.Platform => _testPlatform ?? process.platform;
+
+function getNativeUpdater(): any | null {
+  if (_testNativeUpdater) return _testNativeUpdater;
+  try {
+    return require("electron").autoUpdater ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function clearStagingTimer(): void {
+  if (stagingTimer) clearTimeout(stagingTimer);
+  stagingTimer = null;
+}
+
+/** Report the first failure of the current attempt, then end it (→ idle). */
+function reportAttemptFailure(err: unknown, cause?: string): void {
+  if (!attempt) return;
+  const { version } = attempt;
+  attempt = null;
+  attemptState = "idle";
+  clearStagingTimer();
+  activeCallbacks?.onDownloadError?.({
+    version,
+    cause: cause ?? describeUpdateError(err, platform()),
+    logPath: getUpdateLogPath(),
+  });
+}
+
+/** An `error` belongs to the attempt unless a check could have raised it. */
+function isAttemptError(): boolean {
+  if (!attempt) return false;
+  if (bytesInFlight()) return true;
+  return attemptState === "downloaded" && checksInFlight === 0;
+}
+
+/** Every check this module issues is tracked so its errors are not misattributed. */
+function trackedCheck(autoUpdater: any): Promise<any> {
+  checksInFlight++;
+  let p: Promise<any>;
+  try {
+    p = Promise.resolve(autoUpdater.checkForUpdates());
+  } catch (err) {
+    p = Promise.reject(err);
+  }
+  return p.finally(() => {
+    checksInFlight--;
+  });
+}
+
+function scheduledCheck(autoUpdater: any): void {
+  if (bytesInFlight()) {
+    logUpdate("debug", `scheduled check skipped: update ${attempt?.version} is ${attemptState}`);
+    return;
+  }
+  trackedCheck(autoUpdater).catch(() => {});
 }
 
 function getAutoUpdater(): any | null {
@@ -110,35 +246,68 @@ export function initAutoUpdater(callbacks: AppUpdateCallbacks): () => void {
 
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = true;
+  // A (re-)init starts with no attempt in flight.
+  clearStagingTimer();
+  attemptState = "idle";
+  attempt = null;
+  checksInFlight = 0;
+  activeCallbacks = callbacks;
 
   autoUpdater.on("update-available", (info: any) => {
     callbacks.onUpdateAvailable(info.version);
   });
 
   autoUpdater.on("update-downloaded", (info: any) => {
+    if (attemptState === "downloading") {
+      if (platform() === "darwin") {
+        // Squirrel.Mac still has to fetch + validate the ZIP.
+        attemptState = "staging";
+        clearStagingTimer();
+        stagingTimer = setTimeout(() => {
+          logUpdate("error", `macOS staging of ${attempt?.version} did not finish within ${STAGING_TIMEOUT_MS / 60_000} min`);
+          reportAttemptFailure(null, STAGING_TIMEOUT_CAUSE);
+        }, STAGING_TIMEOUT_MS);
+      } else {
+        attemptState = "downloaded";
+      }
+    }
     callbacks.onUpdateDownloaded(info.version);
   });
+
+  // Squirrel.Mac has fetched and validated the ZIP: staging is over.
+  const nativeUpdater = platform() === "darwin" ? getNativeUpdater() : null;
+  const onNativeDownloaded = () => {
+    if (attemptState === "staging") {
+      clearStagingTimer();
+      attemptState = "downloaded";
+    }
+  };
+  nativeUpdater?.on?.("update-downloaded", onNativeDownloaded);
 
   autoUpdater.on("error", (err: Error) => {
     // Surface to the log file with a severity tier — never silently swallow.
     const severity = classifyUpdateError(err);
     logUpdate(severity, `${err?.message || err}\n${err?.stack || ""}`.trim());
     callbacks.onError(err);
+    if (isAttemptError()) reportAttemptFailure(err);
   });
 
   // Initial check after 60s
-  const initialTimer = setTimeout(() => {
-    autoUpdater.checkForUpdates().catch(() => {});
-  }, 60_000);
+  const initialTimer = setTimeout(() => scheduledCheck(autoUpdater), 60_000);
 
   // Periodic check
-  intervalTimer = setInterval(() => {
-    autoUpdater.checkForUpdates().catch(() => {});
-  }, CHECK_INTERVAL_MS);
+  intervalTimer = setInterval(() => scheduledCheck(autoUpdater), CHECK_INTERVAL_MS);
 
   return () => {
     clearTimeout(initialTimer);
     if (intervalTimer) clearInterval(intervalTimer);
+    intervalTimer = null;
+    clearStagingTimer();
+    nativeUpdater?.removeListener?.("update-downloaded", onNativeDownloaded);
+    attemptState = "idle";
+    attempt = null;
+    checksInFlight = 0;
+    activeCallbacks = null;
   };
 }
 
@@ -153,9 +322,14 @@ export async function checkForUpdatesNow(): Promise<ManualCheckResult> {
   if (!autoUpdater) {
     return { type: "error", message: "Updater unavailable" };
   }
+  // A consented download/staging holds electron-updater's shared download
+  // promise; a check now could offer (and start) a second one.
+  if (bytesInFlight() && attempt) {
+    return { type: "pending", version: attempt.version };
+  }
 
   try {
-    const result = await autoUpdater.checkForUpdates();
+    const result = await trackedCheck(autoUpdater);
     const info = result?.updateInfo;
     // electron-updater resolves `isUpdateAvailable` on v6; fall back to a
     // version comparison against the running app when absent.
@@ -183,16 +357,31 @@ export async function checkForUpdatesNow(): Promise<ManualCheckResult> {
 }
 
 /**
- * Download and install the pending update.
- * The app will restart after installation.
+ * Start a consented update attempt for `version` (the version from the
+ * `update-available` event the user clicked Download on). A new call replaces
+ * the previous attempt. After download, autoInstallOnAppQuit handles restart.
  */
-export function downloadAndInstall(): void {
+export function downloadAndInstall(version: string): void {
   const autoUpdater = getAutoUpdater();
-  // After download completes, autoInstallOnAppQuit will handle restart.
-  // downloadUpdate() returns a Promise that rejects on failure; the 'error'
-  // listener logs it, so swallow the rejection here to avoid an unhandled
-  // promise rejection. See CodeRabbit review on PR #192.
-  autoUpdater?.downloadUpdate?.()?.catch(() => {});
+  if (!autoUpdater) return;
+  clearStagingTimer();
+  const id = ++attemptSeq;
+  attempt = { id, version };
+  attemptState = "downloading";
+  // downloadUpdate() rejects on failure, usually alongside an `error` event;
+  // reportAttemptFailure reports once per attempt, so the second is a no-op.
+  // A rejection from a replaced attempt is ignored.
+  let pending: unknown;
+  try {
+    pending = autoUpdater.downloadUpdate?.();
+  } catch (err) {
+    pending = Promise.reject(err);
+  }
+  if (pending && typeof (pending as Promise<unknown>).catch === "function") {
+    (pending as Promise<unknown>).catch((err) => {
+      if (attempt?.id === id) reportAttemptFailure(err);
+    });
+  }
 }
 
 /**

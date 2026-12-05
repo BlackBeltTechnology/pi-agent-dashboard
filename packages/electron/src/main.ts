@@ -96,6 +96,7 @@ import fs from "node:fs";
 import { isProcessAlive } from "@blackbelt-technology/pi-dashboard-shared/platform/process.js";
 import { handleCheckForUpdates, setupAppMenu, showDoctorDialog } from "./lib/app-menu.js";
 import { downloadAndInstall, initAutoUpdater, quitAndInstall } from "./lib/app-updater.js";
+import { showUpdateFailureDialog } from "./lib/update-dialogs.js";
 import { createAttachEvaluator } from "./lib/attach-evaluation.js";
 import { registerBundledBridgeExtension } from "./lib/bridge-register.js";
 import { startBrowserHost } from "./lib/browser-host/electron-main.js";
@@ -673,9 +674,10 @@ function startUpdaters(): void {
         buttons: ["Download", "Later"],
         defaultId: 0,
       }).then(({ response }) => {
-        // autoDownload is disabled; consent triggers the download. The
-        // update-downloaded handler below applies it via quitAndInstall().
-        if (response === 0) downloadAndInstall();
+        // autoDownload is disabled; consent starts an update attempt for this
+        // version. The update-downloaded handler below applies it via
+        // quitAndInstall(); a failure surfaces through onDownloadError.
+        if (response === 0) downloadAndInstall(version);
       });
     },
     onUpdateDownloaded: (version) => {
@@ -696,6 +698,18 @@ function startUpdaters(): void {
     // Errors are logged with a severity tier inside app-updater's error
     // listener (electron-main.log); no user-facing dialog for background checks.
     onError: () => {},
+    // A consented attempt failed (download, macOS staging or quitAndInstall):
+    // tell the user once. Undo the "Restart Now" quitting state so closing the
+    // window hides to tray again. See change: add-macos-update-zip (D5).
+    onDownloadError: (info) => {
+      void showUpdateFailureDialog(info, {
+        showMessageBox: (options) => dialog.showMessageBox(options),
+        openExternal: safeOpenExternal,
+        resetQuitState: () => {
+          isQuitting = false;
+        },
+      });
+    },
   });
 }
 
