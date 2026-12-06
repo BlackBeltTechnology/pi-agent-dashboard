@@ -18,8 +18,9 @@ import { useCallback, useEffect, useRef } from "react";
 import type { DiscoveredServerInfo } from "../components/connectivity/ServerSelector.js";
 import type { ToastVariant } from "../components/primitives/Toast.js";
 import { EMPTY_CANVAS_STATE, reduceCanvasChip, reduceCanvasIntent } from "../lib/canvas/canvas-gate.js";
+import { applyBtwDelta, applyBtwSnapshot } from "../lib/chat/btw-state.js";
 import { foldLiveEvents, type QueuedLiveEvent } from "../lib/chat/coalesce-live-events.js";
-import { addInteractiveRequest, addNotify, applyPromptReceived, carryInteractiveRequests, carryPendingPrompt, createInitialState, dismissInteractiveRequest, finalizeBackfillSegment, reduceCarriedEvent, reduceEvent, reseatTimedNotifies, retailPendingInteractiveRows, seedRunningToolCall, type SessionState } from "../lib/chat/event-reducer.js";
+import { addInteractiveRequest, addNotify, applyPromptReceived, carryInteractiveRequests, carryPendingPrompt, createInitialState, dismissInteractiveRequest, finalizeBackfillSegment, reduceCarriedEvent, reduceEvent, reseatTimedNotifies, retailPendingInteractiveRows, type SessionState, seedRunningToolCall } from "../lib/chat/event-reducer.js";
 import {
   createHistoryGapRow,
   createHistoryGapState,
@@ -36,12 +37,12 @@ import type { ReplayPersister } from "../lib/replay/replay-persist.js";
 import { removeLookupOnly } from "../lib/session/lookup-merge.js";
 import { inferPlatform, pathKey, resolveSessionGroupPath } from "../lib/session/session-grouping.js";
 import { clearRecoveryOffer, setRecoveryOffer } from "../lib/state/recovery-offer-bus.js";
+import { pushSpawnErrorToast } from "../lib/state/spawn-error-toast-bus.js";
 import {
   dismissSudoCredentialRequest,
   setSudoCredentialCache,
   setSudoCredentialRequest,
 } from "../lib/state/sudo-credential-bus.js";
-import { pushSpawnErrorToast } from "../lib/state/spawn-error-toast-bus.js";
 import { clearTerminalLimitNotices, showTerminalLimitNotice } from "../lib/state/terminal-limit-notice-store.js";
 import { isVisibleCwd } from "../lib/util/cwd-visibility.js";
 import type { OpenSpecGetInflight } from "./useOpenSpecReconcile.js";
@@ -919,6 +920,30 @@ export function useMessageHandler(
         scheduleLiveFlush();
         break;
       }
+
+      // Side thread (`/btw`): the bridge's snapshot replaces the slice; a delta
+      // appends to the in-flight partial when it matches (turn id, newer seq).
+      // Never touches `messages`. See change: add-btw-side-thread.
+      case "btw_state":
+        if (!msg.state || typeof msg.state !== "object") break;
+        setSessionStates((prev) => {
+          const next = new Map(prev);
+          next.set(msg.sessionId, applyBtwSnapshot(prev.get(msg.sessionId) ?? createInitialState(), msg.state));
+          return next;
+        });
+        break;
+
+      case "btw_delta":
+        setSessionStates((prev) => {
+          const current = prev.get(msg.sessionId);
+          if (!current) return prev;
+          const folded = applyBtwDelta(current, msg);
+          if (folded === current) return prev;
+          const next = new Map(prev);
+          next.set(msg.sessionId, folded);
+          return next;
+        });
+        break;
 
       // Bridge ack for an idle-scoped optimistic send. fresh:true promotes the
       // pendingPrompt bubble to "sent"; fresh:false drops it (the send raced

@@ -55,8 +55,8 @@ describe("stored base hint is re-validated at use (SE9)", () => {
 
   const everyArgv = () => argvs.flat();
 
-  it.each(["-x", "--detach", "--upload-pack=x"])("worktreeDiffStat ignores hint %j and uses the default base", (hint) => {
-    const wt = addWorktree({ cwd: repo, base: "main", newBranch: "feat/h" });
+  it.each(["-x", "--detach", "--upload-pack=x"])("worktreeDiffStat ignores hint %j and uses the default base", async (hint) => {
+    const wt = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/h" });
     expect(wt.ok).toBe(true);
     if (!wt.ok) return;
     argvs.length = 0;
@@ -68,8 +68,8 @@ describe("stored base hint is re-validated at use (SE9)", () => {
     expect(argvs.some((a) => a[0] === "rev-parse" && a.includes("--verify") && a.includes(hint))).toBe(false);
   });
 
-  it.each(["-x", "--detach"])("mergeWorktree ignores hint %j: merges into the default base, never passes it to git", (hint) => {
-    const wt = addWorktree({ cwd: repo, base: "main", newBranch: "feat/m" });
+  it.each(["-x", "--detach"])("mergeWorktree ignores hint %j: merges into the default base, never passes it to git", async (hint) => {
+    const wt = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/m" });
     expect(wt.ok).toBe(true);
     if (!wt.ok) return;
     writeFileSync(join(wt.path, "a.txt"), "a\n");

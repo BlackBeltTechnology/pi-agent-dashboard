@@ -2,8 +2,18 @@
  * State replay — synthesizes dashboard events from pi session entries
  * so the browser can rebuild the chat view after a reconnect or DB reset.
  */
+
+import {
+  BTW_ENTRY_TYPE,
+  BTW_STATE_EVENT,
+  type BtwStateSnapshot,
+  computeBtwStaleness,
+  emptyBtwState,
+  foldBtwEntries,
+  toBtwThreadView,
+} from "./btw.js";
 import type { EventForwardMessage } from "./protocol.js";
-import { drainableEntryUsage, usageToTotals, type EntryUsage } from "./usage-totals.js";
+import { drainableEntryUsage, type EntryUsage, usageToTotals } from "./usage-totals.js";
 
 /**
  * Convert pi session entries (from ctx.sessionManager.getBranch())
@@ -46,6 +56,11 @@ import { drainableEntryUsage, usageToTotals, type EntryUsage } from "./usage-tot
  *   entry type. See change: update-flows-plugin (D3, G5).
  * @param opts.stats Optional out-param: `pluginEntriesReplayed` += emitted
  *   declared-entry events (health counter).
+ * @param opts.btwEntries All session entries (not only the branch) for the
+ *   session-scoped side-thread fold. Default: `entries`. Core-reserved
+ *   `dashboard.btw` entries never emit `custom_entry`; when any is present a
+ *   single `btw_state` snapshot event is appended.
+ *   See change: add-btw-side-thread (design D3).
  */
 export function replayEntriesAsEvents(
   sessionId: string,
@@ -56,6 +71,7 @@ export function replayEntriesAsEvents(
     replayEntryTypes?: Iterable<string>;
     hiddenEntryTypes?: Iterable<string>;
     stats?: { pluginEntriesReplayed: number };
+    btwEntries?: readonly unknown[];
   },
 ): EventForwardMessage[] {
   const messages: EventForwardMessage[] = [];
@@ -67,7 +83,8 @@ export function replayEntriesAsEvents(
   // idempotent reducer rebuilds identically to the live path.
   // See change: replay-persisted-flow-runs; update-flows-plugin (D3).
   const replayTypes = new Set<string>(opts?.replayEntryTypes ?? []);
-  const hiddenTypes = new Set<string>([...replayTypes, ...(opts?.hiddenEntryTypes ?? [])]);
+  const hiddenTypes = new Set<string>([...replayTypes, ...(opts?.hiddenEntryTypes ?? []), BTW_ENTRY_TYPE]);
+  replayTypes.delete(BTW_ENTRY_TYPE); // core-reserved: never a plugin replay record
   const pluginEntryRecords: Array<{ seq: number; eventType: string; data: unknown; ts: number }> = [];
 
   let currentModel = "";
@@ -319,7 +336,28 @@ export function replayEntriesAsEvents(
   }
   if (opts?.stats) opts.stats.pluginEntriesReplayed += pluginEntryRecords.length;
 
+  const btwSnapshot = replayBtwSnapshot(opts?.btwEntries ?? entries, entries);
+  if (btwSnapshot) {
+    messages.push(makeEvent(sessionId, BTW_STATE_EVENT, Date.now(), { state: btwSnapshot }));
+  }
+
   return messages;
+}
+
+/**
+ * Fold side-thread records into one snapshot, or null when the session has
+ * none. `branch` feeds staleness. See change: add-btw-side-thread (D3, D5).
+ */
+export function replayBtwSnapshot(allEntries: readonly unknown[], branch: readonly unknown[]): BtwStateSnapshot | null {
+  const any = allEntries.some((e: any) => e && e.type === "custom" && e.customType === BTW_ENTRY_TYPE);
+  if (!any) return null;
+  const { thread, unknownVersion } = foldBtwEntries(allEntries);
+  return {
+    ...emptyBtwState(),
+    thread: toBtwThreadView(thread),
+    staleness: thread ? computeBtwStaleness(thread.seed, branch) : null,
+    ...(unknownVersion ? { unknownVersion: true } : {}),
+  };
 }
 
 function makeEvent(

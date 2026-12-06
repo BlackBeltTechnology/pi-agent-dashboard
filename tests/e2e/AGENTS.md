@@ -106,6 +106,7 @@ One row per file.
 | `blackhole-session-pipeline.spec.ts` | → `blackhole-session-pipeline.spec.ts.AGENTS.md` |
 | `bridge-contention-health.spec.ts` | → `bridge-contention-health.spec.ts.AGENTS.md` |
 | `bridge-inbound-bounds.spec.ts` | → `bridge-inbound-bounds.spec.ts.AGENTS.md` |
+| `btw-side-thread-*.spec.ts` | L3 `/btw`: P1, F16–F24; glue `helpers/btw-side-thread.ts`. See change: add-btw-side-thread. |
 | `browser-relay.spec.ts` | → `browser-relay.spec.ts.AGENTS.md` |
 | `bus-client-goal-plugin-action.spec.ts` | → `bus-client-goal-plugin-action.spec.ts.AGENTS.md` |
 | `chat-attachment-two-phase.spec.ts` | → `chat-attachment-two-phase.spec.ts.AGENTS.md` |

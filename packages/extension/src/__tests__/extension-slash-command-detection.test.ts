@@ -9,8 +9,9 @@
  *
  * regression: see openspec/changes/fix-extension-slash-commands-in-dashboard/
  */
-import { describe, it, expect } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
+  filterHiddenCommands,
   isExtensionSlashCommand,
   isHeadlessRpcSession,
 } from "../bridge-context.js";
@@ -110,5 +111,24 @@ describe("isHeadlessRpcSession", () => {
     expect(
       isHeadlessRpcSession({ PI_DASHBOARD_SPAWNED: "1" }, ["node", "pi", "--mode", "interactive"]),
     ).toBe(false);
+  });
+});
+
+// test-plan #E6 — add-btw-side-thread: `btw` / `btw:*` are dashboard-native.
+describe("btw command names are dashboard-native (E6)", () => {
+  const list = [
+    { name: "btw", source: "extension" },
+    { name: "btw:tangent", source: "extension" },
+    { name: "btwx", source: "extension" },
+  ];
+
+  it("isExtensionSlashCommand: btw and btw:* are false, btwx stays true", () => {
+    expect(isExtensionSlashCommand("/btw:tangent idea", list)).toBe(false);
+    expect(isExtensionSlashCommand("/btw", list)).toBe(false);
+    expect(isExtensionSlashCommand("/btwx", list)).toBe(true);
+  });
+
+  it("the dashboard command-list filter keeps btwx only", () => {
+    expect(filterHiddenCommands(list).map((c) => c.name)).toEqual(["btwx"]);
   });
 });

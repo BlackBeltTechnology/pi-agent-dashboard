@@ -350,7 +350,10 @@ describe("worktree-create route — per-request timeout disable", () => {
     const routesPath = new URL("../routes/git-routes.ts", import.meta.url);
     const src = readFileSync(routesPath, "utf-8");
     expect(/socket\?\.setTimeout\?\.\(0\)/.test(src)).toBe(true);
-    expect(/reply\.raw\.once\("finish"/.test(src)).toBe(true);
+    // Restore hangs off `close` (normal completion AND client abort), inside the shared
+    // `disableSocketTimeoutForRequest` helper that `/init` and the worktree routes call.
+    // See change: make-worktree-add-async.
+    expect(/reply\.raw\.once\("close"/.test(src)).toBe(true);
     expect(/socket\.setTimeout\(prevTimeout\)/.test(src)).toBe(true);
   });
 

@@ -58,11 +58,12 @@ The command handler SHALL process `send_prompt` text in this exact order:
 6. Check for `/new` → spawn new session in same cwd
 7. Check for `/model provider/id` → model switch via `setModel` callback
 8. (Removed.) The bridge SHALL NOT look up flow names itself. A typed `/<flow-name> [task]` is a command pi-flows registered for that flow and is handled by step 9; the step number is kept so cross-references stay valid.
+8b. Check for `/btw` or `/btw:<sub>` (first token of the raw text, single- or multi-line, exactly `btw` or `btw:` followed by a subcommand name; evaluated before the multi-line passthrough rule) → side-thread controller (`btw-side-thread` capability). The text SHALL NOT reach the LLM, the steer buffer, the follow-up queue or any pi-registered command of the same name; `btw` and every command name starting `btw:` (including names registered by third-party extensions) SHALL be filtered from the dashboard command list and from extension-slash detection.
 9. Check for `/` prefix matching a known **extension command** (`source: "extension"` in `pi.getCommands()`, excluding `DASHBOARD_NATIVE_COMMANDS` and `__`-prefixed names; evaluated inside `tryDispatchExtensionCommand`, which returns `false` if `getCommands()` throws) → dispatch in-process via `pi.sendUserMessage(text, { expandPromptTemplates: true, deliverAs })`
 10. Check for `/` prefix → fall through to template expansion + `pi.sendUserMessage()` (handles skills, prompt templates, unrecognized slashes)
 11. Default (no `/` prefix) → `pi.sendUserMessage(text, { deliverAs })`, with `deliverAs` defaulting to `"followUp"` (existing passthrough behavior; pi ignores `deliverAs` when idle and queues the message when a run is already starting or streaming)
 
-**Team-confined sessions** (the process carries `PI_EXT_TEAM_TOOLS`): before step 1 the handler SHALL apply the shared `parseSkillCommand` rule. A `/skill:<name>` (single or multi-line) SHALL be expanded only when `<name>` is in the session's effective skill set (`PI_EXT_TEAM_SKILLS`), from that skill's own `SKILL.md`. Otherwise it SHALL be refused with `command_feedback` and `prompt_received { fresh: false }`, and never queued. For all other text, only step 3 (`/compact`) and step 11 (passthrough, sent with prompt-template expansion disabled and without disk or registry expansion) SHALL apply. Steps 1–2 and 4–10 SHALL NOT run in a team-confined session, whatever the input's line structure.
+**Team-confined sessions** (the process carries `PI_EXT_TEAM_TOOLS`): before step 1 the handler SHALL apply the shared `parseSkillCommand` rule. A `/skill:<name>` (single or multi-line) SHALL be expanded only when `<name>` is in the session's effective skill set (`PI_EXT_TEAM_SKILLS`), from that skill's own `SKILL.md`. Otherwise it SHALL be refused with `command_feedback` and `prompt_received { fresh: false }`, and never queued. For all other text, only step 3 (`/compact`) and step 11 (passthrough, sent with prompt-template expansion disabled and without disk or registry expansion) SHALL apply. Steps 1–2 and 4–10 SHALL NOT run in a team-confined session, whatever the input's line structure. A `/btw` or `/btw:<sub>` input SHALL be refused there with `command_feedback` (side thread unavailable) and never sent.
 
 Note: pi-flows management commands (`/flows`, `/flows:new`, `/flows:edit`, `/flows:delete`) are registered by the pi-flows extension via `pi.registerCommand` and are therefore handled by step 9 (`/roles` is in `DASHBOARD_NATIVE_COMMANDS` and handled by the bridge). The flows panel actions (run, delete and set-edit-mode, plus abort, auto and dismiss-summary) travel as `plugin_action` messages with `pluginId: "flows"` to the flows plugin server, which relays them through `ctx.emitEventToSession` (see change: update-flows-plugin). That path is independent of typed-text command routing and is not covered by this requirement.
 
@@ -95,6 +96,24 @@ Note: pi-flows management commands (`/flows`, `/flows:new`, `/flows:edit`, `/flo
 - **WHEN** a team-confined session receives `/ctx-stats` (a registered extension command), `/x` and `/x\nargs` where `x` is an `executable: bash` template in the cwd, and `!id`
 - **THEN** no command is dispatched, no bash runs, no text is sent with `expandPromptTemplates: true`, and each input is either dropped with `prompt_received { fresh: false }` or (multi-line) sent unexpanded
 
+#### Scenario: /btw is routed to the side thread, not to a third-party command
+- **WHEN** `send_prompt` text is `/btw why hold steers?` AND a third-party extension registered a `btw` command
+- **THEN** step 8b SHALL hand the text to the side-thread controller
+- **AND** step 9 SHALL NOT dispatch it to the third-party command and no text SHALL be sent to the main agent
+
+#### Scenario: /btw while streaming is neither steered nor queued
+- **WHEN** the main agent is streaming AND `send_prompt` text is `/btw why?` with delivery `steer`
+- **THEN** step 8b SHALL handle it and the steer buffer and follow-up queue SHALL stay unchanged
+
+#### Scenario: Raw hand-off command is not queued as text
+- **WHEN** the main agent is streaming AND a REST `send_prompt` text is `/btw:summarize`
+- **THEN** the raw text `/btw:summarize` SHALL NOT be steered or queued
+- **AND** only the generated hand-off message MAY be queued, as a side-thread hand-off
+
+#### Scenario: /btwx is not a side-thread command
+- **WHEN** `send_prompt` text is `/btwx hello`
+- **THEN** step 8b SHALL NOT match and later steps SHALL handle the text
+
 ### Requirement: Model command routing
 The command handler SHALL detect `/model provider/id` in `send_prompt` text and route it through the `setModel` callback instead of sending to the LLM. The `/model` command is a TUI-only command in pi and does not work via `session.prompt()` or `sendUserMessage()`.
 
@@ -116,6 +135,7 @@ The command handler SHALL provide a pure helper `isExtensionSlashCommand(text, c
 - The token between the leading `/` and the first space (or end of string) — call it `cmdName` — appears in `commandList` with `source === "extension"`
 - `cmdName` is NOT in `DASHBOARD_NATIVE_COMMANDS` (the same set used by `filterHiddenCommands` in `bridge-context.ts`)
 - `cmdName` does NOT start with `__` (bridge-native hidden commands such as `__dashboard_reload`)
+- `cmdName` is NOT `btw` and does NOT start with `btw:` (side-thread commands are dashboard-native, whoever registers them)
 
 This helper SHALL be exported and used by `tryDispatchExtensionCommand` in `slash-dispatch.ts` (called from the bridge's `sessionPrompt` callback and `command-handler.ts`'s slash else-arm) to gate step 9 of the routing order.
 
@@ -156,6 +176,10 @@ The helper SHALL NOT mutate `commandList` and SHALL NOT call any pi APIs. It is 
 #### Scenario: Rejects non-slash input
 - **WHEN** called with `("hello world", [{ name: "ctx-stats", source: "extension" }])`
 - **THEN** SHALL return `false`
+
+#### Scenario: Rejects third-party btw subcommand
+- **WHEN** called with `("/btw:tangent idea", [{ name: "btw:tangent", source: "extension" }])`
+- **THEN** SHALL return `false` (excluded by the `btw:` prefix rule)
 
 ### Requirement: Global prompt template resolution
 

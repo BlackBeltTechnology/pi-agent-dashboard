@@ -170,6 +170,7 @@ import {
   respawnForRuntimeSwap,
 } from "./browser-handlers/session-action-handler.js";
 import { runLifecycleAction } from "./browser-handlers/session-lifecycle.js";
+import { sendPromptExplainingBtwRefusal } from "./btw-gate.js";
 import { buildPluginSendPrompt } from "./build-plugin-send-prompt.js";
 import { createCommitDraftRelay } from "./commit-draft-relay.js";
 import { readRawConfig, seedWindowsSourceSettings, writeConfigPartial } from "./config-api.js";
@@ -4561,8 +4562,15 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
                 set.add(handler);
                 return () => set.delete(handler);
               },
+              // Side-thread gate (D2): a `/btw` prompt for a session without the
+              // capability is refused with an explanation in its chat.
+              // See change: add-btw-side-thread.
               sendToSession: (sessionId, text, opts) =>
-                piGateway.sendToSession(sessionId, buildPluginSendPrompt(sessionId, text, opts)),
+                sendPromptExplainingBtwRefusal(
+                  { sessionManager, piGateway, eventStore, broadcastEvent: (sid, seq, ev) => browserGateway.broadcastEvent(sid, seq, ev) },
+                  sessionId,
+                  buildPluginSendPrompt(sessionId, text, opts),
+                ),
               // Session-spawn hook. Gated to first-party/trusted plugins
               // (priority <= 100 by convention). Untrusted plugins get a
               // hook that always rejects. The flow (incl. the optional `worktree`

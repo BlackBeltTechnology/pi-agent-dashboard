@@ -1,6 +1,8 @@
 /**
  * Extension ↔ Server WebSocket protocol messages.
  */
+
+import type { BtwHandoffMode, BtwOp, BtwStateSnapshot } from "./btw.js";
 import type { AutoNamerPersistedState, CommandInfo, ContextUsage, DashboardEvent, DecoratorDescriptor, ExtensionUiModule, FileEntry, FollowUpEntryView, GitPrChecks, GitPrState, ImageContent, ModelInfo, NotifyLevel, OpenSpecPhase, PidNamespace, PiSessionInfo, ProviderInfo, RoleInfo, SessionDriver, SessionSource, SteerEntryView, TurnUsage } from "./types.js";
 import type { UsageTotals } from "./usage-totals.js";
 
@@ -157,6 +159,13 @@ export interface SessionRegisterMessage {
   certValidation?: "enforced";
   /** Bridge extension identity (D8). Absent on pre-overlay bridges. */
   extensionIdentity?: BridgeExtensionIdentity;
+  /**
+   * Optional session capabilities. `btw: 1` = the bridge runs the side-thread
+   * controller and has rebuilt its thread (omitted until hydration finishes,
+   * and in team-confined sessions). Absent on old bridges.
+   * See change: add-btw-side-thread (design D2).
+   */
+  capabilities?: SessionCapabilities;
   model?: string;
   thinkingLevel?: string;
   sessionFile?: string;
@@ -1263,7 +1272,54 @@ export type ExtensionToServerMessage =
   | InboundDropReportMessage
   | BridgeDiagnosticMessage
   | TranscriptChunkMessage
-  | UsageRecordedMessage;
+  | UsageRecordedMessage
+  | BtwStateMessage
+  | BtwDeltaMessage;
+
+/** Session capabilities reported in `session_register`. See change: add-btw-side-thread. */
+export interface SessionCapabilities {
+  btw?: 1;
+}
+
+/**
+ * Side-thread command fields (browser → server → bridge). `text` = question
+ * (`ask`, `new`); `mode` + `instructions` for `handoff_prepare`; `handoffId`
+ * for `handoff_confirm`. See change: add-btw-side-thread.
+ */
+export interface BtwCommandFields {
+  op: BtwOp;
+  text?: string;
+  mode?: BtwHandoffMode;
+  instructions?: string;
+  handoffId?: string;
+}
+
+/** Server → bridge: forwarded side-thread command. */
+export interface BtwCommandToExtensionMessage extends BtwCommandFields {
+  type: "btw_command";
+  sessionId: string;
+}
+
+/**
+ * Bridge → server (and server → browser, same shape): the authoritative
+ * side-thread state, sent after every change and on every (re)connect.
+ */
+export interface BtwStateMessage {
+  type: "btw_state";
+  sessionId: string;
+  state: BtwStateSnapshot;
+}
+
+/** Bridge → server (and server → browser): one streamed answer delta. */
+export interface BtwDeltaMessage {
+  type: "btw_delta";
+  sessionId: string;
+  threadId: string;
+  turnId: string;
+  /** 1-based, per turn. */
+  seq: number;
+  delta: string;
+}
 
 
 /**
@@ -1861,7 +1917,8 @@ export type ServerToExtensionMessage =
   | PluginEmitEventExtensionMessage
   | PreferencesUpdateExtensionMessage
   | GitCommitDraftMessage
-  | PromptResyncRequestExtensionMessage;
+  | PromptResyncRequestExtensionMessage
+  | BtwCommandToExtensionMessage;
 
 /**
  * Server → extension: request an AI-drafted commit message. The bridge builds
