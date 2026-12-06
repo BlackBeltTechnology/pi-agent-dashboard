@@ -940,9 +940,12 @@ function takeAddSnapshot(
   return { commonDir, adminBefore, targetIsSymlink, branch: branchInfo };
 }
 
-/** `realpath` of the parent + basename: tolerant of a target that no longer exists. */
+/**
+ * `realpath` of the parent + basename: tolerant of a target that no longer exists. `.native` so a Windows
+ * 8.3 short name (`RUNNER~1`) expands to the long path git writes into the `gitdir` link.
+ */
 function realishPath(p: string): string {
-  try { return path.join(fs.realpathSync(path.dirname(p)), path.basename(p)); } catch { return path.resolve(p); }
+  try { return path.join(fs.realpathSync.native(path.dirname(p)), path.basename(p)); } catch { return path.resolve(p); }
 }
 
 /** Delete every `<common>/worktrees/<id>` created by this request whose gitdir names `<target>/.git`. */

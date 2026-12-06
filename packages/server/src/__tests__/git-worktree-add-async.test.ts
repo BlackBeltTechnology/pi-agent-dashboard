@@ -45,7 +45,8 @@ function gitOk(cmd: string, cwd: string): boolean {
   }
 }
 function makeRepo(): string {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "git-wt-async-")));
+  // `.native`: expand a Windows 8.3 temp dir (`RUNNER~1`) to the long path git prints.
+  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), "git-wt-async-")));
   git("-c init.defaultBranch=main init", dir);
   git("config user.email test@test.com", dir);
   git("config user.name Test", dir);
@@ -83,7 +84,7 @@ describe("addWorktree — bounded async git", () => {
   };
   beforeEach(() => {
     repo = makeRepo();
-    tmp = realpathSync(mkdtempSync(join(tmpdir(), "slow-git-aux-")));
+    tmp = realpathSync.native(mkdtempSync(join(tmpdir(), "slow-git-aux-")));
     made.push(repo, tmp);
   });
   afterEach(() => {
