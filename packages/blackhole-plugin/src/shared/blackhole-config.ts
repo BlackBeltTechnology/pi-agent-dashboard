@@ -159,7 +159,8 @@ export const DEFAULTS: Partial<BlackholeConfig> = {
   tailBehavior: "minimal",
   midRunCompaction: "off",
   memory: true,
-  sessionFallback: true,
+  // Follows pi-blackhole >=0.5.17 (opt-in); the file's source-version pin stays at 0.4.5.
+  sessionFallback: false,
   debug: false,
   debugLog: false,
   observeAfterTokens: 15_000,

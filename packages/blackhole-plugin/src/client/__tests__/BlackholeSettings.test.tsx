@@ -345,6 +345,34 @@ describe("chains render from the config (E18)", () => {
   });
 });
 
+describe("sessionFallback is opt-in (fix-blackhole-plugin-session-fallback-default)", () => {
+  it("E2: a file that omits the key shows the session tail excluded and the Default pill", async () => {
+    (globalThis as { fetch?: unknown }).fetch = mockFetch({
+      installed: true,
+      config: allDefaultConfig(),
+    });
+    const { getByTestId } = renderSettings();
+    await waitFor(() => expect(getByTestId("blackhole-chain-observer")).toBeTruthy());
+    expect(getByTestId("blackhole-chain-observer-tail-session").getAttribute("data-excluded")).toBe(
+      "true",
+    );
+    expect(getByTestId("blackhole-default-badge-sessionFallback").textContent).toBe("Default");
+  });
+
+  it("E3: a file that sets sessionFallback: true shows the tail included and the key user-set", async () => {
+    (globalThis as { fetch?: unknown }).fetch = mockFetch({
+      installed: true,
+      config: allDefaultConfig({ sessionFallback: true }),
+    });
+    const { getByTestId } = renderSettings();
+    await waitFor(() => expect(getByTestId("blackhole-chain-observer")).toBeTruthy());
+    expect(getByTestId("blackhole-chain-observer-tail-session").getAttribute("data-excluded")).toBe(
+      "false",
+    );
+    expect(getByTestId("blackhole-default-badge-sessionFallback").textContent).toBe("Changed");
+  });
+});
+
 describe("Base model and recommended defaults (4.1-4.10)", () => {
   it("4.1 base model set: sets model in PUT, updates every tail before save (E14)", async () => {
     let putBody: any = null;
