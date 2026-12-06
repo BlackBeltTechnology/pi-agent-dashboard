@@ -46,9 +46,17 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile --config.engine-strict=false
+      # One command per `run:` (pwsh propagates only the last native command's exit code).
+      - name: Create the isolated HOME for the vitest run
+        env:
+          PI_TEST_HOME: ${{ runner.temp }}/pi-test-home
+        run: node -e "require('fs').mkdirSync(process.env.PI_TEST_HOME,{recursive:true})"
+
       - name: Bounded add, tree kill and own-residue cleanup (E1-E16, X10)
         shell: pwsh
         env:
           # The vitest global setup refuses the real user home. (`runner` is not available in job-level `env`.)
-          HOME: ${{ runner.temp }}\home
-        run: npx vitest run packages/server/src/__tests__/git-worktree-add-async.test.ts
+          HOME: ${{ runner.temp }}/pi-test-home
+        # Direct entry, no `npx`/`pnpm exec`: under pwsh the `.bin` shim resolved
+        # `<workspace-parent>\vitest\vitest.mjs` (MODULE_NOT_FOUND, same as PR #1245).
+        run: node node_modules/vitest/vitest.mjs run packages/server/src/__tests__/git-worktree-add-async.test.ts

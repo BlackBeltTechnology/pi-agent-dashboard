@@ -833,7 +833,7 @@ export function runGitBounded(args: readonly string[], opts: RunGitBoundedOption
       // After a budget kill the leader may be gone while a checkout descendant still lives: the
       // group kill (SIGTERM → grace → SIGKILL) must have CONFIRMED the group is down before the
       // caller runs destructive cleanup or releases the repository lock.
-      if (killDone) killDone.then(() => resolve(result), () => resolve(result));
+      if (killDone !== undefined) killDone.then(() => resolve(result), () => resolve(result));
       else resolve(result);
     };
 
