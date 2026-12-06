@@ -8938,6 +8938,10 @@ See change: add-pending-question-stack.
 
 Markdown knowledge base backed by a single FTS5 table (`chunks`) over `node:sqlite`. Zero network, zero LLM — all ranking is mechanical. Backend `SqliteFtsStore` (`packages/kb/src/sqlite-store.ts`). Config layered project → global → defaults (`packages/kb/src/config.ts`).
 
+### Two planes (docs + code)
+
+Docs plane = KB (above). Code plane = CodeGraph federation (`codegraph-driver` / `-extension` / `-plugin`). Separate stores, no cross-linking. `codegraph_explore` for code structure; `kb_search` for docs. Detail + diagram: [codegraph-code-plane.md](codegraph-code-plane.md).
+
 ### KB retrieval pipeline
 
 `store.search()` post-processes one FTS5 BM25 pass with a staged pipeline. Stage order:

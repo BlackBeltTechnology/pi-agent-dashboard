@@ -29,6 +29,7 @@
       "goal-plugin",
       "subagents-plugin",
       "kb-plugin",
+      "codegraph-plugin",
       "sim-plugin",
       "hermes-memory-plugin",
       "context-mode-settings-plugin",

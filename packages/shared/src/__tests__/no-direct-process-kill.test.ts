@@ -22,6 +22,10 @@ const ALLOWLIST_DIRS: readonly string[] = [
   // Standalone publishable package (no dependency edge on shared): the subprocess reviewer
   // kills its own process group at the deadline. See change: add-portable-openspec-pipeline.
   "packages/openspec-pipeline/src",
+  // Standalone publishable package (no dependency edge on shared): the stale-writer-lock check
+  // probes a recorded pid with signal 0 before ever calling `codegraph unlock`.
+  // See change: add-codegraph-code-plane.
+  "packages/codegraph-driver/src",
 ];
 
 /**

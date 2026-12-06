@@ -46,6 +46,7 @@
     "@blackbelt-technology/pi-dashboard-grammar-plugin": "^0.12.1",
     "@blackbelt-technology/pi-dashboard-context-mode-settings-plugin": "^0.12.1",
     "@blackbelt-technology/pi-dashboard-hermes-memory-plugin": "^0.12.1",
+    "@blackbelt-technology/pi-dashboard-codegraph-plugin": "^0.12.1",
     "@blackbelt-technology/pi-dashboard-kb-plugin": "^0.12.1",
     "@blackbelt-technology/pi-dashboard-skill-atlas-plugin": "^0.12.1",
     "@blackbelt-technology/pi-dashboard-mcp-client-plugin": "^0.12.1",

@@ -8,6 +8,7 @@
 @source "../../../blackhole-plugin/src/client";
 @source "../../../browser-plugin/src/client";
 @source "../../../chat-gateway/src/client";
+@source "../../../codegraph-plugin/src/client";
 @source "../../../context-mode-settings-plugin/src/client";
 @source "../../../cost-estimator/src/client";
 @source "../../../craft-web-plugin/src/client";

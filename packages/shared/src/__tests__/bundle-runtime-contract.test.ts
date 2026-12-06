@@ -79,6 +79,9 @@ describe("bundled server ships the pi runtime (E10)", () => {
       "client-utils",
       "document-converter",
       "kb",
+      // codegraph-plugin depends on codegraph-driver (the CLI adapter library, not a plugin).
+      // See change: add-codegraph-code-plane.
+      "codegraph-driver",
       "mcp-server-plugin",
       "session-distiller",
       // sim-plugin depends on sim-extension (`./core` + observe worker).

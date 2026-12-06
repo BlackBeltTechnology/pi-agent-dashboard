@@ -41,6 +41,8 @@ providers anytime via the dashboard UI.
 
 **Zrok v2 in the image.** Image ships `zrok v2.0.4` (`zrok2` binary). Tarball extracts `zrok2` with a symlink `zrok → zrok2` for command compatibility. When `ZROK_TOKEN` set, entrypoint enrolls headless (via `zrok2 enable <token> --headless`), avoiding TTY requirement in server context. Config dir `~/.zrok2` persists across restarts via volume.
 
+**CodeGraph code plane (opt-in).** The default image carries no `codegraph` — the code plane (`codegraph_explore`) is then a clean no-op. Build with `CODEGRAPH_ENABLED=1` (compose build arg, or `docker build --build-arg CODEGRAPH_ENABLED=1`) to bake in a pinned `@colbymchenry/codegraph` (`CODEGRAPH_VERSION`, default `1.6.7`, installed via `npm install -g`) on `PATH`. Telemetry is off in every shape: the image sets `CODEGRAPH_TELEMETRY=0`, the build runs `codegraph telemetry off`, and the driver sets the same env on every spawn. CodeGraph's only outbound endpoint is its anonymous telemetry (`https://telemetry.getcodegraph.com/v1/events`) — disabled, so nothing leaves the container. The per-worktree `.codegraph/` index lives in the mounted workspace (no extra `VOLUME`, survives restarts) and is self-ignored by git via `.codegraph/.gitignore`. Env knobs: `CODEGRAPH_SYNC_DEBOUNCE_MS` (default 800), `CODEGRAPH_QUERY_TIMEOUT_MS` (10000), `CODEGRAPH_RECONCILE_BUDGET_MS` (3000), `CODEGRAPH_BIN` (explicit binary override).
+
 ## Workspaces (path-identical mounts)
 
 Mount host project directories at their **identical absolute path** inside the
