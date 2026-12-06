@@ -120,11 +120,32 @@ npx tsx .pi/skills/ship-it/scripts/stale-change-dirs.ts --change <change> --fix
 
 ```bash
 git push -u origin os/<change>
+# Body goes in a file: a quoted heredoc keeps backticks literal (an unquoted heredoc or printf would not).
+cat > /tmp/pr-body-<change>.md <<'EOF'
+## Summary
+<smallest view of the change: a Mermaid diagram or diff sketch derived from design.md>
+
+## Evidence
+<ids of `automated` test-plan scenarios whose test task is checked; or a screenshot for a visual change>
+
+## Merge Danger
+<one-way or two-way door, and the blast radius>
+
+---
+OpenSpec change: `<change>`. QA/manual tasks deferred to post-merge verification.
+EOF
 gh pr create --base develop --head os/<change> \
   --title "feat(<change>): <summary>" \
-  --body "$(printf 'Implements OpenSpec change `%s`.\n\nQA/manual tasks deferred to post-merge verification.\n' "<change>")"
+  --body-file /tmp/pr-body-<change>.md
 pr=$(gh pr list --head os/<change> --state open --json number --jq '.[0].number')
 ```
+
+Body rules:
+
+- Write the file with the quoted heredoc above or the Write tool — never `printf` or an unquoted heredoc. `/tmp/pr-body-<change>.md` is overwritten on each run (single `>`), never appended to.
+- Fill Summary and Merge Danger from `design.md`, and Evidence from `test-plan.md`, read from `openspec/changes/archive/<date>-<change>/` (step 3 already archived the change), not `openspec/changes/<change>/`.
+- Evidence lists the ids of `automated` test-plan rows whose test task is checked in the archived `tasks.md`, or a screenshot for a visual change; when there are none and no screenshot it reads `n/a — <reason>`.
+- A section with no source reads `n/a — <reason>`; sections are never dropped, so every PR has the same shape.
 
 ### 6. Watch CI (round 1) — fail fast, never block on the slowest job
 

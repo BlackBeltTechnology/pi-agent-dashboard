@@ -199,6 +199,15 @@ Claude reads REDLINING.md or OOXML.md only when the user needs those features.
 - **Avoid deeply nested references** - Keep references one level deep from SKILL.md. All reference files should link directly from SKILL.md.
 - **Structure longer reference files** - For files longer than 100 lines, include a table of contents at the top so Claude can see the full scope when previewing.
 
+## Writing for agents
+
+A skill is read by an agent, not a person skimming. Four rules:
+
+- **Context vs cognitive load.** Spend context on what the agent cannot infer (repo conventions, exact commands); do not spend the agent's attention on branching it does not need. Short is not the goal — a low-load reading is.
+- **One trigger per branch.** Each conditional path starts from one observable trigger ("when X fails ..."), not a bundle of conditions; the agent should never have to decide which of two overlapping branches applies.
+- **Explicit completion criteria.** Say how the agent knows a step or the skill is done (a command that exits 0, a file that exists, a checklist that is ticked), not "make sure it works".
+- **Prune no-op lines.** Delete advice the agent would follow anyway ("be careful", "write clean code"); every line must change behaviour.
+
 ## Skill Creation Process
 
 Skill creation involves these steps:

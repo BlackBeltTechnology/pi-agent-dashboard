@@ -4,8 +4,9 @@ Cross-cutting **engineering-discipline** skills for pi sessions. These are
 *orthogonal* to the openspec pipeline — they slot into any stage without
 competing for its triggers. Adapted from
 [Addy Osmani's agent-skills](https://github.com/addyosmani/agent-skills) and
-[NousResearch's hermes-agent](https://github.com/NousResearch/hermes-agent)
-(both MIT; see [`NOTICE`](./NOTICE)).
+[NousResearch's hermes-agent](https://github.com/NousResearch/hermes-agent),
+with refinements from [mattpocock/skills](https://github.com/mattpocock/skills)
+(MIT, commit `f72828b`) — all MIT; see [`NOTICE`](./NOTICE).
 
 ## Why this package exists
 

@@ -248,7 +248,7 @@ describe("parseReviewReply — fail-closed reply parsing (harden #E11-#E18)", ()
     const r = parseReviewReply(
       ["issue(blocking): B1 — race", "  a.ts:1 — x", "", "issue(blocking): B2 — leak", "", SWEEP, "BLOCKING_COUNT: 2", "VERDICT: block"].join("\n"),
     );
-    expect(r).toEqual({ blockingIds: ["B1", "B2"], count: 2, verdict: "block", hasSweepSummary: true, malformed: false });
+    expect(r).toEqual({ blockingIds: ["B1", "B2"], count: 2, verdict: "block", hasSweepSummary: true, hasConformanceBlock: false, malformed: false });
   });
 
   it("#E12 lists B1 but claims zero — malformed, never a pass", () => {
@@ -307,5 +307,69 @@ describe("parseReviewReply — fail-closed reply parsing (harden #E11-#E18)", ()
   it("tolerates emphasis around the trailer", () => {
     const r = parseReviewReply(["**issue(blocking): B1** — x", "**BLOCKING_COUNT: 1**", "**VERDICT: block**"].join("\n"));
     expect(r).toMatchObject({ blockingIds: ["B1"], count: 1, verdict: "block", malformed: false });
+  });
+});
+
+describe("parseReviewReply — hasConformanceBlock (refine-eng-disciplines-from-pocock #S20-#S27)", () => {
+  const TRAILER = ["BLOCKING_COUNT: 0", "VERDICT: pass"];
+  const withHeading = (h: string) => parseReviewReply([h, "none", "", SWEEP, ...TRAILER].join("\n"));
+
+  it("#S20 a conformance heading sets the flag", () => {
+    const r = parseReviewReply(["## Spec conformance", "issue(non-blocking): N1 — extra flag", "", ...TRAILER].join("\n"));
+    expect(r.hasConformanceBlock).toBe(true);
+  });
+
+  it("#S21 a clean `none` block is present and not malformed", () => {
+    const r = withHeading("## Spec conformance");
+    expect(r.hasConformanceBlock).toBe(true);
+    expect(r.malformed).toBe(false);
+  });
+
+  it("#S22 a table row mentioning conformance is not the block", () => {
+    const r = parseReviewReply([SWEEP, ...TRAILER].join("\n"));
+    expect(r.hasConformanceBlock).toBe(false);
+  });
+
+  it.each([
+    "# Spec conformance",
+    "###### Spec conformance",
+    "## spec conformance",
+    "## **Spec conformance**",
+    "## _Spec conformance_",
+    "## `Spec conformance`",
+    "## Spec conformance:",
+    "## Spec conformance\r",
+  ])("#S23 tolerates heading form %s", (h) => {
+    expect(withHeading(h).hasConformanceBlock).toBe(true);
+  });
+
+  it("#S23a rejects a plain line and a 7-hash line; is not fence-aware", () => {
+    expect(withHeading("Spec conformance").hasConformanceBlock).toBe(false);
+    expect(withHeading("####### Spec conformance").hasConformanceBlock).toBe(false);
+    expect(withHeading("```\n## Spec conformance\n```").hasConformanceBlock).toBe(true);
+  });
+
+  it("#S24 a blocking finding inside the block still routes as blocking", () => {
+    const r = parseReviewReply(
+      ["## Spec conformance", "issue(blocking): B1 — requirement absent", "  a.ts:1 — quote", "", "BLOCKING_COUNT: 1", "VERDICT: block"].join("\n"),
+    );
+    expect(r.blockingIds).toEqual(["B1"]);
+    expect(r.count).toBe(1);
+    expect(r.malformed).toBe(false);
+  });
+
+  it("#S25 a count mismatch stays malformed; the flag never rescues it", () => {
+    const r = parseReviewReply(["## Spec conformance", "issue(blocking): B1 — x", "BLOCKING_COUNT: 0", "VERDICT: pass"].join("\n"));
+    expect(r.hasConformanceBlock).toBe(true);
+    expect(r.malformed).toBe(true);
+  });
+
+  it("#S26 a missing block is a gap, not a failure; a missing VERDICT is malformed", () => {
+    const a = parseReviewReply([SWEEP, ...TRAILER].join("\n"));
+    expect(a.hasConformanceBlock).toBe(false);
+    expect(a.malformed).toBe(false);
+    expect(a.verdict).toBe("pass");
+    const b = parseReviewReply(["## Spec conformance", "none", "BLOCKING_COUNT: 0"].join("\n"));
+    expect(b.malformed).toBe(true);
   });
 });

@@ -61,6 +61,8 @@ GUESS: <your hypothesis for the answer, with the reasoning that produced it>
 
 Wait for the user to react before asking the next question.
 
+**Facts are yours; decisions are the user's.** Before asking about a fact the codebase, docs or tools can answer, look it up and state it in your GUESS instead of asking. A bare "yes" from the user is enough only for a lookup-able fact you have already looked up. Decisions (priorities, trade-offs, scope) still need the user's own answer, and Step 5 keeps its explicit-yes rule.
+
 **Why one at a time, not a batch:**
 
 - The user can't react to your hypotheses if you bury them in a list
@@ -84,6 +86,8 @@ The most dangerous answers are the ones where the user says what a thoughtful an
 - Answers that defer to convention ("the way most apps do it", "the standard approach")
 - Phrases like "I should probably…", "I think I'm supposed to…", "good engineering practice says…"
 - Buzzwords as goals — when "modern", "scalable", "robust" are the answer instead of a specific outcome
+
+**Term drift.** When the user's wording shifts — one thing under two names, or one name for two things — stop and pin the term: ask which they mean, then use that one word from then on.
 
 When you hear these, the question to ask is:
 

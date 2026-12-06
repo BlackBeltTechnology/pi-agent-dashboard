@@ -78,3 +78,18 @@ describe("eng-disciplines wiring", () => {
     }
   });
 });
+
+describe("mattpocock/skills attribution (refine-eng-disciplines-from-pocock #S40)", () => {
+  const docs = {
+    "eng-disciplines/NOTICE": join(PKG, "NOTICE"),
+    "eng-disciplines/README.md": join(PKG, "README.md"),
+    "authoring-toolkit/NOTICE": join(REPO, "packages", "authoring-toolkit", "NOTICE"),
+  };
+  it.each(Object.entries(docs))("%s credits mattpocock/skills (MIT, f72828b)", (_n, path) => {
+    const t = read(path);
+    for (const s of ["mattpocock/skills", "MIT", "f72828b"]) expect(t, s).toContain(s);
+  });
+  it("eng-disciplines/NOTICE names the commit exactly once (no duplicate entry)", () => {
+    expect(read(join(PKG, "NOTICE")).split("f72828b").length - 1).toBe(1);
+  });
+});

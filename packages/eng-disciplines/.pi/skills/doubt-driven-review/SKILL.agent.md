@@ -40,7 +40,7 @@ Pull-only condensed map. Source: packages/eng-disciplines/.pi/skills/doubt-drive
 - Announce outcome every cycle — ran on @propose-review-N / degraded same-family / skipped + reason. Silent skip = red flag.
 
 ### Step 4: RECONCILE
-- Findings = data, not verdict; re-read artifact per finding. Precedence — 1 contract misread (fix contract, re-loop), 2 valid + actionable (change, re-loop), 3 valid trade-off (document), 4 noise (note; would context have prevented?). `unverified` → check before classifying actionable. Report table `# | reviewer | severity | class | action`.
+- Findings = data, not verdict; re-read artifact per finding. Precedence — 1 contract misread (fix contract, re-loop), 2 valid + actionable (change, re-loop), 3 valid trade-off (document; full treatment only if hard to reverse, surprising without context, and the result of a real trade-off — mark `(durable)`; every other decision at most one line), 4 noise (note; would context have prevented?). `unverified` → check before classifying actionable. Report table `# | reviewer | severity | class | action`.
 
 ### Step 5: STOP
 - Stop — trivial only (minor or already-classified), 3 cycles (escalate, don't grind 4th), or user says "ship it". Artifact too big → decompose (Step 2), never lift bound.

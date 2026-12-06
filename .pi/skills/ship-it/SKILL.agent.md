@@ -72,7 +72,7 @@ Triggers: "ship it", "build and ship this change", "run ship-it", "implement + t
 - 4. Prompt: round 1 `CLI --change <c> --round 1`; round N≥2 adds `--prior`, `--ledger`, `--since <sha>`. Pass stdout verbatim. Diff `git diff origin/develop...HEAD`.
 - 5. Spawn `Agent` with `model: "@review"`, `subagent_type: "CodeReviewer"`. Never CodeRabbit CLI here.
 - 6. Timeout `REVIEW_TIMEOUT_MS` = 300s → checkpoint failure.
-- 7. `parseReviewReply`: well-formed → `review-r<N>.md`; malformed → `.attempt-<k>.md`; retry once; second = halt.
+- 7. `parseReviewReply`: well-formed → `review-r<N>.md`; malformed → `.attempt-<k>.md`; retry once; second = halt. Missing sweep table or missing `## Spec conformance` block (`hasConformanceBlock` false) → noted in round record + step-4.5 report, not a failure; `none` block = present. Prose rule, no code writes it.
 - 8. Only `issue(blocking)` `B<n>` re-enters fix loop.
 - 9. Per `B` id: reproducing test (or ≥20-char untestable reason) → smallest fix → sibling sweep → re-read hunk → harness + 4.4.
 - 10. `fix-ledger-r<N>.json`: `{id, test:{path}|{untestable}, siblings:{searched, sites}, fixedIn}`; no status/verdict. `CLI --validate-ledger --prior ... --ledger ...`.
