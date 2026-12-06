@@ -1678,7 +1678,7 @@ function bashSourceCheck(readout: GitSourceReadout): DoctorCheck {
       suggestion:
         readout.source === "bundled"
           ? "The bundled bash.exe is missing: update or reinstall the dashboard app. To use WSL on purpose, set windowsBashSource to 'host'."
-          : "Agent commands would run inside WSL. To use a Windows bash: install Git for Windows or set windowsGitSource to bundled. To use WSL on purpose, set windowsBashSource to 'host'.",
+          : "Agent commands would run inside WSL. To use a Windows bash: install Git for Windows (2.47 or newer when it lives outside Program Files) or set windowsGitSource to bundled. To use WSL on purpose, set windowsBashSource to 'host'.",
     };
   }
   // Shell lives inside the bundled git tree? Compare against the git root derived

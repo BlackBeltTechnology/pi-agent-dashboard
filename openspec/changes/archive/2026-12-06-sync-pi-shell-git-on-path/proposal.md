@@ -16,7 +16,7 @@ The bundled dugite-native git ships no `bin\bash.exe`, so the new step is expect
 - The diagnostics readout (`getGitSourceReadout`, which feeds `/api/health`, Settings and Doctor) supplies the probe (`git var GIT_SHELL_PATH` with pi's timeout and `windowsHide`, run with the spawn env).
 - The `windows-git-bash-runtime` delta updates the stated lookup order and adds scenarios: host Git outside Program Files, Git < 2.47 (probe fails, falls through), bundled git (no `bin\bash.exe`, falls through).
 - The win32 build gate passes the same probe to the replica and gains a positive-path run: the runner's own Git for Windows reached only through `git.exe` on PATH (`ProgramFiles*` masked), where pi and the replica must both pick `<GitRoot>\bin\bash.exe`.
-- A spike on a GitHub Actions `windows-latest` runner (`spike-windows-on-gh-actions` skill) confirms what dugite-native's `git var GIT_SHELL_PATH` prints, and that the build gate still agrees.
+- A spike on a GitHub Actions `windows-latest` runner (`spike-windows-on-gh-actions` skill) confirms what dugite-native's `git var GIT_SHELL_PATH` prints, and that the build gate still agrees. Done 2026-12-02 (`spike-findings.md`): `cmd\git.exe` prints its own install's `usr\bin\sh.exe` regardless of other `sh.exe` on PATH; the plan was corrected to that.
 
 ## Capabilities
 
@@ -30,7 +30,7 @@ The bundled dugite-native git ships no `bin\bash.exe`, so the new step is expect
 ## Impact
 
 - **Code:** `packages/shared/src/platform/resolve-pi-shell.ts` and its tests; a new probe module `packages/shared/src/platform/git-shell-path-probe.ts`; the readout `packages/shared/src/platform/git-source.ts`; the gate `packages/electron/scripts/assert-bundled-bash-resolvable.mjs` and its test; `packages/shared/src/doctor-core.ts` only for the host-source WSL-launcher remedy string (`:1681`) and its test.
-- **Depends on:** `update-pi-core-1-7-adopt-apis` (`dependencies.yaml`). The replica models pi ≥ 1.6.1; landing it while the lock pins pi 1.6.0 would make diagnostics name a shell the running pi does not use, and the gate could not compare the new step against a shipped pi.
+- **Depends on:** `update-pi-core-1-7-adopt-apis` (`dependencies.yaml`; landed 2026-12-01, lock now pins pi 1.7.0). The replica models pi ≥ 1.6.1; landing it while the lock pins pi 1.6.0 would make diagnostics name a shell the running pi does not use, and the gate could not compare the new step against a shipped pi.
 
 ## Discipline Skills
 

@@ -5,7 +5,8 @@
 The server SHALL expose the resolved active source via `/api/health`
 and reflect it in the Settings panel "Currently active" readout and in
 Diagnostics. The reported shell path SHALL be the shell pi-coding-agent
-would resolve for a child spawned now, in pi ≥ 1.6.1 order:
+would resolve for a child spawned now with no user `shellPath` in its
+settings (a user override is not modelled), in pi ≥ 1.6.1 order:
 `%ProgramFiles%\Git\bin\bash.exe`, then
 `%ProgramFiles(x86)%\Git\bin\bash.exe`, then the Git Bash of the first
 existing `git.exe` along the spawn env's PATH — when that git, run as
@@ -17,8 +18,11 @@ case-insensitive, after trimming and Windows path normalization),
 existing `bash.exe` along the spawn env's PATH (after bundled-git
 augmentation). A probe that exits non-zero (including a failed launch),
 times out after 5 s, or prints any other path SHALL fall through to the
-next step. On Windows, git reports the first `sh.exe` on its PATH. A
-probe timeout SHALL be logged as a warning and SHALL NOT be cached. Not
+next step. The probe's output SHALL be used as printed, never derived
+from the `sh.exe` entries on PATH (measured: the bundled git prints its
+own install's `usr\bin\sh.exe` even when another `sh.exe` comes first
+on PATH). A probe timeout SHALL be logged as a warning, and the readout
+it produced SHALL be cached for at most 60 s. Not
 modelled (documented residuals): the session working directory, which
 pi's lookups search first and run in; a synchronous throw from launching
 git, which pi propagates.
@@ -142,31 +146,45 @@ be reported as the shell.
 #### Scenario: Git shell not ending in usr\bin\sh.exe is ignored
 
 - **WHEN** no `Git\bin\bash.exe` exists under `%ProgramFiles%` /
-  `%ProgramFiles(x86)%` AND `git var GIT_SHELL_PATH` exits 0 but prints a
-  path that does not end in `\usr\bin\sh.exe` (e.g. `/bin/sh` or
-  `C:\foousr\bin\sh.exe`), OR prints `<root>\usr\bin\sh.exe` and
-  `<root>\bin\bash.exe` does not exist
+  `%ProgramFiles(x86)%` AND `git var GIT_SHELL_PATH` exits 0 AND either
+  (a) prints a path that does not end in `\usr\bin\sh.exe` (e.g.
+  `/bin/sh` or `C:\foousr\bin\sh.exe`), or (b) prints
+  `<root>\usr\bin\sh.exe` and `<root>\bin\bash.exe` does not exist
 - **THEN** the git-on-PATH step SHALL yield no shell and `shellPath`
   SHALL be the first existing `bash.exe` on PATH, or `null` when none
 
 #### Scenario: Bundled git yields no shell through the git-on-PATH step
 
 - **WHEN** the source is `"bundled"` AND `windowsBashSource` is
-  `"bundled"` (the bundle's `cmd\git.exe` is the first `git.exe` and its
-  `usr\bin\sh.exe` the first `sh.exe` on the spawn PATH) AND the bundle
-  has no `bin\bash.exe`
+  `"bundled"` (the bundle's `cmd\git.exe` is the first `git.exe` on the
+  spawn PATH and prints the bundle's own `usr\bin\sh.exe`) AND the
+  bundle has no `bin\bash.exe` AND no `Git\bin\bash.exe` exists under
+  `%ProgramFiles%` / `%ProgramFiles(x86)%`
 - **THEN** the git-on-PATH step SHALL yield no shell
 - **AND** `shellPath` SHALL be what the `bash.exe`-on-PATH step resolves
 
-#### Scenario: Host bash mode follows the first sh.exe git reports
+#### Scenario: Foreign sh.exe earlier on PATH does not redirect host bash mode
 
 - **WHEN** the source is `"bundled"`, `windowsBashSource` is `"host"`,
   no Git for Windows exists under `%ProgramFiles%` /
-  `%ProgramFiles(x86)%`, AND a host `D:\msys64\usr\bin` holding
-  `sh.exe` precedes the bundle's `usr\bin` on the spawn PATH AND
-  `D:\msys64\bin\bash.exe` exists
-- **THEN** `shellPath` SHALL be `D:\msys64\bin\bash.exe`, even when
-  another `bash.exe` comes earlier on PATH
+  `%ProgramFiles(x86)%`, the bundle's `cmd\git.exe` is the first
+  `git.exe` on the spawn PATH and prints the bundle's own
+  `usr\bin\sh.exe`, AND a host `D:\msys64\usr\bin` holding `sh.exe`
+  precedes the bundle's `usr\bin` on the spawn PATH AND
+  `D:\msys64\bin\bash.exe` exists, `D:\msys64\bin` is not on the spawn
+  PATH, and the bundle has no `bin\bash.exe`
+- **THEN** the git-on-PATH step SHALL yield no shell
+- **AND** `shellPath` SHALL be the first existing `bash.exe` on PATH,
+  not `D:\msys64\bin\bash.exe`
+
+#### Scenario: Probe timeout is logged and re-probed after 60 s
+
+- **WHEN** the `git var GIT_SHELL_PATH` probe times out after 5 s
+- **THEN** the readout SHALL fall through to the next step and log one
+  warning naming the probed `git.exe` and the 5 s budget
+- **AND** readouts within the next 60 s SHALL return that result without
+  probing again
+- **AND** the first readout after 60 s SHALL probe again
 
 ### Requirement: Bundled shell is resolvable by pi as bash.exe
 
@@ -175,10 +193,11 @@ When the active git source is `"bundled"` and `windowsBashSource` is
 `bash` tool, user `!` commands and `!cmd` config values SHALL be the
 bundled GNU bash, running in bash mode, unless Git for Windows is
 installed under `%ProgramFiles%` / `%ProgramFiles(x86)%` (pi prefers
-it). With `windowsBashSource: "bundled"`, pi's git-on-PATH lookup
+it) or the user set `shellPath` in pi settings. With `windowsBashSource: "bundled"`, pi's git-on-PATH lookup
 (`git var GIT_SHELL_PATH`, pi ≥ 1.6.1) SHALL NOT redirect the shell
-away from the bundle: the bundle's `usr\bin\sh.exe` is the first
-`sh.exe` git sees, and the bundle has no `bin\bash.exe`. The dashboard SHALL NOT add or change `shellPath` in any pi
+away from the bundle: the bundled `cmd\git.exe` is the first `git.exe`
+on the spawn PATH and prints the bundle's own `usr\bin\sh.exe`, and
+the bundle has no `bin\bash.exe`. The dashboard SHALL NOT add or change `shellPath` in any pi
 `settings.json`.
 
 #### Scenario: pi resolves bundled bash without host Git
@@ -202,8 +221,7 @@ away from the bundle: the bundle's `usr\bin\sh.exe` is the first
 
 - **WHEN** the session uses bundled git source with
   `windowsBashSource: "host"` AND `<SystemRoot>\System32\bash.exe` is
-  on the inherited PATH AND no `sh.exe` whose install has a
-  `bin\bash.exe` precedes the bundle's `usr\bin` on PATH
+  on the inherited PATH
 - **THEN** pi SHALL resolve the first host `bash.exe` on PATH (here the
   WSL launcher), not the bundle's
 - **AND** bundled `git` SHALL still resolve and run, including
