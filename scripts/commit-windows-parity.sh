@@ -116,7 +116,6 @@ commit_stage 2 "test: fix cross-platform assumptions in test fixtures (Windows p
   packages/server/src/__tests__/auth.test.ts \
   packages/server/src/__tests__/bridge-register-nondestructive.test.ts \
   packages/server/src/__tests__/browse-endpoint.test.ts \
-  packages/server/src/__tests__/client-discovery.test.ts \
   packages/server/src/__tests__/config-api.test.ts \
   packages/server/src/__tests__/editor-registry.test.ts \
   packages/server/src/__tests__/extension-register.test.ts \
@@ -133,7 +132,6 @@ commit_stage 2 "test: fix cross-platform assumptions in test fixtures (Windows p
   packages/electron/src/__tests__/known-servers-config.test.ts \
   packages/electron/src/__tests__/recommended-enricher.test.ts \
   packages/electron/src/__tests__/recommended-wizard.test.ts \
-  packages/electron/src/__tests__/smart-startup.test.ts \
   packages/electron/src/__tests__/wizard-state.test.ts
 
 # ─────────────────────────────────────────────────────────────────────────────

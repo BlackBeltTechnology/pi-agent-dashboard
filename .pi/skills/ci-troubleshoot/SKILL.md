@@ -44,7 +44,7 @@ These wrap `gh run list`, `gh run view --log-failed`, and similar. You need `gh 
 |-----|------|-----------|
 | `select` | `scripts/select-affected-tests.mjs` → artifact `test-selection` + job summary | selector could not run at all (it degrades to `mode: full` on its own errors) |
 | `ci` | guards, spec validate, lint, `lint:e2e`, Biome, build, publish-import checks — NO tests | a guard/lint/build failure |
-| `unit` ×4 | the selector's shard `n` via `pnpm run test:parallel <files>` | a test failed, `dist/index.html` missing, or `verify-executed` found an assigned file that never ran |
+| `unit` ×4 | the selector's shard `n` via `pnpm run test:parallel <files>` (a slow-tier file from `scripts/test-selection/slow-tier.json` needs `RUN_SLOW_TESTS=1` in front, else `test:parallel` excludes it; the CI step sets it) | a test failed, `dist/index.html` missing, or `verify-executed` found an assigned file that never ran |
 | `real-process` | real-process files (runs only when selected) | as today's phase 2; retries once under CI |
 | `ci-scenarios` | the `RUN_CI_SCENARIOS`-gated packaging files only (skipped for OpenSpec-only diffs) | a packaging scenario failed |
 | `ci-result` | aggregate; `check-result.mjs` | `select` failed, a job failed/cancelled, or an EXPECTED job was skipped |

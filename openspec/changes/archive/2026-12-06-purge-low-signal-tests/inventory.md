@@ -4,7 +4,7 @@ Source: Haiku swarm classification of all 4,669 test files (`.pi/test-purge/cand
 
 ## Funnel
 
-152 high-confidence DELETE (swarm) → −20 in `migrate-budget-assertions` inventory → −14 PERF/budget → −10 structural pins = 108 verified → −24 verifier REJECT = 84 → −6 used by active changes/specs = 78 rows → −12 KEPT in doubt-review cycle 1 −13 KEPT in cycle 2 (sole verifier of a main-spec scenario, or a guard) −14 KEPT in cycle 3 (type-seam pins with negative/exact assertions, sole spec verifiers, copy/policy pins whose covering test is unverified) = **39 deletions**. Review records: `reviews/`..
+152 high-confidence DELETE (swarm) → −20 in `migrate-budget-assertions` inventory → −14 PERF/budget → −10 structural pins = 108 verified → −24 verifier REJECT = 84 → −6 used by active changes/specs = 78 rows → −12 KEPT in doubt-review cycle 1 −13 KEPT in cycle 2 (sole verifier of a main-spec scenario, or a guard) −14 KEPT in cycle 3 (type-seam pins with negative/exact assertions, sole spec verifiers, copy/policy pins whose covering test is unverified) = **39 deletions**, 38 after the task-time knip check (D47 restored, `KEPT: knip orphan`). Review records: `reviews/`..
 
 ## Exclusions applied before this list
 
@@ -67,7 +67,7 @@ Test counts are classifier estimates (parameterised/generated cases count as one
 | D44 | `packages/client/src/components/worktree/__tests__/WorktreeInitChip.test.tsx` | 7 | TRIVDOM | Class-contract pin of Tailwind classes; its header says layout behaviour is covered by e2e L3 spec. | delete |
 | D45 | `packages/client/src/lib/addons/__tests__/addons-copy.test.ts` | 1 | SRCTEXT, PROSE | Copy-wording guard (no "spawn" in UI strings); failure means wording change. | delete |
 | D46 | `packages/deck3d/src/__tests__/skill.test.ts` | 5 | PROSE, DUP, LOWVALUE | Skill SKILL.md wording/token checks plus trivial package.json bin existence; refactor-level signal. | KEPT: likely sole verifier of deck3d-skill scenarios (reviews/c2-same.md) |
-| D47 | `packages/electron/src/__tests__/doctor.test.ts` | 1 | LOWVALUE | Byte-snapshot of legacy plain text formatter; shared doctor-format tests cover formatter, snapshot churn is wording. | delete |
+| D47 | `packages/electron/src/__tests__/doctor.test.ts` | 1 | LOWVALUE | Byte-snapshot of legacy plain text formatter; shared doctor-format tests cover formatter, snapshot churn is wording. | KEPT: knip orphan — `formatDoctorReport` (packages/electron/src/lib/doctor.ts) is imported only by this test; deleting it raised the knip-ratchet `exports` class 231 → 232 (task 4.6) |
 | D48 | `packages/extension/src/__tests__/bridge-followup-mutation.test.ts` | 11 | MOCKECHO | Tests pure handlers reimplemented inside the test mirroring bridge.ts; exercises no real code. | delete |
 | D49 | `packages/extension/src/__tests__/canvas-tool-guidelines.test.ts` | 1 | PROSE, LOWVALUE | Asserts prompt guideline wording substrings of canvas tool; wording only. | KEPT: sole verifier of auto-canvas localhost-not-LAN rule (reviews/c2-same.md) |
 | D50 | `packages/extension/src/__tests__/fork-entryid-timing.test.ts` | 3 | MOCKECHO | Models pi timing with local fakes; imports no product code, tests nothing real. | delete |
@@ -102,28 +102,57 @@ Test counts are classifier estimates (parameterised/generated cases count as one
 
 ## S — slow-tier candidates (21 files; admitted only per design D3: isolated median ≥ 10 s and non-vacuous)
 
-| id | file | full-run s | status |
-|---|---|---:|---|
-| S01 | `scripts/__tests__/async-semantics-mutation.test.mjs` | 502.8 | already listed |
-| S02 | `packages/server/src/__tests__/recovery-offer.test.ts` | 89.4 | candidate |
-| S03 | `packages/server/src/__tests__/shutdown-window-recovery.test.ts` | 60.3 | candidate |
-| S04 | `scripts/__tests__/async-semantics-guards.test.mjs` | 55.0 | candidate |
-| S05 | `scripts/__tests__/lint-ledger.test.mjs` | 51.8 | candidate |
-| S06 | `packages/server/src/__tests__/large-resume-replay.test.ts` | 45.3 | candidate |
-| S07 | `packages/craft-apps/src/__tests__/provision.test.ts` | 44.2 | dropped: project-relative path collides with packages/blender/src/__tests__/provision.test.ts (design D3) |
-| S08 | `packages/server/src/__tests__/recovery-exit-intent.test.ts` | 43.8 | candidate |
-| S09 | `packages/server/src/__tests__/git-worktree-lifecycle-ops.test.ts` | 41.5 | candidate |
-| S10 | `packages/server/src/__tests__/pi-gateway-carrier-loss-target.test.ts` | 39.8 | candidate |
-| S11 | `packages/server/src/__tests__/provisional-register-routing.test.ts` | 38.8 | candidate |
-| S12 | `packages/server/src/__tests__/pid-namespace-store.test.ts` | 37.7 | candidate |
-| S13 | `packages/server/src/__tests__/pid-target-contention-watchdog.test.ts` | 37.4 | candidate |
-| S14 | `packages/server/src/__tests__/workflow-schema-real-cli.test.ts` | 37.1 | candidate |
-| S15 | `scripts/__tests__/check-plugin-boundary.test.mjs` | 33.1 | candidate |
-| S16 | `packages/server/src/__tests__/recovery-e2e.test.ts` | 27.2 | candidate |
-| S17 | `packages/server/src/__tests__/contention-refusal-side-effects.test.ts` | 21.7 | candidate |
-| S18 | `packages/kb-plugin/src/client/__tests__/useKbStats.test.tsx` | 20.5 | candidate |
-| S19 | `packages/deck3d/src/ir/__tests__/e11-schema-validation.test.ts` | 19.6 | candidate |
-| S20 | `packages/kb/src/__tests__/seed-engine-cli.test.ts` | 16.2 | candidate |
-| S21 | `packages/server/src/identity/__tests__/identity-d20-smoke.test.ts` | 15.4 | candidate |
+| id | file | full-run s | isolated median s | executed | status |
+|---|---|---:|---:|---:|---|
+| S01 | `scripts/__tests__/async-semantics-mutation.test.mjs` | 502.8 | n/a | n/a | already listed |
+| S02 | `packages/server/src/__tests__/recovery-offer.test.ts` | 89.4 | 90.4 | 8 | admitted |
+| S03 | `packages/server/src/__tests__/shutdown-window-recovery.test.ts` | 60.3 | 74.8 | 11 | admitted |
+| S04 | `scripts/__tests__/async-semantics-guards.test.mjs` | 55.0 | 14.7 | 13 | admitted |
+| S05 | `scripts/__tests__/lint-ledger.test.mjs` | 51.8 | 34.2 | 6 | admitted |
+| S06 | `packages/server/src/__tests__/large-resume-replay.test.ts` | 45.3 | 49.1 | 37 | admitted |
+| S07 | `packages/craft-apps/src/__tests__/provision.test.ts` | 44.2 | n/a | n/a | dropped: project-relative path collides with packages/blender/src/__tests__/provision.test.ts (design D3) |
+| S08 | `packages/server/src/__tests__/recovery-exit-intent.test.ts` | 43.8 | 74.4 | 11 | admitted |
+| S09 | `packages/server/src/__tests__/git-worktree-lifecycle-ops.test.ts` | 41.5 | 55.1 | 113 | admitted |
+| S10 | `packages/server/src/__tests__/pi-gateway-carrier-loss-target.test.ts` | 39.8 | 42.8 | 84 | admitted |
+| S11 | `packages/server/src/__tests__/provisional-register-routing.test.ts` | 38.8 | 40.5 | 93 | admitted |
+| S12 | `packages/server/src/__tests__/pid-namespace-store.test.ts` | 37.7 | 39.1 | 89 | admitted |
+| S13 | `packages/server/src/__tests__/pid-target-contention-watchdog.test.ts` | 37.4 | 38.9 | 86 | admitted |
+| S14 | `packages/server/src/__tests__/workflow-schema-real-cli.test.ts` | 37.1 | 62.9 | 8 | admitted |
+| S15 | `scripts/__tests__/check-plugin-boundary.test.mjs` | 33.1 | 36.3 | 51 | admitted |
+| S16 | `packages/server/src/__tests__/recovery-e2e.test.ts` | 27.2 | 43.6 | 2 | admitted |
+| S17 | `packages/server/src/__tests__/contention-refusal-side-effects.test.ts` | 21.7 | 24.7 | 5 | admitted |
+| S18 | `packages/kb-plugin/src/client/__tests__/useKbStats.test.tsx` | 20.5 | 23.0 | 39 | admitted |
+| S19 | `packages/deck3d/src/ir/__tests__/e11-schema-validation.test.ts` | 19.6 | 54.7 | 44 | admitted |
+| S20 | `packages/kb/src/__tests__/seed-engine-cli.test.ts` | 16.2 | 8.7 | 8 | dropped: isolated median < 10 s (design D3) |
+| S21 | `packages/server/src/identity/__tests__/identity-d20-smoke.test.ts` | 15.4 | 18.3 | 10 | admitted |
 
 Excluded from S: every slow file in `migrate-budget-assertions/inventory.md` (19), and `scripts/__tests__/biome-undeclared-dependencies.test.mjs` (gated by `RUN_CI_SCENARIOS`, runs in the ci-scenarios job).
+
+## Task-time results (implementation)
+
+### Admission (design D3, test-plan P1)
+
+Three warm runs per file under the `test:parallel` HOME/localstorage wrapper with the lane switch on, one file at a time, wall-clock including vitest start-up (floor ~1 s for the `scripts` project). Medians in the S table. Notes:
+- Runs overlapped with other local vitest runs for most files; contention only inflates a time, and every admitted file clears 10 s by >= 4 s. The one file near the line was re-run alone: S04 `async-semantics-guards` 14.7 / 13.4 / 15.3 s (earlier contended runs were killed by a concurrent run's mutation-journal reconcile, exit 143, and are not counted).
+- S06 `large-resume-replay` failed 4 of 37 cases in all three contended runs and passed 37/37 in three quiet runs (49.6 / 49.1 / 47.9 s): admitted on the quiet runs.
+- S20 `seed-engine-cli` 8.7 s median (15.7 / 8.7 / 8.3): dropped, below the bar.
+- Admitted: 18 of 20 candidates (S02–S06, S08–S19, S21); S07 dropped earlier (path collision), S20 dropped (below 10 s). With S01 the manifest holds 19 entries.
+- `npm run test:slow`: 19 files / 720 tests passed in 9 m 39 s.
+
+### Deletions (design D7)
+
+- Audit per row: `git grep -F` of the basename and an extensionless-stem import pattern outside `openspec/changes/archive/` and this change. Live consumers found: none. Comment-only pointers repointed (4.4): `spawn-correlation.test.ts` and `spawn-result-choice-warning.test.ts` (exemplar), `bridge-no-queue-mutation.test.ts`. Directory AGENTS rows/mentions removed: `agent-teams-plugin/src/client/__tests__/AGENTS.md`, `mcp-core/src/AGENTS.md`, `client/src/AGENTS.md`, `SessionCard.tsx.AGENTS.md`. Listings cleaned: `vitest.node-tests.ts` (6), `timings.json` (25 keys), `commit-windows-parity.sh` (2).
+- `docs/qa/archived-proposal-smoke-inventory.md`: 26 references to deleted tests reworded by DocScribe.
+- Residual basename hits (E30), all immutable historical records and accepted: `Prompt stories/**` (5 lines), `scripts/ab-context/runs-plain-language/B.kb-before-grep.1.jsonl` (1, a recorded transcript), and `scripts/__tests__/test-selection-data.test.mjs` (the E31 guard lists the deleted paths by design).
+- `node scripts/knip-ratchet.mjs` after restoring D47: exports 231/231, types 189/189, files 0/0, duplicates 12/12.
+
+
+### `npm test` wall time and result (task 5.3)
+
+- Per-file durations of the 19 manifest files (S01 + 18 admitted), from the one full local run recorded above: 1,218 s of file time (S01 alone 503 s) leave `test:parallel` for local `npm test` and for PR runs that do not edit them. Estimated saving, not a controlled A/B: the machine ran other worktrees' suites, so a clean before/after wall-clock pair was not obtainable.
+- After: `npm test` (boundary checks → `test:parallel`) ran 29 m 15 s wall on a loaded machine and stopped at the parallel phase (its `&&` chain). 108 test files failed in that run. Triage, by kind:
+  - 30 passed when re-run alone (load).
+  - 78 still failed alone; 65 of them fail identically on a pristine checkout of the merged base (`b3c93830c`) in the same worktree layout (missing workspace links such as `@blackbelt-technology/pi-dashboard-mcp-core`, `process.exit` from tooling tests, etc.): environment, not this change.
+  - The 13 that failed only here were timing/perf files (`p95 < N ms`); 8 passed alone, 3 more passed in two consecutive runs, 2 fail on the pristine base too.
+  - No failed file is in this change's diff, and none is a slow-tier, selector, workflow-contract or deleted-test file.
+- The slow tier on its own: `npm run test:slow` passed (19 files / 720 tests, 9 m 39 s). The contract and selector suites touched here pass: `ci-affected-selection`, `nightly-tests-workflow`, `publish-workflow`, `real-process-project-guard`, `pnpm-migration` contract tests; `slow-tier-args`, `slow-tier-lane`, `select-affected-tests*`, `test-selection-data`, `rerun-failed-tests`.
