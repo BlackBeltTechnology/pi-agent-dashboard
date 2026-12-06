@@ -442,7 +442,7 @@ export function ChainEditor({
         >
           {sessionFallback
             ? t("chainEmpty", undefined, "Worker currently resolves to base / session tail only.")
-            : t("chainEmptyBaseOnly", undefined, "Worker currently resolves to the base model only.")}
+            : t("chainEmptyBaseOnly", undefined, "No models configured for this worker; it uses the base model, if one is set.")}
         </div>
       ) : (
         <ol className="list-none m-0 p-0">
