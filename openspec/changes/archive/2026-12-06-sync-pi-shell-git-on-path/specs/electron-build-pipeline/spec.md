@@ -5,9 +5,9 @@
 Every win32 electron build leg that produces a runnable bundle SHALL,
 before `electron:make`, run the bundled server's pi-coding-agent shell
 resolution in a spawn env built by the bundle's own PATH helpers (no
-host Git: `%ProgramFiles%` masked and inherited PATH entries of a host
-Git / `sh.exe` / `bash.exe` dropped, `<SystemRoot>\System32` kept) and
-fail the leg unless pi resolves the bundle's
+host Git under `%ProgramFiles%` / `%ProgramFiles(x86)%`, which are
+masked; a host Git may remain later on the inherited PATH) and fail the
+leg unless pi resolves the bundle's
 `usr\bin\bash.exe` running in bash mode. The check SHALL also prove
 that pi and the dashboard's shell resolution agree when the shell is
 found through pi's `git.exe`-on-PATH step (`git var GIT_SHELL_PATH`),
@@ -34,7 +34,7 @@ bundled-git helper.
 
 #### Scenario: Dashboard readout agrees with pi
 
-- **WHEN** the check runs in either mode
+- **WHEN** the check runs in each run (bundled, host, git-on-path)
 - **THEN** the dashboard's shell resolution (as shipped in the bundle)
   SHALL return the same path pi resolved
 
@@ -85,8 +85,9 @@ bundled-git helper.
 
 #### Scenario: Runner without a usable host Git fails the leg
 
-- **WHEN** the runner has no `git.exe` on PATH, its
-  `git var GIT_SHELL_PATH` exits non-zero, or the reported Git root has
-  no `bin\bash.exe`
+- **WHEN** the runner has no Git for Windows `cmd\git.exe` on PATH, its
+  `git var GIT_SHELL_PATH` exits non-zero or prints a path not ending in
+  `\usr\bin\sh.exe`, or the reported Git root's `cmd\git.exe` is not the probed
+  `git.exe`, or the root has no `bin\bash.exe`
 - **THEN** the check SHALL exit non-zero with a message naming the probe
   result, and SHALL NOT pass by skipping the git-on-PATH run
