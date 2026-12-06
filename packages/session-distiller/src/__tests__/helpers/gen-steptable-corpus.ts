@@ -10,7 +10,9 @@ import { fileURLToPath } from "node:url";
 import { bash, fillers, type Item, makeArms, REPO, VITEST_GREEN, VITEST_RED, writeSessionJsonl } from "./steptable-fixtures.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "fixtures", "steptable-corpus");
-rmSync(root, { recursive: true, force: true });
+// Only the GENERATED subdirectories go: `expected.json` must survive so the determinism test can print replacement hashes.
+rmSync(path.join(root, "sessions"), { recursive: true, force: true });
+rmSync(path.join(root, "arms"), { recursive: true, force: true });
 mkdirSync(root, { recursive: true });
 makeArms(path.join(root, "arms"), { "arms.json": { A: REPO, B: `${REPO}/.worktrees/ab-trimmed` }, "arms.calibration.json": { A: REPO } });
 const S = path.join(root, "sessions");

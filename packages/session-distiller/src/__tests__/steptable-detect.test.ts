@@ -156,3 +156,33 @@ describe("#R3 detector accuracy on the committed hand-labelled sample", () => {
     expect(contaminated.precision!).toBeLessThan(corrected.precision!);
   });
 });
+
+describe("remote-review hardening of the shell analysis", () => {
+  it("an unquoted shell comment executes nothing (`# deferred; npm test`), a quoted # does", () => {
+    expect(analyzeTestCommand("# deferred; npm test")).toBeNull();
+    expect(analyzeTestCommand("ls # then; npm test\nnpm test")).not.toBeNull();
+    expect(analyzeTestCommand('echo "#x" && npm test')).not.toBeNull();
+    expect(analyzeTestCommand("echo a#b; npm test")).not.toBeNull(); // `#` not at a word start is literal
+  });
+
+  it("the EFFECTIVE pipefail setting wins: `set +o pipefail` undoes it", () => {
+    expect(analyzeTestCommand("set -o pipefail; set +o pipefail; npm test | tee /tmp/r.log")).toMatchObject({ pipefail: false, exitReliable: false });
+    expect(analyzeTestCommand("set +o pipefail; set -o pipefail; npm test | tee /tmp/r.log")).toMatchObject({ pipefail: true, exitReliable: true });
+  });
+
+  it("filtering ANYWHERE downstream is tracked, not just the first stage", () => {
+    expect(analyzeTestCommand("npx playwright test | tee /tmp/t.log | grep passed")).toMatchObject({ pipeShape: "tee", filtered: true, logPath: "/tmp/t.log" });
+    expect(analyzeTestCommand("npm test 2>&1 | tee /tmp/t.log")).toMatchObject({ filtered: false });
+    expect(analyzeTestCommand("npm test | tail -3")?.filtered).toBe(true);
+    expect(analyzeTestCommand("npm test")?.filtered).toBe(false);
+  });
+
+  it("a foreign command in the && chain owns its own exit status", () => {
+    expect(analyzeTestCommand("npm test && false")?.exitReliable).toBe(false);
+    expect(analyzeTestCommand("false && npm test")?.exitReliable).toBe(false);
+    expect(analyzeTestCommand("npm run build && npm test")?.exitReliable).toBe(false);
+    expect(analyzeTestCommand("cd pkg && npm test")?.exitReliable).toBe(true);
+    expect(analyzeTestCommand("sleep 1; npm test")?.exitReliable).toBe(true); // `;` — the test is the last command
+    expect(analyzeTestCommand("npm test && echo ok")?.exitReliable).toBe(true);
+  });
+});

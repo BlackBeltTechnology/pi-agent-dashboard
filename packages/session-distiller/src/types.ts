@@ -170,7 +170,7 @@ export type Candidate =
  * ONE monotonic version for the step-table field set AND derivation logic (design 6.6): bump it when
  * either changes. Carried on every row as `featureSchemaVersion` and folded into `extractorVersion`.
  */
-export const FEATURE_SCHEMA_VERSION = 1;
+export const FEATURE_SCHEMA_VERSION = 2;
 
 export type KbBeforeGrep = "kb-first" | "grep-first" | "n/a";
 export type DoctrineEra = "pre-pipefail-fix" | "post-pipefail-fix";

@@ -17,8 +17,11 @@ export interface StepTableCliOptions {
   run: StepTableOptions;
 }
 
+const FLAGS = new Set(["--step-table", "--apply", "--json", "--full", "--include-harness", "--repo-root", "--sessions-root", "--out", "--arms-dir", "--min-tool-calls"]);
+
+/** An operand must exist and must not be the next RECOGNISED option (`--out --apply` is a missing path, `./--apply` is a path). */
 function value(flag: string, v: string | undefined): string {
-  if (v === undefined) throw new Error(`Missing value for ${flag}`);
+  if (v === undefined || FLAGS.has(v)) throw new Error(`Missing value for ${flag}`);
   return v;
 }
 
@@ -44,8 +47,9 @@ export function parseStepTableArgs(argv: string[], cwd = process.cwd()): StepTab
     else if (a === "--out") out = path.resolve(value(a, argv[++i]));
     else if (a === "--arms-dir") armsDir = path.resolve(value(a, argv[++i]));
     else if (a === "--min-tool-calls") {
-      const n = Number(value(a, argv[++i]));
-      if (!Number.isInteger(n) || n < 0) throw new Error(`--min-tool-calls must be a non-negative integer, got "${n}"`);
+      const raw = value(a, argv[++i]);
+      const n = raw.trim() === "" ? Number.NaN : Number(raw); // `Number("")` is 0: a blank operand must not disable the threshold
+      if (!Number.isInteger(n) || n < 0) throw new Error(`--min-tool-calls must be a non-negative integer, got "${raw}"`);
       minToolCalls = n;
     } else throw new Error(`Unknown argument: ${a}`);
   }

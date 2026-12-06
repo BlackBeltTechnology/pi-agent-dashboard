@@ -40,6 +40,8 @@ export interface IndexEntry {
 export interface StateIndex {
   featureSchemaVersion: number;
   extractorVersion: string;
+  /** scope + path normalisation + project name depend on it: a different root must re-extract */
+  repoRoot: string;
   entries: Record<string, IndexEntry>;
 }
 
@@ -84,8 +86,8 @@ function atomicWrite(file: string, text: string): void {
 }
 
 /** Load the index; any version mismatch (or `full`) wipes ALL state and reports why. */
-export function loadIndex(out: string, featureSchemaVersion: number, extractorVersion: string, full: boolean): { index: StateIndex; reset: string | null } {
-  const fresh: StateIndex = { featureSchemaVersion, extractorVersion, entries: {} };
+export function loadIndex(out: string, featureSchemaVersion: number, extractorVersion: string, repoRoot: string, full: boolean): { index: StateIndex; reset: string | null } {
+  const fresh: StateIndex = { featureSchemaVersion, extractorVersion, repoRoot, entries: {} };
   const file = path.join(stateDir(out), "index.json");
   if (!existsSync(file)) return { index: fresh, reset: null };
   let prev: StateIndex | undefined;
@@ -99,6 +101,7 @@ export function loadIndex(out: string, featureSchemaVersion: number, extractorVe
   else if (!prev || typeof prev.entries !== "object") reason = "unreadable index";
   else if (prev.featureSchemaVersion !== featureSchemaVersion) reason = `featureSchemaVersion ${prev.featureSchemaVersion} -> ${featureSchemaVersion}`;
   else if (prev.extractorVersion !== extractorVersion) reason = `extractorVersion ${prev.extractorVersion} -> ${extractorVersion}`;
+  else if (prev.repoRoot !== repoRoot) reason = "repoRoot changed";
   if (reason !== null) {
     rmSync(stateDir(out), { recursive: true, force: true });
     return { index: fresh, reset: reason };

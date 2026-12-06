@@ -112,12 +112,23 @@ export interface Rule {
   score: number | null;
 }
 
-/** Calibrate on an inner temporal split: fit on the first 60%, validate on the rest. */
+/**
+ * Cut a time-ordered row list at `fraction` of its SESSIONS (not rows): a session never straddles a
+ * split, so no session is in both folds (task 11b.3) and one long session cannot be its own held-out set.
+ */
+export function cutBySession<T extends { sessionId: string }>(rows: T[], fraction: number): [T[], T[]] {
+  const order: string[] = [];
+  for (const r of rows) if (order[order.length - 1] !== r.sessionId && !order.includes(r.sessionId)) order.push(r.sessionId);
+  const head = new Set(order.slice(0, Math.floor(order.length * fraction)));
+  return [rows.filter((r) => head.has(r.sessionId)), rows.filter((r) => !head.has(r.sessionId))];
+}
+
+/** Calibrate on an inner temporal split: fit on the first 60% of sessions, validate on the rest. */
 export function calibrateRule(labeled: InvocationFact[], stratum: Stratum): Rule {
   const rows = labeled.filter((f) => f.stratum === stratum).sort(byTime);
-  const cut = Math.floor(rows.length * INNER_FIT_FRACTION);
-  const fit = rows.slice(0, cut).filter((f) => f.feature);
-  const val = rows.slice(cut).filter((f) => f.feature);
+  const [fitRows, valRows] = cutBySession(rows, INNER_FIT_FRACTION);
+  const fit = fitRows.filter((f) => f.feature);
+  const val = valRows.filter((f) => f.feature);
   if (fit.length === 0) return { active: false, score: null };
   const score = fit.filter((f) => f.direct === "red").length / fit.length;
   const tp = val.filter((f) => f.direct === "red").length;
@@ -140,10 +151,18 @@ export function crossValidate(labeledIn: InvocationFact[], folds = OUTER_FOLDS):
     if (!c) cells.set(k, (c = { tp: 0, fp: 0, fn: 0 }));
     return c;
   };
-  const n = labeled.length;
+  // Forward-chaining over SESSIONS: fold i is scored by a rule calibrated on the sessions before it.
+  const sessions: string[] = [];
+  for (const r of labeled) if (!sessions.includes(r.sessionId)) sessions.push(r.sessionId);
+  const n = sessions.length;
+  const fold = (lo: number, hi: number): InvocationFact[] => {
+    const ids = new Set(sessions.slice(lo, hi));
+    return labeled.filter((r) => ids.has(r.sessionId));
+  };
   for (let i = 1; i < folds; i++) {
-    const train = labeled.slice(0, Math.floor((i * n) / folds));
-    const test = labeled.slice(Math.floor((i * n) / folds), Math.floor(((i + 1) * n) / folds));
+    const cut = Math.floor((i * n) / folds);
+    const train = fold(0, cut);
+    const test = fold(cut, Math.floor(((i + 1) * n) / folds));
     if (train.length < 2 * MIN_INNER_PREDICTIONS) continue;
     const rules: Record<Stratum, Rule> = { log: calibrateRule(train, "log"), nolog: calibrateRule(train, "nolog") };
     for (const f of test) {

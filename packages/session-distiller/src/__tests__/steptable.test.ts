@@ -3,7 +3,9 @@ import { readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { computeExtractorVersion, runStepTable } from "../steptable.js";
-import { DEFAULT_ERAS } from "../steptable-harness.js";
+import { parseStepTableArgs } from "../steptable-cli.js";
+import { refersToPath } from "../steptable-extract.js";
+import { DEFAULT_ERAS, harnessTagOf, loadManifests, projectNameOf } from "../steptable-harness.js";
 import { bash, fillers, type Item, REPO, VITEST_GREEN, VITEST_RED, writeSessionJsonl } from "./helpers/steptable-fixtures.js";
 import { makeWorld } from "./helpers/steptable-world.js";
 
@@ -359,9 +361,9 @@ describe("determinism, incrementality, versions (#E20-#E23 #X5)", () => {
     expect(b).toMatchObject({ sessionsExtracted: 2 });
     expect(b.fullReextract).toMatch(/extractorVersion 9\.aaaaaaaa -> 9\.bbbbbbbb/);
     expect(new Set(w.steps().map((s) => s.extractorVersion))).toEqual(new Set(["9.bbbbbbbb"]));
-    const c = w.run({ featureSchemaVersion: 2 });
+    const c = w.run({ featureSchemaVersion: 99 });
     expect(c.fullReextract).toMatch(/featureSchemaVersion/);
-    expect(new Set(w.steps().map((s) => s.featureSchemaVersion))).toEqual(new Set([2]));
+    expect(new Set(w.steps().map((s) => s.featureSchemaVersion))).toEqual(new Set([99]));
   });
 
   it("#E23 a session whose filename timestamp predates everything already processed is still extracted", () => {
@@ -394,7 +396,7 @@ describe("determinism, incrementality, versions (#E20-#E23 #X5)", () => {
   });
 
   it("the extractor version covers the pinned constants", () => {
-    expect(computeExtractorVersion()).toMatch(/^1\.[0-9a-f]{8}$/);
+    expect(computeExtractorVersion()).toMatch(/^\d+\.[0-9a-f]{8}$/);
     expect(computeExtractorVersion({ ...DEFAULT_ERAS, contextBoundary: "2026-12-01T00:00:00.000Z" })).not.toBe(computeExtractorVersion());
   });
 });
@@ -485,5 +487,125 @@ describe("#2.2 reuse of the trajectory layer (no second parser, no local pairing
   });
   it("runStepTable is exported and the fixture helper is unused by production code", () => {
     expect(typeof runStepTable).toBe("function");
+  });
+});
+
+describe("remote-review hardening of the extractor", () => {
+  it("a grep-filtered green with only a `passed` line is not trusted (a `failed` line may have been dropped)", () => {
+    const w = makeWorld();
+    writeSessionJsonl(w.sessions, "d", {
+      items: [{ user: "go" }, bash("npx playwright test | tee /tmp/t.log | grep passed", "  5 passed (3s)", false), bash("npm test | grep Tests", " Tests  5 passed (5)", false)],
+    });
+    w.run();
+    expect(w.steps().map((s) => s.testVerdict)).toEqual(["unobservable", "green"]);
+  });
+
+  it("a filtered RE-READ of the log does not recover a green (only the self-contained vitest line does)", () => {
+    const w = makeWorld();
+    writeSessionJsonl(w.sessions, "d", {
+      items: [{ user: "go" }, bash(NPM_TEST_TEE, "", false), bash("grep passed /tmp/pi-test.log", "  5 passed (3s)", false)],
+    });
+    w.run();
+    expect(w.steps()[0]).toMatchObject({ testVerdict: "unobservable", labelSource: "none" });
+  });
+
+  it("refersToPath matches the log by whole path, not by substring (`a.log.bak` is another file)", () => {
+    expect(refersToPath('{"command":"cat /tmp/a.log"}', "/tmp/a.log")).toBe(true);
+    expect(refersToPath('{"path":"/tmp/a.log"}', "/tmp/a.log")).toBe(true);
+    expect(refersToPath('{"command":"cat /tmp/a.log.bak"}', "/tmp/a.log")).toBe(false);
+    expect(refersToPath('{"command":"cat /var/tmp/a.log"}', "/tmp/a.log")).toBe(false);
+    expect(refersToPath(null, "/tmp/a.log")).toBe(false);
+  });
+
+  it("a re-read of a DIFFERENT file whose name merely starts with the log path recovers nothing", () => {
+    const w = makeWorld();
+    writeSessionJsonl(w.sessions, "d", {
+      items: [{ user: "go" }, bash(NPM_TEST_TEE, "", false), bash("tail /tmp/pi-test.log.bak", VITEST_GREEN, false)],
+    });
+    w.run();
+    expect(w.steps()[0].testVerdict).toBe("unobservable");
+  });
+
+  it("a turn before the first model_change reports `unknown`, never the session's final model", () => {
+    const w = makeWorld();
+    writeSessionJsonl(w.sessions, "d", { items: [bash("ls", "a"), { model: "claude-opus-4-8" }, bash("pwd", "b")] });
+    w.run();
+    expect(w.steps().map((s) => s.model)).toEqual(["unknown", "claude-opus-4-8"]);
+  });
+
+  it("a repo checkout whose basename is not token-safe still extracts (project is sanitised once, in both producers)", () => {
+    expect(projectNameOf("/work/pi-agent dashboard")).toBe("pi-agent-dashboard");
+    expect(projectNameOf(`/work/${"x".repeat(80)}`)).toHaveLength(48);
+    const w = makeWorld();
+    const root = "/work/pi agent";
+    writeSessionJsonl(w.sessions, "d", { cwd: root, items: [bash("ls", "a")] });
+    w.run({ repoRoot: root });
+    expect(new Set([...w.steps(), ...w.episodes()].map((r) => r.project))).toEqual(new Set(["pi-agent"]));
+  });
+
+  it("changing repoRoot over the same outDir forces a full re-extract (the cache is scoped to its root)", () => {
+    const w = makeWorld();
+    writeSessionJsonl(w.sessions, "d", { cwd: `${REPO}/.`.replace(/\/\.$/, ""), items: [bash("ls", "a")] });
+    w.run();
+    const r = w.run({ repoRoot: "/work/elsewhere", armsDir: w.armsDir });
+    expect(r.fullReextract).toBe("repoRoot changed");
+    expect(r.included).toBe(0);
+    expect(r.excluded.foreign).toBe(1);
+  });
+
+  it("tool and model names are plain keys in the report aggregates (`__proto__`, `toString`)", () => {
+    const w = makeWorld();
+    writeSessionJsonl(w.sessions, "d", {
+      model: "toString",
+      items: [{ user: "go" }, { call: { name: "__proto__", args: {}, text: "x" } }, bash("ls", "a")],
+    });
+    w.run();
+    const r = w.report();
+    expect(r).toMatch(/\| __proto__ \|/);
+    expect(r).toMatch(/\| bash \|/);
+    expect(r).toMatch(/\| toString \|/);
+  });
+
+  it("correlations and recall are broken down per doctrine era", () => {
+    const w = makeWorld();
+    const before = new Date(Date.parse(DEFAULT_ERAS.doctrineBoundary) - 1000).toISOString();
+    const after = new Date(Date.parse(DEFAULT_ERAS.doctrineBoundary) + 1000).toISOString();
+    const kb: Item = { call: { name: "kb_search", args: { query: "x" }, text: "r" } };
+    writeSessionJsonl(w.sessions, "d", { start: before, items: [{ user: "go" }, kb, bash("npm test", VITEST_RED, true)] });
+    writeSessionJsonl(w.sessions, "d", { start: after, items: [{ user: "go" }, kb, bash("npm test", VITEST_GREEN, false)] });
+    w.run();
+    const text = w.report();
+    expect(text).toMatch(/\| kbBeforeGrep \| post-pipefail-fix \| kb-first \| 1 \| 1 \| 100\.0% \|/);
+    expect(text).toMatch(/\| kbBeforeGrep \| pre-pipefail-fix \| kb-first \| 1 \| 0 \| 0\.0% \|/);
+    expect(text).toMatch(/\| n \| p.{1,2} \(precision\) \| recall \| Wilson half-width \| status \|/);
+  });
+});
+
+describe("nested harness arms and the CLI parser", () => {
+  it("a session AT or BELOW a non-root arm belongs to its most specific arm; the repo root stays exact", () => {
+    const w = makeWorld({ "arms.json": { A: REPO, B: `${REPO}/.worktrees/ab-trimmed`, C: `${REPO}/.worktrees/ab-trimmed/packages/kb` } });
+    const m = loadManifests(w.armsDir, REPO);
+    expect(harnessTagOf("", m)).toEqual({ arm: "arms:A", excluded: false, rootArm: true });
+    expect(harnessTagOf(".worktrees/ab-trimmed", m)).toMatchObject({ arm: "arms:B", excluded: true });
+    expect(harnessTagOf(".worktrees/ab-trimmed/src/deep", m)).toMatchObject({ arm: "arms:B", excluded: true });
+    expect(harnessTagOf(".worktrees/ab-trimmed/packages/kb/src", m)).toMatchObject({ arm: "arms:C", excluded: true });
+    expect(harnessTagOf(".worktrees/ab-trimmedX", m)).toMatchObject({ arm: "unknown-arm" }); // not a path-boundary prefix of B
+    expect(harnessTagOf(".worktrees/os-feature", m)).toEqual({ arm: null, excluded: false, rootArm: false });
+  });
+
+  it("a missing operand is an error even when the next token is a recognised option; a dash-prefixed path is not", () => {
+    expect(() => parseStepTableArgs(["--step-table", "--out", "--apply"])).toThrow(/Missing value for --out/);
+    expect(() => parseStepTableArgs(["--step-table", "--repo-root"])).toThrow(/Missing value for --repo-root/);
+    const ok = parseStepTableArgs(["--step-table", "--out", "./--apply", "--apply"]);
+    expect(ok.apply).toBe(true);
+    expect(ok.run.outDir.endsWith("/--apply")).toBe(true);
+  });
+
+  it("a blank or non-integer --min-tool-calls is rejected (an empty shell variable must not disable the threshold)", () => {
+    expect(() => parseStepTableArgs(["--step-table", "--min-tool-calls", ""])).toThrow(/non-negative integer/);
+    expect(() => parseStepTableArgs(["--step-table", "--min-tool-calls", "  "])).toThrow(/non-negative integer/);
+    expect(() => parseStepTableArgs(["--step-table", "--min-tool-calls", "1.5"])).toThrow(/non-negative integer/);
+    expect(parseStepTableArgs(["--step-table", "--min-tool-calls", "0"]).run.minToolCalls).toBe(0);
+    expect(parseStepTableArgs(["--step-table"]).run.minToolCalls).toBe(20);
   });
 });

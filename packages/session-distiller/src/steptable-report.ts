@@ -17,7 +17,9 @@ type Counter = Record<string, number>;
 const inc = (o: Counter, k: string, by = 1): void => {
   o[k] = (o[k] ?? 0) + by;
 };
-const nested = (o: Record<string, Counter>, k: string): Counter => (o[k] ??= {});
+/** Null-prototype dictionaries: tool/model names are corpus-controlled (`__proto__`, `toString` must be plain keys). */
+const dict = <T,>(): Record<string, T> => Object.create(null) as Record<string, T>;
+const nested = (o: Record<string, Counter>, k: string): Counter => (o[k] ??= dict<number>());
 
 export interface Aggregates {
   steps: number;
@@ -35,17 +37,17 @@ export interface Aggregates {
   outcomeByModel: Record<string, Counter>;
   episodeSource: Counter;
   kbByContextEra: Record<string, Counter>;
-  /** feature -> group -> { n (outcome-bearing), pos } */
-  corr: Record<string, Record<string, Counter>>;
+  /** feature -> doctrine era -> group -> { n (outcome-bearing), pos } */
+  corr: Record<string, Record<string, Record<string, Counter>>>;
   stepsByMonth: Counter;
   stepsByModel: Counter;
 }
 
 export function newAggregates(): Aggregates {
   return {
-    steps: 0, isError: {}, unpaired: 0, fieldPresence: {}, tests: 0, testsByPipe: {}, testsByEra: {}, testsBySource: {},
-    episodes: 0, outcomeByEra: {}, outcomeByMonth: {}, outcomeByModel: {}, episodeSource: {}, kbByContextEra: {}, corr: {},
-    stepsByMonth: {}, stepsByModel: {},
+    steps: 0, isError: dict<number>(), unpaired: 0, fieldPresence: dict(), tests: 0, testsByPipe: dict(), testsByEra: dict(), testsBySource: dict<number>(),
+    episodes: 0, outcomeByEra: dict(), outcomeByMonth: dict(), outcomeByModel: dict(), episodeSource: dict<number>(), kbByContextEra: dict(), corr: dict(),
+    stepsByMonth: dict<number>(), stepsByModel: dict<number>(),
   };
 }
 
@@ -53,7 +55,7 @@ export function addStep(a: Aggregates, r: StepRow): void {
   a.steps++;
   inc(a.isError, String(r.is_error));
   if (r.unpaired) a.unpaired++;
-  const fp = ((a.fieldPresence[r.tool] ??= {})[r.doctrineEra] ??= [0, 0]);
+  const fp = ((a.fieldPresence[r.tool] ??= dict())[r.doctrineEra] ??= [0, 0]);
   fp[1]++;
   if (r.errorFieldPresent) fp[0]++;
   inc(a.stepsByMonth, r.startedAt.slice(0, 7));
@@ -89,7 +91,8 @@ export function addEpisode(a: Aggregates, r: EpisodeRow): void {
     ];
     for (const [f, g] of feats) {
       if (g === null) continue;
-      const c = nested(((a.corr[f] ??= {}) as Record<string, Counter>), g);
+      const byEra = (a.corr[f] ??= dict());
+      const c = nested((byEra[r.doctrineEra] ??= dict()), g);
       inc(c, "n");
       if (POSITIVE.has(r.outcome)) inc(c, "pos");
     }
@@ -160,7 +163,7 @@ export function renderInferenceSection(inf: InferenceResult): string {
     ),
   );
   out.push("### Cells (outer split)\n");
-  out.push(table(["stratum", "doctrine era", "n", "p̂", "Wilson half-width", "status"], inf.cells.map(cellRow)));
+  out.push(table(["stratum", "doctrine era", "n", "p̂ (precision)", "recall", "Wilson half-width", "status"], inf.cells.map(cellRow)));
   out.push("### `readLog` lift per doctrine era\n");
   out.push(
     table(
@@ -188,7 +191,8 @@ function cellRow(c: CellReport): (string | number)[] {
     : c.n === 0
       ? "suppressed (Wilson half-width ≥ 0.15) — no outer-split predictions"
       : "suppressed (Wilson half-width ≥ 0.15)";
-  return [c.stratum, c.era, c.n, f2(c.precision), f4(c.halfWidth), status];
+  const recall = c.tp + c.fn > 0 ? c.tp / (c.tp + c.fn) : null;
+  return [c.stratum, c.era, c.n, f2(c.precision), f2(recall), f4(c.halfWidth), status];
 }
 
 export interface ReportInput {
@@ -351,13 +355,15 @@ export function renderReport(i: ReportInput): string {
   o.push(`${DISCLAIMER}\n`);
   o.push("Positive = `red-green` or `green-only`; negative = `red-only`. Univariate, unadjusted.\n");
   const corrRows: (string | number)[][] = [];
-  for (const [feat, groups] of Object.entries(a.corr)) {
-    for (const g of Object.keys(groups).sort()) {
-      const c = groups[g];
-      corrRows.push([feat, g, c.n ?? 0, c.pos ?? 0, pct(c.pos ?? 0, c.n ?? 0)]);
+  for (const [feat, byEra] of Object.entries(a.corr)) {
+    for (const era of Object.keys(byEra).sort()) {
+      for (const g of Object.keys(byEra[era]).sort()) {
+        const c = byEra[era][g];
+        corrRows.push([feat, era, g, c.n ?? 0, c.pos ?? 0, pct(c.pos ?? 0, c.n ?? 0)]);
+      }
     }
   }
-  o.push(table(["feature", "group", "outcome-bearing episodes", "positive", "positive rate"], corrRows));
+  o.push(table(["feature", "doctrine era", "group", "outcome-bearing episodes", "positive", "positive rate"], corrRows));
 
   const text = o.join("\n");
   assertDisclaimerWithCorrelations(text);

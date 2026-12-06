@@ -197,5 +197,5 @@ All rows are `automated` in the manifest. Harness exemplars are existing sibling
 
 ## 14. QA / manual
 
-- [x] 14.1 Full cold extract over the real ~2,264 in-scope sessions (~1.2 GB, unavailable in CI) · single local run · wall time, bytes scanned and peak RSS reported; peak RSS ≤ 2 × M from task 9.2a. (test-plan: manual-only, P2) — **done 2026-12-06**: 4,007 sessions / 4.3 GB seen (2.19 GB in scope read), 1,001 included, 17 s wall, peak RSS 592 MB ≤ 2 × M = 771 MB.
+- [x] 14.1 Full cold extract over the real ~2,264 in-scope sessions (~1.2 GB, unavailable in CI) · single local run · wall time, bytes scanned and peak RSS reported; peak RSS ≤ 2 × M from task 9.2a. (test-plan: manual-only, P2) — **done 2026-12-06**: 4,008 sessions / 4.3 GB seen (2.19 GB in scope read), 1,001 included, 13 s wall, peak RSS 570 MB ≤ 2 × M = 771 MB.
 - [x] 14.2 Read `report.md` looking for a doctrine feature whose correlation with `red-green` is large enough to be worth an ab-context arm — that candidate is the handoff to the next change. Human judgment, no automatable observable. (test-plan: manual-only)

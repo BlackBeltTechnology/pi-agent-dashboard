@@ -119,9 +119,26 @@ export interface HarnessTag {
 
 const AB_WORKTREE = /^\.worktrees\/ab-[^/]+(\/|$)/;
 
+/** Deterministic, text-free project id: the repo root's basename restricted to the guard's token alphabet. */
+export function projectNameOf(repoRoot: string): string {
+  const id = (path.posix.basename(repoRoot.replace(/\/+$/, "")) || "repo").replace(/[^A-Za-z0-9_.:@+-]/g, "-").slice(0, 48);
+  return id || "repo";
+}
+
 export function harnessTagOf(rel: string, m: Manifests): HarnessTag {
-  const hit = m.arms.filter((a) => a.rel === rel).map((a) => a.label).sort();
-  if (hit.length > 0) return { arm: hit.join("+"), excluded: rel !== "", rootArm: rel === "" };
+  if (rel === "") {
+    // the repo root: only root arms (the baseline) match, by exact equality — a prefix would tag everything
+    const root = m.arms.filter((a) => a.rel === "").map((a) => a.label).sort();
+    if (root.length > 0) return { arm: root.join("+"), excluded: false, rootArm: true };
+  } else {
+    // a session AT or BELOW a non-root arm's path belongs to the most specific such arm
+    const under = m.arms.filter((a) => a.rel !== "" && (rel === a.rel || rel.startsWith(`${a.rel}/`)));
+    if (under.length > 0) {
+      const deepest = Math.max(...under.map((a) => a.rel.length));
+      const hit = under.filter((a) => a.rel.length === deepest).map((a) => a.label).sort();
+      return { arm: hit.join("+"), excluded: true, rootArm: false };
+    }
+  }
   if (AB_WORKTREE.test(rel)) return { arm: "unknown-arm", excluded: true, rootArm: false };
   return { arm: null, excluded: false, rootArm: false };
 }

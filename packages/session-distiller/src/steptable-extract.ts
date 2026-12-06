@@ -8,7 +8,6 @@
  * Output (`SessionExtract`) is text-free and independent of harness manifests / thresholds /
  * the global behavioural fit, so it can be cached per session and re-assembled cheaply.
  */
-import path from "node:path";
 import { sessionHeader } from "./jsonl-reader.js";
 import { segment } from "./segment.js";
 import {
@@ -24,7 +23,7 @@ import {
   type TestAnalysis,
   targetPath,
 } from "./steptable-detect.js";
-import { contextEraOf, doctrineEraOf, type EraConfig, repoRelative, type ScopeState } from "./steptable-harness.js";
+import { contextEraOf, doctrineEraOf, type EraConfig, projectNameOf, repoRelative, type ScopeState } from "./steptable-harness.js";
 import type { InvocationFact } from "./steptable-infer.js";
 import { buildTrajectory } from "./trajectory.js";
 import type { KbBeforeGrep, LabelSource, RawEvent, StepRow, TestVerdict, ToolPair } from "./types.js";
@@ -105,7 +104,7 @@ export function extractSession(events: RawEvent[], malformed: number, ctx: Extra
 
   const traj = buildTrajectory(events);
   const episodes = segment(traj);
-  const project = path.posix.basename(ctx.repoRoot) || "repo";
+  const project = projectNameOf(ctx.repoRoot);
   const doctrineEra = doctrineEraOf(startedAt, ctx.eras);
   const contextEra = contextEraOf(startedAt, ctx.eras);
 
@@ -124,7 +123,7 @@ export function extractSession(events: RawEvent[], malformed: number, ctx: Extra
       for (const call of turn.toolCalls) {
         const pair = traj.pairs[pairIdx++];
         if (!pair || pair.call.id !== call.id) throw new Error("step-table: trajectory pairs out of step with segmented turns");
-        pairs.push({ pair, thinking: turn.thinking?.length ?? 0, model: cleanModel(turn.model ?? traj.model) });
+        pairs.push({ pair, thinking: turn.thinking?.length ?? 0, model: cleanModel(turn.model) }); // a turn before any model_change has none: "unknown", never the final model
       }
     }
 
@@ -143,7 +142,7 @@ export function extractSession(events: RawEvent[], malformed: number, ctx: Extra
     const readCounts = new Map<string, number>();
     let priorErrors = 0;
     let maxRepeat = 0;
-    const episodeModel = pairs[0]?.model ?? cleanModel(traj.model);
+    const episodeModel = pairs[0]?.model ?? cleanModel(ep.turns.find((t) => t.model)?.model);
     pairs.forEach(({ pair, thinking, model }, i) => {
       const { call, result } = pair;
       const cmd = shellCommandOf(call);
@@ -165,7 +164,7 @@ export function extractSession(events: RawEvent[], malformed: number, ctx: Extra
       if (isTest) {
         testCount++;
         const text = trusted ? result!.text : "";
-        const sv = trusted ? summaryVerdict(text, { requireVitestLine: analysis!.pipeShape === "grep" }) : null;
+        const sv = trusted ? summaryVerdict(text, { requireVitestLine: analysis!.filtered }) : null;
         let direct: "red" | "green" | null = sv;
         if (!direct && trusted && errorFieldPresent && analysis!.exitReliable) direct = isErr ? "red" : "green";
         directVerdict = direct;
@@ -205,7 +204,8 @@ export function extractSession(events: RawEvent[], malformed: number, ctx: Extra
       tr.push({
         analysis,
         argsJson: null,
-        resultVerdict: trusted && !isTest ? summaryVerdict(result!.text) : null,
+        // a re-read can be a filter (`grep passed log`): green needs the self-contained vitest Tests line
+        resultVerdict: trusted && !isTest ? summaryVerdict(result!.text, { requireVitestLine: true }) : null,
         direct: directVerdict,
       });
       if (isErr === true) priorErrors++;
@@ -231,7 +231,7 @@ export function extractSession(events: RawEvent[], malformed: number, ctx: Extra
             if (tr[j].analysis?.logPath === logPath) break;
             continue;
           }
-          if (tr[j].argsJson?.includes(logPath)) {
+          if (refersToPath(tr[j].argsJson, logPath)) {
             readLog = true;
             if (direct !== null) break; // feature known; no recovery needed
             if (tr[j].resultVerdict) {
@@ -276,6 +276,13 @@ export function extractSession(events: RawEvent[], malformed: number, ctx: Extra
     episodes: epCores,
     invocations: facts,
   };
+}
+
+/** `/tmp/a.log` is referenced, `/tmp/a.log.bak` and `/tmp/a.logs` are different files (whole-token match). */
+export function refersToPath(argsJson: string | null, p: string): boolean {
+  if (!argsJson) return false;
+  const esc = p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?<![\\w./~-])${esc}(?![\\w.~-])`).test(argsJson);
 }
 
 function safeJson(v: unknown): string | null {

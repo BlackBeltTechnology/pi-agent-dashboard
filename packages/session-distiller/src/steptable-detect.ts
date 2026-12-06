@@ -102,6 +102,11 @@ export function splitShell(raw: string): ShellSegment[] {
       cur += c;
       continue;
     }
+    if (c === "#" && (cur === "" || /\s/.test(cur[cur.length - 1]))) {
+      // an unquoted comment runs to the end of the line: `# deferred; npm test` executes nothing
+      while (i + 1 < cmd.length && cmd[i + 1] !== "\n") i++;
+      continue;
+    }
     if (c === "&" && n === "&") { push("&&"); i++; continue; }
     if (c === "|" && n === "|") { push("||"); i++; continue; }
     if (c === "|" && n === "&") { push("|"); i++; continue; }
@@ -232,14 +237,20 @@ export interface TestAnalysis {
   isTest: boolean;
   pipeShape: PipeShape;
   pipefail: boolean;
-  /** The command's exit status reflects the test run (no severing pipe, no masking `||`/`;`). */
+  /** Some downstream pipeline stage may drop lines (grep/head/tail/other): a green needs a self-contained summary. */
+  filtered: boolean;
+  /** The command's exit status reflects the test run (no severing pipe, no masking `||`/`;`, no foreign `&&` neighbours). */
   exitReliable: boolean;
   /** INTERNAL: file the run's output was written to (tee / redirect). Never emitted. */
   logPath?: string;
 }
 
-const PIPEFAIL = /\bset\s+(?:-[A-Za-z]+\s+)*-[A-Za-z]*o\s+pipefail\b|\bbash\s+(?:-\S+\s+)*-o\s+pipefail\b/;
+const PIPEFAIL_ON = /\bset\s+(?:[-+][A-Za-z]+\s+)*-[A-Za-z]*o\s+pipefail\b|\bbash\s+(?:-\S+\s+)*-o\s+pipefail\b/;
+const PIPEFAIL_OFF = /\bset\s+(?:[-+][A-Za-z]+\s+)*\+[A-Za-z]*o\s+pipefail\b/;
 const STAGE_SHAPE: Record<string, PipeShape> = { tee: "tee", grep: "grep", egrep: "grep", fgrep: "grep", rg: "grep", tail: "tail", head: "head" };
+/** Commands that may precede / follow the test in an `&&` chain without owning its exit status. */
+const HARMLESS_BEFORE = new Set(["cd", "set", "export", "source", ".", "true", ":", "unset", "alias"]);
+const HARMLESS_AFTER = new Set(["echo", "printf", "true", ":"]);
 
 function logPathOf(segs: ShellSegment[], k: number): string | undefined {
   // stages that follow the test in the same pipeline: `| tee [-a] <file>`
@@ -267,27 +278,46 @@ export function analyzeTestCommand(cmd: string): TestAnalysis | null {
   const k = segs.findIndex((s) => isTestCommand(commandTokens(s.text)));
   if (k < 0) return null;
 
-  const pipefail = segs.slice(0, k + 1).some((s) => PIPEFAIL.test(s.text));
+  // Effective pipefail: the LAST enable/disable before the test wins (`set +o pipefail` undoes it).
+  let pipefail = false;
+  for (const s of segs.slice(0, k + 1)) {
+    if (PIPEFAIL_OFF.test(s.text)) pipefail = false;
+    else if (PIPEFAIL_ON.test(s.text)) pipefail = true;
+  }
   let pipeShape: PipeShape = "none";
   if (segs[k].opAfter === "|") {
     const next = commandTokens(segs[k + 1]?.text ?? "");
     pipeShape = STAGE_SHAPE[base(next[0])] ?? "other";
   }
 
-  // Walk past the rest of the test's pipeline, then look for a masking operator.
+  // Walk past the rest of the test's pipeline, noting any stage that can drop lines.
   let j = k;
-  while (j + 1 < segs.length && segs[j].opAfter === "|") j++;
+  let filtered = false;
+  while (j + 1 < segs.length && segs[j].opAfter === "|") {
+    j++;
+    const head = base(commandTokens(segs[j].text)[0]);
+    if (head !== "tee" && head !== "cat") filtered = true;
+  }
   const severed = j > k && !pipefail;
   let masked = segs[j].opAfter === "&"; // a backgrounded run: the exit status is not the test's
   for (let m = j; m + 1 < segs.length && !masked; m++) {
     const op = segs[m].opAfter;
     if (op === "||" || op === ";" || op === "\n" || op === "&") masked = true;
   }
+  // `false && npm test` / `npm run build && npm test` / `npm test && false`: a foreign command in the
+  // `&&` chain can own a non-zero exit status the test never produced.
+  let foreignBefore = false;
+  for (let i = k - 1; i >= 0 && segs[i].opAfter === "&&"; i--) {
+    const t = commandTokens(segs[i].text);
+    if (t.length > 0 && !HARMLESS_BEFORE.has(base(t[0]))) foreignBefore = true;
+  }
+  const foreignAfter = segs.slice(j + 1).some((s) => !HARMLESS_AFTER.has(base(commandTokens(s.text)[0])));
   return {
     isTest: true,
     pipeShape,
     pipefail,
-    exitReliable: !severed && !masked,
+    filtered,
+    exitReliable: !severed && !masked && !foreignBefore && !foreignAfter,
     logPath: logPathOf(segs, k),
   };
 }

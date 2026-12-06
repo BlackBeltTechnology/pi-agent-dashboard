@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   behaviouralPredictions,
   type CellReport,
+  calibrateRule,
   cellEmits,
   crossValidate,
+  cutBySession,
   episodeOutcome,
   factKey,
   type InvocationFact,
@@ -92,9 +94,9 @@ describe("#B5 suppression is per cell, not global", () => {
       predictions: new Set(), cells: [cell("log", "pre-pipefail-fix", 9, 9), cell("log", "post-pipefail-fix", 8, 8), cell("nolog", "post-pipefail-fix", 9, 18)],
       strata: [], lifts: [], readLogDropped: false, labeledCount: 0,
     });
-    expect(text).toMatch(/\| log \| post-pipefail-fix \| 8 \| 1\.00 \| 0\.1622 \| suppressed \(Wilson half-width ≥ 0\.15\)/);
-    expect(text).toMatch(/\| log \| pre-pipefail-fix \| 9 \| 1\.00 \| 0\.1496 \| emits \|/);
-    expect(text).toMatch(/\| nolog \| post-pipefail-fix \| 18 \| 0\.50 \| 0\.2097 \| suppressed/);
+    expect(text).toMatch(/\| log \| post-pipefail-fix \| 8 \| 1\.00 \| 1\.00 \| 0\.1622 \| suppressed \(Wilson half-width ≥ 0\.15\)/);
+    expect(text).toMatch(/\| log \| pre-pipefail-fix \| 9 \| 1\.00 \| 1\.00 \| 0\.1496 \| emits \|/);
+    expect(text).toMatch(/\| nolog \| post-pipefail-fix \| 18 \| 0\.50 \| 1\.00 \| 0\.2097 \| suppressed/);
     expect(text).not.toMatch(/no signal found/i);
   });
 });
@@ -161,5 +163,22 @@ describe("temporal nested cross-validation", () => {
     expect(res.labeledCount).toBe(60);
     // the only thing inference can produce is a set of red-labelled keys
     expect([...res.predictions].every((k) => k.includes("#"))).toBe(true);
+  });
+});
+
+describe("folds never split a session (task 11b.3: no session in both folds)", () => {
+  it("cutBySession keeps every session whole on one side", () => {
+    const rows = ["a", "a", "a", "b", "b", "c", "d", "d"].map((sessionId, i) => ({ sessionId, i }));
+    const [head, tail] = cutBySession(rows, 0.5);
+    expect(new Set(head.map((r) => r.sessionId))).toEqual(new Set(["a", "b"]));
+    expect(tail.every((r) => !["a", "b"].includes(r.sessionId))).toBe(true);
+    expect(head.length + tail.length).toBe(rows.length);
+  });
+
+  it("one long session of red invocations cannot validate its own rule: it stays inactive (no held-out session)", () => {
+    const one = Array.from({ length: 60 }, (_, i) => fact({ stepIndex: i, sessionId: "only", feature: true, direct: "red", stratum: "nolog" }));
+    expect(calibrateRule(one, "nolog").active).toBe(false);
+    const res = infer([...one, fact({ stepIndex: 100, sessionId: "later", stratum: "nolog", feature: true })]);
+    expect(res.predictions.size).toBe(0);
   });
 });

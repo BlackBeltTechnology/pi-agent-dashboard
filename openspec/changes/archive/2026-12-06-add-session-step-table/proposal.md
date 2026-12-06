@@ -102,7 +102,7 @@ Two findings changed the plan:
 
 **Reconciliation outcome (task 7, 2026-12-06 — see design.md "Reconciliation against the exploratory baseline").**
 The extractor confirms `isError` ≈ 3.5% (4.1%), grep-before-kb (74% of sessions) and the pre-fix "0 `pipefail`" finding; it **flips**
-red→green (9.7% → 44.4% of sessions), red-only (23.7% → 2.4%), the 54 : 71 class balance (→ 1,072 : 81), the unrecoverable-verdict rate
+red→green (9.7% → 44.4% of sessions), red-only (23.7% → 2.4%), the 54 : 71 class balance (→ 1,072 : 80), the unrecoverable-verdict rate
 (42.7% → 22.0% of piped) and the 0.8% correction density (not reproduced; definition-dependent). The corpus itself no longer matches the
 snapshot above, so the figures in this section are historical planning numbers, not current ones.
 

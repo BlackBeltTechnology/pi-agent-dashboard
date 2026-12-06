@@ -25,6 +25,7 @@ import {
   type EraConfig,
   harnessTagOf,
   loadManifests,
+  projectNameOf,
   repoRelative,
 } from "./steptable-harness.js";
 import { episodeOutcome, factKey, infer, MIN_READLOG_LIFT, TARGET_PRECISION, WILSON_MAX_HALF_WIDTH, WILSON_Z } from "./steptable-infer.js";
@@ -167,7 +168,7 @@ export function runStepTable(opts: StepTableOptions): StepTableResult {
 
   // ---- phase A: extract new / changed sessions into the version-keyed cache ----
   const files = listSessionFiles(opts.sessionsRoot);
-  const { index, reset } = loadIndex(out, featureSchemaVersion, extractorVersion, opts.full === true);
+  const { index, reset } = loadIndex(out, featureSchemaVersion, extractorVersion, repoRoot, opts.full === true);
   const present = new Set(files.map((f) => f.path));
   for (const [p, e] of Object.entries(index.entries)) {
     if (!present.has(p)) {
@@ -331,7 +332,7 @@ export function assemble(
     }
     return row;
   });
-  const project = path.posix.basename(repoRoot) || "repo";
+  const project = projectNameOf(repoRoot);
   const doctrineEra = doctrineEraOf(ex.startedAt, ctx.eras);
   const contextEra = contextEraOf(ex.startedAt, ctx.eras);
   const episodes: EpisodeRow[] = ex.episodes.map((core) => {

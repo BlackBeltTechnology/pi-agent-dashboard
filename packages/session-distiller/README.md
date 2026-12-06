@@ -63,8 +63,9 @@ distill-session-knowledge --step-table --apply --full  # force a full re-extract
 #   --min-tool-calls N (default 20)  --include-harness  --repo-root --arms-dir --sessions-root --out
 ```
 
-- **Scope**: only sessions whose recorded `cwd` is this repository (incl. `.worktrees/*`); harness arms from every
-  `scripts/ab-context/arms*.json` are tagged and excluded by default.
+- **Scope**: only sessions whose recorded `cwd` is this repository (incl. `.worktrees/*`). Harness arms from every
+  `scripts/ab-context/arms*.json` are tagged; arms whose path is not the repo root, and `unknown-arm`
+  (`.worktrees/ab-*` no manifest names), are excluded by default, while the repo-root baseline arm stays in with its label.
 - **Rows hold numbers, enums and hashed path ids only** — never prompts, outputs, commands or absolute paths;
   a guard fails loudly on anything else. `pathKey` keeps path strings out of the output; it is not anonymisation.
 - **Labels are derived, never repaired**: output is a pure function of (session JSONL × `extractorVersion`);
