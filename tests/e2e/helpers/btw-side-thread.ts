@@ -16,12 +16,12 @@ export const HOLD = "[[faux:steer-hold-stream]]";
 /** Last streamed word of `steer-hold-stream` (mirrors `STEER_HOLD_LAST` in qa/fixtures). */
 export const HOLD_LAST = "hold-499";
 /** First streamed word of `steer-hold-stream`. */
-export const HOLD_FIRST = "hold-0";
+const HOLD_FIRST = "hold-0";
 export const SLOW = "[[faux:slow-stream]]";
 export const SLOW_LAST = "slow-chunk-39";
 export const PLAIN = "[[faux:plain-text]]";
 
-export const mainComposer = (page: Page): Locator => page.getByPlaceholder(/message/i).first();
+const mainComposer = (page: Page): Locator => page.getByPlaceholder(/message/i).first();
 export const mainTranscript = (page: Page): Locator => byTestId(page, "chatScrollContainer");
 export const stopButton = (page: Page): Locator => page.getByTestId("stop-button");
 
