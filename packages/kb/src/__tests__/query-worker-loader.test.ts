@@ -2,19 +2,21 @@
 // (design D7): process exit with no shutdown, silent stderr, published-package
 // (node_modules) layout, no inherited loader flags. Folded from
 // openspec/changes/bound-kb-proximity-search/test-plan.md (#W20, #W22, #W23, #W25).
-// Exemplar: helpers/populate-child.mts + index-integrity-reindex.test.ts (child spawn).
+// Exemplar: packages/kb-extension/src/__tests__/helpers/populate-child.mts + index-integrity-reindex.test.ts (child spawn).
+// Moved from kb-extension with the host (change: context-manager-kernel, task 8.0): in the published
+// layout the worker files now ship inside the kb package itself.
 import { spawn } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { indexSource, SqliteFtsStore } from "@blackbelt-technology/pi-dashboard-kb";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { indexSource } from "../indexer.js";
 import { createQueryWorkerHost } from "../query-worker-host.js";
+import { SqliteFtsStore } from "../sqlite-store.js";
 
 const CHILD = fileURLToPath(new URL("./helpers/query-worker-child.mts", import.meta.url));
 const NATIVE_TS = fileURLToPath(new URL("../../../shared/src/platform/native-ts-register.mjs", import.meta.url));
-const SRC = fileURLToPath(new URL("..", import.meta.url));
 const KB_PKG = fileURLToPath(new URL("../../../kb", import.meta.url));
 
 let tmp: string;
@@ -73,14 +75,11 @@ describe("real query worker loading", () => {
 
   it("W23: from a published layout (kb under node_modules) the worker strips TS and serves a search", async () => {
     const root = join(tmp, "published");
-    const ext = join(root, "node_modules", "@blackbelt-technology", "pi-dashboard-kb-extension", "src");
     const kb = join(root, "node_modules", "@blackbelt-technology", "pi-dashboard-kb");
-    mkdirSync(ext, { recursive: true });
-    cpSync(join(SRC, "query-worker.mjs"), join(ext, "query-worker.mjs"));
-    cpSync(join(SRC, "query-worker-entry.ts"), join(ext, "query-worker-entry.ts"));
+    mkdirSync(kb, { recursive: true });
     cpSync(join(KB_PKG, "package.json"), join(kb, "package.json"));
     cpSync(join(KB_PKG, "src"), join(kb, "src"), { recursive: true, filter: (p) => !p.includes("__tests__") });
-    const host = createQueryWorkerHost({ useWorker: true, workerUrl: pathToFileURL(join(ext, "query-worker.mjs")) });
+    const host = createQueryWorkerHost({ useWorker: true, workerUrl: pathToFileURL(join(kb, "src", "query-worker.mjs")) });
     try {
       const r = await host.run({ op: "search", dbPath, query: "token rotation", opts: { limit: 5 } }, {
         inProcess: () => { throw new Error("in-process fallback taken (worker failed to load)"); },

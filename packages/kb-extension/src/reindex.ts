@@ -18,6 +18,7 @@ import {
   isFirstIndexLive,
   loadConfig,
   parseRowPaths,
+  queryWorkerHost,
   type ResolvedConfig,
   readStaleness,
   runIndexAtomic,
@@ -29,7 +30,6 @@ import {
   stampPass,
   stampSource,
 } from "@blackbelt-technology/pi-dashboard-kb";
-import { queryWorkerHost } from "./query-worker-host.js";
 
 /** Resolve a DOX row path relative to its AGENTS.md dir, with a project-root
  *  fallback (a nested AGENTS.md may document a file living at the root).

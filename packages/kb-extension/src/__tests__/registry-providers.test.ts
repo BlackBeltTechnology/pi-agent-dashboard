@@ -9,9 +9,9 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { queryWorkerHost, setQueryWorkerHost } from "@blackbelt-technology/pi-dashboard-kb";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import kbExtension from "../extension.js";
-import { queryWorkerHost, setQueryWorkerHost } from "../query-worker-host.js";
 import { closeKbForCwd, createReindexState, reindexNow } from "../reindex.js";
 
 const REGISTRY = Symbol.for("pi-dashboard.context-manager.v1");

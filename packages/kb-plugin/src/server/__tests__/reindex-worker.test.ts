@@ -2,7 +2,7 @@
 /**
  * The REAL reindex worker (`reindex-worker.mjs`) through the real loader, driven by the real runner.
  * Folded from openspec/changes/throttle-kb-reindex/test-plan.md: #S47 #S53 #S54 #S55 #S56 #S57 #S58 #S59 #S64.
- * Exemplars: packages/kb-extension/src/__tests__/query-worker-loader.test.ts (real worker, layouts),
+ * Exemplars: packages/kb/src/__tests__/query-worker-loader.test.ts (real worker, layouts),
  * packages/kb/src/__tests__/index-atomicity.test.ts (temp assertions).
  */
 import { type ChildProcess, spawn } from "node:child_process";

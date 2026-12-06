@@ -8,9 +8,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Worker as WorkerT } from "node:worker_threads";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { withEventLoopLag } from "../../../kb/src/__tests__/helpers/event-loop-lag.js";
-import { createQueryWorkerHost, type QueryWorkerHost, type QueryWorkerHostOptions } from "../query-worker-host.js";
-import { resolveQueryTimeoutMs } from "../reindex.js";
+import { createQueryWorkerHost, type QueryWorkerHost, type QueryWorkerHostOptions, queryWorkerHost, setQueryWorkerHost } from "../query-worker-host.js";
+import { withEventLoopLag } from "./helpers/event-loop-lag.js";
 
 // Count Worker constructions and observe each worker's exit / terminate calls.
 const spy = vi.hoisted(() => ({ created: [] as Array<{ w: unknown; exited: boolean; terminateCalls: number }> }));
@@ -31,6 +30,7 @@ vi.mock("node:worker_threads", async (importOriginal) => {
 
 const FAKE = new URL("./helpers/fake-query-worker.mjs", import.meta.url);
 const hosts: QueryWorkerHost[] = [];
+afterEach(() => vi.unstubAllEnvs());
 const mk = (o: QueryWorkerHostOptions = {}) => {
   const h = createQueryWorkerHost({ workerUrl: FAKE, useWorker: true, ...o });
   hosts.push(h);
@@ -182,14 +182,6 @@ describe("abort / deadline", () => {
     expect(spy.created).toHaveLength(1);
   });
 
-  it("W7: resolveQueryTimeoutMs parses strictly and clamps to [1000, 600000]", () => {
-    const cases: Array<[string | undefined, number]> = [
-      [undefined, 60000], ["", 60000], ["  ", 60000], ["abc", 60000], ["1.5", 60000], ["1e3", 60000], ["10ms", 60000],
-      ["500", 1000], ["1000", 1000], ["90000", 90000], ["600000", 600000], ["700000", 600000],
-    ];
-    for (const [raw, want] of cases) expect(resolveQueryTimeoutMs(raw)).toBe(want);
-  });
-
   it("W8: a queued request's deadline starts at its own dispatch", async () => {
     const h = mk({ timeoutMs: 2000 });
     await warm(h);
@@ -212,7 +204,8 @@ describe("fallback / start", () => {
 
   it("W11: KB_QUERY_WORKER=0 never spawns; one warn says disabled", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const h = createQueryWorkerHost({ workerUrl: FAKE }); // env-driven (vitest env sets KB_QUERY_WORKER=0)
+    vi.stubEnv("KB_QUERY_WORKER", "0"); // the kb-extension vitest project sets it globally; here it is explicit
+    const h = createQueryWorkerHost({ workerUrl: FAKE }); // env-driven
     hosts.push(h);
     expect(process.env.KB_QUERY_WORKER).toBe("0");
     for (let i = 0; i < 2; i++) expect(await h.run({ op: "search" }, { inProcess: () => "in-process" })).toEqual({ kind: "ok", value: "in-process" });
@@ -343,4 +336,24 @@ describe("crash / errors / lifecycle", () => {
     }
     expect(spy.created).toHaveLength(5);
   }, 15_000);
+});
+
+describe("process-wide host (K6.2)", () => {
+  it("is held on a globalThis Symbol.for key: set/get round-trip, null resets, previous returned", () => {
+    const key = Symbol.for("pi-dashboard.kb.queryWorkerHost");
+    const g = globalThis as Record<symbol, unknown>;
+    const fake = createQueryWorkerHost({ workerUrl: FAKE, useWorker: false });
+    const prev = setQueryWorkerHost(fake);
+    try {
+      expect(g[key]).toBe(fake);
+      expect(queryWorkerHost()).toBe(fake);
+      expect(setQueryWorkerHost(null)).toBe(fake);
+      expect(g[key]).toBeNull();
+      const lazy = queryWorkerHost();
+      expect(g[key]).toBe(lazy);
+      expect(queryWorkerHost()).toBe(lazy);
+    } finally {
+      setQueryWorkerHost(prev);
+    }
+  });
 });

@@ -368,15 +368,21 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
   };
 }
 
-let singleton: QueryWorkerHost | null = null;
+// The process-wide host lives on `globalThis` under a `Symbol.for` key, so every
+// copy of this module in the process (jiti-loaded extension, the context-manager
+// kernel, a test) shares ONE host and one worker thread.
+// See change: context-manager-kernel.
+const HOST_KEY = Symbol.for("pi-dashboard.kb.queryWorkerHost");
+type HostSlot = { [HOST_KEY]?: QueryWorkerHost | null };
+const slot = globalThis as HostSlot;
+
 /** The process-wide host (lazy). */
 export function queryWorkerHost(): QueryWorkerHost {
-  singleton ??= createQueryWorkerHost();
-  return singleton;
+  return (slot[HOST_KEY] ??= createQueryWorkerHost());
 }
 /** Swap the process-wide host (tests, embedding); returns the previous one. */
 export function setQueryWorkerHost(h: QueryWorkerHost | null): QueryWorkerHost | null {
-  const prev = singleton;
-  singleton = h;
+  const prev = slot[HOST_KEY] ?? null;
+  slot[HOST_KEY] = h;
   return prev;
 }

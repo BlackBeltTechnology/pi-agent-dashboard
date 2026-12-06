@@ -3,7 +3,9 @@
 // synchronous docs retrieval (`store.search`, the `kb_get` fetch chain) so the
 // session thread never blocks on it. Same exported kb functions and the same
 // structured-cloned inputs as the in-process path in `extension.ts`.
-import { buildFetchRoots, renderFetch, resolveFetch, type SearchOpts, SqliteFtsStore } from "@blackbelt-technology/pi-dashboard-kb";
+import { buildFetchRoots, renderFetch, resolveFetch } from "./fetch-resolve.js";
+import { SqliteFtsStore } from "./sqlite-store.js";
+import type { SearchOpts } from "./types.js";
 
 export type SearchRequest = { op: "search"; dbPath: string; query: string; opts: SearchOpts };
 export type FetchRequest = {

@@ -36,8 +36,8 @@ type BeforeAgentStartInput = {
 
 import { readFileSync } from "node:fs";
 import { isAbsolute, relative, sep } from "node:path";
-import type { DoctrineConfig, GitScopeOptions, KbHit, RenderedFetch, ResolvedConfig } from "@blackbelt-technology/pi-dashboard-kb";
-import { agentsChain, createGitScope, enrichHits, loadConfig, renderHits, searchOptsFromConfig } from "@blackbelt-technology/pi-dashboard-kb";
+import type { DoctrineConfig, FetchRequest, GitScopeOptions, KbHit, QueryOutcome, RenderedFetch, ResolvedConfig, SearchRequest } from "@blackbelt-technology/pi-dashboard-kb";
+import { agentsChain, createGitScope, enrichHits, loadConfig, queryWorkerHost, renderHits, runQuery, searchOptsFromConfig } from "@blackbelt-technology/pi-dashboard-kb";
 import { Type } from "typebox";
 import {
   buildDoctrineFragment,
@@ -50,8 +50,6 @@ import {
 } from "./doctrine.js";
 import { createGuard, type GuardInput, guardNoteSafe, type KbGuard, resolveGuardMode } from "./guard.js";
 import { indexedPathPredicate } from "./indexed-paths.js";
-import { type FetchRequest, runQuery, type SearchRequest } from "./query-worker-entry.js";
-import { type QueryOutcome, queryWorkerHost } from "./query-worker-host.js";
 import {
   acknowledgeRows,
   awaitFreshness,

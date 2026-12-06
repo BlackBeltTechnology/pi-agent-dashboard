@@ -7,7 +7,7 @@
 //  - load: every `.ts` is read, type-stripped (strip mode) and short-circuited,
 //    also under node_modules where Node refuses native stripping.
 // Contract follows packages/shared/src/platform/native-ts-hooks.mjs
-// (kb-extension does not depend on pi-dashboard-shared). Hooks registered with
+// (kb does not depend on pi-dashboard-shared). Hooks registered with
 // `module.registerHooks` are per-thread: they never touch the session thread.
 // Posts `{kind:"ready"}` or `{kind:"load-failed", message}` exactly once.
 import { readFileSync } from "node:fs";

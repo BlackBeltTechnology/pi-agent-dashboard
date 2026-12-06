@@ -10,12 +10,21 @@ import { createRequire, syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadConfig, SqliteFtsStore, searchOptsFromConfig } from "@blackbelt-technology/pi-dashboard-kb";
+import {
+  createQueryWorkerHost,
+  type FetchRequest,
+  loadConfig,
+  type QueryWorkerHost,
+  type QueryWorkerHostOptions,
+  runQuery,
+  type SearchRequest,
+  SqliteFtsStore,
+  searchOptsFromConfig,
+  setQueryWorkerHost,
+} from "@blackbelt-technology/pi-dashboard-kb";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { withEventLoopLag } from "../../../kb/src/__tests__/helpers/event-loop-lag.js";
 import kbExtension from "../extension.js";
-import { type FetchRequest, runQuery, type SearchRequest } from "../query-worker-entry.js";
-import { createQueryWorkerHost, type QueryWorkerHost, type QueryWorkerHostOptions, setQueryWorkerHost } from "../query-worker-host.js";
 import { CANCELLED_LINE, closeKbForCwd, createReindexState, getKb, reindexNow } from "../reindex.js";
 
 const spy = vi.hoisted(() => ({ urls: [] as string[], workers: [] as Array<{ exited: boolean; on: (e: string, f: () => void) => void }> }));
@@ -36,7 +45,7 @@ vi.mock("node:worker_threads", async (importOriginal) => {
 type Res = { content: { type: string; text: string }[]; details: Record<string, unknown> };
 type Tool = { execute: (id: string, p: Record<string, unknown>, s: AbortSignal | undefined, u: undefined, ctx: { cwd: string }) => Promise<Res> };
 type Handler = (event: unknown, ctx?: unknown) => Promise<unknown>;
-const FAKE = new URL("./helpers/fake-query-worker.mjs", import.meta.url);
+const FAKE = new URL("../../../kb/src/__tests__/helpers/fake-query-worker.mjs", import.meta.url);
 const TIMEOUT_1S = "kb: query timed out after 1s — index may be oversized; try a narrower query";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
