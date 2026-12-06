@@ -6534,9 +6534,9 @@ Electron-bound presentation concerns (tray icons, menu template, dock behavior, 
 
 ### Windows runtime dependencies (git + bash)
 
-On Windows agent needs `git.exe` + bash. git backs repo ops. bash backs agent `bash` tool, `!`/`!!` bang commands, `!cmd` config values. Pi resolves bash itself (`getShellConfig()`, pi-coding-agent 1.5.0). Dashboard never calls `pi.exec("sh")`. macOS/Linux ship both system-wide; Windows-only problem.
+On Windows agent needs `git.exe` + bash. git backs repo ops. bash backs agent `bash` tool, `!`/`!!` bang commands, `!cmd` config values. Pi resolves bash itself (`getShellConfig()`, pi ≥1.6.1; identical 1.7.0). Dashboard never calls `pi.exec("sh")`. macOS/Linux ship both system-wide; Windows-only problem.
 
-Shell replica `packages/shared/src/platform/resolve-pi-shell.ts` (names pi 1.5.0). `isWslLauncherBash(p, env)` SystemRoot-aware: launcher = `<SystemRoot>\System32|Sysnative\bash.exe`. Non-drive-absolute SystemRoot → not launcher. Fixed `<drive>:\Windows\…` regex used only when SystemRoot unset. Existence check = `accessSync(F_OK)`.
+Shell replica `packages/shared/src/platform/resolve-pi-shell.ts` (names pi 1.7.0). `isWslLauncherBash(p, env)` SystemRoot-aware: launcher = `<SystemRoot>\System32|Sysnative\bash.exe`. Non-drive-absolute SystemRoot → not launcher. Fixed `<drive>:\Windows\…` regex used only when SystemRoot unset. Existence check = `accessSync(F_OK)`.
 
 Installers embed dugite-native (git 2.53.0.windows.4). Bundle ships GNU bash only as `usr/bin/sh.exe`. Config key `windowsGitSource`: `"auto"`\|`"host"`\|`"bundled"`, default `"auto"`.
 
@@ -6565,8 +6565,9 @@ PATH semantics: bundled entries lead (except `usr/bin` under `windowsBashSource:
 
 1. pi `shellPath` setting (bash tool + `!` only; not `!cmd`).
 2. `%ProgramFiles%\Git\bin\bash.exe`, then `%ProgramFiles(x86)%\Git\bin\bash.exe`.
-3. First `where bash.exe` hit.
-4. Else throw `No bash shell found`.
+3. `findGitBashOfGitOnPath`: first `git.exe` on PATH → `git var GIT_SHELL_PATH` (Git 2.47+, 5 s timeout). Output ending `\usr\bin\sh.exe` → `<root>\bin\bash.exe` if exists.
+4. First `where bash.exe` hit.
+5. Else throw `No bash shell found`.
 
 First `where` hit `C:\Windows\System32\bash.exe` (WSL launcher):
 
@@ -6582,7 +6583,11 @@ Side effects:
 - `bundled`: every child resolving `bash` by name (pi, dashboard terminal `bash`, `#!/usr/bin/env bash` git hooks) gets bundled bash. WSL-distro users who got WSL bash before now get bundled Windows bash unless `host`.
 - `host`: MSYS tools in `usr/bin` (`find`, `sort`) shadowed by System32 tools for children. No host `bash.exe` on PATH → falls back to bundled bash. Bundled git still works incl. `#!/bin/sh` hooks.
 
-**Diagnostics.** `resolvePiShell({env, exists})` (`packages/shared/src/platform/resolve-pi-shell.ts`) replicates pi order over augmented spawn env. `/api/health` `gitSource` = `{ setting, source, gitPath, gitVersion, shellPath, bashSetting, shellIsWslLauncher }` (null on macOS/Linux). `shellPath` = bash pi would resolve, never `sh.exe`.
+**Diagnostics.** `resolvePiShell({ env, exists, gitShellPath })` (`packages/shared/src/platform/resolve-pi-shell.ts`) replicates pi order (names pi 1.7.0) over augmented spawn env. `gitShellPath` probe injected, required; pure, no spawn. Probe `probeGitShellPath(gitExe, env, { onTimeout })` (`packages/shared/src/platform/git-shell-path-probe.ts`, via `./exec.js`) returns raw stdout on exit 0, else null. `getGitSourceReadout` runs probe with spawn env; timeout → one warning, readout cached ≤ 60 s; else cached until `invalidateGitSourceCache`. `/api/health` `gitSource` = `{ setting, source, gitPath, gitVersion, shellPath, bashSetting, shellIsWslLauncher }` (null on macOS/Linux). `shellPath` = bash pi would resolve, never `sh.exe`.
+
+**Git-on-PATH probe.** Measured (spike, windows-latest): bundled `cmd\git.exe` (Git for Windows, dugite-native) prints its OWN `usr/bin/sh.exe`; bundle has no `bin\bash.exe` → step 3 null.
+
+**Build gate** `packages/electron/scripts/assert-bundled-bash-resolvable.mjs`: replica gets shipped `probeGitShellPath`. Third run `git-on-path` (runner Git `cmd\git.exe`, `ProgramFiles` masked, no bundled helper): pi and replica both pick `<GitRoot>\bin\bash.exe`. Unusable runner Git fails the leg.
 
 Doctor "bash source" row:
 
