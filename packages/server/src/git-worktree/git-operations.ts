@@ -854,6 +854,7 @@ export function runGitBounded(args: readonly string[], opts: RunGitBoundedOption
     // grandchild holding the pipes open must not hang us, hence the drain cap.
     child.on("exit", (code, signal) => {
       exit = { code, signal };
+      clearTimeout(drain);
       drain = setTimeout(finish, 1000);
     });
     child.on("close", (code, signal) => {
@@ -866,7 +867,9 @@ export function runGitBounded(args: readonly string[], opts: RunGitBoundedOption
       const killed = child.pid ? killGroup(child.pid).catch(() => undefined) : Promise.resolve();
       // Handlers cannot throw and the kill rejection is already swallowed above.
       killed.then(() => {
-        if (!settled) drain = setTimeout(finish, 1000);
+        if (settled) return;
+        clearTimeout(drain);
+        drain = setTimeout(finish, 1000);
       });
     }, opts.budgetMs);
   });
