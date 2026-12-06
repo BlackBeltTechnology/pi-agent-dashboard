@@ -61,7 +61,9 @@ const adminDirs = (repo: string): string[] => {
     return [];
   }
 };
-const listed = (repo: string): string => git("worktree list --porcelain", repo);
+/** Git for Windows prints forward slashes; `join()` writes backslashes there. Compare in one form. */
+const norm = (p: string): string => p.replace(/\\/g, "/");
+const listed = (repo: string): string => norm(git("worktree list --porcelain", repo));
 const branchExists = (repo: string, b: string): boolean => gitOk(`show-ref --verify --quiet refs/heads/${b}`, repo);
 const TIMEOUT_RE = /^git worktree add timed out after \d+(\.\d+)?s/;
 
@@ -72,13 +74,20 @@ describe("addWorktree — bounded async git", () => {
   const setSlow = (env: Record<string, string>) => {
     for (const [k, v] of Object.entries(env)) process.env[k] = v;
   };
+  /** Real git runs FIRST (real residue), then lingers; the DONE file proves git finished. */
+  const setAfter = () => setSlow({ SLOW_MS: "10000", SLOW_GIT_AFTER: "1", SLOW_GIT_DONE_FILE: join(tmp, "git.done") });
+  const expectGitFinished = () => expect(readFileSync(join(tmp, "git.done"), "utf-8")).toBe("0");
+  const expectTimeout = (res: { ok: boolean; message?: string }) => {
+    expect(res.ok).toBe(false);
+    expect(res.message).toMatch(TIMEOUT_RE);
+  };
   beforeEach(() => {
     repo = makeRepo();
     tmp = realpathSync(mkdtempSync(join(tmpdir(), "slow-git-aux-")));
     made.push(repo, tmp);
   });
   afterEach(() => {
-    for (const k of ["SLOW_MS", "SLOW_GIT_PID_FILE", "SLOW_GIT_AFTER"]) delete process.env[k];
+    for (const k of ["SLOW_MS", "SLOW_GIT_PID_FILE", "SLOW_GIT_AFTER", "SLOW_GIT_DONE_FILE"]) delete process.env[k];
     for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true });
   });
 
@@ -96,13 +105,14 @@ describe("addWorktree — bounded async git", () => {
     const res = await addWorktree({ cwd: repo, base: "main", newBranch: "f1" }, { budgetMs: 10_000, gitCommand: slowGit });
     expect(res.ok, JSON.stringify(res)).toBe(true);
     expect(existsSync(join(repo, ".worktrees", "f1"))).toBe(true);
-    expect(listed(repo)).toContain(join(repo, ".worktrees", "f1"));
+    expect(listed(repo)).toContain(norm(join(repo, ".worktrees", "f1")));
   });
 
   it("E2: over budget → timeout message, own residue removed, nothing else touched", async () => {
-    setSlow({ SLOW_MS: "10000", SLOW_GIT_AFTER: "1" });
+    setAfter();
     const before = adminDirs(repo);
     const res = await addWorktree({ cwd: repo, base: "main", newBranch: "f2" }, { budgetMs: 1500, gitCommand: slowGit });
+    expectGitFinished();
     expect(res.ok).toBe(false);
     if (res.ok) return;
     expect(res.error).toBe("git_failed");
@@ -110,7 +120,7 @@ describe("addWorktree — bounded async git", () => {
     expect(res.message).not.toContain("cleanup incomplete");
     const target = join(repo, ".worktrees", "f2");
     expect(existsSync(target)).toBe(false);
-    expect(listed(repo)).not.toContain(target);
+    expect(listed(repo)).not.toContain(norm(target));
     expect(branchExists(repo, "f2")).toBe(false);
     expect(adminDirs(repo)).toEqual(before);
   });
@@ -202,6 +212,12 @@ describe("addWorktree — bounded async git", () => {
     for (let i = 0; i < 100 && !existsSync(selfFile); i++) await new Promise((r) => setTimeout(r, 50));
     process.kill(Number(readFileSync(selfFile, "utf-8")), "SIGTERM");
     const res = await pending;
+    // An external SIGTERM to the wrapper does not take its sleeper down: don't leak it past the test.
+    try {
+      process.kill(Number(readFileSync(pidFile, "utf-8")), "SIGKILL");
+    } catch {
+      /* already gone */
+    }
     expect(res.ok).toBe(false);
     if (res.ok) return;
     expect(res.error).toBe("git_failed");
@@ -218,22 +234,24 @@ describe("addWorktree — bounded async git", () => {
     const otherPath = join(repo, ".worktrees", "other");
     git(`worktree add -b other "${otherPath}" main`, repo);
     rmSync(otherPath, { recursive: true, force: true });
-    setSlow({ SLOW_MS: "10000", SLOW_GIT_AFTER: "1" });
+    setAfter();
     const res = await addWorktree({ cwd: repo, base: "main", newBranch: "f7" }, { budgetMs: 1500, gitCommand: slowGit });
-    expect(res.ok).toBe(false);
-    expect(listed(repo)).toContain(otherPath);
+    expectGitFinished();
+    expectTimeout(res);
+    expect(listed(repo)).toContain(norm(otherPath));
     expect(branchExists(repo, "other")).toBe(true);
   });
 
   it("E8: an explicit pre-existing EMPTY real dir target is removed and unregistered", async () => {
     const target = join(tmp, "explicit-empty");
     mkdirSync(target);
-    setSlow({ SLOW_MS: "10000", SLOW_GIT_AFTER: "1" });
+    setAfter();
     const res = await addWorktree({ cwd: repo, base: "main", newBranch: "f8", path: target }, { budgetMs: 1500, gitCommand: slowGit });
+    expectGitFinished();
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.message).toMatch(TIMEOUT_RE);
     expect(existsSync(target)).toBe(false);
-    expect(listed(repo)).not.toContain(target);
+    expect(listed(repo)).not.toContain(norm(target));
     expect(branchExists(repo, "f8")).toBe(false);
   });
 
@@ -253,13 +271,14 @@ describe("addWorktree — bounded async git", () => {
   it("E10: a pre-existing branch checked out by the add is never deleted", async () => {
     git("branch keep", repo);
     const tip = git("rev-parse keep", repo);
-    setSlow({ SLOW_MS: "10000", SLOW_GIT_AFTER: "1" });
+    setAfter();
     const res = await addWorktree({ cwd: repo, base: "keep" }, { budgetMs: 1500, gitCommand: slowGit });
-    expect(res.ok).toBe(false);
+    expectGitFinished();
+    expectTimeout(res);
     expect(branchExists(repo, "keep")).toBe(true);
     expect(git("rev-parse keep", repo)).toBe(tip);
     expect(existsSync(join(repo, ".worktrees", "keep"))).toBe(false);
-    expect(listed(repo)).not.toContain(join(repo, ".worktrees", "keep"));
+    expect(listed(repo)).not.toContain(norm(join(repo, ".worktrees", "keep")));
   });
 
   it("E11: a DWIM-created tracking branch is removed", async () => {
@@ -269,8 +288,9 @@ describe("addWorktree — bounded async git", () => {
     git("push origin main:foo", repo);
     git("fetch origin", repo);
     expect(branchExists(repo, "foo")).toBe(false);
-    setSlow({ SLOW_MS: "10000", SLOW_GIT_AFTER: "1" });
+    setAfter();
     const res = await addWorktree({ cwd: repo, base: "origin/foo" }, { budgetMs: 1500, gitCommand: slowGit });
+    expectGitFinished();
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.message).toMatch(TIMEOUT_RE);
     expect(branchExists(repo, "foo")).toBe(false);
@@ -292,8 +312,9 @@ describe("addWorktree — bounded async git", () => {
     const prRefExists = () => gitOk("show-ref --verify --quiet refs/pr/7", repo);
 
     it("E13: timeout removes the ref this request fetched, the branch and the target", async () => {
-      setSlow({ SLOW_MS: "10000", SLOW_GIT_AFTER: "1" });
+      setAfter();
       const res = await addWorktreeFromPr({ cwd: repo, prNumber: 7 }, { budgetMs: 1500, gitCommand: slowGit });
+      expectGitFinished();
       expect(res.ok).toBe(false);
       if (!res.ok) {
         expect(res.error).toBe("git_failed");
@@ -306,9 +327,10 @@ describe("addWorktree — bounded async git", () => {
 
     it("E14: a pre-existing refs/pr/<N> is kept (it is a cache)", async () => {
       git("update-ref refs/pr/7 main", repo);
-      setSlow({ SLOW_MS: "10000", SLOW_GIT_AFTER: "1" });
+      setAfter();
       const res = await addWorktreeFromPr({ cwd: repo, prNumber: 7 }, { budgetMs: 1500, gitCommand: slowGit });
-      expect(res.ok).toBe(false);
+      expectGitFinished();
+      expectTimeout(res);
       expect(prRefExists()).toBe(true);
       expect(branchExists(repo, "pr-7")).toBe(false);
     });

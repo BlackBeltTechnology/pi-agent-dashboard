@@ -38,8 +38,6 @@ jobs:
       contents: read
     env:
       NODE_OPTIONS: --max-old-space-size=6144
-      # The vitest global setup refuses the real user home.
-      HOME: ${{ runner.temp }}\home
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -50,4 +48,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --config.engine-strict=false
       - name: Bounded add, tree kill and own-residue cleanup (E1-E16, X10)
         shell: pwsh
+        env:
+          # The vitest global setup refuses the real user home. (`runner` is not available in job-level `env`.)
+          HOME: ${{ runner.temp }}\home
         run: npx vitest run packages/server/src/__tests__/git-worktree-add-async.test.ts

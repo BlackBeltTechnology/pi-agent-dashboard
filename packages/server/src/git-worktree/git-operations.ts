@@ -816,6 +816,7 @@ export function runGitBounded(args: readonly string[], opts: RunGitBoundedOption
     let spawnError: NodeJS.ErrnoException | undefined;
     let exit: { code: number | null; signal: NodeJS.Signals | null } | undefined;
     let killSent = false;
+    let killDone: Promise<unknown> | undefined;
     let settled = false;
     let timer: NodeJS.Timeout | undefined;
     let drain: NodeJS.Timeout | undefined;
@@ -828,7 +829,12 @@ export function runGitBounded(args: readonly string[], opts: RunGitBoundedOption
       const code = exit?.code ?? null;
       const signal = exit?.signal ?? null;
       const clean = code === 0 && signal === null && !spawnError;
-      resolve({ code, signal, stdout, stderr, spawnError, killedByBudget: killSent && !clean });
+      const result: GitBoundedResult = { code, signal, stdout, stderr, spawnError, killedByBudget: killSent && !clean };
+      // After a budget kill the leader may be gone while a checkout descendant still lives: the
+      // group kill (SIGTERM → grace → SIGKILL) must have CONFIRMED the group is down before the
+      // caller runs destructive cleanup or releases the repository lock.
+      if (killDone) killDone.then(() => resolve(result), () => resolve(result));
+      else resolve(result);
     };
 
     let child: ChildProcess;
@@ -864,13 +870,14 @@ export function runGitBounded(args: readonly string[], opts: RunGitBoundedOption
     timer = setTimeout(() => {
       if (exit || settled) return;
       killSent = true;
+      killDone = child.pid ? killGroup(child.pid) : Promise.resolve();
       const afterKill = () => {
         if (settled) return;
         clearTimeout(drain);
         drain = setTimeout(finish, 1000);
       };
       // Two-arg `then`: a rejected kill still falls through to the drain cap.
-      (child.pid ? killGroup(child.pid) : Promise.resolve()).then(afterKill, afterKill);
+      killDone.then(afterKill, afterKill);
     }, opts.budgetMs);
   });
 }
@@ -892,10 +899,23 @@ interface AddSnapshot {
 }
 
 /**
+ * `true` when `ref` exists OR the probe could not tell (timeout, spawn failure): only a CONFIRMED
+ * absence (`show-ref --quiet` exits 1) allows a timeout cleanup to delete a ref it did not prove it created.
+ */
+function refPreexisted(cwd: string, ref: string): boolean {
+  try {
+    run(["git", "show-ref", "--verify", "--quiet", ref], cwd);
+    return true;
+  } catch (err) {
+    return (err as { status?: unknown } | null)?.status !== 1;
+  }
+}
+
+/**
  * Record what existed BEFORE the first mutating git call, so a timeout cleanup
- * removes only this request's residue. Also removes a pre-existing EMPTY real
- * directory target (`rmdir` only succeeds on an empty dir, so nothing can be
- * lost) so git creates it fresh and cleanup can delete it safely.
+ * removes only this request's residue. Read-only: a pre-existing EMPTY real directory
+ * target is left in place (git accepts it); only a timeout removes it, since nothing
+ * but this request's checkout can be inside it. `target` is absolute (resolved against `cwd`).
  */
 function takeAddSnapshot(
   cwd: string,
@@ -908,14 +928,10 @@ function takeAddSnapshot(
     try { adminBefore = new Set(fs.readdirSync(path.join(commonDir, "worktrees"))); } catch { /* none yet */ }
   }
   let targetIsSymlink = false;
-  try {
-    const st = fs.lstatSync(target);
-    if (st.isSymbolicLink()) targetIsSymlink = true;
-    else if (st.isDirectory() && fs.readdirSync(target).length === 0) fs.rmdirSync(target);
-  } catch { /* absent */ }
+  try { targetIsSymlink = fs.lstatSync(target).isSymbolicLink(); } catch { /* absent */ }
   let branchInfo: AddSnapshot["branch"];
   if (branch) {
-    const preexisted = tryRun(["git", "show-ref", "--verify", `refs/heads/${branch.name}`], cwd) !== undefined;
+    const preexisted = refPreexisted(cwd, `refs/heads/${branch.name}`);
     const startCommit = preexisted
       ? undefined
       : tryRun(["git", "rev-parse", "--verify", `${branch.startRef}^{commit}`], cwd);
@@ -940,6 +956,8 @@ async function removeOwnRegistrations(snap: AddSnapshot, target: string): Promis
     if (snap.adminBefore.has(id)) continue;
     let gitdir: string;
     try { gitdir = (await fs.promises.readFile(path.join(adminRoot, id, "gitdir"), "utf-8")).trim(); } catch { continue; }
+    // `worktree.useRelativePaths` makes git write the link relative to the admin entry.
+    if (!path.isAbsolute(gitdir)) gitdir = path.resolve(adminRoot, id, gitdir);
     if (want.some((w) => samePath(gitdir, w))) {
       await fs.promises.rm(path.join(adminRoot, id), { recursive: true, force: true });
     }
@@ -1076,10 +1094,12 @@ export async function addWorktree(
     worktreePath = path.join(repoRoot, ".worktrees", slug);
   }
 
+  // git resolves a relative explicit `path` against `cwd`; so do the fs checks, the snapshot and the cleanup.
+  const targetAbs = path.resolve(cwd, worktreePath);
   // Pre-flight: path must not exist (or must be empty).
-  if (fs.existsSync(worktreePath)) {
+  if (fs.existsSync(targetAbs)) {
     const isEmpty = (() => {
-      try { return fs.readdirSync(worktreePath).length === 0; } catch { return false; }
+      try { return fs.readdirSync(targetAbs).length === 0; } catch { return false; }
     })();
     if (!isEmpty) {
       const orphanLikely = computeOrphanLikely(cwd, worktreePath, repoRoot);
@@ -1099,8 +1119,8 @@ export async function addWorktree(
   if (force) args.push("--force");
   if (!checkoutMode) args.push("-b", newBranch);
   args.push(worktreePath, checkoutMode ? checkoutCommitish : base);
-  const snapshot = takeAddSnapshot(cwd, worktreePath, { name: resolvedBranch, startRef: base });
-  const added = await runBoundedWorktreeAdd({ cwd, args, target: worktreePath, snapshot, internal });
+  const snapshot = takeAddSnapshot(cwd, targetAbs, { name: resolvedBranch, startRef: base });
+  const added = await runBoundedWorktreeAdd({ cwd, args, target: targetAbs, snapshot, internal });
   if (!added.ok) {
     const { res } = added;
     if (added.timeoutMessage) {
@@ -2269,7 +2289,7 @@ export async function addWorktreeFromPr(
   // Step 1: Fetch the PR head ref — async + bounded (15 s). ARGV form — no shell;
   // env suppresses prompts. `prRefPreexisted` is recorded BEFORE the fetch so a
   // timeout removes only a ref this request created (an existing one is a cache).
-  const prRefPreexisted = tryRun(["git", "show-ref", "--verify", localRef], cwd) !== undefined;
+  const prRefPreexisted = refPreexisted(cwd, localRef);
   const fetched = await runGitBounded(["fetch", "--", "origin", `refs/pull/${pr}/head:${localRef}`], {
     cwd,
     budgetMs: GIT_TIMEOUT,
@@ -2300,10 +2320,11 @@ export async function addWorktreeFromPr(
     return { ok: false, error: "git_failed", message: "git fetch failed", stderr };
   }
 
-  // Step 2: Pre-flight path check.
-  if (fs.existsSync(worktreePath)) {
+  // Step 2: Pre-flight path check (git resolves a relative `path` against `cwd`).
+  const targetAbs = path.resolve(cwd, worktreePath);
+  if (fs.existsSync(targetAbs)) {
     const isEmpty = (() => {
-      try { return fs.readdirSync(worktreePath).length === 0; } catch { return false; }
+      try { return fs.readdirSync(targetAbs).length === 0; } catch { return false; }
     })();
     if (!isEmpty) {
       const orphanLikely = computeOrphanLikely(cwd, worktreePath, repoRoot);
@@ -2318,11 +2339,11 @@ export async function addWorktreeFromPr(
 
   // Step 3: Create the worktree (async, bounded; same cleanup as `addWorktree`).
   const addArgs = ["worktree", "add", "-b", localBranch, worktreePath, localRef];
-  const snapshot = takeAddSnapshot(cwd, worktreePath, { name: localBranch, startRef: localRef });
+  const snapshot = takeAddSnapshot(cwd, targetAbs, { name: localBranch, startRef: localRef });
   const added = await runBoundedWorktreeAdd({
     cwd,
     args: addArgs,
-    target: worktreePath,
+    target: targetAbs,
     snapshot,
     internal,
     prRef: { ref: localRef, preexisted: prRefPreexisted },

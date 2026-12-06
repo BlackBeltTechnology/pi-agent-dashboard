@@ -11,6 +11,8 @@
 // exiting — the shape of a checkout that finished writing but is still running,
 // which is what the timeout cleanup must undo.
 // $SLOW_GIT_PID_FILE also gets a sibling `<file>.self` holding THIS process's pid.
+// With SLOW_GIT_DONE_FILE set (AFTER mode) the real git's exit status is written there
+// once it finished, so a test can prove the residue it expects cleaned up really existed.
 // Cross-platform: plain Node, no shell, no PATH/.cmd resolution of the wrapper.
 // See change: make-worktree-add-async.
 import { spawn, spawnSync } from "node:child_process";
@@ -42,6 +44,7 @@ const finish = (status) => {
 
 if (after) {
   const res = runGit();
+  if (process.env.SLOW_GIT_DONE_FILE) writeFileSync(process.env.SLOW_GIT_DONE_FILE, String(res.status));
   setTimeout(() => finish(res.status), slowMs);
 } else {
   setTimeout(() => finish(runGit().status), slowMs);
