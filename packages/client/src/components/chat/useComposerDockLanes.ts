@@ -1,6 +1,6 @@
 /**
  * `useComposerDockLanes` — assembles every non-Processes lane of the composer
- * dock (Changes, OpenSpec, Queue, Context) from the session and the same
+ * dock (Changes, OpenSpec, Queue, Side thread, Context) from the session and the same
  * callbacks the composer strip, `QueuePanel` and `StatusBar` area used, so the
  * shell only passes session data and callbacks:
  *
@@ -18,6 +18,7 @@
  * attachment and reads slot claims) — the same place `ComposerSessionActions` ran.
  *
  * See change: add-composer-dock (tasks 4–6; design D6).
+ * See change: add-btw-side-thread (Side thread lane, design D7).
  */
 import type {
   DashboardSession,
@@ -30,10 +31,12 @@ import type {
 import { normalizeFollowUpEntries } from "../../lib/chat/followup-entries.js";
 import { isMergePrimary } from "../../lib/git/merge-primary.js";
 import { useOpenSpecAttachment, useOpenSpecLane } from "../session/ComposerSessionActions.js";
+import { useBtwLane } from "./BtwLane.js";
 import { useChangesLane } from "./ChangesLane.js";
 import { useContextLane } from "./ContextLane.js";
 import type { MaybeDockLane } from "./composer-dock-model.js";
 import { buildQueueLane } from "./QueueLane.js";
+import type { BtwLaneInput } from "./useBtwSurface.js";
 
 export interface ComposerDockLanesInput {
   /** Bound session; `undefined` → no lanes. */
@@ -73,6 +76,9 @@ export interface ComposerDockLanesInput {
   onRemoveFollowUp?: (index: number) => void;
   onPromoteFollowUp?: (index: number) => void;
   onClearFollowUps?: () => void;
+
+  /** Side thread lane (from `useBtwSurface`); absent → no lane (unsupported session). */
+  btw?: BtwLaneInput;
 }
 
 export function useComposerDockLanes(input: ComposerDockLanesInput): readonly MaybeDockLane[] {
@@ -129,6 +135,7 @@ export function useComposerDockLanes(input: ComposerDockLanesInput): readonly Ma
         onClearAll: input.onClearFollowUps,
       })
     : null;
+  const btw = useBtwLane(input.btw);
   const context = useContextLane({ session, working });
-  return [changes, openspec, queue, context];
+  return [changes, openspec, queue, btw, context];
 }

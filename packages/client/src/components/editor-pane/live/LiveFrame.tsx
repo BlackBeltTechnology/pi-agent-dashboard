@@ -22,11 +22,12 @@ import { isFrameSameOriginReadable, LIVE_FRAME_ATTR } from "../../../lib/live-pr
 import { frameSrc, isLocalOperator, localTargetUrl, type Opener, sandboxFor } from "../../../lib/live-preview/preview-policy.js";
 import { randomUuid } from "../../../lib/util/random-uuid.js";
 import { EgressBanner } from "./EgressBanner.js";
-import { AddressConfirm, BasePathHint, CookieResetBanner, ExposedNotice, InlineError, NavigatedNotice, RootAbsoluteHint, UpdatedNotice } from "./LiveFrameParts.js";
+import { AddressConfirm, BasePathHint, CookieResetBanner, ExposedNotice, InlineError, NavigatedNotice, RootAbsoluteHint, TierHint, UpdatedNotice } from "./LiveFrameParts.js";
 import { LiveHeader } from "./LiveHeader.js";
 import { useAddressBar } from "./useAddressBar.js";
 import { useEgressReport } from "./useEgressReport.js";
 import { useFramePolicy } from "./useFramePolicy.js";
+import type { LiveCapability } from "./useLiveCapability.js";
 import { useOpenExternal } from "./useOpenExternal.js";
 
 export type FramedTarget =
@@ -178,6 +179,17 @@ function blankNotice(blank: { cookie: boolean; nav: boolean }, reload: () => voi
   return blank.nav ? <NavigatedNotice onReload={reload} /> : null;
 }
 
+/**
+ * Tiers 1-4 serve at the origin root, so root-absolute paths resolve there: the hints are tier 5 / legacy only.
+ * The specific hints carry the own-origin remedy themselves; the generic `TierHint` covers the rest (port + static).
+ */
+function PathHints({ target, capability, rootAbsolute }: { target: FramedTarget; capability: LiveCapability | null; rootAbsolute: boolean }) {
+  if (capability?.tier !== 5 && capability?.tier !== "legacy") return null;
+  if (rootAbsolute && target.kind === "static") return <RootAbsoluteHint />;
+  if (capability.tier === 5 && target.kind === "port") return <BasePathHint base={capability.path} restartRequired={capability.restartRequired} />;
+  return <TierHint />;
+}
+
 export function LiveFrame({ target, initialDeep, opener, title, onBack, onLaunchPort, reloadNonce, updatedByAgent, onAckUpdate, initialScriptsOn }: LiveFrameProps) {
   const viewerId = useRef(newViewerId()).current;
   const bar = useAddressBar(target, initialDeep, onLaunchPort);
@@ -226,6 +238,7 @@ export function LiveFrame({ target, initialDeep, opener, title, onBack, onLaunch
         onScriptsChange={setScriptsOn}
         openHref={localUserPort && target.kind === "port" ? localTargetUrl(target.host, target.port, bar.deep) : null}
         onOpen={() => void external.open()}
+        tier={capability?.tier ?? null}
       />
 
       {bar.error && (
@@ -246,11 +259,7 @@ export function LiveFrame({ target, initialDeep, opener, title, onBack, onLaunch
         />
       )}
       {showRun && <ExposedNotice onRun={approveRun} />}
-      {/* Tiers 1-4 serve at the origin root, so root-absolute paths resolve there: the hint is tier 5 / legacy only. */}
-      {egress.report?.rootAbsolute && target.kind === "static" && (capability?.tier === 5 || capability?.tier === "legacy") && <RootAbsoluteHint />}
-      {capability?.tier === 5 && target.kind === "port" && (
-        <BasePathHint base={capability.path} restartRequired={capability.restartRequired} />
-      )}
+      <PathHints target={target} capability={capability} rootAbsolute={Boolean(egress.report?.rootAbsolute)} />
 
       {granted.egress === "restricted" && capability && (
         <EgressBanner

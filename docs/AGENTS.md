@@ -13,6 +13,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `architecture.md` | Full architecture reference (bridge + server + client, data flow, protocols). → see `architecture.md.AGENTS.md` |
 | `biome.json` | (repo root) Biome 2.5.1 config. formatter off. vcs defaultBranch develop. → see `biome.json.AGENTS.md` |
 | `blender-wasm.md` | Headless Blender via WASM. `packages/blender`, bin `pi-blender`, MCP `blender-wasm`. Node 24 JSPI. 5 tools. MEMFS sandbox. sha512 pin. See change: add-blender-wasm-mcp. |
+| `btw-side-thread.md` | `/btw` side thread guide. Commands (`/btw`, `:new`, `:clear`, `:inject`, `:summarize`), no tools, one-time context copy, staleness + Re-sync, `dashboard.btw` hidden entries, hand-off preview + Queue lane, unsupported sessions, rollback. See change: add-btw-side-thread. |
 | `chat-display-preferences.md` | `DisplayPrefs` gate chat chrome (thinking, tool cards, results, separators, stats bars). → see `chat-display-preferences.md.AGENTS.md` |
 | `chat-gateway.agent.md` | Pull-only companion for `chat-gateway.md`. Setup, boundaries, team controls, config keys, dashboard-session… → see `chat-gateway.agent.md.AGENTS.md` |
 | `chat-gateway.md` | Operator setup guide for `@blackbelt-technology/pi-dashboard-chat-gateway-plugin`. → see `chat-gateway.md.AGENTS.md` |

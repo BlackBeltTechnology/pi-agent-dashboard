@@ -148,6 +148,22 @@ export interface RegisterSessionParams {
    * id keeps its carried-over totals. See change: count-non-message-usage.
    */
   usageSeed?: UsageTotals;
+  /**
+   * Normalized `session_register.capabilities` (`{btw?:1}`). Replaced on EVERY
+   * register: absent clears it, so a later register can enable it.
+   * See change: add-btw-side-thread (D2).
+   */
+  capabilities?: { btw?: 1 };
+}
+
+/**
+ * Normalize untrusted `session_register.capabilities`: only known flags with
+ * their exact value survive; nothing known → undefined.
+ * See change: add-btw-side-thread (D2).
+ */
+export function normalizeCapabilities(raw: unknown): { btw?: 1 } | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  return (raw as { btw?: unknown }).btw === 1 ? { btw: 1 } : undefined;
 }
 
 /**
@@ -452,6 +468,9 @@ export function createMemorySessionManager(
         // (legacy) keeps what the record already says.
         driver: params.driver ?? existing?.driver,
         acpAgentId: params.acpAgentId ?? existing?.acpAgentId,
+        // Side-thread capability: replaced on every register, never carried over.
+        // See change: add-btw-side-thread (D2).
+        capabilities: params.capabilities,
         name: params.name ?? existing?.name,
         source: params.source,
         status: "active",

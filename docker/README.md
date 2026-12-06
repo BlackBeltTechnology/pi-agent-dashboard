@@ -140,12 +140,19 @@ Live previews are served on a capability-bound origin. In a container the page i
 port, so the browser Host is not loopback-from-the-server's-view: a Docker-local user gets **tier 5**
 (`/preview/<pid>/` on the published dashboard port) with no extra setup.
 
-- Tier 3 (port pool) is **opt-in**. The default compose publishes no pool range and sets no `portPool`. To enable it,
-  set `liveServer.previewOrigins.portPool` (for example `"8100-8199"`) in the dashboard config **and** publish the same
-  range: uncomment the `PREVIEW_POOL` mapping in `compose.yml` (and set `PREVIEW_POOL` in `.env`). A range that is
-  configured but not published hands out origins the browser cannot reach; leave `portPool` unset in that case.
+- Tier 3 (port pool) is **on by default** (range `18600-18699`; nothing listens until a preview is minted). It only
+  mints when the browser's `Host` IP is an address the container owns itself, i.e. a container-network peer or host
+  networking. A browser reaching the published web port sends `Host: <docker-host-IP>:<published port>`, which is not a
+  container interface address, so the mint falls back to tier 5 (`/preview/<pid>/`): no behaviour change for
+  published-port users, and no unpublished range is advertised.
+- To get tier 3 from the Docker host, publish the same range (uncomment the `PREVIEW_POOL` mapping in `compose.yml`;
+  default `18600-18699`, set `PREVIEW_POOL` in `.env` to override) and open the dashboard by an address the container
+  owns (host networking). If you change the range, set `liveServer.previewOrigins.portPool` to the SAME value in the
+  dashboard config.
+- Rollback: `liveServer.previewOrigins.portPool: "off"` disables tier 3 only (previews stay tier 1/5); an invalid value
+  also disables it and never falls back to the default range.
 - `compose.test.yml` keeps every published port bound to `127.0.0.1`.
-- Rollback: `liveServer.previewOrigins.enabled: false` returns every preview to the legacy `/live/<id>/~c/<token>/` path.
+- Full rollback: `liveServer.previewOrigins.enabled: false` returns every preview to the legacy `/live/<id>/~c/<token>/` path.
 
 ## Dev mode (Vite HMR)
 

@@ -3,6 +3,7 @@
  */
 import { existsSync } from "node:fs";
 import type { BrowserToServerMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
+import { type BtwOp, isBtwCommandText } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
 import { loadConfig } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import type { Principal } from "@blackbelt-technology/pi-dashboard-shared/identity.js";
 import { ToolResolver } from "@blackbelt-technology/pi-dashboard-shared/platform/binary-lookup.js";
@@ -15,6 +16,7 @@ import {
   findPidByMarker,
 } from "@blackbelt-technology/pi-dashboard-shared/platform/process-identify.js";
 import { mintSpawnToken } from "../auth/spawn-token.js";
+import { BTW_UNAVAILABLE_MESSAGE, btwBrowserPromptRefusal, btwCommandRefusal } from "../btw-gate.js";
 import { isValidRefArg } from "../git-worktree/ref-arg.js";
 import {
   type DispatchReloadContext,
@@ -331,6 +333,21 @@ export async function handleSendPrompt(
 ): Promise<void> {
   const { sessionManager, piGateway, headlessPidRegistry, pendingResumeRegistry, pendingResumeIntents, pendingDashboardSpawns, broadcast } = ctx;
 
+  // Side-thread gate (D2), before ACP/resume handling so a `/btw` prompt is never
+  // queued for a resume nor reaches an ACP agent as LLM text. Browser origin:
+  // `/btw:inject|summarize` text is an old client that skipped the preview.
+  // Everything else needs a live session with the `btw` capability.
+  // See change: add-btw-side-thread.
+  if (isBtwCommandText(msg.text)) {
+    const btwSession = sessionManager.get(msg.sessionId);
+    const refusal = btwBrowserPromptRefusal(msg.text) ?? btwCommandRefusal(btwSession);
+    if (refusal) {
+      if (btwSession) emitCommandFeedback(ctx, msg.sessionId, "error", refusal, "send_prompt");
+      else console.warn(`[dashboard] refused /btw prompt for unknown session ${msg.sessionId}`);
+      return;
+    }
+  }
+
   // ACP sessions: a bare `/reload` is refused (nothing to reload), and a prompt
   // to an ENDED ACP session is refused with a hint — pi must never be started
   // for it. Everything else (incl. `/review` etc.) is plain prompt text.
@@ -489,6 +506,42 @@ export async function handleSendPrompt(
         "send_prompt",
       );
     }
+  }
+}
+
+const BTW_OPS: ReadonlySet<string> = new Set<BtwOp>(["ask", "new", "clear", "abort", "handoff_prepare", "handoff_confirm"]);
+
+/**
+ * Browser `btw_command`: same owner/access gate as `send_prompt` (applied by
+ * the gateway before dispatch), then the capability gate (unknown, ended and
+ * capability-less sessions — ACP, team-confined, old bridge, still
+ * resuming — are refused with visible feedback), then a verbatim forward of
+ * the whitelisted fields. Never logs the question text.
+ * See change: add-btw-side-thread (D2).
+ */
+export function handleBtwCommand(
+  msg: Extract<BrowserToServerMessage, { type: "btw_command" }>,
+  ctx: BrowserHandlerContext,
+): void {
+  const session = ctx.sessionManager.get(msg.sessionId);
+  const refusal = btwCommandRefusal(session);
+  if (refusal) {
+    if (session) emitCommandFeedback(ctx, msg.sessionId, "error", refusal, "btw_command");
+    else console.warn(`[dashboard] refused btw_command for unknown session ${msg.sessionId}`);
+    return;
+  }
+  if (!BTW_OPS.has(msg.op)) return;
+  const sent = ctx.piGateway.sendToSession(msg.sessionId, {
+    type: "btw_command",
+    sessionId: msg.sessionId,
+    op: msg.op,
+    ...(typeof msg.text === "string" ? { text: msg.text } : {}),
+    ...(msg.mode === "inject" || msg.mode === "summarize" ? { mode: msg.mode } : {}),
+    ...(typeof msg.instructions === "string" ? { instructions: msg.instructions } : {}),
+    ...(typeof msg.handoffId === "string" ? { handoffId: msg.handoffId } : {}),
+  });
+  if (!sent) {
+    emitCommandFeedback(ctx, msg.sessionId, "error", BTW_UNAVAILABLE_MESSAGE, "btw_command");
   }
 }
 

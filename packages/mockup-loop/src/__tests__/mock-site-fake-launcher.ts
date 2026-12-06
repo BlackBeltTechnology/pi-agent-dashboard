@@ -114,7 +114,7 @@ export async function makeServeTool(onProbe?: (p: Probe) => void): Promise<{ too
   const tools = new Map<string, ServeTool>();
   const handlers = new Map<string, () => Promise<void>>();
   const emitted: Probe[] = [];
-  const pi: any = { registerTool: (t: any) => tools.set(t.name, t), registerCommand() {}, on: (e: string, h: () => Promise<void>) => handlers.set(e, h), events: { emit: (_c: string, d: Probe) => { emitted.push(d); onProbe?.(d); } } };
+  const pi: any = { registerTool: (t: any) => tools.set(t.name, t), registerCommand() {}, on: (e: string, h: () => Promise<void>) => handlers.set(e, h), events: { emit: (channel: string, d: Probe) => { if (channel !== "mock-site:base-reservation") return; emitted.push(d); onProbe?.(d); } } }; // `mockup:served` announcements are not reservation probes
   frontendMockupLoop(pi);
   return { tool: tools.get("serve_mock_site")!, emitted, handlers };
 }

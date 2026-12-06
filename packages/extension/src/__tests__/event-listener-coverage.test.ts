@@ -15,7 +15,10 @@ const src = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // `mock-site:base-reservation` (D9): any in-process emitter may ask the bridge to reserve a preview base; the SERVER decides
 // (control tier of this connection, a tier-5 viewer, 8-per-connection bound) and a reservation is neither a credential nor a
 // viewable capability until a control-tier viewer mints. See change: serve-live-previews-on-capability-origin.
-const BENIGN = new Set(["models:get-available", "mock-site:base-reservation"]);
+// `mockup:served` (R4): a serve tool announces a started loopback server; the bridge validates port/path, the SERVER takes the
+// session from the connection, refuses own/pool ports and only surfaces a confirm chip (probe on tap, never auto-open).
+// See change: enable-remote-preview-origins-by-default.
+const BENIGN = new Set(["models:get-available", "mock-site:base-reservation", "mockup:served"]);
 
 function walk(dir: string): string[] {
   const out: string[] = [];

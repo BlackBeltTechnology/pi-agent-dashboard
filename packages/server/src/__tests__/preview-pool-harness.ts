@@ -8,9 +8,9 @@ import http from "node:http";
 import net, { type AddressInfo } from "node:net";
 import { parsePreviewOrigins, resolvePreviewOrigins } from "@blackbelt-technology/pi-dashboard-shared/preview-origins.js";
 import Fastify, { type FastifyInstance, type LightMyRequestResponse } from "fastify";
-import { type CapabilityDeleteReason, type CapabilityPrincipal, LiveCapabilityStore, principalKeyOf, sessionKeyOf } from "../live-server/live-capability.js";
+import { type CapabilityDeleteReason, type CapabilityPrincipal, LiveCapabilityStore, type LiveCapabilityStoreOptions, principalKeyOf, sessionKeyOf } from "../live-server/live-capability.js";
 import type { LiveServerManager } from "../live-server/live-server-manager.js";
-import { createPreviewPool, type PreviewPool } from "../live-server/preview-pool.js";
+import { createPreviewPool, type PreviewPool, type PreviewPoolDeps } from "../live-server/preview-pool.js";
 import { registerLiveServerRoutes } from "../routes/live-server-routes.js";
 
 const COOKIE = "session-cookie-value";
@@ -113,7 +113,16 @@ export interface Harness {
   close(): Promise<void>;
 }
 
-export async function createHarness(opts: { n?: number; range?: { from: number; to: number }; bindHost?: string } = {}): Promise<Harness> {
+export async function createHarness(
+  opts: {
+    n?: number;
+    range?: { from: number; to: number };
+    bindHost?: string;
+    /** Extra store / pool wiring (principal liveness, network trust, clock, sweep interval): the harness's own `onDelete` / `findByPoolPort` stay. */
+    store?: Partial<LiveCapabilityStoreOptions>;
+    pool?: Partial<PreviewPoolDeps>;
+  } = {},
+): Promise<Harness> {
   const range = opts.range ?? (await freeRange(opts.n ?? 4));
   const upstream = await startUpstream();
   const logs: string[] = [];
@@ -128,6 +137,7 @@ export async function createHarness(opts: { n?: number; range?: { from: number; 
   let pool!: PreviewPool;
   const store = new LiveCapabilityStore({
     isTargetLive: () => true,
+    ...opts.store,
     onDelete: (e, r) => {
       if (e.tier === 3) deleted.push(r);
       pool.onDelete(e, r);
@@ -141,6 +151,7 @@ export async function createHarness(opts: { n?: number; range?: { from: number; 
     touch: (g) => void store.touch(g.tokenId, g.minterKey),
     manager,
     log: (l) => logs.push(l),
+    ...opts.pool,
   });
   return {
     range,

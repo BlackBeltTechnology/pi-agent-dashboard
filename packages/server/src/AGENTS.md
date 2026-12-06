@@ -4,6 +4,10 @@ Files in this directory. One row per source file.
 
 | File | Purpose |
 |------|---------|
+| `__tests__/btw-relay.test.ts` | #X7 dedupe (snapshot seq 9, deltas 8/9/10), #X14 bridge lost → interrupted after 10 s, #X15 reconnect before grace; fake clock. See change: add-btw-side-thread. |
+| `__tests__/btw-gate-gateway.test.ts` | Real `createBrowserGateway` + fake sockets: #E10 ACP refusal, #E13 old-browser hand-off refusal, #E14 browser `/btw hello` forwarded, #E17 unknown/ended/not-owner, two-subscriber fan-out + late-subscriber cache. See change: add-btw-side-thread. |
+| `__tests__/btw-gate-senders.test.ts` | Real server + fake bridge/browser sockets: #E11 REST old bridge, #E14 REST `/btw:inject`, #E12 plugin + initial prompt, #X17 capability after resume, #X8 restart, #X14/#X15 wired grace, #P2 relay p95 < 50 ms. See change: add-btw-side-thread. |
+| `__tests__/btw-pi-gateway-gate.test.ts` | Real `createPiGateway`: `sendToSession` refuses `/btw…` prompts without `btw:1` (no wire frame, no text in log), forwards otherwise; non-btw prompts untouched. See change: add-btw-side-thread. |
 | `__tests__/device-nonce-store.test.ts` | `DeviceNonceStore` (single-use, 60 s TTL, 10 000 bound, consumed on any proof) + `verifyNonceProof` (E4). See change: device-key-mutual-check. |
 | `__tests__/device-status-limiter.test.ts` | `DeviceStatusLimiter` (60/min/peer, 1024 peers) + `RevokedAnswerLog` throttle (E5, E17). See change: device-key-mutual-check. |
 | `__tests__/replay-performance.test.ts` | Controlled replay/reducer four-way timings, map-copy counts, and complete-state equivalence. |
@@ -24,6 +28,8 @@ Files in this directory. One row per source file.
 | `__tests__/event-wiring-model-state.test.ts` | Model/thinking replay regression: marked history cannot overwrite the live register (normal, skip-wipe, late… → see `__tests__/event-wiring-model-state.test.ts.AGENTS.md` |
 | `auto-name-outcome-store.ts` | Bounded (500) in-memory retention of the last auto-naming outcome per session. → see `auto-name-outcome-store.ts.AGENTS.md` |
 | `browse.ts` | Directory-browse logic: `listDirectories` (readdir + tiered rank filter, cap 200, opt-in `.git`/`.pi` flag… → see `browse.ts.AGENTS.md` |
+| `btw-gate.ts` | Pure side-thread (`/btw`) capability gate. `hasBtwCapability`, `btwSendRefusal(session,msg)` (any `send_prompt` with `isBtwCommandText` needs `capabilities.btw===1`), `btwBrowserPromptRefusal` (browser `/btw:inject|summarize` → "update the dashboard"), `btwCommandRefusal` (unknown/ended/no cap), `emitBtwRefusalFeedback`, `sendPromptExplainingBtwRefusal` (plugin / initial-prompt / resume senders). Enforced at `piGateway.sendToSession`. See change: add-btw-side-thread. |
+| `btw-relay.ts` | Side-thread relay. `createBtwRelay({sendToSubscribers,graceMs?})`: caches latest `btw_state` per session, `onDelta` drops seq ≤ cached `inFlight.seq` and turn mismatches, folds `partial`/`seq`, fans out; `replayTo` serves late subscribers; `onBridgeLost` arms `BTW_BRIDGE_LOST_GRACE_MS` (10 s) → `interrupted:{turnId,partial}`, `inFlight:null`, `busy:false`; `onBridgeBack`/`onState` cancel; `forget`. Never stores chat events, never logs text. See change: add-btw-side-thread. |
 | `cli.ts` | `pi-dashboard` CLI entry. Exports `parseArgs` (subcommand + flags), `buildConfig` (CLI+env+file merge →… →… → see `cli.ts.AGENTS.md` |
 | `commit-draft-relay.ts` | Correlates `POST /api/git/commit-draft` → bridge `git_commit_draft_result`. → see `commit-draft-relay.ts.AGENTS.md` |
 | `config-api.ts` | Config REST helpers: `readConfigRedacted` (redacts `auth.secret`/`providers[].clientSecret` + tunnel… → see `config-api.ts.AGENTS.md` |

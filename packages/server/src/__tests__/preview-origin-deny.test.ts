@@ -85,6 +85,24 @@ describe("classifyCorsOrigin: preview-deny first (E133, E134, E135, E18)", () =>
     expect(classifyCorsOrigin("https://192.168.16.242", opts())).toMatchObject({ allowed: true, kind: "trusted-network" });
   });
 
+  it("default pool (no previewOrigins at all): IP:18600-18699 is denied on every IP host, neighbours keep trusted-network; \"off\" shapes nothing (test-plan #RE8, collateral 6.5)", () => {
+    configure({});
+    for (const host of ["192.168.16.242", "10.0.0.7", "127.0.0.1"]) {
+      for (const port of [18600, 18650, 18699]) {
+        const o = `http://${host}:${port}`;
+        expect(classifyCorsOrigin(o, opts({ configuredOrigins: [o] })), o).toEqual({ allowed: false, revocable: false, kind: "preview" });
+      }
+    }
+    for (const port of [18599, 18700, 8000]) {
+      expect(classifyCorsOrigin(`http://192.168.16.242:${port}`, opts())).toMatchObject({ allowed: true, kind: "trusted-network" });
+    }
+    expect(isMutationOriginTrusted("http://192.168.16.242:18650", "localhost:8000", opts())).toBe(false);
+    configure({ previewOrigins: { portPool: "off" } });
+    expect(classifyCorsOrigin("http://192.168.16.242:18650", opts())).toMatchObject({ allowed: true, kind: "trusted-network" });
+    configure({ previewOrigins: { portPool: "bogus" } });
+    expect(classifyCorsOrigin("http://192.168.16.242:18650", opts()).kind, "invalid → no pool, no fallback").not.toBe("preview");
+  });
+
   it("E18: an invalid pool (`80-90`) shapes nothing: the :80 origin keeps the trusted-network path", () => {
     configure({ previewOrigins: { portPool: "80-90" } });
     expect(classifyCorsOrigin("http://192.168.16.242:80", opts())).toMatchObject({ allowed: true, kind: "trusted-network" });

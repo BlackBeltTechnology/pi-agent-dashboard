@@ -12,7 +12,7 @@ Files in this directory. One row per source file.
 | `__tests__/client-build-deps-runtime.test.ts` | Repo-lint (#E6): client `package.json` declares `vite`, `@vitejs/plugin-react`, `@tailwindcss/vite`,… → see `__tests__/client-build-deps-runtime.test.ts.AGENTS.md` |
 | `__tests__/ci-vitest-report-artifact.test.ts` | Repo-lint: every vitest job in `ci.yml` uploads its own JSON report `if: always()`. → see `__tests__/ci-vitest-report-artifact.test.ts.AGENTS.md` |
 | `__tests__/ci-affected-selection-contract.test.ts` | Parallel `ci.yml` contract (E30). → see `__tests__/ci-affected-selection-contract.test.ts.AGENTS.md` |
-| `__tests__/client-no-node-subjects-import.test.ts` | Import guard: client never imports Node-only `forbidden-subjects`/`canonical-subject`. See change: ask-agent-file-access-in-chat. |
+| `__tests__/client-no-node-subjects-import.test.ts` | Guard: client never imports Node-only `forbidden-subjects`/`canonical-subject`. See change: ask-agent-file-access-in-chat. |
 | `__tests__/config-pi-trust-mirror.test.ts` | #E21: `piTrustMirror` loader defaults + partial merge → see `__tests__/config-pi-trust-mirror.test.ts.AGENTS.md` |
 | `__tests__/credential-encryption-remedy.test.ts` | #E96: every `CREDENTIAL_LOCK_REASONS` entry has a non-empty remedy; `key_missing`/`key_mismatch` name… → see `__tests__/credential-encryption-remedy.test.ts.AGENTS.md` |
 | `__tests__/local-native-abi.test.ts` | N1/N2 `preflightLocalNativeAbi` refuse/accept fixtures. → see `__tests__/local-native-abi.test.ts.AGENTS.md` |
@@ -50,7 +50,9 @@ Files in this directory. One row per source file.
 | `boot-state.ts` | Exit-intent vocabulary for the server boot record. Exports `ExitIntent`… → see `boot-state.ts.AGENTS.md` |
 | `bridge-register.ts` | Shared bridge registration: `findBundledExtension(baseDir)` + `registerBridgeExtension(path)`;… → see `bridge-register.ts.AGENTS.md` |
 | `browser-protocol.ts` | Server↔Browser WebSocket message contracts: `ServerToBrowserMessage`/`BrowserToServerMessage` unions + payload types. → see `browser-protocol.ts.AGENTS.md` |
+| `btw.ts` | `/btw` → see `btw.ts.AGENTS.md` |
 | `canonical-subject.ts` | Access-subject canonical form + containment (moved from server). → see `canonical-subject.ts.AGENTS.md` |
+| `canvas-server-declare.ts` | Announced-server validators. |
 | `card-sections.ts` | Session-card section visibility model: `CARD_SECTION_IDS`, `CardSectionPrefs`, per-plugin block ids, focus-mode profile, `resolveCardSectionVisible`. → see `card-sections.ts.AGENTS.md` |
 | `changelog-types.ts` | `ChangelogBullet` / `Release` / `Response` types for parsed CHANGELOG.md responses. See change: pi-update-whats-new-panel. |
 | `config.ts` | Dashboard config loader: `loadConfig()`/`ensureConfig()` read `~/.pi/dashboard/config.json` via… → see `config.ts.AGENTS.md` |
@@ -173,8 +175,8 @@ Files in this directory. One row per source file.
 | `__tests__/transcript-request-guard.test.ts` | L1 for the guard (#E13, #E14): own-session allow, foreign-session refusal, every path-bearing field refused… → see `__tests__/transcript-request-guard.test.ts.AGENTS.md` |
 | `__tests__/announce-release-workflow-contract.test.ts` | X17. → see sidecar |
 | `__tests__/bundle-runtime-contract.test.ts` | Bundle contract: root `dependencies` =… → see `__tests__/bundle-runtime-contract.test.ts.AGENTS.md` |
-| `__tests__/bundle-watch-paths.test.ts` | `bundle-watch-paths.mjs` output covers plugins, workspaces, client, bundler (E23). See change: bundle-plugin-third-party-deps. |
-| `__tests__/bundled-plugins-complete.test.ts` | bundledPlugins completeness; first-party deps are workspaces; third-party union conflict-free (E13). See change: bundle-plugin-third-party-deps. |
+| `__tests__/bundle-watch-paths.test.ts` | `bundle-watch-paths. → see `__tests__/bundle-watch-paths.test.ts.AGENTS.md` |
+| `__tests__/bundled-plugins-complete.test.ts` | bundledPlugins completeness. → see `__tests__/bundled-plugins-complete.test.ts.AGENTS.md` |
 | `__tests__/materialize-plugins-deps.test.ts` | `collectPluginRuntimeDeps` (E1–E8) + `findUnresolvedPluginDeps` (E9–E12). See change: bundle-plugin-third-party-deps. |
 | `terminal-types.ts` | Terminal emulator shared types… → see `terminal-types.ts.AGENTS.md` |
 | `types.ts` | Core dashboard shared type surface. Exports `DashboardSession`, `DashboardEvent`, `CommandInfo`,…… → see `types.ts.AGENTS.md` |

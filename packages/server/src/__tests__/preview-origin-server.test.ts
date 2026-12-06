@@ -3,10 +3,15 @@
  * Host (and never through the dashboard); the same target through tier 5 and the legacy path.
  * See change: serve-live-previews-on-capability-origin (D1, D3, D6, D8; tasks 3.6, 6.4, 8.4, 14.x subset).
  */
+import fs from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
+import { resetConfigSnapshot } from "../config-snapshot.js";
+import { isPreviewShapedHost, isPreviewShapedOrigin } from "../live-server/preview-origin.js";
 import { proofFetch, proofHeaders } from "../test-support/local-credential-stamp.js";
 import { createTestServer, type TestServerHandle } from "../test-support/test-server.js";
 
@@ -165,3 +170,105 @@ describe("reserve-path API inside the real server (D9)", () => {
   });
 });
 
+
+// Reserved-port consumers follow the EFFECTIVE pool range (default / "off" / explicit), not a configured one.
+// See change: enable-remote-preview-origins-by-default (D1, D2; test-plan #RE8, server half).
+describe("reserved-port consumers follow the effective pool range (#RE8)", () => {
+  let tmp: string;
+  let origHome: string | undefined;
+  let tick = 0;
+  const writeConfig = (previewOrigins: object | undefined): void => {
+    const file = path.join(tmp, ".pi", "dashboard", "config.json");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(previewOrigins === undefined ? {} : { liveServer: { previewOrigins } }), { mode: 0o600 });
+    tick += 2;
+    const t = new Date(1_700_000_000_000 + tick * 1000);
+    fs.utimesSync(file, t, t);
+    resetConfigSnapshot();
+  };
+
+  beforeEach(() => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "re8-"));
+    origHome = process.env.HOME;
+    process.env.HOME = tmp;
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    resetConfigSnapshot();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    process.env.HOME = origHome;
+    resetConfigSnapshot();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
+  const shaped = (host: string, port: number) => isPreviewShapedOrigin("http", host, port);
+
+  it("isPreviewShapedOrigin: IP:18600-18699 is preview-shaped on EVERY IP host under the default, not under \"off\"; 8100-8199 only when explicit", () => {
+    writeConfig(undefined);
+    for (const host of ["192.168.1.5", "127.0.0.1", "10.0.0.7"]) {
+      expect(shaped(host, 18650), host).toBe(true);
+      expect(shaped(host, 18600), host).toBe(true);
+      expect(shaped(host, 18699), host).toBe(true);
+      expect(shaped(host, 18599), host).toBe(false);
+      expect(shaped(host, 18700), host).toBe(false);
+      expect(shaped(host, 8150), host).toBe(false);
+    }
+    expect(isPreviewShapedHost("http", "192.168.1.5:18650")).toBe(true);
+    expect(shaped("dash.example.com", 18650), "a name is never IP-pool-shaped").toBe(false);
+
+    writeConfig({ portPool: "off" });
+    expect(shaped("192.168.1.5", 18650)).toBe(false);
+    expect(shaped("127.0.0.1", 18650)).toBe(false);
+
+    writeConfig({ portPool: "8100-8199" });
+    expect(shaped("192.168.1.5", 8150)).toBe(true);
+    expect(shaped("192.168.1.5", 18650)).toBe(false);
+
+    writeConfig({ portPool: "not-a-range" });
+    expect(shaped("192.168.1.5", 18650), "invalid → no pool and no fallback").toBe(false);
+  });
+
+  it("a dashboard reached on a forwarded port inside the default range gets tier 3 disabled, so that port is not preview-shaped", () => {
+    writeConfig({});
+    expect(shaped("192.168.1.5", 18650)).toBe(true);
+    fs.writeFileSync(path.join(tmp, ".pi", "dashboard", "config.json"), JSON.stringify({ port: 18650 }), { mode: 0o600 });
+    resetConfigSnapshot();
+    expect(shaped("192.168.1.5", 18650)).toBe(false);
+  });
+
+  it("ownPorts (real server): a target on a default-pool port is refused like the dashboard's own port; \"off\" / explicit ranges move the refusal", async () => {
+    const start = (port: number, hostPort: number) =>
+      proofFetch(`http://127.0.0.1:${hostPort}/api/live-server/start`, {
+        method: "POST",
+        headers: { "content-type": "application/json", host: `localhost:${hostPort}` },
+        body: JSON.stringify({ host: "127.0.0.1", port, label: "t" }),
+      });
+    const refused = async (port: number, hostPort: number) => (await start(port, hostPort)).status >= 400;
+
+    // default pool (no previewOrigins at all)
+    writeConfig(undefined);
+    handle = await createTestServer();
+    const base = handle.httpPort;
+    expect(await refused(18650, base), "18650 is a default-pool port").toBe(true);
+    expect(await refused(18600, base)).toBe(true);
+    expect(await refused(18699, base)).toBe(true);
+    expect(await refused(18700, base), "just outside the range").toBe(false);
+    expect(await refused(8150, base), "not a pool port by default").toBe(false);
+    await handle.stop();
+
+    // "off": nothing reserved
+    writeConfig({ portPool: "off" });
+    handle = await createTestServer();
+    expect(await refused(18650, handle.httpPort), '"off" frees the range').toBe(false);
+    await handle.stop();
+
+    // explicit range replaces the default
+    writeConfig({ portPool: "8100-8199" });
+    handle = await createTestServer();
+    expect(await refused(8150, handle.httpPort)).toBe(true);
+    expect(await refused(18650, handle.httpPort)).toBe(false);
+    await handle.stop();
+    handle = undefined;
+  });
+});

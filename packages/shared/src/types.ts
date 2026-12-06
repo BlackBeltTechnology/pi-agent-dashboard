@@ -194,6 +194,12 @@ export interface DashboardSession {
    * attempt budget. See change: fix-auto-naming-reasoning-model (design D7).
    */
   autoNamerState?: AutoNamerPersistedState;
+  /**
+   * Capabilities copied from `session_register.capabilities`. `btw: 1` → the
+   * side-thread lane is offered. Runtime only (not persisted).
+   * See change: add-btw-side-thread (design D2).
+   */
+  capabilities?: { btw?: 1 };
   source: SessionSource;
   /** Agent driver. Absent ≡ pi. Set from `session_register.driver`; persisted. See change: add-acp-session-driver (D12). */
   driver?: SessionDriver;

@@ -1105,12 +1105,32 @@ Chosen from raw `Host` header + socket peer. First match wins.
 
 - Tier 1 `http://<label>.localhost:<port>`: Host `localhost`/`127.0.0.1`, local peer, no forwarding header, no TLS.
 - Tier 2 `<scheme>://<label>.<suffix>`: Host in `wildcard.forHosts`.
-- Tier 3 `http://<ip>:<poolPort>`: login session, IPv4 Host, `portPool` set, pool port free.
+- Tier 3 `http://<ip>:<poolPort>`: session or paired device (network match counts only in `legacy` trust mode), IPv4 Host the bind answers, pool port free. On by default (`18600-18699`).
 - Tier 4 `http://<label>.<a-b-c-d>.<ipDnsSuffix>`: IPv4 Host, `ipDnsSuffix` set.
 - Tier 5 `/preview/<pid>/` on dashboard origin: no earlier match. Covers IPv6 and remote Hosts.
 - Legacy `/live/<id>/~c/<token>/`: see previous FAQ.
 
+By access path:
+- `localhost` / `127.0.0.1` (Electron app, local browser) → tier 1.
+- Signed-in or paired browser on LAN IP the dashboard binds (`http://192.168.x.y:8000`) → tier 3.
+- Hostname, tunnel, reverse proxy, IPv6 → tier 5 unless `wildcard` (tier 2) or `ipDnsSuffix` (tier 4) set.
+- Viewer header badge shows tier: "Own origin (tier N)", "Path preview", "Legacy path". Tier 5/legacy badge hints the remedy.
+
+How to get tier 3:
+- Open dashboard by its IP address, not hostname.
+- Dashboard `host` must be that IP or `0.0.0.0`. Loopback bind never mints tier 3.
+- Sign in, or use a paired device. Plain `pair` trust mode + LAN CIDR alone does not qualify.
+- Plain `http` only. Pool ports must be reachable from the browser (firewall).
+- Behind same-host or LAN reverse proxy: mint falls to tier 5 (`pool=relayed-mint` in log).
+- Docker published port: Host is not a container interface ⇒ tier 5. See `docker/README.md` § Live previews.
+
+Rollback / opt-out: `liveServer.previewOrigins.portPool: "off"`. Live, closes pool listeners. `enabled:false` turns off all tiers.
+
+Gotcha: dashboard reached through forwarded/published port in `18600-18699` (`docker -p 18650:8000`, `ssh -L 18650:…` by IP) is preview-shaped. Host gate answers `403`. Use another forwarded port, or set another `portPool`, or `"off"`.
+
 Details: `docs/architecture.md` § Capability origins and tiers.
+
+See change: enable-remote-preview-origins-by-default.
 
 ## How do I view a live preview over `ssh -L`?
 
@@ -1157,7 +1177,8 @@ See change: serve-live-previews-on-capability-origin.
 
 - Container users reach dashboard through published port.
 - Result: tier 5, no setup.
-- Tier 3 (port pool) opt-in. See `docker/README.md` § Live previews.
+- Tier 3 pool on by default (`18600-18699`) but mints only when Host IP is a container interface. Published-port users unchanged.
+- Tier 3 from host: publish same range (`PREVIEW_POOL`), open dashboard by address container owns (host networking). See `docker/README.md` § Live previews.
 
 See change: serve-live-previews-on-capability-origin.
 
@@ -5187,6 +5208,17 @@ Key sent to project-less host. Some models 404 there.
 - Key check runs under that `baseUrl`. 404 → "model or region not available".
 
 See change: add-provider-advanced-settings.
+
+## `/btw` vs `pi-btw`?
+
+Dashboard has native `/btw` side thread. Third-party `pi-btw` package also registers `/btw`.
+- Dashboard input (browser composer, REST prompt): `/btw` + `/btw:<sub>` route to dashboard side thread. Native wins over installed `pi-btw`. Never reaches `pi-btw` or LLM.
+- `btw:*` commands from `pi-btw` (e.g. `btw:tangent`) hidden from dashboard autocomplete. Dashboard refuses unknown `/btw:<sub>`.
+- Terminal input: untouched. Bridge sees dashboard input only. `pi-btw` works as before there.
+- `pi-btw` draws overlay via `ctx.ui.custom`. No-op in RPC (dashboard-spawned) sessions → invisible in browser. Hence native thread.
+- Dashboard thread: no tools, no `/btw:tangent` contextless mode, one thread per session. Details: `docs/btw-side-thread.md`.
+
+See change: add-btw-side-thread.
 
 ## Browser tool: migrating from npm:pi-agent-browser
 

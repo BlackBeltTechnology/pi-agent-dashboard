@@ -9,3 +9,5 @@ See change: fix-spawn-correlation-ttl-coupling (D7). `POST /api/session/:id/prom
 - REST rename tags `user` (`userRenameUpdates`); attach/detach renames tagged `origin:"system"` (`systemRenameUpdates`). See change: investigate-auto-name-provenance-relabel.
 
 See change: add-spawn-model-choice. `POST /api/session/spawn` body `RestSpawnSessionRequest` (`cwd, agent?, model?, thinkingLevel?, initialPrompt?, attachProposal?`). `validateRestSpawnBody` + `resolveSpawnChoice` → 400 before owner token / enqueue / spawn (non-string field, invalid model, unknown role, bad level, agent + choice). Enqueues `initialPrompt` (new dep `pendingInitialPromptRegistry`) + `attachProposal`; `withdraw` both on failure/throw.
+
+Side thread (change: add-btw-side-thread). `POST /api/session/:id/prompt`: a `/btw…` text for a session without `capabilities.btw` → 409 `{success:false, transmitted:false, error:"Side thread unavailable…"}` before `sendToSession`; capable sessions and non-btw text unchanged (REST `/btw:inject` is forwarded, no preview).
