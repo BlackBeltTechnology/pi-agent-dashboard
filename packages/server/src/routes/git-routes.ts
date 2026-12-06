@@ -43,6 +43,7 @@ import {
   type WorktreeRemovalVerdict,
   worktreeDiffStat,
 } from "../git-worktree/git-operations.js";
+import { buildPrPrompt } from "../git-worktree/pr-prompt.js";
 import { gitErrorText, redactGitText } from "../git-worktree/redact-git-text.js";
 import { INVALID_REF_CODE, InvalidRefError, isMissingArg, isValidRefArg } from "../git-worktree/ref-arg.js";
 import { repoLockKey, withRepoLock } from "../git-worktree/repo-lock.js";
@@ -57,8 +58,37 @@ import { activeSessionsUnder, activeSessionsUnderResolved, sessionsUnder } from 
 import type { SessionManager } from "../session/memory-session-manager.js";
 import type { NetworkGuard } from "./route-deps.js";
 
+/**
+ * Server-side model seam for `POST /api/git/worktree/pr/suggest`. Absent → the
+ * route answers `available:false`. See change: add-ai-pr-description (D1, D5).
+ */
+export interface PrSuggestDeps {
+  resolveModel: () => Promise<{ ok: true; model: unknown } | { ok: false; reason: string }>;
+  complete: (model: unknown, prompt: { system: string; user: string }, signal: AbortSignal) => Promise<string>;
+  /** Test seam: completion timeout in ms (default 30 000). */
+  timeoutMs?: number;
+}
+
+export type PrSuggestReason = "model_unavailable" | "model_error" | "timeout" | "git_error" | "nothing_to_summarize";
+
+const PR_SUGGEST_TIMEOUT_MS = 30_000;
+const PR_SUGGEST_SYSTEM =
+  "You write GitHub pull request text from a commit log and diffstat. "
+  + "Reply with the PR title on the first line (max 72 chars, imperative, no quotes or prefixes), "
+  + "a blank line, then a concise markdown summary of what changed and why. No preamble.";
+
+/** Split a completion into `{title, body}`; `null` when it carries no title. */
+function parsePrSuggestion(text: string): { title: string; body: string } | null {
+  const lines = text.trim().split("\n");
+  const title = (lines.shift() ?? "").replace(/^#+\s*/, "").replace(/^title:\s*/i, "").replace(/^["'`]+|["'`]+$/g, "").trim().slice(0, 100);
+  if (!title) return null;
+  return { title, body: lines.join("\n").trim() };
+}
+
 export interface GitRoutesDeps {
   networkGuard: NetworkGuard;
+  /** Optional — model seam for the PR-text suggestion route. See change: add-ai-pr-description. */
+  prSuggest?: PrSuggestDeps;
   /** Optional — worktree lifecycle endpoints need this to enumerate active sessions + broadcast cwdMissing. */
   sessionManager?: SessionManager;
   browserGateway?: BrowserGateway;
@@ -1106,6 +1136,54 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
       }
       requestPrRefresh(validated.cwd, "pr");
       return { success: true, data: result.data } satisfies ApiResponse;
+    },
+  );
+
+  // ── AI-suggested PR title/body (change: add-ai-pr-description) ──────────
+  // Prefill only (D3): never creates a PR. Every failure is a well-formed 200
+  // `available:false` so the dialog keeps working (D4).
+  fastify.post<{ Body: { cwd?: string } }>(
+    "/api/git/worktree/pr/suggest",
+    { preHandler: networkGuard },
+    async (request, reply) => {
+      const validated = await validateCwd(request.body?.cwd, reply);
+      if (!validated.ok) return validated.body;
+      const startedAt = Date.now();
+      const unavailable = (reason: PrSuggestReason, outcome: string): ApiResponse => {
+        console.log(`[pr-suggest] outcome=${outcome} ms=${Date.now() - startedAt}`);
+        return { success: true, data: { available: false, reason } } satisfies ApiResponse;
+      };
+      const suggest = deps.prSuggest;
+      if (!suggest) return unavailable("model_unavailable", "model-unavailable");
+      const baseHint = sessionManager
+        ? sessionManager.listAll().find((s) => s.cwd === validated.cwd)?.gitWorktreeBase
+        : undefined;
+      const built = buildPrPrompt({ cwd: validated.cwd, baseHint });
+      if (!built.ok || !built.data) {
+        return built.ok === false && built.code === "nothing_to_summarize"
+          ? unavailable("nothing_to_summarize", "nothing-to-summarize")
+          : unavailable("git_error", "git-error");
+      }
+      let model: Awaited<ReturnType<PrSuggestDeps["resolveModel"]>>;
+      try {
+        model = await suggest.resolveModel();
+      } catch {
+        return unavailable("model_unavailable", "model-unavailable");
+      }
+      if (!model.ok) return unavailable("model_unavailable", "model-unavailable");
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), suggest.timeoutMs ?? PR_SUGGEST_TIMEOUT_MS);
+      try {
+        const text = await suggest.complete(model.model, { system: PR_SUGGEST_SYSTEM, user: built.data.prompt }, controller.signal);
+        const parsed = parsePrSuggestion(text);
+        if (!parsed) return unavailable("model_error", "model-error");
+        console.log(`[pr-suggest] outcome=ok ms=${Date.now() - startedAt}`);
+        return { success: true, data: { available: true, ...parsed } } satisfies ApiResponse;
+      } catch {
+        return controller.signal.aborted ? unavailable("timeout", "timeout") : unavailable("model_error", "model-error");
+      } finally {
+        clearTimeout(timer);
+      }
     },
   );
 

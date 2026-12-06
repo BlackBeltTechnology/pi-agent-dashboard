@@ -30,11 +30,11 @@ export const resolveBriefModel = createBriefModelResolver({
 });
 
 /** One `@fast` completion; the caller owns the timeout (`signal`). */
-export async function completeBrief(model: unknown, prompt: { system: string; user: string }, signal: AbortSignal): Promise<string> {
+export async function completeBrief(model: unknown, prompt: { system: string; user: string }, signal: AbortSignal, maxTokens: number = BRIEF_MAX_TOKENS): Promise<string> {
   const fn = getStreamSimpleFn();
   if (!fn) throw new Error("model runtime not initialized");
   const stream = await streamCompletion(
-    { model, system: prompt.system, messages: [{ role: "user", content: prompt.user, timestamp: Date.now() }], maxTokens: BRIEF_MAX_TOKENS, signal },
+    { model, system: prompt.system, messages: [{ role: "user", content: prompt.user, timestamp: Date.now() }], maxTokens, signal },
     fn,
   );
   let text = "";

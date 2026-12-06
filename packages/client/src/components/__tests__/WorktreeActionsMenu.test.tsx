@@ -16,6 +16,7 @@ vi.mock("../../hooks/useMobile.js", () => ({ useMobile: () => mobile }));
 vi.mock("../../lib/git/git-api.js", () => ({
   pushWorktreeBranch: vi.fn(async () => ({ ok: true })),
   createWorktreePR: vi.fn(async () => ({ ok: true, data: { url: "https://gh/pr/1", pushed: false } })),
+  suggestPrText: vi.fn(async () => ({ available: false })),
   fetchWorktreeDiffStat: vi.fn(async () => ({ ok: true, data: { summary: "", filesChanged: 0, insertions: 0, deletions: 0, base: "main", branch: "feat/x" } })),
   mergeWorktree: vi.fn(async () => ({ ok: true, data: { mergeSha: "abc", branchDeleted: false } })),
   removeWorktree: vi.fn(async () => ({ ok: true })),
@@ -127,6 +128,9 @@ describe("WorktreeActionsMenu — desktop", () => {
     renderMenu(makeSession());
     await waitFor(() => expect(screen.getByTestId("worktree-action-pr")).toBeTruthy());
     fireEvent.click(screen.getByTestId("worktree-action-pr"));
+    // "Open PR" opens the PR dialog (change: add-ai-pr-description); submit creates it.
+    await waitFor(() => expect(screen.getByTestId("pr-submit")).toBeTruthy());
+    fireEvent.click(screen.getByTestId("pr-submit"));
     await waitFor(() => expect(screen.getByTestId("worktree-actions-toast")).toBeTruthy());
     const toast = screen.getByTestId("worktree-actions-toast");
     // Human-readable label, NOT the raw code.

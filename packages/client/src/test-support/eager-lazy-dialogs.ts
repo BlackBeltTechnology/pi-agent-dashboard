@@ -20,6 +20,7 @@ vi.mock("../components/openspec/lazy-openspec-dialogs.js", async () => ({
 vi.mock("../components/worktree/lazy-worktree-dialogs.js", async () => ({
   LazyCloseWorktreeDialog: (await import("../components/worktree/CloseWorktreeDialog.js")).CloseWorktreeDialog,
   LazyMergeConfirmDialog: (await import("../components/worktree/MergeConfirmDialog.js")).MergeConfirmDialog,
+  LazyPrDialog: (await import("../components/worktree/PrDialog.js")).PrDialog,
   LazyWorktreeSpawnDialog: (await import("../components/worktree/WorktreeSpawnDialog.js")).WorktreeSpawnDialog,
   LazyBranchSwitchDialog: (await import("../components/worktree/BranchSwitchDialog.js")).BranchSwitchDialog,
 }));

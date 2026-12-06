@@ -2278,6 +2278,30 @@ Opt-in, on-demand LLM repair for mermaid blocks that rule repair (`add-mermaid-a
 - Rollback: delete `mermaidRepair` block (feature hides) or revert. No persisted state.
 - Deploy: restart server (route + config). `npm run build` for client.
 
+### PR title/body suggest (change: add-ai-pr-description)
+
+Prefill-only AI draft for the Open PR dialog. Never creates a PR. Never fails the dialog.
+
+- Trigger: `Suggest with AI` button in `PrDialog` (`packages/client/src/components/worktree/PrDialog.tsx`). Dialog opened by `Open PR` in `WorktreeActionsMenu` and session menu (dialog kind `open-pr`).
+- Client call: `suggestPrText({cwd})` (`packages/client/src/lib/git/git-api.ts`).
+- Endpoint: `POST /api/git/worktree/pr/suggest` `{cwd}`. Route: `packages/server/src/routes/git-routes.ts`. `preHandler: networkGuard` + `validateCwd`, same as other git routes.
+- Prompt: `buildPrPrompt` (`packages/server/src/git-worktree/pr-prompt.ts`).
+- Prompt input: commit subjects + bodies from `git log <base>..HEAD` (≤30 commits, body ≤400 chars). `git diff --stat base...HEAD` (≤60 file lines).
+- Prompt never includes file contents.
+- Base: `createPullRequest` resolver. Remote base (`origin/<base>`) first, local fallback.
+- Model: server-side `resolveBriefModel` (`@fast` role) + `completeBrief` (`packages/server/src/questions/brief-runtime.ts`, maxTokens 1200). No session needed. No hardcoded provider.
+- Timeout: 30 s (`PR_SUGGEST_TIMEOUT_MS`), `AbortController`.
+- Model seam: `deps.prSuggest` (`resolveModel`, `complete`, optional `timeoutMs`). Wired in `packages/server/src/server.ts`. Absent → `model_unavailable`.
+- Response always 200:
+  - ok → `{success:true,data:{available:true,title,body}}`.
+  - fail → `{success:true,data:{available:false,reason}}`.
+  - `reason` ∈ `model_unavailable | model_error | timeout | git_error | nothing_to_summarize`.
+  - Never 500 for suggestion failures.
+- Unparseable model output → `model_error`.
+- Apply: prefill only. Operator edits. Submit via unchanged `POST /api/git/worktree/pr`. Empty title → server derives default.
+- Log: one line per request `[pr-suggest] outcome=<ok|model-unavailable|model-error|timeout|git-error|nothing-to-summarize> ms=<n>`.
+- Rollback: revert change. No persisted state, no config key.
+
 ### Markdown / AsciiDoc markup repair (change: add-md-adoc-markup-repair)
 
 On-demand display repair for md/adoc FILE previews. Detect, fix for display, show banner, offer persist. Never chat, thinking, or streaming.

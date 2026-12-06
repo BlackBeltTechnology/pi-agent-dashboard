@@ -380,6 +380,7 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "POST", path: "/api/git/worktree/merge", tier: "control" },
   { method: "POST", path: "/api/git/worktree/orphan-cleanup", tier: "control" },
   { method: "POST", path: "/api/git/worktree/pr", tier: "control" },
+  { method: "POST", path: "/api/git/worktree/pr/suggest", tier: "control" },
   { method: "POST", path: "/api/git/worktree/prune", tier: "control" },
   { method: "POST", path: "/api/git/worktree/push", tier: "control" },
   { method: "POST", path: "/api/git/worktree/remove", tier: "control" },

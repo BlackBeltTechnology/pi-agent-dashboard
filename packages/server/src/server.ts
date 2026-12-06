@@ -320,6 +320,7 @@ import { createPluginRequestLane } from "./plugin-request-lane.js";
 import { getRuntimeClientRegistry, installRuntimeClientRegistry, logRuntimeAdmissions } from "./plugin-runtime-clients.js";
 import { configureProjectSeed, resolveAutoSeedEnabled, sweepKnownProjects } from "./project-seed.js";
 import { createPushService, type PushService } from "./push/push-service.js";
+import { completeBrief, resolveBriefModel } from "./questions/brief-runtime.js";
 import type { SessionPresence } from "./questions/question-files.js";
 import { registerQuestionRoutes } from "./questions/question-routes.js";
 import { createQuestionStack, persistedPresence } from "./questions/question-stack.js";
@@ -3093,6 +3094,12 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     networkGuard, sessionManager, browserGateway, worktreeInitRegistry,
     sendToSession: (id, msg) => piGateway.sendToSession(id, msg),
     commitDraftRelay,
+    // AI PR title/body suggestion via the server model runtime (@fast role).
+    // See change: add-ai-pr-description.
+    prSuggest: {
+      resolveModel: resolveBriefModel,
+      complete: (model, prompt, signal) => completeBrief(model, prompt, signal, 1200),
+    },
     // `removeBatchCap` is new in `DashboardConfig` (D8): a host whose shared
     // build predates the field (a worktree dev server resolves shared through
     // the workspace link) yields `undefined` — the route clamps to the

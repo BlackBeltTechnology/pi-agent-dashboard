@@ -1,0 +1,72 @@
+/**
+ * Bounded prompt for AI-suggested PR title/body: commit subjects + short bodies
+ * and a `git diff --stat` — never file contents (design D2). Base resolution
+ * reuses `createPullRequest`'s resolver (remote base first, local fallback).
+ * See change: add-ai-pr-description.
+ */
+import { execFileSync } from "@blackbelt-technology/pi-dashboard-shared/platform/exec.js";
+import { resolveDefaultBase, resolveRemoteBase, type LifecycleFailure, type LifecycleSuccess } from "./git-operations.js";
+
+export const PR_PROMPT_MAX_COMMITS = 30;
+export const PR_PROMPT_MAX_STAT_LINES = 60;
+const MAX_BODY_CHARS = 400;
+const GIT_TIMEOUT = 15_000;
+
+export type PrPromptCode = "git_failed" | "base_not_found" | "nothing_to_summarize";
+
+export interface PrPromptData {
+  prompt: string;
+  base: string;
+  branch: string;
+  /** Total commits ahead of base (may exceed what the prompt carries). */
+  commitCount: number;
+}
+
+function git(args: string[], cwd: string): string {
+  return execFileSync("git", args, { cwd, encoding: "utf-8", stdio: ["pipe", "pipe", "pipe"], timeout: GIT_TIMEOUT }).trim();
+}
+
+export function buildPrPrompt(opts: { cwd: string; baseHint?: string }): LifecycleSuccess<PrPromptData> | LifecycleFailure<PrPromptCode> {
+  const { cwd, baseHint } = opts;
+  try {
+    const branch = git(["rev-parse", "--abbrev-ref", "HEAD"], cwd);
+    if (!branch || branch === "HEAD") return { ok: false, code: "git_failed", stderr: "detached HEAD" };
+    const remoteBase = resolveRemoteBase(cwd, baseHint);
+    const base = remoteBase ? `origin/${remoteBase}` : resolveDefaultBase(cwd, baseHint);
+    if (!base) return { ok: false, code: "base_not_found" };
+
+    const commitCount = Number.parseInt(git(["rev-list", "--count", `${base}..HEAD`], cwd), 10);
+    if (!Number.isFinite(commitCount) || commitCount <= 0) return { ok: false, code: "nothing_to_summarize" };
+
+    const log = git(["log", `--max-count=${PR_PROMPT_MAX_COMMITS}`, "--format=%s%x1f%b%x1e", `${base}..HEAD`], cwd);
+    const commits = log
+      .split("\x1e")
+      .map((rec) => rec.trim())
+      .filter((rec) => rec.length > 0)
+      .map((rec) => {
+        const [subject = "", body = ""] = rec.split("\x1f");
+        const b = body.trim().slice(0, MAX_BODY_CHARS);
+        return b ? `- ${subject.trim()}\n  ${b.replace(/\n/g, "\n  ")}` : `- ${subject.trim()}`;
+      });
+
+    const statLines = git(["diff", "--stat=120", `${base}...HEAD`], cwd).split("\n").filter((l) => l.length > 0);
+    const summaryLine = statLines.length > 0 ? statLines[statLines.length - 1] : "";
+    const files = statLines.slice(0, -1);
+    const shownFiles = files.slice(0, PR_PROMPT_MAX_STAT_LINES);
+    const omitted = files.length - shownFiles.length;
+
+    const prompt = [
+      `Branch: ${branch} (base: ${base})`,
+      `Commits (${commits.length} of ${commitCount}):`,
+      ...commits,
+      "",
+      "Diffstat:",
+      ...shownFiles,
+      ...(omitted > 0 ? [`… ${omitted} more files`] : []),
+      summaryLine,
+    ].join("\n");
+    return { ok: true, data: { prompt, base, branch, commitCount } };
+  } catch (err) {
+    return { ok: false, code: "git_failed", stderr: String((err as { stderr?: unknown; message?: unknown })?.stderr ?? (err as Error)?.message ?? "") };
+  }
+}
