@@ -5,8 +5,10 @@ Tests. One row per file. Subprocess tests run the built `dist/cli.js` (vitest gl
 | File | Purpose |
 |------|---------|
 | `cli-dispatch.test.ts` | S2. `dist/cli.js --help` + each of 12 subcommands `--help` exit 0 naming it; unknown → non-zero listing valid ones. |
+| `config.test.ts` | S9–S32 resolver via `runConfig` (+ subprocess S9/S13/S24): unknown key, key list = schema, version, defaults, categories, in-place implications, template expansion, value regexes, rubric default, hash stability/sensitivity. |
 | `fix-ledger.test.ts` | Moved from `.pi/skills/ship-it`. `validateFixLedger` cases. |
 | `git-shim.test.ts` | `helpers/git-shim.ts`: argv log, failed subcommands, passthrough. |
+| `golden-this-repo.test.ts` | S46/S47 this repo's `.pi/openspec-pipeline.json` resolves to the literal table; real CLI exit 0 + 64-hex hash. |
 | `manifest.test.ts` | Moved from root `scripts/__tests__` (`ship-it-manifest`). `parseManifest`, `deferDecision`, `filesystemRealityCheck`. |
 | `moved-tests.test.ts` | S8. Runs the 9 moved test files in a child vitest; all green and count ≥ 135 (pre-move literal). |
 | `no-weakening.test.ts` | Moved from root `scripts/__tests__` (`ship-it-no-weakening`). `assertNoWeakening`. |
@@ -20,5 +22,6 @@ Tests. One row per file. Subprocess tests run the built `dist/cli.js` (vitest gl
 | `spec-collateral-wrapper.test.ts` | S7. `scripts/spec-collateral.mjs` vs `spec-collateral` subcommand: byte-identical stdout, same exit code; wrapper re-exports. |
 | `spec-collateral.test.ts` | Moved from root `scripts/__tests__` (`spec-collateral`). E1–E26, P1–P2, X1–X5; CLI via `dist/cli.js`. |
 | `stale-change-dirs.test.ts` | Moved from `.pi/skills/ship-it`. `findResurrected` + real-git `scanResurrected`. |
+| `trust.test.ts` | S33–S44 trust + `exec` via `dist/cli.js` with temp HOME: hash portability, non-TTY refusal, node-pty human grant, worktree shared trust, corrupt store, key whitelist, exit-code mapping. |
 | `vendored-drift.test.ts` | S5. `scripts/sync-vendored.mjs --check` on temp copies of shared sources: appended comment → non-zero naming the vendored file; untouched → 0. |
 | `helpers/` | Shared helpers. → see `helpers/AGENTS.md` |
