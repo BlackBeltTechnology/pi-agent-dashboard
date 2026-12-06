@@ -42,6 +42,10 @@ interface RunOptions<T> {
   timeoutMs?: number;
   /** Names the tool in the deadline warning. */
   label?: string;
+  /** Kernel retrievals: never fall back to `inProcess`. Passed through; honoured from task 8.0e. See change: context-manager-kernel. */
+  workerOnly?: boolean;
+  /** The calling session (its `SessionManager`), for per-session release. Passed through; honoured from task 8.0e. */
+  owner?: object;
 }
 
 export interface QueryWorkerHost {

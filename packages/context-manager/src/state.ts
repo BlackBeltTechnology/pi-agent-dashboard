@@ -59,6 +59,15 @@ export const getSessionState = (sessionManager: object): ActivationState | undef
 /** The refusal of a session: the old package and tool source that caused it. */
 export const getSessionRefusal = (sessionManager: object): Overlap | undefined => sessions.get(sessionManager)?.refusal;
 
+/** True when the current registration of `name` is the kernel's own, recorded at `session_start`. */
+export function ownsTool(sessionManager: object, name: string): boolean {
+  const s = sessions.get(sessionManager);
+  const own = s?.own.get(name);
+  if (!s || !own) return false;
+  const current = s.pi.getAllTools().find((t) => t.name === name)?.sourceInfo;
+  return current?.source === own.source && current?.path === own.path;
+}
+
 /** `active` → `refused` when an old package's tool is registered. A new epoch key is checked once. */
 function advance(s: Session, ctx: KernelCtx, epochKey: object | undefined): ActivationState {
   if (s.state !== "active" || epochKey === undefined || s.epochKey === epochKey) return s.state;
@@ -135,11 +144,6 @@ export function createKernelState(pi: KernelPi, options: KernelStateOptions = {}
     },
 
     /** True when the current registration of `name` is the kernel's own. */
-    ownsTool(ctx: KernelCtx, name: string): boolean {
-      const own = sessions.get(ctx.sessionManager)?.own.get(name);
-      if (!own) return false;
-      const current = pi.getAllTools().find((t) => t.name === name)?.sourceInfo;
-      return current?.source === own.source && current?.path === own.path;
-    },
+    ownsTool: (ctx: KernelCtx, name: string): boolean => ownsTool(ctx.sessionManager, name),
   };
 }

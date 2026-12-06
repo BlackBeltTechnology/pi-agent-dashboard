@@ -148,7 +148,7 @@ export class FakePi {
   private readonly extensions: FakeExtension[];
   private handlers = new Map<string, Registration[]>();
   private tools = new Map<string, { info: FakeToolInfo; def: FakeTool }>();
-  private commands = new Map<string, { ext: string; handler: (args: string) => unknown }>();
+  private commands = new Map<string, { ext: string; handler: (args: string, ctx: FakeCtx) => unknown }>();
   private active: string[];
   private readonly builtin: string[];
   private booted = false;
@@ -169,7 +169,7 @@ export class FakePi {
   }
 
   /** Run every factory in load order, then emit `session_start`. Idempotent per generation. */
-  async start(reason: "startup" | "reload" = "startup"): Promise<void> {
+  async start(reason: "startup" | "reload" = "startup", options: { sessionStart?: boolean } = {}): Promise<void> {
     if (this.booted) throw new Error("FakePi already started; call reload()");
     this.booted = true;
     this.handlers = new Map();
@@ -188,7 +188,8 @@ export class FakePi {
       });
     }
     for (const ext of this.extensions) await ext.factory(this.apiFor(ext));
-    await this.emit("session_start", { reason });
+    // `sessionStart: false` is an SDK-style run that never emits `session_start`.
+    if (options.sessionStart !== false) await this.emit("session_start", { reason });
   }
 
   /** Simulated `/reload`: `session_shutdown` → handlers dropped → factories re-run → `session_start`. */
@@ -201,9 +202,10 @@ export class FakePi {
   /** Emit an event to every handler in load order (pi-style snapshot; throws are recorded). */
   async emit(event: string, payload: Record<string, unknown> = {}): Promise<unknown[]> {
     const results: unknown[] = [];
+    const piEvent = { type: event, ...payload }; // one object for every handler, as pi's `emit` passes it
     for (const { ext, fn } of this.snapshot(event)) {
       try {
-        results.push(await fn({ type: event, ...payload }, this.ctx));
+        results.push(await fn(piEvent, this.ctx));
       } catch (err) {
         this.errors.push({ extension: ext, event, error: err instanceof Error ? err.message : String(err) });
       }
@@ -255,8 +257,9 @@ export class FakePi {
   /** pi `emitToolCall`: first block wins; a throw propagates. */
   async toolCall(event: Record<string, unknown>): Promise<{ block?: boolean; reason?: string } | undefined> {
     let result: { block?: boolean; reason?: string } | undefined;
+    const piEvent = { type: "tool_call", ...event }; // one object for every handler, as pi's `emitToolCall` passes it
     for (const { fn } of this.snapshot("tool_call")) {
-      const r = (await fn({ type: "tool_call", ...event }, this.ctx)) as typeof result;
+      const r = (await fn(piEvent, this.ctx)) as typeof result;
       if (r) {
         result = r;
         if (r.block) return r;
@@ -294,7 +297,7 @@ export class FakePi {
   async runCommand(name: string, args = ""): Promise<unknown> {
     const cmd = this.commands.get(name);
     if (!cmd) throw new Error(`no command registered: /${name}`);
-    return cmd.handler(args);
+    return cmd.handler(args, this.ctx);
   }
 
   hasCommand(name: string): boolean {
@@ -352,7 +355,7 @@ export class FakePi {
         // pi activates a newly registered tool; a prior setActiveTools is not re-applied.
         if (!this.active.includes(def.name)) this.active.push(def.name);
       },
-      registerCommand: (name: string, options: { handler: (args: string) => unknown }) => {
+      registerCommand: (name: string, options: { handler: (args: string, ctx: FakeCtx) => unknown }) => {
         this.commands.set(name, { ext: ext.name, handler: options.handler });
       },
       getAllTools: () => this.getAllTools(),

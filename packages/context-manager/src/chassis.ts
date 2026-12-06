@@ -6,7 +6,8 @@
 //   - Consumers are `(owner, hook, fn, order)`; `bindConsumers` replaces ALL of an
 //     owner's entries in the session at once (a `/reload` never stacks them).
 //   - Exactly-once: an event is dispatched to the entries bound before it began
-//     (an array snapshot); an owner that binds during an event handles it itself.
+//     (an array snapshot, minus the entries whose owner bound while handling that very
+//     event: `bindConsumers(..., during)`); an owner that binds during an event handles it itself.
 //   - `tool_result` composes like pi 1.7+ (`runner.js` `emitToolResult`): a returned
 //     field replaces the previous value and the next consumer sees it; `content`
 //     without `structuredContent` clears `structuredContent`. The composed fields are
@@ -44,6 +45,8 @@ export interface Consumer {
 
 interface Entry extends Consumer {
   owner: string;
+  /** The event the owner was handling when it bound (held weakly): not dispatched for it. */
+  since?: WeakRef<object>;
   /** `<owner>/<hook>#<index among the owner's entries of that hook>`: stable across a re-bind. */
   id: string;
 }
@@ -59,7 +62,7 @@ const stores = new WeakMap<object, Store>();
 const warned = new WeakMap<object, Set<string>>();
 
 /** Replace all of `owner`'s consumers in the session; an owner with no consumers is removed. */
-export function bindConsumers(sessionManager: object, owner: string, consumers: readonly Consumer[]): void {
+export function bindConsumers(sessionManager: object, owner: string, consumers: readonly Consumer[], during?: object): void {
   let store = stores.get(sessionManager);
   if (!store) {
     store = { owners: new Map(), sorted: new Map() };
@@ -73,7 +76,7 @@ export function bindConsumers(sessionManager: object, owner: string, consumers: 
       consumers.map((c) => {
         const n = seen.get(c.hook) ?? 0;
         seen.set(c.hook, n + 1);
-        return { ...c, owner, id: `${owner}/${c.hook}#${n}` };
+        return { ...c, owner, id: `${owner}/${c.hook}#${n}`, ...(during ? { since: new WeakRef(during) } : {}) };
       }),
     );
   }
@@ -157,18 +160,34 @@ async function dispatch(entries: readonly Entry[], hook: ChassisHook, event: Cha
   return undefined;
 }
 
+/** The object identifying one event across handlers: pi builds `before_agent_start` events per handler but shares `systemPromptOptions`. */
+export const eventKey = (hook: ChassisHook, event: ChassisEvent): object =>
+  hook === "before_agent_start" && event.systemPromptOptions && typeof event.systemPromptOptions === "object" ? (event.systemPromptOptions as object) : event;
+
+/** The entries bound before the event began: those whose owner did not bind while handling this very event. */
+const boundBefore = (entries: readonly Entry[], key: object): readonly Entry[] =>
+  entries.some((e) => e.since?.deref() === key) ? entries.filter((e) => e.since?.deref() !== key) : entries;
+
 /** `gate(hook, event, ctx)`: true while the session is `active` (it also advances the state). */
 export type ChassisGate = (hook: ChassisHook, event: ChassisEvent, ctx: KernelCtx) => boolean;
 
-/** One `pi.on` per hook of `CHASSIS_HOOKS`. */
-export function registerChassis(pi: { on: (event: string, handler: (event: never, ctx: never) => unknown) => void }, gate: ChassisGate): void {
+/** One `pi.on` per hook of `CHASSIS_HOOKS`. `onShutdown` runs after a `session_shutdown` dispatch, whatever the state. */
+export function registerChassis(
+  pi: { on: (event: string, handler: (event: never, ctx: never) => unknown) => void },
+  gate: ChassisGate,
+  onShutdown?: (sessionManager: object) => void,
+): void {
   for (const hook of CHASSIS_HOOKS) {
     pi.on(hook, (async (event: ChassisEvent, ctx: KernelCtx) => {
       const entries = gate(hook, event, ctx) ? stores.get(ctx.sessionManager)?.sorted.get(hook) : undefined;
       try {
-        return entries?.length ? await dispatch(entries, hook, event, ctx) : undefined;
+        const live = entries?.length ? boundBefore(entries, eventKey(hook, event)) : entries;
+        return live?.length ? await dispatch(live, hook, event, ctx) : undefined;
       } finally {
-        if (hook === "session_shutdown") stores.delete(ctx.sessionManager);
+        if (hook === "session_shutdown") {
+          stores.delete(ctx.sessionManager);
+          onShutdown?.(ctx.sessionManager);
+        }
       }
     }) as never);
   }

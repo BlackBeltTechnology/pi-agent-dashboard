@@ -5,9 +5,10 @@
 // injection land in later groups.
 // See change: context-manager-kernel (tasks 3.6, 5.6).
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { type ChassisGate, registerChassis } from "./chassis.js";
+import { bindConsumers, type ChassisGate, registerChassis } from "./chassis.js";
 import { resolveEnabled } from "./config.js";
-import { createKernelState, getSessionState, type KernelPi } from "./state.js";
+import { hasDocsProvider, installRegistry, REGISTRY_VERSION } from "./registry.js";
+import { createKernelState, getSessionState, type KernelCtx, type KernelPi, ownsTool, resolveState } from "./state.js";
 
 export interface KernelOptions {
   /** Directory the flag is resolved for at load; default `process.cwd()`. */
@@ -18,6 +19,7 @@ export function createKernel(options: KernelOptions = {}): (pi: ExtensionAPI) =>
   return (pi) => {
     if (!resolveEnabled(options.loadCwd ?? process.cwd())) return;
     const kernel = createKernelState(pi as unknown as KernelPi);
+    const registry = installRegistry({ resolveState, bindConsumers, ownsTool });
     const gate: ChassisGate = (hook, event, ctx) => {
       switch (hook) {
         case "session_start":
@@ -32,7 +34,19 @@ export function createKernel(options: KernelOptions = {}): (pi: ExtensionAPI) =>
           return kernel.resolveState(ctx) === "active";
       }
     };
-    registerChassis(pi as unknown as Parameters<typeof registerChassis>[0], gate);
+    registerChassis(pi as unknown as Parameters<typeof registerChassis>[0], gate, (sm) => registry.slots.delete(sm));
+    pi.registerCommand("context", {
+      description: "Context manager: `/context status`",
+      handler: async (_args: string, ctx) => {
+        const kctx = ctx as unknown as KernelCtx;
+        const lines = [
+          `[context-manager] state: ${kernel.resolveState(kctx)}`,
+          `docs: ${hasDocsProvider(kctx.sessionManager) ? "available" : "unavailable"}`,
+          `registry: ${REGISTRY_VERSION}`,
+        ];
+        kctx.ui.notify(lines.join("\n"), "info");
+      },
+    });
   };
 }
 

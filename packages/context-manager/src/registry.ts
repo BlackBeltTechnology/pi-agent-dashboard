@@ -1,0 +1,84 @@
+// The shared registry (K4): `globalThis[Symbol.for("pi-dashboard.context-manager.v1")]`.
+//   - The version is part of the key: a skewed pair sees no common registry and each
+//     side runs on its own (kb-extension keeps its hooks; the kernel reports `docs`
+//     as unavailable).
+//   - `slots` is a `WeakMap<SessionManager, Slot>`, one slot per session: a disposed
+//     in-process session leaves nothing reachable, and nothing is keyed by id.
+//   - A slot holds the session's providers (`providers[owner]`, replaced by its owner)
+//     and `ownsTool(name)`, the kernel's own-registration check. The session's
+//     consumers live in the chassis store of the same session manager (chassis.ts).
+//   - The functions on the registry delegate to the kernel's modules, so a consumer of
+//     the registry (kb-extension) never imports the kernel.
+// This module imports nothing at run time: `installRegistry` receives the delegates.
+// See change: context-manager-kernel (task 6.6).
+import type { Consumer } from "./chassis.js";
+import type { ActivationState, KernelCtx } from "./state.js";
+
+export const REGISTRY_KEY: unique symbol = Symbol.for("pi-dashboard.context-manager.v1");
+export const REGISTRY_VERSION = "v1";
+
+export interface Slot {
+  /** Session id for logs, when the session manager reports one. */
+  sessionId?: string;
+  /** Per owner; an owner replaces its own record. */
+  providers: Record<string, Record<string, unknown>>;
+  /** True when the current registration of `name` is the kernel's own (K4). */
+  ownsTool(name: string): boolean;
+}
+
+export interface Registry {
+  version: typeof REGISTRY_VERSION;
+  slots: WeakMap<object, Slot>;
+  /** The session's slot, created on first use. */
+  slot(sessionManager: object): Slot;
+  /** The shared state check (`undefined` until the session's state exists). */
+  resolveState(ctx: KernelCtx, epochKey?: object): ActivationState | undefined;
+  /**
+   * Replace all of `owner`'s consumers in the session. `during` is the event the owner
+   * handles itself while binding: the kernel does not dispatch these entries for it.
+   */
+  bindConsumers(sessionManager: object, owner: string, consumers: readonly Consumer[], during?: object): void;
+}
+
+export interface RegistryDelegates {
+  resolveState: Registry["resolveState"];
+  bindConsumers: Registry["bindConsumers"];
+  ownsTool(sessionManager: object, name: string): boolean;
+}
+
+const root = globalThis as Record<symbol, Registry | undefined>;
+
+/** The installed registry, if a kernel of this version is loaded. */
+export const getRegistry = (): Registry | undefined => root[REGISTRY_KEY];
+
+/** The registry, created on first use; later kernel loads (`/reload`, children) reuse it. */
+export function installRegistry(delegates: RegistryDelegates): Registry {
+  const existing = root[REGISTRY_KEY];
+  if (existing) return existing;
+  const slots = new WeakMap<object, Slot>();
+  const registry: Registry = {
+    version: REGISTRY_VERSION,
+    slots,
+    slot(sessionManager) {
+      let slot = slots.get(sessionManager);
+      if (!slot) {
+        const id = (sessionManager as { getSessionId?: () => unknown }).getSessionId?.();
+        slot = {
+          ...(typeof id === "string" ? { sessionId: id } : {}),
+          providers: {},
+          ownsTool: (name) => delegates.ownsTool(sessionManager, name),
+        };
+        slots.set(sessionManager, slot);
+      }
+      return slot;
+    },
+    resolveState: delegates.resolveState,
+    bindConsumers: delegates.bindConsumers,
+  };
+  root[REGISTRY_KEY] = registry;
+  return registry;
+}
+
+/** True when kb-extension bound a docs provider into the session's slot. */
+export const hasDocsProvider = (sessionManager: object): boolean =>
+  typeof getRegistry()?.slots.get(sessionManager)?.providers["kb-extension"]?.docsSearch === "function";
