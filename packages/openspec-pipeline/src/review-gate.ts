@@ -22,13 +22,13 @@
  * human approval recorded at the cap (`approvedExtraRounds`) — never by the
  * orchestrator itself.
  */
-export const MAX_REVIEW_ROUNDS = 2;
+const MAX_REVIEW_ROUNDS = 2;
 
 /** A second malformed reply for the same round halts like a timeout. */
-export const MAX_MALFORMED_ATTEMPTS = 2;
+const MAX_MALFORMED_ATTEMPTS = 2;
 
 /** The third failed validation of the same round's fix ledger ⇒ unsatisfiable. */
-export const MAX_LEDGER_FAILURES = 3;
+const MAX_LEDGER_FAILURES = 3;
 
 /**
  * The defect classes the reviewer sweeps across the whole change. Single source
@@ -49,7 +49,7 @@ export const DEFECT_CLASSES = [
 /** Deadline per reviewer invocation (C1). A bounded round count does not bound wall-clock. */
 export const REVIEW_TIMEOUT_MS = 300_000;
 
-export type Severity =
+type Severity =
   | "issue(blocking)"
   | "issue"
   | "suggestion"
@@ -107,7 +107,7 @@ export interface ReviewState {
   timeoutMs?: number;
 }
 
-export type ReviewAction = "review" | "proceed" | "escape" | "ask";
+type ReviewAction = "review" | "proceed" | "escape" | "ask";
 
 export interface ReviewDecision {
   action: ReviewAction;

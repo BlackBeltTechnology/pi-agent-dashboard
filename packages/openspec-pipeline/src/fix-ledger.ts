@@ -25,7 +25,7 @@ export interface FixLedgerEntry {
   fixedIn: string;
 }
 
-export interface LedgerProblem {
+interface LedgerProblem {
   id: string;
   problems: string[];
 }
@@ -38,7 +38,7 @@ export interface LedgerValidation {
   incomplete: LedgerProblem[];
 }
 
-export const MIN_UNTESTABLE_REASON = 20;
+const MIN_UNTESTABLE_REASON = 20;
 
 const FIXED_IN_RE = /^(?:[0-9a-f]{7,40}|worktree)$/;
 
@@ -47,7 +47,7 @@ const FIXED_IN_RE = /^(?:[0-9a-f]{7,40}|worktree)$/;
  * `rg -w fixedIn` stay legal; "is fixed", "already resolved", "no further",
  * "should pass" do not.
  */
-export const VERDICT_LANGUAGE: readonly RegExp[] = [
+const VERDICT_LANGUAGE: readonly RegExp[] = [
   /\b(is|are|was|were|been|now|already)\s+(fixed|resolved|verified|addressed|done)\b/i,
   /\bno further\b/i,
   /\b(should|will|now)\s+pass\b/i,

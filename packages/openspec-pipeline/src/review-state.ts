@@ -35,7 +35,7 @@ export interface DerivedReviewState {
 }
 
 export const LEDGER_FAILURES_FILE = "ledger-failures.log";
-export const APPROVALS_FILE = "approvals.log";
+const APPROVALS_FILE = "approvals.log";
 export const RUN_RECORD_FILE = "run.json";
 
 const ISOLATION_MODES = ["worktree", "branch", "in-place"] as const;
@@ -64,7 +64,7 @@ export function writeRunRecord(runDir: string, record: RunRecord): void {
 }
 
 /** Names every missing/invalid field; empty when the record is complete. */
-export function runRecordProblems(record: unknown): string[] {
+function runRecordProblems(record: unknown): string[] {
   if (typeof record !== "object" || record === null || Array.isArray(record)) return ["run record is not an object"];
   const r = record as Record<string, unknown>;
   const problems: string[] = [];

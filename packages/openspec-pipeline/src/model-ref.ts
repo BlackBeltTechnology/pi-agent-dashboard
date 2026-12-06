@@ -30,7 +30,7 @@ function splitLevel(value: string): { base: string; level?: string } {
 }
 
 /** `~/.pi/agent/providers.json` under `home` (default `$HOME`). */
-export function providersFile(home: string = process.env.HOME ?? os.homedir()): string {
+function providersFile(home: string = process.env.HOME ?? os.homedir()): string {
   return path.join(home, ".pi", "agent", "providers.json");
 }
 

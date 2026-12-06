@@ -10,7 +10,7 @@ import { PKG_DIR, REPO_ROOT } from "./dist.ts";
 
 export { PKG_DIR, REPO_ROOT };
 
-export const SKILLS_DIR = path.join(PKG_DIR, ".pi", "skills");
+const SKILLS_DIR = path.join(PKG_DIR, ".pi", "skills");
 export const PIPELINE_SKILLS = ["plan-proposal", "ship-it", "ship-change", "setup-openspec-pipeline"] as const;
 export const ORCHESTRATOR_SKILLS = ["plan-proposal", "ship-it", "ship-change"] as const;
 export type SkillName = (typeof PIPELINE_SKILLS)[number];
@@ -64,7 +64,7 @@ export function stripExampleFences(text: string): string {
 }
 
 /** The five repo literals of S103/S104: `develop` only as a whole word (case-sensitive), the rest as plain substrings. */
-export const REPO_LITERALS: ReadonlyArray<{ name: string; re: RegExp }> = [
+const REPO_LITERALS: ReadonlyArray<{ name: string; re: RegExp }> = [
   { name: "develop", re: /\bdevelop\b/ },
   { name: ".worktrees", re: /\.worktrees/ },
   { name: "npm test", re: /npm test/ },

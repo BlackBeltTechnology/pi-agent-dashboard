@@ -9,8 +9,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-export const DEFAULT_DASHBOARD_PORT = 8000;
-export const DEFAULT_GATEWAY_PORT = 9999;
+const DEFAULT_DASHBOARD_PORT = 8000;
+const DEFAULT_GATEWAY_PORT = 9999;
 
 export interface DashboardFileConfig {
   port?: number;

@@ -215,7 +215,7 @@ interface Prepared {
 /** Everything decided before a process is spawned; every refusal here is exit 2 and spawns nothing. */
 function prepare(argv: string[]): Prepared {
   if (!argv.includes("--subprocess")) {
-    throw new CliExit("only --subprocess is implemented here (the subagent path is spawned by the ship-it skill via the Agent tool)", EXIT.usage);
+    throw new CliExit("only --subprocess is implemented here (the subagent path runs from the ship-it skill via the Agent tool)", EXIT.usage);
   }
   const change = arg(argv, "--change");
   const config = loadConfig(change);

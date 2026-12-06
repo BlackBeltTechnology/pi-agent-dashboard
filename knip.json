@@ -12,7 +12,8 @@
     "**/__tests__/fixtures/**",
     "packages/pi-forms-bpmn/.pi/skills/**",
     "packages/browser-plugin/src/server/relay/vendor/**",
-    "packages/server/vendor/**"
+    "packages/server/vendor/**",
+    "packages/openspec-pipeline/src/vendored/**"
   ],
   "ignoreIssues": {
     "packages/server/src/pi/pi-resource-activation.ts": [
