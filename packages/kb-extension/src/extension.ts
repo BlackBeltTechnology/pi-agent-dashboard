@@ -46,6 +46,7 @@ import {
   type ContextFile,
   DOX_SECTION,
   hasLegacySeed,
+  loadDoctrineSections,
 } from "./doctrine.js";
 import { createGuard, type GuardInput, guardNoteSafe, type KbGuard, resolveGuardMode } from "./guard.js";
 import { indexedPathPredicate } from "./indexed-paths.js";
@@ -338,9 +339,82 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
   // fix-forced-system-prompt-drops-tool-guidelines.
   let configWarned = false; // malformed project config: warn once per session
   let doctrineFileWarned = false; // unreadable doctrine file: warn once per session
-  let nudgeFired = false; // first-contact / migration nudge: once per session
+  let nudgeFired = false; // first-contact / migration nudge: once per session (this extension's own delivery)
 
-  pi.on("before_agent_start", (event) => {
+  /** What the doctrine says for one run: the fragment and the nudge (first-contact or migration) that applies, if any. */
+  interface DoctrineView { fragment: string; nudge?: { id: string; text: string } }
+  /** `buildDoctrineFragment`, memoised on its inputs: the `write` choice and the doctrine file bytes (throws when unreadable). */
+  let fragmentMemo: { key: string; text: string } | undefined;
+  const fragmentFor = (doctrine: DoctrineConfig): string => {
+    if (doctrine.inject !== "kb") return "";
+    const sections = loadDoctrineSections();
+    const key = `${doctrine.write}\u0000${sections.read}\u0000${sections.write}`;
+    if (fragmentMemo?.key !== key) fragmentMemo = { key, text: buildDoctrineFragment({ inject: doctrine.inject, write: doctrine.write, sections }) };
+    return fragmentMemo.text;
+  };
+  /** The resolved doctrine config of `cwd`; a malformed file gives the defaults, no nudge (`configError`) and one warning per session. */
+  const readDoctrineConfig = (cwd: string): { doctrine: DoctrineConfig; doctrineSource: "project" | "global" | "none"; configError: boolean } => {
+    try {
+      const cfg = loadConfig(cwd);
+      return { doctrine: cfg.doctrine, doctrineSource: cfg.doctrineSource, configError: false };
+    } catch (e) {
+      if (!configWarned) {
+        console.warn(`[kb] doctrine config invalid, using defaults: ${(e as Error).message}`);
+        configWarned = true;
+      }
+      return { doctrine: { inject: "kb", write: false }, doctrineSource: "none", configError: true };
+    }
+  };
+  const doctrineViewOf = (cwd: string, contextFiles: ContextFile[] | undefined): DoctrineView => {
+    const { doctrine, doctrineSource, configError } = readDoctrineConfig(cwd);
+
+    // Legacy seeded copy in a loaded context file → no injection (no double
+    // load); offer migration instead, unless the project opted out.
+    if (hasLegacySeed(contextFiles)) return { fragment: "", ...(doctrine.inject === "off" ? {} : { nudge: { id: "kb:migration", text: buildMigrationNudge(cwd) } }) };
+
+    let fragment: string;
+    try {
+      fragment = fragmentFor(doctrine);
+    } catch (e) {
+      if (!doctrineFileWarned) {
+        console.warn(`[kb] doctrine file unreadable, skipping injection: ${(e as Error).message}`);
+        doctrineFileWarned = true;
+      }
+      return { fragment: "" };
+    }
+    return { fragment, ...(doctrineSource === "none" && !configError ? { nudge: { id: "kb:first-contact", text: buildFirstContactNudge(cwd) } } : {}) };
+  };
+  /** The view of one run, computed once for the kernel's `pinned` and `messageItems` calls (`key` = the run's `systemPromptOptions`). */
+  let lastView: { key: object; view: DoctrineView } | undefined;
+  type ProviderInput = { cwd: string; contextFiles?: ContextFile[]; key?: object };
+  const viewForRun = (input: ProviderInput): DoctrineView => {
+    if (input.key && lastView?.key === input.key) return lastView.view;
+    const view = doctrineViewOf(input.cwd, input.contextFiles);
+    if (input.key) lastView = { key: input.key, view };
+    return view;
+  };
+
+  /** True when the kernel already delivered nudge `id` as its per-turn message in this session (a `context-manager` entry whose `details.ids` holds it). */
+  const deliveredByKernel = (ctx: unknown, id: string): boolean => {
+    try {
+      const entries = (sessionManagerOf(ctx) as { getEntries?: () => unknown[] } | undefined)?.getEntries?.() ?? [];
+      return (entries as { type?: string; customType?: string; details?: { ids?: unknown } }[]).some(
+        (e) => e?.type === "custom_message" && e.customType === "context-manager" && Array.isArray(e.details?.ids) && e.details.ids.includes(id),
+      );
+    } catch {
+      return false;
+    }
+  };
+
+  /** This extension's own section text: the fragment plus the nudge, once per session. A nudge the kernel already delivered as a message (before it refused) is not repeated. */
+  const ownText = (view: DoctrineView, ctx: unknown): string => {
+    if (!view.nudge || nudgeFired) return view.fragment;
+    nudgeFired = true;
+    if (deliveredByKernel(ctx, view.nudge.id)) return view.fragment;
+    return view.fragment ? `${view.fragment}\n\n${view.nudge.text}` : view.nudge.text;
+  };
+
+  pi.on("before_agent_start", (event, ctx) => {
     const e = event as BeforeAgentStartInput | undefined;
     const opts = e?.systemPromptOptions;
     if (!opts || typeof opts !== "object") return undefined;
@@ -350,49 +424,12 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
       else delete sections[DOX_SECTION];
       return undefined;
     };
+    // The kernel owns the injection while it is `active` and this extension's providers are bound:
+    // the doctrine rides its `context` section, so this extension writes no section.
+    if (!runsHere(opts, ctx, opts)) return contribute("");
     const cwd = typeof opts.cwd === "string" ? opts.cwd : process.cwd();
-
-    let doctrine: DoctrineConfig = { inject: "kb", write: false };
-    let doctrineSource: "project" | "global" | "none" = "none";
-    let configError = false;
-    try {
-      const cfg = loadConfig(cwd);
-      doctrine = cfg.doctrine;
-      doctrineSource = cfg.doctrineSource;
-    } catch (e) {
-      if (!configWarned) {
-        console.warn(`[kb] doctrine config invalid, using defaults: ${(e as Error).message}`);
-        configWarned = true;
-      }
-      configError = true;
-    }
-
-    // Legacy seeded copy in a loaded context file → no injection (no double
-    // load); offer migration instead, unless the project opted out.
-    if (hasLegacySeed(opts.contextFiles)) {
-      if (doctrine.inject === "off" || nudgeFired) return contribute("");
-      nudgeFired = true;
-      return contribute(buildMigrationNudge(cwd));
-    }
-
-    let fragment = "";
-    try {
-      fragment = buildDoctrineFragment({ inject: doctrine.inject, write: doctrine.write });
-    } catch (e) {
-      if (!doctrineFileWarned) {
-        console.warn(`[kb] doctrine file unreadable, skipping injection: ${(e as Error).message}`);
-        doctrineFileWarned = true;
-      }
-      return contribute("");
-    }
-
-    if (doctrineSource === "none" && !configError && !nudgeFired) {
-      nudgeFired = true;
-      const nudge = buildFirstContactNudge(cwd);
-      fragment = fragment ? `${fragment}\n\n${nudge}` : nudge;
-    }
-
-    return contribute(fragment);
+    const view = doctrineViewOf(cwd, opts.contextFiles);
+    return contribute(ownText(view, ctx));
   });
 
   // --- native tools (pull retrieval) ---
@@ -731,7 +768,7 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
   };
 
   /** Bind the providers into this session's slot (replace-by-owner); a no-op without a registry. */
-  const bindProviders = (ctx: unknown): SlotLike | undefined => {
+  const bindProviders = (ctx: unknown, during?: object): SlotLike | undefined => {
     try {
       const slot = slotOf(ctx);
       const sm = sessionManagerOf(ctx);
@@ -740,6 +777,14 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
       // Docs providers never throw and always run worker-only for the calling session (K4, K6.2).
       const docs = (c: DocsCallOptions): DocsCallOptions => ({ ...c, owner: c.owner ?? sm, workerOnly: true });
       (slot.providers ??= {})[OWNER] = {
+        // `since`: the kernel skips this record for the run during which it bound (this extension handles that run itself).
+        ...(during ? { since: new WeakRef(during) } : {}),
+        // Doctrine content provider (K5): the kernel injects what these return while it is `active`.
+        pinned: (input: ProviderInput): string => viewForRun(input).fragment,
+        messageItems: (input: ProviderInput): { id: string; kind: "onboarding"; text: string }[] => {
+          const nudge = viewForRun(input).nudge;
+          return nudge ? [{ ...nudge, kind: "onboarding" }] : [];
+        },
         gitSearch,
         gitGet: (args: Parameters<typeof gitScope.get>[0], c: { cwd: string }) => gitScope.get(args, c),
         docsSearch: async (args: Parameters<typeof docsSearch>[0], c: Parameters<typeof docsSearch>[1]): Promise<DocsSearchResult> => {
@@ -779,7 +824,7 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
   const boundSlots = new WeakSet<object>();
   /** Bind providers and consumers; `during` is the event being handled, which this extension then handles itself. */
   const bindAll = (ctx: unknown, during?: object): void => {
-    const slot = bindProviders(ctx);
+    const slot = bindProviders(ctx, during);
     const sm = sessionManagerOf(ctx);
     const reg = registryOf();
     if (!slot || !sm || !reg?.bindConsumers) return;

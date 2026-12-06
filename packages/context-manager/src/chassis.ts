@@ -20,6 +20,8 @@
 //   - Nested events (`parentToolCallId`) are passed through unchanged; the
 //     `nestedCalls` record pi persists is neither written nor stripped here.
 //   - `session_shutdown` drops the session's consumers after dispatching it.
+//   - The kernel's own handlers (`OwnHandlers`: the injection owner on `before_agent_start`)
+//     run before the consumers of their hook while `active`; their return goes to pi.
 // See change: context-manager-kernel (task 5.6).
 import type { KernelCtx } from "./state.js";
 
@@ -171,18 +173,31 @@ const boundBefore = (entries: readonly Entry[], key: object): readonly Entry[] =
 /** `gate(hook, event, ctx)`: true while the session is `active` (it also advances the state). */
 export type ChassisGate = (hook: ChassisHook, event: ChassisEvent, ctx: KernelCtx) => boolean;
 
+/** The kernel's own handlers, one per hook at most: they run first while the session is `active`, fail-open like a consumer, and their result is the handler's return. */
+export type OwnHandlers = Partial<Record<ChassisHook, Consumer["fn"]>>;
+
+/** One event for an `active` session: the kernel's own handler first (its result is the handler's), then the consumers bound before it. */
+async function run(hook: ChassisHook, mine: Entry | undefined, entries: readonly Entry[] | undefined, event: ChassisEvent, ctx: KernelCtx): Promise<unknown> {
+  const result = mine ? await call(mine, event, ctx) : undefined;
+  const live = entries?.length ? boundBefore(entries, eventKey(hook, event)) : entries;
+  const dispatched = live?.length ? await dispatch(live, hook, event, ctx) : undefined;
+  return result ?? dispatched;
+}
+
 /** One `pi.on` per hook of `CHASSIS_HOOKS`. `onShutdown` runs after a `session_shutdown` dispatch, whatever the state. */
 export function registerChassis(
   pi: { on: (event: string, handler: (event: never, ctx: never) => unknown) => void },
   gate: ChassisGate,
   onShutdown?: (sessionManager: object) => void,
+  own: OwnHandlers = {},
 ): void {
   for (const hook of CHASSIS_HOOKS) {
+    const fn = own[hook];
+    const mine: Entry | undefined = fn && { hook, fn, order: Number.NEGATIVE_INFINITY, owner: "kernel", id: `kernel/${hook}#0` };
     pi.on(hook, (async (event: ChassisEvent, ctx: KernelCtx) => {
-      const entries = gate(hook, event, ctx) ? stores.get(ctx.sessionManager)?.sorted.get(hook) : undefined;
+      const active = gate(hook, event, ctx);
       try {
-        const live = entries?.length ? boundBefore(entries, eventKey(hook, event)) : entries;
-        return live?.length ? await dispatch(live, hook, event, ctx) : undefined;
+        return active ? await run(hook, mine, stores.get(ctx.sessionManager)?.sorted.get(hook), event, ctx) : undefined;
       } finally {
         if (hook === "session_shutdown") {
           stores.delete(ctx.sessionManager);

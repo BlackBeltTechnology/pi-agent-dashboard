@@ -1,12 +1,13 @@
 // Context manager kernel entry (`pi.extensions`). Flag off at load → registers
 // nothing. Flag on → the hook chassis (chassis.ts): one `pi.on` per
 // `CHASSIS_HOOKS`, each first computing/advancing the per-session state
-// (state.ts), then dispatching consumers only while `active`. The registry and
-// injection land in later groups.
-// See change: context-manager-kernel (tasks 3.6, 5.6).
+// (state.ts), then dispatching consumers only while `active`. The registry holds the
+// providers; `before_agent_start` runs the injection owner (injection.ts) while `active`.
+// See change: context-manager-kernel (tasks 3.6, 5.6, 7.9).
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { bindConsumers, type ChassisGate, registerChassis } from "./chassis.js";
 import { resolveEnabled } from "./config.js";
+import { createInjection } from "./injection.js";
 import { hasDocsProvider, installRegistry, REGISTRY_VERSION } from "./registry.js";
 import { createKernelState, getSessionState, type KernelCtx, type KernelPi, ownsTool, resolveState } from "./state.js";
 
@@ -34,7 +35,9 @@ export function createKernel(options: KernelOptions = {}): (pi: ExtensionAPI) =>
           return kernel.resolveState(ctx) === "active";
       }
     };
-    registerChassis(pi as unknown as Parameters<typeof registerChassis>[0], gate, (sm) => registry.slots.delete(sm));
+    registerChassis(pi as unknown as Parameters<typeof registerChassis>[0], gate, (sm) => registry.slots.delete(sm), {
+      before_agent_start: createInjection() as never,
+    });
     pi.registerCommand("context", {
       description: "Context manager: `/context status`",
       handler: async (_args: string, ctx) => {

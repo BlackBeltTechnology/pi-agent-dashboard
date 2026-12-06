@@ -93,7 +93,7 @@ on mined file-lookup queries; unfiltered, verbose spec prose takes rank 1 and
 buries the per-file row). Asking how something WORKS, or anything conceptual →
 leave `doc_type` unset; the `agents` filter measurably HURTS prose queries.
 
-**Fall-through (explicit):** if the kb call returns nothing relevant, `rg` /
+**Fall-through (explicit):** if the `kb_search` call returns nothing relevant, `rg` /
 source read is allowed — then add the missing directory `AGENTS.md` row per the
 WRITE discipline. kb does NOT replace grep; it goes first.
 <!-- dox:read:kb:end -->

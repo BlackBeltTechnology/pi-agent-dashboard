@@ -41,8 +41,8 @@ export interface FakeToolInfo {
 export interface FakeCtx {
   cwd: string;
   hasUI: false;
-  /** Stable identity across `/reload`, like pi's per-session SessionManager. */
-  sessionManager: object;
+  /** Stable identity across `/reload`, like pi's per-session SessionManager; `getEntries()` lists the session's entries. */
+  sessionManager: { getEntries(): unknown[] };
   ui: { notify: (message: string, level?: string) => void };
   getSystemPrompt: () => string;
 }
@@ -90,6 +90,8 @@ export interface FakePiOptions {
   cwd: string;
   /** Tools the host starts with (the built-ins); all active. Default `read bash edit write`. */
   builtinTools?: string[];
+  /** Session entries already on file (a resumed session): what `sessionManager.getEntries()` returns first. */
+  entries?: unknown[];
 }
 
 interface Registration {
@@ -145,6 +147,8 @@ export class FakePi {
   /** Every `pi.on(event)` call across all generations: `{ext, event}`. */
   readonly onCalls: { ext: string; event: string }[] = [];
   readonly notifications: { message: string; level?: string }[] = [];
+  /** The session's entries: seeded by `options.entries`; each `before_agent_start` message is appended as a `custom_message` entry, as pi persists it. */
+  readonly entries: unknown[];
   private readonly extensions: FakeExtension[];
   private handlers = new Map<string, Registration[]>();
   private tools = new Map<string, { info: FakeToolInfo; def: FakeTool }>();
@@ -158,7 +162,8 @@ export class FakePi {
     this.extensions = options.extensions;
     this.builtin = options.builtinTools ?? ["read", "bash", "edit", "write"];
     this.active = [...this.builtin];
-    const sessionManager = {};
+    this.entries = [...(options.entries ?? [])];
+    const sessionManager = { getEntries: () => [...this.entries] };
     this.ctx = {
       cwd: this.cwd,
       hasUI: false,
@@ -240,7 +245,11 @@ export class FakePi {
         };
         const result = (await fn(event, this.ctx)) as { message?: unknown; systemPrompt?: string } | undefined;
         if (result) {
-          if (result.message) messages.push(result.message);
+          if (result.message) {
+            messages.push(result.message);
+            const m = result.message as { customType?: string; content?: unknown; display?: boolean; details?: unknown };
+            this.entries.push({ type: "custom_message", customType: m.customType, content: m.content, display: m.display, details: m.details });
+          }
           if (result.systemPrompt !== undefined) systemPromptOptions.forceSystemPrompt = result.systemPrompt;
         }
       } catch (err) {
