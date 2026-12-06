@@ -82,8 +82,8 @@ export function classifyRemote(url: string): RemoteKind {
   }
   if (host === null) return "none"; // a bare relative path
   const h = host.toLowerCase();
-  if (h.includes("github.com")) return "github";
-  if (h.includes("gitlab.")) return "gitlab";
+  if (h === "github.com" || h.endsWith(".github.com")) return "github";
+  if (h.startsWith("gitlab.")) return "gitlab";
   return "other";
 }
 
