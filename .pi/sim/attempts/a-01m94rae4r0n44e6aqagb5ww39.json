@@ -1,0 +1,41 @@
+{
+  "schema": "sim/1",
+  "id": "a-01m94rae4r0n44e6aqagb5ww39",
+  "problemId": "p-28b8c08d15ae",
+  "problemName": "discipline-skills-lack-red-loop-conformance-block-pr-body",
+  "problemDescription": "Debugging skill allowed theorising before a reproducible loop; reviewer reply had no separate spec-conformance block; ship-change PR body built with printf/backticks; skills lacked deciders (deletion test, durable gate, term drift).",
+  "at": "2026-12-06T04:03:17.272Z",
+  "what": "Added loop ladder/flaky-rate/no-loop rules to systematic-debugging; ## Spec conformance block in buildReviewPrompt + hasConformanceBlock in parseReviewReply + CodeReviewer.md/ship-it step 7 prose; ship-change §5 PR body via --body-file with Summary/Evidence/Merge Danger; additive rules in review-code, code-simplification, interview-me, doubt-driven-review, scenario-design, code-discipline §4, skill-creator; NOTICE credits; new text-guard tests.",
+  "files": [
+    "packages/eng-disciplines/.pi/skills/systematic-debugging/SKILL.md",
+    "packages/eng-disciplines/.pi/skills/review-code/SKILL.md",
+    ".pi/skills/ship-it/scripts/review-prompt.ts",
+    ".pi/skills/ship-it/scripts/review-gate.ts",
+    ".pi/agents/CodeReviewer.md",
+    ".pi/skills/ship-it/SKILL.md",
+    ".pi/skills/ship-change/SKILL.md",
+    "packages/authoring-toolkit/.pi/skills/skill-creator/SKILL.md"
+  ],
+  "rationale": "Skill prose is the implementation; without text guards a rule can be silently deleted and the reviewer's conformance findings were mixed into one reply. Fix is additive rules plus tests pinning the prose, with the parser flag advisory so routing/fail-closed behaviour is unchanged.",
+  "predicted": [
+    {
+      "kind": "oracle",
+      "value": "npx vitest run packages/eng-disciplines .pi/skills/ship-it"
+    },
+    {
+      "kind": "oracle",
+      "value": "node scripts/check-conventions.mjs --base origin/develop"
+    }
+  ],
+  "provenance": {
+    "projectName": "pi-agent-dashboard",
+    "cwdRel": ".",
+    "headSha": "7ee92bdd098bb0313667d40d578146e44058aea9",
+    "branch": "os/refine-eng-disciplines-from-pocock",
+    "model": "claude-sonnet-5-5",
+    "provider": "anthropic",
+    "sessionId": "01a2497c-89d1-76e1-917e-097d2af81bab"
+  },
+  "trust": "agent",
+  "backfilled": false
+}

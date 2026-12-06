@@ -314,3 +314,29 @@ describe("#E10 plugin/core boundary gate in the ship path", () => {
     expect(fs.readFileSync(path.join(repoRoot, "pnpm-lock.yaml"), "utf8")).not.toMatch(/check-plugin-boundary/);
   });
 });
+
+
+describe("refine-eng-disciplines-from-pocock — conformance block prose (#S28, #S29)", () => {
+  const read = (rel: string) => fs.readFileSync(path.join(skillDir, rel), "utf8").replace(/\s+/g, " ");
+  const REPO_ROOT = path.resolve(skillDir, "../../..");
+
+  it.each(["SKILL.md", "SKILL.agent.md"])("#S28 %s: a missing conformance block is recorded next to the sweep-table rule", (f) => {
+    const t = read(f);
+    const at = t.indexOf("missing `## Spec conformance` block");
+    expect(at, "missing conformance rule").toBeGreaterThan(-1);
+    const near = t.slice(Math.max(0, at - 120), at + 260);
+    expect(near).toMatch(/sweep table/);
+    expect(near).toMatch(/round record/);
+    expect(near).toMatch(/step-4\.5 report/);
+  });
+
+  it("#S29 CodeReviewer.md states the conformance block before the sweep table (description and reply tail)", () => {
+    const t = fs.readFileSync(path.join(REPO_ROOT, ".pi/agents/CodeReviewer.md"), "utf8").replace(/\s+/g, " ");
+    const description = t.slice(0, t.indexOf("model:"));
+    const tail = t.slice(t.indexOf("Your reply MUST"));
+    for (const part of [description, tail]) {
+      expect(part.indexOf("Spec conformance")).toBeGreaterThan(-1);
+      expect(part.indexOf("Spec conformance")).toBeLessThan(part.indexOf("sweep"));
+    }
+  });
+});

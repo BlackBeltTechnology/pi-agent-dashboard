@@ -25,13 +25,9 @@ test-plan location (OpenSpec: `openspec/changes/<name>/test-plan.md`).
 
 Every scenario MUST resolve three concrete slots:
 
-```text
-   ┌─────────────┬──────────────────────┬────────────────────────────┐
-   │  INPUT      │  TRIGGER             │  EXPECTED OBSERVABLE OUTCOME │
-   │  concrete   │  the condition /     │  a measurable, visible fact  │
-   │  data /     │  action that fires   │  (status, value, latency,    │
-   │  state      │  the behaviour       │   DOM, log line, exit code)  │
-   └─────────────┴──────────────────────┴────────────────────────────┘
+```mermaid
+flowchart LR
+  I["INPUT<br/>concrete data / state"] --> T["TRIGGER<br/>the condition or action that fires the behaviour"] --> O["EXPECTED OBSERVABLE OUTCOME<br/>a measurable, visible fact: status, value, latency, DOM, log line, exit code"]
 ```
 
 Rule (from spec-coding edge-case practice): **if any slot is a verb without a
@@ -214,6 +210,7 @@ is a separate, explicit step.
   is the layer *above* that.
 - **Honour the level boundary** — no rendered-UI assertion in a qa/ smoke row.
 - **Offer, don't auto-fold** into tasks.md.
+- **No tautological observables.** An expected observable is a literal or spec value, never recomputed by the implementation's own formula — a test that derives its expectation with the code under test passes whatever the code does.
 
 ## References
 

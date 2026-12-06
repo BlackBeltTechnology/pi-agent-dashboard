@@ -4,13 +4,13 @@ Pull-only condensed map. Source: packages/eng-disciplines/.pi/skills/code-simpli
 
 ## When to Use
 - Triggers — "simplify this", "reduce complexity", "clean this up", "make this clearer". After feature works + tests pass but feels heavy; review flags readability; deep nesting/long fns/unclear names; scattered related logic; post-merge duplication.
-- NOT — code already clean; don't understand it yet; perf-critical and simpler = measurably slower; about to rewrite module entirely.
+- NOT — code already clean; don't understand it yet; perf-critical and simpler = measurably slower; about to rewrite module entirely; choosing a shape for a new/replacement module (Design-It-Twice: sketch two interfaces, compare).
 
 ## The Five Principles
 - 1 Preserve behavior exactly — same output/errors/side-effects/ordering; tests pass unmodified; unsure → don't.
 - 2 Follow project conventions — read CLAUDE.md/conventions, match neighboring code; breaking consistency = churn.
 - 3 Clarity over cleverness — dense ternary chain → if/else mapping; chained reduce → named Map step.
-- 4 Maintain balance — don't inline away named helpers, don't merge unrelated logic, don't strip extensibility abstraction; line count ≠ simplicity.
+- 4 Maintain balance — don't inline away named helpers, don't merge unrelated logic, don't strip extensibility abstraction; judge leverage (behaviour behind a small interface), not line count.
 - 5 Scope to what changed — default recent code only; no drive-by refactors.
 
 ## The Simplification Process
@@ -21,7 +21,7 @@ Pull-only condensed map. Source: packages/eng-disciplines/.pi/skills/code-simpli
 ### Step 2: Identify Simplification Opportunities
 - Structural — 3+ nesting → guard clauses/helpers; 50+ line fns → split; nested ternaries → if/else/switch/lookup; boolean flags `doThing(true,false,true)` → options objects; repeated conditionals → named predicate.
 - Naming — generic (`data`,`result`,`temp`) → describe content; abbreviations → full words (keep `id`,`url`,`api`); misleading names → rename; "what" comments → delete, "why" comments → keep.
-- Redundancy — duplicated 5+ lines → shared fn; dead code → remove after confirming; useless wrapper → inline; factory-for-a-factory → direct; redundant type assertions → remove.
+- Redundancy — duplicated 5+ lines → shared fn; dead code → remove after confirming; useless wrapper → inline; factory-for-a-factory → direct; redundant type assertions → remove; shallow module → deletion test (complexity vanishes → inline, reappears in callers → keep); single-adapter seam → collapse unless test or system-boundary seam.
 
 ### Step 3: Apply Changes Incrementally
 - One simplification at a time; run tests after each; fail → revert and reconsider.

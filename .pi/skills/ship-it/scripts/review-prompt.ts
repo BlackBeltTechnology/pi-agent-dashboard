@@ -217,9 +217,13 @@ export function buildReviewPrompt(input: ReviewPromptInput, rubric: string): str
       "forward only up to its first unindented paragraph.",
     "- Every other finding uses the rubric's other labels, without a `B` id.",
     "- End the reply with, in this order:",
-    "  1. A sweep table `| Defect class | What you checked | Result |` with one row per class above.",
-    "  2. Exactly one line `BLOCKING_COUNT: <n>` — the number of distinct `B` ids.",
-    "  3. Exactly one line `VERDICT: pass` when that number is 0, otherwise `VERDICT: block`.",
+    "  1. A `## Spec conformance` block, always present: the findings where a requirement or task is " +
+      "claimed but absent, contradicted, or where the change adds behaviour nothing asked for — each " +
+      "quoting the requirement or task line it is judged against — or the single word `none` when " +
+      "there are none. Findings in it use the normal labels and `B<n>` ids.",
+    "  2. A sweep table `| Defect class | What you checked | Result |` with one row per class above.",
+    "  3. Exactly one line `BLOCKING_COUNT: <n>` — the number of distinct `B` ids.",
+    "  4. Exactly one line `VERDICT: pass` when that number is 0, otherwise `VERDICT: block`.",
     "",
   );
   return parts.join("\n");

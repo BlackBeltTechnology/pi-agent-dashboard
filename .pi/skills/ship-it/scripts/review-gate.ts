@@ -224,6 +224,12 @@ export interface ParsedReviewReply {
   verdict: "pass" | "block" | null;
   /** A markdown table row naming at least one defect class. Advisory only. */
   hasSweepSummary: boolean;
+  /**
+   * A markdown heading line `Spec conformance` (level 1–6). Advisory only, like
+   * `hasSweepSummary`: never affects `malformed`. Not fence-aware.
+   * See change: refine-eng-disciplines-from-pocock.
+   */
+  hasConformanceBlock: boolean;
   /** Never a pass and never a round — see `reviewRoundDecision` malformedRetries. */
   malformed: boolean;
 }
@@ -240,6 +246,7 @@ export const BLOCKING_FINDING_LINE_RE = new RegExp(
   "i",
 );
 const BLOCKING_RE = new RegExp(BLOCKING_FINDING_LINE_RE.source, "gim");
+const CONFORMANCE_HEADING_RE = /^[ \t]{0,3}#{1,6}[ \t]+[*_`]*[ \t]*spec conformance[ \t*_`:]*$/im;
 const COUNT_LINE_RE = new RegExp(`${LINE_LEAD}BLOCKING_COUNT\\b`, "gim");
 const COUNT_VALUE_RE = new RegExp(`${LINE_LEAD}BLOCKING_COUNT[*_\`]*\\s*:\\s*[*_\`]*(\\d+)`, "im");
 const VERDICT_LINE_RE = new RegExp(`${LINE_LEAD}VERDICT\\b`, "gim");
@@ -264,6 +271,8 @@ export function parseReviewReply(text: string): ParsedReviewReply {
     .split("\n")
     .some((l) => l.trimStart().startsWith("|") && classes.some((c) => l.toLowerCase().includes(c)));
 
+  const hasConformanceBlock = CONFORMANCE_HEADING_RE.test(text);
+
   const malformed =
     text.trim() === "" ||
     count === null ||
@@ -271,5 +280,5 @@ export function parseReviewReply(text: string): ParsedReviewReply {
     count !== blockingIds.length ||
     verdict !== (count === 0 ? "pass" : "block");
 
-  return { blockingIds, count, verdict, hasSweepSummary, malformed };
+  return { blockingIds, count, verdict, hasSweepSummary, hasConformanceBlock, malformed };
 }

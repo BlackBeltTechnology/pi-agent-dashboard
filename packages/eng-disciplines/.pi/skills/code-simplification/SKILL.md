@@ -26,6 +26,7 @@ Simplify code by reducing complexity while preserving exact behavior. The goal i
 - You don't understand what the code does yet — comprehend before you simplify
 - The code is performance-critical and the "simpler" version would be measurably slower
 - You're about to rewrite the module entirely — simplifying throwaway code wastes effort
+- You're choosing a shape for a new or replacement module — that is Design-It-Twice (sketch two interfaces, compare them), not simplification of existing code
 
 ## The Five Principles
 
@@ -97,6 +98,7 @@ Simplification has a failure mode: over-simplification. Watch for these traps:
 - **Combining unrelated logic** — two simple functions merged into one complex function is not simpler
 - **Removing "unnecessary" abstraction** — some abstractions exist for extensibility or testability, not complexity
 - **Optimizing for line count** — fewer lines is not the goal; easier comprehension is
+- **Ignoring leverage** — a deep module puts a lot of behaviour behind a small interface. Judge a change by that leverage (behaviour behind the interface versus its size), not by lines; flattening a deep module pushes its complexity into every caller. This is the same judgement as the abstraction caveat above.
 
 ### 5. Scope to What Changed
 
@@ -152,6 +154,8 @@ Scan for these patterns — each one is a concrete signal, not a vague smell:
 | Dead code | Unreachable branches, unused variables, commented-out blocks | Remove (after confirming it's truly dead) |
 | Unnecessary abstractions | Wrapper that adds no value | Inline the wrapper, call the underlying function directly |
 | Over-engineered patterns | Factory-for-a-factory, strategy-with-one-strategy | Replace with the simple direct approach |
+| Shallow module (deletion test) | Imagine deleting it: if the complexity vanishes instead of reappearing in every caller, it only passed calls through | Inline it; if the complexity would reappear in callers, keep it |
+| Single-adapter seam | An interface with exactly one implementation | Collapse into the concrete type — unless it is a test seam or a system-boundary seam (network, fs, time, child process) |
 | Redundant type assertions | Casting to a type that's already inferred | Remove the assertion |
 
 ### Step 3: Apply Changes Incrementally

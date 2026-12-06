@@ -173,3 +173,34 @@ describe("buildReviewPrompt — verification round (#E23, #E24)", () => {
     expect(p).not.toContain("ZZ_NONBLOCKING_SENTINEL");
   });
 });
+
+describe("buildReviewPrompt — spec conformance block (refine-eng-disciplines-from-pocock #S16-#S19)", () => {
+  const replyFormat = (p: string) => p.slice(p.indexOf("## Reply format"));
+
+  it.each([1, 2])("#S16 round %i: conformance block, then sweep table, then BLOCKING_COUNT, then VERDICT", (round) => {
+    const r = replyFormat(buildReviewPrompt({ ...full, round, since: "a1b2c3d" }, RUBRIC));
+    const at = (needle: string) => r.indexOf(needle);
+    expect(at("## Spec conformance")).toBeGreaterThan(-1);
+    expect(at("## Spec conformance")).toBeLessThan(at("sweep table"));
+    expect(at("sweep table")).toBeLessThan(at("BLOCKING_COUNT"));
+    expect(at("BLOCKING_COUNT")).toBeLessThan(at("VERDICT: pass"));
+    expect(at("VERDICT: pass")).toBeLessThan(at("VERDICT: block"));
+  });
+
+  it("#S17 the block reads `none` when there are no conformance findings", () => {
+    expect(replyFormat(buildReviewPrompt(full, RUBRIC))).toMatch(/single word `none`/);
+  });
+
+  it("#S18 the inlined rubric's inline-only diff rules do not override the gate Scope", () => {
+    const p = buildReviewPrompt(full, RUBRIC);
+    expect(p).toContain("inline use only; the ship gate's Scope section overrides");
+    const scope = p.slice(p.indexOf("## Scope"), p.indexOf("## Defect-class sweep"));
+    expect(scope.split("git diff origin/develop...HEAD").length - 1).toBe(1);
+    const outsideRubric = p.replace(RUBRIC, "");
+    expect(outsideRubric).not.toContain("--merge-base");
+  });
+
+  it("#S19 is deterministic with the conformance block", () => {
+    expect(buildReviewPrompt(full, RUBRIC)).toBe(buildReviewPrompt({ ...full }, RUBRIC));
+  });
+});
