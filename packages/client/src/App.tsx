@@ -16,6 +16,7 @@ import { LockoutScreen } from "./components/connectivity/LockoutScreen.js";
 import type { AccessItem } from "./components/connectivity/ServerSelector.js";
 import { ServerSelector } from "./components/connectivity/ServerSelector.js";
 import { DirectorySettings, type DirectorySettingsPage } from "./components/DirectorySettings/DirectorySettings.js";
+import { buildFolderSettingsActions } from "./components/DirectorySettings/folder-actions.js";
 import { SessionDiffProvider } from "./components/diff/SessionDiffContext.js";
 import { FolderEditorView } from "./components/folder/FolderEditorView.js";
 import { FolderSplitProvider } from "./components/folder/FolderSplitProvider.js";
@@ -92,7 +93,6 @@ import { composerLiveness, isComposerWorking } from "./lib/chat/composer-livenes
 import { applyPromptTimeout, carryInteractiveRequests, createInitialState, deriveBannerState, reduceEvent, resolveInteractiveRequest, type SessionState } from "./lib/chat/event-reducer.js";
 import { nextBackfillRange } from "./lib/chat/history-gap.js";
 import { refreshChat } from "./lib/chat/refresh-chat.js";
-import { createProjectAndPin } from "./lib/create-project.js";
 import { currentModelState } from "./lib/current-model-state.js";
 import { maybeAutoInitWorktreeOnSpawn } from "./lib/git/auto-init-worktree.js";
 import { resolveWorktreeAvailability } from "./lib/git/folder-worktree-availability.js";
@@ -230,6 +230,7 @@ import { ErrorBoundary } from "./components/primitives/ErrorBoundary.js";
 import { SearchableSelectDialog, type SelectOption } from "./components/primitives/SearchableSelectDialog.js";
 import { SessionNotFound } from "./components/session/SessionNotFound.js";
 import { FirstLaunchDisplayModal, shouldShowFirstLaunch } from "./components/settings/FirstLaunchDisplayModal.js";
+import { publishSetupEnv } from "./components/setup/setup-env-store.js";
 import { EmbedExit, EmbedHome } from "./components/shell/EmbedExit.js";
 import type { ToolContext } from "./components/tool-renderers/index.js";
 import { makeToolContext } from "./components/tool-renderers/make-tool-context.js";
@@ -239,7 +240,6 @@ import { useEmbedMode } from "./hooks/useEmbedMode.js";
 import { useEndedSessionComposer } from "./hooks/useEndedSessionComposer.js";
 import { useOpenSpecActions } from "./hooks/useOpenSpecActions.js";
 import { usePendingPromptTimeout } from "./hooks/usePendingPromptTimeout.js";
-import { useProvidersReady } from "./hooks/useProvidersReady.js";
 import { type PendingSpawnEntry, useSessionActions } from "./hooks/useSessionActions.js";
 import { useCanonicalRouteUrl, useSessionRouteResolution, useVanishedRedirect } from "./hooks/useSessionRouteResolution.js";
 import { useViewDispatcher } from "./hooks/useViewDispatcher.js";
@@ -632,6 +632,18 @@ export default function App() {
       ? (folderSettingsPageRaw as DirectorySettingsPage)
       : "add-ons";
   const folderSettingsSub = folderSettingsMatch ? folderSettingsParams?.sub ?? null : null;
+  // What Folder settings' "Folder" section runs (Pin / Remove from sidebar / Project setup / Refresh). See change: redesign-settings-ux-and-onboarding (16.3).
+  const folderActionsFor = (cwd: string) => buildFolderSettingsActions(cwd, {
+    sessions: sessions.values(),
+    pinnedDirectories,
+    workspaces,
+    send: (msg) => send(msg),
+    onPin: (dirPath) => { setPinnedDirectories((prev) => prev.includes(dirPath) ? prev : [...prev, dirPath]); send({ type: "pin_directory", path: dirPath }); },
+    onUnpin: (dirPath) => { setPinnedDirectories((prev) => prev.filter((p) => p !== dirPath)); send({ type: "unpin_directory", path: dirPath }); },
+    onRemoveFromWorkspace: (id, path) => send({ type: "remove_folder_from_workspace", id, path }),
+    onShutdown: handleShutdownSession,
+    onSpawnSession: handleSpawnSession,
+  });
   const editorFile = editorMatch ? fileViewSearch.get("file") : null;
   // `/view <url>` deep-link param (mutually exclusive with `file`; `file` wins).
   // See change: open-view-command-in-editor-pane (D1/D6).
@@ -928,7 +940,6 @@ export default function App() {
   // snapshot, synced via `card_sections_updated`. Server-authoritative.
   const [cardSections, setCardSections] = useState<CardSectionPrefs>({});
   const [pinDialogOpen, setPinDialogOpen] = useState(false);
-  const providersReady = useProvidersReady();
   const [terminals, setTerminals] = useState<Map<string, TerminalSession>>(new Map());
   const pendingTerminalCwdRef = useRef<string | null>(null);
   const lastCreatedTerminalIdRef = useRef<string | null>(null);
@@ -2622,6 +2633,7 @@ export default function App() {
           sub={folderSettingsSub}
           groupByPrefs={groupByPrefs}
           onSetFolderGroupBy={(path, mode) => send({ type: "set_folder_group_by", path, mode })}
+          folderActions={folderActionsFor(folderSettingsCwd)}
           onBack={goBack}
         />
       ) : !frozen && openspecPreviewMatch && openspecPreviewCwd && openspecPreviewParams ? (
@@ -2955,6 +2967,22 @@ export default function App() {
 
   const allSessionsList = useMemo(() => Array.from(sessions.values()), [sessions]);
 
+  // The setup flow (start page, Settings "Get started") reads pinned / workspace folders and the Add
+  // folder write path from here. See change: redesign-settings-ux-and-onboarding (task 17.2).
+  useEffect(() => {
+    const workspaceFolders = workspaces.flatMap((w) => w.folders);
+    publishSetupEnv({
+      pinned: pinnedDirectories,
+      workspaceFolderCount: workspaceFolders.length,
+      firstFolder: pinnedDirectories[0] ?? workspaceFolders[0],
+      pinFolder: (dirPath, piTrust) => {
+        setPinnedDirectories((prev) => (prev.includes(dirPath) ? prev : [...prev, dirPath]));
+        send({ type: "pin_directory", path: dirPath, piTrust });
+      },
+      startSession: (cwd) => handleSpawnSession(cwd),
+    });
+  }, [pinnedDirectories, workspaces, send, handleSpawnSession]);
+
   // Bare `/folder/:encodedCwd` directory home page (design D2).
   // Rendered in BOTH the desktop and mobile chains. No eligibility guard: any
   // groupable cwd renders. See change: add-directory-home-page,
@@ -3069,6 +3097,7 @@ export default function App() {
         sub={sub}
         groupByPrefs={groupByPrefs}
         onSetFolderGroupBy={(path, mode) => send({ type: "set_folder_group_by", path, mode })}
+        folderActions={folderActionsFor(cwd)}
         onBack={goBack}
       />
     ),
@@ -3107,17 +3136,7 @@ export default function App() {
     // panel already shows it, so the (off-screen) detail panel renders nothing
     // rather than a second copy.
     renderLanding: () => embed ? (isMobile ? null : <EmbedHome navigate={navigate} />) : (
-      <LandingPage
-        providersReady={providersReady.ready}
-        anthropicAuthenticated={providersReady.anthropicAuthenticated}
-        onCreateProject={(name) => createProjectAndPin(name, { send, setPinned: setPinnedDirectories })}
-        pinnedCount={pinnedDirectories.length}
-        sessionsCount={sessions.size}
-        firstPinnedCwd={pinnedDirectories[0] ?? null}
-        onOpenPinDialog={() => setPinDialogOpen(true)}
-        onSpawnSession={handleSpawnSession}
-        navigate={navigate}
-      />
+      <LandingPage navigate={navigate} />
     ),
   };
 
@@ -3324,7 +3343,7 @@ export default function App() {
   // Strict default: a browser without local proof gets one full-page instruction, not the app shell.
   // See change: redesign-settings-ux-and-onboarding (task 13.4).
   if (networkDenied?.reason === "local_proof_required") {
-    return apiProvider(<LockoutScreen expired={networkDenied.expired === true} />);
+    return apiProvider(<LockoutScreen expired={networkDenied.expired === true} unlocked={networkDenied.unlocked === true} />);
   }
 
   // Mobile: two-step full-screen navigation
@@ -3638,6 +3657,7 @@ export default function App() {
               sub={folderSettingsSub}
               groupByPrefs={groupByPrefs}
               onSetFolderGroupBy={(path, mode) => send({ type: "set_folder_group_by", path, mode })}
+              folderActions={folderActionsFor(folderSettingsCwd)}
               onBack={dismissOverlay}
             />
           </RouteBackedOverlay>

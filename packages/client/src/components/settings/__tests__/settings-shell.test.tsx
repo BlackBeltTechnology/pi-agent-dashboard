@@ -420,6 +420,8 @@ describe("Save bar (task 8.7)", () => {
 
   it("19.23 AE23 lights Remote access, Overview and Chat alone for their own fields", async () => {
     await open("/settings/remote-access");
+    // Sign-in sits under Remote access › Advanced.
+    fireEvent.click(await screen.findByRole("button", { name: /^Advanced/ }));
     fireEvent.change(await screen.findByTestId("redirect-base-url-input"), { target: { value: "https://pi.example.com" } });
     await screen.findByTestId("nav-dirty-remote-access");
     expect(rail().querySelectorAll("[data-testid^='nav-dirty-']")).toHaveLength(1);

@@ -18,6 +18,7 @@ import { Switch } from "../kit/Switch.js";
 import { NetworkTrustNotices } from "../NetworkTrustParts.js";
 import type { NetworkInterfaceInfo } from "../settings-config.js";
 import { addTrustedEntry, BlockEventTrustBanner, removeTrustedEntry, UnreachableTrustedNetworksAdvisory } from "../TrustedNetworksSection.js";
+import { LanRequestsRow, PairingWaiting, UnreachableNotice } from "./DevicesPairing.js";
 import { useConfigPage } from "./page-context.js";
 import { settingsPath } from "./registry.js";
 
@@ -75,6 +76,8 @@ function NetworkList({ items, legacy, onChange, unreachable, advisory }: { items
 export function DevicesPage() {
   const [, navigate] = useLocation();
   const { bindHostShadowedBy, config, networkTrust, original, pendingBindHost, unreachableEntries, update } = useConfigPage();
+  // Nothing outside this computer can reach the dashboard: it listens on loopback and no tunnel is on.
+  const unreachable = ["127.0.0.1", "localhost", "::1", undefined].includes(original.bindHost) && !original.tunnel?.enabled;
   const draftLegacy = networkTrust?.draftMode === "legacy";
   const savedLegacy = networkTrust?.savedMode === "legacy";
   const peers = networkTrust?.posture?.networkOnly.distinctPeers ?? 0;
@@ -93,8 +96,11 @@ export function DevicesPage() {
           {operatorChoice ? "That is your choice. Pair them in Pair a device to stop relying on it." : "Pair each one in Pair a device, or switch off Trust whole networks under Advanced."}
         </SettingsNotice>
       )}
-      <Section title="Pair a device" testId="pair-a-device">
-        <GatewayPairQR />
+      <Section title="Pair a device" testId="pair-a-device"
+        help="Open the dashboard on the other device, then scan the code or type the numbers. You approve each device once.">
+        {unreachable ? <UnreachableNotice /> : <GatewayPairQR showLanPanel={false} showWaiting={false} />}
+        <PairingWaiting />
+        <LanRequestsRow />
       </Section>
       <Section title="Paired devices" testId="paired-devices">
         <PairedDevicesSection />

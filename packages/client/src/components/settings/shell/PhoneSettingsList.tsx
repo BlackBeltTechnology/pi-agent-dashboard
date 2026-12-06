@@ -1,26 +1,30 @@
-import { mdiArrowLeft, mdiChevronRight } from "@mdi/js";
+import { SettingsStatusPill } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { mdiArrowLeft, mdiCheckCircle, mdiChevronRight } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { type ReactNode, useState } from "react";
 import { useI18n } from "../../../lib/i18n/i18n.js";
-import { RailSearchBox } from "./RailSearchBox.js";
-import { matchPages, type RailItem, type RailModel } from "./rail-model.js";
+import { useGetStarted } from "../../setup/useGetStarted.js";
+import type { RailItem, RailModel } from "./rail-model.js";
 import { RailBadgePill } from "./SettingsRail.js";
 
 /** Add-on pages shown before "Show all <n>". */
 export const PHONE_ADDON_PREVIEW = 5;
 
 /** Phone: grouped list (rows ≥ 44 px, group headings kept). Tapping a row opens the page full width. */
-export function PhoneSettingsList({ model, dirtyPages, query, onQueryChange, onOpen, onBackToApp }: {
+export function PhoneSettingsList({ model, dirtyPages, search, searching, onOpen, onBackToApp, savedDefaultModel }: {
   model: RailModel;
   dirtyPages: ReadonlySet<string>;
-  query: string;
-  onQueryChange: (q: string) => void;
+  /** The search box + its results (`RailSearch`); results replace the list while `searching`. */
+  search: ReactNode;
+  searching: boolean;
   onOpen: (path: string) => void;
   onBackToApp: () => void;
+  /** Saved `defaultModel`, so "Get started" follows a save without a reload. */
+  savedDefaultModel?: string | null;
 }) {
   const { t } = useI18n();
+  const getStarted = useGetStarted(savedDefaultModel);
   const [showAll, setShowAll] = useState(false);
-  const hits = query.trim() ? matchPages(model, query) : null;
   const row = (it: RailItem) => (
     <li key={it.key}>
       <button
@@ -53,12 +57,27 @@ export function PhoneSettingsList({ model, dirtyPages, query, onQueryChange, onO
         </button>
         <h1 className="text-xl font-bold text-[var(--text-primary)]">{t("common.settings", undefined, "Settings")}</h1>
       </div>
-      <div className="px-4 pb-2"><RailSearchBox query={query} onQueryChange={onQueryChange} /></div>
+      <div className={searching ? "min-h-0 flex-1 overflow-y-auto px-4 pb-4" : "px-4 pb-2"}>{search}</div>
       <div className="min-h-0 flex-1 overflow-y-auto pb-4">
-        {hits ? (
-          <div className="mt-2">{hits.length ? list(hits) : <p className="px-4 text-[13px] text-[var(--text-secondary)]">{t("settings.searchNone", { query: query.trim() }, `No settings match “${query.trim()}”`)}</p>}</div>
-        ) : (
+        {searching ? null : (
           <>
+            {getStarted && (
+              <ul className="mx-4 mt-3 overflow-hidden rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)]">
+                <li>
+                  <button
+                    type="button"
+                    data-testid="phone-settings-row-get-started"
+                    onClick={() => onOpen(getStarted.path)}
+                    className="focus-ring w-full flex items-center gap-3 min-h-[48px] px-3 text-left text-[15px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+                  >
+                    <Icon path={mdiCheckCircle} size={0.75} aria-hidden className="shrink-0 text-[var(--severity-info-fg)]" />
+                    <span className="flex-1 truncate">{t("settings.getStarted", undefined, "Get started")}</span>
+                    <SettingsStatusPill tone="info">{`${getStarted.done} of ${getStarted.total}`}</SettingsStatusPill>
+                    <Icon path={mdiChevronRight} size={0.7} aria-hidden className="shrink-0 text-[var(--text-secondary)]" />
+                  </button>
+                </li>
+              </ul>
+            )}
             {model.groups.map((g) => (
               <section key={g.id} data-testid={`phone-settings-group-${g.id}`} className="mt-3">
                 <h2 className={heading}>{g.label}</h2>

@@ -3,16 +3,24 @@ import { SettingsDraftProvider } from "@blackbelt-technology/dashboard-plugin-ru
 import { mdiArrowLeft } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
+import { useLocation } from "wouter";
 import { useI18n } from "../../lib/i18n/i18n.js";
 import { PopoverBoundaryProvider } from "../../lib/state/PopoverBoundaryContext.js";
+import { LockoutScreen } from "../connectivity/LockoutScreen.js";
 import { PageHeader } from "./kit/index.js";
 import { PluginSettingsPage } from "./PluginSettingsPage.js";
 import { SETTINGS_PAGE_COMPONENTS } from "./pages/page-components.js";
 import { PageActionsSlot, SettingsPageProvider } from "./pages/page-context.js";
 import { findSettingsPage, groupOfPage } from "./pages/registry.js";
+import { changedSearchKeys } from "./search/changed-keys.js";
+import { SearchGuardDialog } from "./search/SearchGuardDialog.js";
+import { settingsSearchPages } from "./search/search-pages.js";
+import { type SearchHit, searchSettings } from "./search/settings-search.js";
+import { type PendingJump, useFieldJump } from "./search/use-field-jump.js";
 import { type SettingsPanelProps, useSettingsController } from "./settings-controller.js";
 import { PageSkeleton } from "./shell/PageSkeleton.js";
 import { PhonePageBar, PhoneSettingsList } from "./shell/PhoneSettingsList.js";
+import { RailSearch } from "./shell/RailSearchBox.js";
 import { buildRailModel } from "./shell/rail-model.js";
 import { SaveBar, type SaveBarPageEntry } from "./shell/SaveBar.js";
 import { SettingsRail } from "./shell/SettingsRail.js";
@@ -103,6 +111,44 @@ export function SettingsPanel(props: SettingsPanelProps) {
     [c.requestRailNavigate],
   );
 
+  // Search: one index (static fields + the rail's pages, add-on pages included at runtime). Picking a
+  // result navigates exactly like a rail click (only a dirty add-on page raises the guard), then the
+  // field jump scrolls to the field, opens its Advanced block and pulses it.
+  const searchPages = useMemo(() => settingsSearchPages(rail, t("settings.getStarted", undefined, "Get started")), [rail, t]);
+  const changedKeys = useMemo(() => changedSearchKeys(c.config, c.original), [c.config, c.original]);
+  const searching = query.trim() !== "";
+  const hits = useMemo(() => (searching ? searchSettings(query, searchPages, { changedKeys }) : []), [searching, query, searchPages, changedKeys]);
+  const [jump, setJump] = useState<PendingJump | null>(null);
+  const clearJump = useCallback(() => setJump(null), []);
+  useFieldJump(jump, activeKey, clearJump);
+  const [, navigate] = useLocation();
+  const [guard, setGuard] = useState<{ hit: SearchHit; page: string; label: string } | null>(null);
+  const goToHit = useCallback(
+    (h: SearchHit, direct: boolean) => {
+      setJump(h.field ? { pageKey: h.pageKey, field: h.field } : null);
+      if (!direct) return openPage(h.path);
+      setQuery("");
+      navigate(h.path);
+      setPhoneList(false);
+    },
+    [openPage, navigate],
+  );
+  // A result that would leave an open page with unsaved changes asks first (Stay / Discard / Save and go).
+  const pickHit = useCallback(
+    (h: SearchHit) => {
+      if (c.dirtyPages.has(activeKey) && h.pageKey !== activeKey) setGuard({ hit: h, page: activeKey, label: pageTitle });
+      else goToHit(h, false);
+    },
+    [c.dirtyPages, activeKey, pageTitle, goToHit],
+  );
+  const guardSave = async () => {
+    if (guard && (await c.handleSave())) {
+      goToHit(guard.hit, true);
+      setGuard(null);
+    }
+  };
+  const searchBox = (phone: boolean) => <RailSearch query={query} onQueryChange={setQuery} hits={hits} onPick={pickHit} phone={phone} />;
+
   const saveBar = (
     <SaveBar
       isDirty={c.isDirty}
@@ -133,7 +179,9 @@ export function SettingsPanel(props: SettingsPanelProps) {
     );
   } else if (Page && pageDef) {
     if (pageDef.needsConfig && !c.config) {
-      body = c.loadError ? (
+      body = c.lockout ? (
+        <LockoutScreen />
+      ) : c.loadError ? (
         <SettingsNotice tone="error" testId="settings-load-error" onRetry={c.reloadConfig} retryLabel={t("settings.retry", undefined, "Retry")}>
           {t("settings.failedLoad", undefined, "Failed to load settings")}
         </SettingsNotice>
@@ -195,10 +243,11 @@ export function SettingsPanel(props: SettingsPanelProps) {
               <PhoneSettingsList
                 model={rail}
                 dirtyPages={c.dirtyPages}
-                query={query}
-                onQueryChange={setQuery}
+                search={searchBox(true)}
+                searching={searching}
                 onOpen={openPage}
                 onBackToApp={c.requestBack}
+                savedDefaultModel={c.original ? c.original.defaultModel : undefined}
               />
               {saveBar}
             </>
@@ -244,12 +293,13 @@ export function SettingsPanel(props: SettingsPanelProps) {
                     model={rail}
                     activeKey={activeKey}
                     dirtyPages={c.dirtyPages}
-                    query={query}
-                    onQueryChange={setQuery}
+                    search={searchBox(false)}
+                    searching={searching}
                     onNavigate={openPage}
                     addonsOpen={c.pluginsExpanded}
                     addonsForcedOpen={c.pluginsForcedOpen}
                     onToggleAddons={() => c.setPluginsExpandedPref(!c.pluginsExpanded)}
+                    savedDefaultModel={c.original ? c.original.defaultModel : undefined}
                   />
                 )}
                 {content}
@@ -257,6 +307,21 @@ export function SettingsPanel(props: SettingsPanelProps) {
             </>
           )}
         </div>
+
+        {guard && (
+          <SearchGuardDialog
+            page={guard.label}
+            count={c.pageChangeCount(guard.page)}
+            saving={c.saving}
+            onStay={() => setGuard(null)}
+            onDiscard={() => {
+              c.discardPage(guard.page);
+              goToHit(guard.hit, true);
+              setGuard(null);
+            }}
+            onSave={() => void guardSave()}
+          />
+        )}
 
         {c.pendingNav !== null && (
           <UnsavedChangesDialog

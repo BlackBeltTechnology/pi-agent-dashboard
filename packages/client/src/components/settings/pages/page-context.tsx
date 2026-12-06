@@ -31,6 +31,11 @@ export function useSettingsPage(): SettingsController {
   return ctx;
 }
 
+/** The shell's controller, or `null` outside Settings (e.g. Folder settings, which has no shell Save bar). */
+export function useOptionalSettingsPage(): SettingsController | null {
+  return useContext(PageCtx);
+}
+
 export function useConfigPage(): ConfigController {
   const ctx = useSettingsPage();
   if (!ctx.config || !ctx.original) throw new Error("useConfigPage: config not loaded (page registry needsConfig is false?)");
@@ -50,8 +55,10 @@ export function PageActions({ children }: { children: ReactNode }) {
  * `reason` is a string the Save bar disables Save and names it; `null` clears it. Cleans up on unmount.
  */
 export function useSettingsInvalid(id: string, reason: string | null): void {
-  const { setFieldInvalid } = useSettingsPage();
+  // No shell above (a standalone editor mount, e.g. in a test): nothing to block, so no-op instead of throwing.
+  const setFieldInvalid = useContext(PageCtx)?.setFieldInvalid;
   useEffect(() => {
+    if (!setFieldInvalid) return;
     setFieldInvalid(id, reason);
     return () => setFieldInvalid(id, null);
   }, [id, reason, setFieldInvalid]);

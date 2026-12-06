@@ -8,13 +8,13 @@
  * <Redirect> branch).
  */
 
+import { createSlotRegistry, PluginContextProvider } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Redirect, Route, Router, Switch, useLocation } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 import { buildFolderSettingsUrl } from "../../lib/nav/route-builders.js";
 import { decodeFolderPath, encodeFolderPath } from "../../lib/util/folder-encoding.js";
-import { createSlotRegistry, PluginContextProvider } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { DirectorySettings } from "../DirectorySettings/DirectorySettings.js";
 import { ThemeProvider } from "../settings/ThemeProvider.js";
 
@@ -56,13 +56,13 @@ afterEach(() => {
   cleanup();
 });
 
-function renderAt(page: string | undefined, sub?: string | null, path = buildFolderSettingsUrl(CWD, page, sub ?? undefined), cwd = CWD) {
+function renderAt(page: string | undefined, sub?: string | null, path = buildFolderSettingsUrl(CWD, page, sub ?? undefined), cwd = CWD, folderActions?: React.ComponentProps<typeof DirectorySettings>["folderActions"]) {
   const { hook, history } = memoryLocation({ path, record: true });
   const utils = render(
     <Router hook={hook}>
       <ThemeProvider>
         <PluginContextProvider registry={createSlotRegistry()}>
-          <DirectorySettings cwd={cwd} page={page} sub={sub} onBack={vi.fn()} />
+          <DirectorySettings cwd={cwd} page={page} sub={sub} onBack={vi.fn()} folderActions={folderActions} />
         </PluginContextProvider>
       </ThemeProvider>
     </Router>,
@@ -87,10 +87,32 @@ describe("DirectorySettings", () => {
     expect(screen.queryByText("Directory Settings")).toBeNull();
   });
 
-  // See change: add-access-grant-dialog (8b.7a) - pre-scoped YOLO entry point.
-  it("carries the pre-scoped YOLO action on every page", () => {
+  // The permanent YOLO bar is retired: Stop asking lives on Folder access with the folder fixed
+  // (19.94). See change: redesign-settings-ux-and-onboarding (task 13.4).
+  it("AE94: no Stop asking bar on any folder page", () => {
     renderAt("library", "skills");
-    expect(screen.getByTestId("directory-yolo-toggle").textContent).toMatch(/this folder/);
+    expect(screen.queryByTestId("directory-yolo-toggle")).toBeNull();
+    expect(screen.queryByTestId("directory-yolo")).toBeNull();
+  });
+
+  // Task 16.3 (option A): the moved folder actions are one "Folder" section at the top of the FIRST page.
+  it("AE57: the Folder section renders on the first page only, above the page content", async () => {
+    const actions = { pinned: true, liveSessions: [], send: vi.fn(), onUnpin: vi.fn() };
+    const { unmount } = renderAt("add-ons", null, undefined, CWD, actions);
+    const section = screen.getByTestId("folder-actions-section");
+    expect(section.textContent).toContain("Remove from sidebar");
+    expect(section.textContent).toContain("Refresh folder");
+    expect(await screen.findByTestId("directory-settings-packages")).toBeTruthy();
+    unmount();
+    renderAt("library", "skills", undefined, CWD, actions);
+    expect(screen.queryByTestId("folder-actions-section")).toBeNull();
+  });
+
+  it("AE125: Folder settings › Library has no Skill Atlas button", async () => {
+    renderAt("library", "skills");
+    await screen.findByTestId("resource-card-grid");
+    expect(screen.queryByRole("button", { name: /Skill Atlas/ })).toBeNull();
+    expect(screen.queryByText(/Open atlas/)).toBeNull();
   });
 
   it("mounts the Agent instructions editing surface on the agent-instructions page", () => {

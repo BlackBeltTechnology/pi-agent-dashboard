@@ -256,6 +256,45 @@ export const CONFIG_AUTH_FIELD_PAGE: Record<string, string> = {
   bypassUrls: "security-overview",
 };
 
+const normAuthValue = (v: unknown) => {
+  const empty = v == null || v === "" || (Array.isArray(v) && v.length === 0) || (typeof v === "object" && !Array.isArray(v) && Object.keys(v as object).length === 0);
+  return empty ? undefined : JSON.stringify(v);
+};
+
+/** Changed `auth.*` field names that render on `page`. */
+function authFieldsOnPage(config: Config, original: Config, page: string): string[] {
+  const a = (config.auth ?? {}) as unknown as Record<string, unknown>;
+  const o = (original.auth ?? {}) as unknown as Record<string, unknown>;
+  return [...new Set([...Object.keys(a), ...Object.keys(o)])].filter(
+    (f) => normAuthValue(a[f]) !== normAuthValue(o[f]) && (CONFIG_AUTH_FIELD_PAGE[f] ?? CONFIG_FIELD_PAGE.auth) === page,
+  );
+}
+
+/** Number of changed config fields (top-level keys; `auth` per field) that render on `page`. */
+export function configChangeCountOnPage(config: Config, original: Config, page: string): number {
+  let n = 0;
+  for (const k of Object.keys(computeConfigPartial(config, original))) {
+    if (k === "auth") n += authFieldsOnPage(config, original, page).length;
+    else if (CONFIG_FIELD_PAGE[k] === page) n += 1;
+  }
+  return n;
+}
+
+/** The draft with every changed field of `page` put back to its saved value; other pages keep their edits. */
+export function revertConfigPage(config: Config, original: Config, page: string): Config {
+  const next = { ...config } as Record<string, unknown>;
+  const saved = original as unknown as Record<string, unknown>;
+  const clone = (v: unknown) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+  for (const k of Object.keys(computeConfigPartial(config, original))) {
+    if (k === "auth") {
+      const auth = { ...((config.auth ?? {}) as unknown as Record<string, unknown>) };
+      for (const f of authFieldsOnPage(config, original, page)) auth[f] = clone((original.auth as unknown as Record<string, unknown> | undefined)?.[f]);
+      next.auth = auth;
+    } else if (CONFIG_FIELD_PAGE[k] === page) next[k] = clone(saved[k]);
+  }
+  return next as unknown as Config;
+}
+
 /**
  * Pages whose fields differ between the draft and the baseline, for the rail dirty dots.
  * Top-level keys resolve through `CONFIG_FIELD_PAGE`; `auth` resolves per field so a bypass-host
@@ -268,10 +307,7 @@ export function dirtyConfigPages(partial: Record<string, unknown>, config: Confi
       const a = (config.auth ?? {}) as unknown as Record<string, unknown>;
       const o = (original.auth ?? {}) as unknown as Record<string, unknown>;
       // Creating the `auth` block seeds `secret: ""` / `providers: {}`: not an edit of those fields.
-      const norm = (v: unknown) => {
-        const empty = v == null || v === "" || (Array.isArray(v) && v.length === 0) || (typeof v === "object" && !Array.isArray(v) && Object.keys(v as object).length === 0);
-        return empty ? undefined : JSON.stringify(v);
-      };
+      const norm = normAuthValue;
       let any = false;
       for (const f of new Set([...Object.keys(a), ...Object.keys(o)])) {
         if (norm(a[f]) === norm(o[f])) continue;

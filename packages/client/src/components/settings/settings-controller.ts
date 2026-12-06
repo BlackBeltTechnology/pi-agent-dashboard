@@ -29,7 +29,7 @@ import { randomUuid } from "../../lib/util/random-uuid.js";
 import { useOverlayDismissGuard } from "../overlay/overlay-dismiss-guard.js";
 import { computeAddonSettingsPages } from "./pages/addon-pages.js";
 import { DEFAULT_SETTINGS_PAGE, readLastSettingsPage, resolveSettingsRoute, SERVICES_RUNTIMES_TAB, settingsPath, writeLastSettingsPage } from "./pages/registry.js";
-import { type Config, computeConfigPartial, dirtyConfigPages, type OpenEnrolmentEntry, parseEditorLimitMb } from "./settings-config.js";
+import { type Config, computeConfigPartial, configChangeCountOnPage, dirtyConfigPages, type OpenEnrolmentEntry, parseEditorLimitMb, revertConfigPage } from "./settings-config.js";
 
 export interface SettingsPanelProps {
   /**
@@ -363,6 +363,8 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
   // rides the same health read rather than adding a second poller.
   // See change: bound-session-heap-and-gc-telemetry (D13, task 13.6).
   const [effectiveServerHeapMb, setEffectiveServerHeapMb] = useState<number | null | undefined>(undefined);
+  // The port the HTTP listener is actually bound to (`/api/health.server.port`); undefined until the read lands.
+  const [servingPort, setServingPort] = useState<number | undefined>(undefined);
 
   // Network-trust posture from the same health read (null when undisclosed to this caller).
   // See change: retire-trusted-networks-bypass.
@@ -376,6 +378,7 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
         setGitSourceReadout(h?.gitSource ?? null);
         setGatewayEndpoint(h ? (h.piGatewayPort ?? null) : null);
         setEffectiveServerHeapMb(h ? (h.server?.effectiveMaxOldSpaceMb ?? null) : undefined);
+        setServingPort(typeof h?.server?.port === "number" ? h.server.port : undefined);
       })
       .catch(() => {});
   }, []);
@@ -386,9 +389,12 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
   // `GET /api/config` loads in the background: the shell renders first (skeleton rows), a failure
   // shows an error notice with Retry while the rail stays usable. See change: redesign-settings-ux-and-onboarding (8.6).
   const [loadError, setLoadError] = useState(false);
+  // The refusal was "this browser has no local proof": Settings shows the lockout screen, never a dead-end notice.
+  const [lockout, setLockout] = useState(false);
   const [loadNonce, setLoadNonce] = useState(0);
   const reloadConfig = useCallback(() => {
     setLoadError(false);
+    setLockout(false);
     setLoading(true);
     setLoadNonce((n) => n + 1);
   }, []);
@@ -402,7 +408,10 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
           setConfig(configData.data);
           setOriginal(JSON.parse(JSON.stringify(configData.data)));
           setReachability(configData.data.reachability ?? null);
-        } else setLoadError(true);
+        } else {
+          if (configData.reason === "local_proof_required") setLockout(true);
+          setLoadError(true);
+        }
       })
       .catch(() => { if (live) setLoadError(true); })
       .finally(() => { if (live) setLoading(false); });
@@ -524,6 +533,17 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
     setEditorLimitText(null);
     setMessage(null);
     setSaveOutcome({ kind: "idle" });
+  }, [original, draftSources]);
+
+  // Page-scoped helpers for the search guard: how many changes sit on one page, and drop only those.
+  const pageChangeCount = useCallback((page: string) => {
+    const sources = Array.from(draftSources.values()).filter((s) => s.isDirty && s.page === page).length;
+    return Math.max(1, sources + (config && original ? configChangeCountOnPage(config, original, page) : 0));
+  }, [draftSources, config, original]);
+  const discardPage = useCallback((page: string) => {
+    if (original) setConfig((c) => (c ? revertConfigPage(c, original, page) : c));
+    for (const s of draftSources.values()) if (s.page === page) s.reset();
+    if (page === "chat") setEditorLimitText(null);
   }, [original, draftSources]);
 
   const handleSave = useCallback(async (): Promise<boolean> => {
@@ -793,6 +813,7 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
     servicesTab,
     libraryTab,
     loadError,
+    lockout,
     addOnsNoticeId,
     reloadConfig,
     promotedModelPages,
@@ -828,6 +849,7 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
     piDashboardDefaults,
     gatewayEndpoint,
     effectiveServerHeapMb,
+    servingPort,
     draftRegistry,
     unsavedCount,
     isDirty,
@@ -838,6 +860,8 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
     restartPendingForBindHost,
     networkTrust,
     handleDiscard,
+    pageChangeCount,
+    discardPage,
     handleSave,
     pendingNav,
     setPendingNav,

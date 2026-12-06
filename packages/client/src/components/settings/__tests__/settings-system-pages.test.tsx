@@ -23,6 +23,7 @@ const baseConfig = {
 type Call = { url: string; method?: string; body?: any };
 let calls: Call[];
 let restartPending: boolean;
+let servingPort: number | undefined;
 const ok = (data: unknown) => Promise.resolve({ ok: true, json: () => Promise.resolve(data) });
 
 beforeEach(() => {
@@ -30,6 +31,7 @@ beforeEach(() => {
   window.localStorage.clear();
   calls = [];
   restartPending = false;
+  servingPort = 8000;
   vi.stubGlobal("fetch", vi.fn((url: string, init?: any) => {
     calls.push({ url, method: init?.method, body: init?.body ? JSON.parse(init.body) : undefined });
     if (url === "/api/config" && !init?.method) {
@@ -37,7 +39,7 @@ beforeEach(() => {
     }
     if (url === "/api/restart") return ok({ success: true });
     if (url.includes("/api/health")) {
-      return ok({ ok: true, startedAt: "2025-01-01T00:00:00Z", piRuntime: { spawnVersion: "1.6.0", moduleVersion: "1.6.0", consumerDiverged: false, consumerMessage: null } });
+      return ok({ ok: true, startedAt: "2025-01-01T00:00:00Z", server: { port: servingPort }, piRuntime: { spawnVersion: "1.6.0", moduleVersion: "1.6.0", consumerDiverged: false, consumerMessage: null } });
     }
     if (url.endsWith("/api/plugins")) return ok({ success: true, plugins: [] });
     return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve(null) });
@@ -74,6 +76,16 @@ describe("19.17 AE17 Server header and 19.34 AE34 Restart lives on System › Se
     await waitFor(() => expect(calls.filter((c) => c.url === "/api/restart")).toHaveLength(1));
   });
 
+  it("AE34: a saved port that is not the serving port flags the Restart control (dot, primary button, note); matching ports do not", async () => {
+    servingPort = 8300;
+    await open("/settings/server");
+    const btn = await screen.findByTestId("settings-restart-button");
+    await waitFor(() => expect(btn.getAttribute("data-restart-pending")).toBe("true"));
+    expect(within(btn).getByTestId("settings-restart-pending-dot")).toBeTruthy();
+    expect(screen.getByTestId("server-restart-note").textContent).toContain("apply when the server restarts");
+    expect(within(screen.getByTestId("settings-header")).queryByTestId("settings-restart-button")).toBeNull();
+  });
+
   it("AE34: the pending-restart dot shows on the button when the saved bind host differs", async () => {
     restartPending = true;
     await open("/settings/server");
@@ -82,9 +94,11 @@ describe("19.17 AE17 Server header and 19.34 AE34 Restart lives on System › Se
     expect(within(btn).getByTestId("settings-restart-pending-dot")).toBeTruthy();
   });
 
-  it("AE17: honest port line, idle-for row only while idle shutdown is on", async () => {
+  it("AE17: honest port line uses the server-reported port, idle-for row only while idle shutdown is on", async () => {
+    servingPort = 8300;
+    window.history.replaceState({}, "", "/settings/server");
     await open("/settings/server");
-    expect((await screen.findByTestId("server-serving-line")).textContent).toMatch(/Serving on :\d+ · /);
+    expect((await screen.findByTestId("server-serving-line")).textContent).toBe("Serving on :8300 · 8000 applies after restart");
     expect(screen.queryByTestId("server-idle-seconds")).toBeNull();
     fireEvent.click(screen.getByRole("switch", { name: "Stop the server when idle" }));
     expect(screen.getByTestId("server-idle-seconds")).toBeTruthy();

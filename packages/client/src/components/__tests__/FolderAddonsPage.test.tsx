@@ -134,6 +134,27 @@ describe("folder Add-ons page — strip", () => {
 		expect(text("folder-strip-total")).toContain("new sessions started in this folder");
 	});
 
+	// Scenario 19.51 (AE51): the origin counts head the page. See change: redesign-settings-ux-and-onboarding.
+	it("AE51: heads the page with 'Inherited N · Added here N · Turned off N'", async () => {
+		state = { features: [...[0, 1, 2, 3].map((i) => mk(`g${i}`, `G${i}`, "inherited")), mk("a1", "A1", "added-here"), mk("a2", "A2", "added-here")], loose: loose0 };
+		render(<PackagesPage cwd={CWD} />);
+		await screen.findByTestId("folder-addon-row-g1");
+		expect(text("folder-addons-origin")).toBe("Inherited 4 · Added here 2 · Turned off 0");
+	});
+
+	it("AE51: an empty folder reads Inherited 0 · Added here 0 · Turned off 0", async () => {
+		state = { features: [], loose: loose0 };
+		render(<PackagesPage cwd={CWD} />);
+		await waitFor(() => expect(text("folder-addons-origin")).toBe("Inherited 0 · Added here 0 · Turned off 0"));
+	});
+
+	it("AE51: a folder that turns a global add-off off counts it under Turned off, not Inherited", async () => {
+		state = { features: [mk("g0", "G0", "off-here"), mk("g1", "G1", "inherited")], loose: loose0 };
+		render(<PackagesPage cwd={CWD} />);
+		await screen.findByTestId("folder-addon-row-g1");
+		expect(text("folder-addons-origin")).toBe("Inherited 1 · Added here 0 · Turned off 1");
+	});
+
 	// test-plan #F2
 	it("never counts a feature that is off globally, whatever its folder state", async () => {
 		state = {

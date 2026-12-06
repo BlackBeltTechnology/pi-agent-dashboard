@@ -126,9 +126,11 @@ export function FolderActionsMenu({ cwd, items, open, onOpenChange, radioGroup }
   // Plugin contributions for THIS folder, already ordered by (pluginId, id) and
   // collision-resolved by the registry. Host items keep their declared order
   // and lead within each group.
+  // The `maintenance` group (Index now / Refresh folder) lives in Folder settings now; the menu never renders it.
+  // See change: redesign-settings-ux-and-onboarding (16.2).
   const contributed = useFolderMenuItems(cwd);
   const allItems = React.useMemo<FolderMenuItem[]>(
-    () => [...items, ...contributed],
+    () => [...items, ...contributed.filter((c) => c.group !== "maintenance")],
     [items, contributed],
   );
   const triggerRef = React.useRef<HTMLButtonElement>(null);

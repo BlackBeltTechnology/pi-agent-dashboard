@@ -1,7 +1,6 @@
 import type { CommandInfo, DashboardSession, ImageContent, OpenSpecChange } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { mdiArrowLeft, mdiDockLeft, mdiFileCompare, mdiPlayCircleOutline, mdiSourceFork, mdiViewGridOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import { YoloSessionBar } from "../access-grant/YoloSessionPill.js";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { useMobile } from "../../hooks/useMobile.js";
@@ -9,6 +8,7 @@ import type { SessionState } from "../../lib/chat/event-reducer.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { getSessionDisplayName } from "../../lib/session/session-display-name.js";
 import { isAcpSession, isRemoteOrigin } from "../../lib/session/session-origin-view.js";
+import { YoloSessionBar } from "../access-grant/YoloSessionPill.js";
 import { useOptionalSessionDiff } from "../diff/SessionDiffContext.js";
 import { FooterSegmentSlot } from "../extension-ui/FooterSegmentSlot.js";
 import { InlineRenameInput } from "../primitives/InlineRenameInput.js";

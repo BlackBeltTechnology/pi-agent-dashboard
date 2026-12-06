@@ -10,7 +10,8 @@
  * token shown ONCE with a copyable `claude mcp add` snippet, dismissed once.
  */
 
-import { mdiCellphoneKey, mdiClose, mdiDelete, mdiLockOpenAlertOutline } from "@mdi/js";
+import { SettingsActionError } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { mdiCellphoneKey, mdiClose, mdiLockOpenAlertOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
@@ -35,6 +36,7 @@ import {
 } from "../../lib/pairing/paired-devices-api.js";
 import { logRejection } from "../../lib/report-error.js";
 import { copyText } from "../../lib/util/clipboard.js";
+import { ConfirmDialog, ItemRow } from "../settings/kit/index.js";
 import { REVOKE_NOTICE_MS, RevokedDevicesPanel, RevokeNotice, type RevokeNoticeState } from "./RevokedDevicesPanel.js";
 
 function formatLastSeen(iso: string | null): string {
@@ -306,6 +308,7 @@ export function PairedDevicesSection() {
   const [devices, setDevices] = useState<PairedDeviceView[]>([]);
   const [loading, setLoading] = useState(true);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [unpairError, setUnpairError] = useState<{ id: string; message: string } | null>(null);
   const [revoking, setRevoking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [stage, setStage] = useState<CreateStage>("closed");
@@ -401,10 +404,13 @@ export function PairedDevicesSection() {
       await revokePairedDevice(id);
       setConfirmId(null);
       setError(null);
+      setUnpairError(null);
       startNotice(id, name);
       await reload();
     } catch (e: any) {
-      setError(e?.message ?? "failed to revoke");
+      // Shown under the device's own row; the row stays listed.
+      setConfirmId(null);
+      setUnpairError({ id, message: `Unpair failed: ${e?.message ?? "failed to revoke"}` });
     } finally {
       setRevoking(null);
     }
@@ -664,69 +670,49 @@ export function PairedDevicesSection() {
         <RevokeNotice key={n.id} notice={n} onUndo={(id) => void handleUndo(id, true)} />
       ))}
       {devices.length === 0 ? (
-        <div className="text-sm text-[var(--text-muted)] py-1">
-          {i18nT("common.noPairedDevices", undefined, "No paired devices. Pair a phone from the pairing view (QR / copy-string).")}
+        <div className="text-[13px] text-[var(--text-secondary)]" data-testid="no-paired-devices">
+          {i18nT("common.noPairedDevices", undefined, "No device yet. Scan the code above to add one.")}
         </div>
       ) : (
-        <ul className="space-y-1">
+        <div className="flex flex-col divide-y divide-[var(--border-secondary)]">
           {devices.map((d) => (
-            <li
-              key={d.id}
-              className="flex items-center gap-2 rounded border border-[var(--border-primary)] px-3 py-2"
-            >
-              <Icon path={mdiCellphoneKey} size={0.8} className="text-[var(--text-muted)] shrink-0" />
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm">
-                  {d.label}
-                  <span
-                    className="ml-2 rounded bg-[var(--bg-surface)] px-1.5 py-0.5 align-middle text-[10px] uppercase text-[var(--text-muted)]"
-                    data-testid={`tier-${d.id}`}
-                  >
-                    {tierLabel(d.tier)}
-                  </span>
-                  {d.source === "manual" && (
-                    <span className="ml-2 rounded bg-[var(--bg-surface)] px-1.5 py-0.5 align-middle text-[10px] uppercase text-[var(--text-muted)]">
-                      {i18nT("common.manualSource", undefined, "manual")}
+            <div key={d.id} data-testid={`device-${d.id}`} className="py-1">
+              <ItemRow
+                icon={mdiCellphoneKey}
+                title={d.label}
+                meta={`${i18nT("common.paired", undefined, "paired")} ${formatLastSeen(d.createdAt)} · ${i18nT("common.lastSeen", undefined, "last seen")} ${formatLastSeen(d.lastSeen)}`}
+                status={
+                  <>
+                    <span className="rounded bg-[var(--bg-surface)] px-1.5 py-0.5 align-middle text-[10px] uppercase text-[var(--text-muted)]" data-testid={`tier-${d.id}`}>
+                      {tierLabel(d.tier)}
                     </span>
-                  )}
-                </div>
-                <div className="text-xs text-[var(--text-muted)]">
-                  {i18nT("common.lastSeen", undefined, "last seen")}: {formatLastSeen(d.lastSeen)}
-                </div>
-                <KeyAndCompanions device={d} operator={operator} onRemoveCompanion={(id, cid) => void handleRemoveCompanion(id, cid)} />
-              </div>
-              {!operator ? null : confirmId === d.id ? (
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    className="text-xs text-[var(--danger,#ef4444)] hover:underline disabled:opacity-50"
-                    disabled={revoking === d.id}
-                    onClick={() => handleRevoke(d.id)}
-                  >
-                    {i18nT("common.confirmRevoke", undefined, "Confirm revoke")}
-                  </button>
-                  <button
-                    type="button"
-                    className="text-xs text-[var(--text-muted)] hover:underline"
-                    onClick={() => setConfirmId(null)}
-                  >
-                    {i18nT("common.cancel", undefined, "Cancel")}
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  title={i18nT("common.revokeDevice", undefined, "Revoke device")}
-                  className="shrink-0 text-[var(--text-muted)] hover:text-[var(--danger,#ef4444)]"
-                  onClick={() => setConfirmId(d.id)}
-                >
-                  <Icon path={mdiDelete} size={0.8} />
-                </button>
-              )}
-            </li>
+                    {d.source === "manual" && (
+                      <span className="rounded bg-[var(--bg-surface)] px-1.5 py-0.5 align-middle text-[10px] uppercase text-[var(--text-muted)]">
+                        {i18nT("common.manualSource", undefined, "manual")}
+                      </span>
+                    )}
+                  </>
+                }
+                menu={operator ? [{ label: i18nT("common.unpair", undefined, "Unpair"), danger: true, onSelect: () => { setUnpairError(null); setConfirmId(d.id); } }] : undefined}
+              />
+              <KeyAndCompanions device={d} operator={operator} onRemoveCompanion={(id, cid) => void handleRemoveCompanion(id, cid)} />
+              {unpairError?.id === d.id && <SettingsActionError id={`unpair-err-${d.id}`} testId="unpair-error">{unpairError.message}</SettingsActionError>}
+            </div>
           ))}
-        </ul>
+        </div>
       )}
+      {confirmId && (() => {
+        const d = devices.find((x) => x.id === confirmId);
+        return d ? (
+          <ConfirmDialog
+            title={`Unpair ${d.label}?`}
+            body="It loses access right away. To use it again, pair it with a new code."
+            confirmLabel="Unpair"
+            onCancel={() => setConfirmId(null)}
+            onConfirm={() => void handleRevoke(d.id)}
+          />
+        ) : null;
+      })()}
       {operator && (
         <RevokedDevicesPanel
           devices={revoked}

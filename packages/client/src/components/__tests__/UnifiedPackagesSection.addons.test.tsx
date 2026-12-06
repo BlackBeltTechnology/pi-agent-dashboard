@@ -157,12 +157,12 @@ describe("filters", () => {
 
 describe("tabs", () => {
 	// test-plan #E29
-	it("E29: Installed by default, ?tab=discover selects Discover, an unknown value falls back; labels carry counts", async () => {
+	it("E29: Installed by default, ?tab=discover selects Discover, an unknown value falls back; labels are plain, Updates shows only with updates", async () => {
 		withFeatures([goalFeature(), feature("pkg:npm:a", { packages: [part("npm:a")] })]);
 		const { unmount } = render(<UnifiedPackagesSection />);
 		expect(screen.getByTestId("addons-tab-installed").getAttribute("aria-selected")).toBe("true");
-		expect(screen.getByTestId("addons-tab-installed").textContent).toBe("Installed (2)");
-		expect(screen.getByTestId("addons-tab-updates").textContent).toBe("Updates (0)");
+		expect(screen.getByTestId("addons-tab-installed").textContent).toBe("Installed");
+		expect(screen.queryByTestId("addons-tab-updates")).toBeNull();
 		fireEvent.click(screen.getByTestId("addons-tab-discover"));
 		expect(window.location.search).toBe("?tab=discover");
 		expect(screen.getByTestId("discover-stub")).toBeTruthy();

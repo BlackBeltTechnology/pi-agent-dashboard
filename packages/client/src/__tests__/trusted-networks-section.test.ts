@@ -133,7 +133,9 @@ describe("SettingsPanel → TrustedNetworksSection wire-up (tasks 3.2, 3.5)", ()
  * zero TrustedNetworksSection occurrences inside the General tab block.
  */
 describe("SettingsPanel source layout (task 3.6)", () => {
-  it("TrustedNetworksSection is invoked once, on the Devices page", async () => {
+  // The Devices redesign composes the section's parts itself (the network list with suggestions, the
+  // block-event banner, the unreachable advisory) instead of mounting `<TrustedNetworksSection>`.
+  it("the trusted-networks parts are composed once, on the Devices page", async () => {
     const fs = await import("node:fs");
     const path = await import("node:path");
     const { fileURLToPath } = await import("node:url");
@@ -141,9 +143,10 @@ describe("SettingsPanel source layout (task 3.6)", () => {
     const panelPath = path.resolve(here, "../components/settings/pages/DevicesPage.tsx");
     const source = fs.readFileSync(panelPath, "utf-8");
 
-    // Count `<TrustedNetworksSection` JSX usages (not the `function` def or `export`).
-    const matches = source.match(/<TrustedNetworksSection\b/g) || [];
-    expect(matches).toHaveLength(1);
+    // The retired monolith is not mounted; its parts are, once each.
+    expect(source.match(/<TrustedNetworksSection\b/g) || []).toHaveLength(0);
+    expect(source.match(/<BlockEventTrustBanner\b/g) || []).toHaveLength(1);
+    expect(source.match(/<UnreachableTrustedNetworksAdvisory\b/g) || []).toHaveLength(1);
 
     // The pages that took over the old General tab (Appearance, Chat) must not host it.
     // See changes: reorganize-settings-into-pages, redesign-settings-ux-and-onboarding.

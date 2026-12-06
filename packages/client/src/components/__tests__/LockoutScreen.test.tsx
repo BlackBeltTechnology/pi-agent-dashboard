@@ -35,6 +35,14 @@ describe("19.84 AE84 lockout screen explains itself", () => {
   });
 });
 
+describe("19.133 AE133 the lockout screen unlocks itself", () => {
+  it("AE133: once proof arrives the status line reads Unlocked. Opening setup…", () => {
+    render(<LockoutScreen unlocked />);
+    expect(screen.getByTestId("lock-wait").textContent).toContain("Unlocked. Opening setup…");
+    expect(screen.getByTestId("lock-wait").textContent).not.toContain("Waiting");
+  });
+});
+
 describe("19.85 AE85 expired authorization copy", () => {
   it("warns that access expired, without a number of hours, above the command", () => {
     render(<LockoutScreen expired />);
@@ -72,6 +80,41 @@ describe("lockout probe", () => {
     expect(result.current).toMatchObject({ reason: "local_proof_required", expired: true });
     body = { ok: true };
     await act(async () => { await vi.advanceTimersByTimeAsync(2100); });
+    // Proof arrived: "Unlocked" first, the app one moment later (no reload).
+    expect(result.current).toMatchObject({ reason: "local_proof_required", unlocked: true });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
     expect(result.current).toBeNull();
+  });
+
+  it("AP4: polls /api/health every 2 s (30 calls a minute) for 10 simulated minutes and unlocks within one poll of proof arriving", async () => {
+    let body: unknown = { localProof: "required" };
+    const fetchImpl = vi.fn(() => json(body));
+    const { result } = renderHook(() => useNetworkDenied("offline", "", { fetchImpl: fetchImpl as never }));
+    await act(async () => {});
+    const first = fetchImpl.mock.calls.length;
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    const perMinute = fetchImpl.mock.calls.length - first;
+    expect(perMinute).toBeGreaterThanOrEqual(29);
+    expect(perMinute).toBeLessThanOrEqual(31);
+    await act(async () => { await vi.advanceTimersByTimeAsync(9 * 60_000); });
+    expect(result.current).toMatchObject({ reason: "local_proof_required" });
+    body = { ok: true };
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+    expect(result.current).toMatchObject({ unlocked: true });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+    expect(result.current).toBeNull();
+  });
+
+  it("AX14: network errors while locked keep the screen locked and polling continues", async () => {
+    let fail = false;
+    const fetchImpl = vi.fn(() => (fail ? Promise.reject(new Error("net")) : json({ localProof: "required" })));
+    const { result } = renderHook(() => useNetworkDenied("offline", "", { fetchImpl: fetchImpl as never }));
+    await act(async () => {});
+    expect(result.current).toMatchObject({ reason: "local_proof_required" });
+    fail = true;
+    const before = fetchImpl.mock.calls.length;
+    await act(async () => { await vi.advanceTimersByTimeAsync(6_100); });
+    expect(fetchImpl.mock.calls.length - before).toBeGreaterThanOrEqual(3);
+    expect(result.current).toMatchObject({ reason: "local_proof_required" });
   });
 });

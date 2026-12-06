@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { firstRowAction, menuHas, rowAction } from "../../../__tests__/provider-row-actions.js";
 import { PROVIDER_AUTH_EVENT, useProvidersReady } from "../../../hooks/useProvidersReady.js";
 import { SettingsPanel } from "../SettingsPanel.js";
 
@@ -182,7 +183,9 @@ describe("settings persistence after the reorganisation", () => {
   it("attributes a watchdog edit to the Remote access chip", async () => {
     await openPanel("Remote access");
 
-    await toggle(/Enable Watchdog/i);
+    // "Keep the link alive" now sits under Remote access › Advanced.
+    fireEvent.click(await screen.findByRole("button", { name: /^Advanced/ }));
+    fireEvent.click(await screen.findByRole("switch", { name: "Keep the link alive" }));
 
     const saveBar = await waitFor(() => screen.getByTestId("settings-save-bar"));
     expect(within(saveBar).getByRole("button", { name: "Remote access" })).toBeTruthy();
@@ -339,13 +342,31 @@ describe("settings panel — custom-provider writes dispatch provider-auth-event
     stop();
   });
 
+  it("10.2 (#1216) Remove asks first: the dialog names the provider, Keep it deletes nothing, Remove provider deletes once", async () => {
+    pc = { providers: { "custom-llm": { baseUrl: "https://api.example.com/v1", apiKey: "sk-real", api: "openai-completions" } } };
+    stubProviderFetch();
+    await openPanelOnProviders();
+    const row = await waitFor(() => {
+      const r = document.querySelector('[data-testid="provider-row"]') as HTMLElement | null;
+      if (!r) throw new Error("no row");
+      return r;
+    });
+    await rowAction(row, "Remove", false);
+    const dialog = await screen.findByTestId("provider-remove-confirm");
+    expect(dialog.textContent).toContain("Remove custom-llm?");
+    fireEvent.click(screen.getByTestId("provider-remove-confirm-cancel"));
+    expect(providersDeletes()).toHaveLength(0);
+    await rowAction(row, "Remove");
+    await waitFor(() => expect(providersDeletes()).toHaveLength(1));
+  });
+
   it("E3 dispatches when a custom endpoint is deleted from its row", async () => {
     pc = { providers: { "custom-llm": { baseUrl: "https://api.example.com/v1", apiKey: "sk-real", api: "openai-completions" } } };
     stubProviderFetch();
     const { events, stop } = trackProviderEvents();
     await openPanelOnProviders();
 
-    fireEvent.click(await screen.findByText("Remove"));
+    await firstRowAction(document.body, "Remove");
 
     await waitFor(() => expect(events).toHaveLength(1));
     expect(providersDeletes()).toHaveLength(1);

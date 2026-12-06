@@ -4,13 +4,13 @@ import pathNode from "node:path";
 import type { ServerToBrowserMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { AccessPlaneRegistry, type DeferredAccessPlane, type HeldAccessPlane } from "../access-plane.js";
+import { type PromptOutcome, promptOutcomeOf, promptOutcomeRow } from "../containment-gate.js";
 import {
   type DenialContext,
   GRANT_MAX_WAITERS_PER_ENTRY,
   GrantCoordinator,
   type GrantCoordinatorDeps,
 } from "../grant-coordinator.js";
-import { type PromptOutcome, promptOutcomeOf, promptOutcomeRow } from "../containment-gate.js";
 import { GRANT_ENTRY_TTL_MS } from "../pending-grant-registry.js";
 
 /**

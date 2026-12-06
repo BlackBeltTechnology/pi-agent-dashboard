@@ -5,6 +5,7 @@
 import type { GrantRequestMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { yoloStatus } from "../../../lib/access-grants/yolo-status.js";
 import { GrantPromptDialog } from "../GrantPromptDialog.js";
 
 const activate = vi.hoisted(() => vi.fn());
@@ -186,5 +187,25 @@ describe("held countdown, queue, dismissal, write wording, cwd (ported from the 
     expect(screen.getByTestId("grant-trust").textContent).toContain("pi will run any extension or server in this folder.");
     fireEvent.click(screen.getByTestId("grant-allow"));
     expect(onAnswer).toHaveBeenCalledWith("allow-always", ROOT, true);
+  });
+});
+
+describe("19.154 AE154 a second surface adds rather than restarts", () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(2026, 11, 1, 15, 12)); });
+  afterEach(() => { vi.useRealTimers(); yoloStatus.publish({ available: true, durationsMinutes: [15, 30, 60], session: null }); });
+
+  it("AE154: root A running with 10:00 left; a prompt for root B starts a fresh 1 hour activation on root B (the server adds it to the same session)", async () => {
+    const A = "~/Projects/Pi-Packages/pi-kb-indexer";
+    const now = Date.now();
+    yoloStatus.publish({ available: true, durationsMinutes: [15, 30, 60], session: { source: "operator", activatedAt: now - 5 * 60_000, expiresAt: now + 10 * 60_000, unscoped: false, roots: [{ path: A, addedAt: now - 5 * 60_000 }] } });
+    const onAnswer = show(fs("b", `${ROOT}/x.ts`, proj));
+    fireEvent.click(screen.getByTestId("grant-stop"));
+    fireEvent.change(screen.getByRole("combobox", { name: "Duration" }), { target: { value: "60" } });
+    fireEvent.click(screen.getByTestId("grant-allow"));
+    await vi.waitFor(() => expect(onAnswer).toHaveBeenCalledWith("allow-once", `${ROOT}/x.ts`, undefined));
+    expect(activate).toHaveBeenCalledTimes(1);
+    expect(activate).toHaveBeenCalledWith(expect.objectContaining({ durationMinutes: 60, root: ROOT }));
+    // The request names ONLY root B: root A is never re-sent or removed by this surface.
+    expect(JSON.stringify(activate.mock.calls[0][0])).not.toContain("pi-kb-indexer");
   });
 });

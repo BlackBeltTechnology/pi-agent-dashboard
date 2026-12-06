@@ -11,6 +11,7 @@ One row per file.
 | `acp-session.spec.ts` | → `acp-session.spec.ts.AGENTS.md` |
 | `acp-spawn-picker.spec.ts` | → `acp-spawn-picker.spec.ts.AGENTS.md` |
 | `agent-credential-refusal.spec.ts` | → `agent-credential-refusal.spec.ts.AGENTS.md` |
+| `agent-instructions.spec.ts` | Folder settings › Agent instructions (docker harness): AF32 browser Back walks `?file=` selections (not `/`); AF33 at 375 px the file list stacks above the editor at content width, no `tree-gutter`/back control. Plants AGENTS.md files in `/fixtures/sample-git` via `docker exec` and removes only what it planted. See change: redesign-settings-ux-and-onboarding (19.165, 19.166). |
 | `agent-path-gate.spec.ts` | → `agent-path-gate.spec.ts.AGENTS.md` |
 | `agent-secret-guards.spec.ts` | → `agent-secret-guards.spec.ts.AGENTS.md` |
 | `agent-teams-core.spec.ts` | L3 (add-agent-teams-core, test-plan S133/S134): a faux-scrip… → see `agent-teams-core.spec.ts.AGENTS.md` |
@@ -43,8 +44,6 @@ One row per file.
 | `editor-pane-chrome.spec.ts` | Editor-pane chrome L3 (pane bar, document bar, rail Search… → see `editor-pane-chrome.spec.ts.AGENTS.md` |
 | `editor-pane-file-handler.spec.ts` | → `editor-pane-file-handler.spec.ts.AGENTS.md` |
 | `electron-pages-trusted-types.spec.ts` | F6: Electron bundled pages (`file://`, stubbed preload bridg… → see `electron-pages-trusted-types.spec.ts.AGENTS.md` |
-| `first-run-create-project.spec.ts` | → `first-run-create-project.spec.ts.AGENTS.md` |
-| `first-run-skip-providers.spec.ts` | → `first-run-skip-providers.spec.ts.AGENTS.md` |
 | `flow-code-node-tools.spec.ts` | → `flow-code-node-tools.spec.ts.AGENTS.md` |
 | `flows-host-state-primitives.spec.ts` | → `flows-host-state-primitives.spec.ts.AGENTS.md` |
 | `folder-banner-contrast.spec.ts` | L3 retrust banner on untrusted `sample-hook-ok`: #F1 contrast (text 4.5, gl… → see `folder-banner-contrast.spec.ts.AGENTS.md` |
@@ -84,7 +83,7 @@ One row per file.
 | `access-grants-revoke.spec.ts` | → `access-grants-revoke.spec.ts.AGENTS.md` |
 | `access-provisioning.spec.ts` | → `access-provisioning.spec.ts.AGENTS.md` |
 | `add-folder-file-manager.spec.ts` | → `add-folder-file-manager.spec.ts.AGENTS.md` |
-| `access-grant-dialog.spec.ts` | → `access-grant-dialog.spec.ts.AGENTS.md` |
+| `access-grant-dialog.spec.ts` | → `access-grant-dialog.spec.ts.AGENTS.md` Folder access (not /settings/access) is the Stop asking surface; other retired-surface selectors in this spec still need a pass. See change: redesign-settings-ux-and-onboarding (13.3, 13.4). |
 | `archive-fold.spec.ts` | → `archive-fold.spec.ts.AGENTS.md` |
 | `pin-does-not-resurrect-archived.spec.ts` | → `pin-does-not-resurrect-archived.spec.ts.AGENTS.md` |
 | `asciidoc-preview.spec.ts` | → `asciidoc-preview.spec.ts.AGENTS.md` |
@@ -256,6 +255,7 @@ One row per file.
 | `scroll-to-top.spec.ts` | → `scroll-to-top.spec.ts.AGENTS.md` |
 | `services-settings.spec.ts` | → `services-settings.spec.ts.AGENTS.md` |
 | `session-actions-menu.spec.ts` | → `session-actions-menu.spec.ts.AGENTS.md` |
+| `setup-flow.spec.ts` | L3 #AF24-#AF30 (19.157-19.163): setup on the start page: resumable at Default model, Settings Get started count follows a save, greeting + Welcome beside the sidebar, Skip setup = one visit, same page on return, nothing after Finish, phone one column ≥44 px. State steered with route fixtures (status/models/config). Retires `first-run-create-project` + `first-run-skip-providers` (old checklist). See change: redesign-settings-ux-and-onboarding. |
 | `session-context-injection.spec.ts` | → `session-context-injection.spec.ts.AGENTS.md` |
 | `session-deep-link-embed.spec.ts` | L3 #F10-#F13, #F17, #F20: `?embed=1` hides the sidebar (desk… → see `session-deep-link-embed.spec.ts.AGENTS.md` |
 | `session-ended-orphan-heal.spec.ts` | → `session-ended-orphan-heal.spec.ts.AGENTS.md` |
@@ -337,3 +337,5 @@ One row per file.
 | `untrusted-content-guard-posture.spec.ts` | → `untrusted-content-guard-posture.spec.ts.AGENTS.md` |
 | `untrusted-content-guard-project-layer.spec.ts` | → `untrusted-content-guard-project-layer.spec.ts.AGENTS.md` |
 | `prompt-draft-persistence.spec.ts` | #1117 prompt-answer drafts: Other text survives a session sw… → see `prompt-draft-persistence.spec.ts.AGENTS.md` |
+
+| `stop-asking-and-lockout.spec.ts` | 19.153 Stop asking shared across Folder settings / Settings / session header pill; 19.155-156 lockout screen replaces the app on `/`, `/settings/server`, `/setup` and unlocks itself ("Unlocked. Opening setup…", 0 navigations). See change: redesign-settings-ux-and-onboarding (13.4). |

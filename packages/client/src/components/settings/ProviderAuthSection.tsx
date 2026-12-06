@@ -36,13 +36,10 @@ import { parseVertexBaseUrl } from "@blackbelt-technology/pi-dashboard-shared/ve
 import {
   mdiAlert,
   mdiCheck,
-  mdiClockOutline,
-  mdiDelete,
   mdiInformationOutline,
+  mdiKey,
   mdiKeyPlus,
   mdiLoading,
-  mdiLogout,
-  mdiPencil,
   mdiRefresh,
 } from "@mdi/js";
 import { Icon } from "@mdi/react";
@@ -55,6 +52,7 @@ import { type ProviderHealth, refreshProviderModels, testProvider } from "../../
 import { claudeCompatStore } from "../../lib/claude-compat/claude-compat-store.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { logRejection } from "../../lib/report-error.js";
+import { copyText } from "../../lib/util/clipboard.js";
 import { InlineMessage } from "../primitives/InlineMessage.js";
 import { Toast, type ToastVariant, useToast } from "../primitives/Toast.js";
 import {
@@ -63,6 +61,7 @@ import {
   ClaudeCompatUninstallNotice,
   compatSaveFailedText,
 } from "./ClaudeCompatControls.js";
+import { BTN, ConfirmDialog, ItemRow, type MenuAction } from "./kit/index.js";
 import {
   type AddDialogFlowState,
   type CustomEndpointInput,
@@ -341,13 +340,25 @@ function relativeExpiry(expires: number): string {
 
 // ── Main component ───────────────────────────────────────────────────────────
 
-export function ProviderAuthSection({ onCredentialsChanged }: {
+export function ProviderAuthSection({ onCredentialsChanged, addOnly, addRequest, inlineAdd = true, onOpenModelProxy }: {
   /**
    * Fired after a credential write lands (API-key save/removal, custom-endpoint
    * write, OAuth or device-code completion) so the owner can refetch the model
    * catalogue. See change: settings-default-model-without-session.
    */
   onCredentialsChanged?: () => void;
+  /**
+   * Setup flow ("Other provider", "Sign in and test"): render ONLY the Add provider dialog, opened at
+   * the picker (`initial: null`) or a provider's pane, and call `onClose` when it closes.
+   * See change: redesign-settings-ux-and-onboarding (task 17.2).
+   */
+  addOnly?: { initial: string | null; onClose: () => void };
+  /** The Providers page owns the "Add provider" button (page header); each increment opens the picker. */
+  addRequest?: number;
+  /** `false` hides the in-section Add button (the page header has it). */
+  inlineAdd?: boolean;
+  /** Shows the "Share these models … Model proxy" link under the list. */
+  onOpenModelProxy?: () => void;
 } = {}) {
   const [statuses, setStatuses] = useState<ProviderAuthStatus[]>([]);
   // Set when fetchStatus fails (non-ok, non-array, network). The section stays
@@ -367,7 +378,14 @@ export function ProviderAuthSection({ onCredentialsChanged }: {
   const [loading, setLoading] = useState(true);
   // undefined = closed · null = picker · string = the selected provider's pane
   // (or the custom-endpoint sentinel).
-  const [dialogProvider, setDialogProvider] = useState<string | null | undefined>(undefined);
+  const [dialogProvider, setDialogProvider] = useState<string | null | undefined>(addOnly ? addOnly.initial : undefined);
+  const addOnlyOnClose = addOnly?.onClose;
+  useEffect(() => {
+    if (addOnlyOnClose && dialogProvider === undefined) addOnlyOnClose();
+  }, [addOnlyOnClose, dialogProvider]);
+  useEffect(() => {
+    if (addRequest) setDialogProvider(null);
+  }, [addRequest]);
   // The Edit dialog's subject (every row's Edit opens it); null = closed.
   const [editing, setEditing] = useState<{ source: "auth" | "custom"; id: string } | null>(null);
   // D4 — section-owned flow state, keyed per provider. Two concurrent flows
@@ -865,6 +883,22 @@ export function ProviderAuthSection({ onCredentialsChanged }: {
     if (entry) editTarget = { source: "custom", name: editing.id, entry };
   }
 
+  const addDialog = (
+    <ProviderAddDialog
+      providerId={dialogProvider}
+      statuses={statuses}
+      flows={flows}
+      onClose={() => setDialogProvider(undefined)}
+      onSelectProvider={(id) => setDialogProvider(id)}
+      onStartFlow={(id, domain) => void startFlow(id, domain).catch(logRejection("ProviderAuthSection.startFlow"))}
+      onSendInput={sendFlowInput}
+      onCancelFlow={(id, flowId) => void cancelFlow(id, flowId).catch(logRejection("ProviderAuthSection.cancelFlow"))}
+      onSaveApiKey={saveApiKey}
+      onSaveCustomEndpoint={saveCustomEndpoint}
+    />
+  );
+  if (addOnly) return addDialog;
+
   return (
     <div className="space-y-4">
       <Toast messages={messages} onDismiss={dismissToast} />
@@ -926,8 +960,8 @@ export function ProviderAuthSection({ onCredentialsChanged }: {
         </InlineMessage>
       )}
 
-      {/* Add-provider — the single entry point (provider-add-flow) */}
-      <div className="flex items-center justify-between gap-2">
+      {/* Add-provider — the single entry point (provider-add-flow); on the Providers page it is the page action. */}
+      {inlineAdd && <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           data-testid="add-provider-button"
@@ -940,7 +974,7 @@ export function ProviderAuthSection({ onCredentialsChanged }: {
             {i18nT("providers.availableCount", { count: selectableCount }, `${selectableCount} available`)}
           </span>
         </button>
-      </div>
+      </div>}
 
       {/* X7 — a failed/malformed status renders inline, never an ErrorBoundary,
           and never hides the custom-endpoint source below. */}
@@ -1002,16 +1036,8 @@ export function ProviderAuthSection({ onCredentialsChanged }: {
           severity="info"
           icon={mdiInformationOutline}
           testId="catalogue-fallback-notice"
-          title={i18nT("providers.catalogueFallbackTitle", undefined, "Showing built-in providers only.")}
-        >
-          <div>
-            {i18nT(
-              "providers.catalogueFallbackBody",
-              undefined,
-              "No provider catalogue has arrived from a pi session yet, so providers added by extensions and environment-variable hints are not listed. They appear once a session reports its catalogue.",
-            )}
-          </div>
-        </InlineMessage>
+          title={i18nT("providers.catalogueFallbackTitle", undefined, "More providers appear after your first session starts.")}
+        />
       )}
 
       {catalogueUnavailable && (
@@ -1071,18 +1097,17 @@ export function ProviderAuthSection({ onCredentialsChanged }: {
         </div>
       ) : null}
 
-      <ProviderAddDialog
-        providerId={dialogProvider}
-        statuses={statuses}
-        flows={flows}
-        onClose={() => setDialogProvider(undefined)}
-        onSelectProvider={(id) => setDialogProvider(id)}
-        onStartFlow={(id, domain) => void startFlow(id, domain).catch(logRejection("ProviderAuthSection.startFlow"))}
-        onSendInput={sendFlowInput}
-        onCancelFlow={(id, flowId) => void cancelFlow(id, flowId).catch(logRejection("ProviderAuthSection.cancelFlow"))}
-        onSaveApiKey={saveApiKey}
-        onSaveCustomEndpoint={saveCustomEndpoint}
-      />
+      {onOpenModelProxy && (
+        <p className="text-[13px] text-[var(--text-secondary)]" data-testid="providers-proxy-link-line">
+          {i18nT("providers.shareModels", undefined, "Share these models with other apps in")}{" "}
+          <button type="button" data-testid="providers-proxy-link" onClick={onOpenModelProxy} className="focus-ring font-semibold text-[var(--accent-primary)] hover:underline">
+            {i18nT("providers.modelProxyLink", undefined, "Models, Model proxy")}
+          </button>
+          .
+        </p>
+      )}
+
+      {addDialog}
 
       {editTarget && (
         <ProviderEditDialog
@@ -1107,6 +1132,7 @@ export function ProviderAuthSection({ onCredentialsChanged }: {
 
 // ── Auth rows (subscription / api-key / environment) ─────────────────────────
 
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one row = credential kinds + menu + confirm
 function AuthRow({ provider, kind, onChanged, showToast, onCompatSaveFailed, onEdit, onRemoveKey }: {
   provider: ProviderAuthStatus;
   kind: RowKind;
@@ -1144,83 +1170,72 @@ function AuthRow({ provider, kind, onChanged, showToast, onCompatSaveFailed, onE
       ? i18nT("providers.badgeEnvironment", undefined, "Environment")
       : i18nT("providers.badgeApiKey", undefined, "API key");
 
+  const [confirming, setConfirming] = useState(false);
+  const isSignOut = kind === "subscription" && provider.authenticated;
+  const canRemove = kind === "api-key";
+  const details = [provider.name, badgeLabel, provider.maskedKey, provider.envVar, provider.id].filter(Boolean).join(" · ");
+  const menu: MenuAction[] = [
+    { label: i18nT("providers.copyDetails", undefined, "Copy details"), onSelect: () => void copyText(details) },
+    ...(isSignOut ? [{ label: i18nT("common.signOut", undefined, "Sign Out"), danger: true, onSelect: () => setConfirming(true) }] : []),
+    ...(canRemove ? [{ label: i18nT("common.remove", undefined, "Remove"), danger: true, onSelect: () => setConfirming(true) }] : []),
+  ];
+  const busy = signOut.pending || remove.pending;
+
   return (
-    <div className="flex flex-col gap-1 p-3 rounded bg-[var(--bg-tertiary)] border border-[var(--border-primary)]" data-testid="provider-row" data-row-id={provider.id} data-row-source="auth">
-      <div className="flex items-center gap-3">
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-medium text-[var(--text-primary)]">{provider.name}</span>
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-secondary)] text-[var(--text-secondary)]" data-testid="provider-badge">
-              {badgeLabel}
-            </span>
-          </div>
-          <div className="flex items-center gap-1 text-xs text-[var(--text-muted)]">
-            {/* expires === null is a PERMANENT credential (e.g. OpenRouter): it
-                renders NO countdown and NO "expired" state, so the null
-                check is explicit rather than truthy. */}
-            {kind === "subscription" && provider.expires != null && (
-              <>
-                <Icon path={mdiClockOutline} size={0.45} />
-                {relativeExpiry(provider.expires)}
-              </>
-            )}
+    <div className="flex flex-col gap-1" data-testid="provider-row" data-row-id={provider.id} data-row-source="auth">
+      <ItemRow
+        icon={mdiKey}
+        title={provider.name}
+        testId={`provider-${provider.id}`}
+        meta={(
+          <>
+            <span data-testid="provider-badge">{badgeLabel}</span>
+            {/* expires === null is a PERMANENT credential (e.g. OpenRouter): it renders NO countdown and NO
+                "expired" state, so the null check is explicit rather than truthy. */}
+            {kind === "subscription" && provider.expires != null && <> · {relativeExpiry(provider.expires)}</>}
             {kind === "environment" && (
-              <span>
-                {provider.envVar
-                  ? i18nT("providers.fromEnvVar", { envVar: provider.envVar }, `from ${provider.envVar}`)
-                  : provider.authLabel
-                    ? provider.authLabel
-                    : i18nT("providers.ambientMechanism", undefined, "application default credentials · not stored by pi")}
-              </span>
+              <> · {provider.envVar
+                ? i18nT("providers.fromEnvVar", { envVar: provider.envVar }, `from ${provider.envVar}`)
+                : provider.authLabel
+                  ? provider.authLabel
+                  : i18nT("providers.ambientMechanism", undefined, "application default credentials · not stored by pi")}</>
             )}
-            {kind === "api-key" && provider.maskedKey && (
-              <code className="font-mono">{provider.maskedKey}</code>
-            )}
-            {envSummary && (
-              <span data-testid="provider-env-summary">{provider.maskedKey ? ` · ${envSummary}` : envSummary}</span>
-            )}
-          </div>
-          {envWarning && (
-            <div className="flex items-center gap-1 mt-0.5 text-xs text-[var(--severity-warning-fg)]" data-testid="provider-env-not-ready">
-              <Icon path={mdiAlert} size={0.45} />
-              {envWarning}
-            </div>
-          )}
+            {kind === "api-key" && provider.maskedKey && <> · <code className="font-mono">{provider.maskedKey}</code></>}
+            {envSummary && <span data-testid="provider-env-summary">{provider.maskedKey ? ` · ${envSummary}` : ` · ${envSummary}`}</span>}
+          </>
+        )}
+        status={kind === "subscription" && provider.authenticated ? (
+          <span className="flex items-center gap-1 text-[12px] text-[var(--severity-success-fg)]">
+            <Icon path={mdiCheck} size={0.5} /> {i18nT("connection.connected", undefined, "Connected")}
+          </span>
+        ) : undefined}
+        action={<EditButton onClick={onEdit} disabled={busy} />}
+        menu={menu}
+      />
+      {envWarning && (
+        <div className="flex items-center gap-1 pl-[30px] text-xs text-[var(--severity-warning-fg)]" data-testid="provider-env-not-ready">
+          <Icon path={mdiAlert} size={0.45} />
+          {envWarning}
         </div>
-        <div className="flex items-center gap-2">
-          {kind === "subscription" && provider.authenticated && (
-            <span className="flex items-center gap-1 text-xs text-green-400">
-              <Icon path={mdiCheck} size={0.5} /> {i18nT("connection.connected", undefined, "Connected")}
-            </span>
-          )}
-          <EditButton onClick={onEdit} />
-          {kind === "subscription" && provider.authenticated && (
-            <button
-              onClick={signOut.bind.onClick}
-              disabled={signOut.pending}
-              className="flex items-center gap-1 px-2 py-1 text-xs rounded bg-[var(--bg-secondary)] hover:bg-red-900/30 text-[var(--text-muted)] hover:text-red-400 border border-[var(--border-secondary)] disabled:opacity-50"
-            >
-              <Icon path={mdiLogout} size={0.5} />
-              {i18nT("common.signOut", undefined, "Sign Out")}
-            </button>
-          )}
-          {kind === "api-key" && (
-            <button
-              onClick={remove.bind.onClick}
-              disabled={remove.pending}
-              className="flex items-center gap-1 px-2 py-1 text-xs rounded bg-[var(--bg-secondary)] hover:bg-red-900/30 text-[var(--text-muted)] hover:text-red-400 border border-[var(--border-secondary)] disabled:opacity-50"
-            >
-              <Icon path={mdiDelete} size={0.5} />
-              {i18nT("common.remove", undefined, "Remove")}
-            </button>
-          )}
-        </div>
-      </div>
+      )}
 
       {/* Claude subscription compat — only on the authenticated anthropic subscription row.
           See change: retire-anthropic-messages-bridge. */}
       {onCompatSaveFailed && kind === "subscription" && provider.authenticated && (
         <ClaudeCompatRowControl onSaveFailed={onCompatSaveFailed} />
+      )}
+      {confirming && (
+        <ConfirmDialog
+          testId="provider-remove-confirm"
+          title={isSignOut ? i18nT("providers.signOutConfirmTitle", { name: provider.name }, `Sign out of ${provider.name}?`) : i18nT("providers.removeConfirmTitle", { name: provider.name }, `Remove ${provider.name}?`)}
+          body={isSignOut
+            ? i18nT("providers.signOutConfirmBody", undefined, "Its models disappear from the model picker. Sessions using them keep running until they end.")
+            : i18nT("providers.removeConfirmBody", undefined, "Its models disappear from the model picker. Sessions using them keep running until they end. Your key stays in the vault until you delete it there.")}
+          confirmLabel={isSignOut ? i18nT("common.signOut", undefined, "Sign Out") : i18nT("providers.removeProvider", undefined, "Remove provider")}
+          cancelLabel={i18nT("providers.keepIt", undefined, "Keep it")}
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => { setConfirming(false); (isSignOut ? signOut : remove).bind.onClick(); }}
+        />
       )}
     </div>
   );
@@ -1229,13 +1244,7 @@ function AuthRow({ provider, kind, onChanged, showToast, onCompatSaveFailed, onE
 /** The row's Edit control — every row has one; it opens the provider dialog. */
 function EditButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className="flex items-center gap-1 px-2 py-1 text-xs rounded bg-[var(--bg-secondary)] hover:bg-[var(--bg-tertiary)] text-[var(--text-secondary)] border border-[var(--border-secondary)] disabled:opacity-50"
-    >
-      <Icon path={mdiPencil} size={0.45} />
+    <button type="button" onClick={onClick} disabled={disabled} className={`${BTN} disabled:opacity-50`}>
       {i18nT("common.edit", undefined, "Edit")}
     </button>
   );
@@ -1250,7 +1259,7 @@ function RefreshModelsButton({ refreshing, disabled, onClick }: { refreshing: bo
       disabled={refreshing || disabled}
       data-testid="provider-refresh-models"
       title={i18nT("providers.refreshModelsHint", undefined, "Re-fetch this provider's model list in every session")}
-      className="flex items-center gap-1 px-2 py-1 text-xs rounded bg-[var(--bg-secondary)] hover:bg-[var(--bg-tertiary)] text-[var(--text-secondary)] border border-[var(--border-secondary)] disabled:opacity-50"
+      className={`${BTN} disabled:opacity-50`}
     >
       <Icon path={refreshing ? mdiLoading : mdiRefresh} size={0.45} className={refreshing ? "animate-spin" : undefined} />
       {refreshing
@@ -1262,6 +1271,7 @@ function RefreshModelsButton({ refreshing, disabled, onClick }: { refreshing: bo
 
 // ── Custom-endpoint row ──────────────────────────────────────────────────────
 
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one row = write state + health + menu
 function CustomEndpointRow({ name, entry, baseName, health, pending, onRefreshModels, onRefreshed, onEdit, onRemove, removePending }: {
   name: string;
   entry: ProviderListEntry;
@@ -1329,49 +1339,57 @@ function CustomEndpointRow({ name, entry, baseName, health, pending, onRefreshMo
         : null;
   const copyName = entry.displayName || (entry.copyOf && name.startsWith(`${entry.copyOf}-`) ? name.slice(entry.copyOf.length + 1) : name);
 
-  return (
-    <div className="flex flex-col gap-1 p-3 rounded bg-[var(--bg-tertiary)] border border-[var(--border-primary)]" data-testid="provider-row" data-row-id={name} data-row-source="custom">
-      <div className="flex items-center gap-3">
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-medium text-[var(--text-primary)]">{isCopy ? `${baseName ?? entry.copyOf} · ${copyName}` : name}</span>
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-secondary)] text-[var(--text-secondary)]" data-testid="provider-badge">
-              {isCopy ? i18nT("providers.badgeCopy", undefined, "Copy") : i18nT("providers.badgeCustom", undefined, "Custom endpoint")}
-            </span>
-            {!isCopy && <ProviderHealthPill view={view} />}
-          </div>
-          {!isCopy && (
-            <div className="text-xs text-[var(--text-muted)]">
-              <code className="font-mono">{entry.baseUrl}</code>
-              {entry.api ? <> · {entry.api}</> : null}
-            </div>
-          )}
-          {warning && (
-            <div className="flex items-center gap-1 mt-0.5 text-xs text-[var(--severity-warning-fg)]" data-testid="provider-copy-warning">
-              <Icon path={mdiAlert} size={0.45} />
-              {warning}
-            </div>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          {!isCopy && <RefreshModelsButton refreshing={refreshing} disabled={removePending} onClick={() => void refreshModels()} />}
-          <EditButton onClick={onEdit} disabled={refreshing} />
-          <button
-            onClick={onRemove}
-            disabled={removePending}
-            className="flex items-center gap-1 px-2 py-1 text-xs rounded bg-[var(--bg-secondary)] hover:bg-red-900/30 text-[var(--text-muted)] hover:text-red-400 border border-[var(--border-secondary)] disabled:opacity-50"
-          >
-            <Icon path={mdiDelete} size={0.5} />
-            {i18nT("common.remove", undefined, "Remove")}
-          </button>
-        </div>
-      </div>
+  const [confirming, setConfirming] = useState(false);
+  const title = isCopy ? `${baseName ?? entry.copyOf} · ${copyName}` : name;
+  const details = [title, entry.baseUrl, entry.api].filter(Boolean).join(" · ");
+  const menu: MenuAction[] = [
+    { label: i18nT("providers.copyDetails", undefined, "Copy details"), onSelect: () => void copyText(details) },
+    { label: i18nT("common.remove", undefined, "Remove"), danger: true, onSelect: () => setConfirming(true) },
+  ];
 
+  return (
+    <div className="flex flex-col gap-1" data-testid="provider-row" data-row-id={name} data-row-source="custom">
+      <ItemRow
+        icon={mdiKey}
+        title={title}
+        testId={`provider-${name}`}
+        meta={(
+          <>
+            <span data-testid="provider-badge">{isCopy ? i18nT("providers.badgeCopy", undefined, "Copy") : i18nT("providers.badgeCustom", undefined, "Custom endpoint")}</span>
+            {!isCopy && <> · <code className="font-mono">{entry.baseUrl}</code>{entry.api ? <> · {entry.api}</> : null}</>}
+          </>
+        )}
+        status={!isCopy ? <ProviderHealthPill view={view} /> : undefined}
+        action={(
+          <>
+            {!isCopy && <RefreshModelsButton refreshing={refreshing} disabled={removePending} onClick={() => void refreshModels()} />}
+            <EditButton onClick={onEdit} disabled={refreshing} />
+          </>
+        )}
+        menu={menu}
+      />
+      {warning && (
+        <div className="flex items-center gap-1 pl-[30px] text-xs text-[var(--severity-warning-fg)]" data-testid="provider-copy-warning">
+          <Icon path={mdiAlert} size={0.45} />
+          {warning}
+        </div>
+      )}
       {error && (
-        <div className="flex items-center gap-1 mt-1 text-xs text-red-400" data-testid="provider-refresh-error">
+        <div className="flex items-center gap-1 pl-[30px] text-xs text-[var(--severity-error-fg)]" data-testid="provider-refresh-error">
           <Icon path={mdiAlert} size={0.45} />
           {error}
         </div>
+      )}
+      {confirming && (
+        <ConfirmDialog
+          testId="provider-remove-confirm"
+          title={i18nT("providers.removeConfirmTitle", { name: title }, `Remove ${title}?`)}
+          body={i18nT("providers.removeConfirmBody", undefined, "Its models disappear from the model picker. Sessions using them keep running until they end. Your key stays in the vault until you delete it there.")}
+          confirmLabel={i18nT("providers.removeProvider", undefined, "Remove provider")}
+          cancelLabel={i18nT("providers.keepIt", undefined, "Keep it")}
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => { setConfirming(false); onRemove(); }}
+        />
       )}
     </div>
   );

@@ -4,11 +4,11 @@ import { KnownServersSection } from "../../connectivity/KnownServersSection.js";
 import { Section } from "./page-parts.js";
 
 
-/** One merged "Servers" section: saved + discovered servers by identity (see change: group-servers-by-identity). */
+/** One merged "Known dashboards" section (was "Servers"): saved + discovered servers by identity (see change: group-servers-by-identity). */
 export function ServersTab() {
   const { t } = useI18n();
   return (
-    <Section title={t("settings.servers", undefined, "Servers")}>
+    <Section title={t("settings.knownDashboards", undefined, "Known dashboards")}>
       <KnownServersSection />
     </Section>
   );

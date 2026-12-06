@@ -136,6 +136,23 @@ describe("five-group verb taxonomy (test-plan #E5, #E7)", () => {
   });
 });
 
+describe("maintenance contributions live in Folder settings (task 16.2, scenario 19.57 AE57)", () => {
+  it("AE57: a contributed maintenance item (Index now) is not rendered by the folder menu", () => {
+    const store = createFolderMenuStore();
+    render(
+      <Harness
+        store={store}
+        items={[{ id: "pin", group: "directory", label: "Folder settings", icon: mdiPin, onSelect: () => {} }]}
+      >
+        <Section pluginId="kb-plugin" item={contribution({ id: "kb-reindex", group: "maintenance", label: "Index now", icon: mdiRefresh })} />
+      </Harness>,
+    );
+    expect(store.getItems(CWD).map((i) => i.id)).toEqual(["kb-reindex"]); // still registered for Folder settings
+    expect(screen.queryByTestId("folder-menu-group-maintenance")).toBeNull();
+    expect(screen.queryByTestId("folder-menu-item-kb-reindex")).toBeNull();
+  });
+});
+
 describe("badge and disabled rendering (test-plan #E17, #E18)", () => {
   it("E17: a badge renders and forms part of the item's accessible name", () => {
     render(

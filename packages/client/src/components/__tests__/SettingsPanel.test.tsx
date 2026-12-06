@@ -177,7 +177,7 @@ describe("SettingsPanel", () => {
     render(<SettingsPanel />);
 
     await waitFor(() => {
-      expect(screen.getByText("Authentication")).toBeTruthy();
+      expect(screen.getByTestId("remote-status")).toBeTruthy();
       expect(window.location.pathname).toBe("/settings/remote-access");
     });
   });
@@ -464,7 +464,8 @@ describe("SettingsPanel", () => {
 
     await waitFor(() => screen.getByText("iPhone"));
     expect(screen.getByText("MacBook")).toBeDefined();
-    const revokeButtons = screen.getAllByTitle("Revoke device");
+    // Redesign: each row has a ⋮ menu whose Unpair opens a confirm.
+    const revokeButtons = screen.getAllByRole("button", { name: /More actions for/ });
     expect(revokeButtons.length).toBe(2);
     expect(screen.getAllByText(/last seen/i).length).toBe(2);
     revokeButtons.forEach((b) => expect((b as HTMLButtonElement).disabled).toBe(false));
@@ -735,14 +736,14 @@ describe("SettingsPanel", () => {
     expect(putCalled).toBe(false);
   });
 
-  it("buffers 'Initialize on worktree' and persists it only on Save", async () => {
+  it("buffers 'Run setup script automatically' and persists it only on Save", async () => {
     global.fetch = mockFetchConfig();
     setPath("/settings/sessions");
 
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Initialize on worktree"));
+    await waitFor(() => screen.getByText("Run setup script automatically"));
 
-    const row = screen.getByText("Initialize on worktree").closest("div")!;
+    const row = screen.getByTestId("auto-init");
     // race: the label renders from the DEFAULTS, before the fetched config
     // baseline is committed. A click landing in that window is diffed against
     // an unset baseline, so no Save Bar appears and `save-btn` never shows.
@@ -1470,7 +1471,7 @@ describe("SettingsPanel — archive fields (archive-sessions-lazy-load)", () => 
     setPath("/settings/sessions");
 
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Archive after"));
+    await waitFor(() => screen.getByText("Archive ended sessions after"));
 
     expect(screen.getByDisplayValue("30")).toBeTruthy();
     expect(screen.getByDisplayValue("60")).toBeTruthy();
@@ -1483,9 +1484,10 @@ describe("SettingsPanel — archive fields (archive-sessions-lazy-load)", () => 
     setPath("/settings/sessions");
 
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Archive after"));
+    await waitFor(() => screen.getByText("Archive ended sessions after"));
 
-    expect(screen.getByText(/0 disables age-based auto-archive/)).toBeTruthy();
+    fireEvent.click(within(screen.getByTestId("archive-after")).getByRole("button", { name: /Archive ended sessions after/ }));
+    expect(screen.getByText(/0 turns age-based archiving off/)).toBeTruthy();
   });
 
   it("E33: archiveAfterDays -1 shows an error and disables Save; 0 and 14 are valid", async () => {
@@ -1493,7 +1495,7 @@ describe("SettingsPanel — archive fields (archive-sessions-lazy-load)", () => 
     setPath("/settings/sessions");
 
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Archive after"));
+    await waitFor(() => screen.getByText("Archive ended sessions after"));
 
     const input = screen.getByDisplayValue("30");
     fireEvent.change(input, { target: { value: "-1" } });
@@ -1526,7 +1528,7 @@ describe("SettingsPanel — archive fields (archive-sessions-lazy-load)", () => 
     setPath("/settings/sessions");
 
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Archive after"));
+    await waitFor(() => screen.getByText("Archive ended sessions after"));
 
     const daysInput = screen.getByDisplayValue("30");
     const sweepInput = screen.getByDisplayValue("60");
@@ -2381,6 +2383,8 @@ describe("SettingsPanel — Security open-enrolment banner (#F1–#F3)", () => {
   it("#F1 no banner for []; role=status text banner naming the provider and mode (refused / open); above the provider list; no secret", async () => {
     global.fetch = fetchWithDiagnostics(() => []);
     render(<SettingsPanel />);
+    // Sign-in sits under Remote access › Advanced.
+    fireEvent.click(await screen.findByRole("button", { name: /^Advanced/ }));
     await waitFor(() => screen.getByTestId("redirect-base-url-input"));
     await waitFor(() =>
       expect((global.fetch as any).mock.calls.some(([u]: [string]) => u === "/api/auth/diagnostics")).toBe(true),
@@ -2393,6 +2397,8 @@ describe("SettingsPanel — Security open-enrolment banner (#F1–#F3)", () => {
       { provider: "keycloak", mode: "open" },
     ]);
     render(<SettingsPanel />);
+    // Sign-in sits under Remote access › Advanced.
+    fireEvent.click(await screen.findByRole("button", { name: /^Advanced/ }));
     const banner = await screen.findByTestId("open-enrolment-banner");
     expect(banner.getAttribute("role")).toBe("status");
     // text, not colour-only
@@ -2409,6 +2415,8 @@ describe("SettingsPanel — Security open-enrolment banner (#F1–#F3)", () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     global.fetch = fetchWithDiagnostics(() => "403");
     render(<SettingsPanel />);
+    // Sign-in sits under Remote access › Advanced.
+    fireEvent.click(await screen.findByRole("button", { name: /^Advanced/ }));
     await waitFor(() => screen.getByTestId("redirect-base-url-input"));
     await waitFor(() =>
       expect((global.fetch as any).mock.calls.some(([u]: [string]) => u === "/api/auth/diagnostics")).toBe(true),
@@ -2424,18 +2432,24 @@ describe("SettingsPanel — Security open-enrolment banner (#F1–#F3)", () => {
     let failNext = false;
     global.fetch = fetchWithDiagnostics(() => (failNext ? new Error("network down") : posture));
     render(<SettingsPanel />);
+    // Sign-in sits under Remote access › Advanced.
+    fireEvent.click(await screen.findByRole("button", { name: /^Advanced/ }));
     await screen.findByTestId("open-enrolment-banner");
 
     // save adds an allowed user; the server's posture is now empty
     posture = [];
-    fireEvent.change(screen.getByPlaceholderText(/octocat/), { target: { value: "octocat" } });
+    fireEvent.click(screen.getByTestId("add-user"));
+    fireEvent.change(screen.getByRole("textbox", { name: "Who may sign in" }), { target: { value: "octocat" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
     fireEvent.click(screen.getAllByTestId("save-btn")[0]);
     await waitFor(() => expect(screen.queryByTestId("open-enrolment-banner")).toBeNull());
 
     // fetch failure after a later save: banner set stays as the last payload (here: none), no crash
     failNext = true;
     posture = [{ provider: "github", mode: "refused" }];
-    fireEvent.change(screen.getByPlaceholderText(/octocat/), { target: { value: "octocat\nhubot" } });
+    fireEvent.click(screen.getByTestId("add-user"));
+    fireEvent.change(screen.getByRole("textbox", { name: "Who may sign in" }), { target: { value: "hubot" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
     fireEvent.click(screen.getAllByTestId("save-btn")[0]);
     await waitFor(() =>
       expect((global.fetch as any).mock.calls.filter(([u]: [string]) => u === "/api/auth/diagnostics").length).toBeGreaterThanOrEqual(3),

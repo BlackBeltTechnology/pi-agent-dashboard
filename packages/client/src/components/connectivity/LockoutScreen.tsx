@@ -2,7 +2,8 @@
  * Full-page lockout shown while this browser lacks local proof (`/api/health` `localProof` =
  * `required` | `expired`). One command, one Copy button, a reason one tap away. It unlocks itself:
  * the shell keeps probing `/api/health` (every 2 s) and unmounts this screen once proof arrives; a
- * bare loopback request without proof never unlocks it.
+ * bare loopback request without proof never unlocks it. When proof arrives it first says
+ * "Unlocked. Opening setup…" (`unlocked`), then the app loads without a reload.
  * See change: redesign-settings-ux-and-onboarding (task 13.4; mock 2026-12-01-settings-security-prompts).
  */
 import { SettingsNotice } from "@blackbelt-technology/dashboard-plugin-runtime";
@@ -12,7 +13,7 @@ import { useState } from "react";
 import { LOCAL_PROOF_COMMAND } from "../../hooks/useNetworkDenied.js";
 import { copyText } from "../../lib/util/clipboard.js";
 
-export function LockoutScreen({ expired = false }: { expired?: boolean }) {
+export function LockoutScreen({ expired = false, unlocked = false }: { expired?: boolean; unlocked?: boolean }) {
   const [why, setWhy] = useState(false);
   const [copied, setCopied] = useState(false);
   return (
@@ -32,7 +33,8 @@ export function LockoutScreen({ expired = false }: { expired?: boolean }) {
           </div>
           <p data-testid="lock-other-browser" className="mt-3 text-[13px] text-[var(--text-secondary)]">Opened in another browser? Run the command, then paste the one-time link it prints into this browser.</p>
           <div role="status" data-testid="lock-wait" className="mt-4 flex items-center gap-2 text-[13px] text-[var(--text-secondary)]">
-            <Icon path={mdiLoading} size={0.7} aria-hidden className="animate-spin motion-reduce:animate-none" />Waiting. This page opens as soon as you run it.
+            <Icon path={mdiLoading} size={0.7} aria-hidden className="animate-spin motion-reduce:animate-none" />
+            {unlocked ? "Unlocked. Opening setup…" : "Waiting. This page opens as soon as you run it."}
           </div>
         </div>
         <div className="mt-3">

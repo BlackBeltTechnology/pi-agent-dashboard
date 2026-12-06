@@ -41,10 +41,7 @@ export function GmailSettings() {
   }, []);
 
   return (
-    <section className="flex flex-col gap-3" data-testid="gmail-settings" aria-labelledby="gmail-settings-title">
-      <h3 id="gmail-settings-title" className="m-0 text-sm font-semibold text-[var(--text-primary)]">
-        {t("title", undefined, "Gmail")}
-      </h3>
+    <section className="flex flex-col gap-3" data-testid="gmail-settings">
       {error && (
         <SettingsNotice tone="error" testId="gmail-load-error">
           {error}
@@ -52,7 +49,7 @@ export function GmailSettings() {
       )}
       {moved === "usable" && (
         <SettingsNotice tone="info" testId="gmail-moved">
-          {t("movedNotice", undefined, "Gmail accounts are now managed under Settings → Google accounts. Nothing to reconnect.")}{" "}
+          {t("movedNotice", undefined, "Gmail sign-in moved to Google accounts.")}{" "}
           <SafeLink
             href={GOOGLE_SETTINGS_PATH}
             data-testid="gmail-open-google"

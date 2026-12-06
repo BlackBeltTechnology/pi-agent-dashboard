@@ -221,8 +221,10 @@ async function resolveScopedMdPath(
   rawPath: string,
   routeAdmission: RouteAdmissionDeps,
 ): Promise<{ resolved: string; cwd: string | undefined } | GateFailure> {
-  const decoded = decodeFileUri(rawPath);
+  let decoded = decodeFileUri(rawPath);
   if (rawCwd === undefined || rawCwd === null || rawCwd === "") {
+    // `~/…` is how the Agent instructions page names a global file it has not saved yet; still gated by isWritableMdTarget.
+    if (decoded.startsWith("~/")) decoded = path.join(os.homedir(), decoded.slice(2));
     if (!path.isAbsolute(decoded)) return { code: 400, error: "global scope requires an absolute path" };
     return { resolved: path.resolve(decoded), cwd: undefined };
   }
@@ -248,6 +250,8 @@ type MdWritePrep =
       mtime: number;
       /** Set when a write-mode GRANT admitted an outside-cwd target: the real path the gate decided. */
       gatedReal?: string;
+      /** Create a NEW file (fails with 409 when it exists) instead of replacing one by mtime. */
+      create?: boolean;
     }
   | GateFailure;
 
@@ -261,7 +265,7 @@ type MdWritePrep =
 // bound-checkout-root widening never admit a write. Global scope (no cwd) is unchanged.
 // See change: fix-file-link-editor-routing (D2).
 async function prepareMdWrite(
-  body: { cwd?: unknown; path?: unknown; content?: unknown; mtime?: unknown },
+  body: { cwd?: unknown; path?: unknown; content?: unknown; mtime?: unknown; create?: unknown },
   routeAdmission: RouteAdmissionDeps,
   req: { request: import("fastify").FastifyRequest; reply: import("fastify").FastifyReply },
 ): Promise<MdWritePrep> {
@@ -274,8 +278,10 @@ async function prepareMdWrite(
   const target = await resolveScopedMdPath(body.cwd, rawPath, routeAdmission);
   if ("code" in target) return target;
   if (await isWritableMdTarget(target.resolved, { cwd: target.cwd })) {
-    return { resolved: target.resolved, content, mtime };
+    return { resolved: target.resolved, content, mtime, ...(body.create === true ? { create: true } : {}) };
   }
+  // Creating a file is only for an in-scope target: never through the outside-cwd write gate.
+  if (body.create === true) return { code: 403, error: "target is not a writable markdown file in scope" };
   // Only the outside-cwd text-doc case reaches the gate: global scope, a non-text extension, a Mermaid
   // source and a dashboard-state path all stay a plain 403 with no prompt.
   if (target.cwd === undefined || !(await isTextDocWriteTarget(target.resolved))) {
@@ -359,6 +365,23 @@ async function performAtomicMdWrite(
     size: bytes.length,
     sha1: createHash("sha1").update(bytes).digest("hex"),
   };
+}
+
+// Create a NEW markdown file (`POST /api/file/write` with `create:true`): exclusive (`wx`), so an existing
+// file is a 409 and a planted symlink at the leaf is never followed. Caller holds `serializeWrite`.
+// See change: redesign-settings-ux-and-onboarding (Agent instructions "Create AGENTS.md").
+async function performMdCreate(resolved: string, content: string): Promise<MdWriteOutcome> {
+  const bytes = Buffer.from(content, "utf8");
+  if (bytes.length > DIGEST_CEILING_BYTES) return { code: 413, error: "content too large" };
+  try {
+    await fs.mkdir(path.dirname(resolved), { recursive: true });
+    await fs.writeFile(resolved, bytes, { flag: "wx" });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code === "EEXIST") return { code: 409, error: "file already exists" };
+    return { code: 500, error: err instanceof Error ? err.message : "write failed" };
+  }
+  const after = await fs.stat(resolved);
+  return { code: 200, mtime: after.mtimeMs, size: bytes.length, sha1: createHash("sha1").update(bytes).digest("hex") };
 }
 
 // Lazy asciidoctor singleton. First call cost ~Opal init; the server is
@@ -1085,7 +1108,7 @@ export function registerFileRoutes(
   // mtime, else 409 and the file is left untouched. Success writes atomically
   // (tmp + rename) and returns the new mtime.
   // See change: directory-settings-page-and-scoped-md-editing.
-  fastify.post<{ Body: { cwd?: unknown; path?: unknown; content?: unknown; mtime?: unknown } }>(
+  fastify.post<{ Body: { cwd?: unknown; path?: unknown; content?: unknown; mtime?: unknown; create?: unknown } }>(
     "/api/file/write",
     // 256 MiB of content plus JSON escaping headroom. Fastify's default 1 MiB
     // limit made any markdown save over ~1 MiB fail with 413 (pre-existing bug);
@@ -1102,7 +1125,9 @@ export function registerFileRoutes(
       // cannot run two writes to one file at once. See change: add-editor-pane-file-handlers (D4).
       const lockKey = await safeRealpath(prep.resolved);
       const outcome = await serializeWrite(lockKey, () =>
-        performAtomicMdWrite(prep.resolved, prep.content, prep.mtime, prep.gatedReal),
+        prep.create
+          ? performMdCreate(prep.resolved, prep.content)
+          : performAtomicMdWrite(prep.resolved, prep.content, prep.mtime, prep.gatedReal),
       );
       if (outcome.code !== 200) {
         reply.code(outcome.code);
@@ -1112,6 +1137,37 @@ export function registerFileRoutes(
         success: true,
         data: { mtime: outcome.mtime, size: outcome.size, sha1: outcome.sha1 },
       } satisfies ApiResponse;
+    },
+  );
+
+  // Delete one in-scope markdown file (Agent instructions ⋮ › Delete file…). Same scope + extension guard as
+  // write/read (`isWritableMdTarget`); removes the file itself (a symlink is unlinked, never its target).
+  // See change: redesign-settings-ux-and-onboarding.
+  fastify.post<{ Body: { cwd?: unknown; path?: unknown } }>(
+    "/api/file/delete",
+    { preHandler: networkGuard },
+    async (request, reply) => {
+      const body = request.body ?? {};
+      const rawPath = typeof body.path === "string" ? body.path : "";
+      if (!rawPath) {
+        reply.code(400);
+        return { success: false, error: "path is required" } satisfies ApiResponse;
+      }
+      const target = await resolveScopedMdPath(body.cwd, rawPath, routeAdmission);
+      if ("code" in target) return sendGateFailure(reply, target);
+      if (!(await isWritableMdTarget(target.resolved, { cwd: target.cwd }))) {
+        reply.code(403);
+        return { success: false, error: "target is not a writable markdown file in scope" } satisfies ApiResponse;
+      }
+      try {
+        const lockKey = await safeRealpath(target.resolved);
+        await serializeWrite(lockKey, () => fs.unlink(target.resolved));
+      } catch (err) {
+        const missing = (err as NodeJS.ErrnoException)?.code === "ENOENT";
+        reply.code(missing ? 404 : 500);
+        return { success: false, error: missing ? "file not found" : err instanceof Error ? err.message : "delete failed" } satisfies ApiResponse;
+      }
+      return { success: true } satisfies ApiResponse;
     },
   );
 

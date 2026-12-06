@@ -567,17 +567,17 @@ describe("PiSettingsPage", () => {
     }
   });
 
-  it("F7 mode switch while dirty asks; stay keeps the draft, discard shows the loaded JSON", async () => {
+  it("F7 (retired prompt) switching tabs while dirty never asks and keeps the Form edit", async () => {
     const r = await mount({ a: 1 });
     pick(r, "steeringMode", "all");
     fireEvent.click(r.getByTestId("pi-settings-mode-json"));
-    expect(r.getByTestId("pi-settings-switch-prompt")).toBeTruthy();
-    fireEvent.click(r.getByTestId("pi-settings-switch-stay"));
     expect(r.queryByTestId("pi-settings-switch-prompt")).toBeNull();
+    fireEvent.click(r.getByTestId("pi-settings-mode-form"));
     expect(r.getByTestId("pi-settings-field-steeringMode-all").getAttribute("aria-checked")).toBe("true");
-
+    expect(r.src().isDirty).toBe(true);
+    await act(async () => r.src().reset());
+    expect((r.getByTestId("pi-settings-field-steeringMode-all") as HTMLElement).getAttribute("aria-checked")).not.toBe("true");
     fireEvent.click(r.getByTestId("pi-settings-mode-json"));
-    fireEvent.click(r.getByTestId("pi-settings-switch-discard"));
     expect((r.getByTestId("json-editor") as HTMLTextAreaElement).value).toBe(JSON.stringify({ a: 1 }, null, 2));
     expect(r.src().isDirty).toBe(false);
   });
@@ -730,11 +730,12 @@ describe("PiSettingsPage", () => {
       expect(r.migrate).not.toHaveBeenCalled();
     });
 
-    it("F9 discarding (mode switch) clears the queue", async () => {
+    it("F9 discarding (the Save bar's Discard) clears the queue; a tab switch keeps it", async () => {
       const r = await mount({}, {}, { legacyCredentials: [LEGACY[1]] });
       fireEvent.click(r.getByTestId("pi-settings-legacy-move-openaiApiKey"));
       fireEvent.click(r.getByTestId("pi-settings-mode-json"));
-      fireEvent.click(r.getByTestId("pi-settings-switch-discard"));
+      expect(r.src().isDirty).toBe(true);
+      await act(async () => r.src().reset());
       expect(r.src().isDirty).toBe(false);
       fireEvent.click(r.getByTestId("pi-settings-mode-form"));
       expect(r.queryByTestId("pi-settings-legacy-queued-openaiApiKey")).toBeNull();
@@ -762,8 +763,7 @@ describe("PiSettingsPage", () => {
 
       // The JSON baseline is the cleanup snapshot, not the pre-cleanup file.
       fireEvent.click(r.getByTestId("pi-settings-mode-json"));
-      fireEvent.click(r.getByTestId("pi-settings-switch-discard"));
-      expect((r.getByTestId("json-editor") as HTMLTextAreaElement).value).toBe('{\n  "cleaned": true\n}\n');
+      expect(JSON.parse((r.getByTestId("json-editor") as HTMLTextAreaElement).value)).toEqual({ cleaned: true, steeringMode: "all" });
       fireEvent.click(r.getByTestId("pi-settings-mode-form"));
 
       // Retry (after re-entering the edit): the move is not re-sent.

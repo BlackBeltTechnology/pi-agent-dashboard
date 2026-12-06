@@ -13,7 +13,7 @@
  */
 import { LOCAL_PROOF_EXPIRED, LOCAL_PROOF_REQUIRED } from "@blackbelt-technology/pi-dashboard-shared/local-proof-signal.js";
 import { NETWORK_NOT_ALLOWED } from "@blackbelt-technology/pi-dashboard-shared/network-denial-signal.js";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ConnectionStatus } from "./useWebSocket.js";
 
 /** The command that authorizes a plain browser tab as local (printed by the server too). */
@@ -25,6 +25,8 @@ export interface NetworkDenied {
   reason?: "local_proof_required";
   /** `local_proof_required` only: the browser WAS authorized and the authorization lapsed (distinct copy). */
   expired?: boolean;
+  /** `local_proof_required` only: proof just arrived; the screen says "Unlocked. Opening setup…" for a moment, then clears. */
+  unlocked?: boolean;
 }
 
 /** Re-probe cadence while the lockout screen shows, so it unlocks itself soon after `pi-dashboard open`. */
@@ -37,7 +39,13 @@ export interface UseNetworkDeniedOptions {
   fetchImpl?: typeof fetch;
 }
 
-async function probeNetworkDenied(apiBase: string, fetchImpl: typeof fetch): Promise<NetworkDenied | null> {
+/** How long "Unlocked. Opening setup…" shows before the app loads. */
+const UNLOCKED_MS = 900;
+
+/** The probe could not reach the server at all (not an answer): a locked-out tab must stay locked. */
+const UNREACHABLE = Symbol("unreachable");
+
+async function probeNetworkDenied(apiBase: string, fetchImpl: typeof fetch): Promise<NetworkDenied | null | typeof UNREACHABLE> {
   try {
     const res = await fetchImpl(`${apiBase}/api/health`, { signal: AbortSignal.timeout(3000) });
     // Strict default: `/api/health` answers 200 to a bare-loopback tab but says it needs proof.
@@ -62,7 +70,7 @@ async function probeNetworkDenied(apiBase: string, fetchImpl: typeof fetch): Pro
       ...(body.reason === "local_proof_required" ? { reason: "local_proof_required" as const } : {}),
     };
   } catch {
-    return null;
+    return UNREACHABLE;
   }
 }
 
@@ -72,6 +80,8 @@ export function useNetworkDenied(
   opts: UseNetworkDeniedOptions = {},
 ): NetworkDenied | null {
   const [denied, setDenied] = useState<NetworkDenied | null>(null);
+  const deniedRef = useRef(denied);
+  deniedRef.current = denied;
   const lockedOut = denied?.reason === "local_proof_required";
   const intervalMs = opts.intervalMs ?? (lockedOut ? LOCKOUT_POLL_MS : 10_000);
   const fetchImpl = opts.fetchImpl;
@@ -85,10 +95,20 @@ export function useNetworkDenied(
     // sign-in prompt is not what a tab that merely lacks proof is missing.
     if (status !== "offline" && status !== "auth_required") return;
     let cancelled = false;
+    let unlockTimer: ReturnType<typeof setTimeout> | undefined;
     const doFetch = fetchImpl ?? globalThis.fetch.bind(globalThis);
     const run = () => {
       void probeNetworkDenied(apiBase, doFetch).then((d) => {
-        if (!cancelled) setDenied(d);
+        if (cancelled) return;
+        // A network error is not an answer: while locked out, keep the screen (and keep polling).
+        if (d === UNREACHABLE) setDenied((prev) => (prev?.reason === "local_proof_required" ? prev : null));
+        else if (d === null) {
+          const cur = deniedRef.current;
+          if (cur?.reason === "local_proof_required" && !cur.unlocked) {
+            setDenied({ reason: "local_proof_required", unlocked: true });
+            unlockTimer = setTimeout(() => setDenied(null), UNLOCKED_MS);
+          } else if (!cur?.unlocked) setDenied(null);
+        } else setDenied(d);
       });
     };
     run();
@@ -96,6 +116,7 @@ export function useNetworkDenied(
     return () => {
       cancelled = true;
       clearInterval(timer);
+      if (unlockTimer) clearTimeout(unlockTimer);
     };
   }, [status, apiBase, intervalMs, fetchImpl]);
 

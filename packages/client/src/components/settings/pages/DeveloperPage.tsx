@@ -41,7 +41,7 @@ export function DeveloperPage() {
           testId="dev-keeper-log"
           keyName="keeperLog.capturePiOutput"
           def="Off"
-          help={t("settings.capturePiOutputHint", undefined, "Writes keeper logs for new sessions: lifecycle lines and the session's full pi stdout/stderr go to keeper-<id>.log, startup errors to keeper-launch-<id>.log. Consumes significant disk on long sessions — leave off unless diagnosing a session.")}
+          help={t("settings.capturePiOutputHint", undefined, "Writes keeper logs for new sessions: lifecycle lines and the session's full pi stdout/stderr go to keeper-<id>.log, startup errors to keeper-launch-<id>.log. Consumes significant disk on long sessions — leave off unless diagnosing a session. When off, new sessions write no keeper log.")}
           checked={config.keeperLog?.capturePiOutput ?? false}
           onChange={(v) => update((c) => { c.keeperLog = { ...c.keeperLog, capturePiOutput: v }; })}
         />

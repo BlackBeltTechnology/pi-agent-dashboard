@@ -11,22 +11,21 @@
  *  - `ProjectAtlasClaim` / `GlobalAtlasClaim` → `shell-overlay-route`
  * See change: add-skill-atlas-screen (design D6/D7).
  */
-import { useFolderMenuItem, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type { FolderDescriptor, SlotPlacement } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-props.js";
-import { mdiGraphOutline } from "@mdi/js";
 import type React from "react";
-import { lazy, Suspense, useMemo } from "react";
-import { useLocation } from "wouter";
-import { atlasUrl } from "./atlas-api.js";
+import { lazy, Suspense } from "react";
 
 const SkillAtlasPage = lazy(() => import("./SkillAtlasPage.js"));
 const AtlasSummary = lazy(() => import("./AtlasSummary.js").then((m) => ({ default: m.AtlasSummary })));
 
 /** Summary slot: renders nothing while its chunk loads (no layout jump on an empty scope). */
-export function SkillAtlasSection({ scope, cwd }: { scope: "folder" | "global"; cwd?: string }): React.ReactElement | null {
+export function SkillAtlasSection({ scope }: { scope: "folder" | "global"; cwd?: string }): React.ReactElement | null {
+  // Folder settings › Library offers no Skill Atlas; only the global Skills page carries the summary.
+  if (scope === "folder") return null;
   return (
     <Suspense fallback={null}>
-      {scope === "folder" && cwd ? <AtlasSummary scope="project" cwd={cwd} /> : <AtlasSummary scope="global" />}
+      <AtlasSummary scope="global" />
     </Suspense>
   );
 }
@@ -39,21 +38,13 @@ export function SkillAtlasSettings(): React.ReactElement | null {
   );
 }
 
-export function FolderAtlasMenu({ folder, placement }: { folder: FolderDescriptor; placement?: SlotPlacement }): null {
-  const t = useT();
-  const [, navigate] = useLocation();
-  const cwd = folder?.cwd;
-  const label = t("menuItem", undefined, "Skill Atlas");
-  useFolderMenuItem(
-    placement === "card" || !cwd ? null : cwd,
-    useMemo(
-      () =>
-        cwd
-          ? { id: "skill-atlas", group: "open" as const, label, icon: mdiGraphOutline, onSelect: () => navigate(atlasUrl("project", cwd)) }
-          : null,
-      [cwd, label, navigate],
-    ),
-  );
+/**
+ * Retired: the folder actions menu no longer offers Skill Atlas (the project atlas stays reachable at
+ * `/folder/<cwd>/atlas`; the global one from Settings › Extend › Library › Skills). The claim is kept so the
+ * generated registry still resolves; it registers nothing.
+ * See change: redesign-settings-ux-and-onboarding (skill-atlas "Atlas entry points").
+ */
+export function FolderAtlasMenu(_props: { folder: FolderDescriptor; placement?: SlotPlacement }): null {
   return null;
 }
 

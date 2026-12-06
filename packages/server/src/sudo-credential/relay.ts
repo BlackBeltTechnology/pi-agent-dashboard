@@ -22,12 +22,7 @@
  * Logs carry the event name + callId only: never command text, prompt text or
  * a password. See change: add-sudo-credential-prompt.
  */
-import type {
-  ServerToExtensionMessage,
-  SudoCredentialCacheMessage,
-  SudoCredentialDismissMessage,
-  SudoCredentialRequestMessage,
-} from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
+
 import type {
   ServerToBrowserMessage,
   SudoCredentialCancelBrowserMessage,
@@ -35,6 +30,12 @@ import type {
   SudoCredentialResponseBrowserMessage,
   SudoCredentialShownBrowserMessage,
 } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
+import type {
+  ServerToExtensionMessage,
+  SudoCredentialCacheMessage,
+  SudoCredentialDismissMessage,
+  SudoCredentialRequestMessage,
+} from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 import {
   clampSudoRememberMinutes,
   SUDO_CREDENTIAL_ACK_DEADLINE_MS,

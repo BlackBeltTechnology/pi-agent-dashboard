@@ -34,7 +34,8 @@ describe("#B139 Gmail settings point to Google accounts", () => {
     stubState(USABLE);
     render(<GmailSettings />);
     const notice = await screen.findByTestId("gmail-moved");
-    expect(notice.textContent).toMatch(/Settings → Google accounts/);
+    expect(notice.textContent).toContain("Gmail sign-in moved to Google accounts.");
+    expect(notice.textContent).toContain("Open Google accounts");
     const link = screen.getByTestId("gmail-open-google") as HTMLAnchorElement;
     expect(link.getAttribute("href")).toBe("/settings/plugins/google");
     expect(screen.queryByTestId("gmail-google-off")).toBeNull();

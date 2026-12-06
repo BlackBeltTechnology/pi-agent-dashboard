@@ -244,7 +244,7 @@ describe("useSkillGraph cwd matching (CodeQL js/polynomial-redos)", () => {
 });
 
 describe("FolderAtlasMenu", () => {
-  it("registers an 'open' menu item for the folder; card placement registers nothing", () => {
+  it("AE125: registers no folder menu item (the atlas moved to Settings › Library › Skills and the URL)", () => {
     const store = createFolderMenuStore();
     render(
       <Shell>
@@ -254,9 +254,7 @@ describe("FolderAtlasMenu", () => {
         </FolderMenuProvider>
       </Shell>,
     );
-    const items = store.getItems("/repo").filter((i) => i.id === "skill-atlas");
-    expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({ group: "open", label: "Skill Atlas" });
+    expect(store.getItems("/repo")).toHaveLength(0);
     expect(store.getItems("/wt")).toHaveLength(0);
   });
 });

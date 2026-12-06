@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProviderAuthSection } from "../components/settings/ProviderAuthSection.js";
 import { claudeCompatStore } from "../lib/claude-compat/claude-compat-store.js";
 import { pluginAvailability } from "../lib/plugins/plugin-availability.js";
+import { firstRowAction, menuHas, rowAction } from "./provider-row-actions.js";
 
 const ANTHROPIC = { id: "anthropic", name: "Anthropic", flowType: "auth_code" };
 const SECOND = { id: "second-oauth", name: "Second Prov", flowType: "auth_code" };
@@ -154,7 +155,7 @@ describe("anthropic row switch (E15)", () => {
     expect(sw.getAttribute("role")).toBe("switch");
     expect(screen.queryByTestId("claude-compat-needs-flows")).toBeNull();
     const rowEl = document.querySelector('[data-row-id="anthropic"]') as HTMLElement;
-    expect(within(rowEl).getByText("Sign Out")).toBeTruthy();
+    expect(menuHas(rowEl, "Sign Out")).toBe(true);
   });
 
   it("the switch is absent on other providers' rows", async () => {

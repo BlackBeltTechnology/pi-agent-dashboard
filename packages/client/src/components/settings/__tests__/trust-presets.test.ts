@@ -3,8 +3,8 @@
  * See change: redesign-settings-ux-and-onboarding (task 13.2).
  */
 import { describe, expect, it } from "vitest";
-import { applyPreset, type PresetId, presetChanges, presetFromConfig, presetToPartial, signInConfigured } from "../trust-presets.js";
 import type { Config } from "../settings-config.js";
+import { applyPreset, type PresetId, presetChanges, presetFromConfig, presetToPartial, signInConfigured } from "../trust-presets.js";
 
 const IDS: PresetId[] = ["local", "phone", "anywhere"];
 const ALLOWED_KEYS = ["bindHost", "network", "tunnel", "hostGate"];

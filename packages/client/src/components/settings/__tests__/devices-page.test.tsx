@@ -2,8 +2,9 @@
  * Security & access › Devices over the real `SettingsPanel`.
  * See change: redesign-settings-ux-and-onboarding (task 13.3; 19.104, 19.105, 19.106, 19.107).
  */
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { pairingApprovalStore } from "../../../lib/pairing/pairing-approval-store.js";
 import { SettingsPanel } from "../SettingsPanel.js";
 
 vi.mock("../../../hooks/usePackageOperations.js", () => ({ usePackageOperations: () => ({ install: vi.fn(), remove: vi.fn(), update: vi.fn(), statusFor: () => "idle", messageFor: () => "" }) }));
@@ -11,6 +12,9 @@ vi.mock("../../../hooks/useAddonIssues.js", () => ({ useAddonIssues: () => ({ co
 vi.mock("../../Gateway/GatewayPairQR.js", () => ({ GatewayPairQR: () => <div data-testid="pair-qr-stub" /> }));
 vi.mock("../../connectivity/PairedDevicesSection.js", () => ({ PairedDevicesSection: () => <div data-testid="paired-stub" /> }));
 vi.mock("../../connectivity/UsersSection.js", () => ({ UsersSection: () => <div data-testid="users-stub" /> }));
+const { approvePending, denyPending, getGatewayEndpoints } = vi.hoisted(() => ({ approvePending: vi.fn(), denyPending: vi.fn(), getGatewayEndpoints: vi.fn() }));
+vi.mock("../../../lib/pairing/pairing-approval-api.js", async (orig) => ({ ...(await orig<typeof import("../../../lib/pairing/pairing-approval-api.js")>()), approvePending, denyPending }));
+vi.mock("../../../lib/gateway/gateway-endpoints.js", async (orig) => ({ ...(await orig<typeof import("../../../lib/gateway/gateway-endpoints.js")>()), getGatewayEndpoints }));
 
 const base = {
   port: 8000, piPort: 9999, autoStart: true, autoShutdown: true, shutdownIdleSeconds: 300, spawnStrategy: "headless", dashboardName: "",
@@ -118,5 +122,66 @@ describe("19.107 AE107 the migration banner", () => {
     config = { ...base, network: { trustMode: "legacy", trustModeOrigin: "upgrade" } };
     await open();
     expect(screen.queryByTestId("migration-banner")).toBeNull();
+  });
+});
+
+describe("AE109 AE110 AE195 pairing a device", () => {
+  const phoneBase = () => { config = { ...base, bindHost: "0.0.0.0" }; };
+  beforeEach(() => {
+    approvePending.mockReset();
+    denyPending.mockReset().mockResolvedValue({ ok: true });
+    getGatewayEndpoints.mockReset().mockResolvedValue([{ kind: "lan", url: "http://192.168.16.204:8000" }]);
+    pairingApprovalStore.setPending([]);
+  });
+  afterEach(() => pairingApprovalStore.setPending([]));
+
+  it("AE109: a waiting device is approved only by typing its code; a wrong code leaves it pending", async () => {
+    phoneBase();
+    approvePending.mockResolvedValue({ ok: false, error: "mismatch", attemptsLeft: 4 });
+    await open();
+    await act(async () => { pairingApprovalStore.setPending([{ pendingId: "p1", userAgent: "Mozilla/5.0 (Linux; Android 16; Pixel 9) Chrome/140.0 Mobile", createdAt: Date.now(), expiresAt: Date.now() + 60_000, attemptsLeft: 5, provenance: "qr" }]); });
+    const row = await screen.findByTestId("pairing-waiting-row");
+    fireEvent.click(within(row).getByTestId("pairing-waiting-review"));
+    const notice = screen.getByTestId("pair-request");
+    expect(notice.textContent).toMatch(/wants to join\./);
+    expect(within(notice).getByLabelText("Code shown on the device")).toBeTruthy();
+    expect(within(notice).getByText("Reject")).toBeTruthy();
+    const approve = within(notice).getByTestId("pair-approve") as HTMLButtonElement;
+    expect(approve.disabled).toBe(true);
+    fireEvent.click(approve);
+    expect(approvePending).not.toHaveBeenCalled();
+    fireEvent.change(within(notice).getByLabelText("Code shown on the device"), { target: { value: "4821 7731" } });
+    expect(approve.disabled).toBe(false);
+    fireEvent.click(approve);
+    await waitFor(() => expect(approvePending).toHaveBeenCalledWith("p1", "48217731"));
+    expect((await screen.findByTestId("pair-request-message")).textContent).toContain("does not match");
+    expect(screen.getByTestId("pairing-waiting-row")).toBeTruthy();
+  });
+
+  it("AE110: the LAN switch reads Off, turns On with the request page + Copy, and writes only on Save", async () => {
+    phoneBase();
+    await open();
+    const row = screen.getByTestId("lan-requests");
+    expect(row.textContent).toContain("Let devices on this network ask to join");
+    expect(screen.getByTestId("lan-requests-state").textContent).toBe("Off");
+    fireEvent.click(within(row).getByRole("switch", { name: "Let devices on this network ask to join" }));
+    expect(screen.getByTestId("lan-requests-state").textContent).toBe("On");
+    const urls = await screen.findByTestId("request-urls");
+    expect(urls.textContent).toContain("http://192.168.16.204:8000/pair?request");
+    expect(within(urls).getByRole("button", { name: /Copy/ })).toBeTruthy();
+    expect(puts).toHaveLength(0);
+    fireEvent.click(await screen.findByTestId("save-btn"));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0].pairing).toMatchObject({ acceptLanRequests: true });
+  });
+
+  it("AE195: with no reachable address the phone preset is offered and opens the Overview", async () => {
+    await open();
+    const notice = await screen.findByTestId("pair-unreachable");
+    expect(notice.textContent).toContain("Other devices can't reach this dashboard yet. It only listens on this computer.");
+    expect(screen.getByTestId("pair-localhost-note").textContent).toContain("http://localhost");
+    expect(screen.queryByTestId("pair-qr-stub")).toBeNull();
+    fireEvent.click(within(notice).getByRole("button", { name: /Choose the phone preset/ }));
+    await waitFor(() => expect(window.location.pathname).toBe("/settings/security-overview"));
   });
 });

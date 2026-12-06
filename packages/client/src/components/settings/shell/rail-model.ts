@@ -130,11 +130,3 @@ export function buildRailModel(input: {
     },
   };
 }
-
-/** Pages a search query matches (label, group or description). Task 9 replaces this with the full index. */
-export function matchPages(model: RailModel, query: string): RailItem[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return [];
-  const hit = (i: RailItem, extra = "") => `${i.label} ${extra}`.toLowerCase().includes(q);
-  return [...model.groups.flatMap((g) => g.items.filter((i) => hit(i, g.label))), ...model.addons.items.filter((i) => hit(i, model.addons.label))];
-}

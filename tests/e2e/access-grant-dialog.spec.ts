@@ -411,19 +411,16 @@ test.describe.serial("access-grant prompt dialog (add-access-grant-dialog 10g)",
     page,
   }) => {
     await openDashboard(page);
-    await page.goto(`/folder/${Buffer.from(FIXTURE_GIT).toString("base64url")}/settings`);
-    await page.getByTestId("directory-yolo-toggle").click();
-    // #E32: exactly the shipped durations.
-    await expect(page.getByTestId("yolo-durations").locator('input[type="radio"]')).toHaveCount(3);
-    await expect(page.getByTestId("yolo-root-option").first()).toContainText(FIXTURE_GIT);
-    await page.getByTestId("yolo-activate").click();
-    await expect(page.getByTestId("yolo-activation-result")).toBeVisible({ timeout: 10_000 });
+    // Redesign: Stop asking lives on Folder access (the folder is fixed in Folder settings), one shared session.
+    await page.goto(`/folder/${Buffer.from(FIXTURE_GIT).toString("base64url")}/settings/folder-access`);
+    await expect(page.getByLabel("Where")).toHaveCount(0);
+    await page.getByTestId("yolo-go").click();
+    await expect(page.getByTestId("yolo-running")).toContainText(`Not asking in ${FIXTURE_GIT.split("/").pop()}`, { timeout: 15_000 });
 
-    // #F7: the Access page shows that same session, not a second one.
-    await page.goto("/settings/access");
-    await expect(page.getByTestId("yolo-access-active")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("yolo-access-root")).toHaveCount(1);
-    await expect(page.getByTestId("yolo-access-root")).toContainText(FIXTURE_GIT);
+    // #F7: Settings Folder access shows that same session, not a second one.
+    await page.goto("/settings/folder-access");
+    await expect(page.getByTestId("yolo-running")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("yolo-running")).toContainText(FIXTURE_GIT.split("/").pop() ?? FIXTURE_GIT);
     expect(promptsView().yolo.session?.roots).toHaveLength(1);
 
     // #F6: the tinted bar has no dismiss affordance and survives Escape; it adds no visible control.
@@ -444,11 +441,11 @@ test.describe.serial("access-grant prompt dialog (add-access-grant-dialog 10g)",
     await expect(page.getByTestId("composer-dock").locator('[data-testid="yolo-composer-strip"]')).toHaveCount(1);
     await expect(page.getByTestId("yolo-session-indicator")).toHaveCount(0);
 
-    // End it from the Access page.
+    // End it from Folder access.
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto("/settings/access");
-    await page.getByTestId("yolo-end").click();
-    await expect(page.getByTestId("yolo-access-active")).toHaveCount(0, { timeout: 15_000 });
+    await page.goto("/settings/folder-access");
+    await page.getByTestId("yolo-stop").click();
+    await expect(page.getByTestId("yolo-running")).toHaveCount(0, { timeout: 15_000 });
   });
 
   test("10.62b / #E54: report mode states why, lists the denial, answerable, toggle inert", async ({

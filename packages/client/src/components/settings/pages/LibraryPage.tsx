@@ -9,7 +9,9 @@ import { LIBRARY_TABS } from "./registry.js";
 /** Extend › Library: global skills, agents, prompts and terminal themes as route-backed tabs. */
 export function LibraryPage() {
   const { t } = useI18n();
-  const { libraryTab, piResources, requestRailNavigate, resourceActivation } = useSettingsPage();
+  const { libraryTab, piResources, pluginRows, requestRailNavigate, resourceActivation } = useSettingsPage();
+  // Skill Atlas is the skill-atlas add-on's screen: its button exists only while the add-on is enabled and loaded.
+  const atlasOn = pluginRows.some((r) => r.id === "skill-atlas" && r.status?.enabled !== false && r.status?.loaded === true);
 
   const labels: Record<string, string> = {
     skills: t("common.skills", undefined, "Skills"),
@@ -25,6 +27,13 @@ export function LibraryPage() {
         active={libraryTab}
         basePath="/settings/library"
       />
+      {libraryTab === "skills" && atlasOn && (
+        <div className="mb-3 flex justify-end">
+          <button type="button" className={BTN} data-testid="library-skill-atlas" onClick={() => requestRailNavigate("/atlas")}>
+            {t("settings.skillAtlas", undefined, "Skill Atlas")}
+          </button>
+        </div>
+      )}
       {libraryTab === "themes" && (
         <div className="mb-3">
           <SettingsNotice

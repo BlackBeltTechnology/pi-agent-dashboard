@@ -90,19 +90,19 @@ afterEach(() => {
 });
 
 describe("PluginSettingsPage — compact chrome", () => {
-  it("F6: healthy promoted page shows title, lede, provenance + toggle, no pill; metadata behind the disclosure", () => {
+  it("F6: healthy promoted page shows title, lede and the header switch, no pill; metadata behind Details", () => {
     // Slot claims are developer data: only listed when "Show plugin internals" is on (#E28).
     localStorage.setItem(PLUGIN_INTERNALS_KEY, "true");
     renderPage(rolesRow());
-    expect(screen.getByTestId("plugin-page-title").textContent).toBe("Model roles");
-    expect(screen.getByTestId("plugin-page-lede").textContent).toBe(promotion.description);
-    const provenance = screen.getByTestId("plugin-page-provenance");
-    expect(provenance.textContent).toContain("Provided by the Roles plugin");
-    expect(within(provenance).getByTestId("plugin-page-toggle-roles")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Model roles" })).toBeTruthy();
+    expect(screen.getByTestId("settings-page-description").textContent).toBe(promotion.description);
+    expect(screen.queryByText(/Provided by/)).toBeNull();
+    expect(within(screen.getByTestId("settings-page-header")).getByTestId("plugin-page-toggle-roles")).toBeTruthy();
     expect(screen.queryByTestId("plugin-page-pill")).toBeNull();
 
-    const details = screen.getByTestId("plugin-page-details") as HTMLDetailsElement;
-    expect(details.open).toBe(false);
+    expect(screen.queryByTestId("plugin-page-id")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Details/ }));
+    const details = screen.getByTestId("settings-advanced");
     for (const id of ["plugin-page-id", "plugin-page-depends-on", "plugin-page-dependents", "plugin-page-slots"]) {
       expect(details.contains(screen.getByTestId(id))).toBe(true);
     }
@@ -110,11 +110,9 @@ describe("PluginSettingsPage — compact chrome", () => {
     expect(screen.getByTestId("plugin-page-depends-on").textContent).toContain("core");
     expect(screen.getByTestId("plugin-page-dependents").textContent).toContain("flows");
     expect(screen.getByTestId("plugin-page-slots").textContent).toContain("settings-section");
-    fireEvent.click(within(details).getByText(/details/i));
-    expect(details.open).toBe(true);
   });
 
-  it("F7: header pill only for unhealthy rows, never inside the disclosure", () => {
+  it("F7: header pill only for unhealthy rows, in the header and never inside Details", () => {
     const cases: Array<[PluginRow, string | null]> = [
       [rolesRow({ enabled: false }), "Off"],
       [rolesRow({ error: "boom" }), "Failed to load"],
@@ -130,23 +128,22 @@ describe("PluginSettingsPage — compact chrome", () => {
         expect(pill).toBeNull();
       } else {
         expect(pill?.textContent).toBe(label);
-        expect(screen.getByTestId("plugin-page-compact-header").contains(pill)).toBe(true);
-        expect(screen.getByTestId("plugin-page-details").contains(pill)).toBe(false);
+        expect(screen.getByTestId("settings-page-header").contains(pill)).toBe(true);
       }
       cleanup();
     }
   });
 
-  it("F8: nav label renders as text; provenance strips Cc/Cf from displayName", () => {
+  it("F8: the nav label renders as text and the switch name strips Cc/Cf from it", () => {
     const { container } = renderPage(rolesRow({}, { displayName: "Ro\u202Eles" }), {
       ...promotion,
       label: "<b>x</b>",
     });
-    expect(screen.getByTestId("plugin-page-title").textContent).toBe("<b>x</b>");
+    expect(screen.getByRole("heading", { level: 2, name: "<b>x</b>" })).toBeTruthy();
     expect(container.querySelector("b")).toBeNull();
-    const provenance = screen.getByTestId("plugin-page-provenance").textContent ?? "";
-    expect(provenance).toContain("Roles");
-    expect(provenance).not.toContain("\u202E");
+    const sw = screen.getByTestId("plugin-page-toggle-roles").getAttribute("aria-label") ?? "";
+    expect(sw).toBe("<b>x</b> on");
+    expect(sw).not.toContain("\u202E");
   });
 
   it("F9: disabling while open swaps the body for the disabled notice, chrome stays", () => {

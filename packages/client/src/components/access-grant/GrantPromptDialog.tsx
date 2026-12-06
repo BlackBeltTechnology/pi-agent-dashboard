@@ -31,8 +31,8 @@ import type {
 import { mdiShieldAlertOutline } from "@mdi/js";
 import { useId, useState } from "react";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
-import { PiTrustCheckbox, usePiTrustChoice } from "./PiTrustCheckbox.js";
 import { FileGrantDialog } from "./FileGrantDialog.js";
+import { PiTrustCheckbox, usePiTrustChoice } from "./PiTrustCheckbox.js";
 import { GrantDialogYoloOffer } from "./YoloActivation.js";
 
 export interface GrantPromptDialogProps {

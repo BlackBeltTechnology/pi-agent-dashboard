@@ -178,7 +178,7 @@ describe("settings page composition", () => {
     // Wait on a control unique to the Sessions page — "Sessions" itself matches
     // both the nav-rail button and the section heading.
     gotoPage("Sessions");
-    await waitFor(() => screen.getByText(/Session Strategy/i));
+    await waitFor(() => screen.getByText("Name new sessions for me"));
     expect(screen.queryByTestId("appearance-app-name")).toBeNull();
   });
 
@@ -242,7 +242,7 @@ describe("settings page composition", () => {
     expect(screen.getByTestId("default-model-card").contains(first!)).toBe(true);
 
     gotoPage("Sessions");
-    await waitFor(() => screen.getByText(/Session Strategy/i));
+    await waitFor(() => screen.getByText("Name new sessions for me"));
     expect(Array.from(screen.getByTestId("settings-content").querySelectorAll("label")).some((l) => l.textContent === "Default model")).toBe(false);
   });
 
@@ -257,12 +257,14 @@ describe("settings page composition", () => {
     render(<SettingsPanel />);
     await waitFor(() => screen.getByTestId("appearance-theme-section"));
     gotoPage("Sessions");
-    await waitFor(() => screen.getByText(/Session Strategy/i));
+    await waitFor(() => screen.getByText("Name new sessions for me"));
 
+    fireEvent.click(within(screen.getByTestId("sessions-auto-name")).getByRole("button", { name: /Name new sessions for me/ }));
     const pointer = screen.getByTestId("auto-name-model-pointer");
-    expect(pointer.textContent).toMatch(/@naming/);
-    expect(pointer.textContent).toMatch(/Roles/);
-    expect(pointer.textContent).toMatch(/@fast/);
+    // The pointer sits in the row's `?` help (style lock S1); the role names read "Naming" / "Fast".
+    expect(pointer.textContent).toMatch(/Naming role/);
+    expect(pointer.textContent).toMatch(/Default model & roles/);
+    expect(pointer.textContent).toMatch(/Fast role/);
   });
 
   // test-plan #F2
@@ -291,15 +293,15 @@ describe("settings page composition", () => {
   });
 
   // test-plan #F4
-  it("groups the Sessions page into the four concern sections, in order", async () => {
+  it("groups the Sessions page into the five visible sections plus Advanced, in order", async () => {
     render(<SettingsPanel />);
     await waitFor(() => screen.getByTestId("appearance-theme-section"));
     gotoPage("Sessions");
-    await waitFor(() => screen.getByText(/Session Strategy/i));
+    await waitFor(() => screen.getByText("Name new sessions for me"));
 
     const content = screen.getByTestId("settings-content");
     const text = content.textContent ?? "";
-    const order = ["New session defaults", "Session list", "Lifecycle & recovery", "Worktrees", "Retry"];
+    const order = ["New sessions", "Session list", "Worktrees", "Reliability", "Notifications", "Advanced"];
     const positions = order.map((title) => text.indexOf(title));
 
     positions.forEach((pos, i) => expect(pos, `"${order[i]}" section missing`).toBeGreaterThan(-1));
@@ -313,7 +315,7 @@ describe("settings page composition", () => {
     render(<SettingsPanel />);
     await waitFor(() => screen.getByTestId("appearance-theme-section"));
     gotoPage("Sessions");
-    await waitFor(() => screen.getByText(/Session Strategy/i));
+    await waitFor(() => screen.getByText("Name new sessions for me"));
     const content = screen.getByTestId("settings-content");
     expect(content.textContent).not.toContain("pi settings (global)");
     expect(screen.queryByTestId("pi-settings-section")).toBeNull();
@@ -399,15 +401,17 @@ describe("settings page composition", () => {
     await waitFor(() => screen.getByTestId("appearance-theme-section"));
 
     gotoPage("Remote access");
-    await waitFor(() => screen.getByText(/Enable Watchdog/i));
-    expect(screen.getByText(/Probe interval/i)).toBeTruthy();
+    // Folded under Advanced (mock 2026-12-01-settings-remote-access): "Keep the link alive" + its three numbers.
+    fireEvent.click(await screen.findByRole("button", { name: /^Advanced/ }));
+    await waitFor(() => screen.getAllByText(/Keep the link alive/i));
+    expect(screen.getByText("Check every")).toBeTruthy();
 
     // F6 has two halves: present on Remote access AND absent from Server.
     gotoPage("Server");
     await waitFor(() => screen.getByText("Session memory limits"));
-    expect(screen.queryByText(/Enable Watchdog/i)).toBeNull();
-    expect(screen.queryByText(/Probe interval/i)).toBeNull();
-    expect(screen.queryByText(/Failure Threshold/i)).toBeNull();
+    expect(screen.queryByText(/Keep the link alive/i)).toBeNull();
+    expect(screen.queryByText("Check every")).toBeNull();
+    expect(screen.queryByText(/Reconnect after/i)).toBeNull();
   });
 
   // Regression: the chat-display draft used to be re-seeded from the baseline

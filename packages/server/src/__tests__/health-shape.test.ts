@@ -521,6 +521,13 @@ describe("GET /api/health — server heap + GC telemetry", () => {
     ).toBe(true);
   });
 
+  it("the server block names the port the HTTP listener is actually serving on (19.34 serving line)", async () => {
+    handle = await createTestServer();
+    const res = await fetch(`http://localhost:${handle.httpPort}/api/health`);
+    const server = ((await res.json()) as { server: { port?: number } }).server;
+    expect(server.port).toBe(handle.httpPort);
+  });
+
   it("the major-GC count is cumulative, so a second poll never erases the first (test-plan #E28)", async () => {
     handle = await createTestServer();
     const read = async () => {

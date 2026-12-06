@@ -7,8 +7,9 @@ import { gotoDashboard, openAddPicker, openProvidersSettings, providerStatusRow,
  *
  * The compat preference route is REAL (harness server, preferences.json);
  * only the provider-auth status / flow reads are staged with `page.route`,
- * mirroring redesign-provider-add-flow.spec.ts (F1) and
- * first-run-skip-providers.spec.ts (Landing).
+ * mirroring redesign-provider-add-flow.spec.ts (F1). The old Landing Step ①
+ * compat notice is retired with the checklist (redesign-settings-ux-and-onboarding):
+ * the switch lives only on the Providers row.
  */
 
 const COMPAT = "/api/preferences/claude-subscription-compat";
@@ -79,17 +80,22 @@ test.describe("Claude subscription compat (L3)", () => {
     expect(((await (await page.request.get(COMPAT)).json()) as { claudeSubscriptionCompat: boolean }).claudeSubscriptionCompat).toBe(true);
   });
 
-  // ── F3 — Landing Step ① Turn on ──────────────────────────────────────────
-  test("F3: Landing shows the extra-usage notice while off; Turn on hides it and the row shows on", async ({ page }) => {
+  // ── F3 — Providers row Turn on (was Landing Step ①) ──────────────────────
+  test("F3: with Anthropic connected and compat off the start page offers no compat notice; the Providers row switch turns it on and persists", async ({ page }) => {
     routeProviderData(page, { statuses: [connectedAnthropic()] });
     await gotoDashboard(page);
-
-    const notice = page.getByTestId("onboarding-step-1-compat-notice");
-    await expect(notice).toBeVisible({ timeout: 20_000 });
-    await page.getByTestId("onboarding-step-1-compat-turn-on").click();
-    await expect(notice).toHaveCount(0);
+    // The retired Landing notice never comes back on the start page.
+    await expect(page.getByTestId("onboarding-step-1-compat-notice")).toHaveCount(0);
+    await expect(page.getByTestId("onboarding-step-1-compat-turn-on")).toHaveCount(0);
 
     await openProvidersSettings(page);
+    const sw = page.getByTestId("claude-compat-switch");
+    await expect(sw).toHaveAttribute("aria-checked", "false", { timeout: 15_000 });
+    await sw.click();
+    await expect(sw).toHaveAttribute("aria-checked", "true");
+
+    await page.reload();
     await expect(page.getByTestId("claude-compat-switch")).toHaveAttribute("aria-checked", "true", { timeout: 15_000 });
+    expect(((await (await page.request.get(COMPAT)).json()) as { claudeSubscriptionCompat: boolean }).claudeSubscriptionCompat).toBe(true);
   });
 });

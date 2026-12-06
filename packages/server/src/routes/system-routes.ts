@@ -1389,6 +1389,8 @@ export function registerSystemRoutes(
         // See change: bound-session-heap-and-gc-telemetry (D13),
         //             guard-server-heap-and-store-coupling (D5).
         ...serverHeapTelemetry(),
+        // The port the HTTP listener is actually bound to (Settings › Server "Serving on :N").
+        port: (() => { const a = fastify.server.address(); return a && typeof a === "object" ? a.port : undefined; })(),
         activeSessions: activeSessions.length,
         totalSessions: sessionManager.listAll().length,
       },

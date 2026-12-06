@@ -33,24 +33,19 @@
  * retro-ux-plugin-settings-wave-2.
  */
 
-import {
-  SettingsFacts,
-  SettingsNotice,
-  SettingsStatusPill,
-  ToggleField,
-} from "@blackbelt-technology/dashboard-plugin-runtime";
+import { SettingsNotice, SettingsStatusPill } from "@blackbelt-technology/dashboard-plugin-runtime";
 import {
   PluginSettingsPageProvider,
   SettingsSectionByPluginSlot,
 } from "@blackbelt-technology/dashboard-plugin-runtime/host";
-import { mdiPackageVariantClosed } from "@mdi/js";
-import Icon from "@mdi/react";
+import { useState } from "react";
 import type { PluginToggle } from "../../hooks/usePluginToggle.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import type { PluginRow } from "../../lib/package/plugins-api.js";
 import type { SettingsPromotion } from "../../lib/settings-promotions.js";
 import { useShowPluginInternals } from "../../lib/state/plugin-internals-pref.js";
 import { CopyableErrorBlock, MissingRequirementsBlock } from "../packages/plugin-row-parts.js";
+import { Advanced, BTN_PRIMARY, PageHeader, Row, Switch } from "./kit/index.js";
 
 /** Small secondary button recipe for notice actions (`ui-contract.md`). */
 const NOTICE_BTN =
@@ -98,76 +93,9 @@ function PluginHealthPill({ row }: { row: PluginRow }) {
   );
 }
 
-function Chip({ label, value, testId }: { label: string; value: string; testId: string }) {
-  return (
-    <span className="inline-flex items-center gap-1 text-[11px]" data-testid={testId}>
-      <span className="text-[var(--text-secondary)]">{label}</span>
-      <code className="px-1 py-0.5 rounded bg-[var(--bg-tertiary)] text-[var(--text-secondary)] border border-[var(--border-secondary)]">
-        {value}
-      </code>
-    </span>
-  );
-}
-
-/** "Needs …" / "Used by …" dependency chips, shown whenever the plugin declares any. */
-function DependencyChips({ row }: { row: PluginRow }) {
-  return (
-    <>
-      {(row.dependsOn?.length ?? 0) > 0 && (
-        <Chip
-          label={i18nT("packages.pluginNeeds", undefined, "Needs")}
-          value={row.dependsOn!.join(", ")}
-          testId="plugin-page-depends-on"
-        />
-      )}
-      {(row.dependents?.length ?? 0) > 0 && (
-        <Chip
-          label={i18nT("packages.pluginUsedBy", undefined, "Used by")}
-          value={row.dependents!.join(", ")}
-          testId="plugin-page-dependents"
-        />
-      )}
-    </>
-  );
-}
-
-/** Developer-only disclosure: plugin id + contributed slots (full chrome, A1). */
-function PluginInternalsDisclosure({ row, slotIds }: { row: PluginRow; slotIds: string[] }) {
-  return (
-    <details data-testid="plugin-page-internals" className="px-3 pb-2.5 text-[12px]">
-      <summary className="cursor-pointer py-1 font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
-        {i18nT("packages.pluginInternals", undefined, "Plugin internals")}
-      </summary>
-      <div className="pt-1.5">
-        <SettingsFacts
-          rows={[
-            [
-              i18nT("packages.pluginInternalsId", undefined, "Plugin id"),
-              <code key="id" className="px-1 py-0.5 rounded bg-[var(--bg-tertiary)]">
-                {row.id}
-              </code>,
-            ],
-            [
-              i18nT("packages.pluginInternalsContributes", undefined, "Contributes"),
-              <span key="slots" className="flex flex-wrap gap-1" data-testid="plugin-page-slots">
-                {slotIds.map((slot) => (
-                  <code key={slot} className="px-1 py-0.5 rounded bg-[var(--bg-tertiary)]">
-                    {slot}
-                  </code>
-                ))}
-              </span>,
-            ],
-          ]}
-        />
-      </div>
-    </details>
-  );
-}
-
 /** Error / load-failure / missing-requirement banners inside the chrome card. */
 function ChromeBanners({ row, toggleError }: { row: PluginRow; toggleError: string | undefined }) {
   const statusError = row.status?.error;
-  const hasMissing = (row.status?.missingRequirements?.length ?? 0) > 0;
   return (
     <>
     {toggleError && (
@@ -188,17 +116,44 @@ function ChromeBanners({ row, toggleError }: { row: PluginRow; toggleError: stri
         </SettingsNotice>
       </div>
     )}
-    {hasMissing && (
-      <div className="px-3 pb-2.5">
-        <SettingsNotice tone="warning" testId="plugin-page-missing-requirements">
-          <p className="mb-1.5 font-semibold">
-            {i18nT("packages.pluginNeedsSetup", undefined, "This plugin needs setup before it can work.")}
-          </p>
-          <MissingRequirementsBlock row={row} inNotice />
-        </SettingsNotice>
-      </div>
-    )}
     </>
+  );
+}
+
+/**
+ * Needs-setup pattern (add-on settings, pattern 2): ONE line saying what is missing and ONE primary action; the
+ * add-on's fields stay out of the page until the requirement is met (audit F15: 20-40 fields for something that is
+ * not installed). The action reveals the requirement block with its own Install / Open actions.
+ * See change: redesign-settings-ux-and-onboarding (task 15.1).
+ */
+function NeedsSetupCard({ row, name }: { row: PluginRow; name: string }) {
+  const [open, setOpen] = useState(false);
+  const missing = row.status?.missingRequirements ?? [];
+  return (
+    <div className="space-y-3">
+      <div data-testid="needs-setup" className="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-4">
+        <div className="min-w-[200px] flex-1">
+          <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-primary)]">
+            {i18nT("packages.notSetUpYet", undefined, "Not set up yet")}
+            <SettingsStatusPill tone="neutral">{i18nT("packages.pillNeedsSetup", undefined, "Needs setup")}</SettingsStatusPill>
+          </div>
+          <div className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
+            {i18nT("packages.needsSetupReason", { what: missing.join(", ") }, `Needs ${missing.join(", ")}.`)}
+          </div>
+        </div>
+        <button type="button" className={BTN_PRIMARY} data-testid="setup-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          {i18nT("packages.setUpName", { name }, `Set up ${name}`)}
+        </button>
+      </div>
+      {open && (
+        <div data-testid="plugin-page-missing-requirements">
+          <MissingRequirementsBlock row={row} />
+        </div>
+      )}
+      <section className="rounded-lg border border-[var(--border-secondary)] px-3 py-2.5 text-[13px] text-[var(--text-secondary)]" data-testid="collapsed-fields">
+        {i18nT("packages.settingsAfterSetup", undefined, "Settings appear after setup.")}
+      </section>
+    </div>
   );
 }
 
@@ -206,7 +161,6 @@ export function PluginSettingsPage({
   row,
   toggle,
   onLeaveGuard,
-  onNavigate,
   promotion,
 }: {
   row: PluginRow;
@@ -219,10 +173,10 @@ export function PluginSettingsPage({
   onLeaveGuard?: () => Promise<boolean>;
   /**
    * Leave this page. MUST route through the host's guarded navigation, not a
-   * raw `navigate` — plugin draft state dies on unmount, so an unguarded exit
-   * discards unsaved edits silently (design D5a).
+   * raw `navigate` (design D5a). The back link retired with the add-on header (mock
+   * 2026-12-01-settings-addon-settings-patterns); kept so callers do not change.
    */
-  onNavigate: (to: string) => void;
+  onNavigate?: (to: string) => void;
   /**
    * Honoured nav promotion for this plugin, when any. Selects the compact
    * host chrome variant. See change: promote-model-roles-settings.
@@ -240,16 +194,18 @@ export function PluginSettingsPage({
     await toggle.handleToggle(row, next);
   }
 
+  const title = (promotion?.label ?? row.displayName).replace(CONTROL_OR_FORMAT, "");
   const enabledSwitch = (
-    <ToggleField
-      label={i18nT("packages.pluginEnabledLabel", undefined, "Enabled")}
-      hint={null}
-      value={isEnabled}
+    <Switch
+      label={i18nT("packages.pluginOnLabel", { name: title }, `${title} on`)}
+      checked={isEnabled}
       disabled={toggle.isToggling(row.id)}
-      onChange={(next) => requestToggle(next)}
-      testIds={{ control: `plugin-page-toggle-${row.id}` }}
+      onChange={(next) => void requestToggle(next)}
+      testId={`plugin-page-toggle-${row.id}`}
     />
   );
+  const dependsOn = row.dependsOn ?? [];
+  const usedBy = row.dependents ?? [];
 
   return (
     <div className="space-y-4" data-testid={`plugin-settings-page-${row.id}`}>
@@ -258,104 +214,43 @@ export function PluginSettingsPage({
           activation index (which also renders it) is not on this route. */}
       {toggle.cascadeDialog}
 
-      <div className="space-y-1">
-        {/* Breadcrumb above the card (A2). Routes through the guarded navigate. */}
-        <button
-          type="button"
-          onClick={() => onNavigate("/settings/plugins")}
-          className="tap-target focus-ring inline-flex items-center rounded text-[12px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-          data-testid="plugin-page-back-to-index"
-        >
-          ← {i18nT("settings.plugins", undefined, "Plugins")}
-        </button>
-
-        {/* ── Host chrome (constructed unconditionally) ── */}
-        <div
-          className="border border-[var(--border-secondary)] rounded-xl bg-[var(--bg-secondary)]"
-          data-testid="plugin-page-chrome"
-        >
-          {promotion ? (
-            <div className="px-3 py-2.5 space-y-1.5" data-testid="plugin-page-compact-header">
-              <div className="flex items-center gap-2">
-                <h2
-                  className="flex-1 min-w-0 text-lg font-semibold text-[var(--text-primary)] truncate"
-                  data-testid="plugin-page-title"
-                >
-                  {promotion.label}
-                </h2>
-                <PluginHealthPill row={row} />
-              </div>
-              {promotion.description && (
-                <p className="text-xs text-[var(--text-secondary)]" data-testid="plugin-page-lede">
-                  {promotion.description}
-                </p>
-              )}
-              <div
-                className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]"
-                data-testid="plugin-page-provenance"
-              >
-                <span className="inline-flex min-w-0 items-center gap-2">
-                  <Icon path={mdiPackageVariantClosed} size={0.55} />
-                  <span className="min-w-0 truncate">
-                    {i18nT(
-                      "packages.providedByPlugin",
-                      { name: row.displayName.replace(CONTROL_OR_FORMAT, "") },
-                      "Provided by the {name} plugin",
-                    )}
-                  </span>
-                </span>
-                {enabledSwitch}
-              </div>
-              <details data-testid="plugin-page-details" className="text-[11px]">
-                <summary className="cursor-pointer py-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
-                  {i18nT("packages.pluginDetails", undefined, "Plugin details")}
-                </summary>
-                <div className="pt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                  <Chip label={i18nT("packages.pluginIdLabel", undefined, "id:")} value={row.id} testId="plugin-page-id" />
-                  <DependencyChips row={row} />
-                  {showSlots && (
-                    <Chip
-                      label={i18nT("packages.claimsSlots", undefined, "claims:")}
-                      value={slotIds.join(", ")}
-                      testId="plugin-page-slots"
-                    />
-                  )}
-                </div>
-              </details>
-            </div>
-          ) : (
+      {/* ONE header on every add-on page: name, one plain sentence, On/Off. The host owns it unconditionally
+          (design D1): no plugin id, no "Enabled" label — those sit in Details. */}
+      <div data-testid="plugin-page-chrome">
+        <PageHeader
+          title={title}
+          description={promotion?.description ?? ""}
+          actions={(
             <>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2.5">
-                <Icon path={mdiPackageVariantClosed} size={0.8} className="text-[var(--text-secondary)]" />
-                <div className="flex-1 min-w-0">
-                  <h2
-                    className="text-lg font-semibold text-[var(--text-primary)] truncate"
-                    data-testid="plugin-page-title"
-                  >
-                    {row.displayName}
-                  </h2>
-                  <div className="text-[11px] text-[var(--text-secondary)] truncate" data-testid="plugin-page-id">
-                    {row.id}
-                  </div>
-                </div>
-                <PluginHealthPill row={row} />
-                {enabledSwitch}
-              </div>
-
-              {((row.dependsOn?.length ?? 0) > 0 || (row.dependents?.length ?? 0) > 0) && (
-                <div className="px-3 pb-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                  <DependencyChips row={row} />
-                </div>
-              )}
+              <PluginHealthPill row={row} />
+              {enabledSwitch}
             </>
           )}
-
-          <ChromeBanners row={row} toggleError={toggleError} />
-
-          {/* Developer-only: slot claims behind the per-browser "Show plugin
-              internals" preference (A1). Compact chrome lists them in "Plugin details". */}
-          {!promotion && showSlots && <PluginInternalsDisclosure row={row} slotIds={slotIds} />}
-        </div>
+        />
+        <h2 hidden data-testid="plugin-page-title">{title}</h2>
+        <Advanced label={i18nT("packages.pluginDetails", undefined, "Details")}>
+          <Row label={i18nT("packages.pluginIdRow", undefined, "Add-on id")} testId="addon-details-id">
+            <code className="font-mono text-[12px] text-[var(--text-primary)]" data-testid="plugin-page-id">{row.id}</code>
+          </Row>
+          <Row label={i18nT("packages.pluginNeeds", undefined, "Depends on")} testId="addon-details-deps">
+            <span className="text-[13px] text-[var(--text-primary)]" data-testid="plugin-page-depends-on">
+              {dependsOn.length > 0 ? dependsOn.join(", ") : i18nT("common.none", undefined, "None.")}
+            </span>
+          </Row>
+          {usedBy.length > 0 && (
+            <Row label={i18nT("packages.pluginUsedBy", undefined, "Used by")} testId="addon-details-dependents">
+              <span className="text-[13px] text-[var(--text-primary)]" data-testid="plugin-page-dependents">{usedBy.join(", ")}</span>
+            </Row>
+          )}
+          {showSlots && (
+            <Row label={i18nT("packages.claimsSlots", undefined, "Contributes")} testId="addon-details-slots">
+              <span className="flex flex-wrap gap-1" data-testid="plugin-page-slots">
+                {slotIds.map((slot) => <code key={slot} className="px-1 py-0.5 rounded bg-[var(--bg-tertiary)] text-[12px]">{slot}</code>)}
+              </span>
+            </Row>
+          )}
+        </Advanced>
+        <ChromeBanners row={row} toggleError={toggleError} />
       </div>
 
       {/* Enable-state is desired state; the slot registry's enabled set follows
@@ -387,7 +282,9 @@ export function PluginSettingsPage({
       )}
 
       {/* ── Plugin body, or the disabled notice that replaces it ── */}
-      {isEnabled ? (
+      {isEnabled && (row.status?.missingRequirements?.length ?? 0) > 0 && !row.status?.error ? (
+        <NeedsSetupCard row={row} name={title} />
+      ) : isEnabled ? (
         <div className="grid grid-cols-1 gap-3" data-testid={`plugin-page-body-${row.id}`}>
           <PluginSettingsPageProvider pluginId={row.id}>
             <SettingsSectionByPluginSlot pluginId={row.id} />

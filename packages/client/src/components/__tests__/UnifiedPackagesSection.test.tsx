@@ -105,7 +105,7 @@ afterEach(() => {
 describe("UnifiedPackagesSection", () => {
 	it("renders the Add-ons header with the four feature groups (kind grouping, no filter)", () => {
 		render(<UnifiedPackagesSection />);
-		expect(screen.getByRole("heading", { level: 2, name: /Add-ons/ })).toBeTruthy();
+		expect(screen.getByRole("tablist", { name: "Add-ons" })).toBeTruthy();
 		expect(screen.queryByText("Pi Ecosystem")).toBeNull();
 		expect(screen.getByText("Core")).toBeTruthy();
 		expect(screen.getByText("Agent + dashboard features")).toBeTruthy();

@@ -29,6 +29,12 @@ function renderSection(prefs: CardSectionPrefs, ctx: Record<string, unknown> = {
   return { send };
 }
 
+/** Focus profile actions live in the row's ⋮ menu (redesign-settings-ux-and-onboarding 12.3). */
+function pickProfileAction(name: string) {
+  fireEvent.click(screen.getByRole("button", { name: "More actions for Focus profile" }));
+  fireEvent.click(screen.getByRole("menuitem", { name }));
+}
+
 describe("FocusSettingsSection", () => {
   it("switch reflects and toggles Focus; label says Built-in", () => {
     const { send } = renderSection({});
@@ -41,7 +47,7 @@ describe("FocusSettingsSection", () => {
 
   it("Save current captures globals + configured list mode", () => {
     const { send } = renderSection({ global: { git: false, tags: true } }, { folderListMode: "classic" });
-    fireEvent.click(screen.getByTestId("focus-save-current"));
+    pickProfileAction("Save current as my profile");
     const msg = send.mock.calls[0][0];
     expect(msg.type).toBe("set_focus_profile");
     expect(msg.profile.sections).toMatchObject({ git: false, tags: true });
@@ -63,14 +69,15 @@ describe("FocusSettingsSection", () => {
     expect(screen.getByTestId("focus-profile-label").textContent).toContain("Custom");
     fireEvent.click(screen.getByTestId("focus-row-git-unset"));
     expect(send.mock.calls[0][0].profile.sections).toEqual({ flows: false });
-    fireEvent.click(screen.getByTestId("focus-reset"));
+    pickProfileAction("Reset to default");
     expect(send).toHaveBeenLastCalledWith({ type: "set_focus_profile", profile: null });
   });
 
   it("controls disabled while disconnected", () => {
-    renderSection({}, { connected: false });
+    const { send } = renderSection({}, { connected: false });
     expect((screen.getByTestId("focus-settings-switch") as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByTestId("focus-save-current") as HTMLButtonElement).disabled).toBe(true);
+    pickProfileAction("Save current as my profile");
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("list-mode row shows the effective mode: custom profile without a mode follows the configured one", () => {

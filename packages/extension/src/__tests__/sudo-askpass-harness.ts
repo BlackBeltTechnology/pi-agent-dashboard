@@ -5,8 +5,9 @@
  * sudo-askpass-helper.test.ts and sudo-askpass-install.test.ts.
  * See change: add-sudo-credential-prompt.
  */
-import net from "node:net";
+
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import {

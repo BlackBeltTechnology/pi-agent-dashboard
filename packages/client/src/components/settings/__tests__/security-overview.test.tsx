@@ -92,6 +92,52 @@ describe("19.100 AE100 trust presets preview and write together on Save", () => 
   });
 });
 
+describe("19.192 AE192 trust presets write together", () => {
+  const signedIn = { auth: { secret: "", providers: { github: { clientId: "id", clientSecret: "s" } }, allowedUsers: ["dana"] } };
+  it("AE192: Save sends exactly one PUT with bindHost-or-tunnel, hostGate.mode, network.trustMode, tunnel.enabled and no allowedHosts", async () => {
+    config = { ...baseConfig, ...signedIn, bindHost: "0.0.0.0", hostGate: { mode: "report" } };
+    await open();
+    fireEvent.click(screen.getByTestId("preset-anywhere"));
+    fireEvent.click(await screen.findByTestId("save-btn"));
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    const body = puts()[0].body;
+    expect(body.tunnel).toMatchObject({ enabled: true });
+    expect(body.hostGate).toEqual({ mode: "enforce" });
+    expect(body.network).toMatchObject({ trustMode: "pair" });
+    expect(body.allowedHosts).toBeUndefined();
+  });
+  it("AE192: on a 500 the Save bar shows the error and the In use pill stays on the saved preset", async () => {
+    config = { ...baseConfig, ...signedIn };
+    (globalThis.fetch as unknown as ReturnType<typeof vi.fn>).mockImplementation((url: string, init?: any) => {
+      calls.push({ url, method: init?.method, body: init?.body ? JSON.parse(init.body) : undefined });
+      if (url === "/api/config" && init?.method === "PUT") return Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({ success: false, error: "boom" }) });
+      if (url === "/api/config") return ok({ success: true, data: config });
+      if (url.includes("/api/health")) return ok({ ok: true });
+      if (url.endsWith("/api/plugins")) return ok({ success: true, plugins: [] });
+      return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve(null) });
+    });
+    await open();
+    fireEvent.click(screen.getByTestId("preset-phone"));
+    fireEvent.click(await screen.findByTestId("save-btn"));
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    await waitFor(() => expect(screen.getByTestId("settings-save-bar").textContent).toMatch(/boom|fail|error/i));
+    expect(within(screen.getByTestId("preset-local")).getByText("In use")).toBeTruthy();
+  });
+});
+
+describe("19.194 AE194 Anywhere Save waits for sign-in", () => {
+  it("AE194: From anywhere without sign-in blocks Save, offers Set up sign-in and sends no PUT", async () => {
+    await open();
+    fireEvent.click(screen.getByTestId("preset-anywhere"));
+    expect(await screen.findByText("Set up sign-in first.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Set up sign-in" })).toBeTruthy();
+    const save = screen.getByTestId("save-btn") as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.click(save);
+    expect(puts()).toHaveLength(0);
+  });
+});
+
 describe("19.102 AE102 Overview shows the effective posture", () => {
   it("lists every layer with a Change link and keeps the saved posture while a preset is only selected", async () => {
     await open();

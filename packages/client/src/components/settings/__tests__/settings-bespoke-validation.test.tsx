@@ -1,7 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SettingsPanel } from "../SettingsPanel.js";
-import { ToggleField } from "../SettingsPanel.js";
+import { SettingsPanel, ToggleField } from "../SettingsPanel.js";
 
 // spawnRegisterTimeoutMs stays a bespoke <input> precisely because its bounds
 // check BLOCKS the write and DISABLES Save. Converting it to the shared
@@ -64,12 +63,11 @@ async function renderSessions(): Promise<HTMLInputElement> {
   render(<SettingsPanel />);
   await waitFor(() => screen.getByTestId("settings-nav-rail"));
   gotoPage("Sessions");
-  await waitFor(() => screen.getByText(/Session Strategy/i));
-  const label = screen.getByText(/Session register timeout/i);
-  return label.closest("div")!.querySelector("input[type=number]") as HTMLInputElement;
+  await waitFor(() => screen.getByText("New session connect time"));
+  return screen.getByTestId("sessions-spawn-timeout-input") as HTMLInputElement;
 }
 
-const ERROR_TEXT = /Must be an integer between 5000 and 120000/;
+const ERROR_TEXT = /Enter a whole number from 5000 to 120000/;
 const saveBtn = () => screen.queryByTestId("save-btn") as HTMLButtonElement | null;
 
 describe("bespoke spawnRegisterTimeoutMs keeps its bounds check", () => {
@@ -257,12 +255,13 @@ describe("spawnRegisterTimeoutMs helper text says the new pi process is terminat
   it("renders the new hint, keeps the label, and the bounds check still applies", async () => {
     const input = await renderSessions();
     expect(input.value).toBe("45000");
+    fireEvent.click(within(screen.getByTestId("sessions-spawn-timeout")).getByRole("button", { name: /New session connect time/ }));
     expect(
       screen.getByText(
-        "How long to wait for a new pi session to connect before reporting a failure and terminating the new pi process. Default 30000 (30s). Range 5000–120000.",
+        "After + Session, how long to wait for pi to connect before reporting a failure and stopping it. 5000-120000.",
       ),
     ).toBeTruthy();
-    expect(screen.getByText(/Session register timeout/i)).toBeTruthy();
+    expect(screen.getByText("New session connect time")).toBeTruthy();
     fireEvent.change(input, { target: { value: "4999" } });
     expect(screen.getByText(ERROR_TEXT)).toBeTruthy();
   });

@@ -5,7 +5,7 @@
  *
  * See change: retro-ux-plugin-settings-wave-2 (test-plan #E27, #E28, #E30).
  */
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PluginToggle } from "../../hooks/usePluginToggle.js";
 import type { PluginRow } from "../../lib/package/plugins-api.js";
@@ -100,6 +100,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const openDetails = () => fireEvent.click(screen.getByRole("button", { name: /^Details/ }));
+
 describe("PluginSettingsPage — full chrome health states (#E27)", () => {
   const cases: Array<[string, PluginRow, string | null]> = [
     ["healthy", quotaRow(), null],
@@ -119,10 +121,11 @@ describe("PluginSettingsPage — full chrome health states (#E27)", () => {
     });
   }
 
-  it("enable control is a role=switch named Enabled keeping its testid", () => {
+  it("19.123 the header switch is named '<Name> on' (never 'Enabled') and keeps its testid", () => {
     const tg = toggle();
     renderPage(quotaRow(), undefined, () => {}, tg);
-    const sw = screen.getByRole("switch", { name: "Enabled" });
+    expect(screen.queryByRole("switch", { name: "Enabled" })).toBeNull();
+    const sw = screen.getByRole("switch", { name: "Quota on" });
     expect(sw.getAttribute("data-testid")).toBe("plugin-page-toggle-quota");
     expect(sw.getAttribute("aria-checked")).toBe("true");
     fireEvent.click(sw);
@@ -132,30 +135,18 @@ describe("PluginSettingsPage — full chrome health states (#E27)", () => {
 
   it("switch reflects the disabled state", () => {
     renderPage(quotaRow({ enabled: false }));
-    expect(screen.getByRole("switch", { name: "Enabled" }).getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByRole("switch", { name: "Quota on" }).getAttribute("aria-checked")).toBe("false");
   });
 
-  it("back link precedes the chrome card in the DOM, a tap-target breadcrumb, none at the bottom", () => {
-    const onNavigate = vi.fn();
-    renderPage(quotaRow(), undefined, onNavigate);
-    const back = screen.getByTestId("plugin-page-back-to-index");
-    const chrome = screen.getByTestId("plugin-page-chrome");
-    expect(back.compareDocumentPosition(chrome) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(back.className).toContain("tap-target");
-    expect(back.className).toContain("font-semibold");
-    expect(back.textContent).toContain("Plugins");
-    expect(screen.getAllByTestId("plugin-page-back-to-index")).toHaveLength(1);
-    fireEvent.click(back);
-    expect(onNavigate).toHaveBeenCalledWith("/settings/plugins");
-  });
-
-  it("card is rounded-xl, title text-lg, id shown in a readable colour", () => {
-    renderPage(quotaRow());
-    expect(screen.getByTestId("plugin-page-chrome").className).toContain("rounded-xl");
-    expect(screen.getByTestId("plugin-page-title").className).toContain("text-lg");
-    const id = screen.getByTestId("plugin-page-id");
-    expect(id.textContent).toBe("quota");
-    expect(id.className).toContain("--text-secondary");
+  it("19.123 no breadcrumb or provenance line; the plugin id is not shown until Details is opened", () => {
+    const { container } = renderPage(quotaRow());
+    expect(screen.queryByTestId("plugin-page-back-to-index")).toBeNull();
+    expect(container.textContent).not.toContain("Provided by");
+    expect(screen.queryByTestId("plugin-page-id")).toBeNull();
+    expect(screen.getByRole("heading", { level: 2, name: "Quota" }).className).toContain("text-lg");
+    openDetails();
+    expect(screen.getByTestId("plugin-page-id").textContent).toBe("quota");
+    expect(screen.getByTestId("addon-details-deps").textContent).toContain("core");
   });
 
   it("body wrapper is a uniform grid", () => {
@@ -212,45 +203,31 @@ describe("PluginSettingsPage — slot claims gated by Show plugin internals (#E2
     expect(container.textContent).not.toContain("settings-section");
     expect(screen.queryByTestId("plugin-page-slots")).toBeNull();
     expect(screen.queryByText("Plugin internals")).toBeNull();
+    openDetails();
     expect(screen.getByTestId("plugin-page-depends-on").textContent).toContain("core");
     expect(screen.getByTestId("plugin-page-dependents").textContent).toContain("flows");
   });
 
-  it("off + compact: no slot id text anywhere; deps + id stay in Plugin details", () => {
+  it("off + promoted: no slot id text anywhere; deps + id stay in Details", () => {
     const { container } = renderPage(quotaRow(), promotion);
     expect(container.textContent).not.toContain(SLOT);
     expect(screen.queryByTestId("plugin-page-slots")).toBeNull();
-    const details = screen.getByTestId("plugin-page-details") as HTMLDetailsElement;
+    openDetails();
+    const details = screen.getByTestId("settings-advanced");
     expect(details.contains(screen.getByTestId("plugin-page-depends-on"))).toBe(true);
     expect(details.contains(screen.getByTestId("plugin-page-dependents"))).toBe(true);
     expect(details.contains(screen.getByTestId("plugin-page-id"))).toBe(true);
   });
 
-  it("on + full: collapsed 'Plugin internals' disclosure lists id and slots", () => {
+  it("on: Details lists the id and the claimed slots (no separate internals disclosure)", () => {
     localStorage.setItem(PLUGIN_INTERNALS_KEY, "true");
     renderPage(quotaRow());
-    const disclosure = screen.getByTestId("plugin-page-internals") as HTMLDetailsElement;
-    expect(disclosure.tagName).toBe("DETAILS");
-    expect(disclosure.open).toBe(false);
-    expect(within(disclosure).getByText("Plugin internals")).toBeTruthy();
+    openDetails();
     const slots = screen.getByTestId("plugin-page-slots");
-    expect(disclosure.contains(slots)).toBe(true);
+    expect(screen.getByTestId("settings-advanced").contains(slots)).toBe(true);
     expect(slots.textContent).toContain("composer-context-group");
     expect(slots.textContent).toContain("settings-section");
-    expect(disclosure.textContent).toContain("quota");
-    // The chrome card still contains it.
-    expect(screen.getByTestId("plugin-page-chrome").contains(disclosure)).toBe(true);
-    // Dependencies stay outside the disclosure, always visible.
-    expect(disclosure.contains(screen.getByTestId("plugin-page-depends-on"))).toBe(false);
-  });
-
-  it("on + compact: slots inside the existing 'Plugin details' disclosure, no second disclosure", () => {
-    localStorage.setItem(PLUGIN_INTERNALS_KEY, "true");
-    renderPage(quotaRow(), promotion);
-    const details = screen.getByTestId("plugin-page-details") as HTMLDetailsElement;
-    expect(details.open).toBe(false);
-    expect(details.contains(screen.getByTestId("plugin-page-slots"))).toBe(true);
-    expect(screen.getByTestId("plugin-page-slots").textContent).toContain("settings-section");
+    expect(screen.getByTestId("plugin-page-id").textContent).toBe("quota");
     expect(screen.queryByTestId("plugin-page-internals")).toBeNull();
   });
 

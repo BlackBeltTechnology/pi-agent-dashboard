@@ -37,3 +37,6 @@ Provider env config: `AuthRow` Edit renders `ProviderEnvFields` (`stored` = row)
 
 ## Edit on every row (add-provider-advanced-settings)
 `AuthRow`/`CustomEndpointRow` Edit opens `ProviderEditDialog` (state `editing{source,id}`); inline `provider-edit` / `custom-endpoint-edit` removed. Section keeps flows (`flows[id]` passed as Sign in again state; `finishFlow` closes the edit dialog), `saveEntry` (one `patchProviderEntry` + optimistic upsert; health reconcile for non-copies), `signOutFromDialog`, `removeKey` (a Vertex key removal also removes a Vertex-form `baseUrl` via override PUT; refusal refuses the removal). Copies (`entry.copyOf`) list without an own key, row `<base> · <name>`, badge Copy, no Refresh models / pill, warning from optional `entry.warning` (`needs_key`|`command_key`|`name_taken`). See change: add-provider-advanced-settings.
+
+## `addOnly` (setup flow)
+Prop `addOnly?: {initial: string|null; onClose}` renders ONLY the Add provider dialog (opened at the picker or a provider's pane); `onClose` fires when it closes. Used by the setup flow's "Other provider" and "Sign in and test". See change: redesign-settings-ux-and-onboarding (17.2).

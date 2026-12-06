@@ -4,9 +4,9 @@
  * See change: add-sudo-credential-prompt (test-plan #S20, #S21, #S22, #S47, #S49).
  */
 import fs from "node:fs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SUDO_CREDENTIAL_FEATURE } from "@blackbelt-technology/pi-dashboard-shared/sudo-credential.js";
-import { createHarness, pollUntil, type Harness } from "./sudo-askpass-harness.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createHarness, type Harness, pollUntil } from "./sudo-askpass-harness.js";
 
 let h: Harness;
 

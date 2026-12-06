@@ -6,6 +6,8 @@
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resolveClientTrustMode } from "../../../lib/network-trust/trust-posture.js";
+import { AccessSection } from "../AccessSection.js";
 import { SettingsPanel } from "../SettingsPanel.js";
 
 const mockConfig = {
@@ -71,6 +73,15 @@ function mockFetch() {
   });
 }
 
+/**
+ * The Folder access page was rebuilt (Stop asking, Folders pi can use, ...; see folder-access-page.test.tsx),
+ * so the read-and-revoke `AccessSection` contract is pinned on the component itself.
+ * See change: redesign-settings-ux-and-onboarding (task 13.4).
+ */
+function renderAccessSection() {
+  return render(<AccessSection configTrustMode={resolveClientTrustMode(mockConfig as never).mode} />);
+}
+
 function setPath(path: string) {
   window.history.replaceState({}, "", path);
 }
@@ -114,7 +125,7 @@ describe("settings access page", () => {
 
     gotoPage("Folder access");
     await waitFor(() => expect(window.location.pathname).toBe("/settings/folder-access"));
-    const section = await waitFor(() => screen.getByTestId("access-section"));
+    const section = await waitFor(() => screen.getByTestId("grants"));
     expect(section).toBeTruthy();
   });
 
@@ -125,7 +136,7 @@ describe("settings access page", () => {
       trustedNetworks: [], bypassHosts: [], corsOrigins: [], pinnedDirectories: [],
     };
     setPath("/settings/access");
-    render(<SettingsPanel />);
+    renderAccessSection();
 
     const empty = await waitFor(() => screen.getByTestId("access-empty-state"));
     expect(within(empty).getByText("No access grants")).toBeTruthy();
@@ -138,7 +149,7 @@ describe("settings access page", () => {
   it("performs no store writes while loading and rendering the page", async () => {
     accessFixture = grantsFixture();
     setPath("/settings/access");
-    render(<SettingsPanel />);
+    renderAccessSection();
 
     await waitFor(() => screen.getByTestId("access-section"));
     await waitFor(() => expect(screen.getAllByTestId("access-entry").length).toBeGreaterThan(0));
@@ -152,7 +163,7 @@ describe("settings access page", () => {
   it("offers no grant-creation control — revoke buttons only", async () => {
     accessFixture = grantsFixture();
     setPath("/settings/access");
-    render(<SettingsPanel />);
+    renderAccessSection();
     await waitFor(() => screen.getByTestId("access-section"));
     await waitFor(() => expect(screen.getAllByTestId("access-entry").length).toBeGreaterThan(0));
 
@@ -174,7 +185,7 @@ describe("settings access page", () => {
   it("lists a session-scoped grant with all four fields and revokes it", async () => {
     accessFixture = grantsFixture();
     setPath("/settings/access");
-    render(<SettingsPanel />);
+    renderAccessSection();
     await waitFor(() => screen.getByTestId("access-section"));
 
     const rows = await waitFor(() => screen.getAllByTestId("access-entry"));
@@ -208,7 +219,7 @@ describe("settings access page", () => {
       ],
     };
     setPath("/settings/access");
-    render(<SettingsPanel />);
+    renderAccessSection();
     await waitFor(() => screen.getByTestId("access-section"));
 
     const pathRows = () =>
@@ -239,7 +250,7 @@ describe("settings access page", () => {
   it("renders a legacy hash-only KB entry as an opaque hash with a working revoke", async () => {
     accessFixture = grantsFixture();
     setPath("/settings/access");
-    render(<SettingsPanel />);
+    renderAccessSection();
     await waitFor(() => screen.getByTestId("access-section"));
 
     const row = await waitFor(() => {
@@ -268,7 +279,7 @@ describe("settings access page", () => {
   it("lists bypassHosts and trustedNetworks under distinct store headings", async () => {
     accessFixture = grantsFixture();
     setPath("/settings/access");
-    render(<SettingsPanel />);
+    renderAccessSection();
     await waitFor(() => screen.getByTestId("access-section"));
 
     const bypass = await waitFor(() => screen.getByTestId("access-store-bypassHosts"));
@@ -293,7 +304,7 @@ describe("settings access page", () => {
     } as (typeof fixture.pathGrants)[number]);
     accessFixture = fixture;
     setPath("/settings/access");
-    render(<SettingsPanel />);
+    renderAccessSection();
 
     const rows = await waitFor(() => {
       const r = screen.getAllByTestId("access-entry");
@@ -322,7 +333,7 @@ describe("settings access page", () => {
     }
     accessFixture = fixture;
     setPath("/settings/access");
-    render(<SettingsPanel />);
+    renderAccessSection();
 
     const rows = await waitFor(() => {
       const r = screen.getAllByTestId("access-entry");
@@ -352,7 +363,7 @@ describe("settings access page — network trust", () => {
     accessFixture = grantsFixture();
     postureFixture = p;
     setPath("/settings/access");
-    render(<SettingsPanel />);
+    renderAccessSection();
     await waitFor(() => screen.getByTestId("access-section"));
     await waitFor(() => expect(screen.getAllByTestId("access-entry").length).toBeGreaterThan(0));
   }

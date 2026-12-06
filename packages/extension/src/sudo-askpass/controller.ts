@@ -32,7 +32,7 @@ import {
 } from "@blackbelt-technology/pi-dashboard-shared/sudo-credential.js";
 import type { BashOperationsLike } from "../vault-redaction.js";
 import { createInFlightTracker } from "./in-flight.js";
-import { installAskpass, type InstalledAskpass } from "./install.js";
+import { type InstalledAskpass, installAskpass } from "./install.js";
 import { createInvocationCounters, createPasswordCache } from "./password-cache.js";
 import { buildPromptDisplay } from "./prompt-text.js";
 import { SUDO_HELPER_MAX_REQUEST_BYTES, SUDO_HELPER_OK_MAGIC, SUDO_HELPER_REFUSE } from "./protocol.js";

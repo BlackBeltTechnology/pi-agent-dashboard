@@ -13,6 +13,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { usePushSubscription } from "../../hooks/usePushSubscription.js";
 import { getApiBase } from "../../lib/api/api-context.js";
 import { useI18n } from "../../lib/i18n/i18n.js";
+import { Row, Switch } from "./kit/index.js";
 
 interface PushTokenRow {
   tokenId: string;
@@ -114,44 +115,28 @@ export function PushNotificationsSection() {
   const subscribed = push.status === "subscribed";
 
   return (
-    <div className="space-y-4">
-      <p className="text-xs text-[var(--text-secondary)]">
-        {t(
-          "settings.push.intro",
-          undefined,
-          "Get notified when a session finishes a turn, waits for input or crashes while you are not looking at it.",
-        )}
-      </p>
-
+    <div className="flex flex-col divide-y divide-[var(--border-secondary)] [&>*]:py-2.5">
       {push.secureContext ? (
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-sm text-[var(--text-primary)]">{t("settings.push.thisDevice", undefined, "Notify this browser")}</p>
-            <p id={hintId} className="text-xs text-[var(--text-tertiary)]">
-              {!push.supported
+        <Row
+          label={t("settings.push.thisDevice", undefined, "Notify this browser")}
+          testId="push"
+          note={<span id={hintId}>{(!push.supported
                 ? t("settings.push.unsupported", undefined, "This browser does not support Web Push.")
                 : push.status === "denied"
                   ? t("settings.push.denied", undefined, "Notifications are blocked for this site in the browser settings.")
                   : subscribed
                     ? t("settings.push.subscribed", undefined, "This browser receives push notifications.")
-                    : t("settings.push.unsubscribed", undefined, "This browser does not receive push notifications.")}
-            </p>
-          </div>
+                    : t("settings.push.unsubscribed", undefined, "This browser does not receive push notifications."))}</span>}
+        >
           {push.supported && (
-            <button
-              type="button"
-              role="switch"
-              aria-checked={subscribed}
-              aria-describedby={hintId}
-              aria-label={t("settings.push.toggleAria", undefined, "Push notifications on this browser")}
+            <Switch
+              label={t("settings.push.toggleAria", undefined, "Push notifications on this browser")}
+              checked={subscribed}
               disabled={push.status === "denied" || push.status === "unknown"}
-              onClick={() => void (subscribed ? push.unsubscribe() : push.subscribe())}
-              className={`relative shrink-0 w-10 h-5 rounded-full transition-colors focus-ring disabled:opacity-50 disabled:cursor-not-allowed ${subscribed ? "bg-blue-600" : "bg-[var(--bg-tertiary)]"}`}
-            >
-              <span className={`absolute left-0.5 top-0.5 w-4 h-4 rounded-full bg-white transition-transform ${subscribed ? "translate-x-5" : "translate-x-0"}`} />
-            </button>
+              onChange={() => void (subscribed ? push.unsubscribe() : push.subscribe())}
+            />
           )}
-        </div>
+        </Row>
       ) : (
         <p className="text-xs text-[var(--severity-warning-fg)]">
           {t(
@@ -172,10 +157,12 @@ export function PushNotificationsSection() {
         </p>
       )}
 
-      <div>
-        <h3 className="text-xs font-semibold text-[var(--text-secondary)] mb-2">
-          {t("settings.push.registered", undefined, "Registered destinations")}
-        </h3>
+      <Row
+        stacked
+        label={t("settings.push.registered", undefined, "Other destinations")}
+        testId="sessions-destinations"
+        help={t("settings.push.destinationsHelp", undefined, "Where else to send them. A webhook is a URL that receives a message when a session needs you.")}
+      >
         {tokens.length === 0 ? (
           <p className="text-xs text-[var(--text-tertiary)]">{t("settings.push.none", undefined, "No destinations registered yet.")}</p>
         ) : (
@@ -219,7 +206,7 @@ export function PushNotificationsSection() {
             ))}
           </ul>
         )}
-      </div>
+      </Row>
 
       <form onSubmit={addWebhook} className="space-y-2" noValidate>
         <h3 className="text-xs font-semibold text-[var(--text-secondary)]">

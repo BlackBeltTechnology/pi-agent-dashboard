@@ -61,6 +61,11 @@ async function renderPanel(page: "Sessions" | "Server") {
   render(<SettingsPanel />);
   await waitFor(() => screen.getByTestId("settings-nav-rail"));
   gotoPage(page);
+  // The Sessions memory limit lives under Advanced (collapsed by default). See change: redesign-settings-ux-and-onboarding (12.3).
+  if (page === "Sessions") {
+    await waitFor(() => screen.getByTestId("settings-advanced"));
+    fireEvent.click(within(screen.getByTestId("settings-advanced")).getByRole("button", { name: /Advanced/ }));
+  }
   await waitFor(() => screen.getByTestId(page === "Sessions" ? "session-heap-max-old-space" : "server-heap-max-old-space"));
 }
 

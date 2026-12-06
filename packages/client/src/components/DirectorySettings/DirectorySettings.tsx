@@ -11,18 +11,23 @@
 import type { GroupByMode, GroupByPrefs } from "@blackbelt-technology/pi-dashboard-shared/session-group-by.js";
 import { mdiArrowLeft, mdiBookOpenPageVariant, mdiCardTextOutline, mdiFileDocumentEditOutline, mdiFolderLockOpen, mdiPackageVariant } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import { usePiResources } from "../../hooks/usePiResources.js";
 import { useResourceActivation } from "../../hooks/useResourceActivation.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { buildFolderSettingsUrl } from "../../lib/nav/route-builders.js";
-import { DirectoryYoloAction } from "../access-grant/YoloActivation.js";
 import { ScopedResourceGrid } from "../resource/ScopedResourceGrid.js";
+import { FolderAccessPage } from "../settings/pages/FolderAccessPage.js";
 import { FOLDER_SETTINGS_PAGES, type FolderSettingsPageId, resolveFolderSettingsRoute } from "../settings/pages/folder-registry.js";
 import { FolderScopeProvider, folderLeafName } from "../settings/pages/folder-scope.js";
 import { LIBRARY_TABS } from "../settings/pages/registry.js";
 import { SessionCardsPage } from "../settings/pages/SessionCardsPage.js";
+import { folderSearchPages } from "../settings/search/search-pages.js";
+import { type SearchHit, searchSettings } from "../settings/search/settings-search.js";
+import { type PendingJump, useFieldJump } from "../settings/search/use-field-jump.js";
+import { RailSearch } from "../settings/shell/RailSearchBox.js";
+import { FolderActionsSection, type FolderSettingsActions } from "./FolderActionsSection.js";
 import { InstructionsPage } from "./InstructionsPage.js";
 
 // The folder Add-ons page (+ its hook/parts) is its own chunk: DirectorySettings rides the cold-landing
@@ -64,9 +69,11 @@ interface Props {
   onBack: () => void;
   groupByPrefs?: GroupByPrefs;
   onSetFolderGroupBy?: (path: string, mode: GroupByMode | null) => void;
+  /** What the moved folder actions need from the app (Pin / Remove / Project setup / Refresh); the section is omitted without it. */
+  folderActions?: FolderSettingsActions;
 }
 
-export function DirectorySettings({ cwd, page: rawPage, sub: rawSub, onBack, groupByPrefs, onSetFolderGroupBy }: Props) {
+export function DirectorySettings({ cwd, page: rawPage, sub: rawSub, onBack, groupByPrefs, onSetFolderGroupBy, folderActions }: Props) {
   const [, navigate] = useLocation();
   const route = resolveFolderSettingsRoute(rawPage, rawSub);
   const name = folderLeafName(cwd);
@@ -82,7 +89,26 @@ export function DirectorySettings({ cwd, page: rawPage, sub: rawSub, onBack, gro
   const libraryTab = route.sub ?? "skills";
 
   const description = PAGE_DESCRIPTION[route.page](name);
+  // Search: the same rail box, limited to this folder's five pages (no Global hits).
+  const [query, setQuery] = useState("");
+  const searching = query.trim() !== "";
+  const searchPages = useMemo(() => folderSearchPages(FOLDER_SETTINGS_PAGES, (p) => buildFolderSettingsUrl(cwd, p), i18nT("folders.folderSettings", undefined, "Folder settings")), [cwd]);
+  const hits = useMemo(() => (searching ? searchSettings(query, searchPages) : []), [searching, query, searchPages]);
+  const [jump, setJump] = useState<PendingJump | null>(null);
+  const clearJump = useCallback(() => setJump(null), []);
+  useFieldJump(jump, route.page, clearJump);
+  const pickHit = (h: SearchHit) => {
+    setQuery("");
+    setJump(h.field ? { pageKey: h.pageKey, field: h.field } : null);
+    navigate(h.path);
+  };
   const pageLabel = FOLDER_SETTINGS_PAGES.find((p) => p.id === route.page)?.label ?? "";
+  const pageHeader = (
+    <header className="pb-4" data-testid="folder-settings-page-header">
+      <h2 className="text-lg font-semibold text-[var(--text-primary)]">{pageLabel}</h2>
+      <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">{description}</p>
+    </header>
+  );
 
   return (
     // `min-h-0`, not `h-full` — same reason as SettingsPanel: the flush Dialog
@@ -104,16 +130,14 @@ export function DirectorySettings({ cwd, page: rawPage, sub: rawSub, onBack, gro
         {parent && <span className="min-w-0 truncate text-xs text-[var(--text-muted)]" data-testid="folder-settings-parent">in {parent}</span>}
       </div>
 
-      {/* Pre-scoped YOLO entry point: this folder pre-selected, one shared session. See change: add-access-grant-dialog (8b.7a). */}
-      <div className="px-4 py-2 border-b border-[var(--border-primary)] shrink-0">
-        <DirectoryYoloAction cwd={cwd} />
-      </div>
-
       <div className="flex-1 flex flex-col md:flex-row min-h-0">
+        <div className="shrink-0 w-full md:w-56 flex flex-col gap-2 md:overflow-y-auto border-b md:border-b-0 md:border-r border-[var(--border-primary)] p-2">
+        <RailSearch query={query} onQueryChange={setQuery} hits={hits} onPick={pickHit} />
+        {!searching && (
         <nav
           data-testid="directory-settings-nav"
           aria-label={i18nT("folders.folderSettings", undefined, "Folder settings")}
-          className="shrink-0 w-full md:w-56 flex md:flex-col gap-0.5 overflow-x-auto md:overflow-y-auto border-b md:border-b-0 md:border-r border-[var(--border-primary)] p-2"
+          className="w-full flex md:flex-col gap-0.5 overflow-x-auto"
         >
           {FOLDER_SETTINGS_PAGES.map((item) => {
             const active = route.page === item.id;
@@ -135,17 +159,16 @@ export function DirectorySettings({ cwd, page: rawPage, sub: rawSub, onBack, gro
             );
           })}
         </nav>
+        )}
+        </div>
 
-        {/* flex flex-col min-h-0 gives the instructions editor a resolvable height (parity with global `settings-content`). */}
-        <div data-testid="directory-settings-content" className="flex-1 flex flex-col min-h-0 overflow-y-auto min-w-0">
+        {/* Agent instructions scrolls itself above its own Save bar; the other pages scroll here. */}
+        <div data-testid="directory-settings-content" className={`flex-1 flex flex-col min-h-0 min-w-0 ${route.page === "agent-instructions" ? "overflow-hidden" : "overflow-y-auto"}`}>
           <FolderScopeProvider value={{ cwd, name, groupByPrefs, onSetFolderGroupBy }}>
             <div className={route.page === "agent-instructions" ? "flex flex-1 min-h-0 flex-col" : "p-4 md:p-6 max-w-3xl"}>
-              {route.page !== "agent-instructions" && (
-                <header className="pb-4" data-testid="folder-settings-page-header">
-                  <h2 className="text-lg font-semibold text-[var(--text-primary)]">{pageLabel}</h2>
-                  <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">{description}</p>
-                </header>
-              )}
+              {route.page !== "agent-instructions" && pageHeader}
+              {/* The moved folder actions: one "Folder" section at the top of the first page. */}
+              {folderActions && route.page === FOLDER_SETTINGS_PAGES[0].id && <FolderActionsSection cwd={cwd} actions={folderActions} />}
               {route.page === "add-ons" && (
                 <Suspense fallback={<div className="p-3 text-xs text-[var(--text-muted)]">{i18nT("common.loading", undefined, "Loading…")}</div>}>
                   <PackagesPage cwd={cwd} />
@@ -179,15 +202,8 @@ export function DirectorySettings({ cwd, page: rawPage, sub: rawSub, onBack, gro
                 </>
               )}
               {route.page === "session-cards" && <SessionCardsPage />}
-              {route.page === "agent-instructions" && <InstructionsPage cwd={cwd} />}
-              {route.page === "folder-access" && (
-                <p className="text-[13px] text-[var(--text-secondary)]" data-testid="folder-settings-folder-access">
-                  Folder access is shared by every folder.{" "}
-                  <button type="button" className="focus-ring font-semibold text-[var(--accent-primary)] hover:underline" onClick={() => navigate("/settings/folder-access")}>
-                    Open Folder access in Settings
-                  </button>
-                </p>
-              )}
+              {route.page === "agent-instructions" && <InstructionsPage cwd={cwd} header={pageHeader} />}
+              {route.page === "folder-access" && <FolderAccessPage />}
             </div>
           </FolderScopeProvider>
         </div>

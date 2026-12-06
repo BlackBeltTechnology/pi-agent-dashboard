@@ -1,8 +1,10 @@
-import { mdiAlertCircleOutline, mdiChevronDown, mdiChevronRight } from "@mdi/js";
+import { SettingsStatusPill } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { mdiAlertCircleOutline, mdiCheckCircle, mdiChevronDown, mdiChevronRight } from "@mdi/js";
 import { Icon } from "@mdi/react";
+import type { ReactNode } from "react";
 import { useI18n } from "../../../lib/i18n/i18n.js";
-import { RailSearchBox } from "./RailSearchBox.js";
-import { matchPages, type RailBadge, type RailItem, type RailModel } from "./rail-model.js";
+import { useGetStarted } from "../../setup/useGetStarted.js";
+import type { RailBadge, RailItem, RailModel } from "./rail-model.js";
 
 /**
  * Settings rail recipe (`settings-panel` "Settings rail meets contrast and marks state without
@@ -16,7 +18,7 @@ const RAIL_BAR =
 export const RAIL_ACTIVE = `bg-[var(--bg-tertiary)] text-[var(--text-primary)] font-semibold ${RAIL_BAR}`;
 export const RAIL_IDLE = "text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] hover:text-[var(--text-primary)]";
 export const RAIL_DIRTY_DOT = "ml-auto w-1.5 h-1.5 rounded-full bg-[var(--severity-warning-fg)] shrink-0";
-const GROUP_LABEL = "px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]";
+export const GROUP_LABEL = "px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]";
 const ADDON_TOGGLE = `focus-ring w-full flex items-center gap-1 px-3 mt-2 rounded-md text-xs ${RAIL_ITEM} ${RAIL_IDLE} disabled:cursor-default`;
 
 /** Warning pill: the sign + a count only. Excluded from the button name; announced as its description. */
@@ -44,20 +46,23 @@ export function RailBadgePill({ badge, descId }: { badge: RailBadge; descId: str
   );
 }
 
-export function SettingsRail({ model, activeKey, dirtyPages, query, onQueryChange, onNavigate, addonsOpen, addonsForcedOpen, onToggleAddons }: {
+export function SettingsRail({ model, activeKey, dirtyPages, search, searching, onNavigate, addonsOpen, addonsForcedOpen, onToggleAddons, savedDefaultModel }: {
   model: RailModel;
   /** The one active item (`pageId` or `plugins/<id>`); never more than one. */
   activeKey: string;
   dirtyPages: ReadonlySet<string>;
-  query: string;
-  onQueryChange: (q: string) => void;
+  /** The search box + its results (`RailSearch`); results replace the page list while `searching`. */
+  search: ReactNode;
+  searching: boolean;
   onNavigate: (path: string) => void;
   addonsOpen: boolean;
   addonsForcedOpen: boolean;
   onToggleAddons: () => void;
+  /** Saved `defaultModel`, so "Get started" follows a save without a reload. */
+  savedDefaultModel?: string | null;
 }) {
   const { t } = useI18n();
-  const hits = query.trim() ? matchPages(model, query) : null;
+  const getStarted = useGetStarted(savedDefaultModel);
   const addonDirty = model.addons.items.some((i) => dirtyPages.has(i.key));
 
   const itemButton = (item: RailItem, extraClass = "") => {
@@ -112,15 +117,21 @@ export function SettingsRail({ model, activeKey, dirtyPages, query, onQueryChang
       aria-label={t("common.settings", undefined, "Settings")}
       className="shrink-0 w-56 flex flex-col gap-2 overflow-y-auto border-r border-[var(--border-primary)] p-2"
     >
-      <RailSearchBox query={query} onQueryChange={onQueryChange} />
-      {hits ? (
-        <div data-testid="settings-search-results" className="flex flex-col gap-0.5">
-          <div aria-live="polite" className="px-2 pb-1 text-[12px] text-[var(--text-secondary)]">
-            {hits.length ? t("settings.searchResults", { count: hits.length }, `${hits.length} result${hits.length === 1 ? "" : "s"}`) : t("settings.searchNone", { query: query.trim() }, `No settings match “${query.trim()}”`)}
-          </div>
-          {hits.map((h) => itemButton(h))}
-        </div>
-      ) : (
+      {search}
+      {!searching && getStarted && (
+        <button
+          type="button"
+          data-testid="nav-get-started"
+          onClick={() => onNavigate(getStarted.path)}
+          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-sm ${RAIL_ITEM} ${RAIL_IDLE}`}
+        >
+          <Icon path={mdiCheckCircle} size={0.65} aria-hidden className="shrink-0 text-[var(--severity-info-fg)]" />
+          <span className="truncate">{t("settings.getStarted", undefined, "Get started")}</span>
+          <span className="flex-1" />
+          <SettingsStatusPill tone="info" testId="nav-get-started-count">{`${getStarted.done} of ${getStarted.total}`}</SettingsStatusPill>
+        </button>
+      )}
+      {searching ? null : (
         <div className="flex flex-col gap-0.5">
           {model.groups.map((group) => (
             <div key={group.id} data-testid={`settings-nav-group-${group.id}`}>

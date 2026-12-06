@@ -17,6 +17,7 @@ export interface SaveBarPageEntry {
  * editor is invalid, Save is disabled and the bar names the blocking field.
  * See change: redesign-settings-ux-and-onboarding (task 8.7).
  */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one bar, four states
 export function SaveBar({ isDirty, unsavedCount, outcome, saving, restarting, invalidReasons, pages, onSave, onDiscard, onRestart, onNavigate }: {
   isDirty: boolean;
   unsavedCount: number;
@@ -75,7 +76,7 @@ export function SaveBar({ isDirty, unsavedCount, outcome, saving, restarting, in
         )}
         {mode === "dirty" && invalid && (
           <span data-testid="settings-save-invalid" className="text-[12px] text-[var(--severity-error-fg)]">
-            {t("settings.fixToSave", undefined, "Fix to save:")} {invalidReasons.join(", ")}
+            {invalidReasons.some((r) => r.startsWith("Fix ")) ? null : `${t("settings.fixToSave", undefined, "Fix to save:")} `}{invalidReasons.join(", ")}
           </span>
         )}
         {chips}

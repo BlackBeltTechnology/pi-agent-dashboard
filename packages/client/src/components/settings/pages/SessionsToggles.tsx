@@ -1,10 +1,11 @@
 // Extracted from SettingsPanel.tsx. See change: redesign-settings-ux-and-onboarding (task 8.2).
 
-import { ToggleField, useSettingsDraftSource } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { useSettingsDraftSource } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchAutoInitWorktreePref, fetchAutoNameSessionsPref, setAutoInitWorktreePref, setAutoNameSessionsPref } from "../../../lib/git/git-api.js";
 import { t as i18nT } from "../../../lib/i18n/i18n.js";
+import { RowSwitch } from "./RowControls.js";
 
 
 // ── Worktree auto-init toggle (auto-init-worktree-on-spawn) ───────────────
@@ -31,10 +32,11 @@ export function WorktreeAutoInitToggle({ hint }: { hint: React.ReactNode }) {
   const reset = useCallback(() => { if (baseRef.current !== null) setDraft(baseRef.current); }, []);
   useSettingsDraftSource({ id: "worktree-auto-init", page: "sessions", isDirty, commit, reset });
   return (
-    <ToggleField
-      hint={hint}
-      label={i18nT("worktree.initializeOnWorktree", undefined, "Initialize on worktree")}
-      value={draft}
+    <RowSwitch
+      testId="auto-init"
+      help={hint}
+      label={i18nT("worktree.runSetupAuto", undefined, "Run setup script automatically")}
+      checked={draft}
       onChange={setDraft}
     />
   );
@@ -62,10 +64,12 @@ export function AutoNameSessionsToggle({ hint }: { hint: React.ReactNode }) {
   const reset = useCallback(() => { if (baseRef.current !== null) setDraft(baseRef.current); }, []);
   useSettingsDraftSource({ id: "auto-name-sessions", page: "sessions", isDirty, commit, reset });
   return (
-    <ToggleField
-      hint={hint}
-      label={i18nT("settings.autoNameSessions", undefined, "Auto-name sessions")}
-      value={draft}
+    <RowSwitch
+      testId="sessions-auto-name"
+      keyName="autoNameSessions"
+      help={hint}
+      label={i18nT("settings.autoNameSessionsRow", undefined, "Name new sessions for me")}
+      checked={draft}
       onChange={setDraft}
     />
   );

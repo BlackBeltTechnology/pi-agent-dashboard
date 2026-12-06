@@ -10,7 +10,7 @@
  * See change: retry-forever-with-stop-control.
  */
 import { afterEach, describe, it, expect, vi } from "vitest";
-import { cleanup, render, fireEvent, waitFor } from "@testing-library/react";
+import { cleanup, render, fireEvent, waitFor, within } from "@testing-library/react";
 import {
   type RegisteredSource,
   SettingsDraftProvider,
@@ -35,7 +35,7 @@ const load = (p: Partial<PiRetryPolicy> = {}) =>
 const okSave = (reloadedSessions = 0) =>
   vi.fn().mockResolvedValue({ policy: DEFAULTS, reloadedSessions });
 
-async function mount(over: Partial<PiRetryPolicy> = {}, save = okSave()) {
+async function mount(over: Partial<PiRetryPolicy> = {}, save = okSave(), opts: { collapsed?: boolean } = {}) {
   const sources = new Map<string, RegisteredSource>();
   const registry: SettingsDraftRegistry = {
     upsert: (id, s) => { sources.set(id, s); },
@@ -47,6 +47,8 @@ async function mount(over: Partial<PiRetryPolicy> = {}, save = okSave()) {
     </SettingsDraftProvider>,
   );
   await waitFor(() => expect(r.getByTestId("retry-maxretries-input")).toBeTruthy());
+  // The provider controls sit behind a "Show" disclosure (redesign-settings-ux-and-onboarding 12.3); open it unless a test checks the collapsed state.
+  if (!opts.collapsed) fireEvent.click(within(r.getByTestId("retry-provider-row")).getByRole("button", { name: "Show" }));
   /** The live registered source — re-read per call; the hook re-registers on dirty change. */
   const src = () => {
     const s = sources.get("pi-retry");
@@ -59,7 +61,7 @@ async function mount(over: Partial<PiRetryPolicy> = {}, save = okSave()) {
 describe("RetrySettingsSection — all seven native fields", () => {
   it("shows pi's defaults when unset", async () => {
     const { getByTestId } = await mount();
-    expect((getByTestId("retry-enabled-toggle") as HTMLInputElement).checked).toBe(true);
+    expect(getByTestId("retry-enabled-toggle").getAttribute("aria-checked")).toBe("true");
     expect((getByTestId("retry-maxretries-input") as HTMLInputElement).value).toBe("3");
     expect((getByTestId("retry-basedelay-input") as HTMLInputElement).value).toBe("2000");
     expect((getByTestId("retry-provider-maxretries-input") as HTMLInputElement).value).toBe("0");
@@ -225,6 +227,13 @@ describe("RetrySettingsSection — validation, warnings, disclosures", () => {
     expect((getByTestId("retry-basedelay-input") as HTMLInputElement).disabled).toBe(true);
   });
 
+  it("collapses the provider request controls behind Show", async () => {
+    const { queryByTestId, getByTestId } = await mount({}, okSave(), { collapsed: true });
+    expect(queryByTestId("retry-provider-timeout-input")).toBeNull();
+    fireEvent.click(within(getByTestId("retry-provider-row")).getByRole("button", { name: "Show" }));
+    expect(getByTestId("retry-provider-timeout-input")).toBeTruthy();
+  });
+
   it("offers no project-scoped or per-session variant", async () => {
     const { container, getByTestId } = await mount();
     expect(getByTestId("retry-settings-section")).toBeTruthy();
@@ -269,8 +278,8 @@ describe("RetrySettingsSection — agent delay cap (fix-retry-delay-cap)", () =>
 
   it("offers a labelled cap control and saves it (test-plan #E16)", async () => {
     const save = okSave();
-    const { getByTestId, getByLabelText, src } = await mount({}, save);
-    const input = getByLabelText(/Max delay \(ms\)/) as HTMLInputElement;
+    const { getByTestId, getByRole, src } = await mount({}, save);
+    const input = getByRole("textbox", { name: "Longest wait" }) as HTMLInputElement;
     expect(input).toBe(getByTestId("retry-maxdelay-input"));
     expect(input.value).toBe("60000");
     fireEvent.change(input, { target: { value: "5000" } });

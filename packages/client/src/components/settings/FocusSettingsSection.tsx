@@ -5,11 +5,14 @@
  * disclosure. Focus is an overlay: nothing here edits the normal settings.
  * See change: add-focus-mode-and-card-block-toggles.
  */
+
+import { SettingsStatusPill } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { defaultFocusValue } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
-import { useId } from "react";
+import { useRef } from "react";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { useOfferedCardSections } from "../../lib/session/card-section-meta.js";
 import { useFocusActions, useFocusState } from "../../lib/state/CardSectionsContext.js";
+import { OverflowMenu, Row, Switch } from "./kit/index.js";
 
 type RowValue = "unset" | "show" | "hide";
 
@@ -18,7 +21,7 @@ export function FocusSettingsSection() {
   const actions = useFocusActions();
   const offered = useOfferedCardSections();
   const ids = offered.map((m) => m.id);
-  const switchId = useId();
+  const detailsRef = useRef<HTMLDetailsElement>(null);
 
   const rowValue = (id: string): RowValue => {
     const v = focus.profile ? focus.profile.sections?.[id] : defaultFocusValue(id);
@@ -27,69 +30,43 @@ export function FocusSettingsSection() {
   // Effective mode, mirroring resolveFolderListMode: built-in → accordion; a custom
   // profile without a mode falls through to the configured one.
   const mode = focus.profile ? (focus.profile.folderListMode ?? focus.configuredListMode) : "accordion";
+  const label = i18nT("focus.enable", undefined, "Focus mode");
 
+  // Rows of the Session list section: the switch, the profile (⋮ menu), then the collapsed per-row editor.
   return (
-    <div className="mb-6" data-testid="focus-settings">
-      <h2 className="text-sm font-semibold text-[var(--text-primary)] mb-3 pb-1 border-b border-[var(--border-secondary)]">
-        {i18nT("focus.title", undefined, "Focus mode")}
-      </h2>
-      <p className="text-xs text-[var(--text-tertiary)] mb-3">
-        {i18nT(
-          "focus.lead",
-          undefined,
-          "A one-click minimal sidebar. Focus overlays a profile on top of your normal settings and never changes them; turning it off restores everything.",
-        )}
-      </p>
-      <div className="flex items-center justify-between gap-3 mb-3">
-        <label htmlFor={switchId} className="text-sm text-[var(--text-secondary)]">
-          {i18nT("focus.enable", undefined, "Focus mode")}
-        </label>
-        <button
-          id={switchId}
-          type="button"
-          role="switch"
-          aria-checked={focus.enabled}
-          disabled={!actions.canWrite}
-          data-testid="focus-settings-switch"
-          onClick={() => actions.setEnabled(!focus.enabled)}
-          className={`relative shrink-0 w-10 h-5 rounded-full transition-colors focus-ring disabled:opacity-50 disabled:cursor-not-allowed ${focus.enabled ? "bg-blue-600" : "bg-[var(--bg-tertiary)]"}`}
-        >
-          <span className={`absolute left-0.5 top-0.5 w-4 h-4 rounded-full bg-white transition-transform ${focus.enabled ? "translate-x-5" : "translate-x-0"}`} />
-        </button>
-      </div>
-      <div className="flex flex-wrap items-center gap-2 mb-3">
-        <span
-          data-testid="focus-profile-label"
-          className="text-xs px-2 py-0.5 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-secondary)]"
-        >
-          {focus.custom
-            ? i18nT("focus.profileCustom", undefined, "Profile: Custom")
-            : i18nT("focus.profileBuiltin", undefined, "Profile: Built-in")}
-        </span>
-        <button
-          type="button"
-          data-testid="focus-save-current"
-          disabled={!actions.canWrite}
-          onClick={() => actions.saveCurrent(ids)}
-          className="text-xs px-2.5 py-1 rounded border border-[var(--border-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40 focus-ring"
-        >
-          {i18nT("focus.saveCurrent", undefined, "Save current as my focus profile")}
-        </button>
-        <button
-          type="button"
-          data-testid="focus-reset"
-          disabled={!actions.canWrite || !focus.custom}
-          onClick={() => actions.reset()}
-          className="text-xs px-2.5 py-1 rounded border border-[var(--border-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40 focus-ring"
-        >
-          {i18nT("focus.reset", undefined, "Reset to default")}
-        </button>
-      </div>
-      <details data-testid="focus-customize" className="rounded-lg border border-[var(--border-subtle)]">
-        <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] focus-ring">
+    <div data-testid="focus-settings" className="flex flex-col divide-y divide-[var(--border-secondary)] [&>*]:py-2.5">
+      <Row
+        label={label}
+        testId="sessions-focus"
+        help={i18nT("focus.lead", undefined, "A one-click minimal sidebar. It layers a profile over your normal settings and never changes them; turning it off restores everything.")}
+      >
+        <Switch label={label} testId="focus-settings-switch" checked={focus.enabled} disabled={!actions.canWrite} onChange={() => actions.setEnabled(!focus.enabled)} />
+      </Row>
+      <Row
+        indent
+        label={i18nT("focus.profile", undefined, "Focus profile")}
+        testId="sessions-focus-profile"
+        disabled={!focus.enabled}
+        status={
+          <SettingsStatusPill tone="neutral" testId="focus-profile-label">
+            {focus.custom ? i18nT("focus.profileCustom", undefined, "Custom") : i18nT("focus.profileBuiltin", undefined, "Built-in")}
+          </SettingsStatusPill>
+        }
+      >
+        <OverflowMenu
+          label={i18nT("focus.profile", undefined, "Focus profile")}
+          actions={[
+            { label: i18nT("focus.customizeAction", undefined, "Customize profile"), onSelect: () => { if (detailsRef.current) detailsRef.current.open = true; } },
+            { label: i18nT("focus.saveCurrent", undefined, "Save current as my profile"), onSelect: () => { if (actions.canWrite) actions.saveCurrent(ids); } },
+            { label: i18nT("focus.reset", undefined, "Reset to default"), onSelect: () => { if (actions.canWrite && focus.custom) actions.reset(); } },
+          ]}
+        />
+      </Row>
+      <details ref={detailsRef} data-testid="focus-customize" className="!py-0 rounded-lg border border-[var(--border-subtle)]">
+        <summary className="focus-ring cursor-pointer px-3 py-2 text-[12px] font-semibold text-[var(--text-secondary)]">
           {i18nT("focus.customize", undefined, "Customize profile")}
         </summary>
-        <div className="px-3 pb-3 space-y-2">
+        <div className="space-y-2 px-3 pb-3">
           <ProfileRow
             id="folderListMode"
             label={i18nT("focus.folderListMode", undefined, "Folder list")}

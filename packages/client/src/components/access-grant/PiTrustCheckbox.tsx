@@ -13,11 +13,11 @@
 import type { MirrorSourceKind } from "@blackbelt-technology/pi-dashboard-shared/pi-trust-mirror-types.js";
 import { useEffect, useId, useRef, useState } from "react";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
-import { Switch } from "../settings/kit/Switch.js";
 import {
   DEFAULT_PI_TRUST_MIRROR_SETTINGS,
   fetchPiTrustMirrorConfig,
 } from "../../lib/pi-trust-mirror/pi-trust-mirror-api.js";
+import { Switch } from "../settings/kit/Switch.js";
 
 /**
  * Checkbox state seeded from the source default (defaults while the config loads;

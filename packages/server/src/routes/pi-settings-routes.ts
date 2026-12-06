@@ -21,6 +21,7 @@
  *
  * See change: edit-pi-agent-settings (design D1–D7).
  */
+import { homedir } from "node:os";
 import { resolvePiAgentDir } from "@blackbelt-technology/pi-dashboard-shared/dashboard-paths.js";
 import type {
   PiLegacyCredentialsRequest,
@@ -177,6 +178,8 @@ export function registerPiSettingsRoutes(
       ...(s.parseError ? { parseError: s.parseError } : {}),
       themes: await themeLister.list(),
       legacyCredentials: detectLegacyCredentials(s.settings, readAuthSnapshotUnlocked()),
+      // Display only: the JSON editor shows this folder as `~/` (saved paths stay absolute).
+      home: fsDeps?.home ?? homedir(),
     };
   });
 

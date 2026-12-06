@@ -11,7 +11,7 @@
  * See change: plugin-settings-pages.
  */
 import { intentStore } from "@blackbelt-technology/dashboard-plugin-runtime/host";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PLUGIN_INTERNALS_KEY } from "../../lib/state/plugin-internals-pref.js";
@@ -233,6 +233,7 @@ describe("plugin settings routes", () => {
     expect(chrome.textContent).not.toContain("undefined");
     expect(chrome.textContent).not.toContain("NaN");
     expect(chrome.textContent).toContain("Flows");
+    fireEvent.click(within(chrome).getByRole("button", { name: /^Details/ }));
     expect(chrome.textContent).toContain("flows");
     expect(within(chrome).getByTestId("plugin-page-depends-on").textContent).toContain("budget");
     expect(within(chrome).getByTestId("plugin-page-slots").textContent).toContain(

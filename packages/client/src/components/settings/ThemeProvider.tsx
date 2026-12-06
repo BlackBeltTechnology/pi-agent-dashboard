@@ -1,5 +1,5 @@
-import React, { createContext, useContext, type ReactNode } from "react";
-import { useTheme, type ThemeState } from "../../hooks/useTheme.js";
+import React, { createContext, type ReactNode, useContext } from "react";
+import { type ThemeState, useTheme } from "../../hooks/useTheme.js";
 
 const ThemeContext = createContext<ThemeState | null>(null);
 
