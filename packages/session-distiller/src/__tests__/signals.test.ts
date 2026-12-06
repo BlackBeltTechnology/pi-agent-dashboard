@@ -1,18 +1,18 @@
-import { describe, it, expect } from "vitest";
-import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
 import { readSession } from "../jsonl-reader.js";
-import { buildTrajectory } from "../trajectory.js";
 import { segment } from "../segment.js";
 import {
-  detectFaults,
-  detectDecisions,
   detectCorrections,
+  detectDecisions,
+  detectFaults,
   detectProcedures,
-  verificationGate,
-  extractSignals,
   episodeVerifiedGood,
+  extractSignals,
+  verificationGate,
 } from "../signals.js";
+import { buildTrajectory } from "../trajectory.js";
 import type { Candidate, Trajectory, Turn } from "../types.js";
 
 const FIXTURE = join(
@@ -126,5 +126,29 @@ describe("extractSignals integration", () => {
     expect(classes).toContain("ask_user_decision");
     expect(classes).toContain("user_correction");
     expect(classes).toContain("procedure");
+  });
+});
+
+describe("absent isError is not verified-good (add-session-step-table 0.2a / #E6)", () => {
+  const noFlag = (text: string): Turn => ({
+    role: "toolResult",
+    toolCalls: [],
+    toolResults: [{ toolCallId: "x", text }],
+  });
+  it("episodeVerifiedGood is false when the terminal result omits the flag", () => {
+    expect(episodeVerifiedGood([noFlag("whatever")])).toBe(false);
+    expect(episodeVerifiedGood([noFlag("tests pass")])).toBe(false);
+  });
+  it("detectFaults treats an absent flag as neither a known error nor a fix", () => {
+    const mk = (a: object, b: object): Trajectory => ({
+      sessionId: "s", cwd: "/", startedAt: "", turns: [],
+      pairs: [
+        { call: { id: "a", name: "bash", arguments: {} }, result: { toolCallId: "a", text: "boom", ...a } },
+        { call: { id: "b", name: "bash", arguments: {} }, result: { toolCallId: "b", text: "ok", ...b } },
+      ],
+    });
+    expect(detectFaults(mk({}, { isError: false }))).toHaveLength(0); // bad is absent
+    expect(detectFaults(mk({ isError: true }, {}))).toHaveLength(0); // fix is absent
+    expect(detectFaults(mk({ isError: true }, { isError: false }))).toHaveLength(1);
   });
 });

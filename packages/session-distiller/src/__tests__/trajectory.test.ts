@@ -1,8 +1,9 @@
-import { describe, it, expect } from "vitest";
-import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
 import { readSession } from "../jsonl-reader.js";
 import { buildTrajectory, pairToolCalls } from "../trajectory.js";
+import type { RawEvent } from "../types.js";
 
 const FIXTURE = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -49,5 +50,28 @@ describe("trajectory normalization (task 2.2)", () => {
       { role: "assistant", toolCalls: [{ id: "x", name: "bash", arguments: {} }], toolResults: [] },
     ]);
     expect(pairs[0].result).toBeUndefined();
+  });
+});
+
+describe("isError is tri-state (add-session-step-table 0.2 / #E5, #E7)", () => {
+  const ev = (o: unknown) => o as never;
+  const events = (resultMsg: Record<string, unknown> | null, extra: RawEvent[] = []): RawEvent[] => [
+    ev({ type: "session", id: "s", cwd: "/repo", timestamp: "2026-01-01T00:00:00.000Z" }),
+    ev({ type: "message", id: "a", timestamp: "2026-01-01T00:00:01.000Z", message: { role: "assistant", content: [{ type: "toolCall", id: "k", name: "bash", arguments: { command: "ls" } }] } }),
+    ...(resultMsg ? [ev({ type: "message", id: "r", timestamp: "2026-01-01T00:00:02.000Z", message: { role: "toolResult", toolCallId: "k", toolName: "bash", content: [{ type: "text", text: "x" }], ...resultMsg } })] : []),
+    ...extra,
+  ];
+
+  it("absent isError stays absent at key level (not false)", () => {
+    const r = buildTrajectory(events({})).pairs[0].result!;
+    expect(r.isError).toBeUndefined();
+    expect("isError" in r).toBe(false);
+  });
+
+  it("true / false are preserved", () => {
+    expect(buildTrajectory(events({ isError: true })).pairs[0].result!.isError).toBe(true);
+    const f = buildTrajectory(events({ isError: false })).pairs[0].result!;
+    expect(f.isError).toBe(false);
+    expect("isError" in f).toBe(true);
   });
 });

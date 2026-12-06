@@ -80,6 +80,17 @@ describe("review fixes", () => {
     expect(hasRecovery(same)).toBe(true);
   });
 
+  it("does not infer recovery from a later result that carries no isError flag (absent = unknown)", () => {
+    const turns = [
+      user("go"),
+      asst("a", [{ id: "c1", name: "bash" }]),
+      { role: "toolResult" as const, toolCalls: [], toolResults: [{ toolCallId: "c1", toolName: "bash", text: "boom", isError: true }] },
+      asst("b", [{ id: "c2", name: "bash" }]),
+      { role: "toolResult" as const, toolCalls: [], toolResults: [{ toolCallId: "c2", toolName: "bash", text: "?" }] },
+    ];
+    expect(hasRecovery(turns)).toBe(false);
+  });
+
   it("rejects out-of-range split fractions instead of hanging", () => {
     const s = Array.from({ length: 16 }, (_v, i) => ({ sessionId: `s${i}`, project: "/p", taskType: "bash" }));
     expect(() => splitBySession(s, { test: 1e20 })).toThrow(RangeError);

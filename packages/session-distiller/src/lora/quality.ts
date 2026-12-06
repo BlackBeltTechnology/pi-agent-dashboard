@@ -52,7 +52,8 @@ export function hasRecovery(turns: Turn[]): boolean {
       const name = r.toolName ?? names.get(r.toolCallId);
       if (!name) continue; // unknown tool: never infer a recovery from it
       if (r.isError) failed.add(name);
-      else if (failed.has(name)) return true;
+      // `=== false`: a result with no `isError` flag is unknown, not a recovery. See change: add-session-step-table.
+      else if (r.isError === false && failed.has(name)) return true;
     }
   }
   return false;

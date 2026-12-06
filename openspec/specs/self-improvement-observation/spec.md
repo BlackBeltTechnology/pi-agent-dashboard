@@ -92,7 +92,7 @@ For a global-scope attempt, recurrence SHALL be counted only in projects where t
 
 ### Requirement: Oracle outcome
 
-For each oracle prediction, each later command in the attempt's project containing a segment whose tokens equal the oracle pattern, and whose exit status reflects that segment, SHALL produce an outcome (`fixed` on success, `missed` on failure); the latest within 30 days is effective. No match by day 30 SHALL give `inconclusive`.
+For each oracle prediction, each later command in the attempt's project containing a segment whose tokens equal the oracle pattern, whose exit status reflects that segment, and whose tool result carries an explicit `isError` flag, SHALL produce an outcome (`fixed` on success, `missed` on failure); the latest within 30 days is effective. A result without the flag has an unknown exit status and SHALL produce no outcome. No match by day 30 SHALL give `inconclusive`.
 
 #### Scenario: Repo test idiom matches
 
@@ -133,6 +133,12 @@ For each oracle prediction, each later command in the attempt's project containi
 
 - **WHEN** no matching command ran within 30 days of the attempt
 - **THEN** the outcome SHALL be `inconclusive`
+
+#### Scenario: Result without an error flag is unknown, not a success
+
+- **WHEN** an attempt predicts oracle `npm test` and a later session runs `npm test` whose tool result carries no `isError` property
+- **THEN** that run SHALL NOT produce an outcome
+- **AND** with no other matching run by day 30 the outcome SHALL be `inconclusive`, never `fixed`
 
 ### Requirement: Automatic outcomes are machine-local
 

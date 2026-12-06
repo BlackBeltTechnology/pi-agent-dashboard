@@ -1,0 +1,262 @@
+[
+ {
+  "command": "npm test",
+  "isTest": true
+ },
+ {
+  "command": "npm test 2>&1 | tee /tmp/pi-test.log",
+  "isTest": true
+ },
+ {
+  "command": "set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log",
+  "isTest": true
+ },
+ {
+  "command": "CI=1 npm test -- --run",
+  "isTest": true
+ },
+ {
+  "command": "cd packages/server && npx vitest run",
+  "isTest": true
+ },
+ {
+  "command": "npx vitest run packages/shared/src/__tests__/x.test.ts",
+  "isTest": true
+ },
+ {
+  "command": "vitest run",
+  "isTest": true
+ },
+ {
+  "command": "vitest",
+  "isTest": true
+ },
+ {
+  "command": "pnpm vitest run",
+  "isTest": true
+ },
+ {
+  "command": "pnpm test",
+  "isTest": true
+ },
+ {
+  "command": "pnpm run test",
+  "isTest": true
+ },
+ {
+  "command": "pnpm -r test",
+  "isTest": true
+ },
+ {
+  "command": "pnpm --filter @scope/pkg test",
+  "isTest": true
+ },
+ {
+  "command": "npm run test:e2e",
+  "isTest": true
+ },
+ {
+  "command": "PW_E2E_USE_RUNNING=1 npm run test:e2e",
+  "isTest": true
+ },
+ {
+  "command": "npx playwright test tests/e2e/a.spec.ts",
+  "isTest": true
+ },
+ {
+  "command": "playwright test",
+  "isTest": true
+ },
+ {
+  "command": "HOME=$(mktemp -d) npx vitest run",
+  "isTest": true
+ },
+ {
+  "command": "cd /repo && HOME=$(mktemp -d) NODE_OPTIONS=--max-old-space-size=4096 vitest run 2>&1 | tail -20",
+  "isTest": true
+ },
+ {
+  "command": "(cd packages/x && npm test)",
+  "isTest": true
+ },
+ {
+  "command": "npm test && echo done",
+  "isTest": true
+ },
+ {
+  "command": "time npm test",
+  "isTest": true
+ },
+ {
+  "command": "env CI=1 npm test",
+  "isTest": true
+ },
+ {
+  "command": "npx -y vitest run",
+  "isTest": true
+ },
+ {
+  "command": "./node_modules/.bin/vitest run",
+  "isTest": true
+ },
+ {
+  "command": "pnpm exec vitest run",
+  "isTest": true
+ },
+ {
+  "command": "npm run test:unit -- --reporter=dot",
+  "isTest": true
+ },
+ {
+  "command": "npm run-script test",
+  "isTest": true
+ },
+ {
+  "command": "set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log; grep -nE 'FAIL|Error' /tmp/pi-test.log",
+  "isTest": true
+ },
+ {
+  "command": "git status && npm test",
+  "isTest": true
+ },
+ {
+  "command": "npm test > /tmp/out.log 2>&1",
+  "isTest": true
+ },
+ {
+  "command": "npm --silent test",
+  "isTest": true
+ },
+ {
+  "command": "npx vitest run --coverage",
+  "isTest": true
+ },
+ {
+  "command": "echo npm test",
+  "isTest": false
+ },
+ {
+  "command": "cat package.json | jq .scripts.test",
+  "isTest": false
+ },
+ {
+  "command": "rg vitest packages",
+  "isTest": false
+ },
+ {
+  "command": "grep -rn 'npm test' docs/",
+  "isTest": false
+ },
+ {
+  "command": "node scripts/split-large-agents.mjs",
+  "isTest": false
+ },
+ {
+  "command": "node scripts/check-conventions.mjs --base origin/develop",
+  "isTest": false
+ },
+ {
+  "command": "npm run quality:changed",
+  "isTest": false
+ },
+ {
+  "command": "npm run build",
+  "isTest": false
+ },
+ {
+  "command": "npm install",
+  "isTest": false
+ },
+ {
+  "command": "npm run lint",
+  "isTest": false
+ },
+ {
+  "command": "pnpm dlx vitest",
+  "isTest": false
+ },
+ {
+  "command": "node --test src/x.test.ts",
+  "isTest": false
+ },
+ {
+  "command": "bun test",
+  "isTest": false
+ },
+ {
+  "command": "yarn test",
+  "isTest": false
+ },
+ {
+  "command": "git commit -m 'npm test fixes'",
+  "isTest": false
+ },
+ {
+  "command": "cat > /tmp/x.sh <<'EOF'\nnpm test\nEOF",
+  "isTest": false
+ },
+ {
+  "command": "python3 -c \"print('vitest run')\"",
+  "isTest": false
+ },
+ {
+  "command": "ls packages/session-distiller/src/__tests__",
+  "isTest": false
+ },
+ {
+  "command": "tsx scripts/foo.ts vitest",
+  "isTest": false
+ },
+ {
+  "command": "npm run testing",
+  "isTest": false
+ },
+ {
+  "command": "npm run contest",
+  "isTest": false
+ },
+ {
+  "command": "echo 'run vitest run now'",
+  "isTest": false
+ },
+ {
+  "command": "openspec status --change x --json",
+  "isTest": false
+ },
+ {
+  "command": "curl -s localhost:8000/api/health",
+  "isTest": false
+ },
+ {
+  "command": "kb dox lint",
+  "isTest": false
+ },
+ {
+  "command": "sed -n 1,20p vitest.config.ts",
+  "isTest": false
+ },
+ {
+  "command": "head -n 20 tests/e2e/a.spec.ts",
+  "isTest": false
+ },
+ {
+  "command": "git log --oneline -5 -- vitest.config.ts",
+  "isTest": false
+ },
+ {
+  "command": "docker compose up -d --build",
+  "isTest": false
+ },
+ {
+  "command": "npm run reload",
+  "isTest": false
+ },
+ {
+  "command": "# npm test later",
+  "isTest": false
+ },
+ {
+  "command": "tail -f /tmp/pi-test.log",
+  "isTest": false
+ }
+]

@@ -6,7 +6,7 @@
  */
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { gitInfo, projectKeyOfCommonDir, projectScopeRoot, globalScopeRoot } from "../env.js";
+import { gitInfo, globalScopeRoot, projectKeyOfCommonDir, projectScopeRoot } from "../env.js";
 import { outcomesDirFor, readOutcome, writeOutcome } from "../outcome-store.js";
 import { writeSignatureIndex } from "../signature-index.js";
 import { cmp, readScope } from "../store.js";
@@ -200,6 +200,7 @@ function oracleOutcome(a: Attempt, pattern: string, project: Project | undefined
     for (const s of project.sessions) {
       for (const r of s.oracleRuns) {
         if (!(r.at > a.at && r.at <= until)) continue;
+        if (r.ok === null) continue; // no isError flag => unknown exit status, no outcome (add-session-step-table D12)
         const v = classifyOracleRun(r.command, r.ok, pattern, s.cwd, inside);
         if (v.kind !== "run") continue;
         if (!best || r.at > best.at) best = { sessionFile: path.basename(s.path), at: r.at, ok: v.ok, command: r.command.slice(0, 300) };
