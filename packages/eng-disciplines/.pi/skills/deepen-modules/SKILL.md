@@ -66,7 +66,8 @@ Summarise the candidates in chat (name, badge, one line) and ask which to pursue
 
 - Continue through `interview-me` to settle intent and scope. In an OpenSpec project the picked candidate becomes a new change (continue with the project's proposal workflow); otherwise it becomes the user's next task. This skill does not implement anything.
 - Hand naming to `domain-glossary`: a deepened module named after a concept missing from the glossary, or a fuzzy term the survey stumbled on, is resolved there.
-- If the user rejects a candidate — or every candidate, without picking one — for a load-bearing reason (one a future survey would otherwise re-suggest), a record of that reason is offered as a decision record via `domain-glossary` — only when a future survey would need it, and only offered, never auto-written.
+
+Independently of any pick: if the user rejects a candidate — or every candidate, without picking one — for a load-bearing reason (one a future survey would otherwise re-suggest), a record of that reason is offered as a decision record via `domain-glossary` — only when a future survey would need it, and only offered, never auto-written.
 
 ## Common Rationalizations
 
