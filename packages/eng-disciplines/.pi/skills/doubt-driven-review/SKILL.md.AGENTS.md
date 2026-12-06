@@ -1,0 +1,3 @@
+# .pi/skills/doubt-driven-review/SKILL.md — index
+
+In-flight adversarial check before a decision stands. Triggers "stress-test this", "are we sure". Adapted from Addy-Osmani (MIT). Adversarial template: verify claims against the repo, write `unverified` when unchecked, check every CONTRACT candidate (SKILL.agent.md mirrors). See change: add-spec-collateral-scan. Reviewer spawned as `doubt-reviewer` agent (no inherited parent snapshot); single + cross-model passes in parallel; `@propose-review-N` walk: different family first, probe once/session, empty → retry once, same-family = announced degraded last resort; severity/location/contract-clause findings table; cross-refs repo-local skills only.
