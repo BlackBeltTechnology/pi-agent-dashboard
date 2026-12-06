@@ -37,6 +37,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { INSTALL_HINT, launchChromium } from "./mock-site/browser.mjs";
 import { DEFAULT_MOCK_SITE_PORT, children as mockSiteChildren, type ReservationEvents, startMockSite, stopAllMockSites, stopMockSite } from "./mock-site-serve.js";
+import { mockSiteStatus, startMockSiteHeartbeat } from "./mock-site-watch.js";
 import { loadContract, refreshContract } from "./presets/contract.js";
 import { listPresets, resolvePreset } from "./presets/registry.js";
 import { loadRubric, validateMockup } from "./presets/validators.js";
@@ -355,29 +356,52 @@ export default function frontendMockupLoop(pi: ExtensionAPI): void {
   });
 
   // ── serve_mock_site ──────────────────────────────────────────────────────
+  /** One heartbeat per extension instance, started with the first mock site, cleared on `session_shutdown`. */
+  let stopHeartbeat: (() => void) | null = null;
   pi.registerTool({
     name: "serve_mock_site",
     label: "Serve Mock Site",
     description:
-      "Start the project's live-component mock site (mockups/<id>/mock.tsx rendered with the app's real components, numbered rings, fixtures and scripted frames) through the project's own launcher and inherited build config (package.json mockSite, else detected). Show the returned URL to the user. Decisions are read-only in the site: record them with the mock-decide CLI. Localhost-only unless lan:true (LAN = view-only). Reserved ports are refused. Pass stop:true with a port to stop it.",
+      "Start the project's live-component mock site (mockups/<id>/mock.tsx rendered with the app's real components, numbered rings, fixtures and scripted frames) through the project's own launcher and inherited build config (package.json mockSite, else detected). Show the returned URL to the user. Decisions are read-only in the site: record them with the mock-decide CLI. Localhost-only unless lan:true (LAN = view-only). Reserved ports are refused. A repeat start for the same project returns the running site (reused); an omitted port that is held by another process falls forward to the next free one (5299-5319). Check `status:true` before handing out a link, and do not restart a site by hand: it recovers a stale dependency cache and a laptop sleep itself. Pass stop:true with a port to stop it.",
     parameters: Type.Object({
-      dir: Type.Optional(Type.String({ description: "Project root (default: cwd)." })),
-      port: Type.Optional(Type.Number({ description: `Port (default ${DEFAULT_MOCK_SITE_PORT}).` })),
+      dir: Type.Optional(Type.String({ description: "Project root (default: the session's cwd)." })),
+      port: Type.Optional(Type.Number({ description: `Port (default ${DEFAULT_MOCK_SITE_PORT}; falls forward when omitted and busy, an explicit busy port is an error naming its owner).` })),
       lan: Type.Optional(Type.Boolean({ description: "Also listen on the LAN for phone review (view-only)." })),
       stop: Type.Optional(Type.Boolean({ description: "Stop the mock site on `port`." })),
+      status: Type.Optional(Type.Boolean({ description: "Report every known site of this project (URL, owner, stage, health, recent page errors, fresh LAN URL) with a verdict; starts and stops nothing. Wins over `stop`." })),
+      readyTimeoutMs: Type.Optional(Type.Number({ description: "Stall window of the start in ms (default 30000, clamped 5000-180000): the start fails when it makes no progress that long." })),
       base: Type.Optional(Type.String({ description: 'Serve the site under this URL path prefix, e.g. "/some/prefix/" (letters, digits, . _ ~ - segments; starts and ends with "/"). Omit it and the host may supply one; "/" means none.' })),
     }),
-    async execute(_id: string, params: { dir?: string; port?: number; lan?: boolean; stop?: boolean; base?: unknown }): ToolReturn {
+    async execute(
+      _id: string,
+      params: { dir?: string; port?: number; lan?: boolean; stop?: boolean; status?: boolean; readyTimeoutMs?: number; base?: unknown },
+      signal?: AbortSignal,
+      onUpdate?: (u: { content: { type: "text"; text: string }[]; details: unknown }) => void,
+      ctx?: { cwd?: string },
+    ): ToolReturn {
+      // `dir` follows the session's cwd (as `serve_mockup` does), not the process's.
+      const dir = path.resolve(ctx?.cwd ?? process.cwd(), params.dir ?? ".");
+      if (params.status) {
+        const st = await mockSiteStatus({ dir, port: params.port });
+        return { content: [{ type: "text", text: st.text }], details: { sites: st.sites } };
+      }
       if (params.stop) {
         const port = params.port ?? DEFAULT_MOCK_SITE_PORT;
-        const ok = await stopMockSite(port);
-        return { content: [{ type: "text", text: ok ? `Stopped mock site on port ${port}.` : `No mock site on port ${port}.` }], details: { port, stopped: ok } };
+        const r = await stopMockSite(port);
+        const text = r.stopped ? `Stopped mock site on port ${port}.` : (r.error ?? `No mock site on port ${port}.`);
+        return { content: [{ type: "text", text }], details: { port, stopped: r.stopped } };
       }
-      const r = await startMockSite({ ...params, events: (pi as { events?: ReservationEvents }).events });
+      const r = await startMockSite({
+        dir, port: params.port, lan: params.lan, base: params.base, readyTimeoutMs: params.readyTimeoutMs, signal,
+        events: (pi as { events?: ReservationEvents }).events,
+        onStage: (stage) => onUpdate?.({ content: [{ type: "text", text: `serve_mock_site: ${stage}` }], details: { stage } }),
+      });
       if (!r.ok) return { content: [{ type: "text", text: `serve_mock_site failed: ${r.error}` }], details: { error: r.error } };
+      stopHeartbeat ??= startMockSiteHeartbeat();
       // R4: announce to the host (path = the site's base, default "/"); same answered / unanswered text rules as serve_mockup.
+      // A reused or adopted site is announced like a fresh one.
       const shown = await announceServed((pi as { events?: ServedEvents }).events, { kind: "mock-site", port: r.port, path: r.base ?? "/", title: "Mock site" });
-      const lines = [`Mock site for ${r.root}`];
+      const lines = [`Mock site for ${r.root}${r.reused ? " (already running, reused)" : ""}`];
       if (shown) lines.push(SHOWN_LINE, `  local (this machine only): ${r.local}`);
       else lines.push(`  local: ${r.local}`);
       if (params.lan) {
@@ -387,8 +411,11 @@ export default function frontendMockupLoop(pi: ExtensionAPI): void {
       lines.push(`  launcher: ${r.launcher}`, `  app config: ${r.config}`);
       if (r.note) lines.push(r.note);
       if (!shown) lines.push(UNANSWERED_NOTE);
-      lines.push("", `Show the URL to the user, with #ref links for anything you ask about. Record decisions with the CLI: mock-decide accept|reject <ref> [note]. Stop: serve_mock_site{stop:true,port:${r.port}}.`);
-      return { content: [{ type: "text", text: lines.join("\n") }], details: { port: r.port, local: r.local, lan: r.lan, root: r.root, launcher: r.launcher, config: r.config, ...(shown ? { shown: true } : {}) } };
+      lines.push("", `Show the URL to the user, with #ref links for anything you ask about. Record decisions with the CLI: mock-decide accept|reject <ref> [note]. Check health: serve_mock_site{status:true}. Stop: serve_mock_site{stop:true,port:${r.port}}.`);
+      return {
+        content: [{ type: "text", text: lines.join("\n") }],
+        details: { port: r.port, local: r.local, lan: r.lan, root: r.root, launcher: r.launcher, config: r.config, reused: r.reused, owned: r.owned, stage: r.stage, ...(r.note ? { note: r.note } : {}), ...(shown ? { shown: true } : {}) },
+      };
     },
   });
 
@@ -663,6 +690,8 @@ export default function frontendMockupLoop(pi: ExtensionAPI): void {
       await new Promise<void>((r) => s.close(() => r()));
       servers.delete(port);
     }
+    stopHeartbeat?.();
+    stopHeartbeat = null;
     await stopAllMockSites();
   });
   // Never orphan a Vite child holding the port when pi exits without a shutdown event.

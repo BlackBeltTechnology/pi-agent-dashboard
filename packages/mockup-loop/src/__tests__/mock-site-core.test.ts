@@ -8,13 +8,18 @@
  */
 
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { readDecisions, writeDecision } from "../mock-site/decisions.mjs";
 import { discoverMocks, listAdoptable, moveMockDir } from "../mock-site/discover.mjs";
+import { prepareMockSite } from "../mock-site/env.mjs";
+import { mockSite } from "../mock-site/plugin.mjs";
 import { MOCK_ID_RE, parseRef, refId } from "../mock-site/refs.mjs";
+import { cacheDirOf, readProofs, removeProof, rootIdOf } from "../mock-site/root-id.mjs";
+import { makeFakeLauncherProject, rmFixtureRoot } from "./mock-site-fake-launcher";
 
 let root: string;
 const mk = (rel: string, body = "export default { title: 'T', category: 'C', frames: [] };\n") => {
@@ -519,5 +524,45 @@ describe("shared Locate page helper dir (add-mock-locate-frame E16)", () => {
     expect(cfg.fileNames).toContain(path.join(repo, "mockups/_locate/dashboard-page.tsx"));
     const r = ts.resolveModuleName("@locate/dashboard-page.tsx", path.join(repo, "mockups/x/mock.tsx"), cfg.options, ts.sys);
     expect(r.resolvedModule?.resolvedFileName).toBe(path.join(repo, "mockups/_locate/dashboard-page.tsx"));
+  });
+});
+
+// ---- harden-mock-site-lifecycle ----
+describe("ME4 — optimizer cache per root (harden-mock-site-lifecycle)", () => {
+  it("a symlink and its real path give one 16-hex rootId and one cache dir; two roots sharing one node_modules get different cache dirs", async () => {
+    const a = makeFakeLauncherProject();
+    const b = makeFakeLauncherProject();
+    onTestFinished(() => { rmFixtureRoot(a.root); rmFixtureRoot(b.root); });
+    const link = path.join(os.tmpdir(), `ms-link-${process.pid}-${Date.now()}`);
+    fs.symlinkSync(a.root, link, "dir");
+    onTestFinished(() => fs.rmSync(link, { force: true }));
+    expect(rootIdOf(a.root)).toMatch(/^[0-9a-f]{16}$/);
+    expect(rootIdOf(link)).toBe(rootIdOf(a.root));
+    expect(rootIdOf(a.root)).not.toBe(rootIdOf(b.root));
+    expect(fs.realpathSync(path.join(a.root, "node_modules"))).toBe(fs.realpathSync(path.join(b.root, "node_modules"))); // the shared symlinked node_modules
+    const dirA = cacheDirOf(a.root), dirB = cacheDirOf(b.root);
+    expect(dirA).not.toBe(dirB);
+    expect(path.basename(dirA)).toBe(rootIdOf(a.root));
+    expect(path.dirname(dirA)).toBe(path.join(a.root, "node_modules", ".vite-mock-site"));
+    // the plugin uses exactly that dir as Vite's cacheDir
+    const cfg = await (mockSite({ projectRoot: a.root }) as any).config();
+    expect(cfg.cacheDir).toBe(dirA);
+    // the generated-config file name keeps the 8-hex hash of the UNRESOLVED root
+    const prep = await prepareMockSite(a.root);
+    expect(prep.ok && path.basename(prep.generated)).toBe(`mock-site.config.${createHash("sha256").update(a.root).digest("hex").slice(0, 8)}.mjs`);
+  });
+
+  it("proof files: a live pid is listed, a dead pid is ignored and deleted, removeProof deletes", () => {
+    const { root } = makeFakeLauncherProject();
+    onTestFinished(() => rmFixtureRoot(root));
+    const dir = cacheDirOf(root);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "site-5301.json"), JSON.stringify({ pid: process.pid, port: 5301, startedAt: 1, base: "/", lan: false }));
+    fs.writeFileSync(path.join(dir, "site-5302.json"), JSON.stringify({ pid: 2 ** 22 + 99, port: 5302, startedAt: 1, base: "/", lan: false }));
+    fs.writeFileSync(path.join(dir, "site-5303.json"), "{not json");
+    expect(readProofs(root).map((p) => p.port)).toEqual([5301]);
+    expect(fs.existsSync(path.join(dir, "site-5302.json"))).toBe(false);
+    removeProof(root, 5301);
+    expect(readProofs(root)).toEqual([]);
   });
 });

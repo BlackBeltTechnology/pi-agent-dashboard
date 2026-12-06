@@ -20,6 +20,28 @@ on 2026-12-05.
 | Tier-5 remote frame | A tier-5 `/preview/<pid>/` response carries `sandbox allow-scripts …` without `allow-same-origin` (`packages/server/src/live-server/live-csp.ts:51-58`, `sameOrigin` only for origin-bound capabilities); the site already degrades there (spec "Site degrades visibly in an opaque frame"). Page code can neither use `sessionStorage` nor make a credentialed or preflighted request. |
 | Host base reservation | Reservations belong to the bridge connection and are dropped on socket close (`packages/extension/src/preview-path-link.ts:1-8,30-33`). |
 
+## Reproduction outcomes (tasks 1.1-1.4, recorded at implementation)
+
+Real Vite 6.4.3, two throwaway roots sharing the repo's symlinked `node_modules`, headless Chromium, loaded through `startMockSite`:
+
+- **1.1 shared cache: reproduced.** With the shared `cacheDir`, two sites loaded in turn produced `504 Outdated Optimize Dep`
+  on `react_jsx-dev-runtime.js` and `react-dom_client.js`. With the per-root cache (D6) the same run has no 5xx
+  (`mock-site-lifecycle-browser.test.ts`, "1.1").
+- **1.2 edit / add propagation: NOT reproduced.** An edited `mock.tsx` shows within 5 s (full reload), an added mock with a new
+  bare import (`zod`) renders within 5 s with no `504` and the same site pid; the same holds for a mock under
+  `openspec/changes/<c>/mockups/` once `openspec/changes` exists at start (the watcher adds existing roots only). **Tasks 5.1 and
+  5.2 are therefore not needed**; the regression guards stay (`mock-site-lifecycle-browser.test.ts` "1.2",
+  `tests/e2e/live-preview/mock-site-lifecycle.spec.ts` MF4). The stale-mock memory entries are retired (task 7.4).
+- **1.4 stale cache at start: reproduced, but only for a cache that is stale ON DISK.** Rewriting `deps/_metadata.json`
+  (bad `browserHash`, bad `fileHash`, garbage JSON, deleted, a wrong `src`) all start clean (`200`): Vite discards or
+  re-derives it. A dep FILE deleted while the metadata still lists it answers `504 Outdated Optimize Dep` for the CURRENT
+  hash on a fresh fetch, until the launcher is restarted with `--force`. The `warm` stage (D5) stays, with this as its
+  fixture; at runtime Vite serves already-transformed deps from memory, so the on-disk case only shows after a restart.
+- **T3 (current hash reachable): yes on Vite 6.4.3.** Vite compares the PER-DEPENDENCY hash
+  (`metadata.optimized[dep].browserHash`, not the global `metadata.browserHash`, which differs once discovery adds a dep), so the
+  plugin reads the hash per dep file (`environments.client.depsOptimizer`, older `_depsOptimizer`); unreachable on another Vite
+  ⇒ `degraded` only, no runtime restart.
+
 ## Decisions
 
 ### D1. A site registry, not a port map
