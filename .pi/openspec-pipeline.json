@@ -9,8 +9,15 @@
     "branchTemplate": "os/{change}",
     "commitTemplate": "feat({change}): {summary}",
     "conflictRecipes": [
-      { "glob": "**/AGENTS.md", "strategy": "checkout-base-then-reapply" },
-      { "glob": "pnpm-lock.yaml", "strategy": "theirs", "then": "pnpm install --lockfile-only" }
+      {
+        "glob": "**/AGENTS.md",
+        "strategy": "checkout-base-then-reapply"
+      },
+      {
+        "glob": "pnpm-lock.yaml",
+        "strategy": "theirs",
+        "then": "pnpm install --lockfile-only"
+      }
     ]
   },
   "isolation": {
@@ -26,11 +33,30 @@
   "tests": {
     "framework": "vitest",
     "levels": {
-      "L1": { "glob": "packages/*/**/__tests__/*.test.ts", "cmd": "npm test", "category": "L1" },
-      "L2": { "glob": "qa/tests/*.{sh,ps1}", "cmd": null, "category": "L2" },
-      "L3": { "glob": "tests/e2e/*.spec.ts", "cmd": "PW_E2E_USE_RUNNING=1 npm run test:e2e", "needsHarness": true, "category": "L3" },
-      "electron": { "glob": ".github/workflows/{ci-electron,_electron-build}.yml", "cmd": null },
-      "ci": { "glob": ".github/workflows/ci.yml", "cmd": null }
+      "L1": {
+        "glob": "packages/*/**/__tests__/*.test.ts",
+        "cmd": "npm test",
+        "category": "L1"
+      },
+      "L2": {
+        "glob": "qa/tests/*.{sh,ps1}",
+        "cmd": null,
+        "category": "L2"
+      },
+      "L3": {
+        "glob": "tests/e2e/*.spec.ts",
+        "cmd": "PW_E2E_USE_RUNNING=1 npm run test:e2e",
+        "needsHarness": true,
+        "category": "L3"
+      },
+      "electron": {
+        "glob": ".github/workflows/{ci-electron,_electron-build}.yml",
+        "cmd": null
+      },
+      "ci": {
+        "glob": ".github/workflows/ci.yml",
+        "cmd": null
+      }
     }
   },
   "harness": {
@@ -65,7 +91,9 @@
       "script": "node scripts/codeql-local.mjs",
       "baselineFile": "codeql-baseline.json"
     },
-    "deps": { "enabled": true },
+    "deps": {
+      "enabled": true
+    },
     "specCollateral": "node scripts/spec-collateral.mjs --change {change}",
     "staleChangeDirs": true
   },
@@ -75,14 +103,20 @@
       "model": "@review",
       "agent": "CodeReviewer",
       "rubricPath": "packages/eng-disciplines/.pi/skills/review-code/SKILL.md",
-      "timeoutMs": 300000,
+      "timeoutMs": 900000,
       "maxRounds": 2
     },
-    "planModels": ["@propose-review-1"],
+    "planModels": [
+      "@propose-review-1"
+    ],
     "remote": {
       "engine": "coderabbit",
       "enabled": true,
-      "botLogins": ["coderabbitai", "coderabbit[bot]", "coderabbitai[bot]"]
+      "botLogins": [
+        "coderabbitai",
+        "coderabbit[bot]",
+        "coderabbitai[bot]"
+      ]
     }
   },
   "forge": {
@@ -101,8 +135,26 @@
     "indexFile": "mockups/AGENTS.md",
     "cli": "node packages/mockup-loop/src/mock-site/cli.mjs"
   },
-  "dashboard": { "url": null },
-  "interactive": { "minBriefChars": 240 },
-  "defer": { "legacyKeywords": ["qa", "manual", "verify", "smoke", "e2e", "acceptance", "test by hand"] },
-  "postShip": { "faqMine": { "envFlag": "RUN_FAQ_MINE" } }
+  "dashboard": {
+    "url": null
+  },
+  "interactive": {
+    "minBriefChars": 240
+  },
+  "defer": {
+    "legacyKeywords": [
+      "qa",
+      "manual",
+      "verify",
+      "smoke",
+      "e2e",
+      "acceptance",
+      "test by hand"
+    ]
+  },
+  "postShip": {
+    "faqMine": {
+      "envFlag": "RUN_FAQ_MINE"
+    }
+  }
 }
