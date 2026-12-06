@@ -5,7 +5,7 @@
  * See change: background-subagent-ux (D6).
  */
 import type { CustomEntryRendererProps } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-props.js";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@blackbelt-technology/dashboard-plugin-runtime", async (importOriginal) => ({
@@ -14,6 +14,7 @@ vi.mock("@blackbelt-technology/dashboard-plugin-runtime", async (importOriginal)
 }));
 
 const { SubagentMailCard, parseMailBody } = await import("../SubagentEntryCards.js");
+const { renderCard } = await import("./card-test-harness.js");
 
 const props = (customType: string, body: string): CustomEntryRendererProps => ({
   customType,
@@ -31,7 +32,7 @@ describe("subagents:mail parsing budget", () => {
   it("parses an adversarial line in linear time (CodeQL js/polynomial-redos)", () => {
     const body = `■ bg-- 0 (run 0${"0".repeat(50_000)}\n  q1: "${'"'.repeat(50_000)}${" ".repeat(50_000)}x`;
     const start = performance.now();
-    const v = render(<SubagentMailCard {...props("subagents:mail", body)} />);
+    const v = renderCard(<SubagentMailCard {...props("subagents:mail", body)} />);
     expect(performance.now() - start).toBeLessThan(1_000);
     expect(v.getByTestId("subagent-entry-plain")).toBeTruthy();
   });

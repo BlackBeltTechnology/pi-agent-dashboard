@@ -238,8 +238,10 @@ function agentView(
     const failed = state === "failed";
     const text = failed ? (str(r.error) ?? str(r.result) ?? str(mailOut?.text)) : (str(r.result) ?? str(mailOut?.text));
     if (text) view.outcome = { text, failed };
-  } else if (sub && liveView && FINISHED_STATES.has(state)) {
-    // No terminal snapshot: the outcome comes from the same live observation as the state.
+  } else if (blocking && sub && liveView && FINISHED_STATES.has(state)) {
+    // No terminal snapshot while the wait blocks: the outcome comes from the same live
+    // observation as the state. After the call ended the live run may be a later one, and
+    // plugin state carries no run number to compare, so a replay never borrows it.
     const failed = state === "failed";
     const text = failed ? (str(sub.error) ?? str(sub.result)) : str(sub.result);
     if (text) view.outcome = { text, failed };

@@ -434,4 +434,11 @@ describe("CodeRabbit round 1 regressions", () => {
     expect(v.getByTestId("agent-control-plain").textContent).toBe("Nothing to wait for.");
     expect(v.getAllByTestId("agent-control-footer").map((e) => e.getAttribute("data-flag"))).toEqual(["nothingToWait"]);
   });
+
+  it("a replayed finished call never borrows a later live outcome", () => {
+    setMap(asSub("ask", "Asker", "completed", { result: "run 2 result" }));
+    const v = renderControl({ action: "wait" }, { agents: [record("bg-ask", "ask", "Asker", "running", { run: 1 })] });
+    expect(v.queryByTestId("roster-outcome")).toBeNull();
+    expect(v.container.textContent).not.toContain("run 2 result");
+  });
 });
