@@ -186,20 +186,30 @@ function fail(msg: string): number {
   return 1;
 }
 
+/** POSIX single-quote escape. */
+function shQuote(a: string): string {
+  return `'${a.replace(/'/g, `'\\''`)}'`;
+}
+
 export async function execMain(argv: string[]): Promise<number> {
   let key: string | undefined;
   let change: string | undefined;
+  let extra: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] as string;
+    if (a === "--") {
+      extra = argv.slice(i + 1);
+      break;
+    }
     if (a === "--change") change = argv[++i];
     else if (key === undefined && !a.startsWith("-")) key = a;
     else {
-      process.stderr.write("usage: openspec-pipeline exec <configKey> [--change <name>]\n");
+      process.stderr.write("usage: openspec-pipeline exec <configKey> [--change <name>] [-- <args...>]\n");
       return 2;
     }
   }
   if (key === undefined || (argv.includes("--change") && change === undefined)) {
-    process.stderr.write("usage: openspec-pipeline exec <configKey> [--change <name>]\n");
+    process.stderr.write("usage: openspec-pipeline exec <configKey> [--change <name>] [-- <args...>]\n");
     return 2;
   }
 
@@ -232,7 +242,8 @@ export async function execMain(argv: string[]): Promise<number> {
       if (baseRef === undefined) return fail(`'${key}' uses {baseRef}; in-place mode needs --change and an entry record`);
     } else baseRef = resolved.git.baseRef;
   }
-  const command = expandString(template, { change, baseRef });
+  // Args after `--` are appended single-quoted: they are data for the trusted command, never shell syntax.
+  const command = [expandString(template, { change, baseRef }), ...extra.map(shQuote)].join(" ");
 
   return new Promise<number>((resolve) => {
     const child = spawn(command, { shell: true, stdio: "inherit", cwd: process.cwd() });

@@ -144,6 +144,17 @@ describe("S35 human grant via TTY", () => {
   }, 60000);
 });
 
+describe("exec forwards args after `--` as quoted data", () => {
+  it("appends them single-quoted; shell metacharacters stay literal", () => {
+    const p = repo(withVerify("printf '%s|' > out.txt"));
+    grant(p);
+    const r = cli(p, ["exec", "verify.test", "--", "--accept", "a b", "x;touch pwn", "it's"], p.root);
+    expect(r.status).toBe(0);
+    expect(fs.readFileSync(path.join(p.root, "out.txt"), "utf8")).toBe("--accept|a b|x;touch pwn|it's|");
+    expect(fs.existsSync(path.join(p.root, "pwn"))).toBe(false);
+  });
+});
+
 describe("S36 exec trusted", () => {
   it("runs the command in the process cwd and exits 0", () => {
     const p = repo(withVerify("echo ok > out.txt"));
