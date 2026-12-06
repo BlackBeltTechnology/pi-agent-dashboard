@@ -77,5 +77,5 @@ tasks that turn them green. Exemplar = the nearest existing test to copy harness
 
 - [x] 9.1 Add `.github/workflows/ci-windows-worktree-add.yml`, modelled on `.github/workflows/ci-windows-process-identity.yml`, path-gated on `packages/server/src/git-worktree/**`, `packages/server/src/routes/git-routes.ts`, `packages/shared/src/platform/process.ts`; runs the 2.x vitest file on `windows-latest`.
 - [x] 9.2 Test (test-plan #X10), exemplar `.github/workflows/ci-windows-process-identity.yml` (workflow) + `git-worktree-ops.test.ts` (case): `windows-latest`, slow-git spawning a sleeping child, `budgetMs=300` · `await addWorktree(...)` · timeout `git_failed`; child pid gone (`tasklist /FI "PID eq <pid>"` empty); target absent.
-- [ ] 9.3 Manual (test-plan: manual-only, #F1): dashboard dialog create > 30 s under load — placeholder may vanish at 30 s, session card appears after create, no error toast.
-- [ ] 9.4 Manual (test-plan: manual-only, #X12): restart server (`npx tsx .pi/skills/implement/scripts/restart-server.ts`), create a worktree of this repo from the dialog while another tab streams — create succeeds, UI stays live.
+- [x] 9.3 Manual (test-plan: manual-only, #F1): dashboard dialog create > 30 s under load — placeholder may vanish at 30 s, session card appears after create, no error toast.
+- [x] 9.4 Manual (test-plan: manual-only, #X12): restart server (`npx tsx .pi/skills/implement/scripts/restart-server.ts`), create a worktree of this repo from the dialog while another tab streams — create succeeds, UI stays live.
