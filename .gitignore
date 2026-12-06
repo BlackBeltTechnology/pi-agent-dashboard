@@ -28,6 +28,8 @@ packages/*/src/**/*.d.ts
 !packages/craft-web-plugin/src/shim/craft-shim.js
 # Hand-authored FakeCraft test-double page (served only under PI_DASHBOARD_FIXTURE_PLUGINS=1) — source, not a build artifact.
 !packages/craft-web-plugin/src/server/fixtures/fakecraft/fakecraft.js
+# Hand-authored classic browser script served at `<base>__mock/boot-guard.js` by the mock site — source, not a build artifact.
+!packages/mockup-loop/src/mock-site/boot-guard.js
 packages/electron/resources/server
 packages/electron/resources/node
 packages/electron/resources/git

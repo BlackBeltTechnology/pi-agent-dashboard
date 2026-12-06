@@ -264,7 +264,7 @@ export function resolveReadyTimeouts(param?: number): { stallMs: number; maxMs: 
 }
 
 function loadText(): string {
-  if (process.platform === "win32") return "";
+  if (process.platform === "win32") return ""; // platform-branch-ok: os.loadavg() is all zeros on Windows; mockup-loop ships standalone and cannot import the host's platform primitives
   const l = os.loadavg();
   if (!l[0] && !l[1] && !l[2]) return "";
   return `, load ${l[0].toFixed(1)}/${os.cpus().length} cores`;
