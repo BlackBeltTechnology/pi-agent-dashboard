@@ -1,5 +1,4 @@
 import { expect, test } from "./fixtures.js";
-import { gotoDashboard } from "./helpers/index.js";
 import {
   askFromMain,
   btwLane,
@@ -15,6 +14,7 @@ import {
   SLOW_LAST,
   selectFreshSession,
 } from "./helpers/btw-side-thread.js";
+import { gotoDashboard } from "./helpers/index.js";
 import { BASE_URL } from "./lifecycle.js";
 
 /**

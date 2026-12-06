@@ -8,8 +8,9 @@
  * `pi-gateway-duplicate-register.test.ts` (close / re-register shape).
  * See change: add-btw-side-thread (tasks 4.11, 4.13, 4.14).
  */
-import { type BtwStateSnapshot, emptyBtwState } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
+
 import type { ServerToBrowserMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
+import { type BtwStateSnapshot, emptyBtwState } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BTW_BRIDGE_LOST_GRACE_MS, createBtwRelay } from "../btw-relay.js";
 

@@ -20,8 +20,6 @@ import { handlePathGateRefusal, handlePathYoloRequest } from "./access/agent-yol
 import { announceableGrantStoreId } from "./access/grant-store-id.js";
 import { recordRefusal } from "./access/refusal-ledger.js";
 import { type PendingAttachment, prepareEventForIngest } from "./attachments/attachment-ingest.js";
-import { createPluginOwnership, type PluginOwnership } from "./plugin-ownership.js";
-import { getPluginPolicyRegistry } from "./plugin-policy-registry.js";
 import { createAttachmentResolver } from "./attachments/attachment-resolver.js";
 import { AUTO_NAME_OUTCOMES, autoNameOutcomes } from "./auto-name-outcome-store.js";
 import { choiceToSpawnOptions, resolveSpawnChoice } from "./browser-handlers/spawn-choice.js";
@@ -43,6 +41,8 @@ import type { PreferencesStore } from "./persistence/preferences-store.js";
 import type { GatewayConn, PiGateway } from "./pi/pi-gateway.js";
 import { computePiBelowFloor, serverPiMinimum } from "./pi/pi-version-skew.js";
 import { sessionCommandRegistry } from "./pi/session-skill-registry.js";
+import { createPluginOwnership, type PluginOwnership } from "./plugin-ownership.js";
+import { getPluginPolicyRegistry } from "./plugin-policy-registry.js";
 import { buildPreferencesUpdate } from "./preferences-relay.js";
 import { scheduleProjectSeed } from "./project-seed.js";
 import { routeReloadFeedback } from "./rpc-keeper/dispatch-reload.js";

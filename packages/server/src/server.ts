@@ -169,8 +169,8 @@ import {
   respawnForRuntimeSwap,
 } from "./browser-handlers/session-action-handler.js";
 import { runLifecycleAction } from "./browser-handlers/session-lifecycle.js";
-import { buildPluginSendPrompt } from "./build-plugin-send-prompt.js";
 import { sendPromptExplainingBtwRefusal } from "./btw-gate.js";
+import { buildPluginSendPrompt } from "./build-plugin-send-prompt.js";
 import { createCommitDraftRelay } from "./commit-draft-relay.js";
 import { readRawConfig, seedWindowsSourceSettings, writeConfigPartial } from "./config-api.js";
 import {

@@ -11,8 +11,9 @@
  *
  * See change: add-btw-side-thread (design D8).
  */
-import type { BtwStateSnapshot } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
+
 import type { ServerToBrowserMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
+import type { BtwStateSnapshot } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
 import type { BtwDeltaMessage } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 
 /** Bridge-lost grace before an in-flight turn is marked interrupted. */

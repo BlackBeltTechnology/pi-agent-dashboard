@@ -4,16 +4,6 @@
  */
 
 import { findCustomEntryProjector, findFinalizerForEventType, findPluginSessionReducers, findSessionEventReducer, findToolRowFinalizer, listToolRowFinalizers } from "@blackbelt-technology/dashboard-plugin-runtime/host";
-import {
-  type EventTypeOwner,
-  matchEventTypeOwner,
-} from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/event-type-owners.js";
-import {
-  imageBlockData,
-  imageBlockMime,
-  isRenderableImageBlock,
-  isTruncatedImageBlock,
-} from "@blackbelt-technology/pi-dashboard-shared/image-block.js";
 // Flow + architect state derivation moved into flows-plugin per change
 // pluginize-flows-via-registry. The shell carries no flow knowledge.
 // Plugins consume `useSessionEvents(sessionId)` from
@@ -21,12 +11,21 @@ import {
 // state; useMessageHandler.ts mirrors every msg.event into the
 // per-session-events store the plugin runtime owns.
 import type { BtwStateSnapshot } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
+import {
+  type EventTypeOwner,
+  matchEventTypeOwner,matchesEventTypePattern 
+} from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/event-type-owners.js";
+import {
+  imageBlockData,
+  imageBlockMime,
+  isRenderableImageBlock,
+  isTruncatedImageBlock,
+} from "@blackbelt-technology/pi-dashboard-shared/image-block.js";
 import { parseSkillBlock, type SkillBlock } from "@blackbelt-technology/pi-dashboard-shared/skill-block-parser.js";
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import { matchesEventTypePattern } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/event-type-owners.js";
 import { ownerOfEventType } from "../plugins/event-type-owners.js";
-import { applyBtwReplay } from "./btw-state.js";
 import { isPluginEntryType } from "../plugins/plugin-entry-types.js";
+import { applyBtwReplay } from "./btw-state.js";
 import {
   applyNestedEnd,
   applyNestedStart,

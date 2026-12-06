@@ -5,7 +5,6 @@ import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { type ParsedBtwCommand, parseBtwCommand } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
-import { detachBtwOp } from "./btw-controller.js";
 import { resolveDashboardPorts } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import { imageBlockData, imageBlockMime } from "@blackbelt-technology/pi-dashboard-shared/image-block.js";
 import { diffOr } from "@blackbelt-technology/pi-dashboard-shared/platform/git.js";
@@ -19,6 +18,7 @@ import { getDefaultRegistry } from "@blackbelt-technology/pi-dashboard-shared/to
 import type { FileEntry, ImageContent, MissingToolError, PiSessionInfo } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { filterHiddenCommands } from "./bridge-context.js";
+import { detachBtwOp } from "./btw-controller.js";
 import { draftCommitMessage } from "./commit-draft.js";
 import { createInboundLimits, type InboundLimits } from "./inbound-limits.js";
 import { errText, reportRefresh } from "./model-refresh.js";

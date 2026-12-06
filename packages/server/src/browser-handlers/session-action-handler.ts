@@ -3,7 +3,7 @@
  */
 import { existsSync } from "node:fs";
 import type { BrowserToServerMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
-import { isBtwCommandText, type BtwOp } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
+import { type BtwOp, isBtwCommandText } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
 import { loadConfig } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import type { Principal } from "@blackbelt-technology/pi-dashboard-shared/identity.js";
 import { ToolResolver } from "@blackbelt-technology/pi-dashboard-shared/platform/binary-lookup.js";

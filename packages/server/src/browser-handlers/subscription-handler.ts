@@ -24,8 +24,8 @@ import { compactEventsForReplay } from "../session/replay-compaction.js";
 import { truncateToolResultForReplay } from "../session/replay-truncate.js";
 import {
   chooseHydrationSource,
-  readRetainedTranscript,
   type RetainedTranscriptState,
+  readRetainedTranscript,
 } from "../session/retained-transcript.js";
 import { originOf } from "../session/session-origin.js";
 import type { BrowserHandlerContext } from "./handler-context.js";
@@ -689,8 +689,8 @@ export async function handleHistoryBackfill(
     return refuse("out_of_range");
   }
   // Clamp into the gap the client was actually told about.
-  let from = Math.max(requestedFrom, gap.headMaxSeq + 1);
-  let to = Math.min(requestedTo, gap.tailMinSeq - 1);
+  const from = Math.max(requestedFrom, gap.headMaxSeq + 1);
+  const to = Math.min(requestedTo, gap.tailMinSeq - 1);
   if (to < from) return refuse("out_of_range");
   /**
    * Request ORIENTATION, decided on the gap-clamped bounds and BEFORE the

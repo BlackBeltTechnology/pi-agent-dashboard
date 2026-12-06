@@ -12,7 +12,7 @@
  * See change: add-btw-side-thread (tasks 4.4, 4.7, 4.8, 4.9).
  */
 import { EventEmitter } from "node:events";
-import { emptyBtwState, type BtwStateSnapshot } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
+import { type BtwStateSnapshot, emptyBtwState } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createBrowserGateway } from "../pairing/browser-gateway.js";
 import { createMemoryEventStore } from "../persistence/memory-event-store.js";

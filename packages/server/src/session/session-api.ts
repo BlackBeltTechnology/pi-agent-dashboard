@@ -10,35 +10,35 @@ import { loadConfig } from "@blackbelt-technology/pi-dashboard-shared/config.js"
 import type { RestSpawnSessionRequest } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import type { ApiResponse } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import type { FastifyInstance } from "fastify";
+import { sendTierRefusal, tierRefusalFor } from "../auth/route-tier-gate.js";
+import { mintSpawnToken } from "../auth/spawn-token.js";
+import { isAcp, UNSUPPORTED_FOR_ACP, unsupportedMessage } from "../browser-handlers/acp-guard.js";
+import { forwardExtensionUiResponse } from "../browser-handlers/directory-handler.js";
 import {
   FORK_DEGRADED_TO_NEW_CODE,
   FORK_DEGRADED_TO_NEW_MESSAGE,
   isSessionProcessGone,
 } from "../browser-handlers/session-action-handler.js";
-import { forwardExtensionUiResponse } from "../browser-handlers/directory-handler.js";
 import {
   isLifecycleAction,
   LIFECYCLE_ACTIONS,
   type LifecycleAction,
 } from "../browser-handlers/session-lifecycle.js";
-import { sendTierRefusal, tierRefusalFor } from "../auth/route-tier-gate.js";
+import { requestArchive } from "../browser-handlers/session-meta-handler.js";
+import { choiceToSpawnOptions, resolveSpawnChoice } from "../browser-handlers/spawn-choice.js";
 import { btwSendRefusal } from "../btw-gate.js";
 import { attachRenameTarget, detachShouldClearName } from "../openspec/proposal-attach-naming.js";
 import type { BrowserGateway } from "../pairing/browser-gateway.js";
-import { requestArchive } from "../browser-handlers/session-meta-handler.js";
 import type { PendingArchiveIntentRegistry } from "../pending/pending-archive-intent-registry.js";
 import type { PendingForkRegistry } from "../pending/pending-fork-registry.js";
 import type { PendingResumeIntentRegistry } from "../pending/pending-resume-intent-registry.js";
 import type { PiGateway } from "../pi/pi-gateway.js";
-import { keeperOptsFromSpawnResult } from "../spawn-process/headless-pid-registry.js";
-import { isAcp, UNSUPPORTED_FOR_ACP, unsupportedMessage } from "../browser-handlers/acp-guard.js";
-import { choiceToSpawnOptions, resolveSpawnChoice } from "../browser-handlers/spawn-choice.js";
+import type { NetworkGuard } from "../routes/route-deps.js";
 import { preflightAcpSpawn, spawnAcpSession, validateAcpAgent } from "../spawn-process/acp-spawn.js";
+import { keeperOptsFromSpawnResult } from "../spawn-process/headless-pid-registry.js";
 import { spawnPiSession } from "../spawn-process/process-manager.js";
 import { deriveSpawnCorrelationTtlMs } from "../spawn-process/spawn-recovery-window.js";
 import { armSpawnWatchdog } from "../spawn-process/spawn-register-watchdog.js";
-import { mintSpawnToken } from "../auth/spawn-token.js";
-import type { NetworkGuard } from "../routes/route-deps.js";
 import type { SessionManager } from "./memory-session-manager.js";
 import { systemRenameUpdates, userRenameUpdates } from "./name-provenance.js";
 import { decideResume } from "./session-origin.js";

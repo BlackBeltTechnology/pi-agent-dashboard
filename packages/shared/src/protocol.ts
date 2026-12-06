@@ -1,9 +1,10 @@
 /**
  * Extension ↔ Server WebSocket protocol messages.
  */
+
+import type { BtwHandoffMode, BtwOp, BtwStateSnapshot } from "./btw.js";
 import type { AutoNamerPersistedState, CommandInfo, ContextUsage, DashboardEvent, DecoratorDescriptor, ExtensionUiModule, FileEntry, FollowUpEntryView, GitPrChecks, GitPrState, ImageContent, ModelInfo, NotifyLevel, OpenSpecPhase, PidNamespace, PiSessionInfo, ProviderInfo, RoleInfo, SessionDriver, SessionSource, SteerEntryView, TurnUsage } from "./types.js";
 import type { UsageTotals } from "./usage-totals.js";
-import type { BtwHandoffMode, BtwOp, BtwStateSnapshot } from "./btw.js";
 
 // Notify level lives in types.ts (the session record retains a notify log);
 // re-exported here so protocol consumers import it from one place.

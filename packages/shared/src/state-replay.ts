@@ -2,17 +2,18 @@
  * State replay — synthesizes dashboard events from pi session entries
  * so the browser can rebuild the chat view after a reconnect or DB reset.
  */
-import type { EventForwardMessage } from "./protocol.js";
-import { drainableEntryUsage, usageToTotals, type EntryUsage } from "./usage-totals.js";
+
 import {
   BTW_ENTRY_TYPE,
   BTW_STATE_EVENT,
+  type BtwStateSnapshot,
   computeBtwStaleness,
   emptyBtwState,
   foldBtwEntries,
   toBtwThreadView,
-  type BtwStateSnapshot,
 } from "./btw.js";
+import type { EventForwardMessage } from "./protocol.js";
+import { drainableEntryUsage, type EntryUsage, usageToTotals } from "./usage-totals.js";
 
 /**
  * Convert pi session entries (from ctx.sessionManager.getBranch())

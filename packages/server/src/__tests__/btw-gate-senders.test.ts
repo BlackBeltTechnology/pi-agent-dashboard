@@ -12,7 +12,7 @@
  * `event-wiring-preferences-before-initial-prompt.test.ts` (initial prompt).
  * See change: add-btw-side-thread (tasks 4.5, 4.6, 4.8, 4.10, 4.12, 4.13, 4.14, 4.15).
  */
-import { emptyBtwState, type BtwStateSnapshot } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
+import { type BtwStateSnapshot, emptyBtwState } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
 import { sendPromptExplainingBtwRefusal } from "../btw-gate.js";

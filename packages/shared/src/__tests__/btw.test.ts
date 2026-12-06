@@ -4,6 +4,7 @@
  * See change: add-btw-side-thread (test-plan E29, E30, E33; tasks 2.1–2.3).
  */
 import { describe, expect, expectTypeOf, it } from "vitest";
+import type { BrowserToServerMessage, ServerToBrowserMessage } from "../browser-protocol.js";
 import {
   BTW_ENTRY_TYPE,
   computeBtwStaleness,
@@ -12,7 +13,6 @@ import {
   isCoreReservedEntryType,
   parseBtwCommand,
 } from "../btw.js";
-import type { BrowserToServerMessage, ServerToBrowserMessage } from "../browser-protocol.js";
 import type { ExtensionToServerMessage, ServerToExtensionMessage } from "../protocol.js";
 import { replayEntriesAsEvents } from "../state-replay.js";
 
@@ -166,6 +166,7 @@ describe("replayEntriesAsEvents core side-thread path (E33)", () => {
   it("a cleared thread replays as an empty snapshot", () => {
     const events = replayEntriesAsEvents("s1", [seed("A"), turn("A", "t1"), cleared("A")]).map((m) => m.event);
     const snap = events.find((e) => e.eventType === "btw_state");
-    expect((snap?.data as any).state.thread).toBeNull();
+    expect(snap).toBeDefined();
+    expect((snap?.data as any)?.state.thread).toBeNull();
   });
 });
