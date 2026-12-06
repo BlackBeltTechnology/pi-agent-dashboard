@@ -289,9 +289,9 @@ function okResult(site: Site, extra: { reused?: boolean; note?: string } = {}): 
 const failResult = (error: string): ServeResult => ({ ok: false, error });
 
 function setStage(site: Site, stage: Stage, onStage?: StartOptions["onStage"]): void {
+  site.progressAt = Date.now(); // every explicit stage event is progress, also a repeat of the current stage (a restart re-enters `spawned`)
   if (site.stage === stage) return;
   site.stage = stage;
-  site.progressAt = Date.now();
   try { onStage?.(stage, { port: site.port, root: site.root }); } catch { /* a progress sink must never break a start */ }
 }
 
