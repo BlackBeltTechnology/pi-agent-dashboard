@@ -280,11 +280,13 @@ describe("GET /api/packages/recommended", () => {
 
 		const res = await fastify.inject({ method: "GET", url: "/api/packages/recommended" });
 		const body = JSON.parse(res.payload);
-		const browser = body.data.recommended.find((e: any) => e.id === "pi-agent-browser");
-		expect(browser.requirements).toBeDefined();
-		expect(browser.requirements.binaries.map((b: any) => b.name)).toContain("agent-browser");
+		const transcription = body.data.recommended.find((e: any) => e.id === "@blackbelt-technology/pi-dashboard-video-transcription");
+		expect(transcription.requirements).toBeDefined();
+		expect(transcription.requirements.binaries.map((b: any) => b.name)).toContain("ffmpeg");
 		// missingRequirements is always an array when requirements is present.
-		expect(Array.isArray(browser.missingRequirements)).toBe(true);
+		expect(Array.isArray(transcription.missingRequirements)).toBe(true);
+		// pi-agent-browser is no longer recommended (the bridge ships the `browser` tool).
+		expect(body.data.recommended.find((e: any) => e.id === "pi-agent-browser")).toBeUndefined();
 
 		// Entries without `requires` carry no probe.
 		const pwa = body.data.recommended.find((e: any) => e.id === "pi-web-access");
@@ -398,9 +400,9 @@ describe("GET /api/packages/recommended", () => {
 		expect(pwa.activeInPi).toBe(true);
 
 		// Entries not in settings.json remain inactive
-		const browser = body.data.recommended.find((e: any) => e.id === "pi-agent-browser");
-		expect(browser.installed.scope).toBeNull();
-		expect(browser.activeInPi).toBe(false);
+		const simplify = body.data.recommended.find((e: any) => e.id === "pi-simplify");
+		expect(simplify.installed.scope).toBeNull();
+		expect(simplify.activeInPi).toBe(false);
 	});
 
 	it("matches git SSH source against git HTTPS active source", async () => {

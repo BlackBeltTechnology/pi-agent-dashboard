@@ -232,21 +232,6 @@ export const RECOMMENDED_EXTENSIONS: readonly RecommendedExtension[] = [
 		],
 	},
 	{
-		id: "pi-agent-browser",
-		source: "npm:pi-agent-browser",
-		displayName: "pi-agent-browser",
-		fallbackDescription:
-			"Browser automation (open, snapshot, click, fill, screenshot) " +
-			"via the agent-browser CLI.",
-		status: "optional",
-		unlocks: ["browser tool (open, snapshot, click, screenshot)"],
-		toolsRegistered: ["browser"],
-		// The browser tool shells out to the `agent-browser` CLI; probed on PATH
-		// via the shared ToolRegistry. See change:
-		// align-pi-080-and-publish-baseline-packages (Piece A).
-		requires: { binaries: ["agent-browser"] },
-	},
-	{
 		id: "@blackbelt-technology/pi-image-fit-extension",
 		source: "npm:@blackbelt-technology/pi-image-fit-extension",
 		displayName: "pi-image-fit",

@@ -5,7 +5,7 @@ license: Apache-2.0
 allowed-tools: Bash(agent-browser:*), Bash(npx agent-browser:*), Bash(npx @panerelay/setup:*), Bash(curl:*), Bash(pi-dashboard:*)
 metadata:
   author: pi-dashboard
-  version: "1.3"
+  version: "1.4"
   vendoredFrom: agent-browser
   vendoredVersion: "0.41.2"
   verifiedAgainstCli: "0.41.2"
@@ -40,9 +40,10 @@ desktop") are out of scope for `agent-browser`: use `agent-desktop` and read
 macOS Accessibility/Screen Recording trap (permission belongs to
 `pi-dashboard.app`, which must be code-signed).
 
-## Step 0a — Preflight: `agent-browser` CLI must be installed
+## Step 0a — Preflight: `agent-browser` CLI (>= 0.41.2) must be installed
 
-The skill does **not** bundle the CLI. Verify it through the dashboard tool
+The skill does **not** bundle the CLI, and the dashboard's `browser` tool never
+installs it. It needs `agent-browser` 0.41.2 or newer. Verify it through the dashboard tool
 registry — recommend-only, nothing installs without an explicit `--install`:
 
 ```bash
@@ -56,14 +57,13 @@ The manifest (`pi.tools`) declares `agent-browser` (resolve) and `chromium`
 (pw-browser); the registry answers `present` / `recommended` / `blocked` per
 tool.
 
-- `agent-browser: present` → continue to Step 0b.
-- `agent-browser: recommended` or `blocked` → halt and tell the user:
+- `agent-browser: present` and `agent-browser --version` is 0.41.2 or newer → continue to Step 0b.
+- `agent-browser: recommended` or `blocked`, or the version is older → halt and tell the user:
 
-  > The `agent-browser` CLI is not installed. Install it as a pi extension so
-  > the `browser` tool is registered in your pi session too:
+  > agent-browser CLI not installed (or older than 0.41.2). Run:
   >
   > ```
-  > pi install npm:pi-agent-browser
+  > npm install -g agent-browser && agent-browser install
   > ```
   >
   > Then re-invoke the skill.
@@ -157,16 +157,29 @@ switch `--session`, `--profile`, or provider, and do not run `close --all`.
   path (Pi Dashboard browser relay); `references/own-browser.md` is the legacy
   Panerelay/native-messaging path for remote sessions with no loopback
   dashboard.
-- **Three surfaces, one browser**: the `browser` tool (`pi-agent-browser`
-  extension), the native MCP server (`agent-browser mcp`, see below) and
-  `Bash: agent-browser …` all drive the *same* daemon and *same* Chrome per
-  session name, with a shared active page. Probing with one mid-task can
-  silently move the page out from under another. Pick one surface per task;
-  use `--session <name>` (MCP: `"session"` arg) for isolated browsers.
-- **Known wrapper bug**: the `browser` tool's `eval` echoes the JS source
-  instead of executing it (and mangles regex escapes) — still present with
-  CLI 0.41.2 / `pi-agent-browser` 0.1.0, a wrapper defect. Use the native MCP
-  `agent_browser_eval` or `Bash: agent-browser eval …` instead.
+- **Three surfaces, one browser per session name**: the `browser` tool, the
+  native MCP server (`agent-browser mcp`, see below) and `Bash: agent-browser …`
+  all drive the *same* daemon and *same* Chrome for a given session name, with
+  a shared active page. Probing with one mid-task can silently move the page out
+  from under another. Pick one surface per task.
+  - The dashboard's `browser` tool gives every pi session its **own**
+    `pi-<hash>` browser automatically and names it in its result text (first
+    call, and every `connect`). Run the relay `connect <cdpUrl>` step **through
+    the `browser` tool**; for Bash or MCP on the same task pass
+    `--session <that pi-… name>` (MCP: `"session"` arg). `--session default` and
+    `close --all` are refused by the tool.
+  - With a legacy `browser` tool whose results name no `pi-…` session (the
+    `npm:pi-agent-browser` extension, or none loaded), every surface shares the
+    `default` daemon: use `--session <name>` for an isolated browser and keep
+    the shared-page caveats.
+- **`eval` quoting**: with the dashboard `browser` tool, `eval "document.title"`
+  runs the quoted expression (quote-aware argv, no shell). Only the legacy
+  tool (no `pi-…` session named in its results) echoes the JS source and mangles
+  regex escapes; there use the native MCP `agent_browser_eval` or
+  `Bash: agent-browser eval …` instead.
+- **Mockups and just-written files**: view them over HTTP (`serve_mockup`, an
+  `http://` URL), not `file://` — the tool refuses a `file://` target that does
+  not exist and the relay denies `file:` navigation.
 - **Native MCP server (optional)**: `agent-browser mcp [--tools <profiles>]`
   exposes typed `agent_browser_*` tools over stdio. Profiles: `core`
   (default, small), `network`, `state`, `debug`, `tabs`, `react`, `mobile`,

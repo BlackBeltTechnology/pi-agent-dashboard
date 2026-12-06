@@ -29,6 +29,7 @@ import { registerProjectTrust, registerSessionInfoChanged, registerSessionShutdo
 import { appendIdentityLog } from "./bridge-identity-log.js";
 import { createPollingHolder, drainDisposables, ensureDisposable, teardownPreviousIncarnation } from "./bridge-polling.js";
 import { runBridgeShutdown } from "./bridge-shutdown.js";
+import { registerBrowserTool } from "./browser-tool.js";
 import {
   createCommandHandler,
   tryExecSlashTemplate,
@@ -150,6 +151,12 @@ export default async function (pi: ExtensionAPI): Promise<void> {
     // re-entry guard so children get it too. See change:
     // seed-claude-compat-on-upgrade.
     claudeCompatExtension(() => getBridgeState().claudeSubscriptionCompat === true)(pi as never);
+
+    // `browser` tool (per-pi-session agent-browser daemon). Registered here,
+    // before the re-entry guard, so subagent children get it too; it needs no
+    // bridge state. Opt out: PI_DASHBOARD_BROWSER_TOOL=off. See change:
+    // add-dashboard-browser-tool.
+    registerBrowserTool(pi);
 
     // Anthropic-messages payload transforms (system prompt rewrite + tool
     // filter/remap) are handled by the installed @benvargas/pi-claude-code-use

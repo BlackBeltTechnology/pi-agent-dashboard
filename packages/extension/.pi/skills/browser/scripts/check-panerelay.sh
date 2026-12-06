@@ -42,7 +42,7 @@ SESSION="${PANERELAY_CHECK_SESSION:-panerelay-check-$$}"
 if ! command -v agent-browser >/dev/null 2>&1; then
   echo "AGENT_BROWSER=not-installed"
   echo "READY=no"
-  echo "NEXT=install the CLI: pi install npm:pi-agent-browser"
+  echo "NEXT=install the CLI: npm install -g agent-browser && agent-browser install"
   exit 0
 fi
 

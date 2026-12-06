@@ -434,7 +434,12 @@ A plugin's client entry MAY export `customEntryProjectors` (`{ customType, proje
 #### Scenario: Large subagents run renders the run card
 - **GIVEN** the subagents plugin is enabled and a `subagents:run` entry whose `details` holds a 300-line timeline
 - **WHEN** the entry is reduced, live or on replay
-- **THEN** the row body SHALL keep `status`, `result`, `id`, `agentId` and `run`, drop `details`, and render the run card, not the raw JSON dump
+- **THEN** the row body SHALL keep `status`, `result`, `id`, `agentId`, `run`, `cwd` and, from `details`, `subagentType`, `description`, `turnCount`, `tokens`, `durationMs` and `modelName`
+- **AND** it SHALL drop the timeline and every non-scalar value, and render the run card, not the raw JSON dump
+
+#### Scenario: Non-scalar identity values are omitted
+- **WHEN** a `subagents:run` entry's `details.description` is an object and `details.turnCount` is a string
+- **THEN** the projected body SHALL omit `description` and `turnCount`
 
 #### Scenario: Throwing projector falls back
 - **GIVEN** a projector that throws for its custom type

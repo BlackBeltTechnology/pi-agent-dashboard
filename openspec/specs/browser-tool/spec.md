@@ -1,8 +1,13 @@
-## ADDED Requirements
+# browser-tool Specification
+
+## Purpose
+TBD - created by archiving change add-dashboard-browser-tool. Update Purpose after archive.
+
+## Requirements
 
 ### Requirement: The bridge extension registers the `browser` tool
 
-The bridge extension SHALL register a pi tool named `browser` with one required string parameter `command` (an `agent-browser` command without the `agent-browser` prefix), on every pi it loads into, main sessions and subagent children alike. It SHALL NOT register it when the bridge is inert, or when `PI_DASHBOARD_BROWSER_TOOL=off`. The description SHALL keep the workflow and command list of the tool it replaces.
+The bridge extension SHALL register a pi tool named `browser` with one required string parameter `command` (an `agent-browser` command without the `agent-browser` prefix), on every pi it loads into, main sessions and subagent children alike. It SHALL register it at `session_start`, never while the extension loads (pi drops a whole extension whose load-time tool name clashes with another extension's), and only when no other extension supplies a `browser` tool. It SHALL NOT register it when the bridge is inert, or when `PI_DASHBOARD_BROWSER_TOOL=off`. The description SHALL keep the workflow and command list of the tool it replaces.
 
 #### Scenario: Tool available in a dashboard session
 
@@ -350,19 +355,19 @@ A `file://` target whose path has malformed percent-encoding (such as `%zz`) SHA
 
 ### Requirement: A second `browser` provider is detected
 
-At `session_start`, never while the extension loads, the tool SHALL compare its entry in `pi.getAllTools()` with its own source. When another extension, such as `npm:pi-agent-browser`, supplies the active `browser` tool, the tool SHALL warn once per session through `ctx.ui.notify`, naming the package to remove from `~/.pi/agent/settings.json` `packages`. A failing check SHALL be swallowed. It SHALL NOT edit that file.
+At `session_start`, never while the extension loads, the tool SHALL look for an existing `browser` entry in `pi.getAllTools()`. When another extension, such as `npm:pi-agent-browser`, already supplies it, the tool SHALL NOT register a second one, SHALL warn once per session through `ctx.ui.notify`, naming the package to remove from `~/.pi/agent/settings.json` `packages`, and the bridge SHALL keep loading normally. A failing check SHALL be swallowed and SHALL NOT prevent registration. It SHALL NOT edit that file.
 
 #### Scenario: Clash with pi-agent-browser
 
 - **WHEN** `npm:pi-agent-browser` is in `packages` and its `browser` tool is the active one
-- **THEN** one warning naming `npm:pi-agent-browser` SHALL be shown and the file SHALL stay unchanged
+- **THEN** the bridge SHALL load without error, the bridge's `browser` tool SHALL NOT be registered, one warning naming `npm:pi-agent-browser` SHALL be shown and the file SHALL stay unchanged
 
 #### Scenario: No clash
 
-- **WHEN** the bridge's own `browser` tool is the active one
-- **THEN** no warning SHALL be shown
+- **WHEN** no other extension supplies a `browser` tool
+- **THEN** the bridge's tool SHALL be registered and no warning SHALL be shown
 
 #### Scenario: Check fails
 
 - **WHEN** `pi.getAllTools()` throws
-- **THEN** no error SHALL propagate and the session SHALL start normally
+- **THEN** no error SHALL propagate, the session SHALL start normally and the tool SHALL be registered
