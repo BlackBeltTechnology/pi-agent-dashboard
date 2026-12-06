@@ -1,0 +1,10 @@
+{
+  "extractorVersion": "1.6d8dcc7f",
+  "steps": "419d8d8c7ad17e9dda6b97d0d3d0d332342f4938adb74a49d0f9b5f729c50a57",
+  "episodes": "bcaf3fef7c2a309563758f6f2464ba1500b5d0308128c46ce53f3b7832e6ac2d",
+  "stepRows": 37,
+  "episodeRows": 7,
+  "included": 6,
+  "harnessExcluded": 1,
+  "foreign": 1
+}

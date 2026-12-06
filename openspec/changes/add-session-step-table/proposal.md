@@ -100,6 +100,12 @@ Two findings changed the plan:
    else in this change: no feature engineering recovers a label that was never written
    down.
 
+**Reconciliation outcome (task 7, 2026-12-06 — see design.md "Reconciliation against the exploratory baseline").**
+The extractor confirms `isError` ≈ 3.5% (4.1%), grep-before-kb (74% of sessions) and the pre-fix "0 `pipefail`" finding; it **flips**
+red→green (9.7% → 44.4% of sessions), red-only (23.7% → 2.4%), the 54 : 71 class balance (→ 1,072 : 81), the unrecoverable-verdict rate
+(42.7% → 22.0% of piped) and the 0.8% correction density (not reproduced; definition-dependent). The corpus itself no longer matches the
+snapshot above, so the figures in this section are historical planning numbers, not current ones.
+
 Time span: 2026-03 → 2026-08, with 2,192 of 3,165 sessions in 2026-07 alone. 1,923 are
 `pi-agent-dashboard`.
 

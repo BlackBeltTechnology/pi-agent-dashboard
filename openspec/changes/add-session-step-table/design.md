@@ -430,13 +430,18 @@ version then rebuilds again.
 
 ## Measured cold-pass budget
 
-Filled in by task 9.2a before P1/P2 are authored (test-plan C1):
+Filled in by task 9.2a (test-plan C1):
 
 | Measure | Value |
 |---|---|
-| Largest in-scope session (path hash, bytes) | _pending task 9.2a_ |
-| Extractor peak RSS on that session (`process.resourceUsage().maxRSS`, child process) | _pending task 9.2a_ (M) |
-| Bound used by P1/P2 and the spec (`PEAK_RSS_BOUND_BYTES`) | 2 × M |
+| Largest in-scope session (path hash, bytes) | session `2026-10-03T18-41-46-713Z_01a10312-…`, **34,148,337 bytes**, 329 tool calls (measured 2026-12-06 on the live corpus; `LARGEST_SESSION_BYTES`) |
+| Extractor peak RSS on that session (`process.resourceUsage().maxRSS`, child process, `node --import tsx`) | 5 cold runs: 385.6 / 351.0 / 370.1 / 352.0 / 370.3 MB → **M = 385,613,824 B** (max; `LARGEST_SESSION_PEAK_RSS_BYTES`) |
+| Bound used by P1/P2 and the spec (`PEAK_RSS_BOUND_BYTES`) | 2 × M = **771,227,648 B** |
+| Full cold pass over the live corpus (4,007 sessions, 4.3 GB; 2.19 GB in scope read) | peak RSS 592 MB ≤ bound, 17 s wall (P2, task 14.1) |
+
+Two things made the bound reachable and are part of the design: out-of-scope sessions are decided from their
+**header line alone** (`readSessionHeader` — a 170 MB foreign session would otherwise dominate peak RSS: first full
+pass 1.38 GB), and a best-effort GC nudge after each ≥ 2 MB session. Both are measured, not assumed.
 
 The bound lives in source as `PEAK_RSS_BOUND_BYTES` with this table cited beside it;
 re-measure and update both if `readSession`/`buildTrajectory` change shape.
@@ -486,3 +491,30 @@ New module and new output directory; the only existing shapes that change are
 - **Does `readLog` generalise beyond tests?** "The agent went back to re-read output" may
   be a domain-general distress signal for any tool, and a better wasted-step feature than
   anything currently in the step schema. Not investigated.
+
+## Reconciliation against the exploratory baseline (task 7)
+
+Extractor output over the live corpus on 2026-12-06 (`--step-table --apply`, default threshold 20 tool calls):
+**4,007 sessions seen → 1,001 included** (2,697 outside the repo, 309 below threshold, 0 harness, 0 missing `cwd`),
+153,854 steps, 6,666 episodes. **The corpus is not the planning snapshot** (it was 3,165 sessions / 2026-07-heavy; July now holds
+79 sessions, October 1,226) — so every comparison below is directional, and the extractor's figure is the authority.
+
+| Planning measure (300-session probe) | Extractor (all 1,001 included sessions) | Verdict |
+|---|---|---|
+| `isError === true` ≈ 3.5% of calls | 4.1% of labelled steps (6,253 / 153,644); 198 steps `null` (unpaired/ambiguous) | **confirmed** (±) |
+| sessions invoking tests 53.0% | 58.9% | confirmed (±) |
+| contaminated vs corrected detector 5.2× | **1.8×** (16,078 vs 8,939); the probe's own pattern was broader | direction confirmed, magnitude **not** reproduced — the check floor is 1.5× and the report prints both counts |
+| test invocations piped 99.5%, `pipefail` 0 | 87.4% piped; `pipefail` **0 of 2,258** pre-fix piped runs, 1,003 of 5,556 post-fix | pre-fix claim **confirmed**; post-fix doctrine visibly changed behaviour |
+| verdict unrecoverable 42.7% of piped | 22.0% of piped (24.0% pre-fix, 25.6% post-fix of all invocations) | **flipped in magnitude** — plausibly because summary lines survive `tail`/`grep` more often than the probe assumed and the post-fix corpus dominates (74% of invocations); not isolated |
+| red→green 9.7% of sessions (18.2% of test-bearing) | **44.4%** of sessions have a `red-green` episode | **flipped** — the probe read exit status only (destroyed by `tee`) while the extractor also reads summary lines, and post-fix sessions mostly use `pipefail` + summaries (cause not isolated per era) |
+| red-only 23.7%, green-only 8.3%, no-signal 58.3% | red-only 2.4%, green-only 4.0%, unobservable 8.2%, no-signal 41.1% | **flipped** — `red-only` collapses once readable verdicts exist; any destroyed run now demotes red-only/green-only to `unobservable` |
+| class balance positive : negative = 54 : 71 ≈ 1 : 1 | 1,072 : 81 episodes (positive = red-green + green-only, negative = red-only) | **flipped** — a binary success model is now heavily imbalanced |
+| grep-before-kb 206 : 94 (69% violate) | 733 : 256 sessions grep-first (74.1%); 3,436 : 510 episodes | **confirmed** |
+| sessions reading one file ≥3× 39.0% | 26.3% (counter is episode-scoped, not session-scoped) | directional; definitional gap |
+| user corrections 0.8% of user turns | distiller `detectCorrections` 9.9% (570 / 5,768); raw `isCorrection` lexicon 21.0% | **not reproduced** — the probe used a stricter, unrecorded definition; the lexicon is loose, so "not a usable label" stands but its 0.8% premise does not |
+
+The two flips that matter for downstream work: (1) the test-verdict label is **far more observable than the probe estimated**
+once summary lines are read (the behavioural channel labels only 212 invocations; 1,960 stay `unobservable`), and (2) `red-only` is
+rare, so any model of "episode succeeded" needs `green-only`/`red-green` handling decided deliberately. `readLog` lift: pre-fix ∞ (n=86 red,
+17 green), **post-fix 12.6** (553 red, 410 green) — the falsification rule (post-fix lift ≥ 2) is passed, so `readLog` is retained;
+it is not explained away by the old tee-then-re-read recipe alone.

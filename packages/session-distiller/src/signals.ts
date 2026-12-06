@@ -12,6 +12,8 @@
  *  - documentation : cross-session frequency (verified later at the recurrence
  *                    gate, so it is exempt from the terminal gate here)
  */
+
+import { isCorrection } from "./segment.js";
 import type {
   Candidate,
   CorrectionCandidate,
@@ -24,7 +26,6 @@ import type {
   Trajectory,
   Turn,
 } from "./types.js";
-import { isCorrection } from "./segment.js";
 
 const PASS_RE = /\b(tests?\s+pass|all\s+pass|0\s+errors?|exit\s+0|✓|passed)\b/i;
 const RULE_RE = /\b(always|never|don['’]?t|do not|must|use\s+.+\s+instead|remember|prefer)\b/i;
@@ -47,7 +48,8 @@ export function errorClass(text: string): string {
 }
 
 function passingCheck(r: ToolResult | undefined): boolean {
-  return !!r && !r.isError && PASS_RE.test(r.text);
+  // `=== false`: an absent flag is unknown, not a pass. See change: add-session-step-table.
+  return !!r && r.isError === false && PASS_RE.test(r.text);
 }
 
 /**
@@ -59,7 +61,7 @@ export function episodeVerifiedGood(turns: Turn[]): boolean {
   if (last?.role === "user" && last.text && !isCorrection(last.text)) return true;
   const lastResult = [...turns].reverse().find((t) => t.toolResults.length)?.toolResults.at(-1);
   if (!lastResult) return false;
-  return passingCheck(lastResult) || !lastResult.isError;
+  return passingCheck(lastResult) || lastResult.isError === false;
 }
 
 /** Task 3.1 — fault/correction: isError=true then retry same tool isError=false. */
@@ -68,11 +70,11 @@ export function detectFaults(traj: Trajectory): FaultCandidate[] {
   const pairs = traj.pairs;
   for (let i = 0; i < pairs.length; i++) {
     const bad = pairs[i];
-    if (!bad.result?.isError) continue;
+    if (bad.result?.isError !== true) continue;
     for (let j = i + 1; j < pairs.length; j++) {
       const fix = pairs[j];
       if (fix.call.name !== bad.call.name) continue;
-      if (fix.result && !fix.result.isError) {
+      if (fix.result && fix.result.isError === false) {
         out.push({
           signal: "fault",
           sessionId: traj.sessionId,

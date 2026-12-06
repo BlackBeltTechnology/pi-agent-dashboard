@@ -1,7 +1,7 @@
 # DOX — packages/session-distiller
 
 Files in this directory. One row per source file.
-Published npm package `@blackbelt-technology/pi-dashboard-session-distiller` (public, MIT). Offline miner engine + `distill-session-knowledge` bin. Consumed by the thin skill package `packages/distill-session-knowledge`. See change: extract-distill-session-knowledge-package.
+Published npm package `@blackbelt-technology/pi-dashboard-session-distiller` (public, MIT). Offline miner engine + `distill-session-knowledge` bin (+ `--step-table`: text-free step/episode table + report; see change: add-session-step-table). Consumed by the thin skill package `packages/distill-session-knowledge`. See change: extract-distill-session-knowledge-package.
 
 | File | Purpose |
 |------|---------|
