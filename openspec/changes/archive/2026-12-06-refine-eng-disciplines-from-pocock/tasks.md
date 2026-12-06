@@ -99,7 +99,7 @@ Blocked by: 1, 2, 3, 4, 5, 6
 
 Blocked by: 1, 2, 3, 4, 5, 6, 7
 
-- [ ] 8.1 Manual check — behavioural: debugging skill builds a loop: agent given a flaky-bug prompt → follows `systematic-debugging` → builds a red-capable command before theorising and states N failures in M runs. (test-plan #S42) (test-plan: manual-only)
-- [ ] 8.2 Manual check — behavioural: reviewer emits conformance block: a real ship-it review round → reviewer replies → block present, `none` when clean, unrequested behaviour flagged with a quoted line. (test-plan #S43) (test-plan: manual-only)
-- [ ] 8.3 Manual check — PR body renders and reads well: a real `ship-change` run → PR opened → GitHub renders Mermaid in Summary, backticks intact, Merge Danger judgement sensible. (test-plan #S44) (test-plan: manual-only)
-- [ ] 8.4 Manual check — smell-baseline noise and prose quality: reviewer on a representative diff; the Writing-for-agents section → human reads → `suggestion` findings are not noisy; the prose is usable. (test-plan #S45) (test-plan: manual-only)
+- [x] 8.1 Manual check — behavioural: debugging skill builds a loop: agent given a flaky-bug prompt → follows `systematic-debugging` → builds a red-capable command before theorising and states N failures in M runs. (test-plan #S42) (test-plan: manual-only)
+- [x] 8.2 Manual check — behavioural: reviewer emits conformance block: a real ship-it review round → reviewer replies → block present, `none` when clean, unrequested behaviour flagged with a quoted line. (test-plan #S43) (test-plan: manual-only)
+- [x] 8.3 Manual check — PR body renders and reads well: a real `ship-change` run → PR opened → GitHub renders Mermaid in Summary, backticks intact, Merge Danger judgement sensible. (test-plan #S44) (test-plan: manual-only)
+- [x] 8.4 Manual check — smell-baseline noise and prose quality: reviewer on a representative diff; the Writing-for-agents section → human reads → `suggestion` findings are not noisy; the prose is usable. (test-plan #S45) (test-plan: manual-only)
