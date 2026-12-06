@@ -265,6 +265,13 @@ describe("Touched proposals carry ## Discipline Skills (#E10-#E15)", () => {
     expect(v).toHaveLength(0);
   });
 
+  it("ignores the generated pi-spec-driven schema template proposal.md", () => {
+    const v = disciplineSkillsViolations([
+      { status: "A", path: "openspec/schemas/pi-spec-driven/templates/proposal.md", content: without },
+    ]);
+    expect(v).toHaveLength(0);
+  });
+
   it("accepts a conforming proposal", () => {
     const v = disciplineSkillsViolations([
       { status: "A", path: "openspec/changes/x/proposal.md", content: withHeading },

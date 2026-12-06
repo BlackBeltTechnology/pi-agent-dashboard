@@ -124,7 +124,14 @@ describe("explore-mockup adoption wiring", () => {
     ]) {
       expect(proposal, `rules.proposal missing ${token}`).toContain(token);
     }
-    const tasks = singleRule(rules, "tasks");
+    // `tasks` also carries the (durable)-promotion rule added by add-workflow-schema-planning-rules-patch;
+    // the plan-proposal offer stays the first rule.
+    const taskRules = rules.tasks;
+    expect(Array.isArray(taskRules), "rules.tasks must be a list").toBe(true);
+    expect((taskRules as unknown[]).length).toBeGreaterThanOrEqual(1);
+    const tasks = (taskRules as unknown[])[0];
+    expect(typeof tasks).toBe("string");
+    if (typeof tasks !== "string") return;
     for (const token of ["plan-proposal is driving", "/opsx-apply", "/opsx:apply", "confirm"]) {
       expect(tasks, `rules.tasks missing ${token}`).toContain(token);
     }
@@ -141,6 +148,9 @@ describe("explore-mockup adoption wiring", () => {
       if (ready) return;
       fs.mkdirSync(path.join(tmp, "openspec"), { recursive: true });
       fs.copyFileSync(path.join(repoRoot, CONFIG), path.join(tmp, CONFIG));
+      // config.yaml names the repo's generated schema (add-workflow-schema-planning-rules-patch).
+      const schemas = path.join(repoRoot, "openspec", "schemas");
+      if (fs.existsSync(schemas)) fs.cpSync(schemas, path.join(tmp, "openspec", "schemas"), { recursive: true });
       run(["new", "change", "probe"]);
       ready = true;
     };
