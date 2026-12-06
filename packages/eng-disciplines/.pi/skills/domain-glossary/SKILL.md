@@ -46,14 +46,15 @@ When a term the user uses conflicts with how the glossary, the docs or the code 
 
 Before writing under `docs/`, read the repository's agent instructions (`AGENTS.md` and `CLAUDE.md`).
 
-- If they mandate delegating `docs/` writes or a style for them, follow it, and batch every term resolved in a turn into one delegated write at the end of the turn instead of one write per term.
+- If they mandate delegating `docs/` writes, delegate, and batch every term resolved in a turn into one delegated write at the end of the turn instead of one write per term.
+- If they set only a style for `docs/` writes, follow that style, batch the turn's terms into one write at the end of the turn, and write it directly (do not delegate).
 - Otherwise write the glossary file directly at the moment the term is resolved.
 
 ### 4. Gate decision records
 
 A decision gets full treatment only when it is hard to reverse, surprising without context, and the result of a real trade-off; mark it `(durable)`. Every other decision gets at most one line.
 
-All three criteria are required. A decision that fails any one — for example one that is easy to reverse — is not recorded; give it at most one line in the conversation or the relevant document and move on.
+All three criteria are required. A decision that fails any one — for example one that is easy to reverse — is not recorded; give it at most one line and move on. Offer that line and write it into a document only on a yes; it is a note, not a recorded decision.
 
 Never write a record unasked. Offer it ("record this so it isn't re-litigated?") and write it only on a yes.
 
@@ -81,7 +82,7 @@ Never write a record unasked. Offer it ("record this so it isn't re-litigated?")
 
 ## Verification
 
-- [ ] There is exactly one glossary file in the repo
+- [ ] There is at most one glossary file in the repo, and exactly one once a term has been resolved
 - [ ] Every new entry follows `GLOSSARY-FORMAT.md`
-- [ ] Every full decision record passed all three criteria and is marked `(durable)` in a change's `design.md`, or sits in `docs/adr/`
+- [ ] Every full decision record passed all three criteria and is marked `(durable)`, whether it sits in a change's `design.md` or in `docs/adr/`
 - [ ] The user said yes before any record was written

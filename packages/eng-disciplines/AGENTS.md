@@ -114,7 +114,7 @@ Cross-cutting engineering-discipline skills for pi sessions. NL-triggered, ortho
 | `agents/rsfr-ui-screen-generator.md` | Curated subagent def: `model: "@fast"` for reverse-spec optional UI screen generator. |
 | `agents/rsfr-usage-mapper.md` | Curated subagent def: `model: "@fast"` for the reverse-spec usage mapper. See change: add-usage-evidence. |
 | `agents/rsfr-variability-classifier.md` | Curated subagent def: `model: "@fast"` for the reverse-spec variability classifier. See change: add-customer-variability. |
-| `package.json` | Manifest. `pi.skills[]` registers all 12 skills; `files[]` ships `.pi/skills/` (minus… → see `package.json.AGENTS.md` |
+| `package.json` | Manifest. `pi.skills[]` registers all 14 skills; `files[]` ships `.pi/skills/` (minus… → see `package.json.AGENTS.md` |
 | `src/__tests__/diagrams.test.ts` | `diagrams.mjs` extract-model (fields, persistence flag, >64… → see `src/__tests__/diagrams.test.ts.AGENTS.md` |
 | `src/__tests__/split.test.ts` | split.mjs units (budget flags, areas, parts within budget +… → see `src/__tests__/split.test.ts.AGENTS.md` |
 | `src/__tests__/discipline-skill-text.test.ts` | Text guards (#S1-#S15, #S30, #S31, #S38, #S39) for adopted discipline rules: systematic-debugging loop… → see `src/__tests__/discipline-skill-text.test.ts.AGENTS.md` |

@@ -34,7 +34,7 @@ Before any survey, read:
 
 1. The project glossary, using the `domain-glossary` lookup order: reuse an existing `docs/GLOSSARY.md` or `GLOSSARY.md` (prefer `docs/GLOSSARY.md` when both exist). No glossary is fine — continue without one.
 2. `docs/adr/` if it exists.
-3. Every `(durable)` decision in the active OpenSpec change's `design.md`, when one is in flight.
+3. Every `(durable)` decision in the active OpenSpec change's `design.md`, when one is in flight. If several changes are in flight and none is evident, ask which one (via `interview-me` or `ask_user`) instead of picking silently.
 
 These are the project's language and settled choices. Use glossary terms for domain concepts and `REFERENCE.md` vocabulary for architecture concepts. Surface a candidate that contradicts a recorded decision only when the friction warrants revisiting it, and then mark its card with a warning callout that names the decision and says why reopening it is worth it.
 
@@ -47,7 +47,7 @@ These are the project's language and settled choices. Use glossary terms for dom
 
 Explore the scope through a fresh-context subagent when available (so the survey does not flood the main context), and inline otherwise. Ask it for suspected shallow modules: pass-through wrappers, one-method interfaces over trivial bodies, groups of tiny modules that are always edited together, seams with exactly one adapter.
 
-Apply the **deletion test** (see `REFERENCE.md`) to every suspected shallow module: imagine deleting it. Record a verdict per candidate — deleting it **concentrates** complexity (the module earns its keep, leave it) or merely **moves** complexity into its callers (the module is shallow; a deepening candidate). Only candidates whose verdict is "moves" proceed.
+Apply the **deletion test** (see `REFERENCE.md`) to every suspected shallow module: imagine deleting it. Record a verdict per candidate, using the definitions in `REFERENCE.md`: deleting it **concentrates** complexity (the complexity reappears, repeated, across its callers — the module earns its keep; leave it) or merely **moves** complexity (the module is a pass-through that hides nothing — shallow; a deepening candidate). Only candidates whose verdict is "moves" proceed. If no candidate qualifies, say so, write the report with an empty-result notice and no recommendation (see `REPORT.md`), and stop.
 
 ### 4. Write the report
 
@@ -56,7 +56,7 @@ Follow `REPORT.md` exactly: a private `mkdtemp` directory outside the repository
 Rules for the report:
 
 - It carries file and module names and diagrams only. No source code, no snippets, no secrets, no credentials, no log excerpts.
-- Create a private directory with `mkdtemp` under the resolved temp dir (`$TMPDIR`, else `/tmp`, else `%TEMP%`) and write `report.html` there. A timestamp is not an acceptable file name on its own: the path must be unpredictable.
+- Create a private directory with `mkdtemp` under the resolved temp dir (`$TMPDIR`, else `/tmp`, else `%TEMP%`) and write `report.html` there. If the resolved temp dir lies inside the repository, skip it and take the next candidate. A timestamp is not an acceptable file name on its own: the path must be unpredictable.
 - Never write the report inside the repository.
 - Do not use the dashboard `canvas` tool: it only accepts paths inside the session cwd or loopback URLs, and the report lives outside the repository.
 
@@ -66,7 +66,7 @@ Summarise the candidates in chat (name, badge, one line) and ask which to pursue
 
 - Continue through `interview-me` to settle intent and scope. In an OpenSpec project the picked candidate becomes a new change (continue with the project's proposal workflow); otherwise it becomes the user's next task. This skill does not implement anything.
 - Hand naming to `domain-glossary`: a deepened module named after a concept missing from the glossary, or a fuzzy term the survey stumbled on, is resolved there.
-- If the user rejects a candidate for a load-bearing reason (one a future survey would otherwise re-suggest), a record of that reason is offered as a decision record via `domain-glossary` — only when a future survey would need it, and only offered, never auto-written.
+- If the user rejects a candidate — or every candidate, without picking one — for a load-bearing reason (one a future survey would otherwise re-suggest), a record of that reason is offered as a decision record via `domain-glossary` — only when a future survey would need it, and only offered, never auto-written.
 
 ## Common Rationalizations
 

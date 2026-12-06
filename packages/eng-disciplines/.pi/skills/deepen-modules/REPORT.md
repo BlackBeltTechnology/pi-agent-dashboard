@@ -6,7 +6,7 @@ A single self-contained `report.html`: no local assets, no build step.
 
 ## Where it goes
 
-1. Resolve the temp dir: `$TMPDIR`, else `/tmp`, else `%TEMP%`.
+1. Resolve the temp dir: `$TMPDIR`, else `/tmp`, else `%TEMP%`. If the resolved directory lies inside the repository, skip it and take the next candidate; never create the report directory inside the checkout.
 2. Create a private directory in it with `mkdtemp` (for example `mkdtemp(<tmp>/deepen-modules-XXXXXX)`), so the path is unpredictable and never clobbers a shared-temp file. A timestamp alone is not an acceptable name.
 3. Write `report.html` inside it. Never write the report inside the repository.
 4. Print the absolute path, then open it with the OS opener:
@@ -24,7 +24,7 @@ A missing opener, or a headless/CI run, only prints the absolute path. Do not us
 The report contains file and module names and diagrams only — no source code, snippets or secrets.
 
 - **Header** — area surveyed, why it was chosen (named by the user or derived from hot spots), date.
-- **Top recommendation** — one candidate to start with and the reason, at the top.
+- **Top recommendation** — one candidate to start with and the reason, at the top. When no candidate qualified, replace it with an empty-result notice stating that none did, and write no cards.
 - **One card per candidate**:
   - **files** — the files and modules involved (names only)
   - **problem** — why the current shape is shallow, with the deletion-test verdict (moves complexity)
