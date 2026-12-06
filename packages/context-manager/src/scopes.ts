@@ -32,6 +32,7 @@ import {
   KbIndexAborted,
   loadConfig,
   type QueryOutcome,
+  type QueryRequest,
   queryWorkerHost,
   type RenderedFetch,
   runIndexAtomic,
@@ -523,9 +524,9 @@ const outcomeLine = (out: Exclude<QueryOutcome<unknown>, { kind: "ok" }>): { out
         ? { outcome: "failed", status: `kb: retrieval unavailable (query worker ${out.reason})` }
         : { outcome: "failed", status: "kb: retrieval failed (query worker crashed)" };
 
-const providerError = (scope: string, e: unknown): string => `kb: retrieval failed (${scope} provider error: ${asError(e).message})`;
+export const providerError = (scope: string, e: unknown): string => `kb: retrieval failed (${scope} provider error: ${asError(e).message})`;
 
-const retrieve = <T>(req: SearchRequest | FetchRequest, call: ScopeCall, label: string): Promise<QueryOutcome<T>> =>
+const retrieve = <T>(req: QueryRequest, call: ScopeCall, label: string): Promise<QueryOutcome<T>> =>
   queryWorkerHost().run<T>(req, { signal: call.signal, label, workerOnly: true, owner: call.owner, timeoutMs: queryTimeoutMs() });
 
 /** The freshness failure of a call as the scope result (`ok`/`stale` are handled by the caller). */
@@ -590,6 +591,22 @@ export async function lessonsGet(args: { ref: string; section?: string }, call: 
     return fresh.status === "stale" ? { outcome: "stale", rendered: out.value, status: STALE_LINE } : { outcome: "ok", rendered: out.value };
   } catch (e) {
     return { outcome: "failed", status: providerError("lessons", e) };
+  }
+}
+
+/** `lessons` graph read (`kb_neighbors`' nodes over the lessons graph), through the shared worker's `fetch` op; never throws. */
+export async function lessonsNeighbors(args: { node: string; depth?: number }, call: ScopeCall): Promise<{ outcome: ScopeOutcome; nodes: unknown[]; status?: string }> {
+  try {
+    const target = await lessonsTarget(call.cwd);
+    if (!target.dirs.length) return { outcome: "empty", nodes: [] };
+    const fresh = await ensureFresh(sharedFor(target.root), call, "if-empty");
+    if (fresh.status !== "fresh" && fresh.status !== "stale") return { ...notFresh(fresh), nodes: [] };
+    const out = await retrieve<unknown[]>({ op: "fetch", dbPath: target.db, neighbors: { node: args.node, depth: args.depth ?? 2 } }, call, "context_get");
+    if (out.kind !== "ok") return { ...outcomeLine(out), nodes: [] };
+    if (call.signal?.aborted) return { outcome: "cancelled", nodes: [], status: CANCELLED_LINE };
+    return fresh.status === "stale" ? { outcome: "stale", nodes: out.value, status: STALE_LINE } : { outcome: "ok", nodes: out.value };
+  } catch (e) {
+    return { outcome: "failed", nodes: [], status: providerError("lessons", e) };
   }
 }
 

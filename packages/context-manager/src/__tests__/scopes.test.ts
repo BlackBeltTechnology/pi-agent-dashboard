@@ -1,9 +1,8 @@
 // A lesson appears once (test-plan #E22): a repo whose kb sources include `.pi` holds `.pi/lessons/a.md`.
 // The docs scope excludes the lessons root in the query, the lessons scope returns the file, so across
 // both scopes `a.md` is present once; `kb_search` is unchanged by the kernel (byte-equal to the flag-off run).
-// Scope-layer half: `searchScope`. The `[lessons]` tag belongs to the fusion of `context_search`
-// (tasks 9.4/9.10), so that half is an explicit todo. Exemplar: packages/kb/src/__tests__/kb.test.ts.
-// See change: context-manager-kernel (task 8.1).
+// Scope-layer half: `searchScope`; tool-level half: `context_search` tags the fused hit `[lessons]` (task 9.10).
+// Exemplar: packages/kb/src/__tests__/kb.test.ts. See change: context-manager-kernel (tasks 8.1, 9.10).
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -73,5 +72,15 @@ describe("E22: a lesson appears once", () => {
     expect(withKernel).toBe(flagOff);
   });
 
-  it.todo("E22 tool-level: `context_search {scope:[docs,lessons]}` prints a.md once, tagged `[lessons]` (group 9.4/9.10)");
+  it("E22 tool-level: `context_search {scope:[docs,lessons]}` prints a.md once, tagged `[lessons]`", async () => {
+    fixture();
+    const fake = await boot();
+    const r = await fake.callTool("context_search", { query: "zephyrquark", scope: ["docs", "lessons"] });
+    const lines = text(r).split("\n");
+    const mentions = lines.filter((l) => /^(\[\w+\] )?\d+ {2}a\.md\b/.test(l)); // hit lines naming a.md
+    expect(mentions).toHaveLength(1);
+    expect(mentions[0]).toMatch(/^\[lessons\] \d+ {2}a\.md {2}::/);
+    expect(lines.some((l) => /^\[docs\] \d+ {2}guide\.md {2}::/.test(l))).toBe(true); // docs still answers with its own file
+    expect((r as { details: { outcomes: unknown } }).details.outcomes).toEqual({ docs: "ok", lessons: "ok" });
+  });
 });

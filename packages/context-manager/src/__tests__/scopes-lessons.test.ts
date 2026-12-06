@@ -2,13 +2,16 @@
 // `lessons.db`, a session cwd `<root>/packages/x`. The first lessons search creates
 // `<root>/.pi/dashboard/context_manager/lessons.db` and returns `g.md`; nothing is created under
 // `packages/x`; an unconfigured scope (`web`, or `lessons` with no root directory) is `empty`, no error.
-// Scope-layer half; the no-match text of `context_search` is the tool's half (todo, tasks 9.4/9.10).
+// Scope-layer half plus the tool-level half: `context_search` over `web` returns the zero-hit text (task 9.10).
 // Exemplars: packages/kb/src/__tests__/kb.test.ts, packages/kb-extension/src/__tests__/git-scope-tool.test.ts.
-// See change: context-manager-kernel (task 8.2).
+// See change: context-manager-kernel (tasks 8.2, 9.10).
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { REGISTRY_KEY } from "../registry.js";
 import { searchScope } from "../scopes.js";
+import { kernelExtension } from "./helpers/chassis-fixtures.js";
+import { createFakePi } from "./helpers/fake-pi.js";
 import { call, useLessonsRig, writeLesson } from "./helpers/lessons-rig.js";
 
 // Real temp repos, workers and builds: generous budget under a loaded machine.
@@ -43,5 +46,13 @@ describe("E23: first use, subdirectory, unconfigured scope", () => {
     expect(existsSync(join(rig.root, ".pi"))).toBe(false);
   });
 
-  it.todo("E23 tool-level: `context_search {scope:\"web\"}` prints the no-match text (zero hits) without error (group 9.4/9.10)");
+  it("E23 tool-level: `context_search` over `web` returns the zero-hit text without error and records `empty`", async () => {
+    const fake = createFakePi({ cwd: rig.root, extensions: [kernelExtension(rig.loadDir)] });
+    await fake.start();
+    const r = (await fake.callTool("context_search", { query: "globalquark", scope: "web" })) as { content: { text: string }[]; details: Record<string, unknown> };
+    expect(r.content.map((c) => c.text).join("\n")).toBe("");
+    expect(r.details).toMatchObject({ hits: 0, outcomes: { web: "empty" } });
+    expect(existsSync(rig.db)).toBe(false);
+    delete (globalThis as Record<symbol, unknown>)[REGISTRY_KEY];
+  });
 });
