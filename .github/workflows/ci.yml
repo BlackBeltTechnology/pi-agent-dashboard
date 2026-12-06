@@ -486,6 +486,28 @@ jobs:
       - name: pytest (music-production + footage-redaction + document-converter engine)
         run: .venv/bin/python -m pytest packages/music-production/tests packages/video-production/tests/redaction packages/document-converter/engine/tests
 
+  # Quick-tier Python behaviour of the omni-embed sidecar (fake embedding backend,
+  # vendored Ovis index/template fixtures). The deep tier (torch, transformers,
+  # the 11 GB weights) is NEVER installed here; real-model checks are manual-only.
+  # See change: add-omni-embedding-retrieval (D10).
+  omni-pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Create the quick-tier venv
+        run: |
+          uv venv -p 3.14
+          uv pip install -r packages/omni-embed/requirements-core.txt pytest
+
+      - name: pytest (omni-embed quick tier)
+        run: .venv/bin/python -m pytest packages/omni-embed/tests
+
   # ── Blender WebAssembly real-runtime legs ──────────────────────────────────
   # Change: add-blender-wasm-mcp (test-plan X25, task 5.4). The real suites of
   # packages/blender boot the actual Blender WASM runtime, which needs Node 24
@@ -586,7 +608,7 @@ jobs:
   # selection EXPECTED to run was skipped. A skip counts as success only for a
   # test job the selection did not expect.
   ci-result:
-    needs: [select, ci, unit, real-process, ci-scenarios, docker-plugin-load, music-pytest, blender-real]
+    needs: [select, ci, unit, real-process, ci-scenarios, docker-plugin-load, music-pytest, omni-pytest, blender-real]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

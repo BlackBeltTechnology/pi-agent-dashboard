@@ -212,3 +212,44 @@ Decision rule: adopt hybrid only if paired Δ MRR CI excludes 0 on paraphrase se
 - https://arxiv.org/abs/2609.25165
 - https://huggingface.co/api/models?author=ATH-MaaS
 - Companion: `docs/research/kb-search-retrieval-quality-investigation.md`, `docs/research/qwen-audio-and-omni-models.md`, `docs/research/sub1b-stt-diarization-benchmark.md`
+
+---
+
+## 10. Final design pointers
+
+Shipped: change `add-omni-embedding-retrieval`. Default OFF (`omni.enabled=false`). Lexical path unchanged when off.
+
+| Piece | Where |
+|---|---|
+| Sidecar: `serve`, `pull`, `validate`, `doctor`, `eval build-srt` | `packages/omni-embed/` (`src/`, `bin/` shim `pi-omni-embed`, `README.md`) |
+| `omni` config block, `DEFAULTS.omni`, `validateConfig` | `packages/kb/src/config.ts` |
+| Embedder seam, `HttpEmbedder`, `omniStateDir()` | `packages/kb/src/embedder.ts` |
+| Vector plane `<kbdb>.vec.db` (`vecDbPath`) | `packages/kb/src/vector-store.ts` |
+| `kb embed` unit build (`chunk`/`file`/`row`/`fused`) | `packages/kb/src/embed.ts` |
+| Dense fusion (`SearchOpts.dense`) | `packages/kb/src/sqlite-store.ts` |
+| Hybrid query: timeout, fallback reasons | `packages/kb/src/hybrid.ts` |
+| Media segmentation, `kb embed --media` | `packages/kb/src/media.ts` |
+| `kb omni-search` | `packages/kb/src/omni-search.ts` |
+| CLI wiring | `packages/kb/src/cli.ts` |
+| Eval variants, flags | `packages/kb/eval/run-fixtures.ts`, `packages/kb/src/eval.ts` |
+
+Eval flags (`run-fixtures.ts`):
+
+- `--omni`: dense/hybrid report (`bm25`, `dense`, `hybrid`, `hybrid-small`).
+- `--units`: implies `--omni`; adds chunk/file/row/fused ablation.
+- `--model <id>`: default `DEFAULTS.omni.model`.
+- `--small-model <id>`: default `Qwen/Qwen3-Embedding-0.6B`.
+- `--unit chunk|file|row|fused`: default `chunk`.
+
+See `packages/kb/README.md` for `kb embed`, `kb search --hybrid`, `kb omni-search`, rollback.
+
+### Manual results (to fill)
+
+Tasks 10.1–10.5 (`openspec/changes/add-omni-embedding-retrieval/tasks.md`). Apple-silicon host. Fill after real-model run. No numbers yet.
+
+- 10.1 Peak RSS after Thinker-only load (Talker absent): ____
+- 10.2 Throughput per modality (text/s, img/s, s per audio-min, s per video-min): ____
+- 10.2 Query-embed latency p50 / p95: ____
+- 10.3 `pi-omni-embed validate` verdicts per modality, benchmark vs reported (±3): ____
+- 10.4 Eval Q1 / Q2 / Q3 with Ovis + Qwen3-Embedding-0.6B. Recommendations: Q1 ____ · Q2 ____ · Q3 ____
+- 10.5 Private text→audio set from `~/Movies` SRTs, score: ____. `git status` shows no new tracked files: ____

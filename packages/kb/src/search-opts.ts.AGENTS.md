@@ -1,0 +1,3 @@
+# search-opts.ts — index
+
+Shared `searchOptsFromConfig(cfg, { sources, overrides })` — the ONE mapping of resolved config → ranking SearchOpts (13 keys: fieldWeights, proximityBoost, diversity, sourceDedup, laneQuota, laneLeadMargin, coverageRerank, queryExpansion, prf, expandParent, expandGraph, rerank, rootPriority) + `omni` (enabled/model/unit/candidateK/queryTimeoutMs/fusion; `overrides.hybrid` forces `enabled`; store ignores it without `dense`, so `kb_search` stays lexical). Callers: cli search/eval, kb-extension kb_search, eval/run-fixtures, eval/measure-render. `src/dox.ts` + `verify.ts` are deliberate store-default consumers. See change: fix-kb-eval-measurement-integrity.

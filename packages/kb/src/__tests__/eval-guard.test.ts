@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { discoverPrivateSets, privateEvalDir, privateSetRows } from "../../eval/private-sets.js";
 
 const REPO = fileURLToPath(new URL("../../../../", import.meta.url));
 const PKG = join(REPO, "packages", "kb");
@@ -97,5 +98,58 @@ describe("vacuous-run guard (X2 zero recall)", () => {
     const good = runEval(gf, ["--allow-zero"]);
     expect(good.status).toBe(0);
     expect(JSON.parse(good.stdout)["Recall@K"]).toBe(0);
+  });
+});
+
+// change add-omni-embedding-retrieval, test-plan #E49 lives in sweep-rows.test.ts (it needs the
+// fake embedder + fixture store); #E54 here: a missing private set is SKIPPED, never scored zero.
+describe("private text→audio sets (E54)", () => {
+  it("no ~/.pi/omni-embed/eval/ → discovery reports `skipped` (with the reason) and the report row carries no metrics", () => {
+    const h = mkdtempSync(join(tmpdir(), "kb-private-home-"));
+    try {
+      const dir = privateEvalDir({ HOME: h }, h);
+      expect(dir).toBe(join(h, ".pi", "omni-embed", "eval"));
+      const res = discoverPrivateSets({ dir, repoRoot: REPO });
+      expect(res.status).toBe("skipped");
+      expect(res.files).toEqual([]);
+      expect(res.reason).toContain(dir);
+      const rows = privateSetRows(res);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ set: "text→audio (private)", status: "skipped" });
+      for (const k of ["n", "MRR", "R@10", "P@1"]) expect(rows[0], `a skipped set must not carry ${k}`).not.toHaveProperty(k);
+    } finally {
+      rmSync(h, { recursive: true, force: true });
+    }
+  });
+
+  it("present sets are found (sorted, *.golden.json only) and produce no skipped row; OMNI_EMBED_HOME wins over HOME", () => {
+    const h = mkdtempSync(join(tmpdir(), "kb-private-home-"));
+    try {
+      const dir = privateEvalDir({ HOME: "/nonexistent", OMNI_EMBED_HOME: h }, "/nonexistent");
+      expect(dir).toBe(join(h, "eval"));
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "b.golden.json"), "[]");
+      writeFileSync(join(dir, "a.golden.json"), "[]");
+      writeFileSync(join(dir, "notes.txt"), "x");
+      const res = discoverPrivateSets({ dir, repoRoot: REPO });
+      expect(res.status).toBe("found");
+      expect(res.files.map((f) => f.slice(dir.length + 1))).toEqual(["a.golden.json", "b.golden.json"]);
+      expect(privateSetRows(res)).toEqual([]);
+    } finally {
+      rmSync(h, { recursive: true, force: true });
+    }
+  });
+
+  it("an empty dir is skipped too, and a dir that resolves inside the repository is refused (private data never lives in the checkout)", () => {
+    const h = mkdtempSync(join(tmpdir(), "kb-private-home-"));
+    try {
+      mkdirSync(join(h, "eval"));
+      expect(discoverPrivateSets({ dir: join(h, "eval"), repoRoot: REPO }).status).toBe("skipped");
+      const inside = discoverPrivateSets({ dir: join(REPO, "packages", "kb", "eval"), repoRoot: REPO });
+      expect(inside.status).toBe("skipped");
+      expect(inside.reason).toMatch(/inside the repository/);
+    } finally {
+      rmSync(h, { recursive: true, force: true });
+    }
   });
 });

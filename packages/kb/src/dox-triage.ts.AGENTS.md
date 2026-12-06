@@ -1,0 +1,3 @@
+# dox-triage.ts — index
+
+Stale-row triage. `kb dox lint` stale = bytes changed, NOT row wrong. `resolveBaseline` walks file history for the commit whose blob sha256 == acked hash → `git diff <commit> --` (working tree, NOT `..HEAD`: staleness hashes the working tree, so `..HEAD` misses uncommitted edits and yields no evidence). Exports `parseRows`, `replaceRowPurpose` (row-targeted, byte-identical elsewhere), `resolveBaseline`, `buildWorkItems` (reuses `resolveRowPath` so triage and lint never disagree), `applyDecisions`, `ackTargets`. `baselineFound:false` = no trustworthy baseline, needs human eyes. `parseRows`/`replaceRowPurpose` use `matchRow`; `ROW_RE` removed. See change: fix-codeql-small-findings.

@@ -86,6 +86,23 @@ export interface DoctrineConfig {
   inject: "kb" | "off";
   write: boolean;
 }
+/** Embedding unit kinds a `kb embed` run can build for markdown (design D6). */
+export type EmbedUnit = "chunk" | "file" | "row" | "fused";
+/** Opt-in dense retrieval group (change: add-omni-embedding-retrieval, design D9).
+ *  Default OFF: with `enabled: false` the lexical pipeline is byte-identical. */
+export interface OmniConfig {
+  enabled: boolean;
+  model: string;
+  unit: EmbedUnit;
+  /** Dense candidates drawn before fusion. */
+  candidateK: number;
+  fusion: { k: number; denseWeight: number };
+  /** One budget for query embedding + kNN; past it search falls back to BM25. */
+  queryTimeoutMs: number;
+  idleMinutes: number;
+  mediaRoots: string[];
+  sidecarCommand: string;
+}
 /** Forge flavours the git scope can talk to. */
 export type ForgeKind = "github" | "gitlab" | "gitea";
 /** `git` scope group (change: add-kb-git-forge-scope, design G8). `forge.hosts`
@@ -135,6 +152,7 @@ export interface KbConfig {
   rerank: RerankConfig;
   queryExpansion: QueryExpansionConfig;
   git: GitConfig;
+  omni: OmniConfig;
   /** Seed a linked worktree's first index from the main checkout's index (default true). */
   seedFromMainWorktree: boolean;
   dbPath: string;
@@ -219,13 +237,24 @@ export const DEFAULTS: KbConfig = {
       gitea: { tokenEnv: "GITEA_TOKEN" },
     },
   },
+  omni: {
+    enabled: false,
+    model: "ATH-MaaS/Ovis-Omni-Embedding-3B",
+    unit: "chunk",
+    candidateK: 50,
+    fusion: { k: 60, denseWeight: 1 },
+    queryTimeoutMs: 400,
+    idleMinutes: 15,
+    mediaRoots: [],
+    sidecarCommand: "pi-omni-embed serve",
+  },
   seedFromMainWorktree: true,
   dbPath: ".pi/dashboard/kb/index.db",
 };
 
 // Nested object keys that need one-level field fill-in (not wholesale replace),
 // so a partial `{ranking:{proximityBoost:false}}` keeps default fieldWeights/diversity.
-const NESTED_KEYS = ["chunking", "dedup", "graph", "directoryLevelAgents", "frontmatter", "readDiscipline", "doctrine", "ranking", "expand", "rerank", "queryExpansion"] as const;
+const NESTED_KEYS = ["chunking", "dedup", "graph", "directoryLevelAgents", "frontmatter", "readDiscipline", "doctrine", "ranking", "expand", "rerank", "queryExpansion", "omni"] as const;
 
 /** Stable hash of the frontmatter routing config. A change forces a full reindex
  *  (design D6) since existing property rows/meta chunks reflect the old routing. */
@@ -293,7 +322,12 @@ export function mergeConfig(...layers: Array<Partial<KbConfig> | null | undefine
       if (k === "git" && isPlainObject(v) && isPlainObject(out[k])) {
         out[k] = deepMerge(out[k] as Record<string, unknown>, v);
       } else if ((NESTED_KEYS as readonly string[]).includes(k) && v && typeof v === "object" && !Array.isArray(v) && out[k] && typeof out[k] === "object") {
-        out[k] = { ...(out[k] as object), ...(v as object) };
+        const merged: Record<string, unknown> = { ...(out[k] as object), ...(v as object) };
+        // `omni.fusion` is a second nesting level: a partial `{fusion:{k:100}}` must keep sibling fields.
+        const prevFusion = (out[k] as { fusion?: unknown }).fusion;
+        const nextFusion = (v as { fusion?: unknown }).fusion;
+        if (k === "omni" && isPlainObject(prevFusion) && isPlainObject(nextFusion)) merged.fusion = { ...prevFusion, ...nextFusion };
+        out[k] = merged;
       } else {
         out[k] = v;
       }
@@ -327,6 +361,7 @@ export function validateConfig(c: Partial<KbConfig>, origin = "config"): KbConfi
   const llm = merged.ranking.laneLeadMargin;
   if (typeof llm !== "number" || !Number.isFinite(llm) || llm < 0 || llm > 1) throw err("ranking.laneLeadMargin must be a number in [0,1]");
   validateGit(merged.git, err);
+  validateOmni(merged.omni, err);
   const fm = merged.frontmatter;
   if (!fm || !Array.isArray(fm.searchableKeys) || fm.searchableKeys.some((k) => typeof k !== "string")) throw err("frontmatter.searchableKeys must be a string array");
   if (!Array.isArray(fm.facetKeys)) throw err("frontmatter.facetKeys must be an array");
@@ -335,6 +370,21 @@ export function validateConfig(c: Partial<KbConfig>, origin = "config"): KbConfi
     if (f.type != null && !/^(string|number|date)$/.test(f.type)) throw err(`frontmatter facet key "${f.key}" has unknown type "${f.type}"`);
   }
   return merged;
+}
+
+function validateOmni(o: OmniConfig | undefined, err: (m: string) => Error): void {
+  if (!isPlainObject(o)) throw err("omni must be an object");
+  if (typeof o.enabled !== "boolean") throw err("omni.enabled must be a boolean");
+  if (typeof o.model !== "string" || !o.model.trim()) throw err("omni.model must be a non-empty string");
+  if (!/^(chunk|file|row|fused)$/.test(String(o.unit))) throw err(`omni.unit "${String(o.unit)}" unknown (chunk | file | row | fused)`);
+  if (!Number.isInteger(o.candidateK) || o.candidateK < 1) throw err("omni.candidateK must be an integer >= 1");
+  if (!isPlainObject(o.fusion)) throw err("omni.fusion must be an object ({ k, denseWeight })");
+  if (typeof o.fusion.k !== "number" || !Number.isFinite(o.fusion.k) || o.fusion.k <= 0) throw err("omni.fusion.k must be a number > 0");
+  if (typeof o.fusion.denseWeight !== "number" || !Number.isFinite(o.fusion.denseWeight) || o.fusion.denseWeight < 0) throw err("omni.fusion.denseWeight must be a number >= 0");
+  if (typeof o.queryTimeoutMs !== "number" || !Number.isFinite(o.queryTimeoutMs) || o.queryTimeoutMs < 1) throw err("omni.queryTimeoutMs must be a number >= 1");
+  if (typeof o.idleMinutes !== "number" || !Number.isFinite(o.idleMinutes) || o.idleMinutes <= 0) throw err("omni.idleMinutes must be a number > 0");
+  if (!Array.isArray(o.mediaRoots) || o.mediaRoots.some((r) => typeof r !== "string")) throw err("omni.mediaRoots must be a string array");
+  if (typeof o.sidecarCommand !== "string" || !o.sidecarCommand.trim()) throw err("omni.sidecarCommand must be a non-empty string");
 }
 
 function validateGit(g: GitConfig | undefined, err: (m: string) => Error): void {

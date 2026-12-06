@@ -99,7 +99,7 @@ describe("ci.yml — parallel, selector-driven test jobs (E30)", () => {
   it("no job runs an unfiltered `pnpm test` or a bare `test:ci-scenarios`", () => {
     expect(CODE).not.toMatch(/run:\s*pnpm test\s*$/m);
     expect(CODE).not.toMatch(/pnpm run test:ci-scenarios\s*$/m);
-    for (const j of ["ci", "docker-plugin-load", "music-pytest"]) expect(runs(j)).not.toMatch(/pnpm (run )?test\b/);
+    for (const j of ["ci", "docker-plugin-load", "music-pytest", "omni-pytest"]) expect(runs(j)).not.toMatch(/pnpm (run )?test\b/);
   });
 
   it("shards run through test:parallel / test:real-process / test:ci-scenarios with the assigned files", () => {

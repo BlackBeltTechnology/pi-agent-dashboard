@@ -97,6 +97,9 @@ export default defineConfig({
       // music-production (change: add-music-production-skills): skill-text and
       // repo-wiring invariants. Its Python behaviour runs in ci.yml music-pytest.
       "packages/music-production",
+      // omni-embed (change: add-omni-embedding-retrieval): bin-shim + package-wiring
+      // invariants. Its Python sidecar behaviour runs in ci.yml omni-pytest.
+      "packages/omni-embed",
       // eng-disciplines (change: add-reverse-spec-for-rebuild): guard.mjs,
       // package wiring, skill self-containment and eval-fixture consistency.
       "packages/eng-disciplines",

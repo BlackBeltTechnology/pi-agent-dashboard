@@ -3,20 +3,35 @@
 // then score every configuration variant over both fixtures.
 // See change: fix-kb-search-retrieval-quality.
 //
-//   tsx packages/kb/eval/run-fixtures.ts [--sweep] [--json]
+//   tsx packages/kb/eval/run-fixtures.ts [--sweep] [--json] [--omni] [--units]
+//                                         [--model <id>] [--small-model <id>] [--unit chunk|file|row|fused]
 //
 // `--sweep` additionally walks the lane-quota share so the default is a measured
 // choice rather than a guess (task 4.5).
+//
+// `--omni` adds the dense/hybrid report (change add-omni-embedding-retrieval, design D8): variants
+// `bm25`/`dense`/`hybrid`/`hybrid-small` over every bundled text set incl. the non-click-mined
+// `golden.paraphrase-v2.json`, paired ΔMRR/ΔR@10 with bootstrap CIs, cost metrics and the adoption
+// rules. `--units` adds the file/chunk/row/fused ablation. Needs the omni sidecar + weights
+// (`pi-omni-embed pull`/`validate`); uses its OWN state dirs, never the user's running instance.
+// Without `--omni` the output is exactly the pre-change lexical report.
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DEFAULTS } from "../src/config.js";
+import { embedUnits } from "../src/embed.js";
+import { embedderFromConfig } from "../src/embedder.js";
 import { evaluate, type GoldenItem, type RootRef } from "../src/eval.js";
 import { indexSource } from "../src/indexer.js";
 import { searchOptsFromConfig, type SearchOptsOverrides } from "../src/search-opts.js";
 import { SqliteFtsStore } from "../src/sqlite-store.js";
-import { buildPairedRow } from "./sweep-rows.js";
+import type { SearchOpts } from "../src/types.js";
+import { SqliteVectorStore, vecDbPath } from "../src/vector-store.js";
+import { buildMdImageSet } from "./md-image-set.js";
+import { measureCost, runUnitAblation, runVariantSweep, type SweepSet } from "./dense-sweep.js";
+import { discoverPrivateSets, privateEvalDir, privateSetRows } from "./private-sets.js";
+import { buildPairedRow, recommend, variantTableRow } from "./sweep-rows.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..", "..");
@@ -151,15 +166,109 @@ if (process.argv.includes("--sweep")) {
   }
 }
 
+// --- dense / hybrid report (change add-omni-embedding-retrieval, design D8) -----------------
+const argVal = (name: string): string | undefined => {
+  const i = process.argv.indexOf(name);
+  return i >= 0 ? process.argv[i + 1] : undefined;
+};
+const wantUnits = process.argv.includes("--units");
+const wantOmni = wantUnits || process.argv.includes("--omni");
+let omniReport: Record<string, unknown> | undefined;
+if (wantOmni) {
+  const model = argVal("--model") ?? DEFAULTS.omni.model;
+  const smallModel = argVal("--small-model") ?? "Qwen/Qwen3-Embedding-0.6B";
+  const unit = (argVal("--unit") ?? DEFAULTS.omni.unit) as typeof DEFAULTS.omni.unit;
+  const cfg = { ...DEFAULTS, omni: { ...DEFAULTS.omni, model, unit } };
+  // The harness's OWN sidecar instances (state dirs beside the private eval sets), allowlist = repo root:
+  // a user's running instance is never restarted or widened. One instance per model.
+  const evalHome = dirname(privateEvalDir());
+  const mk = (m: string, dir: string) => embedderFromConfig({ cwd: REPO, omni: { ...cfg.omni, model: m, mediaRoots: [REPO] } }, { stateDir: join(evalHome, dir) });
+  const embedder = mk(model, "eval-run");
+  const small = mk(smallModel, "eval-run-small");
+  const vec = new SqliteVectorStore(vecDbPath(dbPath));
+  try {
+    // Vectors for every model the variants query (incremental; a no-op once built).
+    const embedNotes: string[] = [];
+    for (const e of [embedder, small]) {
+      try {
+        const r = await embedUnits(store, vec, e, { unit });
+        embedNotes.push(`embedded ${r.unit} for ${r.model}: +${r.added} ~${r.updated} -${r.removed} =${r.unchanged}`);
+      } catch (err) {
+        embedNotes.push(`embed ${e.model} failed: ${(err as Error).message}`);
+      }
+    }
+    const textSets: SweepSet[] = [
+      { name: "markdown-intent", kind: "text", clickMined: true, items: golden("golden.markdown-intent.json") },
+      { name: "source-intent", kind: "text", clickMined: true, items: golden("golden.source-intent.json") },
+      { name: "paraphrase-v2", kind: "text", paraphrase: true, items: golden("golden.paraphrase-v2.json") },
+    ];
+    // ---- Media sets (design D8). md→image: the repo's referenced images embedded into the eval
+    // media set through the harness's own sidecar instance; "omni" ranks images by cosine to the alt
+    // text. The small text embedder is NEVER scored on raw media. Private text→audio sets are
+    // discovered here and reported skipped/found; they are scored once their audio is embedded.
+    const privateSet = discoverPrivateSets({ repoRoot: REPO });
+    const mediaSets: SweepSet[] = [];
+    let mediaVariants: Parameters<typeof runVariantSweep>[0]["mediaVariants"];
+    try {
+      const mdImage = await buildMdImageSet({ repoRoot: REPO, vec, embedder });
+      if (mdImage.golden.length > 0) {
+        mediaSets.push({ name: "md-image", kind: "media", items: mdImage.golden });
+        mediaVariants = (set) =>
+          set.name === "md-image"
+            ? {
+                omni: async (q, limit) => {
+                  const { vectors } = await embedder.embed({ kind: "query", items: [{ text: q }] });
+                  return vec.knn(embedder.model, "media", vectors[0], limit, { mediaSet: mdImage.set, modality: "image" }).map((h) => ({ root: h.root, path: h.path }));
+                },
+              }
+            : undefined;
+      } else embedNotes.push("md-image set empty: no validated image embeddings (run `pi-omni-embed validate`)");
+    } catch (err) {
+      embedNotes.push(`md-image set skipped: ${(err as Error).message}`);
+    }
+    // -------------------------------------------------------------------------------------------
+    const sets = [...textSets, ...mediaSets];
+    const sweep = await runVariantSweep({ store, vec, embedder, small, cfg, sources: REPO_SRC, sets, k: K, roots: REPO_ROOTS, mediaVariants });
+    const units = wantUnits ? await runUnitAblation({ store, vec, embedder, sets: textSets, k: K, roots: REPO_ROOTS }) : undefined;
+    const cost = sweep.rows.some((r) => r.variant === "hybrid")
+      ? await measureCost({ store, vec, embedder, cfg, sources: REPO_SRC, queries: textSets.flatMap((s) => s.items.slice(0, 20).map((i) => i.q)) })
+      : undefined;
+    omniReport = {
+      model, smallModel, unit,
+      notes: [...embedNotes, ...sweep.notes, ...(units?.notes ?? [])],
+      rows: sweep.rows.map(variantTableRow),
+      unitRows: units?.rows.map(variantTableRow),
+      skipped: privateSetRows(privateSet),
+      cost,
+      recommendations: recommend(sweep.rows, sets).map((r) => r.statement),
+    };
+  } finally {
+    vec.close();
+  }
+}
+
 store.close();
 
 if (process.argv.includes("--json")) {
-  console.log(JSON.stringify({ index: { files: stats.scanned, chunks: stats.chunks, indexMs: Math.round(indexMs) }, k: K, rows, marginRows }, null, 2));
+  console.log(JSON.stringify({ index: { files: stats.scanned, chunks: stats.chunks, indexMs: Math.round(indexMs) }, k: K, rows, marginRows, ...(omniReport ? { omni: omniReport } : {}) }, null, 2));
 } else {
   console.log(`${reused ? "reused" : "indexed"} ${stats.scanned} files / ${stats.chunks} chunks in ${Math.round(indexMs)}ms — K=${K}\n`);
   console.table(rows);
   if (marginRows.length) {
     console.log("\nlane-lead margin (paired fixtures, design D6):");
     console.table(marginRows);
+  }
+  if (omniReport) {
+    console.log(`\ndense/hybrid variants — model ${omniReport.model}, small ${omniReport.smallModel}, unit ${omniReport.unit} (paired vs bm25, 95% bootstrap CI):`);
+    console.table(omniReport.rows);
+    if (omniReport.unitRows) {
+      console.log("\nembedding-unit ablation (dense-only):");
+      console.table(omniReport.unitRows);
+    }
+    for (const n of omniReport.notes as string[]) console.log(`note: ${n}`);
+    for (const r of omniReport.skipped as Array<Record<string, unknown>>) console.log(`skipped: ${r.set} — ${r.reason}`);
+    if (omniReport.cost) console.log("\ncost:", JSON.stringify(omniReport.cost));
+    console.log("\nadoption rules (recommendations never change a default):");
+    for (const r of omniReport.recommendations as string[]) console.log(`  ${r}`);
   }
 }
