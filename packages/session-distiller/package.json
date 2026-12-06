@@ -24,7 +24,12 @@
     "./*": "./src/*"
   },
   "bin": {
-    "distill-session-knowledge": "bin/distill.mjs"
+    "distill-session-knowledge": "bin/distill.mjs",
+    "build-lora-dataset": "bin/build-lora-dataset.mjs"
+  },
+  "dependencies": {
+    "@blackbelt-technology/pi-dashboard-shared": "^0.12.1",
+    "tsx": "^4.21.0"
   },
   "files": [
     "src/",
