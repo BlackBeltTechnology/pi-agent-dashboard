@@ -285,6 +285,30 @@ export async function installIndex(tmp: string, dbPath: string, overrides: Parti
   return done("backup", await installByBackup(tmp, dbPath, d, t0));
 }
 
+/** Downgrade helper (design §10 D7): remove the docs database and its `-wal`, `-shm` and `.tmp-*` sidecars so an
+ *  older engine can index from scratch. Touches nothing else (ontology.json, review-queue.jsonl and all markdown are
+ *  repo files). The caller must have stopped every reader and writer first. Returns the removed paths. */
+export function removeKbIndex(dbPath: string): string[] {
+  const removed: string[] = [];
+  const dir = dirname(dbPath);
+  const base = basename(dbPath);
+  let names: string[] = [];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return removed;
+  }
+  for (const n of names) {
+    if (n === base || n === `${base}-wal` || n === `${base}-shm` || n.startsWith(`${base}.tmp-`)) {
+      try {
+        unlinkSync(join(dir, n));
+        removed.push(join(dir, n));
+      } catch {}
+    }
+  }
+  return removed;
+}
+
 /** Hard errors before any store opens (no husk possible): an explicit `--source` dir that does not
  *  exist is a typo (D3); every configured dir absent means nothing is indexable. */
 function assertIndexable(sources: AtomicIndexSource[], explicit?: boolean): void {

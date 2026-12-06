@@ -2,11 +2,18 @@
 // open-world review queue `review-queue.jsonl` (append-dedup by CURIE). Pure file I/O, no store.
 // See change: add-kb-semantic-annotation-plane (design §5, §10 D2).
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { CURIE_RE, defaultOntologyFile, type OntologyFile } from "./ontology.js";
 
 export const QUEUE_FILE = "review-queue.jsonl";
 export const queuePathOf = (ontologyPathAbs: string): string => join(dirname(ontologyPathAbs), QUEUE_FILE);
+
+/** Vocabulary curation writes only under `.pi/dashboard/kb-ontology/` (design §10 D7): a config-supplied
+ *  `ontology.path` must not turn `promote`/`reject`/the review queue into an arbitrary-file writer. */
+export function assertOntologyPathWritable(ontologyPathAbs: string): void {
+  const norm = resolve(ontologyPathAbs).split(sep).join("/");
+  if (!/\/\.pi\/dashboard\/kb-ontology\/[^/]+\.json$/.test(norm)) throw new Error(`kb ontology: ontology.path must be a .json file under .pi/dashboard/kb-ontology/ (got ${ontologyPathAbs})`);
+}
 
 export type VocabKind = "type" | "predicate";
 export interface QueueEntry {
@@ -84,9 +91,10 @@ export function enqueueUnknown(qpath: string, curie: string, kind: VocabKind, fi
   return true;
 }
 
-/** Remove a CURIE's line (promote / reject). */
+/** Remove a CURIE's line (promote / reject). Only the queue file itself is ever rewritten (the path may come
+ *  from a durable checkpoint, so its name is verified). */
 export function dequeue(qpath: string, curie: string): void {
-  if (!existsSync(qpath)) return;
+  if (!existsSync(qpath) || !qpath.endsWith(`${sep}${QUEUE_FILE}`)) return;
   const q = readLines(qpath);
   const next = q.filter((e) => e.curie !== curie);
   if (next.length !== q.length) writeLines(qpath, next);

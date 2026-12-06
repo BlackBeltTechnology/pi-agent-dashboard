@@ -12,7 +12,7 @@ import { parseFrontmatter } from "./frontmatter.js";
 import { classifyFile, evaluateEntity, evaluateRelation, parseEntityId } from "./kb-emit.js";
 import { addTopLevelType, replaceKbSubtree, serializeKbSubtree, setStatusLines } from "./kb-write.js";
 import { CURIE_RE, isReserved, Ontology } from "./ontology.js";
-import { enqueueUnknown, queuePathOf, type VocabKind } from "./ontology-store.js";
+import { assertOntologyPathWritable, enqueueUnknown, queuePathOf, type VocabKind } from "./ontology-store.js";
 import type { KbAnnotationBlock, KbEntity, KbRelation } from "./types.js";
 
 export interface AnnotateRequest {
@@ -260,6 +260,7 @@ export async function runAnnotate(env: AnnotateEnv, args: string[], opts: { forc
     err("kb annotate: no model configured");
     return { code: 2 };
   }
+  assertOntologyPathWritable(cfg.ontologyPathAbs);
   const now = env.now ?? (() => new Date());
   const onto = new Ontology(cfg.ontologySnapshot);
   const queue = queuePathOf(cfg.ontologyPathAbs);

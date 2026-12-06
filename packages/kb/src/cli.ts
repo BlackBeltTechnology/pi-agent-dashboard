@@ -13,7 +13,7 @@ import { embedderFromConfig, mediaRootsFromConfig } from "./embedder.js";
 import { evaluate, loadGolden } from "./eval.js";
 import { buildFetchRoots, renderFetch, resolveFetch } from "./fetch-resolve.js";
 import { beginForcedSource, sourceGateIsStale, stampPass, stampSource } from "./index-gate.js";
-import { BUILDING_LINE, isFirstIndexLive, runIndexAtomic } from "./index-run.js";
+import { BUILDING_LINE, isFirstIndexLive, removeKbIndex, runIndexAtomic } from "./index-run.js";
 import { formatDenseStatus, hybridSearch } from "./hybrid.js";
 import { indexSource } from "./indexer.js";
 import { kbInit } from "./init.js";
@@ -239,6 +239,7 @@ Usage:
   kb ontology review|show           open-world vocabulary queue / effective ontology
   kb ontology promote|reject <curie>  curate vocabulary (promote = targeted re-index of citing files)
   kb okf lint [paths...]            OKF v0.1 conformance (frontmatter + non-empty type)
+  kb db remove                      downgrade helper: delete the index db + -wal/-shm/.tmp-* sidecars (stop all pi sessions first)
   kb get <path> [--section "<heading_path>"]
   kb agents <path>                  nearest AGENTS.md chain (root→nearest); --fallback-manifest
   kb dox init [--dry-run]           scaffold a DOX AGENTS.md tree (path rows only)
@@ -282,6 +283,13 @@ function main() {
     return;
   }
 
+  if (cmd === "db") {
+    if (flags._[1] !== "remove") { console.error("usage: kb db remove [--db <path>]"); process.exit(2); }
+    const cfg = cfgFrom(flags);
+    const gone = removeKbIndex(cfg.dbAbsPath);
+    console.log(gone.length ? `removed ${gone.length} file(s):\n${gone.join("\n")}` : "nothing to remove");
+    return;
+  }
   if (cmd === "agents") {
     const cwd = (flags.cwd as string) ?? process.cwd();
     const { chain, manifest } = agentsChain(cwd, flags._[1] ?? cwd, { claudeMd: true, fallbackManifest: flags["no-fallback-manifest"] ? false : true });

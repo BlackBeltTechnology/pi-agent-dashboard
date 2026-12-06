@@ -2,7 +2,7 @@
 // structural chunking, Tier-1 graph extraction, transactional upsert (design §5).
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { isAbsolute, join, relative } from "node:path";
 import { chunkAsciiDoc } from "./adoc-chunker.js";
 import { chunkMarkdown } from "./chunker.js";
 import { buildMeta, buildProperties, DEFAULT_FACET_KEYS, DEFAULT_SEARCHABLE_KEYS, type FacetKeyConfig } from "./frontmatter.js";
@@ -455,7 +455,9 @@ export async function reindexSelected(store: KbStore, src: IndexSource, rels: st
       done++;
       opts.heartbeat?.();
       const abs = join(src.dir, rel);
-      const r = walked(rel) ? indexOneFile(ctx, abs, rel, true) : "vanished";
+      // `rels` may come from a durable checkpoint: a traversal / absolute path is never read.
+      const safe = rel !== "" && !isAbsolute(rel) && !rel.split(/[\\/]/).includes("..");
+      const r = safe && walked(rel) ? indexOneFile(ctx, abs, rel, true) : "vanished";
       if (r === "vanished") {
         store.deleteByPath(src.root, rel);
         store.demoteNode?.(rel);

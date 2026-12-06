@@ -19,7 +19,7 @@ import {
   type PromoteCheckpoint,
   readCheckpoint,
 } from "./ontology.js";
-import { dequeue, guessKind, queuePathOf, readOntologyForEdit, readQueue, writeOntologyCas } from "./ontology-store.js";
+import { assertOntologyPathWritable, dequeue, guessKind, queuePathOf, readOntologyForEdit, readQueue, writeOntologyCas } from "./ontology-store.js";
 import { SCHEMA_VERSION, SqliteFtsStore } from "./sqlite-store.js";
 import type { KbStore } from "./types.js";
 
@@ -127,6 +127,7 @@ const snapOf = (file: OntologyFile, imports: string[]): OntologySnapshot => {
 
 /** `kb ontology promote <curie>` — returns the line to print. */
 export async function promoteTerm(cfg: ResolvedConfig, curie: string, sources: Src[], deps: PromoteDeps = {}): Promise<string> {
+  assertOntologyPathWritable(cfg.ontologyPathAbs);
   const queuePath = queuePathOf(cfg.ontologyPathAbs);
   const entry = readQueue(queuePath).find((e) => e.curie === curie);
   const kind = entry?.kind ?? guessKind(curie);
@@ -188,6 +189,7 @@ export async function promoteTerm(cfg: ResolvedConfig, curie: string, sources: S
 
 /** `kb ontology reject <curie>` — stop-list + version bump + gate restamp; re-indexes nothing. */
 export async function rejectTerm(cfg: ResolvedConfig, curie: string, sources: Src[]): Promise<string> {
+  assertOntologyPathWritable(cfg.ontologyPathAbs);
   const queuePath = queuePathOf(cfg.ontologyPathAbs);
   const { file, raw } = readOntologyForEdit(cfg.ontologyPathAbs);
   const prev = snapOf(file, cfg.ontology.imports);
