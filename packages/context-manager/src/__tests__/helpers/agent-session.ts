@@ -81,8 +81,10 @@ export interface HarnessOptions {
   tools?: string[];
   /** Persist the session to a file under the harness root (needed to resume). Default false (in-memory). */
   persist?: boolean;
-  /** Project files written into the working directory before the loader runs. */
+  /** Project files written into the working directory before the loader runs (parent directories are created). */
   projectFiles?: Record<string, string>;
+  /** Extension files loaded from disk after the factories (pi's `additionalExtensionPaths`): their tools carry a real path `sourceInfo`. */
+  extensionPaths?: string[];
   /** Session file to resume from (set by `resume()`); implies the root of the previous harness. */
   sessionFile?: string;
   /** Reuse an existing root dir (set by `resume()`). */
@@ -134,7 +136,10 @@ export async function startHarness(opts: HarnessOptions): Promise<Harness> {
   mkdirSync(cwd, { recursive: true });
   mkdirSync(agentDir, { recursive: true });
   mkdirSync(sessionDir, { recursive: true });
-  for (const [file, text] of Object.entries(opts.projectFiles ?? {})) writeFileSync(path.join(cwd, file), text);
+  for (const [file, text] of Object.entries(opts.projectFiles ?? {})) {
+    mkdirSync(path.dirname(path.join(cwd, file)), { recursive: true });
+    writeFileSync(path.join(cwd, file), text);
+  }
 
   const faux = fauxProvider({ api: "faux" });
   const requests: ModelRequest[] = [];
@@ -179,6 +184,7 @@ export async function startHarness(opts: HarnessOptions): Promise<Harness> {
     agentDir,
     settingsManager,
     extensionFactories: [providerExtension, ...opts.extensionFactories],
+    ...(opts.extensionPaths ? { additionalExtensionPaths: opts.extensionPaths } : {}),
     noSkills: true,
     noContextFiles: false,
   });

@@ -1,0 +1,145 @@
+// Per-session activation state of the kernel: `disabled` | `refused` | `active`.
+//   - computed in `session_start` (flag for `ctx.cwd`, then overlap by identity),
+//     or lazily on the session's first event when `session_start` never ran;
+//   - only degrades: `active` → `refused`, through overlap detection at a turn
+//     epoch (bumped at `before_agent_start` / `turn_start`); never back to `active`;
+//   - the kernel's tools are registered in `session_start` only when `active`,
+//     and removed from the active set on refusal.
+// `ownsTool(name)` compares the current `getAllTools()` entry for `name` with the
+// `{source, path}` recorded right after the kernel registered it (reference
+// equality on the `parameters` object); no package name is matched.
+// See change: context-manager-kernel (tasks 3.6, 4.4).
+import { resolveEnabled } from "./config.js";
+import { findOverlap, type IdentityCache, type Overlap, sharedIdentityCache, type ToolInfoLike } from "./identity.js";
+import { CONTEXT_TOOL_NAMES, contextToolDefinitions } from "./tools.js";
+
+export type { ToolInfoLike } from "./identity.js";
+
+export type ActivationState = "disabled" | "refused" | "active";
+
+/** The slice of pi's `ExtensionAPI` the state uses. */
+export interface KernelPi {
+  getAllTools(): ToolInfoLike[];
+  getActiveTools(): string[];
+  setActiveTools(names: string[]): void;
+  registerTool(def: { name: string; parameters: unknown; [key: string]: unknown }): void;
+}
+
+/** The slice of pi's `ExtensionContext` the state uses. */
+export interface KernelCtx {
+  cwd: string;
+  sessionManager: object;
+  ui: { notify(message: string, level?: string): void };
+}
+
+export interface KernelStateOptions {
+  /** Flag for a cwd; default: the layered resolution of `config.ts`. */
+  resolveFlag?: (cwd: string) => boolean;
+  /** Identity-resolution cache; default: the process-wide one. */
+  cache?: IdentityCache;
+}
+
+interface Session {
+  state: ActivationState;
+  /** Turn-epoch counter and the key of the epoch last checked. */
+  epoch: number;
+  epochKey: object | undefined;
+  refusal: Overlap | undefined;
+  /** Kernel tool name → `{source, path}` recorded right after `registerTool`. */
+  own: Map<string, { source?: string; path?: string }>;
+  pi: KernelPi;
+  cache: IdentityCache;
+}
+
+const sessions = new WeakMap<object, Session>();
+
+/** State of a session, keyed by its `ctx.sessionManager`; undefined before it is computed. */
+export const getSessionState = (sessionManager: object): ActivationState | undefined => sessions.get(sessionManager)?.state;
+
+/** The refusal of a session: the old package and tool source that caused it. */
+export const getSessionRefusal = (sessionManager: object): Overlap | undefined => sessions.get(sessionManager)?.refusal;
+
+/** `active` → `refused` when an old package's tool is registered. A new epoch key is checked once. */
+function advance(s: Session, ctx: KernelCtx, epochKey: object | undefined): ActivationState {
+  if (s.state !== "active" || epochKey === undefined || s.epochKey === epochKey) return s.state;
+  s.epochKey = epochKey;
+  s.epoch += 1;
+  const overlap = findOverlap(s.pi.getAllTools(), s.cache);
+  if (overlap) refuse(s, ctx, overlap);
+  return s.state;
+}
+
+function refuse(s: Session, ctx: KernelCtx, overlap: Overlap): void {
+  s.state = "refused";
+  s.refusal = overlap;
+  const active = s.pi.getActiveTools();
+  const kept = active.filter((name) => !CONTEXT_TOOL_NAMES.includes(name));
+  if (kept.length !== active.length) s.pi.setActiveTools(kept);
+  const where = overlap.path ? ` (${overlap.path})` : "";
+  const message = `refused: tool "${overlap.tool}" from ${overlap.source}${where} belongs to ${overlap.pkg}; the context manager steps aside`;
+  console.warn(`[context-manager] ${message}`);
+  ctx.ui.notify(`[context-manager] ${message}`, "warning");
+}
+
+/** Register the kernel's tools, activate them if missing, and record each registration identity. */
+function registerTools(s: Session): void {
+  for (const def of contextToolDefinitions()) {
+    s.pi.registerTool(def);
+    const entry = s.pi.getAllTools().find((t) => t.name === def.name && t.parameters === def.parameters);
+    if (entry?.sourceInfo) s.own.set(def.name, { source: entry.sourceInfo.source, path: entry.sourceInfo.path });
+    const active = s.pi.getActiveTools();
+    if (!active.includes(def.name)) s.pi.setActiveTools([...active, def.name]);
+  }
+}
+
+/**
+ * The shared check: the session's state, advancing the turn epoch when `epochKey`
+ * is new. Any handler may call it; the first to reach an epoch does the work.
+ * Undefined while no session state exists (the kernel's own handlers compute it lazily).
+ */
+export function resolveState(ctx: KernelCtx, epochKey?: object): ActivationState | undefined {
+  const s = sessions.get(ctx.sessionManager);
+  return s ? advance(s, ctx, epochKey) : undefined;
+}
+
+export function createKernelState(pi: KernelPi, options: KernelStateOptions = {}) {
+  const resolveFlag = options.resolveFlag ?? resolveEnabled;
+  const cache = options.cache ?? sharedIdentityCache;
+
+  /** Compute a session's state from scratch; replaces any earlier record (a new session start). */
+  function compute(ctx: KernelCtx, register: boolean): Session {
+    const s: Session = { state: "disabled", epoch: 0, epochKey: undefined, refusal: undefined, own: new Map(), pi, cache };
+    sessions.set(ctx.sessionManager, s);
+    if (!resolveFlag(ctx.cwd)) return s;
+    const overlap = findOverlap(pi.getAllTools(), cache);
+    if (overlap) {
+      refuse(s, ctx, overlap);
+      return s;
+    }
+    s.state = "active";
+    if (register) registerTools(s);
+    return s;
+  }
+
+  return {
+    /** `session_start`: compute the state for `ctx.cwd`; register the tools only when `active`. */
+    start: (ctx: KernelCtx): ActivationState => compute(ctx, true).state,
+
+    /** Any later event: lazy first computation (no tool registration), then the epoch check. */
+    resolveState(ctx: KernelCtx, epochKey?: object): ActivationState {
+      const s = sessions.get(ctx.sessionManager);
+      if (s) return advance(s, ctx, epochKey);
+      const lazy = compute(ctx, false);
+      lazy.epochKey = epochKey; // the computation above was this epoch's check
+      return lazy.state;
+    },
+
+    /** True when the current registration of `name` is the kernel's own. */
+    ownsTool(ctx: KernelCtx, name: string): boolean {
+      const own = sessions.get(ctx.sessionManager)?.own.get(name);
+      if (!own) return false;
+      const current = pi.getAllTools().find((t) => t.name === name)?.sourceInfo;
+      return current?.source === own.source && current?.path === own.path;
+    },
+  };
+}
