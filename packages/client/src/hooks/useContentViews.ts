@@ -24,10 +24,11 @@ export interface UseContentViewsOptions {
 export function useContentViews(options: UseContentViewsOptions) {
   const { navigate } = options;
 
-  const handleOpenDirectorySettings = useCallback((cwd: string) => {
-    // Repointed to the Directory Settings page (defaults to the packages
-    // page). See change: directory-settings-page-and-scoped-md-editing.
-    navigate(buildFolderSettingsUrl(cwd));
+  const handleOpenDirectorySettings = useCallback((cwd: string, page?: string, focus?: string) => {
+    // Folder settings (defaults to Add-ons); `focus` asks the page to focus one control
+    // (the group-by indicator → Session cards `group-by`). See change: directory-settings-page-and-scoped-md-editing,
+    // redesign-settings-ux-and-onboarding (task 16.1).
+    navigate(`${buildFolderSettingsUrl(cwd, page)}${focus ? `?focus=${encodeURIComponent(focus)}` : ""}`);
   }, [navigate]);
 
   const handleViewPiResourceFile = useCallback((filePath: string, title: string) => {

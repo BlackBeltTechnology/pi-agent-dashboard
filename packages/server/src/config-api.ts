@@ -501,6 +501,7 @@ export function writeConfigPartial(
     delete merged.reachability;
     delete merged.agentPathGateEnvOverride;
     delete merged.trustedTypesEnvOverride;
+    delete merged.hostGateEnvOverride;
     // Removed settings: a stored copy is dropped on the next save.
     // See change: move-subagents-to-plugin (D6).
     delete merged.subagentTickThrottleMs;

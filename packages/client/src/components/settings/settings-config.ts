@@ -166,6 +166,8 @@ export interface Config {
   security?: { trustedTypes?: unknown };
   /** Computed by GET /api/config (never persisted): the recognized `PI_DASHBOARD_TRUSTED_TYPES` value, or null. */
   trustedTypesEnvOverride?: "off" | "report" | "enforce" | null;
+  /** Recognised `PI_DASHBOARD_HOST_GATE` (computed, never persisted). */
+  hostGateEnvOverride?: "report" | "enforce" | null;
   openspec?: {
     enabled?: boolean;
     pollIntervalSeconds?: number;
@@ -450,7 +452,15 @@ export function computeConfigPartial(config: Config, original: Config): Record<s
     if (Object.keys(changed).length > 0) partial[block] = changed;
   }
   if (JSON.stringify(config.openspec) !== JSON.stringify(original.openspec)) {
-    partial.openspec = config.openspec ?? DEFAULT_OPENSPEC_UI;
+    // FIELD-level: the server shallow-merges `openspec` over the raw file, so only the changed keys are
+    // sent (a switch flip must not pin the defaulted siblings). See change: redesign-settings-ux-and-onboarding (AE128).
+    const next = (config.openspec ?? DEFAULT_OPENSPEC_UI) as Record<string, unknown>;
+    const prev = (original.openspec ?? {}) as Record<string, unknown>;
+    const changed: Record<string, unknown> = {};
+    for (const key of Object.keys(next)) {
+      if (JSON.stringify(next[key]) !== JSON.stringify(prev[key])) changed[key] = next[key];
+    }
+    if (Object.keys(changed).length > 0) partial.openspec = changed;
   }
   if (JSON.stringify(config.keeperLog) !== JSON.stringify(original.keeperLog)) {
     partial.keeperLog = config.keeperLog ?? { capturePiOutput: false };

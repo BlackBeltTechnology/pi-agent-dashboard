@@ -270,9 +270,11 @@ describe("Memory Limits — byte budgets and resident count", () => {
   const openMemoryLimits = async (config: Record<string, unknown>) => {
     installFetch(config);
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
+    await waitFor(() => screen.getByTestId("settings-nav-rail"));
     gotoServer();
-    await waitFor(() => screen.getByText("Memory Limits"));
+    await waitFor(() => screen.getByText("Session memory limits"));
+    // The session limits live under Advanced (collapsed by default).
+    fireEvent.click(screen.getByRole("button", { name: /Session memory limits/ }));
   };
 
   const save = async () => {
@@ -292,8 +294,8 @@ describe("Memory Limits — byte budgets and resident count", () => {
   // F1 — configured byte values render in MiB (converted at the edge).
   it("renders configured values converted to MiB", async () => {
     await openMemoryLimits({ ...baseConfig, memoryLimits: { ...baseConfig.memoryLimits, maxBytesPerSession: 33554432, maxTotalEventBytes: 805306368 } });
-    expect(field(/Max Bytes Per Session/).value).toBe("32");
-    expect(field(/Max Total Event Bytes/).value).toBe("768");
+    expect(field(/Size kept per session/).value).toBe("32");
+    expect(field(/Total size across sessions/).value).toBe("768");
   });
 
   // F2 — absent keys render the server-applied defaults.
@@ -302,15 +304,15 @@ describe("Memory Limits — byte budgets and resident count", () => {
       ...baseConfig,
       memoryLimits: { maxEventsPerSession: 200, maxStringFieldSize: 4000, maxWsBufferBytes: 4194304 },
     });
-    expect(field(/Max Bytes Per Session/).value).toBe("32");
-    expect(field(/Max Total Event Bytes/).value).toBe("768");
-    expect(field(/Max Cached Sessions/).value).toBe("32");
+    expect(field(/Size kept per session/).value).toBe("32");
+    expect(field(/Total size across sessions/).value).toBe("768");
+    expect(field(/Sessions kept in memory/).value).toBe("32");
   });
 
   // F3 — the edited MiB value is written back in bytes.
   it("writes the edited per-session value back in bytes", async () => {
     await openMemoryLimits(baseConfig);
-    fireEvent.change(field(/Max Bytes Per Session/), { target: { value: "32" } });
+    fireEvent.change(field(/Size kept per session/), { target: { value: "32" } });
     await save();
     expect(puts[0].memoryLimits.maxBytesPerSession).toBe(33554432);
   });
@@ -318,7 +320,7 @@ describe("Memory Limits — byte budgets and resident count", () => {
   // F4 — editing one control does not pin the others.
   it("writes only the changed control (maxCachedSessions)", async () => {
     await openMemoryLimits(baseConfig);
-    fireEvent.change(field(/Max Cached Sessions/), { target: { value: "4" } });
+    fireEvent.change(field(/Sessions kept in memory/), { target: { value: "4" } });
     await save();
     expect(puts[0].memoryLimits).toEqual({ maxCachedSessions: 4 });
   });
@@ -326,7 +328,7 @@ describe("Memory Limits — byte budgets and resident count", () => {
   // F5 — an unrelated Memory Limits field pins none of the new keys.
   it("does not pin the new keys when an unrelated field changes", async () => {
     await openMemoryLimits(baseConfig);
-    fireEvent.change(field(/Max Events Per Session/), { target: { value: "300" } });
+    fireEvent.change(field(/Events kept per session/), { target: { value: "300" } });
     await save();
     expect(puts[0].memoryLimits.maxBytesPerSession).toBeUndefined();
     expect(puts[0].memoryLimits.maxTotalEventBytes).toBeUndefined();
@@ -336,7 +338,7 @@ describe("Memory Limits — byte budgets and resident count", () => {
   // F6 — restart-required is indicated, consistent with sibling controls.
   it("indicates that a restart is required", async () => {
     await openMemoryLimits(baseConfig);
-    fireEvent.change(field(/Max Cached Sessions/), { target: { value: "4" } });
+    fireEvent.change(field(/Sessions kept in memory/), { target: { value: "4" } });
     await waitFor(() => screen.getByTestId("settings-save-bar"));
     expect(screen.getByText(/Requires server restart/)).toBeTruthy();
   });
@@ -370,9 +372,11 @@ describe("server-heap / store-budget coupling — surfaced on both fields", () =
       return Promise.resolve({ ok: false, json: () => Promise.resolve(null) });
     });
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
+    await waitFor(() => screen.getByTestId("settings-nav-rail"));
     fireEvent.click(within(screen.getByTestId("settings-nav-rail")).getByRole("button", { name: "Server" }));
-    await waitFor(() => screen.getByText("Memory Limits"));
+    await waitFor(() => screen.getByText("Session memory limits"));
+    // The session limits live under Advanced (collapsed by default).
+    fireEvent.click(screen.getByRole("button", { name: /Session memory limits/ }));
 
     const atHeap = screen.getByTestId("server-heap-store-heap-warning");
     const atBudget = screen.getByTestId("memory-limits-store-heap-warning");
@@ -382,8 +386,8 @@ describe("server-heap / store-budget coupling — surfaced on both fields", () =
     // one after the budget input.
     const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     const heapInput = screen.getByTestId("server-heap-max-old-space");
-    const memHeading = screen.getByText("Memory Limits");
-    const budgetInput = screen.getByRole("spinbutton", { name: /Max Total Event Bytes/ });
+    const memHeading = screen.getByText("Session memory limits");
+    const budgetInput = screen.getByRole("spinbutton", { name: /Total size across sessions/ });
     expect(follows(heapInput, atHeap)).toBe(true);
     expect(follows(atHeap, memHeading)).toBe(true);
     expect(follows(budgetInput, atBudget)).toBe(true);

@@ -106,7 +106,7 @@ describe("sudo credential wiring (real server)", () => {
 
       const joiner = await rig.browser("s-r");
       const replayed = joiner.of("sudo_credential_request");
-      expect(replayed).toEqual([{ type: "sudo_credential_request", sessionId: "s-r", callId: "C1", commands: ["sudo apt update", "ls -la"], prompt: "[sudo] password for me: " }]);
+      expect(replayed).toEqual([{ type: "sudo_credential_request", sessionId: "s-r", callId: "C1", commands: ["sudo apt update", "ls -la"], prompt: "[sudo] password for me: ", cacheMinutes: 5 }]);
       expect(replayed[0]).not.toHaveProperty("password");
 
       bridge.send({ type: "sudo_credential_dismiss", sessionId: "s-r", callId: "C1" });

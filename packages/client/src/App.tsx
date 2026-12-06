@@ -12,6 +12,7 @@ import { CommandInput } from "./components/chat/CommandInput.js";
 import { ComposerDockHost } from "./components/chat/ComposerDockHost.js";
 import { useDockAccordion } from "./components/chat/composer-dock-model.js";
 import { ConnectionStatusBanner } from "./components/connectivity/ConnectionStatusBanner.js";
+import { LockoutScreen } from "./components/connectivity/LockoutScreen.js";
 import type { AccessItem } from "./components/connectivity/ServerSelector.js";
 import { ServerSelector } from "./components/connectivity/ServerSelector.js";
 import { DirectorySettings, type DirectorySettingsPage } from "./components/DirectorySettings/DirectorySettings.js";
@@ -597,7 +598,7 @@ export default function App() {
   // Directory Settings page — depth-1 detail surface that mirrors global
   // /settings (NOT a depth-2 overlay). See change:
   // directory-settings-page-and-scoped-md-editing.
-  const [folderSettingsMatch, folderSettingsParams] = useRoute("/folder/:encodedCwd/settings/:page?");
+  const [folderSettingsMatch, folderSettingsParams] = useRoute<{ encodedCwd: string; page?: string; sub?: string }>("/folder/:encodedCwd/settings/:page?/:sub?");
   // `/view` overlay routes (change: render-file-previews).
   const [fileViewMatch, fileViewParams] = useRoute("/folder/:encodedCwd/view");
   const [urlViewMatch] = useRoute("/pi-view");
@@ -624,12 +625,13 @@ export default function App() {
   const specsCwd = specsMatch && specsParams ? decodeFolderPath(specsParams.encodedCwd) : null;
   const piResourcesCwd = piResourcesMatch && piResourcesParams ? decodeFolderPath(piResourcesParams.encodedCwd) : null;
   const folderSettingsCwd = folderSettingsMatch && folderSettingsParams ? decodeFolderPath(folderSettingsParams.encodedCwd) : null;
-  const VALID_FOLDER_SETTINGS_PAGES = ["instructions", "add-ons", "cards", "skills", "agents", "extensions", "prompts", "themes"] as const;
+  const VALID_FOLDER_SETTINGS_PAGES = ["add-ons", "library", "session-cards", "agent-instructions", "folder-access", "instructions", "cards", "skills", "agents", "extensions", "prompts", "themes"] as const;
   const folderSettingsPageRaw = folderSettingsMatch ? folderSettingsParams?.page : undefined;
   const folderSettingsPage: DirectorySettingsPage =
     folderSettingsPageRaw && (VALID_FOLDER_SETTINGS_PAGES as readonly string[]).includes(folderSettingsPageRaw)
       ? (folderSettingsPageRaw as DirectorySettingsPage)
       : "add-ons";
+  const folderSettingsSub = folderSettingsMatch ? folderSettingsParams?.sub ?? null : null;
   const editorFile = editorMatch ? fileViewSearch.get("file") : null;
   // `/view <url>` deep-link param (mutually exclusive with `file`; `file` wins).
   // See change: open-view-command-in-editor-pane (D1/D6).
@@ -2617,6 +2619,9 @@ export default function App() {
         <DirectorySettings
           cwd={folderSettingsCwd}
           page={folderSettingsPage}
+          sub={folderSettingsSub}
+          groupByPrefs={groupByPrefs}
+          onSetFolderGroupBy={(path, mode) => send({ type: "set_folder_group_by", path, mode })}
           onBack={goBack}
         />
       ) : !frozen && openspecPreviewMatch && openspecPreviewCwd && openspecPreviewParams ? (
@@ -2967,6 +2972,7 @@ export default function App() {
         onPin={(dirPath, piTrust) => {
           setPinnedDirectories((prev) => (prev.includes(dirPath) ? prev : [...prev, dirPath]));
           send({ type: "pin_directory", path: dirPath, piTrust });
+          showToast(`Added ${dirPath.replace(/\/+$/, "").split("/").pop() || dirPath}. ${piTrust ? "pi is trusted there." : "pi is not trusted there."}`, "success");
         }}
         onAddFolderToWorkspace={(id, path, piTrust) => send({ type: "add_folder_to_workspace", id, path, piTrust })}
         onCreateWorkspace={(name) => send({ type: "create_workspace", name })}
@@ -3056,8 +3062,15 @@ export default function App() {
       <PiResourceFileRoute filePath={filePath} title={title} onBack={goBack} />
     ),
     renderPiResourcesRedirect: (cwd) => <Redirect to={buildFolderSettingsUrl(cwd, "add-ons")} replace />,
-    renderFolderSettings: (cwd, page) => (
-      <DirectorySettings cwd={cwd} page={page} onBack={goBack} />
+    renderFolderSettings: (cwd, page, sub) => (
+      <DirectorySettings
+        cwd={cwd}
+        page={page}
+        sub={sub}
+        groupByPrefs={groupByPrefs}
+        onSetFolderGroupBy={(path, mode) => send({ type: "set_folder_group_by", path, mode })}
+        onBack={goBack}
+      />
     ),
     renderOpenSpecPreview: (cwd, changeName, artifactId) => (
       <OpenSpecPreview
@@ -3164,7 +3177,14 @@ export default function App() {
   // Access-grant dialog (S1/S2): one instance, mounted in BOTH returns like
   // `firstLaunchModal`. Also owns the prompt capability's lifecycle.
   // See change: add-access-grant-dialog.
-  const grantPromptHost = <GrantPromptHost onMessage={onMessage} send={send} ws={ws} />;
+  // The session's own folder for the prompt body: the one session whose cwd lies in the denied project.
+  const sessionFolderFor = (p: { groupRoot?: string; subject: string }): string | undefined => {
+    const root = p.groupRoot ?? p.subject;
+    const cwds = [...new Set([...sessions.values()].map((x) => x.cwd).filter((c): c is string => typeof c === "string" && (c === root || c.startsWith(`${root}/`))))];
+    if (cwds.length !== 1) return undefined;
+    return cwds[0] === root ? "the project folder" : cwds[0].slice(root.length + 1);
+  };
+  const grantPromptHost = <GrantPromptHost onMessage={onMessage} send={send} ws={ws} sessionFolderFor={sessionFolderFor} />;
   // Provisioning dialog: beside the grant host (which owns the capability).
   // See change: add-access-provisioning.
   const provisionPromptHost = (
@@ -3300,6 +3320,12 @@ export default function App() {
       </OpenSpecMapContext.Provider>
     </ApiContext.Provider>
   );
+
+  // Strict default: a browser without local proof gets one full-page instruction, not the app shell.
+  // See change: redesign-settings-ux-and-onboarding (task 13.4).
+  if (networkDenied?.reason === "local_proof_required") {
+    return apiProvider(<LockoutScreen expired={networkDenied.expired === true} />);
+  }
 
   // Mobile: two-step full-screen navigation
   if (isMobile) {
@@ -3609,6 +3635,9 @@ export default function App() {
             <DirectorySettings
               cwd={folderSettingsCwd}
               page={folderSettingsPage}
+              sub={folderSettingsSub}
+              groupByPrefs={groupByPrefs}
+              onSetFolderGroupBy={(path, mode) => send({ type: "set_folder_group_by", path, mode })}
               onBack={dismissOverlay}
             />
           </RouteBackedOverlay>

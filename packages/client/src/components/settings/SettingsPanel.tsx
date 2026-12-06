@@ -53,8 +53,9 @@ export function SettingsPanel(props: SettingsPanelProps) {
         promotedModelPages: c.promotedModelPages,
         addonIssueCount: c.addonIssueCount,
         servicesNeedingAttention: c.servicesNeedingAttention,
+        defaultModelMissing: !!c.original && !c.original.defaultModel,
       }),
-    [t, c.pluginNavChildren, c.promotedModelPages, c.addonIssueCount, c.servicesNeedingAttention],
+    [t, c.pluginNavChildren, c.promotedModelPages, c.addonIssueCount, c.servicesNeedingAttention, c.original],
   );
 
   const showPluginPage = c.activeTab === "plugins" && !!c.activePluginRow && c.activePluginHasSettings;

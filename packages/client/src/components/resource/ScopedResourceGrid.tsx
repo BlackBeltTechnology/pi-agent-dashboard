@@ -69,7 +69,7 @@ export function ScopedResourceGrid({ page, data, isLoading, error, refresh, acti
   // inside a folder surface. Latent today (the default page is `packages`,
   // not a resource page) — tightened so it cannot become live.
   // See change: add-route-backed-overlay-dialogs (audit finding, task 8.7).
-  const [isFolderScoped] = useRoute("/folder/:encodedCwd/settings/:page?");
+  const [isFolderScoped] = useRoute("/folder/:encodedCwd/settings/:page?/:sub?");
 
   return (
     <ResourceGridPanel

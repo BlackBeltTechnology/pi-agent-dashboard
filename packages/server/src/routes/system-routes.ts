@@ -495,10 +495,14 @@ export function registerSystemRoutes(
       // `trustedTypesEnvOverride`: the recognized `PI_DASHBOARD_TRUSTED_TYPES` value (env beats config), else null.
       // COMPUTED, never persisted. See change: enforce-trusted-types-default (D5).
       const trustedTypesEnvOverride = recognizeTrustedTypesMode(process.env.PI_DASHBOARD_TRUSTED_TYPES);
+      // `hostGateEnvOverride`: recognised `PI_DASHBOARD_HOST_GATE` value (env beats config), else null. COMPUTED, never persisted.
+      // See change: redesign-settings-ux-and-onboarding.
+      const hostGateRaw = process.env.PI_DASHBOARD_HOST_GATE?.trim().toLowerCase();
+      const hostGateEnvOverride = hostGateRaw === "report" || hostGateRaw === "enforce" ? hostGateRaw : null;
       // `tls.sources[].solver.configured` (ACME): projected from the vault listing, never a secret.
       // See change: add-acme-dns01-certs.
       const redacted = await projectAcmeConfigured(readConfigRedacted());
-      return { success: true, data: { ...redacted, reachability, agentPathGateEnvOverride, trustedTypesEnvOverride } };
+      return { success: true, data: { ...redacted, reachability, agentPathGateEnvOverride, trustedTypesEnvOverride, hostGateEnvOverride } };
     },
   );
 

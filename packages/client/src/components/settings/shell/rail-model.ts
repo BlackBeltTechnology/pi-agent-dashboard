@@ -66,6 +66,8 @@ export function buildRailModel(input: {
   promotedModelPages: ReadonlyArray<{ row: PluginRowLike | undefined; promo: SettingsPromotion }>;
   addonIssueCount: number;
   servicesNeedingAttention: number;
+  /** No Default model saved: the Default model & roles item carries a "Not set" pill. */
+  defaultModelMissing?: boolean;
 }): RailModel {
   const { t } = input;
   const groups: RailGroup[] = SETTINGS_GROUPS.map((g) => ({
@@ -79,6 +81,14 @@ export function buildRailModel(input: {
           kind: "pill",
           text: `⚠ ${input.addonIssueCount}`,
           sr: t("settings.addonsNeedAttention", { count: input.addonIssueCount }, `${input.addonIssueCount} add-ons need attention`),
+        };
+      }
+      if (p.id === "default-model" && input.defaultModelMissing) {
+        item.badge = {
+          testId: "nav-default-model-not-set",
+          kind: "pill",
+          text: t("settings.notSet", undefined, "Not set"),
+          sr: t("settings.defaultModelNotSetSr", undefined, "No default model is set"),
         };
       }
       if (p.id === "services" && input.servicesNeedingAttention > 0) {

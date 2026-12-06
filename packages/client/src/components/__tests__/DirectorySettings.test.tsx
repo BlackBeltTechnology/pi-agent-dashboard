@@ -8,13 +8,15 @@
  * <Redirect> branch).
  */
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Redirect, Route, Router, Switch, useLocation } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 import { buildFolderSettingsUrl } from "../../lib/nav/route-builders.js";
 import { decodeFolderPath, encodeFolderPath } from "../../lib/util/folder-encoding.js";
+import { createSlotRegistry, PluginContextProvider } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { DirectorySettings } from "../DirectorySettings/DirectorySettings.js";
+import { ThemeProvider } from "../settings/ThemeProvider.js";
 
 const CWD = "/path/to/project";
 const ENC = encodeFolderPath(CWD);
@@ -25,6 +27,10 @@ function LocationDisplay() {
 }
 
 beforeEach(() => {
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    value: vi.fn().mockImplementation((q: string) => ({ matches: false, media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+  });
   // Permissive fetch so the packages/resources pages' hooks resolve without
   // throwing. Shape covers usePiResources + useInstalledPackages + search.
   vi.spyOn(globalThis, "fetch").mockResolvedValue({
@@ -50,54 +56,54 @@ afterEach(() => {
   cleanup();
 });
 
-function renderAt(page: "instructions" | "add-ons" | "cards" | "skills" | "agents", path = buildFolderSettingsUrl(CWD, page)) {
+function renderAt(page: string | undefined, sub?: string | null, path = buildFolderSettingsUrl(CWD, page, sub ?? undefined), cwd = CWD) {
   const { hook, history } = memoryLocation({ path, record: true });
   const utils = render(
     <Router hook={hook}>
-      <DirectorySettings cwd={CWD} page={page} onBack={vi.fn()} />
+      <ThemeProvider>
+        <PluginContextProvider registry={createSlotRegistry()}>
+          <DirectorySettings cwd={cwd} page={page} sub={sub} onBack={vi.fn()} />
+        </PluginContextProvider>
+      </ThemeProvider>
     </Router>,
   );
   return { ...utils, history };
 }
 
+// Folder settings (redesign-settings-ux-and-onboarding 16.1; spec directory-settings-page).
 describe("DirectorySettings", () => {
-  it("renders the shell: root, nav rail, title, cwd crumb", () => {
-    renderAt("instructions");
-    expect(screen.getByTestId("directory-settings")).toBeTruthy();
-    expect(screen.getByTestId("directory-settings-nav")).toBeTruthy();
-    expect(screen.getByText("Directory Settings")).toBeTruthy();
-    expect(screen.getByText(CWD)).toBeTruthy();
+  it("AE47: shows only the five folder pages, titled with the folder name and its parent", () => {
+    const deep = "/Users/me/Work/clients/kestrel-logistics/kestrel-logistics-customer-portal-frontend-2026-migration";
+    renderAt("add-ons", null, undefined, deep);
+    const nav = screen.getByTestId("directory-settings-nav");
+    expect(Array.from(nav.querySelectorAll("button")).map((b) => b.textContent)).toEqual(["Add-ons", "Library", "Session cards", "Agent instructions", "Folder access"]);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Folder settings");
+    const name = screen.getByTestId("folder-settings-name");
+    expect(name.textContent).toBe("kestrel-logistics-customer-portal-frontend-2026-migration");
+    expect(name.getAttribute("title")).toBe(deep);
+    expect(screen.getByTestId("folder-settings-parent").textContent).toBe("in ~/Work/clients/kestrel-logistics");
+    expect(screen.queryByText(/Get started/)).toBeNull();
+    expect(screen.queryByText(/Add-on settings/)).toBeNull();
+    expect(screen.queryByText("Directory Settings")).toBeNull();
   });
 
   // See change: add-access-grant-dialog (8b.7a) - pre-scoped YOLO entry point.
   it("carries the pre-scoped YOLO action on every page", () => {
-    renderAt("skills");
+    renderAt("library", "skills");
     expect(screen.getByTestId("directory-yolo-toggle").textContent).toMatch(/this folder/);
   });
 
-  it("renders the nav with a RESOURCES group of five per-type items and no combined Resources item", () => {
-    renderAt("instructions");
-    const nav = screen.getByTestId("directory-settings-nav");
-    for (const label of ["Instructions", "Add-ons", "Skills", "Agents", "Extensions", "Prompts", "Themes"]) {
-      expect(nav.textContent).toContain(label);
-    }
-    // The former combined "Resources" page is gone (it is now a group header only).
-    expect(screen.queryByRole("button", { name: /^Resources$/ })).toBeNull();
-  });
-
-  it("mounts the Instructions editing surface on the instructions page", () => {
-    renderAt("instructions");
-    // Part 2 replaced the placeholder with the real InstructionsPage (scoped
-    // markdown editor). It mounts the file picker + editor scaffold.
+  it("mounts the Agent instructions editing surface on the agent-instructions page", () => {
+    renderAt("agent-instructions");
     expect(screen.getByTestId("instructions-page")).toBeTruthy();
     expect(screen.queryByTestId("directory-settings-packages")).toBeNull();
     expect(screen.queryByTestId("resource-grid-panel")).toBeNull();
   });
 
   // See change: configurable-session-card-sections.
-  it("renders the Session cards page on the cards page, with a nav item", () => {
-    renderAt("cards");
-    expect(screen.getByTestId("card-sections-page")).toBeTruthy();
+  it("renders the Session cards page on session-cards, with a nav item", () => {
+    renderAt("session-cards");
+    expect(screen.getByTestId("cards-page")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Session cards/ }).getAttribute("aria-current")).toBe("page");
   });
 
@@ -107,38 +113,50 @@ describe("DirectorySettings", () => {
     expect(await screen.findByTestId("directory-settings-packages")).toBeTruthy();
   });
 
-  it("renders only skill cards on the Skills page", async () => {
-    renderAt("skills");
+  it("renders only skill cards on Library › Skills", async () => {
+    renderAt("library", "skills");
     const grid = await screen.findByTestId("resource-card-grid");
     expect(grid.getAttribute("data-type")).toBe("skill");
-    const cards = screen.getAllByTestId("resource-card");
+    const cards = await screen.findAllByTestId("resource-card");
     expect(cards.length).toBe(1);
     expect(cards[0].textContent).toContain("local-skill");
-    // Directory Settings shows the scope filter.
     expect(screen.getByTestId("resource-scope-filter")).toBeTruthy();
   });
 
-  it("renders agent cards with model/tools badges and no toggle on the Agents page", async () => {
-    renderAt("agents");
+  it("renders agent cards with model/tools badges and no toggle on Library › Agents", async () => {
+    renderAt("library", "agents");
     const grid = await screen.findByTestId("resource-card-grid");
     expect(grid.getAttribute("data-type")).toBe("agent");
-    expect(screen.getByTestId("badge-model").textContent).toContain("sonnet");
+    expect((await screen.findByTestId("badge-model")).textContent).toContain("sonnet");
     expect(screen.queryByTestId("resource-activation-toggle")).toBeNull();
   });
 
   it("marks the active nav item with aria-current", () => {
-    renderAt("skills");
-    const active = screen.getByRole("button", { name: /Skills/ });
-    expect(active.getAttribute("aria-current")).toBe("page");
+    renderAt("library", "skills");
+    expect(screen.getByRole("button", { name: /Library/ }).getAttribute("aria-current")).toBe("page");
   });
 
   it("navigates to /folder/<enc>/settings/<page> when a nav item is clicked", () => {
-    const { history } = renderAt("instructions");
-    fireEvent.click(screen.getByRole("button", { name: /Agents/ }));
-    expect(history[history.length - 1]).toBe(`/folder/${ENC}/settings/agents`);
+    const { history } = renderAt("agent-instructions");
+    fireEvent.click(screen.getByRole("button", { name: /Library/ }));
+    expect(history[history.length - 1]).toBe(`/folder/${ENC}/settings/library`);
 
     fireEvent.click(screen.getByRole("button", { name: /Add-ons/ }));
     expect(history[history.length - 1]).toBe(`/folder/${ENC}/settings/add-ons`);
+  });
+
+  it("AE48: a retired id replaces itself with its new home (no extra history entry)", async () => {
+    const { history } = renderAt("cards", null, `/folder/${ENC}/settings/cards`);
+    await waitFor(() => expect(history[history.length - 1]).toBe(`/folder/${ENC}/settings/session-cards`));
+    expect(history.length).toBe(1);
+  });
+
+  it("AX22: a bad folder path opens without crashing", () => {
+    expect(() => renderAt("session-cards", null, undefined, "???")).not.toThrow();
+    expect(screen.getByTestId("folder-settings-name").textContent).toBe("???");
+    cleanup();
+    expect(() => renderAt(undefined, null, undefined, "/")).not.toThrow();
+    expect(screen.getByTestId("directory-settings")).toBeTruthy();
   });
 });
 

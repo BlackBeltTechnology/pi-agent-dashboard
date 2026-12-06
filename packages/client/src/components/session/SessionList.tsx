@@ -1,6 +1,5 @@
 import {
   SidebarFolderSectionSlot,
-  useFolderMenuRefreshRunner,
 } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { Confirm } from "@blackbelt-technology/pi-dashboard-client-utils/Confirm";
 import { Popover } from "@blackbelt-technology/pi-dashboard-client-utils/Popover";
@@ -10,7 +9,7 @@ import type { GroupByMode, GroupByPrefs, LaneId, StatusLaneId } from "@blackbelt
 import type { CommandInfo, DashboardSession, ImageContent, OpenSpecData, OpenSpecGroup } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { DndContext, type DragEndEvent, type DragOverEvent, type DragStartEvent, MeasuringStrategy, PointerSensor, TouchSensor, useDndContext, useSensor, useSensors } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { mdiArchiveOutline, mdiBroom, mdiCheck, mdiChevronDown, mdiChevronRight, mdiChevronUp, mdiClipboardCheckOutline, mdiClose, mdiCog, mdiConsoleLine, mdiEyeOffOutline, mdiFileDocumentOutline, mdiFilterVariant, mdiFolder, mdiFolderOpen, mdiFolderRemoveOutline, mdiPin, mdiPlus, mdiPuzzleOutline, mdiRefresh, mdiSourceBranch, mdiTextBoxCheckOutline, mdiViewGridPlus } from "@mdi/js";
+import { mdiArchiveOutline, mdiBroom, mdiCheck, mdiChevronDown, mdiChevronRight, mdiChevronUp, mdiClipboardCheckOutline, mdiClose, mdiCog, mdiEyeOffOutline, mdiFileDocumentOutline, mdiFilterVariant, mdiFolder, mdiFolderOpen, mdiFolderRemoveOutline, mdiPin, mdiSourceBranch, mdiViewGridPlus } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
@@ -69,10 +68,9 @@ import { encodeFolderPath } from "../../lib/util/folder-encoding.js";
 import { truncatePathMiddle } from "../../lib/util/truncate-path.js";
 import { useYoloAppBar, YoloBarLink } from "../access-grant/YoloIndicators.js";
 import { FolderActionBanner } from "../folder/FolderActionBanner.js";
-import { FolderActionsMenu, type FolderMenuItem, type FolderMenuRadioGroup } from "../folder/FolderActionsMenu.js";
+import { FolderActionsMenu, type FolderMenuItem } from "../folder/FolderActionsMenu.js";
 import { FolderSpawnButtons } from "../folder/FolderSpawnButtons.js";
 import { FolderStatusCapsule, WidgetBarProbe } from "../folder/FolderStatusCapsule.js";
-import { isProjectSetupOutdated, projectSetupLabel } from "../folder/folder-menu-labels.js";
 import { RemoveFromSidebarConfirm } from "../folder/RemoveFromSidebarConfirm.js";
 import { SignedInUserBar } from "../identity/UserBar.js";
 import { FolderOpenSpecSection } from "../openspec/FolderOpenSpecSection.js";
@@ -96,7 +94,7 @@ import { ManageWorktreesDialog } from "../worktree/ManageWorktreesDialog.js";
 import { ArchivedSessionRow } from "./ArchivedSessionRow.js";
 import { DashboardSpawnButtons } from "./DashboardSpawnButtons.js";
 import { FocusToggle } from "./FocusToggle.js";
-import { GroupByChip, groupByModeLabel } from "./GroupByChip.js";
+import { GroupByChip } from "./GroupByChip.js";
 import { LaneHeader, laneMeta, laneRailStyle } from "./LaneHeader.js";
 import { PlaceholderSessionCard } from "./PlaceholderSessionCard.js";
 import { branchCache, GroupGitInfo, SessionCard } from "./SessionCard.js";
@@ -168,7 +166,7 @@ interface Props {
    *  the control's label and route have said "Directory Settings" since change
    *  `directory-settings-page-and-scoped-md-editing`; only the prop name lagged.
    *  See change: add-folder-actions-menu (D12). */
-  onOpenDirectorySettings?: (cwd: string) => void;
+  onOpenDirectorySettings?: (cwd: string, page?: string, focus?: string) => void;
   onDetachProposal?: (sessionId: string) => void;
   /** Accept/dismiss a suggested proposal replacement.
    *  See change: replace-proposal-dialog-with-race-handling. */
@@ -577,7 +575,6 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
   const [endedExpanded, setEndedExpanded] = useState<Set<string>>(new Set());
   // Fan-out over the refreshers each folder's slot sections registered; the
   // single MAINTENANCE refresh item calls it. See change: move-slot-actions-to-menu.
-  const runFolderRefreshers = useFolderMenuRefreshRunner();
   const toggleEndedExpanded = useCallback((cwd: string) => {
     setEndedExpanded((prev) => {
       const next = new Set(prev);
@@ -1874,52 +1871,6 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
     return items;
   }
 
-  /**
-   * The folder menu's "Group sessions by" radio set (session-list-group-by):
-   * `Use default (<Mode>)` · None · Status · Location. Exactly one is checked —
-   * `Use default` when the folder has no explicit mode. Hidden when the host
-   * wired no setter (standalone render).
-   */
-  function groupByRadioGroup(group: DirectoryGroup): FolderMenuRadioGroup | undefined {
-    if (!onSetFolderGroupBy) return undefined;
-    const explicit = groupByPrefs ? explicitGroupBy(group.cwd, groupByPrefs, collapsePlatform) : undefined;
-    const def = groupByPrefs?.defaultGroupBy ?? "none";
-    const path = pathKey(group.cwd, collapsePlatform);
-    return {
-      id: "group-by",
-      label: t("sessionList.groupSessionsBy", undefined, "Group sessions by"),
-      items: [
-        {
-          id: "group-by-default",
-          label: t("sessionList.groupByUseDefault", { mode: groupByModeLabel(def) }, `Use default (${groupByModeLabel(def)})`),
-          checked: explicit === undefined,
-          onSelect: () => onSetFolderGroupBy(path, null),
-        },
-        {
-          id: "group-by-none",
-          label: groupByModeLabel("none"),
-          description: t("sessionList.groupByNoneDesc", undefined, "One list, newest first"),
-          checked: explicit === "none",
-          onSelect: () => onSetFolderGroupBy(path, "none"),
-        },
-        {
-          id: "group-by-status",
-          label: groupByModeLabel("status"),
-          description: t("sessionList.groupByStatusDesc", undefined, "Needs you · Working · Idle"),
-          checked: explicit === "status",
-          onSelect: () => onSetFolderGroupBy(path, "status"),
-        },
-        {
-          id: "group-by-location",
-          label: groupByModeLabel("location"),
-          description: t("sessionList.groupByLocationDesc", undefined, "Main checkout · Worktrees"),
-          checked: explicit === "location",
-          onSelect: () => onSetFolderGroupBy(path, "location"),
-        },
-      ],
-    };
-  }
-
   /** Live (status ≠ ended) sessions in the folder card's group — unfiltered, hidden included. */
   function liveSessionsInFolder(cwd: string): DashboardSession[] {
     return sessionsInGroup(sessions, cwd, pinnedGroupKeys, collapsePlatform).filter((s) => s.status !== "ended");
@@ -1978,20 +1929,6 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
         label: t("sessionList.removeFromWorkspace", undefined, "Remove from workspace"),
         icon: mdiClose,
         onSelect: () => onRemoveFolderFromWorkspace(workspaceId, group.cwd),
-      });
-    }
-    if (!inWorkspace && (isPinned || onPinDirectory)) {
-      items.push({
-        id: "pin",
-        group: "directory",
-        label: isPinned
-          ? t("sessionList.unpinDirectory", undefined, "Unpin directory")
-          : t("sessionList.pinDirectory", undefined, "Pin directory"),
-        icon: mdiPin,
-        onSelect: () => {
-          if (isPinned) onUnpinDirectory?.(group.cwd);
-          else onPinDirectory?.(group.cwd);
-        },
       });
     }
     // One-step removal: leave the workspace AND unpin (#1118). Live sessions need
@@ -2066,22 +2003,9 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
     items.push({
       id: "directory-settings",
       group: "directory",
-      label: t("folders.directorySettings", undefined, "Directory Settings"),
+      label: t("folders.folderSettings", undefined, "Folder settings"),
       icon: mdiCog,
       onSelect: () => onOpenDirectorySettings?.(group.cwd),
-    });
-    // Permanent Project setup item: the banner carries urgency, the menu carries
-    // availability. Tally `n/N` from the checklist (5 artifacts); `● update`
-    // badge when the payload reports template drift. Absent checklist (fail-open)
-    // shows the bare label. Deliberately in the DIRECTORY group, not the newer
-    // MAINTENANCE group. See change: add-folder-action-banner.
-    items.push({
-      id: "project-setup",
-      group: "directory",
-      label: projectSetupLabel(initStatus, t("folders.projectSetup", undefined, "Project setup…"), `● ${t("common.update", undefined, "update")}`),
-      icon: mdiTextBoxCheckOutline,
-      tone: isProjectSetupOutdated(initStatus) ? "caution" : undefined,
-      onSelect: () => onSpawnSession?.(group.cwd, undefined, initializeSpawnOpts(group.cwd, PROJECT_INIT_PROMPT)),
     });
     // Broken-session cleanup — housekeeping, NOT a tier-0 banner. Hidden at zero.
     // In the DIRECTORY group by spec (does not depend on the MAINTENANCE group).
@@ -2099,20 +2023,6 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
 
     items.push(...openspecMenuItems(group.cwd));
 
-    // The ONE plain refresh: three per-slot refresh buttons collapsed into a
-    // fan-out over every refresher the folder's sections registered, PLUS the
-    // host-owned OpenSpec refresher. Defining it as "registered refreshers"
-    // alone would silently drop OpenSpec from the item that replaced its button.
-    items.push({
-      id: "refresh-folder",
-      group: "maintenance",
-      label: t("folders.refreshFolder", undefined, "Refresh folder"),
-      icon: mdiRefresh,
-      onSelect: () => {
-        runFolderRefreshers(group.cwd);
-        onOpenSpecRefresh?.(group.cwd);
-      },
-    });
     return items;
   }
 
@@ -2292,7 +2202,7 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
         cwd={group.cwd}
         mode={groupMode}
         inherited={groupModeInherited}
-        onActivate={() => setFolderMenuFor(`folder:${group.cwd}`)}
+        onActivate={() => onOpenDirectorySettings?.(group.cwd, "session-cards", "group-by")}
       />
     );
 
@@ -2471,7 +2381,6 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
                 open={folderMenuFor === `folder:${group.cwd}`}
                 onOpenChange={(next) => setFolderMenuFor(next ? `folder:${group.cwd}` : null)}
                 items={folderMenuItems({ group, isPinned, inWorkspace, workspaceId, headerAction, initStatus })}
-                radioGroup={groupByRadioGroup(group)}
               />
             </span>
           </div>

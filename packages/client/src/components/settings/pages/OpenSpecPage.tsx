@@ -1,90 +1,72 @@
-// Extracted from SettingsPanel.tsx. See change: redesign-settings-ux-and-onboarding (task 8.2).
+// Extend › OpenSpec: one switch, polling knobs in plain words under Advanced (gone while off).
+// See change: redesign-settings-ux-and-onboarding (task 11.3).
 
-import { NumberField, SelectField, ToggleField } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { t as i18nT, useI18n } from "../../../lib/i18n/i18n.js";
 import { OpenSpecProfileSection } from "../../openspec/OpenSpecProfileSection.js";
 import { OpenSpecWorkflowSchemaSection } from "../../openspec/OpenSpecWorkflowSchemaSection.js";
+import { Advanced, Section } from "../kit/index.js";
 import { DEFAULT_OPENSPEC_UI } from "../settings-config.js";
 import { useConfigPage } from "./page-context.js";
-import { GatedGroup, Section } from "./page-parts.js";
+import { RowNumber, RowSelect, RowSwitch } from "./RowControls.js";
 
 export function OpenSpecPage() {
   const { t } = useI18n();
   const { config, update } = useConfigPage();
+  const os = config.openspec;
+  const on = os?.enabled ?? DEFAULT_OPENSPEC_UI.enabled;
+  const set = (fn: (o: NonNullable<typeof config.openspec>) => void) => update((c) => {
+    if (!c.openspec) c.openspec = { ...DEFAULT_OPENSPEC_UI };
+    fn(c.openspec);
+  });
   return (
     <>
-                <Section title={t("settings.backgroundPolling", undefined, "Background polling (OpenSpec)")}>
-                  <p className="text-xs text-[var(--text-tertiary)] mb-2">
-                    {i18nT("settings.controlsHowAggressivelyTheServerPolls", undefined, "Controls how aggressively the server polls")} <code>{i18nT("openspec.openspecList", undefined, "openspec list")}</code> and <code>{i18nT("openspec.openspecStatus", undefined, "openspec status")}</code> {i18nT("folders.forEachKnownDirectoryLongerInterval", undefined, "for each known directory. Longer interval → less CPU, slightly staler UI. Lower concurrency → smoother curve. Change detection")} <code>mtime</code> {i18nT("openspec.skipsRePollingUnchangedProposalsRecom", undefined, "skips re-polling unchanged proposals (recommended).")}
-                  </p>
-                  <ToggleField
-                    hint={i18nT("settings.hint.enableOpenspecPolling", undefined, "Watch registered folders for OpenSpec changes and start new sessions for them. Off disables every setting below.")}
-                    label={t("settings.enableOpenSpec", undefined, "Enable OpenSpec")}
-                    value={config.openspec?.enabled ?? DEFAULT_OPENSPEC_UI.enabled}
-                    onChange={(v) => update((c) => {
-                      if (!c.openspec) c.openspec = { ...DEFAULT_OPENSPEC_UI };
-                      c.openspec.enabled = v;
-                    })}
-                  />
-                  <p className="text-xs text-[var(--text-tertiary)] mb-2">
-                    {i18nT("openspec.whenOffOpenspecIsFullyDisabled", undefined, "When off, OpenSpec is fully disabled: no polling, no OPENSPEC subcards on session cards. Tuning values below remain but are ignored.")}
-                  </p>
-                  {(() => {
-                    const openspecOff = (config.openspec?.enabled ?? DEFAULT_OPENSPEC_UI.enabled) === false;
-                    return (
-                      <GatedGroup>
-                        <NumberField
-                          hint={i18nT("settings.hint.pollInterval", undefined, "Time between scans of every watched folder. Lower reacts faster and costs more filesystem I/O. Range 5–3600.")}
-                          label={i18nT("settings.pollIntervalSeconds53600", undefined, "Poll interval")}
-                          unit="s"
-                          disabled={openspecOff}
-                          value={config.openspec?.pollIntervalSeconds ?? DEFAULT_OPENSPEC_UI.pollIntervalSeconds}
-                          onChange={(v) => update((c) => {
-                            if (!c.openspec) c.openspec = { ...DEFAULT_OPENSPEC_UI };
-                            c.openspec.pollIntervalSeconds = v;
-                          })}
-                        />
-                        <NumberField
-                          hint={i18nT("settings.hint.maxConcurrentSpawns", undefined, "Maximum new sessions OpenSpec polling starts at once. Each one is a full pi process — raise only if your machine has the RAM. Range 1–16.")}
-                          label={i18nT("session.maxConcurrentSessions116", undefined, "Max concurrent +Sessions")}
-                          disabled={openspecOff}
-                          value={config.openspec?.maxConcurrentSpawns ?? DEFAULT_OPENSPEC_UI.maxConcurrentSpawns}
-                          onChange={(v) => update((c) => {
-                            if (!c.openspec) c.openspec = { ...DEFAULT_OPENSPEC_UI };
-                            c.openspec.maxConcurrentSpawns = v;
-                          })}
-                        />
-                        <SelectField
-                          hint={i18nT("settings.hint.changeDetection", undefined, "mtime re-reads a proposal only when its file timestamp moved — cheap, but misses same-second edits. always re-reads every tick.")}
-                          label={i18nT("common.changeDetection", undefined, "Change Detection")}
-                          disabled={openspecOff}
-                          value={config.openspec?.changeDetection ?? DEFAULT_OPENSPEC_UI.changeDetection}
-                          options={[
-                            { value: "mtime", label: "mtime (skip unchanged proposals)" },
-                            { value: "always", label: "always (re-poll every tick)" },
-                          ]}
-                          onChange={(v) => update((c) => {
-                            if (!c.openspec) c.openspec = { ...DEFAULT_OPENSPEC_UI };
-                            c.openspec.changeDetection = v as "mtime" | "always";
-                          })}
-                        />
-                        <NumberField
-                          hint={i18nT("settings.hint.jitter", undefined, "Random offset added to each interval so many folders don't all scan on the same tick. 0 disables. Range 0–60.")}
-                          label={i18nT("settings.jitterSeconds060", undefined, "Jitter")}
-                          unit="s"
-                          disabled={openspecOff}
-                          value={config.openspec?.jitterSeconds ?? DEFAULT_OPENSPEC_UI.jitterSeconds}
-                          onChange={(v) => update((c) => {
-                            if (!c.openspec) c.openspec = { ...DEFAULT_OPENSPEC_UI };
-                            c.openspec.jitterSeconds = v;
-                          })}
-                        />
-                      </GatedGroup>
-                    );
-                  })()}
-                </Section>
-                {/* See change: add-openspec-profile-settings. */}
-                <OpenSpecProfileSection />
+      <Section title={t("settings.openspecWatching", undefined, "Watching")} testId="os-watching">
+        <RowSwitch
+          label={t("settings.watchOpenSpec", undefined, "Watch OpenSpec changes")}
+          testId="os-enabled"
+          keyName="openspec.enabled"
+          def="On"
+          help={i18nT("settings.hint.enableOpenspecPolling", undefined, "Looks for new proposals and task progress in your folders and shows them on session cards.")}
+          note={on ? undefined : t("settings.openspecOffNote", undefined, "Off: cards show no OpenSpec phase or progress.")}
+          checked={on}
+          onChange={(v) => set((o) => { o.enabled = v; })}
+        />
+      </Section>
+      {on && (
+        <>
+          {/* See change: add-openspec-profile-settings. */}
+          <OpenSpecProfileSection />
+          <Advanced count={4}>
+            <RowNumber
+              label={t("settings.openspecCheckEvery", undefined, "Check every")} unit="s" testId="os-poll-interval" keyName="openspec.pollIntervalSeconds" def="60 seconds"
+              help={i18nT("settings.hint.pollInterval", undefined, "How often each watched folder is checked. A lower number is fresher but uses more of your computer. Range 5–3600.")}
+              value={os?.pollIntervalSeconds ?? DEFAULT_OPENSPEC_UI.pollIntervalSeconds}
+              onChange={(v) => set((o) => { o.pollIntervalSeconds = v; })}
+            />
+            <RowNumber
+              label={t("settings.openspecSpread", undefined, "Spread checks out")} unit="s" testId="os-jitter" keyName="openspec.jitterSeconds" def="5 seconds"
+              help={i18nT("settings.hint.jitter", undefined, "Adds a random wait so many folders are not all checked at the same moment. 0 turns it off. Range 0–60.")}
+              value={os?.jitterSeconds ?? DEFAULT_OPENSPEC_UI.jitterSeconds}
+              onChange={(v) => set((o) => { o.jitterSeconds = v; })}
+            />
+            <RowNumber
+              label={t("settings.openspecAtOnce", undefined, "Checks at the same time")} testId="os-concurrency" keyName="openspec.maxConcurrentSpawns" def="3"
+              help={i18nT("settings.hint.maxConcurrentSpawns", undefined, "How many new sessions OpenSpec may start at once, 1 to 16. Each one is a full pi process, so a lower number is gentler on your computer.")}
+              value={os?.maxConcurrentSpawns ?? DEFAULT_OPENSPEC_UI.maxConcurrentSpawns}
+              onChange={(v) => set((o) => { o.maxConcurrentSpawns = v; })}
+            />
+            <RowSelect
+              label={t("settings.openspecSkipUnchanged", undefined, "Skip unchanged changes")} testId="os-change-detection" keyName="openspec.changeDetection" def="Skip unchanged" width="w-48"
+              help={i18nT("settings.hint.changeDetection", undefined, "Skip unchanged re-reads a change only when its files changed. Always re-reads every change on every check.")}
+              value={os?.changeDetection ?? DEFAULT_OPENSPEC_UI.changeDetection}
+              options={[
+                { value: "mtime", label: t("settings.openspecSkip", undefined, "Skip unchanged") },
+                { value: "always", label: t("settings.openspecAlways", undefined, "Always re-read") },
+              ]}
+              onChange={(v) => set((o) => { o.changeDetection = v as "mtime" | "always"; })}
+            />
+          </Advanced>
+
                 {/* Default switch = config draft (Save Bar); the per-cwd actions
                     write immediately and are NOT a Save Bar source.
                     See change: add-pi-spec-driven-schema. */}
@@ -95,6 +77,8 @@ export function OpenSpecPage() {
                     c.openspec.workflowSchema = { defaultForNewProjects: v };
                   })}
                 />
+        </>
+      )}
     </>
   );
 }

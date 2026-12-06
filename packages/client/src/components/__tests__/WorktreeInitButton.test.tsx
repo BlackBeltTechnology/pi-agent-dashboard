@@ -69,7 +69,7 @@ describe("WorktreeInitButton", () => {
     expect(screen.queryByTestId("worktree-init-btn")).toBeNull();
   });
 
-  it("untrusted hook → two-action trust dialog; 'Always trust' re-runs with confirmHash + project scope", async () => {
+  it("untrusted hook → setup-script prompt; 'Always for this folder' re-runs with confirmHash + project scope", async () => {
     fetchWorktreeInitStatus.mockResolvedValue({ hasHook: true, needsInit: true, trusted: false });
     runWorktreeInit
       .mockResolvedValueOnce({ ok: false, untrusted: true, hook, hash: "abc123" })
@@ -78,21 +78,20 @@ describe("WorktreeInitButton", () => {
     await waitFor(() => screen.getByTestId("worktree-init-btn"));
 
     fireEvent.click(screen.getByTestId("worktree-init-btn"));
-    // Trust dialog names the gate and offers both affirmative actions.
-    await waitFor(() => screen.getByText(/test ! -d node_modules/));
-    expect(screen.getByTestId("worktree-init-trust-session")).toBeTruthy();
-    expect(screen.getByTestId("worktree-init-trust-always")).toBeTruthy();
+    await waitFor(() => screen.getByTestId("hook-dialog"));
+    expect(screen.getByText("npm ci")).toBeTruthy();
+    expect(screen.getByTestId("hook-once")).toBeTruthy();
+    expect(screen.getByTestId("hook-always")).toBeTruthy();
     expect(runWorktreeInit).toHaveBeenCalledTimes(1);
     expect(runWorktreeInit.mock.calls[0][0].confirmHash).toBeUndefined();
 
-    // "Always trust" → re-run carries confirmHash + scope "project".
-    fireEvent.click(screen.getByTestId("worktree-init-trust-always"));
+    fireEvent.click(screen.getByTestId("hook-always"));
     await waitFor(() => expect(runWorktreeInit).toHaveBeenCalledTimes(2));
     expect(runWorktreeInit.mock.calls[1][0].confirmHash).toBe("abc123");
     expect(runWorktreeInit.mock.calls[1][0].scope).toBe("project");
   });
 
-  it("untrusted hook → 'Trust until dashboard restarts' re-runs with confirmHash + session scope", async () => {
+  it("untrusted hook → 'Run once' re-runs with confirmHash + once scope (the session scope choice is retired)", async () => {
     fetchWorktreeInitStatus.mockResolvedValue({ hasHook: true, needsInit: true, trusted: false });
     runWorktreeInit
       .mockResolvedValueOnce({ ok: false, untrusted: true, hook, hash: "abc123" })
@@ -100,11 +99,11 @@ describe("WorktreeInitButton", () => {
     render(<WorktreeInitButton cwd="/repo" />);
     await waitFor(() => screen.getByTestId("worktree-init-btn"));
     fireEvent.click(screen.getByTestId("worktree-init-btn"));
-    await waitFor(() => screen.getByTestId("worktree-init-trust-session"));
-    fireEvent.click(screen.getByTestId("worktree-init-trust-session"));
+    await waitFor(() => screen.getByTestId("hook-once"));
+    fireEvent.click(screen.getByTestId("hook-once"));
     await waitFor(() => expect(runWorktreeInit).toHaveBeenCalledTimes(2));
     expect(runWorktreeInit.mock.calls[1][0].confirmHash).toBe("abc123");
-    expect(runWorktreeInit.mock.calls[1][0].scope).toBe("session");
+    expect(runWorktreeInit.mock.calls[1][0].scope).toBe("once");
   });
 
   it("renders a failure card when the run fails", async () => {

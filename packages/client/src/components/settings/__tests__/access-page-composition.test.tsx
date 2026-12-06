@@ -110,7 +110,7 @@ describe("settings access page", () => {
   // 7.1 — the tab is in the nav rail and routes to its page id.
   it("adds Folder access to the nav and routes /settings/folder-access", async () => {
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
+    await waitFor(() => screen.getByTestId("appearance-theme-section"));
 
     gotoPage("Folder access");
     await waitFor(() => expect(window.location.pathname).toBe("/settings/folder-access"));

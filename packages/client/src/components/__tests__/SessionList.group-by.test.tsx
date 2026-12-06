@@ -169,16 +169,16 @@ describe("lane rendering", () => {
 });
 
 describe("header chip + folder menu", () => {
-  it("inherited mode shows '· default'; activating it opens the menu focused on the checked radio", () => {
-    render(<List sessions={statusMix()} groupByPrefs={prefs({ defaultGroupBy: "status" })} />);
+  it("AF37: inherited mode shows '· default'; activating the indicator opens Folder settings › Session cards focused on group-by", () => {
+    const onOpenDirectorySettings = vi.fn();
+    render(<List sessions={statusMix()} groupByPrefs={prefs({ defaultGroupBy: "status" })} onOpenDirectorySettings={onOpenDirectorySettings} />);
     const chip = screen.getByTestId(`folder-group-by-chip-${CWD}`);
     expect(chip.textContent).toContain("Status");
     expect(chip.textContent).toContain("default");
     fireEvent.click(chip);
-    const checked = screen.getByTestId("folder-menu-radio-group-by-default");
-    expect(checked.getAttribute("aria-checked")).toBe("true");
-    expect(checked.textContent).toContain("Use default (Status)");
-    expect(document.activeElement).toBe(checked);
+    expect(onOpenDirectorySettings).toHaveBeenCalledWith(CWD, "session-cards", "group-by");
+    // The folder menu no longer carries the grouping choices.
+    expect(screen.queryByTestId("folder-menu-radio-group-by-default")).toBeNull();
   });
 
   it("chip stays visible when the folder is collapsed", () => {
@@ -186,16 +186,10 @@ describe("header chip + folder menu", () => {
     expect(screen.getByTestId(`folder-group-by-chip-${CWD}`).textContent).not.toContain("default");
   });
 
-  it("selecting a mode sends the explicit target; Use default sends null", () => {
-    const onSet = vi.fn();
-    render(<List sessions={statusMix()} groupByPrefs={prefs({ folderGroupBy: { [CWD]: "location" } })} onSetFolderGroupBy={onSet} />);
+  it("the folder menu no longer carries Group sessions by (moved to Folder settings, AE49/AE56)", () => {
+    render(<List sessions={statusMix()} groupByPrefs={prefs({ folderGroupBy: { [CWD]: "location" } })} />);
     fireEvent.click(screen.getByTestId(`folder-actions-menu-${CWD}`));
-    expect(screen.getByTestId("folder-menu-radio-group-by-location").getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(screen.getByTestId("folder-menu-radio-group-by-status"));
-    expect(onSet).toHaveBeenLastCalledWith(CWD, "status");
-    fireEvent.click(screen.getByTestId(`folder-actions-menu-${CWD}`));
-    fireEvent.click(screen.getByTestId("folder-menu-radio-group-by-default"));
-    expect(onSet).toHaveBeenLastCalledWith(CWD, null);
+    expect(screen.queryByTestId("folder-menu-radio-group-by-location")).toBeNull();
     expect(screen.queryByTestId("folder-menu-item-urgency-sort")).toBeNull();
   });
 });
@@ -403,11 +397,10 @@ describe("accordion compact folders have no Group-by row", () => {
     expect(chip()).toBeNull();
   });
 
-  it("S31: a compact folder has no indicator, but its menu still offers Group by with the current mode checked", () => {
+  it("S31: a compact folder has no indicator, and its menu no longer offers Group by", () => {
     compact("status", false);
     expect(chip()).toBeNull();
     fireEvent.click(screen.getByTestId(`folder-actions-menu-${CWD}`));
-    expect(screen.getByTestId("folder-menu-radio-group-by-status").getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByTestId("folder-menu-radio-group-by-location").getAttribute("aria-checked")).toBe("false");
+    expect(screen.queryByTestId("folder-menu-radio-group-by-status")).toBeNull();
   });
 });

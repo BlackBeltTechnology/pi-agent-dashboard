@@ -79,12 +79,15 @@ describe("settings route pattern", () => {
     expect(matchAt("/settings/plugins/roles/extra", SETTINGS_PATTERN)[0]).toBe(false);
   });
 
-  // (test-plan #E7) — the folder-scoped route keeps ONE optional segment, so a
-  // `plugins/flows` tail cannot resolve there.
-  it("leaves the folder-scoped settings route at a single optional segment", () => {
-    const folderPattern = "/folder/:encodedCwd/settings/:page?";
-    const [match] = matchAt("/folder/L3RtcA/settings/plugins/flows", folderPattern);
-    expect(match).toBe(false);
+  // (test-plan #E7, retired by url-routing "Folder settings carries a :sub") — the folder route now
+  // carries `:page?/:sub?` (Library tab), still no third segment, and `plugins` is not a folder page.
+  it("gives the folder-scoped settings route a page and a sub segment", () => {
+    const folderPattern = "/folder/:encodedCwd/settings/:page?/:sub?";
+    const [match, subParams] = matchAt("/folder/L3RtcA/settings/library/agents", folderPattern);
+    expect(match).toBe(true);
+    expect(subParams?.sub).toBe("agents");
+    const [tooDeep] = matchAt("/folder/L3RtcA/settings/library/agents/x", folderPattern);
+    expect(tooDeep).toBe(false);
 
     // A bare `plugins` there falls through the existing invalid-page fallback,
     // because `plugins` is not in VALID_FOLDER_SETTINGS_PAGES.
@@ -97,7 +100,6 @@ describe("settings route pattern", () => {
     const decl = app.match(/const VALID_FOLDER_SETTINGS_PAGES = \[(.*?)\]/s);
     expect(decl, "VALID_FOLDER_SETTINGS_PAGES not found in App.tsx").toBeTruthy();
     expect(decl![1]).not.toContain('"plugins"');
-    // And the folder route must still carry exactly one optional segment.
-    expect(app).toContain('useRoute("/folder/:encodedCwd/settings/:page?")');
+    expect(app).toContain('"/folder/:encodedCwd/settings/:page?/:sub?"');
   });
 });

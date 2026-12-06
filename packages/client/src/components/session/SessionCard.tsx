@@ -12,7 +12,6 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { createPortal } from "react-dom";
 import { getApiBase } from "../../lib/api/api-context.js";
 import { isComposerWorking } from "../../lib/chat/composer-liveness.js";
-import { buildFolderSettingsUrl } from "../../lib/nav/route-builders.js";
 import { openExternalUrl, SafeLink } from "../../lib/nav/safe-navigation.js";
 import { useTrackedNavigate } from "../../lib/nav/useTrackedNavigate.js";
 import {
@@ -967,7 +966,6 @@ export function SessionCard({
   const showStatus = useCardSectionVisible(session, "status");
   const showProcess = useCardSectionVisible(session, "process");
   const showMemory = useCardSectionVisible(session, "memory");
-  const sectionFolderPath = session.gitWorktree?.mainPath || session.cwd;
   const processList = processes ?? EMPTY_PROCESSES;
   // Suppress purple `card-input-stripes` when a widget-bar slot owns the
   // pending prompt. Plugin-agnostic. See change: fix-flows-plugin-polish (B1).
@@ -1164,7 +1162,8 @@ export function SessionCard({
       push: () => { void import("../worktree/worktree-runners.js").then((m) => m.runWorktreePush(session.cwd)).then(toastOutcome); },
       openPr: () => { void import("../worktree/worktree-runners.js").then((m) => m.runWorktreeOpenPr(session.cwd)).then(toastOutcome); },
       openUrl: (url) => { openExternalUrl(url); },
-      openCardSections: () => navigate(buildFolderSettingsUrl(sectionFolderPath, "cards")),
+      // The card menu opens the GLOBAL Session cards page (redesign-settings-ux-and-onboarding, test-plan AF36).
+      openCardSections: () => navigate("/settings/session-cards"),
     };
     return {
       working,
@@ -1188,7 +1187,7 @@ export function SessionCard({
       actions,
     };
     // biome-ignore lint/correctness/useExhaustiveDependencies: live re-derive while open
-  }, [menuOpen, session, working, mergeIsPrimary, isHidden, showSpawn, canRename, canArchive, openspecChanges, openspecReadiness, openspecHasDir, openspecInitialized, openspecPending, openspecConfig, attachmentResolution, ghAvailable, dirtyStatus, onResume, onSpawnSibling, onSpawnWorktree, onShutdown, onSendPrompt, onAttachProposal, onDetachProposal, onReadArtifact, onBulkArchive, onArchive, attachedName, navigate, sectionFolderPath, toastOutcome, openCommitDialog]);
+  }, [menuOpen, session, working, mergeIsPrimary, isHidden, showSpawn, canRename, canArchive, openspecChanges, openspecReadiness, openspecHasDir, openspecInitialized, openspecPending, openspecConfig, attachmentResolution, ghAvailable, dirtyStatus, onResume, onSpawnSibling, onSpawnWorktree, onShutdown, onSendPrompt, onAttachProposal, onDetachProposal, onReadArtifact, onBulkArchive, onArchive, attachedName, navigate, toastOutcome, openCommitDialog]);
 
   const onCardContextMenu = (e: React.MouseEvent) => {
     if (isRenaming) return;

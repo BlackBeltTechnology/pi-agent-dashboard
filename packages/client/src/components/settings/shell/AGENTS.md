@@ -12,3 +12,5 @@ Files in this directory. One row per source file. See change: redesign-settings-
 | `UnsavedChangesDialog.tsx` | Save / Discard / Cancel dialog for dirty navigation. |
 | `rail-model.ts` | Pure rail/list model: `buildRailModel`, `matchPages`, `pluginNavHealth`. Five groups + Add-on settings; promoted add-ons after Model proxy. |
 | `useIsPhone.ts` | `useIsPhone()` below `md` via `matchMedia`; desktop when absent (jsdom). |
+
+`buildRailModel({ defaultModelMissing })`: Default model & roles item gets pill `nav-default-model-not-set` "Not set" while no Default model is saved. See change: redesign-settings-ux-and-onboarding (10.3).

@@ -1,5 +1,7 @@
+import { SettingsNotice } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { useI18n } from "../../../lib/i18n/i18n.js";
 import { type ResourcePageId, ScopedResourceGrid } from "../../resource/ScopedResourceGrid.js";
+import { BTN } from "../kit/index.js";
 import { useSettingsPage } from "./page-context.js";
 import { PageTabs } from "./page-tabs.js";
 import { LIBRARY_TABS } from "./registry.js";
@@ -7,7 +9,8 @@ import { LIBRARY_TABS } from "./registry.js";
 /** Extend › Library: global skills, agents, prompts and terminal themes as route-backed tabs. */
 export function LibraryPage() {
   const { t } = useI18n();
-  const { libraryTab, piResources, resourceActivation } = useSettingsPage();
+  const { libraryTab, piResources, requestRailNavigate, resourceActivation } = useSettingsPage();
+
   const labels: Record<string, string> = {
     skills: t("common.skills", undefined, "Skills"),
     agents: t("common.agents", undefined, "Agents"),
@@ -22,6 +25,17 @@ export function LibraryPage() {
         active={libraryTab}
         basePath="/settings/library"
       />
+      {libraryTab === "themes" && (
+        <div className="mb-3">
+          <SettingsNotice
+            tone="info"
+            testId="library-themes-note"
+            actions={<button type="button" className={BTN} onClick={() => requestRailNavigate("/settings/appearance")}>{t("settings.openAppearance", undefined, "Open Appearance")}</button>}
+          >
+            {t("settings.terminalThemesNote", undefined, "These colour pi's terminal, not this dashboard.")}
+          </SettingsNotice>
+        </div>
+      )}
       <ScopedResourceGrid
         page={libraryTab as ResourcePageId}
         data={piResources.data}

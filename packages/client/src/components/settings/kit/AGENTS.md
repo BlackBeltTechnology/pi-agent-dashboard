@@ -17,3 +17,5 @@ Files in this directory. One row per source file. See change: redesign-settings-
 | `Segmented.tsx` | `Segmented` radiogroup for 2-4 choices. |
 | `index.ts` | Barrel: every kit part + `BTN`, `BTN_PRIMARY`, `CONTROL` class recipes. Tokens only; promoted from `mockups/_locate/settings-next.tsx`. |
 | `styles.ts` | Shared class recipes `CONTROL`, `BTN`, `BTN_PRIMARY` (one primary per page). |
+| `Switch.tsx` | `Switch` (`role=switch`) for every on/off setting. See change: redesign-settings-ux-and-onboarding. |
+| `NumberInput.tsx` | Text-valued number box, unit inside, `invalid`, optional `testId`. See change: redesign-settings-ux-and-onboarding. |

@@ -193,7 +193,7 @@ describe("plugin settings routes", () => {
   // (test-plan #E2)
   it("resolves the bare /settings/plugins route to the activation index", async () => {
     await mount("/settings/plugins", [pluginRow({ id: "budget", displayName: "Budget" })]);
-    expect(await screen.findByTestId("plugins-section")).toBeTruthy();
+    expect(await screen.findByTestId("addons-tabs")).toBeTruthy();
     expect(screen.queryByTestId("plugin-settings-page-budget")).toBeNull();
     expect(screen.queryByTestId("plugin-not-found-notice")).toBeNull();
   });
@@ -202,7 +202,7 @@ describe("plugin settings routes", () => {
   it("falls back to the index with a notice for an unknown plugin id", async () => {
     await mount("/settings/plugins/not-installed", [pluginRow({ id: "budget" })]);
     expect(await screen.findByTestId("plugin-not-found-notice")).toBeTruthy();
-    expect(screen.getByTestId("plugins-section")).toBeTruthy();
+    expect(screen.getByTestId("addons-tabs")).toBeTruthy();
     expect(window.location.pathname).toBe("/settings/plugins/not-installed");
   });
 
@@ -217,7 +217,7 @@ describe("plugin settings routes", () => {
   it("ignores a trailing segment on a non-plugins page", async () => {
     await mount("/settings/server/anything", []);
     await waitFor(() => {
-      expect(screen.getByTestId("settings-content").textContent).toContain("HTTP Port");
+      expect(screen.getByTestId("settings-content").textContent).toContain("Web port");
     });
     expect(window.location.pathname).toBe("/settings/server/anything");
   });
@@ -408,7 +408,7 @@ describe("intent-only plugins are first-class", () => {
     broadcastSettingsIntent("intentional");
     const rail = screen.getByTestId("settings-nav-rail");
     await waitFor(() => {
-      expect(screen.getByTestId("plugins-section")).toBeTruthy();
+      expect(screen.getByTestId("addons-tabs")).toBeTruthy();
     });
     expect(within(rail).queryByTestId("nav-plugin-intentional")).toBeNull();
   });
@@ -468,10 +468,10 @@ describe("promoted plugin pages", () => {
   it("X2: a promoted plugin that is not installed does not appear; its URL falls back to the index", async () => {
     await mount("/settings/plugins/budget", [pluginRow({ id: "flows", displayName: "Flows" })]);
     expect(await screen.findByTestId("plugin-not-found-notice")).toBeTruthy();
-    expect(screen.getByTestId("plugins-section")).toBeTruthy();
+    expect(screen.getByTestId("addons-tabs")).toBeTruthy();
     const rail = screen.getByTestId("settings-nav-rail");
     const models = within(rail).getByTestId("settings-nav-group-models");
-    expect(Array.from(models.querySelectorAll("button")).map((b) => (b.textContent ?? "").trim())).toEqual([
+    expect(Array.from(models.querySelectorAll("button")).map((b) => (b.textContent ?? "").trim().replace(/Not set.*$/, ""))).toEqual([
       "Providers",
       "Default model & roles",
       "Model proxy",

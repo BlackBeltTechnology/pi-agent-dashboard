@@ -399,7 +399,7 @@ describe("Save bar (task 8.7)", () => {
     await open("/settings/server");
     fireEvent.change(await screen.findByDisplayValue("8000"), { target: { value: "8100" } });
     gotoPage("Chat");
-    fireEvent.click(await screen.findByRole("switch", { name: "Token stats bar" }));
+    fireEvent.click(await screen.findByRole("switch", { name: "Token and cost line" }));
     await screen.findByTestId("nav-dirty-chat");
     fireEvent.click(screen.getByTestId("save-btn"));
     await screen.findByTestId("settings-save-error");
@@ -425,7 +425,11 @@ describe("Save bar (task 8.7)", () => {
     expect(rail().querySelectorAll("[data-testid^='nav-dirty-']")).toHaveLength(1);
     fireEvent.click(screen.getByTestId("discard-btn"));
     gotoPage("Overview");
-    fireEvent.change(await screen.findByTestId("bypass-urls-textarea"), { target: { value: "/webhooks/" } });
+    await screen.findByTestId("who-can-reach");
+    fireEvent.click(within(screen.getByTestId("settings-advanced")).getByRole("button", { name: /Advanced/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Add path" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Paths that skip sign-in" }), { target: { value: "/webhooks/" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
     await screen.findByTestId("nav-dirty-security-overview");
     expect(rail().querySelectorAll("[data-testid^='nav-dirty-']")).toHaveLength(1);
     fireEvent.click(screen.getByTestId("discard-btn"));
@@ -443,6 +447,7 @@ describe("19.24 AE24 advisory remediation writes the owning page's key", () => {
       data: { ...baseConfig, trustedNetworks: ["192.168.1.0/24"], reachability: { resolvedBindHost: "127.0.0.1", pendingBindHost: "127.0.0.1", bindHostSource: "config" } },
     });
     await open("/settings/devices");
+    fireEvent.click(within(await screen.findByTestId("settings-advanced")).getByRole("button", { name: /Advanced/ }));
     const fix = await screen.findByTestId("unreachable-advisory-listen-all");
     // The Devices page offers the one remediation, never the Server page's listen-interface choice.
     expect(screen.queryByTestId("listen-interface-field")).toBeNull();

@@ -299,6 +299,12 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
   useEffect(() => {
     // 1) a known page id: an alias (or an id carrying a consumed sub-segment) is rewritten to its
     //    canonical path with `replace`; a canonical id is left exactly as typed.
+    // The old Session card sections pointer (`/settings/general?scroll=card-sections-settings`) lands on Session cards
+    // (redesign-settings-ux-and-onboarding, test-plan AE54).
+    if (routePage === "general" && new URLSearchParams(window.location.search).get("scroll") === "card-sections-settings") {
+      navigate(`/settings/session-cards${window.location.search}`, { replace: true });
+      return;
+    }
     if (resolvedRoute) {
       // An alias keeps the query, so an old deep link's one-shot `?scroll=` is still consumed.
       if (resolvedRoute.page !== routePage) navigate(`${settingsPath(resolvedRoute)}${window.location.search}`, { replace: true });
@@ -650,7 +656,7 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
   }, [loading, config, activePath, externalScroll, resolvedRoute, routePage, navigate]);
   // The runtime row + advisory share one navigate-then-scroll affordance.
   const navigateToRuntimePicker = useCallback(() => {
-    requestRailNavigate("/settings/developer", "pi-runtime-section");
+    requestRailNavigate("/settings/pi", "pi-runtime-card");
   }, [requestRailNavigate]);
   // One `/api/health` poller per panel (the hook is instance-scoped): its
   // `compatibility` feeds the advisory, its `piRuntime` the status row.

@@ -116,6 +116,8 @@ interface Props {
   onAllowedHostsChange: (hosts: string[]) => void;
   /** Route navigation for the derived-row source links. */
   onNavigate: (path: string) => void;
+  /** Show only the read-only parts (admitted hosts, recent refusals): the mode and extra-host editors live elsewhere. */
+  observedOnly?: boolean;
 }
 
 /**
@@ -143,6 +145,7 @@ export function AllowedHostsSection({
   onModeChange,
   onAllowedHostsChange,
   onNavigate,
+  observedOnly = false,
 }: Props) {
   const { t } = useI18n();
   const extraId = useId();
@@ -243,10 +246,13 @@ export function AllowedHostsSection({
 
   return (
     <section data-testid="allowed-hosts-section">
+      {!observedOnly && (
       <h2 className="text-sm font-semibold text-[var(--text-primary)] mb-3 pb-1 border-b border-[var(--border-secondary)]">
         {t("settings.hostGate.title", undefined, "Allowed hostnames")}
       </h2>
+      )}
       <div className="space-y-3">
+        {!observedOnly && (<>
         <p className="max-w-[56ch] text-xs text-[var(--text-secondary)]">
           {t(
             "settings.hostGate.intro",
@@ -319,6 +325,8 @@ export function AllowedHostsSection({
           )}
         </div>
 
+        </>)}
+
         {/* 2. Currently admitted — read-only, derived server-side; rows link to
             their source page instead of offering a remove (D2: one home per name). */}
         <div>
@@ -377,6 +385,7 @@ export function AllowedHostsSection({
           )}
         </div>
 
+        {!observedOnly && (<>
         {/* 3. Additional hostnames — the Allowed Users field contract; validates
             on blur with the gate's own regex, stating the exact fix. */}
         <div>
@@ -419,6 +428,8 @@ export function AllowedHostsSection({
             </p>
           )}
         </div>
+
+        </>)}
 
         {/* 4. Recent refusals — the refusal ring; Allow appends to the draft
             allow-list (persisted by the panel Save, never a side write). */}

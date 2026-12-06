@@ -13,5 +13,7 @@ export { type MenuAction, OverflowMenu } from "./OverflowMenu.js";
 export { PageHeader } from "./PageHeader.js";
 export { FlashCtx, type NoteTone, Row } from "./Row.js";
 export { Section } from "./Section.js";
+export { NumberInput } from "./NumberInput.js";
 export { Segmented } from "./Segmented.js";
+export { Switch } from "./Switch.js";
 export { BTN, BTN_PRIMARY, CONTROL } from "./styles.js";

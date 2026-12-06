@@ -11,7 +11,7 @@
  * add-lan-knock-pairing (design D10), close-container-loopback-impersonation (D3),
  * surface-network-denial-on-health (a 200 `networkAccess` verdict is a denial too).
  */
-import { LOCAL_PROOF_REQUIRED } from "@blackbelt-technology/pi-dashboard-shared/local-proof-signal.js";
+import { LOCAL_PROOF_EXPIRED, LOCAL_PROOF_REQUIRED } from "@blackbelt-technology/pi-dashboard-shared/local-proof-signal.js";
 import { NETWORK_NOT_ALLOWED } from "@blackbelt-technology/pi-dashboard-shared/network-denial-signal.js";
 import { useEffect, useState } from "react";
 import type { ConnectionStatus } from "./useWebSocket.js";
@@ -23,7 +23,12 @@ export interface NetworkDenied {
   hint?: string;
   /** `local_proof_required`: the strict default refuses this tab until `pi-dashboard open` authorizes it. */
   reason?: "local_proof_required";
+  /** `local_proof_required` only: the browser WAS authorized and the authorization lapsed (distinct copy). */
+  expired?: boolean;
 }
+
+/** Re-probe cadence while the lockout screen shows, so it unlocks itself soon after `pi-dashboard open`. */
+export const LOCKOUT_POLL_MS = 2_000;
 
 export interface UseNetworkDeniedOptions {
   /** Re-probe cadence while offline. Default 10 s. */
@@ -38,8 +43,8 @@ async function probeNetworkDenied(apiBase: string, fetchImpl: typeof fetch): Pro
     // Strict default: `/api/health` answers 200 to a bare-loopback tab but says it needs proof.
     if (res.status === 200) {
       const ok = (await res.json().catch(() => null)) as { localProof?: unknown; networkAccess?: { error?: unknown; hint?: unknown } | null } | null;
-      if (ok?.localProof === LOCAL_PROOF_REQUIRED) {
-        return { reason: "local_proof_required", hint: `Run \`${LOCAL_PROOF_COMMAND}\` on this machine to authorize this browser.` };
+      if (ok?.localProof === LOCAL_PROOF_REQUIRED || ok?.localProof === LOCAL_PROOF_EXPIRED) {
+        return { reason: "local_proof_required", ...(ok.localProof === LOCAL_PROOF_EXPIRED ? { expired: true } : {}), hint: `Run \`${LOCAL_PROOF_COMMAND}\` on this machine to authorize this browser.` };
       }
       // The server's verdict for THIS caller: its network guard would refuse the request.
       // See change: surface-network-denial-on-health (D6).
@@ -67,7 +72,8 @@ export function useNetworkDenied(
   opts: UseNetworkDeniedOptions = {},
 ): NetworkDenied | null {
   const [denied, setDenied] = useState<NetworkDenied | null>(null);
-  const intervalMs = opts.intervalMs ?? 10_000;
+  const lockedOut = denied?.reason === "local_proof_required";
+  const intervalMs = opts.intervalMs ?? (lockedOut ? LOCKOUT_POLL_MS : 10_000);
   const fetchImpl = opts.fetchImpl;
 
   useEffect(() => {

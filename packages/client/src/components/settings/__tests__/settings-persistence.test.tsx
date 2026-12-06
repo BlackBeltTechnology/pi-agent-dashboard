@@ -67,7 +67,7 @@ const configPuts = () => calls.filter((c) => c.url === "/api/config" && c.method
 
 async function openPanel(page = "Appearance") {
   render(<SettingsPanel />);
-  await waitFor(() => screen.getByText("Interface"));
+  await waitFor(() => screen.getByTestId("appearance-theme-section"));
   if (page !== "Appearance") gotoPage(page);
 }
 
@@ -88,6 +88,12 @@ async function toggle(label: string | RegExp) {
   fireEvent.click(btn);
 }
 
+/** Chat › Advanced › Show raw bridge events (the disclosure is collapsed by default). */
+async function toggleDebugEvents() {
+  fireEvent.click(await screen.findByRole("button", { name: /^Advanced/ }));
+  fireEvent.click(await screen.findByRole("switch", { name: "Show raw bridge events" }));
+}
+
 describe("settings persistence after the reorganisation", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -102,7 +108,7 @@ describe("settings persistence after the reorganisation", () => {
   // test-plan #F15 — the whole point of deleting the instant-apply toggle.
   it("buffers a debug-events toggle instead of PATCHing immediately", async () => {
     await openPanel("Chat");
-    await toggle("Debug events");
+    await toggleDebugEvents();
 
     // No write yet — the old DebugToolsToggle would have PATCHed here.
     expect(prefsPatches()).toHaveLength(0);
@@ -186,7 +192,7 @@ describe("settings persistence after the reorganisation", () => {
   it("keeps the panel dirty-guarded after dashboardName moved to General", async () => {
     await openPanel();
 
-    const input = screen.getByText("PWA Display Name").closest("div")!.querySelector("input")!;
+    const input = screen.getByRole("textbox", { name: "App name" });
     fireEvent.change(input, { target: { value: "laptop" } });
     await waitFor(() => screen.getByTestId("settings-save-bar"));
 
@@ -205,7 +211,7 @@ describe("settings persistence after the reorganisation", () => {
     global.fetch = mockFetch({ configPut: () => Promise.resolve({ ok: false, json: () => Promise.resolve({ success: false, error: "boom" }) }) });
     await openPanel();
 
-    const input = screen.getByText("PWA Display Name").closest("div")!.querySelector("input")!;
+    const input = screen.getByRole("textbox", { name: "App name" });
     fireEvent.change(input, { target: { value: "laptop" } });
     fireEvent.click(await waitFor(() => screen.getByTestId("save-btn")));
 
@@ -222,7 +228,7 @@ describe("settings persistence after the reorganisation", () => {
     global.fetch = mockFetch({ configPut: () => stalled });
     await openPanel();
 
-    const input = screen.getByText("PWA Display Name").closest("div")!.querySelector("input")!;
+    const input = screen.getByRole("textbox", { name: "App name" });
     fireEvent.change(input, { target: { value: "laptop" } });
 
     const btn = await waitFor(() => screen.getByTestId("save-btn"));
@@ -239,7 +245,7 @@ describe("settings persistence after the reorganisation", () => {
     global.fetch = mockFetch({ prefsPatch: () => Promise.resolve({ ok: false, json: () => Promise.resolve({ success: false }) }) });
     await openPanel("Chat");
 
-    await toggle("Debug events");
+    await toggleDebugEvents();
     fireEvent.click(await waitFor(() => screen.getByTestId("save-btn")));
 
     await waitFor(() => expect(prefsPatches()).toHaveLength(1));
@@ -295,7 +301,7 @@ const providersDeletes = () => providerCalls.filter((c) => c.url.includes("/api/
 
 async function openPanelOnProviders(probe = false) {
   render(probe ? <><SettingsPanel /><ReadyProbe /></> : <SettingsPanel />);
-  await waitFor(() => screen.getByText("Interface"));
+  await waitFor(() => screen.getByTestId("appearance-theme-section"));
   gotoPage("Providers");
 }
 

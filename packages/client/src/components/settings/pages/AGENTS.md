@@ -4,30 +4,31 @@ Files in this directory. One row per source file. See change: redesign-settings-
 
 | File | Purpose |
 |------|---------|
-| `AddOnsPage.tsx` | Extend › Add-ons: packages, plugin activation list, pi extensions; fallback body + `PluginNotFoundNotice` for `/settings/plugins/<unknown>`. |
+| `AddOnsPage.tsx` | Extend › Add-ons: `UnifiedPackagesSection` catalog (Installed · Browse · ⚠ tabs; plugin switches are catalog rows, no separate plugin list) + pi extensions grid; fallback body + `PluginNotFoundNotice` for `/settings/plugins/<unknown>`. Test fixtures hidden unless Developer › Show test fixtures. See change: redesign-settings-ux-and-onboarding. |
 | `AgentInstructionsPage.tsx` | Workspace › Agent instructions: `InstructionsPage` (full-bleed split editor). |
-| `AppearancePage.tsx` | Workspace › Appearance: language + PWA app name (`dashboardName`). |
-| `ChatPage.tsx` | Workspace › Chat: editor large-file limit + `DisplayPrefsSection`. |
-| `DefaultModelPage.tsx` | Models › Default model & roles: Default model + thinking level callout (moved off Sessions). |
-| `DeveloperPage.tsx` | System › Developer: dev toggles, diagnostics, runtime pickers, tools. |
-| `DevicesPage.tsx` | Security & access › Devices: `TrustedNetworksSection`, pair-device link, paired devices, users. |
+| `AppearancePage.tsx` | Workspace › Appearance: Theme (mode + palette, per browser, instant), Language, Home screen app name (`dashboardName`, Save bar), Terminal themes Advanced → Library › Themes. Standalone mount wraps own `ThemeProvider`. See change: redesign-settings-ux-and-onboarding. (12.1) |
+| `ChatPage.tsx` | Workspace › Chat: `DisplayPrefsSection` with `files` slot = Files section (large-file limit, keeps `editor-large-file-limit-input/-error` ids). See change: redesign-settings-ux-and-onboarding. (12.1) |
+| `DefaultModelPage.tsx` | Models › Default model & roles: the ONE home of `defaultModel` + thinking level (`default-model`, `thinking` rows). Notice `no-default-model` + "Use claude-sonnet-5-5" (`RECOMMENDED_DEFAULT_MODEL`); catalogue/mirror/follow notes; Roles = roles plugin slot body + Advanced "Roles add-on" switch. See change: redesign-settings-ux-and-onboarding. |
+| `DeveloperPage.tsx` | System › Developer: dev-only notice, Build (`devBuildOnReload`, `keeperLog.capturePiOutput`), Add-ons (Show plugin internals, Show test fixtures via `useShowTestFixtures`, fixture list), Advanced (diagnostics, node runtime, tools, spawn failures, canvas). pi runtime picker moved to pi page. See change: redesign-settings-ux-and-onboarding. |
+| `DevicesPage.tsx` | Security & access › Devices: `TrustedNetworksSection`, pair-device link, paired devices, users. Rebuilt: migration banner, Pair a device (`GatewayPairQR`), Paired devices, How devices get in (no control), Advanced 4 (addresses link, Trust whole networks switch + `NetworkTrustNotices`, network list with suggestions + `UnreachableTrustedNetworksAdvisory` + block events, People who signed in). See change: redesign-settings-ux-and-onboarding. |
 | `FolderAccessPage.tsx` | Security & access › Folder access: access prompts, grants, pi trust mirror, agent path gate. |
-| `LibraryPage.tsx` | Extend › Library: Skills/Agents/Prompts/Terminal themes tabs `/settings/library/<tab>`. |
-| `ListenInterfaceField.tsx` | Listen-interface field (`hasGuardConfig`, `bindHostToMode`, `ListenInterfaceField`) for the Server page. |
-| `ModelProxyPage.tsx` | Models › Model proxy: `ModelProxySection` (`modelProxy`). |
-| `OpenSpecPage.tsx` | Extend › OpenSpec: polling knobs, profile, workflow schema. |
+| `LibraryPage.tsx` | Extend › Library: Skills/Agents/Prompts/Terminal themes tabs `/settings/library/<tab>`; themes tab note (`library-themes-note`) says they colour pi's terminal, not the dashboard. Skill Atlas entry = plugin slot on Skills tab. See change: redesign-settings-ux-and-onboarding. |
+| `ListenInterfaceField.tsx` | "Who can connect" Row (`server-bind`): mode select `listen-mode-select` (local / all / one interface), NIC select `listen-interface-select`, `listen-exposure-warning`; `hasGuardConfig`, `bindHostToMode`, `ListenInterfaceField`. See change: redesign-settings-ux-and-onboarding. |
+| `ModelProxyPage.tsx` | Models › Model proxy: `ModelProxySection` in a "Sharing" card (`model-proxy-card`). See change: redesign-settings-ux-and-onboarding. |
+| `OpenSpecPage.tsx` | Extend › OpenSpec: "Watch OpenSpec changes" switch (`openspec.enabled`); while off every other control unmounts; on: profile (card buttons), Advanced (Check every, Spread checks out, Checks at the same time, Skip unchanged), workflow schema. See change: redesign-settings-ux-and-onboarding. |
 | `OtherDashboardsPage.tsx` | System › Other dashboards: `ServersTab`. |
-| `PiPage.tsx` | System › pi: version advisory, runtime status row, pi `settings.json` editor. |
+| `PiPage.tsx` | System › pi: version advisory, "Pi runtime" card (`pi-runtime-card`, `pi <version>`, Change… opens `PiRuntimeSection` in place), then `PiSettingsPage`. See change: redesign-settings-ux-and-onboarding. |
 | `ProviderSection.tsx` | OAuth provider block of the sign-in section (`ProviderSection`, `TestState`). |
 | `ProvidersPage.tsx` | Models › Providers: `ProviderAuthSection`. |
 | `RemoteAccessPage.tsx` | Security & access › Remote access: tunnel (+ watchdog), Gateway page, sign-in providers, allowed users, redirect base. |
-| `SecretsPage.tsx` | Security & access › Secrets: Vault + sudo credential. |
-| `SecurityOverviewPage.tsx` | Security & access › Overview: paths that skip sign-in, allowed hostnames, Trusted Types. |
-| `ServerPage.tsx` | System › Server: ports, idle shutdown, heaps, memory limits, Restart section (`settings-restart-button`, `settings-restart-pending-dot`). |
+| `RowControls.tsx` | Kit-row controls: `RowSwitch`, `RowNumber` (unit inside, digits only), `RowSelect`. Test ids `<testId>-switch|-input|-select`. See change: redesign-settings-ux-and-onboarding. |
+| `SecretsPage.tsx` | Security & access › Secrets: Vault (old body, redesign pending) + "Remember sudo for" select (0/5/15/30/60, `sudoCredentialPrompt.cacheMinutes`, end note). Sudo enable/timeout controls no longer shown. See change: redesign-settings-ux-and-onboarding. Advanced keeps "Ask for sudo passwords in the dashboard" + "Answer within (seconds)". See change: redesign-settings-ux-and-onboarding. |
+| `SecurityOverviewPage.tsx` | Security & access › Overview: 3 trust presets (`OptionCard`, preview, written via Save through `applyPreset`), "Set up sign-in first" blocks only a CHANGE to From anywhere (`useSettingsInvalid`), saved-config posture rows with Change, Advanced (6: Host check, Extra allowed host names, Trusted Types, CSP env readout, Paths that skip sign-in, Open Devices); `hostGateEnvOverride` → Set by environment. See change: redesign-settings-ux-and-onboarding. Admitted hosts + Recent refusals (`AllowedHostsSection observedOnly`) live under Advanced; bypass paths validated (`validateBypassPath`). See change: redesign-settings-ux-and-onboarding. |
+| `ServerPage.tsx` | System › Server: Ports (Web port + live serving line, pi connection port, Who can connect), Idle shutdown, Memory (server heap), Remote access link, Advanced session memory limits (7 rows), Restart row (`settings-restart-button`, `data-restart-pending`, `settings-restart-pending-dot`). See change: redesign-settings-ux-and-onboarding. |
 | `ServersTab.tsx` | Known-servers section body for Other dashboards. |
 | `ServicesPage.tsx` | Extend › Services: list + Runtimes tab (`/settings/services/runtimes`). |
-| `SessionCardsPage.tsx` | Workspace › Session cards: `CardSectionsSection`. |
-| `SessionsPage.tsx` | Workspace › Sessions: strategy, list, lifecycle, heap, worktrees, retry, push, focus. |
+| `SessionCardsPage.tsx` | Session cards, global + Folder settings (same module, `useFolderScope()`). Plain names, 5 groups, live real-folder-card preview, instant WS writes, `DiffersChip` per global row; folder rows Global/Show/Hide + origin chips + Reset + Group sessions by (`?focus=group-by`). See change: redesign-settings-ux-and-onboarding. (12.2, 16.1) |
+| `SessionsPage.tsx` | Workspace › Sessions: Default model read-only link row (→ Default model & roles; 12.3 rest not redesigned yet), strategy, list, lifecycle, heap, worktrees, retry, push, focus. |
 | `SessionsToggles.tsx` | `WorktreeAutoInitToggle`, `AutoNameSessionsToggle` (buffered draft sources, page `sessions`). |
 | `addon-pages.ts` | Pure: `computeAddonSettingsPages` (Add-on settings A–Z, promoted Models pages, fixtures hidden, `BUILT_IN_HOME_PLUGINS` = roles, skill-atlas), `isTestFixturePlugin`. |
 | `lazy-parts.tsx` | Lazy chunks: `ServicesPages`, `VaultSection`, `RuntimeUpdatesSection`, `ElectronRuntimeUpdates`. |
@@ -36,3 +37,7 @@ Files in this directory. One row per source file. See change: redesign-settings-
 | `page-parts.tsx` | Legacy section parts kept for moved content: `Section`, `GatedGroup`, `HeapMbField`, `StoreHeapCouplingWarning`. New pages use `../kit`. |
 | `page-tabs.tsx` | `PageTabs` route-backed tablist (Library, Services). |
 | `registry.ts` | Page registry: `SETTINGS_GROUPS`, `SETTINGS_PAGES` (id, group, label, icon, ≤ 90 char sentence, `needsConfig`, `fullBleed`), `SETTINGS_PAGE_ALIASES`, `resolveSettingsRoute`, `settingsPath`, last page memory (`readLastSettingsPage`/`writeLastSettingsPage`, localStorage `dashboard:settings-last-page`, fault-safe), `LIBRARY_TABS`, `SERVICES_RUNTIMES_TAB`. Pure. |
+| `folder-registry.ts` | Folder settings pages (Add-ons, Library, Session cards, Agent instructions, Folder access), `FOLDER_PAGE_ALIASES`, `resolveFolderSettingsRoute`. See change: redesign-settings-ux-and-onboarding. (16.1) |
+| `folder-scope.tsx` | `FolderScopeProvider` / `useFolderScope()` (cwd, name, groupBy plumbing); `folderLeafName`. See change: redesign-settings-ux-and-onboarding. (16.1) |
+| `session-cards-model.ts` | Plain names/help/groups per card section id for the Session cards page. See change: redesign-settings-ux-and-onboarding. (12.2) |
+| `SessionCardsPreview.tsx` | Inert live preview: real `SessionList` folder card on example data, prefs-driven. See change: redesign-settings-ux-and-onboarding. (12.2) |

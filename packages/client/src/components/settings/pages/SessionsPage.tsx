@@ -7,16 +7,37 @@ import { DefaultGroupingField } from "../DefaultGroupingField.js";
 import { FocusSettingsSection } from "../FocusSettingsSection.js";
 import { PushNotificationsSection } from "../PushNotificationsSection.js";
 import { RetrySettingsSection } from "../RetrySettingsSection.js";
+import { Row } from "../kit/index.js";
 import { useConfigPage } from "./page-context.js";
 import { HeapMbField, Section } from "./page-parts.js";
 import { AutoNameSessionsToggle, WorktreeAutoInitToggle } from "./SessionsToggles.js";
 
 export function SessionsPage() {
   const { t } = useI18n();
-  const { archiveDaysInvalid, archiveSweepInvalid, config, gitSourceReadout, groupByPrefs, onSetDefaultGroupBy, setArchiveDaysInvalid, setArchiveSweepInvalid, setSessionHeapInvalid, setSpawnTimeoutInvalid, spawnTimeoutInvalid, update } = useConfigPage();
+  const { archiveDaysInvalid, archiveSweepInvalid, config, gitSourceReadout, groupByPrefs, onSetDefaultGroupBy, setArchiveDaysInvalid, setArchiveSweepInvalid, setSessionHeapInvalid, setSpawnTimeoutInvalid, spawnTimeoutInvalid, update, requestRailNavigate } = useConfigPage();
   return (
     <>
                 <Section title={t("settings.newSessionDefaults", undefined, "New session defaults")}>
+                  {/* Read-only: the Default model is set in ONE place (Default model & roles). */}
+                  <Row
+                    label={t("settings.defaultModel", undefined, "Default model")}
+                    testId="sessions-default-model-row"
+                    help={i18nT("settings.sessionsDefaultModelHelp", undefined, "Used for brand-new sessions. A resumed session keeps its own model. Set in one place only (Models › Default model & roles).")}
+                  >
+                    <span className="text-[13px] text-[var(--text-primary)]" data-testid="sessions-default-model-value">
+                      {config.defaultModel
+                        ? <><span className="font-mono">{config.defaultModel.split("/").pop()}</span>{config.defaultThinkingLevel ? ` · thinking ${config.defaultThinkingLevel}` : ""}</>
+                        : i18nT("settings.sessionsDefaultModelNone", undefined, "Not set")}
+                    </span>
+                    <button
+                      type="button"
+                      className="focus-ring text-[12px] font-semibold text-[var(--accent-primary)] hover:underline"
+                      data-testid="sessions-change-default-model"
+                      onClick={() => requestRailNavigate("/settings/default-model")}
+                    >
+                      {i18nT("settings.sessionsOpenInModels", undefined, "Open in Models")}
+                    </button>
+                  </Row>
                   <SelectField
                     hint={i18nT("settings.hint.sessionStrategy", undefined, "How +Session launches pi. Tmux keeps an attachable terminal you can join from a shell; headless runs detached and is lighter.")}
                     label={t("settings.spawnStrategy", undefined, "+Session Strategy")}

@@ -11,9 +11,11 @@
  * See change: add-dashboard-model-proxy.
  */
 
+import { SettingsStatusPill } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { mdiClipboardCheckOutline, mdiClose, mdiDragVertical, mdiPlus, mdiRefresh, mdiTrashCan } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import React, { useCallback, useEffect, useState } from "react";
+import { useLocation } from "wouter";
 import {
   type CreateApiKeyResult,
   createApiKey,
@@ -25,6 +27,7 @@ import {
 } from "../../lib/api/model-proxy-api.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { copyText } from "../../lib/util/clipboard.js";
+import { Advanced, BTN, CONTROL, Row } from "./kit/index.js";
 import { ModelSelector } from "./ModelSelector.js";
 
 // ── Types ────────────────────────────────────────────────────────────────
@@ -391,6 +394,8 @@ function KeyRow({ entry, onRevoke, onDelete }: KeyRowProps) {
 
 export function ModelProxySection({ config, onChange, availableModels }: Props) {
   const models = availableModels ?? [];
+  const [, navigate] = useLocation();
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
   const availableSet = React.useMemo(
     () => new Set(models.map((m) => `${m.provider}/${m.id}`)),
     [models],
@@ -479,43 +484,54 @@ export function ModelProxySection({ config, onChange, availableModels }: Props) 
 
   return (
     <div className="space-y-4">
-      {/* Master toggle */}
-      <div className="flex items-center justify-between">
-        <div>
-          <span className="text-sm font-medium text-[var(--text-primary)]">{i18nT("common.apiProxy", undefined, "API Proxy")}</span>
-          <p className="text-xs text-[var(--text-tertiary)]">
-            {i18nT("providers.exposeOpenaiCompatible", undefined, "Expose OpenAI-compatible")} <code>/v1/chat/completions</code> {i18nT("providers.andAnthropicCompatible", undefined, "and Anthropic-compatible")} <code>/v1/messages</code> {i18nT("common.endpointsBackedByYourConfiguredProvid", undefined, "endpoints backed by your configured providers.")}
-          </p>
-        </div>
+      {/* Master switch (kit Row) + the two addresses. See change: redesign-settings-ux-and-onboarding (10.4). */}
+      <Row
+        label={i18nT("settings.proxyShare", undefined, "Share models with other apps")}
+        testId="proxy-enabled"
+        keyName="modelProxy.enabled"
+        help={i18nT("settings.proxyShareHelp", undefined, "Apps on this computer can call your connected providers, without holding the provider keys.")}
+        note={config.enabled ? undefined : i18nT("settings.proxyOffNote", undefined, "Off: apps cannot connect. Your settings below are kept.")}
+      >
         <button
           role="switch"
+          type="button"
           aria-checked={config.enabled ?? false}
+          aria-label={i18nT("settings.proxyShare", undefined, "Share models with other apps")}
           onClick={handleToggle}
-          className={`relative inline-flex h-5 w-9 rounded-full transition-colors ${config.enabled ? "bg-[var(--accent-blue)]" : "bg-[var(--border-secondary)]"}`}
+          className={`focus-ring relative inline-flex h-5 w-9 rounded-full transition-colors ${config.enabled ? "bg-[var(--accent-solid)]" : "bg-[var(--bg-tertiary)] border border-[var(--border-secondary)]"}`}
           data-testid="proxy-toggle"
         >
           <span
             className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform mt-0.75 ${config.enabled ? "translate-x-4" : "translate-x-0.5"}`}
           />
         </button>
-      </div>
+      </Row>
 
       {config.enabled && (
         <>
-          {/* Default model */}
-          <div>
-            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-              {i18nT("common.defaultModel", undefined, "Default Model")} <span className="text-[var(--text-tertiary)]">{i18nT("common.optionalUsedWhenRequestOmitsModel", undefined, "(optional — used when request omits model)")}</span>
-            </label>
-            <input
-              type="text"
-              className="w-full bg-[var(--bg-secondary)] border border-[var(--border-secondary)] rounded px-2 py-1.5 text-sm text-[var(--text-primary)] font-mono"
-              placeholder={i18nT("providers.eGAnthropicClaude35", undefined, "e.g. anthropic/claude-3-5-sonnet")}
-              value={config.defaultModel ?? ""}
-              onChange={(e) => onChange({ ...config, defaultModel: e.target.value || undefined })}
-              data-testid="default-model-input"
-            />
-          </div>
+          {[
+            { id: "openai", label: i18nT("settings.proxyAddrOpenai", undefined, "OpenAI-style address"), url: `${origin}/v1` },
+            { id: "anthropic", label: i18nT("settings.proxyAddrAnthropic", undefined, "Anthropic-style address"), url: `${origin}/v1/messages` },
+          ].map((a) => (
+            <Row key={a.id} stacked label={a.label} testId={`proxy-addr-${a.id}`}>
+              <div className="flex items-center gap-2">
+                <code className="min-w-0 flex-1 truncate rounded bg-[var(--bg-primary)] px-2 py-1 font-mono text-[12px] text-[var(--text-primary)]">{a.url}</code>
+                <button type="button" className={BTN} onClick={() => void copyText(a.url)}>{i18nT("common.copy", undefined, "Copy")}</button>
+              </div>
+            </Row>
+          ))}
+          {/* Default model: follows the one Default model (Models › Default model & roles). The override
+              lives under Advanced. See change: redesign-settings-ux-and-onboarding (D: one home). */}
+          <Row
+            label={i18nT("common.defaultModel", undefined, "Default model")}
+            testId="proxy-default"
+            help={i18nT("settings.proxyDefaultHelp", undefined, "Used for requests that name no model. It follows the Default model; override under Advanced.")}
+            status={config.defaultModel ? undefined : <SettingsStatusPill tone="neutral">{i18nT("settings.followsDefaultModel", undefined, "Follows default model")}</SettingsStatusPill>}
+          >
+            <button type="button" data-testid="proxy-default-link" className="focus-ring text-[13px] font-semibold text-[var(--accent-primary)] hover:underline" onClick={() => navigate("/settings/default-model")}>
+              {i18nT("settings.openInModels", undefined, "Open in Models")}
+            </button>
+          </Row>
 
           {/* Preferred Models (change: fix-and-prefer-model-proxy-resolution) */}
           <PreferredModelsEditor
@@ -532,32 +548,41 @@ export function ModelProxySection({ config, onChange, availableModels }: Props) 
             availableModels={models}
           />
 
-          {/* Second port */}
-          <div>
-            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-              {i18nT("settings.secondPort", undefined, "Second Port")} <span className="text-[var(--text-tertiary)]">{i18nT("common.optionalForClientsThatHardcodeV1", undefined, "(optional — for clients that hardcode /v1 path-prefix-less base URLs)")}</span>
-            </label>
-            <input
-              type="number"
-              min={1024}
-              max={65535}
-              className={`w-32 bg-[var(--bg-secondary)] border rounded px-2 py-1.5 text-sm text-[var(--text-primary)] ${secondPortError ? "border-red-400" : "border-[var(--border-secondary)]"}`}
-              placeholder={i18nT("common.eG9876", undefined, "e.g. 9876")}
-              value={secondPortInput}
-              onChange={(e) => { setSecondPortInput(e.target.value); setSecondPortError(null); }}
-              onBlur={handleSecondPortBlur}
-              data-testid="second-port-input"
-            />
-            {secondPortError && (
-              <p className="text-xs text-red-400 mt-1" data-testid="second-port-error">{secondPortError}</p>
-            )}
-          </div>
+          <Advanced count={2}>
+            <Row label={i18nT("settings.proxyExtraPort", undefined, "Extra port")} testId="proxy-second-port" keyName="modelProxy.secondPort" help={i18nT("settings.proxyExtraPortHelp", undefined, "Extra port for apps that can't use a /v1 path.")} note={secondPortError ?? undefined} noteTone="error">
+              <input
+                type="number"
+                min={1024}
+                max={65535}
+                aria-label={i18nT("settings.proxyExtraPort", undefined, "Extra port")}
+                aria-invalid={secondPortError ? true : undefined}
+                className={`${CONTROL} w-40 font-mono`}
+                placeholder={i18nT("common.eG9876", undefined, "e.g. 9876")}
+                value={secondPortInput}
+                onChange={(e) => { setSecondPortInput(e.target.value); setSecondPortError(null); }}
+                onBlur={handleSecondPortBlur}
+                data-testid="second-port-input"
+              />
+            </Row>
+            {secondPortError && <p className="sr-only" data-testid="second-port-error">{secondPortError}</p>}
+            <Row label={i18nT("settings.proxyOverrideDefault", undefined, "Use a different default")} testId="proxy-default-override" keyName="modelProxy.defaultModel" help={i18nT("settings.proxyOverrideDefaultHelp", undefined, "Leave empty to follow the Default model. Fill in only if the proxy should answer with another model.")}>
+              <input
+                type="text"
+                aria-label={i18nT("settings.proxyOverrideDefault", undefined, "Use a different default")}
+                className={`${CONTROL} w-56 font-mono`}
+                placeholder={i18nT("providers.eGAnthropicClaude35", undefined, "e.g. anthropic/claude-3-5-sonnet")}
+                value={config.defaultModel ?? ""}
+                onChange={(e) => onChange({ ...config, defaultModel: e.target.value || undefined })}
+                data-testid="default-model-input"
+              />
+            </Row>
+          </Advanced>
 
           {/* API Keys */}
           <div>
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wide">
-                {i18nT("gateway.apiKeys", undefined, "API Keys")}
+                {i18nT("settings.proxyAccessKeys", undefined, "Access keys for apps")}
               </span>
               <button
                 onClick={handleRefresh}
@@ -591,7 +616,7 @@ export function ModelProxySection({ config, onChange, availableModels }: Props) 
             ) : (
               <div className="bg-[var(--bg-secondary)] rounded border border-[var(--border-secondary)]">
                 {keys.length === 0 && revokedKeys.length === 0 ? (
-                  <p className="text-xs text-[var(--text-tertiary)] px-3 py-2">{i18nT("gateway.noApiKeysYet", undefined, "No API keys yet.")}</p>
+                  <p className="text-xs text-[var(--text-tertiary)] px-3 py-2">{i18nT("settings.proxyNoKeys", undefined, "No app keys yet.")}</p>
                 ) : (
                   <div className="px-3">
                     {keys.map((k) => (
@@ -634,7 +659,7 @@ export function ModelProxySection({ config, onChange, availableModels }: Props) 
                 data-testid="new-key-button"
               >
                 <Icon path={mdiPlus} size={0.6} />
-                {i18nT("gateway.newApiKey", undefined, "New API key")}
+                {i18nT("settings.proxyNewKey", undefined, "New app key")}
               </button>
             )}
           </div>

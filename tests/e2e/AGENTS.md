@@ -269,6 +269,7 @@ One row per file.
 | `session-tags.spec.ts` | → `session-tags.spec.ts.AGENTS.md` |
 | `sessions-page-stub-group.spec.ts` | → `sessions-page-stub-group.spec.ts.AGENTS.md` |
 | `settings-default-model-catalogue.spec.ts` | → `settings-default-model-catalogue.spec.ts.AGENTS.md` |
+| `settings-extend-system.spec.ts` | L3 Extend + System settings: AF18 (Flows switch off → rail item gone, 0 navigations), AF40 (Default model picker shows `name`, title `provider/id`), pi › JSON editor ≥ 480 px + focus. See change: redesign-settings-ux-and-onboarding. |
 | `severity-contrast.spec.ts` | → `severity-contrast.spec.ts.AGENTS.md` |
 | `settings-provider-auth-corrupt-authfile.spec.ts` | → `settings-provider-auth-corrupt-authfile.spec.ts.AGENTS.md` |
 | `sidebar-header-fit.spec.ts` | → `sidebar-header-fit.spec.ts.AGENTS.md` |

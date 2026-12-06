@@ -59,7 +59,7 @@ function gotoPage(name: string) {
 
 async function renderPanel(page: "Sessions" | "Server") {
   render(<SettingsPanel />);
-  await waitFor(() => screen.getByText("Interface"));
+  await waitFor(() => screen.getByTestId("settings-nav-rail"));
   gotoPage(page);
   await waitFor(() => screen.getByTestId(page === "Sessions" ? "session-heap-max-old-space" : "server-heap-max-old-space"));
 }

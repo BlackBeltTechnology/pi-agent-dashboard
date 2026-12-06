@@ -70,15 +70,15 @@ function mockFetchConfig() {
   });
 }
 
-const INLINE_FLOW_LABEL = "Inline reasoning flow";
+const INLINE_FLOW_LABEL = "No height limit";
 const LEGACY_CUSTOM_LABEL = "Custom entries in chat";
 
 function chatDisplayPage() {
   render(<SettingsPanel />);
-  return waitFor(() => screen.getByText("Interface")).then(() => {
+  return waitFor(() => screen.getByTestId("appearance-theme-section")).then(() => {
     const rail = screen.getByTestId("settings-nav-rail");
     fireEvent.click(within(rail).getByRole("button", { name: "Chat" }));
-    return waitFor(() => screen.getByText(/Chat display/i));
+    return waitFor(() => screen.getByTestId("chat-tokens"));
   });
 }
 
@@ -109,15 +109,15 @@ describe("settings chat-display — reasoningInlineFlow + custom event groups (E
 
   it("ENABLES the inline-flow control once reasoning is on", async () => {
     await chatDisplayPage();
-    fireEvent.click(switchByLabel("Reasoning blocks"));
+    fireEvent.click(switchByLabel("Show the model's reasoning"));
     await waitFor(() => expect(switchByLabel(INLINE_FLOW_LABEL).disabled).toBe(false));
   });
 
   it("places the inline-flow control INSIDE the reasoning group (after auto-collapse, before tool calls)", async () => {
     await chatDisplayPage();
     const inlineFlow = switchByLabel(INLINE_FLOW_LABEL);
-    const autoCollapse = screen.getByText("Reasoning auto-collapse");
-    const toolCallsHead = screen.getByText("Tool calls");
+    const autoCollapse = screen.getByTestId("chat-fold");
+    const toolCallsHead = screen.getByRole("region", { name: "Tool calls" });
     // DOM order: reasoning subhead … auto-collapse … inline-flow … tool-calls head.
     expect(inlineFlow.compareDocumentPosition(autoCollapse) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     expect(inlineFlow.compareDocumentPosition(toolCallsHead) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -125,12 +125,13 @@ describe("settings chat-display — reasoningInlineFlow + custom event groups (E
 
   it("renders one toggle per configured custom event group with no session selected (task 7.4)", async () => {
     await chatDisplayPage();
+    fireEvent.click(screen.getByRole("button", { name: /^Advanced/ }));
     // Group labels come from the definitions fetch, in configured order.
     const memory = switchByLabel("Memory telemetry");
     expect(memory).toBeTruthy();
     expect(switchByLabel("Web search results")).toBeTruthy();
     expect(switchByLabel("Catch-all other")).toBeTruthy();
-    const header = screen.getByText("Custom event groups");
+    const header = screen.getByTestId("chat-debug");
     const search = switchByLabel("Web search results");
     // configured order: memory (default-hidden group) before search
     expect(header.compareDocumentPosition(memory) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -143,6 +144,7 @@ describe("settings chat-display — reasoningInlineFlow + custom event groups (E
 
   it("the legacy single custom-entry toggle is gone (task 7.6)", async () => {
     await chatDisplayPage();
+    fireEvent.click(screen.getByRole("button", { name: /^Advanced/ }));
     expect(switchByLabel("Memory telemetry")).toBeTruthy(); // group rows present…
     expect(screen.queryByRole("switch", { name: LEGACY_CUSTOM_LABEL })).toBeNull(); // …legacy row absent
   });

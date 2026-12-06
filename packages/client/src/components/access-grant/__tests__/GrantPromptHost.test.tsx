@@ -76,14 +76,15 @@ describe("GrantPromptHost", () => {
     c.deliver(request("a"));
     c.deliver(request("b"));
     expect(screen.getAllByTestId("grant-dialog")).toHaveLength(1);
-    expect(screen.getByTestId("grant-dialog-subject").textContent).toBe("/repo/a");
+    expect(screen.getByTestId("grant-body").textContent).toContain("/repo/a");
     expect(screen.getByTestId("grant-dialog-queued").textContent).toMatch(/1 more/);
 
-    fireEvent.click(screen.getByTestId("grant-allow-once"));
+    fireEvent.click(screen.getByTestId("grant-once"));
+    fireEvent.click(screen.getByTestId("grant-allow"));
     expect(c.sent).toEqual([
       { type: "grant_response", promptId: "a", plane: "filesystem", subject: "/repo/a", verdict: "allow-once" },
     ]);
-    expect(screen.getByTestId("grant-dialog-subject").textContent).toBe("/repo/b");
+    expect(screen.getByTestId("grant-body").textContent).toContain("/repo/b");
   });
 
   // 10.68 (F2) — Escape converges to a deny verdict on the wire.
@@ -110,7 +111,7 @@ describe("GrantPromptHost", () => {
     expect(screen.getAllByTestId("grant-dialog")).toHaveLength(2);
 
     // Browser A answers; the server tells every other client it is settled.
-    fireEvent.click(viewA.baseElement.querySelectorAll('[data-testid="grant-allow-always"]')[0] as HTMLElement);
+    fireEvent.click(viewA.baseElement.querySelectorAll('[data-testid="grant-allow"]')[0] as HTMLElement);
     expect(a.sent).toHaveLength(1);
     b.deliver({ type: "grant_dismiss", promptId: "shared", plane: "filesystem", subject: "/repo/shared", reason: "settled" });
 
@@ -160,7 +161,7 @@ describe("GrantPromptHost", () => {
     const loadPending = vi.fn(async () => null as GrantRequestMessage[] | null);
     const view = mount(c, loadPending, FAKE_WS);
     c.deliver(request("settled-while-away"));
-    expect(screen.getByTestId("grant-dialog-subject").textContent).toBe("/repo/settled-while-away");
+    expect(screen.getByTestId("grant-body").textContent).toContain("/repo/settled-while-away");
 
     // Socket drops...
     view.rerender(
@@ -177,8 +178,48 @@ describe("GrantPromptHost", () => {
         loadPending={loadPending}
       />,
     );
-    await waitFor(() => expect(screen.getByTestId("grant-dialog-subject").textContent).toBe("/repo/still-pending"));
+    await waitFor(() => expect(screen.getByTestId("grant-body").textContent).toContain("/repo/still-pending"));
     expect(screen.getAllByTestId("grant-dialog")).toHaveLength(1);
     expect(c.sent).toEqual([]);
+  });
+});
+
+describe("one access prompt per project root (tasks 13.4)", () => {
+  const R = "/p/app";
+  const inRoot = (id: string, sub: string, extra: Partial<GrantRequestMessage> = {}): GrantRequestMessage => ({
+    ...request(id),
+    subject: `${R}/${sub}`,
+    groupRoot: R,
+    copy: { mode: "held", verdicts: ["allow-once", "allow-always", "deny"], store: "access-grants.json", ladder: [{ subject: R }] },
+    ...extra,
+  });
+
+  it("shows denials of one root as ONE prompt listing every path and answers each promptId separately", () => {
+    const c = makeClient();
+    mount(c);
+    c.deliver(inRoot("a", "src/a.ts"));
+    c.deliver(inRoot("b", "src/b.ts"));
+    c.deliver(inRoot("c", "docs/c.md"));
+    expect(screen.getAllByTestId("grant-dialog")).toHaveLength(1);
+    expect(screen.getAllByRole("listitem").filter((li) => li.closest('[data-testid="grant-paths"]'))).toHaveLength(3);
+    fireEvent.click(screen.getByTestId("grant-allow"));
+    expect(c.sent.map((m) => (m as { promptId: string }).promptId)).toEqual(["a", "b", "c"]);
+    expect(c.sent.every((m) => (m as { verdict: string; subject: string }).verdict === "allow-always" && (m as { subject: string }).subject === R)).toBe(true);
+  });
+
+  it("Just this once answers each joined path with its own subject; a different root is its own prompt", () => {
+    const c = makeClient();
+    mount(c);
+    c.deliver(inRoot("a", "src/a.ts"));
+    c.deliver(inRoot("b", "src/b.ts"));
+    c.deliver(inRoot("x", "x.ts", { groupRoot: "/p/other", subject: "/p/other/x.ts" }));
+    expect(screen.getByTestId("grant-dialog-queued").textContent).toMatch(/1 more/);
+    fireEvent.click(screen.getByTestId("grant-once"));
+    fireEvent.click(screen.getByTestId("grant-allow"));
+    expect(c.sent.map((m) => [(m as { promptId: string }).promptId, (m as { subject: string }).subject, (m as { verdict: string }).verdict])).toEqual([
+      ["a", `${R}/src/a.ts`, "allow-once"],
+      ["b", `${R}/src/b.ts`, "allow-once"],
+    ]);
+    expect(screen.getByRole("heading", { name: "Let pi work in other?" })).toBeTruthy();
   });
 });

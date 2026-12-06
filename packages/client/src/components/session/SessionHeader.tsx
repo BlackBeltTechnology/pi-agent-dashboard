@@ -1,6 +1,7 @@
 import type { CommandInfo, DashboardSession, ImageContent, OpenSpecChange } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { mdiArrowLeft, mdiDockLeft, mdiFileCompare, mdiPlayCircleOutline, mdiSourceFork, mdiViewGridOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
+import { YoloSessionBar } from "../access-grant/YoloSessionPill.js";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { useMobile } from "../../hooks/useMobile.js";
@@ -342,6 +343,7 @@ export function SessionHeader({ session, state, onRename, showBack, onBack, mobi
   // labels collapse to icons. See change: reorganize-session-header.
   return (
     <div className="@container relative z-popover border-b border-[var(--border-primary)] text-sm" onKeyDown={onHeaderKeyDown} data-testid="session-header">
+      <YoloSessionBar cwd={session.cwd} />
       <div className="flex items-center gap-3 px-4 py-2 min-h-12" data-testid="session-header-row">
         {/* Leading: back + title (menu button) + Reveal, with the meta line. */}
         <div className="flex items-center gap-1 min-w-0 flex-1">

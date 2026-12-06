@@ -130,9 +130,10 @@ describe("report mode: controls inert with the reason, never hidden (10.54 UI ha
     cleanup();
 
     render(<GrantPromptDialog prompt={fsPrompt()} now={NOW} queued={0} onAnswer={vi.fn()} />);
-    const offer = screen.getByTestId("grant-dialog-yolo");
-    expect((within(offer).getByTestId("grant-dialog-yolo-toggle") as HTMLButtonElement).disabled).toBe(true);
-    expect(within(offer).getByTestId("yolo-unavailable-reason")).toBeTruthy();
+    // The Stop asking card in the prompt is inert with the reason, never hidden.
+    fireEvent.click(screen.getByTestId("grant-stop"));
+    expect(screen.getByTestId("grant-stop").getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByTestId("grant-stop").textContent).toContain("Not available");
   });
 });
 
@@ -152,37 +153,17 @@ function fsPrompt(): GrantRequestMessage {
   };
 }
 
-describe("grant dialog inline offer (8b.7a, 10.74)", () => {
-  it("uses that denial's ladder, is not a verdict, and the denial still requires an explicit verdict", async () => {
+describe("grant dialog Stop asking card (replaces the inline offer; 8b.7a, 10.74)", () => {
+  it("Stop asking is a card, not a verdict: Allow starts it for the denial's base and answers the denial once", async () => {
     const onAnswer = vi.fn();
     render(<GrantPromptDialog prompt={fsPrompt()} now={NOW} queued={0} onAnswer={onAnswer} />);
     const dialog = screen.getByTestId("grant-dialog");
-    const toggle = within(dialog).getByTestId("grant-dialog-yolo-toggle");
-    // Not a fourth verdict: the verdict set is unchanged and the offer is not among them.
-    const verdicts = ["grant-deny", "grant-allow-once", "grant-allow-always"].map((id) => within(dialog).getByTestId(id));
-    expect(verdicts).not.toContain(toggle);
-    expect(verdicts[0].parentElement?.contains(toggle)).toBe(false);
-
-    fireEvent.click(toggle);
-    const options = await within(dialog).findAllByTestId("yolo-root-option");
-    expect(options.map((o) => radio(o).value)).toEqual(["/repo/app/secret.txt", "/repo/app", "/repo"]);
-    expect(within(dialog).queryByTestId("yolo-unscoped-option")).toBeNull();
-    expect(server.calls.some((c) => c.url.endsWith(`base=${encodeURIComponent("/repo/app/secret.txt")}`))).toBe(true);
-
-    fireEvent.click(radio(options[1]));
-    fireEvent.click(within(dialog).getByTestId("yolo-activate"));
-    await waitFor(() => expect(posts()).toHaveLength(1));
-    expect(posts()[0].body).toMatchObject({ base: "/repo/app/secret.txt", root: "/repo/app" });
-
-    // The dialog stays up, no verdict was sent, and it says an answer is still needed.
-    expect(await within(dialog).findByTestId("yolo-activation-result")).toHaveProperty(
-      "textContent",
-      expect.stringMatching(/still needs your answer/),
-    );
+    fireEvent.click(within(dialog).getByTestId("grant-stop"));
     expect(onAnswer).not.toHaveBeenCalled();
-    expect(screen.getByTestId("grant-dialog")).toBeTruthy();
-    fireEvent.click(within(dialog).getByTestId("grant-allow-once"));
-    expect(onAnswer).toHaveBeenCalledWith("allow-once", "/repo/app/secret.txt");
+    fireEvent.click(within(dialog).getByTestId("grant-allow"));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0].body).toMatchObject({ base: "/repo/app/secret.txt", root: "/repo/app/secret.txt", durationMinutes: 15 });
+    await waitFor(() => expect(onAnswer).toHaveBeenCalledWith("allow-once", "/repo/app/secret.txt", undefined));
   });
 
   it("is not offered on planes YOLO cannot reach", () => {
@@ -195,6 +176,7 @@ describe("grant dialog inline offer (8b.7a, 10.74)", () => {
       />,
     );
     expect(screen.queryByTestId("grant-dialog-yolo")).toBeNull();
+    expect(screen.queryByTestId("grant-stop")).toBeNull();
   });
 });
 

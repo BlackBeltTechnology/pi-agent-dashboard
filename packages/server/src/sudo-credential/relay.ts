@@ -176,6 +176,7 @@ export function createSudoCredentialRelay(deps: SudoCredentialRelayDeps): SudoCr
     commands: slot.commands,
     prompt: slot.prompt,
     ...(slot.promptTruncated !== undefined ? { promptTruncated: slot.promptTruncated } : {}),
+    ...(deps.cacheMinutes ? { cacheMinutes: Math.min(Math.max(deps.cacheMinutes(), 0), 60) } : {}),
   });
 
   const relay: SudoCredentialRelay = {

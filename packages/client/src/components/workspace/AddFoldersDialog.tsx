@@ -27,7 +27,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { browserIsMacLike } from "../../hooks/useHostPlatform.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { inferPlatform, pathKey } from "../../lib/session/session-grouping.js";
-import { PiTrustCheckbox, usePiTrustChoice } from "../access-grant/PiTrustCheckbox.js";
+import { TrustFolderSwitch } from "../access-grant/PiTrustCheckbox.js";
 import { PathPicker } from "../primitives/PathPicker.js";
 import { NewWorkspaceDialog } from "./NewWorkspaceDialog.js";
 
@@ -84,9 +84,8 @@ export function AddFoldersDialog({
   onCancel,
   onOpenServers,
 }: Props) {
-  // "Also trust this folder in pi": one choice for the whole batch, seeded from the
-  // pinned-folder source default (the workspace source defaults identically).
-  const [piTrust, setPiTrust] = usePiTrustChoice("pinned");
+  // "Trust this folder": one choice for the whole batch, OFF every time the dialog opens.
+  const [piTrust, setPiTrust] = useState(false);
   // Picker-reported state: selection in the browsed folder + the folder itself.
   const [pick, setPick] = useState<{ selected: string[]; current: string | null; isHome: boolean }>({
     selected: [],
@@ -284,7 +283,7 @@ export function AddFoldersDialog({
           <span className="self-start pt-0.5 text-[12px] font-semibold text-[var(--text-primary)]">
             {i18nT("folders.trust", undefined, "Trust")}
           </span>
-          <PiTrustCheckbox checked={piTrust} onChange={setPiTrust} testId="add-folders-pi-trust" />
+          <TrustFolderSwitch checked={piTrust} onChange={setPiTrust} testId="add-folders-pi-trust" />
         </div>
 
         {/* Sticky footer — Cancel + Add stay visible however far the dialog scrolls. */}

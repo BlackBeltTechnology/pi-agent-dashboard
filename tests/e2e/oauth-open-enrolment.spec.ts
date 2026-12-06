@@ -109,7 +109,7 @@ test.describe.serial("oauth open enrolment — public IdP fail-closed", () => {
     }
 
     await page.goto("/settings/security");
-    await expect(page.getByTestId("bypass-urls-textarea")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("who-can-reach")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("open-enrolment-banner")).toHaveCount(0);
   });
 

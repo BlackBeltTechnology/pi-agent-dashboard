@@ -23,7 +23,6 @@
  * action: inherits the hosting banner's colour; no inner glyph).
  */
 
-import { Dialog } from "@blackbelt-technology/pi-dashboard-client-utils/Dialog";
 import type { WorktreeInitTrustScope } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -35,8 +34,8 @@ import {
 import { initStore, useInitRun } from "../../lib/git/worktree-init-store.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { logRejection } from "../../lib/report-error.js";
-import { PiTrustCheckbox, usePiTrustChoice } from "../access-grant/PiTrustCheckbox.js";
 import { WorktreeInitChip } from "./WorktreeInitChip.js";
+import { WorktreeInitScriptPrompt } from "./WorktreeInitScriptPrompt.js";
 
 /**
  * Whether the hook-runner button itself renders (ignoring live-run feedback).
@@ -45,12 +44,6 @@ import { WorktreeInitChip } from "./WorktreeInitChip.js";
  */
 export function shouldShowWorktreeInitButton(status: WorktreeInitStatus | null): boolean {
   return !!status && status.hasHook === true && (status.trusted === false || status.needsInit === true);
-}
-
-function describeRun(hook: WorktreeInitHook): string {
-  return hook.run.type === "script"
-    ? `command: ${hook.run.command}`
-    : `agent prompt: ${hook.run.prompt}${hook.run.model ? ` (model ${hook.run.model})` : ""}`;
 }
 
 interface Props {
@@ -72,6 +65,7 @@ export function WorktreeInitButton({ cwd, status: externalStatus, onStatusChange
   const rowOwnsProbe = externalStatus !== undefined;
   const status = rowOwnsProbe ? externalStatus : internalStatus;
   const [confirm, setConfirm] = useState<{ hook: WorktreeInitHook; hash: string } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const run = useInitRun(cwd);
 
   const refetch = useCallback(() => {
@@ -95,9 +89,6 @@ export function WorktreeInitButton({ cwd, status: externalStatus, onStatusChange
     if (run?.phase === "done" && !wasDone.current) { wasDone.current = true; void refetch(); }
     if (!run || run.phase === "running") wasDone.current = false;
   }, [run, refetch]);
-
-  // "Also trust this folder in pi" — pre-set from `piTrustMirror.sources.worktreeInit`.
-  const [piTrust, setPiTrust] = usePiTrustChoice("worktreeInit");
 
   const doRun = useCallback(async (confirmHash?: string, scope?: WorktreeInitTrustScope, piTrustChoice?: boolean) => {
     initStore.startRun(cwd);
@@ -155,41 +146,20 @@ export function WorktreeInitButton({ cwd, status: externalStatus, onStatusChange
       </button>
 
       {confirm && (
-        <Dialog
-          open
-          title={i18nT("worktree.runWorktreeInitHook", undefined, "Run worktree-init hook?")}
-          size="sm"
+        <WorktreeInitScriptPrompt
+          cwd={cwd}
+          hook={confirm.hook}
           onClose={() => setConfirm(null)}
-          testId="worktree-init-trust-dialog"
-        >
-          <p className="text-sm text-[var(--text-secondary)] whitespace-pre-line">
-            {`Run this project's worktree-init hook?\n\ngate: ${confirm.hook.gate}\n${describeRun(confirm.hook)}\n\n` +
-              `This executes repo-provided code on your machine. Choose how long to trust it.`}
-          </p>
-          <div className="mt-3">
-            <PiTrustCheckbox checked={piTrust} onChange={setPiTrust} testId="worktree-init-pi-trust" />
-          </div>
-          <Dialog.Footer>
-            <Dialog.Cancel onClick={() => setConfirm(null)} testId="worktree-init-trust-cancel">
-              {i18nT("common.cancel", undefined, "Cancel")}
-            </Dialog.Cancel>
-            <Dialog.Action
-              intent="neutral"
-              onClick={() => { const hash = confirm.hash; setConfirm(null); void doRun(hash, "session", piTrust); }}
-              testId="worktree-init-trust-session"
-            >
-              {i18nT("worktree.trustUntilDashboardRestarts", undefined, "Trust until dashboard restarts")}
-            </Dialog.Action>
-            <Dialog.Action
-              intent="primary"
-              onClick={() => { const hash = confirm.hash; setConfirm(null); void doRun(hash, "project", piTrust); }}
-              testId="worktree-init-trust-always"
-            >
-              {i18nT("worktree.alwaysTrust", undefined, "Always trust")}
-            </Dialog.Action>
-          </Dialog.Footer>
-        </Dialog>
+          onChoose={(choice, trust) => {
+            const hash = confirm.hash;
+            setConfirm(null);
+            if (choice === "never") return setNotice("Not run. Review it again any time.");
+            if (choice === "always") setNotice("The setup script runs for new worktrees here. Change this in Folder settings.");
+            void doRun(hash, choice === "once" ? "once" : "project", choice === "always" ? trust : undefined);
+          }}
+        />
       )}
+      {notice && <p role="status" className="text-[12px] text-[var(--text-secondary)]">{notice}</p>}
     </div>
   );
 }

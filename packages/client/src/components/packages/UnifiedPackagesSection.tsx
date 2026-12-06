@@ -27,7 +27,8 @@ import type {
 import { mdiAlertCircle, mdiArrowUpBold, mdiLoading, mdiRefresh } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type React from "react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLocation } from "wouter";
 import { useAddonCatalog } from "../../hooks/useAddonCatalog.js";
 import { useAddonIssues } from "../../hooks/useAddonIssues.js";
@@ -53,6 +54,9 @@ import { ADDONS_NPM_SEARCH_EVENT } from "../../lib/package/installed-list-helper
 import { classifySource } from "../../lib/package/package-classifier.js";
 import { piCoreSource } from "../../lib/package/package-queue.js";
 import { logRejection } from "../../lib/report-error.js";
+import { useShowTestFixtures } from "../../lib/state/test-fixtures-pref.js";
+import { isTestFixturePlugin } from "../settings/pages/addon-pages.js";
+import { PageActionsSlot } from "../settings/pages/page-context.js";
 import { PinDirectoryDialog } from "../workspace/PinDirectoryDialog.js";
 import { AddonFeatureRow } from "./AddonFeatureRow.js";
 import { AddonsDiscoverTab } from "./AddonsDiscoverTab.js";
@@ -277,7 +281,15 @@ export function UnifiedPackagesSection() {
 	// ── Derived lists ──
 	// `core:pi` is the pi core rows above (their own queue-driven state); every other
 	// feature renders as an `AddonFeatureRow`.
-	const rowFeatures = useMemo(() => catalog.features.filter((f) => f.id !== "core:pi"), [catalog.features]);
+	// Test fixtures stay out unless System › Developer › Show test fixtures is on. See change: redesign-settings-ux-and-onboarding.
+	const [showFixtures] = useShowTestFixtures();
+	const isFixtureFeature = (f: AddonFeature) => isTestFixturePlugin({ id: f.plugin?.id ?? f.id.replace(/^plugin:/, ""), displayName: f.displayName });
+	const fixtureCount = useMemo(() => catalog.features.filter(isFixtureFeature).length, [catalog.features]);
+	const rowFeatures = useMemo(
+		() => catalog.features.filter((f) => f.id !== "core:pi" && (showFixtures || !isFixtureFeature(f))),
+		[catalog.features, showFixtures],
+	);
+	const actionsSlot = useContext(PageActionsSlot);
 	const localFeatureCount = useMemo(() => rowFeatures.filter(isLocalSourceFeature).length, [rowFeatures]);
 	const filtering = isAddonFilterActive(filter);
 	const shown = useMemo(() => filterFeatures(rowFeatures, filter), [rowFeatures, filter]);
@@ -413,43 +425,44 @@ export function UnifiedPackagesSection() {
 	const tabLabel = (id: AddonsTab) => {
 		switch (id) {
 			case "installed":
-				return t("addons.tab.installed", { count: rowFeatures.length }, `Installed (${rowFeatures.length})`);
+				return t("addons.tab.installedPlain", undefined, "Installed");
 			case "updates":
 				return t("addons.tab.updates", { count: updateCount }, `Updates (${updateCount})`);
 			case "discover":
-				return t("addons.tab.discover", undefined, "Discover");
+				return t("addons.tab.browse", undefined, "Browse");
 			case "issues":
-				return issues.count > 0
-					? t("addons.tab.issues", { count: issues.count }, `Issues (${issues.count})`)
-					: t("addons.tab.issuesNone", undefined, "Issues");
+				return issues.count > 0 ? `⚠ ${issues.count}` : "⚠";
 		}
 	};
 
 	return (
 		<div>
-			<h2 className="text-sm font-semibold text-[var(--text-primary)] mb-3 pb-1 border-b border-[var(--border-secondary)] flex items-center justify-between">
-				<span>{t("addons.heading", undefined, "Add-ons")}</span>
-				<div className="flex items-center gap-2">
-					{status?.lastChecked && (
-						<span className="text-[10px] font-normal text-[var(--text-muted)]">
-							{t("settings.lastChecked", { time: relativeTime(status.lastChecked, t) }, `Last checked: ${relativeTime(status.lastChecked, t)}`)}
-						</span>
-					)}
-					<button
-						type="button"
-						onClick={() => {
-							void refresh(true).catch(logRejection("UnifiedPackagesSection.refresh"));
-							void handleCheckUpdates().catch(logRejection("UnifiedPackagesSection.checkNow"));
-						}}
-						disabled={isLoading || checkingUpdates}
-						className="text-xs px-2 py-1 rounded border border-[var(--border-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-primary)] disabled:opacity-50 flex items-center gap-1"
-						data-testid="unified-pkg-check-now"
-					>
-						<Icon path={isLoading || checkingUpdates ? mdiLoading : mdiRefresh} size={0.5} spin={isLoading || checkingUpdates} className="fx-progress" />
-						{isLoading || checkingUpdates ? t("common.checking", undefined, "Checking...") : t("common.checkNow", undefined, "Check Now")}
-					</button>
-				</div>
-			</h2>
+			{(() => {
+				// "Check for updates" sits right of the page title (the shell's header slot); inline when mounted outside the shell.
+				const actions = (
+					<div className="flex items-center gap-2" data-testid="addons-header-actions">
+						{status?.lastChecked && (
+							<span className="text-[11px] font-normal text-[var(--text-secondary)]">
+								{t("settings.lastChecked", { time: relativeTime(status.lastChecked, t) }, `Last checked: ${relativeTime(status.lastChecked, t)}`)}
+							</span>
+						)}
+						<button
+							type="button"
+							onClick={() => {
+								void refresh(true).catch(logRejection("UnifiedPackagesSection.refresh"));
+								void handleCheckUpdates().catch(logRejection("UnifiedPackagesSection.checkNow"));
+							}}
+							disabled={isLoading || checkingUpdates}
+							className="focus-ring inline-flex min-h-[32px] items-center gap-1.5 rounded-md border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-3 text-[13px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
+							data-testid="unified-pkg-check-now"
+						>
+							<Icon path={isLoading || checkingUpdates ? mdiLoading : mdiRefresh} size={0.55} spin={isLoading || checkingUpdates} className="fx-progress" />
+							{isLoading || checkingUpdates ? t("common.checking", undefined, "Checking...") : t("addons.checkForUpdates", undefined, "Check for updates")}
+						</button>
+					</div>
+				);
+				return actionsSlot ? createPortal(actions, actionsSlot) : <div className="mb-3 flex justify-end">{actions}</div>;
+			})()}
 
 			<p className="text-xs text-[var(--text-tertiary)] mb-2">
 				{t("addons.description", undefined, "Extensions, skills and plugins that your pi and this dashboard load.")}{" "}
@@ -480,14 +493,24 @@ export function UnifiedPackagesSection() {
 				</div>
 			)}
 
+			{issues.count > 0 && (
+				<div role="status" data-testid="addons-problems-notice" className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-[var(--severity-warning-border)] bg-[var(--severity-warning-bg)] px-3 py-2 text-[13px] text-[var(--severity-warning-fg)]">
+					<span className="flex-1">{t("addons.needAttention", { count: issues.count }, `${issues.count} add-ons need attention.`)}</span>
+					<button type="button" data-testid="addons-see-problems" onClick={() => setTab("issues")} className="focus-ring min-h-[32px] rounded-md border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-3 text-[13px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]">
+						{t("addons.showThem", undefined, "Show them")}
+					</button>
+				</div>
+			)}
+
 			<div role="tablist" aria-label={t("addons.heading", undefined, "Add-ons")} className="flex gap-1 mb-3 border-b border-[var(--border-secondary)]" data-testid="addons-tabs">
-				{TABS.map((id) => (
+				{TABS.filter((id) => id !== "updates" || updateCount > 0 || tab === "updates").map((id) => (
 					<button
 						key={id}
 						type="button"
 						role="tab"
 						id={`addons-tab-${id}`}
 						aria-selected={tab === id}
+						aria-label={id === "issues" && issues.count > 0 ? t("addons.needsAttentionTab", { count: issues.count }, `Needs attention: ${issues.count}`) : undefined}
 						aria-controls={`addons-panel-${id}`}
 						onClick={() => setTab(id)}
 						data-testid={`addons-tab-${id}`}
@@ -646,6 +669,14 @@ export function UnifiedPackagesSection() {
 						);
 					})}
 				</div>
+			)}
+
+			{tab === "installed" && fixtureCount > 0 && (
+				<p data-testid="addons-fixtures-note" className="text-[12px] text-[var(--text-secondary)]">
+					{showFixtures
+						? t("addons.fixturesShown", undefined, "Test fixtures are shown because System › Developer › Show test fixtures is on.")
+						: t("addons.fixturesHidden", { count: fixtureCount }, `${fixtureCount} test fixtures are hidden. Turn on System › Developer › Show test fixtures to list them.`)}
+				</p>
 			)}
 
 			{/* ── Updates ─────────────────────────────────────────────── */}

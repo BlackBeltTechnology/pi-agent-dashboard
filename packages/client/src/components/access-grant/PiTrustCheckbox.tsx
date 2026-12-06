@@ -13,6 +13,7 @@
 import type { MirrorSourceKind } from "@blackbelt-technology/pi-dashboard-shared/pi-trust-mirror-types.js";
 import { useEffect, useId, useRef, useState } from "react";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
+import { Switch } from "../settings/kit/Switch.js";
 import {
   DEFAULT_PI_TRUST_MIRROR_SETTINGS,
   fetchPiTrustMirrorConfig,
@@ -73,6 +74,34 @@ export function PiTrustCheckbox({ checked, onChange, testId = "pi-trust-checkbox
           )}
         </span>
       </label>
+    </div>
+  );
+}
+
+/**
+ * "Trust this folder" switch for Add folder / pin: OFF every time it shows (never seeded from config,
+ * never remembered). A separate, wider decision than the folder access beside it.
+ * See change: redesign-settings-ux-and-onboarding (task 13.4, mock security-prompts frame 2).
+ */
+export function TrustFolderSwitch({ checked, onChange, testId = "trust-folder" }: Props) {
+  return (
+    <div className="flex items-start gap-3 text-xs" data-testid={`${testId}-wrap`}>
+      <div className="min-w-0 flex-1">
+        <div className="text-[13px] font-semibold text-[var(--text-primary)]">{i18nT("piTrust.trustFolder", undefined, "Trust this folder")}</div>
+        <p className="text-[var(--text-secondary)]" data-testid={`${testId}-consequence`}>
+          {i18nT(
+            "piTrust.trustFolderHelp",
+            undefined,
+            "Starts every extension and MCP server found in this folder and below, including ones added later. This is wider than the access above.",
+          )}
+        </p>
+        <p data-testid={`${testId}-note`} className={checked ? "text-[var(--severity-warning-fg)]" : "text-[var(--text-secondary)]"}>
+          {checked
+            ? i18nT("piTrust.trustFolderOn", undefined, "pi will run any extension or server in this folder. Turn this on only for code you wrote or reviewed.")
+            : i18nT("piTrust.trustFolderOff", undefined, "Off. pi asks before it starts anything it finds here.")}
+        </p>
+      </div>
+      <Switch checked={checked} onChange={onChange} label={i18nT("piTrust.trustFolder", undefined, "Trust this folder")} />
     </div>
   );
 }

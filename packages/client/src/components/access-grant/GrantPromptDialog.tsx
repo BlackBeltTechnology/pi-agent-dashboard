@@ -32,10 +32,15 @@ import { mdiShieldAlertOutline } from "@mdi/js";
 import { useId, useState } from "react";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { PiTrustCheckbox, usePiTrustChoice } from "./PiTrustCheckbox.js";
+import { FileGrantDialog } from "./FileGrantDialog.js";
 import { GrantDialogYoloOffer } from "./YoloActivation.js";
 
 export interface GrantPromptDialogProps {
   prompt: GrantRequestMessage;
+  /** Filesystem / cwd only: other denials joined into this prompt (same project root). */
+  joined?: GrantRequestMessage[];
+  /** Filesystem / cwd only: the session's own folder, for the body sentence. */
+  sessionFolder?: string;
   /** Epoch ms, ticked by the host; drives the held countdown. */
   now: number;
   /** Other prompts waiting behind this one. */
@@ -78,7 +83,16 @@ const YOLO_PLANES: ReadonlySet<AccessPlaneId> = new Set(["filesystem", "cwd"]);
 /** Same un-accented style for every verdict: none is emphasised (E56). */
 const VERDICT_INTENT = "neutral" as const;
 
-export function GrantPromptDialog({ prompt, now, queued, onAnswer }: GrantPromptDialogProps) {
+/** Filesystem / cwd prompts use the plain-words dialog; the other planes keep their form. */
+export function GrantPromptDialog(props: GrantPromptDialogProps) {
+  const { plane } = props.prompt;
+  if (plane === "filesystem" || plane === "cwd") {
+    return <FileGrantDialog prompt={props.prompt} joined={props.joined} sessionFolder={props.sessionFolder} now={props.now} queued={props.queued} onAnswer={props.onAnswer} />;
+  }
+  return <PlaneGrantPromptDialog {...props} />;
+}
+
+function PlaneGrantPromptDialog({ prompt, now, queued, onAnswer }: GrantPromptDialogProps) {
   const { plane, subject, copy } = prompt;
   const held = copy.mode === "held";
   const rungs = copy.ladder ?? [];

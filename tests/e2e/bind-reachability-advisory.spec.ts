@@ -256,13 +256,15 @@ test.describe("bind-vs-trust reachability advisory", () => {
   });
 
   // test-plan #F10 — a saved-but-unapplied bindHost is signalled through the
-  // header's EXISTING Restart affordance, not a new notice component.
+  // Server page's Restart control (data-restart-pending + dot), not a new notice component.
   test("indicates a pending restart when the saved bind host is not the bound one", async ({ page }) => {
     await stubConfig(page, {
       reachability: { resolvedBindHost: "127.0.0.1", pendingBindHost: "0.0.0.0", unreachable: [] },
       bindHost: "0.0.0.0",
     });
     await openSettings(page);
+    // The Restart control lives on System › Server, not in the overlay header (test-plan AE34).
+    await railGoto(page, "Server");
     await expect(page.getByTestId("settings-restart-button")).toHaveAttribute("data-restart-pending", "true");
     await expect(page.getByTestId("settings-restart-pending-dot")).toBeVisible();
   });
@@ -271,6 +273,7 @@ test.describe("bind-vs-trust reachability advisory", () => {
   test("clears the pending-restart indication once the bound host matches", async ({ page }) => {
     await stubConfig(page, { reachability: ALL_INTERFACES, bindHost: "0.0.0.0" });
     await openSettings(page);
+    await railGoto(page, "Server");
     await expect(page.getByTestId("settings-restart-button")).toHaveAttribute("data-restart-pending", "false");
     await expect(page.getByTestId("settings-restart-pending-dot")).toHaveCount(0);
   });
@@ -445,7 +448,7 @@ test.describe("bind-vs-trust reachability advisory", () => {
     await openSettings(page);
     await railGoto(page, "Server");
 
-    await page.getByRole("radio", { name: /Specific interface/ }).check();
+    await page.getByRole("combobox", { name: "Who can connect" }).selectOption("specific");
     const select = page.getByTestId("listen-interface-select");
     await expect(select).toBeVisible();
     const values = await select.locator("option").evaluateAll((els) =>

@@ -62,7 +62,7 @@ function gotoPage(name: string) {
 /** Render the panel, land on Sessions, and hand back the bespoke input. */
 async function renderSessions(): Promise<HTMLInputElement> {
   render(<SettingsPanel />);
-  await waitFor(() => screen.getByText("Interface"));
+  await waitFor(() => screen.getByTestId("settings-nav-rail"));
   gotoPage("Sessions");
   await waitFor(() => screen.getByText(/Session Strategy/i));
   const label = screen.getByText(/Session register timeout/i);
@@ -142,12 +142,14 @@ describe("Memory Limits byte budgets — sub-floor value is accepted as typed", 
 
   it("writes a below-floor per-session budget verbatim and says a floor applies", async () => {
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
+    await waitFor(() => screen.getByTestId("settings-nav-rail"));
     gotoPage("Server");
-    await waitFor(() => screen.getByText("Memory Limits"));
+    await waitFor(() => screen.getByText("Session memory limits"));
+    // The session limits live under Advanced (collapsed by default).
+    fireEvent.click(screen.getByRole("button", { name: /Session memory limits/ }));
 
     const input = screen.getByRole("spinbutton", {
-      name: /Max Bytes Per Session/,
+      name: /Size kept per session/,
     }) as HTMLInputElement;
     // 1 MiB — below the 4x per-event-ceiling floor the store enforces.
     fireEvent.change(input, { target: { value: "1" } });
@@ -179,11 +181,13 @@ describe("server-heap / store-budget coupling warning", () => {
 
   const openServer = async () => {
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
+    await waitFor(() => screen.getByTestId("settings-nav-rail"));
     gotoPage("Server");
-    await waitFor(() => screen.getByText("Memory Limits"));
+    await waitFor(() => screen.getByText("Session memory limits"));
+    // The session limits live under Advanced (collapsed by default).
+    fireEvent.click(screen.getByRole("button", { name: /Session memory limits/ }));
   };
-  const budgetInput = () => screen.getByRole("spinbutton", { name: /Max Total Event Bytes/ }) as HTMLInputElement;
+  const budgetInput = () => screen.getByRole("spinbutton", { name: /Total size across sessions/ }) as HTMLInputElement;
 
   it("is silent on the default pairing", async () => {
     await openServer();

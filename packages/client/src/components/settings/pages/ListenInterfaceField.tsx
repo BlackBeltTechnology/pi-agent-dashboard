@@ -5,6 +5,7 @@ import { Icon } from "@mdi/react";
 import { useEffect, useState } from "react";
 import { getApiBase } from "../../../lib/api/api-context.js";
 import { useI18n } from "../../../lib/i18n/i18n.js";
+import { CONTROL, Row } from "../kit/index.js";
 import type { Config, NetworkInterfaceInfo } from "../settings-config.js";
 
 
@@ -65,41 +66,45 @@ export function ListenInterfaceField({
     else onChange(interfaces[0]?.address ?? bindHost);
   };
 
-  const radioId = (m: ListenMode) => `listen-mode-${m}`;
+  const modeOptions: { value: ListenMode; label: string }[] = [
+    { value: "local", label: t("settings.listenLocalOnly", undefined, "Only this computer (127.0.0.1)") },
+    { value: "all", label: t("settings.listenAllInterfaces", undefined, "Any device on my network (0.0.0.0)") },
+    ...(interfaces.length > 0 || mode === "specific" ? [{ value: "specific" as const, label: t("settings.listenSpecificInterface", undefined, "One network interface…") }] : []),
+  ];
 
   return (
-    <div className="space-y-2" data-testid="listen-interface-field">
-      <label className="text-sm text-[var(--text-secondary)]">
-        {t("settings.listenInterface", undefined, "Listen Interface")}
-      </label>
-      <div className="space-y-1">
-        <label htmlFor={radioId("local")} className="flex items-center gap-2 text-sm text-[var(--text-primary)] cursor-pointer">
-          <input id={radioId("local")} type="radio" name="listen-interface" checked={mode === "local"} onChange={() => selectMode("local")} />
-          {t("settings.listenLocalOnly", undefined, "Local only")} <code className="text-xs text-[var(--text-tertiary)]">127.0.0.1</code>
-        </label>
-        <label htmlFor={radioId("all")} className="flex items-center gap-2 text-sm text-[var(--text-primary)] cursor-pointer">
-          <input id={radioId("all")} type="radio" name="listen-interface" checked={mode === "all"} onChange={() => selectMode("all")} />
-          {t("settings.listenAllInterfaces", undefined, "All interfaces")} <code className="text-xs text-[var(--text-tertiary)]">0.0.0.0</code>
-        </label>
-        <label htmlFor={radioId("specific")} className="flex items-center gap-2 text-sm text-[var(--text-primary)] cursor-pointer">
-          <input id={radioId("specific")} type="radio" name="listen-interface" checked={mode === "specific"} onChange={() => selectMode("specific")} disabled={interfaces.length === 0} />
-          {t("settings.listenSpecificInterface", undefined, "Specific interface")}
-          {mode === "specific" && (
-            <select
-              data-testid="listen-interface-select"
-              className="bg-[var(--bg-secondary)] border border-[var(--border-secondary)] rounded px-2 py-1 text-sm text-[var(--text-primary)]"
-              value={bindHost}
-              onChange={(e) => onChange(e.target.value)}
-            >
-              {interfaces.map((iface) => (
-                <option key={iface.address} value={iface.address}>{iface.name} — {iface.address}</option>
-              ))}
-            </select>
-          )}
-        </label>
-      </div>
+    <div data-testid="listen-interface-field">
+      <Row
+        label={t("settings.whoCanConnect", undefined, "Who can connect")}
+        testId="server-bind"
+        keyName="bindHost"
+        help={t("settings.hint.whoCanConnect", undefined, "Only this computer keeps the dashboard private to this computer. Other devices need Any device on my network, plus the protections in Security & access.")}
+      >
+        <select
+          aria-label={t("settings.whoCanConnect", undefined, "Who can connect")}
+          data-testid="listen-mode-select"
+          className={`${CONTROL} w-64`}
+          value={mode}
+          onChange={(e) => selectMode(e.target.value as ListenMode)}
+        >
+          {modeOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+        {mode === "specific" && (
+          <select
+            aria-label={t("settings.listenSpecificInterface", undefined, "Network interface")}
+            data-testid="listen-interface-select"
+            className={`${CONTROL} w-56`}
+            value={bindHost}
+            onChange={(e) => onChange(e.target.value)}
+          >
+            {interfaces.map((iface) => (
+              <option key={iface.address} value={iface.address}>{iface.name} — {iface.address}</option>
+            ))}
+          </select>
+        )}
+      </Row>
       {mode === "all" && !guarded && (
-        <div data-testid="listen-exposure-warning" className="flex items-start gap-2 text-xs text-yellow-500 bg-yellow-500/10 rounded px-2 py-1.5">
+        <div data-testid="listen-exposure-warning" className="mt-1 flex items-start gap-2 rounded px-2 py-1.5 text-xs text-[var(--severity-warning-fg)] bg-[var(--severity-warning-bg)]">
           <Icon path={mdiAlert} size={0.7} className="mt-0.5 shrink-0" />
           <span>{t("settings.listenExposureWarning", undefined, "All interfaces exposes the dashboard on your LAN. No authentication or trusted networks are configured — anyone who can reach this host can access it.")}</span>
         </div>

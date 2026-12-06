@@ -13,3 +13,8 @@ export function useThemeContext(): ThemeState {
   if (!ctx) throw new Error("useThemeContext must be used within ThemeProvider");
   return ctx;
 }
+
+/** Like `useThemeContext` but `null` outside a provider (Settings pages mounted standalone). */
+export function useOptionalThemeContext(): ThemeState | null {
+  return useContext(ThemeContext);
+}

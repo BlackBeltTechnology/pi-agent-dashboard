@@ -521,6 +521,52 @@ describe("PiSettingsPage", () => {
     expect(r.src().isDirty).toBe(true);
   });
 
+  // 19.186 AX12 (pase): every failed write is shown on the page and keeps the draft.
+  it("AX12: 409 → conflict notice + Reload from disk, exactly one write; 400/413/503 → errors, draft dirty", async () => {
+    const conflict = vi.fn().mockRejectedValue(new PiSettingsApiError(409, { success: false, error: "stale", etag: "e9", settings: {}, raw: "{}" }));
+    const r = await mount({}, { save: conflict });
+    pick(r, "steeringMode", "all");
+    await commitFails(r);
+    expect(r.getByTestId("pi-settings-conflict").textContent).toMatch(/changed on disk/);
+    expect(r.getByTestId("pi-settings-reload").textContent).toBe("Reload from disk");
+    expect(conflict).toHaveBeenCalledTimes(1);
+    cleanup();
+
+    const bad = vi.fn().mockRejectedValue(new PiSettingsApiError(400, { success: false, error: "x", errors: [{ field: "steeringMode", message: "steeringMode must be one of" }] }));
+    const r400 = await mount({}, { save: bad });
+    await waitFor(() => expect(r400.getByTestId("pi-settings-field-steeringMode-all")).toBeTruthy());
+    pick(r400, "steeringMode", "all");
+    await commitFails(r400);
+    expect(r400.getByTestId("pi-settings-errors").textContent).toContain("steeringMode must be one of");
+    expect(r400.src().isDirty).toBe(true);
+    cleanup();
+
+    for (const status of [413, 503]) {
+      const save = vi.fn().mockRejectedValue(new PiSettingsApiError(status, { success: false, error: "failed" }));
+      const rx = await mount({}, { save });
+      pick(rx, "steeringMode", "all");
+      await commitFails(rx);
+      expect(rx.getByTestId("pi-settings-error")).toBeTruthy();
+      expect(rx.src().isDirty).toBe(true);
+      cleanup();
+    }
+  });
+
+  // 19.63 AE63 (pase): Autocomplete entries range 3 to 20, boundary values.
+  it.each([["2", true], ["3", false], ["20", false], ["21", true]])("AE63: Autocomplete entries %s → error shown: %s", async (value, invalid) => {
+    const r = await mount();
+    await waitFor(() => expect(r.getByTestId("pi-settings-field-autocompleteMaxVisible")).toBeTruthy());
+    setText(r, "autocompleteMaxVisible", value);
+    if (invalid) {
+      expect(r.getByTestId("pi-settings-error-autocompleteMaxVisible").textContent).toMatch(/3 to 20/);
+      await commitFails(r);
+      expect(r.save).not.toHaveBeenCalled();
+      expect(r.src().isDirty).toBe(true);
+    } else {
+      expect(r.queryByTestId("pi-settings-error-autocompleteMaxVisible")).toBeNull();
+    }
+  });
+
   it("F7 mode switch while dirty asks; stay keeps the draft, discard shows the loaded JSON", async () => {
     const r = await mount({ a: 1 });
     pick(r, "steeringMode", "all");
