@@ -2,8 +2,8 @@
 
 - [x] 1.1 Create `packages/codegraph-driver` (package.json: name, `type: module`, no pi deps; tsconfig; vitest config) mirroring kb package conventions.
 - [x] 1.2 Create `packages/codegraph-extension` (package.json with `pi.extensions: ["src/extension.ts"]`, peerDeps on the pi agent like kb-extension; depends on `codegraph-driver`).
-- [ ] 1.3 Create `packages/codegraph-plugin` (package.json mirroring kb-plugin: `server/`, `client/`, `shared/`, `i18n.ts`; depends on `codegraph-driver`).
-- [ ] 1.4 Add `AGENTS.md` DOX row per new directory; register the three packages in `pnpm-workspace.yaml` and confirm `pnpm install` resolves them. NOTE: the repo is **pnpm-only** — there is no `package-lock.json`, and root AGENTS.md states `npm install` drifts the tree. Verify: `pnpm install` clean; all three packages resolve from the workspace root.
+- [x] 1.3 Create `packages/codegraph-plugin` (package.json mirroring kb-plugin: `server/`, `client/`, `shared/`, `i18n.ts`; depends on `codegraph-driver`).
+- [x] 1.4 Add `AGENTS.md` DOX row per new directory; register the three packages in `pnpm-workspace.yaml` and confirm `pnpm install` resolves them. NOTE: the repo is **pnpm-only** — there is no `package-lock.json`, and root AGENTS.md states `npm install` drifts the tree. Verify: `pnpm install` clean; all three packages resolve from the workspace root.
 - [x] 1.5 Add `.codegraph/` to THIS repo's `.gitignore` (the spec requires the index be gitignored per worktree, and only task 7.2 covers the Docker image). The extension MUST NOT silently edit a user repo's `.gitignore`; for repos it does not own, the ignore is surfaced as guidance instead. Verify: `.codegraph/` is ignored here; no code path writes to a user's `.gitignore`.
 
 ## 2. codegraph-driver (pure CLI adapter)
@@ -60,7 +60,7 @@
 
 - [x] 8.1 ~~Add the `add-kb-code-symbol-index` SUPERSEDED banner~~ — **already done**: the banner is present in `openspec/changes/archive/2026-09-05-add-kb-code-symbol-index/proposal.md`, and archived changes are immutable history per repo convention. No action; retained only so the deprecation is traceable.
 - [x] 8.2 Delegate `docs/` prose (architecture pointer for the code plane / two-plane model) to DocScribe in caveman style; add per-directory `AGENTS.md` rows for new files. Verify: `kb dox lint` clean for the new dirs.
-- [ ] 8.3 Full validation: `openspec validate add-codegraph-code-plane`, `npm test` for the three new packages, and a manual `codegraph_explore` smoke against a repo with a `.codegraph/` index. Verify: all green.
+- [x] 8.3 Full validation: `openspec validate add-codegraph-code-plane`, `npm test` for the three new packages, and a manual `codegraph_explore` smoke against a repo with a `.codegraph/` index. Verify: all green.
 
 ## 9. Tests folded from test-plan.md — L1 unit (vitest)
 
@@ -107,10 +107,10 @@ Harness exemplar: `qa/tests/02-server-start.sh` / `.ps1`.
 
 Harness exemplar: `tests/e2e/asciidoc-preview.spec.ts` (plugin surface vs the harness). Read the dashboard port from `.pi-test-harness.json` (`dashboardPort`) — never hardcode `:18000`.
 
-- [ ] 11.1 Global surface scope: `/settings/plugins/codegraph` with a resolved binary → converges to ladder + resolved path + version + install action, and NO per-worktree index state. (test-plan #F1)
-- [ ] 11.2 Folder surface scope: folder dialog for a worktree with a ready index → freshness + force-reindex + ONE-LINE binary outcome + `Manage in Settings →`; ladder absent. (test-plan #F2)
-- [ ] 11.3 Folder blocker: no binary resolves → index section replaced by a blocker, folder actions disabled, no install action on this surface. (test-plan #F3)
-- [ ] 11.4 Install convergence: install triggered on the global surface → both surfaces converge to the installed state without a manual reload. (test-plan #F4)
+- [x] 11.1 Global surface scope: `/settings/plugins/codegraph` with a resolved binary → converges to ladder + resolved path + version + install action, and NO per-worktree index state. (test-plan #F1)
+- [x] 11.2 Folder surface scope: folder dialog for a worktree with a ready index → freshness + force-reindex + ONE-LINE binary outcome + `Manage in Settings →`; ladder absent. (test-plan #F2)
+- [x] 11.3 Folder blocker: no binary resolves → index section replaced by a blocker, folder actions disabled, no install action on this surface. (test-plan #F3)
+- [x] 11.4 Install convergence: install triggered on the global surface → both surfaces converge to the installed state without a manual reload. (test-plan #F4)
 
 ## 12. Tests folded from test-plan.md — electron / ci
 

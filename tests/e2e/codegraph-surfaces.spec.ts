@@ -153,7 +153,7 @@ test.describe("Code Graph surfaces — scope split", () => {
     await expect(page.getByTestId("codegraph-settled")).toHaveText(/binary not found/i);
 
     // The only way forward is the global surface: a link, never an install button on this surface.
-    await expect(page.getByRole("button", { name: /install/i })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^install codegraph/i })).toHaveCount(0); // not /install/i: the sidebar row button is named "Code graph not installed"
     await expect(page.getByTestId("codegraph-install")).toHaveCount(0);
     await expect(page.getByRole("link", { name: /install codegraph in settings/i })).toHaveAttribute("href", SETTINGS_PATH);
     expect(host.installs).toBe(0);
