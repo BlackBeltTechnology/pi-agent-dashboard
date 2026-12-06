@@ -669,6 +669,12 @@ importers:
         specifier: 1.8.0
         version: 1.8.0(@modelcontextprotocol/sdk@1.30.0(supports-color@8.1.1)(zod@4.6.5))(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(ws@8.21.3)(zod@4.6.5)
 
+  packages/context-manager:
+    devDependencies:
+      '@earendil-works/pi-coding-agent':
+        specifier: 1.8.0
+        version: 1.8.0(@modelcontextprotocol/sdk@1.30.0(supports-color@8.1.1)(zod@4.6.5))(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(ws@8.21.3)(zod@4.6.5)
+
   packages/context-mode-settings-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
