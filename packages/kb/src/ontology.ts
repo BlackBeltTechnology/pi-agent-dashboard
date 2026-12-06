@@ -35,7 +35,7 @@ export interface OntologyFile {
 }
 
 /** Indexer-generated predicates: invalid in any `kb:` item (design §8.3). */
-export const RESERVED_PREDICATES: readonly string[] = ["kb:cites", "kb:mentions", "kb:type", "kb:identifiedAs"];
+const RESERVED_PREDICATES: readonly string[] = ["kb:cites", "kb:mentions", "kb:type", "kb:identifiedAs"];
 export const CURIE_RE = /^[a-z][a-z0-9]*:[A-Za-z][A-Za-z0-9_-]*$/;
 export const DEFAULT_ONTOLOGY_REL = ".pi/dashboard/kb-ontology/ontology.json";
 const VENDORED = new Set(["skos", "schema-core"]);

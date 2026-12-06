@@ -118,7 +118,7 @@ const CHANGE_DIR_RE = /(?:^|\/)openspec\/changes\/(archive\/)?([^/]+)\/(proposal
 const DATE_PREFIX_RE = /^\d{4}-\d{2}-\d{2}-/;
 
 /** Capability names listed under `### New Capabilities` / `### Modified Capabilities` of a proposal. */
-export function capabilitiesOfProposal(text: string): string[] {
+function capabilitiesOfProposal(text: string): string[] {
   const out: string[] = [];
   let inList = false;
   for (const line of text.replace(/\r\n?/g, "\n").split("\n")) {
@@ -153,12 +153,12 @@ function tier1a(path: string, text: string, c: Classified): KbEdgeDecl[] {
 
 // ── OKF top-level `type` (design §9.4) ────────────────────────────────────────
 /** `t(v)`: CURIE-shaped values are kept, anything else becomes `okf:` + percent-encoding. */
-export function okfTypeEntity(v: string): string {
+function okfTypeEntity(v: string): string {
   return CURIE_RE.test(v) ? v : `okf:${encodeURIComponent(v)}`;
 }
 
 // ── effective state (design §10 D5) ───────────────────────────────────────────
-export type EffectiveState = "rejected" | "staged" | "invalid" | "vocabulary-blocked" | "emitted";
+type EffectiveState = "rejected" | "staged" | "invalid" | "vocabulary-blocked" | "emitted";
 export interface Evaluated {
   state: EffectiveState;
   reason?: string;

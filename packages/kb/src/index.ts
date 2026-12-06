@@ -15,6 +15,8 @@ export type { EmbedFailureKind, EmbedItem, EmbedModality, Embedder, EmbedderHeal
 export { embedderFromConfig, EmbedderError, HttpEmbedder, omniStateDir, sidecarConfigHash } from "./embedder.js";
 export type { DenseFallbackReason, DenseStatus, HybridResult } from "./hybrid.js";
 export { fallbackCounter, formatDenseStatus, hybridSearch, resetFallbackCounter, toDenseCandidates } from "./hybrid.js";
+export type { FetchResult, FetchRoot, FetchStore, RenderedFetch } from "./fetch-resolve.js";
+export { buildFetchRoots, renderFetch, resolveFetch } from "./fetch-resolve.js";
 export type { FacetKeyConfig, FmValue, ParsedFrontmatter, PropertyRow } from "./frontmatter.js";
 export { buildMeta, buildProperties, DEFAULT_FACET_KEYS, DEFAULT_SEARCHABLE_KEYS, parseFrontmatter, strictDate, strictNumber } from "./frontmatter.js";
 export type { ForgeAdapter, ForgeItem, ForgePage, GitKind, GitResult, GitScopeDeps, GitScopeOptions } from "./git-scope/index.js";
@@ -22,15 +24,13 @@ export { createGitScope, GitScope } from "./git-scope/index.js";
 export { beginForcedSource, runningEngine, sourceGateIsStale, stampPass, stampSource } from "./index-gate.js";
 export type { AtomicIndexSource, InstallDeps, InstallResult, RunIndexAtomicOpts } from "./index-run.js";
 export { BUILDING_LINE, installIndex, isFirstIndexLive, makeHeartbeat, removeKbIndex, runIndexAtomic, sweepOrphanTemps } from "./index-run.js";
-export type { FetchResult, FetchRoot, FetchStore, RenderedFetch } from "./fetch-resolve.js";
-export { buildFetchRoots, renderFetch, resolveFetch } from "./fetch-resolve.js";
 export type { IndexOptions, IndexSource, IndexStats } from "./indexer.js";
 export { headingNodeName, indexSource, KbIndexAborted, reindexSelected } from "./indexer.js";
+export type { InitOptions, InitResult } from "./init.js";
+export { kbInit } from "./init.js";
 export type { OntologySnapshot } from "./ontology.js";
 export { loadOntology, Ontology } from "./ontology.js";
 export { promoteTerm, rejectTerm, resumePendingPromotion } from "./ontology-promote.js";
-export type { InitOptions, InitResult } from "./init.js";
-export { kbInit } from "./init.js";
 export type { RenderOpts } from "./render.js";
 export { renderHits } from "./render.js";
 export type { SearchOptsOverrides } from "./search-opts.js";
@@ -66,8 +66,8 @@ export type {
   Filter,
   GraphEdge,
   GraphNode,
-  KbEdgeDecl,
   HitVerdict,
+  KbEdgeDecl,
   KbHit,
   KbStore,
   OmniSearchOpts,

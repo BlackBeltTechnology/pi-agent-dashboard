@@ -28,14 +28,14 @@ export interface Chunk {
   suppressedSections?: number;
 }
 
-export type GraphNodeType = "file" | "heading" | "tag" | "entity";
+type GraphNodeType = "file" | "heading" | "tag" | "entity";
 export interface GraphNode {
   type: GraphNodeType;
   name: string; // canonical label (headingPath for headings, path for files)
   path: string | null;
 }
 /** Built-in (Tier-1) relations; kb-plane relations are CURIE strings (`kb:dependsOn`, `skos:broader`, …). */
-export type BuiltinRel = "child_of" | "links_to" | "references" | "has_tag";
+type BuiltinRel = "child_of" | "links_to" | "references" | "has_tag";
 export interface GraphEdge {
   src: string; // node name
   dst: string; // node name
@@ -94,7 +94,7 @@ export interface KbRelation {
   line: number;
   statusLine?: number;
 }
-export interface KbAnnotator {
+interface KbAnnotator {
   model?: string;
   ontologyVersion?: string;
   contentHash?: string;

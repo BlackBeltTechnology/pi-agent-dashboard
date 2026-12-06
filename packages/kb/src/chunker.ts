@@ -3,8 +3,7 @@
 // (research §2.5). mdast (unified/remark) is the documented refinement.
 import { createHash } from "node:crypto";
 import { blankKbSpan, type FmValue, parseFrontmatter } from "./frontmatter.js";
-import type { KbBlockResult } from "./types.js";
-import type { Chunk, DocType } from "./types.js";
+import type { Chunk, DocType, KbBlockResult } from "./types.js";
 
 // Shared with the AsciiDoc chunker (adoc-chunker.ts) so both normalize with the
 // SAME thresholds and id/hash scheme (chunk-contract parity, design D3).

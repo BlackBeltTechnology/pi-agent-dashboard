@@ -110,7 +110,7 @@ export const chunkRowids = (s: SqliteFtsStore, root: string, path: string): numb
 
 // ── project-level helpers (config, build, HOME isolation) ───────────────────
 import { writeFileSync as _w } from "node:fs";
-import { type ResolvedConfig, indexOptionsFromConfig, loadConfig } from "../../config.js";
+import { indexOptionsFromConfig, loadConfig, type ResolvedConfig } from "../../config.js";
 import { runIndexAtomic } from "../../index-run.js";
 
 /** Write `.pi/dashboard/knowledge_base.json` for `t` and load it (HOME must already be isolated). */

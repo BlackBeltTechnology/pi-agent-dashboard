@@ -5,13 +5,13 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type AnnotateCandidate, type AnnotateEnv, type AnnotateRequest, buildPrompt, mergeItems, type ModelPort, okfLint, runAnnotate, runOkf, runReview, validateCandidate } from "../annotator.js";
-import { type ResolvedConfig, loadConfig } from "../config.js";
+import { type AnnotateCandidate, type AnnotateEnv, type AnnotateRequest, buildPrompt, type ModelPort, mergeItems, okfLint, runAnnotate, runOkf, runReview, validateCandidate } from "../annotator.js";
+import { loadConfig, type ResolvedConfig } from "../config.js";
 import { parseFrontmatter } from "../frontmatter.js";
 import { Ontology } from "../ontology.js";
-import { queuePathOf, readQueue } from "../ontology-store.js";
 import { reviewRows } from "../ontology-cli.js";
-import { ent, idx, isolateHome, kbDoc, kbEdges, mkProject, mkTree, newStore, rel, type Item, type Tree } from "./helpers/kb-plane.js";
+import { queuePathOf, readQueue } from "../ontology-store.js";
+import { ent, type Item, idx, isolateHome, kbDoc, kbEdges, mkProject, mkTree, newStore, rel, type Tree } from "./helpers/kb-plane.js";
 
 const trees: Tree[] = [];
 let restoreHome: () => void;

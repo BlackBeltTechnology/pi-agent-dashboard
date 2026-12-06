@@ -4,8 +4,8 @@
 // See change: add-kb-semantic-annotation-plane (design §10 D1).
 import type { KbAnnotationBlock, KbBlockErrorCode, KbBlockResult, KbEntity, KbRelation, KbSource, KbStatus } from "./types.js";
 
-export const KB_BLOCK_MAX_DEPTH = 4;
-export const KB_BLOCK_MAX_LIST = 500;
+const KB_BLOCK_MAX_DEPTH = 4;
+const KB_BLOCK_MAX_LIST = 500;
 export const KB_BLOCK_MAX_BYTES = 65_536;
 
 export interface ParseKbBlockInput {

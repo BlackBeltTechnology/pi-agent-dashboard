@@ -7,8 +7,8 @@ import { createHash } from "node:crypto";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import type { ResolvedConfig } from "./config.js";
-import { walk } from "./indexer.js";
 import { parseFrontmatter } from "./frontmatter.js";
+import { walk } from "./indexer.js";
 import { classifyFile, evaluateEntity, evaluateRelation, parseEntityId } from "./kb-emit.js";
 import { addTopLevelType, replaceKbSubtree, serializeKbSubtree, setStatusLines } from "./kb-write.js";
 import { CURIE_RE, isReserved, Ontology } from "./ontology.js";
@@ -31,7 +31,7 @@ export interface AnnotateCandidate {
 /** The injected model port: one result per request, in order (`null` = no usable answer for that file). */
 export type ModelPort = (reqs: AnnotateRequest[]) => Promise<Array<AnnotateCandidate | null | undefined>>;
 
-export interface SourceRef {
+interface SourceRef {
   id: string;
   dir: string;
   kind?: "filesystem" | "npm" | "git" | "https";
@@ -64,7 +64,7 @@ function globRe(g: string): RegExp {
   return new RegExp(`^${body}$`);
 }
 
-export interface AuthorizedFile {
+interface AuthorizedFile {
   abs: string;
   /** Project-relative POSIX path (what `annotation.paths` is matched against and what the queue records). */
   projectRel: string;
@@ -74,7 +74,7 @@ export interface AuthorizedFile {
 
 /** A file is annotatable iff it was read from a filesystem source, lies inside the project tree, matches
  *  `annotation.paths` and is not under a lesson root. */
-export function authorize(cfg: ResolvedConfig, src: SourceRef, abs: string): AuthorizedFile | null {
+function authorize(cfg: ResolvedConfig, src: SourceRef, abs: string): AuthorizedFile | null {
   if ((src.kind ?? "filesystem") !== "filesystem") return null;
   const c = classifyFile({ filesystem: true, cwd: cfg.cwd, abs });
   if (!c.inProject || c.lesson || c.projectRel === null) return null;
@@ -91,7 +91,7 @@ interface Candidates {
 const under = (child: string, parent: string): boolean => child === parent || child.startsWith(parent.endsWith(sep) ? parent : parent + sep);
 
 /** Resolve CLI path arguments (or, with none, every file of every source) into authorized / unauthorized sets. */
-export async function collect(env: AnnotateEnv, args: string[]): Promise<Candidates> {
+async function collect(env: AnnotateEnv, args: string[]): Promise<Candidates> {
   const { cfg, sources } = env;
   const out: Candidates = { authorized: [], unauthorized: 0, missing: [] };
   const seen = new Set<string>();
@@ -341,7 +341,6 @@ export async function runAnnotate(env: AnnotateEnv, args: string[], opts: { forc
 
 /** `kb annotate approve|reject [paths…] [--term <curie>]` — human review edits, never called by the annotator. */
 export async function runReview(env: AnnotateEnv, action: "approve" | "reject", args: string[], opts: { term?: string } = {}): Promise<CmdResult> {
-  const { cfg } = env;
   const { out, err } = sinks(env);
   if (!args.length && !opts.term) {
     err(`kb annotate ${action}: give file path(s) or --term <curie>`);

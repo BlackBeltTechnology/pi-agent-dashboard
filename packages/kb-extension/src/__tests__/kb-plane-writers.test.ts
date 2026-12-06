@@ -3,7 +3,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { indexOptionsFromConfig, loadConfig, runIndexAtomic, searchOptsFromConfig, SqliteFtsStore } from "@blackbelt-technology/pi-dashboard-kb";
+import { indexOptionsFromConfig, loadConfig, runIndexAtomic, SqliteFtsStore, searchOptsFromConfig } from "@blackbelt-technology/pi-dashboard-kb";
 import { afterEach, describe, expect, it } from "vitest";
 import kbExtension from "../extension.js";
 import { closeKb, createReindexState, reindexNow } from "../reindex.js";

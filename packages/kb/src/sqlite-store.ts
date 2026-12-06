@@ -325,11 +325,9 @@ export class SqliteFtsStore implements KbStore {
     }
     this.prep("DELETE FROM item_rows WHERE root=? AND path=?").run(root, path);
     // Built-in outbound edges are name-keyed; kb-plane edges go only through their declarations (below).
-    this.prep(
-      `DELETE FROM edges WHERE rel IN ('child_of','links_to','references','has_tag') AND (
-           src IN (SELECT id FROM nodes WHERE (type='file' AND name=?1) OR (type='heading' AND path=?1))
-           OR dst IN (SELECT id FROM nodes WHERE type='heading' AND path=?1))`,
-    ).run(path);
+    // Two index-driven statements (an OR across src/dst with a rel filter defeats idx_edges_src/dst).
+    this.prep(`DELETE FROM edges WHERE src IN (SELECT id FROM nodes WHERE (type='file' AND name=?1) OR (type='heading' AND path=?1)) AND rel IN ('child_of','links_to','references','has_tag')`).run(path);
+    this.prep(`DELETE FROM edges WHERE dst IN (SELECT id FROM nodes WHERE type='heading' AND path=?1) AND rel IN ('child_of','links_to','references','has_tag')`).run(path);
     this.deleteDecls(root, path);
     this.prep("DELETE FROM nodes WHERE type='heading' AND path=?").run(path);
     this.prep("DELETE FROM properties WHERE root=? AND path=?").run(root, path);

@@ -314,8 +314,12 @@ export async function indexSource(store: KbStore, src: IndexSource, opts: IndexO
     console.warn(`kb index: source directory does not exist, skipping: ${src.dir}`);
     return { scanned: 0, changed: 0, deleted: 0, chunks: 0, missing: true };
   }
-  // NOTE: the former `extRe` was dead (never applied to the file list) and is gone; extension
-  // selection is `SELECTABLE_RE` in the walk (design D4).
+  // NOTE: `extRe` is dead (never applied to the file list) — kept as-is, only its
+  // default widened alongside the live gates. See design D4.
+  // Escape EVERY regex metacharacter, not just `.` — a caller-supplied extension
+  // is untrusted input and a lone `\` escape leaves the pattern injectable
+  // (`js/incomplete-sanitization`).
+  const extRe = opts.extensions?.length ? new RegExp("(" + opts.extensions.map(escapeRegExp).join("|") + ")$", "i") : SELECTABLE_RE;
   const includeSourceMd = opts.includeSourceMarkdown !== false;
   const relOk = makeRelFilter(src, opts);
   const gi =

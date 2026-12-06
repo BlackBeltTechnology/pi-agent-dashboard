@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { dirname, join, resolve, sep } from "node:path";
 import { CURIE_RE, defaultOntologyFile, type OntologyFile } from "./ontology.js";
 
-export const QUEUE_FILE = "review-queue.jsonl";
+const QUEUE_FILE = "review-queue.jsonl";
 export const queuePathOf = (ontologyPathAbs: string): string => join(dirname(ontologyPathAbs), QUEUE_FILE);
 
 /** Vocabulary curation writes only under `.pi/dashboard/kb-ontology/` (design §10 D7): a config-supplied
@@ -16,7 +16,7 @@ export function assertOntologyPathWritable(ontologyPathAbs: string): void {
 }
 
 export type VocabKind = "type" | "predicate";
-export interface QueueEntry {
+interface QueueEntry {
   curie: string;
   kind: VocabKind;
   /** Project-relative files that cite the term (annotator-recorded). */
@@ -29,7 +29,7 @@ export function guessKind(curie: string): VocabKind {
   return /^[A-Z]/.test(local) ? "type" : "predicate";
 }
 
-export function readRaw(path: string): string | null {
+function readRaw(path: string): string | null {
   try {
     return readFileSync(path, "utf8");
   } catch {

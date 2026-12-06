@@ -215,9 +215,12 @@ describe("first-index temp file hygiene (S54, S55, S56)", () => {
   }, 60_000);
 });
 
+// B must outlast the cancel round trip to the worker. add-kb-semantic-annotation-plane made indexing ~10× faster (typed
+// endpoint lookup replaced an O(nodes) scan per addEdge), so the fixture grew from 800 to keep the same window.
+const B_FILES = 6000;
 describe("S57 multi-source cancel (in-place)", () => {
   it("keeps B's committed batches and A's stamp; C untouched, no pass stamp, no error; a re-run converges to the uninterrupted rows", async () => {
-    const cwd = makeKb({ A: 3, B: 800, C: 3 });
+    const cwd = makeKb({ A: 3, B: B_FILES, C: 3 });
     seedEmptyDb(cwd);
     const registry = new KbJobRegistry();
     const runner = createReindexRunner({ useWorker: () => true });
@@ -236,7 +239,7 @@ describe("S57 multi-source cancel (in-place)", () => {
     expect(count(cwd, "root='A'")).toBeGreaterThan(0);
     expect(meta(cwd, "gate:A")).not.toBeNull(); // completed + stamped before the cancel keeps its stamp
     expect(count(cwd, "root='B'")).toBeGreaterThan(0); // committed batches stay
-    expect(count(cwd, "root='B'")).toBeLessThan(800 * 16);
+    expect(count(cwd, "root='B'")).toBeLessThan(B_FILES * 16);
     expect(meta(cwd, "gate:B")).toBeNull();
     expect(count(cwd, "root='C'")).toBe(0); // untouched
     expect(meta(cwd, "gate:C")).toBeNull();
@@ -244,7 +247,7 @@ describe("S57 multi-source cancel (in-place)", () => {
 
     const again = await reindexAll(cwd, undefined, { runner });
     expect(again.outcomes?.every((o) => o.status === "ok")).toBe(true);
-    const ref = makeKb({ A: 3, B: 800, C: 3 });
+    const ref = makeKb({ A: 3, B: B_FILES, C: 3 });
     await reindexAll(ref, undefined, { runner: createReindexRunner({ useWorker: () => false }) });
     const sel = "SELECT root, path, heading_path, body FROM chunks ORDER BY root, path, heading_path";
     expect(rows(dbOf(cwd), sel)).toEqual(rows(dbOf(ref), sel));
@@ -368,6 +371,7 @@ describe("S64 loader layouts", () => {
     cpSync(join(KB_PKG, "package.json"), join(scope, "pi-dashboard-kb", "package.json"));
     cpSync(join(KB_PKG, "engine-fingerprint.json"), join(scope, "pi-dashboard-kb", "engine-fingerprint.json"));
     cpSync(join(KB_PKG, "src"), join(scope, "pi-dashboard-kb", "src"), { recursive: true, filter: (p) => !p.includes("__tests__") });
+    cpSync(join(KB_PKG, "ontology"), join(scope, "pi-dashboard-kb", "ontology"), { recursive: true }); // vendored vocab, shipped in `files`
     mkdirSync(join(scope, "pi-dashboard-shared", "src"), { recursive: true });
     cpSync(join(SHARED_PKG, "package.json"), join(scope, "pi-dashboard-shared", "package.json"));
     cpSync(join(SHARED_PKG, "src", "platform"), join(scope, "pi-dashboard-shared", "src", "platform"), { recursive: true, filter: (p) => !p.includes("__tests__") });

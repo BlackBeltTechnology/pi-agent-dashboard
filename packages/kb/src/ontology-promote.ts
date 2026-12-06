@@ -5,7 +5,7 @@
 import { existsSync } from "node:fs";
 import type { IndexGateConfig, ResolvedConfig } from "./config.js";
 import { dropGate, restampGates, runningEngine } from "./index-gate.js";
-import { type IndexOptions, type IndexSource, KbIndexAborted, reindexSelected } from "./indexer.js";
+import { type IndexOptions, type IndexSource, reindexSelected } from "./indexer.js";
 import {
   assertNoStalePromotion,
   bumpVersion,
@@ -52,7 +52,7 @@ function indexOptsFor(cfg: ResolvedConfig, snap: OntologySnapshot, deps: Promote
 }
 
 /** True when the store was built by an older engine for every source (its rows predate this ontology plane). */
-export function storeBehindEngine(store: KbStore, sources: Src[]): boolean {
+function storeBehindEngine(store: KbStore, sources: Src[]): boolean {
   if ((store.getUserVersion?.() ?? 0) < SCHEMA_VERSION) return true;
   const eng = runningEngine();
   return eng !== null && sources.length > 0 && sources.every((s) => (store.getMeta?.(`engine:${s.root}`) ?? null) !== eng);
@@ -61,7 +61,7 @@ export function storeBehindEngine(store: KbStore, sources: Src[]): boolean {
 /** Steps 4–5 of a promotion for checkpoint `cp`: re-chunk the targets of each resolved root under the `next`
  *  snapshot, then restamp gates + clear the checkpoint in one transaction. Idempotent (a pure function of file
  *  + snapshot), so it also resumes an interrupted promotion. Returns the files re-indexed. */
-export async function completeCheckpoint(store: SqliteFtsStore, cp: PromoteCheckpoint, next: OntologySnapshot, ctx: { sources: Src[]; indexOpts: IndexOptions; gate: IndexGateConfig; prevGate: IndexGateConfig }): Promise<number> {
+async function completeCheckpoint(store: SqliteFtsStore, cp: PromoteCheckpoint, next: OntologySnapshot, ctx: { sources: Src[]; indexOpts: IndexOptions; gate: IndexGateConfig; prevGate: IndexGateConfig }): Promise<number> {
   const byRoot = new Map<string, string[]>();
   for (const t of cp.targets) (byRoot.get(t.root) ?? byRoot.set(t.root, []).get(t.root)!).push(t.path);
   let reindexed = 0;
@@ -219,4 +219,3 @@ export async function rejectTerm(cfg: ResolvedConfig, curie: string, sources: Sr
   }
 }
 
-export { KbIndexAborted };

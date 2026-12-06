@@ -1,6 +1,6 @@
 ---
 name: kb-annotate
-description: 'Enrich project markdown with typed entities and relations (the kb: frontmatter block) using @fast subagents, then hand the diff to the user for review. Use when the user says "annotate the docs", "build the knowledge graph", "add semantic annotations", "run kb annotate", "curate the ontology", "promote this vocabulary term", or wants skos:broader / kb:dependsOn style edges from prose. The model only STAGES proposed items; a human approves; indexing stays zero-LLM.'
+description: 'Stage typed entities/relations into the kb: frontmatter via @fast subagents, then hand the diff to the user to approve. Use on "annotate the docs", "build the knowledge graph", "run kb annotate", "promote this vocabulary term". The model only proposes; a human approves; indexing stays zero-LLM.'
 ---
 
 # kb-annotate — stage typed graph edges from prose (never approves)

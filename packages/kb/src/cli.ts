@@ -4,8 +4,8 @@
 // Shipped bin builds to dist/cli.js (build step deferred).
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { indexOptionsFromConfig, loadConfig, type ResolvedConfig, type ResolvedSource } from "./config.js";
 import { type AnnotateCandidate, type AnnotateEnv, type ModelPort, okfLint, runAnnotate, runOkf, runReview } from "./annotator.js";
+import { indexOptionsFromConfig, loadConfig, type ResolvedConfig, type ResolvedSource } from "./config.js";
 import { agentsChain, doxInit, doxLint, listEmptyPurposeRows } from "./dox.js";
 import { ackTargets, applyDecisions, buildWorkItems } from "./dox-triage.js";
 import { embedUnits, EmbedRunError } from "./embed.js";

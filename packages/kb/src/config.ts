@@ -127,7 +127,7 @@ export interface GitConfig {
   };
 }
 /** Semantic-annotation plane config (design §10 D7). `enabled` is opt-in and necessary-not-sufficient. */
-export interface AnnotationConfig {
+interface AnnotationConfig {
   enabled: boolean;
   /** Model reference handed to the injected model port (role alias or `provider/model`). */
   model: string;
@@ -139,7 +139,7 @@ export interface AnnotationConfig {
   batchSize: number;
 }
 /** Ontology location + imports (the project `ontology.json`; vendored subsets by name). */
-export interface OntologyConfig {
+interface OntologyConfig {
   path: string;
   imports: string[];
 }

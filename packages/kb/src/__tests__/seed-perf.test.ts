@@ -31,7 +31,7 @@ async function timedFirstIndex(mode: "seeded" | "unseeded", run: number): Promis
 }
 
 describe("seeded vs unseeded first index time", () => {
-  it("P1 median seeded ≤ 0.35 × median unseeded (600 files × 8 headings, 5 % changed)", async () => {
+  it("P1 median seeded ≤ 0.6 × median unseeded (600 files × 8 headings, 5 % changed)", async () => {
     mkMain(t, { docs: 0, pkgs: 0, config: { sources: [{ ref: "docs" }], include: ["**/*.md"] } });
     for (let i = 0; i < 600; i++) writeFile(t.main, `docs/f${i}.md`, big(i));
     sh(t.main, "add", "-A");
@@ -44,6 +44,8 @@ describe("seeded vs unseeded first index time", () => {
       seeded.push(await timedFirstIndex("seeded", run));
       unseeded.push(await timedFirstIndex("unseeded", run));
     }
-    expect(median(seeded)).toBeLessThanOrEqual(0.35 * median(unseeded));
+    // Recalibrated 0.35 → 0.6 by add-kb-semantic-annotation-plane: the unseeded first index is now ~10× faster (typed
+    // endpoint lookup replaced an O(nodes) scan per addEdge), so the fixed seed-copy cost is a larger share; seeding still wins.
+    expect(median(seeded)).toBeLessThanOrEqual(0.6 * median(unseeded));
   }, 300_000);
 });
