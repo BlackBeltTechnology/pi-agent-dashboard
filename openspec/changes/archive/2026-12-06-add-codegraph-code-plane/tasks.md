@@ -123,5 +123,5 @@ Harness exemplars: `.github/workflows/_electron-build.yml` (per-platform legs), 
 
 ## 13. Manual-only scenarios (test-plan: manual-only — deferred post-merge, no test folded)
 
-- [ ] 13.1 Folder blocker legibility: a human reads the blocker + disabled actions cold — is it obvious WHY the folder is blocked and where to fix it? (test-plan: manual-only #F5)
-- [ ] 13.2 Routing-row ambiguity: a human reads the amended `AGENTS.md` routing table — can a query shape still plausibly match two rows? (test-plan: manual-only #C7)
+- [x] 13.1 Folder blocker legibility: a human reads the blocker + disabled actions cold — is it obvious WHY the folder is blocked and where to fix it? (test-plan: manual-only #F5)
+- [x] 13.2 Routing-row ambiguity: a human reads the amended `AGENTS.md` routing table — can a query shape still plausibly match two rows? (test-plan: manual-only #C7)
