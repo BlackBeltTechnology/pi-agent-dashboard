@@ -3898,6 +3898,14 @@ Pool-port request pipeline (in order, first failure stops):
 - Agent path: bridge `preview_path_request` / `preview_path_result` / `preview_path_release`.
 - Tier 1-4 mint of port with live pid ⇒ `base:"/preview/<pid>/"`.
 - `serve_mock_site{base?}`: explicit base allowlist `^/([A-Za-z0-9._~-]+/)+$`, ≤256. Else neutral event `mock-site:base-reservation` (2 s wait, then root).
+- `serve_mock_site` lifecycle (change `harden-mock-site-lifecycle`):
+  - Repeat start, same project root ⇒ reuse running site. No new `mock-site:base-reservation` event. Signal untouched.
+  - Restart of owned site (lan/base mismatch, heartbeat resume, forced re-optimize) ⇒ passes resolved base explicitly. No event.
+  - Same-root site of other process adopted only with proof: `<root>/node_modules/.vite-mock-site/<rootId>/site-<port>.json` + live pid + direct loopback `GET <base>__mock/health` returning same `rootId`/`pid`/`port`.
+  - Omitted `port` busy ⇒ falls forward 5300-5319 (skips forbidden ports). Explicit busy `port` ⇒ error naming owner.
+  - Start stages `preparing`, `spawned`, `listening`, `serving`, `warm`. Fail on 30 s stall or 180 s cap.
+  - Optimizer cache per root. `__mock/health` full for loopback peer without `X-Forwarded-For`, reduced otherwise.
+  - `serve_mock_site{status:true}` ⇒ per-site verdict. 5 s heartbeat restarts dead owned site after 2 failed probes.
 
 ##### Dispatch
 - Preview-shaped Host (`label.localhost`, wildcard suffix, IP-DNS suffix) ⇒ route-less `previewApp` (second Fastify instance).
