@@ -34,6 +34,8 @@ import {
  */
 
 const QUESTIONS = 20;
+/** Upper bound on questions asked to collect QUESTIONS live samples. */
+const MAX_ATTEMPTS = 30;
 const BUDGET_MS = 5_000;
 /** Replace the main stream once it has run this long (the stream lasts ~22 s). */
 const MAIN_MAX_AGE_MS = 12_000;
@@ -108,8 +110,11 @@ test.describe("side thread latency budget (L3)", () => {
 
     const raw: number[] = [];
     const overheads: number[] = [];
-    let streamingAtFirst = 0;
-    for (let i = 0; i < QUESTIONS; i++) {
+    // A sample counts only when the main run was live at its first delta. A main turn can
+    // end between `ensureMainStreaming` and the first delta (restart race), so such a
+    // sample is re-asked, bounded by MAX_ATTEMPTS; the budget is still p95 over 20 live samples.
+    let notLive = 0;
+    for (let i = 0; raw.length < QUESTIONS && i < MAX_ATTEMPTS; i++) {
       await ensureMainStreaming();
       await armProbe(page);
       const question = `${QUESTION} p1-q${i}`;
@@ -121,20 +126,24 @@ test.describe("side thread latency budget (L3)", () => {
         .not.toBeNull();
       const probe = await readProbe(page);
       const delay = (probe.firstAt as number) - (probe.sentAt as number);
-      raw.push(delay);
-      overheads.push(delay - latencyMs);
-      if (probe.mainStreamingAtFirst) streamingAtFirst++;
+      if (probe.mainStreamingAtFirst) {
+        raw.push(delay);
+        overheads.push(delay - latencyMs);
+      } else {
+        notLive++;
+      }
 
       // Settle before the next question: its answer is done and the lane composer is free again.
       await expectExchangesDone(page, i + 1, 60_000);
       await expect(btwTurns(page).last()).toContainText("first-token-latency answer");
     }
+    const streamingAtFirst = raw.length;
 
     const sorted = [...overheads].sort((a, b) => a - b);
     const p95 = sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)];
     testInfo.annotations.push({
       type: "perf",
-      description: `btw first-delta p95=${Math.round(p95)}ms max=${Math.round(sorted[sorted.length - 1])}ms over ${QUESTIONS} questions (L=${latencyMs}ms, budget ${BUDGET_MS}ms, main streaming at first delta ${streamingAtFirst}/${QUESTIONS})`,
+      description: `btw first-delta p95=${Math.round(p95)}ms max=${Math.round(sorted[sorted.length - 1])}ms over ${QUESTIONS} questions (L=${latencyMs}ms, budget ${BUDGET_MS}ms, live samples ${streamingAtFirst}/${QUESTIONS}, re-asked ${notLive})`,
     });
 
     // The subtracted L must be the one the container really applies.
