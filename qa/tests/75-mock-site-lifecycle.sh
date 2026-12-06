@@ -90,10 +90,16 @@ node_pid_dead() { node -e "" & local p=$!; wait "$p"; echo "$p"; }
 PA=$!
 "${DRIVER[@]}" start "$PROJ" > "$WORK/b.json" 2>&1 &
 PB=$!
-wait "$PA" || true
-wait "$PB" || true
-echo "process A: $(cat "$WORK/a.json")"
-echo "process B: $(cat "$WORK/b.json")"
+RCA=0; RCB=0
+wait "$PA" || RCA=$?
+wait "$PB" || RCB=$?
+echo "process A (exit $RCA): $(cat "$WORK/a.json")"
+echo "process B (exit $RCB): $(cat "$WORK/b.json")"
+# each starter must exit 0 and print exactly one JSON result: a crash with a stack trace is a failure, not "the loser"
+for n in a b; do
+  grep -q '^{"ok":' "$WORK/$n.json" || { echo "FAIL (#MX3): starter $n printed no JSON result"; exit 1; }
+done
+[ "$RCA" = "0" ] && [ "$RCB" = "0" ] || { echo "FAIL (#MX3): a starter exited non-zero (A=$RCA B=$RCB)"; exit 1; }
 PROOFS=$(ls "$CACHE"/site-*.json 2>/dev/null | wc -l | tr -d ' ')
 if [ "$PROOFS" != "1" ]; then echo "FAIL (#MX3): expected exactly one site-<port>.json, found $PROOFS"; exit 1; fi
 OKS=$(cat "$WORK/a.json" "$WORK/b.json" | grep -c '"ok":true' || true)

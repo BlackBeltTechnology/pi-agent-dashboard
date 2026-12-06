@@ -67,13 +67,16 @@ if (cmd === "listen") {
 '@ | Set-Content -Path (Join-Path $work "driver.mjs") -Encoding utf8
     $env:MOCKUP_LOOP = $lib
     $driver = Join-Path $work "driver.mjs"
-    $nodeArgs = @("--experimental-strip-types", "--no-warnings", $driver)
-    $cache = (& node @nodeArgs cachedir $proj).Trim()
+    # Start-Process joins its argument array into ONE command line without quoting: quote every path (a %TEMP% with spaces must work).
+    $nodeArgs = @("--experimental-strip-types", "--no-warnings", ('"' + $driver + '"'))
+    $projQ = '"' + $proj + '"'
+    $cache = (& node --experimental-strip-types --no-warnings $driver cachedir $proj).Trim()
 
     # --- MX3: two processes, one root, one site ---------------------------------------------------------
-    $a = Start-Process node -ArgumentList ($nodeArgs + @("start", $proj)) -NoNewWindow -PassThru -RedirectStandardOutput (Join-Path $work "a.json") -RedirectStandardError (Join-Path $work "a.err")
-    $b = Start-Process node -ArgumentList ($nodeArgs + @("start", $proj)) -NoNewWindow -PassThru -RedirectStandardOutput (Join-Path $work "b.json") -RedirectStandardError (Join-Path $work "b.err")
+    $a = Start-Process node -ArgumentList ($nodeArgs + @("start", $projQ)) -NoNewWindow -PassThru -RedirectStandardOutput (Join-Path $work "a.json") -RedirectStandardError (Join-Path $work "a.err")
+    $b = Start-Process node -ArgumentList ($nodeArgs + @("start", $projQ)) -NoNewWindow -PassThru -RedirectStandardOutput (Join-Path $work "b.json") -RedirectStandardError (Join-Path $work "b.err")
     $a.WaitForExit(); $b.WaitForExit()
+    if ($a.ExitCode -ne 0 -or $b.ExitCode -ne 0) { Write-Host "FAIL (#MX3): a starter exited non-zero (A=$($a.ExitCode) B=$($b.ExitCode))"; exit 1 }
     $ra = (Get-Content (Join-Path $work "a.json") -Raw).Trim(); $rb = (Get-Content (Join-Path $work "b.json") -Raw).Trim()
     Write-Host "process A: $ra"; Write-Host "process B: $rb"
     $proofs = @(Get-ChildItem -Path $cache -Filter "site-*.json" -ErrorAction SilentlyContinue).Count
@@ -92,7 +95,7 @@ if (cmd === "listen") {
     $dead.WaitForExit()
     $ts = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
     "{`"pid`":$($dead.Id),`"ts`":$ts}" | Set-Content -Path (Join-Path $cache "start.lock") -Encoding ascii
-    $rc = (& node @nodeArgs start $proj) | Select-Object -Last 1
+    $rc = (& node --experimental-strip-types --no-warnings $driver start $proj) | Select-Object -Last 1
     Write-Host "after a stale lock: $rc"
     if (-not (($rc | ConvertFrom-Json).ok)) { Write-Host "FAIL (#MX3): a stale start.lock (dead pid) was not reclaimed"; exit 1 }
     if (Test-Path (Join-Path $cache "start.lock")) { Write-Host "FAIL (#MX3): start.lock still present after the start"; exit 1 }
@@ -106,7 +109,7 @@ if (cmd === "listen") {
     $info = $null
     for ($i = 0; $i -lt 50 -and -not $info; $i++) { Start-Sleep -Milliseconds 200; $t = Get-Content (Join-Path $work "l.json") -Raw -ErrorAction SilentlyContinue; if ($t) { $info = $t | ConvertFrom-Json } }
     if (-not $info) { Write-Host "FAIL (#MX6): no free port in 5300-5319 for the foreign listener"; exit 1 }
-    $rd = (& node @nodeArgs start $proj $info.port) | Select-Object -Last 1
+    $rd = (& node --experimental-strip-types --no-warnings $driver start $proj $info.port) | Select-Object -Last 1
     Write-Host "explicit busy port: $rd"
     $d = $rd | ConvertFrom-Json
     if ($d.ok) { Write-Host "FAIL (#MX6): a busy explicit port must fail"; exit 1 }

@@ -262,8 +262,14 @@ export function mockSite(options) {
         /** @type {Buffer[]} */
         const chunks = [];
         let size = 0;
-        req.on("data", (/** @type {Buffer} */ c) => { size += c.length; if (size <= CLIENT_ERROR_MAX_BYTES) chunks.push(c); });
+        let refused = false;
+        req.on("data", (/** @type {Buffer} */ c) => {
+          size += c.length;
+          if (size <= CLIENT_ERROR_MAX_BYTES) { chunks.push(c); return; }
+          if (!refused) { refused = true; tooBig(); } // answer and drop the connection NOW: a streamed body cannot keep the socket busy
+        });
         req.on("end", () => {
+          if (refused) return;
           if (size > CLIENT_ERROR_MAX_BYTES) return tooBig();
           // Rate limited or malformed = still `204` with the ring untouched (the guard handles no response).
           errors.submit(peerKey(req), Buffer.concat(chunks));

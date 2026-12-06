@@ -53,10 +53,12 @@ export function readProofs(root) {
     if (!/^site-\d+\.json$/.test(n)) continue;
     const file = path.join(dir, n);
     try {
-      const p = JSON.parse(fs.readFileSync(file, "utf8"));
+      const raw = fs.readFileSync(file, "utf8");
+      const p = JSON.parse(raw);
       if (!Number.isInteger(p?.port) || !Number.isInteger(p?.pid) || typeof p?.base !== "string") throw new Error("shape");
       if (pidAlive(p.pid)) out.push({ pid: p.pid, port: p.port, startedAt: Number(p.startedAt) || 0, base: p.base, lan: p.lan === true });
-      else fs.rmSync(file, { force: true });
+      // Delete only the very record that was judged dead: a new site may have replaced it since it was read.
+      else if (fs.readFileSync(file, "utf8") === raw) fs.rmSync(file, { force: true });
     } catch { /* unreadable or half-written: leave it for the next read */ }
   }
   return out;

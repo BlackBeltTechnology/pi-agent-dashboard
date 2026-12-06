@@ -179,7 +179,41 @@ describe("ME8 — the client-error endpoint is informational and bounded", () =>
   }, 30_000);
 });
 
+describe("client-error store hardening", () => {
+  it("a mount beacon from a peer that just reported an error still clears the ring (it bypasses the rate limits)", async () => {
+    const { port } = await start();
+    await post(port, "/", { kind: "error", message: "early" }, { "x-forwarded-for": "8.8.8.8" });
+    await post(port, "/", { kind: "mounted", retry: false }, { "x-forwarded-for": "8.8.8.8" }); // same peer, same second
+    expect((await health(port, "/")).pageErrorCount).toBe(0);
+  }, 30_000);
+  it("redacts non-ASCII directory names and Windows paths written with forward slashes", () => {
+    for (const msg of ["Failed at /项目/secret.ts", "at C:/Users/me/project/a.ts:3", "at /Users/müller/proj/x.ts", "see C:\\Users\\me\\a.ts"]) {
+      expect(redactPaths(msg), msg).not.toMatch(/项目|secret|Users|müller|me\/|C:/);
+    }
+  });
+  it("a chunked body over the cap is answered 413 as soon as it exceeds it", async () => {
+    const { port } = await start();
+    const res = await new Promise<number>((resolve) => {
+      const r = http.request({ host: "127.0.0.1", port, method: "POST", path: "/__mock/client-error", headers: { "content-type": "text/plain", "transfer-encoding": "chunked" } }, (x) => resolve(x.statusCode ?? 0));
+      r.on("error", () => resolve(0));
+      r.write("x".repeat(3000));
+      setTimeout(() => r.end(), 200); // the sender keeps the stream open: the answer must not wait for `end`
+    });
+    expect(res).toBe(413);
+  }, 30_000);
+});
+
 describe("MX8 — optimizer 504 classification and the guarded restart (pure)", () => {
+  it("a hash is the WHOLE ?v= value, and a 200 for another dependency does not heal an unresolved failure", () => {
+    expect(parseDepRequest("/x/deps/a.js?v=abc123-old")).toBeNull();
+    expect(parseDepRequest("/x/deps/a.js?v=abc123&t=1")).toEqual({ path: "/x/deps/a.js", v: "abc123" });
+    const w = createOptimizerWatch({ now: () => 1, currentHash: () => "c0ffee" });
+    w.observe("/x/deps/react.js?v=c0ffee", 504, PROCESSING_MSG);
+    w.observe("/x/deps/lodash.js?v=c0ffee", 200, "OK");
+    expect(w.snapshot().degraded).toContain("Optimize Deps Processing Error");
+    w.observe("/x/deps/react.js?v=c0ffee", 200, "OK");
+    expect(w.snapshot().degraded).toBeNull();
+  });
   const clock = () => { let t = 1_000_000; return { now: () => t, advance: (ms: number) => { t += ms; } }; };
   const dep = (v: string) => `/@fs/p/node_modules/.vite-mock-site/ab/deps/react.js?v=${v}`;
   it("parseDepRequest reads the path and ?v= of a /deps/ request only", () => {

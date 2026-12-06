@@ -202,11 +202,13 @@ describe("MX1 — staged, progress-aware readiness", () => {
     const port = await freePort();
     const spy = vi.spyOn(osDefault, "loadavg").mockReturnValue([6.2, 5, 4]);
     syncBuiltinESMExports();
-    const a = await runWithFakeClock(() => tool.execute("t", { dir: root, port }));
-    expect(a.result.content[0].text).toMatch(/not ready: stuck in stage "listening" for 30 s \(elapsed \d+ s, load 6\.2\/\d+ cores\)/);
     const plat = Object.getOwnPropertyDescriptor(process, "platform")!;
-    Object.defineProperty(process, "platform", { value: "win32" });
+    // Pin the platform for BOTH runs: on a real Windows host the first run would (rightly) omit the load too.
+    Object.defineProperty(process, "platform", { value: "linux" });
     try {
+      const a = await runWithFakeClock(() => tool.execute("t", { dir: root, port }));
+      expect(a.result.content[0].text).toMatch(/not ready: stuck in stage "listening" for 30 s \(elapsed \d+ s, load 6\.2\/\d+ cores\)/);
+      Object.defineProperty(process, "platform", { value: "win32" });
       const b = await runWithFakeClock(() => tool.execute("t", { dir: root, port }));
       expect(b.result.content[0].text).toMatch(/stuck in stage "listening" for 30 s \(elapsed \d+ s\)/);
       expect(b.result.content[0].text).not.toContain("load");

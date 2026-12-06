@@ -334,3 +334,62 @@ describe("MX10 — status verdicts", () => {
     expect(s.content[0].text).toContain("reservation: unverified");
   }, 60_000);
 });
+
+describe("review hardening — same-root discovery, adopted identity, lock ownership", () => {
+  it("an explicit port that differs from a same-root site of another process is an error naming that port; no second server starts", async () => {
+    const { root, log } = project();
+    process.env.FAKE_LOG = log;
+    const port = await freePort();
+    const site = spawnForeignSite(root, port);
+    foreign.push(site);
+    await waitFor(() => fs.existsSync(path.join(cacheDirOf(root), `site-${port}.json`)));
+    const before = argvs(log).length;
+    const { tool } = await makeServeTool();
+    const r = await tool.execute("t", { dir: root, port: await freePort() });
+    expect(r.content[0].text).toContain(`already running on port ${port}`);
+    expect(r.details.local).toBeUndefined();
+    expect(argvs(log)).toHaveLength(before); // nothing was launched by the tool
+    expect(children.size).toBe(0);
+    expect(site.exitCode).toBeNull();
+  }, 60_000);
+
+  it("a site adopted earlier is not reused once another project's site holds its port (identity is re-checked)", async () => {
+    const { root } = project();
+    const port = await freePort();
+    const first = spawnForeignSite(root, port);
+    foreign.push(first);
+    await waitFor(() => fs.existsSync(path.join(cacheDirOf(root), `site-${port}.json`)));
+    const { tool } = await makeServeTool();
+    expect((await tool.execute("t", { dir: root })).details).toMatchObject({ owned: false, reused: true, port });
+    first.kill("SIGKILL");
+    await waitFor(() => first.exitCode !== null || first.signalCode !== null);
+    // another project's site (other root id, no proof file) takes the port
+    const replacement = spawnForeignSite(root, port, [], { FAKE_ROOTID: "ffffffffffffffff", FAKE_NO_PROOF: "1" });
+    foreign.push(replacement);
+    await waitFor(async () => (await fetch(`http://127.0.0.1:${port}/__mock/decisions`).then((r) => r.ok).catch(() => false)));
+    const again = await tool.execute("t", { dir: root, port });
+    expect(again.details.reused).not.toBe(true);
+    expect(again.content[0].text).toContain(`port ${port} is busy`);
+    expect(replacement.exitCode).toBeNull(); // the replacement is never stopped
+    expect(sites.has(port)).toBe(false);
+  }, 60_000);
+
+  it("a start.lock whose metadata is unreadable but FRESH is not reclaimed; the caller waits for the winner and reports `retry`", async () => {
+    const { root } = project();
+    process.env.MOCK_SITE_READY_STALL_MS = "5000"; // clamp floor: the wait for a lock holder is bounded by the cap
+    process.env.MOCK_SITE_READY_MAX_MS = "5000";
+    try {
+      const lock = path.join(cacheDirOf(root), "start.lock");
+      fs.mkdirSync(path.dirname(lock), { recursive: true });
+      fs.writeFileSync(lock, ""); // the owner is between open() and write()
+      const { tool } = await makeServeTool();
+      const r = await tool.execute("t", { dir: root, port: await freePort() });
+      expect(r.content[0].text).toContain("start in progress");
+      expect(fs.existsSync(lock)).toBe(true); // the live owner's lock was left alone
+      expect(children.size).toBe(0);
+    } finally {
+      delete process.env.MOCK_SITE_READY_STALL_MS;
+      delete process.env.MOCK_SITE_READY_MAX_MS;
+    }
+  }, 60_000);
+});

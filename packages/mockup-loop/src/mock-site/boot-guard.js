@@ -73,11 +73,7 @@
       return 0;
     }
 
-    function copyText(text) {
-      try {
-        w.navigator.clipboard.writeText(text).catch(noop);
-        return;
-      } catch {}
+    function copyViaTextarea(text) {
       try {
         var ta = d.createElement("textarea");
         ta.value = text;
@@ -87,6 +83,15 @@
         d.execCommand("copy");
         d.body.removeChild(ta);
       } catch {}
+    }
+
+    function copyText(text) {
+      try {
+        // A rejected clipboard write (permission denied, insecure context) falls back to the textarea route.
+        w.navigator.clipboard.writeText(text).catch(function () { copyViaTextarea(text); });
+        return;
+      } catch {}
+      copyViaTextarea(text);
     }
 
     function button(label, onClick) {
@@ -184,6 +189,8 @@
       mounted = true;
       if (observer) observer.disconnect();
       if (poll) clearInterval(poll);
+      if (panel && panel.parentNode) panel.parentNode.removeChild(panel); // an early error may have raised the panel; the app is up now
+      panel = null;
       report("mounted", "");
     }
 

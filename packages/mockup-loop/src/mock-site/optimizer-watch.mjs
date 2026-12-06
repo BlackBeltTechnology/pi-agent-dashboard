@@ -38,7 +38,7 @@ export function parseDepRequest(url) {
   const q = url.indexOf("?");
   const pathPart = q < 0 ? url : url.slice(0, q);
   if (!/\/deps\/[^/]+$/.test(pathPart)) return null;
-  const v = /[?&]v=([0-9a-f]+)/i.exec(q < 0 ? "" : url.slice(q));
+  const v = /[?&]v=([0-9a-f]+)(?:&|$)/i.exec(q < 0 ? "" : url.slice(q)); // the whole value: `?v=abc123-old` is not hash `abc123`
   return v ? { path: pathPart, v: v[1] } : null;
 }
 
@@ -48,7 +48,9 @@ export function parseDepRequest(url) {
 export function createOptimizerWatch(deps = {}) {
   const now = deps.now ?? Date.now;
   let outdated = 0, processing = 0, closed = 0;
-  let lastOutdatedAt = 0, lastBadAt = 0, lastOkAt = 0, restarts = 0;
+  let lastOutdatedAt = 0, restarts = 0;
+  /** Unresolved bad 504s per dep path: a later 200 heals only ITS dependency. @type {Map<string, "processing" | "outdated-request">} */
+  const bad = new Map();
   /** @type {string | null} */ let lastBadKind = null;
   /** @type {string | null} */ let limitReason = null;
   /** @type {string | null} */ let unreachableReason = null;
@@ -76,11 +78,11 @@ export function createOptimizerWatch(deps = {}) {
     try { Promise.resolve(deps.restart?.()).catch(() => {}); } catch { /* restart failed: the next 504 reports it */ }
   }
 
-  /** A real bundling error or a request answered after the server closed: counted, never a restart reason. @param {string} message @param {number} t */
-  function noteBad(message, t) {
+  /** A real bundling error or a request answered after the server closed: counted, never a restart reason. @param {string} message @param {string} path */
+  function noteBad(message, path) {
     if (message === PROCESSING_MSG) processing++; else closed++;
-    lastBadAt = t;
     lastBadKind = message === PROCESSING_MSG ? "processing" : "outdated-request";
+    bad.set(path, lastBadKind);
   }
 
   /** @param {string} url @param {number} status @param {string} statusMessage */
@@ -88,9 +90,9 @@ export function createOptimizerWatch(deps = {}) {
     const dep = parseDepRequest(url);
     if (!dep) return;
     const t = now();
-    if (status === 200 || status === 304) { lastOkAt = t; return; }
+    if (status === 200 || status === 304) { bad.delete(dep.path); return; }
     if (status !== 504) return;
-    if (statusMessage === PROCESSING_MSG || statusMessage === CLOSED_MSG) { noteBad(statusMessage, t); return; }
+    if (statusMessage === PROCESSING_MSG || statusMessage === CLOSED_MSG) { noteBad(statusMessage, dep.path); return; }
     if (statusMessage !== OUTDATED_MSG) return;
     outdated++;
     lastOutdatedAt = t;
@@ -102,14 +104,14 @@ export function createOptimizerWatch(deps = {}) {
   /** The reason the optimizer makes the site `degraded`, most specific first. @param {boolean} badNow */
   function degradedReason(badNow) {
     if (limitReason) return `${limitReason}; delete ${deps.cacheDir ?? "the optimizer cache"} and restart the site`;
-    if (badNow && lastBadKind === "processing") return "optimizer: a dependency failed to bundle (Optimize Deps Processing Error); see the site log";
-    if (badNow && lastBadKind === "outdated-request") return "optimizer: request answered after the server closed (Outdated Request); reload the page";
+    if (badNow && [...bad.values()].includes("processing")) return "optimizer: a dependency failed to bundle (Optimize Deps Processing Error); see the site log";
+    if (badNow) return "optimizer: request answered after the server closed (Outdated Request); reload the page";
     return unreachableReason;
   }
 
   function snapshot() {
     const t = now();
-    const badNow = lastBadAt >= lastOkAt && lastBadKind !== null;
+    const badNow = bad.size > 0;
     /** @type {string | null} */
     const degraded = degradedReason(badNow);
     return {

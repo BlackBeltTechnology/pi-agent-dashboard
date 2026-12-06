@@ -27,6 +27,8 @@ export interface SiteStatus {
   /** `unverified` for a reused/adopted site under a base whose host reservation belongs to another session (T1). */
   reservation: "unverified" | null;
   warm: string;
+  /** Why the site is down when a restart failed (e.g. the port holder). */
+  downReason?: string;
   optimizer: NonNullable<HealthDoc["optimizer"]> | null;
   pageErrors: { kind: string; message: string }[];
   verdict: Verdict;
@@ -38,10 +40,9 @@ async function verdictOf(site: Site, health: HealthDoc | null, answering: boolea
   if (site.status === "starting") return "starting";
   if (site.status === "down" || (site.owned && site.exited)) return "down";
   if (!answering) {
-    site.failedProbes++;
-    return site.failedProbes >= 2 ? "down" : "degraded: not answering; check again in a few seconds, then restart the site if it stays unreachable";
+    // The heartbeat owns the consecutive-probe count (a status query must not push a site toward its restart).
+    return site.failedProbes >= 1 ? "down" : "degraded: not answering; check again in a few seconds, then restart the site if it stays unreachable";
   }
-  site.failedProbes = 0;
   const opt = health?.optimizer;
   if (opt?.degraded) return `degraded: ${opt.degraded}`;
   if (health?.pageErrors?.length) return `degraded: page reported "${health.pageErrors[health.pageErrors.length - 1].message.slice(0, 120)}"; reload the page and check the browser console`;
@@ -59,6 +60,7 @@ function describe(s: SiteStatus): string[] {
   if (s.reservation) lines.push(`  reservation: ${s.reservation} (held by the session that started the base)`);
   if (s.optimizer) lines.push(`  optimizer: ${s.optimizer.outdated} outdated, ${s.optimizer.processing} processing-error, ${s.optimizer.outdatedRequest} outdated-request, ${s.optimizer.restarts} forced re-optimize`);
   for (const e of s.pageErrors) lines.push(`  page error (${e.kind}, client-reported): ${e.message}`);
+  if (s.downReason) lines.push(`  down: ${s.downReason}`);
   lines.push(`  health: ${s.verdict}`);
   return lines;
 }
@@ -67,14 +69,16 @@ function describe(s: SiteStatus): string[] {
 async function statusOf(site: Site): Promise<SiteStatus> {
   const base = site.base;
   const health = site.status === "starting" ? null : await probeHealth(site.port, base ?? "/", 1500);
-  const answering = health !== null || site.status === "starting" || (await probe(site.port, base ?? "/"));
+  // The answering process must be THIS site: a proof file can outlive its process and the port can be taken by another project's site.
+  const sameSite = health !== null && (site.owned || (health.rootId === site.rootId && health.pid === site.pid && health.port === site.port));
+  const answering = sameSite || site.status === "starting" || (health === null && (await probe(site.port, base ?? "/")));
   const freshIp = site.lan ? lanIp() : null;
   site.lanStale = site.lan && freshIp !== site.lanIp;
   const at = base ?? "";
   return {
     port: site.port, root: site.root, owned: site.owned, pid: site.pid, stage: site.stage, uptimeSeconds: Math.round((Date.now() - site.startedAt) / 1000),
     local: `http://localhost:${site.port}${at}`, lan: freshIp ? `http://${freshIp}:${site.port}${at}` : null, lanStale: site.lanStale,
-    reservation: base && (site.reuseCount > 0 || !site.owned) ? "unverified" : null, warm: site.warm,
+    reservation: base && (site.reuseCount > 0 || !site.owned) ? "unverified" : null, warm: site.warm, ...(site.downReason ? { downReason: site.downReason } : {}),
     optimizer: health?.optimizer ?? null, pageErrors: (health?.pageErrors ?? []).slice(-3).map((e) => ({ kind: e.kind, message: e.message })),
     verdict: await verdictOf(site, health, answering),
   };
@@ -124,7 +128,10 @@ async function checkSite(site: Site, resumed: boolean): Promise<void> {
   const alive = !site.exited && (await probe(site.port, site.base ?? "/"));
   if (alive) { site.failedProbes = 0; return; }
   site.failedProbes++;
-  if (site.failedProbes >= 2 && site.restarts < MAX_RESTARTS_PER_SITE) await restartOwnedSite(site);
+  if (site.failedProbes >= 2 && site.restarts < MAX_RESTARTS_PER_SITE) {
+    // A failed restart ends the recovery episode (the site stays `down` with its reason); the next resume starts a new one.
+    if (!(await restartOwnedSite(site))) site.failedProbes = 0;
+  }
 }
 
 /**

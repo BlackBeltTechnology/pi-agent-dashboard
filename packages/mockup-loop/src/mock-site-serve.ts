@@ -297,13 +297,14 @@ function setStage(site: Site, stage: Stage, onStage?: StartOptions["onStage"]): 
 
 // ── start lock (cross-process) ──────────────────────────────────────────────────────────────────────────────────────────
 
-/** A held lock is stale when its pid is dead or it is older than `maxMs` (or unreadable). */
+/** A held lock is stale when its pid is dead or it is older than `maxMs`; unreadable metadata is stale only once the file itself is that old. */
 function lockIsStale(file: string, maxMs: number): boolean {
   try {
     const held = JSON.parse(fs.readFileSync(file, "utf8"));
     return !pidAlive(Number(held?.pid)) || Date.now() - Number(held?.ts) > maxMs;
   } catch {
-    return true;
+    // Empty / half-written metadata (the owner is between `open` and `write`) is INCONCLUSIVE: only an old file is reclaimable.
+    try { return Date.now() - fs.statSync(file).mtimeMs > maxMs; } catch { return false; }
   }
 }
 
@@ -569,6 +570,8 @@ interface Ctx {
   opts: StartOptions;
   root: string;
   rootId: string;
+  /** Release callback of the host reservation an owned restart inherits (no new probe is made for it). */
+  inheritAbort?: () => void;
   /** Validated explicit base, or undefined when the caller gave none. `base: null` = explicit "/". */
   explicit: { base: string | null } | undefined;
   lan: boolean;
@@ -603,8 +606,24 @@ async function handleRegistered(existing: Site, ctx: Ctx): Promise<ServeResult |
   ctx.explicit = { base: keepBase };
   ctx.lan = ctx.lan || existing.lan;
   ctx.port = existing.port;
+  ctx.inheritAbort = existing.abortReservation; // the host's reservation (and its release callback) outlives the restart
   if (!(await waitPortFree(existing.port))) return failResult(`port ${existing.port} was not released for the restart; try again`);
   return undefined;
+}
+
+/**
+ * A same-root site of another process, found through its proof file (NOT filtered by the requested port, so an explicit other port is
+ * an error instead of a second server on one cache). Reused when it matches the request, refused when it does not.
+ */
+async function discoverSameRoot(ctx: Ctx): Promise<ServeResult | null> {
+  const found = await findAdoptable(ctx.root, ctx.rootId);
+  if (!found) return null;
+  if (ctx.port !== undefined && ctx.port !== found.port) {
+    return failResult(`a mock site for this project is already running on port ${found.port}; use that port or stop it first`);
+  }
+  const why = mismatch({ lan: found.lan, base: baseOf(found.base) }, ctx);
+  if (why) return mismatchError(found.port, found.pid, why, baseOf(found.base));
+  return reuse(registerAdopted(ctx.root, ctx.rootId, found), ctx);
 }
 
 async function doStart(opts: StartOptions, root: string, rootId: string): Promise<ServeResult> {
@@ -622,12 +641,8 @@ async function doStart(opts: StartOptions, root: string, rootId: string): Promis
   }
 
   // 2. a same-root site started by another process (proof file + direct loopback health)
-  const adoptable = await findAdoptable(root, rootId, ctx.port);
-  if (adoptable) {
-    const why = mismatch({ lan: adoptable.lan, base: baseOf(adoptable.base) }, ctx);
-    if (why) return mismatchError(adoptable.port, adoptable.pid, why, baseOf(adoptable.base));
-    return reuse(registerAdopted(root, rootId, adoptable), ctx);
-  }
+  const peer = await discoverSameRoot(ctx);
+  if (peer) return peer;
 
   return freshStart(ctx);
 }
@@ -635,7 +650,9 @@ async function doStart(opts: StartOptions, root: string, rootId: string): Promis
 async function isAlive(site: Site): Promise<boolean> {
   if (site.status === "down") return false;
   if (site.owned) return !site.exited || site.status === "starting";
-  return (await probeHealth(site.port, site.base ?? "/", 500)) !== null;
+  // An adopted site is the same site only while its health still names this root, pid and port (the port may have been reused).
+  const h = await probeHealth(site.port, site.base ?? "/", 500);
+  return h !== null && h.rootId === site.rootId && h.pid === site.pid && h.port === site.port;
 }
 
 async function reuse(site: Site, ctx: Ctx): Promise<ServeResult> {
@@ -658,8 +675,8 @@ async function adoptFromPeer(ctx: Ctx, maxMs: number): Promise<ServeResult> {
   const t0 = Date.now();
   while (Date.now() - t0 < maxMs) {
     if (ctx.opts.signal?.aborted) return failResult("start aborted");
-    const found = await findAdoptable(ctx.root, ctx.rootId, ctx.port);
-    if (found) return reuse(registerAdopted(ctx.root, ctx.rootId, found), ctx);
+    const found = await discoverSameRoot(ctx);
+    if (found) return found;
     await sleep(250);
   }
   return failResult(`start in progress in another process for ${ctx.root}; retry in a moment`);
@@ -679,11 +696,11 @@ async function nextPort(ctx: Ctx, tried: Set<number>): Promise<{ port: number; s
 type Round = { done: ServeResult } | { retry: true };
 
 async function startRound(ctx: Ctx, prep: Prep, cacheDir: string, stall: { stallMs: number; maxMs: number }, state: { tried: Set<number>; held?: { port: number; owner: string } }): Promise<Round> {
-  const { opts, root, rootId } = ctx;
+  const { opts } = ctx;
   if (opts.signal?.aborted) return { done: failResult("start aborted") };
-  // Re-check after any lost race: a peer may have won the same root in the meantime.
-  const peer = state.tried.size > 0 ? await findAdoptable(root, rootId, ctx.port) : null;
-  if (peer) return { done: await reuse(registerAdopted(root, rootId, peer), ctx) };
+  // Every round (lock held): a peer may have won the same root since the first discovery, or during a lost race.
+  const peer = await discoverSameRoot(ctx);
+  if (peer) return { done: peer };
   const next = await nextPort(ctx, state.tried);
   if ("error" in next) return { done: failResult(next.error) };
   state.held ??= next.skipped;
@@ -730,7 +747,7 @@ async function attemptStart(ctx: Ctx, prep: Prep, port: number, cacheDir: string
   const cacheExisted = fs.existsSync(path.join(cacheDir, "deps", "_metadata.json"));
   let base: string | null = ctx.explicit ? ctx.explicit.base : null;
   let note: string | undefined;
-  let abortReservation: () => void = () => {};
+  let abortReservation: () => void = ctx.inheritAbort ?? (() => {});
   if (ctx.explicit === undefined && prep.baseFlag && opts.events) {
     const r = await reserveBase(opts.events, port);
     base = r.base;
@@ -755,6 +772,7 @@ async function attemptStart(ctx: Ctx, prep: Prep, port: number, cacheDir: string
     resolveReady(res);
     return lost ? { lostRace: true as const, result: res } : { result: res };
   };
+  if (opts.signal?.aborted) { site.aborted = true; return finish(failResult("start aborted")); } // aborted while the reservation was pending
 
   spawnChild(site, false);
   const served = await waitServing(site, stall, opts.onStage);
@@ -768,6 +786,8 @@ async function attemptStart(ctx: Ctx, prep: Prep, port: number, cacheDir: string
     const w = await warmUp(site, stall, opts.onStage);
     if (!w.ok) return finish(failResult(w.error));
   }
+  // A stop / abort during `warm` kills the child; a warm timeout must not turn that into a handed-out URL.
+  if (site.aborted || site.exited) return finish(failResult(site.aborted ? `start aborted (port ${site.port})` : `mock site exited during start (port ${site.port}):\n${site.tail.trim()}`));
   site.status = "up";
   setStage(site, "ready", opts.onStage);
   const res = okResult(site, { note });
@@ -822,7 +842,9 @@ export async function restartOwnedSite(site: Site, onStage?: StartOptions["onSta
     return false;
   };
   await killSiteChild(site);
+  if (site.aborted) return down("the site was stopped during the restart");
   if (!(await waitPortFree(site.port))) return down(`port ${site.port} is still held by ${describeOwner(await serveDeps.findPortOwner(site.port).catch(() => null))}; the site could not be restarted`);
+  if (site.aborted) return down("the site was stopped during the restart");
   spawnChild(site, false);
   setStage(site, "spawned", onStage); // the only writer of `progressAt`: the restart's stall clock starts now, not at the last pre-sleep output
   const r = await waitServing(site, resolveReadyTimeouts(), onStage);

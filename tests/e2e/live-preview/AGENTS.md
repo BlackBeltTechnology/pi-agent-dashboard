@@ -14,5 +14,5 @@ Config-owned by `playwright.live-preview.config.ts` (ignored by the default conf
 | `tier1-isolation.spec.ts` | Preview isolation: F28 CORS/WS, F27 + F37 nested dashboard renders nothing, F36 navigation guard. |
 | `host-gate-refusal.resolver.spec.ts` | F22 duplicate-cookie refusal page (chromium-resolver, host `dash.test`). |
 | `resolver-tiers.resolver.spec.ts` | Infra smoke: dash.test → tier 2, dash5.test → tier 5. |
-| `mock-site-lifecycle.spec.ts` | L3 mock-site lifecycle (tier 5, Chromium): MF3 opaque frame heals a module import that fails once with at most one guard reload, MF4 edited/added mocks under `openspec/changes/<c>/mockups` reach an open page, MF5 remote viewer on a host base (guard from the base, reduced health, second bare start = reuse). See change: harden-mock-site-lifecycle. |
+| `mock-site-lifecycle.spec.ts` | L3 mock-site lifecycle (tier 5, Chromium): MF3 opaque frame heals a module import that fails once with at most one guard reload, MF4 edited/added mocks under `openspec/changes/<c>/mockups` reach an open page (the site's loopback URL directly, not a tier-5 preview), MF5 remote viewer on a host base (guard from the base, reduced health, second bare start = reuse). See change: harden-mock-site-lifecycle. |
 | `infra.spec.ts` | Infra smoke: `restart({patch})`/`restart({reset})` + rollback (`enabled:false` → legacy path), log capture. |
