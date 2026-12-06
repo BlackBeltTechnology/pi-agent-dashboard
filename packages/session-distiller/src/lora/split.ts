@@ -24,7 +24,7 @@ function order(seed: string, id: string): string {
 }
 
 function heldOut(n: number, fraction: number): number {
-  return n < 3 ? 0 : Math.max(1, Math.round(n * fraction));
+  return n < 3 || fraction <= 0 ? 0 : Math.max(1, Math.round(n * fraction));
 }
 
 export function splitBySession(sessions: SessionSummary[], opts: SplitOptions = {}): Map<string, SplitName> {

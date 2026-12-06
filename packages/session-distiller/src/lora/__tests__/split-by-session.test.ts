@@ -29,6 +29,11 @@ describe("split by session", () => {
     expect(new Set(test.map((s) => s.taskType)).size).toBeGreaterThan(1);
   });
 
+  it("holds nothing out for an explicit 0 fraction", () => {
+    const out = splitBySession(sessions(40), { val: 0, test: 0 });
+    expect(new Set(out.values())).toEqual(new Set(["train"]));
+  });
+
   it("keeps everything in train when the corpus is tiny", () => {
     const out = splitBySession(sessions(2));
     expect([...out.values()]).toEqual(["train", "train"]);
