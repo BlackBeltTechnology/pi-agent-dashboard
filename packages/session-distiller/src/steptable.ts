@@ -27,7 +27,7 @@ import {
   loadManifests,
   repoRelative,
 } from "./steptable-harness.js";
-import { episodeOutcome, factKey, infer } from "./steptable-infer.js";
+import { episodeOutcome, factKey, infer, MIN_READLOG_LIFT, TARGET_PRECISION, WILSON_MAX_HALF_WIDTH, WILSON_Z } from "./steptable-infer.js";
 import { addEpisode, addStep, newAggregates, renderReport, scoreDetector } from "./steptable-report.js";
 import {
   dropSessionFile,
@@ -97,7 +97,7 @@ export interface StepTableResult {
 
 /** One monotonic counter + a hash of every pinned constant: changing any of them bumps the version. */
 export function computeExtractorVersion(eras: EraConfig = DEFAULT_ERAS): string {
-  const pinned = JSON.stringify({ eras, TEST_RUNNERS, TEST_WRAPPERS, TEST_NPM_FORMS });
+  const pinned = JSON.stringify({ eras, TEST_RUNNERS, TEST_WRAPPERS, TEST_NPM_FORMS, inference: { TARGET_PRECISION, WILSON_MAX_HALF_WIDTH, WILSON_Z, MIN_READLOG_LIFT } });
   return `${FEATURE_SCHEMA_VERSION}.${createHash("sha256").update(pinned).digest("hex").slice(0, 8)}`;
 }
 
@@ -193,7 +193,6 @@ export function runStepTable(opts: StepTableOptions): StepTableResult {
     }
     if (f.size >= GC_AFTER_BYTES) forceGc?.();
   }
-  saveIndex(out, index);
 
   // ---- phase B: classify (scope → harness → threshold), then fit the behavioural channel globally ----
   const entries = Object.values(index.entries).sort(
@@ -259,6 +258,8 @@ export function runStepTable(opts: StepTableOptions): StepTableResult {
   }
   stepsW.close(stepsPath);
   episodesW.close(episodesPath);
+  // Persist the index only once the tables exist: a phase-C failure must not leave state ahead of the tables.
+  saveIndex(out, index);
 
   const sample = loadDetectorSample(opts.detectorSamplePath ?? DETECTOR_SAMPLE);
   const bytesCorpus = files.reduce((s, f) => s + f.size, 0);

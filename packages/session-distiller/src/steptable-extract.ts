@@ -151,8 +151,9 @@ export function extractSession(events: RawEvent[], malformed: number, ctx: Extra
       const isTest = analysis !== null;
       if (contaminatedIsTest(call)) contaminated++;
       const trusted = !!result && !pair.ambiguous;
+      const rawErr = trusted ? result!.isError : undefined;
       const errorFieldPresent = trusted && "isError" in result!;
-      const isErr: boolean | null = errorFieldPresent ? (result!.isError as boolean) : null;
+      const isErr: boolean | null = errorFieldPresent && typeof rawErr === "boolean" ? rawErr : null;
       const pk = pathKeyOf(targetPath(call), cwd, ctx.repoRoot);
       const priorRepeat = pk ? (readCounts.get(pk) ?? 0) : 0;
       maxRepeat = Math.max(maxRepeat, priorRepeat);
