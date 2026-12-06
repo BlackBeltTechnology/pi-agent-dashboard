@@ -608,6 +608,7 @@ async function handleRegistered(existing: Site, ctx: Ctx): Promise<ServeResult |
 }
 
 async function doStart(opts: StartOptions, root: string, rootId: string): Promise<ServeResult> {
+  if (opts.port !== undefined && (!Number.isInteger(opts.port) || opts.port < 1 || opts.port > 65535)) return failResult(`invalid port ${opts.port}; use 1-65535`);
   if (opts.port !== undefined && forbiddenPorts().has(opts.port)) return failResult(`port ${opts.port} is reserved; pick another port`);
   // An explicit base is validated BEFORE anything starts; `/` means "no base" and emits no probe.
   const v = opts.base === undefined ? undefined : validateBase(opts.base);
@@ -809,6 +810,8 @@ export async function restartOwnedSite(site: Site, onStage?: StartOptions["onSta
   if (!site.owned || site.aborted) return false;
   site.restarts++;
   site.status = "starting";
+  site.warm = "skipped"; // a restart is not the start whose warm result / down reason these labels describe
+  site.downReason = undefined;
   let resolveReady!: (r: ServeResult) => void;
   site.ready = new Promise<ServeResult>((r) => { resolveReady = r; });
   const down = async (why: string): Promise<boolean> => {
@@ -821,7 +824,7 @@ export async function restartOwnedSite(site: Site, onStage?: StartOptions["onSta
   await killSiteChild(site);
   if (!(await waitPortFree(site.port))) return down(`port ${site.port} is still held by ${describeOwner(await serveDeps.findPortOwner(site.port).catch(() => null))}; the site could not be restarted`);
   spawnChild(site, false);
-  site.stage = "spawned";
+  setStage(site, "spawned", onStage); // the only writer of `progressAt`: the restart's stall clock starts now, not at the last pre-sleep output
   const r = await waitServing(site, resolveReadyTimeouts(), onStage);
   if (!r.ok) { await killSiteChild(site); return down(r.error); }
   site.status = "up";

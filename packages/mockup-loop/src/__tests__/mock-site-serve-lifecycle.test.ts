@@ -150,6 +150,20 @@ describe("ME6 — adoption requires proof", () => {
   }, 60_000);
 });
 
+describe("explicit port range", () => {
+  it("port 0, a negative or a fractional port fail at once without spawning anything", async () => {
+    const { root, log } = project();
+    process.env.FAKE_LOG = log;
+    const { tool } = await makeServeTool();
+    for (const port of [0, -5, 5299.5, 70000]) {
+      const r = await tool.execute("t", { dir: root, port });
+      expect(r.content[0].text, String(port)).toContain("invalid port");
+    }
+    expect(argvs(log)).toHaveLength(0);
+    expect(children.size).toBe(0);
+  }, 30_000);
+});
+
 describe("MX2 — overlapping starts share one start", () => {
   it("3 concurrent bare starts: one URL, exactly one child, one launch", async () => {
     const { root, log } = project();

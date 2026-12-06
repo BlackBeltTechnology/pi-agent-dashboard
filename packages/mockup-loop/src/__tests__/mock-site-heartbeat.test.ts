@@ -159,6 +159,22 @@ describe("restartOwnedSite — base kept, port release awaited (real fake launch
     expect(emitted[0].signal.aborted).toBe(false);
   }, 60_000);
 
+  it("B1: a site that has been up for longer than the stall window restarts (the restart's own progress clock starts fresh)", async () => {
+    const { root } = makeFakeLauncherProject();
+    roots.push(root);
+    const { tool } = await makeServeTool();
+    const port = await freePort();
+    await tool.execute("t", { dir: root, port });
+    const site = sites.get(port)!;
+    site.progressAt = Date.now() - 10 * 60_000; // up and silent for ten minutes: the resume case
+    site.warm = "degraded: an old reason";
+    site.downReason = "an old reason";
+    expect(await realRestart(site)).toBe(true);
+    expect(site.status).toBe("up");
+    expect(site.warm).toBe("skipped");
+    expect(site.downReason).toBeUndefined();
+  }, 60_000);
+
   it("a port that is not released within 5 s leaves the site `down` naming the holder, and aborts the reservation signal", async () => {
     const { root } = makeFakeLauncherProject();
     roots.push(root);
