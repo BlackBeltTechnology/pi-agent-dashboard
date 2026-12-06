@@ -290,3 +290,14 @@ describe("readTasks + toggleTask (writer)", () => {
     });
   });
 });
+
+describe("Blocked by: planning lines (patch v3 tasks.md)", () => {
+  it("#S9 counts two tasks when each group carries a `Blocked by:` line", () => {
+    const md = ["## 1. A", "Blocked by: none", "", "- [ ] 1.1 x", "", "## 2. B", "Blocked by: 1", "", "- [ ] 2.1 y"].join("\n");
+    expect(parseTasksMarkdown(md).map((t) => t.id)).toEqual(["1.1", "2.1"]);
+  });
+  it("#S10 no `Blocked by:` variant is parsed as a checkbox task (CHECKBOX_RE)", () => {
+    const md = ["Blocked by: none", "Blocked by: 1", "Blocked by: 1, 3", "Blocked by:", "  Blocked by: 2"].join("\n");
+    expect(parseTasksMarkdown(md)).toEqual([]);
+  });
+});
