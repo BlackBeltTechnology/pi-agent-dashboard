@@ -305,7 +305,12 @@ Inputs: `select` 15, `unit` 50, `real-process` 30, `ci-scenarios` 40, `budget` 1
 Slow files stay out of the default lane. Change: purge-low-signal-tests (D2, D3, D5, D6).
 
 - Admission (D3): test file, median ≥10 s run alone, ≥1 assertion.
-- Manifest: JSON array of repo-relative posix paths. Current: `scripts/__tests__/async-semantics-mutation.test.mjs` only.
+- Manifest: JSON array of repo-relative posix paths. 19 entries. Source of truth: `scripts/test-selection/slow-tier.json` (not copied here).
+- Run scope:
+  - Local `npm test`: switch unset → tier excluded.
+  - PR (affected, global-input full, `ci:full`): only slow files the diff edits.
+  - Nightly, `ci.yml` `workflow_dispatch`, release gate (`publish.yml`): all slow files.
+  - `npm run test:slow`: all 19 files / 720 tests, ~10 min.
 - Entry constraints (`scripts/check-slow-tier-lane.mjs`, blocking `ci` job, after budget lane check):
   - git-tracked
   - not `*.budget.test.*`
@@ -327,7 +332,6 @@ Slow files stay out of the default lane. Change: purge-low-signal-tests (D2, D3,
   - `publish.yml` `ci-checks` step `pnpm test (failed files re-run once)`
   - `npm run test:slow`
   - `scripts/check-slow-tier-lane.mjs` children (both states)
-- Local `npm test`: switch unset → tier excluded.
 - Selection (`scripts/select-affected-tests.mjs`):
 
 | Mode | Slow files kept |
