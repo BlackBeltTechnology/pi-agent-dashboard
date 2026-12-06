@@ -30,7 +30,7 @@ if (d.loadFailed) {
   parentPort.postMessage({ kind: "load-failed", message: d.loadFailed });
 } else {
   parentPort.on("message", (m) => {
-    if (m.op === "close") return;
+    if (m.op === "close") return parentPort.postMessage({ kind: "closed", id: m.id }); // the real worker acks a close
     const seen = counters ? Atomics.add(counters, 1, 1) + 1 : 1;
     if (d.crash === "always" || (d.crash === "first" && seen === 1)) process.exit(1);
     if (d.slowMs && (d.slowCount === undefined || seen <= d.slowCount)) blockFor(d.slowMs);

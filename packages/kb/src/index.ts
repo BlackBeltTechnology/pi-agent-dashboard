@@ -11,7 +11,7 @@ export { agentsChain, doxInit, doxLint, fallbackManifest, parseRowPaths, resolve
 export { ackTargets, applyDecisions, buildWorkItems, parseRows, replaceRowPurpose } from "./dox-triage.js";
 export type { FacetKeyConfig, FmValue, ParsedFrontmatter, PropertyRow } from "./frontmatter.js";
 export { buildMeta, buildProperties, DEFAULT_FACET_KEYS, DEFAULT_SEARCHABLE_KEYS, parseFrontmatter, strictDate, strictNumber } from "./frontmatter.js";
-export type { ForgeAdapter, ForgeItem, ForgePage, GitKind, GitResult, GitScopeDeps, GitScopeOptions } from "./git-scope/index.js";
+export type { ForgeAdapter, ForgeItem, ForgePage, GitKind, GitResult, GitScopeDeps, GitScopeOptions, GitSearchOptions } from "./git-scope/index.js";
 export { createGitScope, GitScope } from "./git-scope/index.js";
 export { beginForcedSource, runningEngine, sourceGateIsStale, stampPass, stampSource } from "./index-gate.js";
 export type { AtomicIndexSource, InstallDeps, InstallResult, RunIndexAtomicOpts } from "./index-run.js";
@@ -22,7 +22,7 @@ export type { IndexOptions, IndexSource, IndexStats } from "./indexer.js";
 export { headingNodeName, indexSource, KbIndexAborted } from "./indexer.js";
 export type { InitOptions, InitResult } from "./init.js";
 export { kbInit } from "./init.js";
-export type { FetchRequest, QueryRequest, SearchRequest } from "./query-worker-entry.js";
+export type { FetchRequest, NeighborsRequest, QueryRequest, SearchRequest } from "./query-worker-entry.js";
 export { runQuery } from "./query-worker-entry.js";
 export type { QueryOutcome, QueryWorkerHost, QueryWorkerHostOptions } from "./query-worker-host.js";
 export { createQueryWorkerHost, queryWorkerHost, setQueryWorkerHost } from "./query-worker-host.js";

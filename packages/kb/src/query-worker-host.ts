@@ -15,7 +15,7 @@ export type QueryOutcome<T> =
   | { kind: "ok"; value: T }
   | { kind: "cancelled" }
   | { kind: "timeout"; seconds: number }
-  | { kind: "failed" };
+  | { kind: "failed"; /** Why the worker was unavailable (`workerOnly` calls): `disabled`, `load-failed: …`, `spawn-failed`, `start-timeout`, `crashed N times`. Absent: a crash of this request. */ reason?: string };
 
 export interface QueryWorkerHostOptions {
   /** Worker entry; default `./query-worker.mjs` beside this module. */
@@ -36,22 +36,31 @@ export interface QueryWorkerHostOptions {
 
 interface RunOptions<T> {
   signal?: AbortSignal;
-  /** Today's synchronous path, used when the worker is unavailable. */
-  inProcess: () => T;
+  /** Today's synchronous path, used when the worker is unavailable. Never called with `workerOnly`. */
+  inProcess?: () => T;
   /** Overrides the host deadline for this call. */
   timeoutMs?: number;
   /** Names the tool in the deadline warning. */
   label?: string;
-  /** Kernel retrievals: never fall back to `inProcess`. Passed through; honoured from task 8.0e. See change: context-manager-kernel. */
+  /** Kernel retrievals: never fall back to `inProcess`. A disabled or unavailable worker gives `{ kind: "failed", reason }`.
+   *  See change: context-manager-kernel (K6.2). */
   workerOnly?: boolean;
-  /** The calling session (its `SessionManager`), for per-session release. Passed through; honoured from task 8.0e. */
+  /** The calling session (its `SessionManager`), so `release(owner)` cancels only its work. */
   owner?: object;
 }
 
 export interface QueryWorkerHost {
   run<T>(msg: { op: string; dbPath?: string; [k: string]: unknown }, opts: RunOptions<T>): Promise<QueryOutcome<T>>;
-  /** Release the worker's connection to one database (worktree removal). */
+  /** Close the worker's connection to one database: a queued barrier (every earlier request for it finishes or is
+   *  cancelled first), the worker's `closed` ack, and the exit of every abandoned worker. With `hold`, later `run`s
+   *  for that db resolve `cancelled` until `unhold`. Always resolves; bounded by the request deadline. */
+  closeDb(dbPath: string, opts?: { hold?: boolean }): Promise<void>;
+  /** Fire-and-forget {@link closeDb} without hold (worktree removal). Kept as the call `closeKbForCwd` makes. */
   close(dbPath: string): void;
+  /** End a `closeDb(…, { hold: true })` hold. */
+  unhold(dbPath: string): void;
+  /** Cancel only this owner's queued and in-flight requests (a session ended); other owners keep running. */
+  release(owner: object): void;
   /** Terminate every worker; the next call starts a new one. */
   shutdown(): void;
 }
@@ -94,6 +103,11 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
   let crashes = 0;
   let warned = false;
   let nextId = 1;
+  let lastStartReason = "unavailable";
+  /** Databases held shut by `closeDb(…, { hold: true })`. */
+  const held = new Set<string>();
+  /** `closeDb` waiters: resolve once every worker in `pending` has exited. */
+  const exitWaiters: Array<{ pending: Set<Worker>; done: () => void }> = [];
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
 
   const warnFallback = (reason: string): void => {
@@ -111,18 +125,23 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
     if (out instanceof Error) r.reject(out);
     else r.resolve(out);
   };
-  const runInProcess = (r: Req): void => {
+  /** The session-thread fallback; a `workerOnly` request (or one without `inProcess`) fails with `reason` instead. */
+  const runInProcess = (r: Req, reason: string): void => {
+    if (r.opts.workerOnly || !r.opts.inProcess) {
+      settle(r, { kind: "failed", reason });
+      return;
+    }
     try {
       settle(r, { kind: "ok", value: r.opts.inProcess() });
     } catch (e) {
       settle(r, e instanceof Error ? e : new Error(String(e)));
     }
   };
-  const drainInProcess = (): void => {
+  const drainInProcess = (reason: string): void => {
     for (const r of queue.splice(0)) {
       // crashed a worker once: never re-run that input on the session thread
       if (r.retried) settle(r, { kind: "failed" });
-      else runInProcess(r);
+      else runInProcess(r, reason);
     }
   };
 
@@ -149,12 +168,13 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
   const startFailed = (l: Live | null, reason: string, permanent: boolean): void => {
     if (l) abandon(l);
     startFailures++;
+    lastStartReason = reason;
     if (permanent || startFailures >= 2) disable(reason);
     else {
       cooldownUntil = Date.now() + cooldownMs;
       warnFallback(reason);
     }
-    drainInProcess();
+    drainInProcess(reason);
   };
 
   const armIdle = (): void => {
@@ -203,6 +223,12 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
 
   const onExit = (l: Live, w: Worker): void => {
     if (dying.delete(w)) {
+      for (const wt of [...exitWaiters]) {
+        wt.pending.delete(w);
+        if (wt.pending.size) continue;
+        exitWaiters.splice(exitWaiters.indexOf(wt), 1);
+        wt.done();
+      }
       pump();
       return;
     }
@@ -228,12 +254,12 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
       }
     }
     if (crashes >= MAX_CRASHES) {
-      disable(`query worker crashed ${crashes} times`);
+      disable(`crashed ${crashes} times`);
       if (r && queue[0] === r) {
         queue.shift();
         settle(r, { kind: "failed" }); // never re-run the crashing input on the session thread
       }
-      drainInProcess();
+      drainInProcess(disabled ?? "unavailable");
       return;
     }
     pump();
@@ -263,10 +289,10 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
         pump();
       } else if (m?.kind === "load-failed") {
         startFailed(l, `load-failed: ${m.message ?? "unknown"}`, true);
-      } else if ((m?.kind === "result" || m?.kind === "error") && l.inflight && l.inflight.id === m.id) {
+      } else if ((m?.kind === "result" || m?.kind === "error" || m?.kind === "closed") && l.inflight && l.inflight.id === m.id) {
         const r = l.inflight;
         l.inflight = null;
-        settle(r, m.kind === "result" ? { kind: "ok", value: m.value } : new Error(m.message ?? "kb query failed"));
+        settle(r, m.kind === "error" ? new Error(m.message ?? "kb query failed") : { kind: "ok", value: m.value });
         pump();
       }
     });
@@ -285,7 +311,7 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
 
   function pump(): void {
     if (disabled) {
-      drainInProcess();
+      drainInProcess(disabled);
       return;
     }
     if (live) {
@@ -296,7 +322,7 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
     }
     if (!queue.length) return;
     if (Date.now() < cooldownUntil) {
-      drainInProcess();
+      drainInProcess(lastStartReason);
       return;
     }
     if (dying.size >= DYING_CAP) {
@@ -312,9 +338,10 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
     spawn();
   }
 
-  return {
-    run<T>(msg: { op: string; dbPath?: string; [k: string]: unknown }, opts: RunOptions<T>): Promise<QueryOutcome<T>> {
+  function run<T>(msg: { op: string; dbPath?: string; [k: string]: unknown }, opts: RunOptions<T>): Promise<QueryOutcome<T>> {
       if (opts.signal?.aborted) return Promise.resolve({ kind: "cancelled" });
+      // a database held shut for deletion is never opened (the close barrier itself is exempt)
+      if (msg.dbPath && msg.op !== "close" && held.has(msg.dbPath)) return Promise.resolve({ kind: "cancelled" });
       return new Promise<QueryOutcome<T>>((resolve, reject) => {
         const r: Req = {
           id: nextId++,
@@ -328,14 +355,15 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
           detach: () => {},
         };
         const useWorker = o.useWorker ?? process.env.KB_QUERY_WORKER !== "0";
+        // the fallback warning says retrieval runs in-process: only true without `workerOnly`
         if (!useWorker) {
-          warnFallback("disabled");
-          runInProcess(r);
+          if (!opts.workerOnly) warnFallback("disabled");
+          runInProcess(r, "disabled");
           return;
         }
         if (disabled || Date.now() < cooldownUntil) {
-          if (disabled) warnFallback(disabled);
-          runInProcess(r);
+          if (disabled && !opts.workerOnly) warnFallback(disabled);
+          runInProcess(r, disabled ?? lastStartReason);
           return;
         }
         if (opts.signal) {
@@ -350,9 +378,32 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
         queue.push(r);
         pump();
       });
-    },
+  }
+
+  /** Resolves once every worker abandoned so far has exited (one may still hold a db handle). */
+  const abandonedExited = (): Promise<void> =>
+    dying.size
+      ? new Promise<void>((done) => exitWaiters.push({ pending: new Set(dying), done }))
+      : Promise.resolve();
+
+  const host: QueryWorkerHost = {
+    run,
     close(dbPath: string): void {
-      live?.worker.postMessage({ op: "close", dbPath });
+      host.closeDb(dbPath).catch(() => {});
+    },
+    async closeDb(dbPath: string, copts: { hold?: boolean } = {}): Promise<void> {
+      if (copts.hold) held.add(dbPath);
+      // No live worker and nothing queued: no handle to close. Otherwise a serial barrier behind every
+      // earlier request; a worker lacking the op (or an unavailable one) just settles it.
+      if (live || queue.length) await run({ op: "close", dbPath }, { inProcess: () => undefined, label: "close" }).catch(() => {});
+      await abandonedExited();
+    },
+    unhold(dbPath: string): void {
+      held.delete(dbPath);
+    },
+    release(owner: object): void {
+      for (const r of [...queue]) if (r.opts.owner === owner) expire(r, "cancelled");
+      if (live?.inflight?.opts.owner === owner) expire(live.inflight, "cancelled");
     },
     shutdown(): void {
       if (idleTimer) clearTimeout(idleTimer);
@@ -366,6 +417,7 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
       }
     },
   };
+  return host;
 }
 
 // The process-wide host lives on `globalThis` under a `Symbol.for` key, so every

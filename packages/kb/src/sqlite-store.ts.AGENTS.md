@@ -5,3 +5,5 @@ Default KbStore backend over node:sqlite. FTS5. WAL + `PRAGMA busy_timeout=5000`
 `deleteMeta(k)`; `rootsPresent()` (roots in files/item_rows/properties + `gate:`/`engine:` keys); `dropRoot(root)` (one `immediate` txn: `deleteByPath` + `demoteNode` per path, drop `gate:`/`engine:` meta, `sweepPlaceholders`; needs complete `item_rows`); `invalidateMtimes(roots)` (`mtime_ms=-1`). Seeding helpers. See change: add-kb-worktree-seed.
 
 `listRoots()` = `SELECT DISTINCT root FROM chunks` (remote roots included). `getChunkBySection(root, path, section)` → `Chunk[]`: exact `heading_path` (first row) else, when `section` has no ` > `, last-heading suffix match `substr(heading_path, -(length(?)+3)) = ' > ' || ?` in rowid order; `getChunk` exact semantics unchanged. See change: fix-kb-get-roots-and-guard.
+
+`search` applies `opts.excludePaths` (`{root, pathPrefix}[]`) in the WHERE of every BM25 `pass` (lanes, PRF) as `NOT (root = ? AND path LIKE ? ESCAPE '\\')`, LIKE wildcards escaped; absent or empty adds no clause (byte-identical SQL). See change: context-manager-kernel.

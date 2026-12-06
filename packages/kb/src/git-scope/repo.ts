@@ -92,6 +92,7 @@ export function resolveRepo(cwd: string, cfg: GitConfig, deps: GitScopeDeps): Re
   } catch (e) {
     const ge = e as GitExecError;
     if (ge.code === "ENOENT") return { ok: false, kind: "unavailable", reason: "git is not installed" };
+    if (ge.code === "ETIMEDOUT") return { ok: false, kind: "unavailable", reason: "git probe timed out" };
     return { ok: false, kind: "unavailable", reason: "not a git repository" };
   }
   const [commonRaw, topRaw] = out.split("\n").map((l) => l.trim());

@@ -151,6 +151,10 @@ export interface SearchOpts {
    *  SQL WHERE so the page fills from SQL, not by post-filtering a LIMITed pool.
    *  Git scope only (`kind` filter). See change: add-kb-git-forge-scope (G1). */
   pathPrefix?: string[];
+  /** Drop rows whose `root` is `root` AND whose path starts with `pathPrefix`, in the SQL WHERE
+   *  of every BM25 pass (before ranking and before the page is cut). Absent or empty = no clause,
+   *  byte-identical SQL. See change: context-manager-kernel (K4). */
+  excludePaths?: { root: string; pathPrefix: string }[];
 }
 
 /** Minimal raw-connection surface handed to `KbStore.immediate` callbacks. Lets

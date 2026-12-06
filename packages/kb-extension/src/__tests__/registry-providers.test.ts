@@ -25,7 +25,13 @@ let tools: Map<string, Tool>;
 const sm = {};
 const calls: { msg: Record<string, any>; opts: Record<string, any> }[] = [];
 
+// The kb-extension vitest project sets KB_QUERY_WORKER=0 globally. The docs providers run worker-only (task 8.0e:
+// a disabled worker is `failed`), so these tests turn the worker on for their own host.
+let prevWorkerEnv: string | undefined;
+let realHost: ReturnType<typeof queryWorkerHost>;
 beforeEach(async () => {
+  prevWorkerEnv = process.env.KB_QUERY_WORKER;
+  process.env.KB_QUERY_WORKER = "1";
   dir = mkdtempSync(join(tmpdir(), "kb-providers-"));
   mkdirSync(join(dir, ".pi", "dashboard", "kb"), { recursive: true });
   writeFileSync(join(dir, ".pi", "dashboard", "knowledge_base.json"), JSON.stringify({ sources: [{ ref: "docs" }], dbPath: ".pi/dashboard/kb/index.db" }));
@@ -48,11 +54,14 @@ beforeEach(async () => {
   providers = slot.providers?.["kb-extension"] as Providers;
   // a recording wrapper around the real host
   calls.length = 0;
-  const real = queryWorkerHost();
+  const real = (realHost = queryWorkerHost());
   setQueryWorkerHost({ ...real, run: (msg, opts) => (calls.push({ msg, opts: opts as Record<string, any> }), real.run(msg, opts)) });
 });
 afterEach(() => {
+  realHost?.shutdown();
   setQueryWorkerHost(null);
+  if (prevWorkerEnv === undefined) delete process.env.KB_QUERY_WORKER;
+  else process.env.KB_QUERY_WORKER = prevWorkerEnv;
   delete (globalThis as Record<symbol, unknown>)[REGISTRY];
   rmSync(dir, { recursive: true, force: true });
 });

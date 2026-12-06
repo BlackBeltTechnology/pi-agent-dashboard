@@ -600,6 +600,11 @@ export class SqliteFtsStore implements KbStore {
         where.push(`(${opts.pathPrefix.map(() => "path LIKE ? ESCAPE '\\'").join(" OR ")})`);
         args.push(...opts.pathPrefix.map((p) => `${p.replace(/[\\%_]/g, "\\$&")}%`));
       }
+      // excluded (root, prefix) pairs pushed into SQL, like `pathPrefix`; absent/empty → no clause
+      for (const ex of opts.excludePaths ?? []) {
+        where.push("NOT (root = ? AND path LIKE ? ESCAPE '\\')");
+        args.push(ex.root, `${ex.pathPrefix.replace(/[\\%_]/g, "\\$&")}%`);
+      }
       // structured facet filters (opt-in; absent → no clause → identical query)
       const ff = buildFilterClauses(opts.filters, "chunks");
       where.push(...ff.clauses);

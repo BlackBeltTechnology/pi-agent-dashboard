@@ -36,7 +36,7 @@ type BeforeAgentStartInput = {
 
 import { readFileSync } from "node:fs";
 import { isAbsolute, relative, sep } from "node:path";
-import type { DoctrineConfig, FetchRequest, GitScopeOptions, KbHit, QueryOutcome, RenderedFetch, ResolvedConfig, SearchRequest } from "@blackbelt-technology/pi-dashboard-kb";
+import type { DoctrineConfig, FetchRequest, GitScopeOptions, GitSearchOptions, KbHit, QueryOutcome, QueryRequest, RenderedFetch, ResolvedConfig, SearchRequest } from "@blackbelt-technology/pi-dashboard-kb";
 import { agentsChain, createGitScope, enrichHits, loadConfig, queryWorkerHost, renderHits, runQuery, searchOptsFromConfig } from "@blackbelt-technology/pi-dashboard-kb";
 import { Type } from "typebox";
 import {
@@ -117,13 +117,13 @@ const sessionManagerOf = (ctx: unknown): object | undefined => {
 
 /** Scope outcome union of a docs provider call (design K7); `status` is the exact line `kb_*` prints for it. */
 export type DocsOutcome = "ok" | "stale" | "building" | "timeout" | "failed" | "cancelled";
-/** Per-call options of the docs bodies: `owner` is the session's `SessionManager`; `workerOnly` forbids the in-process fallback (honoured by the host from task 8.0e). */
+/** Per-call options of the docs bodies: `owner` is the session's `SessionManager`; `workerOnly` forbids the in-process fallback. */
 export interface DocsCallOptions { cwd: string; signal?: AbortSignal; owner?: object; workerOnly?: boolean }
 export interface DocsSearchResult { outcome: DocsOutcome; hits: KbHit[]; status?: string }
 export interface DocsGetResult { outcome: DocsOutcome; rendered?: RenderedFetch; status?: string }
 export interface DocsNeighborsResult { outcome: DocsOutcome; nodes: unknown[]; status?: string }
-/** `gitSearch` / `gitGet`: `failed` carries the status line as `text`. */
-export interface GitProviderResult { outcome: "ok" | "failed"; text: string; details: Record<string, unknown> }
+/** `gitSearch` / `gitGet`: a non-`ok` outcome carries its status line as `text`. */
+export interface GitProviderResult { outcome: "ok" | "cancelled" | "timeout" | "failed"; text: string; details: Record<string, unknown> }
 
 /** The worker `search` request of `kb_search`, one shared mapping (design D2, fix-kb-eval-measurement-integrity).
  *  expandGraph:false + rerank:false are this tool's long-standing behaviour (never expand/rerank), written down as
@@ -182,7 +182,7 @@ const cancelledResult = (details: Record<string, unknown>, json = false): TextRe
  *  same `runQuery` on the session's store. Non-ok outcomes map to one status
  *  line, `[]` as the final line for kb_search json; returned, never thrown. */
 async function retrieve<T>(
-  req: SearchRequest | FetchRequest,
+  req: QueryRequest,
   store: Parameters<typeof runQuery>[0],
   signal: AbortSignal | undefined,
   label: string,
@@ -203,7 +203,9 @@ const outcomeLine = (out: Exclude<QueryOutcome<unknown>, { kind: "ok" }>): { out
     ? { outcome: "cancelled", status: CANCELLED_LINE }
     : out.kind === "timeout"
       ? { outcome: "timeout", status: `kb: query timed out after ${out.seconds}s — index may be oversized; try a narrower query` }
-      : { outcome: "failed", status: "kb: retrieval failed (query worker crashed)" };
+      : out.reason !== undefined
+        ? { outcome: "failed", status: `kb: retrieval unavailable (query worker ${out.reason})` } // `workerOnly`: no in-process fallback
+        : { outcome: "failed", status: "kb: retrieval failed (query worker crashed)" };
 /** A status-only tool result: the line, then `[]` for json; `details` by outcome. */
 const statusResult = (outcome: Exclude<DocsOutcome, "ok" | "stale">, status: string, base: Record<string, unknown>, json = false): TextResult => {
   const flag = outcome === "cancelled" ? { aborted: true } : outcome === "building" ? { stale: true } : outcome === "timeout" ? { timedOut: true } : { failed: true };
@@ -292,9 +294,17 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
     // labelled too. See changes: fix-kb-neighbors-get-cold-start, bound-kb-search-freshness.
     const fresh = await freshness(state, cwd, "if-empty", signal);
     if (fresh.status === "cancelled" || signal?.aborted) return { ...cancelledDocs, nodes: [] };
-    const { store } = getKbOrEmpty(state, cwd);
+    const kb = getKb(state, cwd);
+    const { store, cfg } = kb ?? getKbOrEmpty(state, cwd);
     if (fresh.status === "building") return { outcome: "building", nodes: [], status: BUILDING_LINE };
-    const nodes = store.neighbors(args.node, args.depth ?? 2);
+    const depth = args.depth ?? 2;
+    let nodes: unknown[];
+    if (kb && o.workerOnly) {
+      // The kernel's read runs in the shared worker (the `fetch` op's `neighbors` variant); `kb_neighbors` keeps its in-process read.
+      const out = await retrieve<unknown[]>({ op: "fetch", dbPath: cfg.dbAbsPath, neighbors: { node: args.node, depth } }, store, signal, "kb_neighbors", o);
+      if (out.kind !== "ok") return { ...outcomeLine(out), nodes: [] };
+      nodes = out.value;
+    } else nodes = store.neighbors(args.node, depth);
     if (signal?.aborted) return { ...cancelledDocs, nodes: [] };
     return fresh.status === "stale" ? { outcome: "stale", nodes, status: STALE_LINE } : { outcome: "ok", nodes };
   };
@@ -749,16 +759,26 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
     return reg.slot ? reg.slot(sm) : reg.slots instanceof WeakMap ? reg.slots.get(sm) : undefined;
   };
 
-  /** The git search provider: `kb_search`'s git branch with the kernel's bounds; never throws. */
+  /** The git search provider: `kb_search`'s git branch with the kernel's bounds (probe cap, worker retrieval, the call's signal); never throws. */
   const gitSearch = async (args: Parameters<typeof gitScope.search>[0], c: { cwd: string; signal?: AbortSignal; owner?: object }): Promise<GitProviderResult> => {
     try {
       let probeTimeoutMs: number | undefined;
       try {
         probeTimeoutMs = Math.floor(loadConfig(c.cwd).git.searchWaitMs / 4);
       } catch { /* defaults: the scope keeps its own probe cap */ }
-      // `signal` and `probeTimeoutMs` are taken by `GitScope.search` from task 8.0e on; today it ignores a third argument.
-      const search = gitScope.search.bind(gitScope) as (a: typeof args, ctx: { cwd: string }, o: { signal?: AbortSignal; probeTimeoutMs?: number }) => Promise<{ text: string; details: Record<string, unknown> }>;
-      const r = await search(args, { cwd: c.cwd }, { signal: c.signal, probeTimeoutMs });
+      const retrieve: NonNullable<GitSearchOptions["retrieve"]> = (req, signal) =>
+        queryWorkerHost().run<KbHit[]>(req, {
+          signal,
+          label: "context_search",
+          workerOnly: true,
+          ...(c.owner ? { owner: c.owner } : {}),
+          timeoutMs: resolveQueryTimeoutMs(process.env.KB_QUERY_TIMEOUT_MS),
+        });
+      const r = await gitScope.search(args, { cwd: c.cwd }, { signal: c.signal, retrieve, probeTimeoutMs });
+      if (r.retrieval) {
+        const line = outcomeLine(r.retrieval);
+        return { outcome: line.outcome, text: line.status, details: { untrusted: true, hits: 0 } };
+      }
       return { outcome: r.text.startsWith("(git scope unavailable:") ? "failed" : "ok", text: r.text, details: r.details };
     } catch (e) {
       return { outcome: "failed", text: `kb: retrieval failed (git provider error: ${(e as Error).message})`, details: { untrusted: true, hits: 0 } };
@@ -783,7 +803,7 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
           const nudge = viewForRun(input).nudge;
           return nudge ? [{ ...nudge, kind: "onboarding" }] : [];
         },
-        gitSearch,
+        gitSearch: (args: Parameters<typeof gitScope.search>[0], c: { cwd: string; signal?: AbortSignal; owner?: object }) => gitSearch(args, { ...c, owner: c.owner ?? sm }),
         gitGet: (args: Parameters<typeof gitScope.get>[0], c: { cwd: string }) => gitScope.get(args, c),
         docsSearch: async (args: Parameters<typeof docsSearch>[0], c: Parameters<typeof docsSearch>[1]): Promise<DocsSearchResult> => {
           try {
@@ -863,8 +883,13 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
     bindAll(ctx, event && typeof event === "object" ? event : undefined); // binds only (registration, not context work)
   });
 
-  pi.on("session_shutdown", async () => {
-    queryWorkerHost().shutdown();
+  pi.on("session_shutdown", async (_event, ctx) => {
+    // Cancel only THIS session's queued and in-flight worker requests: an in-process child ending must not
+    // cancel its parent's queries (K4). A context with no session identity (embedders, bare tests) has no
+    // owner to release, so it keeps the process-wide `shutdown()`. See change: context-manager-kernel (8.0e).
+    const owner = sessionManagerOf(ctx);
+    if (owner) queryWorkerHost().release(owner);
+    else queryWorkerHost().shutdown();
     closeKb(state);
     await gitScope.shutdown(); // aborts background git-scope work, releases the lease
   });

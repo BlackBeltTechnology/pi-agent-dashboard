@@ -1,0 +1,31 @@
+// The REAL kb query worker (`../../query-worker.mjs`) with a blocking test seam
+// (change: context-manager-kernel, tasks 8.0b/8.0c, test-plan #X7/#X8). A request
+// blocks in a synchronous child-process wait (like a native SQLite statement:
+// `terminate()` cannot interrupt it) until a release file exists, then runs the
+// real op. Blocking is selected by
+//   - the message: `blockUntilFile: <path>`, or
+//   - `workerData.block = { op, dbPath?, releaseFile, first? }`: the first `first`
+//     (default: every) matching requests across THIS worker's lifetime block.
+import { execFileSync } from "node:child_process";
+import { parentPort, workerData } from "node:worker_threads";
+
+const block = workerData?.block;
+let seen = 0;
+const waitFor = (file) =>
+  execFileSync(process.execPath, ["-e", `const fs=require("fs");const f=${JSON.stringify(file)};const t=setInterval(()=>{if(fs.existsSync(f))clearInterval(t)},10)`]);
+const fileFor = (m) => {
+  if (m.blockUntilFile) return m.blockUntilFile;
+  if (!block || m.op !== block.op || (block.dbPath && m.dbPath !== block.dbPath)) return null;
+  return ++seen <= (block.first ?? Number.POSITIVE_INFINITY) ? block.releaseFile : null;
+};
+const on = parentPort.on.bind(parentPort);
+parentPort.on = (ev, fn) =>
+  ev === "message"
+    ? on(ev, (m) => {
+        const f = fileFor(m);
+        if (f) waitFor(f);
+        fn(m);
+      })
+    : on(ev, fn);
+
+await import("../../query-worker.mjs");

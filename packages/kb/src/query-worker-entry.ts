@@ -17,7 +17,9 @@ export type FetchRequest = {
   fsSources: Array<{ id: string; dir: string }>;
   cwd: string;
 };
-export type QueryRequest = SearchRequest | FetchRequest;
+/** The `fetch` op's graph variant: `store.neighbors(node, depth)` (docs neighbours of the kernel). */
+export type NeighborsRequest = { op: "fetch"; dbPath: string; neighbors: { node: string; depth: number } };
+export type QueryRequest = SearchRequest | FetchRequest | NeighborsRequest;
 
 /** One read connection per database, opened once (SELECTs only). */
 const stores = new Map<string, SqliteFtsStore>();
@@ -43,6 +45,7 @@ function storeFor(dbPath: string): SqliteFtsStore {
 /** The retrieval itself, shared verbatim by the worker and the in-process fallback. */
 export function runQuery(store: SqliteFtsStore, req: QueryRequest): unknown {
   if (req.op === "search") return store.search(req.query, req.opts);
+  if ("neighbors" in req) return store.neighbors(req.neighbors.node, req.neighbors.depth);
   const roots = buildFetchRoots(store.listRoots(), req.fsSources, req.cwd);
   return renderFetch(resolveFetch(store, roots, req.arg, req.section), req.arg, req.section, req.hint);
 }
