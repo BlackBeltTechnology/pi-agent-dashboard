@@ -338,6 +338,7 @@ describe("parseReviewReply — hasConformanceBlock (refine-eng-disciplines-from-
     "## _Spec conformance_",
     "## `Spec conformance`",
     "## Spec conformance:",
+    "## Spec conformance\r",
   ])("#S23 tolerates heading form %s", (h) => {
     expect(withHeading(h).hasConformanceBlock).toBe(true);
   });

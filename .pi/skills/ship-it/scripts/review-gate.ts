@@ -246,7 +246,7 @@ export const BLOCKING_FINDING_LINE_RE = new RegExp(
   "i",
 );
 const BLOCKING_RE = new RegExp(BLOCKING_FINDING_LINE_RE.source, "gim");
-const CONFORMANCE_HEADING_RE = /^[ \t]{0,3}#{1,6}[ \t]+[*_`]*[ \t]*spec conformance[ \t*_`:]*$/im;
+const CONFORMANCE_HEADING_RE = /^[ \t]{0,3}#{1,6}[ \t]+[*_`]*[ \t]*spec conformance[ \t\r*_`:]*$/im;
 const COUNT_LINE_RE = new RegExp(`${LINE_LEAD}BLOCKING_COUNT\\b`, "gim");
 const COUNT_VALUE_RE = new RegExp(`${LINE_LEAD}BLOCKING_COUNT[*_\`]*\\s*:\\s*[*_\`]*(\\d+)`, "im");
 const VERDICT_LINE_RE = new RegExp(`${LINE_LEAD}VERDICT\\b`, "gim");
