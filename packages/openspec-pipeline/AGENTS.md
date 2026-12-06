@@ -16,7 +16,7 @@ Portable OpenSpec pipeline package (`@blackbelt-technology/pi-dashboard-openspec
 | `.pi/skills/ship-it/references/worktree.md` | `worktree` mode steps: reported `git worktree add`, enter, integrate, harness down before `git worktree remove`. |
 | `agents/CodeReviewer.md` | Isolated read-only step-4.5 reviewer (moved from `.pi/agents/`). `inherit_context: false`, tools `[read, grep, find, ls, bash]`, no repo path in text; follows the prompt from `openspec-pipeline review-prompt`. Resolved via the subagents package tier; unresolved → `review --subprocess`. See change: add-portable-openspec-pipeline. |
 | `NOTICE` | MIT notice; names the generated `src/vendored/*`. |
-| `README.md` | One-paragraph usage + subcommand list. |
+| `README.md` | User guide. CLI usage + 6 sections: Install with eng-disciplines, Run the wizard, Config reference (key groups + defaults, schema link), Modes (3-row table), Trust (`commandsHash`, `trust --grant` TTY, exit 3/4), No dashboard (degradation table). Wiring asserted by `package-wiring.test.ts` S133. See change: add-portable-openspec-pipeline. |
 | `package.json` | `bin.openspec-pipeline` → `dist/cli.js`; `pi.skills` = plan-proposal, ship-it, ship-change, setup-openspec-pipeline (skill dirs land in a later group); `files` dist/ agents/ schema/; `build`/`prepare` via `scripts/tsc7.mjs`; dep `yaml`. No `pi.agents` key. |
 | `schema/openspec-pipeline.v1.json` | Shipped JSON Schema (draft-07) of `.pi/openspec-pipeline.json`; generated from `src/schema.ts` (`toJsonSchema()`); drift + key-list tests. |
 | `scripts/vitest-global-setup.mjs` | Builds `dist/` when stale before tests. → see `scripts/AGENTS.md` |

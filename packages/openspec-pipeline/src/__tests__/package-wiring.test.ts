@@ -159,3 +159,112 @@ describe("S1/S6 the four package skills exist and are well-formed", () => {
   });
 });
 
+// ---------------------------------------------------------------- S133 docs wiring
+
+const read = (...p: string[]) => fs.readFileSync(path.join(REPO, ...p), "utf8");
+
+/** Text of the `## <heading>` section of a markdown file (up to the next `## `). */
+function section(md: string, heading: string): string {
+  const m = new RegExp(`^## ${heading.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, "m").exec(md);
+  return m?.[1] ?? "";
+}
+
+describe("S133 docs wiring", () => {
+  const readme = read("packages", "openspec-pipeline", "README.md");
+  const SECTIONS = ["Install with eng-disciplines", "Run the wizard", "Config reference", "Modes", "Trust", "No dashboard"];
+
+  it.each(SECTIONS)("package README has a non-empty '## %s' section", (heading) => {
+    expect(section(readme, heading).trim().length, heading).toBeGreaterThan(40);
+  });
+
+  it("README sections appear in the documented order and keep the CLI usage block", () => {
+    const at = SECTIONS.map((h) => readme.indexOf(`\n## ${h}\n`));
+    expect(at.every((i) => i > 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(readme).toContain("node dist/cli.js <config|deps-gate");
+  });
+
+  it("install section names eng-disciplines; wizard section names setup-openspec-pipeline", () => {
+    expect(section(readme, "Install with eng-disciplines")).toContain("pi-dashboard-eng-disciplines");
+    expect(section(readme, "Run the wizard")).toContain("setup-openspec-pipeline");
+  });
+
+  it("config reference links the schema and covers every top-level key group", () => {
+    const cfg = section(readme, "Config reference");
+    expect(cfg).toContain("schema/openspec-pipeline.v1.json");
+    const schema = readJson(path.join(PKG, "schema", "openspec-pipeline.v1.json"));
+    for (const key of Object.keys(schema.properties)) expect(cfg, key).toContain(`\`${key}\``);
+  });
+
+  it("modes table has exactly the three modes worktree, branch, in-place", () => {
+    const rows = section(readme, "Modes")
+      .split("\n")
+      .filter((l) => /^\|\s*`/.test(l))
+      .map((l) => /^\|\s*`([\w-]+)`/.exec(l)?.[1]);
+    expect(rows).toEqual(["worktree", "branch", "in-place"]);
+  });
+
+  it("trust section documents commandsHash, human-only trust --grant, exec and exit codes 3/4", () => {
+    const trust = section(readme, "Trust");
+    for (const needle of ["commandsHash", "trust --grant", "TTY", "exec", "**3**", "**4**"]) expect(trust, needle).toContain(needle);
+  });
+
+  it("no-dashboard section is a degradation table naming the subprocess reviewer and the offline gate", () => {
+    const nd = section(readme, "No dashboard");
+    expect(nd).toMatch(/^\| Need \| With dashboard \| Without \|$/m);
+    expect(nd).toContain("review --subprocess");
+    expect(nd).toContain("offline parser");
+  });
+
+  it("docs/faq.md and the root README.md mention openspec-pipeline", () => {
+    expect(read("docs", "faq.md")).toMatch(/openspec-pipeline/);
+    expect(read("README.md")).toMatch(/openspec-pipeline/);
+  });
+
+  it("docs/openspec-pipeline.md exists, is listed in docs/AGENTS.md and pointed to by the root AGENTS.md", () => {
+    expect(fs.existsSync(path.join(REPO, "docs", "openspec-pipeline.md"))).toBe(true);
+    expect(read("docs", "AGENTS.md")).toContain("`openspec-pipeline.md`");
+    expect(read("AGENTS.md")).toContain("docs/openspec-pipeline.md");
+  });
+
+  it("no docs file still cites a moved skill path", () => {
+    const stale = /(?<![/\w])\.pi\/skills\/(?:ship-it|plan-proposal|ship-change)\b/;
+    for (const f of ["docs/architecture.md", "docs/code-quality.md", "docs/faq.md"]) expect(read(f), f).not.toMatch(stale);
+  });
+
+  it.each([
+    ["src", [".ts"]],
+    ["src/setup", [".ts"]],
+    ["src/vendored", [".ts"]],
+    ["src/__tests__", [".ts"]],
+    ["src/__tests__/helpers", [".ts"]],
+  ])("every %s file has a row in that directory's AGENTS.md", (dir, exts) => {
+    const abs = path.join(PKG, dir);
+    const agents = fs.readFileSync(path.join(abs, "AGENTS.md"), "utf8");
+    const files = fs.readdirSync(abs, { withFileTypes: true }).filter((e) => e.isFile() && exts.some((x) => e.name.endsWith(x)));
+    expect(files.length, "guard against a vacuous scan").toBeGreaterThan(0);
+    expect(files.map((e) => e.name).filter((n) => !agents.includes(`\`${n}\``))).toEqual([]);
+  });
+
+  it("every src/*.ts basename appears in packages/openspec-pipeline/src/AGENTS.md", () => {
+    const agents = read("packages", "openspec-pipeline", "src", "AGENTS.md");
+    const names = fs.readdirSync(path.join(PKG, "src")).filter((n) => n.endsWith(".ts"));
+    expect(names.length).toBeGreaterThan(10);
+    for (const n of names) expect(agents, n).toContain(`\`${n}\``);
+  });
+
+  it("the package AGENTS.md has a row for each shipped skill, the agent, the schema and the README", () => {
+    const agents = read("packages", "openspec-pipeline", "AGENTS.md");
+    for (const row of [
+      ".pi/skills/plan-proposal/SKILL.md",
+      ".pi/skills/ship-it/SKILL.md",
+      ".pi/skills/ship-change/SKILL.md",
+      ".pi/skills/setup-openspec-pipeline/SKILL.md",
+      "agents/CodeReviewer.md",
+      "schema/openspec-pipeline.v1.json",
+      "README.md",
+    ])
+      expect(agents, row).toContain(`\`${row}\``);
+  });
+});
+

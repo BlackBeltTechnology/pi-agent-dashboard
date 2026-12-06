@@ -3475,7 +3475,7 @@ Rules:
 
 Schema: `pi-spec-driven` patch 2+ (incl. patch v3) requires `dependencies.yaml`. Undeclared change stays in planning (artifact `L`, "Declare dependencies" hint). Patch-1 projects: Settings → OpenSpec → Update schema.
 
-ship-it: open blockers → warn. Errors (cycle, invalid file) → block. Gate: `.pi/skills/ship-it/scripts/openspec-deps-gate.ts --change <name>`.
+ship-it: open blockers → warn. Errors (cycle, invalid file) → block. Gate: `openspec-pipeline deps-gate --change <name>` (`/src/openspec-deps-gate.ts`).
 
 See `docs/architecture.md` § OpenSpec change dependencies. See change: add-openspec-change-dependencies.
 
@@ -5255,3 +5255,41 @@ Notes:
 - Windows: not supported yet.
 
 See change: add-dashboard-browser-tool.
+
+## How do I set up `openspec-pipeline` in another repo?
+
+Package `@blackbelt-technology/pi-dashboard-openspec-pipeline`. Skills `plan-proposal`, `ship-it`, `ship-change`, `setup-openspec-pipeline` + CLI `openspec-pipeline`.
+
+1. `pi install npm:@blackbelt-technology/pi-dashboard-eng-disciplines` (review rubric).
+2. `pi install npm:@blackbelt-technology/pi-dashboard-openspec-pipeline`.
+3. Run skill `setup-openspec-pipeline`. Detects repo read-only, recommends mode (`worktree`/`branch`/`in-place`), asks one batch, writes `.pi/openspec-pipeline.json`.
+4. Run `plan-proposal` → `ship-it` → `ship-change`. First `ship-it` asks for trust (see next entry).
+
+Needs `openspec` CLI; `gh`/`glab` for forge modes. Dashboard optional. Reference: `packages/openspec-pipeline/README.md`, `docs/openspec-pipeline.md`. See change: add-portable-openspec-pipeline.
+
+## Why does `openspec-pipeline exec` print `exec: untrusted` (exit 4)?
+
+Config holds shell commands. `commandsHash` (sha256 of resolved config minus non-executable keys) must be trusted for this repo.
+
+- Cause: first run, or an executable key changed (`verify.test`, `git.baseRef`, `gates.*`, `forge.ciTools`, `mockups.cli`, …).
+- Fix: human runs `openspec-pipeline trust --grant` in a real terminal. Check prints with `trust --check`.
+- Agent cannot grant. Non-TTY → exit 4, nothing granted.
+- Grant covers all worktrees of the repo (keyed by main worktree root).
+- Headless run untrusted → `SHIP_IT_BLOCKED.md`, nothing runs.
+- Exit 4 only means untrusted. Child exit 3/4 shows as 1 + `exec: child exited N`.
+- Exit 3 from `config` = no `.pi/openspec-pipeline.json`; run `setup-openspec-pipeline`.
+
+Trust file: `~/.pi/openspec-pipeline-trust.json`. See change: add-portable-openspec-pipeline.
+
+## What does `openspec-pipeline` do without the dashboard?
+
+Everything works. Degradation:
+
+- Dependency gate → offline parser, own `dependencies.yaml` only.
+- Worktrees → plain `git worktree add/remove`.
+- Reviewer model → `review.local.model` literal (`@role` resolved from `~/.pi/agent/providers.json#roles`; unresolved → error, never session default).
+- Isolated reviewer → `openspec-pipeline review --subprocess` (`pi -p --no-session`, read-only tools, `review.local.timeoutMs`).
+- Plan review → `review.planModels[]`, else single reviewer.
+- Questions → chat + STOP; headless → `SHIP_IT_BLOCKED.md`.
+
+See `packages/openspec-pipeline/README.md` § No dashboard. See change: add-portable-openspec-pipeline.

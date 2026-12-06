@@ -185,8 +185,8 @@ Blocked by: 2
 
 Blocked by: 5, 6
 
-- [ ] 7.1 Package README (install with `eng-disciplines`, run the wizard, config reference, modes table, trust, no-dashboard behaviour); AGENTS rows for every new/moved file; root `AGENTS.md` pointer updated; delegate `docs/openspec-pipeline.md` and FAQ entries to DocScribe. Verify `grep -n "openspec-pipeline" docs/faq.md README.md`.
-- [ ] 7.2 `src/__tests__/package-wiring.test.ts` (S133 package / Docs wiring; see packages/eng-disciplines/src/__tests__/skill-text.test.ts): package README, `docs/faq.md`, root `README.md`, AGENTS.md rows → read each → README has sections install-with-`eng-disciplines`, wizard, config reference, modes table (3 modes), trust, no-dashboard; `docs/faq.md` and root `README.md` match `openspec-pipeline`; AGENTS.md rows exist for new files. Seam skill-text contract (SEAM-K) (test-plan #S133)
+- [x] 7.1 Package README (install with `eng-disciplines`, run the wizard, config reference, modes table, trust, no-dashboard behaviour); AGENTS rows for every new/moved file; root `AGENTS.md` pointer updated; delegate `docs/openspec-pipeline.md` and FAQ entries to DocScribe. Verify `grep -n "openspec-pipeline" docs/faq.md README.md`.
+- [x] 7.2 `src/__tests__/package-wiring.test.ts` (S133 package / Docs wiring; see packages/eng-disciplines/src/__tests__/skill-text.test.ts): package README, `docs/faq.md`, root `README.md`, AGENTS.md rows → read each → README has sections install-with-`eng-disciplines`, wizard, config reference, modes table (3 modes), trust, no-dashboard; `docs/faq.md` and root `README.md` match `openspec-pipeline`; AGENTS.md rows exist for new files. Seam skill-text contract (SEAM-K) (test-plan #S133)
 
 ## 8. Manual checks
 

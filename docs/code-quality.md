@@ -656,7 +656,7 @@ Exit: `0` pass/skipped · `1` new alerts or growth violation · `2` error.
 1. Delete or disable `.github/workflows/codeql.yml`. FIRST. GitHub refuses default setup while advanced active.
 2. Re-enable default setup:
    `gh api -X PATCH repos/{owner}/{repo}/code-scanning/default-setup -f state=configured -f query_suite=default -f threat_model=remote -f 'languages[]=actions' -f 'languages[]=javascript-typescript' -f 'languages[]=python'`
-3. Revert `.pi/skills/ship-it/SKILL.md` step 4.4b edit.
+3. Revert `/.pi/skills/ship-it/SKILL.md` step 4.4b edit.
 4. Alerts in formerly ignored paths reopen.
 
 ## Ship gate — `ship-it` step 4.4

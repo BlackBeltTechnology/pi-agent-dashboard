@@ -629,6 +629,8 @@ The dashboard integrates tightly with a small, curated set of pi extensions — 
 
 Authoritative source: `packages/shared/src/recommended-extensions.ts`. Descriptions, versions, and installed-state are enriched live via `GET /api/packages/recommended` (offline fallback).
 
+**OpenSpec pipeline for other repos.** `packages/openspec-pipeline` ships `plan-proposal`, `ship-it`, `ship-change` and the `setup-openspec-pipeline` wizard as a standalone pi package (`npm:@blackbelt-technology/pi-dashboard-openspec-pipeline`, install next to `pi-dashboard-eng-disciplines`). Works without the dashboard; modes `worktree` / `branch` / `in-place`. See [`packages/openspec-pipeline/README.md`](packages/openspec-pipeline/README.md) and [`docs/openspec-pipeline.md`](docs/openspec-pipeline.md).
+
 ---
 
 ## Authoring a dashboard plugin

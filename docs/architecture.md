@@ -7973,7 +7973,7 @@ Code:
 - `packages/server/src/routes/openspec-routes.ts` — `GET`/`PUT /api/openspec/dependencies`.
 - `packages/client/src/components/openspec/DependencyChips.tsx`, `DependenciesDialog.tsx`.
 - `packages/client/src/lib/openspec/openspec-dependencies-view.ts` (pure helpers), `openspec-dependencies-api.ts` (fetch).
-- `.pi/skills/ship-it/scripts/openspec-deps-gate.ts` — ship-it step 1.5 gate.
+- `/src/openspec-deps-gate.ts` — ship-it step 1.5 gate.
 
 Spec: `openspec/specs/openspec-change-dependencies/spec.md`. Archived change: `openspec/changes/archive/2026-10-21-add-openspec-change-dependencies/`. See change: add-openspec-change-dependencies.
 
@@ -8106,7 +8106,7 @@ MCP tools: `get_openspec_dependencies`, `openspec_dependencies`.
 
 ### ship-it gate
 
-`.pi/skills/ship-it/scripts/openspec-deps-gate.ts --change <name>` (step 1.5).
+`openspec-pipeline deps-gate --change <name>` (`/src/openspec-deps-gate.ts`) (step 1.5).
 
 - Online: `GET` per request, 5 s timeout. 503 retried ≤ 3× at 2 s.
 - Offline fallback: shared parser. Cycles and inferred edges NOT checked.
