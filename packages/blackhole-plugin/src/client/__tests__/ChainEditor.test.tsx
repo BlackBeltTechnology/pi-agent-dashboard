@@ -210,6 +210,22 @@ describe("the implicit tail (F4, F5)", () => {
   });
 });
 
+describe("empty-chain copy follows sessionFallback (E5)", () => {
+  it("names only the base model when the session tail is excluded", () => {
+    const { getByTestId } = renderChain([], false);
+    const text = getByTestId("blackhole-chain-observer-empty").textContent ?? "";
+    expect(text).toMatch(/base/i);
+    expect(text).not.toMatch(/session/i);
+  });
+
+  it("names base plus the session tail when the session tail is included", () => {
+    const { getByTestId } = renderChain([], true);
+    const text = getByTestId("blackhole-chain-observer-empty").textContent ?? "";
+    expect(text).toMatch(/base/i);
+    expect(text).toMatch(/session/i);
+  });
+});
+
 describe("per-model fields (E20)", () => {
   it("writes a cleared context window as absent, never 0", () => {
     const { getByLabelText, onChange } = renderChain([{ ...A, contextWindow: 128_000 }, B]);

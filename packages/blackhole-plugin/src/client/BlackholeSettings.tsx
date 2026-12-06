@@ -505,7 +505,7 @@ export function BlackholeSettings(): React.ReactElement {
     return <div className="text-xs text-[var(--text-secondary)]">{t("loading", undefined, "Loading…")}</div>;
   }
 
-  const sessionFallback = draft.values.sessionFallback !== false;
+  const sessionFallback = (draft.values.sessionFallback ?? DEFAULTS.sessionFallback) === true;
 
   return (
     <div className="space-y-3" data-testid="blackhole-settings">
