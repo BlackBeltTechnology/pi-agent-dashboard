@@ -440,7 +440,9 @@ export function ChainEditor({
           data-testid={`blackhole-chain-${worker}-empty`}
           className="mb-2 rounded-lg border border-dashed border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-3 text-xs text-[var(--text-secondary)]"
         >
-          {t("chainEmpty", undefined, "Worker currently resolves to base / session tail only.")}
+          {sessionFallback
+            ? t("chainEmpty", undefined, "Worker currently resolves to base / session tail only.")
+            : t("chainEmptyBaseOnly", undefined, "Worker currently resolves to the base model only.")}
         </div>
       ) : (
         <ol className="list-none m-0 p-0">
