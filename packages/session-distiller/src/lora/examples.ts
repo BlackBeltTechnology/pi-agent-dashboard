@@ -36,7 +36,8 @@ function cap(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max)}\n…[truncated]`;
 }
 
-function toMessages(turn: Turn, c: ExampleContext): LoraMessage[] {
+/** `capThinking`: context turns only. A target keeps its full thinking (a cap marker must never become training text). */
+function toMessages(turn: Turn, c: ExampleContext, capThinking: boolean): LoraMessage[] {
   if (turn.role === "user") return [{ role: "user", content: turn.text ?? "" }];
   if (turn.role === "toolResult") {
     return turn.toolResults.map((r) => ({
@@ -47,7 +48,7 @@ function toMessages(turn: Turn, c: ExampleContext): LoraMessage[] {
     }));
   }
   const m: LoraMessage = { role: "assistant", content: turn.text ?? "" };
-  if (turn.thinking) m.thinking = cap(turn.thinking, c.thinkingCapChars);
+  if (turn.thinking) m.thinking = capThinking ? cap(turn.thinking, c.thinkingCapChars) : turn.thinking;
   if (turn.toolCalls.length) {
     m.tool_calls = turn.toolCalls.map((tc) => ({ id: tc.id, name: tc.name, arguments: tc.arguments }));
   }
@@ -109,8 +110,8 @@ export function buildExamples(
   const history: LoraMessage[] = [];
 
   verdict.turns.forEach((turn, i) => {
-    const msgs = toMessages(turn, c);
-    const target = msgs[0];
+    const msgs = toMessages(turn, c, true);
+    const target = turn.role === "assistant" ? toMessages(turn, c, false)[0] : msgs[0];
     if (turn.role !== "assistant") {
       // not a target
     } else if (!target.content && !target.tool_calls) dropped["empty-target"]++;

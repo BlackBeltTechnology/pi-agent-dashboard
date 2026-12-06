@@ -23,7 +23,7 @@ Reuses `packages/session-distiller` (`readSession`, `buildTrajectory`, `segment`
 | 0 | Scope filter | `export.ts` | `inScope` | `session:out-of-scope` |
 | 1 | Segment | `../segment.ts`, `examples.ts` | `segment`, `buildExamples` | `example:target-too-long`, `example:empty-target`, `example:corrected-target` |
 | 2 | Quality filter | `quality.ts` | `assessEpisode` | `episode:correction-tail`, `episode:no-prompt`, `episode:unverified-terminal`, `episode:low-score` |
-| 3 | Scrub | `scrub.ts` | `scrubMessages`, `residualSecrets` | `scrub:residual-secret` |
+| 3 | Scrub | `scrub.ts`, `export.ts` (`admit`) | `scrubMessages`, `residualSecrets`, `scrubMeta` | `scrub:residual-secret`, `scrub:over-budget` |
 | 4 | Reserved-token check | `template.ts` | `findReservedToken` | `format:reserved-token` |
 | 5 | Dedup | `dedup.ts` | `Deduper.accept` | counted in `stats.dedup` (not `dropped`) |
 | 6 | Mixture caps | `export.ts` (`admit`) | per-type / per-tool counters | `mixture:task-type`, `mixture:tool` |
@@ -40,7 +40,7 @@ Per-session flow (`processSession` → `processEpisode` → `admit`):
 1. `readSession` → `buildTrajectory` → `inScope`.
 2. `segment` → episodes. Each episode → `assessEpisode`.
 3. `buildExamples`: one candidate per assistant turn (target).
-4. `admit`: scrub → residual scan → reserved-token → dedup → mixture caps.
+4. `admit`: scrub → residual scan → budget recheck → reserved-token → dedup → mixture caps.
 5. Keep → append `.spool.jsonl` (signatures only in memory).
 6. `splitBySession` → `writeSplits` streams spool → `train|val|test.jsonl`.
 7. `pickGolden` → `golden.jsonl`. `stats.json` written last.
@@ -50,7 +50,8 @@ Step 1 details (`examples.ts`):
 - Target = one assistant turn. Context = `[system, first user prompt, ...recent turns]`.
 - `fit()` keeps system + first user prompt + newest turns within `--context-tokens`. Drops middle. Skips orphan `tool` leading message.
 - Target never truncated. Target that does not fit → dropped (`target-too-long`).
-- Assistant `thinking` capped 2000 chars (all assistant msgs, incl. target). Tool results capped 4000 chars (`…[truncated]` marker). Target `content` / `tool_calls` not capped.
+- Assistant `thinking` capped 2000 chars, context turns only. Target `thinking` kept whole.
+- Tool results capped 4000 chars (`…[truncated]` marker). Target `content` / `tool_calls` never capped.
 - Default system prompt when `--system-prompt-file` absent: `You are a coding agent. Use the available tools to complete the user's task.`
 
 Step 2 details (`quality.ts`):
@@ -58,6 +59,7 @@ Step 2 details (`quality.ts`):
 - `trimCorrectionTail`: drops final assistant action + tool results when last user turn matches correction lexicon.
 - Keep requires: first turn `user`; `episodeVerifiedGood(turns)`; `score >= --min-score`.
 - Label: `recovery` (error → same tool → success) > `user-confirmed` (last turn user) > `clean`.
+- `hasRecovery`: tool name = `toolName`, else call name via `toolCallId`. Unknown name never counts as recovery.
 - `score` = `min(toolCalls, 10)` + `3` if recovery + `min(floor(thinkingChars / 1000), 3)`.
 - `taskType` = most-called tool in episode, else `chat`.
 - `badTargets`: assistant turn immediately corrected by user → never a target (`corrected-target`).
@@ -65,19 +67,23 @@ Step 2 details (`quality.ts`):
 Step 3 details (`scrub.ts`):
 
 - Patterns: `TOKEN_SECRET_PATTERNS` + `VALUE_SECRET_PATTERNS` from `@blackbelt-technology/pi-dashboard-shared/secret-patterns.js`.
-- `scrubText` applied to every string leaf, incl. `tool_calls[].arguments`.
-- `secretScan` runs after scrub. Match not containing `[REDACTED:` → residual → drop example.
+- `scrubText` applied to every string leaf AND object key (incl. `tool_calls[].arguments` keys).
+- Key collision after scrub → `#n` suffix. No arg lost.
+- Metadata strings scrubbed too: `project`, `meta.model`, `meta.taskType`, `meta.tools`.
+- `secretScan` runs after scrub. Match not containing `[REDACTED:` → residual → drop example (`scrub:residual-secret`).
+- Budget rechecked after scrub. Over budget → drop (`scrub:over-budget`).
 
 Step 5 details (`dedup.ts`):
 
 - Stage a: exact hash of normalized text (lowercase, collapse whitespace).
 - Stage b: MinHash/LSH over 3-word shingles. Defaults: 64 perms, 16 bands, Jaccard threshold 0.85. Always on (no CLI flag disables).
+- Shingles: text > 8000 chars → first 4000 + last 4000 chars. Shared prefix cannot hide differing suffix.
 - Stage c: optional embedding cosine. Only with `--embed-module`. Threshold 0.97. Brute force, O(n²).
 - Dedup text = last user msg (2000 chars) + message before target (2000 chars) + `---` + target content + target `tool_calls` JSON.
 
 ## CLI
 
-Launcher `bin/build-lora-dataset.mjs` → `npx tsx packages/session-distiller/src/lora/main.ts`.
+Launcher `bin/build-lora-dataset.mjs` → `process.execPath` + `tsx/cli` on `packages/session-distiller/src/lora/main.ts`. No `npx`, no shell. `tsx` is a dependency.
 
 | Flag | Req | Default | Meaning |
 |---|---|---|---|
@@ -89,10 +95,10 @@ Launcher `bin/build-lora-dataset.mjs` → `npx tsx packages/session-distiller/sr
 | `--model <substr>` | no | all | repeatable; substring of model id |
 | `--since <iso>` / `--until <iso>` | no | — | bounds on session start |
 | `--cap-task-type <n>` | no | uncapped | max examples per `taskType` |
-| `--cap-tool <n>` | no | uncapped | max examples per tool called by target |
+| `--cap-tool <n>` | no | uncapped | max examples per tool called by target; each distinct tool counted once per example |
 | `--template <name>` | no | `chatml` | only `chatml` built in (`TEMPLATES`) |
 | `--system-prompt-file <path>` | no | default prompt | system message text |
-| `--val <f>` / `--test <f>` | no | `0.05` each | held-out session fractions |
+| `--val <f>` / `--test <f>` | no | `0.05` each | held-out session fractions in `[0,1]`; `0` holds nothing out; outside `[0,1]` → `RangeError` |
 | `--seed <s>` | no | `lora` | split hash seed |
 | `--golden <n>` | no | `20` | hand-check subset size |
 | `--embed-module <file>` | no | off | default export `embed(text) => Promise<number[]>` |
@@ -110,7 +116,7 @@ On success prints JSON: `outDir`, `files`, `examples`, `dedup`.
 | `train.jsonl` | train records |
 | `val.jsonl` | val records |
 | `test.jsonl` | test records |
-| `golden.jsonl` | ≤2 per (project, taskType) test stratum, round-robin, size `--golden` |
+| `golden.jsonl` | ≤2 per (project, taskType) test stratum, round-robin, size `--golden`; from test split only; empty when `--test 0` or <3 sessions |
 | `stats.json` | report (see below) |
 
 `.spool.jsonl` = temp, deleted after split write.
@@ -133,7 +139,7 @@ One JSON object per line. Base `LoraExample` + rendered fields (`...run.template
   ],
   "loss_mask": [false, false, false, false, true],  // one bool/message; true only on target
   "text": "<|im_start|>system\n…",     // messages rendered with template
-  "loss_spans": [[1234, 1301]],        // [start,end) char offsets in text carrying loss
+  "loss_spans": [[1234, 1301]],        // [start,end) UTF-16 code-unit offsets (`text.length`/`slice` units, not code points) in text carrying loss
   "meta": {
     "episode": 0, "turn": 4, "taskType": "bash", "tools": ["bash"],
     "label": "recovery|user-confirmed|clean", "score": 7, "tokens": 812, "model": "…"
@@ -153,9 +159,9 @@ ChatML rendering (`chatml.render`):
 ## Invariants
 
 - Never auto-triggered. No hook/cron/lifecycle wiring. Enforced by skill policy + CLI header.
-- Target never truncated. Over-budget target → dropped (`target-too-long`).
+- Target never truncated; `thinking` kept whole (thinking cap = context turns only). Over-budget target → dropped (`target-too-long`), never truncated.
 - Split by session. `splitBySession`: each `sessionId` in exactly one of train/val/test.
-- Held-out: strata = (project, dominant taskType), round-robin. `n < 3` sessions → no held-out.
+- Held-out: strata = (project, dominant taskType), round-robin. `n < 3` sessions or fraction `0` → no held-out. Fraction outside `[0,1]` → `RangeError`.
 - Scrub gate mandatory. Residual secret after scrub → example dropped (`scrub:residual-secret`). Runs before dedup and write.
 - Reserved tokens in any string (content, thinking, tool names/ids/args) → dropped (`format:reserved-token`).
 - `assertLossMask` runs per record before write. Fails loudly (`LossMaskError`) when: length mismatch; non-assistant unmasked; final message not unmasked assistant target.
@@ -170,5 +176,6 @@ ChatML rendering (`chatml.render`):
 - Dedup state in memory: exact-hash set, MinHash signatures, embedding vectors. Example bodies not retained.
 - Single chat template (`chatml`). Other models need entry in `TEMPLATES` (`template.ts`).
 - Mixture caps first-come in chronological session order.
+- User confirmation turn (e.g. "thanks") starts new episode (`segment.ts`). Tool-less answer confirmed only that way → not exported as `user-confirmed`.
 
 See change: add-lora-dataset-export-skill

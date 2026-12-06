@@ -37,12 +37,20 @@ export function trimCorrectionTail(turns: Turn[]): { turns: Turn[]; trimmed: boo
   return { turns: turns.slice(0, cut), trimmed: true };
 }
 
+function callNames(turns: Turn[]): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const t of turns) for (const c of t.toolCalls) names.set(c.id, c.name);
+  return names;
+}
+
 /** An error result for tool X followed later by a non-error result for the same tool. */
 export function hasRecovery(turns: Turn[]): boolean {
+  const names = callNames(turns);
   const failed = new Set<string>();
   for (const t of turns) {
     for (const r of t.toolResults) {
-      const name = r.toolName ?? "";
+      const name = r.toolName ?? names.get(r.toolCallId);
+      if (!name) continue; // unknown tool: never infer a recovery from it
       if (r.isError) failed.add(name);
       else if (failed.has(name)) return true;
     }

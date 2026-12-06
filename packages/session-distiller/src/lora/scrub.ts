@@ -40,13 +40,20 @@ export const secretScan: ScanFn = (text) => {
   return kinds;
 };
 
-/** Apply `fn` to every string leaf of a JSON-like value (new value, input untouched). */
+/**
+ * Apply `fn` to every string leaf AND object key of a JSON-like value (new value,
+ * input untouched). Keys that collide after mapping get a `#n` suffix: no argument is lost.
+ */
 export function mapStrings(value: unknown, fn: (s: string) => string): unknown {
   if (typeof value === "string") return fn(value);
   if (Array.isArray(value)) return value.map((v) => mapStrings(v, fn));
   if (value && typeof value === "object") {
     const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value)) out[k] = mapStrings(v, fn);
+    for (const [k, v] of Object.entries(value)) {
+      let key = fn(k);
+      for (let n = 2; Object.hasOwn(out, key); n++) key = `${fn(k)}#${n}`;
+      Object.defineProperty(out, key, { value: mapStrings(v, fn), enumerable: true, writable: true, configurable: true });
+    }
     return out;
   }
   return value;

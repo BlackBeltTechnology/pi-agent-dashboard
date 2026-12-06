@@ -14,7 +14,7 @@ import { buildTrajectory } from "../trajectory.js";
 import type { Episode, Trajectory } from "../types.js";
 import { timestampFromName } from "../watermark.js";
 import { Deduper, type DedupOptions } from "./dedup.js";
-import { buildExamples } from "./examples.js";
+import { buildExamples, estimateTokens } from "./examples.js";
 import { assessEpisode } from "./quality.js";
 import { residualSecrets, type ScanFn, type ScrubFn, scrubMessages, scrubText, secretScan } from "./scrub.js";
 import { type SessionSummary, splitBySession } from "./split.js";
@@ -108,11 +108,28 @@ interface Run {
   sessions: Map<string, { project: string; types: Map<string, number> }>;
 }
 
-/** Scrub gate -> reserved-token check -> dedup -> mixture caps. Returns the example to keep. */
+/** Scrubbed copy of the metadata strings; undefined when a secret survives in any of them. */
+function scrubMeta(ex: LoraExample, run: Run): Pick<LoraExample, "project" | "meta"> | undefined {
+  const project = run.scrub(ex.project);
+  const model = ex.meta.model === undefined ? undefined : run.scrub(ex.meta.model);
+  const taskType = run.scrub(ex.meta.taskType);
+  const tools = ex.meta.tools.map(run.scrub);
+  const strings = [project, taskType, ...tools, ...(model === undefined ? [] : [model])];
+  if (strings.some((s) => run.scan(s).length)) return undefined;
+  return { project, meta: { ...ex.meta, model, taskType, tools } };
+}
+
+/** Scrub gate -> budget recheck -> reserved-token check -> dedup -> mixture caps. Returns the example to keep. */
 async function admit(ex: LoraExample, run: Run): Promise<LoraExample | undefined> {
   const messages = scrubMessages(ex.messages, run.scrub);
-  if (residualSecrets(messages, run.scan).length) {
+  const meta = scrubMeta(ex, run);
+  if (!meta || residualSecrets(messages, run.scan).length) {
     run.stats.drop("scrub:residual-secret");
+    return undefined;
+  }
+  const tokens = estimateTokens(messages);
+  if (tokens > (run.opts.contextTokens ?? 8192)) {
+    run.stats.drop("scrub:over-budget");
     return undefined;
   }
   if (findReservedToken(messages, run.template)) {
@@ -121,17 +138,18 @@ async function admit(ex: LoraExample, run: Run): Promise<LoraExample | undefined
   }
   if ((await run.deduper.accept(dedupText(messages))) !== "kept") return undefined;
   const { perTaskType, perTool } = run.opts.mixture ?? {};
-  if (perTaskType !== undefined && (run.perType.get(ex.meta.taskType) ?? 0) >= perTaskType) {
+  const tools = [...new Set(meta.meta.tools)];
+  if (perTaskType !== undefined && (run.perType.get(meta.meta.taskType) ?? 0) >= perTaskType) {
     run.stats.drop("mixture:task-type");
     return undefined;
   }
-  if (perTool !== undefined && ex.meta.tools.some((t) => (run.perTool.get(t) ?? 0) >= perTool)) {
+  if (perTool !== undefined && tools.some((t) => (run.perTool.get(t) ?? 0) >= perTool)) {
     run.stats.drop("mixture:tool");
     return undefined;
   }
-  bumpCap(run.perType, ex.meta.taskType);
-  for (const t of ex.meta.tools) bumpCap(run.perTool, t);
-  return { ...ex, messages };
+  bumpCap(run.perType, meta.meta.taskType);
+  for (const t of tools) bumpCap(run.perTool, t);
+  return { ...ex, ...meta, messages, meta: { ...meta.meta, tokens } };
 }
 
 async function processEpisode(ep: Episode, traj: Trajectory, run: Run): Promise<void> {

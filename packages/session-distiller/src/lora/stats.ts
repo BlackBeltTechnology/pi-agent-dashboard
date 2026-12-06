@@ -15,8 +15,10 @@ export interface StatsReport {
   dropped: Record<string, number>;
 }
 
+/** Own data property only: tool names such as `constructor` / `__proto__` must not hit the prototype. */
 function bump(map: Record<string, number>, key: string, by = 1): void {
-  map[key] = (map[key] ?? 0) + by;
+  const prev = Object.hasOwn(map, key) ? map[key] : 0;
+  Object.defineProperty(map, key, { value: prev + by, enumerable: true, writable: true, configurable: true });
 }
 
 function sorted<T>(map: Record<string, T>): Record<string, T> {

@@ -1775,6 +1775,9 @@ importers:
       '@blackbelt-technology/pi-dashboard-shared':
         specifier: ^0.12.1
         version: link:../shared
+      tsx:
+        specifier: ^4.21.0
+        version: 4.23.12
 
   packages/shared:
     dependencies:

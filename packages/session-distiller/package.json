@@ -28,7 +28,8 @@
     "build-lora-dataset": "bin/build-lora-dataset.mjs"
   },
   "dependencies": {
-    "@blackbelt-technology/pi-dashboard-shared": "^0.12.1"
+    "@blackbelt-technology/pi-dashboard-shared": "^0.12.1",
+    "tsx": "^4.21.0"
   },
   "files": [
     "src/",

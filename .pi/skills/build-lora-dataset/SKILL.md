@@ -42,9 +42,9 @@ Missing `--out`, `--context-tokens` or `--min-score` exits 2: ask again, do not 
 
 Reuses `packages/session-distiller` (`readSession` → `buildTrajectory` → `segment` → `episodeVerifiedGood`); does NOT re-parse JSONL. Code: `packages/session-distiller/src/lora/`.
 
-1. **Segment** — one example per assistant turn: system + the episode's preceding turns + that turn as TARGET. Tool results capped; middle context dropped to fit `--context-tokens` (system + task prompt + latest turns kept). A target that does not fit is **dropped, never truncated**.
+1. **Segment** — one example per assistant turn: system + the episode's preceding turns + that turn as TARGET. Tool results capped; middle context dropped to fit `--context-tokens` (system + task prompt + latest turns kept). A target that does not fit the budget is **dropped, never truncated** (the target's `thinking` is kept whole; the thinking cap applies to context turns only). Budget is rechecked after scrubbing (`scrub:over-budget`).
 2. **Quality filter** — terminal-state detector: keep verified-good terminals and error→same-tool→fix recoveries; drop unresolved-error terminals and correction-terminated tails (the corrected last action is cut). An assistant action a user corrected mid-episode is never a target.
-3. **Scrub (mandatory)** — shared `secret-patterns` redaction on every string incl. tool-call arguments, then a residual secret scan; a survivor **drops the example** (counted `scrub:residual-secret`). Best-effort secrets only — NOT general PII (names, emails, paths); review `golden.jsonl` before sharing the dataset.
+3. **Scrub (mandatory)** — shared `secret-patterns` redaction on every string incl. tool-call argument values AND keys, plus `project`/`model`/`taskType`/tool-name metadata, then a residual secret scan; a survivor **drops the example** (counted `scrub:residual-secret`). Best-effort secrets only — NOT general PII (names, emails, paths); review `golden.jsonl` before sharing the dataset.
 4. **Reserved tokens** — text containing template control tokens (`<|im_start|>`, `<tool_call>` …) is dropped (`format:reserved-token`): it would forge structure and corrupt the mask.
 5. **Dedup** — exact normalized hash → MinHash/LSH near-dup over prompt+target → optional embedding. Ratio in stats.
 6. **Mixture caps** — first-come in chronological session order.
@@ -67,7 +67,7 @@ Reuses `packages/session-distiller` (`readSession` → `buildTrajectory` → `se
   ],
   "loss_mask": [false, false, false, false, true],        // one bool per message; true ONLY for the assistant target
   "text": "<|im_start|>system\n…",                        // messages rendered with the chosen template
-  "loss_spans": [[1234, 1301]],                           // [start,end) char offsets of `text` carrying loss (target body + end token)
+  "loss_spans": [[1234, 1301]],                           // [start,end) UTF-16 code-unit offsets (JS `text.length` / `slice` units, NOT code points) of `text` carrying loss (target body + end token)
   "meta": { "episode": 0, "turn": 4, "taskType": "bash", "tools": ["bash"], "label": "recovery|user-confirmed|clean", "score": 7, "tokens": 812, "model": "…" }
 }
 ```
@@ -75,7 +75,8 @@ Reuses `packages/session-distiller` (`readSession` → `buildTrajectory` → `se
 - Train on `text` with loss restricted to `loss_spans`, or re-render `messages` with your own template using `loss_mask`.
 - **Split layout:** every `sessionId` appears in exactly one of train/val/test.
 - `stats.json`: example/session counts per split, task-type and tool distribution, length histogram (estimated tokens), dedup counts + ratio, success-label counts, and `dropped` reasons (`episode:*`, `example:*`, `scrub:*`, `format:*`, `mixture:*`). Deterministic: same inputs/options → same files.
-- Hand the operator `stats.json` + `golden.jsonl` to eyeball before any training run.
+- Hand the operator `stats.json` + `golden.jsonl` to eyeball before any training run. `golden.jsonl` is drawn from the test split: with `--test 0` or fewer than 3 sessions it is empty — sample `val.jsonl`/`train.jsonl` by hand instead.
+- Known limit: a user confirmation ("thanks") starts a new episode (`segment`), so a tool-less answer confirmed only that way is not exported as `user-confirmed`.
 
 ## Not in scope
 

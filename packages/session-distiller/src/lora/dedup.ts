@@ -39,7 +39,9 @@ function mix(h: number, seed: number): number {
 }
 
 function shingles(text: string): number[] {
-  const words = normalizeForHash(text.slice(0, MAX_TEXT)).split(" ");
+  // Long text: first and last half, so a shared prefix cannot hide a different target suffix.
+  const bounded = text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT / 2)} ${text.slice(-MAX_TEXT / 2)}` : text;
+  const words = normalizeForHash(bounded).split(" ");
   if (words.length < 3) return [fnv(words.join(" "))];
   const out: number[] = [];
   for (let i = 0; i + 3 <= words.length; i++) out.push(fnv(words.slice(i, i + 3).join(" ")));

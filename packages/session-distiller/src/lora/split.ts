@@ -27,7 +27,23 @@ function heldOut(n: number, fraction: number): number {
   return n < 3 || fraction <= 0 ? 0 : Math.max(1, Math.round(n * fraction));
 }
 
+function assertFractions(opts: SplitOptions): void {
+  for (const f of [opts.val, opts.test]) {
+    if (f !== undefined && !(Number.isFinite(f) && f >= 0 && f <= 1)) throw new RangeError(`split fraction must be within [0,1]: ${f}`);
+  }
+}
+
+/** Held-out session counts; always leaves at least one session in train. */
+function quotas(n: number, opts: SplitOptions): { nTest: number; nVal: number } {
+  let nTest = heldOut(n, opts.test ?? 0.05);
+  let nVal = heldOut(n, opts.val ?? 0.05);
+  while (nTest + nVal > n - 1 && nVal > 0) nVal--;
+  while (nTest + nVal > n - 1 && nTest > 0) nTest--;
+  return { nTest, nVal };
+}
+
 export function splitBySession(sessions: SessionSummary[], opts: SplitOptions = {}): Map<string, SplitName> {
+  assertFractions(opts);
   const seed = opts.seed ?? "lora";
   const queues = new Map<string, SessionSummary[]>();
   for (const s of sessions) {
@@ -39,11 +55,7 @@ export function splitBySession(sessions: SessionSummary[], opts: SplitOptions = 
   for (const q of queues.values()) q.sort((a, b) => order(seed, a.sessionId).localeCompare(order(seed, b.sessionId)));
   const strata = [...queues.keys()].sort();
 
-  const n = sessions.length;
-  let nTest = heldOut(n, opts.test ?? 0.05);
-  let nVal = heldOut(n, opts.val ?? 0.05);
-  while (nTest + nVal > n - 1 && nVal > 0) nVal--;
-  while (nTest + nVal > n - 1 && nTest > 0) nTest--;
+  const { nTest, nVal } = quotas(sessions.length, opts);
 
   const out = new Map<string, SplitName>();
   /** One session per stratum per pass, so a held-out set spans strata before repeating one. */
