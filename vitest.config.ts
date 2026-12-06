@@ -191,9 +191,6 @@ export default defineConfig({
       // because the evidence-path resolver is used only by opt-in specs, so
       // normal CI could never execute it. See issue #549.
       "tests",
-      // ship-it's pure decision helpers. Added by wire-local-review-gate: they
-      // gate real ship decisions but were collected by no project before.
-      ".pi/skills/ship-it",
       // ship-batch: scheduler / outcome / lock / args + the runner through injected
       // adapters. Added by add-ship-batch-orchestrator.
       ".pi/skills/ship-batch",

@@ -4,18 +4,16 @@
  * the global question stack need no generated brief.
  * See change: add-pending-question-stack (test-plan task 8.2).
  */
-import fs from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
-
-const skillsDir = path.resolve(__dirname, "../../..");
+import { ORCHESTRATOR_SKILLS, readSkill } from "./helpers/skill-text.ts";
 
 describe("situation-brief rule wiring", () => {
-  for (const skill of ["plan-proposal", "ship-it", "ship-change"]) {
+  for (const skill of ORCHESTRATOR_SKILLS) {
     it(`${skill} carries the situation-brief rule`, () => {
-      const text = fs.readFileSync(path.join(skillsDir, skill, "SKILL.md"), "utf8");
+      const text = readSkill(skill);
       expect(text).toContain("## Situation brief for `ask_user`");
-      expect(text).toMatch(/at least 240 characters/);
+      // The 240 floor is now the `interactive.minBriefChars` default; the rule still states the number.
+      expect(text.replace(/\s+/g, " ")).toMatch(/at least (?:240 characters|`interactive\.minBriefChars` characters \(\s*(?:default )?240)/);
       expect(text).toMatch(/\*\*Task\*\*/);
       expect(text).toMatch(/\*\*Why asking\*\*/);
       expect(text).toMatch(/\*\*Per-option outcome\*\*/);

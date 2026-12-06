@@ -29,6 +29,17 @@ const ALLOWLIST: readonly string[] = [
   // the dashboard shared package; `props generate` shells to python3. See
   // change: add-deck3d-presentation-package.
   "packages/deck3d/src/props/generate.ts",
+  // openspec-pipeline is a standalone publishable package with no dependency edge on the
+  // dashboard shared package (its package-wiring test pins that); its CLI subcommands shell to
+  // git / the review `pi` process. See change: add-portable-openspec-pipeline.
+  "packages/openspec-pipeline/src/config.ts",
+  "packages/openspec-pipeline/src/isolate.ts",
+  "packages/openspec-pipeline/src/openspec-deps-gate.ts",
+  "packages/openspec-pipeline/src/review-prompt.ts",
+  "packages/openspec-pipeline/src/review.ts",
+  "packages/openspec-pipeline/src/setup/detect.ts",
+  "packages/openspec-pipeline/src/stale-change-dirs.ts",
+  "packages/openspec-pipeline/src/trust.ts",
   // Same standalone-package rationale: `deck3d fx promote` shells to `npx
   // vitest` to re-run the corpus gate before admitting a promoted card.
   // See change: deck3d-cinematic-worlds.

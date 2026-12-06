@@ -2,6 +2,6 @@
   "version": 1,
   "git": { "baseBranch": "main" },
   "isolation": { "mode": "worktree" },
-  "verify": { "test": "npm test", "build": "npm run build" },
+  "verify": { "test": "make test", "build": "make build" },
   "forge": { "kind": "github" }
 }

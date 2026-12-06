@@ -66,7 +66,7 @@ Triggers: "ship it", "build and ship this change", "run ship-it", "implement + t
 - 3. Commit before each round: `git commit -- <paths>`.
 - 4. Reviewer: `Agent` exists AND `CodeReviewer` resolves → generate prompt (`review-prompt --change <c> --round N [--prior --ledger --since]`), pass verbatim, `model` = `review.local.model`, `subagent_type: "CodeReviewer"`. Else `cli review --subprocess --change <c> --round N ... --run "$RUN"` (exit 0 pass · 1 block · 2 config · 3 timeout · 4 fault · 5 malformed). Never inline. Never remote-gate CLI. Diff `{baseRef}...HEAD`.
 - 5. Timeout `review.local.timeoutMs` → checkpoint failure.
-- 6. Parse: well-formed → `review-r<N>.md`; malformed → `.attempt-<k>.md`; retry once; second = halt.
+- 6. Parse: well-formed → `review-r<N>.md`; malformed → `.attempt-<k>.md`; retry once; second = halt. Missing sweep table or missing `## Spec conformance` block (`hasConformanceBlock` false) → noted in round record + step-4.5 report, not a failure; `none` block = present.
 - 7. Only `issue(blocking)` `B<n>` re-enters fix loop.
 - 8. Per `B`: reproducing test (or ≥20-char reason) → smallest fix → sibling sweep → re-read hunk → test gate + 4.4.
 - 9. Ledger `{id, test:{path}|{untestable}, siblings:{searched, sites}, fixedIn}`; `review-prompt --validate-ledger`.

@@ -2,6 +2,8 @@
  * Reviewer-prompt generator (test-plan #E19-#E25). Pure fn; the rubric is the
  * real `review-code` SKILL.md so the inlining contract is tested end to end.
  * See change: harden-review-and-fix-loop.
+ *
+ * @structural-pin the prompt builder source must name no repo path (S48); a source scan is the only observable
  */
 import fs from "node:fs";
 import path from "node:path";

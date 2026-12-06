@@ -1,6 +1,7 @@
 /**
- * Skill-text contract for `setup-openspec-pipeline` (SEAM-K): S119 (frontmatter) and S130 (step order).
- * Lives beside — not inside — `skill-contract.test.ts`, which the skill-relocation group owns.
+ * Skill-text contract for the package skills (SEAM-K): S119 (frontmatter of ALL four skills) and
+ * S130 (`setup-openspec-pipeline` step order). Lives beside `skill-contract.test.ts` (the three
+ * orchestrator skills' portability contract).
  * See change: add-portable-openspec-pipeline (test-plan #S119, #S130).
  */
 import { spawnSync } from "node:child_process";
@@ -28,9 +29,9 @@ describe("S119 package skills have valid frontmatter", () => {
     expect(pkg.pi.skills.map((s) => path.basename(s)).sort()).toEqual(["plan-proposal", "setup-openspec-pipeline", "ship-change", "ship-it"]);
   });
 
-  it("every SKILL.md present in the package passes check-skill-frontmatter (no error, no warning)", () => {
+  it("the package holds exactly the 4 skills and each passes check-skill-frontmatter (no error, no warning)", () => {
     const files = collectSkillManifests(path.join(PKG_DIR, ".pi", "skills"));
-    expect(files.map((f) => path.basename(path.dirname(f)))).toContain("setup-openspec-pipeline");
+    expect(files.map((f) => path.basename(path.dirname(f))).sort()).toEqual(["plan-proposal", "setup-openspec-pipeline", "ship-change", "ship-it"]);
     for (const f of files) {
       const findings = analyzeSkillFile(path.relative(REPO_ROOT, f), fs.readFileSync(f, "utf8"));
       expect(findings, f).toEqual([]);
@@ -79,7 +80,7 @@ describe("S130 wizard skill step order", () => {
     expect(SKILL).toContain('node "<skill directory>/../../../dist/cli.js" detect --json');
     expect(SKILL).toContain('node "<skill directory>/../../../dist/cli.js" config --json');
     expect(SKILL).not.toMatch(/\bnpx\b[^`\n]*openspec-pipeline/);
-    expect(flat).toMatch(/Never use `npx`/);
+    expect(flat).toMatch(/Never run it through a package runner/);
   });
 
   it("requires config --json to exit 0; existing config → diff + confirm", () => {

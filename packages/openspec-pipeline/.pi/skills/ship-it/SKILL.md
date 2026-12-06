@@ -1,6 +1,6 @@
 ---
 name: ship-it
-description: 'Implementation-phase orchestrator for an OpenSpec change, driven by the project config (.pi/openspec-pipeline.json) and isolated per isolation.mode (worktree, branch or in-place). Idempotent: gates automated scenarios on filesystem reality, owns the red-test fix loop, runs the configured test gate with always-teardown, runs the enforcers, the optional CodeQL ratchet and the isolated local review, then drives ship-change inline. Escape hatch writes SHIP_IT_BLOCKED.md. Runnable headless. Triggers: "ship it", "build and ship this change", "run ship-it", "implement + test + land this change".'
+description: 'Implementation-phase orchestrator for an OpenSpec change: config-driven, isolated per isolation.mode (worktree, branch, in-place), idempotent. Runs the configured test gate, enforcers, CodeQL ratchet and isolated local review, then drives ship-change inline. Hand-back: SHIP_IT_BLOCKED.md. Headless-capable. Triggers: "ship it", "build and ship this change", "run ship-it", "land this change".'
 ---
 
 # ship-it

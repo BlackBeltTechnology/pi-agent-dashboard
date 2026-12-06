@@ -2,6 +2,8 @@
  * `openspec-pipeline review --subprocess` (add-portable-openspec-pipeline #S56-#S64): a stub `pi`
  * executable on PATH records argv / stdin / cwd; the CLI runs as a child process against real git
  * repos (SEAM-C). Exemplar: `review-cli.test.ts`.
+ *
+ * @structural-pin the subprocess reviewer must reuse the shared parser; asserted on module source
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";

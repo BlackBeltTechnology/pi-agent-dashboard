@@ -1,21 +1,19 @@
 /**
  * Skill-text wiring of the dependency gate: the ship-it prose runs the script
- * at entry with the stated timeout and failure semantics (#X12), and
+ * at entry with the stated timeout and failure semantics (#X12, S116), and
  * plan-proposal commits `dependencies.yaml` (#X13). The skills ARE the
- * orchestration, so the prose is what is pinned.
- * See change: add-openspec-change-dependencies.
+ * orchestration, so the prose is what is pinned. Relocated from
+ * `.pi/skills/ship-it/scripts/__tests__/` and repointed to the package skills.
+ * See change: add-openspec-change-dependencies, add-portable-openspec-pipeline.
  */
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { flat, readSkill, stripExampleFences } from "./helpers/skill-text.ts";
 
-const skillsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const read = (skill: string) => fs.readFileSync(path.join(skillsDir, skill, "SKILL.md"), "utf8").replace(/\s+/g, " ");
+const read = (skill: "ship-it" | "plan-proposal") => flat(readSkill(skill));
 
 describe("#X12 ship-it dependency gate", () => {
   const skill = () => read("ship-it");
-  const raw = () => fs.readFileSync(path.join(skillsDir, "ship-it", "SKILL.md"), "utf8");
+  const raw = () => readSkill("ship-it");
   const section = () => {
     const s = raw();
     return s.slice(s.indexOf("### 1.5."), s.indexOf("### 2. Run apply")).replace(/\s+/g, " ");
@@ -29,8 +27,31 @@ describe("#X12 ship-it dependency gate", () => {
   });
 
   it("invokes the script with --change and a 60 s overall timeout", () => {
-    expect(section()).toContain("packages/openspec-pipeline/dist/cli.js deps-gate --change <change>");
+    expect(section()).toContain("cli deps-gate --change <change>");
     expect(section()).toMatch(/60 s overall timeout/);
+  });
+
+  // S116: ordering + literals of the config-driven wiring.
+  it("S116 runs after the SHIP_IT_BLOCKED.md idempotency check and before implementation", () => {
+    const s = raw();
+    const entryGate = s.indexOf("**Entry gate — a previous hand-back.**");
+    const call = s.indexOf("cli deps-gate --change <change>");
+    const apply = s.indexOf("### 2. Run apply");
+    expect(entryGate).toBeGreaterThan(-1);
+    expect(entryGate).toBeLessThan(call);
+    expect(call).toBeLessThan(apply);
+  });
+
+  it("S116 mentions the 60-second timeout, 'dependencies not checked' and the isolation-root working directory", () => {
+    expect(section()).toMatch(/60 s overall timeout/);
+    expect(section()).toContain("dependencies not checked");
+    expect(section()).toMatch(/from the isolation root \(the gate defaults its working directory to the current one, so never from the skill directory\)/);
+  });
+
+  it("S116 is disabled by gates.deps.enabled, and never reached through a package runner", () => {
+    expect(section()).toMatch(/When `cfg\.gates\.deps\.enabled` is false, skip it and record \*"dependencies not checked"\*/);
+    expect(stripExampleFences(raw())).not.toMatch(/\bnpx\b/);
+    expect(section()).not.toMatch(/\bnpx\b|\btsx\b/);
   });
 
   it("a crash, timeout or unparseable output is 'not checked', never a stop", () => {
@@ -55,6 +76,8 @@ describe("#X12 ship-it dependency gate", () => {
 
 describe("#X13 plan-proposal commit list", () => {
   it("includes dependencies.yaml when present", () => {
-    expect(read("plan-proposal")).toMatch(/Commit `proposal\.md`.*`test-plan\.md` to `develop` — plus `dependencies\.yaml` when the change has one/);
+    expect(read("plan-proposal")).toMatch(
+      /Commit `proposal\.md`.*`test-plan\.md` on the base branch `git\.baseBranch`[^.]*— plus `dependencies\.yaml` when the change has one/,
+    );
   });
 });

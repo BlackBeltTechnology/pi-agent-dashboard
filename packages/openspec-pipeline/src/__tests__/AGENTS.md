@@ -6,6 +6,7 @@ Tests. One row per file. Subprocess tests run the built `dist/cli.js` (vitest gl
 |------|---------|
 | `cli-dispatch.test.ts` | S2. `dist/cli.js --help` + each of 12 subcommands `--help` exit 0 naming it; unknown → non-zero listing valid ones. |
 | `config.test.ts` | S132 wizard reference configs exit 0; S9–S32 resolver via `runConfig` (+ subprocess S9/S13/S24): unknown key, key list = schema, version, defaults, categories, in-place implications, template expansion, value regexes, rubric default, hash stability/sensitivity. |
+| `deps-gate-wiring.test.ts` | Moved from `.pi/skills/ship-it`. Skill-text wiring of the dependency gate: #X12 order/timeout/failure semantics, #X13 plan-proposal commits `dependencies.yaml`, S116 after entry gate / before implementation, 60 s, `dependencies not checked`, isolation-root cwd, never `npx`. |
 | `detect.test.ts` | S120–S129 `detectProject` (in-process, injected env/home) + `detect --json` subprocess: no remote, decision table, trust channel, remote classification, default branch, package manager, tools (stub on PATH never run), no project script run, dashboard health, CLI keys. |
 | `fix-ledger.test.ts` | Moved from `.pi/skills/ship-it`. `validateFixLedger` cases. |
 | `fixtures/` | `review-prompt-r{1,2}.snapshot.md` = pre-change generated prompt (S51). |
@@ -14,16 +15,20 @@ Tests. One row per file. Subprocess tests run the built `dist/cli.js` (vitest gl
 | `isolation.l2.test.ts` | L2 (SEAM-I), S67–S93 (4.2–4.28). `dist/cli.js isolate` subprocess vs temp repos + bare `origin`; sh `git` shim (argv log, optional stopped-`rebase --onto`), `gh`/`glab` stubs on PATH, HOME=tmp trust grant for `harness.down`. Global `afterEach` = S93 (no `reset`/`clean`, `entry.json` in git dir only). |
 | `manifest.test.ts` | Moved from root `scripts/__tests__` (`ship-it-manifest`). `parseManifest`, `deferDecision`, `filesystemRealityCheck`. |
 | `moved-tests.test.ts` | S8. Runs the 9 moved test files in a child vitest; all green and count ≥ 135 (pre-move literal). |
+| `no-stale-paths.test.ts` | S118. Tracked paths matching `skills/(ship-it|plan-proposal|ship-change)` all under the package; old dirs gone; ship-batch stays; no consumer outside the package names the old location. |
 | `no-weakening.test.ts` | Moved from root `scripts/__tests__` (`ship-it-no-weakening`). `assertNoWeakening`. |
 | `openspec-deps-gate.test.ts` | Moved from `.pi/skills/ship-it` (`runGate` #X9–#X11) + `deps-gate` subprocess CLI S94–S100 (closed port, offline states, invalid file, declared cycle, 503 retries, 5 s timeout, blocker archived on base). |
 | `pack-install.test.ts` | S3, L2 project (`vitest.l2.config.ts`). `npm pack` + `npm install` into a temp dir outside the repo; `config --json` exit 3, `deps-gate` verdict JSON, `manifest parse`; no `ERR_MODULE_NOT_FOUND`. |
-| `package-wiring.test.ts` | S1 manifest (`pi.skills` exactly 4, bin, files, deps `yaml` only, no `pi.agents`, no workspace dep) + S4 no `packages/shared` / `../../../../` in `src/**` minus generated header; shared has no edge to this package. S55 packaged `agents/CodeReviewer.md`. |
+| `package-wiring.test.ts` | S1 manifest (`pi.skills` exactly 4, bin, files, deps `yaml` only, no `pi.agents`, no workspace dep) + S4 no `packages/shared` / `../../../../` in `src/**` minus generated header; shared has no edge to this package. S55 packaged `agents/CodeReviewer.md`. Skill dirs exist, frontmatter name = dir, `files` ships `.pi/skills/`. |
 | `review-cli.test.ts` | Moved from `.pi/skills/ship-it`. `review-prompt` subcommand via `dist/cli.js` (#E33, #X1–#X3). |
 | `review-gate.test.ts` | Moved from `.pi/skills/ship-it`. Review-round decisions, reply parsing, reviewer resolution. |
 | `review-prompt.test.ts` | Moved from `.pi/skills/ship-it`. `buildReviewPrompt` pure builder (E19–E25, S16–S19) + config-driven CLI: S48 base ref, S49 in-place `startRef`, S50 rubric path, S51 snapshot vs `fixtures/review-prompt-r{1,2}.snapshot.md` (only header differs), S52 injection pins. |
 | `review-state.test.ts` | Moved from `.pi/skills/ship-it`. `deriveReviewState` from recorded run files; S53 `maxRounds` cap; S54 `run.json` mode/configHash/packageVersion. |
 | `review-subprocess.test.ts` | S56–S64. `review --subprocess` vs stub `pi` on PATH (argv/stdin/cwd, role alias, deadline + process-group kill, tree/HEAD mutation, faults). Real git repos + worktree. |
-| `setup-skill-contract.test.ts` | S119 frontmatter of package skills via `scripts/check-skill-frontmatter.mjs`; S130 `setup-openspec-pipeline/SKILL.md` step order + literals. Separate from `skill-contract.test.ts` (relocated by group 5). |
+| `setup-skill-contract.test.ts` | S119 frontmatter of ALL 4 package skills via `scripts/check-skill-frontmatter.mjs` (exact set, no warnings); S130 `setup-openspec-pipeline/SKILL.md` step order + literals. |
+| `ship-change-text.test.ts` | Moved from `.pi/skills/ship-it`. ship-change §5 PR-body contract (#S33–#S37) against the packaged skill; archive dir = `<openspec.archiveDir>`. |
+| `situation-brief-rule.test.ts` | Moved from `.pi/skills/ship-it`. The 3 orchestrator skills carry the `ask_user` situation-brief rule (task, why asking, per-option outcome, 240 floor). |
+| `skill-contract.test.ts` | Moved from `.pi/skills/ship-it`. Part 1: ship-it 4.4/4.5 contract (#F1 #E19 #E20 #X3–#X11 #S28 #S29) vs the config-driven text. Part 2: S6 `../../../dist/cli.js`, S65/S66 reviewer path, S101 deps gate off, S102 `config --json` first, S103/S104 repo-literal scan (+ self-tests), S105 no `npx`, S106 `exec <key>` + `trust --check` first, S107, S108 mode references, S109–S115, S117 one copy. |
 | `spec-collateral-wrapper.test.ts` | S7. `scripts/spec-collateral.mjs` vs `spec-collateral` subcommand: byte-identical stdout, same exit code; wrapper re-exports. |
 | `spec-collateral.test.ts` | Moved from root `scripts/__tests__` (`spec-collateral`). E1–E26, P1–P2, X1–X5; CLI via `dist/cli.js`. |
 | `stale-change-dirs.test.ts` | Moved from `.pi/skills/ship-it`. `findResurrected` + real-git `scanResurrected`. |

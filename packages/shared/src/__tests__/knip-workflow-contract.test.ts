@@ -30,17 +30,18 @@ describe("#X4 the ship enforcer keeps the anti-gaming check wired", () => {
   // The "never raise the ceiling" property is enforced by a SEPARATE
   // invocation. Documenting it without wiring it made the rule aspirational:
   // the plain ratchet passes happily against a raised number.
-  const skill = fs.readFileSync(path.join(REPO_ROOT, ".pi", "skills", "ship-it", "SKILL.md"), "utf8");
+  // The skill lives in the portable pipeline package; the enforcer list itself is this repo's `gates.enforcers` config.
+  const enforcers = fs.readFileSync(path.join(REPO_ROOT, ".pi", "openspec-pipeline.json"), "utf8");
 
   it("invokes --check-baseline-diff in step 4.4", () => {
-    expect(skill).toMatch(/knip-ratchet\.mjs --check-baseline-diff origin\/develop/);
+    expect(enforcers).toMatch(/knip-ratchet\.mjs --check-baseline-diff \{baseRef\}/);
   });
 
   it("still invokes the plain ratchet and the config check", () => {
-    expect(skill).toMatch(/node scripts\/knip-config\.mjs/);
+    expect(enforcers).toMatch(/node scripts\/knip-config\.mjs/);
     // A plain invocation, i.e. one NOT carrying the --check-baseline-diff flag:
     // the two checks answer different questions and both must stay wired.
-    expect(skill).toMatch(/node scripts\/knip-ratchet\.mjs(?! --check-baseline-diff)/);
+    expect(enforcers).toMatch(/node scripts\/knip-ratchet\.mjs(?! --check-baseline-diff)/);
   });
 });
 

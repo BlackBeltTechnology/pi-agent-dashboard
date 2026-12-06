@@ -11,7 +11,7 @@ harness or `worktreeInit` commands** — the first `ship-it` run triggers the tr
 prompt for the written commands.
 
 `CLI` below is `node "<skill directory>/../../../dist/cli.js"` — resolve
-`<skill directory>` to this skill's directory. Never use `npx`.
+`<skill directory>` to this skill's directory. Never run it through a package runner (an unpinned registry copy could run instead of the installed one).
 
 Run the steps in this order.
 

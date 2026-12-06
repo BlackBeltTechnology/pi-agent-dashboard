@@ -19,6 +19,9 @@ import url from "node:url";
 /** Files or directories allowed to call `process.kill(...)` directly. */
 const ALLOWLIST_DIRS: readonly string[] = [
   "packages/shared/src/platform",
+  // Standalone publishable package (no dependency edge on shared): the subprocess reviewer
+  // kills its own process group at the deadline. See change: add-portable-openspec-pipeline.
+  "packages/openspec-pipeline/src",
 ];
 
 /**

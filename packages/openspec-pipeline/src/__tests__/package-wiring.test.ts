@@ -2,6 +2,8 @@
  * Package wiring contract (SEAM-K): manifest shape (S1) and "no workspace import at
  * runtime" (S4). Pattern: packages/eng-disciplines/src/__tests__/package-wiring.test.ts.
  * See change: add-portable-openspec-pipeline (test-plan #S1, #S4).
+ *
+ * @structural-pin the package manifest, skill dirs and src/** import hygiene are structural contracts with no runtime behaviour to observe
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -133,3 +135,27 @@ describe("S55 the CodeReviewer agent is packaged", () => {
     expect(pkg.files).toContain("agents/");
   });
 });
+
+describe("S1/S6 the four package skills exist and are well-formed", () => {
+  const skillDirs = (pkg.pi.skills as string[]).map((s) => path.join(PKG, s));
+
+  it.each(["plan-proposal", "ship-it", "ship-change", "setup-openspec-pipeline"])("%s: SKILL.md exists at <pkg>/.pi/skills/%s/ and its frontmatter name matches the directory", (name) => {
+    const file = path.join(PKG, ".pi", "skills", name, "SKILL.md");
+    expect(fs.existsSync(file), file).toBe(true);
+    expect(/^---\n[\s\S]*?^name:\s*["']?([\w-]+)["']?\s*$/m.exec(fs.readFileSync(file, "utf8"))?.[1]).toBe(name);
+  });
+
+  it("every pi.skills entry resolves to a directory holding a SKILL.md", () => {
+    expect(skillDirs).toHaveLength(4);
+    for (const d of skillDirs) expect(fs.existsSync(path.join(d, "SKILL.md")), d).toBe(true);
+  });
+
+  it("files[] ships the skills (.pi/skills/) so the installed package carries them", () => {
+    expect((pkg.files as string[]).some((f) => f.replace(/\/$/, "").startsWith(".pi/skills") )).toBe(true);
+  });
+
+  it("the skills' dist/cli.js target is a declared bin target (a skill finds the CLI at ../../../dist/cli.js)", () => {
+    expect(path.resolve(PKG, ".pi/skills/ship-it", "../../../dist/cli.js")).toBe(path.join(PKG, pkg.bin["openspec-pipeline"].replace(/^\.\//, "")));
+  });
+});
+

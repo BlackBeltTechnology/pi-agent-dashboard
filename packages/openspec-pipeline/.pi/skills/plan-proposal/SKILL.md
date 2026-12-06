@@ -1,6 +1,6 @@
 ---
 name: plan-proposal
-description: 'Base-branch planning orchestrator for an OpenSpec change: artifact creation → doubt-driven-review → scenario-design → fold of automated scenarios into tasks.md, then STOPS at the isolation boundary (worktree / branch / in-place, from the pipeline config). Main interactive session only; never a subagent. Triggers: "plan this change", "draft the proposal and plan", "scaffold + review + fold", "prep a change for building".'
+description: 'Base-branch planning orchestrator for an OpenSpec change: artifacts → doubt-driven-review → scenario-design → fold of automated scenarios into tasks.md, then STOPS at the isolation boundary (per the pipeline config). Main session only; never a subagent. Triggers: "plan this change", "draft the proposal and plan", "scaffold + review + fold", "prep a change for building".'
 metadata:
   version: "2.0"
   scope: package

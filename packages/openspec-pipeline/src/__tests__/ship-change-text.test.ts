@@ -4,14 +4,12 @@
  * Pitfalls section legitimately contains `--body "$(` as the anti-pattern.
  * See change: refine-eng-disciplines-from-pocock.
  */
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { readSkill } from "./helpers/skill-text.ts";
 
-const shipChangeDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../ship-change");
-const SKILL = fs.readFileSync(path.join(shipChangeDir, "SKILL.md"), "utf8");
-const AGENT = fs.readFileSync(path.join(shipChangeDir, "SKILL.agent.md"), "utf8");
+// Relocated from `.pi/skills/ship-it/scripts/__tests__/`; reads the packaged ship-change skill.
+const SKILL = readSkill("ship-change");
+const AGENT = readSkill("ship-change", "SKILL.agent.md");
 
 function section5(): string {
   const i = SKILL.indexOf("### 5. Push + open PR");
@@ -53,10 +51,11 @@ describe("ship-change §5 — structured PR body", () => {
 
   it("#S36 design.md and test-plan.md are read from the archive, not the active dir", () => {
     const s = section5();
-    expect(s).toContain("openspec/changes/archive/<date>-<change>/");
+    // The archive / changes directories are config values now (`openspec.archiveDir` / `openspec.changesDir`).
+    expect(s).toContain("<openspec.archiveDir>/<date>-<change>/");
     expect(s).toContain("design.md");
     expect(s).toContain("test-plan.md");
-    expect(s).toMatch(/not (from )?`openspec\/changes\/<change>\/`/);
+    expect(s).toMatch(/not (from )?`<openspec\.changesDir>\/<change>\/`/);
   });
 
   it("#S36a Evidence lists automated rows whose test task is checked in the archived tasks.md", () => {
@@ -72,6 +71,6 @@ describe("ship-change §5 — structured PR body", () => {
     expect(AGENT.indexOf("## Summary")).toBeLessThan(AGENT.indexOf("## Evidence"));
     expect(AGENT.indexOf("## Evidence")).toBeLessThan(AGENT.indexOf("## Merge Danger"));
     expect(AGENT).toContain("n/a — <reason>");
-    expect(AGENT).toContain("openspec/changes/archive/<date>-<change>/");
+    expect(AGENT).toContain("<openspec.archiveDir>/<date>-<change>/");
   });
 });
