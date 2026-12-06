@@ -864,13 +864,13 @@ export function runGitBounded(args: readonly string[], opts: RunGitBoundedOption
     timer = setTimeout(() => {
       if (exit || settled) return;
       killSent = true;
-      const killed = child.pid ? killGroup(child.pid).catch(() => undefined) : Promise.resolve();
-      // Handlers cannot throw and the kill rejection is already swallowed above.
-      killed.then(() => {
+      const afterKill = () => {
         if (settled) return;
         clearTimeout(drain);
         drain = setTimeout(finish, 1000);
-      });
+      };
+      // Two-arg `then`: a rejected kill still falls through to the drain cap.
+      (child.pid ? killGroup(child.pid) : Promise.resolve()).then(afterKill, afterKill);
     }, opts.budgetMs);
   });
 }
