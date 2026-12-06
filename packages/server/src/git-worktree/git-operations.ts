@@ -20,6 +20,7 @@ import {
   hasGitPathSegment,
 } from "@blackbelt-technology/pi-dashboard-shared/platform/git.js";
 import { samePath } from "@blackbelt-technology/pi-dashboard-shared/platform/paths.js";
+import { killProcessGroup } from "@blackbelt-technology/pi-dashboard-shared/platform/process.js";
 import type { GitChangedFile, GitCommitResult } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import type { GitStatus } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 // Self-namespace import so internal callers reach these helpers through the
@@ -27,8 +28,6 @@ import type { GitStatus } from "@blackbelt-technology/pi-dashboard-shared/types.
 // are otherwise un-spyable). `pruneWorktrees` calls `self.resolveMainPath`.
 // See change: support-non-git-init-hook.
 import * as self from "./git-operations.js";
-import { redactGitText } from "./redact-git-text.js";
-import { assertRefArg, isValidRefArg } from "./ref-arg.js";
 import {
   ensureWorktreeExcludeLine,
   isOrphanWorktreePath,
@@ -37,6 +36,8 @@ import {
   slugifyBranch,
   type WorktreeEntry,
 } from "./git-worktree.js";
+import { redactGitText } from "./redact-git-text.js";
+import { assertRefArg, isValidRefArg } from "./ref-arg.js";
 
 const GIT_TIMEOUT = 15_000;
 
@@ -758,6 +759,254 @@ export interface AddWorktreeOptions {
   force?: boolean;
 }
 
+// ── Bounded async git runner + worktree-add cleanup ───────────────────────
+// `git worktree add` checks out the whole tree (~27k files here) and can take
+// minutes under load, so it MUST NOT run on the event loop (the old sync
+// `execFileSync` froze every HTTP/WS request) and must not be killed by the
+// shared 15 s `GIT_TIMEOUT`. On a budget overrun the whole process group is
+// killed and ONLY this request's residue is removed.
+// See change: make-worktree-add-async.
+
+/** Budget for one `git worktree add` (checkout of a large tree under load). */
+export const WORKTREE_ADD_TIMEOUT_MS = 120_000;
+
+/** SIGTERM→SIGKILL grace handed to `killProcessGroup` on a budget overrun. */
+const KILL_GRACE_MS = 5_000;
+
+export interface GitBoundedResult {
+  code: number | null;
+  signal: NodeJS.Signals | null;
+  stdout: string;
+  stderr: string;
+  /** The `'error'` event (ENOENT/ENOTDIR) — feeds `binaryMissingAt`. */
+  spawnError?: NodeJS.ErrnoException;
+  /**
+   * True only when the SERVER sent the kill because the budget elapsed AND the
+   * child did not end with a clean exit 0 (exit 0 wins a timer/reap race). A
+   * child that ends by itself, or by an external signal, is never "by budget".
+   */
+  killedByBudget: boolean;
+}
+
+/** Internal test seam — never reachable from a route (not in `AddWorktreeOptions`). */
+export interface AddWorktreeInternal {
+  budgetMs?: number;
+  /** Replaces `["git"]` for the `worktree add` call only: `[node, slow-git.mjs]`. */
+  gitCommand?: readonly [string, ...string[]];
+}
+
+export interface RunGitBoundedOptions {
+  cwd: string;
+  budgetMs: number;
+  gitCommand?: readonly [string, ...string[]];
+  env?: NodeJS.ProcessEnv;
+  /** Test seams (fake child / injected kill). */
+  spawnFn?: typeof spawn;
+  killGroup?: (pid: number) => Promise<unknown>;
+}
+
+/** Spawn git off the event loop with its own timer; never rejects. */
+export function runGitBounded(args: readonly string[], opts: RunGitBoundedOptions): Promise<GitBoundedResult> {
+  return new Promise<GitBoundedResult>((resolve) => {
+    const [cmd, ...pre] = opts.gitCommand ?? (["git"] as const);
+    const spawnImpl = opts.spawnFn ?? spawn;
+    const killGroup = opts.killGroup ?? ((pid: number) => killProcessGroup(pid, { timeoutMs: KILL_GRACE_MS }));
+    let stdout = "";
+    let stderr = "";
+    let spawnError: NodeJS.ErrnoException | undefined;
+    let exit: { code: number | null; signal: NodeJS.Signals | null } | undefined;
+    let killSent = false;
+    let settled = false;
+    let timer: NodeJS.Timeout | undefined;
+    let drain: NodeJS.Timeout | undefined;
+
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      clearTimeout(drain);
+      const code = exit?.code ?? null;
+      const signal = exit?.signal ?? null;
+      const clean = code === 0 && signal === null && !spawnError;
+      resolve({ code, signal, stdout, stderr, spawnError, killedByBudget: killSent && !clean });
+    };
+
+    let child: ChildProcess;
+    try {
+      child = spawnImpl(cmd, [...pre, ...args], {
+        cwd: opts.cwd,
+        env: opts.env,
+        stdio: ["ignore", "pipe", "pipe"],
+        // POSIX: own process group so the kill reaches git's children (the
+        // `reset --hard` checkout child outlives a parent-only kill). Windows:
+        // `killProcessGroup` delegates to `taskkill /F /T`, no group needed.
+        detached: process.platform !== "win32", // platform-branch-ok: process group leader is POSIX-only
+      });
+    } catch (err) {
+      spawnError = err as NodeJS.ErrnoException;
+      finish();
+      return;
+    }
+    child.stdout?.on("data", (d) => { stdout += String(d); });
+    child.stderr?.on("data", (d) => { stderr += String(d); });
+    child.on("error", (err) => { spawnError = err as NodeJS.ErrnoException; finish(); });
+    // 'exit' carries the status; 'close' (pipes drained) normally finishes. A
+    // grandchild holding the pipes open must not hang us, hence the drain cap.
+    child.on("exit", (code, signal) => {
+      exit = { code, signal };
+      drain = setTimeout(finish, 1000);
+    });
+    child.on("close", (code, signal) => {
+      exit ??= { code, signal };
+      finish();
+    });
+    timer = setTimeout(() => {
+      if (exit || settled) return;
+      killSent = true;
+      const killed = child.pid ? killGroup(child.pid).catch(() => undefined) : Promise.resolve();
+      // Handlers cannot throw and the kill rejection is already swallowed above.
+      killed.then(() => {
+        if (!settled) drain = setTimeout(finish, 1000);
+      });
+    }, opts.budgetMs);
+  });
+}
+
+/** Bounded `git <args>` capture for the short cleanup/probe calls (15 s each). */
+async function gitCapture(cwd: string, args: readonly string[]): Promise<{ ok: boolean; stdout: string }> {
+  const res = await runGitBounded(args, { cwd, budgetMs: GIT_TIMEOUT });
+  return { ok: res.code === 0 && res.signal === null && !res.spawnError, stdout: res.stdout.trim() };
+}
+
+interface AddSnapshot {
+  /** Absolute common git dir (`<common>/worktrees/*` = linked-worktree admin dirs), or null. */
+  commonDir: string | null;
+  adminBefore: Set<string>;
+  /** Pre-existing target is a symlink: never cleaned (design Decision 3). */
+  targetIsSymlink: boolean;
+  /** Branch this request will create (fork / `pr-<N>`) or DWIM-create (checkout). */
+  branch?: { name: string; preexisted: boolean; startCommit?: string };
+}
+
+/**
+ * Record what existed BEFORE the first mutating git call, so a timeout cleanup
+ * removes only this request's residue. Also removes a pre-existing EMPTY real
+ * directory target (`rmdir` only succeeds on an empty dir, so nothing can be
+ * lost) so git creates it fresh and cleanup can delete it safely.
+ */
+function takeAddSnapshot(
+  cwd: string,
+  target: string,
+  branch?: { name: string; startRef: string },
+): AddSnapshot {
+  const commonDir = resolveCommonDirAbs(cwd);
+  let adminBefore = new Set<string>();
+  if (commonDir) {
+    try { adminBefore = new Set(fs.readdirSync(path.join(commonDir, "worktrees"))); } catch { /* none yet */ }
+  }
+  let targetIsSymlink = false;
+  try {
+    const st = fs.lstatSync(target);
+    if (st.isSymbolicLink()) targetIsSymlink = true;
+    else if (st.isDirectory() && fs.readdirSync(target).length === 0) fs.rmdirSync(target);
+  } catch { /* absent */ }
+  let branchInfo: AddSnapshot["branch"];
+  if (branch) {
+    const preexisted = tryRun(["git", "show-ref", "--verify", `refs/heads/${branch.name}`], cwd) !== undefined;
+    const startCommit = preexisted
+      ? undefined
+      : tryRun(["git", "rev-parse", "--verify", `${branch.startRef}^{commit}`], cwd);
+    branchInfo = { name: branch.name, preexisted, startCommit };
+  }
+  return { commonDir, adminBefore, targetIsSymlink, branch: branchInfo };
+}
+
+/** `realpath` of the parent + basename: tolerant of a target that no longer exists. */
+function realishPath(p: string): string {
+  try { return path.join(fs.realpathSync(path.dirname(p)), path.basename(p)); } catch { return path.resolve(p); }
+}
+
+/** Delete every `<common>/worktrees/<id>` created by this request whose gitdir names `<target>/.git`. */
+async function removeOwnRegistrations(snap: AddSnapshot, target: string): Promise<void> {
+  if (!snap.commonDir) throw new Error("common dir unknown");
+  const adminRoot = path.join(snap.commonDir, "worktrees");
+  let entries: string[];
+  try { entries = await fs.promises.readdir(adminRoot); } catch { return; }
+  const want = [path.join(target, ".git"), path.join(realishPath(target), ".git")];
+  for (const id of entries) {
+    if (snap.adminBefore.has(id)) continue;
+    let gitdir: string;
+    try { gitdir = (await fs.promises.readFile(path.join(adminRoot, id, "gitdir"), "utf-8")).trim(); } catch { continue; }
+    if (want.some((w) => samePath(gitdir, w))) {
+      await fs.promises.rm(path.join(adminRoot, id), { recursive: true, force: true });
+    }
+  }
+}
+
+/**
+ * Own-residue cleanup after a budget kill (design Decision 3): each step is
+ * best-effort and independent. Returns `""` or ` (cleanup incomplete: …)`.
+ */
+async function cleanupTimedOutAdd(
+  cwd: string,
+  target: string,
+  snap: AddSnapshot,
+  prRef?: { ref: string; preexisted: boolean },
+): Promise<string> {
+  const incomplete: string[] = [];
+  if (snap.targetIsSymlink) {
+    incomplete.push("target is a symlink");
+  } else {
+    try { await removeOwnRegistrations(snap, target); } catch (err) {
+      console.error("[git-worktree] timeout cleanup: registration removal failed:", err);
+      incomplete.push("registration");
+    }
+    try { await fs.promises.rm(target, { recursive: true, force: true }); } catch (err) {
+      console.error("[git-worktree] timeout cleanup: target removal failed:", err);
+      incomplete.push("target directory");
+    }
+  }
+  const b = snap.branch;
+  if (b && !b.preexisted && b.startCommit) {
+    const cur = await gitCapture(cwd, ["rev-parse", "--verify", `refs/heads/${b.name}^{commit}`]);
+    if (cur.ok) {
+      if (cur.stdout !== b.startCommit) incomplete.push(`branch ${b.name} moved`);
+      else if (!(await gitCapture(cwd, ["branch", "-D", "--", b.name])).ok) incomplete.push(`branch ${b.name}`);
+    }
+  }
+  if (prRef && !prRef.preexisted) {
+    if (!(await gitCapture(cwd, ["update-ref", "-d", prRef.ref])).ok) incomplete.push(prRef.ref);
+  }
+  return incomplete.length ? ` (cleanup incomplete: ${incomplete.join(", ")})` : "";
+}
+
+function budgetLabel(ms: number): string {
+  return `${Number((ms / 1000).toFixed(1))}s`;
+}
+
+type BoundedAddOutcome =
+  | { ok: true }
+  | { ok: false; res: GitBoundedResult; timeoutMessage?: string };
+
+/** Run `git worktree add` under its budget; on overrun kill the group and clean own residue. */
+async function runBoundedWorktreeAdd(p: {
+  cwd: string;
+  args: readonly string[];
+  target: string;
+  snapshot: AddSnapshot;
+  internal?: AddWorktreeInternal;
+  prRef?: { ref: string; preexisted: boolean };
+}): Promise<BoundedAddOutcome> {
+  const budgetMs = p.internal?.budgetMs ?? WORKTREE_ADD_TIMEOUT_MS;
+  const res = await runGitBounded(p.args, { cwd: p.cwd, budgetMs, gitCommand: p.internal?.gitCommand });
+  if (res.killedByBudget) {
+    const incomplete = await cleanupTimedOutAdd(p.cwd, p.target, p.snapshot, p.prRef);
+    return { ok: false, res, timeoutMessage: `git worktree add timed out after ${budgetLabel(budgetMs)}${incomplete}` };
+  }
+  if (res.code === 0 && res.signal === null && !res.spawnError) return { ok: true };
+  return { ok: false, res };
+}
+
 /**
  * Create a new worktree. Pure orchestration over `git worktree add` plus
  * the `.git/info/exclude` housekeeping.
@@ -765,7 +1014,10 @@ export interface AddWorktreeOptions {
  * Returns a discriminated union with stable error codes so the route
  * handler can map straight to HTTP status without re-parsing stderr.
  */
-export function addWorktree(opts: AddWorktreeOptions): AddWorktreeSuccess | AddWorktreeFailure {
+export async function addWorktree(
+  opts: AddWorktreeOptions,
+  internal?: AddWorktreeInternal,
+): Promise<AddWorktreeSuccess | AddWorktreeFailure> {
   const { cwd, base, newBranch, force } = opts;
   // B1r: every caller-supplied argument is validated before any git process starts. `path` is
   // optional (absent → derived default); `newBranch` absent → checkout mode.
@@ -844,19 +1096,18 @@ export function addWorktree(opts: AddWorktreeOptions): AddWorktreeSuccess | AddW
   if (force) args.push("--force");
   if (!checkoutMode) args.push("-b", newBranch);
   args.push(worktreePath, checkoutMode ? checkoutCommitish : base);
-  try {
-    execFileSync("git", args, {
-      cwd,
-      encoding: "utf-8",
-      stdio: ["pipe", "pipe", "pipe"],
-      timeout: GIT_TIMEOUT,
-    });
-  } catch (err: any) {
-    if (binaryMissingAt(err, cwd)) {
-      // The resolved git binary could not be executed at all.
-      return { ok: false, error: "git_not_found", message: "git binary not found", stderr: String(err?.message ?? "") };
+  const snapshot = takeAddSnapshot(cwd, worktreePath, { name: resolvedBranch, startRef: base });
+  const added = await runBoundedWorktreeAdd({ cwd, args, target: worktreePath, snapshot, internal });
+  if (!added.ok) {
+    const { res } = added;
+    if (added.timeoutMessage) {
+      return { ok: false, error: "git_failed", message: added.timeoutMessage, stderr: res.stderr || undefined };
     }
-    const stderr = String(err?.stderr ?? err?.message ?? "");
+    if (res.spawnError && binaryMissingAt(res.spawnError, cwd)) {
+      // The resolved git binary could not be executed at all.
+      return { ok: false, error: "git_not_found", message: "git binary not found", stderr: String(res.spawnError.message ?? "") };
+    }
+    const stderr = res.stderr || String(res.spawnError?.message ?? "");
     // Map common stderr patterns onto stable error codes. The exact
     // wording varies by git version; we match generously.
     if (/already used by worktree at|is already checked out at/i.test(stderr)) {
@@ -1981,11 +2232,14 @@ export interface AddWorktreeFromPrFailure {
  * Works for both same-repo and fork PRs because GitHub serves
  * `refs/pull/<N>/head` from the base repo.
  */
-export function addWorktreeFromPr(opts: {
-  cwd: string;
-  prNumber: number;
-  path?: string;
-}): AddWorktreeFromPrSuccess | AddWorktreeFromPrFailure {
+export async function addWorktreeFromPr(
+  opts: {
+    cwd: string;
+    prNumber: number;
+    path?: string;
+  },
+  internal?: AddWorktreeInternal,
+): Promise<AddWorktreeFromPrSuccess | AddWorktreeFromPrFailure> {
   const { cwd, prNumber } = opts;
   // B1r: an option-like `path` is refused before any git process starts.
   if (opts.path !== undefined && opts.path !== "" && !isValidRefArg(opts.path)) return invalidRef("path");
@@ -2009,18 +2263,29 @@ export function addWorktreeFromPr(opts: {
   const localBranch = `pr-${pr}`;
   const worktreePath = opts.path ?? path.join(repoRoot, ".worktrees", `pr-${pr}`);
 
-  // Step 1: Fetch the PR head ref. ARGV form — no shell; env suppresses prompts.
-  try {
-    execFileSync("git", ["fetch", "--", "origin", `refs/pull/${pr}/head:${localRef}`], {
-      cwd,
-      encoding: "utf-8",
-      stdio: ["pipe", "pipe", "pipe"],
-      timeout: GIT_TIMEOUT,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
-    });
-  } catch (err: any) {
-    const stderr = String(err?.stderr ?? err?.message ?? "");
-    if (binaryMissingAt(err, cwd)) {
+  // Step 1: Fetch the PR head ref — async + bounded (15 s). ARGV form — no shell;
+  // env suppresses prompts. `prRefPreexisted` is recorded BEFORE the fetch so a
+  // timeout removes only a ref this request created (an existing one is a cache).
+  const prRefPreexisted = tryRun(["git", "show-ref", "--verify", localRef], cwd) !== undefined;
+  const fetched = await runGitBounded(["fetch", "--", "origin", `refs/pull/${pr}/head:${localRef}`], {
+    cwd,
+    budgetMs: GIT_TIMEOUT,
+    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+  });
+  if (fetched.killedByBudget) {
+    const incomplete = prRefPreexisted || (await gitCapture(cwd, ["update-ref", "-d", localRef])).ok
+      ? ""
+      : ` (cleanup incomplete: ${localRef})`;
+    return {
+      ok: false,
+      error: "git_failed",
+      message: `git fetch timed out after ${budgetLabel(GIT_TIMEOUT)}${incomplete}`,
+      stderr: fetched.stderr || undefined,
+    };
+  }
+  if (fetched.code !== 0 || fetched.signal !== null || fetched.spawnError) {
+    const stderr = fetched.stderr || String(fetched.spawnError?.message ?? "");
+    if (fetched.spawnError && binaryMissingAt(fetched.spawnError, cwd)) {
       return { ok: false, error: "git_not_found", message: "git binary not found", stderr };
     }
     if (/couldn.t find remote ref|no such ref/i.test(stderr)) {
@@ -2048,20 +2313,26 @@ export function addWorktreeFromPr(opts: {
     }
   }
 
-  // Step 3: Create the worktree.
+  // Step 3: Create the worktree (async, bounded; same cleanup as `addWorktree`).
   const addArgs = ["worktree", "add", "-b", localBranch, worktreePath, localRef];
-  try {
-    execFileSync("git", addArgs, {
-      cwd,
-      encoding: "utf-8",
-      stdio: ["pipe", "pipe", "pipe"],
-      timeout: GIT_TIMEOUT,
-    });
-  } catch (err: any) {
-    if (binaryMissingAt(err, cwd)) {
-      return { ok: false, error: "git_not_found", message: "git binary not found", stderr: String(err?.message ?? "") };
+  const snapshot = takeAddSnapshot(cwd, worktreePath, { name: localBranch, startRef: localRef });
+  const added = await runBoundedWorktreeAdd({
+    cwd,
+    args: addArgs,
+    target: worktreePath,
+    snapshot,
+    internal,
+    prRef: { ref: localRef, preexisted: prRefPreexisted },
+  });
+  if (!added.ok) {
+    const { res } = added;
+    if (added.timeoutMessage) {
+      return { ok: false, error: "git_failed", message: added.timeoutMessage, stderr: res.stderr || undefined };
     }
-    const stderr = String(err?.stderr ?? err?.message ?? "");
+    if (res.spawnError && binaryMissingAt(res.spawnError, cwd)) {
+      return { ok: false, error: "git_not_found", message: "git binary not found", stderr: String(res.spawnError.message ?? "") };
+    }
+    const stderr = res.stderr || String(res.spawnError?.message ?? "");
     if (/already used by worktree at|is already checked out at/i.test(stderr)) {
       return { ok: false, error: "branch_in_use", message: `branch pr-${prNumber} is already checked out in another worktree`, stderr };
     }

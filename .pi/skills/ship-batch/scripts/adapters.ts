@@ -17,8 +17,36 @@ import { type BusPort, type Deps, dockerDownScript, type RestResponse } from "./
 
 const run = promisify(execFile);
 
-/** The init hook may install dependencies for minutes; everything else is quick. */
-const timeoutFor = (path: string): number => (path.includes("/worktree/init") ? 20 * 60_000 : 60_000);
+/**
+ * Mutating worktree routes: a create can run up to 120 s server-side and a remove /
+ * orphan-cleanup / prune / merge may queue behind it on the per-repository lock (≈145 s
+ * per holder), so one queued holder plus the call's own work is 2 × 145 s. 290 s stays
+ * under undici's 300 s `headersTimeout`, which caps any wait for response headers
+ * regardless of the `AbortSignal`. See change: make-worktree-add-async.
+ */
+const WORKTREE_MUTATING_PATHS: ReadonlySet<string> = new Set([
+  "/api/git/worktree",
+  "/api/git/worktree/from-pr",
+  "/api/git/worktree/remove",
+  "/api/git/worktree/remove-batch",
+  "/api/git/worktree/orphan-cleanup",
+  "/api/git/worktree/prune",
+  "/api/git/worktree/merge",
+]);
+const WORKTREE_MUTATING_TIMEOUT_MS = 290_000;
+
+/**
+ * Per-request budget. The init hook may install dependencies for minutes (20 min); the
+ * mutating worktree routes get 290 s; everything else is quick (60 s). Matches the EXACT
+ * request path (query string ignored) — a prefix match would also catch `/worktree/init-status`
+ * and `/worktrees`.
+ */
+export const timeoutFor = (path: string): number => {
+  const pathname = path.split("?")[0];
+  if (pathname === "/api/git/worktree/init") return 20 * 60_000;
+  if (WORKTREE_MUTATING_PATHS.has(pathname)) return WORKTREE_MUTATING_TIMEOUT_MS;
+  return 60_000;
+};
 
 export function createRest(): Deps["rest"] {
   return async (method, path, body): Promise<RestResponse> => {

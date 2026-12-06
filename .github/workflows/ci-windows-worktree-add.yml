@@ -1,0 +1,53 @@
+name: Windows worktree add (bounded async git + tree kill)
+
+# `addWorktree` / `addWorktreeFromPr` run `git worktree add` off the event loop
+# under a 120 s budget; on overrun the whole process tree is killed (POSIX:
+# SIGTERM/SIGKILL to the group; Windows: `taskkill /F /T`) and only this
+# request's residue is removed. The Windows tree kill cannot be asserted from a
+# Linux/macOS box, so this leg runs the SAME vitest file as every other OS
+# against real processes on windows-latest (test-plan X10): a slow-git Node
+# fixture spawns a sleeping child, the budget expires, and the child must be
+# gone (`tasklist`), the target absent and the timeout reported as `git_failed`.
+#
+# Deliberately NOT part of `ci.yml`: like `ci-windows-process-identity.yml` it
+# runs on a dispatch and on pull requests that touch the worktree-add code.
+# See change: make-worktree-add-async.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [develop]
+    paths:
+      - "packages/server/src/git-worktree/**"
+      - "packages/server/src/routes/git-routes.ts"
+      - "packages/shared/src/platform/process.ts"
+      - "packages/server/src/__tests__/git-worktree-add-async.test.ts"
+      - "packages/server/src/__tests__/fixtures/slow-git.mjs"
+      - ".github/workflows/ci-windows-worktree-add.yml"
+
+# Least-privilege default (pinned by workflow-token-cache-contract.test.ts).
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: worktree add (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+      # The vitest global setup refuses the real user home.
+      HOME: ${{ runner.temp }}\home
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --config.engine-strict=false
+      - name: Bounded add, tree kill and own-residue cleanup (E1-E16, X10)
+        shell: pwsh
+        run: npx vitest run packages/server/src/__tests__/git-worktree-add-async.test.ts
