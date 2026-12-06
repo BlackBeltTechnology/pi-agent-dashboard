@@ -6,7 +6,11 @@ TBD - created by archiving change ask-user-message-body. Update Purpose after ar
 ## Requirements
 
 ### Requirement: ask_user tool parameters
-The `ask_user` tool SHALL accept a `message` parameter (optional string) described as "Additional context or detailed question body (all methods)" that works with all methods, not just confirm.
+The `ask_user` tool SHALL accept a `message` parameter (optional string) described as "Additional context or detailed question body (all methods)" that works with all methods, not just confirm. The `title` parameter (top-level and batch sub-question) SHALL be described as a short one-line title / question text, directing multi-line detail (lists, paragraphs) to `message`.
+
+#### Scenario: title description steers multi-line detail into message
+- **WHEN** the `ask_user` schema is inspected
+- **THEN** both `title` descriptions SHALL contain "one-line" and SHALL name `message` as the place for multi-line detail
 
 #### Scenario: LLM provides message with input method
 - **WHEN** the LLM calls `ask_user` with `{method: "input", title: "Check log", message: "Run this command:\n```\ntype log.txt\n```"}`

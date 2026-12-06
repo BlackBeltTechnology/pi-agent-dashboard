@@ -244,6 +244,21 @@ The interactive renderers SHALL use a shared `InlineMarkdown` component for rend
 - **WHEN** `InlineMarkdown` receives content containing a markdown list or heading
 - **THEN** it SHALL strip the block elements and render only the text content inline
 
+### Requirement: Multi-line titles keep block structure in pending and resolved cards
+`InlineMarkdown` SHALL accept a `block` flag. With `block` set and content containing a newline, it SHALL additionally allow `p`, `ul`, `ol`, `li` and `br` (headings stay unwrapped). With `block` set and single-line content, it SHALL render inline exactly as without the flag. The Select, Input, Confirm, Multiselect and Batch renderers SHALL pass `block` for the title in the pending and resolved states, and the Batch renderer SHALL pass it for a sub-question `message`. The compact cancelled/dismissed rows SHALL stay inline. This applies equally to the grouped "Needs you" panel, which reuses the same renderers.
+
+#### Scenario: Multi-line pending title keeps its list
+- **WHEN** a pending `select` request has title `"Confirm:\n\n- Q1 a\n- Q2 b\n\nAccept?"`
+- **THEN** the card SHALL render two `<li>` items and separate paragraphs instead of one run-on line
+
+#### Scenario: Single-line title unchanged in block mode
+- **WHEN** `InlineMarkdown` with `block` receives `"Primary **language**?"`
+- **THEN** it SHALL render no `<p>` element and keep `language` bold
+
+#### Scenario: Headings still stripped in block mode
+- **WHEN** `InlineMarkdown` with `block` receives `"# Big\n\ntext"`
+- **THEN** it SHALL render no `<h1>` element and keep the text `Big`
+
 ### Requirement: Cleanup of ExtensionUI component
 The orphaned `ExtensionUI.tsx` component SHALL be removed. The old `extension_ui_event` message types (`ExtensionUiEventMessage` in protocol.ts, `BrowserExtensionUiEventMessage` in browser-protocol.ts) SHALL be removed and replaced by the new request/response types.
 
