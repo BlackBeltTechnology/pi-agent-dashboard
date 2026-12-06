@@ -10,7 +10,10 @@ section in `electron.md` are project-specific and not from upstream.
 for this repo (the Panerelay / own-logged-in-browser recipe).
 `references/challenge.md` is authored for this repo too — the pause / resume
 discipline for interactive anti-bot challenges. `references/desktop.md` is
-authored too — agent-desktop install + macOS TCC permission recipe. None of
+authored too — agent-desktop install + macOS TCC permission recipe. `SKILL.md`
+(Step 0a, "Notes") and `references/dashboard-relay.md` carry authored guidance for
+the dashboard `browser` tool (per-session `pi-…` browser, relay recipe); re-apply it
+after a refresh. None of
 them has an upstream counterpart.
 
 | Field                  | Value                                                              |

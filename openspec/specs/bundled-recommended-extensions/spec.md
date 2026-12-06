@@ -44,7 +44,7 @@ The `RECOMMENDED_EXTENSIONS` constant in `packages/shared/src/recommended-extens
 `RecommendedExtension` SHALL support an optional `requires` declaration (`piExtensions` / `binaries` / `services`), and the recommended route SHALL surface a live probe result per requirement.
 
 #### Scenario: requires declared and probed
-- **WHEN** a recommended entry declares `requires` (e.g. `pi-agent-browser` binary `agent-browser`)
+- **WHEN** a recommended entry declares `requires` (e.g. `@blackbelt-technology/pi-dashboard-video-transcription` binaries `ffmpeg` and `ffprobe`)
 - **THEN** `GET /api/packages/recommended` SHALL return a structured probe (`{ name, satisfied }` per category) computed with the same probe used for dashboard-plugin `requires`, and `RecommendedExtensions.tsx` SHALL render satisfied/missing state
 
 #### Scenario: native npm deps are NOT declared as requires

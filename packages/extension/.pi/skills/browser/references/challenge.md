@@ -64,7 +64,8 @@ Report to the user, all three:
 2. the challenge kind (Turnstile / hCaptcha / reCAPTCHA / browser check),
 3. **the session name you have been driving** — the `--session` value your
    own launch command passed, or `AGENT_BROWSER_SESSION` if you relied on
-   the env var, or `default` if neither.
+   the env var; when you drove the dashboard `browser` tool, the `pi-…` name in
+   its result text; `default` if none of these.
 
 Do not run a bare `agent-browser session` to answer #3: it prints the
 *environment/default* session name, not the one your task passed.
@@ -101,7 +102,9 @@ Do **not** infer this from `$DISPLAY` — it is empty on macOS and set under
 `ssh -X`, so it is wrong in both directions.
 
 **Yes — display available.** From Bash (the MCP `browser` tool shares the
-same daemon and session, so Bash is the relaunch surface either way):
+same daemon and session, so Bash is the relaunch surface either way; when you
+used the dashboard `browser` tool, pass `--session <the pi-… name from its
+result text>` below — never `default`):
 
 1. Session-scoped `close`, with the same `--session` / `--namespace` flags
    you launched with — never `close --all`:
