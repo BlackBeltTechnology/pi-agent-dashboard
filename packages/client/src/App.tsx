@@ -11,6 +11,7 @@ import { ChatView, type ChatViewHandle } from "./components/chat/ChatView.js";
 import { CommandInput } from "./components/chat/CommandInput.js";
 import { ComposerDockHost } from "./components/chat/ComposerDockHost.js";
 import { useDockAccordion } from "./components/chat/composer-dock-model.js";
+import { useBtwSurface } from "./components/chat/useBtwSurface.js";
 import { ConnectionStatusBanner } from "./components/connectivity/ConnectionStatusBanner.js";
 import type { AccessItem } from "./components/connectivity/ServerSelector.js";
 import { ServerSelector } from "./components/connectivity/ServerSelector.js";
@@ -215,7 +216,7 @@ const FolderHomeContainer = lazy(() =>
   import("./components/folder/FolderHomeContainer.js").then((m) => ({ default: m.FolderHomeContainer })),
 );
 
-import { applyPluginConfigUpdate, ContentHeaderStickySlot, ContentInlineFooterSlot, ContentViewSlot, createSlotRegistry, EmbeddedAppReturnPill, EmbeddedAppShellProvider, FolderMenuProvider, initPluginConfigs, PluginContextProvider, registerSessionEventReducer, registerToolRowFinalizer, ShellHeadlessSlot, ShellOverlayRouteSlot, ShellSessionsProvider, useShellOverlayRouteDepth, useShellOverlayRouteMatched, useShellOverlayRoutePresentation } from "@blackbelt-technology/dashboard-plugin-runtime/host";
+import { applyPluginConfigUpdate, ContentHeaderStickySlot, ContentInlineFooterSlot, ContentViewSlot, createSlotRegistry, EmbeddedAppReturnPill, EmbeddedAppShellProvider, FolderMenuProvider, initPluginConfigs, PluginContextProvider, registerCustomEntryProjector, registerSessionEventReducer, registerToolRowFinalizer, ShellHeadlessSlot, ShellOverlayRouteSlot, ShellSessionsProvider, useShellOverlayRouteDepth, useShellOverlayRouteMatched, useShellOverlayRoutePresentation } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import type { ArchivedSessionSummary, ServerToBrowserMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import type { CardSectionPrefs } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
 import type { ProviderRefreshError } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
@@ -290,6 +291,8 @@ for (const entry of PLUGIN_REGISTRY) {
     id: entry.manifest.id,
     displayName: entry.manifest.displayName,
     eventTypes: entry.manifest.eventTypes,
+    cardSections: entry.manifest.cardSections,
+    toolCallCategories: entry.manifest.toolCallCategories,
   });
   for (const claim of entry.claims) {
     _pluginRegistry.addClaim(claim);
@@ -299,6 +302,7 @@ for (const entry of PLUGIN_REGISTRY) {
   // set as claims (`usePluginEnabledSet`). See change: decouple-plugins-from-core.
   if (entry.sessionEventReducer) registerSessionEventReducer(entry.manifest.id, entry.sessionEventReducer);
   for (const finalizer of entry.toolRowFinalizers ?? []) registerToolRowFinalizer(entry.manifest.id, finalizer);
+  for (const projector of entry.customEntryProjectors ?? []) registerCustomEntryProjector(entry.manifest.id, projector);
   // Merge each plugin's i18n catalog under plugin.<id>.* so plugin surfaces
   // resolve via the plugin-context `t`. Idempotent; language-partitioned.
   // See change: make-all-ui-text-i18n.
@@ -1302,12 +1306,16 @@ export default function App() {
   // A runtime plugin that owns event types: earlier raw rows of those types become one group row (D5 item 4, R8).
   useEffect(() => {
     const onRegistered = (e: Event) => {
-      const owners = (e as CustomEvent<{ owners?: Parameters<typeof regroupAllSessionStates>[1] }>).detail?.owners;
-      if (owners?.length) setSessionStates((prev) => regroupAllSessionStates(prev, owners));
+      const detail = (e as CustomEvent<{ owners?: Parameters<typeof regroupAllSessionStates>[1]; reducerIds?: string[] }>).detail;
+      if (detail?.owners?.length) setSessionStates((prev) => regroupAllSessionStates(prev, detail.owners!));
+      // A late reducer slice / finalizer never sees events already reduced: re-fold every subscribed
+      // session through the chat-refresh path (drop cache, reset, `lastSeq: 0`).
+      // See change: externalize-flows-and-subagents (D13).
+      if (detail?.reducerIds?.length) for (const sid of [...subscribedRef.current]) handleRefreshChat(sid);
     };
     window.addEventListener(RUNTIME_PLUGINS_REGISTERED_EVENT, onRegistered);
     return () => window.removeEventListener(RUNTIME_PLUGINS_REGISTERED_EVENT, onRegistered);
-  }, []);
+  }, [handleRefreshChat]);
 
   // Fetch the gitWorktreeEnabled preference on mount.
   // See change: openspec-worktree-spawn-button.
@@ -2458,6 +2466,16 @@ export default function App() {
   // collapsed on every selection change, never auto-expanded.
   // See change: add-composer-dock (task 2.2).
   const dockAccordion = useDockAccordion(liveSelectedId);
+  // Side thread (`/btw`): shared by the dock lane and the main composer. Both are `undefined`
+  // for a session without the `btw` capability. See change: add-btw-side-thread (task 5.4).
+  const btwSurface = useBtwSurface({
+    sessionId: liveSelectedId,
+    capable: (liveSelectedId ? sessions.get(liveSelectedId)?.capabilities?.btw : undefined) === 1,
+    state: liveSelectedId ? sessionStates.get(liveSelectedId)?.btw : undefined,
+    send,
+    openLane: dockAccordion.openLane,
+    setOpenLane: dockAccordion.setOpenLane,
+  });
 
   // Session chat, parameterised by session id so a FROZEN underlay can render a
   // session that is not the live selection. The four `selected*` names below
@@ -2762,6 +2780,7 @@ export default function App() {
             onRemoveFollowUp={removeFollowUpEntry}
             onPromoteFollowUp={promoteFollowUpEntry}
             onClearFollowUps={() => clearFollowUpEntries("all")}
+            btw={frozen ? undefined : btwSurface.lane}
           />
           <CommandInput
             commands={selectedCommands}
@@ -2831,6 +2850,7 @@ export default function App() {
             onOpenProviderSettings={openProviderSettings}
             modelRefreshErrors={modelRefreshErrorsMap.get(selectedId)}
             contextUsage={selectedContextUsage}
+            btw={frozen ? undefined : btwSurface.composer}
           />
             </>
           )}

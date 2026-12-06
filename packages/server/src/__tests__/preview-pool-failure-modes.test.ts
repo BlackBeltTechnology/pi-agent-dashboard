@@ -5,7 +5,10 @@
  */
 import http from "node:http";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { type CapabilityPrincipal, principalKeyOf } from "../live-server/live-capability.js";
+import { PreviewPathStore } from "../live-server/preview-path-store.js";
 import { createHarness, createMintRoute, type Harness, hop, refused, request, session, sessionKeyOf } from "./preview-pool-harness.js";
+import { createPrincipalMintRoute, type PrincipalMintOpts } from "./preview-principal-route-harness.js";
 
 const cleanups: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
@@ -189,5 +192,98 @@ describe("T.X13 — a listener fails after it was bound", () => {
     expect((await request(b.port, "/x", { cookie: cookieB })).body).toBe("upstream-body"); // B unaffected
     const next = await h.mint(session("c"));
     expect(next.ok && next.port).toBe(a.port); // the freed port is re-allocated
+  });
+});
+
+// ---- R3' (enable-remote-preview-origins-by-default, D9) ----
+
+describe("peer-bound buckets and listener caps (test-plan #RE7)", () => {
+  const mk = async (o: PrincipalMintOpts = {}) => {
+    const t = await createPrincipalMintRoute(o);
+    cleanups.push(t.close);
+    return t;
+  };
+  it("RE7: peer A at its 8-listener cap gets tier 5 `pool=principal-cap` on the 9th; peer B (a separate network bucket) still gets tier 3", async () => {
+    const t = await mk({ poolSize: 20 });
+    for (let i = 0; i < 8; i++) expect((await t.mint({ who: "network", from: "192.168.1.30", target: `vite-${6001 + i}` })).json().tier, `A${i}`).toBe(3);
+    const ninth = (await t.mint({ who: "network", from: "192.168.1.30", target: "vite-6009" })).json();
+    expect(ninth.tier).not.toBe(3);
+    expect(t.mintLines().at(-1)).toMatch(/ principal=network pool=principal-cap$/);
+    expect((await t.mint({ who: "network", from: "192.168.1.31", target: "vite-6001" })).json().tier).toBe(3);
+    expect(t.pool.heldPorts()).toHaveLength(9);
+  });
+  it("RE7: a device re-minting the same target from a new address gets a NEW entry, `k` and port; from the same address it reuses the entry", async () => {
+    const t = await mk();
+    const a = (await t.mint({ who: "device", from: "192.168.1.20" })).json();
+    const again = (await t.mint({ who: "device", from: "192.168.1.20" })).json();
+    expect(again.origin).toBe(a.origin);
+    const moved = (await t.mint({ who: "device", from: "192.168.1.30" })).json();
+    expect(moved.tier).toBe(3);
+    expect(moved.origin).not.toBe(a.origin);
+    expect(moved.path).not.toBe(a.path);
+    expect(t.store.size()).toBe(2);
+    expect(t.pool.heldPorts()).toHaveLength(2);
+  });
+  it("RE7: 20 parallel mints from one principal bind exactly 8 listeners on 8 distinct ports", async () => {
+    const t = await mk({ poolSize: 20 });
+    const out = await Promise.all(Array.from({ length: 20 }, (_, i) => t.mint({ who: "device", target: `vite-${7001 + i}` }).then((r) => r.json())));
+    expect(out.filter((r) => r.tier === 3)).toHaveLength(8);
+    expect(new Set(out.filter((r) => r.tier === 3).map((r) => r.origin)).size).toBe(8);
+    expect(t.pool.heldPorts()).toHaveLength(8);
+    expect(new Set(t.pool.heldPorts()).size).toBe(8);
+  });
+  it("RE7: tier-5 reservation caps for network principals are keyed per peer (`network:<ip>`), not shared", () => {
+    const net = (peerIp: string): CapabilityPrincipal => ({ kind: "network", peerIp });
+    const A = net("192.168.1.30");
+    const B = net("192.168.1.31");
+    expect(principalKeyOf(A)).toBe("network:192.168.1.30");
+    expect(principalKeyOf(B)).toBe("network:192.168.1.31");
+    const store = new PreviewPathStore();
+    const r = (p: CapabilityPrincipal) => ({ key: principalKeyOf(p), principal: p });
+    for (let port = 5000; port < 5008; port++) expect(store.reserve(port, r(A)).ok).toBe(true);
+    expect(store.reserve(5008, r(A))).toEqual({ ok: false, reason: "principal-cap" });
+    expect(store.reserve(5008, r(B)).ok).toBe(true); // peer B is unaffected by A's cap
+    // a peerless network principal keeps the old shared bucket key
+    expect(principalKeyOf({ kind: "network" })).toBe("network");
+  });
+});
+
+describe("pool bind failures through the mint route (test-plan #RX3)", () => {
+  it("RX3: ports held by a foreign listener are skipped (EADDRINUSE), the origin is on the first free port, and a still-busy port is never claimed", async () => {
+    const h = await harness({ n: 5 });
+    const { from } = h.range;
+    const foreign: http.Server[] = [];
+    for (const p of [from, from + 1, from + 2]) {
+      const s = http.createServer();
+      await new Promise<void>((r) => s.listen(p, "127.0.0.1", r));
+      foreign.push(s);
+    }
+    cleanups.push(() => Promise.all(foreign.map((s) => new Promise<void>((r) => s.close(() => r())))).then(() => undefined));
+    const m = await h.mint(session("a"));
+    expect(m.ok && m.port).toBe(from + 3);
+    expect(m.ok && m.origin).toBe(`http://127.0.0.1:${from + 3}`);
+    const second = await h.mint(session("b"));
+    expect(second.ok && second.port).toBe(from + 4);
+    expect(await h.mint(session("c"))).toEqual({ ok: false, reason: "exhausted" }); // 0-2 still foreign-held, 3-4 ours
+    for (const s of foreign) expect(s.listening).toBe(true); // never touched
+  });
+  it("RX3: `listen` failing with EACCES or EADDRINUSE on EVERY port: tier 4 with `pool=exhausted`, one pool log line, no partial entry, no crash", async () => {
+    const h = await harness({ n: 4, bindHost: "192.0.2.77" });
+    const attempted = injectBindFaults(new Map([0, 1, 2, 3].map((i) => [h.range.from + i, i % 2 === 0 ? "EACCES" : "EADDRINUSE"] as [number, string])));
+    const routeLogs: string[] = [];
+    const route = await createMintRoute({ pool: h.pool, store: h.store, manager: h.manager, range: h.range, ipDnsSuffix: "sslip.io", log: (l) => routeLogs.push(l) });
+    cleanups.push(() => route.app.close());
+    const res = await route.mint("s1", "t1", "192.0.2.77:8000");
+    expect(res.statusCode).toBe(200);
+    expect(res.json().tier).toBe(4);
+    expect(attempted).toHaveLength(4);
+    expect(h.pool.heldPorts()).toEqual([]);
+    for (let p = h.range.from; p <= h.range.to; p++) expect(h.store.findByPoolPort(p), String(p)).toBeNull(); // no partial tier-3 entry
+    expect(h.store.size()).toBe(1); // only the tier-4 capability the fall-through minted
+    expect(h.logs.filter((l) => l.includes("pool exhausted"))).toHaveLength(1);
+    const lines = routeLogs.filter((l) => l.startsWith("[live-preview] mint "));
+    expect(lines.filter((l) => l.includes(" pool="))).toHaveLength(1);
+    expect(lines.at(-1)).toMatch(/principal=session pool=exhausted$/);
+    expect(res.body + routeLogs.join("\n")).not.toMatch(/EACCES|EADDRINUSE/);
   });
 });

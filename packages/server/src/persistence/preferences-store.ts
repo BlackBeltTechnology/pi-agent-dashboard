@@ -500,9 +500,11 @@ export function createPreferencesStore(
      * Configured custom-event-group defaults (group id → default visibility),
      * read from the groups file at composition time. Seeds `backfillDisplayPrefs`
      * and the `setDisplayPrefs` base literal so no group gate is ever `undefined`.
-     * See change: add-custom-event-group-filters.
+     * A function is read at each use, so plugin groups merged after this store
+     * was built (restart-to-apply boot merge) still seed. See changes:
+     * add-custom-event-group-filters, externalize-flows-and-subagents (D4).
      */
-    customEventGroupDefaults?: Record<string, boolean>;
+    customEventGroupDefaults?: Record<string, boolean> | (() => Record<string, boolean>);
     /**
      * One-time seed for a never-stored Claude subscription compat switch:
      * `true`/`false` = whether pi's auth.json holds an `anthropic` credential;
@@ -512,9 +514,11 @@ export function createPreferencesStore(
     hasAnthropicCredential?: () => boolean | undefined;
   } = {},
 ): PreferencesStore {
-  // Resolved once per process — the groups file is restart-to-apply (design D6).
-  const seededCustomEventGroupDefaults: Record<string, boolean> = {
-    ...(deps.customEventGroupDefaults ?? {}),
+  // Read through a getter at each use: plugin groups merge after this store is
+  // built, before `listen`; the groups file is otherwise restart-to-apply (design D6).
+  const groupDefaults = (): Record<string, boolean> => {
+    const d = deps.customEventGroupDefaults;
+    return { ...(typeof d === "function" ? d() : (d ?? {})) };
   };
   const data: PreferencesData = readJsonFile<PreferencesData>(filePath, {
     sessionOrder: {},
@@ -557,9 +561,9 @@ export function createPreferencesStore(
   let workspaces: Workspace[] = rawWorkspaces.map(normalizeWorkspaceOnLoad);
   let displayPrefs: DisplayPrefs | undefined = backfillDisplayPrefs(
     data.displayPrefs
-      ? migrateLegacyCustomEntryFallback(data.displayPrefs, deps.customEventGroupDefaults)
+      ? migrateLegacyCustomEntryFallback(data.displayPrefs, groupDefaults())
       : data.displayPrefs,
-    deps.customEventGroupDefaults,
+    groupDefaults(),
   );
   // The load-time migration + seeding must be DURABLE on the load that
   // performs it — "the legacy field does not survive" and "second boot is a
@@ -1113,7 +1117,14 @@ let dirty =
     },
 
     getDisplayPrefs(): DisplayPrefs | undefined {
-      return displayPrefs ? { ...displayPrefs, toolCalls: { ...displayPrefs.toolCalls } } : undefined;
+      // Gates of groups merged after load (plugin groups) read their default until set.
+      return displayPrefs
+        ? {
+            ...displayPrefs,
+            toolCalls: { ...displayPrefs.toolCalls },
+            customEventGroups: { ...groupDefaults(), ...displayPrefs.customEventGroups },
+          }
+        : undefined;
     },
 
     getOpenSpecUpdateSignature(cwd: string): string | undefined {
@@ -1167,7 +1178,7 @@ let dirty =
         toolResults: false,
         turnMetadata: false,
         debugTools: false,
-        toolCalls: { read: false, bash: false, edit: false, agent: false, generic: false },
+        toolCalls: { read: false, bash: false, edit: false, generic: false },
         reasoningAutoCollapseMs: 30000,
         keepReasoningOpenUntilTurnEnds: false,
         toolGroupDefaultCollapsed: false,
@@ -1179,7 +1190,7 @@ let dirty =
         // Documented exception to the all-`false` base: the default is ON.
         // See change: add-fluid-chat-motion.
         chatMotion: true,
-        customEventGroups: { ...seededCustomEventGroupDefaults },
+        customEventGroups: groupDefaults(),
       };
       const merged: DisplayPrefs = {
         tokenStatsBar: partial.tokenStatsBar ?? base.tokenStatsBar,
@@ -1202,7 +1213,10 @@ let dirty =
         notifyMinLevel: partial.notifyMinLevel ?? base.notifyMinLevel,
         reasoningInlineFlow: partial.reasoningInlineFlow ?? base.reasoningInlineFlow,
         chatMotion: partial.chatMotion ?? base.chatMotion,
-        customEventGroups: mergeCustomEventGroupPrefs(base.customEventGroups, partial.customEventGroups),
+        customEventGroups: mergeCustomEventGroupPrefs(
+          { ...groupDefaults(), ...base.customEventGroups },
+          partial.customEventGroups,
+        ),
       };
       displayPrefs = merged;
       scheduleSave();

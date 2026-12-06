@@ -20,19 +20,29 @@ function registryFromGenerated() {
   return registry;
 }
 
+// The externalized plugins (subagents, flows) are asserted only while they are in the generated registry (absent in
+// the removal tree, where it is regenerated without them). See change: externalize-flows-and-subagents (task 5.4).
+const EXPECTED: Array<{ id: string; eventTypes: string[]; sample: string }> = [
+  { id: "subagents", eventTypes: ["subagent_*"], sample: "subagent_entry" },
+  { id: "flows", eventTypes: ["flow_*"], sample: "flow_step" },
+];
+const inRegistry = (id: string) => PLUGIN_REGISTRY.some((e) => e.manifest.id === id);
+
 describe("generated plugin registry › eventTypes", () => {
-  it("subagents declares subagent_* and flows declares flow_*", () => {
+  it("every registered plugin among subagents/flows declares its owned event types", () => {
     const byId = new Map(PLUGIN_REGISTRY.map((e) => [e.manifest.id, e.manifest]));
-    expect(byId.get("subagents")?.eventTypes).toEqual(["subagent_*"]);
-    expect(byId.get("flows")?.eventTypes).toEqual(["flow_*"]);
+    for (const { id, eventTypes } of EXPECTED.filter((e) => inRegistry(e.id))) {
+      expect(byId.get(id)?.eventTypes).toEqual(eventTypes);
+    }
   });
 
-  it("owner lookup resolves flow_/subagent_ types and ignores near-misses, even when plugins are disabled", () => {
+  it("owner lookup resolves registered plugins' types and ignores near-misses, even when plugins are disabled", () => {
     const registry = registryFromGenerated();
     registry.setEnabledSet(new Set());
     const owners = registry.getEventTypeOwners();
-    expect(matchEventTypeOwner(owners, "flow_step")?.ownerId).toBe("flows");
-    expect(matchEventTypeOwner(owners, "subagent_entry")?.ownerId).toBe("subagents");
+    for (const { id, sample } of EXPECTED.filter((e) => inRegistry(e.id))) {
+      expect(matchEventTypeOwner(owners, sample)?.ownerId).toBe(id);
+    }
     expect(matchEventTypeOwner(owners, "subagentx")).toBeUndefined();
   });
 });

@@ -29,6 +29,14 @@ const K = {
 
 /** Maximum ports in the tier-3 pool (P4 cap). */
 export const PREVIEW_POOL_MAX_PORTS = 100;
+/**
+ * Built-in tier-3 range used when `portPool` is absent (exactly the 100-port cap). `mockup-loop` is published
+ * standalone and mirrors this constant; a parity test keeps them equal.
+ * See change: enable-remote-preview-origins-by-default (D1).
+ */
+export const PREVIEW_POOL_DEFAULT = "18600-18699";
+/** `portPool` value that opts out of tier 3 only (no fallback to {@link PREVIEW_POOL_DEFAULT}). */
+const PORT_POOL_OFF = "off";
 /** Length of a base32 capability label (160-bit token id → 26 chars, D2). */
 export const PREVIEW_LABEL_LENGTH = 26;
 const LABEL_SHAPE = /^[a-z2-7]{26}$/;
@@ -45,7 +53,11 @@ export interface PreviewWildcardConfig {
 export interface PreviewOriginsConfig {
   enabled: boolean;
   wildcard?: PreviewWildcardConfig;
-  portPool?: string;
+  /**
+   * Absent → the resolver applies {@link PREVIEW_POOL_DEFAULT}. `false` = tier 3 off (`"off"` or an invalid
+   * value, which has an issue line); the resolver never falls back to the default for it.
+   */
+  portPool?: string | false;
   ipDnsSuffix?: string;
 }
 
@@ -148,6 +160,19 @@ function parseWildcard(raw: unknown, issues: PreviewOriginsIssue[]): PreviewWild
   return { suffix: suffix.suffix, forHosts, scheme, ...(port !== undefined ? { port } : {}) };
 }
 
+/** `portPool` value → range string, or `false` (`"off"` / invalid, never the default range: a typo must not silently open one). */
+function parsePoolValue(raw: unknown, issues: PreviewOriginsIssue[]): string | false {
+  if (raw === PORT_POOL_OFF) return false;
+  if (typeof raw !== "string") {
+    issues.push({ keys: [K.portPool], message: `${K.portPool} must be a string "a-b" or "off"; tier 3 (port pool) disabled` });
+    return false;
+  }
+  const p = parsePortPool(raw);
+  if (p.ok) return raw;
+  issues.push({ keys: [K.portPool], message: `${K.portPool} ${p.reason}; tier 3 (port pool) disabled` });
+  return false;
+}
+
 /** Shape + syntax validation. Pure; never throws. */
 export function parsePreviewOrigins(raw: unknown): ParsedPreviewOrigins {
   const issues: PreviewOriginsIssue[] = [];
@@ -172,15 +197,7 @@ export function parsePreviewOrigins(raw: unknown): ParsedPreviewOrigins {
     const w = parseWildcard(raw.wildcard, issues);
     if (w) value.wildcard = w;
   }
-  if (raw.portPool !== undefined) {
-    if (typeof raw.portPool !== "string") {
-      issues.push({ keys: [K.portPool], message: `${K.portPool} must be a string "a-b"; tier 3 (port pool) disabled` });
-    } else {
-      const p = parsePortPool(raw.portPool);
-      if (p.ok) value.portPool = raw.portPool;
-      else issues.push({ keys: [K.portPool], message: `${K.portPool} ${p.reason}; tier 3 (port pool) disabled` });
-    }
-  }
+  if (raw.portPool !== undefined) value.portPool = parsePoolValue(raw.portPool, issues);
   if (raw.ipDnsSuffix !== undefined) {
     if (typeof raw.ipDnsSuffix !== "string") {
       issues.push({ keys: [K.ipDnsSuffix], message: `${K.ipDnsSuffix} must be a string; tier 4 (ip-dns) disabled` });
@@ -226,6 +243,8 @@ export interface ResolvedPreviewOrigins {
   enabled: boolean;
   wildcard?: PreviewWildcardConfig;
   portPool?: string;
+  /** True when `portPool` is the built-in {@link PREVIEW_POOL_DEFAULT} (no `portPool` configured). */
+  portPoolDefault?: boolean;
   pool?: { from: number; to: number };
   ipDnsSuffix?: string;
   /**
@@ -267,6 +286,37 @@ function findOverlap(
     }
   }
   return undefined;
+}
+
+/**
+ * Tier-3 range: `false` (off / invalid) = none and NO fallback; absent = {@link PREVIEW_POOL_DEFAULT}. The reserved-port
+ * overlap check applies to the default too, so a dashboard port inside it disables tier 3 with an issue line.
+ */
+function resolvePool(
+  configured: string | false | undefined,
+  ctx: PreviewOriginsContext,
+  issues: PreviewOriginsIssue[],
+): { raw: string; range: PoolRange; isDefault: boolean } | undefined {
+  const isDefault = configured === undefined;
+  const raw = isDefault ? PREVIEW_POOL_DEFAULT : configured;
+  if (!raw) return undefined;
+  const p = parsePortPool(raw);
+  if (!p.ok) return undefined;
+  const reserved: [string, number | undefined][] = [
+    ["port", ctx.port],
+    ["piPort", ctx.piPort],
+    ["tls.port", ctx.tlsPort],
+    ["modelProxy.secondPort", ctx.modelProxyPort],
+  ];
+  const hit = reserved.find(([, n]) => n !== undefined && n >= p.range.from && n <= p.range.to);
+  if (hit) {
+    issues.push({
+      keys: [hit[0]],
+      message: `${K.portPool} ${raw}${isDefault ? " (default)" : ""} contains the ${hit[0]} (${hit[1]}); tier 3 (port pool) disabled`,
+    });
+    return undefined;
+  }
+  return { raw, range: p.range, isDefault };
 }
 
 /** Overlap validation against live server state. Pure; never throws. */
@@ -318,27 +368,12 @@ export function resolvePreviewOrigins(config: PreviewOriginsConfig, ctx: Preview
     }
   }
 
-  if (config.portPool) {
-    const p = parsePortPool(config.portPool);
-    if (p.ok) {
-      const reserved: [string, number | undefined][] = [
-        ["port", ctx.port],
-        ["piPort", ctx.piPort],
-        ["tls.port", ctx.tlsPort],
-        ["modelProxy.secondPort", ctx.modelProxyPort],
-      ];
-      const hit = reserved.find(([, n]) => n !== undefined && n >= p.range.from && n <= p.range.to);
-      if (hit) {
-        issues.push({
-          keys: [hit[0]],
-          message: `${K.portPool} ${config.portPool} contains the ${hit[0]} (${hit[1]}); tier 3 (port pool) disabled`,
-        });
-      } else {
-        out.portPool = config.portPool;
-        out.pool = p.range;
-        out.tiers.push(3);
-      }
-    }
+  const pool = resolvePool(config.portPool, ctx, issues);
+  if (pool) {
+    out.portPool = pool.raw;
+    if (pool.isDefault) out.portPoolDefault = true;
+    out.pool = pool.range;
+    out.tiers.push(3);
   }
 
   if (config.ipDnsSuffix) {
@@ -357,9 +392,10 @@ export function resolvePreviewOrigins(config: PreviewOriginsConfig, ctx: Preview
   return out;
 }
 
-/** Boot line fragment, e.g. `1, 3(8100-8199), 5`. */
-export function formatTierSet(r: Pick<ResolvedPreviewOrigins, "tiers" | "portPool">): string {
-  return r.tiers.map((t) => (t === 3 && r.portPool ? `3(${r.portPool})` : String(t))).join(", ");
+/** Boot line fragment, e.g. `1, 3(8100-8199), 5`; a defaulted range reads `3(18600-18699 default)`. */
+export function formatTierSet(r: Pick<ResolvedPreviewOrigins, "tiers" | "portPool" | "portPoolDefault">): string {
+  const pool = r.portPool ? `${r.portPool}${r.portPoolDefault ? " default" : ""}` : undefined;
+  return r.tiers.map((t) => (t === 3 && pool ? `3(${pool})` : String(t))).join(", ");
 }
 
 /** Last two DNS labels of a bare host (`a.b.example.com` → `example.com`); `null` for IPs / single labels. */
@@ -389,7 +425,7 @@ export function previewParentDomainSharers(suffix: string, forHosts: readonly un
 }
 
 function signature(r: ResolvedPreviewOrigins): string {
-  return JSON.stringify([r.enabled, r.tiers, r.wildcard ?? null, r.portPool ?? null, r.ipDnsSuffix ?? null, r.issues.map((i) => i.message)]);
+  return JSON.stringify([r.enabled, r.tiers, r.wildcard ?? null, r.portPool ?? null, r.portPoolDefault ?? false, r.ipDnsSuffix ?? null, r.issues.map((i) => i.message)]);
 }
 
 /** True when the validation result or the resolved tier set differs (Q20: log only then). */

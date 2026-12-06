@@ -12,7 +12,7 @@ import {
 } from "@blackbelt-technology/pi-dashboard-shared/event-forward-declaration.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { PluginForwardRegistry } from "../../../../extension/src/plugin-event-forward-registry.js";
-import { FLOW_RUN_DECLARATION, FLOW_REPLAY_ENTRY_TYPES } from "../flow-event-forward.js";
+import { FLOW_REPLAY_ENTRY_TYPES, FLOW_RUN_DECLARATION } from "../flow-event-forward.js";
 import activate from "../index.js";
 
 function fakePi() {
@@ -288,5 +288,16 @@ describe("flows-plugin bridge: flow_open tool", () => {
     expect(calls).toEqual([{ path: path.resolve("/w", "flows/a") }]);
     expect((await tool.execute("1", {})).details).toEqual({ status: "refused", reason: "invalid-arguments" });
     expect((await tool.execute("1", { flow: "a:b", path: "x" })).details).toEqual({ status: "refused", reason: "invalid-arguments" });
+  });
+});
+
+describe("flows-plugin bridge: ask_user argument alias (E33)", () => {
+  it("registers allowCustom → allowOther through the generic seam on activate", async () => {
+    const seams = await import("@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/bridge-seams.js");
+    seams.clearAskUserArgAliases();
+    expect(seams.getAskUserArgAliases()).toEqual([]);
+    activate(fakePi());
+    expect(seams.getAskUserArgAliases()).toEqual(["allowCustom"]);
+    seams.clearAskUserArgAliases();
   });
 });

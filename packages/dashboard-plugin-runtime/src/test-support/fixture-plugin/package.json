@@ -1,0 +1,16 @@
+{
+  "name": "fixture-plugin-dir",
+  "version": "0.0.0",
+  "private": true,
+  "description": "TEST FIXTURE ONLY — on-disk plugin directory (manifest only) that core tests read in place of a first-party plugin. Not a workspace package (nested below packages/*), never published, never loaded.",
+  "pi-dashboard-plugin": {
+    "id": "fixture",
+    "fixture": true,
+    "displayName": "Fixture Plugin (test)",
+    "priority": 100,
+    "eventTypes": ["fixture_*"],
+    "replayEntryTypes": ["fixture-event", "fixture-run-close"],
+    "emits": ["fixture:set-flag"],
+    "claims": []
+  }
+}

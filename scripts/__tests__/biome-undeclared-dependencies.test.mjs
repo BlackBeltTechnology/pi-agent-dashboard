@@ -127,7 +127,7 @@ describe('the oracle actually runs the rule (X4)', () => {
 
   it('pins the --only asymmetry that makes it an invalid oracle here', () => {
     // A build/config file the override silences must still report under --only.
-    const target = 'packages/flows-plugin/vitest.config.ts';
+    const target = 'packages/goal-plugin/vitest.config.ts'; // any plugin's config (flows-plugin is externalized; see change: externalize-flows-and-subagents task 5.4)
     const withOnly = lintDiagnostics(['lint', `--only=correctness/${'noUndeclaredDependencies'}`, target]);
     const plain = lintDiagnostics(['lint', target]);
 

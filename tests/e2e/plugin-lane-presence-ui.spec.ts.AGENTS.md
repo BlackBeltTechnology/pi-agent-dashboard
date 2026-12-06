@@ -1,0 +1,3 @@
+# plugin-lane-presence-ui.spec.ts — index
+
+L3 F10 (change: externalize-flows-and-subagents, test-plan #F10, task 7.27). Runs in default harness, runtime lane and absent lane (`PW_E2E_LANE`). Present: FLOWS dock chip (`flows-context-group`), Settings › General `card-sections-global-flows` switch, View menu `Agent` checkbox (manifest `toolCallCategories`), automation board `automation-action-plf10-flows-run` reads `flow nightly`. Absent: none of the three, summary falls back to `flows.run`; 0 console errors, 0 error cards. Seeds automation `plf10-flows-run` via REST (cron Feb 31), deleted in `afterAll`.

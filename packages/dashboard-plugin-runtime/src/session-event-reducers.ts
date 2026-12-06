@@ -3,7 +3,7 @@
  * the shell's pure event reducer.
  *
  * Registration is DECLARATIVE (design D5 item 6): a plugin's client entry
- * exports `sessionEventReducer` / `toolRowFinalizers`; the generated registry
+ * exports `sessionEventReducer` / `toolRowFinalizers` / `customEntryProjectors`; the generated registry
  * carries them and the shell calls `registerSessionEventReducer` /
  * `registerToolRowFinalizer` (`./host`) on the plugin's behalf — there is no
  * import side effect, and a test can build the same registry. The public
@@ -86,6 +86,23 @@ export interface ToolRowFinalizer<S = unknown> {
   onTurnSettled?(state: S, event: SessionEventLike, opts?: ToolRowFinalizerOpts<S>): S | undefined;
 }
 
+/**
+ * A plugin's projector for the body of one custom entry type. The shell's
+ * reducer applies `project(content)` BEFORE it extracts + truncates the entry
+ * body for display, so a plugin can shrink a payload whose head (status/result)
+ * would otherwise be lost to tail-keeping truncation. Pure and synchronous; a
+ * throw falls back to the raw content. See change: externalize-flows-and-subagents (D14).
+ */
+export interface CustomEntryProjector {
+  /** Custom entry type this projector owns (e.g. `"my-plugin:run"`). */
+  customType: string;
+  project(content: unknown): unknown;
+}
+
+interface ProjectorEntry {
+  pluginId: string;
+  projector: CustomEntryProjector;
+}
 interface SliceEntry {
   pluginId: string;
   slice: SessionEventReducerSlice<never>;
@@ -98,6 +115,7 @@ interface FinalizerEntry {
 let slices: SliceEntry[] = [];
 let finalizers: FinalizerEntry[] = [];
 // `null` = filter inactive (every registration applies); matches `SlotRegistry`.
+let projectors: ProjectorEntry[] = [];
 let enabledSet: ReadonlySet<string> | null = null;
 
 /** Register (or replace) the slice a plugin contributes. One slice per plugin id. */
@@ -113,10 +131,19 @@ export function registerToolRowFinalizer<S = unknown>(pluginId: string, finalize
   ];
 }
 
+/** Register (or replace) the projector a plugin contributes for `projector.customType`. */
+export function registerCustomEntryProjector(pluginId: string, projector: CustomEntryProjector): void {
+  projectors = [
+    ...projectors.filter((e) => !(e.pluginId === pluginId && e.projector.customType === projector.customType)),
+    { pluginId, projector },
+  ];
+}
+
 /** Drop every slice and finalizer a plugin registered (runtime plugin unload). */
 export function unregisterSessionReducers(pluginId: string): void {
   slices = slices.filter((e) => e.pluginId !== pluginId);
   finalizers = finalizers.filter((e) => e.pluginId !== pluginId);
+  projectors = projectors.filter((e) => e.pluginId !== pluginId);
 }
 
 /**
@@ -140,6 +167,11 @@ export function findSessionEventReducer<S = unknown>(eventType: string): Session
     }
   }
   return undefined;
+}
+
+/** The enabled plugin's projector for `customType` (first registration wins) with its owning plugin id, or undefined. */
+export function findCustomEntryProjector(customType: string): { pluginId: string; projector: CustomEntryProjector } | undefined {
+  return projectors.find((e) => e.projector.customType === customType && isEnabled(e.pluginId));
 }
 
 /** The enabled plugin's finalizer for `toolName`, or undefined. */
@@ -191,5 +223,6 @@ export function findPluginSessionReducers<S = unknown>(
 export function __resetSessionReducersForTests(): void {
   slices = [];
   finalizers = [];
+  projectors = [];
   enabledSet = null;
 }

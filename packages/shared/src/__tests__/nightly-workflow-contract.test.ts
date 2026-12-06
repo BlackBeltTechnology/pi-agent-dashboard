@@ -3,8 +3,9 @@
  * rehearsal (changes: add-nightly-verdaccio-build, schedule-release-rehearsal).
  *
  * Scanned files: `nightly.yml` plus every local reusable workflow it calls
- * through `uses: ./.github/workflows/<file>` (today `_electron-build.yml` and
- * `_smoke.yml`; the set is derived from `nightly.yml`, never listed here).
+ * through `uses: ./.github/workflows/<file>` (today `_electron-build.yml`,
+ * `_runtime-asset.yml` and `_smoke.yml`; the set is derived from `nightly.yml`,
+ * never listed here).
  *
  * Safety (the nightly's hard requirement: ZERO public npm writes, NO release
  * side effects), checked on every scanned file:
@@ -16,7 +17,7 @@
  *     `nightly.yml` is loopback (anchored: `localhost.evil.com` fails).
  *
  * Rehearsal shape (`nightly.yml` jobs: resolve, verify-publish, knip,
- * install-load, electron, smoke, report):
+ * install-load, electron, runtime-asset, smoke, report):
  *   - one active daily cron; no `concurrency` key (design D6);
  *   - top-level `permissions` are `contents: read`; only `report` writes issues;
  *   - `report.needs` is every other job, `report.if` is `always()`, and its
@@ -26,7 +27,12 @@
  *   - `verify-publish` gates no job, publishes no bulk `npm publish
  *     --workspaces`, and upgrades npm before `pnpm install`, `npm pkg set` and
  *     the publish script; `smoke` is `_smoke.yml` at `github.sha` and the
- *     smoke matrix is defined once.
+ *     smoke matrix is defined once;
+ *   - `runtime-asset` calls `_runtime-asset.yml` at `github.sha` with a
+ *     non-empty loopback `registry_url` and never waits for `verify-publish`;
+ *     the callee uploads only when `registry_url` is empty, isolates the
+ *     `pub/` pnpm store, and has no `shell:` / `continue-on-error` (change:
+ *     rehearse-runtime-asset-matrix).
  *
  * If this test fails, the nightly is at risk of polluting public npm, cutting
  * an unintended Release, or going dark without anyone noticing: revert the
@@ -156,7 +162,7 @@ type Job = {
   uses?: string;
   with?: Record<string, unknown>;
   permissions?: Record<string, string>;
-  steps?: Array<{ uses?: string; run?: string }>;
+  steps?: Array<{ name?: string; uses?: string; run?: string; if?: string; shell?: string; env?: Record<string, unknown>; "working-directory"?: string; "continue-on-error"?: unknown }>;
 };
 
 /** Local reusable workflows a workflow calls through `uses: ./.github/workflows/<file>` (outside comments). */
@@ -234,6 +240,42 @@ function rehearsalViolations(nightly: string, callees: Record<string, string>): 
   if (smoke?.uses !== "./.github/workflows/_smoke.yml") out.push("smoke: job must be `uses: ./.github/workflows/_smoke.yml`");
   else if (String(smoke.with?.ref ?? "").trim() !== "${{ github.sha }}") out.push("smoke: `ref` must be `${{ github.sha }}` (the commit the rest of the night tests)");
   for (const id of Object.keys(doc.jobs)) if (id.startsWith("standalone-install-smoke")) out.push(`smoke: nightly.yml must not define ${id} itself`);
+  // Runtime-asset rehearsal (rehearse-runtime-asset-matrix D1/D6), checked on
+  // the parsed YAML so a flow-style `with:` cannot hide a public registry.
+  const ra = doc.jobs["runtime-asset"];
+  if (!ra) out.push("runtime-asset: nightly.yml must define job runtime-asset (the release's runtime-asset legs, rehearsed)");
+  else {
+    if (ra.uses !== "./.github/workflows/_runtime-asset.yml") out.push("runtime-asset: job must be `uses: ./.github/workflows/_runtime-asset.yml`");
+    if (asList(ra.needs).includes("verify-publish")) out.push("runtime-asset: needs must not include verify-publish (independent of the npm canary)");
+    const reg = ra.with?.registry_url;
+    if (typeof reg !== "string" || reg.trim() === "" || !LOOPBACK.test(reg.trim()))
+      out.push(`runtime-asset: with.registry_url must be a non-empty loopback URL (got ${JSON.stringify(reg)})`);
+    if (String(ra.with?.ref ?? "").trim() !== "${{ github.sha }}") out.push(`runtime-asset: with.ref must be \`\${{ github.sha }}\` (got ${JSON.stringify(ra.with?.ref)})`);
+  }
+  const calleeText = callees["_runtime-asset.yml"];
+  if (calleeText !== undefined) {
+    const cdoc = parseYaml(calleeText) as { jobs?: Record<string, Job> };
+    for (const [jid, job] of Object.entries(cdoc.jobs ?? {})) {
+      (job.steps ?? []).forEach((st, i) => {
+        const label = `_runtime-asset.yml ${jid} step ${i} (${st.name ?? st.uses ?? st.run ?? "?"})`;
+        if (st.shell !== undefined) out.push(`${label}: no shell override (got shell: ${st.shell})`);
+        if (st["continue-on-error"] !== undefined) out.push(`${label}: no continue-on-error`);
+        const isInstall = /^pnpm install\b/.test(String(st.run ?? ""));
+        const store = st.env?.npm_config_store_dir;
+        if (isInstall && st["working-directory"] === "pub" && (store === undefined || String(store).trim() === ""))
+          out.push(`${label}: the pub/ install must set npm_config_store_dir (own store)`);
+        // The publish's prepack re-runs the client vite build: the default heap
+        // (~2 GB on macOS runners) OOMs there (nightly run 46847728154).
+        const buildsClient = /^pnpm (install|run build)\b|nightly-verdaccio-publish\.mjs/.test(String(st.run ?? ""));
+        if (buildsClient && st["working-directory"] === "pub" && !/--max-old-space-size=\d+/.test(String(st.env?.NODE_OPTIONS ?? "")))
+          out.push(`${label}: a pub/ install/build/publish step must raise the heap (env NODE_OPTIONS --max-old-space-size)`);
+        if (isInstall && st["working-directory"] === undefined && store !== undefined)
+          out.push(`${label}: the root install must not set npm_config_store_dir (cold store, as in the release)`);
+        if (String(st.uses ?? "").startsWith("actions/upload-artifact") && String(st.if ?? "").trim() !== "inputs.registry_url == ''")
+          out.push(`${label}: upload step must be gated by exactly \`if: inputs.registry_url == ''\` (rehearsal never uploads; got ${JSON.stringify(st.if)})`);
+      });
+    }
+  }
   // Registry values are loopback, every one of them.
   for (const l of code) {
     const m = /\b(REGISTRY|npm_config_registry|registry_url)\s*:\s*(\S+)\s*$/.exec(l);
@@ -274,8 +316,101 @@ describe("nightly.yml — release-rehearsal contract (schedule-release-rehearsal
 
   it("E60: the real nightly.yml and the files it calls satisfy every rule", () => {
     const { nightly, callees } = real();
-    expect(Object.keys(callees).sort()).toEqual(["_electron-build.yml", "_smoke.yml"]);
+    expect(Object.keys(callees).sort()).toEqual(["_electron-build.yml", "_runtime-asset.yml", "_smoke.yml"]);
     expect(rehearsalViolations(nightly, callees)).toEqual([]);
+  });
+
+  // ── rehearse-runtime-asset-matrix (test-plan #E19–#E30) ─────────────────
+  const RA_JOB = /  runtime-asset:\n    needs: \[resolve\]\n    uses: \.\/\.github\/workflows\/_runtime-asset\.yml\n    with:\n      ref: \$\{\{ github\.sha \}\}\n      version: \$\{\{ needs\.resolve\.outputs\.version \}\}\n      registry_url: http:\/\/localhost:4873\n/;
+  const withCallee = (callees: Record<string, string>, text: string) => ({ ...callees, "_runtime-asset.yml": text });
+
+  it("RRAM #E19: the nightly runtime-asset job and its callee satisfy every rule", () => {
+    const { nightly, callees } = real();
+    expect(nightly).toMatch(RA_JOB);
+    expect(localCallees(nightly)).toContain("_runtime-asset.yml");
+    expect(rehearsalViolations(nightly, callees)).toEqual([]);
+  });
+
+  it("RRAM #E20: runtime-asset waiting for verify-publish fails naming both", () => {
+    const { nightly, callees } = real();
+    fires(mut(nightly, "  runtime-asset:\n    needs: [resolve]\n", "  runtime-asset:\n    needs: [resolve, verify-publish]\n"), callees, /runtime-asset: needs must not include verify-publish/);
+  });
+
+  it("RRAM #E21: a public registry_url fails naming runtime-asset and the value", () => {
+    const { nightly, callees } = real();
+    fires(mut(nightly, "      registry_url: http://localhost:4873\n\n  # ── smoke", "      registry_url: https://registry.npmjs.org\n\n  # ── smoke"), callees, /runtime-asset: with\.registry_url .*https:\/\/registry\.npmjs\.org/);
+  });
+
+  it("RRAM #E22: a missing or empty registry_url fails (rehearsal must never fall into release mode)", () => {
+    const { nightly, callees } = real();
+    fires(mut(nightly, "      registry_url: http://localhost:4873\n\n  # ── smoke", "\n  # ── smoke"), callees, /runtime-asset: with\.registry_url must be a non-empty loopback URL/);
+    fires(mut(nightly, "      registry_url: http://localhost:4873\n\n  # ── smoke", "      registry_url: ''\n\n  # ── smoke"), callees, /runtime-asset: with\.registry_url must be a non-empty loopback URL/);
+  });
+
+  it("RRAM #E23: a look-alike loopback host fails naming the value", () => {
+    const { nightly, callees } = real();
+    fires(mut(nightly, "      registry_url: http://localhost:4873\n\n  # ── smoke", "      registry_url: http://localhost.evil.com:4873\n\n  # ── smoke"), callees, /runtime-asset: with\.registry_url .*localhost\.evil\.com/);
+  });
+
+  it("RRAM #E24: a flow-style with: is parsed, not line-matched", () => {
+    const { nightly, callees } = real();
+    const flow = "  runtime-asset:\n    needs: [resolve]\n    uses: ./.github/workflows/_runtime-asset.yml\n    with: { ref: abc, version: 1.0.0-nightly.20260101.abcdef0, registry_url: https://registry.npmjs.org }\n";
+    fires(mut(nightly, RA_JOB, flow), callees, /runtime-asset: with\.registry_url/);
+  });
+
+  it("RRAM #E25: ref other than github.sha fails naming runtime-asset and ref", () => {
+    const { nightly, callees } = real();
+    fires(mut(nightly, "      ref: ${{ github.sha }}\n      version: ${{ needs.resolve.outputs.version }}\n      registry_url", "      ref: ${{ github.ref }}\n      version: ${{ needs.resolve.outputs.version }}\n      registry_url"), callees, /runtime-asset: with\.ref/);
+  });
+
+  it("RRAM #E26: report.needs without runtime-asset fails", () => {
+    const { nightly, callees } = real();
+    fires(mut(nightly, "electron, runtime-asset, smoke]", "electron, smoke]"), callees, /report: needs is missing job runtime-asset/);
+  });
+
+  it("RRAM #E27: a callee upload without the exact release-mode if fails naming the upload step", () => {
+    const { nightly, callees } = real();
+    const callee = callees["_runtime-asset.yml"];
+    const gate = "        if: inputs.registry_url == ''\n        uses: actions/upload-artifact@v4\n";
+    fires(nightly, withCallee(callees, mut(callee, gate, "        if: always()\n        uses: actions/upload-artifact@v4\n")), /Upload runtime asset \(release\)\): upload step must be gated/);
+    fires(nightly, withCallee(callees, mut(callee, gate, "        uses: actions/upload-artifact@v4\n")), /Upload runtime asset \(release\)\): upload step must be gated/);
+  });
+
+  it("RRAM #E28: continue-on-error or any shell override in the callee fails naming the step", () => {
+    const { nightly, callees } = real();
+    const callee = callees["_runtime-asset.yml"];
+    const anchor = "      - name: Install dependencies\n";
+    fires(nightly, withCallee(callees, mut(callee, anchor, `${anchor}        continue-on-error: true\n`)), /Install dependencies\): no continue-on-error/);
+    fires(nightly, withCallee(callees, mut(callee, anchor, `${anchor}        shell: pwsh\n`)), /Install dependencies\): no shell override/);
+    fires(nightly, withCallee(callees, mut(callee, anchor, `${anchor}        shell: bash\n`)), /Install dependencies\): no shell override/);
+  });
+
+  it("RRAM #E29: the pub/ install must own its store and the root install must not", () => {
+    const { nightly, callees } = real();
+    const callee = callees["_runtime-asset.yml"];
+    fires(nightly, withCallee(callees, mut(callee, /\n {10}npm_config_store_dir: .*\n/, "\n")), /publisher tree \(rehearsal\)\): the pub\/ install must set npm_config_store_dir/);
+    const anchor = "      - name: Install dependencies\n";
+    fires(nightly, withCallee(callees, mut(callee, anchor, `${anchor}        env:\n          npm_config_store_dir: /tmp/s\n`)), /Install dependencies\): the root install must not set npm_config_store_dir/);
+  });
+
+  it("RRAM #E29b: a pub/ install, build or Verdaccio publish without a raised heap fails", () => {
+    const { nightly, callees } = real();
+    const callee = callees["_runtime-asset.yml"];
+    for (const name of ["Install the publisher tree (rehearsal)", "Build the publisher tree (rehearsal)", "Publish workspaces to Verdaccio (rehearsal)"]) {
+      const start = callee.indexOf(`      - name: ${name}\n`);
+      const end = callee.indexOf("\n      - ", start + 1);
+      const block = callee.slice(start, end);
+      const stripped = block.replace(/\n {10}NODE_OPTIONS: .*/, "");
+      expect(stripped).not.toBe(block);
+      fires(nightly, withCallee(callees, mut(callee, block, stripped)), new RegExp(`${name.replace(/[()]/g, "\\$&")}\\): a pub/ install/build/publish step must raise the heap`));
+    }
+  });
+
+  it("RRAM #E30: an npm publish in the callee fails naming _runtime-asset.yml", () => {
+    const { nightly, callees } = real();
+    const callee = callees["_runtime-asset.yml"];
+    const anchor = "      - name: Install dependencies\n";
+    fires(nightly, withCallee(callees, mut(callee, anchor, `      - run: npm publish --workspaces\n${anchor}`)), /_runtime-asset\.yml: no npm publish/);
   });
 
   it("E29: a commented-out cron fails", () => {
@@ -322,7 +457,7 @@ describe("nightly.yml — release-rehearsal contract (schedule-release-rehearsal
 
   it("E37: report.needs without knip fails naming knip", () => {
     const { nightly, callees } = real();
-    fires(mut(nightly, "needs: [resolve, verify-publish, knip, install-load, electron, smoke]", "needs: [resolve, verify-publish, install-load, electron, smoke]"), callees, /report: needs is missing job knip/);
+    fires(mut(nightly, "needs: [resolve, verify-publish, knip, install-load, electron, runtime-asset, smoke]", "needs: [resolve, verify-publish, install-load, electron, runtime-asset, smoke]"), callees, /report: needs is missing job knip/);
   });
 
   it("E38: a new job that report does not wait for fails naming it", () => {

@@ -622,7 +622,6 @@ The dashboard integrates tightly with a small, curated set of pi extensions — 
 | `pi-dashboard-subagents` | `npm:@blackbelt-technology/pi-dashboard-subagents` | optional | `Agent` tool card UI, subagent inspector (inline expand + popout), agent-md path display |
 | `pi-flows` | `npm:@blackbelt-technology/pi-flows` | strongly suggested | Flow dashboard, role aliases (`@planning`, `@coding`, …), subagent / flow_write / flow_results / agent_write / ask_user / skill_read / finish tools |
 | `pi-web-access` | `npm:pi-web-access` | strongly suggested | `web_search`, `code_search`, `fetch_content`, `get_search_content` |
-| `pi-agent-browser` | `npm:pi-agent-browser` | optional | `browser` tool (open, snapshot, click, screenshot) |
 
 **Claude subscription requests.** Anthropic bills subscription requests as extra usage when pi's docs prompt names pi packages. Turn on **Settings ▸ Providers ▸ Claude subscription compat** (global preference `claudeSubscriptionCompat`, default off; needs the Flows plugin). 
 
@@ -669,6 +668,10 @@ pi install npm:<package> --scope global
 - **Client UI** of a prebuilt plugin (manifest `clientBundle`) is loaded at runtime only after a local operator trusts that exact build: the grant pins the bundle's content hash (`auth.trustedPlugins`). A rebuilt bundle needs a fresh grant ("Trust this version").
 
 Details: [`docs/runtime-plugin-clients.md`](docs/runtime-plugin-clients.md) and [`docs/publishing-plugins.md`](docs/publishing-plugins.md).
+
+#### Flows and subagents UI
+
+Flows and subagents UI ship bundled (`packages/flows-plugin`, `packages/subagents-plugin`); no separate install. Without those plugins (removal tree), `Agent` rows show a generic summary and no FLOWS subcard. Optional: deliver the plugins as pi packages at runtime. Grant server trust (`POST /api/plugins/:id/trust {"server": true}`, restart), then pin the client bundle (`POST /api/plugins/:id/trust {"sha256": "<hex>"}`). See [`docs/runtime-plugin-clients.md`](docs/runtime-plugin-clients.md) "Optional runtime delivery of pi-package plugins".
 
 ---
 
@@ -988,7 +991,7 @@ This runs CI, publishes to npm with `--provenance` for supply-chain transparency
 
 | Runner | Platform | Outputs |
 |--------|----------|---------|
-| `macos-14` | macOS arm64 | `.dmg` (Apple Silicon) |
+| `macos-latest` | macOS arm64 | `.dmg` (Apple Silicon) |
 | `macos-15-intel` | macOS x64 | `.dmg` (Intel; last GitHub-hosted x86_64 image, EOL 2027-08) |
 | `ubuntu-latest` | Linux x64 | `.deb` + `.AppImage` |
 | `ubuntu-24.04-arm` | Linux arm64 | `.deb` |

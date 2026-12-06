@@ -50,8 +50,13 @@ function makeSession(overrides: Partial<DashboardSession> = {}): DashboardSessio
   };
 }
 
-function fullRegistry() {
+// The FLOWS subcard is the flows plugin's declared card section (manifest `cardSections`); the claim's plugin id
+// is the declaring plugin. See change: externalize-flows-and-subagents (C2; test-plan E27).
+const FLOWS_SECTION = { id: "flows-claim", displayName: "Flows", cardSections: [{ id: "flows", label: "FLOWS", slot: "session-card-flows" }] };
+
+function fullRegistry(opts: { flowsDeclared?: boolean } = {}) {
   const registry = createSlotRegistry();
+  if (opts.flowsDeclared !== false) registry.registerPlugin(FLOWS_SECTION);
   const claim = (slot: string, testId: string) =>
     registry.addClaim({ pluginId: testId, priority: 100, slot: slot as never, Component: () => <span data-testid={testId}>x</span> });
   claim("session-card-badge", "status-claim");
@@ -65,11 +70,11 @@ const PROC = { pid: 1, pgid: 1, command: "vitest --watch", elapsedMs: 60_000 } a
 
 function renderCard(
   prefs: CardSectionPrefs | undefined,
-  opts: { session?: Partial<DashboardSession>; processes?: unknown[]; ctx?: Partial<CardSectionsContextValue> } = {},
+  opts: { session?: Partial<DashboardSession>; processes?: unknown[]; ctx?: Partial<CardSectionsContextValue>; flowsDeclared?: boolean } = {},
 ) {
   const onSelect = vi.fn();
   const card = (
-    <PluginContextProvider registry={fullRegistry()}>
+    <PluginContextProvider registry={fullRegistry({ flowsDeclared: opts.flowsDeclared })}>
       <SessionCard
         session={makeSession(opts.session)}
         selectedId={undefined}
@@ -192,6 +197,31 @@ describe("SessionCard desktop gating", () => {
   it("does not affect another folder", () => {
     renderCard({ folders: { "/other": { git: false } } });
     expect(hasGitRow()).toBe(true);
+  });
+});
+
+// See change: externalize-flows-and-subagents (test-plan E27).
+describe("plugin-declared sections (flows)", () => {
+  it("hides the FLOWS subcard when its declared section is stored hidden", () => {
+    renderCard({ global: { flows: false } });
+    expect(hasTitle("FLOWS")).toBe(false);
+  });
+
+  it("renders no FLOWS subcard when the plugin declares no section, even with a claim in the slot", () => {
+    renderCard({}, { flowsDeclared: false });
+    expect(hasTitle("FLOWS")).toBe(false);
+    expect(screen.queryByTestId("flows-claim")).toBeNull();
+  });
+
+  it("with the plugin absent the stored value is untouched by resolution", () => {
+    const prefs: CardSectionPrefs = { global: { flows: false } };
+    renderCard(prefs, { flowsDeclared: false });
+    expect(prefs).toEqual({ global: { flows: false } });
+  });
+
+  it("Focus mode on (built-in profile) hides the declared FLOWS subcard", () => {
+    renderCard({ focus: { enabled: true } });
+    expect(hasTitle("FLOWS")).toBe(false);
   });
 });
 

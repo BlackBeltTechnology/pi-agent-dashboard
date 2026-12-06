@@ -13,7 +13,13 @@
  * own live events, so forwarding would double-render beside its card. Core
  * names no plugin type. Non-`custom` entry types are likewise not ours to
  * forward. See change: update-flows-plugin (D3).
+ *
+ * The core-reserved side-thread type (`dashboard.btw`) is excluded on BOTH
+ * paths regardless of plugin declarations: it is never a chat row and never
+ * LLM context. See change: add-btw-side-thread (D3).
  */
+
+import { BTW_ENTRY_TYPE } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
 
 const NONE: ReadonlySet<string> = new Set();
 
@@ -41,7 +47,7 @@ export function toCustomEntryForward(
   const e = entry as Record<string, unknown>;
   if (e.type !== "custom") return null;
   if (typeof e.customType !== "string" || e.customType === "") return null;
-  if (hidden.has(e.customType)) return null;
+  if (e.customType === BTW_ENTRY_TYPE || hidden.has(e.customType)) return null;
   return {
     customType: e.customType,
     data: e.data,
@@ -87,7 +93,7 @@ export function toCustomMessageForward(
   // Declared-type parity with the entry path: a plugin does not send custom
   // MESSAGES of its entry type, but a spoofing customType must not lease the
   // generic card either. See change: render-inline-reasoning-and-custom-entries.
-  if (hidden.has(m.customType)) return null;
+  if (m.customType === BTW_ENTRY_TYPE || hidden.has(m.customType)) return null;
   return {
     message: {
       role: "custom",

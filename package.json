@@ -1,6 +1,6 @@
 {
   "name": "@blackbelt-technology/pi-agent-dashboard",
-  "version": "0.11.0",
+  "version": "0.12.1",
   "description": "Web dashboard for monitoring and interacting with pi agent sessions",
   "repository": {
     "type": "git",
@@ -68,8 +68,9 @@
     "postinstall": "node scripts/maybe-patch-package.cjs && node scripts/fix-pty-permissions.cjs",
     "dev": "npm run dev --workspace=@blackbelt-technology/pi-dashboard-web",
     "build": "npm run build --workspace=@blackbelt-technology/pi-dashboard-web && npm run build:app --workspace=@blackbelt-technology/pi-dashboard-team-plugin",
-    "test": "node scripts/check-subagent-boundary.mjs && npm run test:parallel && npm run test:real-process",
-    "test:parallel": "HOME=$(mktemp -d -t pi-test-XXXXXX) NODE_OPTIONS=\"--no-experimental-webstorage --localstorage-file=$(mktemp -t pi-test-ls-XXXXXX)\" vitest run",
+    "test": "node scripts/check-subagent-boundary.mjs && node scripts/check-flows-boundary.mjs && npm run test:parallel && npm run test:real-process",
+    "test:parallel": "SLOW_ARGS=$(node scripts/slow-tier-args.mjs) && HOME=$(mktemp -d -t pi-test-XXXXXX) NODE_OPTIONS=\"--no-experimental-webstorage --localstorage-file=$(mktemp -t pi-test-ls-XXXXXX)\" vitest run $SLOW_ARGS",
+    "test:slow": "FILES=$(node scripts/slow-tier-args.mjs --list) && RUN_SLOW_TESTS=1 HOME=$(mktemp -d -t pi-test-XXXXXX) NODE_OPTIONS=\"--no-experimental-webstorage --localstorage-file=$(mktemp -t pi-test-ls-XXXXXX)\" vitest run $FILES",
     "test:coverage": "HOME=$(mktemp -d -t pi-test-XXXXXX) NODE_OPTIONS=\"--no-experimental-webstorage --localstorage-file=$(mktemp -t pi-test-ls-XXXXXX)\" vitest run --coverage",
     "test:real-process": "HOME=$(mktemp -d -t pi-test-XXXXXX) NODE_OPTIONS=\"--no-experimental-webstorage --localstorage-file=$(mktemp -t pi-test-ls-XXXXXX)\" vitest run --config packages/server/vitest.real-process.config.ts",
     "test:watch": "HOME=$(mktemp -d -t pi-test-XXXXXX) NODE_OPTIONS=\"--no-experimental-webstorage --localstorage-file=$(mktemp -t pi-test-ls-XXXXXX)\" vitest",
@@ -110,6 +111,8 @@
     "test:e2e:ui": "playwright test --ui",
     "pretest:e2e:chrome": "playwright install firefox webkit",
     "test:e2e:chrome": "PW_CHANNEL=chrome playwright test",
+    "test:e2e:lane:runtime": "scripts/e2e-plugin-lane.sh runtime",
+    "test:e2e:lane:absent": "scripts/e2e-plugin-lane.sh absent",
     "test:e2e:reconnect": "PI_E2E_INDEPENDENT_SESSION=1 playwright test faux-ask",
     "test:e2e:identity": "playwright test --config playwright.identity.config.ts",
     "test:e2e:dist-only": "playwright test --config playwright.dist-only.config.ts",
@@ -128,6 +131,7 @@
     "knip:config": "node scripts/knip-config.mjs",
     "check:plugin-boundary": "node scripts/check-plugin-boundary.mjs",
     "check:subagent-boundary": "node scripts/check-subagent-boundary.mjs",
+    "check:flows-boundary": "node scripts/check-flows-boundary.mjs",
     "check:mockups": "node scripts/check-mockups.mjs",
     "check:advisory-triage": "node scripts/check-advisory-triage.mjs --xlsx",
     "build:canary": "node scripts/build-runtime-canary.mjs",
@@ -137,9 +141,9 @@
     "node": ">=26.0.0 <27"
   },
   "dependencies": {
-    "@blackbelt-technology/pi-dashboard-extension": "^0.11.0",
-    "@blackbelt-technology/pi-dashboard-server": "^0.11.0",
-    "@blackbelt-technology/pi-dashboard-web": "^0.11.0"
+    "@blackbelt-technology/pi-dashboard-extension": "^0.12.1",
+    "@blackbelt-technology/pi-dashboard-server": "^0.12.1",
+    "@blackbelt-technology/pi-dashboard-web": "^0.12.1"
   },
   "optionalDependencies": {
     "appdmg": "^0.6.6"
@@ -147,9 +151,9 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.10.0",
     "@biomejs/biome": "2.5.11",
-    "@blackbelt-technology/pi-dashboard-bus-client": "^0.11.0",
-    "@blackbelt-technology/pi-dashboard-shared": "^0.11.0",
-    "@earendil-works/pi-ai": "^1.7.0",
+    "@blackbelt-technology/pi-dashboard-bus-client": "^0.12.1",
+    "@blackbelt-technology/pi-dashboard-shared": "^0.12.1",
+    "@earendil-works/pi-ai": "^1.8.0",
     "@playwright/test": "1.62.1",
     "@types/node": "^26.4.0",
     "@vitest/coverage-v8": "4.1.11",
@@ -167,9 +171,9 @@
     "yaml": "^2.9.0"
   },
   "peerDependencies": {
-    "@earendil-works/pi-ai": ">=1.7.0",
-    "@earendil-works/pi-coding-agent": ">=1.7.0",
-    "@earendil-works/pi-tui": ">=1.7.0",
+    "@earendil-works/pi-ai": ">=1.8.0",
+    "@earendil-works/pi-coding-agent": ">=1.8.0",
+    "@earendil-works/pi-tui": ">=1.8.0",
     "typebox": ">=1.3.6"
   },
   "peerDependenciesMeta": {

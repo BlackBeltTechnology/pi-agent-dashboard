@@ -38,8 +38,15 @@ const EAGER_SLOTS = new Set([
  * `agent-teams:sidebar-folder-section` renders NOTHING itself (it only registers one folder-menu item and hosts a
  * dialog), so a pending load shows no gap; eager would put the menu icon + dialog glue into the cold chunk.
  * See change: add-agent-teams-templates-hooks (design D11).
+ * `subagents:custom-entry-renderer` (mail/run roster cards) is lazy for the same reason as agent-teams' cards:
+ * the generic card is the Suspense fallback, and eager put ~6.6 KB gz into the cold chunk over the entry cap.
+ * See change: add-designed-subagent-cards (owner decision 2026-12-06).
  */
-const HOT_SLOT_LAZY_EXCEPTIONS = new Set(["agent-teams:custom-entry-renderer", "agent-teams:sidebar-folder-section"]);
+const HOT_SLOT_LAZY_EXCEPTIONS = new Set([
+  "agent-teams:custom-entry-renderer",
+  "agent-teams:sidebar-folder-section",
+  "subagents:custom-entry-renderer",
+]);
 
 const isLazy = (c: unknown): boolean => (c as { $$typeof?: symbol } | undefined)?.$$typeof === REACT_LAZY;
 

@@ -82,3 +82,60 @@ describe("spec-collateral wiring", () => {
     }
   });
 });
+
+describe("plan-proposal step 3: fold by behaviour and confirm seams (#S15-#S20)", () => {
+  const s3 = () => flat(step(read(PLAN_PROPOSAL), "3"));
+
+  it("#S15 folds into the group owning the behaviour; integration group only for cross-group rows", () => {
+    const s = s3();
+    expect(s).toContain("group **owning the behaviour it verifies**");
+    expect(s).toContain("integration group");
+    for (const kept of ["L1", "L2", "L3", "electron", "ci", "exemplar", "Triple", "Fold-completeness gate", "Parser-safety"]) {
+      expect(s, kept).toContain(kept);
+    }
+    expect(s).toMatch(/never create a trailing group of tests that belong to earlier groups/);
+    expect(s).not.toMatch(/by level into/i);
+  });
+
+  it("#S16 parser-safety compares openspec list --json totalTasks, not a status --change count", () => {
+    const s = s3();
+    expect(s).toContain("openspec list --json");
+    expect(s).toContain("totalTasks");
+    expect(s).not.toContain("openspec status --change");
+  });
+
+  it("#S17 a plain `Blocked by:` line is preserved/permitted, never required", () => {
+    const s = s3();
+    expect(s).toMatch(/`Blocked by:` line[^.]*(preserve|permitted)/);
+    for (const sentence of s.split(/(?<=\.)\s/).filter((x) => x.includes("Blocked by:"))) {
+      expect(sentence).not.toMatch(/\bMUST\b|\brequire/);
+    }
+  });
+
+  it("#S18 seams are confirmed once per change, after scenario-design and before the fold", () => {
+    const s = s3();
+    const seams = s.indexOf("Seams under test");
+    expect(seams).toBeGreaterThan(s.indexOf("scenario-design"));
+    expect(seams).toBeLessThan(s.indexOf("Then **fold**"));
+    const sub = s.slice(seams, s.indexOf("Then **fold**"));
+    expect(sub).toContain("ask_user");
+    expect(sub).toMatch(/ONE `ask_user`/);
+    expect(sub).toMatch(/once per change|one confirmation per change/);
+    expect(sub).toMatch(/names its seam/);
+    expect(sub).toMatch(/`scenario-design`'s gap gate is not used/);
+    expect(sub).toMatch(/Infer each row's seam from its observable/);
+  });
+
+  it("#S19 a row reachable through no listed seam is raised and not folded until answered", () => {
+    const sub = s3();
+    expect(sub).toMatch(/reachable through no listed seam/);
+    expect(sub).toMatch(/add a seam, or retarget the scenario/);
+    expect(sub).toMatch(/not folded until answered/);
+  });
+
+  it("#S20 the seams step is conditional on the design section", () => {
+    const s = s3();
+    expect(s).toMatch(/When `design\.md` has a `## Seams under test` section/);
+    expect(s).toMatch(/Without a `## Seams under test` section this sub-step does not run and planning proceeds as before/);
+  });
+});

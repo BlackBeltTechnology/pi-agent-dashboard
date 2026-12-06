@@ -308,6 +308,9 @@ function scanSubpaths(source: string, file: string, isTest: boolean): SubpathSca
       if (!isTest) out.violations.push(`${file}: imports the ./host subpath in non-test source — shell-only names belong to packages/client`);
       continue;
     }
+    // Test-support deep entries (`./test-support/settings-kit`) are test-only exports.
+    // See change: externalize-flows-and-subagents (5.3).
+    if (isTest && sub.startsWith("test-support/")) continue;
     if (!RUNTIME_ALLOWED.has(sub)) {
       out.violations.push(`${file}: imports internal-only path "${spec}" — use ${RUNTIME}`);
       continue;

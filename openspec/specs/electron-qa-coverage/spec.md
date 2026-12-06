@@ -38,7 +38,7 @@ A new test `qa/tests/08-electron-real-launch.sh` SHALL launch the packaged Elect
 - **AND** SHALL NOT silently skip (xvfb is a required prerequisite, not an optional artifact)
 
 ### Requirement: macOS Electron launch smoke exercises the real main process in CI
-A new test `qa/tests/09-electron-mac-launch.sh` SHALL launch the packaged macOS `.app` directly (executing `…/Contents/MacOS/PI Dashboard`, NOT via `open`) and SHALL assert (a) the main process reaches a healthy server, (b) the server-spawned log is non-empty, and (c) no `FATAL` substring appears in the Electron parent's combined stdout/stderr. The test SHALL be invoked from the macOS legs of `_electron-build.yml` after the deployment-target floor check, running in-job on the GitHub-hosted macOS runner (which provides a real WindowServer session). Each macOS leg's runner arch SHALL match its binary arch (`macos-14`→arm64, `macos-15-intel`→x64), so the runner execs its own native binary. This is the only QA path that exercises `selectLaunchSource` + `spawnFromSource` + `spawnDetached` end-to-end on macOS.
+A new test `qa/tests/09-electron-mac-launch.sh` SHALL launch the packaged macOS `.app` directly (executing `…/Contents/MacOS/PI Dashboard`, NOT via `open`) and SHALL assert (a) the main process reaches a healthy server, (b) the server-spawned log is non-empty, and (c) no `FATAL` substring appears in the Electron parent's combined stdout/stderr. The test SHALL be invoked from the macOS legs of `_electron-build.yml` after the deployment-target floor check, running in-job on the GitHub-hosted macOS runner (which provides a real WindowServer session). Each macOS leg's runner arch SHALL match its binary arch (`macos-latest`→arm64, `macos-15-intel`→x64), so the runner execs its own native binary. This is the only QA path that exercises `selectLaunchSource` + `spawnFromSource` + `spawnDetached` end-to-end on macOS.
 
 #### Scenario: Healthy .app launch
 - **WHEN** `…/Contents/MacOS/PI Dashboard` is executed on the GitHub-hosted macOS runner
@@ -72,7 +72,7 @@ A new test `qa/tests/09-electron-mac-launch.sh` SHALL launch the packaged macOS 
 - **AND** SHALL dump the last lines of the Electron stdout/stderr for diagnosis
 
 ### Requirement: macOS launch smoke is documented as boot-proof, not floor-proof
-The macOS launch smoke SHALL be documented (proposal + test header comment) as proving the binary BOOTS on the runner's macOS version, NOT that it boots on the advertised minimum macOS floor. The runner OS (macOS 14/15) is above the floor; floor-proof verification on the oldest allowed macOS remains a separate, unimplemented QA gap.
+The macOS launch smoke SHALL be documented (proposal + test header comment) as proving the binary BOOTS on the runner's macOS version, NOT that it boots on the advertised minimum macOS floor. The runner OS (macOS 15 or later) is above the floor; floor-proof verification on the oldest allowed macOS remains a separate, unimplemented QA gap.
 
 #### Scenario: Test header states the limitation
 - **WHEN** a reader opens `qa/tests/09-electron-mac-launch.sh`

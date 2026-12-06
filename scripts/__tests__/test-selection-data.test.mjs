@@ -83,3 +83,80 @@ describe("selection data files", () => {
     expect(problems.some((p) => p.includes(": docs") && !p.includes("docs/"))).toBe(false);
   });
 });
+
+/**
+ * Deleted-test cleanup targets (change: purge-low-signal-tests, design D7; test-plan E31).
+ *
+ * Three files name test files by path and are not touched by `git rm`: the client node-env list
+ * (`packages/client/vitest.node-tests.ts`, consumed as node include + jsdom exclude), the shard-balancing
+ * timings (`scripts/test-selection/timings.json`) and the Windows parity commit script
+ * (`scripts/commit-windows-parity.sh`, whose `git add -A --` fails on a missing pathspec). A path left
+ * behind in any of them for a file the purge deleted is a dead reference.
+ */
+
+const readText = (rel) => fs.readFileSync(path.join(repoRoot, rel), "utf8");
+
+/** Every test file the purge deleted (inventory.md rows with status `delete`). */
+const DELETED = [
+  ".pi/flows/flows/dashboard/update/__tests__/wording.test.ts",
+  "packages/agent-teams-plugin/src/client/__tests__/pill-golden.test.tsx",
+  "packages/client/src/__tests__/selected-card-fx-css.test.ts",
+  "packages/client/src/hooks/__tests__/spawnErrors.test.ts",
+  "packages/client/src/test-support/__tests__/pointer.test.tsx",
+  "packages/flows-plugin/src/client/__tests__/toolSummaries.test.ts",
+  "packages/server/src/__tests__/client-discovery.test.ts",
+  "packages/shared/src/__tests__/extension-ui-module-shape.test.ts",
+  "packages/shared/src/__tests__/openspec-groups-types.test.ts",
+  "packages/client/src/__tests__/display-prefs-migration.test.ts",
+  "packages/client/src/__tests__/known-servers-sections.test.ts",
+  "packages/client/src/components/__tests__/OpenSpecGroupPills.test.tsx",
+  "packages/client/src/components/__tests__/SessionList.pill-roles.test.tsx",
+  "packages/shared/src/__tests__/changelog-types.test.ts",
+  "packages/shared/src/__tests__/pi-version-update-protocol.test.ts",
+  "packages/shared/src/__tests__/spawn-session-attach-proposal.test.ts",
+  "packages/client/src/__tests__/first-launch-gate.test.ts",
+  "packages/client/src/__tests__/openspec-groups-ws.test.ts",
+  "packages/client/src/components/__tests__/CwdGonePill.test.tsx",
+  "packages/client/src/components/__tests__/ToolRendererTheme.test.tsx",
+  "packages/client/src/components/worktree/__tests__/WorktreeInitChip.test.tsx",
+  "packages/client/src/lib/addons/__tests__/addons-copy.test.ts",
+  "packages/extension/src/__tests__/bridge-followup-mutation.test.ts",
+  "packages/extension/src/__tests__/fork-entryid-timing.test.ts",
+  "packages/shared/src/__tests__/cwd-missing-protocol.test.ts",
+  "packages/shared/src/__tests__/platform-process-single-source.test.ts",
+  "packages/client/src/components/__tests__/OpenSpecActivityBadge.test.tsx",
+  "packages/client/src/components/__tests__/PlaceholderSessionCard.test.tsx",
+  "packages/client/src/components/__tests__/selected-card-fx.test.tsx",
+  "packages/client/src/hooks/__tests__/modelsRefreshed.test.ts",
+  "packages/electron/src/__tests__/smart-startup.test.ts",
+  "packages/extension/src/__tests__/bridge-plugin-emit-event.test.ts",
+  "packages/extension/src/__tests__/credentials-updated.test.ts",
+  "packages/mcp-core/src/__tests__/service-key.test.ts",
+  "packages/server/src/__tests__/bulk-archive-handler.test.ts",
+  "packages/server/src/__tests__/skip-wipe.test.ts",
+  "packages/shared/src/__tests__/display-prefs.chat-motion.test.ts",
+  "packages/shared/src/__tests__/plugin-config-update-protocol.test.ts",
+];
+
+describe("no listing names a file the purge deleted (E31)", () => {
+  it("the deleted files are gone from disk", () => {
+    expect(DELETED.filter((f) => fs.existsSync(path.join(repoRoot, f)))).toEqual([]);
+  });
+
+  it("packages/client/vitest.node-tests.ts lists none of them, and every entry it lists exists", () => {
+    const entries = [...readText("packages/client/vitest.node-tests.ts").matchAll(/"([^"]+\.(?:test|spec)\.[a-z]+)"/g)].map((m) => m[1]);
+    expect(entries.length).toBeGreaterThan(50);
+    expect(entries.filter((e) => DELETED.includes(`packages/client/${e}`))).toEqual([]);
+    expect(entries.filter((e) => !fs.existsSync(path.join(repoRoot, "packages/client", e)))).toEqual([]);
+  });
+
+  it("scripts/test-selection/timings.json has no key for any of them", () => {
+    const timings = JSON.parse(readText("scripts/test-selection/timings.json"));
+    expect(DELETED.filter((f) => f in timings)).toEqual([]);
+  });
+
+  it("scripts/commit-windows-parity.sh has no pathspec for any of them", () => {
+    const script = readText("scripts/commit-windows-parity.sh");
+    expect(DELETED.filter((f) => script.split("\n").some((l) => l.trim().replace(/\\$/, "").trim() === f))).toEqual([]);
+  });
+});

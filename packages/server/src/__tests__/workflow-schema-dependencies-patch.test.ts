@@ -57,7 +57,7 @@ realSuite("patch v2 with the real OpenSpec CLI", () => {
     });
     expect(dependencies.instruction).toContain("blocked_by");
     expect(doc.artifacts.find((a: { id: string }) => a.id === "tasks").requires).toEqual(["specs", "design", "dependencies"]);
-    expect(doc["x-pi-dashboard"].patch).toBe(2);
+    expect(doc["x-pi-dashboard"].patch).toBe(CURRENT_PATCH);
     expect(fs.readFileSync(path.join(schemaDir, "templates/dependencies.yaml"), "utf8")).toMatch(/blocked_by: \[\]/);
     expect(JSON.parse(openspecSync(["schema", "validate", "pi-spec-driven", "--json"], root)).valid).toBe(true);
 
@@ -119,7 +119,7 @@ describe("patch v2 anchors", () => {
     const dir = path.join(root, "openspec/schemas/pi-spec-driven");
     expect(fs.existsSync(path.join(dir, "templates/dependencies.yaml"))).toBe(true);
     const doc = YAML.parse(fs.readFileSync(path.join(dir, "schema.yaml"), "utf8")) as { artifacts: Array<{ id: string }> };
-    expect(doc.artifacts.map((a) => a.id)).toEqual(["design", "dependencies", "tasks"]);
+    expect(doc.artifacts.map((a) => a.id)).toEqual(["proposal", "design", "dependencies", "tasks"]);
   });
 });
 

@@ -523,7 +523,7 @@ non-absolute path.
 
 ### Requirement: Some agent-directory paths are asked about even for reads
 
-A read of `<agentDir>/sessions` itself or `<agentDir>/sessions/**` (not the session's own session directory), `<agentDir>/models.json`, `<agentDir>/mcp.json` or a `<name>.*` sibling of either SHALL NOT be admitted by any root or grant. `<agentDir>` is each of `~/.pi/agent`, `PI_CODING_AGENT_DIR` (when set) and pi's reported agent directory (`path-gate/index.ts:132`). Such a read SHALL be asked about, marked sensitive wherever it lies, offering only `Allow once` and `Deny`.
+A read of `<agentDir>/sessions` itself or `<agentDir>/sessions/**` (not the session's own session directory: the directory pi reports through `getSessionDir()` and the folder holding the session's transcript file, which differ on pi ≥ 1.8.0 for a session resumed from outside its default or custom directory), `<agentDir>/models.json`, `<agentDir>/mcp.json` or a `<name>.*` sibling of either SHALL NOT be admitted by any root or grant. `<agentDir>` is each of `~/.pi/agent`, `PI_CODING_AGENT_DIR` (when set) and pi's reported agent directory (`path-gate/index.ts:132`). Such a read SHALL be asked about, marked sensitive wherever it lies, offering only `Allow once` and `Deny`.
 
 #### Scenario: Another project's session transcript is asked about
 - **GIVEN** a session whose working directory is `/w/repo`
@@ -569,3 +569,8 @@ A read of `<agentDir>/sessions` itself or `<agentDir>/sessions/**` (not the sess
 #### Scenario: No grant can be created for it
 - **WHEN** the operator is asked about `/srv/pi-agent/mcp.json` and the gate computes the offer
 - **THEN** the grant subject SHALL be treated as not grantable and no grant admission SHALL be attempted
+
+#### Scenario: A resumed transcript's own folder stays readable
+- **GIVEN** pi 1.8.0 resumed `~/.pi/agent/sessions/--w-old--/2026-10-30_abc.jsonl` in a session whose working directory is `/w/repo`, so pi reports `~/.pi/agent/sessions/--w-repo--/` as its session directory
+- **WHEN** the agent reads `~/.pi/agent/sessions/--w-old--/2026-10-30_abc.jsonl`
+- **THEN** the tool SHALL run without a prompt

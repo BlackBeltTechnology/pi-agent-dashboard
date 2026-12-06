@@ -3,6 +3,7 @@
  * branch of the registry reconcile.
  *
  * See change: background-subagent-ux (test-plan #F1–#F4, #X4, #X5).
+ * See change: fix-background-subagent-ux-regressions (test-plan #X5: spawn snapshot reuse).
  */
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { describe, expect, it } from "vitest";
@@ -108,5 +109,13 @@ describe("quiet registry snapshot (kind: quiet)", () => {
       snap("quiet", [{ agentId: "A", id: "bg-1", status: "running", asking: { questionId: "q3", question: "Include tests?" } }]),
     );
     expect(get(s)).toMatchObject({ status: "running", backgroundId: "bg-1", asking: { questionId: "q3", question: "Include tests?" } });
+  });
+
+  it("a spawn snapshot links the bg id and leaves unlisted rows untouched (fix #X5)", () => {
+    let s = stateOf([sub("A", "created", { lastFrameAt: 100 }), sub("B", "running", { lastFrameAt: 100 })]);
+    s = reduce(s, snap("quiet", [{ agentId: "A", id: "bg-1", status: "running" }]));
+    expect(get(s, "A")?.backgroundId).toBe("bg-1");
+    expect(get(s, "B")?.status).toBe("running");
+    expect(get(s, "B")?.healedBy).toBeUndefined();
   });
 });

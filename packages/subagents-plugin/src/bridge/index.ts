@@ -33,6 +33,10 @@
  * See change: add-plugin-bridge-contributions.
  */
 import {
+  DELEGATION_GUIDANCE_CHANNEL,
+  type DelegationGuidanceProbe,
+} from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/bridge-seams.js";
+import {
   BRIDGE_READY_CHANNEL,
   type EventForwardDeclaration,
   REGISTER_EVENT_FORWARD_CHANNEL,
@@ -296,6 +300,27 @@ export default function activate(ctx: unknown): void {
       if (id && isBackgroundFrame(d) && !asking.has(id)) lastSeen.set(id, Date.now());
     });
   }
+  // Spawn identity snapshot (change: fix-background-subagent-ux-regressions, D1): link the
+  // agent's `bg-…` id at spawn. Decided at frame time (once per agent); published one macrotask
+  // later so the created frame reaches the client first. The timer never re-checks `agentOfBg`:
+  // a bridge-ready retry may fill it during this same emit, ahead of the created frame.
+  const linkQueried = new Set<string>();
+  const linkTimers = new Set<ReturnType<typeof setTimeout>>();
+  const isLinked = (agentId: string) => {
+    for (const a of agentOfBg.values()) if (a === agentId) return true;
+    return false;
+  };
+  track("subagents:created", (d) => {
+    const id = str(d.id);
+    if (!id || !isBackgroundFrame(d) || linkQueried.has(id) || isLinked(id)) return;
+    linkQueried.add(id);
+    const handle = setTimeout(() => {
+      linkTimers.delete(handle);
+      if (current()) publishRegistry("quiet");
+    }, 0);
+    linkTimers.add(handle);
+    (handle as { unref?: () => void }).unref?.();
+  });
   // An end frame restarts the clock instead of untracking: the frame may be lost on its
   // way to the dashboard, so the agent is confirmed once by the next quiet snapshot (which
   // lists it finished, carrying the end to the client) and dropped from tracking there.
@@ -339,10 +364,39 @@ export default function activate(ctx: unknown): void {
       if (!current()) return;
       lastSeen.clear();
       asking.clear();
+      for (const handle of linkTimers) clearTimeout(handle);
+      linkTimers.clear();
       syncTimer();
     });
   } catch {
     /* no session lifecycle hook */
+  }
+
+  // Attach delegation guidance other bridges publish (roles: `list_roles` pointer) to
+  // `Agent` before each run; the publisher names no tool. Deduped (a stale and a
+  // current bridge generation can both fire after `/reload`). Best-effort.
+  // See change: externalize-flows-and-subagents (C7).
+  try {
+    const onStart = c?.on ?? c?.pi?.on;
+    onStart?.call(c?.on ? c : c?.pi, "before_agent_start", (event: unknown) => {
+      try {
+        const opts = (event as { systemPromptOptions?: { selectedTools?: string[]; toolGuidelines?: Record<string, string[]> } } | undefined)
+          ?.systemPromptOptions;
+        if (!opts || !Array.isArray(opts.selectedTools) || !opts.selectedTools.includes("Agent")) return;
+        const probe: DelegationGuidanceProbe = { guidelines: [] };
+        events.emit(DELEGATION_GUIDANCE_CHANNEL, probe);
+        const fresh = (probe.guidelines ?? []).filter((g) => typeof g === "string" && g.length > 0);
+        if (fresh.length === 0) return;
+        opts.toolGuidelines ??= {};
+        const existing = opts.toolGuidelines.Agent ?? [];
+        const add = fresh.filter((g) => !existing.includes(g));
+        if (add.length > 0) opts.toolGuidelines.Agent = [...existing, ...add];
+      } catch {
+        /* guidance is best-effort; never block a run */
+      }
+    });
+  } catch {
+    /* no before_agent_start hook */
   }
 
   // One retry when bridge-ready got no answer: the first lifecycle emission proves a producer is active.

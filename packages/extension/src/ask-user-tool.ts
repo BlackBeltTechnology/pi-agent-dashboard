@@ -9,6 +9,8 @@
  * `ctx.ui` interaction — it renders the prompt and returns the answer, resolves
  * no filesystem path and spawns no process, so `ctx.cwd` is never consulted.
  */
+
+import { getAskUserArgAliases } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/bridge-seams.js";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { polyfillMultiselect } from "./multiselect-polyfill.js";
@@ -114,19 +116,24 @@ const SubQuestionSchema = Type.Object(
 type NormalizationWarning = string;
 
 /**
- * Rescue `allowOther` / its pi-flows alias `allowCustom` in place: coerce the
- * strings "true"/"false" to booleans, drop any other non-boolean (counts as
- * absent), map `allowCustom` → `allowOther` when the latter is absent, then
- * delete `allowCustom`. See change: add-ask-user-inline-other.
+ * Rescue `allowOther` in place: coerce the strings "true"/"false" to booleans,
+ * drop any other non-boolean (counts as absent), and map every alias a plugin
+ * bridge registered through the generic seam (`bridge-seams.ts`) onto
+ * `allowOther` when the latter is absent, then delete the aliases. Core holds
+ * no producer alias. See change: add-ask-user-inline-other,
+ * externalize-flows-and-subagents (C6).
  */
 function rescueAllowOther(obj: Record<string, unknown>): void {
   const coerce = (v: unknown): boolean | undefined =>
     typeof v === "boolean" ? v : v === "true" ? true : v === "false" ? false : undefined;
   const other = coerce(obj.allowOther);
-  const custom = coerce(obj.allowCustom);
-  delete obj.allowCustom;
+  let aliased: boolean | undefined;
+  for (const alias of getAskUserArgAliases()) {
+    aliased ??= coerce(obj[alias]);
+    delete obj[alias];
+  }
   delete obj.allowOther;
-  const effective = other ?? custom;
+  const effective = other ?? aliased;
   if (effective !== undefined) obj.allowOther = effective;
 }
 
@@ -333,7 +340,7 @@ export function registerAskUserTool(pi: ExtensionAPI): void {
         obj.title = typeof candidate === "string" ? candidate : "Questions";
       }
 
-      // 6b. Rescue `allowOther` / `allowCustom` at the top level.
+      // 6b. Rescue `allowOther` (and plugin-registered aliases) at the top level.
       rescueAllowOther(obj);
 
       // 7. For batch calls, normalize each sub-question (input_type, question/header, {label,value}).

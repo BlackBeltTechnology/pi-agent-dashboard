@@ -2120,6 +2120,9 @@ export function createDirectoryService(
     // See change: fix-openspec-taskcheck-delay.
     try { reconcileWatchers(); } catch (err) { console.warn("[openspec-watcher] reconcile failed:", err); }
     const tickStart = Date.now();
+    // Largest deliberate per-dir stagger this tick: excluded from the slow-tick
+    // alarm, which must measure poll work, not the jitter wait.
+    let maxPhaseDelayMs = 0;
     let spawnsBefore = 0;
     let spawnsAfter = 0;
     try {
@@ -2138,6 +2141,7 @@ export function createDirectoryService(
       await folderHeadDone;
       await Promise.all(dirs.map((cwd) => new Promise<void>((resolve) => {
         const delay = phaseOffsetMs(cwd, cfg.jitterSeconds);
+        if (delay > maxPhaseDelayMs) maxPhaseDelayMs = delay;
         const timer = setTimeout(async () => {
           scheduledPhaseTimers.delete(timer);
           try {
@@ -2160,8 +2164,9 @@ export function createDirectoryService(
         // eslint-disable-next-line no-console
         console.log(`[openspec-poll] tick dirs=${dirs} queueBefore=${spawnsBefore} queueAfter=${spawnsAfter} durationMs=${durationMs}`);
       }
-      if (durationMs > TICK_SLOW_WARN_MS) {
-        console.warn(`[openspec-poll] slow tick: ${durationMs}ms (threshold ${TICK_SLOW_WARN_MS}ms). Consider raising pollIntervalSeconds or lowering maxConcurrentSpawns.`);
+      const workMs = durationMs - maxPhaseDelayMs;
+      if (workMs > TICK_SLOW_WARN_MS) {
+        console.warn(`[openspec-poll] slow tick: ${workMs}ms beyond jitter (wall ${durationMs}ms, threshold ${TICK_SLOW_WARN_MS}ms). Consider raising pollIntervalSeconds or lowering maxConcurrentSpawns.`);
       }
     }
   }

@@ -6,6 +6,7 @@
  */
 import {
   createSlotRegistry,
+  findCustomEntryProjector,
   getSlotClaimsVersion,
   PluginContextProvider,
   SessionCardBadgeSlot,
@@ -17,6 +18,7 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type ChatMessage, createInitialState, type SessionState } from "../../chat/event-reducer.js";
+import { getSummary } from "../../chat/tool-summary.js";
 import { t } from "../../i18n/i18n.js";
 import { computeBackTarget, registerPluginRouteDescriptors } from "../../nav/back-target.js";
 import { getEventTypeOwners, setEventTypeOwners } from "../event-type-owners.js";
@@ -226,6 +228,32 @@ describe("registration parity (#E86)", () => {
     expect(registry.getClaims("tool-renderer")[0].expandWhenComplete).toBe(opensOnResult);
   });
 
+  // See change: externalize-flows-and-subagents (test-plan E21).
+  it("E21 registers the claim summary as the entry export; icon/displayCategory pass through; the collapsed row uses it", async () => {
+    const Card = () => null;
+    const agentSummary = (args?: Record<string, unknown>) => `S:${String(args?.description ?? "")}`;
+    const ext = listingEntry({
+      id: "sub-rt",
+      claims: [{ slot: "tool-renderer", toolName: "Agent", component: "Card", summary: "agentSummary", icon: "M0 0h24v24H0z", displayCategory: "agent" }],
+    });
+    const { d } = deps({ listing: [ext], modules: { [ext.entry]: { Card, agentSummary } } });
+    await loadRuntimePlugins(d);
+    const claim = registry.getClaims("tool-renderer")[0];
+    expect(claim.summary).toBe(agentSummary);
+    expect(claim.icon).toBe("M0 0h24v24H0z");
+    expect(claim.displayCategory).toBe("agent");
+    expect(getSummary("Agent", { description: "x" }, registry)).toBe("S:x");
+  });
+
+  it("a missing summary export skips the whole plugin naming summary", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const ext = listingEntry({ id: "broken", claims: [{ slot: "tool-renderer", toolName: "Agent", component: "Card", summary: "gone" }] });
+    const { d } = deps({ listing: [ext], modules: { [ext.entry]: { Card: () => null } } });
+    await loadRuntimePlugins(d);
+    expect(registry.getAllClaims()).toHaveLength(0);
+    expect(err.mock.calls.some((c) => c.join(" ").includes("summary"))).toBe(true);
+  });
+
   it("a missing predicate export skips the whole plugin, leaving nothing half-registered", async () => {
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
     const ext = listingEntry({ id: "broken", claims: [{ slot: "session-card-badge", component: "Badge", shouldRender: "gone" }] });
@@ -345,6 +373,46 @@ describe("late event-type owners (6.18)", () => {
     expect(rows.map((m) => m.role)).toEqual(["user", "rawEvent", "assistant"]);
     expect(rows[1].ownedGroup).toMatchObject({ ownerId: "quota-ui", count: 2 });
     expect(states.get("s2")).toBe(s2); // untouched session keeps its identity
+  });
+
+  it("names the plugins that registered a reducer slice or finalizers late, so loaded sessions re-fold (#E24, D13)", async () => {
+    const details: { reducerIds?: string[] }[] = [];
+    const onRegistered = (e: Event) => details.push((e as CustomEvent).detail);
+    window.addEventListener(RUNTIME_PLUGINS_REGISTERED_EVENT, onRegistered);
+    const withSlice = listingEntry({ id: "subagents" });
+    const withFinalizer = listingEntry({ id: "fin" });
+    const plain = listingEntry({ id: "plain" });
+    const { d } = deps({
+      listing: [withSlice, withFinalizer, plain],
+      modules: {
+        [withSlice.entry]: { sessionEventReducer: { eventTypes: ["subagents:x"], reduce: (s: SessionState) => s } },
+        [withFinalizer.entry]: { toolRowFinalizers: [{ toolName: "Agent" }] },
+        [plain.entry]: {},
+      },
+    });
+    await loadRuntimePlugins(d);
+    window.removeEventListener(RUNTIME_PLUGINS_REGISTERED_EVENT, onRegistered);
+    expect(details).toHaveLength(1);
+    expect(details[0].reducerIds).toEqual(["subagents", "fin"]);
+  });
+
+  it("counts a projector-only plugin toward reducerIds and registers its projector (#E41, D14)", async () => {
+    const details: { reducerIds?: string[] }[] = [];
+    const onRegistered = (e: Event) => details.push((e as CustomEvent).detail);
+    window.addEventListener(RUNTIME_PLUGINS_REGISTERED_EVENT, onRegistered);
+    const proj = listingEntry({ id: "projonly" });
+    const plain = listingEntry({ id: "plain2" });
+    const { d } = deps({
+      listing: [proj, plain],
+      modules: {
+        [proj.entry]: { customEntryProjectors: [{ customType: "projonly:x", project: () => "p" }] },
+        [plain.entry]: {},
+      },
+    });
+    await loadRuntimePlugins(d);
+    window.removeEventListener(RUNTIME_PLUGINS_REGISTERED_EVENT, onRegistered);
+    expect(details[0].reducerIds).toEqual(["projonly"]);
+    expect(findCustomEntryProjector("projonly:x")?.pluginId).toBe("projonly");
   });
 
   it("returns the same map when nothing matches", () => {

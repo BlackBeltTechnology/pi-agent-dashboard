@@ -116,6 +116,12 @@ export interface PackageCompletionDeps<R extends { success: boolean; scope: stri
   discovery(): Pick<PluginDiscoveryWiring, "onPackageOperationComplete"> | undefined;
   /** Requirement-probe refresh; runs for every successful op of either scope. */
   refreshProbes(): Promise<void> | void;
+  /**
+   * Dashboard-initiated re-pin (design D11): `undefined` unless this completion is an eligible local `update`; then
+   * a promise that settles BEFORE the discovery refresh, so the refresh's ONE `plugins_changed` carries the new pin.
+   * A rejection is logged and discovery still runs. See change: externalize-flows-and-subagents (task 6.5).
+   */
+  repin?(result: R): Promise<void> | undefined;
 }
 
 /**
@@ -130,11 +136,21 @@ export function createPackageCompletionHandler<R extends { success: boolean; sco
 ): (result: R) => void {
   return (result) => {
     deps.broadcastComplete(result);
+    const repinning = deps.repin?.(result); // consumed on every completion, even a failed one
     if (!result.success) return;
     deps.invalidateRecommendedCache();
-    deps.discovery()?.onPackageOperationComplete(result).catch((e) => {
-      console.error("[plugin-loader] discovery after package operation failed:", e);
-    });
+    const runDiscovery = (): void => {
+      deps.discovery()?.onPackageOperationComplete(result).catch((e) => {
+        console.error("[plugin-loader] discovery after package operation failed:", e);
+      });
+    };
+    if (repinning !== undefined) {
+      void repinning
+        .catch((e) => console.error("[plugin-trust] re-pin after package update failed (plugin stays pin-mismatch):", e))
+        .then(runDiscovery);
+    } else {
+      runDiscovery();
+    }
     void Promise.resolve(deps.refreshProbes()).catch((e) => {
       console.error("[plugin-loader] requirement-probe refresh after package operation failed:", e);
     });

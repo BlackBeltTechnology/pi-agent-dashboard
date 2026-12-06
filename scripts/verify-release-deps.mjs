@@ -102,8 +102,11 @@ const RULES = [
       "128 + signal for a killed command). See change: update-pi-core-1-6-adopt-apis. " +
       "1.7.0 moves it again (the `notices.*` settings replace " +
       "`showCacheMissNotices`, `enableInstallTelemetry` is gone and attribution " +
-      "headers are always sent). See change: update-pi-core-1-7-adopt-apis.",
-    minVersion: "1.7.0",
+      "headers are always sent). See change: update-pi-core-1-7-adopt-apis. " +
+      "1.8.0 moves it again (MCP `protocol` key validated, " +
+      "`SessionManager.open` reports the cwd's default session directory, " +
+      "OpenRouter image catalog split). See change: update-pi-core-1-8-adopt-apis.",
+    minVersion: "1.8.0",
   },
   {
     pkgPath: "packages/server/package.json",

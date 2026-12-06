@@ -111,7 +111,7 @@ describe("the git route honours an explicit path (3.3)", () => {
     const repo = makeRepo();
     const ops = await load("git-worktree/git-operations.ts");
     const target = path.join(repo, ".worktrees", "os-fix-x");
-    const res = ops.addWorktree({ cwd: repo, base: "develop", newBranch: "os/fix-x", path: target });
+    const res = await ops.addWorktree({ cwd: repo, base: "develop", newBranch: "os/fix-x", path: target });
     expect(res).toMatchObject({ ok: true, path: target, branch: "os/fix-x" });
     expect(fs.existsSync(path.join(target, ".git"))).toBe(true);
     expect(git(repo, "rev-parse", "--abbrev-ref", "os/fix-x")).toBe("os/fix-x");
@@ -150,6 +150,22 @@ describe("host.localRequest vs the REAL guards, strict requireLocalProof, a REAL
     expect([wt.statusCode, init.statusCode, toggle.statusCode, read.statusCode]).toEqual([200, 200, 200, 200]);
     expect(wt.body).toMatchObject({ success: true, data: { branch: "b" } });
     expect(hits).toEqual(["worktree", "init", "toggle", "tasks"]);
+  });
+
+  // test-plan #E18 (change: make-worktree-add-async): a per-request timeoutMs reaches host.localRequest verbatim.
+  it("a request timeoutMs is forwarded to host.localRequest; absent stays absent", async () => {
+    const seen: Array<{ url: string; timeoutMs?: number }> = [];
+    const service: HostLocalRequestFn = async (input) => {
+      seen.push({ url: input.url, timeoutMs: input.timeoutMs });
+      return { ok: true, statusCode: 200, body: { success: true } };
+    };
+    const inject = createLoopbackInject(undefined, consumeOf(service));
+    await inject({ method: "POST", url: "/api/git/worktree", payload: { cwd: "/r" }, timeoutMs: 300_000 });
+    await inject({ method: "POST", url: "/api/git/worktree/init", payload: { cwd: "/r" } });
+    expect(seen).toEqual([
+      { url: "/api/git/worktree", timeoutMs: 300_000 },
+      { url: "/api/git/worktree/init", timeoutMs: undefined },
+    ]);
   });
 
   it("control: the SAME listener refuses the credential-less fastify.inject write (the guards are real) while the service is admitted", async () => {

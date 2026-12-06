@@ -110,11 +110,11 @@ describe("the committed knip.json", () => {
 
   it("#G4 fails when a declared plugin entry is absent from the config", () => {
     const broken = structuredClone(config);
-    broken.workspaces["packages/flows-plugin"].entry = broken.workspaces["packages/flows-plugin"].entry.filter(
+    broken.workspaces["packages/goal-plugin"].entry = broken.workspaces["packages/goal-plugin"].entry.filter(
       (e) => !e.includes("bridge"),
     );
     const missing = missingEntries(broken, packages);
-    expect(missing).toContainEqual({ workspace: "packages/flows-plugin", entry: "src/bridge/index.ts" });
+    expect(missing).toContainEqual({ workspace: "packages/goal-plugin", entry: "src/bridge/index.ts" });
   });
 
   it("accepts an entry that a configured GLOB subsumes", () => {

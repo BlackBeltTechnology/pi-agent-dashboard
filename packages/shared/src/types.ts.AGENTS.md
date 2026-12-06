@@ -13,3 +13,7 @@ Core dashboard shared type surface. Exports `DashboardSession`, `DashboardEvent`
 `PidNamespace` interface `{platform, kind:"host"|"wsl", distro?, nsId?, hostId?}`; `DashboardSession.pidNamespace?: PidNamespace | null` — server-only (null = malformed report), never on the wire. See change: scope-pids-to-namespace.
 
 `SteerEntryView{id,text,imageCount}`; `pendingQueues.steering: (SteerEntryView|string)[]`. See change: bridge-owned-cancellable-steer.
+
+- `Architect*` types, `FlowRecentTool`, `FlowDetailEntry` removed (flows-plugin owns the last two). See change: externalize-flows-and-subagents (D8).
+
+- `DashboardSession.capabilities?: {btw?:1}` — runtime copy of `session_register.capabilities`. See change: add-btw-side-thread.

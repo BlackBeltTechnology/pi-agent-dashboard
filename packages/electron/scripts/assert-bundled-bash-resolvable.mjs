@@ -104,7 +104,7 @@ async function loadShared(layout) {
 /** Child mode: resolve with the SHIPPED pi + replica, print one JSON line. */
 async function childMain(resourcesDir) {
   const layout = bundleLayout(resourcesDir);
-  const out = { pi: null, piArgs: null, error: null, replica: null, diag: null };
+  const out = { pi: null, piArgs: null, piTransport: null, piCommandEnv: null, error: null, replica: null, diag: null };
   try {
     const w = spawnSync("where", ["bash.exe"], { encoding: "utf8", timeout: 10_000, windowsHide: true });
     out.diag = {
@@ -122,6 +122,9 @@ async function childMain(resourcesDir) {
     const cfg = pi.getShellConfig();
     out.pi = cfg.shell;
     out.piArgs = cfg.args;
+    // pi >= 1.8 on Windows bash: command travels in an env var (or stdin), not argv.
+    out.piTransport = cfg.commandTransport ?? null;
+    out.piCommandEnv = pi.SHELL_COMMAND_ENV_VAR ?? "PI_BASH_COMMAND";
   } catch (err) {
     out.error = String(err?.message ?? err).split("\n")[0];
   }
@@ -200,8 +203,18 @@ function checkResolution(label, got, expected) {
 }
 
 function execBundledBash(env, got) {
-  const r = spawnSync(got.pi, [...(got.piArgs ?? ["-c"]), 'echo "VERSION=$BASH_VERSION"; set -o'], {
-    env,
+  // Pass the command the way pi's getShellConfig() says it does (commandTransport):
+  // "env" → in got.piCommandEnv, "stdin" → on stdin, absent → appended to args.
+  const cmd = 'echo "VERSION=$BASH_VERSION"; set -o';
+  const args = [...(got.piArgs ?? ["-c"])];
+  let childEnv = env;
+  let input;
+  if (got.piTransport === "env") childEnv = { ...env, [got.piCommandEnv ?? "PI_BASH_COMMAND"]: cmd };
+  else if (got.piTransport === "stdin") input = cmd;
+  else args.push(cmd);
+  const r = spawnSync(got.pi, args, {
+    env: childEnv,
+    input,
     encoding: "utf8",
     timeout: 60_000,
     windowsHide: true,

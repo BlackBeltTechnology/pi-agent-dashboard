@@ -119,7 +119,16 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm run lint
-      - run: pnpm test
+      # Rerun-once: the whole ~60k-test suite in one job hit 1-2 DIFFERENT
+      # timing flakes per release attempt (v0.12.0: 7 distinct in 4 runs).
+      # On failure, re-run ONLY the failed files once (+ the skipped
+      # real-process phase); refuses on no report / no failed file / > 5 files.
+      # The release gate runs the slow tier too (switch inherited by the `test:parallel` retry);
+      # the budget lane stays nightly-only. See change: purge-low-signal-tests (D5).
+      - name: pnpm test (failed files re-run once)
+        env:
+          RUN_SLOW_TESTS: "1"
+        run: pnpm test || node scripts/rerun-failed-tests.mjs
       - run: pnpm run build
 
   # ── release-gate: smoke (standalone-install-smoke matrix) ─────────────────
@@ -599,51 +608,22 @@ jobs:
   # the just-published server@X + its runtime-lock.json. Native runners only:
   # npm installs host-only native optionals (spike 1.1), so win32-arm64 (no
   # native runner) ships no asset and GitHub-source updates there fall back to
-  # npm. Matrix MUST equal RUNTIME_ASSET_TARGETS in
-  # scripts/lib/runtime-release.mjs (scripts/__tests__/runtime-release.test.mjs).
-  # Uploaded as `electron-runtime-*` so github-release's `electron-*/**/*`
-  # glob attaches it. See change: electron-runtime-release-pipeline (R3).
+  # npm. The matrix lives ONLY in the callee _runtime-asset.yml and MUST equal
+  # RUNTIME_ASSET_TARGETS in scripts/lib/runtime-release.mjs
+  # (scripts/__tests__/runtime-release.test.mjs). Release mode (no
+  # registry_url): uploads `electron-runtime-*` so github-release's
+  # `electron-*/**/*` glob attaches it. The nightly calls the same callee in
+  # rehearsal mode. See changes: electron-runtime-release-pipeline (R3),
+  # rehearse-runtime-asset-matrix.
   runtime-asset:
     needs: [resolve, publish]
     permissions:
       contents: read
     if: ${{ !cancelled() && needs.publish.result == 'success' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: macos-14,         platform: darwin, arch: arm64 }
-          - { os: macos-15-intel,   platform: darwin, arch: x64 }
-          - { os: ubuntu-latest,    platform: linux,  arch: x64 }
-          - { os: ubuntu-24.04-arm, platform: linux,  arch: arm64 }
-          - { os: windows-latest,   platform: win32,  arch: x64 }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.resolve.outputs.tag }}
-
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          # Bundled Electron Node major (packages/electron/scripts/_node-version.sh):
-          # the consumer installs the runtime under that Node.
-          node-version: 26
-          # No dependency cache: release-privileged (harden-ci-cache-poisoning D3)
-
-      # Only tsx + the stager's imports (semver, shared) are needed.
-      - run: pnpm install --frozen-lockfile --ignore-scripts
-
-      - name: Build runtime asset (${{ matrix.platform }}-${{ matrix.arch }})
-        run: node --import tsx scripts/build-runtime-asset.mjs --version ${{ needs.resolve.outputs.version }} --out dist-runtime
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: electron-runtime-${{ matrix.platform }}-${{ matrix.arch }}
-          path: dist-runtime/*
-          retention-days: 90
-          if-no-files-found: error
+    uses: ./.github/workflows/_runtime-asset.yml
+    with:
+      ref: ${{ needs.resolve.outputs.tag }}
+      version: ${{ needs.resolve.outputs.version }}
 
   # ── GitHub Release (waits for all builds) ─────────────────────
   github-release:
@@ -712,6 +692,19 @@ jobs:
         # user-facing release artifacts.
         run: find electron-* -name builder-debug.yml -delete || true
 
+      # One pyyaml install for both metadata merges (macOS + Windows), run
+      # whenever any leg emitted update metadata — every real release.
+      # See change: release-pipeline-followups-0-12 (D3).
+      - name: Install pyyaml for the update-metadata merges
+        shell: bash
+        run: |
+          set -euo pipefail
+          if find electron-* \( -name 'latest-mac.yml' -o -name 'latest.yml' \) 2>/dev/null | grep -q .; then
+            python3 -m pip install --quiet pyyaml
+          else
+            echo "no latest-mac.yml or latest.yml under electron-* — pyyaml not needed"
+          fi
+
       # The arm64 + x64 macOS legs each emit their own latest-mac.yml (one DMG
       # in files[]). softprops dedups release assets by basename, so without a
       # merge one arch's metadata silently overwrites the other's. Merge into a
@@ -724,16 +717,74 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t MAC_YML < <(find electron-darwin-* -name 'latest-mac.yml' 2>/dev/null || true)
+          # LC_ALL=C sort: arm64 precedes x64 whatever the find order or locale,
+          # so the merged bytes (root path/sha512 included) are deterministic.
+          # See change: add-macos-update-zip (D3).
+          mapfile -t MAC_YML < <(find electron-darwin-* -name 'latest-mac.yml' 2>/dev/null | LC_ALL=C sort || true)
           if [ "${#MAC_YML[@]}" -le 1 ]; then
             echo "${#MAC_YML[@]} latest-mac.yml found — no merge needed"; exit 0
           fi
-          python3 -m pip install --quiet pyyaml
-          # The merge lives in scripts/merge-latest-mac.py (not an inline
+          # The merge lives in scripts/merge-latest-yml.py (not an inline
           # heredoc) so its semantics — notably the minimumSystemVersion
           # agreement check that keeps the update gate independent of glob
           # order — are covered by a test. See change: upgrade-electron-runtime.
-          python3 scripts/merge-latest-mac.py "${MAC_YML[@]}"
+          python3 scripts/merge-latest-yml.py "${MAC_YML[@]}"
+
+      # The x64 + arm64 Windows legs each emit a latest.yml. electron-updater
+      # reads ONE latest.yml for every Windows arch and picks the .exe whose URL
+      # contains process.arch, else the first .exe — so merge both legs into one
+      # file listing every installer, x64 first (the arch-neutral fallback), and
+      # drop the duplicates so a single latest.yml uploads. Without this
+      # softprops either keeps one arch's file (v0.11.0: x64 clients offered the
+      # arm64 installer) or 404s on the asset update (v0.12.0).
+      # See change: release-pipeline-followups-0-12 (D2, D3).
+      - name: Merge Windows update metadata (x64 + arm64 → one latest.yml)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t WIN_YML < <(find electron-win32-* -name latest.yml 2>/dev/null | sort || true)
+          if [ "${#WIN_YML[@]}" -ge 2 ]; then
+            python3 scripts/merge-latest-yml.py "${WIN_YML[@]}"
+          else
+            echo "${#WIN_YML[@]} latest.yml found — no merge needed"
+          fi
+
+      # Fail BEFORE the upload (so no Release goes public) unless the merged
+      # latest.yml lists exactly the installers present, with matching sha512 +
+      # size, the release version, x64 first, root path/sha512 = files[0].
+      # See change: release-pipeline-followups-0-12 (D1, D3).
+      - name: Verify Windows update metadata against the installers
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
+        run: |
+          set -euo pipefail
+          mapfile -t WIN_YML < <(find electron-win32-* -name latest.yml 2>/dev/null | sort || true)
+          mapfile -t WIN_DIRS < <(find . -maxdepth 1 -type d -name 'electron-win32-*' | sort)
+          if [ "${#WIN_DIRS[@]}" -eq 0 ]; then
+            echo "no Windows artifacts — nothing to verify"; exit 0
+          fi
+          python3 scripts/merge-latest-yml.py --verify "${WIN_YML[0]:-electron-win32-missing/latest.yml}" --version "$RELEASE_VERSION" "${WIN_DIRS[@]}"
+
+      # Fail BEFORE the upload unless the merged latest-mac.yml lists exactly the
+      # DMGs + ZIPs present (blockmaps excluded) with matching sha512 + size,
+      # exactly one ZIP per arch that has a DMG (MacUpdater installs only the
+      # ZIP), the release version (root + every filename), root path/sha512 =
+      # files[0], and minimumSystemVersion. Scoped to electron-darwin-* so the
+      # Windows portable ZIPs cannot satisfy it.
+      # See change: add-macos-update-zip (D3).
+      - name: Verify merged macOS update metadata
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
+        run: |
+          set -euo pipefail
+          mapfile -t MAC_YML < <(find electron-darwin-* -name 'latest-mac.yml' 2>/dev/null | LC_ALL=C sort || true)
+          mapfile -t MAC_DIRS < <(find . -maxdepth 1 -type d -name 'electron-darwin-*' | LC_ALL=C sort)
+          if [ "${#MAC_DIRS[@]}" -eq 0 ]; then
+            echo "no macOS artifacts — nothing to verify"; exit 0
+          fi
+          python3 scripts/merge-latest-yml.py --verify "${MAC_YML[0]:-electron-darwin-missing/latest-mac.yml}" --version "$RELEASE_VERSION" --platform mac "${MAC_DIRS[@]}"
 
       # The merged file is what electron-updater actually reads, so assert the
       # OS gate survived the merge here rather than trusting the per-leg
@@ -777,6 +828,18 @@ jobs:
           check '*.exe' 'latest.yml' 'Windows'
           check '*.dmg' 'latest-mac.yml' 'macOS'
           check '*.AppImage' 'latest-linux.yml' 'Linux'
+          # macOS: a DMG without an update ZIP leaves Macs unable to update
+          # (ERR_UPDATER_ZIP_FILE_NOT_FOUND). Per arch dir, scoped to
+          # electron-darwin-* so a Windows ZIP cannot satisfy it.
+          # See change: add-macos-update-zip (D3).
+          for d in electron-darwin-*; do
+            [ -d "$d" ] || continue
+            if find "$d" -type f -name '*.dmg' 2>/dev/null | grep -q .; then
+              if ! find "$d" -type f -name '*.zip' 2>/dev/null | grep -q .; then
+                echo "::error::$d has a macOS DMG but no update .zip"; fail=1
+              fi
+            fi
+          done
           exit $fail
 
       # The downloadable Claude plugin (claude.ai Customize > Plugins > Upload

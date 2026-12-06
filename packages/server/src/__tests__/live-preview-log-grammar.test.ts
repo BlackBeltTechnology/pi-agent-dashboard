@@ -196,12 +196,12 @@ describe("T.E156 / #E156 — exact redacted D13 lines", () => {
     secrets.push(pid5);
 
     // ---- mint grammar, reasons and h=
-    const mintRe = new RegExp(`^\\[live-preview\\] mint tier=(1|2|3|4|5|legacy) target=vite-5173( h=${H8})? via=\\S+ peerLocal=(true|false) reason=(first-match|pool-exhausted|no-accept|disabled|forwarding-headers)$`);
+    const mintRe = new RegExp(`^\\[live-preview\\] mint tier=(1|2|3|4|5|legacy) target=vite-5173( h=${H8})? via=\\S+ peerLocal=(true|false) reason=(first-match|no-accept|disabled|forwarding-headers) principal=(local|session|device|network)( pool=(ineligible-principal|relayed-mint|host-not-bound|disabled|exhausted|principal-cap))?$`);
     for (const l of mintLines()) expect(l, l).toMatch(mintRe);
-    const reasons = mintLines().map((l) => /reason=(\S+)$/.exec(l)?.[1]);
-    expect(reasons).toEqual(["first-match", "no-accept", "forwarding-headers", "disabled", "first-match", "first-match", "pool-exhausted", "first-match", "first-match"]);
-    expect(mintLines()[0]).toBe(`[live-preview] mint tier=1 target=vite-5173 h=${sha8(label1)} via=localhost:8000 peerLocal=true reason=first-match`);
-    expect(mintLines().at(-1)).toBe(`[live-preview] mint tier=5 target=vite-5173 h=${sha8(pid5)} via=localhost:8000 peerLocal=true reason=first-match`);
+    const reasons = mintLines().map((l) => /reason=(\S+)/.exec(l)?.[1]);
+    expect(reasons).toEqual(["first-match", "no-accept", "forwarding-headers", "disabled", "first-match", "first-match", "first-match", "first-match"]);
+    expect(mintLines()[0]).toBe(`[live-preview] mint tier=1 target=vite-5173 h=${sha8(label1)} via=localhost:8000 peerLocal=true reason=first-match principal=local`);
+    expect(mintLines().at(-1)).toBe(`[live-preview] mint tier=5 target=vite-5173 h=${sha8(pid5)} via=localhost:8000 peerLocal=true reason=first-match principal=local`);
     for (const l of mintLines().filter((x) => /tier=legacy/.test(x))) expect(l).not.toMatch(/ h=/);
     const label2 = new URL(t2.origin).hostname.split(".")[0];
     expect(mintLines().some((l) => l.includes(`tier=2 target=vite-5173 h=${sha8(label2)} `))).toBe(true);

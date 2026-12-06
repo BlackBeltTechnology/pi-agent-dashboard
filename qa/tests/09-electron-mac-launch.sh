@@ -28,7 +28,7 @@
 #     so GPU/renderer init crashes (exit_code=15) and perturbs startup.
 #     This is the macOS analog of running the Linux smoke under xvfb.
 #
-# LIMITATION — boot-proof, NOT floor-proof. The runner OS (macOS 14/15)
+# LIMITATION — boot-proof, NOT floor-proof. The runner OS (macOS 15 or later)
 # is ABOVE the advertised minimum floor (LSMinimumSystemVersion 13.0).
 # This smoke proves the binary BOOTS on the runner's macOS version only,
 # NOT that it boots on the oldest allowed macOS. The complementary

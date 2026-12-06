@@ -42,9 +42,9 @@ import {
   SUBAGENT_BACKGROUND_TAIL,
 } from "../../qa/fixtures/faux-scenarios.js";
 import { expect, test } from "./fixtures.js";
-import { sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
 import { dropServerFrames } from "./helpers/drop-ws-frames.js";
 import { droppedFrameCounters, setForceShed } from "./helpers/force-shed.js";
+import { sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
 import { OperatorSession } from "./helpers/operator-session.js";
 
 const op = new OperatorSession();
@@ -109,7 +109,7 @@ async function startBackground(page: Page, prompt = "[[faux:subagent-background]
 test.describe("background subagents (L3)", () => {
   test.beforeEach(async ({ page }) => {
     // The container seeds NO display prefs; without toolResults no Agent card body
-    // renders. Send a COMPLETE prefs object (see pi-1-7-floor-smoke.spec.ts).
+    // renders. Send a COMPLETE prefs object (see pi-1-8-floor-smoke.spec.ts).
     const res = await page.request.patch("/api/preferences/display", {
       data: { reasoning: true, toolResults: true, toolCalls: { read: true, bash: true, edit: true, agent: true, generic: true } },
     });
@@ -303,11 +303,11 @@ test.describe("background subagent end under back-pressure (L3)", () => {
     // Saturate while the child (~6 s) is still running, so its end hits the shed branch.
     await setForceShed(page, true);
     await expect
-      .poll(async () => (await droppedFrameCounters(page)).deferredSubagentFrames, { timeout: 60_000 })
-      .toBeGreaterThanOrEqual(before.deferredSubagentFrames + 1);
+      .poll(async () => (await droppedFrameCounters(page)).deferredSubagents, { timeout: 60_000 })
+      .toBeGreaterThanOrEqual(before.deferredSubagents + 1);
     await setForceShed(page, false);
     await expect(dockRow(page, BG_DESC)).toHaveCount(0, { timeout: 5_000 });
-    expect((await droppedFrameCounters(page)).deferredSubagentFrames).toBeGreaterThanOrEqual(1);
+    expect((await droppedFrameCounters(page)).deferredSubagents).toBeGreaterThanOrEqual(1);
   });
 
   // A lost end frame heals through the bridge's 30 s quiet reconcile, no reload.

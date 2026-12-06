@@ -8,6 +8,7 @@ import nodePath from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildOptions, decidePathAccess, type GateRoots } from "../decide.js";
 import type { ResolveEnv } from "../resolve.js";
+import { RootsProvider } from "../roots.js";
 
 const DIRS = ["/", "/w", "/w/repo", "/w/other", "/h", "/h/.pi", "/h/.pi/agent", "/srv", "/srv/pi-agent", "/opt", "/opt/third"];
 const posixEnv = (over: Partial<ResolveEnv> = {}): ResolveEnv => ({
@@ -30,7 +31,7 @@ const roots = (over: Partial<GateRoots> = {}): GateRoots => ({
   readOnly: [AGENT],
   readWrite: [OWN],
   grants: [],
-  askRead: { agentDirs: [AGENT, "/srv/pi-agent", "/opt/third"], ownSessionDir: OWN },
+  askRead: { agentDirs: [AGENT, "/srv/pi-agent", "/opt/third"], ownSessionDirs: [OWN] },
   ...over,
 });
 const run = (rawPath: string, over: Record<string, unknown> = {}) =>
@@ -198,10 +199,81 @@ describe("T.27: win32 flavour", () => {
     isDirectory: () => false,
   });
   it("matches drive/case-insensitively", () => {
-    const r = roots({ askRead: { agentDirs: ["C:\\Users\\u\\.pi\\agent", "D:\\pi"], ownSessionDir: undefined }, workspace: ["C:\\w\\repo"], readOnly: ["C:\\Users\\u\\.pi\\agent"] });
+    const r = roots({ askRead: { agentDirs: ["C:\\Users\\u\\.pi\\agent", "D:\\pi"], ownSessionDirs: [] }, workspace: ["C:\\w\\repo"], readOnly: ["C:\\Users\\u\\.pi\\agent"] });
     for (const t of ["C:\\Users\\u\\.pi\\agent\\models.json", "c:\\users\\u\\.pi\\agent\\SESSIONS\\x\\a.jsonl", "D:\\pi\\mcp.json"]) {
       const d = run(t, { env: win, roots: r, cwd: "C:\\w\\repo", caseInsensitive: true, isUngrantable: () => false });
       expect(asks(d), t).toBe(true);
     }
+  });
+});
+
+/**
+ * pi 1.8.0: `SessionManager.open(<file>)` reports the cwd's default session
+ * directory, not the opened file's folder, so a resumed transcript can live
+ * outside `getSessionDir()`. Both folders are the session's own.
+ * See change: update-pi-core-1-8-adopt-apis (D5, test-plan #E15, #E16).
+ */
+describe("own-session carve-out covers the reported dir and the transcript's folder", () => {
+  const OLD = `${AGENT}/sessions/--w-old--`;
+  const provider = (sessionDir: string, sessionFile: string | undefined) =>
+    new RootsProvider({
+      getCwd: () => "/w/repo",
+      getSessionDir: () => sessionDir,
+      getSessionFile: () => sessionFile,
+      getPiResources: () => ({ agentDir: AGENT, skillDirs: [], contextFiles: [] }),
+      probe: async () => [],
+    });
+
+  it("#E15: the transcript folder and the reported dir are silent; a third session's folder asks", async () => {
+    const r = await provider(OWN, `${OLD}/x.jsonl`).roots([], false, "/w/repo");
+    const decide = (t: string) => run(t, { roots: { ...roots(), askRead: r.askRead } });
+    expect(decide(`${OLD}/x.jsonl`).verdict).toBe("in-root");
+    expect(decide(`${OWN}/y.jsonl`).verdict).toBe("in-root");
+    const third = decide(`${AGENT}/sessions/--w-third--/z.jsonl`);
+    expect(asks(third)).toBe(true);
+    expect(offers(third)).toEqual(["Allow once", "Deny"]);
+  });
+
+  // CodeRabbit PR #1258 (security): a transcript (or a session dir) that IS the shared
+  // `<agentDir>/sessions` root must never make every project's transcripts "own".
+  it("a transcript directly in the sessions root, or the root as session dir, exempts nothing", async () => {
+    for (const [dir, file] of [
+      [OWN, `${AGENT}/sessions/x.jsonl`],
+      [`${AGENT}/sessions`, undefined],
+      [AGENT, undefined],
+    ] as const) {
+      const r = await provider(dir, file).roots([], false, "/w/repo");
+      const d = run(`${AGENT}/sessions/--w-third--/z.jsonl`, { roots: { ...roots(), askRead: r.askRead } });
+      expect(asks(d), `${dir} + ${String(file)}`).toBe(true);
+    }
+    // the per-cwd own folder keeps its exemption
+    const own = await provider(OWN, `${AGENT}/sessions/x.jsonl`).roots([], false, "/w/repo");
+    expect(run(`${OWN}/y.jsonl`, { roots: { ...roots(), askRead: own.askRead } }).verdict).toBe("in-root");
+  });
+
+  // CodeRabbit PR #1258: the shared-root exclusion is component-wise (a `..pi-agent`
+  // name is not a parent step) and NFC-normalised, like the gate's own containment.
+  it("the shared-root exclusion treats `..name` as a name and compares NFC forms", async () => {
+    const mk = (agentDir: string, sessionFile: string) =>
+      new RootsProvider({
+        getCwd: () => "/w/repo",
+        getSessionDir: () => "",
+        getSessionFile: () => sessionFile,
+        getPiResources: () => ({ agentDir, skillDirs: [], contextFiles: [] }),
+        probe: async () => [],
+      }).roots([], false, "/w/repo");
+    const dots = await mk("/srv/..pi-agent", "/srv/x.jsonl");
+    expect(dots.askRead?.ownSessionDirs).toEqual([]);
+    const nfc = await mk("/h/cafe\u0301/agent", "/h/caf\u00e9/agent/sessions/x.jsonl");
+    expect(nfc.askRead?.ownSessionDirs).toEqual([]);
+  });
+
+  it("#E16: no transcript and an empty session dir → no own-session carve-out, no throw", async () => {
+    const p = provider("", undefined);
+    const r = await p.roots([], false, "/w/repo");
+    expect(r.askRead?.ownSessionDirs ?? []).toEqual([]);
+    const d = run(`${OWN}/a.jsonl`, { roots: { ...roots(), askRead: r.askRead } });
+    expect(asks(d)).toBe(true);
+    expect(offers(d)).toEqual(["Allow once", "Deny"]);
   });
 });

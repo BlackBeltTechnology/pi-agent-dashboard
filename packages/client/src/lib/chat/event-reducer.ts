@@ -3,10 +3,17 @@
  * (state, event) → new state
  */
 
-import { findFinalizerForEventType, findPluginSessionReducers, findSessionEventReducer, findToolRowFinalizer, listToolRowFinalizers } from "@blackbelt-technology/dashboard-plugin-runtime/host";
+import { findCustomEntryProjector, findFinalizerForEventType, findPluginSessionReducers, findSessionEventReducer, findToolRowFinalizer, listToolRowFinalizers } from "@blackbelt-technology/dashboard-plugin-runtime/host";
+// Flow + architect state derivation moved into flows-plugin per change
+// pluginize-flows-via-registry. The shell carries no flow knowledge.
+// Plugins consume `useSessionEvents(sessionId)` from
+// @blackbelt-technology/dashboard-plugin-runtime to derive their own
+// state; useMessageHandler.ts mirrors every msg.event into the
+// per-session-events store the plugin runtime owns.
+import type { BtwStateSnapshot } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
 import {
   type EventTypeOwner,
-  matchEventTypeOwner,
+  matchEventTypeOwner,matchesEventTypePattern 
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/event-type-owners.js";
 import {
   imageBlockData,
@@ -14,17 +21,11 @@ import {
   isRenderableImageBlock,
   isTruncatedImageBlock,
 } from "@blackbelt-technology/pi-dashboard-shared/image-block.js";
-// Flow + architect state derivation moved into flows-plugin per change
-// pluginize-flows-via-registry. The shell carries no flow knowledge.
-// Plugins consume `useSessionEvents(sessionId)` from
-// @blackbelt-technology/dashboard-plugin-runtime to derive their own
-// state; useMessageHandler.ts mirrors every msg.event into the
-// per-session-events store the plugin runtime owns.
 import { parseSkillBlock, type SkillBlock } from "@blackbelt-technology/pi-dashboard-shared/skill-block-parser.js";
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import { matchesEventTypePattern } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/event-type-owners.js";
 import { ownerOfEventType } from "../plugins/event-type-owners.js";
 import { isPluginEntryType } from "../plugins/plugin-entry-types.js";
+import { applyBtwReplay } from "./btw-state.js";
 import {
   applyNestedEnd,
   applyNestedStart,
@@ -519,6 +520,12 @@ export interface SessionState {
    * See change: fix-streaming-text-vs-interactive-ui-order.
    */
   streamingTextFlushed?: boolean;
+  /**
+   * Side-thread (`/btw`) slice for this session: written by the `btw_state` /
+   * `btw_delta` messages and the replayed `btw_state` event (`lib/chat/btw-state.ts`),
+   * never by a chat row. See change: add-btw-side-thread.
+   */
+  btw?: BtwStateSnapshot;
 }
 
 export function createInitialState(): SessionState {
@@ -1166,6 +1173,28 @@ export function truncateLines(text: string | unknown, maxLines: number): string 
  * (security-hardening pass, advisory #2).
  */
 export const CUSTOM_BODY_MAX_CHARS = 64_000;
+
+const warnedProjectors = new Set<string>();
+
+/**
+ * Apply the enabled plugin's `customEntryProjectors` entry for `customType` to the
+ * raw payload BEFORE extraction + truncation (design D14). A throw falls back to the
+ * raw content with one `console.warn` per (plugin, customType). Core names no type.
+ */
+function projectCustomEntryContent(customType: string, content: unknown): unknown {
+  const found = findCustomEntryProjector(customType);
+  if (!found) return content;
+  try {
+    return found.projector.project(content);
+  } catch (err) {
+    const key = `${found.pluginId}\u0000${customType}`;
+    if (!warnedProjectors.has(key)) {
+      warnedProjectors.add(key);
+      console.warn(`[event-reducer] custom entry projector of plugin "${found.pluginId}" threw for "${customType}"; showing raw content`, err);
+    }
+    return content;
+  }
+}
 
 function extractCustomEntryBody(content: unknown): string {
   const body = extractCustomEntryBodyUncapped(content);
@@ -2283,7 +2312,9 @@ export function reduceEvent(
             ...(typeof msg.groupId === "string" && msg.groupId !== "" ? { groupId: msg.groupId } : {}),
             // Extraction first, truncation second, AT ROW CREATION — live and
             // replay render identically (D4).
-            content: truncateOutputForDisplay(extractCustomEntryBody(msg.content)),
+            content: truncateOutputForDisplay(extractCustomEntryBody(
+              typeof msg.customType === "string" ? projectCustomEntryContent(msg.customType, msg.content) : msg.content,
+            )),
             timestamp: event.timestamp,
             // entryId/nonce deliberately NOT stamped: bridge id resolution is
             // unreliable for custom messages (no entry_persisted correlation
@@ -2486,7 +2517,7 @@ export function reduceEvent(
           // the catch-all `other` group.
           ...(groupId ? { groupId } : {}),
           // Extraction first, truncation second, AT ROW CREATION (D4).
-          content: truncateOutputForDisplay(extractCustomEntryBody(data.data)),
+          content: truncateOutputForDisplay(extractCustomEntryBody(projectCustomEntryContent(customType, data.data))),
           timestamp: event.timestamp,
           // The entryId arrives IN the event payload (bridge/replay both know
           // it exactly), so it is reliable here — unlike the live message_end
@@ -3057,6 +3088,14 @@ export function reduceEvent(
           args: { command, status } as any,
         },
       ];
+      break;
+    }
+
+    case "btw_state": {
+      // Replayed side-thread snapshot (state-replay core path): thread + staleness
+      // only, and NEVER a chat row. See change: add-btw-side-thread.
+      const snapshot = (data as { state?: BtwStateSnapshot }).state;
+      if (snapshot && typeof snapshot === "object") return applyBtwReplay(next, snapshot);
       break;
     }
 

@@ -73,10 +73,11 @@ describe("T.F51 / #F51 — hint gating (tier × target × root-absolute referenc
     const expectRootHint = target === "static" && tier === "legacy" && rootAbsolute;
     expect(screen.queryByTestId("live-hint-root-absolute") !== null).toBe(expectRootHint);
     if (expectRootHint) {
-      // The static-target hint keeps its current text.
-      expect(screen.getByTestId("live-hint-root-absolute").textContent).toBe(
+      // The static-target hint keeps its text and now appends the own-origin remedy line (enable-remote-preview-origins-by-default).
+      expect(screen.getByTestId("live-hint-root-absolute").textContent).toContain(
         "This page uses root-absolute paths (/app.js) that cannot resolve here. Run a dev server bound to localhost and open its localhost URL in the canvas.",
       );
+      expect(screen.getByTestId("live-hint-root-absolute").contains(screen.getByTestId("live-tier-remedy"))).toBe(true);
     }
     // A tier-5 port target always shows the base strip, whatever the page references; nothing else ever does.
     const expectBase = target === "port" && tier === 5;

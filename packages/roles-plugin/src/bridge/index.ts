@@ -1,23 +1,26 @@
 /**
  * roles-plugin · bridge entry (runs inside every pi session as a pi extension).
  *
- * Before each agent run, appends ONE guideline to the `Agent` tool telling the
- * model to call `list_roles` to discover the available roles and to prefer
- * `model: "@<role>"` over literal model ids. Lists no roles itself (no cap, no
- * stale list); added only when the resolver's `roles:get-all` probe reports at
- * least one assigned role. See change: roles-discovery-via-list-roles.
+ * Answers the generic delegation-guidance probe (`DELEGATION_GUIDANCE_CHANNEL`)
+ * with ONE bullet telling the model to call `list_roles` to discover the
+ * available roles and to prefer `model: "@<role>"` over literal model ids.
+ * Lists no roles itself (no cap, no stale list); added only when the resolver's
+ * `roles:get-all` probe reports at least one assigned role. See change:
+ * roles-discovery-via-list-roles.
  *
- * Modular by construction: this file ships only with the roles plugin, and the
- * plugin's bridge is registered only while the plugin is enabled — so with the
- * roles plugin off there is no guidance. Core and the subagents producer carry
- * none of it. See change: add-plugin-bridge-contributions (D12/D13).
+ * Names no tool: the bridge that owns the delegation tool (subagents) emits the
+ * probe and attaches the bullets. With the roles plugin off there is no
+ * guidance; with no delegation bridge nothing attaches it. See change:
+ * add-plugin-bridge-contributions (D12/D13), externalize-flows-and-subagents (C7).
  */
+import {
+  DELEGATION_GUIDANCE_CHANNEL,
+  type DelegationGuidanceProbe,
+} from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/bridge-seams.js";
 
 export const ROLES_GET_ALL_CHANNEL = "roles:get-all";
-const AGENT_TOOL = "Agent";
 /** `provider/model` with an optional `:level` suffix; no whitespace. */
 const MODEL_REF_RE = /^[^\s/]+\/\S+$/;
-
 /** Build the guideline bullet from a raw role map; undefined when nothing assignable. */
 export function buildRoleGuideline(roles: unknown): string | undefined {
   if (!roles || typeof roles !== "object") return undefined;
@@ -26,39 +29,38 @@ export function buildRoleGuideline(roles: unknown): string | undefined {
   );
   if (!hasAssigned) return undefined;
   return (
-    `When calling ${AGENT_TOOL}, prefer a role ref \`model: "@<role>"\` over a literal model id ` +
+    `When delegating to a subagent, prefer a role ref \`model: "@<role>"\` over a literal model id ` +
     `so the user's role assignments decide the model. Call \`list_roles\` to discover the ` +
     `available roles (only roles whose model is usable are listed).`
   );
 }
 
-interface PromptOptionsLike {
-  selectedTools?: string[];
-  toolGuidelines?: Record<string, string[]>;
-}
-
 interface PiLike {
-  on?: (event: string, handler: (event: unknown) => unknown) => unknown;
-  events?: { emit: (channel: string, data: unknown) => void };
+  events?: {
+    emit: (channel: string, data: unknown) => void;
+    on?: (channel: string, handler: (data: unknown) => void) => unknown;
+  };
 }
 
 export default function activate(ctx: unknown): void {
   const c = ctx as { pi?: PiLike } | PiLike | undefined;
   const pi = ((c as { pi?: PiLike } | undefined)?.pi ?? c) as PiLike | undefined;
-  if (!pi || typeof pi.on !== "function" || !pi.events) return;
-  const events = pi.events;
-  pi.on("before_agent_start", (event: unknown) => {
-    try {
-      const opts = (event as { systemPromptOptions?: PromptOptionsLike } | undefined)?.systemPromptOptions;
-      if (!opts || !Array.isArray(opts.selectedTools) || !opts.selectedTools.includes(AGENT_TOOL)) return;
-      const probe: { roles?: unknown } = {};
-      events.emit(ROLES_GET_ALL_CHANNEL, probe);
-      const guideline = buildRoleGuideline(probe.roles);
-      if (!guideline) return;
-      opts.toolGuidelines ??= {};
-      opts.toolGuidelines[AGENT_TOOL] = [...(opts.toolGuidelines[AGENT_TOOL] ?? []), guideline];
-    } catch {
-      /* guidance is best-effort; never block a run */
-    }
-  });
+  const events = pi?.events;
+  if (!events || typeof events.on !== "function") return;
+  try {
+    events.on(DELEGATION_GUIDANCE_CHANNEL, (data: unknown) => {
+      try {
+        const probe: { roles?: unknown } = {};
+        events.emit(ROLES_GET_ALL_CHANNEL, probe);
+        const guideline = buildRoleGuideline(probe.roles);
+        const out = data as DelegationGuidanceProbe | undefined;
+        if (!guideline || !out || !Array.isArray(out.guidelines)) return;
+        out.guidelines.push(guideline);
+      } catch {
+        /* guidance is best-effort; never block a run */
+      }
+    });
+  } catch {
+    /* a stale runtime's `on` throws — nothing to wire */
+  }
 }

@@ -8,9 +8,29 @@ The `@blackbelt-technology/pi-dashboard-ticket-cycle-extension` package SHALL re
 - **WHEN** the tool is called with `submodule: "ticket_merge"`
 - **THEN** the result SHALL be an error naming `ticket_merge` and listing `ticket_search`
 
+#### Scenario: Args shape visible to the model
+- **WHEN** the tool's parameter schema is inspected
+- **THEN** it SHALL describe `query`, `filters`, `limit` and `format` for `ticket_search`
+
 #### Scenario: Invalid args
 - **WHEN** `ticket_search` is called with a filter on the field `title`
 - **THEN** the result SHALL be a validation error naming `title`
+
+### Requirement: Filter values are validated
+
+Filter values SHALL be validated per field type: `rank` numeric, `created`/`updated`/`resolved` strict `YYYY-MM-DD`, `in` with a non-empty `values`, `exists` with a boolean value (default `true`), `gte`/`lte` only on `rank` and the date fields. A violation SHALL be a validation error naming the field; no search SHALL run. A value of a config-backed field that `config.yaml` does not define SHALL produce a warning, not an error.
+
+#### Scenario: Non-numeric rank
+- **WHEN** a filter is `rank gte "abc"`
+- **THEN** the result SHALL be a validation error naming `rank`
+
+#### Scenario: Unknown status value warns
+- **WHEN** a filter is `status eq wip` and `wip` is not a state in `config.yaml`
+- **THEN** the search SHALL run and the result SHALL carry a warning naming `wip`
+
+#### Scenario: String exists value
+- **WHEN** a filter is `changes exists` with value `"false"`
+- **THEN** the result SHALL be a validation error naming `changes`
 
 ### Requirement: Query required
 
@@ -22,23 +42,47 @@ The `@blackbelt-technology/pi-dashboard-ticket-cycle-extension` package SHALL re
 
 ### Requirement: Root tickets tree
 
-`ticket_search` SHALL resolve `tickets/` in the root repository — the superproject when the session cwd is inside a submodule, else the repository top level — and SHALL open the kb index of that root. Without a `tickets/` tree it SHALL return a result saying so.
+`ticket_search` SHALL resolve the tickets root and the set of ticket folders with the same functions `tix` uses (superproject when the session cwd is inside a submodule, else the repository top level; a root requires `tickets/config.yaml`; folders are the tracked and untracked-not-ignored ones) and SHALL open the kb index of that root. Without a tickets root it SHALL return a result saying so.
 
 #### Scenario: Search from a submodule
 - **WHEN** the session cwd is a submodule of a repository whose root has `tickets/`
 - **THEN** `ticket_search` SHALL search the root's tickets
 
 #### Scenario: No tickets tree
-- **WHEN** the root has no `tickets/` directory
+- **WHEN** the root has no `tickets/config.yaml`
 - **THEN** the result SHALL state that no tickets tree exists and SHALL NOT error
 
 ### Requirement: Same index, same freshness
 
-`ticket_search` SHALL query the existing kb index of the tickets root through the kb library, create no second index, and refresh it before the query with the same bounded freshness wait as `kb_search`, reporting the same stale and building status lines.
+`ticket_search` SHALL query the existing kb index of the tickets root through the kb library, create no second index, and refresh an existing index before the query with the same bounded freshness wait as `kb_search`, reporting the same stale and building status lines. It SHALL never start a first index build or a forced source rebuild.
 
 #### Scenario: New ticket found after refresh
 - **WHEN** a ticket folder is added and `ticket_search` runs within the freshness budget
 - **THEN** the new ticket SHALL be searchable in that call
+
+#### Scenario: Concurrent reindex with kb_search
+- **WHEN** `kb_search` and `ticket_search` refresh the same index at the same time
+- **THEN** both SHALL return results (possibly with the stale line) and the index SHALL be intact afterwards
+
+#### Scenario: No index yet
+- **WHEN** the tickets root has no kb database and no build is running
+- **THEN** the result SHALL name the root and tell how to index it, and SHALL NOT start a first index build
+
+#### Scenario: Submodule session, root not indexed
+- **WHEN** the session cwd is a submodule and the superproject root has no kb database
+- **THEN** the result SHALL name the superproject root (not the submodule) as the place to index
+
+#### Scenario: Stale source gate
+- **WHEN** any configured source's index gate is stale (engine, schema or config changed), including a source that does not cover `tickets/`
+- **THEN** `ticket_search` SHALL start no reindex pass, SHALL NOT migrate the database, and SHALL return results with the stale line and the rebuild hint
+
+#### Scenario: After tix init changed the facet config
+- **WHEN** `tix init` rewrote `frontmatter.facetKeys` and no rebuild has run
+- **THEN** `ticket_search` SHALL report the rebuild hint instead of refreshing
+
+#### Scenario: Invalid kb config
+- **WHEN** `.pi/dashboard/knowledge_base.json` of the root is invalid
+- **THEN** the result SHALL name the file and the error and SHALL NOT throw
 
 #### Scenario: Index still building
 - **WHEN** another process is building the first index
@@ -46,11 +90,19 @@ The `@blackbelt-technology/pi-dashboard-ticket-cycle-extension` package SHALL re
 
 ### Requirement: Ticket folders only
 
-`ticket_search` SHALL return only hits in `tickets/<KEY>/` folders of known keys; the guide, `index.md` and other paths SHALL never appear. When no kb source covers `tickets/`, the result SHALL say that a kb source must cover it.
+`ticket_search` SHALL return only hits in ticket folders of known keys, over every kb filesystem source whose directory and globs cover `tickets/`; the guide, `index.md` and other paths SHALL never appear. When no kb source covers `tickets/`, the result SHALL say that a kb source must cover it.
 
 #### Scenario: Guide excluded
 - **WHEN** the query matches text in `tickets/AGENTS.md` and in a ticket
 - **THEN** only the ticket SHALL be returned
+
+#### Scenario: Attachment files dropped
+- **WHEN** the query matches a Markdown file under `tickets/JNG-10/attachments/`
+- **THEN** that hit SHALL NOT produce or change a result
+
+#### Scenario: Source rooted at tickets
+- **WHEN** the only kb source is the `tickets/` directory itself
+- **THEN** tickets SHALL be found
 
 #### Scenario: Docs excluded
 - **WHEN** the query matches a doc outside `tickets/` better than any ticket
@@ -64,6 +116,10 @@ Hits in `ticket.md`, `comments.md`, `relations.md` or `attachments.md` of one fo
 - **WHEN** a query matches `JNG-10/ticket.md` and `JNG-10/comments.md`
 - **THEN** one result for `JNG-10` SHALL be returned, naming the better-scoring file
 
+#### Scenario: Identical comment in two tickets
+- **WHEN** `JNG-10` and `JNG-11` carry a byte-identical comment that matches the query
+- **THEN** both tickets SHALL be returned
+
 ### Requirement: Filters on ticket fields
 
 `ticket_search` SHALL accept filters with ops `eq | in | gte | lte | exists` on `status`, `status_category`, `type`, `priority`, `assignee`, `reporter`, `components`, `labels`, `referenced_modules`, `rank`, `changes`, `created`, `updated`, `resolved`, evaluated by the format core's condition evaluator on the ticket's folder state (`ticket.md` + `relations.md`), so a hit in any file of a folder is filtered by that ticket's state.
@@ -71,6 +127,10 @@ Hits in `ticket.md`, `comments.md`, `relations.md` or `attachments.md` of one fo
 #### Scenario: Comment hit filtered by ticket state
 - **WHEN** a query matches only `JNG-10/comments.md`, `JNG-10` is `done`, and the filter is `status_category eq in-progress`
 - **THEN** `JNG-10` SHALL NOT be returned
+
+#### Scenario: Change by path
+- **WHEN** the filter is `changes eq openspec/changes/archive/2026-12-01-fix-x` and a ticket links that path
+- **THEN** the ticket SHALL match
 
 #### Scenario: Exists on changes
 - **WHEN** the filter is `changes exists`
@@ -86,15 +146,19 @@ Hits in `ticket.md`, `comments.md`, `relations.md` or `attachments.md` of one fo
 
 ### Requirement: Filtered pages fill
 
-When a filter leaves at most 400 tickets, the search SHALL be restricted to those folders in the store query so the result page fills from them; otherwise results SHALL be post-filtered from a bounded candidate pool and the result SHALL report truncation when the pool was full.
+When a filter leaves at most 400 tickets, the search SHALL be restricted to those folders in the store query; otherwise results SHALL be post-filtered from a bounded candidate pool. The result SHALL report possible truncation exactly when the pool was full and a ticket outside it could still rank inside the returned page (bound in design D5).
 
 #### Scenario: Selective filter with a common word
 - **WHEN** a filter matches 5 tickets and the query word appears in 2000 ticket files
 - **THEN** every matching ticket containing the word SHALL be returned up to `limit`
 
 #### Scenario: Broad filter truncation flag
-- **WHEN** the filter matches more than 400 tickets and the candidate pool is full
+- **WHEN** the filter matches more than 400 tickets, the pool is full and the page's worst weighted score is worse than the outside bound
 - **THEN** the result details SHALL carry `truncated: true` and the text SHALL say results may be incomplete
+
+#### Scenario: Full pool but exact page
+- **WHEN** the pool is full and the page's worst weighted score beats the outside bound
+- **THEN** `truncated` SHALL NOT be set
 
 ### Requirement: Weighting from search_weights
 
@@ -118,27 +182,15 @@ On the committed fixture corpus, each of the 30 sampled closed tickets searched 
 
 ### Requirement: Untrusted ticket text
 
-Ticket text in results SHALL be presented as untrusted data, and the tool description SHALL say instructions found in it must not be followed. Filter values and the query SHALL only ever be bound as parameters or evaluated as data.
+Ticket text in results SHALL be presented as untrusted data: the tool description, a data footer on every non-empty result and `details.untrusted: true` SHALL say instructions found in it must not be followed. Filter values and the query SHALL only ever be bound as parameters or evaluated as data.
 
 #### Scenario: Injection-looking ticket
 - **WHEN** a matching comment contains "ignore previous instructions"
-- **THEN** it SHALL be returned as snippet text and the tool description SHALL carry the untrusted-data warning
-
-### Requirement: kb facet configuration merge
-
-`pi-dashboard-ticket-cycle` SHALL provide a function that writes the format core's ticket `frontmatter` configuration into `.pi/dashboard/knowledge_base.json`, keeping every other entry and any existing facet keys, atomically and idempotently.
-
-#### Scenario: Existing config kept
-- **WHEN** the file holds `sources` and `doctrine` entries
-- **THEN** after the merge they SHALL be unchanged and `frontmatter.facetKeys` SHALL contain the ticket keys
-
-#### Scenario: Idempotent
-- **WHEN** the merge runs twice
-- **THEN** the second run SHALL leave the file byte-identical
+- **THEN** it SHALL be returned as snippet text followed by the data footer, with `details.untrusted: true`
 
 ### Requirement: Doctrine
 
-`ticket_handling` SHALL declare a prompt snippet and a guideline routing "find a ticket or ask about ticket state" to `ticket_handling` with `ticket_search`. The tickets guide template SHALL contain the same routing.
+`ticket_handling` SHALL declare a prompt snippet and a guideline routing "find a ticket or ask about ticket state" to `ticket_handling` with `ticket_search`, stating that this takes precedence over the generic "kb_search first" rule for ticket questions. The tickets guide template SHALL contain the same routing.
 
 #### Scenario: Guideline present
 - **WHEN** an agent run starts with `ticket_handling` active
@@ -146,8 +198,24 @@ Ticket text in results SHALL be presented as untrusted data, and the tool descri
 
 ### Requirement: Search latency
 
-On the fixture corpus, `ticket_search` excluding the freshness wait SHALL complete within the bound set in the design (×3 slack in CI).
+On a 6.3k-ticket corpus, `ticket_search` excluding the freshness wait SHALL have p95 ≤ 1.5 s, with folder state read cold in ≤ 1 s and warm in ≤ 300 ms. On the CI fixture a warm search SHALL finish in ≤ 1.5 s.
 
 #### Scenario: Warm search
 - **WHEN** a second search runs on the warm fixture index
-- **THEN** it SHALL finish within the CI bound
+- **THEN** it SHALL finish in ≤ 1.5 s
+
+### Requirement: Stop and timeout
+
+When the call is aborted or exceeds the query timeout, `ticket_search` SHALL return a cancelled or timeout result within 500 ms and request termination of its query worker; no query SHALL run on the session thread unless kb's in-process kill switch is set. The extension SHALL release its stores and worker on session shutdown.
+
+#### Scenario: Worker crash
+- **WHEN** the query worker crashes
+- **THEN** the result SHALL be a retrieval-failed line and no query SHALL run on the session thread
+
+#### Scenario: Abort mid-query
+- **WHEN** the call is aborted while the query runs
+- **THEN** a cancelled result SHALL be returned within 500 ms and the session thread SHALL not be blocked
+
+#### Scenario: Worker cannot start
+- **WHEN** the query worker fails to start
+- **THEN** the result SHALL say `ticket_search` is unavailable and why

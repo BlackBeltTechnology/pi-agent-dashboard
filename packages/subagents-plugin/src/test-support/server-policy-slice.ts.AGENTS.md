@@ -1,0 +1,3 @@
+# server-policy-slice.ts — index
+
+Moved from `packages/server/src/__tests__/setup/subagents-reducer-slice.ts`. Side-effect module for the plugin's own server-semantics suites (`src/server/__tests__/core-*.test.ts`): registers the REAL subagents reducer slice + Agent finalizer and installs the real store + delivery policies into the plugin policy registry. Exports `createSubagentsPolicyRegistry`, `subagentsOf`, `createSubagentsStorePolicy`, `createSubagentsDeliveryPolicy`, `createSubagentsReplayCarry`, `SUBAGENT_END_DEFER_TEXT_BYTES`. Core suites no longer import it (they use the fixture plugin). See change: decouple-plugins-from-core (task 4.10); move-subagents-to-plugin; See change: externalize-flows-and-subagents (task 5.2).

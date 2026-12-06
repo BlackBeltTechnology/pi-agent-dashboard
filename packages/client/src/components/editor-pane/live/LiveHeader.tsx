@@ -5,7 +5,32 @@
 import { mdiArrowLeft, mdiFileDocumentOutline, mdiRefresh, mdiShieldLockOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { useI18n } from "../../../lib/i18n/i18n.js";
+import type { MintShape } from "../../../lib/live-preview/mint-response.js";
 import { GHOST, ModeToggle, OpenControl } from "./LiveFrameParts.js";
+
+/**
+ * Which tier served the preview, as text only (never colour alone). A status line, not a control: no button, no focus stop.
+ * Tiers 1-4 frame their own origin, 5 is the `/preview/<pid>/` path, `legacy` the capability path.
+ * See change: enable-remote-preview-origins-by-default (D4).
+ */
+function PreviewTierBadge({ tier }: { tier: MintShape["tier"] }) {
+  const { t } = useI18n();
+  const label =
+    tier === "legacy"
+      ? t("live.tier.legacy", undefined, "Legacy path")
+      : tier === 5
+        ? t("live.tier.path", undefined, "Path preview")
+        : t("live.tier.own", { tier }, "Own origin (tier {tier})");
+  return (
+    <span
+      role="status"
+      data-testid="live-tier-badge"
+      className="inline-flex shrink-0 items-center rounded-full border border-[var(--severity-neutral-border)] bg-[var(--severity-neutral-bg)] px-2 py-0.5 text-[var(--severity-neutral-fg)]"
+    >
+      {label}
+    </span>
+  );
+}
 
 interface Props {
   onBack?: () => void;
@@ -22,6 +47,8 @@ interface Props {
   onScriptsChange: (v: boolean) => void;
   openHref: string | null;
   onOpen: () => void;
+  /** The serving tier of the minted capability; `null` until one exists (no badge). */
+  tier: MintShape["tier"] | null;
 }
 
 export function LiveHeader(p: Props) {
@@ -52,6 +79,7 @@ export function LiveHeader(p: Props) {
           className="min-h-[28px] min-w-0 flex-1 rounded border border-[var(--border-secondary)] bg-[var(--bg-primary)] px-2 font-mono text-xs text-[var(--text-primary)]"
         />
       </form>
+      {p.tier !== null && <PreviewTierBadge tier={p.tier} />}
       {p.restricted && (
         <span
           data-testid="live-restricted-pill"

@@ -18,6 +18,7 @@ import { SessionFlowActionsClaim } from "../client/SessionFlowActions.js";
 import { SessionFlowMenuClaim } from "../client/SessionFlowMenuClaim.js";
 import { shouldRenderFlowsSubcard } from "../client/shouldRender.js";
 import { useEditModeState } from "../client/useEditModeState.js";
+import { registerHostStatePrimitives } from "./host-state-primitives.js";
 
 function fakeWs() {
   const listeners = new Set<(e: MessageEvent) => void>();
@@ -77,6 +78,7 @@ describe("FLOWS subcard ignores edit mode (#E16)", () => {
     expect(shouldRenderFlowsSubcard(session)).toBe(false);
 
     const registry = createUiPrimitiveRegistry();
+registerHostStatePrimitives(registry);
     registerUiPrimitive(registry, UI_PRIMITIVE_KEYS.confirmDialog, (() => null) as never);
     registerUiPrimitive(registry, UI_PRIMITIVE_KEYS.searchableSelectDialog, (() => null) as never);
     registerUiPrimitive(registry, UI_PRIMITIVE_KEYS.dialog, (() => null) as never);

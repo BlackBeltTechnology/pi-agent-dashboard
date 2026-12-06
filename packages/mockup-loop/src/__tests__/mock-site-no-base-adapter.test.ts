@@ -8,7 +8,7 @@
 import * as fs from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import frontendMockupLoop from "../extension.js";
-import { children } from "../mock-site-serve.js";
+import { children, resetMockSites } from "../mock-site-serve.js";
 import { freePort, launchLog, makeFakeLauncherProject, portRefused } from "./mock-site-fake-launcher";
 
 const adapter = vi.hoisted(() => ({ launcher: "" as string, name: "" as string }));
@@ -32,7 +32,7 @@ function fakePi() {
 const roots: string[] = [];
 afterEach(() => {
   for (const c of children.values()) c.kill("SIGKILL");
-  children.clear();
+  resetMockSites();
   delete process.env.FAKE_LOG;
   for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true });
 });
@@ -56,18 +56,18 @@ describe("T.X58 — a launcher without `--base` support", () => {
     expect(children.size).toBe(0); // no child
     expect(launchLog(log)).toEqual([]); // the launcher never ran
     expect(await portRefused(port)).toBe(true);
-    expect(events.emit).not.toHaveBeenCalled(); // no probe either
+    expect(events.emit).not.toHaveBeenCalledWith("mock-site:base-reservation", expect.anything()); // no probe either
 
     // The same project, no `base`: root start; the adapter has no base flag so the host is never asked for one.
     const ok = await tool.execute("t", { dir: root, port });
     expect(ok.details.local).toBe(`http://localhost:${port}`);
     expect(launchLog(log)).toHaveLength(1);
     expect(launchLog(log)[0].argv).not.toContain("--base");
-    expect(events.emit).not.toHaveBeenCalled();
+    expect(events.emit).not.toHaveBeenCalledWith("mock-site:base-reservation", expect.anything());
     // `/` as the explicit base also means "no base" and starts fine on this adapter
     await tool.execute("t", { stop: true, port });
     const slash = await tool.execute("t", { dir: root, port, base: "/" });
     expect(slash.details.local).toBe(`http://localhost:${port}`);
-    expect(events.emit).not.toHaveBeenCalled();
+    expect(events.emit).not.toHaveBeenCalledWith("mock-site:base-reservation", expect.anything());
   }, 60_000);
 });

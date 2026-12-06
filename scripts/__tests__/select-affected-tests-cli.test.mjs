@@ -533,3 +533,134 @@ describe("budget files in a real selector run (E17, E18)", () => {
     expect(ci).not.toMatch(/^  budget:/m);
   }, 120_000);
 });
+
+// change: purge-low-signal-tests (design D4; test-plan E18, E19, E21, X2, X3). The slow tier under `--full`:
+// a PR-scoped full run (`ci:full` label) resolves the diff and keeps only the slow files the PR edits;
+// `--include-slow-tier` (nightly, workflow_dispatch) keeps all; a selector failure keeps all (fail open).
+describe("slow tier under --full (E18, E19, E21, X2, X3)", () => {
+  // Fixture lives in the gitignored install cache: on macOS `vitest` under /var/folders is ~150x slower.
+  const FIXTURE_BASE = path.join(repoRoot, "node_modules", ".cache", "slow-tier-selector-fixtures");
+  const SLOW = ["packages/p/src/__tests__/slow1.test.ts", "packages/p/src/__tests__/slow2.test.ts"];
+  const FAST = "packages/p/src/__tests__/fast.test.ts";
+  const TEST = 'import { it } from "vitest";\nit("x", () => {});\n';
+
+  const workspaces = [];
+  afterAll(() => {
+    for (const d of workspaces) fs.rmSync(d, { recursive: true, force: true });
+    try {
+      fs.rmdirSync(FIXTURE_BASE);
+    } catch {
+      /* not empty or gone */
+    }
+  });
+
+  /** Git workspace with one fast and two slow tests; returns { d, base, dataDir }. */
+  function slowWorkspace() {
+    fs.mkdirSync(FIXTURE_BASE, { recursive: true });
+    const d = fs.realpathSync(fs.mkdtempSync(path.join(FIXTURE_BASE, "ws-")));
+    workspaces.push(d);
+    const w = (rel, content) => {
+      fs.mkdirSync(path.dirname(path.join(d, rel)), { recursive: true });
+      fs.writeFileSync(path.join(d, rel), content);
+    };
+    w("vitest.config.ts", 'import { defineConfig } from "vitest/config";\nexport default defineConfig({ test: { projects: ["packages/*/vitest.config.ts"] } });\n');
+    w("packages/p/vitest.config.ts", 'import { defineConfig } from "vitest/config";\nexport default defineConfig({ test: { include: ["src/**/__tests__/**/*.test.ts"] } });\n');
+    w("packages/p/src/a.ts", "export const a = 1;\n");
+    for (const f of [FAST, ...SLOW]) w(f, TEST);
+    fs.symlinkSync(path.join(repoRoot, "node_modules"), path.join(d, "node_modules"));
+    w(".gitignore", "node_modules\n");
+    git(d, "init", "-q", "-b", "main");
+    git(d, "config", "user.email", "t@example.com");
+    git(d, "config", "user.name", "t");
+    git(d, "config", "commit.gpgsign", "false");
+    git(d, "add", "-A");
+    git(d, "commit", "-q", "-m", "base");
+    const base = git(d, "rev-parse", "HEAD");
+    const dataDir = tmpDir("sel-slow-data-");
+    fs.writeFileSync(path.join(dataDir, "triggers.json"), "{}");
+    fs.writeFileSync(path.join(dataDir, "covered-elsewhere.json"), "[]");
+    fs.writeFileSync(path.join(dataDir, "slow-tier.json"), JSON.stringify(SLOW));
+    return { d, base, dataDir };
+  }
+
+  const commitEdit = (d, rel) => {
+    fs.appendFileSync(path.join(d, rel), "// edit\n");
+    git(d, "commit", "-q", "-am", `edit ${rel}`);
+  };
+  const files = (sel) => Object.keys(sel.selected).sort();
+
+  it("E18: --full with a resolvable base selects the slow file the PR edits and deselects the others", () => {
+    const { d, base, dataDir } = slowWorkspace();
+    commitEdit(d, SLOW[0]);
+    const { selection } = runCli(d, ["--full", "--base", base, "--merge-base", "--reason", "label"], { SELECT_AFFECTED_DATA_DIR: dataDir });
+    expect(selection.mode).toBe("full");
+    expect(files(selection)).toEqual([FAST, SLOW[0]].sort());
+    expect(selection.slowTierDeselected).toEqual([SLOW[1]]);
+  }, 120_000);
+
+  it("E19: --full with a resolvable base and no slow edit selects no slow file, and the audit lists every one", () => {
+    const { d, base, dataDir } = slowWorkspace();
+    commitEdit(d, "packages/p/src/a.ts");
+    const { selection, summary } = runCli(d, ["--full", "--base", base, "--merge-base", "--reason", "label"], { SELECT_AFFECTED_DATA_DIR: dataDir });
+    expect(selection.mode).toBe("full");
+    expect(files(selection)).toEqual([FAST]);
+    expect(selection.slowTierDeselected).toEqual([...SLOW].sort());
+    expect(summary).toContain(SLOW[0]);
+    expect(summary).toContain(SLOW[1]);
+  }, 120_000);
+
+  it("E21: --full --include-slow-tier selects every slow file", () => {
+    const { d, dataDir } = slowWorkspace();
+    const { selection } = runCli(d, ["--full", "--include-slow-tier", "--reason", "workflow_dispatch"], { SELECT_AFFECTED_DATA_DIR: dataDir });
+    expect(selection.mode).toBe("full");
+    expect(files(selection)).toEqual([FAST, ...SLOW].sort());
+    expect(selection.slowTierDeselected).toEqual([]);
+  }, 120_000);
+
+  it("a bare --full (no --base, no opt-in) deselects the tier: only the workflows' --include-slow-tier keeps it", () => {
+    const { d, dataDir } = slowWorkspace();
+    const { selection } = runCli(d, ["--full", "--reason", "x"], { SELECT_AFFECTED_DATA_DIR: dataDir });
+    expect(files(selection)).toEqual([FAST]);
+    expect(selection.slowTierDeselected).toEqual([...SLOW].sort());
+  }, 120_000);
+
+  it("X2: --full with an unresolvable base fails open: full, the reason names the ref, every slow file is selected", () => {
+    const { d, dataDir } = slowWorkspace();
+    const { selection } = runCli(d, ["--full", "--base", "origin/missing", "--merge-base", "--reason", "label"], { SELECT_AFFECTED_DATA_DIR: dataDir });
+    expect(selection.mode).toBe("full");
+    expect(selection.reason).toContain("origin/missing");
+    expect(files(selection)).toEqual([FAST, ...SLOW].sort());
+    expect(selection.slowTierDeselected).toEqual([]);
+  }, 120_000);
+
+  it("X2: the affected path's unresolvable base keeps the tier too", () => {
+    const { d, dataDir } = slowWorkspace();
+    const { selection } = runCli(d, ["--base", "deadbeef"], { SELECT_AFFECTED_DATA_DIR: dataDir });
+    expect(selection.mode).toBe("full");
+    expect(files(selection)).toEqual([FAST, ...SLOW].sort());
+  }, 120_000);
+
+  it("X3: a graph-build failure forces full and keeps every slow file", () => {
+    const { d, base, dataDir } = slowWorkspace();
+    commitEdit(d, "packages/p/src/a.ts");
+    const { selection } = runCli(d, ["--base", base], { SELECT_AFFECTED_DATA_DIR: dataDir, SELECT_AFFECTED_GRAPH_THROW: "1" });
+    expect(selection.mode).toBe("full");
+    expect(selection.enumerated).toBe(true);
+    expect(selection.reason).toMatch(/graph build failed/);
+    expect(files(selection)).toEqual([FAST, ...SLOW].sort());
+    expect(selection.slowTierDeselected).toEqual([]);
+  }, 120_000);
+
+  it("a malformed rule file (selector failure) keeps the tier as well", () => {
+    const { d, base } = slowWorkspace();
+    const bad = tmpDir("sel-slow-bad-");
+    fs.writeFileSync(path.join(bad, "triggers.json"), "{not json");
+    fs.writeFileSync(path.join(bad, "covered-elsewhere.json"), "[]");
+    fs.writeFileSync(path.join(bad, "slow-tier.json"), JSON.stringify(SLOW));
+    const { selection } = runCli(d, ["--base", base], { SELECT_AFFECTED_DATA_DIR: bad });
+    expect(selection.mode).toBe("full");
+    expect(selection.reason).toContain("triggers.json");
+    // Nothing was deselected as slow: with the data unusable the tier list is empty, so all three files run.
+    expect(files(selection)).toEqual([FAST, ...SLOW].sort());
+  }, 120_000);
+});

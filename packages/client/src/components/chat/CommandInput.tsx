@@ -1,5 +1,6 @@
 import { ComposerPanelSlot } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { LayerPortal } from "@blackbelt-technology/pi-dashboard-client-utils/LayerPortal";
+import { parseBtwCommand } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
 import type { ProviderRefreshError } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 import type { CommandInfo, FileEntry, ImageContent, ModelInfo, ViewTarget } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { mdiAlertOctagon, mdiClipboardText, mdiConsole, mdiEyeOutline, mdiFile, mdiFileDocumentOutline, mdiFlash, mdiFolder, mdiImageOutline, mdiLoading, mdiPlus, mdiSendVariant, mdiStop, mdiStopCircleOutline, mdiWeb, mdiWrench } from "@mdi/js";
@@ -21,6 +22,7 @@ import { ImagePreviewStrip } from "../preview/ImagePreviewStrip.js";
 import { ModelSelector } from "../settings/ModelSelector.js";
 import { RolePickNoticeCallout } from "../settings/RolePickNotice.js";
 import { DELIVERY_ITEM_CLASS, DeliveryChip, type DeliveryMode, DeliveryRadioItems, useMenuKeys } from "./ComposerDeliveryMenu.js";
+import type { BtwComposerProps } from "./useBtwSurface.js";
 
 /** Built-in pi commands available from the dashboard */
 const BUILTIN_COMMANDS: CommandInfo[] = [
@@ -66,6 +68,51 @@ export function parseViewCommand(
   }
   return null;
 }
+
+/**
+ * Side-thread slash commands (`/btw`). Intercepted by the composer (typed `btw_command`, never
+ * `send_prompt`); offered only when the session reports the `btw` capability.
+ * See change: add-btw-side-thread.
+ */
+const BTW_COMMANDS: CommandInfo[] = [
+  { name: "btw", description: "Ask the side thread a question", source: "builtin" },
+  { name: "btw:new", description: "Start a new side thread", source: "builtin" },
+  { name: "btw:clear", description: "Clear the side thread", source: "builtin" },
+  { name: "btw:inject", description: "Send the side thread's exchanges to the main agent", source: "builtin" },
+  { name: "btw:summarize", description: "Send a summary of the side thread to the main agent", source: "builtin" },
+];
+
+/** Route a parsed `/btw…` command to the side thread (typed `btw_command`, never `send_prompt`). */
+function runBtwCommand(btw: BtwComposerProps, cmd: Exclude<NonNullable<ReturnType<typeof parseBtwCommand>>, { kind: "unknown" }>): void {
+  switch (cmd.kind) {
+    case "ask":
+      btw.onCommand({ op: "ask", text: cmd.question });
+      btw.onOpen();
+      break;
+    case "open":
+      btw.onOpen({ focusSide: true });
+      break;
+    case "new":
+      btw.onCommand(cmd.question ? { op: "new", text: cmd.question } : { op: "new" });
+      btw.onOpen();
+      break;
+    case "clear":
+      btw.onRelease();
+      btw.onCommand({ op: "clear" });
+      break;
+    case "handoff":
+      btw.onCommand({
+        op: "handoff_prepare",
+        mode: cmd.mode,
+        ...(cmd.instructions ? { instructions: cmd.instructions } : {}),
+      });
+      btw.onOpen();
+      break;
+  }
+}
+
+/** How long the composer's side-thread confirmation / refusal line stays. */
+const BTW_NOTICE_MS = 4000;
 
 interface Props {
   commands: CommandInfo[];
@@ -209,6 +256,11 @@ interface Props {
   unsetLabel?: string;
   /** Extra chips rendered in the toolbar after the delivery chip (e.g. run location). */
   toolbarExtra?: ReactNode;
+  /**
+   * Side thread (`/btw`) wiring (`useBtwSurface().composer`). When absent (folder home), `/btw…`
+   * is refused locally. See change: add-btw-side-thread.
+   */
+  btw?: BtwComposerProps;
 }
 
 const sourceIcons: Record<string, ReactNode> = {
@@ -229,6 +281,10 @@ const SOURCE_GROUP_LABEL: Record<string, string> = {
 /** Argument hints for commands the dashboard controls; shown in the `/` menu. */
 const COMMAND_ARG_HINT: Record<string, string> = {
   view: "<@file | url>",
+  btw: "<question>",
+  "btw:new": "[question]",
+  "btw:inject": "[instructions]",
+  "btw:summarize": "[instructions]",
 };
 
 type DropdownMode = "command" | "file" | null;
@@ -296,7 +352,7 @@ function isBelowDeliveryFold(card: HTMLElement | null): boolean {
   return width > 0 && width < DELIVERY_FOLD_REM * (Number.isFinite(root) && root > 0 ? root : 16);
 }
 
-export function CommandInput({ commands: externalCommands, allowImageOnlySend = true, onSend, onListFiles, fileResults, disabled, sessionStatus, retrying, onAbort, onForceKill, onStopAfterTurn, pendingPrompt, onCancelPending, sessionId, draft, onDraftChange, invalid, history, images, onImagesChange, currentCwd, onViewLocal, onOpenInlineTerminal, sessionMessages, model, models, favorites, onToggleFavorite, thinkingLevel, onSelectModel, onSelectThinkingLevel, onRefreshModels, onOpenProviderSettings, modelRefreshErrors, currentTool, streamingText, contextUsage, commandsOrigin, sendLabel, modelTag, thinkingTag, unsetLabel, toolbarExtra }: Props) {
+export function CommandInput({ commands: externalCommands, allowImageOnlySend = true, onSend, onListFiles, fileResults, disabled, sessionStatus, retrying, onAbort, onForceKill, onStopAfterTurn, pendingPrompt, onCancelPending, sessionId, draft, onDraftChange, invalid, history, images, onImagesChange, currentCwd, onViewLocal, onOpenInlineTerminal, sessionMessages, model, models, favorites, onToggleFavorite, thinkingLevel, onSelectModel, onSelectThinkingLevel, onRefreshModels, onOpenProviderSettings, modelRefreshErrors, currentTool, streamingText, contextUsage, commandsOrigin, sendLabel, modelTag, thinkingTag, unsetLabel, toolbarExtra, btw }: Props) {
   const { t } = useI18n();
   // One-shot `@role` pick for the model chip (resolves once; never follows later
   // role changes). See change: add-role-aware-model-refs.
@@ -315,8 +371,9 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
     const names = new Set(externalCommands.map((c) => c.name));
     const builtins = BUILTIN_COMMANDS.filter((c) => !names.has(c.name));
     const dashLocal = DASHBOARD_LOCAL_COMMANDS.filter((c) => !names.has(c.name) && !builtins.some((b) => b.name === c.name));
-    return [...builtins, ...dashLocal, ...externalCommands];
-  }, [externalCommands]);
+    const btwCommands = btw?.available ? BTW_COMMANDS.filter((c) => !names.has(c.name)) : [];
+    return [...builtins, ...dashLocal, ...btwCommands, ...externalCommands];
+  }, [externalCommands, btw?.available]);
   // Controlled when `draft` prop is provided, otherwise fall back to local state
   // (preserves backward-compat for callers/tests that don't pass `draft`).
   const isControlled = draft !== undefined;
@@ -333,6 +390,13 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
   // Delivery mode surfaces the hidden Enter(steer)/Alt+Enter(followUp)
   // contract as a visible Steer|Queue control. Default "steer".
   const [deliveryMode, setDeliveryMode] = useState<DeliveryMode>("steer");
+  // One-line status for `/btw…` sends: confirmation ("→ sent to side thread") or a refusal.
+  const [btwNotice, setBtwNotice] = useState<{ kind: "sent" | "refused"; text: string } | null>(null);
+  useEffect(() => {
+    if (!btwNotice) return;
+    const id = setTimeout(() => setBtwNotice(null), BTW_NOTICE_MS);
+    return () => clearTimeout(id);
+  }, [btwNotice]);
   // Footer hint line is revealed on focus / first keystroke so the resting
   // footprint stays lean (design D4).
   const [focused, setFocused] = useState(false);
@@ -387,6 +451,15 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
   const [dismissed, setDismissed] = useState<string | null>(null); // text value when Escape was pressed
   const prevDropdownKeyRef = useRef<string>(""); // tracks mode+filter to reset selectedIndex
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  // The side-thread lane hands focus back here (`Alt+/`).
+  const btwMainInputRef = btw?.mainInputRef;
+  useEffect(() => {
+    if (!btwMainInputRef) return;
+    btwMainInputRef.current = inputRef.current;
+    return () => {
+      btwMainInputRef.current = null;
+    };
+  }, [btwMainInputRef]);
   const composerRef = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastFileQueryRef = useRef<string | null>(null);
@@ -603,6 +676,16 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
         return t("command.newDescription", undefined, cmd.description);
       case "view":
         return t("command.previewDescription", undefined, cmd.description);
+      case "btw":
+        return t("command.btwDescription", undefined, cmd.description);
+      case "btw:new":
+        return t("command.btwNewDescription", undefined, cmd.description);
+      case "btw:clear":
+        return t("command.btwClearDescription", undefined, cmd.description);
+      case "btw:inject":
+        return t("command.btwInjectDescription", undefined, cmd.description);
+      case "btw:summarize":
+        return t("command.btwSummarizeDescription", undefined, cmd.description);
       default:
         return cmd.description;
     }
@@ -625,16 +708,47 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
       // No target → silent no-op (preserve draft).
       return;
     }
+    // Side thread: `/btw…` becomes a typed `btw_command`, NEVER `send_prompt`, and never touches the
+    // main draft's delivery mode. Refusals keep the text and any attached image.
+    // See change: add-btw-side-thread (design D2).
+    const btwCommand = parseBtwCommand(trimmed);
+    if (btwCommand) {
+      const refuse = (text: string) => setBtwNotice({ kind: "refused", text });
+      if (!btw?.available) {
+        refuse(t("btw.unavailable", undefined, "Side thread unavailable for this session"));
+        return;
+      }
+      if (pendingImages.length > 0) {
+        refuse(t("btw.imageRefused", undefined, "The side thread is text-only: remove the image or send without /btw"));
+        return;
+      }
+      if (btwCommand.kind === "unknown") {
+        refuse(t("btw.unknownCommand", { sub: btwCommand.sub }, "Unknown side-thread command: /btw:{sub}"));
+        return;
+      }
+      runBtwCommand(btw, btwCommand);
+      if (btwCommand.kind !== "open") setBtwNotice({ kind: "sent", text: t("btw.sentToSideThread", undefined, "→ sent to side thread") });
+      setText("");
+      if (inputRef.current) inputRef.current.style.height = "38px";
+      return;
+    }
     onSend(trimmed, pendingImages.length > 0 ? pendingImages : undefined, delivery);
     clearImages();
     setText("");
     if (inputRef.current) {
       inputRef.current.style.height = "38px";
     }
-  }, [text, pendingImages, allowImageOnlySend, onSend, clearImages, currentCwd, onViewLocal, setText]);
+  }, [text, pendingImages, allowImageOnlySend, onSend, clearImages, currentCwd, onViewLocal, setText, btw, t]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
+      // `Alt+/`: toggle focus to the side-thread composer (opens the lane when needed).
+      // `e.code` because Option+/ types "÷" on macOS. See change: add-btw-side-thread (D7).
+      if (btw?.available && e.altKey && !e.ctrlKey && !e.metaKey && (e.code === "Slash" || e.key === "/")) {
+        e.preventDefault();
+        btw.onOpen({ focusSide: true });
+        return;
+      }
       if (dropdownMode) {
         if (e.key === "ArrowDown") {
           e.preventDefault();
@@ -659,7 +773,15 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
           });
           return;
         }
-        if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
+        // A complete side-thread command (`/btw`, `/btw:new`, …) takes no required argument: Enter
+        // sends it instead of completing it again. Tab still completes. See change: add-btw-side-thread.
+        const sendsBtwCommand =
+          e.key === "Enter" &&
+          dropdownMode === "command" &&
+          btw?.available === true &&
+          parseBtwCommand(text.trim()) !== null &&
+          filteredCommands.some((c) => text.trim() === `/${c.name}`);
+        if (!sendsBtwCommand && (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey))) {
           e.preventDefault();
           if (dropdownMode === "command") {
             const cmd = filteredCommands[selectedIndex];
@@ -777,7 +899,7 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
     // are plain closures (see comment at their definition) and recomputed
     // every render anyway, so listing them would only cause unnecessary
     // handler-identity churn without affecting correctness.
-    [dropdownMode, dropdownLength, filteredCommands, fileItems, urlItems, selectedIndex, handleSend, setText, text, pendingPrompt, onCancelPending, historyIndex, historyList, pendingImages, deliveryMode]
+    [dropdownMode, dropdownLength, filteredCommands, fileItems, urlItems, selectedIndex, handleSend, setText, text, pendingPrompt, onCancelPending, historyIndex, historyList, pendingImages, deliveryMode, btw]
   );
 
   // Close the ＋ popover on outside click.
@@ -866,6 +988,11 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
   } else if ((isWorking || pendingIdle) && canStop) {
     actionButton = (
       <button
+        // Keep focus in the textarea on a pointer press: blurring it collapses the
+        // focus-revealed footer, the card shifts down between mousedown and mouseup and
+        // the click misses Stop (e.g. right after an Enter-submitted `/btw`).
+        // See change: add-btw-side-thread.
+        onMouseDown={(e) => e.preventDefault()}
         onClick={() => {
           if (pendingPrompt === "sending") {
             onCancelPending?.();
@@ -1101,6 +1228,17 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
       >
         {/* Pasted-image error banner + thumbnail strip (attachments row). */}
         <ImagePreviewStrip images={pendingImages} error={imageError} onRemove={removeImage} />
+
+        {/* `/btw…` status: confirmation or refusal; the draft and any image stay on refusal. */}
+        {btwNotice && (
+          <div
+            role="status"
+            data-testid="btw-composer-notice"
+            className={`px-1.5 pb-1 text-xs ${btwNotice.kind === "refused" ? "text-[var(--severity-error-fg)]" : "text-[var(--text-secondary)]"}`}
+          >
+            {btwNotice.text}
+          </div>
+        )}
 
         {/* Input row: the text field only. The action cluster lives at the end
             of the toolbar row below. See change: add-composer-dock (D7). */}

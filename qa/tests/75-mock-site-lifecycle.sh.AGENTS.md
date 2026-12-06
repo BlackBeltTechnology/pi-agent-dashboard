@@ -1,0 +1,3 @@
+# 75-mock-site-lifecycle.sh — index
+
+X1: `serve_mock_site` lifecycle on a real OS (#MX3, #MX6). Real Vite fixture (`npm install vite react react-dom`; SKIPs offline or when node cannot strip types, < 22.6), the package's `src/` + `site/` copied OUT of node_modules (node never strips types there). Two node processes call `startMockSite` for one root at once: exactly one `site-<port>.json`, one port, the loser adopts or fails "start in progress, retry"; a `start.lock` left by a dead pid is reclaimed; a real foreign listener on 5300-5319 is named by pid + command in the explicit-busy-port error (lsof / ss) and left serving. See change: harden-mock-site-lifecycle.

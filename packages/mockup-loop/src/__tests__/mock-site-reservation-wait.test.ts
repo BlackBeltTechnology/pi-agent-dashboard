@@ -7,7 +7,7 @@
 import * as fs from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import frontendMockupLoop from "../extension.js";
-import { children, RESERVATION_WAIT_MS } from "../mock-site-serve.js";
+import { children, RESERVATION_WAIT_MS, resetMockSites } from "../mock-site-serve.js";
 import { freePort, makeFakeLauncherProject } from "./mock-site-fake-launcher";
 
 const spawned = vi.hoisted(() => ({ at: [] as number[] }));
@@ -31,7 +31,8 @@ function fakePi(onProbe?: (p: Probe) => void) {
     registerTool: (t: Tool) => tools.set(t.name, t),
     registerCommand() {},
     on() {},
-    events: { emit: (_c: string, d: Probe) => { emitted.push({ at: Date.now(), probe: d }); onProbe?.(d); } },
+    // Only the base-reservation probe: `mockup:served` (R4) is a separate event with its own tests.
+    events: { emit: (c: string, d: Probe) => { if (c !== "mock-site:base-reservation") return; emitted.push({ at: Date.now(), probe: d }); onProbe?.(d); } },
   };
   frontendMockupLoop(pi);
   return { tool: tools.get("serve_mock_site")!, emitted };
@@ -42,7 +43,7 @@ const realSleep = (ms: number) => new Promise<void>((r) => realSetTimeout(r, ms)
 afterEach(() => {
   vi.useRealTimers();
   for (const c of children.values()) c.kill("SIGKILL");
-  children.clear();
+  resetMockSites();
   spawned.at.length = 0;
   for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true });
 });

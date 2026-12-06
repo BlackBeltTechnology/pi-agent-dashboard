@@ -288,7 +288,7 @@ describe("static branch — per-request gate, symlinks, traversal", () => {
 });
 
 describe("E15 — large file: Range → 206, full GET streamed (no buffering)", () => {
-  it("60 MB sparse file: 206 with the right Content-Range; a full GET stays under +20 MB RSS", async () => {
+  it("60 MB sparse file: 206 with the right Content-Range; a full GET is streamed (< +20 MB RSS at first byte, under back-pressure)", async () => {
     const f = await makeStatic();
     const abs = write(f.root, "media/demo.webm", "");
     fs.truncateSync(abs, 62_914_560);
@@ -296,17 +296,30 @@ describe("E15 — large file: Range → 206, full GET streamed (no buffering)", 
     const port = Number(new URL(base).port);
     const p = f.mint();
     const get = (headers: Record<string, string>) =>
-      new Promise<{ status: number; headers: http.IncomingHttpHeaders; bytes: number; peakRss: number }>((resolve, reject) => {
+      new Promise<{ status: number; headers: http.IncomingHttpHeaders; bytes: number; firstByteRss: number }>((resolve, reject) => {
+        // Measure RSS growth up to the first chunk plus a 300 ms read pause,
+        // NOT across the whole transfer: server and client share this process,
+        // so a full 60 MB transfer leaves ~2x60 MB of short-lived chunk garbage
+        // that a loaded runner GCs late (41 MB peak seen in a release run).
+        // A buffering server has read the whole file before its first byte
+        // (~+60 MB here); a streaming one is held by back-pressure while paused.
         const startRss = process.memoryUsage().rss;
-        let peak = startRss;
+        let firstByteRss = -1;
         http
           .get({ host: "127.0.0.1", port, path: `${p}/media/demo.webm`, headers }, (res) => {
             let bytes = 0;
             res.on("data", (c: Buffer) => {
               bytes += c.length;
-              peak = Math.max(peak, process.memoryUsage().rss);
+              if (firstByteRss < 0) {
+                firstByteRss = 0;
+                res.pause();
+                setTimeout(() => {
+                  firstByteRss = process.memoryUsage().rss - startRss;
+                  res.resume();
+                }, 300);
+              }
             });
-            res.on("end", () => resolve({ status: res.statusCode ?? 0, headers: res.headers, bytes, peakRss: peak - startRss }));
+            res.on("end", () => resolve({ status: res.statusCode ?? 0, headers: res.headers, bytes, firstByteRss }));
             res.on("error", reject);
           })
           .on("error", reject);
@@ -318,7 +331,7 @@ describe("E15 — large file: Range → 206, full GET streamed (no buffering)", 
     const full = await get({});
     expect(full.status).toBe(200);
     expect(full.bytes).toBe(62_914_560);
-    expect(full.peakRss).toBeLessThan(20 * 1024 * 1024);
+    expect(full.firstByteRss).toBeLessThan(20 * 1024 * 1024);
     await f.app.close();
     rm(f.cwd);
   }, 60_000);

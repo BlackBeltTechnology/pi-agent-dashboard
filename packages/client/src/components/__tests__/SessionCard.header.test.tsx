@@ -64,6 +64,8 @@ function fullRegistry() {
     registry.addClaim({ pluginId: testId, priority: 100, slot: slot as never, Component: () => <span data-testid={testId}>x</span> });
   claim("session-card-badge", "status-claim");
   claim("session-card-flows", "flows-claim");
+  // The FLOWS subcard is the declaring plugin's manifest `cardSections` entry (change: externalize-flows-and-subagents, C2).
+  registry.registerPlugin({ id: "flows-claim", displayName: "Flows", cardSections: [{ id: "flows", label: "FLOWS", slot: "session-card-flows" }] });
   claim("session-card-memory", "memory-claim");
   claim("worktree-card-section", "kb-claim");
   return registry;

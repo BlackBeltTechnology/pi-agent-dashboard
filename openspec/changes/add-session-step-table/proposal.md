@@ -128,6 +128,21 @@ no arm marker exists in any session JSONL (grep-verified).
   primary step-level error label. It becomes `isError?: boolean` with consumers updated.
   Deliberately beyond the original single-module scope, because absence is destroyed at
   the type level and no care inside the new module can recover it.
+- **Shipped consumer fixed in the same change (design Decision 12)**:
+  `packages/sim-extension/src/core/observe/sessions.ts:111` builds SIM oracle runs with
+  `ok: !p.result.isError`, so an absent flag reads as a passing run and can resolve a
+  self-improvement attempt as `fixed`. `OracleRun.ok` becomes `boolean | null` (absent →
+  unknown), unknown runs produce no oracle outcome, and the signal cache version bumps.
+  Modifies capability `self-improvement-observation` ("Oracle outcome").
+- **`kbBeforeGrep` follows the context-manager cutover (design Decision 10)**:
+  `context_search` / `context_get` over the docs (default) scope count as kb-equivalent,
+  and a new `contextEra` column marks pre/post `context-manager-plugin-cutover`, like
+  `doctrineEra`.
+- **Harness tagging covers every manifest (design Decision 11)**: arm labels come from all
+  `scripts/ab-context/arms*.json` (`<manifest stem>:<arm>`), and any session under
+  `.worktrees/ab-*` that no manifest names is tagged `unknown-arm` and excluded. The
+  default report excludes only arms whose path is not the repo root: the baseline arm A
+  at the repo root keeps its label and stays in the corpus.
 - **New module `packages/session-distiller/src/steptable.ts`** (+ CLI entry) that emits
   two JSONL tables and a stats report. No new JSONL parser: it drives the existing
   `readSession` → `buildTrajectory` (which pairs tool calls internally) → `segment` path.
@@ -141,7 +156,9 @@ no arm marker exists in any session JSONL (grep-verified).
   later model consumes.
 - **Text-free by construction.** Because rows hold numbers, enums, tool names, and
   hashed path identifiers — not prompts, diffs, or file contents — this change does
-  **not** depend on `scrub.ts` / `add-automatic-session-kb-index`. Free-text emission is
+  **not** depend on `scrub.ts` / `add-automatic-session-kb-index` (archived 2026-10-05;
+  shared secret patterns now live in `packages/shared/src/secret-patterns.ts`, used by
+  `packages/memory-eval/src/scrub.ts`). Free-text emission is
   out of scope and a test enforces it.
 - **Incremental**: reuses `watermark.ts` so a re-run processes only newer sessions.
 - **Provenance columns** (`model`, `startedAt`, `project`, `harnessArm`) so downstream
@@ -157,7 +174,8 @@ Explicitly out of scope, to keep this landable and to keep the dataset honest:
 
 - No model, no training, no gate, no bandit.
 - No runtime behaviour change **except** the `ToolResult.isError` optionality fix, which
-  genuinely changes distiller fault/episode classification for results lacking the field.
+  genuinely changes distiller fault/episode classification for results lacking the field,
+  and SIM oracle outcomes for runs lacking it (Decision 12).
   That is a bug fix, not a neutral refactor, and is called out rather than hidden under a
   blanket non-goal.
 - No natural-language output, no LLM in the pipeline — the extractor is deterministic.
@@ -171,6 +189,11 @@ Explicitly out of scope, to keep this landable and to keep the dataset honest:
 
 - `session-step-table` — deterministic, incremental extraction of a feature/label table
   from pi session JSONL, with a stats + correlation report.
+
+### Modified Capabilities
+
+- `self-improvement-observation` — "Oracle outcome": a run whose tool result carries no
+  `isError` flag has an unknown exit status and produces no outcome (Decision 12).
 
 ## Discipline Skills
 
@@ -186,18 +209,22 @@ Explicitly out of scope, to keep this landable and to keep the dataset honest:
 
 - **Scope**: one new module + CLI flag in `packages/session-distiller` (~350–450 LOC +
   tests), plus a one-field optionality change to that package's shared `ToolResult` type
-  and its consumers. No server, no client, no extension changes. Nothing is injected into
-  any session.
+  and its consumers. **Touches the shipped package `packages/sim-extension`**
+  (`src/core/observe/sessions.ts`, `run.ts`, `cache.ts`): absent `isError` → unknown oracle
+  verdict, signal cache `VERSION` 1 → 2 (one re-read of session files on the next
+  observation; task 0.2c). No server or client changes **provided** the task 0.2c audit resolves `state-replay.ts`, `flow-reducer.ts`, `session-routes.ts`, `extract_session.ts` and `cost-estimator` to leave-as-is (recorded per consumer there; verified so at planning time) — any "change" disposition voids this sentence. Nothing is injected into any
+  session.
 - **Invocation**: manual CLI (`--step-table`). Not wired to any lifecycle trigger.
 - **Output location**: `~/.pi/agent/distill-session-knowledge/<cwd-hash>/steptable/`,
   alongside the existing watermark state.
 - **Risk**: low — read-only over session logs, writes only to its own state directory.
   The real risk is schema regret, addressed by `featureSchemaVersion` + the review gate.
-- **Sequencing**: no dependency on `add-automatic-session-kb-index` (deliberately, via
+- **Sequencing**: no dependency on `add-automatic-session-kb-index` (archived 2026-10-05; deliberately, via
   the text-free invariant). `add-lora-dataset-export-skill` stays independent — it needs
   text and masking, this needs features and labels; they share only the distiller's
   trajectory layer.
-- **Recommended companion change (not owned here)**: make test invocations
+- **Recommended companion change (not owned here; landed as `d165ca79b`, 2026-08-06 —
+  root `AGENTS.md` "Running Tests" now uses `set -o pipefail`)**: make test invocations
   verdict-preserving — add `set -o pipefail` (or an explicit `echo "EXIT=${PIPESTATUS[0]}"`)
   to the `AGENTS.md` "Running Tests" recipe. One line, zero added context cost, and it
   restores the exit-status channel for all *future* sessions. This change deliberately

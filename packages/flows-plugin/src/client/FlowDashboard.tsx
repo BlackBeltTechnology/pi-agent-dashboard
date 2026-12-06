@@ -2,10 +2,9 @@ import {SettingsStatusPill,
   usePluginSend,
   useSessionEvents,
   useT,
+  useUiPrimitive,
   useUiPrimitiveOrNull
 } from "@blackbelt-technology/dashboard-plugin-runtime";
-import { BreadcrumbSlot } from "@blackbelt-technology/pi-dashboard-client-utils/extension-ui/BreadcrumbSlot";
-import { useMobile } from "@blackbelt-technology/pi-dashboard-client-utils/useMobile";
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import type { DashboardSession, ImageContent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { mdiChevronDown, mdiChevronRight, mdiChevronUp, mdiClose, mdiCloseCircleOutline, mdiHelpCircleOutline, mdiLoading, mdiPlay, mdiStop } from "@mdi/js";
@@ -13,11 +12,11 @@ import { Icon } from "@mdi/react";
 import React, { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { formatRemaining, nearestExpiry, openQuestions, waitingState } from "../flow-questions.js";
 import type { FlowState } from "../types.js";
+import { AskSessionButton, AskSessionProvider, useAskSessionApi } from "./AskSession.js";
 import { openQuestionIds } from "./ask-session-store.js";
 import { FlowGraph, flowStateToGraphSteps } from "./FlowGraph.js";
 import { FlowHeaderActions } from "./FlowHeaderActions.js";
 import { FlowLaunchDialog } from "./FlowLaunchDialog.js";
-import { AskSessionButton, AskSessionProvider, useAskSessionApi } from "./AskSession.js";
 import { FlowStepCards, stepStateCounts } from "./FlowStepCards.js";
 import { FlowSummarySections, FlowSummaryStatus } from "./FlowSummary.js";
 import { type FlowsSessionState, useFlowsSessionState } from "./FlowsSessionStateContext.js";
@@ -205,7 +204,11 @@ function FlowDashboardPanel({
    *  completed summary). See change: flows-dock-chip-and-panel-actions. */
   headerActions?: ReactNode;
 }) {
-  const isMobile = useMobile();
+  // Host layout flag + decorator slot via the primitive registry (a runtime bundle must not own them).
+  // See change: externalize-flows-and-subagents (D6).
+  const useIsMobile = useUiPrimitive(UI_PRIMITIVE_KEYS.useIsMobile);
+  const BreadcrumbSlot = useUiPrimitive(UI_PRIMITIVE_KEYS.breadcrumbSlot);
+  const isMobile = useIsMobile();
   const t = useT();
   // One panel for every phase: a completed flow renders here in `summary` mode
   // (no separate FlowSummary shell). See change: unify-flow-rendering (D1).
@@ -364,6 +367,7 @@ function FlowDashboardPanel({
   if (isMobile && !mobileExpanded && !isSummary) {
     return (
       <div
+        data-testid="flow-dashboard-mobile-bar"
         onClick={() => setMobileExpanded(true)}
         className="px-3 py-2 bg-[var(--bg-tertiary)] border-b border-[var(--border-subtle)] cursor-pointer flex items-center gap-2"
       >

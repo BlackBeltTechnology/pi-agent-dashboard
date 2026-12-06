@@ -3,17 +3,27 @@
  * format, the plain-text fallback and untrusted text.
  *
  * See change: background-subagent-ux (test-plan #E9–#E12; D6).
+ * See change: add-designed-subagent-cards (roster rows; test-plan #E20–#E29, #F1, #X1, #X2).
  */
 import type { CustomEntryRendererProps } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-props.js";
-import { cleanup, render } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup } from "@testing-library/react";
+import type React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SubagentState } from "../types.js";
 
+let subagents: ReadonlyMap<string, SubagentState> = new Map();
 vi.mock("@blackbelt-technology/dashboard-plugin-runtime", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@blackbelt-technology/dashboard-plugin-runtime")>()),
-  useSessionPluginState: () => new Map(),
+  useSessionPluginState: () => subagents,
 }));
 
 const { SubagentMailCard, SubagentRunCard } = await import("../SubagentEntryCards.js");
+const { renderCard } = await import("./card-test-harness.js");
+const render = (ui: React.ReactElement, real = false) => renderCard(ui, real);
+type View = ReturnType<typeof renderCard>;
+beforeEach(() => {
+  subagents = new Map();
+});
 
 const props = (customType: string, body: string): CustomEntryRendererProps => ({
   customType,
@@ -24,8 +34,10 @@ const props = (customType: string, body: string): CustomEntryRendererProps => ({
   onToggle: () => {},
   payloadLoading: false,
 });
-const states = (v: ReturnType<typeof render>) => v.queryAllByTestId("background-agent-row").map((r) => r.getAttribute("data-state"));
-const latest = (v: ReturnType<typeof render>) => v.queryAllByTestId("background-agent-row-latest").map((r) => r.textContent);
+const states = (v: View) => v.queryAllByTestId("roster-row").map((r) => r.getAttribute("data-state"));
+/** Question text or outcome of each row, in DOM order. */
+const latest = (v: View) =>
+  [...v.container.querySelectorAll('[data-testid="roster-question-text"], [data-testid="roster-outcome"]')].map((r) => r.textContent);
 
 afterEach(() => cleanup());
 
@@ -47,7 +59,7 @@ describe("subagents:mail card", () => {
   it("renders one row per event with the header count (#E9)", () => {
     const v = render(<SubagentMailCard {...props("subagents:mail", MAIL_BODY)} />);
     expect(v.getByTestId("subagent-mail-card").textContent).toContain("Background subagent updates· 3 events");
-    expect(states(v)).toEqual(["asking", "completed", "failed"]);
+    expect(states(v)).toEqual(["asking", "done", "failed"]);
     expect(latest(v)).toEqual([
       "Include tests/fixtures in scope? They hold fake API keys.",
       "Wrote 6 FAQ entries under docs/faq.md",
@@ -79,10 +91,10 @@ describe("subagents:mail card", () => {
 describe("subagents:run card (#E12)", () => {
   const run = (data: Record<string, unknown>) => JSON.stringify({ id: "bg-1", agentId: "a-1", run: 1, ...data });
   it.each([
-    ["completed", run({ status: "completed", result: "All done\nmore" }), "completed", "All done"],
+    ["completed", run({ status: "completed", result: "All done\nmore" }), "done", "All done\nmore"],
     ["stopped", run({ status: "stopped", result: "" }), "stopped", null],
     ["failed", run({ status: "failed", result: "boom: 529" }), "failed", "boom: 529"],
-    ["no status + result", run({ result: "Finished it" }), "completed", "Finished it"],
+    ["no status + result", run({ result: "Finished it" }), "done", "Finished it"],
   ])("%s", (_l, body, state, line) => {
     const v = render(<SubagentRunCard {...props("subagents:run", body)} />);
     expect(states(v)).toEqual([state]);

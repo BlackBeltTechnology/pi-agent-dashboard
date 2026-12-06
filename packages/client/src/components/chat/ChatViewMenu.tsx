@@ -6,6 +6,7 @@
  * See change: configurable-chat-display.
  */
 
+import { useDeclaredToolCallCategories } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import type {
   DisplayPrefs,
   NotifyMinLevel,
@@ -72,6 +73,8 @@ export function ChatViewMenu({ sessionId, send, currentOverride, iconOnly = fals
   const { global } = useDisplayPrefsContext();
   const prefs = useDisplayPrefs(sessionId);
   const customGroups = useCustomEventGroups();
+  // Tool-call categories loaded plugins declare (manifest `toolCallCategories`): one toggle each.
+  const toolCategories = useDeclaredToolCallCategories();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -178,7 +181,7 @@ export function ChatViewMenu({ sessionId, send, currentOverride, iconOnly = fals
     [currentOverride, baseline],
   );
   const isToolCallOverridden = useCallback(
-    (key: keyof DisplayPrefs["toolCalls"]) => differs(currentOverride?.toolCalls?.[key], baseline.toolCalls[key]),
+    (key: string) => differs(currentOverride?.toolCalls?.[key], baseline.toolCalls[key] ?? toolCategories.find((c) => c.id === key)?.default),
     [currentOverride, baseline],
   );
   const isCustomGroupOverridden = useCallback(
@@ -277,7 +280,15 @@ export function ChatViewMenu({ sessionId, send, currentOverride, iconOnly = fals
           <Row label={i18nT("common.read", undefined, "Read")} value={prefs.toolCalls.read} marked={isToolCallOverridden("read")} onChange={(v) => patch({ toolCalls: { read: v } })} />
           <Row label={i18nT("terminal.bash", undefined, "Bash")} value={prefs.toolCalls.bash} marked={isToolCallOverridden("bash")} onChange={(v) => patch({ toolCalls: { bash: v } })} />
           <Row label={i18nT("common.editWrite", undefined, "Edit / Write")} value={prefs.toolCalls.edit} marked={isToolCallOverridden("edit")} onChange={(v) => patch({ toolCalls: { edit: v } })} />
-          <Row label={i18nT("common.agent", undefined, "Agent")} value={prefs.toolCalls.agent} marked={isToolCallOverridden("agent")} onChange={(v) => patch({ toolCalls: { agent: v } })} />
+          {toolCategories.map((c) => (
+            <Row
+              key={`${c.pluginId}:${c.id}`}
+              label={c.label}
+              value={prefs.toolCalls[c.id] ?? c.default}
+              marked={isToolCallOverridden(c.id)}
+              onChange={(v) => patch({ toolCalls: { [c.id]: v } })}
+            />
+          ))}
           <Row label={i18nT("common.other", undefined, "Other")} value={prefs.toolCalls.generic} marked={isToolCallOverridden("generic")} onChange={(v) => patch({ toolCalls: { generic: v } })} />
           </fieldset>
           </div>

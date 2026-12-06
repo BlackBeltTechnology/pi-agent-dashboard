@@ -64,15 +64,21 @@ Review **every changed line**, in context, highest-value dimension first. Most d
 9. DOCS           Are public surfaces / behavioural changes documented?
 ```
 
+**Smell baseline.** Beyond the dimensions, name these seven smells when you see them, always at `suggestion` severity (never blocking): Duplicated Code, Feature Envy, Data Clumps, Primitive Obsession, Shotgun Surgery, Speculative Generality, Middle Man. Repo conventions override: a pattern the repo does on purpose is not a smell.
+
+**Diff to review.** Inline diff rules — inline use only; the ship gate's Scope section overrides: review `git diff --merge-base <base>` plus the untracked files from `git ls-files --others --exclude-standard`; abort when both are empty (nothing to review).
+
 Also, deliberately look for something **done well** and say so — a sincere `praise:` per review is part of the discipline, not decoration.
 
 ## Defect Classes — sweep populations, not samples
 
 The dimensions say *what* to judge; these classes say *where blocking defects cluster*. For each class, find **every** instance of its pattern in the change (grep for it), not the first one you happen to read. Report, per class, what you checked — including "no instances".
 
+Report conformance findings in their own `## Spec conformance` block, separate from the other findings and always present (the single word `none` when empty); do not merge or rerank them against the other findings. They use the normal severity labels, so routing is unchanged.
+
 | Class | How to sweep |
 |---|---|
-| **Spec and task conformance** | Walk each requirement/scenario and task the change claims; find the code and test that satisfy it. Flag anything claimed but absent, or present but contradicting the stated intent. |
+| **Spec and task conformance** | Walk each requirement/scenario and task the change claims; find the code and test that satisfy it. Flag anything claimed but absent, present but contradicting the stated intent, or added but unrequested (scope creep: behaviour no requirement or task asked for). Quote the requirement or task line each finding is judged against. |
 | **Canonicalize before check** | Find every guard/allowlist/lookup on a path, URL, id, or name; confirm the value is normalised (resolve, decode, case-fold, trim) *before* the check, the same way the consumer will interpret it. |
 | **Degenerate and boundary input** | For every new input: empty, whitespace-only, zero, one, max, duplicate, missing file/dir, malformed data. Does each take a defined path? |
 | **Stale state and reconciliation** | Find every cache, map, derived copy or persisted record the change writes; confirm it is updated or invalidated on each mutation path (rename, delete, restart, reconnect). |

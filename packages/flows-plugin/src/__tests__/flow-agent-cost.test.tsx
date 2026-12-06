@@ -23,6 +23,7 @@ import { FlowAgentDetail } from "../client/FlowAgentDetail.js";
 import { formatCost } from "../client/format-cost.js";
 import { reduceFlowEvent } from "../reducer.js";
 import type { FlowAgentState, FlowState } from "../types.js";
+import { registerHostStatePrimitives } from "./host-state-primitives.js";
 
 function ev(type: string, data: Record<string, unknown>): DashboardEvent {
   return { seq: 1, timestamp: 0, sessionId: "s1", eventType: type, data } as unknown as DashboardEvent;
@@ -87,6 +88,7 @@ describe("formatCost helper (task 1.3)", () => {
 
 // --- Card render (task 1.4) ---
 const cardRegistry = createUiPrimitiveRegistry();
+registerHostStatePrimitives(cardRegistry);
 registerUiPrimitive(
   cardRegistry,
   UI_PRIMITIVE_KEYS.agentCard,

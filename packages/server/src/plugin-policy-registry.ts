@@ -105,6 +105,11 @@ export interface PluginPolicyRegistry {
   resolveToolStorePolicy(toolName: string): PluginStorePolicy | undefined;
   /** Defer key from the owning plugin's delivery policy; a throw is no key. */
   deferKeyOf(event: DashboardEvent, sessionId: string): string | undefined;
+  /**
+   * Plugin id whose delivery policy produced the defer key for `event`, else
+   * undefined (same conditions as {@link deferKeyOf} returning a key).
+   */
+  deferOwnerOf(event: DashboardEvent, sessionId: string): string | undefined;
   /** Bounded deferred copy from the owner's delivery policy; a throw returns `event`. */
   projectDeferred(event: DashboardEvent): DashboardEvent;
   registerReplayCarry(pluginId: string, handler: ReplayCarryHandler): () => void;
@@ -212,6 +217,18 @@ export function createPluginPolicyRegistry(): PluginPolicyRegistry {
       if (timer) clearTimeout(timer);
     }
   };
+  const deferResolve = (event: DashboardEvent, sessionId: string): { owner: string; key: string } | undefined => {
+    if (deliveryPolicies.size === 0) return undefined;
+    const owner = ownerOf(event.eventType);
+    const policy = owner === undefined ? undefined : deliveryPolicies.get(owner);
+    if (owner === undefined || !policy?.deferKey) return undefined;
+    try {
+      const key = policy.deferKey(event, sessionId);
+      return typeof key === "string" && key !== "" ? { owner, key } : undefined;
+    } catch {
+      return undefined;
+    }
+  };
   const ownsType = (pluginId: string, eventType: string): boolean => ownerOf(eventType) === pluginId;
 
   return {
@@ -253,16 +270,10 @@ export function createPluginPolicyRegistry(): PluginPolicyRegistry {
       return claimant === undefined ? undefined : storePolicies.get(claimant);
     },
     deferKeyOf(event, sessionId) {
-      if (deliveryPolicies.size === 0) return undefined;
-      const owner = ownerOf(event.eventType);
-      const policy = owner === undefined ? undefined : deliveryPolicies.get(owner);
-      if (!policy?.deferKey) return undefined;
-      try {
-        const key = policy.deferKey(event, sessionId);
-        return typeof key === "string" && key !== "" ? key : undefined;
-      } catch {
-        return undefined;
-      }
+      return deferResolve(event, sessionId)?.key;
+    },
+    deferOwnerOf(event, sessionId) {
+      return deferResolve(event, sessionId)?.owner;
     },
     projectDeferred(event) {
       const owner = ownerOf(event.eventType);

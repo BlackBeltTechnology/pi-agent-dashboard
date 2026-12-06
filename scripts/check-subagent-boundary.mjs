@@ -20,7 +20,10 @@
  *
  * Exit: 0 ok, 1 violations (prints `file:line: match`), 2 script error.
  *
- * See change: move-subagents-to-plugin (D9).
+ * Also flags core comparing or tabling the subagents tool names `Agent`/`AgentControl`
+ * (`=== "Agent"`, `case "Agent":`, `{ Agent: … }`) and `deferredSubagentFrames`.
+ *
+ * See changes: move-subagents-to-plugin (D9), externalize-flows-and-subagents (D2, task 4.3).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -42,6 +45,22 @@ export const DENYLIST = [
   /usesessionsubagents/i,
   /issubagentcarrier/i,
   /\.subagents\b/i,
+  /deferredSubagentFrames/i,
+];
+
+/**
+ * Subagents tool names (`Agent`, `AgentControl`) compared or tabled in core. CASE-SENSITIVE
+ * (lowercase `agent` is a common word) and shape-based: a UI label (`"Agent"` as a value) or a
+ * catalog list passes; an equality test, `case` label or a table key is a violation (presentation
+ * comes from the plugin's `tool-renderer` claim). See change: externalize-flows-and-subagents (D2).
+ */
+const TOOL = String.raw`["'\x60](?:Agent|AgentControl)["'\x60]`;
+export const TOOL_NAME_PATTERNS = [
+  new RegExp(String.raw`[=!]==?\s*${TOOL}`), // x === "Agent"
+  new RegExp(String.raw`${TOOL}\s*[=!]==?`), // "Agent" === x
+  new RegExp(String.raw`\bcase\s+${TOOL}\s*:`), // case "Agent":
+  new RegExp(String.raw`${TOOL}\s*:(?!:)`), // { "Agent": ... } quoted table key
+  /(?:^|[{,\s])(?:Agent|AgentControl)\s*:\s*[\w$({["'\x60]/, // { Agent: ... } unquoted table key
 ];
 
 const EXEMPT_PATH = /(^|\/)(__tests__|__mocks__|test-support|generated|i18n)\/|\.(test|spec)\.[cm]?[jt]sx?$|(^|\/)i18n[\w.-]*\.[cm]?[jt]s$/;
@@ -57,11 +76,15 @@ function* walk(dir, base) {
   }
 }
 
-/** First denylist match in `line`, or null. */
+/** First denylist (or tool-name) match in `line`, or null. */
 export function firstMatch(line) {
   for (const re of DENYLIST) {
     const m = re.exec(line);
     if (m) return m[0];
+  }
+  for (const re of TOOL_NAME_PATTERNS) {
+    const m = re.exec(line);
+    if (m) return m[0].trim();
   }
   return null;
 }

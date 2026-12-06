@@ -63,15 +63,22 @@ function recordingPi() {
 
 describe("X4: subagent re-entry guard is unchanged", () => {
   let prevEnv: string | undefined;
+  let prevBrowserTool: string | undefined;
 
   beforeEach(() => {
     prevEnv = process.env.PI_DASHBOARD_BRIDGE;
     process.env.PI_DASHBOARD_BRIDGE = "on";
+    // The `browser` tool deliberately registers its own session_shutdown handler on every pi
+    // (children included); switch it off so this test keeps asserting on the bridge alone.
+    prevBrowserTool = process.env.PI_DASHBOARD_BROWSER_TOOL;
+    process.env.PI_DASHBOARD_BROWSER_TOOL = "off";
   });
 
   afterEach(() => {
     if (prevEnv === undefined) delete process.env.PI_DASHBOARD_BRIDGE;
     else process.env.PI_DASHBOARD_BRIDGE = prevEnv;
+    if (prevBrowserTool === undefined) delete process.env.PI_DASHBOARD_BROWSER_TOOL;
+    else process.env.PI_DASHBOARD_BROWSER_TOOL = prevBrowserTool;
     delete g[BRIDGE_KEY];
   });
 

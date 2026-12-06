@@ -8,8 +8,8 @@ import { mdiCheck, mdiContentCopy, mdiEyeOffOutline, mdiInformationOutline, mdiO
 import { Icon } from "@mdi/react";
 import { type ReactNode, useState } from "react";
 import { useI18n } from "../../../lib/i18n/i18n.js";
-import { copyText } from "../../../lib/util/clipboard.js";
 import { SafeLink } from "../../../lib/nav/safe-navigation.js";
+import { copyText } from "../../../lib/util/clipboard.js";
 
 const BTN =
   "inline-flex min-h-[28px] items-center gap-1 rounded border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-2 text-xs text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50";
@@ -141,6 +141,44 @@ export function ExposedNotice({ onRun }: { onRun: () => void }) {
   );
 }
 
+const IPV4_LITERAL = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+
+/** Tier 3 (pool origin) needs the dashboard opened by a plain-http IPv4 address; a host name, https or IPv6 cannot use it. */
+function poolReachable(): boolean {
+  return window.location.protocol === "http:" && IPV4_LITERAL.test(window.location.hostname);
+}
+
+/** One line on how to give a tier-5 / legacy preview its own origin; branches on how the dashboard was opened. */
+function TierRemedy() {
+  const { t } = useI18n();
+  return (
+    <p data-testid="live-tier-remedy" className="m-0">
+      {poolReachable()
+        ? t(
+            "live.tier.remedy.ip",
+            undefined,
+            "To give the preview its own origin: a signed-in browser that opens the dashboard by its IP address gets a pool origin (tier 3) — keep liveServer.previewOrigins.portPool enabled — or set a wildcard domain (wildcard) or ipDnsSuffix.",
+          )
+        : t(
+            "live.tier.remedy.host",
+            undefined,
+            "A pool origin (tier 3, portPool) needs the dashboard opened by a plain-http IP address, not a host name or https. Recommended: set a wildcard domain (liveServer.previewOrigins.wildcard); ipDnsSuffix is the alternative.",
+          )}
+    </p>
+  );
+}
+
+/** Tier 5 / legacy without a more specific hint: root-absolute assets can break; how to fix it. Port and static targets. */
+export function TierHint() {
+  const { t } = useI18n();
+  return (
+    <InfoNote testId="live-tier-hint">
+      <p className="m-0">{t("live.tier.hint", undefined, "Root-absolute assets and Vite dev servers can break on this preview path.")}</p>
+      <TierRemedy />
+    </InfoNote>
+  );
+}
+
 export function RootAbsoluteHint() {
   const { t } = useI18n();
   return (
@@ -152,6 +190,7 @@ export function RootAbsoluteHint() {
           "This page uses root-absolute paths (/app.js) that cannot resolve here. Run a dev server bound to localhost and open its localhost URL in the canvas.",
         )}
       </p>
+      <TierRemedy />
     </InfoNote>
   );
 }
@@ -187,6 +226,7 @@ export function BasePathHint({ base, restartRequired }: { base: string; restartR
           {base}
         </code>
       </p>
+      <TierRemedy />
       <span aria-live="polite" data-testid="live-base-copy-status" className="sr-only">
         {copy === "done"
           ? t("live.basePath.copied", undefined, "Copied")

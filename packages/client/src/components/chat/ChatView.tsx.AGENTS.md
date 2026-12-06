@@ -97,3 +97,6 @@ See change: fix-chat-transcript-layout (D6) — one `ResizeObserver` on `chat-sc
 `pendingSteering: readonly (SteerEntryView|string)[]`, new `onCancelSteer(id)` / `onClearSteers()`. Bubbles via `PendingSteerCard` keyed `pending-steer-<key>` (id; `legacy:<idx>` for strings); `PendingSteerClearAll` from 2 entries. Arrival input = steer KEYS (`EMPTY_STEERING_KEYS`). See change: bridge-owned-cancellable-steer.
 
 `transcriptLinks?: boolean` (set only by `App`; the `ui:chat-view` primitive and dialogs leave it off): wraps the transcript div in `TranscriptLinkScope` (`FilePreviewHost` stays outside), feeds it `toolCompletions` (count of non-running tool messages) so a finished tool call drops the session's cached link states, and renders the streaming tail with `{...toolContext, linkSettled:false}` so streaming text is never pre-confirmed. Test: `components/__tests__/ChatView.transcript-links.test.tsx`. See change: rich-chat-links.
+
+Row gating passes `getClaimDisplayCategory(tool, slotRegistry)` to `toolCallPrefKey`; `isRowVisible` deps include `slotRegistry`, `claimsVersion`. See change: externalize-flows-and-subagents.
+- Tool-row visibility via `isToolCallKindVisible` (stored `toolCalls.<key>`, else declared category default). See change: externalize-flows-and-subagents (phase 7).

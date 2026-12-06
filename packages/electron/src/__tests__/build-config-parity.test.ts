@@ -9,6 +9,7 @@ import {
   readBundledPluginIds,
 } from "../../../shared/src/runtime-overlay/materialize-plugins.mjs";
 import forgeConfig from "../../forge.config.js";
+import { RELEASES_URL } from "../lib/update-dialogs.js";
 
 /**
  * Build-config parity lint (change: fix-electron-auto-update-pipeline, §3.6).
@@ -64,6 +65,17 @@ describe("build-config parity", () => {
       expect(cfg.publish.owner).toBe("BlackBeltTechnology");
       expect(cfg.publish.repo).toBe("pi-agent-dashboard");
     }
+  });
+
+  // test-plan E1 (add-macos-update-zip): MacUpdater needs a ZIP in latest-mac.yml.
+  it("mac target list emits dmg + zip", () => {
+    expect(eb.mac.target).toEqual(["dmg", "zip"]);
+  });
+
+  // test-plan E18: the failure dialog's Releases link points at the publish repo.
+  it("RELEASES_URL matches the publish owner/repo (case-insensitive)", () => {
+    const expected = `https://github.com/${eb.publish.owner}/${eb.publish.repo}/releases`;
+    expect(RELEASES_URL.toLowerCase()).toBe(expected.toLowerCase());
   });
 });
 

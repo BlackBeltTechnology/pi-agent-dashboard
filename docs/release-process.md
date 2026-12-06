@@ -119,18 +119,20 @@ git commit -m "chore(release): v<version>"
 
 Tag gate does not prove the tag publishes. Check before tagging:
 - `nightly-tests.yml` (03:00 UTC, issue label `nightly-tests`): unit suite that `pnpm test` runs in the tag gate, plus `budget` job green on `develop`.
-- `nightly.yml` (04:13 UTC, issue label `nightly`): rehearsal of publish (`npm@latest` loopback publish), install smoke, Electron matrix green.
+- `nightly.yml` (04:13 UTC, issue label `nightly`): rehearsal of publish (`npm@latest` loopback publish), install smoke, Electron matrix, `runtime-asset` matrix green.
 - The two can test different commits (design D1). Each report names its SHA (`<name> is red|green at <sha>.`). Compare SHAs, not times.
 - Neither runs on the commit `tag-and-push` creates.
 - Tag gate `pnpm test` does not collect the budget lane (`*.budget.test.*` needs `RUN_BUDGET_TESTS=1`). Release path never sets `RUN_BUDGET_TESTS` (pinned by release-gate clause 6, `packages/shared/src/__tests__/publish-workflow-contract.test.ts`). Wall-clock and memory assertions not yet in budget files still run in the tag gate.
-- Open, owner follow-up: GitHub reports `macos-14` not supported for this repo on 2026-11-23 (`The configuration 'macos-14-arm64-us-default' is not supported`). Affects `_electron-build.yml:122` (darwin/arm64 leg) and `publish.yml:611`. Not fixed by `schedule-release-rehearsal`.
+- Fixed: GitHub retired the old darwin-arm64 runner label (job annotation: configuration `…-arm64-us-default` not supported). darwin-arm64 runner now `macos-latest` in `_electron-build.yml` and `_runtime-asset.yml`. See change: `rehearse-runtime-asset-matrix`.
 
 Residual risk: what a green rehearsal does not prove (from `schedule-release-rehearsal` proposal.md). A green rehearsal does not prove the next tag will publish. These release failure classes stay uncovered:
 
 | Failure class (seen in a real release) | Covered after this change? | Why not |
 |---|---|---|
 | `ci-checks :: Run pnpm test` (the most frequent measured failure: 4 attempts, mostly wall-clock and memory budget assertions) | Not by the rehearsal | `nightly.yml` runs no unit suite and no `pnpm run lint`; the tag gate still runs `pnpm test` (B3). What reduces this class is change `stabilize-blocking-test-lanes`: the budget files it creates are not collected by `pnpm test` and run in the `budget` job of `nightly-tests.yml`, and `nightly-tests.yml` runs the full suite on `develop` every night (issue label `nightly-tests`). Still open: budget assertions not yet moved into budget files (until `migrate-budget-assertions`), non-budget flakes, and the untested `tag-and-push` commit (next row). |
-| Windows `runtime-asset` `tar`/`EXDEV`, and every other path of the release `runtime-asset` job | No | Not rehearsed. Moved to `rehearse-runtime-asset-matrix`. |
+| Windows `runtime-asset` `tar` path | Yes | Nightly `runtime-asset` win32-x64 leg (`windows-latest`) runs `scripts/build-runtime-asset.mjs` GNU `tar` path (`:47-53`). See change: `rehearse-runtime-asset-matrix`. |
+| `EXDEV` copy fallback (`scripts/build-runtime-asset.mjs:119-130`) | No | Not exercised. Spike never hit a cross-device rename. |
+| Runtime-asset rehearsal gaps (design D2) | Partly | `pub/` tree differs on purpose (bumped versions, regenerated lock) and never feeds the asset build. Runtime lock resolves from Verdaccio URLs, not npmjs. Tree is `develop` `github.sha`, not a tag. Asset has no post-build minos check. No upload. |
 | A defect in `publish.yml`'s own step text. Example: the v0.9.0 `EALLOWREMOTE` in "Set version from resolved tag", caused by `publish.yml`'s own `npm version` call under `npm@latest` | No | The rehearsal runs its own copies of the release commands (`nightly.yml` steps, `nightly-verdaccio-publish.mjs`), never `publish.yml`'s steps. `nightly.yml` never used `npm version`, so it would not have caught that failure. That instance was fixed in commit 60a155465 and is pinned by `publish-version-step-contract.test.ts`. |
 | npm `E404` on publish, packages not resolving on the registry, `ETARGET` from propagation lag | No | Verdaccio makes a version visible at once. Public-registry visibility and lag cannot be reproduced on loopback. |
 | OIDC token exchange, `--provenance`, `--access public`, `403`/`409` on publish, and any `npm@latest` behaviour that appears only on an authenticated upload to the real registry | No | Needs `id-token: write` and the real registry. The rehearsal must never hold either. `verify-publish` uploads to loopback with a fake token and `--no-provenance`. |
@@ -148,6 +150,7 @@ Newly covered:
 - A new `npm@latest` that breaks `npm pkg set`, runtime-lock generation and lint, or per-package publishing (`verify-publish` under `npm@latest`, to loopback). This is preventive: no measured release failure is known that it would have caught.
 - The install-smoke legs (`smoke` job).
 - The macOS Intel launch smoke and runtime-lock generation for a first-party package that is missing from the publish set. Both already exist in the `electron` legs (`nightly-verdaccio-publish.mjs:229`). They only start running nightly because the cron is enabled.
+- `runtime-asset` matrix (darwin-arm64 `macos-latest`, darwin-x64 `macos-15-intel`, linux-x64 `ubuntu-latest`, linux-arm64 `ubuntu-24.04-arm`, win32-x64 `windows-latest`), incl. Windows `tar` path. Lives once in `_runtime-asset.yml` (`on: workflow_call`, inputs `ref`, `version`, `registry_url`). `publish.yml` job `runtime-asset` calls it in release mode (empty `registry_url`): `pnpm install --frozen-lockfile --ignore-scripts`, `node --import tsx scripts/build-runtime-asset.mjs`, upload `electron-runtime-<platform>-<arch>`. `nightly.yml` job `runtime-asset` calls it in rehearsal mode (`ref: github.sha`, `registry_url: http://localhost:4873`): needs `resolve` only (not `verify-publish`), in `report.needs`. Publishes nightly version to loopback Verdaccio from second checkout `pub/` (own pnpm store `$RUNNER_TEMP/pnpm-store-pub`), then runs same install+build in pristine root against loopback. No upload. No dependency cache. `MACOSX_DEPLOYMENT_TARGET=13.0` exported on asset build. See change: `rehearse-runtime-asset-matrix`.
 
 ### 5. Tag and push
 
@@ -180,8 +183,17 @@ On `v*` tag push, `publish.yml`:
    `npm publish --workspaces`; ships as native installers via Electron
    job.
 
-2. **`electron` job (matrix)** — builds DMG (macOS arm64), DEB + AppImage
-   (Linux x64 + arm64), NSIS `Setup.exe` + ZIP (Windows x64 + arm64).
+2. **`electron` job (matrix)** — builds DMG + update ZIP (macOS arm64 + x64),
+   DEB + AppImage (Linux x64 + arm64), NSIS `Setup.exe` + ZIP (Windows x64 + arm64).
+   Darwin leg (`_electron-build.yml`): runs `electron-builder --mac
+   --prepackaged <.app>` with no CLI target (`mac.target: [dmg, zip]` in
+   `packages/electron/electron-builder.yml`). CLI target (e.g. a bare `dmg`
+   arg after `--mac`) overrides config, drops ZIP. Emits `PI-Dashboard-<v>-<arch>.dmg`,
+   `.zip`, `.zip.blockmap`, `latest-mac.yml`. Then step "Verify the macOS
+   update ZIP round-trips the .app": `scripts/zip-roundtrip-check.sh
+   <src.app> <zip>` → `ditto -x -k` into `$RUNNER_TEMP` (never `out/`);
+   manifest diff (path·mode·sha256; symlinks readlink); `codesign-strict-check.sh`
+   on extracted .app; `codesign --verify --deep --strict` exit-status parity.
    Per-user NSIS artifact `PI-Dashboard-Setup-<version>-<arch>.exe`; portable
    `.exe` dropped; `.zip` unchanged. appId `hu.blackbelt.pi-dashboard`
    immutable after first NSIS release — changing it strands installed users
@@ -194,6 +206,46 @@ On `v*` tag push, `publish.yml`:
    - Calls `softprops/action-gh-release@v2` with
      `body_path: release-notes.md`, `draft: true`, all Electron artifacts
      attached.
+   - Update metadata, before upload (softprops dedups assets by basename):
+     - `Install pyyaml for the update-metadata merges` — one install, guarded
+       on any `latest-mac.yml` / `latest.yml` under `electron-*`.
+     - `Merge macOS update metadata` — `scripts/merge-latest-yml.py` → one
+       `latest-mac.yml` (arm64 + x64). Input: `find electron-darwin-* -name
+       latest-mac.yml | LC_ALL=C sort` → arm64 leg first → deterministic
+       bytes. Root `path`/`sha512` = arm64 leg `files[0]`.
+     - `Merge Windows update metadata (x64 + arm64 → one latest.yml)` — x64
+       first, duplicate `latest.yml` deleted.
+     - `Verify Windows update metadata against the installers` — `merge-latest-yml.py --verify <latest.yml> --version "$RELEASE_VERSION" <electron-win32-* dirs>`.
+       Exit 1, one `::error::` per problem → job red → no Release uploaded.
+       Checks: `files[]` `.exe` set == `PI-Dashboard-Setup-*.exe` on disk;
+       size + base64 sha512 match; root `version` == release; x64 first;
+       root `path`/`sha512` == `files[0]`.
+     - `Verify merged macOS update metadata` — `merge-latest-yml.py --verify
+       <latest-mac.yml> --version "$RELEASE_VERSION" --platform mac
+       <electron-darwin-* dirs>`. Runs after Windows verify, before upload.
+       Exit 1 → no Release created. Checks: every `.dmg`/`.zip` in `files[]`
+       with matching sha512 + size; no extra entries; exactly one `.zip` per
+       arch with a `.dmg`; root `version` + every filename version token =
+       release; root `path`/`sha512` == `files[0]`; `minimumSystemVersion`
+       present. `.blockmap` ignored.
+     - `Assert update metadata present for each installer` also fails when an
+       `electron-darwin-*` dir has `.dmg` but no `.zip` (dmg ⇒ zip).
+   - Why Windows merge: both Windows legs emit `latest.yml`. v0.11.0 shipped
+     arm64-only `files[]` (x64 clients offered arm64 installer). v0.12.0
+     `github-release` 404'd on asset update. electron-updater reads one
+     `latest.yml` for all Windows arches.
+   - Why macOS ZIP: electron-updater 6.8.9 `MacUpdater` installs ZIP only
+     (`findFile(files, "zip", ["pkg","dmg"])`, else
+     `ERR_UPDATER_ZIP_FILE_NOT_FOUND`). v0.7.0 → v0.12.x shipped DMG-only
+     `latest-mac.yml` → Macs saw updates, never installed. ZIP per arch
+     routed by `arm64` token in URL (`filterFilesForArch`).
+   - Asset size: ~+580 MB per release (two ZIPs ≈ DMG size each + blockmaps).
+   - ZIP install needs Developer-ID signing (`macos-notarization`).
+     Ad-hoc builds (`codesign -dv` → `Signature=adhoc`) cannot auto-update;
+     one-time reinstall from DMG.
+   - Verify red after npm publish → npm already live, no public Release.
+     Recover: [release-pipeline runbook](../.pi/skills/ci-troubleshoot/references/release-pipeline.md)
+     → "Finish a release by hand" / "Correct a release's update metadata".
 4. **`discord-announce` job** — posts release notes to community Discord.
    `needs: [resolve, github-release]`; runs alongside `site-redeploy`.
    Fires only when `github-release` succeeded AND `is_prerelease != 'true'`
@@ -266,10 +318,36 @@ delete `discord-announce` job.
 
 Community invite: <https://discord.gg/DrNebZ3pF5>.
 
+### Manual re-announce
+
+`.github/workflows/announce-release.yml` — `workflow_dispatch` only, required
+input `tag` (e.g. `v0.12.0`). Use when release finished outside `publish.yml`
+and `discord-announce` never ran.
+
+```bash
+gh workflow run announce-release.yml --ref develop -f tag=v0.12.0
+```
+
+Or Actions tab → *Announce release* → *Run workflow*.
+
+Runs `node scripts/announce-release.mjs`:
+
+- Validates tag format first (`vMAJOR.MINOR.PATCH[-pre]`).
+- Refuses missing / draft release ("not found or still a draft").
+- Refuses prerelease.
+- `DISCORD_RELEASE_WEBHOOK` unset → logs skip, run green.
+- Else posts via `scripts/discord-release-announce.mjs` (same format,
+  `allowed_mentions: {parse: []}`).
+- Not best-effort: Discord failure → red run.
+- Not deduplicated. Check `#releases` before re-running.
+- Token `contents: read`.
+
 ## Rollback: bad auto-update release
 
 Production tags `vX.Y.Z` publish immediately, not draft.
 Production releases ship `latest.yml`, `latest-mac.yml`, `latest-linux.yml`.
+macOS release assets: `.dmg` (manual install) + `.zip` + `.zip.blockmap` (auto-update).
+Bad macOS ZIP → same supersede path below; `latest-mac.yml` must list both arch ZIPs.
 electron-updater clients resolve `/releases/latest`.
 
 Stop NEW clients updating to bad release: flip release back to draft.

@@ -121,3 +121,17 @@ describe("provideFlowsActions (pure publisher)", () => {
     expect((value as Array<{ id: string }>).map((c) => c.id)).toEqual(["flows.run"]);
   });
 });
+
+// test-plan #E35 (flows half): `summarize(payload)` → `flow <name>`.
+// See change: externalize-flows-and-subagents (C9).
+describe("flows.run summarize (E35)", () => {
+  const run = () => flowsActionContributions(noFlows)[0]!;
+  it("returns `flow <name>` from payload.flow, then payload.flowName", () => {
+    expect(run().summarize?.({ flow: "nightly" })).toBe("flow nightly");
+    expect(run().summarize?.({ flowName: "ns:x" })).toBe("flow ns:x");
+  });
+  it("returns undefined without a flow name", () => {
+    expect(run().summarize?.({})).toBeUndefined();
+    expect(run().summarize?.({ flow: 3 })).toBeUndefined();
+  });
+});

@@ -5,6 +5,7 @@
 // Installed consumers import "@blackbelt-technology/frontend-mockup-loop/src/mock-site/options.mjs";
 // this repo ships that package, so it imports the source path.
 // See change: add-live-component-mock-site (design D2, D8), add-mock-site-exact-env (D9).
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { defineMockSite } from "../packages/mockup-loop/src/mock-site/options.mjs";
 
@@ -23,7 +24,6 @@ export default defineMockSite({
   aliases: {
     "@app": pkg("client/src"),
     // Plugin sources for plugin-surface mocks (package `exports` block deep imports).
-    "@flows": pkg("flows-plugin/src"),
     "@automation": pkg("automation-plugin/src"),
     "@atlas": pkg("skill-atlas-plugin/src"),
     "@gmail": pkg("gmail-plugin/src"),
@@ -35,6 +35,14 @@ export default defineMockSite({
     "@rt": pkg("dashboard-plugin-runtime/src"),
     // Shared dashboard Locate page (helper module `_locate/`, not a mock). See change: add-mock-locate-frame (D7).
     "@locate": path.join(__dirname, "_locate"),
-    "@subagents": pkg("subagents-plugin/src"),
+    // Externalized plugins: aliased only while their package directory exists (absent in the removal tree).
+    // See change: externalize-flows-and-subagents (task 5.5).
+    ...Object.fromEntries(
+      [["@flows", "flows-plugin"], ["@subagents", "subagents-plugin"]]
+        .filter(([, dir]) => existsSync(pkg(dir)))
+        .map(([alias, dir]) => [alias, pkg(`${dir}/src`)]),
+    ),
+    // Proposed ticket board (mock-only app code shared by the add-ticket-boardui mocks; helper dir, not a mock).
+    "@ticket-board": path.join(__dirname, "..", "openspec", "changes", "add-ticket-boardui", "mockups", "_board"),
   },
 });

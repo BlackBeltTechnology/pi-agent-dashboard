@@ -232,21 +232,6 @@ export const RECOMMENDED_EXTENSIONS: readonly RecommendedExtension[] = [
 		],
 	},
 	{
-		id: "pi-agent-browser",
-		source: "npm:pi-agent-browser",
-		displayName: "pi-agent-browser",
-		fallbackDescription:
-			"Browser automation (open, snapshot, click, fill, screenshot) " +
-			"via the agent-browser CLI.",
-		status: "optional",
-		unlocks: ["browser tool (open, snapshot, click, screenshot)"],
-		toolsRegistered: ["browser"],
-		// The browser tool shells out to the `agent-browser` CLI; probed on PATH
-		// via the shared ToolRegistry. See change:
-		// align-pi-080-and-publish-baseline-packages (Piece A).
-		requires: { binaries: ["agent-browser"] },
-	},
-	{
 		id: "@blackbelt-technology/pi-image-fit-extension",
 		source: "npm:@blackbelt-technology/pi-image-fit-extension",
 		displayName: "pi-image-fit",
@@ -702,6 +687,56 @@ export const RECOMMENDED_EXTENSIONS: readonly RecommendedExtension[] = [
 		unlocks: [
 			"music-analysis, music-edit-to-length and beat-sync-video skills",
 		],
+	},
+	{
+		// Pi-side half (obs-studio skill + pi-obs CLI) of the bundled obs-studio
+		// dashboard plugin; Electron ships the plugin, pi needs the package.
+		id: "@blackbelt-technology/pi-dashboard-obs-studio-plugin",
+		source: "npm:@blackbelt-technology/pi-dashboard-obs-studio-plugin",
+		displayName: "pi-dashboard-obs-studio-plugin",
+		fallbackDescription:
+			"OBS Studio for pi agents: detect/install, obs-websocket provisioning as " +
+			"a managed service, the pi-obs CLI and skill (scenes, cameras, virtual " +
+			"camera, recording, stream target, screenshots, diagnostics).",
+		status: "optional",
+		unlocks: [
+			"obs-studio skill (drive OBS scenes, virtual camera, recording)",
+			"pi-obs CLI",
+		],
+		dashboardPlugin: "obs-studio",
+	},
+	{
+		// Pi-side half (craft-live-edit skill) of the bundled craft-web dashboard
+		// plugin (editor-pane ArtCraft editors, disabled by default).
+		id: "@blackbelt-technology/pi-dashboard-craft-web-plugin",
+		source: "npm:@blackbelt-technology/pi-dashboard-craft-web-plugin",
+		displayName: "pi-dashboard-craft-web-plugin",
+		fallbackDescription:
+			"Skill for live-editing documents open in the dashboard editor pane " +
+			"with the ArtCraft web editors (craft_control), paired with the " +
+			"craft-web dashboard plugin.",
+		status: "optional",
+		unlocks: [
+			"craft-live-edit skill (edit the document open in the editor pane live)",
+		],
+		dashboardPlugin: "craft-web",
+	},
+	{
+		// pi extension paired with the bundled sim dashboard plugin.
+		id: "@blackbelt-technology/pi-dashboard-sim-extension",
+		source: "npm:@blackbelt-technology/pi-dashboard-sim-extension",
+		displayName: "pi-dashboard-sim-extension",
+		fallbackDescription:
+			"Self-Improvement Memory (SIM): records why a harness edit (AGENTS.md, " +
+			"skills, agents, settings) was made and what it predicted, delivers past " +
+			"records to sessions that edit the harness, and observes outcomes later. " +
+			"Exposes the pi-sim CLI.",
+		status: "optional",
+		unlocks: [
+			"Harness-edit memory delivered to sessions editing AGENTS.md / skills / settings",
+			"SIM dashboard plugin data + pi-sim CLI",
+		],
+		dashboardPlugin: "sim",
 	},
 ];
 

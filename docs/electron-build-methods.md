@@ -8,7 +8,7 @@ Three ways to build the Electron app. Each suits a different scenario.
 |---|---|---|---|
 | **Trigger** | `npm run electron:build` | `npm run electron:build -- --windows/--linux` | Git tag push (`v*`) |
 | **Runs on** | Your machine | Docker container (Node 26 Debian) on your machine | GitHub-hosted native runners per platform |
-| **macOS DMG** | ✅ native | ❌ | ✅ `macos-14` (arm64) + `macos-15-intel` (x64) |
+| **macOS DMG** | ✅ native | ❌ | ✅ `macos-latest` (arm64) + `macos-15-intel` (x64) |
 | **Linux .deb/.AppImage** | ✅ if on Linux | ✅ via Docker | ✅ `ubuntu-latest` (x64) + `ubuntu-24.04-arm` (arm64) |
 | **Windows NSIS `Setup.exe`** | ❌ | ❌ | ✅ `windows-latest` (`electron-builder --win nsis`) |
 | **Windows .zip** | ✅ if on Windows | ✅ via Docker | ✅ `windows-latest` |
@@ -68,7 +68,7 @@ Native runner matrix:
 
 | Runner | Artifact |
 |---|---|
-| `macos-14` | arm64 `.dmg` |
+| `macos-latest` | arm64 `.dmg` |
 | `macos-15-intel` | x64 `.dmg` |
 | `ubuntu-latest` | x64 `.deb` + `.AppImage` |
 | `ubuntu-24.04-arm` | arm64 `.deb` |

@@ -4,15 +4,20 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 
 | File | Purpose |
 |------|---------|
+| `announce-release.test.mjs` | `announce-release.mjs` (#E7, #X11–#X16): stub `gh` on PATH logs argv, in-process HTTP stub as webhook counts requests; tag validation before gh, draft/prerelease/missing refused with 0 posts, unset secret skips, one POST with `allowed_mentions {parse: []}`, Discord 500 exits non-zero without leaking the token. See change: release-pipeline-followups-0-12. |
 | `anti-slop-suite-contract.test.mjs` | Static L1 contract over `packages/anti-slop` skill suite + dashboard adapter. → see `anti-slop-suite-contract.test.mjs.AGENTS.md` |
+| `assert-blender-real-executed.test.mjs` | Child-process tests on tmp vitest reports (#E43–#E45). See change: rehearse-runtime-asset-matrix. |
 | `assert-bundled-plugins-complete.test.mjs` | Vitest unit tests for packages/electron/scripts/assert-bun… → see `assert-bundled-plugins-complete.test.mjs.AGENTS.md` |
 | `assert-bundled-server-plugin-load.test.mjs` | Tests for the bundled-server plugin-load gate: |
+| `blender-real-gate.test.mjs` | `runGate` with recording git fake + tmp `GITHUB_OUTPUT` (#E39–#E42). See change: rehearse-runtime-asset-matrix. |
 | `budget-assertions.test.mjs` | Tests for the warn-only budget guard. → see `budget-assertions.test.mjs.AGENTS.md` |
 | `budget-lane.test.mjs` | `check-budget-lane.mjs` wrapper + fixtures. → see `budget-lane.test.mjs.AGENTS.md` |
+| `build-plugin-client.test.mjs` | Pure `rewriteManifest`/`lazyModulesOf`; flows+subagents manifests carry `hostApi ^2.7.0`, `clientBundle`, `clientStyles`, `files` has `dist/client/`, workspace modules stay `./src/client/`. See change: externalize-flows-and-subagents (6.1). |
 | `build-runtime-canary.test.mjs` | Builds canary + variants via SDK preset; artifact shape (#E95). → see `build-runtime-canary.mjs.AGENTS.md` |
 | `check-kb-dist-fresh.test.mjs` | C1 (fix-kb-eval-measurement-integrity): fault-injection vi… → see `check-kb-dist-fresh.test.mjs.AGENTS.md` |
 | `check-mockups.test.mjs` | → `__tests__/check-mockups.test.mjs.AGENTS.md` |
 | `check-pi-settings-paths.test.mjs` | Drives `absoluteSourceViolations`, `emptyFilterViolations` and `main` directly… → see `check-pi-settings-paths.test.mjs.AGENTS.md` |
+| `check-flows-boundary.test.mjs` | `check-flows-boundary.mjs` on tmp trees (#X7): each planted shape fails with file:line, plugin packages/tests/generated exempt, comments pass, reasoned allowlist row passes, stale row reported, empty reason = exit 2, real tree clean. See change: externalize-flows-and-subagents. |
 | `check-plugin-boundary.test.mjs` | `check-plugin-boundary.mjs` CLI on tmp `packages/*` trees (test-plan #E1–#E8) + r… → see `check-plugin-boundary.test.mjs.AGENTS.md` |
 | `check-subagent-boundary.test.mjs` | `check-subagent-boundary.mjs` CLI on tmp trees (#E39: `subagent_*` case, prose, SUBAGENTSTATE, allowlisted… → see `check-subagent-boundary.test.mjs.AGENTS.md` |
 | `client-sinks.test.mjs` | `check-client-sinks.mjs` tests. See change: harden-client-sinks. |
@@ -50,7 +55,8 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `fixtures/npm-view-stub.mjs` | Gate CLI npm-view stub. → see `fixtures/npm-view-stub.mjs.AGENTS.md` |
 | `helpers/ensure-dashboard-harness.mjs` | `makeCtx()` sandbox for the bootstrap tests: temp HOME, logging stub executables, fixture/pid helpers, async `run()`. |
 | `helpers/fixture-dashboard-server.mjs` | Standalone fixture `/api/health` server (modes dashboard/wrong-pid/no-pid/recovery/foreign-html/hung). |
-| `merge-latest-mac.test.mjs` | Covers test-plan U6 for `merge-latest-mac.py`: the `minimu… → see `merge-latest-mac.test.mjs.AGENTS.md` |
+| `make-removal-tree.test.mjs` | `make-removal-tree.mjs`: pure transforms (`dropClientDeps`, `dropBundledPlugins`, `dropAllowlistRows`, `dropPublishEntries`) + a copy-only real run (no lockfile/registry/git) yields a tree without either plugin package. See change: externalize-flows-and-subagents (task 5.7). |
+| `merge-latest-yml.test.mjs` | `merge-latest-yml.py`: macOS U6 gate + golden (E4), Windows x64-first merge (E1–E5), `--verify` (E6, X1–X9)… → see `merge-latest-yml.test.mjs.AGENTS.md` |
 | `qa-pack-fixture-plugin.test.mjs` | Tests `qa/scripts/pack-fixture-plugin.mjs`. |
 | `qa-dist-only-scripts.test.mjs` | Guards QA 47–51, #E103. → `__tests__/qa-dist-only-scripts.test.mjs.AGENTS.md` |
 | `seed-settings-compaction.test.mjs` | Unit tests for the e2e-only `compaction.keepRecentTokens`… → see `seed-settings-compaction.test.mjs.AGENTS.md` |
@@ -59,6 +65,8 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `select-affected-tests.test.mjs` | Selector layers (E1–E27) → see `select-affected-tests.test.mjs.AGENTS.md` |
 | `select-affected-tests-cli.test.mjs` | Selector CLI (X2–X8) → see `select-affected-tests-cli.test.mjs.AGENTS.md` |
 | `select-affected-tests-graph.test.mjs` | Real-tree graph build (X1, P1). → see `select-affected-tests-graph.test.mjs.AGENTS.md` |
+| `slow-tier-args.test.mjs` | `slow-tier-args.mjs` over fixture workspaces (E1–E7, X1). → see `slow-tier-args.test.mjs.AGENTS.md` |
+| `slow-tier-lane.test.mjs` | Real-tree lane collection (E8, E9), switch-assignment scan (E11, E12), `check-slow-tier-lane.mjs` fixtures (E22–E24, E26, X4). → see `slow-tier-lane.test.mjs.AGENTS.md` |
 | `test-selection-data.test.mjs` | Selection data contract (E29). → see `test-selection-data.test.mjs.AGENTS.md` |
 | `fixed-tick-waits.test.mjs` | Guard tests + vitest wrapper for `check-fixed-tick-waits.m… → see `fixed-tick-waits.test.mjs.AGENTS.md` |
 | `jiti-cjs-transpile-safety.test.mjs` | Repo gate: jiti CJS transpile safety. → see `jiti-cjs-transpile-safety.test.mjs.AGENTS.md` |
@@ -78,6 +86,7 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `nightly-verdaccio-publish.test.mjs` | Vitest unit tests for scripts/nightly-verdaccio-publish.mj… → see `nightly-verdaccio-publish.test.mjs.AGENTS.md` |
 | `qa-smoke-guards.test.mjs` | Fault-injects the clean-prefix QA smoke (`qa/tests/35-plugin-install-load.sh`) by stubbing… → see `qa-smoke-guards.test.mjs.AGENTS.md` |
 | `prune-memory-backups.test.mjs` | Pins `planPrune` selection + `prune` IO for the hermes store trim. → see `prune-memory-backups.test.mjs.AGENTS.md` |
+| `publish-win-metadata-steps.test.mjs` | Runs the two Windows `run:` blocks extracted from `publish.yml` `github-release` under bash >= 4 + `set -euo pipefail`: no Windows artifacts → both exit 0 (#E8); x64+arm64 legs → one `latest.yml` left, verify exit 0 (#E9). bash>=4/pyyaml required under CI, skip locally. Fixture goldens: `fixtures/merge-latest-yml/mac-golden/`. See change: release-pipeline-followups-0-12. |
 | `rebuild-scripts-gate.test.mjs` | X5 fault injection: `rebuild-restart.sh` + `rebuild-and-restart.sh` run the se… → see `rebuild-scripts-gate.test.mjs.AGENTS.md` |
 | `repair-meta-source.test.mjs` | Vitest unit tests for repair-meta-source.mjs. Asserts source:"dashboard" → cleaned (o… → see `repair-meta-source.test.mjs.AGENTS.md` |
 | `review-changes-parser.test.mjs` | Vitest unit tests for parseFindings + splitFindings (.pi/s… → see `review-changes-parser.test.mjs.AGENTS.md` |

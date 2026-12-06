@@ -22,11 +22,17 @@ and counted.
 ### Requirement: `ToolResult.isError` becomes optional in the shared type
 `packages/session-distiller/src/types.ts` SHALL declare `isError?: boolean`, and
 `trajectory.ts` SHALL preserve the field's absence instead of coercing it to `false`.
-Existing distiller consumers SHALL be updated to handle the optional field.
+Existing distiller consumers SHALL be updated to handle the optional field,
+including the shipped `sim-extension` oracle (capability `self-improvement-observation`).
+
+#### Scenario: Absence is key-level
+- **WHEN** a raw tool result has no `isError` key
+- **THEN** the normalized `ToolResult` SHALL have no `isError` key (omitted, e.g. by conditional spread, never assigned `undefined`), and `errorFieldPresent` SHALL be defined by that same key test
 
 #### Scenario: Absence survives normalization
 - **WHEN** a raw tool result carries no `isError` property
 - **THEN** the normalized `ToolResult` SHALL report the field as absent, not `false`
+- **AND** both `result.isError === undefined` and `'isError' in result === false` SHALL hold, so a JSON round-trip (which erases the key/`undefined` distinction) cannot mask a regression
 
 #### Scenario: Existing distiller behaviour is preserved
 - **WHEN** the distiller's fault detection runs after the type change
@@ -57,7 +63,7 @@ relevant states — `true`, `false`, and **absent** — and absent SHALL NOT be 
 - **THEN** the row SHALL record `is_error = null` and `unpaired = true`, and SHALL NOT be counted as either class in the report
 
 #### Scenario: Missing field is not a success
-- **WHEN** a paired `ToolResult` carries no `isError` property at all
+- **WHEN** a paired `ToolResult` carries no `isError` property at all (key absent, per "`ToolResult.isError` becomes optional in the shared type")
 - **THEN** the row SHALL record `is_error = null` and `errorFieldPresent = false`, and SHALL be counted in neither class
 - **AND** the report SHALL publish the field-presence rate per tool and per `doctrineEra`
 
@@ -66,14 +72,15 @@ relevant states — `true`, `false`, and **absent** — and absent SHALL NOT be 
 - **THEN** the affected row SHALL record `unpaired = true` with `is_error = null` rather than adopting the last-written result
 
 ### Requirement: Harness arms are derived from the harness manifest
-`harnessArm` SHALL be derived by matching a session's recorded `cwd` against the arm paths
-declared in `scripts/ab-context/arms.json`. It SHALL NOT be inferred from a session
-directory name or a path substring guess. If the manifest is absent, the extractor SHALL
-fail loudly rather than emit rows with every `harnessArm` unset.
+`harnessArm` SHALL be derived by matching a session's `cwd` against the arm paths of
+every `scripts/ab-context/arms*.json`, labelled `<manifest stem>:<arm key>` (several
+matches: sorted labels joined by `+`), never from a directory name or path guess, except
+that a session under `<repo>/.worktrees/ab-*` no arm matches SHALL be tagged
+`unknown-arm`. A missing `arms.json` or an unparsable `arms*.json` SHALL fail loudly.
 
 #### Scenario: Arm-B worktree sessions are tagged despite looking like the main project
 - **WHEN** a session's `cwd` is the arm-B path declared in `arms.json` (a worktree inside the repo)
-- **THEN** it SHALL be tagged with that arm and excluded from the default report, even though its project name matches the main repo
+- **THEN** it SHALL be tagged `arms:B` and excluded from the default report, even though its project name matches the main repo
 
 #### Scenario: Unrelated scratch sessions are not tagged
 - **WHEN** a session's `cwd` is a temporary directory that appears in no arm of `arms.json`
@@ -89,8 +96,27 @@ fail loudly rather than emit rows with every `harnessArm` unset.
 - **AND** a prefix match that would attribute it to the outer arm SHALL be treated as a defect
 
 #### Scenario: Unmatched sessions are included, not excluded
-- **WHEN** a session's `cwd` matches no declared arm
+- **WHEN** a session's `cwd` matches no declared arm and is not under `.worktrees/ab-*`
 - **THEN** `harnessArm` SHALL be null and the session SHALL be included in the default report
+
+#### Scenario: Every manifest contributes arms
+- **WHEN** `arms.json` declares `B` at `.worktrees/ab-trimmed` and `arms.calibration.json` declares `A` at the repo root, and `arms.json` also declares `A` at the repo root
+- **THEN** a session at `.worktrees/ab-trimmed` SHALL be tagged `arms:B`
+- **AND** a session at the repo root SHALL be tagged `arms.calibration:A+arms:A`
+
+#### Scenario: Non-path arms are reported, not matched
+- **WHEN** a manifest arm's value is not a path (e.g. `arms.thinking.json` `{ "model": "…" }`)
+- **THEN** it SHALL contribute no cwd matcher
+- **AND** the report SHALL list it as not cwd-matchable
+
+#### Scenario: Harness worktree without a manifest entry is still a harness arm
+- **WHEN** a session's `cwd` is `.worktrees/ab-cache-probe` (or a directory below it) and no manifest arm matches it exactly
+- **THEN** `harnessArm` SHALL be `unknown-arm` and the session SHALL be excluded from the default report and counted
+- **AND** a session at `.worktrees/abc-x` or `.worktrees/os-ab-x` SHALL NOT match the catch-all
+
+#### Scenario: Unparsable secondary manifest fails loudly
+- **WHEN** `arms.calibration.json` exists but is not valid JSON
+- **THEN** the extractor SHALL abort with an error naming `arms.calibration.json`
 
 ### Requirement: Step row schema
 `steps.jsonl` SHALL emit one row per tool call with at least these fields:
@@ -105,15 +131,15 @@ fail loudly rather than emit rows with every `harnessArm` unset.
 | `stepsSinceEpisodeStart` | int | position within the episode |
 | `priorErrorsInEpisode` | int | running error count before this step |
 | `repeatPathReadCount` | int | how many times this `pathKey` was already read in the episode |
-| `kbBeforeGrep` | enum | `kb-first` \| `grep-first` \| `n/a` for this episode |
+| `kbBeforeGrep` | enum | `kb-first` \| `grep-first` \| `n/a` for this episode; kb-equivalent calls per "Docs-first ordering counts context-manager retrieval" |
 | `thinkingChars` | int | length of the preceding `thinking` block |
 | `isTestInvocation` | bool | the call runs the test suite |
 | `is_error` | bool \| null | from `ToolResult.isError` |
 | `unpaired` | bool | no result found |
-| `errorFieldPresent` | bool | whether `isError` existed on the paired result |
+| `errorFieldPresent` | bool | whether the `isError` key existed on the paired result (key presence, not value) |
 | `verdictObservable` | bool | false when the test verdict was destroyed |
 | `labelSource` | enum | `direct` \| `log-reread` \| `behavioural` \| `none` |
-| `model`, `startedAt`, `project`, `harnessArm`, `doctrineEra`, `extractorVersion` | string / enum | provenance for weighting / exclusion |
+| `model`, `startedAt`, `project`, `harnessArm`, `doctrineEra`, `contextEra`, `extractorVersion` | string / enum | provenance for weighting / exclusion |
 
 `episodes.jsonl` SHALL carry a schema pinned in the same way: `sessionId`,
 `episodeIndex`, `outcome`, `labelSource`, `testInvocationCount`, `stepCount`,
@@ -252,9 +278,12 @@ The inference SHALL be one-directional: it may assign `red`, and SHALL NEVER ass
 - **THEN** it SHALL be chosen on an inner split and reported on an outer split never used for tuning
 - **AND** the report SHALL present interval estimates, not bare point estimates, given the small positive count
 
-#### Scenario: Too few positives suppresses the channel entirely
-- **WHEN** the positive count in any evaluation cell falls below a stated minimum
-- **THEN** the behavioural channel SHALL be suppressed and no behavioural labels emitted, rather than reported with an interval spanning most of the unit range
+#### Scenario: An imprecise cell suppresses the channel for that cell
+- **WHEN** an evaluation cell (log-availability stratum × `doctrineEra`) is scored on the outer split, with precision p̂ = TP / (TP + FP) over n = TP + FP behavioural `red` predictions
+- **THEN** the behavioural channel SHALL emit labels in that cell only when the Wilson 95% (z = 1.96) interval half-width of p̂ is strictly below 0.15, and SHALL be suppressed in that cell otherwise, including n = 0
+- **AND** at p̂ = 1, n = 8 (half-width ≈ 0.162) the cell SHALL be suppressed, and at p̂ = 1, n = 9 (half-width ≈ 0.1496, below 0.15) it SHALL emit
+- **AND** the half-width SHALL be compared unrounded against 0.15; the 4 dp values in test-plan B4 (0.1622 / 0.1496) are normative, and a 3 dp rounding (0.150) SHALL NOT be compared
+- **AND** the report SHALL print each cell's n, p̂ and half-width, and mark a suppressed cell "suppressed (Wilson half-width ≥ 0.15)", never "no signal"
 
 #### Scenario: A recipe-confounded feature is reported per era
 - **WHEN** a behavioural feature could be explained by a documented workflow instruction rather than by failure
@@ -292,6 +321,53 @@ periods have different label-generating processes.
 - **WHEN** the report presents any outcome statistic
 - **THEN** it SHALL break the statistic down by `doctrineEra`
 
+### Requirement: Docs-first ordering counts context-manager retrieval
+A `kb_*` call, a `context_search` whose `scope` is absent, `"docs"` or an array holding
+`"docs"`, and a `context_get` whose `scope` is absent or `"docs"` SHALL count as
+kb-equivalent; other `context_*` scopes SHALL NOT. Per episode `kbBeforeGrep` SHALL be
+`kb-first` when a kb-equivalent call comes before the first `rg`/`grep` (or with no
+grep), `grep-first` when a grep comes first, and `n/a` when neither occurs.
+
+#### Scenario: The absent-scope default is phase-qualified
+- **WHEN** the `context-manager-kernel` default scope set (`context-retrieval-tools`: "default in this phase: `docs` only") gains a scope
+- **THEN** this rule SHALL be revised and `extractorVersion` bumped, since absent-scope calls would change meaning
+
+#### Scenario: Default-scope context search is a docs consult
+- **WHEN** an episode calls `context_search` with no `scope`, then runs `rg foo`
+- **THEN** `kbBeforeGrep` SHALL be `kb-first`
+
+#### Scenario: Docs-scoped context fetch is a docs consult
+- **WHEN** an episode calls `context_get` with `scope: "docs"`, then runs `grep -rn foo`
+- **THEN** `kbBeforeGrep` SHALL be `kb-first`
+
+#### Scenario: Non-docs scopes are not a docs consult
+- **WHEN** an episode calls `context_search` with `scope: "git"` (or `"lessons"`), then runs `rg foo`, and makes no other kb-equivalent call
+- **THEN** `kbBeforeGrep` SHALL be `grep-first`
+
+#### Scenario: Mixed scope including docs counts
+- **WHEN** an episode calls `context_search` with `scope: ["docs", "lessons"]`, then runs `rg foo`
+- **THEN** `kbBeforeGrep` SHALL be `kb-first`
+
+#### Scenario: Neither occurs
+- **WHEN** an episode makes no kb-equivalent call and no grep invocation
+- **THEN** `kbBeforeGrep` SHALL be `n/a`
+
+### Requirement: Context-manager era is recorded
+Each row SHALL carry `contextEra` (`pre-context-manager` | `post-context-manager`),
+split at a constant boundary: the commit that lands `context-manager-plugin-cutover`,
+covered by `extractorVersion` and never read from live `git log`. While that boundary is
+unset every row SHALL be `pre-context-manager`. The report SHALL break `kbBeforeGrep`
+down by `contextEra`.
+
+#### Scenario: Sessions either side of the cutover
+- **WHEN** the boundary constant is set and sessions start before and after it
+- **THEN** their rows SHALL carry `pre-context-manager` and `post-context-manager` respectively
+- **AND** the report's `kbBeforeGrep` statistics SHALL be broken down by `contextEra`
+
+#### Scenario: Cutover not yet landed
+- **WHEN** the boundary constant is unset
+- **THEN** every row SHALL carry `contextEra = pre-context-manager`
+
 ### Requirement: Corpus filter is a measured parameter, not a magic number
 Session inclusion SHALL be governed by an explicit, documented threshold on **tool-call
 count** (default 20), configurable by flag. File size SHALL NOT be the inclusion
@@ -305,11 +381,22 @@ criterion.
 ### Requirement: Harness runs are tagged and excludable
 Sessions originating from `scripts/ab-context` (or otherwise carrying an experiment arm)
 SHALL be tagged with `harnessArm` and SHALL be excludable by flag, so ablation runs
-cannot silently contaminate observational statistics.
+cannot silently contaminate observational statistics. The default report SHALL exclude
+only harness arms whose path is not the repo root (and `unknown-arm`); a session whose
+matched arms all sit at the repo root (the baseline arm) SHALL stay in, label unchanged.
 
 #### Scenario: Ablation arms do not pollute the default report
 - **WHEN** the corpus contains harness sessions run with doctrine removed
 - **THEN** the default report SHALL exclude them and SHALL state how many were excluded
+
+#### Scenario: The baseline arm at the repo root stays in the corpus
+- **WHEN** a session's `cwd` is the repo root and every arm it matches has the repo root as its path (e.g. `arms.calibration:A+arms:A`)
+- **THEN** it SHALL keep its `harnessArm` label and SHALL be included in the default report
+- **AND** the report SHALL state how many included sessions carry a repo-root arm label
+
+#### Scenario: Non-root arms and the catch-all are excluded
+- **WHEN** a session is tagged with an arm whose path is not the repo root (e.g. `arms:B`) or with `unknown-arm`
+- **THEN** the default report SHALL exclude it and count it
 
 ### Requirement: Deterministic and incremental
 Two runs over an unchanged corpus SHALL produce byte-identical `steps.jsonl` and
@@ -356,10 +443,11 @@ single-subject, non-stationary corpus and are not causal evidence, and it SHALL 
 
 ### Requirement: Bounded cold-pass cost
 A full cold extraction over the corpus SHALL stream sessions rather than hold the corpus
-in memory, SHALL keep peak RSS under a stated bound, and SHALL report wall time and bytes
-scanned.
+in memory, SHALL keep peak RSS at or below a bound of 2× the extractor's peak RSS measured
+on the largest in-scope session (measurement recorded in the change's design), and SHALL
+report wall time and bytes scanned.
 
 #### Scenario: Memory bound respected on the full corpus
 - **WHEN** a full re-extract runs over the whole session directory
-- **THEN** peak RSS SHALL stay under the documented bound
+- **THEN** peak RSS SHALL stay at or below 2× the recorded largest-session measurement
 - **AND** the run SHALL print bytes scanned, sessions included/excluded, and elapsed time

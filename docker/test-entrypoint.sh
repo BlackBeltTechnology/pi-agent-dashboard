@@ -496,6 +496,55 @@ if [ "${PI_E2E_SEED:-}" = "1" ]; then
     echo "[test-entrypoint] PI_E2E_CANARY=${PI_E2E_CANARY:-trusted}: canary staged → ${PI_DIR}/dashboard/plugins ($(ls "${PI_DIR}/dashboard/plugins" | grep -c '^runtime-canary') dirs)"
   fi
 
+  # --- Plugin lane: install the staged plugin tarballs as `pi-package` plugins (change: externalize-flows-and-subagents, 6.2) ---
+  # test-up.sh (PI_E2E_PLUGIN_LANE=runtime) staged the packed flows + subagents plugins into ${HOST_CWD}/.pi-test-plugin-lane.
+  # Extract each into ~/.pi/agent/npm/node_modules/<name> (the `npm:` managed layout), link its dependencies to the image's
+  # own workspace (offline, and the plugin runs against THIS build's shared/runtime), and register `npm:<name>` in
+  # ~/.pi/agent/settings.json#packages. Installed UNTRUSTED: the trust endpoints grant server trust + the client pin.
+  LANE_STAGE="${HOST_CWD:-}/.pi-test-plugin-lane"
+  if [ -n "${HOST_CWD:-}" ] && [ "$(cat "${LANE_STAGE}/lane" 2>/dev/null)" = "runtime" ]; then
+    NPM_ROOT="${PI_DIR}/agent/npm/node_modules"
+    mkdir -p "${NPM_ROOT}/@blackbelt-technology"
+    for tgz in "${LANE_STAGE}"/tarballs/*.tgz; do
+      tmp="$(mktemp -d)"
+      tar -xzf "$tgz" -C "$tmp"
+      name="$(node -p 'require(process.argv[1]).name' "$tmp/package/package.json")"
+      rm -rf "${NPM_ROOT}/${name}"
+      mv "$tmp/package" "${NPM_ROOT}/${name}"
+      rm -rf "$tmp"
+      node -e '
+        const fs = require("node:fs");
+        const path = require("node:path");
+        const [pkgDir, root, settings, name, laneNpm] = process.argv.slice(1);
+        const deps = JSON.parse(fs.readFileSync(path.join(pkgDir, "package.json"), "utf8")).dependencies ?? {};
+        // Workspace packages (shared, runtime, client-utils) resolve to the image own /app/packages copy.
+        const ws = {};
+        for (const d of fs.readdirSync("/app/packages")) {
+          try { ws[JSON.parse(fs.readFileSync(path.join("/app/packages", d, "package.json"), "utf8")).name] = path.join("/app/packages", d); } catch {}
+        }
+        for (const dep of Object.keys(deps)) {
+          const hoisted = path.join("/app/node_modules", dep);
+          const src = fs.existsSync(hoisted) ? fs.realpathSync(hoisted) : ws[dep];
+          if (!src) { console.error("[test-entrypoint] plugin lane: dependency not found in the image: " + dep); continue; }
+          const dest = path.join(pkgDir, "node_modules", dep);
+          fs.mkdirSync(path.dirname(dest), { recursive: true });
+          fs.rmSync(dest, { recursive: true, force: true });
+          fs.symlinkSync(src, dest);
+        }
+        let s = {};
+        try { s = JSON.parse(fs.readFileSync(settings, "utf8")); } catch {}
+        if (!Array.isArray(s.packages)) s.packages = [];
+        const entry = "npm:" + name;
+        if (!s.packages.includes(entry)) s.packages.push(entry);
+        // Route the dashboard package operations through the lane npm shim (docker/lane-npm.sh; F8).
+        s.npmCommand = [laneNpm];
+        fs.mkdirSync(path.dirname(settings), { recursive: true });
+        fs.writeFileSync(settings, JSON.stringify(s, null, 2) + "\n");
+      ' "${NPM_ROOT}/${name}" "${NPM_ROOT}" "${PI_DIR}/agent/settings.json" "${name}" "${LANE_STAGE}/bin/npm"
+      echo "[test-entrypoint] plugin lane: installed ${name} (pi-package, untrusted)"
+    done
+  fi
+
   # --- Identity plane seed (PI_E2E_IDENTITY=1) ------------------------------
   # Activates the multi-user identity plane for the §11.2 E2E using a LIGHTWEIGHT
   # in-container fake OIDC issuer (packages/shared/.../fake-oidc-issuer.ts) — NOT

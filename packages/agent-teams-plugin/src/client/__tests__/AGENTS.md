@@ -21,7 +21,6 @@ Files in this directory. One row per source file.
 | `mail-fixtures.ts` | `header(kind, sender, urgent)`: an envelope line without core validation (hostile headers). See change: add-agent-teams-ui. |
 | `mail-parse.contract.test.ts` | Task 2.3: core `formatMail`/`formatEnvelope`/`formatNoticeItem` → REAL client reducer (`pi.sendMessage` arm, loaded by path) → `parseMailBody`/`parseNoticeItems`; kinds × urgent, unknown kind, notices, 199/200/201 lines, 63 999/64 000/64 001 chars, offset 0, CRLF, sender/kind grammar. See change: add-agent-teams-ui. |
 | `inproc-team-view.test.tsx` | S107/S108/S110/S111: in-process member row (subagent link by `childAgentId`, no session link/chat, queue position text, `data-status`), header mode + bound (BVA 5/4, 4/4, 3/4, malformed), session team unchanged. See change: add-agent-teams-in-process. |
-| `pill-golden.test.tsx` | F3 golden markup: member busy + task blocked pill unchanged after `PillView` → runtime `StatusPillView` move. See change: add-agent-control-renderer (D2). |
 | `members-grid.test.tsx` | S15, S12, S121, S61, S118, S37: current task / "+N more", status ids, folder, Stop rules + inline notes, degraded member, inert text. See change: add-agent-teams-ui. |
 | `message-log.test.tsx` | S18, S19, S120, S122, S61: filters (broadcast rule), rows, generic kinds, tail indicator, follow-newest 8 px. See change: add-agent-teams-ui. |
 | `status-map.test.ts` | S12 / 13.11: every status → glyph, text key, pill state; distinct glyphs; unknown fallback. See change: add-agent-teams-ui. |

@@ -19,4 +19,18 @@ describe("canvas tool guidelines (E31)", () => {
     expect(text).toContain("never a LAN");
     expect(text).toContain("kind:'file'");
   });
+
+  it("tells the model to declare a loopback server it started, not to paste a localhost link for a remote user (R4)", () => {
+    let registered: { promptGuidelines: string[] } | undefined;
+    registerCanvasTool({
+      registerTool(t: { promptGuidelines: string[] }) {
+        registered = t;
+      },
+    } as never);
+    const text = registered?.promptGuidelines.join("\n") ?? "";
+    expect(text).toMatch(/started a loopback server yourself.*kind:'server'/s);
+    expect(text).toMatch(/never rely on a pasted `localhost` link when the user may be viewing remotely/);
+    // the existing loopback-only routing guidance is unchanged
+    expect(text).toContain("never a LAN/IP URL");
+  });
 });

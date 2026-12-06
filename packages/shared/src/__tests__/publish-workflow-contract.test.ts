@@ -547,6 +547,13 @@ describe("publish.yml — release-gate contract (gate-publish-on-smoke-and-tests
     }
   });
 
+  it("clause 2b: ci-checks re-runs only the failed test files once (rerun-once)", () => {
+    // A full-suite release gate hit a different timing flake on every attempt
+    // (v0.12.0). The rerun script refuses on no report / no failed file / too
+    // many failed files, so a real break still fails the gate.
+    expect(ciChecksBlock).toContain("run: pnpm test || node scripts/rerun-failed-tests.mjs");
+  });
+
   it("clause 3: smoke job uses _smoke.yml with ref from resolve", () => {
     const needs = parseNeeds(smokeBlock);
     if (!needs.includes("resolve")) {
@@ -758,12 +765,6 @@ describe("publish.yml — runtime release contract (electron-runtime-release-pip
     expect(job("publish")).toMatch(/assert-bundled-plugins-published\.mjs[^\n]*\|\|[^\n]*break/);
   });
 
-  it("runtime-asset builds per platform after publish and uploads as electron-*", () => {
-    expect(job("runtime-asset")).not.toBe("");
-    expect(parseNeeds(job("runtime-asset"))).toContain("publish");
-    expect(job("runtime-asset")).toContain("scripts/build-runtime-asset.mjs");
-    expect(job("runtime-asset")).toMatch(/name:\s*electron-runtime-/);
-  });
 
   it("github-release waits for runtime-asset", () => {
     expect(parseNeeds(job("github-release"))).toContain("runtime-asset");
@@ -1057,5 +1058,379 @@ describe("publish.yml — release-gate clause 6: no budget lane on the release p
     workflows["publish.yml"] += "\n    new-callee:\n      uses: ./.github/workflows/_new.yml\n";
     workflows["_new.yml"] = "jobs:\n  x:\n    env:\n      RUN_BUDGET_TESTS: 1\n";
     expect(() => assertNoBudgetLane(workflows, scripts)).toThrow(/_new\.yml/);
+  });
+});
+
+// ── Runtime-asset callee + release call (change: rehearse-runtime-asset-matrix) ──
+// design D1/D6: the release `runtime-asset` job is a `uses:` call of the
+// reusable `_runtime-asset.yml` (release mode: no registry_url). The callee
+// keeps the release steps (install, build, upload) and never restores a cache.
+// Checked on the parsed YAML; violations name the job/step and the field.
+const RUNTIME_ASSET_CALLEE_PATH = path.join(REPO_ROOT, ".github", "workflows", "_runtime-asset.yml");
+const ELECTRON_BUILD_PATH = path.join(REPO_ROOT, ".github", "workflows", "_electron-build.yml");
+
+type GhStep = { name?: string; uses?: string; run?: string; if?: string; "working-directory"?: string; with?: Record<string, unknown> };
+
+function releaseCallViolations(publishText: string): string[] {
+  const out: string[] = [];
+  const j = parseYaml(publishText)?.jobs?.["runtime-asset"];
+  if (!j) return ["runtime-asset: job missing"];
+  const needs: string[] = Array.isArray(j.needs) ? j.needs : j.needs ? [j.needs] : [];
+  if (j.uses !== "./.github/workflows/_runtime-asset.yml") out.push(`runtime-asset: uses must be ./.github/workflows/_runtime-asset.yml (got ${JSON.stringify(j.uses)})`);
+  if (!needs.includes("publish")) out.push(`runtime-asset: needs must contain publish (got ${JSON.stringify(needs)})`);
+  if (j.with?.ref !== "${{ needs.resolve.outputs.tag }}") out.push(`runtime-asset: with.ref must be \${{ needs.resolve.outputs.tag }} (got ${JSON.stringify(j.with?.ref)})`);
+  if (j.with?.version !== "${{ needs.resolve.outputs.version }}") out.push(`runtime-asset: with.version must be \${{ needs.resolve.outputs.version }} (got ${JSON.stringify(j.with?.version)})`);
+  if (j.with && "registry_url" in j.with) out.push("runtime-asset: release call must not pass registry_url (release mode)");
+  if (j.if !== "${{ !cancelled() && needs.publish.result == 'success' }}") out.push(`runtime-asset: if must be \${{ !cancelled() && needs.publish.result == 'success' }} (got ${JSON.stringify(j.if)})`);
+  return out;
+}
+
+const stepName = (s: GhStep, i: number) => `step ${i} (${s.name ?? s.uses ?? s.run ?? "?"})`;
+
+function calleeStepViolations(calleeText: string): string[] {
+  const out: string[] = [];
+  const job = parseYaml(calleeText)?.jobs?.build;
+  if (!job) return ["_runtime-asset.yml: job build missing"];
+  const steps: GhStep[] = job.steps ?? [];
+  const expectedTimeout = "${{ inputs.registry_url != '' && 60 || 45 }}";
+  if (job["timeout-minutes"] !== expectedTimeout) out.push(`_runtime-asset.yml build: timeout-minutes must be exactly ${expectedTimeout} (got ${JSON.stringify(job["timeout-minutes"])})`);
+
+  const rootInstalls = steps.map((s, i) => [s, i] as const).filter(([s]) => /^pnpm install\b/.test(String(s.run ?? "")) && !s["working-directory"]);
+  if (rootInstalls.length !== 1) out.push(`_runtime-asset.yml: expected exactly one root pnpm install step (got ${rootInstalls.length})`);
+  for (const [s, i] of rootInstalls) {
+    const run = String(s.run).trim();
+    for (const flag of ["--frozen-lockfile", "--ignore-scripts"]) if (!run.split(/\s+/).includes(flag)) out.push(`_runtime-asset.yml ${stepName(s, i)}: root install is missing ${flag}`);
+    if (run !== "pnpm install --frozen-lockfile --ignore-scripts") out.push(`_runtime-asset.yml ${stepName(s, i)}: root install must be exactly pnpm install --frozen-lockfile --ignore-scripts`);
+  }
+
+  const builds = steps.map((s, i) => [s, i] as const).filter(([s]) => String(s.run ?? "").includes("scripts/build-runtime-asset.mjs"));
+  const buildLine = "node --import tsx scripts/build-runtime-asset.mjs --version ${{ inputs.version }} --out dist-runtime";
+  if (builds.length !== 1) out.push(`_runtime-asset.yml: expected exactly one build-runtime-asset.mjs step (got ${builds.length})`);
+  for (const [s, i] of builds) if (String(s.run).trim() !== buildLine) out.push(`_runtime-asset.yml ${stepName(s, i)}: build-runtime-asset.mjs step must run exactly ${buildLine}`);
+
+  const uploads = steps.map((s, i) => [s, i] as const).filter(([s]) => String(s.uses ?? "").startsWith("actions/upload-artifact"));
+  if (uploads.length !== 1) out.push(`_runtime-asset.yml: expected exactly one upload step (got ${uploads.length})`);
+  for (const [s, i] of uploads) {
+    if (s.with?.name !== "electron-runtime-${{ matrix.platform }}-${{ matrix.arch }}") out.push(`_runtime-asset.yml upload ${stepName(s, i)}: name must be electron-runtime-\${{ matrix.platform }}-\${{ matrix.arch }} (got ${JSON.stringify(s.with?.name)})`);
+    if (s.with?.["if-no-files-found"] !== "error") out.push(`_runtime-asset.yml upload ${stepName(s, i)}: if-no-files-found must be error`);
+  }
+
+  steps.forEach((s, i) => {
+    if (/^actions\/cache(\/|@)/.test(String(s.uses ?? ""))) out.push(`_runtime-asset.yml ${stepName(s, i)}: uses a dependency cache (${s.uses})`);
+    for (const k of ["cache", "enable-cache", "bundler-cache", "cache-from", "cache-to"]) {
+      const v = s.with?.[k];
+      if (v !== undefined && v !== null && v !== false && String(v).trim() !== "") out.push(`_runtime-asset.yml ${stepName(s, i)}: carries cache key with.${k}`);
+    }
+  });
+  return out;
+}
+
+/** The retired darwin-arm64 runner label, assembled so the repo-wide grep (test-plan #X7) stays clean. */
+const RETIRED_MACOS = ["macos", "14"].join("-");
+/** Non-comment lines naming the retired runner label. */
+function retiredRunnerLines(files: Record<string, string>): string[] {
+  const out: string[] = [];
+  for (const [file, text] of Object.entries(files))
+    text.split("\n").forEach((line, i) => {
+      if (/^\s*#/.test(line)) return;
+      if (new RegExp(`\\b${RETIRED_MACOS}\\b`).test(line)) out.push(`${file}:${i + 1}: ${line.trim()}`);
+    });
+  return out;
+}
+
+describe("runtime-asset callee + release call (rehearse-runtime-asset-matrix)", () => {
+  const publish = fs.readFileSync(WORKFLOW_PATH, "utf8");
+  const callee = fs.readFileSync(RUNTIME_ASSET_CALLEE_PATH, "utf8");
+  const electron = fs.readFileSync(ELECTRON_BUILD_PATH, "utf8");
+  const mutPublish = (fn: (j: Record<string, any>) => void) => {
+    const doc = parseYaml(publish);
+    fn(doc.jobs["runtime-asset"]);
+    return JSON.stringify(doc); // JSON is valid YAML
+  };
+  const mutCallee = (fn: (steps: GhStep[], job: Record<string, any>) => void) => {
+    const doc = parseYaml(callee);
+    fn(doc.jobs.build.steps, doc.jobs.build);
+    return JSON.stringify(doc);
+  };
+  const find = (steps: GhStep[], pred: (s: GhStep) => boolean) => steps.find(pred) as GhStep;
+  const rootInstall = (steps: GhStep[]) => find(steps, (s) => /^pnpm install\b/.test(String(s.run ?? "")) && !s["working-directory"]);
+  const upload = (steps: GhStep[]) => find(steps, (s) => String(s.uses ?? "").startsWith("actions/upload-artifact"));
+  const setupNode = (steps: GhStep[]) => find(steps, (s) => String(s.uses ?? "").startsWith("actions/setup-node"));
+
+  it("E5: release job calls the callee in release mode; github-release still gates on it", () => {
+    expect(releaseCallViolations(publish)).toEqual([]);
+    expect(calleeStepViolations(callee)).toEqual([]);
+    const gh = parseYaml(publish).jobs["github-release"];
+    expect(gh.needs).toContain("runtime-asset");
+    expect(gh.if).toContain("needs.runtime-asset.result == 'success'");
+  });
+
+  it("E6: a release call with ref github.sha fails naming runtime-asset and ref", () => {
+    const v = releaseCallViolations(mutPublish((j) => (j.with.ref = "${{ github.sha }}")));
+    expect(v.join("\n")).toMatch(/runtime-asset: with\.ref/);
+  });
+
+  it("E7: a release call passing registry_url fails naming registry_url", () => {
+    const v = releaseCallViolations(mutPublish((j) => (j.with.registry_url = "http://localhost:4873")));
+    expect(v.join("\n")).toMatch(/runtime-asset: .*registry_url/);
+  });
+
+  it("E8: a release call without needs publish fails naming publish", () => {
+    const v = releaseCallViolations(mutPublish((j) => (j.needs = ["resolve"])));
+    expect(v.join("\n")).toMatch(/runtime-asset: needs must contain publish/);
+  });
+
+  it("E9: a release call with if always() fails naming if", () => {
+    const v = releaseCallViolations(mutPublish((j) => (j.if = "${{ always() }}")));
+    expect(v.join("\n")).toMatch(/runtime-asset: if must be/);
+  });
+
+  it("E10: dropping an install flag fails naming the missing flag", () => {
+    const a = calleeStepViolations(mutCallee((st) => (rootInstall(st).run = "pnpm install --frozen-lockfile")));
+    expect(a.join("\n")).toMatch(/missing --ignore-scripts/);
+    const b = calleeStepViolations(mutCallee((st) => (rootInstall(st).run = "pnpm install --ignore-scripts")));
+    expect(b.join("\n")).toMatch(/missing --frozen-lockfile/);
+  });
+
+  it("E11: a changed build line fails naming the build-runtime-asset.mjs step", () => {
+    const v = calleeStepViolations(
+      mutCallee((st) => {
+        const s = find(st, (x) => String(x.run ?? "").includes("build-runtime-asset.mjs"));
+        s.run = String(s.run).replace("--out dist-runtime", "--out dist");
+      }),
+    );
+    expect(v.join("\n")).toMatch(/build-runtime-asset\.mjs step must run exactly/);
+  });
+
+  it("E12: upload if-no-files-found warn, or a renamed artifact, fails naming the upload step", () => {
+    const a = calleeStepViolations(mutCallee((st) => (upload(st).with!["if-no-files-found"] = "warn")));
+    expect(a.join("\n")).toMatch(/upload .*if-no-files-found/);
+    const b = calleeStepViolations(mutCallee((st) => (upload(st).with!.name = "runtime-${{ matrix.platform }}-${{ matrix.arch }}")));
+    expect(b.join("\n")).toMatch(/upload .*name must be electron-runtime-/);
+  });
+
+  it("E13: a cache in the callee (setup-node cache, actions/cache) fails naming the step", () => {
+    const a = calleeStepViolations(mutCallee((st) => (setupNode(st).with!.cache = "pnpm")));
+    expect(a.join("\n")).toMatch(/actions\/setup-node.*cache key with\.cache/);
+    const b = calleeStepViolations(mutCallee((st) => st.splice(2, 0, { uses: "actions/cache@v4", with: { path: "~/.pnpm-store", key: "k" } })));
+    expect(b.join("\n")).toMatch(/actions\/cache@v4.*dependency cache/);
+  });
+
+  it("E16: the callee timeout is exactly the two-mode expression", () => {
+    expect(calleeStepViolations(mutCallee((_s, j) => (j["timeout-minutes"] = 60))).join("\n")).toMatch(/timeout-minutes/);
+    expect(calleeStepViolations(mutCallee((_s, j) => (j["timeout-minutes"] = "${{ inputs.registry_url != '' && 60 || 60 }}"))).join("\n")).toMatch(/timeout-minutes/);
+    expect(calleeStepViolations(callee).filter((v) => v.includes("timeout"))).toEqual([]);
+  });
+
+  it("E17: the retired macOS arm64 label fails naming file and line", () => {
+    const files = { "_runtime-asset.yml": callee, "_electron-build.yml": electron, "publish.yml": publish };
+    expect(retiredRunnerLines(files)).toEqual([]);
+    const bad = electron.replace('"os":"macos-latest","platform":"darwin"', `"os":"${RETIRED_MACOS}","platform":"darwin"`);
+    expect(bad).not.toBe(electron);
+    const v = retiredRunnerLines({ ...files, "_electron-build.yml": bad });
+    expect(v).toHaveLength(1);
+    expect(v[0]).toMatch(/^_electron-build\.yml:\d+:/);
+  });
+
+  it("E18: a full-line comment naming the retired label is exempt", () => {
+    expect(retiredRunnerLines({ "publish.yml": `${publish}\n# was ${RETIRED_MACOS}\n` })).toEqual([]);
+  });
+});
+
+// ── Windows update metadata: merge + verify before the upload ────────────
+// Both Windows legs emit a `latest.yml`; softprops keys assets by basename, so
+// they must be merged into one (x64 first) and the merged file verified
+// against the installers BEFORE `softprops/action-gh-release` publishes the
+// Release. test-plan #X10. See change: release-pipeline-followups-0-12 (D3).
+function winMetadataViolations(publishText: string): string[] {
+  const out: string[] = [];
+  const steps: GhStep[] = parseYaml(publishText).jobs["github-release"].steps ?? [];
+  const idx = (pred: (s: GhStep) => boolean) => steps.findIndex(pred);
+  const run = (s: GhStep) => String(s.run ?? "");
+  const pip = idx((s) => /pip install --quiet pyyaml/.test(run(s)));
+  const mac = idx((s) => /merge-latest-yml\.py "\$\{MAC_YML\[@\]\}"/.test(run(s)));
+  const win = idx((s) => /merge-latest-yml\.py "\$\{WIN_YML\[@\]\}"/.test(run(s)));
+  // The macOS verify (--platform mac) is a separate step; see macMetadataViolations.
+  const verify = idx((s) => /merge-latest-yml\.py --verify/.test(run(s)) && !/--platform mac/.test(run(s)));
+  const upload = idx((s) => String(s.uses ?? "").startsWith("softprops/action-gh-release"));
+
+  if (pip < 0) out.push("github-release: no `pip install --quiet pyyaml` step");
+  else if (!/latest-mac\.yml/.test(run(steps[pip])) || !/latest\.yml/.test(run(steps[pip]).replace(/latest-mac\.yml/g, "")) || !/electron-\*/.test(run(steps[pip])))
+    out.push("github-release: pyyaml install must be guarded on any latest-mac.yml or latest.yml under electron-*");
+  if (mac < 0) out.push("github-release: macOS merge step must call scripts/merge-latest-yml.py");
+  else if (/pip install/.test(run(steps[mac]))) out.push("github-release: macOS merge step must not install pyyaml itself");
+  if (win < 0) out.push("github-release: no Windows merge step calling scripts/merge-latest-yml.py");
+  else if (!/find electron-win32-\*[^\n]*\|\| true/.test(run(steps[win]))) out.push("github-release: Windows merge step lacks the `|| true` find guard");
+  if (verify < 0) out.push("github-release: no Windows verify step (merge-latest-yml.py --verify)");
+  else {
+    const v = steps[verify] as GhStep & { env?: Record<string, string> };
+    if (!/--version "\$RELEASE_VERSION"/.test(run(v))) out.push("github-release: verify step must pass --version \"$RELEASE_VERSION\"");
+    if (v.env?.RELEASE_VERSION !== "${{ needs.resolve.outputs.version }}")
+      out.push("github-release: verify step env.RELEASE_VERSION must be needs.resolve.outputs.version");
+    if (/\$\{\{/.test(run(v))) out.push("github-release: verify step run: must not interpolate ${{ }} (use env)");
+  }
+  if (pip >= 0 && ((mac >= 0 && pip > mac) || (win >= 0 && pip > win))) out.push("github-release: pyyaml install must precede both merges");
+  if (win >= 0 && verify >= 0 && verify < win) out.push("github-release: verify step must run after the Windows merge");
+  if (upload < 0) out.push("github-release: no softprops/action-gh-release step");
+  else if (verify >= 0 && verify > upload) out.push("github-release: verify step must run before softprops/action-gh-release");
+  return out;
+}
+
+describe("publish.yml — Windows update metadata merge + verify (release-pipeline-followups-0-12)", () => {
+  const publish = fs.readFileSync(WORKFLOW_PATH, "utf8");
+
+  it("X10: the real publish.yml merges and verifies Windows metadata before the upload", () => {
+    expect(winMetadataViolations(publish)).toEqual([]);
+  });
+
+  it("X10: moving the verify step after softprops fails naming github-release", () => {
+    const doc = parseYaml(publish);
+    const steps: GhStep[] = doc.jobs["github-release"].steps;
+    const vi = steps.findIndex((s) => /merge-latest-yml\.py --verify/.test(String(s.run ?? "")));
+    expect(vi).toBeGreaterThan(-1);
+    const [v] = steps.splice(vi, 1);
+    steps.push(v);
+    const out = winMetadataViolations(JSON.stringify(doc));
+    expect(out.join("\n")).toMatch(/^github-release: verify step must run before softprops/m);
+  });
+});
+
+describe("publish.yml — the release gate runs the slow tier (purge-low-signal-tests: E28)", () => {
+  const pub = parseYaml(fs.readFileSync(WORKFLOW_PATH, "utf8")) as { jobs: Record<string, { steps?: { run?: string; env?: Record<string, string> }[] }> };
+  const testStep = (pub.jobs["ci-checks"].steps ?? []).find((s) => /pnpm test\b/.test(s.run ?? ""));
+
+  it("E28: the ci-checks test step sets the lane switch and its run line is unchanged", () => {
+    expect(testStep, "ci-checks has a `pnpm test` step").toBeDefined();
+    expect(testStep?.env?.["RUN_SLOW_TESTS"]).toBe("1");
+    expect(testStep?.run?.trim()).toBe("pnpm test || node scripts/rerun-failed-tests.mjs");
+  });
+
+  it("E28: no other publish.yml job sets the lane switch", () => {
+    for (const [name, job] of Object.entries(pub.jobs)) {
+      if (name === "ci-checks") continue;
+      expect(JSON.stringify(job), name).not.toMatch(/RUN_SLOW_TESTS/);
+    }
+  });
+
+  it("E28: the budget lane stays out (no RUN_BUDGET_TESTS / test:budget outside comments)", () => {
+    const code = fs
+      .readFileSync(WORKFLOW_PATH, "utf8")
+      .split("\n")
+      .filter((l) => !/^\s*#/.test(l))
+      .join("\n");
+    expect(code).not.toMatch(/RUN_BUDGET_TESTS|test:budget/);
+  });
+});
+
+// ── macOS update ZIP: build invocations + publish wiring ─────────────────
+// MacUpdater throws ERR_UPDATER_ZIP_FILE_NOT_FOUND unless latest-mac.yml lists
+// a .zip. The target list lives in electron-builder.yml (mac.target: [dmg, zip]);
+// an explicit CLI target (`--mac dmg`) would override it, so both darwin call
+// sites must name none. publish.yml merges latest-mac.yml in a sorted,
+// locale-independent order and verifies it fail-closed before the upload.
+// test-plan #E2, #E14. See change: add-macos-update-zip (D1, D3).
+const BUILD_INSTALLER_PATH = path.join(REPO_ROOT, "packages", "electron", "scripts", "build-installer.sh");
+
+/** Every `electron-builder --mac …` invocation (continuation lines joined). */
+function macBuilderInvocations(text: string): string[] {
+  const joined = text.replace(/\\\r?\n\s*/g, " ");
+  return joined
+    .split("\n")
+    .filter((l) => /electron-builder\s+--mac\b/.test(l) && !/^\s*#/.test(l));
+}
+
+describe("darwin electron-builder invocations name no mac target (add-macos-update-zip E2)", () => {
+  const ci = fs.readFileSync(REUSABLE_WORKFLOW_PATH, "utf8");
+  const local = fs.readFileSync(BUILD_INSTALLER_PATH, "utf8");
+
+  for (const [label, text, artifact] of [
+    ["_electron-build.yml", ci, "-c.mac.artifactName='PI-Dashboard-${version}-${{ matrix.arch }}.${ext}'"],
+    ["build-installer.sh", local, '-c.mac.artifactName="PI-Dashboard-\\${version}-${target_arch}.\\${ext}"'],
+  ] as const) {
+    it(`${label}: electron-builder --mac --prepackaged with no dmg/zip token, arch artifactName kept`, () => {
+      const inv = macBuilderInvocations(text);
+      expect(inv).toHaveLength(1);
+      expect(inv[0]).toMatch(/electron-builder\s+--mac\s+--prepackaged\b/);
+      expect(inv[0]).not.toMatch(/--mac\s+(dmg|zip)\b/);
+      expect(inv[0]).not.toMatch(/\s(dmg|zip)(\s|$)/);
+      expect(inv[0]).toContain(artifact);
+      expect(inv[0]).toContain("--publish never");
+    });
+  }
+});
+
+function macMetadataViolations(publishText: string): string[] {
+  const out: string[] = [];
+  const steps: GhStep[] = parseYaml(publishText).jobs["github-release"].steps ?? [];
+  const run = (s: GhStep) => String(s.run ?? "");
+  const merge = steps.findIndex((s) => /merge-latest-yml\.py "\$\{MAC_YML\[@\]\}"/.test(run(s)));
+  const verify = steps.findIndex((s) => /merge-latest-yml\.py --verify[^\n]*--platform mac/.test(run(s)));
+  const assert = steps.findIndex((s) => s.name === "Assert update metadata present for each installer");
+  const upload = steps.findIndex((s) => String(s.uses ?? "").startsWith("softprops/action-gh-release"));
+
+  if (merge < 0) out.push("github-release: no macOS merge step");
+  else if (!/find electron-darwin-\*[^\n]*\|\s*LC_ALL=C sort/.test(run(steps[merge])))
+    out.push("github-release: macOS merge find must be piped to LC_ALL=C sort");
+  if (verify < 0) out.push("github-release: no macOS verify step (merge-latest-yml.py --verify … --platform mac)");
+  else {
+    const v = steps[verify] as GhStep & { env?: Record<string, string> };
+    if (v.name !== "Verify merged macOS update metadata") out.push("github-release: macOS verify step must be named 'Verify merged macOS update metadata'");
+    if (!/--version "\$RELEASE_VERSION"/.test(run(v))) out.push("github-release: macOS verify must pass --version \"$RELEASE_VERSION\"");
+    if (v.env?.RELEASE_VERSION !== "${{ needs.resolve.outputs.version }}")
+      out.push("github-release: macOS verify env.RELEASE_VERSION must be needs.resolve.outputs.version");
+    if (!/electron-darwin-\*/.test(run(v))) out.push("github-release: macOS verify must scope its dirs to electron-darwin-*");
+    if (/\$\{\{/.test(run(v))) out.push("github-release: macOS verify run: must not interpolate ${{ }} (use env)");
+    if (merge >= 0 && verify < merge) out.push("github-release: macOS verify must run after the macOS merge");
+    if (upload >= 0 && verify > upload) out.push("github-release: macOS verify must run before softprops/action-gh-release");
+  }
+  if (assert < 0) out.push("github-release: no 'Assert update metadata present for each installer' step");
+  else if (!/electron-darwin-\*[\s\S]*\*\.dmg[\s\S]*\*\.zip/.test(run(steps[assert])))
+    out.push("github-release: assert step needs a dmg⇒zip check scoped to electron-darwin-*");
+  if (upload < 0) out.push("github-release: no softprops/action-gh-release step");
+  return out;
+}
+
+describe("publish.yml — macOS update metadata merge + verify (add-macos-update-zip E14)", () => {
+  const publish = fs.readFileSync(WORKFLOW_PATH, "utf8");
+  const mutate = (fn: (steps: GhStep[]) => void) => {
+    const doc = parseYaml(publish);
+    fn(doc.jobs["github-release"].steps);
+    return JSON.stringify(doc);
+  };
+  const isVerify = (s: GhStep) => /--platform mac/.test(String(s.run ?? ""));
+
+  it("the real publish.yml sorts, verifies before the upload and pairs dmg⇒zip", () => {
+    expect(macMetadataViolations(publish)).toEqual([]);
+  });
+
+  it("an unsorted macOS merge find fails", () => {
+    const v = macMetadataViolations(
+      mutate((steps) => {
+        const s = steps.find((x) => /MAC_YML\[@\]/.test(String(x.run ?? "")) && !isVerify(x))!;
+        s.run = String(s.run).replace(/\s*\|\s*LC_ALL=C sort/, "");
+      }),
+    );
+    expect(v.join("\n")).toMatch(/LC_ALL=C sort/);
+  });
+
+  it("moving the macOS verify after softprops fails", () => {
+    const v = macMetadataViolations(
+      mutate((steps) => {
+        const i = steps.findIndex(isVerify);
+        const [s] = steps.splice(i, 1);
+        steps.push(s);
+      }),
+    );
+    expect(v.join("\n")).toMatch(/before softprops/);
+  });
+
+  it("dropping the dmg⇒zip pairing fails", () => {
+    const v = macMetadataViolations(
+      mutate((steps) => {
+        const s = steps.find((x) => x.name === "Assert update metadata present for each installer")!;
+        s.run = String(s.run).replace(/\*\.zip/g, "*.nope");
+      }),
+    );
+    expect(v.join("\n")).toMatch(/dmg⇒zip/);
   });
 });

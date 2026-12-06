@@ -20,6 +20,7 @@ RUN apt-get update -o Acquire::AllowInsecureRepositories=true && \
     wget \
     unzip \
     zip \
+    patchelf \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /build

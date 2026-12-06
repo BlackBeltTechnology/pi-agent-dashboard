@@ -1,6 +1,6 @@
 {
   "name": "@blackbelt-technology/dashboard-plugin-runtime",
-  "version": "0.11.0",
+  "version": "0.12.1",
   "description": "Plugin loader, slot registry, slot consumers, and context API for pi-dashboard",
   "license": "MIT",
   "type": "module",
@@ -52,6 +52,10 @@
     "./test-support": {
       "types": "./src/test-support/index.ts",
       "default": "./src/test-support/index.ts"
+    },
+    "./test-support/settings-kit": {
+      "types": "./src/test-support/settings-kit-harness.tsx",
+      "default": "./src/test-support/settings-kit-harness.tsx"
     }
   },
   "files": [
@@ -60,7 +64,8 @@
     "!**/*.AGENTS.md",
     "!**/__tests__",
     "!**/*.test.ts",
-    "!**/*.test.tsx"
+    "!**/*.test.tsx",
+    "!src/test-support/settings-kit-harness.tsx"
   ],
   "peerDependencies": {
     "@tailwindcss/vite": ">=4.1.0",
@@ -75,8 +80,8 @@
     }
   },
   "dependencies": {
-    "@blackbelt-technology/pi-dashboard-app-kit": "^0.11.0",
-    "@blackbelt-technology/pi-dashboard-shared": "^0.11.0",
+    "@blackbelt-technology/pi-dashboard-app-kit": "^0.12.1",
+    "@blackbelt-technology/pi-dashboard-shared": "^0.12.1",
     "@mdi/js": "^7.4.47",
     "@mdi/react": "^1.6.1",
     "ajv": "^8.17.1",

@@ -1,6 +1,6 @@
 {
   "name": "@blackbelt-technology/pi-path-containment-guard",
-  "version": "0.11.0",
+  "version": "0.12.1",
   "description": "Opt-in, fail-closed pi extension that rejects tool calls whose path argument resolves outside configured allowed roots, and rejects configured denied tools. Loaded explicitly (-e / scope.extensions), never by discovery.",
   "type": "module",
   "repository": {
@@ -30,10 +30,10 @@
     "!**/*.AGENTS.md"
   ],
   "dependencies": {
-    "@blackbelt-technology/pi-dashboard-shared": "^0.11.0"
+    "@blackbelt-technology/pi-dashboard-shared": "^0.12.1"
   },
   "peerDependencies": {
-    "@earendil-works/pi-coding-agent": ">=1.7.0"
+    "@earendil-works/pi-coding-agent": ">=1.8.0"
   },
   "peerDependenciesMeta": {
     "@earendil-works/pi-coding-agent": {
@@ -41,6 +41,6 @@
     }
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": "^1.7.0"
+    "@earendil-works/pi-coding-agent": "^1.8.0"
   }
 }

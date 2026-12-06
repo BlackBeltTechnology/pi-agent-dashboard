@@ -3,7 +3,7 @@
 import { TeamBadge, isTeamSession, catalog as agent_teams_catalog } from "@blackbelt-technology/pi-dashboard-agent-teams-plugin";
 import { FolderAutomationSection, AutomationBadge, isAutomationRun, catalog as automation_catalog } from "@blackbelt-technology/pi-dashboard-automation-plugin";
 import { catalog as context_mode_settings_catalog } from "@blackbelt-technology/pi-dashboard-context-mode-settings-plugin";
-import { SessionFlowActionsClaim, shouldRenderFlowsSubcard, SessionFlowMenuClaim, FlowsContextGroup, isFlowYamlPreviewActive, FlowAgentsToolRenderer, FlowOpenListener, catalog as flows_catalog } from "@blackbelt-technology/pi-dashboard-flows-plugin";
+import { SessionFlowActionsClaim, shouldRenderFlowsSubcard, SessionFlowMenuClaim, FlowsContextGroup, isFlowYamlPreviewActive, flowWriteSummary, FlowAgentsToolRenderer, flowAgentsSummary, FlowOpenListener, catalog as flows_catalog } from "@blackbelt-technology/pi-dashboard-flows-plugin";
 import { GoalChip, hasGoal, GoalControl, FolderGoalsSection, catalog as goal_catalog } from "@blackbelt-technology/pi-dashboard-goal-plugin";
 import { GrammarComposerPanel, catalog as grammar_catalog } from "@blackbelt-technology/pi-dashboard-grammar-plugin";
 import { HermesMemorySettings, catalog as hermes_memory_catalog } from "@blackbelt-technology/pi-dashboard-hermes-memory-plugin";
@@ -11,7 +11,7 @@ import { FolderKbSection, catalog as kb_catalog } from "@blackbelt-technology/pi
 import { FolderMcpSection } from "@blackbelt-technology/pi-dashboard-mcp-client-plugin";
 import { catalog as roles_catalog } from "@blackbelt-technology/pi-dashboard-roles-plugin";
 import { SkillAtlasSection, FolderAtlasMenu, ProjectAtlasClaim, GlobalAtlasClaim, SkillAtlasSettings, catalog as skill_atlas_catalog } from "@blackbelt-technology/pi-dashboard-skill-atlas-plugin";
-import { isAgentResultNotReceived, agentRowStatus, agentStop, agentStopLabel, SubagentMailCard, SubagentRunCard, catalog as subagents_catalog, sessionEventReducer as subagents_sessionEventReducer, toolRowFinalizers as subagents_toolRowFinalizers } from "@blackbelt-technology/pi-dashboard-subagents-plugin";
+import { isAgentResultNotReceived, agentSummary, agentRowStatus, agentStop, agentStopLabel, agentControlSummary, catalog as subagents_catalog, sessionEventReducer as subagents_sessionEventReducer, toolRowFinalizers as subagents_toolRowFinalizers, customEntryProjectors as subagents_customEntryProjectors } from "@blackbelt-technology/pi-dashboard-subagents-plugin";
 import { FolderTeamSection, catalog as team_catalog } from "@blackbelt-technology/pi-dashboard-team-plugin";
 import { FolderSimSection, catalog as sim_catalog } from "@blackbelt-technology/pi-dashboard-sim-plugin";
 import { MemorySubcard, shouldRenderMemorySubcard, isPipelineDetailActive, OmEntryCard, catalog as blackhole_catalog } from "@blackbelt-technology/pi-dashboard-blackhole-plugin";
@@ -35,6 +35,8 @@ export interface RegistryEntry {
   sessionEventReducer?: import("@blackbelt-technology/dashboard-plugin-runtime").SessionEventReducerSlice<any>;
   /** Tool-row finalizers the client entry exports as `toolRowFinalizers`. Registered by the shell via `./host`. */
   toolRowFinalizers?: import("@blackbelt-technology/dashboard-plugin-runtime").ToolRowFinalizer<any>[];
+  /** Custom-entry body projectors the client entry exports as `customEntryProjectors`. Registered by the shell via `./host`. */
+  customEntryProjectors?: import("@blackbelt-technology/dashboard-plugin-runtime").CustomEntryProjector[];
   /** Plugin i18n catalog (unprefixed keys). Merged under plugin.<id>.* by the shell. */
   catalog?: import("@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/manifest-types.js").PluginI18nCatalog;
 }
@@ -397,12 +399,16 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "slot": "tool-renderer",
                 "component": "FlowWriteToolRenderer",
                 "module": "./src/client/FlowWriteToolRenderer.tsx",
-                "toolName": "flow_write"
+                "toolName": "flow_write",
+                "summary": "flowWriteSummary",
+                "icon": "M22.61,19L13.53,9.91C14.46,7.57 14,4.81 12.09,2.91C9.79,0.61 6.21,0.4 3.66,2.26L7.5,6.11L6.08,7.5L2.25,3.69C0.39,6.23 0.6,9.82 2.9,12.11C4.76,13.97 7.47,14.46 9.79,13.59L18.9,22.7C19.29,23.09 19.92,23.09 20.31,22.7L22.61,20.4C23,20 23,19.39 22.61,19M19.61,20.59L10.15,11.13C9.54,11.58 8.86,11.85 8.15,11.95C6.79,12.15 5.36,11.74 4.32,10.7C3.37,9.76 2.93,8.5 3,7.26L6.09,10.35L10.33,6.11L7.24,3C8.5,2.95 9.73,3.39 10.68,4.33C11.76,5.41 12.17,6.9 11.92,8.29C11.8,9 11.5,9.66 11.04,10.25L20.5,19.7L19.61,20.59Z"
             },
             {
                 "slot": "tool-renderer",
                 "component": "FlowAgentsToolRenderer",
-                "toolName": "flow_agents"
+                "toolName": "flow_agents",
+                "summary": "flowAgentsSummary",
+                "icon": "M22.61,19L13.53,9.91C14.46,7.57 14,4.81 12.09,2.91C9.79,0.61 6.21,0.4 3.66,2.26L7.5,6.11L6.08,7.5L2.25,3.69C0.39,6.23 0.6,9.82 2.9,12.11C4.76,13.97 7.47,14.46 9.79,13.59L18.9,22.7C19.29,23.09 19.92,23.09 20.31,22.7L22.61,20.4C23,20 23,19.39 22.61,19M19.61,20.59L10.15,11.13C9.54,11.58 8.86,11.85 8.15,11.95C6.79,12.15 5.36,11.74 4.32,10.7C3.37,9.76 2.93,8.5 3,7.26L6.09,10.35L10.33,6.11L7.24,3C8.5,2.95 9.73,3.39 10.68,4.33C11.76,5.41 12.17,6.9 11.92,8.29C11.8,9 11.5,9.66 11.04,10.25L20.5,19.7L19.61,20.59Z"
             },
             {
                 "slot": "settings-section",
@@ -424,6 +430,8 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
             }
         ],
         "client": "./src/client/index.tsx",
+        "clientBundle": "./dist/client/index.js",
+        "clientStyles": "./dist/client/client.css",
         "server": "./src/server/index.ts",
         "bridge": "./src/bridge/index.ts",
         "configSchema": "./src/configSchema.json",
@@ -445,7 +453,78 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
         "replayEntryTypes": [
             "flow-event",
             "flow-run-close"
-        ]
+        ],
+        "eventGroups": [
+            {
+                "id": "flows",
+                "label": "Flows help",
+                "pattern": "^pi-flows-help$",
+                "default": true
+            }
+        ],
+        "routeTiers": [
+            {
+                "method": "GET",
+                "path": "/api/plugins/flows/file",
+                "tier": "observe"
+            },
+            {
+                "method": "GET",
+                "path": "/api/plugins/flows/files",
+                "tier": "observe"
+            },
+            {
+                "method": "GET",
+                "path": "/api/plugins/flows/flow-inputs",
+                "tier": "observe"
+            },
+            {
+                "method": "GET",
+                "path": "/api/plugins/flows/edit-mode-default",
+                "tier": "observe"
+            },
+            {
+                "method": "GET",
+                "path": "/api/plugins/flows/edit-mode-state",
+                "tier": "observe"
+            },
+            {
+                "method": "POST",
+                "path": "/api/plugins/flows/control",
+                "tier": "operate"
+            },
+            {
+                "method": "PUT",
+                "path": "/api/plugins/flows/edit-mode-default",
+                "tier": "operate"
+            }
+        ],
+        "mcpDenylist": [
+            {
+                "pattern": "/api/plugins/flows/",
+                "reason": "plugin-internal"
+            }
+        ],
+        "mcpTools": [
+            {
+                "name": "flows_control",
+                "description": "POST /api/plugins/flows/control",
+                "method": "POST",
+                "path": "/api/plugins/flows/control",
+                "annotations": {
+                    "readOnlyHint": false,
+                    "destructiveHint": false
+                }
+            }
+        ],
+        "cardSections": [
+            {
+                "id": "flows",
+                "label": "FLOWS",
+                "slot": "session-card-flows"
+            }
+        ],
+        "hostApi": "^2.9.0"
     },
     claims: [
       { pluginId: "flows", priority: 100, slot: "session-card-flows", Component: SessionFlowActionsClaim, shouldRender: shouldRenderFlowsSubcard },
@@ -453,8 +532,8 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
       { pluginId: "flows", priority: 100, slot: "composer-context-group", Component: FlowsContextGroup },
       { pluginId: "flows", priority: 100, slot: "content-header-sticky", Component: lazyClaim(() => import("../../../flows-plugin/src/client/FlowDashboard"), "FlowDashboardClaim") },
       { pluginId: "flows", priority: 100, slot: "content-view", Component: lazyClaim(() => import("../../../flows-plugin/src/client/FlowYamlPreview"), "FlowYamlPreviewClaim"), predicate: isFlowYamlPreviewActive },
-      { pluginId: "flows", priority: 100, slot: "tool-renderer", toolName: "flow_write", Component: lazyClaim(() => import("../../../flows-plugin/src/client/FlowWriteToolRenderer"), "FlowWriteToolRenderer") },
-      { pluginId: "flows", priority: 100, slot: "tool-renderer", toolName: "flow_agents", Component: FlowAgentsToolRenderer },
+      { pluginId: "flows", priority: 100, slot: "tool-renderer", toolName: "flow_write", Component: lazyClaim(() => import("../../../flows-plugin/src/client/FlowWriteToolRenderer"), "FlowWriteToolRenderer"), summary: flowWriteSummary, icon: "M22.61,19L13.53,9.91C14.46,7.57 14,4.81 12.09,2.91C9.79,0.61 6.21,0.4 3.66,2.26L7.5,6.11L6.08,7.5L2.25,3.69C0.39,6.23 0.6,9.82 2.9,12.11C4.76,13.97 7.47,14.46 9.79,13.59L18.9,22.7C19.29,23.09 19.92,23.09 20.31,22.7L22.61,20.4C23,20 23,19.39 22.61,19M19.61,20.59L10.15,11.13C9.54,11.58 8.86,11.85 8.15,11.95C6.79,12.15 5.36,11.74 4.32,10.7C3.37,9.76 2.93,8.5 3,7.26L6.09,10.35L10.33,6.11L7.24,3C8.5,2.95 9.73,3.39 10.68,4.33C11.76,5.41 12.17,6.9 11.92,8.29C11.8,9 11.5,9.66 11.04,10.25L20.5,19.7L19.61,20.59Z" },
+      { pluginId: "flows", priority: 100, slot: "tool-renderer", toolName: "flow_agents", Component: FlowAgentsToolRenderer, summary: flowAgentsSummary, icon: "M22.61,19L13.53,9.91C14.46,7.57 14,4.81 12.09,2.91C9.79,0.61 6.21,0.4 3.66,2.26L7.5,6.11L6.08,7.5L2.25,3.69C0.39,6.23 0.6,9.82 2.9,12.11C4.76,13.97 7.47,14.46 9.79,13.59L18.9,22.7C19.29,23.09 19.92,23.09 20.31,22.7L22.61,20.4C23,20 23,19.39 22.61,19M19.61,20.59L10.15,11.13C9.54,11.58 8.86,11.85 8.15,11.95C6.79,12.15 5.36,11.74 4.32,10.7C3.37,9.76 2.93,8.5 3,7.26L6.09,10.35L10.33,6.11L7.24,3C8.5,2.95 9.73,3.39 10.68,4.33C11.76,5.41 12.17,6.9 11.92,8.29C11.8,9 11.5,9.66 11.04,10.25L20.5,19.7L19.61,20.59Z" },
       { pluginId: "flows", priority: 100, slot: "settings-section", tab: "general", Component: lazyClaim(() => import("../../../flows-plugin/src/client/FlowsSettings"), "FlowsSettings") },
       { pluginId: "flows", priority: 100, slot: "automation-action-editor", config: {"actionId":"flows.run"}, Component: lazyClaim(() => import("../../../flows-plugin/src/client/FlowInputWiring"), "FlowInputWiringClaim") },
       { pluginId: "flows", priority: 100, slot: "shell-headless", Component: FlowOpenListener },
@@ -772,6 +851,9 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "toolName": "Agent",
                 "expandWhileRunning": true,
                 "resultPending": "isAgentResultNotReceived",
+                "summary": "agentSummary",
+                "icon": "M17.5 15.5C17.5 16.61 16.61 17.5 15.5 17.5S13.5 16.61 13.5 15.5 14.4 13.5 15.5 13.5 17.5 14.4 17.5 15.5M8.5 13.5C7.4 13.5 6.5 14.4 6.5 15.5S7.4 17.5 8.5 17.5 10.5 16.61 10.5 15.5 9.61 13.5 8.5 13.5M23 15V18C23 18.55 22.55 19 22 19H21V20C21 21.11 20.11 22 19 22H5C3.9 22 3 21.11 3 20V19H2C1.45 19 1 18.55 1 18V15C1 14.45 1.45 14 2 14H3C3 10.13 6.13 7 10 7H11V5.73C10.4 5.39 10 4.74 10 4C10 2.9 10.9 2 12 2S14 2.9 14 4C14 4.74 13.6 5.39 13 5.73V7H14C17.87 7 21 10.13 21 14H22C22.55 14 23 14.45 23 15M21 16H19V14C19 11.24 16.76 9 14 9H10C7.24 9 5 11.24 5 14V16H3V17H5V20H19V17H21V16Z",
+                "displayCategory": "agent",
                 "rowStatus": "agentRowStatus",
                 "stop": "agentStop",
                 "stopLabel": "agentStopLabel"
@@ -780,20 +862,26 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "slot": "tool-renderer",
                 "component": "AgentControlRenderer",
                 "module": "./src/client/AgentControlRenderer.tsx",
-                "toolName": "AgentControl"
+                "toolName": "AgentControl",
+                "summary": "agentControlSummary",
+                "icon": "M17.5 15.5C17.5 16.61 16.61 17.5 15.5 17.5S13.5 16.61 13.5 15.5 14.4 13.5 15.5 13.5 17.5 14.4 17.5 15.5M8.5 13.5C7.4 13.5 6.5 14.4 6.5 15.5S7.4 17.5 8.5 17.5 10.5 16.61 10.5 15.5 9.61 13.5 8.5 13.5M23 15V18C23 18.55 22.55 19 22 19H21V20C21 21.11 20.11 22 19 22H5C3.9 22 3 21.11 3 20V19H2C1.45 19 1 18.55 1 18V15C1 14.45 1.45 14 2 14H3C3 10.13 6.13 7 10 7H11V5.73C10.4 5.39 10 4.74 10 4C10 2.9 10.9 2 12 2S14 2.9 14 4C14 4.74 13.6 5.39 13 5.73V7H14C17.87 7 21 10.13 21 14H22C22.55 14 23 14.45 23 15M21 16H19V14C19 11.24 16.76 9 14 9H10C7.24 9 5 11.24 5 14V16H3V17H5V20H19V17H21V16Z"
             },
             {
                 "slot": "custom-entry-renderer",
                 "component": "SubagentMailCard",
+                "module": "./src/client/SubagentEntryCards.tsx",
                 "customType": "subagents:mail"
             },
             {
                 "slot": "custom-entry-renderer",
                 "component": "SubagentRunCard",
+                "module": "./src/client/SubagentEntryCards.tsx",
                 "customType": "subagents:run"
             }
         ],
         "client": "./src/client/index.tsx",
+        "clientBundle": "./dist/client/index.js",
+        "clientStyles": "./dist/client/client.css",
         "server": "./src/server/index.ts",
         "bridge": "./src/bridge/index.ts",
         "configSchema": "./src/configSchema.json",
@@ -811,20 +899,61 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
         ],
         "emits": [
             "subagents:stop"
-        ]
+        ],
+        "eventGroups": [
+            {
+                "id": "subagents",
+                "label": "Subagents",
+                "pattern": "^subagents:|^subagent-notification$",
+                "default": true
+            },
+            {
+                "id": "diagnostics",
+                "label": "Diagnostics",
+                "pattern": "^subagent-admission-refused$",
+                "default": false
+            }
+        ],
+        "routeTiers": [
+            {
+                "method": "GET",
+                "path": "/api/plugins/subagents/limits",
+                "tier": "observe"
+            },
+            {
+                "method": "POST",
+                "path": "/api/plugins/subagents/stop",
+                "tier": "operate"
+            }
+        ],
+        "mcpDenylist": [
+            {
+                "pattern": "/api/plugins/subagents/",
+                "reason": "per-subagent stop + heap-ceiling read behind the dashboard card / settings field; UI-only"
+            }
+        ],
+        "toolCallCategories": [
+            {
+                "id": "agent",
+                "label": "Agent",
+                "default": true
+            }
+        ],
+        "hostApi": "^2.9.0"
     },
     claims: [
       { pluginId: "subagents", priority: 100, slot: "settings-section", tab: "general", Component: lazyClaim(() => import("../../../subagents-plugin/src/client/SubagentsSettings"), "SubagentsSettings") },
       { pluginId: "subagents", priority: 100, slot: "composer-dock-process-group", Component: lazyClaim(() => import("../../../subagents-plugin/src/client/SubagentDockGroup"), "SubagentDockGroup") },
       { pluginId: "subagents", priority: 100, slot: "composer-dock-process-group", Component: lazyClaim(() => import("../../../subagents-plugin/src/client/SubagentDockGroup"), "BackgroundSubagentDockGroup") },
       { pluginId: "subagents", priority: 100, slot: "shell-overlay-route", path: "/session/:sessionId/subagent/:agentId", sessionParam: "sessionId", depth: 2, parentPath: "/session/:sessionId", Component: lazyClaim(() => import("../../../subagents-plugin/src/client/SubagentDetailClaim"), "SubagentDetailClaim") },
-      { pluginId: "subagents", priority: 100, slot: "tool-renderer", toolName: "Agent", expandWhileRunning: true, Component: lazyClaim(() => import("../../../subagents-plugin/src/client/AgentToolRenderer"), "AgentToolRenderer"), resultPending: isAgentResultNotReceived, rowStatus: agentRowStatus, stop: agentStop, stopLabel: agentStopLabel },
-      { pluginId: "subagents", priority: 100, slot: "tool-renderer", toolName: "AgentControl", Component: lazyClaim(() => import("../../../subagents-plugin/src/client/AgentControlRenderer"), "AgentControlRenderer") },
-      { pluginId: "subagents", priority: 100, slot: "custom-entry-renderer", customType: "subagents:mail", Component: SubagentMailCard },
-      { pluginId: "subagents", priority: 100, slot: "custom-entry-renderer", customType: "subagents:run", Component: SubagentRunCard },
+      { pluginId: "subagents", priority: 100, slot: "tool-renderer", toolName: "Agent", expandWhileRunning: true, Component: lazyClaim(() => import("../../../subagents-plugin/src/client/AgentToolRenderer"), "AgentToolRenderer"), resultPending: isAgentResultNotReceived, summary: agentSummary, icon: "M17.5 15.5C17.5 16.61 16.61 17.5 15.5 17.5S13.5 16.61 13.5 15.5 14.4 13.5 15.5 13.5 17.5 14.4 17.5 15.5M8.5 13.5C7.4 13.5 6.5 14.4 6.5 15.5S7.4 17.5 8.5 17.5 10.5 16.61 10.5 15.5 9.61 13.5 8.5 13.5M23 15V18C23 18.55 22.55 19 22 19H21V20C21 21.11 20.11 22 19 22H5C3.9 22 3 21.11 3 20V19H2C1.45 19 1 18.55 1 18V15C1 14.45 1.45 14 2 14H3C3 10.13 6.13 7 10 7H11V5.73C10.4 5.39 10 4.74 10 4C10 2.9 10.9 2 12 2S14 2.9 14 4C14 4.74 13.6 5.39 13 5.73V7H14C17.87 7 21 10.13 21 14H22C22.55 14 23 14.45 23 15M21 16H19V14C19 11.24 16.76 9 14 9H10C7.24 9 5 11.24 5 14V16H3V17H5V20H19V17H21V16Z", displayCategory: "agent", rowStatus: agentRowStatus, stop: agentStop, stopLabel: agentStopLabel },
+      { pluginId: "subagents", priority: 100, slot: "tool-renderer", toolName: "AgentControl", Component: lazyClaim(() => import("../../../subagents-plugin/src/client/AgentControlRenderer"), "AgentControlRenderer"), summary: agentControlSummary, icon: "M17.5 15.5C17.5 16.61 16.61 17.5 15.5 17.5S13.5 16.61 13.5 15.5 14.4 13.5 15.5 13.5 17.5 14.4 17.5 15.5M8.5 13.5C7.4 13.5 6.5 14.4 6.5 15.5S7.4 17.5 8.5 17.5 10.5 16.61 10.5 15.5 9.61 13.5 8.5 13.5M23 15V18C23 18.55 22.55 19 22 19H21V20C21 21.11 20.11 22 19 22H5C3.9 22 3 21.11 3 20V19H2C1.45 19 1 18.55 1 18V15C1 14.45 1.45 14 2 14H3C3 10.13 6.13 7 10 7H11V5.73C10.4 5.39 10 4.74 10 4C10 2.9 10.9 2 12 2S14 2.9 14 4C14 4.74 13.6 5.39 13 5.73V7H14C17.87 7 21 10.13 21 14H22C22.55 14 23 14.45 23 15M21 16H19V14C19 11.24 16.76 9 14 9H10C7.24 9 5 11.24 5 14V16H3V17H5V20H19V17H21V16Z" },
+      { pluginId: "subagents", priority: 100, slot: "custom-entry-renderer", customType: "subagents:mail", Component: lazyClaim(() => import("../../../subagents-plugin/src/client/SubagentEntryCards"), "SubagentMailCard") },
+      { pluginId: "subagents", priority: 100, slot: "custom-entry-renderer", customType: "subagents:run", Component: lazyClaim(() => import("../../../subagents-plugin/src/client/SubagentEntryCards"), "SubagentRunCard") },
     ],
     sessionEventReducer: subagents_sessionEventReducer,
     toolRowFinalizers: subagents_toolRowFinalizers,
+    customEntryProjectors: subagents_customEntryProjectors,
     catalog: subagents_catalog,
   },
   {
@@ -1444,4 +1573,4 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
   },
 ];
 
-export const PLUGIN_REGISTRY_HASH = "491a563579eb2d5694b0d3cfab3151dcb994b1430815c546f38709fd8d07ddbd";
+export const PLUGIN_REGISTRY_HASH = "e3d1438a576bd97da984869b179bd8f653514d50947bd5d1275667c673e27412";

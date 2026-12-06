@@ -322,7 +322,13 @@ describe("CustomEntryRow — diagnostics group (change: render-unclaimed-custom-
     });
 
   it("F5: hidden by default, visible once the group is enabled", () => {
-    const { container, unmount } = renderRow(refusal());
+    // `diagnostics` is declared (default hidden) by the subagents plugin manifest, so core's presets carry no entry for
+    // it; the live prefs seed `false` from the declared default. See change: externalize-flows-and-subagents (D4).
+    const hidden: DisplayPrefs = {
+      ...DISPLAY_PRESETS.standard,
+      customEventGroups: { ...DISPLAY_PRESETS.standard.customEventGroups, diagnostics: false },
+    };
+    const { container, unmount } = renderRow(refusal(), { prefs: hidden });
     expect(container.firstChild).toBeNull();
     unmount();
     const prefs: DisplayPrefs = {

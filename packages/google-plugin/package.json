@@ -1,6 +1,6 @@
 {
   "name": "@blackbelt-technology/pi-dashboard-google-plugin",
-  "version": "0.11.0",
+  "version": "0.12.1",
   "description": "Google accounts (Google Connect) for pi agents — one place for Google OAuth clients, accounts, product grants and server-side token leases for Gmail, Calendar, Drive, Docs, Sheets, Slides, Tasks and Contacts.",
   "keywords": [
     "pi-dashboard-plugin"
@@ -63,14 +63,14 @@
     "react-dom": ">=18.0.0"
   },
   "dependencies": {
-    "@blackbelt-technology/dashboard-plugin-runtime": "^0.11.0",
-    "@blackbelt-technology/pi-dashboard-shared": "^0.11.0",
+    "@blackbelt-technology/dashboard-plugin-runtime": "^0.12.1",
+    "@blackbelt-technology/pi-dashboard-shared": "^0.12.1",
     "oauth4webapi": "^3.8.8",
     "@fastify/rate-limit": "^11.2.0",
     "ws": "^8.18.0"
   },
   "devDependencies": {
-    "@blackbelt-technology/pi-dashboard-client-utils": "^0.11.0",
+    "@blackbelt-technology/pi-dashboard-client-utils": "^0.12.1",
     "@types/ws": "^8.18.1",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

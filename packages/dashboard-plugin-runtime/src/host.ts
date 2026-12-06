@@ -106,6 +106,8 @@ export {
   subscribeSessionDataKey,
 } from "./session-data-store.js";
 export {
+  findCustomEntryProjector,
+  registerCustomEntryProjector,
   findFinalizerForEventType,
   findPluginSessionReducers,
   findSessionEventReducer,
@@ -149,6 +151,7 @@ export {
   ContentHeaderStickySlot,
   ContentInlineFooterSlot,
   ContentViewSlot,
+  PluginCardSectionSlot,
   ResourcePageSectionSlot,
   SessionCardActionBarSlot,
   SessionCardBadgeSlot,
@@ -161,6 +164,8 @@ export {
   SidebarFolderSectionSlot,
   ToolbarGroup,
   ToolRendererSlot,
+  useDeclaredCardSections,
+  useDeclaredToolCallCategories,
   useShellOverlayRouteDepth,
   useShellOverlayRouteMatched,
   useShellOverlayRoutePresentation,
@@ -177,6 +182,8 @@ export {
 export {
   type ClaimEntry,
   createSlotRegistry,
+  type DeclaredCardSection,
+  type DeclaredToolCallCategory,
   type FolderDescriptor,
   forActionId,
   forCommand,

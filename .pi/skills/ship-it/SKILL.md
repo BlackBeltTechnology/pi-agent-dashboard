@@ -203,6 +203,8 @@ rule; this step only *invokes* them:
 ```bash
 node scripts/check-conventions.mjs --base origin/develop
 node scripts/check-plugin-boundary.mjs  # core/plugin import ratchet: NEW edge or STALE allowlist row fails
+node scripts/check-subagent-boundary.mjs  # subagent contract identifiers outside the subagents plugin
+node scripts/check-flows-boundary.mjs   # flows/subagents plugin ids, /api/plugins/{flows,subagents}, flows.run, architect-prompt, toolCalls.agent, flows_control outside the two plugins
 node scripts/check-client-sinks.mjs     # raw navigation / HTML / script sinks outside the chokepoints
 node scripts/dox-byte-gate.mjs
 node scripts/i18n-lint.mjs --strict     # --strict, else it exits 0 regardless
@@ -361,8 +363,10 @@ committed, `<run-id>` = invocation start timestamp):
    `BLOCKING_COUNT`/`VERDICT` line, or self-contradictory) → save it as
    `$RUN/review-r<N>.attempt-<k>.md`; it is never a pass and never a round.
    **Retry once**: re-invoke the same round; a second malformed reply halts like
-   a timeout. A missing sweep table is noted in the round record and the step
-   report, not a failure.
+   a timeout. A missing sweep table or a missing `## Spec conformance` block
+   (`hasConformanceBlock` false) is noted in the round record and the step-4.5
+   report, not a failure; a block reading `none` is present, not a gap. This is
+   a prose rule — no code path writes the gap.
 8. **Route findings**: only `issue(blocking)` (`B<n>` ids) re-enters the fix
    loop. Everything else is reported and shipped.
 9. **Fix protocol, per `B` id** (the `review-code` fix protocol): reproducing

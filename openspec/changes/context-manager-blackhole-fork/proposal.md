@@ -9,31 +9,39 @@
 pi-blackhole compacts mid-run by monkeypatching `AgentSession.compact`
 (`src/om/inline-compaction.ts`, 1,116 LOC). Every pi release has broken that
 patch, and pi 0.87+ offers the same job publicly: a `compaction` entry returned
-from `turn_end` / `agent_before_settle`. A pi 1.3.0 spike (2026-10-21) showed
+from `turn_end` / `agent_before_settle`. A pi 1.3.0 spike (2026-10-21),
+re-run on pi 1.7.0 (2026-12-05) with the same results, showed
 that the public path works mid-run and at end of run. It also showed that pi
 emits no `session_compact` event for it, which the dashboard's live compaction
 divider needs. Forking blackhole (MIT) into the context manager removes the
-patch, drops about 10.7k LOC of settings/TUI/changelog code, and puts
+patch, drops about 10.6k LOC of settings/TUI/changelog code, and puts
 compaction behind the single hook owner.
 
 ## What Changes
 
-- **Fork** pi-blackhole v0.5.15 from its git tag (commit `0ce5ce5f`, with
-  upstream tests) into `packages/context-manager/src/blackhole/`: upstream
+- **Fork** pi-blackhole v0.5.20 from its git tag (commit `72f1d646`, with
+  upstream tests; 0.5.16–0.5.20 were diffed against the first-planned
+  v0.5.15 and adopted) into `packages/context-manager/src/blackhole/`: upstream
   `NOTICE` kept, one header per forked file naming its upstream path and
   version. Kept: the VCC deterministic summary (`src/core`, `src/extract`),
   the observational-memory workers and ledger (`src/om`), `recall`, the
   `context` replay, export.
-- **Dropped at fork time** (recounted, design B2): `src/pi-base/` (8,417 LOC),
-  `src/changelog/` (645), `src/om/status-bar.ts` (385),
+- **Dropped at fork time** (recounted at 0.5.20, design B2): `src/pi-base/` (8,447 LOC),
+  `src/changelog/` (645), `src/om/status-bar.ts` (415),
   `src/om/inline-compaction.ts` (1,116; only `hasTrailingUnpairedToolCall`
   survives), `src/core/settings.ts`, the TUI-only command code, and the tests
-  of dropped modules: about 10.6k LOC, leaving about 28k.
+  of dropped modules: about 10.6k LOC, leaving about 30k. The two env
+  helpers that kept code imports from `pi-base/config.js` move to a new fork
+  file; the other kept importers of dropped modules are cut as listed in B2.
 - **Boundary compaction** (umbrella D3): threshold compaction returns a
   `compaction` entry draft from `agent_before_settle` (end of run, the
   default `midRunCompaction: "off"`, replacing upstream's `agent_end` +
   `isIdle` + `ctx.compact()`) or from `turn_end` (mid-run, `"resume"`, and
-  every non-persisted session). The boundary path vendors pi 1.3.0's
+  every non-persisted session that keeps those hooks). Dashboard subagent
+  children do not: `pi-dashboard-subagents` ≥0.5.0 strips their settlement
+  handlers, so they rely on pi's own auto-compaction (still served by the
+  fork's builder through `session_before_compact`). The boundary path
+  vendors pi 1.7.0's
   unexported `prepareCompaction` (MIT, ~250 LOC with its helpers), so the
   upstream summary builder receives exactly the `preparation` pi's own
   compaction would pass it; a deep-equality test against pi's real
@@ -92,8 +100,10 @@ compaction behind the single hook owner.
 
 ## Impact
 
-- **New code:** `packages/context-manager/src/blackhole/**` (~28k forked LOC
-  of 38.7k, plus ~250 LOC vendored from pi) and its ported tests; `NOTICE`.
+- **New code:** `packages/context-manager/src/blackhole/**` (~30k forked LOC
+  of 40.9k, plus ~250 LOC vendored from pi) and its ported tests (162
+  kept-module upstream test files, ≥95% ported, plus upstream's agent-dir
+  test isolation setup); `NOTICE`.
 - **Changed:** `packages/context-manager` chassis and `/context` command;
   `packages/extension` (bridge `session_compact` synthesis);
   `packages/blackhole-plugin` (installed check).
@@ -101,10 +111,13 @@ compaction behind the single hook owner.
   agent loop), `@earendil-works/pi-ai` (23 modules, incl. `pi-ai/compat`),
   `@earendil-works/pi-tui` (`core/format.ts`, `hooks/cosmetic-output.ts`,
   `commands/cleanup.ts`, `om/key-matcher.ts`) and `typebox`
-  (`tools/recall.ts`), as upstream declares them; devDependency `pi-blackhole@0.5.15` for the compatibility
+  (`tools/recall.ts`), as upstream declares them; devDependency `pi-blackhole@0.5.20` for the compatibility
   test only. No runtime dependency added.
-- **Compatibility:** pi `>=1.3.0`. Flag off (default): nothing changes. Flag on
+- **Compatibility:** pi `>=1.7.0` (the repo-wide floor). Flag off (default): nothing changes. Flag on
   with pi-blackhole installed: the kernel refuses (K2), nothing changes.
+- **Related, fixed elsewhere:** blackhole-plugin still shows `sessionFallback:
+  true` as the default, while upstream 0.5.17+ (and so the fork) defaults to
+  `false`. A separate small change fixes the plugin.
 - **Data:** no new store; upstream files and entry formats are reused as-is.
 - **Rollback:** flag off, or reinstall pi-blackhole. State is shared, so
   nothing is lost in either direction.

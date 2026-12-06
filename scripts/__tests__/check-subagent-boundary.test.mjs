@@ -100,6 +100,41 @@ describe("check-subagent-boundary — fixtures (#E39)", () => {
   });
 });
 
+// See change: externalize-flows-and-subagents (test-plan #E15, task 4.3/4.5).
+describe("check-subagent-boundary — core names no subagents tool (#E15)", () => {
+  it('fails on a planted `toolName === "Agent"`, naming file:line', () => {
+    const root = makeTree({
+      "packages/shared/src/x.ts": 'export const a = 1;\nexport const b = toolName === "Agent";\n',
+    });
+    const r = run(root);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("packages/shared/src/x.ts:2");
+  });
+
+  it.each([
+    ['if (name !== \'AgentControl\') return;', "ne"],
+    ['switch (n) {\n  case "Agent":\n    break;\n}', "case"],
+    ['export const icons = { Agent: mdiRobot };', "unquoted key"],
+    ['export const icons = { "AgentControl": mdiRobot };', "quoted key"],
+    ["export const deferredSubagentFrames = 0;", "identifier"],
+  ])("fails on %s (%s)", (src) => {
+    const root = makeTree({ "packages/client/src/lib/y.ts": `${src}\n` });
+    expect(run(root).code).toBe(1);
+  });
+
+  it('passes a UI label "Agent" in AgentSelect.tsx', () => {
+    const root = makeTree({
+      "packages/client/src/components/AgentSelect.tsx": '<span>{i18nT("acp.agent", undefined, "Agent")}</span>\n',
+    });
+    expect(run(root).code).toBe(0);
+  });
+
+  it("passes the catalog row in recommended-extensions.ts (a list, not a comparison or table key)", () => {
+    const files = { "packages/shared/src/recommended-extensions.ts": '\t\ttoolsRegistered: ["Agent", "AgentControl"],\n' };
+    expect(run(makeTree(files)).code).toBe(0);
+  });
+});
+
 describe("check-subagent-boundary — real tree (#E40)", () => {
   it("the change's final tree is clean", () => {
     const r = run(REPO_ROOT);

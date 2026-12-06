@@ -260,6 +260,11 @@ describe("core refusals and failures (8.2, #X5)", () => {
 });
 
 describe("bounded launches (3.14)", () => {
+  // test-plan #E19 (change: make-worktree-add-async): covers fetch + create (≤120 s, queued) + orphan-cleanup + retried create + spawn.
+  it("LAUNCH_TIMEOUT_MS is 600 000", () => {
+    expect(LAUNCH_TIMEOUT_MS).toBe(600_000);
+  });
+
   it(`a hanging worktree step fails launch_timeout after ${LAUNCH_TIMEOUT_MS} ms; a late success is ignored (no member, worktree left)`, async () => {
     const e = await createGroupEnv({ changes: ["a", "b"], pluginConfig: { openspecGroupParallel: 1 } });
     let release: (() => void) | undefined;

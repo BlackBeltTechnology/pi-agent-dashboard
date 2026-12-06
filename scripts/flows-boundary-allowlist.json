@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "file": "packages/shared/src/recommended-extensions.ts",
+      "pattern": "dashboardPlugin:\\s*\"subagents\"",
+      "reason": "Catalog data: the recommended-extensions row names which dashboard plugin accompanies the subagents package; it is a data row, not a code branch."
+    }
+  ]
+}

@@ -240,7 +240,7 @@ flowchart LR
 | `force_kill`, `kill_process` | server / bridge | Kill pi / kill arbitrary pgid on bridge host | operate `ws-message-tiers.ts:112,114`; `browser-gateway.ts:2207-2215`; forward verbatim `session-action-handler.ts:1209` |
 | `create_terminal`, `open_inline_terminal`, `kill_terminal`, `rename_terminal`, `close_inline_terminal` | server | PTY lifecycle; cwd admission `admitRouteCwd` | operate `ws-message-tiers.ts:110-120`; `browser-gateway.ts:2488-2507`; `packages/server/src/browser-handlers/terminal-handler.ts:112` |
 | Terminal input (binary/text frames on `/ws/terminal/*`) | server→PTY | Shell input, resize | Upgrade only (C3 + `TERMINAL_TIER`); `terminal-manager.ts:398-420` |
-| `extension_ui_response`, `prompt_response`, `architect_prompt_response` | →bridge | Answer agent dialogs (MCP road removed — TOOL-01 closed by close-security-map-high-findings; this WS road remains, TOOL-20) | control `ws-message-tiers.ts:56,65,47`; `browser-gateway.ts:2392-2424` |
+| `extension_ui_response`, `prompt_response` | →bridge | Answer agent dialogs (MCP road removed — TOOL-01 closed by close-security-map-high-findings; this WS road remains, TOOL-20) | control `ws-message-tiers.ts:56,65,47`; `browser-gateway.ts:2392-2424` |
 | `flow_control`, `flow_management` | →bridge | Flow run/stop/manage | control `ws-message-tiers.ts:58-59`; `browser-gateway.ts:2210`, `:2408` |
 | `role_set`, `role_preset_*`, `role_remove` | →bridge | Model-role config | operate `ws-message-tiers.ts:121-125`; `browser-gateway.ts:2425-2465` |
 | `ui_management` | →bridge | Re-emitted on `pi.events` | control `ws-message-tiers.ts:97`; `browser-gateway.ts:2473`; bridge `dispatch.ts:114-117` |
@@ -284,6 +284,13 @@ flowchart LR
 | `plugin_pi_message` (`mcp/mint-token`) | Mint `control` MCP token for connection's session | `pi-gateway.ts:808-811`; `mcp-server-plugin/src/server/index.ts:206` |
 | `path_grant_request`, `path_yolo_request` | Persist "always allow" for raised confirm | `event-wiring.ts:1111`, `:1132` |
 | `session_move_commit` | Routing transfer by token | `pi-gateway.ts:666-757` |
+
+### Server → browser (plugin handler set)
+
+- `sessions_snapshot.pluginActionHandlers: string[]`. Connect-time set of `plugin_action` handler ids. Sorted.
+- `plugin_action_handlers { pluginIds }`. State-class broadcast on later handler registration.
+- Client use: bus-client gate (`NoPluginHandlerError`). Not an auth input; `plugin_action` tier still per `ws-message-tiers.ts`.
+- Impl `packages/server/src/pairing/browser-gateway.ts`; type `packages/shared/src/browser-protocol.ts`.
 
 ## Config & env knobs
 

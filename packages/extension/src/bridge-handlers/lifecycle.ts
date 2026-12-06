@@ -42,7 +42,7 @@ import { autoStartServer } from "../server-auto-start.js";
 import { launchServer } from "../server-launcher.js";
 import { loadServerPins, notePinEndpoint, serverPinsPath } from "../server-pin-store.js";
 import { verifyDiscoveredCandidate } from "../server-proof-probe.js";
-import { handleSessionChange as _handleSessionChange, branchFingerprint, consumeSpawnToken, filterByEnabledModels, isLive } from "../session-sync.js";
+import { handleSessionChange as _handleSessionChange, branchFingerprint, btwCapabilityField, consumeSpawnToken, filterByEnabledModels, isLive } from "../session-sync.js";
 import { detectSessionSource } from "../source-detector.js";
 import type { SteeringMode } from "../steer-buffer.js";
 import { consumePendingReloadOnSessionStart, releaseBridgeOwnerOnShutdown, reloadCompletedFeedback } from "../terminal-reload.js";
@@ -276,12 +276,23 @@ export function registerSessionStart(inst: BridgeInstance): void {
       // legitimate turn aborted by the agent_start/message_start latch hooks.
       // See change: unify-error-retry-lifecycle.
       inst.abortLatch.clear(inst.sessionId);
+      // The outgoing session's side thread must not be reported by the switch register.
+      inst.btw?.reset();
       handleSessionChange(inst, ctx, usageSeed);
     }
 
     inst.cachedHasUI = ctx.hasUI;
     inst.cachedCtx = ctx;
     inst.sessionId = newSessionId;
+    // Side thread: rebuild from ALL session entries BEFORE any register goes out
+    // (the `btw` capability is reported only after this). A session switch
+    // drops the outgoing thread first. See change: add-btw-side-thread (D3).
+    inst.btw?.reset();
+    try {
+      inst.btw?.hydrate();
+    } catch (err) {
+      console.error("[dashboard] btw hydrate failed:", err);
+    }
 
     // Provision the openspec CLI: drop a shim on process.env.PATH so the
     // generated openspec-* skills' bare `openspec` resolves in-session. Runs on
@@ -622,6 +633,8 @@ export function registerSessionStart(inst: BridgeInstance): void {
       // Applied server-side only for an id it has no record of.
       // See change: count-non-message-usage.
       ...(usageSeed ? { usageSeed } : {}),
+      // `btw: 1` only once the thread was rebuilt above; omitted when team-confined.
+      ...btwCapabilityField(inst.syncBc()),
     });
 
     // The register above just went out (live socket, or buffered for the
@@ -664,6 +677,8 @@ export function registerSessionStart(inst: BridgeInstance): void {
     // fix-replay-fabricates-orphan-end-for-live-calls (D3).
     inst.replaySessionEntries({ liveTailOpen });
     inst.connection.send({ type: "replay_complete", sessionId: inst.sessionId });
+    // Authoritative side-thread state (after the replay's thread/staleness snapshot).
+    inst.btw?.sendState(true);
     // After replay_complete: inside the replay window the server may drop
     // forwarded events without insert or broadcast (`skipReplayInsert`).
     // See change: fix-terminal-session-dashboard-reload (D4).
@@ -1076,6 +1091,8 @@ export function registerSessionShutdown(inst: BridgeInstance): void {
     // Remove this session's pi-dashboard MCP registration (a reloaded
     // instance re-registers on its own mint). See change: migrate-mcp-to-pi-builtin (D1).
     inst.mcpRegistrar.onSessionShutdown();
+    // Stop any in-flight side-thread call without persisting into a dying session.
+    inst.btw?.reset();
     inst.shared.isAgentStreaming = false;
     stopMetricsMonitor();
     if (inst.heartbeatTimer) {

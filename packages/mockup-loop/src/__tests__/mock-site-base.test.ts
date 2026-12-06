@@ -11,7 +11,7 @@ import * as path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import frontendMockupLoop from "../extension.js";
 import { joinUrl, validateBase } from "../mock-site/base.mjs";
-import { children, RESERVATION_WAIT_MS } from "../mock-site-serve.js";
+import { children, RESERVATION_WAIT_MS, resetMockSites } from "../mock-site-serve.js";
 import { makeServableFixture } from "./mock-site-fixture";
 
 // Loading the fixture's options file through Vite costs ~25 s on a loaded dev machine: every test pays it once.
@@ -26,7 +26,8 @@ function fakePi(onProbe?: (p: Probe) => void) {
     registerTool: (t: Tool) => tools.set(t.name, t),
     registerCommand() {},
     on() {},
-    events: { emit: (_c: string, d: Probe) => { emitted.push(Object.assign(d, { at: Date.now() })); onProbe?.(d); } },
+    // Only the base-reservation probe: `mockup:served` (R4) is a separate event with its own tests.
+    events: { emit: (c: string, d: Probe) => { if (c !== "mock-site:base-reservation") return; emitted.push(Object.assign(d, { at: Date.now() })); onProbe?.(d); } },
   };
   frontendMockupLoop(pi);
   return { tool: tools.get("serve_mock_site")!, emitted };
@@ -44,7 +45,7 @@ const get = (port: number, p: string) =>
 const roots: string[] = [];
 afterEach(async () => {
   for (const c of children.values()) c.kill("SIGKILL");
-  children.clear();
+  resetMockSites();
   delete process.env.FAKE_MODE;
   delete process.env.FAKE_LOG;
   for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true });
@@ -102,6 +103,32 @@ describe("base validation (E178-E182)", () => {
     for (const base of ["a/b/", "//evil.example/", "/a/../b/", "/a%2Fb/", 5]) {
       const r = (await tool.execute("t", { dir: root, port: await freePort(), base })).content[0].text;
       expect(r, String(base)).toContain('start and end with "/"');
+    }
+    expect(children.size).toBe(0);
+    expect(emitted).toHaveLength(0);
+  });
+});
+
+describe("ME1 — base allowlist at the tool boundary (harden-mock-site-lifecycle)", () => {
+  it("valid bases start (URL ends with the base, no reservation event); every other value errors with the shape, 0 children, 0 events", async () => {
+    const { root } = fakeLauncherFixture();
+    const { tool, emitted } = fakePi();
+    const long = (n: number) => `/${"a".repeat(n - 2)}/`;
+    for (const base of ["/a/b/", "/a.b/", "/a_b~c-d/", long(256)]) {
+      const port = await freePort();
+      const r = await tool.execute("t", { dir: root, port, base });
+      expect(r.details.local, base.slice(0, 20)).toBe(`http://localhost:${port}${base}`);
+      await tool.execute("t", { stop: true, port });
+    }
+    const port = await freePort();
+    const slash = await tool.execute("t", { dir: root, port, base: "/" });
+    expect(slash.details.local).toBe(`http://localhost:${port}`); // `/` = no base
+    await tool.execute("t", { stop: true, port });
+    expect(emitted).toHaveLength(0);
+    for (const base of [long(257), "/a//b/", "/a%5Cb/", "/a%252F/", "/café/", "/a\nb/", "/a/../b/", "/a%2E/", "some/prefix", "//evil.example/"]) {
+      const r = await tool.execute("t", { dir: root, port: await freePort(), base });
+      expect(r.content[0].text, base.slice(0, 20)).toContain('start and end with "/"');
+      expect(r.details.local).toBeUndefined();
     }
     expect(children.size).toBe(0);
     expect(emitted).toHaveLength(0);
@@ -175,6 +202,7 @@ describe("the reservation probe (E105, E183, E185, X51-X54, X57)", () => {
     const { tool } = fakePi(() => { throw new Error("listener boom"); });
     const port = await freePort();
     expect((await tool.execute("t", { dir: root, port })).details.local).toBe(`http://localhost:${port}`);
+    await tool.execute("t", { stop: true, port }); // one site per root: a repeat start would be reused, not probed again
     const none = fakePi((p) => { p.pending = Promise.resolve(null); });
     const p3 = await freePort();
     const r3 = await none.tool.execute("t", { dir: root, port: p3 });

@@ -20,12 +20,12 @@ import { handlePathGateRefusal, handlePathYoloRequest } from "./access/agent-yol
 import { announceableGrantStoreId } from "./access/grant-store-id.js";
 import { recordRefusal } from "./access/refusal-ledger.js";
 import { type PendingAttachment, prepareEventForIngest } from "./attachments/attachment-ingest.js";
-import { createPluginOwnership, type PluginOwnership } from "./plugin-ownership.js";
-import { getPluginPolicyRegistry } from "./plugin-policy-registry.js";
 import { createAttachmentResolver } from "./attachments/attachment-resolver.js";
 import { AUTO_NAME_OUTCOMES, autoNameOutcomes } from "./auto-name-outcome-store.js";
 import { choiceToSpawnOptions, resolveSpawnChoice } from "./browser-handlers/spawn-choice.js";
+import { sendPromptExplainingBtwRefusal as sendPromptWithBtwGate } from "./btw-gate.js";
 import { createCanvasAccumulator } from "./canvas/canvas-accumulator.js";
+import { handleCanvasServerDeclare } from "./canvas/canvas-server-declare.js";
 import { readEffectiveCanvasTypes } from "./canvas/canvas-settings.js";
 import type { DirectoryService } from "./directory-service.js";
 import { captureLifecycleTimestamp } from "./embed-lifecycle/lifecycle-event-capture.js";
@@ -42,6 +42,8 @@ import type { PreferencesStore } from "./persistence/preferences-store.js";
 import type { GatewayConn, PiGateway } from "./pi/pi-gateway.js";
 import { computePiBelowFloor, serverPiMinimum } from "./pi/pi-version-skew.js";
 import { sessionCommandRegistry } from "./pi/session-skill-registry.js";
+import { createPluginOwnership, type PluginOwnership } from "./plugin-ownership.js";
+import { getPluginPolicyRegistry } from "./plugin-policy-registry.js";
 import { buildPreferencesUpdate } from "./preferences-relay.js";
 import { scheduleProjectSeed } from "./project-seed.js";
 import { routeReloadFeedback } from "./rpc-keeper/dispatch-reload.js";
@@ -330,6 +332,7 @@ export interface EventWiringDeps {
   onBridgeRegister?: (
     sessionId: string,
     identity: import("@blackbelt-technology/pi-dashboard-shared/protocol.js").BridgeExtensionIdentity | undefined,
+    sessionFile?: string,
   ) => void;
   /**
    * Hub half of credential-vault env delivery. Absent in minimal wirings: the
@@ -522,6 +525,9 @@ export function wireEvents(deps: EventWiringDeps): void {
     if (piGateway.getConnectedSessionIds().length === 0) {
       invalidateCatalogue();
     }
+    // Arm the side-thread bridge-lost grace (10 s, then the in-flight turn is
+    // marked interrupted). See change: add-btw-side-thread (D8).
+    if (disconnectedSessionId) browserGateway.btwRelay.onBridgeLost(disconnectedSessionId);
     // A gate prompt cannot be answered through a closed bridge: drop the derived
     // flag now; the replay exit re-derives it from the replayed prompts.
     // See change: ask-agent-file-access-in-chat (D7).
@@ -757,6 +763,9 @@ export function wireEvents(deps: EventWiringDeps): void {
     // reap) that never produce an inbound `session_unregister` message.
     // See change: fix-spawn-correlation-ttl-coupling (D7).
     pendingPromptAcks?.evictSession(sessionId);
+    // The side-thread cache (and its grace timer) dies with the session.
+    // See change: add-btw-side-thread (D8).
+    browserGateway.btwRelay.forget(sessionId);
     const session = sessionManager.get(sessionId);
     if (session) {
       // Liveness + the death reason are written eagerly by `onEnded` above (the
@@ -1132,6 +1141,22 @@ export function wireEvents(deps: EventWiringDeps): void {
     };
   }
 
+  /**
+   * Registration-time `send_prompt` (initial prompt, pending resume): a `/btw`
+   * prompt for a session without the capability is explained in its chat
+   * instead of being dropped silently. See change: add-btw-side-thread (D2).
+   */
+  const sendPromptExplainingBtwRefusal = (
+    sessionId: string,
+    msg: Extract<import("@blackbelt-technology/pi-dashboard-shared/protocol.js").ServerToExtensionMessage, { type: "send_prompt" }>,
+  ): void => {
+    sendPromptWithBtwGate(
+      { sessionManager, piGateway, eventStore, broadcastEvent: (sid, seq, ev) => browserGateway.broadcastEvent(sid, seq, ev) },
+      sessionId,
+      msg,
+    );
+  };
+
   const coreGatewayEventHandler = (sessionId: string, msg: ExtensionToServerMessage, conn?: GatewayConn): void => {
     // Any processed bridge message keeps a replaying session out of the idle
     // exit (prompt re-sends count, not only event_forward).
@@ -1157,6 +1182,18 @@ export function wireEvents(deps: EventWiringDeps): void {
       return;
     }
 
+    // Side thread (D8): cache + fan out, never stored as chat events. Early
+    // and allocation-light — one frame per streamed delta.
+    // See change: add-btw-side-thread.
+    if (msg.type === "btw_delta") {
+      browserGateway.btwRelay.onDelta(msg);
+      return;
+    }
+    if (msg.type === "btw_state") {
+      browserGateway.btwRelay.onState(sessionId, msg.state);
+      return;
+    }
+
     // Agent path gate: persist an "Always allow" grant bound to a raised confirm
     // prompt of THIS connection's session. `sessionId` is the gateway's socket key.
     // See change: ask-agent-file-access-in-chat (D3).
@@ -1175,6 +1212,20 @@ export function wireEvents(deps: EventWiringDeps): void {
     if (msg.type === "preview_path_release") {
       const bridge = deps.previewPathBridge?.();
       if (bridge) handlePreviewPathRelease(sessionId, msg, bridge);
+      return;
+    }
+    // Serve-tool announcement (R4): the bridge forwards `mockup:served`; the session is the CONNECTION's `sessionId`
+    // (the gateway's ownership gate already refuses a frame naming another session), the port is checked against the
+    // dashboard-own / pool set, and the SAME confirm chip as a `canvas` server declare surfaces — no probe before the tap.
+    // See change: enable-remote-preview-origins-by-default (D5).
+    if (msg.type === "canvas_server_declare") {
+      piGateway.sendToSession(
+        sessionId,
+        handleCanvasServerDeclare(sessionId, msg, {
+          portRefusal: deps.previewPathBridge?.()?.reserve.portRefusal,
+          declareServer: canvasAccumulator.declareServer,
+        }),
+      );
       return;
     }
     if (msg.type === "path_grant_request") {
@@ -1699,7 +1750,10 @@ export function wireEvents(deps: EventWiringDeps): void {
     }
 
     if (msg.type === "session_register") {
-      if (!msg.provisional) deps.onBridgeRegister?.(sessionId, msg.extensionIdentity);
+      if (!msg.provisional) deps.onBridgeRegister?.(sessionId, msg.extensionIdentity, msg.sessionFile);
+      // A bridge back within the grace cancels the side-thread interruption; its
+      // follow-up `btw_state` resynchronizes. See change: add-btw-side-thread (D8).
+      if (!msg.provisional) browserGateway.btwRelay.onBridgeBack(sessionId);
       // Release the bridge's held plugin declarations: manifest ownership table.
       // See change: move-subagents-to-plugin (D1).
       piGateway.sendToSession(sessionId, pluginOwnership.table());
@@ -2027,7 +2081,7 @@ export function wireEvents(deps: EventWiringDeps): void {
           // applies the compat switch before the run starts.
           // See change: retire-anthropic-messages-bridge (design D3, #E10).
           piGateway.sendToSession(sessionId, buildPreferencesUpdate(preferencesStore));
-          piGateway.sendToSession(sessionId, { type: "send_prompt", sessionId, text: prompt });
+          sendPromptExplainingBtwRefusal(sessionId, { type: "send_prompt", sessionId, text: prompt });
         }
       }
 
@@ -2157,7 +2211,7 @@ export function wireEvents(deps: EventWiringDeps): void {
 
       const pendingResume = browserGateway.pendingResumeRegistry.consume(msg.cwd);
       if (pendingResume) {
-        piGateway.sendToSession(sessionId, {
+        sendPromptExplainingBtwRefusal(sessionId, {
           type: "send_prompt",
           sessionId,
           text: pendingResume.text,

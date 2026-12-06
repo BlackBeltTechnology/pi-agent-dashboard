@@ -45,6 +45,48 @@ describe("previewFrameSources (dashboard frame-src)", () => {
   });
 });
 
+describe("pool frame-src entry follows the effective pool and a non-loopback IPv4 Host (test-plan #RE2)", () => {
+  const POOL = "http://192.168.1.5:*";
+  const pools: [string, object][] = [
+    ["absent (default pool)", {}],
+    ["explicit 8100-8199", { portPool: "8100-8199" }],
+    ['"off"', { portPool: "off" }],
+    ["invalid", { portPool: "8100-9999" }],
+  ];
+  const hasPool = (label: string) => label === "absent (default pool)" || label === "explicit 8100-8199";
+  for (const [label, cfg] of pools) {
+    for (const ipDns of [undefined, "sslip.io"]) {
+      it(`pool ${label}, ipDnsSuffix ${ipDns ?? "unset"}`, () => {
+        const r = resolve({ enabled: true, ...cfg, ...(ipDns ? { ipDnsSuffix: ipDns } : {}) });
+        const lan = previewFrameSources("192.168.1.5:8000", 8000, r);
+        expect(lan.includes(POOL), "LAN IPv4 Host").toBe(hasPool(label));
+        // loopback / IPv6 / hostname never get the pool entry, whatever the pool
+        for (const h of ["127.0.0.1:8000", "127.0.0.2:8000", "0.0.0.0:8000", "[::1]:8000", "dash.example.com:8000", "localhost:8000"]) {
+          expect(previewFrameSources(h, 8000, r).some((e) => e.endsWith(":*")), h).toBe(false);
+        }
+        expect(previewFrameSources("[::1]:8000", 8000, r)).toEqual([]);
+        // never a bare scheme / wildcard source, never another IP
+        for (const e of lan) {
+          expect(e).not.toBe("http:");
+          expect(e).not.toBe("*");
+          if (e.endsWith(":*") && !e.startsWith("http://*.")) expect(e).toBe(POOL);
+        }
+      });
+    }
+  }
+  it("the default pool entry reaches the response header for a LAN IP Host, not for a loopback IP Host", async () => {
+    const app = Fastify();
+    apps2.push(app);
+    registerCsp(app, "enforce");
+    app.get("/", async () => "x");
+    await app.ready();
+    const csp = async (host: string) => String((await app.inject({ url: "/", headers: { host } })).headers["content-security-policy"]);
+    expect(await csp("192.168.1.5:8000")).toContain("http://192.168.1.5:*");
+    expect(await csp("127.0.0.1:8000")).not.toContain(":*");
+    expect(await csp("[::1]:8000")).toContain("frame-src 'self' https:;");
+  });
+});
+
 describe("dashboard CSP header end to end", () => {
   const apps: ReturnType<typeof Fastify>[] = [];
   afterEach(async () => {

@@ -4,6 +4,7 @@ import path from "node:path";
 import { classifyRoute } from "@blackbelt-technology/pi-dashboard-shared/server-routes.js";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { createLocalTrustContext } from "../auth/local-proof.js";
 import { 
   createLanInterfaceProvider,
   createNetworkGuard,
@@ -1088,6 +1089,82 @@ describe("universal guard — denial log cannot be forged or bloated", () => {
     });
     await app.close();
     expect(res.statusCode).toBe(403);
+  });
+});
+
+// ── enable-remote-preview-origins-by-default (D7, R5; test-plan #RE12) ──────
+// A refused `/live/<id>/~c/…` or `/preview/…` request means the capability did not validate at that moment
+// (expired / revoked / bogus). The denial is attributable in the log; admission is unchanged.
+describe("universal guard — an unvalidated capability path is named in the denial log (#RE12)", () => {
+  const TOKEN = "tok_SECRET-capability_value1";
+  const PID = "pidSECRET0123456789";
+  const routes = (app: FastifyInstance): void => {
+    app.get("/live/:id/*", async () => ({ ok: true }));
+    app.get("/preview/:pid/*", async () => ({ ok: true }));
+    // POST: a bare loopback caller keeps strict-mode READ exceptions for observe routes, never for writes.
+    app.post("/api/sessions", async () => ({ ok: true }));
+  };
+  const buildStrict = async (logged: GuardDenialLogEntry[]): Promise<FastifyInstance> => {
+    const app = Fastify();
+    app.decorateRequest("isAuthenticated", false);
+    routes(app);
+    // Strict local proof, no cookie: a loopback peer is NOT genuine-local (the operator-log case).
+    const localTrust = createLocalTrustContext("t".repeat(32), () => true);
+    app.addHook("onRequest", createNetworkGuardHook({ trustedNetworks: [], localTrust, logDenial: (e) => logged.push(e) }));
+    return app;
+  };
+
+  it("names the reason for /live/<id>/~c/<token>/… and /preview/<pid>/…; other paths keep the generic reason", async () => {
+    const logged: GuardDenialLogEntry[] = [];
+    const app = await buildStrict(logged);
+    const reqs: [string, string][] = [
+      ["GET", `/live/st-505988e5/~c/${TOKEN}/renders_v2/loop_preview.mp4`],
+      ["GET", `/preview/${PID}/x`],
+      ["GET", "/live/st-505988e5/other"],
+      ["POST", "/api/sessions"],
+    ];
+    const statuses: number[] = [];
+    for (const [method, url] of reqs) {
+      statuses.push((await app.inject({ method: method as "GET" | "POST", url, remoteAddress: "127.0.0.1" })).statusCode);
+    }
+    await app.close();
+
+    expect(statuses, "admission outcome is unchanged: all refused").toEqual([403, 403, 403, 403]);
+    expect(logged.map((e) => e.reason)).toEqual([
+      GUARD_DENY_REASON.capabilityUnvalidated,
+      GUARD_DENY_REASON.capabilityUnvalidated,
+      GUARD_DENY_REASON.noPassCondition,
+      GUARD_DENY_REASON.noPassCondition,
+    ]);
+    expect(GUARD_DENY_REASON.capabilityUnvalidated).toBe("capability-unvalidated");
+    expect(logged[0].path).toBe("/live/st-505988e5/~c/<redacted>/renders_v2/loop_preview.mp4");
+    expect(logged[1].path).toBe("/preview/<redacted>/x");
+    const serialised = JSON.stringify(logged);
+    expect(serialised).not.toContain(TOKEN);
+    expect(serialised).not.toContain(PID);
+  });
+
+  it("an untrusted remote peer gets the same attributable reason", async () => {
+    const logged: GuardDenialLogEntry[] = [];
+    const app = await buildGuardApp({ routes, logDenial: (e) => logged.push(e) });
+    await app.inject({ method: "GET", url: `/live/x/~c/${TOKEN}/a`, remoteAddress: UNTRUSTED });
+    await app.close();
+    expect(logged).toHaveLength(1);
+    expect(logged[0].reason).toBe("capability-unvalidated");
+  });
+
+  it("only the exact capability shapes are re-labelled (`/live/<id>` without `~c`, `/previews/…` are not)", async () => {
+    const logged: GuardDenialLogEntry[] = [];
+    const app = await buildGuardApp({
+      routes: (a) => {
+        a.get("/live/:id", async () => ({ ok: true }));
+        a.get("/live/:id/~cx/*", async () => ({ ok: true }));
+      },
+      logDenial: (e) => logged.push(e),
+    });
+    for (const url of ["/live/x", "/live/x/~cx/y"]) await app.inject({ method: "GET", url, remoteAddress: UNTRUSTED });
+    await app.close();
+    expect(logged.map((e) => e.reason)).toEqual([GUARD_DENY_REASON.noPassCondition, GUARD_DENY_REASON.noPassCondition]);
   });
 });
 

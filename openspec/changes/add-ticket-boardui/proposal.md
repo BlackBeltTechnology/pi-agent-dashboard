@@ -2,7 +2,7 @@
 
 Git-native tickets (`tickets/`, format `add-ticket-common-format`, CLI `ticket-handler-cli`) replace Jira for judo-ng: the JNG Jira project is frozen read-only at cutover (judo-ng `import-jira-tickets`). After that, humans have `tix list` in a terminal but no board. The cutover plan requires a board view to ship **before** the freeze (judo-ng spec `jira-cutover`, requirement "Ticket boardUI ships before cutover"), so nobody loses a board.
 
-Nothing in the dashboard reads `tickets/` today. This change adds a **read-only** ticket board as a dashboard plugin, following judo-ng `docs/ticket-boardui.md` (open questions 2–6 decided; 1 decided except column header names, see design).
+Nothing in the dashboard reads `tickets/` today. This change adds a **read-only** ticket board as a dashboard plugin, following [`docs/ticket-boardui.md`](../../../docs/ticket-boardui.md) (open questions 2–6 decided; 1 decided except column header names, see design).
 
 ## What Changes
 
@@ -10,15 +10,15 @@ Nothing in the dashboard reads `tickets/` today. This change adds a **read-only*
 - **Read-only by contract.** The board never changes a ticket: no drag and drop, no write routes, no `tix` write command is ever run. Tickets are drafted with `tix new` by the person raising the issue; every later change (move, claim, note, ordering via `rank`, field edits) is a `tix` command in a terminal. The detail panel shows those commands with copy buttons.
 - **Opt-in per folder**: a one-segment `projectTypes` marker `tickets` (cheap for the bounded marker walk) confirmed by a server check for `tickets/config.yaml`. Any `tix` project gets the board; folders without tickets see nothing. No project-specific code: states, their order and labels, types, priorities, relations and people come from that folder's `config.yaml`.
 - **Surface:** a `sidebar-folder-section` entry ("Tickets", open count once the board was opened) and a full-page `shell-overlay-route` `/folder/:encodedCwd/tickets/*?` mounted in `<EmbeddedApp>` (board-style top bar), with deep links `/tickets/<KEY>`.
-  - Columns = `config.yaml` workflow states in configured order (judo-ng: To Do, In Progress, Ready For Test, Blocked, Done; closed states and done tickets older than 14 days behind "Show closed").
-  - Column headers use an optional `workflow.labels` map; that key must first be added to `config@1` by `add-ticket-common-format` (Jira names for judo-ng). Without it headers show state keys.
-  - Cards sorted by `rank` only, unranked last by `created`; parent key and relation count, no project-named relation chips.
-  - Filter bar (text, assignee, component, module, type, priority, label, "Mine") with state in the URL query.
+  - Columns = `config.yaml` workflow states in configured order (judo-ng: `todo`, `in-progress`, `in-review`, `blocked`, `done`, headed To Do, In Progress, Ready For Test, Blocked, Done once `workflow.labels` exists; closed states and done tickets older than 14 days behind "Show closed").
+  - Column headers use the optional `workflow.labels` map of `config@1` (accepted in `add-ticket-common-format`; Jira names for judo-ng). Without it headers show state keys.
+  - Cards sorted by `rank`, then `created`, then key; unranked last. Parent key, relation count, up to 3 module and 3 label chips; no project-named relation chips.
+  - Filter bar (text, assignee, component, module, type, priority, label) with state in the URL query. No "Mine" shortcut in v1 (design D9).
   - Detail panel from `tix show KEY --json` plus a "Commands" block.
   - Header: current branch, uncommitted ticket changes, "default branch has newer ticket changes".
-- **Server:** read-only `GET` routes under `/api/plugins/ticket-boardui/` (`summary`, `board`, `ticket`, `header`); a per-folder in-memory index built with the `ticket-cycle` format core (no symlinks followed); a bounded default payload (open + recently done, `closed=1` for the rest, `keys=` for refetch); an `fs.watch` on `tickets/` with a 5-minute backstop re-scan (60 s when the watch is down), pushed to clients as `ticket_board_changed`. Detail via async `tix show <KEY> --json --root <cwd>` (absolute `tix` from PATH, never from the opened folder; bounded and tree-killed), validated against `show@1`, degrading to card fields. Git is read with `--no-optional-locks` only.
+- **Server:** read-only `GET` routes under `/api/plugins/ticket-boardui/` (`summary`, `board`, `ticket`, `header`); a per-folder in-memory index built with the `ticket-cycle` format core (no symlinks followed); a bounded default payload (open + recently done, `closed=1` for the rest, `keys=` for refetch); an `fs.watch` on `tickets/` with a 5-minute backstop re-scan (60 s when the watch is down), pushed to clients as `ticket_board_changed`. Detail via async `tix show <KEY> --json --root <cwd>` (the `tix` bundled with `pi-dashboard-ticket-cycle`, run as `node bin/tix.mjs` like the dashboard runs its bundled `openspec`; never a `tix` from `PATH` or the opened folder; bounded and tree-killed), validated against `show@1`, degrading to card fields. Git is read with `--no-optional-locks` only.
 - **Ready for cutover** = a dashboard release containing the plugin is installed on the team's dashboards.
-- **Design process:** the UI is designed with the `frontend-mockup-loop` skill during planning, against the dashboard `ui-contract.md`; the approved mockups live in this change's `mockups/` and are the UI reference for implementation.
+- **Design process:** the UI is designed with the `frontend-mockup-loop-dashboard` skill (live-component mocks) during planning, against the dashboard `ui-contract.md`; the approved mockups live in this change's `mockups/` and are the UI reference for implementation.
 - Out of scope: any write from the board, attachment upload, "start session on ticket", swimlanes, a board of `origin/<default>` without checkout, a shared board primitive with the OpenSpec board.
 
 ## Capabilities
@@ -31,19 +31,27 @@ Nothing in the dashboard reads `tickets/` today. This change adds a **read-only*
 ### Modified Capabilities
 
 None in `openspec/specs/`. Cross-change request (the draft is unarchived and unimplemented):
-- `add-ticket-common-format`: add an optional `workflow.labels` map (state → text) to `config@1` (Jira-named column headers; design D4).
+- `add-ticket-common-format`: optional `workflow.labels` map (state → text) in `config@1` for Jira-named column headers (design D5) — already accepted in that change's spec; needs only its implementation.
+- `ticket-handler-cli`: `show@1` pins the shape of the sections `tix show` already returns (events as history, comments, relations grouped by configured direction, linked openspec changes, PRs and commits, attachments), for the detail panel (design D2). Also: its design still describes a board "Mine" filter, which this change drops (D9).
 
 ## Discipline Skills
 
-- `security-hardening`: the server reads untrusted committed files (ticket frontmatter can come from a public Jira import) and spawns `tix show` with a key taken from the URL. Keys must be pattern-checked before any path or argv use, the subprocess runs without a shell, every `cwd` is admitted, and rendered ticket text goes through the sanitizing markdown primitive only.
+- `security-hardening`: the server reads untrusted committed files (ticket frontmatter can come from a public Jira import) and spawns `tix show` with a key taken from the URL. Keys must be pattern-checked before any path or argv use, the subprocess is the bundled `tix` run by `node` without a shell, skipped symlinked keys are never passed to `tix`, every `cwd` is admitted, and rendered ticket text goes through the sanitizing markdown primitive only.
 - `performance-optimization`: budget of under 300 ms warm board list for 6,322 tickets, under 3 s first index build, change visible within 1 s.
 - `doubt-driven-review`: the read-only contract and the cutover dependency are product decisions other changes rely on; review before they stand.
+- `observability-instrumentation`: four new endpoints, a `tix` subprocess and a watcher. Log index builds and re-scans with duration and ticket count, watch attach failures and the switch to `liveUpdates: false`, and `tix show` timeouts, size kills and `busy` refusals.
 
 ## Impact
 
 - New `packages/ticket-boardui-plugin/` (manifest, `src/client/**`, `src/server/**`, tests, `AGENTS.md`, README).
 - Release wiring: `.github/workflows/publish.yml` `PACKAGES` (enforced by `packages/shared/src/__tests__/publish-allowlist-complete.test.ts`), tarball hygiene.
-- Dependencies: `@blackbelt-technology/pi-dashboard-ticket-cycle` (format core, from `add-ticket-common-format`); `tix` on the server host's `PATH` for the detail view (from `ticket-handler-cli`). Blocked until both are implemented.
+- Dependencies: `@blackbelt-technology/pi-dashboard-ticket-cycle` (format core, from `add-ticket-common-format`); its bundled `tix` CLI (`bin/tix.mjs`, from `ticket-handler-cli`) for the detail view; nothing needs to be on the server host's `PATH`. Blocked until both are implemented.
 - Release: first publish needs the npm trusted-publisher setup for the new package.
-- No change to the core client or server code, kb, the openspec board or other plugins; the core client bundle gains this plugin.
+- No change to core client or server source, kb, the openspec board or other plugins, except four `observe` rows in `packages/shared/src/route-tiers.ts` (design D11) and new read-only `--no-optional-locks` git recipes in `packages/shared/src/platform/git.ts` (design D8); `packages/server/package.json` and `packages/client/package.json` gain the plugin entries (task 2.2) and the core client bundle gains this plugin.
 - Downstream: judo-ng `import-jira-tickets` task 7.2a (cutover readiness check) requires a dashboard release containing this plugin, installed on the team's dashboards.
+
+## Open Questions
+
+Waits on another change (details in design, Open Questions):
+
+- Whether `ticket-handler-cli` pins the `show@1` detail-section shape.

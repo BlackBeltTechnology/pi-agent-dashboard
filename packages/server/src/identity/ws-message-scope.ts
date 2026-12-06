@@ -31,9 +31,10 @@ export type MessageScope = "session" | "session-list" | "non-session";
 export const SESSION_OWNED_MESSAGES: ReadonlySet<string> = new Set([
   "abort",
   "accept_replace_proposal",
-  "architect_prompt_response",
   "archive_session",
   "attach_proposal",
+  // Side-thread command: same owner-equality gate as `send_prompt`. See change: add-btw-side-thread.
+  "btw_command",
   "clear_followup_entries",
   "clear_steering_entries",
   "detach_proposal",

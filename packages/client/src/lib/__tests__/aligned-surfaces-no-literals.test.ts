@@ -20,7 +20,7 @@
  * See change: align-ui-with-theme-tokens (tasks 5.3, 5.5; design D7).
  */
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -223,9 +223,12 @@ const d = <span className="text-[var(--text-muted)]">t</span>;`;
 // are gone, and the path is reduced to a basename. A raw source scan is
 // deliberate here: the `&nbsp;` shape lives in JSX text, which the AST-literal
 // walker above cannot see.
-describe("flow agent card — retired token and shape gate (E11)", () => {
-  const CARD = join(PACKAGES, "flows-plugin", "src", "client", "FlowAgentCard.tsx");
-  const src = readFileSync(CARD, "utf8");
+// Applies only while the flows package exists (absent in the removal tree).
+// See change: externalize-flows-and-subagents (task 5.4).
+const FLOW_CARD = join(PACKAGES, "flows-plugin", "src", "client", "FlowAgentCard.tsx");
+describe.skipIf(!existsSync(FLOW_CARD))("flow agent card — retired token and shape gate (E11)", () => {
+  const CARD = FLOW_CARD;
+  const src = existsSync(CARD) ? readFileSync(CARD, "utf8") : "";
 
   it("scans a non-empty source (anti-vacuity)", () => {
     expect(src.length).toBeGreaterThan(1000);

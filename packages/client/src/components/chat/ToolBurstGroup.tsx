@@ -32,6 +32,7 @@
  * See change: enhance-tool-call-grouping (was: group-tool-call-bursts).
  */
 
+import { useSlotClaimsVersion, useSlotRegistryOrNull } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { toolCallPrefKey } from "@blackbelt-technology/pi-dashboard-shared/display-prefs.js";
 import { mdiCheck, mdiChevronDown, mdiChevronRight, mdiConsoleLine, mdiLoading, mdiMinusCircleOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
@@ -43,7 +44,7 @@ import { CHAT_CUE_CLASS, CHAT_ENTER_CLASS, useCompletionCue, useGroupEntering } 
 import type { ChatMessage } from "../../lib/chat/event-reducer.js";
 import type { ToolBurstGroup as ToolBurstGroupData } from "../../lib/chat/group-tool-bursts.js";
 import type { ChatItem, ToolCallGroup } from "../../lib/chat/group-tool-calls.js";
-import { getSummary, getToolIcon } from "../../lib/chat/tool-summary.js";
+import { getClaimDisplayCategory, getSummary, getToolIcon, isToolCallKindVisible, type ToolClaimSource } from "../../lib/chat/tool-summary.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { MarkdownContent } from "../preview/MarkdownContent.js";
 import type { ToolContext } from "../tool-renderers/index.js";
@@ -85,13 +86,13 @@ function formatDuration(ms: number): string {
 }
 
 /** Per-tool-kind icon + count breakdown, insertion-ordered by first appearance. */
-function breakdown(members: ChatMessage[]): { name: string; icon: string; count: number }[] {
+function breakdown(members: ChatMessage[], registry: ToolClaimSource | null): { name: string; icon: string; count: number }[] {
   const counts = new Map<string, number>();
   for (const m of members) {
     const name = m.toolName ?? "unknown";
     counts.set(name, (counts.get(name) ?? 0) + 1);
   }
-  return [...counts.entries()].map(([name, count]) => ({ name, icon: getToolIcon(name), count }));
+  return [...counts.entries()].map(([name, count]) => ({ name, icon: getToolIcon(name, registry), count }));
 }
 
 /** Wall-clock span when timestamps exist, else sum of member durations. */
@@ -172,12 +173,14 @@ function GroupFrame({
 export function ToolBurstGroup({ burst, toolContext, onAbort, onForceKill }: Props) {
   const prefs = useDisplayPrefs();
   const isMobile = useMobile();
+  useSlotClaimsVersion();
+  const registry = useSlotRegistryOrNull();
 
   // Gate members by tool-kind toggle (mirrors CollapsedToolGroup). `ask_user`
   // is never gated (toolCallPrefKey → null). Count/render reflect VISIBLE only.
   const isVisible = (name: string | undefined) => {
-    const key = toolCallPrefKey(name ?? "");
-    return key === null || prefs.toolCalls[key];
+    const key = toolCallPrefKey(name ?? "", getClaimDisplayCategory(name ?? "", registry));
+    return key === null || isToolCallKindVisible(prefs.toolCalls, key, registry);
   };
   const visibleMembers = underlyingCalls(burst.items).filter((m) => isVisible(m.toolName));
 
@@ -259,7 +262,7 @@ export function ToolBurstGroup({ burst, toolContext, onAbort, onForceKill }: Pro
   ).length;
   const failedCount = visibleMembers.filter((m) => m.toolStatus === "error").length;
   const runningMember = visibleMembers.find((m) => m.toolStatus === "running");
-  const liveCommand = runningMember ? getSummary(runningMember.toolName ?? "unknown", runningMember.args) : "";
+  const liveCommand = runningMember ? getSummary(runningMember.toolName ?? "unknown", runningMember.args, registry) : "";
   const durationMs = totalDuration(visibleMembers);
   const single = total === 1;
   const soleMember = visibleMembers[0];
@@ -284,7 +287,7 @@ export function ToolBurstGroup({ burst, toolContext, onAbort, onForceKill }: Pro
             : hasElided
               ? mdiMinusCircleOutline
               : single
-                ? getToolIcon(soleMember.toolName ?? "unknown")
+                ? getToolIcon(soleMember.toolName ?? "unknown", registry)
                 : mdiCheck
         }
         size={0.55}
@@ -317,6 +320,7 @@ export function ToolBurstGroup({ burst, toolContext, onAbort, onForceKill }: Pro
     durationMs,
     soleMember,
     members: visibleMembers,
+    registry,
   });
   const motionClass = isRunning ? "tool-group-shimmer" : "";
 
@@ -441,6 +445,7 @@ function headerSlots(p: {
   durationMs: number;
   soleMember: ChatMessage;
   members: ChatMessage[];
+  registry: ToolClaimSource | null;
 }): { title: ReactNode; meta: ReactNode } {
   if (p.isRunning) {
     return {
@@ -467,7 +472,7 @@ function headerSlots(p: {
     return {
       title: (
         <span className="truncate text-[var(--text-secondary)]" data-testid="tool-burst-summary">
-          {getSummary(p.soleMember.toolName ?? "unknown", p.soleMember.args)}
+          {getSummary(p.soleMember.toolName ?? "unknown", p.soleMember.args, p.registry)}
         </span>
       ),
       meta: (
@@ -485,7 +490,7 @@ function headerSlots(p: {
         className="ml-1.5 flex items-center gap-2 flex-wrap min-w-0 text-[var(--text-muted)]"
         data-testid="tool-burst-breakdown"
       >
-        {breakdown(p.members).map((b) => (
+        {breakdown(p.members, p.registry).map((b) => (
           <span key={b.name} className="inline-flex items-center gap-0.5" title={b.name}>
             <Icon path={b.icon} size={0.5} />
             <span className="tabular-nums text-[var(--text-tertiary)]">{b.count}</span>
