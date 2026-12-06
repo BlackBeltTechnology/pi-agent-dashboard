@@ -6,8 +6,11 @@
 // lists, bool/int/float, `YYYY-MM-DD`, `#` comments, single/double quotes.
 // Unsupported constructs (anchors/aliases, `|`/`>` block scalars, general nested
 // maps, merge keys) fall back to string / skip — never a throw. A top-level
-// `kb:` key and its indented subtree are consumed and discarded (owned by the
-// semantic-annotation plane).
+// `kb:` key and its indented subtree are NOT part of `fm`: the RHS + subtree
+// are collected (bounded) and handed to the pure sub-parser `parseKbBlock`
+// (kb-block.ts); `"kb" in fm` stays false. See change: add-kb-semantic-annotation-plane (D1).
+import { KB_BLOCK_MAX_BYTES, parseKbBlock } from "./kb-block.js";
+import type { KbBlockResult } from "./types.js";
 
 export type FmScalar = string | number | boolean;
 export type FmValue = FmScalar | string[];
@@ -16,6 +19,10 @@ export interface ParsedFrontmatter {
   body: string; // markdown after the frontmatter block (CRLF-normalized)
   fm: Record<string, FmValue> | null; // null when no/malformed frontmatter
   parseFailed: boolean; // a frontmatter block was present but a line did not parse
+  /** Result of the top-level `kb:` block, when the key is present. Absent otherwise. */
+  kbBlock?: KbBlockResult;
+  /** 1-based inclusive FILE-line span of the first top-level `kb:` key + its subtree (for blanking link scans). */
+  kbSpan?: { first: number; last: number };
 }
 
 /** Strip a trailing `# comment`. For a quoted value, keep through the closing
@@ -56,6 +63,13 @@ function parseInlineArray(s: string): string[] {
     .filter((e) => e.length > 0);
 }
 
+/** Blank the lines of `span` (1-based inclusive) in LF-normalized text, keeping line numbers. */
+export function blankKbSpan(norm: string, span: { first: number; last: number }): string {
+  const ls = norm.split("\n");
+  for (let n = span.first; n <= span.last && n <= ls.length; n++) ls[n - 1] = "";
+  return ls.join("\n");
+}
+
 const isIndented = (line: string): boolean => /^\s/.test(line);
 const isBlank = (line: string): boolean => line.trim() === "";
 
@@ -77,6 +91,8 @@ export function parseFrontmatter(text: string): ParsedFrontmatter {
   const body = lines.slice(end + 1).join("\n");
   const fm: Record<string, FmValue> = {};
   let parseFailed = false;
+  let kbBlock: KbBlockResult | undefined;
+  let kbSpan: { first: number; last: number } | undefined;
 
   for (let i = 0; i < fmLines.length; i++) {
     const line = fmLines[i];
@@ -90,9 +106,26 @@ export function parseFrontmatter(text: string): ParsedFrontmatter {
     const key = m[1];
     const rest = stripComment(m[2]);
 
-    // Top-level `kb:` — consume + discard its entire indented subtree.
+    // Top-level `kb:` — collect its RHS + bounded subtree for the sub-parser (file line = index + 2).
     if (key === "kb") {
-      while (i + 1 < fmLines.length && (isIndented(fmLines[i + 1]) || isBlank(fmLines[i + 1]))) i++;
+      const firstLine = i + 2;
+      const sub: string[] = [];
+      let bytes = 0;
+      let oversize = false;
+      while (i + 1 < fmLines.length && (isIndented(fmLines[i + 1]) || isBlank(fmLines[i + 1]))) {
+        i++;
+        if (oversize) continue;
+        const add = Buffer.byteLength(fmLines[i], "utf8") + (sub.length ? 1 : 0);
+        if (bytes + add > KB_BLOCK_MAX_BYTES) oversize = true;
+        else {
+          bytes += add;
+          sub.push(fmLines[i]);
+        }
+      }
+      while (sub.length && isBlank(sub[sub.length - 1])) sub.pop(); // trailing blanks are not part of the block
+      if (kbBlock) kbBlock = { ok: false, code: "duplicate-kb-key", reason: "a second top-level kb: key", line: firstLine };
+      else kbBlock = parseKbBlock({ rhs: rest, lines: sub, firstLine, oversize });
+      kbSpan = { first: kbSpan?.first ?? firstLine, last: i + 2 };
       continue;
     }
 
@@ -128,7 +161,7 @@ export function parseFrontmatter(text: string): ParsedFrontmatter {
     fm[key] = coerceScalar(rest);
   }
 
-  return { body, fm, parseFailed };
+  return kbBlock ? { body, fm, parseFailed, kbBlock, kbSpan } : { body, fm, parseFailed };
 }
 
 // ── Structural routing (design D5): frontmatter → searchable meta + property rows

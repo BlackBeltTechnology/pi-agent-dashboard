@@ -1,0 +1,197 @@
+// Ontology binding: vendored minimal vocab subsets + the project `ontology.json`, merged into one frozen
+// snapshot `{ terms, hash }` that every indexing pass uses. Pure lookups, no LLM.
+// See change: add-kb-semantic-annotation-plane (design §5, §8, §10 D2/D4/D5).
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+
+/** A predicate declaration. `source` is the extraction tier(s): `llm`, `deterministic:lesson`, `regex:*`, `structure:*`. */
+export interface PredicateDecl {
+  source: string[];
+  domain: string[] | "*";
+  range: string[] | "*";
+  inverseOf?: string;
+}
+/** Plain, cloneable, canonical vocabulary — the thing the gate hashes. */
+export interface OntologyTerms {
+  version: string;
+  types: string[]; // sorted
+  predicates: Record<string, PredicateDecl>;
+  aliases: Record<string, string>;
+  stopList: string[]; // sorted
+}
+export interface OntologySnapshot {
+  terms: OntologyTerms;
+  hash: string;
+}
+/** The on-disk shape of a project `ontology.json` / a vendored import. */
+export interface OntologyFile {
+  version?: string;
+  name?: string;
+  imports?: string[];
+  types?: string[];
+  predicates?: Record<string, { source?: string | string[]; domain?: string[] | "*"; range?: string[] | "*"; inverseOf?: string }>;
+  aliases?: Record<string, string>;
+  stopList?: string[];
+}
+
+/** Indexer-generated predicates: invalid in any `kb:` item (design §8.3). */
+export const RESERVED_PREDICATES: readonly string[] = ["kb:cites", "kb:mentions", "kb:type", "kb:identifiedAs"];
+export const CURIE_RE = /^[a-z][a-z0-9]*:[A-Za-z][A-Za-z0-9_-]*$/;
+export const DEFAULT_ONTOLOGY_REL = ".pi/dashboard/kb-ontology/ontology.json";
+const VENDORED = new Set(["skos", "schema-core"]);
+
+const ontologyDir = (): URL => new URL("../ontology/", import.meta.url);
+
+function readJsonFile<T>(path: string | URL): T | null {
+  try {
+    return JSON.parse(readFileSync(path, "utf8")) as T;
+  } catch {
+    return null;
+  }
+}
+
+/** The shipped default ontology (design §8.3). */
+export function defaultOntologyFile(): OntologyFile {
+  return readJsonFile<OntologyFile>(new URL("ontology.default.json", ontologyDir())) ?? { version: "0", imports: [], types: [], predicates: {} };
+}
+function vendoredFile(name: string): OntologyFile | null {
+  return VENDORED.has(name) ? readJsonFile<OntologyFile>(new URL(`${name}.json`, ontologyDir())) : null;
+}
+
+const asList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+
+function normDecl(d: NonNullable<OntologyFile["predicates"]>[string]): PredicateDecl {
+  const src = d.source === undefined ? [] : Array.isArray(d.source) ? d.source : [d.source];
+  return {
+    source: [...src].sort(),
+    domain: d.domain === "*" || d.domain === undefined ? "*" : [...asList(d.domain)].sort(),
+    range: d.range === "*" || d.range === undefined ? "*" : [...asList(d.range)].sort(),
+    ...(d.inverseOf ? { inverseOf: d.inverseOf } : {}),
+  };
+}
+
+/** Merge vendored imports + a project file into canonical terms. The file wins over its imports. */
+export function mergeOntology(file: OntologyFile | null, importsOverride?: string[]): OntologyTerms {
+  const f = file ?? defaultOntologyFile();
+  const imports = f.imports ?? importsOverride ?? [];
+  const types = new Set<string>();
+  const predicates: Record<string, PredicateDecl> = {};
+  const aliases: Record<string, string> = {};
+  const layers: OntologyFile[] = [];
+  for (const name of imports) {
+    const v = vendoredFile(name);
+    if (v) layers.push(v);
+  }
+  layers.push(f);
+  for (const l of layers) {
+    for (const t of asList(l.types)) types.add(t);
+    for (const [k, d] of Object.entries(l.predicates ?? {})) predicates[k] = normDecl(d);
+    for (const [k, v] of Object.entries(l.aliases ?? {})) if (typeof v === "string") aliases[k.toLowerCase()] = v;
+  }
+  const sortedPreds: Record<string, PredicateDecl> = {};
+  for (const k of Object.keys(predicates).sort()) sortedPreds[k] = predicates[k];
+  const sortedAliases: Record<string, string> = {};
+  for (const k of Object.keys(aliases).sort()) sortedAliases[k] = aliases[k];
+  return { version: f.version ?? "0", types: [...types].sort(), predicates: sortedPreds, aliases: sortedAliases, stopList: [...new Set(asList(f.stopList))].sort() };
+}
+
+/** sha256 of the canonical merged JSON (keys already sorted by `mergeOntology`). */
+export function hashTerms(terms: OntologyTerms): string {
+  return createHash("sha256").update(JSON.stringify(terms)).digest("hex");
+}
+
+/** Load + merge the effective ontology: `path` (project file; the shipped default when absent) + vendored imports. */
+export function loadOntology(opts: { path?: string; imports?: string[] } = {}): OntologySnapshot {
+  const file = opts.path && existsSync(opts.path) ? readJsonFile<OntologyFile>(opts.path) : null;
+  const terms = mergeOntology(file ?? defaultOntologyFile(), opts.imports);
+  return { terms, hash: hashTerms(terms) };
+}
+
+/** Membership / tier lookups over a frozen snapshot. */
+export class Ontology {
+  readonly terms: OntologyTerms;
+  readonly hash: string;
+  private readonly typeSet: Set<string>;
+  constructor(snap: OntologySnapshot) {
+    this.terms = snap.terms;
+    this.hash = snap.hash;
+    this.typeSet = new Set(snap.terms.types);
+  }
+  snapshot(): OntologySnapshot {
+    return { terms: this.terms, hash: this.hash };
+  }
+  isKnownType(curie: string): boolean {
+    return this.typeSet.has(curie);
+  }
+  isKnownPredicate(curie: string): boolean {
+    return Object.hasOwn(this.terms.predicates, curie);
+  }
+  /** Every CURIE the predicate is eligible for: the tier(s), or `[]` when unknown. */
+  tiersOf(curie: string): string[] {
+    return this.isKnownPredicate(curie) ? this.terms.predicates[curie].source : [];
+  }
+  decl(curie: string): PredicateDecl | null {
+    return this.isKnownPredicate(curie) ? this.terms.predicates[curie] : null;
+  }
+  isStopListed(curie: string): boolean {
+    return this.terms.stopList.includes(curie);
+  }
+  /** Alias → canonical CURIE; an already-canonical predicate or any CURIE-shaped term is returned as-is. */
+  normalize(term: string): string {
+    const t = term.trim();
+    const hit = this.terms.aliases[t.toLowerCase()];
+    return hit ?? t;
+  }
+}
+
+export function isReserved(predicate: string): boolean {
+  return RESERVED_PREDICATES.includes(predicate);
+}
+
+/** Next version string: bump the last numeric dot-segment (`2025.1` → `2025.2`; non-numeric → append `.1`). */
+export function bumpVersion(v: string): string {
+  const m = /^(.*?)(\d+)$/.exec(v);
+  return m ? `${m[1]}${Number(m[2]) + 1}` : `${v}.1`;
+}
+
+// ── durable promotion checkpoint (design §10 D2) ─────────────────────────────
+export const PROMOTE_KEY = "ontology:promote";
+export interface PromoteCheckpoint {
+  curie: string;
+  /** Ontology hash before / after the promotion. */
+  prev: string;
+  next: string;
+  targets: Array<{ root: string; path: string }>;
+  /** Absolute review-queue path to dequeue from once the promotion completes (so a resume by any writer finishes it). */
+  queuePath?: string;
+}
+type MetaStore = { getMeta?(k: string): string | null; deleteMeta?(k: string): void };
+
+export function readCheckpoint(store: MetaStore): PromoteCheckpoint | null {
+  const raw = store.getMeta?.(PROMOTE_KEY) ?? null;
+  if (!raw) return null;
+  try {
+    const cp = JSON.parse(raw) as PromoteCheckpoint;
+    return cp && typeof cp.prev === "string" && typeof cp.next === "string" && Array.isArray(cp.targets) ? cp : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A writer holding a pre-promotion snapshot must not write rows (the promotion is mid-flight). */
+export class KbPromotionInProgress extends Error {
+  constructor() {
+    super("kb index: ontology promotion in progress; retry");
+    this.name = "KbPromotionInProgress";
+  }
+}
+
+/** Called at pass start and inside every batch transaction with the pass's frozen snapshot hash:
+ *  `next` → resumable elsewhere (continue); `prev` → abort before any further write; any other hash →
+ *  an out-of-band ontology change during the promotion: drop the checkpoint (the gate forces the source). */
+export function assertNoStalePromotion(store: MetaStore, snapshotHash: string): void {
+  const cp = readCheckpoint(store);
+  if (!cp || snapshotHash === cp.next) return;
+  if (snapshotHash === cp.prev) throw new KbPromotionInProgress();
+  store.deleteMeta?.(PROMOTE_KEY);
+}

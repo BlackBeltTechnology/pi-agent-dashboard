@@ -8,6 +8,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { DEFAULT_FACET_KEYS, DEFAULT_SEARCHABLE_KEYS, type FacetKeyConfig } from "./frontmatter.js";
 import type { IndexOptions } from "./indexer.js";
+import { DEFAULT_ONTOLOGY_REL, loadOntology, type OntologySnapshot } from "./ontology.js";
 
 function expandTilde(p: string): string {
   return p.startsWith("~/") ? join(homedir(), p.slice(2)) : p;
@@ -125,6 +126,23 @@ export interface GitConfig {
     gitea: { tokenEnv: string };
   };
 }
+/** Semantic-annotation plane config (design §10 D7). `enabled` is opt-in and necessary-not-sufficient. */
+export interface AnnotationConfig {
+  enabled: boolean;
+  /** Model reference handed to the injected model port (role alias or `provider/model`). */
+  model: string;
+  /** Project-relative globs whose files `kb annotate` may send to a model. */
+  paths: string[];
+  /** Candidates below this confidence are dropped before staging (never approves). */
+  minConfidence: number;
+  /** Files per model-port call. */
+  batchSize: number;
+}
+/** Ontology location + imports (the project `ontology.json`; vendored subsets by name). */
+export interface OntologyConfig {
+  path: string;
+  imports: string[];
+}
 export interface KbConfig {
   sources: SourceConfig[];
   roots?: Array<{ path: string; priority?: number }>; // legacy alias → filesystem sources
@@ -153,6 +171,8 @@ export interface KbConfig {
   queryExpansion: QueryExpansionConfig;
   git: GitConfig;
   omni: OmniConfig;
+  annotation: AnnotationConfig;
+  ontology: OntologyConfig;
   /** Seed a linked worktree's first index from the main checkout's index (default true). */
   seedFromMainWorktree: boolean;
   dbPath: string;
@@ -162,6 +182,7 @@ export interface ResolvedSource {
   id: string; // stored on chunks.root
   dir: string; // absolute
   priority: number;
+  kind?: "filesystem" | "npm" | "git" | "https"; // absent = filesystem
 }
 export interface ResolvedConfig extends KbConfig {
   cwd: string;
@@ -170,6 +191,11 @@ export interface ResolvedConfig extends KbConfig {
   allSourceSpecs: SourceConfig[]; // roots[] legacy + sources[] (for async resolveAll)
   resolvedSources: ResolvedSource[]; // filesystem-only, sync (remote need async resolveAll)
   origin: "project" | "global" | "defaults";
+  /** Absolute path of the project `ontology.json` (`ontology.path` resolved against cwd). */
+  ontologyPathAbs: string;
+  /** Frozen effective ontology (project file + vendored imports) loaded by `loadConfig`; its hash is part of
+   *  the index gate. See change: add-kb-semantic-annotation-plane (D2). */
+  ontologySnapshot: OntologySnapshot;
   /** Highest layer that supplied a `doctrine` KEY (`{}` counts) — distinct from
    *  `origin`, which is file-presence. Callers use it to detect first contact. */
   doctrineSource: "project" | "global" | "none";
@@ -248,13 +274,15 @@ export const DEFAULTS: KbConfig = {
     mediaRoots: [],
     sidecarCommand: "pi-omni-embed serve",
   },
+  annotation: { enabled: false, model: "@fast", paths: [], minConfidence: 0, batchSize: 8 },
+  ontology: { path: DEFAULT_ONTOLOGY_REL, imports: [] },
   seedFromMainWorktree: true,
   dbPath: ".pi/dashboard/kb/index.db",
 };
 
 // Nested object keys that need one-level field fill-in (not wholesale replace),
 // so a partial `{ranking:{proximityBoost:false}}` keeps default fieldWeights/diversity.
-const NESTED_KEYS = ["chunking", "dedup", "graph", "directoryLevelAgents", "frontmatter", "readDiscipline", "doctrine", "ranking", "expand", "rerank", "queryExpansion", "omni"] as const;
+const NESTED_KEYS = ["chunking", "dedup", "graph", "directoryLevelAgents", "frontmatter", "readDiscipline", "doctrine", "ranking", "expand", "rerank", "queryExpansion", "omni", "annotation", "ontology"] as const;
 
 /** Stable hash of the frontmatter routing config. A change forces a full reindex
  *  (design D6) since existing property rows/meta chunks reflect the old routing. */
@@ -270,6 +298,8 @@ export function frontmatterConfigHash(fm: FrontmatterConfig): string {
 export interface IndexGateConfig {
   frontmatter: FrontmatterConfig;
   includeSourceMarkdown?: boolean;
+  /** Frozen ontology snapshot; its hash joins the gate so an out-of-band ontology change forces each source once. */
+  ontologySnapshot?: { hash: string };
 }
 
 /** Hash of every option that changes what an UNCHANGED file indexes to: the
@@ -282,6 +312,7 @@ export function indexOptionsHash(cfg: IndexGateConfig): string {
   const norm = {
     fm: frontmatterConfigHash(cfg.frontmatter),
     includeSourceMarkdown: cfg.includeSourceMarkdown !== false,
+    ...(cfg.ontologySnapshot ? { onto: cfg.ontologySnapshot.hash } : {}),
   };
   return createHash("sha256").update(JSON.stringify(norm)).digest("hex").slice(0, 16);
 }
@@ -299,6 +330,7 @@ export function indexOptionsFromConfig(cfg: ResolvedConfig, overrides: Partial<I
     frontmatter: cfg.frontmatter,
     respectGitignore: cfg.respectGitignore,
     cwd: cfg.cwd,
+    ontology: cfg.ontologySnapshot,
     ...overrides,
   };
 }
@@ -362,6 +394,7 @@ export function validateConfig(c: Partial<KbConfig>, origin = "config"): KbConfi
   if (typeof llm !== "number" || !Number.isFinite(llm) || llm < 0 || llm > 1) throw err("ranking.laneLeadMargin must be a number in [0,1]");
   validateGit(merged.git, err);
   validateOmni(merged.omni, err);
+  validateAnnotation(merged.annotation, merged.ontology, err);
   const fm = merged.frontmatter;
   if (!fm || !Array.isArray(fm.searchableKeys) || fm.searchableKeys.some((k) => typeof k !== "string")) throw err("frontmatter.searchableKeys must be a string array");
   if (!Array.isArray(fm.facetKeys)) throw err("frontmatter.facetKeys must be an array");
@@ -385,6 +418,18 @@ function validateOmni(o: OmniConfig | undefined, err: (m: string) => Error): voi
   if (typeof o.idleMinutes !== "number" || !Number.isFinite(o.idleMinutes) || o.idleMinutes <= 0) throw err("omni.idleMinutes must be a number > 0");
   if (!Array.isArray(o.mediaRoots) || o.mediaRoots.some((r) => typeof r !== "string")) throw err("omni.mediaRoots must be a string array");
   if (typeof o.sidecarCommand !== "string" || !o.sidecarCommand.trim()) throw err("omni.sidecarCommand must be a non-empty string");
+}
+
+function validateAnnotation(a: AnnotationConfig | undefined, o: OntologyConfig | undefined, err: (m: string) => Error): void {
+  if (!isPlainObject(a)) throw err("annotation must be an object");
+  if (typeof a.enabled !== "boolean") throw err("annotation.enabled must be a boolean");
+  if (typeof a.model !== "string" || !a.model.trim()) throw err("annotation.model must be a non-empty string");
+  if (!Array.isArray(a.paths) || a.paths.some((p) => typeof p !== "string")) throw err("annotation.paths must be a string array");
+  if (typeof a.minConfidence !== "number" || !Number.isFinite(a.minConfidence) || a.minConfidence < 0 || a.minConfidence > 1) throw err("annotation.minConfidence must be a number in [0,1]");
+  if (typeof a.batchSize !== "number" || !Number.isInteger(a.batchSize) || a.batchSize < 1) throw err("annotation.batchSize must be a positive integer");
+  if (!isPlainObject(o)) throw err("ontology must be an object");
+  if (typeof o.path !== "string" || !o.path.trim()) throw err("ontology.path must be a non-empty string");
+  if (!Array.isArray(o.imports) || o.imports.some((p) => typeof p !== "string")) throw err("ontology.imports must be a string array");
 }
 
 function validateGit(g: GitConfig | undefined, err: (m: string) => Error): void {
@@ -474,5 +519,7 @@ export function loadConfig(cwd: string, opts: { configPath?: string } = {}): Res
 
   const dbAbsPath = isAbsolute(merged.dbPath) ? merged.dbPath : resolve(cwd, merged.dbPath);
   const cacheDirAbs = expandTilde(merged.sourceCacheDir);
-  return { ...merged, cwd, dbAbsPath, cacheDirAbs, allSourceSpecs, resolvedSources, origin, doctrineSource };
+  const ontologyPathAbs = isAbsolute(merged.ontology.path) ? merged.ontology.path : resolve(cwd, merged.ontology.path);
+  const ontologySnapshot = loadOntology({ path: ontologyPathAbs, imports: merged.ontology.imports.length ? merged.ontology.imports : undefined });
+  return { ...merged, cwd, dbAbsPath, cacheDirAbs, allSourceSpecs, resolvedSources, origin, doctrineSource, ontologyPathAbs, ontologySnapshot };
 }

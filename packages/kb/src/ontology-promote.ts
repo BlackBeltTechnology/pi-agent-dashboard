@@ -1,0 +1,220 @@
+// Vocabulary curation commands: `kb ontology promote|reject` and the resumable, checkpointed promotion.
+// Promotion changes vocabulary ELIGIBILITY only (never review status): it unblocks exactly the
+// approved-but-vocabulary-blocked class, via a targeted `reindexSelected` over the files that cite the term.
+// See change: add-kb-semantic-annotation-plane (design §5, §10 D2).
+import { existsSync } from "node:fs";
+import type { IndexGateConfig, ResolvedConfig } from "./config.js";
+import { dropGate, restampGates, runningEngine } from "./index-gate.js";
+import { type IndexOptions, type IndexSource, KbIndexAborted, reindexSelected } from "./indexer.js";
+import {
+  assertNoStalePromotion,
+  bumpVersion,
+  hashTerms,
+  KbPromotionInProgress,
+  loadOntology,
+  mergeOntology,
+  type OntologyFile,
+  type OntologySnapshot,
+  PROMOTE_KEY,
+  type PromoteCheckpoint,
+  readCheckpoint,
+} from "./ontology.js";
+import { dequeue, guessKind, queuePathOf, readOntologyForEdit, readQueue, writeOntologyCas } from "./ontology-store.js";
+import { SCHEMA_VERSION, SqliteFtsStore } from "./sqlite-store.js";
+import type { KbStore } from "./types.js";
+
+export interface PromoteDeps {
+  /** Test seam: runs right after the checkpoint transaction commits (X2 throws here). */
+  afterCheckpoint?: () => void | Promise<void>;
+  signal?: AbortSignal;
+  onProgress?: IndexOptions["onProgress"];
+  diagnostics?: (line: string) => void;
+}
+type Src = Pick<IndexSource, "root" | "dir" | "kind">;
+
+const gateOf = (cfg: ResolvedConfig, snap: OntologySnapshot): IndexGateConfig => ({ frontmatter: cfg.frontmatter, includeSourceMarkdown: cfg.includeSourceMarkdown, ontologySnapshot: snap });
+
+function indexOptsFor(cfg: ResolvedConfig, snap: OntologySnapshot, deps: PromoteDeps): IndexOptions {
+  return {
+    indexAgentsFiles: cfg.indexAgentsFiles,
+    includeSourceMarkdown: cfg.includeSourceMarkdown,
+    include: cfg.include,
+    exclude: cfg.exclude,
+    extensions: cfg.extensions,
+    frontmatter: cfg.frontmatter,
+    respectGitignore: cfg.respectGitignore,
+    cwd: cfg.cwd,
+    ontology: snap,
+    signal: deps.signal,
+    onProgress: deps.onProgress,
+    diagnostics: deps.diagnostics,
+  };
+}
+
+/** True when the store was built by an older engine for every source (its rows predate this ontology plane). */
+export function storeBehindEngine(store: KbStore, sources: Src[]): boolean {
+  if ((store.getUserVersion?.() ?? 0) < SCHEMA_VERSION) return true;
+  const eng = runningEngine();
+  return eng !== null && sources.length > 0 && sources.every((s) => (store.getMeta?.(`engine:${s.root}`) ?? null) !== eng);
+}
+
+/** Steps 4–5 of a promotion for checkpoint `cp`: re-chunk the targets of each resolved root under the `next`
+ *  snapshot, then restamp gates + clear the checkpoint in one transaction. Idempotent (a pure function of file
+ *  + snapshot), so it also resumes an interrupted promotion. Returns the files re-indexed. */
+export async function completeCheckpoint(store: SqliteFtsStore, cp: PromoteCheckpoint, next: OntologySnapshot, ctx: { sources: Src[]; indexOpts: IndexOptions; gate: IndexGateConfig; prevGate: IndexGateConfig }): Promise<number> {
+  const byRoot = new Map<string, string[]>();
+  for (const t of cp.targets) (byRoot.get(t.root) ?? byRoot.set(t.root, []).get(t.root)!).push(t.path);
+  let reindexed = 0;
+  try {
+    for (const [root, paths] of byRoot) {
+      const src = ctx.sources.find((s) => s.root === root);
+      if (!src) {
+        // Unresolved / untrusted root: never read it; its next pass is forced instead.
+        store.immediate((db) => {
+          dropGate(store, root);
+          return db;
+        });
+        continue;
+      }
+      const st = await reindexSelected(store, src, paths, { ...ctx.indexOpts, ontology: next });
+      reindexed += st.changed;
+    }
+  } catch (e) {
+    // Another promotion took over (its checkpoint now names our `next` as `prev`): ours was finished by it.
+    if (!(e instanceof KbPromotionInProgress)) throw e;
+    return reindexed;
+  }
+  finalizeCheckpoint(store, cp, ctx.prevGate, ctx.gate);
+  if (cp.queuePath) dequeue(cp.queuePath, cp.curie);
+  return reindexed;
+}
+
+function finalizeCheckpoint(store: SqliteFtsStore, cp: PromoteCheckpoint, prevGate: IndexGateConfig, gate: IndexGateConfig): void {
+  store.immediate(() => {
+    const cur = readCheckpoint(store);
+    if (!cur || cur.curie !== cp.curie || cur.next !== cp.next) return; // finished (or superseded) elsewhere
+    restampGates(store, prevGate, gate);
+    store.deleteMeta(PROMOTE_KEY);
+  });
+}
+
+/** Pass-start hook for every docs writer: finish a pending promotion whose `next` snapshot is the one the
+ *  writer loaded. A stale (`prev`) snapshot is refused by the per-batch guard; any other hash clears it. */
+export async function resumePendingPromotion(store: SqliteFtsStore, ctx: { sources: Src[]; indexOpts: IndexOptions; gate: IndexGateConfig | undefined }): Promise<number | null> {
+  const cp = readCheckpoint(store);
+  const snap = ctx.indexOpts.ontology;
+  if (!cp || !snap || !ctx.gate) return null;
+  if (snap.hash !== cp.next) {
+    assertNoStalePromotion(store, snap.hash); // prev → throws; other → deletes the checkpoint
+    return null;
+  }
+  const prevGate: IndexGateConfig = { ...ctx.gate, ontologySnapshot: { hash: cp.prev } };
+  return completeCheckpoint(store, cp, snap, { sources: ctx.sources, indexOpts: ctx.indexOpts, gate: ctx.gate, prevGate });
+}
+
+function addTerm(file: OntologyFile, curie: string, kind: "type" | "predicate"): OntologyFile {
+  const next: OntologyFile = structuredClone(file);
+  next.version = bumpVersion(next.version ?? "0");
+  if (kind === "type") next.types = [...new Set([...(next.types ?? []), curie])];
+  else next.predicates = { ...(next.predicates ?? {}), [curie]: { source: "llm", domain: "*", range: "*" } };
+  return next;
+}
+
+const snapOf = (file: OntologyFile, imports: string[]): OntologySnapshot => {
+  const terms = mergeOntology(file, imports.length ? imports : undefined);
+  return { terms, hash: hashTerms(terms) };
+};
+
+/** `kb ontology promote <curie>` — returns the line to print. */
+export async function promoteTerm(cfg: ResolvedConfig, curie: string, sources: Src[], deps: PromoteDeps = {}): Promise<string> {
+  const queuePath = queuePathOf(cfg.ontologyPathAbs);
+  const entry = readQueue(queuePath).find((e) => e.curie === curie);
+  const kind = entry?.kind ?? guessKind(curie);
+  const known = (snap: OntologySnapshot) => (kind === "type" ? snap.terms.types.includes(curie) : Object.hasOwn(snap.terms.predicates, curie));
+
+  // No database: ontology + queue only; never create or index one.
+  if (!existsSync(cfg.dbAbsPath)) {
+    const { file, raw } = readOntologyForEdit(cfg.ontologyPathAbs);
+    if (!known(snapOf(file, cfg.ontology.imports))) writeOntologyCas(cfg.ontologyPathAbs, addTerm(file, curie, kind), raw);
+    dequeue(queuePath, curie);
+    return `promoted ${curie}: no index; re-indexed 0 file(s)`;
+  }
+
+  const store = new SqliteFtsStore(cfg.dbAbsPath);
+  try {
+    if (storeBehindEngine(store, sources)) {
+      const { file, raw } = readOntologyForEdit(cfg.ontologyPathAbs);
+      if (!known(snapOf(file, cfg.ontology.imports))) writeOntologyCas(cfg.ontologyPathAbs, addTerm(file, curie, kind), raw);
+      dequeue(queuePath, curie);
+      return `promoted ${curie}: index rebuild pending; re-indexed 0 file(s)`;
+    }
+    for (;;) {
+      const { file, raw } = readOntologyForEdit(cfg.ontologyPathAbs);
+      const prev = snapOf(file, cfg.ontology.imports);
+      if (known(prev) && !readCheckpoint(store)) {
+        dequeue(queuePath, curie);
+        return `promoted ${curie}: already in the ontology; re-indexed 0 file(s)`;
+      }
+      const nextFile = addTerm(file, curie, kind);
+      const next = snapOf(nextFile, cfg.ontology.imports);
+      let pending: PromoteCheckpoint | null = null;
+      let mine: PromoteCheckpoint | null = null;
+      store.immediate(() => {
+        pending = readCheckpoint(store);
+        if (pending) return; // finish it first (serializes concurrent promotes)
+        mine = { curie, prev: prev.hash, next: next.hash, targets: store.declTargets(curie), queuePath };
+        store.setMeta(PROMOTE_KEY, JSON.stringify(mine));
+        writeOntologyCas(cfg.ontologyPathAbs, nextFile, raw);
+      });
+      if (pending) {
+        const cp = pending as PromoteCheckpoint;
+        const cur = loadOntology({ path: cfg.ontologyPathAbs, imports: cfg.ontology.imports.length ? cfg.ontology.imports : undefined });
+        if (cur.hash !== cp.next) {
+          store.immediate(() => store.deleteMeta(PROMOTE_KEY)); // out-of-band edit during a promotion: the gate heals it
+          continue;
+        }
+        await completeCheckpoint(store, cp, cur, { sources, indexOpts: indexOptsFor(cfg, cur, deps), gate: gateOf(cfg, cur), prevGate: gateOf(cfg, { terms: cur.terms, hash: cp.prev }) });
+        continue;
+      }
+      const cp = mine as unknown as PromoteCheckpoint;
+      await deps.afterCheckpoint?.();
+      const n = await completeCheckpoint(store, cp, next, { sources, indexOpts: indexOptsFor(cfg, next, deps), gate: gateOf(cfg, next), prevGate: gateOf(cfg, prev) });
+      return `promoted ${curie}: re-indexed ${n} file(s)`;
+    }
+  } finally {
+    store.close();
+  }
+}
+
+/** `kb ontology reject <curie>` — stop-list + version bump + gate restamp; re-indexes nothing. */
+export async function rejectTerm(cfg: ResolvedConfig, curie: string, sources: Src[]): Promise<string> {
+  const queuePath = queuePathOf(cfg.ontologyPathAbs);
+  const { file, raw } = readOntologyForEdit(cfg.ontologyPathAbs);
+  const prev = snapOf(file, cfg.ontology.imports);
+  const nextFile: OntologyFile = structuredClone(file);
+  nextFile.version = bumpVersion(nextFile.version ?? "0");
+  nextFile.stopList = [...new Set([...(nextFile.stopList ?? []), curie])];
+  const next = snapOf(nextFile, cfg.ontology.imports);
+  if (!existsSync(cfg.dbAbsPath)) {
+    writeOntologyCas(cfg.ontologyPathAbs, nextFile, raw);
+    dequeue(queuePath, curie);
+    return `rejected ${curie}: stop-listed`;
+  }
+  const store = new SqliteFtsStore(cfg.dbAbsPath);
+  try {
+    if (storeBehindEngine(store, sources)) {
+      writeOntologyCas(cfg.ontologyPathAbs, nextFile, raw);
+    } else {
+      store.immediate(() => {
+        writeOntologyCas(cfg.ontologyPathAbs, nextFile, raw);
+        restampGates(store, gateOf(cfg, prev), gateOf(cfg, next));
+      });
+    }
+    dequeue(queuePath, curie);
+    return `rejected ${curie}: stop-listed`;
+  } finally {
+    store.close();
+  }
+}
+
+export { KbIndexAborted };

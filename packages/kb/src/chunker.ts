@@ -2,7 +2,8 @@
 // Line-based with a fenced-code state machine; validated in the prototype
 // (research §2.5). mdast (unified/remark) is the documented refinement.
 import { createHash } from "node:crypto";
-import { type FmValue, parseFrontmatter } from "./frontmatter.js";
+import { blankKbSpan, type FmValue, parseFrontmatter } from "./frontmatter.js";
+import type { KbBlockResult } from "./types.js";
 import type { Chunk, DocType } from "./types.js";
 
 // Shared with the AsciiDoc chunker (adoc-chunker.ts) so both normalize with the
@@ -25,6 +26,7 @@ export interface ParseResult {
   wikilinks: string[]; // [[name]] targets found anywhere in the file
   mdLinks: string[]; // [text](path.md) relative targets
   parseFailed: boolean; // frontmatter block present but a line did not parse
+  kbBlock?: KbBlockResult; // top-level `kb:` annotation block (kb-block.ts), when present
 }
 
 /**
@@ -73,7 +75,7 @@ function scanMdLinks(text: string): string[] {
 
 export function chunkMarkdown(input: ChunkInput): ParseResult {
   const docType: DocType = input.docType ?? "doc";
-  const { body: text, fm, parseFailed } = parseFrontmatter(input.text);
+  const { body: text, fm, parseFailed, kbBlock, kbSpan } = parseFrontmatter(input.text);
   const lines = text.split("\n");
   const fileTitle = input.path.split("/").pop()!.replace(/\.(md|mdx|markdown)$/i, "");
 
@@ -184,8 +186,10 @@ export function chunkMarkdown(input: ChunkInput): ParseResult {
     bodyHash: sha(c.body.trim()),
   }));
 
-  const wikilinks = scanWikilinks(input.text);
-  const mdLinks = scanMdLinks(input.text);
+  // A `kb:` block feeds ONLY the kb plane: its `[[…]]` objects are not built-in links.
+  const scanSrc = kbSpan ? blankKbSpan(input.text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n"), kbSpan) : input.text;
+  const wikilinks = scanWikilinks(scanSrc);
+  const mdLinks = scanMdLinks(scanSrc);
 
-  return { chunks, frontmatter: fm, wikilinks, mdLinks, parseFailed };
+  return kbBlock ? { chunks, frontmatter: fm, wikilinks, mdLinks, parseFailed, kbBlock } : { chunks, frontmatter: fm, wikilinks, mdLinks, parseFailed };
 }

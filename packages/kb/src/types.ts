@@ -28,17 +28,85 @@ export interface Chunk {
   suppressedSections?: number;
 }
 
+export type GraphNodeType = "file" | "heading" | "tag" | "entity";
 export interface GraphNode {
-  type: "file" | "heading" | "tag" | "entity";
+  type: GraphNodeType;
   name: string; // canonical label (headingPath for headings, path for files)
   path: string | null;
 }
+/** Built-in (Tier-1) relations; kb-plane relations are CURIE strings (`kb:dependsOn`, `skos:broader`, …). */
+export type BuiltinRel = "child_of" | "links_to" | "references" | "has_tag";
 export interface GraphEdge {
   src: string; // node name
   dst: string; // node name
-  rel: "child_of" | "links_to" | "references" | "has_tag";
+  /** Endpoint kinds. Every edge write resolves `(type, name)`; omitted = legacy name-only lookup. */
+  srcType?: GraphNodeType;
+  dstType?: GraphNodeType;
+  rel: BuiltinRel | (string & {});
   weight?: number;
 }
+
+/** One kb-plane edge a file declares (typed keys, never rowids). See change: add-kb-semantic-annotation-plane (D3). */
+export interface KbEdgeDecl {
+  srcType: GraphNodeType;
+  srcName: string;
+  dstType: GraphNodeType;
+  dstName: string;
+  rel: string;
+}
+
+// ── kb: annotation block (design §3, §10 D1) ─────────────────────────────────
+export type KbStatus = "proposed" | "approved" | "rejected";
+export type KbSource = "llm" | "human" | "deterministic";
+export type KbBlockErrorCode =
+  | "inline-value"
+  | "duplicate-kb-key"
+  | "flow-collection"
+  | "tab-indentation"
+  | "depth"
+  | "list-size"
+  | "byte-size"
+  | "duplicate-key"
+  | "syntax"
+  | "schema";
+export interface KbEntity {
+  id: string;
+  type: string;
+  label?: string;
+  status: KbStatus;
+  confidence?: number;
+  source: KbSource;
+  pinned?: boolean;
+  primary?: boolean;
+  /** 1-based FILE line of the item's first line (diagnostics only). */
+  line: number;
+  /** 1-based FILE line of the item's `status:` key (review edits rewrite exactly that line). */
+  statusLine?: number;
+}
+export interface KbRelation {
+  subject?: string;
+  predicate: string;
+  object: string;
+  status: KbStatus;
+  confidence?: number;
+  source: KbSource;
+  pinned?: boolean;
+  line: number;
+  statusLine?: number;
+}
+export interface KbAnnotator {
+  model?: string;
+  ontologyVersion?: string;
+  contentHash?: string;
+  annotatedAt?: string;
+  [extra: string]: unknown;
+}
+export interface KbAnnotationBlock {
+  annotator?: KbAnnotator;
+  entities: KbEntity[];
+  relations: KbRelation[];
+}
+export type KbBlockResult = { ok: true; block: KbAnnotationBlock } | { ok: false; code: KbBlockErrorCode; reason: string; line: number };
 
 /** Trust label over a hit's DOX-row subject set (verdict.ts, arm A of
  *  add-kb-trust-verdicts-and-search-guard). A trust LABEL, never a relevance
@@ -226,6 +294,8 @@ export interface KbStore {
   insertChunk(c: Chunk): void;
   addNode(n: GraphNode): void;
   addEdge(e: GraphEdge): void;
+  /** Record + write one kb-plane edge declared by `(root, path)` (ensures both endpoints). Optional capability. */
+  addKbEdge?(root: string, path: string, d: KbEdgeDecl): void;
   // frontmatter structural indexing (optional — additive backend capability)
   insertProperty?(row: StorePropertyRow): void;
   deletePropertiesByPath?(root: string, path: string): void;
@@ -254,8 +324,8 @@ export interface KbStore {
 
   // query
   search(query: string, opts?: SearchOpts): KbHit[];
-  neighbors(node: string, depth: number, rel?: GraphEdge["rel"]): GraphNode[];
-  backlinks(node: string): GraphNode[];
+  neighbors(node: string, depth: number, rel?: string): GraphNode[];
+  backlinks(node: string, rel?: string): GraphNode[];
   getChunk(root: string, path: string, headingPath?: string): Chunk | null;
   /** Distinct chunk roots (source ids), remote roots included. */
   listRoots?(): string[];

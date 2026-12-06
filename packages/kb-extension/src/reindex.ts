@@ -20,6 +20,7 @@ import {
   parseRowPaths,
   type ResolvedConfig,
   readStaleness,
+  resumePendingPromotion,
   runIndexAtomic,
   SqliteFtsStore,
   STALENESS_VERSION,
@@ -274,7 +275,14 @@ async function reindexExisting(state: ReindexState, cwd: string, kb: { store: Sq
   const { store, cfg } = kb;
   let changed = 0, chunks = 0;
   let failure: unknown;
+  try {
+    // Finish a promotion interrupted after its checkpoint committed before any other write (design D2).
+    await resumePendingPromotion(store, { sources: cfg.resolvedSources.map((s) => ({ root: s.id, dir: s.dir })), indexOpts: indexOptionsFromConfig(cfg), gate: cfg });
+  } catch (e) {
+    failure = e;
+  }
   for (const s of cfg.resolvedSources) {
+    if (failure !== undefined) break;
     try {
       const force = sourceGateIsStale(store, cfg, s.id);
       const st = await indexSource(store, { root: s.id, dir: s.dir }, indexOptionsFromConfig(cfg, { force, onFirstBatch: force ? beginForcedSource(store, s.id) : undefined }));

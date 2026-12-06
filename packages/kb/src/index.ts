@@ -25,7 +25,10 @@ export { BUILDING_LINE, installIndex, isFirstIndexLive, makeHeartbeat, runIndexA
 export type { FetchResult, FetchRoot, FetchStore, RenderedFetch } from "./fetch-resolve.js";
 export { buildFetchRoots, renderFetch, resolveFetch } from "./fetch-resolve.js";
 export type { IndexOptions, IndexSource, IndexStats } from "./indexer.js";
-export { headingNodeName, indexSource, KbIndexAborted } from "./indexer.js";
+export { headingNodeName, indexSource, KbIndexAborted, reindexSelected } from "./indexer.js";
+export type { OntologySnapshot } from "./ontology.js";
+export { loadOntology, Ontology } from "./ontology.js";
+export { promoteTerm, rejectTerm, resumePendingPromotion } from "./ontology-promote.js";
 export type { InitOptions, InitResult } from "./init.js";
 export { kbInit } from "./init.js";
 export type { RenderOpts } from "./render.js";
@@ -63,6 +66,7 @@ export type {
   Filter,
   GraphEdge,
   GraphNode,
+  KbEdgeDecl,
   HitVerdict,
   KbHit,
   KbStore,

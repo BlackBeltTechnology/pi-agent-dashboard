@@ -72,3 +72,24 @@ export function stampPass(store: KbStore, cfg: IndexGateConfig): void {
   store.setUserVersion?.(SCHEMA_VERSION);
   store.setMeta?.("facetConfigHash", frontmatterConfigHash(cfg.frontmatter));
 }
+
+/** Move every `gate:<root>` record that was current under `prev` to the value of `next` (an ontology change
+ *  that provably changed no row of an unlisted file: promote's non-targets, reject). A record that was not
+ *  current stays stale so its source is still forced. Returns the restamped roots. */
+export function restampGates(store: KbStore, prev: IndexGateConfig, next: IndexGateConfig): string[] {
+  const before = gateValue(prev);
+  const after = gateValue(next);
+  const out: string[] = [];
+  const rows = store.read?.((db) => db.prepare("SELECT k FROM kb_meta WHERE k LIKE 'gate:%'").all() as Array<{ k: string }>) ?? [];
+  for (const { k } of rows) {
+    if (store.getMeta?.(k) === before) {
+      store.setMeta?.(k, after);
+      out.push(k.slice("gate:".length));
+    }
+  }
+  return out;
+}
+/** Forget a root's gate so its next pass is forced. */
+export function dropGate(store: KbStore, root: string): void {
+  store.deleteMeta?.(gateKey(root));
+}
