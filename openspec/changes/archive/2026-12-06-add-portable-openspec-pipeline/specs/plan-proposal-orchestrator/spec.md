@@ -41,20 +41,36 @@ session.
 ### Requirement: Category-routed scenario folding into vanilla tasks
 
 `plan-proposal` SHALL run `scenario-design`, then fold each `automated` scenario
-into `tasks.md` as an ordinary checkbox task routed to its test category (L1
-unit, L2 qa smoke, L3 e2e, electron, ci) and to the `tests.levels` entry of the
-resolved config whose `category` is that category; the task SHALL name a path
-matching that level's `glob`. When no configured level has the category, the fold
-SHALL use the nearest configured level and state the remap in the task text.
-Folded test tasks SHALL reference the nearest existing spec of that category — an
-existing file matching the level's `glob`, omitted when none exists — as a harness
-exemplar and carry the scenario Triple, as plain text. `tasks.md` MUST remain
-vanilla checkbox format with no custom parser-visible token, so
-`openspec status --json` and the generated apply skill parse it unchanged.
+into `tasks.md` as an ordinary checkbox task placed in the `## N.` task group that
+owns the behaviour the scenario verifies (matched by the requirement or scenario the
+row cites, else by the confirmed seam through which its observable is reached, which
+`plan-proposal` infers from the row's observable; `test-plan.md` has no seam column),
+and routed to its test category (L1 unit, L2 qa smoke, L3 e2e, electron, ci) and to
+the `tests.levels` entry of the resolved config whose `category` is that category;
+the task SHALL name a path matching that level's `glob`. When no configured level
+has the category, the fold SHALL use the nearest configured level and state the
+remap in the task text. Folded test tasks SHALL reference the nearest existing spec
+of that category — an existing file matching the level's `glob`, omitted when none
+exists — as a harness exemplar and carry the scenario Triple, as plain text. Only a
+scenario spanning several groups MAY be folded into a final integration group; the
+fold SHALL NOT create a trailing group of tests that belong to earlier groups.
+`tasks.md` MUST remain vanilla checkbox format with no custom parser-visible token,
+so `openspec status --json` and the generated apply skill parse it unchanged. A
+plain `Blocked by:` line under a group heading is not a task line and is permitted.
 
 #### Scenario: Automatable scenario folded to a category
 - **WHEN** `scenario-design` routes a scenario to L3 e2e and the config has a level of category `L3` with glob `tests/e2e/*.spec.ts`
 - **THEN** `plan-proposal` writes a `- [ ]` task authoring a file matching `tests/e2e/*.spec.ts` (for example `tests/e2e/<name>.spec.ts`) that references an existing e2e spec exemplar and the scenario Triple
+
+#### Scenario: Test lands in the behaviour's group
+- **GIVEN** a `tasks.md` whose group `## 2.` implements the requirement a test-plan row cites
+- **WHEN** the fold runs
+- **THEN** that row's test task is written inside group `## 2.`
+- **AND** no group consisting only of tests for earlier groups exists after the fold
+
+#### Scenario: Cross-group scenario goes to the integration group
+- **WHEN** a test-plan row cites requirements implemented by two different groups
+- **THEN** its task is written in a final integration group
 
 #### Scenario: tasks.md stays parser-safe
 - **WHEN** the fold writes any test task
