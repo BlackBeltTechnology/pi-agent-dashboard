@@ -37,10 +37,12 @@ export interface GateRoots {
   grants: readonly string[];
   /**
    * Read carve-out inputs (independent of `readOnly`): every agent dir (`~/.pi/agent`,
-   * `PI_CODING_AGENT_DIR`, pi's own) and the session's own session dir (exempt).
+   * `PI_CODING_AGENT_DIR`, pi's own) and the session's own session folders (exempt):
+   * pi's reported session dir and the transcript's folder, which differ for a file
+   * resumed from elsewhere under pi ≥ 1.8.0 (update-pi-core-1-8-adopt-apis D5).
    * Absent → no carve-out (legacy callers/tests).
    */
-  askRead?: { agentDirs: readonly string[]; ownSessionDir?: string };
+  askRead?: { agentDirs: readonly string[]; ownSessionDirs?: readonly string[] };
 }
 
 export interface DecideInput {
@@ -73,10 +75,10 @@ export type Decision =
       suppressionKey: string;
     };
 
-/** `<dir>/sessions/**` of another project (the session's own session dir is exempt). */
-function inOtherSessions(canonical: string, dir: string, own: string | undefined, env: ResolveEnv, ci: boolean): boolean {
+/** `<dir>/sessions/**` of another project (the session's own session folders are exempt). */
+function inOtherSessions(canonical: string, dir: string, own: readonly string[], env: ResolveEnv, ci: boolean): boolean {
   return PI_AGENT_ASK_READ_DIRS.some(
-    (sub) => isWithinRoot(canonical, env.path.join(dir, sub), env, ci) && !(own && isWithinRoot(canonical, own, env, ci)),
+    (sub) => isWithinRoot(canonical, env.path.join(dir, sub), env, ci) && !own.some((o) => isWithinRoot(canonical, o, env, ci)),
   );
 }
 
@@ -91,7 +93,7 @@ function isAskReadFile(canonical: string, dir: string, env: ResolveEnv, ci: bool
 /** Is `canonical` an ask-on-read agent-dir target under the carve-out dirs (case-folded when `ci`)? */
 function carveOutMatch(canonical: string, askRead: NonNullable<GateRoots["askRead"]>, env: ResolveEnv, ci: boolean): boolean {
   return askRead.agentDirs.some(
-    (dir) => inOtherSessions(canonical, dir, askRead.ownSessionDir, env, ci) || isAskReadFile(canonical, dir, env, ci),
+    (dir) => inOtherSessions(canonical, dir, askRead.ownSessionDirs ?? [], env, ci) || isAskReadFile(canonical, dir, env, ci),
   );
 }
 

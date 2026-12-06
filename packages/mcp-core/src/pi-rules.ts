@@ -1,13 +1,16 @@
 /**
  * mcp-client-plugin · CORE mirror of pi's built-in MCP entry rules.
  *
- * pi 1.1.0 does not export `validateMcpServerConfig` (its exports map has
- * only `.`, `./rpc-entry`, `./client`, `./experimental/plugin`) and this
- * package has no pi dependency, so the checks are mirrored here from
- * `dist/core/mcp-servers.js` + `dist/extensions/mcp/config.js`. The writer
+ * Mirrors pi 1.8.0 `validateMcpServerConfig`: pi-mcp's shared checks
+ * (`pi-mcp/dist/config.js`) followed by pi-coding-agent's own exposure and
+ * `auth` checks (`pi-coding-agent/dist/core/mcp-servers.js`). pi does not
+ * export the latter (its exports map has only `.` and `./rpc-entry`), this
+ * package has no pi dependency, and it ships in the browser client, so the
+ * checks are mirrored here with pi's messages and check order. The writer
  * runs them before every write so it never persists an entry pi rejects.
  *
- * See change: migrate-mcp-to-pi-builtin (D3 "Validation"); mcp-client-project-overrides (D1).
+ * See change: migrate-mcp-to-pi-builtin (D3 "Validation"); mcp-client-project-overrides (D1);
+ * update-pi-core-1-8-adopt-apis (D2: `protocol`, `clientRegistration`, pi 1.8.0 order).
  */
 
 import { isPlainObject } from "./path-utils.js";
@@ -18,6 +21,8 @@ export type McpExposure = (typeof MCP_EXPOSURES)[number];
 export const MCP_EXPOSURE_ALIASES: Readonly<Record<string, McpExposure>> = { "codemode-deferred": "codemode" };
 
 const LOOPBACK_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
+/** pi-mcp `STATELESS_PROTOCOL_VERSION`: the only explicit `protocol` value besides `"auto"`. */
+const STATELESS_PROTOCOL_VERSION = "2026-07-28";
 const SERVER_NAME = /^[A-Za-z0-9_-]+$/;
 /** Never usable as an object key (prototype pollution) — pi's regex alone admits `__proto__`. */
 const FORBIDDEN_NAMES = new Set(["__proto__", "constructor", "prototype"]);
@@ -93,6 +98,13 @@ function isLoopbackRedirectUri(value: string): boolean {
   return url.protocol === "http:" && isLoopbackHost(url.hostname) && url.search === "" && url.hash === "";
 }
 
+/** pi's `isClientMetadataDocumentCallback`: `/callback` on localhost or 127.0.0.1; unset is fine. */
+function isClientMetadataDocumentCallback(callbackUrl: string | undefined): boolean {
+  if (callbackUrl === undefined) return true;
+  const url = new URL(callbackUrl);
+  return url.hostname !== "[::1]" && url.pathname === "/callback";
+}
+
 function validateOAuth(value: unknown): string | undefined {
   if (value === undefined) return undefined;
   if (!isPlainObject(value)) return "oauth must be an object";
@@ -117,6 +129,18 @@ function validateOAuth(value: unknown): string | undefined {
   if (value.clientName !== undefined && (typeof value.clientName !== "string" || !value.clientName.trim())) {
     return "oauth.clientName must be a non-empty string";
   }
+  const registration = value.clientRegistration;
+  if (registration !== undefined && registration !== "auto" && registration !== "dcr") {
+    if (registration !== "cimd") return 'oauth.clientRegistration must be "auto", "dcr", or "cimd"';
+    if (value.clientId !== undefined || value.clientName !== undefined) {
+      return 'oauth.clientRegistration "cimd" cannot be combined with oauth.clientId or oauth.clientName';
+    }
+    // pi-coding-agent passes `isClientMetadataDocumentCallback`, so pi-mcp's
+    // "not supported" branch never fires under pi (`mcp-servers.js:48-53`).
+    if (!isClientMetadataDocumentCallback(typeof value.callbackUrl === "string" ? value.callbackUrl : undefined)) {
+      return 'oauth.clientRegistration "cimd" requires oauth.callbackUrl on localhost or 127.0.0.1 with path /callback';
+    }
+  }
   const meta = value.authServerMetadataUrl;
   if (meta !== undefined) {
     const url = typeof meta === "string" && URL.canParse(meta) ? new URL(meta) : undefined;
@@ -127,59 +151,89 @@ function validateOAuth(value: unknown): string | undefined {
   return undefined;
 }
 
+/** pi-mcp `validateBaseFields`: `enabled`, `protocol`, `description`, `timeout`, in that order. */
+function validateBaseFields(v: Record<string, unknown>): string | undefined {
+  if (v.enabled !== undefined && typeof v.enabled !== "boolean") return "enabled must be a boolean";
+  if (v.protocol !== undefined && v.protocol !== "auto" && v.protocol !== STATELESS_PROTOCOL_VERSION) {
+    return `protocol must be "auto" or "${STATELESS_PROTOCOL_VERSION}"`;
+  }
+  if (v.description !== undefined && typeof v.description !== "string") return "description must be a string";
+  if (v.timeout !== undefined && (typeof v.timeout !== "number" || !(v.timeout > 0))) {
+    return "timeout must be a positive number of seconds";
+  }
+  return undefined;
+}
+
+/** pi-coding-agent `checkExposures` (after alias resolution). */
+function checkExposures(v: Record<string, unknown>): string | undefined {
+  const exposures = MCP_EXPOSURES.map((e) => `"${e}"`).join(", ");
+  if (v.exposure !== undefined && !isExposure(resolveAlias(v.exposure))) return `exposure must be one of ${exposures}`;
+  if (v.toolExposure !== undefined) {
+    if (!isPlainObject(v.toolExposure)) return "toolExposure must map tool names to exposures";
+    for (const [tool, e] of Object.entries(v.toolExposure)) {
+      if (!isExposure(resolveAlias(e))) return `toolExposure "${tool}" must be one of ${exposures}`;
+    }
+  }
+  return undefined;
+}
+
+/** pi-coding-agent `checkAuth` for an HTTP entry. */
+function checkAuth(auth: unknown, url: string): string | undefined {
+  if (auth === undefined) return undefined;
+  if (!isPlainObject(auth) || typeof auth.provider !== "string" || !auth.provider) {
+    return "auth.provider must be a provider name";
+  }
+  const parsed = new URL(url);
+  if (parsed.protocol !== "https:" && !isLoopbackHost(parsed.hostname)) {
+    return "auth requires an https URL, or http on localhost, 127.0.0.1, or [::1]";
+  }
+  return undefined;
+}
+
+/** pi-mcp's transport-specific checks: the transport pi picks (or `none`) and its first error. */
+function validateTransport(v: Record<string, unknown>): { kind: "http" | "stdio"; error?: string } | { kind: "none" } {
+  const type = v.type;
+  if (typeof v.url === "string" && (type === undefined || type === "http" || type === "streamable-http")) {
+    if (!URL.canParse(v.url) || !/^https?:$/.test(new URL(v.url).protocol)) {
+      return { kind: "http", error: "url must be an http or https URL" };
+    }
+    if (v.headers !== undefined && !isStringRecord(v.headers)) {
+      return { kind: "http", error: "headers must map names to strings" };
+    }
+    return { kind: "http", error: validateOAuth(v.oauth) };
+  }
+  if (typeof v.command === "string" && (type === undefined || type === "stdio")) {
+    if (v.args !== undefined && !(Array.isArray(v.args) && v.args.every((a) => typeof a === "string"))) {
+      return { kind: "stdio", error: "args must be an array of strings" };
+    }
+    if (v.env !== undefined && !isStringRecord(v.env)) return { kind: "stdio", error: "env must map names to strings" };
+    if (v.cwd !== undefined && typeof v.cwd !== "string") return { kind: "stdio", error: "cwd must be a string" };
+    return { kind: "stdio" };
+  }
+  return { kind: "none" };
+}
+
 /**
- * Mirror of pi 1.1.0 `validateMcpServerConfig(name, raw)`: `null` when pi
- * accepts the entry, else pi's error message.
+ * Mirror of pi 1.8.0 `validateMcpServerConfig(name, raw)`: `null` when pi
+ * accepts the entry, else pi's error message. Order: name → object → base
+ * fields (`enabled`, `protocol`, `description`, `timeout`) → `sse` → HTTP
+ * (`url`, `headers`, `oauth`) / stdio (`args`, `env`, `cwd`) → exposures →
+ * HTTP `auth`.
  */
 export function validatePiEntry(name: string, raw: unknown): string | null {
   if (!SERVER_NAME.test(name)) return `invalid server name "${name}" (use letters, digits, "_" and "-")`;
   if (!isPlainObject(raw)) return `server "${name}" must be an object`;
   const v = raw as Record<string, unknown>;
-  const exposure = resolveAlias(v.exposure);
-  const exposures = MCP_EXPOSURES.map((e) => `"${e}"`).join(", ");
-  if (v.exposure !== undefined && !isExposure(exposure)) return `server "${name}": exposure must be one of ${exposures}`;
-  if (v.toolExposure !== undefined) {
-    if (!isPlainObject(v.toolExposure)) return `server "${name}": toolExposure must map tool names to exposures`;
-    for (const [tool, e] of Object.entries(v.toolExposure)) {
-      if (!isExposure(resolveAlias(e))) return `server "${name}": toolExposure "${tool}" must be one of ${exposures}`;
-    }
-  }
-  if (v.enabled !== undefined && typeof v.enabled !== "boolean") return `server "${name}": enabled must be a boolean`;
-  if (v.description !== undefined && typeof v.description !== "string") {
-    return `server "${name}": description must be a string`;
-  }
-  if (v.timeout !== undefined && (typeof v.timeout !== "number" || !(v.timeout > 0))) {
-    return `server "${name}": timeout must be a positive number of seconds`;
-  }
-  const type = v.type;
-  if (type === "sse") return `server "${name}": legacy SSE transport is not supported; use the streamable HTTP URL`;
-  if (typeof v.url === "string" && (type === undefined || type === "http" || type === "streamable-http")) {
-    if (!URL.canParse(v.url) || !/^https?:$/.test(new URL(v.url).protocol)) {
-      return `server "${name}": url must be an http or https URL`;
-    }
-    if (v.headers !== undefined && !isStringRecord(v.headers)) return `server "${name}": headers must map names to strings`;
-    const oauthError = validateOAuth(v.oauth);
-    if (oauthError) return `server "${name}": ${oauthError}`;
-    if (v.auth !== undefined) {
-      if (!isPlainObject(v.auth) || typeof v.auth.provider !== "string" || !v.auth.provider) {
-        return `server "${name}": auth.provider must be a provider name`;
-      }
-      const url = new URL(v.url);
-      if (url.protocol !== "https:" && !isLoopbackHost(url.hostname)) {
-        return `server "${name}": auth requires an https URL, or http on localhost, 127.0.0.1, or [::1]`;
-      }
-    }
-    return null;
-  }
-  if (typeof v.command === "string" && (type === undefined || type === "stdio")) {
-    if (v.args !== undefined && !(Array.isArray(v.args) && v.args.every((a) => typeof a === "string"))) {
-      return `server "${name}": args must be an array of strings`;
-    }
-    if (v.env !== undefined && !isStringRecord(v.env)) return `server "${name}": env must map names to strings`;
-    if (v.cwd !== undefined && typeof v.cwd !== "string") return `server "${name}": cwd must be a string`;
-    return null;
-  }
-  return `server "${name}" needs either "command" (stdio) or "url" (streamable HTTP)`;
+  const baseError = validateBaseFields(v);
+  if (baseError) return `server "${name}": ${baseError}`;
+  if (v.type === "sse") return `server "${name}": legacy SSE transport is not supported; use the streamable HTTP URL`;
+  const transport = validateTransport(v);
+  if (transport.kind === "none") return `server "${name}" needs either "command" (stdio) or "url" (streamable HTTP)`;
+  const error =
+    transport.error ??
+    checkExposures(v) ??
+    (transport.kind === "http" ? checkAuth(v.auth, v.url as string) : undefined);
+  return error ? `server "${name}": ${error}` : null;
 }
 
 /** The transport pi picks: HTTP when `url` is set unless `type` is `stdio`. */

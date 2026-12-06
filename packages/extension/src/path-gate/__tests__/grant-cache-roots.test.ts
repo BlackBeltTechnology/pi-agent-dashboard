@@ -128,4 +128,37 @@ describe("RootsProvider", () => {
     expect(await withBound(new Promise<number>(() => {}), 5, 7)).toBe(7);
     expect(await withBound(Promise.reject(new Error("x")), 50, 8)).toBe(8);
   });
+
+  // update-pi-core-1-8-adopt-apis (D5, test-plan #F1): pi 1.8.0 creates the session
+  // dir lazily, so the cached roots must be rebuilt once it exists (else the rw
+  // root stays lexical behind a symlinked ancestor), then served from cache again.
+  it("#F1: roots are rebuilt with the real path once the lazily created session dir exists", async () => {
+    const real = fs.realpathSync(fs.mkdtempSync(nodePath.join(os.tmpdir(), "pg-sess-real-")));
+    const link = `${real}-link`;
+    fs.symlinkSync(real, link);
+    try {
+      const sessionDir = nodePath.join(link, "sessions", "--w-repo--");
+      const p = new RootsProvider({
+        getCwd: () => "/w/repo",
+        getSessionDir: () => sessionDir,
+        getPiResources: () => res,
+        probe: async () => [],
+      });
+      const before = await p.roots([], false);
+      expect(before.readWrite).toContain(sessionDir);
+
+      fs.mkdirSync(sessionDir, { recursive: true });
+      const after = await p.roots([], false);
+      const realSessionDir = nodePath.join(real, "sessions", "--w-repo--");
+      expect(after.readWrite).toContain(realSessionDir);
+      expect(after.readWrite).not.toContain(sessionDir);
+
+      const again = await p.roots([], false);
+      expect(again.readWrite).toBe(after.readWrite);
+      expect(again.askRead).toBe(after.askRead);
+    } finally {
+      fs.rmSync(link, { force: true });
+      fs.rmSync(real, { recursive: true, force: true });
+    }
+  });
 });

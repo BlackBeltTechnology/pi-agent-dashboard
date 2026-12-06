@@ -152,7 +152,7 @@
     "@biomejs/biome": "2.5.11",
     "@blackbelt-technology/pi-dashboard-bus-client": "^0.12.1",
     "@blackbelt-technology/pi-dashboard-shared": "^0.12.1",
-    "@earendil-works/pi-ai": "^1.7.0",
+    "@earendil-works/pi-ai": "^1.8.0",
     "@playwright/test": "1.62.1",
     "@types/node": "^26.4.0",
     "@vitest/coverage-v8": "4.1.11",
@@ -170,9 +170,9 @@
     "yaml": "^2.9.0"
   },
   "peerDependencies": {
-    "@earendil-works/pi-ai": ">=1.7.0",
-    "@earendil-works/pi-coding-agent": ">=1.7.0",
-    "@earendil-works/pi-tui": ">=1.7.0",
+    "@earendil-works/pi-ai": ">=1.8.0",
+    "@earendil-works/pi-coding-agent": ">=1.8.0",
+    "@earendil-works/pi-tui": ">=1.8.0",
     "typebox": ">=1.3.6"
   },
   "peerDependenciesMeta": {
