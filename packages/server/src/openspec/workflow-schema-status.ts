@@ -22,7 +22,7 @@ import type {
 import semver from "semver";
 import YAML from "yaml";
 
-export const CURRENT_PATCH = 2;
+export const CURRENT_PATCH = 3;
 /** First patch whose schema carries the required `dependencies` artifact (see change: add-openspec-change-dependencies). */
 const DEPENDENCIES_PATCH = 2;
 export const WORKFLOW_SCHEMA_NAME = "pi-spec-driven";

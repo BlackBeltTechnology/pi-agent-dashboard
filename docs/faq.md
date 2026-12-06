@@ -3473,7 +3473,7 @@ Rules:
 - Archived blocker (`<YYYY-MM-DD>-<name>`) counts satisfied. `SHELVED` archive does NOT.
 - Unknown name in `blocked_by` → `unknown-change` warning.
 
-Schema: `pi-spec-driven` patch 2 requires `dependencies.yaml`. Undeclared change stays in planning (artifact `L`, "Declare dependencies" hint). Patch-1 projects: Settings → OpenSpec → Update schema.
+Schema: `pi-spec-driven` patch 2+ (incl. patch v3) requires `dependencies.yaml`. Undeclared change stays in planning (artifact `L`, "Declare dependencies" hint). Patch-1 projects: Settings → OpenSpec → Update schema.
 
 ship-it: open blockers → warn. Errors (cycle, invalid file) → block. Gate: `.pi/skills/ship-it/scripts/openspec-deps-gate.ts --change <name>`.
 
@@ -3499,7 +3499,7 @@ Cross-refs:
 Settings → OpenSpec → OpenSpec Workflow Schema (`/settings/openspec#workflow-schema`). Pick project. Click Enable. Confirm dialog lists every path written.
 
 Enable writes (per project, nothing committed by dashboard):
-- `openspec/schemas/pi-spec-driven/` — generated from package `spec-driven` + patch v1, stamped `x-pi-dashboard`.
+- `openspec/schemas/pi-spec-driven/` — generated from package `spec-driven` + patch set (`CURRENT_PATCH = 3`), stamped `x-pi-dashboard`.
 - `.openspec.yaml` with `schema: <previous default>` in each active change lacking one. Keeps existing changes on their workflow.
 - `openspec/config.yaml` `schema: pi-spec-driven`.
 
@@ -3518,6 +3518,21 @@ Cross-refs:
 - docs/architecture.md (OpenSpec workflow schema section)
 - packages/server/src/openspec/workflow-schema.ts
 - packages/server/src/routes/openspec-routes.ts
+
+## What does `pi-spec-driven` patch v3 change?
+
+Planning-conventions block. Appended as last content of `proposal`, `design`, `tasks` instructions in `openspec/schemas/pi-spec-driven/schema.yaml`. Marker `<!-- pi-spec-driven:v3 -->`. Block ≤16 lines, harness-neutral.
+
+- `proposal`: decisions already made. Open questions resolved with user. Concrete non-goals.
+- `design`: `## Seams under test` section. New seams marked `(new)`. Decision gate: hard to reverse, surprising without context, or real trade-off → mark `(durable)`. Others ≤1 line. Replaces upstream "alternatives for each decision".
+- `tasks`: each `## N.` group = one verifiable behaviour incl. its tests. Plain `Blocked by: none|<group numbers>` line under each group heading. Not a checkbox, not counted as task. Refactors split expand / migrate / contract.
+
+Upgrade:
+- Patch-1 and patch-2 projects show `outdated`. Settings → OpenSpec → Update. Never auto-upgraded.
+- Patch-4 stamp shows `newer`. Never rewritten.
+- Commit regenerated `openspec/schemas/pi-spec-driven/`.
+
+See change: add-workflow-schema-planning-rules-patch.
 
 ## Why do the OpenSpec buttons do nothing?
 

@@ -21,6 +21,13 @@ version: 1
 description: Package base schema
 # a comment that must survive
 artifacts:
+  - id: proposal
+    generates: proposal.md
+    description: Proposal
+    template: proposal.md
+    instruction: |
+      Create the proposal document.
+    requires: []
   - id: design
     generates: design.md
     description: Design
@@ -30,6 +37,8 @@ artifacts:
 
       When to include design.md (create only if any apply):
       - Cross-cutting change
+
+      Include alternatives considered for each decision
     requires:
       - proposal
   - id: tasks

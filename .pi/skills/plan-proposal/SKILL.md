@@ -152,9 +152,26 @@ writes `openspec/changes/<change>/test-plan.md` — the **manifest**, carrying a
 `test-plan.md` does not exist after this step, `scenario-design` did not run —
 re-invoke it before folding.
 
+**Seams under test (conditional, once per change).** When `design.md` has a
+`## Seams under test` section, then after `scenario-design` returns and before
+folding, ask ONE `ask_user` (this skill's own step — `scenario-design`'s gap gate
+is not used: it collects spec gaps and has no seam concept) that presents the
+listed seams for confirmation. Infer each row's seam from its observable (the
+manifest has no seam column). List every `automated` row whose observable is
+reachable through no listed seam — a module-internal function, say — in the same
+question and ask: add a seam, or retarget the scenario. Such a row is not folded
+until answered. This is one confirmation per change, never per test. Each folded
+test task then names its seam in plain prose. Without a `## Seams under test`
+section this sub-step does not run and planning proceeds as before.
+
 Then **fold** each row into `tasks.md`:
 
-- **`automated` rows** → one vanilla `- [ ]` task each, routed to its category:
+- **`automated` rows** → one vanilla `- [ ]` task each, placed in the `## N.`
+  group **owning the behaviour it verifies**: the group implementing the
+  requirement/scenario the row cites, else the group implementing the confirmed
+  seam its observable is reached through. Only a row that spans several groups
+  goes in a final integration group; never create a trailing group of tests that
+  belong to earlier groups. Route each to its category:
 
   | manifest `level` | home | check-first (reuse infra) |
   |---|---|---|
@@ -194,10 +211,11 @@ unfolded manifest.
 
 **Parser-safety (load-bearing):** `tasks.md` MUST stay vanilla checkbox format.
 No custom token, no bracketed tag, no non-standard syntax on a task line — only
-`- [ ] <text>` where the manifest reference is ordinary prose. `openspec status
+`- [ ] <text>` where the manifest reference is ordinary prose. `openspec list
 --json` and the generated `apply` skill parse this file; a stray token could
-break them. Verify `openspec status --change <change> --json` reports the same
-task counts after folding as the plain checkboxes imply.
+break them. Verify `openspec list --json` reports the `totalTasks` the plain
+checkboxes imply after folding. A plain `Blocked by:` line under a group heading
+is not a task line: preserve it when present (permitted, not added by this skill).
 
 ### 4. Commit planning artifacts + stop at the worktree boundary
 
