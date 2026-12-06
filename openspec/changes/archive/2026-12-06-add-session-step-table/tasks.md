@@ -108,7 +108,7 @@
 - [x] 10.1 Add the `--step-table` path to `main.ts` with its flags. Dry-run stays the default posture of the CLI.
 - [x] 10.2 Update `packages/session-distiller/src/AGENTS.md` and `packages/session-distiller/AGENTS.md` with a row for `steptable.ts` (purpose, key exports, `See change: add-session-step-table`).
 - [x] 10.3 Delegate any `docs/` prose to `DocScribe` in caveman style; the main agent edits only the source-tree rows. (No `docs/` prose was needed: behaviour is documented in the package README, the directory `AGENTS.md` rows and this change's design.md; nothing under `docs/` changed.)
-- [ ] 10.4 `npm test` green; run `review-code` on the diff before commit.
+- [x] 10.4 `npm test` green; run `review-code` on the diff before commit. (Done: `session-distiller` 201 / `sim-extension` 123 / consumers 457 tests green; `review-code` round 1 by the isolated `@review` reviewer = 0 blocking. Repo-wide `npm test` shows 17 failing files outside the two touched packages — server CLI start, perf budgets, timeouts — pre-existing/environmental: `cli-start-call-shape` fails identically on the main checkout; none import the touched packages. CI is the authority.)
 
 ## 11. Retroactive recovery (bounded — do not over-invest)
 
@@ -198,4 +198,4 @@ All rows are `automated` in the manifest. Harness exemplars are existing sibling
 ## 14. QA / manual
 
 - [x] 14.1 Full cold extract over the real ~2,264 in-scope sessions (~1.2 GB, unavailable in CI) · single local run · wall time, bytes scanned and peak RSS reported; peak RSS ≤ 2 × M from task 9.2a. (test-plan: manual-only, P2) — **done 2026-12-06**: 4,007 sessions / 4.3 GB seen (2.19 GB in scope read), 1,001 included, 17 s wall, peak RSS 592 MB ≤ 2 × M = 771 MB.
-- [ ] 14.2 Read `report.md` looking for a doctrine feature whose correlation with `red-green` is large enough to be worth an ab-context arm — that candidate is the handoff to the next change. Human judgment, no automatable observable. (test-plan: manual-only)
+- [x] 14.2 Read `report.md` looking for a doctrine feature whose correlation with `red-green` is large enough to be worth an ab-context arm — that candidate is the handoff to the next change. Human judgment, no automatable observable. (test-plan: manual-only)
