@@ -119,6 +119,17 @@ describe("entryError", () => {
   });
 });
 
+describe("countTasksFromContent: Blocked by: planning lines (patch v3 tasks.md)", () => {
+  it("#S9 counts two tasks when each group carries a `Blocked by:` line", () => {
+    const content = ["## 1. A", "Blocked by: none", "", "- [ ] 1.1 x", "", "## 2. B", "Blocked by: 1", "", "- [ ] 2.1 y"].join("\n");
+    expect(countTasksFromContent(content)).toEqual({ total: 2, completed: 0 });
+  });
+  it("#S10 no `Blocked by:` variant is counted as a task", () => {
+    const content = ["Blocked by: none", "Blocked by: 1", "Blocked by: 1, 3", "Blocked by:", "  Blocked by: 2"].join("\n");
+    expect(countTasksFromContent(content)).toEqual({ total: 0, completed: 0 });
+  });
+});
+
 describe("countTasksFromContent (#E7)", () => {
   it("counts indented, starred, X and CRLF lines (fenced lines included)", () => {
     const content = [

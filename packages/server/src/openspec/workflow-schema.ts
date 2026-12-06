@@ -320,7 +320,7 @@ export async function computeWorkflowSchemaStatus(
   return status;
 }
 
-// ── Patch set (v1 + v2) + stamp ─────────────────────────────────────────────
+// ── Patch set (v1 + v2 + v3) + stamp ─────────────────────────────────────────────
 
 /** `ok` carries the patched `schema.yaml` text and the template files the patch set adds. */
 type PatchResult =
@@ -352,6 +352,60 @@ The file is required even when there is nothing to declare: write empty lists
 (\`blocked_by: []\`) to state explicitly that no dependencies exist.
 `;
 
+/** Marker line that opens each patch-v3 block; its presence in a base aborts generation. */
+const PLANNING_MARKER = "<!-- pi-spec-driven:v3 -->";
+
+/**
+ * Patch v3 blocks appended to the `proposal` / `design` / `tasks` instructions.
+ * Harness-neutral (no skill, tool or repo-path names), each at most 16 lines.
+ * The decision-gate sentence is canonical (design D7). See change: add-workflow-schema-planning-rules-patch.
+ */
+const PLANNING_BLOCKS = {
+  proposal: [
+    PLANNING_MARKER,
+    "Project conventions (pi-spec-driven):",
+    "- Record decisions already made (conversation, exploration notes, the repository). State nothing the user did not decide.",
+    "- Resolve an open question that would change scope or approach with the user before writing the proposal.",
+    "- List non-goals as the concrete things the user refused or deferred, not generic exclusions.",
+  ],
+  design: [
+    PLANNING_MARKER,
+    "Project conventions (pi-spec-driven):",
+    "- Add a `## Seams under test` section listing each public interface the change's tests exercise, one line each on what it catches and what it misses. Prefer existing seams and few seams; mark a new seam `(new)` with the reason.",
+    "- A decision gets full treatment only when it is hard to reverse, surprising without context, and the result of a real trade-off; mark it `(durable)`. Every other decision gets at most one line.",
+    "  (Full treatment = context, choice, rejected alternatives.)",
+    "  This replaces the 'alternatives for each decision' guidance above.",
+  ],
+  tasks: [
+    PLANNING_MARKER,
+    "Project conventions (pi-spec-driven):",
+    "- Each `## N.` group delivers one verifiable behaviour end-to-end, including its own tests.",
+    "- Directly under each group heading write one plain line without a checkbox: `Blocked by: none` or `Blocked by: <group numbers>`.",
+    "- Preparatory refactoring, when it exists, is group 1.",
+    "- A mechanical refactor whose callers cannot all be migrated in one verifiable group is split into expand, migrate batches and contract.",
+    "- When design.md has a `## Seams under test` section, each test task names its seam.",
+  ],
+} as const satisfies Record<string, readonly string[]>;
+
+/**
+ * Patch v3 anchors: `id` exists exactly once, its `instruction` is a string scalar
+ * and does not already carry the marker. Returns the scalar or an abort message.
+ */
+function planningAnchor(items: unknown[], id: string): { node: YAML.Scalar<string> } | { error: string } {
+  const matches = items.filter((a): a is YAML.YAMLMap => YAML.isMap(a) && a.get("id") === id);
+  if (matches.length !== 1) {
+    return { error: `patch anchor not found: expected exactly one \`${id}\` artifact (${matches.length})` };
+  }
+  const node = matches[0].get("instruction", true);
+  if (!YAML.isScalar(node) || typeof node.value !== "string") {
+    return { error: `patch anchor not found: \`${id}\` artifact instruction is not a string scalar` };
+  }
+  if (node.value.split("\n").some((l) => l.trim() === PLANNING_MARKER)) {
+    return { error: `patch anchor not found: \`${id}\` instruction already contains the ${PLANNING_MARKER} marker` };
+  }
+  return { node: node as YAML.Scalar<string> };
+}
+
 /** True when \`node\` is a YAML sequence of exactly the scalar strings \`values\`. */
 function isSeqOf(node: unknown, values: string[]): node is YAML.YAMLSeq {
   if (!YAML.isSeq(node) || node.items.length !== values.length) return false;
@@ -361,7 +415,8 @@ function isSeqOf(node: unknown, values: string[]): node is YAML.YAMLSeq {
 /**
  * Comment-preserving patch set + stamp. Patch v1 rewrites the design-instruction
  * anchor line; patch v2 inserts the \`dependencies\` artifact before \`tasks\` and
- * makes \`tasks\` require it. Aborts when an anchor is not found exactly as expected
+ * makes \`tasks\` require it; patch v3 appends a planning-conventions block to the
+ * \`proposal\` / \`design\` / \`tasks\` instructions. Aborts when an anchor is not found exactly as expected
  * (a stamp never claims an unapplied patch).
  */
 function patchAndStampSchemaYaml(
@@ -396,9 +451,21 @@ function patchAndStampSchemaYaml(
     return { ok: false, error: "patch anchor not found: `tasks.requires` is not exactly [specs, design]" };
   }
 
+  // Patch v3 anchors (checked before any mutation; the doc is in-memory anyway).
+  const planning: Array<[keyof typeof PLANNING_BLOCKS, YAML.Scalar<string>]> = [];
+  for (const id of Object.keys(PLANNING_BLOCKS) as Array<keyof typeof PLANNING_BLOCKS>) {
+    const anchor = planningAnchor(items, id);
+    if ("error" in anchor) return { ok: false, error: anchor.error };
+    planning.push([id, anchor.node]);
+  }
+
   node.value = lines
     .map((l) => (l.trim() === DESIGN_ANCHOR ? l.slice(0, l.indexOf(DESIGN_ANCHOR)) + DESIGN_REPLACEMENT : l))
     .join("\n");
+
+  for (const [id, scalar] of planning) {
+    scalar.value = `${scalar.value.trimEnd()}\n\n${PLANNING_BLOCKS[id].join("\n")}\n`;
+  }
 
   const instruction = new YAML.Scalar(DEPENDENCIES_INSTRUCTION);
   instruction.type = "BLOCK_LITERAL";

@@ -63,7 +63,9 @@ describe("core is goal-free (relocate-goal-product-to-plugin)", () => {
       const code = stripComments(fs.readFileSync(file, "utf-8"));
       const lines = code.split("\n");
       lines.forEach((line, i) => {
-        if (!/goal/i.test(line)) return;
+        // The English word "non-goals" (e.g. in the pi-spec-driven proposal block) is prose, not a goal-product identifier.
+        // See change: add-workflow-schema-planning-rules-patch.
+        if (!/goal/i.test(line.replace(/\bnon-goals?\b/gi, ""))) return;
         // Allowed: the shared-typed session field (object key + property reads).
         if (/^\s*goalId\s*[?:]?\s*:/.test(line)) return;
         if (/\bgoalId\b/.test(line) && !/\bgoal(?!Id)/i.test(line.replace(/\bgoalId\b/g, ""))) return;

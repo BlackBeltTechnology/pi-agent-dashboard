@@ -7742,7 +7742,7 @@ See change: repair-corrupted-main-specs.
 
 ## OpenSpec workflow schema (`pi-spec-driven`)
 
-Dashboard-managed project schema. Base: OpenSpec built-in `spec-driven` + patch set (`CURRENT_PATCH = 2`). Opt-in per project. Never enabled on existing projects by default.
+Dashboard-managed project schema. Base: OpenSpec built-in `spec-driven` + patch set (`CURRENT_PATCH = 3`). Opt-in per project. Never enabled on existing projects by default.
 
 Code:
 - `packages/server/src/openspec/workflow-schema.ts` — generation, stamp, state table, write guard, actions.
@@ -7764,7 +7764,7 @@ Stamp (top-level key `x-pi-dashboard` in `schema.yaml`):
 ```yaml
 x-pi-dashboard:
   derivedFrom: spec-driven@<cli-version>
-  patch: 1
+  patch: 3
   previousDefault: spec-driven
 ```
 
@@ -7804,6 +7804,29 @@ Failure matrix:
 - Fail on backup delete → no rollback; warning returned.
 - Scratch dir removed in every case.
 - Windows only: `EPERM` / `EBUSY` / `EACCES` on any rename (incl. restore) retried. 5 retries, delays 50/100/200/400/800 ms (1.55 s, within 2 s).
+
+### Patch v3
+
+Adds planning-conventions block (patch v3). Marker `<!-- pi-spec-driven:v3 -->`. Block ≤16 lines, harness-neutral. Appended as last content of `proposal`, `design`, `tasks` instructions.
+
+Anchors, checked per artifact on scratch `schema.yaml`:
+- artifact id present exactly once.
+- `instruction` is string scalar.
+- marker absent.
+
+Any miss aborts generation. Repo untouched (same rule as v1 anchor).
+
+Content:
+- `proposal`: decisions already made. Open questions resolved with user. Concrete non-goals.
+- `design`: `## Seams under test` section. New seams marked `(new)`. Decision gate: hard to reverse, surprising without context, or real trade-off → mark `(durable)`. Other decisions ≤1 line. Replaces upstream "alternatives for each decision".
+- `tasks`: each `## N.` group = one verifiable behaviour incl. its tests. Plain `Blocked by: none|<group numbers>` line under each group heading. Not a checkbox, not counted as task. Refactors split expand / migrate / contract.
+
+Stamp effects (`compareStamp`, patch numeric):
+- Enable / Update write `patch: 3`.
+- Patch-2 stamp → `outdated`. Update offered; Settings → OpenSpec → Update. Never auto-upgraded.
+- Patch-4 stamp → `newer`. Never rewritten.
+
+See change: add-workflow-schema-planning-rules-patch.
 
 ### Stamp states
 
