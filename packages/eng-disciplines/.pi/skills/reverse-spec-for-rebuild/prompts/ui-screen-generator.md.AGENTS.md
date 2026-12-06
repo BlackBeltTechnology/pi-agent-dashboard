@@ -1,3 +1,0 @@
-# .pi/skills/reverse-spec-for-rebuild/prompts/ui-screen-generator.md — index
-
-UI screen generator prompt (`@fast`, one per screen/dialog): writes only `PKG/ui/screens/<ID>.json` per `references/ui-model.md`; links ids via `refs-for.mjs`, never invents; loops on `gate.mjs` lines for its `<ID>.json`. Placeholders `{SKILL}` `{APP}` `{PKG}` `{ID}` `{KIND}` `{TEMPLATE}` `{SCOPE}` `{HINTS}`, filled by `fill.mjs`. See change: promote-ui-extraction. Method step 4: control cite = exact tag-start line (plan linkability; range or ng-model line does not link). Stack-neutral trigger kinds. See change: generalize-rebuild-skills.
