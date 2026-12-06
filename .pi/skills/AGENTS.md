@@ -6,6 +6,7 @@ Files in this directory. One row per file. Non-source area (migrated from `docs/
 
 | File | Purpose |
 |------|---------|
+| `build-lora-dataset/SKILL.md` | build-lora-dataset skill. ON-DEMAND ONLY LoRA/SFT dataset export from pi session logs: `ask_user` batch (scope, quality, caps, context) → `packages/session-distiller/bin/build-lora-dataset.mjs`. Documents `messages[]`+`loss_mask` schema + train/val/test layout. See change: add-lora-dataset-export-skill. |
 | `ci-troubleshoot/references/common-failures.md` | Detailed CI failure catalog: repo-lint tests (`no-raw-node-import`, `no-direct-process-kill`,… → see `ci-troubleshoot/references/common-failures.md.AGENTS.md` |
 | `ci-troubleshoot/references/release-pipeline.md` | `publish.yml` gated 7-job graph, input semantics, literal diagnostics, recovery, post-release checks. → see `ci-troubleshoot/references/release-pipeline.md.AGENTS.md` |
 | `ci-troubleshoot/references/workflow-taxonomy.md` | Current 11 workflow files: 9 entry workflows, 2 reusable workflows, triggers, purposes, release boundaries. → see `ci-troubleshoot/references/workflow-taxonomy.md.AGENTS.md` |

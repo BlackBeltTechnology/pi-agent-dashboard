@@ -3,6 +3,8 @@
  * Turns raw events into a trajectory model: turns carrying role/text/thinking/
  * toolCalls/toolResults, plus toolCall.id <-> toolResult.toolCallId pairing.
  */
+
+import { sessionHeader } from "./jsonl-reader.js";
 import type {
   RawEvent,
   RawMessage,
@@ -12,7 +14,6 @@ import type {
   Trajectory,
   Turn,
 } from "./types.js";
-import { sessionHeader } from "./jsonl-reader.js";
 
 function blocksOf(content: unknown): any[] {
   if (Array.isArray(content)) return content;
@@ -50,7 +51,9 @@ function toTurn(ev: RawEvent): Turn | undefined {
       toolCallId: m.toolCallId ?? "",
       toolName: m.toolName,
       text: resultText(m.content),
-      isError: m.isError === true,
+      // Key-level absence: never `isError: m.isError` (always creates the key) and never
+      // coerce absent to false. See change: add-session-step-table.
+      ...(typeof m.isError === "boolean" && { isError: m.isError }),
       timestamp: ev.timestamp,
     });
     return turn;
@@ -88,6 +91,7 @@ export function buildTrajectory(events: RawEvent[]): Trajectory {
       const turn = toTurn(ev);
       if (turn) {
         turn.name = name; // session_info.name in effect at this turn
+        if (model) turn.model = model; // model in effect at this turn
         turns.push(turn);
       }
     }
@@ -104,18 +108,29 @@ export function buildTrajectory(events: RawEvent[]): Trajectory {
   };
 }
 
-/** Pair every toolCall with its toolResult by id (result undefined => unpaired). */
+/**
+ * Pair every toolCall with its toolResult by id (result undefined => unpaired).
+ * A call whose id is claimed by more than one result, or shared by more than one call,
+ * is flagged `ambiguous` (last-write-wins would otherwise label it confidently).
+ */
 export function pairToolCalls(turns: Turn[]): ToolPair[] {
   const results = new Map<string, ToolResult>();
+  const resultCount = new Map<string, number>();
+  const callCount = new Map<string, number>();
   for (const t of turns) {
     for (const r of t.toolResults) {
-      if (r.toolCallId) results.set(r.toolCallId, r);
+      if (r.toolCallId) {
+        results.set(r.toolCallId, r);
+        resultCount.set(r.toolCallId, (resultCount.get(r.toolCallId) ?? 0) + 1);
+      }
     }
+    for (const c of t.toolCalls) callCount.set(c.id, (callCount.get(c.id) ?? 0) + 1);
   }
   const pairs: ToolPair[] = [];
   for (const t of turns) {
     for (const c of t.toolCalls) {
-      pairs.push({ call: c, result: results.get(c.id) });
+      const ambiguous = (resultCount.get(c.id) ?? 0) > 1 || (callCount.get(c.id) ?? 0) > 1;
+      pairs.push({ call: c, result: results.get(c.id), ...(ambiguous && { ambiguous: true as const }) });
     }
   }
   return pairs;
