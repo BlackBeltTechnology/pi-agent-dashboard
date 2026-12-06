@@ -204,6 +204,13 @@ The endpoint SHALL:
    - When `newBranch` is provided: `git worktree add -b <newBranch> <path> <base>` (fork mode; current behaviour).
    - When `newBranch` is absent: `git worktree add <path> <base>` (checkout mode; relies on git DWIM to create a tracking branch when `base` is `origin/<x>` and no matching local branch exists).
    - `--force` SHALL be passed when `force === true` in either mode.
+   - The `git worktree add` command SHALL run asynchronously, so the server's event loop keeps serving other requests while the checkout runs, and SHALL run with no visible console window on Windows. It SHALL be bounded by a worktree-add budget of 120 seconds, separate from the 15-second budget of the server's other git calls.
+   - When the budget expires while git is still running, the server SHALL terminate git's process group (a forced tree kill on Windows), escalating to a forced kill after a bounded grace. It SHALL then remove only what this request created:
+     - its own worktree registration and the target path (never a repository-wide prune). A pre-existing empty target that is a real directory SHALL be removed before the add and so counts as created by the request. A target that is a symbolic link SHALL NOT be cleaned;
+     - in fork mode, `newBranch` when it did not exist before and still points at the commit `base` resolved to before the add;
+     - in checkout mode, a local branch git created for this request when it still points at the commit `base` resolved to before the add.
+     The endpoint SHALL then refuse with `git_failed` and a message beginning `git worktree add timed out after 120s`, extended with `cleanup incomplete:` and the skipped or failed steps when any cleanup step was skipped or failed.
+   - A request SHALL be treated as timed out only when the server sent the kill and git did not exit with status 0. A git exit with status 0 SHALL be a success even when the budget expired and a kill was sent. A git process that ends on its own before the budget expires SHALL be classified from its exit status and stderr. Timeout classification SHALL take precedence over the stderr-pattern mapping.
 5. On success, append the line `.worktrees/` to the repository's `info/exclude` inside its COMMON GIT DIRECTORY iff that exact line is not already present. The location SHALL NOT be assumed to be `<repo-root>/.git/info/exclude`: for a submodule and a `--separate-git-dir` checkout the git directory is not a `.git` child of the checkout. SHALL NOT touch `.gitignore`. SHALL NOT fail the request if the exclude-write fails (log warning, continue).
 6. Return `{ path: string, branch: string }`. In checkout mode, `branch` SHALL be the locally-checked-out branch name (for `base = "origin/foo"` DWIM, `branch === "foo"`, not `"origin/foo"`).
 
@@ -271,6 +278,54 @@ When the server maps a git error to `branch_in_use`, the `message` field SHALL i
 
 - **WHEN** the request originates from a non-loopback address not in the trusted bypass set
 - **THEN** the response SHALL be the standard auth-block envelope
+
+#### Scenario: Slow checkout completes within the worktree-add budget
+- **GIVEN** a repository whose `git worktree add` takes longer than 15 seconds but less than 120 seconds
+- **WHEN** a client sends `POST /api/git/worktree`
+- **THEN** the endpoint SHALL return `{ success: true, data: { path, branch } }`
+
+#### Scenario: Worktree-add timeout is reported and leaves no residue
+- **GIVEN** a fork-mode `git worktree add` to a non-existent target that is still checking out when the 120-second budget expires
+- **WHEN** a client sends `POST /api/git/worktree`
+- **THEN** no process of git's process group SHALL still be running after the response
+- **AND** the target path SHALL NOT exist, `git worktree list` SHALL NOT list it, and `newBranch` SHALL NOT exist
+- **AND** the response SHALL carry the code `git_failed` and a message beginning `git worktree add timed out after 120s`
+
+#### Scenario: Timeout cleanup leaves other state untouched
+- **GIVEN** a repository with another registered worktree whose directory is missing
+- **WHEN** a `git worktree add` to a new target times out
+- **THEN** the other worktree's registration SHALL remain
+
+#### Scenario: A pre-existing empty target is cleaned like a new one
+- **GIVEN** a pre-existing empty real directory as the target and a `git worktree add` into it that times out
+- **WHEN** the request completes
+- **THEN** the target path SHALL NOT exist and `git worktree list` SHALL NOT list it
+
+#### Scenario: A symlinked target is never cleaned
+- **GIVEN** an explicit `path` that is a symbolic link to an empty directory, and a `git worktree add` into it that times out
+- **WHEN** the request completes
+- **THEN** the server SHALL NOT remove the link or any file reachable through it
+- **AND** the message SHALL contain `cleanup incomplete`
+
+#### Scenario: Checkout-mode timeout removes a branch created by DWIM
+- **GIVEN** `base = "origin/foo"` with no local `foo`, and a checkout that times out
+- **WHEN** the request completes
+- **THEN** no local branch `foo` SHALL exist
+
+#### Scenario: Git exiting with status 0 at the budget boundary is not a timeout
+- **GIVEN** a `git worktree add` that exits with status 0 as the budget expires, whether or not the kill was already sent
+- **WHEN** the request completes
+- **THEN** the endpoint SHALL return success and the worktree SHALL remain
+
+#### Scenario: An external signal is not reported as a timeout
+- **GIVEN** a `git worktree add` killed by a signal the server did not send, before the budget expires
+- **WHEN** the request completes
+- **THEN** the message SHALL NOT claim a timeout
+
+#### Scenario: Server stays responsive during a worktree checkout
+- **GIVEN** a `POST /api/git/worktree` whose checkout is in progress
+- **WHEN** another client sends `GET /api/health`
+- **THEN** the health request SHALL be answered before the checkout finishes
 
 ### Requirement: Four worktree-lifecycle endpoints registered
 The server SHALL register the four new endpoints under `/api/git/worktree/*` defined in the `worktree-lifecycle` capability:
@@ -514,6 +569,8 @@ The handler SHALL materialise the pull request's head commit into a new git work
 
 The handler SHALL reuse the worktree-creation success/failure contract of the existing create-worktree endpoint: 409 for `branch_exists` / `branch_in_use` / `path_exists`, 400 for `not_a_repo` / `base_not_found`, plus `pr_not_found` (404) and `gh_not_authed` (401) for PR-specific failures.
 
+Its git `fetch` of the PR head SHALL run asynchronously under the 15-second git budget. Its `git worktree add` step SHALL follow the create-worktree endpoint's execution rules: asynchronous, the 120-second worktree-add budget, and timeout termination with removal of only this request's residue. On a timeout it SHALL also delete the `refs/pr/<number>` ref when the request created it (pre-existence is recorded before the fetch), and the local PR branch under the fork-mode rule.
+
 #### Scenario: Same-repository PR checkout
 
 - **WHEN** a client posts `{ cwd, prNumber }` for an open same-repo PR
@@ -543,6 +600,16 @@ The handler SHALL reuse the worktree-creation success/failure contract of the ex
 - **WHEN** `gh` cannot be resolved or the user is not authenticated
 - **THEN** the response SHALL be `gh_not_found` (400) or `gh_not_authed` (401) respectively
 - **AND** no worktree SHALL be created
+
+#### Scenario: PR checkout uses the worktree-add budget
+- **GIVEN** a PR checkout whose `git worktree add` takes longer than 15 seconds but less than 120 seconds
+- **WHEN** a client sends `POST /api/git/worktree/from-pr`
+- **THEN** the endpoint SHALL succeed and the server SHALL keep answering other requests meanwhile
+
+#### Scenario: PR checkout timeout removes the fetched ref it created
+- **GIVEN** no `refs/pr/<number>` before the request and a `git worktree add` that times out
+- **WHEN** the request completes
+- **THEN** `refs/pr/<number>` SHALL NOT exist and the response SHALL be the timeout `git_failed`
 
 ### Requirement: Active worktree-inits endpoint
 The server SHALL expose `GET /api/git/worktree/active-inits` returning the current
@@ -1038,3 +1105,24 @@ A name derived from caller input (the local name after stripping a remote prefix
 #### Scenario: Stored base hint is re-validated at use
 - **WHEN** a stored base hint beginning with `-` reaches a git command builder
 - **THEN** it SHALL be ignored, default base resolution SHALL apply, and the value SHALL NOT reach git as an argument
+
+### Requirement: Worktree-mutating endpoints serialize per repository
+The worktree-mutating `/api/git/worktree` POST endpoints (create, `from-pr`, `remove`, `remove-batch`, `orphan-cleanup`, `prune`, `merge`) SHALL run their inspect-and-mutate section under one lock per repository, keyed by the common git directory. The lock SHALL be taken at the outermost entry point, never nested, with at most one repository lock held at a time. Requests for different repositories SHALL NOT wait on each other.
+
+#### Scenario: Removal waits for an in-flight create of the same repository
+- **GIVEN** a `POST /api/git/worktree` whose checkout is in progress
+- **WHEN** a client sends `POST /api/git/worktree/remove` or `/api/git/worktree/orphan-cleanup` for the same repository
+- **THEN** the removal SHALL start its classification only after the create has completed
+
+#### Scenario: Different repositories do not serialize
+- **GIVEN** a `POST /api/git/worktree` in progress for repository A
+- **WHEN** a client sends `POST /api/git/worktree/remove` for a worktree of repository B
+- **THEN** the removal SHALL complete without waiting for the create in A
+
+### Requirement: Long-running worktree endpoints outlive the connection timeout
+The worktree-mutating endpoints and `/api/git/worktree/init` SHALL disable the per-connection idle timeout for the duration of the request and restore it once the response is sent. A request that waits on git or on the worktree lock for longer than the server's connection timeout SHALL still receive its response.
+
+#### Scenario: A long create outlives the connection timeout
+- **GIVEN** a `POST /api/git/worktree` whose checkout takes longer than the server's 10-second connection timeout
+- **WHEN** the checkout completes
+- **THEN** the client SHALL receive the success response on the same connection

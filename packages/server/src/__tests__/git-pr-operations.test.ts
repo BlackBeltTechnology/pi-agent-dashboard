@@ -229,9 +229,9 @@ describe("addWorktreeFromPr", () => {
     git("checkout main", repo);
   }
 
-  it("creates a worktree from a simulated PR ref", () => {
+  it("creates a worktree from a simulated PR ref", async () => {
     simulatePr(42, "feat: PR 42");
-    const result = addWorktreeFromPr({ cwd: repo, prNumber: 42 });
+    const result = await addWorktreeFromPr({ cwd: repo, prNumber: 42 });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.branch).toBe("pr-42");
@@ -249,27 +249,27 @@ describe("addWorktreeFromPr", () => {
     expect(mainHead).not.toBe(head);
   });
 
-  it("returns branch_exists on re-checkout collision", () => {
+  it("returns branch_exists on re-checkout collision", async () => {
     simulatePr(42);
-    const first = addWorktreeFromPr({ cwd: repo, prNumber: 42 });
+    const first = await addWorktreeFromPr({ cwd: repo, prNumber: 42 });
     expect(first.ok).toBe(true);
     if (first.ok) worktrees.push(first.path);
 
-    const second = addWorktreeFromPr({ cwd: repo, prNumber: 42 });
+    const second = await addWorktreeFromPr({ cwd: repo, prNumber: 42 });
     expect(second.ok).toBe(false);
     if (!second.ok) {
       expect(["branch_exists", "branch_in_use", "path_exists"]).toContain(second.error);
     }
   });
 
-  it("returns pr_not_found for nonexistent PR ref", () => {
+  it("returns pr_not_found for nonexistent PR ref", async () => {
     // Set up a remote but don't create a PR ref.
     const remote = mkdtempSync(join(tmpdir(), "bare-remote-"));
     git("init --bare", remote);
     git(`remote add origin ${remote}`, repo);
     git("push origin main", repo);
 
-    const result = addWorktreeFromPr({ cwd: repo, prNumber: 999 });
+    const result = await addWorktreeFromPr({ cwd: repo, prNumber: 999 });
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.error).toBe("pr_not_found");
@@ -277,9 +277,9 @@ describe("addWorktreeFromPr", () => {
     rmSync(remote, { recursive: true, force: true });
   });
 
-  it("returns not_a_repo for non-git directory", () => {
+  it("returns not_a_repo for non-git directory", async () => {
     const dir = mkdtempSync(join(tmpdir(), "not-git-"));
-    const result = addWorktreeFromPr({ cwd: dir, prNumber: 1 });
+    const result = await addWorktreeFromPr({ cwd: dir, prNumber: 1 });
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.error).toBe("not_a_repo");
@@ -287,10 +287,10 @@ describe("addWorktreeFromPr", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("uses explicit path when provided", () => {
+  it("uses explicit path when provided", async () => {
     simulatePr(10);
     const customPath = join(tmpdir(), `custom-wt-${Date.now()}`);
-    const result = addWorktreeFromPr({ cwd: repo, prNumber: 10, path: customPath });
+    const result = await addWorktreeFromPr({ cwd: repo, prNumber: 10, path: customPath });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.path).toBe(customPath);

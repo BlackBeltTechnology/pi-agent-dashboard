@@ -419,11 +419,11 @@ describe("listWorktrees exists field", () => {
   }
 
   // test-plan #E15
-  it("reports exists:false for a registration whose directory was deleted", () => {
+  it("reports exists:false for a registration whose directory was deleted", async () => {
     const repo = makeRepo();
     try {
-      const a = addWorktree({ cwd: repo, base: "main", newBranch: "feat/a" });
-      const b = addWorktree({ cwd: repo, base: "main", newBranch: "feat/b" });
+      const a = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/a" });
+      const b = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/b" });
       expect(a.ok && b.ok).toBe(true);
       if (!a.ok || !b.ok) return;
       rmSync(b.path, { recursive: true, force: true });
@@ -449,11 +449,11 @@ describe("listWorktrees exists field", () => {
 
   // test-plan #P2 — the statSync-per-entry cost stays in the noise of the
   // `git worktree list` execSync the call already pays.
-  it("adds negligible wall-clock over the git invocation itself", () => {
+  it("adds negligible wall-clock over the git invocation itself", async () => {
     const repo = makeRepo();
     try {
       for (let i = 0; i < 50; i++) {
-        const add = addWorktree({ cwd: repo, base: "main", newBranch: `feat/p${i}` });
+        const add = await addWorktree({ cwd: repo, base: "main", newBranch: `feat/p${i}` });
         expect(add.ok).toBe(true);
       }
       const median = (xs: number[]) => xs.slice().sort((x, y) => x - y)[Math.floor(xs.length / 2)];
