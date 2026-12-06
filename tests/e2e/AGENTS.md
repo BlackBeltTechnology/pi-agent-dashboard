@@ -19,6 +19,7 @@ One row per file.
 | `archive-service-sessions-on-end.spec.ts` | → `archive-service-sessions-on-end.spec.ts.AGENTS.md` |
 | `archived-attachment.spec.ts` | → `archived-attachment.spec.ts.AGENTS.md` |
 | `archived-session-view.spec.ts` | → `archived-session-view.spec.ts.AGENTS.md` |
+| `browser-tool-screenshot.spec.ts` | L3 (#BF1): stub `agent-browser` via `docker exec -u root`, faux `browser-screenshot` scenario; the bridge `browser` tool's screenshot renders as an inline image and survives reload. See change: add-dashboard-browser-tool. |
 | `canvas-chip-tray-overlay.spec.ts` | L3 canvas chip tray in the composer-column slot (`composer-s… → see `canvas-chip-tray-overlay.spec.ts.AGENTS.md` |
 | `canvas-egress-banner.spec.ts` | L3 |
 | `canvas-loopback-url-chip.spec.ts` | L3 |
@@ -105,7 +106,7 @@ One row per file.
 | `blackhole-session-pipeline.spec.ts` | → `blackhole-session-pipeline.spec.ts.AGENTS.md` |
 | `bridge-contention-health.spec.ts` | → `bridge-contention-health.spec.ts.AGENTS.md` |
 | `bridge-inbound-bounds.spec.ts` | → `bridge-inbound-bounds.spec.ts.AGENTS.md` |
-| `btw-side-thread-*.spec.ts` | L3 side thread (`/btw`): `-latency` P1 (p95 first delta − L < 5000 ms over 20 questions, main streaming); `-multi-browser` F16/F18; `-streaming` F17/F21/F22 (side vs main run/stop/abort); `-lane` F19/F20/F23/F24 (replay, clear, inject, layout). Glue in `helpers/btw-side-thread.ts`. See change: add-btw-side-thread. |
+| `btw-side-thread-*.spec.ts` | L3 `/btw`: P1, F16–F24; glue `helpers/btw-side-thread.ts`. See change: add-btw-side-thread. |
 | `browser-relay.spec.ts` | → `browser-relay.spec.ts.AGENTS.md` |
 | `bus-client-goal-plugin-action.spec.ts` | → `bus-client-goal-plugin-action.spec.ts.AGENTS.md` |
 | `chat-attachment-two-phase.spec.ts` | → `chat-attachment-two-phase.spec.ts.AGENTS.md` |

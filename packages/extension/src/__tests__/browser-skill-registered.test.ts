@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import url from "node:url";
 import { describe, expect, it } from "vitest";
+import { BROWSER_CLI_FLOOR } from "../browser-tool.js";
 
 const here = path.dirname(url.fileURLToPath(import.meta.url));
 const pkgDir = path.resolve(here, "..", "..");
@@ -68,13 +69,31 @@ describe("browser skill — SKILL.md frontmatter", () => {
     expect(src).toMatch(/dashboard-relay\.md.*preferred|preferred.*dashboard-relay\.md/is);
   });
 
-  it("documents the Step-0 preflight halt message", () => {
-    expect(src).toMatch(/pi install npm:pi-agent-browser/);
+  it("documents the Step-0 preflight halt message (global npm install, version floor)", () => {
+    // See change: add-dashboard-browser-tool.
+    expect(src).toContain("npm install -g agent-browser && agent-browser install");
+    expect(src).not.toMatch(/pi install npm:pi-agent-browser/);
+    expect(src).toContain(BROWSER_CLI_FLOOR);
   });
 
-  it("declares metadata.version \"1.3\"", () => {
-    // test-plan #E2
-    expect(src).toMatch(/^\s*version:\s*"1\.3"\s*$/m);
+  it("declares metadata.version \"1.4\"", () => {
+    // test-plan #E2; bumped by add-dashboard-browser-tool
+    expect(src).toMatch(/^\s*version:\s*"1\.4"\s*$/m);
+  });
+
+  it("verifiedAgainstCli equals the tool's CLI floor (test-plan #BE11, task 4.2)", () => {
+    expect(src).toMatch(new RegExp(`^\\s*verifiedAgainstCli:\\s*"${BROWSER_CLI_FLOOR.replace(/\./g, "\\.")}"\\s*$`, "m"));
+  });
+
+  it("names the per-session pi-… browser and keeps the legacy caveats conditional (test-plan #BE11)", () => {
+    const notes = src.slice(src.indexOf("## Notes"));
+    expect(notes).toContain("`pi-<hash>`");
+    expect(notes).toMatch(/result text/);
+    expect(notes).toMatch(/legacy/i);
+    // The shared-`default` and eval-quoting caveats exist only under the legacy-tool condition.
+    expect(notes).toMatch(/legacy[^]*shares the\s+`default` daemon/i);
+    expect(notes).toMatch(/Only the legacy\s+tool/);
+    expect(notes).toContain("serve_mockup");
   });
 
   it("names references/challenge.md somewhere", () => {
@@ -320,5 +339,25 @@ describe("browser skill — no bundled CLI", () => {
     expect(pkgJson.dependencies?.["pi-agent-browser"]).toBeUndefined();
     expect(pkgJson.peerDependencies?.["pi-agent-browser"]).toBeUndefined();
     expect(pkgJson.optionalDependencies?.["pi-agent-browser"]).toBeUndefined();
+  });
+});
+
+describe("browser skill — relay and challenge references match the in-extension tool (test-plan #BE11)", () => {
+  const relay = fs.readFileSync(path.join(skillDir, "references", "dashboard-relay.md"), "utf-8");
+  const challenge = fs.readFileSync(path.join(skillDir, "references", "challenge.md"), "utf-8");
+
+  it("dashboard-relay.md lists the denied methods and schemes, serve_mockup, the 60 s single-use ticket and never-retry", () => {
+    for (const needle of ["Storage.getCookies", "Network.getAllCookies", "Network.getCookies", "file:", "javascript:", "data:", "blob:", "vbscript:", "serve_mockup", "60 s", "never retry with another browser"]) {
+      expect(relay, needle).toContain(needle);
+    }
+    expect(relay).toMatch(/call `browser_connect` again/);
+  });
+
+  it("dashboard-relay.md runs connect through the browser tool", () => {
+    expect(relay).toMatch(/through the `browser` tool/);
+  });
+
+  it("challenge.md points at the pi-… name in the browser tool's result text", () => {
+    expect(challenge).toContain("`pi-…` name in\n   its result text");
   });
 });

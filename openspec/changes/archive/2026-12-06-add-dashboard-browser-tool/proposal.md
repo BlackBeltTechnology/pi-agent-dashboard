@@ -81,8 +81,11 @@ Not in scope: preview tiers, the port pool and remote origins; the mock-site lif
 skills keep working. Plain pi without the dashboard bridge no longer gets `browser` from this
 package; those users keep `pi-agent-browser`, as do users who disable the bridge or set
 `PI_DASHBOARD_BROWSER_TOOL=off`. Windows is not supported by the new tool yet (the replaced tool
-never worked there either). With both installed, pi keeps the first
-extension's tool (`runner.js:417-426`); the clash warning tells the user.
+never worked there either). pi drops a whole extension whose load-time tool name clashes with an
+earlier one (`resource-loader.js` `detectExtensionConflicts`, "Tool \"browser\" conflicts with …"),
+which would disable the entire bridge for anyone who still has `npm:pi-agent-browser`. So the tool
+registers at `session_start` and only when no other `browser` tool exists; with both installed the
+old tool stays active and a warning names the package to remove.
 
 **Rollback.** Set `PI_DASHBOARD_BROWSER_TOOL=off` and re-add `npm:pi-agent-browser` to
 `packages`, or revert the change; no data, schema or config migration is involved.

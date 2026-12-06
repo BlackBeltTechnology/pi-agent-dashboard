@@ -193,6 +193,18 @@ See change: add-acp-session-driver.
 - **UI entry points.** Folder menu `radioGroup` (`FolderActionsMenu`, `role=menuitemradio`: Use default (<Mode>) / None / Status / Location). Header `GroupByChip` on secondary row (`<Mode>` / `<Mode> · default`). Settings ▸ Sessions ▸ Session list `DefaultGroupingField` (instant-apply WS, outside Save-bar draft).
 - **Rollback.** Extra `preferences.json` keys ignored by old loader; dropped on next write.
 
+### Browser tool (change: add-dashboard-browser-tool)
+
+Bridge registers own `browser` tool. Replaces third-party `npm:pi-agent-browser`.
+- Files: `packages/extension/src/browser-tool.ts` (tool), `browser-args.ts` (quote-aware argv split).
+- Shells out to `agent-browser` CLI, floor >= 0.41.2. No shell. Never auto-installed.
+- Per-session daemon: `--session pi-<sha256(session id)[:10]>`. Refuses `close --all`, `--session default`.
+- Shutdown closes own session only. Never on `reload`. Never when relay-attached.
+- Start failure: one repair retry, then "visual check NOT done".
+- Hints: relay 403, policy-denied, missing `file://`. Ticket redacted.
+- Registers at `session_start` only when no other `browser` tool exists (pi drops a whole extension on a load-time tool clash); else warns, old tool stays active.
+- Opt-out `PI_DASHBOARD_BROWSER_TOOL=off`. Windows not supported yet.
+
 ### Bridge Streaming Coalescing (change: coalesce-bridge-message-update-snapshots)
 
 **Problem.**
@@ -7558,7 +7570,7 @@ New `Source` values: `static-npm`, `probe`. `Resolution.path` nullable when `ok`
 | `ffprobe` | binary | override → static-npm(`@ffprobe-installer/ffprobe`) → where | per-OS package manager |
 | `imagemagick` | binary | override → where (`convert`) | per-OS package manager |
 | `chromium` | probe | override → pw-browser | `npx playwright install chromium` (requiresConfirm) |
-| `agent-browser` | binary | override → where | `pi install npm:pi-agent-browser` |
+| `agent-browser` | binary | override → where | `npm install -g agent-browser && agent-browser install` |
 | `pi-doc-engine` | probe | override → docker-image | `npm run build:image` (requiresConfirm) |
 
 All registered on every platform — the strategies themselves are cross-platform.

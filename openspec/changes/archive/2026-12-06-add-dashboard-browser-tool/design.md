@@ -71,11 +71,18 @@ the deny-list; a generic shell tool; the native MCP surface.
 
 ## Decisions
 
-### D1 — Registration point: before the re-entry guard, from the default export
+### D1 — Registration point: the `session_start` handler installed before the re-entry guard
 
-Register in `bridge.ts` next to `claudeCompatExtension`, not in `session_start`. Reasons:
+`bridge.ts` calls `registerBrowserTool(pi)` next to `claudeCompatExtension`, before the re-entry
+guard; that call installs a `session_start` handler which registers the tool, but only when
+`pi.getAllTools()` shows no other `browser` tool. It must NOT call `pi.registerTool` at load: pi
+drops a whole extension whose load-time tool name clashes with an earlier extension's
+(`resource-loader.js` `detectExtensionConflicts`, error `Tool "browser" conflicts with …`; verified
+with the real pi, both load orders), so a load-time registration would disable the entire bridge for
+every user who still has `npm:pi-agent-browser` (the recommended package until now). Reasons for
+installing the handler before the guard rather than in `initBridge`:
 (a) `pi-agent-browser` was a standalone extension and also loaded in subagent children, so a
-`session_start` registration would remove `browser` from children (they skip bridge init);
+registration inside bridge init would remove `browser` from children (they skip bridge init);
 (b) the tool needs no bridge state — the session id is read at call time from the tool
 context's `sessionManager.getSessionId()` (`ExtensionToolContext extends ExtensionContext`, `types.d.ts:294,248`; `ReadonlySessionManager.getSessionId`, `session-manager.d.ts:178`).
 Opt-outs: the inert-bridge return at `bridge.ts:134` (no registration) and
@@ -150,6 +157,11 @@ CDP-attached daemon only detaches, MODIFY the teardown requirement first (close 
 sessions too, which also removes the leak and the fork case); if it is inconclusive, keep the
 skip as specified and accept the leak (trade-off T4).
 
+**Gate 4.4 outcome (implementation):** inconclusive. No CDP-attached Chrome was available in the
+implementation environment and the local CLI is 0.27.1, so the `close`-on-attached behaviour on
+0.41.2 was not observed. The skip is kept as specified and the leak accepted (T4); manual task 8.25
+remains the by-hand check, after which the requirement may be MODIFIED in a follow-up.
+
 ### D5 — CLI floor: 0.41.2, refuse older, override by env (owner decision R1)
 
 Parse `agent-browser --version` (run without `--session`) once per process, caching only a
@@ -207,8 +219,10 @@ expire in 60 s).
 
 In a `session_start` handler (not at load: `getAllTools` throws then, `loader.js:113,130`, and
 the UI proxy is not wired yet, `lifecycle.ts:405`), `pi.getAllTools().find(t => t.name ===
-"browser")` carries `sourceInfo`; when it is not ours the first-wins rule (`runner.js:417-426`)
-means the old tool is active. The check is wrapped so a failure never throws. Warn once through
+"browser")` shows whether another extension already supplies the tool. If so, our tool is NOT
+registered (registering a second one at runtime would be shadowed and is pointless) and the old tool
+stays active; otherwise it is registered. The check is wrapped so a failure never throws (a failing
+`getAllTools` registers the tool). Warn once through
 `ctx.ui.notify` (the bridge flips `hasUI` so notify reaches the dashboard, `hasui-flip.ts`) naming `npm:pi-agent-browser` and `~/.pi/agent/settings.json` `packages`. The
 file is never edited. Also: remove the `pi-agent-browser` entry from the recommended list,
 change the `agent-browser` install hint to `npm install -g agent-browser`, and update

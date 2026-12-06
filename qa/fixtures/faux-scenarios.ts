@@ -3225,6 +3225,40 @@ export const SCENARIOS: Record<string, Scenario> = {
     expect: { text: "sim done" },
   },
 
+  // `browser` tool L2 scenarios (change: add-dashboard-browser-tool, qa/tests/16-browser-tool-*).
+  // The command comes from BROWSER_QA_CMD so the VM script controls the exact payload.
+  "browser-cmd": {
+    script: [
+      fauxAssistantMessage(
+        [fauxToolCall("browser", { command: process.env.BROWSER_QA_CMD ?? "open https://example.com" })],
+        { stopReason: "toolUse" },
+      ),
+      fauxAssistantMessage([fauxText("browser step done")]),
+    ],
+    expect: { toolName: "browser" },
+  },
+  "browser-screenshot": {
+    script: [
+      fauxAssistantMessage([fauxToolCall("browser", { command: "screenshot" })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxText("browser screenshot captured")]),
+    ],
+    expect: { toolName: "browser" },
+  },
+  "browser-two-cmds": {
+    script: [
+      fauxAssistantMessage(
+        [fauxToolCall("browser", { command: process.env.BROWSER_QA_CMD ?? "open https://example.com" })],
+        { stopReason: "toolUse" },
+      ),
+      fauxAssistantMessage(
+        [fauxToolCall("browser", { command: process.env.BROWSER_QA_CMD2 ?? "snapshot -i" })],
+        { stopReason: "toolUse" },
+      ),
+      fauxAssistantMessage([fauxText("browser steps done")]),
+    ],
+    expect: { toolName: "browser" },
+  },
+
   /** Footer-segment decorator with an MDI icon key (test-plan #F2). */
   "footer-icon": {
     script: [

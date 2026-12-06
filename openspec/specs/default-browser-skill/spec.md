@@ -49,17 +49,17 @@ The skill SHALL ship at `packages/extension/.pi/skills/browser/` with this layou
 
 ### Requirement: Step-0 preflight checks for the agent-browser CLI
 
-The skill's `SKILL.md` SHALL instruct the agent to verify that the `agent-browser` CLI is on `PATH` as Step 0 before attempting any browser-automation work. If the CLI is missing, the skill SHALL halt with a clear instruction to install it via `pi install npm:pi-agent-browser`, and SHALL NOT attempt automatic installation.
+The skill's `SKILL.md` SHALL instruct the agent to verify that the `agent-browser` CLI is on `PATH` and at least version 0.41.2 as Step 0 before attempting any browser-automation work. If it is missing or older, the skill SHALL halt with the instruction `npm install -g agent-browser && agent-browser install`, and SHALL NOT attempt automatic installation.
 
 #### Scenario: CLI present
 
-- **WHEN** the agent invokes the skill and `command -v agent-browser` exits 0
+- **WHEN** the agent invokes the skill and `command -v agent-browser` exits 0 and `agent-browser --version` is 0.41.2 or newer
 - **THEN** the skill SHALL proceed to recipe routing (Step 1)
 
 #### Scenario: CLI missing
 
 - **WHEN** the agent invokes the skill and `command -v agent-browser` exits non-zero
-- **THEN** the skill SHALL emit "agent-browser CLI not installed. Run: pi install npm:pi-agent-browser" and halt
+- **THEN** the skill SHALL emit "agent-browser CLI not installed. Run: npm install -g agent-browser && agent-browser install" and halt
 - **AND** the skill SHALL NOT attempt `npm install`, `pi install`, or any other side-effecting command on the agent's behalf
 
 ### Requirement: Electron recipe includes Pi Dashboard worked example
@@ -105,15 +105,16 @@ The skill SHALL ship `references/dashboard-relay.md` describing how to obtain a 
 
 Primary recipe:
 1. Call `browser_connect {}` (or with a `target` when the user names a browser).
-2. When the result names `browser: "dedicated"` or `"profile"`, run `agent-browser connect <cdpUrl>` and proceed with the ordinary web recipe; when `liveView` is true, do not call `browser_show_in_pane` for the first tab. When it names `browser: "headless"` and the task needs login state, stop and tell the user that no logged-in browser is available; otherwise use the bundled agent-browser.
+2. When the result names `browser: "dedicated"` or `"profile"`, run `connect <cdpUrl>` through the `browser` tool (not a bare Bash `agent-browser connect`) and proceed with the ordinary web recipe; when `liveView` is true, do not call `browser_show_in_pane` for the first tab. When it names `browser: "headless"` and the task needs login state, stop and tell the user that no logged-in browser is available; otherwise use the bundled agent-browser.
 3. When the result is `unavailable` with `options`, ask the user with `ask_user` which option to use and call `browser_connect` again with that `target`; when it carries `stopped: true`, stop and report the reason.
 
 Fallback recipe, for sessions without the `browser_connect` tool:
 1. Probe `GET /api/browser/status`.
 2. When `enabled` and `dedicated.available` are true, obtain a CDP URL via `POST /api/browser/dedicated/connect`; otherwise discover profiles via `GET /api/browser/profiles` and use `POST /api/browser/connect` with body `{profileDirectory}`. The agent keeps the returned `cdpUrl` for the task; there is no lookup endpoint.
-3. Run `agent-browser connect <cdpUrl>`.
+3. Run `connect <cdpUrl>` through the `browser` tool.
 
 The recipe SHALL state:
+- that Bash `agent-browser` for the same task passes `--session <name>`, the `pi-…` session named in the `browser` tool's result text, and passes none when the tool names none;
 - that every result names the browser used and the agent reports it to the user;
 - the deny-list behavior: denied verbs fail loud and are never retried with a different browser, while `Browser.setDownloadBehavior` is acknowledged without effect;
 - the isolation model: tab groups for Chrome profiles; one session at a time for the dedicated profile;
@@ -126,12 +127,12 @@ The recipe SHALL state:
 #### Scenario: Dedicated profile connected
 
 - **WHEN** the task needs logged-in state and `browser_connect {}` returns `{browser: "dedicated", cdpUrl}`
-- **THEN** the skill SHALL instruct `agent-browser connect <cdpUrl>` and continue with `references/web.md` commands unchanged
+- **THEN** the skill SHALL instruct `connect <cdpUrl>` through the `browser` tool and continue with `references/web.md` commands unchanged
 
 #### Scenario: Relay reachable and profile connected
 
 - **WHEN** the task needs logged-in state and `browser_connect {target: <profileDirectory>}` (or the REST fallback `POST /api/browser/connect {profileDirectory}`) returns a `cdpUrl`
-- **THEN** the skill SHALL instruct `agent-browser connect <cdpUrl>` and continue with `references/web.md` commands unchanged
+- **THEN** the skill SHALL instruct `connect <cdpUrl>` through the `browser` tool and continue with `references/web.md` commands unchanged
 
 #### Scenario: Login wall on the relay browser
 
@@ -188,6 +189,11 @@ The recipe SHALL state:
 - **WHEN** `connect` returns 403 `{reason: "operator-denied"}`
 - **THEN** the skill SHALL report that the user declined on their computer and halt; it SHALL NOT retry or fall back to the dashboard host's Chrome
 
+#### Scenario: Bash command after the relay connect
+
+- **WHEN** the agent runs Bash `agent-browser` after `connect` through the `browser` tool, and the tool's results named `pi-abc123`
+- **THEN** the guidance SHALL require `--session pi-abc123` on that command
+
 ### Requirement: Interactive challenge pauses the task and preserves the session
 
 The skill SHALL ship `references/challenge.md`, an authored (not vendored) reference that instructs the agent what to do when a page presents an interactive anti-bot challenge (Cloudflare Turnstile, hCaptcha, reCAPTCHA, browser-check interstitials, or equivalent) that withholds the requested content. `SKILL.md` SHALL reference it from the execute step, and `UPSTREAM.md` SHALL list it among the files an upstream refresh must not overwrite.
@@ -199,7 +205,7 @@ The reference SHALL NOT describe or link to CAPTCHA-solving services, challenge-
 #### Scenario: Challenge detected mid-task
 
 - **WHEN** the page withholds the requested content and `read`, a snapshot, `get url`, `get title`, or a Bash `agent-browser eval` of iframe `src` attributes matches a challenge signature listed in `references/challenge.md` (the list is marked non-exhaustive; e.g. an iframe from `challenges.cloudflare.com`, `hcaptcha.com`, or `google.com/recaptcha`, or text such as "Verify you are human" / "Checking your browser")
-- **THEN** the agent SHALL halt interaction with that page, report the URL, challenge kind, and — for bundled-browser tasks — the session name it has been driving (the `--session` value or `AGENT_BROWSER_SESSION` it used; `default` if neither) to the user, and SHALL NOT issue `close --all`, a different `--session`, a different `--profile`, or a different provider for that task
+- **THEN** the agent SHALL halt interaction with that page, report the URL, challenge kind, and — for bundled-browser tasks — the session name it has been driving (the `--session` value or `AGENT_BROWSER_SESSION` it used; the `pi-…` name in the `browser` tool's result text when it used that tool; `default` if none of these) to the user, and SHALL NOT issue `close --all`, a different `--session`, a different `--profile`, or a different provider for that task
 
 #### Scenario: Signature text on an ordinary page
 
@@ -214,7 +220,7 @@ The reference SHALL NOT describe or link to CAPTCHA-solving services, challenge-
 #### Scenario: Challenge in a headless bundled-browser session
 
 - **WHEN** the task runs in the bundled headless browser and the user confirms they are at the machine running the browser (the agent SHALL ask rather than infer from `$DISPLAY`, which is empty on macOS)
-- **THEN** the agent SHALL itself, from Bash (the MCP `browser` tool shares the same daemon and session), run a session-scoped `close` with the same session/namespace flags it launched with (a failed `close` because the daemon already exited is tolerated), then re-run its original launch flags verbatim plus `--headed` with `open <challenged URL as reported at pause time>`; SHALL ask the user to complete the challenge in the visible window and confirm; and SHALL then continue driving that same session — now headed — for the remainder of the task, SHALL NOT close it again, and SHALL NOT start a different session name. The reference SHALL state that a session launched without `--restore`/`--profile`/`--state` starts the headed relaunch with empty cookies
+- **THEN** the agent SHALL itself, from Bash (with `--session <pi-… name from the `browser` tool's result text>` when it used that tool; the MCP `browser` tool shares the daemon of the name it passes), run a session-scoped `close` with the same session/namespace flags it launched with (a failed `close` because the daemon already exited is tolerated), then re-run its original launch flags verbatim plus `--headed` with `open <challenged URL as reported at pause time>`; SHALL ask the user to complete the challenge in the visible window and confirm; and SHALL then continue driving that same session — now headed — for the remainder of the task, SHALL NOT close it again, and SHALL NOT start a different session name. The reference SHALL state that a session launched without `--restore`/`--profile`/`--state` starts the headed relaunch with empty cookies
 
 #### Scenario: Headless session on a host without a display
 
@@ -235,3 +241,27 @@ The reference SHALL NOT describe or link to CAPTCHA-solving services, challenge-
 
 - **WHEN** the bridge extension package is installed
 - **THEN** `references/challenge.md` SHALL exist and be non-empty under the skill directory, `SKILL.md` SHALL contain the string `references/challenge.md`, and `UPSTREAM.md` SHALL name `challenge.md` as not vendored
+
+### Requirement: Skill guidance matches the in-extension browser tool
+
+`SKILL.md` and `references/dashboard-relay.md` SHALL state that when `browser` tool results name a `pi-…` session, each pi session is isolated and a quoted `eval` works; when none does (legacy tool or none loaded), the old caveats (shared `default` daemon, `--session` workaround, `eval` quoting bug) SHALL still apply. They SHALL prefer `serve_mockup` HTTP to `file://`, say relay tickets are single-use and last 60 seconds, and list the relay-denied methods.
+
+#### Scenario: Denied methods listed
+
+- **WHEN** the agent reads `references/dashboard-relay.md`
+- **THEN** it SHALL find `Storage.getCookies`, `Network.getAllCookies`, `Network.getCookies`, and navigation to `file:`, `javascript:`, `data:`, `blob:`, `vbscript:` URLs as denied, with "never retry with another browser"
+
+#### Scenario: Mock preview over HTTP
+
+- **WHEN** the agent has just written an HTML mockup and wants to look at it
+- **THEN** the skill SHALL direct it to `serve_mockup` and an `http://` URL, not `file://`
+
+#### Scenario: Ticket is single-use
+
+- **WHEN** an `agent-browser connect <cdpUrl>` fails with 403 or the daemon must reconnect
+- **THEN** the skill SHALL direct the agent to call `browser_connect` again for a fresh `cdpUrl`
+
+#### Scenario: Legacy tool without a named session
+
+- **WHEN** the active `browser` tool is `npm:pi-agent-browser` and its results never name a `pi-…` session
+- **THEN** the skill SHALL keep the shared-`default` warning, the `--session` workaround and the `eval` quoting-bug note

@@ -5198,3 +5198,24 @@ Dashboard has native `/btw` side thread. Third-party `pi-btw` package also regis
 - Dashboard thread: no tools, no `/btw:tangent` contextless mode, one thread per session. Details: `docs/btw-side-thread.md`.
 
 See change: add-btw-side-thread.
+
+## Browser tool: migrating from npm:pi-agent-browser
+
+Bridge ships own `browser` tool. Replaces `npm:pi-agent-browser`.
+
+Migrate:
+- Install CLI: `npm install -g agent-browser && agent-browser install`. Floor: agent-browser >= 0.41.2. Never auto-installed.
+- Remove `npm:pi-agent-browser` from `packages` in `~/.pi/agent/settings.json`.
+- Keep it only if bridge off (`bridge.enabled=false` or `PI_DASHBOARD_BRIDGE=off`) or `PI_DASHBOARD_BROWSER_TOOL=off`.
+- While `npm:pi-agent-browser` is still installed, the bridge tool does not register; warning names the package; old tool stays active.
+
+Rollback:
+- Set `PI_DASHBOARD_BROWSER_TOOL=off`.
+- Re-add `npm:pi-agent-browser` to `packages`.
+
+Notes:
+- Older CLI refused. Bypass `PI_BROWSER_ALLOW_OLD_CLI=1`.
+- Each pi session gets own daemon. Shutdown closes own session only.
+- Windows: not supported yet.
+
+See change: add-dashboard-browser-tool.
