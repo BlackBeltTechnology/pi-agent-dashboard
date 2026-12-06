@@ -93,11 +93,14 @@ describe("1500 ms bound (strictly below the tool's 2 s)", () => {
     vi.useFakeTimers();
     const link = createMockupServedLink({ send: () => true, sessionId: () => "s1" });
     let settled = false;
-    void link.declare({ port: 1, path: "/" }).then(() => { settled = true; });
+    const pending = link.declare({ port: 1, path: "/" }).then(() => {
+      settled = true;
+    });
     await vi.advanceTimersByTimeAsync(1499);
     expect(settled).toBe(false);
     await vi.advanceTimersByTimeAsync(2);
     expect(settled).toBe(true);
+    await pending;
   });
 });
 
