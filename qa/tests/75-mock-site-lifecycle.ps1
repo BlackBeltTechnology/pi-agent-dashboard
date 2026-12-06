@@ -1,6 +1,6 @@
 # Test: serve_mock_site lifecycle on Windows — a cross-process start for ONE project root yields ONE site (start lock + proof file),
 # a stale start.lock is reclaimed, and a busy port is reported with its real owner (netstat -ano by column + tasklist).
-# See 16-mock-site-lifecycle.sh for rationale. See change: harden-mock-site-lifecycle (test-plan #MX3, #MX6; design D3).
+# See 75-mock-site-lifecycle.sh for rationale. See change: harden-mock-site-lifecycle (test-plan #MX3, #MX6; design D3).
 $ErrorActionPreference = "Stop"
 
 Write-Host "=== Test: mock-site lifecycle (start lock, owner lookup) ==="
