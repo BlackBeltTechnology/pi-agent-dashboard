@@ -323,6 +323,25 @@ known deny bypasses, and LAN mode refuses to start on one (fail closed).
 sources are readable on the LAN while it runs.
 `serve_mock_site{stop:true, port}` stops it.
 
+**Lifecycle** (change `harden-mock-site-lifecycle`):
+
+- **Check, don't restart.** `serve_mock_site{status:true}` reports URL, owner, stage, optimizer health, recent page
+  load errors and a fresh LAN URL per site with a one-line verdict (`healthy` / `degraded: <reason + next step>` /
+  `down` / `starting`). Check it before handing out a link. A site recovers a stale optimizer cache and a laptop
+  sleep on its own (see below); do not stop and start it by hand.
+- **Repeat start = reuse.** A start for a project whose site is already running returns that site (`reused`), also
+  from a second call that overlaps the first. An omitted `port` that is held by another process falls forward to
+  5300-5319 (the note names the owner); an explicit busy `port` is an error naming the owner (PID, command). A same-root
+  site started by another process is adopted only with proof (root id + pid proof file, checked on loopback).
+- **Start stages.** `preparing`, `spawned`, `listening`, `serving`, `warm`. The start fails on a stall (30 s without
+  progress, `readyTimeoutMs` overrides, 5-180 s) or at a 180 s cap, and the failure names the stage and the load.
+- **Stale dependencies.** The optimizer cache is per project root
+  (`node_modules/.vite-mock-site/<rootId>/`; the first start after an upgrade re-optimizes once). A start over a cache
+  that is stale on disk is healed by one forced re-optimize before any URL is returned. At runtime only a `504` for the
+  optimizer's CURRENT hash, twice on one dependency, restarts it (at most 1/60 s, 3 per process). A page whose module
+  fails to load shows a copyable error panel and reloads once.
+- **Sleep.** A 5 s heartbeat notices a resume; a dead owned site is restarted once (same base) after two failed probes.
+
 ## Adoption into a change
 
 A mock made before its change exists gets a `mockups/AGENTS.md` row ending

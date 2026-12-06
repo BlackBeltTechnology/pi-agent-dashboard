@@ -13,7 +13,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import frontendMockupLoop from "../extension.js";
-import { children } from "../mock-site-serve.js";
+import { children, resetMockSites } from "../mock-site-serve.js";
 import { makeServableFixture } from "./mock-site-fixture";
 
 type Tool = { name: string; execute: (id: string, p: any) => Promise<{ content: { text: string }[]; details: any }> };
@@ -34,7 +34,7 @@ const refused = (port: number) => new Promise<boolean>((r) => { const s = net.co
 const roots: string[] = [];
 afterEach(async () => {
   for (const c of children.values()) c.kill("SIGKILL");
-  children.clear();
+  resetMockSites();
   for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true });
 });
 

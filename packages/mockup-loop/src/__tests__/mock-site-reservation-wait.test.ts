@@ -7,7 +7,7 @@
 import * as fs from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import frontendMockupLoop from "../extension.js";
-import { children, RESERVATION_WAIT_MS } from "../mock-site-serve.js";
+import { children, RESERVATION_WAIT_MS, resetMockSites } from "../mock-site-serve.js";
 import { freePort, makeFakeLauncherProject } from "./mock-site-fake-launcher";
 
 const spawned = vi.hoisted(() => ({ at: [] as number[] }));
@@ -42,7 +42,7 @@ const realSleep = (ms: number) => new Promise<void>((r) => realSetTimeout(r, ms)
 afterEach(() => {
   vi.useRealTimers();
   for (const c of children.values()) c.kill("SIGKILL");
-  children.clear();
+  resetMockSites();
   spawned.at.length = 0;
   for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true });
 });

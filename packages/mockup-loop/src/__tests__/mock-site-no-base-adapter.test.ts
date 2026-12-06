@@ -8,7 +8,7 @@
 import * as fs from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import frontendMockupLoop from "../extension.js";
-import { children } from "../mock-site-serve.js";
+import { children, resetMockSites } from "../mock-site-serve.js";
 import { freePort, launchLog, makeFakeLauncherProject, portRefused } from "./mock-site-fake-launcher";
 
 const adapter = vi.hoisted(() => ({ launcher: "" as string, name: "" as string }));
@@ -32,7 +32,7 @@ function fakePi() {
 const roots: string[] = [];
 afterEach(() => {
   for (const c of children.values()) c.kill("SIGKILL");
-  children.clear();
+  resetMockSites();
   delete process.env.FAKE_LOG;
   for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true });
 });

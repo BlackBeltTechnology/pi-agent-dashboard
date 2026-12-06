@@ -12,6 +12,7 @@ import * as path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { validateOptions } from "./options.mjs";
 import { mockSite } from "./plugin.mjs";
+import { GENERATED_ROOT_DIR } from "./root-id.mjs";
 
 /** @typedef {import("./options.mjs").MockSiteUserOptions} MockSiteUserOptions */
 
@@ -25,8 +26,10 @@ const OTHER_TOOLS = [
 const BUILD_ADAPTERS = ["vite"];
 /** The launcher flag each adapter maps a base onto; an adapter without one cannot apply a base (D11 (8)). */
 const BASE_FLAGS = /** @type {Record<string, string>} */ ({ vite: "--base" });
+/** The launcher flag each adapter maps a forced re-optimize onto; a DECLARED launcher script has none (design D5). */
+const FORCE_FLAGS = /** @type {Record<string, string>} */ ({ vite: "--force" });
 const NEXT_STEP = `declare it in package.json: "mockSite": { "launcher": "<script that starts the build tool>", "config": "<app build config>" }, or add a build-tool adapter`;
-export const GENERATED_DIR = path.join("node_modules", ".vite-mock-site");
+export const GENERATED_DIR = GENERATED_ROOT_DIR;
 
 /** @param {string} file */
 function readJson(file) {
@@ -168,7 +171,7 @@ export async function loadOptions(root, vite) {
  * Everything a start needs: options, launcher, app config, and the generated config
  * (rewritten on every call).
  * @param {string} root
- * @returns {Promise<{ ok: true, launcher: string, config: string, generated: string, source: string, optionsFile: string|null, adapter: "vite", baseFlag: string|null } | { ok: false, error: string }>}
+ * @returns {Promise<{ ok: true, launcher: string, config: string, generated: string, source: string, optionsFile: string|null, adapter: "vite", baseFlag: string|null, forceFlag: string|null } | { ok: false, error: string }>}
  */
 export async function prepareMockSite(root) {
   /** @type {MockSiteUserOptions} */
@@ -185,7 +188,9 @@ export async function prepareMockSite(root) {
   const l = resolveLauncher(root, { options });
   if (!l.ok) return l;
   const generated = writeGeneratedConfig(root, { config: l.config, options, optionsFile: file });
-  return { ok: true, launcher: l.launcher, config: l.config, generated, source: l.source, optionsFile: file, adapter: l.adapter, baseFlag: BASE_FLAGS[l.adapter] ?? null };
+  return { ok: true, launcher: l.launcher, config: l.config, generated, source: l.source, optionsFile: file, adapter: l.adapter, baseFlag: BASE_FLAGS[l.adapter] ?? null,
+    // Only Vite's own bin is known to understand `--force`; a declared launcher script may not (D5).
+    forceFlag: /[\\/]vite[\\/]bin[\\/]vite\.js$/.test(l.launcher) ? (FORCE_FLAGS[l.adapter] ?? null) : null };
 }
 
 /**
