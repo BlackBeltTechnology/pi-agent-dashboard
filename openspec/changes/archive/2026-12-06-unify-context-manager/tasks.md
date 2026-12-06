@@ -5,6 +5,8 @@ Each task creates one phase change, with proposal, specs, design and tasks, via
 when `openspec validate <name>` passes and its artifacts are committed.
 Implementation happens inside each phase change, not here.
 
+> **Archived 2026-12-06 with open tasks (human decision).** Tasks 1.2b, 1.3-1.6, 2.1, 2.2, 3.1 and 3.2 are NOT done: their phase changes were never created, so they stay `- [ ]`. To resume, re-plan them as new changes via `plan-proposal` (the design is in `design.md`).
+
 ## 0. Pre-phase research
 
 - [x] 0.1 Triage question-method study: decomposed atomic questions, structured state and learned aggregation, re-run against the 50-window bake-off (`/tmp/von-spike`). Record the result in `docs/research/unified-context-manager-exploration.md` §17. Verify: the research doc carries a comparison table with LOOCV AUC per method.

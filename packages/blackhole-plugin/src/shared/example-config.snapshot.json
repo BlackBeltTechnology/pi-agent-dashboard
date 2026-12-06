@@ -106,7 +106,7 @@
   "providerIdleTimeoutMs": 0,
 
   "memory": true,
-  "sessionFallback": true,
+  "sessionFallback": false,
   "debug": false,
   "debugLog": false,
 
@@ -116,7 +116,7 @@
     "  compactionEngine (blackhole|pi-default) — who handles it",
     "  tailBehavior (pi-default|minimal) — how much stays visible",
     "  midRunCompaction (resume|pause|off) — threshold check during tool loops",
-    "  sessionFallback (true|false) — if false, skip session model as last-resort fallback",
+    "  sessionFallback (true|false) — false by default: opt in to the session model as last-resort fallback",
     "  dropperPressureThreshold (0-1, default 0.70) — pressure relief valve: fraction of reflectorInputMaxTokens where dropper fires even without new data",
     "  providerIdleTimeoutMs (ms, 0=disabled, unset=inherit pi default) — body-idle timeout for background provider streams",
     "",

@@ -60,7 +60,7 @@ export const FIELD_GROUPS: FieldGroup[] = [
       {
         key: "sessionFallback",
         label: "Fall back to the session model",
-        help: "When every configured model is exhausted or cooling down, run the worker on the session's own model instead of skipping it.",
+        help: "When every configured model is exhausted or cooling down, run the worker on the session's own model instead of skipping it. Off by default; opt in to use the session model as a last-resort fallback.",
       },
     ],
   },

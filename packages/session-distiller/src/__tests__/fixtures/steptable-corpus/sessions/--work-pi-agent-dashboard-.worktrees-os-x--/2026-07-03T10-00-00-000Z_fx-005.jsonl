@@ -1,0 +1,6 @@
+{"type":"session","id":"fx-005","timestamp":"2026-07-03T10:00:00.000Z","version":3,"cwd":"/work/pi-agent-dashboard/.worktrees/os-x"}
+{"type":"message","id":"u1","timestamp":"2026-07-03T10:00:01.000Z","message":{"role":"user","content":[{"type":"text","text":"worktree task"}]}}
+{"type":"message","id":"a3","timestamp":"2026-07-03T10:00:02.000Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"call-0-2","name":"bash","arguments":{"command":"npm test"}}]}}
+{"type":"message","id":"r4","timestamp":"2026-07-03T10:00:03.000Z","message":{"role":"toolResult","toolCallId":"call-0-2","toolName":"bash","content":[{"type":"text","text":" Test Files  1 passed (1)\n      Tests  4 passed (4)\n"}],"isError":false}}
+{"type":"message","id":"a6","timestamp":"2026-07-03T10:00:04.000Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"call-0-5","name":"bash","arguments":{"command":"npm test"}}]}}
+{"type":"message","id":"r7","timestamp":"2026-07-03T10:00:05.000Z","message":{"role":"toolResult","toolCallId":"call-0-5","toolName":"bash","content":[{"type":"text","text":"x"}]}}
