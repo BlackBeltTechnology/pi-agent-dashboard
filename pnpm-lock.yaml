@@ -1770,7 +1770,14 @@ importers:
         specifier: ^3.3.3
         version: 3.3.3
 
-  packages/session-distiller: {}
+  packages/session-distiller:
+    dependencies:
+      '@blackbelt-technology/pi-dashboard-shared':
+        specifier: ^0.12.1
+        version: link:../shared
+      tsx:
+        specifier: ^4.21.0
+        version: 4.23.12
 
   packages/shared:
     dependencies:
