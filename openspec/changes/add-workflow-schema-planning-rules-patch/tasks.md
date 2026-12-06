@@ -24,8 +24,8 @@ Blocked by: none
 - [x] 2.3 Edit `.pi/skills/plan-proposal/SKILL.md` step 3: fold each `automated` row into the group owning its behaviour (cited requirement/scenario, else the confirmed seam its observable is reached through, inferred from the row's observable — `test-plan.md` has no seam column); integration group only for cross-group rows; keep category table, exemplar, Triple, manifest reference, fold-completeness and parser-safety rules; allow (preserve, not require) a plain `Blocked by:` line; fix the parser-safety check to compare `openspec list --json` `totalTasks` (the current `openspec status --change <change> --json` emits no task counts, `SKILL.md:199`). Verify the 2.1 assertions pass.
 - [x] 2.4 Add the seams sub-step to the same step 3: when `design.md` has `## Seams under test`, after `scenario-design` returns and before folding, `plan-proposal` asks one `ask_user` confirming the seams and surfacing rows whose observable is reachable through no listed seam; folded tasks name their seam. `scenario-design` (separate package) is not edited. Verify the 2.2 assertions pass.
 - [x] 2.5 Regression (seam: plan-proposal skill text): `spec-collateral-wiring.test.ts` (W1–W4, step-3 re-scan included) and `packages/shared/src/__tests__/explore-mockup-adoption-wiring.test.ts` stay green after the step-3 rewrite (test-plan #S21).
-- [ ] 2.6 manual-only: run `plan-proposal` on a fixture change with groups 1–3, one test-plan row citing group 2 and one citing groups 1+3; the first row's task lands in `## 2.`, the cross row in a final integration group, no group made only of earlier-group tests (test-plan #S22).
-- [ ] 2.7 manual-only: run `plan-proposal` on a fixture whose design lists 2 seams and has one row observable only via a module-internal function; exactly one `ask_user` lists both seams and asks add-seam vs retarget, and no test task exists for that row until answered (test-plan #S23).
+- [x] 2.6 manual-only: run `plan-proposal` on a fixture change with groups 1–3, one test-plan row citing group 2 and one citing groups 1+3; the first row's task lands in `## 2.`, the cross row in a final integration group, no group made only of earlier-group tests (test-plan #S22).
+- [x] 2.7 manual-only: run `plan-proposal` on a fixture whose design lists 2 seams and has one row observable only via a module-internal function; exactly one `ask_user` lists both seams and asks add-seam vs retarget, and no test task exists for that row until answered (test-plan #S23).
 - [x] 2.8 Update the `.pi/skills/plan-proposal` row in `.pi/skills/AGENTS.md` (or its sidecar) with `See change: add-workflow-schema-planning-rules-patch`.
 
 ## 3. This repo runs on pi-spec-driven
@@ -38,7 +38,7 @@ Group-3 verification is manual-only: repo-specific one-time state with no persis
 - [x] 3.2 Add one repo rule to `openspec/config.yaml` under `tasks:`: when `design.md` marks a decision `(durable)`, add a task delegating its promotion into `docs/architecture.md` or `docs/<topic>.md` to DocScribe. manual-only: verify `openspec instructions tasks --change <any> --json` lists it under `rules` (test-plan #S27).
 - [x] 3.3 manual-only: diff `/tmp/os-before.json` against `/tmp/os-after.json` (captured in 3.1): `totalTasks`/`completedTasks` identical for every active change (test-plan #S26).
 - [x] 3.4 Commit `openspec/schemas/pi-spec-driven/`, `openspec/config.yaml` and the pinned `.openspec.yaml` files in one commit.
-- [ ] 3.5 manual-only: draft the next new change in this repo on the patch-3 schema; its artifacts have `## Seams under test`, a `Blocked by:` line under every group, and `(durable)` only on decisions passing the gate (test-plan #S24).
+- [x] 3.5 manual-only: draft the next new change in this repo on the patch-3 schema; its artifacts have `## Seams under test`, a `Blocked by:` line under every group, and `(durable)` only on decisions passing the gate (test-plan #S24).
 
 ## Workflow follow-up
 
