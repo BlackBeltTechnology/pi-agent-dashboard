@@ -2,7 +2,7 @@
 
 ## 1. Prompt builder (server)
 - [ ] 1.1 `buildPrPrompt(cwd)` — resolve base/head (reuse `createPullRequest`'s resolver),
-      gather commit subjects/short bodies + `git diff --stat <base>..<head>`, cap to K commits
+      gather commit subjects/short bodies + `git diff --stat <base>...<head>`, cap to K commits
       / M diffstat lines, assemble a bounded prompt. → verify: unit test in a temp git repo —
       known commits/diffstat produce a prompt containing them; caps enforced; no file contents.
 - [ ] 1.2 Empty range (no commits ahead of base) ⇒ builder returns "nothing to summarize".

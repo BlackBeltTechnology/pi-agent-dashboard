@@ -72,15 +72,16 @@ export interface PrSuggestDeps {
 export type PrSuggestReason = "model_unavailable" | "model_error" | "timeout" | "git_error" | "nothing_to_summarize";
 
 const PR_SUGGEST_TIMEOUT_MS = 30_000;
+const PR_TITLE_MAX = 72;
 const PR_SUGGEST_SYSTEM =
   "You write GitHub pull request text from a commit log and diffstat. "
-  + "Reply with the PR title on the first line (max 72 chars, imperative, no quotes or prefixes), "
+  + `Reply with the PR title on the first line (max ${PR_TITLE_MAX} chars, imperative, no quotes or prefixes), `
   + "a blank line, then a concise markdown summary of what changed and why. No preamble.";
 
 /** Split a completion into `{title, body}`; `null` when it carries no title. */
 function parsePrSuggestion(text: string): { title: string; body: string } | null {
   const lines = text.trim().split("\n");
-  const title = (lines.shift() ?? "").replace(/^#+\s*/, "").replace(/^title:\s*/i, "").replace(/^["'`]+|["'`]+$/g, "").trim().slice(0, 100);
+  const title = (lines.shift() ?? "").replace(/^#+\s*/, "").replace(/^title:\s*/i, "").replace(/^["'`]+|["'`]+$/g, "").trim().slice(0, PR_TITLE_MAX);
   if (!title) return null;
   return { title, body: lines.join("\n").trim() };
 }

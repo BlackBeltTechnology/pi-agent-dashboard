@@ -289,6 +289,27 @@ describe("S60 the deadline is enforced in the CLI", () => {
   });
 });
 
+describe("a reviewer that delivers its reply but does not exit", () => {
+  it("the reply is accepted once the settle grace passes, and nobody survives", () => {
+    const fx = fixture({ body: ['echo $$ > "$D/stub.pid"', 'cat "$D/reply.md"', "sleep 60"].join("\n") });
+    fx.env.OPENSPEC_PIPELINE_REVIEW_SETTLE_MS = "300";
+    const t0 = Date.now();
+    const r = fx.run();
+    expect(r.status, r.stderr).toBe(0);
+    expect(Date.now() - t0).toBeLessThan(15_000);
+    expect(r.stdout).toContain("VERDICT: pass");
+    expect(alive(pidOf(fx, "stub.pid"))).toBe(false);
+  });
+
+  it("a lingering process with NO verdict is still a timeout", () => {
+    const fx = fixture({ config: { review: { local: { timeoutMs: 500 } } }, body: "echo partial output\nsleep 60" });
+    fx.env.OPENSPEC_PIPELINE_REVIEW_SETTLE_MS = "300";
+    const r = fx.run();
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toMatch(/timeout/i);
+  });
+});
+
 describe("S61 a reviewer that mutates the tree fails the round", () => {
   it("names leak.txt and does not parse the (perfect) reply", () => {
     const fx = fixture({ body: 'echo leaked > leak.txt\ncat "$D/reply.md"' });
