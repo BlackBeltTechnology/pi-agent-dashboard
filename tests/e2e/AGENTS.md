@@ -19,6 +19,7 @@ One row per file.
 | `archive-service-sessions-on-end.spec.ts` | → `archive-service-sessions-on-end.spec.ts.AGENTS.md` |
 | `archived-attachment.spec.ts` | → `archived-attachment.spec.ts.AGENTS.md` |
 | `archived-session-view.spec.ts` | → `archived-session-view.spec.ts.AGENTS.md` |
+| `browser-tool-screenshot.spec.ts` | L3 (#BF1): stub `agent-browser` via `docker exec -u root`, faux `browser-screenshot` scenario; the bridge `browser` tool's screenshot renders as an inline image and survives reload. See change: add-dashboard-browser-tool. |
 | `canvas-chip-tray-overlay.spec.ts` | L3 canvas chip tray in the composer-column slot (`composer-s… → see `canvas-chip-tray-overlay.spec.ts.AGENTS.md` |
 | `canvas-egress-banner.spec.ts` | L3 |
 | `canvas-loopback-url-chip.spec.ts` | L3 |
@@ -221,7 +222,7 @@ One row per file.
 | `security-pair-link.spec.ts` | → `security-pair-link.spec.ts.AGENTS.md` |
 | `paging-empty-reply-exhausted.spec.ts` | → `paging-empty-reply-exhausted.spec.ts.AGENTS.md` |
 | `paging-exhausted-reconnect-rearm.spec.ts` | → `paging-exhausted-reconnect-rearm.spec.ts.AGENTS.md` |
-| `pi-1-7-floor-smoke.spec.ts` | → `pi-1-7-floor-smoke.spec.ts.AGENTS.md` |
+| `pi-1-8-floor-smoke.spec.ts` | → `pi-1-8-floor-smoke.spec.ts.AGENTS.md` |
 | `pi-runtime.spec.ts` | → `pi-runtime.spec.ts.AGENTS.md` |
 | `pi-runtime-picker.spec.ts` | → `pi-runtime-picker.spec.ts.AGENTS.md` |
 | `plugin-hash-parity.spec.ts` | → `plugin-hash-parity.spec.ts.AGENTS.md` |

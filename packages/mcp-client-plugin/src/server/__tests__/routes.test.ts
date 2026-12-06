@@ -151,6 +151,33 @@ describe("mcp-client routes", () => {
     expect(res.json().error).toBe("invalid-entry");
   });
 
+  // update-pi-core-1-8-adopt-apis (test-plan #E14): pi 1.8.0 skips a server whose
+  // `protocol` is not "auto" / "2026-07-28", so the write refuses it; a valid
+  // value is written verbatim.
+  it("#E14: PUT with protocol bogus is refused naming protocol, no write; 2026-07-28 is written verbatim", async () => {
+    const before = h.io.files.get(GLOBAL);
+    const bad = await h.app.inject({
+      method: "PUT",
+      url: "/api/mcp-client/servers/srv",
+      payload: { scope: "global", entry: { url: "https://h/mcp", protocol: "bogus" } },
+    });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json().fields).toContain("protocol");
+    expect(h.io.writes).toHaveLength(0);
+    expect(h.io.files.get(GLOBAL)).toBe(before);
+
+    const ok = await h.app.inject({
+      method: "PUT",
+      url: "/api/mcp-client/servers/srv",
+      payload: { scope: "global", entry: { url: "https://h/mcp", protocol: "2026-07-28" } },
+    });
+    expect(ok.statusCode).toBe(200);
+    expect(JSON.parse(h.io.files.get(GLOBAL) as string).mcpServers.srv).toEqual({
+      url: "https://h/mcp",
+      protocol: "2026-07-28",
+    });
+  });
+
   it("DELETE returns the removed raw entry", async () => {
     const res = await h.app.inject({ method: "DELETE", url: "/api/mcp-client/servers/a?scope=global" });
     expect(res.statusCode).toBe(200);

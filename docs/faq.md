@@ -2141,11 +2141,11 @@ Cross-refs:
 
 ## Why does /ctx-stats work in some sessions but not others?
 
-Now works in every session kind. Extension commands dispatch in-process via `pi.sendUserMessage(text, {expandPromptTemplates: true, deliverAs})` (step 9), ungated (pi 1.7.0 lockstep floor). No session-kind probe, no keeper UDS route.
+Now works in every session kind. Extension commands dispatch in-process via `pi.sendUserMessage(text, {expandPromptTemplates: true, deliverAs})` (step 9), ungated (pi 1.8.0 lockstep floor). No session-kind probe, no keeper UDS route.
 
 Pi runs `_tryExecuteExtensionCommand` FIRST — before its compaction guard, before `streamingBehavior` — so headless, tmux, terminal and user-launched sessions all dispatch the same way. `deliverAs` is inert for an extension command.
 
-Below the floor: no per-feature gate. A session running a pi below `piCompatibility.minimum` (1.7.0) shows the generic `piBelowFloor` warning on the session card + chat header; dispatch itself is ungated.
+Below the floor: no per-feature gate. A session running a pi below `piCompatibility.minimum` (1.8.0) shows the generic `piBelowFloor` warning on the session card + chat header; dispatch itself is ungated.
 
 Retired by change `retire-slash-dispatch-via-expand-prompt-templates`: Path B (`pi.dispatchCommand`, never shipped upstream), Path C (headless RPC via keeper UDS), Path D (tmux / Windows Terminal error). Keeper sidecar UNCHANGED — still the durable owner of pi's stdin across dashboard restarts.
 
@@ -5187,3 +5187,24 @@ Key sent to project-less host. Some models 404 there.
 - Key check runs under that `baseUrl`. 404 → "model or region not available".
 
 See change: add-provider-advanced-settings.
+
+## Browser tool: migrating from npm:pi-agent-browser
+
+Bridge ships own `browser` tool. Replaces `npm:pi-agent-browser`.
+
+Migrate:
+- Install CLI: `npm install -g agent-browser && agent-browser install`. Floor: agent-browser >= 0.41.2. Never auto-installed.
+- Remove `npm:pi-agent-browser` from `packages` in `~/.pi/agent/settings.json`.
+- Keep it only if bridge off (`bridge.enabled=false` or `PI_DASHBOARD_BRIDGE=off`) or `PI_DASHBOARD_BROWSER_TOOL=off`.
+- While `npm:pi-agent-browser` is still installed, the bridge tool does not register; warning names the package; old tool stays active.
+
+Rollback:
+- Set `PI_DASHBOARD_BROWSER_TOOL=off`.
+- Re-add `npm:pi-agent-browser` to `packages`.
+
+Notes:
+- Older CLI refused. Bypass `PI_BROWSER_ALLOW_OLD_CLI=1`.
+- Each pi session gets own daemon. Shutdown closes own session only.
+- Windows: not supported yet.
+
+See change: add-dashboard-browser-tool.
