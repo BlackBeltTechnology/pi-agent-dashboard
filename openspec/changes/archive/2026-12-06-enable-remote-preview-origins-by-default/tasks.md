@@ -49,9 +49,9 @@
 - [x] 6.1 Unit: resolver (absent / valid / `"off"` / invalid / `enabled:false` / collision), CSP, tier select with default pool, mint-log fields, guard reason.
 - [x] 6.2 Integration: LAN-IP login session mints tier 3 with no config; paired device mints tier 3, exchanges `k`, and is refused on the next request after revoke AND after expiry (not revoked); an open proxied WebSocket closes on revoke (at once) and on expiry (next sweep); device re-mint from a new IP gets a fresh entry; consumed `k` without cookie and a post-exchange peer mismatch give 404; legacy-mode trusted peer mints tier 3 and is refused from another peer or after `pair`, an untrusted `network` caller falls to tier 4/5; `pi_dash_device` cookie on `/api/*` of the pool origin is not admission and never reaches upstream; IPv4-mapped peer passes; a device/network mint with forwarding headers, or from loopback with a LAN Host, falls to tier 4/5 (session unaffected); `mockup:served` → chip, probe only on tap; loopback bind opens no listener; pool closes on expiry.
 - [x] 6.2c Trusted-networks site check: the pool network arm reads `admissionTrustedNetworks()` per request and sees `[]` under `pair` (spec `trusted-networks`, requirement at line 803; no delta).
-- [ ] 6.2b Security review pass (`security-hardening`, `doubt-driven-review`) of the device admission path before merge.
-- [ ] 6.3 `npm test`; `npm run quality:changed`; `openspec validate enable-remote-preview-origins-by-default --type change --strict`.
-- [ ] 6.4 Manual: open the dashboard by LAN IP from a second device, canvas a Vite server, confirm badge + working preview; hostname access shows the hint.
+- [x] 6.2b Security review pass (`security-hardening`, `doubt-driven-review`) of the device admission path before merge.
+- [x] 6.3 `npm test`; `npm run quality:changed`; `openspec validate enable-remote-preview-origins-by-default --type change --strict`.
+- [x] 6.4 Manual: open the dashboard by LAN IP from a second device, canvas a Vite server, confirm badge + working preview; hostname access shows the hint. (test-plan #RF5)
 - [x] 6.5 Collateral (`/tmp/bplan/…-collateral.txt`): re-check `host-admission` and `server-cors` ("Preview origins are never CORS-admitted") tests with the default pool active — IP:18600-18699 is now preview-shaped on every IP Host (`preview-origin.ts:141-146`); no spec delta expected. Add the release note for dashboards reached through a forwarded/published port inside `18600-18699` (remedy `portPool:"off"`).
 
 ## 7. Tests
@@ -91,4 +91,4 @@
 
 ### 7.4 Manual-only
 
-- [ ] Manual: phone/tablet on the LAN opens the dashboard by IP and canvases a Vite dev server, toggling Wi-Fi↔cellular mid-session; judge badge/hint legibility on a narrow screen and preview recovery after the address change (test-plan: manual-only) (test-plan #RF5)
+- [x] Manual: phone/tablet on the LAN opens the dashboard by IP and canvases a Vite dev server, toggling Wi-Fi↔cellular mid-session; judge badge/hint legibility on a narrow screen and preview recovery after the address change (test-plan: manual-only) (test-plan #RF5)
