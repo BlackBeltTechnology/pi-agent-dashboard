@@ -3,12 +3,13 @@
 // `CHASSIS_HOOKS`, each first computing/advancing the per-session state
 // (state.ts), then dispatching consumers only while `active`. The registry holds the
 // providers; `before_agent_start` runs the injection owner (injection.ts) while `active`.
-// See change: context-manager-kernel (tasks 3.6, 5.6, 7.9).
+// See change: context-manager-kernel (tasks 3.6, 5.6, 7.9, 8.5).
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { bindConsumers, type ChassisGate, registerChassis } from "./chassis.js";
 import { resolveEnabled } from "./config.js";
 import { createInjection } from "./injection.js";
 import { hasDocsProvider, installRegistry, REGISTRY_VERSION } from "./registry.js";
+import { lessonsOnShutdown, lessonsOnToolResult } from "./scopes.js";
 import { createKernelState, getSessionState, type KernelCtx, type KernelPi, ownsTool, resolveState } from "./state.js";
 
 export interface KernelOptions {
@@ -37,6 +38,8 @@ export function createKernel(options: KernelOptions = {}): (pi: ExtensionAPI) =>
     };
     registerChassis(pi as unknown as Parameters<typeof registerChassis>[0], gate, (sm) => registry.slots.delete(sm), {
       before_agent_start: createInjection() as never,
+      tool_result: lessonsOnToolResult as never, // lessons write consumer (K6.1); returns nothing
+      session_shutdown: lessonsOnShutdown as never, // release + bounded close of lessons.db (K6.2)
     });
     pi.registerCommand("context", {
       description: "Context manager: `/context status`",

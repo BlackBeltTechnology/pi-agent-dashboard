@@ -1,0 +1,732 @@
+// Scopes (K6): the scope registry and the `lessons` store.
+//   - `lessons` = `<root>/.pi/dashboard/context_manager/lessons.db`, `<root>` the git toplevel of the
+//     session cwd (cwd fallback). Roots: `lessons:project` = `<root>/.pi/lessons/`, `lessons:global`
+//     = `~/.pi/agent/lessons/`. A scope is *configured* when a root directory exists.
+//   - Building (K6.1): an absent db is built through kb's atomic first-index path (`runIndexAtomic`,
+//     never opened-to-create), coalesced in-process by canonical path on a `Symbol.for` map and guarded
+//     across processes by `<lessons.db>.build-claim` (exclusive create, 10 s touch, live only while
+//     touched within 30 s and its PID is alive on this host). The claim holder first removes every
+//     foreign `<lessons.db>.tmp-<pid>` (+ `-wal`/`-shm`). Later passes are incremental `indexSource`
+//     walks on a connection with `busy_timeout` 0: `SQLITE_BUSY` is retried by timer backoff
+//     (25 → 400 ms) within the freshness budget, then deferred (one warning per session).
+//   - Searches await a pending build/reindex within `KB_FRESHNESS_BUDGET_MS` and the call's signal:
+//     cold expiry = `building`, warm expiry = `stale`. Expiry/abort abandon the wait, never the job.
+//   - Retrieval (K6.2): `queryWorkerHost().run` with `workerOnly`, `owner`, `signal` and
+//     `KB_QUERY_TIMEOUT_MS`; nothing searches on the session thread.
+//   - Shutdown (per session): `release(owner)`, drop interest in builds/reindexes (a job is aborted when
+//     no session is interested), `closeDb` (no hold) for at most 2,000 ms; never `shutdown()`, never a
+//     delete. `purgeLessons(root)` is the only delete path (deletion barrier: `closeDb` + `hold`).
+// See change: context-manager-kernel (tasks 8.1–8.5).
+import { execFile } from "node:child_process";
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, unlinkSync, utimesSync, writeSync } from "node:fs";
+import { homedir, hostname } from "node:os";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import {
+  BUILDING_LINE,
+  beginForcedSource,
+  enrichHits,
+  type FetchRequest,
+  indexOptionsFromConfig,
+  indexSource,
+  type KbHit,
+  KbIndexAborted,
+  loadConfig,
+  type QueryOutcome,
+  queryWorkerHost,
+  type RenderedFetch,
+  runIndexAtomic,
+  type SearchRequest,
+  SqliteFtsStore,
+  searchOptsFromConfig,
+  sourceGateIsStale,
+  stampPass,
+  stampSource,
+} from "@blackbelt-technology/pi-dashboard-kb";
+import { getRegistry } from "./registry.js";
+import type { KernelCtx } from "./state.js";
+
+export { BUILDING_LINE };
+
+// --- model-facing lines (mirror of kb-extension's `reindex.ts`; the kernel never imports kb-extension) ---
+export const STALE_LINE = "(index refresh still running — results may be stale)";
+export const CANCELLED_LINE = "(cancelled — no results retrieved)";
+
+// --- registry ---
+
+export type ScopeName = "docs" | "lessons" | "sessions" | "web" | "git";
+/** `provider`: kb-extension's code through the registry slot; `store`: a database of the kernel; `none`: registered, nothing behind it. */
+export const SCOPES: Readonly<Record<ScopeName, { source: "provider" | "store" | "none" }>> = {
+  docs: { source: "provider" },
+  lessons: { source: "store" },
+  sessions: { source: "none" }, // phase 2 (D9)
+  web: { source: "none" }, // phase 4 (D8)
+  git: { source: "provider" },
+};
+
+/** Scope outcome union (K7). */
+export type ScopeOutcome = "ok" | "stale" | "building" | "timeout" | "failed" | "cancelled" | "unavailable" | "empty";
+export interface ScopeSearchResult {
+  outcome: ScopeOutcome;
+  hits: KbHit[];
+  /** The exact line printed for the outcome, when it has one. */
+  status?: string;
+}
+export interface ScopeGetResult {
+  outcome: ScopeOutcome;
+  rendered?: RenderedFetch;
+  status?: string;
+}
+/** `owner` is the session's `SessionManager` (what `release(owner)` cancels). */
+export interface ScopeCall {
+  cwd: string;
+  owner: object;
+  signal?: AbortSignal;
+}
+export interface ScopeSearchArgs {
+  query: string;
+  limit?: number;
+  docType?: string;
+}
+
+// --- env (mirror of kb-extension `reindex.ts`) ---
+
+const DEFAULT_FRESHNESS_BUDGET_MS = 1500;
+const MAX_FRESHNESS_BUDGET_MS = 60_000;
+/** `KB_FRESHNESS_BUDGET_MS`: strict non-negative integer, `0` = never wait, clamped; anything else → default. */
+function freshnessBudgetMs(): number {
+  const v = (process.env.KB_FRESHNESS_BUDGET_MS ?? "").trim();
+  return /^\d+$/.test(v) ? Math.min(Number(v), MAX_FRESHNESS_BUDGET_MS) : DEFAULT_FRESHNESS_BUDGET_MS;
+}
+/** `KB_QUERY_TIMEOUT_MS`: strict integer clamped to [1000, 600000]; anything else → 60000. */
+function queryTimeoutMs(): number {
+  const v = (process.env.KB_QUERY_TIMEOUT_MS ?? "").trim();
+  return /^\d+$/.test(v) ? Math.min(600_000, Math.max(1000, Number(v))) : 60_000;
+}
+
+// --- paths ---
+
+const LESSONS_DB_PARTS = [".pi", "dashboard", "context_manager", "lessons.db"] as const;
+const BUILD_CLAIM_SUFFIX = ".build-claim";
+const CLAIM_LIVE_MS = 30_000;
+const CLAIM_TOUCH_MS = 10_000;
+const SHUTDOWN_CLOSE_CAP_MS = 2000;
+const REINDEX_DEBOUNCE_MS = 500;
+const BUSY_BACKOFF_START_MS = 25;
+const BUSY_BACKOFF_MAX_MS = 400;
+const MARKDOWN_RE = /\.(md|mdx|markdown)$/i;
+
+export const lessonsDb = (root: string): string => join(root, ...LESSONS_DB_PARTS);
+export const claimPath = (db: string): string => `${db}${BUILD_CLAIM_SUFFIX}`;
+
+const realOrSelf = (p: string): string => {
+  try {
+    return realpathSync(p);
+  } catch {
+    return p;
+  }
+};
+
+const roots = new Map<string, Promise<string>>();
+/** `<root>`: the git toplevel of `cwd` (`git rev-parse --show-toplevel`), else `cwd`; canonical (realpath). Cached per cwd. */
+export function resolveRoot(cwd: string): Promise<string> {
+  let p = roots.get(cwd);
+  if (!p) {
+    p = new Promise<string>((done) => {
+      const fallback = realOrSelf(cwd);
+      if (!existsSync(cwd)) return done(fallback);
+      execFile("git", ["rev-parse", "--show-toplevel"], { cwd, timeout: 5000 }, (err, stdout) => {
+        const top = err ? "" : String(stdout).trim();
+        done(top ? realOrSelf(top) : fallback);
+      });
+    });
+    roots.set(cwd, p);
+  }
+  return p;
+}
+
+export interface LessonsRoot {
+  id: "lessons:project" | "lessons:global";
+  dir: string;
+}
+/** Both lessons root directories (existing or not). */
+export const lessonsRootDirs = (root: string): LessonsRoot[] => [
+  { id: "lessons:project", dir: join(root, ".pi", "lessons") },
+  { id: "lessons:global", dir: join(homedir(), ".pi", "agent", "lessons") },
+];
+
+export interface LessonsTarget {
+  root: string;
+  db: string;
+  /** The configured roots: those whose directory exists (canonical paths). */
+  dirs: LessonsRoot[];
+}
+/** The lessons target of a cwd; `dirs` is empty when the scope is not configured. */
+export async function lessonsTarget(cwd: string): Promise<LessonsTarget> {
+  const root = await resolveRoot(cwd);
+  const dirs = lessonsRootDirs(root)
+    .filter((d) => existsSync(d.dir))
+    .map((d) => ({ ...d, dir: realOrSelf(d.dir) }));
+  return { root, db: lessonsDb(root), dirs };
+}
+
+// --- build claim ---
+
+interface Claim {
+  pid: number;
+  hostname: string;
+  startedAt: number;
+}
+function isProcessAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0); // ban:process-kill-ok signal 0 = liveness probe only
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException)?.code === "EPERM";
+  }
+}
+function readClaim(path: string): Claim | null {
+  try {
+    const c = JSON.parse(readFileSync(path, "utf8")) as Partial<Claim>;
+    return typeof c.pid === "number" ? { pid: c.pid, hostname: String(c.hostname ?? ""), startedAt: Number(c.startedAt ?? 0) } : null;
+  } catch {
+    return null;
+  }
+}
+/** The live claim of ANOTHER process, or null. Live = touched within 30 s and (on this host) its PID alive. */
+export function liveForeignClaim(db: string, now = Date.now()): Claim | null {
+  const path = claimPath(db);
+  let mtime: number;
+  try {
+    mtime = statSync(path).mtimeMs;
+  } catch {
+    return null;
+  }
+  if (now - mtime > CLAIM_LIVE_MS) return null;
+  const claim = readClaim(path);
+  if (!claim) return { pid: 0, hostname: "", startedAt: 0 }; // just created, content not written yet
+  if (claim.hostname === hostname() && (claim.pid === process.pid || !isProcessAlive(claim.pid))) return null;
+  return claim;
+}
+/** Take the claim (exclusive create); a stale claim is removed and re-claimed. */
+function acquireClaim(db: string): { mine: true } | { mine: false; pid: number } {
+  const path = claimPath(db);
+  mkdirSync(dirname(db), { recursive: true });
+  for (let i = 0; i < 3; i++) {
+    try {
+      const fd = openSync(path, "wx");
+      try {
+        writeSync(fd, JSON.stringify({ pid: process.pid, hostname: hostname(), startedAt: Date.now() } satisfies Claim));
+      } finally {
+        closeSync(fd);
+      }
+      return { mine: true };
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException)?.code !== "EEXIST") throw e;
+      const live = liveForeignClaim(db);
+      if (live) return { mine: false, pid: live.pid };
+      try {
+        unlinkSync(path);
+      } catch {}
+    }
+  }
+  throw new Error("lessons build claim is contended");
+}
+function releaseClaim(db: string): void {
+  const path = claimPath(db);
+  if (readClaim(path)?.pid !== process.pid) return; // replaced as stale: not ours to remove
+  try {
+    unlinkSync(path);
+  } catch {}
+}
+/** Remove every `<db>.tmp-<pid>` (+ `-wal`/`-shm`) whose PID is not ours: only a claim holder builds. */
+function sweepForeignTemps(db: string): void {
+  const prefix = `${basename(db)}.tmp-`;
+  let entries: string[] = [];
+  try {
+    entries = readdirSync(dirname(db));
+  } catch {}
+  for (const e of entries) {
+    if (!e.startsWith(prefix)) continue;
+    const pid = Number(e.slice(prefix.length).split(/[.-]/)[0]);
+    if (!Number.isInteger(pid) || pid === process.pid) continue;
+    try {
+      unlinkSync(join(dirname(db), e));
+    } catch {}
+  }
+}
+
+// --- shared state: jobs per canonical db path (process-global, `Symbol.for`) ---
+
+type JobEnd = { kind: "done" } | { kind: "deferred" } | { kind: "foreign"; pid: number } | { kind: "aborted" } | { kind: "failed"; error: Error };
+interface Job {
+  kind: "build" | "reindex";
+  promise: Promise<JobEnd>;
+  controller: AbortController;
+  /** Sessions that started or joined the job; it is aborted when the last one leaves. */
+  interested: Set<object>;
+}
+interface Shared {
+  db: string;
+  root: string;
+  job?: Job;
+  /** A write happened since the running/last job started, or a pass was deferred/failed/aborted: the next trigger or search reindexes. */
+  dirty: boolean;
+  pending?: { timer: ReturnType<typeof setTimeout>; owners: Set<object> };
+  /** A purge is deleting the directory: searches resolve `cancelled` and nothing reopens the db. */
+  purging: boolean;
+}
+interface Session {
+  /** Databases this session touched (what its shutdown releases). */
+  dbs: Set<string>;
+  /** Databases whose first pass of this session is done. */
+  synced: Set<string>;
+  warnedBusy: boolean;
+}
+
+const BUILDS_KEY = Symbol.for("pi-dashboard.context-manager.lessons-builds.v1");
+const shareds = ((globalThis as Record<symbol, Map<string, Shared> | undefined>)[BUILDS_KEY] ??= new Map<string, Shared>());
+const sessions = new WeakMap<object, Session>();
+
+function sharedFor(root: string): Shared {
+  const db = lessonsDb(root);
+  let sh = shareds.get(db);
+  if (!sh) {
+    sh = { db, root, dirty: false, purging: false };
+    shareds.set(db, sh);
+  }
+  return sh;
+}
+function sessionOf(owner: object): Session {
+  let s = sessions.get(owner);
+  if (!s) {
+    s = { dbs: new Set(), synced: new Set(), warnedBusy: false };
+    sessions.set(owner, s);
+  }
+  return s;
+}
+
+const isBusy = (e: unknown): boolean => {
+  const err = e as { errcode?: unknown; message?: unknown };
+  return err?.errcode === 5 || err?.errcode === 6 || /SQLITE_BUSY|database is locked/i.test(String(err?.message ?? ""));
+};
+const asError = (e: unknown): Error => (e instanceof Error ? e : new Error(String(e)));
+const sleep = (ms: number, signal: AbortSignal): Promise<void> =>
+  new Promise((done) => {
+    const t = setTimeout(done, ms);
+    t.unref?.();
+    signal.addEventListener("abort", () => (clearTimeout(t), done()), { once: true });
+  });
+
+const warnInstallFailure = (line: string): void => {
+  if (line.includes("install-failed")) console.warn(line);
+};
+
+/** The first build: claim → sweep foreign temps → `runIndexAtomic` → release the claim. */
+async function runBuild(sh: Shared, signal: AbortSignal): Promise<JobEnd> {
+  const claim = acquireClaim(sh.db);
+  if (!claim.mine) return { kind: "foreign", pid: claim.pid };
+  const beat = setInterval(() => {
+    try {
+      const now = new Date();
+      utimesSync(claimPath(sh.db), now, now);
+    } catch {}
+  }, CLAIM_TOUCH_MS);
+  beat.unref?.();
+  try {
+    if (existsSync(sh.db)) return { kind: "done" }; // another process installed it while we claimed
+    const { dirs } = await lessonsTarget(sh.root);
+    if (!dirs.length) return { kind: "done" };
+    sweepForeignTemps(sh.db);
+    const cfg = loadConfig(sh.root);
+    await runIndexAtomic({
+      dbPath: sh.db,
+      sources: dirs.map((d) => ({ id: d.id, dir: d.dir })),
+      indexOpts: indexOptionsFromConfig(cfg, { respectGitignore: false, signal }),
+      gate: cfg,
+      log: warnInstallFailure,
+    });
+    return { kind: "done" };
+  } catch (e) {
+    return signal.aborted || e instanceof KbIndexAborted ? { kind: "aborted" } : { kind: "failed", error: asError(e) };
+  } finally {
+    clearInterval(beat);
+    releaseClaim(sh.db);
+  }
+}
+
+/** One incremental pass over the existing db, write handle with `busy_timeout` 0. */
+async function reindexOnce(sh: Shared, signal: AbortSignal): Promise<void> {
+  const { dirs } = await lessonsTarget(sh.root);
+  if (!dirs.length) return;
+  const cfg = loadConfig(sh.root);
+  let store: SqliteFtsStore | undefined;
+  try {
+    store = new SqliteFtsStore(sh.db, { busyTimeoutMs: 0 });
+    store.init();
+    let failure: unknown;
+    for (const d of dirs) {
+      try {
+        const force = sourceGateIsStale(store, cfg, d.id);
+        const st = await indexSource(store, { root: d.id, dir: d.dir }, indexOptionsFromConfig(cfg, { force, respectGitignore: false, signal, onFirstBatch: force ? beginForcedSource(store, d.id) : undefined }));
+        if (!st.missing) stampSource(store, cfg, d.id);
+      } catch (e) {
+        if (signal.aborted || e instanceof KbIndexAborted || isBusy(e)) throw e;
+        failure ??= e; // one root failing must not stop the other; reported after the loop
+      }
+    }
+    stampPass(store, cfg);
+    if (failure !== undefined) throw failure;
+  } finally {
+    try {
+      store?.close();
+    } catch {}
+  }
+}
+
+/** A failed pass as a job end, or `null` when it is `SQLITE_BUSY` (retried). */
+function endOfFailure(e: unknown, signal: AbortSignal): JobEnd | null {
+  if (signal.aborted || e instanceof KbIndexAborted) return { kind: "aborted" };
+  return isBusy(e) ? null : { kind: "failed", error: asError(e) };
+}
+
+/** Incremental reindex; `SQLITE_BUSY` is retried by timer backoff until the freshness budget ends, then deferred. */
+async function runReindex(sh: Shared, signal: AbortSignal): Promise<JobEnd> {
+  const deadline = Date.now() + freshnessBudgetMs();
+  let delay = BUSY_BACKOFF_START_MS;
+  for (;;) {
+    try {
+      await reindexOnce(sh, signal);
+      return { kind: "done" };
+    } catch (e) {
+      const end = endOfFailure(e, signal);
+      if (end) return end;
+      if (Date.now() + delay > deadline) return { kind: "deferred" };
+      await sleep(delay, signal);
+      if (signal.aborted) return { kind: "aborted" };
+      delay = Math.min(delay * 2, BUSY_BACKOFF_MAX_MS);
+    }
+  }
+}
+
+/** Bookkeeping when a job ends: the next trigger retries anything but a clean pass; a deferral warns once per interested session. */
+function onJobEnd(sh: Shared, job: Job, end: JobEnd): void {
+  if (sh.job === job) sh.job = undefined;
+  if (end.kind !== "done" && end.kind !== "foreign") sh.dirty = true;
+  if (end.kind === "failed") console.warn(`[context-manager] lessons ${job.kind} failed: ${end.error.message}`);
+  if (end.kind !== "deferred") return;
+  for (const o of job.interested) {
+    const ses = sessions.get(o);
+    if (!ses || ses.warnedBusy) continue;
+    ses.warnedBusy = true;
+    console.warn("[context-manager] lessons reindex deferred (index busy)");
+  }
+}
+
+function startJob(sh: Shared, owner: object): Job {
+  const controller = new AbortController();
+  const kind = existsSync(sh.db) ? "reindex" : "build";
+  const job: Job = { kind, controller, interested: new Set([owner]), promise: undefined as never };
+  sh.dirty = false; // this pass covers every write so far
+  job.promise = (kind === "build" ? runBuild(sh, controller.signal) : runReindex(sh, controller.signal))
+    .catch((e): JobEnd => ({ kind: "failed", error: asError(e) }))
+    .then((end) => (onJobEnd(sh, job, end), end));
+  sh.job = job;
+  return job;
+}
+
+type Wait = JobEnd["kind"] | "timeout" | "cancelled";
+/** Race the job against the budget and the call's signal. Expiry/abort abandon the wait, never the job. */
+function waitJob(job: Job, budgetMs: number, signal: AbortSignal | undefined): Promise<{ wait: Wait; end?: JobEnd }> {
+  if (budgetMs <= 0) return Promise.resolve({ wait: "timeout" });
+  return new Promise((done) => {
+    let settled = false;
+    const finish = (r: { wait: Wait; end?: JobEnd }) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      done(r);
+    };
+    const timer = setTimeout(() => finish({ wait: "timeout" }), budgetMs);
+    timer.unref?.();
+    const onAbort = () => finish({ wait: "cancelled" });
+    signal?.addEventListener("abort", onAbort, { once: true });
+    void job.promise.then((end) => finish({ wait: end.kind, end })); // never rejects
+  });
+}
+
+type Fresh = { status: "fresh" } | { status: "stale" } | { status: "building" } | { status: "cancelled" } | { status: "failed"; error: Error };
+
+/** The job this call waits on: the running one, else a new one when the db is absent, dirty or (search) not yet walked by this session. */
+function pickJob(sh: Shared, ses: Session, owner: object, mode: "always" | "if-empty"): Job | "building" | undefined {
+  if (sh.job) return sh.job;
+  if (!existsSync(sh.db)) return liveForeignClaim(sh.db) ? "building" : startJob(sh, owner);
+  return sh.dirty || (mode === "always" && !ses.synced.has(sh.db)) ? startJob(sh, owner) : undefined;
+}
+
+/** A finished wait as a freshness verdict (cold expiry = `building`, warm = `stale`). */
+function verdict(wait: Wait, end: JobEnd | undefined, db: string): Fresh {
+  const cold = !existsSync(db);
+  switch (wait) {
+    case "cancelled":
+    case "aborted":
+      return { status: "cancelled" };
+    case "foreign":
+      return { status: "building" };
+    case "timeout":
+      return { status: cold ? "building" : "stale" };
+    case "failed":
+      return cold && end?.kind === "failed" ? { status: "failed", error: end.error } : { status: "stale" };
+    case "deferred":
+      return { status: "stale" };
+    default:
+      return { status: "fresh" };
+  }
+}
+
+/**
+ * Bring `lessons.db` up to date for this call, bounded by the freshness budget and the signal.
+ * `always` (search): the session's first pass, a dirty db, or a join of the running job.
+ * `if-empty` (get): a dirty db or a running job is joined; a warm db is not walked otherwise.
+ */
+async function ensureFresh(sh: Shared, call: ScopeCall, mode: "always" | "if-empty"): Promise<Fresh> {
+  const { owner, signal } = call;
+  const ses = sessionOf(owner);
+  ses.dbs.add(sh.db);
+  if (signal?.aborted || sh.purging) return { status: "cancelled" };
+  if (sh.pending) {
+    clearTimeout(sh.pending.timer); // a debounced reindex is pending: read-after-write runs it now
+    sh.pending = undefined;
+  }
+  const budget = freshnessBudgetMs();
+  const t0 = Date.now();
+  for (;;) {
+    const job = pickJob(sh, ses, owner, mode);
+    if (job === "building") return { status: "building" };
+    if (!job) return { status: "fresh" };
+    job.interested.add(owner);
+    const { wait, end } = await waitJob(job, Math.max(0, budget - (Date.now() - t0)), signal);
+    if (wait !== "done") return verdict(wait, end, sh.db);
+    ses.synced.add(sh.db);
+    if (!sh.dirty || sh.purging || Date.now() - t0 >= budget) return { status: "fresh" }; // else a write landed during the pass
+  }
+}
+
+// --- retrieval (worker only) ---
+
+const outcomeLine = (out: Exclude<QueryOutcome<unknown>, { kind: "ok" }>): { outcome: "cancelled" | "timeout" | "failed"; status: string } =>
+  out.kind === "cancelled"
+    ? { outcome: "cancelled", status: CANCELLED_LINE }
+    : out.kind === "timeout"
+      ? { outcome: "timeout", status: `kb: query timed out after ${out.seconds}s — index may be oversized; try a narrower query` }
+      : out.reason !== undefined
+        ? { outcome: "failed", status: `kb: retrieval unavailable (query worker ${out.reason})` }
+        : { outcome: "failed", status: "kb: retrieval failed (query worker crashed)" };
+
+const providerError = (scope: string, e: unknown): string => `kb: retrieval failed (${scope} provider error: ${asError(e).message})`;
+
+const retrieve = <T>(req: SearchRequest | FetchRequest, call: ScopeCall, label: string): Promise<QueryOutcome<T>> =>
+  queryWorkerHost().run<T>(req, { signal: call.signal, label, workerOnly: true, owner: call.owner, timeoutMs: queryTimeoutMs() });
+
+/** The freshness failure of a call as the scope result (`ok`/`stale` are handled by the caller). */
+function notFresh(f: Exclude<Fresh, { status: "fresh" | "stale" }>): { outcome: "cancelled" | "building" | "failed"; status: string } {
+  if (f.status === "cancelled") return { outcome: "cancelled", status: CANCELLED_LINE };
+  if (f.status === "building") return { outcome: "building", status: BUILDING_LINE };
+  return { outcome: "failed", status: providerError("lessons", f.error) };
+}
+
+/** `lessons` search: freshness wait, then the BM25 query in the shared worker; never throws. */
+export async function lessonsSearch(args: ScopeSearchArgs, call: ScopeCall): Promise<ScopeSearchResult> {
+  try {
+    const target = await lessonsTarget(call.cwd);
+    if (!target.dirs.length) return { outcome: "empty", hits: [] };
+    const fresh = await ensureFresh(sharedFor(target.root), call, "always");
+    if (fresh.status !== "fresh" && fresh.status !== "stale") return { ...notFresh(fresh), hits: [] };
+    const cfg = loadConfig(target.root);
+    const req: SearchRequest = {
+      op: "search",
+      dbPath: target.db,
+      query: args.query,
+      opts: {
+        limit: args.limit ?? 10,
+        docType: args.docType as SearchRequest["opts"]["docType"],
+        ...searchOptsFromConfig(cfg, { sources: [], overrides: { expandGraph: false, rerank: false } }),
+      },
+    };
+    const out = await retrieve<KbHit[]>(req, call, "context_search");
+    if (out.kind !== "ok") return { ...outcomeLine(out), hits: [] };
+    if (call.signal?.aborted) return { outcome: "cancelled", hits: [], status: CANCELLED_LINE };
+    try {
+      await enrichHits(out.value, { cwd: target.root, signal: call.signal });
+    } catch (e) {
+      console.warn(`[context-manager] verdict enrichment failed: ${asError(e).message}`);
+    }
+    if (call.signal?.aborted) return { outcome: "cancelled", hits: [], status: CANCELLED_LINE };
+    return fresh.status === "stale" ? { outcome: "stale", hits: out.value, status: STALE_LINE } : { outcome: "ok", hits: out.value };
+  } catch (e) {
+    return { outcome: "failed", hits: [], status: providerError("lessons", e) };
+  }
+}
+
+/** `lessons` fetch (`kb_get`'s resolver and markers over the lessons roots), through the shared worker; never throws. */
+export async function lessonsGet(args: { ref: string; section?: string }, call: ScopeCall): Promise<ScopeGetResult> {
+  try {
+    const target = await lessonsTarget(call.cwd);
+    if (!target.dirs.length) return { outcome: "empty" };
+    const fresh = await ensureFresh(sharedFor(target.root), call, "if-empty");
+    if (fresh.status !== "fresh" && fresh.status !== "stale") return notFresh(fresh);
+    const req: FetchRequest = {
+      op: "fetch",
+      dbPath: target.db,
+      arg: args.ref,
+      section: args.section,
+      hint: "pass `section`",
+      fsSources: target.dirs.map((d) => ({ id: d.id, dir: d.dir })),
+      cwd: target.root,
+    };
+    const out = await retrieve<RenderedFetch>(req, call, "context_get");
+    if (out.kind !== "ok") return outcomeLine(out);
+    if (call.signal?.aborted) return { outcome: "cancelled", status: CANCELLED_LINE };
+    return fresh.status === "stale" ? { outcome: "stale", rendered: out.value, status: STALE_LINE } : { outcome: "ok", rendered: out.value };
+  } catch (e) {
+    return { outcome: "failed", status: providerError("lessons", e) };
+  }
+}
+
+/** Provider record of kb-extension in the call's slot (K4), if bound. */
+function docsProvider(owner: object): ((args: ScopeSearchArgs, c: { cwd: string; signal?: AbortSignal; owner?: object; excludeDirs?: readonly string[] }) => Promise<ScopeSearchResult>) | undefined {
+  const fn = getRegistry()?.slots.get(owner)?.providers["kb-extension"]?.docsSearch;
+  return typeof fn === "function" ? (fn as never) : undefined;
+}
+
+/**
+ * One scope's search (every scope but `git`, which group 9 wires through its provider):
+ * `docs` through kb-extension's `docsSearch` with the existing lessons roots excluded in the query (a lesson
+ * appears only in `lessons`); `lessons` here; `sessions`/`web` are never configured (`empty`).
+ */
+export async function searchScope(scope: Exclude<ScopeName, "git">, args: ScopeSearchArgs, call: ScopeCall): Promise<ScopeSearchResult> {
+  if (scope === "lessons") return lessonsSearch(args, call);
+  if (scope !== "docs") return { outcome: "empty", hits: [] };
+  const docs = docsProvider(call.owner);
+  if (!docs) return { outcome: "unavailable", hits: [], status: "(docs unavailable)" };
+  try {
+    const { dirs } = await lessonsTarget(call.cwd);
+    const r = await docs(args, { cwd: call.cwd, signal: call.signal, owner: call.owner, excludeDirs: dirs.map((d) => d.dir) });
+    return { outcome: r.outcome, hits: r.hits, ...(r.status !== undefined ? { status: r.status } : {}) };
+  } catch (e) {
+    return { outcome: "failed", hits: [], status: providerError("docs", e) };
+  }
+}
+
+// --- chassis consumers (wired by extension.ts as the kernel's own handlers) ---
+
+const isUnder = (path: string, dir: string): boolean => {
+  const rel = relative(dir, path);
+  return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
+};
+
+/** `tool_result`: a markdown `write`/`edit` under a lessons root schedules a debounced reindex (a search runs it at once). */
+export async function lessonsOnToolResult(event: Record<string, unknown>, ctx: KernelCtx): Promise<undefined> {
+  try {
+    if ((event.toolName !== "write" && event.toolName !== "edit") || event.isError === true) return undefined;
+    const path = (event.input as { path?: unknown } | undefined)?.path;
+    if (typeof path !== "string" || !MARKDOWN_RE.test(path)) return undefined;
+    const target = await lessonsTarget(ctx.cwd);
+    const abs = realOrSelf(resolve(ctx.cwd, path));
+    if (!target.dirs.some((d) => isUnder(abs, d.dir)) || !existsSync(target.db)) return undefined; // no db yet: the first search builds it
+    const sh = sharedFor(target.root);
+    sessionOf(ctx.sessionManager).dbs.add(sh.db);
+    sh.dirty = true;
+    const owners = sh.pending?.owners ?? new Set<object>();
+    owners.add(ctx.sessionManager);
+    if (sh.pending) clearTimeout(sh.pending.timer);
+    const timer = setTimeout(() => {
+      sh.pending = undefined;
+      const [first] = owners;
+      if (!sh.job && sh.dirty && first && !sh.purging) startJob(sh, first);
+    }, REINDEX_DEBOUNCE_MS);
+    timer.unref?.();
+    sh.pending = { timer, owners };
+  } catch (e) {
+    console.warn(`[context-manager] lessons write hook failed: ${asError(e).message}`);
+  }
+  return undefined;
+}
+
+/** `session_shutdown`: release this session's work, drop its interest, close the db (≤ 2,000 ms). Never `shutdown()`, never a delete. */
+export async function lessonsOnShutdown(_event: Record<string, unknown>, ctx: KernelCtx): Promise<undefined> {
+  const owner = ctx.sessionManager;
+  const ses = sessions.get(owner);
+  if (!ses) return undefined;
+  sessions.delete(owner);
+  const host = queryWorkerHost();
+  host.release(owner);
+  const stopped: Promise<unknown>[] = [];
+  for (const db of ses.dbs) {
+    const sh = shareds.get(db);
+    if (!sh) continue;
+    if (sh.pending) {
+      sh.pending.owners.delete(owner);
+      if (sh.pending.owners.size === 0) {
+        clearTimeout(sh.pending.timer);
+        sh.pending = undefined;
+      }
+    }
+    const job = sh.job;
+    if (job?.interested.delete(owner) && job.interested.size === 0) {
+      job.controller.abort();
+      stopped.push(job.promise);
+    }
+  }
+  const closing = (async () => {
+    await Promise.allSettled(stopped); // the write handle is closed once the aborted pass has unwound
+    await Promise.all([...ses.dbs].map((db) => host.closeDb(db)));
+  })().then(
+    () => false,
+    () => false,
+  );
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = await Promise.race([closing, new Promise<boolean>((r) => (timer = setTimeout(() => r(true), SHUTDOWN_CLOSE_CAP_MS)))]);
+  clearTimeout(timer);
+  if (expired) console.warn("[context-manager] lessons.db close not acknowledged");
+  return undefined;
+}
+
+export interface PurgeResult {
+  purged: boolean;
+  /** The removed directory (when `purged`). */
+  path?: string;
+  text: string;
+}
+
+/**
+ * The only delete path: refuse while a live foreign claim exists; abort this process's build/reindex, close the
+ * write handle, `await closeDb(db, { hold: true })` (no time cap), remove `<root>/.pi/dashboard/context_manager/`, `unhold`.
+ */
+export async function purgeLessons(root: string): Promise<PurgeResult> {
+  const canonical = realOrSelf(root);
+  const db = lessonsDb(canonical);
+  const foreign = liveForeignClaim(db);
+  if (foreign) return { purged: false, text: `(lessons purge refused: build in progress in pid ${foreign.pid})` };
+  const sh = sharedFor(canonical);
+  const host = queryWorkerHost();
+  const dir = dirname(db);
+  sh.purging = true;
+  try {
+    if (sh.pending) {
+      clearTimeout(sh.pending.timer);
+      sh.pending = undefined;
+    }
+    if (sh.job) {
+      sh.job.controller.abort();
+      await sh.job.promise; // its waiters get `cancelled`; the write handle is closed when it unwinds
+    }
+    await host.closeDb(db, { hold: true });
+    rmSync(dir, { recursive: true, force: true });
+    sh.dirty = false;
+    return { purged: true, path: dir, text: `removed ${dir}` };
+  } finally {
+    host.unhold(db);
+    sh.purging = false;
+  }
+}
