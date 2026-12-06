@@ -10,7 +10,7 @@ import { DEFAULTS } from "../config.js";
 import { indexSource } from "../indexer.js";
 import { renderHits } from "../render.js";
 import { searchOptsFromConfig } from "../search-opts.js";
-import { SqliteFtsStore } from "../sqlite-store.js";
+import type { SqliteFtsStore } from "../sqlite-store.js";
 import type { DenseCandidate, KbHit, SearchOpts } from "../types.js";
 import { buildFixtureStore, FIXTURE_QUERIES } from "./helpers/omni-fixtures.js";
 

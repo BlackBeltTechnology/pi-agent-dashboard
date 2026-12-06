@@ -24,7 +24,7 @@ import {
 import { DEFAULTS } from "../config.js";
 import { embedUnits } from "../embed.js";
 import { evaluate, evaluateAsync, type EvalMetrics, type EvalRun } from "../eval.js";
-import { SqliteFtsStore } from "../sqlite-store.js";
+import type { SqliteFtsStore } from "../sqlite-store.js";
 import { SqliteVectorStore } from "../vector-store.js";
 import { buildFixtureStore, FakeEmbedder } from "./helpers/omni-fixtures.js";
 
