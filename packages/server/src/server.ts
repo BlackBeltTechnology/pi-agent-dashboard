@@ -126,6 +126,7 @@ import {
   evaluateNetworkPass,
   isLocallyTrusted,
   isPluginScopePeerLocal,
+  isTrustedSource,
   needsLocalProof,
   noteTrustedList,
   parseGuardTarget,
@@ -2589,7 +2590,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     if (p.identityExpiresAt !== undefined && p.identityExpiresAt <= Date.now()) return false;
     // Minted on network trust alone: only valid while network trust still authenticates.
     if (p.kind === "network") return effectiveTrustMode().mode === "legacy";
-    if (p.kind === "device") return pairedDeviceRegistry.list().some((d) => d.id === p.deviceId);
+    if (p.kind === "device") return pairedDeviceRegistry.isActive(p.deviceId);
     if (p.kind === "session" && p.session) return effectiveSessionTier(p.session, passkeyService, sessionProviderRejected) !== null;
     return true;
   };
@@ -2605,7 +2606,11 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     },
     getPreviewConfig: () => getResolvedPreviewOrigins(),
   });
+  // Tier-3 network arm: the dashboard's own peer predicate over the LIVE admission list (`[]` under `pair`), read per request.
+  const poolNetworkTrust = (peer: string, headers: Record<string, unknown>): boolean => isTrustedSource(peer, headers, admissionList(), localTrust);
   previewPool = createPreviewPool({
+    principalLive: capabilityPrincipalLive,
+    networkTrust: poolNetworkTrust,
     range: () => {
       const r = getResolvedPreviewOrigins();
       return r.enabled ? r.pool : undefined;
@@ -2632,6 +2637,9 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     isEnabled: () => getResolvedPreviewOrigins().enabled,
   });
   previewPaths.start();
+  // A device revoke closes its pool listeners at once (with their open sockets). Registered HERE, after the store exists: the
+  // registry swallows a listener fault, so a handler registered earlier would silently do nothing (TDZ) for a revoke.
+  pairedDeviceRegistry.onRevoked((deviceId) => liveCapabilities.revokeByDevice(deviceId));
   // An evicted preset / static target takes its tokens with it.
   liveServerManager.setEvictionListener((id) => {
     liveCapabilities.revokeByTarget(id);
@@ -3707,6 +3715,8 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     networkGuard,
     capabilities: liveCapabilities,
     pool: previewPool,
+    principalLive: capabilityPrincipalLive,
+    networkTrust: poolNetworkTrust,
     previewPaths,
     hasTier5Viewer: () => hasTier5Viewer(browserGateway.wss.clients),
     exposure: previewExposure,

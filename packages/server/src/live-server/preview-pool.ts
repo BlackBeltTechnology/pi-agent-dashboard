@@ -3,7 +3,10 @@
  * lowest free port of `portPool`. Every pool-port request and upgrade must pass, in this order:
  *
  *   0. the FIXED Host binding: only `entry.originHost` (anything else → 403, distinct from the credential 404);
- *   1. the minting principal's session: `sessionKeyOf(pi_dash_token) === entry.principal.sessionKey` (404);
+ *   1. the minting principal: a session presents its `pi_dash_token` (`sessionKeyOf(..) === entry.principal.sessionKey`); a paired
+ *      device / network-trust principal presents NO dashboard credential (its device cookie and bearer are ignored): it must still be
+ *      live (`principalLive`), come from the socket address that minted (`peerIp`, IPv4-mapped form normalised; an entry without one
+ *      refuses everything) and, for a network principal, still pass `networkTrust` (404, the listener closed when the principal died);
  *   2. a per-capability secret: the one-shot `?k=<secret>` of the first navigation, which is answered with a host-only
  *      `HttpOnly; SameSite=Strict` cookie `pi_dash_pool_<port>` and a redirect to the clean URL; later requests present that cookie (404);
  *   3. an `Origin` check: when present it must equal `entry.origin` (404, upgrades 403).
@@ -12,7 +15,7 @@
  * serves a dashboard route: everything that passes is forwarded to the target (credentials stripped by the shared forwarder).
  * The store owns the lifecycle: its `onDelete` hook releases the listener on every deletion path.
  *
- * See change: serve-live-previews-on-capability-origin (D5).
+ * See change: serve-live-previews-on-capability-origin (D5), enable-remote-preview-origins-by-default (D9).
  */
 import crypto from "node:crypto";
 import http from "node:http";
@@ -22,7 +25,14 @@ import type { Duplex } from "node:stream";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import Fastify from "fastify";
 import { COOKIE_NAME } from "../auth/auth.js";
-import { type CapabilityDeleteReason, type LiveCapabilityEntry, type LiveCapabilityGrant, sessionKeyOf } from "./live-capability.js";
+import {
+  type CapabilityDeleteReason,
+  type CapabilityPrincipal,
+  type LiveCapabilityEntry,
+  type LiveCapabilityGrant,
+  normalizePeerIp,
+  sessionKeyOf,
+} from "./live-capability.js";
 import { type LiveLogSink, liveLog } from "./live-log.js";
 import type { LiveServerManager } from "./live-server-manager.js";
 import { createLiveForwarder, type LiveProxyDeps, pipeUpgradeToTarget } from "./live-server-proxy.js";
@@ -51,6 +61,15 @@ export interface PreviewPoolDeps {
   log?: LiveLogSink;
   /** Network interface addresses (tests inject); default `os.networkInterfaces()`. */
   interfaceAddresses?: () => string[];
+  /**
+   * Is the minting principal still live (device paired and unexpired, session alive, network trust still `legacy`)? Read on EVERY
+   * pool request; `false` answers 404 and closes the listener. Absent ⇒ always live.
+   */
+  principalLive?: (principal: CapabilityPrincipal) => boolean;
+  /** Does `peer` (with the request headers) still pass the live trusted-network predicate? Absent ⇒ a network principal is refused. */
+  networkTrust?: (peer: string, headers: Record<string, unknown>) => boolean;
+  /** Clock for the cookie `Max-Age` (tests inject); default `Date.now`. */
+  now?: () => number;
 }
 
 export type PoolAllocation =
@@ -80,7 +99,12 @@ interface Listener {
   kHash: string | null;
   cookieHash: string | null;
   bound: boolean;
+  /** Refusal reasons already logged for this listener (one line each: a refused-request flood must not flood the log). */
+  logged: Set<string>;
 }
+
+/** Seconds from `now` to the capability's absolute expiry, at least 1: the `Max-Age` of the pool cookie. */
+export const poolCookieMaxAge = (expiresAt: number, now: number): number => Math.max(1, Math.ceil((expiresAt - now) / 1000));
 
 /** `name=value` pairs of a Cookie header, in order. */
 function parseCookies(header: string | undefined): [string, string][] {
@@ -148,7 +172,20 @@ export function createPreviewPool(deps: PreviewPoolDeps): PreviewPool {
     | { ok: true; port: number; grant: LiveCapabilityGrant; state: Listener; request: http.IncomingMessage }
     | { ok: false; status: 403 | 404 };
 
-  /** Checks 0, 1 and 3 (the Host binding, the minting session, the Origin); check 2 differs for the `?k=` hop. */
+  const refuseLog = (state: Listener, port: number, reason: "principal-revoked" | "peer-mismatch" | "network-untrusted"): void => {
+    if (state.logged.has(reason)) return;
+    state.logged.add(reason);
+    liveLog(deps.log, "pool refuse", { port, reason });
+  };
+
+  /** Close the listener of a principal that is no longer admissible, AFTER the refusing request has been answered (its socket dies with the listener). */
+  const endAccess = (port: number, tokenId: string): void => {
+    setImmediate(() => {
+      if (deps.findByPoolPort(port)?.tokenId === tokenId) deps.revokeByPoolPort(port, "revoked"); // never a later entry on a reused port
+    });
+  };
+
+  /** Checks 0, 1 and 3 (the Host binding, the minting principal, the Origin); check 2 differs for the `?k=` hop. */
   const admit = (raw: http.IncomingMessage): Admission => {
     const port = raw.socket.localPort ?? 0;
     const state = listeners.get(port);
@@ -158,8 +195,32 @@ export function createPreviewPool(deps: PreviewPoolDeps): PreviewPool {
     if (typeof host !== "string" || host !== grant.originHost) return { ok: false, status: 403 };
     const cookies = parseCookies(raw.headers.cookie);
     if (hasDuplicateCredential(cookies)) return { ok: false, status: 404 };
-    const session = singleCookie(cookies, COOKIE_NAME);
-    if (!session || !grant.principal.sessionKey || !eq(sessionKeyOf(session), grant.principal.sessionKey)) return { ok: false, status: 404 };
+    const { principal } = grant;
+    // Every request re-checks the principal: a revoked / expired device or ended session ends access and closes the listener.
+    if (deps.principalLive && !deps.principalLive(principal)) {
+      refuseLog(state, port, "principal-revoked");
+      endAccess(port, grant.tokenId);
+      return { ok: false, status: 404 };
+    }
+    if (principal.kind === "session") {
+      const session = singleCookie(cookies, COOKIE_NAME);
+      if (!session || !principal.sessionKey || !eq(sessionKeyOf(session), principal.sessionKey)) return { ok: false, status: 404 };
+    } else if (principal.kind === "device" || principal.kind === "network") {
+      // No dashboard credential on the pool port: the device cookie / bearer are never read here (and never logged).
+      const peer = normalizePeerIp(raw.socket.remoteAddress);
+      const minted = normalizePeerIp(principal.peerIp);
+      if (!peer || !minted || peer !== minted) {
+        refuseLog(state, port, "peer-mismatch");
+        return { ok: false, status: 404 };
+      }
+      if (principal.kind === "network" && !deps.networkTrust?.(peer, raw.headers as Record<string, unknown>)) {
+        refuseLog(state, port, "network-untrusted");
+        endAccess(port, grant.tokenId);
+        return { ok: false, status: 404 };
+      }
+    } else {
+      return { ok: false, status: 404 }; // a genuine-local principal never holds a pool listener
+    }
     const origin = raw.headers.origin;
     if (origin !== undefined && origin !== grant.origin) return { ok: false, status: 404 };
     return { ok: true, port, grant, state, request: raw };
@@ -200,7 +261,7 @@ export function createPreviewPool(deps: PreviewPoolDeps): PreviewPool {
             return reply
               .code(302)
               .header("cache-control", "no-store")
-              .header("set-cookie", `${POOL_COOKIE_PREFIX}${a.port}=${cookie}; HttpOnly; SameSite=Strict; Path=/`)
+              .header("set-cookie", `${POOL_COOKIE_PREFIX}${a.port}=${cookie}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${poolCookieMaxAge(a.grant.expiresAt ?? 0, (deps.now ?? Date.now)())}`)
               .header("location", to)
               .send();
           }
@@ -322,7 +383,7 @@ export function createPreviewPool(deps: PreviewPoolDeps): PreviewPool {
       for (let port = r.from; port <= r.to; port++) {
         if (listeners.has(port)) continue;
         const server = http.createServer();
-        const state: Listener = { server, sockets: new Set(), principalKey, kHash: null, cookieHash: null, bound: false };
+        const state: Listener = { server, sockets: new Set(), principalKey, kHash: null, cookieHash: null, bound: false, logged: new Set() };
         // Claim the port synchronously so a concurrent allocation never picks it.
         listeners.set(port, state);
         server.on("connection", (s) => {

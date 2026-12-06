@@ -887,6 +887,27 @@ export interface PreviewPathReleaseMessage {
   requestId: string;
   sessionId: string;
 }
+/**
+ * Bridge → server: a serve tool started a loopback server (`mockup:served`); ask the dashboard to surface the existing
+ * confirm chip for it (R4). The server takes the session from the connection (never this body), re-validates `port` and
+ * `path`, refuses a dashboard-own or pool port and probes nothing before the human taps.
+ * See change: enable-remote-preview-origins-by-default (D5).
+ */
+export interface CanvasServerDeclareMessage {
+  type: "canvas_server_declare";
+  requestId: string;
+  sessionId: string;
+  port: number;
+  /** URL path the tool would hand out: starts with `/`, no `?`/`#`/control characters/`..`, ≤ 256. */
+  path?: string;
+  title?: string;
+}
+/** Server → bridge: answer to a {@link CanvasServerDeclareMessage}; `ok:false` = no chip surfaced. */
+export interface CanvasServerDeclareResultMessage {
+  type: "canvas_server_declare_result";
+  requestId: string;
+  ok: boolean;
+}
 /** Server → bridge: outcome of a {@link PathGrantRequestMessage}. */
 export interface PathGrantResultMessage {
   type: "path_grant_result";
@@ -1223,6 +1244,7 @@ export type ExtensionToServerMessage =
   | PathGrantRequestMessage
   | PreviewPathRequestMessage
   | PreviewPathReleaseMessage
+  | CanvasServerDeclareMessage
   | PathYoloRequestMessage
   | VaultSyncRequestMessage
   | VaultReportMessage
@@ -1865,6 +1887,7 @@ export type ServerToExtensionMessage =
   | RegisterRejectedExtensionMessage
   | PathGrantResultMessage
   | PreviewPathResultMessage
+  | CanvasServerDeclareResultMessage
   | PathYoloResultMessage
   | VaultSnapshotMessage
   | DashboardIdentityMessage
