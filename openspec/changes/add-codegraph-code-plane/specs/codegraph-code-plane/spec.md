@@ -35,8 +35,9 @@ answers code-structure queries by shelling out to the local CodeGraph CLI (via
 
 - **WHEN** an agent calls `codegraph_explore` with a query and the `codegraph`
   binary resolves on any ladder rung and the cwd has a ready `.codegraph/` index
-- **THEN** the driver spawns the CodeGraph CLI in JSON mode, and the tool
-  returns its code-plane result (verbatim source, call flow, blast radius)
+- **THEN** the driver spawns the CodeGraph CLI (`explore` emits plain text —
+  there is no JSON mode; only `status` is parsed as JSON), and the tool returns
+  its code-plane result (verbatim source, call flow, blast radius) as text
 - **AND** the kb store and kb tools are not invoked
 
 #### Scenario: Query text cannot inject shell
@@ -117,19 +118,21 @@ than running a background process.
 ### Requirement: Binary resolution ladder and fallback install
 
 `codegraph-driver` SHALL resolve the `codegraph` binary through an ordered
-ladder so one driver works bundled, on PATH, or self-installed. When no binary is
-resolved, the plugin SHALL offer an actionable install (rung 4).
+ladder so one driver works on PATH or self-installed (no binary is bundled in
+Electron — the per-arch prebuilts are ~300 MB unpacked each, see design D9).
+The ladder is: (1) `CODEGRAPH_BIN` override, (2) `PATH`, (3) the npm global
+prefix, (4) none. When no binary is resolved, the plugin SHALL offer an
+actionable install.
 
-#### Scenario: Bundled binary preferred in Electron
+#### Scenario: Override preferred over PATH
 
-- **WHEN** the app is packaged and a binary exists at
-  `<resourcesPath>/codegraph/`
-- **THEN** the driver resolves that bundled binary (after an explicit
-  `CODEGRAPH_BIN` override, before a PATH lookup)
+- **WHEN** `CODEGRAPH_BIN` names a valid CodeGraph binary and another
+  `codegraph` is on `PATH`
+- **THEN** the driver resolves the override
 
-#### Scenario: PATH binary used when unbundled
+#### Scenario: PATH binary used
 
-- **WHEN** no override and no bundled binary exist but `codegraph` is on `PATH`
+- **WHEN** no override exists but `codegraph` is on `PATH`
 - **THEN** the driver resolves the PATH binary
 
 #### Scenario: A resolved binary is validated before it is trusted
@@ -150,7 +153,7 @@ resolved, the plugin SHALL offer an actionable install (rung 4).
 
 - **WHEN** the install cannot complete — npm is absent, the global prefix is not
   writable (`EACCES`), or the newly installed bin directory is not on the
-  expected npm-prefix location, so the rung-4 re-probe still fails
+  expected npm-prefix location, so the npm-prefix re-probe still fails
 - **THEN** the action surfaces the specific reason and the state stays
   "not installed"; it never reports success on an unresolvable binary
 
@@ -159,29 +162,6 @@ resolved, the plugin SHALL offer an actionable install (rung 4).
 - **WHEN** the install action runs inside a packaged Electron app
 - **THEN** it installs to a writable user-scoped prefix and never writes inside
   the signed application bundle
-
-### Requirement: Electron bundles the binary where a prebuilt exists
-
-The Electron build SHALL bundle a per-arch `codegraph` binary as an
-`extraResource` for targets where CodeGraph publishes a prebuilt, resolved and
-sha256-verified at build time; other targets ship no bundle and rely on the
-fallback install.
-
-#### Scenario: Per-arch bundle included
-
-- **WHEN** the Electron build runs for a target with a published CodeGraph
-  prebuilt
-- **THEN** `packages/electron/scripts/download-codegraph.mjs` fetches +
-  sha256-verifies the arch-matching binary into
-  `packages/electron/resources/codegraph/`, and
-  `packages/electron/forge.config.ts` includes it as an `extraResource`; the step
-  is spawned from `bundle-server.mjs` and a non-zero exit fails the build
-
-#### Scenario: Unsupported target ships no bundle
-
-- **WHEN** the Electron build runs for a target with no published prebuilt
-- **THEN** no `codegraph` binary is bundled and the app relies on the resolution
-  ladder's PATH / fallback-install rungs at runtime
 
 ### Requirement: A failed run is reported as failure, not absence
 
@@ -205,7 +185,7 @@ performs no code-plane lookup.
 #### Scenario: Binary not installed
 
 - **WHEN** `codegraph_explore` is called and no binary resolves on any ladder
-  rung (not merely absent from `PATH` — a bundled, overridden or self-installed
+  rung (not merely absent from `PATH` — an overridden or self-installed
   binary resolves with `PATH` empty)
 - **THEN** the tool returns a clean message telling the agent to use built-in
   tools (grep/Read), and does not error

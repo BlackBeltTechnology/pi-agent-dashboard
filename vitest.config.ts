@@ -69,6 +69,10 @@ export default defineConfig({
       // project. See change: fix-kb-search-retrieval-quality.
       "packages/kb",
       "packages/kb-extension",
+      // codegraph code plane (change: add-codegraph-code-plane): CLI adapter, pi extension, dashboard plugin.
+      "packages/codegraph-driver",
+      "packages/codegraph-extension",
+      "packages/codegraph-plugin",
       // Tier R retrieval eval harness (change: add-memory-eval-tier-r).
       "packages/memory-eval",
       // Pure payload-accounting helpers. The meter itself needs a live pi turn,

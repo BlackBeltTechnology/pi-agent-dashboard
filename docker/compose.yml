@@ -14,6 +14,9 @@ services:
       # Context is the project root so the Dockerfile can COPY packages/.
       context: ..
       dockerfile: docker/Dockerfile
+      args:
+        # Opt-in code plane (change: add-codegraph-code-plane): CODEGRAPH_ENABLED=1 bakes in a pinned `codegraph`.
+        CODEGRAPH_ENABLED: ${CODEGRAPH_ENABLED:-0}
     image: pi-dashboard:local
     # tini reaps zombies — the dashboard spawns many child processes.
     init: true

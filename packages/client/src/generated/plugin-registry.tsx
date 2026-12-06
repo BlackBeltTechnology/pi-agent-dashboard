@@ -13,6 +13,7 @@ import { catalog as roles_catalog } from "@blackbelt-technology/pi-dashboard-rol
 import { SkillAtlasSection, FolderAtlasMenu, ProjectAtlasClaim, GlobalAtlasClaim, SkillAtlasSettings, catalog as skill_atlas_catalog } from "@blackbelt-technology/pi-dashboard-skill-atlas-plugin";
 import { isAgentResultNotReceived, agentSummary, agentRowStatus, agentStop, agentStopLabel, agentControlSummary, catalog as subagents_catalog, sessionEventReducer as subagents_sessionEventReducer, toolRowFinalizers as subagents_toolRowFinalizers, customEntryProjectors as subagents_customEntryProjectors } from "@blackbelt-technology/pi-dashboard-subagents-plugin";
 import { FolderTeamSection, catalog as team_catalog } from "@blackbelt-technology/pi-dashboard-team-plugin";
+import { CodegraphFolderSection, catalog as codegraph_catalog } from "@blackbelt-technology/pi-dashboard-codegraph-plugin";
 import { FolderSimSection, catalog as sim_catalog } from "@blackbelt-technology/pi-dashboard-sim-plugin";
 import { MemorySubcard, shouldRenderMemorySubcard, isPipelineDetailActive, OmEntryCard, catalog as blackhole_catalog } from "@blackbelt-technology/pi-dashboard-blackhole-plugin";
 import { GoogleSettings, catalog as google_catalog } from "@blackbelt-technology/pi-dashboard-google-plugin";
@@ -979,6 +980,46 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
   },
   {
     manifest: {
+        "id": "codegraph",
+        "displayName": "Code Graph",
+        "priority": 110,
+        "claims": [
+            {
+                "slot": "sidebar-folder-section",
+                "component": "CodegraphFolderSection"
+            },
+            {
+                "slot": "worktree-card-section",
+                "component": "CodegraphFolderSection"
+            },
+            {
+                "slot": "shell-overlay-route",
+                "component": "CodegraphFolderClaim",
+                "module": "./src/client/CodegraphFolderClaim.tsx",
+                "path": "/folder/:encodedCwd/codegraph",
+                "depth": 2,
+                "parentPath": "/folder/:encodedCwd"
+            },
+            {
+                "slot": "settings-section",
+                "component": "CodegraphSettingsClaim",
+                "module": "./src/client/CodegraphSettingsClaim.tsx"
+            }
+        ],
+        "client": "./src/client/index.tsx",
+        "server": "./src/server/index.ts",
+        "i18nCatalog": "catalog"
+    },
+    claims: [
+      { pluginId: "codegraph", priority: 110, slot: "sidebar-folder-section", Component: CodegraphFolderSection },
+      { pluginId: "codegraph", priority: 110, slot: "worktree-card-section", Component: CodegraphFolderSection },
+      { pluginId: "codegraph", priority: 110, slot: "shell-overlay-route", path: "/folder/:encodedCwd/codegraph", depth: 2, parentPath: "/folder/:encodedCwd", Component: lazyClaim(() => import("../../../codegraph-plugin/src/client/CodegraphFolderClaim"), "CodegraphFolderClaim") },
+      { pluginId: "codegraph", priority: 110, slot: "settings-section", Component: lazyClaim(() => import("../../../codegraph-plugin/src/client/CodegraphSettingsClaim"), "CodegraphSettingsClaim") },
+    ],
+    catalog: codegraph_catalog,
+  },
+  {
+    manifest: {
         "id": "sim",
         "displayName": "Self-Improvement Memory",
         "priority": 110,
@@ -1573,4 +1614,4 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
   },
 ];
 
-export const PLUGIN_REGISTRY_HASH = "e3d1438a576bd97da984869b179bd8f653514d50947bd5d1275667c673e27412";
+export const PLUGIN_REGISTRY_HASH = "d5e71eb33fff7eb93f9b1a947ffc76345c4f77ee6d0207dfecd93d9edbe783d3";

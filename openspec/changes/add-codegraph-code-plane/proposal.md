@@ -60,15 +60,16 @@ CodeGraph is 100% local, ships as an OS-native standalone binary + MCP server,
 requires no Node, and degrades cleanly (a path with no `.codegraph/` index
 returns guidance to use built-in tools). Accepted as a **peer binary** (like
 `zrok`), not an npm dependency of this repo. How the peer is *delivered* varies
-by install shape — bundled in Electron, pinned in the opt-in Docker image, or
-`npm install -g` as the fallback rung — see the resolution ladder.
+by install shape — on `PATH`, pinned in the opt-in Docker image, or
+`npm install -g` as the fallback rung — see the resolution ladder. (Electron does
+NOT bundle it: the per-arch prebuilts are ~300 MB unpacked each; see design D9.)
 
 ## What Changes
 
 - **New standalone package family (kb is a 3-slot mirror). `packages/kb` and
   `packages/kb-extension` are not modified.**
   - **`packages/codegraph-driver`** — pure CLI adapter: spawn the `codegraph`
-    binary, parse its JSON, detect presence (binary via the full resolution
+    binary, parse `status --json` (`explore` is plain text), detect presence (binary via the full resolution
     ladder — not a bare PATH probe — plus per-cwd index readiness). **No pi imports**, unit-testable (analogous to
     kb-extension's pure `reindex.ts`). Shared by the extension and the plugin's
     server API — the "core" slot that, for kb, is `packages/kb` (here the
@@ -92,7 +93,7 @@ by install shape — bundled in Electron, pinned in the opt-in Docker image, or
   Two clearly-described tools cannot silently blind the agent to a plane the way
   a misrouting classifier would.
 - **Transport = CLI shell-out** via `codegraph-driver`. `kb-extension`-style
-  spawn of the `codegraph` binary in JSON mode; the tool contract is owned by
+  spawn of the `codegraph` binary (text for `explore`, JSON for `status`); the tool contract is owned by
   us. No MCP proxy plumbing.
 - **Two separate stores.** CodeGraph owns `.codegraph/codegraph.db`; kb owns its
   own DB. No schema merge, no cross-plane edges (deferred).
@@ -117,26 +118,16 @@ by install shape — bundled in Electron, pinned in the opt-in Docker image, or
   hard dependency is ever introduced.
 - **Binary resolution ladder + delivery.** `codegraph-driver` resolves the
   binary through a ladder so one driver works across all install shapes:
-  (1) `CODEGRAPH_BIN` env/config override, (2) **bundled** under
-  `<resourcesPath>/codegraph/` (Electron delivered method), (3) system `PATH`
-  (Docker/dev/manual), (4) **self-installed** via `npm install -g
-  @colbymchenry/codegraph@<pin>` into a resolvable prefix (fallback when no
-  delivered method is present — plain npm install, unbundled arch), (5) none →
+  (1) `CODEGRAPH_BIN` env/config override, (2) system `PATH`
+  (Docker/dev/manual), (3) **self-installed** via `npm install -g
+  @colbymchenry/codegraph@<pin>` into the resolved npm global prefix, (4) none →
   graceful degradation + an actionable install hint in the panel.
-- **Electron bundling (delivered method), scoped to available prebuilts.** Mirror
-  the existing git/node bundling: a build-time
-  `packages/electron/scripts/download-codegraph.mjs` (pinned + sha256, resolves
-  `GIT_TARGET_ARCH` then `npm_config_target_arch`) drops the per-arch binary into
-  `packages/electron/resources/codegraph/`, listed as an `extraResource` in
-  `packages/electron/forge.config.ts`; runtime resolves it via
-  `process.resourcesPath`. Spawned from
-  `packages/electron/scripts/bundle-server.mjs` as a GO/NO-GO step, like
-  `download-git-windows.mjs`. Bundle **only targets where CodeGraph publishes
-  a prebuilt binary** (verify this first — rung 2 is unbuildable without it);
-  other targets fall back to rung 4.
-  The rung-4 `npm install -g` can reuse Electron's already-bundled node/npm.
+- **No Electron bundling (decided after the 6.1 spike).** Prebuilts exist only as
+  per-arch npm packages of ~300 MB unpacked each (each carries its own 117 MB
+  Node runtime), which is unacceptable installer bloat; delivery relies on rungs
+  2–3. The rung-3 `npm install -g` can reuse Electron's already-bundled node/npm.
 - **Docker peer carry (opt-in)** — the `ARG CODEGRAPH_ENABLED=0` build-arg sits
-  on the same ladder (rung 3, PATH). **In scope and implemented** (D7, tasks
+  on the same ladder (rung 2, PATH). **In scope and implemented** (D7, tasks
   7.1–7.3): lean default image, opt-in fat image, pinned version, telemetry off.
   Only the *tarball-vs-npm* install mechanism is left to resolve at
   Dockerfile-authoring time.

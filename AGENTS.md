@@ -9,6 +9,7 @@ repo-specific pointers the canonical doctrine leaves out:
 
 - build / run / install / setup / release / "how do I X" → `grep -i <kw> docs/faq.md README.md docs/` — then quote.
 - reproduce the kb retrieval-quality numbers → `tsx packages/kb/eval/run-fixtures.ts`.
+- code structure — "who calls X" / "what does X call" / blast radius / where a symbol is *defined or used* → `codegraph_explore` (code plane; pass identifiers). Docs — "where is X *documented*" / how does Y work → `kb_search` (docs plane). This split **overrides** two doctrine rows for those queries: "find where a fn/type/const lives" (`kb_search --doc-type agents` stays right only for the *documented* location/purpose of a file) and "chase imports / callers across files" (`kb_neighbors` has no code refs; use `codegraph_explore`, not `rg`, for callers). When `codegraph_explore` reports CodeGraph absent or the index building → fall back to `rg`/read.
 
 ## Code Instructions (per-turn doctrine)
 

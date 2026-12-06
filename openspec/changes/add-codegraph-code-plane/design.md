@@ -48,8 +48,8 @@ Current state grounding (from the codebase):
   footer (see D6: the kb search endpoint it would need does not exist).
 - A unified `kb_explore` fan-out tool (deferred, measure-first).
 - Running CodeGraph's FS watcher / auto-sync daemon (deliberately disabled).
-- Bundling codegraph binaries for targets where CodeGraph publishes no prebuilt
-  (those fall back to the rung-4 install).
+- Bundling the codegraph binary in Electron (rejected after spike 6.1: ~300 MB
+  unpacked per arch); delivery is PATH + the rung-3 npm-global install.
 
 ## Decisions
 
@@ -193,67 +193,52 @@ folder-scoped with the same base64url cwd codec; the binary endpoints (resolve
 the ladder, report path/version, install) are **global and take no cwd** — a
 cwd-keyed route for a host fact is the same scope error at the API layer that
 D9 fixes at the UI layer. Reuse kb-plugin's patterns; do not import kb-plugin.
-The **Install CodeGraph** action (rung 5 → rung-4 install via a server route, then
+The **Install CodeGraph** action (rung 4 none → rung-3 install via a server route, then
 re-probe) lives on the GLOBAL surface, not the folder panel — see D9. The folder
 dialog shows the binary outcome as one compact line plus a `Manage in Settings →`
 deep link, and replaces its index section with a blocker when no binary is
 present.
 
-### D9. Binary resolution ladder + delivery (Electron bundle + npm fallback)
+### D9. Binary resolution ladder + delivery (PATH + npm-global fallback; NO Electron bundle)
 `codegraph-driver.resolveBinary(cwd)` walks: (1) `CODEGRAPH_BIN` env/config
-override; (2) bundled `<process.resourcesPath>/codegraph/<exe>` (Electron
-delivered method) with a dev fallback to a repo-relative path (mirrors
-`resolveLoadingPagePath` in `main.ts`); (3) system `PATH` via a `which`-style
-probe (Docker/dev/manual); (4) self-installed `npm install -g
-@colbymchenry/codegraph@<pin>` (fallback when no delivered method present); (5)
-none → `{ unavailable, installHint }`.
+override; (2) system `PATH` via a `which`-style probe (Docker/dev/manual);
+(3) self-installed `npm install -g @colbymchenry/codegraph@<pin>`, resolved from
+the npm global prefix; (4) none → `{ unavailable, installHint }`.
 
 **Scope — the ladder is host-global, and is presented globally.** Every rung
-reads a host-level source: process env, `process.resourcesPath`, the system
-`PATH`, a global npm prefix. The single exception is rung 2's **dev** fallback,
-which resolves against the dashboard's own checkout — one fixed path, not the
-folder being rendered. So the answer is the same for every folder, and the
+reads a host-level source: process env, the system `PATH`, a global npm prefix.
+None reads the folder being rendered, so the answer is the same for every folder, and the
 ladder is rendered **once**, on the global settings surface (`settings-section`
 → `/settings/plugins/codegraph`), **not** inside the per-folder
 `/folder/:encodedCwd/codegraph` dialog. Precedent is kb-plugin's own pair —
 `KbSettingsClaim.tsx` (global claim) + `FolderKbSection.tsx` (folder section);
 `NodeRuntimeSection` / `PiRuntimeSection` are built-ins rendered directly by
 `SettingsPanel`, so they model the *shape* of a runtime-resolution section but
-NOT the plugin-claim mechanism. The `cwd` parameter survives only to feed that dev fallback and does
-**not** make the answer per-folder.
+NOT the plugin-claim mechanism. The `cwd` parameter does **not** make the answer per-folder.
 
 Rendering it per folder printed one host fact once per folder, and forced two
 host facts — `absent` and `fallback rung` — into the folder panel's state enum.
 Once the axes were separated the enum dropped **6 states → 4**, and `fallback`
 lost the special case it needed to render as `fresh` on the row surfaces.
 
-**Delivery (rung 2)** mirrors the existing git/node bundling exactly:
-`packages/electron/scripts/download-codegraph.mjs` reads a pinned
-`_codegraph-version.json` (tag + per-arch sha256), resolves the build target from
-`GIT_TARGET_ARCH` / `npm_config_target_arch` / `TARGET_ARCH` / `process.arch`
-(the repo's git script reads `GIT_TARGET_ARCH` first), downloads + verifies
-into `packages/electron/resources/codegraph/`, and
-`packages/electron/forge.config.ts` lists it as an `extraResource` "when present"
-(the same `fs.existsSync` guard as `resources/node` and `resources/git`).
-Invocation follows `download-git-windows.mjs`: spawned from
-`packages/electron/scripts/bundle-server.mjs` as a GO/NO-GO step (non-zero exit
-fails the build), not a standalone package.json script. Bundle **only targets
-where CodeGraph publishes a prebuilt binary**; other targets ship no bundle and
-hit rung 4 on first use.
+**Delivery — Electron bundling was evaluated and REJECTED (spike 6.1).** The
+published prebuilts are per-arch npm packages (`@colbymchenry/codegraph-<os>-<arch>`,
+tgz) of ~300 MB unpacked each — each ships its own 117 MB Node runtime — so
+bundling would bloat every installer by hundreds of MB. Delivery therefore relies
+on rung 2 (PATH: Docker/dev/manual) and rung 3 (`npm install -g`, which can reuse
+Electron's already-bundled node/npm and installs to a user-scoped prefix, never
+the signed bundle). Spike-confirmed CLI facts: `status --json` exists (readiness =
+`index.state == "complete"` and not `rebuildInProgress`); `explore` is plain text
+(no `--json`); `CODEGRAPH_NO_DAEMON=1` and `CODEGRAPH_TELEMETRY=0` both exist; the
+writer lock is `<cwd>/.codegraph/codegraph.lock` (pid inside, per project dir, so
+worktrees do not collide; CodeGraph breaks dead-pid locks itself; `unlock` exists);
+CodeGraph self-writes `.codegraph/.gitignore`.
 
-**Precondition — verify before implementing this section:** rung 2 exists only if
-`@colbymchenry/codegraph` actually publishes (a) per-arch prebuilt binaries and
-(b) an npm package. Nothing in this change checks that today. If no prebuilts
-exist, rung 2 is unbuildable and delivery collapses onto rung 3 (PATH) / rung 4
-(`npm install -g`) — which changes this decision's emphasis, not just its tasks.
-
-**Fallback (rung 4)** = `npm install -g @colbymchenry/codegraph@<pin>`; it can
-reuse Electron's already-bundled node/npm, so a desktop user without system Node
-still installs. Plain (non-Electron) npm installs of the extension require system
-npm on PATH — the accepted tradeoff of this method (no integrity pin beyond the
-version). **Alternative:** self-download a pinned+sha256 binary into
-`~/.pi/dashboard/bin` (rejected — duplicates CodeGraph's release-asset knowledge;
-npm-g is simpler and CodeGraph already publishes the npm package).
+**Fallback (rung 3)** = `npm install -g @colbymchenry/codegraph@<pin>`; plain
+(non-Electron) installs require system npm on PATH — the accepted tradeoff (no
+integrity pin beyond the version). **Alternative:** self-download a pinned+sha256
+binary into `~/.pi/dashboard/bin` (rejected — duplicates CodeGraph's release-asset
+knowledge).
 
 ## Risks / Trade-offs
 
@@ -278,14 +263,14 @@ npm-g is simpler and CodeGraph already publishes the npm package).
 - **Version skew**: CLI JSON shape may change across CodeGraph releases. →
   Mitigation: the driver is the single parse seam; pin a known-good version in
   Docker and document a supported range.
-- **Rung-4 fallback needs node/npm**: `npm install -g` requires npm reachable
+- **Rung-3 fallback needs node/npm**: `npm install -g` requires npm reachable
   (system, or Electron's bundled node). Plain non-Electron npm installs without
   system npm cannot self-install, and npm-g carries no integrity pin beyond the
   version. → Mitigation: pin `@<version>`; prefer bundled node/npm inside
-  Electron; degrade gracefully (rung 5 install hint) when npm is absent.
-- **Bundle coverage gaps**: targets with no CodeGraph prebuilt ship no bundled
-  binary. → Mitigation: rung-4 fallback covers them; the panel shows the install
-  action; presence detection keeps the tool a clean no-op until installed.
+  Electron; degrade gracefully (rung-4 install hint) when npm is absent.
+- **No bundled binary**: desktop users must install CodeGraph. → Mitigation: the
+  global settings surface offers the one-click rung-3 install; presence detection
+  keeps the tool a clean no-op until installed.
 
 ## Migration Plan
 

@@ -52,6 +52,10 @@ const ALLOWLIST: readonly string[] = [
   // dependency edge on the dashboard shared package; `serve_mock_site` spawns
   // the HOST project's Vite. See change: add-live-component-mock-site.
   "packages/mockup-loop/src/mock-site-serve.ts",
+  // codegraph-driver is a standalone publishable package with no dependency edge on the dashboard
+  // shared package (it is the code-plane CLI adapter; the kb-independence guard pins its imports);
+  // it spawns the `codegraph` binary and `npm install -g`. See change: add-codegraph-code-plane.
+  "packages/codegraph-driver/src/spawn.ts",
   // The startup recovery HTTP server runs precisely when top-level
   // dependencies are missing (corrupted node_modules) — importing the
   // platform/exec wrapper there would defeat the recovery flow because

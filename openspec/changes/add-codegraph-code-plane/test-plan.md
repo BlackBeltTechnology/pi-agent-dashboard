@@ -21,10 +21,10 @@ failed-init policy; writer-lock scope to be confirmed by the 6.1 spike). No
 | E3 | Lifecycle (debounced sync) | EP | L1 | automated | debounce configured to 50ms | two writes 60ms apart | TWO spawns — the configured value, not the 800ms default, governs |
 | E4 | Lifecycle (hook exclusions) | decision-table | L1 | automated | writes at `src/a.ts`, `.codegraph/codegraph.db`, `.git/HEAD`, `node_modules/x/i.js`, `dist/out.js` | each write observed by the hook | ONLY `src/a.ts` schedules a sync; the other four schedule none |
 | E5 | Lifecycle (plane separation) | EP | L1 | automated | a `.md` write in the cwd | hook observes it | no codegraph sync scheduled; kb-extension's markdown hook still fires |
-| E6 | Resolution ladder | decision-table | L1 | automated | each of 5 rung-presence combinations (override / bundled / PATH / npm-prefix / none) | `resolveBinary(cwd)` called | resolves the highest-priority present rung; `none` yields `{unavailable, installHint}` |
-| E7 | Resolution ladder (rung 4) | EP | L1 | automated | binary installed into the npm global prefix, `PATH` empty | `resolveBinary` called | rung 4 resolves it — proving rung 4 reads the prefix, not PATH |
+| E6 | Resolution ladder | decision-table | L1 | automated | each of 4 rung-presence combinations (override / PATH / npm-prefix / none) | `resolveBinary(cwd)` called | resolves the highest-priority present rung; `none` yields `{unavailable, installHint}` |
+| E7 | Resolution ladder (rung 3) | EP | L1 | automated | binary installed into the npm global prefix, `PATH` empty | `resolveBinary` called | rung 3 resolves it — proving rung 3 reads the prefix, not PATH |
 | E8 | Ladder validation | EP | L1 | automated | an executable merely NAMED `codegraph` on PATH that fails the version probe | `resolveBinary` called | the impostor is skipped and the next rung is used; it is never used for queries |
-| E9 | `presence()` scope | EP | L1 | automated | only a bundled binary exists; `PATH` empty | `presence(cwd)` called | `binaryResolved: true` — a PATH-only implementation fails this |
+| E9 | `presence()` scope | EP | L1 | automated | only a `CODEGRAPH_BIN` override exists; `PATH` empty | `presence(cwd)` called | `binaryResolved: true` — a PATH-only implementation fails this |
 | E10 | Index readiness | EP | L1 | automated | `.codegraph/` exists but `status` reports incomplete | `presence(cwd)` called | `indexed: false` — readiness is judged by `status`, not directory existence |
 | E11 | Query injection (option) | EP | L1 | automated | query text `--help` | `explore(cwd, "--help")` | treated as query text (passed after `--`), NOT parsed as a CLI flag |
 | E12 | Query input bounds | BVA | L1 | automated | query at limit, just over limit, and one containing NUL | `explore` called | at-limit accepted; over-limit and NUL-bearing rejected before spawn |
@@ -70,9 +70,6 @@ failed-init policy; writer-lock scope to be confirmed by the 6.1 spike). No
 
 | id | requirement | technique | level | disposition | input | trigger | expected observable |
 |----|-------------|-----------|-------|-------------|-------|---------|---------------------|
-| C1 | Electron bundling | EP | electron | automated | a target WITH a published prebuilt | electron build runs | binary present under `resourcesPath/codegraph`; resolved by rung 2 at runtime |
-| C2 | Electron bundling | EP | electron | automated | a target with NO published prebuilt | electron build runs | no bundle shipped, build still succeeds, runtime falls through to rungs 3/4 |
-| C3 | Download script contract | decision-table | ci | automated | (a) unsupported target; (b) sha256 mismatch | `download-codegraph.mjs` runs | (a) exit 0, nothing written; (b) non-zero, build fails loudly — the two are distinguishable |
 | C4 | Docker carry | EP | L2 | automated | image built WITHOUT the opt-in arg | container starts | no `codegraph` present; the plane is a clean no-op |
 | C5 | Docker carry | EP | L2 | automated | image built WITH the opt-in arg | container starts | pinned `codegraph` resolves on the PATH rung; no outbound telemetry observed |
 | C6 | Docs-first guidance | EP | L1 | automated | root `AGENTS.md` after the change | routing-row lint runs | the codegraph row exists AND the two pre-existing rows it collides with are amended |
@@ -82,10 +79,10 @@ failed-init policy; writer-lock scope to be confirmed by the 6.1 spike). No
 
 ## Coverage summary
 
-- Requirements covered: 10/10
-- Scenarios by class: edge 18 · perf 3 · frontend 5 · error 8 · packaging/CI 7
-- Scenarios by level: L1 25 · L2 3 · L3 4 · electron 3 · ci 1 · manual-only 2
-- Scenarios by disposition: automated 39 · manual-only 2
+- Requirements covered: 9/9 (Electron-bundling requirement struck after the 6.1 spike)
+- Scenarios by class: edge 18 · perf 3 · frontend 5 · error 8 · packaging/CI 4
+- Scenarios by level: L1 25 · L2 3 · L3 4 · electron 1 · manual-only 2
+- Scenarios by disposition: automated 36 · manual-only 2
 
 ## New infra needed
 

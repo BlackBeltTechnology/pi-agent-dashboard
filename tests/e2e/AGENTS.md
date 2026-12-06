@@ -14,12 +14,12 @@ One row per file.
 | `agent-path-gate.spec.ts` | → `agent-path-gate.spec.ts.AGENTS.md` |
 | `agent-secret-guards.spec.ts` | → `agent-secret-guards.spec.ts.AGENTS.md` |
 | `agent-teams-core.spec.ts` | L3 (add-agent-teams-core, test-plan S133/S134): a faux-scrip… → see `agent-teams-core.spec.ts.AGENTS.md` |
-| `agent-teams-*.spec.ts` | Ten Team-UI specs (add-agent-teams-ui; written, not run) → see `agent-teams-ui.specs.AGENTS.md`; 3 templates-hooks specs → see `agent-teams-templates-hooks.specs.AGENTS.md`; `agent-teams-inproc.spec.ts` = S107–S111 in-process Team view (add-agent-teams-in-process) |
+| `agent-teams-*.spec.ts` | Ten Team-UI specs (add-agent-teams-ui; written, not run) → see `agent-teams-ui.specs.AGENTS.md`; 3… → see `agent-teams-*.spec.ts.AGENTS.md` |
 | `apply-fix-to-file.spec.ts` | → `apply-fix-to-file.spec.ts.AGENTS.md` |
 | `archive-service-sessions-on-end.spec.ts` | → `archive-service-sessions-on-end.spec.ts.AGENTS.md` |
 | `archived-attachment.spec.ts` | → `archived-attachment.spec.ts.AGENTS.md` |
 | `archived-session-view.spec.ts` | → `archived-session-view.spec.ts.AGENTS.md` |
-| `browser-tool-screenshot.spec.ts` | L3 (#BF1): stub `agent-browser` via `docker exec -u root`, faux `browser-screenshot` scenario; the bridge `browser` tool's screenshot renders as an inline image and survives reload. See change: add-dashboard-browser-tool. |
+| `browser-tool-screenshot.spec.ts` | L3 (#BF1): stub `agent-browser` via `docker exec -u root`, faux `browser-screenshot` scenario; the bridge… → see `browser-tool-screenshot.spec.ts.AGENTS.md` |
 | `canvas-chip-tray-overlay.spec.ts` | L3 canvas chip tray in the composer-column slot (`composer-s… → see `canvas-chip-tray-overlay.spec.ts.AGENTS.md` |
 | `canvas-egress-banner.spec.ts` | L3 |
 | `canvas-loopback-url-chip.spec.ts` | L3 |
@@ -32,6 +32,7 @@ One row per file.
 | `composer-dock.spec.ts` | L3 composer dock (synthetic bridge): collapsed default, acco… → see `composer-dock.spec.ts.AGENTS.md` |
 | `composer-liveness-reload.spec.ts` | → `composer-liveness-reload.spec.ts.AGENTS.md` |
 | `composer-session-strip.spec.ts` | → `composer-session-strip.spec.ts.AGENTS.md` |
+| `codegraph-surfaces.spec.ts` | → `codegraph-surfaces.spec.ts.AGENTS.md` |
 | `context-mode-settings.spec.ts` | → `context-mode-settings.spec.ts.AGENTS.md` |
 | `craft-live-control.spec.ts` | → `craft-live-control.spec.ts.AGENTS.md` |
 | `craft-web-editor.spec.ts` | → `craft-web-editor.spec.ts.AGENTS.md` |
