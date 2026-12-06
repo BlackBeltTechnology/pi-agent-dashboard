@@ -7,7 +7,7 @@ import { type AnnotateCandidate, okfLint, runAnnotate, runOkf, runReview } from 
 import { reviewRows } from "../ontology-cli.js";
 import { promoteTerm } from "../ontology-promote.js";
 import { SqliteFtsStore } from "../sqlite-store.js";
-import { buildIndex, isolateHome, kbEdges, mkProject, mkTree, srcsOf, type Tree } from "./helpers/kb-plane.js";
+import { buildIndex, idx, isolateHome, kbEdges, mkProject, mkTree, newStore, srcsOf, type Tree } from "./helpers/kb-plane.js";
 
 let restore: () => void;
 let t: Tree;
@@ -27,6 +27,19 @@ const candidate: AnnotateCandidate = {
     { predicate: "schema:isPartOf", object: "[[b]]", confidence: 0.8 },
   ],
 };
+
+describe("OKF consumer (4b.2)", () => {
+  it("indexes a bundle with reserved files and a dangling link without error, mapping each type", async () => {
+    t.put("docs/index.md", "# Index\n\n- [Billing](billing.md)\n- [Missing](not-written-yet.md)\n");
+    t.put("docs/log.md", "# Log\n\n## 2026-06-01\n\n**Added** billing.\n");
+    t.put("docs/billing.md", "---\ntype: Concept\ntitle: Billing\ntimestamp: 2026-06-01T00:00:00Z\n---\n# Billing\n\nSee [pricing](pricing.md) which is not written yet.\n");
+    const s = newStore();
+    const r = await idx(s, t);
+    expect(r.diag).toEqual([]);
+    expect(kbEdges(s)).toEqual(["file:billing.md|entity:okf:Concept|kb:type"]);
+    expect(s.counts().files).toBe(3);
+  });
+});
 
 describe("annotate → approve → index → promote → neighbors", () => {
   it("7.2 each plane keeps its promise and the graph carries the approved hops only", async () => {
