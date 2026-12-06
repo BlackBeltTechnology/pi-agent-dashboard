@@ -4,7 +4,7 @@ Pull-only condensed map. Source: packages/eng-disciplines/.pi/skills/code-simpli
 
 ## When to Use
 - Triggers — "simplify this", "reduce complexity", "clean this up", "make this clearer". After feature works + tests pass but feels heavy; review flags readability; deep nesting/long fns/unclear names; scattered related logic; post-merge duplication.
-- NOT — code already clean; don't understand it yet; perf-critical and simpler = measurably slower; about to rewrite module entirely; choosing a shape for a new/replacement module (Design-It-Twice: sketch two interfaces, compare).
+- NOT — code already clean; don't understand it yet; perf-critical and simpler = measurably slower; about to rewrite module entirely; choosing a shape for a new/replacement module (Design-It-Twice: sketch two interfaces, compare); surveying an area for shallow modules to redesign → `deepen-modules` (area-scoped redesign survey, not diff-scoped behaviour-preserving).
 
 ## The Five Principles
 - 1 Preserve behavior exactly — same output/errors/side-effects/ordering; tests pass unmodified; unsure → don't.

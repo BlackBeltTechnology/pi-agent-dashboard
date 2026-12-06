@@ -187,6 +187,8 @@ Two questions in, the agent has discovered the actual ask isn't "a dashboard." I
 - **`spec-driven-development`**: downstream. If the confirmed intent is concrete ("I want X for Y users with Z success criteria"), hand off to `spec-driven-development` to write it down.
 - **`planning-and-task-breakdown`**: two hops downstream of this skill (after the spec).
 - **`doubt-driven-development`**: opposite end of the timeline. Interview-me is pre-decision intent extraction; doubt-driven is post-decision artifact review. Both catch divergence, but at different moments.
+- **`deepen-modules`**: upstream of a pick. A deepening candidate the user picks from its survey report continues through interview-me before anything is built.
+- **`domain-glossary`**: parallel. When the interview resolves an overloaded or missing term, `domain-glossary` records it in the project glossary.
 - **`source-driven-development`**: orthogonal. Interview-me clarifies what the user wants; SDD verifies framework facts. They don't compete.
 
 ## Common Rationalizations
