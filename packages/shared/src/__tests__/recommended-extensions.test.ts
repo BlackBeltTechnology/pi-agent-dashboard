@@ -16,7 +16,6 @@ describe("RECOMMENDED_EXTENSIONS manifest", () => {
 			[
 				"@blackbelt-technology/pi-dashboard-cost-estimator",
 				"@blackbelt-technology/pi-dashboard-mcp-client-plugin",
-				"pi-agent-browser",
 				"@blackbelt-technology/pi-dashboard-subagents",
 				"@blackbelt-technology/pi-image-fit-extension",
 				"@ricoyudog/pi-goal-hermes",
@@ -128,9 +127,11 @@ describe("RECOMMENDED_EXTENSIONS manifest", () => {
 		expect(gitEntries).toEqual([]);
 	});
 
-	it("pi-agent-browser declares its agent-browser binary requirement", () => {
-		const entry = getRecommendedExtension("pi-agent-browser");
-		expect(entry?.requires?.binaries).toContain("agent-browser");
+	it("pi-agent-browser is not recommended: the bridge ships the `browser` tool", () => {
+		// See change: add-dashboard-browser-tool.
+		expect(getRecommendedExtension("pi-agent-browser")).toBeUndefined();
+		expect(RECOMMENDED_EXTENSIONS.some((e) => e.source.includes("pi-agent-browser"))).toBe(false);
+		expect(RECOMMENDED_EXTENSIONS.some((e) => e.toolsRegistered?.includes("browser"))).toBe(false);
 	});
 
 	it("requires, when present, only names binaries/services/piExtensions that are probeable", () => {
@@ -203,7 +204,6 @@ describe("getRecommendedByStatus", () => {
 		const optional = getRecommendedByStatus("optional");
 		expect(optional.map((e) => e.id).sort()).toEqual(
 			[
-				"pi-agent-browser",
 				"@blackbelt-technology/pi-dashboard-subagents",
 				"@blackbelt-technology/pi-image-fit-extension",
 				"@ricoyudog/pi-goal-hermes",
