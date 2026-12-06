@@ -144,7 +144,7 @@ Body rules:
 
 - Write the file with the quoted heredoc above or the Write tool — never `printf` or an unquoted heredoc. `/tmp/pr-body-<change>.md` is overwritten on each run (single `>`), never appended to.
 - Fill Summary and Merge Danger from `design.md`, and Evidence from `test-plan.md`, read from `openspec/changes/archive/<date>-<change>/` (step 3 already archived the change), not `openspec/changes/<change>/`.
-- Evidence lists the ids of `automated` test-plan rows whose test task is checked in the archived `tasks.md`; when there are none it reads `n/a — <reason>`.
+- Evidence lists the ids of `automated` test-plan rows whose test task is checked in the archived `tasks.md`, or a screenshot for a visual change; when there are none and no screenshot it reads `n/a — <reason>`.
 - A section with no source reads `n/a — <reason>`; sections are never dropped, so every PR has the same shape.
 
 ### 6. Watch CI (round 1) — fail fast, never block on the slowest job

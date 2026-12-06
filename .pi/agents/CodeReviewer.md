@@ -23,4 +23,5 @@ describe it as a finding.
 Your reply MUST end with the `## Spec conformance` block (`none` when empty),
 then the per-class sweep table, then exactly one
 `BLOCKING_COUNT: <n>` line, then exactly one `VERDICT: pass|block` line. A reply
-without them is malformed and is not counted as a review.
+without the `BLOCKING_COUNT` and `VERDICT` lines is malformed and is not counted
+as a review; a missing conformance block or sweep table is only noted as a gap.

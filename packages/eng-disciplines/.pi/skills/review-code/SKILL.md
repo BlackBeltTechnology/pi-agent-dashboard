@@ -74,7 +74,7 @@ Also, deliberately look for something **done well** and say so — a sincere `pr
 
 The dimensions say *what* to judge; these classes say *where blocking defects cluster*. For each class, find **every** instance of its pattern in the change (grep for it), not the first one you happen to read. Report, per class, what you checked — including "no instances".
 
-Report conformance findings in their own block, separate from the other findings and always present (the single word `none` when empty); do not merge or rerank them against the other findings. They use the normal severity labels, so routing is unchanged.
+Report conformance findings in their own `## Spec conformance` block, separate from the other findings and always present (the single word `none` when empty); do not merge or rerank them against the other findings. They use the normal severity labels, so routing is unchanged.
 
 | Class | How to sweep |
 |---|---|
