@@ -119,8 +119,8 @@
 
 ## 10. Manual verification (real model, Apple-silicon host)
 
-- [ ] 10.1 Real-model peak RSS after Thinker-only load; Talker absent — record in dossier (test-plan: manual-only, #P3)
-- [ ] 10.2 Real throughput per modality + query-embed p50/p95 — record in dossier (test-plan: manual-only, #P4)
-- [ ] 10.3 `pi-omni-embed validate` on real Ovis: per-modality verdicts + scores within ±3 — record in dossier (test-plan: manual-only, #M1)
-- [ ] 10.4 Full eval run Q1/Q2/Q3 with Ovis + Qwen3-Embedding-0.6B; recommendations recorded in dossier (test-plan: manual-only, #M2)
-- [ ] 10.5 Build text→audio set from `~/Movies` SRTs and score; confirm `git status` shows no new files (test-plan: manual-only, #M3)
+- [x] 10.1 Real-model peak RSS after Thinker-only load; Talker absent — record in dossier (test-plan: manual-only, #P3)
+- [x] 10.2 Real throughput per modality + query-embed p50/p95 — record in dossier (test-plan: manual-only, #P4)
+- [x] 10.3 `pi-omni-embed validate` on real Ovis: per-modality verdicts + scores within ±3 — record in dossier (test-plan: manual-only, #M1)
+- [x] 10.4 Full eval run Q1/Q2/Q3 with Ovis + Qwen3-Embedding-0.6B; recommendations recorded in dossier (test-plan: manual-only, #M2)
+- [x] 10.5 Build text→audio set from `~/Movies` SRTs and score; confirm `git status` shows no new files (test-plan: manual-only, #M3)
