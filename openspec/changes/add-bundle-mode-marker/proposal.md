@@ -1,37 +1,38 @@
-# Stamp the bundle with its install mode + surface honest error on missing deps
+# Mark source-only bundles in the runtime manifest + surface an honest launch error
 
 ## Why
 
-The companion change `fix-ci-electron-runnable-bundles` flips `source_only_bundle` to `false` for CI dispatches and adds a CI-side assertion that the runnable-bundle invariant holds. That assertion lives inside the workflow, which means:
+`bundle-server.mjs --source-only` copies the server sources but skips the dependency install. An Electron app packaged from such a bundle cannot start: `selectLaunchSource()` (`packages/electron/src/lib/launch-source.ts:380`) throws `BundledServerMissingError` ("…The installation may be corrupted; reinstall the application.") and `main.ts:937` shows "PI Dashboard — Bundled Server Missing / Reinstall". For a source-only build that message is wrong: nothing is corrupted, reinstalling the same artefact changes nothing.
 
-1. A future PR can accidentally remove the assertion (a single deleted YAML step) and silently re-ship source-only artefacts as if they were runnable installers.
-2. A locally-run `bundle-server.mjs --source-only` followed by a manual `forge package` produces the same broken artefact, completely outside CI's reach.
-3. The runtime-side error message (`BundledServerMissingError: Bundled dashboard server not found at "…\cli.ts". The installation may be corrupted; reinstall the application.`) is misleading whenever the cause is a source-only build rather than corruption. Users have no path forward.
+CI no longer ships such artefacts (`fix-ci-electron-runnable-bundles`, archived 2026-05-26: `ci-electron.yml`, `nightly.yml`, `publish.yml` pass `source_only_bundle: false`; `assert-runnable-bundle.mjs` gates the build). The remaining exposure is local/manual packaging after `npm run electron:bundle-server:source-only`, and a caller of the reusable `_electron-build.yml` (`workflow_call` only, `:19`) passing `source_only_bundle: true`. No in-repo caller does: `ci-electron.yml` exposes only the `legs` dispatch input (`:21-23`) and hardcodes `source_only_bundle: false` (`:124`).
 
-We want **defence in depth**: a build-time stamp embedded in the bundle that records its install mode, plus runtime logic that reads the stamp and produces a precise, actionable error when the bundle is missing dependencies by design.
+The bundle already carries a build-time identity file: `resources/server/runtime-manifest.json`, stamped by `stampRuntimeManifest()` in BOTH bundle paths (source-only before `process.exit(0)`, full path at the end), with optional `installMode: "release-lock" | "floating"`. Source-only bundles simply omit `installMode`. Recording `"source-only"` there gives the runtime a precise cause without a second marker file.
 
 ## What Changes
 
-- **Build-time stamp**: `bundle-server.mjs` SHALL write `resources/server/.bundle-mode.json` at the end of its run, containing `{ mode: "full" | "source-only", bundledAt: <ISO-8601>, npmInstallSucceeded: <bool>, bundleScriptCommit: <git sha if available, else null> }`. Always written, regardless of mode.
-- **Runtime read path**: `getBundledCliPath()` callers (specifically `probeBundled()` in `packages/electron/src/lib/launch-source.ts`) SHALL read `.bundle-mode.json` when `cli.ts` is absent. If mode is `"source-only"`, throw a new typed error `SourceOnlyBundleError` instead of `BundledServerMissingError`.
-- **New typed error**: `SourceOnlyBundleError` carries `{ bundledAt, mode }` and the message text:
-  > *"This Electron build was packaged with `--source-only` (CI dev artefact, packaged at <ISO>). It does not include the npm dependencies needed to launch the dashboard. Download a release from <repo-releases-URL>, or trigger a runnable CI build via the `ci-electron` workflow with `source_only_bundle: false`."*
-- **Dialog updates**: `packages/electron/src/main.ts` catches `SourceOnlyBundleError` separately from `BundledServerMissingError` and shows a distinct dialog titled "PI Dashboard — Source-Only Build" with the message above and an "Open Releases Page" button that calls `shell.openExternal` to the GitHub releases URL.
-- **Tests**: unit tests for the new error path in `packages/electron/src/lib/__tests__/launch-source.test.ts` cover three cases: stamp present + mode=source-only → `SourceOnlyBundleError`; stamp present + mode=full + cli.ts missing → `BundledServerMissingError` (existing path); stamp absent + cli.ts missing → `BundledServerMissingError` (legacy bundles, conservative fallback).
-- **No coupling on CI**: this change does not depend on `fix-ci-electron-runnable-bundles` landing first. The stamp is benign — for full-mode bundles it just provides forensic telemetry; for source-only it provides the friendly error. Either change is independently shippable, but landing them together is the cleanest user-visible story.
+- **Manifest schema** (`packages/shared/src/runtime-overlay/manifest.mjs` + `manifest.d.mts`): `installMode` gains the value `"source-only"`; new optional string field `bundledAt` (ISO-8601). `lockVersion` stays valid only with `release-lock`.
+- **Build stamp** (`packages/electron/scripts/bundle-server.mjs`): capture `bundledAt` once at run start; set `installMode = "source-only"` in the `SOURCE_ONLY` branch before `stampRuntimeManifest()`; `stampRuntimeManifest()` always writes `bundledAt`. Full-path ordering unchanged (manifest stamp, then `.bundle-stamp`).
+- **Docker cross-build restamp** (`packages/electron/scripts/docker-make.sh`): it runs `bundle-server.mjs --source-only` (`:82`) and then installs inside the container (`:93`). The install is `npm install … | tail -5 || true`, so its failure is masked. A new helper `packages/electron/scripts/lib/restamp-installed-manifest.mjs` runs after `prune-bundle.mjs --finalize` (`:124`), first verifies the finalized tree (canonical server entry `node_modules/@blackbelt-technology/pi-dashboard-server/src/cli.ts` present, installed pi `package.json` version readable), then rewrites the manifest to `installMode: "floating"` (setting `piVersion`, keeping `bundledAt`), so runnable Docker builds are not marked source-only. An incomplete tree fails the Docker build without touching the manifest; the npm exit policy for usable trees is unchanged.
+- **Runtime** (`launch-source.ts`): new injectable probe `LaunchSourceProbes.readRuntimeManifest` (default: the shared reader). Only on the failure path — the chain `devMonorepo → localLink → overlay → bundled` is exhausted, or `DASHBOARD_PREFER_SOURCE=bundled` is pinned and the bundled probe fails — the resolver reads `<resourcesPath>/server/runtime-manifest.json`; `installMode === "source-only"` → throw new `SourceOnlyBundleError` (subclass of `BundledServerMissingError`, carries `bundledAt`). Otherwise behaviour is unchanged. `probeBundled()` stays `existsSync`-only.
+- **Dialog**: new deps-injected helper `packages/electron/src/lib/source-only-dialog.ts` (`showSourceOnlyBundleDialog`) titled "PI Dashboard — Source-Only Build" with "Open Releases Page" / "Close"; `detail` names the fix (rebuild without `--source-only`, or download a release); the first button opens the existing `RELEASES_URL` (`packages/electron/src/lib/update-dialogs.ts:12`). `main.ts` adds a `SourceOnlyBundleError` arm before the `BundledServerMissingError` arm (`:937`), wiring `dialog.showMessageBox` + `safeOpenExternal` (`main.ts:442`), then `app.quit()`.
+- **Dropped from the earlier draft**: `.bundle-mode.json`, `packages/shared/src/bundle-mode-stamp.ts`, `BundleModeStamp`, `npmInstallSucceeded`, `bundleScriptCommit`, `SOURCE_ONLY_RELEASES_URL` (wrong org casing; duplicate of `RELEASES_URL`), raw `shell.openExternal`, `docs/file-index-electron.md` (gone).
 
 ## Capabilities
 
 ### Modified Capabilities
 
-- `electron-build-pipeline`: adds the `.bundle-mode.json` stamp Requirement.
-- `electron-launch-source`: adds the `SourceOnlyBundleError` Requirement and modifies the `BundledServerMissingError` Requirement to differentiate the two failure modes.
+- `electron-launch-source`: MODIFIED "Discriminated launch-source resolution" (source-only bundle → `SourceOnlyBundleError`, incl. pinned `bundled`); ADDED "Source-only bundle launch dialog".
+- `electron-build-pipeline`: ADDED "Bundle install mode recorded in the runtime manifest" (every successful bundle run, verified Docker restamp).
 
 ## Impact
 
-- **No behavioural change for runnable bundles**: full-mode releases and CI runnable dispatches both ship a `.bundle-mode.json` with `mode: "full"`; the stamp is read only on the failure path. Happy-path latency unchanged.
-- **Source-only artefacts**: now produce a clear, actionable dialog instead of a "may be corrupted" red herring. Lift to next phase.
-- **Forensic value**: the stamp also helps future bug reports — a user can include the contents of `.bundle-mode.json` to disambiguate "I downloaded the wrong artefact" from "the artefact is corrupted" from "the bundle was tampered with".
-- **Code impact**: ~80 LOC added across `bundle-server.mjs` (write stamp), `launch-source.ts` (read stamp + new error), `main.ts` (catch + dialog), unit tests. No new runtime dependencies.
-- **Backwards compatibility**: bundles produced before this change have no `.bundle-mode.json`. The runtime treats a missing stamp + missing cli.ts as `BundledServerMissingError` (the current behaviour) so no regression.
-- **Out of scope**: extending the stamp to record git SHA of the source tree, embedding signatures, expiration, or any anti-tamper mechanism. The stamp is a hint to the user, not a security boundary.
+- **Code**: ~60–80 LOC across `manifest.mjs`/`.d.mts`, `bundle-server.mjs`, `docker-make.sh`, new `scripts/lib/restamp-installed-manifest.mjs`, `launch-source.ts`, new `source-only-dialog.ts`, `main.ts`; tests in `packages/shared/src/__tests__/` (root vitest) and `packages/electron/src/**/__tests__/` (electron vitest; the new pure/static tests are also added to the root CI allowlist `packages/electron/vitest.build-contract.config.ts`). No new dependencies.
+- **Runnable bundles**: no behaviour change; the manifest is read only on the failure path. Release/nightly bundles keep `installMode: "release-lock"` + `lockVersion` (`assert-release-lock-bundle.mjs` unaffected).
+- **Compatibility**: bundle and shell ship together, so widening the manifest schema cannot reach an older parser via the bundle. Overlays (`runtime-stager.ts`) never write `installMode`/`bundledAt`. Bundles built before this change have no `"source-only"` value → `BundledServerMissingError` as today.
+- **Rollback**: revert the change; a leftover `"source-only"` manifest exists only in locally built artefacts and makes an older parser return `null` for that bundle, which is already the failure path.
+- **Out of scope**: anti-tamper / trust decisions on the manifest (it is a diagnostic hint only); capturing the floating `npm install` exit status (it is ignored by design, `bundle-server.mjs:400-405`; GO/NO-GO gates catch real failures); cleaning the unused error imports in `server-lifecycle.ts:21-22`.
+- **Ordering**: group `electrun-execution` lands this after `electron-platform-extraction` (which also edits `main.ts`); textual merge only.
+
+## Discipline Skills
+
+None of the `eng-disciplines` checkpoint signals apply: no auth/secrets/PII/untrusted input (the manifest is a local build artefact used only for an error message), no latency budget (read only on the startup failure path), no new endpoint/job/external call, and no irreversible migration (the schema widening is additive and revertible). Standard `review-code` runs before commit.

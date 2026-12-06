@@ -1,44 +1,51 @@
 ## Why
 
-Step 6 of `consolidate-platform-handlers` was deferred with explicit rationale: the Electron-API-bound platform branches (tray icon, app menu, bundled Node path, app-lifecycle hooks) deserved their own review cycle plus a manual Electron-build smoke test before landing. The shared `packages/shared/src/platform/` consolidation is now complete and stable, so finishing the Electron half closes the original drift vector and gives Electron-bound platform code a single home — mirroring the shared pattern.
+The archived parent `2026-05-10-consolidate-platform-handlers` moved pure-Node cross-OS branches into `packages/shared/src/platform/` and synced a `platform-primitives` requirement ("Electron platform module for Electron-API concerns") prescribing a companion `packages/electron/src/platform/` module. That module was never built. The requirement also drifted from the code: it names signatures that do not exist, claims a darwin "dock-hide" that the code never did, and lists a menu and bundled-Node module that later changes reshaped.
 
-Four narrow `process.platform` branches remain scattered across `packages/electron/src/`:
-- `lib/tray.ts:77-80` — darwin/win32/linux icon selection
-- `lib/app-menu.ts:29` — darwin app-menu template prefix
-- `lib/bundled-node.ts:38` — `node.exe` vs `node`
-- `main.ts:20-21, 360, 682-683` — linux ozone-hint, darwin dock-hide on close, darwin window-all-closed gate
+Five Electron-API-bound `process.platform` branches are still inline (verified on `develop` 2026-12-07):
 
-Each is 1–3 lines; the value is single-source-of-truth, not LOC reduction.
+- `packages/electron/src/lib/tray.ts:97-105` — `createTray()` picks `trayTemplate.png` (+ `setTemplateImage(true)`) / `icon.ico` / `icon.png` via `nativeImage.createFromPath(resourcePath(...))`
+- `packages/electron/src/main.ts:38-41` — linux `ozone-platform-hint=auto` switch at module top level (pre-ready)
+- `packages/electron/src/main.ts:651-657` — darwin close handler in `createMainWindow()`: `event.preventDefault(); mainWindow?.hide()` unless `isQuitting`
+- `packages/electron/src/main.ts:971-977` — `window-all-closed` → `requestQuit()` on non-darwin when no main window and not starting up
+
+These are the cheap, behaviour-preserving cases. Two other items listed by the old requirement stay put:
+
+- **App menu** — `lib/app-menu.ts:236` `setupAppMenu()` now holds a whole darwin template wired to about 8 module-local handlers. The Win/Linux path is already a pure, unit-tested `buildWinLinuxMenuTemplate()` (archived `electron-menu-submenus`). Moving the menu would be a large move, not an extraction.
+- **Bundled Node path** — `lib/bundled-node.ts:35-44` (`getBundledNodePath()`) is pure Node (no `electron` import), returns `string | null` after an `existsSync` check, is called from `lib/doctor.ts`, `lib/runtime-overlay-main.ts` and `getBundledNodeDir()`, and is guarded by `no-dirname-chain-on-bundled-node-path.test.ts`.
 
 ## What Changes
 
-- Introduce `packages/electron/src/platform/` for Electron-API-bound primitives (cannot live in shared because they import from `electron`):
-  - `tray-icon.ts` — `getTrayIcon()` returning the correct asset path per platform
-  - `menu.ts` — `buildAppMenu()` with darwin-specific template prefix
-  - `node.ts` — `getBundledNodePath()` returning `node.exe` vs `node`
-  - `app-lifecycle.ts` — `configureAppLifecycle(app)` registering linux ozone-hint + darwin dock-hide + darwin window-all-closed gate
-  - `index.ts` — re-export public API
-- Migrate 4 call sites: `lib/tray.ts`, `lib/app-menu.ts`, `lib/bundled-node.ts`, `main.ts`. The three `lib/` files become thin shims (or are deleted if no other logic remains).
-- Manual Electron build smoke test on ≥1 OS — the gating reason for the original deferral. Verify tray icon renders, app menu shows on macOS, server still boots (uses `getBundledNodePath`), dock-hide works on macOS close.
-- Documentation: extend the existing "Cross-OS Platform Primitives" section in `docs/architecture.md` with the Electron-companion module; AGENTS.md gets a one-line pointer to `packages/electron/src/platform/`.
-- **NOT a breaking change** — internal refactor only. No REST/WebSocket/CLI surface affected.
+- Add `packages/electron/src/platform/` (behaviour-preserving, injectable `platform`):
+  - `tray-icon.ts` — pure `trayIconSpec(platform?)` → `{ file, template }` + `getTrayIcon({ resolvePath, platform? }): NativeImage` (calls `setTemplateImage(true)` when `template`)
+  - `app-lifecycle.ts` — `configureAppSwitches(app, { platform?, env? })`, `attachCloseToHide(win, { isQuitting, hideMainWindow, platform? })`, `registerWindowAllClosed(app, { hasMainWindow, isStartingUp, onQuit, platform? })`. Type-only `electron` imports.
+  - `index.ts` — barrel
+- Migrate `lib/tray.ts` (keeps `resourcePath()` and all exports) and the three `main.ts` sites. macOS close keeps `mainWindow?.hide()` (injected as `hideMainWindow`, read at event time) — **no** `app.dock.hide()`.
+- Tighten the repo guard: drop `packages/electron/src/lib/tray.ts` and `packages/electron/src/main.ts` from the `no-direct-platform-branch.test.ts` allowlist.
+- MODIFY the `platform-primitives` requirement to match: correct signatures, hide-window semantics, menu and bundled Node marked out of scope.
+- Verification: unit tests in the electron vitest project (full suite compared to a recorded baseline — 6 unrelated failures pre-exist on `develop`), `qa/tests/09-electron-mac-launch.sh` via a dispatched `CI Electron (on-demand)` `legs=darwin` run, and a short manual tray/close checklist.
+- **Not breaking** — internal refactor; no REST/WebSocket/CLI/IPC surface changes.
 
 ## Capabilities
 
 ### New Capabilities
-- `electron-platform-primitives`: Electron-API-bound cross-OS helpers (tray icon selection, app-menu template, bundled Node binary path, app-lifecycle hooks). Companion to `packages/shared/src/platform/` for code that must import from the `electron` module.
+_(none)_
 
 ### Modified Capabilities
-_(none — this is a refactor. External behavior preserved.)_
+- `platform-primitives`: "Electron platform module for Electron-API concerns" is rescoped to tray icon + app lifecycle, its signatures are corrected, and the darwin close semantics are fixed to "hide main window".
+
+## Discipline Skills
+
+- `review-code` — non-trivial refactor of Electron main-process wiring; run before commit once tests pass.
+- No other `eng-disciplines` checkpoint applies: no auth/untrusted input, no latency budget, no new endpoint/job, no irreversible step.
 
 ## Impact
 
-- **Files added**: `packages/electron/src/platform/{tray-icon,menu,node,app-lifecycle,index}.ts`
-- **Files touched (production)**: 4 — `packages/electron/src/lib/tray.ts`, `lib/app-menu.ts`, `lib/bundled-node.ts`, `main.ts`
-- **Files touched (tests)**: 0–2 — add focused unit tests for `getTrayIcon`, `getBundledNodePath` with injectable platform; `buildAppMenu` and `configureAppLifecycle` are integration-tested via the manual Electron smoke build.
-- **Dependencies**: None added or removed.
-- **Bundle size**: Neutral (same code, new home).
-- **API surface**: Internal only. No changes to REST, WebSocket, or CLI.
-- **Risk**: Low. Each branch is 1–3 lines and mechanical. The only real gate is the manual Electron build verification.
-- **Migration window**: Single PR. Smoke-test on the developer's primary OS (macOS) covers darwin + verifies linux/win32 branches via code review (they're trivially symmetric to darwin).
-- **Out of scope**: ARM64 audit (Step 9.1), WSL extraction (Step 9.2), `process-manager.ts` decomposition (Step 9.3) — all remain deferred.
+- **Files added**: `packages/electron/src/platform/{tray-icon,app-lifecycle,index}.ts`, `packages/electron/src/platform/AGENTS.md`, `packages/electron/src/__tests__/AGENTS.md`, `packages/electron/src/__tests__/platform-tray-icon.test.ts`, `packages/electron/src/__tests__/platform-app-lifecycle.test.ts`
+- **Files touched (production)**: `packages/electron/src/lib/tray.ts`, `packages/electron/src/main.ts`
+- **Files touched (tests)**: `packages/shared/src/__tests__/no-direct-platform-branch.test.ts` (allowlist shrink)
+- **Docs**: `packages/electron/src/AGENTS.md`, `lib/AGENTS.md`, `lib/tray.ts.AGENTS.md`, `packages/shared/src/AGENTS.md` (guard row) rows; `docs/architecture.md` "Cross-OS Platform Primitives" paragraph via DocScribe
+- **Dependencies**: none added or removed
+- **Contention**: `add-bundle-mode-marker` edits `main.ts` startup error arms (different region, lands after this change)
+- **Rollback**: single revert; no data, config or API migration
+- **Out of scope**: moving `lib/app-menu.ts` or `lib/bundled-node.ts`; the remaining allowlisted Electron files (`dependency-detector`, `doctor`, `server-lifecycle`, `app-menu`, `bundled-node`, `dependency-installer`); deleting `lib/tray.ts`

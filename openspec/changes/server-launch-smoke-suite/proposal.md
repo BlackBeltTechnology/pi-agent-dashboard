@@ -1,52 +1,50 @@
 ## Why
 
-Change `unify-server-launch-ts-loader` collapsed five duplicate dashboard-server spawn sites into one shared `launchDashboardServer` primitive. Unit coverage is comprehensive (launcher tests, `ToolResolver.resolveJiti` tests, `buildNodeImportArgvParts` URL-wrap pin tests, lint allow-list pinned to two files), but unit tests cannot prove the migrated runtime sites actually start a real dashboard server end-to-end. Per-starter smoke tests were carved out of `unify-server-launch-ts-loader` (its tasks §3.1.3, §3.2.3, §3.3.3, §3.4.3, §8.3) so the implementation could be archived; this proposal captures those smoke checks as a single ongoing capability.
+`/api/health` publishes the static `launchSource` (`electron` | `standalone` | `bridge`), derived from `DASHBOARD_STARTER` (`packages/shared/src/dashboard-starter.ts:50` `parseLaunchSource`, `packages/server/src/routes/system-routes.ts:1295`). Starter identity drives update strategy and lifecycle ownership (`dashboard-starter-identity` spec), so a starter that publishes the wrong value is a real defect. Runtime coverage today:
 
-The risk this addresses is migration-regression on the hot path: a typo in env merge, a missed argv URL-wrap, or a forgotten `detach` flag would not trip any unit test but would brick the server for one starter. The smoke suite is the only place this surface is exercised against a real server process.
+| Starter | Runtime smoke asserting `launchSource` | Gap |
+|---|---|---|
+| Electron Linux / macOS / Windows | `qa/tests/08-electron-real-launch.sh`, `09-electron-mac-launch.sh`, `07-electron-bootstrap-v2.ps1` | 07 still asserts the removed `~/.pi-dashboard` managed install |
+| CLI `pi-dashboard start` (VM) | `qa/tests/02-server-start.sh` checks the loader header, not `launchSource` | release gate never checks either |
+| Release gate (`_smoke.yml` → `scripts/test-standalone-npm-install.{sh,ps1}`) | polls `ok === true` only, foreground boot only | no `launchSource`, no spawn-log header |
+| Bridge auto-spawn | none (`38-poll-cost.ps1` only SKIPs on a non-bridge server) | **uncovered** |
+
+The original plan (2026-05-09) targeted a removed `starter` health field, a removed Electron V1 path, removed LaunchSource kinds, a `qa/smoke/` tree that the repo convention never adopted, and a `release/*` trigger `publish.yml` does not have. This rewrite keeps the name and group slot and plans only the open gaps.
 
 ## What Changes
 
-### New scripted smoke suite
-- Add `qa/smoke/server-launch/` directory containing one shell script per starter:
-  - `bridge-smoke.sh` — patches the bridge auto-spawn path, asserts `/api/health.starter === "Bridge"`, asserts `reportedPid` matches `~/.pi/dashboard/dashboard.pid`.
-  - `cli-cold-smoke.sh` — fresh-state `pi-dashboard start`, asserts `/api/health.starter === "Standalone"`, asserts `~/.pi/dashboard/server.log` header line matches `^\[<ISO>\] Standalone launch \(parent pid \d+, port 8000, cli .+\)$`.
-  - `cli-warm-smoke.sh` — second invocation while server is already running, asserts the short-circuit message and identical PID.
-  - `electron-cold-smoke.sh` — Forge-built Electron app launched headlessly with `DASHBOARD_PREFER_SOURCE` set to each `LaunchSource` (`devMonorepo`, `piExtension`, `npmGlobal`, `extracted`), asserts `/api/health.starter === "Electron"` for each and the cliPath matches the source.
-  - `electron-v1-smoke.sh` — same Electron build with `LAUNCH_SOURCE_V2=false`, asserts the legacy `launchServer` path reaches health-ok.
-  - `restart-smoke.sh` — `POST /api/restart`, asserts the new server returns 200 from `/api/health` with a different PID than the old.
-- Each script is self-contained: kills any prior server on the test port, sets a unique HOME (`mktemp -d`), runs the starter, polls `/api/health` with a 60 s budget, asserts the contract, and tears down.
-
-### Make targets
-- Add `make -C qa smoke-server-launch` orchestrator that runs every script in sequence and prints a single PASS / FAIL summary.
-- Add `make -C qa smoke-server-launch-<starter>` per-script targets for narrow re-runs.
-- Existing per-platform Makefile targets (`test-linux-x86`, etc.) gain a `smoke-server-launch` step in their post-install phase so cross-OS QA runs already exercise this surface.
-
-### CI gate
-- New GitHub Actions job `server-launch-smoke` in `.github/workflows/publish.yml`, gated to run only on `release/*` branches and tag pushes. Three OS matrix entries (ubuntu-latest, macos-latest, windows-latest); each runs `qa/smoke/server-launch/cli-cold-smoke.sh` (the cheapest starter, exercises the same `launchDashboardServer` codepath as the others). Electron smoke remains manual-only — it requires Forge artifacts that are produced later in the same workflow.
-
-### Documentation
-- Add `qa/smoke/server-launch/README.md` listing each script's contract, its expected runtime, and the failure modes it catches (e.g. "missed env merge → `DASHBOARD_STARTER` defaults to undefined → `/api/health.starter` is null").
-- Cross-link from `docs/architecture.md` near the section that describes the unified launcher.
+- **New `qa/tests/76-bridge-autostart.sh`** (hermetic, `dist-only-lib.sh`): registers the bridge by one boot of the installed dashboard, stops it, then starts a real `pi --mode rpc` with no server on the port. Asserts the bridge auto-spawned server answers `/api/health` with `launchSource: "bridge"` and its `server.log` header reads `Bridge launch (parent pid N, port <PORT>, cli …, loader …native-ts-register.mjs)`. SKIPs without `pi`. Registered in `qa/tests/run-all.sh`.
+- **Release-gate assertions in `scripts/test-standalone-npm-install.sh` and `.ps1`**: the foreground boot asserts `launchSource === "standalone"`; a new daemon leg (`pi-dashboard start` → health → `pi-dashboard stop`) asserts `launchSource === "standalone"`, `pid` matches the `start` output, and the `Standalone launch (…, loader …native-ts-register.mjs)` header in `<HOME>/.pi/dashboard/server.log`. `_smoke.yml` already runs these scripts before publish, so `publish.yml` and `_smoke.yml` do not change.
+- **Modernise `qa/tests/07-electron-bootstrap-v2.ps1`**: replace the `~/.pi-dashboard` managed-install checks (`.version`, `pi-coding-agent`, managed `cliPath`) and the deleted `resources\offline-packages\manifest.json` check with immutable-bundle checks. These cover `resources\server\runtime-manifest.json` (`origin: "bundled"`, `installMode` ∈ {`floating`, `release-lock`}, `piVersion`), the bundled `pi-coding-agent`, `/api/health` `runtime.origin === "bundled"`, and no runtime install under `~/.pi-dashboard` (`.version` and `node_modules` absent). The existing `launchSource` check and `server.log` non-empty check stay.
+- **New L1 guard `scripts/__tests__/qa-server-launch-smoke.test.mjs`**: fault-injects 76 with stubbed `pi` / `pi-dashboard` / `curl`, using the `qa-smoke-guards.test.mjs` pattern. It also pins the release-gate and 07 assertions statically, so the guards cannot rot into vacuous passes.
+- **Out of scope:**
+  - Already fixed in the working tree (separate fix): the 07/08 `.starter` → `launchSource` correction.
+  - Already covered: CLI cold/warm start (`02`), `/api/restart` new-PID (`52`; local proof required, no bare curl), and the macOS Electron launch (`09`).
+  - Follow-up: a macOS leg in `_smoke.yml`.
+  - Not planned: `publish.yml` / Makefile edits.
 
 ## Capabilities
 
+### New Capabilities
+
+None.
+
 ### Modified Capabilities
-- `server-launch`: every existing requirement keeps its current SHALL wording; this proposal adds an SHALL on top — every starter MUST be covered by a runnable smoke script that asserts `/api/health.starter` matches the expected literal.
+
+- `server-launch`: ADDED "Starter runtime smokes assert the published launchSource" (bridge auto-spawn + standalone release gate).
+- `electron-qa-coverage`: ADDED "Windows ZIP bootstrap smoke asserts the immutable bundle".
+
+## Discipline Skills
+
+None of the `eng-disciplines` checkpoints apply. The change touches no auth, untrusted input, secrets or PII; it has no latency budget, no new endpoint, job or external call, and no irreversible step. Only test scripts change. `review-code` runs at the standard pre-commit checkpoint (task 5.3).
 
 ## Impact
 
-- **Files (new)**:
-  - `qa/smoke/server-launch/bridge-smoke.sh`
-  - `qa/smoke/server-launch/cli-cold-smoke.sh`
-  - `qa/smoke/server-launch/cli-warm-smoke.sh`
-  - `qa/smoke/server-launch/electron-cold-smoke.sh`
-  - `qa/smoke/server-launch/electron-v1-smoke.sh`
-  - `qa/smoke/server-launch/restart-smoke.sh`
-  - `qa/smoke/server-launch/README.md`
-- **Files (modified)**:
-  - `qa/Makefile` — orchestrator + per-script targets.
-  - `.github/workflows/publish.yml` — new `server-launch-smoke` matrix job, release-only.
-  - `docs/architecture.md` — pointer to the smoke-suite README.
-- **No source changes**. This proposal only adds tests + CI wiring.
-- **Risk**: Low. Failure of a smoke script blocks the release pipeline but cannot regress runtime behaviour.
-- **Sequencing**: independent of any code change. Can ship before, after, or alongside any future server-launch refactor.
+- **Files:**
+  - New: `qa/tests/76-bridge-autostart.sh`, `scripts/__tests__/qa-server-launch-smoke.test.mjs`.
+  - Modified: `scripts/test-standalone-npm-install.sh`, `scripts/test-standalone-npm-install.ps1`, `qa/tests/07-electron-bootstrap-v2.ps1`, `qa/tests/run-all.sh`.
+  - Per-dir rows: `qa/tests/AGENTS.md`, `qa/tests/07-electron-bootstrap-v2.ps1.AGENTS.md`, `scripts/test-standalone-npm-install.{sh,ps1}.AGENTS.md`, `scripts/__tests__/AGENTS.md`.
+- **No product code changes.** No `publish.yml`, `_smoke.yml`, `qa/Makefile` or `docs/` prose edits, so there is no contention with `add-android-server-host`, `macos-notarization` or `windows-authenticode-signing`.
+- **CI cost:** each `_smoke.yml` boot leg adds one daemon start/stop, up to about 30 s.
+- **Ordering:** group `electrun-execution`, position 4 (after `electron-platform-extraction`, which moves the Electron code that 07 exercises). No hard code dependency on the earlier changes.
+- **Rollback:** revert the script edits. The tests do not change any persisted state.
