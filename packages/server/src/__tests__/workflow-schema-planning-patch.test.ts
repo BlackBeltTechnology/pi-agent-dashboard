@@ -122,7 +122,7 @@ function applyDefect(schemaDir: string, id: Artifact, defect: Defect): void {
   const artifacts = doc.get("artifacts") as YAML.YAMLSeq;
   const idx = artifacts.items.findIndex((a) => YAML.isMap(a) && a.get("id") === id);
   if (defect === "absent") artifacts.items.splice(idx, 1);
-  else if (defect === "duplicated") artifacts.items.splice(idx, 0, artifacts.items[idx].clone());
+  else if (defect === "duplicated") artifacts.items.splice(idx, 0, (artifacts.items[idx] as YAML.YAMLMap).clone());
   else if (defect === "not-a-string") (artifacts.items[idx] as YAML.YAMLMap).set("instruction", ["a", "b"]);
   else {
     const m = artifacts.items[idx] as YAML.YAMLMap;
