@@ -35,7 +35,7 @@ export interface InstallOptions {
 }
 
 function defaultNpm(): { command: string; prefixArgs: string[] } {
-  if (process.platform !== "win32") return { command: "npm", prefixArgs: [] };
+  if (process.platform !== "win32") return { command: "npm", prefixArgs: [] }; // platform-branch-ok: standalone package (no shared dependency edge); Windows cannot spawn npm.cmd without a shell, so run npm-cli.js with node
   const cli = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js");
   return existsSync(cli) ? { command: process.execPath, prefixArgs: [cli] } : { command: "npm.cmd", prefixArgs: [] };
 }

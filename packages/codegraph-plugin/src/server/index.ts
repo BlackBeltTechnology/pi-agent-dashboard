@@ -35,7 +35,7 @@ export function registerWithDriver(ctx: ServerPluginContext, driver: Driver): vo
   mountCodegraphRoutes(ctx.fastify, { driver, knownCwds, registry: new CodegraphJobRegistry(), admitOptions, logger: ctx.logger });
 }
 
-export async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
+async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
   registerWithDriver(ctx, createDriver());
 }
 

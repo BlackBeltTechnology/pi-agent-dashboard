@@ -90,7 +90,7 @@ function prefixRunnable(prefix: string, platform: NodeJS.Platform): Runnable | u
 }
 
 async function defaultNpmPrefix(): Promise<string | undefined> {
-  const npm = process.platform === "win32" ? undefined : "npm";
+  const npm = process.platform === "win32" ? undefined : "npm"; // platform-branch-ok: standalone package (no shared dependency edge); npm.cmd cannot be spawned without a shell on Windows, so the user-prefix rung carries it
   if (!npm) return undefined;
   const out = await run({ command: npm, prefixArgs: [] }, ["prefix", "-g"], { timeoutMs: PROBE_TIMEOUT_MS });
   if (out.kind !== "done" || out.exitCode !== 0) return undefined;

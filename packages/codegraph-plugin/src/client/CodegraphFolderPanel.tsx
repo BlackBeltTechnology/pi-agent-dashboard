@@ -12,7 +12,7 @@
  *
  * See change: add-codegraph-code-plane (tasks 5.4, 6.5; ui-plan surface 1).
  */
-import { useT } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { SafeLink, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { mdiArrowLeft } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type React from "react";
@@ -59,7 +59,7 @@ function Shell({ cwd, onBack, children }: { cwd: string; onBack: () => void; chi
 function SettingsLink({ children, testId, className }: { children: React.ReactNode; testId: string; className: string }): React.ReactElement {
   const [, navigate] = useLocation();
   return (
-    <a
+    <SafeLink
       href={CODEGRAPH_SETTINGS_PATH}
       data-testid={testId}
       className={className}
@@ -69,7 +69,7 @@ function SettingsLink({ children, testId, className }: { children: React.ReactNo
       }}
     >
       {children}
-    </a>
+    </SafeLink>
   );
 }
 
