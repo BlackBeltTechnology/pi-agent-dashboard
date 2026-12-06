@@ -87,7 +87,7 @@ describe("S46 this repo's resolved config", () => {
       agent: "CodeReviewer",
       rubricPath: "packages/eng-disciplines/.pi/skills/review-code/SKILL.md",
       rubricPathSource: "config",
-      timeoutMs: 300000,
+      timeoutMs: 900000,
       maxRounds: 2,
     });
     expect(c.review.planModels).toEqual(["@propose-review-1"]);
