@@ -15,3 +15,5 @@ Core dashboard shared type surface. Exports `DashboardSession`, `DashboardEvent`
 `SteerEntryView{id,text,imageCount}`; `pendingQueues.steering: (SteerEntryView|string)[]`. See change: bridge-owned-cancellable-steer.
 
 - `Architect*` types, `FlowRecentTool`, `FlowDetailEntry` removed (flows-plugin owns the last two). See change: externalize-flows-and-subagents (D8).
+
+- `DashboardSession.capabilities?: {btw?:1}` — runtime copy of `session_register.capabilities`. See change: add-btw-side-thread.

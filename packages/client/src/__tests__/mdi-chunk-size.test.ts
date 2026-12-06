@@ -195,7 +195,15 @@ const MDI_MARKER = "mdiZodiacAquarius";
 // chip hosts the orphan-run re-ask (`useRunReattach`). 659,120 B locally and on CI, 688 B over. 644 KiB
 // (659,456 B) would leave only ~340 B for CI's compressor variance. Owner-approved raise: 645 KiB (660,480 B,
 // ~1.36 KB headroom). Smallest KiB step with CI headroom; not a general raise.
-const INDEX_GZ_CAP_BYTES = 645 * 1024;
+//
+// add-btw-side-thread (2026-12-06): 645 -> 652 KiB. Unavoidably eager: the Side thread dock lane (header
+// status + Stop answer, transcript, copy/staleness notices, hand-off preview and its own composer, which
+// `Alt+/` must focus synchronously, so the body cannot suspend), the `/btw` interception + autocomplete in
+// CommandInput, the btw state fold in the message handler / event reducer, the shared `parseBtwCommand` /
+// fold helpers and the `btw.*` / `dock.btw.*` i18n keys. 666,308 B locally and on CI, 5,828 B over.
+// Owner-approved raise: 652 KiB (667,648 B, ~1.3 KB headroom). Smallest KiB step with CI headroom; not a
+// general raise.
+const INDEX_GZ_CAP_BYTES = 652 * 1024;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(here, "../../dist");

@@ -15,3 +15,5 @@ See change: add-spawn-model-choice. `SpawnNewSessionMessage` gains `model?` / `t
 `QueueUpdateToServerMessage.steering: (SteerEntryView|string)[]` (BREAKING wire; legacy strings one release). `RemoveSteeringEntryToExtensionMessage`, `ClearSteeringEntriesToExtensionMessage` in `ServerToExtensionMessage`. See change: bridge-owned-cancellable-steer.
 
 - `ArchitectPromptResponseExtensionMessage` removed. See change: externalize-flows-and-subagents (D8).
+
+- `SessionRegisterMessage.capabilities?: SessionCapabilities` (`{btw?:1}`); `BtwCommandFields`, `BtwCommandToExtensionMessage` (ServerToExtension), `BtwStateMessage` / `BtwDeltaMessage` (ExtensionToServer; reused server→browser). See change: add-btw-side-thread.

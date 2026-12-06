@@ -140,6 +140,15 @@ This adds a `composer-dock` delta to this change; `split-editor-workspace` is un
 ## Risks / Trade-offs
 
 - [Cost: every question resends the whole seed, and `tools: []` plus the different system prompt mean no cache hit on the main session's prefix] → show an approximate token count in the lane; the spike (task 1) measures real numbers. Identical cached prefixes across a thread's own turns are still possible.
+  - Spike (task 1.1, pi 1.7.0, `ctx.modelRegistry.streamSimple`, `tools: []`, seed 200 209 chars ≈ 50k tokens, two thread turns + one abort per model):
+
+    | Model | Turn 1 input / cacheRead / cacheWrite | Turn 2 input / cacheRead / cacheWrite | First delta t1 / t2 | Abort at 300 ms |
+    |---|---|---|---|---|
+    | `anthropic/claude-haiku-4-5` | 3 / 0 / 61 754 | 3 / 61 754 / 29 | 1 500 / 692 ms | `stopReason: aborted` |
+    | `openai-codex/gpt-6.2-astra` | 52 494 / 0 / 0 | 52 524 / 0 / 0 | 3 106 / 2 218 ms | `stopReason: aborted` |
+    | `faux/faux-1` (extension-registered provider) | 50 118 (estimate) | 50 139 (estimate) | 63 / 62 ms | n/a (finished before the abort) |
+
+  - Anthropic: pi's provider marks the prefix cacheable, so turn 2 of a thread reads the whole seed from cache (≈ 10% input price); turn 1 pays a cache write. OpenAI (codex): no cached tokens reported across the two turns, so every question pays the full seed. Deltas stream on all three; `AbortSignal` stops real providers mid-request. Concurrent main-session streaming in the same process is covered by e2e F17, not by this spike.
 - [Persisted format becomes a compatibility surface] → versioned payload `v: 1` defined in D3; unknown versions ignored.
 - [A thread started in a session with no messages does not survive a pi restart] → documented (D3).
 - [Rollback or an older dashboard renders `dashboard.btw` entries as generic custom cards in the chat; the `seed` card holds the flattened main transcript, including tool-argument and result summaries] → accepted and documented: never LLM context, and the same content is already in that session's main chat.

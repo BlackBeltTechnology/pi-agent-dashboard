@@ -114,6 +114,16 @@ export interface Scenario {
   expect: ScenarioExpect;
 }
 
+/** Default fixed first-token latency of the `first-token-latency` scenario. */
+export const FIRST_TOKEN_LATENCY_DEFAULT_MS = 1000;
+/** Text the `first-token-latency` scenario streams after its delay. */
+export const FIRST_TOKEN_LATENCY_TEXT = "first-token-latency answer";
+/** Delay in ms: `FAUX_FIRST_TOKEN_MS` when a finite number >= 0, else the default. */
+export function firstTokenLatencyMs(): number {
+  const v = Number(process.env.FAUX_FIRST_TOKEN_MS);
+  return process.env.FAUX_FIRST_TOKEN_MS !== undefined && Number.isFinite(v) && v >= 0 ? v : FIRST_TOKEN_LATENCY_DEFAULT_MS;
+}
+
 /** Marker text the happy-path scenario streams; asserted verbatim downstream. */
 export const PLAIN_TEXT_MARKER = "The quick brown faux jumps over the lazy dog.";
 
@@ -1044,6 +1054,19 @@ export const SCENARIOS: Record<string, Scenario> = {
       fauxAssistantMessage([fauxText(CHAT_MOTION_GLIDE_TAIL)]),
     ],
     expect: { text: CHAT_MOTION_GLIDE_TAIL },
+  },
+
+  // Fixed first-token latency (side-thread latency budget, test-plan #P1): the
+  // async factory holds the reply FIRST_TOKEN_LATENCY_MS before any delta, so a
+  // spec can subtract a known provider latency. See change: add-btw-side-thread.
+  "first-token-latency": {
+    script: [
+      async () => {
+        await new Promise((resolve) => setTimeout(resolve, firstTokenLatencyMs()));
+        return fauxAssistantMessage([fauxText(FIRST_TOKEN_LATENCY_TEXT)]);
+      },
+    ],
+    expect: { text: FIRST_TOKEN_LATENCY_TEXT },
   },
 
   "slow-stream": {

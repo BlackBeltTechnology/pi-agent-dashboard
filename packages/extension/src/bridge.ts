@@ -18,7 +18,7 @@ import { rendezvousEndpoint } from "@blackbelt-technology/pi-dashboard-shared/re
 import { readRoleConfigFromDisk } from "@blackbelt-technology/pi-dashboard-shared/role-config-disk.js";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { AbortLatch } from "./abort-latch.js";
-import { type AutoNamer, createAutoNamer, type PersistedNamerState, type StreamSimpleFn } from "./auto-session-namer.js";
+import { type AutoNamer, createAutoNamer, hasUsableHeaders, type PersistedNamerState, type StreamSimpleFn } from "./auto-session-namer.js";
 import { shouldActivateBridge } from "./bridge-activation.js";
 import type { BridgeContext } from "./bridge-context.js";
 import { extractLatestTurnWindow, } from "./bridge-context.js";
@@ -30,6 +30,7 @@ import { appendIdentityLog } from "./bridge-identity-log.js";
 import { createPollingHolder, drainDisposables, ensureDisposable, teardownPreviousIncarnation } from "./bridge-polling.js";
 import { runBridgeShutdown } from "./bridge-shutdown.js";
 import { registerBrowserTool } from "./browser-tool.js";
+import { type BtwModelResolution, createBtwController, createBtwHandoffDelivery } from "./btw-controller.js";
 import {
   createCommandHandler,
   tryExecSlashTemplate,
@@ -80,7 +81,6 @@ import { tryDispatchExtensionCommand } from "./slash-dispatch.js";
 import { buildSpawnNewSessionMessage } from "./spawn-new-session.js";
 import { captureSpawnTokenAtActivation } from "./spawn-token.js";
 import { admitSteer, createSteerBuffer } from "./steer-buffer.js";
-import { ToolUpdateFilterRegistry } from "./tool-update-filter-registry.js";
 import { createSudoAskpass, createSudoConfigReader } from "./sudo-askpass/index.js";
 import { sudoMaskState } from "./sudo-askpass/sudo-mask-registry.js";
 import {
@@ -88,6 +88,7 @@ import {
   isBridgeReentry,
   RELOAD_COMMAND_NAME,
 } from "./terminal-reload.js";
+import { ToolUpdateFilterRegistry } from "./tool-update-filter-registry.js";
 import { createTransportDiagnostics } from "./transport-diagnostics.js";
 import { refreshUiModules, type UiModulesBridgeCtx } from "./ui-modules.js";
 import { drainUsageAndSend, makeCacheWarmingDecisionHandler, UsageDrain, } from "./usage-drain.js";
@@ -1392,6 +1393,9 @@ function initBridge(pi: ExtensionAPI) {
         emitPendingPrompts(inst.promptBus, (m) => inst.connection.send(m as any), inst.sessionId);
       }
       inst.connection.send({ type: "replay_complete", sessionId: inst.sessionId });
+      // Authoritative side-thread state, in-flight snapshot included, so a
+      // browser or server that missed deltas resyncs from the bridge (D8).
+      inst.btw?.sendState();
       // If agent is mid-turn, send synthetic agent_start so server sets status to "streaming"
       // `synthetic` lets the server's end-of-session scan see past it (D4).
       if (getBridgeState().isAgentStreaming) {
@@ -1662,6 +1666,9 @@ function initBridge(pi: ExtensionAPI) {
     // agent_start is not converted into a synthetic auto_retry_start.
     // See change: replace-dashboard-retry-command-with-protocol-message.
     disarmRetryChain: () => retryTracker.noteExplicitRun(inst.sessionId),
+    // Routing step 8b: `/btw…` send_prompt text goes to the side-thread
+    // controller (lazy: the controller is built below). See change: add-btw-side-thread.
+    btw: { handlePrompt: (cmd) => inst.btw.handlePrompt(cmd) },
   });
   inst.commandHandler = commandHandler;
 
@@ -1876,6 +1883,7 @@ function initBridge(pi: ExtensionAPI) {
       prStatus,
       gitTracker: polling.gitTracker ?? undefined,
       replayEntryTypes: () => inst.pluginForwardRegistry?.replayEntryTypes() ?? new Set<string>(),
+      btwCapabilities: () => inst.btw?.capabilities(),
     };
   }
   inst.syncBc = syncBc;
@@ -1937,6 +1945,62 @@ function initBridge(pi: ExtensionAPI) {
     }
     return piAiStreamSimple ?? undefined;
   }
+
+  // ── add-btw-side-thread ──────────────────────────────────────────────────
+  // Side-thread controller: one streamed completion per question through the
+  // SAME registry path auto-naming uses (`loadStreamSimple`), no tools. Records
+  // persist via `pi.appendEntry("dashboard.btw", …)` (never `pi.sendMessage`);
+  // hand-offs ride the dashboard follow-up path (bridgeFollowUp / sendUserMessage).
+  inst.btw = createBtwController({
+    sessionId: () => inst.sessionId,
+    getEntries: () => inst.cachedCtx?.sessionManager?.getEntries?.() ?? [],
+    getBranch: () => inst.cachedCtx?.sessionManager?.getBranch?.() ?? [],
+    getContextMessages: () => inst.cachedCtx?.sessionManager?.buildSessionContext?.()?.messages ?? [],
+    isMainStreaming: () => getBridgeState().isAgentStreaming === true,
+    resolveModel: (): BtwModelResolution => {
+      const current = inst.cachedCtx?.model;
+      if (!current) return { ok: false, message: "the session has no model selected" };
+      const registry: any = inst.cachedModelRegistry;
+      if (!registry) return { ok: false, message: "the model registry is not available yet" };
+      const model = registry.find?.(current.provider, current.id);
+      if (!model) return { ok: false, message: `model '${current.provider}/${current.id}' not found in registry` };
+      return {
+        ok: true,
+        model,
+        ref: `${current.provider}/${current.id}`,
+        provider: current.provider,
+        id: current.id,
+        api: model.api ?? current.api,
+        contextWindow: model.contextWindow ?? current.contextWindow,
+        maxTokens: model.maxTokens ?? current.maxTokens,
+      };
+    },
+    loadStreamSimple,
+    getAuth: async (model: unknown) => {
+      const auth = await (inst.cachedModelRegistry as any)?.getApiKeyAndHeaders?.(model);
+      if (!auth?.apiKey && !hasUsableHeaders(auth?.headers)) throw new Error("no usable credentials for the session model");
+      return { apiKey: auth.apiKey, headers: auth.headers };
+    },
+    appendEntry: (customType, data) => (pi as any).appendEntry(customType, data),
+    delivery: createBtwHandoffDelivery({
+      buffer: bridgeFollowUp,
+      isStreaming: () => getBridgeState().isAgentStreaming === true,
+      sendUserMessage: (text, opts) => (pi.sendUserMessage as any)(text, opts),
+      emitQueueUpdate,
+    }),
+    send: (msg) => {
+      if (isActive()) inst.connection.send(msg);
+    },
+    isConnected: () => inst.connection.isConnected,
+    feedback: (status, message) => {
+      if (!isActive()) return;
+      inst.connection.send({
+        type: "event_forward",
+        sessionId: inst.sessionId,
+        event: { eventType: "command_feedback", timestamp: Date.now(), data: { command: "/btw", status, message } },
+      });
+    },
+  });
 
   // One namer per bridge (a bridge is a single pi session). Built lazily so it
   // captures the live `cachedCtx` / `cachedModelRegistry` at call time.

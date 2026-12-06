@@ -22,6 +22,7 @@ import type { AbortLatch } from "../abort-latch.js";
 import type { AutoNamer, PersistedNamerState } from "../auto-session-namer.js";
 import type { BridgeContext } from "../bridge-context.js";
 import type { createPollingHolder } from "../bridge-polling.js";
+import type { BtwController } from "../btw-controller.js";
 import type { createCommandHandler } from "../command-handler.js";
 import type { ConnectionManager } from "../connection.js";
 import type { EmptyActionableGuard } from "../empty-actionable-guard.js";
@@ -215,6 +216,8 @@ export interface BridgeInstance {
   sendModelUpdateIfChanged: () => void;
   sendSessionNameIfChanged: () => void;
   getAutoNamer: () => AutoNamer;
+  /** Side-thread (`/btw`) controller. See change: add-btw-side-thread. */
+  btw: BtwController;
   runAutoNameOnTurnEnd: () => void;
   sendCwdMissingIfChanged: (cwd: string) => void;
   sendPiVersionIfChanged: () => void;

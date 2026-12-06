@@ -1,7 +1,7 @@
 /**
  * ComposerDock — the surface above the composer card that shows the bound
  * session's live context as collapsible lanes (Processes, Changes, OpenSpec,
- * Queue, Context) plus the YOLO footer. A sibling of `CommandInput`, never part
+ * Queue, Side thread, Context) plus the YOLO footer. A sibling of `CommandInput`, never part
  * of it: the visual join is CSS only (inset by `mx-5`, 8px inside the card's
  * edges so it reads as a drawer sliding out from behind it; bottom edge tucked
  * 12px under the card's rounded top with a negative margin; composer-root drops
@@ -168,9 +168,12 @@ function LaneRow({
       data-dock-lane={lane.key}
       data-open={open}
       hidden={actionsEmpty.empty || undefined}
-      className="border-t border-[var(--border-subtle)] first:border-t-0"
+      // A lane with its own body cap (Side thread) shrinks as a flex column so the
+      // body's pinned composer stays visible; its transcript scrolls, not the dock.
+      // See change: add-btw-side-thread (design D7).
+      className={`border-t border-[var(--border-subtle)] first:border-t-0 ${open && lane.bodyClassName ? "flex min-h-0 flex-col" : ""}`}
     >
-      <div className="relative flex min-h-10 items-center gap-1.5 pl-3 pr-2 text-xs max-md:min-h-11">
+      <div className="relative flex min-h-10 flex-none items-center gap-1.5 pl-3 pr-2 text-xs max-md:min-h-11">
         {lane.expandable ? (
           <button
             type="button"
@@ -198,7 +201,7 @@ function LaneRow({
         )}
       </div>
       {open && lane.expandable && lane.renderBody && (
-        <div id={bodyId} className={`${LANE_BODY} pl-9`}>
+        <div id={bodyId} className={`${lane.bodyClassName ?? LANE_BODY} pl-9`}>
           {lane.renderBody()}
         </div>
       )}
@@ -249,7 +252,7 @@ function CompactSheet({
           </div>
         )}
       </div>
-      {open && lane.renderBody && <div className={`${LANE_BODY} pl-3`}>{lane.renderBody()}</div>}
+      {open && lane.renderBody && <div className={`${lane.compactBodyClassName ?? lane.bodyClassName ?? LANE_BODY} pl-3`}>{lane.renderBody()}</div>}
     </div>
   );
 }
@@ -445,6 +448,19 @@ function ComposerDockInner({
     if (openLane !== null && effectiveOpen === null) onOpenLaneChange(null);
   }, [openLane, effectiveOpen, onOpenLaneChange]);
 
+  // Side thread: closing the lane (Escape inside it) unmounts the body the focus sat in; hand focus
+  // back to the lane's toggle/chip. Never steals focus that already landed elsewhere.
+  // See change: add-btw-side-thread (design D7).
+  const prevOpenRef = useRef(effectiveOpen);
+  useLayoutEffect(() => {
+    const prev = prevOpenRef.current;
+    prevOpenRef.current = effectiveOpen;
+    if (prev !== "btw" || effectiveOpen === "btw") return;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    rootRef.current?.querySelector<HTMLElement>('[data-dock-toggle="btw"]')?.focus();
+  }, [effectiveOpen]);
+
   // Compact flip: remember whether focus sat inside the open lane while the old
   // layout is still mounted; restore it to that lane's chip/toggle afterwards.
   const compact = useDockCompactMode(columnEl, () => {
@@ -493,7 +509,7 @@ function ComposerDockInner({
   // See change: fix-dock-peek-join-and-view-menu-close.
   const regionClass = peeking
     ? "absolute -inset-x-px bottom-full z-popover min-h-0 overflow-y-auto rounded-t-xl border border-b-0 border-[var(--border-secondary)] bg-[var(--bg-secondary)] shadow-[0_-10px_24px_-12px_rgb(0_0_0/0.22)]"
-    : "min-h-0 flex-initial overflow-y-auto rounded-t-xl";
+    : "flex min-h-0 flex-initial flex-col overflow-y-auto rounded-t-xl";
   const rootEdgeClass = peeking
     ? "rounded-t-none border-t-transparent"
     : "z-0 rounded-t-xl shadow-[inset_0_1px_0_var(--elevation-rim)]";

@@ -69,10 +69,11 @@ Routing order:
 1. `!!<cmd>` → silent bash via `pi.exec()`, forward `bash_output` event
 2. `!<cmd>` → bash via `pi.exec()`, forward `bash_output` event + send to LLM
 3. `/compact [args]` → `ctx.compact()` with optional custom instructions
+3b. `/btw` or `/btw:<sub>` → side-thread controller (`command-routing` step 8b); never `session.prompt` or `sendUserMessage`
 4. `/` prefixed → `session.prompt(text)` for extension commands, skills, templates
 5. Default → `pi.sendUserMessage(text, { deliverAs })`, `deliverAs` defaulting to `"followUp"`
 
-In a team-confined session (the process carries `PI_EXT_TEAM_TOOLS`), the routing SHALL follow the team carve-out of `command-routing` "Command routing order": steps 1, 2 and 4 SHALL NOT run, `/skill:` is handled only for effective skills, and other `/` text is sent unexpanded or dropped.
+In a team-confined session (the process carries `PI_EXT_TEAM_TOOLS`), the routing SHALL follow the team carve-out of `command-routing` "Command routing order": steps 1, 2 and 4 SHALL NOT run, step 3b SHALL refuse with `command_feedback`, `/skill:` is handled only for effective skills, and other `/` text is sent unexpanded or dropped.
 
 #### Scenario: Bang command routed to exec
 - **WHEN** `send_prompt` arrives with text `!npm test`
@@ -99,6 +100,10 @@ The command handler SHALL also handle `kill_process` messages by calling `killPr
 #### Scenario: Bang command refused in a team session
 - **WHEN** a team-confined session receives `send_prompt` with text `!id`
 - **THEN** the handler SHALL NOT call `pi.exec()` or `sendUserMessage()`, and SHALL emit `prompt_received { fresh: false }`
+
+#### Scenario: /btw routed to the side-thread controller
+- **WHEN** `send_prompt` arrives with text `/btw why hold steers?`
+- **THEN** the handler SHALL hand it to the side-thread controller and SHALL NOT call `session.prompt()` or `sendUserMessage()`
 
 ### Requirement: Hidden command registration
 The bridge SHALL register a `__dashboard` command via `pi.registerCommand()` during `initBridge()`. The command SHALL have no description. The commands list sent to the server SHALL filter out commands whose names start with `__`.
@@ -951,7 +956,7 @@ The bridge's patched `ctx.ui.select` and `ctx.ui.multiselect` SHALL accept an op
 
 ### Requirement: Inbound command bounds
 
-The bridge SHALL bound concurrent bash per session (`!`/`!!` and `exec` slash templates) and the combined rate, per bridge process (one allowance shared across reconnects and `/reload`), of every turn-starting inbound command: `send_prompt`, `retry_session`, `git_commit_draft`, flow `run`, `plugin_emit_event`, follow-up promotion. Limits come from `PI_DASHBOARD_BRIDGE_MAX_BASH` and `PI_DASHBOARD_BRIDGE_PROMPT_RATE` (`"<burst>/<refillPerSec>"`), defaulting above normal use. Refusals SHALL emit a `command_feedback` error naming the limit.
+The bridge SHALL bound concurrent bash per session (`!`/`!!` and `exec` slash templates) and the combined rate, per bridge process (one allowance shared across reconnects and `/reload`), of every turn-starting inbound command: `send_prompt`, `retry_session`, `git_commit_draft`, flow `run`, `plugin_emit_event`, follow-up promotion, and side-thread operations that call a model or start a turn (`btw_command` ask, summary draft, hand-off confirm). Limits come from `PI_DASHBOARD_BRIDGE_MAX_BASH` and `PI_DASHBOARD_BRIDGE_PROMPT_RATE` (`"<burst>/<refillPerSec>"`), defaulting above normal use. Refusals SHALL emit a `command_feedback` error naming the limit.
 
 #### Scenario: Bash command beyond the concurrency limit is refused
 
@@ -1017,6 +1022,11 @@ The bridge SHALL bound concurrent bash per session (`!`/`!!` and `exec` slash te
 - **WHEN** a user types prompts interactively, an automation run sends one prompt, or a flow or `/reload` fan-out sends one prompt to each of many sessions
 - **THEN** every prompt SHALL be accepted with no refusal, and the default limits SHALL be at least 3× the peak of that workload
 - **AND** a user running a few `!` commands in parallel in one session SHALL see none refused
+
+#### Scenario: Side-thread operations share the prompt allowance
+- **GIVEN** a bridge process whose prompt allowance is exhausted
+- **WHEN** a side-thread question, summary draft or hand-off confirmation arrives on it
+- **THEN** the bridge SHALL refuse it with a `command_feedback` error and SHALL NOT call a model or start a turn
 
 ### Requirement: Remote URL credentials never leave the bridge
 

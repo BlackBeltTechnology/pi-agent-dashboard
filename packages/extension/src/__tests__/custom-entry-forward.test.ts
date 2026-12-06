@@ -200,3 +200,17 @@ describe("bridge wrapCustomPersistenceForCtx (shape contract, guards)", () => {
     expect(bridge.sent).toHaveLength(0);
   });
 });
+
+// test-plan #E31 — add-btw-side-thread: `dashboard.btw` is core-reserved and
+// never forwarded on EITHER custom path, independent of plugin declarations.
+describe("core-reserved dashboard.btw (E31)", () => {
+  it("is excluded on the entry path and the custom-message path; other types still forward", () => {
+    const entry = (customType: string) => ({ type: "custom", customType, data: { v: 1 }, id: "e1" });
+    expect(toCustomEntryForward(entry("dashboard.btw"))).toBeNull();
+    expect(toCustomMessageForward({ customType: "dashboard.btw", content: "x", display: true })).toBeNull();
+    // Even when a (hypothetical) plugin set does not name it.
+    expect(toCustomEntryForward(entry("dashboard.btw"), new Set(["flow-event"]))).toBeNull();
+    expect(toCustomEntryForward(entry("my-ext.note"))).toEqual({ customType: "my-ext.note", data: { v: 1 }, entryId: "e1" });
+    expect(toCustomMessageForward({ customType: "my-ext.note", content: "x", display: true })).not.toBeNull();
+  });
+});

@@ -66,3 +66,5 @@ See change: add-spawn-model-choice. `SpawnResultBrowserMessage.choiceWarning?` â
 - `SessionsSnapshotMessage.pluginActionHandlers?`; `PluginActionHandlersMessage` (`plugin_action_handlers`, `pluginIds`) in `ServerToBrowserMessage`. See change: externalize-flows-and-subagents (phase 7).
 
 - `ArchitectPromptResponseBrowserMessage` removed from `BrowserToServerMessage`. See change: externalize-flows-and-subagents (D8).
+
+- `BtwCommandBrowserMessage` (BrowserToServer `btw_command`), `BtwStateBrowserMessage` / `BtwDeltaBrowserMessage` (ServerToBrowser, aliases of protocol.ts shapes). See change: add-btw-side-thread.

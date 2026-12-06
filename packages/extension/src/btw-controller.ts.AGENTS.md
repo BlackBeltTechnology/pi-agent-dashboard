@@ -1,0 +1,3 @@
+# btw-controller.ts — index
+
+Side-thread (`/btw`) controller. `createBtwController(deps)`: one streamed `streamSimple` completion per question (no tools, `AbortSignal`), one in-flight call per session (busy refusal), persists `dashboard.btw` records via `appendEntry`, hydrates from ALL session entries, two-step hand-off (`handoff_prepare`/`handoff_confirm`), `capabilities()` = `{btw:1}` only after `hydrate()` and never team-confined. Also `btwOpDrawsAllowance`, `createBtwHandoffDelivery` (bridgeFollowUp when streaming / buffer non-empty, else `sendUserMessage({deliverAs:"followUp"})`), `errorClass`. Logs start/outcome lines, never question/answer text. See change: add-btw-side-thread.

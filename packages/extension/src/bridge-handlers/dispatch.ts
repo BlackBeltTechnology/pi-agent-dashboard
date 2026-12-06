@@ -9,6 +9,7 @@ import type { ServerToExtensionMessage, TranscriptRequestMessage } from "@blackb
 import { decideTranscriptRequest } from "@blackbelt-technology/pi-dashboard-shared/transcript-request-guard.js";
 import { applyAutoNameRestore } from "../auto-session-namer.js";
 import { routeGitInfoRefresh } from "../bridge-polling.js";
+import { btwOpDrawsAllowance, detachBtwOp } from "../btw-controller.js";
 import type { McpTokenMintedPayload } from "../mcp-token-delivery.js";
 import { refreshAfterCredentialsReload } from "../model-refresh.js";
 import { emitPendingPrompts } from "../pending-prompt-emitter.js";
@@ -68,6 +69,23 @@ export async function handleInboundMessage(inst: BridgeInstance, data: unknown):
   // new manager, so a connection key would hand the server a fresh allowance by
   // sending `/reload` itself.
   // See change: harden-bridge-inbound-and-discovery (D17).
+  // Side-thread operations (design D2 "Rate bound"): only the ones that call a
+  // model or start a main-agent turn (ask, new with a question, summary draft,
+  // hand-off confirm) spend a token, before any work; clear / abort / inject
+  // preparation never do. A refusal is visible: command_feedback + a btw_state
+  // notice. See change: add-btw-side-thread.
+  if (msg.type === "btw_command") {
+    const cmd = msg as { sessionId?: unknown; op?: unknown; text?: unknown; mode?: unknown };
+    if (cmd.sessionId !== undefined && cmd.sessionId !== inst.sessionId) return;
+    if (btwOpDrawsAllowance(cmd) && !inst.inboundLimits.takePrompt(inst.shared)) {
+      refuseOverRate(inst, "btw_command");
+      inst.btw?.noteRefusal("rate_limited", "side thread: inbound command rate limit reached — retry shortly");
+      return;
+    }
+    // Detached: never hold the serialized inbound pump for a whole model call.
+    if (inst.btw) detachBtwOp(inst.btw.handleCommand(msg as never, "browser"));
+    return;
+  }
   const gated = turnStartingCommand(msg as { type?: unknown; action?: unknown });
   if (gated && !inst.inboundLimits.takePrompt(inst.shared)) {
     refuseOverRate(inst, gated);

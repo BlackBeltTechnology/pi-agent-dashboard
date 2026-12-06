@@ -12,6 +12,7 @@ import type {
 import type { DashboardEvent, NotifyLogEntry } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { WebSocket, WebSocketServer } from "ws";
 import { getLastBindReachability } from "../auth/bind-reachability-service.js";
+import { type BtwRelay, createBtwRelay } from "../btw-relay.js";
 import { type DirectoryService, hasOpenSpecDir, hasOpenSpecRoot } from "../directory-service.js";
 import { ALLOW_ALL_GRANTS, type BootstrapFamily, type BootstrapGrants, DENY_ALL_GRANTS, FRAME_FAMILY } from "../identity/bootstrap-grants.js";
 import { deliverDomainEvent } from "../identity/domain-fanout.js";
@@ -241,7 +242,7 @@ import { hasPromptChannel, issuePromptChannel, releasePromptChannel } from "../a
 import { guardAcpBrowserMessage } from "../browser-handlers/acp-guard.js";
 import { handleAddFolderToWorkspace, handleCreateWorkspace, handleDeleteWorkspace, handleExtensionUiResponse, handleFavoriteModel, handleMoveFolderToWorkspace, handleOpenSpecBulkArchive, handleOpenSpecGet, handleOpenSpecRefresh, handlePiGatewayForward, handlePinDirectory, handleRemoveFolderFromWorkspace, handleRenameWorkspace, handleReorderPinnedDirs, handleReorderSessions, handleReorderWorkspaceFolders, handleReorderWorkspaces, handleResetFolderCardSections, handleSetCardSectionVisibility, handleSetDefaultGroupBy, handleSetFocusMode, handleSetFocusProfile, handleSetFolderCollapsed, handleSetFolderExpanded, handleSetFolderGroupBy, handleSetLaneCollapsed, handleSetWorkspaceCollapsed, handleUnfavoriteModel, handleUnpinDirectory } from "../browser-handlers/directory-handler.js";
 import type { BrowserHandlerContext } from "../browser-handlers/handler-context.js";
-import { acpGuardCtx, handleAbort, handleClearFollowupEntries, handleClearSteeringEntries, handleEditFollowupEntry, handleForceKill, handleKillProcess, handlePromoteFollowupEntry, handlePromptResyncRequest, handleRemoveFollowupEntry, handleRemoveSteeringEntry, handleResumeSession, handleRetrySession, handleSendPrompt, handleShutdown, handleSpawnSession, handleStopAfterTurn, shutdownSession as shutdownSessionImpl } from "../browser-handlers/session-action-handler.js";
+import { acpGuardCtx, handleAbort, handleBtwCommand, handleClearFollowupEntries, handleClearSteeringEntries, handleEditFollowupEntry, handleForceKill, handleKillProcess, handlePromoteFollowupEntry, handlePromptResyncRequest, handleRemoveFollowupEntry, handleRemoveSteeringEntry, handleResumeSession, handleRetrySession, handleSendPrompt, handleShutdown, handleSpawnSession, handleStopAfterTurn, shutdownSession as shutdownSessionImpl } from "../browser-handlers/session-action-handler.js";
 import { handleAcceptReplaceProposal, handleArchiveSession, handleAttachProposal, handleDetachProposal, handleDismissReplaceProposal, handleFetchContent, handleListSessions, handleRemoveTagGlobally, handleRenameSession, handleSessionsPage, handleSetSessionDisplayPrefs, handleSetSessionProcessDrawer, handleSetSessionTags, handleUnarchiveSession } from "../browser-handlers/session-meta-handler.js";
 import { clearGapState, handleHistoryBackfill, handleSubscribe, sendEventBatches } from "../browser-handlers/subscription-handler.js";
 import { handleCloseInlineTerminal, handleCreateTerminal, handleKillTerminal, handleOpenInlineTerminal, handleRenameTerminal } from "../browser-handlers/terminal-handler.js";
@@ -378,6 +379,12 @@ export interface BrowserGateway {
    */
   shutdownSession(sessionId: string): Promise<void>;
   sendToSubscribers(sessionId: string, msg: ServerToBrowserMessage): void;
+  /**
+   * Side-thread relay (latest `btw_state` per session + delta dedupe + fan-out).
+   * Fed by event-wiring from the bridge's `btw_state` / `btw_delta`.
+   * See change: add-btw-side-thread (D8).
+   */
+  btwRelay: BtwRelay;
   /**
    * Bridge replay-exit flush: send the stored events to every subscriber.
    * Each WebSocket subscriber gets exactly one `session_state_reset`, then the
@@ -861,6 +868,9 @@ export function createBrowserGateway(
   const viewedSessionTracker = createViewedSessionTracker();
   /** requestId → the browser awaiting that prompt-resync reply. */
   const resyncRequesters = new ResyncRequesterRegistry<WebSocket>();
+  // Side-thread relay; fans out through the gateway's own subscriber path.
+  // See change: add-btw-side-thread (D8).
+  const btwRelay = createBtwRelay({ sendToSubscribers: (sid, m) => gateway.sendToSubscribers(sid, m) });
 
   // Track pending interactive UI requests per session for replay on reconnect
   const pendingUiRequests = new Map<string, Map<string, { requestId: string; method: string; params: Record<string, unknown> }>>();
@@ -2181,6 +2191,7 @@ export function createBrowserGateway(
           trackUiRequest: trackUiRequest,
           markReplaying: markReplayingWs,
           replayState,
+          btwRelay,
           clearReplaying(targetWs, sessionId, lastReplayedSeq) {
             const set = replayingSessions.get(targetWs);
             if (set) {
@@ -2302,6 +2313,11 @@ export function createBrowserGateway(
             break;
           case "send_prompt":
             await handleSendPrompt(msg, ctx);
+            break;
+          // Side-thread command: owner-gated above like `send_prompt`, then the
+          // capability gate + forward. See change: add-btw-side-thread (D2).
+          case "btw_command":
+            handleBtwCommand(msg, ctx);
             break;
           case "abort":
             handleAbort(msg, ctx);
@@ -2878,6 +2894,8 @@ export function createBrowserGateway(
       deliverInProcess(sessionId, msg);
     },
 
+    btwRelay,
+
     sendToSubscribers(sessionId: string, msg: ServerToBrowserMessage) {
       const subscribers = getSubscribers(sessionId);
       for (const ws of subscribers) {
@@ -2935,6 +2953,8 @@ export function createBrowserGateway(
           const lastSent = await sendEventBatches(sock, sessionId, stored, sendTo, limit, mode, isStale, true);
           // Stale: stop without a catch-up (the successor flush resends everything).
           unmute(sock, isStale() ? 0 : lastSent);
+          // Side thread: the cached state follows the replayed events.
+          if (!isStale()) btwRelay.replayTo(sessionId, (m) => sendTo(sock, m));
         } catch (err) {
           console.error(`[replay] exit flush failed for ${sessionId}:`, err);
           unmute(sock, 0);

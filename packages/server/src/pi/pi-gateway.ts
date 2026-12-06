@@ -12,10 +12,11 @@ import { auditPrefix } from "../auth/audit-log.js";
 import type { LocalCredentialVerifier } from "../auth/local-credential.js";
 import { isProvenTls } from "../auth/proven-tls.js";
 import type { TicketConsumption } from "../auth/ws-ticket.js";
+import { btwSendRefusal } from "../btw-gate.js";
 import { closeDeviceSockets } from "../pairing/ws-tier-gate.js";
 import { classifyCarrierLoss } from "../session/death-reason.js";
 import { createHostPressureTracker, type HostPressure } from "../session/host-pressure-tracker.js";
-import { normalizeUsageSeed, type SessionManager } from "../session/memory-session-manager.js";
+import { normalizeCapabilities, normalizeUsageSeed, type SessionManager } from "../session/memory-session-manager.js";
 import { isNonLocalTarget, type PidTarget, resolvePidTarget, type ServerPidContext, sanitizePidNamespace } from "../session/pid-target.js";
 import { getServerPidContext } from "../session/server-pid-context.js";
 import { attributeOrigin, UNATTRIBUTED_REMOTE } from "../session/session-origin.js";
@@ -207,6 +208,10 @@ export interface PiGateway {
   address(): number | string | null;
   /** The active transport, for callers that must branch on it. */
   transport(): { transport: "tcp"; port: number } | { transport: "unix"; path: string } | null;
+  /**
+   * Send to a session's bridge. Returns false when unreachable OR when the
+   * side-thread gate refused a `/btw` `send_prompt` (`btwSendRefusal`).
+   */
   sendToSession(sessionId: string, msg: ServerToExtensionMessage): boolean;
   broadcast(msg: ServerToExtensionMessage): void;
   connectionCount(): number;
@@ -1197,6 +1202,9 @@ export function createPiGateway(
                 // numbers or dropped. Applied by `register` only for an id the
                 // server has no record of. See change: count-non-message-usage.
                 usageSeed: normalizeUsageSeed(msg.usageSeed),
+                // Untrusted socket input: only `btw: 1` survives; absent clears it.
+                // See change: add-btw-side-thread (D2).
+                capabilities: normalizeCapabilities(msg.capabilities),
               });
               console.error(`[gateway] session registered: ${msg.sessionId} cwd=${msg.cwd}`);
 
@@ -1722,6 +1730,14 @@ export function createPiGateway(
     },
 
     sendToSession(sessionId: string, msg: ServerToExtensionMessage): boolean {
+      // The ONE side-thread gate: browser, REST, plugin and initial-prompt sends
+      // all land here, so a `/btw` prompt never reaches a session without the
+      // `btw` capability. Callers explain the refusal to their sender.
+      // See change: add-btw-side-thread (D2).
+      if (msg.type === "send_prompt" && btwSendRefusal(sessionManager.get(sessionId), msg) !== null) {
+        console.warn(`[gateway] refused /btw prompt for session ${sessionId}: no side-thread capability`);
+        return false;
+      }
       const ws = connections.get(sessionId);
       if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify(msg));

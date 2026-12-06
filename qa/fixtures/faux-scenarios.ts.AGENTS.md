@@ -61,3 +61,5 @@ See change: add-agent-teams-openspec — Adds `agent-teams-openspec-ship-<1..4>`
 - Adds `subagent-background-asking` (bg child runs `subagent-ask-parent-inner`: `ask_parent` → blocks), `subagent-background-wait` (2 bg children then `AgentControl wait` with ids read by factory from `bg-xxxxxx` in tool results), `subagent-background-many-asking` (asking child + 6 `subagent-hold-inner` ~40 s children), exports `SUBAGENT_BACKGROUND_ASKING_TAIL`, `SUBAGENT_BACKGROUND_WAIT_TAIL`, `SUBAGENT_BACKGROUND_MANY_ASKING_TAIL`, `SUBAGENT_ASK_PARENT_QUESTION`. See change: background-subagent-ux.
 
 - Adds `plugin-absent-transcript` (+ `PLUGIN_ABSENT_TAIL`, `PLUGIN_ABSENT_FLOW_EVENT_TYPE`): `Agent`, `AgentControl list`, `flow_run`, `flow_write` calls then two `flow-event` custom entries via `e2e_custom_entry`; used by `plugin-lane-absent.spec.ts` (F6/F7). See change: externalize-flows-and-subagents.
+
+- `first-token-latency` scenario: async factory sleeps `firstTokenLatencyMs()` (`FAUX_FIRST_TOKEN_MS`, default `FIRST_TOKEN_LATENCY_DEFAULT_MS`=1000) then streams `FIRST_TOKEN_LATENCY_TEXT`; fixed provider first-token latency for side-thread P1. See change: add-btw-side-thread.
