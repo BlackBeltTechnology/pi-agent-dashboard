@@ -1,7 +1,7 @@
 {
   "name": "@blackbelt-technology/pi-dashboard-eng-disciplines",
   "version": "0.12.1",
-  "description": "Cross-cutting engineering-discipline skills for pi sessions — interview-me, doubt-driven-review, code-simplification, security-hardening, performance-optimization, observability-instrumentation, systematic-debugging, node-inspect-debugger, scenario-design (ISTQB test-scenario design), reverse-spec-for-rebuild (rebuild-grade code characterization: rules, model, quirks, gaps, provenance), rebuild-package-diagrams (ER + BPMN views of a rebuild package). Orthogonal to the openspec pipeline; triggers retargeted to avoid spec/plan/build/ship/review collisions. Adapted from Addy Osmani's agent-skills, NousResearch's hermes-agent (both MIT) and greenfield methodology (Apache-2.0).",
+  "description": "Cross-cutting engineering-discipline skills for pi sessions — interview-me, doubt-driven-review, code-simplification, security-hardening, performance-optimization, observability-instrumentation, systematic-debugging, node-inspect-debugger, scenario-design (ISTQB test-scenario design), reverse-spec-for-rebuild (rebuild-grade code characterization: rules, model, quirks, gaps, provenance), rebuild-package-diagrams (ER + BPMN views of a rebuild package), deepen-modules (shallow-module survey with an HTML report, writes no source files), domain-glossary (project glossary + gated decision records). Orthogonal to the openspec pipeline; triggers retargeted to avoid spec/plan/build/ship/review collisions. Adapted from Addy Osmani's agent-skills, Matt Pocock's skills, NousResearch's hermes-agent (all MIT) and greenfield methodology (Apache-2.0).",
   "type": "module",
   "repository": {
     "type": "git",
@@ -33,7 +33,9 @@
     "reverse-engineering",
     "rebuild",
     "er-diagram",
-    "bpmn"
+    "bpmn",
+    "deepen-modules",
+    "domain-glossary"
   ],
   "pi": {
     "skills": [
@@ -48,7 +50,9 @@
       ".pi/skills/node-inspect-debugger",
       ".pi/skills/scenario-design",
       ".pi/skills/reverse-spec-for-rebuild",
-      ".pi/skills/rebuild-package-diagrams"
+      ".pi/skills/rebuild-package-diagrams",
+      ".pi/skills/deepen-modules",
+      ".pi/skills/domain-glossary"
     ]
   },
   "files": [

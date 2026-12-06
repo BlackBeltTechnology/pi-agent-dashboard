@@ -27,6 +27,7 @@ Simplify code by reducing complexity while preserving exact behavior. The goal i
 - The code is performance-critical and the "simpler" version would be measurably slower
 - You're about to rewrite the module entirely — simplifying throwaway code wastes effort
 - You're choosing a shape for a new or replacement module — that is Design-It-Twice (sketch two interfaces, compare them), not simplification of existing code
+- You want to survey an area for shallow modules and redesign its shape — that is `deepen-modules` (area-scoped redesign survey), not this diff-scoped, behaviour-preserving pass
 
 ## The Five Principles
 
