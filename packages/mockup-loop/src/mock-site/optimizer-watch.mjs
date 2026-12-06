@@ -90,7 +90,8 @@ export function createOptimizerWatch(deps = {}) {
     const dep = parseDepRequest(url);
     if (!dep) return;
     const t = now();
-    if (status === 200 || status === 304) { bad.delete(dep.path); return; }
+    // A successful answer ends the episode for THIS dependency: the pending "same path twice" detection and its unresolved failure.
+    if (status === 200 || status === 304) { bad.delete(dep.path); firstSeen.delete(dep.path); return; }
     if (status !== 504) return;
     if (statusMessage === PROCESSING_MSG || statusMessage === CLOSED_MSG) { noteBad(statusMessage, dep.path); return; }
     if (statusMessage !== OUTDATED_MSG) return;

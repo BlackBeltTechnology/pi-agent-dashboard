@@ -160,8 +160,11 @@
         else showPanel(message, status);
       };
       try {
+        // Bounded: a hung health request must not leave the page blank forever (no panel, no reload).
+        var ctl = typeof w.AbortController === "function" ? new w.AbortController() : null;
+        if (ctl) setTimeout(function () { ctl.abort(); }, 3000);
         void w
-          .fetch(`${base}__mock/health`, { cache: "no-store" })
+          .fetch(`${base}__mock/health`, ctl ? { cache: "no-store", signal: ctl.signal } : { cache: "no-store" })
           .then(function (r) {
             if (!r.ok) throw new Error(`health ${r.status}`);
             return r.json();

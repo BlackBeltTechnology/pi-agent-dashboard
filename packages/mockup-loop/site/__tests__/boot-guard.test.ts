@@ -110,7 +110,7 @@ describe("boot-guard MF1: module load failure", () => {
     expect(h.replace).toHaveBeenCalledTimes(1);
     expect(new URL(h.replace.mock.calls[0][0]).searchParams.get("__mock_retry")).toBe("1");
     expect(panel()).toBeNull();
-    expect(h.fetchMock).toHaveBeenCalledWith(HEALTH, { cache: "no-store" });
+    expect(h.fetchMock).toHaveBeenCalledWith(HEALTH, expect.objectContaining({ cache: "no-store" }));
   });
 
   it("reloads once when health is unreadable", async () => {
@@ -222,7 +222,7 @@ describe("boot-guard MF2: first-load scope", () => {
     document.head.appendChild(link);
     link.dispatchEvent(new Event("error"));
     await flush();
-    expect(h.fetchMock).toHaveBeenCalledWith(HEALTH, { cache: "no-store" });
+    expect(h.fetchMock).toHaveBeenCalledWith(HEALTH, expect.objectContaining({ cache: "no-store" }));
     expect(panel()).not.toBeNull();
     link.remove();
   });

@@ -524,6 +524,7 @@ async function warmUp(site: Site, t: { stallMs: number; maxMs: number }, onStage
   if (!site.forceFlag) return { ok: false, error: `${stale}; this launcher cannot force a re-optimize, delete the optimizer cache directory ${cacheDir} and retry` };
   await killSiteChild(site);
   if (!(await waitPortFree(site.port))) return { ok: false, error: `${stale}; the port ${site.port} was not released for the forced restart` };
+  if (site.aborted) return { ok: false, error: `start aborted (port ${site.port})` }; // stopped while the port was being released
   spawnChild(site, true);
   setStage(site, "spawned", onStage);
   const again = await waitServing(site, t, onStage);
@@ -727,7 +728,14 @@ async function startRound(ctx: Ctx, prep: Prep, cacheDir: string, stall: { stall
   return { done: note ? { ...r.result, note } : r.result };
 }
 
+/** A start that fails after an owned restart took over the host reservation must release it (the failed site never existed to do so). */
 async function freshStart(ctx: Ctx): Promise<ServeResult> {
+  const r = await freshStartInner(ctx);
+  if (!r.ok) ctx.inheritAbort?.();
+  return r;
+}
+
+async function freshStartInner(ctx: Ctx): Promise<ServeResult> {
   const { opts, root } = ctx;
   const stall = resolveReadyTimeouts(opts.readyTimeoutMs);
   if (opts.signal?.aborted) return failResult("start aborted");
