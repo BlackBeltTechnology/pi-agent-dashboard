@@ -111,6 +111,7 @@ export const PID_TARGET_ALLOWLIST: Allowlist = {
   "lifecycle/classify-dashboard-port.ts": OWN("lock-file pid of a dashboard server instance"),
   "auth/secret-rotation.ts": OWN("lock-file pid of a server instance during secret rotation"),
   "pi/gateway-socket-bind.ts": OWN("owner pid of a stale gateway unix socket lock"),
+  "git-worktree/git-operations.ts": OWN("bounded `git worktree add` / fetch: kills the process group of the git child this request spawned (make-worktree-add-async)"),
 };
 
 function fixtureDir(files: Record<string, string>): string {

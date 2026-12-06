@@ -164,17 +164,17 @@ async function run(opts: EnsureWorktreeOptions, deps: EnsureWorktreeDeps): Promi
 
       // Steps 2-4: pick the add mode. An existing local branch is checked out, an origin-only
       // branch is continued from `origin/<branch>`, anything else forks `base` (verified here only).
-      let added: ReturnType<typeof addWorktree>;
+      let added: Awaited<ReturnType<typeof addWorktree>>;
       if (gitOk(["show-ref", "--verify", "--quiet", `refs/heads/${branch}`], cwd)) {
-        added = add({ cwd, base: branch });
+        added = await add({ cwd, base: branch });
       } else if (gitOk(["show-ref", "--verify", "--quiet", `refs/remotes/origin/${branch}`], cwd)) {
-        added = add({ cwd, base: `origin/${branch}`, newBranch: branch });
+        added = await add({ cwd, base: `origin/${branch}`, newBranch: branch });
       } else {
         const from = base ?? defaultBase(cwd);
         if (!from || !gitOk(["rev-parse", "--verify", "--end-of-options", `${from}^{commit}`], cwd)) {
           return fail("base_not_found", "base ref not found");
         }
-        added = add({ cwd, base: from, newBranch: branch });
+        added = await add({ cwd, base: from, newBranch: branch });
       }
       if (!added.ok) return fail(ADD_ERROR_CODE[added.error] ?? "git_failed", added.message);
       return { ok: true, path: added.path, branch, created: true };

@@ -5,10 +5,12 @@
  *
  * See change: background-subagent-ux (test-plan #E1–#E8, #F11, #F12; D5).
  * See change: fix-background-subagent-ux-regressions (test-plan #E1–#E6, #O1–#O4; D2, D2b).
+ * See change: add-designed-subagent-cards (roster rows; test-plan #E1–#E19, #F2, #X3).
  */
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { cleanup, fireEvent } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SubagentState } from "../types.js";
+import type { CardView } from "./card-test-harness.js";
 
 let subagents: ReadonlyMap<string, SubagentState> = new Map();
 const stopSpy = vi.fn(async () => {});
@@ -23,6 +25,7 @@ vi.mock("../subagentStop.js", async (importOriginal) => ({
 }));
 
 const { AgentControlRenderer } = await import("../AgentControlRenderer.js");
+const { renderCard } = await import("./card-test-harness.js");
 
 type Rec = Record<string, unknown>;
 const record = (id: string, agentId: string, type: string, status: string, extra: Rec = {}): Rec => ({
@@ -40,24 +43,32 @@ const setMap = (...subs: SubagentState[]) => {
   subagents = new Map(subs.map((s) => [s.id, s]));
 };
 
-function renderControl(toolInput: Rec, toolDetails: Rec | undefined, result = "raw tool text", status = "complete") {
-  return render(controlElement(toolInput, toolDetails, result, status));
+interface ControlOpts {
+  sessionId?: string;
+  startedAt?: number;
+  real?: boolean;
 }
-function controlElement(toolInput: Rec, toolDetails: Rec | undefined, result = "raw tool text", status = "complete") {
+function renderControl(toolInput: Rec, toolDetails: Rec | undefined, result = "raw tool text", status = "complete", opts: ControlOpts = {}) {
+  return renderCard(controlElement(toolInput, toolDetails, result, status, opts), opts.real);
+}
+function controlElement(toolInput: Rec, toolDetails: Rec | undefined, result = "raw tool text", status = "complete", opts: ControlOpts = {}) {
+  const sid = opts.sessionId ?? "s1";
   return (
     <AgentControlRenderer
       toolName="AgentControl"
       toolInput={toolInput}
       toolDetails={toolDetails}
       result={result}
-      sessionId="s1"
+      sessionId={sid}
       pluginContext={{} as never}
       status={status as never}
-      context={{ sessionId: "s1" }}
+      context={{ sessionId: sid }}
+      startedAt={opts.startedAt}
     />
   );
 }
-const titles = (v: ReturnType<typeof render>) => v.queryAllByTestId("composer-dock-row-title").map((e) => e.textContent);
+type View = CardView;
+const titles = (v: View) => v.queryAllByTestId("roster-row-title").map((e) => e.textContent);
 
 beforeEach(() => {
   subagents = new Map();
@@ -91,8 +102,8 @@ describe("AgentControl rows", () => {
   ])("caps running rows: %i running → %i rows (#E2)", (n, shown, more) => {
     const ask = record("bg-ask", "ask", "Asker", "running", { asking: '⏸asking q1 "Q?" (1s)' });
     const v = renderControl({ action: "wait" }, { agents: [ask, ...running(n)] });
-    expect(v.getAllByTestId("background-agent-row").filter((r) => r.getAttribute("data-state") === "running")).toHaveLength(shown);
-    expect(v.getAllByTestId("background-agent-row").filter((r) => r.getAttribute("data-state") === "asking")).toHaveLength(1);
+    expect(v.getAllByTestId("roster-row").filter((r) => r.getAttribute("data-state") === "running")).toHaveLength(shown);
+    expect(v.getAllByTestId("roster-row").filter((r) => r.getAttribute("data-state") === "asking")).toHaveLength(1);
     expect(v.queryByTestId("agent-control-more")?.textContent?.replace("Show all", "") ?? null).toBe(more);
   });
 
@@ -124,7 +135,7 @@ describe("AgentControl rows", () => {
       { action: "wait" },
       { agents: [record("bg-d", "d", "DocScribe", "completed", { result: "Wrote FAQ" }), record("bg-f", "f", "Explore", "error", { error: "529 overloaded" })] },
     );
-    const lines = v.getAllByTestId("background-agent-row-latest").map((e) => e.textContent);
+    const lines = v.getAllByTestId("roster-outcome").map((e) => e.textContent);
     expect(lines).toEqual(expect.arrayContaining(["Wrote FAQ", "529 overloaded"]));
   });
 
@@ -166,16 +177,22 @@ describe("AgentControl rows", () => {
       },
     );
     expect(titles(v)).toEqual(expect.arrayContaining(["Audit", "DocScribe", "bg-zzz"]));
-    expect(v.getByText("not_found")).toBeTruthy();
+    expect(v.getAllByTestId("roster-pill").map((e) => e.textContent)).toContain("✖Not found");
   });
 
   it.each([
-    ["messages", { action: "messages", id: "bg-a" }, { id: "bg-a", entries: [] }],
     ["wait without agents", { action: "wait" }, { counts: {} }],
+    ["list without agents", { action: "list" }, { counts: {} }],
   ])("falls back to the plain tool text: %s (#E7)", (_l, input, details) => {
     const v = renderControl(input, details, "line one\nline two");
     expect(v.getByTestId("agent-control-plain").textContent).toBe("line one\nline two");
-    expect(v.queryAllByTestId("background-agent-row")).toHaveLength(0);
+    expect(v.queryAllByTestId("roster-row")).toHaveLength(0);
+  });
+
+  it("an empty messages page is stated, never a roster (#E7)", () => {
+    const v = renderControl({ action: "messages", id: "bg-a" }, { id: "bg-a", entries: [] }, "line one\nline two");
+    expect(v.getByTestId("agent-control-messages-empty").textContent).toBe("No entries");
+    expect(v.queryAllByTestId("roster-row")).toHaveLength(0);
   });
 });
 
@@ -216,13 +233,13 @@ describe("Show all (#F11)", () => {
   it("expands every running row in place", () => {
     const v = renderControl({ action: "wait" }, { agents: running(22) });
     fireEvent.click(v.getByRole("button", { name: "Show all" }));
-    expect(v.getAllByTestId("background-agent-row")).toHaveLength(22);
+    expect(v.getAllByTestId("roster-row")).toHaveLength(22);
     expect(v.queryByTestId("agent-control-more")).toBeNull();
   });
 });
 
 describe("wait progress rows (blocking wait)", () => {
-  const stateOf = (v: ReturnType<typeof render>) => v.getAllByTestId("background-agent-row").map((r) => r.getAttribute("data-state"));
+  const stateOf = (v: View) => v.getAllByTestId("roster-row").map((r) => r.getAttribute("data-state"));
 
   it("resolves a linked bg id to its running subagent (#E1)", () => {
     setMap(asSub("A", "spike", "running", { backgroundId: "bg-cd0b64" }));
@@ -250,7 +267,7 @@ describe("wait progress rows (blocking wait)", () => {
 
   it("counts a queued line without a row (#E4)", () => {
     const v = renderControl({ action: "wait", ids: ["bg-q1"] }, { progress: ["bg-q1"] }, "bg-q1: queued (Run — task) queued #2", "running");
-    expect(v.queryAllByTestId("background-agent-row")).toHaveLength(0);
+    expect(v.queryAllByTestId("roster-row")).toHaveLength(0);
     expect(v.getByTestId("agent-control-summary").textContent).toBe("1 queued");
   });
 
@@ -259,10 +276,10 @@ describe("wait progress rows (blocking wait)", () => {
     expect(stateOf(v)).toEqual(["running"]);
   });
 
-  it("keeps the minimal stopped row once the wait ended without final details (#E6)", () => {
+  it("an ended wait without final details shows the id as Unknown, never Stopped (#E6)", () => {
     const v = renderControl({ action: "wait", ids: ["bg-zz"] }, { progress: ["bg-zz"] }, "Waiting…", "error");
     expect(titles(v)).toEqual(["bg-zz"]);
-    expect(stateOf(v)).toEqual(["stopped"]);
+    expect(stateOf(v)).toEqual(["unknown"]);
   });
 });
 

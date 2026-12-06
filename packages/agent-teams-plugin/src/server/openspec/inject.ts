@@ -20,6 +20,12 @@ export interface InjectRequest {
   /** Path + query, e.g. `/api/openspec/tasks?cwd=…`. */
   url: string;
   payload?: unknown;
+  /**
+   * Per-request budget forwarded to `host.localRequest` (the host clamps it to its 300 s maximum and
+   * applies a 60 s default when absent). The `fastify.inject` fallback has no socket deadline and ignores it.
+   * See change: make-worktree-add-async.
+   */
+  timeoutMs?: number;
 }
 
 /** `body` is the parsed JSON when the answer is JSON, else the raw text. */
@@ -55,9 +61,14 @@ export type ConsumeLike = <T = unknown>(name: string) => T | undefined;
 
 /** The `InjectFn` backed by `host.localRequest`; resolved per call so a late-registered service is picked up. */
 function viaHostService(service: HostLocalRequestFn): InjectFn {
-  return async ({ method, url, payload }) => {
+  return async ({ method, url, payload, timeoutMs }) => {
     if (method !== "GET" && method !== "POST") throw new Error("local_request_path_not_allowed");
-    const res = await service({ method, url, ...(payload !== undefined ? { body: payload } : {}) });
+    const res = await service({
+      method,
+      url,
+      ...(payload !== undefined ? { body: payload } : {}),
+      ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+    });
     if (!res.ok) throw new Error(`local_request_${res.code}`);
     return { statusCode: res.statusCode, body: res.body };
   };

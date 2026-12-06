@@ -30,8 +30,12 @@ import type { OpenspecApi } from "./profiles.js";
 import { registerRelaunchRoute } from "./relaunch-route.js";
 import type { LaunchRecord, SidecarData } from "./sidecar.js";
 
-/** A launch that has not finished after this long is `launch_failed launch_timeout` (a late success is ignored). */
-export const LAUNCH_TIMEOUT_MS = 120_000;
+/**
+ * A launch that has not finished after this long is `launch_failed launch_timeout` (a late success is ignored).
+ * 600 s covers the 30 s fetch, a worktree create (≤120 s, plus queueing behind one lock holder), a possible
+ * orphan-cleanup and retried create, and `spawnMember`. See change: make-worktree-add-async.
+ */
+export const LAUNCH_TIMEOUT_MS = 600_000;
 const RELAUNCH_ROUTE = "/api/plugins/agent-teams/openspec-relaunch";
 
 export type EnsureWorktreeResult = { ok: true; path: string; branch: string } | { ok: false; code: string; message?: string };

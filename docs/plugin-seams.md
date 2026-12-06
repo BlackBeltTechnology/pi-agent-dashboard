@@ -605,7 +605,8 @@ Plugin owns shape of its custom entry body → exports `customEntryProjectors: C
 - Why: truncation keeps tail; head (status/result) lost; plugin card cannot parse. Projector shrinks payload first.
 - Throw → raw content, one `console.warn` per (plugin, customType).
 - Projector-only plugin counts toward `reducerIds` (late runtime load → re-fold).
-- Example: subagents `subagents:run` → keep `id,agentId,run,cwd,status`, `result` ≤ 4000 chars, drop `details`.
+- Example: subagents `subagents:run` → keep scalar `id,agentId,run,cwd,status`, `result` ≤ 4000 chars.
+- From `details` keep only typed scalars: `subagentType`,`description`,`modelName`,`tokens` (strings ≤ 256 chars); `turnCount`,`durationMs` (finite numbers). Drop rest (timeline). Wrong-typed values omitted. See change: add-designed-subagent-cards.
 - Added host API 2.9.0. See change: externalize-flows-and-subagents (D14).
 
 ### `tool-renderer` claim fields
