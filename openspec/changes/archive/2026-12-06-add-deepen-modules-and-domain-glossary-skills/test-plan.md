@@ -9,7 +9,7 @@ Seams (design.md `## Seams under test`):
 - **package-wiring** — `packages/eng-disciplines/src/__tests__/package-wiring.test.ts` (generic `pi.skills[]` => `SKILL.md` exists; not modified).
 - **deepen-glossary-skills** — new `packages/eng-disciplines/src/__tests__/deepen-glossary-skills.test.ts` (owns every new assertion; imports `PKG`, `read` from `./files`; parses descriptions with the `yaml` package).
 
-Exemplar keys: ST = `packages/eng-disciplines/src/__tests__/skill-text.test.ts`; PW = `packages/eng-disciplines/src/__tests__/package-wiring.test.ts`; RP = `.pi/skills/ship-it/scripts/__tests__/review-prompt.test.ts`; RG = `.pi/skills/ship-it/scripts/__tests__/review-gate.test.ts`; SC = `.pi/skills/ship-it/scripts/__tests__/skill-contract.test.ts`.
+Exemplar keys: ST = `packages/eng-disciplines/src/__tests__/skill-text.test.ts`; PW = `packages/eng-disciplines/src/__tests__/package-wiring.test.ts`; RP = `packages/openspec-pipeline/src/__tests__/review-prompt.test.ts`; RG = `packages/openspec-pipeline/src/__tests__/review-gate.test.ts`; SC = `packages/openspec-pipeline/src/__tests__/skill-contract.test.ts`.
 Literal tokens asserted by the text rows are fixed in design.md "Asserted tokens" (case-insensitive, whitespace-normalised).
 
 ## Scenarios

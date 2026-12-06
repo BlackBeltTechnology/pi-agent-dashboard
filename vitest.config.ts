@@ -27,7 +27,13 @@ const ifPresent = (project: string): string[] => (existsSync(resolve(here, proje
  */
 export default defineConfig({
   test: {
-    globalSetup: ["./scripts/mutation-journal-global-setup.mjs"],
+    globalSetup: [
+      "./scripts/mutation-journal-global-setup.mjs",
+      // Builds packages/openspec-pipeline/dist when stale: its subprocess CLI tests and
+      // scripts/spec-collateral.mjs (a wrapper over dist/) need it before any project loads.
+      // See change: add-portable-openspec-pipeline.
+      "./packages/openspec-pipeline/scripts/vitest-global-setup.mjs",
+    ],
     // Coverage is enabled ONLY by `npm run test:coverage` (`vitest run --coverage`).
     // The explicit `include` is what makes vitest 4 report source files no test
     // loads (at 0%); without it the report covers loaded files only and an
@@ -94,6 +100,11 @@ export default defineConfig({
       // eng-disciplines (change: add-reverse-spec-for-rebuild): guard.mjs,
       // package wiring, skill self-containment and eval-fixture consistency.
       "packages/eng-disciplines",
+      // openspec-pipeline (change: add-portable-openspec-pipeline): compiled scripts + CLI.
+      // L1 fast project; the `npm pack` install test (and any *.l2.test.ts real-git e2e)
+      // runs in the slower L2 project, never in the fast run.
+      "packages/openspec-pipeline",
+      "packages/openspec-pipeline/vitest.l2.config.ts",
       // deck3d: deterministic markdown → 3D deck engine. Browser-driving suites
       // self-skip without chromium, so the plain job stays green.
       "packages/deck3d",
@@ -180,9 +191,6 @@ export default defineConfig({
       // because the evidence-path resolver is used only by opt-in specs, so
       // normal CI could never execute it. See issue #549.
       "tests",
-      // ship-it's pure decision helpers. Added by wire-local-review-gate: they
-      // gate real ship decisions but were collected by no project before.
-      ".pi/skills/ship-it",
       // ship-batch: scheduler / outcome / lock / args + the runner through injected
       // adapters. Added by add-ship-batch-orchestrator.
       ".pi/skills/ship-batch",

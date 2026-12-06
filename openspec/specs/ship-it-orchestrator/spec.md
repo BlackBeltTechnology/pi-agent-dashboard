@@ -7,10 +7,8 @@ Worktree-side implementation orchestrator for an OpenSpec change. Idempotent ent
 
 ### Requirement: Idempotent entry gated on filesystem reality
 
-The `ship-it` skill SHALL run inside a git worktree and be idempotent: its first
-act is `openspec status` for orientation, but it SHALL treat an `automated`
-manifest scenario as satisfied only when its test file exists AND passes in the
-docker harness — never on the `tasks.md` checkbox alone. A hand-checked or
+The `ship-it` skill SHALL run inside the isolation configured by `isolation.mode` (a git worktree, the change branch of the checkout, or the current branch in `in-place` mode) and be idempotent: after resolving the pipeline config its first act is `openspec status` for orientation, but it SHALL treat an `automated`
+manifest scenario as satisfied only when its test file exists AND passes in the configured test gate (the harness when `harness.enabled`, else the level commands) — never on the `tasks.md` checkbox alone. A hand-checked or
 prior-partial `- [x]` MUST NOT be trusted as proof an automated test is done.
 
 A `SHIP_IT_BLOCKED.md` already present in the change directory at entry means a
@@ -27,8 +25,8 @@ invocation start a new review budget.
 - **THEN** `ship-it` treats the scenario as NOT done, authors the test, and runs it before continuing
 
 #### Scenario: Re-invocation after a partial run
-- **WHEN** `ship-it` is invoked again on a partially-implemented worktree
-- **THEN** it re-verifies each automated scenario against harness results and does only the remaining work to reach all-green, reaching the same end state as a fresh run
+- **WHEN** `ship-it` is invoked again on a partially-implemented isolation
+- **THEN** it re-verifies each automated scenario against test-gate results and does only the remaining work to reach all-green, reaching the same end state as a fresh run
 
 #### Scenario: Headless re-invocation after a hand-back is refused
 - **WHEN** a headless `ship-it` starts while `SHIP_IT_BLOCKED.md` exists in the change directory
@@ -44,10 +42,10 @@ invocation start a new review budget.
 ### Requirement: ship-it owns the red-test fix loop
 
 When an authored test runs red, `ship-it` SHALL drive the fix itself (edit code
-or test, re-run the harness); it MUST NOT re-invoke `openspec-apply` on an
+or test, re-run the test gate); it MUST NOT re-invoke `openspec-apply` on an
 already-checked task, because apply does not revisit checked tasks. The same loop
 SHALL also carry the fixes for `issue(blocking)` findings raised by the step-4.5
-review checkpoint; after each such fix it SHALL re-run the harness and the
+review checkpoint; after each such fix it SHALL re-run the test gate and the
 step-4.4 enforcers before another review round is requested.
 
 The loop SHALL be bounded by progress-making cycles for **red tests** — a cycle
@@ -65,12 +63,12 @@ an interactive run first asks the human whether to add one round.
 answers a review finding.
 
 #### Scenario: Red test, fix makes progress
-- **WHEN** a harness run is red and `ship-it` makes a code/test change
-- **THEN** it re-runs the harness and continues, counting the cycle toward the bound
+- **WHEN** a test-gate run is red and `ship-it` makes a code/test change
+- **THEN** it re-runs the test gate and continues, counting the cycle toward the bound
 
 #### Scenario: Blocking review finding, fix makes progress
 - **WHEN** the step-4.5 checkpoint returns an `issue(blocking)` finding and `ship-it` makes a code/test change
-- **THEN** it re-runs the harness and the step-4.4 enforcers and performs exactly one verification round
+- **THEN** it re-runs the test gate and the step-4.4 enforcers and performs exactly one verification round
 - **AND** the review is bounded by the round cap, not by the no-progress rule
 
 #### Scenario: No-progress cycle
@@ -115,41 +113,38 @@ keyword-based defer SHALL apply unchanged.
 
 ### Requirement: Harness lifecycle delegated with strict teardown ordering
 
-`ship-it` SHALL obtain the harness and its port by calling `docker/test-up.sh`
-from inside the worktree (which allocates on first run and reuses on re-up) and
-reading the derived port from `.pi-test-harness.json`; it SHALL NOT hardcode a
-port. It SHALL wrap the harness in a trap/finally so `docker/test-down.sh` runs
-on red test, abort, or partial start, and SHALL tear the harness down BEFORE
-`ship-change` attempts worktree removal.
+When `harness.enabled` is true, `ship-it` SHALL obtain the harness and its port by running the configured `harness.up` command from inside the isolation root (this repo: `docker/test-up.sh`, which allocates on first run and reuses on re-up) and reading the derived port from the file named by `harness.stateFile` (this repo: `.pi-test-harness.json`); it SHALL NOT hardcode a port. It SHALL wrap the harness in a trap/finally so the configured `harness.down` command runs on red test, abort, or partial start, and SHALL tear the harness down BEFORE `ship-change` attempts isolation cleanup (worktree removal in `worktree` mode). When `harness.enabled` is false, `ship-it` SHALL run the `tests.levels.*.cmd` commands directly and SHALL run neither `harness.up` nor `harness.down`.
 
 #### Scenario: Port read from state file
 - **WHEN** `ship-it` starts the harness
-- **THEN** it runs the suite against the port recorded in `.pi-test-harness.json`, not a fixed `:18000`
+- **THEN** it runs the suite against the port recorded in `harness.stateFile`, not a fixed port
 
 #### Scenario: Teardown precedes worktree removal
 - **WHEN** the ship reaches worktree removal
-- **THEN** `test-down.sh` has already run so no leaked container makes the worktree busy
+- **THEN** `harness.down` has already run so no leaked container makes the worktree busy
 
 #### Scenario: Abort mid-run
-- **WHEN** `ship-it` aborts or a test-up start is partial
-- **THEN** the trap runs `test-down.sh`, leaving no orphaned compose project for that worktree
+- **WHEN** `ship-it` aborts or a `harness.up` start is partial
+- **THEN** the trap runs `harness.down`, leaving no orphaned harness for that isolation
+
+#### Scenario: Harness disabled
+- **GIVEN** `harness.enabled` is false
+- **WHEN** `ship-it` reaches the test gate
+- **THEN** it runs each `tests.levels.*.cmd` directly and executes neither `harness.up` nor `harness.down`
 
 ### Requirement: Boundary-reverse escape hatch
 
-`ship-it` SHALL provide a reverse path across the worktree boundary. When
+`ship-it` SHALL provide a reverse path across the isolation boundary. When
 `openspec-apply` reveals a design issue, or the fix-loop bound is exhausted,
-`ship-it` MUST NOT headlessly rewrite planning artifacts. It SHALL leave the
-worktree intact, write a `SHIP_IT_BLOCKED.md` report in the change directory
-naming the failing scenario or design gap, exit non-zero, and surface via the
-dashboard so a human re-enters `plan-proposal`/`doubt-driven-review` on
-`develop`. A headless run that stops in step 4.4b on new CodeQL alerts SHALL use the
+`ship-it` MUST NOT headlessly rewrite planning artifacts. It SHALL leave the isolation (worktree, change branch or current-branch changes) intact, write a `SHIP_IT_BLOCKED.md` report in the change directory
+naming the failing scenario or design gap, exit non-zero, and surface via the dashboard when it is reachable (otherwise through the non-zero exit and the report file alone) so a human re-enters `plan-proposal`/`doubt-driven-review` on the base branch. A headless run that stops in step 4.4b on new CodeQL alerts SHALL use the
 same report, listing each alert's rule, file, line and message and how to
 resolve it — resume `ship-it` interactively, after which step 4.4b asks per
 alert, or fix or `--accept` by hand and delete the report — not by re-planning.
 
 #### Scenario: Apply surfaces a design issue
 - **WHEN** apply reports that implementation reveals a design issue
-- **THEN** `ship-it` writes `SHIP_IT_BLOCKED.md`, exits non-zero, leaves the worktree unmodified beyond the report, and does not edit `proposal.md`/`design.md`
+- **THEN** `ship-it` writes `SHIP_IT_BLOCKED.md`, exits non-zero, leaves the isolation unmodified beyond the report, and does not edit `proposal.md`/`design.md`
 
 #### Scenario: Fix bound exhausted
 - **WHEN** the red-test fix loop exhausts its progress-making bound
@@ -159,13 +154,11 @@ alert, or fix or `--accept` by hand and delete the report — not by re-planning
 - **WHEN** a headless run stops in step 4.4b on new CodeQL alerts
 - **THEN** `ship-it` writes `SHIP_IT_BLOCKED.md` listing each alert's rule, file, line and message, exits non-zero, and does not edit `proposal.md`/`design.md`
 
-### Requirement: Steps 4.4 and 4.5 sit between the harness gate and the inline ship-change drive
+### Requirement: Steps 4.4 and 4.5 sit between the test gate and the inline ship-change drive
 
 `ship-it`'s procedure SHALL contain a deterministic enforcer step 4.4 and a
 semantic review step 4.5, in that order, executed only after every automated
-scenario is harness-green and strictly before any `ship-change` step runs. Step
-4.4 SHALL run `check-conventions.mjs --base origin/develop`, the `kb dox lint`
-byte-arm gate, `i18n:lint --strict`, and `i18n:parity`. Step 4.4 SHALL also run `node scripts/codeql-local.mjs --check-baseline-diff origin/develop`. A step 4.4b SHALL run between 4.4 and 4.5: it runs the local CodeQL ratchet; when CodeQL is unavailable it logs the skip and continues; it prunes stale baseline entries with `--prune` and stages the lowered baseline; on new alerts it asks the user, per alert, to fix it or accept it into the baseline with a reason (offering the `operator-authz` reason as a preset only for `js/path-injection`, `js/command-line-injection` and `js/shell-command-constructed-from-input`), stages the baseline after each accept, applies accepts before routing fixes to the fix loop, and ends with a closing `--check-baseline-diff origin/develop` (with `--no-growth` in a headless run) that gates step 4.5; in a headless run new alerts are written to `SHIP_IT_BLOCKED.md` and the run stops. A script error (exit 2) is shown with retry/abort in an interactive run and written to `SHIP_IT_BLOCKED.md` in a headless run; a baseline-diff violation in step 4.4 or in the closing check is shown with revert/abort in an interactive run and written to `SHIP_IT_BLOCKED.md` in a headless run; neither enters the red-test fix loop. Step 4.4b SHALL change `codeql-baseline.json` only through the script's `--prune` and `--accept`. Step 4.4b SHALL NOT make a model call. The skill's
+scenario is green in the test gate and strictly before any `ship-change` step runs. Step 4.4 SHALL run each command of `gates.enforcers` in order, with `{baseRef}` expanded (this repo's list: `check-conventions.mjs --base {baseRef}`, the `kb dox lint` byte-arm gate, `i18n:lint --strict`, `i18n:parity`, and `check-budget-assertions.mjs` once `migrate-budget-assertions` has landed); an empty list runs nothing. When `gates.codeql.enabled` is true, step 4.4 SHALL also run the configured CodeQL baseline-diff check (this repo: `node scripts/codeql-local.mjs --check-baseline-diff {baseRef}`). When `gates.codeql.enabled` is true, a step 4.4b SHALL run between 4.4 and 4.5; when it is false, step 4.4b does not run and step 4.5 follows step 4.4. Step 4.4b runs the local CodeQL ratchet; when CodeQL is unavailable it logs the skip and continues; it prunes stale baseline entries with `--prune` and stages the lowered baseline; on new alerts it asks the user, per alert, to fix it or accept it into the baseline with a reason (offering the `operator-authz` reason as a preset only for `js/path-injection`, `js/command-line-injection` and `js/shell-command-constructed-from-input`), stages the baseline after each accept, applies accepts before routing fixes to the fix loop, and ends with a closing `--check-baseline-diff {baseRef}` (with `--no-growth` in a headless run) that gates step 4.5; in a headless run new alerts are written to `SHIP_IT_BLOCKED.md` and the run stops. A script error (exit 2) is shown with retry/abort in an interactive run and written to `SHIP_IT_BLOCKED.md` in a headless run; a baseline-diff violation in step 4.4 or in the closing check is shown with revert/abort in an interactive run and written to `SHIP_IT_BLOCKED.md` in a headless run; neither enters the red-test fix loop. Step 4.4b SHALL change the CodeQL baseline file (`gates.codeql.baselineFile`; this repo: `codeql-baseline.json`) only through the script's `--prune` and `--accept`. Step 4.4b SHALL NOT make a model call. The skill's
 composed-skills list SHALL name `review-code`. Step 4.5 SHALL obtain the
 reviewer prompt from the skill's prompt generator and pass it verbatim, and
 SHALL validate the fix ledger before requesting any verification round.
@@ -173,7 +166,7 @@ SHALL validate the fix ledger before requesting any verification round.
 #### Scenario: Ordering is enforced
 
 - **WHEN** `ship-it` runs to completion
-- **THEN** step 4.4 executes after the harness gate
+- **THEN** step 4.4 executes after the test gate
 - **AND** step 4.5 executes after step 4.4
 - **AND** both execute before the first `ship-change` step
 
@@ -185,7 +178,7 @@ SHALL validate the fix ledger before requesting any verification round.
 
 #### Scenario: Skill documents the composition
 
-- **WHEN** `.pi/skills/ship-it/SKILL.md` is read
+- **WHEN** the packaged `ship-it` `SKILL.md` is read
 - **THEN** it describes steps 4.4 and 4.5
 - **AND** its Composed skills section names `review-code`
 - **AND** step 4.5 instructs running the prompt generator and passing its output verbatim
@@ -203,7 +196,7 @@ SHALL validate the fix ledger before requesting any verification round.
 
 - **WHEN** step 4.4b reports a new alert in an interactive run
 - **THEN** the user is asked whether to fix it or accept it with a typed reason, plus an `operator-authz` preset when the alert's rule is one of the three preset rules
-- **AND** an accepted alert is written with `--accept` and its reason, and `codeql-baseline.json` is staged
+- **AND** an accepted alert is written with `--accept` and its reason, and the CodeQL baseline file is staged
 - **AND** a fix routes to the step-4 fix loop, after which steps 4.4 and 4.4b run again
 
 #### Scenario: New CodeQL alert in a headless run
@@ -220,23 +213,33 @@ SHALL validate the fix ledger before requesting any verification round.
 #### Scenario: Stale entries pruned with the change
 
 - **WHEN** step 4.4b finds baseline entries with fewer current results than recorded
-- **THEN** it runs `--prune` and stages `codeql-baseline.json` with the change
+- **THEN** it runs `--prune` and stages the CodeQL baseline file with the change
 
 #### Scenario: Headless run never grows the baseline
 
-- **WHEN** a headless run reaches the closing check of step 4.4b with a baseline that adds a key or raises a count relative to `origin/develop`
+- **WHEN** a headless run reaches the closing check of step 4.4b with a baseline that adds a key or raises a count relative to the base ref (`{baseRef}`)
 - **THEN** the check runs with `--no-growth` and fails
 - **AND** `SHIP_IT_BLOCKED.md` names the entry and step 4.5 does not run
 
+#### Scenario: CodeQL gate disabled
+- **GIVEN** `gates.codeql.enabled` is false
+- **WHEN** `ship-it` completes step 4.4
+- **THEN** step 4.4b does not run and step 4.5 follows step 4.4
+
+#### Scenario: Enforcers come from the config
+- **GIVEN** `gates.enforcers` lists one command
+- **WHEN** step 4.4 runs
+- **THEN** exactly that command runs, with `{baseRef}` expanded, and no other repo-specific script is invoked
+
 ### Requirement: Dependency gate at ship-it entry
 
-At entry, after the existing `SHIP_IT_BLOCKED.md` idempotency check and before any implementation step, ship-it SHALL run `npx tsx .pi/skills/ship-it/scripts/openspec-deps-gate.ts --change <name>` from the worktree root (the gate defaults its `cwd` to `process.cwd()`, so it must not run from the skill directory) with a 60-second overall timeout and act on its JSON verdict `{ status: "ok" | "warn" | "blocked", mode: "online" | "offline", blockers: [{ change, state: "open" | "satisfied" | "unknown", source }], issues: [{ code, severity, message }], notes: string[] }`. A crash, a timeout or unparseable output SHALL be recorded as "dependencies not checked" and SHALL NOT stop the run.
+At entry, after the existing `SHIP_IT_BLOCKED.md` idempotency check and before any implementation step, ship-it SHALL run `openspec-pipeline deps-gate --change <name>` (the packaged `dist/cli.js`, never `npx`) from the isolation root (the gate defaults its `cwd` to `process.cwd()`, so it must not run from the skill directory) with a 60-second overall timeout and act on its JSON verdict `{ status: "ok" | "warn" | "blocked", mode: "online" | "offline", blockers: [{ change, state: "open" | "satisfied" | "unknown", source }], issues: [{ code, severity, message }], notes: string[] }`. A crash, a timeout or unparseable output SHALL be recorded as "dependencies not checked" and SHALL NOT stop the run. When `gates.deps.enabled` is false the gate SHALL be skipped and recorded as "dependencies not checked".
 
 The script SHALL:
 - resolve the dashboard HTTP base the way the extension does (`resolveDashboardPorts` precedence: `PI_DASHBOARD_PORT` / `DASHBOARD_PORT`, then `~/.pi/dashboard/config.json`, then 8000, on `localhost`);
 - call `GET /api/openspec/dependencies?cwd=<cwd>&change=<name>` with a 5-second timeout per request, retrying 503 `pending` at most 3 times, 2 seconds apart;
-- on connection failure, timeout, exhausted retries or any other non-2xx (e.g. 403 `cwd-not-tracked` in CI or a remote dashboard) use the offline path: parse `openspec/changes/<name>/dependencies.yaml` with the shared parser (`packages/shared/src/openspec-dependencies.ts`, so the file rules are identical), drop names in `not_blocked_by`, resolve each remaining blocker `<b>` against `openspec/changes/<b>/` (open) and a directory named exactly `openspec/changes/archive/<YYYY-MM-DD>-<b>` (satisfied), and report unresolved names as unknown. The offline path detects `invalid-file` and `self-reference` only; the verdict SHALL say that cycles and inferred edges were not checked;
-- because implementation runs before the step-2.5 `develop` merge, run `git fetch origin develop` with a 10-second timeout (using the existing ref on failure) and treat an open blocker as satisfied when an entry of `git ls-tree --name-only origin/develop openspec/changes/archive/` has the basename `<YYYY-MM-DD>-<b>`, noting that the merge is still pending.
+- on connection failure, timeout, exhausted retries or any other non-2xx (e.g. 403 `cwd-not-tracked` in CI or a remote dashboard) use the offline path: parse `openspec/changes/<name>/dependencies.yaml` with the parser vendored in the pipeline package (a generated copy of `packages/shared/src/openspec-dependencies.ts`, drift-tested, so the file rules are identical), drop names in `not_blocked_by`, resolve each remaining blocker `<b>` against `openspec/changes/<b>/` (open) and a directory named exactly `openspec/changes/archive/<YYYY-MM-DD>-<b>` (satisfied), and report unresolved names as unknown. The offline path detects `invalid-file` and `self-reference` only; the verdict SHALL say that cycles and inferred edges were not checked;
+- because implementation runs before the step-2.5 base integration, run `git fetch -- <git.remote> <git.baseBranch>` (argument array, values validated per the config capability) with a 10-second timeout (using the existing ref on failure) and treat an open blocker as satisfied when an entry of `git ls-tree --name-only {baseRef} openspec/changes/archive/` has the basename `<YYYY-MM-DD>-<b>`, noting that the integration is still pending; this check is skipped when `{baseRef}` does not resolve (for example, no remote).
 
 - Any `error` issue (`invalid-file`, `self-reference`, and — online only — declared `cycle`) SHALL stop the run through the existing escape hatch (`SHIP_IT_BLOCKED.md`), naming the issue.
 - Open blockers SHALL produce a warning listing them. Interactive runs SHALL confirm continuation via `ask_user`; declining SHALL write `SHIP_IT_BLOCKED.md` naming the open blockers and stop. Headless runs SHALL continue and record the warning in the final report.
@@ -257,16 +260,16 @@ The script SHALL:
 
 #### Scenario: Dashboard unreachable
 
-- **GIVEN** the dashboard API does not answer within 5 seconds and `dependencies.yaml` lists a blocker archived in the worktree
+- **GIVEN** the dashboard API does not answer within 5 seconds and `dependencies.yaml` lists a blocker archived in the checkout
 - **WHEN** ship-it starts
 - **THEN** it SHALL resolve the blocker as satisfied from `archive/` and proceed without a warning
 - **AND** the report SHALL state that cycles were not checked
 
 #### Scenario: Blocker archived on develop after branching
 
-- **GIVEN** the worktree still has `openspec/changes/add-x/` active and `origin/develop` has `openspec/changes/archive/2026-10-20-add-x`
+- **GIVEN** the checkout still has `openspec/changes/add-x/` active and `{baseRef}` has `openspec/changes/archive/2026-10-20-add-x`
 - **WHEN** ship-it starts
-- **THEN** `add-x` SHALL count as satisfied, with a note that the develop merge is pending
+- **THEN** `add-x` SHALL count as satisfied, with a note that the base integration is pending
 - **AND** no `ask_user` SHALL be raised for it
 
 #### Scenario: Cold dashboard cache
@@ -274,3 +277,69 @@ The script SHALL:
 - **GIVEN** the dashboard answers 503 `{ pending: true }` twice, then 200
 - **WHEN** ship-it starts
 - **THEN** it SHALL use the 200 response, having waited no more than 3 retries
+
+### Requirement: ship-it resolves and trusts the pipeline config first
+
+`ship-it` SHALL run `openspec-pipeline config --json` as its first step and SHALL run no command taken from the config before the `commandsHash` is trusted. On a missing config it SHALL stop naming `setup-openspec-pipeline`; for an untrusted hash in a headless run it SHALL write `SHIP_IT_BLOCKED.md` and run nothing.
+
+#### Scenario: Missing config stops the run
+- **WHEN** `ship-it` starts in a project without `.pi/openspec-pipeline.json`
+- **THEN** it stops before any git or test command and names `setup-openspec-pipeline`
+
+#### Scenario: Untrusted commands headless
+- **GIVEN** a headless run whose `commandsHash` is not trusted
+- **WHEN** `ship-it` starts
+- **THEN** `SHIP_IT_BLOCKED.md` is written and no config command runs
+
+### Requirement: Entry follows the isolation mode
+
+`ship-it` SHALL derive the change name from the worktree directory name or `--change` (`worktree`), from `--change` or else from the current branch matched against `git.branchTemplate` (`branch`), and SHALL require `--change` in `in-place` mode. It SHALL write an entry record (mode, branch, `planningRef`, `startRef`) on first entry. On first entry in `branch` and `in-place` mode it SHALL require a clean tree; on re-entry with a matching entry record a dirty tree SHALL NOT be refused. In `branch` mode it SHALL create the change branch from the local base branch HEAD (or switch to it if it exists); in `branch` and `in-place` mode it SHALL refuse on a detached HEAD. `--mode` SHALL be accepted only for the transition `worktree` → `branch`; every other differing value SHALL be refused. The `--change`, `--mode` and config-derived refs SHALL pass the value validation of the config capability before any git command.
+
+#### Scenario: Branch mode creates the branch
+- **GIVEN** `isolation.mode` is `branch`, a clean tree on the base branch
+- **WHEN** `ship-it --change add-x` starts
+- **THEN** the checkout is switched to a new branch named from `git.branchTemplate` created from the local base branch HEAD
+
+#### Scenario: Branch mode derives the change from the branch
+- **GIVEN** `isolation.mode` is `branch` and the checkout is on the branch `os/add-x` (template `os/{change}`)
+- **WHEN** `ship-it` starts without `--change`
+- **THEN** the change name is `add-x`
+
+#### Scenario: Branch mode on the base branch needs a name
+- **GIVEN** `isolation.mode` is `branch` and the checkout is on the base branch
+- **WHEN** `ship-it` starts without `--change`
+- **THEN** it stops naming the missing argument and changes nothing
+
+#### Scenario: Branch mode on a branch that does not match the template
+- **GIVEN** `isolation.mode` is `branch` and the checkout is on a branch that does not match `git.branchTemplate` (for example `random`, `os/` with an empty change, or a name failing the change-name regex)
+- **WHEN** `ship-it` starts without `--change`
+- **THEN** it stops naming the missing or unparseable `--change` and the template, and changes nothing
+
+#### Scenario: In-place needs a change name
+- **GIVEN** `isolation.mode` is `in-place`
+- **WHEN** `ship-it` starts without `--change`
+- **THEN** it stops naming the missing argument and changes nothing
+
+#### Scenario: Re-entry after a hand-back is not refused for a dirty tree
+- **GIVEN** `isolation.mode` is `branch`, an entry record for the change, the checkout on the change branch and untracked `SHIP_IT_BLOCKED.md` output
+- **WHEN** `ship-it` starts again
+- **THEN** it does not stop for the dirty tree and applies the idempotent-entry rules
+
+#### Scenario: Allowed mode narrowing
+- **GIVEN** `isolation.mode` is `worktree`
+- **WHEN** `ship-it --mode branch` starts
+- **THEN** it runs in branch mode for that change
+
+#### Scenario: Other mode overrides refused
+- **GIVEN** each configured mode paired with a requested mode other than `worktree` → `branch` (`worktree`→`in-place`, `branch`→`worktree`, `branch`→`in-place`, `in-place`→`worktree`, `in-place`→`branch`)
+- **WHEN** `ship-it --mode <requested>` starts
+- **THEN** it refuses and changes nothing
+
+### Requirement: The test gate comes from the pipeline config
+
+`ship-it` SHALL obtain its test commands only from `tests.levels.*.cmd`, its build and verify commands from `verify`, and its enforcer list from `gates.enforcers`; the skill text SHALL contain no default test runner. A level whose `needsHarness` is true SHALL run after `harness.up` when `harness.enabled`, and directly otherwise.
+
+#### Scenario: Level command used
+- **GIVEN** `tests.levels.unit.cmd` is `pytest -q`
+- **WHEN** `ship-it` runs the test gate
+- **THEN** `pytest -q` runs and no `npm` command is invoked

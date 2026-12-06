@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "git": {
+    "remote": "origin",
+    "baseBranch": "develop",
+    "baseRef": "origin/develop",
+    "integrate": "merge",
+    "pushInPlace": false,
+    "branchTemplate": "os/{change}",
+    "commitTemplate": "feat({change}): {summary}",
+    "conflictRecipes": [
+      { "glob": "**/AGENTS.md", "strategy": "checkout-base-then-reapply" },
+      { "glob": "pnpm-lock.yaml", "strategy": "theirs", "then": "pnpm install --lockfile-only" }
+    ]
+  },
+  "isolation": {
+    "mode": "worktree",
+    "worktreeDir": ".worktrees",
+    "worktreePrefix": "os-"
+  },
+  "openspec": {
+    "changesDir": "openspec/changes",
+    "archiveDir": "openspec/changes/archive",
+    "specsDir": "openspec/specs"
+  },
+  "tests": {
+    "framework": "vitest",
+    "levels": {
+      "L1": { "glob": "packages/*/**/__tests__/*.test.ts", "cmd": "npm test", "category": "L1" },
+      "L2": { "glob": "qa/tests/*.{sh,ps1}", "cmd": null, "category": "L2" },
+      "L3": { "glob": "tests/e2e/*.spec.ts", "cmd": "PW_E2E_USE_RUNNING=1 npm run test:e2e", "needsHarness": true, "category": "L3" },
+      "electron": { "glob": ".github/workflows/{ci-electron,_electron-build}.yml", "cmd": null },
+      "ci": { "glob": ".github/workflows/ci.yml", "cmd": null }
+    }
+  },
+  "harness": {
+    "enabled": true,
+    "up": "docker/test-up.sh -d --build",
+    "down": "docker/test-down.sh",
+    "stateFile": ".pi-test-harness.json",
+    "portKey": "dashboardPort"
+  },
+  "verify": {
+    "test": "npm test",
+    "build": "npm run build",
+    "failPattern": "FAIL|Error|✗|✘"
+  },
+  "gates": {
+    "enforcers": [
+      "node scripts/check-conventions.mjs --base {baseRef}",
+      "node scripts/check-plugin-boundary.mjs",
+      "node scripts/check-subagent-boundary.mjs",
+      "node scripts/check-flows-boundary.mjs",
+      "node scripts/check-client-sinks.mjs",
+      "node scripts/dox-byte-gate.mjs",
+      "node scripts/i18n-lint.mjs --strict",
+      "node scripts/i18n-parity.mjs",
+      "node scripts/knip-config.mjs",
+      "node scripts/knip-ratchet.mjs",
+      "node scripts/knip-ratchet.mjs --check-baseline-diff {baseRef}"
+    ],
+    "codeql": {
+      "enabled": true,
+      "cmd": "npm run codeql -- --json",
+      "script": "node scripts/codeql-local.mjs",
+      "baselineFile": "codeql-baseline.json"
+    },
+    "deps": { "enabled": true },
+    "specCollateral": "node scripts/spec-collateral.mjs --change {change}",
+    "staleChangeDirs": true
+  },
+  "review": {
+    "local": {
+      "enabled": true,
+      "model": "@review",
+      "agent": "CodeReviewer",
+      "rubricPath": "packages/eng-disciplines/.pi/skills/review-code/SKILL.md",
+      "timeoutMs": 300000,
+      "maxRounds": 2
+    },
+    "planModels": ["@propose-review-1"],
+    "remote": {
+      "engine": "coderabbit",
+      "enabled": true,
+      "botLogins": ["coderabbitai", "coderabbit[bot]", "coderabbitai[bot]"]
+    }
+  },
+  "forge": {
+    "kind": "github",
+    "cli": "gh",
+    "pr": true,
+    "mergeStrategy": "squash",
+    "deleteBranch": true,
+    "ciTools": {
+      "listRuns": ".pi/skills/ci-troubleshoot/scripts/list-recent-runs.ts",
+      "showFailedRun": ".pi/skills/ci-troubleshoot/scripts/show-failed-run.ts"
+    }
+  },
+  "mockups": {
+    "enabled": true,
+    "indexFile": "mockups/AGENTS.md",
+    "cli": "node packages/mockup-loop/src/mock-site/cli.mjs"
+  },
+  "dashboard": { "url": null },
+  "interactive": { "minBriefChars": 240 },
+  "defer": { "legacyKeywords": ["qa", "manual", "verify", "smoke", "e2e", "acceptance", "test by hand"] },
+  "postShip": { "faqMine": { "envFlag": "RUN_FAQ_MINE" } }
+}

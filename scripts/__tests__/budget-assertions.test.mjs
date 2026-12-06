@@ -641,7 +641,7 @@ describe('output contract: --warn, --list, no flag', () => {
   });
 
   it('E58: the guard is wired into no blocking command: absent from ship-it, npm scripts and the vitest config; no other test references it', () => {
-    for (const rel of ['.pi/skills/ship-it/SKILL.md', 'package.json', 'vitest.config.ts']) {
+    for (const rel of ['packages/openspec-pipeline/.pi/skills/ship-it/SKILL.md', 'package.json', 'vitest.config.ts']) {
       expect(readFileSync(join(REPO_ROOT, rel), 'utf8'), rel).not.toContain('check-budget-assertions');
     }
     // no other test asserts anything about the guard's findings on the tree

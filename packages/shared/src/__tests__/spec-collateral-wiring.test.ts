@@ -16,7 +16,9 @@ const here = path.dirname(url.fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..", "..", "..");
 const read = (rel: string) => fs.readFileSync(path.join(repoRoot, rel), "utf-8");
 
-const PLAN_PROPOSAL = ".pi/skills/plan-proposal/SKILL.md";
+// The skills moved into the portable pipeline package (change: add-portable-openspec-pipeline).
+const PIPELINE_SKILLS = "packages/openspec-pipeline/.pi/skills";
+const PLAN_PROPOSAL = `${PIPELINE_SKILLS}/plan-proposal/SKILL.md`;
 const DOUBT = "packages/eng-disciplines/.pi/skills/doubt-driven-review/SKILL.md";
 const DOUBT_AGENT = "packages/eng-disciplines/.pi/skills/doubt-driven-review/SKILL.agent.md";
 
@@ -36,14 +38,15 @@ describe("spec-collateral wiring", () => {
       .readdirSync(path.join(repoRoot, ".github", "workflows"))
       .filter((f) => f.endsWith(".yml"))
       .map((f) => `.github/workflows/${f}`);
-    for (const rel of ["scripts/check-conventions.mjs", ".pi/skills/ship-it/SKILL.md", ...workflows]) {
+    for (const rel of ["scripts/check-conventions.mjs", `${PIPELINE_SKILLS}/ship-it/SKILL.md`, ...workflows]) {
       expect(read(rel), rel).not.toContain("spec-collateral.mjs");
     }
   });
 
   it("W1 plan-proposal step 2 runs the scan into the CONTRACT before each cycle, report-and-proceed on failure", () => {
     const s = flat(step(read(PLAN_PROPOSAL), "2"));
-    expect(s).toContain("node scripts/spec-collateral.mjs --change");
+    // Config-derived: the scan command is `gates.specCollateral`, run through `exec`.
+    expect(s).toContain("exec gates.specCollateral --change <change>");
     expect(s).toMatch(/before each doubt-review cycle/i);
     expect(s).toContain("Candidate conflicting requirements (advisory scan)");
     expect(s).toMatch(/cannot run or exits non-zero, report the failure and proceed/i);
@@ -56,7 +59,7 @@ describe("spec-collateral wiring", () => {
     expect(start).toBeGreaterThanOrEqual(0);
     const para = flat(text.slice(start, text.indexOf("**Guard:**", start)));
     expect(para).toMatch(/automatically when a `@propose-review-N` role resolves/);
-    expect(para).toMatch(/offered interactively only when none does/);
+    expect(para).toMatch(/offered interactively only when neither\s+does/);
   });
 
   it("W3 plan-proposal step 1 asks for cited code claims in design.md", () => {
@@ -67,7 +70,7 @@ describe("spec-collateral wiring", () => {
 
   it("W4 plan-proposal step 3 re-scans after the fold", () => {
     const s = flat(step(read(PLAN_PROPOSAL), "3"));
-    expect(s).toMatch(/run `node scripts\/spec-collateral\.mjs --change <change>` once more after the fold/);
+    expect(s).toMatch(/run `CLI exec gates\.specCollateral --change <change>` once more after the fold/);
     expect(s).toMatch(/report every candidate not seen in the doubt-review cycles/);
     expect(s).toMatch(/real conflict among them returns planning to Step 2/);
     expect(s).toMatch(/"unaffected" only for a verified false positive/);

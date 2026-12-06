@@ -7,24 +7,23 @@ TBD - created by archiving change wire-local-review-gate. Update Purpose after a
 
 ### Requirement: A semantic review runs before push, on the integrated green tree
 
-`ship-it` SHALL invoke a semantic review checkpoint (step 4.5) after the docker
-harness is green and after the deterministic enforcers (step 4.4) pass, and
+`ship-it` SHALL invoke a semantic review checkpoint (step 4.5) after the test gate (the harness when `harness.enabled`) is green and after the deterministic enforcers (step 4.4) pass, and
 strictly before `ship-change` is driven inline. The checkpoint SHALL run on every
 `ship-it` invocation that proceeds toward `ship-change`; there SHALL NOT be a
-triviality escape based on diff size, changed-file count, or touched paths. An
+triviality escape based on diff size, changed-file count, or touched paths. The only way to skip the checkpoint SHALL be `review.local.enabled: false` in the project config, which SHALL be named in the ship-it report and the run record. An
 invocation stopped before step 4.5 — by the entry gate on an existing
-`SHIP_IT_BLOCKED.md`, a red harness, or a failing enforcer — neither reviews nor
+`SHIP_IT_BLOCKED.md`, a red test gate, or a failing enforcer — neither reviews nor
 reaches `ship-change`. The checkpoint SHALL additionally run only after the local CodeQL
-ratchet (step 4.4b) passes or reports that CodeQL is unavailable; an invocation
+ratchet (step 4.4b) passes, reports that CodeQL is unavailable, or is disabled (`gates.codeql.enabled` is false); an invocation
 stopped by new CodeQL alerts not yet fixed or accepted in step 4.4b neither
 reviews nor reaches `ship-change`.
 
 #### Scenario: Review runs after the harness and the enforcers
 
-- **WHEN** the harness reports every automated scenario green and step 4.4 exits 0
-- **AND** step 4.4b passes or reports that CodeQL is unavailable
+- **WHEN** the test gate reports every automated scenario green and step 4.4 exits 0
+- **AND** step 4.4b passes, reports that CodeQL is unavailable, or is disabled (`gates.codeql.enabled` is false)
 - **THEN** the review checkpoint runs before any `ship-change` step executes
-- **AND** it reads the tree that already includes the `origin/develop` merge from step 2.5
+- **AND** it reads the tree that already includes the base-ref integration (`{baseRef}`) from step 2.5, when the mode integrates
 
 #### Scenario: A small diff is still reviewed
 
@@ -34,7 +33,7 @@ reviews nor reaches `ship-change`.
 
 #### Scenario: Review never runs on a red tree
 
-- **WHEN** the harness is red, or a step-4.4 enforcer exits non-zero
+- **WHEN** the test gate is red, or a step-4.4 enforcer exits non-zero
 - **THEN** the review checkpoint does not run
 - **AND** no model call is spent on a tree that already fails a mechanical gate
 
@@ -50,6 +49,13 @@ reviews nor reaches `ship-change`.
 - **THEN** the review checkpoint does not run
 - **AND** no reviewer model call is spent
 
+#### Scenario: Review disabled by configuration
+
+- **GIVEN** `review.local.enabled` is false
+- **WHEN** `ship-it` reaches step 4.5
+- **THEN** no reviewer is invoked
+- **AND** the ship-it report and run record state that the local review was disabled by config
+
 ### Requirement: The reviewer is fed the diff and the change's intent
 
 The checkpoint SHALL supply the reviewer with both the change diff and the
@@ -58,15 +64,13 @@ do, not against the diff alone. The prompt SHALL name the diff range for the
 reviewer to read in full. The intent SHALL comprise `proposal.md`, the task
 text (`tasks.md`), and — whenever they exist — `design.md`, every delta spec under the
 change's `specs/` directory, and `test-plan.md`. The diff SHALL be scoped to the
-change's own commits, not to everything the step-2.5 merge introduced from
-`develop`. The scoping SHALL use the three-dot range
-`git diff origin/develop...HEAD` (merge-base), which yields only commits
+change's own commits, not to everything the step-2.5 integration introduced from the base branch. The scoping SHALL use the three-dot range
+`git diff {baseRef}...HEAD` (merge-base), with `{baseRef}` taken from `git.baseRef` (in `in-place` mode, the `startRef` recorded at ship-it entry, so no remote is needed), which yields only commits
 authored on this branch; because the worktree is committed before each round,
 the range covers every edit under review.
 
 The reviewer prompt SHALL be produced by the ship-it skill's prompt generator
-and passed to the reviewer verbatim. It SHALL carry the `review-code` rubric
-text. The generator SHALL accept only structured inputs (change name, round
+and passed to the reviewer verbatim. It SHALL carry the rubric text read from `review.local.rubricPath` (default: the `review-code` skill of the installed `eng-disciplines` package). The generator SHALL accept only structured inputs (change name, round
 number, the previous round's blocking findings as the reviewer wrote them, the
 fix ledger, the previous round's commit) and SHALL NOT accept free-text author
 commentary. Text the generator authors SHALL contain no assertion about the
@@ -84,8 +88,8 @@ against source.
 
 #### Scenario: Merged develop code is not attributed to the change
 
-- **WHEN** step 2.5 has merged `origin/develop` into the worktree
-- **THEN** the reviewed diff excludes changes originating from `develop`
+- **WHEN** step 2.5 has integrated `{baseRef}` into the change branch
+- **THEN** the reviewed diff excludes changes originating from the base branch
 - **AND** the reviewer is not asked to review code the change did not author
 
 #### Scenario: Cross-file coupling is reviewable
@@ -113,27 +117,40 @@ against source.
 - **THEN** the generated prompt still contains exactly one unverified-records block
 - **AND** that field's full text is inside it
 
-### Requirement: The reviewer is a REQUIRED role-aliased subagent
+#### Scenario: In-place diff range
+- **GIVEN** `isolation.mode` is `in-place` and the entry record holds `startRef`
+- **WHEN** the prompt generator names the diff range
+- **THEN** the range is `startRef...HEAD` and the review is not skipped or failed for lack of a remote
 
-The checkpoint SHALL spawn an isolated subagent via the `Agent` tool with
-`model: "@review"`, carrying `review-code`'s rubric as its prompt (embedded in
-the generated prompt). The spawn SHALL use an agent definition that disables
-parent-context inheritance, so the reviewer receives no part of the
-orchestrator's conversation — only the generated prompt and what it reads from
-the repository. It SHALL NOT
-invoke the CodeRabbit CLI or any other metered PR-gate service, and SHALL NOT run
-the review procedure inline in the orchestrator's own context.
+#### Scenario: Rubric path from the config
 
-`@review` SHALL be required: when the role is unconfigured or does not resolve,
-the checkpoint SHALL fail with an actionable error naming the fix. It SHALL NOT
-fall back to the session default model, because that model is the author model
-and the result would be self-review.
+- **GIVEN** `review.local.rubricPath` names a file in the project
+- **WHEN** the prompt generator runs
+- **THEN** the generated prompt carries that file's text and no repository-specific path is read
+
+### Requirement: The reviewer is a REQUIRED isolated reviewer on a configured model
+
+The checkpoint SHALL run the review in an isolated reviewer on the model named by `review.local.model` — a role alias (this repo: `@review`) or a literal `provider/model` — carrying `review-code`'s rubric as its prompt (embedded in the generated prompt). When a subagent tool exists, the reviewer SHALL be an isolated subagent spawned via the `Agent` tool from the packaged `CodeReviewer` definition, which disables parent-context inheritance, so the reviewer receives no part of the orchestrator's conversation — only the generated prompt and what it reads from the repository. When no subagent tool exists, or the `CodeReviewer` type does not resolve, the reviewer SHALL be a `pi` subprocess on that model (`-p --no-session --model <m>`, where a role alias is first resolved by the CLI from `~/.pi/agent/providers.json#roles` to a concrete `provider/id[:level]` — the alias itself is never passed to `pi`), started with no session context, the read-only allowlist `read,grep,find,ls,bash`, the isolation root as working directory and the generated prompt on stdin; the CLI SHALL enforce `review.local.timeoutMs` and SHALL fail the round if the working tree or HEAD changed during the run. The checkpoint SHALL NOT invoke the CodeRabbit CLI or any other metered PR-gate service, and SHALL NOT run the review procedure inline in the orchestrator's own context.
+
+`review.local.model` SHALL be required: when it is unset, or is a role alias that does not resolve, the checkpoint SHALL fail with an actionable error naming the fix. It SHALL NOT fall back to the session default model, because that model is the author model and the result would be self-review.
 
 #### Scenario: Role alias configured
 
-- **WHEN** `@review` resolves to a model
-- **THEN** the checkpoint spawns an isolated subagent on that model
+- **WHEN** `review.local.model` is a role alias (such as `@review`) that resolves to a model
+- **THEN** the checkpoint spawns an isolated reviewer on that model
 - **AND** the reviewer runs in a context separate from the orchestrator's
+
+#### Scenario: Role alias on the subprocess path
+
+- **GIVEN** `review.local.model` is a role alias (such as `@review`) and the `CodeReviewer` type does not resolve
+- **WHEN** the checkpoint runs the subprocess reviewer
+- **THEN** `pi` is started with the concrete model the alias resolves to and no `@`-prefixed `--model` value
+
+#### Scenario: Literal model configured
+
+- **GIVEN** `review.local.model` is `provider/model-id` and no dashboard is reachable
+- **WHEN** the checkpoint runs
+- **THEN** the reviewer runs on exactly that model
 
 #### Scenario: The reviewer inherits no author context
 
@@ -143,21 +160,29 @@ and the result would be self-review.
 
 #### Scenario: Role alias unconfigured
 
-- **WHEN** `@review` is not configured or fails to resolve
-- **THEN** the checkpoint fails with an error naming `@review` and how to set it
-- **AND** the error suggests seeding it from an existing `@propose-review-N` role
+- **WHEN** `review.local.model` is unset, or is a role alias (such as `@review`) that fails to resolve
+- **THEN** the checkpoint fails with an error naming `review.local.model` and how to set it
+- **AND** when the dashboard roles plugin is available the error suggests seeding it from an existing `@propose-review-N` role
 - **AND** no review is performed against the session default model
 
 #### Scenario: Review is never run inline by the orchestrator
 
 - **WHEN** the checkpoint executes
-- **THEN** the review is performed by a spawned subagent, not by the orchestrator itself
+- **THEN** the review is performed by a spawned subagent or subprocess, not by the orchestrator itself
+
+#### Scenario: No subagent tool
+
+- **GIVEN** no subagent tool is available and `review.local.model` is set
+- **WHEN** the checkpoint runs
+- **THEN** one `pi` subprocess on that model receives the generated prompt
+- **AND** it runs with only the read-only tool allowlist, and the round fails if the working tree or HEAD changed
+- **AND** its reply is parsed by the same gate as a subagent reply
 
 #### Scenario: PR-gate quota is not spent locally
 
 - **WHEN** the checkpoint runs
 - **THEN** no CodeRabbit CLI invocation occurs
-- **AND** CodeRabbit remains the post-push PR gate, unchanged
+- **AND** the remote review engine configured in `review.remote.engine` remains the post-push PR gate, unchanged
 
 ### Requirement: Each reviewer invocation is deadline-bounded
 
@@ -223,7 +248,7 @@ record; a second malformed reply SHALL halt the checkpoint like a timeout.
 
 - **WHEN** round 1 returns an `issue(blocking)` finding
 - **THEN** it becomes a work item in the step-4 fix loop
-- **AND** the harness and the step-4.4 enforcers are re-run after the fix
+- **AND** the test gate and the step-4.4 enforcers are re-run after the fix
 - **AND** exactly one verification round (round 2) runs on the updated diff
 - **AND** a clean round 2 proceeds to `ship-change`
 
@@ -300,7 +325,7 @@ record; a second malformed reply SHALL halt the checkpoint like a timeout.
 
 When the checkpoint halts — blocking findings remaining at the round ceiling,
 an unsatisfiable finding (including a fix-ledger entry that cannot be
-completed within its bound), an unconfigured `@review` role, a reviewer timeout, or a second
+completed within its bound), an unconfigured or unresolvable reviewer model (`review.local.model`), a reviewer timeout, or a second
 malformed reply — the outcome SHALL be explicit and recorded.
 
 A run is **interactive** exactly when the `ask_user` tool is available in the
@@ -312,8 +337,7 @@ reviewer output, written only from an `ask_user` answer; reviewer text is never
 read as an approval. Choosing one more round SHALL raise the ceiling by exactly
 one. If the `ask_user` call fails, the run SHALL be treated as headless. Choosing hand-back, and every halt
 in a headless run, SHALL take the existing boundary-reverse (step-5) escape
-hatch: leave the worktree intact, write
-`openspec/changes/<change>/SHIP_IT_BLOCKED.md` naming the cause and what was
+hatch: leave the isolation (worktree or change branch) intact, write `<openspec.changesDir>/<change>/SHIP_IT_BLOCKED.md` naming the cause and what was
 attempted, and exit non-zero. Every other halt cause SHALL take the escape hatch
 in both modes. No blocked-state file or exit code other than the escape hatch's
 SHALL be introduced.
@@ -322,7 +346,7 @@ SHALL be introduced.
 
 - **WHEN** a headless `ship-it` run has blocking findings after round 2
 - **THEN** `SHIP_IT_BLOCKED.md` is written naming the blocking findings and the attempted fixes
-- **AND** the worktree is left intact
+- **AND** the isolation is left intact
 - **AND** the process exits non-zero
 
 #### Scenario: Interactive run asks at the ceiling
@@ -349,11 +373,11 @@ SHALL be introduced.
 
 - **WHEN** the human chooses hand back to planning
 - **THEN** `SHIP_IT_BLOCKED.md` is written naming the remaining blocking findings and the attempted fixes
-- **AND** the worktree is left intact and the process exits non-zero
+- **AND** the isolation is left intact and the process exits non-zero
 
 #### Scenario: Configuration and timeout failures are equally legible
 
-- **WHEN** the checkpoint fails because `@review` is unconfigured, or because the reviewer timed out
+- **WHEN** the checkpoint fails because the reviewer model is unconfigured, or because the reviewer timed out
 - **THEN** the escape hatch records the cause in either mode
 - **AND** a human can determine from the artifact why the run stopped
 
@@ -379,8 +403,7 @@ validation reports such an entry incomplete. Words that do not assert a status
 (for example "passes the lock check") SHALL remain allowed.
 Ledger validation SHALL check presence and shape only; whether a test truly
 exercises its finding is judged by the verification round. The ledger and round outputs SHALL be stored outside the
-change directory and outside version control, per worktree and per `ship-it`
-invocation. A verification round SHALL NOT be requested while any blocking
+change directory and outside version control, per isolation (under the git directory) and per `ship-it` invocation. A verification round SHALL NOT be requested while any blocking
 finding lacks a complete entry. After three failed validations of the same
 round's ledger, or when the fix loop cannot complete an entry, the finding SHALL
 be treated as unsatisfiable.
@@ -443,7 +466,7 @@ be treated as unsatisfiable.
 
 - **WHEN** the fix loop writes the ledger and round outputs
 - **THEN** they are not inside the change directory
-- **AND** `git status` in the worktree does not list them
+- **AND** `git status` in the checkout does not list them
 - **AND** a later `ship-it` invocation writes to a separate location instead of overwriting them
 
 ### Requirement: The review rubric sweeps named defect classes
@@ -508,3 +531,17 @@ into the gate prompt.
 - **WHEN** the ship-it reviewer prompt is generated
 - **THEN** the inlined rubric states that its diff and empty-diff-abort rules are for inline use only
 - **AND** the prompt's Scope section still names the three-dot range
+
+### Requirement: Review round cap honours the pipeline config
+
+The initial review-round ceiling SHALL be `review.local.maxRounds` (default 2) and SHALL NOT exceed two; a larger configured value SHALL be a config error. The ceiling rises above it only by one round per explicit human approval, unchanged.
+
+#### Scenario: Lowered cap
+- **GIVEN** `review.local.maxRounds` is 1
+- **WHEN** round 1 returns `issue(blocking)` findings in a headless run
+- **THEN** no round 2 runs and the escape hatch is taken
+
+#### Scenario: Cap above two rejected
+- **GIVEN** `review.local.maxRounds` is 3
+- **WHEN** the resolver runs
+- **THEN** it exits non-zero naming `review.local.maxRounds`

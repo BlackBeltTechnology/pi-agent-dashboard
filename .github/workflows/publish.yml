@@ -408,6 +408,7 @@ jobs:
             "@blackbelt-technology/pi-dashboard-code-review-toolkit"
             "@blackbelt-technology/pi-dashboard-frontend-patterns"
             "@blackbelt-technology/pi-dashboard-openspec-workflow"
+            "@blackbelt-technology/pi-dashboard-openspec-pipeline"
             "@blackbelt-technology/pi-dashboard-cost-estimator"
             "@blackbelt-technology/pi-dashboard-forms-bpmn"
             "@blackbelt-technology/pi-dashboard-context-budget"

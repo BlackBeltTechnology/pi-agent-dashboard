@@ -1,7 +1,7 @@
 /**
  * ship-batch SKILL.md contract (test-plan #K1). The skill prose is what an agent
  * follows to launch / inspect / resume the runner, so the prose is what these
- * assertions pin. Style mirrors `.pi/skills/ship-it/scripts/__tests__/skill-contract.test.ts`.
+ * assertions pin. Style mirrors `packages/openspec-pipeline/src/__tests__/skill-contract.test.ts`.
  *
  * See change: add-ship-batch-orchestrator.
  */

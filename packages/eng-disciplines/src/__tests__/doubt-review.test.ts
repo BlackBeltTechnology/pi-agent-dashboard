@@ -70,7 +70,12 @@ describe.each(DOCS)("RECONCILE class 3 durability gate (#S32): %s", (doc) => {
 
 describe("doubt-driven-review cross-references resolve", () => {
   const skills = new Set(
-    [join(PKG, ".pi", "skills"), join(PKG, "..", "..", ".pi", "skills")].flatMap((d) =>
+    [
+      join(PKG, ".pi", "skills"),
+      join(PKG, "..", "..", ".pi", "skills"),
+      // plan-proposal / ship-it / ship-change ship from the openspec-pipeline package
+      join(PKG, "..", "openspec-pipeline", ".pi", "skills"),
+    ].flatMap((d) =>
       existsSync(d) ? readdirSync(d) : [],
     ),
   );

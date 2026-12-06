@@ -113,7 +113,9 @@ describe('wording-locked exemption (E14)', () => {
   // `git show HEAD:<the same file>` passes after any committed edit, so a
   // HEAD-based lock silently stops protecting the wording it exists to protect.
   const APPROVED_DESCRIPTION_SHA256 = {
-    'ship-change': '8759069009538a1daf9489c27595249ddd8d84a97a1624bb87efcfc3d1a9cad3',
+    // Re-approved by add-portable-openspec-pipeline: the skill moved into packages/openspec-pipeline and its
+    // description was generalised (no repo-specific base branch / review-bot wording).
+    'ship-change': 'b3f1038fb299ecc84fd4a96ac94ebc37834ddefe4f0262ab96ec91275ab8a96a',
     'frontend-mockup-loop': '161f387768adc25a77c6bbd9d4bda3607466b0faceeeffc4a1b71732aa2c5019',
     'anti-slop-frontend': '829c144c5ef7b8332d22c97899be3f0b040596daec850e1fd9aafcf1dce79c3c',
     // Trigger-rich descriptions exempted rather than reworded — the phrasing IS

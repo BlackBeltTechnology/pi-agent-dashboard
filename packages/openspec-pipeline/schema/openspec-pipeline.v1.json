@@ -1,0 +1,447 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "openspec-pipeline.v1.json",
+  "title": "openspec-pipeline project config (version 1)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "git": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "remote": {
+          "type": "string"
+        },
+        "baseBranch": {
+          "type": "string"
+        },
+        "baseRef": {
+          "type": "string"
+        },
+        "branchTemplate": {
+          "type": "string"
+        },
+        "commitTemplate": {
+          "type": "string"
+        },
+        "integrate": {
+          "enum": [
+            "merge",
+            "none"
+          ]
+        },
+        "conflictRecipes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "glob": {
+                "type": "string"
+              },
+              "strategy": {
+                "type": "string"
+              },
+              "then": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "glob",
+              "strategy"
+            ]
+          }
+        },
+        "pushInPlace": {
+          "type": "boolean"
+        }
+      }
+    },
+    "isolation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "worktree",
+            "branch",
+            "in-place"
+          ]
+        },
+        "worktreeDir": {
+          "type": "string"
+        },
+        "worktreePrefix": {
+          "type": "string"
+        }
+      }
+    },
+    "openspec": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "changesDir": {
+          "type": "string"
+        },
+        "archiveDir": {
+          "type": "string"
+        },
+        "specsDir": {
+          "type": "string"
+        }
+      }
+    },
+    "tests": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "framework": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "levels": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "glob": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "cmd": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "needsHarness": {
+                "type": "boolean"
+              },
+              "category": {
+                "enum": [
+                  "L1",
+                  "L2",
+                  "L3",
+                  "electron",
+                  "ci"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "harness": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "up": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "down": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stateFile": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "portKey": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "verify": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "test": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "build": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "failPattern": {
+          "type": "string"
+        }
+      }
+    },
+    "gates": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enforcers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "codeql": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "cmd": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "script": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "baselineFile": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "deps": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            }
+          }
+        },
+        "specCollateral": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "staleChangeDirs": {
+          "type": "boolean"
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "local": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "model": {
+              "type": "string"
+            },
+            "agent": {
+              "type": "string"
+            },
+            "rubricPath": {
+              "type": "string"
+            },
+            "timeoutMs": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxRounds": {
+              "enum": [
+                1,
+                2
+              ]
+            }
+          }
+        },
+        "planModels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "remote": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "engine": {
+              "enum": [
+                "coderabbit",
+                "none"
+              ]
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "botLogins": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "forge": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "github",
+            "gitlab",
+            "none"
+          ]
+        },
+        "cli": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pr": {
+          "type": "boolean"
+        },
+        "mergeStrategy": {
+          "enum": [
+            "squash",
+            "merge",
+            "rebase"
+          ]
+        },
+        "deleteBranch": {
+          "type": "boolean"
+        },
+        "ciTools": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "listRuns": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "showFailedRun": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "mockups": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "indexFile": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cli": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "dashboard": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "interactive": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "minBriefChars": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "defer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "legacyKeywords": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "postShip": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "faqMine": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "envFlag": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "version"
+  ]
+}
