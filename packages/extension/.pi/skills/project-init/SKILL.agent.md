@@ -73,5 +73,9 @@ Triggers: "create project", bare dir, dashboard "Initialize" button spawns sessi
 - Failure → warn, `ls .pi/skills`, manual cmd. Do not error.
 - Re-run after success → skip.
 
+## Step 6b — Offer pipeline setup (coding only)
+- One opt-in `ask_user` confirm for `setup-openspec-pipeline`; only when profile `coding` AND `openspec/` exists AND `.pi/openspec-pipeline.json` absent AND not gap-fill.
+- Declined/skipped → no change. Skill never writes the config. Missing pipeline package → note, scaffold not failed.
+
 ## Step 7 — Done
 - `worktreeInit` written → Initialize button runs hook instead of this skill.

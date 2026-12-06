@@ -98,6 +98,13 @@ export interface ReviewState {
   malformedRetries?: number;
   /** Recorded fix-ledger validation failures for the pending round. */
   ledgerFailures?: number;
+  /**
+   * Initial round ceiling = `review.local.maxRounds` (1 or 2; default {@link MAX_REVIEW_ROUNDS}).
+   * Never above the base cap — a larger value is clamped here and rejected by the config resolver.
+   */
+  maxRounds?: number;
+  /** Deadline in ms that was exceeded (`review.local.timeoutMs`); default {@link REVIEW_TIMEOUT_MS}. */
+  timeoutMs?: number;
 }
 
 export type ReviewAction = "review" | "proceed" | "escape" | "ask";
@@ -121,7 +128,7 @@ export function reviewRoundDecision(state: ReviewState): ReviewDecision {
   if (state.timedOut) {
     return {
       action: "escape",
-      reason: `reviewer timed out after ${REVIEW_TIMEOUT_MS / 1000}s — not a pass, not a blocking finding`,
+      reason: `reviewer timed out after ${(state.timeoutMs ?? REVIEW_TIMEOUT_MS) / 1000}s — not a pass, not a blocking finding`,
     };
   }
 
@@ -163,7 +170,9 @@ export function reviewRoundDecision(state: ReviewState): ReviewDecision {
     return { action: "proceed", reason: "no blocking findings" };
   }
 
-  const ceiling = MAX_REVIEW_ROUNDS + Math.max(0, state.approvedExtraRounds ?? 0);
+  const configured = Number.isInteger(state.maxRounds) ? (state.maxRounds as number) : MAX_REVIEW_ROUNDS;
+  const base = Math.min(MAX_REVIEW_ROUNDS, Math.max(1, configured)); // NaN/fractional → the default, never an unbounded ceiling
+  const ceiling = base + Math.max(0, state.approvedExtraRounds ?? 0);
   if (state.round >= ceiling) {
     if (state.interactive) {
       return {

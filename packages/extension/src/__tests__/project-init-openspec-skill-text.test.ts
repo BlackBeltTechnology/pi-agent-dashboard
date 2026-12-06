@@ -158,3 +158,48 @@ describe("project-init SKILL.md — embedded opt-out one-liner", () => {
     expect(run("darwin", "/Users/x/Proj", [])).toBe("no-match");
   });
 });
+
+/**
+ * @structural-pin SKILL.md is prose an agent executes; the pipeline-offer rules (S131) are pinned in its Step 6b text.
+ * See change: add-portable-openspec-pipeline (test-plan #S131).
+ */
+describe("project-init SKILL.md — Step 6b pipeline setup offer (S131)", () => {
+  const STEP_6B = section("## Step 6b", "## Step 7");
+  const flat6b = STEP_6B.replace(/\s+/g, " ");
+
+  it("offers setup-openspec-pipeline only for coding + openspec/ present + config absent, via one opt-in ask_user confirm", () => {
+    expect(STEP_6B).toContain("setup-openspec-pipeline");
+    expect(flat6b).toMatch(/profile is `coding`/);
+    expect(flat6b).toMatch(/`\.\/openspec\/` exists/);
+    expect(flat6b).toMatch(/`\.\/\.pi\/openspec-pipeline\.json` is absent/);
+    expect(flat6b).toMatch(/one\*\* opt-in `ask_user` confirm/);
+  });
+
+  it("never offers in gap-fill (unattended) mode or for non-coding profiles", () => {
+    expect(flat6b).toMatch(/never offer in gap-fill \(unattended\) mode/);
+    expect(flat6b).toMatch(/\| any other profile \| any \| any \| no \|/);
+  });
+
+  it("declining changes nothing and the skill never writes the config itself", () => {
+    expect(flat6b).toMatch(/Declined or skipped → change nothing/);
+    expect(flat6b).toMatch(/never writes `\.pi\/openspec-pipeline\.json` itself/);
+  });
+
+  it("reports a missing pipeline package as a note without failing the scaffold", () => {
+    expect(flat6b).toMatch(/report that as a note/);
+    expect(flat6b).toContain("@blackbelt-technology/pi-dashboard-openspec-pipeline");
+    expect(flat6b).toMatch(/do NOT fail the scaffold/);
+  });
+
+  it("decision table has the 4 input combinations with exactly one offering row", () => {
+    const rows = STEP_6B.split("\n").filter((l) => /^\| (`coding`|any other profile) \|/.test(l));
+    expect(rows).toHaveLength(4);
+    expect(rows.filter((l) => /\| yes/.test(l))).toHaveLength(1);
+    expect(rows.filter((l) => /\| no \|$/.test(l))).toHaveLength(3);
+  });
+
+  it("is placed after the OpenSpec step (6) and before Done (7)", () => {
+    expect(SKILL.indexOf("## Step 6 ")).toBeLessThan(SKILL.indexOf("## Step 6b"));
+    expect(SKILL.indexOf("## Step 6b")).toBeLessThan(SKILL.indexOf("## Step 7"));
+  });
+});

@@ -163,7 +163,7 @@ function frontmatter(file: string): Record<string, string> {
 }
 
 describe("#X4 the CodeReviewer agent definition", () => {
-  const fm = () => frontmatter(path.join(REPO, ".pi/agents/CodeReviewer.md"));
+  const fm = () => frontmatter(path.join(REPO, "packages/openspec-pipeline/agents/CodeReviewer.md"));
 
   it("runs on @review with context inheritance disabled", () => {
     expect(fm().model).toBe('"@review"');
@@ -331,7 +331,7 @@ describe("refine-eng-disciplines-from-pocock — conformance block prose (#S28, 
   });
 
   it("#S29 CodeReviewer.md states the conformance block before the sweep table (description and reply tail)", () => {
-    const t = fs.readFileSync(path.join(REPO_ROOT, ".pi/agents/CodeReviewer.md"), "utf8").replace(/\s+/g, " ");
+    const t = fs.readFileSync(path.join(REPO_ROOT, "packages/openspec-pipeline/agents/CodeReviewer.md"), "utf8").replace(/\s+/g, " ");
     const description = t.slice(0, t.indexOf("model:"));
     const tail = t.slice(t.indexOf("Your reply MUST"));
     for (const part of [description, tail]) {

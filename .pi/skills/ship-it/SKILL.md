@@ -354,7 +354,7 @@ committed, `<run-id>` = invocation start timestamp):
    bounded (#E24); the prompt asks the reviewer to indent continuations.
 5. **Spawn it as an isolated subagent** — an `Agent` call with `model: "@review"`
    and `subagent_type: "CodeReviewer"` (the definition in
-   `.pi/agents/CodeReviewer.md` disables context inheritance; no other agent
+   `packages/openspec-pipeline/agents/CodeReviewer.md` disables context inheritance; no other agent
    type may be used here). Never an in-context self-review, never the
    CodeRabbit CLI (that is `ship-change`'s remote gate, later and different).
 6. **Bound the call** by `REVIEW_TIMEOUT_MS` (300s). A timeout is neither a pass

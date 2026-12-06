@@ -4,6 +4,8 @@ Portable OpenSpec pipeline package (`@blackbelt-technology/pi-dashboard-openspec
 
 | File | Purpose |
 |------|---------|
+| `.pi/skills/setup-openspec-pipeline/SKILL.md` | Setup wizard skill: `detect --json` → recommend mode (D7) → ONE `ask_user` batch → write `.pi/openspec-pipeline.json` (diff+confirm on re-run) → `config --json` exit 0 → `pi-spec-driven` Enable offer → optional `.pi/workflows/openspec.yaml` → missing-dependency report. Never runs test/harness commands. `references/{worktree,branch,in-place}.json` = minimal per-mode configs (all resolve; S132). |
+| `agents/CodeReviewer.md` | Isolated read-only step-4.5 reviewer (moved from `.pi/agents/`). `inherit_context: false`, tools `[read, grep, find, ls, bash]`, no repo path in text; follows the prompt from `openspec-pipeline review-prompt`. Resolved via the subagents package tier; unresolved → `review --subprocess`. See change: add-portable-openspec-pipeline. |
 | `NOTICE` | MIT notice; names the generated `src/vendored/*`. |
 | `README.md` | One-paragraph usage + subcommand list. |
 | `package.json` | `bin.openspec-pipeline` → `dist/cli.js`; `pi.skills` = plan-proposal, ship-it, ship-change, setup-openspec-pipeline (skill dirs land in a later group); `files` dist/ agents/ schema/; `build`/`prepare` via `scripts/tsc7.mjs`; dep `yaml`. No `pi.agents` key. |

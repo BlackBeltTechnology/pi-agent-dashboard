@@ -85,6 +85,19 @@ describe("review-prompt CLI", () => {
     write(path.join(change, "specs/a"), "spec.md", "# a\n");
     spawnSync("git", ["init", "-q"], { cwd: repo });
 
+    // no config → exit 3, naming the setup skill (the generator no longer assumes a base ref or rubric)
+    const noConfig = run(["--change", "demo", "--round", "1"], repo);
+    expect(noConfig.status).toBe(3);
+    expect(noConfig.stderr).toContain("setup-openspec-pipeline");
+
+    write(path.join(repo, ".pi"), "openspec-pipeline.json", JSON.stringify({
+      version: 1,
+      git: { baseBranch: "main" },
+      isolation: { mode: "branch" },
+      review: { local: { rubricPath: "rubric.md" } },
+    }));
+    write(repo, "rubric.md", "## Review Dimensions\nbody\n");
+
     const r = run(["--change", "demo", "--round", "1"], repo);
     expect(r.status).toBe(0);
     expect(r.stdout).toContain("openspec/changes/demo/proposal.md");

@@ -96,3 +96,40 @@ describe("S4 no workspace import at runtime", () => {
     }
   });
 });
+
+describe("S55 the CodeReviewer agent is packaged", () => {
+  const file = path.join(PKG, "agents", "CodeReviewer.md");
+  const text = () => fs.readFileSync(file, "utf8");
+  const front = () => {
+    const m = /^---\n([\s\S]*?)\n---\n/.exec(text());
+    const out: Record<string, string> = {};
+    for (const line of (m?.[1] ?? "").split("\n")) {
+      const kv = /^([\w-]+):\s*(.*)$/.exec(line);
+      if (kv) out[kv[1]] = kv[2].trim();
+    }
+    return out;
+  };
+
+  it("has exactly the read-only tool set `read,grep,find,ls,bash` (YAML array form)", () => {
+    const tools = /^\[(.*)\]$/.exec(front().tools ?? "");
+    expect(tools, "tools must be YAML array form").not.toBeNull();
+    expect(tools![1].split(",").map((t) => t.trim()).join(",")).toBe("read,grep,find,ls,bash");
+  });
+
+  it("disables context inheritance (literal key `inherit_context`, as in the former .pi/agents definition)", () => {
+    expect(front().inherit_context).toBe("false");
+  });
+
+  it("names no repository path in its description or body", () => {
+    expect(text()).not.toMatch(/packages\/|\.pi\/skills|\.pi\/agents|scripts\/|\.worktrees/);
+    expect(text()).toContain("openspec-pipeline review-prompt");
+  });
+
+  it("is gone from .pi/agents/ (a single source of truth)", () => {
+    expect(fs.existsSync(path.join(REPO, ".pi/agents/CodeReviewer.md"))).toBe(false);
+  });
+
+  it("the package ships agents/", () => {
+    expect(pkg.files).toContain("agents/");
+  });
+});

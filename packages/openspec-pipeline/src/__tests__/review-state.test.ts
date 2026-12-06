@@ -5,8 +5,20 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
-import { createRunDir, deriveReviewState, newRunId, runDirPath } from "../review-state.ts";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { reviewRoundDecision } from "../review-gate.ts";
+import {
+  createRunDir,
+  deriveReviewState,
+  newRunId,
+  packageVersion,
+  RUN_RECORD_FILE,
+  readRunRecord,
+  runDirPath,
+  writeRunRecord,
+} from "../review-state.ts";
+import { type Json, makeProject, merge, type Project } from "./helpers/config-fixture.ts";
+import { ensureDist, PKG_DIR, runCli } from "./helpers/dist.ts";
 
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "ship-it-state-"));
 afterAll(() => fs.rmSync(tmpRoot, { recursive: true, force: true }));
@@ -89,5 +101,96 @@ describe("createRunDir — one directory per invocation", () => {
     expect(a.startsWith(runDirPath(gitDir, "c", "2026-10-01T10-00-00Z"))).toBe(true);
     expect(fs.readdirSync(a)).toEqual([]);
     expect(fs.readdirSync(b)).toEqual([]);
+  });
+});
+
+// ─── config-driven cap and run record (add-portable-openspec-pipeline #S53, #S54) ─────────────────
+
+const B1 = [{ id: "B1", severity: "issue(blocking)" as const, note: "x" }];
+
+describe("S53 review.local.maxRounds lowers the initial cap", () => {
+  it("maxRounds 1: a headless round 1 with a blocking finding halts — no round 2", () => {
+    const d = reviewRoundDecision({ round: 1, blockingFindings: B1, interactive: false, maxRounds: 1 });
+    expect(d.action).toBe("escape");
+    expect(d.reason).toContain("B1");
+    expect(d.reason).toMatch(/hard cap of 1 review rounds/);
+  });
+
+  it("maxRounds 2 on the same input allows round 2", () => {
+    const d = reviewRoundDecision({ round: 1, blockingFindings: B1, interactive: false, maxRounds: 2 });
+    expect(d.action).toBe("review");
+    expect(d.reason).toMatch(/round 2 of 2/);
+  });
+
+  it("maxRounds 1 interactive asks at the lowered ceiling; one approval raises it by exactly one", () => {
+    expect(reviewRoundDecision({ round: 1, blockingFindings: B1, interactive: true, maxRounds: 1 }).action).toBe("ask");
+    expect(reviewRoundDecision({ round: 1, blockingFindings: B1, interactive: true, maxRounds: 1, approvedExtraRounds: 1 }).action).toBe("review");
+  });
+
+  it("unset keeps the base cap of 2; a value above 2 or a non-integer never lifts the ceiling", () => {
+    for (const maxRounds of [undefined, 3, 99, Number.NaN, 1.5]) {
+      const at2 = reviewRoundDecision({ round: 2, blockingFindings: B1, interactive: false, maxRounds });
+      expect(at2.action, String(maxRounds)).toBe("escape");
+    }
+  });
+
+  it("a lowered timeout is named in the timeout halt", () => {
+    expect(reviewRoundDecision({ round: 0, blockingFindings: [], timedOut: true, timeoutMs: 500 }).reason).toMatch(/after 0\.5s/);
+  });
+});
+
+describe("S54 the run record names the mode, config and package version", () => {
+  const projects: Project[] = [];
+  beforeAll(() => ensureDist());
+  afterAll(() => projects.forEach((p) => p.dispose()));
+
+  const project = (over: Json = {}): Project => {
+    const p = makeProject(
+      merge({ version: 1, git: { baseBranch: "main" }, isolation: { mode: "branch" }, review: { local: { rubricPath: "rubric.md" } } }, over),
+      { gitRepo: true },
+    );
+    projects.push(p);
+    fs.mkdirSync(path.join(p.root, "openspec/changes/demo"), { recursive: true });
+    fs.writeFileSync(path.join(p.root, "openspec/changes/demo/proposal.md"), "# p\n");
+    return p;
+  };
+  const cli = (p: Project, args: string[]) => runCli(args, { cwd: p.root, env: { ...process.env, HOME: p.home } });
+
+  it("--new-run writes run.json with mode, the resolver's configHash and package.json's version", () => {
+    const p = project();
+    const r = cli(p, ["review-prompt", "--new-run", "--change", "demo"]);
+    expect(r.status, r.stderr).toBe(0);
+    const dir = r.stdout.trim();
+    const rec = JSON.parse(fs.readFileSync(path.join(dir, RUN_RECORD_FILE), "utf8")) as Json;
+
+    const printed = JSON.parse(cli(p, ["config", "--json"]).stdout) as { configHash: string };
+    const pkg = JSON.parse(fs.readFileSync(path.join(PKG_DIR, "package.json"), "utf8")) as { version: string };
+    expect(rec.mode).toBe("branch");
+    expect(rec.configHash).toBe(printed.configHash);
+    expect(rec.packageVersion).toBe(pkg.version);
+    expect(packageVersion()).toBe(pkg.version);
+    expect(readRunRecord(dir)).toMatchObject({ ok: true });
+  });
+
+  it("the mode follows the config (in-place) and --state reports the configured cap", () => {
+    const p = project({ isolation: { mode: "in-place" }, review: { local: { maxRounds: 1 } } });
+    const dir = cli(p, ["review-prompt", "--new-run", "--change", "demo"]).stdout.trim();
+    expect(JSON.parse(fs.readFileSync(path.join(dir, RUN_RECORD_FILE), "utf8"))).toMatchObject({ mode: "in-place", maxRounds: 1 });
+    expect(cli(p, ["review-prompt", "--state", dir]).stdout).toMatch(/maxRounds: 1/);
+  });
+
+  it.each(["mode", "configHash", "packageVersion"])("a record missing %s is rejected", (missing) => {
+    const full = { mode: "branch", configHash: "a".repeat(64), packageVersion: "1.2.3" } as Record<string, unknown>;
+    const dir = runDir({});
+    fs.writeFileSync(path.join(dir, RUN_RECORD_FILE), JSON.stringify({ ...full, [missing]: undefined }));
+    const r = readRunRecord(dir);
+    expect(r.ok).toBe(false);
+    expect(JSON.stringify(r)).toContain(missing);
+    expect(() => writeRunRecord(dir, { ...full, [missing]: "" } as never)).toThrow(new RegExp(missing));
+  });
+
+  it("an absent or unparseable run.json is rejected, never defaulted", () => {
+    expect(readRunRecord(runDir({})).ok).toBe(false);
+    expect(readRunRecord(runDir({ [RUN_RECORD_FILE]: "{ nope" })).ok).toBe(false);
   });
 });

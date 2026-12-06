@@ -12,6 +12,8 @@
  *   fix-ledger-r<N>.json       ledger answering review-r<N>.md
  *   ledger-failures.log        one line `r<pending round> …` per failed validation
  *   approvals.log              one line per human "one more round" answer
+ *   run.json                   run record written by `--new-run`: `mode`, `configHash`,
+ *                              `packageVersion` (+ `maxRounds`); a record missing any is rejected
  *
  * Reviewer text is never read for approvals: only `approvals.log` counts.
  *
@@ -19,6 +21,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseReviewReply } from "./review-gate.ts";
 
 export interface DerivedReviewState {
@@ -33,6 +36,60 @@ export interface DerivedReviewState {
 
 export const LEDGER_FAILURES_FILE = "ledger-failures.log";
 export const APPROVALS_FILE = "approvals.log";
+export const RUN_RECORD_FILE = "run.json";
+
+const ISOLATION_MODES = ["worktree", "branch", "in-place"] as const;
+
+/** What a review run records about the pipeline that produced it (spec: "Run record names the mode"). */
+export interface RunRecord {
+  mode: (typeof ISOLATION_MODES)[number];
+  /** The resolver's `configHash` at run start. */
+  configHash: string;
+  /** `version` of the installed `@blackbelt-technology/pi-dashboard-openspec-pipeline`. */
+  packageVersion: string;
+  /** `review.local.maxRounds` — the initial round ceiling. */
+  maxRounds?: number;
+}
+
+/** `version` from this package's `package.json` (`src/` and `dist/` both sit one level below it). */
+export function packageVersion(): string {
+  const file = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "package.json");
+  return (JSON.parse(fs.readFileSync(file, "utf8")) as { version: string }).version;
+}
+
+export function writeRunRecord(runDir: string, record: RunRecord): void {
+  const problems = runRecordProblems(record);
+  if (problems.length) throw new Error(`refusing to write an incomplete run record: ${problems.join("; ")}`);
+  fs.writeFileSync(path.join(runDir, RUN_RECORD_FILE), `${JSON.stringify(record, null, 2)}\n`);
+}
+
+/** Names every missing/invalid field; empty when the record is complete. */
+export function runRecordProblems(record: unknown): string[] {
+  if (typeof record !== "object" || record === null || Array.isArray(record)) return ["run record is not an object"];
+  const r = record as Record<string, unknown>;
+  const problems: string[] = [];
+  if (!(ISOLATION_MODES as readonly unknown[]).includes(r.mode)) problems.push(`mode must be one of ${ISOLATION_MODES.join("|")}`);
+  for (const k of ["configHash", "packageVersion"] as const) {
+    if (typeof r[k] !== "string" || r[k] === "") problems.push(`${k} is missing`);
+  }
+  if (r.maxRounds !== undefined && !Number.isInteger(r.maxRounds)) problems.push("maxRounds must be an integer");
+  return problems;
+}
+
+export type RunRecordRead = { ok: true; record: RunRecord } | { ok: false; problems: string[] };
+
+/** Read + validate `<runDir>/run.json`. A missing or incomplete record is rejected, never defaulted. */
+export function readRunRecord(runDir: string): RunRecordRead {
+  const file = path.join(runDir, RUN_RECORD_FILE);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch (e) {
+    return { ok: false, problems: [`${file}: cannot read run record — ${(e as Error).message}`] };
+  }
+  const problems = runRecordProblems(parsed);
+  return problems.length ? { ok: false, problems } : { ok: true, record: parsed as RunRecord };
+}
 
 /** Run directory — inside the per-worktree git dir, so never committed. */
 export function runDirPath(gitDir: string, change: string, runId: string): string {

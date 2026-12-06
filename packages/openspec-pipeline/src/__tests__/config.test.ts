@@ -540,3 +540,16 @@ describe("S32 commandsHash sensitivity", () => {
     expect(b.configHash).not.toBe(a.configHash);
   });
 });
+
+describe("S132 setup wizard reference configs validate", () => {
+  const refs = path.join(PKG_DIR, ".pi", "skills", "setup-openspec-pipeline", "references");
+  it.each(["worktree", "branch", "in-place"])("references/%s.json → config --json exits 0 with that isolation.mode (subprocess)", (mode) => {
+    const text = fs.readFileSync(path.join(refs, `${mode}.json`), "utf8");
+    expect((JSON.parse(text) as { isolation: { mode: string } }).isolation.mode).toBe(mode);
+    const p = proj(text);
+    const r = runCli(["config", "--json"], { cwd: p.root, env: { ...process.env, HOME: p.home } });
+    expect(r.stderr).toBe("");
+    expect(r.status).toBe(0);
+    expect((JSON.parse(r.stdout) as { isolation: { mode: string } }).isolation.mode).toBe(mode);
+  });
+});
