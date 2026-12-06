@@ -1,0 +1,12 @@
+blocked_by:
+  - change: add-workflow-schema-planning-rules-patch
+    reason: "edits plan-proposal step 3 text that this change moves into the package; land first to avoid a double rewrite"
+  - change: refine-eng-disciplines-from-pocock
+    reason: "edits ship-change PR body and the ship-it review prompt generator that this change moves and parameterizes"
+  - change: migrate-budget-assertions
+    reason: "MODIFIES the ship-it step 4.4/4.5 requirement under its old header and edits ship-it SKILL.md/SKILL.agent.md that this change moves and renames; land first, then add its enforcer to this repo's gates.enforcers"
+related:
+  - change: add-project-workflows
+    reason: "setup wizard writes .pi/workflows/openspec.yaml when the dashboard supports workflow files"
+  - change: implement-it
+    reason: "worktree-mode dispatcher; should read base ref and branch template from the pipeline config"

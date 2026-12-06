@@ -1103,6 +1103,13 @@ function initBridge(pi: ExtensionAPI) {
         return undefined;
       }
     },
+    getSessionFile: () => {
+      try {
+        return inst.cachedCtx?.sessionManager?.getSessionFile?.();
+      } catch {
+        return undefined;
+      }
+    },
     log: (line) => console.log(line),
     notify: (message) => {
       try {

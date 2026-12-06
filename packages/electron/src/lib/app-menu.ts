@@ -36,6 +36,16 @@ export async function handleCheckForUpdates(): Promise<void> {
       detail: `PI Dashboard v${result.version} is the latest version.`,
       buttons: ["OK"],
     });
+  } else if (result.type === "pending") {
+    // A consented download (or macOS staging) is in flight; checking again
+    // could start a second download. See change: add-macos-update-zip (D5).
+    dialog.showMessageBox({
+      type: "info",
+      title: "Check for Updates",
+      message: "An update is already downloading",
+      detail: `PI Dashboard v${result.version} is already downloading. You will be asked to restart when it is ready.`,
+      buttons: ["OK"],
+    });
   } else if (result.type === "error") {
     dialog.showMessageBox({
       type: "warning",

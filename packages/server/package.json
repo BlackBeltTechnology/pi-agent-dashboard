@@ -16,8 +16,8 @@
     "node": ">=26.0.0"
   },
   "piCompatibility": {
-    "minimum": "1.7.0",
-    "recommended": "1.7.0",
+    "minimum": "1.8.0",
+    "recommended": "1.8.0",
     "maximum": null
   },
   "piDashboard": {
@@ -79,7 +79,7 @@
     "@blackbelt-technology/pi-dashboard-extension": "^0.12.1",
     "@blackbelt-technology/pi-dashboard-mcp-core": "^0.12.1",
     "@blackbelt-technology/pi-dashboard-shared": "^0.12.1",
-    "@earendil-works/pi-coding-agent": "^1.7.0",
+    "@earendil-works/pi-coding-agent": "^1.8.0",
     "@fastify/compress": "^9.2.0",
     "@fastify/cookie": "^11.0.2",
     "@fastify/cors": "^11.0.0",
