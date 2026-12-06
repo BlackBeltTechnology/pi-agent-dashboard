@@ -75,7 +75,7 @@
       "model": "@review",
       "agent": "CodeReviewer",
       "rubricPath": "packages/eng-disciplines/.pi/skills/review-code/SKILL.md",
-      "timeoutMs": 300000,
+      "timeoutMs": 900000,
       "maxRounds": 2
     },
     "planModels": ["@propose-review-1"],
