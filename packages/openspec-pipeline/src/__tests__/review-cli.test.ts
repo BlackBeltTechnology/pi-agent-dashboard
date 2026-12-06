@@ -1,27 +1,21 @@
 /**
- * review-prompt.ts CLI (test-plan #E33, #X1-#X3). Child process, real files —
- * mirrors the `spawnSync(process.execPath, …)` pattern of
+ * review-prompt CLI (test-plan #E33, #X1-#X3), run as `node dist/cli.js review-prompt`.
+ * Child process, real files — mirrors the `spawnSync(process.execPath, …)` pattern of
  * `scripts/__tests__/check-kb-dist-fresh.test.mjs`.
- * See change: harden-review-and-fix-loop.
+ * See change: harden-review-and-fix-loop, add-portable-openspec-pipeline.
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ensureDist, REPO_ROOT as REPO, runCli } from "./helpers/dist.ts";
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const CLI = path.resolve(HERE, "../review-prompt.ts");
-const REPO = path.resolve(HERE, "../../../../..");
+beforeAll(() => ensureDist());
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "ship-it-cli-"));
 afterAll(() => fs.rmSync(tmpRoot, { recursive: true, force: true }));
 
-const run = (args: string[], cwd = REPO) =>
-  spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", CLI, ...args], {
-    cwd,
-    encoding: "utf8",
-  });
+const run = (args: string[], cwd = REPO) => runCli(["review-prompt", ...args], { cwd });
 
 function write(dir: string, name: string, body: string): string {
   fs.mkdirSync(dir, { recursive: true });

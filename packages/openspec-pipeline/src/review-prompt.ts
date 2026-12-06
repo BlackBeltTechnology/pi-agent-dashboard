@@ -12,18 +12,18 @@
  * Artifacts are referenced by path (the reviewer has read tools; inlining specs
  * is size-unbounded); the `review-code` rubric is bounded and inlined.
  *
- * CLI (run with `npx tsx` or `node --experimental-strip-types`):
- *   review-prompt.ts --change <c> --round <n> [--prior <review-r<n-1>.md> --since <sha>] [--ledger <json>]
- *   review-prompt.ts --validate-ledger --prior <review-r<N>.md> --ledger <fix-ledger-r<N>.json> [--base <ref>]
- *   review-prompt.ts --state <runDir>
- *   review-prompt.ts --new-run --change <c>
+ * CLI (`openspec-pipeline review-prompt`, i.e. `node <pkg>/dist/cli.js review-prompt`):
+ *   review-prompt --change <c> --round <n> [--prior <review-r<n-1>.md> --since <sha>] [--ledger <json>]
+ *   review-prompt --validate-ledger --prior <review-r<N>.md> --ledger <fix-ledger-r<N>.json> [--base <ref>]
+ *   review-prompt --state <runDir>
+ *   review-prompt --new-run --change <c>
  *
  * See change: harden-review-and-fix-loop.
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { type FixLedgerEntry, type LedgerValidation, validateFixLedger } from "./fix-ledger.ts";
 import { BLOCKING_FINDING_LINE_RE, DEFECT_CLASSES, parseReviewReply } from "./review-gate.ts";
 import {
@@ -61,9 +61,14 @@ export interface ReviewPromptInput {
   since?: string;
 }
 
+/**
+ * The `review-code` rubric of the sibling `eng-disciplines` package (monorepo layout:
+ * `packages/openspec-pipeline/{src,dist}` → `packages/eng-disciplines`). Becomes
+ * config-driven (`review.local.rubricPath`) in the resolver group.
+ */
 const RUBRIC_PATH = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  "../../../../packages/eng-disciplines/.pi/skills/review-code/SKILL.md",
+  "../../eng-disciplines/.pi/skills/review-code/SKILL.md",
 );
 
 /** The `review-code` rubric body (frontmatter stripped). */
@@ -253,9 +258,17 @@ function readLedger(file: string): unknown {
   }
 }
 
+/** A CLI failure carrying its exit code; `main` turns it into stderr + the return value. */
+class CliExit extends Error {
+  readonly code: number;
+  constructor(message: string, code: number) {
+    super(message);
+    this.code = code;
+  }
+}
+
 function fail(msg: string, code = 2): never {
-  process.stderr.write(`review-prompt: ${msg}\n`);
-  process.exit(code);
+  throw new CliExit(msg, code);
 }
 
 function artifactsOf(changeAbs: string): ReviewArtifacts {
@@ -292,7 +305,7 @@ function recordLedgerFailure(ledgerFile: string, result: LedgerValidation): void
   );
 }
 
-function validateLedgerCli(argv: string[]): void {
+function validateLedgerCli(argv: string[]): number {
   const prior = arg(argv, "--prior");
   const ledgerFile = arg(argv, "--ledger");
   if (!prior || !ledgerFile) fail("--validate-ledger needs --prior <review-r<N>.md> and --ledger <fix-ledger-r<N>.json>");
@@ -303,13 +316,13 @@ function validateLedgerCli(argv: string[]): void {
   const result = validateFixLedger(reply.blockingIds, readLedger(ledgerFile), (p) => changed.has(p));
   if (result.ok) {
     process.stdout.write(`ledger ok: ${reply.blockingIds.join(", ") || "(no blocking ids)"}\n`);
-    return;
+    return 0;
   }
   const lines = ["ledger incomplete", `missing: ${result.missing.join(", ") || "(none)"}`, "incomplete:"];
   for (const p of result.incomplete) lines.push(`  ${p.id}: ${p.problems.join("; ")}`);
   process.stdout.write(`${lines.join("\n")}\n`);
   recordLedgerFailure(ledgerFile, result);
-  process.exit(1);
+  return 1;
 }
 
 interface ResolvedChange {
@@ -360,19 +373,25 @@ function promptCli(argv: string[], { change, changeDir, changeAbs }: ResolvedCha
   process.stdout.write(buildReviewPrompt(input, readRubric()));
 }
 
-export function main(argv: string[]): void {
-  const stateDir = arg(argv, "--state");
-  if (stateDir !== undefined) {
-    const s = deriveReviewState(stateDir);
-    process.stdout.write(`${Object.entries(s).map(([k, v]) => `${k}: ${v}`).join("\n")}\n`);
-    return;
+/** CLI entry (`openspec-pipeline review-prompt`). Returns the exit code: 0 ok, 1 incomplete ledger, 2 usage/not found. */
+export function main(argv: string[]): number {
+  try {
+    const stateDir = arg(argv, "--state");
+    if (stateDir !== undefined) {
+      const s = deriveReviewState(stateDir);
+      process.stdout.write(`${Object.entries(s).map(([k, v]) => `${k}: ${v}`).join("\n")}\n`);
+      return 0;
+    }
+    if (argv.includes("--validate-ledger")) return validateLedgerCli(argv);
+    const resolved = resolveChange(argv);
+    if (argv.includes("--new-run")) newRunCli(resolved);
+    else promptCli(argv, resolved);
+    return 0;
+  } catch (e) {
+    if (e instanceof CliExit) {
+      process.stderr.write(`review-prompt: ${e.message}\n`);
+      return e.code;
+    }
+    throw e;
   }
-  if (argv.includes("--validate-ledger")) return validateLedgerCli(argv);
-  const resolved = resolveChange(argv);
-  if (argv.includes("--new-run")) return newRunCli(resolved);
-  promptCli(argv, resolved);
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  main(process.argv.slice(2));
 }

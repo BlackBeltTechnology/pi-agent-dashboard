@@ -92,10 +92,7 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `review-changes-parser.test.mjs` | Vitest unit tests for parseFindings + splitFindings (.pi/s… → see `review-changes-parser.test.mjs.AGENTS.md` |
 | `settings-kit-guard.test.mjs` | Settings-kit ratchet tests: per-kind counts + negatives (#… → see `settings-kit-guard.test.mjs.AGENTS.md` |
 | `severity-literal-guard.test.mjs` | Static guard: no raw `red-<NN(N)>` Tailwind literal (2- or… → see `severity-literal-guard.test.mjs.AGENTS.md` |
-| `ship-it-manifest.test.mjs` | Vitest unit tests for ship-it `manifest.ts` (`.pi/skills/ship-it/scripts/`). → see `ship-it-manifest.test.mjs.AGENTS.md` |
-| `ship-it-no-weakening.test.mjs` | Vitest unit tests for ship-it `no-weakening.ts` assertNoWeakening. → see `ship-it-no-weakening.test.mjs.AGENTS.md` |
 | `skill-frontmatter.test.mjs` | Vitest guard over every repo `**/SKILL.md` (skips node_modules/dist/worktrees). → see `skill-frontmatter.test.mjs.AGENTS.md` |
-| `spec-collateral.test.mjs` | L1 for `spec-collateral.mjs` (E1–E26, P1–P2, X1–X5). → see `spec-collateral.test.mjs.AGENTS.md` |
 | `sync-served-client.test.mjs` | E15/E16/X3/X4: the `sync-served-client.mjs` outcome table… → see `sync-served-client.test.mjs.AGENTS.md` |
 | `verify-release-deps-client-build-deps.test.mjs` | Vitest tests for the E7 client build-dep rules… → see `verify-release-deps-client-build-deps.test.mjs.AGENTS.md` |
 | `theme-token-guard.test.mjs` | Scan/ratchet/bootstrap tests for all three guard arms. → see `theme-token-guard.test.mjs.AGENTS.md` |

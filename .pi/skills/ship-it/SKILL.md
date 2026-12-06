@@ -22,15 +22,16 @@ flowchart LR
   S -.->|"reverse: SHIP_IT_BLOCKED.md on design issue"| P
 ```
 
-Pure decision logic lives in this skill's own `scripts/` directory and is
-unit-tested (`.pi/skills/ship-it` is a vitest project):
-`scripts/manifest.ts` (`parseManifest`, `deferDecision`, `filesystemRealityCheck`),
-`scripts/no-weakening.ts` (`assertNoWeakening`),
-`scripts/review-gate.ts` (`reviewRoundDecision`, `parseReviewReply`,
+Pure decision logic lives in the `packages/openspec-pipeline` package
+(compiled to `dist/`, one CLI `node packages/openspec-pipeline/dist/cli.js
+<subcommand>`) and is unit-tested there (`npx vitest run packages/openspec-pipeline`):
+`src/manifest.ts` (`parseManifest`, `deferDecision`, `filesystemRealityCheck`),
+`src/no-weakening.ts` (`assertNoWeakening`),
+`src/review-gate.ts` (`reviewRoundDecision`, `parseReviewReply`,
 `resolveReviewer`, `classifyFindings`, `REVIEW_TIMEOUT_MS`),
-`scripts/fix-ledger.ts` (`validateFixLedger`), `scripts/review-state.ts`
-(`deriveReviewState`), and `scripts/review-prompt.ts` (`buildReviewPrompt` + the
-step-4.5 CLI), and `scripts/openspec-deps-gate.ts` (`runGate`, the step-1.5
+`src/fix-ledger.ts` (`validateFixLedger`), `src/review-state.ts`
+(`deriveReviewState`), and `src/review-prompt.ts` (`buildReviewPrompt` + the
+step-4.5 CLI), and `src/openspec-deps-gate.ts` (`runGate`, the step-1.5
 dependency gate). The CodeQL ratchet of step 4.4b is the repo script
 `scripts/codeql-local.mjs` (see `docs/code-quality.md`).
 
@@ -82,7 +83,7 @@ orientation above, and **before** any implementation step. From the worktree
 root, with a **60 s overall timeout** on the tool call:
 
 ```bash
-npx tsx .pi/skills/ship-it/scripts/openspec-deps-gate.ts --change <change>
+node packages/openspec-pipeline/dist/cli.js deps-gate --change <change>
 ```
 
 The script owns all logic (dashboard query with a bounded retry, offline parser
@@ -311,7 +312,7 @@ Runs on **every** invocation, but only after step 4.4b passes or skips. There is
 or changed-file-count condition skips it. A run is **interactive** exactly when
 the `ask_user` tool is available in the session; otherwise it is headless.
 
-`CLI` below is `npx tsx .pi/skills/ship-it/scripts/review-prompt.ts`. Records
+`CLI` below is `node packages/openspec-pipeline/dist/cli.js review-prompt`. Records
 live in this invocation's run dir, created once with
 `RUN=$(CLI --new-run --change <change>)` →
 `$(git rev-parse --git-dir)/ship-it/<change>/<run-id>/` (per worktree, never

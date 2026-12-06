@@ -9,11 +9,10 @@
  * and commits) every such folder: added on the branch (`base...HEAD`), not the
  * branch's own change, and archived as `archive/*-<x>` on `base`.
  *
- * CLI: npx tsx .pi/skills/ship-it/scripts/stale-change-dirs.ts --change <c> [--cwd <dir>] [--base origin/develop] [--fix]
+ * CLI: openspec-pipeline stale-dirs --change <c> [--cwd <dir>] [--base origin/develop] [--fix]
  * Exit: 0 clean or fixed · 3 found without --fix · 1 usage / git error.
  */
 import { execFileSync } from "node:child_process";
-import { pathToFileURL } from "node:url";
 
 const CHANGES = "openspec/changes/";
 const ARCHIVE_NAME = /^\d{4}-\d{2}-\d{2}-(.+)$/;
@@ -80,18 +79,20 @@ function parseArgs(argv: string[]): ScanOptions {
   return opts;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+/** CLI entry (`openspec-pipeline stale-dirs`). Returns the exit code: 0 clean/fixed, 3 found without --fix, 1 usage/git error. */
+export function main(argv: string[]): number {
   try {
-    const opts = parseArgs(process.argv.slice(2));
+    const opts = parseArgs(argv);
     const r = scanResurrected(opts);
     if (r.dirs.length === 0) console.log("stale-change-dirs: clean");
     else if (r.committed) console.log(`stale-change-dirs: removed + committed ${r.dirs.join(", ")}`);
     else {
       console.log(`stale-change-dirs: branch re-adds archived change dirs: ${r.dirs.join(", ")} (re-run with --fix)`);
-      process.exit(3);
+      return 3;
     }
+    return 0;
   } catch (e) {
     console.error(`stale-change-dirs: ${(e as Error).message}`);
-    process.exit(1);
+    return 1;
   }
 }

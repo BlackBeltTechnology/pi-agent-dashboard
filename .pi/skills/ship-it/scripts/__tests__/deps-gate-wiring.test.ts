@@ -29,7 +29,7 @@ describe("#X12 ship-it dependency gate", () => {
   });
 
   it("invokes the script with --change and a 60 s overall timeout", () => {
-    expect(section()).toContain("openspec-deps-gate.ts --change <change>");
+    expect(section()).toContain("packages/openspec-pipeline/dist/cli.js deps-gate --change <change>");
     expect(section()).toMatch(/60 s overall timeout/);
   });
 
@@ -49,7 +49,7 @@ describe("#X12 ship-it dependency gate", () => {
   });
 
   it("is listed with the skill's scripts", () => {
-    expect(skill()).toContain("scripts/openspec-deps-gate.ts");
+    expect(skill()).toContain("src/openspec-deps-gate.ts");
   });
 });
 

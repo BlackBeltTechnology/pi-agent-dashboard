@@ -25,6 +25,7 @@
       "!presentations/**/deck.html",
       "!packages/pi-forms-bpmn/.pi/skills/**/assets/**",
       "!packages/eng-disciplines/.pi/skills/reverse-spec-for-rebuild/eval/**",
+      "!packages/openspec-pipeline/src/vendored/**",
       "!site/vendor/**",
       "!packages/server/vendor/**",
       "!packages/browser-plugin/src/server/relay/vendor/playwright-core/**",

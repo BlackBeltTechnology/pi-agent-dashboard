@@ -3,7 +3,7 @@ import {
   deferDecision,
   filesystemRealityCheck,
   parseManifest,
-} from '../../.pi/skills/ship-it/scripts/manifest.ts';
+} from '../manifest.ts';
 
 // ── 6.1 parseManifest ────────────────────────────────────────────────
 describe('parseManifest', () => {

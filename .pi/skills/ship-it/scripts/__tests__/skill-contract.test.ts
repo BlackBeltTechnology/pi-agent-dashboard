@@ -139,7 +139,7 @@ describe("#F2 guardrails and composed skills", () => {
   });
 
   it("points at review-gate.ts as unit-tested decision logic", () => {
-    expect(SKILL).toMatch(/scripts\/review-gate\.ts/);
+    expect(SKILL).toMatch(/src\/review-gate\.ts/);
     expect(SKILL).toMatch(/reviewRoundDecision/);
   });
 });
@@ -186,7 +186,7 @@ describe("#X5-#X7, #X11 step 4.5 procedure", () => {
 
   it("#X6 generates the prompt with the CLI and passes it verbatim", () => {
     const s = step45();
-    expect(s).toMatch(/\.pi\/skills\/ship-it\/scripts\/review-prompt\.ts/);
+    expect(s).toMatch(/packages\/openspec-pipeline\/dist\/cli\.js review-prompt/);
     expect(s).toMatch(/--change <change> --round 1/);
     expect(s).toMatch(/\*\*verbatim\*\*/);
     expect(s).toMatch(/never hand-write/i);
@@ -271,7 +271,7 @@ describe("#X10 review-code rubric — defect classes and fix protocol", () => {
   };
 
   it("names all eight defect classes", async () => {
-    const { DEFECT_CLASSES } = await import("../review-gate.ts");
+    const { DEFECT_CLASSES } = await import("../../../../../packages/openspec-pipeline/src/review-gate.ts");
     for (const c of DEFECT_CLASSES) expect(RC).toContain(c);
   });
 

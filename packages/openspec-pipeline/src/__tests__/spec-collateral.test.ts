@@ -2,16 +2,13 @@
 // P1–P2, X1–X5). Pure functions are driven directly (exemplar:
 // check-pi-settings-paths.test.mjs); the CLI runs as a child process over
 // synthetic fixture corpora in a temp dir (exemplar: check-kb-dist-fresh).
-import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { extractIdentifiers, renderMarkdown, scanCollateral } from "../spec-collateral.mjs";
-
-const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "spec-collateral.mjs");
+import { extractIdentifiers, renderMarkdown, scanCollateral } from "../spec-collateral.ts";
+import { ensureDist, runCli } from "./helpers/dist.ts";
 
 const spec = (...reqs) =>
   `# Spec\n\n## Purpose\n\nx\n\n## Requirements\n\n${reqs
@@ -315,6 +312,7 @@ describe("scanCollateral", () => {
 
 let root;
 beforeAll(() => {
+  ensureDist();
   root = mkdtempSync(join(tmpdir(), "spec-collateral-"));
 });
 afterAll(() => {
@@ -335,7 +333,7 @@ function fixture(name, { specs, change }) {
   }
   return dir;
 }
-const run = (cwd, ...args) => spawnSync(process.execPath, [SCRIPT, ...args], { cwd, encoding: "utf8" });
+const run = (cwd, ...args) => runCli(["spec-collateral", ...args], { cwd });
 const fillerSpecs = (count) => Object.fromEntries(filler(count).map((s) => [s.capability, s.text]));
 
 /** ≥ 5 candidates in each list. */

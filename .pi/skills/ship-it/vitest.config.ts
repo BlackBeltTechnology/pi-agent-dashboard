@@ -1,15 +1,14 @@
 import { defineConfig } from "vitest/config";
 
 /**
- * Vitest project for the ship-it skill's pure decision helpers.
+ * Vitest project for the ship-it skill's text-contract tests.
  *
- * These helpers (`manifest.ts`, `no-weakening.ts`, `review-gate.ts`) gate real
- * ship decisions, but nothing under `.pi/skills/` was collected by any vitest
- * project before this config existed — so `assertNoWeakening`, `parseManifest`,
- * `deferDecision` and `filesystemRealityCheck` all shipped untested. Registering
- * this project in the root `vitest.config.ts` is what makes them runnable.
+ * The decision helpers it was created for (`manifest.ts`, `no-weakening.ts`,
+ * `review-gate.ts`, …) now live in `packages/openspec-pipeline` (their unit tests
+ * with them); what remains here pins the skill prose (`skill-contract`,
+ * `deps-gate-wiring`, `situation-brief-rule`, `ship-change-text`).
  *
- * See change: wire-local-review-gate.
+ * See change: wire-local-review-gate, add-portable-openspec-pipeline.
  */
 export default defineConfig({
   test: {

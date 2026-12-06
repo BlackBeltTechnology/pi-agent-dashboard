@@ -36,7 +36,7 @@ Resolve the change name from the worktree dir basename (`os-<change>` → `<chan
 Read `openspec/changes/<change>/tasks.md`. List remaining `- [ ]` tasks. The
 defer rule reads the **manifest** (`test-plan.md`) when present, else falls back
 to the legacy keyword rule. Pure logic:
-`.pi/skills/ship-it/scripts/manifest.ts` → `deferDecision(tasks, manifestText)`.
+`packages/openspec-pipeline/src/manifest.ts` → `deferDecision(tasks, manifestText)` (CLI: `node packages/openspec-pipeline/dist/cli.js manifest defer --tasks <tasks.md> --test-plan <test-plan.md>`).
 
 **Precedence:**
 
@@ -113,7 +113,7 @@ Remove them (no-op on a clean branch; commits only when something is removed):
 
 ```bash
 git fetch -q origin develop
-npx tsx .pi/skills/ship-it/scripts/stale-change-dirs.ts --change <change> --fix
+node packages/openspec-pipeline/dist/cli.js stale-dirs --change <change> --fix
 ```
 
 ### 5. Push + open PR (base develop)
@@ -222,7 +222,7 @@ ls -d openspec/changes/archive/*-<change> >/dev/null 2>&1        # archive dir e
 openspec status --change <change> --json                        # reports archived/synced
 git status --porcelain openspec/                                 # archive move is committed (empty)
 # 3. No other change's archived folder rides along (develop may have archived more since step 4.5).
-git fetch -q origin develop && npx tsx .pi/skills/ship-it/scripts/stale-change-dirs.ts --change <change> --fix   # commits a removal → push before merging
+git fetch -q origin develop && node packages/openspec-pipeline/dist/cli.js stale-dirs --change <change> --fix   # commits a removal → push before merging
 ```
 
 If the change is **not** archived / not synced, or the archive move is uncommitted

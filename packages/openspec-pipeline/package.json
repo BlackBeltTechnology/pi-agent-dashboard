@@ -1,0 +1,56 @@
+{
+  "name": "@blackbelt-technology/pi-dashboard-openspec-pipeline",
+  "version": "0.12.1",
+  "description": "Portable OpenSpec pipeline for pi sessions — plan-proposal, ship-it and ship-change orchestrator skills driven by a project config (.pi/openspec-pipeline.json), a setup wizard, and compiled helper scripts behind one `openspec-pipeline` CLI. Works without the dashboard, in worktree, branch or in-place isolation.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BlackBeltTechnology/pi-agent-dashboard",
+    "directory": "packages/openspec-pipeline"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "pi-package",
+    "pi-skill",
+    "pi-dashboard",
+    "openspec",
+    "pipeline",
+    "ship-it",
+    "plan-proposal",
+    "ship-change"
+  ],
+  "bin": {
+    "openspec-pipeline": "./dist/cli.js"
+  },
+  "pi": {
+    "skills": [
+      ".pi/skills/plan-proposal",
+      ".pi/skills/ship-it",
+      ".pi/skills/ship-change",
+      ".pi/skills/setup-openspec-pipeline"
+    ]
+  },
+  "files": [
+    ".pi/skills/",
+    "agents/",
+    "dist/",
+    "schema/",
+    "README.md",
+    "NOTICE",
+    "!**/AGENTS.md",
+    "!**/*.AGENTS.md",
+    "!dist/__tests__"
+  ],
+  "scripts": {
+    "build": "node ../../scripts/tsc7.mjs -p tsconfig.json",
+    "prepare": "node ../../scripts/tsc7.mjs -p tsconfig.json",
+    "prepublishOnly": "npm run build",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "yaml": "^2.9.0"
+  }
+}

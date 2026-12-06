@@ -2,7 +2,8 @@
  * Dependency gate at ship-it entry (design D9): prints a JSON verdict for one
  * OpenSpec change — are its declared / inferred blockers shipped?
  *
- *   npx tsx .pi/skills/ship-it/scripts/openspec-deps-gate.ts --change <name> [--cwd <dir>]
+ *   openspec-pipeline deps-gate --change <name> [--cwd <dir>]
+ *   (node <pkg>/dist/cli.js deps-gate …)
  *
  * Online: asks the dashboard (`GET /api/openspec/dependencies`) for the full
  * computed graph for this checkout (5 s per request, 503 `pending` retried up to
@@ -20,10 +21,9 @@
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
-import { resolveDashboardPorts } from "../../../../packages/shared/src/config.ts";
+import { readDashboardFileConfig, resolveDashboardPorts } from "./ports.ts";
+import type { ChangeDependencies, DependencyEdgeSource, DependencyIssue } from "./vendored/dependency-types.ts";
 import {
   archivedChangeName,
   type ChangeInputs,
@@ -31,12 +31,7 @@ import {
   DEPENDENCIES_FILE,
   KEBAB_ID_REGEX,
   readDependenciesFile,
-} from "../../../../packages/shared/src/openspec-dependencies.ts";
-import type {
-  ChangeDependencies,
-  DependencyEdgeSource,
-  DependencyIssue,
-} from "../../../../packages/shared/src/types.ts";
+} from "./vendored/openspec-dependencies.ts";
 
 export type GateStatus = "ok" | "warn" | "blocked";
 export type GateMode = "online" | "offline";
@@ -77,27 +72,13 @@ const MAX_RETRIES = 3;
 const RETRY_DELAY_MS = 2_000;
 const GIT_FETCH_TIMEOUT_MS = 10_000;
 
-function readFileConfig(): { port?: number; piPort?: number } {
-  try {
-    const raw = JSON.parse(fs.readFileSync(path.join(os.homedir(), ".pi", "dashboard", "config.json"), "utf8")) as {
-      port?: unknown;
-      piPort?: unknown;
-    };
-    return {
-      ...(typeof raw.port === "number" ? { port: raw.port } : {}),
-      ...(typeof raw.piPort === "number" ? { piPort: raw.piPort } : {}),
-    };
-  } catch {
-    return {};
-  }
-}
-
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** Online answer, or `null` when the caller should fall back to the offline path. */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: moved verbatim (change: add-portable-openspec-pipeline); splitting it is a separate refactor
 async function askDashboard(opts: GateOptions, notes: string[]): Promise<ChangeDependencies | null> {
   const env = opts.env ?? process.env;
-  const base = opts.baseUrl ?? `http://localhost:${resolveDashboardPorts(env, readFileConfig()).port}`;
+  const base = opts.baseUrl ?? `http://localhost:${resolveDashboardPorts(env, readDashboardFileConfig()).port}`;
   const url = `${base}/api/openspec/dependencies?cwd=${encodeURIComponent(opts.cwd)}&change=${encodeURIComponent(opts.change)}`;
   const timeout = opts.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
   const maxRetries = opts.maxRetries ?? MAX_RETRIES;
@@ -249,18 +230,13 @@ function parseArgs(argv: string[]): { change?: string; cwd: string } {
   return out;
 }
 
-async function main(): Promise<void> {
-  const { change, cwd } = parseArgs(process.argv.slice(2));
+/** CLI entry: prints the JSON verdict; exit 0 (verdict), 2 (usage). */
+export async function main(argv: string[]): Promise<number> {
+  const { change, cwd } = parseArgs(argv);
   if (!change) {
-    process.stderr.write("usage: openspec-deps-gate.ts --change <name> [--cwd <dir>]\n");
-    process.exit(2);
+    process.stderr.write("usage: openspec-pipeline deps-gate --change <name> [--cwd <dir>]\n");
+    return 2;
   }
   process.stdout.write(`${JSON.stringify(await runGate({ cwd, change }), null, 2)}\n`);
-}
-
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  main().catch((err) => {
-    process.stderr.write(`openspec-deps-gate failed: ${err instanceof Error ? err.message : String(err)}\n`);
-    process.exit(1);
-  });
+  return 0;
 }

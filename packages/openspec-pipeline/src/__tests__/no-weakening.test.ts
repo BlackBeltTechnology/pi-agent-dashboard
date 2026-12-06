@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { assertNoWeakening } from '../../.pi/skills/ship-it/scripts/no-weakening.ts';
+import { assertNoWeakening } from '../no-weakening.ts';
 
 // A minimal unified-diff builder for a test file.
-const diff = (removed, added) =>
+const diff = (removed: string[], added: string[]) =>
   [
     'diff --git a/x.test.ts b/x.test.ts',
     '--- a/x.test.ts',

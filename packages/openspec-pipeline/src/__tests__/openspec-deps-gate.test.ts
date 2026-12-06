@@ -11,8 +11,9 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { runGate } from "../openspec-deps-gate.ts";
+import { ensureDist, runCliAsync } from "./helpers/dist.ts";
 
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "deps-gate-"));
 afterAll(() => fs.rmSync(tmpRoot, { recursive: true, force: true }));
@@ -226,3 +227,233 @@ describe("#X11 origin/develop", () => {
     expect(v.notes.join(" ")).toMatch(/origin\/develop is not available/);
   });
 });
+
+// ─── The `deps-gate` subcommand as a subprocess (SEAM-C): S94–S100 ────────────────────
+// The dashboard port comes from PI_DASHBOARD_PORT (the CLI's real resolution path), HOME points
+// at an empty dir so no ~/.pi/dashboard/config.json leaks in. The stub HTTP server lives in this
+// process, so the CLI is spawned asynchronously.
+
+const GIT_ENV_CLI = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
+
+describe("deps-gate CLI", () => {
+  beforeAll(() => ensureDist());
+
+  const home = fs.mkdtempSync(path.join(tmpRoot, "home-"));
+  const cliEnv = (port: number): NodeJS.ProcessEnv => ({
+    ...GIT_ENV_CLI,
+    HOME: home,
+    PI_DASHBOARD_PORT: String(port),
+  });
+  const gate = async (cwd: string, port: number, change = "add-y") => {
+    const r = await runCliAsync(["deps-gate", "--change", change, "--cwd", cwd], { env: cliEnv(port), timeout: 55_000 });
+    return { ...r, verdict: JSON.parse(r.stdout) as Awaited<ReturnType<typeof runGate>> };
+  };
+
+  /** A port nothing listens on. */
+  async function closedPort(): Promise<number> {
+    const s = http.createServer();
+    await new Promise<void>((r) => s.listen(0, "127.0.0.1", r));
+    const { port } = s.address() as AddressInfo;
+    await new Promise((r) => s.close(r));
+    return port;
+  }
+
+  /** A stub dashboard private to one test (these tests run concurrently); the caller closes it. */
+  async function stub(handler: (n: number, res: http.ServerResponse) => void) {
+    let n = 0;
+    const server = http.createServer((_req, res) => handler(++n, res));
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    return {
+      port: (server.address() as AddressInfo).port,
+      count: () => n,
+      close: async () => {
+        server.closeAllConnections?.();
+        await new Promise((r) => server.close(r));
+      },
+    };
+  }
+
+  const gitIn = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, env: GIT_ENV_CLI, stdio: "ignore" });
+
+  it.concurrent("S94 dashboard unreachable → offline verdict, archived blocker satisfied, cycles-not-checked note", async () => {
+    const repo = mkRepoDir("s94");
+    write(repo, "openspec/changes/add-y/dependencies.yaml", "blocked_by: [add-x]\n");
+    write(repo, "openspec/changes/archive/2026-01-01-add-x/proposal.md", "# x\n");
+    const r = await gate(repo, await closedPort());
+    expect(r.status).toBe(0);
+    expect(r.verdict).toMatchObject({ status: "ok", mode: "offline" });
+    expect(r.verdict.blockers).toEqual([{ change: "add-x", state: "satisfied", source: "declared" }]);
+    expect(r.verdict.notes.join(" ")).toMatch(/cycles and inferred edges were not checked/);
+  });
+
+  it.concurrent("S95 offline states: open → warn, unknown, not_blocked_by drops, bad archive date does not satisfy", async () => {
+    const a = mkRepoDir("s95-a");
+    gitIn(a, "init", "-q", "-b", "os/add-y");
+    write(a, "openspec/changes/add-y/dependencies.yaml", "blocked_by: [b, c]\n");
+    write(a, "openspec/changes/b/proposal.md", "# b\n");
+    const port = await closedPort();
+    const ra = await gate(a, port);
+    expect(ra.verdict.status).toBe("warn");
+    expect(ra.verdict.blockers.map((x) => [x.change, x.state])).toEqual([["b", "open"], ["c", "unknown"]]);
+
+    const b = mkRepoDir("s95-b");
+    gitIn(b, "init", "-q", "-b", "os/add-y");
+    write(b, "openspec/changes/add-y/dependencies.yaml", "blocked_by: [b]\nnot_blocked_by: [b]\n");
+    write(b, "openspec/changes/b/proposal.md", "# b\n");
+    const rb = await gate(b, port);
+    expect(rb.verdict.blockers.map((x) => x.change)).not.toContain("b");
+
+    const c = mkRepoDir("s95-c");
+    write(c, "openspec/changes/add-y/dependencies.yaml", "blocked_by: [b]\n");
+    write(c, "openspec/changes/archive/2026-1-1-b/proposal.md", "# b\n");
+    const rc = await gate(c, port);
+    expect(rc.verdict.blockers.map((x) => [x.change, x.state])).toEqual([["b", "unknown"]]);
+    expect(rc.verdict.blockers.some((x) => x.state === "satisfied")).toBe(false);
+  });
+
+  it.concurrent("S96 offline invalid file / self-reference → blocked; a cycle in the files is NOT reported", async () => {
+    const port = await closedPort();
+    const bad = mkRepoDir("s96-bad");
+    write(bad, "openspec/changes/add-y/dependencies.yaml", "blocked_by: [unclosed\n  - : :\n");
+    const rBad = await gate(bad, port);
+    expect(rBad.verdict.status).toBe("blocked");
+    expect(rBad.verdict.issues.map((i) => i.code)).toContain("invalid-file");
+
+    const self = mkRepoDir("s96-self");
+    write(self, "openspec/changes/add-y/dependencies.yaml", "blocked_by: [add-y]\n");
+    const rSelf = await gate(self, port);
+    expect(rSelf.verdict.status).toBe("blocked");
+    expect(rSelf.verdict.issues.map((i) => i.code)).toContain("self-reference");
+
+    const cyc = mkRepoDir("s96-cycle");
+    gitIn(cyc, "init", "-q", "-b", "os/add-y");
+    write(cyc, "openspec/changes/add-y/dependencies.yaml", "blocked_by: [add-z]\n");
+    write(cyc, "openspec/changes/add-z/dependencies.yaml", "blocked_by: [add-y]\n");
+    const rCyc = await gate(cyc, port);
+    expect(rCyc.verdict.issues.map((i) => i.code)).not.toContain("cycle");
+    expect(rCyc.verdict.issues.map((i) => i.code)).not.toContain("blocked-by-cycle");
+    expect(rCyc.verdict.mode).toBe("offline");
+  });
+
+  it.concurrent("S97 a declared cycle reported by the dashboard → blocked, naming the cycle", async () => {
+    const repo = mkRepoDir("s97");
+    const s = await stub((_n, res) => {
+      const r = ok(entry({ blockedBy: [], issues: [{ severity: "error", code: "cycle", message: "add-y → add-z → add-y", path: ["add-y", "add-z", "add-y"] }] }));
+      json(res, r.code, r.body);
+    });
+    try {
+      const r = await gate(repo, s.port);
+      expect(r.verdict).toMatchObject({ status: "blocked", mode: "online" });
+      expect(r.verdict.issues[0]).toMatchObject({ code: "cycle", path: ["add-y", "add-z", "add-y"] });
+      expect(r.verdict.issues[0]?.message).toContain("add-y → add-z → add-y");
+    } finally {
+      await s.close();
+    }
+  });
+
+  it.concurrent("S98a cold cache: 503 pending twice then 200 → the 200 is used after exactly 3 requests", async () => {
+    const repo = mkRepoDir("s98a");
+    const s = await stub((n, res) => {
+      if (n <= 2) return json(res, 503, { success: false, pending: true });
+      const r = ok(entry({ blockedBy: [{ change: "a", source: "declared", state: "satisfied" }] }));
+      json(res, r.code, r.body);
+    });
+    try {
+      const r = await gate(repo, s.port);
+      expect(r.verdict).toMatchObject({ status: "ok", mode: "online" });
+      expect(s.count()).toBe(3);
+    } finally {
+      await s.close();
+    }
+  });
+
+  it.concurrent("S98b cold cache: 503 four times → offline after exactly 4 requests", async () => {
+    const repo = mkRepoDir("s98b");
+    const s = await stub((_n, res) => json(res, 503, { success: false, pending: true }));
+    try {
+      const r = await gate(repo, s.port);
+      expect(r.verdict.mode).toBe("offline");
+      expect(s.count()).toBe(4);
+    } finally {
+      await s.close();
+    }
+  });
+
+  it.concurrent("S98c 403 cwd-not-tracked → offline immediately (1 request)", async () => {
+    const repo = mkRepoDir("s98c");
+    const s = await stub((_n, res) => json(res, 403, { success: false, reason: "cwd-not-tracked" }));
+    try {
+      const r = await gate(repo, s.port);
+      expect(r.verdict.mode).toBe("offline");
+      expect(r.verdict.notes.join(" ")).toMatch(/403/);
+      expect(s.count()).toBe(1);
+    } finally {
+      await s.close();
+    }
+  });
+
+  it.concurrent("S99 a server that accepts and never answers → offline after the 5 s per-request limit, well under the 60 s cap", async () => {
+    const repo = mkRepoDir("s99");
+    const s = await stub(() => undefined);
+    try {
+      const t0 = Date.now();
+      const r = await gate(repo, s.port);
+      const wall = Date.now() - t0;
+      expect(r.verdict.mode).toBe("offline");
+      expect(wall).toBeGreaterThanOrEqual(4_500);
+      expect(wall).toBeLessThan(60_000);
+    } finally {
+      await s.close();
+    }
+  });
+
+  describe("S100 blocker archived on the base", () => {
+    /** A bare origin whose `develop` archived `add-x`, and a checkout where `add-x` is still active. */
+    function setup(name: string, withRemote = true): { work: string } {
+      const origin = path.join(tmpRoot, `${name}-origin.git`);
+      gitIn(tmpRoot, "init", "-q", "--bare", "-b", "develop", origin);
+      const seed = mkRepoDir(`${name}-seed`);
+      gitIn(seed, "init", "-q", "-b", "develop");
+      write(seed, "openspec/changes/archive/2026-10-20-add-x/proposal.md", "# x\n");
+      gitIn(seed, "add", "-A");
+      gitIn(seed, "commit", "-q", "-m", "archive x");
+      gitIn(seed, "remote", "add", "origin", origin);
+      gitIn(seed, "push", "-q", "origin", "develop");
+
+      const work = mkRepoDir(`${name}-work`);
+      gitIn(work, "init", "-q", "-b", "os/add-y");
+      write(work, "openspec/changes/add-x/proposal.md", "# x\n");
+      write(work, "openspec/changes/add-y/dependencies.yaml", "blocked_by: [add-x]\n");
+      gitIn(work, "add", "-A");
+      gitIn(work, "commit", "-q", "-m", "wip");
+      if (withRemote) gitIn(work, "remote", "add", "origin", origin);
+      return { work };
+    }
+
+    it.concurrent("origin/develop archives add-x → satisfied, a pending-merge note, status ok (nothing for ask_user)", async () => {
+      const { work } = setup("s100-a");
+      const r = await gate(work, await closedPort());
+      expect(r.verdict.status).toBe("ok");
+      expect(r.verdict.blockers.map((b) => [b.change, b.state])).toEqual([["add-x", "satisfied"]]);
+      expect(r.verdict.notes.join(" ")).toMatch(/add-x is archived on origin\/develop \(pending merge/);
+    });
+
+    it.concurrent("no remote → the check is skipped, add-x stays open", async () => {
+      const { work } = setup("s100-b", false);
+      const r = await gate(work, await closedPort());
+      expect(r.verdict.status).toBe("warn");
+      expect(r.verdict.blockers.map((b) => [b.change, b.state])).toEqual([["add-x", "open"]]);
+      expect(r.verdict.notes.join(" ")).toMatch(/origin\/develop is not available/);
+    });
+
+    it.concurrent("a failing fetch falls back to the existing origin/develop ref", async () => {
+      const { work } = setup("s100-c");
+      gitIn(work, "fetch", "-q", "origin", "develop"); // the ref now exists locally
+      gitIn(work, "remote", "set-url", "origin", path.join(tmpRoot, "does-not-exist.git"));
+      const r = await gate(work, await closedPort());
+      expect(r.verdict.blockers.map((b) => [b.change, b.state])).toEqual([["add-x", "satisfied"]]);
+      expect(r.verdict.notes.join(" ")).toMatch(/git fetch origin develop failed/);
+    });
+  });
+});
+

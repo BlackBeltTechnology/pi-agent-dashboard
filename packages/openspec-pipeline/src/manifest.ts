@@ -9,6 +9,8 @@
  *
  * See OpenSpec change: add-openspec-pipeline-orchestrators (D2, D3, D4).
  */
+import fs from "node:fs";
+
 
 export type Disposition = "automated" | "manual-only";
 
@@ -183,4 +185,49 @@ export function filesystemRealityCheck(
     else satisfied.push(s);
   }
   return { satisfied, unsatisfied };
+}
+
+// ─── CLI (`openspec-pipeline manifest`) ─────────────────────────────────────
+
+const MANIFEST_USAGE = `usage: openspec-pipeline manifest <command>
+  parse <test-plan.md>                          print the parsed manifest rows as JSON
+  defer --tasks <tasks.md> [--test-plan <file>] decide whether the leftover \`- [ ]\` tasks may be deferred
+                                                (exit 0 = defer, 1 = stop; prints the decision as JSON)`;
+
+function flag(argv: string[], name: string): string | undefined {
+  const i = argv.indexOf(name);
+  return i >= 0 ? argv[i + 1] : undefined;
+}
+
+/** Leftover (unchecked) task lines of a `tasks.md`. */
+export function leftoverTasks(tasksText: string): string[] {
+  return tasksText
+    .split("\n")
+    .filter((l) => /^\s*- \[ \]/.test(l))
+    .map((l) => l.trim());
+}
+
+/** CLI entry. Returns the exit code: 0 ok/defer, 1 stop, 2 usage or unreadable input. */
+export function main(argv: string[]): number {
+  const [cmd, ...rest] = argv;
+  try {
+    if (cmd === "parse" && rest[0]) {
+      process.stdout.write(`${JSON.stringify(parseManifest(fs.readFileSync(rest[0], "utf8")), null, 2)}\n`);
+      return 0;
+    }
+    if (cmd === "defer") {
+      const tasksFile = flag(rest, "--tasks");
+      if (!tasksFile) throw new Error("defer needs --tasks <tasks.md>");
+      const planFile = flag(rest, "--test-plan");
+      const plan = planFile && fs.existsSync(planFile) ? fs.readFileSync(planFile, "utf8") : null;
+      const result = deferDecision(leftoverTasks(fs.readFileSync(tasksFile, "utf8")), plan);
+      process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      return result.action === "defer" ? 0 : 1;
+    }
+  } catch (e) {
+    process.stderr.write(`manifest: ${(e as Error).message}\n`);
+    return 2;
+  }
+  process.stderr.write(`${MANIFEST_USAGE}\n`);
+  return 2;
 }

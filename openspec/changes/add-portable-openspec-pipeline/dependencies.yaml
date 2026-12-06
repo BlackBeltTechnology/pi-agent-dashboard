@@ -6,7 +6,5 @@ blocked_by:
   - change: migrate-budget-assertions
     reason: "MODIFIES the ship-it step 4.4/4.5 requirement under its old header and edits ship-it SKILL.md/SKILL.agent.md that this change moves and renames; land first, then add its enforcer to this repo's gates.enforcers"
 related:
-  - change: add-project-workflows
-    reason: "setup wizard writes .pi/workflows/openspec.yaml when the dashboard supports workflow files"
-  - change: implement-it
-    reason: "worktree-mode dispatcher; should read base ref and branch template from the pipeline config"
+  - add-project-workflows
+  - implement-it

@@ -719,6 +719,18 @@
         "src/**/*.{ts,tsx,mjs}"
       ]
     },
+    "packages/openspec-pipeline": {
+      "entry": [
+        "src/cli.ts",
+        "scripts/vitest-global-setup.mjs",
+        "**/vitest.config.ts",
+        "**/vitest.l2.config.ts",
+        "**/__tests__/**/*.test.ts"
+      ],
+      "project": [
+        "src/**/*.ts"
+      ]
+    },
     "packages/fixture-policy-plugin": {
       "entry": [
         "src/server/index.ts",
