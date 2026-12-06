@@ -18,4 +18,4 @@
 
 ## 3. Verify
 
-- [ ] 3.1 `npx vitest run packages/blackhole-plugin` passes; `npm run build` and a server restart show the settings page's session tail excluded for a config file without the key.
+- [x] 3.1 `npx vitest run packages/blackhole-plugin` passes; `npm run build` and a server restart show the settings page's session tail excluded for a config file without the key.
