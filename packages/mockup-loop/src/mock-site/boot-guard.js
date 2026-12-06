@@ -26,13 +26,13 @@
     var base;
     try {
       base = new URL("../", d.currentScript.src).href;
-    } catch (e) {
+    } catch {
       base = new URL("./", w.location.href).href;
     }
     var retry = false;
     try {
       retry = new URL(w.location.href).searchParams.get("__mock_retry") === "1";
-    } catch (e) {}
+    } catch {}
 
     function noop() {}
 
@@ -42,7 +42,7 @@
         var payload = { kind: kind, message: String(message || "").slice(0, 500), retry: retry };
         if (status) payload.status = status;
         var body = JSON.stringify(payload);
-        var url = base + "__mock/client-error";
+        var url = `${base}__mock/client-error`;
         try {
           var p = w.fetch(url, {
             method: "POST",
@@ -51,13 +51,13 @@
             headers: { "content-type": "text/plain" },
             body: body,
           });
-          if (p && p.catch) p.catch(noop);
-        } catch (e) {
-          if (w.navigator && w.navigator.sendBeacon) {
+          if (p?.catch) p.catch(noop);
+        } catch {
+          if (w.navigator?.sendBeacon) {
             w.navigator.sendBeacon(url, new Blob([body], { type: "text/plain" }));
           }
         }
-      } catch (e) {}
+      } catch {}
     }
 
     // ---- panel ----
@@ -69,7 +69,7 @@
             return list[i].responseStatus;
           }
         }
-      } catch (e) {}
+      } catch {}
       return 0;
     }
 
@@ -77,7 +77,7 @@
       try {
         w.navigator.clipboard.writeText(text).catch(noop);
         return;
-      } catch (e) {}
+      } catch {}
       try {
         var ta = d.createElement("textarea");
         ta.value = text;
@@ -86,7 +86,7 @@
         ta.select();
         d.execCommand("copy");
         d.body.removeChild(ta);
-      } catch (e) {}
+      } catch {}
     }
 
     function button(label, onClick) {
@@ -123,14 +123,14 @@
         if (status) {
           var s = d.createElement("p");
           s.style.margin = "4px 0 0";
-          s.textContent = "HTTP status: " + status;
+          s.textContent = `HTTP status: ${status}`;
           el.appendChild(s);
         }
         el.appendChild(button("Copy details", function () { copyText(details); }));
         el.appendChild(button("Reload", function () { w.location.reload(); }));
         (d.body || d.documentElement).appendChild(el);
         panel = el;
-      } catch (e) {}
+      } catch {}
     }
 
     // ---- failure handling ----
@@ -155,18 +155,19 @@
         else showPanel(message, status);
       };
       try {
-        w.fetch(base + "__mock/health", { cache: "no-store" })
+        void w
+          .fetch(`${base}__mock/health`, { cache: "no-store" })
           .then(function (r) {
-            if (!r.ok) throw new Error("health " + r.status);
+            if (!r.ok) throw new Error(`health ${r.status}`);
             return r.json();
           })
           .then(function (j) {
-            var v = j && j.optimizer && j.optimizer.recentOutdated;
+            var v = j?.optimizer?.recentOutdated;
             if (typeof v === "boolean") outdated = v;
           })
           .catch(noop)
           .then(done);
-      } catch (e) {
+      } catch {
         done();
       }
     }
@@ -195,7 +196,7 @@
           observer = new MutationObserver(checkMounted);
           observer.observe(root, { childList: true });
         }
-      } catch (e) {}
+      } catch {}
     }
 
     // ---- watchdog ----
@@ -216,7 +217,7 @@
           evaluateWatchdog();
         };
         w.fetch(el.src, { mode: "no-cors" }).then(settle, settle);
-      } catch (e) {}
+      } catch {}
     }
 
     // ---- wiring ----
@@ -230,22 +231,22 @@
             var tag = t.tagName;
             var isModule = tag === "SCRIPT" && t.type === "module";
             var isPreload = tag === "LINK" && /(^|\s)modulepreload(\s|$)/.test(t.getAttribute("rel") || "");
-            if (isModule || isPreload) loadFailure("A module failed to load: " + (t.src || t.href || ""), t.src || t.href);
+            if (isModule || isPreload) loadFailure(`A module failed to load: ${t.src || t.href || ""}`, t.src || t.href);
             return; // img and other resources are not our concern
           }
           earlyError("error", e.message || "Script error");
-        } catch (err) {}
+        } catch {}
       },
       true,
     );
     w.addEventListener("vite:preloadError", function () {
-      try { loadFailure("A module failed to load (vite:preloadError)"); } catch (e) {}
+      try { loadFailure("A module failed to load (vite:preloadError)"); } catch {}
     });
     w.addEventListener("unhandledrejection", function (e) {
       try {
         var r = e.reason;
-        earlyError("unhandledrejection", (r && r.message) || String(r));
-      } catch (err) {}
+        earlyError("unhandledrejection", (r?.message) || String(r));
+      } catch {}
     });
 
     setTimeout(function () {
@@ -260,5 +261,5 @@
     };
     if (d.readyState === "loading") d.addEventListener("DOMContentLoaded", onReady);
     else onReady();
-  } catch (e) {}
+  } catch {}
 })();
