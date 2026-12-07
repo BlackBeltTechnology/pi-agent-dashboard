@@ -61,7 +61,7 @@ export function ServerRowMenu({
         aria-expanded={open}
         data-testid={`mcp-server-menu-${name}`}
         onClick={() => setOpen((o) => !o)}
-        className={BTN}
+        className={`${BTN} min-w-11 sm:min-w-0`}
       >
         ⋮
       </button>

@@ -13,6 +13,13 @@ import "../editor-pane/monaco-setup.js";
 import type { PiSettingsJsonEditorProps } from "./PiSettingsJsonPane.js";
 import { useThemeContext } from "./ThemeProvider.js";
 
+/** The shared Monaco theme with line numbers drawn in the secondary text colour (the muted one fails AA on the code background). */
+function settingsTheme(themeName: string, resolved: Parameters<typeof buildMonacoTheme>[1]) {
+  const { name, data } = buildMonacoTheme(themeName, resolved);
+  const colors = { ...data.colors, "editorLineNumber.foreground": data.colors["editorLineNumber.activeForeground"] ?? "#b0b0b0" };
+  return { name, data: { ...data, colors } };
+}
+
 export default function PiSettingsJsonEditor({ value, onChange, error, cursorRequest }: PiSettingsJsonEditorProps) {
   const { resolved, themeName } = useThemeContext();
   const monacoRef = useRef<Monaco | null>(null);
@@ -21,7 +28,7 @@ export default function PiSettingsJsonEditor({ value, onChange, error, cursorReq
 
   useEffect(() => {
     if (!monacoRef.current) return;
-    const { name, data } = buildMonacoTheme(themeName, resolved);
+    const { name, data } = settingsTheme(themeName, resolved);
     monacoRef.current.editor.defineTheme(name, data);
     monacoRef.current.editor.setTheme(name);
   }, [themeName, resolved]);
@@ -55,7 +62,7 @@ export default function PiSettingsJsonEditor({ value, onChange, error, cursorReq
         language="json"
         value={value}
         beforeMount={(m) => {
-          const { name, data } = buildMonacoTheme(themeName, resolved);
+          const { name, data } = settingsTheme(themeName, resolved);
           m.editor.defineTheme(name, data);
         }}
         onMount={(ed, m) => {

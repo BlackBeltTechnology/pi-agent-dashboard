@@ -150,7 +150,7 @@ export function DirectorySettings({ cwd, page: rawPage, sub: rawSub, onBack, gro
                 className={`focus-ring flex items-center gap-2.5 px-3 py-2 rounded-md text-sm whitespace-nowrap transition-colors cursor-pointer ${
                   active
                     ? "bg-[var(--bg-tertiary)] text-[var(--text-primary)] font-semibold"
-                    : "text-[var(--text-muted)] hover:bg-[var(--bg-secondary)] hover:text-[var(--text-secondary)]"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 <Icon path={ICONS[item.id]} size={0.65} />

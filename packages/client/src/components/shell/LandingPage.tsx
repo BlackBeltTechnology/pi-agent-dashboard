@@ -1,14 +1,18 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useRoute, useSearchParams } from "wouter";
+import { useMobile } from "../../hooks/useMobile.js";
 import { useI18n } from "../../lib/i18n/i18n.js";
 import { BTN } from "../settings/kit/index.js";
-import { SetupFlow } from "../setup/SetupFlow.js";
 import { isSetupFinished, parseSetupStep } from "../setup/setup-model.js";
 import { type SetupState, useSetupState } from "../setup/useSetupState.js";
 
+// The setup flow (provider auth, model selector, settings kit) loads on demand: keeps it off the
+// landing entry chunk (mdi-chunk-size cap). See change: redesign-settings-ux-and-onboarding.
+const SetupFlow = lazy(() => import("../setup/SetupFlow.js").then((m) => ({ default: m.SetupFlow })));
+
 export interface LandingPageProps {
   /** Router navigation function (e.g. wouter's navigate). Its presence turns the setup on. */
-  navigate?: (to: string) => void;
+  navigate?: (to: string, opts?: { replace?: boolean }) => void;
 }
 
 /**
@@ -18,9 +22,13 @@ export interface LandingPageProps {
  */
 let skippedThisVisit = false;
 
+/** Phone: the user opened the session list from the setup page, so `/` stays the list for this visit. */
+let phoneListRequested = false;
+
 /** Test seam: a new visit. */
 export function resetSetupSkip(): void {
   skippedThisVisit = false;
+  phoneListRequested = false;
 }
 
 function Placeholder({ text }: { text?: string }) {
@@ -38,9 +46,23 @@ function Placeholder({ text }: { text?: string }) {
 function SetupStart({ state, navigate, onSkip }: { state: SetupState; navigate: (to: string) => void; onSkip: () => void }) {
   const { t } = useI18n();
   const [search] = useSearchParams();
+  const phone = useMobile();
   return (
     <div className="flex-1 overflow-auto" data-testid="setup-start-page">
-      <div className="flex justify-end px-4 pt-3">
+      <div className="flex items-center justify-end gap-2 px-4 pt-3">
+        {phone && (
+          <button
+            type="button"
+            className={`${BTN} mr-auto`}
+            data-testid="setup-open-list"
+            onClick={() => {
+              phoneListRequested = true;
+              navigate("/");
+            }}
+          >
+            {t("landing.openList", undefined, "Folders and sessions")}
+          </button>
+        )}
         <button type="button" className={BTN} data-testid="setup-skip-all" onClick={onSkip}>
           {t("landing.skipSetup", undefined, "Skip setup")}
         </button>
@@ -50,7 +72,9 @@ function SetupStart({ state, navigate, onSkip }: { state: SetupState; navigate: 
         <div className="text-lg font-semibold text-[var(--text-primary)]">{t("landing.welcome", undefined, "Welcome to pi-dashboard")}</div>
         <p className="mt-1 text-xs text-[var(--text-secondary)]">{t("landing.stepsHint", undefined, "A few quick steps to get your first session running.")}</p>
       </div>
-      <SetupFlow state={state} initialStep={parseSetupStep(search.get("setup"))} navigate={navigate} />
+      <Suspense fallback={null}>
+        <SetupFlow state={state} initialStep={parseSetupStep(search.get("setup"))} navigate={navigate} />
+      </Suspense>
     </div>
   );
 }
@@ -68,12 +92,22 @@ export function LandingPage({ navigate }: LandingPageProps = {}) {
   // A search link `/?setup=<step>` always opens that step, even when setup is finished.
   const deepLink = parseSetupStep(search.get("setup")) !== null;
   const [skipped, setSkipped] = useState(skippedThisVisit);
+  const phone = useMobile();
   const probe = useSetupState();
   // Latched at first load: true = show the setup for the life of this page.
   const [show, setShow] = useState<boolean | null>(null);
   useEffect(() => {
     if (show === null && !probe.loading) setShow(onSetupRoute || deepLink || !isSetupFinished(probe.done));
   }, [show, probe.loading, probe.done, onSetupRoute, deepLink]);
+
+  // Phone: `/` is the session list; while the setup shows, move to `/setup` so the setup is the visible
+  // panel (the list sits behind the menu button). Skipping, or opening the list, leaves it at `/`.
+  // A `/?setup=<step>` link keeps its step on the way.
+  const toSetup = !!navigate && phone && show === true && !onSetupRoute && (deepLink || (!skipped && !phoneListRequested));
+  const setupStep = search.get("setup");
+  useEffect(() => {
+    if (toSetup) navigate?.(deepLink && setupStep ? `/setup?setup=${encodeURIComponent(setupStep)}` : "/setup", { replace: true });
+  }, [toSetup, navigate, deepLink, setupStep]);
 
   // No navigation context (stories, bare tests): the original minimal placeholder.
   if (!navigate) return <Placeholder text={t("landing.selectSession", undefined, "Select a session to get started")} />;

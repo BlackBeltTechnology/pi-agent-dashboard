@@ -16,8 +16,9 @@ import { ConnectionStatusBanner } from "./components/connectivity/ConnectionStat
 import { LockoutScreen } from "./components/connectivity/LockoutScreen.js";
 import type { AccessItem } from "./components/connectivity/ServerSelector.js";
 import { ServerSelector } from "./components/connectivity/ServerSelector.js";
-import { DirectorySettings, type DirectorySettingsPage } from "./components/DirectorySettings/DirectorySettings.js";
+import type { DirectorySettingsPage } from "./components/DirectorySettings/DirectorySettings.js";
 import { buildFolderSettingsActions } from "./components/DirectorySettings/folder-actions.js";
+import { LazyDirectorySettings as DirectorySettings } from "./components/DirectorySettings/LazyDirectorySettings.js";
 import { SessionDiffProvider } from "./components/diff/SessionDiffContext.js";
 import { FolderEditorView } from "./components/folder/FolderEditorView.js";
 import { FolderSplitProvider } from "./components/folder/FolderSplitProvider.js";
@@ -586,6 +587,7 @@ export default function App() {
   // to the dashboard root. See change: plugin-settings-pages (design D2).
   const [settingsMatch] = useRoute("/settings/:page?/:sub?");
   const [tunnelSetupMatch] = useRoute("/tunnel-setup");
+  const [setupRouteMatch] = useRoute("/setup");
   // Shell-owned overlay routes (overlay-url-routing).
   const [openspecPreviewRouteMatch, openspecPreviewParams] = useRoute("/folder/:encodedCwd/openspec/:changeName/:artifactId");
   // `archive` is the CLI's archive dir, never a change name: those URLs belong to
@@ -3378,6 +3380,7 @@ export default function App() {
       hasSettingsRoute: !!settingsMatch,
       hasFolderSettingsRoute: !!folderSettingsMatch,
       hasTunnelRoute: !!tunnelSetupMatch,
+      hasSetupRoute: !!setupRouteMatch,
       hasOverlayRoute: hasShellOverlayRoute,
       hasPiResourceRoute: hasPiResourceRouteFlag,
       ...(pluginOverlayMatched && pluginOverlayPresentation === "content" && pluginOverlayDepth

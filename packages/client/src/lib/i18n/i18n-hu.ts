@@ -1417,7 +1417,7 @@ export const huCatalog: Record<string, string> = {
   "common.withUncommittedChanges": "nem véglegesített változtatásokkal:",
   "common.writing": "Írás…",
   "common.yes": "Igen",
-  "common.youCanChangeThisAnyTime": "Ezt bármikor módosíthatod a Beállítások ▸ Általános ▸ Csevegésmegjelenítés alatt.",
+  "common.youCanChangeThisAnyTime": "Ezt bármikor módosíthatod a Beállítások ▸ Munkaterület ▸ Csevegés alatt.",
   "common.yourBrowserBlockedClipboardAccessPres": "A böngésződ blokkolta a vágólap-hozzáférést — a másoláshoz nyomd meg a Ctrl/Cmd+C billentyűket.",
   "common.yourServerOsWasNotRecognized": "A szervered operációs rendszerét nem sikerült felismerni — a Linux-utasítások jelennek meg.\n                Ellenőrizd:",
   "common.youtubePreview": "YouTube-előnézet",

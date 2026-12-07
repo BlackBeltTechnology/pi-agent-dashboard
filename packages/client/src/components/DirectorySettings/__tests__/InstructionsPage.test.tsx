@@ -18,6 +18,7 @@ vi.mock("../../preview/MarkdownContent.js", () => ({
 }));
 
 import { RouteBackedOverlay } from "../../overlay/RouteBackedOverlay.js";
+import { AgentInstructionsPage } from "../../settings/pages/AgentInstructionsPage.js";
 import { InstructionsPage } from "../InstructionsPage.js";
 
 const FOLDER_FILES = ["AGENTS.md", "CLAUDE.md", "packages/server/AGENTS.md", "README.md", "docs/architecture.md", ".pi/skills/review/SKILL.md"];
@@ -180,6 +181,15 @@ describe("Agent instructions — empty state (19.61 AE61)", () => {
     render(<InstructionsPage />);
     expect((await screen.findByTestId("ai-empty")).textContent).toContain("No global instructions yet");
     expect(screen.queryByTestId("ai-create")).toBeNull();
+  });
+
+  it("the Settings page (full-bleed) still shows its title and description", async () => {
+    window.history.replaceState(null, "", "/settings/agent-instructions");
+    mockServer({ folder: [], global: [] });
+    render(<AgentInstructionsPage />);
+    await screen.findByTestId("ai-empty");
+    expect(screen.getByRole("heading", { name: "Agent instructions" })).toBeTruthy();
+    expect(screen.getByText("Rules pi reads at the start of every session, in every folder.")).toBeTruthy();
   });
 });
 

@@ -54,7 +54,7 @@ export function PiSettingsJsonPane({ Editor, value, onChange, settingsPath }: {
       </div>
       <div
         data-testid="pi-json-frame"
-        style={{ height: "max(480px, calc(100dvh - 360px))", minHeight: 480 }}
+        style={{ height: "max(480px, calc(100dvh - 520px))", minHeight: 480 }}
         className={`overflow-hidden rounded-md border ${err ? "border-[var(--severity-error-border)]" : "border-[var(--border-secondary)]"}`}
       >
         <Suspense fallback={<div className="p-4 text-xs text-[var(--text-tertiary)]">{i18nT("piSettings.loadingEditor", undefined, "Loading editor…")}</div>}>

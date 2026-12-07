@@ -37,13 +37,16 @@ function NetworkList({ items, legacy, onChange, unreachable, advisory }: { items
     return () => { live = false; };
   }, []);
   const offers = dedupeInterfaceOffers(ifaces).filter((o) => !items.includes(o.value));
+  const unofferable = ifaces.filter((i) => i.pointToPoint && !(i.suggestions ?? []).length);
   const add = (v: string) => { const next = addTrustedEntry(items, v); if (next !== items) onChange(next); };
   return (
     <Row stacked testId="trusted-networks" label={legacy ? "Hosts that skip sign-in" : "Networks that may ask to join"} keyName="auth.bypassHosts"
       help={legacy ? "Any device inside these ranges gets in without a code." : "Devices in these ranges may ask to join; each is still approved with a code. Listing a range never grants access."}
       note={legacy ? "Admitted without sign-in." : "These networks may ask to join."} noteTone={legacy ? "warning" : "muted"}>
+      <UnreachableTrustedNetworksAdvisory pendingBindHost={advisory.pendingBindHost ?? "127.0.0.1"} unreachable={unreachable}
+        bindHostShadowedBy={advisory.bindHostShadowedBy} onListenOnAllInterfaces={advisory.onListenAll} onGoToServerPage={advisory.onGoToServer} />
       <BlockEventTrustBanner trusted={items} onTrust={add} mode={legacy ? "legacy" : "pair"} />
-      <div className="flex flex-col divide-y divide-[var(--border-secondary)] rounded-md border border-[var(--border-secondary)] px-2">
+      <div data-testid="trusted-networks-list" className="flex flex-col divide-y divide-[var(--border-secondary)] rounded-md border border-[var(--border-secondary)] px-2">
         {items.length === 0 && <div className="py-2 text-[12px] text-[var(--text-secondary)]">{i18nT("settings.devicesPage.noneYetOnlyPrivateRanges", undefined, "None yet. Only private ranges may ask to join.")}</div>}
         {items.map((it) => (
           <ItemRow key={it} icon={mdiLan} title={<code className="font-mono">{it}</code>} meta={<code className="font-mono">auth.bypassHosts</code>}
@@ -51,23 +54,26 @@ function NetworkList({ items, legacy, onChange, unreachable, advisory }: { items
             menu={[{ label: "Remove", danger: true, onSelect: () => onChange(removeTrustedEntry(items, it)) }]} />
         ))}
       </div>
-      <UnreachableTrustedNetworksAdvisory pendingBindHost={advisory.pendingBindHost ?? "127.0.0.1"} unreachable={unreachable}
-        bindHostShadowedBy={advisory.bindHostShadowedBy} onListenOnAllInterfaces={advisory.onListenAll} onGoToServerPage={advisory.onGoToServer} />
+      {unofferable.map((i) => (
+        <div key={i.name} data-testid={`trusted-networks-unofferable-${i.name}`} className="text-[12px] text-[var(--text-secondary)]">
+          <code className="font-mono">{i.address}</code> ({i.label ?? i.name}){i18nT("settings.devicesPage.unofferable", undefined, ": covers only itself, so there is no range to offer. Use Other range to type one.")}
+        </div>
+      ))}
       <div className="flex flex-wrap gap-2">
         {offers.map((o) => (
-          <button key={o.value} type="button" className={BTN} data-testid={`trusted-networks-offer-${o.value}`} onClick={() => add(o.value)}>
+          <button key={o.value} type="button" className={BTN} data-testid={`trusted-networks-offer-${o.value}`} data-wide={o.wide ? "true" : undefined} onClick={() => add(o.value)}>
             <Icon path={mdiPlus} size={0.55} aria-hidden />{o.label}
           </button>
         ))}
         {asking ? (
           <span className="flex gap-2">
-            <input autoFocus aria-label={i18nT("settings.devicesPage.otherRange", undefined, "Other range")} value={manual} onChange={(e) => setManual(e.target.value)} placeholder={i18nT("settings.devicesPage.ipWildcardOrCidr", undefined, "IP, wildcard, or CIDR")}
+            <input autoFocus data-testid="trusted-networks-manual-input" aria-label={i18nT("settings.devicesPage.otherRange", undefined, "Other range")} value={manual} onChange={(e) => setManual(e.target.value)} placeholder={i18nT("settings.devicesPage.ipWildcardOrCidr", undefined, "IP, wildcard, or CIDR")}
               onKeyDown={(e) => { if (e.key === "Enter" && manual.trim()) { add(manual.trim()); setManual(""); setAsking(false); } }}
               className="focus-ring min-h-[32px] rounded-md border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-2 font-mono text-[12px] text-[var(--text-primary)]" />
-            <button type="button" className={BTN} onClick={() => { if (manual.trim()) add(manual.trim()); setManual(""); setAsking(false); }}>Add</button>
+            <button type="button" className={BTN} data-testid="trusted-networks-manual-add" onClick={() => { if (manual.trim()) add(manual.trim()); setManual(""); setAsking(false); }}>Add</button>
           </span>
         ) : (
-          <button type="button" className={BTN} onClick={() => setAsking(true)}><Icon path={mdiPlus} size={0.55} aria-hidden />Other range</button>
+          <button type="button" className={BTN} data-testid="trusted-networks-other-range" onClick={() => setAsking(true)}><Icon path={mdiPlus} size={0.55} aria-hidden />Other range</button>
         )}
       </div>
     </Row>

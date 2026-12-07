@@ -35,10 +35,14 @@ async function setupUnfinished(page: Page) {
   );
   await page.route("**/api/config", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
-    const res = await route.fetch();
-    const json = await res.json();
-    if (json?.data) json.data.defaultModel = "";
-    return route.fulfill({ response: res, body: JSON.stringify(json) });
+    try {
+      const res = await route.fetch();
+      const json = await res.json();
+      if (json?.data) json.data.defaultModel = "";
+      await route.fulfill({ response: res, body: JSON.stringify(json) });
+    } catch {
+      // The page navigated away mid-request (the response body is disposed): nothing left to answer.
+    }
   });
 }
 

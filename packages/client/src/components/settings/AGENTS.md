@@ -23,8 +23,8 @@ Files in this directory. One row per source file. See change: fold-oversized-age
 | `NetworkTrustParts.tsx` | Security ▸ Network access parts: `NetworkTrustNotices`, `PairRefusedPeer` (mode radio deleted)… → see `NetworkTrustParts.tsx.AGENTS.md` |
 | `OAuthFlowView.tsx` | Generic OAuth flow body extracted from `SignInPane`: authUrl link, device code + countdown… → see `OAuthFlowView.tsx.AGENTS.md` |
 | `PaneShell.tsx` | Titled one-pane `Dialog` (title, footer Back/`backLabel` + action, `size` sm/md)… → see `PaneShell.tsx.AGENTS.md` |
-| `PiSettingsJsonEditor.tsx` | Lazy Monaco JSON editor (`language="json"`) for the whole pi `settings.json`; shared `monaco-setup` +… → see `PiSettingsJsonEditor.tsx.AGENTS.md` |
-| `PiSettingsJsonPane.tsx` | pi › JSON tab body: toolbar (Format · Validate · Show defaults · Copy path), frame (fills height, min 480,… → see `PiSettingsJsonPane.tsx.AGENTS.md` |
+| `PiSettingsJsonEditor.tsx` | Lazy Monaco JSON editor (`language="json"`) for the whole pi `settings.json`; shared `monaco-setup` +… → see `PiSettingsJsonEditor.tsx.AGENTS.md` `settingsTheme` wraps `buildMonacoTheme` with AA line-number colour. See change: redesign-settings-ux-and-onboarding. |
+| `PiSettingsJsonPane.tsx` | pi › JSON tab body: toolbar (Format · Validate · Show defaults · Copy path), frame (fills height, min 480,… → see `PiSettingsJsonPane.tsx.AGENTS.md` Frame height `max(480px, 100dvh - 520px)` so the frame ends inside the content area. See change: redesign-settings-ux-and-onboarding. |
 | `PiSettingsPage.tsx` | Settings → pi → pi settings page (`activeTab:"pi-settings"`): schema-driven Form (every typed pi key,… → see `PiSettingsPage.tsx.AGENTS.md` |
 | `PiSettingsRows.tsx` | Rows of the pi settings page: `SettingRow` (segmented ≤3 values, select, number/text, theme select +… → see `PiSettingsRows.tsx.AGENTS.md` |
 | `provider-edit-draft.ts` | Pure Edit-dialog helpers… → see `provider-edit-draft.ts.AGENTS.md` |

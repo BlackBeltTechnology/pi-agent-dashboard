@@ -13,6 +13,8 @@ import { LandingPage, resetSetupSkip } from "../shell/LandingPage.js";
 
 vi.mock("../settings/ProviderAuthSection.js", () => ({ ProviderAuthSection: () => null }));
 vi.mock("../workspace/PinDirectoryDialog.js", () => ({ PinDirectoryDialog: () => null }));
+let phone = false;
+vi.mock("../../hooks/useMobile.js", () => ({ useMobile: () => phone }));
 
 function TestRouter({ children, path = "/" }: { children: React.ReactNode; path?: string }) {
   const { hook, searchHook } = memoryLocation({ path: path.split("?")[0], searchPath: path.split("?")[1] ?? "", static: true });
@@ -29,6 +31,7 @@ const connected = () => {
 
 beforeEach(() => {
   navigate.mockReset();
+  phone = false;
   resetSetupSkip();
   setEnv();
   server = installServer();
@@ -146,5 +149,42 @@ describe("LandingPage start page", () => {
   it("without navigation context the original placeholder stays", () => {
     render(<LandingPage />);
     expect(screen.getByText("Select a session to get started")).toBeTruthy();
+  });
+});
+
+describe("LandingPage on a phone (test-plan #AF30)", () => {
+  it("AF30: at / with setup unfinished it moves to /setup (replace) so the setup is the visible panel", async () => {
+    phone = true;
+    renderAt();
+    await screen.findByTestId("setup-welcome");
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/setup", { replace: true }));
+  });
+
+  it("AF30: a /?setup=<step> link on a phone also moves to /setup and keeps the step", async () => {
+    phone = true;
+    renderAt("/?setup=welcome");
+    await screen.findByTestId("setup-welcome");
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/setup?setup=welcome", { replace: true }));
+  });
+
+  it("AF30: the setup page offers a menu button that opens the list and is not sent back to /setup", async () => {
+    phone = true;
+    renderAt("/setup");
+    await screen.findByTestId("setup-welcome");
+    expect(navigate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("setup-open-list"));
+    expect(navigate).toHaveBeenCalledWith("/");
+    cleanup();
+    navigate.mockReset();
+    renderAt();
+    await screen.findByTestId("setup-welcome");
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("AF30: a desktop browser does not redirect and shows no menu button", async () => {
+    renderAt();
+    await screen.findByTestId("setup-welcome");
+    expect(navigate).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("setup-open-list")).toBeNull();
   });
 });

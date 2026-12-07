@@ -22,8 +22,11 @@ test.describe("Extend + System settings", () => {
   // test-plan AF18 / tasks 19.151
   test("AF18: switching Flows off on Add-ons removes it from the rail with no navigation event", async ({ page }) => {
     await openSettingsAt(page, "/settings/add-ons");
-    const sw = page.getByTestId("addon-switch-flows");
+    const sw = page.getByTestId("addon-switch-plugin:flows");
     await expect(sw).toBeVisible({ timeout: 30_000 });
+    // The Add-on settings group starts collapsed; open it to watch Flows leave it.
+    const group = page.getByTestId("nav-plugins-toggle");
+    if ((await group.getAttribute("aria-expanded")) !== "true") await group.click();
     await expect(page.getByTestId("nav-plugin-flows")).toBeVisible();
 
     let navigations = 0;
@@ -64,10 +67,14 @@ test.describe("Extend + System settings", () => {
 
   // test-plan (pase) / tasks 19.167
   test("pi › JSON: the editor fills the content height (≥ 480 px) and holds focus after a click", async ({ page }) => {
+    // A tall desktop viewport: at 720 px the 480 px minimum alone is taller than the space under the page header,
+    // so the frame can only scroll into view; here the height is the fill rule, not the minimum.
+    await page.setViewportSize({ width: 1280, height: 1000 });
     await openSettingsAt(page, "/settings/pi");
     await page.getByTestId("pi-settings-mode-json").click();
     const frame = page.getByTestId("pi-json-frame");
     await expect(frame).toBeVisible({ timeout: 30_000 });
+    await expect(frame.locator(".monaco-editor").first()).toBeVisible({ timeout: 30_000 }); // lazy chunk: click only once mounted
 
     const box = await frame.boundingBox();
     expect(box!.height).toBeGreaterThanOrEqual(480);
@@ -76,7 +83,7 @@ test.describe("Extend + System settings", () => {
     expect(box!.y + box!.height).toBeLessThanOrEqual(content!.y + content!.height + 2);
 
     await frame.click({ position: { x: 20, y: box!.height - 20 } });
-    await expect(frame.locator("textarea, .monaco-editor.focused").first()).toBeFocused();
+    await expect(frame.locator("textarea.inputarea").first()).toBeFocused();
 
     // Phone: the editor keeps 480 px and the toolbar wraps onto more than one row.
     await page.setViewportSize({ width: 375, height: 700 });

@@ -821,7 +821,7 @@ export const zhCNCatalog: Record<string, string> = {
   "common.withUncommittedChanges": "存在未提交的更改：",
   "common.writing": "写入中…",
   "common.yes": "是",
-  "common.youCanChangeThisAnyTime": "你可以随时在 设置 ▸ 常规 ▸ 聊天显示 中更改此项。",
+  "common.youCanChangeThisAnyTime": "你可以随时在 设置 ▸ 工作区 ▸ 聊天 中更改此项。",
   "common.yourBrowserBlockedClipboardAccessPres": "浏览器阻止了剪贴板访问 —— 请按 Ctrl/Cmd+C 复制。",
   "common.yourServerOsWasNotRecognized": "未识别你的服务器操作系统 —— 显示 Linux 说明。\n                请查看",
   "common.youtubePreview": "YouTube 预览",

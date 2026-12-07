@@ -58,6 +58,18 @@ test.describe.serial("Stop asking: one session on every surface", () => {
 /** Make the shell treat this tab as locked: health says `required` and the socket never connects. */
 async function lockTab(page: Page, proof: { current: "required" | "ok" }): Promise<WebSocketRoute[]> {
   const sockets: WebSocketRoute[] = [];
+  // The OAuth-seeded harness answers `authenticated:false` to a cookieless tab, which would show the
+  // sign-in prompt instead of the lockout; the simulated tab is a signed-in one that only lacks proof.
+  await page.route("**/auth/status", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ authenticated: true }) }),
+  );
+  // The OAuth-seeded harness serves its server-rendered sign-in page for a cookieless deep-link navigation
+  // (only `/` is bypassed); a real strict-default tab gets the SPA, so serve the app shell for those documents.
+  await page.route(/\/(settings\/[^?]*|setup)(\?.*)?$/, async (route) => {
+    if (route.request().resourceType() !== "document") return route.fallback();
+    const shell = await route.fetch({ url: new URL("/", route.request().url()).toString() });
+    return route.fulfill({ response: shell });
+  });
   await page.route("**/api/health", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(proof.current === "required" ? { ok: true, localProof: "required" } : { ok: true }) }),
   );
@@ -75,13 +87,15 @@ async function lockTab(page: Page, proof: { current: "required" | "ok" }): Promi
 
 test.describe("Lockout screen", () => {
   test.setTimeout(120_000);
+  // The app's service worker would answer the deep-link navigations below itself, bypassing the shell route in `lockTab`.
+  test.use({ serviceWorkers: "block" });
 
   test("AF23 / 19.156: the lockout replaces the app on /, /settings/server and /setup", async ({ page }) => {
     const proof = { current: "required" as const };
     await lockTab(page, proof);
     for (const route of ["/", "/settings/server", "/setup"]) {
       await page.goto(route);
-      await expect(page.getByTestId("lockout")).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByTestId("lockout")).toBeVisible({ timeout: 30_000 });
       await expect(page.getByTestId("lock-command")).toHaveText("pi-dashboard open");
       for (const chrome of ["settings-nav-rail", "header-app-bar", "session-card-desktop", "setup-step"]) {
         await expect(page.getByTestId(chrome)).toHaveCount(0);

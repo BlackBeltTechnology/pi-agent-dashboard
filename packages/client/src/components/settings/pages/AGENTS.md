@@ -5,7 +5,7 @@ Files in this directory. One row per source file. See change: redesign-settings-
 | File | Purpose |
 |------|---------|
 | `AddOnsPage.tsx` | Extend › Add-ons: `UnifiedPackagesSection` catalog (Installed · Browse · ⚠ tabs; plugin switches are catalog rows, no separate plugin list) + pi extensions grid; fallback body + `PluginNotFoundNotice` for `/settings/plugins/<unknown>`. Test fixtures hidden unless Developer › Show test fixtures. See change: redesign-settings-ux-and-onboarding. |
-| `AgentInstructionsPage.tsx` | Workspace › Agent instructions: `InstructionsPage` (full-bleed split editor). |
+| `AgentInstructionsPage.tsx` | Workspace › Agent instructions: `InstructionsPage` (full-bleed split editor). Full-bleed → shell draws no header; passes own `PageHeader` (title + description from `findSettingsPage`). See change: redesign-settings-ux-and-onboarding. |
 | `AppearancePage.tsx` | Workspace › Appearance: Theme (mode + palette, per browser, instant), Language, Home screen app name (`dashboardName`, Save bar), Terminal themes Advanced → Library › Themes. Standalone mount wraps own `ThemeProvider`. See change: redesign-settings-ux-and-onboarding. (12.1) |
 | `ChatPage.tsx` | Workspace › Chat: `DisplayPrefsSection` with `files` slot = Files section (large-file limit, keeps `editor-large-file-limit-input/-error` ids). See change: redesign-settings-ux-and-onboarding. (12.1) |
 | `DefaultModelPage.tsx` | Models › Default model & roles: the ONE home of `defaultModel` + thinking level (`default-model`, `thinking` rows). Notice `no-default-model` + "Use claude-sonnet-5-5" (`RECOMMENDED_DEFAULT_MODEL`); catalogue/mirror/follow notes; Roles = roles plugin slot body + Advanced "Roles add-on" switch. See change: redesign-settings-ux-and-onboarding. |

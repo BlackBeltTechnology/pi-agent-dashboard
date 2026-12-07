@@ -269,7 +269,7 @@ export function InstructionsPage({ cwd, header }: Props) {
 
   return (
     <>
-      <div className={ownBar ? "flex-1 min-h-0 overflow-y-auto p-4 md:p-6" : ""} data-testid="instructions-page">
+      <div className="flex-1 min-h-0 overflow-y-auto p-4 md:p-6" data-testid="instructions-page">
         {header}
         <div className="flex flex-col gap-3 md:flex-row md:items-start">
           <InstructionsFileList entries={entries} scope={scope} activeKey={activeKey} dirtyKeys={dirtyKeys} onPick={pick} />

@@ -137,12 +137,17 @@ test.describe("settings a11y", () => {
         if (json?.data) json.data.defaultModel = "";
         return route.fulfill({ response: res, body: JSON.stringify(json) });
       });
-      await gotoDashboard(page, "/");
+      // The seeded harness already pins a folder (so setup would resume past Welcome): the deep link opens Welcome.
+      await gotoDashboard(page, "/?setup=welcome");
       await expect(page.getByTestId("setup-welcome")).toBeVisible({ timeout: 20_000 });
       expect(await seriousAxe(page, '[data-testid="setup-page"]')).toEqual([]);
     });
 
     test("19.148 AF15: lockout screen (health stubbed)", async ({ page }) => {
+      // Signed-in tab that only lacks local proof (the OAuth-seeded harness would otherwise show the sign-in prompt).
+      await page.route("**/auth/status", (route) =>
+        route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ authenticated: true }) }),
+      );
       await page.route("**/api/health", (route) =>
         route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, localProof: "required" }) }),
       );

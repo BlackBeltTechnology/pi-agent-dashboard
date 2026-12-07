@@ -89,8 +89,18 @@ async function railGoto(page: Page, label: string) {
 
 async function openSecurity(page: Page) {
   await openSettings(page);
-  await railGoto(page, "Security");
+  await railGoto(page, "Devices");
   await expect(page.getByTestId("settings-content")).toBeVisible();
+  // The trusted-networks list lives under Devices › Advanced (collapsed by default).
+  await page.getByTestId("settings-advanced").getByRole("button", { name: /^Advanced/ }).click();
+  await expect(page.getByTestId("trusted-networks-list")).toBeVisible();
+}
+
+/** "Other range" reveals the manual field; type an entry and add it. */
+async function addManual(page: Page, entry: string) {
+  await page.getByTestId("trusted-networks-other-range").click();
+  await page.getByTestId("trusted-networks-manual-input").fill(entry);
+  await page.getByTestId("trusted-networks-manual-add").click();
 }
 
 const LOOPBACK: ReachabilityStub = {
@@ -135,8 +145,7 @@ test.describe("bind-vs-trust reachability advisory", () => {
     await openSecurity(page);
     await expect(advisory(page)).toHaveCount(0);
 
-    await page.getByTestId("trusted-networks-manual-input").fill("192.168.1.0/24");
-    await page.getByTestId("trusted-networks-manual-add").click();
+    await addManual(page, "192.168.1.0/24");
 
     await expect(advisory(page)).toBeVisible();
     await expect(advisory(page)).toContainText("192.168.1.0/24");
@@ -167,11 +176,11 @@ test.describe("bind-vs-trust reachability advisory", () => {
     await openSecurity(page);
     await page.getByTestId("unreachable-advisory-listen-all").click();
 
-    // The dirty dot lands on SERVER, not Security. That is the whole point of
+    // The dirty dot lands on SERVER, not Devices (the page owning the trusted entries). That is the whole point of
     // the settings-panel exception: the chip is not re-attributed, and it is
     // now correct rather than confusing because the advisory said so first.
     await expect(page.getByTestId("nav-dirty-server")).toBeVisible();
-    await expect(page.getByTestId("nav-dirty-security")).toHaveCount(0);
+    await expect(page.getByTestId("nav-dirty-devices")).toHaveCount(0);
   });
 
   // test-plan #F6 — the picker itself stays on its own page.
@@ -191,8 +200,7 @@ test.describe("bind-vs-trust reachability advisory", () => {
       bypassHosts: [],
     });
     await openSecurity(page);
-    await page.getByTestId("trusted-networks-manual-input").fill("192.168.1.0/24");
-    await page.getByTestId("trusted-networks-manual-add").click();
+    await addManual(page, "192.168.1.0/24");
     await expect(advisory(page)).toBeVisible();
 
     await page.getByTestId("unreachable-advisory-server-link").click();
@@ -204,7 +212,7 @@ test.describe("bind-vs-trust reachability advisory", () => {
     // change, not a remount that would silently discard the entry. Observed
     // through the rail's per-page dirty dot, which is driven by the live draft
     // diff rather than by anything this test set up.
-    await expect(page.getByTestId("nav-dirty-security")).toBeVisible();
+    await expect(page.getByTestId("nav-dirty-devices")).toBeVisible();
   });
 
   // test-plan #F8 — the two banners are INDEPENDENT, not mutually exclusive.
@@ -246,7 +254,8 @@ test.describe("bind-vs-trust reachability advisory", () => {
       const a = document.querySelector('[data-testid="unreachable-trusted-networks-advisory"]');
       const list = document.querySelector('[data-testid="trusted-networks-list"]');
       if (!a || !list) return null;
-      const description = a.parentElement?.querySelector("p");
+      // The row's description is its note line (a sibling block above the entries).
+      const description = document.querySelector('[data-testid="trusted-networks-note"]');
       const beforeList = (a.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
       const afterDescription =
         !!description && (description.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
@@ -325,7 +334,7 @@ test.describe("bind-vs-trust reachability advisory", () => {
     });
 
     await openSecurity(page);
-    await expect(page.getByTestId("trusted-networks-add-local")).toBeVisible();
+    await expect(page.getByTestId("trusted-networks-other-range")).toBeVisible();
 
     await expect
       .poll(() => replayed.length, { timeout: 20_000 })
@@ -398,12 +407,11 @@ test.describe("bind-vs-trust reachability advisory", () => {
     await stubConfig(page, { reachability: ALL_INTERFACES, bindHost: "0.0.0.0" });
     await openSecurity(page);
 
-    await page.getByTestId("trusted-networks-add-local").click();
     const offer = page.getByTestId("trusted-networks-offer-100.64.0.0/10");
     await expect(offer).toBeVisible();
     await expect(offer).toHaveAttribute("data-wide", "true");
     await expect(offer).toContainText("tailnet");
-    await expect(page.getByTestId("trusted-networks-dropdown")).not.toContainText("100.97.246.31/32");
+    await expect(page.getByTestId("settings-content")).not.toContainText("100.97.246.31/32");
   });
 
   // test-plan #F15 — an unofferable /32 is SHOWN with an explanation, not
@@ -423,7 +431,6 @@ test.describe("bind-vs-trust reachability advisory", () => {
     await stubConfig(page, { reachability: ALL_INTERFACES, bindHost: "0.0.0.0" });
     await openSecurity(page);
 
-    await page.getByTestId("trusted-networks-add-local").click();
     const row = page.getByTestId("trusted-networks-unofferable-utun9");
     await expect(row).toBeVisible();
     await expect(row).toContainText("203.0.113.7");
@@ -479,8 +486,7 @@ test.describe("bind-vs-trust reachability advisory", () => {
       bypassHosts: [],
     });
     await openSecurity(page);
-    await page.getByTestId("trusted-networks-manual-input").fill("192.168.1.0/24");
-    await page.getByTestId("trusted-networks-manual-add").click();
+    await addManual(page, "192.168.1.0/24");
 
     const live = advisory(page);
     await expect(live).toBeVisible();
@@ -494,12 +500,10 @@ test.describe("bind-vs-trust reachability advisory", () => {
     await stubConfig(page, { reachability: ALL_INTERFACES, bindHost: "0.0.0.0" });
     await openSecurity(page);
 
-    await page.getByTestId("trusted-networks-add-local").click();
-    await expect(page.getByTestId("trusted-networks-dropdown")).toHaveCount(0);
+    await expect(page.locator('[data-testid^="trusted-networks-offer-"]')).toHaveCount(0);
 
     // Manual entry is still usable — the escape hatch survives the failure.
-    await page.getByTestId("trusted-networks-manual-input").fill("192.168.5.0/24");
-    await page.getByTestId("trusted-networks-manual-add").click();
+    await addManual(page, "192.168.5.0/24");
     await expect(page.getByTestId("trusted-networks-list")).toContainText("192.168.5.0/24");
   });
 });

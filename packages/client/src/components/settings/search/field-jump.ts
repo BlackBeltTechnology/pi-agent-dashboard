@@ -45,7 +45,8 @@ function pulseElement(el: HTMLElement): void {
  */
 export function jumpToField(target: FieldTarget, root: ParentNode = document): boolean {
   let el = locateField(target, root);
-  if (!el && target.advanced) {
+  // Any collapsed Advanced block may hold it (a field sits inside one only in some page states).
+  if (!el) {
     const scope = root.querySelector('[data-testid="settings-content"]') ?? root;
     for (const toggle of scope.querySelectorAll<HTMLElement>('[data-testid="settings-advanced"] > button[aria-expanded="false"]')) {
       toggle.click();
