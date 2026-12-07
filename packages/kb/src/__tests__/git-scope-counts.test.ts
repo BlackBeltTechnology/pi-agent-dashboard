@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { type GitScopeDeps, defaultDeps } from "../git-scope/deps.js";
+import { defaultDeps, type GitScopeDeps } from "../git-scope/deps.js";
 import { scopeFor, useGitFixture } from "./helpers/git-fixture.js";
 
 const fx = useGitFixture();
