@@ -30,8 +30,8 @@
 - [x] 5.1 Move `tests/e2e/mock-site/mock-player.spec.ts`, `mock-locate.spec.ts` and `mock-site.spec.ts` off autoplay, looping, loop-count text, step buttons, two Locate frames and reduced-motion strips onto the new behaviour
 - [x] 5.2 `frontend-mockup-loop` skill, `packages/mockup-loop/README.md` and `packages/mockup-loop/references/live-mock-site.md`: no autoplay or loops, play gate, step bar, one Locate, thumbnails (`mock-thumbs`, `--no-thumbs`), fullscreen, derived aliases
 - [x] 5.3 Directory `AGENTS.md` rows for every touched file under `packages/mockup-loop/`
-- [ ] 5.4 Measure requests on opening the settings mock pages before and after (target: zero scripted pane documents on open) and record the numbers in the change
-- [ ] 5.5 Run `mock-check <mock-id>` for every `redesign-settings-ux-and-onboarding` mock (exit 0, thumbnails rendered)
+- [x] 5.4 Measure requests on opening the settings mock pages before and after (target: zero scripted pane documents on open) and record the numbers in the change
+- [x] 5.5 Run `mock-check <mock-id>` for every `redesign-settings-ux-and-onboarding` mock (exit 0, thumbnails rendered)
 
 ## 6. Mock player: Scenario tests (from test-plan.md; write each failing first, then make it pass)
 
@@ -111,7 +111,7 @@
 - [x] 8.6 Shell renders before data (skeleton rows), opens on the last page used
 - [x] 8.7 Save contract: one draft store; Save bar dirty / saved / needs-restart; per-page dirty dot in the rail; entity actions immediate; Remove / Unpair / Uninstall confirm; editors register as draft sources; invalid JSON blocks Save
 - [x] 8.8 Phone: grouped list -> page drill-down with back
-- [ ] 8.9 `code-simplification` pass after the split; `review-code`
+- [x] 8.9 `code-simplification` pass after the split; `review-code`
 
 ## 9. Settings search - verify against mockups/2026-12-01-settings-search
 - [x] 9.1 Static index from the page registry: page titles, row labels, help text, config keys, add-on page titles
@@ -167,7 +167,7 @@
 
 ## 18. Settings docs and closeout
 - [x] 18.1 DocScribe: docs for the new settings IA, Folder settings, setup flow (caveman style)
-- [ ] 18.2 Directory AGENTS.md rows for every new / moved client file
+- [x] 18.2 Directory AGENTS.md rows for every new / moved client file
 - [ ] 18.3 `npm run quality:changed`; full `npm test`; client build + restart; verify each page against its mock in the running mock site
 
 ## 19. Settings scenario tests (from test-plan.md Part A; write each failing first, then make it pass)
