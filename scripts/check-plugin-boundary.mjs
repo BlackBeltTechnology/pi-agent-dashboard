@@ -6,10 +6,16 @@
  *
  *   node scripts/check-plugin-boundary.mjs [--root <dir>] [--allowlist <file>]
  *                                          [--no-allowlist] [--write-baseline]
+ *                                          [--strict] [--debt-base <file>]
  *
  *   --no-allowlist    report every edge as NEW (ignore the allowlist file)
  *   --write-baseline  rewrite the allowlist from current edges; rows that still
- *                     match keep reason/disposition/removedBy, stale rows drop
+ *                     match keep reason/disposition/removedBy, stale rows drop;
+ *                     `pluginLiteralRows` re-baselined (new hits seeded `fix`,
+ *                     counts refreshed, key always written)
+ *   --strict          also fail on every matching `fix` row (edge or plugin literal)
+ *   --debt-base <f>   debt only shrinks: fail on a `fix` row absent from base
+ *                     allowlist <f>, or a grown `fix` literal count
  *
  * Plugin set = packages whose `package.json#pi-dashboard-plugin` or adjacent
  * `dashboard-plugin.json` exists (never a name pattern). "Core" = every other
@@ -41,9 +47,25 @@
  * the allowlist's `literalRows` (`{ file, literal, reason }`); a row with no
  * matching literal is STALE.
  *
+ * Plugin-literal check (enforce-plugin-boundary-in-ci D5): a non-test core literal
+ * (same scope as D8; module specifiers excluded — those are edges) naming a
+ * plugin fails: equal to a manifest id / claim `customType` / plugin package
+ * name, starting `<id>.` `<id>:` `<id>-` `<id>_` `plugin.<id>.`, or holding
+ * `/api/plugins/<id>` + `/` `?` `` ` `` or end. Case-sensitive; names read from
+ * manifests every run. Rows: `pluginLiteralRows` `{ file, literal, count, reason,
+ * disposition: keep|fix }` — NEW above count, STALE below; malformed row = exit 2.
+ *
+ * Unique ids: two plugin packages declaring one manifest id fail in every mode
+ * (incl. --write-baseline), never allowlistable.
+ *
+ * Edge dispositions (D6): `integration-keep` | `fix` only (else exit 2);
+ * `integration-keep` only on `test` edges and `devDependencies` `pkg` edges
+ * (else INVALID-KEEP). A plugin in several dependency fields counts as the most
+ * production-like one.
+ *
  * Exit: 0 ok, 1 violations, 2 script error. No dependencies beyond `typescript`.
  *
- * See change: decouple-plugins-from-core; update-flows-plugin (D8).
+ * See change: decouple-plugins-from-core; update-flows-plugin (D8); enforce-plugin-boundary-in-ci.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -100,6 +122,8 @@ function loadPackages(root) {
       isPlugin: Boolean(manifest),
       fixture: m.fixture === true,
       hasClient: Boolean(m.client),
+      id: typeof m.id === "string" && m.id ? m.id : null,
+      customTypes: (Array.isArray(m.claims) ? m.claims : []).map((c) => c?.customType).filter((t) => typeof t === "string" && t),
     });
   }
   return pkgs;
@@ -221,17 +245,39 @@ function isViolation(ref, ctx) {
   return ctx.byDir.get(ref.to)?.isPlugin === true && !isExempt(ref, ctx);
 }
 
-/** Forbidden edges, one per `(from, to)`, sorted by kind then path. */
+// Most production-like first (design D6): a plugin listed in several fields keeps the earliest.
+const FIELD_RANK = ["dependencies", "peerDependencies", "optionalDependencies", "devDependencies"];
+
+/**
+ * Forbidden edges, one per `(from, to)`, sorted by kind then path. `pkg` edges carry the
+ * dependency `field` (the most production-like one when a plugin is listed in several).
+ */
 export function findEdges(root) {
   const ctx = buildContext(root);
   const edges = new Map();
   for (const rel of walk(path.join(root, PACKAGES), root)) {
-    for (const ref of scanFile(rel, ctx)) {
-      const key = rowKey(ref);
-      if (!edges.has(key) && isViolation(ref, ctx)) edges.set(key, { from: ref.from, to: ref.to, kind: ref.kind });
-    }
+    for (const ref of scanFile(rel, ctx)) if (isViolation(ref, ctx)) mergeEdge(edges, ref);
   }
   return [...edges.values()].sort(compareRows);
+}
+
+/** Add `ref` as an edge, or lift an existing pkg edge's `field` to the more production-like one. */
+function mergeEdge(edges, ref) {
+  const prev = edges.get(rowKey(ref));
+  if (!prev) edges.set(rowKey(ref), { from: ref.from, to: ref.to, kind: ref.kind, ...(ref.field ? { field: ref.field } : {}) });
+  else if (ref.field && FIELD_RANK.indexOf(ref.field) < FIELD_RANK.indexOf(prev.field)) prev.field = ref.field;
+}
+
+/** Workspace plugin ids declared by more than one package → violation lines (never allowlistable). */
+export function findDuplicateIds(root) {
+  const byId = new Map();
+  for (const p of loadPackages(root)) {
+    if (!p.isPlugin || !p.id) continue;
+    byId.set(p.id, [...(byId.get(p.id) ?? []), `${PACKAGES}/${p.dir}`]);
+  }
+  return [...byId]
+    .filter(([, dirs]) => dirs.length > 1)
+    .map(([id, dirs]) => `DUPLICATE-ID plugin id "${id}" is declared by ${dirs.join(", ")} — plugin ids must be unique; rename one`);
 }
 
 const rowKey = (r) => `${r.from}\u0000${r.to}`;
@@ -339,18 +385,45 @@ export function reconcileHostRoot(imports, rows, version) {
 const LITERAL_CORE = ["extension", "server", "shared", "client"];
 const FLOW_LITERAL = /^(flow[:_-])|pi-flows/;
 
-/** String-literal texts (plain + no-substitution template + template heads/spans) with their line. */
-function stringLiterals(rel, content) {
+const MOCK_CALL = /^(?:vi|jest)\.(?:do)?(?:mock|unmock|importActual|requireActual)$/;
+
+/**
+ * A literal that IS a module specifier (import/export from, `import()`, `require()`, `vi.mock()`,
+ * `import x = require()`, `import("x")` types, `declare module "x"`). Those are import edges, which
+ * the edge check owns; the plugin-literal check skips them (enforce-plugin-boundary-in-ci).
+ */
+function isModuleSpecifier(n) {
+  const p = n.parent;
+  if (!p) return false;
+  if ((ts.isImportDeclaration(p) || ts.isExportDeclaration(p)) && p.moduleSpecifier === n) return true;
+  if (ts.isExternalModuleReference(p) || (ts.isModuleDeclaration(p) && p.name === n)) return true;
+  if (ts.isLiteralTypeNode(p) && p.parent && ts.isImportTypeNode(p.parent)) return true;
+  return ts.isCallExpression(p) && p.arguments[0] === n && isSpecifierCallee(p.expression);
+}
+
+/** `import(...)`, `require(...)`, `vi|jest.(do)?mock|unmock|importActual|requireActual(...)`. */
+function isSpecifierCallee(callee) {
+  if (callee.kind === ts.SyntaxKind.ImportKeyword) return true;
+  if (ts.isIdentifier(callee)) return callee.text === "require";
+  return ts.isPropertyAccessExpression(callee) && MOCK_CALL.test(callee.getText());
+}
+
+/**
+ * String-literal texts (plain + no-substitution template + template heads/spans) with their line.
+ * `skipSpecifiers` drops module specifiers (see `isModuleSpecifier`).
+ */
+function stringLiterals(rel, content, { skipSpecifiers = false } = {}) {
   const kind = rel.endsWith(".tsx") || rel.endsWith(".jsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const sf = ts.createSourceFile(rel, content, ts.ScriptTarget.Latest, true, kind);
   const out = [];
   const visit = (n) => {
     if (
-      ts.isStringLiteral(n) ||
-      ts.isNoSubstitutionTemplateLiteral(n) ||
-      ts.isTemplateHead(n) ||
-      ts.isTemplateMiddle(n) ||
-      ts.isTemplateTail(n)
+      (ts.isStringLiteral(n) ||
+        ts.isNoSubstitutionTemplateLiteral(n) ||
+        ts.isTemplateHead(n) ||
+        ts.isTemplateMiddle(n) ||
+        ts.isTemplateTail(n)) &&
+      !(skipSpecifiers && isModuleSpecifier(n))
     ) {
       out.push({ literal: n.text, line: sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1 });
     }
@@ -398,6 +471,190 @@ export function reconcileLiterals(hits, rows) {
     if (!seen.has(key(r))) lines.push(`STALE literal allowlist row ${r.file} "${r.literal}" — no such literal any more, delete it`);
   }
   return lines;
+}
+
+// ── Plugin-literal check (enforce-plugin-boundary-in-ci D2/D4/D5) ────
+export const SEED_REASON = "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep";
+const LITERAL_DISPOSITIONS = new Set(["keep", "fix"]);
+const NAMESPACE_SEPARATORS = [".", ":", "-", "_"];
+
+/** Every name a plugin is known by, from manifests and package.json: `{ id, exact: Set, prefixes, route }[]`. */
+function pluginNames(root) {
+  return loadPackages(root)
+    .filter((p) => p.isPlugin && p.id)
+    .map((p) => ({
+      id: p.id,
+      exact: new Set([p.id, ...p.customTypes, ...(p.name ? [p.name] : [])]),
+      prefixes: [...NAMESPACE_SEPARATORS.map((s) => `${p.id}${s}`), `plugin.${p.id}.`],
+      route: `/api/plugins/${p.id}`,
+    }));
+}
+
+/** The id of the first plugin a literal text names, or null (design D5; case-sensitive). */
+function namedPlugin(text, plugins) {
+  if (!text) return null;
+  for (const p of plugins) {
+    if (p.exact.has(text) || p.prefixes.some((x) => text.startsWith(x))) return p.id;
+    let i = text.indexOf(p.route);
+    while (i !== -1) {
+      const next = text[i + p.route.length];
+      if (next === undefined || next === "/" || next === "?" || next === "`") return p.id;
+      i = text.indexOf(p.route, i + 1);
+    }
+  }
+  return null;
+}
+
+/** Every core literal naming a plugin: `{ file, line, literal, id }`, sorted by file then line. */
+export function findPluginLiterals(root) {
+  const plugins = pluginNames(root);
+  if (plugins.length === 0) return [];
+  const out = [];
+  for (const rel of walk(path.join(root, PACKAGES), root)) {
+    if (!isLiteralScope(rel)) continue;
+    for (const { literal, line } of stringLiterals(rel, fs.readFileSync(path.join(root, rel), "utf8"), { skipSpecifiers: true })) {
+      const id = namedPlugin(literal, plugins);
+      if (id) out.push({ file: rel, line, literal, id });
+    }
+  }
+  return out.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
+}
+
+const literalKey = (r) => `${r.file}\u0000${r.literal}`;
+const fmtLiteral = (s) => JSON.stringify(s.length > 80 ? `${s.slice(0, 80)}…` : s);
+
+/** Hits grouped per `(file, literal)` → `Map<key, hit[]>`. */
+function groupHits(hits) {
+  const groups = new Map();
+  for (const h of hits) groups.set(literalKey(h), [...(groups.get(literalKey(h)) ?? []), h]);
+  return groups;
+}
+
+/** Throws (script error) on a malformed plugin-literal row, naming it. */
+function validatePluginLiteralRows(rows) {
+  for (const r of rows) {
+    const name = `${r?.file} ${JSON.stringify(r?.literal)}`;
+    if (typeof r?.file !== "string" || typeof r?.literal !== "string") throw new Error(`pluginLiteralRows: row ${name} needs "file" and "literal"`);
+    if (!Number.isInteger(r.count) || r.count < 1) throw new Error(`pluginLiteralRows: row ${name} needs a positive integer "count"`);
+    if (typeof r.reason !== "string" || !r.reason.trim() || r.reason === PLACEHOLDER) {
+      throw new Error(`pluginLiteralRows: row ${name} needs a non-placeholder "reason"`);
+    }
+    if (!LITERAL_DISPOSITIONS.has(r.disposition)) throw new Error(`pluginLiteralRows: row ${name} has disposition ${JSON.stringify(r.disposition)} (keep | fix)`);
+  }
+}
+
+/** Compare plugin-literal hits with counted `pluginLiteralRows` → NEW (above count) / STALE (below) lines. */
+export function reconcilePluginLiterals(hits, rows) {
+  const lines = [];
+  const groups = groupHits(hits);
+  const rowByKey = new Map(rows.map((r) => [literalKey(r), r]));
+  for (const [key, group] of groups) {
+    const allowed = rowByKey.get(key)?.count ?? 0;
+    for (const h of group.slice(allowed)) {
+      lines.push(
+        `NEW plugin-literal ${h.file}:${h.line} ${fmtLiteral(h.literal)} — core names plugin "${h.id}" (${group.length} found, ${allowed} allowlisted); move it into the plugin or a generic seam`,
+      );
+    }
+  }
+  for (const r of rows) {
+    const found = groups.get(literalKey(r))?.length ?? 0;
+    if (found < r.count) lines.push(`STALE plugin-literal row ${r.file} ${fmtLiteral(r.literal)} — count ${r.count}, found ${found}; lower the count or delete the row`);
+  }
+  return lines;
+}
+
+/** Rewrite `pluginLiteralRows` from current hits: counts refreshed, annotations kept, new hits seeded as `fix`. */
+function rebaselinePluginLiterals(hits, rows) {
+  const old = new Map(rows.map((r) => [literalKey(r), r]));
+  return [...groupHits(hits)]
+    .map(([key, group]) => {
+      const { file, literal } = group[0];
+      const prev = old.get(key);
+      return { file, literal, count: group.length, reason: prev?.reason ?? SEED_REASON, disposition: prev?.disposition ?? "fix", ...prev, count: group.length };
+    })
+    .sort((a, b) => a.file.localeCompare(b.file) || a.literal.localeCompare(b.literal));
+}
+
+/** Optional `pluginLiteralRows` (`{ file, literal, count, reason, disposition }`). */
+function loadPluginLiteralRows(file) {
+  if (!fs.existsSync(file)) return [];
+  const rows = readJson(file)?.pluginLiteralRows;
+  if (rows === undefined) return [];
+  if (!Array.isArray(rows)) throw new Error(`${file}: "pluginLiteralRows" must be an array`);
+  return rows;
+}
+
+// ── Edge dispositions (D6), strict debt (D1) and debt-only-shrinks (D3) ──
+const EDGE_DISPOSITIONS = new Set(["integration-keep", "fix"]);
+const canKeep = (edge) => edge.kind === "test" || (edge.kind === "pkg" && edge.field === "devDependencies");
+
+/** Throws (script error) on an edge row whose disposition is neither `integration-keep` nor `fix`. */
+function validateEdgeDispositions(rows) {
+  for (const r of rows) {
+    if (!r.disposition || r.disposition === PLACEHOLDER) continue; // reported as UNANNOTATED
+    if (!EDGE_DISPOSITIONS.has(r.disposition)) {
+      throw new Error(`allowlist row ${fmtEdge(r)} has disposition ${JSON.stringify(r.disposition)} (integration-keep | fix)`);
+    }
+  }
+}
+
+/** `integration-keep` rows on an edge that is not a test or devDependencies edge → violation lines. */
+export function invalidKeeps(edges, rows) {
+  const edgeByKey = new Map(edges.map((e) => [rowKey(e), e]));
+  return rows
+    .filter((r) => r.disposition === "integration-keep" && edgeByKey.has(rowKey(r)) && !canKeep(edgeByKey.get(rowKey(r))))
+    .map((r) => {
+      const e = edgeByKey.get(rowKey(r));
+      return `INVALID-KEEP allowlist entry ${fmtEdge(e)}${e.field ? ` (${e.field})` : ""} — integration-keep is only for test edges and devDependencies; fix the edge or mark it fix`;
+    });
+}
+
+/** Strict mode: every matching `fix` row (edge or plugin literal) is remaining debt. */
+export function strictDebt(edges, rows, hits, literalRows) {
+  const edgeKeys = new Set(edges.map(rowKey));
+  const groups = groupHits(hits);
+  return [
+    ...rows.filter((r) => r.disposition === "fix" && edgeKeys.has(rowKey(r))).map((r) => `DEBT edge ${fmtEdge(r)} — disposition fix: remove the edge`),
+    ...literalRows
+      .filter((r) => r.disposition === "fix" && groups.has(literalKey(r)))
+      .map((r) => `DEBT plugin-literal ${r.file} ${fmtLiteral(r.literal)} ×${groups.get(literalKey(r)).length} — disposition fix: move it into the plugin or justify keep`),
+  ];
+}
+
+/** Read a base allowlist for `--debt-base`; any failure is a script error naming the file. */
+function loadDebtBase(file) {
+  let json;
+  try {
+    json = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch (e) {
+    throw new Error(`--debt-base ${file} unreadable: ${String(e?.message ?? e).split("\n")[0]}`);
+  }
+  if (!json || typeof json !== "object" || !Array.isArray(json.rows ?? [])) throw new Error(`--debt-base ${file}: expected {"rows": [...]}`);
+  return json;
+}
+
+/**
+ * Debt only shrinks (D3): a `fix` row absent from the base, or a `fix` plugin-literal row whose count
+ * grew, fails. keep / integration-keep rows, `literalRows` and `hostRootImports` are not compared. A base
+ * without a `pluginLiteralRows` key skips the literal comparison (bootstrap).
+ */
+export function debtGrowth(base, rows, literalRows) {
+  const baseEdges = new Set((base.rows ?? []).map(rowKey));
+  const edgeLines = rows
+    .filter((r) => r.disposition === "fix" && !baseEdges.has(rowKey(r)))
+    .map((r) => `DEBT-GROWTH edge row ${fmtEdge(r)} added as fix — remove the edge`);
+  // Bootstrap: a base without the key predates the literal check (D3).
+  if (!Array.isArray(base.pluginLiteralRows)) return edgeLines;
+  const baseLit = new Map(base.pluginLiteralRows.map((r) => [literalKey(r), r]));
+  return [...edgeLines, ...literalRows.filter((r) => r.disposition === "fix").flatMap((r) => literalGrowth(r, baseLit.get(literalKey(r))))];
+}
+
+/** One `fix` plugin-literal row against its base row (or none) → 0 or 1 DEBT-GROWTH line. */
+function literalGrowth(r, prev) {
+  const name = `${r.file} ${fmtLiteral(r.literal)}`;
+  if (!prev) return [`DEBT-GROWTH plugin-literal row ${name} added as fix — remove the literal or justify keep`];
+  const before = prev.count ?? 0;
+  return r.count > before ? [`DEBT-GROWTH plugin-literal row ${name} count ${r.count} > base ${before}`] : [];
 }
 
 /** Optional `literalRows` (`{ file, literal, reason }`). */
@@ -462,10 +719,12 @@ function report(result) {
 }
 
 function parseArgs(argv) {
-  const opts = { root: DEFAULT_ROOT, allowlist: null, noAllowlist: false, writeBaseline: false };
+  const opts = { root: DEFAULT_ROOT, allowlist: null, noAllowlist: false, writeBaseline: false, strict: false, debtBase: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--root") opts.root = path.resolve(argv[++i]);
+    else if (a === "--strict") opts.strict = true;
+    else if (a === "--debt-base") opts.debtBase = path.resolve(argv[++i]);
     else if (a === "--allowlist") opts.allowlist = path.resolve(argv[++i]);
     else if (a === "--no-allowlist") opts.noAllowlist = true;
     else if (a === "--write-baseline") opts.writeBaseline = true;
@@ -475,34 +734,59 @@ function parseArgs(argv) {
   return opts;
 }
 
-function writeBaseline(file, edges) {
+function writeBaseline(file, edges, pluginHits) {
   const rows = rebaseline(edges, loadRows(file));
   const hostRootImports = loadHostRows(file);
   const literalRows = loadLiteralRows(file);
+  // Always written, even empty: a base without the key skips the debt comparison (bootstrap only, D3).
+  const pluginLiteralRows = rebaselinePluginLiterals(pluginHits, loadPluginLiteralRows(file));
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const body = { rows, ...(hostRootImports.length ? { hostRootImports } : {}), ...(literalRows.length ? { literalRows } : {}) };
+  const body = {
+    rows,
+    ...(hostRootImports.length ? { hostRootImports } : {}),
+    ...(literalRows.length ? { literalRows } : {}),
+    pluginLiteralRows,
+  };
   fs.writeFileSync(file, `${JSON.stringify(body, null, 2)}\n`);
   return rows;
 }
 
 function main(argv) {
   const opts = parseArgs(argv);
+  const debtBase = opts.debtBase ? loadDebtBase(opts.debtBase) : null;
+  // Unique ids: every mode, before the baseline write, never allowlistable (D6).
+  const duplicates = findDuplicateIds(opts.root);
+  if (duplicates.length) {
+    console.error(duplicates.join("\n"));
+    console.error(`plugin boundary: ${duplicates.length} duplicate plugin id(s).`);
+    return 1;
+  }
   const edges = findEdges(opts.root);
+  const pluginHits = findPluginLiterals(opts.root);
   if (opts.writeBaseline) {
-    const rows = writeBaseline(opts.allowlist, edges);
+    const rows = writeBaseline(opts.allowlist, edges, pluginHits);
     console.log(`plugin boundary: wrote ${rows.length} row(s) to ${path.relative(opts.root, opts.allowlist)}`);
     return 0;
   }
   const rows = opts.noAllowlist ? [] : loadRows(opts.allowlist);
   const hostRows = opts.noAllowlist ? [] : loadHostRows(opts.allowlist);
   const literalRows = opts.noAllowlist ? [] : loadLiteralRows(opts.allowlist);
+  const pluginRows = opts.noAllowlist ? [] : loadPluginLiteralRows(opts.allowlist);
+  validateEdgeDispositions(rows);
+  validatePluginLiteralRows(pluginRows);
   const lines = [
     ...report(reconcile(edges, rows)),
+    ...invalidKeeps(edges, rows),
     ...reconcileHostRoot(findHostRootImports(opts.root), hostRows, runtimeVersion(opts.root)),
     ...reconcileLiterals(findFlowLiterals(opts.root), literalRows),
+    ...reconcilePluginLiterals(pluginHits, pluginRows),
+    ...(debtBase ? debtGrowth(debtBase, rows, pluginRows) : []),
+    ...(opts.strict ? strictDebt(edges, rows, pluginHits, pluginRows) : []),
   ];
   if (lines.length === 0) {
-    console.log(`plugin boundary: OK — ${edges.length} allowlisted edge(s), ${hostRows.length} host-import row(s)`);
+    console.log(
+      `plugin boundary: OK — ${edges.length} allowlisted edge(s), ${pluginRows.length} plugin literal row(s), ${hostRows.length} host-import row(s)${opts.strict ? " (strict)" : ""}`,
+    );
     return 0;
   }
   console.error(lines.join("\n"));

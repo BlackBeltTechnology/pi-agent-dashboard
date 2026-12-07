@@ -1412,6 +1412,8 @@ See change: `add-served-build-coherence-and-hash-parity`.
 
 Plugins separable from core. Core imports no plugin. Plugin client reaches stock dashboard at runtime. Detail: `docs/runtime-plugin-clients.md`, `docs/plugin-seams.md`, `docs/publishing-plugins.md`, `docs/plugin-ui-primitives.md`.
 
+**Boundary gate.** `scripts/check-plugin-boundary.mjs`: edge check + plugin-literal check (`pluginLiteralRows`) + unique manifest ids. Default counted ratchet; `--strict` on develop push + nightly; `--debt-base` on PRs. Edge `integration-keep` only on test / `devDependencies` pkg edges. Rules: `docs/publishing-plugins.md` § Core / plugin boundary gate.
+
 **Discovery sources.** `discoverPlugins()` (`packages/dashboard-plugin-runtime/src/server/loader.ts`). `source` on `DiscoveredPlugin` + `PluginStatus`.
 
 | Priority | `source` | Location |

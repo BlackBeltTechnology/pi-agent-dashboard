@@ -297,6 +297,31 @@ Breaking for plugin authors (change `strip-only-native-ts-loader`). Dashboard se
 - Non-erasable plugin fails to load in isolation; error names the file.
 - CI gate `scripts/verify-plugin-install-load.mjs` loads plugins under the native loader.
 
+## Core / plugin boundary gate
+
+`scripts/check-plugin-boundary.mjs`. Core (`packages/*` non-plugin) SHALL NOT import or name a plugin. Runs in CI unit job + nightly.
+
+**Plugin-literal rule.** Scope: `packages/{client,server,extension,shared}/src`, non-test, non-`*.d.ts`, not `packages/client/src/generated/**`. Module specifiers excluded (edges, not literals). Hit when a string literal:
+- equals a manifest id, claim `customType`, or plugin package name;
+- starts `<id>.`, `<id>:`, `<id>-`, `<id>_`, or `plugin.<id>.`;
+- contains `/api/plugins/<id>` followed by `/`, `?`, `` ` ``, or end.
+
+Case-sensitive. Names read from manifests every run.
+
+**Unique-id rule.** Two plugin packages declaring one manifest id → fail every mode (incl. `--write-baseline`). Not allowlistable. Pick a unique id.
+
+**Edge-disposition rule.** Edge rows: `disposition` `integration-keep` | `fix` only. `integration-keep` only on `test` edges and `devDependencies` `pkg` edges; else INVALID-KEEP. Plugin in several dependency fields → most production-like field counts (`dependencies` > `peerDependencies` > `optionalDependencies` > `devDependencies`).
+
+**Literal rows.** `pluginLiteralRows` in `scripts/plugin-boundary-allowlist.json`: `{file, literal, count, reason, disposition}`, `disposition` `keep` | `fix`, keyed `(file, literal)`. Hits above `count` → NEW (fail). Hits below → STALE (fail).
+
+**Modes.**
+- default: counted ratchet. NEW / STALE fail.
+- `--strict`: also fail on matching `fix` rows. Runs on develop push + nightly.
+- `--debt-base <file>`: PRs. Fail on `fix` row absent from base allowlist, or grown `fix` count. `keep` rows not compared (new `keep` rows need reason, visible in review). Base without `pluginLiteralRows` key → literal comparison skipped (bootstrap).
+- `--write-baseline`: rewrites allowlist. New literal hits seeded `fix`. Key always written.
+
+**Plugin authors.** Pick a unique id (avoid common words: `browser`, `team`, `kb`). Core must not name your plugin.
+
 ## Verification checklist
 
 - [ ] `node scripts/sync-versions.js` exits 0 with "Lockstep invariant OK"

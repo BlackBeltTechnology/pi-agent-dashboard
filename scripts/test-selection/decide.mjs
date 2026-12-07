@@ -13,8 +13,13 @@
  *   edited, `includeSlowTier` is set (nightly, workflow_dispatch), or the full
  *   selection was forced by a selector failure (fail open).
  *
- * Deselection happens for exactly two reasons: the graph proves a test
- * unaffected, or the file is on the slow-tier manifest. Every other kind of
+ * Trigger-only files (`trigger-only.json`) skip the always-run layer only;
+ * every other layer still selects them. A listed file no other layer selects
+ * is reported in `triggerOnlySkipped`. See change: enforce-plugin-boundary-in-ci (D7).
+ *
+ * Deselection happens for exactly three reasons: the graph proves a test
+ * unaffected, the file is on the slow-tier manifest, or it is trigger-only and
+ * only the always-run layer would pick it. Every other kind of
  * uncertainty widens the selection. See change: purge-low-signal-tests (D4).
  */
 
@@ -158,7 +163,8 @@ export function assignShards(files, timings, shardCount = SHARD_COUNT) {
  * @param {boolean} [input.includeSlowTier] keep every slow-tier file (nightly, workflow_dispatch)
  * @param {object} input.index              { tests, openModules, globalInputs, leafErrors }
  *   tests[path] = { deps: string[], phase: "parallel"|"real-process", locations: string[], gated: boolean }
- * @param {object} input.data               { triggers, coveredElsewhere, slowTier }
+ * @param {object} input.data               { triggers, coveredElsewhere, slowTier, triggerOnly? }
+ *                                          (`triggerOnly` defaults to [] so inline data and the fail-open default work)
  * @param {Record<string, number>} input.timings
  * @param {number} [input.shardCount]
  * @param {string[]} [input.budgetFiles]    git-tracked budget files (filename scan; never from the index)
@@ -169,6 +175,8 @@ export function decide({ changed, forceFull = null, failureForced = false, inclu
   const changedSet = new Set(changed);
   const globalInputs = new Set(index.globalInputs ?? []);
   const slowTier = new Set(data.slowTier ?? []);
+  const triggerOnly = new Set(data.triggerOnly ?? []);
+  const triggerOnlyCandidates = [];
   const openModules = new Set(index.openModules ?? []);
 
   let fullReason = forceFull;
@@ -196,7 +204,12 @@ export function decide({ changed, forceFull = null, failureForced = false, inclu
       if ([t, ...tests[t].deps].some((d) => openModules.has(d) && changedLocs.has(locationOf(d)))) add(t, "open-edge");
     }
     // Layer: always-run — tests with no local deps run on every diff.
-    for (const t of allTests) if (tests[t].deps.length === 0) add(t, "always");
+    // Trigger-only files skip this layer (design D7 of enforce-plugin-boundary-in-ci).
+    for (const t of allTests) {
+      if (tests[t].deps.length !== 0) continue;
+      if (triggerOnly.has(t)) triggerOnlyCandidates.push(t);
+      else add(t, "always");
+    }
     // Layer: path literal — a test naming a location that holds a changed file.
     for (const t of allTests) {
       const locs = tests[t].locations ?? [];
@@ -238,6 +251,8 @@ export function decide({ changed, forceFull = null, failureForced = false, inclu
   }
 
   const mode = fullReason ? "full" : "affected";
+  // A skip is recorded only when no other layer selected the file (and never in full mode).
+  const triggerOnlySkipped = mode === "full" ? [] : triggerOnlyCandidates.filter((t) => !(t in selected)).sort();
   const slowTierDeselected = [];
   if (mode === "full") {
     for (const k of Object.keys(selected)) delete selected[k];
@@ -266,6 +281,7 @@ export function decide({ changed, forceFull = null, failureForced = false, inclu
   for (const layer of LAYERS) counts[COUNT_KEY[layer]] = 0;
   for (const layer of Object.values(selected)) if (COUNT_KEY[layer]) counts[COUNT_KEY[layer]]++;
   counts.slowTierDeselected = slowTierDeselected.length;
+  counts.triggerOnlySkipped = triggerOnlySkipped.length;
 
   const sortedSelected = {};
   for (const t of sel) sortedSelected[t] = selected[t];
@@ -286,6 +302,7 @@ export function decide({ changed, forceFull = null, failureForced = false, inclu
     leafErrors: index.leafErrors ?? [],
     openEdges: [...openModules].filter((m) => reached.has(m) || m in tests).sort(),
     slowTierDeselected,
+    triggerOnlySkipped,
     unknownTimingShare: shardResult.unknownTimingShare,
   };
 }

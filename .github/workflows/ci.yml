@@ -308,13 +308,28 @@ jobs:
       - name: Assert the built client exists (bundle-budget tests need it)
         if: steps.shard.outputs.empty != 'true'
         run: test -f packages/client/dist/index.html || { echo "::error::packages/client/dist/index.html missing — bundle-budget tests would pass vacuously"; exit 1; }
+      # Plugin-boundary debt only shrinks on pull requests: when this shard runs the real-tree wrapper (or the
+      # selection is not enumerated), fetch the base branch so the wrapper reads its allowlist for --debt-base.
+      # The wrapper fails closed if the read fails. See change: enforce-plugin-boundary-in-ci (D3).
+      - name: Plugin-boundary base allowlist (pull requests)
+        if: github.event_name == 'pull_request' && steps.shard.outputs.empty != 'true'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "${{ steps.shard.outputs.enumerated }}" != "true" ] || grep -qxF 'scripts/__tests__/plugin-boundary-real-tree.test.mjs' assigned.txt; then
+            git fetch --no-tags --depth=1 origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+            echo "PLUGIN_BOUNDARY_BASE=origin/${BASE_REF}" >> "$GITHUB_ENV"
+          fi
       - name: vitest (assigned files)
         if: steps.shard.outputs.empty != 'true'
         # The shard runs the slow tier: the selector already decided which slow files are assigned
         # (edited ones on a PR, all on dispatch), and the `--shard` fallback fails open.
         # See change: purge-low-signal-tests (D5).
+        # PLUGIN_BOUNDARY_STRICT: a develop push runs the plugin-boundary gate --strict; red while `fix` debt
+        # remains, by design. See change: enforce-plugin-boundary-in-ci (D1).
         env:
           RUN_SLOW_TESTS: "1"
+          PLUGIN_BOUNDARY_STRICT: ${{ github.event_name == 'push' && '1' || '' }}
         run: |
           if [ "${{ steps.shard.outputs.enumerated }}" = "true" ]; then
             mapfile -t FILES < assigned.txt

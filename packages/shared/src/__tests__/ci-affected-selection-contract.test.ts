@@ -207,6 +207,30 @@ describe("ci.yml — slow tier is opt-in per path (purge-low-signal-tests: E13, 
     expect(step?.run).toContain("--shard=${{ matrix.shard }}/4");
   });
 
+  // change: enforce-plugin-boundary-in-ci (test-plan E28, design D1/D3)
+  it("E28: the unit vitest step sets PLUGIN_BOUNDARY_STRICT only on push", () => {
+    const step = steps("unit").find((s) => s.name === "vitest (assigned files)") as (Step & { env?: Record<string, string> }) | undefined;
+    expect(step?.env?.["PLUGIN_BOUNDARY_STRICT"]).toBe("${{ github.event_name == 'push' && '1' || '' }}");
+    for (const [name, job] of Object.entries(CI.jobs)) {
+      const others = (job.steps ?? []).filter((s) => !(name === "unit" && s.name === "vitest (assigned files)"));
+      expect(JSON.stringify(others), name).not.toMatch(/PLUGIN_BOUNDARY_STRICT/);
+    }
+  });
+
+  it("E28: on pull requests only, a shard running the real-tree wrapper (or unenumerated) fetches the base and sets PLUGIN_BOUNDARY_BASE", () => {
+    const list = steps("unit");
+    const i = list.findIndex((s) => /PLUGIN_BOUNDARY_BASE/.test(s.run ?? ""));
+    expect(i, "a unit step sets PLUGIN_BOUNDARY_BASE").toBeGreaterThan(-1);
+    const step = list[i];
+    expect(step.if).toContain("github.event_name == 'pull_request'");
+    expect(step.run).toContain('[ "${{ steps.shard.outputs.enumerated }}" != "true" ]');
+    expect(step.run).toContain("scripts/__tests__/plugin-boundary-real-tree.test.mjs' assigned.txt");
+    expect(step.run).toMatch(/git fetch --no-tags --depth=1 origin/);
+    expect(step.run).toContain('echo "PLUGIN_BOUNDARY_BASE=origin/${BASE_REF}" >> "$GITHUB_ENV"');
+    expect(i).toBeLessThan(list.findIndex((s) => s.name === "vitest (assigned files)"));
+    expect(CODE.match(/PLUGIN_BOUNDARY_BASE/g)).toHaveLength(1);
+  });
+
   it("E13: no other ci.yml job sets the lane switch", () => {
     for (const [name, job] of Object.entries(CI.jobs)) {
       if (name === "unit") continue;
