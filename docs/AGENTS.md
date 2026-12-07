@@ -22,6 +22,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `ci.agent.md` | Pull-only map for `ci.md`: selection, budget lane, rerun-once. → see `ci.md`. |
 | `code-quality.md` | Biome ratchet. Rules graduate one-way off→warn→error; cleanup lands first, severity flip second. CodeQL ratchet section. → see `code-quality.md.AGENTS.md` |
 | `codeql-baseline.json` | (repo root) CodeQL ratchet baseline; edit via `scripts/codeql-local.mjs`. → see `codeql-baseline.json.AGENTS.md` |
+| `context-manager.md` | Context manager kernel guide. Flag `PI_CONTEXT_MANAGER` / `context_manager.json` (default off), states `disabled`/`refused`/`active`, scopes, `context_search`/`context_get`, pinned `context` section, hook chassis + registry flow (Mermaid), `/context status`/`purge`, floor calibration (`calibrate-floor.ts`), dogfood, rollback. See change: context-manager-kernel. |
 | `context-mode-roi-report.md` | ROI analysis. context-mode MCP plugin vs kb extension. Verdict: trim not drop. → see `context-mode-roi-report.md.AGENTS.md` |
 | `context-mode-roi-report.pdf` | Rendered PDF of context-mode-roi-report.md. 13 pages. Built via document-converter facade (DOCX) + LibreOffice (DOCX→PDF). |
 | `craft-apps.md` | ArtCraft craft apps (13) headless via `pi-craft`. Provision `<CRAFT_HOME>/<app>/<v>/`;… → see `craft-apps.md.AGENTS.md` |
