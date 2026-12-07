@@ -261,7 +261,7 @@ test.describe("Stop on a ghost background row (L3, producer >= 0.8.0)", () => {
     const lane = page.getByTestId("composer-dock-lane-processes");
     await expect(lane).toBeVisible({ timeout: 60_000 });
     if ((await lane.getAttribute("data-open")) !== "true") await lane.locator('[data-dock-toggle="processes"]').click();
-    const row = lane.getByTestId("composer-dock-row").filter({ hasText: "faux background child" });
+    const row = lane.getByTestId("background-dock-row").filter({ hasText: "faux background child" });
     await expect(row).toHaveCount(1, { timeout: 60_000 });
     const href = await row.getByRole("link", { name: /^Open subagent / }).getAttribute("href");
     // The child (~6 s) ends in the session; its end frames never reach the page.
@@ -269,7 +269,7 @@ test.describe("Stop on a ghost background row (L3, producer >= 0.8.0)", () => {
     await expect(row).toHaveCount(1);
 
     await row.getByRole("button", { name: /^Stop subagent / }).click();
-    await expect(row.getByTestId("composer-dock-row-meta")).toHaveText("Stopping…");
+    await expect(row.getByTestId("background-dock-row-stop-feedback")).toHaveText("Stopping…");
     await expect(row).toHaveCount(0, { timeout: 2_000 });
     expect(aborts, "no session abort was sent").toEqual([]);
     await page.goto(href!);

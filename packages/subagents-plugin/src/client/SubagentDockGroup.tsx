@@ -17,14 +17,15 @@
  *     `SubagentDockRow` per subagent: name, task, `role · steps`, elapsed,
  *     Stop (when `stoppable`) and Open → `/session/:sid/subagent/:aid`. Status
  *     `created` shows `pending` and no elapsed time. Background: one
- *     `BackgroundAgentRow` (state icon, one latest line, no steps), asking rows
- *     first in a sticky wrapper (background-subagent-ux D4).
+ *     `DockRosterRow` (the chat cards' roster row + dock-owned elapsed and Stop,
+ *     no steps), asking rows first in a wrapper pinned from `md` up
+ *     (background-subagent-ux D4; dock-background-roster-rows D1, D4).
  *
  * `useSessionSubagents` can index one state under two keys (`id` and
  * `agentSessionId`), so rows are deduped by `state.id`.
  *
  * See change: add-composer-dock (task 3.3, design D4);
- * show-background-subagents-in-dock (D3, D4).
+ * show-background-subagents-in-dock (D3, D4); dock-background-roster-rows (D1, D4).
  */
 import { ComposerDockRow, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type { SlotProps } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-props.js";
@@ -36,14 +37,8 @@ import { mdiOpenInNew, mdiRobotOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { useEffect, useMemo, useRef } from "react";
 import { Link } from "wouter";
-import {
-  BackgroundAgentRow,
-  DOCK_STOP_BUTTON_CLASS,
-  queuePositionOf,
-  stopMeta,
-  typeLabel,
-  viewOfSubagent,
-} from "./BackgroundAgentRow.js";
+import { DOCK_STOP_BUTTON_CLASS, queuePositionOf, stopMeta, typeLabel } from "./BackgroundAgentRow.js";
+import { DockRosterRow } from "./DockRosterRow.js";
 import { useSessionSubagents } from "./pluginState.js";
 import { isBackgroundSubagent, type PluginSubagentState } from "./sessionEventReducer.js";
 import { clearSubagentStop, requestSubagentStop, useSubagentStopState } from "./subagentStop.js";
@@ -182,20 +177,21 @@ function useDockGroup({ session, mode, reportSummary }: DockGroupProps, backgrou
       </>
     );
   }
-  // Background rows (D4): asking rows first, pinned at the top of the group while the lane scrolls.
+  // Background rows (D4): asking rows first, pinned at the top of the group while the lane
+  // scrolls — from `md` up only, so a tall asking row never fills a phone lane.
   const asking = active.filter((s) => (s as PluginSubagentState).asking);
   const rest = active.filter((s) => !(s as PluginSubagentState).asking);
   return (
     <>
       {asking.length > 0 && (
-        <div data-testid="background-asking-pinned" className="sticky top-0 z-[1] bg-[var(--bg-secondary)]">
+        <div data-testid="background-asking-pinned" className="bg-[var(--bg-secondary)] md:sticky md:top-0 md:z-[1]">
           {asking.map((sub) => (
-            <BackgroundAgentRow key={sub.id} sessionId={session.id} view={viewOfSubagent(sub)} />
+            <DockRosterRow key={sub.id} sessionId={session.id} sub={sub} subagents={all} />
           ))}
         </div>
       )}
       {rest.map((sub) => (
-        <BackgroundAgentRow key={sub.id} sessionId={session.id} view={viewOfSubagent(sub)} />
+        <DockRosterRow key={sub.id} sessionId={session.id} sub={sub} subagents={all} />
       ))}
     </>
   );
