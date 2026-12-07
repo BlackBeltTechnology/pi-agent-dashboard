@@ -10,9 +10,13 @@
 //     (section-missing and candidate markers); `neighbors` reads the graph in the shared worker; git passes
 //     through `kb_get`. Rendered untagged.
 // No retrieval runs on the session thread; nothing is thrown (a provider throw is a `failed` scope).
-// The abstention floor is task 10.4. See change: context-manager-kernel (tasks 3.6, 6.4, 9.10).
+// The abstention floor (K9): a scope whose FIRST hit's relevance is below its `retrieval.floor.<scope>` returns no
+//   hits (its list is otherwise untouched); every requested scope abstaining renders `(no confident match)` / `[]`.
+// See change: context-manager-kernel (tasks 3.6, 6.4, 9.10, 10.4).
 import { headingNodeName, type KbHit, renderHits } from "@blackbelt-technology/pi-dashboard-kb";
 import { Type } from "typebox";
+import { resolveFloor } from "./config.js";
+import { abstains, NO_CONFIDENT_MATCH } from "./floor.js";
 import { getRegistry } from "./registry.js";
 import {
   BUILDING_LINE,
@@ -108,6 +112,8 @@ function statusLineOf(scope: string, run: ScopeRun): string | undefined {
 interface ScopeRun extends ScopeSearchResult {
   /** `git` only: the provider's text and details, as returned. */
   git?: { text: string; details: Record<string, unknown> };
+  /** The scope's first hit was below its floor: its hits were dropped. */
+  abstained?: boolean;
 }
 interface SearchArgs {
   query: string;
@@ -193,11 +199,22 @@ function singleGit(git: { text: string; details: Record<string, unknown> }, ok: 
   return result(ok || !json ? git.text : `${git.text}\n[]`, { ...git.details, outcomes });
 }
 
+/** The floor (K9): a scope that returned hits abstains (no hits, `abstained`) when its first hit's relevance is below its floor. */
+function applyFloor(runs: Map<string, ScopeRun>, query: string, cwd: string): void {
+  for (const [scope, run] of runs) {
+    if ((run.outcome !== "ok" && run.outcome !== "stale") || !run.hits.length) continue;
+    if (abstains(run.hits[0].score, query, resolveFloor(cwd, scope))) runs.set(scope, { ...run, hits: [], abstained: true });
+  }
+}
+
+/** The body of an abstention: `(no confident match)`, json `[]`. */
+const abstainedBody = (json: boolean): string => (json ? "[]" : NO_CONFIDENT_MATCH);
+
 /** One scope's result for a single requested scope: untagged, as `kb_search` renders it. */
 function singleResult(scope: string, run: ScopeRun, json: boolean, outcomes: Record<string, ScopeOutcome>): ToolResult {
   if (run.git) return singleGit(run.git, run.outcome === "ok", json, outcomes);
   if (run.outcome === "ok" || run.outcome === "stale") {
-    const body = hitsBody(run.hits, json);
+    const body = run.abstained ? abstainedBody(json) : hitsBody(run.hits, json);
     const stale = run.outcome === "stale";
     return result(stale ? `${run.status ?? STALE_LINE}\n${body}` : body, { hits: run.hits.length, ...(stale ? { stale: true } : {}), outcomes });
   }
@@ -211,6 +228,7 @@ function fusedResult(scopes: string[], runs: Map<string, ScopeRun>, limit: numbe
     const line = statusLineOf(s, runs.get(s) as ScopeRun);
     return line === undefined ? [] : [`[${s}] ${line}`];
   });
+  if (scopes.every((s) => runs.get(s)?.abstained)) return result([...status, abstainedBody(json)].join("\n"), { hits: 0, outcomes });
   const page = fuse(
     scopes.map((s) => ({ scope: s, hits: ["ok", "stale"].includes(runs.get(s)?.outcome ?? "") ? (runs.get(s) as ScopeRun).hits : [] })),
     limit,
@@ -261,6 +279,7 @@ async function executeSearch(params: Record<string, unknown>, signal: AbortSigna
   stop.dispose();
   const outcomes = Object.fromEntries(scopes.map((s) => [s, runs.get(s)?.outcome ?? "cancelled"])) as Record<string, ScopeOutcome>;
   if (winner === "aborted" || signal?.aborted) return cancelledSearch(outcomes, json);
+  applyFloor(runs, query, call.cwd);
   return single ? singleResult(scopes[0], runs.get(scopes[0]) as ScopeRun, json, outcomes) : fusedResult(scopes, runs, limit, json, outcomes);
 }
 

@@ -2,10 +2,12 @@
 // Precedence: env PI_CONTEXT_MANAGER (`1` on, `0` off, anything else ignored) →
 // `<cwd>/.pi/dashboard/context_manager.json` → `~/.pi/dashboard/context_manager.json` → off.
 // Problems (an ignored env value, a malformed layer) warn once per process.
-// See change: context-manager-kernel (task 3.6).
+// `resolveFloor` reads `retrieval.floor.<scope>` from the same two layers (project first; default `{value: 0}`).
+// See change: context-manager-kernel (tasks 3.6, 10.4).
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { type Floor, NO_FLOOR, parseFloor } from "./floor.js";
 
 export const FLAG_ENV = "PI_CONTEXT_MANAGER";
 
@@ -41,6 +43,36 @@ function readLayer(file: string): boolean | undefined {
     warnOnce(`ignoring malformed config ${file}`);
     return undefined;
   }
+}
+
+/** A layer's parsed JSON object: undefined when the file is absent or malformed (warned). */
+function readLayerJson(file: string): Record<string, unknown> | undefined {
+  let text: string;
+  try {
+    text = readFileSync(file, "utf8");
+  } catch {
+    return undefined;
+  }
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return parsed !== null && typeof parsed === "object" ? (parsed as Record<string, unknown>) : undefined;
+  } catch {
+    warnOnce(`ignoring malformed config ${file}`);
+    return undefined;
+  }
+}
+
+/** The scope's floor for `cwd`: the first layer (project, then global) with a well-formed `retrieval.floor.<scope>`; a malformed entry is warned and skipped; default `{ value: 0 }` (never abstain). */
+export function resolveFloor(cwd: string, scope: string): Floor {
+  for (const dir of [cwd, homedir()]) {
+    const file = configPath(dir);
+    const entry = (readLayerJson(file)?.retrieval as { floor?: Record<string, unknown> } | undefined)?.floor?.[scope];
+    if (entry === undefined) continue;
+    const floor = parseFloor(entry);
+    if (floor) return floor;
+    warnOnce(`ignoring malformed retrieval.floor.${scope} in ${file}`);
+  }
+  return NO_FLOOR;
 }
 
 /** Resolve the flag for `cwd`. Reads the environment and both files each call (so every malformed layer is reported); flag edits apply at the next call. */
