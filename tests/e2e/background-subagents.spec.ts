@@ -34,6 +34,10 @@
  * within 45 s with no reload via the 30 s quiet reconcile. (The two "#F6"
  * titles are different change's rows; this one is test-plan #F6 of
  * background-subagent-ux.)
+ *
+ * dock-background-roster-rows (test-plan #F2, #F8): background rows are the roster
+ * row (`background-dock-row`), foreground rows stay `composer-dock-row`; `dockRow`
+ * matches both. The row now shows the streamed activity.
  */
 import type { Locator, Page } from "@playwright/test";
 import {
@@ -55,9 +59,12 @@ const FG_DESC = "faux foreground child";
 /** The dock's Processes lane (desktop layout). */
 const processesLane = (page: Page) => page.getByTestId("composer-dock-lane-processes");
 
-/** The dock row for `description`. */
+/** Dock row test ids: foreground `ComposerDockRow`, background roster row (dock-background-roster-rows D1). */
+const DOCK_ROW_SELECTOR = '[data-testid="composer-dock-row"], [data-testid="background-dock-row"]';
+
+/** The dock row (foreground or background) for `description`. */
 const dockRow = (page: Page, description: string) =>
-  processesLane(page).getByTestId("composer-dock-row").filter({ hasText: description });
+  processesLane(page).locator(DOCK_ROW_SELECTOR).filter({ hasText: description });
 
 /** Open the Processes lane body when it is collapsed. */
 async function openProcesses(page: Page): Promise<void> {
@@ -131,7 +138,9 @@ test.describe("background subagents (L3)", () => {
     const row = dockRow(page, BG_DESC);
     await expect(row.getByRole("button", { name: /^Stop subagent / })).toBeVisible();
     await expect(row.getByRole("link", { name: /^Open subagent / })).toBeVisible();
-    await expect(row).not.toContainText("tick-one");
+    // The roster row shows `task · activity`: the child's live activity (its bash tool call) reaches the row.
+    await expect(row.getByTestId("roster-row-detail")).toHaveText(/^faux background child · \S/, { timeout: 30_000 });
+    await expect(row.getByTestId("roster-pill")).toContainText("Running");
 
     await expect(page.getByText(SUBAGENT_BACKGROUND_TAIL).first()).toBeVisible({ timeout: 60_000 });
     // The child (~6 s) ends: the row leaves; the card never changes.
@@ -151,7 +160,9 @@ test.describe("background subagents (L3)", () => {
     await expect(headings).toHaveText(["Subagent", "Background subagent"]);
     // One row under each heading, in that order.
     const order = await lane.evaluate((el, [fg, bg]) => {
-      const nodes = [...el.querySelectorAll('[data-testid="composer-dock-group-heading"], [data-testid="composer-dock-row"]')];
+      const nodes = [
+        ...el.querySelectorAll('[data-testid="composer-dock-group-heading"], [data-testid="composer-dock-row"], [data-testid="background-dock-row"]'),
+      ];
       return nodes.map((n) =>
         n.getAttribute("data-testid") === "composer-dock-group-heading"
           ? `H:${n.textContent}`
@@ -255,8 +266,10 @@ test.describe("asking row pinned in the background group (L3, background-subagen
 
     const lane = processesLane(page);
     const pinned = lane.getByTestId("background-asking-pinned");
-    await expect(pinned.getByTestId("background-agent-row")).toHaveAttribute("data-state", "asking", { timeout: 60_000 });
-    await expect(lane.getByTestId("background-agent-row")).toHaveCount(7, { timeout: 60_000 });
+    await expect(pinned.getByTestId("background-dock-row")).toHaveAttribute("data-state", "asking", { timeout: 60_000 });
+    await expect(lane.getByTestId("background-dock-row")).toHaveCount(7, { timeout: 60_000 });
+    // Wide screen: the whole question shows, no phone toggle (dock-background-roster-rows #F8).
+    await expect(pinned.getByTestId("background-dock-row-question-toggle")).toHaveCount(0);
 
     // Scroll the lane's scroll container (nearest scrollable ancestor of the pinned
     // wrapper) to the bottom, then compare the pinned box with the container's top.

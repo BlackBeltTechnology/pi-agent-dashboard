@@ -1,19 +1,24 @@
 /**
  * RosterRow — the one row grammar of the plugin's chat cards (`AgentControl`,
- * `subagents:run`, `subagents:mail`). The composer dock keeps `BackgroundAgentRow`.
+ * `subagents:run`, `subagents:mail`) and of the composer dock's background rows
+ * (`DockRosterRow` wraps it with dock-owned elapsed + Stop).
  *
  * Full row: avatar, title (`displayName` → type → `bg-` id), mono `bg-` id, status pill,
  * Open, task, stats line, live activity, question callout, outcome block. The compact
  * row (running rows) is ONE line: avatar, title, id, pill, `task · activity`, Open.
  *
  * Open follows one rule (`resolveOpenAgent`, design D5): enabled only when exactly one
- * subagent in session state is selected, else disabled "Not loaded in this view".
+ * subagent in session state is selected, else disabled "Not loaded in this view". A view's
+ * `openDisabledReason` disables Open with that stated reason instead (the dock's queued rows).
+ *
+ * Inert `data-roster-id` / `data-roster-title` / `data-roster-question` hooks let a wrapper
+ * (the dock) style the id, title and question text; the row itself never reads them.
  *
  * Outcomes are model-authored: rendered only through the host `markdownContent`
  * primitive (untrusted-content policy) when expanded; the collapsed preview is plain
  * text. Questions, ids and headers are plain text nodes.
  *
- * See change: add-designed-subagent-cards (D1, D2, D5).
+ * See change: add-designed-subagent-cards (D1, D2, D5); dock-background-roster-rows (D3, D4).
  */
 import { type PillState, StatusPillView, useT, useUiPrimitive } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
@@ -119,6 +124,8 @@ export interface RosterView {
   outcome?: { text: string; failed?: boolean };
   /** Agent id Open navigates to; absent → Open disabled. */
   openAgentId?: string;
+  /** Set → Open disabled with this stated reason, whatever `openAgentId` holds. */
+  openDisabledReason?: string;
 }
 
 /** Display-only compact duration, e.g. `3m 56s`, `12s`. */
@@ -241,7 +248,7 @@ const OPEN_CLASS =
 
 function OpenControl({ sessionId, view }: { sessionId: string | undefined; view: RosterView }) {
   const t = useT();
-  if (sessionId && view.openAgentId) {
+  if (sessionId && view.openAgentId && !view.openDisabledReason) {
     const label = t("dockOpenSubagent", { name: view.title, task: view.task ?? "" }, "Open subagent {name}: {task}");
     return (
       <Link
@@ -255,14 +262,18 @@ function OpenControl({ sessionId, view }: { sessionId: string | undefined; view:
       </Link>
     );
   }
-  const notLoaded = t("rowNotLoaded", undefined, "Not loaded in this view");
+  const reason = view.openDisabledReason;
   return (
     <button
       type="button"
       disabled
       data-testid="roster-open-disabled"
-      aria-label={t("rowOpenNotLoaded", { name: view.title }, "Open subagent {name}: not loaded in this view")}
-      title={notLoaded}
+      aria-label={
+        reason
+          ? t("rowOpenDisabledReason", { name: view.title, reason }, "Open subagent {name}: {reason}")
+          : t("rowOpenNotLoaded", { name: view.title }, "Open subagent {name}: not loaded in this view")
+      }
+      title={reason ?? t("rowNotLoaded", undefined, "Not loaded in this view")}
       className="inline-flex shrink-0 cursor-not-allowed items-center rounded p-0.5 text-[var(--text-tertiary)] opacity-60"
     >
       <Icon path={mdiOpenInNew} size={0.55} aria-hidden="true" />
@@ -362,12 +373,17 @@ export function RosterRow({ sessionId, view, compact = false }: RosterRowProps) 
         <Avatar seed={seed} compact />
         <span
           data-testid="roster-row-title"
+          data-roster-title=""
           title={view.title}
           className="min-w-0 max-w-[40%] truncate font-medium text-[var(--text-primary)]"
         >
           {view.title}
         </span>
-        {showId && <span className="shrink-0 font-mono text-[11px] text-[var(--text-tertiary)]">{view.bgId}</span>}
+        {showId && (
+          <span data-roster-id="" className="shrink-0 font-mono text-[11px] text-[var(--text-tertiary)]">
+            {view.bgId}
+          </span>
+        )}
         <span className="shrink-0">
           <RosterPill view={view} />
         </span>
@@ -389,10 +405,14 @@ export function RosterRow({ sessionId, view, compact = false }: RosterRowProps) 
         <Avatar seed={seed} />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">
-            <span data-testid="roster-row-title" className="truncate text-sm font-medium text-[var(--text-primary)]">
+            <span data-testid="roster-row-title" data-roster-title="" className="truncate text-sm font-medium text-[var(--text-primary)]">
               {view.title}
             </span>
-            {showId && <span className="shrink-0 font-mono text-[11px] text-[var(--text-tertiary)]">{view.bgId}</span>}
+            {showId && (
+              <span data-roster-id="" className="shrink-0 font-mono text-[11px] text-[var(--text-tertiary)]">
+                {view.bgId}
+              </span>
+            )}
             {view.questionRef && (
               <span data-testid="roster-question-ref" className="shrink-0 font-mono text-[11px] text-[var(--text-tertiary)]">
                 {view.questionRef}
@@ -435,7 +455,7 @@ export function RosterRow({ sessionId, view, compact = false }: RosterRowProps) 
                   )}
                 </div>
                 {view.question.text && (
-                  <div data-testid="roster-question-text" className="mt-0.5 whitespace-pre-wrap break-words text-[var(--text-primary)]">
+                  <div data-testid="roster-question-text" data-roster-question="" className="mt-0.5 whitespace-pre-wrap break-words text-[var(--text-primary)]">
                     {view.question.text}
                     {view.question.partial && ` ${t("rowPartial", undefined, "(partial)")}`}
                   </div>
