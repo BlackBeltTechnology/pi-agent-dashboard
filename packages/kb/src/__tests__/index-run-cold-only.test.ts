@@ -191,20 +191,62 @@ describe("coldOnly", () => {
       expect(tempsLeft()).toEqual([]);
     });
 
-    it("no-hard-link fallback: lost after the rename removes our inode, and leaves a successor's file alone", async () => {
-      const gone = vi.fn().mockReturnValueOnce(true).mockReturnValueOnce(true).mockReturnValue(false); // before the link attempt, before the rename, after it
-      let res = await installIndex(builtTemp(), dbPath, { log: () => {}, linkSync: noLink }, { exclusive: true, stillOwner: gone });
+    it("no-hard-link filesystem (exclusive): fail safe — nothing renamed, nothing published, the target that appears after the check survives (review r8 B1a)", async () => {
+      const rename = vi.fn();
+      const log = vi.fn();
+      const owner = vi.fn(() => true);
+      // the target appears AFTER every existence check the build makes: a check-then-rename would replace it
+      const res = await installIndex(builtTemp(), dbPath, { log, linkSync: noLink, renameSync: rename, existsSync: () => false }, { exclusive: true, stillOwner: owner });
       expect(res.branch).toBe("exists");
-      expect(gone).toHaveBeenCalledTimes(3);
+      expect(rename).not.toHaveBeenCalled();
       expect(existsSync(dbPath)).toBe(false);
       expect(tempsLeft()).toEqual([]);
+      expect(log.mock.calls.map((c) => String(c[0])).join("\n")).toMatch(/install-failed=no-exclusive-publish/);
 
+      publishSuccessor();
+      const before = fingerprint();
+      const res2 = await installIndex(builtTemp(), dbPath, { log: () => {}, linkSync: noLink, renameSync: rename, existsSync: () => false }, { exclusive: true, stillOwner: () => true });
+      expect(res2.branch).toBe("exists");
+      expect(rename).not.toHaveBeenCalled();
+      expect(fingerprint()).toBe(before);
+    });
+
+    // review r8 B1b: the lost-owner cleanup never unlinks a replacement — the entry is moved aside atomically first
+    it("lost AFTER the link, path replaced before the cleanup: the replacement survives at the path, nothing left aside", async () => {
       let n = 0;
-      res = await installIndex(builtTemp(), dbPath, { log: () => {}, linkSync: noLink }, { exclusive: true, stillOwner: () => (++n < 3 ? true : (successorReplaces(), false)) });
+      const res = await installIndex(builtTemp(), dbPath, { log: () => {} }, { exclusive: true, stillOwner: () => (++n === 1 ? true : (successorReplaces(), false)) });
       expect(res.branch).toBe("exists");
       const check = new SqliteFtsStore(dbPath);
       expect(check.search("successor", { limit: 3 }).map((h) => h.root)).toEqual(["successor"]);
       check.close();
+      expect(readdirSync(join(root, "kb")).filter((f) => f.includes(".lost-"))).toEqual([]);
+      expect(tempsLeft()).toEqual([]);
+    });
+
+    it("cleanup that moved a replacement aside restores it with a no-overwrite link; a path recreated meanwhile keeps the moved file under its token name", async () => {
+      // the replacement is swapped in by the very rename that moves the path aside (the moved file is the successor's)
+      let n = 0;
+      const real = await import("node:fs");
+      const log = vi.fn();
+      const res = await installIndex(builtTemp(), dbPath, {
+        log,
+        renameSync: (from, to) => {
+          if (String(to).includes(".lost-")) successorReplaces(); // the path now holds a different inode, then is moved aside
+          real.renameSync(from, to);
+        },
+        linkSync: (existing, target) => {
+          if (existing.includes(".lost-") && target === dbPath) writeFileSync(dbPath, "recreated"); // a third file appears before the restore
+          real.linkSync(existing, target);
+        },
+      }, { exclusive: true, stillOwner: () => (++n === 1) });
+      expect(res.branch).toBe("exists");
+      expect(readFileSync(dbPath, "utf8")).toBe("recreated"); // never overwritten
+      const aside = readdirSync(join(root, "kb")).filter((f) => f.includes(".lost-"));
+      expect(aside).toHaveLength(1); // the successor's moved db is kept, not deleted
+      const check = new SqliteFtsStore(join(root, "kb", aside[0]));
+      expect(check.search("successor", { limit: 3 }).map((h) => h.root)).toEqual(["successor"]);
+      check.close();
+      expect(log.mock.calls.map((c) => String(c[0])).join("\n")).toMatch(/lost-restore/);
     });
 
     it("runIndexAtomic({ coldOnly, stillOwner }) forwards the check: a lost claim publishes nothing", async () => {

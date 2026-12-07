@@ -71,15 +71,17 @@ export interface RunIndexAtomicOpts {
 export interface ColdOnlyIndexOpts extends RunIndexAtomicOpts {
   /** COLD-ONLY build: never touch an existing database. When `dbPath` exists at the start, or appears before the build
    *  is published, the call discards its temp and returns `{ status: "exists" }` without opening or writing `dbPath`
-   *  (no in-place index, no backup-into-existing); the publication is an exclusive create (hard link; on a filesystem
-   *  without hard links a re-checked rename, a sub-millisecond window the caller's own claim must cover). Absent
+   *  (no in-place index, no backup-into-existing); the publication is an exclusive create (hard link; a filesystem
+   *  without hard links publishes nothing: `{ status: "exists" }`, a `[kb] install-failed=no-exclusive-publish` line, no
+   *  rename; the next search rebuilds). Absent
    *  option → behaviour unchanged. See change: context-manager-kernel (review r5 B1). */
   coldOnly: true;
   /**
    *  `stillOwner`: the caller's "does my build claim still hold" check (a former holder that resumed after a takeover
    *  must not publish). Called synchronously (1) immediately BEFORE the publication — false → nothing is published, the
    *  temp is discarded — and (2) immediately AFTER it — false → the published directory entry is removed iff it is still
-   *  THIS build's inode (a successor's file at the path has another inode and is left untouched). Either way the result
+   *  THIS build's inode (moved aside by one atomic rename first, then compared; a successor's file has another inode and is
+   *  linked back, never deleted). Either way the result
    *  is `{ status: "exists" }`. A throwing callback counts as "not owner". Residual window: a takeover that lands
    *  between the post-link check and the caller's next claim check leaves our (valid, complete) index published; the
    *  index is a derived cache, so the worst consequence is a rebuild. See change: context-manager-kernel (review r6 B1). */
@@ -240,15 +242,31 @@ function installByLinkOrRename(tmp: string, dbPath: string, d: InstallDeps, excl
     const st = lstatSync(tmp);
     ours = { dev: st.dev, ino: st.ino }; // the inode this build publishes (a hard link and a rename keep it)
   } catch {}
-  /** After publishing: a claim lost meanwhile un-publishes our entry — only while it still is our inode. */
+  /** After publishing: a claim lost meanwhile un-publishes our entry — only while it still is our inode. The entry is first
+   *  moved aside by one atomic rename (so a replacement landing later keeps its own name), then the moved name is
+   *  inspected: ours → unlinked; not ours (a successor's db was moved) → linked back with no overwrite, never deleted. */
   const settle = (branch: "link" | "rename"): "link" | "rename" | null => {
     if (owner()) {
       removeTemp(tmp);
       return branch;
     }
+    const aside = `${dbPath}.lost-${process.pid}-${d.now().toString(36)}`;
     try {
-      const now = lstatSync(dbPath);
-      if (ours && now.dev === ours.dev && now.ino === ours.ino) unlinkSync(dbPath); // a successor's file has another inode: untouched
+      d.renameSync(dbPath, aside);
+    } catch {
+      return null; // the path is gone or cannot be moved: nothing of ours to remove, nothing else touched
+    }
+    try {
+      const moved = lstatSync(aside);
+      if (ours && moved.dev === ours.dev && moved.ino === ours.ino) unlinkSync(aside);
+      else {
+        try {
+          d.linkSync(aside, dbPath); // restore the successor's entry (EEXIST: the path was recreated meanwhile — never overwritten)
+          unlinkSync(aside);
+        } catch {
+          d.log(`[kb] install-failed=lost-restore kept=${aside}`); // the moved file stays under its token name
+        }
+      }
     } catch {}
     return null;
   };
@@ -257,10 +275,15 @@ function installByLinkOrRename(tmp: string, dbPath: string, d: InstallDeps, excl
     return settle("link");
   } catch (e) {
     if ((e as NodeJS.ErrnoException)?.code === "EEXIST" || d.existsSync(dbPath)) return null;
-    if (exclusive && d.existsSync(dbPath)) return null; // a rename would replace a target that appeared since the check
+    if (exclusive) {
+      // no hard links: the only other publication is a check-then-rename, which can replace a target created in between
+      // — an exclusive build never takes it; the temp is discarded and the next search rebuilds
+      d.log("[kb] install-failed=no-exclusive-publish");
+      return null;
+    }
     if (!owner()) return null; // the same pre-publication guard before the fallback publication
-    // filesystem without hard links, dbPath still absent: a rename (a sub-millisecond
-    // check-then-rename race remains on those filesystems only)
+    // filesystem without hard links, dbPath still absent (non-exclusive builds only): a rename (a
+    // sub-millisecond check-then-rename race remains on those filesystems only)
     d.renameSync(tmp, dbPath);
     return settle("rename");
   }

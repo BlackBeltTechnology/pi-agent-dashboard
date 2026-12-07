@@ -3,6 +3,7 @@
 // synchronous docs retrieval (`store.search`, the `kb_get` fetch chain) so the
 // session thread never blocks on it. Same exported kb functions and the same
 // structured-cloned inputs as the in-process path in `extension.ts`.
+import { statSync } from "node:fs";
 import { buildFetchRoots, type RenderedFetch, renderFetch, resolveFetch } from "./fetch-resolve.js";
 import { headingNodeName } from "./indexer.js";
 import { rootNeighbors } from "./shared-path-graph.js";
@@ -37,18 +38,34 @@ export type NeighborsRead = { nodes: unknown[]; unresolved?: RenderedFetch };
 export type CountsRequest = { op: "fetch"; dbPath: string; counts: true };
 export type QueryRequest = SearchRequest | FetchRequest | NeighborsRequest | CountsRequest;
 
-/** One read connection per database, opened once (SELECTs only). */
-const stores = new Map<string, SqliteFtsStore>();
+/** One read connection per database, opened once (SELECTs only), with the file identity (dev:ino) it was opened on. A
+ *  database REPLACED at the same path (a rebuild publication renames a new file over it) leaves a cached handle on the
+ *  displaced inode, so every request re-stats the path and drops a handle whose identity changed or whose file is gone.
+ *  See change: context-manager-kernel (review r8 B2). */
+const stores = new Map<string, { store: SqliteFtsStore; id: string }>();
 let empty: SqliteFtsStore | null = null;
 
-/** The cached handle, or an empty in-memory store when the database vanished
+const identity = (dbPath: string): string | null => {
+  try {
+    const st = statSync(dbPath);
+    return `${st.dev}:${st.ino}`;
+  } catch {
+    return null;
+  }
+};
+
+/** The cached handle (identity-validated), or an empty in-memory store when the database vanished
  *  between the session's existence check and this open (not cached, not an error). */
 function storeFor(dbPath: string): SqliteFtsStore {
+  const id = identity(dbPath);
   const hit = stores.get(dbPath);
-  if (hit) return hit;
-  const opened = SqliteFtsStore.openExisting(dbPath);
+  if (hit) {
+    if (id !== null && hit.id === id) return hit.store;
+    close(dbPath); // displaced (or removed) since it was opened
+  }
+  const opened = id === null ? null : SqliteFtsStore.openExisting(dbPath);
   if (opened) {
-    stores.set(dbPath, opened);
+    stores.set(dbPath, { store: opened, id: id as string }); // identity read BEFORE the open: a replacement racing the open only costs one extra reopen
     return opened;
   }
   if (!empty) {
@@ -94,5 +111,5 @@ export function close(dbPath: string): void {
   const s = stores.get(dbPath);
   if (!s) return;
   stores.delete(dbPath);
-  try { s.close(); } catch { /* already closed */ }
+  try { s.store.close(); } catch { /* already closed */ }
 }

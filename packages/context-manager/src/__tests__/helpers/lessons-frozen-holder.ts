@@ -8,7 +8,7 @@
 // right before it moves a foreign temp aside (round 5, B1). `FREEZE_AT` is a comma list: a second point (`restore`: a
 // purge about to rename its tombstone back; `sweeprestore`: a sweep about to link a moved temp back, round 6 B1) freezes
 // a second time on `<barrier>.paused2` / `<barrier>.go2`. `SEARCH_AGAIN=1` (a build): after the first answer the same session
-// searches once more when `<barrier>.again` exists (round 7, B3); `LINK_FAIL=1` makes the put-back link of a swept temp fail with EPERM (round 7, B1). See change: context-manager-kernel (task 8.4c–8.4e).
+// searches once more when `<barrier>.again` exists (round 7, B3); `reindex` freezes a warm pass after its walk listed the lessons, at its first file stat (round 8, B3); `LINK_FAIL=1` makes the put-back link of a swept temp fail with EPERM (round 7, B1). See change: context-manager-kernel (task 8.4c–8.4e).
 import fs, { existsSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { dirname, sep } from "node:path";
@@ -26,7 +26,7 @@ const freeze = (n: number): void => {
   writeFileSync(`${barrier}.paused${sfx}`, String(process.pid));
   while (!existsSync(`${barrier}.go${sfx}`)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
 };
-const patch = (name: "readdirSync" | "renameSync" | "linkSync" | "rmSync", when: (args: unknown[]) => boolean, n = 1): void => {
+const patch = (name: "readdirSync" | "renameSync" | "linkSync" | "rmSync" | "statSync", when: (args: unknown[]) => boolean, n = 1): void => {
   const real = (fs as unknown as Record<string, (...a: unknown[]) => unknown>)[name];
   (fs as unknown as Record<string, unknown>)[name] = (...args: unknown[]) => {
     if (!frozen.has(n) && when(args)) freeze(n);
@@ -48,6 +48,7 @@ for (const at of ats) {
     patch("readdirSync", (a) => String(a[0]) === store && ++listings === 2);
   } else if (at === "sweep") patch("renameSync", (a) => String(a[1]).includes(".swept-"));
   else if (at === "restore") patch("renameSync", (a) => String(a[1]) === store, 2); // the tombstone going back to the store directory
+  else if (at === "reindex") patch("statSync", (a) => String(a[0]).endsWith("seed.md")); // a warm pass after its enumeration, at the first file it reads (round 8, B3)
   else if (at === "sweeprestore") patch("linkSync", (a) => String(a[0]).includes(".swept-"), 2); // a moved temp going back to its name
 }
 if (process.env.LINK_FAIL) {

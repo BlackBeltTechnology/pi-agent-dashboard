@@ -531,7 +531,7 @@ function sweepOne(db: string, token: string, from: string, aside: string): "dele
 
 // --- shared state: jobs per canonical db path (process-global, `Symbol.for`) ---
 
-type JobEnd = { kind: "done" } | { kind: "deferred" } | { kind: "foreign"; pid: number } | { kind: "aborted" } | { kind: "failed"; error: Error };
+type JobEnd = { kind: "done" } | { kind: "deferred" } | { kind: "foreign"; pid: number; warm?: boolean } | { kind: "aborted" } | { kind: "failed"; error: Error };
 interface Job {
   kind: "build" | "reindex";
   promise: Promise<JobEnd>;
@@ -693,8 +693,8 @@ async function runBuild(sh: Shared, signal: AbortSignal, gen: number): Promise<J
     // fence after the run reports a lost claim as `foreign`. Residual windows (a derived cache: the worst case is a rebuild): a takeover landing between
     // that post-check and the fence leaves this build's complete index published; between the syscall and the removal the
     // loser's index is visible, so a successor whose own exclusive publish lands inside that interval gets `EEXIST`, discards
-    // its build and the loser's index is then removed (no database until the next search rebuilds it); a filesystem without
-    // hard links publishes with a re-checked `rename` that can replace a path created in the same sub-millisecond.
+    // its build and the loser's index is then removed (no database until the next search rebuilds it); on a filesystem without
+    // hard links kb refuses the cold-only publication (`exists`, nothing published) and the next search retries the build.
     const built = await runIndexAtomic({
       dbPath: sh.db,
       sources: dirs.map((d) => ({ id: d.id, dir: d.dir })),
@@ -724,36 +724,61 @@ function dropGoneRoots(store: SqliteFtsStore, gone: readonly string[]): void {
   for (const id of drop) store.dropRoot(id);
 }
 
-/** One incremental pass over the existing db, write handle with `busy_timeout` 0. */
-async function reindexOnce(sh: Shared, signal: AbortSignal, gen: number): Promise<void> {
-  const target = await lessonsTarget(sh.root);
-  sh.rootsSig = rootsSig(target);
-  const { dirs, gone } = target;
-  if (!dirs.length) return;
-  const cfg = loadConfig(sh.root);
+/** Walk every lessons root into `store`; a root failing does not stop the other (reported after the loop and the pass stamp). */
+async function reindexDirs(store: SqliteFtsStore, cfg: ReturnType<typeof loadConfig>, dirs: LessonsTarget["dirs"], signal: AbortSignal, heartbeat: () => void): Promise<void> {
+  let failure: unknown;
+  for (const d of dirs) {
+    try {
+      const force = sourceGateIsStale(store, cfg, d.id);
+      const st = await indexSource(store, { root: d.id, dir: d.dir }, indexOptionsFromConfig(cfg, { force, respectGitignore: false, signal, heartbeat, onFirstBatch: force ? beginForcedSource(store, d.id) : undefined }));
+      if (!st.missing) stampSource(store, cfg, d.id);
+    } catch (e) {
+      if (signal.aborted || e instanceof KbIndexAborted || e instanceof ClaimLost || isBusy(e)) throw e;
+      failure ??= e;
+    }
+  }
+  stampPass(store, cfg);
+  if (failure !== undefined) throw failure;
+}
+
+/**
+ * One incremental pass over the existing db, write handle with `busy_timeout` 0. It holds the SAME build claim as a cold build
+ * from its enumeration through the generation record, so two warm passes (any processes) never interleave: an older pass
+ * that listed the lessons before a new one existed cannot delete the row a newer pass indexed (review r8 B3). No claim =
+ * `foreign` (the holder's pass runs; this read serves the existing index as `stale` and the next trigger retries). The claim
+ * is re-checked per file (`heartbeat`) and before the generation is recorded; a lost claim records nothing.
+ */
+async function reindexOnce(sh: Shared, signal: AbortSignal, gen: number): Promise<JobEnd> {
+  const claim = acquireClaim(sh.db);
+  if (!claim.mine) return { kind: "foreign", pid: claim.pid, warm: true };
+  const { token } = claim;
+  const lost = new AbortController();
+  const stopBeat = startClaimBeat(sh.db, token, () => lost.abort());
   let store: SqliteFtsStore | undefined;
   try {
+    const target = await lessonsTarget(sh.root);
+    sh.rootsSig = rootsSig(target);
+    const { dirs, gone } = target;
+    if (!dirs.length) return { kind: "done" };
+    const cfg = loadConfig(sh.root);
+    const passSignal = AbortSignal.any([signal, lost.signal]);
     store = new SqliteFtsStore(sh.db, { busyTimeoutMs: 0 });
     store.init();
+    fenceClaim(sh.db, token);
     dropGoneRoots(store, gone);
-    let failure: unknown;
-    for (const d of dirs) {
-      try {
-        const force = sourceGateIsStale(store, cfg, d.id);
-        const st = await indexSource(store, { root: d.id, dir: d.dir }, indexOptionsFromConfig(cfg, { force, respectGitignore: false, signal, onFirstBatch: force ? beginForcedSource(store, d.id) : undefined }));
-        if (!st.missing) stampSource(store, cfg, d.id);
-      } catch (e) {
-        if (signal.aborted || e instanceof KbIndexAborted || isBusy(e)) throw e;
-        failure ??= e; // one root failing must not stop the other; reported after the loop
-      }
-    }
-    stampPass(store, cfg);
-    if (failure !== undefined) throw failure;
+    await reindexDirs(store, cfg, dirs, passSignal, () => fenceClaim(sh.db, token));
+    fenceClaim(sh.db, token); // the deletions are committed; the generation is recorded only by the pass that still owns the store
     recordIndexedGeneration(sh.db, gen);
+    return { kind: "done" };
+  } catch (e) {
+    if (e instanceof ClaimLost || lost.signal.aborted || !ownsClaim(sh.db, token)) return { kind: "foreign", pid: readClaim(claimPath(sh.db))?.pid ?? 0, warm: true }; // a successor took the claim: nothing is recorded
+    throw e;
   } finally {
+    stopBeat();
     try {
       store?.close();
     } catch {}
+    releaseClaim(sh.db, token);
   }
 }
 
@@ -769,8 +794,7 @@ async function runReindex(sh: Shared, signal: AbortSignal, gen: number): Promise
   let delay = BUSY_BACKOFF_START_MS;
   for (;;) {
     try {
-      await reindexOnce(sh, signal, gen);
-      return { kind: "done" };
+      return await reindexOnce(sh, signal, gen);
     } catch (e) {
       const end = endOfFailure(e, signal);
       if (end) return end;
@@ -785,7 +809,7 @@ async function runReindex(sh: Shared, signal: AbortSignal, gen: number): Promise
 /** Bookkeeping when a job ends: the next trigger retries anything but a clean pass; a deferral warns once per interested session. */
 function onJobEnd(sh: Shared, job: Job, end: JobEnd): void {
   if (sh.job === job) sh.job = undefined;
-  if (end.kind !== "done" && end.kind !== "foreign") sh.dirty = true;
+  if (end.kind !== "done" && (end.kind !== "foreign" || end.warm)) sh.dirty = true; // a warm pass that got no claim covered nothing: retry
   if (end.kind === "failed") console.warn(`[context-manager] lessons ${job.kind} failed: ${end.error.message}`);
   if (end.kind !== "deferred") return;
   for (const o of job.interested) {
@@ -847,7 +871,7 @@ function verdict(wait: Wait, end: JobEnd | undefined, db: string): Fresh {
     case "aborted":
       return { status: "cancelled" };
     case "foreign":
-      return { status: "building" };
+      return { status: end?.kind === "foreign" && end.warm ? "stale" : "building" }; // a warm pass without the claim: the holder's pass runs, this read serves the existing index
     case "timeout":
       return { status: cold ? "building" : "stale" };
     case "failed":

@@ -295,11 +295,15 @@ The candidate floor SHALL be the highest with which at most 2 queries per golden
 - **THEN** it returns that lesson's content from `lessons.db`
 
 ### Requirement: context_get on git passes through kb_get
-With `scope: "git"`, `context_get` SHALL pass `ref` unchanged as the git provider's `path` (`commit/<sha prefix>`, `pr/<n>`, `issue/<n>`), SHALL ignore `section` and `neighbors`, and SHALL return the provider's text and `details` (including `untrusted`) unchanged.
+With `scope: "git"`, `context_get` SHALL pass `ref` unchanged as the git provider's `path` (`commit/<sha prefix>`, `pr/<n>`, `issue/<n>`), SHALL ignore `section` and `neighbors`, and SHALL return the provider's text and `details` (including `untrusted`) unchanged. The fetch SHALL be read-only: it reads the existing git index and cached comments and SHALL NOT refresh commits, sync the forge or fetch comments; only `context_search` over `git` refreshes.
 
 #### Scenario: Git ref
-- **WHEN** `context_get` is called with `scope: "git"` and `ref: "pr/12"`
-- **THEN** it returns the same text and `details` as `kb_get` with `scope: "git"` and `path: "pr/12"`
+- **WHEN** the git index already holds `pr/12` and its comments, and `context_get` is called with `scope: "git"` and `ref: "pr/12"`
+- **THEN** it returns the same text and `details` as `kb_get` with `scope: "git"` and `path: "pr/12"` over that same indexed snapshot
+
+#### Scenario: Git ref on a cold or stale index
+- **WHEN** the git index does not hold the ref yet, or its forge data or comments are due a refresh
+- **THEN** `context_get` returns what the existing index holds (kb's not-indexed text for an absent ref, cached comments otherwise) and starts no refresh, sync or comment fetch, while `kb_get` keeps its own refreshing behaviour
 
 ### Requirement: context_get uses kb's fetch resolution in the shared worker
 `docs` and `lessons` fetches SHALL use kb's shared fetch resolution: an unknown `section` SHALL return kb's section-missing marker with up to 50 heading paths, and a `ref` matching several roots SHALL return kb's candidate list instead of a body. `docs` and `lessons` fetches and `docs` neighbour reads SHALL run in kb's shared query worker under the worker-only rule, and `context_get` SHALL return the `context_search` outcome union, rendered untagged.

@@ -27,20 +27,24 @@ const pr = (n: number, title: string): ForgeItem => ({
   updatedAt: `2026-09-01T00:${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}Z`,
 });
 
-/** A fake forge adapter serving `items`; `delayMs` holds each listing (abortable). */
-function fakeForge(items: ForgeItem[]): ForgeAdapter {
-  return {
+/** A fake forge adapter serving `items`; it counts its requests, and its n-th comments request answers `comment <n>`. */
+export function countingForge(items: ForgeItem[]): { adapter: ForgeAdapter; calls: { list: number; comments: number } } {
+  const calls = { list: 0, comments: 0 };
+  const adapter: ForgeAdapter = {
     id: "github",
     endpoints: ["issues"],
     sharedNumberSpace: true,
     async list(_ep, a) {
+      calls.list++;
       const rows = items.filter((i) => Date.parse(i.updatedAt) >= Date.parse(a.since)).slice(0, 100);
       return { status: "ok", items: rows, full: rows.length >= 100, etag: null, rate: null };
     },
     async comments() {
-      return { status: "ok", comments: [], etag: null, rate: null };
+      calls.comments++;
+      return { status: "ok", comments: [{ author: "bob", createdAt: "2026-09-02T00:00:00Z", body: `comment ${calls.comments}` }], etag: null, rate: null };
     },
   };
+  return { adapter, calls };
 }
 
 /** `<root>`: a GitHub-remote repo with a docs file (`token`) and a commit whose subject contains `token`. */
@@ -53,10 +57,10 @@ export function gitProject(rig: LessonsRig): void {
   git(rig.root, "commit", "-q", "-m", "fix token handling");
 }
 
-/** Kernel + real kb-extension on the git project, its forge fixed to `items`. */
-export async function bootGit(rig: LessonsRig, items: ForgeItem[] = [pr(12, "token handling pr"), pr(13, "token docs pr")]): Promise<FakePi> {
-  const forge = fakeForge(items);
-  const fake = createFakePi({ cwd: rig.root, extensions: [kernelExtension(rig.loadDir), kbFake({ gitScope: { log: () => {}, adapterFor: () => forge } })] });
+/** Kernel + real kb-extension on the git project, its forge fixed to `items` (`seams.forge`: a counting forge; `seams.now`: the scope's clock). */
+export async function bootGit(rig: LessonsRig, items: ForgeItem[] = [pr(12, "token handling pr"), pr(13, "token docs pr")], seams: { forge?: ForgeAdapter; now?: () => number } = {}): Promise<FakePi> {
+  const forge = seams.forge ?? countingForge(items).adapter;
+  const fake = createFakePi({ cwd: rig.root, extensions: [kernelExtension(rig.loadDir), kbFake({ gitScope: { log: () => {}, adapterFor: () => forge, ...(seams.now ? { now: seams.now } : {}) } })] });
   await fake.start();
   return fake;
 }
