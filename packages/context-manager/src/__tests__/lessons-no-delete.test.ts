@@ -6,6 +6,7 @@
 // process never opens: child A searches and exits, the test deletes `R2/.pi/dashboard/context_manager/` by hand (as the docs say, after
 // the process ended), child B rebuilds and returns hits. Exemplars: lessons-shutdown.test.ts, helpers/lessons-pass-child.ts.
 // See change: context-manager-kernel (task 13.3).
+/** @structural-pin task 13.3 requires that only lessons-lock.ts names the lock file, so no second code path can open or unlink it; no runtime probe can observe an absent call site */
 import fs, { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
