@@ -3,7 +3,7 @@
  * See change: harden-trust-and-credential-boundaries (D5).
  */
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const challengeIdentity = vi.fn();
 const postJson = vi.fn();
@@ -77,6 +77,9 @@ describe("PairLanding request mode approval (F7)", () => {
   const MARKER = "pi-dashboard:device-paired";
   let hrefSets: string[];
   let fetchCalls: Array<{ url: string; headers: Headers; credentials?: RequestCredentials }>;
+
+  // The device-key store loads on demand (dynamic import); warm it so the request flow resolves within fake-timer ticks.
+  beforeAll(async () => { await import("../../lib/pairing/device-key.js"); });
 
   beforeEach(() => {
     hrefSets = [];

@@ -46,7 +46,7 @@ export function UnsavedChangesDialog({ saving, onSave, onDiscard, onCancel }: {
               data-testid="unsaved-discard"
               onClick={onDiscard}
               disabled={saving}
-              className="px-3 py-1.5 rounded text-sm font-medium text-red-400 border border-red-500/40 hover:bg-red-500/10 disabled:opacity-50"
+              className="px-3 py-1.5 rounded text-sm font-medium text-[var(--accent-red-text)] border border-[var(--severity-error-border)] hover:bg-[var(--severity-error-bg)] disabled:opacity-50"
             >
               {t("settings.discard", undefined, "Discard")}
             </button>
@@ -55,7 +55,7 @@ export function UnsavedChangesDialog({ saving, onSave, onDiscard, onCancel }: {
               data-testid="unsaved-save"
               onClick={onSave}
               disabled={saving}
-              className="px-3 py-1.5 rounded bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium disabled:opacity-50"
+              className="px-3 py-1.5 rounded bg-[var(--accent-blue)] hover:opacity-90 text-white text-sm font-medium disabled:opacity-50"
             >
               {saving ? t("common.saving", undefined, "Saving...") : t("settings.saveChanges", undefined, "Save changes")}
             </button>

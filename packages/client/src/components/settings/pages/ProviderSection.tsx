@@ -27,7 +27,7 @@ export function ProviderSection({ providerKey, provider, onChange }: {
               onChange({ clientId: "", clientSecret: "", ...(needsIssuer ? { issuerUrl: "" } : {}) });
             }
           }}
-          className={`text-xs px-2 py-0.5 rounded ${enabled ? "bg-red-600/20 text-red-400 hover:bg-red-600/30" : "bg-green-600/20 text-green-400 hover:bg-green-600/30"}`}
+          className={`text-xs px-2 py-0.5 rounded ${enabled ? "bg-[var(--severity-error-bg)] text-[var(--accent-red-text)] hover:opacity-80" : "bg-[var(--severity-success-bg)] text-[var(--accent-green-text)] hover:opacity-80"}`}
         >
           {enabled ? t("common.remove", undefined, "Remove") : t("common.enable", undefined, "Enable")}
         </button>

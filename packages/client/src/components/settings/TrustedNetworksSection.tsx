@@ -87,11 +87,11 @@ export function BlockEventTrustBanner({
         return (
           <div
             key={ev.ip}
-            className="flex flex-wrap items-center gap-2 rounded border border-[#4a3c14] bg-[var(--amber-soft,#3a2e10)] px-2.5 py-1.5"
+            className="flex flex-wrap items-center gap-2 rounded border border-[var(--severity-warning-border)] bg-[var(--severity-warning-bg)] px-2.5 py-1.5"
             data-testid={`block-event-${ev.ip}`}
           >
             <span className="flex-1 text-xs text-[var(--text-secondary)]">
-              <b className="font-mono text-[var(--amber,#e2b24a)]">{ev.ip}</b> {i18nT("settings.ipRefusedNotTrusted", undefined, "refused — not trusted")}
+              <b className="font-mono text-[var(--severity-warning-fg)]">{ev.ip}</b> {i18nT("settings.ipRefusedNotTrusted", undefined, "refused — not trusted")}
               {ev.count > 1 ? ` (${ev.count}×)` : ""}.
             </span>
             {suggestions.map((s) => (
@@ -107,8 +107,8 @@ export function BlockEventTrustBanner({
                 onClick={() => trust(ev.ip, s.value)}
                 className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${
                   s.wide
-                    ? "border-[#4a3c14] text-[var(--amber,#e2b24a)] hover:bg-[var(--amber-soft,#3a2e10)]"
-                    : "border-[#23502f] bg-[var(--green-soft,#132d1c)] text-[#5dd67f]"
+                    ? "border-[var(--severity-warning-border)] text-[var(--severity-warning-fg)] hover:bg-[var(--severity-warning-bg)]"
+                    : "border-[var(--severity-success-border)] bg-[var(--severity-success-bg)] text-[var(--severity-success-fg)]"
                 }`}
               >
                 + Trust {s.wide ? s.value : "host"}
@@ -171,9 +171,9 @@ export function UnreachableTrustedNetworksAdvisory({
       role="status"
       aria-live="polite"
       data-testid="unreachable-trusted-networks-advisory"
-      className="mb-2 rounded border border-[var(--warn-border,#4a3c14)] bg-[var(--warn-bg,#3a2e10)] px-2.5 py-2"
+      className="mb-2 rounded border border-[var(--warn-border)] bg-[var(--warn-bg)] px-2.5 py-2"
     >
-      <p className="text-xs text-[var(--warn-body,var(--text-secondary))]">
+      <p className="text-xs text-[var(--warn-body)]">
         {t(
           "settings.unreachableTrustedNetworks",
           { host: pendingBindHost, entries: unreachable.join(", ") },
@@ -181,7 +181,7 @@ export function UnreachableTrustedNetworksAdvisory({
         )}
       </p>
       {shadowed && (
-        <p className="mt-1.5 text-[11px] text-[var(--warn-body,var(--text-secondary))]" data-testid="unreachable-advisory-shadowed">
+        <p className="mt-1.5 text-[11px] text-[var(--warn-body)]" data-testid="unreachable-advisory-shadowed">
           {bindHostShadowedBy === "flag"
             ? t("settings.bindHostShadowedByFlag", undefined, "The listen interface comes from the --host flag, which overrides this setting. Restart the server with --host 0.0.0.0.")
             : t("settings.bindHostShadowedByEnv", undefined, "The listen interface comes from PI_DASHBOARD_HOST, which overrides this setting. Set PI_DASHBOARD_HOST=0.0.0.0 and restart.")}
@@ -193,7 +193,7 @@ export function UnreachableTrustedNetworksAdvisory({
             type="button"
             onClick={onListenOnAllInterfaces}
             data-testid="unreachable-advisory-listen-all"
-            className="rounded border border-[var(--warn-border,#4a3c14)] px-2 py-0.5 text-[11px] font-semibold text-[var(--warn-fg,#e2b24a)] hover:bg-[var(--warn-bg,#3a2e10)] cursor-pointer"
+            className="rounded border border-[var(--warn-border)] px-2 py-0.5 text-[11px] font-semibold text-[var(--warn-fg)] hover:bg-[var(--warn-bg)] cursor-pointer"
           >
             {t("settings.listenOnAllInterfacesAction", undefined, "Listen on all interfaces (0.0.0.0)")}
           </button>
