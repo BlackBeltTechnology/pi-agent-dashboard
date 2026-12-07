@@ -146,8 +146,9 @@ export class GitScope {
     const { dbPath } = r.repo;
     try {
       if (statSync(dbPath).size === 0) return { state: "empty" };
-    } catch {
-      return { state: "empty" }; // no index yet: nothing is created for a status read
+    } catch (e) {
+      // no index yet (ENOENT): nothing is created for a status read; any other fault (EACCES, EIO, …) → the index is unreadable
+      return (e as NodeJS.ErrnoException).code === "ENOENT" ? { state: "empty" } : { state: "unavailable" };
     }
     try {
       let chunks: number;
@@ -275,21 +276,27 @@ export class GitScope {
     if (!hasGitSupport(h.store)) return { res: unavailable("store backend lacks git support") };
     const identity = repo.forge.kind === "ok" ? repo.forge.identity : null;
     const prepared: Prepared = { cfg: c.cfg, kbCfg: c.kbCfg, repo, h, cwd, deps };
+    // A remote switch purges the old forge rows: a successfully taken ref fingerprint is a PRECONDITION of that destructive
+    // reconcile. A faulted identity read or probe leaves the cache and the recorded identity untouched (serve nothing now).
+    let recorded: string | null;
     try {
-      // A remote switch purges the old forge rows: take the call's ONE ref fingerprint first, so a probe fault
-      // leaves the cache and the recorded identity untouched (the unrefreshed index would be the old remote's).
-      if (h.store.read!((db) => metaGet(db, "forge.identity")) !== (identity ?? "")) {
-        if (this.callFingerprint(prepared) === null) return { res: unavailable("git probe failed while switching remote; retry shortly") };
-      }
-    } catch { /* a busy read: the reconcile below decides */ }
-    try {
-      // identity follows the remote, NOT `forge.enabled`: disabling forge sync keeps the cached rows
-      reconcileForgeIdentity(h.store, identity);
+      recorded = h.store.read!((db) => metaGet(db, "forge.identity"));
     } catch {
-      // Busy database. Nothing to purge on a fresh index; but once an identity is recorded, a
-      // failed reconcile means the remote changed and the cached forge rows belong to the OLD
-      // remote: serve nothing this call; the next call retries.
-      if (h.store.read!((db) => metaGet(db, "forge.identity")) !== null) return { res: unavailable("index busy while switching remote; retry shortly") };
+      return { res: unavailable("index busy while checking remote; retry shortly") };
+    }
+    if (recorded !== (identity ?? "")) {
+      if (this.callFingerprint(prepared) === null) return { res: unavailable("git probe failed while switching remote; retry shortly") };
+      try {
+        // identity follows the remote, NOT `forge.enabled`: disabling forge sync keeps the cached rows.
+        // `recorded` is the identity the fingerprint above corresponds to; a concurrent change aborts the reconcile.
+        if (!reconcileForgeIdentity(h.store, identity, recorded)) return { res: unavailable("remote identity changed concurrently; retry shortly") };
+      } catch {
+        // Busy database. Nothing to purge on a fresh index; but once an identity is recorded, a failed reconcile
+        // means the remote changed and the cached forge rows belong to the OLD remote: serve nothing this call.
+        let after: string | null = recorded;
+        try { after = h.store.read!((db) => metaGet(db, "forge.identity")); } catch { /* still busy */ }
+        if (after !== null) return { res: unavailable("index busy while switching remote; retry shortly") };
+      }
     }
     return prepared;
   }

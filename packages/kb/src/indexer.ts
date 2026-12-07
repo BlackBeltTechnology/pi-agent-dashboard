@@ -161,6 +161,97 @@ export function docTypeOf(rel: string, includeSourceMarkdown: boolean): DocType 
   return "doc";
 }
 
+/** Replace one file's rows under `root` from its content: chunks, tier-1 graph, frontmatter properties, file state.
+ *  Shared by the walk loop, the survivor refresh of the deletion sweep and the worker's on-demand shared-path graph
+ *  (`shared-path-graph.ts`). See change: context-manager-kernel. */
+export function ingestFile(
+  store: KbStore,
+  root: string,
+  rel: string,
+  buf: Buffer,
+  state: { mtimeMs: number; sha256: string },
+  includeSourceMd: boolean,
+  frontmatterCfg: IndexOptions["frontmatter"],
+  stats: IndexStats,
+): void {
+  store.deleteByPath(root, rel);
+  const dt = docTypeOf(rel, includeSourceMd);
+  // per-extension chunker dispatch (design D4)
+  const chunkFile = ADOC_RE.test(rel) ? chunkAsciiDoc : chunkMarkdown;
+  const { chunks, wikilinks, mdLinks, frontmatter, parseFailed } = chunkFile({ root, path: rel, text: buf.toString("utf8"), docType: dt });
+  // file node
+  store.addNode({ type: "file", name: rel, path: rel });
+  for (const c of chunks) {
+    store.insertChunk(c);
+    if (c.level > 0) {
+      // File-qualified identity: `nodes` is UNIQUE(type,name), so a bare heading
+      // path would merge every file's `Purpose`/`Why` into one node.
+      // See change: fix-kb-index-integrity (D4).
+      const hName = headingNodeName(rel, c.headingPath);
+      store.addNode({ type: "heading", name: hName, path: rel });
+      const parentHeading = c.parentChunkId ? chunks.find((x) => x.chunkId === c.parentChunkId)?.headingPath : undefined;
+      store.addEdge({ src: hName, dst: parentHeading ? headingNodeName(rel, parentHeading) : rel, rel: "child_of" });
+    }
+  }
+  // tier-1 graph: wikilinks + md links + frontmatter tags
+  for (const w of wikilinks) {
+    store.addNode({ type: "file", name: normalizeLink(w), path: null });
+    store.addEdge({ src: rel, dst: normalizeLink(w), rel: "links_to" });
+  }
+  for (const l of mdLinks) {
+    const target = normalizeRel(rel, l);
+    store.addNode({ type: "file", name: target, path: null });
+    store.addEdge({ src: rel, dst: target, rel: "references" });
+  }
+  const tags = frontmatter?.tags;
+  if (Array.isArray(tags)) for (const tag of tags) {
+    store.addNode({ type: "tag", name: `tag:${tag}`, path: null });
+    store.addEdge({ src: rel, dst: `tag:${tag}`, rel: "has_tag" });
+  }
+  // frontmatter structural indexing: synthetic meta chunk + property rows
+  if (frontmatter) {
+    const fmCfg = frontmatterCfg ?? { searchableKeys: DEFAULT_SEARCHABLE_KEYS, facetKeys: DEFAULT_FACET_KEYS };
+    const { title, body: metaBody } = buildMeta(frontmatter, fmCfg.searchableKeys);
+    const metaText = [title ?? "", metaBody].join("\n").trim();
+    if (metaText) {
+      // Searchable meta needs only insertChunk (required); it must NOT be
+      // gated on the optional insertProperty, or a chunk-capable store would
+      // silently lose title/description search.
+      const heading = title ?? (rel.split("/").pop() ?? rel).replace(TITLE_EXT_RE, "");
+      store.insertChunk({ root, path: rel, chunkId: `${sha(rel).slice(0, 8)}:meta`, headingPath: heading, heading, level: 0, parentChunkId: null, docType: dt, body: metaBody, bodyHash: sha(metaText) });
+      stats.chunks++;
+    }
+    if (store.insertProperty) for (const row of buildProperties(frontmatter, fmCfg.facetKeys)) store.insertProperty({ root, path: rel, ...row });
+  }
+  // Mirror docType for EVERY file (facetable regardless of frontmatter presence).
+  store.insertProperty?.({ root, path: rel, key: "docType", value: dt, valueNum: null, valueDate: null, valueRaw: dt });
+  if (parseFailed) stats.parseFailures = (stats.parseFailures ?? 0) + 1;
+  store.setFileState(root, rel, state); // persist for incremental
+  stats.changed++;
+  stats.chunks += chunks.length;
+}
+
+/** How each source root of a store was last walked in this process: the sweep re-extracts a surviving root's
+ *  copy of a deleted shared path from its own dir. See change: context-manager-kernel. */
+interface WalkedRoot { dir: string; includeSourceMd: boolean; frontmatter: IndexOptions["frontmatter"] }
+const walkedRoots = new WeakMap<KbStore, Map<string, WalkedRoot>>();
+
+/** A path vanished from `gone`: graph rows are keyed by relative path, so a surviving root's copy (walked earlier
+ *  in the pass and skipped as unchanged) must be re-extracted before the pass reports done. A root never walked
+ *  by this process keeps its invalidated file state: its next walk rebuilds it. */
+function refreshSurvivors(store: KbStore, gone: string, rel: string): void {
+  for (const [root, w] of walkedRoots.get(store) ?? []) {
+    if (root === gone || !store.getFileState(root, rel)) continue;
+    try {
+      const abs = join(w.dir, rel);
+      const buf = readFileSync(abs);
+      ingestFile(store, root, rel, buf, { mtimeMs: statSync(abs).mtimeMs, sha256: sha(buf) }, w.includeSourceMd, w.frontmatter, { scanned: 0, changed: 0, deleted: 0, chunks: 0 });
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException)?.code !== "ENOENT") throw e; // gone too: that root's own sweep removes it
+    }
+  }
+}
+
 export async function indexSource(store: KbStore, src: IndexSource, opts: IndexOptions = {}): Promise<IndexStats> {
   // A configured source whose dir is absent degrades to skip-with-warning rather
   // than throwing ENOENT mid-walk. A partial source set still indexes what exists.
@@ -178,6 +269,9 @@ export async function indexSource(store: KbStore, src: IndexSource, opts: IndexO
   const inc = opts.include?.map(globToRe);
   const exc = opts.exclude?.map(globToRe);
   const includeSourceMd = opts.includeSourceMarkdown !== false;
+  let walked = walkedRoots.get(store);
+  if (!walked) walkedRoots.set(store, (walked = new Map()));
+  walked.set(src.root, { dir: src.dir, includeSourceMd, frontmatter: opts.frontmatter });
   const gi =
     opts.respectGitignore === false
       ? undefined
@@ -265,67 +359,15 @@ export async function indexSource(store: KbStore, src: IndexSource, opts: IndexO
         continue; // content unchanged
       }
       // changed → replace
-      store.deleteByPath(src.root, rel);
-      const dt = docTypeOf(rel, includeSourceMd);
-      // per-extension chunker dispatch (design D4)
-      const chunkFile = ADOC_RE.test(rel) ? chunkAsciiDoc : chunkMarkdown;
-      const { chunks, wikilinks, mdLinks, frontmatter, parseFailed } = chunkFile({ root: src.root, path: rel, text: buf.toString("utf8"), docType: dt });
-      // file node
-      store.addNode({ type: "file", name: rel, path: rel });
-      for (const c of chunks) {
-        store.insertChunk(c);
-        if (c.level > 0) {
-          // File-qualified identity: `nodes` is UNIQUE(type,name), so a bare heading
-          // path would merge every file's `Purpose`/`Why` into one node.
-          // See change: fix-kb-index-integrity (D4).
-          const hName = headingNodeName(rel, c.headingPath);
-          store.addNode({ type: "heading", name: hName, path: rel });
-          const parentHeading = c.parentChunkId ? chunks.find((x) => x.chunkId === c.parentChunkId)?.headingPath : undefined;
-          store.addEdge({ src: hName, dst: parentHeading ? headingNodeName(rel, parentHeading) : rel, rel: "child_of" });
-        }
-      }
-      // tier-1 graph: wikilinks + md links + frontmatter tags
-      for (const w of wikilinks) {
-        store.addNode({ type: "file", name: normalizeLink(w), path: null });
-        store.addEdge({ src: rel, dst: normalizeLink(w), rel: "links_to" });
-      }
-      for (const l of mdLinks) {
-        const target = normalizeRel(rel, l);
-        store.addNode({ type: "file", name: target, path: null });
-        store.addEdge({ src: rel, dst: target, rel: "references" });
-      }
-      const tags = frontmatter?.tags;
-      if (Array.isArray(tags)) for (const tag of tags) {
-        store.addNode({ type: "tag", name: `tag:${tag}`, path: null });
-        store.addEdge({ src: rel, dst: `tag:${tag}`, rel: "has_tag" });
-      }
-      // frontmatter structural indexing: synthetic meta chunk + property rows
-      if (frontmatter) {
-        const fmCfg = opts.frontmatter ?? { searchableKeys: DEFAULT_SEARCHABLE_KEYS, facetKeys: DEFAULT_FACET_KEYS };
-        const { title, body: metaBody } = buildMeta(frontmatter, fmCfg.searchableKeys);
-        const metaText = [title ?? "", metaBody].join("\n").trim();
-        if (metaText) {
-          // Searchable meta needs only insertChunk (required); it must NOT be
-          // gated on the optional insertProperty, or a chunk-capable store would
-          // silently lose title/description search.
-          const heading = title ?? (rel.split("/").pop() ?? rel).replace(TITLE_EXT_RE, "");
-          store.insertChunk({ root: src.root, path: rel, chunkId: `${sha(rel).slice(0, 8)}:meta`, headingPath: heading, heading, level: 0, parentChunkId: null, docType: dt, body: metaBody, bodyHash: sha(metaText) });
-          stats.chunks++;
-        }
-        if (store.insertProperty) for (const row of buildProperties(frontmatter, fmCfg.facetKeys)) store.insertProperty({ root: src.root, path: rel, ...row });
-      }
-      // Mirror docType for EVERY file (facetable regardless of frontmatter presence).
-      store.insertProperty?.({ root: src.root, path: rel, key: "docType", value: dt, valueNum: null, valueDate: null, valueRaw: dt });
-      if (parseFailed) stats.parseFailures = (stats.parseFailures ?? 0) + 1;
-      store.setFileState(src.root, rel, { mtimeMs: st.mtimeMs, sha256: hash }); // persist for incremental
-      stats.changed++;
-      stats.chunks += chunks.length;
+      ingestFile(store, src.root, rel, buf, { mtimeMs: st.mtimeMs, sha256: hash }, includeSourceMd, opts.frontmatter, stats);
     }
     // deletions: paths in store but not on disk
     for (const p of store.listPaths(src.root)) {
       if (!live.has(p)) {
-        if (store.dropGonePath) store.dropGonePath(src.root, p); // keeps a surviving root's graph at the same relative path
-        else {
+        if (store.dropGonePath) {
+          store.dropGonePath(src.root, p); // keeps a surviving root's graph at the same relative path…
+          refreshSurvivors(store, src.root, p); // …re-extracted now, even when that root was walked earlier in this pass
+        } else {
           store.deleteByPath(src.root, p);
           store.demoteNode?.(p); // inbound links keep their target as a placeholder
         }

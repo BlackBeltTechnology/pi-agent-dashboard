@@ -2,25 +2,40 @@
 // argv: `<build|purge> <root> <barrier>`. Right after it took the claim — at its first listing of the store directory,
 // the sweep of a build / the delete of a purge — the whole process freezes synchronously (timers and heartbeat stop too,
 // like a SIGSTOPped or swapped-out process): it writes `<barrier>.paused`, then blocks until `<barrier>.go` exists. It
-// then resumes the build/purge and prints its outcome as one JSON line. See change: context-manager-kernel (task 8.4c–8.4e).
+// then resumes the build/purge and prints its outcome as one JSON line. `FREEZE_AT=destroy|publish` freezes it after
+// the ownership check instead, right before the destructive call (review round 4, B1). See change: context-manager-kernel (task 8.4c–8.4e).
 import fs, { existsSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
-import { dirname } from "node:path";
+import { dirname, sep } from "node:path";
 import { lessonsDb, purgeLessons, searchScope } from "../../scopes.js";
 
 const [mode, root, barrier] = process.argv.slice(2);
-const store = dirname(lessonsDb(root));
-const real = fs.readdirSync;
+const db = lessonsDb(root);
+const store = dirname(db);
 let frozen = false;
-(fs as { readdirSync: unknown }).readdirSync = (...args: unknown[]) => {
-  if (!frozen && String(args[0]) === store) {
-    frozen = true;
-    writeFileSync(`${barrier}.paused`, String(process.pid));
-    while (!existsSync(`${barrier}.go`)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
-  }
-  return (real as (...a: unknown[]) => unknown)(...args);
+const freeze = (): void => {
+  if (frozen) return;
+  frozen = true;
+  writeFileSync(`${barrier}.paused`, String(process.pid));
+  while (!existsSync(`${barrier}.go`)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
 };
-syncBuiltinESMExports(); // the named `readdirSync` import of scopes.ts follows the patched function
+const patch = (name: "readdirSync" | "renameSync" | "linkSync" | "rmSync", when: (args: unknown[]) => boolean): void => {
+  const real = (fs as unknown as Record<string, (...a: unknown[]) => unknown>)[name];
+  (fs as unknown as Record<string, unknown>)[name] = (...args: unknown[]) => {
+    if (!frozen && when(args)) freeze();
+    return real(...args);
+  };
+};
+// FREEZE_AT picks the freeze point: unset = the first listing of the store directory (before the ownership check);
+// `destroy` = a purge's first destructive call (the rename of the store to its tombstone, or a removal inside it) and
+// `publish` = a build's link of the finished index into place, both reached only AFTER the ownership check passed.
+const at = process.env.FREEZE_AT;
+if (at === "destroy") {
+  patch("renameSync", (a) => String(a[0]) === store);
+  patch("rmSync", (a) => String(a[0]).startsWith(`${store}${sep}`));
+} else if (at === "publish") patch("linkSync", (a) => String(a[1]) === db);
+else patch("readdirSync", (a) => String(a[0]) === store);
+syncBuiltinESMExports(); // the named imports of scopes.ts follow the patched functions
 
 const owner = {};
 const out = mode === "purge" ? await purgeLessons(root) : await searchScope("lessons", { query: "fencequark" }, { cwd: root, owner });

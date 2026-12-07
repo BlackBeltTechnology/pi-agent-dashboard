@@ -1,5 +1,5 @@
 // `/context status` and `/context purge` (K11). `statusReport` renders the state and, while `active`, the scopes
-// (chunk count, `empty`, `disabled` (git) or `unavailable`), the consumers per hook with their owners, the active abstention floors
+// (chunk count, `empty` or `unavailable`; git disabled by config is `unavailable (disabled)`), the consumers per hook with their owners, the active abstention floors
 // with their normalisation and a drift indicator (calibration chunk count against the current one) and the registry
 // version. Reads only: no scope is built or refreshed. `purgeCommand` runs the lessons purge (scopes.ts) for the
 // session's `<root>`. See change: context-manager-kernel (task 11.2).
@@ -13,7 +13,8 @@ import { type ActivationState, getSessionRefusal, type KernelCtx } from "./state
 const FLOOR_SCOPES = ["docs", "lessons", "git"] as const;
 const CALIBRATE_HINT = "packages/context-manager/eval/calibrate-floor.ts";
 
-const countLine = (c: ScopeCount): string => (c.state === "chunks" ? `${c.chunks} chunks` : c.state);
+/** One of the three specified states: a chunk count, `empty` or `unavailable`; git disabled by config is `unavailable` with the reason in brackets. */
+const countLine = (c: ScopeCount): string => (c.state === "chunks" ? `${c.chunks} chunks` : c.state === "disabled" ? "unavailable (disabled)" : c.state);
 
 /** The consumers of a hook in dispatch order: the kernel's own handler first, then the bound entries by `order` (ties in bind order). */
 function ownersOf(hook: ChassisHook, sessionManager: object, own: readonly ChassisHook[]): string[] {
@@ -27,7 +28,7 @@ function ownersOf(hook: ChassisHook, sessionManager: object, own: readonly Chass
 function floorLine(scope: ScopeName, floor: Floor, count: ScopeCount | undefined): string {
   const head = `${scope}: ${floor.norm} ${floor.value}`;
   if (floor.chunks === undefined) return `${head} — no calibration chunk count`;
-  if (count?.state !== "chunks") return `${head} — calibrated at ${floor.chunks} chunks, current count ${count?.state ?? "unavailable"}`;
+  if (count?.state !== "chunks") return `${head} — calibrated at ${floor.chunks} chunks, current count ${count ? countLine(count) : "unavailable"}`;
   const d = floorDrift(floor, count.chunks);
   if (!d) return `${head} — no calibration chunk count`;
   const pct = `${d.growth >= 0 ? "+" : ""}${Math.round(d.growth * 100)}%`;

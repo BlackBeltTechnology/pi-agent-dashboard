@@ -900,6 +900,11 @@ export class SqliteFtsStore implements KbStore {
     params.push(...seeds);
     return (this.db.prepare(sql).all(...(params as any[])) as any[]).map((r) => ({ type: r.type, name: r.name, path: r.path }));
   }
+  /** One graph node row by its (type, name) identity, or null. See change: context-manager-kernel. */
+  getNode(type: GraphNode["type"], name: string): GraphNode | null {
+    const r = this.prep("SELECT type, name, path FROM nodes WHERE type=? AND name=?").get(type, name) as GraphNode | undefined;
+    return r ? { type: r.type, name: r.name, path: r.path } : null;
+  }
   backlinks(node: string): GraphNode[] {
     const targets = this.resolveNodeIds(node);
     if (!targets.length) return [];

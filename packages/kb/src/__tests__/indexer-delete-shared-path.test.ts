@@ -54,6 +54,20 @@ describe("indexer deletion sweep: a path shared with a surviving root", () => {
     expect(names()).toContain("g-note.md");
   });
 
+  it("B3 (r4): one pass, roots walked project→global, only global's copy deleted: the survivor's links are correct when the pass completes", async () => {
+    await indexSource(store, { root: "project", dir: dirOf("project") });
+    await indexSource(store, { root: "global", dir: dirOf("global") }); // global's links are the stored ones
+    expect(names()).toContain("g-note.md");
+
+    rmSync(join(dirOf("global"), "guide.md"));
+    await indexSource(store, { root: "project", dir: dirOf("project") }); // skips its unchanged copy
+    await indexSource(store, { root: "global", dir: dirOf("global") }); // the deletion sweep runs AFTER the survivor was skipped
+    expect(store.listPaths("global")).toEqual([]);
+    expect(names()).toContain("p-note.md");
+    expect(names()).not.toContain("g-note.md");
+    expect(store.search("projectword", { limit: 5 }).map((h) => h.root)).toEqual(["project"]);
+  });
+
   it("a path only the walked root owned is still removed with its graph rows", async () => {
     await indexSource(store, { root: "project", dir: dirOf("project") });
     rmSync(join(dirOf("project"), "guide.md"));

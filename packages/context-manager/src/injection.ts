@@ -17,6 +17,8 @@
 //     (SDK child without `session_start`, the kernel loaded first), is injected for that same run through
 //     `injectLate`; one that binds before this handler runs is simply seen by it. Either way the kernel
 //     delivers the doctrine in the run it first resolved the state, with no run left to the provider.
+//     A run gets at most one message however its providers bound (`messaged`): a late provider's items are
+//     dropped when the kernel's handler already returned one, and stay eligible for the next `user` run.
 //   - A provider's `supersedes` lists section keys its own earlier delivery used (kb-extension's
 //     `dox_doctrine`, written while the state was still unknown to it); the kernel deletes them when it
 //     pins, so the doctrine reaches the prompt once.
@@ -109,6 +111,8 @@ const forcedLogged = new WeakSet<object>();
 const faulty = new WeakMap<object, Set<string>>();
 /** The `systemPromptOptions` objects whose run this handler has already handled. */
 const ran = new WeakSet<object>();
+/** The `systemPromptOptions` objects whose run already returned a message: pi appends every handler's message, so a run gets one. */
+const messaged = new WeakSet<object>();
 
 /** One provider call; a throw is skipped with one warning per provider and call per session. */
 const ask = <T>(run: Run, owner: string, what: "pinned" | "messageItems", fallback: T): T => {
@@ -177,7 +181,9 @@ export function createInjection(): (event: ChassisEvent, ctx: KernelCtx) => { me
     if (!built) return undefined;
     ran.add(built.opts);
     pin(built.run);
-    return event.messageType === "user" ? message(built.run) : undefined;
+    const out = event.messageType === "user" ? message(built.run) : undefined;
+    if (out) messaged.add(built.opts);
+    return out;
   };
 }
 
@@ -193,5 +199,8 @@ export function injectLate(event: ChassisEvent, ctx: KernelCtx, owner: string): 
   const mine = runOf(event, ctx, owner);
   if (!all || !mine) return undefined;
   pin(all.run);
-  return event.messageType === "user" ? message(mine.run) : undefined;
+  if (event.messageType !== "user" || messaged.has(opts)) return undefined; // one message per run: the late onboarding is not marked delivered, so the next user run carries it
+  const out = message(mine.run);
+  if (out) messaged.add(opts);
+  return out;
 }

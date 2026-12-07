@@ -2,7 +2,7 @@
 // K11). disabled = no probe at all; unavailable = not a repository / a probe fault; empty = nothing indexed yet (and
 // nothing created); chunks = the stored chunk count. It never starts a refresh, takes a lease or reconciles, and makes
 // at most the two capped `resolveRepo` probes. See change: context-manager-kernel (task 11.2).
-import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { defaultDeps, type GitScopeDeps } from "../git-scope/deps.js";
@@ -68,6 +68,22 @@ describe("GitScope.counts", () => {
     await scope.idle();
     expect(c.walks.length).toBe(walked); // counts started no work
     expect(await scope.counts({ cwd: dir })).toEqual(r); // unchanged by the call itself
+  });
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("an index that cannot be accessed (EACCES) → unavailable, not empty (review round 4, B5)", async () => {
+    const dir = fx.repo();
+    const scope = scopeFor(fx);
+    await scope.search({ query: "initial" }, { cwd: dir });
+    await scope.idle();
+    const [key] = readdirSync(fx.baseDir);
+    const repoDir = join(fx.baseDir, key as string);
+    chmodSync(repoDir, 0o000);
+    try {
+      expect(await scope.counts({ cwd: dir })).toEqual({ state: "unavailable" });
+    } finally {
+      chmodSync(repoDir, 0o700);
+    }
+    expect((await scope.counts({ cwd: dir })).state).toBe("chunks");
   });
 
   it("with `retrieve` the count is read through it (the worker), its non-ok outcome is unavailable", async () => {

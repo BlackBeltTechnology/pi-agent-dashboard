@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { GitScopeDeps } from "../git-scope/deps.js";
 import { defaultDeps, GitExecError } from "../git-scope/deps.js";
+import { metaGet, metaSet } from "../git-scope/store.js";
+import type { KbStore } from "../types.js";
 import { FakeForge, fakeItem, git, scopeFor, useGitFixture } from "./helpers/git-fixture.js";
 
 const fx = useGitFixture();
@@ -166,6 +168,45 @@ describe("repo resolution", () => {
     const back = scopeFor(fx, { adapterFor: () => new FakeForge() });
     expect((await search(back, dir, "quokka")).text).toContain("Quokka feature");
     await back.shutdown();
+  });
+
+  describe("B2 (r4): a taken fingerprint is a precondition of the destructive forge reconcile", () => {
+    const prRows = (s: KbStore): number => s.read!((db) => (db.prepare("SELECT count(*) AS n FROM item_rows WHERE path LIKE 'pr/%'").get() as { n: number }).n);
+    /** Populate a cache for remote `a`, switch the remote to `b`, and hand back a scope whose store is wrapped by `wrap`. */
+    async function switched(wrap: (real: KbStore) => KbStore): Promise<{ dir: string; scope: ReturnType<typeof scopeFor>; real: () => KbStore }> {
+      const dir = fx.repo({ remote: "https://github.com/a/r.git" });
+      const forge = new FakeForge();
+      forge.items = [fakeItem("pr", 12, "Quokka feature")];
+      const first = scopeFor(fx, { adapterFor: () => forge });
+      expect((await search(first, dir, "quokka")).text).toContain("Quokka feature");
+      await first.shutdown();
+      git(dir, "remote", "set-url", "origin", "https://github.com/b/r.git");
+      let real: KbStore | undefined;
+      const scope = scopeFor(fx, { adapterFor: () => new FakeForge(), openStore: (_r, _b, _m, openDefault) => ((real = openDefault()), wrap(real)) });
+      return { dir, scope, real: () => real! };
+    }
+
+    it("the identity pre-read throwing never reaches the reconcile; the populated cache stays intact", async () => {
+      let armed = true;
+      const { dir, scope, real } = await switched((r) => Object.assign(Object.create(r), { read: <T>(fn: (db: never) => T): T => { if (armed) { armed = false; throw new Error("database is locked"); } return r.read!(fn as never); } }) as KbStore);
+      const out = await scope.search({ query: "quokka" }, { cwd: dir });
+      expect(out.text).toMatch(/^\(git scope unavailable: /);
+      expect(prRows(real())).toBeGreaterThan(0);
+      expect(real().read!((db) => metaGet(db, "forge.identity"))).toMatch(/a\/r/);
+      await scope.shutdown();
+    });
+
+    it("the identity changing between the pre-read and the reconcile's own read deletes nothing", async () => {
+      let reads = 0;
+      const { dir, scope, real } = await switched(
+        (r) => Object.assign(Object.create(r), { read: <T>(fn: (db: never) => T): T => { if (++reads === 2) r.immediate!((db) => metaSet(db, "forge.identity", "github:other/other")); return r.read!(fn as never); } }) as KbStore,
+      );
+      const out = await scope.search({ query: "quokka" }, { cwd: dir });
+      expect(out.text).toMatch(/^\(git scope unavailable: /);
+      expect(prRows(real())).toBeGreaterThan(0);
+      expect(real().read!((db) => metaGet(db, "forge.identity"))).toBe("github:other/other");
+      await scope.shutdown();
+    });
   });
 
   it("disabled via config: no git command executes", async () => {

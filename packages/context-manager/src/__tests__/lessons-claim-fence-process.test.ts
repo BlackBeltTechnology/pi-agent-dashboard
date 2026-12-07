@@ -1,12 +1,13 @@
 // A former claim holder that is frozen and resumes after a takeover neither publishes nor deletes (review round 3, B2,
 // K6.1), with two real processes: the child (helpers/lessons-frozen-holder.ts, through tsx) takes the claim and freezes;
-// this process takes the stale claim over (a build) or replaces it (a purge); the child resumes. Exemplars:
+// this process takes the stale claim over (a build) or replaces it (a purge); the child resumes. The `after the check`
+// cases freeze the child past its ownership check, right before the destructive call (review round 4, B1). Exemplars:
 // packages/craft-apps/src/__tests__/provision.test.ts (tsx child + barrier files). See change: context-manager-kernel (task 8.4c–8.4e).
 import { type ChildProcess, spawn } from "node:child_process";
-import { existsSync, readFileSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { hostname } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { SqliteFtsStore } from "@blackbelt-technology/pi-dashboard-kb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { claimPath, purgeLessons, searchScope } from "../scopes.js";
@@ -29,11 +30,11 @@ interface Holder {
   pid: number;
 }
 /** Start the holder; `paused` resolves once it holds the claim and is frozen; `resume` lets it go on. */
-function startHolder(mode: "build" | "purge"): Holder {
+function startHolder(mode: "build" | "purge", freezeAt?: "destroy" | "publish"): Holder {
   const barrier = join(rig.home, `barrier-${mode}`);
   const child = spawn(process.execPath, ["--import", TSX, HOLDER, mode, rig.root, barrier], {
     cwd: rig.root,
-    env: { ...process.env, HOME: rig.home, PI_CONTEXT_MANAGER: "1", KB_FRESHNESS_BUDGET_MS: "60000", NODE_OPTIONS: "" },
+    env: { ...process.env, HOME: rig.home, PI_CONTEXT_MANAGER: "1", KB_FRESHNESS_BUDGET_MS: "60000", NODE_OPTIONS: "", ...(freezeAt ? { FREEZE_AT: freezeAt } : {}) },
     stdio: ["ignore", "pipe", "pipe"],
   });
   children.push(child);
@@ -89,7 +90,7 @@ describe("B2: a former holder resuming after a takeover (two processes)", () => 
     installRecordingHost();
     expect((await searchScope("lessons", { query: "fencequark" }, call(rig, {}))).outcome).toBe("ok");
     const before = { ino: statSync(rig.db).ino, chunks: chunksOf(rig.db) };
-    const holder = startHolder("purge");
+    const holder = startHolder("purge", "destroy"); // a purge no longer lists the store: it freezes at its first destructive call
     await holder.paused;
     unlinkSync(claimPath(rig.db)); // taken over: the holder's claim is replaced by a live successor's
     writeFileSync(claimPath(rig.db), JSON.stringify({ pid: process.pid, hostname: hostname(), startedAt: Date.now(), token: "successor" }));
@@ -107,7 +108,7 @@ describe("B2: a former holder resuming after a takeover (two processes)", () => 
     writeLesson(rig, "a.md", "fencequark first lesson");
     installRecordingHost();
     expect((await searchScope("lessons", { query: "fencequark" }, call(rig, {}))).outcome).toBe("ok");
-    const holder = startHolder("purge");
+    const holder = startHolder("purge", "destroy"); // a purge no longer lists the store: it freezes at its first destructive call
     await holder.paused;
     const r = await purgeLessons(rig.root);
     expect(r.purged).toBe(false);
@@ -115,5 +116,49 @@ describe("B2: a former holder resuming after a takeover (two processes)", () => 
     holder.resume();
     const done = await holder.result;
     expect(JSON.parse(done.out.trim()).purged).toBe(true); // its own claim was never disturbed
+  });
+});
+
+describe("B1 (round 4): a former holder frozen AFTER its ownership check, right before the destructive call", () => {
+  it("a purger frozen before its first destructive call, taken over and succeeded by a rebuilt store, resumes and leaves that store and its inode alone", async () => {
+    writeLesson(rig, "a.md", "fencequark first lesson");
+    installRecordingHost();
+    expect((await searchScope("lessons", { query: "fencequark" }, call(rig, {}))).outcome).toBe("ok");
+    const holder = startHolder("purge", "destroy");
+    await holder.paused; // it holds the claim and passed its fence: the next step deletes
+    const old = new Date(Date.now() - 31_000);
+    utimesSync(claimPath(rig.db), old, old); // it missed its heartbeat
+    expect((await purgeLessons(rig.root)).purged).toBe(true); // the successor takes the claim over and purges…
+    writeLesson(rig, "b.md", "fencequark second lesson");
+    expect((await searchScope("lessons", { query: "fencequark" }, call(rig, {}))).outcome).toBe("ok"); // …then rebuilds
+    const published = { ino: statSync(rig.db).ino, chunks: chunksOf(rig.db) };
+
+    holder.resume();
+    const r = await holder.result;
+    expect(r.code, r.err).toBe(0);
+    expect(JSON.parse(r.out.trim()).purged).toBe(false);
+    expect(statSync(rig.db).ino).toBe(published.ino); // the successor's store is untouched
+    expect(chunksOf(rig.db)).toBe(published.chunks);
+    expect(readdirSync(dirname(dirname(rig.db))).filter((e) => e.includes(".purge-"))).toEqual([]); // nothing left in a tombstone
+  });
+
+  it("a builder frozen right before linking its finished index, taken over and succeeded by a published one, resumes and does not overwrite it", async () => {
+    writeLesson(rig, "a.md", "fencequark first lesson");
+    installRecordingHost();
+    const holder = startHolder("build", "publish");
+    await holder.paused; // its temp index holds lesson a; the claim check just passed
+    writeLesson(rig, "b.md", "fencequark second lesson"); // only the successor's index has this
+    const old = new Date(Date.now() - 31_000);
+    utimesSync(claimPath(rig.db), old, old);
+    expect((await searchScope("lessons", { query: "fencequark" }, call(rig, {}))).outcome).toBe("ok"); // the successor takes over, builds and publishes
+    const published = { ino: statSync(rig.db).ino, chunks: chunksOf(rig.db) };
+
+    holder.resume();
+    const r = await holder.result;
+    expect(r.code, r.err).toBe(0);
+    expect(r.err).not.toContain("install-failed");
+    expect(statSync(rig.db).ino).toBe(published.ino);
+    expect(chunksOf(rig.db)).toBe(published.chunks); // not backed up over by the former holder's smaller index
+    expect(readdirSync(dirname(rig.db)).filter((e) => /\.tmp-/.test(e) && e.endsWith(String(holder.pid)))).toEqual([]); // its own temp is gone
   });
 });

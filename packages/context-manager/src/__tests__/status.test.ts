@@ -5,7 +5,7 @@
 // `/context purge` prints the removed path or the refusal; the state is logged once per session (a reload of the
 // same session does not log again), and an `active` → `refused` transition once.
 // Exemplar: helpers/fake-pi.ts, late-refusal.test.ts. See change: context-manager-kernel (tasks 11.1, 11.2).
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { SqliteFtsStore } from "@blackbelt-technology/pi-dashboard-kb";
@@ -166,7 +166,7 @@ describe("B8: the git line reports the scope's state, not provider presence", ()
 
   it("a bound git provider is not `available`: each provider state is printed as is (disabled, unavailable, empty, chunk count)", async () => {
     for (const [state, line] of [
-      [{ state: "disabled" }, "disabled"],
+      [{ state: "disabled" }, "unavailable (disabled)"],
       [{ state: "unavailable" }, "unavailable"],
       [{ state: "empty" }, "empty"],
       [{ state: "chunks", chunks: 42 }, "42 chunks"],
@@ -193,7 +193,7 @@ describe("B8: the git line reports the scope's state, not provider presence", ()
   it("the real kb-extension: disabled by `git.enabled: false`, empty before anything was indexed (status indexes nothing), a chunk count once searched", async () => {
     gitProject(rig);
     writeKbConfig(rig.root, ["docs"], { git: { enabled: false } });
-    expect(gitLine(await run(await bootGit(rig), "status"))).toBe("disabled");
+    expect(gitLine(await run(await bootGit(rig), "status"))).toBe("unavailable (disabled)");
     delete (globalThis as Record<symbol, unknown>)[REGISTRY_KEY];
 
     writeKbConfig(rig.root, ["docs"]);
@@ -205,6 +205,22 @@ describe("B8: the git line reports the scope's state, not provider presence", ()
     expect((await search(fake, { query: "token", scope: "git" })).details.outcomes).toEqual({ git: "ok" }); // indexes the repository
     const line = gitLine(await run(fake, "status"));
     expect(line).toMatch(/^[1-9]\d* chunks$/);
+  });
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("the real kb-extension: an index that cannot be accessed is `unavailable`, not `empty` (review round 4, B5)", async () => {
+    gitProject(rig);
+    writeKbConfig(rig.root, ["docs"]);
+    const fake = await bootGit(rig);
+    expect((await search(fake, { query: "token", scope: "git" })).details.outcomes).toEqual({ git: "ok" });
+    const indexDir = join(rig.home, ".pi", "dashboard", "kb", "git");
+    const repoDirs = readdirSync(indexDir).map((d) => join(indexDir, d));
+    for (const d of repoDirs) chmodSync(d, 0o000);
+    try {
+      expect(gitLine(await run(fake, "status"))).toBe("unavailable");
+    } finally {
+      for (const d of repoDirs) chmodSync(d, 0o700);
+    }
+    expect(gitLine(await run(fake, "status"))).toMatch(/^[1-9]\d* chunks$/);
   });
 
   it("the real kb-extension outside a repository is `unavailable`", async () => {

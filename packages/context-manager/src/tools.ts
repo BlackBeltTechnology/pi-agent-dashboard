@@ -114,6 +114,8 @@ function statusLineOf(scope: string, run: ScopeRun): string | undefined {
 interface ScopeRun extends ScopeSearchResult {
   /** `git` only: the provider's text and details, as returned (a single json request's non-array message already ends with `[]`). */
   git?: { text: string; details: Record<string, unknown> };
+  /** `git` only, a single condensed request with no floor: the provider's own hit count (no hits travel then, and no second search is run for them). */
+  hitCount?: number;
   /** The scope's first hit was below its floor: its hits were dropped. */
   abstained?: boolean;
   /** The floor's verdict for a scope that returned hits: no floor set (`off`), kept (`passed`) or dropped (`abstained`). */
@@ -156,6 +158,9 @@ function gitHitLine(h: KbHit, rank: number): string {
 const condensedGit = (hits: KbHit[], details: Record<string, unknown>): string =>
   `${hits.length ? hits.map((h, i) => gitHitLine(h, i + 1)).join("\n") : "(no git results)"}\n(git: commits ${details.commits} · forge ${details.forge})\n${DATA_FOOTER}`;
 
+/** The provider's own hit count of a condensed request with no floor (no hits travel then), for the telemetry. */
+const providerCount = (details: Record<string, unknown>): { hitCount?: number } => (typeof details.hits === "number" ? { hitCount: details.hits } : {});
+
 /**
  * `git` through its provider: ONE provider invocation per scope (one probe budget, one page). The ranked hits travel
  * apart from the rendered text, so the floor sees them in either request shape. Fusion, `format:"json"` and a floor
@@ -171,7 +176,7 @@ async function searchGit(a: SearchArgs, call: ScopeCall, single: boolean): Promi
   const r = await gitSearch({ query: a.query, limit: a.limit, ...(a.kind ? { kind: a.kind } : {}), format: needHits ? "json" : "condensed" }, { cwd: call.cwd, signal: call.signal, owner: call.owner });
   const git = { text: r.text, details: r.details };
   if (r.outcome !== "ok") return { outcome: r.outcome as ScopeOutcome, hits: [], status: r.text, git };
-  if (!needHits) return { outcome: "ok", hits: [], git };
+  if (!needHits) return { outcome: "ok", hits: [], git, ...providerCount(r.details) };
   const hits = parseHits(r.text);
   if (!single) return hits ? { outcome: "ok", hits, git } : { outcome: "empty", hits: [], git }; // a config-level message: no hits, no line
   if (!hits) return { outcome: "ok", hits: [], git: { text: a.json ? `${r.text}\n[]` : r.text, details: r.details } }; // json: the message, then the array
@@ -243,7 +248,7 @@ function observed(scopes: string[], runs: Map<string, ScopeRun>, startedAt: numb
     scopes: Object.fromEntries(
       scopes.map((s) => {
         const run = runs.get(s) as ScopeRun;
-        return [s, { outcome: run.outcome, hits: run.hits.length, floor: run.floor ?? "n/a", latencyMs: ms(run.latencyMs ?? 0) }];
+        return [s, { outcome: run.outcome, hits: run.hitCount ?? run.hits.length, floor: run.floor ?? "n/a", latencyMs: ms(run.latencyMs ?? 0) }];
       }),
     ),
     latencyMs: ms(performance.now() - startedAt),

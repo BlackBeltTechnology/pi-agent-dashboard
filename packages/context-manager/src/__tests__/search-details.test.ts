@@ -6,9 +6,12 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { REGISTRY_KEY } from "../registry.js";
+import { bootGit, gitProject } from "./helpers/git-rig.js";
 import { useLessonsRig } from "./helpers/lessons-rig.js";
 import { resetScopeStubs, scopeStubs } from "./helpers/scope-stubs.js";
 import { bootStub, detailsOf, hit, search } from "./helpers/tool-rig.js";
+
+vi.setConfig({ testTimeout: 30_000 }); // the real git repository of the B6 case
 
 vi.mock("../scopes.js", async (orig) => (await import("./helpers/scope-stubs.js")).mockScopes(await orig()));
 
@@ -57,6 +60,14 @@ describe("context_search details", () => {
     const d = detailsOf(await search(await boot(), { query: "alpha", scope: "docs" }));
     expect(d.scopes.docs).toMatchObject({ outcome: "timeout", hits: 0, floor: "n/a" });
     expect(d.timedOut).toBe(true); // kb_search's flag is still there
+  });
+
+  it("a single condensed git scope with the default floor: the provider's hit count is the telemetry's (review round 4, B6)", async () => {
+    gitProject(rig);
+    const fake = await bootGit(rig);
+    const d = detailsOf(await search(fake, { query: "token", scope: "git" }));
+    expect(d.hits).toBeGreaterThan(0);
+    expect(d.scopes.git).toMatchObject({ outcome: "ok", hits: d.hits, floor: "n/a" });
   });
 
   it("an empty query ran no scope: details stay `hits` and `outcomes` only", async () => {

@@ -6,6 +6,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { SqliteFtsStore } from "@blackbelt-technology/pi-dashboard-kb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { claimPath, purgeLessons, releaseLock, searchScope, takeLock, touchOwnedClaim } from "../scopes.js";
 import { call, installRecordingHost, useLessonsRig, writeLesson } from "./helpers/lessons-rig.js";
@@ -13,6 +14,10 @@ import { call, installRecordingHost, useLessonsRig, writeLesson } from "./helper
 const hooks = vi.hoisted(() => ({
   onReaddir: undefined as undefined | ((path: string) => void),
   onRm: undefined as undefined | ((path: string) => void),
+  /** Called BEFORE a `renameSync`: the holder has passed its ownership check and is about to act (a freeze point). */
+  onRename: undefined as undefined | ((from: string, to: string) => void),
+  /** Called BEFORE a `linkSync`: the builder is about to publish its finished index. */
+  onLink: undefined as undefined | ((from: string, to: string) => void),
 }));
 vi.mock("node:fs", async (orig) => {
   const real = await orig<typeof import("node:fs")>();
@@ -28,6 +33,14 @@ vi.mock("node:fs", async (orig) => {
       hooks.onRm?.(String(path));
       return out;
     }) as typeof real.rmSync,
+    linkSync: ((from: string, to: string) => {
+      hooks.onLink?.(String(from), String(to));
+      return real.linkSync(from, to);
+    }) as typeof real.linkSync,
+    renameSync: ((from: string, to: string) => {
+      hooks.onRename?.(String(from), String(to));
+      return real.renameSync(from, to);
+    }) as typeof real.renameSync,
   };
 });
 
@@ -36,6 +49,8 @@ const rig = useLessonsRig();
 afterEach(() => {
   hooks.onReaddir = undefined;
   hooks.onRm = undefined;
+  hooks.onRename = undefined;
+  hooks.onLink = undefined;
 });
 
 /** A successor took the claim over: another token, a live pid, fresh. */
@@ -70,6 +85,44 @@ describe("B2: a holder that lost its claim is fenced", () => {
     expect(rig.warn.mock.calls.some((c) => String(c[0]).includes("install-failed"))).toBe(false);
   });
 
+  it("a superseded builder's release never moves the successor's claim aside, not even for an instant", async () => {
+    writeLesson(rig, "a.md", "fencequark lesson");
+    installRecordingHost();
+    hooks.onReaddir = (path) => {
+      if (path !== dirname(rig.db)) return;
+      hooks.onReaddir = undefined;
+      successorClaim(rig.db);
+    };
+    const moved: string[] = [];
+    hooks.onRename = (from) => {
+      if (from === claimPath(rig.db)) moved.push(from);
+    };
+    expect((await searchScope("lessons", { query: "fencequark" }, call(rig, {}))).outcome).toBe("building");
+    expect(moved).toEqual([]); // the look comes first: a claim that is not ours is not touched
+    expect(tokenOf(claimPath(rig.db))).toBe("successor");
+  });
+
+  it("an index published by another process while this one builds is not overwritten (no backup into an existing database)", async () => {
+    writeLesson(rig, "a.md", "fencequark lesson");
+    installRecordingHost();
+    const dir = dirname(rig.db);
+    hooks.onLink = (_from, to) => {
+      if (to !== rig.db) return;
+      hooks.onLink = undefined;
+      const other = new SqliteFtsStore(rig.db, { busyTimeoutMs: 0 }); // another process published an (empty) index meanwhile
+      other.init();
+      other.close();
+    };
+    const r = await searchScope("lessons", { query: "fencequark" }, call(rig, {}));
+    expect(r.hits).toEqual([]); // the published (empty) index is what is served: it was not backed up over
+    const check = new SqliteFtsStore(rig.db, { busyTimeoutMs: 0 });
+    check.init();
+    expect(check.counts().chunks).toBe(0);
+    check.close();
+    expect(rig.warn.mock.calls.some((c) => String(c[0]).includes("install-failed"))).toBe(false);
+    expect(readdirSync(dir).filter((e) => e.includes(".tmp-"))).toEqual([]);
+  });
+
   it("a build whose claim is taken over after its walk, at the publish, installs nothing", async () => {
     writeLesson(rig, "a.md", "fencequark lesson");
     installRecordingHost();
@@ -85,40 +138,45 @@ describe("B2: a holder that lost its claim is fenced", () => {
     expect(tokenOf(claimPath(rig.db))).toBe("successor");
   });
 
-  it("a purge whose claim is taken over before a delete step deletes nothing more and leaves the successor's claim", async () => {
+  it("a purge whose claim is taken over after its ownership check, right before its rename: the store goes back whole and the successor's claim stays", async () => {
     writeLesson(rig, "a.md", "fencequark lesson");
     installRecordingHost();
     expect((await searchScope("lessons", { query: "fencequark" }, call(rig, {}))).outcome).toBe("ok");
     const dir = dirname(rig.db);
     for (const f of ["x1.keep", "x2.keep", "x3.keep"]) writeFileSync(join(dir, f), f);
-    let removed = 0;
-    hooks.onRm = (path) => {
-      if (path.startsWith(dir) && ++removed === 1) successorClaim(rig.db); // frozen between two entries of the delete
+    const ino = statSync(rig.db).ino;
+    const renames: string[][] = [];
+    hooks.onRename = (from, to) => {
+      renames.push([from, to]);
+      if (from === dir) successorClaim(rig.db); // frozen after the fence passed, right before the destructive call
     };
     const r = await purgeLessons(rig.root);
     expect(r.purged).toBe(false);
-    expect(removed).toBe(1); // exactly the step before the takeover
-    expect(readdirSync(dir).filter((e) => e !== basenameOfClaim()).length).toBeGreaterThanOrEqual(3);
+    expect(renames.filter(([from]) => from === dir).length).toBe(1); // the rename to the tombstone…
+    expect(renames.filter(([, to]) => to === dir).length).toBe(1); // …and back
+    expect(statSync(rig.db).ino).toBe(ino);
+    expect(["x1.keep", "x2.keep", "x3.keep"].every((f) => existsSync(join(dir, f)))).toBe(true); // nothing deleted
     expect(tokenOf(claimPath(rig.db))).toBe("successor");
+    expect(readdirSync(dirname(dir)).filter((e) => e.includes(".purge-"))).toEqual([]);
   });
 
-  it("a purge whose claim is taken over right after its listing deletes nothing at all", async () => {
+  it("a purge whose claim is taken over before its ownership check stops there: nothing is renamed, nothing deleted", async () => {
     writeLesson(rig, "a.md", "fencequark lesson");
-    installRecordingHost();
+    const host = installRecordingHost();
     expect((await searchScope("lessons", { query: "fencequark" }, call(rig, {}))).outcome).toBe("ok");
     const dir = dirname(rig.db);
-    hooks.onReaddir = (path) => {
-      if (path !== dir) return;
-      hooks.onReaddir = undefined;
-      successorClaim(rig.db);
+    host.onCall = (what) => {
+      if (what === "closeDb") successorClaim(rig.db); // while the purge awaits the worker's close
     };
+    const renamed: string[] = [];
+    hooks.onRename = (from) => renamed.push(from);
     const r = await purgeLessons(rig.root);
     expect(r.purged).toBe(false);
+    expect(renamed.includes(dir)).toBe(false);
     expect(existsSync(rig.db)).toBe(true);
     expect(tokenOf(claimPath(rig.db))).toBe("successor");
   });
 
-  const basenameOfClaim = (): string => claimPath(rig.db).split("/").pop() as string;
 });
 
 describe("B2: the heartbeat and the release act only on a claim they own", () => {
