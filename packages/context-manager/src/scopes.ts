@@ -17,7 +17,7 @@
 //     no session is interested), `closeDb` (no hold) for at most 2,000 ms; never `shutdown()`, never a
 //     delete. `purgeLessons(root)` is the only delete path (deletion barrier: `closeDb` + `hold`).
 // See change: context-manager-kernel (tasks 8.1–8.5).
-import { execFile } from "node:child_process";
+import { execFile } from "node:child_process"; // ban:child_process-ok (context-manager is self-contained like kb; one argv-only `git rev-parse --show-toplevel`, no pi-dashboard-shared dep)
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, unlinkSync, utimesSync, writeSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";

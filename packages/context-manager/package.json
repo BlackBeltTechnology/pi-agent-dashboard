@@ -29,9 +29,6 @@
     "!**/AGENTS.md",
     "!**/*.AGENTS.md"
   ],
-  "exports": {
-    ".": "./src/index.ts"
-  },
   "scripts": {
     "test": "NODE_OPTIONS=--experimental-sqlite vitest run"
   },
