@@ -53,6 +53,8 @@ describe("project-init detect-stack", () => {
     for (const id of ["maven", "mavenw"]) {
       expect(STACKS[id]!.initCommand).not.toContain("go-offline");
       expect(STACKS[id]!.install).not.toContain("go-offline");
+      // Aggregator poms never create the root target/ the gate tests for.
+      expect(STACKS[id]!.initCommand.endsWith("&& mkdir -p target")).toBe(true);
     }
   });
 

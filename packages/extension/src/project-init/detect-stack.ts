@@ -81,15 +81,18 @@ export const STACKS: Record<string, Stack> = {
   // go-offline fails on multi-module repos (unbuilt sibling modules) and on
   // descriptor-only plugins such as m2e `lifecycle-mapping`. `package`, not
   // `install`, so one worktree's SNAPSHOTs never leak into the shared ~/.m2.
+  // `&& mkdir -p target`: a multi-module aggregator pom builds only module
+  // target/ dirs, so the root `target` gate would never close; create it only
+  // after a successful build (no-op for single-module projects).
   maven: {
     id: "maven", label: "Java — Maven",
     install: "mvn -q -DskipTests package", test: "mvn test", build: "mvn -q -DskipTests package",
-    initGate: "test ! -d target", initCommand: "mvn -q -DskipTests package",
+    initGate: "test ! -d target", initCommand: "mvn -q -DskipTests package && mkdir -p target",
   },
   mavenw: {
     id: "mavenw", label: "Java — Maven (wrapper ./mvnw)",
     install: "./mvnw -q -DskipTests package", test: "./mvnw test", build: "./mvnw -q -DskipTests package",
-    initGate: "test ! -d target", initCommand: "./mvnw -q -DskipTests package",
+    initGate: "test ! -d target", initCommand: "./mvnw -q -DskipTests package && mkdir -p target",
   },
   gradle: {
     id: "gradle", label: "Java — Gradle",

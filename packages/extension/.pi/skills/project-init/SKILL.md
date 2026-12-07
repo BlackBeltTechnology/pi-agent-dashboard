@@ -67,8 +67,8 @@ may be Node, Rust, Go, Python, Java, etc.
    | `go.mod` | go | `go mod download` / `go test ./...` / `go build ./...` | `test ! -f go.sum` / `go mod download` |
    | `poetry.lock` or `pyproject.toml`+`[tool.poetry]` | poetry | `poetry install` / `poetry run pytest` / `poetry build` | `test ! -d .venv` / `poetry install` |
    | `requirements.txt` / `pyproject.toml` | pip | venv+pip install / `.venv/bin/pytest` / `python -m build` | `test ! -d .venv` / venv+pip install |
-   | `pom.xml` + `mvnw` | mavenw | `./mvnw -q -DskipTests package` / `./mvnw test` / `./mvnw -q -DskipTests package` | `test ! -d target` / `./mvnw -q -DskipTests package` |
-   | `pom.xml` | maven | `mvn -q -DskipTests package` / `mvn test` / `mvn -q -DskipTests package` | `test ! -d target` / `mvn -q -DskipTests package` |
+   | `pom.xml` + `mvnw` | mavenw | `./mvnw -q -DskipTests package` / `./mvnw test` / `./mvnw -q -DskipTests package` | `test ! -d target` / `./mvnw -q -DskipTests package && mkdir -p target` |
+   | `pom.xml` | maven | `mvn -q -DskipTests package` / `mvn test` / `mvn -q -DskipTests package` | `test ! -d target` / `mvn -q -DskipTests package && mkdir -p target` |
    | `build.gradle`(`.kts`) | gradle | `./gradlew dependencies` / `./gradlew test` / `./gradlew build -x test` | `test ! -d .gradle` / `./gradlew dependencies` |
 
    Prefer a JS lockfile over a plain `package.json`. A bare directory yields no
