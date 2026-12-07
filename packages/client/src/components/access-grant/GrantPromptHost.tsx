@@ -47,6 +47,16 @@ function groupOf(queue: readonly GrantRequestMessage[]): GrantRequestMessage[] {
   );
 }
 
+/** True when `rung` is the prompt's own subject or one of its offered ladder rungs. */
+function coversRung(p: GrantRequestMessage, rung: string): boolean {
+  return p.subject === rung || (p.copy.ladder ?? []).some((r) => r.subject === rung);
+}
+
+/** An allow-always for a joined member (not the lead) the chosen rung does not cover. */
+function skipsRung(p: GrantRequestMessage, lead: GrantRequestMessage, verdict: string, rung: string): boolean {
+  return verdict === "allow-always" && p !== lead && !coversRung(p, rung);
+}
+
 /** Prompted pending entries from the Access API, as `grant_request` frames. */
 async function loadPromptedPending(): Promise<GrantRequestMessage[] | null> {
   try {
@@ -137,6 +147,9 @@ export function GrantPromptHost({
         // Each joined denial is answered on its own (never widening: the server re-checks every
         // answer against that entry's own offered rungs; an uncovered one stays pending).
         for (const p of group) {
+          // allow-always writes the chosen rung: a joined denial whose own ladder lacks it stays queued
+          // (the server would leave it pending too) and re-prompts as its own prompt.
+          if (skipsRung(p, current, verdict, subject)) continue;
           if (!store.claim(p.promptId)) continue;
           const own = p === current || verdict === "allow-always" ? subject : p.subject;
           send({

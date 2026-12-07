@@ -222,4 +222,19 @@ describe("one access prompt per project root (tasks 13.4)", () => {
     ]);
     expect(screen.getByRole("heading", { name: "Let pi work in other?" })).toBeTruthy();
   });
+
+  it("B1 / AE129: a joined denial the chosen rung does not cover stays queued as its own prompt", () => {
+    const c = makeClient();
+    mount(c);
+    c.deliver(inRoot("a", "src/a.ts"));
+    c.deliver(
+      inRoot("b", "lib/b.ts", {
+        copy: { mode: "held", verdicts: ["allow-once", "allow-always", "deny"], store: "access-grants.json", ladder: [{ subject: `${R}/lib` }] },
+      }),
+    );
+    fireEvent.click(screen.getByTestId("grant-allow"));
+    expect(c.sent.map((m) => (m as { promptId: string }).promptId)).toEqual(["a"]);
+    expect(c.store.getQueue().map((p) => p.promptId)).toEqual(["b"]);
+    expect(screen.getByTestId("grant-dialog")).toBeTruthy();
+  });
 });
