@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 const withoutOutcomes = (d: Record<string, unknown>): Record<string, unknown> => {
-  const { outcomes: _outcomes, ...rest } = d;
+  const { outcomes: _outcomes, scopes: _scopes, latencyMs: _latencyMs, ...rest } = d; // the kernel's own observability keys
   return rest;
 };
 

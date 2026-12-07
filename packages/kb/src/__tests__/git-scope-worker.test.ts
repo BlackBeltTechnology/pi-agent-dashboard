@@ -15,7 +15,7 @@ import type { SearchRequest } from "../query-worker-entry.js";
 import { createQueryWorkerHost, type QueryOutcome, type QueryWorkerHost } from "../query-worker-host.js";
 import { SqliteFtsStore } from "../sqlite-store.js";
 import type { KbHit } from "../types.js";
-import { cliHttp, FakeForge, fakeItem, scopeFor, useGitFixture } from "./helpers/git-fixture.js";
+import { cliHttp, FakeForge, fakeItem, git, scopeFor, useGitFixture } from "./helpers/git-fixture.js";
 
 const fx = useGitFixture();
 const REMOTE = "https://github.com/a/r.git";
@@ -188,11 +188,11 @@ describe("E43: bounded prepare-phase probes", () => {
     await scope.shutdown();
   });
 
-  it("B5: one call makes at most four synchronous probes (a stale index included), each capped; a zero cap is clamped, never the 30 s default", async () => {
+  it("B5: one call makes at most four synchronous probes (a stale index included), each capped; a zero cap makes none and fails, never the 30 s default", async () => {
     const dir = fx.repo({ remote: REMOTE });
     const rec = recordingGit();
     const scope = scopeFor(fx, { ...gh(), git: rec.git });
-    const { retrieve } = recording();
+    const { calls, retrieve } = recording();
     await scope.search({ query: "cache" }, { cwd: dir }, { retrieve, probeTimeoutMs: 500 }); // fresh index: commits stale, forge due
     await scope.idle();
     expect(rec.probes.length).toBeLessThanOrEqual(4);
@@ -201,9 +201,11 @@ describe("E43: bounded prepare-phase probes", () => {
     await scope.search({ query: "cache" }, { cwd: dir }, { retrieve, probeTimeoutMs: 500 }); // index fresh
     expect(rec.probes.length).toBeLessThanOrEqual(4);
     rec.probes.length = 0;
-    await scope.search({ query: "cache" }, { cwd: dir }, { retrieve, probeTimeoutMs: 0 }); // searchWaitMs 1..3 → floor(/4) = 0
-    expect(rec.probes.length).toBeGreaterThan(0);
-    expect(rec.probes.every((p) => p.timeoutMs !== undefined && p.timeoutMs >= 1)).toBe(true);
+    const retrievals = calls.length;
+    const zero = await scope.search({ query: "cache" }, { cwd: dir }, { retrieve, probeTimeoutMs: 0 }); // searchWaitMs 1..3 → floor(/4) = 0
+    expect(rec.probes).toHaveLength(0); // no positive probe budget: no synchronous probe at all (neither 1 ms nor 30 s)
+    expect(zero.text).toMatch(/^\(git scope unavailable: /);
+    expect(calls).toHaveLength(retrievals);
     await scope.shutdown();
   });
 
@@ -250,5 +252,54 @@ describe("E43: bounded prepare-phase probes", () => {
     expect(walks).toBe(0);
     expect(forgeCalls).toBe(0);
     await scope.shutdown();
+  });
+
+  it("B5: a failing for-each-ref starts no forge refresh either, even with forge enabled and a due, populated cache", async () => {
+    const dir = fx.repo({ remote: REMOTE });
+    const warm = scopeFor(fx, gh());
+    await warm.search({ query: "cache" }, { cwd: dir });
+    await warm.idle();
+    await warm.shutdown();
+
+    let forgeCalls = 0;
+    let walks = 0;
+    const rec = recordingGit((a) => (a[0] === "for-each-ref" ? new GitExecError("spawnSync git ETIMEDOUT", "ETIMEDOUT", "") : null));
+    const scope = scopeFor(fx, {
+      git: rec.git,
+      now: () => Date.now() + 10 * 3_600_000, // the interval since the last forge sync has long elapsed
+      spawnGit: () => { walks++; throw new Error("no refresh expected"); },
+      resolveBin: () => "/fake/bin/gh",
+      runCli: async () => { forgeCalls++; return cliHttp(200, ghHeaders, []); },
+    });
+    const { retrieve } = recording();
+    const r = await scope.search({ query: "cache", kind: "pr" }, { cwd: dir }, { retrieve, probeTimeoutMs: 500 });
+    await scope.idle();
+    expect(r.text).toMatch(/\[git\] pr #5/); // the unrefreshed index answered
+    expect(forgeCalls).toBe(0);
+    expect(walks).toBe(0);
+    await scope.shutdown();
+  });
+
+  it("B5: a failing `worktree list` is no refs-only fingerprint: the commit index is not advanced", async () => {
+    const dir = fx.repo({ remote: REMOTE });
+    const warm = scopeFor(fx, gh());
+    await warm.search({ query: "cache" }, { cwd: dir });
+    await warm.idle();
+    await warm.shutdown();
+    git(dir, "commit", "--allow-empty", "-q", "-m", "wombat after the index was built");
+
+    let walks = 0;
+    const rec = recordingGit((a) => (a[0] === "worktree" ? new GitExecError("spawnSync git ETIMEDOUT", "ETIMEDOUT", "") : null));
+    const scope = scopeFor(fx, { ...gh(), git: rec.git, spawnGit: (a, c) => (walks++, defaultDeps().spawnGit(a, c)) });
+    const { retrieve } = recording();
+    const r = await scope.search({ query: "wombat" }, { cwd: dir }, { retrieve, probeTimeoutMs: 500 });
+    await scope.idle();
+    expect(walks).toBe(0);
+    expect(r.text).not.toMatch(/wombat after/);
+    await scope.shutdown();
+    // the next healthy call still finds the commit: the fingerprint was never recorded
+    const healthy = scopeFor(fx, gh());
+    expect((await healthy.search({ query: "wombat" }, { cwd: dir })).text).toMatch(/wombat after/);
+    await healthy.shutdown();
   });
 });

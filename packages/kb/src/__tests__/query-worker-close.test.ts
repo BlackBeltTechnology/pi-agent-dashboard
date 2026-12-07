@@ -174,4 +174,39 @@ describe("X7: acknowledged close is the deletion barrier", () => {
       h.shutdown();
     }
   }, 15_000);
+  it("B1: queued requests with no live worker (two abandoned workers at the cap) stay ahead of the close, even with KB_QUERY_WORKER=0", async () => {
+    const A = await makeDb("a", "alpha");
+    const h = createQueryWorkerHost({ workerUrl: BLOCKING }); // env-driven: useWorker is read per call
+    const prev = process.env.KB_QUERY_WORKER;
+    try {
+      delete process.env.KB_QUERY_WORKER;
+      // two abandoned workers still unwinding a native-style wait on A = the DYING_CAP
+      const abandoned: Array<Promise<QueryOutcome<unknown>>> = [];
+      for (const rel of ["rel1", "rel2"]) {
+        const ac = new AbortController();
+        abandoned.push(h.run({ op: "search", dbPath: A, query: "alpha", opts: { limit: 5 }, blockUntilFile: join(tmp, rel) }, { inProcess: noInProcess, signal: ac.signal }));
+        await sleep(200);
+        ac.abort();
+        expect((await abandoned[abandoned.length - 1]).kind).toBe("cancelled");
+      }
+      // an earlier (pre-hold) request: queued, cap-blocked, no live worker
+      const events: string[] = [];
+      const queued = h.run<unknown[]>({ op: "search", dbPath: A, query: "alpha", opts: { limit: 5 } }, { inProcess: noInProcess }).then((o) => (events.push("queued"), o));
+      await sleep(100);
+      process.env.KB_QUERY_WORKER = "0"; // the switch flips while only queued work exists
+      const closing = h.closeDb(A, { hold: true }).then(() => events.push("closed"));
+      await sleep(300);
+      expect(events).toEqual([]); // the close is not a no-op: it waits for the queue and the abandoned workers
+      release("rel1");
+      release("rel2");
+      expect((await queued).kind).toBe("ok");
+      await closing;
+      expect(events).toEqual(["queued", "closed"]);
+      expect(existsSync(`${A}-wal`) || existsSync(`${A}-shm`)).toBe(false); // the replacement worker's handle is closed too
+    } finally {
+      if (prev === undefined) delete process.env.KB_QUERY_WORKER;
+      else process.env.KB_QUERY_WORKER = prev;
+      h.shutdown();
+    }
+  }, 30_000);
 });

@@ -18,7 +18,8 @@
 //     delete. `purgeLessons(root)` is the only delete path (deletion barrier: `closeDb` + `hold`).
 // See change: context-manager-kernel (tasks 8.1–8.5).
 import { execFile } from "node:child_process"; // ban:child_process-ok (context-manager is self-contained like kb; one argv-only `git rev-parse --show-toplevel`, no pi-dashboard-shared dep)
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, unlinkSync, utimesSync, writeSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmdirSync, rmSync, type Stats, statSync, unlinkSync, utimesSync, writeSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
@@ -236,15 +237,42 @@ function createExclusive(path: string, body: string): boolean {
   }
 }
 type Acquired = { mine: true } | { mine: false; pid: number };
-/** Another contender holds `lock`: a crashed one's (older than 5 s) is removed (true = retry), a live one's is respected. */
-function lockIsStale(lock: string): boolean {
+const lockToken = (): string => `${process.pid}-${randomUUID()}`;
+const LOCK_DEPTH_MAX = 3;
+/**
+ * Exclusive lock at `lock` (exclusive create of a unique token): the token, or null when another contender holds it.
+ * Held for a synchronous section only, so a lock older than 5 s is a crashed holder's. A losing contender never
+ * unlinks a lock it merely observed: a stale one is reclaimed only under a meta-lock keyed by that exact lock's
+ * identity (inode + mtime), and unlinked only after the identity is re-read under the meta-lock — a replacement lock
+ * a faster contender created meanwhile has another identity and is left alone.
+ */
+export function takeLock(lock: string, depth = 0): string | null {
+  const token = lockToken();
+  if (createExclusive(lock, token)) return token;
+  if (depth >= LOCK_DEPTH_MAX) return null;
+  let seen: Stats;
   try {
-    if (Date.now() - statSync(lock).mtimeMs <= TAKEOVER_LOCK_STALE_MS) return false;
-    unlinkSync(lock);
-    return true;
+    seen = statSync(lock);
   } catch {
-    return false;
+    return depth + 1 < LOCK_DEPTH_MAX ? takeLock(lock, depth + 1) : null; // released meanwhile: contend again
   }
+  if (Date.now() - seen.mtimeMs <= TAKEOVER_LOCK_STALE_MS) return null;
+  const meta = `${lock}.reclaim-${seen.ino}-${seen.mtimeMs}`;
+  const held = takeLock(meta, depth + 1);
+  if (!held) return null;
+  try {
+    const now = statSync(lock, { throwIfNoEntry: false });
+    if (now && now.ino === seen.ino && now.mtimeMs === seen.mtimeMs) unlinkSync(lock); // still the expired lock we judged
+    return createExclusive(lock, token) ? token : null; // another generation (or a faster contender) keeps it
+  } finally {
+    releaseLock(meta, held);
+  }
+}
+/** Remove `lock` when it still holds `token` (a lock reclaimed from a slow holder is not the holder's to remove). */
+export function releaseLock(lock: string, token: string): void {
+  try {
+    if (readFileSync(lock, "utf8") === token) unlinkSync(lock);
+  } catch {}
 }
 /** Under `lock`: re-check the claim (it may have been replaced since the first look), then replace it. `null` = lost the create. */
 function replaceStale(db: string, path: string): Acquired | null {
@@ -255,21 +283,20 @@ function replaceStale(db: string, path: string): Acquired | null {
   } catch {}
   return createExclusive(path, claimBody()) ? { mine: true } : null;
 }
-/** The stale-claim takeover under `<claim>.takeover`: `"retry"` after a crashed contender's lock was removed, `null` when the create was lost. */
-function takeOver(db: string, path: string, lock: string): Acquired | "retry" | null {
-  if (!createExclusive(lock, String(process.pid))) return lockIsStale(lock) ? "retry" : { mine: false, pid: readClaim(path)?.pid ?? 0 }; // else another contender is replacing it
+/** The stale-claim takeover under `<claim>.takeover`: `null` when the create was lost. */
+function takeOver(db: string, path: string, lock: string): Acquired | null {
+  const token = takeLock(lock);
+  if (!token) return { mine: false, pid: readClaim(path)?.pid ?? 0 }; // another contender is replacing it
   try {
     return replaceStale(db, path);
   } finally {
-    try {
-      unlinkSync(lock);
-    } catch {}
+    releaseLock(lock, token);
   }
 }
 /**
- * Take the claim (exclusive create). A stale claim is replaced only under `<claim>.takeover` (exclusive create, held
- * for a synchronous section only, so a lock older than 5 s is a crashed contender's): the claim is re-checked
- * under the lock, so a contender that lost the race never unlinks the claim a faster one just created.
+ * Take the claim (exclusive create). A stale claim is replaced only under `<claim>.takeover` (`takeLock`: a lock a
+ * losing contender cannot unlink), and the claim is re-checked under the lock, so a contender that lost the race never
+ * unlinks the claim a faster one just created.
  */
 function acquireClaim(db: string): Acquired {
   const path = claimPath(db);
@@ -279,7 +306,7 @@ function acquireClaim(db: string): Acquired {
     const live = liveForeignClaim(db);
     if (live) return { mine: false, pid: live.pid };
     const done = takeOver(db, path, `${path}.takeover`);
-    if (done !== "retry" && done !== null) return done;
+    if (done) return done;
   }
   throw new Error("lessons build claim is contended");
 }
@@ -346,6 +373,8 @@ interface Session {
   /** Databases whose first pass of this session is done. */
   synced: Set<string>;
   warnedBusy: boolean;
+  /** Aborted by this session's shutdown: its waits and requests stop, whatever other sessions keep a shared job alive. */
+  stop: AbortController;
 }
 
 const BUILDS_KEY = Symbol.for("pi-dashboard.context-manager.lessons-builds.v1");
@@ -364,7 +393,7 @@ function sharedFor(root: string): Shared {
 function sessionOf(owner: object): Session {
   let s = sessions.get(owner);
   if (!s) {
-    s = { dbs: new Set(), synced: new Set(), warnedBusy: false };
+    s = { dbs: new Set(), synced: new Set(), warnedBusy: false, stop: new AbortController() };
     sessions.set(owner, s);
   }
   return s;
@@ -557,11 +586,11 @@ function verdict(wait: Wait, end: JobEnd | undefined, db: string): Fresh {
  * `always` (search): the session's first pass, a dirty db, or a join of the running job.
  * `if-empty` (get): a dirty db or a running job is joined; a warm db is not walked otherwise.
  */
-async function ensureFresh(sh: Shared, call: ScopeCall, mode: "always" | "if-empty"): Promise<Fresh> {
-  const { owner, signal } = call;
-  const ses = sessionOf(owner);
+async function ensureFresh(sh: Shared, call: ScopeCall, mode: "always" | "if-empty", ses: Session): Promise<Fresh> {
+  const { owner } = call;
+  const signal = call.signal ? AbortSignal.any([call.signal, ses.stop.signal]) : ses.stop.signal; // the session's own stop, apart from the shared job's controller
   ses.dbs.add(sh.db);
-  if (signal?.aborted || sh.purging > 0) return { status: "cancelled" };
+  if (signal.aborted || sh.purging > 0) return { status: "cancelled" };
   if (sh.pending) {
     clearTimeout(sh.pending.timer); // a debounced reindex is pending: read-after-write runs it now
     sh.pending = undefined;
@@ -593,8 +622,9 @@ const outcomeLine = (out: Exclude<QueryOutcome<unknown>, { kind: "ok" }>): { out
 
 export const providerError = (scope: string, e: unknown): string => `kb: retrieval failed (${scope} provider error: ${asError(e).message})`;
 
-const retrieve = <T>(req: QueryRequest, call: ScopeCall, label: string): Promise<QueryOutcome<T>> =>
-  queryWorkerHost().run<T>(req, { signal: call.signal, label, workerOnly: true, owner: call.owner, timeoutMs: queryTimeoutMs() });
+/** The worker request of a call; a call of a session that has shut down (`ses`) posts nothing. */
+const retrieve = <T>(req: QueryRequest, call: ScopeCall, label: string, ses?: Session): Promise<QueryOutcome<T>> =>
+  ses?.stop.signal.aborted ? Promise.resolve({ kind: "cancelled" }) : queryWorkerHost().run<T>(req, { signal: call.signal, label, workerOnly: true, owner: call.owner, timeoutMs: queryTimeoutMs() });
 
 /** The freshness failure of a call as the scope result (`ok`/`stale` are handled by the caller). */
 function notFresh(f: Exclude<Fresh, { status: "fresh" | "stale" }>): { outcome: "cancelled" | "building" | "failed"; status: string } {
@@ -606,9 +636,10 @@ function notFresh(f: Exclude<Fresh, { status: "fresh" | "stale" }>): { outcome: 
 /** `lessons` search: freshness wait, then the BM25 query in the shared worker; never throws. */
 export async function lessonsSearch(args: ScopeSearchArgs, call: ScopeCall): Promise<ScopeSearchResult> {
   try {
+    const ses = sessionOf(call.owner); // captured before any await: its shutdown stops this call
     const target = await lessonsTarget(call.cwd);
     if (!target.dirs.length) return { outcome: "empty", hits: [] };
-    const fresh = await ensureFresh(sharedFor(target.root), call, "always");
+    const fresh = await ensureFresh(sharedFor(target.root), call, "always", ses);
     if (fresh.status !== "fresh" && fresh.status !== "stale") return { ...notFresh(fresh), hits: [] };
     const cfg = loadConfig(target.root);
     const req: SearchRequest = {
@@ -621,7 +652,7 @@ export async function lessonsSearch(args: ScopeSearchArgs, call: ScopeCall): Pro
         ...searchOptsFromConfig(cfg, { sources: [], overrides: { expandGraph: false, rerank: false } }),
       },
     };
-    const out = await retrieve<KbHit[]>(req, call, "context_search");
+    const out = await retrieve<KbHit[]>(req, call, "context_search", ses);
     if (out.kind !== "ok") return { ...outcomeLine(out), hits: [] };
     if (call.signal?.aborted) return { outcome: "cancelled", hits: [], status: CANCELLED_LINE };
     try {
@@ -668,9 +699,10 @@ export async function docsCount(call: ScopeCall): Promise<ScopeCount> {
 /** `lessons` fetch (`kb_get`'s resolver and markers over the lessons roots), through the shared worker; never throws. */
 export async function lessonsGet(args: { ref: string; section?: string }, call: ScopeCall): Promise<ScopeGetResult> {
   try {
+    const ses = sessionOf(call.owner); // captured before any await: its shutdown stops this call
     const target = await lessonsTarget(call.cwd);
     if (!target.dirs.length) return { outcome: "empty" };
-    const fresh = await ensureFresh(sharedFor(target.root), call, "if-empty");
+    const fresh = await ensureFresh(sharedFor(target.root), call, "if-empty", ses);
     if (fresh.status !== "fresh" && fresh.status !== "stale") return notFresh(fresh);
     const req: FetchRequest = {
       op: "fetch",
@@ -681,7 +713,7 @@ export async function lessonsGet(args: { ref: string; section?: string }, call: 
       fsSources: target.dirs.map((d) => ({ id: d.id, dir: d.dir })),
       cwd: target.root,
     };
-    const out = await retrieve<RenderedFetch>(req, call, "context_get");
+    const out = await retrieve<RenderedFetch>(req, call, "context_get", ses);
     if (out.kind !== "ok") return outcomeLine(out);
     if (call.signal?.aborted) return { outcome: "cancelled", status: CANCELLED_LINE };
     return fresh.status === "stale" ? { outcome: "stale", rendered: out.value, status: STALE_LINE } : { outcome: "ok", rendered: out.value };
@@ -693,11 +725,12 @@ export async function lessonsGet(args: { ref: string; section?: string }, call: 
 /** `lessons` graph read (`kb_neighbors`' nodes over the lessons graph), through the shared worker's `fetch` op; never throws. */
 export async function lessonsNeighbors(args: { node: string; depth?: number }, call: ScopeCall): Promise<{ outcome: ScopeOutcome; nodes: unknown[]; status?: string }> {
   try {
+    const ses = sessionOf(call.owner); // captured before any await: its shutdown stops this call
     const target = await lessonsTarget(call.cwd);
     if (!target.dirs.length) return { outcome: "empty", nodes: [] };
-    const fresh = await ensureFresh(sharedFor(target.root), call, "if-empty");
+    const fresh = await ensureFresh(sharedFor(target.root), call, "if-empty", ses);
     if (fresh.status !== "fresh" && fresh.status !== "stale") return { ...notFresh(fresh), nodes: [] };
-    const out = await retrieve<unknown[]>({ op: "fetch", dbPath: target.db, neighbors: { node: args.node, depth: args.depth ?? 2 } }, call, "context_get");
+    const out = await retrieve<unknown[]>({ op: "fetch", dbPath: target.db, neighbors: { node: args.node, depth: args.depth ?? 2 } }, call, "context_get", ses);
     if (out.kind !== "ok") return { ...outcomeLine(out), nodes: [] };
     if (call.signal?.aborted) return { outcome: "cancelled", nodes: [], status: CANCELLED_LINE };
     return fresh.status === "stale" ? { outcome: "stale", nodes: out.value, status: STALE_LINE } : { outcome: "ok", nodes: out.value };
@@ -772,6 +805,7 @@ export async function lessonsOnShutdown(_event: Record<string, unknown>, ctx: Ke
   const ses = sessions.get(owner);
   if (!ses) return undefined;
   sessions.delete(owner);
+  ses.stop.abort(); // this session's waits end now; a shared job runs on for the sessions still interested
   const host = queryWorkerHost();
   host.release(owner);
   const stopped: Promise<unknown>[] = [];
@@ -816,7 +850,8 @@ export interface PurgeResult {
  * The only delete path. Local purges of one db run one at a time. Each takes the build claim (exclusive create or a
  * locked stale takeover, heartbeat) before it touches anything and holds it through the delete, so a build in
  * another process cannot start meanwhile and a live foreign claim refuses the purge. Then: abort this process's
- * build/reindex, `await closeDb(db, { hold: true })` (no time cap), remove `<root>/.pi/dashboard/context_manager/`, `unhold`.
+ * build/reindex, `await closeDb(db, { hold: true })` (no time cap), remove `<root>/.pi/dashboard/context_manager/` entry by entry with
+ * the claim kept to the last (`removeStore`), `unhold`.
  */
 export function purgeLessons(root: string): Promise<PurgeResult> {
   const sh = sharedFor(realOrSelf(root));
@@ -829,6 +864,19 @@ export function purgeLessons(root: string): Promise<PurgeResult> {
   return run.finally(() => {
     sh.purging--;
   });
+}
+
+/** Remove the store directory with the build claim kept to the end: a builder's exclusive create fails at every step, and may claim again only once the claim is gone. */
+function removeStore(db: string): void {
+  const dir = dirname(db);
+  const keep = basename(claimPath(db));
+  for (const e of readdirSync(dir)) if (e !== keep) rmSync(join(dir, e), { recursive: true, force: true });
+  releaseClaim(db);
+  try {
+    rmdirSync(dir);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException)?.code !== "ENOTEMPTY" && (e as NodeJS.ErrnoException)?.code !== "ENOENT") throw e; // a builder claimed again: the directory is its
+  }
 }
 
 async function purgeOnce(sh: Shared): Promise<PurgeResult> {
@@ -850,7 +898,7 @@ async function purgeOnce(sh: Shared): Promise<PurgeResult> {
   const stopBeat = startClaimBeat(db);
   try {
     await host.closeDb(db, { hold: true });
-    rmSync(dir, { recursive: true, force: true }); // takes the claim file with it: a builder may claim again once this returns
+    removeStore(db);
     sh.dirty = false;
     return { purged: true, path: dir, text: `removed ${dir}` };
   } finally {

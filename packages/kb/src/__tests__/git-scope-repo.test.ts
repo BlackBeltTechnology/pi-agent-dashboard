@@ -127,7 +127,16 @@ describe("repo resolution", () => {
     await flaky.shutdown();
     const after = scopeFor(fx, { adapterFor: () => new FakeForge() });
     expect((await search(after, dir, "quokka")).text).toContain("Quokka feature");
-    // a remote that is genuinely absent still reads as "no remote" and drops the forge cache
+    // any other failing `remote get-url` (EACCES, a bad config, a signal) is no evidence the remote is absent either
+    for (const err of [new GitExecError("spawnSync git EACCES", "EACCES", ""), new GitExecError("fatal: bad config", 128, "fatal: bad config"), new GitExecError("killed", null, "")]) {
+      const denied = scopeFor(fx, { adapterFor: () => new FakeForge(), git: (a, c) => { if (a[0] === "remote") throw err; return real(a, c); } });
+      expect((await denied.search({ query: "quokka" }, { cwd: dir })).text).toMatch(/^\(git scope unavailable: /);
+      await denied.shutdown();
+      const kept = scopeFor(fx, { adapterFor: () => new FakeForge() });
+      expect((await search(kept, dir, "quokka")).text).toContain("Quokka feature");
+      await kept.shutdown();
+    }
+    // a remote that is genuinely absent (`No such remote`, exit status 2) still reads as "no remote" and drops the forge cache
     git(dir, "remote", "remove", "origin");
     expect((await search(scopeFor(fx), dir, "quokka")).text).not.toContain("Quokka feature");
   });

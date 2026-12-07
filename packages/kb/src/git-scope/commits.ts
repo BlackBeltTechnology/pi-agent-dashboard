@@ -36,10 +36,8 @@ export function fingerprint(deps: GitScopeDeps, cwd: string): Fingerprint {
     if (type === "commit" && name) tips.add(name);
     else if (type === "tag" && ptype === "commit" && pname) tips.add(pname);
   }
-  let wt = "";
-  try {
-    wt = deps.git(["worktree", "list", "--porcelain"], cwd);
-  } catch { /* old git without worktree list: refs only */ }
+  // a failing `worktree list` throws: a refs-only hash would differ from the recorded one and advance the index on a probe fault
+  const wt = deps.git(["worktree", "list", "--porcelain"], cwd);
   const heads: string[] = [];
   for (const line of wt.split("\n")) {
     const m = /^HEAD ([0-9a-f]{40,64})$/.exec(line);

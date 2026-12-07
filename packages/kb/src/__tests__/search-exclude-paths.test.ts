@@ -90,6 +90,25 @@ describe("E45: excludePaths filters before ranking", () => {
   });
 });
 
+describe("E45: the exclusion prefix match is exact (case-sensitive)", () => {
+  it("excluding `lessons/` keeps a case-distinct `Lessons/` path of the same root", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "kb-exclude-case-"));
+    const store = new SqliteFtsStore(join(tmp, "kb.db"));
+    try {
+      // only `Lessons/` exists on disk (a case-insensitive filesystem cannot hold both spellings)
+      write(join(tmp, "pi"), "Lessons/upper.md", `# Upper\n${pad("token rotation refresh in a capitalised directory", 1)}\n`);
+      store.init();
+      await indexSource(store, { root: "pi", dir: join(tmp, "pi") });
+      const hits = store.search("token rotation refresh", { limit: 10, excludePaths: [{ root: "pi", pathPrefix: "lessons/" }] });
+      expect(hits.map((h) => h.path)).toEqual(["Lessons/upper.md"]);
+      expect(store.search("token rotation refresh", { limit: 10, excludePaths: [{ root: "pi", pathPrefix: "Lessons/" }] })).toHaveLength(0);
+    } finally {
+      store.close();
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("E45: the golden replay is unchanged when the option is absent", () => {
   const goldenQueries = (file: string): string[] => (JSON.parse(readFileSync(join(HERE, "..", "..", "eval", file), "utf8")) as { items: { q: string }[] }).items.map((i) => i.q);
   const QUERIES = [...goldenQueries("golden.markdown-intent.json"), ...goldenQueries("golden.source-intent.json")];

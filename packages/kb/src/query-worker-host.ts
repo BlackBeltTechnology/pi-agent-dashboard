@@ -338,7 +338,7 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
     spawn();
   }
 
-  /** `closeBarrier`: a close for a worker that already exists ignores the retrieval switch, which only picks where NEW work runs. */
+  /** `closeBarrier`: a close behind accepted work (a live worker or a queued request) ignores the retrieval switch, which only picks where NEW work runs. */
   function run<T>(msg: { op: string; dbPath?: string; [k: string]: unknown }, opts: RunOptions<T>, closeBarrier = false): Promise<QueryOutcome<T>> {
       if (opts.signal?.aborted) return Promise.resolve({ kind: "cancelled" });
       // a database held shut for deletion is never opened (the close barrier itself is exempt)
@@ -357,7 +357,7 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
         };
         const useWorker = o.useWorker ?? process.env.KB_QUERY_WORKER !== "0";
         // the fallback warning says retrieval runs in-process: only true without `workerOnly`
-        if (!useWorker && !(closeBarrier && live)) {
+        if (!useWorker && !(closeBarrier && (live || queue.length))) {
           if (!opts.workerOnly) warnFallback("disabled");
           runInProcess(r, "disabled");
           return;

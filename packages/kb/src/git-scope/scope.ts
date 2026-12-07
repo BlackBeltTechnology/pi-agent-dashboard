@@ -199,8 +199,10 @@ export class GitScope {
     const c = this.config(cwd);
     if ("error" in c) return { res: unavailable(c.error) };
     // a capped call bounds every blocking probe it makes: resolveRepo (2) + the call's one fingerprint (2) = at most four.
-    // A cap of 0 (searchWaitMs 1..3) is clamped to 1 ms: a 0 timeout would mean "none" to `execFileSync`.
-    const cap = probeTimeoutMs === undefined ? undefined : Math.max(1, probeTimeoutMs);
+    // A cap below 1 ms (searchWaitMs 1..3 → floor(/4) = 0) leaves no positive probe budget: a 0 timeout would mean
+    // "none" to `execFileSync`, and a clamp to 1 ms would exceed the cap. Fail without running any probe.
+    if (c.cfg.enabled && probeTimeoutMs !== undefined && !(probeTimeoutMs >= 1)) return { res: unavailable("git probe budget exhausted (git.searchWaitMs below 4 ms)") };
+    const cap = probeTimeoutMs;
     const deps: GitScopeDeps = cap === undefined ? this.deps : { ...this.deps, git: (a, d) => this.deps.git(a, d, { timeoutMs: cap }) };
     const r = resolveRepo(cwd, c.cfg, deps);
     if (!r.ok) return { res: r.kind === "disabled" ? untrusted(`(${r.reason})`, { hits: 0 }) : unavailable(r.reason) };
@@ -274,6 +276,8 @@ export class GitScope {
   private startWork(p: Prepared): boolean {
     const { h, cfg, repo } = p;
     if (h.work !== null) return false;
+    // a faulted ref probe leaves the index as it is: neither the commit walk nor a forge round runs on it
+    if (this.callFingerprint(p) === null) return false;
     const needCommits = this.commitsStale(p);
     const needForge = this.forgeEnabled(p) && forgeSyncDue(readForgeState(h.store), cfg, this.deps.now(), this.hintMs(repo));
     if (!needCommits && !needForge) return false;

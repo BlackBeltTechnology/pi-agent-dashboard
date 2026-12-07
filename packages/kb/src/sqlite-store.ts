@@ -307,19 +307,23 @@ export class SqliteFtsStore implements KbStore {
    *  `item_rows`, incl. the `:meta` chunk), its heading nodes, edges sourced at its
    *  file/heading nodes, properties and file state. Its FILE node is kept (so edges
    *  from OTHER files that point at it survive a re-chunk); see `demoteNode` for a
-   *  deleted file. See change: fix-kb-index-integrity (D4, D5). */
-  deleteByPath(root: string, path: string) {
+   *  deleted file. `keepGraph` leaves the path-keyed graph rows (edges, heading nodes) alone: they
+   *  are shared with a surviving root's file at the same relative path (`dropRoot`).
+   *  See changes: fix-kb-index-integrity (D4, D5), context-manager-kernel. */
+  deleteByPath(root: string, path: string, keepGraph = false) {
     this.dfCache.clear();
     // verify-before-delete: a reused rowid now holding another file's chunk is never deleted.
     for (const r of this.prep("SELECT rid FROM item_rows WHERE root=? AND path=?").all(root, path) as Array<{ rid: number }>) {
       this.prep("DELETE FROM chunks WHERE rowid=? AND root=? AND path=?").run(r.rid, root, path);
     }
     this.prep("DELETE FROM item_rows WHERE root=? AND path=?").run(root, path);
-    this.prep(
-      `DELETE FROM edges WHERE src IN (SELECT id FROM nodes WHERE (type='file' AND name=?1) OR (type='heading' AND path=?1))
-         OR dst IN (SELECT id FROM nodes WHERE type='heading' AND path=?1)`,
-    ).run(path);
-    this.prep("DELETE FROM nodes WHERE type='heading' AND path=?").run(path);
+    if (!keepGraph) {
+      this.prep(
+        `DELETE FROM edges WHERE src IN (SELECT id FROM nodes WHERE (type='file' AND name=?1) OR (type='heading' AND path=?1))
+           OR dst IN (SELECT id FROM nodes WHERE type='heading' AND path=?1)`,
+      ).run(path);
+      this.prep("DELETE FROM nodes WHERE type='heading' AND path=?").run(path);
+    }
     this.prep("DELETE FROM properties WHERE root=? AND path=?").run(root, path);
     this.prep("DELETE FROM files WHERE root=? AND path=?").run(root, path);
   }
@@ -425,9 +429,10 @@ export class SqliteFtsStore implements KbStore {
   /** Remove every row a source `root` owns, in one transaction: per-path rows via `deleteByPath`
    *  (chunks, heading nodes, owned edges, properties, file state), the file node demoted to a
    *  placeholder (inbound links keep their target), its `gate:`/`engine:` records, then the
-   *  unreferenced path-less nodes. Needs a complete `item_rows` (`reconcileChunkMap`). A path
-   *  shared with another root loses that root's graph rows too (known limitation).
-   *  See change: add-kb-worktree-seed (D3). */
+   *  unreferenced path-less nodes. Needs a complete `item_rows` (`reconcileChunkMap`). Graph rows are
+   *  keyed by relative path: a path a surviving root also owns keeps them, and that root's file state is
+   *  invalidated so its next walk re-extracts the graph from its own content.
+   *  See changes: add-kb-worktree-seed (D3), context-manager-kernel. */
   dropRoot(root: string): void {
     this.immediate(() => {
       const paths = new Set<string>();
@@ -435,8 +440,10 @@ export class SqliteFtsStore implements KbStore {
         for (const r of this.prep(sql).all(root) as Array<{ path: string }>) paths.add(r.path);
       }
       for (const p of paths) {
-        this.deleteByPath(root, p);
-        this.demoteNode(p);
+        const shared = this.prep("SELECT 1 FROM files WHERE path=? AND root<>? UNION ALL SELECT 1 FROM item_rows WHERE path=? AND root<>? LIMIT 1").get(p, root, p, root);
+        this.deleteByPath(root, p, !!shared);
+        if (shared) this.prep("UPDATE files SET mtime_ms=-1, sha256='' WHERE path=? AND root<>?").run(p, root);
+        else this.demoteNode(p);
       }
       this.prep("DELETE FROM kb_meta WHERE k=? OR k=?").run(`gate:${root}`, `engine:${root}`);
       this.sweepPlaceholders();
@@ -602,8 +609,9 @@ export class SqliteFtsStore implements KbStore {
       }
       // excluded (root, prefix) pairs pushed into SQL, like `pathPrefix`; absent/empty → no clause
       for (const ex of opts.excludePaths ?? []) {
-        where.push("NOT (root = ? AND path LIKE ? ESCAPE '\\')");
-        args.push(ex.root, `${ex.pathPrefix.replace(/[\\%_]/g, "\\$&")}%`);
+        // `instr` is exact: case-sensitive and wildcard-free (`LIKE` folds ASCII case, so `lessons/` would also hide `Lessons/`)
+        where.push("NOT (root = ? AND instr(path, ?) = 1)");
+        args.push(ex.root, ex.pathPrefix);
       }
       // structured facet filters (opt-in; absent → no clause → identical query)
       const ff = buildFilterClauses(opts.filters, "chunks");

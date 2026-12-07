@@ -104,9 +104,11 @@ export function resolveRepo(cwd: string, cfg: GitConfig, deps: GitScopeDeps): Re
   try {
     remoteUrl = deps.git(["remote", "get-url", cfg.remote], cwd).trim() || null;
   } catch (e) {
-    // a timed-out probe says nothing about the remote: reading it as "no remote" would purge the cached forge rows
-    if ((e as GitExecError).code === "ETIMEDOUT") return { ok: false, kind: "unavailable", reason: "git probe timed out" };
-    /* no such remote */
+    // Only git's "No such remote" exit status (2) shows the remote is absent. Any other fault (a timeout, EACCES, a
+    // signal, a broken config) says nothing about it: reading it as "no remote" would purge the cached forge rows.
+    const code = (e as GitExecError).code;
+    if (code === "ETIMEDOUT") return { ok: false, kind: "unavailable", reason: "git probe timed out" };
+    if (code !== 2) return { ok: false, kind: "unavailable", reason: "git remote probe failed" };
   }
   const dir = join(deps.baseDir, repoKey);
   return { ok: true, repo: { repoKey, commonDir, toplevel, dir, dbPath: join(dir, "index.db"), hintPath: join(dir, "hint"), forge: resolveForge(remoteUrl, cfg) } };
