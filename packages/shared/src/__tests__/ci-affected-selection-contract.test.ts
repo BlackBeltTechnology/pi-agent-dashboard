@@ -225,8 +225,11 @@ describe("ci.yml — slow tier is opt-in per path (purge-low-signal-tests: E13, 
     expect(step.if).toContain("github.event_name == 'pull_request'");
     expect(step.run).toContain('[ "${{ steps.shard.outputs.enumerated }}" != "true" ]');
     expect(step.run).toContain("scripts/__tests__/plugin-boundary-real-tree.test.mjs' assigned.txt");
-    expect(step.run).toMatch(/git fetch --no-tags --depth=1 origin/);
-    expect(step.run).toContain('echo "PLUGIN_BOUNDARY_BASE=origin/${BASE_REF}" >> "$GITHUB_ENV"');
+    // Pinned to the merge commit's first parent (the snapshot this tree was built from), never the moving tip.
+    expect(step.run).toContain("git cat-file -p HEAD | awk '/^parent /{print $2; exit}'");
+    expect(step.run).toContain('git fetch --no-tags --depth=1 origin "$BASE_SHA"');
+    expect(step.run).toContain('echo "PLUGIN_BOUNDARY_BASE=${BASE_SHA}" >> "$GITHUB_ENV"');
+    expect(step.run).not.toMatch(/BASE_REF/);
     expect(i).toBeLessThan(list.findIndex((s) => s.name === "vitest (assigned files)"));
     expect(CODE.match(/PLUGIN_BOUNDARY_BASE/g)).toHaveLength(1);
   });

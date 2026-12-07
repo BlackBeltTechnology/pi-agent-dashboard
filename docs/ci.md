@@ -41,7 +41,7 @@ Jobs:
 - `select` — runs `scripts/select-affected-tests.mjs`. Writes `selection.json`. Outputs `mode`, `has_real_process`, `ci_scenarios`. Uploads artifact `test-selection`.
 - `ci` — guards, lint, typecheck, Biome, build. No tests.
 - `unit` — vitest, 4 shards. Matrix `[1, 2, 3, 4]`. `SHARD_COUNT = 4` exported from `scripts/test-selection/decide.mjs`. Matrix length must equal `SHARD_COUNT`.
-  - `PLUGIN_BOUNDARY_BASE` — `pull_request` only. Set (`origin/<base>`) when shard `assigned.txt` names `plugin-boundary-real-tree.test.mjs` or selection not enumerated. Step: `git fetch --depth=1` of base. Wrapper reads `<ref>:scripts/plugin-boundary-allowlist.json` → `--debt-base`. Read fails → run fails (fail closed). Unset (local, push, nightly) → debt comparison skipped.
+  - `PLUGIN_BOUNDARY_BASE` — `pull_request` only. Set to the merge commit's first parent SHA (base snapshot of the checked-out tree, never the moving base tip) when shard `assigned.txt` names `plugin-boundary-real-tree.test.mjs` or selection not enumerated. Step: parent 1 read via `git cat-file -p HEAD`, `git fetch --depth=1 origin <sha>`. Wrapper reads `<ref>:scripts/plugin-boundary-allowlist.json` → `--debt-base`. Read fails → run fails (fail closed). Unset (local, push, nightly) → debt comparison skipped.
   - `PLUGIN_BOUNDARY_STRICT` — `1` → gate `--strict`. `ci.yml`: `push` only (develop). `nightly-tests.yml`: always.
   - Expected RED: develop push + nightly while `fix` debt rows remain (intended, D1). Rollback: drop the `PLUGIN_BOUNDARY_STRICT` env lines.
 - `real-process` — phase `packages/server/vitest.real-process.config.ts`. Own runner — never concurrent with unit shards. `maxWorkers` 2 + one CI retry from config.

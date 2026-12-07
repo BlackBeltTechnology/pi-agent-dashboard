@@ -393,12 +393,22 @@ const MOCK_CALL = /^(?:vi|jest)\.(?:do)?(?:mock|unmock|importActual|requireActua
  * the edge check owns; the plugin-literal check skips them (enforce-plugin-boundary-in-ci).
  */
 function isModuleSpecifier(n) {
+  const owner = templateOwner(n);
+  if (owner !== n) return owner ? isModuleSpecifier(owner) : false;
   const p = n.parent;
   if (!p) return false;
   if ((ts.isImportDeclaration(p) || ts.isExportDeclaration(p)) && p.moduleSpecifier === n) return true;
   if (ts.isExternalModuleReference(p) || (ts.isModuleDeclaration(p) && p.name === n)) return true;
   if (ts.isLiteralTypeNode(p) && p.parent && ts.isImportTypeNode(p.parent)) return true;
   return ts.isCallExpression(p) && p.arguments[0] === n && isSpecifierCallee(p.expression);
+}
+
+/** A template part (`import(\`pkg${x}\`)`) belongs to its TemplateExpression (or null); any other node is its own owner. */
+function templateOwner(n) {
+  if (!(ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n))) return n;
+  let t = n.parent;
+  while (t && !ts.isTemplateExpression(t)) t = t.parent;
+  return t ?? null;
 }
 
 /** `import(...)`, `require(...)`, `vi|jest.(do)?mock|unmock|importActual|requireActual(...)`. */
@@ -532,7 +542,10 @@ function groupHits(hits) {
 
 /** Throws (script error) on a malformed plugin-literal row, naming it. */
 function validatePluginLiteralRows(rows) {
+  const seen = new Set();
   for (const r of rows) {
+    if (seen.has(literalKey(r))) throw new Error(`pluginLiteralRows: duplicate row ${r?.file} ${JSON.stringify(r?.literal)} — one row per (file, literal)`);
+    seen.add(literalKey(r));
     const name = `${r?.file} ${JSON.stringify(r?.literal)}`;
     if (typeof r?.file !== "string" || typeof r?.literal !== "string") throw new Error(`pluginLiteralRows: row ${name} needs "file" and "literal"`);
     if (!Number.isInteger(r.count) || r.count < 1) throw new Error(`pluginLiteralRows: row ${name} needs a positive integer "count"`);

@@ -153,6 +153,12 @@ describe.concurrent("plugin-literal detection forms", () => {
     expect(r.status).toBe(0);
   });
 
+  it("a template-literal dynamic import of a plugin package is an edge, not a literal (head and tail parts)", async () => {
+    const src = "export const load = (s: string) => import(`@x/gmail-plugin${s}`);\nexport const req = (s: string) => require(`kb.${s}.js`);\n";
+    const r = await run(makeTree({ [A]: src }));
+    expect(r.out).not.toContain("plugin-literal");
+  });
+
   it("module specifiers are edges, not literals: a core import of a plugin package is reported once, as an edge", async () => {
     const r = await run(makeTree({ [A]: `import { k } from "${KB_PKG}";\nexport const x = k;\n` }));
     expect(r.status).toBe(1);
@@ -204,6 +210,20 @@ describe.concurrent("plugin-literal allowlist ratchets with a count (E10, E11)",
     const r = await run(makeTree({ [A]: 'export const s = "kb";\n', [ALLOWLIST]: al([], [lit("kb", patch)]) }));
     expect(r.status).toBe(2);
     expect(r.out).toContain(`${A} "kb"`);
+  });
+
+  it.each([
+    ["count 1 then count 2", [lit("kb"), lit("kb", { count: 2 })]],
+    ["count 2 then count 1", [lit("kb", { count: 2 }), lit("kb")]],
+  ])("a duplicate (file, literal) row is a script error in either order (%s)", async (_label, rows) => {
+    const r = await run(makeTree({ [A]: 'export const s = ["kb", "kb"];\n', [ALLOWLIST]: al([], rows) }));
+    expect(r.status).toBe(2);
+    expect(r.out).toMatch(/duplicate.*packages\/server\/src\/a\.ts "kb"/);
+  });
+
+  it("a single row with count 2 covering two occurrences stays valid", async () => {
+    const r = await run(makeTree({ [A]: 'export const s = ["kb", "kb"];\n', [ALLOWLIST]: al([], [lit("kb", { count: 2 })]) }));
+    expect(r.status, r.out).toBe(0);
   });
 });
 
