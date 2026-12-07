@@ -139,7 +139,7 @@
 - [x] 13.2 Overview: trust presets (Only this computer / This computer and my phone / From anywhere) preview + write their keys together on Save; "From anywhere" Save blocked with "Set up sign-in first" until sign-in is set up (no new server tunnel rule; manual tunnel settings unchanged); effective posture; Advanced hardening knobs
 - [x] 13.3 Remote access; Devices (pairing default, Trust whole networks under Advanced, migration banner); Folder access (sections, Other grants, Trusted in pi); Secrets (sudo window <= 60 min)
 - [x] 13.4 Prompts: full-page lockout (Copy command, auto-unlock, Why?, distinct expired copy); one access prompt per project root; init-hook prompt only when a hook exists; Stop asking with scope + timer + countdown; sudo Remember for with end time, choices never above `cacheMinutes` (relay + bridge clamp to min(`cacheMinutes`, 60)); every prompt says why it appears
-- [ ] 13.5 Audit subagent on the security diff
+- [x] 13.5 Audit subagent on the security diff
 
 ## 14. System pages - verify against server, pi, developer, other-dashboards mocks
 - [x] 14.1 Server (Restart lives here; who can connect); pending-restart signal on System › Server Restart control + Save bar needs-restart state, not the overlay header
@@ -166,7 +166,7 @@
 - [x] 17.6 Welcome preset changing `bindHost`: Continue shows "Restart now" (existing restart action) before Pair your phone; pairing shows address/QR only once the server answers on the LAN address, else "Waiting for the restart…"
 
 ## 18. Settings docs and closeout
-- [ ] 18.1 DocScribe: docs for the new settings IA, Folder settings, setup flow (caveman style)
+- [x] 18.1 DocScribe: docs for the new settings IA, Folder settings, setup flow (caveman style)
 - [ ] 18.2 Directory AGENTS.md rows for every new / moved client file
 - [ ] 18.3 `npm run quality:changed`; full `npm test`; client build + restart; verify each page against its mock in the running mock site
 
@@ -294,7 +294,7 @@
 - [x] 19.120 L2 vitest+RTL (packages/client) — ptm › Adding a folder never trusts it in pi by default: open; turn switch on; add; reopen; add `pi-agent-dashboard` with … → off note "Off. pi asks before it starts anything it finds here."; on → warning "pi will run any extension or server in this folder. Turn this on only … (test-plan #AE120)
 - [x] 19.121 L1 vitest (packages/shared) — ptm › Trust mirror settings (timeout clamp): resolve → 50, 50, 1000, 1000, 1000, 300, 1000 (test-plan #AE121)
 - [x] 19.122 L2 vitest+RTL (packages/client) — ptm › The Access page discloses pi trust conferred by the dashboard: render; toggle "Trust folders added without a dialog" off; ⋮ Stop … → switch reads on (real `sources.pinned`); Add a folder still opens with "Trust this folder" off; toggle off → Save bar 1, no write; dialog "Stop trusting pi-agent-dashboard in pi?" / "pi will ask before it starts extensions or … (test-plan #AE122)
-- [ ] 19.123 L2 vitest+RTL (packages/client) — psc › Needs-setup pages, Gmail stub, one pattern, host identity: render; Remove Linear → Cancel → "Not set up yet" + "Needs setup" + "Set up Hermes", no fields, "Settings (23) appear after setup."; notice "Hermes is installed and running." above … (test-plan #AE123)
+- [x] 19.123 L2 vitest+RTL (packages/client) — psc › Needs-setup pages, Gmail stub, one pattern, host identity: render; Remove Linear → Cancel → "Not set up yet" + "Needs setup" + "Set up Hermes", no fields, "Settings (23) appear after setup."; notice "Hermes is installed and running." above … (test-plan #AE123)
 - [x] 19.124 L2 vitest+RTL (packages/client) — psc › Add-ons page tabs / Installed rows: render; click "Show them"; select Skill → third tab ⚠ 6 named "Needs attention: 6", no "problem"; notice "6 add-ons need attention."; tab lists Context mode with "Install"; only Skill rows … (test-plan #AE124)
 - [x] 19.125 L2 vitest+RTL (packages/client) — sa › Atlas entry points: render → Library Skills has "Skill Atlas" → `/atlas`; disabled: no button, add-on still listed with its switch; folder menu and folder Library have no Skill … (test-plan #AE125)
 - [x] 19.126 L1 vitest (packages/client, no DOM) — raw › Who may enter (loopback-only predicate): evaluate step → satisfied; satisfied; unsatisfied; unsatisfied; unsatisfied (test-plan #AE126)
@@ -323,9 +323,9 @@
 - [x] 19.149 L3 Playwright (tests/e2e, docker harness) — dsp › Folder edit leaves Global unchanged: set Hide in its Folder settings, then open `/settings/session-cards` → Global row still On; chip "Differs in 1 folder" visible without a reload (test-plan #AF16)
 - [x] 19.150 L3 Playwright (tests/e2e, docker harness) — sp › Open goes to that folder's settings: click "Open" beside `pi-agent-dashboard` → URL `/folder/<encoded cwd>/settings/session-cards`, header "Folder settings" + folder name (test-plan #AF17)
 - [x] 19.151 L3 Playwright (tests/e2e, docker harness) — sp › Toggling a plugin updates the rail: switch Flows off on Add-ons → "Flows" leaves the rail with no navigation event (`page.on('framenavigated')` count 0) (test-plan #AF18)
-- [ ] 19.152 L2 vitest+RTL (packages/client) — agy › It always ends by itself: advance 15:00 → section back to start controls; session pill gone; no stop request needed (test-plan #AF19)
+- [x] 19.152 L2 vitest+RTL (packages/client) — agy › It always ends by itself: advance 15:00 → section back to start controls; session pill gone; no stop request needed (test-plan #AF19)
 - [x] 19.153 L3 Playwright (tests/e2e, docker harness) — agy › All surfaces share one session: open Settings Folder access; open a session in that folder → same "Not asking in <folder>" row with the same end time; session header pill present (test-plan #AF20)
-- [ ] 19.154 L2 vitest+RTL (packages/client) — agy › A second surface adds rather than restarts: answer → root B added to the same session (test-plan #AF21)
+- [x] 19.154 L2 vitest+RTL (packages/client) — agy › A second surface adds rather than restarts: answer → root B added to the same session (test-plan #AF21)
 - [x] 19.155 L3 Playwright (tests/e2e, docker harness) — tcb › The lockout screen unlocks itself: wait for the next poll → unlocked status line shown, app chrome rendered, 0 full-page navigations (test-plan #AF22)
 - [x] 19.156 L3 Playwright (tests/e2e, docker harness) — tcb › Lockout replaces the app (incl. /setup): open `/`, `/settings/server`, `/setup` → lockout screen only; no sidebar, rail or setup step in the DOM; never "Failed to load settings" (test-plan #AF23)
 - [x] 19.157 L3 Playwright (tests/e2e, docker harness) — sf › Setup is resumable: reload `/` → start page at Default model, "Get started 2 of 3 · Default model", first two bars done; preset saved, Welcome never counted (test-plan #AF24)
@@ -351,7 +351,7 @@
 - [x] 19.177 L2 vitest+RTL (packages/client) — sp › Save error: Save; Retry → error state with Retry, draft and count kept; Retry → saved, dots cleared (test-plan #AX3)
 - [x] 19.178 L2 vitest+RTL (packages/client) — sp › Error state offers retry (partial): Save → error state; count = 1 (display-prefs only); Server dot cleared, Chat dot kept (test-plan #AX4)
 - [x] 19.179 L2 vitest+RTL (packages/client) — sp › Saving state: Save → saving → error state; count unchanged; no "Saved" shown (test-plan #AX5)
-- [ ] 19.180 L2 vitest+RTL (packages/client) — sp › Failed action is shown under its row: confirm Uninstall; confirm Unpair → `SettingsActionError` under that row; row still listed; Save bar absent (test-plan #AX6)
+- [x] 19.180 L2 vitest+RTL (packages/client) — sp › Failed action is shown under its row: confirm Uninstall; confirm Unpair → `SettingsActionError` under that row; row still listed; Save bar absent (test-plan #AX6)
 - [x] 19.181 L2 vitest+RTL (packages/client) — sp › Catalogue-unavailable callout: render Default model & roles → notice in the Default model section ×2; no notice for `[]`; selector still offers the session's models (test-plan #AX7)
 - [x] 19.182 L2 vitest+RTL (packages/client) — sp › Roles API absent: render, open picker → `@planning` token shown; no Roles tab; no follow hint or fallback notice (test-plan #AX8)
 - [x] 19.183 L2 vitest+RTL (packages/client) — sf › Rejected key is explained in place: Test & save; then edit the key → "This key was rejected (401). Check it and try again."; 0 credential writes; Continue disabled; error cleared on edit, step waits for a new test (test-plan #AX9)
@@ -363,10 +363,10 @@
 - [x] 19.189 L1 vitest (packages/server) — tcb › Expired admits nothing: call a `control` and an `operate` route → both refused `local_proof_required`, same body as no cookie (test-plan #AX15)
 - [x] 19.190 L1 vitest (packages/server) — tcb › Waiting never trusts loopback (server): 600 health polls over a simulated 10 min, then a control route → every health reply `required`; control route refused `local_proof_required` (test-plan #AX16)
 - [x] 19.191 L2 vitest+RTL (packages/client) — sp › Opens on last page (storage fault): open `/settings`, switch page → Providers opens; page switch works; no uncaught error (test-plan #AX17)
-- [ ] 19.192 L2 vitest+RTL (packages/client) — ast › Trust presets write together: Save → exactly one PUT carrying `bindHost`, `hostGate.mode`, `network.trustMode`, `tunnel.enabled` and no `allowedHosts`; on 500 Save bar error, In-use pill still … (test-plan #AX18)
+- [x] 19.192 L2 vitest+RTL (packages/client) — ast › Trust presets write together: Save → exactly one PUT carrying `bindHost`, `hostGate.mode`, `network.trustMode`, `tunnel.enabled` and no `allowedHosts`; on 500 Save bar error, In-use pill still … (test-plan #AX18)
 - [x] 19.193 L1 vitest (packages/server) — ast › Manual tunnel settings are unchanged: `tunnel.enabled: true` saved manually without sign-in → tunnel starts as today, no new server rule (test-plan #AX19)
-- [ ] 19.194 L2 vitest+RTL (packages/client) — ast › Anywhere Save waits for sign-in: select "From anywhere" without sign-in, try Save → blocked, notice "Set up sign-in first" + "Set up sign-in", no PUT (test-plan #AX20)
-- [ ] 19.195 L2 vitest+RTL (packages/client) — qdp › No reachable address offers the phone preset: render Pair a device; click "Choose the phone preset" → notice "Other devices can't reach this dashboard yet. It only listens on this computer." + `http://localhost` note; navigates `/settings/security-overview` (test-plan #AX21)
+- [x] 19.194 L2 vitest+RTL (packages/client) — ast › Anywhere Save waits for sign-in: select "From anywhere" without sign-in, try Save → blocked, notice "Set up sign-in first" + "Set up sign-in", no PUT (test-plan #AX20)
+- [x] 19.195 L2 vitest+RTL (packages/client) — qdp › No reachable address offers the phone preset: render Pair a device; click "Choose the phone preset" → notice "Other devices can't reach this dashboard yet. It only listens on this computer." + `http://localhost` note; navigates `/settings/security-overview` (test-plan #AX21)
 - [x] 19.196 L2 vitest+RTL (packages/client) — dsp › Folder settings for a bad folder: open → no crash (test-plan #AX22)
 - [x] 19.197 L1 vitest (packages/server) — agd › Answer without a capability is refused: POST answer → refused; 0 grants recorded (test-plan #AX23)
 - [x] 19.198 L2 vitest+RTL (packages/client) — dsp › Agent instructions save fails: Save → Save bar error with Retry; file row unsaved dot kept; draft kept (test-plan #AX24)
