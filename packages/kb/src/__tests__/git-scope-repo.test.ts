@@ -141,6 +141,33 @@ describe("repo resolution", () => {
     expect((await search(scopeFor(fx), dir, "quokka")).text).not.toContain("Quokka feature");
   });
 
+  it("B3 (r3): a failing fingerprint probe after the remote identity changed leaves the old forge rows and the recorded identity untouched", async () => {
+    const dir = fx.repo({ remote: "https://github.com/a/r.git" });
+    const forge = new FakeForge();
+    forge.items = [fakeItem("pr", 12, "Quokka feature")];
+    const scope = scopeFor(fx, { adapterFor: () => forge });
+    expect((await search(scope, dir, "quokka")).text).toContain("Quokka feature");
+    await scope.shutdown();
+    git(dir, "remote", "set-url", "origin", "https://github.com/b/r.git");
+    const real = defaultDeps().git;
+    for (const probe of ["for-each-ref", "worktree"]) {
+      const flaky = scopeFor(fx, {
+        adapterFor: () => new FakeForge(),
+        git: (a, c) => {
+          if (a[0] === probe) throw new GitExecError("spawnSync git ETIMEDOUT", "ETIMEDOUT", "");
+          return real(a, c);
+        },
+      });
+      expect((await flaky.search({ query: "quokka" }, { cwd: dir }, { probeTimeoutMs: 500 })).text).toMatch(/^\(git scope unavailable: /);
+      await flaky.shutdown();
+    }
+    // back on the original remote the identity must still be the original one: the cached PR was never purged
+    git(dir, "remote", "set-url", "origin", "https://github.com/a/r.git");
+    const back = scopeFor(fx, { adapterFor: () => new FakeForge() });
+    expect((await search(back, dir, "quokka")).text).toContain("Quokka feature");
+    await back.shutdown();
+  });
+
   it("disabled via config: no git command executes", async () => {
     const dir = fx.repo();
     const { deps, spawns } = spyDeps();

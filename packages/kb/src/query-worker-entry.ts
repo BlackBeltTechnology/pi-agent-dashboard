@@ -3,7 +3,8 @@
 // synchronous docs retrieval (`store.search`, the `kb_get` fetch chain) so the
 // session thread never blocks on it. Same exported kb functions and the same
 // structured-cloned inputs as the in-process path in `extension.ts`.
-import { buildFetchRoots, renderFetch, resolveFetch } from "./fetch-resolve.js";
+import { buildFetchRoots, type RenderedFetch, renderFetch, resolveFetch } from "./fetch-resolve.js";
+import { headingNodeName } from "./indexer.js";
 import { SqliteFtsStore } from "./sqlite-store.js";
 import type { SearchOpts } from "./types.js";
 
@@ -17,8 +18,20 @@ export type FetchRequest = {
   fsSources: Array<{ id: string; dir: string }>;
   cwd: string;
 };
-/** The `fetch` op's graph variant: `store.neighbors(node, depth)` (docs neighbours of the kernel). */
-export type NeighborsRequest = { op: "fetch"; dbPath: string; neighbors: { node: string; depth: number } };
+/** The `fetch` op's graph variants (docs/lessons neighbours of the kernel's `context_get`):
+ *  - `{ node, depth }`: `store.neighbors(node, depth)` on the exact graph node name; the result is the bare node array.
+ *  - `{ ref, section?, depth, fsSources, cwd }`: `ref` (+ `section`) is resolved like a normal fetch BEFORE the graph is read
+ *    (bare or source-qualified path, dir-qualified, unique last heading), then the resolved file node, or the section's
+ *    heading node, is read. The result is `{ nodes }`; when the ref does not resolve to one file/section (ambiguous across
+ *    roots, missing, section-missing) it is `{ nodes: [], unresolved }` with kb's rendered candidate list / marker.
+ *  See change: context-manager-kernel (review r3 B6). */
+export type NeighborsRequest = {
+  op: "fetch";
+  dbPath: string;
+  neighbors: { node: string; depth: number } | { ref: string; section?: string; depth: number; fsSources: Array<{ id: string; dir: string }>; cwd: string };
+};
+/** Result of the `ref` neighbours variant. */
+export type NeighborsRead = { nodes: unknown[]; unresolved?: RenderedFetch };
 /** The `fetch` op's counts variant: `store.counts()` (the kernel's `/context status` chunk counts). */
 export type CountsRequest = { op: "fetch"; dbPath: string; counts: true };
 export type QueryRequest = SearchRequest | FetchRequest | NeighborsRequest | CountsRequest;
@@ -47,7 +60,14 @@ function storeFor(dbPath: string): SqliteFtsStore {
 /** The retrieval itself, shared verbatim by the worker and the in-process fallback. */
 export function runQuery(store: SqliteFtsStore, req: QueryRequest): unknown {
   if (req.op === "search") return store.search(req.query, req.opts);
-  if ("neighbors" in req) return store.neighbors(req.neighbors.node, req.neighbors.depth);
+  if ("neighbors" in req) {
+    const n = req.neighbors;
+    if ("node" in n) return store.neighbors(n.node, n.depth);
+    const r = resolveFetch(store, buildFetchRoots(store.listRoots(), n.fsSources, n.cwd), n.ref, n.section);
+    if (r.kind !== "hit") return { nodes: [], unresolved: renderFetch(r, n.ref, n.section, "pass `section`") } satisfies NeighborsRead;
+    // graph rows are keyed by the relative path, not by root; a section's node carries the resolved full heading path
+    return { nodes: store.neighbors(n.section ? headingNodeName(r.path, r.chunk.headingPath) : r.path, n.depth) } satisfies NeighborsRead;
+  }
   if ("counts" in req) return store.counts();
   const roots = buildFetchRoots(store.listRoots(), req.fsSources, req.cwd);
   return renderFetch(resolveFetch(store, roots, req.arg, req.section), req.arg, req.section, req.hint);

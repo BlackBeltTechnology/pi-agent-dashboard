@@ -5,13 +5,16 @@
 // `/context purge` prints the removed path or the refusal; the state is logged once per session (a reload of the
 // same session does not log again), and an `active` → `refused` transition once.
 // Exemplar: helpers/fake-pi.ts, late-refusal.test.ts. See change: context-manager-kernel (tasks 11.1, 11.2).
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { SqliteFtsStore } from "@blackbelt-technology/pi-dashboard-kb";
 import { afterEach, describe, expect, it, type MockInstance, vi } from "vitest";
 import { REGISTRY_KEY } from "../registry.js";
 import { binder, kernelExtension } from "./helpers/chassis-fixtures.js";
 import { createFakePi, type FakeExtension, type FakePi } from "./helpers/fake-pi.js";
+import { bootGit, gitProject } from "./helpers/git-rig.js";
+import { kbFake } from "./helpers/kb-rig.js";
 import { liveChild, useLessonsRig, writeClaim, writeLesson } from "./helpers/lessons-rig.js";
 import { providerExtension } from "./helpers/provider-rig.js";
 import { bootReal, search, writeDoc, writeKbConfig } from "./helpers/tool-rig.js";
@@ -149,6 +152,67 @@ describe("E34 (b): an active kernel", () => {
     store?.close();
     expect(chunks).toBeGreaterThan(0);
     expect(await run(fake, "status")).toMatch(new RegExp(`^\\s*docs: ${chunks} chunks$`, "m"));
+  });
+});
+
+describe("B8: the git line reports the scope's state, not provider presence", () => {
+  const gitState = (state: unknown) => ({ gitSearch: async () => ({}), gitCounts: async () => state });
+  const gitLine = (text: string): string => (/^\s*git: (.*)$/m.exec(text) as RegExpExecArray)[1];
+  const withProvider = async (record: Record<string, unknown>) => {
+    const fake = createFakePi({ cwd: rig.root, extensions: [kernelExtension(rig.loadDir), providerExtension("kb-extension", () => record)] });
+    await fake.start();
+    return fake;
+  };
+
+  it("a bound git provider is not `available`: each provider state is printed as is (disabled, unavailable, empty, chunk count)", async () => {
+    for (const [state, line] of [
+      [{ state: "disabled" }, "disabled"],
+      [{ state: "unavailable" }, "unavailable"],
+      [{ state: "empty" }, "empty"],
+      [{ state: "chunks", chunks: 42 }, "42 chunks"],
+    ] as const) {
+      expect(gitLine(await run(await withProvider(gitState(state)), "status"))).toBe(line);
+      delete (globalThis as Record<symbol, unknown>)[REGISTRY_KEY];
+    }
+  });
+
+  it("a provider without `gitCounts`, a throwing one and a malformed answer are `unavailable`", async () => {
+    expect(gitLine(await run(await withProvider({ gitSearch: async () => ({}) }), "status"))).toBe("unavailable");
+    delete (globalThis as Record<symbol, unknown>)[REGISTRY_KEY];
+    expect(gitLine(await run(await withProvider({ gitCounts: async () => Promise.reject(new Error("boom")) }), "status"))).toBe("unavailable");
+    delete (globalThis as Record<symbol, unknown>)[REGISTRY_KEY];
+    expect(gitLine(await run(await withProvider(gitState({ state: "chunks", chunks: "many" })), "status"))).toBe("unavailable");
+  });
+
+  it("a calibrated git floor gets the current chunk count for the drift indicator", async () => {
+    writeConfig({ retrieval: { floor: { git: { value: 3, norm: "raw", chunks: 100 } } } });
+    const text = await run(await withProvider(gitState({ state: "chunks", chunks: 130 })), "status");
+    expect(text).toMatch(/^\s*git: raw 3 — calibrated at 100 chunks, now 130 \(\+30%\): drift /m);
+  });
+
+  it("the real kb-extension: disabled by `git.enabled: false`, empty before anything was indexed (status indexes nothing), a chunk count once searched", async () => {
+    gitProject(rig);
+    writeKbConfig(rig.root, ["docs"], { git: { enabled: false } });
+    expect(gitLine(await run(await bootGit(rig), "status"))).toBe("disabled");
+    delete (globalThis as Record<symbol, unknown>)[REGISTRY_KEY];
+
+    writeKbConfig(rig.root, ["docs"]);
+    const fake = await bootGit(rig);
+    const indexDir = join(rig.home, ".pi", "dashboard", "kb", "git");
+    expect(gitLine(await run(fake, "status"))).toBe("empty");
+    expect(existsSync(indexDir)).toBe(false); // a status read creates and refreshes nothing
+
+    expect((await search(fake, { query: "token", scope: "git" })).details.outcomes).toEqual({ git: "ok" }); // indexes the repository
+    const line = gitLine(await run(fake, "status"));
+    expect(line).toMatch(/^[1-9]\d* chunks$/);
+  });
+
+  it("the real kb-extension outside a repository is `unavailable`", async () => {
+    const plain = realpathSync(mkdtempSync(join(tmpdir(), "cm-status-plain-")));
+    cleanup.push(() => rmSync(plain, { recursive: true, force: true }));
+    const fake = createFakePi({ cwd: plain, extensions: [kernelExtension(rig.loadDir), kbFake()] });
+    await fake.start();
+    expect(gitLine(await run(fake, "status"))).toBe("unavailable");
   });
 });
 

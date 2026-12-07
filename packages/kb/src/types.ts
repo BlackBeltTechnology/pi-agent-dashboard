@@ -221,6 +221,9 @@ export interface KbStore {
   deleteByPath(root: string, path: string): void;
   /** A deleted file's node becomes a placeholder (path NULL). */
   demoteNode?(path: string): void;
+  /** `path` vanished from `root`: delete its rows there, but keep the path-keyed graph rows a surviving root's
+   *  file at the same relative path still needs (that root is re-extracted on its next walk); else demote. */
+  dropGonePath?(root: string, path: string): void;
   /** Remove path-less nodes (placeholders, tags) that no edge references. */
   sweepPlaceholders?(): number;
   /** Rebuild the per-file chunk-rowid record when stale (start of a pass). */

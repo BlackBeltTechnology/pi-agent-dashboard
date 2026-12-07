@@ -324,8 +324,11 @@ export async function indexSource(store: KbStore, src: IndexSource, opts: IndexO
     // deletions: paths in store but not on disk
     for (const p of store.listPaths(src.root)) {
       if (!live.has(p)) {
-        store.deleteByPath(src.root, p);
-        store.demoteNode?.(p); // inbound links keep their target as a placeholder
+        if (store.dropGonePath) store.dropGonePath(src.root, p); // keeps a surviving root's graph at the same relative path
+        else {
+          store.deleteByPath(src.root, p);
+          store.demoteNode?.(p); // inbound links keep their target as a placeholder
+        }
         stats.deleted++;
       }
     }

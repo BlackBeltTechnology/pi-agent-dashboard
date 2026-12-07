@@ -19,9 +19,10 @@
 // See change: context-manager-kernel (tasks 8.1–8.5).
 import { execFile } from "node:child_process"; // ban:child_process-ok (context-manager is self-contained like kb; one argv-only `git rev-parse --show-toplevel`, no pi-dashboard-shared dep)
 import { randomUUID } from "node:crypto";
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmdirSync, rmSync, type Stats, statSync, unlinkSync, utimesSync, writeSync } from "node:fs";
+import { closeSync, existsSync, futimesSync, linkSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, type Stats, statSync, unlinkSync, writeSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { backup as sqliteBackup } from "node:sqlite";
 import {
   BUILDING_LINE,
   beginForcedSource,
@@ -32,6 +33,7 @@ import {
   type KbHit,
   KbIndexAborted,
   loadConfig,
+  type NeighborsRead,
   type QueryOutcome,
   type QueryRequest,
   queryWorkerHost,
@@ -44,7 +46,7 @@ import {
   stampPass,
   stampSource,
 } from "@blackbelt-technology/pi-dashboard-kb";
-import { getRegistry } from "./registry.js";
+import { type GitCountsResult, getRegistry } from "./registry.js";
 import type { KernelCtx } from "./state.js";
 
 export { BUILDING_LINE };
@@ -174,6 +176,8 @@ function rootState(dir: string): "dir" | "gone" | "unknown" {
     return code === "ENOENT" || code === "ENOTDIR" ? "gone" : "unknown";
   }
 }
+/** Which roots are configured / confirmed removed: a cheap stat of the root directories, no walk. */
+const rootsSig = (t: LessonsTarget): string => `${t.dirs.map((d) => d.id).join(",")}|${t.gone.join(",")}`;
 /** The lessons target of a cwd; `dirs` is empty when the scope is not configured. */
 async function lessonsTarget(cwd: string): Promise<LessonsTarget> {
   const root = await resolveRoot(cwd);
@@ -188,6 +192,8 @@ interface Claim {
   pid: number;
   hostname: string;
   startedAt: number;
+  /** Ownership identity (a fresh UUID per acquisition); `""` for a claim written without one (never anyone's own). */
+  token: string;
 }
 function isProcessAlive(pid: number): boolean {
   try {
@@ -197,10 +203,17 @@ function isProcessAlive(pid: number): boolean {
     return (e as NodeJS.ErrnoException)?.code === "EPERM";
   }
 }
+function parseClaim(text: string): Claim | null {
+  try {
+    const c = JSON.parse(text) as Partial<Claim>;
+    return typeof c.pid === "number" ? { pid: c.pid, hostname: String(c.hostname ?? ""), startedAt: Number(c.startedAt ?? 0), token: typeof c.token === "string" ? c.token : "" } : null;
+  } catch {
+    return null;
+  }
+}
 function readClaim(path: string): Claim | null {
   try {
-    const c = JSON.parse(readFileSync(path, "utf8")) as Partial<Claim>;
-    return typeof c.pid === "number" ? { pid: c.pid, hostname: String(c.hostname ?? ""), startedAt: Number(c.startedAt ?? 0) } : null;
+    return parseClaim(readFileSync(path, "utf8"));
   } catch {
     return null;
   }
@@ -216,11 +229,11 @@ function liveForeignClaim(db: string, now = Date.now()): Claim | null {
   }
   if (now - mtime > CLAIM_LIVE_MS) return null;
   const claim = readClaim(path);
-  if (!claim) return { pid: 0, hostname: "", startedAt: 0 }; // just created, content not written yet
+  if (!claim) return { pid: 0, hostname: "", startedAt: 0, token: "" }; // just created, content not written yet
   if (claim.hostname === hostname() && (claim.pid === process.pid || !isProcessAlive(claim.pid))) return null;
   return claim;
 }
-const claimBody = (): string => JSON.stringify({ pid: process.pid, hostname: hostname(), startedAt: Date.now() } satisfies Claim);
+const claimBody = (token: string): string => JSON.stringify({ pid: process.pid, hostname: hostname(), startedAt: Date.now(), token } satisfies Claim);
 /** Exclusive create of `path` holding `body`; false when it already exists. */
 function createExclusive(path: string, body: string): boolean {
   try {
@@ -236,7 +249,7 @@ function createExclusive(path: string, body: string): boolean {
     return false;
   }
 }
-type Acquired = { mine: true } | { mine: false; pid: number };
+type Acquired = { mine: true; token: string } | { mine: false; pid: number };
 const lockToken = (): string => `${process.pid}-${randomUUID()}`;
 const LOCK_DEPTH_MAX = 3;
 /**
@@ -268,29 +281,55 @@ export function takeLock(lock: string, depth = 0): string | null {
     releaseLock(meta, held);
   }
 }
-/** Remove `lock` when it still holds `token` (a lock reclaimed from a slow holder is not the holder's to remove). */
-export function releaseLock(lock: string, token: string): void {
+/**
+ * Remove `path` only when `owns(its content)`. A read-then-unlink leaves a gap in which a contender can reclaim the
+ * file and the unlink then removes ITS file; so the file is first renamed to a unique name (atomic: what is removed
+ * from `path` is exactly what was read), then verified, and unlinked only when owned. A file that proves foreign goes
+ * back by `link` (an even newer file at `path` wins: `EEXIST`); its owner then sees at its next fence that the claim
+ * is no longer its own. POSIX has no unlink-if-content primitive: the transient absence of `path` while a foreign file
+ * is aside is the residue, and every mutation of the store re-checks ownership (`fenceClaim`) to survive it.
+ */
+function unlinkIfOwned(path: string, owns: (content: string) => boolean): void {
+  const aside = `${path}.release-${randomUUID()}`;
   try {
-    if (readFileSync(lock, "utf8") === token) unlinkSync(lock);
+    renameSync(path, aside);
+  } catch {
+    return; // already gone
+  }
+  let mine = false;
+  try {
+    mine = owns(readFileSync(aside, "utf8"));
+  } catch {}
+  if (!mine) {
+    try {
+      linkSync(aside, path);
+    } catch {}
+  }
+  try {
+    unlinkSync(aside);
   } catch {}
 }
+/** Remove `lock` when it still holds `token` (a lock reclaimed from a slow holder is not the holder's to remove). */
+export function releaseLock(lock: string, token: string): void {
+  unlinkIfOwned(lock, (content) => content === token);
+}
 /** Under `lock`: re-check the claim (it may have been replaced since the first look), then replace it. `null` = lost the create. */
-function replaceStale(db: string, path: string): Acquired | null {
+function replaceStale(db: string, path: string, token: string): Acquired | null {
   const now = liveForeignClaim(db);
   if (now) return { mine: false, pid: now.pid };
   try {
     unlinkSync(path);
   } catch {}
-  return createExclusive(path, claimBody()) ? { mine: true } : null;
+  return createExclusive(path, claimBody(token)) ? { mine: true, token } : null;
 }
 /** The stale-claim takeover under `<claim>.takeover`: `null` when the create was lost. */
-function takeOver(db: string, path: string, lock: string): Acquired | null {
-  const token = takeLock(lock);
-  if (!token) return { mine: false, pid: readClaim(path)?.pid ?? 0 }; // another contender is replacing it
+function takeOver(db: string, path: string, lock: string, token: string): Acquired | null {
+  const held = takeLock(lock);
+  if (!held) return { mine: false, pid: readClaim(path)?.pid ?? 0 }; // another contender is replacing it
   try {
-    return replaceStale(db, path);
+    return replaceStale(db, path, token);
   } finally {
-    releaseLock(lock, token);
+    releaseLock(lock, held);
   }
 }
 /**
@@ -300,36 +339,70 @@ function takeOver(db: string, path: string, lock: string): Acquired | null {
  */
 function acquireClaim(db: string): Acquired {
   const path = claimPath(db);
+  const token = randomUUID();
   mkdirSync(dirname(db), { recursive: true });
   for (let i = 0; i < 3; i++) {
-    if (createExclusive(path, claimBody())) return { mine: true };
+    if (createExclusive(path, claimBody(token))) return { mine: true, token };
     const live = liveForeignClaim(db);
     if (live) return { mine: false, pid: live.pid };
-    const done = takeOver(db, path, `${path}.takeover`);
+    const done = takeOver(db, path, `${path}.takeover`, token);
     if (done) return done;
   }
   throw new Error("lessons build claim is contended");
 }
-/** Keep the claim live (10 s touch) until the returned function is called. */
-function startClaimBeat(db: string): () => void {
+/** The claim is still the one acquired with `token`. */
+const ownsClaim = (db: string, token: string): boolean => token !== "" && readClaim(claimPath(db))?.token === token;
+
+/** A former holder's claim was taken over (it missed its heartbeat): it may not publish or delete anything any more. */
+class ClaimLost extends Error {
+  constructor() {
+    super("lessons build claim lost");
+  }
+}
+/** Throws `ClaimLost` unless the claim is still ours: called immediately before each mutation of the store. */
+function fenceClaim(db: string, token: string): void {
+  if (!ownsClaim(db, token)) throw new ClaimLost();
+}
+
+/**
+ * Touch the claim at `path` only while it still carries `token`: the file is opened once, its token read from that
+ * very handle and the time set on the handle (`futimes`), so a successor's replacement claim (another inode) is never
+ * touched by pathname. False = the claim is gone or no longer ours; any other fault leaves it to the next beat.
+ */
+export function touchOwnedClaim(path: string, token: string): boolean {
+  let fd: number;
+  try {
+    fd = openSync(path, "r");
+  } catch (e) {
+    return (e as NodeJS.ErrnoException)?.code !== "ENOENT";
+  }
+  try {
+    if (parseClaim(readFileSync(fd, "utf8"))?.token !== token) return false;
+    const now = new Date();
+    futimesSync(fd, now, now);
+    return true;
+  } catch {
+    return true;
+  } finally {
+    closeSync(fd);
+  }
+}
+/** Keep the claim live (10 s touch) until the returned function is called; `onLost` runs once when the claim is no longer ours. */
+function startClaimBeat(db: string, token: string, onLost: () => void = () => {}): () => void {
   const beat = setInterval(() => {
-    try {
-      const now = new Date();
-      utimesSync(claimPath(db), now, now);
-    } catch {}
+    if (touchOwnedClaim(claimPath(db), token)) return;
+    clearInterval(beat);
+    onLost();
   }, CLAIM_TOUCH_MS);
   beat.unref?.();
   return () => clearInterval(beat);
 }
-function releaseClaim(db: string): void {
-  const path = claimPath(db);
-  if (readClaim(path)?.pid !== process.pid) return; // replaced as stale: not ours to remove
-  try {
-    unlinkSync(path);
-  } catch {}
+/** Remove the claim only when it still carries `token` (a claim replaced as stale is not ours to remove). */
+function releaseClaim(db: string, token: string): void {
+  unlinkIfOwned(claimPath(db), (content) => parseClaim(content)?.token === token && token !== "");
 }
-/** Remove every `<db>.tmp-<pid>` (+ `-wal`/`-shm`) whose PID is not ours: only a claim holder builds. */
-function sweepForeignTemps(db: string): void {
+/** Remove every `<db>.tmp-<pid>` (+ `-wal`/`-shm`) whose PID is not ours: only a claim holder builds (`fence` re-checks that before each removal). */
+function sweepForeignTemps(db: string, fence: () => void): void {
   const prefix = `${basename(db)}.tmp-`;
   let entries: string[] = [];
   try {
@@ -339,6 +412,7 @@ function sweepForeignTemps(db: string): void {
     if (!e.startsWith(prefix)) continue;
     const pid = Number(e.slice(prefix.length).split(/[.-]/)[0]);
     if (!Number.isInteger(pid) || pid === process.pid) continue;
+    fence(); // a holder frozen since its claim must not sweep the successor's temp
     try {
       unlinkSync(join(dirname(db), e));
     } catch {}
@@ -361,6 +435,8 @@ interface Shared {
   job?: Job;
   /** A write happened since the running/last job started, or a pass was deferred/failed/aborted: the next trigger or search reindexes. */
   dirty: boolean;
+  /** The configured/removed lessons roots (`rootsSig`) the last pass started from; a read that sees another set reconciles first. */
+  rootsSig?: string;
   pending?: { timer: ReturnType<typeof setTimeout>; owners: Set<object> };
   /** Purges queued or running: while above 0 searches resolve `cancelled` and nothing reopens the db. */
   purging: number;
@@ -419,26 +495,47 @@ const warnInstallFailure = (line: string): void => {
 async function runBuild(sh: Shared, signal: AbortSignal): Promise<JobEnd> {
   const claim = acquireClaim(sh.db);
   if (!claim.mine) return { kind: "foreign", pid: claim.pid };
-  const stopBeat = startClaimBeat(sh.db);
+  const { token } = claim;
+  const lost = new AbortController();
+  const stopBeat = startClaimBeat(sh.db, token, () => lost.abort());
+  let fenced = false;
+  const fence = (): void => {
+    try {
+      fenceClaim(sh.db, token);
+    } catch (e) {
+      fenced = true;
+      throw e;
+    }
+  };
   try {
     if (existsSync(sh.db)) return { kind: "done" }; // another process installed it while we claimed
-    const { dirs } = await lessonsTarget(sh.root);
+    const target = await lessonsTarget(sh.root);
+    sh.rootsSig = rootsSig(target);
+    const { dirs } = target;
     if (!dirs.length) return { kind: "done" };
-    sweepForeignTemps(sh.db);
+    sweepForeignTemps(sh.db, fence);
     const cfg = loadConfig(sh.root);
+    fence(); // a holder frozen since its claim would otherwise index in place into the successor's database
     await runIndexAtomic({
       dbPath: sh.db,
       sources: dirs.map((d) => ({ id: d.id, dir: d.dir })),
-      indexOpts: indexOptionsFromConfig(cfg, { respectGitignore: false, signal }),
+      indexOpts: indexOptionsFromConfig(cfg, { respectGitignore: false, signal: AbortSignal.any([signal, lost.signal]) }),
       gate: cfg,
-      log: warnInstallFailure,
+      log: (line) => (fenced ? undefined : warnInstallFailure(line)),
+      // the publish: each step re-checks the claim, so a holder that lost it while frozen never installs over the successor's index
+      install: {
+        linkSync: (from, to) => (fence(), linkSync(from, to)),
+        renameSync: (from, to) => (fence(), renameSync(from, to)),
+        backup: (src, to, o) => (fence(), sqliteBackup(src, to, o)),
+      },
     });
     return { kind: "done" };
   } catch (e) {
+    if (fenced || lost.signal.aborted || !ownsClaim(sh.db, token)) return { kind: "foreign", pid: readClaim(claimPath(sh.db))?.pid ?? 0 }; // a successor builds: nothing of this build is published
     return signal.aborted || e instanceof KbIndexAborted ? { kind: "aborted" } : { kind: "failed", error: asError(e) };
   } finally {
     stopBeat();
-    releaseClaim(sh.db);
+    releaseClaim(sh.db, token);
   }
 }
 
@@ -452,7 +549,9 @@ function dropGoneRoots(store: SqliteFtsStore, gone: readonly string[]): void {
 
 /** One incremental pass over the existing db, write handle with `busy_timeout` 0. */
 async function reindexOnce(sh: Shared, signal: AbortSignal): Promise<void> {
-  const { dirs, gone } = await lessonsTarget(sh.root);
+  const target = await lessonsTarget(sh.root);
+  sh.rootsSig = rootsSig(target);
+  const { dirs, gone } = target;
   if (!dirs.length) return;
   const cfg = loadConfig(sh.root);
   let store: SqliteFtsStore | undefined;
@@ -581,13 +680,19 @@ function verdict(wait: Wait, end: JobEnd | undefined, db: string): Fresh {
   }
 }
 
+/** A root appeared or vanished since the last pass (a stat of the root directories, no walk): the read reconciles first (drops the gone roots, refreshes the survivors' graph). */
+function noteRootChange(sh: Shared, target: LessonsTarget): void {
+  if (sh.rootsSig !== undefined && sh.rootsSig !== rootsSig(target)) sh.dirty = true;
+}
+
 /**
  * Bring `lessons.db` up to date for this call, bounded by the freshness budget and the signal.
  * `always` (search): the session's first pass, a dirty db, or a join of the running job.
  * `if-empty` (get): a dirty db or a running job is joined; a warm db is not walked otherwise.
  */
-async function ensureFresh(sh: Shared, call: ScopeCall, mode: "always" | "if-empty", ses: Session): Promise<Fresh> {
+async function ensureFresh(sh: Shared, call: ScopeCall, mode: "always" | "if-empty", ses: Session, target: LessonsTarget): Promise<Fresh> {
   const { owner } = call;
+  noteRootChange(sh, target);
   const signal = call.signal ? AbortSignal.any([call.signal, ses.stop.signal]) : ses.stop.signal; // the session's own stop, apart from the shared job's controller
   ses.dbs.add(sh.db);
   if (signal.aborted || sh.purging > 0) return { status: "cancelled" };
@@ -639,7 +744,7 @@ export async function lessonsSearch(args: ScopeSearchArgs, call: ScopeCall): Pro
     const ses = sessionOf(call.owner); // captured before any await: its shutdown stops this call
     const target = await lessonsTarget(call.cwd);
     if (!target.dirs.length) return { outcome: "empty", hits: [] };
-    const fresh = await ensureFresh(sharedFor(target.root), call, "always", ses);
+    const fresh = await ensureFresh(sharedFor(target.root), call, "always", ses, target);
     if (fresh.status !== "fresh" && fresh.status !== "stale") return { ...notFresh(fresh), hits: [] };
     const cfg = loadConfig(target.root);
     const req: SearchRequest = {
@@ -667,16 +772,18 @@ export async function lessonsSearch(args: ScopeSearchArgs, call: ScopeCall): Pro
   }
 }
 
-/** A scope's state for `/context status`: its chunk count, `empty` (not configured / no index yet) or `unavailable`. */
-export type ScopeCount = { state: "chunks"; chunks: number } | { state: "empty" | "unavailable" };
+/** A scope's state for `/context status`: its chunk count, `empty` (not configured / no index yet), `disabled` (git only) or `unavailable`. */
+export type ScopeCount = GitCountsResult | { state: "empty" | "unavailable" };
 
 /** `lessons` chunk count from the shared worker (`fetch` op, counts variant); never builds, never throws. */
 export async function lessonsCount(call: ScopeCall): Promise<ScopeCount> {
   try {
+    const ses = sessionOf(call.owner); // a session-owned lessons read: its shutdown cancels it and closes the db it opened
     const target = await lessonsTarget(call.cwd);
     if (!target.dirs.length) return { state: "empty" };
     if (!existsSync(target.db)) return { state: "chunks", chunks: 0 }; // configured, first search not run yet
-    const out = await retrieve<{ chunks: number }>({ op: "fetch", dbPath: target.db, counts: true }, call, "context_status");
+    ses.dbs.add(target.db);
+    const out = await retrieve<{ chunks: number }>({ op: "fetch", dbPath: target.db, counts: true }, call, "context_status", ses);
     return out.kind === "ok" ? { state: "chunks", chunks: out.value.chunks } : { state: "unavailable" };
   } catch {
     return { state: "unavailable" };
@@ -696,13 +803,26 @@ export async function docsCount(call: ScopeCall): Promise<ScopeCount> {
   }
 }
 
+/** `git` scope state through kb-extension's read-only `gitCounts` provider (never a refresh); no provider, a failure or a malformed answer → `unavailable`. */
+export async function gitCount(call: ScopeCall): Promise<ScopeCount> {
+  const fn = getRegistry()?.slots.get(call.owner)?.providers["kb-extension"]?.gitCounts;
+  if (typeof fn !== "function") return { state: "unavailable" };
+  try {
+    const r = (await fn({ cwd: call.cwd, signal: call.signal, owner: call.owner })) as { state?: unknown; chunks?: unknown } | undefined;
+    if (r?.state === "chunks") return typeof r.chunks === "number" && Number.isFinite(r.chunks) ? { state: "chunks", chunks: r.chunks } : { state: "unavailable" };
+    return r?.state === "disabled" || r?.state === "empty" ? { state: r.state } : { state: "unavailable" };
+  } catch {
+    return { state: "unavailable" };
+  }
+}
+
 /** `lessons` fetch (`kb_get`'s resolver and markers over the lessons roots), through the shared worker; never throws. */
 export async function lessonsGet(args: { ref: string; section?: string }, call: ScopeCall): Promise<ScopeGetResult> {
   try {
     const ses = sessionOf(call.owner); // captured before any await: its shutdown stops this call
     const target = await lessonsTarget(call.cwd);
     if (!target.dirs.length) return { outcome: "empty" };
-    const fresh = await ensureFresh(sharedFor(target.root), call, "if-empty", ses);
+    const fresh = await ensureFresh(sharedFor(target.root), call, "if-empty", ses, target);
     if (fresh.status !== "fresh" && fresh.status !== "stale") return notFresh(fresh);
     const req: FetchRequest = {
       op: "fetch",
@@ -723,17 +843,20 @@ export async function lessonsGet(args: { ref: string; section?: string }, call: 
 }
 
 /** `lessons` graph read (`kb_neighbors`' nodes over the lessons graph), through the shared worker's `fetch` op; never throws. */
-export async function lessonsNeighbors(args: { node: string; depth?: number }, call: ScopeCall): Promise<{ outcome: ScopeOutcome; nodes: unknown[]; status?: string }> {
+export async function lessonsNeighbors(args: { ref: string; section?: string; depth?: number }, call: ScopeCall): Promise<{ outcome: ScopeOutcome; nodes: unknown[]; status?: string; rendered?: RenderedFetch }> {
   try {
     const ses = sessionOf(call.owner); // captured before any await: its shutdown stops this call
     const target = await lessonsTarget(call.cwd);
     if (!target.dirs.length) return { outcome: "empty", nodes: [] };
-    const fresh = await ensureFresh(sharedFor(target.root), call, "if-empty", ses);
+    const fresh = await ensureFresh(sharedFor(target.root), call, "if-empty", ses, target);
     if (fresh.status !== "fresh" && fresh.status !== "stale") return { ...notFresh(fresh), nodes: [] };
-    const out = await retrieve<unknown[]>({ op: "fetch", dbPath: target.db, neighbors: { node: args.node, depth: args.depth ?? 2 } }, call, "context_get", ses);
+    // the worker resolves `ref` (+ `section`) like a normal fetch before it reads the graph (candidates / markers come back as `unresolved`)
+    const neighbors = { ref: args.ref, section: args.section, depth: args.depth ?? 2, fsSources: target.dirs.map((d) => ({ id: d.id, dir: d.dir })), cwd: target.root };
+    const out = await retrieve<NeighborsRead>({ op: "fetch", dbPath: target.db, neighbors }, call, "context_get", ses);
     if (out.kind !== "ok") return { ...outcomeLine(out), nodes: [] };
     if (call.signal?.aborted) return { outcome: "cancelled", nodes: [], status: CANCELLED_LINE };
-    return fresh.status === "stale" ? { outcome: "stale", nodes: out.value, status: STALE_LINE } : { outcome: "ok", nodes: out.value };
+    const { nodes, unresolved: rendered } = out.value;
+    return fresh.status === "stale" ? { outcome: "stale", nodes, rendered, status: STALE_LINE } : { outcome: "ok", nodes, rendered };
   } catch (e) {
     return { outcome: "failed", nodes: [], status: providerError("lessons", e) };
   }
@@ -867,11 +990,16 @@ export function purgeLessons(root: string): Promise<PurgeResult> {
 }
 
 /** Remove the store directory with the build claim kept to the end: a builder's exclusive create fails at every step, and may claim again only once the claim is gone. */
-function removeStore(db: string): void {
+function removeStore(db: string, token: string): void {
   const dir = dirname(db);
   const keep = basename(claimPath(db));
-  for (const e of readdirSync(dir)) if (e !== keep) rmSync(join(dir, e), { recursive: true, force: true });
-  releaseClaim(db);
+  for (const e of readdirSync(dir)) {
+    if (e === keep) continue;
+    fenceClaim(db, token); // a holder that lost the claim while frozen deletes nothing more
+    rmSync(join(dir, e), { recursive: true, force: true });
+  }
+  fenceClaim(db, token);
+  releaseClaim(db, token);
   try {
     rmdirSync(dir);
   } catch (e) {
@@ -895,15 +1023,19 @@ async function purgeOnce(sh: Shared): Promise<PurgeResult> {
   }
   const claim = acquireClaim(db);
   if (!claim.mine) return { purged: false, text: `(lessons purge refused: build in progress in pid ${claim.pid})` };
-  const stopBeat = startClaimBeat(db);
+  const { token } = claim;
+  const stopBeat = startClaimBeat(db, token);
   try {
     await host.closeDb(db, { hold: true });
-    removeStore(db);
+    removeStore(db, token);
     sh.dirty = false;
     return { purged: true, path: dir, text: `removed ${dir}` };
+  } catch (e) {
+    if (e instanceof ClaimLost) return { purged: false, text: "(lessons purge aborted: the build claim was taken over)" };
+    throw e;
   } finally {
     stopBeat();
-    releaseClaim(db); // only when the delete failed and the claim is still ours
+    releaseClaim(db, token); // only when the delete failed and the claim is still ours
     host.unhold(db);
   }
 }

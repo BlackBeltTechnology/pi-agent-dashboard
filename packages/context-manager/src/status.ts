@@ -1,13 +1,13 @@
 // `/context status` and `/context purge` (K11). `statusReport` renders the state and, while `active`, the scopes
-// (chunk count, `empty` or `unavailable`), the consumers per hook with their owners, the active abstention floors
+// (chunk count, `empty`, `disabled` (git) or `unavailable`), the consumers per hook with their owners, the active abstention floors
 // with their normalisation and a drift indicator (calibration chunk count against the current one) and the registry
 // version. Reads only: no scope is built or refreshed. `purgeCommand` runs the lessons purge (scopes.ts) for the
 // session's `<root>`. See change: context-manager-kernel (task 11.2).
 import { CHASSIS_HOOKS, type ChassisHook, listConsumers } from "./chassis.js";
 import { resolveFloor } from "./config.js";
 import { type Floor, floorDrift } from "./floor.js";
-import { getRegistry, REGISTRY_VERSION } from "./registry.js";
-import { docsCount, lessonsCount, purgeLessons, resolveRoot, type ScopeCount, type ScopeName } from "./scopes.js";
+import { REGISTRY_VERSION } from "./registry.js";
+import { docsCount, gitCount, lessonsCount, purgeLessons, resolveRoot, type ScopeCount, type ScopeName } from "./scopes.js";
 import { type ActivationState, getSessionRefusal, type KernelCtx } from "./state.js";
 
 const FLOOR_SCOPES = ["docs", "lessons", "git"] as const;
@@ -47,9 +47,8 @@ export async function statusReport(ctx: KernelCtx, state: ActivationState | unde
   if (state !== "active") return [head, registry].join("\n");
 
   const call = { cwd: ctx.cwd, owner: ctx.sessionManager };
-  const [docs, lessons] = await Promise.all([docsCount(call), lessonsCount(call)]);
-  const git = typeof getRegistry()?.slots.get(ctx.sessionManager)?.providers["kb-extension"]?.gitSearch === "function" ? "available" : "unavailable";
-  const counts: Partial<Record<ScopeName, ScopeCount>> = { docs, lessons };
+  const [docs, lessons, git] = await Promise.all([docsCount(call), lessonsCount(call), gitCount(call)]);
+  const counts: Partial<Record<ScopeName, ScopeCount>> = { docs, lessons, git };
 
   const hooks = CHASSIS_HOOKS.map((h) => ({ hook: h, owners: ownersOf(h, ctx.sessionManager, own) })).filter((h) => h.owners.length);
   const floors = FLOOR_SCOPES.map((s) => ({ scope: s, floor: resolveFloor(ctx.cwd, s) })).filter((f) => f.floor.value > 0);
@@ -58,7 +57,7 @@ export async function statusReport(ctx: KernelCtx, state: ActivationState | unde
     "scopes:",
     `  docs: ${countLine(docs)}`,
     `  lessons: ${countLine(lessons)}`,
-    `  git: ${git}`,
+    `  git: ${countLine(git)}`,
     "  sessions: empty",
     "  web: empty",
     "consumers:",

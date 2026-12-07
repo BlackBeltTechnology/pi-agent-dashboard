@@ -52,4 +52,29 @@ describe("E40: context_get section-missing and candidates", () => {
       expect(detailsOf(ctx)).toEqual(detailsOf(kb));
     }
   });
+
+  it("B6 (r3): `neighbors` resolves the ref like a normal fetch: an ambiguous bare ref lists candidates, a qualified ref reads its file's graph, a missing section lists headings", async () => {
+    writeKbConfig(rig.root, ["docs"]);
+    writeLesson(rig, "guide.md", "project guide, see [project note](p-note.md)", "project");
+    writeLesson(rig, "guide.md", "global guide, see [global note](g-note.md)", "global");
+    const fake = await bootReal(rig);
+
+    // bare `guide.md` is indexed under both lessons roots: kb's candidate list, no graph key silently chosen
+    const ambiguous = await get(fake, { scope: "lessons", ref: "guide.md", neighbors: 1 });
+    expect(textOf(ambiguous)).toBe(["(ambiguous: guide.md is indexed in 2 sources — pass one of:)", "lessons:global:guide.md", "lessons:project:guide.md"].join("\n"));
+    expect(detailsOf(ambiguous)).toMatchObject({ nodes: 0, found: false, candidates: 2 });
+
+    // a qualified ref accepted by the normal fetch reads that file's graph node
+    const qualified = await get(fake, { scope: "lessons", ref: "lessons:global:guide.md", neighbors: 1 });
+    const names = JSON.parse(textOf(qualified)).map((n: { name: string }) => n.name);
+    expect(names.some((n: string) => n === "p-note.md" || n === "g-note.md")).toBe(true);
+    expect(detailsOf(qualified).nodes).toBe(names.length);
+
+    // an unknown section: kb's marker, not an empty graph
+    const missing = await get(fake, { scope: "lessons", ref: "lessons:global:guide.md", section: "Nope", neighbors: 1 });
+    expect(textOf(missing).split("\n")[0]).toBe("(section not found: Nope in lessons:global:guide.md — sections:)");
+    expect(detailsOf(missing)).toMatchObject({ nodes: 0, found: false });
+    // an absent file
+    expect(textOf(await get(fake, { scope: "lessons", ref: "absent.md", neighbors: 1 }))).toBe("(not found: absent.md)");
+  });
 });

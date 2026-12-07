@@ -46,6 +46,10 @@ afterEach(async () => {
 });
 
 const release = (name: string) => writeFileSync(join(tmp, name), "");
+/** Waits until the blocking worker reports (`<name>.entered`) that it is inside its blocking wait. */
+const entered = async (name: string) => {
+  for (let i = 0; i < 600 && !existsSync(join(tmp, `${name}.entered`)); i++) await sleep(25);
+};
 async function makeDb(name: string, word: string): Promise<string> {
   const dir = join(tmp, `${name}-src`);
   mkdirSync(dir, { recursive: true });
@@ -71,7 +75,7 @@ describe("X7: acknowledged close is the deletion barrier", () => {
     // abandon worker 0 while it is blocked in a native-style wait on A
     const ac = new AbortController();
     const stuck = search(A, "alpha", { blockUntilFile: join(tmp, "rel1") }, ac.signal);
-    await sleep(200);
+    await entered("rel1");
     ac.abort();
     expect((await stuck).kind).toBe("cancelled");
     expect(spy.created[0].exited).toBe(false);
@@ -137,7 +141,7 @@ describe("X7: acknowledged close is the deletion barrier", () => {
     const A = await makeDb("a", "alpha");
     const ac = new AbortController();
     const stuck = host.run({ op: "search", dbPath: A, query: "alpha", opts: { limit: 5 }, blockUntilFile: join(tmp, "rel1") }, { inProcess: noInProcess, signal: ac.signal });
-    await sleep(200);
+    await entered("rel1");
     ac.abort();
     await stuck;
     let done = false;
@@ -157,7 +161,7 @@ describe("X7: acknowledged close is the deletion barrier", () => {
       delete process.env.KB_QUERY_WORKER;
       expect((await h.run<unknown[]>({ op: "search", dbPath: A, query: "alpha", opts: { limit: 5 } }, { inProcess: noInProcess })).kind).toBe("ok");
       const stuck = h.run({ op: "search", dbPath: A, query: "alpha", opts: { limit: 5 }, blockUntilFile: join(tmp, "rel1") }, { inProcess: noInProcess });
-      await sleep(200);
+      await entered("rel1");
       process.env.KB_QUERY_WORKER = "0"; // the switch flips while the worker holds a live handle on A
       let done = false;
       const closing = h.closeDb(A, { hold: true }).then(() => { done = true; });
@@ -185,7 +189,7 @@ describe("X7: acknowledged close is the deletion barrier", () => {
       for (const rel of ["rel1", "rel2"]) {
         const ac = new AbortController();
         abandoned.push(h.run({ op: "search", dbPath: A, query: "alpha", opts: { limit: 5 }, blockUntilFile: join(tmp, rel) }, { inProcess: noInProcess, signal: ac.signal }));
-        await sleep(200);
+        await entered(rel);
         ac.abort();
         expect((await abandoned[abandoned.length - 1]).kind).toBe("cancelled");
       }
@@ -206,6 +210,34 @@ describe("X7: acknowledged close is the deletion barrier", () => {
     } finally {
       if (prev === undefined) delete process.env.KB_QUERY_WORKER;
       else process.env.KB_QUERY_WORKER = prev;
+      h.shutdown();
+    }
+  }, 30_000);
+  it("B1 (r3): at the abandoned-worker cap the barrier outlives its own deadline while an earlier request with a longer deadline is still queued", async () => {
+    const A = await makeDb("a", "alpha");
+    const h = createQueryWorkerHost({ workerUrl: BLOCKING, useWorker: true, timeoutMs: 600 }); // the barrier's deadline: 600 ms
+    try {
+      for (const rel of ["rel1", "rel2"]) {
+        const ac = new AbortController();
+        const stuck = h.run({ op: "search", dbPath: A, query: "alpha", opts: { limit: 5 }, blockUntilFile: join(tmp, rel) }, { inProcess: noInProcess, signal: ac.signal });
+        await entered(rel); // the worker is inside its blocking wait before the abort
+        ac.abort();
+        expect((await stuck).kind).toBe("cancelled");
+      }
+      const events: string[] = [];
+      // the earlier query: cap-blocked with a 20 s deadline, longer than the barrier's
+      const queued = h.run<unknown[]>({ op: "search", dbPath: A, query: "alpha", opts: { limit: 5 } }, { inProcess: noInProcess, timeoutMs: 20_000 }).then((o) => (events.push("queued"), o));
+      await sleep(100);
+      const closing = h.closeDb(A, { hold: true }).then(() => events.push("closed"));
+      await sleep(1100); // well past the barrier's own 600 ms deadline
+      expect(events).toEqual([]); // the barrier is still queued behind the earlier query
+      release("rel1");
+      release("rel2");
+      expect((await queued).kind).toBe("ok");
+      await closing;
+      expect(events).toEqual(["queued", "closed"]);
+      expect(existsSync(`${A}-wal`) || existsSync(`${A}-shm`)).toBe(false); // the replacement worker's handle is closed before the close resolves
+    } finally {
       h.shutdown();
     }
   }, 30_000);

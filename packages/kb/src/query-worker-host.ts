@@ -81,6 +81,8 @@ type Req = {
   settled: boolean;
   /** Deadline armed while cap-blocked: it runs from enqueue and survives dispatch. */
   enqueueDeadline?: boolean;
+  /** The `closeDb` barrier: its enqueue deadline never fires while earlier work could still reach a worker. */
+  barrier?: boolean;
   timer?: ReturnType<typeof setTimeout>;
   resolve: (o: QueryOutcome<unknown>) => void;
   reject: (e: Error) => void;
@@ -204,6 +206,22 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
       abandon(live);
     }
     pump();
+  };
+
+  /** Arms the cap-blocked enqueue deadline. A queued barrier never expires ahead of earlier requests (they may hold
+   *  a later deadline) or while a live worker could hold the handle: it re-arms until it heads the queue with no live
+   *  worker, so a replacement worker can never open the db behind a resolved close. */
+  const armEnqueueDeadline = (r: Req, ms: number): void => {
+    r.timer = setTimeout(() => {
+      if (r.barrier && !r.settled) {
+        const qi = queue.indexOf(r);
+        if (qi > 0 || (qi === 0 && live)) {
+          armEnqueueDeadline(r, timeoutOf(r));
+          return;
+        }
+      }
+      expire(r, "timeout");
+    }, ms);
   };
 
   const dispatch = (l: Live, r: Req): void => {
@@ -331,7 +349,7 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
         if (r.enqueueDeadline) continue;
         if (r.timer) clearTimeout(r.timer);
         r.enqueueDeadline = true;
-        r.timer = setTimeout(() => expire(r, "timeout"), Math.max(0, r.enqueuedAt + timeoutOf(r) - Date.now()));
+        armEnqueueDeadline(r, Math.max(0, r.enqueuedAt + timeoutOf(r) - Date.now()));
       }
       return;
     }
@@ -351,6 +369,7 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
           enqueuedAt: Date.now(),
           retried: false,
           settled: false,
+          barrier: closeBarrier,
           resolve: resolve as (o: QueryOutcome<unknown>) => void,
           reject,
           detach: () => {},

@@ -6,7 +6,9 @@
 //   - the message: `blockUntilFile: <path>`, or
 //   - `workerData.block = { op, dbPath?, releaseFile, first? }`: the first `first`
 //     (default: every) matching requests across THIS worker's lifetime block.
+// A blocked request first writes `<releaseFile>.entered`, so tests wait on the file, not on a sleep.
 import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
 import { parentPort, workerData } from "node:worker_threads";
 
 const block = workerData?.block;
@@ -23,7 +25,10 @@ parentPort.on = (ev, fn) =>
   ev === "message"
     ? on(ev, (m) => {
         const f = fileFor(m);
-        if (f) waitFor(f);
+        if (f) {
+          writeFileSync(`${f}.entered`, ""); // tells the test the worker is inside its blocking wait (no timing guess)
+          waitFor(f);
+        }
         fn(m);
       })
     : on(ev, fn);

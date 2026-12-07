@@ -36,7 +36,7 @@ type BeforeAgentStartInput = {
 
 import { readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
-import type { DoctrineConfig, FetchRequest, GitScopeOptions, GitSearchOptions, KbHit, QueryOutcome, QueryRequest, RenderedFetch, ResolvedConfig, SearchRequest } from "@blackbelt-technology/pi-dashboard-kb";
+import type { DoctrineConfig, FetchRequest, GitCounts, GitScopeOptions, GitSearchOptions, KbHit, NeighborsRead, QueryOutcome, QueryRequest, RenderedFetch, ResolvedConfig, SearchRequest } from "@blackbelt-technology/pi-dashboard-kb";
 import { agentsChain, createGitScope, enrichHits, loadConfig, queryWorkerHost, renderHits, runQuery, searchOptsFromConfig } from "@blackbelt-technology/pi-dashboard-kb";
 import { Type } from "typebox";
 import {
@@ -122,7 +122,8 @@ export type DocsOutcome = "ok" | "stale" | "building" | "timeout" | "failed" | "
 export interface DocsCallOptions { cwd: string; signal?: AbortSignal; owner?: object; workerOnly?: boolean }
 export interface DocsSearchResult { outcome: DocsOutcome; hits: KbHit[]; status?: string }
 export interface DocsGetResult { outcome: DocsOutcome; rendered?: RenderedFetch; status?: string }
-export interface DocsNeighborsResult { outcome: DocsOutcome; nodes: unknown[]; status?: string }
+/** `rendered`: kb's candidate list / marker when a `ref` did not resolve to one file/section (no graph was read). */
+export interface DocsNeighborsResult { outcome: DocsOutcome; nodes: unknown[]; status?: string; rendered?: RenderedFetch }
 /** Chunk count of the docs index; `empty` = no index yet. */
 export interface DocsCountsResult { outcome: DocsOutcome | "empty"; chunks: number }
 /** `gitSearch` / `gitGet`: a non-`ok` outcome carries its status line as `text`. */
@@ -167,8 +168,25 @@ const canonical = (p: string): string => {
     return resolve(p);
   }
 };
+/** The slice of `node:path` the exclusion logic uses (a `path.win32` / `path.posix` object fits). */
+interface PathFlavour {
+  relative(from: string, to: string): string;
+  isAbsolute(p: string): boolean;
+  readonly sep: string;
+}
+const hostPath: PathFlavour = { relative, sep, isAbsolute };
 /** `relative()` result that stays inside its base: equal ("") or a descendant — never `..`, `../x` or another volume; a name merely beginning with `..` is a child. */
-const isWithin = (rel: string): boolean => rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+const isWithin = (rel: string, p: PathFlavour): boolean => rel === "" || (rel !== ".." && !rel.startsWith(`..${p.sep}`) && !p.isAbsolute(rel));
+
+/** The exclusion of one lessons root against one docs source (canonical dirs): a prefix below the source, `""` for a
+ *  source equal to or inside the lessons root, `null` when unrelated. The prefix is `relative()` output with the platform
+ *  separator — exactly what the indexer persists (`lessons\` on Windows) — so no separator or case normalisation is needed.
+ *  `p` = the path flavour (tests inject `path.win32`). See change: context-manager-kernel. */
+export function exclusionFor(source: string, lessons: string, p: PathFlavour = hostPath): string | null {
+  const down = p.relative(source, lessons);
+  if (down && isWithin(down, p)) return `${down}${p.sep}`;
+  return isWithin(p.relative(lessons, source), p) ? "" : null;
+}
 
 /** kb's `excludePaths` entries for lessons roots against the docs sources (`{ root: source id, pathPrefix }`), canonical paths on both sides:
  *  a lessons root below a source excludes its prefix; a source equal to or inside a lessons root is excluded whole (`pathPrefix: ""`). */
@@ -177,10 +195,8 @@ function excludePathsFor(sources: readonly { id: string; dir: string }[], dirs: 
   for (const dir of dirs ?? []) {
     const lessons = canonical(dir);
     for (const src of sources) {
-      const source = canonical(src.dir);
-      const down = relative(source, lessons);
-      if (down && isWithin(down)) out.push({ root: src.id, pathPrefix: `${down.split(sep).join("/")}/` });
-      else if (isWithin(relative(lessons, source))) out.push({ root: src.id, pathPrefix: "" });
+      const pathPrefix = exclusionFor(canonical(src.dir), lessons);
+      if (pathPrefix !== null) out.push({ root: src.id, pathPrefix });
     }
   }
   return out;
@@ -304,8 +320,9 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
     return fresh.status === "stale" ? { outcome: "stale", rendered, status: STALE_LINE } : { outcome: "ok", rendered };
   };
 
-  /** Body of `kb_neighbors`: the `if-empty` freshness wait, then the graph read. */
-  const docsNeighbors = async (args: { node: string; depth?: number }, o: DocsCallOptions): Promise<DocsNeighborsResult> => {
+  /** Body of `kb_neighbors` (`node`: the exact graph node) and of the kernel's `context_get {neighbors}` (`ref` + `section`:
+   *  resolved like `kb_get` in the worker before the graph is read): the `if-empty` freshness wait, then the graph read. */
+  const docsNeighbors = async (args: { node: string; depth?: number } | { ref: string; section?: string; depth?: number }, o: DocsCallOptions): Promise<DocsNeighborsResult> => {
     const { cwd, signal } = o;
     // Cold-start populate (bounded + abortable): an active-but-uninitialized KB
     // would otherwise return empty here. A mid-walk partial index is joined and
@@ -317,14 +334,20 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
     if (fresh.status === "building") return { outcome: "building", nodes: [], status: BUILDING_LINE };
     const depth = args.depth ?? 2;
     let nodes: unknown[];
-    if (o.workerOnly) {
+    let rendered: RenderedFetch | undefined;
+    if ("ref" in args) {
+      const neighbors = { ref: args.ref, section: args.section, depth, fsSources: cfg.resolvedSources.map((s) => ({ id: s.id, dir: s.dir })), cwd };
+      const out = await retrieve<NeighborsRead>({ op: "fetch", dbPath: cfg.dbAbsPath, neighbors }, store, signal, "kb_neighbors", o);
+      if (out.kind !== "ok") return { ...outcomeLine(out), nodes: [] };
+      ({ nodes, unresolved: rendered } = out.value);
+    } else if (o.workerOnly) {
       // The kernel's read runs in the shared worker (the `fetch` op's `neighbors` variant); `kb_neighbors` keeps its in-process read.
       const out = await retrieve<unknown[]>({ op: "fetch", dbPath: cfg.dbAbsPath, neighbors: { node: args.node, depth } }, store, signal, "kb_neighbors", o);
       if (out.kind !== "ok") return { ...outcomeLine(out), nodes: [] };
       nodes = out.value;
     } else nodes = store.neighbors(args.node, depth);
     if (signal?.aborted) return { ...cancelledDocs, nodes: [] };
-    return fresh.status === "stale" ? { outcome: "stale", nodes, status: STALE_LINE } : { outcome: "ok", nodes };
+    return fresh.status === "stale" ? { outcome: "stale", nodes, rendered, status: STALE_LINE } : { outcome: "ok", nodes, rendered };
   };
 
   /** Chunk count of the docs index for the kernel's `/context status`: no freshness wait, no reindex; a worker read (`fetch` op, counts variant). */
@@ -819,6 +842,30 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
     }
   };
 
+  /** The git scope state for `/context status`: read-only (no refresh, no lease), the chunk count read in the worker, the search call's probe cap; never throws. */
+  const gitCounts = async (c: { cwd: string; signal?: AbortSignal; owner?: object }): Promise<GitCounts> => {
+    try {
+      let probeTimeoutMs: number | undefined;
+      try {
+        probeTimeoutMs = Math.floor(loadConfig(c.cwd).git.searchWaitMs / 4);
+      } catch { /* defaults: the scope keeps its own probe cap */ }
+      return await gitScope.counts({ cwd: c.cwd }, {
+        signal: c.signal,
+        probeTimeoutMs,
+        retrieve: (req, signal) =>
+          queryWorkerHost().run<{ chunks: number }>(req, {
+            signal,
+            label: "context_status",
+            workerOnly: true,
+            ...(c.owner ? { owner: c.owner } : {}),
+            timeoutMs: resolveQueryTimeoutMs(process.env.KB_QUERY_TIMEOUT_MS),
+          }),
+      });
+    } catch {
+      return { state: "unavailable" };
+    }
+  };
+
   /** Bind the providers into this session's slot (replace-by-owner); a no-op without a registry. */
   const bindProviders = (ctx: unknown): SlotLike | undefined => {
     try {
@@ -839,6 +886,7 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
         },
         gitSearch: (args: Parameters<typeof gitScope.search>[0], c: { cwd: string; signal?: AbortSignal; owner?: object }) => gitSearch(args, { ...c, owner: c.owner ?? sm }),
         gitGet: (args: Parameters<typeof gitScope.get>[0], c: { cwd: string }) => gitScope.get(args, c),
+        gitCounts: (c: { cwd: string; signal?: AbortSignal; owner?: object }) => gitCounts({ ...c, owner: c.owner ?? sm }),
         docsSearch: async (args: Parameters<typeof docsSearch>[0], c: Parameters<typeof docsSearch>[1]): Promise<DocsSearchResult> => {
           try {
             return await docsSearch(args, { ...c, ...docs(c) });

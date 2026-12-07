@@ -1,7 +1,7 @@
 // Docs neighbours run in the shared query worker (test-plan #E51, K4, K6.2): kernel + kb-extension, a recording
 // wrapper around the real host installed with `setQueryWorkerHost`, `SqliteFtsStore.prototype.neighbors` stubbed
 // to throw on the session thread. `context_get {ref, neighbors}` posts one `fetch` op with a
-// `neighbors: {node, depth}` variant on the docs db, `workerOnly`, the session as `owner`; the stub is never
+// `neighbors: {ref, section?, depth, fsSources, cwd}` variant on the docs db, `workerOnly`, the session as `owner`; the stub is never
 // called by the kernel; each result equals `kb_neighbors`' nodes, and `kb_neighbors` posts nothing to the host.
 // Exemplars: packages/kb/src/__tests__/query-worker-host.test.ts, lessons-worker.test.ts (E38).
 // See change: context-manager-kernel (task 9.9i).
@@ -41,9 +41,10 @@ describe("E51: docs neighbours route through the worker", () => {
     const docsDb = join(rig.root, ".pi", "dashboard", "kb", "index.db");
     const fetches = host.rec.run.filter((r) => r.msg.op === "fetch");
     expect(host.rec.run).toHaveLength(2);
-    expect(fetches.map((r) => r.msg.neighbors)).toEqual([
-      { node: "a.md", depth: 1 },
-      { node: `a.md#${heading}`, depth: 2 },
+    // the ref (+ section) goes to the worker, which resolves it like a normal fetch before reading the graph
+    expect(fetches.map((r) => r.msg.neighbors)).toMatchObject([
+      { ref: "a.md", depth: 1 },
+      { ref: "a.md", section: heading, depth: 2 },
     ]);
     for (const r of fetches) {
       expect(r.msg.dbPath).toBe(docsDb);

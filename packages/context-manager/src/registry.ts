@@ -26,6 +26,13 @@ interface Slot {
   ownsTool(name: string): boolean;
 }
 
+/**
+ * What kb-extension's `gitCounts` provider returns (K11): the git scope's state for `/context status`, read-only (it
+ * never starts a refresh, takes a lease or creates an index): `disabled` (`git.enabled` false), `unavailable` (not a
+ * repository, a probe or read fault), `empty` (nothing indexed yet) or the stored chunk count.
+ */
+export type GitCountsResult = { state: "chunks"; chunks: number } | { state: "disabled" | "unavailable" | "empty" };
+
 export interface Registry {
   version: typeof REGISTRY_VERSION;
   slots: WeakMap<object, Slot>;

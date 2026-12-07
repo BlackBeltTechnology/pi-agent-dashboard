@@ -13,7 +13,7 @@
 // The abstention floor (K9): a scope whose FIRST hit's relevance is below its `retrieval.floor.<scope>` returns no
 //   hits (its list is otherwise untouched); every requested scope abstaining renders `(no confident match)` / `[]`.
 // See change: context-manager-kernel (tasks 3.6, 6.4, 9.10, 10.4).
-import { headingNodeName, type KbHit, renderHits } from "@blackbelt-technology/pi-dashboard-kb";
+import { type KbHit, type RenderedFetch, renderHits } from "@blackbelt-technology/pi-dashboard-kb";
 import { Type } from "typebox";
 import { resolveFloor } from "./config.js";
 import { abstains, NO_CONFIDENT_MATCH } from "./floor.js";
@@ -65,11 +65,13 @@ type GitSearchFn = (
 ) => Promise<{ outcome: "ok" | "cancelled" | "timeout" | "failed"; text: string; details: Record<string, unknown> }>;
 type GitGetFn = (args: { path: string }, c: { cwd: string }) => Promise<{ text: string; details: Record<string, unknown> }>;
 type DocsGetFn = (args: { path: string; section?: string }, c: ScopeCall) => Promise<ScopeGetResult>;
-type DocsNeighborsFn = (args: { node: string; depth?: number }, c: ScopeCall) => Promise<NeighborsResult>;
+type DocsNeighborsFn = (args: { ref: string; section?: string; depth?: number }, c: ScopeCall) => Promise<NeighborsResult>;
 interface NeighborsResult {
   outcome: ScopeOutcome;
   nodes: unknown[];
   status?: string;
+  /** kb's candidate list / marker when `ref` did not resolve to one file/section (no graph was read). */
+  rendered?: RenderedFetch;
 }
 
 function provider<T>(owner: object, name: string): T | undefined {
@@ -350,15 +352,18 @@ function renderGet(r: ScopeGetResult, scope: string, ref: string): ToolResult {
 function renderNeighbors(r: NeighborsResult, scope: string): ToolResult {
   if (r.outcome === "unavailable") return result(r.status ?? unavailableLine(scope), { nodes: 0 });
   if (r.outcome !== "ok" && r.outcome !== "stale") return statusResult(r.outcome, r.status ?? "", { nodes: 0 });
-  const body = JSON.stringify(r.nodes, null, 2);
   const stale = r.outcome === "stale";
+  if (r.rendered) return result(stale ? `${r.status ?? STALE_LINE}\n${r.rendered.text}` : r.rendered.text, { nodes: 0, found: false, ...(r.rendered.candidates !== undefined ? { candidates: r.rendered.candidates } : {}) });
+  const body = JSON.stringify(r.nodes, null, 2);
   return result(stale ? `${r.status ?? STALE_LINE}\n${body}` : body, { nodes: r.nodes.length, ...(stale ? { stale: true } : {}) });
 }
 
-/** `context_get {neighbors}`: the graph read of the section's heading node, else of the file node (worker-only). */
+/** `context_get {neighbors}`: the graph read of the section's heading node, else of the file node (worker-only). The raw
+ *  `ref` (+ `section`) goes to the worker, which resolves it like `kb_get` before reading the graph: a qualified ref
+ *  resolves, an ambiguous one returns kb's candidate list. See change: context-manager-kernel (review r3 B6). */
 async function getNeighbors(scope: "docs" | "lessons", ref: string, section: string | undefined, depthParam: unknown, call: ScopeCall): Promise<ToolResult> {
   const depth = Number.isFinite(Number(depthParam)) ? Math.trunc(Number(depthParam)) : DEPTH_DEFAULT;
-  const args = { node: section ? headingNodeName(ref, section) : ref, depth };
+  const args = { ref, section, depth };
   if (scope === "lessons") return renderNeighbors(await lessonsNeighbors(args, call), scope);
   const docsNeighbors = provider<DocsNeighborsFn>(call.owner, "docsNeighbors");
   if (!docsNeighbors) return renderNeighbors({ outcome: "unavailable", nodes: [], status: unavailableLine("docs") }, scope);

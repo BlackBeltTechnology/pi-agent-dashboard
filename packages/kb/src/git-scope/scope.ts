@@ -4,9 +4,10 @@
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, statSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import { type GitConfig, loadConfig, mergeConfig, type ResolvedConfig, validateConfig } from "../config.js";
-import type { SearchRequest } from "../query-worker-entry.js";
+import type { CountsRequest, SearchRequest } from "../query-worker-entry.js";
 import type { QueryOutcome } from "../query-worker-host.js";
 import { searchOptsFromConfig } from "../search-opts.js";
+import { SqliteFtsStore } from "../sqlite-store.js";
 import type { KbHit, KbStore } from "../types.js";
 import { type Fingerprint, fingerprint, ingestCommits } from "./commits.js";
 import { defaultDeps, type GitScopeDeps } from "./deps.js";
@@ -46,6 +47,19 @@ export interface GitSearchOptions {
    *  Absent: `store.search` on the calling thread, as `kb_search` does. */
   retrieve?: (req: SearchRequest, signal?: AbortSignal) => Promise<QueryOutcome<KbHit[]>>;
   /** Caps every synchronous `git` probe of this call (ms); absent = the 30 s default. */
+  probeTimeoutMs?: number;
+}
+
+/** What `/context status` reports for the git scope (change: context-manager-kernel, K11). */
+export type GitCounts = { state: "chunks"; chunks: number } | { state: "disabled" | "unavailable" | "empty" };
+
+/** Options of {@link GitScope.counts}. */
+export interface GitCountsOptions {
+  /** An aborted call reads nothing: `unavailable`. */
+  signal?: AbortSignal;
+  /** Reads the chunk count off the session thread (the host, worker-only). Absent: a read-only open on the calling thread. */
+  retrieve?: (req: CountsRequest, signal?: AbortSignal) => Promise<QueryOutcome<{ chunks: number }>>;
+  /** Caps every synchronous `git` probe of this call (ms); a cap below 1 runs none. Absent = the 30 s default. */
   probeTimeoutMs?: number;
 }
 
@@ -110,6 +124,50 @@ export class GitScope {
     if (args.format === "json") return untrusted(JSON.stringify(hits.map((h, i) => ({ ...h, rank: i + 1 }))), { hits: hits.length, commits: st.commits, forge: st.forge });
     const lines = hits.length ? hits.map((h, i) => renderHit(h, i + 1)).join("\n") : "(no git results)";
     return untrusted(`${lines}\n${st.footer}\n${DATA_FOOTER}`, { hits: hits.length, commits: st.commits, forge: st.forge });
+  }
+
+  // ---------------------------------------------------------------- counts
+
+  /**
+   * The read-only state of the repository's index. Never refreshes, leases, reconciles, opens a store for writing or
+   * creates anything: `git.enabled` false → `disabled` with no probe; else the ≤2 capped `resolveRepo` probes, then
+   * no index file → `empty`, else its chunk count (0 chunks → `empty`); any fault → `unavailable`.
+   */
+  async counts(ctx: { cwd: string }, o: GitCountsOptions = {}): Promise<GitCounts> {
+    if (o.signal?.aborted) return { state: "unavailable" };
+    const c = this.config(ctx.cwd);
+    if ("error" in c) return { state: "unavailable" };
+    if (!c.cfg.enabled) return { state: "disabled" };
+    const cap = o.probeTimeoutMs;
+    if (cap !== undefined && !(cap >= 1)) return { state: "unavailable" };
+    const deps: GitScopeDeps = cap === undefined ? this.deps : { ...this.deps, git: (a, d) => this.deps.git(a, d, { timeoutMs: cap }) };
+    const r = resolveRepo(ctx.cwd, c.cfg, deps);
+    if (!r.ok) return { state: r.kind === "disabled" ? "disabled" : "unavailable" };
+    const { dbPath } = r.repo;
+    try {
+      if (statSync(dbPath).size === 0) return { state: "empty" };
+    } catch {
+      return { state: "empty" }; // no index yet: nothing is created for a status read
+    }
+    try {
+      let chunks: number;
+      if (o.retrieve) {
+        const out = await o.retrieve({ op: "fetch", dbPath, counts: true }, o.signal);
+        if (out.kind !== "ok" || o.signal?.aborted) return { state: "unavailable" };
+        chunks = out.value.chunks;
+      } else {
+        const store = SqliteFtsStore.openExisting(dbPath);
+        if (!store) return { state: "empty" };
+        try {
+          chunks = store.counts().chunks;
+        } finally {
+          store.close();
+        }
+      }
+      return chunks > 0 ? { state: "chunks", chunks } : { state: "empty" };
+    } catch {
+      return { state: "unavailable" };
+    }
   }
 
   // ------------------------------------------------------------------- get
@@ -215,16 +273,25 @@ export class GitScope {
       return { res: unavailable(`index unavailable: ${(e as Error).message}`) }; // EACCES, full disk, busy after retries
     }
     if (!hasGitSupport(h.store)) return { res: unavailable("store backend lacks git support") };
+    const identity = repo.forge.kind === "ok" ? repo.forge.identity : null;
+    const prepared: Prepared = { cfg: c.cfg, kbCfg: c.kbCfg, repo, h, cwd, deps };
+    try {
+      // A remote switch purges the old forge rows: take the call's ONE ref fingerprint first, so a probe fault
+      // leaves the cache and the recorded identity untouched (the unrefreshed index would be the old remote's).
+      if (h.store.read!((db) => metaGet(db, "forge.identity")) !== (identity ?? "")) {
+        if (this.callFingerprint(prepared) === null) return { res: unavailable("git probe failed while switching remote; retry shortly") };
+      }
+    } catch { /* a busy read: the reconcile below decides */ }
     try {
       // identity follows the remote, NOT `forge.enabled`: disabling forge sync keeps the cached rows
-      reconcileForgeIdentity(h.store, repo.forge.kind === "ok" ? repo.forge.identity : null);
+      reconcileForgeIdentity(h.store, identity);
     } catch {
       // Busy database. Nothing to purge on a fresh index; but once an identity is recorded, a
       // failed reconcile means the remote changed and the cached forge rows belong to the OLD
       // remote: serve nothing this call; the next call retries.
       if (h.store.read!((db) => metaGet(db, "forge.identity")) !== null) return { res: unavailable("index busy while switching remote; retry shortly") };
     }
-    return { cfg: c.cfg, kbCfg: c.kbCfg, repo, h, cwd, deps };
+    return prepared;
   }
 
   private handleFor(repo: ResolvedRepo, busy: number): Handle {

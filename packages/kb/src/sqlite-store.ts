@@ -426,6 +426,17 @@ export class SqliteFtsStore implements KbStore {
     return [...out];
   }
 
+  /** A path vanished from `root`: delete its rows there. Graph rows are keyed by relative path, so a path a
+   *  surviving root also owns keeps them and that root's file state is invalidated (its next walk re-extracts
+   *  the graph from its own content); otherwise the file node is demoted to a placeholder.
+   *  See change: context-manager-kernel. */
+  dropGonePath(root: string, path: string): void {
+    const shared = this.prep("SELECT 1 FROM files WHERE path=? AND root<>? UNION ALL SELECT 1 FROM item_rows WHERE path=? AND root<>? LIMIT 1").get(path, root, path, root);
+    this.deleteByPath(root, path, !!shared);
+    if (shared) this.prep("UPDATE files SET mtime_ms=-1, sha256='' WHERE path=? AND root<>?").run(path, root);
+    else this.demoteNode(path);
+  }
+
   /** Remove every row a source `root` owns, in one transaction: per-path rows via `deleteByPath`
    *  (chunks, heading nodes, owned edges, properties, file state), the file node demoted to a
    *  placeholder (inbound links keep their target), its `gate:`/`engine:` records, then the
@@ -439,12 +450,7 @@ export class SqliteFtsStore implements KbStore {
       for (const sql of ["SELECT path FROM files WHERE root=?", "SELECT DISTINCT path FROM item_rows WHERE root=?", "SELECT DISTINCT path FROM properties WHERE root=?"]) {
         for (const r of this.prep(sql).all(root) as Array<{ path: string }>) paths.add(r.path);
       }
-      for (const p of paths) {
-        const shared = this.prep("SELECT 1 FROM files WHERE path=? AND root<>? UNION ALL SELECT 1 FROM item_rows WHERE path=? AND root<>? LIMIT 1").get(p, root, p, root);
-        this.deleteByPath(root, p, !!shared);
-        if (shared) this.prep("UPDATE files SET mtime_ms=-1, sha256='' WHERE path=? AND root<>?").run(p, root);
-        else this.demoteNode(p);
-      }
+      for (const p of paths) this.dropGonePath(root, p);
       this.prep("DELETE FROM kb_meta WHERE k=? OR k=?").run(`gate:${root}`, `engine:${root}`);
       this.sweepPlaceholders();
     });
