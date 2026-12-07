@@ -168,7 +168,7 @@
 ## 18. Settings docs and closeout
 - [x] 18.1 DocScribe: docs for the new settings IA, Folder settings, setup flow (caveman style)
 - [x] 18.2 Directory AGENTS.md rows for every new / moved client file
-- [ ] 18.3 `npm run quality:changed`; full `npm test`; client build + restart; verify each page against its mock in the running mock site
+- [x] 18.3 `npm run quality:changed`; full `npm test`; client build + restart; verify each page against its mock in the running mock site
 
 ## 19. Settings scenario tests (from test-plan.md Part A; write each failing first, then make it pass)
 
