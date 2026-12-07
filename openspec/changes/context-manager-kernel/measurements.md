@@ -95,3 +95,17 @@ closing any descriptor of a file drops the process's locks on it: it is why desi
 open `lessons.lock`, and why an in-process read of that file is a stated limit. Not measured: Windows and Linux (SQLite uses
 `LockFileEx` and `fcntl` locks there; task 13.1 runs the same cases in CI on Linux; Windows is not verified by this
 change), network filesystems (stated as unsupported in K6.1).
+
+## Pass lock — `lessons-lock.test.ts` on macOS (task 13.1, 2026-12-07)
+
+Darwin 25.6.0 arm64, Node v24.15.0, `npx vitest run --project context-manager --reporter=verbose packages/context-manager/src/__tests__/lessons-lock.test.ts`:
+
+```
+ ✓ X9: the pass lock > (a)(b)(c)(d)(e)(f): busy while held, free after release or SIGKILL, one inode throughout 208ms
+ ✓ (g) `dir` is a regular file: an error that is not the busy result 15ms
+ ✓ (h) 20 rounds of two children racing on an absent lock file: one `held`, one `busy` per round 970ms
+ ✓ (i) `sleep(ms, signal)` 50 times with one never-aborted signal leaves no abort listener 75ms
+ Test Files  1 passed (1)    Tests  4 passed (4)    Duration  1.42s
+```
+
+Six further runs exit 0. The Linux run is CI's (group gate 13.13 / PR checks).

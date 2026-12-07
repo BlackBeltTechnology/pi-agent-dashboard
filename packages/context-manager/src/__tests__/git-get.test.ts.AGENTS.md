@@ -1,5 +1,13 @@
 # git-get.test.ts — index
 
-Git `context_get` + missing provider (E37): `context_get {scope:git, ref:pr/12}` text+`details` equal `kb_get` (`untrusted:true`); no `gitSearch`/`gitGet` bound → `(git unavailable)`, outcome `unavailable`, `found:false`. Fixture: `helpers/git-rig.ts`. Task 9.9e. See change: context-manager-kernel.
+Git `context_get` = `kb_get` path (task 13.6). Own `boot()`: kernel + real kb-extension, per-copy `baseDir`, forge/clock/`git` probe recorder. `gatedForge()`: list and comments requests wait on gates, count at request start.
 
-R8 B4 (amended "context_get on git passes through kb_get"): read-only fetch. Cases through tool entry points: same indexed snapshot → equal text+`details`; scenario "Git ref on a cold or stale index" cold (`not indexed yet`, `countingForge` calls `{list:0,comments:0}`, `kb_get` then refreshes) and stale (clock +1 h: `context_get` returns cached `comment 1`, no request; `kb_get` fetches `comment 2`). See change: context-manager-kernel (review r8 B4).
+Cases:
+- (a) same indexed snapshot + cached comments: `context_get {section, neighbors:1}` equals `kb_get` (text + details, `untrusted`, no `outcome`); forge untouched.
+- (b) two cold copies: one `list` per tool; equal text and details.
+- (c) pending refresh, list gate closed, `searchWaitMs` 2000: abort → cancelled line + `{found:false, aborted:true}`; no comments request after gate opens; every probe `timeoutMs === 500`; `kb_get` on own copy has no probe timeout.
+- (d) comments request held: abort → cancelled; after gate opens, second `context_get` renders `comment 1`, one comments request.
+- (e) no provider: `(git unavailable)`, `found:false`; search outcome `unavailable`.
+- (f) throwing `gitGet`: `kb: retrieval failed (git provider error: boom)`, `{found:false, failed:true}`.
+
+Fixture: `helpers/git-rig.ts`. Fail-before: (b), (c), (d) and kb-extension case 5.6 (read-only path started no sync). See change: context-manager-kernel (tasks 9.9e, 13.6).

@@ -302,8 +302,8 @@ describe("tool descriptions and provider slot", () => {
     for (const h of t2.handlers.get("session_start") ?? []) await h({}, { sessionManager: sm });
   });
 
-  // review r7 B4 (context-manager-kernel): the kernel triggers a forge sync only through the provider's search
-  it("5.6: the bound gitGet starts no forge sync (no list, no comments) where kb_get's own path does", async () => {
+  // test-plan #E37 (context-manager-kernel, task 13.6): the bound gitGet is kb_get's code path, so it starts the forge sync as kb_get does
+  it("5.6: the bound gitGet on a cold index starts the forge sync, as kb_get does", async () => {
     const sym = Symbol.for("pi-dashboard.context-manager.v1");
     const g = globalThis as Record<symbol, unknown>;
     const sm = {};
@@ -316,11 +316,8 @@ describe("tool descriptions and provider slot", () => {
       for (const h of t.handlers.get("session_start") ?? []) await h({}, { sessionManager: sm });
       const bound = slot.providers?.["kb-extension"];
       const r = await bound!.gitGet({ path: "pr/7" }, { cwd: dir });
-      await new Promise((res) => setTimeout(res, 100));
-      expect(forge.calls).toEqual({ list: 0, comments: 0 }); // nothing was refreshed: a read of the existing (empty) store
-      expect(r.text).toContain("not indexed yet");
-      await call(t.get, dir, { path: "pr/7", scope: "git" }); // kb_get's own path keeps its refresh
-      expect(forge.calls.list).toBeGreaterThan(0);
+      expect(forge.calls.list).toBeGreaterThan(0); // the cold index starts the sync
+      expect(r.text).toContain("cache pr");
     } finally {
       delete g[sym];
     }

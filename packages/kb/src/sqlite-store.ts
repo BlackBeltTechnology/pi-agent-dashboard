@@ -2,7 +2,7 @@
 // Zero runtime deps. Requires --experimental-sqlite on current Node.
 // better-sqlite3 is a drop-in fallback behind the same KbStore interface.
 
-import { existsSync, mkdirSync, statSync, unlinkSync } from "node:fs";
+import { mkdirSync, statSync, unlinkSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
@@ -139,20 +139,32 @@ export class SqliteFtsStore implements KbStore {
    * A read-write handle is used on purpose: a `readOnly` connection cannot
    * create the WAL `-shm` sidecar once the writer checkpointed and removed it
    * (SQLITE_CANTOPEN). Callers must only issue SELECTs.
+   *
+   * One bounded reopen: a worktree can be removed and re-created under the shared query worker, so an open
+   * that fails is followed by one more stat. Absent or 0 bytes → null; otherwise exactly one more open, whose
+   * failure is rethrown. Seam (tests): `beforeOpen(attempt)` runs before each open (attempt 1, 2),
+   * `afterOpenFailed()` after a failed open, before the second stat.
+   * See change: context-manager-kernel (review r10 B2).
    */
-  static openExisting(dbPath: string, seam: { beforeOpen?: () => void } = {}): SqliteFtsStore | null {
-    try {
-      if (statSync(dbPath).size === 0) return null;
-    } catch {
-      return null;
-    }
-    seam.beforeOpen?.(); // test seam: the path changes between the final stat and the open
+  static openExisting(dbPath: string, seam: { beforeOpen?: (attempt: number) => void; afterOpenFailed?: () => void } = {}): SqliteFtsStore | null {
+    const present = (): boolean => {
+      try {
+        return statSync(dbPath).size > 0;
+      } catch {
+        return false;
+      }
+    };
+    if (!present()) return null;
+    seam.beforeOpen?.(1); // test seam: the path changes between the final stat and the open
     try {
       return new SqliteFtsStore(dbPath, { existingOnly: true });
-    } catch (e) {
-      if (!existsSync(dbPath)) return null; // vanished before the open (the open refuses to create it): the absent-db outcome
-      throw e;
+    } catch {
+      // the open refuses to create the file, so a vanished path fails here; it may exist again by now
     }
+    seam.afterOpenFailed?.();
+    if (!present()) return null; // still absent (or empty): the absent-db outcome
+    seam.beforeOpen?.(2);
+    return new SqliteFtsStore(dbPath, { existingOnly: true }); // a failure now is real: rethrown
   }
 
   /** True when `chunks` exists with the current column set (`start_line`). Read-only probe. */
@@ -467,10 +479,9 @@ export class SqliteFtsStore implements KbStore {
    *  placeholder (inbound links keep their target), its `gate:`/`engine:` records, then the
    *  unreferenced path-less nodes. Needs a complete `item_rows` (`reconcileChunkMap`). Graph rows are
    *  keyed by relative path: a path a surviving root also owns keeps them, and that root's file state is
-   *  invalidated so its next walk re-extracts the graph from its own content. Optional `fence` runs inside the
-   *  transaction right before it commits (a throw rolls the drop back).
-   *  See changes: add-kb-worktree-seed (D3), context-manager-kernel. */
-  dropRoot(root: string, fence?: () => void): void {
+   *  invalidated so its next walk re-extracts the graph from its own content.
+   *  See change: add-kb-worktree-seed (D3). */
+  dropRoot(root: string): void {
     this.immediate(() => {
       const paths = new Set<string>();
       for (const sql of ["SELECT path FROM files WHERE root=?", "SELECT DISTINCT path FROM item_rows WHERE root=?", "SELECT DISTINCT path FROM properties WHERE root=?"]) {
@@ -479,7 +490,6 @@ export class SqliteFtsStore implements KbStore {
       for (const p of paths) this.dropGonePath(root, p);
       this.prep("DELETE FROM kb_meta WHERE k=? OR k=?").run(`gate:${root}`, `engine:${root}`);
       this.sweepPlaceholders();
-      fence?.(); // a throw rolls the whole drop back (the caller lost its claim on the store; review r9 B3)
     });
   }
 

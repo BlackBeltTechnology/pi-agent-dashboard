@@ -50,9 +50,33 @@ Registry in `src/scopes.ts`.
 | `web` | none | registered empty. Outcome `empty`. |
 
 - `<root>` = `git rev-parse --show-toplevel`, cwd fallback.
-- `lessons.db` built on first search. Cross-process claim `<db>.build-claim`. Reindex on markdown `write`/`edit` under a lessons root (500 ms debounce).
+- `lessons.db` built on first search. Writer passes serialised by pass lock `lessons.lock` (see Lessons pass lock). Reindex on markdown `write`/`edit` under a lessons root (500 ms debounce).
 - Docs provider missing → `docs` outcome `unavailable` (`(docs unavailable)`).
 - Detail: `packages/context-manager/src/scopes.ts.AGENTS.md`.
+
+## Lessons pass lock (K6.1)
+
+- Lock file: `<root>/.pi/dashboard/context_manager/lessons.lock`. 0 bytes. Never written.
+- Taken per pass: `BEGIN IMMEDIATE` on `lessons.lock`, `busy_timeout` 0. Released in `finally` (`ROLLBACK`, `close()`).
+- OS drops the lock when holder process ends, however it ends. No claim file, owner record, PID test, heartbeat, expiry, takeover, fencing token.
+- Busy lock → attempt writes nothing. Retry: timer backoff 25 ms doubling to 400 ms, abortable, until job deadline (one freshness budget from job creation). Then job `deferred`, warn once per session.
+- Other lock error (cannot open `lessons.lock`) → pass `failed`.
+- Kernel never unlinks, renames or replaces `lessons.db` or `lessons.lock`.
+- Coverage: pass stores sampled `seq` as `covered` under the lock, after write handle closed, only if not aborted. Call fresh when `lessons.db` exists and `covered` ≥ `seq` read at entry.
+
+## Accepted limits (K6.1)
+
+- Live but wedged lock holder is not replaced. Other processes answer `building`/`stale` until it ends.
+- Delete `context_manager/` by hand only after every process with kernel active for that `<root>` has exited. Session end alone is not enough.
+- Processes sharing `lessons.db` must resolve the same lesson roots. Otherwise each pass re-derives its own root set.
+- Change detection is kb's: mtime first, then content hash. Edit that keeps mtime is not seen.
+- Process learns lesson writes only through its own sessions. Another process's write is searchable here once that process's pass indexed it.
+- Platforms: macOS spiked. Linux CI run and macOS rerun required (task 13.1). Windows relies on SQLite `LockFileEx`, unverified.
+- POSIX: any code in holder process that opens or closes `lessons.lock` by other means (file tool read, for example) drops the lock for rest of that pass. Passes may then overlap. Next pass repairs stale rows.
+- Claim protocol of review rounds 1–9 never shipped. Processes running that code must restart. Mixed versions unsupported.
+- Filesystems without working file locks (some network mounts) unsupported.
+- Between batches of another process's walk, search may see new rows for some files and old rows for others. Each row complete. No `stale` line.
+- Lesson file changed outside a kernel session (editor, `git pull`) is indexed by the next pass of any process, not at once.
 
 ## Tools
 
@@ -74,7 +98,10 @@ Registered only while `active`. Impl: `src/tools.ts`. Never throw.
 
 - Params `ref` (path for docs/lessons; `commit/<sha>`, `pr/<n>`, `issue/<n>` for git), `scope` (`docs` default, `lessons`, `git`), optional `section` (heading_path), `neighbors` (depth number).
 - docs/lessons render as `kb_get`. `neighbors` → graph neighbours of heading/file node (`docsNeighbors` / `lessonsNeighbors`).
-- git → provider `gitGet` pass-through.
+- git → provider `gitGet` pass-through. Same path as `kb_get({scope:"git"})`: same refresh, bounded by `git.searchWaitMs`; `signal` and `probeTimeoutMs` forwarded; no read-only variant.
+  - Inherited, out of scope: comment request not bounded by `searchWaitMs`.
+  - Inherited, follow-up for `kb-git-forge-scope`: comment result arriving after another process reconciled the store to another remote is cached under the new identity.
+  - Abort → cancelled line + `{found:false, aborted:true}`, whatever the provider returns.
 
 ### kb aliases
 
@@ -118,7 +145,7 @@ flowchart LR
   reg -- "docsSearch, gitSearch, docsGet" --> tools["context_search / context_get"]
 ```
 
-## `/context status` and `/context purge`
+## `/context status`
 
 Impl: `src/status.ts`, command registered in `src/extension.ts`.
 
@@ -127,10 +154,7 @@ Impl: `src/status.ts`, command registered in `src/extension.ts`.
   - `refused`: tool, source path, package, registry.
   - `active`: `scopes:` (`docs`/`lessons` = `<n> chunks`|`empty`|`unavailable`, `git` = provider present, `sessions`/`web` = `empty`), `consumers:` per hook in dispatch order, `floors:`, `registry: v1`.
   - `floors:` shows norm, value, calibration chunk count vs now. Drift > 25% → `drift — re-run eval/calibrate-floor.ts`.
-- `/context purge`: deletes `<root>/.pi/dashboard/context_manager/` only (`purgeLessons`). Sole delete path.
-  - Refuses on live foreign build claim: `(lessons purge refused: build in progress in pid <n>)`.
-  - Aborts local build, awaits `closeDb` with hold, `rmSync`, unhold. Searches during purge `cancelled`.
-- Other arg → usage line.
+- Other arg → usage line naming `status` only.
 
 ## Floor calibration
 
@@ -191,7 +215,7 @@ pi                                            # in this repo
 ## Rollback
 
 - Flag off: `PI_CONTEXT_MANAGER=0`, or `enabled: false` in `context_manager.json`. Or remove package. kb-extension resumes own hooks next session.
-- Delete derived data: `/context purge` while kernel session runs. End other processes' kernel sessions first.
-- No kernel session in any process → delete `<root>/.pi/dashboard/context_manager/` directly.
-- Never delete by hand while kernel session runs. Worker holds `lessons.db`.
+- Delete derived data: wait until every pi process that had the kernel active for the root has exited. Then delete `<root>/.pi/dashboard/context_manager/` by hand.
+- Never earlier. A shutdown that timed out can leave a pass or a worker handle alive. Worker holds `lessons.db`.
+- Kernel has no delete path of its own.
 - kb store never written by kernel. Nothing to restore there.

@@ -1,3 +1,10 @@
 # lessons-first-build.test.ts — index
 
-First-build coordination (X9): (a) two sessions one `runIndexAtomic`/one temp; (b) foreign live claim → `building`, no build; (c) dead-PID claim replaced, one build; (d) budget 50 ms cold `building` / warm `stale`; (e) aborted wait `cancelled`, build completes. `runIndexAtomic`/`indexSource` wrapped by a calling-through spy. Task 8.4c. See change: context-manager-kernel. (f) review r5 B4: a write after the cold build's walk (seam: `vi.mock` of kb's `indexer.js` delaying after the walk) and before publication marks the shared state dirty; the next search finds the late lesson. See change: context-manager-kernel (review r5 B4).
+First build under the pass lock (task 13.2, cases a–l).
+
+- Helpers: `helpers/lessons-pass-hooks.ts` (`gate()`, `watchPasses`, `jobOf`/`sharedOf`, `drainPassJobs()`). Contract: `Shared = {job?, seq, covered, pending?}` under `Symbol.for("pi-dashboard.context-manager.lessons-builds.v1")`; job ends `done|deferred|aborted|failed`.
+- Spies: `runIndexAtomic` (records leftover temps, can throw) and `indexSource` via `vi.mock` of kb.
+- Real lock holder for (b), (c), (f), (l); real `lessons-pass-child` for (j); `vi.resetModules()` re-import for (k).
+- Each case ends with `drainPassJobs()`: a job left running calls the next test's hooks otherwise.
+
+See change: context-manager-kernel (task 13.2).

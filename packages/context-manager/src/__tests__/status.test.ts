@@ -1,13 +1,13 @@
-// `/context status`, `/context purge` and the state logs (test-plan #E34, K11): (a) refused through a tool source
+// `/context status` and the state logs (test-plan #E34, K11): (a) refused through a tool source
 // prints `refused`, the package and the tool source; (b) active with lessons configured, web unconfigured and a
 // docs floor calibrated at 1,000 chunks while the index has 1,300 prints the lessons chunk count, `web: empty`,
 // the consumers per hook with their owners, the floor with its norm and a drift flag, registry `v1`.
-// `/context purge` prints the removed path or the refusal; the state is logged once per session (a reload of the
+// `/context purge` is gone (the usage names `status` only); the state is logged once per session (a reload of the
 // same session does not log again), and an `active` → `refused` transition once.
 // Exemplar: helpers/fake-pi.ts, late-refusal.test.ts. See change: context-manager-kernel (tasks 11.1, 11.2).
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { SqliteFtsStore } from "@blackbelt-technology/pi-dashboard-kb";
 import { afterEach, describe, expect, it, type MockInstance, vi } from "vitest";
 import { REGISTRY_KEY } from "../registry.js";
@@ -15,7 +15,7 @@ import { binder, kernelExtension } from "./helpers/chassis-fixtures.js";
 import { createFakePi, type FakeExtension, type FakePi } from "./helpers/fake-pi.js";
 import { bootGit, gitProject } from "./helpers/git-rig.js";
 import { kbFake } from "./helpers/kb-rig.js";
-import { liveChild, useLessonsRig, writeClaim, writeLesson } from "./helpers/lessons-rig.js";
+import { useLessonsRig, writeLesson } from "./helpers/lessons-rig.js";
 import { providerExtension } from "./helpers/provider-rig.js";
 import { bootReal, search, writeDoc, writeKbConfig } from "./helpers/tool-rig.js";
 
@@ -232,33 +232,14 @@ describe("B8: the git line reports the scope's state, not provider presence", ()
   });
 });
 
-describe("`/context purge`", () => {
-  it("runs the lessons purge and prints the removed path", async () => {
-    writeLesson(rig, "a.md", "purgequark lesson");
+describe("`/context` subcommands", () => {
+  it("an unknown subcommand prints the usage, which names `status` only; no subcommand is `status`", async () => {
     const fake = createFakePi({ cwd: rig.root, extensions: [kernelExtension(rig.loadDir)] });
     await fake.start();
-    await search(fake, { query: "purgequark", scope: "lessons" });
-    expect(existsSync(rig.db)).toBe(true);
-    const text = await run(fake, "purge");
-    expect(text).toBe(`removed ${dirname(rig.db)}`);
-    expect(existsSync(dirname(rig.db))).toBe(false);
-  });
-
-  it("prints the refusal while another process builds", async () => {
-    writeLesson(rig, "a.md", "purgequark lesson");
-    const child = liveChild();
-    cleanup.push(child.kill);
-    writeClaim(rig.db, child.pid);
-    const fake = createFakePi({ cwd: rig.root, extensions: [kernelExtension(rig.loadDir)] });
-    await fake.start();
-    expect(await run(fake, "purge")).toBe(`(lessons purge refused: build in progress in pid ${child.pid})`);
-    expect(existsSync(dirname(rig.db))).toBe(true);
-  });
-
-  it("an unknown subcommand lists the two; no subcommand is `status`", async () => {
-    const fake = createFakePi({ cwd: rig.root, extensions: [kernelExtension(rig.loadDir)] });
-    await fake.start();
-    expect(await run(fake, "bogus")).toMatch(/status.*purge/);
+    const usage = await run(fake, "bogus");
+    expect(usage).toMatch(/status/);
+    expect(usage).not.toMatch(/purge/);
+    expect(await run(fake, "purge")).toBe(usage); // purge is no subcommand any more
     expect(await run(fake, "")).toContain("state: active");
   });
 });

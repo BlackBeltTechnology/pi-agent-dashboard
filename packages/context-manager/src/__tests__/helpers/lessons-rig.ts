@@ -1,13 +1,13 @@
 // Shared rig of the lessons-store suites (K6): a temp git repo as `<root>` under a temp HOME, the kernel
 // flag on, a `console.warn` spy, a recording wrapper around the process query-worker host, and the
 // blocking real-worker variant of kb's test seam. See change: context-manager-kernel (tasks 8.1–8.4e).
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { hostname, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createQueryWorkerHost, type QueryOutcome, type QueryWorkerHost, setQueryWorkerHost } from "@blackbelt-technology/pi-dashboard-kb";
 import { afterEach, beforeEach, type MockInstance, vi } from "vitest";
-import { claimPath, lessonsDb, type ScopeCall } from "../../scopes.js";
+import { lessonsDb, type ScopeCall } from "../../scopes.js";
 
 const BLOCKING_WORKER = new URL("../../../../kb/src/__tests__/helpers/blocking-query-worker.mjs", import.meta.url);
 export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -63,11 +63,10 @@ export function writeLesson(rig: LessonsRig, name: string, text: string, where: 
 
 interface Recorded {
   run: { msg: Record<string, any>; opts: Record<string, any> }[];
-  closeDb: { db: string; opts?: { hold?: boolean } }[];
+  closeDb: { db: string }[];
   release: object[];
-  unhold: string[];
   shutdown: number;
-  /** Ordered event log (`close(hold)`, `acked`, `unhold`, …). */
+  /** Ordered event log (`closeDb`, `acked`). */
   log: string[];
 }
 export interface RecordingHost {
@@ -76,13 +75,11 @@ export interface RecordingHost {
   rec: Recorded;
   /** The next `run` is held in the real worker (blocking seam) until `file` exists. */
   blockNext(file: string): void;
-  /** Called at `closeDb` / `unhold` entry (the test reads the filesystem there). */
-  onCall?: (what: "closeDb" | "unhold", arg: string) => void;
 }
 
 /** A recording wrapper around a real host, installed as the process host. `workerData` selects a worker variant. */
 export function installRecordingHost(real: QueryWorkerHost = createQueryWorkerHost({ workerUrl: BLOCKING_WORKER, useWorker: true })): RecordingHost {
-  const rec: Recorded = { run: [], closeDb: [], release: [], unhold: [], shutdown: 0, log: [] };
+  const rec: Recorded = { run: [], closeDb: [], release: [], shutdown: 0, log: [] };
   let blockFile: string | undefined;
   const out: RecordingHost = {
     real,
@@ -97,20 +94,13 @@ export function installRecordingHost(real: QueryWorkerHost = createQueryWorkerHo
         rec.run.push({ msg, opts: opts as Record<string, any> });
         return real.run(sent, opts) as Promise<QueryOutcome<never>>;
       },
-      closeDb: async (db, opts) => {
-        rec.closeDb.push({ db, opts });
-        rec.log.push(opts?.hold ? "closeDb(hold)" : "closeDb");
-        out.onCall?.("closeDb", db);
-        await real.closeDb(db, opts);
+      closeDb: async (db) => {
+        rec.closeDb.push({ db });
+        rec.log.push("closeDb");
+        await real.closeDb(db);
         rec.log.push("acked");
       },
       close: (db) => real.close(db),
-      unhold: (db) => {
-        rec.unhold.push(db);
-        rec.log.push("unhold");
-        out.onCall?.("unhold", db);
-        real.unhold(db);
-      },
       release: (owner) => {
         rec.release.push(owner);
         real.release(owner);
@@ -123,24 +113,4 @@ export function installRecordingHost(real: QueryWorkerHost = createQueryWorkerHo
   };
   setQueryWorkerHost(out.host);
   return out;
-}
-
-/** A live, unrelated child process (a recycled PID); `kill()` ends it. */
-export function liveChild(): { pid: number; kill: () => void } {
-  const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 120000)"], { stdio: "ignore" });
-  return { pid: child.pid as number, kill: () => void child.kill("SIGKILL") };
-}
-/** A PID that is certainly dead: a child that already exited. */
-export async function deadPid(): Promise<number> {
-  const child = spawn(process.execPath, ["-e", ""], { stdio: "ignore" });
-  await new Promise((r) => child.once("exit", r));
-  return child.pid as number;
-}
-
-/** Write `<lessons.db>.build-claim` naming `pid` on this host. */
-export function writeClaim(db: string, pid: number): string {
-  mkdirSync(join(db, ".."), { recursive: true });
-  const path = claimPath(db);
-  writeFileSync(path, JSON.stringify({ pid, hostname: hostname(), startedAt: Date.now() }));
-  return path;
 }

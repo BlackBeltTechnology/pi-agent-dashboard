@@ -1,3 +1,12 @@
 # rollback.contract.test.ts — index
 
-X3 on the real-`AgentSession` harness + recording host: session 1 `active` (docs + lessons searches, markdown write under lessons), flag set off, `/context purge` in the live session → `closeDb(hold)`, ack, `unhold` with the dir deleted between (no manual delete; shutdown does not recreate it); kb `index.db` row counts unchanged by the kernel (only `search`/`fetch` ops sent for it, never `closeDb`); session 2 inert (no kernel tool/message), kb-extension's own `dox_doctrine` once, its reindex finds a new docs file (counts grow), its guard fires on the third search. Task 12.1. See change: context-manager-kernel.
+Rollback contract (task 13.7) on the real-`AgentSession` harness + recording host.
+
+- Session 1 `active`: docs and lessons searches, markdown write under a lessons root.
+- Flag set off. `/context` with a removed subcommand: exactly one notification, usage naming `status`.
+- Byte snapshot of `context_manager/` and the kb store dir unchanged by the command.
+- Recording host saw no `closeDb`. `lessons.db` still exists after session end.
+- Next session inert: kb-extension doctrine, guard and reindex run; kernel only sends `search`/`fetch`; kb `index.db` moves only through its own reindex.
+- Needs `notify` option of `helpers/agent-session.ts`.
+
+Fail-before: old command still ran. See change: context-manager-kernel (task 13.7).

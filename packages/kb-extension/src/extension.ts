@@ -843,6 +843,15 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
     }
   };
 
+  /** The git fetch provider: `kb_get`'s git branch (refresh and comments included) with the call's signal and the probe cap of {@link gitSearch}. */
+  const gitGet = (args: Parameters<typeof gitScope.get>[0], c: { cwd: string; signal?: AbortSignal }): ReturnType<typeof gitScope.get> => {
+    let probeTimeoutMs: number | undefined;
+    try {
+      probeTimeoutMs = Math.floor(loadConfig(c.cwd).git.searchWaitMs / 4);
+    } catch { /* defaults: the scope keeps its own probe cap */ }
+    return gitScope.get(args, { cwd: c.cwd }, { signal: c.signal, probeTimeoutMs });
+  };
+
   /** The git scope state for `/context status`: read-only (no refresh, no lease), the chunk count read in the worker, the search call's probe cap; never throws. */
   const gitCounts = async (c: { cwd: string; signal?: AbortSignal; owner?: object }): Promise<GitCounts> => {
     try {
@@ -886,8 +895,8 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
           return nudge ? [{ ...nudge, kind: "onboarding" }] : [];
         },
         gitSearch: (args: Parameters<typeof gitScope.search>[0], c: { cwd: string; signal?: AbortSignal; owner?: object }) => gitSearch(args, { ...c, owner: c.owner ?? sm }),
-        // read-only: the kernel never triggers a forge sync except through gitSearch (review r7 B4)
-        gitGet: (args: Parameters<typeof gitScope.get>[0], c: { cwd: string }) => gitScope.get(args, c, { readOnly: true }),
+        // `kb_get`'s code path with the call's signal and the search's probe cap (K6.2, K10)
+        gitGet: (args: Parameters<typeof gitScope.get>[0], c: { cwd: string; signal?: AbortSignal }) => gitGet(args, c),
         gitCounts: (c: { cwd: string; signal?: AbortSignal; owner?: object }) => gitCounts({ ...c, owner: c.owner ?? sm }),
         docsSearch: async (args: Parameters<typeof docsSearch>[0], c: Parameters<typeof docsSearch>[1]): Promise<DocsSearchResult> => {
           try {

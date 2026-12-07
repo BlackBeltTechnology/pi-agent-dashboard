@@ -60,7 +60,7 @@ if (entry) {
   parentPort.on("message", (msg) => {
     if (msg?.op === "close") {
       entry.close(msg.dbPath);
-      parentPort.postMessage({ kind: "closed", id: msg.id }); // the deletion barrier's ack
+      parentPort.postMessage({ kind: "closed", id: msg.id }); // the close ack: this worker's handle on that db is closed
       return;
     }
     try {

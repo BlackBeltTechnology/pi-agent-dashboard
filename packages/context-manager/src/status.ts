@@ -1,13 +1,12 @@
-// `/context status` and `/context purge` (K11). `statusReport` renders the state and, while `active`, the scopes
+// `/context status` (K11). `statusReport` renders the state and, while `active`, the scopes
 // (chunk count, `empty` or `unavailable`; git disabled by config is `unavailable (disabled)`), the consumers per hook with their owners, the active abstention floors
 // with their normalisation and a drift indicator (calibration chunk count against the current one) and the registry
-// version. Reads only: no scope is built or refreshed. `purgeCommand` runs the lessons purge (scopes.ts) for the
-// session's `<root>`. See change: context-manager-kernel (task 11.2).
+// version. Reads only: no scope is built or refreshed. See change: context-manager-kernel (tasks 11.2, 13.11).
 import { CHASSIS_HOOKS, type ChassisHook, listConsumers } from "./chassis.js";
 import { resolveFloor } from "./config.js";
 import { type Floor, floorDrift } from "./floor.js";
 import { REGISTRY_VERSION } from "./registry.js";
-import { docsCount, gitCount, lessonsCount, purgeLessons, resolveRoot, type ScopeCount, type ScopeName } from "./scopes.js";
+import { docsCount, gitCount, lessonsCount, type ScopeCount, type ScopeName } from "./scopes.js";
 import { type ActivationState, getSessionRefusal, type KernelCtx } from "./state.js";
 
 const FLOOR_SCOPES = ["docs", "lessons", "git"] as const;
@@ -66,10 +65,4 @@ export async function statusReport(ctx: KernelCtx, state: ActivationState | unde
     ...(floors.length ? ["floors:", ...floors.map((f) => `  ${floorLine(f.scope, f.floor, counts[f.scope])}`)] : ["floors: none"]),
     registry,
   ].join("\n");
-}
-
-/** `/context purge`: the lessons purge (deletion barrier, then removal) for the session's root; the text it printed and whether it removed anything. */
-export async function purgeCommand(ctx: KernelCtx): Promise<{ text: string; purged: boolean }> {
-  const r = await purgeLessons(await resolveRoot(ctx.cwd));
-  return { text: r.text, purged: r.purged };
 }

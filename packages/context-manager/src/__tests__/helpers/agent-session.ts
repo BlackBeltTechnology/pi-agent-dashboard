@@ -89,6 +89,8 @@ export interface HarnessOptions {
   extensionPaths?: string[];
   /** Session file to resume from (set by `resume()`); implies the root of the previous harness. */
   sessionFile?: string;
+  /** Receives every `ctx.ui.notify` of the session (a command's printed text); with it the session has a (silent) UI. */
+  notify?: (message: string, type?: string) => void;
   /** Reuse an existing root dir (set by `resume()`). */
   root?: string;
 }
@@ -142,6 +144,20 @@ function declaredTools(messages: Record<string, unknown>[]): string[] {
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+/** A silent `ExtensionUIContext` that only reports `notify` (the members pi's no-op context has, spread by pi's runner so each must exist). */
+function silentUi(notify: (message: string, type?: string) => void): Record<string, unknown> {
+  const none = (): void => {};
+  const asyncNone = async (): Promise<undefined> => undefined;
+  return {
+    select: asyncNone, confirm: async () => false, input: asyncNone, notify, onTerminalInput: () => none,
+    setStatus: none, setWorkingMessage: none, setWorkingVisible: none, setWorkingIndicator: none, setHiddenThinkingLabel: none,
+    setWidget: none, setFooter: none, setHeader: none, setTitle: none, custom: asyncNone, pasteToEditor: none, setEditorText: none,
+    getEditorText: () => "", editor: asyncNone, addAutocompleteProvider: none, setEditorComponent: none, getEditorComponent: () => undefined,
+    theme: {}, getAllThemes: () => [], getTheme: () => undefined, setTheme: () => ({ success: false, error: "UI not available" }),
+    getToolsExpanded: () => false, setToolsExpanded: none,
+  };
+}
 
 export async function startHarness(opts: HarnessOptions): Promise<Harness> {
   const root = opts.root ?? mkdtempSync(path.join(tmpdir(), "cm-harness-"));
@@ -221,7 +237,7 @@ export async function startHarness(opts: HarnessOptions): Promise<Harness> {
   });
   session = created.session;
   const live = session;
-  await live.bindExtensions({}); // fires `session_start`
+  await live.bindExtensions(opts.notify ? { uiContext: silentUi(opts.notify) } : {}); // fires `session_start`
 
   const harness: Harness = {
     session: live,

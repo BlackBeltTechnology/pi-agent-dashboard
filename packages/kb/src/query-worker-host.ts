@@ -52,13 +52,11 @@ interface RunOptions<T> {
 export interface QueryWorkerHost {
   run<T>(msg: { op: string; dbPath?: string; [k: string]: unknown }, opts: RunOptions<T>): Promise<QueryOutcome<T>>;
   /** Close the worker's connection to one database: a queued barrier (every earlier request for it finishes or is
-   *  cancelled first), the worker's `closed` ack, and the exit of every abandoned worker. With `hold`, later `run`s
-   *  for that db resolve `cancelled` until `unhold`. Always resolves; bounded by the request deadline. */
-  closeDb(dbPath: string, opts?: { hold?: boolean }): Promise<void>;
-  /** Fire-and-forget {@link closeDb} without hold (worktree removal). Kept as the call `closeKbForCwd` makes. */
+   *  cancelled first), the worker's `closed` ack, and the exit of every abandoned worker. Best effort: a later `run`
+   *  for the db simply reopens it. Always resolves; bounded by the request deadline. */
+  closeDb(dbPath: string): Promise<void>;
+  /** Fire-and-forget {@link closeDb} (worktree removal). Kept as the call `closeKbForCwd` makes. */
   close(dbPath: string): void;
-  /** End a `closeDb(…, { hold: true })` hold. */
-  unhold(dbPath: string): void;
   /** Cancel only this owner's queued and in-flight requests (a session ended); other owners keep running. */
   release(owner: object): void;
   /** Terminate every worker; the next call starts a new one. */
@@ -106,8 +104,6 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
   let warned = false;
   let nextId = 1;
   let lastStartReason = "unavailable";
-  /** Databases held shut by `closeDb(…, { hold: true })`. */
-  const held = new Set<string>();
   /** `closeDb` waiters: resolve once every worker in `pending` has exited. */
   const exitWaiters: Array<{ pending: Set<Worker>; done: () => void }> = [];
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
@@ -359,8 +355,6 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
   /** `closeBarrier`: a close behind accepted work (a live worker or a queued request) ignores the retrieval switch, which only picks where NEW work runs. */
   function run<T>(msg: { op: string; dbPath?: string; [k: string]: unknown }, opts: RunOptions<T>, closeBarrier = false): Promise<QueryOutcome<T>> {
       if (opts.signal?.aborted) return Promise.resolve({ kind: "cancelled" });
-      // a database held shut for deletion is never opened (the close barrier itself is exempt)
-      if (msg.dbPath && msg.op !== "close" && held.has(msg.dbPath)) return Promise.resolve({ kind: "cancelled" });
       return new Promise<QueryOutcome<T>>((resolve, reject) => {
         const r: Req = {
           id: nextId++,
@@ -411,15 +405,11 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
     close(dbPath: string): void {
       host.closeDb(dbPath).catch(() => {});
     },
-    async closeDb(dbPath: string, copts: { hold?: boolean } = {}): Promise<void> {
-      if (copts.hold) held.add(dbPath);
+    async closeDb(dbPath: string): Promise<void> {
       // No live worker and nothing queued: no handle to close. Otherwise a serial barrier behind every
       // earlier request; a worker lacking the op (or an unavailable one) just settles it.
       if (live || queue.length) await run({ op: "close", dbPath }, { inProcess: () => undefined, label: "close" }, true).catch(() => {});
       await abandonedExited();
-    },
-    unhold(dbPath: string): void {
-      held.delete(dbPath);
     },
     release(owner: object): void {
       for (const r of [...queue]) if (r.opts.owner === owner) expire(r, "cancelled");

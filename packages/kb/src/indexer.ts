@@ -37,11 +37,6 @@ export interface IndexOptions {
    *  `beginForcedSource` uses it to clear the source's engine record atomically with the first
    *  rewritten rows. See change: add-kb-worktree-seed (D6). */
   onFirstBatch?: () => void;
-  /** Called INSIDE the write transaction right before each commit (a mid-walk batch, and the last one that carries the
-   *  deletion sweep, also for an empty walk). A throw aborts the pass: the open batch is rolled back, so a pass whose
-   *  ownership of the store was lost commits nothing destructive. Optional, additive.
-   *  See change: context-manager-kernel (review r9 B3). */
-  fence?: () => void;
   /** Stops the pass at the next file boundary by throwing `KbIndexAborted`; the open batch is
    *  rolled back, already-committed batches stay (a re-run is idempotent). Optional, additive.
    *  See change: throttle-kb-reindex (D3). */
@@ -338,7 +333,6 @@ export async function indexSource(store: KbStore, src: IndexSource, opts: IndexO
     opts.onFirstBatch?.();
     for (const abs of files) {
       if (sinceYield >= YIELD_EVERY || performance.now() - lastYield >= INDEX_BATCH_MAX_MS) {
-        opts.fence?.();
         store.commit();
         report();
         await yieldToEventLoop();
@@ -397,7 +391,6 @@ export async function indexSource(store: KbStore, src: IndexSource, opts: IndexO
     }
     // Path-less nodes (placeholders, tags) that no edge references any more.
     store.sweepPlaceholders?.();
-    opts.fence?.(); // still the owner right before the deletions commit (also when the walk listed nothing)
     store.commit();
     report();
   } catch (err) {

@@ -63,7 +63,7 @@ type GitSearchFn = (
   args: { query: string; limit?: number; kind?: string; format?: string },
   c: { cwd: string; signal?: AbortSignal; owner?: object },
 ) => Promise<{ outcome: "ok" | "cancelled" | "timeout" | "failed"; text: string; details: Record<string, unknown> }>;
-type GitGetFn = (args: { path: string }, c: { cwd: string }) => Promise<{ text: string; details: Record<string, unknown> }>;
+type GitGetFn = (args: { path: string }, c: { cwd: string; signal?: AbortSignal }) => Promise<{ text: string; details: Record<string, unknown> }>;
 type DocsGetFn = (args: { path: string; section?: string }, c: ScopeCall) => Promise<ScopeGetResult>;
 type DocsNeighborsFn = (args: { ref: string; section?: string; depth?: number }, c: ScopeCall) => Promise<NeighborsResult>;
 interface NeighborsResult {
@@ -380,7 +380,7 @@ async function getScope(scope: string, ref: string, params: Record<string, unkno
   if (scope === "git") {
     const gitGet = provider<GitGetFn>(call.owner, "gitGet");
     if (!gitGet) return result(unavailableLine("git"), { found: false });
-    const r = await gitGet({ path: ref }, { cwd: call.cwd });
+    const r = await gitGet({ path: ref }, { cwd: call.cwd, signal: call.signal });
     return result(r.text, r.details);
   }
   if (scope !== "docs" && scope !== "lessons") return renderGet({ outcome: "empty" }, scope, ref); // unconfigured scope: nothing to fetch

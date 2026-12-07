@@ -1,30 +1,36 @@
 // Shutdown releases lessons.db, bounded (test-plan #X2, K6.2). The kernel's `session_shutdown`:
-// `release(owner)`, abort of this session's interest in a reindex, close of the write handle, then
-// `closeDb(<lessons.db>)` (no `hold`) for at most 2,000 ms, never the process-wide `shutdown()` and never a
-// delete. (a) the only active session: its queued requests are cancelled, the close is acknowledged before the
-// handler resolves, `-wal`/`-shm` are gone. (b) a wedged statement (blocking real-worker variant, 4 s,
-// `KB_QUERY_TIMEOUT_MS=3000`): the handler resolves within 2,500 ms with exactly one warning; a second session's
-// later search returns results. Exemplars: packages/kb/src/__tests__/query-worker-host.test.ts,
+// `release(owner)`, abort of this session's interest in a reindex (the aborted pass is not awaited and owns its write
+// handle), then `closeDb(<lessons.db>)` (no `hold`) at once, for at most 2,000 ms, never the process-wide `shutdown()` and
+// never a delete. (a) the only active session: its queued requests are cancelled, the reindex is parked at `onLocked` when
+// shutdown runs and its gate opens only after the handler resolved; then that job's promise settles and a child's `BEGIN
+// IMMEDIATE` on `lessons.lock` succeeds; the close is acknowledged before the handler resolves, `-wal`/`-shm` are gone with no
+// other connection open. (b) a wedged statement (blocking real-worker variant, `KB_QUERY_TIMEOUT_MS=3000`): the handler
+// resolves within 2,500 ms with exactly one warning; the statement is released only after the warning and the handler's return,
+// and a second session's later search returns results. Exemplars: packages/kb/src/__tests__/query-worker-host.test.ts,
 // helpers/fake-pi.ts. See change: context-manager-kernel (task 8.4).
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { setPassHooksForTest } from "../lessons-lock.js";
 import { REGISTRY_KEY } from "../registry.js";
 import { lessonsDb, searchScope } from "../scopes.js";
 import { getSessionState } from "../state.js";
 import { kernelExtension } from "./helpers/chassis-fixtures.js";
 import { createFakePi } from "./helpers/fake-pi.js";
 import { kbFake } from "./helpers/kb-rig.js";
+import { gate, watchPasses } from "./helpers/lessons-pass-hooks.js";
 import { body, call, installRecordingHost, sleep, useLessonsRig, writeLesson } from "./helpers/lessons-rig.js";
+import { childLock, killLockHolders } from "./helpers/lock-holder-rig.js";
 
 // Real temp repos, workers and builds: generous budget under a loaded machine.
 vi.setConfig({ testTimeout: 20_000 });
 
 const rig = useLessonsRig();
 const cleanup: (() => void)[] = [];
-afterEach(() => {
+afterEach(async () => {
+  setPassHooksForTest(undefined);
+  await killLockHolders();
   for (const f of cleanup.splice(0)) f();
   delete (globalThis as Record<symbol, unknown>)[REGISTRY_KEY];
 });
@@ -74,13 +80,13 @@ describe("X2: shutdown releases lessons.db, bounded", () => {
     await until(() => host.rec.run.length === 3);
     await sleep(300); // the worker is inside the blocked statement
 
-    // a reindex in flight: the db is write-locked by another connection, so the pass retries by timer backoff
-    const lock = new DatabaseSync(rig.db);
-    lock.exec("BEGIN IMMEDIATE");
+    // a reindex in flight: the pass holds the pass lock, parked at `onLocked`
+    const gates = { lockedGate: gate() };
+    const events = watchPasses(rig.db, gates);
     const file = writeLesson(rig, "b.md", "shutquark second lesson");
     await fake.toolResult({ toolName: "write", toolCallId: "w1", input: { path: file }, content: [{ type: "text", text: "ok" }], isError: false });
     const waiting = searchScope("lessons", { query: "shutquark" }, c); // awaits the reindex
-    await sleep(150);
+    await events.until("locked");
 
     const t0 = Date.now();
     const done = fake.emit("session_shutdown", { reason: "quit" });
@@ -95,18 +101,21 @@ describe("X2: shutdown releases lessons.db, bounded", () => {
     expect((await waiting).outcome).toBe("cancelled"); // the reindex wait is aborted
     expect(host.rec.release).toEqual([owner]);
     expect(host.rec.shutdown).toBe(0);
-    expect(host.rec.closeDb).toEqual([{ db: lessonsDb(rig.root), opts: undefined }]); // no `hold`
+    expect(host.rec.closeDb).toEqual([{ db: lessonsDb(rig.root) }]); // no `hold`
     expect(host.rec.log.slice(-2)).toEqual(["closeDb", "acked"]); // acknowledged before the handler resolved
     expect(notAcked()).toHaveLength(0);
+
+    // the handler is back and the aborted pass is still parked: its gate opens only now; it unwinds and frees the pass lock
+    gates.lockedGate.open();
+    expect(await events.jobs[events.jobs.length - 1]).toEqual({ kind: "aborted" });
+    expect(await childLock(dirname(rig.db))).toBe("held");
 
     // the worker still serves another session
     const text = ((await other.callTool("kb_search", { query: "sessionquark" })) as { content: { text: string }[] }).content[0].text;
     expect(text).toContain("guide.md");
     expect(host.rec.shutdown).toBe(0);
 
-    // every handle of ours is closed: once the foreign connection closes the WAL is gone; nothing was deleted
-    lock.exec("ROLLBACK");
-    lock.close();
+    // every handle of ours is closed, no other connection is open: the WAL is gone; nothing was deleted
     expect(existsSync(`${rig.db}-wal`)).toBe(false);
     expect(existsSync(`${rig.db}-shm`)).toBe(false);
     expect(existsSync(rig.db)).toBe(true);
@@ -123,7 +132,6 @@ describe("X2: shutdown releases lessons.db, bounded", () => {
     const held = searchScope("lessons", { query: "shutquark" }, c); // holds a statement for ~4 s
     await until(() => host.rec.run.length === 2);
     await sleep(500); // the worker is inside the blocked statement (terminate() cannot interrupt it)
-    const heldAt = Date.now();
 
     const t0 = Date.now();
     await fake.emit("session_shutdown", { reason: "quit" });
@@ -134,9 +142,7 @@ describe("X2: shutdown releases lessons.db, bounded", () => {
     expect(host.rec.release).toEqual([owner]);
     expect((await held).outcome).toBe("cancelled");
 
-    await sleep(Math.max(0, 4000 - (Date.now() - heldAt)));
-    writeFileSync(release, ""); // the statement ends after 4 s
-    await sleep(300);
+    writeFileSync(release, ""); // the statement ends only now: after the warning and the handler's return
     const r = await searchScope("lessons", { query: "shutquark" }, call(rig, second));
     expect(r.outcome).toBe("ok");
     expect(r.hits.map((h) => h.path)).toEqual(["a.md"]);
@@ -168,7 +174,7 @@ describe("B4: a session that became refused still cleans up lessons on shutdown"
 
     await fake.emit("session_shutdown", { reason: "quit" });
     expect(host.rec.release).toEqual([owner]);
-    expect(host.rec.closeDb).toEqual([{ db: lessonsDb(rig.root), opts: undefined }]); // no `hold`
+    expect(host.rec.closeDb).toEqual([{ db: lessonsDb(rig.root) }]); // no `hold`
     expect(host.rec.log.slice(-2)).toEqual(["closeDb", "acked"]);
     expect(host.rec.shutdown).toBe(0);
   });

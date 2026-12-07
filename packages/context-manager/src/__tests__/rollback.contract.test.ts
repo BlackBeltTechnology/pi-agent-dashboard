@@ -1,19 +1,19 @@
 // Rollback (test-plan #X3, K6.2, K11) on the real-AgentSession contract harness. A session used with the kernel
 // `active` (docs and lessons searches, a markdown write under the lessons root), still running: the flag is set
 // off, `/context purge` runs in that session, the session ends, and the next one starts.
-//   - the purge removed `<root>/.pi/dashboard/context_manager/` behind the deletion barrier (the recording host
-//     shows `closeDb` with `hold` before the delete, then `unhold`); nothing deletes it by hand, and ending the
-//     session does not bring it back;
+//   - `/context purge` is no command any more: it prints the usage line, which names `status` only, and changes
+//     no file (names, sizes and bytes under `context_manager/` and kb's store are as before); ending the session
+//     does not delete anything either (the kernel has no delete path);
 //   - the next session is inert (the flag is off at load): no kernel tool, no kernel message; kb-extension
 //     contributes its `dox_doctrine` section itself and runs its guard and its reindex;
 //   - the kb store's `index.db` is changed only through kb-extension's reindex: its row counts did not move across
-//     the kernel's lessons work, the purge or the shutdown, the kernel only sent read ops (`search`/`fetch`) for it
+//     the kernel's lessons work, the purge command or the shutdown, the kernel only sent read ops (`search`/`fetch`) for it
 //     and never closed it, and they moved when kb-extension reindexed a changed docs file.
 // Harness: helpers/agent-session.ts (task 2.2); exemplar resume.contract.test.ts.
 // See change: context-manager-kernel (task 12.1).
-import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { SqliteFtsStore, setQueryWorkerHost } from "@blackbelt-technology/pi-dashboard-kb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DOX_DELIMITER } from "../../../kb-extension/src/doctrine.js";
@@ -63,6 +63,20 @@ const count = (haystack: string, needle: string): number => haystack.split(needl
 const turn = (...calls: unknown[]) => fauxAssistantMessage(calls, { stopReason: "toolUse" });
 const call = (id: string, name: string, args: Record<string, unknown>) => fauxToolCall(name, args, { id });
 
+/** Every file under `dir` (recursive): name → size and content, so "changes no file" is a plain equality. */
+function snapshot(dir: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  const walk = (d: string): void => {
+    for (const e of existsSync(d) ? readdirSync(d) : []) {
+      const p = join(d, e);
+      if (statSync(p).isDirectory()) walk(p);
+      else out[p.slice(dir.length)] = `${statSync(p).size}:${readFileSync(p).toString("base64")}`;
+    }
+  };
+  walk(dir);
+  return out;
+}
+
 /** The kb store's row counts, read by a SELECT-only handle (no migration, no write). */
 function kbCounts(db: string): { files: number; chunks: number; nodes: number; edges: number } {
   const store = SqliteFtsStore.openExisting(db);
@@ -75,15 +89,17 @@ function kbCounts(db: string): { files: number; chunks: number; nodes: number; e
 }
 
 describe("X3: rollback of a running kernel session", () => {
-  it("flag off + `/context purge` in the live session behind the deletion barrier; the next session is inert and kb-extension runs alone", async () => {
+  it("flag off + `/context purge` in the live session prints the usage and changes no file; the next session is inert and kb-extension runs alone", async () => {
     const host = installRecordingHost();
     const kbDb = join(cwd(), ".pi", "dashboard", "kb", "index.db");
     const lessonsDir = join(cwd(), ".pi", "dashboard", "context_manager");
     const lessonsDb = join(lessonsDir, "lessons.db");
 
     // --- session 1: the kernel `active` (flag on in the project's config), used ---
+    const printed: string[] = [];
     const first = await startHarness({
       root,
+      notify: (message) => printed.push(message),
       extensionFactories: [createKernel({ loadCwd: cwd() }), kbExtension],
       projectFiles: {
         ".pi/dashboard/context_manager.json": JSON.stringify({ enabled: true }),
@@ -113,32 +129,28 @@ describe("X3: rollback of a running kernel session", () => {
     const kbBefore = kbCounts(kbDb);
     expect(kbBefore.chunks).toBeGreaterThan(0);
     host.rec.closeDb.length = 0;
-    host.rec.log.length = 0;
-    host.rec.unhold.length = 0;
-    let dirAtClose: boolean | undefined;
-    let dirAtUnhold: boolean | undefined;
-    host.onCall = (what) => {
-      if (what === "unhold") dirAtUnhold = existsSync(lessonsDir);
-      else dirAtClose = existsSync(lessonsDir);
-    };
+    const lessonsBefore = snapshot(lessonsDir);
+    const kbDirBefore = snapshot(dirname(kbDb));
+    expect(Object.keys(lessonsBefore).length).toBeGreaterThan(0);
 
-    // --- the rollback: flag off, then purge in the still-running session ---
+    // --- the rollback: flag off, then `/context purge` in the still-running session ---
     setFlag(false);
     expect(first.activeTools()).toContain("context_search"); // the live session keeps its state: only the next one is off
+    printed.length = 0;
     await first.run("/context purge");
 
-    expect(existsSync(lessonsDir)).toBe(false); // no manual delete
-    expect(host.rec.closeDb).toEqual([{ db: lessonsDb, opts: { hold: true } }]);
-    expect(host.rec.log).toEqual(["closeDb(hold)", "acked", "unhold"]); // close with hold, acknowledged, then unhold
-    expect(dirAtClose).toBe(true); // the directory was still there when the barrier started
-    expect(dirAtUnhold).toBe(false); // and was deleted before `unhold`
-    expect(host.rec.unhold).toEqual([lessonsDb]);
+    expect(printed).toHaveLength(1);
+    expect(printed[0]).toMatch(/usage:.*status/); // the usage line…
+    expect(printed[0]).not.toMatch(/purge/); // …names `status` only
+    expect(snapshot(lessonsDir)).toEqual(lessonsBefore); // no file changed, none was deleted
+    expect(snapshot(dirname(kbDb))).toEqual(kbDirBefore);
+    expect(host.rec.closeDb).toEqual([]); // and the kernel closed nothing for it
 
     // --- end the session ---
     first.dispose();
     await sleep(300);
-    expect(existsSync(lessonsDir)).toBe(false); // ending the session does not bring it back
-    expect(kbCounts(kbDb)).toEqual(kbBefore); // nothing of the kernel's lessons work, purge or shutdown touched kb's index
+    expect(existsSync(lessonsDb)).toBe(true); // ending the session deletes nothing: the kernel has no delete path
+    expect(kbCounts(kbDb)).toEqual(kbBefore); // nothing of the kernel's lessons work, the purge command or the shutdown touched kb's index
     for (const r of host.rec.run.filter((r) => r.msg.dbPath === kbDb)) expect(["search", "fetch"]).toContain(r.msg.op); // read ops only
     expect(host.rec.closeDb.every((c) => c.db === lessonsDb)).toBe(true); // the kernel never closed kb's database
 
@@ -165,7 +177,7 @@ describe("X3: rollback of a running kernel session", () => {
     expect(count(system, DOX_DELIMITER)).toBe(1);
     expect(second.requests[0]?.activeTools).not.toContain("context_search");
     expect(JSON.stringify(second.requests[0]?.messages)).not.toContain("context-manager"); // no kernel message (customType) in the transcript
-    expect(existsSync(lessonsDir)).toBe(false); // the inert kernel did not recreate it
+    expect(existsSync(lessonsDb)).toBe(true); // the inert kernel left the derived store as it was
 
     // kb-extension's reindex ran itself: the new docs file is found, and the store moved only now
     const kb = second.toolResults().find((r) => r.tool === "kb_search");

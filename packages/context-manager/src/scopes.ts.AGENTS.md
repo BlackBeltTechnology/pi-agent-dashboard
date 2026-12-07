@@ -1,18 +1,104 @@
-# scopes.ts — lessons store and scope registry
+# scopes.ts — scope registry and lessons store
 
-Scope registry + `lessons` store (K6). `SCOPES` (docs/git provider, lessons store, sessions/web none), `ScopeOutcome` union (K7), `ScopeCall` `{cwd, owner, signal?}`. `<root>` = `git rev-parse --show-toplevel` (cwd fallback, realpath, cached per cwd) via `resolveRoot`; roots `lessons:project` `<root>/.pi/lessons/`, `lessons:global` `~/.pi/agent/lessons/`; configured = a root dir exists (`lessonsTarget`), else `empty`. `lessons.db` = `<root>/.pi/dashboard/context_manager/lessons.db`. First build via kb `runIndexAtomic` (never opened-to-create), coalesced in-process on `Symbol.for("pi-dashboard.context-manager.lessons-builds.v1")` (`Shared` per db: one `Job`, `interested` sessions, abort when last leaves) + cross-process `<db>.build-claim` (`wx` create, 10 s touch, live = mtime ≤ 30 s and PID alive on this host; stale replaced; holder removes foreign `<db>.tmp-<pid>`+`-wal`/`-shm` first, each through a rename to `.swept-<token>-<n>` and a claim re-read, see Round 4). Reindex = `indexSource` on `SqliteFtsStore` `busy_timeout` 0; `SQLITE_BUSY` retried by timer backoff 25→400 ms within `KB_FRESHNESS_BUDGET_MS`, then `deferred` + one `[context-manager] lessons reindex deferred (index busy)` per session, `dirty` retried on next trigger/search. `ensureFresh`: search awaits build/reindex (debounced pending flushed = read-after-write) within budget + signal; cold expiry `building`, warm `stale`; abort `cancelled`; cold build failure `failed` + `kb: retrieval failed (lessons provider error: <msg>)`. `lessonsSearch`/`lessonsGet` retrieve via `queryWorkerHost().run` with `workerOnly`, `owner`, `signal`, `KB_QUERY_TIMEOUT_MS`; worker outcome → exact kb lines; never throw. `searchScope(scope≠git, args, call)`: docs via registry `providers["kb-extension"].docsSearch` with existing lessons dirs as `excludeDirs` (lesson only in `lessons`; no provider → `unavailable` `(docs unavailable)`), lessons here, sessions/web `empty`; git left to group 9. Kernel own handlers: `lessonsOnToolResult` (markdown `write`/`edit` under a lessons root, db exists → dirty + 500 ms debounced reindex), `lessonsOnShutdown` (`release(owner)`, drop job interest, `closeDb(db)` no hold ≤ 2,000 ms else one `[context-manager] lessons.db close not acknowledged`; never `shutdown()`, never delete). `purgeLessons(root)` = only delete path: refuse on live foreign claim (`(lessons purge refused: build in progress in pid <n>)`), abort local job, `await closeDb(db,{hold:true})` uncapped, `removeStore` (rename `context_manager/` to `<dir>.purge-<token>`, delete the tombstone), `unhold`; searches during it `cancelled`. `lessonsNeighbors({node,depth})` = the `fetch` op's `neighbors` variant on `lessons.db` (`if-empty` freshness, worker-only; used by `context_get {scope:"lessons", neighbors}`). Exports `STALE_LINE`, `CANCELLED_LINE`, `BUILDING_LINE`, `providerError(scope, e)` (the `kb: retrieval failed (<scope> provider error: <msg>)` line). `lessonsCount(call)` / `docsCount(call)` → `ScopeCount` (`{state:"chunks",chunks}`\|`empty`\|`unavailable`) for `/context status`: lessons = worker `fetch` op counts variant on `lessons.db` (not configured → `empty`, db absent → 0 chunks, never builds); docs = kb-extension `docsCounts` provider (absent → `unavailable`). Ownership (review B2): stale claim replaced only under `<claim>.takeover` taken by `takeLock(lock)` (exclusive create of a unique token; a lock older than 5 s = crashed holder's, reclaimed only under a meta-lock `<lock>.reclaim-<ino>-<mtime>` and removed only when the inode+mtime of the file really moved aside (`removeIf`) still match, so a losing contender never removes a faster one's replacement; `releaseLock(lock, token)` removes only its own token); the claim is re-checked under the lock; `purgeLessons` queues per db (`Shared.purging` counter, `purgeTail`), refuses early on a live foreign claim, aborts the local job, then takes the build claim (heartbeat via `startClaimBeat`) before `closeDb(hold)` and holds it through the delete: `removeStore` (Round 4, one atomic rename). Shutdown (review B3): each `Session` has its own `stop` `AbortController` aborted by `lessonsOnShutdown`; `ensureFresh` waits on `AbortSignal.any([call.signal, ses.stop.signal])` and `retrieve(…, ses)` posts nothing once `ses.stop` is aborted (the tool's own signal still reaches the worker request unchanged), so an ended session never resumes while another interested session keeps the shared job alive. Roots (review B9): `lessonsTarget` = `{dirs (isDirectory), gone (ENOENT/ENOTDIR or a regular file)}`; `reindexOnce` drops rows of a `gone` root already in `store.listRoots()` via `reconcileChunkMap`+`dropRoot` (unreadable ≠ removed). See change: context-manager-kernel (tasks 8.1–8.5, 9.10, 11.2).
+Sidecar of `src/AGENTS.md` row `scopes.ts`. See change: context-manager-kernel (tasks 8.1–8.5, 9.10, 11.2, 13.8).
 
-Fencing (review r3 B2): the claim body is `{pid, hostname, startedAt, token}`; `acquireClaim` returns `{mine, token}`. Ownership = `readClaim(...).token === token` (`ownsClaim`), never the pid. `fenceClaim(db, token)` throws `ClaimLost` immediately before each mutation: the temp sweep (per unlink), `runIndexAtomic` start, and the publish (`install: {linkSync, renameSync, backup}` wrappers over kb's `InstallDeps` seam); `removeStore` before its rename. A build that lost the claim ends `foreign` (searches see `building`), a purge `purged:false` (`(lessons purge aborted: the build claim was taken over)`); neither removes the successor's claim. `touchOwnedClaim(path, token)`: opens the file, reads the token from the handle, `futimes` on the handle (a successor's claim is another inode, never touched by pathname); a lost claim aborts the build (`onLost`). `unlinkIfOwned` (claim + takeover lock release): reads first and touches nothing that is not ours, then `removeIf` (see Round 4). Warm roots (B4): `Shared.rootsSig` (configured/gone root ids) recorded at the start of each pass; `ensureFresh` → `noteRootChange` marks `dirty` when a stat of the root dirs differs, so search/get/neighbours reconcile (`dropGoneRoots` + survivor walk) before answering. Status (B7/B8): `lessonsCount` records the db in `ses.dbs` and posts through `retrieve(…, ses)`; `gitCount` reads kb-extension's `gitCounts` provider (`GitCountsResult`; malformed/throwing → `unavailable`). See change: context-manager-kernel (review r3).
+## Exports
 
-Round 4 (B1, ownership AT the mutation): no check-then-act on a shared name is left where a POSIX primitive can enforce it. (1) `removeIf(path, discard)`: rename to `<path>.gone-<uuid>` (atomic), judge the file that really left, unlink only when `discard`, else `link` it back (a newer file wins, `EEXIST`); used by the stale-claim replacement (`replaceStale`: judges the moved file stale via `liveClaimOf`, so a takeover-lock holder frozen past its 5 s reclaim cannot remove a live claim a faster contender created), by `takeLock`'s expired-lock removal (inode+mtime) and by `unlinkIfOwned` (read first: a claim/lock that is not ours is never moved, not even for an instant). (2) Purge: `removeStore` = `fenceClaim`, `rename(<dir>, <dir>.purge-<token>)`, read the claim INSIDE the tombstone: our token means the store was ours at the instant of the rename (a claim is never regained), so only the tombstone is deleted; any other claim (or none) means a successor owns it, the directory goes back by `rename` and `ClaimLost` is thrown (`purged:false`). (3) Publish: kb installs by `link` (EEXIST when `lessons.db` exists); the `backup` fallback INTO an existing db is refused (`published` flag, build ends `done`, no `install-failed` line); `rename` fallback only where hard links are unsupported. (4) Temp sweep: foreign `<db>.tmp-<pid>` is renamed to `.swept-<token>-<n>`, then the claim is re-read: ours → unlink the aside file; lost → `link` it back and `fence()` throws. Residue (POSIX has no compare-and-unlink/-rename; `lessons.db` is a derived cache, the worst case is an aborted build and a rebuild): a contender frozen exactly between its look and its rename can move a faster contender's claim aside for the instant before it puts it back; if a builder already created a new store at `<dir>` the displaced old store stays in its tombstone; filesystems without hard links publish by a check-then-`rename`. Tests: `lessons-claim-fence-process.test.ts` (real processes frozen AFTER the check: `helpers/lessons-frozen-holder.ts` `FREEZE_AT=destroy|publish`), `lessons-claim-fence.test.ts`, `lessons-lock-race.test.ts`. See change: context-manager-kernel (review r4 B1).
+- `SCOPES`: `docs`, `git` provider; `lessons` store; `sessions`, `web` none.
+- `ScopeOutcome`: `ok` `stale` `building` `timeout` `failed` `cancelled` `unavailable` `empty`.
+- `searchScope(scope, args, call)`: `lessons` → `lessonsSearch`; `docs` → `docsSearch` (kb-extension provider) with lessons dirs in `excludeDirs`; `sessions`/`web` → `empty`.
+- `lessonsSearch`, `lessonsGet`, `lessonsNeighbors`: worker only (`queryWorkerHost().run`, `workerOnly`, `owner`, `signal`, `KB_QUERY_TIMEOUT_MS`). Never throw.
+- `lessonsCount`, `docsCount`, `gitCount`: `/context status` counts. Never build, never refresh.
+- `resolveRoot(cwd)`: `git rev-parse --show-toplevel`, cwd fallback, realpath, cached per cwd.
+- `lessonsDb(root)`: `<root>/.pi/dashboard/context_manager/lessons.db`.
+- `lessonsOnToolResult`, `lessonsOnShutdown`: kernel own handlers.
+- `providerError(scope, e)`, `STALE_LINE`, `CANCELLED_LINE`, `BUILDING_LINE`.
 
-Round 5 (B1 cold-only build, B4 cold-build writes). (1) `runBuild` calls kb `runIndexAtomic({..., coldOnly: true})`: the build only ever writes its own temp; an existing `lessons.db` (at start or published meanwhile) yields `{status:"exists"}` and the job ends `done` (the successor's index serves) — a holder frozen after its fence can no longer index in place into a successor's db; the `backup`/`published` workaround is gone; publish = exclusive `link`, `rename` fallback re-checked, under the fence wrappers. (2) `removeStore`: ownership examined FIRST through one open handle on the claim (token read from the fd, `fstat`); a claim not ours → `ClaimLost` with NOTHING moved; else rename to the tombstone and require that the claim inside is the same inode (a claim replaced between look and rename → restore). `restoreStore(tomb, dir)`: `rename` when `dir` is free, else every file back by `link` (never overwrites; the newer generation's file wins `EEXIST`; tombstone dropped only when nothing is left). (3) `sweepForeignTemps`/`sweepOne`: each temp opened (look, `fstat`), renamed to `.swept-<token>-<n>`, deleted only when the moved file is the examined inode AND the claim is still ours, else linked back. Residue: between a frozen holder's look and its rename a successor's file is absent from its name until linked back; a name a newer generation created meanwhile keeps the newer file (the displaced one is dropped; its builder fails its install and rebuilds); a worker handle open on a displaced inode serves that earlier snapshot until the worker exits idle (60 s)/`closeDb`; filesystems without hard links publish by re-checked `rename`. B4: `lessonsOnToolResult` marks `Shared.dirty` (and schedules the debounced pass) also while a cold build job runs (no db yet); no job → nothing (the first search builds); the debounced start never begins a cold build; the waiting search's loop or the next search reindexes after publication. Tests: `lessons-first-build.test.ts` (f), `lessons-claim-fence.test.ts`, `lessons-claim-fence-process.test.ts` (`FREEZE_AT=atomic|sweep`). See change: context-manager-kernel (review r5 B1, B4).
+## Roots
 
-r6 B1 (cm half): (1) claim carries `gen` (1 fresh; a takeover writes the replaced claim's `gen`+1, taken in `replaceStale` from the file `removeIf` really moved); token = `g<gen>-<uuid>` so `ownsClaim`/`ownsClaimText` compare token AND generation. (2) Publish: `runBuild` passes `stillOwner: () => ownsClaim(...)` to `runIndexAtomic` (kb evaluates it right before and right after the link/rename; after → removes `lessons.db` only when it is still THIS build's inode); with no db left in place `fence()` reports `foreign` (`building`); db present (successor's) → `done`. (3) `sweepOne`/`removeStore` verify what moved against the look (`sameEntry`: ino+dev, sweep also mtime; purge also the store directory itself via `lstat`) before deleting; `restoreStore` links every entry back one by one (unlinking it from the tombstone) and an entry whose name was recreated stays in `<dir>.purge-<token>` (purge) / `.swept-<token>-<n>` (sweep), logged once (`warnKept`, "kept at"); nothing displaced is dropped any more. Residual windows (derived cache → worst case a rebuild): takeover between kb's post-publish check and `runBuild`'s next check leaves this build's complete index published; a successor whose exclusive publish lands between the loser's link and its removal gets `EEXIST`, discards its build, then the loser's index goes → no db until the next search rebuilds; POSIX has no rename-if-owner so a successor's entry is absent from its name between a frozen holder's rename and its link-back (writers/builders creating the name then win it, the displaced entry stays recoverable); no-hard-link filesystems publish by re-checked `rename` (sub-ms). Tests: `lessons-takeover-window.test.ts` (successor still BUILDING: loser publishes nothing, claim/temp untouched; purge/sweep name recreated during restoration keeps both; generations 1 then prev+1), `FREEZE_AT=restore|sweeprestore` second freeze point (`.paused2`/`.go2`). `lessons-claim-fence.test.ts` round-5 restore case now expects the displaced claim kept in the tombstone.
-r6 B3 → r7 B3: write generation. `<store>/lessons.writes` (`recordWrite`, append-only `<ms> <pid>`, size = generation, `writeGeneration`) vs `<store>/lessons.indexed-gen` (`recordIndexedGeneration`: temp+rename, never creates the store dir; written by `runBuild` after a published build (not on `exists`) and `reindexOnce` after a clean pass, with the generation `startJob` sampled BEFORE the walk, `Job.gen`). `lessonsOnToolResult` appends for EVERY markdown write under a lessons root (db present or not) BEFORE re-checking `existsSync(db)`; the 500 ms local debounce is an optimisation; a writer that exits before it is still reconciled by every other session's warm read. The file is never truncated (generation = byte size; a few bytes per write; `/context purge` removes it with the store dir). `noteWriteGeneration` (in `ensureFresh` start and after every finished wait) marks `Shared.dirty` when writes ≠ indexed and no running job covers it, so a SYNCED builder session reindexes on its next search/get/neighbours even when the writer appended after publication and exited before its debounce (`lessonsCount` never builds: unchanged). A dirty pass left at budget expiry → `stale` (never `fresh`). `writtenSince`/`enumeratedAt` removed. Tests: `lessons-write-marker.test.ts`, `lessons-write-generation.test.ts` (builder child `SEARCH_AGAIN=1` + `helpers/lessons-writer.ts` child). Residual-window requirement "The lessons build claim is advisory with a bounded residual window" (spec `context-retrieval-tools`): every mutation re-checks the claim before and after (`fenceClaim`/`ownsClaim`, kb `stillOwner`), publishes only by exclusive `link`, removes only recorded inodes (`sameEntry`); a failed put-back `link` (`sweepOne`, `removeIf`) keeps the moved file under its token-named name instead of deleting it (r7 B1). The remaining check-to-call window is accepted (derived cache): worst case a build the next search redoes — never corrupt rows, a touched lesson file or a caller error. Tests: `lessons-takeover-window.test.ts` "Superseded holder resumes after takeover" (builder + purger, `LINK_FAIL=1`). See change: context-manager-kernel (review r6 B1, B3; r7 B1, B3).
+- `lessons:project` = `<root>/.pi/lessons/`. `lessons:global` = `~/.pi/agent/lessons/`.
+- Configured = root path is a directory. `gone` = `ENOENT`/`ENOTDIR`. Unreadable ≠ gone.
+- `rootsSig` = configured ids + gone ids. Change between calls → `seq++`.
 
-r8 B3: warm passes serialize under the build claim. `reindexOnce` = `acquireClaim` (no claim → `{kind:"foreign", warm:true}`: verdict `stale` with the existing index, `sh.dirty` stays set so the next trigger retries; a cold build's `foreign` stays `building`) → heartbeat + `fenceClaim` per file (`reindexDirs`) → `fenceClaim` before `recordIndexedGeneration` (a lost claim records nothing) → `releaseClaim`. An older pass that listed the lessons before a new one existed can no longer delete the row a newer pass indexed. Test: `lessons-warm-serialize.test.ts` (child frozen via `FREEZE_AT=reindex`). Residue: a holder frozen past the 30 s stale window is caught only by the heartbeat/fence checks, not between a fence and the next kb commit (derived cache: worst case one more pass). See change: context-manager-kernel (review r8 B3).
+## Pass job
 
-r9 B3: fence INSIDE the write transaction. `reindexOnce` passes `fence = () => fenceClaim(db, token)` to `dropGoneRoots` (→ `store.dropRoot(id, fence)`) and, as `IndexOptions.fence`, to every `indexSource`: it runs right before each commit (the last one carries the deletion sweep, also for an EMPTY walk where no per-file heartbeat runs); a throw (`ClaimLost`) rolls the batch back, so an older pass that lost its claim before its write lock commits no deletion of a newer pass's rows.
-r9 B5 (cm half): `runBuild` maps kb's cold-only `{status:"unsupported"}` (no hard links, nothing published) to `{kind:"failed"}` → `failed` with `kb: retrieval failed (lessons provider error: filesystem without hard links)` (closed-set line); never `ok` with zero hits; each search retries.
-r9 B6: a warm pass that finds a live foreign claim (`foreign`+`warm`) no longer ends the search as `stale` at once: `ensureFresh` → `awaitForeignClaim(db, remaining budget, signal)` (claim stat every 50 ms, never takes it) → released = loop again (the job left `sh.dirty` set: own pass, claim permitting); budget end = `stale`; abort = `cancelled`. Cold foreign build stays `building`. See change: context-manager-kernel (review r9).
+- One job per db. Process-global map under `Symbol.for("pi-dashboard.context-manager.lessons-builds.v1")`.
+- `Shared{db, root, job?, seq, covered, rootsSig?, pending?}`.
+- `Job{promise, controller, deadline, interested}`. `deadline` = creation + one freshness budget.
+- `startJob` registers the job before its first `await`.
+- Job aborted when last interested session leaves.
+
+## Attempt loop (`runPass`)
+
+- Take lock per attempt (`tryPassLock`, `lessons-lock.ts`).
+- Attempt runs under lock. Lock released in `finally` before any backoff.
+- Busy lock or `SQLITE_BUSY` on db → backoff 25 ms doubling to 400 ms, abortable.
+- Past `deadline` → job `deferred`. Warn once per session.
+- Lock open error → job `failed`.
+
+## Attempt body (`runAttempt`, under lock)
+
+1. Sample `seq` (`sample`). Call `onLocked` hook (test seam).
+2. `lessonsTarget(root)`: roots, gone ids. Store `rootsSig`.
+3. No configured root → `done`, `covered:false`. Nothing committed.
+4. `lessons.db` absent → cold:
+   - `removeOrphanTemps`: unlink every `<db>.tmp-*` (+ `-wal`/`-shm`). Error other than `ENOENT` fails attempt.
+   - `runIndexAtomic({dbPath, sources, indexOpts, gate, log})`. Unseeded. Publish by hard link.
+5. `lessons.db` present → warm:
+   - `SqliteFtsStore(db, {busyTimeoutMs: 0})`, `init`.
+   - `dropGoneRoots`: `reconcileChunkMap` + `dropRoot` for gone ids still indexed.
+   - `reindexDirs`: `indexSource` per root. `stampSource`, `stampPass`. One failing root does not stop others.
+   - Store closed in `finally`.
+6. `onWalked` hook (test seam).
+7. Aborted → `aborted`. Else coverage commit: `covered = max(covered, sample)`. Still under lock.
+
+## Freshness (`ensureFresh`)
+
+- Target = `seq` read at entry, after root-set check and first-use increment.
+- First-use increment: `mode === "search"`, once per session per db (`Session.synced`). Fetch adds none.
+- Fresh = db exists ∧ `covered ≥ target`. Takes no lock. Reads db as is.
+- Else join `sh.job` or start one. Wait within budget and call signal.
+- Signal = call signal ∪ session `stop`.
+- `deferred`/`aborted` end → next job, while budget left and not aborted.
+- `done` with no coverage → expiry verdict.
+- Expiry: `building` if no db, else `stale`. Abort: `cancelled`.
+- Cold failure (no db, job `failed`): `failed` with `providerError("lessons", e)`.
+- Expiry and abort abandon the wait, never the job.
+
+## Write consumer (`lessonsOnToolResult`)
+
+- Markdown `write`/`edit` under a lessons root only.
+- `seq++` before any early return.
+- No db and no running job → no timer. First search builds.
+- Else 500 ms debounce. Timer starts job only when none runs and `covered < seq`.
+
+## Shutdown (`lessonsOnShutdown`)
+
+- `sessions` entry deleted. `ses.stop` aborted.
+- `queryWorkerHost().release(owner)`.
+- Drop interest from pending timers and jobs. Job aborted when none interested.
+- `closeDb(db)` for each db the session touched, at once, awaited ≤ 2,000 ms.
+- Cap reached → one warn `[context-manager] lessons.db close not acknowledged`.
+- Never `shutdown()`. Never deletes. Job not awaited.
+
+## Status counts
+
+- `lessonsCount`: not configured → `empty`. Db absent → `chunks 0`. Else worker `fetch` op counts variant.
+- `docsCount`: kb-extension `docsCounts` provider. Absent → `unavailable`.
+- `gitCount`: kb-extension `gitCounts` provider. Malformed or throw → `unavailable`.
+
+## Removed (not in code)
+
+- No purge (`purgeLessons`, `purgeCommand`), no build claim, no takeover lock, no fence, no ownership token, no generation files (`lessons.writes`, `lessons.indexed-gen`), no `coldOnly`/`stillOwner` kb options.
+- Mechanism of the pass lock: `lessons-lock.ts`. Freshness in memory only. `lessons.db` and `lessons.lock` never unlinked or replaced. Only orphan `<db>.tmp-*` removed, before a cold build.
+
+## Pitfalls
+
+- Lock released before backoff. Holding it across sleep blocks other processes.
+- `covered` set only by a completed, uncancelled, same-process pass. A foreign pass never raises it.
+- Joining a job that ends `deferred` or `aborted` is not a verdict. Caller checks budget first.
+
+## Verification
+
+- `npx vitest run --project context-manager packages/context-manager/src/__tests__/lessons-`
+- `rg -n "build-claim|acquireClaim|fenceClaim|takeOver|purgeLessons|coldOnly|stillOwner" packages/context-manager/src -g '*.ts' -g '!**/__tests__/**'` prints nothing.

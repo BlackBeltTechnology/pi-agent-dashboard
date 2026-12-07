@@ -6,4 +6,3 @@ Exports the shared query-worker host (`queryWorkerHost`, `setQueryWorkerHost`, `
 
 Exports type `NeighborsRead` (result of the worker `neighbors` `ref` variant). See change: context-manager-kernel (review r3 B6).
 Exports `GitCounts`, `GitCountsOptions` (git scope read-only state). See change: context-manager-kernel.
-Exports type `ColdOnlyUnsupported` (`{status:"unsupported"}`, cold-only build on a filesystem without hard links). See change: context-manager-kernel (review r9 B5).

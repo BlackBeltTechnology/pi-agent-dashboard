@@ -28,7 +28,7 @@ const pr = (n: number, title: string): ForgeItem => ({
 });
 
 /** A fake forge adapter serving `items`; it counts its requests, and its n-th comments request answers `comment <n>`. */
-export function countingForge(items: ForgeItem[]): { adapter: ForgeAdapter; calls: { list: number; comments: number } } {
+function countingForge(items: ForgeItem[]): { adapter: ForgeAdapter; calls: { list: number; comments: number } } {
   const calls = { list: 0, comments: 0 };
   const adapter: ForgeAdapter = {
     id: "github",
