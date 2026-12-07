@@ -63,7 +63,7 @@ export function PrDialog({ cwd, onClose, onResult }: Props) {
           <button
             type="button"
             data-testid="pr-ai-suggest"
-            className="text-[11px] text-blue-400 hover:underline disabled:opacity-50"
+            className="text-[11px] text-[var(--accent-blue-text)] hover:underline disabled:opacity-50"
             onClick={onSuggest}
             disabled={suggesting || submitting}
           >
@@ -95,7 +95,7 @@ export function PrDialog({ cwd, onClose, onResult }: Props) {
           </p>
         )}
         {error && (
-          <div role="alert" className="text-xs text-red-400 space-y-1" data-testid="pr-error">
+          <div role="alert" className="text-xs text-[var(--severity-error-fg)] space-y-1" data-testid="pr-error">
             <div>{error.text}</div>
             {error.stderr && (
               <details>
