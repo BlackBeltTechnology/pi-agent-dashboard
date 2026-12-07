@@ -224,7 +224,7 @@
       "literal": "browser",
       "count": 2,
       "reason": "\"browser\" is the client type (electron | browser), not the browser plugin. See change: redesign-settings-ux-and-onboarding.",
-      "disposition": "fix"
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/components/connectivity/ServerCard.tsx",
@@ -252,7 +252,7 @@
       "literal": "kb-reindex",
       "count": 1,
       "reason": "folder-action id for the KB reindex action surfaced in Folder settings actions. See change: redesign-settings-ux-and-onboarding.",
-      "disposition": "fix"
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/components/packages/AddonsExplainer.tsx",
@@ -280,56 +280,56 @@
       "literal": "demo",
       "count": 1,
       "reason": "Settings IA embeds this plugin's settings in a core page/search index. Reviewed; to move behind a generic plugin page-placement seam in follow-up change settings-plugin-page-placement-seam. See change: redesign-settings-ux-and-onboarding.",
-      "disposition": "fix"
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/components/settings/pages/addon-pages.ts",
       "literal": "roles",
       "count": 1,
       "reason": "Settings IA embeds this plugin's settings in a core page/search index. Reviewed; to move behind a generic plugin page-placement seam in follow-up change settings-plugin-page-placement-seam. See change: redesign-settings-ux-and-onboarding.",
-      "disposition": "fix"
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/components/settings/pages/addon-pages.ts",
       "literal": "skill-atlas",
       "count": 1,
       "reason": "Settings IA embeds this plugin's settings in a core page/search index. Reviewed; to move behind a generic plugin page-placement seam in follow-up change settings-plugin-page-placement-seam. See change: redesign-settings-ux-and-onboarding.",
-      "disposition": "fix"
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/components/settings/pages/DefaultModelPage.tsx",
       "literal": "roles",
       "count": 1,
       "reason": "Settings IA embeds this plugin's settings in a core page/search index. Reviewed; to move behind a generic plugin page-placement seam in follow-up change settings-plugin-page-placement-seam. See change: redesign-settings-ux-and-onboarding.",
-      "disposition": "fix"
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/components/settings/pages/DefaultModelPage.tsx",
       "literal": "roles-addon",
       "count": 1,
       "reason": "Settings IA embeds this plugin's settings in a core page/search index. Reviewed; to move behind a generic plugin page-placement seam in follow-up change settings-plugin-page-placement-seam. See change: redesign-settings-ux-and-onboarding.",
-      "disposition": "fix"
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/components/settings/pages/DefaultModelPage.tsx",
       "literal": "roles-card",
       "count": 1,
       "reason": "Settings IA embeds this plugin's settings in a core page/search index. Reviewed; to move behind a generic plugin page-placement seam in follow-up change settings-plugin-page-placement-seam. See change: redesign-settings-ux-and-onboarding.",
-      "disposition": "fix"
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/components/settings/pages/LibraryPage.tsx",
       "literal": "skill-atlas",
       "count": 1,
       "reason": "Settings IA embeds this plugin's settings in a core page/search index. Reviewed; to move behind a generic plugin page-placement seam in follow-up change settings-plugin-page-placement-seam. See change: redesign-settings-ux-and-onboarding.",
-      "disposition": "fix"
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/components/settings/pages/RemoteAccessPage.tsx",
       "literal": "google",
       "count": 1,
       "reason": "\"google\" is the pi-ai provider id (Google Gemini), not the google plugin. See change: redesign-settings-ux-and-onboarding.",
-      "disposition": "fix"
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/components/settings/ProviderAddDialog.tsx",
@@ -350,28 +350,28 @@
       "literal": "demo",
       "count": 1,
       "reason": "Settings IA embeds this plugin's settings in a core page/search index. Reviewed; to move behind a generic plugin page-placement seam in follow-up change settings-plugin-page-placement-seam. See change: redesign-settings-ux-and-onboarding.",
-      "disposition": "fix"
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/components/settings/search/settings-index-data.ts",
       "literal": "roles",
       "count": 1,
       "reason": "Settings IA embeds this plugin's settings in a core page/search index. Reviewed; to move behind a generic plugin page-placement seam in follow-up change settings-plugin-page-placement-seam. See change: redesign-settings-ux-and-onboarding.",
-      "disposition": "fix"
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/components/setup/setup-providers.ts",
       "literal": "google",
       "count": 4,
       "reason": "\"google\" is the pi-ai provider id (Google Gemini), not the google plugin. See change: redesign-settings-ux-and-onboarding.",
-      "disposition": "fix"
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/components/setup/setup-providers.ts",
       "literal": "google-generative-ai",
       "count": 1,
       "reason": "pi-ai provider api id, not the google plugin. See change: redesign-settings-ux-and-onboarding.",
-      "disposition": "fix"
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/hooks/useMessageHandler.ts",
