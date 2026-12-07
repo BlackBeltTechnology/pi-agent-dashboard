@@ -1,0 +1,281 @@
+{
+  "$provenance": {
+    "model": "gpt-6.2-sol",
+    "family": "GPT",
+    "authored": "2026-12-07",
+    "filter": "none: off-domain queries are not filtered against the docs index (they are unrelated to software by construction)",
+    "note": "hand-written, no session content"
+  },
+  "items": [
+    {
+      "q": "Why does my hollandaise split after I add lemon juice?"
+    },
+    {
+      "q": "Picking a canoe paddle length"
+    },
+    {
+      "q": "When did the Etruscans adopt the Greek alphabet?"
+    },
+    {
+      "q": "Should rosemary cuttings sit in water or soil?"
+    },
+    {
+      "q": "How does a viola bow differ from a violin bow?"
+    },
+    {
+      "q": "Best season to see puffins on Skomer"
+    },
+    {
+      "q": "At what age do children usually lose their first molars?"
+    },
+    {
+      "q": "What counts as a foot fault in badminton doubles?"
+    },
+    {
+      "q": "Can you freeze cooked pearl barley without it turning mushy?"
+    },
+    {
+      "q": "Where did medieval dyers get their indigo?"
+    },
+    {
+      "q": "When should I prune a once-blooming climbing rose?"
+    },
+    {
+      "q": "Traveling between the Aeolian Islands in October"
+    },
+    {
+      "q": "What is the difference between nephrite and jadeite?"
+    },
+    {
+      "q": "How can I stop a double crochet edge from slanting?"
+    },
+    {
+      "q": "Why are sea otters often seen holding paws?"
+    },
+    {
+      "q": "Can a goalkeeper score directly from a throw?"
+    },
+    {
+      "q": "What is the proper way to cut a ripe persimmon?"
+    },
+    {
+      "q": "Which direction does the Mistral usually blow?"
+    },
+    {
+      "q": "Could the Incas grow maize at high elevations?"
+    },
+    {
+      "q": "Tuning a concert harp"
+    },
+    {
+      "q": "How long does it take a bruised toenail to grow out?"
+    },
+    {
+      "q": "Best time to divide bearded irises"
+    },
+    {
+      "q": "Which beaches near Essaouira are sheltered from the wind?"
+    },
+    {
+      "q": "Do curling stones weigh the same in junior competitions?"
+    },
+    {
+      "q": "What makes a sandstone arch collapse?"
+    },
+    {
+      "q": "Can you make socca without an oven?"
+    },
+    {
+      "q": "Why does a clarinet overblow at the twelfth?"
+    },
+    {
+      "q": "How do horses sleep standing up?"
+    },
+    {
+      "q": "Who built the rock churches of Lalibela?"
+    },
+    {
+      "q": "How can I tell when a clay pot is leather hard?"
+    },
+    {
+      "q": "When are neap tides weakest?"
+    },
+    {
+      "q": "Is spearmint safe to plant directly in a raised bed?"
+    },
+    {
+      "q": "How many innings are played in a softball tiebreaker?"
+    },
+    {
+      "q": "What side dish goes with Georgian kharcho?"
+    },
+    {
+      "q": "Day walks from Murren without steep descents"
+    },
+    {
+      "q": "How is an overbite different from an overjet?"
+    },
+    {
+      "q": "Which birds leave empty snail shells beside a flat stone?"
+    },
+    {
+      "q": "What did a cooper make besides barrels?"
+    },
+    {
+      "q": "Choosing a first sewing thimble"
+    },
+    {
+      "q": "Why does a minor sixth sound different after octave inversion?"
+    },
+    {
+      "q": "Can I overwinter dahlias in heavy clay soil?"
+    },
+    {
+      "q": "What's the difference between icing and offside in hockey?"
+    },
+    {
+      "q": "How do I keep gnocchi from falling apart in boiling water?"
+    },
+    {
+      "q": "Is there a footbridge to Eilean Donan at high tide?"
+    },
+    {
+      "q": "What causes the striped layers in banded iron formations?"
+    },
+    {
+      "q": "How often do moulting hens stop laying eggs?"
+    },
+    {
+      "q": "Why did medieval scribes prepare parchment with pumice?"
+    },
+    {
+      "q": "How far should wall anchors sit from a heavy picture frame?"
+    },
+    {
+      "q": "What is a plagal cadence in a Bach chorale?"
+    },
+    {
+      "q": "How do endurance swimmers avoid chafing around their shoulders?"
+    },
+    {
+      "q": "Can I substitute black cardamom for green in rice pudding?"
+    },
+    {
+      "q": "Visiting the Camargue during flamingo nesting season"
+    },
+    {
+      "q": "What is the usual recovery timeline after a mild ankle sprain?"
+    },
+    {
+      "q": "Can I propagate a peony from a root cutting?"
+    },
+    {
+      "q": "Why did Venetian glassmakers move to Murano?"
+    },
+    {
+      "q": "What distinguishes a porpoise from a dolphin at a distance?"
+    },
+    {
+      "q": "When should I wax a wooden sled runner?"
+    },
+    {
+      "q": "Does a lute use the same tuning as a classical guitar?"
+    },
+    {
+      "q": "What are the signals for a scrum referee's advantage call?"
+    },
+    {
+      "q": "How many folds give croissant dough distinct layers?"
+    },
+    {
+      "q": "How crowded is the ferry to Gozo on Sunday mornings?"
+    },
+    {
+      "q": "What causes a double rainbow to reverse its colors?"
+    },
+    {
+      "q": "When do gooseberries ripen in northern England?"
+    },
+    {
+      "q": "What were Roman hypocaust pillars made of?"
+    },
+    {
+      "q": "Which mammals use a prehensile tail to carry nesting material?"
+    },
+    {
+      "q": "How do I prevent watercolor paper from buckling?"
+    },
+    {
+      "q": "Where does an oboe player breathe in a long phrase?"
+    },
+    {
+      "q": "When is a point replayed in squash?"
+    },
+    {
+      "q": "Why do dried chickpeas sometimes stay hard after simmering?"
+    },
+    {
+      "q": "Do I need snowshoes for a winter walk around Lake Bled?"
+    },
+    {
+      "q": "What are the symptoms of tennis elbow versus golfer's elbow?"
+    },
+    {
+      "q": "When should a grafted citrus tree be repotted?"
+    },
+    {
+      "q": "How did the Song dynasty collect taxes on salt?"
+    },
+    {
+      "q": "Why are barnacle geese named after barnacles?"
+    },
+    {
+      "q": "Easiest join for handwoven cloth strips"
+    },
+    {
+      "q": "How can I hear the difference between Dorian and Aeolian?"
+    },
+    {
+      "q": "Do points carry over between bouts in team fencing?"
+    },
+    {
+      "q": "How do you stop meringues from weeping on humid days?"
+    },
+    {
+      "q": "Which streets in Porto have the steepest cobbled climbs?"
+    },
+    {
+      "q": "How are raised beaches formed along rocky coasts?"
+    },
+    {
+      "q": "Does wisteria flower on new or old wood?"
+    },
+    {
+      "q": "Which trade goods reached Timbuktu by camel caravan?"
+    },
+    {
+      "q": "Where do European eels go to spawn?"
+    },
+    {
+      "q": "How can I avoid bubbles when brushing on shellac?"
+    },
+    {
+      "q": "What makes a blues turnaround feel resolved?"
+    },
+    {
+      "q": "Can a volleyball libero serve in more than one rotation?"
+    },
+    {
+      "q": "When should I skim the foam off homemade quince jelly?"
+    },
+    {
+      "q": "How do I protect paintings from damp in a cellar?"
+    },
+    {
+      "q": "Best place to watch the cranes land near Hornborgasjon"
+    },
+    {
+      "q": "Why do some glaciers look bright blue?"
+    }
+  ]
+}

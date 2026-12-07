@@ -48,3 +48,25 @@ Runs after the change (same setup, load average 16–20, which is heavier than t
 | 4 | 106.0 ms | 166.0 ms | 312.4 ms | 34 ms | 114 ms | pass (< 250 ms) |
 | 5 | 100.6 ms | 150.3 ms | 180.6 ms | 33 ms | 113 ms | pass |
 | 6 | 103.4 ms | 163.9 ms | 258.1 ms | 34 ms | 112 ms | pass |
+
+## Abstention floor calibration (task 10.6, `eval/calibrate-floor.ts`)
+
+Report mode: no `context_manager.json` is written. Every set is split into select and verify halves by the parity of a hash of the query text; the candidate is chosen on the select halves and judged on the verify halves.
+
+- Candidate floor: 2.9696 (norm `per-term`)
+- Ship rule: PASS
+- Verify-half golden queries losing their Recall@10 hit (rule: at most 3 per set):
+  - markdown-intent: lost 2 of 19 queries with a Recall@10 hit (verify n=37)
+  - source-intent: lost 1 of 15 queries with a Recall@10 hit (verify n=43)
+- source-intent P@1 delta: 0.000 (0.047 → 0.047, n=43) (rule: within ±0.02)
+- source-intent MRR delta: -0.006 (0.160 → 0.154, n=43) (rule: within ±0.02)
+- In-domain negatives abstained (verify): 25 of 29 = 86% (n=29) (rule: at least 50%)
+- Off-domain negatives abstained (verify): 40 of 43 = 93% (n=43)
+- Select half (candidate chosen here; rule: at most 2 lost per set):
+  - markdown-intent: lost 2 of 17 queries with a Recall@10 hit (select n=36)
+  - source-intent: lost 0 of 24 queries with a Recall@10 hit (select n=61)
+  - in-domain negatives abstained: 39 of 42 = 93% (n=42)
+  - off-domain negatives abstained: 45 of 47 = 96% (n=47)
+- In-domain negatives after validation: 71 kept, 0 rejected (key term matched an indexed doc or was missing); off-domain: 90
+- Index chunks: 62780
+- Cold first search: 85.0 ms (first query of the run, in-process store)
