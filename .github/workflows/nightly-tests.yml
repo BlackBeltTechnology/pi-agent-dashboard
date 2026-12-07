@@ -98,8 +98,11 @@ jobs:
         # The shard runs the slow tier: the selector already decided which slow files are assigned
         # (all of them, nightly), and the `--shard` fallback runs everything.
         # See change: purge-low-signal-tests (D5).
+        # PLUGIN_BOUNDARY_STRICT: the plugin-boundary gate runs --strict; red while `fix` debt remains, by
+        # design. See change: enforce-plugin-boundary-in-ci (D1).
         env:
           RUN_SLOW_TESTS: "1"
+          PLUGIN_BOUNDARY_STRICT: "1"
         run: |
           if [ "${{ steps.shard.outputs.enumerated }}" = "true" ]; then
             mapfile -t FILES < assigned.txt

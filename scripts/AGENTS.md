@@ -27,7 +27,7 @@ Files in this directory. One row per file. Non-source area (migrated from `docs/
 | `check-mockups.mjs` | → `check-mockups.mjs.AGENTS.md` |
 | `check-pi-settings-paths.mjs` | Guard, run by ci.yml: no machine-specific path or empty resource filter in committed `.pi/settings.json`… → see `check-pi-settings-paths.mjs.AGENTS.md` |
 | `check-flows-boundary.mjs` | Tree-wide gate: flows/subagents plugin ids as quoted literals, `/api/plugins/flows|subagents`, `flows.run`, `architect-prompt`, `toolCalls.agent`/`toolAgent`/`agent` key in a `toolCalls` default, `flows_control` outside `packages/{flows,subagents}-plugin` `src`. Exempt: tests, generated, i18n. Allowlist rows need a reason; stale rows warn. Wired: `npm test`, `check:flows-boundary`, ship-it 4.4, removal-tree CI. See change: externalize-flows-and-subagents. |
-| `check-plugin-boundary.mjs` | Core/plugin import ratchet for `ship-it` step 4.4 + `npm run… → see `check-plugin-boundary.mjs.AGENTS.md` |
+| `check-plugin-boundary.mjs` | Core/plugin import + plugin-literal ratchet (`--strict`, `--debt-base`, unique ids) for `ship-it` step 4.4 + `npm run… → see `check-plugin-boundary.mjs.AGENTS.md` |
 | `check-slow-tier-lane.mjs` | Blocking slow-tier lane check (ci.yml `ci` job, after budget lane). → see `check-slow-tier-lane.mjs.AGENTS.md` |
 | `check-subagent-boundary.mjs` | Tree-wide gate over `packages/{extension,server,shared,client,dashboard-plugin-runtime}/src`: D9… → see `check-subagent-boundary.mjs.AGENTS.md` |
 | `codeql-anchor/plugin-routes.mjs` | → `codeql-anchor/plugin-routes.mjs.AGENTS.md` |
@@ -56,6 +56,7 @@ Files in this directory. One row per file. Non-source area (migrated from `docs/
 | `heap-probe.mjs` | CDP heap probe for a RUNNING dashboard: `SIGUSR1`s the pid (from `--pid` or `/api/health`), attaches to… → see `heap-probe.mjs.AGENTS.md` |
 | `lib-jiti-scope.mjs` | Discovery rule + AST detector behind the `jiti-cjs-transpile-safety` gate. Scope is a DERIVED RULE… → see `lib-jiti-scope.mjs.AGENTS.md` |
 | `lib/kb-engine-fingerprint.mjs` | Repo-facing re-export of `packages/kb/bin/lib/engine-fingerprint.mjs` (the… → see `lib/kb-engine-fingerprint.mjs.AGENTS.md` |
+| `lib/plugin-boundary-env.mjs` | `gateArgsFromEnv`: `PLUGIN_BOUNDARY_STRICT`/`PLUGIN_BOUNDARY_BASE` → plugin-boundary gate args (fail closed). → see `lib/plugin-boundary-env.mjs.AGENTS.md` |
 | `lib/runtime-release.mjs` | Runtime release shared helpers. → see `lib/runtime-release.mjs.AGENTS.md` |
 | `lib/smoke-spawn-session.mjs` | Test helper: connects dashboard browser WS (`/ws`), sends spawn_session for cwd, waits for… → see `lib/smoke-spawn-session.mjs.AGENTS.md` |
 | `knip-config.mjs` | Derives Knip entry points from the project's own manifest conventions and fails when `knip.json` does not… → see `knip-config.mjs.AGENTS.md` |
@@ -73,7 +74,7 @@ Files in this directory. One row per file. Non-source area (migrated from `docs/
 | `mutation-journal-global-setup.mjs` | Root-level vitest `globalSetup` (registered in the ROOT `v… → see `mutation-journal-global-setup.mjs.AGENTS.md` |
 | `nightly-verdaccio-publish.mjs` | Nightly Verdaccio publish: bump every non-private workspace + root t… → see `nightly-verdaccio-publish.mjs.AGENTS.md` |
 | `nightly-verdaccio-serve.mjs` | Start an ephemeral Verdaccio as a detached background service (spawn… → see `nightly-verdaccio-serve.mjs.AGENTS.md` |
-| `plugin-boundary-allowlist.json` | Ratcheting `(from, to)` baseline for `check-plugin-boundary.mjs`: 76 seed rows, each… → see `plugin-boundary-allowlist.json.AGENTS.md` |
+| `plugin-boundary-allowlist.json` | Ratcheting `(from, to)` edge rows + counted `pluginLiteralRows` (seeded `fix` debt) for `check-plugin-boundary.mjs`: 76 seed rows, each… → see `plugin-boundary-allowlist.json.AGENTS.md` |
 | `probe-harness-memory.mjs` | Out-of-band harness memory probe (host side): `docker exec` reads cgroup v2… → see `probe-harness-memory.mjs.AGENTS.md` |
 | `prune-memory-backups.mjs` | Recurring maintenance: trims `~/.pi/agent/pi-hermes-memory/`. Deletes all `sessions.db.corrupt-*` (incl. → see `prune-memory-backups.mjs.AGENTS.md` |
 | `prune-orphan-worktrees.ts` | One-shot: `rm -rf` orphan `.worktrees/*` husk dirs (on disk, absent from `git… → see `prune-orphan-worktrees.ts.AGENTS.md` |

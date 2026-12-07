@@ -6,3 +6,5 @@ Affected-test selector CLI (change: speed-up-ci-affected-tests). `--base <ref> [
 
 Budget lane (change: stabilize-blocking-test-lanes, D2): `scanBudgetFiles(root)` = `git ls-files` paths matching `isBudgetFile` (filename scan, never the vitest index — configs exclude budget files); passed to every `decide()` and set in `unenumeratedFull`; `scanGatedFiles` (exported) skips budget files. `renderSummary` adds `budget <n>`. No job output: PR `ci.yml` never reads `budgetFiles`.
 Slow tier (purge-low-signal-tests): `--include-slow-tier` keeps every slow-tier file (nightly, `workflow_dispatch`); `--full --base <ref> [--merge-base]` resolves the diff so a `ci:full` PR keeps only the slow files it edits; unresolvable base / graph error / bad rule file = selector failure → full AND slow tier kept (fail open, `failureForced`). Test hook `SELECT_AFFECTED_GRAPH_THROW=1`.
+
+Trigger-only (enforce-plugin-boundary-in-ci, D7): `loadData` also requires `trigger-only.json` (array; missing → `mode: full` naming it). Selection JSON gains `triggerOnlySkipped`; `renderSummary` adds the "trigger-only skips" layer row + list; `unenumeratedFull` sets `triggerOnlySkipped: []`.

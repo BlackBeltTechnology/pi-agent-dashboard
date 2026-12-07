@@ -18,7 +18,8 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `check-mockups.test.mjs` | → `__tests__/check-mockups.test.mjs.AGENTS.md` |
 | `check-pi-settings-paths.test.mjs` | Drives `absoluteSourceViolations`, `emptyFilterViolations` and `main` directly… → see `check-pi-settings-paths.test.mjs.AGENTS.md` |
 | `check-flows-boundary.test.mjs` | `check-flows-boundary.mjs` on tmp trees (#X7): each planted shape fails with file:line, plugin packages/tests/generated exempt, comments pass, reasoned allowlist row passes, stale row reported, empty reason = exit 2, real tree clean. See change: externalize-flows-and-subagents. |
-| `check-plugin-boundary.test.mjs` | `check-plugin-boundary.mjs` CLI on tmp `packages/*` trees (test-plan #E1–#E8) + r… → see `check-plugin-boundary.test.mjs.AGENTS.md` |
+| `check-plugin-boundary.test.mjs` | `check-plugin-boundary.mjs` CLI on tmp `packages/*` trees (test-plan #E1–#E8); slow tier. Real-tree blocks moved out… → see `check-plugin-boundary.test.mjs.AGENTS.md` |
+| `check-plugin-boundary-literals.test.mjs` | Gate CLI on tmp trees, concurrent async spawns (<10 s, #P2): plugin-literal forms (#E1–#E8), unique ids (#E9), counted `pluginLiteralRows` + validation (#E10–#E13), edge dispositions (#E16–#E17), `--strict` (#E14–#E15), `--debt-base` (#E18–#E19, #X2). Trigger-only. See change: enforce-plugin-boundary-in-ci. |
 | `check-subagent-boundary.test.mjs` | `check-subagent-boundary.mjs` CLI on tmp trees (#E39: `subagent_*` case, prose, SUBAGENTSTATE, allowlisted… → see `check-subagent-boundary.test.mjs.AGENTS.md` |
 | `client-sinks.test.mjs` | `check-client-sinks.mjs` tests. See change: harden-client-sinks. |
 | `discord-release-announce.test.mjs` | → see `discord-release-announce.test.mjs.AGENTS.md` |
@@ -104,6 +105,7 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `test-up-oversubscribe-guard.test.mjs` | Vitest tests for the co-resident harness oversubscription… → see `test-up-oversubscribe-guard.test.mjs.AGENTS.md` |
 | `test-up-port-derivation.test.mjs` | Vitest tests for parallel-worktree test-harness port/project derivation. → see `test-up-port-derivation.test.mjs.AGENTS.md` |
 | `verify-published-imports.test.mjs` | Tests for `verify-published-imports.mjs`. Fixtures built i… → see `verify-published-imports.test.mjs.AGENTS.md` |
+| `plugin-boundary-real-tree.test.mjs` | Real-tree plugin-boundary wrapper: ONE gate spawn with `gateArgsFromEnv(process.env)` (`PLUGIN_BOUNDARY_STRICT=1` → `--strict`, intended red while `fix` debt remains; `PLUGIN_BOUNDARY_BASE` → `--debt-base`, fails closed). Holds the moved #E9 row ratchet, E46 flow-literal, X6 blocks + #E20–#E22, #X1. Trigger-only, <15 s (#P1). See change: enforce-plugin-boundary-in-ci. |
 | `patch-vendor-specifiers.test.mjs` | Tests for `patch-vendor-specifiers.mjs` (E6: 4-specifier re… → see `patch-vendor-specifiers.test.mjs.AGENTS.md` |
 | `root-packaging.test.mjs` | ci-level root tarball exclusion check (E14/E15). → see `root-packaging.test.mjs.AGENTS.md` |
 | `release-lock.test.mjs` | Tests for release-lock rebase/audit/fetch/lint + post-bundle assertion (E1–E12, E18, E19, X1, X2). See change: pin-electron-bundle-dependency-tree. |

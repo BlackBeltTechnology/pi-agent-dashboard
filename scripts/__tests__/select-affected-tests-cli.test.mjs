@@ -160,10 +160,22 @@ describe("selection data must load, or the run is full (review B1)", () => {
     for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(d, name), body);
     return d;
   }
-  const good = { "triggers.json": "{}", "covered-elsewhere.json": "[]", "slow-tier.json": "[]" };
+  const good = { "triggers.json": "{}", "covered-elsewhere.json": "[]", "slow-tier.json": "[]", "trigger-only.json": "[]" };
 
   it("loads valid data, and a missing timings file is tolerated (it only balances shards)", () => {
-    expect(loadData(dataDir(good))).toEqual({ triggers: {}, coveredElsewhere: [], slowTier: [] });
+    expect(loadData(dataDir(good))).toEqual({ triggers: {}, coveredElsewhere: [], slowTier: [], triggerOnly: [] });
+  });
+
+  it("X3: a missing trigger-only.json throws naming it, and the CLI falls back to full (fail open)", () => {
+    const { "trigger-only.json": _gone, ...noTriggerOnly } = good;
+    const dir = dataDir(noTriggerOnly);
+    expect(() => loadData(dir)).toThrow(/trigger-only\.json/);
+    expect(() => loadData(dataDir({ ...good, "trigger-only.json": "{}" }))).toThrow(/trigger-only\.json/);
+    const d = fixtureRepo();
+    const base = git(d, "rev-parse", "HEAD");
+    const { selection } = runCli(d, ["--base", base], { SELECT_AFFECTED_DATA_DIR: dir });
+    expect(selection.mode).toBe("full");
+    expect(selection.reason).toContain("trigger-only.json");
   });
 
   it("throws naming a missing or malformed rule file", () => {
@@ -202,7 +214,7 @@ describe("every selection is auditable (E32)", () => {
     const md = renderSummary(affected);
     expect(md).toContain("`affected`");
     expect(md).toContain(affected.reason);
-    for (const layer of ["global", "graph", "open edge", "always-run", "path literal", "package fallback", "trigger map", "slow-tier deselections"]) {
+    for (const layer of ["global", "graph", "open edge", "always-run", "path literal", "package fallback", "trigger map", "slow-tier deselections", "trigger-only skips"]) {
       expect(md).toContain(`| ${layer} |`);
     }
     expect(md).toContain("monaco-setup.ts");
@@ -216,6 +228,63 @@ describe("every selection is auditable (E32)", () => {
     const md2 = renderSummary(unmapped);
     expect(md2).toContain("`full`");
     expect(md2).toContain("weird-root.bin");
+  });
+});
+
+describe("trigger-only tests skip the always-run layer (E23, E24, E27)", () => {
+  const T = "scripts/__tests__/t.test.mjs";
+  const U = "scripts/__tests__/u.test.mjs";
+  const V = "scripts/__tests__/v.test.mjs";
+  const tests = {
+    [T]: { deps: [], phase: "parallel", locations: [], gated: false },
+    [U]: { deps: [], phase: "parallel", locations: [], gated: false },
+    [V]: { deps: [], phase: "parallel", locations: [], gated: false },
+  };
+  const data = { triggers: { "packages/**": [T] }, coveredElsewhere: ["docs", "openspec"], slowTier: [], triggerOnly: [T] };
+  const run = (changed, extra = {}) => decide({ changed, index: { tests }, data, ...extra });
+
+  it("E23: a trigger-only test runs only when another layer selects it", () => {
+    const docs = run(["docs/x.md"]);
+    expect(docs.selected[T]).toBeUndefined();
+    expect(docs.triggerOnlySkipped).toEqual([T]);
+
+    const plugin = run(["packages/goal-plugin/src/index.tsx"]);
+    expect(plugin.selected[T]).toBe("trigger-map");
+    expect(plugin.triggerOnlySkipped).toEqual([]);
+
+    const self = run([T]);
+    expect(self.selected[T]).toBeDefined();
+    expect(self.triggerOnlySkipped).toEqual([]);
+
+    const full = run(["docs/x.md"], { forceFull: "--full requested" });
+    expect(full.selected[T]).toBe("full");
+    expect(full.triggerOnlySkipped).toEqual([]);
+  });
+
+  it("E24: a no-dep test not on the list still runs on every diff", () => {
+    const sel = run(["openspec/changes/x/proposal.md"]);
+    expect(sel.mode).toBe("affected");
+    expect(sel.selected[U]).toBe("always");
+  });
+
+  it("inline data without triggerOnly keeps the always-run layer unchanged", () => {
+    const { triggerOnly: _t, ...legacy } = data;
+    const sel = decide({ changed: ["docs/x.md"], index: { tests }, data: legacy });
+    expect(sel.selected[T]).toBe("always");
+    expect(sel.triggerOnlySkipped).toEqual([]);
+  });
+
+  it("E27: the summary counts trigger-only skips and the selection JSON lists them", () => {
+    const sel = decide({ changed: ["docs/x.md"], index: { tests }, data: { ...data, triggerOnly: [T, V] } });
+    expect(sel.triggerOnlySkipped).toEqual([T, V]);
+    expect(sel.counts.triggerOnlySkipped).toBe(2);
+    const summary = path.join(tmpDir("sel-sum-"), "summary.md");
+    fs.writeFileSync(summary, renderSummary(sel));
+    const md = fs.readFileSync(summary, "utf8");
+    expect(md).toContain("| trigger-only skips | 2 |");
+    expect(md).toContain(T);
+    expect(md).toContain(V);
+    expect(JSON.parse(JSON.stringify(sel)).triggerOnlySkipped).toEqual([T, V]);
   });
 });
 
@@ -580,6 +649,7 @@ describe("slow tier under --full (E18, E19, E21, X2, X3)", () => {
     fs.writeFileSync(path.join(dataDir, "triggers.json"), "{}");
     fs.writeFileSync(path.join(dataDir, "covered-elsewhere.json"), "[]");
     fs.writeFileSync(path.join(dataDir, "slow-tier.json"), JSON.stringify(SLOW));
+    fs.writeFileSync(path.join(dataDir, "trigger-only.json"), "[]");
     return { d, base, dataDir };
   }
 
