@@ -504,10 +504,12 @@
     "add-workflow-schema-planning-rules-patch": "engineering-pipeline-pocock-adoption",
     "refine-eng-disciplines-from-pocock": "engineering-pipeline-pocock-adoption",
     "add-deepen-modules-and-domain-glossary-skills": "engineering-pipeline-pocock-adoption",
-    "add-portable-openspec-pipeline": "engineering-pipeline-pocock-adoption"
+    "add-portable-openspec-pipeline": "engineering-pipeline-pocock-adoption",
+    "fix-electron-updater-packaging": "electrun-execution"
   },
   "changeOrder": {
     "electrun-execution": [
+      "fix-electron-updater-packaging",
       "add-bundle-immutable-health-flag",
       "electron-platform-extraction",
       "add-bundle-mode-marker",
