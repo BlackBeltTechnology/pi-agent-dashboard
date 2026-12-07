@@ -41,6 +41,21 @@ describe("project-init detect-stack", () => {
     expect(detectStack(dir)?.id).toBe("pnpm");
   });
 
+  it("prefers the Maven wrapper when mvnw sits next to pom.xml", () => {
+    touch("pom.xml");
+    touch("mvnw");
+    const stack = detectStack(dir);
+    expect(stack?.id).toBe("mavenw");
+    expect(stack?.initCommand.startsWith("./mvnw ")).toBe(true);
+  });
+
+  it("never uses dependency:go-offline as the Maven init command", () => {
+    for (const id of ["maven", "mavenw"]) {
+      expect(STACKS[id]!.initCommand).not.toContain("go-offline");
+      expect(STACKS[id]!.install).not.toContain("go-offline");
+    }
+  });
+
   it("classifies pyproject.toml with [tool.poetry] as poetry, else pip", () => {
     touch("pyproject.toml", "[tool.poetry]\nname='x'\n");
     expect(detectStack(dir)?.id).toBe("poetry");

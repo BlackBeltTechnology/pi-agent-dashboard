@@ -77,10 +77,19 @@ export const STACKS: Record<string, Stack> = {
     initGate: "test ! -d .venv",
     initCommand: "python -m venv .venv && .venv/bin/pip install -r requirements.txt",
   },
+  // Maven init builds the reactor (`package`), not `dependency:go-offline`:
+  // go-offline fails on multi-module repos (unbuilt sibling modules) and on
+  // descriptor-only plugins such as m2e `lifecycle-mapping`. `package`, not
+  // `install`, so one worktree's SNAPSHOTs never leak into the shared ~/.m2.
   maven: {
     id: "maven", label: "Java — Maven",
-    install: "mvn -q dependency:go-offline", test: "mvn test", build: "mvn -q package -DskipTests",
-    initGate: "test ! -d target", initCommand: "mvn -q dependency:go-offline",
+    install: "mvn -q -DskipTests package", test: "mvn test", build: "mvn -q -DskipTests package",
+    initGate: "test ! -d target", initCommand: "mvn -q -DskipTests package",
+  },
+  mavenw: {
+    id: "mavenw", label: "Java — Maven (wrapper ./mvnw)",
+    install: "./mvnw -q -DskipTests package", test: "./mvnw test", build: "./mvnw -q -DskipTests package",
+    initGate: "test ! -d target", initCommand: "./mvnw -q -DskipTests package",
   },
   gradle: {
     id: "gradle", label: "Java — Gradle",
@@ -103,6 +112,7 @@ const RULES: Array<{ id: string; has: (files: Set<string>) => boolean }> = [
   { id: "go", has: (f) => f.has("go.mod") },
   { id: "poetry", has: (f) => f.has("poetry.lock") },
   { id: "pip", has: (f) => f.has("requirements.txt") || f.has("pyproject.toml") },
+  { id: "mavenw", has: (f) => f.has("pom.xml") && f.has("mvnw") },
   { id: "maven", has: (f) => f.has("pom.xml") },
   { id: "gradle", has: (f) => f.has("build.gradle") || f.has("build.gradle.kts") },
 ];
