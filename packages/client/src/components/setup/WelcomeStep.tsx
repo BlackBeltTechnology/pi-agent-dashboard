@@ -1,5 +1,6 @@
 import { SettingsNotice, SettingsStatusPill } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { mdiMonitor, mdiWeb, mdiWifi } from "@mdi/js";
+import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { BTN, OptionCard } from "../settings/kit/index.js";
 import { type PresetId, TRUST_PRESETS } from "../settings/trust-presets.js";
 import { H2, LEAD } from "./setup-ui.js";
@@ -22,9 +23,9 @@ export function WelcomeStep({ preset, onPick, signInNotice, restartNote, onSetUp
 }) {
   return (
     <div data-testid="setup-welcome">
-      <h1 className={H2}>How will you use pi dashboard?</h1>
-      <p className={LEAD}>You can change this later in Settings.</p>
-      <div role="radiogroup" aria-label="How will you use pi dashboard?" className="mt-4 flex flex-col gap-2">
+      <h1 className={H2}>{i18nT("setup.welcomeStep.howWillYouUsePi", undefined, "How will you use pi dashboard?")}</h1>
+      <p className={LEAD}>{i18nT("setup.welcomeStep.youCanChangeThisLater", undefined, "You can change this later in Settings.")}</p>
+      <div role="radiogroup" aria-label={i18nT("setup.welcomeStep.howWillYouUsePi", undefined, "How will you use pi dashboard?")} className="mt-4 flex flex-col gap-2">
         {TRUST_PRESETS.map((p) => (
           <OptionCard
             key={p.id}
@@ -34,7 +35,7 @@ export function WelcomeStep({ preset, onPick, signInNotice, restartNote, onSetUp
             icon={ICON[p.id]}
             title={p.title}
             summary={p.summary}
-            badge={p.id === "local" ? <SettingsStatusPill tone="success">Recommended</SettingsStatusPill> : undefined}
+            badge={p.id === "local" ? <SettingsStatusPill tone="success">{i18nT("setup.welcomeStep.recommended", undefined, "Recommended")}</SettingsStatusPill> : undefined}
             details={<ul className="list-disc pl-4">{p.changes.map((c) => <li key={c}>{c}</li>)}</ul>}
           />
         ))}
@@ -42,7 +43,7 @@ export function WelcomeStep({ preset, onPick, signInNotice, restartNote, onSetUp
       {signInNotice && <SignInNotice onSetUpSignIn={onSetUpSignIn} />}
       {restartNote && (
         <div className="mt-3">
-          <SettingsNotice tone="warning" testId="setup-restart-note">Saved. The listen address changes on restart.</SettingsNotice>
+          <SettingsNotice tone="warning" testId="setup-restart-note">{i18nT("setup.welcomeStep.savedTheListenAddressChanges", undefined, "Saved. The listen address changes on restart.")}</SettingsNotice>
         </div>
       )}
     </div>

@@ -9,7 +9,7 @@ import type { RailItem, RailModel } from "./rail-model.js";
 import { RailBadgePill } from "./SettingsRail.js";
 
 /** Add-on pages shown before "Show all <n>". */
-export const PHONE_ADDON_PREVIEW = 5;
+const PHONE_ADDON_PREVIEW = 5;
 
 /** Phone: grouped list (rows ≥ 44 px, group headings kept). Tapping a row opens the page full width. */
 export function PhoneSettingsList({ model, dirtyPages, search, searching, onOpen, onBackToApp, savedDefaultModel, catalogue }: {

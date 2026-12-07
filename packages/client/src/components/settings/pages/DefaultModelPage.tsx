@@ -11,7 +11,7 @@ import { useConfigPage } from "./page-context.js";
 import { RowSwitch } from "./RowControls.js";
 
 /** The model the "No default model yet" notice offers. */
-export const RECOMMENDED_DEFAULT_MODEL = "anthropic/claude-sonnet-5-5";
+const RECOMMENDED_DEFAULT_MODEL = "anthropic/claude-sonnet-5-5";
 
 export function DefaultModelPage() {
   const { t } = useI18n();

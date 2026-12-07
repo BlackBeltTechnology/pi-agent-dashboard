@@ -1,3 +1,3 @@
 # TrustedNetworksSection.tsx — index
 
-Network trust section (Security & access › Devices): mode radio, trusted list, block-event banner, unreachable-bind advisory. Exports `addTrustedEntry`, `removeTrustedEntry`, `shouldShowLegacyHint`, `TrustedNetworksSection`. Moved out of `SettingsPanel.tsx`; `auth.bypassHosts` + `network` + `trustedNetworks` + `pairing` map to `devices`. See change: redesign-settings-ux-and-onboarding.
+Network trust helpers (Security & access › Devices): trusted-list ops, block-event banner, unreachable-bind advisory. Exports `addTrustedEntry`, `removeTrustedEntry`, `shouldShowLegacyHint`, `BlockEventTrustBanner`, `UnreachableTrustedNetworksAdvisory`. `TrustedNetworksSection` component deleted (dead; `DevicesPage` replaces). Moved out of `SettingsPanel.tsx`; `auth.bypassHosts` + `network` + `trustedNetworks` + `pairing` map to `devices`. See change: redesign-settings-ux-and-onboarding.

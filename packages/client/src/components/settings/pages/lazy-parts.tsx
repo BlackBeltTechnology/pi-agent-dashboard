@@ -10,7 +10,7 @@ export const ServicesPages = React.lazy(() => import("../services/ServicesPages.
 export const VaultSection = React.lazy(() => import("../vault/VaultSection.js").then((m) => ({ default: m.VaultSection })));
 
 // Electron-only: its own chunk, off the entry gzip cap (Settings is eager).
-export const RuntimeUpdatesSection = React.lazy(() =>
+const RuntimeUpdatesSection = React.lazy(() =>
   import("../../packages/RuntimeUpdatesSection.js").then((m) => ({ default: m.RuntimeUpdatesSection })),
 );
 

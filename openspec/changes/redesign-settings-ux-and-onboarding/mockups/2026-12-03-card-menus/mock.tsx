@@ -58,6 +58,14 @@ const mock: Mock = {
   category: "Settings",
   change: "redesign-settings-ux-and-onboarding",
   fixtures,
+  locate: {
+    page: <div style={{ height: H }}><FullSite main={<div />} pinned={[CWD]} sessions={SESSIONS} git={{ [CWD]: "develop" }} sidebarWidth={440} plugins css={HIDE_BANNER} /></div>,
+    fixtures, width: 1280, height: H,
+    script: [
+      { say: "Open the folder's ⋮ menu on its card", target: FOLDER_MENU, act: "click" },
+      { say: "Folder settings, first item of the folder menu", target: '[data-testid="folder-menu-item-directory-settings"]', act: "spot" },
+    ],
+  },
   frames: [
     {
       title: "Folder menu - Folder settings first, verbs only, Remove last", width: 1100,

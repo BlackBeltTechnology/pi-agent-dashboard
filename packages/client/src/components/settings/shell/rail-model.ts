@@ -36,7 +36,7 @@ export interface RailItem {
   pluginId?: string;
 }
 
-export interface RailGroup {
+interface RailGroup {
   id: SettingsGroupId;
   label: string;
   items: RailItem[];
@@ -54,7 +54,7 @@ interface PluginRowLike {
 }
 
 /** Health dot for a plugin entry. */
-export function pluginNavHealth(st: { error?: string; loaded?: boolean } | null | undefined): { cls: string; label: string } {
+function pluginNavHealth(st: { error?: string; loaded?: boolean } | null | undefined): { cls: string; label: string } {
   if (st?.error) return { cls: "bg-[var(--severity-error-fg)]", label: "error" };
   if (st?.loaded === false) return { cls: "bg-[var(--severity-warning-fg)]", label: "not loaded" };
   return { cls: "bg-[var(--severity-success-fg)]", label: "loaded" };

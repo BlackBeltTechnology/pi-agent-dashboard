@@ -59,7 +59,7 @@ const words = (q: string) => norm(q).split(/\s+/).filter(Boolean);
 const keySegments = (key: string) => norm(key).split(/[.\s·()]+/).filter(Boolean);
 
 /** Setup step id of a `setup-<step>` entry id. */
-export const setupStepOf = (entryId: string) => entryId.replace(/^setup-/, "");
+const setupStepOf = (entryId: string) => entryId.replace(/^setup-/, "");
 
 interface Scored { hit: SearchHit; score: number }
 interface TermScore { score: number; why?: string }

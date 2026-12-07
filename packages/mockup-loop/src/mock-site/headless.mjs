@@ -25,7 +25,7 @@ export const DEFAULT_LOOPS = 3;
 const DEFAULT_URL = "http://localhost:5299";
 const STEP_BUDGET_MS = 60_000;
 /** Total time `mock-check <mock-id>` spends on thumbnails. */
-export const THUMB_BUDGET_MS = 180_000;
+const THUMB_BUDGET_MS = 180_000;
 
 /**
  * @param {string[]} argv

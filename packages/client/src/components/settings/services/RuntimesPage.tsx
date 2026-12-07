@@ -15,7 +15,7 @@ import { BTN, BTN_PRIMARY, ItemRow, Section } from "../kit/index.js";
 import { Callout, HELP_CLASS, VIcon } from "../vault/vault-ui.js";
 
 /** How long detection may run before the page gives up and offers Retry. */
-export const RUNTIME_DETECT_LIMIT_MS = 10_000;
+const RUNTIME_DETECT_LIMIT_MS = 10_000;
 
 const yesNo = (v: boolean | undefined): string =>
   v === undefined ? "—" : v ? i18nT("common.yes", undefined, "Yes") : i18nT("common.no", undefined, "No");

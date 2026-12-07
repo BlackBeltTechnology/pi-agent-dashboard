@@ -6,7 +6,7 @@
  */
 import { useSyncExternalStore } from "react";
 
-export const TEST_FIXTURES_KEY = "pi-dashboard:show-test-fixtures";
+const TEST_FIXTURES_KEY = "pi-dashboard:show-test-fixtures";
 const listeners = new Set<() => void>();
 
 function load(): boolean {

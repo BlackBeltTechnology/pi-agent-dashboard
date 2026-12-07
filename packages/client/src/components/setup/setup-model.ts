@@ -8,7 +8,7 @@ import type { PresetId } from "../settings/trust-presets.js";
 export type SetupStepId = "welcome" | "provider" | "model" | "folder" | "phone" | "ready";
 
 /** The three steps that count toward "Get started k of 3" and "setup finished". */
-export const COUNTED_STEPS = ["provider", "model", "folder"] as const satisfies readonly SetupStepId[];
+const COUNTED_STEPS = ["provider", "model", "folder"] as const satisfies readonly SetupStepId[];
 export const SETUP_TOTAL = COUNTED_STEPS.length;
 
 export const STEP_LABEL: Record<SetupStepId, string> = {

@@ -5,6 +5,7 @@
  */
 import { clampSudoCacheMinutes, clampSudoTimeoutMs, DEFAULT_SUDO_CREDENTIAL_PROMPT } from "@blackbelt-technology/pi-dashboard-shared/sudo-credential.js";
 import { Suspense } from "react";
+import { t as i18nT } from "../../../lib/i18n/i18n.js";
 import { Advanced, CONTROL, Row, Section } from "../kit/index.js";
 import { Switch } from "../kit/Switch.js";
 import { VaultSection } from "./lazy-parts.js";
@@ -24,7 +25,7 @@ export function SecretsPage() {
       <Suspense fallback={null}>
         <VaultSection />
       </Suspense>
-      <Section title="Sudo" testId="sudo">
+      <Section title={i18nT("settings.secretsPage.sudo", undefined, "Sudo")} testId="sudo">
         <Row
           label="Remember sudo for"
           keyName="sudoCredentialPrompt.cacheMinutes"
@@ -34,7 +35,7 @@ export function SecretsPage() {
           note={minutes === 0 ? undefined : `Next prompt after ${label(minutes)}.`}
         >
           <select
-            aria-label="Remember sudo for"
+            aria-label={i18nT("settings.secretsPage.rememberSudoFor", undefined, "Remember sudo for")}
             data-testid="sudo-credential-cache-minutes"
             className={`${CONTROL} w-44`}
             value={minutes}
@@ -52,7 +53,7 @@ export function SecretsPage() {
         </Row>
         <Row label="Answer within (seconds)" keyName="sudoCredentialPrompt.timeoutMs" testId="sudo-timeout"
           help="5 to 600 seconds. No answer in time fails that sudo call without blocking later prompts.">
-          <input aria-label="Answer within (seconds)" inputMode="numeric" className={`${CONTROL} w-24`} data-testid="sudo-credential-timeout"
+          <input aria-label={i18nT("settings.secretsPage.answerWithinSeconds", undefined, "Answer within (seconds)")} inputMode="numeric" className={`${CONTROL} w-24`} data-testid="sudo-credential-timeout"
             value={String(Math.round(prompt.timeoutMs / 1000))}
             onChange={(e) => update((c) => { c.sudoCredentialPrompt = { ...prompt, timeoutMs: clampSudoTimeoutMs(Number(e.target.value) * 1000) }; })} />
         </Row>

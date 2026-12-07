@@ -13,12 +13,12 @@ import type { RailBadge, RailItem, RailModel } from "./rail-model.js";
  * item a tertiary fill, semibold primary text and an accent bar on the leading edge.
  * See change: align-ui-contract-recipes (design D7).
  */
-export const RAIL_ITEM = "relative min-h-[36px] max-sm:min-h-[44px] whitespace-nowrap transition-colors cursor-pointer";
+const RAIL_ITEM = "relative min-h-[36px] max-sm:min-h-[44px] whitespace-nowrap transition-colors cursor-pointer";
 const RAIL_BAR =
   "before:absolute before:content-[''] before:rounded-full before:bg-[var(--accent-primary)] before:inset-x-2 before:bottom-0 before:h-[3px] md:before:inset-x-auto md:before:left-0 md:before:top-1.5 md:before:bottom-1.5 md:before:h-auto md:before:w-[3px]";
 export const RAIL_ACTIVE = `bg-[var(--bg-tertiary)] text-[var(--text-primary)] font-semibold ${RAIL_BAR}`;
 export const RAIL_IDLE = "text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] hover:text-[var(--text-primary)]";
-export const RAIL_DIRTY_DOT = "ml-auto w-1.5 h-1.5 rounded-full bg-[var(--severity-warning-fg)] shrink-0";
+const RAIL_DIRTY_DOT = "ml-auto w-1.5 h-1.5 rounded-full bg-[var(--severity-warning-fg)] shrink-0";
 export const GROUP_LABEL = "px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]";
 const ADDON_TOGGLE = `focus-ring w-full flex items-center gap-1 px-3 mt-2 rounded-md text-xs ${RAIL_ITEM} ${RAIL_IDLE} disabled:cursor-default`;
 

@@ -8,7 +8,7 @@ import type { Config } from "../settings/settings-config.js";
 import type { SetupProviderCard } from "./setup-providers.js";
 
 /** A test that gets no answer within this long gives up (spec "Test & save before a provider counts"). */
-export const TEST_TIMEOUT_MS = 15_000;
+const TEST_TIMEOUT_MS = 15_000;
 
 export interface StoredProvider {
   /** Catalogue provider id (`ModelInfo.provider`). */

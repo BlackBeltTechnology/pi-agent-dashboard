@@ -21,7 +21,7 @@ const IDS = new Set<string>(FOLDER_SETTINGS_PAGES.map((p) => p.id));
 const SEGMENT_RE = /^[A-Za-z0-9._-]{1,128}$/;
 
 /** Retired Directory Settings id → its new `<page>` or `<page>/<sub>`. */
-export const FOLDER_PAGE_ALIASES: Readonly<Record<string, string>> = {
+const FOLDER_PAGE_ALIASES: Readonly<Record<string, string>> = {
   instructions: "agent-instructions",
   cards: "session-cards",
   extensions: "add-ons",

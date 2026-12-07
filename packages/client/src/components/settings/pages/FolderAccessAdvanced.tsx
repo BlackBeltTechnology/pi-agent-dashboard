@@ -10,6 +10,7 @@ import { SettingsStatusPill, useSettingsDraftSource } from "@blackbelt-technolog
 import { useCallback, useRef, useState } from "react";
 import { setPromptEnabled } from "../../../lib/access-grants/access-prompts-api.js";
 import type { AccessPromptsView } from "../../../lib/access-grants/access-prompts-types.js";
+import { t as i18nT } from "../../../lib/i18n/i18n.js";
 import { Advanced, CONTROL, Row } from "../kit/index.js";
 import { Switch } from "../kit/Switch.js";
 import { useConfigPage } from "./page-context.js";
@@ -41,7 +42,7 @@ export function FolderAccessAdvanced({ view, onChanged }: { view: AccessPromptsV
   return (
     <Advanced count={3}>
       <Row label="Check files outside the session folder" testId="path-gate" keyName="agentPathGate.enabled" def="On"
-        status={env ? <SettingsStatusPill tone="info">Set by environment</SettingsStatusPill> : undefined}
+        status={env ? <SettingsStatusPill tone="info">{i18nT("settings.folderAccessAdvanced.setByEnvironment", undefined, "Set by environment")}</SettingsStatusPill> : undefined}
         help={env ? `The environment sets this (PI_DASHBOARD_AGENT_PATH_GATE=${env}), so it cannot be changed here.` : "When pi reads or writes outside the folder of its session, it asks first. Turning this off removes that check."}
         note={env || !gate.enabled ? "pi can read and change files anywhere you can." : undefined} noteTone="warning">
         <Switch label="Check files outside the session folder" checked={gateOn} disabled={env !== null} onChange={(v) => update((c) => { c.agentPathGate = { ...gate, enabled: v }; })} />
@@ -52,7 +53,7 @@ export function FolderAccessAdvanced({ view, onChanged }: { view: AccessPromptsV
         <Switch label="Ask before using files" checked={prompting} disabled={blocked} onChange={setDraft} />
       </Row>
       <Row label="Answer within (seconds)" testId="path-gate-timeout" keyName="agentPathGate.timeoutSeconds" def="120" help="No answer in time denies the access (the agent is told why).">
-        <input aria-label="Answer within (seconds)" inputMode="numeric" className={`${CONTROL} w-24`} data-testid="agent-path-gate-timeout" value={String(gate.timeoutSeconds)}
+        <input aria-label={i18nT("settings.folderAccessAdvanced.answerWithinSeconds", undefined, "Answer within (seconds)")} inputMode="numeric" className={`${CONTROL} w-24`} data-testid="agent-path-gate-timeout" value={String(gate.timeoutSeconds)}
           onChange={(e) => { const n = Number(e.target.value); if (Number.isFinite(n) && n > 0) update((c) => { c.agentPathGate = { ...gate, timeoutSeconds: Math.round(n) }; }); }} />
       </Row>
     </Advanced>

@@ -54,7 +54,7 @@ export function depsFromUrls(urls, o) {
  * @param {string} dir @param {string} rawTail
  * @param {{ lstat?: (p: string) => { isFile(): boolean } | null }} [io]
  */
-export function resolveThumbFile(dir, rawTail, io = {}) {
+function resolveThumbFile(dir, rawTail, io = {}) {
   const lstat = io.lstat ?? ((/** @type {string} */ p) => fs.lstatSync(p, { throwIfNoEntry: false }) ?? null);
   let name;
   try { name = decodeURIComponent(rawTail.split("?", 1)[0].replace(/^\/+/, "")); } catch { return null; }

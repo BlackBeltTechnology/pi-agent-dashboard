@@ -454,7 +454,7 @@ const mock: Mock = {
   change: "redesign-settings-ux-and-onboarding",
   locate: {
     page: <DashboardPage sessions={[]} part={<div />} />, fixtures, width: 1200, height: 640,
-    script: [{ say: "the welcome checklist a new user lands on", target: '[data-testid="onboarding-progress"]', act: "spot" }],
+    script: [{ say: "the setup flow a new user lands on, on the start page", target: '[data-testid="setup-start-page"]', act: "spot" }],
     phone: { page: <DashboardPage phone sessions={[]} part={<div />} />, fixtures, script: [{ say: "the phone start screen", target: '[data-testid="mobile-shell"]', act: "spot" }] },
   },
   frames: [

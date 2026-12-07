@@ -2,6 +2,7 @@ import { SettingsNotice } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { mdiCheckCircle, mdiLoading } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { useEffect, useRef, useState } from "react";
+import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { listPairedDevices } from "../../lib/pairing/paired-devices-api.js";
 import { GatewayPairQR } from "../Gateway/GatewayPairQR.js";
 import { CARD, H2, LEAD, OK_TEXT, QUIET_BTN } from "./setup-ui.js";
@@ -67,7 +68,7 @@ export function PhoneStep({ anywhere, tunnelOn, awaitingRestart, onPairLater, on
   );
   return (
     <div data-testid="setup-phone">
-      <h1 className={H2}>Pair your phone</h1>
+      <h1 className={H2}>{i18nT("setup.phoneStep.pairYourPhone", undefined, "Pair your phone")}</h1>
       <p className={LEAD}>{anywhere ? "Your phone pairs through the tunnel link." : "On the same Wi-Fi, scan the code, then type the 8 digits it shows."}</p>
       {noTunnel ? (
         <>

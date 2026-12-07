@@ -55,7 +55,7 @@ const PAGE_DESCRIPTION: Record<FolderSettingsPageId, (name: string) => string> =
 };
 
 /** `~`-abbreviated parent directory of `cwd` ("in ~/Work/clients"), or "" at the root. */
-export function folderParentLabel(cwd: string): string {
+function folderParentLabel(cwd: string): string {
   const trimmed = cwd.replace(/[\\/]+$/, "");
   const cut = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
   if (cut <= 0) return "";
@@ -176,7 +176,7 @@ export function DirectorySettings({ cwd, page: rawPage, sub: rawSub, onBack, gro
               )}
               {route.page === "library" && (
                 <>
-                  <div role="tablist" aria-label="Library" className="mb-3 flex gap-1">
+                  <div role="tablist" aria-label={i18nT("ui.directorySettings.library", undefined, "Library")} className="mb-3 flex gap-1">
                     {LIBRARY_TABS.filter((t) => t in LIBRARY_TAB_PAGE).map((tab) => (
                       <button
                         key={tab}

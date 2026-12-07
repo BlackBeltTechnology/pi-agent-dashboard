@@ -45,9 +45,9 @@ export interface FileGrantDialogProps {
 
 function StopTrustNote({ roots }: { roots: boolean }) {
   return roots ? (
-    <SettingsNotice tone="warning" testId="grant-pi-trust">These folders are trusted in pi until it ends. Extensions and servers found there will run.</SettingsNotice>
+    <SettingsNotice tone="warning" testId="grant-pi-trust">{i18nT("ui.fileGrantDialog.theseFoldersAreTrustedIn", undefined, "These folders are trusted in pi until it ends. Extensions and servers found there will run.")}</SettingsNotice>
   ) : (
-    <SettingsNotice tone="info" testId="grant-pi-trust">Stop asking does not trust this folder in pi. Extensions and servers found there still ask.</SettingsNotice>
+    <SettingsNotice tone="info" testId="grant-pi-trust">{i18nT("ui.fileGrantDialog.stopAskingDoesNotTrust", undefined, "Stop asking does not trust this folder in pi. Extensions and servers found there still ask.")}</SettingsNotice>
   );
 }
 
@@ -114,24 +114,24 @@ export function FileGrantDialog({ prompt, joined = [], sessionFolder, yoloStore 
         {all.map((p) => <li key={p.promptId}><code className={`${CODE} block`}>{rel(p.subject, groupRoot)}</code></li>)}
       </ul>}
 
-      <div role="radiogroup" aria-label="How long" className="flex flex-col gap-2">
-        <OptionCard testId="grant-project" selected={choice === "project"} onSelect={() => setChoice("project")} title="This project"
-          badge={<SettingsStatusPill tone="success">Recommended</SettingsStatusPill>}
+      <div role="radiogroup" aria-label={i18nT("ui.fileGrantDialog.howLong", undefined, "How long")} className="flex flex-col gap-2">
+        <OptionCard testId="grant-project" selected={choice === "project"} onSelect={() => setChoice("project")} title={i18nT("ui.fileGrantDialog.thisProject", undefined, "This project")}
+          badge={<SettingsStatusPill tone="success">{i18nT("ui.fileGrantDialog.recommended", undefined, "Recommended")}</SettingsStatusPill>}
           summary={<><code className="font-mono" data-testid="grant-project-path">{rung}</code> and below. Saved in <code className="font-mono" data-testid="grant-store">{copy.store}</code>.</>}
           details={`pi can read and edit files in this folder and below. Other folders still ask. We remember this for the project.${prompt.action === "write" ? " Allowing also allows reading and saving text documents there." : ""}`} />
-        {held && <OptionCard testId="grant-once" selected={choice === "once"} onSelect={() => setChoice("once")} title="Just this once"
+        {held && <OptionCard testId="grant-once" selected={choice === "once"} onSelect={() => setChoice("once")} title={i18nT("ui.fileGrantDialog.justThisOnce", undefined, "Just this once")}
           summary={single ? "Only this path, only now." : `Only the ${all.length} paths listed, only now.`} />}
-        <OptionCard testId="grant-stop" selected={choice === "stop"} onSelect={() => !stopUnavailable && setChoice("stop")} title="Stop asking for a while"
+        <OptionCard testId="grant-stop" selected={choice === "stop"} onSelect={() => !stopUnavailable && setChoice("stop")} title={i18nT("ui.fileGrantDialog.stopAskingForAWhile", undefined, "Stop asking for a while")}
           summary={stopUnavailable ? "Not available while the host check only reports." : "No file questions in this project until the timer ends."} />
       </div>
 
       {ladder.length > 1 && (
         <label className="flex flex-col gap-1 text-[12px] font-semibold text-[var(--text-secondary)]">
           Folder
-          <select aria-label="Folder" className={`${CONTROL} w-full`} value={rung} onChange={(e) => setRung(e.target.value)}>
+          <select aria-label={i18nT("ui.fileGrantDialog.folder", undefined, "Folder")} className={`${CONTROL} w-full`} value={rung} onChange={(e) => setRung(e.target.value)}>
             {ladder.map((r) => <option key={r} value={r}>{r}</option>)}
           </select>
-          <span className="font-normal">Start narrow. Each step up covers everything below it.</span>
+          <span className="font-normal">{i18nT("ui.fileGrantDialog.startNarrowEachStepUp", undefined, "Start narrow. Each step up covers everything below it.")}</span>
           {copy.ladder?.[copy.ladder.length - 1]?.boundary && <span data-testid="grant-boundary" className="font-normal">{copy.ladder[copy.ladder.length - 1].boundary}</span>}
         </label>
       )}
@@ -143,8 +143,8 @@ export function FileGrantDialog({ prompt, joined = [], sessionFolder, yoloStore 
 
       <div data-testid="grant-trust" className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <div className="text-[13px] font-semibold text-[var(--text-primary)]">Trust this folder</div>
-          <p className="text-[12px] text-[var(--text-secondary)]">Starts every extension and MCP server found in this folder and below. This is wider than the access above.</p>
+          <div className="text-[13px] font-semibold text-[var(--text-primary)]">{i18nT("ui.fileGrantDialog.trustThisFolder", undefined, "Trust this folder")}</div>
+          <p className="text-[12px] text-[var(--text-secondary)]">{i18nT("ui.fileGrantDialog.startsEveryExtensionAndMcp", undefined, "Starts every extension and MCP server found in this folder and below. This is wider than the access above.")}</p>
           <p className={`text-[12px] ${trust ? "text-[var(--severity-warning-fg)]" : "text-[var(--text-secondary)]"}`}>
             {trust ? "pi will run any extension or server in this folder. Turn this on only for code you wrote or reviewed." : "Off. pi asks before it starts anything it finds here."}
           </p>
@@ -156,12 +156,12 @@ export function FileGrantDialog({ prompt, joined = [], sessionFolder, yoloStore 
         <>
           <StopTrustNote roots={yoloTrust} />
           <div data-testid="grant-timer" className="flex flex-wrap items-center gap-3">
-            <label htmlFor={`${whyId}-dur`} className="text-[13px] font-semibold text-[var(--text-primary)]">Stop asking for</label>
-            <select id={`${whyId}-dur`} aria-label="Duration" className={`${CONTROL} w-36`} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
+            <label htmlFor={`${whyId}-dur`} className="text-[13px] font-semibold text-[var(--text-primary)]">{i18nT("ui.fileGrantDialog.stopAskingFor", undefined, "Stop asking for")}</label>
+            <select id={`${whyId}-dur`} aria-label={i18nT("ui.fileGrantDialog.duration", undefined, "Duration")} className={`${CONTROL} w-36`} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
               {STOP_MINUTES.map((m) => <option key={m} value={m}>{m === 60 ? "1 hour" : `${m} minutes`}</option>)}
             </select>
             <p className="w-full text-[12px] text-[var(--severity-warning-fg)]">Ends at {endTime(minutes)}. A countdown shows at the top of the session; Stop now ends it early.</p>
-            <p className="w-full text-[12px] text-[var(--text-secondary)]">Applies to this project only. Sudo and other folders still ask.</p>
+            <p className="w-full text-[12px] text-[var(--text-secondary)]">{i18nT("ui.fileGrantDialog.appliesToThisProjectOnly", undefined, "Applies to this project only. Sudo and other folders still ask.")}</p>
           </div>
         </>
       )}
@@ -175,7 +175,7 @@ export function FileGrantDialog({ prompt, joined = [], sessionFolder, yoloStore 
       </div>
 
       <Dialog.Footer>
-        <Dialog.Cancel onClick={deny} testId="grant-deny">Don't allow</Dialog.Cancel>
+        <Dialog.Cancel onClick={deny} testId="grant-deny">{i18nT("ui.fileGrantDialog.donTAllow", undefined, "Don't allow")}</Dialog.Cancel>
         <Dialog.Action intent="neutral" onClick={() => void allow()} testId="grant-allow" disabled={busy}>Allow</Dialog.Action>
       </Dialog.Footer>
     </Dialog>

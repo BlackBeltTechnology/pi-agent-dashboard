@@ -16,7 +16,7 @@ import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { InlineMessage } from "../primitives/InlineMessage.js";
 
 /** ui-contract secondary-button recipe (never the primary treatment). */
-export const SECONDARY_BUTTON_CLASS =
+const SECONDARY_BUTTON_CLASS =
   "focus-ring rounded-md border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] text-[var(--text-primary)] px-3 min-h-[44px] sm:min-h-[36px] text-[12px] disabled:opacity-60";
 
 const PRIMARY_BUTTON_CLASS =

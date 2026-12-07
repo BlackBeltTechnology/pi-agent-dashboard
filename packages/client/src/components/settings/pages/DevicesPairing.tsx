@@ -11,6 +11,7 @@ import { Icon } from "@mdi/react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useLocation } from "wouter";
 import { getGatewayEndpoints } from "../../../lib/gateway/gateway-endpoints.js";
+import { t as i18nT } from "../../../lib/i18n/i18n.js";
 import { describeUserAgent } from "../../../lib/pairing/describe-user-agent.js";
 import { approvePending, denyPending, type PendingPairing } from "../../../lib/pairing/pairing-approval-api.js";
 import { pairingApprovalStore } from "../../../lib/pairing/pairing-approval-store.js";
@@ -60,7 +61,7 @@ function WaitingRow({ p }: { p: PendingPairing }) {
       <ItemRow icon={knock ? mdiLan : mdiCellphone} title={knock ? (p.remoteAddress ?? "—") : name}
         status={<>
           <SettingsStatusPill tone="neutral">{knock ? "Network request" : "Pairing link"}</SettingsStatusPill>
-          {knock && p.unencrypted && <SettingsStatusPill tone="warning" icon={mdiLockOpenOutline}>Unencrypted</SettingsStatusPill>}
+          {knock && p.unencrypted && <SettingsStatusPill tone="warning" icon={mdiLockOpenOutline}>{i18nT("settings.devicesPairing.unencrypted", undefined, "Unencrypted")}</SettingsStatusPill>}
         </>}
         meta={knock ? `${p.requesterName ? `says “${p.requesterName}” · ` : ""}${describeUserAgent(p.userAgent)} · ${age(p.createdAt)}` : `Opened your pairing link · ${age(p.createdAt)}`}
         action={<button type="button" className={BTN} data-testid="pairing-waiting-review" aria-label={knock ? `Review request from ${p.remoteAddress ?? "this device"}` : `Review pairing link from ${name}`} onClick={() => setOpen(!open)}>{open ? "Hide" : "Review"}</button>} />
@@ -71,7 +72,7 @@ function WaitingRow({ p }: { p: PendingPairing }) {
             <button type="button" className={BTN} data-testid="pair-reject" disabled={busy} onClick={() => void reject()}>Reject</button>
           </>}>
           <strong>{name} wants to join.</strong> Type the 8-digit code shown on its screen to approve it.
-          <input aria-label="Code shown on the device" inputMode="numeric" placeholder="0000 0000" value={typed} onChange={(e) => setTyped(e.target.value)} data-testid="pair-code-input"
+          <input aria-label={i18nT("settings.devicesPairing.codeShownOnTheDevice", undefined, "Code shown on the device")} inputMode="numeric" placeholder="0000 0000" value={typed} onChange={(e) => setTyped(e.target.value)} data-testid="pair-code-input"
             onKeyDown={(e) => { if (e.key === "Enter") void approve(); }} className={`${CONTROL} mt-2 block w-40 font-mono tracking-widest`} />
           {message && <div role="status" data-testid="pair-request-message" className="mt-1 text-[12px]">{message}</div>}
         </SettingsNotice>

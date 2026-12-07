@@ -7,6 +7,7 @@
 import type { CardSectionPrefs } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { useMemo } from "react";
+import { t as i18nT } from "../../../lib/i18n/i18n.js";
 import { CardSectionsProvider, useCardSectionPrefs } from "../../../lib/state/CardSectionsContext.js";
 import { SessionList } from "../../session/SessionList.js";
 import { ThemeProvider, useOptionalThemeContext } from "../ThemeProvider.js";
@@ -47,12 +48,12 @@ function PreviewBody({ folderKey, label }: { folderKey?: string; label: string }
   return (
     <div className="rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-3" data-testid="cards-preview-wrap">
       <div className="mb-2 flex items-center justify-between">
-        <h3 className="text-[13px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">Live preview</h3>
+        <h3 className="text-[13px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">{i18nT("settings.sessionCardsPreview.livePreview", undefined, "Live preview")}</h3>
         <span className="text-[11px] text-[var(--text-secondary)]" data-testid="cards-preview-label">{label} · example data</span>
       </div>
       <CardSectionsProvider value={value}>
         <style>{PV_CSS}</style>
-        <div inert data-testid="pv-folder" aria-label="Live preview: folder card with a session" className="mx-auto w-[380px] max-w-full overflow-hidden">
+        <div inert data-testid="pv-folder" aria-label={i18nT("settings.sessionCardsPreview.livePreviewFolderCardWith", undefined, "Live preview: folder card with a session")} className="mx-auto w-[380px] max-w-full overflow-hidden">
           <div data-testid="cards-preview">
             <SessionList sessions={[PV_SESSION, ...PV_ENDED]} selectedId={undefined} onSelect={noop} pinnedDirectories={[PV_CWD]} onSpawnSession={noop} />
           </div>

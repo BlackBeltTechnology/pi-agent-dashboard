@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { getApiBase } from "../../../lib/api/api-context.js";
 import { dedupeInterfaceOffers } from "../../../lib/gateway/gateway-config-ops.js";
+import { t as i18nT } from "../../../lib/i18n/i18n.js";
 import { PairedDevicesSection } from "../../connectivity/PairedDevicesSection.js";
 import { UsersSection } from "../../connectivity/UsersSection.js";
 import { GatewayPairQR } from "../../Gateway/GatewayPairQR.js";
@@ -43,10 +44,10 @@ function NetworkList({ items, legacy, onChange, unreachable, advisory }: { items
       note={legacy ? "Admitted without sign-in." : "These networks may ask to join."} noteTone={legacy ? "warning" : "muted"}>
       <BlockEventTrustBanner trusted={items} onTrust={add} mode={legacy ? "legacy" : "pair"} />
       <div className="flex flex-col divide-y divide-[var(--border-secondary)] rounded-md border border-[var(--border-secondary)] px-2">
-        {items.length === 0 && <div className="py-2 text-[12px] text-[var(--text-secondary)]">None yet. Only private ranges may ask to join.</div>}
+        {items.length === 0 && <div className="py-2 text-[12px] text-[var(--text-secondary)]">{i18nT("settings.devicesPage.noneYetOnlyPrivateRanges", undefined, "None yet. Only private ranges may ask to join.")}</div>}
         {items.map((it) => (
           <ItemRow key={it} icon={mdiLan} title={<code className="font-mono">{it}</code>} meta={<code className="font-mono">auth.bypassHosts</code>}
-            status={WIDE.test(it) ? <SettingsStatusPill tone="warning">Very wide</SettingsStatusPill> : undefined}
+            status={WIDE.test(it) ? <SettingsStatusPill tone="warning">{i18nT("settings.devicesPage.veryWide", undefined, "Very wide")}</SettingsStatusPill> : undefined}
             menu={[{ label: "Remove", danger: true, onSelect: () => onChange(removeTrustedEntry(items, it)) }]} />
         ))}
       </div>
@@ -60,7 +61,7 @@ function NetworkList({ items, legacy, onChange, unreachable, advisory }: { items
         ))}
         {asking ? (
           <span className="flex gap-2">
-            <input autoFocus aria-label="Other range" value={manual} onChange={(e) => setManual(e.target.value)} placeholder="IP, wildcard, or CIDR"
+            <input autoFocus aria-label={i18nT("settings.devicesPage.otherRange", undefined, "Other range")} value={manual} onChange={(e) => setManual(e.target.value)} placeholder={i18nT("settings.devicesPage.ipWildcardOrCidr", undefined, "IP, wildcard, or CIDR")}
               onKeyDown={(e) => { if (e.key === "Enter" && manual.trim()) { add(manual.trim()); setManual(""); setAsking(false); } }}
               className="focus-ring min-h-[32px] rounded-md border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-2 font-mono text-[12px] text-[var(--text-primary)]" />
             <button type="button" className={BTN} onClick={() => { if (manual.trim()) add(manual.trim()); setManual(""); setAsking(false); }}>Add</button>
@@ -96,19 +97,19 @@ export function DevicesPage() {
           {operatorChoice ? "That is your choice. Pair them in Pair a device to stop relying on it." : "Pair each one in Pair a device, or switch off Trust whole networks under Advanced."}
         </SettingsNotice>
       )}
-      <Section title="Pair a device" testId="pair-a-device"
+      <Section title={i18nT("settings.devicesPage.pairADevice", undefined, "Pair a device")} testId="pair-a-device"
         help="Open the dashboard on the other device, then scan the code or type the numbers. You approve each device once.">
         {unreachable ? <UnreachableNotice /> : <GatewayPairQR showLanPanel={false} showWaiting={false} />}
         <PairingWaiting />
         <LanRequestsRow />
       </Section>
-      <Section title="Paired devices" testId="paired-devices">
+      <Section title={i18nT("settings.devicesPage.pairedDevices", undefined, "Paired devices")} testId="paired-devices">
         <PairedDevicesSection />
       </Section>
-      <Section title="How devices get in" testId="how-in">
+      <Section title={i18nT("settings.devicesPage.howDevicesGetIn", undefined, "How devices get in")} testId="how-in">
         <Row label="Each device pairs once with a code" keyName="network.trustMode" def="pair" testId="trust-mode"
           help="Every phone, laptop or browser is approved once and can be unpaired on its own."
-          status={<SettingsStatusPill tone="success">Recommended</SettingsStatusPill>}>
+          status={<SettingsStatusPill tone="success">{i18nT("settings.devicesPage.recommended", undefined, "Recommended")}</SettingsStatusPill>}>
           <span className="text-[13px] text-[var(--text-secondary)]">{draftLegacy ? "Not in use" : "In use"}</span>
         </Row>
       </Section>
@@ -121,7 +122,7 @@ export function DevicesPage() {
         </Row>
         <Row label="Trust whole networks" keyName="network.trustMode" def="Off" testId="legacy-toggle"
           help="Any device on the listed networks gets full access without a code. Use only on a network you fully control."
-          status={<SettingsStatusPill tone="warning">Legacy</SettingsStatusPill>}>
+          status={<SettingsStatusPill tone="warning">{i18nT("settings.devicesPage.legacy", undefined, "Legacy")}</SettingsStatusPill>}>
           <Switch checked={draftLegacy} onChange={setMode} label="Trust whole networks" />
         </Row>
         {networkTrust && (
@@ -129,7 +130,7 @@ export function DevicesPage() {
             onModeChange={(mode) => setMode(mode === "legacy")}
             onLanChange={(on) => update((c) => { c.pairing = { ...c.pairing, acceptLanRequests: on }; })} />
         )}
-        {draftLegacy && <SettingsNotice tone="warning" testId="legacy-warning">Anyone on these networks, guests included, gets full control without pairing.</SettingsNotice>}
+        {draftLegacy && <SettingsNotice tone="warning" testId="legacy-warning">{i18nT("settings.devicesPage.anyoneOnTheseNetworksGuests", undefined, "Anyone on these networks, guests included, gets full control without pairing.")}</SettingsNotice>}
         <NetworkList items={config.auth?.bypassHosts ?? []} legacy={draftLegacy}
           unreachable={unreachableEntries}
           advisory={{

@@ -2,6 +2,7 @@ import { SettingsNotice } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { mdiAlertCircleOutline, mdiCheckCircle, mdiLoading } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { useState } from "react";
+import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { BTN, BTN_PRIMARY } from "../settings/kit/index.js";
 import { type PresetId, TRUST_PRESETS } from "../settings/trust-presets.js";
 import { hasProjectFolder } from "./setup-env-store.js";
@@ -63,19 +64,19 @@ export function ReadyStep({ state, preset, providerSkipped, addedFolder, pairedL
       <h1 className={H2}>{started ? "Your first session is starting" : "You're ready"}</h1>
       <p className={LEAD}>{isSetupFinished({ ...done, folder: folderOk }) ? "Setup is finished." : "Only checked steps are ticked."}</p>
       <ul data-testid="setup-summary" className={`${CARD} mt-4 divide-y divide-[var(--border-secondary)] py-1`}>
-        <CheckRow ok title="This computer is unlocked" detail="You opened the dashboard here with pi-dashboard open." />
+        <CheckRow ok title={i18nT("setup.readyStep.thisComputerIsUnlocked", undefined, "This computer is unlocked")} detail={i18nT("setup.readyStep.youOpenedTheDashboardHere", undefined, "You opened the dashboard here with pi-dashboard open.")} />
         <CheckRow ok title={presetCopy.title} detail={presetCopy.changes[0]} />
-        <CheckRow ok={done.provider} title="Model provider" detail={providerDetail} fix={untested.length > 0 ? "Test" : "Connect"} onFix={() => onGo("provider")} />
+        <CheckRow ok={done.provider} title={i18nT("setup.readyStep.modelProvider", undefined, "Model provider")} detail={providerDetail} fix={untested.length > 0 ? "Test" : "Connect"} onFix={() => onGo("provider")} />
         <CheckRow
           ok={done.model}
-          title="Default model"
+          title={i18nT("setup.readyStep.defaultModel", undefined, "Default model")}
           detail={done.model ? `${modelLabel} for new sessions` : done.provider ? "Not chosen yet." : "Needs a model provider first."}
           fix={done.provider ? "Choose" : undefined}
           onFix={() => onGo("model")}
         />
         <CheckRow
           ok={folderOk}
-          title="Project folder"
+          title={i18nT("setup.readyStep.projectFolder", undefined, "Project folder")}
           detail={
             addedFolder
               ? `${addedFolder.path} added. Extensions start automatically: ${addedFolder.trust ? "yes" : "no"}.`
@@ -91,7 +92,7 @@ export function ReadyStep({ state, preset, providerSkipped, addedFolder, pairedL
         {preset !== "local" && (
           <CheckRow
             ok={!!pairedLabel}
-            title="Phone (optional)"
+            title={i18nT("setup.readyStep.phoneOptional", undefined, "Phone (optional)")}
             detail={pairedLabel ? `${pairedLabel} is paired.` : preset === "anywhere" && !tunnelOn ? "Optional. Pair later in Security & access › Devices once the tunnel is on." : "Optional. Not counted in setup."}
             fix="Pair"
             onFix={() => onGo("phone")}
@@ -99,7 +100,7 @@ export function ReadyStep({ state, preset, providerSkipped, addedFolder, pairedL
         )}
       </ul>
       {!can && (
-        <div className="mt-3"><SettingsNotice tone="warning">Connect a model and add a folder to start a session. Both are one click from here.</SettingsNotice></div>
+        <div className="mt-3"><SettingsNotice tone="warning">{i18nT("setup.readyStep.connectAModelAndAdd", undefined, "Connect a model and add a folder to start a session. Both are one click from here.")}</SettingsNotice></div>
       )}
       <div className="mt-4">
         {started ? (

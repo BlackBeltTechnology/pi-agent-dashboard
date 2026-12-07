@@ -2,7 +2,7 @@ import { createContext, type ReactNode, useContext, useEffect, useRef } from "re
 import { HelpTip } from "./HelpTip.js";
 
 /** Field id a search pick asked to highlight: a `Row` whose `testId` matches rings + scrolls. */
-export const FlashCtx = createContext<string | null>(null);
+const FlashCtx = createContext<string | null>(null);
 
 export type NoteTone = "warning" | "error" | "info" | "success" | "muted";
 const NOTE_TONE: Record<NoteTone, string> = {

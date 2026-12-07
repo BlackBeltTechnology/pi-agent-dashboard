@@ -23,7 +23,7 @@ export function hasGuardConfig(config: Config): boolean {
 
 export type ListenMode = "local" | "all" | "specific";
 
-export function bindHostToMode(host: string): ListenMode {
+function bindHostToMode(host: string): ListenMode {
   if (host === "127.0.0.1") return "local";
   if (host === "0.0.0.0") return "all";
   return "specific";

@@ -12,6 +12,7 @@ import { revokeAccessEntry } from "../../../lib/access-grants/access-grants-api.
 import type { AccessEntry } from "../../../lib/access-grants/access-grants-types.js";
 import { clearRefusal } from "../../../lib/access-grants/access-prompts-api.js";
 import type { AccessPromptsView, VerdictView } from "../../../lib/access-grants/access-prompts-types.js";
+import { t as i18nT } from "../../../lib/i18n/i18n.js";
 import { ConfirmDialog, ItemRow, type MenuAction, Section } from "../kit/index.js";
 import { leafName, pathCovers, shortPath } from "./FolderAccessData.js";
 
@@ -80,7 +81,7 @@ export function FolderGrantsSection({ entries, folderCwd, onChanged }: { entries
   };
   return (
     <Section title={`Folders pi can use · ${shown.length}`} testId="grants" help="pi can read and edit these folders and everything below them without asking.">
-      {shown.length === 0 && <div className="text-[13px] text-[var(--text-secondary)]" data-testid="grants-empty">No folder yet. pi asks the first time it needs one.</div>}
+      {shown.length === 0 && <div className="text-[13px] text-[var(--text-secondary)]" data-testid="grants-empty">{i18nT("settings.folderAccessLists.noFolderYetPiAsks", undefined, "No folder yet. pi asks the first time it needs one.")}</div>}
       {shown.map((g) => {
         const menu: MenuAction[] = [];
         if (g.write && g.read) menu.push({ label: "Change to read only", onSelect: () => void run(g.subject, [g.write as AccessEntry]) });
@@ -142,7 +143,7 @@ export function RecentQuestionsSection({ view, folderCwd, onChanged }: { view: A
     setForgotten((f) => [...f, r.key]);
   };
   return (
-    <Section title="Recent questions" testId="asks" help="The last answers you gave. Forgetting one means pi asks again.">
+    <Section title={i18nT("settings.folderAccessLists.recentQuestions", undefined, "Recent questions")} testId="asks" help={i18nT("settings.folderAccessLists.theLastAnswersYouGave", undefined, "The last answers you gave. Forgetting one means pi asks again.")}>
       {rows.length === 0 && <div className="text-[13px] text-[var(--text-secondary)]" data-testid="asks-empty">pi has not asked anything yet.</div>}
       {rows.map((r) => (
         <div key={r.key}>
@@ -175,7 +176,7 @@ export function OtherGrantsSection({ entries, onChanged }: { entries: AccessEntr
   };
   return (
     <Section title={`Other grants · ${rows.length}`} testId="others" help="Websites, knowledge base sources and preview addresses you have allowed. Remove asks first.">
-      {rows.length === 0 && <div className="text-[13px] text-[var(--text-secondary)]" data-testid="others-empty">Nothing else is allowed.</div>}
+      {rows.length === 0 && <div className="text-[13px] text-[var(--text-secondary)]" data-testid="others-empty">{i18nT("settings.folderAccessLists.nothingElseIsAllowed", undefined, "Nothing else is allowed.")}</div>}
       {rows.map((r) => (
         <div key={r.id}>
           <ItemRow testId={`other-${r.entry.store}`} icon={mdiShieldCheckOutline} title={r.title} meta={r.meta} menu={[{ label: "Remove", danger: true, onSelect: () => setConfirm(r) }]} />

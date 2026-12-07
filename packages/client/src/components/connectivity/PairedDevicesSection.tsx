@@ -410,7 +410,7 @@ export function PairedDevicesSection() {
     } catch (e: any) {
       // Shown under the device's own row; the row stays listed.
       setConfirmId(null);
-      setUnpairError({ id, message: `Unpair failed: ${e?.message ?? "failed to revoke"}` });
+      setUnpairError({ id, message: i18nT("settings.pairedDevices.unpairFailed", { error: e?.message ?? "failed to revoke" }, "Unpair failed: {error}") });
     } finally {
       setRevoking(null);
     }

@@ -2,7 +2,7 @@
 import { vi } from "vitest";
 import { publishSetupEnv, resetSetupEnv, type SetupEnv } from "../setup-env-store.js";
 
-export interface Call { url: string; method: string; body?: any }
+interface Call { url: string; method: string; body?: any }
 
 const headers = { get: (k: string) => (k.toLowerCase() === "content-type" ? "application/json" : null) };
 export const ok = (data: unknown, status = 200) => Promise.resolve({ ok: true, status, headers, json: () => Promise.resolve(data) });

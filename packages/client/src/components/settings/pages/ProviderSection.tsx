@@ -62,8 +62,3 @@ export function ProviderSection({ providerKey, provider, onChange }: {
   );
 }
 
-export type TestState =
-  | { kind: "idle" }
-  | { kind: "testing" }
-  | { kind: "ok"; modelCount: number; sample: string[] }
-  | { kind: "err"; status?: number; message: string };

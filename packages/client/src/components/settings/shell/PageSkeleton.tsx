@@ -1,8 +1,9 @@
+import { t as i18nT } from "../../../lib/i18n/i18n.js";
 /** Skeleton of a page's sections while its data loads (never a full-panel "Loading settings…"). */
 export function PageSkeleton() {
   const bar = "rounded bg-[var(--bg-tertiary)] motion-safe:animate-pulse";
   return (
-    <div data-testid="settings-page-skeleton" role="status" aria-busy="true" aria-label="Loading">
+    <div data-testid="settings-page-skeleton" role="status" aria-busy="true" aria-label={i18nT("settings.pageSkeleton.loading", undefined, "Loading")}>
       {[0, 1].map((s) => (
         <div key={s} className="mb-6">
           <div className={`mb-2 h-4 w-32 ${bar}`} />

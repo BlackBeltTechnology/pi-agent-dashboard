@@ -35,11 +35,6 @@ type ProvenanceFilter = (typeof PROVENANCE_VALUES)[number];
 
 export type ResourceType = keyof typeof TYPE_TO_KEY;
 
-/** Count resources of a type across the given scopes (loose + package-contributed). */
-export function countResources(data: PiResourcesResult, type: ResourceType, scopes: ResourceScope[]): number {
-  return collect(data, type, scopes).length;
-}
-
 interface FlatItem {
   scope: ResourceScope;
   packageName?: string;

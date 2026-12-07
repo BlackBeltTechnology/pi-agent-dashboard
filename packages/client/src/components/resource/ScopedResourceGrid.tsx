@@ -32,7 +32,7 @@ import type { ResourceType } from "./ResourceCardGrid.js";
 import { ResourceGridPanel } from "./ResourceGridPanel.js";
 
 /** The five resource pages, and the resource type each one renders. */
-export const RESOURCE_PAGE_TYPE = {
+const RESOURCE_PAGE_TYPE = {
   skills: "skill",
   agents: "agent",
   extensions: "extension",

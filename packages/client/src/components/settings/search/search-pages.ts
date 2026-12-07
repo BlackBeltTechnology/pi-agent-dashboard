@@ -7,7 +7,7 @@ import type { RailModel } from "../shell/rail-model.js";
 import { SETUP_PAGE, type SearchPage } from "./settings-search.js";
 
 /** Group heading + page title of the Get started steps. */
-export const SETUP_GROUP_LABEL = "Get started";
+const SETUP_GROUP_LABEL = "Get started";
 
 /** Settings search pages: every rail item, grouped as the rail shows them. */
 export function settingsSearchPages(model: RailModel, setupLabel: string = SETUP_GROUP_LABEL): SearchPage[] {

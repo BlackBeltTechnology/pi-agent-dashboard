@@ -21,6 +21,7 @@ import {
 import type { AccessPromptsView, PendingPromptView } from "../../../lib/access-grants/access-prompts-types.js";
 import { useHasGrantChannel } from "../../../lib/access-grants/grant-channel.js";
 import { provisionPromptStore } from "../../../lib/access-grants/provision-prompt-store.js";
+import { t as i18nT } from "../../../lib/i18n/i18n.js";
 import { BTN, ItemRow, Section } from "../kit/index.js";
 import { Switch } from "../kit/Switch.js";
 import { leafName, shortPath } from "./FolderAccessData.js";
@@ -97,7 +98,7 @@ export function WaitingSection({ view, onChanged }: { view: AccessPromptsView | 
   return (
     <Section title={`Waiting for you · ${count}`} testId="requests"
       help="A project can list the folders it needs in its .pi/access.json, and a session can ask for a file. Nothing is allowed until you say so.">
-      {count === 0 && <div className="text-[13px] text-[var(--text-secondary)]" data-testid="requests-empty">Nothing is waiting.</div>}
+      {count === 0 && <div className="text-[13px] text-[var(--text-secondary)]" data-testid="requests-empty">{i18nT("settings.waitingSection.nothingIsWaiting", undefined, "Nothing is waiting.")}</div>}
       {pending.map((p) => (
         <ItemRow key={p.promptId} testId={`access-request-${p.promptId}`} icon={mdiClockOutline} title={pendingTitle(p)} meta={`pi is asking in a session · ${ago(p.recordedAt)}`}
           action={<button type="button" className={BTN} data-testid={`access-allow-${p.promptId}`} disabled={busy} onClick={() => answer(p, p.copy.mode === "held" ? "allow-once" : "allow-always")}>Allow</button>}

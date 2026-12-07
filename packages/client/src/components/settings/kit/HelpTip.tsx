@@ -1,6 +1,7 @@
 import { mdiHelpCircleOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { t as i18nT } from "../../../lib/i18n/i18n.js";
 
 /**
  * "?" button + tooltip (WCAG 1.4.13: opens on hover AND keyboard focus AND tap, stays while the
@@ -54,7 +55,7 @@ export function HelpTip({ label, children, keyName, def, align = "left" }: {
           {(keyName || def != null) && (
             <span className="mt-1.5 flex flex-col gap-0.5 border-t border-[var(--border-secondary)] pt-1.5 text-[11px] text-[var(--text-secondary)]">
               {keyName && <span>Setting <code className="font-mono text-[var(--text-primary)]">{keyName}</code></span>}
-              {def != null && <span>Default <span className="text-[var(--text-primary)]">{def}</span></span>}
+              {def != null && <span>{i18nT("settings.helpTip.default", undefined, "Default")} <span className="text-[var(--text-primary)]">{def}</span></span>}
             </span>
           )}
         </span>

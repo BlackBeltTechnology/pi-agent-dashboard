@@ -11,6 +11,7 @@ import { mdiChevronDown, mdiChevronRight, mdiLoading, mdiLock } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { useState } from "react";
 import { LOCAL_PROOF_COMMAND } from "../../hooks/useNetworkDenied.js";
+import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { copyText } from "../../lib/util/clipboard.js";
 
 export function LockoutScreen({ expired = false, unlocked = false }: { expired?: boolean; unlocked?: boolean }) {
@@ -20,9 +21,9 @@ export function LockoutScreen({ expired = false, unlocked = false }: { expired?:
     <div className="flex h-[100dvh] items-center justify-center overflow-y-auto bg-[var(--bg-primary)] p-6 text-[var(--text-primary)]" data-testid="lockout">
       <div className="w-full max-w-[520px]">
         <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-[var(--bg-tertiary)] text-[var(--accent-primary)]"><Icon path={mdiLock} size={1} aria-hidden /></div>
-        <h1 className="text-xl font-semibold">Open the dashboard on this computer</h1>
-        <p className="mt-1 text-[13px] text-[var(--text-secondary)]">Run this once in a terminal on the computer where pi runs.</p>
-        {expired && <div className="mt-4"><SettingsNotice tone="warning" testId="lock-expired">Your access expired. Run the command again.</SettingsNotice></div>}
+        <h1 className="text-xl font-semibold">{i18nT("ui.lockoutScreen.openTheDashboardOnThis", undefined, "Open the dashboard on this computer")}</h1>
+        <p className="mt-1 text-[13px] text-[var(--text-secondary)]">{i18nT("ui.lockoutScreen.runThisOnceInA", undefined, "Run this once in a terminal on the computer where pi runs.")}</p>
+        {expired && <div className="mt-4"><SettingsNotice tone="warning" testId="lock-expired">{i18nT("ui.lockoutScreen.yourAccessExpiredRunThe", undefined, "Your access expired. Run the command again.")}</SettingsNotice></div>}
         <div className="mt-4 rounded-xl border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-4">
           <div className="flex items-center gap-3">
             <code data-testid="lock-command" className="min-w-0 flex-1 select-all rounded-md bg-[var(--bg-primary)] px-3 py-2.5 font-mono text-[14px]">{LOCAL_PROOF_COMMAND}</code>

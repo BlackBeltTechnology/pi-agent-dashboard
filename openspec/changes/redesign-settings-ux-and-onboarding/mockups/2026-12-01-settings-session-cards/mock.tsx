@@ -310,9 +310,9 @@ const mock: Mock = {
   category: "Settings",
   change: "redesign-settings-ux-and-onboarding",
   locate: {
-    page: <SettingsPage path="/settings/general?scroll=card-sections-settings" />, fixtures, width: 1200, height: 760,
-    script: [{ say: "Session card sections on General", target: '[data-testid="card-sections-settings"]', act: "spot" }],
-    phone: { page: <SettingsPage path="/settings/general?scroll=card-sections-settings" />, fixtures, script: [{ say: "Session card sections on General", target: '[data-testid="card-sections-settings"]', act: "spot" }] },
+    page: <SettingsPage path="/settings/session-cards" />, fixtures, width: 1200, height: 760,
+    script: [{ say: "Session card sections (Workspace › Session cards)", target: '[data-testid="card-sections-settings"]', act: "spot" }],
+    phone: { page: <SettingsPage path="/settings/session-cards" />, fixtures, script: [{ say: "Session card sections (Workspace › Session cards)", target: '[data-testid="card-sections-settings"]', act: "spot" }] },
   },
   frames: [
     {

@@ -3,7 +3,7 @@
  * before anything is saved. "Other provider" opens the Providers Add provider dialog instead.
  * See change: redesign-settings-ux-and-onboarding (tasks 17.2).
  */
-export type SetupProviderId = "anthropic" | "claude-oauth" | "openai" | "google" | "openrouter" | "ollama";
+type SetupProviderId = "anthropic" | "claude-oauth" | "openai" | "google" | "openrouter" | "ollama";
 
 export interface SetupProviderCard {
   id: SetupProviderId;
@@ -36,6 +36,6 @@ export const SETUP_PROVIDERS: readonly SetupProviderCard[] = [
 
 export const OLLAMA_ADDRESS = "http://localhost:11434";
 
-export function setupProviderCard(id: string): SetupProviderCard | undefined {
+function setupProviderCard(id: string): SetupProviderCard | undefined {
   return SETUP_PROVIDERS.find((p) => p.id === id);
 }

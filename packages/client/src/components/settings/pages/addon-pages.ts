@@ -10,7 +10,7 @@
 import type { SettingsPromotion } from "../../../lib/settings-promotions.js";
 
 /** Plugins whose settings live on a built-in page: never an Add-on settings entry. */
-export const BUILT_IN_HOME_PLUGINS: ReadonlySet<string> = new Set(["roles", "skill-atlas"]);
+const BUILT_IN_HOME_PLUGINS: ReadonlySet<string> = new Set(["roles", "skill-atlas"]);
 
 interface AddonRowLike {
   id: string;

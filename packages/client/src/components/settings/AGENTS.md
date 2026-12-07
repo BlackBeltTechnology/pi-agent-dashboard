@@ -20,7 +20,7 @@ Files in this directory. One row per source file. See change: fold-oversized-age
 | `LazySettingsPanel.tsx` | `React.lazy` wrapper of `SettingsPanel` (type-only import of the real module). → see `LazySettingsPanel.tsx.AGENTS.md` |
 | `ModelProxySection.tsx` | Settings panel section for model proxy. Exports `ModelProxySection`, `ModelProxyConfig`. → see `ModelProxySection.tsx.AGENTS.md` |
 | `ModelSelector.tsx` | Variant C: grouped by provider only (no separate favorites group), per-row star toggle, capability badges… → see `ModelSelector.tsx.AGENTS.md` |
-| `NetworkTrustParts.tsx` | Security ▸ Network access parts: `NetworkTrustModeRadio` (native radios in `role=radiogroup`; testids… → see `NetworkTrustParts.tsx.AGENTS.md` |
+| `NetworkTrustParts.tsx` | Security ▸ Network access parts: `NetworkTrustNotices`, `PairRefusedPeer` (mode radio deleted)… → see `NetworkTrustParts.tsx.AGENTS.md` |
 | `OAuthFlowView.tsx` | Generic OAuth flow body extracted from `SignInPane`: authUrl link, device code + countdown… → see `OAuthFlowView.tsx.AGENTS.md` |
 | `PaneShell.tsx` | Titled one-pane `Dialog` (title, footer Back/`backLabel` + action, `size` sm/md)… → see `PaneShell.tsx.AGENTS.md` |
 | `PiSettingsJsonEditor.tsx` | Lazy Monaco JSON editor (`language="json"`) for the whole pi `settings.json`; shared `monaco-setup` +… → see `PiSettingsJsonEditor.tsx.AGENTS.md` |
@@ -54,7 +54,7 @@ Files in this directory. One row per source file. See change: fold-oversized-age
 | `ThinkingLevelSelector.tsx` | Thinking-level picker. Optional prop `supportedLevels` filters `THINKING_LEVELS` to supported set (canonical… → see `ThinkingLevelSelector.tsx.AGENTS.md` |
 | `NodeRuntimeSection.tsx` | Settings → Developer Node family picker (mounted between `PiRuntimeSection` and `ToolsSection`). → see `NodeRuntimeSection.tsx.AGENTS.md` |
 | `ToolsSection.tsx` | Settings → General → **Tools** section. One row per registered tool: status badge, source, truncated path,… → see `ToolsSection.tsx.AGENTS.md` |
-| `TrustedNetworksSection.tsx` | Network trust section (Security & access › Devices): mode radio, trusted list, block-event banner,… → see `TrustedNetworksSection.tsx.AGENTS.md` |
+| `TrustedNetworksSection.tsx` | Network trust helpers (Security & access › Devices): trusted list ops, block-event banner,… → see `TrustedNetworksSection.tsx.AGENTS.md` |
 | `__tests__/AccessProvisioningSection.test.tsx` | E26 `Provisioned` + `requested for /w/app` + revoke vs agent-prompt/prompt labels; F3 no capability → listed… → see `__tests__/AccessProvisioningSection.test.tsx.AGENTS.md` |
 | `__tests__/PiTrustMirrorSection.test.tsx` | #F1 live rows/legend/live-query; #F2 effective list, choice PUT. See change: mirror-dashboard-trust-to-pi, mirror-dashboard-trust-live-remote. |
 | `VertexEndpointFields.tsx` | Vertex API-key Project + Region ↔ `baseUrl` (global/regional forms from… → see `VertexEndpointFields.tsx.AGENTS.md` |

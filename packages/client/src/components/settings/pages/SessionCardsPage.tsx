@@ -13,6 +13,7 @@ import { cardSectionFolderKey, countFolderOverrides, getFolderOverride, resolveC
 import type { GroupByMode } from "@blackbelt-technology/pi-dashboard-shared/session-group-by.js";
 import { useEffect, useMemo, useRef } from "react";
 import { useLocation, useSearch } from "wouter";
+import { t as i18nT } from "../../../lib/i18n/i18n.js";
 import { type CardSectionMeta, useOfferedCardSections } from "../../../lib/session/card-section-meta.js";
 import { inferPlatform, pathKey } from "../../../lib/session/session-grouping.js";
 import { explicitGroupBy } from "../../../lib/session/session-lanes.js";
@@ -115,8 +116,8 @@ function FolderCardRow({ m, cwd, folderKey }: { m: CardSectionMeta; cwd: string;
       status={
         <span data-testid={`card-origin-${m.id}`}>
           {override !== null
-            ? <SettingsStatusPill tone="info">Set in this folder</SettingsStatusPill>
-            : <SettingsStatusPill tone="neutral">Inherited</SettingsStatusPill>}
+            ? <SettingsStatusPill tone="info">{i18nT("settings.sessionCardsPage.setInThisFolder", undefined, "Set in this folder")}</SettingsStatusPill>
+            : <SettingsStatusPill tone="neutral">{i18nT("settings.sessionCardsPage.inherited", undefined, "Inherited")}</SettingsStatusPill>}
         </span>
       }
       help={<>{desc}{was ? ` Was "${was}".` : ""} Global is currently {globalVisible ? "Show" : "Hide"}.</>}
@@ -189,15 +190,15 @@ function FolderGroupBy() {
   const path = pathKey(cwd, platform);
   const modes: GroupByMode[] = ["none", "status", "location"];
   return (
-    <Section title="Session list" help="How this folder's sessions are grouped in the list. Use default follows the global grouping." testId="cards-group-sessions">
+    <Section title={i18nT("settings.sessionCardsPage.sessionList", undefined, "Session list")} help={i18nT("settings.sessionCardsPage.howThisFolderSSessions", undefined, "How this folder's sessions are grouped in the list. Use default follows the global grouping.")} testId="cards-group-sessions">
       <div ref={rowRef}>
       <Row
         label="Group sessions by"
         testId="folder-group-by"
         keyName="defaultGroupBy"
         status={explicit === undefined
-          ? <SettingsStatusPill tone="neutral">Inherited</SettingsStatusPill>
-          : <SettingsStatusPill tone="info">Set in this folder</SettingsStatusPill>}
+          ? <SettingsStatusPill tone="neutral">{i18nT("settings.sessionCardsPage.inherited", undefined, "Inherited")}</SettingsStatusPill>
+          : <SettingsStatusPill tone="info">{i18nT("settings.sessionCardsPage.setInThisFolder", undefined, "Set in this folder")}</SettingsStatusPill>}
       >
         <Segmented
           label="Group sessions by"

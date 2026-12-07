@@ -10,6 +10,7 @@ import { Icon } from "@mdi/react";
 import { useEffect, useState } from "react";
 import { getApiBase } from "../../lib/api/api-context.js";
 import type { WorktreeInitHook } from "../../lib/git/git-api.js";
+import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { Switch } from "../settings/kit/Switch.js";
 
 export type InitChoice = "session" | "always" | "never";
@@ -52,12 +53,12 @@ export function WorktreeInitScriptPrompt({ cwd, hook, onChoose, onClose }: {
   }, [show, text, file, cwd]);
 
   return (
-    <Dialog open title="Run this folder's setup script?" size="md" onClose={onClose} testId="hook-dialog">
+    <Dialog open title={i18nT("ui.worktreeInitScriptPrompt.runThisFolderSSetup", undefined, "Run this folder's setup script?")} size="md" onClose={onClose} testId="hook-dialog">
       <p className="text-[13px] text-[var(--text-secondary)]">{baseName(cwd)} has a script that sets up each new worktree, a separate working copy of the project.</p>
       <dl className="flex flex-col gap-2 text-[13px]">
         <div><dt className="text-[12px] font-semibold text-[var(--text-secondary)]">What runs</dt><dd><code className={CODE}>{command}</code></dd></div>
         <div><dt className="text-[12px] font-semibold text-[var(--text-secondary)]">Where it comes from</dt><dd className="text-[var(--text-primary)]">This project's own files, not pi. <code className="font-mono text-[12px] break-all">{file?.abs ?? cwd}</code></dd></div>
-        <div><dt className="text-[12px] font-semibold text-[var(--text-secondary)]">When</dt><dd className="text-[var(--text-primary)]">Each time you create a worktree.</dd></div>
+        <div><dt className="text-[12px] font-semibold text-[var(--text-secondary)]">{i18nT("ui.worktreeInitScriptPrompt.when", undefined, "When")}</dt><dd className="text-[var(--text-primary)]">{i18nT("ui.worktreeInitScriptPrompt.eachTimeYouCreateA", undefined, "Each time you create a worktree.")}</dd></div>
       </dl>
       {file && (
         <div>
@@ -67,11 +68,11 @@ export function WorktreeInitScriptPrompt({ cwd, hook, onChoose, onClose }: {
           {show && <pre data-testid="hook-script" className={`${CODE} whitespace-pre-wrap`}>{text ?? "Loading…"}</pre>}
         </div>
       )}
-      <p className="text-[12px] text-[var(--severity-warning-fg)]">It runs as you and can change anything you can. Run it only if you trust this project.</p>
+      <p className="text-[12px] text-[var(--severity-warning-fg)]">{i18nT("ui.worktreeInitScriptPrompt.itRunsAsYouAnd", undefined, "It runs as you and can change anything you can. Run it only if you trust this project.")}</p>
       <div data-testid="hook-trust" className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <div className="text-[13px] font-semibold text-[var(--text-primary)]">Trust this folder</div>
-          <p className="text-[12px] text-[var(--text-secondary)]">Starts every extension and MCP server found in this folder and below. This is wider than running the script.</p>
+          <div className="text-[13px] font-semibold text-[var(--text-primary)]">{i18nT("ui.worktreeInitScriptPrompt.trustThisFolder", undefined, "Trust this folder")}</div>
+          <p className="text-[12px] text-[var(--text-secondary)]">{i18nT("ui.worktreeInitScriptPrompt.startsEveryExtensionAndMcp", undefined, "Starts every extension and MCP server found in this folder and below. This is wider than running the script.")}</p>
           <p className={`text-[12px] ${trust ? "text-[var(--severity-warning-fg)]" : "text-[var(--text-secondary)]"}`}>
             {trust ? "pi will run any extension or server in this folder. Turn this on only for code you wrote or reviewed." : "Off. pi asks before it starts anything it finds here."}
           </p>

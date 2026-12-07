@@ -13,6 +13,7 @@ import { mdiShieldAlertOutline, mdiShieldCheckOutline } from "@mdi/js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { revokeAccessEntry } from "../../../lib/access-grants/access-grants-api.js";
 import type { AccessEntry } from "../../../lib/access-grants/access-grants-types.js";
+import { t as i18nT } from "../../../lib/i18n/i18n.js";
 import {
   DEFAULT_PI_TRUST_MIRROR_SETTINGS,
   fetchPiTrustAccess,
@@ -150,7 +151,7 @@ export function TrustedInPiSection({ entries, folderCwd, onChanged }: { entries:
                 <Switch label="Ask the running session" checked={cfg.liveQuery} onChange={(v) => patch((s) => { s.liveQuery = v; return s; })} />
               </Row>
               <Row label="Live check timeout (ms)" keyName="piTrustMirror.liveQueryTimeoutMs" def="300 local / 1000 remote" testId="mirror-live-timeout" help="Empty = default. Values are clamped to 50–1000 ms.">
-                <input aria-label="Live check timeout (ms)" inputMode="numeric" placeholder="default" className="focus-ring min-h-[32px] w-24 rounded-md border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-2 text-[13px] text-[var(--text-primary)]"
+                <input aria-label={i18nT("settings.trustedInPiSection.liveCheckTimeoutMs", undefined, "Live check timeout (ms)")} inputMode="numeric" placeholder="default" className="focus-ring min-h-[32px] w-24 rounded-md border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-2 text-[13px] text-[var(--text-primary)]"
                   value={cfg.liveQueryTimeoutMs === undefined ? "" : String(cfg.liveQueryTimeoutMs)}
                   onChange={(e) => { const raw = e.target.value.trim(); const n = Number(raw); patch((s) => { if (raw === "") delete s.liveQueryTimeoutMs; else if (Number.isFinite(n)) s.liveQueryTimeoutMs = Math.min(1000, Math.max(50, Math.round(n))); return s; }); }} />
               </Row>

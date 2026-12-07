@@ -1,6 +1,7 @@
 import { mdiCheckCircle, mdiFolderOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { useState } from "react";
+import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { TrustFolderSwitch } from "../access-grant/PiTrustCheckbox.js";
 import { BTN, BTN_PRIMARY, Row } from "../settings/kit/index.js";
 import { PinDirectoryDialog } from "../workspace/PinDirectoryDialog.js";
@@ -23,8 +24,8 @@ export function FolderStep({ state, onNotNow, onAdded }: { state: SetupState; on
 
   return (
     <div data-testid="setup-folder">
-      <h1 className={H2}>Choose your project folder</h1>
-      <p className={LEAD}>You can add more folders later.</p>
+      <h1 className={H2}>{i18nT("setup.folderStep.chooseYourProjectFolder", undefined, "Choose your project folder")}</h1>
+      <p className={LEAD}>{i18nT("setup.folderStep.youCanAddMoreFolders", undefined, "You can add more folders later.")}</p>
       <div className={`${CARD} mt-4`}>
         <div className="flex items-center gap-3">
           <Icon path={mdiFolderOutline} size={0.9} aria-hidden className="shrink-0 text-[var(--text-secondary)]" />
@@ -54,7 +55,7 @@ export function FolderStep({ state, onNotNow, onAdded }: { state: SetupState; on
               >
                 Add folder
               </button>
-              <button type="button" className={BTN} onClick={onNotNow} data-testid="setup-not-now">Not now</button>
+              <button type="button" className={BTN} onClick={onNotNow} data-testid="setup-not-now">{i18nT("setup.folderStep.notNow", undefined, "Not now")}</button>
             </>
           )}
           {!added && existing && !path && (
@@ -65,7 +66,7 @@ export function FolderStep({ state, onNotNow, onAdded }: { state: SetupState; on
       <div className={`${CARD} mt-3`}>
         <span data-testid="setup-trust-ext" className="block"><TrustFolderSwitch checked={trust} onChange={setTrust} testId="setup-trust" /></span>
       </div>
-      <p className="mt-3 text-[12px] text-[var(--text-secondary)]">No setup script in this folder, nothing else to approve.</p>
+      <p className="mt-3 text-[12px] text-[var(--text-secondary)]">{i18nT("setup.folderStep.noSetupScriptInThis", undefined, "No setup script in this folder, nothing else to approve.")}</p>
     </div>
   );
 }

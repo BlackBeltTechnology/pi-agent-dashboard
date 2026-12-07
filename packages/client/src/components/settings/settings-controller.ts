@@ -56,9 +56,9 @@ export interface SettingsPanelProps {
  * (not a literal route). Routes never start with "@@".
  * See change: fix-settings-back-to-launching-route.
  */
-export const BACK_SENTINEL = "@@back";
+const BACK_SENTINEL = "@@back";
 /** Allowlist for the external `?scroll=` value (card-sections-global-pointer D4). */
-export const SCROLL_TARGET_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const SCROLL_TARGET_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** What the Save bar shows once a save was attempted (the dirty state itself is derived). */
 export type SaveOutcome =

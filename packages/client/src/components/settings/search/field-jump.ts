@@ -7,13 +7,13 @@
  */
 import type { FieldTarget } from "./settings-search.js";
 
-export const PULSE_MS = 3000;
+const PULSE_MS = 3000;
 const PULSE_CLASSES = ["rounded-md", "outline", "outline-2", "outline-offset-2", "outline-[var(--accent-primary)]", "motion-safe:animate-pulse"];
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const timers = new WeakMap<Element, ReturnType<typeof setTimeout>>();
 
 /** The element for `target` on the open page, or null (not rendered yet / inside a closed block). */
-export function locateField(target: FieldTarget, root: ParentNode = document): HTMLElement | null {
+function locateField(target: FieldTarget, root: ParentNode = document): HTMLElement | null {
   const scope = root.querySelector('[data-testid="settings-content"]') ?? root;
   if (ID_RE.test(target.id)) {
     const byId = scope.querySelector<HTMLElement>(`[data-testid="${target.id}"]`);
@@ -26,7 +26,7 @@ export function locateField(target: FieldTarget, root: ParentNode = document): H
 }
 
 /** Highlight `el` for `PULSE_MS`. */
-export function pulseElement(el: HTMLElement): void {
+function pulseElement(el: HTMLElement): void {
   const prev = timers.get(el);
   if (prev) clearTimeout(prev);
   el.setAttribute("data-flash", "true");

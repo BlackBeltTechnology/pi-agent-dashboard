@@ -80,14 +80,14 @@ export const SETTINGS_PAGES: ReadonlyArray<SettingsPageDef> = [
 
 const PAGE_BY_ID = new Map<string, SettingsPageDef>(SETTINGS_PAGES.map((p) => [p.id, p]));
 export const findSettingsPage = (id: string): SettingsPageDef | undefined => PAGE_BY_ID.get(id);
-export const isSettingsPageId = (id: string): id is SettingsPageId => PAGE_BY_ID.has(id);
+const isSettingsPageId = (id: string): id is SettingsPageId => PAGE_BY_ID.has(id);
 
 /** First open with nothing remembered. */
 export const DEFAULT_SETTINGS_PAGE: SettingsPageId = "providers";
 
 /** Library tabs (`/settings/library/<tab>`); an unknown tab opens Skills. */
 export const LIBRARY_TABS = ["skills", "agents", "prompts", "themes"] as const;
-export type LibraryTab = (typeof LIBRARY_TABS)[number];
+type LibraryTab = (typeof LIBRARY_TABS)[number];
 
 /** `/settings/services/runtimes` selects the Runtimes tab (the sub-segment is otherwise a service id). */
 export const SERVICES_RUNTIMES_TAB = "runtimes";

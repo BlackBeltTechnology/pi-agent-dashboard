@@ -13,7 +13,7 @@ export interface ProviderConfig {
   name?: string;
 }
 
-export interface AuthConfig {
+interface AuthConfig {
   secret: string;
   providers: Record<string, ProviderConfig>;
   allowedUsers?: string[];
@@ -249,7 +249,7 @@ export const CONFIG_FIELD_PAGE: Record<string, string> = {
 };
 
 /** Two-segment attribution for `auth.*`: where each field is rendered. */
-export const CONFIG_AUTH_FIELD_PAGE: Record<string, string> = {
+const CONFIG_AUTH_FIELD_PAGE: Record<string, string> = {
   bypassHosts: "devices",
   bypassUrls: "security-overview",
 };

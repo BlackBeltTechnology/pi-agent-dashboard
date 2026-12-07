@@ -8,6 +8,7 @@ import { mdiCellphone, mdiMonitor, mdiPlus, mdiWeb } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
+import { t as i18nT } from "../../../lib/i18n/i18n.js";
 import { AllowedHostsSection } from "../AllowedHostsSection.js";
 import { Advanced, BTN, BTN_PRIMARY, CONTROL, HelpTip, OptionCard, OverflowMenu, Row, Section } from "../kit/index.js";
 import { applyPreset, type PresetId, presetChanges, presetFromConfig, signInConfigured, TRUST_PRESETS } from "../trust-presets.js";
@@ -40,7 +41,7 @@ function posture(saved: PresetId, o: { hostGate: string; signIn: boolean; gateOn
 }
 
 /** A path that skips sign-in must be a specific path prefix: "/" alone would skip sign-in for every request. */
-export function validateBypassPath(v: string): string | null {
+function validateBypassPath(v: string): string | null {
   if (!v.startsWith("/")) return "Start the path with /, for example /webhooks/github.";
   if (v === "/" || v === "/*") return "That would skip sign-in for every request. Enter a specific path.";
   return null;
@@ -123,13 +124,13 @@ export function SecurityOverviewPage() {
     <>
       <section className="mb-6" data-testid="who-can-reach">
         <div className="mb-2 flex min-h-[24px] items-center gap-1.5">
-          <h3 className="text-[13px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">Who can reach this dashboard</h3>
-          <HelpTip label="Who can reach this dashboard" keyName="bindHost, network.trustMode, tunnel.enabled, hostGate.mode">Each answer sets the listen address, device pairing, the tunnel and the host check together, so the settings behind it are filled in for you.</HelpTip>
+          <h3 className="text-[13px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">{i18nT("settings.securityOverviewPage.whoCanReachThisDashboard", undefined, "Who can reach this dashboard")}</h3>
+          <HelpTip label={i18nT("settings.securityOverviewPage.whoCanReachThisDashboard", undefined, "Who can reach this dashboard")} keyName="bindHost, network.trustMode, tunnel.enabled, hostGate.mode">{i18nT("settings.securityOverviewPage.eachAnswerSetsTheListen", undefined, "Each answer sets the listen address, device pairing, the tunnel and the host check together, so the settings behind it are filled in for you.")}</HelpTip>
         </div>
-        <div role="radiogroup" aria-label="Who can reach this dashboard" className="flex flex-col gap-2">
+        <div role="radiogroup" aria-label={i18nT("settings.securityOverviewPage.whoCanReachThisDashboard", undefined, "Who can reach this dashboard")} className="flex flex-col gap-2">
           {TRUST_PRESETS.map((p) => (
             <OptionCard key={p.id} testId={`preset-${p.id}`} selected={sel === p.id} icon={ICONS[p.id]} title={p.title} summary={p.summary}
-              badge={saved === p.id ? <SettingsStatusPill tone="success">In use</SettingsStatusPill> : undefined}
+              badge={saved === p.id ? <SettingsStatusPill tone="success">{i18nT("settings.securityOverviewPage.inUse", undefined, "In use")}</SettingsStatusPill> : undefined}
               details={<ul className="list-disc pl-4">{p.changes.map((c) => <li key={c}>{c}</li>)}</ul>}
               onSelect={() => update((c) => applyPreset(c, p.id))} />
           ))}
@@ -138,12 +139,12 @@ export function SecurityOverviewPage() {
 
       {dirty && (
         <div data-testid="preset-preview">
-          <Section title="What will change when you save">
+          <Section title={i18nT("settings.securityOverviewPage.whatWillChangeWhenYou", undefined, "What will change when you save")}>
             {rows.map(([k, from, to]) => (
               <Row key={k} label={k}><span className="text-[13px]"><span className="text-[var(--text-secondary)] line-through">{from}</span> → <strong className="text-[var(--text-primary)]">{to}</strong></span></Row>
             ))}
           </Section>
-          {sel === "phone" && <SettingsNotice tone="info" className="mb-6">After saving, pair your phone with a QR code.</SettingsNotice>}
+          {sel === "phone" && <SettingsNotice tone="info" className="mb-6">{i18nT("settings.securityOverviewPage.afterSavingPairYourPhone", undefined, "After saving, pair your phone with a QR code.")}</SettingsNotice>}
           {needsSignIn && (
             <SettingsNotice tone="warning" className="mb-6" actions={<button type="button" className={BTN} data-testid="open-remote-access" onClick={() => go("remote-access")}>Set up sign-in</button>}>Set up sign-in first.</SettingsNotice>
           )}
@@ -155,7 +156,7 @@ export function SecurityOverviewPage() {
         </SettingsNotice>
       )}
 
-      <Section title="Effective posture" help="What is true right now, layer by layer. Change opens the page that controls it." testId="posture">
+      <Section title={i18nT("settings.securityOverviewPage.effectivePosture", undefined, "Effective posture")} help={i18nT("settings.securityOverviewPage.whatIsTrueRightNow", undefined, "What is true right now, layer by layer. Change opens the page that controls it.")} testId="posture">
         {layers.map((l) => (
           <Row key={l.id} label={l.name} help={l.why} testId={`posture-${l.id}`}>
             <SettingsStatusPill tone={l.tone}>{l.pill}</SettingsStatusPill>
@@ -167,9 +168,9 @@ export function SecurityOverviewPage() {
       <Advanced count={6}>
         <div className="flex flex-col divide-y divide-[var(--border-secondary)] [&>*]:py-2.5">
           <Row label="Host check" keyName="hostGate.mode" help="Refuses requests that arrive under a host name not on the list. This is what stops DNS rebinding. Report only just logs." testId="host-check-mode">
-            <select aria-label="Host check" className={CONTROL} value={config.hostGate?.mode ?? "enforce"} onChange={(e) => update((c) => { c.hostGate = { mode: e.target.value as "enforce" | "report" }; })}>
+            <select aria-label={i18nT("settings.securityOverviewPage.hostCheck", undefined, "Host check")} className={CONTROL} value={config.hostGate?.mode ?? "enforce"} onChange={(e) => update((c) => { c.hostGate = { mode: e.target.value as "enforce" | "report" }; })}>
               <option value="enforce">Enforce (recommended)</option>
-              <option value="report">Report only</option>
+              <option value="report">{i18nT("settings.securityOverviewPage.reportOnly", undefined, "Report only")}</option>
             </select>
           </Row>
           <ListEditor testId="allowed-hosts-editor" label="Extra allowed host names" keyName="allowedHosts" items={config.allowedHosts ?? []} onChange={(hosts) => update((c) => { c.allowedHosts = hosts; })} addLabel="Add host name" empty="None added. Local hosts need no entry."
@@ -181,26 +182,26 @@ export function SecurityOverviewPage() {
           </Row>
           <Row label="Trusted Types" keyName="security.trustedTypes" help="Blocks risky script injection in the browser. Enforce without testing can break pages, so it starts as report only.">
             {config.trustedTypesEnvOverride
-              ? <>{envChip("PI_DASHBOARD_TRUSTED_TYPES", "tt-env-chip")}<SettingsStatusPill tone="info">Set by environment</SettingsStatusPill></>
+              ? <>{envChip("PI_DASHBOARD_TRUSTED_TYPES", "tt-env-chip")}<SettingsStatusPill tone="info">{i18nT("settings.securityOverviewPage.setByEnvironment", undefined, "Set by environment")}</SettingsStatusPill></>
               : (
-                <select aria-label="Trusted Types" className={CONTROL} value={String(config.security?.trustedTypes ?? "default")}
+                <select aria-label={i18nT("settings.securityOverviewPage.trustedTypes", undefined, "Trusted Types")} className={CONTROL} value={String(config.security?.trustedTypes ?? "default")}
                   onChange={(e) => update((c) => {
                     const { trustedTypes: _drop, ...rest } = c.security ?? {};
                     c.security = e.target.value === "default" ? rest : { ...rest, trustedTypes: e.target.value as "off" | "report" | "enforce" };
                   })}>
                   <option value="default">Default (report only)</option>
-                  <option value="enforce">Enforce</option>
+                  <option value="enforce">{i18nT("settings.securityOverviewPage.enforce", undefined, "Enforce")}</option>
                   <option value="off">Off</option>
                 </select>
               )}
           </Row>
           <Row label="Content Security Policy" help="Which scripts and sites a page may load. The environment decides it; it cannot be changed here." testId="csp">
-            {envChip("PI_DASHBOARD_CSP", "csp-env-chip")}<SettingsStatusPill tone="info">Set by environment</SettingsStatusPill>
+            {envChip("PI_DASHBOARD_CSP", "csp-env-chip")}<SettingsStatusPill tone="info">{i18nT("settings.securityOverviewPage.setByEnvironment", undefined, "Set by environment")}</SettingsStatusPill>
           </Row>
           <ListEditor testId="bypass-urls-editor" validate={validateBypassPath} label="Paths that skip sign-in" keyName="auth.bypassUrls" items={config.auth?.bypassUrls ?? []}
             onChange={(urls) => update((c) => { if (!c.auth) c.auth = { secret: "", providers: {} }; c.auth.bypassUrls = urls; })} addLabel="Add path" empty="None. Every request needs sign-in or pairing."
             help="Requests to these paths are not checked. Add one only for webhooks you trust, such as /webhooks/github." />
-          <Row label="Trust whole networks" status={<SettingsStatusPill tone="warning">Legacy</SettingsStatusPill>} help={`Today: ${config.network?.trustMode === "legacy" ? "on" : "off"}. Pairing each device is used instead. The switch and the network list live in Devices › Advanced.`}>
+          <Row label={i18nT("settings.securityOverviewPage.trustWholeNetworks", undefined, "Trust whole networks")} status={<SettingsStatusPill tone="warning">{i18nT("settings.securityOverviewPage.legacy", undefined, "Legacy")}</SettingsStatusPill>} help={`Today: ${config.network?.trustMode === "legacy" ? "on" : "off"}. Pairing each device is used instead. The switch and the network list live in Devices › Advanced.`}>
             <button type="button" className={TEXT_BTN} onClick={() => go("devices")}>Open Devices</button>
           </Row>
         </div>

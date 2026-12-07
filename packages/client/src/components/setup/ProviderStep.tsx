@@ -4,6 +4,7 @@ import { Icon } from "@mdi/react";
 import { useRef, useState } from "react";
 import { PROVIDER_AUTH_EVENT } from "../../hooks/useProvidersReady.js";
 import { refreshProviderModels } from "../../lib/api/providers-api.js";
+import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { BTN, BTN_PRIMARY, CONTROL, OptionCard, Row } from "../settings/kit/index.js";
 import { ProviderAuthSection } from "../settings/ProviderAuthSection.js";
 import { probeProvider, saveTestedCredential } from "./setup-api.js";
@@ -79,9 +80,9 @@ export function ProviderStep({ state }: { state: SetupState }) {
 
   return (
     <div data-testid="setup-provider">
-      <h1 className={H2}>Connect a model</h1>
-      <p className={LEAD}>We test it before saving, so a typo never counts as done.</p>
-      <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Model provider">
+      <h1 className={H2}>{i18nT("setup.providerStep.connectAModel", undefined, "Connect a model")}</h1>
+      <p className={LEAD}>{i18nT("setup.providerStep.weTestItBeforeSaving", undefined, "We test it before saving, so a typo never counts as done.")}</p>
+      <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label={i18nT("setup.providerStep.modelProvider", undefined, "Model provider")}>
         {SETUP_PROVIDERS.map((x) => (
           <OptionCard key={x.id} testId={`provider-${x.id}`} selected={selected === x.id} onSelect={() => select(x.id)} title={x.name} summary={x.sub} />
         ))}
@@ -111,7 +112,7 @@ export function ProviderStep({ state }: { state: SetupState }) {
               <button type="button" className={BTN} data-testid="setup-change-other" onClick={() => setHost({ initial: null })}>Change</button>
             </>
           ) : (
-            <span className="text-[13px] text-[var(--text-secondary)]">Pick a provider in the dialog to connect it.</span>
+            <span className="text-[13px] text-[var(--text-secondary)]">{i18nT("setup.providerStep.pickAProviderInThe", undefined, "Pick a provider in the dialog to connect it.")}</span>
           )}
         </div>
       ) : card ? (
@@ -150,10 +151,10 @@ export function ProviderStep({ state }: { state: SetupState }) {
                 {test === "testing" ? <><Spinner />Testing…</> : "Test & save"}
               </button>
             )}
-            {test === "idle" && !showOk && !isStored && (card.kind !== "key" || key) && <span data-testid="setup-not-tested" className="text-[12px] text-[var(--text-secondary)]">Not tested</span>}
+            {test === "idle" && !showOk && !isStored && (card.kind !== "key" || key) && <span data-testid="setup-not-tested" className="text-[12px] text-[var(--text-secondary)]">{i18nT("setup.providerStep.notTested", undefined, "Not tested")}</span>}
             {isStored && !live && !key && test !== "testing" && (
               <>
-                <span data-testid="setup-not-tested" className="text-[12px] text-[var(--text-secondary)]">Not tested</span>
+                <span data-testid="setup-not-tested" className="text-[12px] text-[var(--text-secondary)]">{i18nT("setup.providerStep.notTested", undefined, "Not tested")}</span>
                 <button type="button" className={BTN} data-testid="setup-retest" onClick={() => void retestStored()}>Test</button>
               </>
             )}

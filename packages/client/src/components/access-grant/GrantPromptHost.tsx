@@ -38,7 +38,7 @@ export interface GrantPromptHostProps {
 }
 
 /** Filesystem denials of one project root (same plane, action and mode) are ONE prompt; others stand alone. */
-export function groupOf(queue: readonly GrantRequestMessage[]): GrantRequestMessage[] {
+function groupOf(queue: readonly GrantRequestMessage[]): GrantRequestMessage[] {
   const first = queue[0];
   if (!first) return [];
   if (first.plane !== "filesystem" || !first.groupRoot) return [first];

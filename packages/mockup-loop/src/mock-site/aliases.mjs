@@ -15,7 +15,7 @@ const EXTS = ["", ".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs"];
 const escapeRe = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
 /** JSON with comments and trailing commas (tsconfig). @param {string} text */
-export function parseJsonc(text) {
+function parseJsonc(text) {
   const clean = text.replace(/("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\/|,(?=\s*[}\]])/g, (_m, str) => str ?? "");
   return JSON.parse(clean);
 }

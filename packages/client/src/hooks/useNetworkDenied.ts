@@ -30,7 +30,7 @@ export interface NetworkDenied {
 }
 
 /** Re-probe cadence while the lockout screen shows, so it unlocks itself soon after `pi-dashboard open`. */
-export const LOCKOUT_POLL_MS = 2_000;
+const LOCKOUT_POLL_MS = 2_000;
 
 export interface UseNetworkDeniedOptions {
   /** Re-probe cadence while offline. Default 10 s. */

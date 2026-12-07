@@ -80,7 +80,7 @@ export function StopAskingSection({ base, fixedCwd, durations, available }: {
     : trustNote ?? undefined;
 
   return (
-    <Section title="Stop asking" testId="yolo"
+    <Section title={i18nT("settings.stopAskingSection.stopAsking", undefined, "Stop asking")} testId="yolo"
       help="For a set time, pi stops asking before it uses files in the folder you pick. Sudo and other folders still ask. It ends by itself.">
       {session ? (
         <ItemRow testId="yolo-running" icon={mdiTimerSandEmpty}
@@ -91,16 +91,16 @@ export function StopAskingSection({ base, fixedCwd, durations, available }: {
       ) : (
         <Row label="Stop asking for a while" testId="yolo-start" note={note} noteTone={isGlobal ? "warning" : "muted"}>
           {!fixedCwd && (
-            <select aria-label="Where" data-testid="yolo-where" className={`${CONTROL} w-44`} disabled={!available || busy} value={chosen} onChange={(e) => setWhere(e.target.value)}>
-              {roots.length === 0 && <option value="">Choose where</option>}
+            <select aria-label={i18nT("settings.stopAskingSection.where", undefined, "Where")} data-testid="yolo-where" className={`${CONTROL} w-44`} disabled={!available || busy} value={chosen} onChange={(e) => setWhere(e.target.value)}>
+              {roots.length === 0 && <option value="">{i18nT("settings.stopAskingSection.chooseWhere", undefined, "Choose where")}</option>}
               {roots.map((r) => <option key={r} value={r}>{`Only ${leafName(r)}`}</option>)}
-              <option value={GLOBAL}>Global</option>
+              <option value={GLOBAL}>{i18nT("settings.stopAskingSection.global", undefined, "Global")}</option>
             </select>
           )}
-          <select aria-label="For how long" data-testid="yolo-length" className={`${CONTROL} w-28`} disabled={!available || busy} value={length} onChange={(e) => setMinutes(Number(e.target.value))}>
+          <select aria-label={i18nT("settings.stopAskingSection.forHowLong", undefined, "For how long")} data-testid="yolo-length" className={`${CONTROL} w-28`} disabled={!available || busy} value={length} onChange={(e) => setMinutes(Number(e.target.value))}>
             {durations.map((m) => <option key={m} value={m}>{durationLabel(m)}</option>)}
           </select>
-          <button type="button" className={BTN} data-testid="yolo-go" disabled={!ready || busy} onClick={start}>Start</button>
+          <button type="button" className={BTN} data-testid="yolo-go" disabled={!ready || busy} onClick={start}>{i18nT("settings.stopAskingSection.start", undefined, "Start")}</button>
         </Row>
       )}
       {!available && !session && (

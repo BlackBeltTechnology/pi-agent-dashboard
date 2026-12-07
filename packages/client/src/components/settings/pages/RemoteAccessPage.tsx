@@ -11,6 +11,7 @@ import { mdiChevronRight, mdiLoading, mdiPlus } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { lazy, Suspense, useState } from "react";
 import { useLocation } from "wouter";
+import { t as i18nT } from "../../../lib/i18n/i18n.js";
 import { openEntries, type RaConfig, roads } from "../../../lib/remote-access/steps.js";
 import { useRemoteAccessSnapshot } from "../../../lib/remote-access/use-remote-access-snapshot.js";
 import { PasskeyImpactNote } from "../../connectivity/PasskeyImpactNote.js";
@@ -35,10 +36,10 @@ function StatusSection({ onSetup, onTurnOff, guard, config, refresh, snapshot }:
   const net = roads(snapshot).internet;
   const nets = config ? openEntries(config).length : 0;
   return (
-    <Section title="Status" testId="remote-status">
+    <Section title={i18nT("settings.remoteAccessPage.status", undefined, "Status")} testId="remote-status">
       {net.state === "loading" ? (
         <Row label="Checking…" help="Reading the tunnel and the configuration." testId="status-load">
-          <span role="status" className="inline-flex items-center gap-1.5 text-[13px] text-[var(--text-secondary)]"><Icon path={mdiLoading} size={0.6} aria-hidden className="animate-spin motion-reduce:animate-none" />Loading</span>
+          <span role="status" className="inline-flex items-center gap-1.5 text-[13px] text-[var(--text-secondary)]"><Icon path={mdiLoading} size={0.6} aria-hidden className="animate-spin motion-reduce:animate-none" />{i18nT("settings.remoteAccessPage.loading", undefined, "Loading")}</span>
         </Row>
       ) : net.state === "unknown" ? (
         <Row label="Unknown" help="The state could not be read, so it is not shown as Off." testId="status-load" note="Couldn't read the current state." noteTone="warning">
@@ -47,7 +48,7 @@ function StatusSection({ onSetup, onTurnOff, guard, config, refresh, snapshot }:
       ) : net.state === "on" ? (
         <>
           <Row label="On" testId="remote-on" help={guard} status={<SettingsStatusPill tone="success">{net.private ? "Only my devices" : "Public link"}</SettingsStatusPill>}>
-            <button type="button" className={BTN} data-testid="remote-turn-off" onClick={onTurnOff}>Turn off</button>
+            <button type="button" className={BTN} data-testid="remote-turn-off" onClick={onTurnOff}>{i18nT("settings.remoteAccessPage.turnOff", undefined, "Turn off")}</button>
           </Row>
           {net.address && (
             <Row label="Link" help="Open it on any device that is allowed." testId="remote-link">
@@ -60,7 +61,7 @@ function StatusSection({ onSetup, onTurnOff, guard, config, refresh, snapshot }:
         </>
       ) : (
         <Row label="Off" testId="remote-off" note="Only this computer can open the dashboard.">
-          <button type="button" className={BTN_PRIMARY} data-testid="remote-setup-btn" onClick={onSetup}>Set up remote access</button>
+          <button type="button" className={BTN_PRIMARY} data-testid="remote-setup-btn" onClick={onSetup}>{i18nT("settings.remoteAccessPage.setUpRemoteAccess", undefined, "Set up remote access")}</button>
         </Row>
       )}
       {net.state !== "loading" && nets > 0 && (
@@ -82,7 +83,7 @@ function PeopleEditor({ items, onChange }: { items: string[]; onChange: (v: stri
     <Row label="Who may sign in" keyName="auth.allowedUsers" stacked testId="allowed-users"
       help="A GitHub name, an email address, or a whole domain written as *@your-company.com. Only these people get past sign-in.">
       <ul className="flex flex-col">
-        {items.length === 0 && <li className="text-[12px] text-[var(--text-secondary)]">Nobody yet. Add yourself first.</li>}
+        {items.length === 0 && <li className="text-[12px] text-[var(--text-secondary)]">{i18nT("settings.remoteAccessPage.nobodyYetAddYourselfFirst", undefined, "Nobody yet. Add yourself first.")}</li>}
         {items.map((u) => (
           <li key={u} className="flex min-h-[36px] items-center gap-2">
             <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--text-primary)]">{u}</span>
@@ -93,7 +94,7 @@ function PeopleEditor({ items, onChange }: { items: string[]; onChange: (v: stri
       </ul>
       {adding ? (
         <div className="flex gap-2">
-          <input autoFocus aria-label="Who may sign in" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && commit()} className={`${CONTROL} min-w-0 flex-1`} />
+          <input autoFocus aria-label={i18nT("settings.remoteAccessPage.whoMaySignIn", undefined, "Who may sign in")} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && commit()} className={`${CONTROL} min-w-0 flex-1`} />
           <button type="button" className={BTN} onClick={commit}>Add</button>
         </div>
       ) : (
@@ -126,14 +127,14 @@ export function RemoteAccessPage() {
     <>
       <StatusSection onSetup={() => setWizard(true)} onTurnOff={() => update((c) => { c.tunnel.enabled = false; })} guard={guard} config={cfg} refresh={refresh} snapshot={snapshot} />
       <Advanced count={10}>
-        <Section title="Tunnel" testId="tunnel-section" help="A tunnel gives this dashboard a link that works away from this computer.">
+        <Section title={i18nT("settings.remoteAccessPage.tunnel", undefined, "Tunnel")} testId="tunnel-section" help={i18nT("settings.remoteAccessPage.aTunnelGivesThisDashboard", undefined, "A tunnel gives this dashboard a link that works away from this computer.")}>
           <Row label="Reachable by link" keyName="tunnel.enabled" testId="tunnel" help="Turns the link on or off. Turning it off closes it at once."
             note={config.tunnel.enabled ? "On. The link appears once it connects." : "Off. No link exists."}>
             <span data-testid="tunnel-switch" className="inline-flex"><Switch label="Reachable by link" checked={config.tunnel.enabled} onChange={(v) => update((c) => { c.tunnel.enabled = v; })} /></span>
           </Row>
         </Section>
         <GatewayPage showPairing={false} />
-        <Section title="Sign-in" testId="signin" help="Who is allowed through the tunnel.">
+        <Section title={i18nT("settings.remoteAccessPage.signIn", undefined, "Sign-in")} testId="signin" help={i18nT("settings.remoteAccessPage.whoIsAllowedThroughThe", undefined, "Who is allowed through the tunnel.")}>
           {openEnrolment.length > 0 && (
             <div role="status" data-testid="open-enrolment-banner" className="rounded border border-[var(--severity-warning-border)] bg-[var(--severity-warning-bg)] px-3 py-2 text-[12px] text-[var(--severity-warning-fg)]">
               <p className="font-semibold">Sign-in is not restricted</p>
@@ -163,13 +164,13 @@ export function RemoteAccessPage() {
           <PeopleEditor items={users} onChange={(v) => update((c) => { if (!c.auth) c.auth = { secret: "", providers: {}, allowedUsers: [] }; c.auth.allowedUsers = v; })} />
           <Row label="Public address for sign-in" keyName="auth.redirectBaseUrl" testId="redirect-base" stacked
             help="The address people type in their browser. Register this same address with the sign-in provider.">
-            <input type="url" inputMode="url" aria-label="Public address for sign-in" data-testid="redirect-base-url-input" className={`${CONTROL} font-mono`} placeholder="https://pi.example.com"
+            <input type="url" inputMode="url" aria-label={i18nT("settings.remoteAccessPage.publicAddressForSignIn", undefined, "Public address for sign-in")} data-testid="redirect-base-url-input" className={`${CONTROL} font-mono`} placeholder="https://pi.example.com"
               value={config.auth?.redirectBaseUrl ?? ""}
               onChange={(e) => { const value = e.target.value; update((c) => { if (!c.auth) c.auth = { secret: "", providers: {} }; c.auth.redirectBaseUrl = value; }); }} />
             <PasskeyImpactNote query={{ redirectBaseUrl: config.auth?.redirectBaseUrl ?? "" }} testId="redirect-base-url-passkey-impact" debounceMs={400} />
           </Row>
         </Section>
-        <Section title="Keep the link alive" testId="watchdog-section" help="Checks the link and reconnects it if it drops.">
+        <Section title={i18nT("settings.remoteAccessPage.keepTheLinkAlive", undefined, "Keep the link alive")} testId="watchdog-section" help={i18nT("settings.remoteAccessPage.checksTheLinkAndReconnects", undefined, "Checks the link and reconnects it if it drops.")}>
           <Row label="Keep the link alive" testId="watchdog" keyName="tunnel.watchdog.enabled" help="Checks the link and reconnects it if it drops."><Switch label="Keep the link alive" checked={wd?.enabled ?? true} onChange={(v) => setWd({ enabled: v })} /></Row>
           <Row label="Check every" testId="probe" keyName="tunnel.watchdog.intervalMs" help="How often the link is tested."><NumberInput label="Check every" unit="s" value={Math.round((wd?.intervalMs ?? 60000) / 1000)} onChange={(v) => { const n = Number(v); if (Number.isFinite(n) && n > 0) setWd({ intervalMs: Math.max(5, n) * 1000 }); }} /></Row>
           <Row label="Reconnect after" keyName="tunnel.watchdog.failureThreshold" help="Failed checks in a row."><NumberInput label="Reconnect after" unit="fails" value={wd?.failureThreshold ?? 2} onChange={(v) => { const n = Number(v); if (Number.isFinite(n) && n > 0) setWd({ failureThreshold: Math.max(1, n) }); }} /></Row>

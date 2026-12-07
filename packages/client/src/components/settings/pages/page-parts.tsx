@@ -9,32 +9,6 @@ import { t as i18nT, useI18n } from "../../../lib/i18n/i18n.js";
 import type { Config } from "../settings-config.js";
 
 
-export function Section({ title, id, children }: { title: string; id?: string; children: React.ReactNode }) {
-  return (
-    <div id={id}>
-      <h2 className="text-sm font-semibold text-[var(--text-primary)] mb-3 pb-1 border-b border-[var(--border-secondary)]">
-        {title}
-      </h2>
-      <div className="space-y-3">
-        {children}
-      </div>
-    </div>
-  );
-}
-
-/**
- * Indents controls beneath the control that gates them, so the dependency is
- * visible instead of being implied by a `disabled` prop or a conditional
- * render. Presentational only — it changes no gating logic (design D9).
- */
-export function GatedGroup({ children }: { children: React.ReactNode }) {
-  return (
-    <div data-testid="gated-group" className="ml-3 pl-3 border-l border-[var(--border-secondary)] space-y-2">
-      {children}
-    </div>
-  );
-}
-
 /**
  * Server-heap × store-budget coupling warning. Rendered beside BOTH fields
  * (server heap ceiling, Max Total Event Bytes): they multiply into the heap
