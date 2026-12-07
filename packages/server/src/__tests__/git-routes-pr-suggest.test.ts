@@ -132,14 +132,15 @@ describe("POST /api/git/worktree/pr/suggest", () => {
     expect(res.json().data).toMatchObject({ available: false, reason: "git_error" });
   });
 
-  it.each([
-    ["ok", okDeps("T\n\nB"), undefined],
-    ["model-unavailable", { resolveModel: async () => ({ ok: false as const, reason: "x" }), complete: vi.fn() }, undefined],
-    ["model-error", { resolveModel: async () => ({ ok: true as const, model: {} }), complete: async () => { throw new Error("x"); } }, undefined],
-    ["timeout", { resolveModel: async () => ({ ok: true as const, model: {} }), complete: (_m: unknown, _p: unknown, sig: AbortSignal) => new Promise<string>((_r, rej) => sig.addEventListener("abort", () => rej(new Error("a")))), timeoutMs: 10 }, undefined],
-  ])("logs one [pr-suggest] line for outcome %s", async (outcome, deps) => {
+  const outcomes: Array<[string, PrSuggestDeps]> = [
+    ["ok", okDeps("T\n\nB")],
+    ["model-unavailable", { resolveModel: async () => ({ ok: false as const, reason: "x" }), complete: vi.fn() }],
+    ["model-error", { resolveModel: async () => ({ ok: true as const, model: {} }), complete: async () => { throw new Error("x"); } }],
+    ["timeout", { resolveModel: async () => ({ ok: true as const, model: {} }), complete: (_m: unknown, _p: unknown, sig: AbortSignal) => new Promise<string>((_r, rej) => sig.addEventListener("abort", () => rej(new Error("a")))), timeoutMs: 10 }],
+  ];
+  it.each(outcomes)("logs one [pr-suggest] line for outcome %s", async (outcome, deps) => {
     const spy = vi.spyOn(console, "log").mockImplementation(() => {});
-    const post = await boot(deps as PrSuggestDeps);
+    const post = await boot(deps);
     await post({ cwd: repo });
     const lines = spy.mock.calls.map((c) => String(c[0])).filter((l) => l.startsWith("[pr-suggest]"));
     expect(lines).toHaveLength(1);
