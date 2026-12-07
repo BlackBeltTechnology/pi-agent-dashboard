@@ -157,7 +157,7 @@ A collapsed Advanced disclosure under the form SHALL hold "Sync defaults" and a 
 
 ### Requirement: JSON editor fills the content height
 
-The JSON editor SHALL fill the content height, at least 480 px, and scroll inside itself; on a phone it SHALL keep 480 px and its toolbar SHALL wrap. A click anywhere in the editor frame SHALL focus the editor so keys go to it, not the page. Paths in the home folder SHALL show as `~/…`; this rewrite is for display only: a stored full path SHALL be saved as that full path, and a literal `~/` SHALL be saved unchanged.
+The JSON editor SHALL fill the content height, at least 480 px, and scroll inside itself; on a phone it SHALL keep 480 px and its toolbar SHALL wrap. A click anywhere in the editor frame SHALL focus the editor so keys go to it, not the page. The editor SHALL show stored paths as stored, with no home-folder rewrite; the settings path label SHALL show `~/.pi/agent/settings.json` literally.
 
 #### Scenario: Editor is not fixed at 320 px
 - **WHEN** the JSON tab opens on a 900 px tall page
@@ -167,10 +167,10 @@ The JSON editor SHALL fill the content height, at least 480 px, and scroll insid
 - **WHEN** the user clicks the empty area of the editor frame
 - **THEN** the editor SHALL have keyboard focus
 
-#### Scenario: Home paths shown short
+#### Scenario: Stored paths shown as stored
 - **GIVEN** `packages` holds `/Users/dana/code/pi-agent-dashboard/packages/extension`
 - **WHEN** the JSON tab renders
-- **THEN** it SHALL show `~/code/pi-agent-dashboard/packages/extension`
+- **THEN** it SHALL show `/Users/dana/code/pi-agent-dashboard/packages/extension`
 - **AND** saving SHALL write `/Users/dana/code/pi-agent-dashboard/packages/extension` unchanged
 
 #### Scenario: Literal home path saved unchanged

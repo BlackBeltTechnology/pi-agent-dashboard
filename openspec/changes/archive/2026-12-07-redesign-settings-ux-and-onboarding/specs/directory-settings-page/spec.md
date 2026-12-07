@@ -240,7 +240,7 @@ The Folder settings Folder access page SHALL replace the permanent YOLO bar with
 
 ### Requirement: Agent instructions SHALL list only instruction files
 
-Agent instructions SHALL list only instruction files, never skill or agent markdown: in Folder settings the folder's root `AGENTS.md` and `CLAUDE.md` plus nested `AGENTS.md` files, under "In this folder", then the Global files under "Also applies"; in Settings the files in `~/.pi/agent/` (such as `AGENTS.md`, `SYSTEM.md`). Each row SHALL show the file name, its folder (or "folder root"), a scope badge ("This folder" or "Global") and a dot while unsaved. "Add a file" SHALL sit under the list.
+Agent instructions SHALL list only instruction files, never skill or agent markdown: in Folder settings the folder's root `AGENTS.md` and `CLAUDE.md` plus nested `AGENTS.md` files, under "In this folder", then the Global files under "Also applies"; in Settings the files in `~/.pi/agent/` (such as `AGENTS.md`, `SYSTEM.md`). Each row SHALL show the file name, its folder (or "folder root"), a scope badge ("This folder" or "Global") and a dot while unsaved.
 
 #### Scenario: Other markdown is not listed
 
@@ -256,7 +256,7 @@ Agent instructions SHALL list only instruction files, never skill or agent markd
 
 ### Requirement: Agent instructions SHALL edit with Preview and the Save bar
 
-The editor SHALL show the file path, its scope badge, an "Edit | Preview" switch and a ⋮ menu (Copy path, Delete file…). Edits SHALL join the Save bar ("N unsaved changes · Discard · Save"); the page SHALL NOT have its own Save button. Below the editor it SHALL show the line count and "· changed, not saved" while dirty. "Delete file…" SHALL confirm with "Delete <name>? pi stops reading it." before deleting.
+The editor SHALL show the file path, its scope badge, an "Edit | Preview" switch and a ⋮ menu offering Copy path. Edits SHALL join the Save bar ("N unsaved changes · Discard · Save"); the page SHALL NOT have its own Save button. Below the editor it SHALL show the line count and "· changed, not saved" while dirty. The page SHALL NOT create or delete instruction files.
 
 #### Scenario: Edit joins the Save bar
 
@@ -268,10 +268,11 @@ The editor SHALL show the file path, its scope badge, an "Edit | Preview" switch
 - **WHEN** the user selects Preview
 - **THEN** the editor SHALL be replaced by the rendered markdown of the same text
 
-#### Scenario: Delete asks first
+#### Scenario: Menu offers only Copy path
 
-- **WHEN** the user picks "Delete file…" in the ⋮ menu
-- **THEN** a confirm SHALL ask "Delete AGENTS.md? pi stops reading it." with Cancel and Delete
+- **WHEN** the user opens the ⋮ menu
+- **THEN** it SHALL offer Copy path
+- **AND** it SHALL NOT offer to delete the file
 
 ### Requirement: Global files SHALL be read-only in Folder settings
 
@@ -283,16 +284,16 @@ In Folder settings a Global file SHALL open read-only with the line "Comes from 
 - **WHEN** the user activates "Edit in Global"
 - **THEN** Settings SHALL open on Agent instructions with the Global `AGENTS.md` editable
 
-### Requirement: Agent instructions SHALL offer Create AGENTS.md
+### Requirement: Agent instructions SHALL show an empty state
 
-When the page has no instruction file of its own (Settings: no Global file; Folder settings: no file in the folder), the editor pane SHALL show one line ("No global instructions yet" or "No AGENTS.md in <folder> yet") and one primary action "Create AGENTS.md". Creating SHALL open a starter `AGENTS.md` in the editor, unsaved, so the Save bar asks to keep it.
+When the page has no instruction file of its own (Settings: no Global file; Folder settings: no file in the folder), the editor pane SHALL show only the line "No global instructions yet" or "No AGENTS.md in <folder> yet". It SHALL NOT offer to create a file.
 
-#### Scenario: Create from empty
+#### Scenario: Empty folder
 
 - **GIVEN** Folder settings for a folder with no instruction files
-- **WHEN** the user activates "Create AGENTS.md"
-- **THEN** the editor SHALL show a starter `AGENTS.md`
-- **AND** the Save bar SHALL show "1 unsaved change" until the user saves or discards
+- **WHEN** the Agent instructions page renders
+- **THEN** the editor pane SHALL show "No AGENTS.md in <folder> yet"
+- **AND** no create action SHALL be offered
 
 ### Requirement: Agent instructions SHALL warn before overwriting a changed file
 

@@ -165,7 +165,7 @@ While running, the section SHALL show one row "Not asking in <folder>" (or "Not 
 
 - **GIVEN** Stop asking is running
 - **WHEN** the operator opens the row
-- **THEN** no "Add 15 minutes" or other extend action SHALL be offered; only a new Stop asking activation sets a new end time (now + its length)
+- **THEN** no "Add 15 minutes" or other extend action SHALL be offered, and a new Stop asking activation while it runs leaves the end time unchanged
 
 ### Requirement: Folder access Advanced holds the agent path check
 
@@ -249,13 +249,6 @@ Every preset SHALL write `network.trustMode: "pair"` and SHALL NOT write `hostGa
 
 - **WHEN** any preset is saved
 - **THEN** `requireLocalProof` SHALL keep its stored value
-
-#### Scenario: Host check set by the environment
-
-- **GIVEN** `PI_DASHBOARD_HOST_GATE` is set in the environment
-- **WHEN** the operator selects a different preset and activates Save
-- **THEN** the preview row and the "Host check" posture row SHALL show "Set by environment"
-- **AND** Save SHALL NOT change `hostGate.mode`
 
 ### Requirement: From anywhere needs sign-in before its Save
 

@@ -1011,7 +1011,7 @@ The Save Bar SHALL sit at the bottom of the content column, present only while t
 - **THEN** the Save Bar SHALL stay absent and the unsaved-changes count SHALL be unchanged
 
 #### Scenario: Restart state after a port change
-- **GIVEN** the Server page serves on `:8300` and the user saved Web port `8400`
+- **GIVEN** the Server page shows the configured port `:8300` and the user saved Web port `8400`
 - **WHEN** the save answers `restartRequired: true`
 - **THEN** the Save Bar SHALL read "Saved. Restart the server to apply port changes." with a "Restart now" button
 

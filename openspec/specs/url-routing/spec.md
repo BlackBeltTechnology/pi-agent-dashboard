@@ -442,10 +442,10 @@ Where the frozen background path ceases to be valid while the overlay is open (i
 
 The guarantee this requirement makes is about **dismissal**, not visibility: dismissing a converted surface SHALL return to the route that launched it.
 
-The following surfaces SHALL be route-backed overlays. Every path pattern below is unchanged by this requirement (the folder-settings default page id is not part of the pattern; its rename is governed by `directory-settings-page`, and old page ids redirect):
+The following surfaces SHALL be route-backed overlays. Page ids inside these patterns are governed by `settings-panel` and `directory-settings-page`; retired page ids `replace`-redirect to their new pages (see "Retired settings page ids redirect to their new pages"):
 
-- `/settings/:page?/:sub?`
-- `/folder/:cwd/settings/:page?` (the page segment is optional; it defaults to `add-ons`; the legacy segment `packages` replace-redirects to `add-ons`)
+- `/settings/:page?/:sub?` (the second segment is read for `plugins`, `services` and `library`)
+- `/folder/:cwd/settings/:page?/:sub?` (the page segment is optional; it defaults to `add-ons`; the second segment is read only for `library`; the legacy segment `packages` replace-redirects to `add-ons`)
 - `/folder/:cwd/openspec/:changeName/:artifactId`
 - `/folder/:cwd/view?path=`
 - `/pi-view?url=`
@@ -460,14 +460,15 @@ Dismissing a converted surface — backdrop click, `Esc`, or its close affordanc
 
 #### Scenario: Settings deep link is unchanged by the container swap
 
-- **WHEN** a client navigates directly to `/settings/security` on a desktop viewport
+- **WHEN** a client navigates directly to `/settings/security-overview` on a desktop viewport
 - **THEN** the settings surface SHALL render at that URL
-- **AND** the URL SHALL remain `/settings/security`
+- **AND** the URL SHALL remain `/settings/security-overview`
+- **AND** a direct load of the retired `/settings/security` SHALL `replace`-redirect to `/settings/security-overview`
 
 #### Scenario: Opening settings from a session keeps the session visible behind it
 
 - **GIVEN** the user is on `/session/abc` on a desktop viewport
-- **WHEN** the user opens `/settings/general`
+- **WHEN** the user opens `/settings/appearance`
 - **THEN** the settings surface SHALL render in a dialog over a scrim
 - **AND** the session detail SHALL be rendered behind it as the pinned underlay, `aria-hidden` and non-interactive
 - **AND** the session detail SHALL be derived from the frozen background path `/session/abc`, NOT from the current location
@@ -475,36 +476,36 @@ Dismissing a converted surface — backdrop click, `Esc`, or its close affordanc
 #### Scenario: Cold-loaded overlay synthesizes its underlay from the back target
 
 - **GIVEN** no in-app navigation has occurred in this document
-- **WHEN** the user loads `/settings/security` directly
+- **WHEN** the user loads `/settings/security-overview` directly
 - **THEN** the settings surface SHALL render in a dialog over a scrim
-- **AND** the underlay SHALL be rendered from `computeBackTarget("/settings/security")`
+- **AND** the underlay SHALL be rendered from `computeBackTarget("/settings/security-overview")`
 - **AND** dismissal SHALL NOT be a no-op
 
 #### Scenario: Dismissing settings returns to the launching route
 
-- **GIVEN** the user opened `/settings/general` from `/session/abc`
-- **WHEN** the user presses `Esc`
+- **GIVEN** the user opened `/settings/appearance` from `/session/abc`
+- **WHEN** the user presses `Esc` (with the settings search box empty)
 - **THEN** the URL SHALL return to `/session/abc`
 
 #### Scenario: Dismissal leaves the surface even after internal navigation
 
-- **GIVEN** the user opened `/settings/general` from `/session/abc`
+- **GIVEN** the user opened `/settings/appearance` from `/session/abc`
 - **AND** navigated within the surface to `/settings/plugins/x`, which pushes a history entry
 - **WHEN** the user presses `Esc`
 - **THEN** the surface SHALL be dismissed entirely
-- **AND** the URL SHALL return to `/session/abc`, NOT to `/settings/general`
+- **AND** the URL SHALL return to `/session/abc`, NOT to `/settings/appearance`
 
 #### Scenario: Navigating to a route the overlay owns switches in place
 
-- **GIVEN** the user opened `/settings/general` from `/session/abc`
-- **WHEN** code inside the surface navigates to `/settings/gateway`
+- **GIVEN** the user opened `/settings/appearance` from `/session/abc`
+- **WHEN** code inside the surface navigates to `/settings/remote-access`
 - **THEN** the overlay container SHALL remain mounted rather than remounting
 - **AND** the frozen background SHALL remain `/session/abc`
 - **AND** state held by the surface SHALL survive the switch
 
 #### Scenario: Navigating outside the overlay's ownership dismisses it
 
-- **GIVEN** the user opened `/settings/general` from `/session/abc`
+- **GIVEN** the user opened `/settings/appearance` from `/session/abc`
 - **WHEN** code inside the surface navigates to `/session/def`
 - **THEN** the overlay SHALL be dismissed, since the target is not a route it owns
 
@@ -516,15 +517,15 @@ Dismissing a converted surface — backdrop click, `Esc`, or its close affordanc
 
 #### Scenario: Cold-loaded surface dismisses to its descriptor parent
 
-- **GIVEN** a client navigates directly to `/settings/security` with no tracked in-app predecessor
+- **GIVEN** a client navigates directly to `/settings/security-overview` with no tracked in-app predecessor
 - **WHEN** the user dismisses the surface
 - **THEN** the target SHALL be resolved from the `RouteDescriptor` table
 - **AND** the dismissal SHALL NOT be a no-op
 
 #### Scenario: A converted surface still resolves its declared depth
 
-- **WHEN** `routeDepth` is evaluated for `/settings/security` and `/folder/CWD/view?path=README.md`
-- **THEN** it SHALL return the same values as before the container swap
+- **WHEN** `routeDepth` is evaluated for `/settings/security-overview`, `/settings/library/skills` and `/folder/CWD/view?path=README.md`
+- **THEN** it SHALL return the same values as for any other settings page and as before the container swap
 
 #### Scenario: The OpenSpec board stays a full page
 
@@ -534,14 +535,14 @@ Dismissing a converted surface — backdrop click, `Esc`, or its close affordanc
 
 #### Scenario: Tunnel setup dismisses back to settings
 
-- **GIVEN** the user opened `/tunnel-setup` from `/settings/gateway`
+- **GIVEN** the user opened `/tunnel-setup` from `/settings/remote-access`
 - **WHEN** the user dismisses the tunnel wizard
-- **THEN** the URL SHALL return to `/settings/gateway`
+- **THEN** the URL SHALL return to `/settings/remote-access`
 - **AND** the settings surface SHALL render there
 
 #### Scenario: Route-backed surfaces replace rather than stack
 
-- **GIVEN** the user opened `/tunnel-setup` from `/settings/gateway`
+- **GIVEN** the user opened `/tunnel-setup` from `/settings/remote-access`
 - **WHEN** the tunnel surface is rendered
 - **THEN** the settings surface SHALL NOT be mounted simultaneously
 - **AND** exactly one route-backed overlay SHALL be mounted for the current URL
@@ -552,32 +553,32 @@ When a route-backed overlay is opened from another route-backed overlay of a dif
 
 #### Scenario: Two dismissals leave both overlays without flipping
 
-- **GIVEN** the user opened `/settings/gateway` from `/session/abc`
-- **AND** then opened `/tunnel-setup` from `/settings/gateway`
+- **GIVEN** the user opened `/settings/remote-access` from `/session/abc`
+- **AND** then opened `/tunnel-setup` from `/settings/remote-access`
 - **WHEN** the user dismisses the tunnel wizard
-- **THEN** the URL SHALL return to `/settings/gateway`
+- **THEN** the URL SHALL return to `/settings/remote-access`
 - **WHEN** the user then dismisses settings
 - **THEN** the URL SHALL return to `/session/abc`
 - **AND** `/tunnel-setup` SHALL NOT be re-opened
 
 #### Scenario: Returning into the launching overlay keeps the original underlay
 
-- **GIVEN** the user opened `/settings/gateway` from `/session/abc` and then `/tunnel-setup` from settings
-- **WHEN** the user dismisses the tunnel wizard back to `/settings/gateway`
+- **GIVEN** the user opened `/settings/remote-access` from `/session/abc` and then `/tunnel-setup` from settings
+- **WHEN** the user dismisses the tunnel wizard back to `/settings/remote-access`
 - **THEN** the underlay beneath settings SHALL still render `/session/abc`
 
 #### Scenario: Browser Back into the launcher consumes it
 
-- **GIVEN** the user opened `/tunnel-setup` from `/settings/gateway`, which was opened from `/session/abc`
+- **GIVEN** the user opened `/tunnel-setup` from `/settings/remote-access`, which was opened from `/session/abc`
 - **WHEN** the user presses browser Back and lands on the settings surface
 - **AND** then dismisses settings
 - **THEN** the URL SHALL return to `/session/abc`
 
 #### Scenario: Deeper nesting unwinds one level per dismiss
 
-- **GIVEN** the chain `/session/abc` → `/settings/gateway` → `/tunnel-setup` → `/pi-view?url=…`
+- **GIVEN** the chain `/session/abc` → `/settings/remote-access` → `/tunnel-setup` → `/pi-view?url=…`
 - **WHEN** the user dismisses three times
-- **THEN** the URLs SHALL be `/tunnel-setup`, then `/settings/gateway`, then `/session/abc`
+- **THEN** the URLs SHALL be `/tunnel-setup`, then `/settings/remote-access`, then `/session/abc`
 
 #### Scenario: Dismissal does not grow browser history
 
@@ -606,19 +607,19 @@ A route-backed overlay adds backdrop-click and `Esc` as dismissal gestures that 
 
 #### Scenario: Folder instructions editor is covered by the same guard
 
-- **GIVEN** the user is on `/folder/<encodedCwd>/settings/instructions` with unsaved changes
+- **GIVEN** the user is on `/folder/<encodedCwd>/settings/agent-instructions` with unsaved changes
 - **WHEN** the user dismisses the surface via backdrop or `Esc`
 - **THEN** the user SHALL be prompted before the surface closes
 
 #### Scenario: Escape with unsaved edits prompts
 
-- **GIVEN** the settings dialog is open on an editor page with unsaved changes
+- **GIVEN** the settings dialog is open on an editor page with unsaved changes and the search box is empty
 - **WHEN** the user presses `Esc`
 - **THEN** the user SHALL be prompted before the surface closes
 
 #### Scenario: Dismissal without unsaved edits does not prompt
 
-- **GIVEN** the settings dialog is open with no unsaved changes
+- **GIVEN** the settings dialog is open with no unsaved changes and the search box is empty
 - **WHEN** the user presses `Esc`
 - **THEN** the surface SHALL close immediately with no prompt
 
@@ -730,3 +731,42 @@ While embed mode is on, the app SHALL keep the viewport's shell but SHALL NOT re
 #### Scenario: Embed home has no session list
 - **WHEN** embed mode is on and the route is `/`
 - **THEN** the content area SHALL show a short "no session selected" message with the "Open full dashboard" control instead of the session list
+
+### Requirement: Retired settings page ids redirect to their new pages
+
+A Settings or Folder settings URL that names a retired page id SHALL `replace`-navigate (no extra history entry) to the new page that took its place, before the surface renders. The full Settings table is owned by `settings-panel` ("Retired settings page ids redirect"); the Folder settings table by `directory-settings-page` ("Legacy folder page ids SHALL redirect"). An unknown Settings page id SHALL open the last page used and replace the URL with it.
+
+#### Scenario: Old Security URL redirects
+- **WHEN** a client navigates directly to `/settings/security`
+- **THEN** the URL SHALL be replaced with `/settings/security-overview` and the Overview page SHALL render
+- **AND** browser Back SHALL NOT return to `/settings/security`
+
+#### Scenario: Old Gateway URL redirects
+- **WHEN** a client navigates directly to `/settings/gateway`
+- **THEN** the URL SHALL be replaced with `/settings/remote-access`
+
+#### Scenario: Old folder instructions URL redirects
+- **WHEN** a client navigates directly to `/folder/<encodedCwd>/settings/instructions`
+- **THEN** the URL SHALL be replaced with `/folder/<encodedCwd>/settings/agent-instructions`
+
+#### Scenario: Unknown page id replaces the URL
+- **GIVEN** the last Settings page used on this browser is Devices
+- **WHEN** a client navigates directly to `/settings/bogus`
+- **THEN** the URL SHALL be replaced with `/settings/devices`
+
+### Requirement: Library tabs are addressed by URL
+
+Settings › Extend › Library SHALL be addressed as `/settings/library/<tab>` and Folder settings › Library as `/folder/:cwd/settings/library/<tab>`, with `<tab>` one of `skills`, `agents`, `prompts`, `themes`. Folder settings SHALL match `/folder/:encodedCwd/settings/:page?/:sub?`; the second segment SHALL be read only for `library`. Switching tabs SHALL change the URL; `/settings/library` with no tab SHALL open Skills.
+
+#### Scenario: Library tab deep link
+- **WHEN** a client navigates directly to `/settings/library/prompts`
+- **THEN** Settings › Extend › Library SHALL render with the Prompts tab selected
+- **AND** the URL SHALL remain `/settings/library/prompts`
+
+#### Scenario: Folder Library tab deep link
+- **WHEN** a client navigates directly to `/folder/<encodedCwd>/settings/library/agents`
+- **THEN** Folder settings › Library SHALL render with the Agents tab selected
+
+#### Scenario: Second folder segment ignored elsewhere
+- **WHEN** a client navigates directly to `/folder/<encodedCwd>/settings/session-cards/anything`
+- **THEN** Folder settings › Session cards SHALL render and the trailing segment SHALL be ignored

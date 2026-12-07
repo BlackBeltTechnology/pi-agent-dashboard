@@ -27,7 +27,7 @@ Choosing "Stop asking for a while" in a filesystem prompt SHALL show a "Stop ask
 
 ### Requirement: A running Stop asking shows a countdown in the session
 
-While a YOLO session covers a session's folder, that session's header SHALL show a warning pill "Not asking · <mm:ss>" with the screen-reader text "left before pi asks again", and a "Stop now" button that ends YOLO at once. No surface SHALL offer to add time to a running session ("Add 15 minutes" or similar). The only way to change the end time SHALL be a new, explicit Stop asking activation, whose end time is now + its chosen length (at most 1 hour).
+While a YOLO session covers a session's folder, that session's header SHALL show a warning pill "Not asking · <mm:ss>" with the screen-reader text "left before pi asks again", and a "Stop now" button that ends YOLO at once. No surface SHALL offer to add time to a running session ("Add 15 minutes" or similar). The end time SHALL NOT change while the session runs; a new Stop asking activation while it is live SHALL add its root to that session and leave the end time unchanged.
 
 #### Scenario: Countdown pill in the session
 
@@ -43,7 +43,7 @@ While a YOLO session covers a session's folder, that session's header SHALL show
 #### Scenario: No extend action
 
 - **WHEN** a YOLO session is running
-- **THEN** no add-time control SHALL exist on any surface, and only a new Stop asking activation SHALL set a new end time (now + its length)
+- **THEN** no add-time control SHALL exist on any surface, and a new Stop asking activation SHALL NOT change the end time
 
 ## MODIFIED Requirements
 
@@ -70,10 +70,8 @@ one surface SHALL be visible from the others. There SHALL NOT be per-directory
 YOLO state stored separately from the global session.
 
 Where a surface offers activation while a session is already active, it SHALL
-offer adding its root to that session rather than starting a second one. That
-new Stop asking SHALL count as a fresh activation: the session's end time SHALL
-become now + the newly chosen length, and the surface SHALL show that end time
-before the operator confirms.
+offer adding its root to that session rather than starting a second one, and
+SHALL state that doing so does not extend the timer.
 
 #### Scenario: Activating from a prompt uses that denial's ladder
 
@@ -98,7 +96,7 @@ before the operator confirms.
 - **GIVEN** an active YOLO session
 - **WHEN** the operator activates YOLO from another folder or from a prompt
 - **THEN** that root SHALL be added to the existing session
-- **AND** the end time SHALL become now + the newly chosen length (for example 10:00 left, a prompt picks 1 hour at 3:12 PM → ends at 4:12 PM)
+- **AND** the end time SHALL stay unchanged
 
 #### Scenario: Global is never pre-selected
 

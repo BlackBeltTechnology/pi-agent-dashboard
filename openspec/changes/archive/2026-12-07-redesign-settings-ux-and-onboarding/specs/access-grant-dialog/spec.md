@@ -10,11 +10,6 @@ A filesystem or working-directory prompt SHALL be titled "Let pi work in <projec
 - **WHEN** the prompt opens
 - **THEN** it SHALL be titled "Let pi work in pi-agent-dashboard?" and say that pi wants to read `packages/shared/src/protocol.ts`, outside the folder of this session, `packages/server`
 
-#### Scenario: Answer without a capability is refused
-
-- **WHEN** an answer arrives without the prompt capability issued to that browser
-- **THEN** it SHALL be refused and no grant SHALL be recorded
-
 ### Requirement: A filesystem prompt offers its answers as plain choices
 
 A filesystem prompt on a held denial SHALL offer three choice cards: "This project" (allow always for the selected rung, showing "<rung> and below."), "Just this once" ("Only this path, only now.", or "Only the N paths listed, only now." for several paths; allow once) and "Stop asking for a while" (see `access-grant-yolo`). On a deferred denial "Just this once" SHALL be absent. Choosing a card grants nothing; only "Allow" applies it. "Don't allow", Esc or closing the dialog SHALL deny.

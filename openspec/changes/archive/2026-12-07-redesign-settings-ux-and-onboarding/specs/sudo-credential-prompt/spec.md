@@ -2,29 +2,28 @@
 
 ### Requirement: The sudo prompt shows the command and a bounded Remember for
 
-The sudo modal SHALL be titled "pi needs your password for sudo", SHALL show each command in flight in full under "pi wants to run", a password field and a "Remember for" select. Its options SHALL be "Don't remember", "5 minutes", "15 minutes" and "1 hour", plus the configured `cacheMinutes` window (already clamped 0–60 on parse) when it is none of these, preselected. Options longer than `cacheMinutes` SHALL be hidden. When `cacheMinutes` is 0 only "Don't remember" SHALL be offered.
+The sudo modal SHALL be titled "pi needs your password for sudo", SHALL show each command in flight in full under "pi wants to run", a password field and a "Remember for" select. Its options SHALL be "Use my setting" (preselected), "Don't remember", "5 minutes", "15 minutes" and "1 hour". "Use my setting" SHALL send no window (`cacheMinutes` applies). Options SHALL NOT be capped client-side; the server and bridge clamp any answer to min(`cacheMinutes`, 60).
 
-#### Scenario: Default follows the configured window
+#### Scenario: Default uses the configured window
 
-- **GIVEN** `sudoCredentialPrompt.cacheMinutes` is 5
 - **WHEN** the sudo modal opens
-- **THEN** "Remember for" SHALL offer only "Don't remember" and "5 minutes", with "5 minutes" selected
+- **THEN** "Remember for" SHALL offer "Use my setting", "Don't remember", "5 minutes", "15 minutes" and "1 hour", with "Use my setting" selected
 
-#### Scenario: Longer choices are hidden
+#### Scenario: Use my setting sends no window
 
 - **GIVEN** `sudoCredentialPrompt.cacheMinutes` is 15
-- **WHEN** the sudo modal opens
-- **THEN** "Remember for" SHALL offer "Don't remember", "5 minutes" and "15 minutes", with "15 minutes" selected, and SHALL NOT offer "1 hour"
+- **WHEN** the operator submits with "Use my setting"
+- **THEN** the `sudo_credential_response` SHALL carry no remember window and the bridge SHALL cache for 15 minutes
 
 #### Scenario: Ask every time is respected
 
 - **GIVEN** `sudoCredentialPrompt.cacheMinutes` is 0
-- **WHEN** the sudo modal opens
-- **THEN** "Remember for" SHALL offer only "Don't remember"
+- **WHEN** the operator picks "1 hour" and submits the password
+- **THEN** the bridge SHALL cache nothing
 
 ### Requirement: The Remember for choice shows its end time
 
-A chosen window SHALL show the note "Ends at <time>. Ask again after that."; "Don't remember" SHALL show "pi asks every time." A rejected password SHALL mark the field invalid with "That password didn't work." and SHALL cache nothing.
+A chosen minute window SHALL show the note "Ends at <time>. Ask again after that."; "Don't remember" SHALL show "pi asks every time." A rejected password SHALL mark the field invalid with "That password didn't work." and SHALL cache nothing.
 
 #### Scenario: Remember for one hour
 
