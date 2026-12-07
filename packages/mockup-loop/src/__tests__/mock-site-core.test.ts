@@ -545,7 +545,9 @@ describe("ME4 — optimizer cache per root (harden-mock-site-lifecycle)", () => 
     expect(path.basename(dirA)).toBe(rootIdOf(a.root));
     expect(path.dirname(dirA)).toBe(path.join(a.root, "node_modules", ".vite-mock-site"));
     // the plugin uses exactly that dir as Vite's cacheDir
-    const cfg = await (mockSite({ projectRoot: a.root }) as any).config();
+    // `config` is an object hook (`order: "post"`, derived aliases) — call its handler with an empty user config.
+    const hook = (mockSite({ projectRoot: a.root }) as any).config;
+    const cfg = await (typeof hook === "function" ? hook : hook.handler)({}, {});
     expect(cfg.cacheDir).toBe(dirA);
     // the generated-config file name keeps the 8-hex hash of the UNRESOLVED root
     const prep = await prepareMockSite(a.root);

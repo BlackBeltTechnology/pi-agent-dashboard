@@ -199,14 +199,7 @@ export class YoloController {
       if (req.unscoped) {
         return live.unscoped ? { ok: true, session: live } : { ok: false, reason: "cannot-widen-to-unscoped" };
       }
-      const added = await this.addRoot({ base: req.base, root: req.root });
-      // A second surface counts as a fresh activation: the end time becomes now + the new length.
-      if (added.ok && live.source === "operator" && !live.unscoped && YOLO_DURATIONS_MS.includes(req.durationMs)) {
-        live.expiresAt = this.now() + req.durationMs;
-        this.armExpiry();
-        this.notifyChanged();
-      }
-      return added;
+      return this.addRoot({ base: req.base, root: req.root });
     }
     if (!YOLO_DURATIONS_MS.includes(req.durationMs)) return { ok: false, reason: "invalid-duration" };
 
