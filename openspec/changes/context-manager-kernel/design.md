@@ -585,14 +585,15 @@ against `develop` on the same date. They are the premises of the decisions.
 | Scope | Store | Roots | Ingest |
 |---|---|---|---|
 | `docs` | kb-extension's per-cwd store, via `providers["kb-extension"]` | configured kb sources | kb-extension (unchanged) |
-| `lessons` | `<root>/.pi/dashboard/context_manager/lessons.db`; read through the shared query worker (K6.2) | `lessons:project` → `<root>/.pi/lessons/`, `lessons:global` → `~/.pi/agent/lessons/` | atomic first index, then `indexSource` (markdown), K6.1 |
+| `lessons` | `<root>/.pi/dashboard/context_manager/lessons.db`; read through the shared query worker (K6.2) | `lessons:project` → `<root>/.pi/lessons/`, `lessons:global` → `~/.pi/agent/lessons/` | atomic first index, then `indexSource` (markdown), each pass under the pass lock (K6.1) |
 | `sessions` | registered, no store | — | phase 2 (D9) |
 | `web` | registered, no store | — | phase 4 (D8) |
 | `git` | kb-extension's git database, via `providers["kb-extension"].gitSearch`/`gitGet` | one DB per git common dir under `~/.pi/dashboard/kb/git/<repoKey>/` (owned by `createGitScope`) | kb-extension: lazy forge sync on a `git`-scope pull (`add-kb-git-forge-scope`) |
 
 - **`git` (umbrella D13).** A provider-backed scope like `docs`: the kernel
   opens no git store and never triggers a sync itself; a sync happens only
-  inside the provider's search, as with `kb_search({scope:"git"})`. `git` is
+  inside the provider's search or fetch, as with `kb_search` and `kb_get`
+  on `scope:"git"` (K10). `git` is
   never in the default scope set and is searched only when named. Without a
   provider it returns `(git unavailable)`. A disabled git config is reported
   by the provider's own text (`(git scope disabled …)`), unchanged.
@@ -624,17 +625,22 @@ against `develop` on the same date. They are the premises of the decisions.
   one file" goal (`unify-context-manager/design.md:98-102`); no umbrella
   text needs amending.
 - **`lessons.db` is shared** by every pi session of the repo (and the server
-  may read it), so writers do contend. Its writes use the kb store's
-  `BEGIN IMMEDIATE` batches, but the kernel's write connection sets
+  may read it), so writers do contend. Whole writer passes are serialised
+  across processes by the pass lock (K6.1). Within a pass, the writes use
+  the kb store's `BEGIN IMMEDIATE` batches, but the kernel's write
+  connection sets
   `busy_timeout` to **0**, so a contended `BEGIN IMMEDIATE` fails at once
   with `SQLITE_BUSY` instead of blocking the session thread for up to 5 s
   (Context). The reindex then retries **asynchronously** (timer backoff 25 ms
-  doubling to 400 ms, abortable) until the pending search's freshness
-  budget ends; after that it is deferred, logged once per session
+  doubling to 400 ms, abortable) until the job's retry deadline (one
+  freshness budget from the job's creation, K6.1); after that it is
+  deferred, logged once per session
   (`[context-manager] lessons reindex deferred (index busy)`), and retried on
   the next trigger or search. It never throws into a tool result. A
   partially applied reindex is safe: the walk is incremental
-  (mtime/sha), so the retry finishes it.
+  (mtime/sha), so the retry finishes it. Under the pass lock a busy
+  `lessons.db` can come only from a connection outside the kernel (a
+  tool, the server); this path stays as the fallback for it.
 - **K6.1 Populating lessons.**
   - A scope is *configured* when at least one of its root directories exists.
   - The first search of a configured scope in a session brings `lessons.db`
@@ -643,46 +649,190 @@ against `develop` on the same date. They are the premises of the decisions.
     file. Opening never creates the file (`getKb`-style `null` for an
     absent db). Afterwards an mtime/sha incremental walk runs via
     `indexSource`, with an abort `signal` and kb's 50 ms write-batch budget.
-  - **First-build coordination.** `runIndexAtomic` alone does not
-    coordinate builders (Context), so the kernel adds two layers:
-    - **In process:** builds are coalesced by the canonical db path
+  - **Writer passes and the pass lock (re-plan 2026-12-07; replaces the
+    build claim, see the re-plan record below).** A *pass* is one first
+    build or one incremental walk of a `lessons.db`. `runIndexAtomic`
+    alone does not coordinate builders (Context), so the kernel adds two
+    layers:
+    - **In process:** passes are coalesced by the canonical db path
       (`realpath` of the `context_manager/` directory plus `lessons.db`) in
       a process-global map (`Symbol.for("pi-dashboard.context-manager.lessons-builds.v1")`).
-      Every session of the process awaits the one build promise. The build
+      Every session of the process awaits the one pass promise. The pass
       has its own `AbortController`, aborted only when the last waiting
       session shuts down.
-    - **Across processes:** the builder first claims
-      `<lessons.db>.build-claim` with an exclusive create (`openSync(path,
-      "wx")`, content `{ pid, hostname, startedAt }`), touched every 10 s
-      while it builds (heartbeat) and removed after install or failure. A
-      claim is live only while its mtime is within 30 s (three missed
-      heartbeats) **and**, on this host, its PID is alive. A claim is stale
-      when its PID is dead or its mtime is older than 30 s; a stale claim
-      is removed and re-claimed. The mtime bound caps the PID-reuse case
-      (the dead builder's PID recycled by an unrelated live process): such
-      a claim looks live for at most 30 s, during which callers get
-      `building`. A session that finds a live foreign claim does not build.
-    - **Orphan temps.** `runIndexAtomic` already sweeps
-      `<lessons.db>.tmp-<pid>` husks of dead PIDs at entry
-      (`sweepOrphanTemps`, `index-run.ts:144,320`), but leaves a temp whose
-      PID was recycled for an hour (`ORPHAN_AGE_MS`). Only a claim holder
-      builds `lessons.db`, so after taking the claim the builder removes
-      every `<lessons.db>.tmp-<pid>` (and its `-wal`/`-shm`) whose PID is
-      not its own before it calls `runIndexAtomic`.
+    - **Across processes: one lock, held by the OS.** Before a pass
+      checks whether `lessons.db` exists or reads a lesson root, it opens
+      the lock database `lessons.lock` beside `lessons.db` (`node:sqlite`,
+      default rollback journal, `busy_timeout` 0, never written, 0 bytes)
+      and runs `BEGIN IMMEDIATE` on it. The transaction stays open for the
+      whole pass, across its batches and event-loop turns, and ends in a
+      `finally` (`ROLLBACK`, then `close()`). SQLite's reserved lock is an
+      OS file lock: a second taker gets `SQLITE_BUSY` at once, and the OS
+      drops the lock when the holder's process ends, however it ends.
+      - So there is no claim file, owner record, PID test, heartbeat,
+        expiry, takeover, fencing token, inode check or quarantine. A
+        holder cannot be superseded while it lives, so the "former holder
+        resumes" cases of review rounds 2–10 cannot occur.
+      - `SQLITE_BUSY` on the lock means a pass runs elsewhere. The
+        attempt writes nothing, and the job retries by timer backoff
+        (25 ms doubling to 400 ms, abortable; every sleep removes its
+        abort listener) until the job's freshness budget ends. Then the
+        job ends `deferred`, exactly as for a busy `lessons.db` (K6).
+      - Any other error from opening or locking `lessons.lock` fails the
+        pass (Freshness outcomes).
+      - Spike (2026-12-07, Node 24.15, macOS; `measurements.md`): a
+        foreign process, a second connection and a worker thread of the
+        holder's process each get `SQLITE_BUSY` in under 1 ms; after
+        `SIGKILL` of the holder the next `BEGIN IMMEDIATE` succeeds at
+        once.
+    - **One job, one attempt loop.** A job is put into the process map
+      synchronously, before its first `await`, so every caller of the
+      process finds it. Each attempt takes the lock once and, under that
+      same transaction, samples the write counter (`seq`), reads the lesson
+      roots and chooses cold or warm. Pre-lock checks (the database's
+      existence, the root set) only schedule a job and word an outcome
+      (`building` or `stale`); the writer's roots and its branch are
+      chosen under the lock. A busy
+      lock or a busy `lessons.db` ends the attempt, and the lock is
+      released before the backoff sleep.
+      - The job owns the lock object and stays registered until its
+        cleanup has settled. Nested `finally` blocks close the write
+        handle, then roll back and close the lock connection, so an error
+        in one step cannot skip the next.
+      - A `/reload` finds the running job in the `globalThis` map and
+        joins it.
+      - The job's retry deadline is fixed when the job is created (one
+        freshness budget from then). Joining callers do not extend it.
+        Each caller waits within its own budget; a caller with no budget
+        left starts a needed job but does not wait for it.
+      - When a caller's job ends `deferred` or `aborted` (its earlier
+        waiters left) while the caller still has budget and its own
+        signal is not aborted, the caller starts the next job instead of
+        returning. On its own expiry it returns `building` or `stale`.
+    - **Under the lock, check-then-act is safe.** The holder decides
+      after it has the lock:
+      - `lessons.db` absent: it removes every `<lessons.db>.tmp-*` file
+        with its `-wal`/`-shm`, whatever PID the name carries (no other
+        pass runs, so each is an orphan; a removal error other than
+        `ENOENT` fails the attempt). Then it builds through kb's shipped
+        `runIndexAtomic`, unseeded and with no exclusive-publication
+        mode: a temp database, published by hard link, or by rename
+        where links are unavailable (the destination is absent, under
+        the lock). kb's own PID-based orphan sweep inside
+        `runIndexAtomic` then finds nothing to judge.
+      - present: an incremental walk via `indexSource`. Schema and root
+        changes happen in place; the file is not replaced.
+      The lock is released only after the pass closed its write handle.
+    - **Files are never taken away.** The kernel never unlinks, renames or
+      replaces a published `lessons.db` and never unlinks `lessons.lock`.
+      A reader or a lock holder in another process therefore always has
+      the live inode: no reader serves a displaced index, and no two
+      processes hold the lock on different files. `lessons.db` goes from
+      absent to present once per store lifetime (a lifetime ends with an
+      offline delete, Migration Plan). The kernel opens `lessons.lock`
+      only through the lock connection (closing any other descriptor of a
+      locked file drops the process's POSIX lock on it; verified in the
+      spike). There is no purge command. That `lessons.lock` stays 0
+      bytes with no journal is an observation, not an invariant: nothing
+      repairs or deletes sidecars.
+    - **Accepted limits (stated, not defended in code).**
+      - A live but wedged lock holder is not replaced. Other processes
+        answer `building` or `stale` per their budget until it ends.
+      - Deleting `context_manager/` by hand, or removing its worktree, is
+        supported only after every process that had the kernel active
+        for that `<root>` has exited. The end of a session is not
+        enough: a shutdown that timed out can leave a pass or a worker
+        handle alive (Migration Plan).
+      - Processes that share a `lessons.db` are assumed to resolve the
+        same lesson roots (the same home and agent directory). Otherwise
+        each pass re-derives the index for its own root set.
+      - Change detection is kb's (mtime first, then the content hash):
+        an edit that keeps the mtime is not seen.
+      - A process learns of lesson writes only through its own sessions.
+        A write by another process is searchable here once a pass of
+        that process indexed it.
+      - Platforms: macOS is spiked; task 13.1 requires a Linux run (CI)
+        and a macOS rerun. Windows relies on SQLite's documented
+        `LockFileEx` locking and is not verified by this change.
+      - On POSIX systems, any code in the holder's process that opens
+        and closes `lessons.lock` by other means (for example the agent
+        reading that file with a file tool) drops the lock for the rest
+        of that pass (spike). Two passes can then overlap, as kb's own
+        uncoordinated walks can; the next pass repairs a stale row.
+      - The claim protocol of review rounds 1–9 never shipped (the branch
+        is unpushed). A process that still runs that code must be
+        restarted; mixed versions are not supported.
+      - A filesystem without working file locks (some network mounts) is
+        unsupported.
+      - Between the batches of another process's walk, a search may see
+        new rows for some files and old rows for others, each row
+        complete, with no `stale` line (as with kb's docs reindex).
+      - A lesson file changed outside a kernel session (an editor, `git
+        pull`) is indexed by the next pass of any process, not at once.
   - **Freshness outcomes.** A `lessons` search awaits the pending first
     build or reindex within `KB_FRESHNESS_BUDGET_MS` and the call's signal
     (`awaitFreshness` semantics). On expiry:
-    - **cold** (no `lessons.db` yet; a build is running here or under a
-      foreign claim): outcome `building`, `BUILDING_LINE`, no hits;
+    - **cold** (no `lessons.db` yet; a build is running here, or the pass
+      lock is held by another process): outcome `building`,
+      `BUILDING_LINE`, no hits;
     - **warm** (`lessons.db` exists): outcome `stale`, the existing index is
       searched and `STALE_LINE` is printed.
     On abort the outcome is `cancelled`. Expiry and abort abandon the wait,
-    never the shared build.
+    never the shared build. `deferred` (held lock, busy database) is the
+    end of a job, not the outcome of a call: a caller with budget left
+    starts or joins the next job, and classifies only on its own expiry,
+    by the same rule (`building` when no `lessons.db` exists at that
+    moment, else `stale`).
+  - **Failed pass.** A pass that fails for another reason than a held lock
+    or a busy database (`lessons.lock` cannot be opened, the build throws)
+    gives `failed` with `kb: retrieval failed (lessons provider error:
+    <message>)` when no `lessons.db` exists, else `stale` over the
+    existing index. It is logged once per session.
   - A markdown `write`/`edit` under a lessons root triggers a debounced
     reindex through a kernel `tool_result` consumer.
   - **Read-after-write is strong, but bounded.** Because the search awaits
     a pending reindex (above), an immediate search sees the edit. It never
     waits unbounded.
+  - **A write is cleared only by a completed, later pass of the same
+    process.** Freshness state is in memory, per process and per
+    `lessons.db`. "Per process" means the JavaScript isolate that hosts
+    the sessions; the query worker is a reader, observes no lesson write
+    and runs no pass. There are no generation files (the `lessons.writes`
+    and `lessons.indexed-gen` files of review rounds 5–9 are removed: a
+    file that cannot be written must not make healthy passes stale).
+    - `seq` rises on every lesson write this process observes (before
+      any early return of the write consumer), once per session at its
+      first `lessons` search, and when a call sees another root set than
+      the last pass used.
+    - A pass samples `seq` under the lock, before it reads the roots.
+      Its **coverage commit** is one step, still under the lock: after
+      the write handle closed and with the job's signal not aborted, it
+      stores the sample as `covered`. A pass that ends aborted, deferred
+      or failed before that step stores nothing. A cleanup error after
+      it is logged and does not undo it. A database that a first build
+      installed stays installed either way.
+    - A call reads `seq` at entry: that is its target. It is fresh when
+      `lessons.db` exists and `covered` is at or above the target. The
+      sample of a running pass never counts. A missing `lessons.db` is a
+      reason to run a pass in both read modes (search and fetch). A
+      fetch adds no first-use increment; the root-set check applies to
+      it as to any call. A call that is fresh does not take or probe the
+      lock: it reads the shared database as it is, also while another
+      process's pass runs. Otherwise
+      the call waits on the running job, or starts one, and checks
+      again, within its own budget. Writes after its entry belong to
+      later calls, so sustained writing cannot keep a call waiting.
+    - A pass of another process never raises `covered` here; its rows
+      are visible through the shared database all the same.
+    - Coverage certifies a completed walk of the roots the pass selected
+      under the lock. An attempt that finds no root commits nothing. A
+      root that vanishes and returns while a call waits is caught by the
+      root-set check of a later call, not by that one (roots are assumed
+      stable during a call).
+    - The debounced reindex is a best-effort kick. When its timer fires
+      it starts a job if none runs and `covered` is below `seq`; it never
+      lowers `seq`. A target left uncovered waits for the next search or
+      write.
   - The default scope set is `docs` only in this phase. `lessons` is searched
     only when named, until phase 3 calibrates its floor, so fusion cannot
     evict docs hits from the default call. `sessions` and `web` are never
@@ -738,7 +888,8 @@ against `develop` on the same date. They are the premises of the decisions.
       `started + git.searchWaitMs` (`scope.ts:241-249`). Default
       `searchWaitMs` is 2,000 ms (`packages/kb/src/config.ts:207`). The
       event loop stays free during the wait, so heartbeats run; the kernel
-      races the call's signal, so Stop returns at once. A kernel git search
+      races the call's signal, so Stop returns on the next turn of the
+      event loop, without waiting for the refresh. A kernel git search
       can therefore take up to ~2 s longer to answer, but it does not hold
       the thread.
     - **Synchronous residue (bounded for kernel searches).** `prepare`
@@ -747,16 +898,21 @@ against `develop` on the same date. They are the premises of the decisions.
       `remote get-url` in `resolveRepo`, `repo.ts:91,104`;
       `for-each-ref` and `worktree list` in `fingerprint`,
       `commits.ts:32,41`; `deps.ts:59` caps each at 30 s), and the git
-      store's busy wait, at most `min(250, searchWaitMs)` ms per open or
-      reconcile (`scope.ts:174`). `execFileSync` blocks the event loop and
+      store's busy wait (`min(250, searchWaitMs)` ms per reconcile on an
+      open handle, `scope.ts:174`; the first open of a handle in a
+      process uses kb's own busy timeout and retries,
+      `git-scope/store.ts`). `execFileSync` blocks the event loop and
       cannot see the abort signal, so for a kernel search the 30 s cap is
       too loose. The third `GitScope.search` argument therefore also takes
       `probeTimeoutMs`; the git provider passes
       `floor(git.searchWaitMs / 4)` (500 ms by default), and
       `GitScopeDeps.git(args, cwd, opts?: { timeoutMs })` applies it to
-      each probe. The session thread then blocks at most `searchWaitMs` in
-      probes plus the busy waits (≤ 250 ms each); Stop takes effect when
-      the running probe returns. `kb_search({scope:"git"})` passes no
+      each probe. Each probe is thus started with that timeout;
+      `execFileSync` returns when the child has exited, so a child that
+      ignores `SIGTERM` can outlast it. The store open and the reconcile
+      stay synchronous as shipped. These are kb's costs and this change
+      does not bound them in aggregate; Stop takes effect when the
+      session thread runs JavaScript again. `kb_search({scope:"git"})` passes no
       `probeTimeoutMs` and keeps 30 s.
     - **Probe faults degrade, never throw.** A timed-out probe
       (`GitExecError` code `ETIMEDOUT`) takes that probe's existing error
@@ -767,7 +923,9 @@ against `develop` on the same date. They are the premises of the decisions.
       change, outside the `kb-git-forge-scope` "Not a git repository"
       scenario); in the
       stale check `commitsStale` already returns false, so the existing
-      index is searched without a refresh. The git provider maps a
+      index is searched without a refresh (when the forge identity is
+      unchanged; a fault while reconciling a changed identity fails
+      the call and serves no row of the old remote). The git provider maps a
       `prepare` result `(git scope unavailable: <reason>)` to outcome
       `failed` with that text as its status line (so a single-scope call
       stays byte-identical to `kb_search`), and anything `GitScope.search`
@@ -786,16 +944,47 @@ against `develop` on the same date. They are the premises of the decisions.
       refresh, an abort returns `cancelled` at once, every kernel probe
       carries the probe timeout, and probe faults or a throw give `failed`
       (or the unrefreshed index), never an exception.
-  - **Git get stays on the session thread.** `gitGet` does primary-key
-    reads (`getChunk`, `findPathsByPrefix` capped at 10 rows, comments), no
-    BM25 query (Context). It is not a search, so it stays where
-    `kb_get({scope:"git"})` runs it; a signal already aborted at entry
-    returns `cancelled`.
+  - **Git get is `kb_get`'s path, on the session thread (re-plan
+    2026-12-07).** `gitGet` calls the same `GitScope.get` as
+    `kb_get({scope:"git"})`: the same `prepare`, the same refresh (the
+    asynchronous wait above, bounded by `searchWaitMs`), then primary-key
+    reads (`getChunk`, `findPathsByPrefix` capped at 10 rows, comments,
+    with the provider's own comment fetch), no BM25 query (Context). The
+    only kernel additions are the third argument `{ signal,
+    probeTimeoutMs }`, forwarded to `prepare` and `refresh` as for a
+    kernel search; `kb_get` passes neither. A signal already aborted at
+    entry returns `cancelled`, and the kernel races the call's signal as
+    for a search. `get` checks the signal once, after the refresh wait,
+    and then returns without starting a comment request; provider work
+    that already started finishes in the background and may cache its
+    result.
+    - **Outcome at the tool boundary.** `executeGet` returns the
+      cancelled line with `details {found:false, aborted:true}` whenever
+      the call's signal is aborted, whatever the provider returns. So no
+      provider result is mapped to an outcome for a fetch: a completed
+      provider result passes through unchanged (`kb_get`'s own
+      diagnostics such as `(git scope unavailable: …)` included), a
+      missing provider gives `(git unavailable)` with `found:false`, and
+      a provider throw gives `kb: retrieval failed (git provider error:
+      <message>)`. A successful fetch gets no outcome field.
+    - **Parity** with `kb_get` holds for equal index state, calls that
+      are not aborted, a `git.searchWaitMs` of at least 4 (below that
+      `prepare` reports an exhausted probe budget without probing) and
+      no probe fault.
+    There is no read-only variant: a fetch that reads a store kb
+    owns through a second code path needs its own open mode, snapshot and
+    identity rules (review rounds 8–10).
+    - Inherited from `kb_get`, unchanged and out of this change's scope:
+      the comment request is not bounded by `searchWaitMs`; and a comment
+      result that arrives after another process reconciled the store to
+      another remote is cached under the new identity. The second is a
+      follow-up for the `kb-git-forge-scope` capability, recorded in the
+      re-plan record.
   - Indexing (`indexSource`) stays in-process on the session thread,
     time-bounded by kb's batch budget, as kb-extension's reindex does; its
     lock waits are asynchronous (K6).
-  - **Acknowledged close (the deletion barrier).** `close(dbPath): void`
-    becomes `closeDb(dbPath, { hold? }): Promise<void>`:
+  - **Acknowledged close.** `close(dbPath): void` becomes
+    `closeDb(dbPath): Promise<void>`:
     1. It enqueues a `close` barrier op into the host's serial queue, so
        every request for that db queued before it finishes or is cancelled
        first.
@@ -803,50 +992,38 @@ against `develop` on the same date. They are the premises of the decisions.
        (new ack message in `query-worker.mjs`).
     3. The promise resolves after that ack **and** after every abandoned
        worker has exited (`worker.terminate()` resolves on exit), because an
-       abandoned worker may still hold the handle. No live worker means no
-       handle: it resolves at once.
-    - With `hold: true`, later `run` calls for that db resolve `cancelled`
-      until `unhold(dbPath)`, so nothing reopens the file between the ack
-      and the delete. Every code path of this change that deletes a db
-      directory uses `await closeDb(p, { hold: true })` with **no** extra
-      time cap, deletes, then `unhold(p)`. There is one such path: the
-      kernel's lessons purge (below). kb-extension's worktree-removal path
-      deletes nothing itself (the directory goes with the worktree), so it
-      uses `closeDb` without `hold`.
-    - **Lessons purge (the deletion path).** `purgeLessons(root)` in
-      `src/scopes.ts`, run by `/context purge` (K11):
-      1. refuses, deleting nothing, while a live claim of another process
-         exists (`(lessons purge refused: build in progress in pid <n>)`);
-      2. aborts the in-process first build or reindex of that `lessons.db`
-         (its waiters get `cancelled`) and closes the kernel's write
-         handle;
-      3. `await closeDb(<lessons.db>, { hold: true })`, uncapped;
-      4. removes `<root>/.pi/dashboard/context_manager/`;
-      5. `unhold`, then prints the removed path.
-      A later `lessons` search rebuilds the derived index through the
-      atomic first-index path. The hold covers this process's worker only;
-      a kernel session in another process still holds its own handle, so
-      the rollback (Migration Plan) has those sessions end first.
-    - The closing wait is bounded by the request deadline
-      (`KB_QUERY_TIMEOUT_MS`): a wedged statement is abandoned at its
-      deadline, and its worker then exits.
-    - kb-extension's worktree-removal path (`reindex.ts:438`) switches to
-      `closeDb` without `hold`, which still meets "closes its connection
-      once any in-flight call on it ends".
+       abandoned worker may still hold the handle. No live worker and
+       no abandoned worker means no handle: it resolves at once.
+    - There is no `hold` option and no `unhold`: nothing in this change
+      deletes a db directory (K6.1), so no caller needs to keep a db closed.
+    - Nothing in this change depends on the close for safety, because
+      nothing is deleted after it. The promise is best effort: it
+      resolves when the live worker acknowledged the close and every
+      abandoned worker exited, or when the request could not be
+      delivered (no worker, a worker that died). It does not prove that
+      no handle exists. The kernel's shutdown waits for it for at most
+      2,000 ms and logs once when it has not resolved by then.
+    - Callers: the kernel's shutdown (below) and kb-extension's
+      worktree-removal path (`reindex.ts:438`), which deletes nothing
+      itself (the directory goes with the worktree) and still meets
+      "closes its connection once any in-flight call on it ends".
   - **Shutdown order (per session).** The kernel's `session_shutdown`:
     1. `release(owner)`: cancels only this session's queued and in-flight
        requests (K4);
     2. aborts this session's interest in a lessons reindex or first build
        (the shared build is aborted only when no session waits on it);
-    3. closes its write handle;
-    4. awaits `closeDb(<lessons.db>)` (no `hold`) for at most 2,000 ms,
+    3. leaves the write handle to its pass: a pass owns its handle and
+       closes it when it unwinds (for an aborted pass, possibly after the
+       handler returned);
+    4. enqueues `closeDb(<lessons.db>)` at once, without waiting for an
+       aborted pass to unwind, and waits for it for at most 2,000 ms,
        then returns. On expiry it logs `[context-manager] lessons.db close
        not acknowledged` once and returns with the worker's handle
-       possibly still open (a wedged statement is abandoned only at
-       `KB_QUERY_TIMEOUT_MS`).
+       possibly still open.
     Shutdown therefore releases resources but does **not** promise that
-    the lessons directory can be deleted; deletion goes through the purge
-    above. The process-wide worker keeps running for other sessions.
+    the lessons directory can be deleted; the kernel has no delete path
+    (K6.1). A pass aborted by the shutdown releases the pass lock when it
+    unwinds, which can be after the handler returned. The process-wide worker keeps running for other sessions.
     Another session's later request for `lessons.db` simply reopens the
     handle.
   - **Rejected:** keeping lessons in-process, bounded only by kb's 250 ms
@@ -855,6 +1032,81 @@ against `develop` on the same date. They are the premises of the decisions.
   - **Rejected:** a worker-only switch for `kb_search` itself. Its fallback
     is a shipped requirement; the kernel is the new caller that must never
     block, so the switch is per call.
+
+#### K6 re-plan record (2026-12-07, after review round 10)
+
+`ship-it` handed the change back (`SHIP_IT_BLOCKED.md`): ten review rounds
+did not converge (blocking findings 11, 8, 8, 7, 6, 4, 4, 4, 6, 6). Of the
+64 findings, 26 were in the cross-process protocol of `lessons.db` and its
+purge, and 8 in the git scope; the rest converged by round 7. Each fix of
+the protocol added surface in which the next round found a new
+interleaving. The human decided (`ask_user`, 2026-12-07):
+
+1. **One OS-held pass lock replaces the build claim.** Removed: the claim
+   file with PID, heartbeat and 30 s expiry; takeover and its lock; token,
+   inode and generation fencing (`stillOwner`, `IndexOptions.fence`,
+   `dropRoot`'s `fence`); exclusive hard-link publication (`coldOnly`, the
+   `exists`/`unsupported` results); quarantine and lost-owner cleanup; the
+   kernel's PID-based temp sweep; the foreign-claim wait; the durable
+   write generation files (`lessons.writes`, `lessons.indexed-gen`),
+   replaced by an in-memory counter per process. Kept: in-process
+   coalescing, the busy retry, the freshness outcomes. Also kept, as reader hardening for kb's docs db
+   (a worktree can be removed or re-created under the shared worker):
+   the no-create existing-only open (`mode=rw`) and the worker's
+   identity-checked handle cache; `openExisting` gains one bounded
+   reopen when the open fails and the path exists again (review r10
+   B2). PID heuristics leave the kernel's coordination, not kb's
+   `runIndexAtomic`.
+2. **`/context purge` is dropped.** Removed with it: `purgeLessons`, the
+   deletion barrier (`closeDb`'s `hold`, `unhold`), the move-aside and
+   restore paths. `closeDb` without `hold` stays.
+3. **git `context_get` is `kb_get`'s path again.** Removed: the read-only
+   fetch (`GitScope.get`'s `readOnly`, `getSnapshot`). The spec sentence
+   that contradicted the pass-through now reads "search or fetch".
+
+A cross-model doubt review of this re-plan (2026-12-07, findings D1–D15)
+changed the plan text, not the three decisions: one job and one attempt
+loop (D1), freshness from completed passes only (D2), the stated limits
+of change detection and of the deletion boundary (D3, D4), the kept
+reader hardening (D5), the weaker close and git-bound wording (D6, D7),
+abort and parity rules of the git fetch (D9), and controlled
+interleavings instead of clock thresholds in the tests (D13, D14). A
+second cycle (same reviewer, N1–N8) removed the generation files in
+favour of the in-memory counter (N1, N2), fixed the job's retry deadline
+apart from the callers' budgets (N3), named the coverage commit (N4) and
+put the fetch's cancellation at the tool boundary (N6). A third and
+last cycle (M1–M11) found no interleaving that clears an observed write
+early or makes a caller wait without bound, for stable roots and one
+session isolate; its findings were contradictions between sentences and
+fixture gaps, fixed in the text (a fresh call takes no lock, M1; pre-lock
+checks only schedule, M5; the shutdown does not await an aborted pass,
+D6).
+
+Follow-up outside this change: `kb_get` on `git` caches a comment result
+under the store's current forge identity even when another process
+switched the remote while the request was in flight (D8). It is shipped
+`kb-git-forge-scope` behaviour, reached through `context_get` as well.
+
+Rejected alternatives:
+- **Keep fixing the claim protocol.** An advisory file protocol has a
+  check-to-call window at every file operation; rounds 2–10 show the cost.
+- **A lease row inside `lessons.db`** (as the git scope's `GitLease`).
+  Transactional fencing is sound for warm passes, but the first build
+  publishes a file, which no row can fence, and expiry needs a heartbeat.
+- **`proper-lockfile`** (used by the server's gateway bind). Stale
+  detection by mtime: the same liveness guess as the claim, plus a
+  dependency.
+- **A per-process lessons index.** No lock, but every process rebuilds on
+  first use and umbrella D6 ("every session of the repo shares it") would
+  need an amendment; the sharing question returns in phase 3.
+- **Deferring the lessons store to phase 1.3.** Discards the working
+  search, fetch and multi-root code for no design gain.
+- **`/context purge` as an in-place rebuild.** Possible under the lock,
+  but no user need in this phase: the store is derived and no lesson
+  writer exists before phase 1.3.
+- **A truly read-only git fetch** (`readOnly`/`immutable` open, one read
+  transaction). More new code on a store kb owns, and cold or stale
+  answers that differ from `kb_get`.
 
 ### K7: `context_search` and fusion
 - **Parameters:**
@@ -1045,10 +1297,14 @@ against `develop` on the same date. They are the premises of the decisions.
 - `scope: "git"` maps one-to-one to `gitGet({ path: ref })`, i.e.
   `kb_get({scope:"git", path})` (`commit/<sha prefix ≥7>`, `pr/<n>`,
   `issue/<n>`), returning the provider's text and `details.untrusted`
-  unchanged. `section` and `neighbors` are ignored for `git`. Its reads are
-  primary-key lookups on the session thread, as for `kb_get` (K6.2).
-- `context_get` renders untagged, like a single-scope `context_search`, and
-  returns the K7 outcome union (`unavailable` without a provider).
+  unchanged. `section` and `neighbors` are ignored for `git`. It is
+  `kb_get`'s code path, refresh and comment fetch included, on the session
+  thread; the kernel adds only the call's `signal` and the per-probe
+  timeout (K6.2).
+- `context_get` renders untagged, like a single-scope `context_search`.
+  For `docs` and `lessons` it returns the K7 outcome union (`unavailable`
+  without a provider). For `git` the provider's result passes through
+  and the outcomes are decided at the tool boundary (K6.2).
 - There is no prefix parsing inside `ref`, so Windows drive paths are safe.
 - `docs` delegates to `docsGet`/`docsNeighbors` (both worker-only, K4); `lessons` reads
   `lessons.db` through the worker's `fetch` op (K6.2), which runs the shared
@@ -1069,10 +1325,7 @@ against `develop` on the same date. They are the premises of the decisions.
 - `/context status` prints the state, the scopes (configured, chunk counts,
   or `empty`), the consumers per hook with their owners, the floors with their
   drift indicator, and the registry version.
-- `/context purge` runs the lessons purge (K6.2): the deletion barrier
-  (`closeDb` with `hold`, uncapped), then removal of
-  `<root>/.pi/dashboard/context_manager/`. It is the supported way to
-  delete that directory while kernel sessions run.
+- There is no `/context purge` in this phase (K6.1, re-plan record).
 - A shutdown whose `closeDb` was not acknowledged within 2,000 ms logs
   `[context-manager] lessons.db close not acknowledged` once (K6.2).
 - `context_search` `details` carry per-scope hit counts, the per-scope
@@ -1095,13 +1348,14 @@ against `develop` on the same date. They are the premises of the decisions.
 | Two tool pairs in the prompt while the flag is on | Accepted for the opt-in phases; at cutover the old declarations are hidden with `prepareLoadout` (spike-verified: direct calls still execute) (K8) |
 | Floor hurts recall, P@1 or drifts | Off by default; per-project calibration with a held-out ship rule (Recall@10, P@1, MRR); top-hit-only abstention; drift flag (K9) |
 | Chassis latency | K3 budget test; phase 3 re-measures with the matcher |
-| A kernel search blocks the session thread (Stop, heartbeats) | Every kernel retrieval (`docs` search, fetch and neighbours; `lessons` search and fetch; `git` search) is worker-only; an unavailable worker gives `failed` with a status line, never an on-thread search (K6.2). Not in the worker: git `context_get`'s primary-key reads, and the git search's refresh, an asynchronous wait of at most `git.searchWaitMs` (default 2,000 ms) plus at most four synchronous `git` probes capped at `searchWaitMs / 4` each and a lock wait of at most 250 ms (`kb_search({scope:"git"})` keeps its 30 s probe cap); the wait itself leaves the event loop free and Stop returns at once, a running probe delays Stop until it returns (K6.2, E43) |
+| A kernel search blocks the session thread (Stop, heartbeats) | Every kernel retrieval (`docs` search, fetch and neighbours; `lessons` search and fetch; `git` search) is worker-only; an unavailable worker gives `failed` with a status line, never an on-thread search (K6.2). Not in the worker: git `context_get`'s primary-key reads, and the refresh of a git search or fetch, an asynchronous wait that ends at `git.searchWaitMs` (default 2,000 ms), plus the provider's synchronous `git` probes, each started with a `searchWaitMs / 4` timeout, and kb's synchronous store open and reconcile, unchanged (`kb_search({scope:"git"})` keeps its 30 s probe cap); the wait itself leaves the event loop free and Stop returns at once, a running probe delays Stop until it returns (K6.2, E43) |
 | A slow or wedged scope stalls `context_search` | Per-scope outcomes with kb's timeout and status lines; the abort signal reaches every scope; every scope gets a terminal outcome (K7) |
 | `lessons.db` write contention between sessions | `BEGIN IMMEDIATE` with `busy_timeout` 0 and asynchronous retry, so no lock wait blocks the session thread; a busy reindex is deferred and retried, never thrown (K6) |
-| Two sessions build `lessons.db` at once | In-process coalescing by canonical path plus a cross-process build claim; cold expiry is `building`, warm expiry `stale` (K6.1) |
+| Two sessions or processes write `lessons.db` at once | In-process coalescing by canonical path plus one OS-held pass lock (`BEGIN IMMEDIATE` on `lessons.lock`) for every writer pass; a held lock means wait within the budget, then `building` (cold) or `stale` (warm) (K6.1) |
 | A child's `session_shutdown` cancels the parent's queries | Per-owner `release`; no process-wide `shutdown()` on session end (K4) |
-| Worker holds `lessons.db` open when its directory is deleted | The only delete path, `/context purge`, awaits an acknowledged `closeDb` with `hold` (uncapped) before deleting; shutdown awaits the ack for at most 2,000 ms and promises no deletion; other processes' kernel sessions end before a rollback delete (K6.2, Migration Plan) |
-| A dead builder's PID is recycled, or its temp file is orphaned | Claims are live only within 30 s of their last heartbeat; the claim holder removes foreign `<lessons.db>.tmp-<pid>` husks before building (K6.1) |
+| A reader or lock holder loses its file | The kernel never unlinks, renames or replaces `lessons.db` or `lessons.lock` and has no purge command; the directory is deleted by hand only after every process that had the kernel active for that root has exited (K6.1, Migration Plan) |
+| A writer dies mid-pass | The OS frees the pass lock at process end (no heartbeat, no PID test); the next holder removes every `<lessons.db>.tmp-*` under the lock before it builds; an interrupted walk is finished by the next incremental walk (K6.1) |
+| A live but wedged lock holder | Accepted limit: no takeover; other processes answer `building` or `stale` within their budget until that process ends (K6.1) |
 | Synchronous `git` probes block the session thread | Kernel git searches cap each probe at `searchWaitMs / 4` (500 ms default, at most four probes); probe faults degrade to `failed` or the unrefreshed index (K6.2) |
 | Docs page short or reordered by lesson hits | Lessons paths excluded in the SQL query, requested `limit`, shared ranking options (K4, K6) |
 | Hidden kb tools contradict the prompt contract | MODIFIED `kb-doctrine-injection` delta: listed only when active and not hidden (K8) |
@@ -1114,7 +1368,7 @@ against `develop` on the same date. They are the premises of the decisions.
    kb-extension (K6.2). This is a pure move; kb-extension behaviour is
    unchanged. Rollback: revert the move commit.
    Then extend the host (`workerOnly`, `owner` + `release`, acknowledged
-   `closeDb` with `hold`), add kb's `excludePaths` search option and the git
+   `closeDb`), add kb's `excludePaths` search option and the git
    scope's worker path, and switch kb-extension's `session_shutdown` from
    `shutdown()` to `release(owner)`. With the new options unused,
    `kb_search`/`kb_get` behave as before. Rollback: revert that commit
@@ -1127,20 +1381,23 @@ against `develop` on the same date. They are the premises of the decisions.
    not be loaded (on this host, use a clean `PI_CODING_AGENT_DIR`).
 4. **Rollback:** flag off, or remove the package. kb-extension resumes its
    hooks at the next session. To delete the derived
-   `<root>/.pi/dashboard/context_manager/`:
-   - while a kernel session runs: end the kernel sessions of other
-     processes, then run `/context purge` in a remaining one (deletion
-     barrier: `closeDb` with `hold`, delete, `unhold`; K6.2);
-   - when no kernel session runs in any process: delete the directory
-     directly (no worker then holds `lessons.db`).
-   Never delete it by hand while a kernel session runs. The kb store is
-   never written by the kernel.
+   `<root>/.pi/dashboard/context_manager/`: wait until every pi process
+   that had the context manager active for that root has exited, then
+   delete the directory. The end of a session is not enough: a shutdown
+   that timed out can leave a pass or a worker handle alive. The next
+   `lessons` search of an enabled session rebuilds the store. Never
+   delete it while such a process lives: a reader would keep the removed
+   file, and a second lock file would let two passes run at once. The kb
+   store is never written by the kernel.
+   A process that still runs the round-9 code of this branch (developer
+   machines only; it never shipped) is restarted before the new code is
+   enabled for its root.
 
 ## Spec collateral checked (`scripts/spec-collateral.mjs`, 2026-12-05 cycle 3)
 
 - T1 `agent-session-context-injection` (`dashboard_session` section): consumed as-is; coexistence pinned by E15.
 - T1 `event-reducer` / `dashboard-server` (`nestedCalls`, `parentToolCallId`): consumed as-is; E35, E49.
-- T1 `kb-extension-auto-reindex` (freshness, `<dbPath>.tmp-<pid>` sweep, in-process fallback): unchanged for kb's own db and for `kb_search`/`kb_get`; the claim and temp rules here apply to `lessons.db` only (K6.1); E33, E42.
+- T1 `kb-extension-auto-reindex` (freshness, `<dbPath>.tmp-<pid>` sweep, in-process fallback): unchanged for kb's own db and for `kb_search`/`kb_get`; the pass lock and the temp rule here apply to `lessons.db` only (K6.1); E33, E42.
 - T1 `kb-git-forge-scope` (untrusted marking, "Not a git repository"): kept; kernel-only probe timeout; the new `git probe timed out` reason only replaces a mislabelled timeout (K6.2); E36, E43.
 - T1 `catch-all-event-forwarding`, `acp-update-model`, `token-stats-pipeline`, `flows-plugin`, `markdown-knowledge-base`: no requirement touched.
 - T2 `kb-read-discipline` ladder and fall-through: unchanged; routing pinned by E46.

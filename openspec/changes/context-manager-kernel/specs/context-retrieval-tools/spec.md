@@ -21,42 +21,61 @@ A scope SHALL count as configured when at least one of its root directories exis
 - **AND** `details` records the outcome `empty` for `web`
 
 ### Requirement: The lessons database is built atomically on first use
-The first search of a configured scope in a session SHALL bring its database up to date. An absent `lessons.db` SHALL be built through kb's atomic first-index path, so no reader ever sees a partially built database; an existing one SHALL get an incremental walk.
+The first search of a configured scope in a session SHALL bring its database up to date. An absent `lessons.db` SHALL be built through kb's atomic first-index path (a temp database, published by hard link, or by rename where links are unavailable), so no reader ever sees a partially built database; an existing one SHALL get an incremental walk. Both are writer passes and SHALL run under the pass lock.
 
 #### Scenario: Lessons indexed on first use
 - **WHEN** `~/.pi/agent/lessons/` contains a markdown file and `lessons.db` does not exist
 - **THEN** the first `context_search` over `lessons` in the session creates `lessons.db`, indexes the file, and can return it
 
-### Requirement: One first build of lessons.db runs at a time
-First builds of a `lessons.db` SHALL be coalesced in-process by the database's canonical path. A builder SHALL hold an exclusive cross-process build claim beside the database and refresh it at least every 10 s. A claim SHALL count as live only while refreshed within the last 30 s and, on this host, while its owner PID is alive; a later builder MAY take over any other claim. Before building, the claim holder SHALL remove every other process's leftover temp database of that `lessons.db`.
+### Requirement: One writer pass on lessons.db runs at a time
+A writer pass is one first build or one incremental walk of a `lessons.db`. Passes of one process SHALL be coalesced by the database's canonical path. Across processes, a pass SHALL run only while its process holds the pass lock, taken before the pass checks whether `lessons.db` exists or reads a lesson root and held until the pass ends. A caller that finds the lock held SHALL write nothing and SHALL retry asynchronously within its freshness budget.
 
 #### Scenario: Concurrent first build
 - **WHEN** no `lessons.db` exists and two sessions of one process, plus a session of another process, search `lessons` at the same moment
-- **THEN** exactly one first build runs and one temp database file exists
-- **AND** every other caller gets the full result or the `building` line, never an error
+- **THEN** exactly one first build runs, and the other process runs an incremental walk after it
+- **AND** every caller gets the full result, or the `building` or `stale` line; none gets an error
 
-#### Scenario: Recycled builder PID and orphan temp
-- **WHEN** no `lessons.db` exists, the build claim names a live process that is not building (a recycled PID), and a `<lessons.db>.tmp-<pid>` file of that PID is left over
-- **THEN** searches return `building` while the claim was refreshed within the last 30 s, and once it is older a search takes the claim over and one build runs
-- **AND** the leftover temp file and its `-wal`/`-shm` are removed before that build
+#### Scenario: Lock held by a live process
+- **WHEN** a search that needs a pass (for example the first `lessons` search of a session) runs while another live process holds the pass lock for longer than the freshness budget, first with no `lessons.db` and then with an existing one
+- **THEN** the first search returns `building` with no hits and the second returns `stale` with the existing index's hits
+- **AND** the waiting process created no temp database and changed no row, and its timers kept firing during the wait
 
-### Requirement: The lessons build claim is advisory with a bounded residual window
-A claim holder SHALL re-check its claim right before and after each publication, purge or temp sweep, publish only by exclusive create, and remove only entries whose inode it recorded. The remaining check-to-call window is accepted for this derived cache: its worst outcome SHALL be a build the next search redoes, never corrupt rows, a touched lesson file or a caller error.
+#### Scenario: Two processes write lessons at once
+- **WHEN** two processes each write a different lesson file under the same root and search `lessons` at the same moment
+- **THEN** their passes run one after the other
+- **AND** once both passes have completed, `lessons.db` holds both files
 
-#### Scenario: Superseded holder resumes after takeover
-- **WHEN** a builder or purger pauses after its claim check, another process takes the claim over, and the paused one resumes
-- **THEN** the resumed holder publishes nothing over an existing database and deletes nothing it did not record
-- **AND** if a residual-window race displaces or discards a build, the next `lessons` search rebuilds `lessons.db` and returns correct hits, and no lesson source file is touched
+### Requirement: The pass lock is held by the operating system
+The pass lock SHALL be an open `BEGIN IMMEDIATE` transaction, taken without a busy wait, on the lock database `lessons.lock` beside `lessons.db`. It SHALL have no owner record, heartbeat, expiry or takeover: the operating system releases it when the holder's process ends. Before a first build, the lock holder SHALL remove every leftover temp database of that `lessons.db`.
+
+#### Scenario: Lock holder dies during a first build
+- **WHEN** the process holding the pass lock is killed, and a leftover `<lessons.db>.tmp-<pid>` with its `-wal` exists
+- **THEN** the next `lessons` search of another process takes the lock without waiting for any timeout, removes the leftover temp files, runs one build and returns hits
+
+#### Scenario: Lock released at the end of a pass
+- **WHEN** a pass ends, whether completed, aborted, deferred or failed
+- **THEN** another process can take the pass lock as soon as the pass has unwound
+
+### Requirement: The lessons store is never deleted or replaced while in use
+The context manager SHALL NOT unlink, rename or replace a published `lessons.db`, SHALL NOT unlink `lessons.lock`, and SHALL open `lessons.lock` only through the lock connection. This phase has no command that deletes `<root>/.pi/dashboard/context_manager/`. The directory MAY be deleted by hand only after every process that had the context manager active for that `<root>` has exited; the next `lessons` search then rebuilds it.
+
+#### Scenario: Manual delete after the processes exited
+- **WHEN** every process that used the store of a `<root>` has exited, the directory is deleted, and a new process searches `lessons`
+- **THEN** `lessons.db` is rebuilt and the search returns hits
+
+#### Scenario: No delete path
+- **WHEN** a session reads `/context status` with no `lessons.db`, then builds, searches and reindexes `lessons`, then shuts down
+- **THEN** the status read created no file, `lessons.db` keeps its inode from the first build on, and `lessons.lock` still exists
 
 ### Requirement: Lessons searches wait for freshness within kb's budget
-A markdown write under a lessons root SHALL schedule a reindex of `lessons.db`. A `lessons` search SHALL first await any pending first build or reindex, bounded by `kb_search`'s freshness budget and the call's abort signal. On expiry it SHALL return `building` with no hits when no `lessons.db` exists yet, else `stale` over the existing index, each with `kb_search`'s status line. An abort SHALL end only the wait, with `cancelled`.
+A markdown write under a lessons root SHALL schedule a reindex of `lessons.db`. A `lessons` search SHALL first await any pending first build or reindex, including the wait for a pass lock held elsewhere, bounded by `kb_search`'s freshness budget and the call's abort signal. On expiry it SHALL return `building` with no hits when no `lessons.db` exists yet, else `stale` over the existing index, each with `kb_search`'s status line. An abort SHALL end only the wait, with `cancelled`.
 
 #### Scenario: A lesson edit is searchable
-- **WHEN** the agent writes a markdown file under `<root>/.pi/lessons/` and immediately calls `context_search` over `lessons` for a term only the new content contains
+- **WHEN** the agent writes a markdown file under `<root>/.pi/lessons/` and immediately calls `context_search` over `lessons` for a term only the new content contains, and the reindex completes within the freshness budget
 - **THEN** the result includes that file
 
 #### Scenario: Cold and warm freshness expiry
-- **WHEN** a `lessons` search's freshness budget expires while a first build is still running, and, separately, while a reindex of an existing `lessons.db` is still running
+- **WHEN** a `lessons` search's freshness budget expires before the first build has published `lessons.db`, and, separately, while a reindex of an existing `lessons.db` is still running
 - **THEN** the first returns `building` with no hits
 - **AND** the second returns `stale` with the existing index's hits
 
@@ -64,6 +83,27 @@ A markdown write under a lessons root SHALL schedule a reindex of `lessons.db`. 
 - **WHEN** a `lessons` search waiting on a first build that another session also awaits is aborted
 - **THEN** it returns `cancelled` at once
 - **AND** the build completes and the next search finds the lesson
+
+### Requirement: A lesson write is cleared only by a later pass
+A lesson write observed by a process SHALL stay pending in that process until a pass of the same process that started after the write has completed. A pass already running at the write, a pass of another process, and a pass that ends aborted, deferred or failed SHALL NOT clear it. A call SHALL wait only for the writes recorded before it started. A pass is kb's incremental walk of the lesson roots it finds when it starts: it re-reads a file when kb's change detection sees a change.
+
+#### Scenario: Write during another process's pass
+- **WHEN** another process holds the pass lock, the agent writes a lesson file and searches `lessons` for a term only the new content contains, and the lock is released early enough for a pass of the searching process to complete within its budget
+- **THEN** the search waits for the release, runs a pass of its own process, and the result includes that file
+- **AND** when the lock is instead held past the budget, the search returns `building` or `stale`, and a later `lessons` search whose pass completes within its budget includes that file
+
+#### Scenario: Two waiters of one process
+- **WHEN** a lesson write is recorded while a pass of the process is running on an existing `lessons.db`, and two `lessons` searches of that process then join that pass
+- **THEN** neither search returns an `ok` result computed before a pass that started after the write has completed
+- **AND** each returns that file, or `stale`
+
+### Requirement: A failed lessons pass ends in an outcome
+A pass that fails for any other reason than a held lock or a busy database SHALL give `failed` with the provider-error line when no `lessons.db` exists, else `stale` over the existing index. It SHALL NOT throw into the tool result.
+
+#### Scenario: Lock database cannot be opened
+- **WHEN** `lessons.lock` cannot be opened (its path is a directory) and a `lessons` search runs, first with no `lessons.db` and then with an existing one
+- **THEN** the first returns `failed` with `kb: retrieval failed (lessons provider error: <message>)` and the second returns `stale` with the existing index's hits
+- **AND** nothing is thrown
 
 ### Requirement: Kernel retrieval runs only in kb's shared query worker
 Every retrieval the context manager requests (`docs`, `lessons` and `git` search, `docs` and `lessons` fetch, `docs` neighbours) SHALL run in kb's shared process-wide query worker, never as a synchronous search or graph read on the session thread. When that worker is disabled (`KB_QUERY_WORKER=0`) or unavailable, the scope's outcome SHALL be `failed` with `kb: retrieval unavailable (query worker <reason>)`. `kb_search` and `kb_get` SHALL keep their in-process fallback.
@@ -80,45 +120,41 @@ Every retrieval the context manager requests (`docs`, `lessons` and `git` search
 - **AND** no search or graph read runs on the session thread
 - **AND** `kb_search` in the same session still returns hits through its in-process fallback
 
-### Requirement: Deleting the lessons store goes through the deletion barrier
-The context manager SHALL delete `<root>/.pi/dashboard/context_manager/` only through `/context purge`. The purge SHALL refuse while another process holds a live build claim. Otherwise it SHALL await, with no time cap, the worker's acknowledged close of `lessons.db` with hold (complete once every earlier request for it has ended and no worker holds a handle), delete the directory, then lift the hold.
-
-#### Scenario: Purge while a session searches
-- **WHEN** an active session has searched `lessons` through the shared worker and the user runs `/context purge` while another `lessons` search of the process is queued
-- **THEN** the queued search ends before the close is acknowledged, and a `lessons` search issued during the hold returns `cancelled` without reopening `lessons.db`
-- **AND** the directory is gone with no `-wal`/`-shm` left, and a later `lessons` search rebuilds `lessons.db`
-
-#### Scenario: Purge refused during a foreign build
-- **WHEN** another live process holds the `lessons.db` build claim and the user runs `/context purge`
-- **THEN** nothing is deleted and the output names that process
-
 ### Requirement: Lessons writes never wait on a lock on the session thread
-Writes to `lessons.db` SHALL use kb's `BEGIN IMMEDIATE` batches without a synchronous busy wait on the session thread. A busy database SHALL be retried asynchronously, then deferred and retried on the next trigger or search, with one `[context-manager]` warning per session, and SHALL NOT fail the tool call.
+Taking the pass lock and writing to `lessons.db` (kb's `BEGIN IMMEDIATE` batches) SHALL NOT use a synchronous busy wait on the session thread. A busy database SHALL be retried asynchronously, then deferred and retried on the next trigger or search, with one `[context-manager]` warning per session, and SHALL NOT fail the tool call.
 
 #### Scenario: Lessons database busy
-- **WHEN** another connection holds the write lock on `lessons.db` for 1 s and a lesson write triggers a reindex
-- **THEN** the session thread's timers keep firing during that second
+- **WHEN** another connection holds the write lock on `lessons.db` for longer than the freshness budget and a lesson write triggers a reindex
+- **THEN** the session thread's timers keep firing while the lock is held
 - **AND** the reindex is deferred with one `[context-manager]` warning, no tool call fails, and a following `lessons` search returns results from the existing index
 - **AND** the next trigger after the lock is released reindexes the change
 
 ### Requirement: The git scope is served by kb-extension's git provider
-`git` SHALL be served by the session's kb-extension git provider (the `kb_search`/`kb_get` `scope: "git"` code path, with the search's BM25 query sent to the shared query worker). The context manager SHALL open no git store and SHALL NOT trigger a forge sync except through that provider's search. Without a git provider, `git` SHALL report the outcome `unavailable` with `(git unavailable)`.
+`git` SHALL be served by the session's kb-extension git provider (the `kb_search`/`kb_get` `scope: "git"` code path, with the search's BM25 query sent to the shared query worker). The context manager SHALL open no git store and SHALL NOT trigger a forge sync except through that provider's search or fetch. Without a git provider, `git` SHALL report the outcome `unavailable` with `(git unavailable)`.
 
 #### Scenario: Git provider missing
 - **WHEN** `context_search` is called with `scope: "git"` and the session has no kb-extension git provider
 - **THEN** it returns `(git unavailable)` without error
 - **AND** `details` records the outcome `unavailable` for `git`
 
-### Requirement: A kernel git search blocks the session thread only within bounds
-The git provider's refresh before the query MAY stay on the session thread only as an asynchronous wait bounded by `git.searchWaitMs`, during which timers keep firing and an abort returns `cancelled` at once. Each synchronous `git` probe of a kernel git search (at most four) SHALL time out after `floor(git.searchWaitMs / 4)` ms. A probe fault or a provider throw SHALL give `failed` or the unrefreshed index, never an exception.
+### Requirement: A kernel git search or fetch waits for the refresh asynchronously
+The git provider's refresh wait before a kernel git search or fetch SHALL be an asynchronous wait for the refresh work that ends, at the latest, when `git.searchWaitMs` have passed since the call started; timers keep firing during it, and an abort during it returns `cancelled` on the next turn of the event loop, without waiting for the refresh. The provider's other synchronous steps (opening and reconciling its store) are kb's and unchanged.
 
 #### Scenario: Pending refresh
 - **WHEN** a kernel git search starts while the refresh's background work stays pending, with `git.searchWaitMs` 2000
-- **THEN** it answers after at least 2,000 ms and less than 2,500 ms, and a 10 ms interval timer keeps firing during the wait
-- **AND** an abort during the wait returns `cancelled` at once
+- **THEN** it answers once 2,000 ms have passed since the call started, not before, and a 10 ms interval timer keeps firing during the wait
+- **AND** an abort during the wait returns `cancelled` without waiting for the refresh
+
+#### Scenario: Git fetch during a pending refresh
+- **WHEN** `context_get` with `scope: "git"` starts while the refresh's background work stays pending, and is aborted during the wait
+- **THEN** a 10 ms interval timer keeps firing during the wait and the abort returns `cancelled` without waiting for the refresh
+- **AND** its `git` probes were started with the same per-probe timeout as a kernel git search
+
+### Requirement: Kernel git probes carry a timeout and degrade on faults
+Each synchronous `git` probe of a kernel git search or fetch SHALL be started with a timeout of `floor(git.searchWaitMs / 4)` ms; with a `git.searchWaitMs` below 4 the provider reports an exhausted probe budget without probing. A probe fault or a provider throw SHALL give `failed` or the unrefreshed index, never an exception.
 
 #### Scenario: Git probe faults
-- **WHEN** a kernel git search's `rev-parse` probe fails or times out, and, separately, its `for-each-ref` probe fails
+- **WHEN** a kernel git search's `rev-parse` probe fails or times out, and, separately, its `for-each-ref` probe fails while the forge identity is unchanged
 - **THEN** the first gives `failed` with `(git scope unavailable: <reason>)` and no exception
 - **AND** the second searches the existing git index without a refresh
 
@@ -163,7 +199,7 @@ A `failed` scope SHALL print exactly one of:
 - `kb: retrieval unavailable (query worker <reason>)` (worker disabled or unavailable);
 - `kb: retrieval failed (query worker crashed)` (the request crashed the worker twice);
 - `(git scope unavailable: <reason>)` (the git provider could not resolve the repository or open its store);
-- `kb: retrieval failed (<scope> provider error: <message>)` (a provider threw).
+- `kb: retrieval failed (<scope> provider error: <message>)` (a provider threw, or a first build of `lessons.db` failed).
 
 #### Scenario: Each failure source has its line
 - **WHEN** `scope` is `["docs", "lessons", "git"]` and, in turn, the worker is disabled, a lessons request crashes the worker twice, the git repository cannot be resolved, and the docs provider throws
@@ -171,7 +207,7 @@ A `failed` scope SHALL print exactly one of:
 - **AND** nothing is thrown
 
 ### Requirement: Stop ends a context_search at once
-The tool's abort signal SHALL be passed to every scope's search. On abort the call SHALL return at once with the cancelled status line and no hits (json: that line, then `[]`), recording `cancelled` for every scope that had not yet ended. A scope that had already ended SHALL keep its outcome, but its hits SHALL be dropped.
+The tool's abort signal SHALL be passed to every scope's search. On abort the call SHALL return at once (on the next turn of the event loop, without waiting for outstanding work) with the cancelled status line and no hits (json: that line, then `[]`), recording `cancelled` for every scope that had not yet ended. A scope that had already ended SHALL keep its outcome, but its hits SHALL be dropped.
 
 #### Scenario: Stop during a fused search
 - **WHEN** the call's abort signal fires while `scope: ["docs", "lessons", "git"]` retrievals are queued or running in the real shared query worker
@@ -184,7 +220,7 @@ The tool's abort signal SHALL be passed to every scope's search. On abort the ca
 - **AND** `details.outcomes` is `{ docs: "ok", lessons: "cancelled", git: "cancelled" }`
 
 ### Requirement: A single-scope context_search renders as kb_search does
-With one requested scope, the result SHALL be untagged and rendered exactly as `kb_search` renders that result. For `git`, and for `docs` when no lessons root lies under a docs source, the text SHALL be byte-identical to `kb_search` with the same arguments (`git`: `kb_search` with `scope: "git"`, including its data-not-instructions footer), and `details` SHALL contain `kb_search`'s `details`.
+With one requested scope, the result SHALL be untagged and rendered exactly as `kb_search` renders that result. For `git` (with equal index state, a `git.searchWaitMs` of at least 4 and no probe fault), and for `docs` when no lessons root lies under a docs source, the text SHALL be byte-identical to `kb_search` with the same arguments (`git`: `kb_search` with `scope: "git"`, including its data-not-instructions footer), and `details` SHALL contain `kb_search`'s `details`.
 
 #### Scenario: Single scope is untagged
 - **WHEN** no lessons root lies under a docs source and `context_search` is called with `scope: "docs"` and with `scope: "docs"` plus `format: "json"`, once returning hits and once the `building` outcome
@@ -240,19 +276,22 @@ In json format the result SHALL be zero or more status lines, then one JSON arra
 - **AND** `details.outcomes` is `{ docs: "empty", lessons: "empty" }`
 
 ### Requirement: context_search abstains only on a per-project calibrated floor
-Relevance SHALL be the negated score of a scope's first returned hit (higher is better), raw or divided by the query-term count. A floor SHALL be stored as `retrieval.floor.<scope> = { value, norm }` (`norm` `raw` or `per-term`), plus the optional `chunks` (the index chunk count it was calibrated at, written by the calibration script). A scope SHALL abstain (no hits) when its first hit's relevance is below its floor, else return its list unchanged. When every requested scope abstains, the result SHALL be `(no confident match)` (json `[]`). Every scope's default floor SHALL be `{ value: 0 }`.
+Relevance SHALL be the negated score of a scope's first returned hit (higher is better), raw or divided by the query-term count. A scope SHALL abstain (no hits) when its first hit's relevance is below its floor, else return its list unchanged. When every requested scope abstains, the result SHALL be `(no confident match)` (json `[]`).
 
 #### Scenario: Unanswerable query
 - **WHEN** the project's docs floor is non-zero and the first hit of a query from `negatives.in-domain.json` is below it
 - **THEN** the result is `(no confident match)`
 
-#### Scenario: Default floor
-- **WHEN** a project has no `retrieval.floor.docs`
-- **THEN** `docs` never abstains
-
 #### Scenario: Order untouched
 - **WHEN** a scope's first hit is at or above its floor
 - **THEN** the scope's hits are returned in exactly the order and number the scope produced
+
+### Requirement: A floor is stored per scope and defaults to zero
+A floor SHALL be stored as `retrieval.floor.<scope> = { value, norm }` (`norm` `raw` or `per-term`), plus the optional `chunks` (the index chunk count it was calibrated at, written by the calibration script). Every scope's default floor SHALL be `{ value: 0 }`.
+
+#### Scenario: Default floor
+- **WHEN** a project has no `retrieval.floor.docs`
+- **THEN** `docs` never abstains
 
 ### Requirement: The floor calibration script reports by default
 A calibration script SHALL report its measurement by default, and SHALL write a `docs` floor into a project's `context_manager.json` only when invoked with `--write` and the measurement passes the ship rule.
@@ -295,15 +334,30 @@ The candidate floor SHALL be the highest with which at most 2 queries per golden
 - **THEN** it returns that lesson's content from `lessons.db`
 
 ### Requirement: context_get on git passes through kb_get
-With `scope: "git"`, `context_get` SHALL pass `ref` unchanged as the git provider's `path` (`commit/<sha prefix>`, `pr/<n>`, `issue/<n>`), SHALL ignore `section` and `neighbors`, and SHALL return the provider's text and `details` (including `untrusted`) unchanged. The fetch SHALL be read-only: it reads the existing git index and cached comments and SHALL NOT refresh commits, sync the forge or fetch comments; only `context_search` over `git` refreshes.
+With `scope: "git"`, `context_get` SHALL pass `ref` unchanged as the git provider's `path` (`commit/<sha prefix>`, `pr/<n>`, `issue/<n>`), SHALL ignore `section` and `neighbors`, and SHALL return the provider's text and `details` (including `untrusted`) unchanged. The fetch SHALL run the provider's `kb_get` code path, including its refresh and its comment fetch; the context manager SHALL add only the call's abort signal and the per-probe timeout.
 
 #### Scenario: Git ref
-- **WHEN** the git index already holds `pr/12` and its comments, and `context_get` is called with `scope: "git"` and `ref: "pr/12"`
-- **THEN** it returns the same text and `details` as `kb_get` with `scope: "git"` and `path: "pr/12"` over that same indexed snapshot
+- **WHEN** `context_get` is called with `scope: "git"` and `ref: "pr/12"`, is not aborted, and `git.searchWaitMs` is at least 4 with no probe fault
+- **THEN** it returns the same text and `details` as `kb_get` with `scope: "git"` and `path: "pr/12"`
 
-#### Scenario: Git ref on a cold or stale index
-- **WHEN** the git index does not hold the ref yet, or its forge data or comments are due a refresh
-- **THEN** `context_get` returns what the existing index holds (kb's not-indexed text for an absent ref, cached comments otherwise) and starts no refresh, sync or comment fetch, while `kb_get` keeps its own refreshing behaviour
+### Requirement: An aborted git fetch returns cancelled
+An aborted `context_get` on `git` SHALL return the cancelled line with `details.aborted` true, whatever the provider returns later. Provider work that had already started MAY finish in the background and cache its result. No comment request SHALL start after an abort that the provider sees at the end of its refresh wait.
+
+#### Scenario: Git fetch aborted during the comment request
+- **WHEN** `context_get` fetches `pr/12` with uncached comments and is aborted while the forge request for the comments is pending
+- **THEN** the tool call settles with `cancelled` before that request ends
+
+#### Scenario: Git fetch without a provider
+- **WHEN** `context_get` is called with `scope: "git"` and the session has no kb-extension git provider
+- **THEN** it returns `(git unavailable)` with `details.found` false, without error
+
+#### Scenario: Git provider throws on a fetch
+- **WHEN** the git provider throws during `context_get` with `scope: "git"`
+- **THEN** the result is `kb: retrieval failed (git provider error: <message>)` and nothing is thrown
+
+#### Scenario: Git ref on a cold index
+- **WHEN** the git index does not hold `pr/12` yet and its forge sync is due, and `context_get` and, in an equal fixture, `kb_get` fetch it, neither aborted, with `git.searchWaitMs` at least 4 and no probe fault
+- **THEN** both start the same refresh and return the same text and `details`
 
 ### Requirement: context_get uses kb's fetch resolution in the shared worker
 `docs` and `lessons` fetches SHALL use kb's shared fetch resolution: an unknown `section` SHALL return kb's section-missing marker with up to 50 heading paths, and a `ref` matching several roots SHALL return kb's candidate list instead of a body. `docs` and `lessons` fetches and `docs` neighbour reads SHALL run in kb's shared query worker under the worker-only rule, and `context_get` SHALL return the `context_search` outcome union, rendered untagged.

@@ -70,3 +70,28 @@ Report mode: no `context_manager.json` is written. Every set is split into selec
 - In-domain negatives after validation: 71 kept, 0 rejected (key term matched an indexed doc or was missing); off-domain: 90
 - Index chunks: 62780
 - Cold first search: 85.0 ms (first query of the run, in-process store)
+
+## Pass-lock spike (re-plan 2026-12-07, design K6.1)
+
+Question: can one `BEGIN IMMEDIATE` transaction on a small SQLite database serve as the cross-process writer lock of
+`lessons.db`, with no heartbeat and no takeover? Method: a throwaway holder script (`node:sqlite`, `PRAGMA
+busy_timeout=0`, `BEGIN IMMEDIATE`, then idle) and a probe script that opens the same file and tries `BEGIN IMMEDIATE`.
+Machine: macOS, Node 24.15.0, local APFS volume.
+
+| Probe | Result | Time |
+|-------|--------|------|
+| Another process while the holder lives | `ERR_SQLITE_ERROR` errcode 5 (`database is locked`) | 0.1 ms |
+| Another process after `kill -9` of the holder | acquired | 0.3 ms |
+| A second connection in the holder's process | errcode 5 | < 0.1 ms |
+| A worker thread of the holder's process | errcode 5 | < 0.1 ms |
+| The same connection's process after `ROLLBACK` + `close()` | acquired | 0.3 ms |
+| Another process after the holder called `close()` with the transaction still open | acquired | 0.2 ms |
+| Another process after `statSync(lock)` in the holder's process | errcode 5 (lock kept) | 0.1 ms |
+| Another process after `closeSync(openSync(lock))` in the holder's process | **acquired** while the holder's `isTransaction` is still true | 0.2 ms |
+| Two processes racing `BEGIN IMMEDIATE` on an absent lock file, 5 rounds | one holder, one errcode 5, every round | n/a |
+
+The lock file stayed at 0 bytes (the transaction never writes). The raw open-and-close row is the POSIX rule that
+closing any descriptor of a file drops the process's locks on it: it is why design K6.1 lets only the lock connection
+open `lessons.lock`, and why an in-process read of that file is a stated limit. Not measured: Windows and Linux (SQLite uses
+`LockFileEx` and `fcntl` locks there; task 13.1 runs the same cases in CI on Linux; Windows is not verified by this
+change), network filesystems (stated as unsupported in K6.1).

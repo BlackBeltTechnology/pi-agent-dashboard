@@ -167,10 +167,10 @@ The context manager SHALL NOT subscribe to `turn_end`, `agent_end`, `agent_befor
 - **AND** none of the context manager's handlers is on a stripped settlement event
 
 ### Requirement: Session shutdown releases only the session's own resources, within a bound
-On `session_shutdown`, the context manager SHALL cancel only its own session's requests in kb's shared query worker, stop waiting on any lessons reindex or first build (a shared build continues while another session waits on it), and close the stores it opened. It SHALL await the worker's acknowledged close of `lessons.db` for at most 2,000 ms and SHALL NOT shut down that process-wide worker. Shutdown SHALL NOT promise that the lessons directory can be deleted.
+On `session_shutdown`, the context manager SHALL cancel only its own session's requests in kb's shared query worker, stop waiting on any lessons reindex or first build (a shared build continues while another session waits on it), and close the stores it opened. It SHALL wait at most 2,000 ms for the worker to acknowledge the close of `lessons.db`, logging once on expiry, and SHALL NOT shut down that worker. Shutdown SHALL NOT promise that the lessons directory can be deleted.
 
 #### Scenario: Shutdown releases lessons.db in the worker
-- **WHEN** the only active session that searched `lessons` through the shared query worker receives `session_shutdown` while no lessons statement is running
+- **WHEN** the only active session that searched `lessons` through the shared query worker receives `session_shutdown` while no lessons statement is running and no other connection has `lessons.db` open
 - **THEN** the worker has acknowledged the close of `lessons.db` before the handler returns, within 2,000 ms, and the worker itself keeps running
 - **AND** `lessons.db-wal` and `lessons.db-shm` are gone
 

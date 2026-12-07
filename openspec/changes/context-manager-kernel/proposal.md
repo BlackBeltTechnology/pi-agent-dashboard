@@ -67,8 +67,10 @@ consumers instead of more hook owners.
   (a separate node:sqlite kb database under
   `<root>/.pi/dashboard/context_manager/`, over `<root>/.pi/lessons/` (`<root>`
   = git toplevel) and `~/.pi/agent/lessons/`; searched when named; searched
-  and fetched through the same shared query worker; first builds coalesced
-  in-process and claimed across processes; no synchronous lock wait);
+  and fetched through the same shared query worker; writer passes coalesced
+  in-process and serialised across processes by one OS-held lock
+  (`BEGIN IMMEDIATE` on `lessons.lock`, no claim file, no takeover); no
+  synchronous lock wait; no delete path in this phase);
   `git` (kb-extension's shipped git scope via its provider, whose BM25 query
   moves into the worker; searched when named, results stay untrusted);
   `sessions` and `web` (registered, empty until phases 2 and 4).
@@ -150,16 +152,19 @@ consumers instead of more hook owners.
   `packages/kb-extension/src/` with behaviour unchanged; its singleton is
   held on a `globalThis` key so the kernel and kb-extension share one worker
   per process. kb-extension re-imports it. Then the host gains
-  `workerOnly`, per-owner `release`, and an acknowledged `closeDb(dbPath,
-  { hold })` (the worker acks the close) that serves as the deletion
-  barrier for the kernel's one delete path, `/context purge`. The worker's `fetch` op gains a `neighbors: { node, depth }`
+  `workerOnly`, per-owner `release`, and an acknowledged `closeDb(dbPath)`
+  (the worker acks the close). The worker's `fetch` op gains a `neighbors: { node, depth }`
   variant (`store.neighbors`). kb's search gains an `excludePaths` filter (absent = today's SQL),
   and `GitScope.search` an optional worker path with a signal and a
-  per-probe timeout for its synchronous `git` probes. Store,
-  indexer and ranking are otherwise unchanged.
+  per-probe timeout for its synchronous `git` probes; `GitScope.get` takes
+  the same signal and timeout. The worker's existing-only open no longer
+  creates a missing database and its handle cache checks the file
+  identity (reader hardening, also for kb's docs db). Store, indexer and
+  ranking are otherwise unchanged.
 - **Changed:** `.gitignore` gains `.pi/dashboard/context_manager/`.
-- **Flag off (default):** no behaviour change for any session. Flag on
-  beside the old packages: also none (refusal).
+- **Flag off (default):** no kernel tool, hook or command in any session;
+  the shared kb reader hardening and the `git probe timed out` reason
+  apply regardless. Flag on beside the old packages: the same (refusal).
 - **Compatibility:** pi peer `>=1.7.0` (the repo-wide floor; premises first
   verified on 0.87.1, re-verified on 1.3.0 by umbrella task 1.1b on
   2026-10-21, and re-verified on pi 1.7.0 on 2026-12-05 by a spike, umbrella
@@ -171,9 +176,9 @@ consumers instead of more hook owners.
   that a manual Retry turn arrives as `messageType: "custom"`, the premise
   umbrella D2 relies on.
 - **Rollback:** flag off or remove the package; delete
-  `<root>/.pi/dashboard/context_manager/` with `/context purge` while a
-  kernel session runs (after other processes' kernel sessions end), or
-  directly once none runs. The kb store is never written by the kernel. The worker-host move is its own commit and reverts alone; the
+  `<root>/.pi/dashboard/context_manager/` by hand once every process that
+  had the kernel active for that root has exited (there is no `/context
+  purge`; design K6 re-plan record, 2026-12-07). The kb store is never written by the kernel. The worker-host move is its own commit and reverts alone; the
   host extensions and kb-extension's shutdown change form a second commit
   that also reverts alone.
 - **Not in this phase:** the lesson format and `lesson` (phase 3), the session
@@ -183,7 +188,9 @@ consumers instead of more hook owners.
 ## Discipline Skills
 
 - `doubt-driven-review`: the new public tool surface and alias semantics
-  (applied during planning; four cycles, single- and cross-model).
+  (applied during planning; four cycles, single- and cross-model), and the
+  2026-12-07 re-plan of the lessons lock, the dropped purge and the git
+  fetch (design K6 re-plan record).
 - `performance-optimization`: the chassis sits on every tool event; there is a
   p95 budget in the specs. No kernel search runs on the session thread
   (lessons go through kb's shared query worker).
@@ -192,7 +199,8 @@ consumers instead of more hook owners.
 - `review-code`: before commit.
 - `security-hardening`: narrowly triggered by the `git` scope. Forge PR/issue
   text is untrusted; the kernel must keep `details.untrusted` through fusion
-  and `context_get` (K7, K10), and never trigger a forge sync itself. Lessons
+  and `context_get` (K7, K10), and never trigger a forge sync except through
+  the git provider's search or fetch (`kb_search`/`kb_get`'s code path). Lessons
   are repo- or home-owned markdown pulled on demand like `docs`. Calibration
   negatives are model-written and grep-validated (no mined session content).
   Nothing from lessons is auto-injected in this phase.
