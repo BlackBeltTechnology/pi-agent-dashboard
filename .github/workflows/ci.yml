@@ -70,9 +70,9 @@ jobs:
           FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'ci:full') }}
         run: |
           if [ "$EVENT" = "workflow_dispatch" ]; then
-            node scripts/select-affected-tests.mjs --full --reason "workflow_dispatch" --out selection.json
+            node scripts/select-affected-tests.mjs --full --include-slow-tier --reason "workflow_dispatch" --out selection.json
           elif [ "$FULL_LABEL" = "true" ]; then
-            node scripts/select-affected-tests.mjs --full --reason "ci:full label on the pull request" --out selection.json
+            node scripts/select-affected-tests.mjs --full --base "origin/$BASE_REF" --merge-base --reason "ci:full label on the pull request" --out selection.json
           elif [ "$EVENT" = "pull_request" ]; then
             node scripts/select-affected-tests.mjs --base "origin/$BASE_REF" --merge-base --out selection.json
           else
@@ -144,6 +144,12 @@ jobs:
       # See change: stabilize-blocking-test-lanes (D5).
       - name: Budget assertion guard (warn-only)
         run: node scripts/check-budget-assertions.mjs --warn
+      # Slow-tier lane check (blocking). The manifest scripts/test-selection/slow-tier.json is
+      # excluded from `test:parallel` on the command line (scripts/slow-tier-args.mjs); this proves
+      # the exclusion removes exactly the manifest, and that every entry meets the admission
+      # constraints; it compares both lane states itself. See change: purge-low-signal-tests (D6).
+      - name: Slow-tier lane check
+        run: node scripts/check-slow-tier-lane.mjs
       # Client sink guard: raw navigation / HTML / script sinks in browser-side
       # source must go through the safe-navigation chokepoints or a named
       # Trusted Types policy. See change: harden-client-sinks (D4).
@@ -304,6 +310,11 @@ jobs:
         run: test -f packages/client/dist/index.html || { echo "::error::packages/client/dist/index.html missing — bundle-budget tests would pass vacuously"; exit 1; }
       - name: vitest (assigned files)
         if: steps.shard.outputs.empty != 'true'
+        # The shard runs the slow tier: the selector already decided which slow files are assigned
+        # (edited ones on a PR, all on dispatch), and the `--shard` fallback fails open.
+        # See change: purge-low-signal-tests (D5).
+        env:
+          RUN_SLOW_TESTS: "1"
         run: |
           if [ "${{ steps.shard.outputs.enumerated }}" = "true" ]; then
             mapfile -t FILES < assigned.txt
@@ -475,6 +486,28 @@ jobs:
       - name: pytest (music-production + footage-redaction + document-converter engine)
         run: .venv/bin/python -m pytest packages/music-production/tests packages/video-production/tests/redaction packages/document-converter/engine/tests
 
+  # Quick-tier Python behaviour of the omni-embed sidecar (fake embedding backend,
+  # vendored Ovis index/template fixtures). The deep tier (torch, transformers,
+  # the 11 GB weights) is NEVER installed here; real-model checks are manual-only.
+  # See change: add-omni-embedding-retrieval (D10).
+  omni-pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Create the quick-tier venv
+        run: |
+          uv venv -p 3.14
+          uv pip install -r packages/omni-embed/requirements-core.txt pytest
+
+      - name: pytest (omni-embed quick tier)
+        run: .venv/bin/python -m pytest packages/omni-embed/tests
+
   # ── Blender WebAssembly real-runtime legs ──────────────────────────────────
   # Change: add-blender-wasm-mcp (test-plan X25, task 5.4). The real suites of
   # packages/blender boot the actual Blender WASM runtime, which needs Node 24
@@ -575,7 +608,7 @@ jobs:
   # selection EXPECTED to run was skipped. A skip counts as success only for a
   # test job the selection did not expect.
   ci-result:
-    needs: [select, ci, unit, real-process, ci-scenarios, docker-plugin-load, music-pytest, blender-real]
+    needs: [select, ci, unit, real-process, ci-scenarios, docker-plugin-load, music-pytest, omni-pytest, blender-real]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

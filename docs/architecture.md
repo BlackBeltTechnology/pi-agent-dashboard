@@ -193,6 +193,18 @@ See change: add-acp-session-driver.
 - **UI entry points.** Folder menu `radioGroup` (`FolderActionsMenu`, `role=menuitemradio`: Use default (<Mode>) / None / Status / Location). Header `GroupByChip` on secondary row (`<Mode>` / `<Mode> · default`). Settings ▸ Sessions ▸ Session list `DefaultGroupingField` (instant-apply WS, outside Save-bar draft).
 - **Rollback.** Extra `preferences.json` keys ignored by old loader; dropped on next write.
 
+### Browser tool (change: add-dashboard-browser-tool)
+
+Bridge registers own `browser` tool. Replaces third-party `npm:pi-agent-browser`.
+- Files: `packages/extension/src/browser-tool.ts` (tool), `browser-args.ts` (quote-aware argv split).
+- Shells out to `agent-browser` CLI, floor >= 0.41.2. No shell. Never auto-installed.
+- Per-session daemon: `--session pi-<sha256(session id)[:10]>`. Refuses `close --all`, `--session default`.
+- Shutdown closes own session only. Never on `reload`. Never when relay-attached.
+- Start failure: one repair retry, then "visual check NOT done".
+- Hints: relay 403, policy-denied, missing `file://`. Ticket redacted.
+- Registers at `session_start` only when no other `browser` tool exists (pi drops a whole extension on a load-time tool clash); else warns, old tool stays active.
+- Opt-out `PI_DASHBOARD_BROWSER_TOOL=off`. Windows not supported yet.
+
 ### Bridge Streaming Coalescing (change: coalesce-bridge-message-update-snapshots)
 
 **Problem.**
@@ -553,7 +565,7 @@ Pi owns the retry loop. Dashboard configures + observes + renders it. Attempts f
 - Final negative or non-finite → 0 (elapsed-only).
 - Parity test `packages/extension/src/__tests__/retry-delay-parity.test.ts` asserts mirror == pi-ai across grid.
 - pi 0.83 exposes retry lifecycle events to RPC/SDK consumers ONLY. ExtensionAPI has no `auto_retry_*` and nothing on EventBus. `willRetry` in 0.83 is compaction-only (`session_before_compact`/`session_compact`). Bridge is extension → must observe-synthesize.
-- Native `agent_settled` guaranteed at the 1.7.0 lockstep floor (`piCompatibility.minimum == recommended == 1.7.0`). Bridge consumes the native settle unconditionally — no version gate, no floor-pi synthesis. Floor-pi synthesis module `packages/extension/src/agent-settled.ts` DELETED. `agent_settled` remains the SOLE terminal retry signal. See change: update-pi-core-0-85-adopt-apis, update-pi-core-1-7-adopt-apis.
+- Native `agent_settled` guaranteed at the 1.8.0 lockstep floor (`piCompatibility.minimum == recommended == 1.8.0`). Bridge consumes the native settle unconditionally — no version gate, no floor-pi synthesis. Floor-pi synthesis module `packages/extension/src/agent-settled.ts` DELETED. `agent_settled` remains the SOLE terminal retry signal. See change: update-pi-core-0-85-adopt-apis, update-pi-core-1-7-adopt-apis, update-pi-core-1-8-adopt-apis.
 - Bridge follow-up drain (`bridgeFollowUp`) triggers on `agent_settled`, not `agent_end`. Forwarder schedules `drainFollowupQueue()` via `setTimeout(0)`; pi clears run-active before `agent_settled`, so `isIdle()` is true. No retry loop: a false `isIdle()` returns, the next `agent_settled` drains. Gate sequence: `packages/extension/src/followup-drain.ts`. See change: update-pi-core-1-3-adopt-apis.
 
 **3. Settings write + reload-on-save** (`packages/server/src/pi-agent-settings.ts`).
@@ -1900,14 +1912,14 @@ New plugin `packages/mcp-client-plugin/`, id `mcp-client`. Sole owner of the two
 - Bad keys → `bad-keys`: `an override can only set enabled, exposure, toolExposure`.
 - Invalid merge → `invalid`: pi validation message.
 - `orphan` / `bad-keys` / `invalid`: global entry stays in effect unchanged.
-- Messages byte-equal pi 1.1.0 text. Golden test E12 reads pi dist `extensions/mcp/config.js`.
+- Messages byte-equal pi 1.8.0 text. Golden test E12 reads pi dist `extensions/mcp/config.js`.
 - Valid override = ONE row: `provenance: "pi-global"`, `entry` = merged (redacted in project views), `projectOverride: {path, keys, raw, inherited}`.
 - `orphan` / `bad-keys` / `invalid` = folder row + `overrideIssue`. Not counted by folder pill.
 - Untrusted project: global row unchanged; override → inactive folder row `project-not-trusted`.
 - Whole-entry replace unchanged: `provenance: "pi-folder"`, `overridesGlobal`.
 - `legacyCopy` flag on folder row that is exact old copy of global.
 
-**pi rules.** `src/core/pi-rules.ts` mirrors pi 1.1.0's unexported `validateMcpServerConfig`. Adds `OVERRIDE_KEYS`, `isProjectOverride`, `classifyProjectEntry`, `keptGlobalOf`. `isValidServerName` (`[A-Za-z0-9_-]+`, ≤128, not `__proto__`/`constructor`/`prototype`); `transportOf` (HTTP when `url`, unless `type: "stdio"`); `MCP_EXPOSURES` + `MCP_EXPOSURE_ALIASES` (`codemode-deferred` → `codemode`); `ADAPTER_ONLY_KEYS` / `adapterLeftovers` / `ignoredKeys` (pi ignores unknown keys — adapter keys survive in the file, pi never acts on them); `authModeOf` (provider | header (case-insensitive `Authorization`) | oauth).
+**pi rules.** `src/core/pi-rules.ts` mirrors pi 1.8.0's unexported `validateMcpServerConfig`. Check order: name → object → `enabled` → `protocol` (`auto` | `2026-07-28`) → `description` → `timeout` → `type:"sse"` → HTTP (`url`, `headers`, `oauth`; `oauth.clientRegistration` `auto|dcr|cimd`; `cimd` excludes `clientId`/`clientName`, needs `callbackUrl` on localhost/127.0.0.1 path `/callback`) / stdio (`args`, `env`, `cwd`) → exposures/`toolExposure` → HTTP `auth`. Adds `OVERRIDE_KEYS`, `isProjectOverride`, `classifyProjectEntry`, `keptGlobalOf`. `isValidServerName` (`[A-Za-z0-9_-]+`, ≤128, not `__proto__`/`constructor`/`prototype`); `transportOf` (HTTP when `url`, unless `type: "stdio"`); `MCP_EXPOSURES` + `MCP_EXPOSURE_ALIASES` (`codemode-deferred` → `codemode`); `ADAPTER_ONLY_KEYS` / `adapterLeftovers` / `ignoredKeys` (pi ignores unknown keys — adapter keys survive in the file, pi never acts on them); `authModeOf` (provider | header (case-insensitive `Authorization`) | oauth).
 
 **Service.** `ctx.provide("mcp-client.config", …)` before any route registers. Factory `createMcpClientConfigService({ configIO, knownCwds, isProjectTrusted?, paths?, runner?, scratchCwd?, liveTimeoutMs?, liveCacheTtlMs? })` → `McpClientRuntime` = service + `getLiveState(scope, {fresh})`. Write-only paths never run `pi mcp list`.
 
@@ -1923,7 +1935,7 @@ New plugin `packages/mcp-client-plugin/`, id `mcp-client`. Sole owner of the two
 `convertLegacyCopy`: legacy = both full entries (string `command`|`url`), folder has none of `headers`/`env`/`auth`/`oauth.clientSecret`, rest equals global minus those. Keeps only override keys differing from global. Returns `previous` for undo. Old copy path (`folderCopyOf`, `omitted` result) removed.
 `ConfigRefusalCode` is CLOSED: `unparseable | entry-not-object | invalid-name | name-collision | transport-conflict | invalid-entry | write-failed | no-global-server`. Exports `NotAllowedCwdError`, `keptGlobalOf`.
 
-**Schema.** Published `schema/mcp-config.schema.json` is the pi 1.1.0 entry shape. `$defs.ProjectOverride` (`additionalProperties: false`) covers overrides: `description`, `oauth.clientName` / `oauth.authServerMetadataUrl`, global-only `auth.provider`, `exposure` (alias included), `toolExposure`, `timeout` > 0, `enabled`. `ajv` validates every write BEFORE IO via `validateServerEntry(entry,{kind})`. Markers `x-secret` (redaction + masking), `x-transport`, `x-global-only` drive the editor.
+**Schema.** Published `schema/mcp-config.schema.json` is the pi 1.8.0 entry shape. `ServerEntry.protocol` enum `auto`/`2026-07-28`; `OAuthConfig.clientRegistration` enum `auto`/`dcr`/`cimd` (editor renders both as selects). Parity test `packages/server/src/__tests__/pi-mcp-schema-parity.test.ts` diffs key sets (`ServerEntry`, `ProjectOverride`, `McpOAuth`↔`OAuthConfig`) + enum values vs installed pi `schemas/mcp.schema.json`; missing file fails `pi ≥ 1.8.0 required`. `$defs.ProjectOverride` (`additionalProperties: false`) covers overrides: `description`, `oauth.clientName` / `oauth.authServerMetadataUrl`, global-only `auth.provider`, `exposure` (alias included), `toolExposure`, `timeout` > 0, `enabled`. `ajv` validates every write BEFORE IO via `validateServerEntry(entry,{kind})`. Markers `x-secret` (redaction + masking), `x-transport`, `x-global-only` drive the editor.
 
 **REST.** `GET /api/mcp-client/effective?cwd=`, `GET /api/mcp-client/live?cwd=&fresh=1`, `GET /api/mcp-client/schema`, `PUT /api/mcp-client/servers/:name` `{scope,cwd?,entry,previousName?}`, `DELETE /api/mcp-client/servers/:name?scope=&cwd=` → `{ok,removed}`, `PUT /api/mcp-client/servers/:name/enabled` `{scope,cwd?,enabled}`, `POST /api/mcp-client/servers/:name/convert` `{scope,cwd?}`, `PUT /api/mcp-client/servers/:name/project-override` `{enabled?,exposure?,toolExposure?}` (`null` = inherit; types + enums validated BEFORE scope parse; project only; → `{ok,override}` | `{ok,removed:true}`), `POST /api/mcp-client/servers/:name/convert-to-override` (→ `{ok,previous}`). Same networkGuard + known-folder admission. Hold origins reuse `mcp:enable` / `mcp:convert`. Removed: `/adapter`, `/settings`, `/disabled`. EVERY route — GET included — sits behind `networkGuard`: mutating bodies become executable config for pi and the effective view returns own-layer credentials. Path name decoded + validated and project cwd admitted (403 `not-allowed` + `reason`/`hint`) BEFORE any IO.
 
@@ -2056,7 +2068,7 @@ pi/openspec/tsx are regular npm dependencies of `@blackbelt-technology/pi-dashbo
 
 `launchSource` (returned by `/api/health`) is `"electron" | "standalone" | "bridge"`, derived from `DASHBOARD_STARTER`. Client uses it via `useLaunchSource()` to hide pi-core update UI on Electron (immutable bundle has no writable target).
 
-Compatibility skew helpers in `pi-version-skew.ts` (`readPiCompatibility`, `readCurrentPiVersion`, `computeCompatibility`) survive as pure helpers. The pinned range is `minimum: "1.7.0"`, `recommended: "1.7.0"`, `maximum: null` (lockstep — one supported pi means no conditional code paths on that artifact). `piCompatibility` unchanged: a `@earendil-works/pi-coding-agent` range, a DIFFERENT artifact from the pi-ai pin below.
+Compatibility skew helpers in `pi-version-skew.ts` (`readPiCompatibility`, `readCurrentPiVersion`, `computeCompatibility`) survive as pure helpers. The pinned range is `minimum: "1.8.0"`, `recommended: "1.8.0"`, `maximum: null` (lockstep — one supported pi means no conditional code paths on that artifact). `piCompatibility` unchanged: a `@earendil-works/pi-coding-agent` range, a DIFFERENT artifact from the pi-ai pin below.
 
 1.1.0 adds: `tool_execution_end.durationMs` preferred for tool row duration; `samplingParamsByThinkingLevel` passthrough; `GET /api/provider-auth/legacy-provider-ids` (`azure-openai-responses` -> `azure` rename scan). See change: update-pi-core-1-1-adopt-apis.
 
@@ -2066,7 +2078,7 @@ Compatibility skew helpers in `pi-version-skew.ts` (`readPiCompatibility`, `read
 
 **Below-floor session signal.** Replaces per-feature pi version gates. Bridge `sendPiVersionIfChanged` (`packages/extension/src/model-tracker.ts`) reads the running pi argv-anchored via `readRunningPiVersion` and sends `pi_version_update`; server runs `computePiBelowFloor(version, serverPiMinimum())` (`packages/server/src/pi/pi-version-skew.ts`) → sets `DashboardSession.piBelowFloor: { minimum } | null`; client `PiBelowFloorWarning` renders on `SessionCard` + `SessionHeader`. Unknown or unparseable version → no flag. `minimum` sourced from `piCompatibility.minimum`. See change: update-pi-core-1-0-adopt-apis.
 
-**pi-ai generation window.** Legacy generation REMOVED — the dashboard supports ONE **pi-ai** generation (pi >= 1.7.0). Supported range `>=1.7.0` (root `package.json` + `packages/extension/package.json` peerDependencies). Root devDependency pin `^1.7.0`. The server streams through pi-coding-agent's own **`ModelRuntime`** (ONE server runtime — see `### Single model runtime`), which owns module shape (factory API only), transcript normalization (`normalizeContext` before dispatch, else systemPrompt + tools drop silently) and OAuth relocation (`dist/oauth.js` is a TYPE-ONLY stub, never consulted; real loaders at `dist/auth/oauth/*.js`, a path NOT in the package `exports` map). `packages/extension/src/bridge.ts` streams through pi's own `ctx.modelRegistry.streamSimple`. The `packages/shared/src/piai-compat/` seam (`adaptPiAi`), its `api-table.ts` / `NON_TEXT_LAZY_FILES` helpers and `packages/shared/src/test-support/piai-factory-fixture.ts` are DELETED.
+**pi-ai generation window.** Legacy generation REMOVED — the dashboard supports ONE **pi-ai** generation (pi >= 1.8.0). Supported range `>=1.8.0` (root `package.json` + `packages/extension/package.json` peerDependencies). Root devDependency pin `^1.8.0`. The server streams through pi-coding-agent's own **`ModelRuntime`** (ONE server runtime — see `### Single model runtime`), which owns module shape (factory API only), transcript normalization (`normalizeContext` before dispatch, else systemPrompt + tools drop silently) and OAuth relocation (`dist/oauth.js` is a TYPE-ONLY stub, never consulted; real loaders at `dist/auth/oauth/*.js`, a path NOT in the package `exports` map). `packages/extension/src/bridge.ts` streams through pi's own `ctx.modelRegistry.streamSimple`. The `packages/shared/src/piai-compat/` seam (`adaptPiAi`), its `api-table.ts` / `NON_TEXT_LAZY_FILES` helpers and `packages/shared/src/test-support/piai-factory-fixture.ts` are DELETED.
 
 See change: collapse-model-proxy-onto-modelruntime.
 
@@ -2265,6 +2277,30 @@ Opt-in, on-demand LLM repair for mermaid blocks that rule repair (`add-mermaid-a
 - Logging: one line `[mermaid-repair] outcome=<ok|aborted|code> model=<ref> ms=<n> chars=<n>`. Never source, error, or output.
 - Rollback: delete `mermaidRepair` block (feature hides) or revert. No persisted state.
 - Deploy: restart server (route + config). `npm run build` for client.
+
+### PR title/body suggest (change: add-ai-pr-description)
+
+Prefill-only AI draft for the Open PR dialog. Never creates a PR. Never fails the dialog.
+
+- Trigger: `Suggest with AI` button in `PrDialog` (`packages/client/src/components/worktree/PrDialog.tsx`). Dialog opened by `Open PR` in `WorktreeActionsMenu` and session menu (dialog kind `open-pr`).
+- Client call: `suggestPrText({cwd})` (`packages/client/src/lib/git/git-api.ts`).
+- Endpoint: `POST /api/git/worktree/pr/suggest` `{cwd}`. Route: `packages/server/src/routes/git-routes.ts`. `preHandler: networkGuard` + `validateCwd`, same as other git routes.
+- Prompt: `buildPrPrompt` (`packages/server/src/git-worktree/pr-prompt.ts`).
+- Prompt input: commit subjects + bodies from `git log <base>..HEAD` (≤30 commits, body ≤400 chars). `git diff --stat base...HEAD` (≤60 file lines).
+- Prompt never includes file contents.
+- Base: `createPullRequest` resolver. Remote base (`origin/<base>`) first, local fallback.
+- Model: server-side `resolveBriefModel` (`@fast` role) + `completeBrief` (`packages/server/src/questions/brief-runtime.ts`, maxTokens 1200). No session needed. No hardcoded provider.
+- Timeout: 30 s (`PR_SUGGEST_TIMEOUT_MS`), `AbortController`.
+- Model seam: `deps.prSuggest` (`resolveModel`, `complete`, optional `timeoutMs`). Wired in `packages/server/src/server.ts`. Absent → `model_unavailable`.
+- Response 200 for every suggestion outcome (invalid `cwd` is the one 400, `cwd_invalid`, from `validateCwd`):
+  - ok → `{success:true,data:{available:true,title,body}}`.
+  - fail → `{success:true,data:{available:false,reason}}`.
+  - `reason` ∈ `model_unavailable | model_error | timeout | git_error | nothing_to_summarize`.
+  - Never 500 for suggestion failures.
+- Unparseable model output → `model_error`.
+- Apply: prefill only. Operator edits. Submit via unchanged `POST /api/git/worktree/pr`. Empty title → server derives default.
+- Log: one line per request `[pr-suggest] outcome=<ok|model-unavailable|model-error|timeout|git-error|nothing-to-summarize> ms=<n>`.
+- Rollback: revert change. No persisted state, no config key.
 
 ### Markdown / AsciiDoc markup repair (change: add-md-adoc-markup-repair)
 
@@ -2479,7 +2515,7 @@ flowchart TD
 
 **Feedback contract** — exactly one terminal `command_feedback` per reload, `command` field always `/reload`.
 
-**Bridge side** — terminal-hosted path only; ladder step 2 wins for dashboard-spawned sessions. `BridgeCommandOptions.reload` = `terminalReload.reload` (`createTerminalReload`, `packages/extension/src/terminal-reload.ts`). `ExtensionContext` has no `reload()`; only a command handler's `ExtensionCommandContext` does. So `reload()` self-dispatches `pi.sendUserMessage("/__dashboard_reload <token>", {expandPromptTemplates: true})` — pi runs `_tryExecuteExtensionCommand`, hands handler FRESH command ctx → `ctx.reload()`. No TUI bootstrap. Nothing callable captured — works every reload (retired captured-fn-on-`globalThis` path was single-use, stale ctx after first reload). No pi version gate (`update-pi-core-1-0-adopt-apis`): `supportsInProcessCommandDispatch` and `NO_RELOAD_PATH_REASON` retired — the check could never fail on a supported pi (1.7.0 floor). `BridgeCommandOptions.reload` returns `ReloadOutcome` (`{ok:true, handedOff:true}` | `{ok:false, reason}`). See change: fix-terminal-session-dashboard-reload, update-pi-core-1-7-adopt-apis.
+**Bridge side** — terminal-hosted path only; ladder step 2 wins for dashboard-spawned sessions. `BridgeCommandOptions.reload` = `terminalReload.reload` (`createTerminalReload`, `packages/extension/src/terminal-reload.ts`). `ExtensionContext` has no `reload()`; only a command handler's `ExtensionCommandContext` does. So `reload()` self-dispatches `pi.sendUserMessage("/__dashboard_reload <token>", {expandPromptTemplates: true})` — pi runs `_tryExecuteExtensionCommand`, hands handler FRESH command ctx → `ctx.reload()`. No TUI bootstrap. Nothing callable captured — works every reload (retired captured-fn-on-`globalThis` path was single-use, stale ctx after first reload). No pi version gate (`update-pi-core-1-0-adopt-apis`): `supportsInProcessCommandDispatch` and `NO_RELOAD_PATH_REASON` retired — the check could never fail on a supported pi (1.8.0 floor). `BridgeCommandOptions.reload` returns `ReloadOutcome` (`{ok:true, handedOff:true}` | `{ok:false, reason}`). See change: fix-terminal-session-dashboard-reload, update-pi-core-1-7-adopt-apis, update-pi-core-1-8-adopt-apis.
 
 **Token handshake** — slot `process.__pi_dashboard_pending_reload__ = {token, sessionId, state, armedAt}`. State `armed → started → delivered | expired`. Transitions compare-and-set — requesting instance `error` and reloaded instance `completed` mutually exclusive. `START_TIMEOUT_MS` = 5000, `FINISH_TIMEOUT_MS` = 60000, both measured from `armedAt`.
 
@@ -3813,7 +3849,9 @@ flowchart TD
 
 Source: `packages/server/src/live-server/` (`preview-origin.ts`, `preview-dispatch.ts`, `preview-pool.ts`, `preview-preflight.ts`, `preview-path-store.ts`, `preview-reserve.ts`, `preview-viewers.ts`, `preview-path-bridge.ts`, `live-server-proxy.ts`, `live-capability.ts`), `packages/server/src/auth/duplicate-cookie-gate.ts`, `packages/shared/src/preview-origins.ts`, `packages/server/src/routes/live-server-routes.ts`.
 
-Config: `liveServer.previewOrigins` = `{ enabled, wildcard: {suffix, forHosts[], scheme?}, portPool: "a-b", ipDnsSuffix }`.
+Config: `liveServer.previewOrigins` = `{ enabled, wildcard: {suffix, forHosts[], scheme?}, portPool: "a-b" | "off", ipDnsSuffix }`.
+
+Tier 3 on by default (change: enable-remote-preview-origins-by-default). No `portPool` ⇒ resolver applies `PREVIEW_POOL_DEFAULT = "18600-18699"` (`packages/shared/src/preview-origins.ts`). `portPool: "off"` or invalid ⇒ tier 3 off, NO fallback to default. `enabled:false` ⇒ all tiers off. Boot log: `[live-preview] tiers: 1, 3(18600-18699 default), 5`.
 
 ##### Mint negotiation
 - Client `POST /api/live-server/:id/capability` with `accept: ["origin","preview"]`.
@@ -3828,7 +3866,7 @@ First match wins. Tier input = RAW `Host` header + socket peer. Never `request.p
 |---|---|---|---|
 | 1 | Host `localhost` / `127.0.0.1`; peer loopback; no forwarding header; no TLS | `http://<label>.localhost:<port>` | `/` |
 | 2 | Host ∈ `wildcard.forHosts` | `<scheme>://<label>.<suffix>[:port]` | `/` |
-| 3 | login session principal; IPv4 Host the bind answers; pool port free | `http://<ip>:<poolPort>` | `/?k=<one-shot secret>` |
+| 3 | session or paired-device principal (+ network principal in `legacy` trust mode only); IPv4 Host the bind answers; pool port free | `http://<ip>:<poolPort>` | `/?k=<one-shot secret>` |
 | 4 | IPv4 Host; `ipDnsSuffix` set | `http://<label>.<a-b-c-d>.<suffix>[:port]` | `/` |
 | 5 | no earlier tier matches (incl. IPv6 Host, pool full) | dashboard origin | `/preview/<pid>/` |
 | legacy | no/invalid `accept`; or `enabled:false` | dashboard origin | `/live/<id>/~c/<token>/` |
@@ -3842,20 +3880,51 @@ First match wins. Tier input = RAW `Host` header + socket peer. Never `request.p
 
 ##### Tier 3 (port pool)
 - `portPool` `"a-b"`: ≤100 ports, all ≥1024. Excludes dashboard, gateway, TLS, model-proxy ports.
-- Invalid value ⇒ tier 3 off. Logged once.
-- Eligible principal: login session cookie `pi_dash_token` (`Path=/`) only.
+- Default `PREVIEW_POOL_DEFAULT` `18600-18699` (exactly the 100-port cap). Applied in `resolvePreviewOrigins`, not `parsePreviewOrigins`. Dashboard `port` inside range ⇒ tier 3 off, existing log line.
+- `"off"` = tier-3-only opt-out and rollback. Invalid value ⇒ tier 3 off, logged once. Typo never opens a different range.
+- Lazy listeners. Nothing binds at boot. Bind only in `allocate()` for a live capability, on `config.host` (`deps.bindHost()`). Loopback-only dashboard ⇒ loopback-only pool ⇒ tier 3 cannot mint (needs non-loopback IPv4 Host the bind answers: `canServeHost`).
+- Eligible principals: login session (`pi_dash_token`, `Path=/`); paired device; network-trust principal in `legacy` trust mode only (`pair` mode: `admissionTrustedNetworks()` = `[]`, admits nobody). Local principal stays out (tier 1).
+- Relayed mint (forwarding headers, or loopback peer with non-loopback Host) for device/network ⇒ no tier 3. Falls to tier 4/5. Mint log `pool=relayed-mint`.
+- Device/network entry records `peerIp` = mint `request.ip`. Network `principalKey` = `network:<peerIp>`. `findReusable` has peer term.
 - One plain-HTTP listener per live capability, lowest free pool port. `EADDRINUSE` ⇒ skip next port.
 - ≤8 listeners per principal. Pool full ⇒ tier 4/5 with log `pool exhausted`. Never an error.
 - Listener released on every capability deletion: expiry, revoke, eviction, config change, shutdown.
-- Pool ports in `ownPorts`. No target may point at them. Forbidden to mock site.
-- Opt-in in Docker: see `docker/README.md` § Live previews.
+- Pool ports in `ownPorts`. No target may point at them. Forbidden to mock site (`mock-site-serve.ts` duplicate `DEFAULT_POOL`, parity test with `PREVIEW_POOL_DEFAULT`).
+- IP-literal origin inside pool range = preview-shaped (`preview-origin.ts`). Dashboard reached via forwarded/published port in range (`docker -p 18650:8000`, `ssh -L 18650:…`) ⇒ host gate `403`. Remedy `portPool:"off"` or other range.
+- CSP `frame-src http://<ip>:*` only for non-loopback IPv4 Host with resolved pool.
+- Docker: on by default but mints only when Host IP is a container interface. Published-port users stay tier 5. See `docker/README.md` § Live previews.
+- Plain HTTP on LAN. Accepted. Use tier 2 or `portPool:"off"` where confidentiality matters.
+- Mint log: `principal=<kind>`; skipped tier 3 adds `pool=<ineligible-principal|relayed-mint|host-not-bound|disabled|exhausted|principal-cap>`. Guard denial on `/live/<id>/~c/…` and `/preview/…` logs `reason=capability-unvalidated`.
 
 Pool-port request pipeline (in order, first failure stops):
 1. Fixed Host binding. Else `403`.
-2. Minting session cookie matches. Else `404`.
-3. One-shot `?k=` hop: sets host-only `pi_dash_pool_<port>` (`HttpOnly; SameSite=Strict; Path=/`), then redirects to clean URL. `to` must be single-slash root-relative, no `\` or control chars, ≤2048; else `/`.
-4. Later requests: cookie `pi_dash_pool_<port>` required. Else `404`.
-5. `Origin` present ⇒ must equal entry origin. Else `404` (upgrades `403`).
+2. Principal check. Session: minting session cookie matches. Device/network: no dashboard credential on pool port (device cookie `Path=/api/`, never copied). Socket peer must equal `peerIp` (IPv4-mapped form normalised; entry without `peerIp` refuses all). Network arm re-reads `isTrustedSource(…, admissionTrustedNetworks(), …)` per request. Else `404`.
+3. `deps.principalLive(principal)` per request (HTTP + upgrade). Device = `pairedDeviceRegistry.isActive(id)` (O(1)). Fail ⇒ `404` + `revokeByPoolPort(port,"revoked")`. Revoke/expire ends access at next request. Refusal reasons `principal-revoked`, `peer-mismatch`, `network-untrusted`.
+4. One-shot `?k=` hop: sets host-only `pi_dash_pool_<port>` (`HttpOnly; SameSite=Strict; Path=/; Max-Age`), then redirects to clean URL. `Max-Age` = `max(1, ceil((expiresAt - now)/1000))` to capability ABSOLUTE expiry; idle expiry ends earlier. Applies to sessions too. `to` must be single-slash root-relative, no `\` or control chars, ≤2048; else `/`.
+5. Later requests: cookie `pi_dash_pool_<port>` required. Else `404`.
+6. `Origin` present ⇒ must equal entry origin. Else `404` (upgrades `403`).
+
+Revocation:
+- `pairedDeviceRegistry.onRevoked` listener registered AFTER `liveCapabilities` exists ⇒ `revokeByDevice` closes listeners at once.
+- Store `sweep` (60 s) pass over tier-3 entries calls `isPrincipalLive`. Expiry / `pair`-mode flip ends open WS within one sweep.
+- Per-request `principalLive` = backstop.
+
+Accepted residuals:
+- Peer binding is not identity. NAT, CGNAT, VPN, Docker bridge share address.
+- Origin-less same-host cross-port GET reaches sibling pool port with its cookie. Capabilities of one principal not mutually isolated. Prefer `scripts:false` for untrusted previews.
+- Header-less relay from non-loopback address undetectable. Tier 3 `?k=` hop 404s. Remedy `portPool:"off"`.
+- `legacy` mode + wide trusted CIDR: 13 peers × 8 listeners exhaust 100 ports. Degrades to tier 5.
+- Up to 100 `pi_dash_pool_<n>` cookies host-wide. Bounded by `Max-Age` ≤ 2 h.
+
+Viewer visibility:
+- `LiveHeader` `PreviewTierBadge` from `capability.tier`: `1-4` "Own origin (tier N)", `5` "Path preview", `legacy` "Legacy path". `role=status`, text only, i18n `live.tier.*` (en + hu).
+- Tier 5/legacy badge carries remedy hint (port + static targets). Branches on IP vs hostname Host: hostname/tunnel ⇒ points to wildcard domain (tier 3 is plain-http IP only).
+
+Serve-tool chip:
+- `serve_mockup` / `serve_mock_site` emit in-process `mockup:served {kind, port, path, title?, pending?, signal}` (`packages/mockup-loop/src/served-announce.ts`). First listener sets `pending`. 2 s bound. No listener ⇒ no wait.
+- Bridge `packages/extension/src/mockup-served-link.ts` validates port/path, sends WS `canvas_server_declare {requestId, sessionId, port, path, title?}`. Waits ≤1500 ms for `canvas_server_declare_result {requestId, ok}`.
+- Server `canvas-server-declare.ts` takes session from connection. Refuses dashboard-own / pool port via `portRefusal`. Calls `canvasAccumulator.declareServer(...)`. Same confirm chip as `canvas` `kind:'server'`. Probe only on tap. No zero-tap open. Route follows viewer address (tier 1/3/5).
+- Unanswered ⇒ tool text fallback: `localhost` machine-local, not remote-viewable.
 
 ##### Tier 4
 - `ipDnsSuffix` (e.g. `sslip.io`). IPv4 Host only.
@@ -3886,6 +3955,14 @@ Pool-port request pipeline (in order, first failure stops):
 - Agent path: bridge `preview_path_request` / `preview_path_result` / `preview_path_release`.
 - Tier 1-4 mint of port with live pid ⇒ `base:"/preview/<pid>/"`.
 - `serve_mock_site{base?}`: explicit base allowlist `^/([A-Za-z0-9._~-]+/)+$`, ≤256. Else neutral event `mock-site:base-reservation` (2 s wait, then root).
+- `serve_mock_site` lifecycle (change `harden-mock-site-lifecycle`):
+  - Repeat start, same project root ⇒ reuse running site. No new `mock-site:base-reservation` event. Signal untouched.
+  - Restart of owned site (lan/base mismatch, heartbeat resume, forced re-optimize) ⇒ passes resolved base explicitly. No event.
+  - Same-root site of other process adopted only with proof: `<root>/node_modules/.vite-mock-site/<rootId>/site-<port>.json` + live pid + direct loopback `GET <base>__mock/health` returning same `rootId`/`pid`/`port`.
+  - Omitted `port` busy ⇒ falls forward 5300-5319 (skips forbidden ports). Explicit busy `port` ⇒ error naming owner.
+  - Start stages `preparing`, `spawned`, `listening`, `serving`, `warm`. Fail on 30 s stall or 180 s cap.
+  - Optimizer cache per root. `__mock/health` full for loopback peer without `X-Forwarded-For`, reduced otherwise.
+  - `serve_mock_site{status:true}` ⇒ per-site verdict. 5 s heartbeat restarts dead owned site after 2 failed probes.
 
 ##### Dispatch
 - Preview-shaped Host (`label.localhost`, wildcard suffix, IP-DNS suffix) ⇒ route-less `previewApp` (second Fastify instance).
@@ -6481,9 +6558,9 @@ Electron-bound presentation concerns (tray icons, menu template, dock behavior, 
 
 ### Windows runtime dependencies (git + bash)
 
-On Windows agent needs `git.exe` + bash. git backs repo ops. bash backs agent `bash` tool, `!`/`!!` bang commands, `!cmd` config values. Pi resolves bash itself (`getShellConfig()`, pi-coding-agent 1.5.0). Dashboard never calls `pi.exec("sh")`. macOS/Linux ship both system-wide; Windows-only problem.
+On Windows agent needs `git.exe` + bash. git backs repo ops. bash backs agent `bash` tool, `!`/`!!` bang commands, `!cmd` config values. Pi resolves bash itself (`getShellConfig()`, pi ≥1.6.1; identical 1.7.0). Dashboard never calls `pi.exec("sh")`. macOS/Linux ship both system-wide; Windows-only problem.
 
-Shell replica `packages/shared/src/platform/resolve-pi-shell.ts` (names pi 1.5.0). `isWslLauncherBash(p, env)` SystemRoot-aware: launcher = `<SystemRoot>\System32|Sysnative\bash.exe`. Non-drive-absolute SystemRoot → not launcher. Fixed `<drive>:\Windows\…` regex used only when SystemRoot unset. Existence check = `accessSync(F_OK)`.
+Shell replica `packages/shared/src/platform/resolve-pi-shell.ts` (names pi 1.7.0). `isWslLauncherBash(p, env)` SystemRoot-aware: launcher = `<SystemRoot>\System32|Sysnative\bash.exe`. Non-drive-absolute SystemRoot → not launcher. Fixed `<drive>:\Windows\…` regex used only when SystemRoot unset. Existence check = `accessSync(F_OK)`.
 
 Installers embed dugite-native (git 2.53.0.windows.4). Bundle ships GNU bash only as `usr/bin/sh.exe`. Config key `windowsGitSource`: `"auto"`\|`"host"`\|`"bundled"`, default `"auto"`.
 
@@ -6512,8 +6589,9 @@ PATH semantics: bundled entries lead (except `usr/bin` under `windowsBashSource:
 
 1. pi `shellPath` setting (bash tool + `!` only; not `!cmd`).
 2. `%ProgramFiles%\Git\bin\bash.exe`, then `%ProgramFiles(x86)%\Git\bin\bash.exe`.
-3. First `where bash.exe` hit.
-4. Else throw `No bash shell found`.
+3. `findGitBashOfGitOnPath`: first `git.exe` on PATH → `git var GIT_SHELL_PATH` (Git 2.47+, 5 s timeout). Output ending `\usr\bin\sh.exe` → `<root>\bin\bash.exe` if exists.
+4. First `where bash.exe` hit.
+5. Else throw `No bash shell found`.
 
 First `where` hit `C:\Windows\System32\bash.exe` (WSL launcher):
 
@@ -6529,7 +6607,11 @@ Side effects:
 - `bundled`: every child resolving `bash` by name (pi, dashboard terminal `bash`, `#!/usr/bin/env bash` git hooks) gets bundled bash. WSL-distro users who got WSL bash before now get bundled Windows bash unless `host`.
 - `host`: MSYS tools in `usr/bin` (`find`, `sort`) shadowed by System32 tools for children. No host `bash.exe` on PATH → falls back to bundled bash. Bundled git still works incl. `#!/bin/sh` hooks.
 
-**Diagnostics.** `resolvePiShell({env, exists})` (`packages/shared/src/platform/resolve-pi-shell.ts`) replicates pi order over augmented spawn env. `/api/health` `gitSource` = `{ setting, source, gitPath, gitVersion, shellPath, bashSetting, shellIsWslLauncher }` (null on macOS/Linux). `shellPath` = bash pi would resolve, never `sh.exe`.
+**Diagnostics.** `resolvePiShell({ env, exists, gitShellPath })` (`packages/shared/src/platform/resolve-pi-shell.ts`) replicates pi order (names pi 1.7.0) over augmented spawn env. `gitShellPath` probe injected, required; pure, no spawn. Probe `probeGitShellPath(gitExe, env, { onTimeout })` (`packages/shared/src/platform/git-shell-path-probe.ts`, via `./exec.js`) returns raw stdout on exit 0, else null. `getGitSourceReadout` runs probe with spawn env; timeout → one warning, readout cached ≤ 60 s; else cached until `invalidateGitSourceCache`. `/api/health` `gitSource` = `{ setting, source, gitPath, gitVersion, shellPath, bashSetting, shellIsWslLauncher }` (null on macOS/Linux). `shellPath` = bash pi would resolve, never `sh.exe`.
+
+**Git-on-PATH probe.** Measured (spike, windows-latest): bundled `cmd\git.exe` (Git for Windows, dugite-native) prints its OWN `usr/bin/sh.exe`; bundle has no `bin\bash.exe` → step 3 null.
+
+**Build gate** `packages/electron/scripts/assert-bundled-bash-resolvable.mjs`: replica gets shipped `probeGitShellPath`. Third run `git-on-path` (runner Git `cmd\git.exe`, `ProgramFiles` masked, no bundled helper): pi and replica both pick `<GitRoot>\bin\bash.exe`. Unusable runner Git fails the leg.
 
 Doctor "bash source" row:
 
@@ -7009,7 +7091,7 @@ See change: add-radius-provider-login (D5, D6).
 
 **Non-goal.** Model proxy has no Radius OAuth refresh loader.
 
-**Dependency pin.** The server imports only `@earendil-works/pi-coding-agent` (`await import(...)`, public index `ModelRuntime`), never `@earendil-works/pi-ai` and never either package's `dist/` (both unreachable — export maps / hoisted `1.7.0`). Binding to the pi-ai copy pi-coding-agent was built against gives version parity by construction. Six governed pins move together: `packages/server/package.json` dep `^1.7.0`, `piCompatibility.minimum`, `piCompatibility.recommended`, the `pnpm-workspace.yaml` override, `docker/Dockerfile`, and `scripts/verify-release-deps.mjs` `minVersion` (`checkPiPinCoherence`). Every `@earendil-works` peer is `>=1.7.0` (optional, no upper bound); every `@earendil-works` devDependency is `^1.7.0`; `pnpm-workspace.yaml` overrides pin `pi-coding-agent`, `pi-ai`, `pi-tui`. See changes: update-pi-core-1-0-adopt-apis, update-pi-core-1-1-adopt-apis, update-pi-core-1-3-adopt-apis; floor moved to 1.1.0 in update-pi-core-1-1-adopt-apis, to 1.3.0 in update-pi-core-1-3-adopt-apis, to 1.5.0 in update-pi-core-1-5-adopt-apis.
+**Dependency pin.** The server imports only `@earendil-works/pi-coding-agent` (`await import(...)`, public index `ModelRuntime`), never `@earendil-works/pi-ai` and never either package's `dist/` (both unreachable — export maps / hoisted `1.8.0`). Binding to the pi-ai copy pi-coding-agent was built against gives version parity by construction. Six governed pins move together: `packages/server/package.json` dep `^1.8.0`, `piCompatibility.minimum`, `piCompatibility.recommended`, the `pnpm-workspace.yaml` override, `docker/Dockerfile`, and `scripts/verify-release-deps.mjs` `minVersion` (`checkPiPinCoherence`). Every `@earendil-works` peer is `>=1.8.0` (optional, no upper bound); every `@earendil-works` devDependency is `^1.8.0`; `pnpm-workspace.yaml` overrides pin `pi-coding-agent`, `pi-ai`, `pi-tui`. See changes: update-pi-core-1-0-adopt-apis, update-pi-core-1-1-adopt-apis, update-pi-core-1-3-adopt-apis; floor moved to 1.1.0 in update-pi-core-1-1-adopt-apis, to 1.3.0 in update-pi-core-1-3-adopt-apis, to 1.5.0 in update-pi-core-1-5-adopt-apis, to 1.8.0 in update-pi-core-1-8-adopt-apis.
 
 **Routes** (`packages/server/src/routes/provider-auth-routes.ts`):
 
@@ -7558,7 +7640,7 @@ New `Source` values: `static-npm`, `probe`. `Resolution.path` nullable when `ok`
 | `ffprobe` | binary | override → static-npm(`@ffprobe-installer/ffprobe`) → where | per-OS package manager |
 | `imagemagick` | binary | override → where (`convert`) | per-OS package manager |
 | `chromium` | probe | override → pw-browser | `npx playwright install chromium` (requiresConfirm) |
-| `agent-browser` | binary | override → where | `pi install npm:pi-agent-browser` |
+| `agent-browser` | binary | override → where | `npm install -g agent-browser && agent-browser install` |
 | `pi-doc-engine` | probe | override → docker-image | `npm run build:image` (requiresConfirm) |
 
 All registered on every platform — the strategies themselves are cross-platform.
@@ -7689,7 +7771,7 @@ See change: repair-corrupted-main-specs.
 
 ## OpenSpec workflow schema (`pi-spec-driven`)
 
-Dashboard-managed project schema. Base: OpenSpec built-in `spec-driven` + patch set (`CURRENT_PATCH = 2`). Opt-in per project. Never enabled on existing projects by default.
+Dashboard-managed project schema. Base: OpenSpec built-in `spec-driven` + patch set (`CURRENT_PATCH = 3`). Opt-in per project. Never enabled on existing projects by default.
 
 Code:
 - `packages/server/src/openspec/workflow-schema.ts` — generation, stamp, state table, write guard, actions.
@@ -7711,7 +7793,7 @@ Stamp (top-level key `x-pi-dashboard` in `schema.yaml`):
 ```yaml
 x-pi-dashboard:
   derivedFrom: spec-driven@<cli-version>
-  patch: 1
+  patch: 3
   previousDefault: spec-driven
 ```
 
@@ -7751,6 +7833,29 @@ Failure matrix:
 - Fail on backup delete → no rollback; warning returned.
 - Scratch dir removed in every case.
 - Windows only: `EPERM` / `EBUSY` / `EACCES` on any rename (incl. restore) retried. 5 retries, delays 50/100/200/400/800 ms (1.55 s, within 2 s).
+
+### Patch v3
+
+Adds planning-conventions block (patch v3). Marker `<!-- pi-spec-driven:v3 -->`. Block ≤16 lines, harness-neutral. Appended as last content of `proposal`, `design`, `tasks` instructions.
+
+Anchors, checked per artifact on scratch `schema.yaml`:
+- artifact id present exactly once.
+- `instruction` is string scalar.
+- marker absent.
+
+Any miss aborts generation. Repo untouched (same rule as v1 anchor).
+
+Content:
+- `proposal`: decisions already made. Open questions resolved with user. Concrete non-goals.
+- `design`: `## Seams under test` section. New seams marked `(new)`. Decision gate: hard to reverse, surprising without context, or real trade-off → mark `(durable)`. Other decisions ≤1 line. Replaces upstream "alternatives for each decision".
+- `tasks`: each `## N.` group = one verifiable behaviour incl. its tests. Plain `Blocked by: none|<group numbers>` line under each group heading. Not a checkbox, not counted as task. Refactors split expand / migrate / contract.
+
+Stamp effects (`compareStamp`, patch numeric):
+- Enable / Update write `patch: 3`.
+- Patch-2 stamp → `outdated`. Update offered; Settings → OpenSpec → Update. Never auto-upgraded.
+- Patch-4 stamp → `newer`. Never rewritten.
+
+See change: add-workflow-schema-planning-rules-patch.
 
 ### Stamp states
 
@@ -7897,7 +8002,7 @@ Code:
 - `packages/server/src/routes/openspec-routes.ts` — `GET`/`PUT /api/openspec/dependencies`.
 - `packages/client/src/components/openspec/DependencyChips.tsx`, `DependenciesDialog.tsx`.
 - `packages/client/src/lib/openspec/openspec-dependencies-view.ts` (pure helpers), `openspec-dependencies-api.ts` (fetch).
-- `.pi/skills/ship-it/scripts/openspec-deps-gate.ts` — ship-it step 1.5 gate.
+- `/src/openspec-deps-gate.ts` — ship-it step 1.5 gate.
 
 Spec: `openspec/specs/openspec-change-dependencies/spec.md`. Archived change: `openspec/changes/archive/2026-10-21-add-openspec-change-dependencies/`. See change: add-openspec-change-dependencies.
 
@@ -8030,7 +8135,7 @@ MCP tools: `get_openspec_dependencies`, `openspec_dependencies`.
 
 ### ship-it gate
 
-`.pi/skills/ship-it/scripts/openspec-deps-gate.ts --change <name>` (step 1.5).
+`openspec-pipeline deps-gate --change <name>` (`/src/openspec-deps-gate.ts`) (step 1.5).
 
 - Online: `GET` per request, 5 s timeout. 503 retried ≤ 3× at 2 s.
 - Offline fallback: shared parser. Cycles and inferred edges NOT checked.
@@ -8856,6 +8961,10 @@ See change: add-pending-question-stack.
 ## Knowledge Base (KB)
 
 Markdown knowledge base backed by a single FTS5 table (`chunks`) over `node:sqlite`. Zero network, zero LLM — all ranking is mechanical. Backend `SqliteFtsStore` (`packages/kb/src/sqlite-store.ts`). Config layered project → global → defaults (`packages/kb/src/config.ts`).
+
+### Two planes (docs + code)
+
+Docs plane = KB (above). Code plane = CodeGraph federation (`codegraph-driver` / `-extension` / `-plugin`). Separate stores, no cross-linking. `codegraph_explore` for code structure; `kb_search` for docs. Detail + diagram: [codegraph-code-plane.md](codegraph-code-plane.md).
 
 ### KB retrieval pipeline
 

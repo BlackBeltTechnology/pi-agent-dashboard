@@ -23,7 +23,7 @@ import {
   TIERS,
   type Tier,
 } from "@blackbelt-technology/pi-dashboard-shared/tiers.js";
-import { TLS_ONLY_TOKEN_PREFIX, isTlsOnlyToken } from "@blackbelt-technology/pi-dashboard-shared/tls-only-token.js";
+import { isTlsOnlyToken, TLS_ONLY_TOKEN_PREFIX } from "@blackbelt-technology/pi-dashboard-shared/tls-only-token.js";
 import { auditLine, auditPrefix } from "../auth/audit-log.js";
 import { type BearerChannel, isProvenChannel } from "../auth/proven-tls.js";
 import { readJsonFile, writeJsonFile } from "../persistence/json-store.js";
@@ -240,6 +240,8 @@ function timingSafeEqualHex(a: string, b: string): boolean {
 export class PairedDeviceRegistry {
   private readonly filePath: string;
   private devices: PairedDevice[];
+  /** id → row for {@link isActive}; rebuilt when `devices` is reassigned or changes length, dropped on an in-place row swap. */
+  private idIndex?: { rows: PairedDevice[]; length: number; byId: Map<string, PairedDevice> };
   /** Per-device epoch ms of the last last-seen DISK write (in-memory only). */
   private lastPersistedAt = new Map<string, number>();
   /** Per-device epoch ms of recent successful rotations (sliding limiter; in-memory only). */
@@ -404,6 +406,22 @@ export class PairedDeviceRegistry {
   activeIds(): Set<string> {
     const now = Date.now();
     return new Set(this.devices.filter((d) => this.currentVerdict(d, now).status === "ok").map((d) => d.id));
+  }
+
+  /**
+   * Is `id` a paired device that is not expired now (revoked rows are gone)? O(1) per call (a lazily kept id index), unlike
+   * {@link activeIds}, which allocates a Set over every device — pool requests ask this per request.
+   * See change: enable-remote-preview-origins-by-default (D9).
+   */
+  isActive(id: string | undefined): boolean {
+    if (!id) return false;
+    let ix = this.idIndex;
+    if (!ix || ix.rows !== this.devices || ix.length !== this.devices.length) {
+      ix = { rows: this.devices, length: this.devices.length, byId: new Map(this.devices.map((d) => [d.id, d])) };
+      this.idIndex = ix;
+    }
+    const row = ix.byId.get(id);
+    return !!row && this.currentVerdict(row, Date.now()).status === "ok";
   }
 
   /** The vault's view of a device: active + tracked + never off a proven channel → `eligible`. */
@@ -639,6 +657,7 @@ export class PairedDeviceRegistry {
     } catch {
       const i = this.devices.indexOf(row);
       if (i >= 0) this.devices[i] = before;
+      this.idIndex = undefined;
       return { ok: false, reason: "persist_failed", id: row.id };
     }
     recent.push(now);
@@ -781,6 +800,7 @@ export class PairedDeviceRegistry {
     } catch (err) {
       const i = this.devices.indexOf(row);
       if (i >= 0) this.devices[i] = before;
+      this.idIndex = undefined;
       throw err;
     }
     this.emitChange();

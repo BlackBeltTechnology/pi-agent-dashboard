@@ -38,9 +38,9 @@ export type { SubagentDetailPageProps, SubagentDetailPageProps as SubagentPopout
 export { SubagentDetailPage, SubagentDetailPage as SubagentPopoutPage } from "./SubagentDetailPage.js";
 export type { SubagentDetailMode, SubagentDetailViewProps } from "./SubagentDetailView.js";
 export { SubagentDetailView } from "./SubagentDetailView.js";
-// Hot-slot (`custom-entry-renderer`) claims load eagerly from this entry, not lazily by
-// `module` (no suspense gap in chat history). See change: background-subagent-ux (D6).
-export { SubagentMailCard, SubagentRunCard } from "./SubagentEntryCards.js";
+// `custom-entry-renderer` claims (`SubagentMailCard`, `SubagentRunCard`) load lazily by manifest
+// `module` (`SubagentEntryCards.tsx`) to keep the roster-row cards off the cold-landing entry chunk.
+// See change: add-designed-subagent-cards (supersedes background-subagent-ux D6's eager load).
 export { customEntryProjectors } from "./customEntryProjector.js";
 export { sessionEventReducer } from "./sessionEventReducer.js";
 export { agentRowStatus, agentStop, agentStopLabel } from "./subagentStop.js";

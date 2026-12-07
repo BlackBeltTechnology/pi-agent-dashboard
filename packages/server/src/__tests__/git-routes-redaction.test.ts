@@ -232,7 +232,7 @@ describe("SE17 — canary in every failure branch never reaches a response", () 
     },
     {
       name: "worktree create (result.message + stderr)",
-      run: async () => (vi.spyOn(gitOps, "addWorktree").mockReturnValue({ ok: false, error: "git_failed", message: `m ${CANARY}`, stderr: `s ${CANARY}` }), post("/api/git/worktree", { cwd: repo, base: "main", newBranch: "feat/x" })),
+      run: async () => (vi.spyOn(gitOps, "addWorktree").mockResolvedValue({ ok: false, error: "git_failed", message: `m ${CANARY}`, stderr: `s ${CANARY}` }), post("/api/git/worktree", { cwd: repo, base: "main", newBranch: "feat/x" })),
       code: "git_failed",
     },
     {
@@ -242,7 +242,7 @@ describe("SE17 — canary in every failure branch never reaches a response", () 
     },
     {
       name: "from-pr (result.message + stderr)",
-      run: async () => (vi.spyOn(gitOps, "addWorktreeFromPr").mockReturnValue({ ok: false, error: "git_failed", message: `m ${CANARY}`, stderr: `s ${CANARY}` }), post("/api/git/worktree/from-pr", { cwd: repo, prNumber: 3 })),
+      run: async () => (vi.spyOn(gitOps, "addWorktreeFromPr").mockResolvedValue({ ok: false, error: "git_failed", message: `m ${CANARY}`, stderr: `s ${CANARY}` }), post("/api/git/worktree/from-pr", { cwd: repo, prNumber: 3 })),
       code: "git_failed",
     },
     {

@@ -108,6 +108,21 @@ describe("transport visibility", () => {
     expect(visibleUnderTransport("exposure", "url")).toBe(true);
     expect(visibleUnderTransport("type", "url")).toBe(true);
   });
+
+  // update-pi-core-1-8-adopt-apis (test-plan #E13): pi 1.8.0's `protocol` key and
+  // `oauth.clientRegistration` render as selects from the schema, not raw JSON.
+  it("#E13: protocol is a select on both tabs; oauth.clientRegistration is a select", () => {
+    const defs = defsOf(DOC);
+    expect(widgetFor(propertiesOf("ServerEntry").protocol as never, defs)).toBe("enum");
+    const byName = new Map(fieldsOf(DOC).map((f) => [f.name, f]));
+    expect(byName.get("protocol")?.enumValues).toEqual(["auto", "2026-07-28"]);
+    expect(byName.get("protocol")?.transport).toBeNull();
+    expect(visibleUnderTransport("protocol", "command")).toBe(true);
+    expect(visibleUnderTransport("protocol", "url")).toBe(true);
+    const registration = byName.get("oauth")?.children?.find((c) => c.name === "oauth.clientRegistration");
+    expect(registration?.enumValues).toEqual(["auto", "dcr", "cimd"]);
+    expect(widgetFor(propertiesOf("OAuthConfig").clientRegistration as never, defs)).toBe("enum");
+  });
 });
 
 describe("masking", () => {

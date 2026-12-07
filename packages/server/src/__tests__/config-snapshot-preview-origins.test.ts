@@ -48,19 +48,59 @@ afterEach(() => {
 });
 
 describe("getResolvedPreviewOrigins (E13)", () => {
-  it("defaults: tiers 1 and 5, boot line logged once", () => {
+  it("defaults: tiers 1, 3 (default pool) and 5, boot line logged once and marks the default range", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     write({});
-    expect(getResolvedPreviewOrigins().tiers).toEqual([1, 5]);
+    const r = getResolvedPreviewOrigins();
+    expect(r.tiers).toEqual([1, 3, 5]);
+    expect(r.pool).toEqual({ from: 18600, to: 18699 });
     getResolvedPreviewOrigins();
     expect(lines(log, "tiers:")).toHaveLength(1);
-    expect(String(lines(log, "tiers:")[0][0])).toContain("tiers: 1, 5");
+    expect(String(lines(log, "tiers:")[0][0])).toContain("tiers: 1, 3(18600-18699 default), 5");
+  });
+
+  it("boot line: an explicit range is unmarked; \"off\" drops tier 3 with no issue line; an invalid value drops it with one", () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    write({ liveServer: { previewOrigins: { portPool: "8100-8199" } } });
+    expect(getResolvedPreviewOrigins().tiers).toEqual([1, 3, 5]);
+    expect(String(lines(log, "tiers:").at(-1)?.[0])).toContain("tiers: 1, 3(8100-8199), 5");
+    write({ liveServer: { previewOrigins: { portPool: "off" } } });
+    expect(getResolvedPreviewOrigins().tiers).toEqual([1, 5]);
+    expect(String(lines(log, "tiers:").at(-1)?.[0])).toContain("tiers: 1, 5");
+    expect(lines(warn, "portPool"), "\"off\" is not an issue").toHaveLength(0);
+    write({ liveServer: { previewOrigins: { portPool: "8100-8300" } } });
+    const bad = getResolvedPreviewOrigins();
+    expect(bad.tiers, "invalid → no fallback to the default range").toEqual([1, 5]);
+    expect(bad.pool).toBeUndefined();
+    expect(lines(warn, "portPool")).toHaveLength(1);
+  });
+
+  it("a dashboard port inside the default range disables tier 3 with the existing log line", () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    write({ port: 18650 });
+    const r = getResolvedPreviewOrigins();
+    expect(r.tiers).toEqual([1, 5]);
+    expect(lines(warn, "tier 3 (port pool) disabled")).toHaveLength(1);
+    expect(String(lines(warn, "tier 3 (port pool) disabled")[0][0])).toContain("contains the port (18650)");
+  });
+
+  it("default → \"off\" fires the change listener (so the pool revokes its entries)", () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    write({});
+    getResolvedPreviewOrigins();
+    const seen: number[][] = [];
+    onPreviewOriginsChange((next) => seen.push(next.tiers));
+    write({ liveServer: { previewOrigins: { portPool: "off" } } });
+    getResolvedPreviewOrigins();
+    expect(seen).toEqual([[1, 5]]);
   });
 
   it("flips on the next read with no restart; the live-change line names the tiers", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     write({ liveServer: { previewOrigins: { wildcard } } });
-    expect(getResolvedPreviewOrigins().tiers).toEqual([1, 2, 5]);
+    expect(getResolvedPreviewOrigins().tiers).toEqual([1, 2, 3, 5]);
     write({ liveServer: { previewOrigins: { enabled: false, wildcard } } });
     const off = getResolvedPreviewOrigins();
     expect(off.enabled).toBe(false);
@@ -109,7 +149,7 @@ describe("tunnel / TLS runtime inputs (E53)", () => {
     tunnels = [`https://${a26}.preview.example.com`];
     // the tunnel list is part of the memo key: no notification is needed to see a connect
     expect(getResolvedPreviewOrigins().tiers).not.toContain(2);
-    expect(seen).toEqual([[1, 5]]);
+    expect(seen).toEqual([[1, 3, 5]]);
     tunnels = [];
     expect(getResolvedPreviewOrigins().tiers).toContain(2);
     // an explicit notification also forces a recompute (certificate change with a stable name list)
@@ -122,7 +162,7 @@ describe("tunnel / TLS runtime inputs (E53)", () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
     setPreviewOriginsRuntime({ classifyAdmittedHostname: (h) => (h.endsWith(".local") ? "local" : null) });
     write({ liveServer: { previewOrigins: { wildcard: { suffix: "preview.local", forHosts: ["d.example.com"] } } } });
-    expect(getResolvedPreviewOrigins().tiers).toEqual([1, 5]);
+    expect(getResolvedPreviewOrigins().tiers).toEqual([1, 3, 5]);
   });
 });
 

@@ -20,6 +20,7 @@ One row per file.
 | `archive-service-sessions-on-end.spec.ts` | → `archive-service-sessions-on-end.spec.ts.AGENTS.md` |
 | `archived-attachment.spec.ts` | → `archived-attachment.spec.ts.AGENTS.md` |
 | `archived-session-view.spec.ts` | → `archived-session-view.spec.ts.AGENTS.md` |
+| `browser-tool-screenshot.spec.ts` | L3 #BF1 inline screenshot → `browser-tool-screenshot.spec.ts.AGENTS.md` |
 | `canvas-chip-tray-overlay.spec.ts` | L3 canvas chip tray in the composer-column slot (`composer-s… → see `canvas-chip-tray-overlay.spec.ts.AGENTS.md` |
 | `canvas-egress-banner.spec.ts` | L3 |
 | `canvas-loopback-url-chip.spec.ts` | L3 |
@@ -28,6 +29,7 @@ One row per file.
 | `chat-gateway-guard-readiness.spec.ts` | → `chat-gateway-guard-readiness.spec.ts.AGENTS.md` |
 | `chat-motion.spec.ts` | → `chat-motion.spec.ts.AGENTS.md` |
 | `claude-subscription-compat.spec.ts` | → `claude-subscription-compat.spec.ts.AGENTS.md` |
+| `codegraph-surfaces.spec.ts` | L3 F1–F4: global vs folder Code Graph surfaces → see `codegraph-surfaces.spec.ts.AGENTS.md` |
 | `composer-dock-collapse.spec.ts` | L3 composer dock collapse/peek/file open (synthetic bridge, stubbed diff/qu… → see `composer-dock-collapse.spec.ts.AGENTS.md` |
 | `composer-dock.spec.ts` | L3 composer dock (synthetic bridge): collapsed default, acco… → see `composer-dock.spec.ts.AGENTS.md` |
 | `composer-liveness-reload.spec.ts` | → `composer-liveness-reload.spec.ts.AGENTS.md` |
@@ -104,6 +106,7 @@ One row per file.
 | `blackhole-session-pipeline.spec.ts` | → `blackhole-session-pipeline.spec.ts.AGENTS.md` |
 | `bridge-contention-health.spec.ts` | → `bridge-contention-health.spec.ts.AGENTS.md` |
 | `bridge-inbound-bounds.spec.ts` | → `bridge-inbound-bounds.spec.ts.AGENTS.md` |
+| `btw-side-thread-*.spec.ts` | L3 `/btw`: P1, F16–F24; glue `helpers/btw-side-thread.ts`. See change: add-btw-side-thread. |
 | `browser-relay.spec.ts` | → `browser-relay.spec.ts.AGENTS.md` |
 | `bus-client-goal-plugin-action.spec.ts` | → `bus-client-goal-plugin-action.spec.ts.AGENTS.md` |
 | `chat-attachment-two-phase.spec.ts` | → `chat-attachment-two-phase.spec.ts.AGENTS.md` |
@@ -220,7 +223,7 @@ One row per file.
 | `security-pair-link.spec.ts` | → `security-pair-link.spec.ts.AGENTS.md` |
 | `paging-empty-reply-exhausted.spec.ts` | → `paging-empty-reply-exhausted.spec.ts.AGENTS.md` |
 | `paging-exhausted-reconnect-rearm.spec.ts` | → `paging-exhausted-reconnect-rearm.spec.ts.AGENTS.md` |
-| `pi-1-7-floor-smoke.spec.ts` | → `pi-1-7-floor-smoke.spec.ts.AGENTS.md` |
+| `pi-1-8-floor-smoke.spec.ts` | → `pi-1-8-floor-smoke.spec.ts.AGENTS.md` |
 | `pi-runtime.spec.ts` | → `pi-runtime.spec.ts.AGENTS.md` |
 | `pi-runtime-picker.spec.ts` | → `pi-runtime-picker.spec.ts.AGENTS.md` |
 | `plugin-hash-parity.spec.ts` | → `plugin-hash-parity.spec.ts.AGENTS.md` |

@@ -9,9 +9,12 @@ import { createRequire } from "node:module";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { discoverWorkspaces, tsPathAliases, workspaceFallback, workspaceOf } from "./aliases.mjs";
+import { CLIENT_ERROR_MAX_BYTES, createClientErrors, redactPaths } from "./client-errors.mjs";
 import { readDecisions } from "./decisions.mjs";
 import { discoverMocks, mockRoots } from "./discover.mjs";
 import { DEFAULT_FRAMEWORK, FRAMEWORK_ADAPTERS } from "./frameworks.mjs";
+import { createOptimizerWatch } from "./optimizer-watch.mjs";
+import { cacheDirOf, rootIdOf } from "./root-id.mjs";
 import { createThumbIndex, thumbDir, thumbFileHandler } from "./thumbs.mjs";
 
 const SITE_DIR = fileURLToPath(new URL("../../site/", import.meta.url));
@@ -34,6 +37,67 @@ const LAZY_PEERS = ["@mswjs/interceptors/fetch", "@mswjs/interceptors/XMLHttpReq
  *   lan?: boolean,
  * }} MockSiteOptions
  */
+
+const BOOT_GUARD_FILE = fileURLToPath(new URL("./boot-guard.js", import.meta.url));
+const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
+/** Proof files this process wrote, removed on exit (a SIGKILL leftover is ignored later by its dead pid). */
+const proofFiles = new Set();
+let exitHookInstalled = false;
+
+export { redactPaths };
+
+/**
+ * A loopback peer = loopback SOCKET and no `X-Forwarded-For` / `Forwarded` header: a host's reverse proxy reaches the site from
+ * 127.0.0.1 for every remote viewer but sets X-Forwarded-For (design D12). A spoofed header only lowers privilege.
+ * @param {import("node:http").IncomingMessage} req
+ */
+function isLoopbackPeer(req) {
+  return LOOPBACK.has(req.socket?.remoteAddress ?? "") && !req.headers["x-forwarded-for"] && !req.headers.forwarded;
+}
+
+/** Rate-limit key: the first `X-Forwarded-For` hop when present, else the socket address. @param {import("node:http").IncomingMessage} req */
+function peerKey(req) {
+  const xff = req.headers["x-forwarded-for"];
+  const first = (Array.isArray(xff) ? xff[0] : xff)?.split(",", 1)[0]?.trim();
+  return first || req.socket?.remoteAddress || "unknown";
+}
+
+/**
+ * The `?v=` hash the optimizer CURRENTLY serves for one dep file. Vite compares PER-DEPENDENCY hashes (not the global
+ * `metadata.browserHash`, which changes when discovery adds a dep). Vite 6: `environments.client.depsOptimizer`; older: `_depsOptimizer`.
+ * undefined = unreachable on this Vite.
+ * @param {any} srv @param {string} depPath
+ */
+function currentOptimizedHash(srv, depPath) {
+  const m = (srv.environments?.client?.depsOptimizer ?? srv._depsOptimizer ?? srv.depsOptimizer)?.metadata;
+  const name = depPath.split("/").pop();
+  for (const group of [m?.optimized, m?.chunks, m?.discovered]) {
+    for (const info of Object.values(group ?? {})) {
+      const i = /** @type {any} */ (info);
+      if (typeof i?.file === "string" && i.file.split(/[\\/]/).pop() === name && typeof i.browserHash === "string") return i.browserHash;
+    }
+  }
+  return undefined;
+}
+
+/** @param {string} file @param {unknown} data */
+function writeProofFile(file, data) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(data));
+  fs.renameSync(tmp, file);
+  proofFiles.add(file);
+  if (!exitHookInstalled) {
+    exitHookInstalled = true;
+    process.once("exit", () => { for (const f of proofFiles) { try { fs.rmSync(f, { force: true }); } catch { /* best-effort */ } } });
+  }
+}
+
+/** @param {string} file */
+function removeProofFile(file) {
+  proofFiles.delete(file);
+  try { fs.rmSync(file, { force: true }); } catch { /* best-effort */ }
+}
 
 /** @param {string} p */
 const fsUrl = (p) => `/@fs/${p.replace(/\\/g, "/").replace(/^\/+/, "")}`;
@@ -82,6 +146,8 @@ export function mockSite(options) {
   ];
   const current = () => discoverMocks(projectRoot);
   const thumbIndex = createThumbIndex({ dir: thumbDir(projectRoot), themes: themes.filter((t) => !t.system).map((t) => t.id) });
+  const rootId = rootIdOf(projectRoot);
+  const cacheDir = cacheDirOf(projectRoot);
   /** The resolved Vite `base` (always ends with `/`). The plugin mounts BEFORE Vite's base middleware, so paths arrive unstripped. */
   let base = "/";
   const workspaces = [...new Map([options.projectRoot, options.appRoot].flatMap((r) => (r ? discoverWorkspaces(path.resolve(r)) : [])).map((p) => [p.name, p])).values()];
@@ -117,7 +183,8 @@ export function mockSite(options) {
       deriveAliases(cfg);
       return {
         root: mockupsDir,
-        cacheDir: path.join(projectRoot, "node_modules", ".vite-mock-site"),
+        // Per ROOT: roots sharing one symlinked node_modules must not re-bundle each other's `deps/` (design D6).
+        cacheDir,
         appType: "custom",
         resolve: { dedupe: fw.dedupe },
         optimizeDeps: {
@@ -201,6 +268,76 @@ export function mockSite(options) {
       });
       srv.middlewares.use(`${base}__mock/thumb`, thumbFileHandler(() => thumbDir(projectRoot)));
       for (const ev of ["add", "change", "unlink"]) srv.watcher.on(ev, () => thumbIndex.invalidate());
+      // ── lifecycle surface (change: harden-mock-site-lifecycle) ─────────────────────────────────────────────────────────────
+      const startedAt = Date.now();
+      const currentHash = (/** @type {string} */ depPath) => currentOptimizedHash(srv, depPath);
+      const watch = createOptimizerWatch({ currentHash, cacheDir, restart: () => srv.restart(true) });
+      const errors = createClientErrors();
+      const ring = errors.ring;
+
+      // Classify every `/deps/…?v=` answer by Vite's statusMessage, which is only reliable HERE (not over HTTP/2 or a proxy).
+      srv.middlewares.use((/** @type {any} */ req, /** @type {any} */ res, /** @type {any} */ next) => {
+        const url = String(req.url ?? "");
+        if (url.includes("/deps/")) res.once("finish", () => watch.observe(url, res.statusCode, String(res.statusMessage ?? "")));
+        next();
+      });
+
+      const address = () => { const a = srv.httpServer?.address(); return a && typeof a === "object" ? a.port : undefined; };
+      srv.middlewares.use(`${base}__mock/health`, (/** @type {any} */ req, /** @type {any} */ res) => {
+        if (req.method !== "GET" && req.method !== "HEAD") { res.statusCode = 404; return res.end(); }
+        const optimizer = watch.snapshot();
+        res.setHeader("cache-control", "no-store");
+        // Full document for a loopback peer only; any other peer (LAN, proxied remote viewer) gets counters, no pid/paths/error text.
+        const reduced = { mockSite: true, rootId, base, lan, optimizer: { ...optimizer, degraded: optimizer.degraded ? "degraded" : null }, pageErrorCount: ring.length };
+        if (!isLoopbackPeer(req)) return send(res, 200, reduced);
+        send(res, 200, { ...reduced, optimizer, pid: process.pid, port: address(), startedAt, pageErrors: ring.slice(-3) });
+      });
+
+      srv.middlewares.use(`${base}__mock/client-error`, (/** @type {any} */ req, /** @type {any} */ res) => {
+        if (req.method !== "POST") { res.statusCode = 404; return res.end(); }
+        /** Over the body cap: `413`, then drop the connection (a flood of bytes is not read). */
+        const tooBig = () => { res.statusCode = 413; res.setHeader("connection", "close"); res.end(() => req.destroy()); };
+        if (Number(req.headers["content-length"] ?? 0) > CLIENT_ERROR_MAX_BYTES) return tooBig();
+        /** @type {Buffer[]} */
+        const chunks = [];
+        let size = 0;
+        let refused = false;
+        req.on("data", (/** @type {Buffer} */ c) => {
+          size += c.length;
+          if (size <= CLIENT_ERROR_MAX_BYTES) { chunks.push(c); return; }
+          if (!refused) { refused = true; tooBig(); } // answer and drop the connection NOW: a streamed body cannot keep the socket busy
+        });
+        req.on("end", () => {
+          if (refused) return;
+          if (size > CLIENT_ERROR_MAX_BYTES) return tooBig();
+          // Rate limited or malformed = still `204` with the ring untouched (the guard handles no response).
+          errors.submit(peerKey(req), Buffer.concat(chunks));
+          res.statusCode = 204;
+          res.end();
+        });
+      });
+
+      srv.middlewares.use(`${base}__mock/boot-guard.js`, (/** @type {any} */ req, /** @type {any} */ res) => {
+        if (req.method !== "GET") { res.statusCode = 404; return res.end(); }
+        try {
+          res.setHeader("content-type", "text/javascript; charset=utf-8");
+          res.setHeader("cache-control", "no-cache");
+          res.end(fs.readFileSync(BOOT_GUARD_FILE));
+        } catch { res.statusCode = 404; res.end(); }
+      });
+
+      // Proof file: `<cacheDir>/site-<port>.json` while this site listens (adoption + status discovery), removed on close.
+      const http = srv.httpServer;
+      if (http) {
+        const writeProof = () => {
+          const port = address();
+          if (port === undefined) return;
+          const file = path.join(cacheDir, `site-${port}.json`);
+          try { writeProofFile(file, { pid: process.pid, port, startedAt, base, lan }); } catch { /* read-only tree: the site still serves, it just cannot be adopted */ }
+          http.once("close", () => removeProofFile(file));
+        };
+        if (http.listening) writeProof(); else http.once("listening", writeProof);
+      }
 
       // HTML entry (the package ships no index.html): `/` and `/?pane=…`.
       srv.middlewares.use(async (/** @type {any} */ req, /** @type {any} */ res, /** @type {any} */ next) => {
@@ -215,7 +352,7 @@ export function mockSite(options) {
         if (req.method !== "GET" || (pathname !== base && pathname !== `${base}index.html`)) return next();
         const html = `<!doctype html>
 <html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>${(options.title ?? "Mocks").replace(/[<&]/g, "")}</title></head>
-<body><div id="root"></div><script type="module" src="${fsUrl(path.join(siteDir, "main.tsx"))}"></script></body></html>`;
+<body><div id="root"></div><script src="__mock/boot-guard.js"></script><script type="module" src="${fsUrl(path.join(siteDir, "main.tsx"))}"></script></body></html>`;
         try {
           const out = await srv.transformIndexHtml(req.url, html);
           res.statusCode = 200;

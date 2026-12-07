@@ -2,6 +2,8 @@
  * Shared mutable state for bridge modules.
  * Avoids passing 14+ closure variables to every extracted function.
  */
+import { isBtwCommandName } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
+import type { SessionCapabilities } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { shouldSkipByPrefilter } from "./auto-session-namer.js";
 import type { ConnectionManager } from "./connection.js";
@@ -54,6 +56,12 @@ export interface BridgeContext {
    * See change: update-flows-plugin (D3).
    */
   replayEntryTypes?: () => ReadonlySet<string>;
+  /**
+   * Capabilities this bridge reports in `session_register` (`{btw:1}` once the
+   * side thread was rebuilt from the session, never in a team-confined session).
+   * Absent in unit-test contexts (= none). See change: add-btw-side-thread (D2, D3).
+   */
+  btwCapabilities?: () => SessionCapabilities | undefined;
   /**
    * Last serialized `GitWorktreeInfo` snapshot sent to the server, or
    * the literal string `"null"` when we explicitly cleared worktree
@@ -115,7 +123,10 @@ export interface BridgeContext {
 // Commands that the dashboard handles natively with superior UX, filtered from
 // the command list sent to dashboard clients AND from extension-slash detection.
 // Current set: { "roles" }. Bridge-registered `__dashboard_reload` is filtered
-// separately by the `__`-prefix rule. See change: fix-extension-slash-commands-in-dashboard.
+// separately by the `__`-prefix rule. The side thread's `btw` and every `btw:`
+// name (any registrant, e.g. pi-btw's `btw:tangent`) are filtered by the
+// `isBtwCommandName` prefix rule. See change: fix-extension-slash-commands-in-dashboard,
+// add-btw-side-thread.
 export const DASHBOARD_NATIVE_COMMANDS = new Set(["roles"]);
 
 /**
@@ -135,7 +146,8 @@ export function filterHiddenCommands(commands: any[]): any[] {
   return commands
     .filter((cmd) =>
       !cmd.name.startsWith("__") &&
-      !DASHBOARD_NATIVE_COMMANDS.has(cmd.name)
+      !DASHBOARD_NATIVE_COMMANDS.has(cmd.name) &&
+      !isBtwCommandName(cmd.name)
     )
     .map((cmd) => {
       const sourcePath = cmd?.sourceInfo?.path;
@@ -167,6 +179,8 @@ export function isExtensionSlashCommand(
   if (!cmdName) return false;
   if (cmdName.startsWith("__")) return false;
   if (DASHBOARD_NATIVE_COMMANDS.has(cmdName)) return false;
+  // Side-thread commands are dashboard-native whoever registers them.
+  if (isBtwCommandName(cmdName)) return false;
   return commandList.some((c) => c?.name === cmdName && c?.source === "extension");
 }
 

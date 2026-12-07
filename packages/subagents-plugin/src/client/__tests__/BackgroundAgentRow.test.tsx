@@ -3,6 +3,7 @@
  * pinned first) and the foreground group keeping `type · N steps`.
  *
  * See change: background-subagent-ux (test-plan #E14, #E15; D4).
+ * See change: add-designed-subagent-cards (test-plan #E32): the row-content rule is dock-scoped.
  */
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { cleanup, render, within } from "@testing-library/react";
@@ -20,6 +21,8 @@ const { BackgroundAgentRow, viewOfSubagent } = await import("../BackgroundAgentR
 const { BackgroundSubagentDockGroup, SubagentDockGroup } = await import("../SubagentDockGroup.js");
 const { sessionEventReducer } = await import("../sessionEventReducer.js");
 const { subagentSlot, subagentsOf } = await import("../pluginState.js");
+const { SubagentRunCard } = await import("../SubagentEntryCards.js");
+const { renderCard } = await import("./card-test-harness.js");
 
 const NOW = new Date("2026-01-01T00:00:00.000Z").getTime();
 const session = { id: "s1", cwd: "/repo", source: "tui", status: "active", startedAt: 0 } as DashboardSession;
@@ -153,5 +156,26 @@ describe("dock groups (#E15, D4 pinning)", () => {
     const pinned = view.getByTestId("background-asking-pinned");
     expect(pinned.className).toContain("sticky");
     expect(within(pinned).getByText("ask")).toBeTruthy();
+  });
+});
+
+describe("dock row vs chat card for the same finished agent (#E32)", () => {
+  it("the dock keeps one latest line, no bg id, no run badge; the chat card shows bg id, run 1, whole outcome", () => {
+    const outcome = "First line of result\nsecond line\nthird line";
+    const sub = bgSub({ id: "A", backgroundId: "bg-f30fa1", status: "completed", result: outcome });
+    subagents = new Map([["A", sub]]);
+    const dock = renderRow(sub);
+    expect(dock.getByTestId("background-agent-row-latest").textContent).toBe("First line of result");
+    expect(dock.container.textContent).not.toContain("bg-f30fa1");
+    expect(dock.container.textContent).not.toContain("run 1");
+    dock.unmount();
+    const body = JSON.stringify({ id: "bg-f30fa1", agentId: "A", run: 1, status: "completed", result: outcome });
+    const card = renderCard(
+      <SubagentRunCard customType="subagents:run" body={body} timestamp={0} sessionId="s1" expanded={false} onToggle={() => {}} payloadLoading={false} />,
+    );
+    expect(card.getByTestId("subagent-run-card").textContent).toContain("bg-f30fa1");
+    expect(card.getByTestId("roster-row-stats").textContent).toBe("run 1");
+    expect(card.getByTestId("md").textContent).toBe(outcome);
+    expect(card.getByTestId("roster-open").getAttribute("href")).toBe("/session/s1/subagent/A");
   });
 });

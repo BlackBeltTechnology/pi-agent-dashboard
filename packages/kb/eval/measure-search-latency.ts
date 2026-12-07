@@ -2,12 +2,18 @@
 // Search-latency measurement over the bundled fixture index (a real index of
 // this repo — same cache `run-fixtures.ts` uses).
 //
-//   NODE_OPTIONS=--experimental-sqlite tsx packages/kb/eval/measure-search-latency.ts [--fresh] [--enrich] [--json]
+//   NODE_OPTIONS=--experimental-sqlite tsx packages/kb/eval/measure-search-latency.ts [--fresh] [--enrich] [--hybrid] [--json]
 //
 // Tasks:
 //   1.1 — pre-change search median/p95 (the shipped 50 ms median budget gates).
 //   3.5/P1 — with `--enrich`, the ADDITIVE verdict-enrichment median (advisory
 //     15 ms target — RECORDED, deliberately no CI assertion).
+//
+//   add-omni-embedding-retrieval (design D5) — with `--hybrid`, the hybrid end-to-end row: embed the
+//     query + kNN + fusion + page, via the SAME `hybridSearch` the CLI runs, against the vector plane
+//     `run-fixtures.ts --omni` left next to the cached index (the timeout bounds embed + kNN; fusion
+//     and hydration run inside `store.search` and are what this row adds to the lexical one).
+//     Needs the omni sidecar (the harness's own state dir); fallbacks are counted, never hidden.
 //
 // `--fresh` forces an index rebuild (minutes); default reuses the cached index.
 // See change: add-kb-trust-verdicts-and-search-guard.
@@ -26,6 +32,7 @@ const REPO = resolve(HERE, "..", "..", "..");
 const fresh = process.argv.includes("--fresh");
 const wantEnrich = process.argv.includes("--enrich");
 const wantJson = process.argv.includes("--json");
+const wantHybrid = process.argv.includes("--hybrid");
 
 const cacheDir = join(tmpdir(), "kb-eval-fixture-index");
 if (fresh) rmSync(cacheDir, { recursive: true, force: true });
@@ -110,6 +117,32 @@ for (const q of qs) {
   }
 }
 
+// Hybrid row (opt-in): same queries, same `hybridSearch` + options as `kb search --hybrid`.
+const hybridMs: number[] = [];
+let hybridFallbacks = 0;
+if (wantHybrid) {
+  const { embedderFromConfig } = await import("../src/embedder.js");
+  const { hybridSearch } = await import("../src/hybrid.js");
+  const { SqliteVectorStore, vecDbPath } = await import("../src/vector-store.js");
+  const { evalHybridOpts } = await import("./dense-sweep.js");
+  const { privateEvalDir } = await import("./private-sets.js");
+  const cfg = { ...DEFAULTS };
+  const embedder = embedderFromConfig({ cwd: REPO, omni: { ...cfg.omni, mediaRoots: [REPO] } }, { stateDir: join(dirname(privateEvalDir()), "eval-run") });
+  const vec = new SqliteVectorStore(vecDbPath(dbPath), { create: false });
+  try {
+    const hopts = evalHybridOpts(cfg, [{ id: "repo", dir: REPO, priority: 0 }], 10);
+    await hybridSearch(store, embedder, vec, qs[0] ?? "kb", hopts); // warm the sidecar + the vector slab
+    for (const q of qs) {
+      const a = performance.now();
+      const r = await hybridSearch(store, embedder, vec, q, hopts);
+      hybridMs.push(performance.now() - a);
+      if (r.dense.status !== "ok" || r.dense.candidates === 0) hybridFallbacks++;
+    }
+  } finally {
+    vec.close();
+  }
+}
+
 const sortedSearch = [...searchMs].sort((a, b) => a - b);
 const result: Record<string, unknown> = {
   index: dbPath,
@@ -118,6 +151,14 @@ const result: Record<string, unknown> = {
   searchMedianMs: +pct(sortedSearch, 50).toFixed(2),
   searchP95Ms: +pct(sortedSearch, 95).toFixed(2),
 };
+if (wantHybrid) {
+  const sortedHybrid = [...hybridMs].sort((a, b) => a - b);
+  result.hybridMedianMs = +pct(sortedHybrid, 50).toFixed(2);
+  result.hybridP95Ms = +pct(sortedHybrid, 95).toFixed(2);
+  result.hybridP95DeltaMs = +(pct(sortedHybrid, 95) - pct(sortedSearch, 95)).toFixed(2);
+  result.hybridFallbacks = hybridFallbacks;
+  result.hybridBudgetDeltaMs = 60;
+}
 if (wantEnrich) {
   const sortedEnrich = [...enrichMs].sort((a, b) => a - b);
   result.enrichmentMedianMs = +pct(sortedEnrich, 50).toFixed(2);
@@ -132,6 +173,9 @@ if (wantJson) {
   console.log(`# ${indexedNote}`);
   console.log(`queries:        ${qs.length}`);
   console.log(`search median:  ${result.searchMedianMs} ms   p95: ${result.searchP95Ms} ms   (shipped budget: 50 ms median)`);
+  if (wantHybrid) {
+    console.log(`hybrid median:  ${result.hybridMedianMs} ms   p95: ${result.hybridP95Ms} ms   (p95 vs lexical: +${result.hybridP95DeltaMs} ms, budget +60 ms; ${hybridFallbacks} fallbacks)`);
+  }
   if (wantEnrich) {
     console.log(`enrich median:  ${result.enrichmentMedianMs} ms   p95: ${result.enrichmentP95Ms} ms   (ADVISORY target: 15 ms, no CI gate)`);
     console.log(`enriched hits:  ${enrichedHits}`);

@@ -33,6 +33,8 @@ export interface PathGateOptions {
   configFile?: string;
   getCwd: () => string;
   getSessionDir: () => string | undefined;
+  /** The session's transcript file (its folder is exempt from the sessions read carve-out). */
+  getSessionFile?: () => string | undefined;
   log: (line: string) => void;
   notify?: (message: string) => void;
   /** Denial map owned by the caller so it outlives a /reload (new bridge instance, same session). */
@@ -49,6 +51,7 @@ export function createPathGate(opts: PathGateOptions) {
   const roots = new RootsProvider({
     getCwd: opts.getCwd,
     getSessionDir: opts.getSessionDir,
+    getSessionFile: opts.getSessionFile,
     getPiResources: () => resources,
   });
   const grants = new GrantCache();

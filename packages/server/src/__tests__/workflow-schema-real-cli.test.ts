@@ -9,7 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import YAML from "yaml";
-import { generateWorkflowSchema, runWorkflowSchemaAction } from "../openspec/workflow-schema.js";
+import { CURRENT_PATCH, generateWorkflowSchema, runWorkflowSchemaAction } from "../openspec/workflow-schema.js";
 import { mkTmp, openspecSync, realCliAvailable, snapshotTree, write } from "./helpers/workflow-schema-fixtures.js";
 
 const HAVE_CLI = realCliAvailable();
@@ -46,7 +46,7 @@ suite("pi-spec-driven with the real OpenSpec CLI", () => {
     const text = read(root, "openspec/schemas/pi-spec-driven/schema.yaml");
     const doc = YAML.parse(text) as Record<string, any>;
     const version = openspecSync(["--version"], root).trim();
-    expect(doc["x-pi-dashboard"]).toEqual({ derivedFrom: `spec-driven@${version}`, patch: 2, previousDefault: "spec-driven" });
+    expect(doc["x-pi-dashboard"]).toEqual({ derivedFrom: `spec-driven@${version}`, patch: CURRENT_PATCH, previousDefault: "spec-driven" });
     const design = doc.artifacts.find((a: { id: string }) => a.id === "design");
     expect(design.instruction).toContain('When a full design.md is warranted (otherwise still create design.md containing one line "Not needed: <reason>"):');
     expect(design.instruction).not.toContain("When to include design.md (create only if any apply):");
@@ -153,4 +153,41 @@ suite("pi-spec-driven with the real OpenSpec CLI", () => {
     expect(again.status).toBe("current");
     expect(snapshotTree(root)).toEqual(before);
   }, 90_000);
+  it("#S7 patch v3: real fork → patch → validate exits 0; no staging or backup dir remains", async () => {
+    const root = initRepo("schema: spec-driven\n");
+    expect((await generateWorkflowSchema({ root, previousDefault: "spec-driven" })).ok).toBe(true);
+    // openspecSync throws on a non-zero exit.
+    expect(JSON.parse(openspecSync(["schema", "validate", "pi-spec-driven", "--json"], root)).valid).toBe(true);
+    expect(fs.readdirSync(path.join(root, "openspec/schemas"))).toEqual(["pi-spec-driven"]);
+  }, 90_000);
+
+  describe("on a pi-spec-driven scratch project", () => {
+    const setup = async (): Promise<string> => {
+      const root = initRepo("schema: spec-driven\n");
+      expect((await runWorkflowSchemaAction({ cwd: root, action: "enable" })).ok).toBe(true);
+      openspecSync(["new", "change", "c"], root);
+      return root;
+    };
+
+    it("#S8 `openspec instructions <artifact> --change c --json` carries the v3 marker once for proposal, design, tasks", async () => {
+      const root = await setup();
+      for (const artifact of ["proposal", "design", "tasks"]) {
+        const out = JSON.parse(openspecSync(["instructions", artifact, "--change", "c", "--json"], root)) as { instruction: string };
+        expect(out.instruction.split("<!-- pi-spec-driven:v3 -->").length - 1, artifact).toBe(1);
+      }
+    }, 90_000);
+
+    it("#S9 a `Blocked by:` line is not a task: list totalTasks and apply progress.total stay at 2", async () => {
+      const root = await setup();
+      write(
+        root,
+        "openspec/changes/c/tasks.md",
+        "## 1. A\nBlocked by: none\n\n- [ ] 1.1 x\n\n## 2. B\nBlocked by: 1\n\n- [ ] 2.1 y\n",
+      );
+      const list = JSON.parse(openspecSync(["list", "--json"], root)) as { changes: Array<{ name: string; totalTasks: number }> };
+      expect(list.changes.find((c) => c.name === "c")?.totalTasks).toBe(2);
+      const apply = JSON.parse(openspecSync(["instructions", "apply", "--change", "c", "--json"], root)) as { progress: { total: number } };
+      expect(apply.progress.total).toBe(2);
+    }, 90_000);
+  });
 });

@@ -11,8 +11,9 @@ import { FolderKbSection, catalog as kb_catalog } from "@blackbelt-technology/pi
 import { FolderMcpSection } from "@blackbelt-technology/pi-dashboard-mcp-client-plugin";
 import { catalog as roles_catalog } from "@blackbelt-technology/pi-dashboard-roles-plugin";
 import { SkillAtlasSection, FolderAtlasMenu, ProjectAtlasClaim, GlobalAtlasClaim, SkillAtlasSettings, catalog as skill_atlas_catalog } from "@blackbelt-technology/pi-dashboard-skill-atlas-plugin";
-import { isAgentResultNotReceived, agentSummary, agentRowStatus, agentStop, agentStopLabel, agentControlSummary, SubagentMailCard, SubagentRunCard, catalog as subagents_catalog, sessionEventReducer as subagents_sessionEventReducer, toolRowFinalizers as subagents_toolRowFinalizers, customEntryProjectors as subagents_customEntryProjectors } from "@blackbelt-technology/pi-dashboard-subagents-plugin";
+import { isAgentResultNotReceived, agentSummary, agentRowStatus, agentStop, agentStopLabel, agentControlSummary, catalog as subagents_catalog, sessionEventReducer as subagents_sessionEventReducer, toolRowFinalizers as subagents_toolRowFinalizers, customEntryProjectors as subagents_customEntryProjectors } from "@blackbelt-technology/pi-dashboard-subagents-plugin";
 import { FolderTeamSection, catalog as team_catalog } from "@blackbelt-technology/pi-dashboard-team-plugin";
+import { CodegraphFolderSection, catalog as codegraph_catalog } from "@blackbelt-technology/pi-dashboard-codegraph-plugin";
 import { FolderSimSection, catalog as sim_catalog } from "@blackbelt-technology/pi-dashboard-sim-plugin";
 import { MemorySubcard, shouldRenderMemorySubcard, isPipelineDetailActive, OmEntryCard, catalog as blackhole_catalog } from "@blackbelt-technology/pi-dashboard-blackhole-plugin";
 import { GoogleSettings, catalog as google_catalog } from "@blackbelt-technology/pi-dashboard-google-plugin";
@@ -869,11 +870,13 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
             {
                 "slot": "custom-entry-renderer",
                 "component": "SubagentMailCard",
+                "module": "./src/client/SubagentEntryCards.tsx",
                 "customType": "subagents:mail"
             },
             {
                 "slot": "custom-entry-renderer",
                 "component": "SubagentRunCard",
+                "module": "./src/client/SubagentEntryCards.tsx",
                 "customType": "subagents:run"
             }
         ],
@@ -946,8 +949,8 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
       { pluginId: "subagents", priority: 100, slot: "shell-overlay-route", path: "/session/:sessionId/subagent/:agentId", sessionParam: "sessionId", depth: 2, parentPath: "/session/:sessionId", Component: lazyClaim(() => import("../../../subagents-plugin/src/client/SubagentDetailClaim"), "SubagentDetailClaim") },
       { pluginId: "subagents", priority: 100, slot: "tool-renderer", toolName: "Agent", expandWhileRunning: true, Component: lazyClaim(() => import("../../../subagents-plugin/src/client/AgentToolRenderer"), "AgentToolRenderer"), resultPending: isAgentResultNotReceived, summary: agentSummary, icon: "M17.5 15.5C17.5 16.61 16.61 17.5 15.5 17.5S13.5 16.61 13.5 15.5 14.4 13.5 15.5 13.5 17.5 14.4 17.5 15.5M8.5 13.5C7.4 13.5 6.5 14.4 6.5 15.5S7.4 17.5 8.5 17.5 10.5 16.61 10.5 15.5 9.61 13.5 8.5 13.5M23 15V18C23 18.55 22.55 19 22 19H21V20C21 21.11 20.11 22 19 22H5C3.9 22 3 21.11 3 20V19H2C1.45 19 1 18.55 1 18V15C1 14.45 1.45 14 2 14H3C3 10.13 6.13 7 10 7H11V5.73C10.4 5.39 10 4.74 10 4C10 2.9 10.9 2 12 2S14 2.9 14 4C14 4.74 13.6 5.39 13 5.73V7H14C17.87 7 21 10.13 21 14H22C22.55 14 23 14.45 23 15M21 16H19V14C19 11.24 16.76 9 14 9H10C7.24 9 5 11.24 5 14V16H3V17H5V20H19V17H21V16Z", displayCategory: "agent", rowStatus: agentRowStatus, stop: agentStop, stopLabel: agentStopLabel },
       { pluginId: "subagents", priority: 100, slot: "tool-renderer", toolName: "AgentControl", Component: lazyClaim(() => import("../../../subagents-plugin/src/client/AgentControlRenderer"), "AgentControlRenderer"), summary: agentControlSummary, icon: "M17.5 15.5C17.5 16.61 16.61 17.5 15.5 17.5S13.5 16.61 13.5 15.5 14.4 13.5 15.5 13.5 17.5 14.4 17.5 15.5M8.5 13.5C7.4 13.5 6.5 14.4 6.5 15.5S7.4 17.5 8.5 17.5 10.5 16.61 10.5 15.5 9.61 13.5 8.5 13.5M23 15V18C23 18.55 22.55 19 22 19H21V20C21 21.11 20.11 22 19 22H5C3.9 22 3 21.11 3 20V19H2C1.45 19 1 18.55 1 18V15C1 14.45 1.45 14 2 14H3C3 10.13 6.13 7 10 7H11V5.73C10.4 5.39 10 4.74 10 4C10 2.9 10.9 2 12 2S14 2.9 14 4C14 4.74 13.6 5.39 13 5.73V7H14C17.87 7 21 10.13 21 14H22C22.55 14 23 14.45 23 15M21 16H19V14C19 11.24 16.76 9 14 9H10C7.24 9 5 11.24 5 14V16H3V17H5V20H19V17H21V16Z" },
-      { pluginId: "subagents", priority: 100, slot: "custom-entry-renderer", customType: "subagents:mail", Component: SubagentMailCard },
-      { pluginId: "subagents", priority: 100, slot: "custom-entry-renderer", customType: "subagents:run", Component: SubagentRunCard },
+      { pluginId: "subagents", priority: 100, slot: "custom-entry-renderer", customType: "subagents:mail", Component: lazyClaim(() => import("../../../subagents-plugin/src/client/SubagentEntryCards"), "SubagentMailCard") },
+      { pluginId: "subagents", priority: 100, slot: "custom-entry-renderer", customType: "subagents:run", Component: lazyClaim(() => import("../../../subagents-plugin/src/client/SubagentEntryCards"), "SubagentRunCard") },
     ],
     sessionEventReducer: subagents_sessionEventReducer,
     toolRowFinalizers: subagents_toolRowFinalizers,
@@ -974,6 +977,46 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
       { pluginId: "team", priority: 100, slot: "sidebar-folder-section", Component: FolderTeamSection },
     ],
     catalog: team_catalog,
+  },
+  {
+    manifest: {
+        "id": "codegraph",
+        "displayName": "Code Graph",
+        "priority": 110,
+        "claims": [
+            {
+                "slot": "sidebar-folder-section",
+                "component": "CodegraphFolderSection"
+            },
+            {
+                "slot": "worktree-card-section",
+                "component": "CodegraphFolderSection"
+            },
+            {
+                "slot": "shell-overlay-route",
+                "component": "CodegraphFolderClaim",
+                "module": "./src/client/CodegraphFolderClaim.tsx",
+                "path": "/folder/:encodedCwd/codegraph",
+                "depth": 2,
+                "parentPath": "/folder/:encodedCwd"
+            },
+            {
+                "slot": "settings-section",
+                "component": "CodegraphSettingsClaim",
+                "module": "./src/client/CodegraphSettingsClaim.tsx"
+            }
+        ],
+        "client": "./src/client/index.tsx",
+        "server": "./src/server/index.ts",
+        "i18nCatalog": "catalog"
+    },
+    claims: [
+      { pluginId: "codegraph", priority: 110, slot: "sidebar-folder-section", Component: CodegraphFolderSection },
+      { pluginId: "codegraph", priority: 110, slot: "worktree-card-section", Component: CodegraphFolderSection },
+      { pluginId: "codegraph", priority: 110, slot: "shell-overlay-route", path: "/folder/:encodedCwd/codegraph", depth: 2, parentPath: "/folder/:encodedCwd", Component: lazyClaim(() => import("../../../codegraph-plugin/src/client/CodegraphFolderClaim"), "CodegraphFolderClaim") },
+      { pluginId: "codegraph", priority: 110, slot: "settings-section", Component: lazyClaim(() => import("../../../codegraph-plugin/src/client/CodegraphSettingsClaim"), "CodegraphSettingsClaim") },
+    ],
+    catalog: codegraph_catalog,
   },
   {
     manifest: {
@@ -1571,4 +1614,4 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
   },
 ];
 
-export const PLUGIN_REGISTRY_HASH = "491a563579eb2d5694b0d3cfab3151dcb994b1430815c546f38709fd8d07ddbd";
+export const PLUGIN_REGISTRY_HASH = "d5e71eb33fff7eb93f9b1a947ffc76345c4f77ee6d0207dfecd93d9edbe783d3";

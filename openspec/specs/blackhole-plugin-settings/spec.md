@@ -83,6 +83,12 @@ The server SHALL resolve the config file at `<agentDir>/pi-blackhole/pi-blackhol
 - **THEN** the response SHALL report the built-in default `15000` for that key
 - **AND** SHALL mark it as not user-set
 
+#### Scenario: Absent sessionFallback reports the opt-in default
+
+- **WHEN** the file omits `sessionFallback`
+- **THEN** the response SHALL report `false` for that key, the default of pi-blackhole 0.5.17 and later
+- **AND** SHALL mark it as not user-set
+
 ### Requirement: Unparseable configuration fails closed
 
 When the config file exists but cannot be parsed, the server SHALL report a parse error and SHALL NOT fall back to defaults, and the client SHALL NOT render an editable form.

@@ -1,0 +1,3 @@
+# 72-preview-pool-lazy-listeners.ps1 — index
+
+Windows twin of `72-preview-pool-lazy-listeners.sh` (test-plan #RE14). Same scenario and assertions; sockets via `Get-NetTCPConnection -State Listen` (range 18600–18699, wildcard listener reads `0.0.0.0:<port>`); LAN IP via `Get-NetIPAddress`; mint through `pi-dashboard api` (loopback bind) and `Invoke-RestMethod` against the LAN address (wildcard bind, trusted-network peer). Temp `$env:TEMP\qa-pool-<pid>` HOME; ports `DASHBOARD_PORT`(18331) / `PI_GATEWAY_PORT`(19331) / `QA_UPSTREAM_PORT`(18332). No non-loopback IPv4 → wildcard half skipped with NOTE. In `run-all.ps1`. See change: enable-remote-preview-origins-by-default.

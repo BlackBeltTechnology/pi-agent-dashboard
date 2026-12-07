@@ -24,8 +24,8 @@ import { compactEventsForReplay } from "../session/replay-compaction.js";
 import { truncateToolResultForReplay } from "../session/replay-truncate.js";
 import {
   chooseHydrationSource,
-  readRetainedTranscript,
   type RetainedTranscriptState,
+  readRetainedTranscript,
 } from "../session/retained-transcript.js";
 import { originOf } from "../session/session-origin.js";
 import type { BrowserHandlerContext } from "./handler-context.js";
@@ -572,9 +572,13 @@ export async function sendEventBatches(
 export function replayUiState(
   ws: WebSocket,
   sessionId: string,
-  ctx: Pick<BrowserHandlerContext, "sessionManager" | "sendTo">,
+  ctx: Pick<BrowserHandlerContext, "sessionManager" | "sendTo" | "btwRelay">,
 ): void {
   const { sessionManager, sendTo } = ctx;
+  // Late subscriber: the relay's cached side-thread state (with deltas already
+  // applied) follows the event replay and wins over a replayed `btw_state`.
+  // See change: add-btw-side-thread (D8).
+  ctx.btwRelay?.replayTo(sessionId, (m) => sendTo(ws, m));
   const session = sessionManager.get(sessionId);
   if (!session) return;
   if (session.uiModules && session.uiModules.length > 0) {
@@ -685,8 +689,8 @@ export async function handleHistoryBackfill(
     return refuse("out_of_range");
   }
   // Clamp into the gap the client was actually told about.
-  let from = Math.max(requestedFrom, gap.headMaxSeq + 1);
-  let to = Math.min(requestedTo, gap.tailMinSeq - 1);
+  const from = Math.max(requestedFrom, gap.headMaxSeq + 1);
+  const to = Math.min(requestedTo, gap.tailMinSeq - 1);
   if (to < from) return refuse("out_of_range");
   /**
    * Request ORIENTATION, decided on the gap-clamped bounds and BEFORE the
@@ -1132,6 +1136,7 @@ export function handleSubscribe(
             if (subs.has(msg.sessionId)) waitForBridgeReplay(ws, msg.sessionId, ctx, { prime: false });
           } else if (!eventStore.hasEvents(msg.sessionId)) {
             sendTo(ws, { type: "event_replay", sessionId: msg.sessionId, events: [], isLast: true });
+            ctx.btwRelay?.replayTo(msg.sessionId, (m) => sendTo(ws, m));
           }
           return;
         }
@@ -1236,12 +1241,14 @@ export function handleSubscribe(
           // See change: offload-session-events-load-to-worker.
         } else {
           sendTo(ws, { type: "event_replay", sessionId: msg.sessionId, events: [], isLast: true });
+          ctx.btwRelay?.replayTo(msg.sessionId, (m) => sendTo(ws, m));
           sessionManager.update(msg.sessionId, { dataUnavailable: true });
           broadcast({ type: "session_updated", sessionId: msg.sessionId, updates: { dataUnavailable: true } });
         }
       }).catch(() => {
         stopHeartbeat();
         sendTo(ws, { type: "event_replay", sessionId: msg.sessionId, events: [], isLast: true });
+        ctx.btwRelay?.replayTo(msg.sessionId, (m) => sendTo(ws, m));
         sessionManager.update(msg.sessionId, { dataUnavailable: true });
         broadcast({ type: "session_updated", sessionId: msg.sessionId, updates: { dataUnavailable: true } });
       }).finally(() => {
@@ -1258,6 +1265,7 @@ export function handleSubscribe(
       });
     } else {
       sendTo(ws, { type: "event_replay", sessionId: msg.sessionId, events: [], isLast: true });
+      ctx.btwRelay?.replayTo(msg.sessionId, (m) => sendTo(ws, m));
       if (session) {
         sessionManager.update(msg.sessionId, { dataUnavailable: true });
         broadcast({ type: "session_updated", sessionId: msg.sessionId, updates: { dataUnavailable: true } });
@@ -1265,5 +1273,6 @@ export function handleSubscribe(
     }
   } else {
     sendTo(ws, { type: "event_replay", sessionId: msg.sessionId, events: [], isLast: true });
+    ctx.btwRelay?.replayTo(msg.sessionId, (m) => sendTo(ws, m));
   }
 }

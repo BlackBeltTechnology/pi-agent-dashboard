@@ -622,13 +622,14 @@ The dashboard integrates tightly with a small, curated set of pi extensions — 
 | `pi-dashboard-subagents` | `npm:@blackbelt-technology/pi-dashboard-subagents` | optional | `Agent` tool card UI, subagent inspector (inline expand + popout), agent-md path display |
 | `pi-flows` | `npm:@blackbelt-technology/pi-flows` | strongly suggested | Flow dashboard, role aliases (`@planning`, `@coding`, …), subagent / flow_write / flow_results / agent_write / ask_user / skill_read / finish tools |
 | `pi-web-access` | `npm:pi-web-access` | strongly suggested | `web_search`, `code_search`, `fetch_content`, `get_search_content` |
-| `pi-agent-browser` | `npm:pi-agent-browser` | optional | `browser` tool (open, snapshot, click, screenshot) |
 
 **Claude subscription requests.** Anthropic bills subscription requests as extra usage when pi's docs prompt names pi packages. Turn on **Settings ▸ Providers ▸ Claude subscription compat** (global preference `claudeSubscriptionCompat`, default off; needs the Flows plugin). 
 
 **Upgrade note.** `pi-anthropic-messages` is no longer required. After turning on the compat switch, you may uninstall `pi-anthropic-messages`: `pi remove npm:@blackbelt-technology/pi-anthropic-messages`.
 
 Authoritative source: `packages/shared/src/recommended-extensions.ts`. Descriptions, versions, and installed-state are enriched live via `GET /api/packages/recommended` (offline fallback).
+
+**OpenSpec pipeline for other repos.** `packages/openspec-pipeline` ships `plan-proposal`, `ship-it`, `ship-change` and the `setup-openspec-pipeline` wizard as a standalone pi package (`npm:@blackbelt-technology/pi-dashboard-openspec-pipeline`, install next to `pi-dashboard-eng-disciplines`). Works without the dashboard; modes `worktree` / `branch` / `in-place`. See [`packages/openspec-pipeline/README.md`](packages/openspec-pipeline/README.md) and [`docs/openspec-pipeline.md`](docs/openspec-pipeline.md).
 
 ---
 

@@ -4,9 +4,8 @@ description: >-
   Render a React/Vite (or any bundled) web app on the pi-dashboard canvas, which
   loads loopback URLs in a sandboxed opaque-origin iframe. Use when a
   canvas(target:{kind:"url"|"server"}) target shows up blank white, an empty
-  surface, or a /live/<id> 500 ECONNREFUSED. Covers why Vite dev servers and
-  non-CORS static servers fail there, and the static-build + CORS-server recipe
-  that works.
+  surface, or a /live/<id> 500 ECONNREFUSED. Says when a Vite dev server works
+  (tier 1/3) or needs the static-build + CORS-server recipe (tier 5/legacy).
 license: MIT
 ---
 
@@ -15,7 +14,8 @@ license: MIT
 The dashboard opens a loopback `canvas(kind:"url")` target inside a
 `sandbox="allow-scripts allow-forms allow-popups allow-downloads"` iframe with **no `allow-same-origin`** (opaque origin),
 proxied under `/live/<id>/` (`LiveServerViewer.tsx` → `live-server-proxy`). That
-sandbox breaks two common serving strategies; this skill is the fix.
+sandbox breaks two common serving strategies on a **path preview** (tier 5 / legacy); this skill is the fix. On an
+own-origin preview (tier 1 / 3) a dev server works at the origin root.
 
 ## When to Use
 
@@ -25,10 +25,17 @@ blank white, an empty surface, or a `/live/<id>` 500 ECONNREFUSED.
 
 ## Procedure
 
-1. **Do NOT point the canvas at a Vite DEV server.** The dashboard proxies
-   loopback targets under `/live/<id>/`, but Vite dev emits ABSOLUTE asset paths
-   (`/main.tsx`, `/@vite/client`, and runtime fetches like `/__schema.json`) that
-   resolve against the dashboard root, not the proxy prefix → 404 → blank page.
+1. **Check which preview tier the viewer got** (the live header badge: "Own origin
+   (tier N)" vs "Path preview" / "Legacy path").
+   - **Tier 1 / 3 (own origin):** the preview is served at the origin ROOT, so a Vite
+     DEV server works as is — absolute asset paths (`/main.tsx`, `/@vite/client`,
+     `/__schema.json`) resolve against that origin. Point the canvas at it as in step 5
+     and bind it to `127.0.0.1` (see Pitfalls); skip steps 2–4.
+   - **Tier 5 / legacy (path preview, under `/live/<id>/` or `/preview/<pid>/`):** do
+     **NOT** point the canvas at a Vite DEV server. The dashboard proxies loopback
+     targets under a path prefix, but Vite dev emits ABSOLUTE asset paths that resolve
+     against the dashboard root, not the prefix → 404 → blank page. Use the static
+     build recipe below (steps 2–6).
 2. **Produce a STATIC production build with a RELATIVE base:** a vite config with
    `base:'./'`, a dedicated `index.html` entry, and the runtime data
    (schema/props) IMPORTED statically (no fetch of an absolute path). Run
@@ -83,8 +90,7 @@ createServer(async (req, res) => {
 - Vite dev may bind IPv6 `[::1]:<port>` only, while the dashboard proxy dials
   IPv4 `127.0.0.1:<port>` → the `/live/<id>` route returns 500
   `FST_REPLY_FROM_INTERNAL_SERVER_ERROR 'connect ECONNREFUSED 127.0.0.1:<port>'`.
-  Another reason to avoid dev servers and bind static servers explicitly to
-  `127.0.0.1`.
+  Bind any server you declare explicitly to `127.0.0.1` (dev server: `--host 127.0.0.1`).
 - `canvas(target:{kind:'server', port})` produces a tap-to-open CHIP on desktop,
   not an auto-opened view; `kind:'url'` with a loopback URL auto-opens via
   `openLiveTarget`. Prefer `kind:'url'`.

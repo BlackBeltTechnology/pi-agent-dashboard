@@ -1681,7 +1681,7 @@ describe("loadConfig liveServer.previewOrigins (test-plan #E12)", () => {
       JSON.stringify({ liveServer: { previewOrigins: { ...valid, portPool: "8100" } } }),
     );
     const po = loadConfig().liveServer?.previewOrigins;
-    expect(po?.portPool).toBeUndefined();
+    expect(po?.portPool).toBe(false); // invalid → tier 3 off, never the default range
     expect(po?.wildcard?.suffix).toBe("preview.example.com");
   });
 });

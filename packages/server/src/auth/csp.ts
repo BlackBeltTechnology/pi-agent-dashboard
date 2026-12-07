@@ -93,7 +93,7 @@ export function buildStrictCsp(nonce?: string, previewFrames: readonly string[] 
 /**
  * The live-preview frame sources the dashboard page may embed, built per request from the page's `Host` (D6).
  * `<HostPort>` = the Host's port, else the accepting socket's port, elided when it is the http default, so the
- * frame source equals the minted origin (D1). Never `:*` except the tier-3 IP entry; never an IPv6 entry; never a
+ * frame source equals the minted origin (D1). Never `:*` except the tier-3 IP entry (non-loopback IPv4 Host only); never an IPv6 entry; never a
  * bare scheme source. Pure.
  */
 export function previewFrameSources(
@@ -109,7 +109,9 @@ export function previewFrameSources(
   const out = [`http://*.localhost${portPart}`];
   if (isIP(host.hostname) === 4) {
     if (resolved.ipDnsSuffix) out.push(`http://*.${host.hostname.replaceAll(".", "-")}.${resolved.ipDnsSuffix}${portPart}`);
-    if (resolved.pool) out.push(`http://${host.hostname}:*`);
+    // 127.x and 0.0.0.0 can never mint tier 3 (needs a non-loopback, bound Host IP; some browsers route 0.0.0.0 to localhost), so
+    // they get no `:*` frame allowance. See change: enable-remote-preview-origins-by-default (D2).
+    if (resolved.pool && !host.hostname.startsWith("127.") && host.hostname !== "0.0.0.0") out.push(`http://${host.hostname}:*`);
   }
   const wc = resolved.wildcard;
   if (wc?.scheme === "http") out.push(`http://*.${wc.suffix}${portSuffix(wc.port)}`);

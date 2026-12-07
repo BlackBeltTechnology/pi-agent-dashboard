@@ -33,11 +33,13 @@ const t = (deps = [], extra = {}) => ({ deps, phase: "parallel", locations: [], 
 
 const EMPTY_DATA = { triggers: {}, coveredElsewhere: ["docs", "openspec", ".github", "AGENTS.md"], slowTier: [] };
 
-function run({ changed, tests, openModules = [], globalInputs = [], data = {}, forceFull = null, timings = {}, budgetFiles }) {
+function run({ changed, tests, openModules = [], globalInputs = [], data = {}, forceFull = null, failureForced = false, includeSlowTier = false, timings = {}, budgetFiles }) {
   return decide({
     ...(budgetFiles ? { budgetFiles } : {}),
     changed,
     forceFull,
+    failureForced,
+    includeSlowTier,
     index: { tests, openModules, globalInputs, leafErrors: [] },
     data: { ...EMPTY_DATA, ...data },
     timings,
@@ -355,9 +357,70 @@ describe("slow tier (E17–E19)", () => {
     expect(sel.slowTierDeselected).toEqual([]);
   });
 
-  it("E19: selected in full mode", () => {
-    const sel = run({ changed: [], tests, data, forceFull: "--full" });
-    expect(sel.selected[S]).toBeDefined();
+  it("E19 (purge-low-signal-tests E16): full mode deselects it too — kept only when edited or `includeSlowTier`", () => {
+    const quiet = run({ changed: [], tests, data, forceFull: "--full" });
+    expect(quiet.mode).toBe("full");
+    expect(quiet.selected[S]).toBeUndefined();
+    expect(quiet.slowTierDeselected).toEqual([S]);
+    const opted = run({ changed: [], tests, data, forceFull: "--full", includeSlowTier: true });
+    expect(opted.mode).toBe("full");
+    expect(opted.selected[S]).toBe("full");
+    expect(opted.slowTierDeselected).toEqual([]);
+  });
+});
+
+// change: purge-low-signal-tests (design D4; test-plan E14, E15, X3). The slow-tier removal is the LAST step in
+// BOTH modes; a slow file survives only when edited, when `includeSlowTier` is set, or when the full selection
+// was forced by a selector failure (fail open: a broken selector never runs fewer tests).
+describe("slow tier — kept iff edited, opted in, or failure-forced (E14, E15, X3)", () => {
+  const SLOW = "packages/p/src/__tests__/slow.test.ts";
+  const FAST = "packages/p/src/__tests__/fast.test.ts";
+  const tests = { [SLOW]: t(["packages/p/src/a.ts"]), [FAST]: t(["packages/p/src/a.ts"]) };
+  const data = { slowTier: [SLOW] };
+
+  /** One decide() call per mode; `failure` is the selector-failure kind of full. */
+  const MODES = {
+    affected: (extra) => ({ changed: ["packages/p/src/a.ts", ...extra.changed], ...extra.opts }),
+    "full-global": (extra) => ({ changed: ["package.json", ...extra.changed], ...extra.opts }),
+    "full-label": (extra) => ({ changed: ["packages/p/src/a.ts", ...extra.changed], forceFull: "ci:full label", ...extra.opts }),
+    "full-failure": (extra) => ({ changed: [...extra.changed], forceFull: "selector error: base ref origin/x cannot be resolved", failureForced: true, ...extra.opts }),
+  };
+
+  for (const [mode, build] of Object.entries(MODES)) {
+    for (const edited of [false, true]) {
+      for (const includeSlowTier of [false, true]) {
+        const expectKept = edited || includeSlowTier || mode === "full-failure";
+        it(`E14: ${mode}, slow file edited=${edited}, includeSlowTier=${includeSlowTier} → ${expectKept ? "kept" : "dropped and listed"}`, () => {
+          const sel = run({ tests, data, ...build({ changed: edited ? [SLOW] : [], opts: { includeSlowTier } }) });
+          expect(sel.mode).toBe(mode === "affected" ? "affected" : "full");
+          expect(selectedFiles(sel).includes(SLOW)).toBe(expectKept);
+          expect(sel.slowTierDeselected).toEqual(expectKept ? [] : [SLOW]);
+          expect(sel.counts.slowTierDeselected).toBe(expectKept ? 0 : 1);
+          // The fast file is never touched by the slow-tier step.
+          expect(sel.selected[FAST]).toBeDefined();
+        });
+      }
+    }
+  }
+
+  it("E15: a slow file with no local imports (always-run layer) is not selected by an unrelated diff", () => {
+    const lonely = "packages/p/src/__tests__/lonely-slow.test.ts";
+    const sel = run({ changed: ["packages/q/src/unrelated.ts"], tests: { [lonely]: t([]) }, data: { slowTier: [lonely] } });
+    expect(sel.mode).toBe("affected");
+    expect(sel.selected[lonely]).toBeUndefined();
+    expect(sel.slowTierDeselected).toEqual([lonely]);
+  });
+
+  it("E15: the same file IS selected by the always-run layer once it is off the manifest", () => {
+    const lonely = "packages/p/src/__tests__/lonely-slow.test.ts";
+    const sel = run({ changed: ["packages/q/src/unrelated.ts"], tests: { [lonely]: t([]) } });
+    expect(sel.selected[lonely]).toBe("always");
+  });
+
+  it("X3: a failure-forced full keeps every slow file even with no edit and no opt-in", () => {
+    const sel = run({ tests, data: { slowTier: [SLOW, FAST] }, changed: [], forceFull: "selector error: graph build failed: boom", failureForced: true });
+    expect(selectedFiles(sel)).toEqual([FAST, SLOW].sort());
+    expect(sel.slowTierDeselected).toEqual([]);
   });
 });
 

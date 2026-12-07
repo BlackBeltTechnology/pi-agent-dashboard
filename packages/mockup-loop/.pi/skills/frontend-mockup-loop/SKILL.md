@@ -195,7 +195,10 @@ without a current one. Imports resolve like the app (options aliases, the app's
 aliases, tsconfig `paths`, workspace-package subpaths).
 
 **Show it with the package tools.** Serve with `serve_mock_site{}` first (the check
-runs against the running site; pass `--url` for a non-default port). Before showing
+runs against the running site; pass `--url` for a non-default port). A repeat call
+returns the running site; check `serve_mock_site{status:true}` before handing out a
+link and do not restart a site by hand (it recovers a stale dependency cache and a
+laptop sleep itself). Before showing
 a mock you created or edited, run `mock-check <mock-id>` and get a zero exit: it
 reports Locate problems and runs the Locate frame(s) and every scripted frame. Show
 the returned URL to the user (LAN URL only for a phone check) — **not a
@@ -245,10 +248,12 @@ the change's notes.
 
 - `serve_mockup{dir, port?, stop?}` — Node static server on 0.0.0.0; returns
   local + LAN URLs. Zero external deps.
-- `serve_mock_site{dir?, port?, lan?, base?, stop?}` — start the project's
+- `serve_mock_site{dir?, port?, lan?, base?, stop?, status?, readyTimeoutMs?}` — start the project's
   live-component mock site through the project's own launcher with the
   inherited build config, plus the optional `mockups/mock-site.config.ts`
-  options (default port 5299; reserved ports refused; localhost-only unless
+  options (default port 5299, falling forward to 5300-5319 when omitted and busy; an explicit busy port
+  is an error naming its owner; reserved ports refused; a repeat start for the same project is a reuse;
+  `status:true` reports health with a verdict; localhost-only unless
   `lan`, and LAN clients are view-only). The result names the launcher and app
   config used. `base` serves the site under a URL path prefix (`/some/prefix/`:
   letters, digits, `. _ ~ -` segments, starts and ends with `/`; `/` = none). Without

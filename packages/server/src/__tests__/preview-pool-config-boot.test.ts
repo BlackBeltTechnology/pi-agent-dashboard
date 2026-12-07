@@ -231,7 +231,7 @@ describe("T.E59 — portPool size and floor boundaries", () => {
     expect(accepted("65436-65535")).toBe(true); // 100 ports at the ceiling
     for (const bad of ["8100-8200", "1023-1030", "65535-65536"]) {
       const r = parsePreviewOrigins({ portPool: bad });
-      expect(r.value.portPool, bad).toBeUndefined();
+      expect(r.value.portPool, bad).toBe(false);
       expect(r.issues, bad).toHaveLength(1);
       expect(r.issues[0].keys).toEqual(["liveServer.previewOrigins.portPool"]);
     }

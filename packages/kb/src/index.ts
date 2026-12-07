@@ -4,11 +4,17 @@ export type { AdocChunkInput, AdocParseResult } from "./adoc-chunker.js";
 export { chunkAsciiDoc, extractXrefs, NEGATED } from "./adoc-chunker.js";
 export type { ChunkInput, ParseResult } from "./chunker.js";
 export { chunkMarkdown } from "./chunker.js";
-export type { DoctrineConfig, ForgeKind, FrontmatterConfig, GitConfig, GuardMode, IndexGateConfig, KbConfig, RankingConfig, ReadDisciplineConfig, ResolvedConfig, SourceConfig } from "./config.js";
+export type { DoctrineConfig, EmbedUnit, ForgeKind, FrontmatterConfig, GitConfig, GuardMode, IndexGateConfig, KbConfig, OmniConfig, RankingConfig, ReadDisciplineConfig, ResolvedConfig, SourceConfig } from "./config.js";
 export { DEFAULTS, frontmatterConfigHash, indexOptionsFromConfig, indexOptionsHash, loadConfig, validateConfig } from "./config.js";
 export type { AgentsEntry, DoxInitPlan, DoxIssue, DoxLintResult } from "./dox.js";
 export { agentsChain, doxInit, doxLint, fallbackManifest, parseRowPaths, resolveRowPath } from "./dox.js";
 export { ackTargets, applyDecisions, buildWorkItems, parseRows, replaceRowPurpose } from "./dox-triage.js";
+export type { EmbedReport, EmbedUnitsOpts, UnitRec } from "./embed.js";
+export { embedUnits, EmbedRunError, enumerateUnits } from "./embed.js";
+export type { EmbedFailureKind, EmbedItem, EmbedModality, Embedder, EmbedderHealth, EmbedRequest, EmbedResult, EmbedWindow, HttpEmbedderOpts, SidecarInfo } from "./embedder.js";
+export { embedderFromConfig, EmbedderError, HttpEmbedder, omniStateDir, sidecarConfigHash } from "./embedder.js";
+export type { DenseFallbackReason, DenseStatus, HybridResult } from "./hybrid.js";
+export { fallbackCounter, formatDenseStatus, hybridSearch, resetFallbackCounter, toDenseCandidates } from "./hybrid.js";
 export type { FacetKeyConfig, FmValue, ParsedFrontmatter, PropertyRow } from "./frontmatter.js";
 export { buildMeta, buildProperties, DEFAULT_FACET_KEYS, DEFAULT_SEARCHABLE_KEYS, parseFrontmatter, strictDate, strictNumber } from "./frontmatter.js";
 export type { ForgeAdapter, ForgeItem, ForgePage, GitKind, GitResult, GitScopeDeps, GitScopeOptions } from "./git-scope/index.js";
@@ -47,8 +53,11 @@ export {
   sourceHash,
   sourceSubject,
 } from "./trust.js";
+export type { SqliteVectorStoreOpts, VectorFilter, VectorHit, VectorKey, VectorMeta, VectorRecord, VectorStore, VectorUnit } from "./vector-store.js";
+export { SqliteVectorStore, VectorPlaneError, vecDbPath } from "./vector-store.js";
 export type {
   Chunk,
+  DenseCandidate,
   DocType,
   FileState,
   Filter,
@@ -57,6 +66,7 @@ export type {
   HitVerdict,
   KbHit,
   KbStore,
+  OmniSearchOpts,
   SearchOpts,
   StorePropertyRow,
   VerdictCounts,

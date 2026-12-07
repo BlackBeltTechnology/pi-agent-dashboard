@@ -7,6 +7,11 @@ This package adapts skill content from:
   Licensed under the MIT License
   https://github.com/addyosmani/agent-skills
 
+  mattpocock/skills (commit f72828b)
+  Copyright (c) Matt Pocock
+  Licensed under the MIT License
+  https://github.com/mattpocock/skills
+
   hermes-agent
   Copyright (c) 2025 NousResearch
   Licensed under the MIT License
@@ -25,6 +30,8 @@ openspec-based pipeline and avoid trigger collisions.
   security-hardening            skills/security-and-hardening
   performance-optimization      skills/performance-optimization
   observability-instrumentation skills/observability-and-instrumentation
+  deepen-modules                skills/engineering/improve-codebase-architecture, codebase-design (mattpocock/skills)
+  domain-glossary               skills/engineering/domain-modeling (mattpocock/skills)
 
   (*) Body substantially modified beyond the frontmatter: reviewer spawn via
       the package's agents/doubt-reviewer.md, the @propose-review-N cross-model

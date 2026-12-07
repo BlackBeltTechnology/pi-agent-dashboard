@@ -1,0 +1,216 @@
+{
+  "intent": "paraphrase-v2",
+  "minedAt": "2026-09-27",
+  "n": 52,
+  "$note": "Hand-authored, NOT click-mined. Every query shares no content token with its target file's heading paths or first 200 characters (enforced by eval/golden-overlap.ts via eval-golden.test.ts #E52). expect = repo-relative markdown path.",
+  "items": [
+    {
+      "q": "get a valid padlock in the address bar for a host reachable only over an overlay network",
+      "expect": "docs/acme-dns01-certs.md"
+    },
+    {
+      "q": "drive an external coding assistant that talks over standard streams rather than the native one",
+      "expect": "docs/acp-sessions.md"
+    },
+    {
+      "q": "let several cooperating assistants live as lightweight coroutines sharing a single interpreter instead of separate panes",
+      "expect": "docs/agent-teams-in-process.md"
+    },
+    {
+      "q": "pose an aside question while the primary worker is busy and keep it out of its prompt history",
+      "expect": "docs/btw-side-thread.md"
+    },
+    {
+      "q": "hide tool call blocks I do not care about when reading a conversation",
+      "expect": "docs/chat-display-preferences.md"
+    },
+    {
+      "q": "message the assistant from a phone messenger instead of the web page",
+      "expect": "docs/chat-gateway.md"
+    },
+    {
+      "q": "make new messages slide in smoothly rather than popping into view",
+      "expect": "docs/chat-motion.md"
+    },
+    {
+      "q": "skip unrelated suites on a pull request by working out which packages depend on the edited files",
+      "expect": "docs/ci.md"
+    },
+    {
+      "q": "a lint tool that tightens over time: the backlog is cleaned beforehand, then any offender breaks the build",
+      "expect": "docs/code-quality.md"
+    },
+    {
+      "q": "is the always-loaded helper bundle valuable given the prompt space it takes up at launch",
+      "expect": "docs/context-mode-roi-report.md"
+    },
+    {
+      "q": "store passwords for third parties encrypted and hand them to spawned assistants through the process environment",
+      "expect": "docs/credential-vault.md"
+    },
+    {
+      "q": "the favourite language engine changes automatically when someone reassigns a named job",
+      "expect": "docs/default-model-role-ref.md"
+    },
+    {
+      "q": "figure out what is wrong when a workflow engine misbehaves by running small health probes from a toolbox",
+      "expect": "docs/doctor-skill.md"
+    },
+    {
+      "q": "sequence of phases the native shell goes through from process start until the UI appears",
+      "expect": "docs/electron-bootstrap-flow.md"
+    },
+    {
+      "q": "package a desktop program for Microsoft's OS from a Mac using a container",
+      "expect": "docs/electron-build-methods.md"
+    },
+    {
+      "q": "why nothing under the shipping directory may be modified afterwards and updates replace it wholesale",
+      "expect": "docs/electron-immutable-bundle.md"
+    },
+    {
+      "q": "link up with a colleague's machine and view it in a separate native pane with cryptographic proof of who it is",
+      "expect": "docs/electron-server-windows.md"
+    },
+    {
+      "q": "reuse the conversation widget inside a neighbouring library through a deep module entry",
+      "expect": "docs/embedding-chat-view.md"
+    },
+    {
+      "q": "let the assistant read and send email for several mailboxes",
+      "expect": "docs/gmail-plugin.md"
+    },
+    {
+      "q": "authorize the assistant to touch my schedule and online files after I approve access",
+      "expect": "docs/google-plugin.md"
+    },
+    {
+      "q": "proofread the text I type before sending it, disabled unless switched on",
+      "expect": "docs/grammar-checker.md"
+    },
+    {
+      "q": "which hosted engines are quick enough to fix typos without noticeable delay",
+      "expect": "docs/grammar-model-guidance.md"
+    },
+    {
+      "q": "raise the ceiling on JavaScript object allocations before the runtime crashes",
+      "expect": "docs/heap-limits.md"
+    },
+    {
+      "q": "create an extension that authenticates humans and decides what each may do",
+      "expect": "docs/identity-auth-plugin-guide.md"
+    },
+    {
+      "q": "who may touch which conversation when several people share one server",
+      "expect": "docs/identity-plane.md"
+    },
+    {
+      "q": "set up the billing automation helper as a machine-wide add-on",
+      "expect": "docs/install-invoice-bot-extension.md"
+    },
+    {
+      "q": "get this going on Microsoft's desktop OS via a click-through program that needs no admin rights",
+      "expect": "docs/installation-windows.md"
+    },
+    {
+      "q": "time limit that lets the corpus refresh finish before a lookup answers",
+      "expect": "docs/kb-freshness.md"
+    },
+    {
+      "q": "search commit messages, merge proposals and tickets alongside documents",
+      "expect": "docs/kb-git-scope.md"
+    },
+    {
+      "q": "badge that warns a description of a program file may be outdated",
+      "expect": "docs/kb-read-discipline.md"
+    },
+    {
+      "q": "keep a helper process alive for assistants and shut it down once nobody needs it",
+      "expect": "docs/managed-services.md"
+    },
+    {
+      "q": "start and halt a screen recording program from the assistant",
+      "expect": "docs/obs-studio.md"
+    },
+    {
+      "q": "automated route from proposal through coding to merge that functions outside this app",
+      "expect": "docs/openspec-pipeline.md"
+    },
+    {
+      "q": "log in with a fingerprint or a hardware dongle rather than typing a password",
+      "expect": "docs/passkey-users.md"
+    },
+    {
+      "q": "benchmark that shows lag when a client receives updates for all projects over one channel",
+      "expect": "docs/perf-ws-broadcast-load.md"
+    },
+    {
+      "q": "modify the underlying agent preferences file through the web page with optimistic concurrency",
+      "expect": "docs/pi-settings-editor.md"
+    },
+    {
+      "q": "ship a mini web application that can appear next to the side menu or on its own address",
+      "expect": "docs/plugin-apps.md"
+    },
+    {
+      "q": "decide whether an add-on's UI piece is displayed using a condition on its declaration",
+      "expect": "docs/plugin-claim-gates.md"
+    },
+    {
+      "q": "the host sends declarative node structures and every connected screen paints identically",
+      "expect": "docs/plugin-intent-protocol.md"
+    },
+    {
+      "q": "persist third-party secrets from add-on backend code and kick off an authorization dance",
+      "expect": "docs/plugin-seams.md"
+    },
+    {
+      "q": "fetch shared buttons and inputs by name when the app starts",
+      "expect": "docs/plugin-ui-primitives.md"
+    },
+    {
+      "q": "log in to a model vendor with a secret token and have the value discovered from my machine",
+      "expect": "docs/provider-settings.md"
+    },
+    {
+      "q": "get an extension onto the online registry; all sibling modules must carry identical numbers",
+      "expect": "docs/publishing-plugins.md"
+    },
+    {
+      "q": "how a maintainer produces a new milestone and hand-edits the changelog",
+      "expect": "docs/release-process.md"
+    },
+    {
+      "q": "ship precompiled browser modules that appear without recompiling, only when an admin vouches for them",
+      "expect": "docs/runtime-plugin-clients.md"
+    },
+    {
+      "q": "attack surface chart for auditors: which sockets are exposed",
+      "expect": "docs/security-map.md"
+    },
+    {
+      "q": "three ways the daemon gets started and how it finds node and git executables",
+      "expect": "docs/service-bootstrap.md"
+    },
+    {
+      "q": "popup with sections that supersedes a row of little buttons on each conversation tile",
+      "expect": "docs/session-actions-menu.md"
+    },
+    {
+      "q": "visualize all capabilities the agent picked up and how they relate",
+      "expect": "docs/skill-atlas.md"
+    },
+    {
+      "q": "convert reusable instruction packs into delegated workers and pick the cheapest suitable LLM for each",
+      "expect": "docs/skills-as-subagents.md"
+    },
+    {
+      "q": "long-term virtual coworkers with character profiles grouped per initiative",
+      "expect": "docs/team-plugin.md"
+    },
+    {
+      "q": "how a copied third-party automation library is brought up to date and its module identifiers rewritten",
+      "expect": "docs/vendored-relay-refresh.md"
+    }
+  ]
+}

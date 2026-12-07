@@ -19,3 +19,5 @@ export interface MockSiteOptions {
 export declare function isLanSafeVite(version: string): boolean;
 /** Vite plugin (typed loosely so the package needs no `vite` dependency). */
 export declare function mockSite(options: MockSiteOptions): { name: string; [hook: string]: unknown };
+/** Strip absolute filesystem paths and `/@fs/…` URLs from page-reported text (see change: harden-mock-site-lifecycle). */
+export declare function redactPaths(text: string): string;

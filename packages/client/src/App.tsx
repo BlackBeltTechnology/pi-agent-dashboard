@@ -11,6 +11,7 @@ import { ChatView, type ChatViewHandle } from "./components/chat/ChatView.js";
 import { CommandInput } from "./components/chat/CommandInput.js";
 import { ComposerDockHost } from "./components/chat/ComposerDockHost.js";
 import { useDockAccordion } from "./components/chat/composer-dock-model.js";
+import { useBtwSurface } from "./components/chat/useBtwSurface.js";
 import { ConnectionStatusBanner } from "./components/connectivity/ConnectionStatusBanner.js";
 import { LockoutScreen } from "./components/connectivity/LockoutScreen.js";
 import type { AccessItem } from "./components/connectivity/ServerSelector.js";
@@ -2478,6 +2479,16 @@ export default function App() {
   // collapsed on every selection change, never auto-expanded.
   // See change: add-composer-dock (task 2.2).
   const dockAccordion = useDockAccordion(liveSelectedId);
+  // Side thread (`/btw`): shared by the dock lane and the main composer. Both are `undefined`
+  // for a session without the `btw` capability. See change: add-btw-side-thread (task 5.4).
+  const btwSurface = useBtwSurface({
+    sessionId: liveSelectedId,
+    capable: (liveSelectedId ? sessions.get(liveSelectedId)?.capabilities?.btw : undefined) === 1,
+    state: liveSelectedId ? sessionStates.get(liveSelectedId)?.btw : undefined,
+    send,
+    openLane: dockAccordion.openLane,
+    setOpenLane: dockAccordion.setOpenLane,
+  });
 
   // Session chat, parameterised by session id so a FROZEN underlay can render a
   // session that is not the live selection. The four `selected*` names below
@@ -2786,6 +2797,7 @@ export default function App() {
             onRemoveFollowUp={removeFollowUpEntry}
             onPromoteFollowUp={promoteFollowUpEntry}
             onClearFollowUps={() => clearFollowUpEntries("all")}
+            btw={frozen ? undefined : btwSurface.lane}
           />
           <CommandInput
             commands={selectedCommands}
@@ -2855,6 +2867,7 @@ export default function App() {
             onOpenProviderSettings={openProviderSettings}
             modelRefreshErrors={modelRefreshErrorsMap.get(selectedId)}
             contextUsage={selectedContextUsage}
+            btw={frozen ? undefined : btwSurface.composer}
           />
             </>
           )}

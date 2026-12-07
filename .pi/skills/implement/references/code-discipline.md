@@ -98,27 +98,23 @@ Every changed line should trace directly to the user's request. If you can't jus
 
 ### TDD loop
 
-```
-   ┌───────────────────────────────────────────────┐
-   │                                               │
-   │   1. Write / update test for desired behaviour│
-   │              │                                │
-   │              ▼                                │
-   │   2. Run test → MUST fail (proves it's        │
-   │              │   actually testing something)  │
-   │              ▼                                │
-   │   3. Write minimal code to pass               │
-   │              │                                │
-   │              ▼                                │
-   │   4. Run test → passes                        │
-   │              │                                │
-   │              ▼                                │
-   │   5. Refactor (tests still pass)              │
-   │                                               │
-   └───────────────────────────────────────────────┘
+```mermaid
+flowchart TD
+  A["1. Write / update test for desired behaviour"] --> B["2. Run test: MUST fail<br/>(proves it tests something)"]
+  B --> C["3. Write minimal code to pass"]
+  C --> D["4. Run test: passes"]
+  D --> E["5. Refactor (tests still pass)"]
+  E --> A
 ```
 
 Step 2 is non-optional. A test that passes before you write the code is testing the wrong thing.
+
+### Test quality rules
+
+- **Use independent expected values.** The expected value is a literal or a spec value, never recomputed with the code under test — otherwise the test passes whatever the code does.
+- **Work in vertical slices.** One behaviour at a time: one test, minimal code, repeat. Not all tests first, then all the code.
+- **Mock only at system boundaries** (network, time, fs, child process). Never mock your own modules.
+- **Assert through the public interface**, not side channels or call counts — a test coupled to implementation breaks on refactor while behaviour is unchanged.
 
 ### Multi-step plan format
 

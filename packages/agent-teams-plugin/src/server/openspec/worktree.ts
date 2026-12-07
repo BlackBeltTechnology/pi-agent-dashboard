@@ -13,8 +13,10 @@
  * realpath on BOTH sides (a symlinked `.worktrees`, another basename or a path outside the lead cwd is
  * `worktree_path_unexpected`, never a fallback to the lead cwd). Typed codes pass through verbatim from the
  * route (`git_failed`, `branch_in_use`, `init_untrusted`, `path_exists`, …).
- * The 120 s launch bound is the launcher's: it aborts `signal`; an aborted call answers `aborted`, a late
- * success is ignored and the worktree left.
+ * The 600 s launch bound is the launcher's (30 s fetch + create + a possible orphan-cleanup and retried create +
+ * spawn): it aborts `signal`; an aborted call answers `aborted`, a late success is ignored and the worktree left.
+ * The create and orphan-cleanup calls carry the 300 s `host.localRequest` maximum because the create now runs up
+ * to 120 s server-side and may queue behind another holder of the per-repository lock.
  * See change: add-agent-teams-openspec.
  */
 import fs from "node:fs";
@@ -45,6 +47,9 @@ export interface EnsureWorktreeOptions {
 
 const FETCH_TIMEOUT_MS = 30_000;
 
+/** `host.localRequest` per-request maximum: a worktree create may run ≤120 s and queue behind one holder. */
+const WORKTREE_CALL_TIMEOUT_MS = 300_000;
+
 /** One answer of a route call, flattened (`failure` set when the call did not produce an HTTP answer). */
 interface RouteReply {
   status: number;
@@ -70,14 +75,21 @@ function replyCode(res: RouteReply, fallback: string): string {
 }
 
 /** Call a route; an abort settles at once (a late answer is ignored), a rejection is a transport failure. */
-async function callRoute(inject: InjectFn, method: "POST", url: string, payload: unknown, signal?: AbortSignal): Promise<RouteReply> {
+async function callRoute(
+  inject: InjectFn,
+  method: "POST",
+  url: string,
+  payload: unknown,
+  signal?: AbortSignal,
+  timeoutMs?: number,
+): Promise<RouteReply> {
   if (signal?.aborted) return { status: 0, json: undefined, failure: "aborted" };
   let onAbort: (() => void) | undefined;
   const aborted = new Promise<RouteReply>((resolve) => {
     onAbort = () => resolve({ status: 0, json: undefined, failure: "aborted" });
     signal?.addEventListener("abort", onAbort, { once: true });
   });
-  const call = inject({ method, url, payload }).then(
+  const call = inject({ method, url, payload, ...(timeoutMs !== undefined ? { timeoutMs } : {}) }).then(
     (r): RouteReply => ({ status: r.statusCode, json: r.body }),
     (): RouteReply => ({ status: 0, json: undefined, failure: "transport" }),
   );
@@ -192,11 +204,11 @@ export async function ensureWorktree(api: Pick<OpenspecApi, "inject">, input: En
   }
   if (signal?.aborted) return fail("aborted");
 
-  const create = (): Promise<RouteReply> => callRoute(inject, "POST", "/api/git/worktree", body, signal);
+  const create = (): Promise<RouteReply> => callRoute(inject, "POST", "/api/git/worktree", body, signal, WORKTREE_CALL_TIMEOUT_MS);
   let res = await create();
   if (res.status === 409 && replyCode(res, "") === "path_exists") {
     // one orphan-cleanup retry (a half-created directory of an earlier crash)
-    const cleaned = await callRoute(inject, "POST", "/api/git/worktree/orphan-cleanup", { cwd: realRepo, path: wt }, signal);
+    const cleaned = await callRoute(inject, "POST", "/api/git/worktree/orphan-cleanup", { cwd: realRepo, path: wt }, signal, WORKTREE_CALL_TIMEOUT_MS);
     if (!reply2xx(cleaned)) return failure(cleaned, "git_failed");
     res = await create();
   }

@@ -1160,7 +1160,7 @@ export function SessionCard({
       readArtifact: onReadArtifact,
       navigate,
       push: () => { void import("../worktree/worktree-runners.js").then((m) => m.runWorktreePush(session.cwd)).then(toastOutcome); },
-      openPr: () => { void import("../worktree/worktree-runners.js").then((m) => m.runWorktreeOpenPr(session.cwd)).then(toastOutcome); },
+      openPr: () => setDialog("open-pr"),
       openUrl: (url) => { openExternalUrl(url); },
       // The card menu opens the GLOBAL Session cards page (redesign-settings-ux-and-onboarding, test-plan AF36).
       openCardSections: () => navigate("/settings/session-cards"),
@@ -1774,6 +1774,7 @@ export function SessionCard({
         onAttach={onAttachProposal}
         onBulkArchive={onBulkArchive}
         onWorktreeRemoved={() => showToast?.(i18nT("worktree.worktreeRemoved", undefined, "Worktree removed."), "success")}
+        onPrResult={toastOutcome}
       />
       </Suspense>
       )}

@@ -102,6 +102,6 @@ flowchart TD
 
 ## 6. Sources / Refs
 
-- `.pi/skills/plan-proposal/SKILL.md` — hard constraint, step 1 drafting, worktree boundary.
+- `/.pi/skills/plan-proposal/SKILL.md` — hard constraint, step 1 drafting, worktree boundary.
 - `node_modules/@earendil-works/pi-coding-agent/docs/extensions.md` — `tool_result`, `pi.sendUserMessage`, `pi.sendMessage`, `deliverAs`.
 - `packages/server/src/session-api.ts` — send-prompt plumbing.

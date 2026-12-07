@@ -12,7 +12,8 @@
     "**/__tests__/fixtures/**",
     "packages/pi-forms-bpmn/.pi/skills/**",
     "packages/browser-plugin/src/server/relay/vendor/**",
-    "packages/server/vendor/**"
+    "packages/server/vendor/**",
+    "packages/openspec-pipeline/src/vendored/**"
   ],
   "ignoreIssues": {
     "packages/server/src/pi/pi-resource-activation.ts": [
@@ -479,6 +480,7 @@
       "entry": [
         "src/index.ts",
         "src/cli.ts",
+        "eval/*.ts",
         "**/vitest.config.ts",
         "**/__tests__/**/*.test.{ts,tsx}",
         "src/__tests__/helpers/lease-worker.mts"
@@ -499,6 +501,38 @@
       "project": [
         "src/**/*.{ts,tsx,mjs}",
         "scripts/**/*.ts"
+      ]
+    },
+    "packages/codegraph-driver": {
+      "entry": [
+        "src/index.ts",
+        "**/vitest.config.ts",
+        "**/__tests__/**/*.test.{ts,tsx}"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx,mjs}"
+      ]
+    },
+    "packages/codegraph-extension": {
+      "entry": [
+        "src/extension.ts",
+        "src/index.ts",
+        "**/vitest.config.ts",
+        "**/__tests__/**/*.test.{ts,tsx}"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx,mjs}"
+      ]
+    },
+    "packages/codegraph-plugin": {
+      "entry": [
+        "src/client/index.tsx",
+        "src/server/index.ts",
+        "**/vitest.config.ts",
+        "**/__tests__/**/*.test.{ts,tsx}"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx,mjs}"
       ]
     },
     "packages/kb-extension": {
@@ -717,6 +751,18 @@
       ],
       "project": [
         "src/**/*.{ts,tsx,mjs}"
+      ]
+    },
+    "packages/openspec-pipeline": {
+      "entry": [
+        "src/cli.ts",
+        "scripts/vitest-global-setup.mjs",
+        "**/vitest.config.ts",
+        "**/vitest.l2.config.ts",
+        "**/__tests__/**/*.test.ts"
+      ],
+      "project": [
+        "src/**/*.ts"
       ]
     },
     "packages/fixture-policy-plugin": {

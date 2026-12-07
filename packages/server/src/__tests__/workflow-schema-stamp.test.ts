@@ -11,9 +11,11 @@ import {
   compareStamp,
   computeWorkflowSchemaStatus,
   evaluateSchemaStatus,
+  generateWorkflowSchema,
   parseStamp,
+  runWorkflowSchemaAction,
 } from "../openspec/workflow-schema.js";
-import { makeFakeCli, mkRepo, stubDeps, write, writeSchemaDir } from "./helpers/workflow-schema-fixtures.js";
+import { makeFakeCli, mkRepo, snapshotTree, stubDeps, write, writeSchemaDir } from "./helpers/workflow-schema-fixtures.js";
 
 const roots: string[] = [];
 const repo = (...a: Parameters<typeof mkRepo>): string => {
@@ -139,5 +141,48 @@ describe("computeWorkflowSchemaStatus (poll-side status, no CLI)", () => {
     expect(s.generated).toBe("none");
     expect(s.missing).toBe(true);
     expect(s.affectedChanges).toEqual(["a", "b"]);
+  });
+});
+
+describe("patch 3 status transitions (#S11-#S13)", () => {
+  const generated = async (root: string): Promise<string> =>
+    (await computeWorkflowSchemaStatus(root, {
+      localVersion: "1.11.0",
+      packageSchemasDir: "/pkg",
+      userSchemasDirPath: "/nonexistent-user-schemas",
+    })).generated;
+  const schemasTree = (root: string) => snapshotTree(path.join(root, "openspec/schemas"));
+  const noStagingOrBackup = (root: string): void => {
+    const names = fs.readdirSync(path.join(root, "openspec/schemas"));
+    expect(names.filter((n) => n.startsWith(".fork-staging") || n.includes(".fork-backup"))).toEqual([]);
+  };
+
+  it("#S11 a patch-2 stamp is outdated; Enable leaves the schema byte-identical", async () => {
+    expect(CURRENT_PATCH).toBeGreaterThan(2);
+    const root = repo({ config: "schema: pi-spec-driven\n" });
+    writeSchemaDir(root, { base: "1.11.0", patch: 2 });
+    expect(await generated(root)).toBe("outdated");
+    const before = schemasTree(root);
+    await runWorkflowSchemaAction({ cwd: root, action: "enable" }, stubDeps(makeFakeCli()));
+    expect(schemasTree(root)).toEqual(before);
+    noStagingOrBackup(root);
+  });
+
+  it("#S12 a freshly generated patch-3 schema is current", async () => {
+    const root = repo({ config: "schema: pi-spec-driven\n" });
+    expect((await generateWorkflowSchema({ root, previousDefault: "spec-driven" }, stubDeps(makeFakeCli()))).ok).toBe(true);
+    expect(await generated(root)).toBe("current");
+  });
+
+  it("#S13 a newer-patch stamp is never rewritten by Update or Enable", async () => {
+    const root = repo({ config: "schema: pi-spec-driven\n" });
+    writeSchemaDir(root, { base: "1.11.0", patch: CURRENT_PATCH + 1 });
+    expect(await generated(root)).toBe("newer");
+    const before = schemasTree(root);
+    const fake = makeFakeCli();
+    await runWorkflowSchemaAction({ cwd: root, action: "update", previousDefault: "spec-driven" }, stubDeps(fake));
+    await runWorkflowSchemaAction({ cwd: root, action: "enable" }, stubDeps(fake));
+    expect(schemasTree(root)).toEqual(before);
+    noStagingOrBackup(root);
   });
 });

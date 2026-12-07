@@ -49,6 +49,7 @@ export const WS_MESSAGE_TIERS: Readonly<Record<string, Tier>> = {
   add_folder_to_workspace: "control",
   archive_session: "control",
   attach_proposal: "control",
+  btw_command: "control",
   clear_followup_entries: "control",
   clear_steering_entries: "control",
   create_workspace: "control",

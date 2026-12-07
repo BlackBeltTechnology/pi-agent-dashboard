@@ -13,13 +13,15 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `architecture.md` | Full architecture reference (bridge + server + client, data flow, protocols). → see `architecture.md.AGENTS.md` |
 | `biome.json` | (repo root) Biome 2.5.1 config. formatter off. vcs defaultBranch develop. → see `biome.json.AGENTS.md` |
 | `blender-wasm.md` | Headless Blender via WASM. `packages/blender`, bin `pi-blender`, MCP `blender-wasm`. Node 24 JSPI. 5 tools. MEMFS sandbox. sha512 pin. See change: add-blender-wasm-mcp. |
+| `btw-side-thread.md` | `/btw` side thread guide. Commands (`/btw`, `:new`, `:clear`, `:inject`, `:summarize`), no tools, one-time context copy, staleness + Re-sync, `dashboard.btw` hidden entries, hand-off preview + Queue lane, unsupported sessions, rollback. See change: add-btw-side-thread. |
 | `chat-display-preferences.md` | `DisplayPrefs` gate chat chrome (thinking, tool cards, results, separators, stats bars). → see `chat-display-preferences.md.AGENTS.md` |
 | `chat-gateway.agent.md` | Pull-only companion for `chat-gateway.md`. Setup, boundaries, team controls, config keys, dashboard-session… → see `chat-gateway.agent.md.AGENTS.md` |
 | `chat-gateway.md` | Operator setup guide for `@blackbelt-technology/pi-dashboard-chat-gateway-plugin`. → see `chat-gateway.md.AGENTS.md` |
 | `chat-motion.md` | Fluid chat motion. `chatMotion` pref (rollback PATCH). Arrival entry, paced reveal, trailing edge, glide follow-scroll attributed as `pin-bottom`, idle/energy bound. See change: add-fluid-chat-motion. |
-| `ci.md` | Affected-test CI, budget lane, nightly rerun-once. ci.yml jobs; `decide()` layers; fail-safes. → see `ci.agent.md`. See change: speed-up-ci-affected-tests, stabilize-blocking-test-lanes. |
+| `ci.md` | Affected-test CI, budget lane, slow tier, nightly rerun-once. ci.yml jobs; `decide()` layers; fail-safes; slow-tier manifest + `RUN_SLOW_TESTS` lane. → see `ci.agent.md`. See change: speed-up-ci-affected-tests, stabilize-blocking-test-lanes, purge-low-signal-tests. |
 | `ci.agent.md` | Pull-only map for `ci.md`: selection, budget lane, rerun-once. → see `ci.md`. |
 | `code-quality.md` | Biome ratchet. Rules graduate one-way off→warn→error; cleanup lands first, severity flip second. CodeQL ratchet section. → see `code-quality.md.AGENTS.md` |
+| `codegraph-code-plane.md` | Code plane: CodeGraph federation (`codegraph-driver`/`-extension`/`-plugin`). Binary ladder, lifecycle, env knobs, diagram. See change: add-codegraph-code-plane. |
 | `codeql-baseline.json` | (repo root) CodeQL ratchet baseline; edit via `scripts/codeql-local.mjs`. → see `codeql-baseline.json.AGENTS.md` |
 | `context-mode-roi-report.md` | ROI analysis. context-mode MCP plugin vs kb extension. Verdict: trim not drop. → see `context-mode-roi-report.md.AGENTS.md` |
 | `context-mode-roi-report.pdf` | Rendered PDF of context-mode-roi-report.md. 13 pages. Built via document-converter facade (DOCX) + LibreOffice (DOCX→PDF). |
@@ -35,7 +37,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `electron-session.md` | Implementation session log. 21 phases. Branding/icons, packaging (NSIS/AppImage), `__dirname`/tsx saga, dead… → see `electron-session.md.AGENTS.md` |
 | `embedding-chat-view.md` | Subpath export `@blackbelt-technology/pi-dashboard-web/chat-embed` mounts live chat in sibling workspace. → see `embedding-chat-view.md.AGENTS.md` |
 | `examples/c4-example.md` | C4-model diagram example. Mermaid fenced blocks: `C4Context`, `C4Container`. → see `examples/c4-example.md.AGENTS.md` |
-| `faq.md` | Recurring how-to + troubleshooting Q&A. Plugin E2E lanes (`runtime`/`absent`, removal tree, CI `ci-e2e-plugin-lanes.yml`) → see `faq.md.AGENTS.md` |
+| `faq.md` | Recurring how-to + troubleshooting Q&A. macOS "finds update, won't install" entry (ZIP + signing + `Update Failed` dialog). See change: `add-macos-update-zip`. Plugin E2E lanes (`runtime`/`absent`, removal tree, CI `ci-e2e-plugin-lanes.yml`) → see `faq.md.AGENTS.md` |
 | `features.md` | Full feature catalog. 562 capabilities. Derived from README.md + openspec/specs/. Categorized by surface. → see `features.md.AGENTS.md` |
 | `heap-limits.md` | V8 heap reference. Config keys `sessionHeap` (`maxOldSpaceMb` 512, `initialOldSpaceMb`, `maxSemiSpaceMb`) +… → see `heap-limits.md.AGENTS.md` |
 | `grammar-checker.md` | User + dev feature doc. LLM grammar + spelling + style check for composer + OpenSpec Explore/New Change…… → see `grammar-checker.md.AGENTS.md` |
@@ -52,10 +54,12 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `kb-read-discipline.md` | Trust verdicts on `kb_search` agents hits (FRESH/STALE/MOVED/GONE/UNVERIFIED, cap 8, ack sidecar v2) + search… → see `kb-read-discipline.md.AGENTS.md` |
 | `knip-baseline.json` | (repo root) Knip dead-code baseline. Per-class debt counts, measured 2026-10-12. Debt ceiling, not target. → see `knip-baseline.json.AGENTS.md` |
 | `knip.json` | (repo root) Knip 6.32.2 whole-graph dead-code config. 66 workspaces. → see `knip.json.AGENTS.md` |
+| `lora-dataset-export.md` | On-demand LoRA dataset export. Skill → pipeline stage→module map, CLI flags, output files, record schema, invariants, known limits. See change: add-lora-dataset-export-skill. |
 | `managed-services.md` | Managed services layer. `pi.tools` vs services; `services.json` / `services-run/<id>/` files; drivers… → see `managed-services.md.AGENTS.md` |
 | `migration/slot-pill-actions-to-folder-menu.md` | Plugin-author migration guide. `SlotPill.actions?: ReactNode` removed; replace with `useFolderMenuItem` +… → see `migration/slot-pill-actions-to-folder-menu.md.AGENTS.md` |
 | `models/` | AI-model catalog dir (AI Search channel, by function + hardware tier). Generated by `youtube-srt` skill; `picks.md` hand-curated. → see `models/AGENTS.md` |
 | `obs-studio.md` | OBS Studio plugin, `packages/obs-studio-plugin/`. `pi-obs` CLI ↔ obs-websocket. → see `obs-studio.md.AGENTS.md` |
+| `openspec-pipeline.md` | Contributor guide to `packages/openspec-pipeline`. Skills + one CLI, config/trust/isolation/review flow (Mermaid), no-dashboard degradation, vendoring. See change: add-portable-openspec-pipeline. |
 | `passkey-users.md` | Passkey login + user directory ref. Enable via `auth.passkeys.enabled`; `groupTiers` fail-closed; tiers… → see `passkey-users.md.AGENTS.md` |
 | `perf-ws-broadcast-load.md` | WS broadcast load harness. Measures head-of-line blocking on single browser WS. `createDrainingWs` timing-aware fake socket drives real gateway. Test-only, regression-gated. |
 | `plan/electron-app.md` | Comprehensive Electron desktop-app plan. Bundle dashboard standalone macOS/Linux/Windows, zero prereqs,… → see `plan/electron-app.md.AGENTS.md` |
@@ -73,7 +77,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `vitest.workers.ts` | (repo root) Single source of truth for the vitest parallel worker target: exports `PARALLEL_MAX_WORKERS`, `BUDGET_TEST_EXCLUDE` → see `vitest.workers.ts.AGENTS.md` |
 | `provider-settings.md` | Providers env pane: detect, key-file, env PUT, masking, piReady. See change: add-provider-env-config |
 | `publishing-plugins.md` | Publish plugin package to npm. Lockstep versioning, OIDC Trusted Publisher, erasable plugin TS. → see `publishing-plugins.md.AGENTS.md` |
-| `release-process.md` | Cut release how-to. Promote CHANGELOG `[Unreleased]` → versioned, bump + tag; CI publishes npm + Electron +… → see `release-process.md.AGENTS.md` |
+| `release-process.md` | Cut release how-to. Promote CHANGELOG `[Unreleased]` → versioned, bump + tag; CI publishes npm + Electron +… Windows `latest.yml` merge + verify gate; macOS `latest-mac.yml` verify gate + DMG⇒ZIP assert; macOS update ZIP why + round-trip check; manual `announce-release.yml` re-announce. See change: `release-pipeline-followups-0-12`, `add-macos-update-zip`. → see `release-process.md.AGENTS.md` |
 | `research/agent-bash-sandboxing.md` | Research, explore-only, no change/impl. Isolates arbitrary-bash file/dir access (path-gate: read/write/edit… → see `research/agent-bash-sandboxing.md.AGENTS.md` |
 | `research/agent0-self-evolving-loop-adaptation.md` | Research artifact. Explore-mode, no change / no impl. Agent0 (arXiv 2511.16043) → pi-dashboard. → see `research/agent0-self-evolving-loop-adaptation.md.AGENTS.md` |
 | `research/anti-slop-prose-multilingual.md` | Research. No impl. AI-prose tell linter for YouTube, en+hu; two-layer universal+locale override model; new… → see `research/anti-slop-prose-multilingual.md.AGENTS.md` |

@@ -108,6 +108,48 @@ gh run rerun <run-id> --failed
 gh run cancel <run-id>
 ```
 
+### Finish a release by hand
+
+Use when `github-release` failed after npm published (the Release is left a draft; `runtime-release-assert`, `site-redeploy` and `discord-announce` were skipped). Fix the cause first, then re-run the failed jobs if you can (`gh run rerun <run-id> --failed`). Only when a re-run cannot succeed:
+
+```bash
+R=BlackBeltTechnology/pi-agent-dashboard; TAG=vX.Y.Z
+# 1. Attach the missing assets (from the run's artifacts) and publish the draft.
+gh run download <run-id> -R $R -n <artifact> -D art
+gh release upload $TAG -R $R art/<file> [...]
+gh release edit $TAG -R $R --draft=false --latest
+# 2. The runtime-release-assert job's check (prerelease true|false as resolved).
+GH_TOKEN=$(gh auth token) node scripts/assert-runtime-release.mjs --version X.Y.Z --tag $TAG --prerelease false
+# 3. Site: sync the latest-release data, then redeploy (both on develop, in this order;
+#    wait for the first to finish before dispatching the second).
+gh workflow run sync-release-version.yml -R $R --ref develop -f correlation=manual-$TAG
+gh workflow run deploy-site.yml -R $R --ref develop
+# 4. Discord: check the channel first (re-announcing is not deduplicated).
+gh workflow run announce-release.yml -R $R --ref develop -f tag=$TAG
+```
+
+### Correct a release's update metadata
+
+Use when a published Release carries a wrong `latest.yml` (Windows) — e.g. one arch's installer missing from `files[]` (v0.11.0, v0.12.0). electron-updater reads one `latest.yml` for every Windows arch and picks the `.exe` whose URL contains `process.arch`, else the first one, so the file must list every installer, x64 first.
+
+```bash
+R=BlackBeltTechnology/pi-agent-dashboard; TAG=vX.Y.Z
+mkdir rollback rel
+gh release download $TAG -R $R -p latest.yml -D rollback           # rollback copy, same asset name
+gh release download $TAG -R $R -p 'PI-Dashboard-Setup-*.exe' -D rel
+# Per-leg latest.yml from the Release run's artifacts (or rebuild each entry from rel/:
+# size + `openssl dgst -sha512 -binary <f> | openssl base64 -A`).
+gh run download <run-id> -R $R -n electron-win32-x64 -D x64
+gh run download <run-id> -R $R -n electron-win32-arm64 -D arm64
+python3 scripts/merge-latest-yml.py x64/nsis/latest.yml arm64/nsis/latest.yml   # merged into the x64 file
+python3 scripts/merge-latest-yml.py --verify x64/nsis/latest.yml --version X.Y.Z rel
+gh release upload $TAG -R $R x64/nsis/latest.yml --clobber
+gh release download $TAG -R $R -p latest.yml -O /tmp/check.yml --clobber && cmp /tmp/check.yml x64/nsis/latest.yml
+# Rollback: gh release upload $TAG -R $R rollback/latest.yml --clobber
+```
+
+`--clobber` deletes the old asset before uploading the new one: a client polling in that window gets a 404, logs an update error and retries on its next check. Upload the file under the name `latest.yml` (the asset is named after the file basename).
+
 For a fully broken release, use the `release-revoke` skill. **Do not bypass the pipeline with a manual `npm publish`.** That loses OIDC trusted publishing, lockfile synchronization, changelog promotion, smoke gates, and Electron dependency ordering.
 
 Current job details and invariants live in `.github/workflows/AGENTS.md` and `packages/shared/src/__tests__/publish-workflow-contract.test.ts`.

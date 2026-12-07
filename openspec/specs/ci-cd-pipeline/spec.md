@@ -310,7 +310,7 @@ The project SHALL provide a workflow `.github/workflows/ci-smoke.yml` with `on: 
 
 ### Requirement: Release-gate runs lint+test+build and smoke before publish
 The `publish.yml` workflow SHALL define a `release-gate` aggregate composed of two parallel jobs:
-1. `ci-checks`: runs `pnpm install --frozen-lockfile && pnpm run lint && pnpm test && pnpm run build` on `ubuntu-latest` with Node.js 26. This is the full unit suite except the budget lane; unlike `ci.yml`, it applies no affected-test selection. It SHALL NOT run the budget lane defined by change `stabilize-blocking-test-lanes`: the `*.budget.test.*` files, which a vitest run collects only when `RUN_BUDGET_TESTS=1`. Plain `pnpm test` does not collect them, so `ci-checks` runs `pnpm test` unchanged. A wall-clock or memory assertion that is not in a budget file still runs in `ci-checks`. `RUN_BUDGET_TESTS` and `test:budget` SHALL NOT appear outside full-line `#` comments in `publish.yml`, in any reusable workflow it calls through a local `uses:`, or in a root `package.json` script that those workflows run, directly or through `npm run`. Of the repo's scripts, configs and workflows, only the root `test:budget` script sets `RUN_BUDGET_TESTS` (change `stabilize-blocking-test-lanes`), so keeping both names off the release path keeps the lane off it.
+1. `ci-checks`: runs `pnpm install --frozen-lockfile && pnpm run lint && pnpm test && pnpm run build` on `ubuntu-latest` with Node.js 26. This is the full unit suite except the budget lane; unlike `ci.yml`, it applies no affected-test selection. It SHALL NOT run the budget lane defined by change `stabilize-blocking-test-lanes`: the `*.budget.test.*` files, which a vitest run collects only when `RUN_BUDGET_TESTS=1`. Plain `pnpm test` does not collect them. Plain `pnpm test` also skips slow-tier files (`scripts/test-selection/slow-tier.json`) unless `RUN_SLOW_TESTS=1`, so the `ci-checks` test step SHALL set `RUN_SLOW_TESTS: "1"` in its step `env`; its failed-test retry inherits it. A wall-clock or memory assertion that is not in a budget file still runs in `ci-checks`. `RUN_BUDGET_TESTS` and `test:budget` SHALL NOT appear outside full-line `#` comments in `publish.yml`, in any reusable workflow it calls through a local `uses:`, or in a root `package.json` script that those workflows run, directly or through `npm run`. Of the repo's scripts, configs and workflows, only the root `test:budget` script sets `RUN_BUDGET_TESTS` (change `stabilize-blocking-test-lanes`), so keeping both names off the release path keeps the lane off it.
 2. `smoke`: invokes `_smoke.yml` via `uses: ./.github/workflows/_smoke.yml` with `ref: ${{ needs.resolve.outputs.ref }}`.
 
 Both jobs SHALL declare `needs: [resolve]` so they fan out in parallel after version resolution. The `publish` job SHALL declare `needs: [resolve, ci-checks, smoke, tag-and-push]`. The `tag-and-push` `needs:` entry SHALL be tolerated when skipped (tag-push entry) through an explicit `if:` on the `publish` job that accepts a `skipped` `tag-and-push` result while still requiring the gate jobs to succeed (a skipped `needs:` blocks a dependent job that has no explicit `if:`).
@@ -324,6 +324,7 @@ Both jobs SHALL declare `needs: [resolve]` so they fan out in parallel after ver
 - **WHEN** the `ci-checks` job runs as part of `release-gate`
 - **THEN** it SHALL execute `pnpm install --frozen-lockfile`, `pnpm run lint`, `pnpm test`, `pnpm run build` in that order on Node.js 26 / `ubuntu-latest`
 - **AND** `pnpm test` SHALL run the full suite except the budget lane, with no affected-test selection
+- **AND** every slow-tier file SHALL be collected, because the test step sets `RUN_SLOW_TESTS: "1"`
 
 #### Scenario: ci-checks does not run the budget lane
 - **WHEN** the `ci-checks` job runs `pnpm test` with `RUN_BUDGET_TESTS` unset
@@ -393,7 +394,7 @@ The publish workflow SHALL classify version tags by shape and SHALL publish (not
 
 ### Requirement: Update-metadata files attached to GitHub Release
 
-The publish workflow SHALL attach `latest.yml`, `latest-mac.yml`, and `latest-linux.yml` to the GitHub Release alongside the installer artifacts produced by the corresponding matrix variants. The metadata files SHALL be uploaded in the same `softprops/action-gh-release` invocation (or equivalent) as the installers so atomicity is preserved — partial uploads (installer present, metadata missing) SHALL fail the workflow.
+The publish workflow SHALL attach `latest.yml`, `latest-mac.yml`, and `latest-linux.yml` to the GitHub Release alongside the installer artifacts produced by the corresponding matrix variants. The metadata files SHALL be uploaded in the same `softprops/action-gh-release` invocation (or equivalent) as the installers so atomicity is preserved — partial uploads (installer present, metadata missing) SHALL fail the workflow. When several matrix legs emit a metadata file of the same basename, the workflow SHALL merge them into one file before the upload.
 
 #### Scenario: Workflow fails if metadata missing for a platform that produced an installer
 
@@ -406,6 +407,19 @@ The publish workflow SHALL attach `latest.yml`, `latest-mac.yml`, and `latest-li
 - **GIVEN** both `macos-15-intel` (x64) and `macos-latest` (arm64) matrix variants completed
 - **WHEN** the workflow uploads macOS artifacts
 - **THEN** a single `latest-mac.yml` SHALL be uploaded whose `files[]` array references both DMGs
+
+#### Scenario: Windows metadata merges x64 and arm64 entries
+
+- **GIVEN** both the `win32-x64` and the `win32-arm64` Electron legs completed, each with its own `latest.yml`
+- **WHEN** the workflow uploads Windows artifacts
+- **THEN** a single `latest.yml` SHALL be uploaded whose `files[]` array references both `PI-Dashboard-Setup-<version>-x64.exe` and `PI-Dashboard-Setup-<version>-arm64.exe`
+- **AND** the x64 entry SHALL come first, and the root `path` and `sha512` SHALL equal that entry's `url` and `sha512`
+
+#### Scenario: Merged Windows metadata is verified against the installers
+
+- **GIVEN** the merged `latest.yml` and the downloaded Windows installers
+- **WHEN** the `.exe` names in its `files[]` differ from the `PI-Dashboard-Setup-*.exe` files present, or an entry's `sha512` or `size` does not match its file, or the root `version` differs from the release version, or `files[]` is not x64-first, or the root `path`/`sha512` differ from the first entry
+- **THEN** the `github-release` job SHALL exit non-zero before the upload step and SHALL NOT publish the GitHub Release
 
 #### Scenario: All metadata uploaded in one release-creation step
 
@@ -846,3 +860,48 @@ Every `_runtime-asset.yml` leg SHALL build its asset on a pristine checkout of `
 #### Scenario: Release call keeps the release shape
 - **WHEN** `publish.yml` `runtime-asset` stops calling `_runtime-asset.yml`, drops `publish` from `needs`, passes a `registry_url`, or passes a `ref` other than `${{ needs.resolve.outputs.tag }}` or a `version` other than `${{ needs.resolve.outputs.version }}`
 - **THEN** `publish-workflow-contract.test.ts` SHALL fail naming the job
+
+### Requirement: Merged macOS update metadata lists one verified ZIP per arch
+
+Before creating the GitHub Release, the publish workflow SHALL verify the merged `latest-mac.yml` against the macOS build artifacts only. Every arch with a DMG SHALL have exactly one ZIP listed. Every `files[]` entry SHALL match an uploaded file's sha512 and size. `version` SHALL equal the release version. A failed check SHALL fail the workflow before any release is created.
+
+#### Scenario: Merged latest-mac.yml carries both ZIPs
+
+- **GIVEN** the arm64 and x64 macOS builds both completed
+- **WHEN** the workflow merges their `latest-mac.yml` files
+- **THEN** the single uploaded `latest-mac.yml` SHALL list `PI-Dashboard-<version>-arm64.zip`, `PI-Dashboard-<version>-x64.zip`, and both DMGs, and no other entry
+
+#### Scenario: Missing ZIP fails the release
+
+- **GIVEN** a macOS build produced `PI-Dashboard-<version>-<arch>.dmg`
+- **WHEN** no `PI-Dashboard-<version>-<arch>.zip` is present among the macOS build artifacts, or `latest-mac.yml` does not list it
+- **THEN** the workflow SHALL exit non-zero
+- **AND** no GitHub Release SHALL be created or published for that run
+
+#### Scenario: Windows ZIPs do not satisfy the macOS check
+
+- **GIVEN** the Windows builds uploaded `PI-Dashboard-win32-<arch>.zip`
+- **WHEN** a macOS arch has a DMG but no macOS ZIP
+- **THEN** the workflow SHALL still exit non-zero
+
+#### Scenario: Hash or size mismatch fails the release
+
+- **WHEN** any `files[]` entry (DMG or ZIP) in the merged `latest-mac.yml` differs in sha512 or size from the file to be uploaded
+- **THEN** the workflow SHALL exit non-zero before the release step
+
+#### Scenario: Version mismatch fails the release
+
+- **WHEN** the merged `latest-mac.yml` `version` differs from the release version
+- **THEN** the workflow SHALL exit non-zero before the release step
+
+#### Scenario: Root keys and OS gate are preserved
+
+- **WHEN** the workflow verifies the merged `latest-mac.yml`
+- **THEN** its root `path` and `sha512` SHALL equal those of its first `files[]` entry
+- **AND** `minimumSystemVersion` SHALL be present
+- **AND** a violation SHALL fail the workflow before the release step
+
+#### Scenario: Merge order is deterministic
+
+- **WHEN** the workflow merges the per-arch `latest-mac.yml` files
+- **THEN** it SHALL feed them in locale-independent sorted path order, so the merged file is byte-identical across runs with the same inputs

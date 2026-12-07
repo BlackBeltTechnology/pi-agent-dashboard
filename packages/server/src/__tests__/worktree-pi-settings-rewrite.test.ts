@@ -195,8 +195,8 @@ describe("rewriteWorktreePiSettings — end-to-end via addWorktree", () => {
   });
   afterEach(() => rmSync(repo, { recursive: true, force: true }));
 
-  it("new worktree's .pi/settings.json source is rewritten to main repo absolute", () => {
-    const res = addWorktree({ cwd: repo, base: "main", newBranch: "feat/x" });
+  it("new worktree's .pi/settings.json source is rewritten to main repo absolute", async () => {
+    const res = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/x" });
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     const settings = readSettings(res.path);

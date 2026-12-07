@@ -1236,3 +1236,201 @@ describe("runtime-asset callee + release call (rehearse-runtime-asset-matrix)", 
     expect(retiredRunnerLines({ "publish.yml": `${publish}\n# was ${RETIRED_MACOS}\n` })).toEqual([]);
   });
 });
+
+// ── Windows update metadata: merge + verify before the upload ────────────
+// Both Windows legs emit a `latest.yml`; softprops keys assets by basename, so
+// they must be merged into one (x64 first) and the merged file verified
+// against the installers BEFORE `softprops/action-gh-release` publishes the
+// Release. test-plan #X10. See change: release-pipeline-followups-0-12 (D3).
+function winMetadataViolations(publishText: string): string[] {
+  const out: string[] = [];
+  const steps: GhStep[] = parseYaml(publishText).jobs["github-release"].steps ?? [];
+  const idx = (pred: (s: GhStep) => boolean) => steps.findIndex(pred);
+  const run = (s: GhStep) => String(s.run ?? "");
+  const pip = idx((s) => /pip install --quiet pyyaml/.test(run(s)));
+  const mac = idx((s) => /merge-latest-yml\.py "\$\{MAC_YML\[@\]\}"/.test(run(s)));
+  const win = idx((s) => /merge-latest-yml\.py "\$\{WIN_YML\[@\]\}"/.test(run(s)));
+  // The macOS verify (--platform mac) is a separate step; see macMetadataViolations.
+  const verify = idx((s) => /merge-latest-yml\.py --verify/.test(run(s)) && !/--platform mac/.test(run(s)));
+  const upload = idx((s) => String(s.uses ?? "").startsWith("softprops/action-gh-release"));
+
+  if (pip < 0) out.push("github-release: no `pip install --quiet pyyaml` step");
+  else if (!/latest-mac\.yml/.test(run(steps[pip])) || !/latest\.yml/.test(run(steps[pip]).replace(/latest-mac\.yml/g, "")) || !/electron-\*/.test(run(steps[pip])))
+    out.push("github-release: pyyaml install must be guarded on any latest-mac.yml or latest.yml under electron-*");
+  if (mac < 0) out.push("github-release: macOS merge step must call scripts/merge-latest-yml.py");
+  else if (/pip install/.test(run(steps[mac]))) out.push("github-release: macOS merge step must not install pyyaml itself");
+  if (win < 0) out.push("github-release: no Windows merge step calling scripts/merge-latest-yml.py");
+  else if (!/find electron-win32-\*[^\n]*\|\| true/.test(run(steps[win]))) out.push("github-release: Windows merge step lacks the `|| true` find guard");
+  if (verify < 0) out.push("github-release: no Windows verify step (merge-latest-yml.py --verify)");
+  else {
+    const v = steps[verify] as GhStep & { env?: Record<string, string> };
+    if (!/--version "\$RELEASE_VERSION"/.test(run(v))) out.push("github-release: verify step must pass --version \"$RELEASE_VERSION\"");
+    if (v.env?.RELEASE_VERSION !== "${{ needs.resolve.outputs.version }}")
+      out.push("github-release: verify step env.RELEASE_VERSION must be needs.resolve.outputs.version");
+    if (/\$\{\{/.test(run(v))) out.push("github-release: verify step run: must not interpolate ${{ }} (use env)");
+  }
+  if (pip >= 0 && ((mac >= 0 && pip > mac) || (win >= 0 && pip > win))) out.push("github-release: pyyaml install must precede both merges");
+  if (win >= 0 && verify >= 0 && verify < win) out.push("github-release: verify step must run after the Windows merge");
+  if (upload < 0) out.push("github-release: no softprops/action-gh-release step");
+  else if (verify >= 0 && verify > upload) out.push("github-release: verify step must run before softprops/action-gh-release");
+  return out;
+}
+
+describe("publish.yml — Windows update metadata merge + verify (release-pipeline-followups-0-12)", () => {
+  const publish = fs.readFileSync(WORKFLOW_PATH, "utf8");
+
+  it("X10: the real publish.yml merges and verifies Windows metadata before the upload", () => {
+    expect(winMetadataViolations(publish)).toEqual([]);
+  });
+
+  it("X10: moving the verify step after softprops fails naming github-release", () => {
+    const doc = parseYaml(publish);
+    const steps: GhStep[] = doc.jobs["github-release"].steps;
+    const vi = steps.findIndex((s) => /merge-latest-yml\.py --verify/.test(String(s.run ?? "")));
+    expect(vi).toBeGreaterThan(-1);
+    const [v] = steps.splice(vi, 1);
+    steps.push(v);
+    const out = winMetadataViolations(JSON.stringify(doc));
+    expect(out.join("\n")).toMatch(/^github-release: verify step must run before softprops/m);
+  });
+});
+
+describe("publish.yml — the release gate runs the slow tier (purge-low-signal-tests: E28)", () => {
+  const pub = parseYaml(fs.readFileSync(WORKFLOW_PATH, "utf8")) as { jobs: Record<string, { steps?: { run?: string; env?: Record<string, string> }[] }> };
+  const testStep = (pub.jobs["ci-checks"].steps ?? []).find((s) => /pnpm test\b/.test(s.run ?? ""));
+
+  it("E28: the ci-checks test step sets the lane switch and its run line is unchanged", () => {
+    expect(testStep, "ci-checks has a `pnpm test` step").toBeDefined();
+    expect(testStep?.env?.["RUN_SLOW_TESTS"]).toBe("1");
+    expect(testStep?.run?.trim()).toBe("pnpm test || node scripts/rerun-failed-tests.mjs");
+  });
+
+  it("E28: no other publish.yml job sets the lane switch", () => {
+    for (const [name, job] of Object.entries(pub.jobs)) {
+      if (name === "ci-checks") continue;
+      expect(JSON.stringify(job), name).not.toMatch(/RUN_SLOW_TESTS/);
+    }
+  });
+
+  it("E28: the budget lane stays out (no RUN_BUDGET_TESTS / test:budget outside comments)", () => {
+    const code = fs
+      .readFileSync(WORKFLOW_PATH, "utf8")
+      .split("\n")
+      .filter((l) => !/^\s*#/.test(l))
+      .join("\n");
+    expect(code).not.toMatch(/RUN_BUDGET_TESTS|test:budget/);
+  });
+});
+
+// ── macOS update ZIP: build invocations + publish wiring ─────────────────
+// MacUpdater throws ERR_UPDATER_ZIP_FILE_NOT_FOUND unless latest-mac.yml lists
+// a .zip. The target list lives in electron-builder.yml (mac.target: [dmg, zip]);
+// an explicit CLI target (`--mac dmg`) would override it, so both darwin call
+// sites must name none. publish.yml merges latest-mac.yml in a sorted,
+// locale-independent order and verifies it fail-closed before the upload.
+// test-plan #E2, #E14. See change: add-macos-update-zip (D1, D3).
+const BUILD_INSTALLER_PATH = path.join(REPO_ROOT, "packages", "electron", "scripts", "build-installer.sh");
+
+/** Every `electron-builder --mac …` invocation (continuation lines joined). */
+function macBuilderInvocations(text: string): string[] {
+  const joined = text.replace(/\\\r?\n\s*/g, " ");
+  return joined
+    .split("\n")
+    .filter((l) => /electron-builder\s+--mac\b/.test(l) && !/^\s*#/.test(l));
+}
+
+describe("darwin electron-builder invocations name no mac target (add-macos-update-zip E2)", () => {
+  const ci = fs.readFileSync(REUSABLE_WORKFLOW_PATH, "utf8");
+  const local = fs.readFileSync(BUILD_INSTALLER_PATH, "utf8");
+
+  for (const [label, text, artifact] of [
+    ["_electron-build.yml", ci, "-c.mac.artifactName='PI-Dashboard-${version}-${{ matrix.arch }}.${ext}'"],
+    ["build-installer.sh", local, '-c.mac.artifactName="PI-Dashboard-\\${version}-${target_arch}.\\${ext}"'],
+  ] as const) {
+    it(`${label}: electron-builder --mac --prepackaged with no dmg/zip token, arch artifactName kept`, () => {
+      const inv = macBuilderInvocations(text);
+      expect(inv).toHaveLength(1);
+      expect(inv[0]).toMatch(/electron-builder\s+--mac\s+--prepackaged\b/);
+      expect(inv[0]).not.toMatch(/--mac\s+(dmg|zip)\b/);
+      expect(inv[0]).not.toMatch(/\s(dmg|zip)(\s|$)/);
+      expect(inv[0]).toContain(artifact);
+      expect(inv[0]).toContain("--publish never");
+    });
+  }
+});
+
+function macMetadataViolations(publishText: string): string[] {
+  const out: string[] = [];
+  const steps: GhStep[] = parseYaml(publishText).jobs["github-release"].steps ?? [];
+  const run = (s: GhStep) => String(s.run ?? "");
+  const merge = steps.findIndex((s) => /merge-latest-yml\.py "\$\{MAC_YML\[@\]\}"/.test(run(s)));
+  const verify = steps.findIndex((s) => /merge-latest-yml\.py --verify[^\n]*--platform mac/.test(run(s)));
+  const assert = steps.findIndex((s) => s.name === "Assert update metadata present for each installer");
+  const upload = steps.findIndex((s) => String(s.uses ?? "").startsWith("softprops/action-gh-release"));
+
+  if (merge < 0) out.push("github-release: no macOS merge step");
+  else if (!/find electron-darwin-\*[^\n]*\|\s*LC_ALL=C sort/.test(run(steps[merge])))
+    out.push("github-release: macOS merge find must be piped to LC_ALL=C sort");
+  if (verify < 0) out.push("github-release: no macOS verify step (merge-latest-yml.py --verify … --platform mac)");
+  else {
+    const v = steps[verify] as GhStep & { env?: Record<string, string> };
+    if (v.name !== "Verify merged macOS update metadata") out.push("github-release: macOS verify step must be named 'Verify merged macOS update metadata'");
+    if (!/--version "\$RELEASE_VERSION"/.test(run(v))) out.push("github-release: macOS verify must pass --version \"$RELEASE_VERSION\"");
+    if (v.env?.RELEASE_VERSION !== "${{ needs.resolve.outputs.version }}")
+      out.push("github-release: macOS verify env.RELEASE_VERSION must be needs.resolve.outputs.version");
+    if (!/electron-darwin-\*/.test(run(v))) out.push("github-release: macOS verify must scope its dirs to electron-darwin-*");
+    if (/\$\{\{/.test(run(v))) out.push("github-release: macOS verify run: must not interpolate ${{ }} (use env)");
+    if (merge >= 0 && verify < merge) out.push("github-release: macOS verify must run after the macOS merge");
+    if (upload >= 0 && verify > upload) out.push("github-release: macOS verify must run before softprops/action-gh-release");
+  }
+  if (assert < 0) out.push("github-release: no 'Assert update metadata present for each installer' step");
+  else if (!/electron-darwin-\*[\s\S]*\*\.dmg[\s\S]*\*\.zip/.test(run(steps[assert])))
+    out.push("github-release: assert step needs a dmg⇒zip check scoped to electron-darwin-*");
+  if (upload < 0) out.push("github-release: no softprops/action-gh-release step");
+  return out;
+}
+
+describe("publish.yml — macOS update metadata merge + verify (add-macos-update-zip E14)", () => {
+  const publish = fs.readFileSync(WORKFLOW_PATH, "utf8");
+  const mutate = (fn: (steps: GhStep[]) => void) => {
+    const doc = parseYaml(publish);
+    fn(doc.jobs["github-release"].steps);
+    return JSON.stringify(doc);
+  };
+  const isVerify = (s: GhStep) => /--platform mac/.test(String(s.run ?? ""));
+
+  it("the real publish.yml sorts, verifies before the upload and pairs dmg⇒zip", () => {
+    expect(macMetadataViolations(publish)).toEqual([]);
+  });
+
+  it("an unsorted macOS merge find fails", () => {
+    const v = macMetadataViolations(
+      mutate((steps) => {
+        const s = steps.find((x) => /MAC_YML\[@\]/.test(String(x.run ?? "")) && !isVerify(x))!;
+        s.run = String(s.run).replace(/\s*\|\s*LC_ALL=C sort/, "");
+      }),
+    );
+    expect(v.join("\n")).toMatch(/LC_ALL=C sort/);
+  });
+
+  it("moving the macOS verify after softprops fails", () => {
+    const v = macMetadataViolations(
+      mutate((steps) => {
+        const i = steps.findIndex(isVerify);
+        const [s] = steps.splice(i, 1);
+        steps.push(s);
+      }),
+    );
+    expect(v.join("\n")).toMatch(/before softprops/);
+  });
+
+  it("dropping the dmg⇒zip pairing fails", () => {
+    const v = macMetadataViolations(
+      mutate((steps) => {
+        const s = steps.find((x) => x.name === "Assert update metadata present for each installer")!;
+        s.run = String(s.run).replace(/\*\.zip/g, "*.nope");
+      }),
+    );
+    expect(v.join("\n")).toMatch(/dmg⇒zip/);
+  });
+});

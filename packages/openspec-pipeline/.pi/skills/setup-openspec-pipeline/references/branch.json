@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "git": { "baseBranch": "main" },
+  "isolation": { "mode": "branch" },
+  "verify": { "test": "make test", "build": "make build" },
+  "forge": { "kind": "github" }
+}

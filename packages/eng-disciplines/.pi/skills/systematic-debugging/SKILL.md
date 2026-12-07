@@ -30,18 +30,13 @@ The failure mode this skill prevents: reading a stack trace, forming an instant 
 
 Each phase has a **success criterion**. Do not advance until it is met. Skipping ahead is the whole antipattern.
 
-```text
-Phase 1  ROOT CAUSE      gather evidence ─▶ criterion: you can state the cause in one sentence
-   │                                        with evidence, not a guess
-   ▼
-Phase 2  PATTERN         is this cause elsewhere? ─▶ criterion: you've searched for sibling
-   │                                                 instances of the same class of bug
-   ▼
-Phase 3  HYPOTHESIS      change ONE variable ─▶ criterion: a prediction that, if wrong,
-   │                                            disproves your theory (a real test)
-   ▼
-Phase 4  IMPLEMENTATION  fix + regression test ─▶ criterion: a test that fails before the fix
-                                                  and passes after
+```mermaid
+flowchart TD
+  P1["Phase 1 ROOT CAUSE: gather evidence<br/>criterion: you can state the cause in one sentence, with evidence, not a guess"]
+  P2["Phase 2 PATTERN: is this cause elsewhere?<br/>criterion: you've searched for sibling instances of the same class of bug"]
+  P3["Phase 3 HYPOTHESIS: change ONE variable<br/>criterion: a prediction that, if wrong, disproves your theory (a real test)"]
+  P4["Phase 4 IMPLEMENTATION: fix + regression test<br/>criterion: a test that fails before the fix and passes after"]
+  P1 --> P2 --> P3 --> P4
 ```
 
 ### Phase 1 — Root Cause
@@ -53,7 +48,23 @@ Collect evidence before forming a theory. The goal of this phase is a sentence o
 - Capture the actual state at the failure point. When `console.log` can't reach the state (closure variables, a paused async frame, the Electron main process, WebSocket server internals), reach for the **`node-inspect-debugger`** skill — real breakpoints and a scope-chain dump beat sprinkled logs.
 - Distinguish **symptom** from **cause**. "Returns undefined" is a symptom; "the map key is built from a stale closure value" is a cause.
 
-**Success criterion:** you can name the cause in one sentence, backed by an observation. If you can only say "I think it's the cache," you are not done with Phase 1.
+**Loop before theory.** No hypothesis is formed before a red-capable command exists and has been run once: one command that drives the reported bug's code path, asserts the user's exact symptom, and is cheap enough to rerun many times. Build it before any hypothesis. For a deterministic bug it gives the same verdict on every run.
+
+**Loop ladder** — try the fastest viable rung first; skip a rung whose `Use when` does not fit the bug:
+
+1. **Failing vitest test** — Use when the bug lives in a unit or module you can import; capture with `npm test 2>&1 | tee /tmp/pi-test.log`.
+2. **`curl` against the running dashboard** — Use when the bug is in an HTTP route or server behaviour; hit `http://localhost:8000/api/...`.
+3. **Playwright** (`tests/e2e`) — Use when the symptom is rendered-UI behaviour; for an Electron-only UI bug a human-in-the-loop script is acceptable (not vendored here).
+4. **Replay of a captured WS/HTTP payload** — Use when a failing request or WebSocket frame was captured (server log, devtools) and can be replayed against the code.
+5. **A throwaway harness** — Use when no existing entry point reaches the code path; write a short script, delete it afterwards.
+6. **`git bisect run`** — Use when it is a regression and a known-good commit exists; bisect with the command built from one of the rungs above.
+7. **Diff old-vs-new output** — Use when an earlier version still produces the right result; run both on the same input and diff.
+
+- **Flaky or non-deterministic?** Do not hunt for one clean reproduction: loop the trigger (many runs, narrower timing or inputs) to raise the reproduction rate until the failure shows often enough to compare before and after a change. State the rate as `N failures in M runs`; it is required before a fix is judged.
+- **Minimise.** Shrink the reproduction until every remaining element is load-bearing: remove a step, input or setting, and check the failure survives.
+- **No loop can be built?** Stop and ask the user for the missing environment, artifact or permission. No hypotheses without a loop — guessing without one is exactly the antipattern this skill prevents.
+
+**Success criterion:** you have a red-capable command that has run once, and you can name the cause in one sentence, backed by an observation. If you can only say "I think it's the cache," you are not done with Phase 1.
 
 ### Phase 2 — Pattern
 
@@ -69,6 +80,7 @@ A bug is rarely unique. Before fixing this instance, ask whether the same *class
 
 State a hypothesis that could be **wrong** — and how you'd know. A theory that can't be disproven isn't a diagnosis, it's a belief.
 
+- List **3–5 ranked, falsifiable hypotheses** before testing the first — most likely first, each with the observation that would kill it. The ranked list is shown to the user, non-blocking: start on the top one without waiting for a reply.
 - Change **one** variable at a time. If you change three things and it works, you've learned nothing about which mattered — and added two new liabilities.
 - Predict the outcome before you run: *"If the cause is the stale key, forcing a fresh key makes the failure disappear; if it still fails, my theory is wrong."*
 - A failed prediction is a **result**, not a setback — it eliminates a branch.
@@ -118,9 +130,11 @@ The Rule of Three is a circuit breaker against sunk-cost debugging. Honour it.
 - Fixing the symptom (`if (x == null) return`) without knowing why `x` is null
 - Declaring victory with no regression test — you can't prove it's fixed or stays fixed
 - Re-running the suite to re-read an error instead of grepping the captured log
+- Temporary debug logging without a unique `[DEBUG-<id>]` tag — untagged logs get shipped; tag every line and grep out before commit
 
 ## Verification
 
+- [ ] A red-capable command existed and had run once before the first hypothesis (Phase 1); for a flaky bug the rate was stated as N failures in M runs
 - [ ] The cause was stated in one evidence-backed sentence before any fix (Phase 1)
 - [ ] Sibling instances of the bug class were searched for (Phase 2)
 - [ ] Each attempt changed exactly one variable against a falsifiable prediction (Phase 3)

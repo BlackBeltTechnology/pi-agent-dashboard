@@ -33,6 +33,8 @@ export const SESSION_OWNED_MESSAGES: ReadonlySet<string> = new Set([
   "accept_replace_proposal",
   "archive_session",
   "attach_proposal",
+  // Side-thread command: same owner-equality gate as `send_prompt`. See change: add-btw-side-thread.
+  "btw_command",
   "clear_followup_entries",
   "clear_steering_entries",
   "detach_proposal",

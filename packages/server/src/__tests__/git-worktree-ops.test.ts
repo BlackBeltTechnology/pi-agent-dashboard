@@ -75,8 +75,8 @@ describe("listWorktrees", () => {
     expect(wts[0]?.branch).toBe("main");
   });
 
-  it("returns main + sibling worktree after addWorktree", () => {
-    const res = addWorktree({ cwd: repo, base: "main", newBranch: "feat/x" });
+  it("returns main + sibling worktree after addWorktree", async () => {
+    const res = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/x" });
     expect(res.ok).toBe(true);
     const wts = listWorktrees(repo);
     expect(wts).toHaveLength(2);
@@ -92,8 +92,8 @@ describe("addWorktree", () => {
   beforeEach(() => { repo = makeRepo(); });
   afterEach(() => rmSync(repo, { recursive: true, force: true }));
 
-  it("creates a worktree under .worktrees/<slug>", () => {
-    const res = addWorktree({ cwd: repo, base: "main", newBranch: "feat/dark-mode" });
+  it("creates a worktree under .worktrees/<slug>", async () => {
+    const res = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/dark-mode" });
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.path).toBe(join(repo, ".worktrees", "feat-dark-mode"));
@@ -102,8 +102,8 @@ describe("addWorktree", () => {
     expect(existsSync(join(res.path, "README.md"))).toBe(true);
   });
 
-  it("appends .worktrees/ to .git/info/exclude on first create", () => {
-    const res = addWorktree({ cwd: repo, base: "main", newBranch: "feat/a" });
+  it("appends .worktrees/ to .git/info/exclude on first create", async () => {
+    const res = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/a" });
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.excludeAppended).toBe(true);
@@ -111,9 +111,9 @@ describe("addWorktree", () => {
     expect(excludeContent).toMatch(/^\.worktrees\/$/m);
   });
 
-  it("does NOT re-append on a second create", () => {
-    addWorktree({ cwd: repo, base: "main", newBranch: "feat/a" });
-    const res2 = addWorktree({ cwd: repo, base: "main", newBranch: "feat/b" });
+  it("does NOT re-append on a second create", async () => {
+    await addWorktree({ cwd: repo, base: "main", newBranch: "feat/a" });
+    const res2 = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/b" });
     expect(res2.ok).toBe(true);
     if (!res2.ok) return;
     expect(res2.excludeAppended).toBe(false);
@@ -122,10 +122,10 @@ describe("addWorktree", () => {
     expect(matches).toHaveLength(1);
   });
 
-  it("does NOT touch .git/info/exclude when an explicit path is supplied", () => {
+  it("does NOT touch .git/info/exclude when an explicit path is supplied", async () => {
     const explicit = join(tmpdir(), `wt-explicit-${Date.now()}`);
     try {
-      const res = addWorktree({ cwd: repo, base: "main", newBranch: "feat/x", path: explicit });
+      const res = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/x", path: explicit });
       expect(res.ok).toBe(true);
       if (!res.ok) return;
       expect(res.excludeAppended).toBe(false);
@@ -141,9 +141,9 @@ describe("addWorktree", () => {
     }
   });
 
-  it("returns branch_in_use / branch_exists when newBranch collides", () => {
+  it("returns branch_in_use / branch_exists when newBranch collides", async () => {
     // First worktree creates branch `feat/already` and a worktree dir.
-    const first = addWorktree({ cwd: repo, base: "main", newBranch: "feat/already" });
+    const first = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/already" });
     expect(first.ok).toBe(true);
     // Second worktree: SAME branch, EXPLICIT distinct path so the
     // pre-flight path_exists check doesn't preempt the git failure we
@@ -152,7 +152,7 @@ describe("addWorktree", () => {
     // mkdtempSync creates a directory, but git needs the target to NOT
     // exist or to be empty; remove it so git creates a fresh one.
     rmSync(altPath, { recursive: true, force: true });
-    const res = addWorktree({ cwd: repo, base: "main", newBranch: "feat/already", path: altPath });
+    const res = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/already", path: altPath });
     expect(res.ok).toBe(false);
     if (res.ok) return;
     // Either `branch_in_use` or `branch_exists` is acceptable since git's
@@ -160,19 +160,19 @@ describe("addWorktree", () => {
     expect(["branch_in_use", "branch_exists"]).toContain(res.error);
   });
 
-  it("returns base_not_found for an unknown base ref", () => {
-    const res = addWorktree({ cwd: repo, base: "does-not-exist", newBranch: "feat/x" });
+  it("returns base_not_found for an unknown base ref", async () => {
+    const res = await addWorktree({ cwd: repo, base: "does-not-exist", newBranch: "feat/x" });
     expect(res.ok).toBe(false);
     if (res.ok) return;
     expect(res.error).toBe("base_not_found");
   });
 
-  it("returns path_exists when target path is non-empty", () => {
+  it("returns path_exists when target path is non-empty", async () => {
     const collide = join(repo, ".worktrees", "feat-x");
     // Pre-create the path with a file in it.
     execSync(`mkdir -p '${collide}' && echo hi > '${collide}/file.txt'`);
     try {
-      const res = addWorktree({ cwd: repo, base: "main", newBranch: "feat/x" });
+      const res = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/x" });
       expect(res.ok).toBe(false);
       if (res.ok) return;
       expect(res.error).toBe("path_exists");
@@ -181,10 +181,10 @@ describe("addWorktree", () => {
     }
   });
 
-  it("returns not_a_repo for a non-git cwd", () => {
+  it("returns not_a_repo for a non-git cwd", async () => {
     const plain = mkdtempSync(join(tmpdir(), "no-git-"));
     try {
-      const res = addWorktree({ cwd: plain, base: "main", newBranch: "feat/x" });
+      const res = await addWorktree({ cwd: plain, base: "main", newBranch: "feat/x" });
       expect(res.ok).toBe(false);
       if (res.ok) return;
       expect(res.error).toBe("not_a_repo");
@@ -193,12 +193,12 @@ describe("addWorktree", () => {
     }
   });
 
-  it("resolves the parent repo even when called from a sibling worktree", () => {
+  it("resolves the parent repo even when called from a sibling worktree", async () => {
     // Create a worktree, then call addWorktree from INSIDE that worktree.
-    const first = addWorktree({ cwd: repo, base: "main", newBranch: "feat/first" });
+    const first = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/first" });
     expect(first.ok).toBe(true);
     if (!first.ok) return;
-    const res = addWorktree({ cwd: first.path, base: "main", newBranch: "feat/second" });
+    const res = await addWorktree({ cwd: first.path, base: "main", newBranch: "feat/second" });
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     // New worktree's derived path should be under the ORIGINAL repo's
@@ -216,9 +216,9 @@ describe("addWorktree — checkout mode", () => {
   beforeEach(() => { repo = makeRepo(); });
   afterEach(() => rmSync(repo, { recursive: true, force: true }));
 
-  it("checks out an existing local branch (no -b)", () => {
+  it("checks out an existing local branch (no -b)", async () => {
     git("branch stale-feature", repo);
-    const res = addWorktree({ cwd: repo, base: "stale-feature" });
+    const res = await addWorktree({ cwd: repo, base: "stale-feature" });
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.path).toBe(join(repo, ".worktrees", "stale-feature"));
@@ -228,7 +228,7 @@ describe("addWorktree — checkout mode", () => {
     expect(head).toBe("stale-feature");
   });
 
-  it("DWIM-creates a local branch for a remote-only ref, slug drops the remote prefix", () => {
+  it("DWIM-creates a local branch for a remote-only ref, slug drops the remote prefix", async () => {
     git("branch old-experiment", repo);
     const clone = mkdtempSync(join(tmpdir(), "wt-clone-"));
     rmSync(clone, { recursive: true, force: true });
@@ -238,7 +238,7 @@ describe("addWorktree — checkout mode", () => {
       git("config user.name Test", clone);
       // Clone's default branch is checked out; `origin/old-experiment`
       // exists as a remote-tracking ref with no local branch.
-      const res = addWorktree({ cwd: clone, base: "origin/old-experiment" });
+      const res = await addWorktree({ cwd: clone, base: "origin/old-experiment" });
       expect(res.ok).toBe(true);
       if (!res.ok) return;
       // Path slug is the LOCAL name, not `origin-old-experiment`. The anchor
@@ -255,16 +255,16 @@ describe("addWorktree — checkout mode", () => {
     }
   });
 
-  it("branch_in_use message includes the holding-worktree path", () => {
+  it("branch_in_use message includes the holding-worktree path", async () => {
     git("branch foo", repo);
-    const first = addWorktree({ cwd: repo, base: "foo" });
+    const first = await addWorktree({ cwd: repo, base: "foo" });
     expect(first.ok).toBe(true);
     if (!first.ok) return;
     // Second checkout of the SAME branch at an explicit distinct path so
     // the pre-flight path check doesn't preempt git's branch_in_use.
     const altPath = mkdtempSync(join(tmpdir(), "wt-alt-"));
     rmSync(altPath, { recursive: true, force: true });
-    const res = addWorktree({ cwd: repo, base: "foo", path: altPath });
+    const res = await addWorktree({ cwd: repo, base: "foo", path: altPath });
     expect(res.ok).toBe(false);
     if (res.ok) return;
     expect(res.error).toBe("branch_in_use");
@@ -395,21 +395,21 @@ describe("addWorktree — refusal + anchoring (D2)", () => {
     restoreEnv("GIT_CONFIG_SYSTEM", savedEnv.system);
   });
 
-  it("E17: cwd in a bare hub refuses not_a_repo — without path AND WITH an explicit path", () => {
-    const noPath = addWorktree({ cwd: fx.bare, base: "main", newBranch: "e17a" });
+  it("E17: cwd in a bare hub refuses not_a_repo — without path AND WITH an explicit path", async () => {
+    const noPath = await addWorktree({ cwd: fx.bare, base: "main", newBranch: "e17a" });
     expect(noPath.ok).toBe(false);
     if (noPath.ok) return;
     expect(noPath.error).toBe("not_a_repo");
     const explicit = join(fx.root, "e17-explicit");
-    const withPath = addWorktree({ cwd: fx.bare, base: "main", newBranch: "e17b", path: explicit });
+    const withPath = await addWorktree({ cwd: fx.bare, base: "main", newBranch: "e17b", path: explicit });
     expect(withPath.ok).toBe(false);
     if (withPath.ok) return;
     expect(withPath.error).toBe("not_a_repo");
     expect(existsSync(explicit)).toBe(false);
   });
 
-  it("E16: cwd inside the submodule anchors the derived path under the SUBMODULE tree", () => {
-    const result = addWorktree({ cwd: fx.submodule, base: "main", newBranch: "e16" });
+  it("E16: cwd inside the submodule anchors the derived path under the SUBMODULE tree", async () => {
+    const result = await addWorktree({ cwd: fx.submodule, base: "main", newBranch: "e16" });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     try {
@@ -421,10 +421,10 @@ describe("addWorktree — refusal + anchoring (D2)", () => {
     }
   });
 
-  it("E18: the exclude line lands in the COMMON GIT DIR's info/exclude, idempotently", () => {
+  it("E18: the exclude line lands in the COMMON GIT DIR's info/exclude, idempotently", async () => {
     // --separate-git-dir checkout: the common git dir is <root>/elsewhere.git,
     // NOT <checkout>/.git (which does not even exist as a directory).
-    const result = addWorktree({ cwd: fx.separateGitDir, base: "main", newBranch: "e18" });
+    const result = await addWorktree({ cwd: fx.separateGitDir, base: "main", newBranch: "e18" });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     try {
@@ -435,7 +435,7 @@ describe("addWorktree — refusal + anchoring (D2)", () => {
       expect(existsSync(join(fx.separateGitDir, ".git", "info", "exclude"))).toBe(false);
       // Appending twice does not duplicate: run addWorktree again (a second
       // worktree) and count the exclude lines.
-      const second = addWorktree({ cwd: fx.separateGitDir, base: "main", newBranch: "e18b" });
+      const second = await addWorktree({ cwd: fx.separateGitDir, base: "main", newBranch: "e18b" });
       expect(second.ok).toBe(true);
       if (second.ok) rmSync(second.path, { recursive: true, force: true });
       const content2 = readFileSync(excludePath, "utf-8");
@@ -445,9 +445,9 @@ describe("addWorktree — refusal + anchoring (D2)", () => {
     }
   });
 
-  it("X7: from-pr refuses not_a_repo when no main checkout resolves — before any fetch", () => {
+  it("X7: from-pr refuses not_a_repo when no main checkout resolves — before any fetch", async () => {
     const target = join(fx.root, "pr-999");
-    const result = addWorktreeFromPr({ cwd: fx.bareWorktree, prNumber: 999, path: target });
+    const result = await addWorktreeFromPr({ cwd: fx.bareWorktree, prNumber: 999, path: target });
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error).toBe("not_a_repo");
@@ -574,12 +574,12 @@ describe("orphanCleanup — resolved anchor + realpath containment (D6)", () => 
     rmSync(orphan, { recursive: true, force: true });
   });
 
-  it("E25: a registered worktree with a top-level .git entry returns not_orphan — guard order preserved", () => {
+  it("E25: a registered worktree with a top-level .git entry returns not_orphan — guard order preserved", async () => {
     // A worktree registered under `<main>/.worktrees/` is BOTH inside the
     // resolved anchor AND carries a top-level `.git` file. The registered
     // check comes FIRST (D6): the code is `not_orphan`, never
     // `looks_like_worktree`.
-    const add = addWorktree({ cwd: fx.normal, base: "main", newBranch: "e25" });
+    const add = await addWorktree({ cwd: fx.normal, base: "main", newBranch: "e25" });
     expect(add.ok).toBe(true);
     if (!add.ok) return;
     try {

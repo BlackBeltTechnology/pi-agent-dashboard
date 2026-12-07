@@ -1105,12 +1105,32 @@ Chosen from raw `Host` header + socket peer. First match wins.
 
 - Tier 1 `http://<label>.localhost:<port>`: Host `localhost`/`127.0.0.1`, local peer, no forwarding header, no TLS.
 - Tier 2 `<scheme>://<label>.<suffix>`: Host in `wildcard.forHosts`.
-- Tier 3 `http://<ip>:<poolPort>`: login session, IPv4 Host, `portPool` set, pool port free.
+- Tier 3 `http://<ip>:<poolPort>`: session or paired device (network match counts only in `legacy` trust mode), IPv4 Host the bind answers, pool port free. On by default (`18600-18699`).
 - Tier 4 `http://<label>.<a-b-c-d>.<ipDnsSuffix>`: IPv4 Host, `ipDnsSuffix` set.
 - Tier 5 `/preview/<pid>/` on dashboard origin: no earlier match. Covers IPv6 and remote Hosts.
 - Legacy `/live/<id>/~c/<token>/`: see previous FAQ.
 
+By access path:
+- `localhost` / `127.0.0.1` (Electron app, local browser) → tier 1.
+- Signed-in or paired browser on LAN IP the dashboard binds (`http://192.168.x.y:8000`) → tier 3.
+- Hostname, tunnel, reverse proxy, IPv6 → tier 5 unless `wildcard` (tier 2) or `ipDnsSuffix` (tier 4) set.
+- Viewer header badge shows tier: "Own origin (tier N)", "Path preview", "Legacy path". Tier 5/legacy badge hints the remedy.
+
+How to get tier 3:
+- Open dashboard by its IP address, not hostname.
+- Dashboard `host` must be that IP or `0.0.0.0`. Loopback bind never mints tier 3.
+- Sign in, or use a paired device. Plain `pair` trust mode + LAN CIDR alone does not qualify.
+- Plain `http` only. Pool ports must be reachable from the browser (firewall).
+- Behind same-host or LAN reverse proxy: mint falls to tier 5 (`pool=relayed-mint` in log).
+- Docker published port: Host is not a container interface ⇒ tier 5. See `docker/README.md` § Live previews.
+
+Rollback / opt-out: `liveServer.previewOrigins.portPool: "off"`. Live, closes pool listeners. `enabled:false` turns off all tiers.
+
+Gotcha: dashboard reached through forwarded/published port in `18600-18699` (`docker -p 18650:8000`, `ssh -L 18650:…` by IP) is preview-shaped. Host gate answers `403`. Use another forwarded port, or set another `portPool`, or `"off"`.
+
 Details: `docs/architecture.md` § Capability origins and tiers.
+
+See change: enable-remote-preview-origins-by-default.
 
 ## How do I view a live preview over `ssh -L`?
 
@@ -1157,7 +1177,8 @@ See change: serve-live-previews-on-capability-origin.
 
 - Container users reach dashboard through published port.
 - Result: tier 5, no setup.
-- Tier 3 (port pool) opt-in. See `docker/README.md` § Live previews.
+- Tier 3 pool on by default (`18600-18699`) but mints only when Host IP is a container interface. Published-port users unchanged.
+- Tier 3 from host: publish same range (`PREVIEW_POOL`), open dashboard by address container owns (host networking). See `docker/README.md` § Live previews.
 
 See change: serve-live-previews-on-capability-origin.
 
@@ -1541,11 +1562,11 @@ npm run build                         # web client
 cd packages/electron
 bash scripts/download-node.sh         # bundled Node.js
 electron-forge package --platform=darwin --arch=<a>   # sign .app
-npx electron-builder --mac dmg --prepackaged <.app>   # DMG + update metadata
+npx electron-builder --mac --prepackaged <.app>   # DMG + update ZIP + metadata (targets from electron-builder.yml)
 ```
 
 Outputs in `packages/electron/out/make/`:
-- macOS: `.dmg`
+- macOS: `.dmg` + update `.zip`
 - Linux: `.deb` + `.AppImage`
 - Windows: `.zip` (NSIS `Setup.exe` CI-only)
 
@@ -1611,8 +1632,8 @@ Workflow on `v*` tag:
 4. Upload to draft GitHub Release; release notes from matching `## [<version>]` section of `CHANGELOG.md`
 
 Native runners:
-- `macos-latest` → arm64 `.dmg`
-- `macos-15-intel` → x64 `.dmg`
+- `macos-latest` → arm64 `.dmg` + `.zip`
+- `macos-15-intel` → x64 `.dmg` + `.zip`
 - `ubuntu-latest` → x64 `.deb` + `.AppImage`
 - `ubuntu-24.04-arm` → arm64 `.deb`
 - `windows-latest` → x64 NSIS `Setup.exe` + `.zip`
@@ -1642,6 +1663,33 @@ Diagnostics:
 Production tags `vX.Y.Z` publish automatically → reach stable channel. Pre-release tags `-rc.N` stay drafts → invisible to stable users.
 
 See change: fix-electron-auto-update-pipeline.
+
+## macOS app finds an update but won't install it
+
+Symptom: app shows update available, Download completes or stalls, app never relaunches on new version.
+
+Cause (releases ≤ v0.12.x): `latest-mac.yml` listed DMG only. electron-updater `MacUpdater` installs ZIP only → throws `ERR_UPDATER_ZIP_FILE_NOT_FOUND`. Update found, never installable.
+
+Fix (from `add-macos-update-zip`): release ships DMG + `.zip` per arch. `latest-mac.yml` lists both. Arm64 Macs (incl. Rosetta) take arm64 ZIP; x64 Macs take x64 ZIP.
+
+Prerequisite: Developer-ID signing + notarisation (`macos-notarization`). Squirrel.Mac applies update only when running + new app are Developer-ID signed with matching designated requirement. Check: `codesign -dv /Applications/pi-dashboard.app` → `Signature=adhoc` = not eligible.
+
+One-time fix: ad-hoc install cannot auto-update to first signed + ZIP release. Reinstall from the DMG on the Releases page.
+
+What the app shows: after Download click, any failure of that attempt → one "Update Failed" dialog with cause + log path + "Open Releases Page" button. Messages:
+- ZIP missing → "This release has no macOS update package — install the DMG from the Releases page."
+- Signature rejected → "macOS rejected the update's signature — install the DMG manually."
+- Staging timeout (30 min) → "macOS did not finish preparing the update — install the DMG manually."
+
+Log: `electron-main.log` in Electron logs dir (`app.getPath('logs')`, under `~/Library/Logs/`). Menu "View Update Log" reveals it in Finder. Grep `[updater]`.
+
+Check a release's metadata:
+```
+curl -sL https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v<v>/latest-mac.yml
+```
+Must list both `PI-Dashboard-<v>-arm64.zip` and `PI-Dashboard-<v>-x64.zip`. Only DMG → release predates fix; install DMG manually.
+
+See change: add-macos-update-zip.
 
 ## How do I get an installer for a feature branch without cutting a release?
 
@@ -2114,11 +2162,11 @@ Cross-refs:
 
 ## Why does /ctx-stats work in some sessions but not others?
 
-Now works in every session kind. Extension commands dispatch in-process via `pi.sendUserMessage(text, {expandPromptTemplates: true, deliverAs})` (step 9), ungated (pi 1.7.0 lockstep floor). No session-kind probe, no keeper UDS route.
+Now works in every session kind. Extension commands dispatch in-process via `pi.sendUserMessage(text, {expandPromptTemplates: true, deliverAs})` (step 9), ungated (pi 1.8.0 lockstep floor). No session-kind probe, no keeper UDS route.
 
 Pi runs `_tryExecuteExtensionCommand` FIRST — before its compaction guard, before `streamingBehavior` — so headless, tmux, terminal and user-launched sessions all dispatch the same way. `deliverAs` is inert for an extension command.
 
-Below the floor: no per-feature gate. A session running a pi below `piCompatibility.minimum` (1.7.0) shows the generic `piBelowFloor` warning on the session card + chat header; dispatch itself is ungated.
+Below the floor: no per-feature gate. A session running a pi below `piCompatibility.minimum` (1.8.0) shows the generic `piBelowFloor` warning on the session card + chat header; dispatch itself is ungated.
 
 Retired by change `retire-slash-dispatch-via-expand-prompt-templates`: Path B (`pi.dispatchCommand`, never shipped upstream), Path C (headless RPC via keeper UDS), Path D (tmux / Windows Terminal error). Keeper sidecar UNCHANGED — still the durable owner of pi's stdin across dashboard restarts.
 
@@ -3425,9 +3473,9 @@ Rules:
 - Archived blocker (`<YYYY-MM-DD>-<name>`) counts satisfied. `SHELVED` archive does NOT.
 - Unknown name in `blocked_by` → `unknown-change` warning.
 
-Schema: `pi-spec-driven` patch 2 requires `dependencies.yaml`. Undeclared change stays in planning (artifact `L`, "Declare dependencies" hint). Patch-1 projects: Settings → OpenSpec → Update schema.
+Schema: `pi-spec-driven` patch 2+ (incl. patch v3) requires `dependencies.yaml`. Undeclared change stays in planning (artifact `L`, "Declare dependencies" hint). Patch-1 projects: Settings → OpenSpec → Update schema.
 
-ship-it: open blockers → warn. Errors (cycle, invalid file) → block. Gate: `.pi/skills/ship-it/scripts/openspec-deps-gate.ts --change <name>`.
+ship-it: open blockers → warn. Errors (cycle, invalid file) → block. Gate: `openspec-pipeline deps-gate --change <name>` (`/src/openspec-deps-gate.ts`).
 
 See `docs/architecture.md` § OpenSpec change dependencies. See change: add-openspec-change-dependencies.
 
@@ -3451,7 +3499,7 @@ Cross-refs:
 Settings → OpenSpec → OpenSpec Workflow Schema (`/settings/openspec#workflow-schema`). Pick project. Click Enable. Confirm dialog lists every path written.
 
 Enable writes (per project, nothing committed by dashboard):
-- `openspec/schemas/pi-spec-driven/` — generated from package `spec-driven` + patch v1, stamped `x-pi-dashboard`.
+- `openspec/schemas/pi-spec-driven/` — generated from package `spec-driven` + patch set (`CURRENT_PATCH = 3`), stamped `x-pi-dashboard`.
 - `.openspec.yaml` with `schema: <previous default>` in each active change lacking one. Keeps existing changes on their workflow.
 - `openspec/config.yaml` `schema: pi-spec-driven`.
 
@@ -3470,6 +3518,21 @@ Cross-refs:
 - docs/architecture.md (OpenSpec workflow schema section)
 - packages/server/src/openspec/workflow-schema.ts
 - packages/server/src/routes/openspec-routes.ts
+
+## What does `pi-spec-driven` patch v3 change?
+
+Planning-conventions block. Appended as last content of `proposal`, `design`, `tasks` instructions in `openspec/schemas/pi-spec-driven/schema.yaml`. Marker `<!-- pi-spec-driven:v3 -->`. Block ≤16 lines, harness-neutral.
+
+- `proposal`: decisions already made. Open questions resolved with user. Concrete non-goals.
+- `design`: `## Seams under test` section. New seams marked `(new)`. Decision gate: hard to reverse, surprising without context, or real trade-off → mark `(durable)`. Others ≤1 line. Replaces upstream "alternatives for each decision".
+- `tasks`: each `## N.` group = one verifiable behaviour incl. its tests. Plain `Blocked by: none|<group numbers>` line under each group heading. Not a checkbox, not counted as task. Refactors split expand / migrate / contract.
+
+Upgrade:
+- Patch-1 and patch-2 projects show `outdated`. Settings → OpenSpec → Update. Never auto-upgraded.
+- Patch-4 stamp shows `newer`. Never rewritten.
+- Commit regenerated `openspec/schemas/pi-spec-driven/`.
+
+See change: add-workflow-schema-planning-rules-patch.
 
 ## Why do the OpenSpec buttons do nothing?
 
@@ -5160,3 +5223,73 @@ Key sent to project-less host. Some models 404 there.
 - Key check runs under that `baseUrl`. 404 → "model or region not available".
 
 See change: add-provider-advanced-settings.
+
+## `/btw` vs `pi-btw`?
+
+Dashboard has native `/btw` side thread. Third-party `pi-btw` package also registers `/btw`.
+- Dashboard input (browser composer, REST prompt): `/btw` + `/btw:<sub>` route to dashboard side thread. Native wins over installed `pi-btw`. Never reaches `pi-btw` or LLM.
+- `btw:*` commands from `pi-btw` (e.g. `btw:tangent`) hidden from dashboard autocomplete. Dashboard refuses unknown `/btw:<sub>`.
+- Terminal input: untouched. Bridge sees dashboard input only. `pi-btw` works as before there.
+- `pi-btw` draws overlay via `ctx.ui.custom`. No-op in RPC (dashboard-spawned) sessions → invisible in browser. Hence native thread.
+- Dashboard thread: no tools, no `/btw:tangent` contextless mode, one thread per session. Details: `docs/btw-side-thread.md`.
+
+See change: add-btw-side-thread.
+
+## Browser tool: migrating from npm:pi-agent-browser
+
+Bridge ships own `browser` tool. Replaces `npm:pi-agent-browser`.
+
+Migrate:
+- Install CLI: `npm install -g agent-browser && agent-browser install`. Floor: agent-browser >= 0.41.2. Never auto-installed.
+- Remove `npm:pi-agent-browser` from `packages` in `~/.pi/agent/settings.json`.
+- Keep it only if bridge off (`bridge.enabled=false` or `PI_DASHBOARD_BRIDGE=off`) or `PI_DASHBOARD_BROWSER_TOOL=off`.
+- While `npm:pi-agent-browser` is still installed, the bridge tool does not register; warning names the package; old tool stays active.
+
+Rollback:
+- Set `PI_DASHBOARD_BROWSER_TOOL=off`.
+- Re-add `npm:pi-agent-browser` to `packages`.
+
+Notes:
+- Older CLI refused. Bypass `PI_BROWSER_ALLOW_OLD_CLI=1`.
+- Each pi session gets own daemon. Shutdown closes own session only.
+- Windows: not supported yet.
+
+See change: add-dashboard-browser-tool.
+
+## How do I set up `openspec-pipeline` in another repo?
+
+Package `@blackbelt-technology/pi-dashboard-openspec-pipeline`. Skills `plan-proposal`, `ship-it`, `ship-change`, `setup-openspec-pipeline` + CLI `openspec-pipeline`.
+
+1. `pi install npm:@blackbelt-technology/pi-dashboard-eng-disciplines` (review rubric).
+2. `pi install npm:@blackbelt-technology/pi-dashboard-openspec-pipeline`.
+3. Run skill `setup-openspec-pipeline`. Detects repo read-only, recommends mode (`worktree`/`branch`/`in-place`), asks one batch, writes `.pi/openspec-pipeline.json`.
+4. Run `plan-proposal` → `ship-it` → `ship-change`. First `ship-it` asks for trust (see next entry).
+
+Needs `openspec` CLI; `gh`/`glab` for forge modes. Dashboard optional. Reference: `packages/openspec-pipeline/README.md`, `docs/openspec-pipeline.md`. See change: add-portable-openspec-pipeline.
+
+## Why does `openspec-pipeline exec` print `exec: untrusted` (exit 4)?
+
+Config holds shell commands. `commandsHash` (sha256 of resolved config minus non-executable keys) must be trusted for this repo.
+
+- Cause: first run, or an executable key changed (`verify.test`, `git.baseRef`, `gates.*`, `forge.ciTools`, `mockups.cli`, …).
+- Fix: human runs `openspec-pipeline trust --grant` in a real terminal. Check prints with `trust --check`.
+- Agent cannot grant. Non-TTY → exit 4, nothing granted.
+- Grant covers all worktrees of the repo (keyed by main worktree root).
+- Headless run untrusted → `SHIP_IT_BLOCKED.md`, nothing runs.
+- Exit 4 only means untrusted. Child exit 3/4 shows as 1 + `exec: child exited N`.
+- Exit 3 from `config` = no `.pi/openspec-pipeline.json`; run `setup-openspec-pipeline`.
+
+Trust file: `~/.pi/openspec-pipeline-trust.json`. See change: add-portable-openspec-pipeline.
+
+## What does `openspec-pipeline` do without the dashboard?
+
+Everything works. Degradation:
+
+- Dependency gate → offline parser, own `dependencies.yaml` only.
+- Worktrees → plain `git worktree add/remove`.
+- Reviewer model → `review.local.model` literal (`@role` resolved from `~/.pi/agent/providers.json#roles`; unresolved → error, never session default).
+- Isolated reviewer → `openspec-pipeline review --subprocess` (`pi -p --no-session`, read-only tools, `review.local.timeoutMs`).
+- Plan review → `review.planModels[]`, else single reviewer.
+- Questions → chat + STOP; headless → `SHIP_IT_BLOCKED.md`.
+
+See `packages/openspec-pipeline/README.md` § No dashboard. See change: add-portable-openspec-pipeline.

@@ -9,7 +9,7 @@ import type {
 } from "./dashboard-plugin/intent-types.js";
 import type { PluginStatus } from "./dashboard-plugin/plugin-status.js";
 import type { DisplayPrefs, PartialDisplayPrefs } from "./display-prefs.js";
-import type { AutoNameOutcome, NotifyLevel } from "./protocol.js";
+import type { AutoNameOutcome, BtwCommandFields, BtwDeltaMessage, BtwStateMessage, NotifyLevel } from "./protocol.js";
 import type { QuestionsUpdateMessage } from "./question-types.js";
 import type { ThinkingLevel } from "./role-schema.js";
 import type { GroupByMode, LaneId } from "./session-group-by.js";
@@ -1332,7 +1332,24 @@ export interface LivePreviewAcceptBrowserMessage {
   type: "live_preview_accept";
   accept: string[];
 }
+/**
+ * Browser → server: side-thread command. Same access checks as `send_prompt`;
+ * refused for sessions without `capabilities.btw`.
+ * See change: add-btw-side-thread (design D2).
+ */
+export interface BtwCommandBrowserMessage extends BtwCommandFields {
+  type: "btw_command";
+  sessionId: string;
+}
+
+/** Server → browser: side-thread state snapshot (session-scoped fan-out). */
+export type BtwStateBrowserMessage = BtwStateMessage;
+/** Server → browser: one side-thread answer delta. */
+export type BtwDeltaBrowserMessage = BtwDeltaMessage;
+
 export type ServerToBrowserMessage =
+  | BtwStateBrowserMessage
+  | BtwDeltaBrowserMessage
   | SudoCredentialRequestBrowserMessage
   | SudoCredentialDismissBrowserMessage
   | SudoCredentialCacheBrowserMessage
@@ -2324,6 +2341,7 @@ export interface UiManagementBrowserMessage {
 }
 
 export type BrowserToServerMessage =
+  | BtwCommandBrowserMessage
   | LivePreviewAcceptBrowserMessage
   | SudoCredentialResponseBrowserMessage
   | SudoCredentialCancelBrowserMessage

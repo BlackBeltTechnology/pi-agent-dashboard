@@ -20,10 +20,12 @@ const repoRoot = path.resolve(here, "..", "..", "..", "..");
 const read = (rel: string) => fs.readFileSync(path.join(repoRoot, rel), "utf-8");
 
 const CONFIG = "openspec/config.yaml";
-const PLAN_PROPOSAL = ".pi/skills/plan-proposal/SKILL.md";
+// Moved into the portable pipeline package (change: add-portable-openspec-pipeline).
+const PLAN_PROPOSAL = "packages/openspec-pipeline/.pi/skills/plan-proposal/SKILL.md";
 const MOCKUP_ADAPTER = ".pi/skills/frontend-mockup-loop-dashboard/SKILL.md";
 const MOCKUPS_DOX = "mockups/AGENTS.md";
 const SKILLS_DOX = ".pi/skills/AGENTS.md";
+const PIPELINE_DOX = "packages/openspec-pipeline/AGENTS.md";
 const CHANGE = "adopt-explore-mockups-into-changes";
 
 type Rules = Record<string, unknown>;
@@ -124,7 +126,14 @@ describe("explore-mockup adoption wiring", () => {
     ]) {
       expect(proposal, `rules.proposal missing ${token}`).toContain(token);
     }
-    const tasks = singleRule(rules, "tasks");
+    // `tasks` also carries the (durable)-promotion rule added by add-workflow-schema-planning-rules-patch;
+    // the plan-proposal offer stays the first rule.
+    const taskRules = rules.tasks;
+    expect(Array.isArray(taskRules), "rules.tasks must be a list").toBe(true);
+    expect((taskRules as unknown[]).length).toBeGreaterThanOrEqual(1);
+    const tasks = (taskRules as unknown[])[0];
+    expect(typeof tasks).toBe("string");
+    if (typeof tasks !== "string") return;
     for (const token of ["plan-proposal is driving", "/opsx-apply", "/opsx:apply", "confirm"]) {
       expect(tasks, `rules.tasks missing ${token}`).toContain(token);
     }
@@ -141,6 +150,9 @@ describe("explore-mockup adoption wiring", () => {
       if (ready) return;
       fs.mkdirSync(path.join(tmp, "openspec"), { recursive: true });
       fs.copyFileSync(path.join(repoRoot, CONFIG), path.join(tmp, CONFIG));
+      // config.yaml names the repo's generated schema (add-workflow-schema-planning-rules-patch).
+      const schemas = path.join(repoRoot, "openspec", "schemas");
+      if (fs.existsSync(schemas)) fs.cpSync(schemas, path.join(tmp, "openspec", "schemas"), { recursive: true });
       run(["new", "change", "probe"]);
       ready = true;
     };
@@ -229,10 +241,10 @@ describe("explore-mockup adoption wiring", () => {
   });
 
   it("W9: DOX rows for the touched skills carry this change", () => {
-    const md = read(SKILLS_DOX);
-    const row = (file: string) => md.split(/\r?\n/).find((l) => l.startsWith(`| \`${file}\``)) ?? "";
-    const plan = row("plan-proposal/SKILL.md");
-    const adapter = row("frontend-mockup-loop-dashboard/SKILL.md");
+    const row = (md: string, file: string) => md.split(/\r?\n/).find((l) => new RegExp(`^\\| \`[^\`]*${file.replace(/[./]/g, "\\$&")}\``).test(l)) ?? "";
+    // plan-proposal moved into the pipeline package (change: add-portable-openspec-pipeline); its DOX row moved with it.
+    const plan = row(read(PIPELINE_DOX), "plan-proposal/SKILL.md");
+    const adapter = row(read(SKILLS_DOX), "frontend-mockup-loop-dashboard/SKILL.md");
     expect(plan).toContain(`See change: ${CHANGE}`);
     expect(plan).toContain("See change: add-openspec-pipeline-orchestrators");
     expect(adapter).toContain(`See change: ${CHANGE}`);

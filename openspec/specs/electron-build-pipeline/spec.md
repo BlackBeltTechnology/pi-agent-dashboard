@@ -248,10 +248,10 @@ The DEB maker SHALL produce a properly branded Debian package.
 - **THEN** it SHALL include productName "PI Dashboard", description, icon, categories (Development, Utility), and a custom desktop entry with StartupWMClass, Terminal=false, and Keywords
 
 ### Requirement: DMG configuration
-The macOS DMG SHALL be produced by `electron-builder` in `--prepackaged` mode (config: `electron-builder.yml`), NOT by a Forge maker. Its artifact filename SHALL uniquely identify the target architecture so the GitHub Release can carry per-arch DMG assets without basename collision.
+The macOS DMG SHALL be produced by `electron-builder` in `--prepackaged` mode (config: `electron-builder.yml`), NOT by a Forge maker. Its artifact filename SHALL uniquely identify the target architecture so the GitHub Release can carry per-arch DMG assets without basename collision. The same `artifactName` pattern SHALL apply to the macOS update ZIP.
 
 #### Scenario: DMG basename includes version and architecture
-- **WHEN** `electron-builder --mac dmg --prepackaged` runs against a `darwin/arm64` Forge-packaged `.app`
+- **WHEN** `electron-builder --mac --prepackaged` runs against a `darwin/arm64` Forge-packaged `.app`
 - **THEN** the produced DMG basename SHALL match `PI-Dashboard-${version}-arm64.dmg` per `electron-builder.yml` `mac.artifactName`
 - **AND WHEN** it runs against a `darwin/x64` `.app`
 - **THEN** the basename SHALL match `PI-Dashboard-${version}-x64.dmg`
@@ -272,13 +272,14 @@ The macOS DMG SHALL be produced by `electron-builder` in `--prepackaged` mode (c
 - **AND** there SHALL be NO test asserting a `@electron-forge/maker-dmg` resolved `name` field (the maker was removed)
 
 ### Requirement: Cross-platform build script
-A build script SHALL support building installers for all platforms from a single macOS or Linux host. On the native host it SHALL produce the same artifacts as CI (`.github/workflows/_electron-build.yml`): a macOS DMG (via `electron-forge package` → `electron-builder --mac dmg --prepackaged`) or a Linux `.deb` + AppImage (via `electron-forge make` → `electron-builder --linux AppImage --prepackaged`), each with the `latest-*.yml` + `app-update.yml` update metadata electron-updater requires.
+A build script SHALL support building installers for all platforms from a single macOS or Linux host. On the native host it SHALL produce the same artifacts as CI (`.github/workflows/_electron-build.yml`): a macOS DMG + update ZIP (via `electron-forge package` → `electron-builder --mac --prepackaged`, targets taken from `electron-builder.yml`) or a Linux `.deb` + AppImage (via `electron-forge make` → `electron-builder --linux AppImage --prepackaged`), each with the `latest-*.yml` + `app-update.yml` update metadata electron-updater requires.
 
 #### Scenario: Native macOS build
 - **WHEN** `npm run electron:build` runs on a darwin host
 - **THEN** `build-installer.sh` SHALL run `electron-forge package --platform=darwin --arch=<host-or-requested-arch>` to produce (and, when `APPLE_IDENTITY` is set, sign) the `.app`
-- **AND** SHALL then run `electron-builder --mac dmg --prepackaged "<.app path>" --config electron-builder.yml` with `CSC_IDENTITY_AUTO_DISCOVERY=false` so the DMG wraps the Forge-signed `.app` without re-signing
-- **AND** SHALL emit the DMG plus `latest-mac.yml` + `app-update.yml` under `out/`
+- **AND** SHALL then run `electron-builder --mac --prepackaged "<.app path>" --config electron-builder.yml` with `CSC_IDENTITY_AUTO_DISCOVERY=false` so the DMG and ZIP wrap the Forge-built `.app` without re-signing
+- **AND** SHALL NOT name a mac target on the command line, so the target list in `electron-builder.yml` applies
+- **AND** SHALL emit the DMG, the ZIP, `latest-mac.yml` + `app-update.yml` under `out/`
 
 #### Scenario: Native Linux build
 - **WHEN** `npm run electron:build` runs on a linux host
@@ -691,7 +692,7 @@ Every upload to the GitHub Release SHALL include the matching `latest*.yml` meta
 #### Scenario: Windows release contains installer + latest.yml
 
 - **WHEN** a production tag publishes
-- **THEN** the GitHub Release SHALL contain the NSIS `.exe` AND `latest.yml`
+- **THEN** the GitHub Release SHALL contain both the x64 and the arm64 NSIS `.exe` files AND a single `latest.yml` referencing both, the x64 installer first
 
 #### Scenario: macOS release contains DMGs + latest-mac.yml
 
@@ -702,6 +703,14 @@ Every upload to the GitHub Release SHALL include the matching `latest*.yml` meta
 
 - **WHEN** a production tag publishes
 - **THEN** the GitHub Release SHALL contain the `.AppImage` AND `latest-linux.yml`
+
+#### Scenario: Operator corrects the metadata of a published release
+
+- **GIVEN** a published release whose installers are attached and whose `latest*.yml` is wrong
+- **WHEN** an operator replaces only the `latest*.yml` asset with one that lists every attached installer of that platform, each `files[]` entry naming an attached installer with matching `sha512` and `size`
+- **THEN** the release SHALL NOT be considered failed, because it still holds every installer together with matching metadata
+- **AND** the replacement SHALL still meet every other rule this capability sets for that metadata file (root `version`, `path`, `sha512` and `releaseDate`, and the x64-first `files[]` order for Windows); no rule is waived for an operator correction
+- **AND** this applies to a recorded operator action only; workflow runs SHALL still not edit a release after creation
 
 ### Requirement: Build-config parity lint
 
@@ -1164,8 +1173,14 @@ When the Electron app is built with a release-lock version X (release and nightl
 Every win32 electron build leg that produces a runnable bundle SHALL,
 before `electron:make`, run the bundled server's pi-coding-agent shell
 resolution in a spawn env built by the bundle's own PATH helpers (no
-host Git) and fail the leg unless pi resolves the bundle's
-`usr\bin\bash.exe` running in bash mode.
+host Git under `%ProgramFiles%` / `%ProgramFiles(x86)%`, which are
+masked; a host Git may remain later on the inherited PATH) and fail the
+leg unless pi resolves the bundle's
+`usr\bin\bash.exe` running in bash mode. The check SHALL also prove
+that pi and the dashboard's shell resolution agree when the shell is
+found through pi's `git.exe`-on-PATH step (`git var GIT_SHELL_PATH`),
+in a separate run that uses the runner's host Git without the
+bundled-git helper.
 
 #### Scenario: Bundled bash resolves in bash mode
 
@@ -1187,7 +1202,7 @@ host Git) and fail the leg unless pi resolves the bundle's
 
 #### Scenario: Dashboard readout agrees with pi
 
-- **WHEN** the check runs in either mode
+- **WHEN** the check runs in each run (bundled, host, git-on-path)
 - **THEN** the dashboard's shell resolution (as shipped in the bundle)
   SHALL return the same path pi resolved
 
@@ -1213,7 +1228,8 @@ host Git) and fail the leg unless pi resolves the bundle's
 
 #### Scenario: WSL launcher on the runner does not mask the bundle
 
-- **WHEN** the runner has `<SystemRoot>\System32\bash.exe`
+- **WHEN** the runner has `<SystemRoot>\System32\bash.exe` (bundled
+  run)
 - **THEN** the check SHALL pass only if pi resolves the bundled
   `bash.exe`, and SHALL fail if pi resolves the WSL launcher
 
@@ -1221,6 +1237,28 @@ host Git) and fail the leg unless pi resolves the bundle's
 
 - **WHEN** a `darwin` or `linux` leg runs
 - **THEN** the check SHALL not run (or SHALL exit 0 without probing)
+
+#### Scenario: Git Bash found through git on PATH agrees with pi
+
+- **WHEN** the check runs with `%ProgramFiles%` / `%ProgramFiles(x86)%`
+  pointing at a directory without Git, no bundled-git helper applied,
+  and PATH = the runner's Git for Windows `cmd` directory, then a
+  stand-in `bash.exe` directory, then the inherited PATH without host
+  Git / `sh.exe` / `bash.exe` entries (`<SystemRoot>\System32` kept),
+  then that Git's `usr\bin`
+- **THEN** pi SHALL resolve that Git's `bin\bash.exe`, not the
+  stand-in and not `<SystemRoot>\System32\bash.exe`
+- **AND** the dashboard's shell resolution (as shipped in the bundle)
+  SHALL return the same path
+
+#### Scenario: Runner without a usable host Git fails the leg
+
+- **WHEN** the runner has no Git for Windows `cmd\git.exe` on PATH, its
+  `git var GIT_SHELL_PATH` exits non-zero or prints a path not ending in
+  `\usr\bin\sh.exe`, or the reported Git root's `cmd\git.exe` is not the probed
+  `git.exe`, or the root has no `bin\bash.exe`
+- **THEN** the check SHALL exit non-zero with a message naming the probe
+  result, and SHALL NOT pass by skipping the git-on-PATH run
 
 ### Requirement: Bundled server tree is pruned by one shared helper
 
@@ -1300,3 +1338,33 @@ registration of the dashboard bridge extension.
 - **WHEN** the new `Setup.exe /S` runs over an installed previous release and the app has started once
 - **THEN** `~/.pi/agent/settings.json` `packages` SHALL contain `<install>/resources/server/node_modules/@blackbelt-technology/pi-dashboard-extension`
 - **AND** it SHALL NOT contain any path ending in `resources/server/packages/extension`
+
+### Requirement: macOS build emits a per-arch update ZIP
+
+Every macOS build (CI and local) SHALL produce `PI-Dashboard-<version>-<arch>.zip` next to the DMG, from the same `.app` and without re-signing it. That build's `latest-mac.yml` SHALL list the ZIP with sha512 and size. The DMG SHALL remain the user-facing install artifact.
+
+#### Scenario: CI darwin build emits DMG and ZIP
+
+- **WHEN** the CI macOS build for arch `<arch>` completes
+- **THEN** the output directory SHALL contain `PI-Dashboard-<version>-<arch>.dmg` AND `PI-Dashboard-<version>-<arch>.zip`
+- **AND** that build's `latest-mac.yml` SHALL list both, each with sha512 and size equal to the file on disk
+
+#### Scenario: Local single-arch build emits DMG and ZIP
+
+- **WHEN** the local installer build runs for one macOS arch
+- **THEN** it SHALL produce the DMG and the ZIP for that arch, and its `latest-mac.yml` SHALL list both
+- **AND** the local `--mac-both` run is not required to emit merged two-arch metadata (merged metadata is produced only by the publish workflow)
+
+#### Scenario: ZIP preserves the app's signature state and structure
+
+- **WHEN** the CI macOS build extracts the produced ZIP
+- **THEN** every regular file of the extracted `.app` SHALL match the source `.app` in relative path, mode and content hash, and every symbolic link SHALL match in relative path and target
+- **AND** an ad-hoc-signed copy of the extracted `.app` SHALL pass strict deep verification
+- **AND** strict deep signature verification SHALL give the same result for the extracted `.app` as for the source `.app`
+- **AND** any failure SHALL fail the build before artifacts are uploaded, whether or not the source `.app` is Developer-ID signed
+
+#### Scenario: Arch token keeps x64 Macs off the arm64 ZIP
+
+- **WHEN** the x64 build emits its ZIP
+- **THEN** the ZIP filename SHALL NOT contain `arm64`
+- **AND** the arm64 build's ZIP filename SHALL contain `arm64`

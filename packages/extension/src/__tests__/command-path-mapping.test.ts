@@ -16,7 +16,7 @@ import { filterHiddenCommands } from "../bridge-context.js";
  */
 describe("filterHiddenCommands maps sourceInfo.path onto path", () => {
   it("populates path for a skill command from pi's sourceInfo (3.1)", () => {
-    const skillPath = "/Users/x/.pi/skills/ship-change/SKILL.md";
+    const skillPath = "/Users/x/node_modules/@blackbelt-technology/pi-dashboard-openspec-pipeline/.pi/skills/ship-change/SKILL.md";
     const [cmd] = filterHiddenCommands([
       { name: "ship-change", source: "skill", sourceInfo: { path: skillPath } },
     ]);

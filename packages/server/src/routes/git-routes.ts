@@ -14,7 +14,7 @@ import {
 import { checkoutRoots } from "@blackbelt-technology/pi-dashboard-shared/platform/git.js";
 import { getDefaultRegistry } from "@blackbelt-technology/pi-dashboard-shared/tool-registry/index.js";
 import type { ApiResponse } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import type { FastifyInstance, FastifyReply } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { getPiTrustMirror } from "../access/pi-trust-mirror-service.js";
 import {
   addWorktree,
@@ -43,6 +43,7 @@ import {
   type WorktreeRemovalVerdict,
   worktreeDiffStat,
 } from "../git-worktree/git-operations.js";
+import { buildPrPrompt } from "../git-worktree/pr-prompt.js";
 import { gitErrorText, redactGitText } from "../git-worktree/redact-git-text.js";
 import { INVALID_REF_CODE, InvalidRefError, isMissingArg, isValidRefArg } from "../git-worktree/ref-arg.js";
 import { repoLockKey, withRepoLock } from "../git-worktree/repo-lock.js";
@@ -57,8 +58,39 @@ import { activeSessionsUnder, activeSessionsUnderResolved, sessionsUnder } from 
 import type { SessionManager } from "../session/memory-session-manager.js";
 import type { NetworkGuard } from "./route-deps.js";
 
+/**
+ * Server-side model seam for `POST /api/git/worktree/pr/suggest`. Absent → the
+ * route answers `available:false`. See change: add-ai-pr-description (D1, D5).
+ */
+export interface PrSuggestDeps {
+  resolveModel: () => Promise<{ ok: true; model: unknown } | { ok: false; reason: string }>;
+  complete: (model: unknown, prompt: { system: string; user: string }, signal: AbortSignal) => Promise<string>;
+  /** Test seam: completion timeout in ms (default 30 000). */
+  timeoutMs?: number;
+}
+
+export type PrSuggestReason = "model_unavailable" | "model_error" | "timeout" | "git_error" | "nothing_to_summarize";
+
+const PR_SUGGEST_TIMEOUT_MS = 30_000;
+const PR_TITLE_MAX = 72;
+const PR_SUGGEST_SYSTEM =
+  "You write GitHub pull request text from a commit log and diffstat. "
+  + `Reply with the PR title on the first line (max ${PR_TITLE_MAX} chars, imperative, no quotes or prefixes), `
+  + "a blank line, then a concise markdown summary of what changed and why. No preamble.";
+
+/** Split a completion into `{title, body}`; `null` when it carries no title. */
+function parsePrSuggestion(text: string): { title: string; body: string } | null {
+  const lines = text.trim().split("\n");
+  const title = (lines.shift() ?? "").replace(/^#+\s*/, "").replace(/^title:\s*/i, "").replace(/^["'`]+|["'`]+$/g, "").trim().slice(0, PR_TITLE_MAX);
+  if (!title) return null;
+  const body = lines.join("\n").trim();
+  return body ? { title, body } : null; // spec: title AND body, else treat as no suggestion
+}
+
 export interface GitRoutesDeps {
   networkGuard: NetworkGuard;
+  /** Optional — model seam for the PR-text suggestion route. See change: add-ai-pr-description. */
+  prSuggest?: PrSuggestDeps;
   /** Optional — worktree lifecycle endpoints need this to enumerate active sessions + broadcast cwdMissing. */
   sessionManager?: SessionManager;
   browserGateway?: BrowserGateway;
@@ -115,6 +147,25 @@ function invalidRef(reply: FastifyReply, what: string): ApiResponse {
 }
 /** A PRESENT optional ref/path field (absent/null/"" = not supplied) that fails validation. */
 const presentInvalid = (v: unknown): boolean => !isMissingArg(v) && !isValidRefArg(v);
+
+/**
+ * Disable Fastify's per-socket `connectionTimeout` (10 s) for ONE request and
+ * restore it once the connection's response is done — a long worktree
+ * checkout / init would otherwise have its socket destroyed mid-request. The
+ * restore hangs off `close`, which fires on normal completion AND on a client
+ * abort, so a keep-alive socket never carries an infinite timeout forward.
+ * See change: make-worktree-add-async.
+ */
+function disableSocketTimeoutForRequest(request: FastifyRequest, reply: FastifyReply): void {
+  const socket = request.raw.socket;
+  const prevTimeout = typeof socket?.timeout === "number" ? socket.timeout : undefined;
+  socket?.setTimeout?.(0);
+  if (typeof prevTimeout === "number") {
+    reply.raw.once("close", () => {
+      if (socket && !socket.destroyed) socket.setTimeout(prevTimeout);
+    });
+  }
+}
 
 /** Whole-batch admission budget for `remove-batch` (design D1). */
 const REMOVE_BATCH_ADMISSION_BUDGET_MS = 10_000;
@@ -553,17 +604,8 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
     { preHandler: networkGuard },
     async (request, reply) => {
       // A `script` install or detached `agent` can take minutes — well past
-      // Fastify's 10 s connectionTimeout. Disable the per-socket timeout for
-      // this request, then restore it once the response flushes so a keep-alive
-      // socket doesn't carry an infinite timeout into the next request.
-      const socket = request.raw.socket;
-      const prevTimeout = typeof socket?.timeout === "number" ? socket.timeout : undefined;
-      socket?.setTimeout?.(0);
-      if (typeof prevTimeout === "number") {
-        reply.raw.once("finish", () => {
-          if (socket && !socket.destroyed) socket.setTimeout(prevTimeout);
-        });
-      }
+      // Fastify's 10 s connectionTimeout.
+      disableSocketTimeoutForRequest(request, reply);
       const body = request.body ?? {};
       const validated = await validateCwd(body.cwd, reply);
       if (!validated.ok) return validated.body;
@@ -644,6 +686,8 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
     "/api/git/worktree",
     { preHandler: networkGuard },
     async (request, reply) => {
+      // A checkout can take up to 120 s — past Fastify's 10 s connectionTimeout.
+      disableSocketTimeoutForRequest(request, reply);
       // Worktree creation no longer runs any inline init/install step.
       // Initialization is delegated to the gated, manually-triggered
       // worktree-init hook (GET /init-status + POST /init). See change:
@@ -706,6 +750,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
     "/api/git/worktree/orphan-cleanup",
     { preHandler: networkGuard },
     async (request, reply) => {
+      disableSocketTimeoutForRequest(request, reply);
       const body = request.body ?? {};
       // B1r: a present option-like / control-character path is refused before admission or any fs/git work.
       if (presentInvalid(body.path)) return invalidRef(reply, "path");
@@ -715,7 +760,8 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
         reply.code(400);
         return { success: false, code: "cwd_invalid", error: "path required" } satisfies ApiResponse;
       }
-      const result = orphanCleanup({ cwd: validated.cwd, path: body.path });
+      const orphanPath = body.path;
+      const result = await withRepoLock(repoLockKey(validated.cwd), () => orphanCleanup({ cwd: validated.cwd, path: orphanPath }));
       if (!result.ok) {
         // 409 for state conflicts the client surfaces inline (registered
         // worktree, looks-like-worktree, size/file caps); 400 for input
@@ -776,6 +822,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
     "/api/git/worktree/remove",
     { preHandler: networkGuard },
     async (request, reply) => {
+      disableSocketTimeoutForRequest(request, reply);
       const body = request.body ?? {};
       // B1r: the worktree path being removed (`cwd`) is a caller-supplied git argument — an
       // option-like / control-character value is refused before admission or git.
@@ -784,54 +831,56 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
       if (!validated.ok) return validated.body;
       // Removing the main worktree — or one whose main checkout cannot be
       // resolved — is a clean rejection, not a 500 from git (D3).
-      const { verdict, mainPath } = classifyRemoval(validated.cwd);
-      if (verdict !== "removable") {
-        reply.code(400);
-        return {
-          success: false,
-          code: verdict === "main" ? "is_main_worktree" : "main_checkout_unresolved",
-          error: verdict === "main" ? "is_main_worktree" : "main_checkout_unresolved",
-        } satisfies ApiResponse;
-      }
-      const force = body.force === true;
-      const deleteBranch = body.deleteBranch === true;
-      if (sessionManager) {
-        const activeIds = activeSessionsUnder(validated.cwd, sessionManager.listAll());
-        if (activeIds.length > 0 && !force) {
-          reply.code(409);
+      return withRepoLock(repoLockKey(validated.cwd), async () => {
+        const { verdict, mainPath } = classifyRemoval(validated.cwd);
+        if (verdict !== "removable") {
+          reply.code(400);
           return {
             success: false,
-            error: "active_sessions",
-            code: "active_sessions",
-            data: { sessionIds: activeIds },
+            code: verdict === "main" ? "is_main_worktree" : "main_checkout_unresolved",
+            error: verdict === "main" ? "is_main_worktree" : "main_checkout_unresolved",
           } satisfies ApiResponse;
         }
-      }
-      const result = removeWorktree({ cwd: validated.cwd, force, deleteBranch, mainPath });
-      // Trace every call so failed clicks leave a breadcrumb in
-      // ~/.pi/dashboard/server.log (the request itself is not
-      // otherwise logged by fastify in default config).
-      // eslint-disable-next-line no-console
-      console.log(
-        `[git-routes] worktree/remove cwd=${validated.cwd} force=${force} → ${
-          result.ok ? "ok" : `fail:${result.code}`
-        }`,
-      );
-      if (!result.ok) {
-        const status =
-          result.code === "not_a_worktree" ? 400
-          : result.code === "dirty_worktree" || result.code === "branch_not_merged" ? 409
-          : 500;
-        reply.code(status);
-        return {
-          success: false,
-          code: result.code,
-          error: result.code,
-          ...(result.stderr ? { stderr: redact(result.stderr, validated.cwd) } : {}),
-        } satisfies ApiResponse;
-      }
-      stampCwdMissing(validated.cwd);
-      return { success: true, data: result.data } satisfies ApiResponse;
+        const force = body.force === true;
+        const deleteBranch = body.deleteBranch === true;
+        if (sessionManager) {
+          const activeIds = activeSessionsUnder(validated.cwd, sessionManager.listAll());
+          if (activeIds.length > 0 && !force) {
+            reply.code(409);
+            return {
+              success: false,
+              error: "active_sessions",
+              code: "active_sessions",
+              data: { sessionIds: activeIds },
+            } satisfies ApiResponse;
+          }
+        }
+        const result = removeWorktree({ cwd: validated.cwd, force, deleteBranch, mainPath });
+        // Trace every call so failed clicks leave a breadcrumb in
+        // ~/.pi/dashboard/server.log (the request itself is not
+        // otherwise logged by fastify in default config).
+        // eslint-disable-next-line no-console
+        console.log(
+          `[git-routes] worktree/remove cwd=${validated.cwd} force=${force} → ${
+            result.ok ? "ok" : `fail:${result.code}`
+          }`,
+        );
+        if (!result.ok) {
+          const status =
+            result.code === "not_a_worktree" ? 400
+            : result.code === "dirty_worktree" || result.code === "branch_not_merged" ? 409
+            : 500;
+          reply.code(status);
+          return {
+            success: false,
+            code: result.code,
+            error: result.code,
+            ...(result.stderr ? { stderr: redact(result.stderr, validated.cwd) } : {}),
+          } satisfies ApiResponse;
+        }
+        stampCwdMissing(validated.cwd);
+        return { success: true, data: result.data } satisfies ApiResponse;
+      });
     },
   );
 
@@ -842,6 +891,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
     "/api/git/worktree/remove-batch",
     { preHandler: networkGuard },
     async (request, reply) => {
+      disableSocketTimeoutForRequest(request, reply);
       const items = (request.body ?? {}).items;
       if (!Array.isArray(items)) {
         reply.code(400);
@@ -898,12 +948,16 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
         }
         return pending;
       };
-      const results: Array<Record<string, unknown>> = [];
+      const results: Array<Record<string, unknown>> = new Array(items.length);
       try {
-        for (const item of items) {
+        // Phase 1 — admission of EVERY item, inside the 10 s budget and before
+        // any repository lock, so a lock wait can never eat the budget
+        // (change: make-worktree-add-async, D6).
+        const admitted: Array<{ index: number; cwd: string; item: NonNullable<typeof items[number]> }> = [];
+        for (const [index, item] of items.entries()) {
           const rawCwd = item?.cwd;
           if (typeof rawCwd === "string" && presentInvalid(rawCwd)) {
-            results.push({ cwd: "", ok: false, code: INVALID_REF_CODE });
+            results[index] = { cwd: "", ok: false, code: INVALID_REF_CODE };
             continue;
           }
           const validated: GitCwdCheck =
@@ -911,43 +965,48 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
               ? { ok: false, code: "cwd_invalid", body: { success: false, code: "cwd_invalid", error: "cwd required" } }
               : await admitItem(rawCwd);
           if (!validated.ok) {
-            results.push({ cwd: rawCwd ?? "", ok: false, code: validated.code });
+            results[index] = { cwd: rawCwd ?? "", ok: false, code: validated.code };
             continue;
           }
-          let classification = classificationMemo.get(validated.cwd);
-          if (!classification) {
-            classification = classifyRemoval(validated.cwd);
-            classificationMemo.set(validated.cwd, classification);
-          }
-          const { verdict, mainPath } = classification;
-          if (verdict !== "removable") {
-            results.push({
-              cwd: validated.cwd,
-              ok: false,
-              code: verdict === "main" ? "is_main_worktree" : "main_checkout_unresolved",
-            });
-            continue;
-          }
-          const force = item.force === true;
-          if (sessionManager) {
-            const activeIds = activeSessionsUnder(validated.cwd, sessionManager.listAll());
-            if (activeIds.length > 0 && !force) {
-              results.push({ cwd: validated.cwd, ok: false, code: "active_sessions", sessionIds: activeIds });
-              continue;
+          admitted.push({ index, cwd: validated.cwd, item });
+        }
+        // Phase 2 — per item: acquire that item's repository lock, classify,
+        // check sessions, remove, release. Never two locks held at once, so
+        // concurrent batches over [A,B] and [B,A] cannot deadlock.
+        for (const { index, cwd, item } of admitted) {
+          results[index] = await withRepoLock(repoLockKey(cwd), async (): Promise<Record<string, unknown>> => {
+            let classification = classificationMemo.get(cwd);
+            if (!classification) {
+              classification = classifyRemoval(cwd);
+              classificationMemo.set(cwd, classification);
             }
-          }
-          const result = removeWorktree({
-            cwd: validated.cwd,
-            force,
-            deleteBranch: item.deleteBranch === true,
-            mainPath,
+            const { verdict, mainPath } = classification;
+            if (verdict !== "removable") {
+              return {
+                cwd,
+                ok: false,
+                code: verdict === "main" ? "is_main_worktree" : "main_checkout_unresolved",
+              };
+            }
+            const force = item.force === true;
+            if (sessionManager) {
+              const activeIds = activeSessionsUnder(cwd, sessionManager.listAll());
+              if (activeIds.length > 0 && !force) {
+                return { cwd, ok: false, code: "active_sessions", sessionIds: activeIds };
+              }
+            }
+            const result = removeWorktree({
+              cwd,
+              force,
+              deleteBranch: item.deleteBranch === true,
+              mainPath,
+            });
+            if (!result.ok) {
+              return { cwd, ok: false, code: result.code, ...(result.stderr ? { stderr: redact(result.stderr, cwd) } : {}) };
+            }
+            stampCwdMissing(cwd);
+            return { cwd, ok: true, code: "ok", ...result.data };
           });
-          if (!result.ok) {
-            results.push({ cwd: validated.cwd, ok: false, code: result.code, ...(result.stderr ? { stderr: redact(result.stderr, validated.cwd) } : {}) });
-            continue;
-          }
-          stampCwdMissing(validated.cwd);
-          results.push({ cwd: validated.cwd, ok: true, code: "ok", ...result.data });
         }
       } finally {
         for (const t of tokens) releaseAdmission(t);
@@ -960,9 +1019,10 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
     "/api/git/worktree/prune",
     { preHandler: networkGuard },
     async (request, reply) => {
+      disableSocketTimeoutForRequest(request, reply);
       const validated = await validateCwd((request.body ?? {}).cwd, reply);
       if (!validated.ok) return validated.body;
-      const result = pruneWorktrees(validated.cwd);
+      const result = await withRepoLock(repoLockKey(validated.cwd), () => pruneWorktrees(validated.cwd));
       if (!result.ok) {
         reply.code(result.code === "not_a_worktree" ? 400 : 500);
         return { success: false, code: result.code, error: result.code } satisfies ApiResponse;
@@ -975,17 +1035,20 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
     "/api/git/worktree/merge",
     { preHandler: networkGuard },
     async (request, reply) => {
+      disableSocketTimeoutForRequest(request, reply);
       const body = request.body ?? {};
       const validated = await validateCwd(body.cwd, reply);
       if (!validated.ok) return validated.body;
       const baseHint = sessionManager
         ? sessionManager.listAll().find((s) => s.cwd === validated.cwd)?.gitWorktreeBase
         : undefined;
-      const result = mergeWorktree({
-        cwd: validated.cwd,
-        baseHint,
-        deleteBranch: body.deleteBranch === true,
-      });
+      const result = await withRepoLock(repoLockKey(validated.cwd), () =>
+        mergeWorktree({
+          cwd: validated.cwd,
+          baseHint,
+          deleteBranch: body.deleteBranch === true,
+        }),
+      );
       if (!result.ok) {
         const status =
           result.code === "not_a_worktree" ? 400
@@ -1078,6 +1141,62 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
     },
   );
 
+  // ── AI-suggested PR title/body (change: add-ai-pr-description) ──────────
+  // Prefill only (D3): never creates a PR. Every failure is a well-formed 200
+  // `available:false` so the dialog keeps working (D4).
+  fastify.post<{ Body: { cwd?: string } }>(
+    "/api/git/worktree/pr/suggest",
+    { preHandler: networkGuard },
+    async (request, reply) => {
+      const validated = await validateCwd(request.body?.cwd, reply);
+      if (!validated.ok) return validated.body;
+      disableSocketTimeoutForRequest(request, reply); // model call may outlast Fastify's 10 s socket timeout
+      const startedAt = Date.now();
+      const unavailable = (reason: PrSuggestReason, outcome: string): ApiResponse => {
+        console.log(`[pr-suggest] outcome=${outcome} ms=${Date.now() - startedAt}`);
+        return { success: true, data: { available: false, reason } } satisfies ApiResponse;
+      };
+      const suggest = deps.prSuggest;
+      if (!suggest) return unavailable("model_unavailable", "model-unavailable");
+      const baseHint = sessionManager
+        ? sessionManager.listAll().find((s) => s.cwd === validated.cwd)?.gitWorktreeBase
+        : undefined;
+      const built = buildPrPrompt({ cwd: validated.cwd, baseHint });
+      if (!built.ok || !built.data) {
+        return built.ok === false && built.code === "nothing_to_summarize"
+          ? unavailable("nothing_to_summarize", "nothing-to-summarize")
+          : unavailable("git_error", "git-error");
+      }
+      let model: Awaited<ReturnType<PrSuggestDeps["resolveModel"]>>;
+      try {
+        model = await suggest.resolveModel();
+      } catch {
+        return unavailable("model_unavailable", "model-unavailable");
+      }
+      if (!model.ok) return unavailable("model_unavailable", "model-unavailable");
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), suggest.timeoutMs ?? PR_SUGGEST_TIMEOUT_MS);
+      try {
+        // Race the abort: a provider that ignores its signal must not leave the request pending.
+        const aborted = new Promise<never>((_, reject) => {
+          controller.signal.addEventListener("abort", () => reject(new Error("suggest aborted")), { once: true });
+        });
+        const text = await Promise.race([
+          suggest.complete(model.model, { system: PR_SUGGEST_SYSTEM, user: built.data.prompt }, controller.signal),
+          aborted,
+        ]);
+        const parsed = parsePrSuggestion(text);
+        if (!parsed) return unavailable("model_error", "model-error");
+        console.log(`[pr-suggest] outcome=ok ms=${Date.now() - startedAt}`);
+        return { success: true, data: { available: true, ...parsed } } satisfies ApiResponse;
+      } catch {
+        return controller.signal.aborted ? unavailable("timeout", "timeout") : unavailable("model_error", "model-error");
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+  );
+
   // ── List pull requests (change: add-worktree-from-pull-request) ──────────
   fastify.get<{ Querystring: { cwd?: string } }>(
     "/api/git/pull-requests",
@@ -1113,6 +1232,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
     "/api/git/worktree/from-pr",
     { preHandler: networkGuard },
     async (request, reply) => {
+      disableSocketTimeoutForRequest(request, reply);
       const body = request.body ?? {};
       // B1r: a present option-like / control-character path is refused before admission or git.
       if (presentInvalid(body.path)) return invalidRef(reply, "path");
@@ -1123,11 +1243,13 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
         return { success: false, code: "cwd_invalid", error: "prNumber required (positive integer)" } satisfies ApiResponse;
       }
       const pathArg = isValidRefArg(body.path) ? body.path : undefined;
-      const result = addWorktreeFromPr({
-        cwd: validated.cwd,
-        prNumber: body.prNumber,
-        path: pathArg,
-      });
+      const result = await withRepoLock(repoLockKey(validated.cwd), () =>
+        addWorktreeFromPr({
+          cwd: validated.cwd,
+          prNumber: body.prNumber as number,
+          path: pathArg,
+        }),
+      );
       if (!result.ok) {
         const httpStatus =
           result.error === "pr_not_found" ? 404

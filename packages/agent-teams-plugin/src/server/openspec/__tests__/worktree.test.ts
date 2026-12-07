@@ -64,6 +64,25 @@ describe("each git fault is a typed failure (8.11 #X4)", () => {
     expect(log.calls[1]?.payload).toHaveProperty("path", path.join(repo, ".worktrees", "os-fix-x"));
   });
 
+  // test-plan #E18 (change: make-worktree-add-async): the create runs up to 120 s server-side and may queue
+  // behind the per-repository lock, so the create and orphan-cleanup calls carry the 300 s localRequest maximum.
+  it("the create and orphan-cleanup calls pass the 300 000 ms localRequest budget; init does not", async () => {
+    const repo = makeRepo();
+    let creates = 0;
+    const { inject, log } = scriptedInject((r) => {
+      if (r.url === "/api/git/worktree") return ++creates === 1 ? err(409, "path_exists") : created(r);
+      return ok({});
+    });
+    await ensureWorktree(withInject(inject), { repo, change: "fix-x", base: "develop" });
+    const timeouts = log.calls.map((c) => [c.url, (c as { timeoutMs?: number }).timeoutMs]);
+    expect(timeouts).toEqual([
+      ["/api/git/worktree", 300_000],
+      ["/api/git/worktree/orphan-cleanup", 300_000],
+      ["/api/git/worktree", 300_000],
+      ["/api/git/worktree/init", undefined],
+    ]);
+  });
+
   it("path_exists after the cleanup → path_exists, never a second cleanup", async () => {
     const repo = makeRepo();
     const { inject, log } = scriptedInject((r) => (r.url === "/api/git/worktree" ? err(409, "path_exists") : ok({})));

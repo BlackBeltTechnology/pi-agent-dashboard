@@ -74,6 +74,11 @@ export interface CapabilityPrincipal {
   /** Tier the minter held at mint time (absent for `local`). */
   tier?: Tier;
   deviceId?: string;
+  /**
+   * Socket address of the MINTING request, normalised ({@link normalizePeerIp}). Recorded for `device` and `network`
+   * principals only: tier-3 pool requests must come from it, and an entry without it refuses every request.
+   */
+  peerIp?: string;
   /** The verified session payload (re-checked for liveness at every use). */
   session?: TokenPayload;
   /** sha256 of the session cookie value — lets logout revoke exactly this session's tokens. */
@@ -146,6 +151,8 @@ export interface LiveCapabilityGrant {
   originHost?: string;
   poolPort?: number;
   ancestors: string[];
+  /** Absolute end of life (`mintedAt + maxMs`); idle expiry can still end it earlier. Set on every tier 1-4 / legacy grant the store issues. */
+  expiresAt?: number;
 }
 
 /** Origin binding of a mint for tiers 1-4 (D1, D2). */
@@ -206,9 +213,25 @@ export type HostLookup =
   | { ok: true; grant: LiveCapabilityGrant }
   | { ok: false; reason: "unknown" | "expired" | "wrong-host" | "wrong-port" };
 
-/** Stable identity of a minting principal (device id, session key, else the shared "local"/"network" bucket). */
+/**
+ * Canonical text of a socket address for peer comparison: `::ffff:a.b.c.d` → `a.b.c.d`, an IPv6 zone id dropped, lower-cased.
+ * `undefined` for an absent / empty address (a comparison against it must fail closed).
+ */
+export function normalizePeerIp(ip: string | undefined | null): string | undefined {
+  if (typeof ip !== "string") return undefined;
+  let v = ip.trim().toLowerCase();
+  const zone = v.indexOf("%");
+  if (zone >= 0) v = v.slice(0, zone);
+  if (v.startsWith("::ffff:") && /^\d{1,3}(?:\.\d{1,3}){3}$/.test(v.slice(7))) v = v.slice(7);
+  return v.length > 0 ? v : undefined;
+}
+
+/**
+ * Stable identity of a minting principal (device id, session key, else the "local" bucket). A network-trust principal is
+ * per minting peer (`network:<peerIp>`), so one peer's listener / holder caps never consume another's.
+ */
 const principalKey = (p: CapabilityPrincipal): string =>
-  p.deviceId ? `device:${p.deviceId}` : p.sessionKey ? `session:${p.sessionKey}` : p.kind;
+  p.deviceId ? `device:${p.deviceId}` : p.sessionKey ? `session:${p.sessionKey}` : p.kind === "network" && p.peerIp ? `network:${p.peerIp}` : p.kind;
 
 /** Stable identity of a minting principal; the egress / touch / allow-once routes compare it. */
 export const principalKeyOf = principalKey;
@@ -286,6 +309,8 @@ export class LiveCapabilityStore {
       if (e.tier !== b.tier || e.targetId !== targetId || e.minterKey !== who || e.kind !== kind) continue;
       if (e.policy.egress !== egress || e.policy.scripts !== scripts) continue;
       if (e.localBound !== (opts.localBound === true) || e.mintExposure !== (opts.exposure ?? "exposed")) continue;
+      // A device / network entry is bound to its minting peer: a re-mint from another address never gets the old entry.
+      if ((e.principal.kind === "device" || e.principal.kind === "network") && e.principal.peerIp !== principal.peerIp) continue;
       if (!sameList(e.ancestors, b.ancestors)) continue;
       if (this.expiryReason(e, now)) continue;
       if (e.mintedAt + e.maxMs - now <= REUSE_MIN_REMAINING_MS) continue;
@@ -686,6 +711,9 @@ export class LiveCapabilityStore {
       const reason = this.expiryReason(e, now);
       if (reason) this.remove(key, reason);
     }
+    // An open pool WebSocket makes no further requests, so a principal that stopped being live (device expired,
+    // trust mode flipped to `pair`, session ended) is only noticed here: its `onDelete` closes the listener's sockets.
+    for (const [key, e] of [...this.entries]) if (e.tier === 3 && !this.isPrincipalLive(e.principal)) this.remove(key, "revoked");
     const cfg = this.getPreviewConfig?.();
     if (cfg) this.reconcilePreviewConfig(cfg);
   }
@@ -716,6 +744,7 @@ const grantOf = (e: Entry): LiveCapabilityGrant => ({
   ...(e.originHost ? { originHost: e.originHost } : {}),
   ...(e.poolPort !== undefined ? { poolPort: e.poolPort } : {}),
   ancestors: [...e.ancestors],
+  expiresAt: e.mintedAt + e.maxMs,
 });
 
 /** A parsed capability URL. `rest` starts with `/` (or is `/`); `prefix` is `/live/<id>/~c/<token>`. */

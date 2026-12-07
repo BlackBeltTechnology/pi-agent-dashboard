@@ -51,9 +51,31 @@ describe.each(DOCS)("doubt-driven-review text: %s", (doc) => {
   });
 });
 
+describe.each(DOCS)("RECONCILE class 3 durability gate (#S32): %s", (doc) => {
+  const t = flat(read(doc));
+  const step4 = t.slice(t.indexOf("RECONCILE", t.indexOf("RECONCILE") + 1));
+
+  it("applies the three-part gate and the (durable) marker", () => {
+    for (const phrase of ["hard to reverse", "surprising without context", "the result of a real trade-off", "(durable)"]) {
+      expect(t, phrase).toContain(phrase);
+    }
+  });
+
+  it("is a filter on class 3 (Valid trade-off stays #3), not a new class", () => {
+    expect(step4).toMatch(/3\.? (\*\*)?valid trade-off/i);
+    expect(step4).not.toMatch(/5\. \*\*/);
+    expect(t.indexOf("hard to reverse")).toBeGreaterThan(t.search(/3\.? (\*\*)?valid trade-off/i));
+  });
+});
+
 describe("doubt-driven-review cross-references resolve", () => {
   const skills = new Set(
-    [join(PKG, ".pi", "skills"), join(PKG, "..", "..", ".pi", "skills")].flatMap((d) =>
+    [
+      join(PKG, ".pi", "skills"),
+      join(PKG, "..", "..", ".pi", "skills"),
+      // plan-proposal / ship-it / ship-change ship from the openspec-pipeline package
+      join(PKG, "..", "openspec-pipeline", ".pi", "skills"),
+    ].flatMap((d) =>
       existsSync(d) ? readdirSync(d) : [],
     ),
   );

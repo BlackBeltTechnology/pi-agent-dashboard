@@ -12,9 +12,34 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Added
 
+- MCP editor: pi 1.8.0's `protocol` key (`auto` / `2026-07-28`) and `oauth.clientRegistration` (`auto` / `dcr` / `cimd`) render as selects; the pi-rule mirror follows pi 1.8.0's check order and messages, and a parity test against pi's published `mcp.schema.json` catches the next schema drift. (update-pi-core-1-8-adopt-apis)
+- The bridge now ships its own `browser` tool (agent-browser wrapper): one isolated browser per pi session (`--session pi-<hash>`), quote-aware arguments, own-only shutdown, CLI floor 0.41.2, one-shot start repair, relay/`file://` hints and a warning when `npm:pi-agent-browser` is still installed. Opt out with `PI_DASHBOARD_BROWSER_TOOL=off`.
+
 ### Changed
 
+- **Live previews get their own origin by default (tier 3 port pool `18600-18699`).** Without any `liveServer.previewOrigins` config, a signed-in browser that opens the dashboard by its LAN IP now gets a preview on `http://<ip>:<port>` (root-absolute assets and Vite dev servers work) instead of the `/preview/<pid>/` path. Nothing listens until a preview is opened. If you reach the dashboard through a forwarded or published port inside `18600-18699`, tier 3 is disabled for you with a log line naming the key, or set `liveServer.previewOrigins.portPool: "off"` to opt out explicitly (an invalid value also disables it and never falls back to the default). IP origins on ports `18600-18699` are now treated as preview origins on every IP host (never routed to the dashboard, never CORS-admitted), and the dashboard page CSP no longer allows `http://127.x:*` frames. Refused `/live/<id>/~c/…` and `/preview/…` requests are logged as `reason=capability-unvalidated`. In the Docker image the range is on by default but only mints for a `Host` IP the container owns; see `docker/README.md` "Live previews".
+- **BREAKING (publishable peers):** pi floor, pin and every `@earendil-works` pi peer move to `1.8.0` (`>=1.8.0`, optional). (update-pi-core-1-8-adopt-apis)
+- `minimatch` raised to `^11.0.9` in `shared` and `extension` (pi's version, GHSA fixes); an `enabledModels` pattern minimatch rejects now counts as no match instead of throwing. (update-pi-core-1-8-adopt-apis)
+- `pi-agent-browser` is no longer in the recommended extensions; install the CLI with `npm install -g agent-browser && agent-browser install`. Migration: remove `npm:pi-agent-browser` from `packages` in `~/.pi/agent/settings.json` (keep it if the bridge is disabled or `PI_DASHBOARD_BROWSER_TOOL=off`). The new tool does not support Windows yet.
+
 ### Fixed
+
+- Path gate: a session resumed from outside its default folder (pi 1.8.0 reports the cwd's default session directory) can read its own transcript folder without a prompt; the gate's roots refresh once pi lazily creates the session directory. (update-pi-core-1-8-adopt-apis)
+- **macOS update ZIP packaging.** Each macOS build now ships a per-arch update ZIP (`PI-Dashboard-<version>-<arch>.zip`) next to the DMG, and `latest-mac.yml` lists it. Before, Macs found new releases but could never install them (`ERR_UPDATER_ZIP_FILE_NOT_FOUND`). In-app installation on macOS still needs Developer-ID-signed builds (the separate `macos-notarization` change); until then Squirrel.Mac rejects the update and the new dialog says so. The release fails before publishing if the macOS metadata misses a ZIP or carries a wrong hash, size or version. A failed update after you click **Download** now shows a dialog with the cause, the log path and a link to the Releases page instead of doing nothing.
+- **macOS: reinstall once from the DMG.** Existing macOS installs are ad-hoc signed and cannot auto-update to the first Developer-ID-signed release that carries the update ZIP. Install that signed release from its DMG once; later releases then update in-app. Reinstalling this (unsigned) release does not enable in-app updates.
+- `browser` tool: `eval "…"` and quoted arguments work, shutdown no longer closes other sessions' browsers.
+
+## [0.12.1] - 2026-12-05
+
+### Added
+
+- **Manual Discord re-announce.** A new `Announce release` workflow (dispatch with a release tag) posts the notes of an already-published release to Discord, for releases finished outside the normal pipeline.
+
+### Fixed
+
+- **Gateway socket unbind no longer deletes a replacement socket.** Shutting down the server compares the socket file's device, inode and change time before removing it, so it never deletes a socket that a newer server created and that reused the same inode. This fix shipped in the 0.12.0 desktop apps but was missing from the 0.12.0 npm packages.
+- **Windows auto-update serves each architecture its own installer.** The release now publishes one `latest.yml` listing both the x64 and arm64 installers (x64 first), checked against the installer files before the release goes public. Before this, one architecture's update metadata overwrote the other's.
+- **Windows on ARM: reinstall once.** If your Windows-on-ARM machine auto-updated to 0.12.0 before the 0.12.0 metadata was corrected, it now runs the x64 build under emulation and will keep updating to x64. Install `PI-Dashboard-Setup-0.12.1-arm64.exe` once by hand to switch back to the native build.
 
 ## [0.12.0] - 2026-12-03
 

@@ -177,11 +177,14 @@ export function rootIndexViolations(content) {
  * Rule 4 — a touched proposal.md carries `## Discipline Skills` (D7).
  * `touched` = added or content-modified. A pure rename (status R) is NOT
  * authorship, so relocating a legacy proposal does not drag it into the gate.
+ * Scoped to change directories: the generated `openspec/schemas/**\/templates/proposal.md`
+ * is a schema template, not a change proposal (add-workflow-schema-planning-rules-patch).
  */
 export function disciplineSkillsViolations(touched) {
   const out = [];
   for (const entry of touched) {
     if (!/(^|\/)proposal\.md$/.test(entry.path)) continue;
+    if (/^openspec\/schemas\//.test(entry.path)) continue;
     if (entry.status === "R") continue;
     if (/^##\s+Discipline Skills\s*$/m.test(entry.content)) continue;
     out.push({

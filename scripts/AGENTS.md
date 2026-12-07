@@ -5,6 +5,7 @@ Files in this directory. One row per file. Non-source area (migrated from `docs/
 | File | Purpose |
 |------|---------|
 | `_windows-introspection-probe.ts` | Probe child for Windows introspection smoke. Imports real… → see `_windows-introspection-probe.ts.AGENTS.md` |
+| `announce-release.mjs` | Manual Discord re-announce of a published release, run by `announce-release.yml`. Validates `TAG` (`^v\d+.\d+.\d+(-pre)?$`) before any `gh` call; `gh release view` fail → "not found or still a draft"; refuses draft/prerelease; unset `DISCORD_WEBHOOK_URL` → skip exit 0; posts via `discord-release-announce.mjs` (exit code propagates). Webhook env-only, never on argv. Tests `__tests__/announce-release.test.mjs`. See change: release-pipeline-followups-0-12. |
 | `assert-blender-real-executed.mjs` | `ci.yml` `blender-real` assert step. argv[2] report (default `test-results/vitest.json`). Fails unless `real-binary` + `real-lifecycle` suites have ≥1 passed + 0 notPassed; handles backslash paths. See change: rehearse-runtime-asset-matrix. |
 | `assert-bundled-plugins-published.mjs` | Gate #X17. → see `assert-bundled-plugins-published.mjs.AGENTS.md` |
 | `assert-runtime-release.mjs` | Release shape check #X16. → see `assert-runtime-release.mjs.AGENTS.md` |
@@ -27,6 +28,7 @@ Files in this directory. One row per file. Non-source area (migrated from `docs/
 | `check-pi-settings-paths.mjs` | Guard, run by ci.yml: no machine-specific path or empty resource filter in committed `.pi/settings.json`… → see `check-pi-settings-paths.mjs.AGENTS.md` |
 | `check-flows-boundary.mjs` | Tree-wide gate: flows/subagents plugin ids as quoted literals, `/api/plugins/flows|subagents`, `flows.run`, `architect-prompt`, `toolCalls.agent`/`toolAgent`/`agent` key in a `toolCalls` default, `flows_control` outside `packages/{flows,subagents}-plugin` `src`. Exempt: tests, generated, i18n. Allowlist rows need a reason; stale rows warn. Wired: `npm test`, `check:flows-boundary`, ship-it 4.4, removal-tree CI. See change: externalize-flows-and-subagents. |
 | `check-plugin-boundary.mjs` | Core/plugin import ratchet for `ship-it` step 4.4 + `npm run… → see `check-plugin-boundary.mjs.AGENTS.md` |
+| `check-slow-tier-lane.mjs` | Blocking slow-tier lane check (ci.yml `ci` job, after budget lane). → see `check-slow-tier-lane.mjs.AGENTS.md` |
 | `check-subagent-boundary.mjs` | Tree-wide gate over `packages/{extension,server,shared,client,dashboard-plugin-runtime}/src`: D9… → see `check-subagent-boundary.mjs.AGENTS.md` |
 | `codeql-anchor/plugin-routes.mjs` | → `codeql-anchor/plugin-routes.mjs.AGENTS.md` |
 | `e2e-plugin-lane.sh` | Plugin E2E lanes: `runtime` (pack both plugins, removal-tree harness, `pi-package` install, trust+restart+pin, run specs) / `absent` (removal tree, neither plugin). Always tears down; `PI_LANE_PIN`, `PI_LANE_KEEP`, `PI_LANE_SKIP_BUILD`. See change: externalize-flows-and-subagents. |
@@ -47,6 +49,7 @@ Files in this directory. One row per file. Non-source area (migrated from `docs/
 | `rebuild-restart.sh` | Build (+ optional `--check` tsc) → verify served client (`node scripts/sync-served-client.mjs`) →… → see `rebuild-restart.sh.AGENTS.md` |
 | `refresh-vendor.mjs` | Owns the vendored-relay refresh: copy → verify upstream (in memory, before any write) → patch → rehash. → see `refresh-vendor.mjs.AGENTS.md` |
 | `site-drift-decision.mjs` | Decision script of `.github/workflows/site-drift-check.yml`: live… → see `site-drift-decision.mjs.AGENTS.md` |
+| `slow-tier-args.mjs` | Slow-tier manifest → `vitest run` `--exclude` args (`test:parallel`), `--list` (`test:slow`). → see `slow-tier-args.mjs.AGENTS.md` |
 | `stage-runtime-canary.mjs` | Stages runtime canary for the harness. → see `stage-runtime-canary.mjs.AGENTS.md` |
 | `sync-claude-plugin.mjs` | Derives the control skill's `references/api-reference.md` from the extension… → see `sync-claude-plugin.mjs.AGENTS.md` |
 | `sync-served-client.mjs` | Resolves the served destination via the SERVER's `resolveStaticClientDir`… → see `sync-served-client.mjs.AGENTS.md` |
@@ -63,7 +66,7 @@ Files in this directory. One row per file. Non-source area (migrated from `docs/
 | `z-layer-baseline.json` | Frozen baseline for `z-layer-lint.mjs` — the current raw-z occurrences (Tier-B inline popovers +… → see `z-layer-baseline.json.AGENTS.md` |
 | `make-removal-tree.mjs` | Builds the removal tree: temp copy (`git ls-files -co`) without `packages/{flows,subagents}-plugin`; drops their `client/package.json` deps + `server/package.json#piDashboard.bundledPlugins` entries; regenerates the plugin registry with this checkout's runtime; `pnpm install --lockfile-only`. CLI `--out <dir> --skip-lockfile --keep-registry`, prints the tree path. Exports `makeRemovalTree`, `dropClientDeps`, `dropBundledPlugins`. Used by the on-demand `absent`/`runtime` E2E lanes (`e2e-plugin-lane.sh`); no per-PR CI job. See change: externalize-flows-and-subagents (D9, task 5.7). |
 | `maybe-patch-package.cjs` | postinstall guard: runs patch-package only when module resolvable + patches/ dir exists. → see `maybe-patch-package.cjs.AGENTS.md` |
-| `merge-latest-mac.py` | Merges the arm64 + x64 `latest-mac.yml` update-metadata legs into one file… → see `merge-latest-mac.py.AGENTS.md` |
+| `merge-latest-yml.py` | Merges per-arch `latest-mac.yml` / Windows `latest.yml` update-metadata legs (x64-first `.exe` order) + `--verify` of merged Windows `latest.yml`… → see `merge-latest-yml.py.AGENTS.md` |
 | `measure-replay-compaction.mjs` | Measures the `compact-warm-replay-stream` (#399) win: events / bytes /… → see `measure-replay-compaction.mjs.AGENTS.md` |
 | `migrate-child-process-imports.sh` | One-shot sed migration: rewrites `from "node:child_process"` to platform/exec wrapper. → see `migrate-child-process-imports.sh.AGENTS.md` |
 | `mutation-harness.mjs` | Manifest-driven mutation runner for the promise-rule ladder: breaks a covered… → see `mutation-harness.mjs.AGENTS.md` |
@@ -87,7 +90,8 @@ Files in this directory. One row per file. Non-source area (migrated from `docs/
 | `test-selection/` | Selector modules + data. → see `test-selection/AGENTS.md` |
 | `settings-kit-baseline.json` | Shrink-only baseline for `settings-kit-guard.mjs`: `{counts}` map `<file>::<kind>` → count. → see `settings-kit-baseline.json.AGENTS.md` |
 | `settings-kit-guard.mjs` | Settings-kit ratchet (design D7): scans every `.tsx` under each `settings-section` claim dir… → see `settings-kit-guard.mjs.AGENTS.md` |
-| `spec-collateral.mjs` | Advisory OpenSpec post-archive contradiction scan; exit 0/2, never 1. → see `spec-collateral.mjs.AGENTS.md` |
+| `spec-collateral.mjs` | Thin wrapper over `packages/openspec-pipeline` `spec-collateral` (imports `dist/spec-collateral.js`; re-exports its pure functions; exit 0/2, never 1). → see `spec-collateral.mjs.AGENTS.md` |
+| `sync-vendored.mjs` | Generates `packages/openspec-pipeline/src/vendored/*` from `packages/shared/src` (`openspec-dependencies.ts`, dependency types of `types.ts`, `worktree-init-hook.ts`). `--check` exits 1 naming each drifted vendored file; `--src <dir>` / `--out <dir>` overrides. Header line 1: `/* GENERATED by scripts/sync-vendored.mjs from <path> — do not edit */`. See change: add-portable-openspec-pipeline. |
 | `split-large-agents.mjs` | One-off Node script. Splits over-large directory `AGENTS.md` file-based. → see `split-large-agents.mjs.AGENTS.md` |
 | `stop-dashboard.sh` | Stops pi-dashboard server. Reads port from ~/.pi/dashboard/config.json (default 8000); lsof -ti :PORT; SIGTERM, SIGKILL fallback after 5s. |
 | `flows-boundary-allowlist.json` | `{file, pattern, reason}` rows for `check-flows-boundary.mjs`. One row: catalog data `recommended-extensions.ts` `dashboardPlugin: "subagents"`. See change: externalize-flows-and-subagents. |

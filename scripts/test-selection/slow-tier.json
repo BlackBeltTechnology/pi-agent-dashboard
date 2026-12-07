@@ -1,1 +1,21 @@
-["scripts/__tests__/async-semantics-mutation.test.mjs"]
+[
+  "packages/deck3d/src/ir/__tests__/e11-schema-validation.test.ts",
+  "packages/kb-plugin/src/client/__tests__/useKbStats.test.tsx",
+  "packages/server/src/__tests__/contention-refusal-side-effects.test.ts",
+  "packages/server/src/__tests__/git-worktree-lifecycle-ops.test.ts",
+  "packages/server/src/__tests__/large-resume-replay.test.ts",
+  "packages/server/src/__tests__/pi-gateway-carrier-loss-target.test.ts",
+  "packages/server/src/__tests__/pid-namespace-store.test.ts",
+  "packages/server/src/__tests__/pid-target-contention-watchdog.test.ts",
+  "packages/server/src/__tests__/provisional-register-routing.test.ts",
+  "packages/server/src/__tests__/recovery-e2e.test.ts",
+  "packages/server/src/__tests__/recovery-exit-intent.test.ts",
+  "packages/server/src/__tests__/recovery-offer.test.ts",
+  "packages/server/src/__tests__/shutdown-window-recovery.test.ts",
+  "packages/server/src/__tests__/workflow-schema-real-cli.test.ts",
+  "packages/server/src/identity/__tests__/identity-d20-smoke.test.ts",
+  "scripts/__tests__/async-semantics-guards.test.mjs",
+  "scripts/__tests__/async-semantics-mutation.test.mjs",
+  "scripts/__tests__/check-plugin-boundary.test.mjs",
+  "scripts/__tests__/lint-ledger.test.mjs"
+]
