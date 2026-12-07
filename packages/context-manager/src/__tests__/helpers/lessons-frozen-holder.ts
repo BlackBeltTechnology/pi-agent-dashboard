@@ -8,10 +8,11 @@
 // right before it moves a foreign temp aside (round 5, B1). `FREEZE_AT` is a comma list: a second point (`restore`: a
 // purge about to rename its tombstone back; `sweeprestore`: a sweep about to link a moved temp back, round 6 B1) freezes
 // a second time on `<barrier>.paused2` / `<barrier>.go2`. `SEARCH_AGAIN=1` (a build): after the first answer the same session
-// searches once more when `<barrier>.again` exists (round 7, B3); `reindex` freezes a warm pass after its walk listed the lessons, at its first file stat (round 8, B3); `LINK_FAIL=1` makes the put-back link of a swept temp fail with EPERM (round 7, B1). See change: context-manager-kernel (task 8.4c–8.4e).
+// searches once more when `<barrier>.again` exists (round 7, B3); `reindex` freezes a warm pass after its walk listed the lessons, at its first file stat (round 8, B3); `begin` freezes a warm pass right before its first write transaction (round 9, B3); `LINK_FAIL=1` makes the put-back link of a swept temp fail with EPERM (round 7, B1). See change: context-manager-kernel (task 8.4c–8.4e).
 import fs, { existsSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { dirname, sep } from "node:path";
+import { SqliteFtsStore } from "@blackbelt-technology/pi-dashboard-kb";
 import { lessonsDb, purgeLessons, searchScope } from "../../scopes.js";
 
 const [mode, root, barrier] = process.argv.slice(2);
@@ -49,7 +50,14 @@ for (const at of ats) {
   } else if (at === "sweep") patch("renameSync", (a) => String(a[1]).includes(".swept-"));
   else if (at === "restore") patch("renameSync", (a) => String(a[1]) === store, 2); // the tombstone going back to the store directory
   else if (at === "reindex") patch("statSync", (a) => String(a[0]).endsWith("seed.md")); // a warm pass after its enumeration, at the first file it reads (round 8, B3)
-  else if (at === "sweeprestore") patch("linkSync", (a) => String(a[0]).includes(".swept-"), 2); // a moved temp going back to its name
+  else if (at === "begin") {
+    // a warm pass right before its first write transaction (after the walk, whatever it listed): the seam of round 9, B3
+    const realBegin = SqliteFtsStore.prototype.begin;
+    SqliteFtsStore.prototype.begin = function begin(this: SqliteFtsStore) {
+      freeze(1);
+      return realBegin.call(this);
+    };
+  } else if (at === "sweeprestore") patch("linkSync", (a) => String(a[0]).includes(".swept-"), 2); // a moved temp going back to its name
 }
 if (process.env.LINK_FAIL) {
   // `LINK_FAIL=1`: putting a moved-aside temp back by `link` fails with `EPERM` (not `EEXIST`): round 7, B1
@@ -61,6 +69,7 @@ if (process.env.LINK_FAIL) {
 }
 syncBuiltinESMExports(); // the named imports of scopes.ts follow the patched functions
 
+setInterval(() => {}, 1000); // a search may sleep on unref'd timers (a foreign-claim wait): keep this process alive until it answers
 const owner = {};
 const out = mode === "purge" ? await purgeLessons(root) : await searchScope("lessons", { query: "fencequark" }, { cwd: root, owner });
 process.stdout.write(`${JSON.stringify(out)}\n`);

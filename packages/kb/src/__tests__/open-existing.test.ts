@@ -38,6 +38,31 @@ describe("SqliteFtsStore.openExisting", () => {
     expect(existsSync(p)).toBe(false);
   });
 
+  it("a path that disappears between the final stat and the open is not created (null, no file)", () => {
+    const p = join(tmp(), "vanish.db");
+    const w = new SqliteFtsStore(p);
+    w.init();
+    w.checkpointAndClose();
+    const s = SqliteFtsStore.openExisting(p, {
+      beforeOpen: () => {
+        for (const ext of ["", "-wal", "-shm"]) rmSync(p + ext, { force: true });
+      },
+    });
+    expect(s).toBeNull();
+    expect(existsSync(p)).toBe(false); // a read-write open would have created an empty schema-less file here
+  });
+
+  it("opens a path holding URI metacharacters (space, ?, #, %) as that literal file", () => {
+    const d = tmp();
+    const p = join(d, "a b?c#d%e.db");
+    const w = new SqliteFtsStore(p);
+    w.init();
+    w.checkpointAndClose();
+    const s = SqliteFtsStore.openExisting(p);
+    expect(s?.counts()).toMatchObject({ files: 0, chunks: 0 });
+    s?.close();
+  });
+
   it("returns null for a 0-byte file", () => {
     const p = join(tmp(), "empty.db");
     writeFileSync(p, "");

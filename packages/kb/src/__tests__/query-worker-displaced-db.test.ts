@@ -2,7 +2,7 @@
 // at the same path (a rebuild publication: rename a new file over it) is served from the NEW file on the next request,
 // with no explicit `closeDb`. The REAL worker (query-worker.mjs); the in-process dispatcher is covered the same way.
 // See change: context-manager-kernel (review r8 B2).
-import { mkdirSync, mkdtempSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -59,6 +59,22 @@ describe("worker handle cache is identity-validated per request", () => {
     expect(await hits(live, "alpha")).toBe(0); // no stale handle on the unlinked inode
     renameSync(await makeDb("lessons.db.next", "bravo"), live);
     expect(await hits(live, "bravo")).toBeGreaterThan(0);
+  });
+
+  it("a database removed between the final stat and the open is not re-created by the open (absent-db outcome)", async () => {
+    const live = await makeDb("lessons.db", "alpha");
+    const q = () =>
+      handle({ op: "search", dbPath: live, query: "alpha", opts: { limit: 5 } }, {
+        beforeOpen: () => {
+          for (const ext of ["", "-wal", "-shm"]) rmSync(live + ext, { force: true });
+        },
+      }) as unknown[];
+    try {
+      expect(q()).toEqual([]); // the absent-db outcome: empty hits, not an error
+      expect(existsSync(live)).toBe(false); // no empty schema-less file now occupying the cold-publication path
+    } finally {
+      closeCached(live);
+    }
   });
 
   it("the in-process dispatcher (same handle cache) behaves the same", async () => {

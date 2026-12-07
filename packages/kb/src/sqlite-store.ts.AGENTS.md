@@ -16,3 +16,6 @@ Dense fusion (`SearchOpts.dense`, see change: add-omni-embedding-retrieval): `hy
 r4 B4: `getNode(type, name)` one graph node row (used by `shared-path-graph.ts` to keep stored node paths). See change: context-manager-kernel.
 
 snapshot(fn): ONE deferred read transaction around a synchronous `fn` (WAL: first read pins the snapshot), ROLLBACK in `finally`, nested → runs inside. Used by `runQuery` ref neighbours. See change: context-manager-kernel (review r7 B2).
+
+r9 B3: `dropRoot(root, fence?)`: optional `fence` runs inside the drop's `immediate` transaction right before COMMIT; a throw rolls the whole drop back. See change: context-manager-kernel (review r9 B3).
+r9 B2: `existingOnly` handles open via URI `file:<abs>?mode=rw` (`pathToFileURL`): SQLite fails with CANTOPEN instead of CREATING an empty schema-less file when the path vanished after the caller's stat; `openExisting(path, {beforeOpen?})` returns `null` for that case (test seam `beforeOpen` runs between final stat and open). Read-write kept (a `readOnly` handle cannot create the WAL `-shm`). See change: context-manager-kernel (review r9 B2).

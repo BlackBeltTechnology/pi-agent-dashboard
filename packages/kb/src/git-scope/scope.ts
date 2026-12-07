@@ -173,21 +173,68 @@ export class GitScope {
 
   // ------------------------------------------------------------------- get
 
-  /** `readOnly` (the kernel's `context_get`): read the existing store only — no commit ingest, no forge sync, no lease, no
-   *  comments request; the footer reports the state as it is. Spec: the kernel triggers a forge sync only through the
-   *  provider's search. `kb_get` omits it and keeps its refresh. See change: context-manager-kernel (review r7 B4). */
+  /** `readOnly` (the kernel's `context_get`): a NON-creating, non-mutating snapshot of the existing store — no commit ingest,
+   *  no forge sync, no lease, no comments request, no database creation, no identity reconcile. The database is opened existing-only
+   *  (never created); when the recorded forge identity differs from the current remote, the cached forge items belong to another
+   *  remote and are not served (commits still are). The footer reports the state as it is. Spec: the kernel triggers a forge sync
+   *  only through the provider's search. `kb_get` omits it and keeps its refresh. See change: context-manager-kernel (review r7 B4, r9 B4). */
   async get(args: { path: string }, ctx: { cwd: string }, o: { readOnly?: boolean } = {}): Promise<GitResult> {
     const started = Date.now();
     const parsed = /^(commit)\/([0-9a-fA-F]{7,64})$|^(pr|issue)\/(\d+)$/.exec(args.path.trim());
     if (!parsed) return untrusted(`(invalid git path "${args.path}": use commit/<sha prefix ≥7 hex>, pr/<n> or issue/<n>)`, { found: false });
+    if (o.readOnly) return this.getSnapshot(args.path, parsed, ctx);
     const p = this.prepare(ctx.cwd, started);
     if ("res" in p) return p.res;
-    const st = o.readOnly ? this.status(p, false) : (await this.refresh(p, started + p.cfg.searchWaitMs))!;
+    const st = (await this.refresh(p, started + p.cfg.searchWaitMs))!;
+    return this.renderItem(p, args.path, parsed, st, false);
+  }
+
+  /** The read-only fetch: resolve the repository (the same capped probes), open its EXISTING database read-only, check the
+   *  recorded forge identity without reconciling it, and render from the snapshot. */
+  private async getSnapshot(argPath: string, parsed: RegExpExecArray, ctx: { cwd: string }): Promise<GitResult> {
+    const c = this.config(ctx.cwd);
+    if ("error" in c) return unavailable(c.error);
+    const r = resolveRepo(ctx.cwd, c.cfg, this.deps);
+    if (!r.ok) return r.kind === "disabled" ? untrusted(`(${r.reason})`, { hits: 0 }) : unavailable(r.reason);
+    const ref = parsed[1] ? `commit/${parsed[2].toLowerCase()}` : `${parsed[3]}/${parsed[4]}`;
+    let store: SqliteFtsStore | null;
+    try {
+      store = SqliteFtsStore.openExisting(r.repo.dbPath); // never creates the file: a missing or empty database is not indexed
+    } catch (e) {
+      return unavailable(`index unavailable: ${(e as Error).message}`);
+    }
+    if (!store) return untrusted(`(not indexed yet: ${ref}; the git index has not been built)\n${DATA_FOOTER}`, { found: false });
+    try {
+      const h: Handle = { store, phase: null, work: null, abort: null };
+      const p: Prepared = { cfg: c.cfg, kbCfg: c.kbCfg, repo: r.repo, h, cwd: ctx.cwd, deps: this.deps };
+      let recorded: string | null;
+      try {
+        recorded = store.read((db) => metaGet(db, "forge.identity"));
+      } catch {
+        return unavailable("index busy while reading; retry shortly");
+      }
+      const current = r.repo.forge.kind === "ok" ? r.repo.forge.identity : null;
+      const foreignForge = recorded !== (current ?? ""); // the cached forge rows (if any) belong to another remote: not reconciled here, not served
+      const commits = this.commitsStatus(p, false);
+      const forge = foreignForge ? "stale: remote changed" : this.forgeStatus(p, false);
+      if (foreignForge && !parsed[1]) return untrusted(`(not indexed yet: ${ref}; forge ${forge})\n${DATA_FOOTER}`, { found: false });
+      return await this.renderItem(p, argPath, parsed, { commits, forge, footer: `(git: commits ${commits} · forge ${forge})` }, true);
+    } catch (e) {
+      return unavailable(`index unavailable: ${(e as Error).message}`);
+    } finally {
+      try {
+        store.close();
+      } catch { /* already closed */ }
+    }
+  }
+
+  /** Render one commit / PR / issue from the prepared store (shared by `kb_get` and the read-only snapshot). */
+  private async renderItem(p: Prepared, argPath: string, parsed: RegExpExecArray, st: { commits: string; forge: string; footer: string }, readOnly: boolean): Promise<GitResult> {
     const store = p.h.store;
     let path: string;
     if (parsed[1]) {
       const matches = store.findPathsByPrefix!(GIT_ROOT, `commit/${parsed[2].toLowerCase()}`, 10);
-      if (matches.length === 0) return untrusted(`(not found: ${args.path})\n${st.footer}`, { found: false });
+      if (matches.length === 0) return untrusted(`(not found: ${argPath})\n${st.footer}`, { found: false });
       if (matches.length > 1) return untrusted(`(ambiguous commit prefix ${parsed[2]}; candidates:\n${matches.map((m) => `  ${m}`).join("\n")})`, { found: false });
       path = matches[0];
     } else {
@@ -200,7 +247,7 @@ export class GitScope {
     }
     const kind: ItemKind | null = parsed[3] ? (parsed[3] as ItemKind) : null;
     const parts = [`[git] ${splitHeading(chunk.headingPath).prefix}`, "", chunk.body];
-    if (kind) parts.push("", await this.commentsBlock(p, kind, Number(parsed[4]), o.readOnly === true));
+    if (kind) parts.push("", await this.commentsBlock(p, kind, Number(parsed[4]), readOnly));
     const linked = this.linkedLine(p, path);
     if (linked) parts.push("", linked);
     parts.push("", DATA_FOOTER);

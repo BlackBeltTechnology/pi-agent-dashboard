@@ -694,7 +694,7 @@ async function runBuild(sh: Shared, signal: AbortSignal, gen: number): Promise<J
     // that post-check and the fence leaves this build's complete index published; between the syscall and the removal the
     // loser's index is visible, so a successor whose own exclusive publish lands inside that interval gets `EEXIST`, discards
     // its build and the loser's index is then removed (no database until the next search rebuilds it); on a filesystem without
-    // hard links kb refuses the cold-only publication (`exists`, nothing published) and the next search retries the build.
+    // hard links kb refuses the cold-only publication (`unsupported`, nothing published): the build ends `failed` (`lessons provider error: filesystem without hard links`) and each search retries it.
     const built = await runIndexAtomic({
       dbPath: sh.db,
       sources: dirs.map((d) => ({ id: d.id, dir: d.dir })),
@@ -705,6 +705,7 @@ async function runBuild(sh: Shared, signal: AbortSignal, gen: number): Promise<J
       log: (line) => (fenced ? undefined : warnInstallFailure(line)),
     });
     if (!existsSync(sh.db)) fence(); // nothing is in place: a claim lost during the publication is `foreign` (`building`), not a finished build
+    if ((built as { status?: string }).status === "unsupported" && !existsSync(sh.db)) return { kind: "failed", error: new Error("filesystem without hard links") }; // nothing published and a retry cannot succeed here: an explicit failure, never an empty `ok` (review r9 B5)
     if ((built as { status?: string }).status !== "exists" && existsSync(sh.db)) recordIndexedGeneration(sh.db, gen); // a write recorded after `gen` (during the walk or later) leaves the next warm read dirty
     return { kind: "done" };
   } catch (e) {
@@ -717,20 +718,21 @@ async function runBuild(sh: Shared, signal: AbortSignal, gen: number): Promise<J
 }
 
 /** A confirmed-removed root keeps no searchable rows (`dropRoot` needs a complete (root,path)→chunk map). */
-function dropGoneRoots(store: SqliteFtsStore, gone: readonly string[]): void {
+function dropGoneRoots(store: SqliteFtsStore, gone: readonly string[], fence: () => void): void {
   const indexed = store.listRoots();
   const drop = gone.filter((id) => indexed.includes(id));
   if (drop.length) store.reconcileChunkMap();
-  for (const id of drop) store.dropRoot(id);
+  for (const id of drop) store.dropRoot(id, fence); // the claim is re-checked inside the drop's own transaction, right before it commits
 }
 
 /** Walk every lessons root into `store`; a root failing does not stop the other (reported after the loop and the pass stamp). */
 async function reindexDirs(store: SqliteFtsStore, cfg: ReturnType<typeof loadConfig>, dirs: LessonsTarget["dirs"], signal: AbortSignal, heartbeat: () => void): Promise<void> {
+  // `heartbeat` (per file) is also the `fence`: indexSource re-checks it inside its write transaction right before each commit (the deletion sweep of an empty walk included)
   let failure: unknown;
   for (const d of dirs) {
     try {
       const force = sourceGateIsStale(store, cfg, d.id);
-      const st = await indexSource(store, { root: d.id, dir: d.dir }, indexOptionsFromConfig(cfg, { force, respectGitignore: false, signal, heartbeat, onFirstBatch: force ? beginForcedSource(store, d.id) : undefined }));
+      const st = await indexSource(store, { root: d.id, dir: d.dir }, indexOptionsFromConfig(cfg, { force, respectGitignore: false, signal, heartbeat, fence: heartbeat, onFirstBatch: force ? beginForcedSource(store, d.id) : undefined }));
       if (!st.missing) stampSource(store, cfg, d.id);
     } catch (e) {
       if (signal.aborted || e instanceof KbIndexAborted || e instanceof ClaimLost || isBusy(e)) throw e;
@@ -765,8 +767,9 @@ async function reindexOnce(sh: Shared, signal: AbortSignal, gen: number): Promis
     store = new SqliteFtsStore(sh.db, { busyTimeoutMs: 0 });
     store.init();
     fenceClaim(sh.db, token);
-    dropGoneRoots(store, gone);
-    await reindexDirs(store, cfg, dirs, passSignal, () => fenceClaim(sh.db, token));
+    const fence = (): void => fenceClaim(sh.db, token);
+    dropGoneRoots(store, gone, fence);
+    await reindexDirs(store, cfg, dirs, passSignal, fence);
     fenceClaim(sh.db, token); // the deletions are committed; the generation is recorded only by the pass that still owns the store
     recordIndexedGeneration(sh.db, gen);
     return { kind: "done" };
@@ -883,6 +886,23 @@ function verdict(wait: Wait, end: JobEnd | undefined, db: string): Fresh {
   }
 }
 
+const FOREIGN_POLL_MS = 50;
+/**
+ * A warm pass found another process's live claim: wait (a cheap claim stat every `FOREIGN_POLL_MS`) until that claim is gone
+ * (released or expired), the freshness budget ends or the signal aborts. The claim is only observed, never taken here.
+ * See change: context-manager-kernel (review r9 B6).
+ */
+async function awaitForeignClaim(db: string, budgetMs: number, signal: AbortSignal): Promise<"released" | "timeout" | "cancelled"> {
+  const until = Date.now() + budgetMs;
+  do {
+    if (signal.aborted) return "cancelled";
+    const left = until - Date.now();
+    if (left <= 0) return "timeout";
+    await sleep(Math.min(FOREIGN_POLL_MS, left), signal);
+  } while (liveForeignClaim(db));
+  return signal.aborted ? "cancelled" : "released";
+}
+
 /** A root appeared or vanished since the last pass (a stat of the root directories, no walk): the read reconciles first (drops the gone roots, refreshes the survivors' graph). */
 function noteRootChange(sh: Shared, target: LessonsTarget): void {
   if (sh.rootsSig !== undefined && sh.rootsSig !== rootsSig(target)) sh.dirty = true;
@@ -919,6 +939,12 @@ async function ensureFresh(sh: Shared, call: ScopeCall, mode: "always" | "if-emp
     if (!job) return { status: "fresh" };
     job.interested.add(owner);
     const { wait, end } = await waitJob(job, Math.max(0, budget - (Date.now() - t0)), signal);
+    if (wait === "foreign" && end?.kind === "foreign" && end.warm) {
+      // another process runs a warm pass (the job marked the db dirty): await its release within the budget, then run our own pass (the recheck)
+      const waited = await awaitForeignClaim(sh.db, Math.max(0, budget - (Date.now() - t0)), signal);
+      if (waited === "released") continue;
+      return waited === "cancelled" ? { status: "cancelled" } : { status: "stale" };
+    }
     if (wait !== "done") return verdict(wait, end, sh.db);
     ses.synced.add(sh.db);
     const done = passVerdict(sh, t0, budget);

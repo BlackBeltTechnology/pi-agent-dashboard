@@ -56,14 +56,14 @@ const identity = (dbPath: string): string | null => {
 
 /** The cached handle (identity-validated), or an empty in-memory store when the database vanished
  *  between the session's existence check and this open (not cached, not an error). */
-function storeFor(dbPath: string): SqliteFtsStore {
+function storeFor(dbPath: string, seam?: { beforeOpen?: () => void }): SqliteFtsStore {
   const id = identity(dbPath);
   const hit = stores.get(dbPath);
   if (hit) {
     if (id !== null && hit.id === id) return hit.store;
     close(dbPath); // displaced (or removed) since it was opened
   }
-  const opened = id === null ? null : SqliteFtsStore.openExisting(dbPath);
+  const opened = id === null ? null : SqliteFtsStore.openExisting(dbPath, seam);
   if (opened) {
     stores.set(dbPath, { store: opened, id: id as string }); // identity read BEFORE the open: a replacement racing the open only costs one extra reopen
     return opened;
@@ -101,9 +101,9 @@ export function runQuery(store: SqliteFtsStore, req: QueryRequest, seam?: { afte
   return renderFetch(resolveFetch(store, roots, req.arg, req.section), req.arg, req.section, req.hint);
 }
 
-export function handle(req: QueryRequest): unknown {
+export function handle(req: QueryRequest, seam?: { beforeOpen?: () => void }): unknown {
   if (req.op !== "search" && req.op !== "fetch") throw new Error(`kb query worker: unknown op ${(req as { op?: unknown }).op}`);
-  return runQuery(storeFor(req.dbPath), req);
+  return runQuery(storeFor(req.dbPath, seam), req);
 }
 
 /** Release one database's connection (worktree removal). Unknown path → no-op. */
