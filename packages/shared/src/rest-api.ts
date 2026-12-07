@@ -173,8 +173,6 @@ export interface PiSettingsReadResponse {
   themes: string[];
   /** Plain-text API keys left in settings.json, masked. */
   legacyCredentials: PiLegacyCredential[];
-  /** The server's home folder: the JSON editor shows it as `~/` (display only). */
-  home?: string;
 }
 
 /**

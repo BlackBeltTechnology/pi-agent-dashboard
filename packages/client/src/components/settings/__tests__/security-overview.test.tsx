@@ -80,16 +80,6 @@ describe("19.100 AE100 trust presets preview and write together on Save", () => 
     expect((screen.getByTestId("save-btn") as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByTestId("settings-save-invalid").textContent).toContain("Set up sign-in first");
   });
-
-  it("PI_DASHBOARD_HOST_GATE set: preview says Set by environment and no hostGate is written", async () => {
-    config = { ...baseConfig, hostGateEnvOverride: "enforce" };
-    await open();
-    fireEvent.click(screen.getByTestId("preset-phone"));
-    expect(within(screen.getByTestId("preview-host-check")).getByText("Set by environment")).toBeTruthy();
-    fireEvent.click(await screen.findByTestId("save-btn"));
-    await waitFor(() => expect(puts()).toHaveLength(1));
-    expect(puts()[0].body.hostGate).toBeUndefined();
-  });
 });
 
 describe("19.192 AE192 trust presets write together", () => {
@@ -107,7 +97,7 @@ describe("19.192 AE192 trust presets write together", () => {
     expect(body.allowedHosts).toBeUndefined();
   });
   it("AE192: on a 500 the Save bar shows the error and the In use pill stays on the saved preset", async () => {
-    config = { ...baseConfig, ...signedIn };
+    config = { ...baseConfig, ...signedIn, hostGate: { mode: "report" }, tunnel: { enabled: true } };
     (globalThis.fetch as unknown as ReturnType<typeof vi.fn>).mockImplementation((url: string, init?: any) => {
       calls.push({ url, method: init?.method, body: init?.body ? JSON.parse(init.body) : undefined });
       if (url === "/api/config" && init?.method === "PUT") return Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({ success: false, error: "boom" }) });
@@ -121,7 +111,16 @@ describe("19.192 AE192 trust presets write together", () => {
     fireEvent.click(await screen.findByTestId("save-btn"));
     await waitFor(() => expect(puts()).toHaveLength(1));
     await waitFor(() => expect(screen.getByTestId("settings-save-bar").textContent).toMatch(/boom|fail|error/i));
-    expect(within(screen.getByTestId("preset-local")).getByText("In use")).toBeTruthy();
+    expect(within(screen.getByTestId("preset-anywhere")).getByText("In use")).toBeTruthy();
+    expect(within(screen.getByTestId("preset-phone")).queryByText("In use")).toBeNull();
+    expect(screen.getByTestId("preset-preview")).toBeTruthy();
+    expect(screen.getByTestId("preset-phone").getAttribute("aria-checked")).toBe("true");
+    const body = puts()[0].body;
+    expect(body.bindHost).toBe("0.0.0.0");
+    expect(body.hostGate).toEqual({ mode: "enforce" });
+    expect(body.network).toMatchObject({ trustMode: "pair" });
+    expect(body.tunnel).toMatchObject({ enabled: false });
+    expect(body.allowedHosts).toBeUndefined();
   });
 });
 

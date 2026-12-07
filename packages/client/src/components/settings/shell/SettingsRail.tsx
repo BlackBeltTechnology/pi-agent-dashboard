@@ -4,6 +4,7 @@ import { Icon } from "@mdi/react";
 import type { ReactNode } from "react";
 import { useI18n } from "../../../lib/i18n/i18n.js";
 import { useGetStarted } from "../../setup/useGetStarted.js";
+import type { SharedCatalogue } from "../../setup/useSetupState.js";
 import type { RailBadge, RailItem, RailModel } from "./rail-model.js";
 
 /**
@@ -46,7 +47,7 @@ export function RailBadgePill({ badge, descId }: { badge: RailBadge; descId: str
   );
 }
 
-export function SettingsRail({ model, activeKey, dirtyPages, search, searching, onNavigate, addonsOpen, addonsForcedOpen, onToggleAddons, savedDefaultModel }: {
+export function SettingsRail({ model, activeKey, dirtyPages, search, searching, onNavigate, addonsOpen, addonsForcedOpen, onToggleAddons, savedDefaultModel, catalogue }: {
   model: RailModel;
   /** The one active item (`pageId` or `plugins/<id>`); never more than one. */
   activeKey: string;
@@ -60,9 +61,11 @@ export function SettingsRail({ model, activeKey, dirtyPages, search, searching, 
   onToggleAddons: () => void;
   /** Saved `defaultModel`, so "Get started" follows a save without a reload. */
   savedDefaultModel?: string | null;
+  /** The panel's model catalogue, shared with the Get started probe. */
+  catalogue?: SharedCatalogue;
 }) {
   const { t } = useI18n();
-  const getStarted = useGetStarted(savedDefaultModel);
+  const getStarted = useGetStarted(savedDefaultModel, catalogue);
   const addonDirty = model.addons.items.some((i) => dirtyPages.has(i.key));
 
   const itemButton = (item: RailItem, extraClass = "") => {

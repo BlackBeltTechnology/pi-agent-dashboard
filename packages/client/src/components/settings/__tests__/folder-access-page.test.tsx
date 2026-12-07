@@ -130,10 +130,13 @@ describe("AE152 Stop asking always ends by itself", () => {
     const now = Date.now();
     yoloStatus.publish({ available: true, durationsMinutes: [15, 30, 60], session: { source: "operator", activatedAt: now, expiresAt: now + 15 * 60_000, unscoped: false, roots: [{ path: DASH, addedAt: now }] } });
     const { StopAskingSection } = await import("../pages/StopAskingSection.js");
-    render(<StopAskingSection base={DASH} durations={[15, 30, 60]} available />);
+    const { YoloComposerStrip } = await import("../../access-grant/YoloIndicators.js");
+    render(<><YoloComposerStrip cwd={DASH} /><StopAskingSection base={DASH} durations={[15, 30, 60]} available /></>);
     expect(screen.getByTestId("yolo-running").textContent).toContain("15:00");
+    expect(screen.getByTestId("yolo-composer-strip")).toBeTruthy();
     await act(async () => { vi.advanceTimersByTime(15 * 60_000 + 1500); });
     expect(screen.queryByTestId("yolo-running")).toBeNull();
+    expect(screen.queryByTestId("yolo-composer-strip")).toBeNull();
     expect(screen.getByTestId("yolo-go")).toBeTruthy();
     expect(sentTo("DELETE", "/api/access/yolo")).toHaveLength(0);
   });

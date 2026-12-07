@@ -58,6 +58,8 @@ function showEscapes(text: string): string {
 }
 
 const REMEMBER_CHOICES = [0, 5, 15, 60];
+/** Untouched choice: send nothing, so the configured `cacheMinutes` applies. */
+const USE_SETTING = "setting";
 const rememberLabel = (m: number) => (m === 0 ? "Don't remember" : m === 60 ? "1 hour" : `${m} minutes`);
 
 type FormError = "empty" | "tooLong" | "connection" | null;
@@ -78,11 +80,9 @@ export function SudoCredentialDialog({
   const { sessionId, callId } = request;
   const [password, setPassword] = useState("");
   const [error, setError] = useState<FormError>(null);
-  // "Remember for": never above the operator's `cacheMinutes`; preselects that value.
-  const cap = request.cacheMinutes;
-  const rememberChoices = cap === undefined ? [] : [...new Set([...REMEMBER_CHOICES.filter((m) => m <= cap), cap])].sort((a, b) => a - b);
-  const [remember, setRemember] = useState(cap ?? 0);
-  const endsAt = remember > 0 ? new Date(Date.now() + remember * 60_000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : null;
+  // "Remember for": fixed choices; the server and bridge clamp the answer to min(cacheMinutes, 60).
+  const [remember, setRemember] = useState<number | typeof USE_SETTING>(USE_SETTING);
+  const endsAt = typeof remember === "number" && remember > 0 ? new Date(Date.now() + remember * 60_000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : null;
   const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const settledRef = useRef(false);
@@ -100,7 +100,7 @@ export function SudoCredentialDialog({
     if (settledRef.current) return;
     if (password.length === 0) return setError("empty");
     if (password.length > SUDO_CREDENTIAL_MAX_PASSWORD_LENGTH) return setError("tooLong");
-    const verdict = send({ type: "sudo_credential_response", sessionId, callId, password, ...(cap === undefined ? {} : { rememberMinutes: remember }) });
+    const verdict = send({ type: "sudo_credential_response", sessionId, callId, password, ...(remember === USE_SETTING ? {} : { rememberMinutes: remember }) });
     if (verdict.status !== "handed") return setError("connection");
     settledRef.current = true;
     setPassword("");
@@ -218,7 +218,7 @@ export function SudoCredentialDialog({
               {t("sudo.submit", undefined, "Send")}
             </button>
           </div>
-          {rememberChoices.length > 0 && (
+          {(
             <div data-testid="sudo-remember" className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
               <label htmlFor={`${titleId}-remember`} className="font-semibold">{t("sudo.rememberFor", undefined, "Remember for")}</label>
               <select
@@ -226,12 +226,13 @@ export function SudoCredentialDialog({
                 data-testid="sudo-remember-select"
                 className="bg-[var(--bg-primary)] border border-[var(--border-secondary)] rounded px-2 py-1 text-sm text-[var(--text-primary)]"
                 value={remember}
-                onChange={(e) => setRemember(Number(e.target.value))}
+                onChange={(e) => setRemember(e.target.value === USE_SETTING ? USE_SETTING : Number(e.target.value))}
               >
-                {rememberChoices.map((m) => <option key={m} value={m}>{rememberLabel(m)}</option>)}
+                <option value={USE_SETTING}>{t("sudo.useMySetting", undefined, "Use my setting")}</option>
+                {REMEMBER_CHOICES.map((m) => <option key={m} value={m}>{rememberLabel(m)}</option>)}
               </select>
               <span data-testid="sudo-remember-note" className={endsAt ? "text-[var(--severity-warning-fg)]" : ""}>
-                {endsAt ? `Ends at ${endsAt}. Ask again after that.` : "pi asks every time."}
+                {remember === USE_SETTING ? "As set in Security & access › Secrets." : endsAt ? `Ends at ${endsAt}. Ask again after that.` : "pi asks every time."}
               </span>
             </div>
           )}

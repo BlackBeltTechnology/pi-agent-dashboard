@@ -977,7 +977,7 @@ export type RuntimeUpdateMessage =
  * is rejected `bad_request` by the server — no upward coercion.
  * See change: add-session-scoped-init-trust.
  */
-export type WorktreeInitTrustScope = "session" | "project" | "once";
+export type WorktreeInitTrustScope = "session" | "project";
 
 export interface WorktreeInitProgressMessage {
   type: "worktree_init_progress";
@@ -1279,8 +1279,6 @@ export interface SudoCredentialRequestBrowserMessage {
   commands: string[];
   prompt: string;
   promptTruncated?: number;
-  /** Operator's configured `cacheMinutes` (0..60): the longest "Remember for" the dialog may offer. */
-  cacheMinutes?: number;
 }
 
 export interface SudoCredentialDismissBrowserMessage {

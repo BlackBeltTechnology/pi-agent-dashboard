@@ -126,6 +126,7 @@ export const RESERVED_LABEL_TRANSLATIONS: Readonly<Record<string, readonly strin
   "settings.groupAddons": ["附加组件", "Kiegészítők"],
   "settings.groupResources": ["资源", "Erőforrások"],
   "settings.groupAdvanced": ["高级", "Speciális"],
+  "settings.getStarted": [],
   "settings.groupExtend": [],
   "settings.groupWorkspace": [],
   "settings.groupSecurityAccess": [],

@@ -56,6 +56,18 @@ describe("19.123 AE123 add-on pages: needs-setup, one header", () => {
     expect(screen.getByTestId("plugin-page-missing-requirements")).toBeTruthy();
   });
 
+  it("ready: 'Hermes is installed and running.' sits above the fields; an add-on with no install requirement shows none", () => {
+    const { unmount } = render(<PluginSettingsPage row={row("hermes-memory", "Hermes", { requirements: { piExtensions: [{ name: "pi-hermes-memory", satisfied: true }], binaries: [], services: [], paths: [] } })} toggle={toggle()} />);
+    const note = screen.getByTestId("ready-note");
+    expect(note.textContent).toContain("Hermes is installed and running.");
+    const body = screen.getByTestId("plugin-page-body-hermes-memory");
+    expect(note.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByTestId("needs-setup")).toBeNull();
+    unmount();
+    render(<PluginSettingsPage row={row("quota", "Provider quota")} toggle={toggle()} />);
+    expect(screen.queryByTestId("ready-note")).toBeNull();
+  });
+
   it("set up: no setup card, the plugin body is mounted", () => {
     render(<PluginSettingsPage row={row("hermes-memory", "Hermes")} toggle={toggle()} />);
     expect(screen.queryByTestId("needs-setup")).toBeNull();

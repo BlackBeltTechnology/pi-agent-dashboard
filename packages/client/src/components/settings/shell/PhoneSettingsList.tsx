@@ -4,6 +4,7 @@ import { Icon } from "@mdi/react";
 import { type ReactNode, useState } from "react";
 import { useI18n } from "../../../lib/i18n/i18n.js";
 import { useGetStarted } from "../../setup/useGetStarted.js";
+import type { SharedCatalogue } from "../../setup/useSetupState.js";
 import type { RailItem, RailModel } from "./rail-model.js";
 import { RailBadgePill } from "./SettingsRail.js";
 
@@ -11,7 +12,7 @@ import { RailBadgePill } from "./SettingsRail.js";
 export const PHONE_ADDON_PREVIEW = 5;
 
 /** Phone: grouped list (rows ≥ 44 px, group headings kept). Tapping a row opens the page full width. */
-export function PhoneSettingsList({ model, dirtyPages, search, searching, onOpen, onBackToApp, savedDefaultModel }: {
+export function PhoneSettingsList({ model, dirtyPages, search, searching, onOpen, onBackToApp, savedDefaultModel, catalogue }: {
   model: RailModel;
   dirtyPages: ReadonlySet<string>;
   /** The search box + its results (`RailSearch`); results replace the list while `searching`. */
@@ -21,9 +22,11 @@ export function PhoneSettingsList({ model, dirtyPages, search, searching, onOpen
   onBackToApp: () => void;
   /** Saved `defaultModel`, so "Get started" follows a save without a reload. */
   savedDefaultModel?: string | null;
+  /** The panel's model catalogue, shared with the Get started probe. */
+  catalogue?: SharedCatalogue;
 }) {
   const { t } = useI18n();
-  const getStarted = useGetStarted(savedDefaultModel);
+  const getStarted = useGetStarted(savedDefaultModel, catalogue);
   const [showAll, setShowAll] = useState(false);
   const row = (it: RailItem) => (
     <li key={it.key}>

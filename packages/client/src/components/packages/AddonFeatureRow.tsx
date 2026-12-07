@@ -7,6 +7,7 @@
  * See change: addons-hub-feature-catalog (spec: addons-feature-catalog ›
  * The Installed tab SHALL render one row per feature).
  */
+import { SettingsActionError } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type { AddonFeature, AddonPackagePart } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import {
 	mdiAlertCircle,
@@ -21,6 +22,7 @@ import { Icon } from "@mdi/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { featurePartChips, isLocalSourceFeature, originBadgeLabel, partLocalDescription } from "../../lib/addons/addon-feature-helpers.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
+import { ConfirmDialog } from "../settings/kit/index.js";
 import { rowAnchorId } from "./AddonToggleConfirm.js";
 import { PartChip, partLabel } from "./PartChip.js";
 
@@ -30,6 +32,8 @@ export interface AddonFeatureRowProps {
 	updates: ReadonlySet<string>;
 	/** Per-source operation state from the package queue. */
 	statusFor: (source: string) => string;
+	/** Per-source operation message; an errored op shows it under the row. */
+	messageFor?: (source: string) => string;
 	/** The switch is busy (dry run / toggle in flight). */
 	toggling: boolean;
 	error?: string;
@@ -61,6 +65,7 @@ export function AddonFeatureRow(props: AddonFeatureRowProps) {
 	const [expanded, setExpanded] = useState(false);
 	const [menuOpen, setMenuOpen] = useState(false);
 	const [resetFor, setResetFor] = useState<AddonPackagePart | null>(null);
+	const [uninstallFor, setUninstallFor] = useState<AddonPackagePart | null>(null);
 	const menuRef = useRef<HTMLDivElement | null>(null);
 	const panelId = useId();
 	const descId = useId();
@@ -246,7 +251,7 @@ export function AddonFeatureRow(props: AddonFeatureRowProps) {
 													</MenuItem>
 												)}
 												{f.kind !== "core" && (
-													<MenuItem danger onClick={() => { setMenuOpen(false); props.onUninstall(p.source); }}>
+													<MenuItem danger onClick={() => { setMenuOpen(false); setUninstallFor(p); }}>
 														{label(i18nT("packages.uninstall", undefined, "Uninstall"), p)}
 													</MenuItem>
 												)}
@@ -275,6 +280,19 @@ export function AddonFeatureRow(props: AddonFeatureRowProps) {
 					<Icon path={mdiAlertCircle} size={0.4} className="flex-shrink-0 mt-0.5" />
 					<span>{error}</span>
 				</div>
+			)}
+			{f.packages.map((p) => {
+				const msg = statusFor(p.source) === "error" ? props.messageFor?.(p.source) : undefined;
+				return msg ? <SettingsActionError key={p.source} id={`addon-err-${f.id}`} testId="addon-action-error">{msg}</SettingsActionError> : null;
+			})}
+			{uninstallFor && (
+				<ConfirmDialog
+					title={`Uninstall ${multi ? partName(uninstallFor) : f.displayName}?`}
+					body="It stops working right away and its files are removed. Install it again from Browse."
+					confirmLabel="Uninstall"
+					onCancel={() => setUninstallFor(null)}
+					onConfirm={() => { const src = uninstallFor.source; setUninstallFor(null); props.onUninstall(src); }}
+				/>
 			)}
 			{resetFor && (
 				<div className="mt-1 px-2 py-1.5 rounded border border-[var(--border-secondary)] bg-[var(--bg-secondary)] text-[11px]" data-testid={`addon-reset-confirm-${f.id}`}>

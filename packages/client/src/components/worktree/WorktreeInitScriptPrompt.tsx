@@ -12,7 +12,7 @@ import { getApiBase } from "../../lib/api/api-context.js";
 import type { WorktreeInitHook } from "../../lib/git/git-api.js";
 import { Switch } from "../settings/kit/Switch.js";
 
-export type InitChoice = "once" | "always" | "never";
+export type InitChoice = "session" | "always" | "never";
 
 const CODE = "block rounded bg-[var(--bg-tertiary)] px-2 py-1 font-mono text-[12px] break-all text-[var(--text-primary)]";
 const baseName = (p: string) => p.replace(/\/+$/, "").split("/").pop() || p;
@@ -31,7 +31,7 @@ function scriptFile(cwd: string, hook: WorktreeInitHook): { rel: string; abs: st
 export function WorktreeInitScriptPrompt({ cwd, hook, onChoose, onClose }: {
   cwd: string;
   hook: WorktreeInitHook;
-  /** `trust`: the "Trust this folder" switch (never set for "once"). */
+  /** `trust`: the "Trust this folder" switch (only used with "Always for this folder"). */
   onChoose: (choice: InitChoice, trust: boolean) => void;
   onClose: () => void;
 }) {
@@ -79,14 +79,14 @@ export function WorktreeInitScriptPrompt({ cwd, hook, onChoose, onClose }: {
         <Switch checked={trust} onChange={setTrust} label="Trust this folder" />
       </div>
       <dl data-testid="hook-durations" className="flex flex-col gap-1 text-[12px] text-[var(--text-secondary)]">
-        <div><dt className="inline font-semibold text-[var(--text-primary)]">Run once: </dt><dd className="inline">runs it now, asks again next time.</dd></div>
+        <div><dt className="inline font-semibold text-[var(--text-primary)]">This session: </dt><dd className="inline">runs it now and every time until the dashboard restarts.</dd></div>
         <div><dt className="inline font-semibold text-[var(--text-primary)]">Always for this folder: </dt><dd className="inline">runs it every time, until you change it in Folder settings.</dd></div>
         <div><dt className="inline font-semibold text-[var(--text-primary)]">Don't run: </dt><dd className="inline">skips it this time, asks again next time.</dd></div>
       </dl>
       <Dialog.Footer>
         <Dialog.Cancel onClick={() => onChoose("never", false)} testId="hook-never">Don't run</Dialog.Cancel>
         <Dialog.Action intent="neutral" onClick={() => onChoose("always", trust)} testId="hook-always">Always for this folder</Dialog.Action>
-        <Dialog.Action intent="primary" onClick={() => onChoose("once", false)} testId="hook-once">Run once</Dialog.Action>
+        <Dialog.Action intent="primary" onClick={() => onChoose("session", false)} testId="hook-session">This session</Dialog.Action>
       </Dialog.Footer>
     </Dialog>
   );

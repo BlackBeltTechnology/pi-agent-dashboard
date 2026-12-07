@@ -1,11 +1,11 @@
 /**
  * Presentational editor pane for Agent instructions: file path + scope badge, an Edit | Preview switch
- * and a ⋮ menu (Copy path, Delete file…); the changed-on-disk warning, the read-only Global line with
+ * and a ⋮ menu (Copy path); the changed-on-disk warning, the read-only Global line with
  * "Edit in Global", the lazy Monaco markdown buffer (or the rendered Preview) and the line count. No
  * Save button: edits feed the Save bar (the page owns the state). See change: redesign-settings-ux-and-onboarding (12.4, 16.4).
  */
 import { SettingsNotice, SettingsStatusPill } from "@blackbelt-technology/dashboard-plugin-runtime";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense } from "react";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { copyText } from "../../lib/util/clipboard.js";
 import { BTN, HelpTip, OverflowMenu, Segmented } from "../settings/kit/index.js";
@@ -15,10 +15,9 @@ import type { InstructionEntry } from "./InstructionsFileList.js";
 const MarkdownEditor = lazy(() => import("../editor-pane/MarkdownEditor.js").then((m) => ({ default: m.MarkdownEditor })));
 const MarkdownContent = lazy(() => import("../preview/MarkdownContent.js").then((m) => ({ default: m.MarkdownContent })));
 
-const baseName = (p: string) => p.split("/").pop() ?? p;
 const LOADING = <div className="p-4 text-sm text-[var(--text-tertiary)]">{i18nT("common.loading2", undefined, "Loading…")}</div>;
 
-export function InstructionsEditorPane({ entry, value, loading, readError, errorText, readOnly, dirty, stale, preview, onPreview, onChange, onReload, onDelete, onEditInGlobal }: {
+export function InstructionsEditorPane({ entry, value, loading, readError, errorText, readOnly, dirty, stale, preview, onPreview, onChange, onReload, onEditInGlobal }: {
   entry: InstructionEntry;
   value: string;
   loading: boolean;
@@ -32,11 +31,8 @@ export function InstructionsEditorPane({ entry, value, loading, readError, error
   onPreview: (on: boolean) => void;
   onChange: (v: string) => void;
   onReload: () => void;
-  onDelete: () => void;
   onEditInGlobal: () => void;
 }) {
-  const [confirm, setConfirm] = useState(false);
-  const name = baseName(entry.relPath);
   const lines = value.split("\n").length;
   return (
     <div className="min-w-0 flex-1" data-testid="ai-editor">
@@ -59,7 +55,6 @@ export function InstructionsEditorPane({ entry, value, loading, readError, error
             label={entry.relPath}
             actions={[
               { label: i18nT("instructions.copyPath", undefined, "Copy path"), onSelect: () => { void copyText(entry.path); } },
-              { label: i18nT("instructions.deleteFile", undefined, "Delete file…"), danger: true, onSelect: () => setConfirm(true) },
             ]}
           />
         )}
@@ -76,13 +71,6 @@ export function InstructionsEditorPane({ entry, value, loading, readError, error
         </div>
       )}
       {errorText && <div role="alert" data-testid="ai-error" className="mb-2 text-[12px] text-[var(--severity-error-fg)]">{errorText}</div>}
-      {confirm && (
-        <div role="alertdialog" aria-label={`Delete ${name}`} data-testid="ai-confirm" className="mb-2 flex flex-wrap items-center gap-2 rounded-md border border-[var(--severity-error-border)] bg-[var(--bg-secondary)] px-3 py-2 text-[13px] text-[var(--text-primary)]">
-          <span className="flex-1">{i18nT("instructions.deleteAsk", { name }, `Delete ${name}? pi stops reading it.`)}</span>
-          <button type="button" className={BTN} onClick={() => setConfirm(false)}>{i18nT("common.cancel", undefined, "Cancel")}</button>
-          <button type="button" data-testid="ai-confirm-delete" className={`${BTN} text-[var(--severity-error-fg)]`} onClick={() => { setConfirm(false); onDelete(); }}>{i18nT("common.delete", undefined, "Delete")}</button>
-        </div>
-      )}
       {readOnly && (
         <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px] text-[var(--text-secondary)]" data-testid="ai-readonly">
           <span className="flex-1">{i18nT("instructions.readOnlyGlobal", undefined, "Comes from Global, so it is read-only here.")}</span>

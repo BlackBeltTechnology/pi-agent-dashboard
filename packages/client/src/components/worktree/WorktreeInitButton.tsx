@@ -155,7 +155,7 @@ export function WorktreeInitButton({ cwd, status: externalStatus, onStatusChange
             setConfirm(null);
             if (choice === "never") return setNotice("Not run. Review it again any time.");
             if (choice === "always") setNotice("The setup script runs for new worktrees here. Change this in Folder settings.");
-            void doRun(hash, choice === "once" ? "once" : "project", choice === "always" ? trust : undefined);
+            void doRun(hash, choice === "session" ? "session" : "project", choice === "always" ? trust : undefined);
           }}
         />
       )}

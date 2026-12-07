@@ -64,11 +64,6 @@ export interface StartWorktreeInitOptions {
   requestId?: string;
   /** Return `already_running` instead of restarting when the registry holds a running run for `cwd`. */
   skipIfRunning?: boolean;
-  /**
-   * "Run once": treat the hook as trusted for THIS call only when its current hash equals this value.
-   * Records nothing in either trust store, so the next run asks again.
-   */
-  trustOnceHash?: string;
 }
 
 export type StartWorktreeInitResult =
@@ -81,14 +76,14 @@ export type StartWorktreeInitResult =
 
 /** `cwd` must be a canonical (admitted / worktree) checkout path: it keys the registry and the gate cache. */
 export async function startWorktreeInit(cwd: string, opts: StartWorktreeInitOptions = {}): Promise<StartWorktreeInitResult> {
-  const { registry, requestId, skipIfRunning, trustOnceHash } = opts;
+  const { registry, requestId, skipIfRunning } = opts;
   const redact = (text: unknown) => redactGitText(text, { root: cwd });
   const configRoot = resolveConfigRoot(cwd);
   if (!configRoot) return { status: "no_hook" };
   const hook = readInitHook(configRoot);
   if (!hook) return { status: "no_hook" };
   const hash = hookDefHash(hook);
-  if (trustOnceHash !== hash && !isTrusted(configRoot, hash)) {
+  if (!isTrusted(configRoot, hash)) {
     // Echo the hash so the client confirms with `confirmHash` without re-implementing the canonical hash.
     return { status: "untrusted", hook, hash };
   }

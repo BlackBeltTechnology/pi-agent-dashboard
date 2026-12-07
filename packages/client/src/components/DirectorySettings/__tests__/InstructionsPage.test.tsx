@@ -1,6 +1,6 @@
 /**
  * Agent instructions (Settings + Folder settings): instruction files only, drafts per file, Save bar,
- * Create AGENTS.md, read-only Global files, `?file=` URL, changed-on-disk warning, failed save.
+ * empty state (no create / add / delete), read-only Global files, `?file=` URL, changed-on-disk warning, failed save.
  * See change: redesign-settings-ux-and-onboarding (tasks 12.4, 16.4, 16.5; scenarios 19.57-19.62, 19.164, 19.198).
  */
 import { type RegisteredSource, SettingsDraftProvider, type SettingsDraftRegistry } from "@blackbelt-technology/dashboard-plugin-runtime/host";
@@ -25,14 +25,13 @@ const GLOBAL_FILES = ["AGENTS.md", "SYSTEM.md", "skills/review/SKILL.md"];
 
 interface Disk { [absPath: string]: { content: string; mtime: number } }
 
-/** A fake server: candidates per scope, md-read from `disk`, write/delete recorded. */
+/** A fake server: candidates per scope, md-read from `disk`, writes recorded. */
 function mockServer(opts: { folder?: string[]; global?: string[]; writeStatus?: number; disk?: Disk } = {}) {
   const disk: Disk = opts.disk ?? {};
   for (const r of opts.folder ?? FOLDER_FILES) disk[`/repo/${r}`] ??= { content: `# folder ${r}`, mtime: 111 };
   for (const r of opts.global ?? GLOBAL_FILES) disk[`/home/.pi/agent/${r}`] ??= { content: `# global ${r}`, mtime: 111 };
   const reads: string[] = [];
   const writes: Array<Record<string, unknown>> = [];
-  const deletes: Array<Record<string, unknown>> = [];
   const fetchMock = vi.fn((url: unknown, init?: { method?: string; body?: string }) => {
     const u = String(url);
     const ok = (data: unknown) => Promise.resolve({ status: 200, ok: true, json: () => Promise.resolve({ success: true, data }) });
@@ -55,16 +54,10 @@ function mockServer(opts: { folder?: string[]; global?: string[]; writeStatus?: 
       disk[body.path] = { content: body.content, mtime: 222 };
       return ok({ mtime: 222 });
     }
-    if (u.includes("/api/file/delete")) {
-      const body = JSON.parse(init!.body!);
-      deletes.push(body);
-      delete disk[body.path];
-      return ok({});
-    }
     return Promise.resolve({ status: 404, json: () => Promise.resolve({ success: false }) });
   });
   vi.stubGlobal("fetch", fetchMock);
-  return { disk, reads, writes, deletes, fetchMock };
+  return { disk, reads, writes, fetchMock };
 }
 
 afterEach(() => {
@@ -169,19 +162,15 @@ describe("Agent instructions — read-only Global file (19.60 AE60)", () => {
   });
 });
 
-describe("Agent instructions — Create AGENTS.md (19.61 AE61)", () => {
-  it("AE61: an empty folder offers the line and the primary action; Create opens a starter, unsaved, with no write; Discard returns the empty state", async () => {
+describe("Agent instructions — empty state (19.61 AE61)", () => {
+  it("AE61: an empty folder says there is no AGENTS.md yet; no create / add action, no write", async () => {
     window.history.replaceState(null, "", FOLDER_URL);
     const server = mockServer({ folder: [], global: [] });
     render(<InstructionsPage cwd="/repo" />);
     expect((await screen.findByTestId("ai-empty")).textContent).toContain("No AGENTS.md in repo yet");
-    fireEvent.click(screen.getByTestId("ai-create"));
-    const ta = (await screen.findByTestId("monaco")) as HTMLTextAreaElement;
-    expect(ta.value).toMatch(/^# repo/);
-    expect(screen.getByTestId("settings-save-bar").textContent).toContain("1 unsaved change");
+    expect(screen.queryByTestId("ai-create")).toBeNull();
+    expect(screen.queryByTestId("ai-add")).toBeNull();
     expect(server.writes).toHaveLength(0);
-    fireEvent.click(screen.getByTestId("discard-btn"));
-    await screen.findByTestId("ai-empty");
     expect(screen.queryByTestId("settings-save-bar")).toBeNull();
   });
 
@@ -190,37 +179,12 @@ describe("Agent instructions — Create AGENTS.md (19.61 AE61)", () => {
     mockServer({ folder: [], global: [] });
     render(<InstructionsPage />);
     expect((await screen.findByTestId("ai-empty")).textContent).toContain("No global instructions yet");
-  });
-
-  it("saving a created file writes it with create:true", async () => {
-    window.history.replaceState(null, "", FOLDER_URL);
-    const server = mockServer({ folder: [], global: [] });
-    render(<InstructionsPage cwd="/repo" />);
-    fireEvent.click(await screen.findByTestId("ai-create"));
-    await screen.findByTestId("monaco");
-    fireEvent.click(screen.getByTestId("save-btn"));
-    await waitFor(() => expect(server.writes).toHaveLength(1));
-    expect(server.writes[0]).toMatchObject({ cwd: "/repo", path: "/repo/AGENTS.md", create: true });
-  });
-
-  it("Add a file validates the name for the scope", async () => {
-    window.history.replaceState(null, "", FOLDER_URL);
-    mockServer();
-    render(<InstructionsPage cwd="/repo" />);
-    await screen.findByTestId("monaco");
-    fireEvent.click(screen.getByTestId("ai-add"));
-    fireEvent.change(screen.getByTestId("ai-add-input"), { target: { value: "README.md" } });
-    fireEvent.click(screen.getByTestId("ai-add-confirm"));
-    expect(screen.getByTestId("ai-add-error").textContent).toMatch(/AGENTS\.md/);
-    fireEvent.change(screen.getByTestId("ai-add-input"), { target: { value: "packages/client/AGENTS.md" } });
-    fireEvent.click(screen.getByTestId("ai-add-confirm"));
-    await waitFor(() => expect(row("folder", "packages-client-agents-md")).toBeTruthy());
-    expect(screen.getByTestId("settings-save-bar").textContent).toContain("1 unsaved change");
+    expect(screen.queryByTestId("ai-create")).toBeNull();
   });
 });
 
-describe("Agent instructions — edit, Preview, Delete (19.62 AE62)", () => {
-  it("AE62: typing joins the Save bar with the row dot and '· changed, not saved'; Preview shows the draft; Delete asks first", async () => {
+describe("Agent instructions — edit, Preview (19.62 AE62)", () => {
+  it("AE62: typing joins the Save bar with the row dot and '· changed, not saved'; Preview shows the draft; the ⋮ menu offers Copy path only", async () => {
     window.history.replaceState(null, "", "/settings/agent-instructions?file=SYSTEM.md");
     const server = mockServer();
     const sources = new Map<string, RegisteredSource>();
@@ -236,25 +200,12 @@ describe("Agent instructions — edit, Preview, Delete (19.62 AE62)", () => {
     expect((await screen.findByTestId("rendered-md")).textContent).toBe("# global SYSTEM.mdx");
     fireEvent.click(within(screen.getByTestId("ai-toolbar")).getByRole("radio", { name: "Edit" }));
     fireEvent.click(screen.getByRole("button", { name: "More actions for SYSTEM.md" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Delete file…" }));
-    expect(screen.getByTestId("ai-confirm").textContent).toContain("Delete SYSTEM.md? pi stops reading it.");
-    fireEvent.click(within(screen.getByTestId("ai-confirm")).getByRole("button", { name: "Cancel" }));
-    expect(server.deletes).toHaveLength(0);
+    expect(screen.getByRole("menuitem", { name: "Copy path" })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: "Delete file…" })).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
     // the shell's Save commits the draft
     await act(async () => { await sources.get("agent-instructions")!.commit(); });
     expect(server.writes[0]).toMatchObject({ path: "/home/.pi/agent/SYSTEM.md", mtime: 111 });
-  });
-
-  it("Delete file… → Delete removes it from disk and the list", async () => {
-    window.history.replaceState(null, "", `${FOLDER_URL}?file=packages/server/AGENTS.md`);
-    const server = mockServer();
-    render(<InstructionsPage cwd="/repo" />);
-    await screen.findByTestId("monaco");
-    fireEvent.click(screen.getByRole("button", { name: "More actions for packages/server/AGENTS.md" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Delete file…" }));
-    fireEvent.click(screen.getByTestId("ai-confirm-delete"));
-    await waitFor(() => expect(server.deletes).toEqual([{ cwd: "/repo", path: "/repo/packages/server/AGENTS.md" }]));
-    await waitFor(() => expect(screen.queryByTestId("ai-file-folder-packages-server-agents-md")).toBeNull());
   });
 
   it("an edit in one file survives switching to another (drafts per file)", async () => {

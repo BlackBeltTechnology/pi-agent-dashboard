@@ -189,7 +189,17 @@ describe("8b.2a / 8b.2c-d scope", () => {
     expect(ask(y, path.join(repo, "link"))).toBeNull();
   });
 
-  it("#E35 adding a root keeps the original expiry", async () => {
+  it("AF21: activating again while live adds the root and restarts the end time at now + the new length", async () => {
+    const y = yolo();
+    await y.activate({ durationMs: 15 * MIN, base: mk("repo") });
+    clock += 5 * MIN;
+    const r = await y.activate({ durationMs: 60 * MIN, base: mk("other") });
+    expect(r.ok).toBe(true);
+    expect(y.status()?.roots).toHaveLength(2);
+    expect(y.status()?.expiresAt).toBe(clock + 60 * MIN);
+  });
+
+  it("#E35 adding a root with addRoot keeps the original expiry", async () => {
     const y = yolo();
     const r = await y.activate({ durationMs: 15 * MIN, base: mk("repo") });
     const expires = r.ok ? r.session.expiresAt : -1;

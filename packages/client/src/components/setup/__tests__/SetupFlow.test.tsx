@@ -204,7 +204,8 @@ describe("setup flow", () => {
     expect((screen.getByTestId("setup-continue") as HTMLButtonElement).disabled).toBe(true);
     server.paired = [...server.paired, { id: "dana", label: "Dana's iPhone", source: "pairing" }];
     await waitFor(() => expect(screen.getByTestId("setup-pair-state").textContent).toContain("Dana's iPhone is paired."), { timeout: 4000 });
-    expect((screen.getByTestId("setup-continue") as HTMLButtonElement).disabled).toBe(false);
+    // The gate follows the pairing in a passive effect, so it can land a tick after the status text.
+    await waitFor(() => expect((screen.getByTestId("setup-continue") as HTMLButtonElement).disabled).toBe(false));
   });
 
   it("AE78: From anywhere pairs through the tunnel link only; tunnel off shows no view and Pair later", async () => {

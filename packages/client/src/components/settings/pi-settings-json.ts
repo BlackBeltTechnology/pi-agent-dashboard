@@ -1,38 +1,8 @@
 /**
- * Pure helpers for the pi settings JSON editor: `~/` display mapping (display only, saved paths stay
- * absolute), JSON parse errors as `line:col`, and Format. No React, no Monaco.
+ * Pure helpers for the pi settings JSON editor: JSON parse errors as `line:col`, and Format. No React, no Monaco.
  * See change: redesign-settings-ux-and-onboarding (task 14.2, pi-agent-settings-editor).
  */
 import { PI_SETTINGS_SCHEMA, splitPiSettingKey } from "@blackbelt-technology/pi-dashboard-shared/pi-settings-schema.js";
-
-/** Escape a string for a RegExp. */
-const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/**
- * Show `home` as `~` inside JSON string values: `<home>` → `~`, `<home>/x` → `~/x`. A different folder that merely
- * starts with the same characters (`/Users/danaX`) and paths outside home are left alone.
- */
-export function toDisplayPaths(text: string, home: string): string {
-  const h = home.replace(/\/+$/, "");
-  if (!h) return text;
-  return text.replace(new RegExp(`"${esc(h)}(?=/|")`, "g"), '"~');
-}
-
-/**
- * Inverse of `toDisplayPaths`, for saving: a `~` / `~/x` string becomes the absolute path again ONLY when the file
- * held that absolute path (`original`), so every string is written exactly as it was. A path the user typed as `~/x`
- * (or one that was `~/x` in the file) stays `~/x`: display only, never a rewrite.
- */
-export function fromDisplayPaths(text: string, original: string, home: string): string {
-  const h = home.replace(/\/+$/, "");
-  if (!h) return text;
-  const held = new Set<string>();
-  for (const m of original.matchAll(new RegExp(`"(${esc(h)}(?:/[^"\\\\]*)?)"`, "g"))) held.add(m[1]);
-  return text.replace(/"(~(?:\/[^"\\]*)?)"/g, (whole, shown: string) => {
-    const abs = `${h}${shown.slice(1)}`;
-    return held.has(abs) ? `"${abs}"` : whole;
-  });
-}
 
 export interface JsonErrorInfo {
   line: number;

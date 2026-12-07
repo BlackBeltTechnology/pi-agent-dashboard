@@ -59,6 +59,7 @@ const BUILT_IN_SETTINGS_LABELS: ReadonlyArray<readonly [string, string]> = [
   ["settings.groupAdvanced", "Advanced"],
   // The redesigned rail (change: redesign-settings-ux-and-onboarding). The retired labels above stay
   // reserved: an old bookmark or a translated label must not let an add-on impersonate a page.
+  ["settings.getStarted", "Get started"],
   ["settings.groupExtend", "Extend"],
   ["settings.groupWorkspace", "Workspace"],
   ["settings.groupSecurityAccess", "Security & access"],

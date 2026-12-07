@@ -45,6 +45,8 @@ export { NumberField, SelectField, TextField, ToggleField };
  */
 export function SettingsPanel(props: SettingsPanelProps) {
   const c = useSettingsController(props);
+  // The Get started probe reads this panel's catalogue instead of fetching its own.
+  const catalogue = useMemo(() => ({ models: c.catalogueModels, loading: c.catalogueLoading }), [c.catalogueModels, c.catalogueLoading]);
   const { t } = useI18n();
   const isPhone = useIsPhone();
   const [query, setQuery] = useState("");
@@ -248,6 +250,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
                 onOpen={openPage}
                 onBackToApp={c.requestBack}
                 savedDefaultModel={c.original ? c.original.defaultModel : undefined}
+                catalogue={catalogue}
               />
               {saveBar}
             </>
@@ -300,6 +303,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
                     addonsForcedOpen={c.pluginsForcedOpen}
                     onToggleAddons={() => c.setPluginsExpandedPref(!c.pluginsExpanded)}
                     savedDefaultModel={c.original ? c.original.defaultModel : undefined}
+                    catalogue={catalogue}
                   />
                 )}
                 {content}

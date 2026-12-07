@@ -394,6 +394,7 @@ export function UnifiedPackagesSection() {
 					feature={f}
 					updates={updatesAvailable}
 					statusFor={operations.statusFor}
+					messageFor={operations.messageFor}
 					toggling={toggle.busyId === f.id}
 					error={toggle.rowError?.featureId === f.id ? toggle.rowError.message : undefined}
 					locked={moveLocked}

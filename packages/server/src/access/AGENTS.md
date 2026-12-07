@@ -21,7 +21,6 @@ Files in this directory. One row per source file.
 | `denial-hold.ts` | The one call a denial site makes (task 6.1-6.3). `installGrantCoordinator` / `holdDenial(facts, target?)` +… → see `denial-hold.ts.AGENTS.md` |
 | `forbidden-subjects.ts` | Re-export shim → `@blackbelt-technology/pi-dashboard-shared/forbidden-subjects.js`. → see `forbidden-subjects.ts.AGENTS.md` |
 | `grant-coordinator.ts` | Joins a denial to the registry, the planes and the operator's browsers (design D3/D6/D7/D8, tasks 6.1-6.3). → see `grant-coordinator.ts.AGENTS.md` |
-| `grant-response-gate.ts` | `requirePromptCapability(holdsLiveCapability, handler, log?)`: wraps the WS `grant_response` handler; a socket with no live prompt capability is refused (log, nothing settled, 0 grants). REST `POST /api/access/prompts/:id` untouched. Test AX23. See change: redesign-settings-ux-and-onboarding. |
 | `grant-store-id.ts` | `~/.pi/dashboard/grant-store-id` token naming the grant store. → see `grant-store-id.ts.AGENTS.md` |
 | `hold-request.ts` | `awaitHold(request, reply, hold)` (design D7, task 6.3): the `git-routes` worktree-init transport in shape. → see `hold-request.ts.AGENTS.md` |
 | `named-grant.ts` | `grantNamedPathSubject` (task 5.2): the ONE path-grant creation sequence, extracted from `POST… → see `named-grant.ts.AGENTS.md` |

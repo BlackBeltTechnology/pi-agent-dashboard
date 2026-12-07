@@ -7,7 +7,7 @@
  * dot. Saving: in Settings the page registers ONE draft source with the shell (its Save bar owns Save /
  * Discard / Retry and the "Reload or discard to save" block); Folder settings has no shell, so the page
  * renders the same `SaveBar` itself. Writes are optimistic-concurrency (`mtime`; a stale write answers 409
- * and raises the changed-on-disk warning); a new file is written with `create:true`.
+ * and raises the changed-on-disk warning). Files are only edited, never created or deleted here.
  * The selected file is the URL (`?file=<relPath>`, `global:<relPath>` for a Global file in Folder
  * settings): each pick is a history push, unknown/absent falls back to AGENTS.md, then the first file.
  *
@@ -23,12 +23,11 @@ import { useLocation, useSearchParams } from "wouter";
 import { getApiBase } from "../../lib/api/api-context.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { useOverlayDismissGuard } from "../overlay/overlay-dismiss-guard.js";
-import { BTN_PRIMARY } from "../settings/kit/index.js";
 import { useOptionalSettingsPage } from "../settings/pages/page-context.js";
 import { SAVED_VISIBLE_MS, type SaveOutcome } from "../settings/settings-controller.js";
 import { SaveBar } from "../settings/shell/SaveBar.js";
 import { InstructionsEditorPane } from "./InstructionsEditorPane.js";
-import { entryKey, type InstructionEntry, InstructionsFileList, validateNewInstructionName } from "./InstructionsFileList.js";
+import { entryKey, type InstructionEntry, InstructionsFileList } from "./InstructionsFileList.js";
 import { filterInstructionCandidates, type InstructionScope } from "./instruction-files.js";
 
 interface Props {
@@ -40,7 +39,6 @@ interface Props {
 
 interface Loaded { content: string; mtime: number }
 const RELOAD_OR_DISCARD = "Reload or discard to save";
-const GLOBAL_ROOT = "~/.pi/agent";
 
 const mdUrl = (cwd: string | undefined, path: string) => {
   const base = `${getApiBase()}/api/file/md-read?path=${encodeURIComponent(path)}`;
@@ -59,8 +57,6 @@ async function readFileAt(cwd: string | undefined, path: string): Promise<Loaded
   return { content: body.data.content, mtime: body.data.mtime ?? 0 };
 }
 
-const STARTER_FOLDER = (name: string) => `# ${name}\n\nRules pi reads at the start of every session in this folder.\n\n## Commands\n\n- Install:\n- Test:\n\n## Rules\n\n-\n`;
-const STARTER_GLOBAL = "# How I work\n\nRules pi reads at the start of every session, in every folder.\n\n- \n";
 const leafOf = (p: string) => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || p;
 
 /** Resolve which entry `?file=` names; absent / unknown falls back to AGENTS.md, then the first own file. */
@@ -85,7 +81,6 @@ export function InstructionsPage({ cwd, header }: Props) {
 
   const [own, setOwn] = useState<InstructionEntry[]>([]);
   const [inherited, setInherited] = useState<InstructionEntry[]>([]);
-  const [created, setCreated] = useState<InstructionEntry[]>([]);
   const [loadedOnce, setLoadedOnce] = useState(false);
   const [loaded, setLoaded] = useState<Record<string, Loaded>>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -114,17 +109,13 @@ export function InstructionsPage({ cwd, header }: Props) {
   }, [cwd, scope, toEntries]);
   useEffect(() => { void loadLists(); }, [loadLists]);
 
-  const entries = useMemo(() => {
-    const listed = new Set(own.map(entryKey));
-    return [...own, ...created.filter((e) => !listed.has(entryKey(e))), ...inherited];
-  }, [own, created, inherited]);
+  const entries = useMemo(() => [...own, ...inherited], [own, inherited]);
   const active = loadedOnce ? resolveEntry(entries, fileParam, scope) : null;
   const activeKey = active ? entryKey(active) : null;
   const readOnly = !!active && active.scope !== scope;
 
   const text = (k: string) => drafts[k] ?? loaded[k]?.content ?? "";
-  const createdKeys = useMemo(() => new Set(created.map(entryKey)), [created]);
-  const dirtyKeys = useMemo(() => new Set(Object.keys(drafts).filter((k) => createdKeys.has(k) || drafts[k] !== loaded[k]?.content)), [drafts, loaded, createdKeys]);
+  const dirtyKeys = useMemo(() => new Set(Object.keys(drafts).filter((k) => drafts[k] !== loaded[k]?.content)), [drafts, loaded]);
   const dirtyRef = useRef(dirtyKeys); dirtyRef.current = dirtyKeys;
   const isDirty = dirtyKeys.size > 0;
   const staleDirty = [...dirtyKeys].some((k) => stale[k]);
@@ -132,20 +123,20 @@ export function InstructionsPage({ cwd, header }: Props) {
 
   const cwdFor = useCallback((e: InstructionEntry) => (e.scope === "folder" ? cwd : undefined), [cwd]);
 
-  // Load the active file once (new files have no disk copy).
+  // Load the active file once.
   useEffect(() => {
-    if (!active || active.isNew || createdKeys.has(entryKey(active)) || loaded[entryKey(active)]) { setReadError(null); return; }
+    if (!active || loaded[entryKey(active)]) { setReadError(null); return; }
     const seq = ++loadSeq.current;
     const k = entryKey(active);
     setReadError(null);
     readFileAt(cwdFor(active), active.path)
       .then((l) => { if (seq === loadSeq.current) setLoaded((m) => ({ ...m, [k]: l })); })
       .catch((err) => { if (seq === loadSeq.current) setReadError(err instanceof Error ? err.message : "Network error"); });
-  }, [active, createdKeys, loaded, cwdFor]);
+  }, [active, loaded, cwdFor]);
 
   // Changed on disk after it was opened: re-check the open file when the tab regains focus.
   useEffect(() => {
-    if (!active || createdKeys.has(entryKey(active))) return;
+    if (!active) return;
     const k = entryKey(active);
     const check = () => {
       const base = loaded[k];
@@ -159,7 +150,7 @@ export function InstructionsPage({ cwd, header }: Props) {
     window.addEventListener("focus", check);
     document.addEventListener("visibilitychange", check);
     return () => { window.removeEventListener("focus", check); document.removeEventListener("visibilitychange", check); };
-  }, [active, loaded, createdKeys, cwdFor, scope]);
+  }, [active, loaded, cwdFor, scope]);
 
   // beforeunload while dirty (Folder settings only: the Settings shell guards its own navigation).
   useEffect(() => {
@@ -178,25 +169,10 @@ export function InstructionsPage({ cwd, header }: Props) {
   const setDraft = useCallback((e: InstructionEntry, v: string) => {
     const k = entryKey(e);
     setDrafts((d) => {
-      if (!createdKeys.has(k) && v === loaded[k]?.content) { const { [k]: _gone, ...rest } = d; return rest; }
+      if (v === loaded[k]?.content) { const { [k]: _gone, ...rest } = d; return rest; }
       return { ...d, [k]: v };
     });
-  }, [loaded, createdKeys]);
-
-  const startNew = useCallback((relPath: string, body: string) => {
-    const path = cwd ? `${cwd.replace(/[\\/]+$/, "")}/${relPath}` : `${GLOBAL_ROOT}/${relPath}`;
-    const entry: InstructionEntry = { scope, relPath, path, isNew: true };
-    setCreated((c) => [...c.filter((x) => entryKey(x) !== entryKey(entry)), entry]);
-    setDrafts((d) => ({ ...d, [entryKey(entry)]: body }));
-    pick(entry);
-  }, [cwd, scope, pick]);
-
-  const addFile = (rel: string): string | null => {
-    const bad = validateNewInstructionName(rel, scope, (r) => entries.some((e) => e.scope === scope && e.relPath === r));
-    if (bad) return bad;
-    startNew(rel, rel.endsWith("AGENTS.md") ? "# New file\n\n- \n" : "");
-    return null;
-  };
+  }, [loaded]);
 
   // Save: write every dirty file. A 409 raises the changed-on-disk warning for that file; any failure throws
   // (the shell / own bar keeps the draft and the count, and Retry resubmits).
@@ -206,13 +182,12 @@ export function InstructionsPage({ cwd, header }: Props) {
     for (const k of dirtyRef.current) {
       const e = entries.find((x) => entryKey(x) === k);
       if (!e) continue;
-      const isNew = createdKeys.has(k);
       const name = e.relPath;
       try {
         const res = await fetch(`${getApiBase()}/api/file/write`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...(cwdFor(e) ? { cwd: cwdFor(e) } : {}), path: e.path, content: drafts[k] ?? "", mtime: isNew ? 0 : loaded[k]?.mtime ?? 0, ...(isNew ? { create: true } : {}) }),
+          body: JSON.stringify({ ...(cwdFor(e) ? { cwd: cwdFor(e) } : {}), path: e.path, content: drafts[k] ?? "", mtime: loaded[k]?.mtime ?? 0 }),
         });
         const body = (await res.json()) as ApiResponse<{ mtime: number }>;
         if (res.status === 200 && body.success && body.data) {
@@ -230,15 +205,13 @@ export function InstructionsPage({ cwd, header }: Props) {
     }
     if (saved.size > 0) {
       setDrafts((d) => Object.fromEntries(Object.entries(d).filter(([k]) => !saved.has(k))));
-      setCreated((c) => c.filter((e) => !saved.has(entryKey(e))));
       void loadLists();
     }
     if (failed.length > 0) throw new Error(failed.join(", "));
-  }, [entries, createdKeys, drafts, loaded, cwdFor, loadLists]);
+  }, [entries, drafts, loaded, cwdFor, loadLists]);
 
   const reset = useCallback(() => {
     setDrafts({});
-    setCreated([]);
     setPageError(null);
     const staleKeys = Object.keys(stale).filter((k) => stale[k]);
     if (staleKeys.length > 0) {
@@ -289,34 +262,9 @@ export function InstructionsPage({ cwd, header }: Props) {
       .catch((err) => setPageError(err instanceof Error ? err.message : "Network error"));
   }, [active, cwdFor]);
 
-  const deleteActive = useCallback(async () => {
-    if (!active) return;
-    const k = entryKey(active);
-    if (!createdKeys.has(k)) {
-      try {
-        const res = await fetch(`${getApiBase()}/api/file/delete`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...(cwdFor(active) ? { cwd: cwdFor(active) } : {}), path: active.path }),
-        });
-        const body = (await res.json()) as ApiResponse;
-        if (!body.success) { setPageError(body.error ?? `Delete failed (${res.status})`); return; }
-      } catch (err) {
-        setPageError(err instanceof Error ? err.message : "Network error");
-        return;
-      }
-    }
-    const drop = <T,>(m: Record<string, T>) => Object.fromEntries(Object.entries(m).filter(([x]) => x !== k));
-    setDrafts(drop); setLoaded(drop); setStale(drop);
-    setCreated((c) => c.filter((e) => entryKey(e) !== k));
-    setPageError(null);
-    navigate(location, { replace: true });
-    void loadLists();
-  }, [active, createdKeys, cwdFor, navigate, location, loadLists]);
-
   const empty = loadedOnce && !active;
   // Derived, not state: the editor must never mount with "" for a file whose text has not arrived yet.
-  const loading = !!active && !createdKeys.has(activeKey as string) && !loaded[activeKey as string] && !readError;
+  const loading = !!active && !loaded[activeKey as string] && !readError;
   const unsavedLabel = i18nT("instructions.thisFile", undefined, "this file");
 
   return (
@@ -324,7 +272,7 @@ export function InstructionsPage({ cwd, header }: Props) {
       <div className={ownBar ? "flex-1 min-h-0 overflow-y-auto p-4 md:p-6" : ""} data-testid="instructions-page">
         {header}
         <div className="flex flex-col gap-3 md:flex-row md:items-start">
-          <InstructionsFileList entries={entries} scope={scope} activeKey={activeKey} dirtyKeys={dirtyKeys} onPick={pick} onAdd={addFile} />
+          <InstructionsFileList entries={entries} scope={scope} activeKey={activeKey} dirtyKeys={dirtyKeys} onPick={pick} />
           {empty ? (
             <div data-testid="ai-empty" className="flex min-w-0 flex-1 flex-wrap items-center gap-3 self-start rounded-lg border border-dashed border-[var(--border-secondary)] p-4">
               <span className="text-[13px] text-[var(--text-primary)]">
@@ -332,10 +280,6 @@ export function InstructionsPage({ cwd, header }: Props) {
                   ? i18nT("instructions.emptyFolder", { folder: leafOf(cwd) }, `No AGENTS.md in ${leafOf(cwd)} yet`)
                   : i18nT("instructions.emptyGlobal", undefined, "No global instructions yet")}
               </span>
-              <span className="flex-1" />
-              <button type="button" className={BTN_PRIMARY} data-testid="ai-create" onClick={() => startNew("AGENTS.md", cwd ? STARTER_FOLDER(leafOf(cwd)) : STARTER_GLOBAL)}>
-                {i18nT("instructions.create", undefined, "Create AGENTS.md")}
-              </button>
             </div>
           ) : active && (
             <InstructionsEditorPane
@@ -351,7 +295,6 @@ export function InstructionsPage({ cwd, header }: Props) {
               onPreview={setPreview}
               onChange={(v) => setDraft(active, v)}
               onReload={reloadActive}
-              onDelete={() => void deleteActive()}
               onEditInGlobal={() => navigate(`/settings/agent-instructions?file=${encodeURIComponent(active.relPath).replace(/%2F/gi, "/")}`)}
             />
           )}

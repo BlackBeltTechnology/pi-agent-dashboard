@@ -278,14 +278,6 @@ describe("Host check on Security & access › Overview › Advanced", () => {
     expect(confirmSpy).not.toHaveBeenCalled();
   });
 
-  it("PI_DASHBOARD_HOST_GATE makes the host check read-only and says so (F3)", async () => {
-    await renderSecurityPanel({ hostGateEnvOverride: "enforce" });
-    expect(screen.queryByRole("combobox", { name: "Host check" })).toBeNull();
-    const row = screen.getByTestId("host-check-mode");
-    expect(row.textContent).toContain("PI_DASHBOARD_HOST_GATE");
-    expect(row.textContent).toContain("Set by environment");
-  });
-
   it("adds an extra allowed host name to the draft and writes it whole on Save", async () => {
     await renderSecurityPanel();
     fireEvent.click(screen.getByRole("button", { name: "Add host name" }));

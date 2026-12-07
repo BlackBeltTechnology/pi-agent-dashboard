@@ -57,12 +57,6 @@ describe("pi-settings routes", () => {
     app.inject({ method: "PUT", url: "/api/pi-settings/raw", payload: { raw, baseEtag } });
 
   describe("GET", () => {
-    it("reports the home folder so the JSON editor can show ~/ paths", async () => {
-      const b = await get();
-      expect(typeof b.home).toBe("string");
-      expect(b.home.length).toBeGreaterThan(0);
-    });
-
     it("E1 existing file", async () => {
       seed({ steeringMode: "all" });
       const res = await app.inject({ method: "GET", url: "/api/pi-settings" });

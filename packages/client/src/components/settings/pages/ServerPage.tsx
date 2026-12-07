@@ -15,17 +15,14 @@ import { RowNumber, RowSelect, RowSwitch } from "./RowControls.js";
 // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one page = every server setting row (14.1)
 export function ServerPage() {
   const { t } = useI18n();
-  const { config, original, effectiveServerHeapMb, gatewayEndpoint, requestRailNavigate, restart, restartPendingForBindHost, restarting, saveOutcome, saving, servingPort: serving, setMessage, setServerHeapInvalid, update } = useConfigPage();
+  const { config, original, effectiveServerHeapMb, gatewayEndpoint, requestRailNavigate, restart, restartPendingForBindHost, restarting, saveOutcome, saving, setMessage, setServerHeapInvalid, update } = useConfigPage();
   const ml = config.memoryLimits;
   const setMl = (fn: (m: NonNullable<typeof config.memoryLimits>) => void) => update((c) => {
     if (!c.memoryLimits) c.memoryLimits = { ...MEMORY_LIMITS_SEED };
     fn(c.memoryLimits);
   });
-  // `serving` is what the server reports (`/api/health.server.port`), never window.location.port.
-  const portDiffers = serving !== undefined && original.port !== serving;
-  // A saved change waiting for a restart: a saved port that differs from the serving one, a saved bind host,
-  // or a Save that answered "restart required". Shown on the Restart control and the Save bar, not the header.
-  const restartNeeded = portDiffers || restartPendingForBindHost || saveOutcome.kind === "restart";
+  // A saved change waiting for a restart: a saved bind host, or a Save that answered "restart required". Shown on the Restart control and the Save bar, not the header.
+  const restartNeeded = restartPendingForBindHost || saveOutcome.kind === "restart";
   const heapMb = config.serverHeap?.maxOldSpaceMb ?? DEFAULT_SERVER_HEAP.maxOldSpaceMb;
   const replayOff = (ml?.maxReplayEvents ?? DEFAULT_MEMORY_LIMITS.maxReplayEvents) === 0;
   return (
@@ -39,10 +36,8 @@ export function ServerPage() {
           value={config.port}
           onChange={(v) => update((c) => { c.port = v; })}
           status={config.port !== original.port ? <span className="rounded-full bg-[var(--bg-tertiary)] px-2 text-[11px] font-semibold text-[var(--severity-info-fg)]">{t("common.changed", undefined, "Changed")}</span> : undefined}
-          noteTone={portDiffers ? "warning" : "success"}
-          note={serving === undefined ? undefined : <span data-testid="server-serving-line">{portDiffers
-            ? t("settings.servingDiffers", { serving: String(serving), saved: String(original.port) }, `Serving on :${serving} · ${original.port} applies after restart`)
-            : t("settings.servingMatches", { serving: String(serving) }, `Serving on :${serving} · matches the saved value`)}</span>}
+          noteTone="success"
+          note={<span data-testid="server-serving-line">{t("settings.servingOn", { port: String(original.port) }, `Serving on :${original.port}`)}</span>}
         />
         <RowNumber
           label={t("settings.piConnectionPort", undefined, "pi connection port")}

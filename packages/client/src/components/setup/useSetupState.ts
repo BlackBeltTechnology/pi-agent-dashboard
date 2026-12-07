@@ -4,6 +4,7 @@
  * connected only when its credential is stored AND its model list loads (re-tested on every load).
  * See change: redesign-settings-ux-and-onboarding (design A5, tasks 17.2-17.3).
  */
+import type { ModelInfo } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useModelCatalogue } from "../../hooks/useModelCatalogue.js";
 import { PROVIDER_AUTH_EVENT } from "../../hooks/useProvidersReady.js";
@@ -19,12 +20,19 @@ export interface ConnectedProvider {
   count: number;
 }
 
-export function useSetupState(opts: { savedDefaultModel?: string | null } = {}) {
+/** A catalogue the caller already owns (the Settings panel): the probe reads it instead of fetching its own copy. */
+export interface SharedCatalogue { models: ModelInfo[]; loading: boolean }
+
+export function useSetupState(opts: { savedDefaultModel?: string | null; catalogue?: SharedCatalogue } = {}) {
   const [config, setConfig] = useState<Config | null>(null);
   const [stored, setStored] = useState<StoredProvider[] | null>(null);
-  const catalogue = useModelCatalogue({ seedFromCache: true });
+  const shared = opts.catalogue;
+  const own = useModelCatalogue({ seedFromCache: true, enabled: !shared });
+  const catalogue = shared ?? own;
   const env = useSetupEnv();
-  const { refetch: refetchCatalogue } = catalogue;
+  const { refetch: refetchOwn } = own;
+  // A shared catalogue's owner refetches it on its own triggers (credential writes).
+  const refetchCatalogue = useCallback(() => (shared ? Promise.resolve() : refetchOwn()), [shared, refetchOwn]);
 
   const reloadAll = useCallback(async () => {
     const [c, s] = await Promise.all([fetchSetupConfig(), fetchStoredProviders(), refetchCatalogue()]);

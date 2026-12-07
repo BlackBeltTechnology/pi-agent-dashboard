@@ -166,7 +166,7 @@ describe("SettingsPanel", () => {
 
     await waitFor(() => {
       expect(window.location.pathname).toBe("/settings/providers");
-      expect(screen.getByText("Provider Authentication")).toBeTruthy();
+      expect(screen.getByTestId("add-provider-button")).toBeTruthy();
     });
   });
 
@@ -207,12 +207,17 @@ describe("SettingsPanel", () => {
     unmount();
     cleanup();
 
+    const configFetch = mockFetchConfig();
+    global.fetch = vi.fn().mockImplementation((url: string, init?: any) =>
+      url === "/api/known-servers"
+        ? Promise.resolve({ ok: true, status: 200, headers: { get: () => "application/json" }, json: () => Promise.resolve({ success: true, data: [], canManage: true }) })
+        : configFetch(url, init));
     setPath("/settings?tab=servers");
     render(<SettingsPanel />);
     await waitFor(() => {
       expect(window.location.pathname).toBe("/settings/other-dashboards");
-      // one merged Servers section (group-servers-by-identity): no separate Known Servers / Network Discovery
-      expect(screen.getByRole("heading", { level: 2, name: "Servers" })).toBeTruthy();
+      // one merged list of known dashboards (group-servers-by-identity): no separate Known Servers / Network Discovery
+      expect(screen.getByRole("heading", { level: 3, name: /^Known dashboards/ })).toBeTruthy();
       expect(screen.queryByText("Known Servers")).toBeNull();
       expect(screen.queryByText("Network Discovery")).toBeNull();
     });
@@ -226,7 +231,7 @@ describe("SettingsPanel", () => {
 
     await waitFor(() => {
       expect(window.location.pathname).toBe("/settings/providers");
-      expect(screen.getByText("Provider Authentication")).toBeTruthy();
+      expect(screen.getByTestId("add-provider-button")).toBeTruthy();
     });
   });
 
@@ -1010,7 +1015,7 @@ describe("SettingsPanel Library page (resources)", () => {
     render(<SettingsPanel />);
     await waitFor(() => {
       expect(window.location.pathname).toBe("/settings/providers");
-      expect(screen.getByText("Provider Authentication")).toBeTruthy();
+      expect(screen.getByTestId("add-provider-button")).toBeTruthy();
     });
   });
 });
@@ -1222,7 +1227,7 @@ describe("SettingsPanel model catalogue", () => {
     // The proxy editors live on the Providers page and read the catalogue only.
     cleanup();
     global.fetch = vi.fn().mockImplementation((url: string, options?: any) => {
-      if (url === "/api/models") return CATALOGUE_OK();
+      if (url === "/api/models") {  return CATALOGUE_OK(); }
       if (url === "/api/provider-auth/status") {
         return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
       }
@@ -1304,6 +1309,13 @@ describe("SettingsPanel model catalogue", () => {
     });
   }
 
+  /** Remove lives in the provider row's ⋮ menu and asks first (#1216). */
+  async function removeProvider() {
+    fireEvent.click(await screen.findByTestId("settings-overflow-menu"));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
+    fireEvent.click(await screen.findByTestId("provider-remove-confirm-confirm"));
+  }
+
   const catalogueCalls = (mock: any) => mock.mock.calls.filter((c: any[]) => c[0] === "/api/models").length;
 
   // X7: an API-key save issues exactly one new GET /api/models, off its
@@ -1351,7 +1363,7 @@ describe("SettingsPanel model catalogue", () => {
     await waitFor(() => expect(pending).toHaveLength(1)); // R1
 
     // A credential removal issues R2 while R1 is still in flight.
-    fireEvent.click(await screen.findByRole("button", { name: /Remove/ }));
+    await removeProvider();
     await waitFor(() => expect(pending).toHaveLength(2));
 
     // R2 answers first…
@@ -1391,7 +1403,7 @@ describe("SettingsPanel model catalogue", () => {
     fail = true;
     // Trigger a refetch through the real credential path.
     gotoPage("Providers");
-    fireEvent.click(await screen.findByRole("button", { name: /Remove/ }));
+    await removeProvider();
     await waitFor(() => expect(screen.queryByTestId("default-model-catalogue-loading")).toBeNull());
 
     gotoPage("Default model & roles");
@@ -1408,7 +1420,7 @@ describe("SettingsPanel model catalogue", () => {
     render(<SettingsPanel />);
     await waitFor(() => expect(catalogueCalls(fetchMock)).toBe(1));
 
-    fireEvent.click(await screen.findByRole("button", { name: /Remove/ }));
+    await removeProvider();
     await waitFor(() => expect(catalogueCalls(fetchMock)).toBe(2));
   });
 });
@@ -1775,7 +1787,7 @@ describe("SettingsPanel Models nav group", () => {
     render(<SettingsPanel />);
     const rail = await screen.findByTestId("settings-nav-rail");
     // The Add-on settings toggle is named by its group label span (checked with the group labels).
-    const labels = Array.from(rail.querySelectorAll("button:not([data-testid='nav-plugins-toggle'])")).map((b) => (b.textContent ?? "").trim().replace(/Not set.*$/, ""));
+    const labels = Array.from(rail.querySelectorAll("button:not([data-testid='nav-plugins-toggle'])")).map((b) => (b.textContent ?? "").trim().replace(/Not set.*$/, "").replace(/\d+ of \d+$/, ""));
     const groupLabels = Array.from(rail.querySelectorAll("[data-testid^='settings-nav-group-label-']")).map(
       (el) => (el.textContent ?? "").trim(),
     );

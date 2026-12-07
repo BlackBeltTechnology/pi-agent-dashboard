@@ -23,8 +23,8 @@ import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { logRejection } from "../../lib/report-error.js";
 import type { ListEntry, ListRoute } from "../../lib/server-list-model.js";
 import { BTN_SMALL, callout, identityPill, META, severityPill } from "./connectivity-ui.js";
-import { pairedStateText } from "./paired-state-text.js";
 import { PairWithCodeDialog } from "./PairWithCodeDialog.js";
+import { pairedStateText } from "./paired-state-text.js";
 import { RemoveControl, RouteTable, routeAddress, routeUrl } from "./ServerRouteTable.js";
 import { type RouteExplain, shortFingerprint } from "./server-route-chips.js";
 import { isActionable, usePairAction } from "./use-pair-action.js";
@@ -54,7 +54,7 @@ export interface ServerCardProps {
   actions: ServerCardActions;
 }
 
-function pairActionView(action: PairAction): { label: string; icon: string } {
+export function pairActionView(action: PairAction): { label: string; icon: string } {
   switch (action.kind) {
     case "request-access":
       return { label: i18nT("connection.pair.requestAccess", undefined, "Request access…"), icon: mdiAccountKeyOutline };
@@ -65,7 +65,7 @@ function pairActionView(action: PairAction): { label: string; icon: string } {
   }
 }
 
-function RefusedCallout({ routes }: { routes: ListRoute[] }) {
+export function RefusedCallout({ routes }: { routes: ListRoute[] }) {
   return (
     <div className={callout("error")}>
       <Icon path={mdiShieldAlertOutline} size={0.6} className="mt-0.5 shrink-0" aria-hidden="true" />
@@ -84,7 +84,7 @@ function RefusedCallout({ routes }: { routes: ListRoute[] }) {
   );
 }
 
-function MovedCallout({ name, address, canManage, onAccept }: { name: string; address: string; canManage: boolean; onAccept: () => Promise<string | null> }) {
+export function MovedCallout({ name, address, canManage, onAccept }: { name: string; address: string; canManage: boolean; onAccept: () => Promise<string | null> }) {
   const [error, setError] = useState<string | null>(null);
   return (
     <>
@@ -170,7 +170,7 @@ function PairButton({ action, client, name, pair }: { action: PairAction; client
 }
 
 /** What follows a pair action: a refusal note (with "Pair with code instead" on `knock_not_lan`) and the dialogs. */
-function PairFollowUp({ entry, action, pair }: { entry: ListEntry; action: PairAction | null; pair: PairState }) {
+export function PairFollowUp({ entry, action, pair }: { entry: ListEntry; action: PairAction | null; pair: PairState }) {
   const name = entry.title;
   const openServerWindow = getOpenServerWindow();
   return (

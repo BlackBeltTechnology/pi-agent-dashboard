@@ -16,9 +16,9 @@ First-run setup flow (start page + `/setup`). All state is DERIVED live; nothing
 | `setup-model.ts` | Pure: `buildStepPlan`, `nextSetupStep`, `isSetupFinished`, `setupDoneCount`, `isStepDone`, `indicatorTitle`, `parseSetupStep`, `defaultModelResolves`, `COUNTED_STEPS`/`SETUP_TOTAL` (3). |
 | `setup-providers.ts` | The six provider cards, probe base URL/api per key provider, recommended models. |
 | `setup-ui.ts` | Shared class recipes. |
-| `useGetStarted.ts` | `{done,total,path}` for the Settings rail / phone list; null when loading or finished. |
+| `useGetStarted.ts` | `{done,total,path}` for the Settings rail / phone list; null when loading or finished. 2nd arg `catalogue` passes the panel catalogue through (rail pill never double-fetches). |
 | `useLanReady.ts` | Polls `/api/pair/reachable-urls` for a non-loopback address that answers (after a bindHost restart). |
-| `useSetupState.ts` | Live derived state: config, stored credentials, model catalogue, env → `done {provider,model,folder}`; provider counts only when stored AND its model list loads. `saveConfig`, `reload`. |
+| `useSetupState.ts` | Live derived state: config, stored credentials, model catalogue, env → `done {provider,model,folder}`; provider counts only when stored AND its model list loads. `saveConfig`, `reload`. Optional `catalogue` (SharedCatalogue) reuses the owner's model list: no own `GET /api/models`, no refetch. See change: redesign-settings-ux-and-onboarding. |
 | `useTunnelActive.ts` | `GET /api/tunnel-status` poll; From anywhere shows the pairing view only while active. |
 | `WelcomeStep.tsx` | Welcome: `TRUST_PRESETS` cards (same copy as Overview), `SignInNotice` ("Set up sign-in first…" + button → `/settings/remote-access`). |
 | `__tests__/setup-fixtures.tsx` | Fake server (fetch stub) + `setEnv` for the setup tests. |

@@ -79,7 +79,7 @@ export function SetupFlow({ state, initialStep, navigate }: {
     const saved = presetFromConfig(config);
     if (preset === saved) return next();
     setBusy(true);
-    const partial: Record<string, unknown> = { ...presetToPartial(preset, { hostGateEnv: !!config.hostGateEnvOverride }) };
+    const partial: Record<string, unknown> = { ...presetToPartial(preset) };
     const noSignIn = preset === "anywhere" && !signInConfigured(config);
     // "From anywhere" without sign-in keeps the tunnel off; its other keys are still written.
     if (noSignIn) partial.tunnel = { enabled: false };

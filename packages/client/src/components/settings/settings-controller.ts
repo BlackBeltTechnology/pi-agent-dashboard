@@ -363,8 +363,6 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
   // rides the same health read rather than adding a second poller.
   // See change: bound-session-heap-and-gc-telemetry (D13, task 13.6).
   const [effectiveServerHeapMb, setEffectiveServerHeapMb] = useState<number | null | undefined>(undefined);
-  // The port the HTTP listener is actually bound to (`/api/health.server.port`); undefined until the read lands.
-  const [servingPort, setServingPort] = useState<number | undefined>(undefined);
 
   // Network-trust posture from the same health read (null when undisclosed to this caller).
   // See change: retire-trusted-networks-bypass.
@@ -378,7 +376,6 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
         setGitSourceReadout(h?.gitSource ?? null);
         setGatewayEndpoint(h ? (h.piGatewayPort ?? null) : null);
         setEffectiveServerHeapMb(h ? (h.server?.effectiveMaxOldSpaceMb ?? null) : undefined);
-        setServingPort(typeof h?.server?.port === "number" ? h.server.port : undefined);
       })
       .catch(() => {});
   }, []);
@@ -849,7 +846,6 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
     piDashboardDefaults,
     gatewayEndpoint,
     effectiveServerHeapMb,
-    servingPort,
     draftRegistry,
     unsavedCount,
     isDirty,

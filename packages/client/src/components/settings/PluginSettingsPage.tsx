@@ -157,6 +157,26 @@ function NeedsSetupCard({ row, name }: { row: PluginRow; name: string }) {
   );
 }
 
+/**
+ * Real "installed and running" signal: the add-on declares something to install (a pi extension or a binary), every
+ * such requirement is met, and the add-on is loaded without error. Add-ons with nothing to install show no notice.
+ */
+function isInstalledAndRunning(row: PluginRow): boolean {
+  const st = row.status;
+  if (!st?.enabled || !st.loaded || st.error) return false;
+  const needed = [...(st.requirements?.piExtensions ?? []), ...(st.requirements?.binaries ?? [])];
+  return needed.length > 0 && needed.every((r) => r.satisfied) && (st.missingRequirements?.length ?? 0) === 0;
+}
+
+function ReadyNote({ row, name }: { row: PluginRow; name: string }) {
+  if (!isInstalledAndRunning(row)) return null;
+  return (
+    <SettingsNotice tone="success" testId="ready-note">
+      {i18nT("packages.installedAndRunning", { name }, `${name} is installed and running.`)}
+    </SettingsNotice>
+  );
+}
+
 export function PluginSettingsPage({
   row,
   toggle,
@@ -285,11 +305,14 @@ export function PluginSettingsPage({
       {isEnabled && (row.status?.missingRequirements?.length ?? 0) > 0 && !row.status?.error ? (
         <NeedsSetupCard row={row} name={title} />
       ) : isEnabled ? (
-        <div className="grid grid-cols-1 gap-3" data-testid={`plugin-page-body-${row.id}`}>
-          <PluginSettingsPageProvider pluginId={row.id}>
-            <SettingsSectionByPluginSlot pluginId={row.id} />
-          </PluginSettingsPageProvider>
-        </div>
+        <>
+          <ReadyNote row={row} name={title} />
+          <div className="grid grid-cols-1 gap-3" data-testid={`plugin-page-body-${row.id}`}>
+            <PluginSettingsPageProvider pluginId={row.id}>
+              <SettingsSectionByPluginSlot pluginId={row.id} />
+            </PluginSettingsPageProvider>
+          </div>
+        </>
       ) : (
         <SettingsNotice
           tone="info"

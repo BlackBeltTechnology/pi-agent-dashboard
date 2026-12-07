@@ -35,20 +35,19 @@ export interface PresetPartial {
 }
 
 /**
- * The partial config a preset writes. `hostGateEnv` set → the environment owns the host check, so no
- * `hostGate.mode` is written. "Anywhere" keeps the listen address as is (the tunnel reaches it locally).
+ * The partial config a preset writes. "Anywhere" keeps the listen address as is (the tunnel reaches it locally).
  */
-export function presetToPartial(id: PresetId, opts: { hostGateEnv?: boolean } = {}): PresetPartial {
+export function presetToPartial(id: PresetId): PresetPartial {
   const partial: PresetPartial = { network: { trustMode: "pair" }, tunnel: { enabled: id === "anywhere" } };
   if (id === "local") partial.bindHost = "127.0.0.1";
   if (id === "phone") partial.bindHost = "0.0.0.0";
-  if (!opts.hostGateEnv) partial.hostGate = { mode: "enforce" };
+  partial.hostGate = { mode: "enforce" };
   return partial;
 }
 
 /** Apply a preset to a draft config in place (the Save bar then diffs it like any other edit). */
-export function applyPreset(c: Config, id: PresetId, opts: { hostGateEnv?: boolean } = {}): void {
-  const p = presetToPartial(id, opts);
+export function applyPreset(c: Config, id: PresetId): void {
+  const p = presetToPartial(id);
   if (p.bindHost) c.bindHost = p.bindHost;
   c.network = { ...c.network, trustMode: p.network.trustMode };
   c.tunnel = { ...c.tunnel, enabled: p.tunnel.enabled };

@@ -367,35 +367,6 @@ describe("POST /api/git/worktree/init — trust scope", () => {
     expect(diskHasHash(hookDefHash(hook))).toBe(true); // persisted
   });
 
-  it("AE119: scope once runs this request, records no trust, and the next run is init_untrusted", async () => {
-    const hook = scriptHook("test ! -d node_modules", "touch RAN_MARKER");
-    repo = makeHookRepo(hook);
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/git/worktree/init",
-      payload: { cwd: repo, confirmHash: hookDefHash(hook), scope: "once" },
-    });
-    expect(res.json().data.ran).toBe(true);
-    expect(existsSync(join(repo, "RAN_MARKER"))).toBe(true);
-    expect(diskHasHash(hookDefHash(hook))).toBe(false);
-    rmSync(join(repo, "RAN_MARKER"));
-    const again = await app.inject({ method: "POST", url: "/api/git/worktree/init", payload: { cwd: repo } });
-    expect(again.json().code).toBe("init_untrusted");
-    expect(existsSync(join(repo, "RAN_MARKER"))).toBe(false);
-  });
-
-  it("AE119: a once confirm with a stale hash runs nothing", async () => {
-    const hook = scriptHook("test ! -d node_modules", "touch RAN_MARKER");
-    repo = makeHookRepo(hook);
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/git/worktree/init",
-      payload: { cwd: repo, confirmHash: "deadbeef", scope: "once" },
-    });
-    expect(res.json().code).toBe("init_untrusted");
-    expect(existsSync(join(repo, "RAN_MARKER"))).toBe(false);
-  });
-
   it("S11 untrusted both stores, no confirmHash → init_untrusted, hook NOT run", async () => {
     const hook = scriptHook("test ! -d node_modules", "touch RAN_MARKER");
     repo = makeHookRepo(hook);

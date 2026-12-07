@@ -62,7 +62,6 @@ import { createIndeterminateLogger } from "./access/cwd-admission-log.js";
 import { createCwdHold } from "./access/cwd-verdict.js";
 import { installGrantCoordinator } from "./access/denial-hold.js";
 import { GrantCoordinator } from "./access/grant-coordinator.js";
-import { requirePromptCapability } from "./access/grant-response-gate.js";
 import { ensureGrantStoreId } from "./access/grant-store-id.js";
 import { createPiTrustLiveProvider } from "./access/pi-trust-live.js";
 import { createPiTrustMirrorService, setPiTrustMirror } from "./access/pi-trust-mirror-service.js";
@@ -2429,17 +2428,14 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     operatorChannels: () => promptChannelCount(),
   });
   installGrantCoordinator(grantCoordinator);
-  browserGateway.registerHandler(
-    "grant_response",
-    requirePromptCapability(browserGateway.holdsLiveCapability, (msg) => {
-      grantCoordinator
-        .onResponse(msg)
-        .then(() => storePiTrustChoiceOfVerdict(piTrustMirror, msg))
-        .catch((err: unknown) => {
-          console.error(`[access-grant] grant_response failed: ${(err as Error)?.message ?? err}`);
-        });
-    }),
-  );
+  browserGateway.registerHandler("grant_response", (msg) => {
+    grantCoordinator
+      .onResponse(msg)
+      .then(() => storePiTrustChoiceOfVerdict(piTrustMirror, msg))
+      .catch((err: unknown) => {
+        console.error(`[access-grant] grant_response failed: ${(err as Error)?.message ?? err}`);
+      });
+  });
   // Access provisioning (change: add-access-provisioning): the registry wired to the gateway's
   // operator sockets (live capability AND operate tier), with its per-request expiry timers.
   const provisioning = installProvisioning({

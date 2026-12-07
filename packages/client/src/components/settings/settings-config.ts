@@ -166,8 +166,6 @@ export interface Config {
   security?: { trustedTypes?: unknown };
   /** Computed by GET /api/config (never persisted): the recognized `PI_DASHBOARD_TRUSTED_TYPES` value, or null. */
   trustedTypesEnvOverride?: "off" | "report" | "enforce" | null;
-  /** Recognised `PI_DASHBOARD_HOST_GATE` (computed, never persisted). */
-  hostGateEnvOverride?: "report" | "enforce" | null;
   openspec?: {
     enabled?: boolean;
     pollIntervalSeconds?: number;

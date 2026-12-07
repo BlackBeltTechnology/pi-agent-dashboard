@@ -10,16 +10,15 @@ const IDS: PresetId[] = ["local", "phone", "anywhere"];
 const ALLOWED_KEYS = ["bindHost", "network", "tunnel", "hostGate"];
 
 describe("19.101 AE101 presets never weaken a protection", () => {
-  for (const id of IDS) for (const env of [false, true]) {
-    it(`${id} (host gate env ${env}) writes only the allowed keys`, () => {
-      const p = presetToPartial(id, { hostGateEnv: env }) as Record<string, any>;
+  for (const id of IDS) {
+    it(`${id} writes only the allowed keys`, () => {
+      const p = presetToPartial(id) as Record<string, any>;
       expect(Object.keys(p).every((k) => ALLOWED_KEYS.includes(k))).toBe(true);
       expect("allowedHosts" in p).toBe(false);
       expect("requireLocalProof" in p).toBe(false);
       expect(p.network).toEqual({ trustMode: "pair" });
       expect(p.tunnel.enabled).toBe(id === "anywhere");
-      if (env) expect("hostGate" in p).toBe(false);
-      else expect(p.hostGate).toEqual({ mode: "enforce" });
+      expect(p.hostGate).toEqual({ mode: "enforce" });
     });
   }
 

@@ -88,7 +88,6 @@ export function SecurityOverviewPage() {
   const { config, original, update } = useConfigPage();
   const saved = presetFromConfig(original);
   const sel = presetFromConfig(config);
-  const hostGateEnv = config.hostGateEnvOverride ?? null;
   const dirty = sel !== saved;
   // Only a CHANGE to "From anywhere" needs sign-in; an unchanged tunnel never blocks other pages' saves.
   const needsSignIn = dirty && sel === "anywhere" && !signInConfigured(config);
@@ -112,7 +111,7 @@ export function SecurityOverviewPage() {
 
   const rows = presetChanges(saved, sel);
   const layers = posture(saved, {
-    hostGate: hostGateEnv ?? original.hostGate?.mode ?? "enforce",
+    hostGate: original.hostGate?.mode ?? "enforce",
     signIn: signInConfigured(original),
     gateOn: (original.agentPathGate?.enabled ?? true) && original.agentPathGateEnvOverride !== "off",
     csp: (config.trustedTypesEnvOverride ?? original.security?.trustedTypes) === "enforce" ? "Enforced" : "Report only",
@@ -132,7 +131,7 @@ export function SecurityOverviewPage() {
             <OptionCard key={p.id} testId={`preset-${p.id}`} selected={sel === p.id} icon={ICONS[p.id]} title={p.title} summary={p.summary}
               badge={saved === p.id ? <SettingsStatusPill tone="success">In use</SettingsStatusPill> : undefined}
               details={<ul className="list-disc pl-4">{p.changes.map((c) => <li key={c}>{c}</li>)}</ul>}
-              onSelect={() => update((c) => applyPreset(c, p.id, { hostGateEnv: hostGateEnv !== null }))} />
+              onSelect={() => update((c) => applyPreset(c, p.id))} />
           ))}
         </div>
       </section>
@@ -143,9 +142,6 @@ export function SecurityOverviewPage() {
             {rows.map(([k, from, to]) => (
               <Row key={k} label={k}><span className="text-[13px]"><span className="text-[var(--text-secondary)] line-through">{from}</span> → <strong className="text-[var(--text-primary)]">{to}</strong></span></Row>
             ))}
-            {hostGateEnv !== null && (
-              <Row label="Host check" testId="preview-host-check"><span className="flex items-center gap-2">{envChip("PI_DASHBOARD_HOST_GATE", "env-chip")}<SettingsStatusPill tone="info">Set by environment</SettingsStatusPill></span></Row>
-            )}
           </Section>
           {sel === "phone" && <SettingsNotice tone="info" className="mb-6">After saving, pair your phone with a QR code.</SettingsNotice>}
           {needsSignIn && (
@@ -162,9 +158,7 @@ export function SecurityOverviewPage() {
       <Section title="Effective posture" help="What is true right now, layer by layer. Change opens the page that controls it." testId="posture">
         {layers.map((l) => (
           <Row key={l.id} label={l.name} help={l.why} testId={`posture-${l.id}`}>
-            {hostGateEnv !== null && l.id === "host-check"
-              ? <>{envChip("PI_DASHBOARD_HOST_GATE", "posture-env-chip")}<SettingsStatusPill tone="info">Set by environment</SettingsStatusPill></>
-              : <SettingsStatusPill tone={l.tone}>{l.pill}</SettingsStatusPill>}
+            <SettingsStatusPill tone={l.tone}>{l.pill}</SettingsStatusPill>
             <button type="button" className={TEXT_BTN} onClick={() => go(l.to)}>Change</button>
           </Row>
         ))}
@@ -173,14 +167,10 @@ export function SecurityOverviewPage() {
       <Advanced count={6}>
         <div className="flex flex-col divide-y divide-[var(--border-secondary)] [&>*]:py-2.5">
           <Row label="Host check" keyName="hostGate.mode" help="Refuses requests that arrive under a host name not on the list. This is what stops DNS rebinding. Report only just logs." testId="host-check-mode">
-            {hostGateEnv !== null
-              ? <>{envChip("PI_DASHBOARD_HOST_GATE", "env-chip-advanced")}<SettingsStatusPill tone="info">Set by environment</SettingsStatusPill></>
-              : (
-                <select aria-label="Host check" className={CONTROL} value={config.hostGate?.mode ?? "enforce"} onChange={(e) => update((c) => { c.hostGate = { mode: e.target.value as "enforce" | "report" }; })}>
-                  <option value="enforce">Enforce (recommended)</option>
-                  <option value="report">Report only</option>
-                </select>
-              )}
+            <select aria-label="Host check" className={CONTROL} value={config.hostGate?.mode ?? "enforce"} onChange={(e) => update((c) => { c.hostGate = { mode: e.target.value as "enforce" | "report" }; })}>
+              <option value="enforce">Enforce (recommended)</option>
+              <option value="report">Report only</option>
+            </select>
           </Row>
           <ListEditor testId="allowed-hosts-editor" label="Extra allowed host names" keyName="allowedHosts" items={config.allowedHosts ?? []} onChange={(hosts) => update((c) => { c.allowedHosts = hosts; })} addLabel="Add host name" empty="None added. Local hosts need no entry."
             help="Bare host names only: no https:// and no port. Admitted now: localhost, any IP address, *.local, live-preview hosts." />

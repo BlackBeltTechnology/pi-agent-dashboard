@@ -59,7 +59,7 @@ import {
   getSettingValue,
   toForm,
 } from "./pi-settings-form.js";
-import { fromDisplayPaths, overlayLeaves, parseJsonError, patchLeaves, readPath, toDisplayPaths } from "./pi-settings-json.js";
+import { overlayLeaves, parseJsonError, patchLeaves, readPath } from "./pi-settings-json.js";
 
 const DefaultJsonEditor = lazy(() => import("./PiSettingsJsonEditor.js"));
 
@@ -109,15 +109,12 @@ interface Props {
   refreshKey?: number;
   /** JSON editor component; defaults to a lazy Monaco editor. */
   JsonEditor?: ComponentType<PiSettingsJsonEditorProps>;
-  /** Home folder shown as `~/` in the JSON tab; defaults to what the server reports. */
-  home?: string;
 }
 
 const defaultSave: NonNullable<Props["save"]> = (req) =>
   req.mode === "form" ? patchPiSettings(req.patch, req.baseEtag) : putPiSettingsRaw(req.raw, req.baseEtag);
 
 type Snapshot = Pick<PiSettingsReadResponse, "settings" | "raw" | "etag" | "parseError"> & {
-  home?: string;
   themes?: string[];
   legacyCredentials?: PiLegacyCredential[];
 };
@@ -125,9 +122,6 @@ type Snapshot = Pick<PiSettingsReadResponse, "settings" | "raw" | "etag" | "pars
 /** Settings path of a legacy-credential key: `providers.<id>.apiKey` nests, the others are top-level. */
 const legacyKeyPath = (key: string): string[] =>
   key.startsWith("providers.") && key.endsWith(".apiKey") ? ["providers", key.slice("providers.".length, -".apiKey".length), "apiKey"] : [key];
-
-/** Raw file text as shown in the JSON tab: the home folder is `~` (display only). */
-const shown = (raw: string, home: string | undefined): string => (home ? toDisplayPaths(raw, home) : raw);
 
 const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -347,7 +341,6 @@ export function PiSettingsPage({
   dashboardDefaults,
   refreshKey = 0,
   JsonEditor = DefaultJsonEditor,
-  home: homeProp,
 }: Props) {
   const [loaded, setLoaded] = useState<PiSettingsReadResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -366,10 +359,6 @@ export function PiSettingsPage({
   const [changedOnly, setChangedOnly] = useState(false);
   const [jsonEdited, setJsonEdited] = useState(false);
   const [usedNotice, setUsedNotice] = useState<string[]>([]);
-  const [serverHome, setServerHome] = useState<string | undefined>(undefined);
-  const home = homeProp ?? serverHome;
-  const homeRef = useRef(home);
-  homeRef.current = home;
   /** Form leaves already written into the JSON text (flat `path → value`), so a second switch never clobbers a JSON edit. */
   const overlaid = useRef(new Map<string, unknown>());
   const [error, setError] = useState<string | null>(null);
@@ -394,11 +383,7 @@ export function PiSettingsPage({
     const sc = toScopeDraft(s.settings);
     setScope(sc);
     setScopeBase(sc);
-    if (s.home && !homeProp) {
-      homeRef.current = s.home;
-      setServerHome(s.home);
-    }
-    const text = shown(s.raw === "" ? "{}\n" : s.raw, homeRef.current);
+    const text = s.raw === "" ? "{}\n" : s.raw;
     setJsonDraft(text);
     setJsonBase(text);
     setJsonEdited(false);
@@ -406,7 +391,7 @@ export function PiSettingsPage({
     setQueue({});
     // An unparseable file can only be repaired in JSON mode.
     if (s.parseError) setMode("json");
-  }, [homeProp]);
+  }, []);
 
   const clearMessages = useCallback(() => {
     setError(null);
@@ -549,7 +534,7 @@ export function PiSettingsPage({
           }));
           setFormBase(toForm(res.settings));
           if (jsonText === undefined) {
-            const text = shown(res.raw === "" ? "{}\n" : res.raw, homeRef.current);
+            const text = res.raw === "" ? "{}\n" : res.raw;
             setJsonBase(text);
             setJsonDraft(text);
           }
@@ -570,7 +555,7 @@ export function PiSettingsPage({
         // The JSON tab was edited: one raw write holding its text (Form edits already written into it).
         // Keys the cleanup just removed must not be written back.
         const stripped = cleaned.length > 0 ? overlayLeaves(jsonText, cleaned.map((k) => [legacyKeyPath(k), null] as [string[], unknown])) : jsonText;
-        const res = await save({ mode: "json", raw: fromDisplayPaths(stripped ?? jsonText, state.raw, homeRef.current ?? ""), baseEtag: etag });
+        const res = await save({ mode: "json", raw: stripped ?? jsonText, baseEtag: etag });
         adopt(res);
         reloaded += res.reloadedSessions;
       } else if (Object.keys(patch).length > 0) {
@@ -924,7 +909,7 @@ export function PiSettingsPage({
               setJsonDraft(v);
               setJsonEdited(true);
             }}
-            settingsPath={home ? `${home.replace(/\/+$/, "")}/.pi/agent/settings.json` : "~/.pi/agent/settings.json"}
+            settingsPath="~/.pi/agent/settings.json"
           />
           {changedManaged.length > 0 && (
             <Banner testId="pi-settings-managed-notice" tone="warning">

@@ -134,7 +134,7 @@ export function TrustedInPiSection({ entries, folderCwd, onChanged }: { entries:
       {!folderCwd && view && (
         <>
           <Row label="Which trust wins" testId="trust-precedence"
-            help="Dashboard trust takes precedence over pi's defaultProjectTrust. Unless coverInteractive is on in the config of the machine the session runs on, it applies to dashboard-spawned headless sessions only. Live entries end with their source. Server-side views such as the folder MCP page count live entries whatever the session kind, while each pi session still applies coverInteractive. Bridges on other machines are trusted only when the content of pi's trust-requiring resources matches the server's. Sessions started with --no-approve or --no-extensions, and pi's own CLI commands, do not use it." />
+            help="Dashboard trust takes precedence over pi's defaultProjectTrust. Unless coverInteractive is on in the config of the machine the session runs on, it applies to headless sessions the dashboard starts only. Live entries end with their source. Server-side views such as the folder MCP page count live entries whatever the session kind, while each pi session still applies coverInteractive. Bridges on other machines are trusted only when the content of pi's trust-requiring resources matches the server's. Sessions started with --no-approve or --no-extensions, and pi's own CLI commands, do not use it." />
           <Row label="pi agent directory" testId="trust-agent-dir" help="The entries recorded in pi's own trust store in this directory are listed with the dashboard's.">
             <code className="font-mono text-[12px] text-[var(--text-primary)]">{shortPath(view.agentDir)}</code>
           </Row>

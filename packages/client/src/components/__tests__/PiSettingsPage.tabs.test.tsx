@@ -45,7 +45,6 @@ const snap = (settings: Record<string, unknown>, raw?: string): PiSettingsReadRe
   etag: "e1",
   themes: ["dark"],
   legacyCredentials: [],
-  home: "/Users/dana",
 });
 const writeOk = (settings: Record<string, unknown>) => ({ success: true as const, settings, raw: JSON.stringify(settings, null, 2), etag: "e2", reloadedSessions: 1, legacyCredentials: [] });
 
@@ -232,18 +231,5 @@ describe("19.68 AE68 Show defaults, managed keys, stored oddities", () => {
     tab(r, "json");
     type(r, JSON.stringify({ ...stored, defaultModel: "other" }, null, 2));
     expect(r.getByTestId("pi-settings-managed-notice").textContent).toMatch(/defaultModel.*managed by the Default model/);
-  });
-});
-
-describe("19.64 AE64 JSON editor shows the home folder as ~ (page wiring)", () => {
-  it("shows the server home as ~/ and saves the original absolute path", async () => {
-    const raw = '{\n  "packages": [\n    "/Users/dana/code/x"\n  ]\n}\n';
-    const r = await mount({ packages: ["/Users/dana/code/x"] }, { raw });
-    tab(r, "json");
-    expect(editor(r).value).toContain('"~/code/x"');
-    type(r, editor(r).value.replace('"~/code/x"', '"~/code/x"').replace("]", '],\n  "quietStartup": "header"'));
-    await clickSave();
-    await waitFor(() => expect(r.save).toHaveBeenCalledTimes(1));
-    expect(r.save.mock.calls[0][0].raw).toContain('"/Users/dana/code/x"');
   });
 });

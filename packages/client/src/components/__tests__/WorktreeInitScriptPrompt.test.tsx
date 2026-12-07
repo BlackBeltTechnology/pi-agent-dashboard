@@ -74,7 +74,7 @@ describe("19.118 AE118 states how long each choice lasts", () => {
   it("states each duration in words", async () => {
     await open();
     const t = screen.getByTestId("hook-durations").textContent ?? "";
-    expect(t).toContain("Run once: runs it now, asks again next time.");
+    expect(t).toContain("This session: runs it now and every time until the dashboard restarts.");
     expect(t).toContain("Always for this folder: runs it every time, until you change it in Folder settings.");
     expect(t).toContain("Don't run: skips it this time, asks again next time.");
   });
@@ -92,12 +92,12 @@ describe("19.118 AE118 states how long each choice lasts", () => {
     expect(runWorktreeInit).toHaveBeenCalledTimes(1);
     expect((await screen.findByRole("status")).textContent).toBe("Not run. Review it again any time.");
   });
-  it("Run once confirms scope once and never carries a trust choice", async () => {
+  it("This session confirms scope session and never carries a trust choice", async () => {
     await open();
     fireEvent.click(screen.getByRole("switch", { name: "Trust this folder" }));
-    fireEvent.click(screen.getByTestId("hook-once"));
+    fireEvent.click(screen.getByTestId("hook-session"));
     await waitFor(() => expect(runWorktreeInit).toHaveBeenCalledTimes(2));
-    expect(runWorktreeInit.mock.calls[1][0]).toMatchObject({ confirmHash: "h1", scope: "once" });
+    expect(runWorktreeInit.mock.calls[1][0]).toMatchObject({ confirmHash: "h1", scope: "session" });
     expect(runWorktreeInit.mock.calls[1][0].piTrust).toBeUndefined();
   });
 });
