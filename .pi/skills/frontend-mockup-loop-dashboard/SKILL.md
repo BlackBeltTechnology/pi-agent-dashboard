@@ -3,7 +3,7 @@ name: "frontend-mockup-loop-dashboard"
 description: 'Dashboard-specific adapter on the generic frontend-mockup-loop skill: binds the 7-step design loop to pi-agent-dashboard component sources, theme-system tokens, and isolated verification. Use when designing/redesigning any pi-agent-dashboard client surface. Triggers: "design a dashboard screen", "mockup a dashboard surface", "redesign SessionCard", "make dashboard UI consistent".'
 version: 1
 created: "2026-06-23"
-updated: "2026-11-30"
+updated: "2026-12-03"
 ---
 ## When to Use
 Use when designing or refining any surface in packages/client (or src/client) of pi-agent-dashboard, and for every mock / mockup / UI-option / variant request here. This is a THIN ADAPTER: the generic loop, tools, and rubric live in the frontend-mockup-loop skill (source of truth: the workspace copy in packages/mockup-loop). Load that first for the full procedure; this skill only supplies the dashboard-specific bindings. Skip for trivial one-class tweaks.
@@ -18,6 +18,7 @@ Use when designing or refining any surface in packages/client (or src/client) of
 5. PROMOTE binding: NEVER verify against the live :8000 server — it runs MAIN-repo code; worktree edits never load. Use isolated verification (debug-dashboard skill → references/isolated-verification.md: temp HOME, non-8000 ports, PI_DASHBOARD_NO_MDNS=1, openspec poll enabled:false). Confirm live root via lsof -i:8000 before/after; original PID must be unchanged.
 
 ## Pitfalls
+- A mock request edits MOCK code only (`mockups/`, `openspec/changes/*/mockups/`, the mock site under `packages/mockup-loop/`). Never edit app code (`packages/client|server|shared`) while mocking: a defect found in the app goes into the change's proposal/tasks, not a live fix.
 - In an isolated env pass explicit `--port/--pi-port` to `pi-dashboard stop` (it honors them and kills only listeners that HOME owns; never use `--force`, never copy `server.pid`/`server.lock*`/`instances/` from the real HOME). Or kill by pgrep -f 'cli.ts.*--port <N>'.
 - Do NOT leave openspec poll enabled during browser QA on this repo (73+ changes) — it starves the WS heartbeat -> blank client + dropped bridge. Set enabled:false in the isolated HOME config first.
 - Do NOT trust agent-browser eval on a file:// static page — it can blank the page and the live session-list timer invalidates @e<N> snapshot refs. Prefer clicking the page's own controls.

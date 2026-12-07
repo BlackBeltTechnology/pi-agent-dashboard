@@ -1,0 +1,13 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+blocked_by: []
+# Changes the dashboard may infer a dependency on that are NOT one (plain change names).
+# externalize-flows-and-subagents: owner decision 2026-12-07 - this change lands first; the relocation then
+# carries this change's background-subagent-display / agent-control-rendering requirement text.
+not_blocked_by:
+  - externalize-flows-and-subagents
+# Changes that are related but impose no order (plain change names).
+# fix-background-subagent-ux-regressions: also edits AgentControlRenderer / agent-control-rendering
+# (wait-progress rows, row order); this change only changes an import there and the Open-rule text.
+related:
+  - externalize-flows-and-subagents
+  - fix-background-subagent-ux-regressions

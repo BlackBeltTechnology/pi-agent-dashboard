@@ -37,6 +37,8 @@ test.describe("subagent windowed replay carry (L3)", () => {
     const limit = cfg.data?.memoryLimits?.maxReplayEvents ?? 2_000;
     test.skip(limit <= 0, "windowing disabled in this harness; the carry needs a replay window");
 
+    // A profile without display prefs opens FirstLaunchDisplayModal over the dock (spec-order independence).
+    await page.request.patch("/api/preferences/display", { data: { reasoning: false } });
     await ensureFixturePinned(page);
     const bridge = await connectComposerBridge(page, "carry");
     try {
@@ -100,7 +102,7 @@ test.describe("subagent windowed replay carry (L3)", () => {
       const lane = page.getByTestId("composer-dock-lane-processes");
       await expect(lane).toBeVisible({ timeout: 60_000 });
       if ((await lane.getAttribute("data-open")) !== "true") await lane.locator('[data-dock-toggle="processes"]').click();
-      const row = lane.getByTestId("composer-dock-row").filter({ hasText: TASK });
+      const row = lane.getByTestId("background-dock-row").filter({ hasText: TASK });
       await expect(row).toHaveCount(1, { timeout: 30_000 });
       await expect(row).toContainText(TYPE);
       await expect(row).not.toContainText(/unknown/i);

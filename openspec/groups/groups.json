@@ -2,77 +2,77 @@
   "schemaVersion": 1,
   "groups": [
     {
-      "id": "electrun-execution",
-      "name": "Electrun execution",
-      "color": "#a855f7",
-      "order": 0
-    },
-    {
-      "id": "engineering-pipeline-pocock-adoption",
-      "name": "Engineering pipeline (Pocock adoption)",
-      "order": 1
-    },
-    {
-      "id": "separate-functions-to-plugins",
-      "name": "Separate functions to plugins",
-      "color": "#ef4444",
-      "order": 2
-    },
-    {
-      "id": "ticketing",
-      "name": "Ticketing",
-      "color": "#22c55e",
-      "order": 3
-    },
-    {
       "id": "queue",
       "name": "Queue",
       "color": "#ef4444",
-      "order": 4
-    },
-    {
-      "id": "ui",
-      "name": "Current",
-      "color": "#22c55e",
-      "order": 5
-    },
-    {
-      "id": "future",
-      "name": "Future",
-      "color": "#f97316",
-      "order": 6
-    },
-    {
-      "id": "artcraft-craft-apps",
-      "name": "ArtCraft Craft Apps",
-      "order": 7
-    },
-    {
-      "id": "project-workflows",
-      "name": "Project Workflows",
-      "color": "#14b8a6",
-      "order": 8
-    },
-    {
-      "id": "vault",
-      "name": "Vault",
-      "color": "#f97316",
-      "order": 9
-    },
-    {
-      "id": "copilot-assistant",
-      "name": "Copilot / Assistant",
-      "order": 10
-    },
-    {
-      "id": "customer-web-chat",
-      "name": "Customer Web Chat",
-      "order": 11
+      "order": 0
     },
     {
       "id": "unify-context-manager",
       "name": "Unify Context Manager",
       "color": "#06b6d4",
+      "order": 1
+    },
+    {
+      "id": "electrun-execution",
+      "name": "Electrun execution",
+      "color": "#a855f7",
+      "order": 2
+    },
+    {
+      "id": "engineering-pipeline-pocock-adoption",
+      "name": "Engineering pipeline (Pocock adoption)",
+      "order": 3
+    },
+    {
+      "id": "separate-functions-to-plugins",
+      "name": "Separate functions to plugins",
+      "color": "#ef4444",
+      "order": 4
+    },
+    {
+      "id": "ticketing",
+      "name": "Ticketing",
+      "color": "#22c55e",
+      "order": 5
+    },
+    {
+      "id": "ui",
+      "name": "Current",
+      "color": "#22c55e",
+      "order": 6
+    },
+    {
+      "id": "future",
+      "name": "Future",
+      "color": "#f97316",
+      "order": 7
+    },
+    {
+      "id": "artcraft-craft-apps",
+      "name": "ArtCraft Craft Apps",
+      "order": 8
+    },
+    {
+      "id": "project-workflows",
+      "name": "Project Workflows",
+      "color": "#14b8a6",
+      "order": 9
+    },
+    {
+      "id": "vault",
+      "name": "Vault",
+      "color": "#f97316",
+      "order": 10
+    },
+    {
+      "id": "copilot-assistant",
+      "name": "Copilot / Assistant",
+      "order": 11
+    },
+    {
+      "id": "customer-web-chat",
+      "name": "Customer Web Chat",
       "order": 12
     },
     {
@@ -139,7 +139,6 @@
     "add-server-push-notifications": "future",
     "add-android-server-host": "future",
     "windows-authenticode-signing": "digital-singn",
-    "manage-node-runtime-updates": "electrun-execution",
     "add-extension-ui-rjsf-form": "ui-extensions",
     "new-spec-spawn": "future",
     "accordion-workspace-folders": "future",
@@ -505,6 +504,16 @@
     "add-workflow-schema-planning-rules-patch": "engineering-pipeline-pocock-adoption",
     "refine-eng-disciplines-from-pocock": "engineering-pipeline-pocock-adoption",
     "add-deepen-modules-and-domain-glossary-skills": "engineering-pipeline-pocock-adoption",
-    "add-portable-openspec-pipeline": "engineering-pipeline-pocock-adoption"
+    "add-portable-openspec-pipeline": "engineering-pipeline-pocock-adoption",
+    "fix-electron-updater-packaging": "electrun-execution"
+  },
+  "changeOrder": {
+    "electrun-execution": [
+      "fix-electron-updater-packaging",
+      "add-bundle-immutable-health-flag",
+      "electron-platform-extraction",
+      "add-bundle-mode-marker",
+      "server-launch-smoke-suite"
+    ]
   }
 }

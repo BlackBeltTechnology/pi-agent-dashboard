@@ -41,6 +41,9 @@ Jobs:
 - `select` — runs `scripts/select-affected-tests.mjs`. Writes `selection.json`. Outputs `mode`, `has_real_process`, `ci_scenarios`. Uploads artifact `test-selection`.
 - `ci` — guards, lint, typecheck, Biome, build. No tests.
 - `unit` — vitest, 4 shards. Matrix `[1, 2, 3, 4]`. `SHARD_COUNT = 4` exported from `scripts/test-selection/decide.mjs`. Matrix length must equal `SHARD_COUNT`.
+  - `PLUGIN_BOUNDARY_BASE` — `pull_request` only. Set to the merge commit's first parent SHA (base snapshot of the checked-out tree, never the moving base tip) when shard `assigned.txt` names `plugin-boundary-real-tree.test.mjs` or selection not enumerated. Step: parent 1 read via `git cat-file -p HEAD`, `git fetch --depth=1 origin <sha>`. Wrapper reads `<ref>:scripts/plugin-boundary-allowlist.json` → `--debt-base`. Read fails → run fails (fail closed). Unset (local, push, nightly) → debt comparison skipped.
+  - `PLUGIN_BOUNDARY_STRICT` — `1` → gate `--strict`. `ci.yml`: `push` only (develop). `nightly-tests.yml`: always.
+  - Expected RED: develop push + nightly while `fix` debt rows remain (intended, D1). Rollback: drop the `PLUGIN_BOUNDARY_STRICT` env lines.
 - `real-process` — phase `packages/server/vitest.real-process.config.ts`. Own runner — never concurrent with unit shards. `maxWorkers` 2 + one CI retry from config.
 - `ci-scenarios` — packaging scenarios, `RUN_CI_SCENARIOS=1`. Gated files only, never whole `scripts` project. `npm pack` / `npm publish --dry-run` CPU spike starves 5s-timeout tests → held out. Runs `pnpm run test:ci-scenarios <files>`. Gated files in this job: `scripts/__tests__/coverage-report.test.mjs`, `shared-heavy-files.test.mjs`, `client-isolate-gate.test.mjs` (`RUN_CI_SCENARIOS=1`).
 - `docker-plugin-load` — boots image, asserts browser plugin loads (`scripts/verify-docker-plugin-load.mjs`). Required check, every PR + develop push.
@@ -92,6 +95,8 @@ Full mode selects every test. Triggers:
 - `path-literal` — test source holds string literal naming a top-level entry or `packages/<p>`. Leading `./` / `../` stripped. Template literal counts up to first `${`. Heuristic only ever adds.
 - `package-fallback` — unreached changed file under `packages/<p>/` → selects tests under `packages/<p>/` + tests whose graph enters it. `packages/<p>/package.json` change scoped same — package fallback, not full.
 - `trigger-map` — `scripts/test-selection/triggers.json`. Glob → test globs. Matches EVERY changed file — reached or not, inside or outside `packages/`. Only adds. Covers readers graph + literal layers miss: repo-wide scanners (`packages/**`, `scripts/**` → all `scripts/__tests__`), `**/*.md` → dox-byte-gate, repo-hygiene (AGENTS.md byte cap), skill-frontmatter; `biome.json`, `knip*.json`. Unreached outside-`packages/` file with a trigger hit → not unmapped.
+- `trigger-only` — `scripts/test-selection/trigger-only.json`. Skips the always-run layer for listed files. Other layers still select them. Listed file no other layer selects → `triggerOnlySkipped` in `selection.json`, row "trigger-only skips" in `select` summary. Existence + slow-tier overlap checked by `scripts/__tests__/test-selection-data.test.mjs` (`loadData()` shape-only; missing file → fail-open full run).
+  - Listed: `plugin-boundary-real-tree.test.mjs`, `check-plugin-boundary-literals.test.mjs`, `check-flows-boundary.test.mjs`, `check-subagent-boundary.test.mjs`. Selected by `packages/**` / `scripts/**` diffs (trigger map + path literals). `docs/`, `openspec/`, `.github/`-only diffs skip them.
 - `slow-tier` — `scripts/test-selection/slow-tier.json`. Entries + admission: see `## Slow tier`. Applied LAST, over every layer. Re-included when edited. Deselection logged.
 
 ### covered-elsewhere
@@ -123,7 +128,7 @@ Selector must never let CI run fewer tests. Every failure path → `mode: full`,
 
 Evidence of what a run skipped:
 
-- `select` job summary (`GITHUB_STEP_SUMMARY`): mode, reason, per-layer counts, unmapped list, leaf errors, open edges, slow-tier deselections, no-timing share.
+- `select` job summary (`GITHUB_STEP_SUMMARY`): mode, reason, per-layer counts, trigger-only skips, unmapped list, leaf errors, open edges, slow-tier deselections, no-timing share.
 - Artifact `test-selection`: `selection.json` — file→layer map, shard assignment, `realProcess`, `ciScenariosFiles`. 14-day retention.
 - Per-job vitest JSON reports: `vitest-report-unit-<n>`, `vitest-report-real-process`, `vitest-report-ci-scenarios`. Uploaded `if: always()` — red run keeps its report.
 

@@ -64,7 +64,7 @@ function Strip({ f, base, n }: { f: Frame; base: string; n: number }): ReactElem
           {k > 0 ? <span className="mk-arrow" aria-hidden>→</span> : null}
           <div className="mk-step" id={refId(`${base}/step-${k + 1}`)} style={{ width: f.phone ? 375 : f.width ?? 300 }}>
             <RefLink to={`${base}/step-${k + 1}`} className="mk-step-l"><b>{n}{letter(k)}</b> {s.label}</RefLink>
-            {f.phone ? <PaneFrame spec={`${base}/step-${k + 1}`} phone /> : <div className="mk-canvas">{paneContent(f, s.proposed)}</div>}
+            {f.phone ? <PaneFrame spec={`${base}/step-${k + 1}`} phone lazy /> : <div className="mk-canvas">{paneContent(f, s.proposed)}</div>}
           </div>
         </div>
       ))}
@@ -87,7 +87,7 @@ function Player({ f, n, base }: { f: Frame; n: number; base: string }): ReactEle
     <div className="mk-player" style={{ width: phone ? undefined : f.width ?? 320 }}>
       <div className={`mk-canvas mk-stage${phone ? " mk-stage-phone" : ""}`}>
         <InPlayer.Provider value={true}>
-          {steps.map((s, i) => <div key={i} className={`mk-scene${i === k ? " on" : ""}`} aria-hidden={i !== k} inert={i !== k}>{phone ? <PaneFrame spec={`${base}/step-${i + 1}`} phone /> : paneContent(f, s.proposed)}</div>)}
+          {steps.map((s, i) => <div key={i} className={`mk-scene${i === k ? " on" : ""}`} aria-hidden={i !== k} inert={i !== k}>{phone ? <PaneFrame spec={`${base}/step-${i + 1}`} phone lazy /> : paneContent(f, s.proposed)}</div>)}
         </InPlayer.Provider>
       </div>
       <div className="mk-dots">
@@ -155,7 +155,7 @@ function StepsPane({ f, n, base, reducedMotion }: { f: Frame; n: number; base: s
   );
 }
 const pane = (m: M, i: number, f: Frame, side: "current" | "proposed") =>
-  isolated(m, f) ? <PaneFrame spec={`${m.id}/${i + 1}/${side}`} phone={!!f.phone} width={f.width} lazy={!f.phone} scripted={drives(f, side)} />
+  isolated(m, f) ? <PaneFrame spec={`${m.id}/${i + 1}/${side}`} phone={!!f.phone} width={f.width} lazy scripted={drives(f, side)} />
     : <RefBase.Provider value={`${m.id}/${i + 1}/${side}`}><div className="mk-canvas">{paneContent(f, side === "current" ? f.current : f.proposed)}</div></RefBase.Provider>;
 
 /** Reduced motion: one live pane per step, paused right after it (ids `<id>/<n>/<side>/step-<k>`). */
@@ -168,7 +168,7 @@ function ScriptStrip({ m, f, n, side }: { m: M; f: Frame; n: number; side: "curr
           {k > 0 ? <span className="mk-arrow" aria-hidden>→</span> : null}
           <div className="mk-step" id={refId(`${base}/step-${k + 1}`)}>
             <RefLink to={`${base}/step-${k + 1}`} className="mk-step-l"><b>{n}{letter(k)}</b> {s.say}</RefLink>
-            <PaneFrame spec={`${base}/step-${k + 1}`} phone={!!f.phone} width={f.width} lazy={!f.phone} />
+            <PaneFrame spec={`${base}/step-${k + 1}`} phone={!!f.phone} width={f.width} lazy />
           </div>
         </div>
       ))}
@@ -322,7 +322,7 @@ function PaneFrame({ spec, phone = false, width, lazy = false, scripted: isScrip
   const frame = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     if (near || !wrap.current) return;
-    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { setNear(true); io.disconnect(); } }, { rootMargin: "600px 0px" });
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { setNear(true); io.disconnect(); } }, { rootMargin: "100px 0px" });
     io.observe(wrap.current);
     return () => io.disconnect();
   }, [near]);

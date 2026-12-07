@@ -63,7 +63,7 @@ function InputRendererBody({ params, status, result, onRespond, onCancel, sessio
       <div className="mx-4 my-1 p-3 bg-[var(--bg-hover)] rounded-lg text-xs">
         <div className="flex items-center gap-2 mb-2">
           <Icon path={mdiCheckCircle} size={0.55} className="text-green-400 shrink-0" />
-          <span className="text-[var(--text-primary)] font-medium"><InlineMarkdown content={title} /></span>
+          <span className="text-[var(--text-primary)] font-medium"><InlineMarkdown block content={title} /></span>
         </div>
         {message && (
           <div className="text-xs text-[var(--text-secondary)] mb-2 ml-6"><MarkdownContent content={message} /></div>
@@ -91,7 +91,7 @@ function InputRendererBody({ params, status, result, onRespond, onCancel, sessio
     <div className="mx-4 my-2 p-3 bg-[var(--bg-hover)] border border-[var(--border-secondary)] rounded-lg">
       <div className="flex items-center gap-2 mb-2">
         <Icon path={mdiFormTextbox} size={0.6} className="text-blue-400 shrink-0" />
-        <span className="text-sm font-medium text-[var(--text-primary)]"><InlineMarkdown content={title} /></span>
+        <span className="text-sm font-medium text-[var(--text-primary)]"><InlineMarkdown block content={title} /></span>
       </div>
       {message && (
         <div className="text-xs text-[var(--text-secondary)] mb-3 ml-6"><MarkdownContent content={message} /></div>

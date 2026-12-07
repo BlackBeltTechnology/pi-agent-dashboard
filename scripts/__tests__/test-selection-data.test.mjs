@@ -30,12 +30,18 @@ const tracked = execFileSync("git", ["ls-files"], { cwd: repoRoot, encoding: "ut
 const TEST_RE = /\.test\.(?:ts|tsx|mts|js|mjs)$/;
 
 /** Every problem with the selection data, as human-readable strings naming the entry. */
-function dataProblems({ triggers, coveredElsewhere, slowTier }, files) {
+function dataProblems({ triggers, coveredElsewhere, slowTier, triggerOnly = [] }, files) {
   const problems = [];
   const fileSet = new Set(files);
   const tests = files.filter((f) => TEST_RE.test(f));
   const topLevel = new Set(files.map((f) => f.split("/")[0]));
   for (const s of slowTier) if (!fileSet.has(s) || !TEST_RE.test(s)) problems.push(`slow-tier entry is not an existing test file: ${s}`);
+  // Trigger-only entries (change: enforce-plugin-boundary-in-ci, D7): existing tests, never also slow-tier
+  // (the slow tier would remove them anyway, so the listing would be dead).
+  for (const t of triggerOnly) {
+    if (!fileSet.has(t) || !TEST_RE.test(t)) problems.push(`trigger-only entry is not an existing test file: ${t}`);
+    if (slowTier.includes(t)) problems.push(`trigger-only entry is also on the slow tier: ${t}`);
+  }
   for (const [glob, testGlobs] of Object.entries(triggers)) {
     const re = globToRegExp(glob);
     if (!files.some((f) => re.test(f))) problems.push(`trigger glob matches no tracked file: ${glob}`);
@@ -55,7 +61,12 @@ function dataProblems({ triggers, coveredElsewhere, slowTier }, files) {
 
 describe("selection data files", () => {
   it("are valid and every entry points at something real", () => {
-    const data = { triggers: read("triggers.json"), coveredElsewhere: read("covered-elsewhere.json"), slowTier: read("slow-tier.json") };
+    const data = {
+      triggers: read("triggers.json"),
+      coveredElsewhere: read("covered-elsewhere.json"),
+      slowTier: read("slow-tier.json"),
+      triggerOnly: read("trigger-only.json"),
+    };
     expect(dataProblems(data, tracked)).toEqual([]);
   });
 
@@ -81,6 +92,14 @@ describe("selection data files", () => {
     expect(problems.join("\n")).toContain("no/such/file.json");
     expect(problems.join("\n")).toContain("scripts/__tests__/nothing-*.test.mjs");
     expect(problems.some((p) => p.includes(": docs") && !p.includes("docs/"))).toBe(false);
+  });
+
+  it("E25: a missing trigger-only entry and a trigger-only entry on the slow tier fail naming each", () => {
+    const slow = read("slow-tier.json")[0];
+    const missing = dataProblems({ triggers: {}, coveredElsewhere: [], slowTier: [], triggerOnly: ["scripts/__tests__/nope.test.mjs"] }, tracked);
+    expect(missing.join("\n")).toContain("scripts/__tests__/nope.test.mjs");
+    const overlap = dataProblems({ triggers: {}, coveredElsewhere: [], slowTier: [slow], triggerOnly: [slow] }, tracked);
+    expect(overlap).toEqual([`trigger-only entry is also on the slow tier: ${slow}`]);
   });
 });
 

@@ -111,4 +111,22 @@ describe("graph builder on the current tree", () => {
     expect(manifest.length).toBeGreaterThan(0);
     for (const entry of manifest) expect(Object.keys(index.tests), entry).toContain(entry);
   });
+
+  // change: enforce-plugin-boundary-in-ci (test-plan E26, design D7): the boundary wrappers are trigger-only —
+  // a docs diff runs none of them, a packages/ diff runs all four.
+  it("E26: the 4 boundary wrappers skip a docs diff and all run for a packages/ diff", () => {
+    const read = (f) => JSON.parse(fs.readFileSync(path.join(repoRoot, "scripts/test-selection", f), "utf8"));
+    const data = { triggers: read("triggers.json"), coveredElsewhere: read("covered-elsewhere.json"), slowTier: read("slow-tier.json"), triggerOnly: read("trigger-only.json") };
+    const wrappers = [
+      "scripts/__tests__/plugin-boundary-real-tree.test.mjs",
+      "scripts/__tests__/check-plugin-boundary-literals.test.mjs",
+      "scripts/__tests__/check-flows-boundary.test.mjs",
+      "scripts/__tests__/check-subagent-boundary.test.mjs",
+    ];
+    const docs = decide({ changed: ["docs/architecture.md"], index, data });
+    expect(docs.mode).toBe("affected");
+    expect(wrappers.filter((w) => w in docs.selected)).toEqual([]);
+    const server = decide({ changed: ["packages/server/src/server.ts"], index, data });
+    expect(wrappers.filter((w) => !(w in server.selected))).toEqual([]);
+  });
 });

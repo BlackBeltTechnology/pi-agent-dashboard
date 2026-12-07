@@ -24,6 +24,7 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Fixed
 
+- AgentControl wait card: a running agent row with a long title (an agent's full description) now truncates with a tooltip instead of overflowing the card and adding a horizontal scrollbar.
 - Path gate: a session resumed from outside its default folder (pi 1.8.0 reports the cwd's default session directory) can read its own transcript folder without a prompt; the gate's roots refresh once pi lazily creates the session directory. (update-pi-core-1-8-adopt-apis)
 - **macOS update ZIP packaging.** Each macOS build now ships a per-arch update ZIP (`PI-Dashboard-<version>-<arch>.zip`) next to the DMG, and `latest-mac.yml` lists it. Before, Macs found new releases but could never install them (`ERR_UPDATER_ZIP_FILE_NOT_FOUND`). In-app installation on macOS still needs Developer-ID-signed builds (the separate `macos-notarization` change); until then Squirrel.Mac rejects the update and the new dialog says so. The release fails before publishing if the macOS metadata misses a ZIP or carries a wrong hash, size or version. A failed update after you click **Download** now shows a dialog with the cause, the log path and a link to the Releases page instead of doing nothing.
 - **macOS: reinstall once from the DMG.** Existing macOS installs are ad-hoc signed and cannot auto-update to the first Developer-ID-signed release that carries the update ZIP. Install that signed release from its DMG once; later releases then update in-app. Reinstalling this (unsigned) release does not enable in-app updates.

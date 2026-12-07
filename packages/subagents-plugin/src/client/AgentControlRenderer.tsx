@@ -43,7 +43,7 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import { parseAskLine } from "../ask-line.js";
 import type { SubagentState } from "../subagent-types.js";
-import { type BackgroundRowState, typeLabel, viewOfSubagent } from "./BackgroundAgentRow.js";
+import { LIVE_STATE, typeLabel, viewOfSubagent } from "./BackgroundAgentRow.js";
 import { useSessionSubagents } from "./pluginState.js";
 import {
   BG_RESULT,
@@ -151,15 +151,6 @@ export function scopeMatch(records: readonly Data[], scope: readonly string[]): 
   }
   return out;
 }
-
-const LIVE_STATE: Record<BackgroundRowState, RosterState> = {
-  queued: "queued",
-  running: "running",
-  asking: "asking",
-  completed: "done",
-  stopped: "stopped",
-  failed: "failed",
-};
 
 /** Mail entries of a `wait` snapshot keyed by `bg-` id. */
 interface MailIndex {

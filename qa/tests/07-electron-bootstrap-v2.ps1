@@ -124,13 +124,14 @@ if (-not $Health) {
     $ExitCode = 1
 } else {
     Write-Host "  ✓ /api/health responded on port $UsedPort"
-    Write-Host "    starter=$($Health.starter) version=$($Health.version)"
+    Write-Host "    launchSource=$($Health.launchSource) version=$($Health.version)"
 
-    if ($Health.starter -ne "Electron") {
-        Write-Host "FAIL: expected starter=Electron, got $($Health.starter)"
+    # /api/health no longer emits `starter` (see dashboard-starter-identity spec).
+    if ($Health.launchSource -ne "electron") {
+        Write-Host "FAIL: expected launchSource=electron, got $($Health.launchSource)"
         $ExitCode = 1
     } else {
-        Write-Host "  ✓ starter == Electron"
+        Write-Host "  ✓ launchSource == electron"
     }
 }
 

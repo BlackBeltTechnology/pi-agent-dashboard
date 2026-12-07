@@ -533,6 +533,23 @@ Replaces the core thin-tick push/pull split (change: reduce-subagent-details-pay
 - Behind `ctx.networkGuard`. Each request logs `stop request session=… agent=… outcome=…`.
 - No fallback to session abort.
 
+### Background subagent dock rows (change: dock-background-roster-rows)
+
+- Claim: `BackgroundSubagentDockGroup` on `composer-dock-process-group`.
+- Each background row renders via `DockRosterRow` (`packages/subagents-plugin/src/client/DockRosterRow.tsx`) wrapping `RosterRow`.
+- `RosterRow` (`packages/subagents-plugin/src/client/RosterRow.tsx`) stays unchanged. No `actions` slot. No Stop. No timer.
+- Running/queued → compact roster row. Dock controls beside row.
+- Asking → full roster row with "Asks the parent" callout. Dock controls right-aligned line under callout.
+- `DockRowControls`: elapsed time (running/asking), stop feedback, Stop when `stoppable`.
+- `DOCK_ACTION_TARGETS`: pinned copy of `ComposerDockRow` `ACTION_TARGETS`. 24×24 px; 44×44 at `max-md`.
+- `formatDockElapsed`: pinned copy of `formatElapsed`.
+- Phone (`max-md`): `bg-` id hidden. Title truncates. Asking wrapper not sticky (`md:sticky` only).
+- Question clamps 2 lines. "Show full question"/"Show less" toggle only while overflowing or expanded.
+- Foreground rows (`SubagentDockRow`) keep `ComposerDockRow`.
+- `dashboard-shell-slots`: process-group rows may use own grammar if every action keeps target floor and elapsed stays out of live regions.
+
+See change: dock-background-roster-rows.
+
 ### Retry Lifecycle (change: retry-forever-with-stop-control)
 
 Pi owns the retry loop. Dashboard configures + observes + renders it. Attempts fire sequentially; each produces ONE complete `agent_start` … `agent_end` event cycle. Final attempt produces ONE `agent_settled` event terminal marker.
@@ -1411,6 +1428,8 @@ See change: `add-served-build-coherence-and-hash-parity`.
 #### Plugin Discovery, Trust and Runtime Delivery (`decouple-plugins-from-core`)
 
 Plugins separable from core. Core imports no plugin. Plugin client reaches stock dashboard at runtime. Detail: `docs/runtime-plugin-clients.md`, `docs/plugin-seams.md`, `docs/publishing-plugins.md`, `docs/plugin-ui-primitives.md`.
+
+**Boundary gate.** `scripts/check-plugin-boundary.mjs`: edge check + plugin-literal check (`pluginLiteralRows`) + unique manifest ids. Default counted ratchet; `--strict` on develop push + nightly; `--debt-base` on PRs. Edge `integration-keep` only on test / `devDependencies` pkg edges. Rules: `docs/publishing-plugins.md` § Core / plugin boundary gate.
 
 **Discovery sources.** `discoverPlugins()` (`packages/dashboard-plugin-runtime/src/server/loader.ts`). `source` on `DiscoveredPlugin` + `PluginStatus`.
 
