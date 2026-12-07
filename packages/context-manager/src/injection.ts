@@ -113,6 +113,10 @@ const faulty = new WeakMap<object, Set<string>>();
 const ran = new WeakSet<object>();
 /** The `systemPromptOptions` objects whose run already returned a message: pi appends every handler's message, so a run gets one. */
 const messaged = new WeakSet<object>();
+/** The runs whose cue-only message was held back for a late-binding provider (`injectLate` composes the run's message from every provider). */
+const deferred = new WeakSet<object>();
+/** Sessions whose first user run already had its one chance to defer: a late binder that never comes costs one run's cue, no more. */
+const deferChance = new WeakSet<object>();
 
 /** One provider call; a throw is skipped with one warning per provider and call per session. */
 const ask = <T>(run: Run, owner: string, what: "pinned" | "messageItems", fallback: T): T => {
@@ -174,6 +178,18 @@ function runOf(event: ChassisEvent, ctx: KernelCtx, only?: string): { run: Run; 
   return { run: { ctx, opts, input, providers }, opts };
 }
 
+/**
+ * A cue-only message of the session's first user run is held back while a lazily-binding provider (announced through
+ * the registry's `expectLate`) has not bound: its onboarding is due on this first eligible run, in the run's one message.
+ */
+function holdForLateBinder(out: { message: InjectionMessage }, built: { run: Run; opts: OptionsLike }, ctx: KernelCtx): boolean {
+  if (out.message.display || deferChance.has(ctx.sessionManager)) return false; // onboarding in hand, or the chance is used
+  deferChance.add(ctx.sessionManager);
+  if (!getRegistry()?.lateBinderPending?.(ctx.sessionManager)) return false;
+  deferred.add(built.opts);
+  return true;
+}
+
 /** The kernel's `before_agent_start` handler. */
 export function createInjection(): (event: ChassisEvent, ctx: KernelCtx) => { message: InjectionMessage } | undefined {
   return (event, ctx) => {
@@ -182,6 +198,7 @@ export function createInjection(): (event: ChassisEvent, ctx: KernelCtx) => { me
     ran.add(built.opts);
     pin(built.run);
     const out = event.messageType === "user" ? message(built.run) : undefined;
+    if (out && holdForLateBinder(out, built, ctx)) return undefined;
     if (out) messaged.add(built.opts);
     return out;
   };
@@ -200,7 +217,7 @@ export function injectLate(event: ChassisEvent, ctx: KernelCtx, owner: string): 
   if (!all || !mine) return undefined;
   pin(all.run);
   if (event.messageType !== "user" || messaged.has(opts)) return undefined; // one message per run: the late onboarding is not marked delivered, so the next user run carries it
-  const out = message(mine.run);
+  const out = message(deferred.has(opts) ? all.run : mine.run); // a held-back run: every provider's items, the early cue included
   if (out) messaged.add(opts);
   return out;
 }

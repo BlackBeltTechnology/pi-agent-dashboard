@@ -3,18 +3,19 @@
 // no local build, `building`; (c) a stale claim (dead PID) is replaced and one build runs; (d) a freshness
 // budget of 50 ms: cold expiry `building` with no hits, warm expiry `stale` with the existing hits; (e) the
 // waiting call aborted: `cancelled` at once while the build completes and the next search finds the lesson.
-// `runIndexAtomic`/`indexSource` are wrapped by a spy that delays and calls through.
+// (f) a lesson written after the cold build enumerated its sources but before it published is searchable at the next
+// search of the writing session's peer (round 5 B4). `runIndexAtomic`/`indexSource` are wrapped by a spy that delays and calls through.
 // Exemplar: packages/kb/src/__tests__/index-atomicity.test.ts. See change: context-manager-kernel (task 8.4c).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BUILDING_LINE, claimPath, STALE_LINE, searchScope } from "../scopes.js";
+import { BUILDING_LINE, claimPath, lessonsOnToolResult, STALE_LINE, searchScope } from "../scopes.js";
 import { call, deadPid, liveChild, sleep, useLessonsRig, writeClaim, writeLesson } from "./helpers/lessons-rig.js";
 
 // Real temp repos, workers and builds: generous budget under a loaded machine.
 vi.setConfig({ testTimeout: 20_000 });
 
-const spy = vi.hoisted(() => ({ builds: [] as { claim: unknown }[], buildDelayMs: 0, indexDelayMs: 0, claimOf: (_db: string): unknown => undefined }));
+const spy = vi.hoisted(() => ({ builds: [] as { claim: unknown }[], buildDelayMs: 0, indexDelayMs: 0, afterWalkDelayMs: 0, walked: 0, claimOf: (_db: string): unknown => undefined }));
 vi.mock("@blackbelt-technology/pi-dashboard-kb", async (importOriginal) => {
   const real = await importOriginal<typeof import("@blackbelt-technology/pi-dashboard-kb")>();
   return {
@@ -31,12 +32,28 @@ vi.mock("@blackbelt-technology/pi-dashboard-kb", async (importOriginal) => {
   };
 });
 
+// The first build calls `indexSource` from kb's own module graph: the seam after the walk, before the publication.
+vi.mock("../../../kb/src/indexer.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../../../kb/src/indexer.js")>();
+  return {
+    ...real,
+    indexSource: async (...args: Parameters<typeof real.indexSource>) => {
+      const st = await real.indexSource(...args);
+      spy.walked++;
+      if (spy.afterWalkDelayMs) await new Promise((r) => setTimeout(r, spy.afterWalkDelayMs)); // enumeration done, not yet published
+      return st;
+    },
+  };
+});
+
 const rig = useLessonsRig();
 const children: { kill: () => void }[] = [];
 beforeEach(() => {
   spy.builds.length = 0;
   spy.buildDelayMs = 0;
   spy.indexDelayMs = 0;
+  spy.afterWalkDelayMs = 0;
+  spy.walked = 0;
   spy.claimOf = (db) => (existsSync(claimPath(db)) ? JSON.parse(readFileSync(claimPath(db), "utf8")) : undefined);
   writeLesson(rig, "a.md", "buildquark lesson: one builder per database");
 });
@@ -119,5 +136,20 @@ describe("X9: lessons first-build coordination", () => {
     expect(next.outcome).toBe("ok");
     expect(next.hits.map((h) => h.path)).toEqual(["a.md"]);
     expect(spy.builds).toHaveLength(1);
+  });
+
+  it("(f) a lesson written after the cold build enumerated its sources but before it published is found by the next search", async () => {
+    spy.afterWalkDelayMs = 400;
+    const owner = {};
+    const first = searchScope("lessons", { query: "buildquark" }, call(rig, owner));
+    await waitFor(() => spy.walked > 0); // sources enumerated and walked; the build has not published yet
+    expect(existsSync(rig.db)).toBe(false);
+    const file = writeLesson(rig, "late.md", "buildquark late lesson written during the first build");
+    await lessonsOnToolResult({ toolName: "write", input: { path: file }, isError: false }, { cwd: rig.root, sessionManager: owner } as never);
+    await first;
+    spy.afterWalkDelayMs = 0;
+    const next = await searchScope("lessons", { query: "buildquark" }, call(rig, owner));
+    expect(next.outcome).toBe("ok");
+    expect(next.hits.map((h) => h.path).sort()).toEqual(["a.md", "late.md"]);
   });
 });

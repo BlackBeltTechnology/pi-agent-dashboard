@@ -3,7 +3,9 @@
 // the sweep of a build / the delete of a purge — the whole process freezes synchronously (timers and heartbeat stop too,
 // like a SIGSTOPped or swapped-out process): it writes `<barrier>.paused`, then blocks until `<barrier>.go` exists. It
 // then resumes the build/purge and prints its outcome as one JSON line. `FREEZE_AT=destroy|publish` freezes it after
-// the ownership check instead, right before the destructive call (review round 4, B1). See change: context-manager-kernel (task 8.4c–8.4e).
+// the ownership check instead, right before the destructive call (review round 4, B1). `atomic` freezes a build after
+// its fence, at the index run's own listing of the store (right before it checks `lessons.db`); `sweep` freezes a build
+// right before it moves a foreign temp aside (round 5, B1). See change: context-manager-kernel (task 8.4c–8.4e).
 import fs, { existsSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { dirname, sep } from "node:path";
@@ -34,6 +36,10 @@ if (at === "destroy") {
   patch("renameSync", (a) => String(a[0]) === store);
   patch("rmSync", (a) => String(a[0]).startsWith(`${store}${sep}`));
 } else if (at === "publish") patch("linkSync", (a) => String(a[1]) === db);
+else if (at === "atomic") {
+  let listings = 0; // 1st: the holder's temp sweep; 2nd: `runIndexAtomic`'s own start, after the holder's fence
+  patch("readdirSync", (a) => String(a[0]) === store && ++listings === 2);
+} else if (at === "sweep") patch("renameSync", (a) => String(a[1]).includes(".swept-"));
 else patch("readdirSync", (a) => String(a[0]) === store);
 syncBuiltinESMExports(); // the named imports of scopes.ts follow the patched functions
 

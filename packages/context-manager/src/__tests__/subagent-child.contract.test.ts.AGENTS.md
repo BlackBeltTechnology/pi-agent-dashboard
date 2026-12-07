@@ -1,0 +1,3 @@
+# subagent-child.contract.test.ts — index
+
+Real producer child (E47): real `pi-dashboard-subagents` 0.9.0 lead (harness of agent-teams-plugin `subagents-live.ts`), kernel + kb-extension through one discovered shim extension recording each load's `pi.on` events; foreground `Agent` call, faux child calls `context_search`. `describe.skipIf` package absent. Asserts no settlement hook, child kernel `active`, `context` section, `context_search` hits, `isError:false`, parent guard pause (3) not ticked by the child. FAILS today: the producer child never fires `session_start` (see task report). Task 9.9h. See change: context-manager-kernel.

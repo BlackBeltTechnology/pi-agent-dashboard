@@ -1,7 +1,9 @@
 // At most one `context-manager` message per `before_agent_start` run (review round 4, B7), also when one provider is
 // bound before the kernel's handler (an early cue) and another binds during the run (kb-extension's onboarding through
-// `injectLate`): pi appends every handler's message, so the delivery is one decision per run. The suppressed late
-// onboarding stays eligible for the next user run. See change: context-manager-kernel (task 7.9).
+// `injectLate`): pi appends every handler's message, so the delivery is one decision per run. A cue-only message is
+// never committed while a lazily-binding provider may still bring the onboarding (the nudge arrives on the session's
+// first user run, round 5 B6): the late provider's injection composes onboarding and cues into the run's one message.
+// See change: context-manager-kernel (task 7.9).
 import { afterEach, describe, expect, it } from "vitest";
 import { getRegistry, REGISTRY_KEY } from "../registry.js";
 import { kernelExtension, useKernelEnv } from "./helpers/chassis-fixtures.js";
@@ -31,23 +33,35 @@ const contents = (messages: unknown[]): string[] => messages.map((m) => String((
 const nudgeOf = (messages: unknown[]): string[] => contents(messages).filter((c) => c.includes("which mode to enable"));
 
 describe("one message per run (B7)", () => {
-  it("kernel handler first, kb-extension binding late: the early cue is the run's one message, the onboarding waits for the next user run", async () => {
+  it("kernel handler first, kb-extension binding late: the run's one message carries the early cue and the onboarding (first user run)", async () => {
     const fake = createFakePi({ cwd: env.cwd, extensions: [earlyProvider, kernelExtension(env.loadDir), kbFake()] });
     await fake.start("startup", { sessionStart: false });
 
     const first = await fake.beforeAgentStart(user);
     expect(first.messages).toHaveLength(1);
     expect(contents(first.messages)[0]).toContain(CUE);
-    expect(nudgeOf(first.messages)).toEqual([]); // not delivered: still eligible
+    expect(nudgeOf(first.messages)).toHaveLength(1); // the onboarding arrives on the first eligible run, not the second
     expect(fake.errors).toEqual([]);
 
     const second = await fake.beforeAgentStart(user);
     expect(second.messages).toHaveLength(1);
-    expect(nudgeOf(second.messages)).toHaveLength(1); // the onboarding, in the kernel's own handler this time
+    expect(contents(second.messages)[0]).toContain(CUE);
+    expect(nudgeOf(second.messages)).toEqual([]);
 
     const third = await fake.beforeAgentStart(user);
     expect(third.messages).toHaveLength(1);
     expect(nudgeOf(third.messages)).toEqual([]); // once per session
+  });
+
+  it("a late binder that never arrives: the deferred cue is delivered on the next user run", async () => {
+    const fake = createFakePi({ cwd: env.cwd, extensions: [earlyProvider, kernelExtension(env.loadDir)] });
+    await fake.start("startup", { sessionStart: false });
+    getRegistry()?.expectLate?.("kb-extension"); // announced, never binds
+    const first = await fake.beforeAgentStart(user);
+    expect(first.messages).toEqual([]); // deferred: a late provider may still bring the onboarding
+    const second = await fake.beforeAgentStart(user);
+    expect(second.messages).toHaveLength(1);
+    expect(contents(second.messages)[0]).toContain(CUE);
   });
 
   it("kb-extension handler first: it binds both providers, the kernel's one message carries cue and onboarding", async () => {

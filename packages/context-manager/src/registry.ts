@@ -51,6 +51,14 @@ export interface Registry {
    * kernel that predates it, so the owner then delivers on its own.
    */
   injectLate?(ctx: KernelCtx, event: Record<string, unknown>, owner: string): unknown;
+  /**
+   * An owner loaded after the kernel announces that it binds its provider lazily (in its own `before_agent_start`,
+   * after the kernel's handler): until it binds in a session, the kernel does not commit a cue-only first message (the
+   * owner's onboarding belongs in the same message). Returns the disposer (the owner's `session_shutdown`).
+   */
+  expectLate?(owner: string): () => void;
+  /** True while an owner announced through `expectLate` has no provider in the session's slot. */
+  lateBinderPending?(sessionManager: object): boolean;
 }
 
 export interface RegistryDelegates {
@@ -70,6 +78,7 @@ export function installRegistry(delegates: RegistryDelegates): Registry {
   const existing = root[REGISTRY_KEY];
   if (existing) return existing;
   const slots = new WeakMap<object, Slot>();
+  const late: { owner: string }[] = [];
   const registry: Registry = {
     version: REGISTRY_VERSION,
     slots,
@@ -89,6 +98,15 @@ export function installRegistry(delegates: RegistryDelegates): Registry {
     resolveState: delegates.resolveState,
     bindConsumers: delegates.bindConsumers,
     ...(delegates.injectLate ? { injectLate: delegates.injectLate } : {}),
+    expectLate(owner) {
+      const entry = { owner };
+      late.push(entry);
+      return () => {
+        const at = late.indexOf(entry);
+        if (at >= 0) late.splice(at, 1);
+      };
+    },
+    lateBinderPending: (sessionManager) => late.some(({ owner }) => !slots.get(sessionManager)?.providers[owner]),
   };
   root[REGISTRY_KEY] = registry;
   return registry;

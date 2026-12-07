@@ -6,3 +6,5 @@ Per-file deletion sweep calls `store.dropGonePath?(root,path)` (shared path → 
 
 
 r4 B3: `ingestFile` (exported) holds the per-file extract; deletion sweep calls `refreshSurvivors` after `dropGonePath`, re-extracting a surviving root copy (dirs remembered per store in `walkedRoots`) so a root walked earlier in the pass is correct before the pass reports done. `ingestFile` also feeds `shared-path-graph.ts`. See change: context-manager-kernel.
+
+r5 B5: `refreshSurvivors` reads via `readVersioned(abs)`: stat → read → stat, size/mtime/ino compared, bounded retry (3); never-settling file stored with mtime-1 (older than bytes) so the next walk re-reads. Bytes and stored mtime always describe one version. Main walk already stats BEFORE the read (stored mtime never newer than bytes). See change: context-manager-kernel.

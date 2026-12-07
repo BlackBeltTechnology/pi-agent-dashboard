@@ -236,6 +236,22 @@ export function ingestFile(
 interface WalkedRoot { dir: string; includeSourceMd: boolean; frontmatter: IndexOptions["frontmatter"] }
 const walkedRoots = new WeakMap<KbStore, Map<string, WalkedRoot>>();
 
+/** Bytes plus the mtime of the file version they came from: stat, read, stat again; a changed size/mtime/inode means the
+ *  file was replaced mid-read, so retry (bounded). A file that never settles is returned with the mtime read BEFORE the
+ *  bytes (never newer than them), so the next incremental walk re-reads it. ENOENT propagates.
+ *  See change: context-manager-kernel (review r5 B5). */
+function readVersioned(abs: string): { buf: Buffer; mtimeMs: number } {
+  let before = statSync(abs);
+  let buf = readFileSync(abs);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const after = statSync(abs);
+    if (after.mtimeMs === before.mtimeMs && after.size === before.size && after.ino === before.ino) return { buf, mtimeMs: after.mtimeMs };
+    before = after;
+    buf = readFileSync(abs);
+  }
+  return { buf, mtimeMs: before.mtimeMs - 1 }; // unsettled: the bytes may be newer than this mtime, never older
+}
+
 /** A path vanished from `gone`: graph rows are keyed by relative path, so a surviving root's copy (walked earlier
  *  in the pass and skipped as unchanged) must be re-extracted before the pass reports done. A root never walked
  *  by this process keeps its invalidated file state: its next walk rebuilds it. */
@@ -243,9 +259,8 @@ function refreshSurvivors(store: KbStore, gone: string, rel: string): void {
   for (const [root, w] of walkedRoots.get(store) ?? []) {
     if (root === gone || !store.getFileState(root, rel)) continue;
     try {
-      const abs = join(w.dir, rel);
-      const buf = readFileSync(abs);
-      ingestFile(store, root, rel, buf, { mtimeMs: statSync(abs).mtimeMs, sha256: sha(buf) }, w.includeSourceMd, w.frontmatter, { scanned: 0, changed: 0, deleted: 0, chunks: 0 });
+      const { buf, mtimeMs } = readVersioned(join(w.dir, rel));
+      ingestFile(store, root, rel, buf, { mtimeMs, sha256: sha(buf) }, w.includeSourceMd, w.frontmatter, { scanned: 0, changed: 0, deleted: 0, chunks: 0 });
     } catch (e) {
       if ((e as NodeJS.ErrnoException)?.code !== "ENOENT") throw e; // gone too: that root's own sweep removes it
     }

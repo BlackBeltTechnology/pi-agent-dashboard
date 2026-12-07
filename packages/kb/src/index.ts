@@ -20,7 +20,7 @@ export { buildMeta, buildProperties, DEFAULT_FACET_KEYS, DEFAULT_SEARCHABLE_KEYS
 export type { ForgeAdapter, ForgeItem, ForgePage, GitCounts, GitCountsOptions, GitKind, GitResult, GitScopeDeps, GitScopeOptions, GitSearchOptions } from "./git-scope/index.js";
 export { createGitScope, GitScope } from "./git-scope/index.js";
 export { beginForcedSource, runningEngine, sourceGateIsStale, stampPass, stampSource } from "./index-gate.js";
-export type { AtomicIndexSource, InstallDeps, InstallResult, RunIndexAtomicOpts } from "./index-run.js";
+export type { AtomicIndexSource, ColdOnlyExists, ColdOnlyIndexOpts, InstallDeps, InstallResult, RunIndexAtomicOpts } from "./index-run.js";
 export { BUILDING_LINE, installIndex, isFirstIndexLive, makeHeartbeat, runIndexAtomic, sweepOrphanTemps } from "./index-run.js";
 export type { FetchResult, FetchRoot, FetchStore, RenderedFetch } from "./fetch-resolve.js";
 export { buildFetchRoots, renderFetch, resolveFetch } from "./fetch-resolve.js";

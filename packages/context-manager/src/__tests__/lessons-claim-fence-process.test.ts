@@ -4,14 +4,14 @@
 // cases freeze the child past its ownership check, right before the destructive call (review round 4, B1). Exemplars:
 // packages/craft-apps/src/__tests__/provision.test.ts (tsx child + barrier files). See change: context-manager-kernel (task 8.4c–8.4e).
 import { type ChildProcess, spawn } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { SqliteFtsStore } from "@blackbelt-technology/pi-dashboard-kb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { claimPath, purgeLessons, searchScope } from "../scopes.js";
-import { call, installRecordingHost, sleep, useLessonsRig, writeLesson } from "./helpers/lessons-rig.js";
+import { call, installRecordingHost, liveChild, sleep, useLessonsRig, writeLesson } from "./helpers/lessons-rig.js";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -30,7 +30,7 @@ interface Holder {
   pid: number;
 }
 /** Start the holder; `paused` resolves once it holds the claim and is frozen; `resume` lets it go on. */
-function startHolder(mode: "build" | "purge", freezeAt?: "destroy" | "publish"): Holder {
+function startHolder(mode: "build" | "purge", freezeAt?: "destroy" | "publish" | "atomic" | "sweep"): Holder {
   const barrier = join(rig.home, `barrier-${mode}`);
   const child = spawn(process.execPath, ["--import", TSX, HOLDER, mode, rig.root, barrier], {
     cwd: rig.root,
@@ -160,5 +160,54 @@ describe("B1 (round 4): a former holder frozen AFTER its ownership check, right 
     expect(statSync(rig.db).ino).toBe(published.ino);
     expect(chunksOf(rig.db)).toBe(published.chunks); // not backed up over by the former holder's smaller index
     expect(readdirSync(dirname(rig.db)).filter((e) => /\.tmp-/.test(e) && e.endsWith(String(holder.pid)))).toEqual([]); // its own temp is gone
+  });
+});
+
+describe("B1 (round 5): a former holder frozen between its fence and the index run, or between a temp's look and its move", () => {
+  it("a builder frozen after its fence but before `runIndexAtomic` looks at `lessons.db`, succeeded by a published index, resumes: the successor's database is neither indexed in place nor changed", async () => {
+    writeLesson(rig, "a.md", "fencequark first lesson");
+    installRecordingHost();
+    const holder = startHolder("build", "atomic");
+    await holder.paused; // it holds the claim, swept, passed its fence and is about to enter the index run
+    const old = new Date(Date.now() - 31_000);
+    utimesSync(claimPath(rig.db), old, old);
+    expect((await searchScope("lessons", { query: "fencequark" }, call(rig, {}))).outcome).toBe("ok"); // the successor takes over, builds and publishes
+    const published = { ino: statSync(rig.db).ino, bytes: readFileSync(rig.db) };
+    writeLesson(rig, "b.md", "fencequark second lesson"); // an in-place index by the resumed holder would add this
+
+    holder.resume();
+    const r = await holder.result;
+    expect(r.code, r.err).toBe(0);
+    const out = JSON.parse(r.out.trim());
+    expect(out.outcome).toBe("ok"); // `exists`: the successor's index serves the holder's own search
+    expect(out.hits.map((h: { path: string }) => h.path)).toEqual(["a.md"]); // b.md was not indexed by the holder
+    expect(statSync(rig.db).ino).toBe(published.ino);
+    expect(readFileSync(rig.db).equals(published.bytes)).toBe(true); // not a byte written into the successor's database
+    expect(readdirSync(dirname(rig.db)).filter((e) => /\.tmp-|\.swept-/.test(e))).toEqual([]);
+  });
+
+  it("a builder frozen between its temp sweep's look and its move, succeeded by a published index and another builder's temp at that name, resumes and leaves both alone", async () => {
+    writeLesson(rig, "a.md", "fencequark first lesson");
+    installRecordingHost();
+    const other = liveChild(); // a live pid: kb's own orphan sweep keeps the temp of a live builder
+    children.push({ kill: other.kill } as ChildProcess);
+    const temp = `${rig.db}.tmp-${other.pid}`;
+    mkdirSync(dirname(rig.db), { recursive: true });
+    writeFileSync(temp, "crashed builder");
+    const holder = startHolder("build", "sweep");
+    await holder.paused; // looked at the temp, claim held, about to move it aside
+    const old = new Date(Date.now() - 31_000);
+    utimesSync(claimPath(rig.db), old, old);
+    expect((await searchScope("lessons", { query: "fencequark" }, call(rig, {}))).outcome).toBe("ok"); // the successor sweeps, builds, publishes
+    const published = { ino: statSync(rig.db).ino, bytes: readFileSync(rig.db) };
+    writeFileSync(temp, "another builder in progress"); // a later builder's temp takes the name
+
+    holder.resume();
+    const r = await holder.result;
+    expect(r.code, r.err).toBe(0);
+    expect(readFileSync(temp, "utf8")).toBe("another builder in progress"); // moved aside and linked back: the file is intact
+    expect(statSync(rig.db).ino).toBe(published.ino);
+    expect(readFileSync(rig.db).equals(published.bytes)).toBe(true);
+    expect(readdirSync(dirname(rig.db)).filter((e) => e.includes(".swept-"))).toEqual([]);
   });
 });

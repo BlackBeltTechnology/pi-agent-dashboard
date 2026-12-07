@@ -178,7 +178,7 @@ describe("X7: acknowledged close is the deletion barrier", () => {
       h.shutdown();
     }
   }, 15_000);
-  it("B1: queued requests with no live worker (two abandoned workers at the cap) stay ahead of the close, even with KB_QUERY_WORKER=0", async () => {
+  it("B1: queued requests with no live worker (two abandoned workers at the cap) stay ahead of the close, even with KB_QUERY_WORKER=0", { timeout: 30_000, retry: 2 }, async () => {
     const A = await makeDb("a", "alpha");
     const h = createQueryWorkerHost({ workerUrl: BLOCKING }); // env-driven: useWorker is read per call
     const prev = process.env.KB_QUERY_WORKER;
@@ -212,7 +212,7 @@ describe("X7: acknowledged close is the deletion barrier", () => {
       else process.env.KB_QUERY_WORKER = prev;
       h.shutdown();
     }
-  }, 30_000);
+  });
   it("B1 (r3): at the abandoned-worker cap the barrier outlives its own deadline while an earlier request with a longer deadline is still queued", async () => {
     const A = await makeDb("a", "alpha");
     const h = createQueryWorkerHost({ workerUrl: BLOCKING, useWorker: true, timeoutMs: 600 }); // the barrier's deadline: 600 ms

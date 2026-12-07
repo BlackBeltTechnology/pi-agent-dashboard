@@ -1,0 +1,3 @@
+# rollback.contract.test.ts — index
+
+X3 on the real-`AgentSession` harness + recording host: session 1 `active` (docs + lessons searches, markdown write under lessons), flag set off, `/context purge` in the live session → `closeDb(hold)`, ack, `unhold` with the dir deleted between (no manual delete; shutdown does not recreate it); kb `index.db` row counts unchanged by the kernel (only `search`/`fetch` ops sent for it, never `closeDb`); session 2 inert (no kernel tool/message), kb-extension's own `dox_doctrine` once, its reindex finds a new docs file (counts grow), its guard fires on the third search. Task 12.1. See change: context-manager-kernel.

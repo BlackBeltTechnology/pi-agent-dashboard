@@ -105,6 +105,7 @@ type ChassisConsumer = { hook: "tool_call" | "tool_result" | "turn_start"; order
 type SlotLike = { providers?: Record<string, Record<string, unknown>>; ownsTool?: (name: string) => boolean };
 type RegistryLike = {
   injectLate?: (ctx: unknown, event: Record<string, unknown>, owner: string) => unknown;
+  expectLate?: (owner: string) => () => void;
   slots?: WeakMap<object, SlotLike>;
   slot?: (sessionManager: object) => SlotLike;
   resolveState?: (ctx: unknown, epochKey?: object) => "disabled" | "refused" | "active" | undefined;
@@ -929,6 +930,11 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
     { hook: "turn_start", order: 10, fn: tickGuard },
   ];
   const boundSlots = new WeakSet<object>();
+  /** Announced to a kernel loaded first: this extension may bind in the run's own `before_agent_start`, so the kernel holds a cue-only first message for the onboarding. */
+  let unexpectLate: (() => void) | undefined;
+  try {
+    unexpectLate = registryOf()?.expectLate?.(OWNER);
+  } catch { /* advisory */ }
   /** Bind providers and consumers; `during` is the event being handled, which this extension then handles itself. */
   const bindAll = (ctx: unknown, during?: object): void => {
     const slot = bindProviders(ctx);
@@ -998,6 +1004,9 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
   });
 
   pi.on("session_shutdown", async (_event, ctx) => {
+    try {
+      unexpectLate?.();
+    } catch { /* advisory */ }
     // Cancel only THIS session's queued and in-flight worker requests: an in-process child ending must not
     // cancel its parent's queries (K4). A context with no session identity (embedders, bare tests) has no
     // owner to release, so it keeps the process-wide `shutdown()`. See change: context-manager-kernel (8.0e).

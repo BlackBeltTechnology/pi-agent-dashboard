@@ -67,6 +67,16 @@ export interface RunIndexAtomicOpts {
   heartbeat?: HeartbeatDeps;
 }
 
+/** Options of a cold-only call (a distinct type, so a plain `runIndexAtomic(opts)` keeps its result type). */
+export interface ColdOnlyIndexOpts extends RunIndexAtomicOpts {
+  /** COLD-ONLY build: never touch an existing database. When `dbPath` exists at the start, or appears before the build
+   *  is published, the call discards its temp and returns `{ status: "exists" }` without opening or writing `dbPath`
+   *  (no in-place index, no backup-into-existing); the publication is an exclusive create (hard link; on a filesystem
+   *  without hard links a re-checked rename, a sub-millisecond window the caller's own claim must cover). Absent
+   *  option → behaviour unchanged. See change: context-manager-kernel (review r5 B1). */
+  coldOnly: true;
+}
+
 /** True if `pid` names a live process (existence probe via signal 0). EPERM =
  *  alive but not ours; ESRCH = dead. kb is self-contained (no pi-dashboard-shared
  *  dep, same as `sources.ts`), so it probes with a raw signal-0 send rather than
@@ -188,7 +198,7 @@ export interface InstallDeps {
   log: (line: string) => void;
 }
 export interface InstallResult {
-  branch: "link" | "rename" | "backup";
+  branch: "link" | "rename" | "backup" | "exists";
   retries: number;
   ms: number;
 }
@@ -205,14 +215,15 @@ function removeTemp(tmp: string): void {
 
 /** Link-then-rename leg of the install: `"link"`/`"rename"` when it installed, `null` when
  *  `dbPath` exists (EEXIST, or another link failure with `dbPath` present) and the caller must
- *  copy into it instead. */
-function installByLinkOrRename(tmp: string, dbPath: string, d: InstallDeps): "link" | "rename" | null {
+ *  copy into it instead. `exclusive` re-checks `dbPath` right before the rename fallback. */
+function installByLinkOrRename(tmp: string, dbPath: string, d: InstallDeps, exclusive: boolean): "link" | "rename" | null {
   try {
     d.linkSync(tmp, dbPath);
     removeTemp(tmp);
     return "link";
   } catch (e) {
     if ((e as NodeJS.ErrnoException)?.code === "EEXIST" || d.existsSync(dbPath)) return null;
+    if (exclusive && d.existsSync(dbPath)) return null; // a rename would replace a target that appeared since the check
     // filesystem without hard links, dbPath still absent: a rename (a sub-millisecond
     // check-then-rename race remains on those filesystems only)
     d.renameSync(tmp, dbPath);
@@ -255,11 +266,12 @@ async function installByBackup(tmp: string, dbPath: string, d: InstallDeps, t0: 
   }
 }
 
-/** Install the finished temp build at `dbPath` without ever clobbering it.
+/** Install the finished temp build at `dbPath` without ever clobbering it. `mode.exclusive` (cold-only builds): an
+ *  existing target is never written — branch `"exists"`, the temp removed.
  *  link → rename (no-hard-link filesystems, `dbPath` absent) → backup into the
  *  existing file with a bounded busy-retry. Never removes a file it did not create.
  *  See change: fix-kb-index-integrity (D1). */
-export async function installIndex(tmp: string, dbPath: string, overrides: Partial<InstallDeps> = {}): Promise<InstallResult> {
+export async function installIndex(tmp: string, dbPath: string, overrides: Partial<InstallDeps> = {}, mode: { exclusive?: boolean } = {}): Promise<InstallResult> {
   const d: InstallDeps = {
     linkSync,
     renameSync,
@@ -277,8 +289,13 @@ export async function installIndex(tmp: string, dbPath: string, overrides: Parti
     d.log(`[kb] install=${branch} retries=${retries} ms=${ms}`);
     return { branch, retries, ms };
   };
-  const quick = installByLinkOrRename(tmp, dbPath, d);
+  const quick = installByLinkOrRename(tmp, dbPath, d, !!mode.exclusive);
   if (quick) return done(quick, 0);
+  if (mode.exclusive) {
+    // exclusive: the target exists, so this build is superseded — discard it, never back it up into the existing file
+    removeTemp(tmp);
+    return done("exists", 0);
+  }
   return done("backup", await installByBackup(tmp, dbPath, d, t0));
 }
 
@@ -313,12 +330,22 @@ class SeededBuildError extends Error {
   }
 }
 
-export async function runIndexAtomic(opts: RunIndexAtomicOpts): Promise<IndexStats & { counts: StoreCounts }> {
+type AtomicResult = IndexStats & { counts: StoreCounts };
+/** `coldOnly` result when `dbPath` already exists (at the start, or published by another builder before this build's
+ *  install): nothing was written to it. */
+export interface ColdOnlyExists {
+  status: "exists";
+}
+
+export async function runIndexAtomic(opts: ColdOnlyIndexOpts): Promise<AtomicResult | ColdOnlyExists>;
+export async function runIndexAtomic(opts: RunIndexAtomicOpts): Promise<AtomicResult>;
+export async function runIndexAtomic(opts: RunIndexAtomicOpts & { coldOnly?: boolean }): Promise<AtomicResult | ColdOnlyExists> {
   const { dbPath, sources } = opts;
   assertIndexable(sources, opts.explicit);
 
   sweepOrphanTemps(dbPath);
   const preexisting = existsSync(dbPath);
+  if (preexisting && opts.coldOnly) return { status: "exists" }; // never index in place into an existing database
   if (preexisting || !opts.seed) return build(opts, preexisting, null);
 
   const tmp = `${dbPath}.tmp-${process.pid}`;
@@ -387,7 +414,7 @@ async function walkSources(
 
 /** One build: in place over an existing `dbPath`, or a first index into `<dbPath>.tmp-<pid>`
  *  (seeded when `prep` is set) installed on success. */
-async function build(opts: RunIndexAtomicOpts, preexisting: boolean, prep: Extract<SeedPrep, { ok: true }> | null): Promise<IndexStats & { counts: StoreCounts }> {
+async function build(opts: RunIndexAtomicOpts & { coldOnly?: boolean }, preexisting: boolean, prep: Extract<SeedPrep, { ok: true }> | null): Promise<AtomicResult | ColdOnlyExists> {
   const { dbPath, sources } = opts;
   const target = preexisting ? dbPath : `${dbPath}.tmp-${process.pid}`;
 
@@ -411,7 +438,11 @@ async function build(opts: RunIndexAtomicOpts, preexisting: boolean, prep: Extra
     if (preexisting) store.close();
     else {
       store.checkpointAndClose();
-      await installIndex(target, dbPath, { log: opts.log, ...opts.install });
+      const inst = await installIndex(target, dbPath, { log: opts.log, ...opts.install }, { exclusive: !!opts.coldOnly });
+      if (inst.branch === "exists") {
+        ok = true; // the exclusive install already removed the temp; `dbPath` is the other builder's and stays untouched
+        return { status: "exists" };
+      }
     }
     ok = true;
     if (prep && opts.seed) {

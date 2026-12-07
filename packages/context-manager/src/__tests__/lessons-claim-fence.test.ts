@@ -3,13 +3,13 @@
 // the publish and every delete step — and stops; its heartbeat touches only a claim file it still owns; a release
 // removes only a claim/lock that proves to be its own. In-process interleavings through `node:fs` hooks; the real
 // two-process variant is lessons-claim-fence-process.test.ts. See change: context-manager-kernel (task 8.4c–8.4e).
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { SqliteFtsStore } from "@blackbelt-technology/pi-dashboard-kb";
+import { queryWorkerHost, SqliteFtsStore } from "@blackbelt-technology/pi-dashboard-kb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { claimPath, purgeLessons, releaseLock, searchScope, takeLock, touchOwnedClaim } from "../scopes.js";
-import { call, installRecordingHost, useLessonsRig, writeLesson } from "./helpers/lessons-rig.js";
+import { call, installRecordingHost, liveChild, useLessonsRig, writeLesson } from "./helpers/lessons-rig.js";
 
 const hooks = vi.hoisted(() => ({
   onReaddir: undefined as undefined | ((path: string) => void),
@@ -175,6 +175,69 @@ describe("B2: a holder that lost its claim is fenced", () => {
     expect(renamed.includes(dir)).toBe(false);
     expect(existsSync(rig.db)).toBe(true);
     expect(tokenOf(claimPath(rig.db))).toBe("successor");
+  });
+
+  it("a purge that proves not to own the store while a builder created a new one meanwhile puts every file back by link and never overwrites the newer generation (round 5 B1)", async () => {
+    writeLesson(rig, "a.md", "fencequark lesson");
+    installRecordingHost();
+    expect((await searchScope("lessons", { query: "fencequark" }, call(rig, {}))).outcome).toBe("ok");
+    const dir = dirname(rig.db);
+    writeFileSync(join(dir, "x1.keep"), "x1");
+    const ino = statSync(rig.db).ino;
+    hooks.onRename = (from, to) => {
+      if (from === dir) successorClaim(rig.db); // taken over after the ownership look, right before the move
+      if (to === dir) {
+        // the store is aside: a builder creates the new generation at `dir` before the old one can go back by rename
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(claimPath(rig.db), JSON.stringify({ pid: process.pid, hostname: hostname(), startedAt: Date.now(), token: "newer" }));
+      }
+    };
+    const r = await purgeLessons(rig.root);
+    expect(r.purged).toBe(false);
+    expect(statSync(rig.db).ino).toBe(ino); // the displaced store's index is back at its name, the same inode
+    expect(readFileSync(join(dir, "x1.keep"), "utf8")).toBe("x1");
+    expect(tokenOf(claimPath(rig.db))).toBe("newer"); // the newer generation's file wins the name
+    expect(readdirSync(dirname(dir)).filter((e) => e.includes(".purge-"))).toEqual([]);
+  });
+
+  it("a foreign temp swapped for another file between the sweep's look and its move is put back, not deleted (round 5 B1)", async () => {
+    writeLesson(rig, "a.md", "fencequark lesson");
+    installRecordingHost();
+    const dir = dirname(rig.db);
+    const live = liveChild(); // a live pid: kb's own orphan-temp sweep leaves a live builder's temp alone
+    const temp = join(dir, `${basename(rig.db)}.tmp-${live.pid}`);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(temp, "old crashed builder");
+    hooks.onRename = (from) => {
+      if (from !== temp) return;
+      hooks.onRename = undefined;
+      unlinkSync(temp); // another generation's temp takes the name after the sweep looked at the old one
+      writeFileSync(temp, "successor build in progress");
+    };
+    try {
+      expect((await searchScope("lessons", { query: "fencequark" }, call(rig, {}))).outcome).toBe("ok");
+      expect(readFileSync(temp, "utf8")).toBe("successor build in progress");
+    } finally {
+      live.kill();
+    }
+  });
+
+  it("the bounded consequence of a displaced store: the next search rebuilds and serves correct hits; the displaced copy is untouched (round 5 B1)", async () => {
+    writeLesson(rig, "a.md", "fencequark lesson");
+    installRecordingHost();
+    const owner = {};
+    expect((await searchScope("lessons", { query: "fencequark" }, call(rig, owner))).outcome).toBe("ok");
+    const dir = dirname(rig.db);
+    const stranded = `${dir}.purge-stranded`;
+    const bytes = readFileSync(rig.db);
+    renameSync(dir, stranded); // the residual loss: a store left in a tombstone nobody restores
+    await queryWorkerHost().closeDb(rig.db); // the worker's handle on the displaced inode goes (idle exit / another process): until then it serves that earlier snapshot
+    writeLesson(rig, "b.md", "fencequark second lesson");
+    const r = await searchScope("lessons", { query: "fencequark" }, call(rig, owner));
+    expect(r.outcome).toBe("ok");
+    expect(r.hits.map((h) => h.path).sort()).toEqual(["a.md", "b.md"]); // rebuilt from the sources, correct
+    expect(readFileSync(join(stranded, basename(rig.db))).equals(bytes)).toBe(true); // nothing was published into the displaced copy
+    expect(existsSync(claimPath(rig.db))).toBe(false);
   });
 
 });

@@ -5,7 +5,7 @@
 // structured-cloned inputs as the in-process path in `extension.ts`.
 import { buildFetchRoots, type RenderedFetch, renderFetch, resolveFetch } from "./fetch-resolve.js";
 import { headingNodeName } from "./indexer.js";
-import { isSharedPath, rootNeighbors } from "./shared-path-graph.js";
+import { rootNeighbors } from "./shared-path-graph.js";
 import { SqliteFtsStore } from "./sqlite-store.js";
 import type { SearchOpts } from "./types.js";
 
@@ -68,10 +68,12 @@ export function runQuery(store: SqliteFtsStore, req: QueryRequest): unknown {
     if (r.kind !== "hit") return { nodes: [], unresolved: renderFetch(r, n.ref, n.section, "pass `section`") } satisfies NeighborsRead;
     // graph rows are keyed by the relative path, not by root; a section's node carries the resolved full heading path
     const node = n.section ? headingNodeName(r.path, r.chunk.headingPath) : r.path;
-    // a path indexed under several roots has the LAST writer's stored graph: read the resolved root's own copy instead
+    // one BFS from the resolved root: a path several roots index is expanded from THIS root's own copy at every hop
+    // (never the stored last-writer graph); an unreadable copy is unresolved, never another root's graph
     const dir = n.fsSources.find((s) => s.id === r.root)?.dir;
-    const own = dir && isSharedPath(store, r.root, r.path) ? rootNeighbors(store, r.root, r.path, dir, node, n.depth) : null;
-    return { nodes: own ?? store.neighbors(node, n.depth) } satisfies NeighborsRead;
+    const nodes = rootNeighbors(store, r.root, r.path, dir, node, n.section ? "heading" : "file", n.depth);
+    if (!nodes) return { nodes: [], unresolved: { text: `(unavailable: ${n.ref} is indexed in several sources and the copy in ${r.root} cannot be read)`, found: false, suppressedSections: 0 } } satisfies NeighborsRead;
+    return { nodes } satisfies NeighborsRead;
   }
   if ("counts" in req) return store.counts();
   const roots = buildFetchRoots(store.listRoots(), req.fsSources, req.cwd);

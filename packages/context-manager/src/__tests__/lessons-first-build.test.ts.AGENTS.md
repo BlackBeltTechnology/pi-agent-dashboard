@@ -1,0 +1,3 @@
+# lessons-first-build.test.ts — index
+
+First-build coordination (X9): (a) two sessions one `runIndexAtomic`/one temp; (b) foreign live claim → `building`, no build; (c) dead-PID claim replaced, one build; (d) budget 50 ms cold `building` / warm `stale`; (e) aborted wait `cancelled`, build completes. `runIndexAtomic`/`indexSource` wrapped by a calling-through spy. Task 8.4c. See change: context-manager-kernel. (f) review r5 B4: a write after the cold build's walk (seam: `vi.mock` of kb's `indexer.js` delaying after the walk) and before publication marks the shared state dirty; the next search finds the late lesson. See change: context-manager-kernel (review r5 B4).
