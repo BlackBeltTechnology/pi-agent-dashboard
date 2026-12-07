@@ -31,7 +31,7 @@ export function SettingsPage({ page = "general", path }: { page?: string; path?:
             <MobileProvider>
               <PluginContextProvider registry={registry} sessions={[]}>
                 <div className="flex h-full flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]" data-testid="settings-page-host">
-                  <SettingsPanel onMessage={noop} ws={null} onBack={noop} selectedCwd={undefined} />
+                  <SettingsPanel onMessage={() => noop} ws={null} onBack={noop} selectedCwd={undefined} />
                 </div>
               </PluginContextProvider>
             </MobileProvider>
