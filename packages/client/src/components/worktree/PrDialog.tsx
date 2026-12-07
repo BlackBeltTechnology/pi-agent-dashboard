@@ -8,7 +8,7 @@
  */
 
 import { Dialog } from "@blackbelt-technology/pi-dashboard-client-utils/Dialog";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { suggestPrText } from "../../lib/git/git-api.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { runWorktreeOpenPr, type WorktreeToast } from "./worktree-runners.js";
@@ -26,21 +26,31 @@ export function PrDialog({ cwd, onClose, onResult }: Props) {
   const [suggesting, setSuggesting] = useState(false);
   const [suggestUnavailable, setSuggestUnavailable] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<WorktreeToast | null>(null);
+  // The operator may type while a suggestion is pending: only fill fields that are still empty.
+  const typed = useRef({ title: false, body: false });
+  // Ignore async completions after this dialog instance was dismissed.
+  const mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false; }, []);
 
   const onSuggest = async () => {
     setSuggesting(true);
     setSuggestUnavailable(false);
     const res = await suggestPrText({ cwd });
+    if (!mounted.current) return;
     setSuggesting(false);
     if (!res.available) { setSuggestUnavailable(true); return; }
-    setTitle(res.title);
-    setBody(res.body);
+    if (!typed.current.title) setTitle(res.title);
+    if (!typed.current.body) setBody(res.body);
   };
 
   const onSubmit = async () => {
     setSubmitting(true);
+    setError(null);
     const toast = await runWorktreeOpenPr(cwd, { title: title.trim(), body: body.trim() });
+    if (!mounted.current) { onResult?.(toast); return; } // dismissed meanwhile: still surface the outcome, touch no state
     setSubmitting(false);
+    if (toast?.level === "error") { setError(toast); return; } // keep the draft so the operator can retry
     onResult?.(toast);
     onClose();
   };
@@ -65,7 +75,7 @@ export function PrDialog({ cwd, onClose, onResult }: Props) {
           type="text"
           data-testid="pr-title"
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => { typed.current.title = true; setTitle(e.target.value); }}
           placeholder={i18nT("worktree.prTitlePlaceholder", undefined, "Defaults to the latest commit subject")}
           maxLength={200}
           className="w-full px-2 py-1 text-xs rounded bg-[var(--bg-tertiary)] border border-[var(--border-subtle)]"
@@ -75,7 +85,7 @@ export function PrDialog({ cwd, onClose, onResult }: Props) {
           id="pr-body"
           data-testid="pr-body"
           value={body}
-          onChange={(e) => setBody(e.target.value)}
+          onChange={(e) => { typed.current.body = true; setBody(e.target.value); }}
           rows={8}
           className="w-full px-2 py-1 text-xs rounded bg-[var(--bg-tertiary)] border border-[var(--border-subtle)] resize-y"
         />
@@ -83,6 +93,17 @@ export function PrDialog({ cwd, onClose, onResult }: Props) {
           <p role="status" className="text-[10px] text-[var(--text-muted)]" data-testid="pr-suggest-unavailable">
             {i18nT("worktree.prSuggestUnavailable", undefined, "AI suggestion unavailable — enter the title and description manually.")}
           </p>
+        )}
+        {error && (
+          <div role="alert" className="text-xs text-red-400 space-y-1" data-testid="pr-error">
+            <div>{error.text}</div>
+            {error.stderr && (
+              <details>
+                <summary className="cursor-pointer text-[var(--text-muted)]">{i18nT("terminal.showStderr", undefined, "Show stderr")}</summary>
+                <pre className="mt-1 text-[10px] bg-[var(--bg-tertiary)] p-2 rounded whitespace-pre-wrap">{error.stderr}</pre>
+              </details>
+            )}
+          </div>
         )}
       </div>
       <Dialog.Footer>

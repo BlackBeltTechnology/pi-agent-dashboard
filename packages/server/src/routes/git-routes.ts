@@ -83,7 +83,8 @@ function parsePrSuggestion(text: string): { title: string; body: string } | null
   const lines = text.trim().split("\n");
   const title = (lines.shift() ?? "").replace(/^#+\s*/, "").replace(/^title:\s*/i, "").replace(/^["'`]+|["'`]+$/g, "").trim().slice(0, PR_TITLE_MAX);
   if (!title) return null;
-  return { title, body: lines.join("\n").trim() };
+  const body = lines.join("\n").trim();
+  return body ? { title, body } : null; // spec: title AND body, else treat as no suggestion
 }
 
 export interface GitRoutesDeps {
@@ -1149,6 +1150,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
     async (request, reply) => {
       const validated = await validateCwd(request.body?.cwd, reply);
       if (!validated.ok) return validated.body;
+      disableSocketTimeoutForRequest(request, reply); // model call may outlast Fastify's 10 s socket timeout
       const startedAt = Date.now();
       const unavailable = (reason: PrSuggestReason, outcome: string): ApiResponse => {
         console.log(`[pr-suggest] outcome=${outcome} ms=${Date.now() - startedAt}`);
@@ -1175,7 +1177,14 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), suggest.timeoutMs ?? PR_SUGGEST_TIMEOUT_MS);
       try {
-        const text = await suggest.complete(model.model, { system: PR_SUGGEST_SYSTEM, user: built.data.prompt }, controller.signal);
+        // Race the abort: a provider that ignores its signal must not leave the request pending.
+        const aborted = new Promise<never>((_, reject) => {
+          controller.signal.addEventListener("abort", () => reject(new Error("suggest aborted")), { once: true });
+        });
+        const text = await Promise.race([
+          suggest.complete(model.model, { system: PR_SUGGEST_SYSTEM, user: built.data.prompt }, controller.signal),
+          aborted,
+        ]);
         const parsed = parsePrSuggestion(text);
         if (!parsed) return unavailable("model_error", "model-error");
         console.log(`[pr-suggest] outcome=ok ms=${Date.now() - startedAt}`);

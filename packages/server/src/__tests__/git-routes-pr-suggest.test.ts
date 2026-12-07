@@ -154,4 +154,20 @@ describe("POST /api/git/worktree/pr/suggest", () => {
     await post({ cwd: repo });
     expect(spy.mock.calls.map((c) => String(c[0])).some((l) => l.includes("outcome=git-error"))).toBe(true);
   });
+
+  it("treats a title-only completion as no suggestion (spec: title and body)", async () => {
+    const post = await boot(okDeps("Just a title"));
+    const res = await post({ cwd: repo });
+    expect(res.json().data).toMatchObject({ available: false, reason: "model_error" });
+  });
+
+  it("times out even when the provider ignores its abort signal", async () => {
+    const post = await boot({
+      resolveModel: async () => ({ ok: true, model: {} }),
+      complete: () => new Promise<string>(() => { /* never settles */ }),
+      timeoutMs: 20,
+    });
+    const res = await post({ cwd: repo });
+    expect(res.json().data).toMatchObject({ available: false, reason: "timeout" });
+  });
 });

@@ -13,7 +13,7 @@ the model-proxy. The request SHALL carry only commit metadata and the diffstat â
 contents â€” and SHALL cap the number of commits and diffstat lines so the prompt stays bounded.
 
 #### Scenario: Suggestion from a branch with commits
-- **WHEN** the endpoint is called for a cwd whose branch is ahead of its base
+- **WHEN** the endpoint is called for a cwd whose branch is ahead of its base and a model is available
 - **THEN** the response SHALL contain a non-empty `title` and `body` derived from the commits
   and diffstat
 

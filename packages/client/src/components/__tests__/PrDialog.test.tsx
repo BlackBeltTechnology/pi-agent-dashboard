@@ -71,4 +71,28 @@ describe("PrDialog", () => {
     fireEvent.click(screen.getByTestId("pr-submit"));
     await waitFor(() => expect(createMock).toHaveBeenCalledWith({ cwd: "/wt" }));
   });
+
+  it("a failed create keeps the dialog open with the draft and an inline error", async () => {
+    createMock.mockResolvedValueOnce({ ok: false, code: "gh_not_authed" });
+    const onClose = vi.fn();
+    const onResult = vi.fn();
+    render(<PrDialog cwd="/wt" onClose={onClose} onResult={onResult} />);
+    fireEvent.change(screen.getByTestId("pr-title"), { target: { value: "Keep me" } });
+    fireEvent.click(screen.getByTestId("pr-submit"));
+    await waitFor(() => expect(screen.getByTestId("pr-error")).toBeTruthy());
+    expect(val("pr-title")).toBe("Keep me");
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onResult).not.toHaveBeenCalled();
+  });
+
+  it("text typed while a suggestion is pending is not overwritten", async () => {
+    let resolve!: (v: unknown) => void;
+    suggestMock.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
+    render(<PrDialog cwd="/wt" onClose={() => {}} />);
+    fireEvent.click(screen.getByTestId("pr-ai-suggest"));
+    fireEvent.change(screen.getByTestId("pr-title"), { target: { value: "Mine" } });
+    resolve({ available: true, title: "AI title", body: "AI body" });
+    await waitFor(() => expect(val("pr-body")).toBe("AI body"));
+    expect(val("pr-title")).toBe("Mine");
+  });
 });

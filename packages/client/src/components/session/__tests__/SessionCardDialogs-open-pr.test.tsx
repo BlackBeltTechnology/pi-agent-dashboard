@@ -19,8 +19,8 @@ afterEach(() => {
 });
 
 describe("SessionCardDialogs open-pr", () => {
-  it("mounts the PR dialog for the session cwd and forwards the create outcome to onPrResult", async () => {
-    createMock.mockResolvedValueOnce({ ok: false, code: "gh_not_authed" });
+  it("mounts the PR dialog for the session cwd and forwards the create outcome to onPrResult and closes", async () => {
+    createMock.mockResolvedValueOnce({ ok: true, data: { url: "", pushed: false } });
     const onPrResult = vi.fn();
     const onClose = vi.fn();
     render(
@@ -37,7 +37,7 @@ describe("SessionCardDialogs open-pr", () => {
     fireEvent.click(screen.getByTestId("pr-submit"));
     await waitFor(() => expect(onPrResult).toHaveBeenCalled());
     expect(createMock).toHaveBeenCalledWith({ cwd: "/repo/.worktrees/x" });
-    expect(onPrResult.mock.calls[0][0]).toMatchObject({ level: "error" });
+    expect(onPrResult).toHaveBeenCalledWith(null);
     expect(onClose).toHaveBeenCalled();
   });
 });

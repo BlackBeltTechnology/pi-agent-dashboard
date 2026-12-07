@@ -2292,7 +2292,7 @@ Prefill-only AI draft for the Open PR dialog. Never creates a PR. Never fails th
 - Model: server-side `resolveBriefModel` (`@fast` role) + `completeBrief` (`packages/server/src/questions/brief-runtime.ts`, maxTokens 1200). No session needed. No hardcoded provider.
 - Timeout: 30 s (`PR_SUGGEST_TIMEOUT_MS`), `AbortController`.
 - Model seam: `deps.prSuggest` (`resolveModel`, `complete`, optional `timeoutMs`). Wired in `packages/server/src/server.ts`. Absent → `model_unavailable`.
-- Response always 200:
+- Response 200 for every suggestion outcome (invalid `cwd` is the one 400, `cwd_invalid`, from `validateCwd`):
   - ok → `{success:true,data:{available:true,title,body}}`.
   - fail → `{success:true,data:{available:false,reason}}`.
   - `reason` ∈ `model_unavailable | model_error | timeout | git_error | nothing_to_summarize`.

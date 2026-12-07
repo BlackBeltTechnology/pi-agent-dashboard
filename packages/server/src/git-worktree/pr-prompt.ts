@@ -10,6 +10,7 @@ import { resolveDefaultBase, resolveRemoteBase, type LifecycleFailure, type Life
 export const PR_PROMPT_MAX_COMMITS = 30;
 export const PR_PROMPT_MAX_STAT_LINES = 60;
 const MAX_BODY_CHARS = 400;
+const MAX_SUBJECT_CHARS = 200;
 const GIT_TIMEOUT = 15_000;
 
 export type PrPromptCode = "git_failed" | "base_not_found" | "nothing_to_summarize";
@@ -43,8 +44,10 @@ export function buildPrPrompt(opts: { cwd: string; baseHint?: string }): Lifecyc
       .split("\x1e")
       .map((rec) => rec.trim())
       .filter((rec) => rec.length > 0)
+      .slice(0, PR_PROMPT_MAX_COMMITS) // a body holding a record separator must not add commits
       .map((rec) => {
-        const [subject = "", body = ""] = rec.split("\x1f");
+        const [rawSubject = "", body = ""] = rec.split("\x1f");
+        const subject = rawSubject.slice(0, MAX_SUBJECT_CHARS);
         const b = body.trim().slice(0, MAX_BODY_CHARS);
         return b ? `- ${subject.trim()}\n  ${b.replace(/\n/g, "\n  ")}` : `- ${subject.trim()}`;
       });

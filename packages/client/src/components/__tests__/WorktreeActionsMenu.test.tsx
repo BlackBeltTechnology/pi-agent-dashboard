@@ -131,12 +131,13 @@ describe("WorktreeActionsMenu — desktop", () => {
     // "Open PR" opens the PR dialog (change: add-ai-pr-description); submit creates it.
     await waitFor(() => expect(screen.getByTestId("pr-submit")).toBeTruthy());
     fireEvent.click(screen.getByTestId("pr-submit"));
-    await waitFor(() => expect(screen.getByTestId("worktree-actions-toast")).toBeTruthy());
-    const toast = screen.getByTestId("worktree-actions-toast");
+    // A failed create keeps the dialog open with the error inline (the draft is not lost).
+    await waitFor(() => expect(screen.getByTestId("pr-error")).toBeTruthy());
+    const err = screen.getByTestId("pr-error");
     // Human-readable label, NOT the raw code.
-    expect(toast.textContent).toContain("branch pushed, but `gh pr create` failed");
+    expect(err.textContent).toContain("branch pushed, but `gh pr create` failed");
     // stderr surfaced via the details disclosure.
-    expect(screen.getByTestId("worktree-actions-toast-details").textContent).toContain("No commits between develop");
+    expect(err.textContent).toContain("No commits between develop");
   });
 });
 
