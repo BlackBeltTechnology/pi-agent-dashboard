@@ -16,6 +16,7 @@ Files in this directory. One row per source file. See change: fold-oversized-age
 | `ManageWorktreesDialog.tsx` | Manage-worktrees `Dialog size="lg"` hosting `<WorktreeList mode="manage" />`. Owns fetch, bulk `remove-batch`, prune;… → see `ManageWorktreesDialog.tsx.AGENTS.md` |
 | `MergeConfirmDialog.tsx` | Fetches `/api/git/worktree/diff-stat`; renders 5-line summary; delete-branch checkbox. → see `MergeConfirmDialog.tsx.AGENTS.md` |
 | `PrCombobox.tsx` | Typeahead combobox for PR selection. Fetches `GET /api/git/pull-requests` lazily on first open. → see `PrCombobox.tsx.AGENTS.md` |
+| `PrDialog.tsx` | Open-PR dialog (kind `open-pr`). Editable title/body; explicit `Suggest with AI` prefill via `suggestPrText`; submit via `runWorktreeOpenPr` → unchanged `POST /api/git/worktree/pr`. Failed suggestion → notice, manual entry intact. See change: add-ai-pr-description. |
 | `worktree-actions.ts` | Pure `deriveWorktreeActions(session,{ghAvailable,working})` (push/openPr/merge/close + `hasPr`), shared by `WorktreeActionsMenu` and the session menu; `runWorktreePush`/`runWorktreeOpenPr` return toast outcomes; `labelForCode`. See change: add-session-actions-flyout. |
 | `worktree-runners.ts` | `openHttpUrlInNewTab` classifies with `classifyUrl` (external / loopback only) before the anchor click. See change: harden-client-sinks. |
 | `WorktreeActionsMenu.tsx` | Exports `WorktreeActionsMenu`, `PrSegment` (reused by the card header git row) + `__resetGhAvailableCache`. → see `WorktreeActionsMenu.tsx.AGENTS.md` |

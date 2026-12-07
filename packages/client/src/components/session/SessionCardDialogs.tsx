@@ -31,7 +31,7 @@ import {
 } from "../openspec/lazy-openspec-dialogs.js";
 import { DialogPortal } from "../primitives/DialogPortal.js";
 import { BranchSwitchDialog } from "../worktree/BranchSwitchDialog.js";
-import { LazyCloseWorktreeDialog, LazyMergeConfirmDialog } from "../worktree/lazy-worktree-dialogs.js";
+import { LazyCloseWorktreeDialog, LazyMergeConfirmDialog, LazyPrDialog } from "../worktree/lazy-worktree-dialogs.js";
 
 interface Props {
   session: DashboardSession;
@@ -49,6 +49,8 @@ interface Props {
   onBulkArchive?: () => void;
   /** Surface the "Worktree removed." outcome. */
   onWorktreeRemoved?: () => void;
+  /** Surface the outcome of the Open-PR dialog. */
+  onPrResult?: (toast: { level: "info" | "error" | "success"; text: string } | null) => void;
 }
 
 export function SessionCardDialogs({
@@ -65,6 +67,7 @@ export function SessionCardDialogs({
   onAttach,
   onBulkArchive,
   onWorktreeRemoved,
+  onPrResult,
 }: Props) {
   if (!dialog) return null;
   const attached = session.attachedProposal || undefined;
@@ -193,6 +196,12 @@ export function SessionCardDialogs({
             prChecks={session.gitPrChecks ?? undefined}
             prCheckedAt={session.gitPrCheckedAt ?? undefined}
           />
+        </Suspense>
+      );
+    case "open-pr":
+      return (
+        <Suspense fallback={null}>
+          <LazyPrDialog cwd={session.cwd} onClose={onClose} onResult={onPrResult} />
         </Suspense>
       );
     case "close-worktree":

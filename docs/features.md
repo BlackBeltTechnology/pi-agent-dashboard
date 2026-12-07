@@ -123,6 +123,7 @@ Derived from README.md + openspec/specs/ (562 capabilities).
 - Folder HEAD polling.
 - Worktree create dialog (+Worktree). Lifecycle remove endpoint. Auto-init on spawn. Project-declared worktree-init hook. Init feedback tracking.
 - Commit action.
+- AI-suggested PR title/body (`Suggest with AI`, prefill only, `@fast` model, graceful fallback).
 - cwd containment checks.
 
 ## Flows (pi-flows)

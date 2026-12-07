@@ -1,4 +1,4 @@
-# HTTP route inventory — core server (370 routes)
+# HTTP route inventory — core server (371 routes)
 > Evidence base: HEAD e54074304 · Parent chapter: [http-gates-and-routes.md](http-gates-and-routes.md) · Map index: [security-map.md](../security-map.md) · Register: [residual-risks.md](residual-risks.md)
 
 | Method | Path | Handler path:line | Required tier / per-route guard | Mutating | Danger class |
@@ -127,6 +127,7 @@
 | POST | `/api/git/worktree/merge` | `packages/server/src/routes/git-routes.ts:1023` | control + `networkGuard` | Y | git |
 | POST | `/api/git/worktree/push` | `packages/server/src/routes/git-routes.ts:1056` | control + `networkGuard` | Y | git |
 | POST | `/api/git/worktree/pr` | `packages/server/src/routes/git-routes.ts:1085` | control + `networkGuard` | Y | git |
+| POST | `/api/git/worktree/pr/suggest` | `packages/server/src/routes/git-routes.ts:1146` | `control` + `networkGuard` | N | git |
 | GET | `/api/git/pull-requests` | `packages/server/src/routes/git-routes.ts:1131` | observe + `networkGuard` | N | git |
 | POST | `/api/git/worktree/from-pr` | `packages/server/src/routes/git-routes.ts:1161` | control + `networkGuard` | Y | git |
 | GET | `/api/git/worktree/diff-stat` | `packages/server/src/routes/git-routes.ts:1203` | observe + `networkGuard` | N | git |

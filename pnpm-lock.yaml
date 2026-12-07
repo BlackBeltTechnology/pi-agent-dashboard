@@ -409,6 +409,9 @@ importers:
       '@blackbelt-technology/pi-dashboard-client-utils':
         specifier: ^0.12.1
         version: link:../client-utils
+      '@blackbelt-technology/pi-dashboard-codegraph-plugin':
+        specifier: ^0.12.1
+        version: link:../codegraph-plugin
       '@blackbelt-technology/pi-dashboard-context-mode-settings-plugin':
         specifier: ^0.12.1
         version: link:../context-mode-settings-plugin
@@ -662,6 +665,61 @@ importers:
         version: 19.2.8(react@19.2.8)
 
   packages/code-review-toolkit: {}
+
+  packages/codegraph-driver: {}
+
+  packages/codegraph-extension:
+    dependencies:
+      '@blackbelt-technology/pi-dashboard-codegraph-driver':
+        specifier: ^0.12.1
+        version: link:../codegraph-driver
+    devDependencies:
+      '@earendil-works/pi-coding-agent':
+        specifier: 1.8.0
+        version: 1.8.0(@modelcontextprotocol/sdk@1.30.0(supports-color@8.1.1)(zod@4.6.5))(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(ws@8.21.3)(zod@4.6.5)
+      typebox:
+        specifier: ^1.3.6
+        version: 1.3.27
+
+  packages/codegraph-plugin:
+    dependencies:
+      '@blackbelt-technology/dashboard-plugin-runtime':
+        specifier: ^0.12.1
+        version: link:../dashboard-plugin-runtime
+      '@blackbelt-technology/pi-dashboard-codegraph-driver':
+        specifier: ^0.12.1
+        version: link:../codegraph-driver
+      '@blackbelt-technology/pi-dashboard-shared':
+        specifier: ^0.12.1
+        version: link:../shared
+      '@fastify/rate-limit':
+        specifier: ^11.2.0
+        version: 11.2.0
+      '@mdi/js':
+        specifier: ^7.4.47
+        version: 7.4.47
+      '@mdi/react':
+        specifier: ^1.6.1
+        version: 1.6.1
+    devDependencies:
+      '@types/react':
+        specifier: ^19.0.0
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19.0.0
+        version: 19.2.5(@types/react@19.2.18)
+      fastify:
+        specifier: ^5.0.0
+        version: 5.12.1
+      react:
+        specifier: ^19.0.0
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.0.0
+        version: 19.2.8(react@19.2.8)
+      wouter:
+        specifier: ^3.9.0
+        version: 3.10.0(react@19.2.8)
 
   packages/context-budget:
     devDependencies:
@@ -1539,6 +1597,8 @@ importers:
         specifier: ^8.18.0
         version: 8.21.3
 
+  packages/omni-embed: {}
+
   packages/openspec-pipeline:
     dependencies:
       yaml:
@@ -1783,7 +1843,14 @@ importers:
         specifier: ^3.3.3
         version: 3.3.3
 
-  packages/session-distiller: {}
+  packages/session-distiller:
+    dependencies:
+      '@blackbelt-technology/pi-dashboard-shared':
+        specifier: ^0.12.1
+        version: link:../shared
+      tsx:
+        specifier: ^4.21.0
+        version: 4.23.12
 
   packages/shared:
     dependencies:

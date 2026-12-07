@@ -164,6 +164,9 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "GET", path: "/api/host-gate", tier: "operate" },
   { method: "GET", path: "/api/identity/login-config", tier: "observe" },
   { method: "GET", path: "/api/identity/me", tier: "observe" },
+  // add-codegraph-code-plane: binary resolution (host-global) + per-worktree index status are read-only.
+  { method: "GET", path: "/api/codegraph/binary", tier: "observe" },
+  { method: "GET", path: "/api/codegraph/status", tier: "observe" },
   { method: "GET", path: "/api/kb/config", tier: "observe" },
   // improve-kb-settings-sources-and-search: read-only test search + per-source status
   // mirror /api/kb/config and /stats (observe); the trust GRANT widens what the server
@@ -380,11 +383,17 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "POST", path: "/api/git/worktree/merge", tier: "control" },
   { method: "POST", path: "/api/git/worktree/orphan-cleanup", tier: "control" },
   { method: "POST", path: "/api/git/worktree/pr", tier: "control" },
+  { method: "POST", path: "/api/git/worktree/pr/suggest", tier: "control" },
   { method: "POST", path: "/api/git/worktree/prune", tier: "control" },
   { method: "POST", path: "/api/git/worktree/push", tier: "control" },
   { method: "POST", path: "/api/git/worktree/remove", tier: "control" },
   { method: "POST", path: "/api/git/worktree/remove-batch", tier: "control" },
   { method: "POST", path: "/api/grammar/check", tier: "observe" },
+  // add-codegraph-code-plane: install runs `npm install -g` on the host; init/sync/index spawn the indexer in a folder.
+  { method: "POST", path: "/api/codegraph/binary/install", tier: "operate" },
+  { method: "POST", path: "/api/codegraph/index", tier: "operate" },
+  { method: "POST", path: "/api/codegraph/init", tier: "operate" },
+  { method: "POST", path: "/api/codegraph/sync", tier: "operate" },
   { method: "POST", path: "/api/kb/reindex", tier: "operate" },
   { method: "POST", path: "/api/kb/reindex/cancel", tier: "operate" },
   { method: "POST", path: "/api/kb/source-trust", tier: "operate" },

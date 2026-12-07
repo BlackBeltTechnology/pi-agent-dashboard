@@ -636,13 +636,18 @@ export class SqliteFtsStore implements KbStore {
     // fix is engine-side: rank an `agents` lane separately and interleave a
     // reserved share of the page (design D3). An explicit docType bypasses it.
     const laneShare = opts.docType ? 0 : Math.min(1, Math.max(0, Number(opts.laneQuota ?? 0.5) || 0));
-    const mainRows = pass(match, opts.docType);
+    // Dense fusion (change: add-omni-embedding-retrieval, design D5): hydrate the caller's precomputed
+    // candidates and RRF-fuse them into each lane's BM25 pool BEFORE the page steps below, which then
+    // run unchanged. No candidates (or all stale) → `denseRows` is empty and every line below is the
+    // lexical path, untouched.
+    const denseRows = opts.dense?.length ? this.hydrateDense(opts.dense, opts) : [];
+    const mainRows = this.fuseDense(pass(match, opts.docType), opts.docType ? denseRows.filter((r) => r.docType === opts.docType) : denseRows, opts);
     // Same depth as the main lane. A shallower pool would be cheaper only in
     // theory: `doc_type` is an UNINDEXED FTS5 column, so this pass scans the
     // whole match set regardless of LIMIT. It would, however, make
     // `suppressedSections` depend on WHICH lane surfaced a source — an `agents`
     // file with more matching sections than the shallow pool would under-report.
-    const agentsRows = laneShare > 0 ? pass(match, "agents") : [];
+    const agentsRows = laneShare > 0 ? this.fuseDense(pass(match, "agents"), denseRows.filter((r) => r.docType === "agents"), opts) : [];
 
     // The lead rule (design D2) compares each lane's best RAW BM25(+proximity)
     // score. Neither MMR nor `coverageRerank` mutates `score` — they only
@@ -654,7 +659,8 @@ export class SqliteFtsStore implements KbStore {
     // Proximity time budget (design D2): one running total for both lanes,
     // charged only with time spent inside proximityDelta; rows arrive in BM25
     // order, so once it is spent the remaining rows score plain BM25.
-    const proximityOn = !!opts.proximityBoost && qterms.length >= 2;
+    // Proximity is a BM25-scale adjustment; fused scores are rescaled RRF, so it is skipped for a fused pool.
+    const proximityOn = !!opts.proximityBoost && qterms.length >= 2 && denseRows.length === 0;
     const proximityBudget = num(opts.proximityBudgetMs, PROXIMITY_BUDGET_MS, 0, 60000);
     let proximitySpentMs = 0;
     let proximityExamined = 0;
@@ -787,6 +793,68 @@ export class SqliteFtsStore implements KbStore {
     return hits.map(({ ...h }) => { delete (h as any).parentChunkId; return h; });
   }
 
+  /** Look up the dense candidates' chunks under the same root / path-prefix / facet filters as a
+   *  lexical pass. Candidates whose `(root, chunkId)` is not in the index are dropped (stale
+   *  vectors between `kb index` and `kb embed`). One scan: `chunk_id` is an UNINDEXED FTS column,
+   *  so per-candidate lookups would each scan the table. Rows carry `denseRank` (best rank wins). */
+  private hydrateDense(dense: NonNullable<SearchOpts["dense"]>, opts: SearchOpts): any[] {
+    const wanted = new Map<string, number>();
+    for (const d of dense) {
+      const key = `${d.root}\u001f${d.chunkId}`;
+      const prev = wanted.get(key);
+      if (prev === undefined || d.rank < prev) wanted.set(key, d.rank);
+    }
+    const ids = [...new Set(dense.map((d) => d.chunkId))];
+    if (!ids.length) return [];
+    const where: string[] = [`chunk_id IN (${ids.map(() => "?").join(",")})`];
+    const args: any[] = [...ids];
+    if (opts.root) { where.push("root = ?"); args.push(opts.root); }
+    if (opts.pathPrefix?.length) {
+      where.push(`(${opts.pathPrefix.map(() => "path LIKE ? ESCAPE '\\'").join(" OR ")})`);
+      args.push(...opts.pathPrefix.map((p) => `${p.replace(/[\\%_]/g, "\\$&")}%`));
+    }
+    const ff = buildFilterClauses(opts.filters, "chunks");
+    where.push(...ff.clauses);
+    args.push(...ff.args);
+    const rows = this.db
+      .prepare(`SELECT root, path, chunk_id chunkId, doc_type docType, body_hash bodyHash, parent_chunk_id parentChunkId, heading_path headingPath, heading, body FROM chunks WHERE ${where.join(" AND ")}`)
+      .all(...args) as any[];
+    const out: any[] = [];
+    for (const r of rows) {
+      const rank = wanted.get(`${r.root}\u001f${r.chunkId}`);
+      if (rank === undefined) continue;
+      const flat = String(r.body).replace(/\s+/g, " ").trim();
+      out.push({ ...r, denseRank: rank, score: 0, snippet: flat.length > 160 ? `${flat.slice(0, 160)} …` : flat });
+    }
+    return out.sort((a, b) => a.denseRank - b.denseRank);
+  }
+
+  /** Reciprocal-rank fusion of one lane's BM25 rows (rank = BM25 order) with its dense rows.
+   *  `score` stays on the BM25 convention (lower = better, negative) and on its scale: the fused
+   *  values are rescaled so the best row carries the lane's best |BM25|. Every downstream step
+   *  (exact dedup, MMR's relevance/diversity trade-off, the lane-lead margin) was tuned on that
+   *  scale and therefore keeps its meaning. Rows are returned best-first. */
+  private fuseDense(lex: any[], dense: any[], opts: SearchOpts): any[] {
+    if (!dense.length) return lex;
+    const fk = Math.max(1e-9, Number(opts.omni?.fusion?.k ?? 60) || 60);
+    const dwRaw = Number(opts.omni?.fusion?.denseWeight ?? 1);
+    const dw = Number.isFinite(dwRaw) && dwRaw >= 0 ? dwRaw : 1;
+    const merged = new Map<string, any>();
+    lex.forEach((r, i) => merged.set(`${r.root}\u001f${r.chunkId}`, { ...r, lexRank: i + 1 }));
+    for (const d of dense) {
+      const hit = merged.get(`${d.root}\u001f${d.chunkId}`);
+      if (hit) hit.denseRank = d.denseRank;
+      else merged.set(`${d.root}\u001f${d.chunkId}`, { ...d });
+    }
+    const rrf = (r: any) => (r.lexRank ? 1 / (fk + r.lexRank) : 0) + (r.denseRank ? dw / (fk + r.denseRank) : 0);
+    const rows = [...merged.values()].map((r) => ({ r, f: rrf(r) }));
+    rows.sort((a, b) => b.f - a.f || (a.r.lexRank ?? Infinity) - (b.r.lexRank ?? Infinity) || (a.r.denseRank ?? Infinity) - (b.r.denseRank ?? Infinity));
+    const top = rows[0].f;
+    const lexBest = lex.reduce((m, r) => Math.max(m, Math.abs(r.score)), 0);
+    const scale = top > 0 ? (lexBest > 0 ? lexBest : 1) / top : 0;
+    return rows.map(({ r, f }) => ({ ...r, score: f > 0 ? -(f * scale) : 0 }));
+  }
+
   /** Resolve a node argument to ids: exact name first (file path, qualified
    *  `<file>#<heading path>`, tag); else, when it carries no `#`, every heading node
    *  whose heading-path part equals it (union over files). Exact comparison via the
@@ -858,6 +926,13 @@ export class SqliteFtsStore implements KbStore {
         .prepare("SELECT * FROM chunks WHERE root=? AND path=? AND substr(heading_path, -(length(?) + 3)) = ' > ' || ? ORDER BY rowid")
         .all(root, path, section, section) as any[]
     ).map(rowToChunk);
+  }
+
+  /** Every chunk of `root`, grouped by path, document order within a path. One scan —
+   *  the per-path `getChunks` is O(chunks) each (UNINDEXED columns), so a bulk reader
+   *  (`kb embed` unit enumeration) must use this. See change: add-omni-embedding-retrieval. */
+  listChunks(root: string): Chunk[] {
+    return (this.db.prepare("SELECT * FROM chunks WHERE root=? ORDER BY path, rowid").all(root) as any[]).map(rowToChunk);
   }
 
   /** All chunks of a file in document order — the non-truncating companion to a

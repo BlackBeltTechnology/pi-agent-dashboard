@@ -10,7 +10,8 @@ export interface FixtureSession {
   end: Date;
   /** Failed tool results: tool + error text (`ENOENT …` → err:<tool>:enoent). */
   errors?: Array<{ tool: string; text: string }>;
-  bash?: Array<{ command: string; ok: boolean; at: Date }>;
+  /** `ok: null` writes a result with NO isError key (unknown exit status). */
+  bash?: Array<{ command: string; ok: boolean | null; at: Date }>;
 }
 
 const fileTs = (d: Date) => d.toISOString().replace(/:/g, "-").replace(".", "-");
@@ -22,13 +23,13 @@ export function writeSession(dir: string, s: FixtureSession): string {
   const lines: unknown[] = [{ type: "session", id, cwd: s.cwd, timestamp: s.start.toISOString(), version: 3 }];
   let i = 0;
   const mid = new Date((s.start.getTime() + s.end.getTime()) / 2);
-  const call = (name: string, args: unknown, text: string, isError: boolean, at: Date) => {
+  const call = (name: string, args: unknown, text: string, isError: boolean | null, at: Date) => {
     const cid = `call-${seq}-${i++}`;
     lines.push({ type: "message", id: `m${i}a`, timestamp: at.toISOString(), message: { role: "assistant", content: [{ type: "toolCall", id: cid, name, arguments: args }] } });
-    lines.push({ type: "message", id: `m${i}r`, timestamp: at.toISOString(), message: { role: "toolResult", toolCallId: cid, toolName: name, isError, content: [{ type: "text", text }] } });
+    lines.push({ type: "message", id: `m${i}r`, timestamp: at.toISOString(), message: { role: "toolResult", toolCallId: cid, toolName: name, ...(isError !== null && { isError }), content: [{ type: "text", text }] } });
   };
   for (const e of s.errors ?? []) call(e.tool, { command: "x" }, e.text, true, mid);
-  for (const b of s.bash ?? []) call("bash", { command: b.command }, b.ok ? "ok" : "Error: exit 1", !b.ok, b.at);
+  for (const b of s.bash ?? []) call("bash", { command: b.command }, b.ok !== false ? "ok" : "Error: exit 1", b.ok === null ? null : !b.ok, b.at);
   lines.push({ type: "message", id: "end", timestamp: s.end.toISOString(), message: { role: "assistant", content: [{ type: "text", text: "done" }] } });
   const file = path.join(dir, `${fileTs(s.start)}_${id}.jsonl`);
   writeFileSync(file, `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`);

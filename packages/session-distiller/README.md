@@ -49,6 +49,30 @@ npx distill-session-knowledge --cwd "$(pwd)" --apply --json
 Flags: `--cwd <dir>`, `--n <k>` (recurrence threshold), `--sessions-dir <dir>`,
 `--apply`, `--json`.
 
+## Step table (`--step-table`)
+
+A second mode extracts a **text-free feature/label table** from the session corpus — one row per tool call
+(`steps.jsonl`), one per episode (`episodes.jsonl`) and a `report.md` (label densities, class balance,
+per-month/model/era breakdowns, detector accuracy, behavioural-inference cells, correlations with a mandatory
+"observational, not causal" disclaimer). It trains nothing and changes no agent behaviour.
+
+```bash
+distill-session-knowledge --step-table                 # dry-run: nothing persisted
+distill-session-knowledge --step-table --apply         # write tables + report + incremental state
+distill-session-knowledge --step-table --apply --full  # force a full re-extract
+#   --min-tool-calls N (default 20)  --include-harness  --repo-root --arms-dir --sessions-root --out
+```
+
+- **Scope**: only sessions whose recorded `cwd` is this repository (incl. `.worktrees/*`). Harness arms from every
+  `scripts/ab-context/arms*.json` are tagged; arms whose path is not the repo root, and `unknown-arm`
+  (`.worktrees/ab-*` no manifest names), are excluded by default, while the repo-root baseline arm stays in with its label.
+- **Rows hold numbers, enums and hashed path ids only** — never prompts, outputs, commands or absolute paths;
+  a guard fails loudly on anything else. `pathKey` keeps path strings out of the output; it is not anonymisation.
+- **Labels are derived, never repaired**: output is a pure function of (session JSONL × `extractorVersion`);
+  a labelling bug is fixed by fixing the extractor and re-running. Every label carries `labelSource`
+  (`direct` | `log-reread` | `behavioural` | `none`); a test verdict destroyed by a pipe is `unobservable`, never green.
+- Incremental by per-file identity (path, size, mtime), keyed by version.
+
 ## Library
 
 ```ts

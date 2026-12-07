@@ -114,3 +114,6 @@ packages/server/runtime-lock.json
 *.log
 !docs/repro/*.log
 !openspec/changes/**/measurements/*.log
+
+# CodeGraph code-plane index (per worktree; CodeGraph also self-ignores via .codegraph/.gitignore)
+.codegraph/

@@ -1,0 +1,22 @@
+[project]
+name = "omni-embed"
+version = "0.12.1"
+description = "Local omni-modal embedding sidecar (Ovis-Omni-Embedding-3B) for the pi dashboard knowledge base."
+requires-python = ">=3.11"
+# Quick tier: what the sidecar + pytest suite need. No torch, no transformers, no weights.
+dependencies = ["jinja2==3.1.6"]
+
+[project.optional-dependencies]
+# Deep tier: the real model. Never installed by CI. Mirrored in requirements-deep.txt.
+deep = [
+  "torch==2.11.*",
+  "transformers==5.3.0",
+  "safetensors>=0.5",
+  "huggingface_hub>=1.0",
+  "numpy>=2",
+  "pillow>=11",
+  "pymupdf>=1.26",
+]
+
+[tool.uv]
+package = false

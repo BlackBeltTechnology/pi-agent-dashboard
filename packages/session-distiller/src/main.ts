@@ -28,6 +28,7 @@ import {
   sessionsRoot,
 } from "./watermark.js";
 import { defaultRoot } from "./watermark.js";
+import { stepTableMain } from "./steptable-cli.js";
 import type { Candidate } from "./types.js";
 
 export interface RunOptions {
@@ -130,6 +131,7 @@ export function parseArgs(argv: string[]): RunOptions & { json?: boolean } {
 }
 
 export function main(argv = process.argv.slice(2)): void {
+  if (argv.includes("--step-table")) return stepTableMain(argv);
   let opts: RunOptions & { json?: boolean };
   try {
     opts = parseArgs(argv);

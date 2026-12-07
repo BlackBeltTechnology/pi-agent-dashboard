@@ -14,6 +14,8 @@ export interface DenylistEntry {
 
 export const DENYLIST: readonly DenylistEntry[] = [
   { pattern: "/api/auth/", reason: "auth internals" },
+  // See change: add-ai-pr-description.
+  { pattern: "/api/git/worktree/pr/suggest", reason: "UI-only PR-dialog prefill via a credential-backed model call; agents write PR text themselves" },
   { pattern: "/api/identity/", reason: "identity-plane pre-auth login config; not an MCP tool" },
   { pattern: "/api/model-proxy/", reason: "model-proxy; host-local only" },
   { pattern: "/api/provider-auth/", reason: "provider auth + API-key material" },
@@ -51,6 +53,8 @@ export const DENYLIST: readonly DenylistEntry[] = [
   { pattern: "/api/pi-settings/", reason: "pi global settings.json raw write + default-model drift repair; Settings UI-only. See change: edit-pi-agent-settings" },
   { pattern: "/api/roles/used-by", reason: "Model roles page \"used by\" overview; informational, UI-only" },
   { pattern: "/api/kb/", reason: "kb engine admin" },
+  // add-codegraph-code-plane: agents use the codegraph_explore pi tool; the routes are the plugin's settings UI (host binary install, per-worktree index jobs).
+  { pattern: "/api/codegraph/", reason: "codegraph settings UI (binary install, index jobs); agents use codegraph_explore" },
   // add-self-improvement-memory: agents read/write SIM through the `sim` pi tool and `pi-sim`; the routes are the plugin's review UI (manual verdicts, approvals, merges stay human).
   { pattern: "/api/sim/", reason: "SIM review UI (human verdicts / approvals); agents use the sim tool. See change: add-self-improvement-memory" },
   // add-acp-session-driver: the spawn picker's {id,name} list; UI-only.
