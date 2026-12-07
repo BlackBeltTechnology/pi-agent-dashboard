@@ -2,7 +2,7 @@
 // `dbPath`, or one published by a successor while the build ran, discards the build's temp and returns
 // `{ status: "exists" }`; the publication is an exclusive create (hard link, never a rename over the target).
 // See change: context-manager-kernel (review r5 B1, kb half).
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -115,5 +115,102 @@ describe("coldOnly", () => {
     expect(res.branch).toBe("exists");
     expect(rename).not.toHaveBeenCalled();
     expect(fingerprint()).toBe(before);
+  });
+
+  // review r6 B1 (kb half): a former claim holder that resumed after a takeover must not publish — `stillOwner` is
+  // checked immediately before and immediately after the publication.
+  describe("stillOwner (claim fence around the publication)", () => {
+    const builtTemp = (): string => {
+      const tmp = `${dbPath}.tmp-1`;
+      const t = new SqliteFtsStore(tmp);
+      t.init();
+      t.checkpointAndClose();
+      return tmp;
+    };
+    const noLink = (): never => {
+      throw Object.assign(new Error("EPERM: no hard links"), { code: "EPERM" });
+    };
+    const successorReplaces = (): void => {
+      unlinkSync(dbPath); // a successor publishes its own file (a different inode) at the path
+      publishSuccessor();
+    };
+
+    it("lost BEFORE the link: nothing is published, the temp is discarded", async () => {
+      const link = vi.fn();
+      const res = await installIndex(builtTemp(), dbPath, { log: () => {}, linkSync: link }, { exclusive: true, stillOwner: () => false });
+      expect(res.branch).toBe("exists");
+      expect(link).not.toHaveBeenCalled();
+      expect(existsSync(dbPath)).toBe(false);
+      expect(tempsLeft()).toEqual([]);
+    });
+
+    it("a throwing check counts as not owner (nothing published)", async () => {
+      const res = await installIndex(builtTemp(), dbPath, { log: () => {} }, { exclusive: true, stillOwner: () => { throw new Error("boom"); } });
+      expect(res.branch).toBe("exists");
+      expect(existsSync(dbPath)).toBe(false);
+      expect(tempsLeft()).toEqual([]);
+    });
+
+    it("held throughout: published as before", async () => {
+      const res = await installIndex(builtTemp(), dbPath, { log: () => {} }, { exclusive: true, stillOwner: () => true });
+      expect(res.branch).toBe("link");
+      expect(existsSync(dbPath)).toBe(true);
+      expect(tempsLeft()).toEqual([]);
+    });
+
+    it("lost AFTER the link: our own inode is removed from the path, the temp is discarded", async () => {
+      const calls = vi.fn().mockReturnValueOnce(true).mockReturnValue(false);
+      const res = await installIndex(builtTemp(), dbPath, { log: () => {} }, { exclusive: true, stillOwner: calls });
+      expect(res.branch).toBe("exists");
+      expect(calls).toHaveBeenCalledTimes(2);
+      expect(existsSync(dbPath)).toBe(false);
+      expect(tempsLeft()).toEqual([]);
+    });
+
+    it("lost AFTER the link and a successor already replaced the path: the successor's file is untouched", async () => {
+      let n = 0;
+      const owner = (): boolean => {
+        if (++n === 1) return true;
+        successorReplaces();
+        return false;
+      };
+      const res = await installIndex(builtTemp(), dbPath, { log: () => {} }, { exclusive: true, stillOwner: owner });
+      expect(res.branch).toBe("exists");
+      const check = new SqliteFtsStore(dbPath);
+      expect(check.search("successor", { limit: 3 }).map((h) => h.root)).toEqual(["successor"]);
+      check.close();
+      expect(tempsLeft()).toEqual([]);
+    });
+
+    it("no-hard-link fallback: lost before the rename publishes nothing", async () => {
+      const rename = vi.fn();
+      const res = await installIndex(builtTemp(), dbPath, { log: () => {}, linkSync: noLink, renameSync: rename }, { exclusive: true, stillOwner: () => false });
+      expect(res.branch).toBe("exists");
+      expect(rename).not.toHaveBeenCalled();
+      expect(existsSync(dbPath)).toBe(false);
+      expect(tempsLeft()).toEqual([]);
+    });
+
+    it("no-hard-link fallback: lost after the rename removes our inode, and leaves a successor's file alone", async () => {
+      const gone = vi.fn().mockReturnValueOnce(true).mockReturnValueOnce(true).mockReturnValue(false); // before the link attempt, before the rename, after it
+      let res = await installIndex(builtTemp(), dbPath, { log: () => {}, linkSync: noLink }, { exclusive: true, stillOwner: gone });
+      expect(res.branch).toBe("exists");
+      expect(gone).toHaveBeenCalledTimes(3);
+      expect(existsSync(dbPath)).toBe(false);
+      expect(tempsLeft()).toEqual([]);
+
+      let n = 0;
+      res = await installIndex(builtTemp(), dbPath, { log: () => {}, linkSync: noLink }, { exclusive: true, stillOwner: () => (++n < 3 ? true : (successorReplaces(), false)) });
+      expect(res.branch).toBe("exists");
+      const check = new SqliteFtsStore(dbPath);
+      expect(check.search("successor", { limit: 3 }).map((h) => h.root)).toEqual(["successor"]);
+      check.close();
+    });
+
+    it("runIndexAtomic({ coldOnly, stillOwner }) forwards the check: a lost claim publishes nothing", async () => {
+      expect(await run({ stillOwner: () => false })).toEqual({ status: "exists" });
+      expect(existsSync(dbPath)).toBe(false);
+      expect(tempsLeft()).toEqual([]);
+    });
   });
 });

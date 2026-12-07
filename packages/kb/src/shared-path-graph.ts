@@ -14,6 +14,16 @@ import type { GraphNode } from "./types.js";
 
 const key = (n: GraphNode): string => `${n.type}\0${n.name}`;
 
+/** A path several roots index, or whose only owner's stored graph is untrusted. `dropGonePath` invalidates (mtime -1,
+ *  empty sha) a survivor whose stored graph is another root's; that state is persisted, so such an owner keeps the
+ *  path untrusted until its next walk rebuilds it — even when it is now owned by one root only (a pass that deleted
+ *  the last writer's copy on a connection that never walked the survivor). See change: context-manager-kernel
+ *  (review r6 B2). */
+function isSharedPath(store: SqliteFtsStore, roots: string[], p: string): boolean {
+  const states = roots.map((r) => store.getFileState(r, p)).filter((s) => s !== null);
+  return states.length > 1 || states.some((s) => s.mtimeMs === -1 && s.sha256 === "");
+}
+
 /** The selected root's graph neighbours of `node` (`type`, living in file `path` of `root`, whose copy is in `dir`) up to
  *  `depth`. Null when `path` is indexed under several roots and the selected root's copy cannot be read. */
 export function rootNeighbors(store: SqliteFtsStore, root: string, path: string, dir: string | undefined, node: string, type: GraphNode["type"], depth: number): GraphNode[] | null {
@@ -22,7 +32,7 @@ export function rootNeighbors(store: SqliteFtsStore, root: string, path: string,
   const indexedIn = (r: string, p: string): boolean => store.getFileState(r, p) !== null;
   const shared = (p: string): boolean => {
     let v = sharedCache.get(p);
-    if (v === undefined) sharedCache.set(p, (v = roots.filter((r) => indexedIn(r, p)).length > 1));
+    if (v === undefined) sharedCache.set(p, (v = isSharedPath(store, roots, p)));
     return v;
   };
   const scratches = new Map<string, SqliteFtsStore | null>(); // the selected root's copy of one shared path (null = unreadable)

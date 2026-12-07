@@ -19,7 +19,7 @@
 // See change: context-manager-kernel (tasks 8.1–8.5).
 import { execFile } from "node:child_process"; // ban:child_process-ok (context-manager is self-contained like kb; one argv-only `git rev-parse --show-toplevel`, no pi-dashboard-shared dep)
 import { randomUUID } from "node:crypto";
-import { closeSync, existsSync, fstatSync, futimesSync, linkSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, type Stats, statSync, unlinkSync, writeSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, fstatSync, futimesSync, linkSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, type Stats, statSync, unlinkSync, writeSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
@@ -191,8 +191,10 @@ interface Claim {
   pid: number;
   hostname: string;
   startedAt: number;
-  /** Ownership identity (a fresh UUID per acquisition); `""` for a claim written without one (never anyone's own). */
+  /** Ownership identity (`g<gen>-<uuid>`, fresh per acquisition); `""` for a claim written without one (never anyone's own). */
   token: string;
+  /** Takeover generation: 1 for a claim created fresh, the replaced stale claim's generation + 1 for a takeover (written by the taker); 0 = none written. */
+  gen: number;
 }
 function isProcessAlive(pid: number): boolean {
   try {
@@ -205,7 +207,7 @@ function isProcessAlive(pid: number): boolean {
 function parseClaim(text: string): Claim | null {
   try {
     const c = JSON.parse(text) as Partial<Claim>;
-    return typeof c.pid === "number" ? { pid: c.pid, hostname: String(c.hostname ?? ""), startedAt: Number(c.startedAt ?? 0), token: typeof c.token === "string" ? c.token : "" } : null;
+    return typeof c.pid === "number" ? { pid: c.pid, hostname: String(c.hostname ?? ""), startedAt: Number(c.startedAt ?? 0), token: typeof c.token === "string" ? c.token : "", gen: Number.isInteger(c.gen) ? Number(c.gen) : 0 } : null;
   } catch {
     return null;
   }
@@ -220,7 +222,7 @@ function readClaim(path: string): Claim | null {
 /** A claim file's liveness from what was read of it: the claim of ANOTHER live process, or null (expired, or ours / a dead local pid's). */
 function liveClaimOf(mtimeMs: number, claim: Claim | null, now: number): Claim | null {
   if (now - mtimeMs > CLAIM_LIVE_MS) return null;
-  if (!claim) return { pid: 0, hostname: "", startedAt: 0, token: "" }; // just created, content not written yet
+  if (!claim) return { pid: 0, hostname: "", startedAt: 0, token: "", gen: 0 }; // just created, content not written yet
   if (claim.hostname === hostname() && (claim.pid === process.pid || !isProcessAlive(claim.pid))) return null;
   return claim;
 }
@@ -235,7 +237,9 @@ function liveForeignClaim(db: string, now = Date.now()): Claim | null {
   }
   return liveClaimOf(mtime, readClaim(path), now);
 }
-const claimBody = (token: string): string => JSON.stringify({ pid: process.pid, hostname: hostname(), startedAt: Date.now(), token } satisfies Claim);
+const claimToken = (gen: number): string => `g${gen}-${randomUUID()}`;
+const genOfToken = (token: string): number => Number(/^g(\d+)-/.exec(token)?.[1] ?? 0);
+const claimBody = (gen: number, token: string): string => JSON.stringify({ pid: process.pid, hostname: hostname(), startedAt: Date.now(), token, gen } satisfies Claim);
 /** Exclusive create of `path` holding `body`; false when it already exists. */
 function createExclusive(path: string, body: string): boolean {
   try {
@@ -325,23 +329,36 @@ function unlinkIfOwned(path: string, owns: (content: string) => boolean): void {
 export function releaseLock(lock: string, token: string): void {
   unlinkIfOwned(lock, (content) => content === token);
 }
-/** Under `lock`: re-check the claim (it may have been replaced since the first look), then replace it. `null` = lost the create. */
-function replaceStale(db: string, path: string, token: string): Acquired | null {
+/**
+ * Under `lock`: re-check the claim (it may have been replaced since the first look), then replace it with the next
+ * generation (the replaced claim's + 1, so a former holder can tell a takeover from its own claim by generation as
+ * well as token). `null` = lost the create.
+ */
+function replaceStale(db: string, path: string): Acquired | null {
   const now = liveForeignClaim(db);
   if (now) return { mine: false, pid: now.pid };
+  let replaced = readClaim(path)?.gen ?? 0;
   // the lock may have been reclaimed from a slow contender: the removal judges the file it really moved, so a live claim a faster one created meanwhile goes back
-  if (!removeIf(path, (content, st) => liveClaimOf(st.mtimeMs, parseClaim(content), Date.now()) === null)) {
+  if (
+    !removeIf(path, (content, st) => {
+      const stale = liveClaimOf(st.mtimeMs, parseClaim(content), Date.now()) === null;
+      if (stale) replaced = Math.max(replaced, parseClaim(content)?.gen ?? 0);
+      return stale;
+    })
+  ) {
     const live = liveForeignClaim(db);
     if (live) return { mine: false, pid: live.pid };
   }
-  return createExclusive(path, claimBody(token)) ? { mine: true, token } : null;
+  const gen = replaced + 1;
+  const token = claimToken(gen);
+  return createExclusive(path, claimBody(gen, token)) ? { mine: true, token } : null;
 }
 /** The stale-claim takeover under `<claim>.takeover`: `null` when the create was lost. */
-function takeOver(db: string, path: string, lock: string, token: string): Acquired | null {
+function takeOver(db: string, path: string, lock: string): Acquired | null {
   const held = takeLock(lock);
   if (!held) return { mine: false, pid: readClaim(path)?.pid ?? 0 }; // another contender is replacing it
   try {
-    return replaceStale(db, path, token);
+    return replaceStale(db, path);
   } finally {
     releaseLock(lock, held);
   }
@@ -353,19 +370,29 @@ function takeOver(db: string, path: string, lock: string, token: string): Acquir
  */
 function acquireClaim(db: string): Acquired {
   const path = claimPath(db);
-  const token = randomUUID();
   mkdirSync(dirname(db), { recursive: true });
   for (let i = 0; i < 3; i++) {
-    if (createExclusive(path, claimBody(token))) return { mine: true, token };
+    const token = claimToken(1);
+    if (createExclusive(path, claimBody(1, token))) return { mine: true, token };
     const live = liveForeignClaim(db);
     if (live) return { mine: false, pid: live.pid };
-    const done = takeOver(db, path, `${path}.takeover`, token);
+    const done = takeOver(db, path, `${path}.takeover`);
     if (done) return done;
   }
   throw new Error("lessons build claim is contended");
 }
-/** The claim is still the one acquired with `token`. */
-const ownsClaim = (db: string, token: string): boolean => token !== "" && readClaim(claimPath(db))?.token === token;
+/** The claim is still the one acquired with `token`: same token and the generation that token was issued for. */
+const ownsClaimText = (text: string, token: string): boolean => {
+  const claim = token === "" ? null : parseClaim(text);
+  return claim?.token === token && claim.gen === genOfToken(token);
+};
+const ownsClaim = (db: string, token: string): boolean => {
+  try {
+    return ownsClaimText(readFileSync(claimPath(db), "utf8"), token);
+  } catch {
+    return false;
+  }
+};
 
 /** A former holder's claim was taken over (it missed its heartbeat): it may not publish or delete anything any more. */
 class ClaimLost extends Error {
@@ -413,7 +440,7 @@ function startClaimBeat(db: string, token: string, onLost: () => void = () => {}
 }
 /** Remove the claim only when it still carries `token` (a claim replaced as stale is not ours to remove). */
 function releaseClaim(db: string, token: string): void {
-  unlinkIfOwned(claimPath(db), (content) => parseClaim(content)?.token === token && token !== "");
+  unlinkIfOwned(claimPath(db), (content) => ownsClaimText(content, token));
 }
 /**
  * Remove every `<db>.tmp-<pid>` (+ `-wal`/`-shm`) whose PID is not ours: only the claim holder builds, so they are a
@@ -443,7 +470,23 @@ function sweepForeignTemps(db: string, token: string, fence: () => void): void {
   });
 }
 
-/** One temp of the sweep: `deleted`, `gone` (already absent) or `kept` (put back: not the examined file, or the claim is not ours). */
+/** Logged once per process: an entry displaced during a restoration is kept, where it is, under a token-named name. */
+let warnedKept = false;
+function warnKept(path: string): void {
+  if (warnedKept) return;
+  warnedKept = true;
+  console.warn(`[context-manager] a lessons store entry displaced during a takeover was kept at ${path} (a newer generation holds its name)`);
+}
+
+/** The same directory entry as examined (inode, device and, for a file, modification time). */
+const sameEntry = (a: Stats, b: Stats, withMtime: boolean): boolean => a.ino === b.ino && a.dev === b.dev && (!withMtime || a.mtimeMs === b.mtimeMs);
+
+/**
+ * One temp of the sweep: `deleted`, `gone` (already absent) or `kept` (put back: not the examined file, or the claim is
+ * not ours). Ownership is established before the move (the caller's fence) and what moved is verified after it (inode,
+ * device and mtime against the look). Putting it back never overwrites: when a newer file took the name meanwhile both
+ * are kept, the moved one under its token-named `aside` name (logged once).
+ */
 function sweepOne(db: string, token: string, from: string, aside: string): "deleted" | "gone" | "kept" {
   let fd: number;
   try {
@@ -460,14 +503,18 @@ function sweepOne(db: string, token: string, from: string, aside: string): "dele
     }
     let same = false;
     try {
-      const moved = statSync(aside);
-      same = moved.ino === seen.ino && moved.dev === seen.dev;
+      same = sameEntry(lstatSync(aside), seen, true);
     } catch {}
     const mine = same && ownsClaim(db, token);
     if (!mine) {
       try {
         linkSync(aside, from);
-      } catch {}
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException)?.code === "EEXIST") {
+          warnKept(aside); // the name was recreated: both entries stay
+          return "kept";
+        }
+      }
     }
     try {
       unlinkSync(aside);
@@ -550,6 +597,28 @@ const warnInstallFailure = (line: string): void => {
   if (line.includes("install-failed")) console.warn(line);
 };
 
+// --- lesson-write markers (a write during another process's first build) ---
+
+const WRITES_FILE = "lessons.writes";
+const writesPath = (db: string): string => join(dirname(db), WRITES_FILE);
+/** Persist "a lesson was written now" in the store directory: one atomic append (`O_APPEND`) of `<ms> <pid>`. */
+function recordWrite(db: string): void {
+  try {
+    mkdirSync(dirname(db), { recursive: true });
+    appendFileSync(writesPath(db), `${Date.now()} ${process.pid}\n`);
+  } catch {} // best effort (a read-only store location): a build elsewhere then misses this write, the next one or a restart reindexes
+}
+/** True when a write was recorded at or after `since` (ms): the cold build that started enumerating then may have missed it. */
+function writtenSince(db: string, since: number): boolean {
+  try {
+    return readFileSync(writesPath(db), "utf8")
+      .split("\n")
+      .some((line) => Number(line.split(" ")[0]) >= since);
+  } catch {
+    return false;
+  }
+}
+
 /** The first build: claim → sweep foreign temps → `runIndexAtomic` → release the claim. */
 async function runBuild(sh: Shared, signal: AbortSignal): Promise<JobEnd> {
   const claim = acquireClaim(sh.db);
@@ -577,21 +646,26 @@ async function runBuild(sh: Shared, signal: AbortSignal): Promise<JobEnd> {
     fence(); // the cheap early exit; the cold-only build below is what makes a frozen holder harmless
     // COLD-ONLY: this build indexes into its own temp and never opens `lessons.db`. A holder frozen after its fence while a
     // successor publishes finds the database present and gets `exists` (the successor's index serves; nothing of this build
-    // reaches it); the publish is an exclusive create (`link` fails with EEXIST), re-checking the claim first. Residue:
-    // filesystems without hard links fall back to a check-then-`rename` (sub-millisecond, inside the claim).
-    // an `exists` result (a successor's index is in place) serves like a finished build
+    // reaches it); the publish is an exclusive create (`link` fails with EEXIST). `stillOwner` (the claim is still ours) is
+    // evaluated by kb right BEFORE the publication (false: nothing is published) and right AFTER it (false: the entry is
+    // removed iff it is still this build's inode, a successor's file is left alone); with no database left in place the
+    // fence after the run reports a lost claim as `foreign`. Residual windows (a derived cache: the worst case is a rebuild): a takeover landing between
+    // that post-check and the fence leaves this build's complete index published; between the syscall and the removal the
+    // loser's index is visible, so a successor whose own exclusive publish lands inside that interval gets `EEXIST`, discards
+    // its build and the loser's index is then removed (no database until the next search rebuilds it); a filesystem without
+    // hard links publishes with a re-checked `rename` that can replace a path created in the same sub-millisecond.
+    const enumeratedAt = Date.now(); // a write recorded at or after this may have missed the walk
     await runIndexAtomic({
       dbPath: sh.db,
       sources: dirs.map((d) => ({ id: d.id, dir: d.dir })),
       indexOpts: indexOptionsFromConfig(cfg, { respectGitignore: false, signal: AbortSignal.any([signal, lost.signal]) }),
       gate: cfg,
       coldOnly: true,
+      stillOwner: () => ownsClaim(sh.db, token),
       log: (line) => (fenced ? undefined : warnInstallFailure(line)),
-      install: {
-        linkSync: (from, to) => (fence(), linkSync(from, to)),
-        renameSync: (from, to) => (fence(), renameSync(from, to)),
-      },
     });
+    if (!existsSync(sh.db)) fence(); // nothing is in place: a claim lost during the publication is `foreign` (`building`), not a finished build
+    if (writtenSince(sh.db, enumeratedAt)) sh.dirty = true; // a lesson written by another process during the walk: the waiting search reindexes before it reports fresh
     return { kind: "done" };
   } catch (e) {
     if (fenced || lost.signal.aborted || !ownsClaim(sh.db, token)) return { kind: "foreign", pid: readClaim(claimPath(sh.db))?.pid ?? 0 }; // a successor builds: nothing of this build is published
@@ -967,9 +1041,13 @@ export async function lessonsOnToolResult(event: Record<string, unknown>, ctx: K
     const abs = realOrSelf(resolve(ctx.cwd, path));
     if (!target.dirs.some((d) => isUnder(abs, d.dir))) return undefined;
     const sh = sharedFor(target.root);
-    // No db yet: the first search builds it. A cold build already running may have enumerated its files before this write:
-    // it is recorded (`dirty`), so the pass after the publication (the waiting search's loop, or the next search) reindexes.
-    if (!existsSync(target.db) && !sh.job) return undefined;
+    // No db yet: the first search builds it. A cold build (in this process: `dirty`; in ANOTHER one: the persisted marker,
+    // appended BEFORE the db is looked at again so either this hook sees the publication or the builder sees the marker) may
+    // have enumerated its files before this write: the pass after the publication reindexes.
+    if (!existsSync(target.db)) {
+      recordWrite(target.db);
+      if (!existsSync(target.db) && !sh.job) return undefined;
+    }
     sessionOf(ctx.sessionManager).dbs.add(sh.db);
     sh.dirty = true;
     const owners = sh.pending?.owners ?? new Set<object>();
@@ -1056,10 +1134,11 @@ export function purgeLessons(root: string): Promise<PurgeResult> {
 }
 
 /**
- * Put a store that was moved aside back at `dir` without overwriting anything: a rename when `dir` is free; when a
- * builder created a new store there meanwhile, every file is linked back (hard links keep each inode, so open handles
- * stay valid) and the newer generation's file wins a name both have (`EEXIST`). The tombstone is dropped only when
- * nothing is left in it; an entry that cannot be linked (a directory) keeps it, and the store stays there.
+ * Put a store that was moved aside back at `dir` without overwriting or losing anything: a rename when `dir` is free;
+ * when a builder created a new store there meanwhile, every entry is linked back (hard links keep each inode, so open
+ * handles stay valid) and its tombstone name dropped. The newer generation's entry wins a name both have: the displaced
+ * one STAYS in the tombstone (`<dir>.purge-<token>`, a token-named, recoverable name; logged once). The tombstone is
+ * removed only when nothing is left in it.
  */
 function restoreStore(tomb: string, dir: string): void {
   try {
@@ -1072,27 +1151,32 @@ function restoreStore(tomb: string, dir: string): void {
     for (const e of readdirSync(tomb)) {
       try {
         linkSync(join(tomb, e), join(dir, e));
-      } catch (err) {
-        if ((err as NodeJS.ErrnoException)?.code !== "EEXIST") left = true;
+        unlinkSync(join(tomb, e));
+      } catch {
+        left = true; // the name is taken (or the entry cannot be linked): it stays in the tombstone
       }
     }
   } catch {
     left = true;
   }
-  if (!left) rmSync(tomb, { recursive: true, force: true });
+  if (left) warnKept(tomb);
+  else rmSync(tomb, { recursive: true, force: true });
 }
 
 /**
  * Delete the store without ever deleting a successor's. The ownership is examined first, through one open handle on the
- * claim file (its token, then its inode); a claim that is not ours stops here and nothing is moved. Only then is the
- * directory renamed (atomic) to `<dir>.purge-<token>` — a name only this claim holder uses — and the claim found in the
- * tombstone must be that very inode: a store that proves to be a successor's (the claim was replaced between the look
- * and the rename, this holder having been frozen) goes back (`restoreStore`: by rename, else file by file by `link`,
- * never overwriting a store a builder created meanwhile) and nothing is deleted. Only the tombstone is deleted.
- * Residue: between a frozen holder's look and its rename, a successor's store is absent from `dir` for the instant
- * until it is restored, and a name the newer generation created meanwhile keeps the newer file; the displaced
- * generation loses that file (a derived cache: the worst case is a rebuild). Throws `ClaimLost` when the store is not
- * this holder's.
+ * claim file (its token and generation, then its inode) and the store directory's identity (inode, device); a claim that
+ * is not ours stops here and nothing is moved. Only then is the directory renamed (atomic) to `<dir>.purge-<token>` — a
+ * name only this claim holder uses — and what moved is verified against the look: the directory must be the examined
+ * one and the claim found in the tombstone that very inode. Anything else is a successor's store (the claim was
+ * replaced between the look and the rename, this holder having been frozen): it goes back (`restoreStore`: by rename,
+ * else entry by entry by `link`, never overwriting a store a builder created meanwhile; an entry whose name was taken
+ * stays in the token-named tombstone, logged once) and nothing is deleted. Only the tombstone is deleted.
+ * Residual window (a derived cache: the worst case is a rebuild): POSIX has no rename-if-owner, so between a frozen
+ * holder's look and its rename a successor's store is absent from `dir` until it is restored; a writer in that
+ * instant finds no store (a lesson write records its marker again on the next write, a build creates the directory
+ * afresh and the restored entries then yield to its names — kept, not lost, in the tombstone). Throws `ClaimLost` when
+ * the store is not this holder's.
  */
 function removeStore(db: string, token: string): void {
   const dir = dirname(db);
@@ -1105,9 +1189,11 @@ function removeStore(db: string, token: string): void {
     throw new ClaimLost(); // no claim: nothing of ours to delete
   }
   try {
-    if (parseClaim(readFileSync(fd, "utf8"))?.token !== token || token === "") throw new ClaimLost();
+    if (!ownsClaimText(readFileSync(fd, "utf8"), token)) throw new ClaimLost();
     const seen = fstatSync(fd);
+    let seenDir: Stats;
     try {
+      seenDir = lstatSync(dir);
       renameSync(dir, tomb);
     } catch (e) {
       if ((e as NodeJS.ErrnoException)?.code === "ENOENT") throw new ClaimLost(); // the store is gone: nothing of ours to delete
@@ -1115,8 +1201,7 @@ function removeStore(db: string, token: string): void {
     }
     let ours = false;
     try {
-      const moved = statSync(join(tomb, claimName));
-      ours = moved.ino === seen.ino && moved.dev === seen.dev;
+      ours = sameEntry(lstatSync(tomb), seenDir, false) && sameEntry(statSync(join(tomb, claimName)), seen, false);
     } catch {}
     if (!ours) {
       restoreStore(tomb, dir);

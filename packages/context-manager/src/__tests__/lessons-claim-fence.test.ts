@@ -197,7 +197,9 @@ describe("B2: a holder that lost its claim is fenced", () => {
     expect(statSync(rig.db).ino).toBe(ino); // the displaced store's index is back at its name, the same inode
     expect(readFileSync(join(dir, "x1.keep"), "utf8")).toBe("x1");
     expect(tokenOf(claimPath(rig.db))).toBe("newer"); // the newer generation's file wins the name
-    expect(readdirSync(dirname(dir)).filter((e) => e.includes(".purge-"))).toEqual([]);
+    const tombs = readdirSync(dirname(dir)).filter((e) => e.includes(".purge-")); // round 6 B1: a displaced entry is kept, never dropped
+    expect(tombs).toHaveLength(1);
+    expect(readdirSync(join(dirname(dir), tombs[0]))).toEqual([basename(claimPath(rig.db))]); // only the displaced successor's claim stays, token-named
   });
 
   it("a foreign temp swapped for another file between the sweep's look and its move is put back, not deleted (round 5 B1)", async () => {

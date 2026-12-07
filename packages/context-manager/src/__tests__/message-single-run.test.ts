@@ -28,6 +28,25 @@ const earlyProvider: FakeExtension = {
   },
 };
 
+const ONBOARD = "onboarding-from-the-early-provider";
+/** As `earlyProvider`, plus an `onboarding` item (`display: true` message): first-contact content that is already in hand. */
+const earlyOnboardingProvider: FakeExtension = {
+  name: "early-onboarding",
+  factory: (pi) => {
+    (pi as unknown as OnApi).on("before_agent_start", (_ev, ctx) => {
+      const registry = getRegistry();
+      if (registry) {
+        registry.slot(ctx.sessionManager).providers.early = {
+          messageItems: () => [
+            { id: "early-cue", kind: "cue", text: CUE },
+            { id: "early-onboarding", kind: "onboarding", text: ONBOARD },
+          ],
+        };
+      }
+    });
+  },
+};
+
 const user = { messageType: "user", prompt: "hi" } as const;
 const contents = (messages: unknown[]): string[] => messages.map((m) => String((m as { content?: string }).content));
 const nudgeOf = (messages: unknown[]): string[] => contents(messages).filter((c) => c.includes("which mode to enable"));
@@ -76,5 +95,40 @@ describe("one message per run (B7)", () => {
     const second = await fake.beforeAgentStart(user);
     expect(nudgeOf(second.messages)).toEqual([]);
     expect(fake.errors).toEqual([]);
+  });
+
+  describe("an early onboarding item (round 6 B4)", () => {
+    const orders: [string, (loadDir: string) => FakeExtension[]][] = [
+      ["kernel first, kb-extension binding late", (dir) => [earlyOnboardingProvider, kernelExtension(dir), kbFake()]],
+      ["kb-extension handler first", (dir) => [earlyOnboardingProvider, kbFake(), kernelExtension(dir)]],
+    ];
+    for (const [name, extensions] of orders) {
+      it(`${name}: the first user run's one message carries the early onboarding, the early cue and the doctrine nudge`, async () => {
+        const fake = createFakePi({ cwd: env.cwd, extensions: extensions(env.loadDir) });
+        await fake.start("startup", { sessionStart: false });
+
+        const first = await fake.beforeAgentStart(user);
+        expect(first.messages).toHaveLength(1);
+        expect(contents(first.messages)[0]).toContain(ONBOARD);
+        expect(contents(first.messages)[0]).toContain(CUE);
+        expect(nudgeOf(first.messages)).toHaveLength(1);
+
+        const second = await fake.beforeAgentStart(user);
+        expect(contents(second.messages).join("\n")).not.toContain(ONBOARD); // delivered once
+        expect(nudgeOf(second.messages)).toEqual([]);
+        expect(fake.errors).toEqual([]);
+      });
+    }
+
+    it("a late binder that never arrives: the early onboarding is delivered on the next user run", async () => {
+      const fake = createFakePi({ cwd: env.cwd, extensions: [earlyOnboardingProvider, kernelExtension(env.loadDir)] });
+      await fake.start("startup", { sessionStart: false });
+      getRegistry()?.expectLate?.("kb-extension"); // announced, never binds
+      const first = await fake.beforeAgentStart(user);
+      expect(first.messages).toEqual([]);
+      const second = await fake.beforeAgentStart(user);
+      expect(second.messages).toHaveLength(1);
+      expect(contents(second.messages)[0]).toContain(ONBOARD);
+    });
   });
 });

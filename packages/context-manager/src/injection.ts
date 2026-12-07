@@ -113,7 +113,7 @@ const faulty = new WeakMap<object, Set<string>>();
 const ran = new WeakSet<object>();
 /** The `systemPromptOptions` objects whose run already returned a message: pi appends every handler's message, so a run gets one. */
 const messaged = new WeakSet<object>();
-/** The runs whose cue-only message was held back for a late-binding provider (`injectLate` composes the run's message from every provider). */
+/** The runs whose message (cue-only or with early onboarding) was held back for a late-binding provider (`injectLate` composes the run's message from every provider). */
 const deferred = new WeakSet<object>();
 /** Sessions whose first user run already had its one chance to defer: a late binder that never comes costs one run's cue, no more. */
 const deferChance = new WeakSet<object>();
@@ -179,11 +179,12 @@ function runOf(event: ChassisEvent, ctx: KernelCtx, only?: string): { run: Run; 
 }
 
 /**
- * A cue-only message of the session's first user run is held back while a lazily-binding provider (announced through
- * the registry's `expectLate`) has not bound: its onboarding is due on this first eligible run, in the run's one message.
+ * The message of the session's first user run is held back while a lazily-binding provider (announced through the
+ * registry's `expectLate`) has not bound, early onboarding included: the late provider's onboarding is due on this
+ * first eligible run, and `injectLate` composes the run's ONE message from every provider (onboarding whole, cues budgeted).
  */
-function holdForLateBinder(out: { message: InjectionMessage }, built: { run: Run; opts: OptionsLike }, ctx: KernelCtx): boolean {
-  if (out.message.display || deferChance.has(ctx.sessionManager)) return false; // onboarding in hand, or the chance is used
+function holdForLateBinder(built: { run: Run; opts: OptionsLike }, ctx: KernelCtx): boolean {
+  if (deferChance.has(ctx.sessionManager)) return false; // the chance is used: a binder that never comes costs one run
   deferChance.add(ctx.sessionManager);
   if (!getRegistry()?.lateBinderPending?.(ctx.sessionManager)) return false;
   deferred.add(built.opts);
@@ -198,7 +199,7 @@ export function createInjection(): (event: ChassisEvent, ctx: KernelCtx) => { me
     ran.add(built.opts);
     pin(built.run);
     const out = event.messageType === "user" ? message(built.run) : undefined;
-    if (out && holdForLateBinder(out, built, ctx)) return undefined;
+    if (out && holdForLateBinder(built, ctx)) return undefined;
     if (out) messaged.add(built.opts);
     return out;
   };

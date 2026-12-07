@@ -14,7 +14,7 @@
 //   - Incremental (valid dbPath exists): index in place, preserving the in-DB
 //     file-state incremental skip needs. A mid-run failure leaves the prior DB
 //     valid & queryable; a re-run completes it.
-import { existsSync, linkSync, readdirSync, renameSync, statSync, unlinkSync, utimesSync } from "node:fs";
+import { existsSync, linkSync, lstatSync, readdirSync, renameSync, statSync, unlinkSync, utimesSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import * as sqlite from "node:sqlite";
 import type { IndexGateConfig } from "./config.js";
@@ -75,6 +75,15 @@ export interface ColdOnlyIndexOpts extends RunIndexAtomicOpts {
    *  without hard links a re-checked rename, a sub-millisecond window the caller's own claim must cover). Absent
    *  option → behaviour unchanged. See change: context-manager-kernel (review r5 B1). */
   coldOnly: true;
+  /**
+   *  `stillOwner`: the caller's "does my build claim still hold" check (a former holder that resumed after a takeover
+   *  must not publish). Called synchronously (1) immediately BEFORE the publication — false → nothing is published, the
+   *  temp is discarded — and (2) immediately AFTER it — false → the published directory entry is removed iff it is still
+   *  THIS build's inode (a successor's file at the path has another inode and is left untouched). Either way the result
+   *  is `{ status: "exists" }`. A throwing callback counts as "not owner". Residual window: a takeover that lands
+   *  between the post-link check and the caller's next claim check leaves our (valid, complete) index published; the
+   *  index is a derived cache, so the worst consequence is a rebuild. See change: context-manager-kernel (review r6 B1). */
+  stillOwner?: () => boolean;
 }
 
 /** True if `pid` names a live process (existence probe via signal 0). EPERM =
@@ -216,19 +225,44 @@ function removeTemp(tmp: string): void {
 /** Link-then-rename leg of the install: `"link"`/`"rename"` when it installed, `null` when
  *  `dbPath` exists (EEXIST, or another link failure with `dbPath` present) and the caller must
  *  copy into it instead. `exclusive` re-checks `dbPath` right before the rename fallback. */
-function installByLinkOrRename(tmp: string, dbPath: string, d: InstallDeps, exclusive: boolean): "link" | "rename" | null {
+function installByLinkOrRename(tmp: string, dbPath: string, d: InstallDeps, exclusive: boolean, stillOwner?: () => boolean): "link" | "rename" | null {
+  const owner = (): boolean => {
+    if (!stillOwner) return true;
+    try {
+      return stillOwner();
+    } catch {
+      return false;
+    }
+  };
+  if (!owner()) return null; // the claim is lost before anything is published: the caller discards the temp
+  let ours: { dev: number; ino: number } | null = null;
+  try {
+    const st = lstatSync(tmp);
+    ours = { dev: st.dev, ino: st.ino }; // the inode this build publishes (a hard link and a rename keep it)
+  } catch {}
+  /** After publishing: a claim lost meanwhile un-publishes our entry — only while it still is our inode. */
+  const settle = (branch: "link" | "rename"): "link" | "rename" | null => {
+    if (owner()) {
+      removeTemp(tmp);
+      return branch;
+    }
+    try {
+      const now = lstatSync(dbPath);
+      if (ours && now.dev === ours.dev && now.ino === ours.ino) unlinkSync(dbPath); // a successor's file has another inode: untouched
+    } catch {}
+    return null;
+  };
   try {
     d.linkSync(tmp, dbPath);
-    removeTemp(tmp);
-    return "link";
+    return settle("link");
   } catch (e) {
     if ((e as NodeJS.ErrnoException)?.code === "EEXIST" || d.existsSync(dbPath)) return null;
     if (exclusive && d.existsSync(dbPath)) return null; // a rename would replace a target that appeared since the check
+    if (!owner()) return null; // the same pre-publication guard before the fallback publication
     // filesystem without hard links, dbPath still absent: a rename (a sub-millisecond
     // check-then-rename race remains on those filesystems only)
     d.renameSync(tmp, dbPath);
-    removeTemp(tmp);
-    return "rename";
+    return settle("rename");
   }
 }
 
@@ -267,11 +301,12 @@ async function installByBackup(tmp: string, dbPath: string, d: InstallDeps, t0: 
 }
 
 /** Install the finished temp build at `dbPath` without ever clobbering it. `mode.exclusive` (cold-only builds): an
- *  existing target is never written — branch `"exists"`, the temp removed.
+ *  existing target is never written — branch `"exists"`, the temp removed; so is a build whose `stillOwner` claim check
+ *  fails before or after the publication (see `ColdOnlyIndexOpts.stillOwner`).
  *  link → rename (no-hard-link filesystems, `dbPath` absent) → backup into the
  *  existing file with a bounded busy-retry. Never removes a file it did not create.
  *  See change: fix-kb-index-integrity (D1). */
-export async function installIndex(tmp: string, dbPath: string, overrides: Partial<InstallDeps> = {}, mode: { exclusive?: boolean } = {}): Promise<InstallResult> {
+export async function installIndex(tmp: string, dbPath: string, overrides: Partial<InstallDeps> = {}, mode: { exclusive?: boolean; stillOwner?: () => boolean } = {}): Promise<InstallResult> {
   const d: InstallDeps = {
     linkSync,
     renameSync,
@@ -289,7 +324,7 @@ export async function installIndex(tmp: string, dbPath: string, overrides: Parti
     d.log(`[kb] install=${branch} retries=${retries} ms=${ms}`);
     return { branch, retries, ms };
   };
-  const quick = installByLinkOrRename(tmp, dbPath, d, !!mode.exclusive);
+  const quick = installByLinkOrRename(tmp, dbPath, d, !!mode.exclusive, mode.exclusive ? mode.stillOwner : undefined);
   if (quick) return done(quick, 0);
   if (mode.exclusive) {
     // exclusive: the target exists, so this build is superseded — discard it, never back it up into the existing file
@@ -438,7 +473,7 @@ async function build(opts: RunIndexAtomicOpts & { coldOnly?: boolean }, preexist
     if (preexisting) store.close();
     else {
       store.checkpointAndClose();
-      const inst = await installIndex(target, dbPath, { log: opts.log, ...opts.install }, { exclusive: !!opts.coldOnly });
+      const inst = await installIndex(target, dbPath, { log: opts.log, ...opts.install }, { exclusive: !!opts.coldOnly, stillOwner: (opts as Partial<ColdOnlyIndexOpts>).stillOwner });
       if (inst.branch === "exists") {
         ok = true; // the exclusive install already removed the temp; `dbPath` is the other builder's and stays untouched
         return { status: "exists" };

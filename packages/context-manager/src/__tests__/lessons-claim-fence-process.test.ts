@@ -3,54 +3,25 @@
 // this process takes the stale claim over (a build) or replaces it (a purge); the child resumes. The `after the check`
 // cases freeze the child past its ownership check, right before the destructive call (review round 4, B1). Exemplars:
 // packages/craft-apps/src/__tests__/provision.test.ts (tsx child + barrier files). See change: context-manager-kernel (task 8.4c–8.4e).
-import { type ChildProcess, spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { hostname } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import { SqliteFtsStore } from "@blackbelt-technology/pi-dashboard-kb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { claimPath, purgeLessons, searchScope } from "../scopes.js";
-import { call, installRecordingHost, liveChild, sleep, useLessonsRig, writeLesson } from "./helpers/lessons-rig.js";
+import { type Holder, startHolder } from "./helpers/lessons-holder-rig.js";
+import { call, installRecordingHost, liveChild, useLessonsRig, writeLesson } from "./helpers/lessons-rig.js";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const TSX = createRequire(import.meta.url).resolve("tsx");
-const HOLDER = new URL("./helpers/lessons-frozen-holder.ts", import.meta.url).pathname;
 const rig = useLessonsRig();
 const children: ChildProcess[] = [];
 afterEach(() => {
   for (const c of children.splice(0)) c.kill("SIGKILL");
 });
 
-interface Holder {
-  paused: Promise<void>;
-  resume: () => void;
-  result: Promise<{ code: number | null; out: string; err: string }>;
-  pid: number;
-}
-/** Start the holder; `paused` resolves once it holds the claim and is frozen; `resume` lets it go on. */
-function startHolder(mode: "build" | "purge", freezeAt?: "destroy" | "publish" | "atomic" | "sweep"): Holder {
-  const barrier = join(rig.home, `barrier-${mode}`);
-  const child = spawn(process.execPath, ["--import", TSX, HOLDER, mode, rig.root, barrier], {
-    cwd: rig.root,
-    env: { ...process.env, HOME: rig.home, PI_CONTEXT_MANAGER: "1", KB_FRESHNESS_BUDGET_MS: "60000", NODE_OPTIONS: "", ...(freezeAt ? { FREEZE_AT: freezeAt } : {}) },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  children.push(child);
-  let out = "";
-  let err = "";
-  child.stdout.on("data", (d) => (out += d));
-  child.stderr.on("data", (d) => (err += d));
-  const result = new Promise<{ code: number | null; out: string; err: string }>((r) => child.once("exit", (code) => r({ code, out, err })));
-  const paused = (async () => {
-    for (let t = 0; !existsSync(`${barrier}.paused`); t += 25) {
-      if (t > 40_000) throw new Error(`holder never froze: ${err}`);
-      await sleep(25);
-    }
-  })();
-  return { paused, resume: () => writeFileSync(`${barrier}.go`, ""), result, pid: child.pid as number };
-}
+const holderOf = (mode: "build" | "purge", freezeAt?: string): Holder => startHolder(rig, children, mode, freezeAt);
 
 const chunksOf = (db: string): number => {
   const s = new SqliteFtsStore(db, { busyTimeoutMs: 0 });
@@ -66,7 +37,7 @@ describe("B2: a former holder resuming after a takeover (two processes)", () => 
   it("a frozen builder whose stale claim was taken over resumes and publishes nothing over the successor's index", async () => {
     writeLesson(rig, "a.md", "fencequark first lesson");
     installRecordingHost();
-    const holder = startHolder("build");
+    const holder = holderOf("build");
     await holder.paused;
     expect(JSON.parse(readFileSync(claimPath(rig.db), "utf8")).pid).toBe(holder.pid);
     const old = new Date(Date.now() - 31_000);
@@ -90,7 +61,7 @@ describe("B2: a former holder resuming after a takeover (two processes)", () => 
     installRecordingHost();
     expect((await searchScope("lessons", { query: "fencequark" }, call(rig, {}))).outcome).toBe("ok");
     const before = { ino: statSync(rig.db).ino, chunks: chunksOf(rig.db) };
-    const holder = startHolder("purge", "destroy"); // a purge no longer lists the store: it freezes at its first destructive call
+    const holder = holderOf("purge", "destroy"); // a purge no longer lists the store: it freezes at its first destructive call
     await holder.paused;
     unlinkSync(claimPath(rig.db)); // taken over: the holder's claim is replaced by a live successor's
     writeFileSync(claimPath(rig.db), JSON.stringify({ pid: process.pid, hostname: hostname(), startedAt: Date.now(), token: "successor" }));
@@ -108,7 +79,7 @@ describe("B2: a former holder resuming after a takeover (two processes)", () => 
     writeLesson(rig, "a.md", "fencequark first lesson");
     installRecordingHost();
     expect((await searchScope("lessons", { query: "fencequark" }, call(rig, {}))).outcome).toBe("ok");
-    const holder = startHolder("purge", "destroy"); // a purge no longer lists the store: it freezes at its first destructive call
+    const holder = holderOf("purge", "destroy"); // a purge no longer lists the store: it freezes at its first destructive call
     await holder.paused;
     const r = await purgeLessons(rig.root);
     expect(r.purged).toBe(false);
@@ -124,7 +95,7 @@ describe("B1 (round 4): a former holder frozen AFTER its ownership check, right 
     writeLesson(rig, "a.md", "fencequark first lesson");
     installRecordingHost();
     expect((await searchScope("lessons", { query: "fencequark" }, call(rig, {}))).outcome).toBe("ok");
-    const holder = startHolder("purge", "destroy");
+    const holder = holderOf("purge", "destroy");
     await holder.paused; // it holds the claim and passed its fence: the next step deletes
     const old = new Date(Date.now() - 31_000);
     utimesSync(claimPath(rig.db), old, old); // it missed its heartbeat
@@ -145,7 +116,7 @@ describe("B1 (round 4): a former holder frozen AFTER its ownership check, right 
   it("a builder frozen right before linking its finished index, taken over and succeeded by a published one, resumes and does not overwrite it", async () => {
     writeLesson(rig, "a.md", "fencequark first lesson");
     installRecordingHost();
-    const holder = startHolder("build", "publish");
+    const holder = holderOf("build", "publish");
     await holder.paused; // its temp index holds lesson a; the claim check just passed
     writeLesson(rig, "b.md", "fencequark second lesson"); // only the successor's index has this
     const old = new Date(Date.now() - 31_000);
@@ -167,7 +138,7 @@ describe("B1 (round 5): a former holder frozen between its fence and the index r
   it("a builder frozen after its fence but before `runIndexAtomic` looks at `lessons.db`, succeeded by a published index, resumes: the successor's database is neither indexed in place nor changed", async () => {
     writeLesson(rig, "a.md", "fencequark first lesson");
     installRecordingHost();
-    const holder = startHolder("build", "atomic");
+    const holder = holderOf("build", "atomic");
     await holder.paused; // it holds the claim, swept, passed its fence and is about to enter the index run
     const old = new Date(Date.now() - 31_000);
     utimesSync(claimPath(rig.db), old, old);
@@ -194,7 +165,7 @@ describe("B1 (round 5): a former holder frozen between its fence and the index r
     const temp = `${rig.db}.tmp-${other.pid}`;
     mkdirSync(dirname(rig.db), { recursive: true });
     writeFileSync(temp, "crashed builder");
-    const holder = startHolder("build", "sweep");
+    const holder = holderOf("build", "sweep");
     await holder.paused; // looked at the temp, claim held, about to move it aside
     const old = new Date(Date.now() - 31_000);
     utimesSync(claimPath(rig.db), old, old);

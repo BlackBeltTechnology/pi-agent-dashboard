@@ -52,10 +52,12 @@ Vitest for the kernel. Harnesses in `helpers/` (own `AGENTS.md`). See change: co
 | `lessons-shared-shutdown.test.ts` | Shutdown with two sessions on one shared reindex (review B3): ended session cancelled, posts no worker request; other session still served. See change: context-manager-kernel. |
 | `lessons-shutdown.test.ts` | Shutdown (X2): `session_shutdown` → `release(owner)`, aborts reindex wait, `closeDb` no hold acked before… → see `lessons-shutdown.test.ts.AGENTS.md` |
 | `lessons-status-count.test.ts` | Status count is session-owned (review r3 B7): warm `lessonsCount` as the only operation → shutdown requests… → see `lessons-status-count.test.ts.AGENTS.md` |
+| `lessons-takeover-window.test.ts` | Round 6 B1: holder resumes while the successor still BUILDS (publish removes only its own inode; purge/sweep restoration keeps both entries); claim `gen`. → see `lessons-takeover-window.test.ts.AGENTS.md` |
 | `lessons-warm-roots.test.ts` | Warm read vs root changes (review r3 B4): `context_get` neighbours (qualified ref) in one session after the… → see `lessons-warm-roots.test.ts.AGENTS.md` |
 | `lessons-worker.test.ts` | Worker routing (E38): recording host, `SqliteFtsStore.prototype.search` stub: `search`+`fetch` ops on… → see `lessons-worker.test.ts.AGENTS.md` |
+| `lessons-write-marker.test.ts` | Round 6 B3: write by another process during a first build (builder child frozen at publish) → builder session finds it via `lessons.writes`. → see `lessons-write-marker.test.ts.AGENTS.md` |
 | `message-once.test.ts` | Nudge once (E19): kernel + kb-extension fake-pi; delivered turn 1, then `/reload` (fresh closures, same… → see `message-once.test.ts.AGENTS.md` |
-| `message-single-run.test.ts` | One message per run (r4 B7): early cue + late onboarding, both load orders; onboarding next run → see `message-single-run.test.ts.AGENTS.md` |
+| `message-single-run.test.ts` | One message per run (r4 B7): early cue + late onboarding, both load orders; r6 B4 early onboarding item held for the late binder; onboarding next run → see `message-single-run.test.ts.AGENTS.md` |
 | `message.test.ts` | Message budgets (E18): (a) 3×300-char cue items prio 3/2/1 → items 3 and 2 only, ≤ 600 chars of item text;… → see `message.test.ts.AGENTS.md` |
 | `negatives-validate.test.ts` | Negatives validation (E31) on a real kb store holding a doc with `zephyrquark` and a chunk of the negatives… → see `negatives-validate.test.ts.AGENTS.md` |
 | `neighbours-worker.test.ts` | Docs neighbours in the worker (E51): recording host, `SqliteFtsStore.prototype.neighbors` stub: `context_get… → see `neighbours-worker.test.ts.AGENTS.md` |

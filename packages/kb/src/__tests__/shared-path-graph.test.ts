@@ -93,4 +93,28 @@ describe("shared-path graph reads", () => {
       expect(read("lessons:global:global-note.md", 1).nodes).toEqual(store.neighbors("global-note.md", 1));
     });
   });
+
+  // review r6 B2: deleting the LAST WRITER's copy in a separate pass (a new connection, no in-process walk memory)
+  // must not expose that copy's stored links as the surviving root's graph.
+  describe("B2 (r6): the last writer's copy deleted in a later pass on a new connection", () => {
+    it.each([["global", "project"], ["project", "global"]])("indexed %s then %s: the survivor's lookup returns its own links, never the removed copy's", async (...order) => {
+      await setup(order);
+      const writer = order[1]; // wrote guide.md's stored links last
+      const survivor = order[0];
+      const expected = survivor === "global" ? "global-note.md" : "project-note.md";
+      const removed = survivor === "global" ? "project-note.md" : "global-note.md";
+      store.close();
+      rmSync(join(dirOf(writer), "guide.md"));
+      store = new SqliteFtsStore(join(tmp, "kb.db")); // reopened: no walkedRoots memory of the survivor
+      store.init();
+      await indexSource(store, { root: `lessons:${writer}`, dir: dirOf(writer) });
+      const r = read(`lessons:${survivor}:guide.md`, 2);
+      expect(names(r)).toContain(expected);
+      expect(names(r)).not.toContain(removed);
+      // the survivor's own next walk rebuilds the stored graph; the answer stays the survivor's
+      await indexSource(store, { root: `lessons:${survivor}`, dir: dirOf(survivor) });
+      expect(names(read(`lessons:${survivor}:guide.md`, 2))).toContain(expected);
+      expect(names(read(`lessons:${survivor}:guide.md`, 2))).not.toContain(removed);
+    });
+  });
 });
