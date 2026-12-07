@@ -56,6 +56,8 @@ export interface DashboardPageProps {
   path?: string;
   /** Content pane only (no sidebar): close-up frames of a full-page route. */
   bare?: boolean;
+  /** Replaces the default landing view (e.g. a not-yet-set-up start page). */
+  landing?: ReactNode;
 }
 
 const noop = () => {};
@@ -82,7 +84,7 @@ export function DashboardPage(props: DashboardPageProps) {
   );
 }
 
-function PageBody({ sessions, open, part, phone, folderSection, overlay, bare }: DashboardPageProps) {
+function PageBody({ sessions, open, part, phone, folderSection, overlay, bare, landing: landingOverride }: DashboardPageProps) {
   const [sel, setSelState] = useState<string | undefined>(open);
   const [, navigate] = useLocation();
   const [overlayOpen] = useRoute(overlay?.path ?? "/__no-overlay__");
@@ -110,7 +112,7 @@ function PageBody({ sessions, open, part, phone, folderSection, overlay, bare }:
     </>
   ) : null;
   // Same props as production (`App.tsx` renderLanding), fixture values: never the legacy placeholder.
-  const landing = (
+  const landing = landingOverride ?? (
     <LandingPage providersReady anthropicAuthenticated pinnedCount={folders.length} sessionsCount={sessions.length} firstPinnedCwd={folders[0] ?? null}
       onOpenPinDialog={noop} onCreateProject={async () => ({ ok: false })} onSpawnSession={noop} navigate={noop} />
   );

@@ -796,7 +796,7 @@ describe("background dock row — phone hooks (#E15)", () => {
     const chat = render(<RosterRow sessionId="s1" view={{ key: "k", title: "chat", bgId: "bg-c", state: "running" }} compact />);
     const row = chat.getByTestId("roster-row");
     expect(row.className).toBe("flex min-w-0 items-center gap-2 px-1.5 py-1 text-xs");
-    expect(row.querySelector("[data-roster-title]")?.className).toBe("shrink-0 font-medium text-[var(--text-primary)]");
+    expect(row.querySelector("[data-roster-title]")?.className).toBe("min-w-0 max-w-[40%] truncate font-medium text-[var(--text-primary)]");
     expect(row.querySelector("[data-roster-id]")?.className).toBe("shrink-0 font-mono text-[11px] text-[var(--text-tertiary)]");
   });
 });

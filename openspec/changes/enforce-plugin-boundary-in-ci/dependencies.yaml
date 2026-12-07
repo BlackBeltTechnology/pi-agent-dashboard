@@ -1,0 +1,12 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+blocked_by: []
+# Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
+not_blocked_by: []
+# Changes that are related but impose no order.
+related:
+  - change: externalize-flows-and-subagents
+    reason: Both edit scripts/plugin-boundary-allowlist.json and the X6 real-tree test (this change moves it to plugin-boundary-real-tree.test.mjs); whichever lands second rebases.
+  - change: extract-git-as-plugin
+    reason: New plugin id `git` becomes subject to the plugin-literal check. If it lands after this change, debt-only-shrinks forbids new `fix` rows, so it must remove the hits or add reasoned `keep` rows. If it lands before, its hits are seeded.
+  - change: extract-openspec-as-plugin
+    reason: New plugin id `openspec` becomes subject to the plugin-literal check. If it lands after this change, debt-only-shrinks forbids new `fix` rows, so it must remove the hits or add reasoned `keep` rows. If it lands before, its hits are seeded.
