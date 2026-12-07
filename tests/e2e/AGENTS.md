@@ -11,17 +11,17 @@ One row per file.
 | `acp-session.spec.ts` | → `acp-session.spec.ts.AGENTS.md` |
 | `acp-spawn-picker.spec.ts` | → `acp-spawn-picker.spec.ts.AGENTS.md` |
 | `agent-credential-refusal.spec.ts` | → `agent-credential-refusal.spec.ts.AGENTS.md` |
-| `agent-instructions.spec.ts` | Folder settings › Agent instructions (docker… → see `agent-instructions.spec.ts.AGENTS.md` |
+| `agent-instructions.spec.ts` | Folder settings › Agent… → see `agent-instructions.spec.ts.AGENTS.md` |
 | `agent-path-gate.spec.ts` | → `agent-path-gate.spec.ts.AGENTS.md` |
 | `agent-secret-guards.spec.ts` | → `agent-secret-guards.spec.ts.AGENTS.md` |
 | `agent-teams-core.spec.ts` | L3 (add-agent-teams-core, test-plan… → see `agent-teams-core.spec.ts.AGENTS.md` |
-| `agent-teams-*.spec.ts` | Ten Team-UI specs (add-agent-teams-ui… → see `agent-teams-*.spec.ts.AGENTS.md` |
+| `agent-teams-*.spec.ts` | Ten Team-UI specs (add-agent-teams-ui; written, not run) → see `agent-teams-ui.specs.AGENTS.md`; 3 templates-hooks specs → see `agent-teams-templates-hooks.specs.AGENTS.md`; `agent-teams-inproc.spec.ts` = S107–S111 in-process Team view (add-agent-teams-in-process) |
 | `apply-fix-to-file.spec.ts` | → `apply-fix-to-file.spec.ts.AGENTS.md` |
 | `archive-service-sessions-on-end.spec.ts` | → `archive-service-sessions-on-end.spec.ts.AGENTS.md` |
 | `archived-attachment.spec.ts` | → `archived-attachment.spec.ts.AGENTS.md` |
 | `archived-session-view.spec.ts` | → `archived-session-view.spec.ts.AGENTS.md` |
 | `browser-tool-screenshot.spec.ts` | L3 #BF1 inline screenshot → `browser-tool-screenshot.spec.ts.AGENTS.md` |
-| `canvas-chip-tray-overlay.spec.ts` | L3 canvas chip tray in the composer-column… → see `canvas-chip-tray-overlay.spec.ts.AGENTS.md` |
+| `canvas-chip-tray-overlay.spec.ts` | L3 canvas chip tray in the… → see `canvas-chip-tray-overlay.spec.ts.AGENTS.md` |
 | `canvas-egress-banner.spec.ts` | L3 |
 | `canvas-loopback-url-chip.spec.ts` | L3 |
 | `canvas-static-mockup.spec.ts` | L3 |
@@ -39,10 +39,10 @@ One row per file.
 | `craft-web-editor.spec.ts` | → `craft-web-editor.spec.ts.AGENTS.md` |
 | `credential-guard-chat.spec.ts` | → `credential-guard-chat.spec.ts.AGENTS.md` |
 | `credential-vault-locked.spec.ts` | → `credential-vault-locked.spec.ts.AGENTS.md` |
-| `csp-report-sink-oauth.spec.ts` | WF5: report sink POST public to armed OAuth… → see `csp-report-sink-oauth.spec.ts.AGENTS.md` |
+| `csp-report-sink-oauth.spec.ts` | WF5: report sink POST public to… → see `csp-report-sink-oauth.spec.ts.AGENTS.md` |
 | `csp-strict-enforce.spec.ts` | WF2/WF3/WF6/WF7 under… → see `csp-strict-enforce.spec.ts.AGENTS.md` |
 | `csp-strict-report.spec.ts` | WF1/WF4 in default `report` harness: zero… → see `csp-strict-report.spec.ts.AGENTS.md` |
-| `csp-report-delivery.spec.ts` | F1 in default `report` harness: `/` carries… → see `csp-report-delivery.spec.ts.AGENTS.md` |
+| `csp-report-delivery.spec.ts` | F1 in default `report` harness… → see `csp-report-delivery.spec.ts.AGENTS.md` |
 | `editor-pane-chrome.spec.ts` | Editor-pane chrome L3 (pane bar, document… → see `editor-pane-chrome.spec.ts.AGENTS.md` |
 | `editor-pane-file-handler.spec.ts` | → `editor-pane-file-handler.spec.ts.AGENTS.md` |
 | `electron-pages-trusted-types.spec.ts` | F6: Electron bundled pages (`file://`… → see `electron-pages-trusted-types.spec.ts.AGENTS.md` |
@@ -69,12 +69,12 @@ One row per file.
 | `owned-event-group-row.spec.ts` | → see `owned-event-group-row.spec.ts.AGENTS.md` |
 | `pi-settings-editor.spec.ts` | L3 pi settings #F13/#F14 |
 | `plugin-embedded-app.spec.ts` | → `plugin-embedded-app.spec.ts.AGENTS.md` |
-| `plugin-lane-absent.spec.ts` | L3 absent lane (`scripts/e2e-plugin-lane.sh… → see `plugin-lane-absent.spec.ts.AGENTS.md` |
+| `plugin-lane-absent.spec.ts` | L3 absent lane… → see `plugin-lane-absent.spec.ts.AGENTS.md` |
 | `plugin-lane-presence-ui.spec.ts` | L3 F10: FLOWS chip/switch, Agent toggle… → see `plugin-lane-presence-ui.spec.ts.AGENTS.md` |
-| `plugin-lane-runtime.spec.ts` | L3 runtime lane (`scripts/e2e-plugin-lane.sh… → see `plugin-lane-runtime.spec.ts.AGENTS.md` |
+| `plugin-lane-runtime.spec.ts` | L3 runtime lane… → see `plugin-lane-runtime.spec.ts.AGENTS.md` |
 | `plugin-oauth-flow.spec.ts` | → `plugin-oauth-flow.spec.ts.AGENTS.md` |
 | `preview-denial-remedy.spec.ts` | → `preview-denial-remedy.spec.ts.AGENTS.md` |
-| `provider-advanced-settings.spec.ts` | L3 provider Advanced settings vs real server… → see `provider-advanced-settings.spec.ts.AGENTS.md` |
+| `provider-advanced-settings.spec.ts` | L3 provider Advanced settings vs… → see `provider-advanced-settings.spec.ts.AGENTS.md` |
 | `provider-env-config.spec.ts` | L3 provider settings vs real server (F5… → see `provider-env-config.spec.ts.AGENTS.md` |
 | `provider-models-refresh.spec.ts` | → `provider-models-refresh.spec.ts.AGENTS.md` |
 | `push-webhook-settings.spec.ts` | → `push-webhook-settings.spec.ts.AGENTS.md` |
@@ -145,7 +145,7 @@ One row per file.
 | `flow-live-no-double-render.spec.ts` | → `flow-live-no-double-render.spec.ts.AGENTS.md` |
 | `flow-reattach-after-restart.spec.ts` | → `flow-reattach-after-restart.spec.ts.AGENTS.md` |
 | `flow-roundtrip.spec.ts` | → `flow-roundtrip.spec.ts.AGENTS.md` |
-| `flows-dock-chip.spec.ts` | L3 FLOWS dock chip vs real pi-flows + faux… → see `flows-dock-chip.spec.ts.AGENTS.md` |
+| `flows-dock-chip.spec.ts` | L3 FLOWS dock chip vs real… → see `flows-dock-chip.spec.ts.AGENTS.md` |
 | `flows-edit-mode-no-project-writes.spec.ts` | → `flows-edit-mode-no-project-writes.spec.ts.AGENTS.md` |
 | `folder-action-banner.spec.ts` | → `folder-action-banner.spec.ts.AGENTS.md` |
 | `folder-actions-menu.spec.ts` | → `folder-actions-menu.spec.ts.AGENTS.md` |
@@ -258,14 +258,14 @@ One row per file.
 | `scroll-to-top.spec.ts` | → `scroll-to-top.spec.ts.AGENTS.md` |
 | `services-settings.spec.ts` | → `services-settings.spec.ts.AGENTS.md` |
 | `session-actions-menu.spec.ts` | → `session-actions-menu.spec.ts.AGENTS.md` |
-| `setup-flow.spec.ts` | L3 #AF24-#AF30 (19.157-19.163): setup on the… → see `setup-flow.spec.ts.AGENTS.md` |
+| `setup-flow.spec.ts` | L3 #AF24-#AF30 (19.157-19.163)… → see `setup-flow.spec.ts.AGENTS.md` |
 | `session-context-injection.spec.ts` | → `session-context-injection.spec.ts.AGENTS.md` |
-| `session-deep-link-embed.spec.ts` | L3 #F10-#F13, #F17, #F20: `?embed=1` hides… → see `session-deep-link-embed.spec.ts.AGENTS.md` |
+| `session-deep-link-embed.spec.ts` | L3 #F10-#F13, #F17, #F20… → see `session-deep-link-embed.spec.ts.AGENTS.md` |
 | `session-ended-orphan-heal.spec.ts` | → `session-ended-orphan-heal.spec.ts.AGENTS.md` |
 | `session-heap-settings.spec.ts` | → `session-heap-settings.spec.ts.AGENTS.md` |
 | `session-history-load-state.spec.ts` | → `session-history-load-state.spec.ts.AGENTS.md` |
 | `session-list-group-by.spec.ts` | → `session-list-group-by.spec.ts.AGENTS.md` |
-| `session-not-found.spec.ts` | L3 #F14-#F16, #F18, #F19: inline not-found… → see `session-not-found.spec.ts.AGENTS.md` |
+| `session-not-found.spec.ts` | L3 #F14-#F16, #F18, #F19: inline… → see `session-not-found.spec.ts.AGENTS.md` |
 | `session-reap.spec.ts` | → `session-reap.spec.ts.AGENTS.md` |
 | `session-spawn.spec.ts` | → `session-spawn.spec.ts.AGENTS.md` |
 | `session-state-honesty.spec.ts` | → `session-state-honesty.spec.ts.AGENTS.md` |
@@ -274,7 +274,7 @@ One row per file.
 | `settings-a11y.spec.ts` | L3 #AF11 (19.144): rail text ≥ 4.5:1 via… → see `settings-a11y.spec.ts.AGENTS.md` |
 | `settings-default-model-catalogue.spec.ts` | → `settings-default-model-catalogue.spec.ts.AGENTS.md` |
 | `settings-extend-system.spec.ts` | L3 Extend + System settings: AF18 (Flows… → see `settings-extend-system.spec.ts.AGENTS.md` |
-| `settings-open-perf.spec.ts` | Opt-in (`PW_PERF=1`) budgets. #AP1 (19.130)… → see `settings-open-perf.spec.ts.AGENTS.md` |
+| `settings-open-perf.spec.ts` | Opt-in (`PW_PERF=1`) budgets. #AP1… → see `settings-open-perf.spec.ts.AGENTS.md` |
 | `settings-phone.spec.ts` | L3 375×812. #AF9 (19.142): list = search… → see `settings-phone.spec.ts.AGENTS.md` |
 | `settings-shell.spec.ts` | L3 shell. #AF1 held config →… → see `settings-shell.spec.ts.AGENTS.md` |
 | `severity-contrast.spec.ts` | → `severity-contrast.spec.ts.AGENTS.md` |
