@@ -15,7 +15,7 @@ import { writeDoc, writeKbConfig } from "./tool-rig.js";
 const GIT_ENV = { GIT_AUTHOR_NAME: "Test Author", GIT_AUTHOR_EMAIL: "author@example.test", GIT_COMMITTER_NAME: "Test Author", GIT_COMMITTER_EMAIL: "author@example.test", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" };
 const git = (cwd: string, ...args: string[]): string => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, ...GIT_ENV } });
 
-export const pr = (n: number, title: string): ForgeItem => ({
+const pr = (n: number, title: string): ForgeItem => ({
   kind: "pr",
   number: n,
   title,
@@ -28,7 +28,7 @@ export const pr = (n: number, title: string): ForgeItem => ({
 });
 
 /** A fake forge adapter serving `items`; `delayMs` holds each listing (abortable). */
-export function fakeForge(items: ForgeItem[]): ForgeAdapter {
+function fakeForge(items: ForgeItem[]): ForgeAdapter {
   return {
     id: "github",
     endpoints: ["issues"],

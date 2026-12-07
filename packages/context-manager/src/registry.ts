@@ -17,7 +17,7 @@ import type { ActivationState, KernelCtx } from "./state.js";
 export const REGISTRY_KEY: unique symbol = Symbol.for("pi-dashboard.context-manager.v1");
 export const REGISTRY_VERSION = "v1";
 
-export interface Slot {
+interface Slot {
   /** Session id for logs, when the session manager reports one. */
   sessionId?: string;
   /** Per owner; an owner replaces its own record. */
@@ -88,5 +88,5 @@ export function installRegistry(delegates: RegistryDelegates): Registry {
 }
 
 /** True when kb-extension bound a docs provider into the session's slot. */
-export const hasDocsProvider = (sessionManager: object): boolean =>
+const hasDocsProvider = (sessionManager: object): boolean =>
   typeof getRegistry()?.slots.get(sessionManager)?.providers["kb-extension"]?.docsSearch === "function";

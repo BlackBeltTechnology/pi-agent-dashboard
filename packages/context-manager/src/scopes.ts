@@ -145,24 +145,24 @@ export function resolveRoot(cwd: string): Promise<string> {
   return p;
 }
 
-export interface LessonsRoot {
+interface LessonsRoot {
   id: "lessons:project" | "lessons:global";
   dir: string;
 }
 /** Both lessons root directories (existing or not). */
-export const lessonsRootDirs = (root: string): LessonsRoot[] => [
+const lessonsRootDirs = (root: string): LessonsRoot[] => [
   { id: "lessons:project", dir: join(root, ".pi", "lessons") },
   { id: "lessons:global", dir: join(homedir(), ".pi", "agent", "lessons") },
 ];
 
-export interface LessonsTarget {
+interface LessonsTarget {
   root: string;
   db: string;
   /** The configured roots: those whose directory exists (canonical paths). */
   dirs: LessonsRoot[];
 }
 /** The lessons target of a cwd; `dirs` is empty when the scope is not configured. */
-export async function lessonsTarget(cwd: string): Promise<LessonsTarget> {
+async function lessonsTarget(cwd: string): Promise<LessonsTarget> {
   const root = await resolveRoot(cwd);
   const dirs = lessonsRootDirs(root)
     .filter((d) => existsSync(d.dir))
@@ -194,7 +194,7 @@ function readClaim(path: string): Claim | null {
   }
 }
 /** The live claim of ANOTHER process, or null. Live = touched within 30 s and (on this host) its PID alive. */
-export function liveForeignClaim(db: string, now = Date.now()): Claim | null {
+function liveForeignClaim(db: string, now = Date.now()): Claim | null {
   const path = claimPath(db);
   let mtime: number;
   try {

@@ -9,7 +9,7 @@ import { createQueryWorkerHost, type QueryOutcome, type QueryWorkerHost, setQuer
 import { afterEach, beforeEach, type MockInstance, vi } from "vitest";
 import { claimPath, lessonsDb, type ScopeCall } from "../../scopes.js";
 
-export const BLOCKING_WORKER = new URL("../../../../kb/src/__tests__/helpers/blocking-query-worker.mjs", import.meta.url);
+const BLOCKING_WORKER = new URL("../../../../kb/src/__tests__/helpers/blocking-query-worker.mjs", import.meta.url);
 export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 export const body = (s: string) => `${s} — a body long enough to stay its own chunk after the minimum-size merge pass of the markdown chunker.`;
 
@@ -61,7 +61,7 @@ export function writeLesson(rig: LessonsRig, name: string, text: string, where: 
   return file;
 }
 
-export interface Recorded {
+interface Recorded {
   run: { msg: Record<string, any>; opts: Record<string, any> }[];
   closeDb: { db: string; opts?: { hold?: boolean } }[];
   release: object[];

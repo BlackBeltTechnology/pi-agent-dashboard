@@ -221,11 +221,13 @@
       "entry": [
         "src/extension.ts",
         "src/index.ts",
+        "eval/*.ts",
         "**/vitest.config.ts",
         "**/__tests__/**/*.test.{ts,tsx}"
       ],
       "project": [
-        "src/**/*.{ts,tsx,mjs}"
+        "src/**/*.{ts,tsx,mjs}",
+        "eval/*.ts"
       ]
     },
     "packages/cost-estimator": {

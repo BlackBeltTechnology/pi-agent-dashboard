@@ -163,7 +163,7 @@ async function dispatch(entries: readonly Entry[], hook: ChassisHook, event: Cha
 }
 
 /** The object identifying one event across handlers: pi builds `before_agent_start` events per handler but shares `systemPromptOptions`. */
-export const eventKey = (hook: ChassisHook, event: ChassisEvent): object =>
+const eventKey = (hook: ChassisHook, event: ChassisEvent): object =>
   hook === "before_agent_start" && event.systemPromptOptions && typeof event.systemPromptOptions === "object" ? (event.systemPromptOptions as object) : event;
 
 /** The entries bound before the event began: those whose owner did not bind while handling this very event. */

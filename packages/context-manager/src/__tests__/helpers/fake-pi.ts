@@ -13,7 +13,7 @@
 // reaches handlers exactly as the caller built it.
 // See change: context-manager-kernel (task 2.1).
 
-export type Handler = (event: Record<string, unknown>, ctx: FakeCtx) => unknown;
+type Handler = (event: Record<string, unknown>, ctx: FakeCtx) => unknown;
 
 export interface FakeSourceInfo {
   path: string;

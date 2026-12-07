@@ -21,7 +21,7 @@ export const NO_FLOOR: Floor = { value: 0, norm: "raw" };
 export const NO_CONFIDENT_MATCH = "(no confident match)";
 
 /** Query terms: runs of two or more Unicode letters/digits (kb's `rawTokens` shape, without folding or stopwords); at least 1. */
-export function termCount(query: string): number {
+function termCount(query: string): number {
   return Math.max(1, query.match(/[\p{L}\p{N}]{2,}/gu)?.length ?? 0);
 }
 

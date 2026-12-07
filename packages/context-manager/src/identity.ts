@@ -6,9 +6,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 
-export const OLD_PACKAGES: readonly string[] = ["pi-hermes-memory", "pi-blackhole", "context-mode"];
+const OLD_PACKAGES: readonly string[] = ["pi-hermes-memory", "pi-blackhole", "context-mode"];
 
-export interface SourceInfoLike {
+interface SourceInfoLike {
   source?: string;
   path?: string;
 }

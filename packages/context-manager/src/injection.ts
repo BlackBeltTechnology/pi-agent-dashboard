@@ -26,13 +26,13 @@ import type { ChassisEvent } from "./chassis.js";
 import { getRegistry } from "./registry.js";
 import type { KernelCtx } from "./state.js";
 
-export const CONTEXT_SECTION = "context";
-export const MESSAGE_TYPE = "context-manager";
-export const CUE_MAX_ITEMS = 2;
-export const CUE_MAX_CHARS = 600;
+const CONTEXT_SECTION = "context";
+const MESSAGE_TYPE = "context-manager";
+const CUE_MAX_ITEMS = 2;
+const CUE_MAX_CHARS = 600;
 
 /** One per-turn item a provider contributes. */
-export interface MessageItem {
+interface MessageItem {
   /** Stable across sessions; `onboarding` once-per-session de-duplication keys on it. */
   id: string;
   kind: "onboarding" | "cue";
@@ -42,7 +42,7 @@ export interface MessageItem {
 }
 
 /** What the kernel passes a provider for one run. */
-export interface ProviderInput {
+interface ProviderInput {
   cwd: string;
   contextFiles?: unknown;
   /** The run's shared `systemPromptOptions`: the same object for `pinned` and `messageItems`, so a provider can compute once. */

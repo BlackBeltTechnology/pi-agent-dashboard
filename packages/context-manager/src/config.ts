@@ -9,7 +9,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { type Floor, NO_FLOOR, parseFloor } from "./floor.js";
 
-export const FLAG_ENV = "PI_CONTEXT_MANAGER";
+const FLAG_ENV = "PI_CONTEXT_MANAGER";
 
 const warned = new Set<string>();
 

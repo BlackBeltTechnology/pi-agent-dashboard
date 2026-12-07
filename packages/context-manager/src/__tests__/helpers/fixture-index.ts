@@ -8,9 +8,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DEFAULTS, indexSource, SqliteFtsStore } from "@blackbelt-technology/pi-dashboard-kb";
 
-export const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
-export const CACHE_DIR = join(tmpdir(), "kb-eval-fixture-index");
-export const CACHE_DB = join(CACHE_DIR, "index.db");
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
+const CACHE_DIR = join(tmpdir(), "kb-eval-fixture-index");
+const CACHE_DB = join(CACHE_DIR, "index.db");
 
 /** The cached index's path; builds it first when absent. Returns the build time in ms (0 when reused). */
 export async function ensureFixtureIndex(): Promise<number> {

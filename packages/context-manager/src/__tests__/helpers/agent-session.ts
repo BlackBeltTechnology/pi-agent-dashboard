@@ -47,7 +47,7 @@ const { createAgentSession, DefaultResourceLoader, SessionManager, SettingsManag
 export { fauxAssistantMessage, fauxToolCall };
 
 /** The slice of pi's `AgentSession` this harness and its callers use. */
-export interface AgentSessionView {
+interface AgentSessionView {
   prompt(text: string): Promise<void>;
   reload(): Promise<void>;
   waitForIdle(): Promise<void>;
@@ -63,7 +63,7 @@ export interface AgentSessionView {
 }
 
 /** One request the stub model received. */
-export interface ModelRequest {
+interface ModelRequest {
   /** System prompt text: `content` and every named section, joined. */
   system: string;
   /** Tools active when the request was made. */
