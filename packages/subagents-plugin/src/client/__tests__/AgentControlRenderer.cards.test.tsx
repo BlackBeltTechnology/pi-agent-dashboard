@@ -230,6 +230,18 @@ describe("ordering, cap and one-line running rows (#E10, #E11, #F2)", () => {
     expect(v.getByTestId("roster-pill").textContent).toBe("●Running");
   });
 
+  it("a running row truncates a long title instead of overflowing the card", () => {
+    const long = "Expert React developer with deep understanding of component architecture, hooks and state.";
+    setMap(asSub("r", "react-expert", "running", { displayName: long, backgroundId: "bg-r" }));
+    const v = renderControl({ action: "wait" }, { agents: [record("bg-r", "r", "react-expert", "running")] });
+    const title = v.getByTestId("roster-row-title");
+    expect(title.textContent).toBe(long);
+    expect(title.getAttribute("title")).toBe(long);
+    expect(title.className).toContain("truncate");
+    expect(title.className).toContain("min-w-0");
+    expect(title.className).not.toContain("shrink-0");
+  });
+
   it("50 alternating frames never swap two running rows (#F2)", () => {
     const listed = { agents: [record("bg-r1", "r1", "R1", "running"), record("bg-r2", "r2", "R2", "running")] };
     setMap(asSub("r1", "R1", "running", { lastFrameAt: 1 }), asSub("r2", "R2", "running", { lastFrameAt: 1 }));

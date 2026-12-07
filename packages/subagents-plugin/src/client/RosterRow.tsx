@@ -360,7 +360,11 @@ export function RosterRow({ sessionId, view, compact = false }: RosterRowProps) 
         className="flex min-w-0 items-center gap-2 px-1.5 py-1 text-xs"
       >
         <Avatar seed={seed} compact />
-        <span data-testid="roster-row-title" className="shrink-0 font-medium text-[var(--text-primary)]">
+        <span
+          data-testid="roster-row-title"
+          title={view.title}
+          className="min-w-0 max-w-[40%] truncate font-medium text-[var(--text-primary)]"
+        >
           {view.title}
         </span>
         {showId && <span className="shrink-0 font-mono text-[11px] text-[var(--text-tertiary)]">{view.bgId}</span>}
