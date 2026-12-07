@@ -20,6 +20,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { addKnownServer, listKnownServersWithAccess } from "../../lib/api/known-servers-api.js";
 import { getListServers, getOpenServerWindow } from "../../lib/electron-server-windows.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
+import { openExternalUrl } from "../../lib/nav/safe-navigation.js";
 import { logRejection } from "../../lib/report-error.js";
 import { buildServerList, type ListEntry, type ListRoute } from "../../lib/server-list-model.js";
 import { BTN, BTN_PRIMARY, ConfirmDialog, ItemRow, Row, Section, Switch } from "../settings/kit/index.js";
@@ -66,7 +67,7 @@ function openDashboard(entry: ListEntry) {
   if (!r) return;
   const openWindow = getOpenServerWindow();
   if (openWindow) void openWindow({ host: r.host, port: r.port });
-  else window.open(routeUrl(r), "_blank", "noopener,noreferrer");
+  else openExternalUrl(routeUrl(r));
 }
 
 interface RouteDetailProps {

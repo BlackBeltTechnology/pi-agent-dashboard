@@ -1,0 +1,3 @@
+# PushNotificationsSection.tsx — index
+
+Settings ▸ Sessions ▸ Push notifications. `usePushSubscription` availability (non-ok vapid key → "Push not enabled on this server", no controls); device `role="switch"` only in secure context (else https notice); iOS install-to-home-screen hint; token list by server `display` with Send test + Remove; "Add webhook URL" form (works without Web Push), 400 shown inline via `aria-describedby`. i18n keys `settings.push.*`. See change: add-server-push-notifications. Rows now: `Notify this browser` Switch + `Other destinations` (list + add form). See change: redesign-settings-ux-and-onboarding.

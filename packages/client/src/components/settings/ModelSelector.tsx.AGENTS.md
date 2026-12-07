@@ -1,5 +1,3 @@
+# ModelSelector.tsx — index
 
-
-`allowRoles` also on the Settings Default model picker. See change: default-model-follows-role.
-
-Closed trigger (`TriggerValue`) shows the catalogue `name` of `current` with `provider/id` as `title`; unnamed model shows `provider/id`. Test AE31. See change: redesign-settings-ux-and-onboarding.
+Variant C: grouped by provider only (no separate favorites group), per-row star toggle, capability badges (🧠/👁… → see `ModelSelector.tsx.AGENTS.md` Footer refresh button + `refreshing` state REMOVED; `onRefresh` now fires on the dropdown open transition (sole trigger); new `refreshErrors?` prop renders a non-blocking footer notice (`data-testid model-refresh-errors`), never a toast. See change: upgrade-model-selector-primitives. Favorites now the component DEFAULT: no `favorites`/`onToggleFavorite` props → both read from `useModelConfigOptional()`; explicit either prop → caller owns both. No resolvable toggle → ★ buttons + `favs-only-toggle` hidden, persisted `favOnly` ignored. See change: model-picker-everywhere-favorites. Change: `allowRoles` Model|Role tabs (`useRoleRows` fetches `/api/roles` on mount + each open; tab only on 2xx), `RoleList` (unassigned marker), `viaRole` hint, trigger shows `@role → model · level`. RoleTabs ArrowLeft/Right moves focus with selection (WAI-ARIA). See change: add-role-aware-model-refs.
