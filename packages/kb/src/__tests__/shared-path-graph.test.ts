@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { indexSource } from "../indexer.js";
+import { indexSource, ingestFile } from "../indexer.js";
 import { type NeighborsRead, runQuery } from "../query-worker-entry.js";
 import { SqliteFtsStore } from "../sqlite-store.js";
 
@@ -115,6 +115,30 @@ describe("shared-path graph reads", () => {
       await indexSource(store, { root: `lessons:${survivor}`, dir: dirOf(survivor) });
       expect(names(read(`lessons:${survivor}:guide.md`, 2))).toContain(expected);
       expect(names(read(`lessons:${survivor}:guide.md`, 2))).not.toContain(removed);
+    });
+  });
+  // review r7 B2: fetch resolution, the shared-path classification and every stored-graph read of ONE request run in one
+  // SQLite read snapshot, so an index writer committing between them cannot make the cached decision wrong.
+  describe("B2 (r7): one read snapshot per qualified graph read", () => {
+    it("a second root's copy committed between classification and traversal leaves the selected root's own links", async () => {
+      await setup(["global"]); // only global indexes guide.md: the path is unshared at classification
+      const writer = new SqliteFtsStore(join(tmp, "kb.db"));
+      writer.init();
+      let committed = 0;
+      const req = { op: "fetch", dbPath: "x", neighbors: { ref: "lessons:global:guide.md", depth: 2, fsSources: [{ id: "lessons:global", dir: dirOf("global") }], cwd: tmp } } as never;
+      const r = runQuery(store, req, {
+        afterClassify: () => {
+          writer.begin();
+          ingestFile(writer, "lessons:project", "guide.md", Buffer.from(text("Guide", "project-note.md")), { mtimeMs: 1, sha256: "p" }, true, undefined, { scanned: 0, changed: 0, deleted: 0, chunks: 0 });
+          writer.commit();
+          committed++;
+        },
+      }) as NeighborsRead;
+      writer.close();
+      expect(committed).toBe(1);
+      expect(names(r)).toEqual(["global-note.md"]);
+      // the snapshot ended with the request: the next read sees the committed second copy
+      expect(store.getFileState("lessons:project", "guide.md")).not.toBeNull();
     });
   });
 });

@@ -25,8 +25,8 @@ function isSharedPath(store: SqliteFtsStore, roots: string[], p: string): boolea
 }
 
 /** The selected root's graph neighbours of `node` (`type`, living in file `path` of `root`, whose copy is in `dir`) up to
- *  `depth`. Null when `path` is indexed under several roots and the selected root's copy cannot be read. */
-export function rootNeighbors(store: SqliteFtsStore, root: string, path: string, dir: string | undefined, node: string, type: GraphNode["type"], depth: number): GraphNode[] | null {
+ *  `depth`. The caller holds ONE read snapshot (`SqliteFtsStore.snapshot`) across the call. Null when `path` is indexed under several roots and the selected root's copy cannot be read. */
+export function rootNeighbors(store: SqliteFtsStore, root: string, path: string, dir: string | undefined, node: string, type: GraphNode["type"], depth: number, afterClassify?: () => void): GraphNode[] | null {
   const roots = store.listRoots();
   const sharedCache = new Map<string, boolean>();
   const indexedIn = (r: string, p: string): boolean => store.getFileState(r, p) !== null;
@@ -62,7 +62,9 @@ export function rootNeighbors(store: SqliteFtsStore, root: string, path: string,
     return scratchFor(p)?.neighbors(name, 1) ?? [];
   };
   try {
-    if (shared(path) && scratchFor(path) === null) return null;
+    const selectedShared = shared(path);
+    afterClassify?.(); // test seam: an index writer commits here, between the classification and the graph reads
+    if (selectedShared && scratchFor(path) === null) return null;
     const seen = new Map<string, GraphNode>();
     const visited = new Set<string>([key({ type, name: node, path })]);
     let frontier: GraphNode[] = [{ type, name: node, path }];

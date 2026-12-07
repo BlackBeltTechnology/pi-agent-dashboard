@@ -219,6 +219,21 @@ export class SqliteFtsStore implements KbStore {
       throw e;
     }
   }
+  /** Run a synchronous `fn` inside ONE deferred read transaction: in WAL mode the first read pins a snapshot, so every
+   *  read of `fn` sees one index version even when a writer commits meanwhile. Always ended in `finally`; never held
+   *  across an await. Nested (a transaction already open on this connection) → `fn` runs inside it.
+   *  See change: context-manager-kernel (review r7 B2). */
+  snapshot<T>(fn: () => T): T {
+    if ((this.db as unknown as { isTransaction?: boolean }).isTransaction) return fn();
+    this.db.exec("BEGIN");
+    try {
+      return fn();
+    } finally {
+      try {
+        this.db.exec("ROLLBACK");
+      } catch { /* the transaction already ended */ }
+    }
+  }
   /** Plain (non-transactional) read access to the raw connection. */
   read<T>(fn: (db: RawDb) => T): T {
     return fn(this.db as unknown as RawDb);

@@ -886,7 +886,8 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
           return nudge ? [{ ...nudge, kind: "onboarding" }] : [];
         },
         gitSearch: (args: Parameters<typeof gitScope.search>[0], c: { cwd: string; signal?: AbortSignal; owner?: object }) => gitSearch(args, { ...c, owner: c.owner ?? sm }),
-        gitGet: (args: Parameters<typeof gitScope.get>[0], c: { cwd: string }) => gitScope.get(args, c),
+        // read-only: the kernel never triggers a forge sync except through gitSearch (review r7 B4)
+        gitGet: (args: Parameters<typeof gitScope.get>[0], c: { cwd: string }) => gitScope.get(args, c, { readOnly: true }),
         gitCounts: (c: { cwd: string; signal?: AbortSignal; owner?: object }) => gitCounts({ ...c, owner: c.owner ?? sm }),
         docsSearch: async (args: Parameters<typeof docsSearch>[0], c: Parameters<typeof docsSearch>[1]): Promise<DocsSearchResult> => {
           try {

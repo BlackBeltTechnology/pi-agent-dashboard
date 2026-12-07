@@ -52,11 +52,18 @@ describe("a write during another process's first build", () => {
     expect(JSON.parse(r.out.trim()).hits.map((h: { path: string }) => h.path)).toEqual(["a.md"]);
   });
 
-  it("the write hook with a database present records nothing (the normal debounced reindex covers it)", async () => {
+  // Replaces "the write hook with a database present records nothing" (round 7 follow-up): that asserted the earlier design of THIS
+  // change (a marker only while no database exists), not upstream behaviour. The write generation needs every write recorded so a
+  // writer that exits before its debounce still reaches every other session: the stronger guarantee replaces the old expectation.
+  it("the write hook with a database present appends one more record to the marker (the generation grows)", async () => {
     const file = writeLesson(rig, "a.md", "fencequark first lesson");
     installRecordingHost();
     expect((await searchScope("lessons", { query: "fencequark" }, call(rig, {}))).outcome).toBe("ok");
+    const marker = join(dirname(rig.db), "lessons.writes");
+    expect(existsSync(marker)).toBe(false);
     await writeHook(file);
-    expect(existsSync(join(dirname(rig.db), "lessons.writes"))).toBe(false);
+    expect(readFileSync(marker, "utf8")).toMatch(/^\d+ \d+\n$/);
+    await writeHook(file);
+    expect(readFileSync(marker, "utf8").split("\n").filter(Boolean)).toHaveLength(2);
   });
 });

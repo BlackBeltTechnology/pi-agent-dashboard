@@ -7,7 +7,8 @@
 // its fence, at the index run's own listing of the store (right before it checks `lessons.db`); `sweep` freezes a build
 // right before it moves a foreign temp aside (round 5, B1). `FREEZE_AT` is a comma list: a second point (`restore`: a
 // purge about to rename its tombstone back; `sweeprestore`: a sweep about to link a moved temp back, round 6 B1) freezes
-// a second time on `<barrier>.paused2` / `<barrier>.go2`. See change: context-manager-kernel (task 8.4c–8.4e).
+// a second time on `<barrier>.paused2` / `<barrier>.go2`. `SEARCH_AGAIN=1` (a build): after the first answer the same session
+// searches once more when `<barrier>.again` exists (round 7, B3); `LINK_FAIL=1` makes the put-back link of a swept temp fail with EPERM (round 7, B1). See change: context-manager-kernel (task 8.4c–8.4e).
 import fs, { existsSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { dirname, sep } from "node:path";
@@ -49,9 +50,23 @@ for (const at of ats) {
   else if (at === "restore") patch("renameSync", (a) => String(a[1]) === store, 2); // the tombstone going back to the store directory
   else if (at === "sweeprestore") patch("linkSync", (a) => String(a[0]).includes(".swept-"), 2); // a moved temp going back to its name
 }
+if (process.env.LINK_FAIL) {
+  // `LINK_FAIL=1`: putting a moved-aside temp back by `link` fails with `EPERM` (not `EEXIST`): round 7, B1
+  const realLink = fs.linkSync;
+  fs.linkSync = ((...a: Parameters<typeof realLink>) => {
+    if (String(a[0]).includes(".swept-")) throw Object.assign(new Error("EPERM: operation not permitted, link"), { code: "EPERM" });
+    return realLink(...a);
+  }) as typeof realLink;
+}
 syncBuiltinESMExports(); // the named imports of scopes.ts follow the patched functions
 
 const owner = {};
 const out = mode === "purge" ? await purgeLessons(root) : await searchScope("lessons", { query: "fencequark" }, { cwd: root, owner });
 process.stdout.write(`${JSON.stringify(out)}\n`);
+if (process.env.SEARCH_AGAIN && mode === "build") {
+  // the same session searches again once `<barrier>.again` exists (it announces the first answer on `<barrier>.first`)
+  writeFileSync(`${barrier}.first`, "");
+  while (!existsSync(`${barrier}.again`)) await new Promise((r) => setTimeout(r, 20));
+  process.stdout.write(`${JSON.stringify(await searchScope("lessons", { query: "fencequark" }, { cwd: root, owner }))}\n`);
+}
 process.exit(0);

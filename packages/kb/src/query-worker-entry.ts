@@ -59,21 +59,25 @@ function storeFor(dbPath: string): SqliteFtsStore {
 }
 
 /** The retrieval itself, shared verbatim by the worker and the in-process fallback. */
-export function runQuery(store: SqliteFtsStore, req: QueryRequest): unknown {
+export function runQuery(store: SqliteFtsStore, req: QueryRequest, seam?: { afterClassify?: () => void }): unknown {
   if (req.op === "search") return store.search(req.query, req.opts);
   if ("neighbors" in req) {
     const n = req.neighbors;
     if ("node" in n) return store.neighbors(n.node, n.depth);
-    const r = resolveFetch(store, buildFetchRoots(store.listRoots(), n.fsSources, n.cwd), n.ref, n.section);
-    if (r.kind !== "hit") return { nodes: [], unresolved: renderFetch(r, n.ref, n.section, "pass `section`") } satisfies NeighborsRead;
-    // graph rows are keyed by the relative path, not by root; a section's node carries the resolved full heading path
-    const node = n.section ? headingNodeName(r.path, r.chunk.headingPath) : r.path;
-    // one BFS from the resolved root: a path several roots index is expanded from THIS root's own copy at every hop
-    // (never the stored last-writer graph); an unreadable copy is unresolved, never another root's graph
-    const dir = n.fsSources.find((s) => s.id === r.root)?.dir;
-    const nodes = rootNeighbors(store, r.root, r.path, dir, node, n.section ? "heading" : "file", n.depth);
-    if (!nodes) return { nodes: [], unresolved: { text: `(unavailable: ${n.ref} is indexed in several sources and the copy in ${r.root} cannot be read)`, found: false, suppressedSections: 0 } } satisfies NeighborsRead;
-    return { nodes } satisfies NeighborsRead;
+    // resolution, the shared-path classification and every stored-graph read run in ONE read snapshot: an index writer
+    // committing between them cannot make the classification wrong (review r7 B2)
+    return store.snapshot((): NeighborsRead => {
+      const r = resolveFetch(store, buildFetchRoots(store.listRoots(), n.fsSources, n.cwd), n.ref, n.section);
+      if (r.kind !== "hit") return { nodes: [], unresolved: renderFetch(r, n.ref, n.section, "pass `section`") };
+      // graph rows are keyed by the relative path, not by root; a section's node carries the resolved full heading path
+      const node = n.section ? headingNodeName(r.path, r.chunk.headingPath) : r.path;
+      // one BFS from the resolved root: a path several roots index is expanded from THIS root's own copy at every hop
+      // (never the stored last-writer graph); an unreadable copy is unresolved, never another root's graph
+      const dir = n.fsSources.find((s) => s.id === r.root)?.dir;
+      const nodes = rootNeighbors(store, r.root, r.path, dir, node, n.section ? "heading" : "file", n.depth, seam?.afterClassify);
+      if (!nodes) return { nodes: [], unresolved: { text: `(unavailable: ${n.ref} is indexed in several sources and the copy in ${r.root} cannot be read)`, found: false, suppressedSections: 0 } };
+      return { nodes };
+    });
   }
   if ("counts" in req) return store.counts();
   const roots = buildFetchRoots(store.listRoots(), req.fsSources, req.cwd);

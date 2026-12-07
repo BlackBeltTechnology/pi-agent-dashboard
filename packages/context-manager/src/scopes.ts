@@ -9,6 +9,8 @@
 //     foreign `<lessons.db>.tmp-<pid>` (+ `-wal`/`-shm`). Later passes are incremental `indexSource`
 //     walks on a connection with `busy_timeout` 0: `SQLITE_BUSY` is retried by timer backoff
 //     (25 → 400 ms) within the freshness budget, then deferred (one warning per session).
+//   - Write generation (round 7): `lessons.writes` (append-only, size = generation) vs `lessons.indexed-gen` (the generation
+//     the last successful pass sampled before its walk); every warm read marks the db dirty when they differ.
 //   - Searches await a pending build/reindex within `KB_FRESHNESS_BUDGET_MS` and the call's signal:
 //     cold expiry = `building`, warm expiry = `stale`. Expiry/abort abandon the wait, never the job.
 //   - Retrieval (K6.2): `queryWorkerHost().run` with `workerOnly`, `owner`, `signal` and
@@ -19,7 +21,7 @@
 // See change: context-manager-kernel (tasks 8.1–8.5).
 import { execFile } from "node:child_process"; // ban:child_process-ok (context-manager is self-contained like kb; one argv-only `git rev-parse --show-toplevel`, no pi-dashboard-shared dep)
 import { randomUUID } from "node:crypto";
-import { appendFileSync, closeSync, existsSync, fstatSync, futimesSync, linkSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, type Stats, statSync, unlinkSync, writeSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, fstatSync, futimesSync, linkSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, type Stats, statSync, unlinkSync, writeFileSync, writeSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
@@ -306,14 +308,18 @@ function removeIf(path: string, discard: (content: string, st: Stats) => boolean
   try {
     ok = discard(readFileSync(aside, "utf8"), statSync(aside));
   } catch {}
+  let restored = ok;
   if (!ok) {
     try {
       linkSync(aside, path);
+      restored = true;
+    } catch {} // a failed put-back keeps the foreign file under `aside` (never deleted)
+  }
+  if (restored) {
+    try {
+      unlinkSync(aside);
     } catch {}
   }
-  try {
-    unlinkSync(aside);
-  } catch {}
   return ok;
 }
 /** Remove `path` when `owns(its content)`; a file that is not ours is never touched (not even moved aside): the look comes first. */
@@ -509,11 +515,9 @@ function sweepOne(db: string, token: string, from: string, aside: string): "dele
     if (!mine) {
       try {
         linkSync(aside, from);
-      } catch (e) {
-        if ((e as NodeJS.ErrnoException)?.code === "EEXIST") {
-          warnKept(aside); // the name was recreated: both entries stay
-          return "kept";
-        }
+      } catch {
+        warnKept(aside); // the name was recreated (EEXIST) or the put-back failed: the entry is not ours to delete, it stays under its token-named name
+        return "kept";
       }
     }
     try {
@@ -532,6 +536,8 @@ interface Job {
   kind: "build" | "reindex";
   promise: Promise<JobEnd>;
   controller: AbortController;
+  /** The write generation sampled when the job started: what its pass covers. */
+  gen: number;
   /** Sessions that started or joined the job; it is aborted when the last one leaves. */
   interested: Set<object>;
 }
@@ -597,10 +603,12 @@ const warnInstallFailure = (line: string): void => {
   if (line.includes("install-failed")) console.warn(line);
 };
 
-// --- lesson-write markers (a write during another process's first build) ---
+// --- lesson-write generation (a write during another process's first build, or racing its publication) ---
 
 const WRITES_FILE = "lessons.writes";
+const INDEXED_GEN_FILE = "lessons.indexed-gen";
 const writesPath = (db: string): string => join(dirname(db), WRITES_FILE);
+const indexedGenPath = (db: string): string => join(dirname(db), INDEXED_GEN_FILE);
 /** Persist "a lesson was written now" in the store directory: one atomic append (`O_APPEND`) of `<ms> <pid>`. */
 function recordWrite(db: string): void {
   try {
@@ -608,19 +616,52 @@ function recordWrite(db: string): void {
     appendFileSync(writesPath(db), `${Date.now()} ${process.pid}\n`);
   } catch {} // best effort (a read-only store location): a build elsewhere then misses this write, the next one or a restart reindexes
 }
-/** True when a write was recorded at or after `since` (ms): the cold build that started enumerating then may have missed it. */
-function writtenSince(db: string, since: number): boolean {
+/** The write generation: the size of the append-only `lessons.writes` (every recorded write grows it); 0 when nothing was recorded. */
+function writeGeneration(db: string): number {
   try {
-    return readFileSync(writesPath(db), "utf8")
-      .split("\n")
-      .some((line) => Number(line.split(" ")[0]) >= since);
+    return statSync(writesPath(db)).size;
   } catch {
-    return false;
+    return 0;
   }
+}
+/** The write generation the last successful pass (any process) started from; 0 when none was recorded. */
+function indexedGeneration(db: string): number {
+  try {
+    const n = Number(readFileSync(indexedGenPath(db), "utf8").trim());
+    return Number.isFinite(n) ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+/**
+ * Record, after a successful pass, the generation sampled BEFORE it walked (a write recorded during the walk is newer than
+ * it, so the next warm read reindexes). Atomic (temp + rename, never creating the store directory); best effort: a missing
+ * record only costs one more pass.
+ */
+function recordIndexedGeneration(db: string, gen: number): void {
+  const tmp = `${indexedGenPath(db)}.tmp-${process.pid}`;
+  try {
+    writeFileSync(tmp, String(gen));
+    renameSync(tmp, indexedGenPath(db));
+  } catch {
+    try {
+      unlinkSync(tmp);
+    } catch {}
+  }
+}
+/**
+ * A warm read compares the durable write generation with the indexed one: a write another process recorded after this
+ * session's last pass (e.g. appended just after a builder published and marked its session synced) marks the db dirty.
+ * A running pass that sampled the current generation covers it.
+ */
+function noteWriteGeneration(sh: Shared): void {
+  if (sh.dirty || !existsSync(sh.db)) return;
+  const written = writeGeneration(sh.db);
+  if (written !== indexedGeneration(sh.db) && written !== sh.job?.gen) sh.dirty = true;
 }
 
 /** The first build: claim → sweep foreign temps → `runIndexAtomic` → release the claim. */
-async function runBuild(sh: Shared, signal: AbortSignal): Promise<JobEnd> {
+async function runBuild(sh: Shared, signal: AbortSignal, gen: number): Promise<JobEnd> {
   const claim = acquireClaim(sh.db);
   if (!claim.mine) return { kind: "foreign", pid: claim.pid };
   const { token } = claim;
@@ -654,8 +695,7 @@ async function runBuild(sh: Shared, signal: AbortSignal): Promise<JobEnd> {
     // loser's index is visible, so a successor whose own exclusive publish lands inside that interval gets `EEXIST`, discards
     // its build and the loser's index is then removed (no database until the next search rebuilds it); a filesystem without
     // hard links publishes with a re-checked `rename` that can replace a path created in the same sub-millisecond.
-    const enumeratedAt = Date.now(); // a write recorded at or after this may have missed the walk
-    await runIndexAtomic({
+    const built = await runIndexAtomic({
       dbPath: sh.db,
       sources: dirs.map((d) => ({ id: d.id, dir: d.dir })),
       indexOpts: indexOptionsFromConfig(cfg, { respectGitignore: false, signal: AbortSignal.any([signal, lost.signal]) }),
@@ -665,7 +705,7 @@ async function runBuild(sh: Shared, signal: AbortSignal): Promise<JobEnd> {
       log: (line) => (fenced ? undefined : warnInstallFailure(line)),
     });
     if (!existsSync(sh.db)) fence(); // nothing is in place: a claim lost during the publication is `foreign` (`building`), not a finished build
-    if (writtenSince(sh.db, enumeratedAt)) sh.dirty = true; // a lesson written by another process during the walk: the waiting search reindexes before it reports fresh
+    if ((built as { status?: string }).status !== "exists" && existsSync(sh.db)) recordIndexedGeneration(sh.db, gen); // a write recorded after `gen` (during the walk or later) leaves the next warm read dirty
     return { kind: "done" };
   } catch (e) {
     if (fenced || lost.signal.aborted || !ownsClaim(sh.db, token)) return { kind: "foreign", pid: readClaim(claimPath(sh.db))?.pid ?? 0 }; // a successor builds: nothing of this build is published
@@ -685,7 +725,7 @@ function dropGoneRoots(store: SqliteFtsStore, gone: readonly string[]): void {
 }
 
 /** One incremental pass over the existing db, write handle with `busy_timeout` 0. */
-async function reindexOnce(sh: Shared, signal: AbortSignal): Promise<void> {
+async function reindexOnce(sh: Shared, signal: AbortSignal, gen: number): Promise<void> {
   const target = await lessonsTarget(sh.root);
   sh.rootsSig = rootsSig(target);
   const { dirs, gone } = target;
@@ -709,6 +749,7 @@ async function reindexOnce(sh: Shared, signal: AbortSignal): Promise<void> {
     }
     stampPass(store, cfg);
     if (failure !== undefined) throw failure;
+    recordIndexedGeneration(sh.db, gen);
   } finally {
     try {
       store?.close();
@@ -723,12 +764,12 @@ function endOfFailure(e: unknown, signal: AbortSignal): JobEnd | null {
 }
 
 /** Incremental reindex; `SQLITE_BUSY` is retried by timer backoff until the freshness budget ends, then deferred. */
-async function runReindex(sh: Shared, signal: AbortSignal): Promise<JobEnd> {
+async function runReindex(sh: Shared, signal: AbortSignal, gen: number): Promise<JobEnd> {
   const deadline = Date.now() + freshnessBudgetMs();
   let delay = BUSY_BACKOFF_START_MS;
   for (;;) {
     try {
-      await reindexOnce(sh, signal);
+      await reindexOnce(sh, signal, gen);
       return { kind: "done" };
     } catch (e) {
       const end = endOfFailure(e, signal);
@@ -758,9 +799,10 @@ function onJobEnd(sh: Shared, job: Job, end: JobEnd): void {
 function startJob(sh: Shared, owner: object): Job {
   const controller = new AbortController();
   const kind = existsSync(sh.db) ? "reindex" : "build";
-  const job: Job = { kind, controller, interested: new Set([owner]), promise: undefined as never };
+  const gen = writeGeneration(sh.db); // sampled before the pass walks: a write recorded later is not covered by it
+  const job: Job = { kind, controller, gen, interested: new Set([owner]), promise: undefined as never };
   sh.dirty = false; // this pass covers every write so far
-  job.promise = (kind === "build" ? runBuild(sh, controller.signal) : runReindex(sh, controller.signal))
+  job.promise = (kind === "build" ? runBuild(sh, controller.signal, gen) : runReindex(sh, controller.signal, gen))
     .catch((e): JobEnd => ({ kind: "failed", error: asError(e) }))
     .then((end) => (onJobEnd(sh, job, end), end));
   sh.job = job;
@@ -822,6 +864,13 @@ function noteRootChange(sh: Shared, target: LessonsTarget): void {
   if (sh.rootsSig !== undefined && sh.rootsSig !== rootsSig(target)) sh.dirty = true;
 }
 
+/** After a finished pass: `fresh` unless a write is still pending (also one another process recorded meanwhile); a pass still dirty at budget expiry is `stale`; `undefined` = run another pass. */
+function passVerdict(sh: Shared, t0: number, budget: number): Fresh | undefined {
+  noteWriteGeneration(sh);
+  if (!sh.dirty || sh.purging > 0) return { status: "fresh" };
+  return Date.now() - t0 >= budget ? { status: "stale" } : undefined;
+}
+
 /**
  * Bring `lessons.db` up to date for this call, bounded by the freshness budget and the signal.
  * `always` (search): the session's first pass, a dirty db, or a join of the running job.
@@ -830,6 +879,7 @@ function noteRootChange(sh: Shared, target: LessonsTarget): void {
 async function ensureFresh(sh: Shared, call: ScopeCall, mode: "always" | "if-empty", ses: Session, target: LessonsTarget): Promise<Fresh> {
   const { owner } = call;
   noteRootChange(sh, target);
+  noteWriteGeneration(sh);
   const signal = call.signal ? AbortSignal.any([call.signal, ses.stop.signal]) : ses.stop.signal; // the session's own stop, apart from the shared job's controller
   ses.dbs.add(sh.db);
   if (signal.aborted || sh.purging > 0) return { status: "cancelled" };
@@ -847,7 +897,8 @@ async function ensureFresh(sh: Shared, call: ScopeCall, mode: "always" | "if-emp
     const { wait, end } = await waitJob(job, Math.max(0, budget - (Date.now() - t0)), signal);
     if (wait !== "done") return verdict(wait, end, sh.db);
     ses.synced.add(sh.db);
-    if (!sh.dirty || sh.purging > 0 || Date.now() - t0 >= budget) return { status: "fresh" }; // else a write landed during the pass
+    const done = passVerdict(sh, t0, budget);
+    if (done) return done; // else a write landed during the pass: run it again
   }
 }
 
@@ -1041,13 +1092,14 @@ export async function lessonsOnToolResult(event: Record<string, unknown>, ctx: K
     const abs = realOrSelf(resolve(ctx.cwd, path));
     if (!target.dirs.some((d) => isUnder(abs, d.dir))) return undefined;
     const sh = sharedFor(target.root);
-    // No db yet: the first search builds it. A cold build (in this process: `dirty`; in ANOTHER one: the persisted marker,
-    // appended BEFORE the db is looked at again so either this hook sees the publication or the builder sees the marker) may
-    // have enumerated its files before this write: the pass after the publication reindexes.
-    if (!existsSync(target.db)) {
-      recordWrite(target.db);
-      if (!existsSync(target.db) && !sh.job) return undefined;
-    }
+    // EVERY markdown write under a lessons root is recorded durably, BEFORE the db is looked at again (the write generation:
+    // a warm read of any session in any process compares it with the indexed one, so a writer that exits before its debounce
+    // still reaches them; a cold build in ANOTHER process sees it the same way). The local debounce below is only an optimisation.
+    // The file is never truncated (a compaction could race a foreign writer mid-append and the generation is its byte size):
+    // it grows by a few bytes per lesson write and `purgeLessons` removes it with the store directory.
+    recordWrite(target.db);
+    // No db yet: the first search builds it (a running job in this process is marked dirty below; the debounced start never builds cold).
+    if (!existsSync(target.db) && !sh.job) return undefined;
     sessionOf(ctx.sessionManager).dbs.add(sh.db);
     sh.dirty = true;
     const owners = sh.pending?.owners ?? new Set<object>();

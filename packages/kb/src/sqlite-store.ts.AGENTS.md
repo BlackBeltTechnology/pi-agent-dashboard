@@ -14,3 +14,5 @@ Dense fusion (`SearchOpts.dense`, see change: add-omni-embedding-retrieval): `hy
 
 
 r4 B4: `getNode(type, name)` one graph node row (used by `shared-path-graph.ts` to keep stored node paths). See change: context-manager-kernel.
+
+snapshot(fn): ONE deferred read transaction around a synchronous `fn` (WAL: first read pins the snapshot), ROLLBACK in `finally`, nested → runs inside. Used by `runQuery` ref neighbours. See change: context-manager-kernel (review r7 B2).

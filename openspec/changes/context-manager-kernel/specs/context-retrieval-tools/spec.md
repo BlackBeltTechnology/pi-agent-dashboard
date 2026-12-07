@@ -40,6 +40,14 @@ First builds of a `lessons.db` SHALL be coalesced in-process by the database's c
 - **THEN** searches return `building` while the claim was refreshed within the last 30 s, and once it is older a search takes the claim over and one build runs
 - **AND** the leftover temp file and its `-wal`/`-shm` are removed before that build
 
+### Requirement: The lessons build claim is advisory with a bounded residual window
+A claim holder SHALL re-check its claim right before and after each publication, purge or temp sweep, publish only by exclusive create, and remove only entries whose inode it recorded. The remaining check-to-call window is accepted for this derived cache: its worst outcome SHALL be a build the next search redoes, never corrupt rows, a touched lesson file or a caller error.
+
+#### Scenario: Superseded holder resumes after takeover
+- **WHEN** a builder or purger pauses after its claim check, another process takes the claim over, and the paused one resumes
+- **THEN** the resumed holder publishes nothing over an existing database and deletes nothing it did not record
+- **AND** if a residual-window race displaces or discards a build, the next `lessons` search rebuilds `lessons.db` and returns correct hits, and no lesson source file is touched
+
 ### Requirement: Lessons searches wait for freshness within kb's budget
 A markdown write under a lessons root SHALL schedule a reindex of `lessons.db`. A `lessons` search SHALL first await any pending first build or reindex, bounded by `kb_search`'s freshness budget and the call's abort signal. On expiry it SHALL return `building` with no hits when no `lessons.db` exists yet, else `stale` over the existing index, each with `kb_search`'s status line. An abort SHALL end only the wait, with `cancelled`.
 

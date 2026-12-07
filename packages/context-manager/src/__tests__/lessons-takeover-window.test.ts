@@ -4,9 +4,10 @@
 // nothing / removes only its own inode, and a displaced entry is never lost: when a name was recreated while a moved-aside
 // entry was being put back, both entries are kept. See change: context-manager-kernel (task 8.4f).
 import type { ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
+import { queryWorkerHost } from "@blackbelt-technology/pi-dashboard-kb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { claimPath, purgeLessons, searchScope } from "../scopes.js";
 import { startHolder } from "./helpers/lessons-holder-rig.js";
@@ -114,5 +115,97 @@ describe("claim generations (round 6, B1)", () => {
     utimesSync(claimPath(rig.db), old, old);
     expect((await purgeLessons(rig.root)).purged).toBe(true); // taken over
     expect(seen).toEqual([1, 5]);
+  });
+});
+
+// Requirement "The lessons build claim is advisory with a bounded residual window" (round 7, B1; approved spec amendment).
+const sources = (): [string, string, number, number][] =>
+  ["a.md", "b.md"].map((n) => {
+    const f = join(rig.root, ".pi", "lessons", n);
+    const st = statSync(f);
+    return [n, readFileSync(f, "utf8"), st.mtimeMs, st.ino];
+  });
+const stale = (): void => {
+  const old = new Date(Date.now() - 31_000);
+  utimesSync(claimPath(rig.db), old, old); // it missed its heartbeat
+};
+
+describe("Superseded holder resumes after takeover", () => {
+  it("Superseded holder resumes after takeover: a builder publishes nothing over the database, then a displaced database is rebuilt by the next search with the lesson files untouched", async () => {
+    writeLesson(rig, "a.md", "fencequark first lesson");
+    installRecordingHost();
+    const holder = startHolder(rig, children, "build", "publish");
+    await holder.paused; // its temp index is finished, the claim check just passed
+    writeLesson(rig, "b.md", "fencequark second lesson"); // only the successor's index has this
+    stale();
+    const owner = {};
+    expect((await searchScope("lessons", { query: "fencequark" }, call(rig, owner))).outcome).toBe("ok"); // the successor takes over, builds, publishes
+    const published = { ino: statSync(rig.db).ino, bytes: readFileSync(rig.db) };
+    const before = sources();
+
+    holder.resume();
+    const r = await holder.result;
+    expect(r.code, r.err).toBe(0);
+    expect(statSync(rig.db).ino).toBe(published.ino); // nothing published over the existing database…
+    expect(readFileSync(rig.db).equals(published.bytes)).toBe(true);
+    expect(readdirSync(dirname(rig.db)).filter((e) => e.includes(`.tmp-${holder.pid}`))).toEqual([]); // …and only its own temp removed
+    expect(sources()).toEqual(before);
+
+    // a residual-window race discards the build (the database goes): the next search rebuilds it
+    await queryWorkerHost().closeDb(rig.db);
+    renameSync(rig.db, join(dirname(rig.db), "displaced.db"));
+    const again = await searchScope("lessons", { query: "fencequark" }, call(rig, owner));
+    expect(again.outcome).toBe("ok");
+    expect(again.hits.map((h) => h.path).sort()).toEqual(["a.md", "b.md"]);
+    expect(sources()).toEqual(before); // no lesson source file was touched
+  });
+
+  it("Superseded holder resumes after takeover: a purger deletes nothing of the successor's rebuilt store; a displaced store is rebuilt by the next search with the lesson files untouched", async () => {
+    writeLesson(rig, "a.md", "fencequark first lesson");
+    writeLesson(rig, "b.md", "fencequark second lesson");
+    installRecordingHost();
+    const owner = {};
+    expect((await searchScope("lessons", { query: "fencequark" }, call(rig, owner))).outcome).toBe("ok");
+    const holder = startHolder(rig, children, "purge", "destroy");
+    await holder.paused; // it holds the claim and passed its check: the next step deletes
+    stale();
+    expect((await purgeLessons(rig.root)).purged).toBe(true); // the successor takes over and purges…
+    expect((await searchScope("lessons", { query: "fencequark" }, call(rig, owner))).outcome).toBe("ok"); // …and rebuilds
+    const published = { ino: statSync(rig.db).ino, bytes: readFileSync(rig.db) };
+    const before = sources();
+
+    holder.resume();
+    const r = await holder.result;
+    expect(r.code, r.err).toBe(0);
+    expect(JSON.parse(r.out.trim()).purged).toBe(false);
+    expect(statSync(rig.db).ino).toBe(published.ino);
+    expect(readFileSync(rig.db).equals(published.bytes)).toBe(true);
+    expect(tombsOf()).toEqual([]); // nothing of the successor's left in a tombstone
+
+    await queryWorkerHost().closeDb(rig.db);
+    renameSync(dirname(rig.db), `${dirname(rig.db)}.purge-stranded`); // the residual window displaced the store
+    const again = await searchScope("lessons", { query: "fencequark" }, call(rig, owner));
+    expect(again.outcome).toBe("ok");
+    expect(again.hits.map((h) => h.path).sort()).toEqual(["a.md", "b.md"]);
+    expect(sources()).toEqual(before);
+  });
+
+  it("a sweep whose put-back link fails for a reason other than a taken name deletes nothing: the moved temp stays under its token-named name", async () => {
+    writeLesson(rig, "a.md", "fencequark first lesson");
+    installRecordingHost();
+    const other = liveChild();
+    children.push({ kill: other.kill } as ChildProcess);
+    const temp = `${rig.db}.tmp-${other.pid}`;
+    mkdirSync(dirname(rig.db), { recursive: true });
+    writeFileSync(temp, "another builder's temp");
+    const holder = startHolder(rig, children, "build", "sweep", { LINK_FAIL: "1" });
+    await holder.paused; // looked at the temp, about to move it aside
+    successorClaims();
+    holder.resume(); // moved aside, the claim is not its own, the put-back fails with EPERM
+    const r = await holder.result;
+    expect(r.code, r.err).toBe(0);
+    const kept = readdirSync(dirname(rig.db)).filter((e) => e.includes(".swept-"));
+    expect([existsSync(temp), kept.length]).toEqual([false, 1]);
+    expect(readFileSync(join(dirname(rig.db), kept[0]), "utf8")).toBe("another builder's temp"); // recoverable, not deleted
   });
 });

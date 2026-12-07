@@ -173,13 +173,16 @@ export class GitScope {
 
   // ------------------------------------------------------------------- get
 
-  async get(args: { path: string }, ctx: { cwd: string }): Promise<GitResult> {
+  /** `readOnly` (the kernel's `context_get`): read the existing store only — no commit ingest, no forge sync, no lease, no
+   *  comments request; the footer reports the state as it is. Spec: the kernel triggers a forge sync only through the
+   *  provider's search. `kb_get` omits it and keeps its refresh. See change: context-manager-kernel (review r7 B4). */
+  async get(args: { path: string }, ctx: { cwd: string }, o: { readOnly?: boolean } = {}): Promise<GitResult> {
     const started = Date.now();
     const parsed = /^(commit)\/([0-9a-fA-F]{7,64})$|^(pr|issue)\/(\d+)$/.exec(args.path.trim());
     if (!parsed) return untrusted(`(invalid git path "${args.path}": use commit/<sha prefix ≥7 hex>, pr/<n> or issue/<n>)`, { found: false });
     const p = this.prepare(ctx.cwd, started);
     if ("res" in p) return p.res;
-    const st = (await this.refresh(p, started + p.cfg.searchWaitMs))!;
+    const st = o.readOnly ? this.status(p, false) : (await this.refresh(p, started + p.cfg.searchWaitMs))!;
     const store = p.h.store;
     let path: string;
     if (parsed[1]) {
@@ -197,7 +200,7 @@ export class GitScope {
     }
     const kind: ItemKind | null = parsed[3] ? (parsed[3] as ItemKind) : null;
     const parts = [`[git] ${splitHeading(chunk.headingPath).prefix}`, "", chunk.body];
-    if (kind) parts.push("", await this.commentsBlock(p, kind, Number(parsed[4])));
+    if (kind) parts.push("", await this.commentsBlock(p, kind, Number(parsed[4]), o.readOnly === true));
     const linked = this.linkedLine(p, path);
     if (linked) parts.push("", linked);
     parts.push("", DATA_FOOTER);
@@ -478,11 +481,12 @@ export class GitScope {
   }
 
   /** Cached, rate-aware comments (design G9): at most one forge request, made without the lease. */
-  private async commentsBlock(p: Prepared, kind: ItemKind, n: number): Promise<string> {
+  private async commentsBlock(p: Prepared, kind: ItemKind, n: number, readOnly = false): Promise<string> {
     const { h, cfg, repo } = p;
     const row = h.store.read!((db) => db.prepare("SELECT json, etag, fetched_at AS at FROM git_comments WHERE kind=? AND n=?").get(kind, n) as CommentRow | undefined);
     const now = this.deps.now();
     if (row && now - row.at < cfg.forge.minSyncIntervalSeconds * 1000) return renderComments(row.json);
+    if (readOnly) return commentsFallback(row, "not refreshed by a read-only fetch");
     if (!this.forgeEnabled(p)) return commentsFallback(row, `forge ${repo.forge.kind === "ok" ? "disabled" : "unsupported"}`);
     const s = readForgeState(h.store);
     if (now < s.backoffUntil || rateFloorActive(s.rate, cfg.forge.rateFloorPercent, now)) return commentsFallback(row, "rate limit");

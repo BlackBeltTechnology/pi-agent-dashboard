@@ -21,11 +21,11 @@ export interface Holder {
 }
 
 /** Start the holder in `children` (the caller kills them in its `afterEach`). */
-export function startHolder(rig: LessonsRig, children: ChildProcess[], mode: "build" | "purge", freezeAt?: string): Holder {
+export function startHolder(rig: LessonsRig, children: ChildProcess[], mode: "build" | "purge", freezeAt?: string, extraEnv: Record<string, string> = {}): Holder {
   const barrier = join(rig.home, `barrier-${mode}`);
   const child = spawn(process.execPath, ["--import", TSX, HOLDER, mode, rig.root, barrier], {
     cwd: rig.root,
-    env: { ...process.env, HOME: rig.home, PI_CONTEXT_MANAGER: "1", KB_FRESHNESS_BUDGET_MS: "60000", NODE_OPTIONS: "", ...(freezeAt ? { FREEZE_AT: freezeAt } : {}) },
+    env: { ...process.env, HOME: rig.home, PI_CONTEXT_MANAGER: "1", KB_FRESHNESS_BUDGET_MS: "60000", NODE_OPTIONS: "", ...(freezeAt ? { FREEZE_AT: freezeAt } : {}), ...extraEnv },
     stdio: ["ignore", "pipe", "pipe"],
   });
   children.push(child);
