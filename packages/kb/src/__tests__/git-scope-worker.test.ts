@@ -188,6 +188,25 @@ describe("E43: bounded prepare-phase probes", () => {
     await scope.shutdown();
   });
 
+  it("B5: one call makes at most four synchronous probes (a stale index included), each capped; a zero cap is clamped, never the 30 s default", async () => {
+    const dir = fx.repo({ remote: REMOTE });
+    const rec = recordingGit();
+    const scope = scopeFor(fx, { ...gh(), git: rec.git });
+    const { retrieve } = recording();
+    await scope.search({ query: "cache" }, { cwd: dir }, { retrieve, probeTimeoutMs: 500 }); // fresh index: commits stale, forge due
+    await scope.idle();
+    expect(rec.probes.length).toBeLessThanOrEqual(4);
+    expect(rec.probes.every((p) => p.timeoutMs === 500)).toBe(true);
+    rec.probes.length = 0;
+    await scope.search({ query: "cache" }, { cwd: dir }, { retrieve, probeTimeoutMs: 500 }); // index fresh
+    expect(rec.probes.length).toBeLessThanOrEqual(4);
+    rec.probes.length = 0;
+    await scope.search({ query: "cache" }, { cwd: dir }, { retrieve, probeTimeoutMs: 0 }); // searchWaitMs 1..3 → floor(/4) = 0
+    expect(rec.probes.length).toBeGreaterThan(0);
+    expect(rec.probes.every((p) => p.timeoutMs !== undefined && p.timeoutMs >= 1)).toBe(true);
+    await scope.shutdown();
+  });
+
   it("p2: a timed-out rev-parse is `(git scope unavailable: git probe timed out)`; nothing throws; the thread keeps ticking", async () => {
     const dir = fx.repo({ remote: REMOTE });
     const rec = recordingGit((a) => (a[0] === "rev-parse" ? new GitExecError("spawnSync git ETIMEDOUT", "ETIMEDOUT", "") : null));

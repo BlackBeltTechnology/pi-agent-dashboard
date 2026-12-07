@@ -149,4 +149,29 @@ describe("X7: acknowledged close is the deletion barrier", () => {
     await exitOf(0);
     expect(done).toBe(true);
   }, 15_000);
+  it("B1: a live worker is closed through the barrier even when KB_QUERY_WORKER=0 was set after its handle opened", async () => {
+    const A = await makeDb("a", "alpha");
+    const h = createQueryWorkerHost({ workerUrl: BLOCKING }); // env-driven: useWorker is read per call
+    const prev = process.env.KB_QUERY_WORKER;
+    try {
+      delete process.env.KB_QUERY_WORKER;
+      expect((await h.run<unknown[]>({ op: "search", dbPath: A, query: "alpha", opts: { limit: 5 } }, { inProcess: noInProcess })).kind).toBe("ok");
+      const stuck = h.run({ op: "search", dbPath: A, query: "alpha", opts: { limit: 5 }, blockUntilFile: join(tmp, "rel1") }, { inProcess: noInProcess });
+      await sleep(200);
+      process.env.KB_QUERY_WORKER = "0"; // the switch flips while the worker holds a live handle on A
+      let done = false;
+      const closing = h.closeDb(A, { hold: true }).then(() => { done = true; });
+      await sleep(300);
+      expect(done).toBe(false); // the barrier is queued behind the in-flight request, not a no-op
+      release("rel1");
+      await stuck;
+      await closing;
+      expect(done).toBe(true);
+      expect(existsSync(`${A}-wal`) || existsSync(`${A}-shm`)).toBe(false);
+    } finally {
+      if (prev === undefined) delete process.env.KB_QUERY_WORKER;
+      else process.env.KB_QUERY_WORKER = prev;
+      h.shutdown();
+    }
+  }, 15_000);
 });

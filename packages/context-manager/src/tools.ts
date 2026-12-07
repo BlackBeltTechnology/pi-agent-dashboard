@@ -110,7 +110,7 @@ function statusLineOf(scope: string, run: ScopeRun): string | undefined {
 // --- context_search ---
 
 interface ScopeRun extends ScopeSearchResult {
-  /** `git` only: the provider's text and details, as returned. */
+  /** `git` only: the provider's text and details, as returned (a single json request's non-array message already ends with `[]`). */
   git?: { text: string; details: Record<string, unknown> };
   /** The scope's first hit was below its floor: its hits were dropped. */
   abstained?: boolean;
@@ -133,19 +133,40 @@ function parseScopes(scope: unknown): string[] {
   return list.length ? [...new Set(list)] : ["docs"];
 }
 
-/** `git` through its provider. One scope: the provider's text for the format; fusion: raw ranked hits (`format:"json"`). */
+/** The provider's JSON text as ranked hits, or null when it is not an array (a config-level message such as git being disabled). */
+function parseHits(text: string): KbHit[] | null {
+  try {
+    const hits: unknown = JSON.parse(text);
+    return Array.isArray(hits) ? (hits as KbHit[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * `git` through its provider. The ranked hits travel apart from the rendered text, so the floor sees them in either
+ * request shape. Fusion and `format:"json"` ask for JSON once (its text is the single-scope output). A single condensed
+ * request with no floor asks for the condensed text once (no hits needed); with a floor it asks for JSON first and, unless
+ * the floor abstains, for the condensed text (`kb_search`'s bytes).
+ */
 async function searchGit(a: SearchArgs, call: ScopeCall, single: boolean): Promise<ScopeRun> {
   const gitSearch = provider<GitSearchFn>(call.owner, "gitSearch");
   if (!gitSearch) return { outcome: "unavailable", hits: [], status: unavailableLine("git") };
-  const r = await gitSearch({ query: a.query, limit: a.limit, ...(a.kind ? { kind: a.kind } : {}), format: single && !a.json ? "condensed" : "json" }, { cwd: call.cwd, signal: call.signal, owner: call.owner });
-  const git = { text: r.text, details: r.details };
-  if (r.outcome !== "ok") return { outcome: r.outcome, hits: [], status: r.text, git };
-  if (single) return { outcome: "ok", hits: [], git };
-  try {
-    const hits: unknown = JSON.parse(r.text);
-    if (Array.isArray(hits)) return { outcome: "ok", hits: hits as KbHit[], git };
-  } catch {}
-  return { outcome: "empty", hits: [], git }; // a config-level message such as git being disabled: no hits, no line
+  const ask = (format: "condensed" | "json") => gitSearch({ query: a.query, limit: a.limit, ...(a.kind ? { kind: a.kind } : {}), format }, { cwd: call.cwd, signal: call.signal, owner: call.owner });
+  const floor = resolveFloor(call.cwd, "git");
+  const needHits = !single || a.json || floor.value > 0;
+  let r = await ask(needHits ? "json" : "condensed");
+  const failed = (x: typeof r): ScopeRun => ({ outcome: x.outcome as ScopeOutcome, hits: [], status: x.text, git: { text: x.text, details: x.details } });
+  if (r.outcome !== "ok") return failed(r);
+  if (!needHits) return { outcome: "ok", hits: [], git: { text: r.text, details: r.details } };
+  const hits = parseHits(r.text);
+  if (!single) return hits ? { outcome: "ok", hits, git: { text: r.text, details: r.details } } : { outcome: "empty", hits: [], git: { text: r.text, details: r.details } }; // a config-level message: no hits, no line
+  if (!hits) return { outcome: "ok", hits: [], git: { text: a.json ? `${r.text}\n[]` : r.text, details: r.details } }; // json: the message, then the array
+  if (!a.json && !abstains(hits[0]?.score, a.query, floor)) {
+    r = await ask("condensed"); // the floor keeps the list: render it as kb_search does
+    if (r.outcome !== "ok") return failed(r);
+  }
+  return { outcome: "ok", hits, git: { text: r.text, details: r.details } };
 }
 
 /** One scope's search; never throws (a provider throw is `failed` with `kb: retrieval failed (<scope> provider error: …)`). */
@@ -198,7 +219,7 @@ function gitHitLine(h: KbHit, rank: number): string {
   return `${rank}  [git] ${prefix}  ::  ${title}\n   ${h.snippet.replace(/\s+/g, " ").slice(0, 160)}`;
 }
 
-/** `git` as a single scope: the provider's text (a failed one: its line, json: then `[]`) and details, unchanged. */
+/** `git` as a single scope: the provider's text (a failed one: its line, json: then `[]`) and details, unchanged; an abstention is rendered by the caller. */
 function singleGit(git: { text: string; details: Record<string, unknown> }, ok: boolean, json: boolean, outcomes: Record<string, ScopeOutcome>): ToolResult {
   return result(ok || !json ? git.text : `${git.text}\n[]`, { ...git.details, outcomes });
 }
@@ -232,7 +253,7 @@ const abstainedBody = (json: boolean): string => (json ? "[]" : NO_CONFIDENT_MAT
 
 /** One scope's result for a single requested scope: untagged, as `kb_search` renders it. */
 function singleResult(scope: string, run: ScopeRun, json: boolean, outcomes: Record<string, ScopeOutcome>, extra: Record<string, unknown>): ToolResult {
-  if (run.git) return singleGit(run.git, run.outcome === "ok", json, outcomes); // the provider's details as they are (parity with `kb_search`)
+  if (run.git && !run.abstained) return singleGit(run.git, run.outcome === "ok", json, outcomes); // the provider's details as they are (parity with `kb_search`)
   if (run.outcome === "ok" || run.outcome === "stale") {
     const body = run.abstained ? abstainedBody(json) : hitsBody(run.hits, json);
     const stale = run.outcome === "stale";

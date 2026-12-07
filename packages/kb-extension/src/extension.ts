@@ -34,8 +34,8 @@ type BeforeAgentStartInput = {
   systemPromptOptions?: { cwd?: unknown; contextFiles?: ContextFile[]; sections?: Record<string, string> };
 };
 
-import { readFileSync } from "node:fs";
-import { isAbsolute, relative, sep } from "node:path";
+import { readFileSync, realpathSync } from "node:fs";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { DoctrineConfig, FetchRequest, GitScopeOptions, GitSearchOptions, KbHit, QueryOutcome, QueryRequest, RenderedFetch, ResolvedConfig, SearchRequest } from "@blackbelt-technology/pi-dashboard-kb";
 import { agentsChain, createGitScope, enrichHits, loadConfig, queryWorkerHost, renderHits, runQuery, searchOptsFromConfig } from "@blackbelt-technology/pi-dashboard-kb";
 import { Type } from "typebox";
@@ -159,14 +159,28 @@ async function enrichSafe(hits: KbHit[], cwd: string, signal: AbortSignal | unde
   }
 }
 
-/** kb's `excludePaths` entries for lessons-root directories lying under a docs source (`{ root: source id, pathPrefix }`). */
+/** Canonical form of a path for containment checks: symlinks resolved when the path exists, else lexical. */
+const canonical = (p: string): string => {
+  try {
+    return realpathSync(p);
+  } catch {
+    return resolve(p);
+  }
+};
+/** `relative()` result that stays inside its base: equal ("") or a descendant — never `..`, `../x` or another volume; a name merely beginning with `..` is a child. */
+const isWithin = (rel: string): boolean => rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+
+/** kb's `excludePaths` entries for lessons roots against the docs sources (`{ root: source id, pathPrefix }`), canonical paths on both sides:
+ *  a lessons root below a source excludes its prefix; a source equal to or inside a lessons root is excluded whole (`pathPrefix: ""`). */
 function excludePathsFor(sources: readonly { id: string; dir: string }[], dirs: readonly string[] | undefined): { root: string; pathPrefix: string }[] {
   const out: { root: string; pathPrefix: string }[] = [];
   for (const dir of dirs ?? []) {
+    const lessons = canonical(dir);
     for (const src of sources) {
-      const rel = relative(src.dir, dir);
-      if (!rel || rel.startsWith("..") || isAbsolute(rel)) continue;
-      out.push({ root: src.id, pathPrefix: `${rel.split(sep).join("/")}/` });
+      const source = canonical(src.dir);
+      const down = relative(source, lessons);
+      if (down && isWithin(down)) out.push({ root: src.id, pathPrefix: `${down.split(sep).join("/")}/` });
+      else if (isWithin(relative(lessons, source))) out.push({ root: src.id, pathPrefix: "" });
     }
   }
   return out;
@@ -246,9 +260,10 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
     const { store, cfg } = kb ?? getKbOrEmpty(state, cwd);
     if (fresh.status === "building") return { outcome: "building", hits: [], status: BUILDING_LINE };
     const req = searchRequest(cfg, args, o.excludeDirs);
-    // No database → the empty store, in-process as before (no worker).
+    // No database → the empty store, in-process as before (no worker) — except for the kernel's worker-only call,
+    // which always goes through the host (the worker answers an absent database with an empty store).
     let hits: KbHit[];
-    if (kb) {
+    if (kb || o.workerOnly) {
       const out = await retrieve<KbHit[]>(req, store, signal, "kb_search", o);
       if (out.kind !== "ok") return { ...outcomeLine(out), hits: [] };
       hits = out.value;
@@ -280,7 +295,7 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
       cwd,
     };
     let rendered: RenderedFetch;
-    if (kb) {
+    if (kb || o.workerOnly) {
       const out = await retrieve<RenderedFetch>(req, store, signal, "kb_get", o);
       if (out.kind !== "ok") return outcomeLine(out);
       rendered = out.value;
@@ -302,7 +317,7 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
     if (fresh.status === "building") return { outcome: "building", nodes: [], status: BUILDING_LINE };
     const depth = args.depth ?? 2;
     let nodes: unknown[];
-    if (kb && o.workerOnly) {
+    if (o.workerOnly) {
       // The kernel's read runs in the shared worker (the `fetch` op's `neighbors` variant); `kb_neighbors` keeps its in-process read.
       const out = await retrieve<unknown[]>({ op: "fetch", dbPath: cfg.dbAbsPath, neighbors: { node: args.node, depth } }, store, signal, "kb_neighbors", o);
       if (out.kind !== "ok") return { ...outcomeLine(out), nodes: [] };
@@ -528,7 +543,7 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
         return { content: [{ type: "text", text: r.text }], details: r.details as Record<string, unknown> };
       }
       const docType = ["doc", "agents", "source-md"].includes(params.doc_type as string) ? params.doc_type : undefined;
-      const r = await docsSearch({ query, limit, docType: docType as string | undefined }, { cwd, signal });
+      const r = await docsSearch({ query, limit, docType: docType as string | undefined }, { cwd, signal, owner: sessionManagerOf(ctx) });
       const json = fmt === "json";
       if (r.outcome !== "ok" && r.outcome !== "stale") return statusResult(r.outcome, r.status ?? "", { hits: 0 }, json);
       // Status line in the MODEL-facing text (details is rendering-only); the
@@ -594,7 +609,7 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
         const r = await gitScope.get({ path: String(params.path ?? "") }, { cwd });
         return { content: [{ type: "text", text: r.text }], details: r.details as Record<string, unknown> };
       }
-      const r = await docsGet({ path: String(params.path ?? ""), section: params.section }, { cwd, signal });
+      const r = await docsGet({ path: String(params.path ?? ""), section: params.section }, { cwd, signal, owner: sessionManagerOf(ctx) });
       if (r.outcome === "building") return textResult(r.status ?? "", { found: false, suppressedSections: 0, stale: true });
       if (!r.rendered) return statusResult(r.outcome as "cancelled" | "timeout" | "failed", r.status ?? "", { found: false });
       const stale = r.outcome === "stale";

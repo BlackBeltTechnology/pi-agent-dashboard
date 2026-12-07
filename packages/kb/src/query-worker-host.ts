@@ -338,7 +338,8 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
     spawn();
   }
 
-  function run<T>(msg: { op: string; dbPath?: string; [k: string]: unknown }, opts: RunOptions<T>): Promise<QueryOutcome<T>> {
+  /** `closeBarrier`: a close for a worker that already exists ignores the retrieval switch, which only picks where NEW work runs. */
+  function run<T>(msg: { op: string; dbPath?: string; [k: string]: unknown }, opts: RunOptions<T>, closeBarrier = false): Promise<QueryOutcome<T>> {
       if (opts.signal?.aborted) return Promise.resolve({ kind: "cancelled" });
       // a database held shut for deletion is never opened (the close barrier itself is exempt)
       if (msg.dbPath && msg.op !== "close" && held.has(msg.dbPath)) return Promise.resolve({ kind: "cancelled" });
@@ -356,7 +357,7 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
         };
         const useWorker = o.useWorker ?? process.env.KB_QUERY_WORKER !== "0";
         // the fallback warning says retrieval runs in-process: only true without `workerOnly`
-        if (!useWorker) {
+        if (!useWorker && !(closeBarrier && live)) {
           if (!opts.workerOnly) warnFallback("disabled");
           runInProcess(r, "disabled");
           return;
@@ -395,7 +396,7 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
       if (copts.hold) held.add(dbPath);
       // No live worker and nothing queued: no handle to close. Otherwise a serial barrier behind every
       // earlier request; a worker lacking the op (or an unavailable one) just settles it.
-      if (live || queue.length) await run({ op: "close", dbPath }, { inProcess: () => undefined, label: "close" }).catch(() => {});
+      if (live || queue.length) await run({ op: "close", dbPath }, { inProcess: () => undefined, label: "close" }, true).catch(() => {});
       await abandonedExited();
     },
     unhold(dbPath: string): void {

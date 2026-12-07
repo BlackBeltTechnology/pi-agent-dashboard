@@ -43,7 +43,7 @@ function load(registerSlot?: (sm: object, slot: object) => void) {
     registerTool: (t: Tool & { name: string }) => tools.set(t.name, t),
     on: (ev: string, h: Handler) => handlers.set(ev, [...(handlers.get(ev) ?? []), h]),
   } as never);
-  return { search: tools.get("kb_search")!, handlers, registerSlot };
+  return { search: tools.get("kb_search")!, get: tools.get("kb_get")!, handlers, registerSlot };
 }
 
 let fixture: string;
@@ -111,6 +111,36 @@ describe("X8: a child's shutdown does not cancel the parent's queries", () => {
     expect(spy.workers).toHaveLength(1); // the same worker instance served both
     expect(spy.workers[0].exited).toBe(false);
     expect(queryWorkerHost()).toBeDefined();
+  }, 30_000);
+
+  it("the child's own direct kb_search and kb_get (queued, owner = its session) are cancelled by its shutdown; the parent's direct calls keep their worker", async () => {
+    const real = createQueryWorkerHost({ workerUrl: BLOCKING, useWorker: true, workerData: { block: { op: "search", releaseFile, first: 1 } } });
+    host = real;
+    setQueryWorkerHost({ ...real, release: (o) => (recorded.release.push(o), real.release(o)), shutdown: () => (recorded.shutdown++, real.shutdown()) });
+    const parentSm = {};
+    const childSm = {};
+    const parent = load();
+    const child = load();
+    const pctx = { cwd: fixture, sessionManager: parentSm };
+    const cctx = { cwd: fixture, sessionManager: childSm };
+
+    const p1 = parent.search.execute("i", { query: "token rotation" }, undefined, undefined, pctx); // in flight, blocked in the worker
+    await sleep(300);
+    const cSearch = child.search.execute("i", { query: "token rotation" }, undefined, undefined, cctx); // queued, owner = child session
+    const cGet = child.get.execute("i", { path: "guide-0.md" }, undefined, undefined, cctx); // queued, owner = child session
+    const p2 = parent.search.execute("i", { query: "token guide" }, undefined, undefined, pctx); // queued
+    await sleep(100);
+
+    for (const h of child.handlers.get("session_shutdown") ?? []) await h({}, cctx);
+    expect(recorded.release).toEqual([childSm]);
+    for (const r of await Promise.all([cSearch, cGet])) expect(r.content[0].text).toBe(CANCELLED_LINE);
+
+    writeFileSync(releaseFile, ""); // unblock the worker
+    for (const r of await Promise.all([p1, p2])) {
+      expect(r.content[0].text).not.toBe(CANCELLED_LINE);
+      expect(r.details.hits).toBeGreaterThan(0);
+    }
+    expect(spy.workers).toHaveLength(1);
   }, 30_000);
 
   it("a session_shutdown with no session identity keeps the process-wide shutdown (bare embedders)", async () => {

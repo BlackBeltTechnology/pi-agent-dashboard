@@ -110,3 +110,45 @@ describe("neighbours through the worker", () => {
     expect(r.nodes.length).toBeGreaterThan(0);
   });
 });
+
+describe("no docs database (review finding B7)", () => {
+  const LINE = "kb: retrieval unavailable (query worker disabled)";
+  /** A cwd whose config names no readable source: no index is ever built, so `getKb` stays undefined. */
+  const emptyCwd = () => {
+    const d = mkdtempSync(join(tmpdir(), "kb-docs-noindex-"));
+    mkdirSync(join(d, ".pi", "dashboard"), { recursive: true });
+    writeFileSync(join(d, ".pi", "dashboard", "knowledge_base.json"), JSON.stringify({ sources: [{ ref: "missing-docs" }], dbPath: ".pi/dashboard/kb/index.db" }));
+    return d;
+  };
+
+  it("the worker-only providers give the unavailable verdict instead of reading the empty store on the session thread", async () => {
+    process.env.KB_QUERY_WORKER = "0";
+    useHost(queryWorkerHost());
+    const d = emptyCwd();
+    try {
+      expect(await providers.docsSearch({ query: "token" }, { cwd: d })).toMatchObject({ outcome: "failed", hits: [], status: LINE });
+      expect(await providers.docsGet({ path: "auth.md" }, { cwd: d })).toMatchObject({ outcome: "failed", status: LINE });
+      expect(await providers.docsNeighbors({ node: "auth.md" }, { cwd: d })).toMatchObject({ outcome: "failed", nodes: [], status: LINE });
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+  });
+
+  it("with a worker, the providers post their request (worker-only, owner = the session) and the tools keep the in-process empty store", async () => {
+    process.env.KB_QUERY_WORKER = "1";
+    useHost(createQueryWorkerHost({ useWorker: true }));
+    const d = emptyCwd();
+    try {
+      expect(await providers.docsSearch({ query: "token" }, { cwd: d })).toMatchObject({ outcome: "ok", hits: [] });
+      expect(await providers.docsGet({ path: "auth.md" }, { cwd: d })).toMatchObject({ outcome: "ok" });
+      expect(await providers.docsNeighbors({ node: "auth.md" }, { cwd: d })).toMatchObject({ outcome: "ok", nodes: [] });
+      expect(calls.map((c) => c.msg.op)).toEqual(["search", "fetch", "fetch"]);
+      for (const c of calls) expect(c.opts).toMatchObject({ workerOnly: true, owner: sm });
+      calls.length = 0;
+      await tools.get("kb_search")!.execute("id", { query: "token" }, undefined, undefined, { cwd: d });
+      expect(calls).toHaveLength(0); // the standalone tool: in-process, no worker request
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+  });
+});

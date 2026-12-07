@@ -103,7 +103,11 @@ export function resolveRepo(cwd: string, cfg: GitConfig, deps: GitScopeDeps): Re
   let remoteUrl: string | null = null;
   try {
     remoteUrl = deps.git(["remote", "get-url", cfg.remote], cwd).trim() || null;
-  } catch { /* no such remote */ }
+  } catch (e) {
+    // a timed-out probe says nothing about the remote: reading it as "no remote" would purge the cached forge rows
+    if ((e as GitExecError).code === "ETIMEDOUT") return { ok: false, kind: "unavailable", reason: "git probe timed out" };
+    /* no such remote */
+  }
   const dir = join(deps.baseDir, repoKey);
   return { ok: true, repo: { repoKey, commonDir, toplevel, dir, dbPath: join(dir, "index.db"), hintPath: join(dir, "hint"), forge: resolveForge(remoteUrl, cfg) } };
 }

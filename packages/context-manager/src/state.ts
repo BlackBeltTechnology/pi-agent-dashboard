@@ -6,7 +6,7 @@
 //   - the kernel's tools are registered only when `active`: in `session_start`, or on the
 //     lazy first computation when `session_start` never ran (an SDK child created without
 //     `bindExtensions`; pi accepts `registerTool` there and the tool is in that run's
-//     loadout). They are removed from the active set on refusal.
+//     loadout). Refusal removes those that are still the kernel's own (by recorded identity, not by name) from the active set.
 // `ownsTool(name)` compares the current `getAllTools()` entry for `name` with the
 // `{source, path}` recorded right after the kernel registered it (reference
 // equality on the `parameters` object); no package name is matched.
@@ -70,13 +70,18 @@ export const getSessionState = (sessionManager: object): ActivationState | undef
 /** The refusal of a session: the old package and tool source that caused it. */
 export const getSessionRefusal = (sessionManager: object): Overlap | undefined => sessions.get(sessionManager)?.refusal;
 
+/** True when the current registration of `name` in `s` is the kernel's own, recorded right after it registered it. */
+function ownsIn(s: Session, name: string): boolean {
+  const own = s.own.get(name);
+  if (!own) return false;
+  const current = s.pi.getAllTools().find((t) => t.name === name)?.sourceInfo;
+  return current?.source === own.source && current?.path === own.path;
+}
+
 /** True when the current registration of `name` is the kernel's own, recorded at `session_start`. */
 export function ownsTool(sessionManager: object, name: string): boolean {
   const s = sessions.get(sessionManager);
-  const own = s?.own.get(name);
-  if (!s || !own) return false;
-  const current = s.pi.getAllTools().find((t) => t.name === name)?.sourceInfo;
-  return current?.source === own.source && current?.path === own.path;
+  return s !== undefined && ownsIn(s, name);
 }
 
 /** `active` → `refused` when an old package's tool is registered. A new epoch key is checked once. */
@@ -94,7 +99,7 @@ function refuse(s: Session, ctx: KernelCtx, overlap: Overlap, transition = false
   s.state = "refused";
   s.refusal = overlap;
   const active = s.pi.getActiveTools();
-  const kept = active.filter((name) => !CONTEXT_TOOL_NAMES.includes(name));
+  const kept = active.filter((name) => !(CONTEXT_TOOL_NAMES.includes(name) && ownsIn(s, name))); // a same-named tool of another extension stays
   if (kept.length !== active.length) s.pi.setActiveTools(kept);
   const where = overlap.path ? ` (${overlap.path})` : "";
   if (reported.get(ctx.sessionManager) === "refused") return; // a reload of a session already reported refused

@@ -20,7 +20,7 @@
 import { execFile } from "node:child_process"; // ban:child_process-ok (context-manager is self-contained like kb; one argv-only `git rev-parse --show-toplevel`, no pi-dashboard-shared dep)
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, unlinkSync, utimesSync, writeSync } from "node:fs";
 import { homedir, hostname } from "node:os";
-import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
   BUILDING_LINE,
   beginForcedSource,
@@ -110,6 +110,7 @@ const LESSONS_DB_PARTS = [".pi", "dashboard", "context_manager", "lessons.db"] a
 const BUILD_CLAIM_SUFFIX = ".build-claim";
 const CLAIM_LIVE_MS = 30_000;
 const CLAIM_TOUCH_MS = 10_000;
+const TAKEOVER_LOCK_STALE_MS = 5000;
 const SHUTDOWN_CLOSE_CAP_MS = 2000;
 const REINDEX_DEBOUNCE_MS = 500;
 const BUSY_BACKOFF_START_MS = 25;
@@ -158,16 +159,26 @@ const lessonsRootDirs = (root: string): LessonsRoot[] => [
 interface LessonsTarget {
   root: string;
   db: string;
-  /** The configured roots: those whose directory exists (canonical paths). */
+  /** The configured roots: those whose path is a directory (canonical paths). */
   dirs: LessonsRoot[];
+  /** Root ids whose path is confirmed absent (`ENOENT`/`ENOTDIR`): their indexed rows are dropped. Unreadable ≠ removed. */
+  gone: LessonsRoot["id"][];
+}
+/** A root path's state: a directory, confirmed absent, or unknown (an unreadable path is neither). */
+function rootState(dir: string): "dir" | "gone" | "unknown" {
+  try {
+    return statSync(dir).isDirectory() ? "dir" : "gone"; // a regular file is no lessons root
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException)?.code;
+    return code === "ENOENT" || code === "ENOTDIR" ? "gone" : "unknown";
+  }
 }
 /** The lessons target of a cwd; `dirs` is empty when the scope is not configured. */
 async function lessonsTarget(cwd: string): Promise<LessonsTarget> {
   const root = await resolveRoot(cwd);
-  const dirs = lessonsRootDirs(root)
-    .filter((d) => existsSync(d.dir))
-    .map((d) => ({ ...d, dir: realOrSelf(d.dir) }));
-  return { root, db: lessonsDb(root), dirs };
+  const states = lessonsRootDirs(root).map((d) => ({ d, state: rootState(d.dir) }));
+  const dirs = states.filter((x) => x.state === "dir").map(({ d }) => ({ ...d, dir: realOrSelf(d.dir) }));
+  return { root, db: lessonsDb(root), dirs, gone: states.filter((x) => x.state === "gone").map(({ d }) => d.id) };
 }
 
 // --- build claim ---
@@ -208,29 +219,80 @@ function liveForeignClaim(db: string, now = Date.now()): Claim | null {
   if (claim.hostname === hostname() && (claim.pid === process.pid || !isProcessAlive(claim.pid))) return null;
   return claim;
 }
-/** Take the claim (exclusive create); a stale claim is removed and re-claimed. */
-function acquireClaim(db: string): { mine: true } | { mine: false; pid: number } {
+const claimBody = (): string => JSON.stringify({ pid: process.pid, hostname: hostname(), startedAt: Date.now() } satisfies Claim);
+/** Exclusive create of `path` holding `body`; false when it already exists. */
+function createExclusive(path: string, body: string): boolean {
+  try {
+    const fd = openSync(path, "wx");
+    try {
+      writeSync(fd, body);
+    } finally {
+      closeSync(fd);
+    }
+    return true;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException)?.code !== "EEXIST") throw e;
+    return false;
+  }
+}
+type Acquired = { mine: true } | { mine: false; pid: number };
+/** Another contender holds `lock`: a crashed one's (older than 5 s) is removed (true = retry), a live one's is respected. */
+function lockIsStale(lock: string): boolean {
+  try {
+    if (Date.now() - statSync(lock).mtimeMs <= TAKEOVER_LOCK_STALE_MS) return false;
+    unlinkSync(lock);
+    return true;
+  } catch {
+    return false;
+  }
+}
+/** Under `lock`: re-check the claim (it may have been replaced since the first look), then replace it. `null` = lost the create. */
+function replaceStale(db: string, path: string): Acquired | null {
+  const now = liveForeignClaim(db);
+  if (now) return { mine: false, pid: now.pid };
+  try {
+    unlinkSync(path);
+  } catch {}
+  return createExclusive(path, claimBody()) ? { mine: true } : null;
+}
+/** The stale-claim takeover under `<claim>.takeover`: `"retry"` after a crashed contender's lock was removed, `null` when the create was lost. */
+function takeOver(db: string, path: string, lock: string): Acquired | "retry" | null {
+  if (!createExclusive(lock, String(process.pid))) return lockIsStale(lock) ? "retry" : { mine: false, pid: readClaim(path)?.pid ?? 0 }; // else another contender is replacing it
+  try {
+    return replaceStale(db, path);
+  } finally {
+    try {
+      unlinkSync(lock);
+    } catch {}
+  }
+}
+/**
+ * Take the claim (exclusive create). A stale claim is replaced only under `<claim>.takeover` (exclusive create, held
+ * for a synchronous section only, so a lock older than 5 s is a crashed contender's): the claim is re-checked
+ * under the lock, so a contender that lost the race never unlinks the claim a faster one just created.
+ */
+function acquireClaim(db: string): Acquired {
   const path = claimPath(db);
   mkdirSync(dirname(db), { recursive: true });
   for (let i = 0; i < 3; i++) {
-    try {
-      const fd = openSync(path, "wx");
-      try {
-        writeSync(fd, JSON.stringify({ pid: process.pid, hostname: hostname(), startedAt: Date.now() } satisfies Claim));
-      } finally {
-        closeSync(fd);
-      }
-      return { mine: true };
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException)?.code !== "EEXIST") throw e;
-      const live = liveForeignClaim(db);
-      if (live) return { mine: false, pid: live.pid };
-      try {
-        unlinkSync(path);
-      } catch {}
-    }
+    if (createExclusive(path, claimBody())) return { mine: true };
+    const live = liveForeignClaim(db);
+    if (live) return { mine: false, pid: live.pid };
+    const done = takeOver(db, path, `${path}.takeover`);
+    if (done !== "retry" && done !== null) return done;
   }
   throw new Error("lessons build claim is contended");
+}
+/** Keep the claim live (10 s touch) until the returned function is called. */
+function startClaimBeat(db: string): () => void {
+  const beat = setInterval(() => {
+    try {
+      const now = new Date();
+      utimesSync(claimPath(db), now, now);
+    } catch {}
+  }, CLAIM_TOUCH_MS);
+  beat.unref?.();
+  return () => clearInterval(beat);
 }
 function releaseClaim(db: string): void {
   const path = claimPath(db);
@@ -273,8 +335,10 @@ interface Shared {
   /** A write happened since the running/last job started, or a pass was deferred/failed/aborted: the next trigger or search reindexes. */
   dirty: boolean;
   pending?: { timer: ReturnType<typeof setTimeout>; owners: Set<object> };
-  /** A purge is deleting the directory: searches resolve `cancelled` and nothing reopens the db. */
-  purging: boolean;
+  /** Purges queued or running: while above 0 searches resolve `cancelled` and nothing reopens the db. */
+  purging: number;
+  /** Tail of the local purge queue (purges of one db run one at a time: the worker hold is not counted). */
+  purgeTail: Promise<unknown>;
 }
 interface Session {
   /** Databases this session touched (what its shutdown releases). */
@@ -292,7 +356,7 @@ function sharedFor(root: string): Shared {
   const db = lessonsDb(root);
   let sh = shareds.get(db);
   if (!sh) {
-    sh = { db, root, dirty: false, purging: false };
+    sh = { db, root, dirty: false, purging: 0, purgeTail: Promise.resolve() };
     shareds.set(db, sh);
   }
   return sh;
@@ -326,13 +390,7 @@ const warnInstallFailure = (line: string): void => {
 async function runBuild(sh: Shared, signal: AbortSignal): Promise<JobEnd> {
   const claim = acquireClaim(sh.db);
   if (!claim.mine) return { kind: "foreign", pid: claim.pid };
-  const beat = setInterval(() => {
-    try {
-      const now = new Date();
-      utimesSync(claimPath(sh.db), now, now);
-    } catch {}
-  }, CLAIM_TOUCH_MS);
-  beat.unref?.();
+  const stopBeat = startClaimBeat(sh.db);
   try {
     if (existsSync(sh.db)) return { kind: "done" }; // another process installed it while we claimed
     const { dirs } = await lessonsTarget(sh.root);
@@ -350,20 +408,29 @@ async function runBuild(sh: Shared, signal: AbortSignal): Promise<JobEnd> {
   } catch (e) {
     return signal.aborted || e instanceof KbIndexAborted ? { kind: "aborted" } : { kind: "failed", error: asError(e) };
   } finally {
-    clearInterval(beat);
+    stopBeat();
     releaseClaim(sh.db);
   }
 }
 
+/** A confirmed-removed root keeps no searchable rows (`dropRoot` needs a complete (root,path)→chunk map). */
+function dropGoneRoots(store: SqliteFtsStore, gone: readonly string[]): void {
+  const indexed = store.listRoots();
+  const drop = gone.filter((id) => indexed.includes(id));
+  if (drop.length) store.reconcileChunkMap();
+  for (const id of drop) store.dropRoot(id);
+}
+
 /** One incremental pass over the existing db, write handle with `busy_timeout` 0. */
 async function reindexOnce(sh: Shared, signal: AbortSignal): Promise<void> {
-  const { dirs } = await lessonsTarget(sh.root);
+  const { dirs, gone } = await lessonsTarget(sh.root);
   if (!dirs.length) return;
   const cfg = loadConfig(sh.root);
   let store: SqliteFtsStore | undefined;
   try {
     store = new SqliteFtsStore(sh.db, { busyTimeoutMs: 0 });
     store.init();
+    dropGoneRoots(store, gone);
     let failure: unknown;
     for (const d of dirs) {
       try {
@@ -494,7 +561,7 @@ async function ensureFresh(sh: Shared, call: ScopeCall, mode: "always" | "if-emp
   const { owner, signal } = call;
   const ses = sessionOf(owner);
   ses.dbs.add(sh.db);
-  if (signal?.aborted || sh.purging) return { status: "cancelled" };
+  if (signal?.aborted || sh.purging > 0) return { status: "cancelled" };
   if (sh.pending) {
     clearTimeout(sh.pending.timer); // a debounced reindex is pending: read-after-write runs it now
     sh.pending = undefined;
@@ -509,7 +576,7 @@ async function ensureFresh(sh: Shared, call: ScopeCall, mode: "always" | "if-emp
     const { wait, end } = await waitJob(job, Math.max(0, budget - (Date.now() - t0)), signal);
     if (wait !== "done") return verdict(wait, end, sh.db);
     ses.synced.add(sh.db);
-    if (!sh.dirty || sh.purging || Date.now() - t0 >= budget) return { status: "fresh" }; // else a write landed during the pass
+    if (!sh.dirty || sh.purging > 0 || Date.now() - t0 >= budget) return { status: "fresh" }; // else a write landed during the pass
   }
 }
 
@@ -668,7 +735,7 @@ export async function searchScope(scope: Exclude<ScopeName, "git">, args: ScopeS
 
 const isUnder = (path: string, dir: string): boolean => {
   const rel = relative(dir, path);
-  return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
+  return rel !== "" && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
 };
 
 /** `tool_result`: a markdown `write`/`edit` under a lessons root schedules a debounced reindex (a search runs it at once). */
@@ -689,7 +756,7 @@ export async function lessonsOnToolResult(event: Record<string, unknown>, ctx: K
     const timer = setTimeout(() => {
       sh.pending = undefined;
       const [first] = owners;
-      if (!sh.job && sh.dirty && first && !sh.purging) startJob(sh, first);
+      if (!sh.job && sh.dirty && first && sh.purging === 0) startJob(sh, first);
     }, REINDEX_DEBOUNCE_MS);
     timer.unref?.();
     sh.pending = { timer, owners };
@@ -746,33 +813,49 @@ export interface PurgeResult {
 }
 
 /**
- * The only delete path: refuse while a live foreign claim exists; abort this process's build/reindex, close the
- * write handle, `await closeDb(db, { hold: true })` (no time cap), remove `<root>/.pi/dashboard/context_manager/`, `unhold`.
+ * The only delete path. Local purges of one db run one at a time. Each takes the build claim (exclusive create or a
+ * locked stale takeover, heartbeat) before it touches anything and holds it through the delete, so a build in
+ * another process cannot start meanwhile and a live foreign claim refuses the purge. Then: abort this process's
+ * build/reindex, `await closeDb(db, { hold: true })` (no time cap), remove `<root>/.pi/dashboard/context_manager/`, `unhold`.
  */
-export async function purgeLessons(root: string): Promise<PurgeResult> {
-  const canonical = realOrSelf(root);
-  const db = lessonsDb(canonical);
-  const foreign = liveForeignClaim(db);
-  if (foreign) return { purged: false, text: `(lessons purge refused: build in progress in pid ${foreign.pid})` };
-  const sh = sharedFor(canonical);
+export function purgeLessons(root: string): Promise<PurgeResult> {
+  const sh = sharedFor(realOrSelf(root));
+  sh.purging++; // from the call on: searches are `cancelled` and nothing reopens the db
+  const run = sh.purgeTail.then(() => purgeOnce(sh));
+  sh.purgeTail = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run.finally(() => {
+    sh.purging--;
+  });
+}
+
+async function purgeOnce(sh: Shared): Promise<PurgeResult> {
+  const { db } = sh;
   const host = queryWorkerHost();
   const dir = dirname(db);
-  sh.purging = true;
+  const foreign = liveForeignClaim(db); // refuse before touching this process's own work
+  if (foreign) return { purged: false, text: `(lessons purge refused: build in progress in pid ${foreign.pid})` };
+  if (sh.pending) {
+    clearTimeout(sh.pending.timer);
+    sh.pending = undefined;
+  }
+  if (sh.job) {
+    sh.job.controller.abort();
+    await sh.job.promise; // its waiters get `cancelled`; the write handle and its claim are released when it unwinds
+  }
+  const claim = acquireClaim(db);
+  if (!claim.mine) return { purged: false, text: `(lessons purge refused: build in progress in pid ${claim.pid})` };
+  const stopBeat = startClaimBeat(db);
   try {
-    if (sh.pending) {
-      clearTimeout(sh.pending.timer);
-      sh.pending = undefined;
-    }
-    if (sh.job) {
-      sh.job.controller.abort();
-      await sh.job.promise; // its waiters get `cancelled`; the write handle is closed when it unwinds
-    }
     await host.closeDb(db, { hold: true });
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true }); // takes the claim file with it: a builder may claim again once this returns
     sh.dirty = false;
     return { purged: true, path: dir, text: `removed ${dir}` };
   } finally {
+    stopBeat();
+    releaseClaim(db); // only when the delete failed and the claim is still ours
     host.unhold(db);
-    sh.purging = false;
   }
 }

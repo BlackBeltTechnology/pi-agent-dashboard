@@ -13,6 +13,7 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { REGISTRY_KEY } from "../registry.js";
 import { lessonsDb, searchScope } from "../scopes.js";
+import { getSessionState } from "../state.js";
 import { kernelExtension } from "./helpers/chassis-fixtures.js";
 import { createFakePi } from "./helpers/fake-pi.js";
 import { kbFake } from "./helpers/kb-rig.js";
@@ -143,4 +144,32 @@ describe("X2: shutdown releases lessons.db, bounded", () => {
     expect(host.rec.shutdown).toBe(0);
     expect(existsSync(rig.db)).toBe(true); // neither case deletes anything
   }, 30_000);
+});
+
+describe("B4: a session that became refused still cleans up lessons on shutdown", () => {
+  it("active → lessons search → refusal → shutdown: release(owner) and the close of lessons.db happen", async () => {
+    writeLesson(rig, "a.md", "shutquark lesson: refused sessions clean up too");
+    let register: (() => void) | undefined;
+    const hermes = {
+      name: "hermes",
+      sourceInfo: { source: "npm:pi-hermes-memory@0.9.9", path: "/nowhere/hermes/index.ts", origin: "package" as const },
+      factory: (pi: unknown) => {
+        register = () => (pi as { registerTool: (t: Record<string, unknown>) => void }).registerTool({ name: "memory_search", description: "m", parameters: {} });
+      },
+    };
+    const fake = createFakePi({ cwd: rig.root, extensions: [hermes, kernelExtension(rig.loadDir)] });
+    await fake.start();
+    const host = installRecordingHost();
+    const owner = fake.ctx.sessionManager;
+    expect((await searchScope("lessons", { query: "shutquark" }, call(rig, owner))).outcome).toBe("ok"); // the worker caches a handle
+    register?.(); // an old package appears
+    await fake.beforeAgentStart({ messageType: "user", prompt: "hi" });
+    expect(getSessionState(owner)).toBe("refused");
+
+    await fake.emit("session_shutdown", { reason: "quit" });
+    expect(host.rec.release).toEqual([owner]);
+    expect(host.rec.closeDb).toEqual([{ db: lessonsDb(rig.root), opts: undefined }]); // no `hold`
+    expect(host.rec.log.slice(-2)).toEqual(["closeDb", "acked"]);
+    expect(host.rec.shutdown).toBe(0);
+  });
 });

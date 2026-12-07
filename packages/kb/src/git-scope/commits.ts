@@ -129,6 +129,8 @@ export interface IngestArgs {
   lease: GitLease;
   link: LinkCtx;
   signal: AbortSignal;
+  /** A fingerprint the caller already took (one probe pair per search call); absent = take one. */
+  fingerprint?: Fingerprint;
 }
 export interface IngestResult {
   indexed: number;
@@ -238,7 +240,7 @@ function walk(a: IngestArgs, tips: string[], recorded: string[], first: boolean)
 
 /** Bring the commit index up to the repository's current tips. No-op when the fingerprint is unchanged. */
 export async function ingestCommits(a: IngestArgs): Promise<IngestResult> {
-  const { fp, tips } = fingerprint(a.deps, a.cwd);
+  const { fp, tips } = a.fingerprint ?? fingerprint(a.deps, a.cwd);
   const read = <T>(key: string) => a.store.read!((db) => metaJson<T>(db, key));
   const storedFp = a.store.read!((db) => metaGet(db, "commits.fingerprint"));
   if (storedFp === fp) return { indexed: 0, reset: false };

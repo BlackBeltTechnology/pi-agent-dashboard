@@ -184,11 +184,11 @@ async function run(hook: ChassisHook, mine: Entry | undefined, entries: readonly
   return result ?? dispatched;
 }
 
-/** One `pi.on` per hook of `CHASSIS_HOOKS`. `onShutdown` runs after a `session_shutdown` dispatch, whatever the state. */
+/** One `pi.on` per hook of `CHASSIS_HOOKS`. `onShutdown` runs (and is awaited) after a `session_shutdown` dispatch, whatever the state. */
 export function registerChassis(
   pi: { on: (event: string, handler: (event: never, ctx: never) => unknown) => void },
   gate: ChassisGate,
-  onShutdown?: (sessionManager: object) => void,
+  onShutdown?: (sessionManager: object) => void | Promise<void>,
   own: OwnHandlers = {},
 ): void {
   for (const hook of CHASSIS_HOOKS) {
@@ -201,7 +201,7 @@ export function registerChassis(
       } finally {
         if (hook === "session_shutdown") {
           stores.delete(ctx.sessionManager);
-          onShutdown?.(ctx.sessionManager);
+          await onShutdown?.(ctx.sessionManager);
         }
       }
     }) as never);

@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "nod
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { GitScopeDeps } from "../git-scope/deps.js";
-import { defaultDeps } from "../git-scope/deps.js";
+import { defaultDeps, GitExecError } from "../git-scope/deps.js";
 import { FakeForge, fakeItem, git, scopeFor, useGitFixture } from "./helpers/git-fixture.js";
 
 const fx = useGitFixture();
@@ -106,6 +106,30 @@ describe("repo resolution", () => {
     expect((await search(scope2, dir, "initial")).text).toContain("initial commit");
     expect(other.requests.length).toBe(1);
     expect(other.requests[0].page).toBe(1);
+  });
+
+  it("B6: a timed-out `remote get-url` is a probe fault, not an absent remote: the cached forge rows survive", async () => {
+    const dir = fx.repo({ remote: "https://github.com/a/r.git" });
+    const forge = new FakeForge();
+    forge.items = [fakeItem("pr", 12, "Quokka feature")];
+    const scope = scopeFor(fx, { adapterFor: () => forge });
+    expect((await search(scope, dir, "quokka")).text).toContain("Quokka feature");
+    await scope.shutdown();
+    const real = defaultDeps().git;
+    const flaky = scopeFor(fx, {
+      adapterFor: () => new FakeForge(),
+      git: (a, c) => {
+        if (a[0] === "remote") throw new GitExecError("spawnSync git ETIMEDOUT", "ETIMEDOUT", "");
+        return real(a, c);
+      },
+    });
+    expect((await flaky.search({ query: "quokka" }, { cwd: dir }, { probeTimeoutMs: 500 })).text).toBe("(git scope unavailable: git probe timed out)");
+    await flaky.shutdown();
+    const after = scopeFor(fx, { adapterFor: () => new FakeForge() });
+    expect((await search(after, dir, "quokka")).text).toContain("Quokka feature");
+    // a remote that is genuinely absent still reads as "no remote" and drops the forge cache
+    git(dir, "remote", "remove", "origin");
+    expect((await search(scopeFor(fx), dir, "quokka")).text).not.toContain("Quokka feature");
   });
 
   it("disabled via config: no git command executes", async () => {

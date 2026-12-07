@@ -48,7 +48,13 @@ export function createKernel(options: KernelOptions = {}): (pi: ExtensionAPI) =>
       tool_result: lessonsOnToolResult as never, // lessons write consumer (K6.1); returns nothing
       session_shutdown: lessonsOnShutdown as never, // release + bounded close of lessons.db (K6.2)
     };
-    registerChassis(pi as unknown as Parameters<typeof registerChassis>[0], gate, (sm) => registry.slots.delete(sm), own);
+    const onShutdown = async (sm: object): Promise<void> => {
+      const active = getSessionState(sm) === "active"; // an active session's own handler already ran
+      registry.slots.delete(sm);
+      // A session that became refused (or never was active) may still hold lessons work and a worker handle: release it too (idempotent).
+      if (!active) await lessonsOnShutdown({}, { sessionManager: sm } as KernelCtx);
+    };
+    registerChassis(pi as unknown as Parameters<typeof registerChassis>[0], gate, onShutdown, own);
     pi.registerCommand("context", {
       description: "Context manager: `/context status`, `/context purge` (delete the lessons index)",
       handler: async (args: string, ctx) => {
