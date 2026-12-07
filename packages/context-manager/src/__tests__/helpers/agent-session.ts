@@ -68,6 +68,8 @@ export interface ModelRequest {
   system: string;
   /** Tools active when the request was made. */
   activeTools: string[];
+  /** Tool names the request's system messages declare (`toolsAdded` replayed with `toolsRemoved`, after pi's hidden-declaration projection). */
+  declared: string[];
   /** The non-system transcript. */
   messages: Record<string, unknown>[];
 }
@@ -104,6 +106,8 @@ export interface Harness {
   /** Wait for an idle, non-compacting session, then reload extensions (`session_shutdown` → factories → `session_start`). */
   reload(): Promise<void>;
   activeTools(): string[];
+  /** The persisted (transcript) system messages: their `toolsAdded` / `toolsRemoved` are what resume replays. */
+  systemMessages(): Record<string, unknown>[];
   /** Tool-result messages of the transcript. */
   toolResults(): { tool: string; text: string; isError: boolean }[];
   /** A new harness resumed from this one's session file (same root and cwd). Dispose this one first. */
@@ -124,6 +128,17 @@ function systemText(message: Record<string, unknown> | undefined): string {
     for (const v of Object.values(sections)) if (typeof v === "string") parts.push(v);
   }
   return parts.join("\n\n");
+}
+
+/** Names declared by the system messages of a request, replayed in order. */
+function declaredTools(messages: Record<string, unknown>[]): string[] {
+  const names = new Set<string>();
+  for (const m of messages) {
+    if (m.role !== "system") continue;
+    for (const t of (m.toolsAdded as { name: string }[] | undefined) ?? []) names.add(t.name);
+    for (const t of (m.toolsRemoved as { name: string }[] | undefined) ?? []) names.delete(t.name);
+  }
+  return [...names];
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
@@ -151,6 +166,7 @@ export async function startHarness(opts: HarnessOptions): Promise<Harness> {
       requests.push({
         system: systemText(hasSystem ? first : undefined),
         activeTools: session ? [...session.getActiveToolNames()] : [],
+        declared: declaredTools(ctx.messages),
         messages: hasSystem ? rest : ctx.messages,
       });
       return typeof step === "function" ? (step as (c: unknown) => unknown)(ctx) : step;
@@ -227,6 +243,7 @@ export async function startHarness(opts: HarnessOptions): Promise<Harness> {
       await live.reload();
     },
     activeTools: () => [...live.getActiveToolNames()],
+    systemMessages: () => live.messages.filter((m) => m.role === "system"),
     toolResults() {
       const out: { tool: string; text: string; isError: boolean }[] = [];
       for (const m of live.messages) {

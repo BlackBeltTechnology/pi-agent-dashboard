@@ -1,13 +1,17 @@
 // Per-session worker release (change: context-manager-kernel, task 8.0c, test-plan #X8): an in-process
 // child's `session_shutdown` calls `release(<its owner>)` and never `shutdown()`, so it cancels none of the
 // parent's queued or in-flight queries; the same worker serves them. The real worker with a blocking seam.
-// The kernel half (a parent `context_search {scope:"docs"}` in flight) needs task 9.10.
+// The kernel half: the parent's `context_search {scope:"docs"}` in flight and queued, beside an in-process child
+// with the kernel and kb-extension (the real kernel from packages/context-manager, over the fake-pi runner).
 // Exemplars: packages/kb/src/__tests__/query-worker-host.test.ts, query-worker-tools.test.ts.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createQueryWorkerHost, type QueryWorkerHost, queryWorkerHost, setQueryWorkerHost } from "@blackbelt-technology/pi-dashboard-kb";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { kernelExtension } from "../../../context-manager/src/__tests__/helpers/chassis-fixtures.js";
+import { createFakePi } from "../../../context-manager/src/__tests__/helpers/fake-pi.js";
+import { kbFake } from "../../../context-manager/src/__tests__/helpers/kb-rig.js";
 import kbExtension from "../extension.js";
 import { CANCELLED_LINE, closeKbForCwd, createReindexState, reindexNow } from "../reindex.js";
 
@@ -119,7 +123,51 @@ describe("X8: a child's shutdown does not cancel the parent's queries", () => {
     expect(recorded.shutdown).toBe(1);
   });
 
-  // Kernel half of #X8: the parent's `context_search {scope:"docs"}` in flight beside the child. Lands with task 9.10
-  // (`src/tools.ts`); the 8.0c task is NOT complete until this is written and passing.
-  it.todo("a parent's context_search {scope:'docs'} in flight survives the child's session_shutdown (needs task 9.10)");
+  // Kernel half of #X8: the parent's `context_search {scope:"docs"}` in flight and queued beside an in-process child.
+  it("a parent's context_search {scope:'docs'} in flight and queued survives the child's session_shutdown: the same worker serves both", async () => {
+    const saved = process.env.PI_CONTEXT_MANAGER;
+    process.env.PI_CONTEXT_MANAGER = "1";
+    const loadDir = mkdtempSync(join(tmpdir(), "kb-shutdown-release-load-"));
+    try {
+      const real = createQueryWorkerHost({ workerUrl: BLOCKING, useWorker: true, workerData: { block: { op: "search", releaseFile, first: 1 } } });
+      host = real;
+      setQueryWorkerHost({ ...real, release: (o) => (recorded.release.push(o), real.release(o)), shutdown: () => (recorded.shutdown++, real.shutdown()) });
+      const parent = createFakePi({ cwd: fixture, extensions: [kernelExtension(loadDir), kbFake()] });
+      const child = createFakePi({ cwd: fixture, extensions: [kernelExtension(loadDir), kbFake()] });
+      await parent.start();
+      await child.start();
+      const childSm = child.ctx.sessionManager;
+      expect(childSm).not.toBe(parent.ctx.sessionManager);
+      type Result = { content: { text: string }[]; details: { hits: number; outcomes: Record<string, string> } };
+      const ask = (fake: typeof parent, query: string) => fake.callTool("context_search", { query, scope: "docs" }) as Promise<Result>;
+
+      const p1 = ask(parent, "token rotation"); // in flight, blocked in the worker
+      await sleep(300);
+      const childCall = ask(child, "token rotation"); // queued, owner = child
+      const p2 = ask(parent, "token guide"); // queued
+      await sleep(100);
+      expect(spy.workers).toHaveLength(1);
+
+      await child.emit("session_shutdown");
+      expect(recorded.release).toEqual([childSm]);
+      expect(recorded.shutdown).toBe(0);
+      const cancelled = await childCall; // its own queued request is gone
+      expect(cancelled.content[0].text).toBe(CANCELLED_LINE);
+      expect(cancelled.details.outcomes).toEqual({ docs: "cancelled" });
+
+      writeFileSync(releaseFile, ""); // unblock the worker
+      const [r1, r2] = await Promise.all([p1, p2]);
+      for (const r of [r1, r2]) {
+        expect(r.content[0].text).not.toBe(CANCELLED_LINE);
+        expect(r.details.outcomes).toEqual({ docs: "ok" });
+        expect(r.details.hits).toBeGreaterThan(0);
+      }
+      expect(spy.workers).toHaveLength(1); // the same worker instance served both
+      expect(spy.workers[0].exited).toBe(false);
+    } finally {
+      if (saved === undefined) delete process.env.PI_CONTEXT_MANAGER;
+      else process.env.PI_CONTEXT_MANAGER = saved;
+      rmSync(loadDir, { recursive: true, force: true });
+    }
+  }, 30_000);
 });
