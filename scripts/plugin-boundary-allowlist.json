@@ -210,5 +210,1862 @@
       "literal": "flow_control",
       "reason": "Recommended-extension catalog data (tool names pi-flows registers)."
     }
+  ],
+  "pluginLiteralRows": [
+    {
+      "file": "packages/client/src/components/connectivity/KnownServersSection.tsx",
+      "literal": "browser",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/components/connectivity/ServerCard.tsx",
+      "literal": "browser",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/components/connectivity/ServerSelector.tsx",
+      "literal": "browser",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/components/connectivity/use-pair-action.ts",
+      "literal": "browser",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/components/packages/AddonsExplainer.tsx",
+      "literal": "goal",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/components/questions/QuestionStack.tsx",
+      "literal": "chat-gateway",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/components/session/SessionCard.tsx",
+      "literal": "kb",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/components/settings/ProviderAddDialog.tsx",
+      "literal": "google-generative-ai",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/components/settings/ProviderAddDialog.tsx",
+      "literal": "google-vertex",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/components/settings/SettingsPanel.tsx",
+      "literal": "google",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/hooks/useMessageHandler.ts",
+      "literal": "roles",
+      "count": 4,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/hooks/useMessageHandler.ts",
+      "literal": "roles_list",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/hooks/useWebSocket.ts",
+      "literal": "browser",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/chat/classify-link.ts",
+      "literal": "google",
+      "count": 3,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/chat/tool-summary.ts",
+      "literal": "kb_search ",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/gateway/gateway-setup.ts",
+      "literal": "browser-auth",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/git/git-api.ts",
+      "literal": "kb",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/i18n/i18n-hu.ts",
+      "literal": "grammar.accept",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/i18n/i18n-hu.ts",
+      "literal": "grammar.applyAll",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/i18n/i18n-hu.ts",
+      "literal": "grammar.checking",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/i18n/i18n-hu.ts",
+      "literal": "grammar.corrections",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/i18n/i18n-hu.ts",
+      "literal": "grammar.dismiss",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/i18n/i18n-hu.ts",
+      "literal": "grammar.err.badResponse",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/i18n/i18n-hu.ts",
+      "literal": "grammar.err.generic",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/i18n/i18n-hu.ts",
+      "literal": "grammar.err.timeout",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/i18n/i18n-hu.ts",
+      "literal": "grammar.err.unconfigured",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/i18n/i18n-hu.ts",
+      "literal": "grammar.err.unreachable",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/i18n/i18n-hu.ts",
+      "literal": "grammar.noIssues",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/i18n/i18n-hu.ts",
+      "literal": "grammar.staleHint",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/i18n/i18n-hu.ts",
+      "literal": "grammar.truncated",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/i18n/i18n-zh-CN.ts",
+      "literal": "grammar.accept",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/i18n/i18n-zh-CN.ts",
+      "literal": "grammar.applyAll",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/i18n/i18n-zh-CN.ts",
+      "literal": "grammar.checking",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/i18n/i18n-zh-CN.ts",
+      "literal": "grammar.corrections",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/i18n/i18n-zh-CN.ts",
+      "literal": "grammar.dismiss",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/i18n/i18n-zh-CN.ts",
+      "literal": "grammar.err.badResponse",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/i18n/i18n-zh-CN.ts",
+      "literal": "grammar.err.generic",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/i18n/i18n-zh-CN.ts",
+      "literal": "grammar.err.timeout",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/i18n/i18n-zh-CN.ts",
+      "literal": "grammar.err.unconfigured",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/i18n/i18n-zh-CN.ts",
+      "literal": "grammar.err.unreachable",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/i18n/i18n-zh-CN.ts",
+      "literal": "grammar.noIssues",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/i18n/i18n-zh-CN.ts",
+      "literal": "grammar.staleHint",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/i18n/i18n-zh-CN.ts",
+      "literal": "grammar.truncated",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/pairing/device-auth.ts",
+      "literal": "browser",
+      "count": 5,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/plugins/embedded-app-shell.ts",
+      "literal": "browser",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/roles/useRolePick.ts",
+      "literal": "roles.pick.levelSkipped",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/roles/useRolePick.ts",
+      "literal": "roles.pick.unassigned",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/roles/useRolePick.ts",
+      "literal": "roles.pick.unavailable",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/server-list-model.ts",
+      "literal": "browser",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/session/card-section-meta.ts",
+      "literal": "kb",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/client/src/lib/session/session-grouping.ts",
+      "literal": "automation",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/bridge-context.ts",
+      "literal": "roles",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/bridge-handlers/dispatch.ts",
+      "literal": "browser",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/bridge-handlers/dispatch.ts",
+      "literal": "roles_list",
+      "count": 6,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/bridge-handlers/dispatch.ts",
+      "literal": "roles:get-all",
+      "count": 6,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/bridge-handlers/dispatch.ts",
+      "literal": "roles:preset-delete",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/bridge-handlers/dispatch.ts",
+      "literal": "roles:preset-load",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/bridge-handlers/dispatch.ts",
+      "literal": "roles:preset-save",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/bridge-handlers/dispatch.ts",
+      "literal": "roles:remove",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/bridge-handlers/dispatch.ts",
+      "literal": "roles:set",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/bridge-handlers/lifecycle.ts",
+      "literal": "mcp-server",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/bridge-handlers/lifecycle.ts",
+      "literal": "roles_list",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/bridge-handlers/lifecycle.ts",
+      "literal": "roles:get-all",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/bridge.ts",
+      "literal": "mcp-server",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/browser-tool.ts",
+      "literal": "browser",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/btw-controller.ts",
+      "literal": "browser",
+      "count": 3,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/command-handler.ts",
+      "literal": "team: skill file left the granted root",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/command-handler.ts",
+      "literal": "team: skill file too large",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/default-model-apply.ts",
+      "literal": "roles",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/project-init/dox-kb-config.ts",
+      "literal": "kb",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/provider-register.ts",
+      "literal": "google",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/provider-register.ts",
+      "literal": "google-generative-ai",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/provider-register.ts",
+      "literal": "google-vertex",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/role-manager.ts",
+      "literal": "roles:get-all",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/role-manager.ts",
+      "literal": "roles:preset-delete",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/role-manager.ts",
+      "literal": "roles:preset-load",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/role-manager.ts",
+      "literal": "roles:preset-save",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/role-manager.ts",
+      "literal": "roles:remove",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/role-manager.ts",
+      "literal": "roles:set",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/extension/src/session-sync.ts",
+      "literal": "mcp-server",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/auth/auth.ts",
+      "literal": "google",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/auth/localhost-guard.ts",
+      "literal": "/api/plugins/google/oauth/remote-callback",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/auth/provider-host-detect.ts",
+      "literal": "google-vertex",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/auth/ws-ticket.ts",
+      "literal": "browser",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/browser-handlers/spawn-choice.ts",
+      "literal": "roles",
+      "count": 3,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/event-wiring.ts",
+      "literal": "roles_list",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/identity/resolver-registry.ts",
+      "literal": "keycloak-resolver",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/identity/ws-message-scope.ts",
+      "literal": "browser_host_connect_result",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/identity/ws-message-scope.ts",
+      "literal": "browser_host_ext_close",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/identity/ws-message-scope.ts",
+      "literal": "browser_host_ext_data",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/identity/ws-message-scope.ts",
+      "literal": "browser_host_ext_open",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/identity/ws-message-scope.ts",
+      "literal": "browser_host_hello",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/identity/ws-message-scope.ts",
+      "literal": "browser_host_register",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/identity/ws-message-scope.ts",
+      "literal": "browser_relay_input",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/identity/ws-message-scope.ts",
+      "literal": "browser_relay_subscribe",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/identity/ws-message-scope.ts",
+      "literal": "browser_relay_unsubscribe",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/identity/ws-message-scope.ts",
+      "literal": "flows_open_ack",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/model-proxy/custom-provider-discovery.ts",
+      "literal": "google-generative-ai",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/package/provider-probe.ts",
+      "literal": "google-generative-ai",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/pairing/browser-gateway.ts",
+      "literal": "flows_open",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/pairing/browser-gateway.ts",
+      "literal": "flows_open:",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/pairing/paired-devices.ts",
+      "literal": "browser",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/pairing/pairing.ts",
+      "literal": "browser",
+      "count": 3,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/pi-agent-settings.ts",
+      "literal": "roles",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/pi/bridge-upgrade-auth.ts",
+      "literal": "browser-origin",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/plugin-event-seam.ts",
+      "literal": "automation",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/plugin-event-seam.ts",
+      "literal": "automation.action.",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/questions/question-stack.ts",
+      "literal": "chat-gateway",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/questions/question-store.ts",
+      "literal": "chat-gateway",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/routes/access-routes.ts",
+      "literal": "kb-source-trust.json",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/routes/git-routes.ts",
+      "literal": "kb",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/routes/pairing-routes.ts",
+      "literal": "browser",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/server.ts",
+      "literal": "automation.action.",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/server.ts",
+      "literal": "browser",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/vault/vault-import.ts",
+      "literal": "system-one",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/server/src/vault/vault-import.ts",
+      "literal": "system-one-auth",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-host-ipc.ts",
+      "literal": "browser-host:cancel-connect",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-host-ipc.ts",
+      "literal": "browser-host:connect",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-host-ipc.ts",
+      "literal": "browser-host:connect-answer",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-host-ipc.ts",
+      "literal": "browser-host:ext-close",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-host-ipc.ts",
+      "literal": "browser-host:ext-event",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-host-ipc.ts",
+      "literal": "browser-host:ext-send",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-host-ipc.ts",
+      "literal": "browser-host:frame",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-host-ipc.ts",
+      "literal": "browser-host:identity",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-host-ipc.ts",
+      "literal": "browser-host:list-consents",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-host-ipc.ts",
+      "literal": "browser-host:revoke-consent",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-host-ipc.ts",
+      "literal": "browser-host:set-target",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-host-ipc.ts",
+      "literal": "browser-host:set-token",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-host-ipc.ts",
+      "literal": "browser-host:sign",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-host-ipc.ts",
+      "literal": "browser-host:tee",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-protocol.ts",
+      "literal": "browser_host_challenge",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-protocol.ts",
+      "literal": "browser_host_connect",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-protocol.ts",
+      "literal": "browser_host_connect_cancel",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-protocol.ts",
+      "literal": "browser_host_connect_result",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-protocol.ts",
+      "literal": "browser_host_ext_close",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-protocol.ts",
+      "literal": "browser_host_ext_data",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-protocol.ts",
+      "literal": "browser_host_ext_open",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-protocol.ts",
+      "literal": "browser_host_hello",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-protocol.ts",
+      "literal": "browser_host_register",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-protocol.ts",
+      "literal": "browser_host_registered",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-protocol.ts",
+      "literal": "browser_host_relay_close",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-protocol.ts",
+      "literal": "browser_host_relay_data",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-protocol.ts",
+      "literal": "browser_host_tee",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-protocol.ts",
+      "literal": "browser_relay_frame",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-protocol.ts",
+      "literal": "browser_relay_input",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-protocol.ts",
+      "literal": "browser_relay_status",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-protocol.ts",
+      "literal": "browser_relay_subscribe",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-protocol.ts",
+      "literal": "browser_relay_unsubscribe",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/browser-protocol.ts",
+      "literal": "roles_list",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/card-sections.ts",
+      "literal": "kb",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/chrome-profiles.ts",
+      "literal": "google-chrome",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/dashboard-plugin/slot-props.ts",
+      "literal": "automation-action-editor",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/dashboard-plugin/slot-types.ts",
+      "literal": "automation-action-editor",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/forbidden-subjects.ts",
+      "literal": "google-chrome",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/grammar-types.ts",
+      "literal": "grammar",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/grammar-types.ts",
+      "literal": "grammar_disabled",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/mcp/verb-tiers.generated.ts",
+      "literal": "flows_control",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/protocol.ts",
+      "literal": "roles_list",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/protocol.ts",
+      "literal": "roles:",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/provider-env-catalog.ts",
+      "literal": "google-vertex",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/question-types.ts",
+      "literal": "chat-gateway",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/recommended-extensions.ts",
+      "literal": "@blackbelt-technology/pi-dashboard-apple-tools",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/recommended-extensions.ts",
+      "literal": "@blackbelt-technology/pi-dashboard-cost-estimator",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/recommended-extensions.ts",
+      "literal": "@blackbelt-technology/pi-dashboard-craft-web-plugin",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/recommended-extensions.ts",
+      "literal": "@blackbelt-technology/pi-dashboard-mcp-client-plugin",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/recommended-extensions.ts",
+      "literal": "@blackbelt-technology/pi-dashboard-obs-studio-plugin",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/recommended-extensions.ts",
+      "literal": "apple-tools",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/recommended-extensions.ts",
+      "literal": "cost-estimator",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/recommended-extensions.ts",
+      "literal": "craft-web",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/recommended-extensions.ts",
+      "literal": "kb_get",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/recommended-extensions.ts",
+      "literal": "kb_neighbors",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/recommended-extensions.ts",
+      "literal": "kb_search",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/recommended-extensions.ts",
+      "literal": "kb_search / kb_neighbors / kb_get (FTS5 knowledge base over repo markdown)",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/recommended-extensions.ts",
+      "literal": "mcp-client",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/recommended-extensions.ts",
+      "literal": "obs-studio",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/recommended-extensions.ts",
+      "literal": "sim",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/recommended-extensions.ts",
+      "literal": "subagents",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/role-schema.ts",
+      "literal": "roles",
+      "count": 4,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/agent-teams/hook-trust",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/agent-teams/openspec-relaunch",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/agent-teams/teams",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/agent-teams/teams/:id",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/agent-teams/teams/:id/members/:name/plan-decision",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/agent-teams/teams/:id/members/:name/stop",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/agent-teams/teams/:id/plans",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/agent-teams/teams/:id/shutdown",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/agent-teams/teams/start",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/agent-teams/templates",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/automation",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/automation/actions",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/automation/create",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/automation/definition",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/automation/git-capable",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/automation/list",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/automation/result",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/automation/run",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/automation/runs",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/automation/stop",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/automation/trigger-kinds",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/automation/update",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/blackhole/bindings/reattach",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/blackhole/config",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/blackhole/session/:id",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/blackhole/status",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/context-mode-settings/config",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/craft-web/csp-report",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/craft-web/prepare/:app",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/craft-web/status",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/craft-web/telemetry",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/gmail/accounts",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/gmail/accounts/:sub",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/gmail/accounts/:sub/filters",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/gmail/accounts/:sub/level",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/gmail/accounts/:sub/reauth",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/gmail/client",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/gmail/setup",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/gmail/setup/run",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/gmail/setup/run/:id",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/gmail/setup/run/:id/continue",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/gmail/setup/run/:id/takeover",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/gmail/state",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/google/accounts",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/google/accounts/:sub",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/google/accounts/:sub/products",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/google/accounts/:sub/reauth",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/google/clients",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/google/clients/:id",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/google/disclosure",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/google/oauth/callback",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/google/oauth/remote-callback",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/google/picker-token",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/google/setup/run",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/google/setup/run/:id",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/google/setup/run/:id/continue",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/google/setup/run/:id/takeover",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/google/state",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/hermes-memory/config",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/obs-studio/:service/record",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/obs-studio/:service/scene",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/obs-studio/:service/screenshot",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/obs-studio/:service/status",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/obs-studio/:service/virtualcam",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/obs-studio/instances",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/skill-atlas/graph",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/team/agents",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/team/agents/:key/conversations",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/team/agents/:key/conversations/:c",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/team/agents/:key/conversations/:c/history",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/team/agents/:key/conversations/:c/restart",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/team/agents/:key/conversations/:c/session",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/team/me",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/team/personas",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/team/personas/:key",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/team/personas/:key/fork",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/team/projects",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/team/projects/:id",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/team/projects/match",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/team/skills",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/team/skills/:name",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/team/skills/:name/impact",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/team/skills/available",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/plugins/team/users",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/server-routes.ts",
+      "literal": "browser",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/session-meta.ts",
+      "literal": "automation",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/types.ts",
+      "literal": "automation",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    }
   ]
 }

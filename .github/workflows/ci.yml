@@ -308,13 +308,30 @@ jobs:
       - name: Assert the built client exists (bundle-budget tests need it)
         if: steps.shard.outputs.empty != 'true'
         run: test -f packages/client/dist/index.html || { echo "::error::packages/client/dist/index.html missing — bundle-budget tests would pass vacuously"; exit 1; }
+      # Plugin-boundary debt only shrinks on pull requests: when this shard runs the real-tree wrapper (or the
+      # selection is not enumerated), the wrapper reads the base allowlist for --debt-base. The base is the
+      # checked-out merge commit's first parent (HEAD^1), the exact snapshot this tree was built from, never the
+      # moving branch tip (a base that paid down debt after the merge would read as growth). The wrapper fails
+      # closed if the read fails. See change: enforce-plugin-boundary-in-ci (D3).
+      - name: Plugin-boundary base allowlist (pull requests)
+        if: github.event_name == 'pull_request' && steps.shard.outputs.empty != 'true'
+        run: |
+          if [ "${{ steps.shard.outputs.enumerated }}" != "true" ] || grep -qxF 'scripts/__tests__/plugin-boundary-real-tree.test.mjs' assigned.txt; then
+            # The shallow checkout holds HEAD's object but not its parents: read parent 1 from it, fetch that SHA.
+            BASE_SHA=$(git cat-file -p HEAD | awk '/^parent /{print $2; exit}')
+            git fetch --no-tags --depth=1 origin "$BASE_SHA"
+            echo "PLUGIN_BOUNDARY_BASE=${BASE_SHA}" >> "$GITHUB_ENV"
+          fi
       - name: vitest (assigned files)
         if: steps.shard.outputs.empty != 'true'
         # The shard runs the slow tier: the selector already decided which slow files are assigned
         # (edited ones on a PR, all on dispatch), and the `--shard` fallback fails open.
         # See change: purge-low-signal-tests (D5).
+        # PLUGIN_BOUNDARY_STRICT: a develop push runs the plugin-boundary gate --strict; red while `fix` debt
+        # remains, by design. See change: enforce-plugin-boundary-in-ci (D1).
         env:
           RUN_SLOW_TESTS: "1"
+          PLUGIN_BOUNDARY_STRICT: ${{ github.event_name == 'push' && '1' || '' }}
         run: |
           if [ "${{ steps.shard.outputs.enumerated }}" = "true" ]; then
             mapfile -t FILES < assigned.txt

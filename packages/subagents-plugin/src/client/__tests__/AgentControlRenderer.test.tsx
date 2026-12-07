@@ -312,3 +312,28 @@ describe("stable row order", () => {
     expect(titles(v)).toEqual(["R1", "R2"]);
   });
 });
+
+// See change: dock-background-roster-rows (test-plan #E9; D3).
+describe("Open disabled reason (#E9)", () => {
+  it("a stated reason wins over openAgentId; a chat row without its agent keeps Not loaded in this view", async () => {
+    const { RosterRow } = await import("../RosterRow.js");
+    setMap(asSub("a1", "Explore", "running"));
+    const row = renderCard(
+      <RosterRow
+        sessionId="s1"
+        view={{ key: "a1", title: "Explore", state: "queued", openAgentId: "a1", openDisabledReason: "Waiting for a slot" }}
+        compact
+      />,
+    );
+    const first = row.getByTestId("roster-open-disabled") as HTMLButtonElement;
+    expect(first.disabled).toBe(true);
+    expect(first.title).toBe("Waiting for a slot");
+    expect(first.getAttribute("aria-label")).toBe("Open subagent Explore: Waiting for a slot");
+    expect(row.queryByTestId("roster-open")).toBeNull();
+    row.unmount();
+    const card = renderControl({ action: "wait" }, { agents: [record("bg-gone", "gone", "Gone", "running")] });
+    const second = card.getByTestId("roster-open-disabled") as HTMLButtonElement;
+    expect(second.disabled).toBe(true);
+    expect(second.title).toBe("Not loaded in this view");
+  });
+});

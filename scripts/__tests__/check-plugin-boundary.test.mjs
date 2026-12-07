@@ -1,6 +1,8 @@
 /**
  * Plugin/core boundary gate (`scripts/check-plugin-boundary.mjs`): tmp-tree
- * scenarios (test-plan #E1-#E8) plus the real-tree assertions (#E9).
+ * scenarios (test-plan #E1-#E8). The real-tree assertions (#E9, E46, X6) live in
+ * `plugin-boundary-real-tree.test.mjs`; the plugin-literal / strict / debt scenarios in
+ * `check-plugin-boundary-literals.test.mjs` (change: enforce-plugin-boundary-in-ci).
  *
  * Every scenario builds a minimal `packages/*` tree in a tmp dir and drives the
  * CLI with `--root`, so the gate's real code path (not a re-implementation) is
@@ -79,7 +81,7 @@ const row = (from, to, kind = "prod", extra = {}) => ({
   to,
   kind,
   reason: "r",
-  disposition: "remove",
+  disposition: "fix",
   removedBy: "2.1",
   ...extra,
 });
@@ -301,7 +303,7 @@ describe("check-plugin-boundary", () => {
         [other]: `import "${pkgName("goal-plugin")}";\n`,
         "packages/shared/src/new.ts": `import "${ROLES}";\n`,
         [ALLOWLIST]: allowlist(
-          row(file, "roles-plugin", "prod", { reason: "keep-a", disposition: "invert", removedBy: "2.1" }),
+          row(file, "roles-plugin", "prod", { reason: "keep-a", disposition: "fix", removedBy: "2.1" }),
           row(other, "goal-plugin", "prod", { reason: "keep-b", disposition: "integration-keep", removedBy: "none" }),
           row("packages/gone.ts", "roles-plugin", "prod", { reason: "stale" }),
         ),
@@ -309,7 +311,7 @@ describe("check-plugin-boundary", () => {
       expect(run(root, ["--write-baseline"]).status).toBe(0);
       const rows = readAllowlist(root).rows;
       expect(rows).toHaveLength(3);
-      expect(rows.find((r) => r.from === file)).toMatchObject({ reason: "keep-a", disposition: "invert", removedBy: "2.1" });
+      expect(rows.find((r) => r.from === file)).toMatchObject({ reason: "keep-a", disposition: "fix", removedBy: "2.1" });
       expect(rows.find((r) => r.from === other)).toMatchObject({ reason: "keep-b", disposition: "integration-keep", removedBy: "none" });
       expect(rows.some((r) => r.from === "packages/gone.ts")).toBe(false);
       expect(rows.find((r) => r.from === "packages/shared/src/new.ts")).toMatchObject({ to: "roles-plugin", kind: "prod" });
@@ -372,54 +374,8 @@ describe("check-plugin-boundary", () => {
     });
   });
 
-  // test-plan #E9
-  describe("real tree", () => {
-    // Ratchet: the baseline was 76 rows (prod 11 / test 34 / pkg 6 / css 25); each Phase-1 inversion
-    // deletes its rows (decouple-plugins-from-core tasks 2.1-2.7, 2.11, 2.12, 2.15). Update the counts WHEN a task
-    // removes rows, never up. Phase 3A (tasks 4.3/4.4): the Agent renderer + its test left core (-2 rows),
-    // the vitest setup file registering the subagents reducer slice is one integration-keep row (+1).
-    // Phase 3B (task 4.10): the server vitest setup file registering the slice + Agent finalizer is one more (+1).
-    // externalize-flows-and-subagents task 5.6: the 5 integration-keep rows targeting flows/subagents are deleted (-5);
-    // the moved flows→automation test adds its own row (+1) — that row lives with the flows package, so the
-    // removal tree (no `packages/flows-plugin`) carries 20 rows (`make-removal-tree.mjs` drops it).
-    const MOVED_FLOWS_TEST = "packages/flows-plugin/src/__tests__/flows-run-finalizes-on-forwarded-completion.test.ts";
-    const flowsRow = fs.existsSync(path.join(REPO_ROOT, MOVED_FLOWS_TEST)) ? 1 : 0;
-    it(`is green with ${20 + flowsRow} rows (prod 0 / test ${19 + flowsRow} / pkg 1 / css 0)`, () => {
-      const r = spawnSync(process.execPath, [SCRIPT], { cwd: REPO_ROOT, encoding: "utf8" });
-      expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
-      const rows = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, ALLOWLIST), "utf8")).rows;
-      const count = (k) => rows.filter((x) => x.kind === k).length;
-      expect({ total: rows.length, prod: count("prod"), test: count("test"), pkg: count("pkg"), css: count("css") }).toEqual({
-        total: 20 + flowsRow,
-        prod: 0,
-        test: 19 + flowsRow,
-        pkg: 1,
-        css: 0,
-      });
-    });
-
-    it("every real row is fully annotated; integration-keep rows name their contract", () => {
-      const rows = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, ALLOWLIST), "utf8")).rows;
-      for (const r of rows) {
-        expect(r.reason, `${r.from} → ${r.to}`).toBeTruthy();
-        expect(r.disposition, `${r.from} → ${r.to}`).toBeTruthy();
-        expect(r.removedBy, `${r.from} → ${r.to}`).toBeTruthy();
-      }
-      const keep = rows.filter((r) => r.disposition === "integration-keep").map((r) => r.from);
-      for (const f of [
-        "packages/server/package.json",
-        "packages/server/src/__tests__/host-gate-inject.test.ts",
-        "packages/server/src/__tests__/mcp-manifest-completeness.test.ts",
-      ]) {
-        expect(keep).toContain(f);
-      }
-      for (const r of rows.filter((x) => x.disposition === "integration-keep")) {
-        expect(r.reason.length, `${r.from} → ${r.to}`).toBeGreaterThan(20);
-      }
-      // task 2.15 dropped the unused client dependency, so its row is gone.
-      expect(rows.find((r) => r.to === "keycloak-resolver-plugin")).toBeUndefined();
-    });
-
+  // test-plan #E9 (the real-tree half moved to plugin-boundary-real-tree.test.mjs)
+  describe("injected edge", () => {
     it("a tmp tree with an injected core → plugin import fails with the NEW line", () => {
       const root = makeTree({
         "packages/shared/src/injected.ts": `import "${ROLES}";\n`,
@@ -572,53 +528,5 @@ describe("flow-literal gate (E45)", () => {
     const r = run(stale);
     expect(r.status).toBe(1);
     expect(r.out).toContain("STALE literal allowlist row");
-  });
-});
-
-describe("flow-literal gate on the real tree (E46)", () => {
-  it("passes; literal rows cover exactly the catalog + false-positive files; replay sources are clean", async () => {
-    const r = spawnSync(process.execPath, [SCRIPT], { encoding: "utf8", cwd: REPO_ROOT });
-    expect(`${r.stdout}${r.stderr}`).not.toContain("FLOW-LITERAL");
-    expect(r.status).toBe(0);
-    const files = new Set(JSON.parse(fs.readFileSync(path.join(REPO_ROOT, ALLOWLIST), "utf8")).literalRows.map((x) => x.file));
-    expect([...files].sort()).toEqual([
-      "packages/client/src/components/settings/ProviderAuthSection.tsx",
-      "packages/server/src/routes/provider-auth-routes.ts",
-      "packages/shared/src/recommended-extensions.ts",
-    ]);
-    for (const rel of ["packages/shared/src/state-replay.ts", "packages/extension/src/custom-entry-forward.ts"]) {
-      expect(fs.readFileSync(path.join(REPO_ROOT, rel), "utf8")).not.toMatch(/["'`]flow-event["'`]/);
-    }
-    const { DEBUG_TOOL_NAMES } = await import("../../packages/client/src/hooks/useDebugToolsVisible.js");
-    expect([...DEBUG_TOOL_NAMES]).toEqual(["resources_discover"]);
-  });
-});
-
-/**
- * X6 (test-plan): after tasks 2.4 / 5.6 no allowlist row targets either externalized plugin, and both
- * boundary checks pass on the real tree with no STALE warning. A row whose `to` names flows/subagents, or a
- * subagent-allowlist entry whose `file` sits in either package, would reintroduce a core edge.
- * See change: externalize-flows-and-subagents (task 4.7).
- */
-describe("no edge to the externalized plugins (X6)", () => {
-  const PLUGINS = ["flows-plugin", "subagents-plugin"];
-  const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(REPO_ROOT, rel), "utf8"));
-
-  it("no plugin-boundary row targets either plugin, and no subagent-boundary entry lives in one", () => {
-    const rows = readJson(ALLOWLIST).rows;
-    expect(rows.filter((r) => PLUGINS.includes(r.to)).map((r) => `${r.from} → ${r.to}`)).toEqual([]);
-    const entries = readJson("scripts/subagent-boundary-allowlist.json").entries;
-    expect(entries.filter((e) => PLUGINS.some((p) => e.file.startsWith(`packages/${p}/`)))).toEqual([]);
-  });
-
-  it.each([
-    ["check-plugin-boundary.mjs", /plugin boundary: OK/],
-    ["check-subagent-boundary.mjs", /check-subagent-boundary: ok/],
-  ])("%s passes on the real tree with no STALE warning", (script, ok) => {
-    const r = spawnSync(process.execPath, [path.join(REPO_ROOT, "scripts", script)], { encoding: "utf8", cwd: REPO_ROOT });
-    const out = `${r.stdout}${r.stderr}`;
-    expect(r.status, out).toBe(0);
-    expect(out).toMatch(ok);
-    expect(out).not.toMatch(/STALE/);
   });
 });

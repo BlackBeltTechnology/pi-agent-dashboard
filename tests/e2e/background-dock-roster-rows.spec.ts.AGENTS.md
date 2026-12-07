@@ -1,0 +1,3 @@
+# background-dock-roster-rows.spec.ts
+
+L3 layout of background dock roster rows via a fake bridge (`connectComposerBridge`): `subagent_started` + quiet `subagent_registry_snapshot` (links `bg-` ids, asking question text). Narrow dock column → chip + `composer-dock-sheet`; wide → lane body. #F5 375 px: id hidden, Stop box never overlaps Running pill, Open/Stop ≥44 px. #F6 375 px: question ≤2 lines, "Show full question"/"Show less" toggle, asking wrapper `position: static`, running rows reachable. #F7 375/800 px: 60-char name ellipsis, Open inside container + navigates. #F8 1280 px: asking row pinned at lane top, whole question, no toggle. Seeds display prefs (no first-launch modal). See change: dock-background-roster-rows.

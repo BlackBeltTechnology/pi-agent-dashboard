@@ -166,7 +166,7 @@ html body.mk-pane-only.mk-pane-locate .mk-canvas { padding: 0; }
 /* rings: outline on the element; number badge = child of the ring (scrolls with it, under the bar);
    tip = body layer above everything */
 .mk-ring { position: relative; display: inline-flex; align-items: center; flex-wrap: nowrap; gap: inherit; vertical-align: middle; border-radius: 12px; cursor: help; }
-.mk-ring.mk-block { display: grid; }
+.mk-ring.mk-block { display: grid; grid-template-columns: minmax(0, 1fr); } /* block ring = container width; never widened by nowrap/truncate content */
 /* ring line: positioned child (2px stroke, 2px out), above the part's children and neighbours, under the bar,
    spotlight, pointer and caption; never interactive; inset clamped by ring-line.ts (add-mock-locate-frame D5) */
 .mk-ring-line { position: absolute; inset: -4px; z-index: 2147482990; border: 2px solid var(--mk-ok); border-radius: 14px; pointer-events: none; box-sizing: border-box; }

@@ -10,7 +10,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `agent-teams-in-process.md` | Agent Teams in-process teammate mode guide: choosing mode + precedence (`TeamCreate` > template >… → see `agent-teams-in-process.md.AGENTS.md` |
 | `agent-teams.md` | Agent Teams templates, hooks, plan approval, `/agent-team`, config, routes. → see `agent-teams.md.AGENTS.md` |
 | `architecture-notes/worker-offload-roadmap.md` | Worker offload roadmap. Main-loop CPU + sync-fs work → worker_threads. → see `architecture-notes/worker-offload-roadmap.md.AGENTS.md` |
-| `architecture.md` | Full architecture reference (bridge + server + client, data flow, protocols). → see `architecture.md.AGENTS.md` |
+| `architecture.md` | Full architecture reference (bridge + server + client, data flow, protocols; subagent dock background roster rows). → see `architecture.md.AGENTS.md` |
 | `biome.json` | (repo root) Biome 2.5.1 config. formatter off. vcs defaultBranch develop. → see `biome.json.AGENTS.md` |
 | `blender-wasm.md` | Headless Blender via WASM. `packages/blender`, bin `pi-blender`, MCP `blender-wasm`. Node 24 JSPI. 5 tools. MEMFS sandbox. sha512 pin. See change: add-blender-wasm-mcp. |
 | `btw-side-thread.md` | `/btw` side thread guide. Commands (`/btw`, `:new`, `:clear`, `:inject`, `:summarize`), no tools, one-time context copy, staleness + Re-sync, `dashboard.btw` hidden entries, hand-off preview + Queue lane, unsupported sessions, rollback. See change: add-btw-side-thread. |
@@ -18,7 +18,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `chat-gateway.agent.md` | Pull-only companion for `chat-gateway.md`. Setup, boundaries, team controls, config keys, dashboard-session… → see `chat-gateway.agent.md.AGENTS.md` |
 | `chat-gateway.md` | Operator setup guide for `@blackbelt-technology/pi-dashboard-chat-gateway-plugin`. → see `chat-gateway.md.AGENTS.md` |
 | `chat-motion.md` | Fluid chat motion. `chatMotion` pref (rollback PATCH). Arrival entry, paced reveal, trailing edge, glide follow-scroll attributed as `pin-bottom`, idle/energy bound. See change: add-fluid-chat-motion. |
-| `ci.md` | Affected-test CI, budget lane, slow tier, nightly rerun-once. ci.yml jobs; `decide()` layers; fail-safes; slow-tier manifest + `RUN_SLOW_TESTS` lane. → see `ci.agent.md`. See change: speed-up-ci-affected-tests, stabilize-blocking-test-lanes, purge-low-signal-tests. |
+| `ci.md` | Affected-test CI, budget lane, slow tier, nightly rerun-once. ci.yml jobs; `decide()` layers; fail-safes; slow-tier manifest + `RUN_SLOW_TESTS` lane. → see `ci.agent.md`. See change: speed-up-ci-affected-tests, stabilize-blocking-test-lanes, purge-low-signal-tests, enforce-plugin-boundary-in-ci. |
 | `ci.agent.md` | Pull-only map for `ci.md`: selection, budget lane, rerun-once. → see `ci.md`. |
 | `code-quality.md` | Biome ratchet. Rules graduate one-way off→warn→error; cleanup lands first, severity flip second. CodeQL ratchet section. → see `code-quality.md.AGENTS.md` |
 | `codegraph-code-plane.md` | Code plane: CodeGraph federation (`codegraph-driver`/`-extension`/`-plugin`). Binary ladder, lifecycle, env knobs, diagram. See change: add-codegraph-code-plane. |

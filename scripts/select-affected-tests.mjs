@@ -80,6 +80,7 @@ export function loadData(dir = DATA_DIR) {
     triggers: strict("triggers.json", "object"),
     coveredElsewhere: strict("covered-elsewhere.json", "array"),
     slowTier: strict("slow-tier.json", "array"),
+    triggerOnly: strict("trigger-only.json", "array"),
   };
 }
 
@@ -131,6 +132,7 @@ export function unenumeratedFull(reason, root = process.cwd()) {
     leafErrors: [],
     openEdges: [],
     slowTierDeselected: [],
+    triggerOnlySkipped: [],
     unknownTimingShare: 0,
   };
 }
@@ -150,6 +152,7 @@ export function renderSummary(sel) {
     ["package fallback", c.packageFallback ?? 0],
     ["trigger map", c.triggerMap ?? 0],
     ["slow-tier deselections", c.slowTierDeselected ?? 0],
+    ["trigger-only skips", c.triggerOnlySkipped ?? 0],
   ];
   const selectedCount = Object.keys(sel.selected ?? {}).length;
   return [
@@ -178,6 +181,9 @@ export function renderSummary(sel) {
     "",
     "### Slow-tier deselections",
     list(sel.slowTierDeselected),
+    "",
+    "### Trigger-only skips (always-run skipped, no other layer selected)",
+    list(sel.triggerOnlySkipped ?? []),
     "",
   ].join("\n");
 }

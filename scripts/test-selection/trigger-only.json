@@ -1,0 +1,6 @@
+[
+  "scripts/__tests__/check-flows-boundary.test.mjs",
+  "scripts/__tests__/check-plugin-boundary-literals.test.mjs",
+  "scripts/__tests__/check-subagent-boundary.test.mjs",
+  "scripts/__tests__/plugin-boundary-real-tree.test.mjs"
+]
