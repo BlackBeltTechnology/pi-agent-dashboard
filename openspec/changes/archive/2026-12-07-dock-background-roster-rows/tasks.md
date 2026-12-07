@@ -64,7 +64,7 @@ Blocked by: 2, 3
 - [x] 5.5 Test (test-plan #F6), L3, seam: Playwright dock specs; exemplar `tests/e2e/background-subagents.spec.ts:257-259`. Triple: 375×812, 1 asking (question > 2 lines) + 2 running · expand, toggle twice, scroll lane to bottom · question height ≤ 2 line-heights before toggle; `Show full question` → `Show less` (height grows) → back; asking wrapper `position: static`; both running rows inside the lane's visible box after scrolling. Verify the case passes against the docker harness.
 - [x] 5.6 Test (test-plan #F7), L3, seam: Playwright dock specs; exemplar `tests/e2e/background-subagents.spec.ts:257-259`. Triple: 375×812 and 800×900, running bg subagent with a 60-char display name · expand lane · title `scrollWidth > clientWidth`, `text-overflow: ellipsis`; Open box inside the lane box and clicking it navigates. Verify the case passes against the docker harness.
 - [x] 5.7 Test (test-plan #F8), L3, seam: Playwright dock specs; exemplar the existing pinning case `tests/e2e/background-subagents.spec.ts:257-259` (retargeted). Triple: 1280×900, 1 asking (3+ line question) + 7 running · scroll the lane · asking `background-dock-row` stays at the lane's top edge; no `Show full question` button; whole question visible. Verify the case passes against the docker harness.
-- [ ] 5.8 Manual check (test-plan #M1, manual-only): compare the live dock with running, queued and asking background agents, desktop and phone, Base dark + light, against the accepted mock frames 1–2.
+- [x] 5.8 Manual check (test-plan #M1, manual-only): compare the live dock with running, queued and asking background agents, desktop and phone, Base dark + light, against the accepted mock frames 1–2.
 
 ## Workflow follow-up
 
