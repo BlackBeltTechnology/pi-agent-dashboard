@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 // Calibrate the per-project abstention floor of `context_search` (K9) against kb's golden sets and the committed
-// negative sets. REPORT by default; `--write` stores `retrieval.floor.docs = { value, norm }` in the project's
+// negative sets. REPORT by default; `--write` stores `retrieval.floor.docs = { value, norm, chunks }` (chunks = the calibration chunk count) in the project's
 // `context_manager.json` only when the ship rule (judged on the verify halves) passes.
 //
 //   tsx packages/context-manager/eval/calibrate-floor.ts [--write] [--db <index.db>] [--repo <dir>]
@@ -325,8 +325,8 @@ export interface RunResult {
   exitCode: number;
 }
 
-/** Store `retrieval.floor.docs`, preserving every other key; null (with the reason logged) when the existing config cannot be read. */
-function withFloor(existing: string | undefined, floor: Floor): string | undefined {
+/** Store `retrieval.floor.docs` with its calibration chunk count (`/context status`'s drift baseline), preserving every other key; undefined when the existing config cannot be read. */
+function withFloor(existing: string | undefined, floor: Floor, chunks: number): string | undefined {
   let root: Record<string, unknown> = {};
   if (existing !== undefined) {
     try {
@@ -339,7 +339,7 @@ function withFloor(existing: string | undefined, floor: Floor): string | undefin
   }
   const retrieval = (root.retrieval !== null && typeof root.retrieval === "object" ? root.retrieval : {}) as Record<string, unknown>;
   const floors = (retrieval.floor !== null && typeof retrieval.floor === "object" ? retrieval.floor : {}) as Record<string, unknown>;
-  return `${JSON.stringify({ ...root, retrieval: { ...retrieval, floor: { ...floors, docs: { value: floor.value, norm: floor.norm } } } }, null, 2)}\n`;
+  return `${JSON.stringify({ ...root, retrieval: { ...retrieval, floor: { ...floors, docs: { value: floor.value, norm: floor.norm, chunks } } } }, null, 2)}\n`;
 }
 
 export function runCalibration(deps: CalibrationDeps, opts: RunOptions, io: CalibrationIo): RunResult {
@@ -372,13 +372,13 @@ export function runCalibration(deps: CalibrationDeps, opts: RunOptions, io: Cali
     io.log(`floor not written: the ship rule failed — ${report.ship.reasons.join("; ")}`);
     return { report, exitCode: 1 };
   }
-  const next = withFloor(io.read(opts.configPath), report.floor);
+  const next = withFloor(io.read(opts.configPath), report.floor, report.chunks);
   if (next === undefined) {
     io.log(`floor not written: ${opts.configPath} is malformed (not a JSON object); fix or remove it first`);
     return { report, exitCode: 1 };
   }
   io.write(opts.configPath, next);
-  io.log(`wrote retrieval.floor.docs = ${JSON.stringify({ value: report.floor.value, norm: report.floor.norm })} to ${opts.configPath}`);
+  io.log(`wrote retrieval.floor.docs = ${JSON.stringify({ value: report.floor.value, norm: report.floor.norm, chunks: report.chunks })} to ${opts.configPath}`);
   return { report, exitCode: 0 };
 }
 

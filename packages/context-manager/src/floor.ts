@@ -10,6 +10,8 @@ export type FloorNorm = "raw" | "per-term";
 export interface Floor {
   value: number;
   norm: FloorNorm;
+  /** Index chunk count the floor was calibrated at (written by `calibrate-floor.ts --write`); the drift baseline of `/context status`. */
+  chunks?: number;
 }
 
 /** Every scope's default: never abstain. */
@@ -38,8 +40,18 @@ export function abstains(firstScore: number | undefined, query: string, floor: F
 /** A well-formed floor from a parsed JSON value, else undefined (`norm` defaults to `raw`). */
 export function parseFloor(value: unknown): Floor | undefined {
   if (value === null || typeof value !== "object") return undefined;
-  const { value: v, norm } = value as { value?: unknown; norm?: unknown };
+  const { value: v, norm, chunks } = value as { value?: unknown; norm?: unknown; chunks?: unknown };
   if (typeof v !== "number" || !Number.isFinite(v) || v < 0) return undefined;
   if (norm !== undefined && norm !== "raw" && norm !== "per-term") return undefined;
-  return { value: v, norm: norm ?? "raw" };
+  return { value: v, norm: norm ?? "raw", ...(typeof chunks === "number" && Number.isInteger(chunks) && chunks >= 0 ? { chunks } : {}) };
+}
+
+/** Index growth above this share of the calibration chunk count is drift (K9). */
+export const DRIFT_THRESHOLD = 0.25;
+
+/** The floor's drift against the current chunk count; undefined without a (positive) calibration count. */
+export function floorDrift(floor: Floor, current: number): { calibrated: number; current: number; growth: number; drifted: boolean } | undefined {
+  if (!floor.chunks) return undefined;
+  const growth = (current - floor.chunks) / floor.chunks;
+  return { calibrated: floor.chunks, current, growth, drifted: growth > DRIFT_THRESHOLD };
 }

@@ -114,6 +114,10 @@ interface ScopeRun extends ScopeSearchResult {
   git?: { text: string; details: Record<string, unknown> };
   /** The scope's first hit was below its floor: its hits were dropped. */
   abstained?: boolean;
+  /** The floor's verdict for a scope that returned hits: no floor set (`off`), kept (`passed`) or dropped (`abstained`). */
+  floor?: "off" | "passed" | "abstained";
+  /** Wall time of the scope's retrieval, ms. */
+  latencyMs?: number;
 }
 interface SearchArgs {
   query: string;
@@ -203,38 +207,54 @@ function singleGit(git: { text: string; details: Record<string, unknown> }, ok: 
 function applyFloor(runs: Map<string, ScopeRun>, query: string, cwd: string): void {
   for (const [scope, run] of runs) {
     if ((run.outcome !== "ok" && run.outcome !== "stale") || !run.hits.length) continue;
-    if (abstains(run.hits[0].score, query, resolveFloor(cwd, scope))) runs.set(scope, { ...run, hits: [], abstained: true });
+    const floor = resolveFloor(cwd, scope);
+    if (abstains(run.hits[0].score, query, floor)) runs.set(scope, { ...run, hits: [], abstained: true, floor: "abstained" });
+    else runs.set(scope, { ...run, floor: floor.value > 0 ? "passed" : "off" });
   }
+}
+
+/** K11 `details` beside kb's own: per scope (request order) the outcome, the hit count after the floor, the floor outcome (`n/a` when no hits were judged) and the retrieval latency; plus the whole call's latency. */
+function observed(scopes: string[], runs: Map<string, ScopeRun>, startedAt: number): Record<string, unknown> {
+  const ms = (v: number): number => Math.round(v * 10) / 10;
+  return {
+    scopes: Object.fromEntries(
+      scopes.map((s) => {
+        const run = runs.get(s) as ScopeRun;
+        return [s, { outcome: run.outcome, hits: run.hits.length, floor: run.floor ?? "n/a", latencyMs: ms(run.latencyMs ?? 0) }];
+      }),
+    ),
+    latencyMs: ms(performance.now() - startedAt),
+  };
 }
 
 /** The body of an abstention: `(no confident match)`, json `[]`. */
 const abstainedBody = (json: boolean): string => (json ? "[]" : NO_CONFIDENT_MATCH);
 
 /** One scope's result for a single requested scope: untagged, as `kb_search` renders it. */
-function singleResult(scope: string, run: ScopeRun, json: boolean, outcomes: Record<string, ScopeOutcome>): ToolResult {
-  if (run.git) return singleGit(run.git, run.outcome === "ok", json, outcomes);
+function singleResult(scope: string, run: ScopeRun, json: boolean, outcomes: Record<string, ScopeOutcome>, extra: Record<string, unknown>): ToolResult {
+  if (run.git) return singleGit(run.git, run.outcome === "ok", json, outcomes); // the provider's details as they are (parity with `kb_search`)
   if (run.outcome === "ok" || run.outcome === "stale") {
     const body = run.abstained ? abstainedBody(json) : hitsBody(run.hits, json);
     const stale = run.outcome === "stale";
-    return result(stale ? `${run.status ?? STALE_LINE}\n${body}` : body, { hits: run.hits.length, ...(stale ? { stale: true } : {}), outcomes });
+    return result(stale ? `${run.status ?? STALE_LINE}\n${body}` : body, { hits: run.hits.length, ...(stale ? { stale: true } : {}), outcomes, ...extra });
   }
-  if (run.outcome === "empty") return result(json ? "[]" : "", { hits: 0, outcomes });
-  return statusResult(run.outcome, statusLineOf(scope, run) ?? "", { hits: 0, outcomes }, json);
+  if (run.outcome === "empty") return result(json ? "[]" : "", { hits: 0, outcomes, ...extra });
+  return statusResult(run.outcome, statusLineOf(scope, run) ?? "", { hits: 0, outcomes, ...extra }, json);
 }
 
 /** Several requested scopes: status lines (tagged, in request order), then the fused hits (tagged), then the git footer. */
-function fusedResult(scopes: string[], runs: Map<string, ScopeRun>, limit: number, json: boolean, outcomes: Record<string, ScopeOutcome>): ToolResult {
+function fusedResult(scopes: string[], runs: Map<string, ScopeRun>, limit: number, json: boolean, outcomes: Record<string, ScopeOutcome>, extra: Record<string, unknown>): ToolResult {
   const status = scopes.flatMap((s) => {
     const line = statusLineOf(s, runs.get(s) as ScopeRun);
     return line === undefined ? [] : [`[${s}] ${line}`];
   });
-  if (scopes.every((s) => runs.get(s)?.abstained)) return result([...status, abstainedBody(json)].join("\n"), { hits: 0, outcomes });
+  if (scopes.every((s) => runs.get(s)?.abstained)) return result([...status, abstainedBody(json)].join("\n"), { hits: 0, outcomes, ...extra });
   const page = fuse(
     scopes.map((s) => ({ scope: s, hits: ["ok", "stale"].includes(runs.get(s)?.outcome ?? "") ? (runs.get(s) as ScopeRun).hits : [] })),
     limit,
   );
   const untrusted = runs.get("git")?.outcome === "ok" || runs.get("git")?.outcome === "stale";
-  const details = { hits: page.length, outcomes, ...(untrusted ? { untrusted: true } : {}) };
+  const details = { hits: page.length, outcomes, ...(untrusted ? { untrusted: true } : {}), ...extra };
   if (json) {
     const array = page.map((f, i) => ({ ...f.hit, scope: f.scope, rank: i + 1, ...(f.scope === "git" ? { untrusted: true } : {}) }));
     return result([...status, JSON.stringify(array)].join("\n"), details);
@@ -269,9 +289,12 @@ async function executeSearch(params: Record<string, unknown>, signal: AbortSigna
   const call: ScopeCall = { cwd: ctx.cwd ?? process.cwd(), owner: ctx.sessionManager, signal };
   const single = scopes.length === 1;
   const runs = new Map<string, ScopeRun>();
+  const startedAt = performance.now();
   const all$ = Promise.all(
     scopes.map(async (s) => {
-      runs.set(s, await runScope(s, args, call, single));
+      const t = performance.now();
+      const run = await runScope(s, args, call, single);
+      runs.set(s, { ...run, latencyMs: performance.now() - t });
     }),
   );
   const stop = abortion(signal);
@@ -280,7 +303,8 @@ async function executeSearch(params: Record<string, unknown>, signal: AbortSigna
   const outcomes = Object.fromEntries(scopes.map((s) => [s, runs.get(s)?.outcome ?? "cancelled"])) as Record<string, ScopeOutcome>;
   if (winner === "aborted" || signal?.aborted) return cancelledSearch(outcomes, json);
   applyFloor(runs, query, call.cwd);
-  return single ? singleResult(scopes[0], runs.get(scopes[0]) as ScopeRun, json, outcomes) : fusedResult(scopes, runs, limit, json, outcomes);
+  const extra = observed(scopes, runs, startedAt);
+  return single ? singleResult(scopes[0], runs.get(scopes[0]) as ScopeRun, json, outcomes, extra) : fusedResult(scopes, runs, limit, json, outcomes, extra);
 }
 
 // --- context_get ---

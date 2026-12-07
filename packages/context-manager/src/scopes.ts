@@ -569,6 +569,35 @@ export async function lessonsSearch(args: ScopeSearchArgs, call: ScopeCall): Pro
   }
 }
 
+/** A scope's state for `/context status`: its chunk count, `empty` (not configured / no index yet) or `unavailable`. */
+export type ScopeCount = { state: "chunks"; chunks: number } | { state: "empty" | "unavailable" };
+
+/** `lessons` chunk count from the shared worker (`fetch` op, counts variant); never builds, never throws. */
+export async function lessonsCount(call: ScopeCall): Promise<ScopeCount> {
+  try {
+    const target = await lessonsTarget(call.cwd);
+    if (!target.dirs.length) return { state: "empty" };
+    if (!existsSync(target.db)) return { state: "chunks", chunks: 0 }; // configured, first search not run yet
+    const out = await retrieve<{ chunks: number }>({ op: "fetch", dbPath: target.db, counts: true }, call, "context_status");
+    return out.kind === "ok" ? { state: "chunks", chunks: out.value.chunks } : { state: "unavailable" };
+  } catch {
+    return { state: "unavailable" };
+  }
+}
+
+/** `docs` chunk count through kb-extension's `docsCounts` provider (no freshness wait); no provider or a failed read → `unavailable`. */
+export async function docsCount(call: ScopeCall): Promise<ScopeCount> {
+  const fn = getRegistry()?.slots.get(call.owner)?.providers["kb-extension"]?.docsCounts;
+  if (typeof fn !== "function") return { state: "unavailable" };
+  try {
+    const r = (await fn({ cwd: call.cwd, signal: call.signal, owner: call.owner })) as { outcome: string; chunks: number };
+    if (r.outcome === "empty") return { state: "empty" };
+    return r.outcome === "ok" ? { state: "chunks", chunks: r.chunks } : { state: "unavailable" };
+  } catch {
+    return { state: "unavailable" };
+  }
+}
+
 /** `lessons` fetch (`kb_get`'s resolver and markers over the lessons roots), through the shared worker; never throws. */
 export async function lessonsGet(args: { ref: string; section?: string }, call: ScopeCall): Promise<ScopeGetResult> {
   try {

@@ -22,7 +22,7 @@ export type { IndexOptions, IndexSource, IndexStats } from "./indexer.js";
 export { headingNodeName, indexSource, KbIndexAborted } from "./indexer.js";
 export type { InitOptions, InitResult } from "./init.js";
 export { kbInit } from "./init.js";
-export type { FetchRequest, NeighborsRequest, QueryRequest, SearchRequest } from "./query-worker-entry.js";
+export type { CountsRequest, FetchRequest, NeighborsRequest, QueryRequest, SearchRequest } from "./query-worker-entry.js";
 export { runQuery } from "./query-worker-entry.js";
 export type { QueryOutcome, QueryWorkerHost, QueryWorkerHostOptions } from "./query-worker-host.js";
 export { createQueryWorkerHost, queryWorkerHost, setQueryWorkerHost } from "./query-worker-host.js";

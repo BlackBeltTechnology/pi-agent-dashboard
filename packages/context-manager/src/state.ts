@@ -54,6 +54,15 @@ interface Session {
 }
 
 const sessions = new WeakMap<object, Session>();
+/** The state last reported per session (K11): a state is logged once per session and kept across a reload of the same session; a change is reported again. */
+const reported = new WeakMap<object, ActivationState>();
+
+/** The state line with its reason/evidence (`info`: a healthy state is not a warning). */
+function logState(sessionManager: object, state: ActivationState, line: string): void {
+  if (reported.get(sessionManager) === state) return;
+  reported.set(sessionManager, state);
+  console.info(`[context-manager] state: ${state} (${line})`);
+}
 
 /** State of a session, keyed by its `ctx.sessionManager`; undefined before it is computed. */
 export const getSessionState = (sessionManager: object): ActivationState | undefined => sessions.get(sessionManager)?.state;
@@ -76,18 +85,21 @@ function advance(s: Session, ctx: KernelCtx, epochKey: object | undefined): Acti
   s.epochKey = epochKey;
   s.epoch += 1;
   const overlap = findOverlap(s.pi.getAllTools(), s.cache);
-  if (overlap) refuse(s, ctx, overlap);
+  if (overlap) refuse(s, ctx, overlap, true);
   return s.state;
 }
 
-function refuse(s: Session, ctx: KernelCtx, overlap: Overlap): void {
+/** `active` → `refused` at an epoch (`transition`, logged once) or refused at the session's start (its state line, once per session). */
+function refuse(s: Session, ctx: KernelCtx, overlap: Overlap, transition = false): void {
   s.state = "refused";
   s.refusal = overlap;
   const active = s.pi.getActiveTools();
   const kept = active.filter((name) => !CONTEXT_TOOL_NAMES.includes(name));
   if (kept.length !== active.length) s.pi.setActiveTools(kept);
   const where = overlap.path ? ` (${overlap.path})` : "";
-  const message = `refused: tool "${overlap.tool}" from ${overlap.source}${where} belongs to ${overlap.pkg}; the context manager steps aside`;
+  if (reported.get(ctx.sessionManager) === "refused") return; // a reload of a session already reported refused
+  reported.set(ctx.sessionManager, "refused");
+  const message = `state: ${transition ? "active → refused" : "refused"}: tool "${overlap.tool}" from ${overlap.source}${where} belongs to ${overlap.pkg}; the context manager steps aside`;
   console.warn(`[context-manager] ${message}`);
   ctx.ui.notify(`[context-manager] ${message}`, "warning");
 }
@@ -121,7 +133,10 @@ export function createKernelState(pi: KernelPi, options: KernelStateOptions = {}
   function compute(ctx: KernelCtx): Session {
     const s: Session = { state: "disabled", epoch: 0, epochKey: undefined, refusal: undefined, own: new Map(), pi, cache };
     sessions.set(ctx.sessionManager, s);
-    if (!resolveFlag(ctx.cwd)) return s;
+    if (!resolveFlag(ctx.cwd)) {
+      logState(ctx.sessionManager, "disabled", `flag off for ${ctx.cwd}`);
+      return s;
+    }
     const overlap = findOverlap(pi.getAllTools(), cache);
     if (overlap) {
       refuse(s, ctx, overlap);
@@ -129,6 +144,7 @@ export function createKernelState(pi: KernelPi, options: KernelStateOptions = {}
     }
     s.state = "active";
     registerTools(s);
+    logState(ctx.sessionManager, "active", `flag on for ${ctx.cwd}, no old context package registered`);
     return s;
   }
 

@@ -162,7 +162,7 @@ describe("E30: calibration script modes", () => {
     expect(r.logs.join("\n")).toMatch(reason);
   });
 
-  it("--write with a passing rule writes retrieval.floor.docs = {value, norm} and preserves every other key", () => {
+  it("--write with a passing rule writes retrieval.floor.docs = {value, norm, chunks} (the calibration chunk count, the drift baseline of `/context status`) and preserves every other key", () => {
     const r = rig(JSON.stringify({ enabled: true, other: { keep: [1, 2] }, retrieval: { floor: { lessons: { value: 3, norm: "raw" } }, keepMe: "yes" } }));
     const out = runCalibration(build(PASSING), opts(true), r.io);
     expect(out.report.ship.pass).toBe(true);
@@ -171,14 +171,14 @@ describe("E30: calibration script modes", () => {
     expect(JSON.parse(r.files.get(CONFIG) as string)).toEqual({
       enabled: true,
       other: { keep: [1, 2] },
-      retrieval: { floor: { lessons: { value: 3, norm: "raw" }, docs: { value: 12, norm: "raw" } }, keepMe: "yes" },
+      retrieval: { floor: { lessons: { value: 3, norm: "raw" }, docs: { value: 12, norm: "raw", chunks: 1234 } }, keepMe: "yes" },
     });
   });
 
   it("--write with a passing rule creates the config when none exists", () => {
     const r = rig();
     runCalibration(build(PASSING), opts(true), r.io);
-    expect(JSON.parse(r.files.get(CONFIG) as string)).toEqual({ retrieval: { floor: { docs: { value: 12, norm: "raw" } } } });
+    expect(JSON.parse(r.files.get(CONFIG) as string)).toEqual({ retrieval: { floor: { docs: { value: 12, norm: "raw", chunks: 1234 } } } });
   });
 
   it("--write refuses to touch a malformed config (nothing written, reason printed)", () => {

@@ -1004,7 +1004,8 @@ against `develop` on the same date. They are the premises of the decisions.
   a value calibrated on one repo cannot ship as a global default.
 - **Calibration is a per-project script** (`eval/calibrate-floor.ts`). By
   default it reports only. With `--write` it stores
-  `retrieval.floor.docs = { value, norm }` in that project's
+  `retrieval.floor.docs = { value, norm, chunks }` (`chunks` = the index
+  chunk count at calibration, the drift baseline) in that project's
   `context_manager.json`, and only when the ship rule passes.
 - **This change runs it for this repo in report mode.** It records the
   numbers in `measurements.md` and commits no floor; writing the config is

@@ -3,14 +3,16 @@
 // `CHASSIS_HOOKS`, each first computing/advancing the per-session state
 // (state.ts), then dispatching consumers only while `active`. The registry holds the
 // providers; `before_agent_start` runs the injection owner (injection.ts) while `active`.
-// See change: context-manager-kernel (tasks 3.6, 5.6, 7.9, 8.5).
+// `/context status` and `/context purge` (status.ts).
+// See change: context-manager-kernel (tasks 3.6, 5.6, 7.9, 8.5, 11.2).
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { bindConsumers, type ChassisGate, registerChassis } from "./chassis.js";
+import { bindConsumers, type ChassisGate, type ChassisHook, type OwnHandlers, registerChassis } from "./chassis.js";
 import { resolveEnabled } from "./config.js";
 import { createInjection, injectLate } from "./injection.js";
-import { hasDocsProvider, installRegistry, REGISTRY_VERSION } from "./registry.js";
+import { installRegistry } from "./registry.js";
 import { lessonsOnShutdown, lessonsOnToolResult } from "./scopes.js";
 import { createKernelState, getSessionState, type KernelCtx, type KernelPi, ownsTool, resolveState } from "./state.js";
+import { purgeCommand, statusReport } from "./status.js";
 
 export interface KernelOptions {
   /** Directory the flag is resolved for at load; default `process.cwd()`. */
@@ -41,21 +43,23 @@ export function createKernel(options: KernelOptions = {}): (pi: ExtensionAPI) =>
           return kernel.resolveState(ctx) === "active";
       }
     };
-    registerChassis(pi as unknown as Parameters<typeof registerChassis>[0], gate, (sm) => registry.slots.delete(sm), {
+    const own: OwnHandlers = {
       before_agent_start: createInjection() as never,
       tool_result: lessonsOnToolResult as never, // lessons write consumer (K6.1); returns nothing
       session_shutdown: lessonsOnShutdown as never, // release + bounded close of lessons.db (K6.2)
-    });
+    };
+    registerChassis(pi as unknown as Parameters<typeof registerChassis>[0], gate, (sm) => registry.slots.delete(sm), own);
     pi.registerCommand("context", {
-      description: "Context manager: `/context status`",
-      handler: async (_args: string, ctx) => {
+      description: "Context manager: `/context status`, `/context purge` (delete the lessons index)",
+      handler: async (args: string, ctx) => {
         const kctx = ctx as unknown as KernelCtx;
-        const lines = [
-          `[context-manager] state: ${kernel.resolveState(kctx)}`,
-          `docs: ${hasDocsProvider(kctx.sessionManager) ? "available" : "unavailable"}`,
-          `registry: ${REGISTRY_VERSION}`,
-        ];
-        kctx.ui.notify(lines.join("\n"), "info");
+        const sub = args.trim().split(/\s+/)[0] ?? "";
+        if (sub === "purge") {
+          const r = await purgeCommand(kctx);
+          kctx.ui.notify(r.text, r.purged ? "info" : "warning");
+        } else if (sub === "" || sub === "status") {
+          kctx.ui.notify(await statusReport(kctx, kernel.resolveState(kctx), Object.keys(own) as ChassisHook[]), "info");
+        } else kctx.ui.notify("usage: /context status | /context purge", "warning");
       },
     });
   };

@@ -19,7 +19,9 @@ export type FetchRequest = {
 };
 /** The `fetch` op's graph variant: `store.neighbors(node, depth)` (docs neighbours of the kernel). */
 export type NeighborsRequest = { op: "fetch"; dbPath: string; neighbors: { node: string; depth: number } };
-export type QueryRequest = SearchRequest | FetchRequest | NeighborsRequest;
+/** The `fetch` op's counts variant: `store.counts()` (the kernel's `/context status` chunk counts). */
+export type CountsRequest = { op: "fetch"; dbPath: string; counts: true };
+export type QueryRequest = SearchRequest | FetchRequest | NeighborsRequest | CountsRequest;
 
 /** One read connection per database, opened once (SELECTs only). */
 const stores = new Map<string, SqliteFtsStore>();
@@ -46,6 +48,7 @@ function storeFor(dbPath: string): SqliteFtsStore {
 export function runQuery(store: SqliteFtsStore, req: QueryRequest): unknown {
   if (req.op === "search") return store.search(req.query, req.opts);
   if ("neighbors" in req) return store.neighbors(req.neighbors.node, req.neighbors.depth);
+  if ("counts" in req) return store.counts();
   const roots = buildFetchRoots(store.listRoots(), req.fsSources, req.cwd);
   return renderFetch(resolveFetch(store, roots, req.arg, req.section), req.arg, req.section, req.hint);
 }

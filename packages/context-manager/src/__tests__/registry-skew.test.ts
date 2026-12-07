@@ -62,6 +62,7 @@ describe("registry version skew (E13)", () => {
     const fake = createFakePi({ cwd: env.cwd, extensions: [kernelExtension(env.loadDir), kbFake()] });
     await fake.start();
     await fake.runCommand("context", "status");
-    expect(fake.notifications.map((n) => n.message).join("\n")).toMatch(/docs: available/);
+    // the full report (11.2) prints the docs scope as a chunk count or `empty`; `unavailable` is the skew case above
+    expect(fake.notifications.map((n) => n.message).join("\n")).toMatch(/docs: (\d+ chunks|empty)/);
   });
 });

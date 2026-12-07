@@ -232,7 +232,7 @@ In json format the result SHALL be zero or more status lines, then one JSON arra
 - **AND** `details.outcomes` is `{ docs: "empty", lessons: "empty" }`
 
 ### Requirement: context_search abstains only on a per-project calibrated floor
-Relevance SHALL be the negated score of a scope's first returned hit (higher is better), raw or divided by the query-term count. A floor SHALL be stored as `retrieval.floor.<scope> = { value, norm }` (`norm` `raw` or `per-term`). A scope SHALL abstain (no hits) when its first hit's relevance is below its floor, else return its list unchanged. When every requested scope abstains, the result SHALL be `(no confident match)` (json `[]`). Every scope's default floor SHALL be `{ value: 0 }`.
+Relevance SHALL be the negated score of a scope's first returned hit (higher is better), raw or divided by the query-term count. A floor SHALL be stored as `retrieval.floor.<scope> = { value, norm }` (`norm` `raw` or `per-term`), plus the optional `chunks` (the index chunk count it was calibrated at, written by the calibration script). A scope SHALL abstain (no hits) when its first hit's relevance is below its floor, else return its list unchanged. When every requested scope abstains, the result SHALL be `(no confident match)` (json `[]`). Every scope's default floor SHALL be `{ value: 0 }`.
 
 #### Scenario: Unanswerable query
 - **WHEN** the project's docs floor is non-zero and the first hit of a query from `negatives.in-domain.json` is below it

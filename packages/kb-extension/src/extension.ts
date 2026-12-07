@@ -123,6 +123,8 @@ export interface DocsCallOptions { cwd: string; signal?: AbortSignal; owner?: ob
 export interface DocsSearchResult { outcome: DocsOutcome; hits: KbHit[]; status?: string }
 export interface DocsGetResult { outcome: DocsOutcome; rendered?: RenderedFetch; status?: string }
 export interface DocsNeighborsResult { outcome: DocsOutcome; nodes: unknown[]; status?: string }
+/** Chunk count of the docs index; `empty` = no index yet. */
+export interface DocsCountsResult { outcome: DocsOutcome | "empty"; chunks: number }
 /** `gitSearch` / `gitGet`: a non-`ok` outcome carries its status line as `text`. */
 export interface GitProviderResult { outcome: "ok" | "cancelled" | "timeout" | "failed"; text: string; details: Record<string, unknown> }
 
@@ -308,6 +310,15 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
     } else nodes = store.neighbors(args.node, depth);
     if (signal?.aborted) return { ...cancelledDocs, nodes: [] };
     return fresh.status === "stale" ? { outcome: "stale", nodes, status: STALE_LINE } : { outcome: "ok", nodes };
+  };
+
+  /** Chunk count of the docs index for the kernel's `/context status`: no freshness wait, no reindex; a worker read (`fetch` op, counts variant). */
+  const docsCounts = async (o: DocsCallOptions): Promise<DocsCountsResult> => {
+    const kb = getKb(state, o.cwd);
+    if (!kb) return { outcome: "empty", chunks: 0 };
+    const out = await retrieve<{ chunks: number }>({ op: "fetch", dbPath: kb.cfg.dbAbsPath, counts: true }, kb.store, o.signal, "kb_counts", o);
+    if (out.kind !== "ok") return { outcome: outcomeLine(out).outcome, chunks: 0 };
+    return { outcome: "ok", chunks: out.value.chunks };
   };
 
   let doxEnforcement = false;
@@ -825,6 +836,13 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
             return await docsGet(args, docs(c));
           } catch (e) {
             return { outcome: "failed", status: failed("docs", e) };
+          }
+        },
+        docsCounts: async (c: DocsCallOptions): Promise<DocsCountsResult> => {
+          try {
+            return await docsCounts(docs(c));
+          } catch {
+            return { outcome: "failed", chunks: 0 };
           }
         },
         docsNeighbors: async (args: Parameters<typeof docsNeighbors>[0], c: DocsCallOptions): Promise<DocsNeighborsResult> => {
