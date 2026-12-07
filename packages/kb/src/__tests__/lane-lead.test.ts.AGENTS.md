@@ -1,0 +1,3 @@
+# __tests__/lane-lead.test.ts — index
+
+Vitest for the lead-slot rule (change fix-kb-search-lane-composition). `laneLeadMargin` config BVA; margin 0 ⇒ interleaving byte-identical to pre-change; competitive `agents` candidate leads slot 1 (and only once under source dedup); non-competitive leaves the page unchanged; explicit `docType` and `laneQuota: 0` make the knob inert; slot 2 returns to the main lane; margin 1 leads unconditionally; a `coverageRerank` fixture pins the decision to RAW scores. Lane gaps are asserted as PRECONDITIONS so corpus drift fails loudly instead of passing on the wrong branch.

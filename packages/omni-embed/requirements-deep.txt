@@ -1,0 +1,8 @@
+# Deep tier — the real Thinker-only model. NEVER installed in CI (multi-GB). Same set as the `deep` extra in pyproject.toml.
+torch==2.11.*
+transformers==5.3.0
+safetensors>=0.5
+huggingface_hub>=1.0
+numpy>=2
+pillow>=11
+pymupdf>=1.26

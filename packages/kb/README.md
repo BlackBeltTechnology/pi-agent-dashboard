@@ -83,6 +83,62 @@ Pass `--allow-zero` to measure a deliberately broken setup anyway.
 `kb eval` scores the same `SearchOpts` the `kb_search` tool passes — both are
 built by one shared `searchOptsFromConfig` helper.
 
+## Dense retrieval and media (opt-in omni)
+
+Off by default. `omni.enabled` defaults to `false`; lexical search is unchanged
+while off. Needs the sidecar `@blackbelt-technology/pi-dashboard-omni-embed`
+(`pi-omni-embed`; see `packages/omni-embed/README.md`) and ~11 GB weights
+(`pi-omni-embed pull`, once).
+
+Config, `.pi/dashboard/knowledge_base.json`. Block optional; missing keys take `DEFAULTS.omni`:
+
+```json
+{ "omni": {
+  "enabled": false,
+  "model": "ATH-MaaS/Ovis-Omni-Embedding-3B",
+  "unit": "chunk",
+  "candidateK": 50,
+  "fusion": { "k": 60, "denseWeight": 1 },
+  "queryTimeoutMs": 400,
+  "idleMinutes": 15,
+  "mediaRoots": [],
+  "sidecarCommand": "pi-omni-embed serve"
+} }
+```
+
+- `enabled`: gates `kb omni-search` and hybrid in `kb search`. `kb embed` is not gated.
+- `unit`: `chunk | file | row | fused`. Default `chunk`.
+- `candidateK`: dense candidates drawn before fusion.
+- `fusion`: RRF `k`, `denseWeight`.
+- `queryTimeoutMs`: one budget for query embed + kNN. Over budget falls back to BM25.
+- `idleMinutes`: sidecar idle shutdown.
+- `mediaRoots`: absolute or `~/` roots. `kb embed --media` refuses dirs outside.
+- `sidecarCommand`: whitespace-split spawn command.
+
+Vector plane: `<kbdb>.vec.db` beside the FTS db (default `.pi/dashboard/kb/index.db.vec.db`).
+`kb index` never embeds. Schema of `index.db` unchanged.
+
+```bash
+kb embed                          # markdown units for omni.model; incremental, resumable
+kb embed --unit row               # one unit kind: chunk | file | row | fused
+kb embed --no-reindex             # skip index refresh before embedding
+kb embed --media ~/Movies/clips --set clips   # images, PDF pages, audio, video under dir
+                                  #   dir must sit under omni.mediaRoots
+                                  #   only modalities validated for the model are embedded
+                                  #   unchanged files skipped
+kb search "query" --hybrid        # BM25 + dense RRF for this call
+                                  #   also on when omni.enabled
+                                  #   fallback prints `dense: fallback:<reason>` on stderr
+                                  #   reasons: unreachable | timeout | error | unvalidated | vector-plane
+kb omni-search "query" [--modality text|image|pdf-page|audio|video] [--set <name>] [--limit N] [--json]
+                                  #   ranks md chunks + media together; needs omni.enabled
+```
+
+Sidecar state: `~/.pi/omni-embed/` (`run/` state, `hf/` weights, `eval/` private sets).
+
+Rollback: set `"omni": { "enabled": false }` (or drop the block). Then delete
+`<kbdb>.vec.db` and `~/.pi/omni-embed/`. Lexical index and search need no change.
+
 ## Engine freshness
 
 The `kb` bin runs `bin/kb.mjs`, a committed shim. In a **development checkout**

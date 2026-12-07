@@ -1,0 +1,3 @@
+# hybrid.ts — index
+
+`hybridSearch(store, embedder, vec\|()=>vec, query, opts)` → `{hits, dense}`. `opts.omni.enabled` false ⇒ exactly `store.search` (no embedder, no plane). Else dense leg under ONE `omni.queryTimeoutMs` (Promise.race + abort): open plane (no vectors for model ⇒ skip, never wake sidecar) → `health` (`validated.text` must be true) → embed query → `vec.knn(model, omni.unit, …, {docType, root})` → `toDenseCandidates` → `store.search(q, {...opts, dense})`. Any failure ⇒ lexical page + `fallback:<unreachable\|timeout\|error\|unvalidated\|vector-plane>`, per-process `fallbackCounter()`. `formatDenseStatus` = the stderr line. See change: add-omni-embedding-retrieval.
