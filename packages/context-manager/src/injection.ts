@@ -13,7 +13,13 @@
 //     the session's entries: an earlier message whose `details.ids` holds the item id), outside
 //     the cue budget; `cue` items by priority, at most 2 items / 600 characters of item text.
 //     On a `custom` run no provider is asked and nothing is emitted.
-//   - A provider is skipped for the run in which it bound itself (`since`): it handled that run.
+//   - A provider that binds while the run's `before_agent_start` is being handled, after this handler ran
+//     (SDK child without `session_start`, the kernel loaded first), is injected for that same run through
+//     `injectLate`; one that binds before this handler runs is simply seen by it. Either way the kernel
+//     delivers the doctrine in the run it first resolved the state, with no run left to the provider.
+//   - A provider's `supersedes` lists section keys its own earlier delivery used (kb-extension's
+//     `dox_doctrine`, written while the state was still unknown to it); the kernel deletes them when it
+//     pins, so the doctrine reaches the prompt once.
 //   - A throwing provider is skipped, with one warning per provider per session (fail-open).
 // See change: context-manager-kernel (task 7.9).
 import type { ChassisEvent } from "./chassis.js";
@@ -46,8 +52,8 @@ export interface ProviderInput {
 interface InjectionProvider {
   pinned?(input: ProviderInput): string;
   messageItems?(input: ProviderInput): MessageItem[];
-  /** Set when the provider bound itself while handling this run's `systemPromptOptions`. */
-  since?: WeakRef<object>;
+  /** Section keys the provider's own delivery wrote; deleted when the kernel pins (exactly-once). */
+  supersedes?: string[];
 }
 
 interface OptionsLike {
@@ -99,68 +105,93 @@ interface Run {
   providers: [string, InjectionProvider][];
 }
 
+const forcedLogged = new WeakSet<object>();
+const faulty = new WeakMap<object, Set<string>>();
+/** The `systemPromptOptions` objects whose run this handler has already handled. */
+const ran = new WeakSet<object>();
+
+/** One provider call; a throw is skipped with one warning per provider and call per session. */
+const ask = <T>(run: Run, owner: string, what: "pinned" | "messageItems", fallback: T): T => {
+  const p = run.providers.find(([name]) => name === owner)?.[1];
+  const fn = p?.[what] as ((input: ProviderInput) => T) | undefined;
+  if (!fn) return fallback;
+  try {
+    return fn.call(p, run.input) ?? fallback;
+  } catch (err) {
+    const seen = faulty.get(run.ctx.sessionManager) ?? new Set<string>();
+    faulty.set(run.ctx.sessionManager, seen);
+    if (!seen.has(`${owner}/${what}`)) {
+      seen.add(`${owner}/${what}`);
+      console.warn(`[context-manager] provider ${owner}.${what} threw, skipped (fail-open): ${err instanceof Error ? err.message : String(err)}`);
+    }
+    return fallback;
+  }
+};
+
+/** Set (or delete) the `context` section; log a forced prompt once per session. */
+const pin = (run: Run): void => {
+  const block = run.providers
+    .map(([owner]) => ask(run, owner, "pinned", ""))
+    .filter((text) => text !== "")
+    .join("\n\n");
+  const sections = (run.opts.sections ??= {});
+  for (const [, p] of run.providers) for (const key of p.supersedes ?? []) delete sections[key];
+  if (!block) {
+    delete sections[CONTEXT_SECTION];
+    return;
+  }
+  sections[CONTEXT_SECTION] = block;
+  if (run.opts.forceSystemPrompt !== undefined && !forcedLogged.has(run.ctx.sessionManager)) {
+    forcedLogged.add(run.ctx.sessionManager);
+    console.warn("[context-manager] prompt forced by an earlier handler; pinned section not delivered");
+  }
+};
+
+/** The run's one message: fresh `onboarding` items whole, then the cue items that fit. */
+const message = (run: Run): { message: InjectionMessage } | undefined => {
+  const items = run.providers.flatMap(([owner]) => ask<MessageItem[]>(run, owner, "messageItems", []));
+  const onboarding = items.filter((i) => i.kind === "onboarding");
+  const delivered = onboarding.length ? deliveredIds(run.ctx.sessionManager) : new Set<string>();
+  const fresh = onboarding.filter((i, at) => !delivered.has(i.id) && onboarding.findIndex((o) => o.id === i.id) === at);
+  const chosen = [...fresh, ...pickCues(items.filter((i) => i.kind === "cue"))];
+  if (chosen.length === 0) return undefined;
+  return {
+    message: { customType: MESSAGE_TYPE, content: chosen.map((i) => i.text).join("\n\n"), display: fresh.length > 0, details: { ids: chosen.map((i) => i.id) } },
+  };
+};
+
+/** The run of an event over the session's providers (`only`: just that owner's). */
+function runOf(event: ChassisEvent, ctx: KernelCtx, only?: string): { run: Run; opts: OptionsLike } | undefined {
+  const opts = event.systemPromptOptions as OptionsLike | undefined;
+  if (!opts || typeof opts !== "object") return undefined;
+  const slot = getRegistry()?.slots.get(ctx.sessionManager);
+  const providers = Object.entries(slot?.providers ?? {}).filter(([owner]) => only === undefined || owner === only) as [string, InjectionProvider][];
+  const input: ProviderInput = { cwd: typeof opts.cwd === "string" ? opts.cwd : ctx.cwd, contextFiles: opts.contextFiles, key: opts };
+  return { run: { ctx, opts, input, providers }, opts };
+}
+
 /** The kernel's `before_agent_start` handler. */
 export function createInjection(): (event: ChassisEvent, ctx: KernelCtx) => { message: InjectionMessage } | undefined {
-  const forcedLogged = new WeakSet<object>();
-  const faulty = new WeakMap<object, Set<string>>();
-
-  /** One provider call; a throw is skipped with one warning per provider and call per session. */
-  const ask = <T>(run: Run, owner: string, what: "pinned" | "messageItems", fallback: T): T => {
-    const p = run.providers.find(([name]) => name === owner)?.[1];
-    const fn = p?.[what] as ((input: ProviderInput) => T) | undefined;
-    if (!fn) return fallback;
-    try {
-      return fn.call(p, run.input) ?? fallback;
-    } catch (err) {
-      const seen = faulty.get(run.ctx.sessionManager) ?? new Set<string>();
-      faulty.set(run.ctx.sessionManager, seen);
-      if (!seen.has(`${owner}/${what}`)) {
-        seen.add(`${owner}/${what}`);
-        console.warn(`[context-manager] provider ${owner}.${what} threw, skipped (fail-open): ${err instanceof Error ? err.message : String(err)}`);
-      }
-      return fallback;
-    }
-  };
-
-  /** Set (or delete) the `context` section; log a forced prompt once per session. */
-  const pin = (run: Run): void => {
-    const block = run.providers
-      .map(([owner]) => ask(run, owner, "pinned", ""))
-      .filter((text) => text !== "")
-      .join("\n\n");
-    const sections = (run.opts.sections ??= {});
-    if (!block) {
-      delete sections[CONTEXT_SECTION];
-      return;
-    }
-    sections[CONTEXT_SECTION] = block;
-    if (run.opts.forceSystemPrompt !== undefined && !forcedLogged.has(run.ctx.sessionManager)) {
-      forcedLogged.add(run.ctx.sessionManager);
-      console.warn("[context-manager] prompt forced by an earlier handler; pinned section not delivered");
-    }
-  };
-
-  /** The run's one message: fresh `onboarding` items whole, then the cue items that fit. */
-  const message = (run: Run): { message: InjectionMessage } | undefined => {
-    const items = run.providers.flatMap(([owner]) => ask<MessageItem[]>(run, owner, "messageItems", []));
-    const onboarding = items.filter((i) => i.kind === "onboarding");
-    const delivered = onboarding.length ? deliveredIds(run.ctx.sessionManager) : new Set<string>();
-    const fresh = onboarding.filter((i, at) => !delivered.has(i.id) && onboarding.findIndex((o) => o.id === i.id) === at);
-    const chosen = [...fresh, ...pickCues(items.filter((i) => i.kind === "cue"))];
-    if (chosen.length === 0) return undefined;
-    return {
-      message: { customType: MESSAGE_TYPE, content: chosen.map((i) => i.text).join("\n\n"), display: fresh.length > 0, details: { ids: chosen.map((i) => i.id) } },
-    };
-  };
-
   return (event, ctx) => {
-    const opts = event.systemPromptOptions as OptionsLike | undefined;
-    if (!opts || typeof opts !== "object") return undefined;
-    const slot = getRegistry()?.slots.get(ctx.sessionManager);
-    const providers = Object.entries(slot?.providers ?? {}).filter(([, p]) => (p as InjectionProvider).since?.deref() !== opts) as [string, InjectionProvider][];
-    const input: ProviderInput = { cwd: typeof opts.cwd === "string" ? opts.cwd : ctx.cwd, contextFiles: opts.contextFiles, key: opts };
-    const run: Run = { ctx, opts, input, providers };
-    pin(run);
-    return event.messageType === "user" ? message(run) : undefined;
+    const built = runOf(event, ctx);
+    if (!built) return undefined;
+    ran.add(built.opts);
+    pin(built.run);
+    return event.messageType === "user" ? message(built.run) : undefined;
   };
+}
+
+/**
+ * An owner bound its provider while handling an event this kernel's handler had already handled, so the run
+ * saw no provider: pin again over all providers and return the owner's message (only its items, so another
+ * provider's message is not repeated). Undefined when the run was not handled yet (the handler will see the provider).
+ */
+export function injectLate(event: ChassisEvent, ctx: KernelCtx, owner: string): { message: InjectionMessage } | undefined {
+  const opts = event.systemPromptOptions;
+  if (!opts || typeof opts !== "object" || !ran.has(opts)) return undefined;
+  const all = runOf(event, ctx);
+  const mine = runOf(event, ctx, owner);
+  if (!all || !mine) return undefined;
+  pin(all.run);
+  return event.messageType === "user" ? message(mine.run) : undefined;
 }

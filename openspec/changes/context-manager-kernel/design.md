@@ -254,6 +254,15 @@ against `develop` on the same date. They are the premises of the decisions.
     (`_restoreToolsFromTranscript`).
   - A later `active`→`refused` transition removes them with
     `pi.setActiveTools`.
+  - **No `session_start` (clarification, task 9.9h).** A `pi-dashboard-subagents`
+    0.9.0 child is created with `createAgentSession` and never calls
+    `bindExtensions`, so no `session_start` reaches the kernel. The tools are
+    then registered on the event that computes the state lazily, again only
+    when it is `active`. pi supports this: `bindCore` runs when the session is
+    built, so `registerTool` refreshes the tool registry and activates the new
+    tool, and `_prepareRun` reads the live loadout after the
+    `before_agent_start` handlers, so a tool registered there is declared in
+    that same run's request (E47 runs it against the real producer).
 - **The state only moves** `active` → `refused` (K2), and never back to
   `active` mid-session. A flag edit takes effect at the next session or
   `/reload`.
@@ -464,6 +473,22 @@ against `develop` on the same date. They are the premises of the decisions.
     is `active`, and kb-extension itself otherwise (`disabled`, `refused`,
     no kernel, registry skew). Exactly one of them writes the doctrine per
     run.
+  - **First run without `session_start` (clarification, task 9.9h).** The
+    "kb-extension handles the first event and the kernel takes over from
+    event 2" rule (E9) covers the consumers of `tool_call`, `tool_result` and
+    `turn_start`. It does not cover the doctrine: the kernel delivers it in
+    the run where it first resolves the state.
+    - *Kernel loaded first:* its `before_agent_start` handler runs before
+      kb-extension has bound. kb-extension then binds (no skip record on the
+      providers) and calls the registry's `injectLate(ctx, event, owner)`; the
+      kernel pins the `context` section for that run and returns the owner's
+      per-turn message, which kb-extension returns to pi.
+    - *kb-extension loaded first:* the state is not yet known to it. It binds
+      the providers, delivers its own `dox_doctrine` (the kernel may turn out
+      `disabled` or `refused`), and the provider's `supersedes: ["dox_doctrine"]`
+      makes the kernel delete that key when it pins in the same run.
+    - Without `injectLate` (a kernel that predates it), kb-extension delivers
+      its own section for that run as before.
   - **Nudge timing.** Without the kernel, the nudge rides the first turn's
     `dox_doctrine` section, as today. Under the kernel it rides the first
     **eligible** run: the first `messageType: "user"` run of the session
@@ -883,7 +908,8 @@ against `develop` on the same date. They are the premises of the decisions.
   cancelled call returns no hits, as `kb_search` does (X5 asserts the
   mixed case).
 - On a shared worker the scopes queue serially, so a fused call costs the
-  sum of both retrievals; the perf test (test-plan #P3) measures that path.
+  sum of both retrievals; the perf test (test-plan #P3) measures that path. Its budget is p95 < 250 ms:
+  the bare engine alone is at about 150 ms on this repo's index (`measurements.md`).
 - **Rendering.** Two modes, chosen by the number of **requested** scopes:
   - **Single scope (untagged).** One requested scope renders exactly as
     `kb_search` renders that result: the same status line, the same hit

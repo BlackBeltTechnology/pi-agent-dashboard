@@ -104,6 +104,7 @@ const OWNER = "kb-extension";
 type ChassisConsumer = { hook: "tool_call" | "tool_result" | "turn_start"; order: number; fn: (event: unknown, ctx: unknown) => unknown };
 type SlotLike = { providers?: Record<string, Record<string, unknown>>; ownsTool?: (name: string) => boolean };
 type RegistryLike = {
+  injectLate?: (ctx: unknown, event: Record<string, unknown>, owner: string) => unknown;
   slots?: WeakMap<object, SlotLike>;
   slot?: (sessionManager: object) => SlotLike;
   resolveState?: (ctx: unknown, epochKey?: object) => "disabled" | "refused" | "active" | undefined;
@@ -432,9 +433,16 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
       else delete sections[DOX_SECTION];
       return undefined;
     };
-    // The kernel owns the injection while it is `active` and this extension's providers are bound:
-    // the doctrine rides its `context` section, so this extension writes no section.
-    if (!runsHere(opts, ctx, opts)) return contribute("");
+    // The kernel owns the injection while it is `active`: the doctrine rides its `context` section, so this extension
+    // writes no section. A session whose state this extension cannot see yet (no `session_start`, kernel loaded after it)
+    // gets the providers bound here and delivers its own section, which the kernel then supersedes. A kernel loaded
+    // first has already handled this run without the providers: it injects them now (`injectLate`).
+    const route = injectionRoute(event, ctx, opts);
+    if (route === "kernel") return contribute("");
+    if (route !== "here") {
+      contribute("");
+      return route(); // the kernel's late injection: its per-turn message
+    }
     const cwd = typeof opts.cwd === "string" ? opts.cwd : process.cwd();
     const view = doctrineViewOf(cwd, opts.contextFiles);
     return contribute(ownText(view, ctx));
@@ -786,7 +794,7 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
   };
 
   /** Bind the providers into this session's slot (replace-by-owner); a no-op without a registry. */
-  const bindProviders = (ctx: unknown, during?: object): SlotLike | undefined => {
+  const bindProviders = (ctx: unknown): SlotLike | undefined => {
     try {
       const slot = slotOf(ctx);
       const sm = sessionManagerOf(ctx);
@@ -795,9 +803,9 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
       // Docs providers never throw and always run worker-only for the calling session (K4, K6.2).
       const docs = (c: DocsCallOptions): DocsCallOptions => ({ ...c, owner: c.owner ?? sm, workerOnly: true });
       (slot.providers ??= {})[OWNER] = {
-        // `since`: the kernel skips this record for the run during which it bound (this extension handles that run itself).
-        ...(during ? { since: new WeakRef(during) } : {}),
-        // Doctrine content provider (K5): the kernel injects what these return while it is `active`.
+        // Doctrine content provider (K5): the kernel injects what these return while it is `active`. `supersedes`: when the
+        // kernel pins, it removes this extension's own earlier `dox_doctrine` of the same run (written while the state was unknown).
+        supersedes: [DOX_SECTION],
         pinned: (input: ProviderInput): string => viewForRun(input).fragment,
         messageItems: (input: ProviderInput): { id: string; kind: "onboarding"; text: string }[] => {
           const nudge = viewForRun(input).nudge;
@@ -842,7 +850,7 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
   const boundSlots = new WeakSet<object>();
   /** Bind providers and consumers; `during` is the event being handled, which this extension then handles itself. */
   const bindAll = (ctx: unknown, during?: object): void => {
-    const slot = bindProviders(ctx, during);
+    const slot = bindProviders(ctx);
     const sm = sessionManagerOf(ctx);
     const reg = registryOf();
     if (!slot || !sm || !reg?.bindConsumers) return;
@@ -871,6 +879,31 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
     if (slot && boundSlots.has(slot)) return false;
     bindAll(ctx, event && typeof event === "object" ? event : undefined);
     return true;
+  };
+
+  /**
+   * Who delivers the doctrine for this run: `"here"` (no registry, the kernel is not `active`, its state is not
+   * known yet, or it predates `injectLate`), `"kernel"` (it handles the run with the providers already bound), or a
+   * function running the kernel's late injection (this extension just bound into a run the kernel had handled).
+   */
+  const stateOrFailed = (resolve: NonNullable<RegistryLike["resolveState"]>, ctx: unknown, key: object): ReturnType<typeof resolve> | "failed" => {
+    try {
+      return resolve(ctx, key);
+    } catch {
+      return "failed";
+    }
+  };
+  const injectionRoute = (event: unknown, ctx: unknown, opts: object): "here" | "kernel" | (() => unknown) => {
+    const reg = registryOf();
+    if (!reg?.resolveState || !sessionManagerOf(ctx)) return "here";
+    const state = stateOrFailed(reg.resolveState, ctx, opts);
+    if (state === undefined) bindProviders(ctx); // the kernel resolves the state after this handler: it will find the providers
+    if (state !== "active") return "here";
+    const slot = slotOf(ctx);
+    if (slot && boundSlots.has(slot)) return "kernel";
+    bindAll(ctx, event && typeof event === "object" ? event : undefined);
+    const late = reg.injectLate;
+    return late ? () => late(ctx, event as Record<string, unknown>, OWNER) : "here";
   };
 
   pi.on("tool_call", async (event, ctx) => (runsHere(event, ctx) ? onToolCall(event, ctx) : undefined));

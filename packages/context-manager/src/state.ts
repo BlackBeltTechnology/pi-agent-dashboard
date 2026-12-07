@@ -3,8 +3,10 @@
 //     or lazily on the session's first event when `session_start` never ran;
 //   - only degrades: `active` → `refused`, through overlap detection at a turn
 //     epoch (bumped at `before_agent_start` / `turn_start`); never back to `active`;
-//   - the kernel's tools are registered in `session_start` only when `active`,
-//     and removed from the active set on refusal.
+//   - the kernel's tools are registered only when `active`: in `session_start`, or on the
+//     lazy first computation when `session_start` never ran (an SDK child created without
+//     `bindExtensions`; pi accepts `registerTool` there and the tool is in that run's
+//     loadout). They are removed from the active set on refusal.
 // `ownsTool(name)` compares the current `getAllTools()` entry for `name` with the
 // `{source, path}` recorded right after the kernel registered it (reference
 // equality on the `parameters` object); no package name is matched.
@@ -116,7 +118,7 @@ export function createKernelState(pi: KernelPi, options: KernelStateOptions = {}
   const cache = options.cache ?? sharedIdentityCache;
 
   /** Compute a session's state from scratch; replaces any earlier record (a new session start). */
-  function compute(ctx: KernelCtx, register: boolean): Session {
+  function compute(ctx: KernelCtx): Session {
     const s: Session = { state: "disabled", epoch: 0, epochKey: undefined, refusal: undefined, own: new Map(), pi, cache };
     sessions.set(ctx.sessionManager, s);
     if (!resolveFlag(ctx.cwd)) return s;
@@ -126,19 +128,19 @@ export function createKernelState(pi: KernelPi, options: KernelStateOptions = {}
       return s;
     }
     s.state = "active";
-    if (register) registerTools(s);
+    registerTools(s);
     return s;
   }
 
   return {
     /** `session_start`: compute the state for `ctx.cwd`; register the tools only when `active`. */
-    start: (ctx: KernelCtx): ActivationState => compute(ctx, true).state,
+    start: (ctx: KernelCtx): ActivationState => compute(ctx).state,
 
-    /** Any later event: lazy first computation (no tool registration), then the epoch check. */
+    /** Any later event: lazy first computation (tools registered when `active`, as in `start`), then the epoch check. */
     resolveState(ctx: KernelCtx, epochKey?: object): ActivationState {
       const s = sessions.get(ctx.sessionManager);
       if (s) return advance(s, ctx, epochKey);
-      const lazy = compute(ctx, false);
+      const lazy = compute(ctx);
       lazy.epochKey = epochKey; // the computation above was this epoch's check
       return lazy.state;
     },

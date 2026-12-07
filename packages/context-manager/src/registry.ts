@@ -38,11 +38,18 @@ export interface Registry {
    * handles itself while binding: the kernel does not dispatch these entries for it.
    */
   bindConsumers(sessionManager: object, owner: string, consumers: readonly Consumer[], during?: object): void;
+  /**
+   * An owner bound its provider while handling a `before_agent_start` the kernel had already handled:
+   * returns the owner's per-turn message for that run (the `context` section is pinned in place). Absent in a
+   * kernel that predates it, so the owner then delivers on its own.
+   */
+  injectLate?(ctx: KernelCtx, event: Record<string, unknown>, owner: string): unknown;
 }
 
 export interface RegistryDelegates {
   resolveState: Registry["resolveState"];
   bindConsumers: Registry["bindConsumers"];
+  injectLate?: Registry["injectLate"];
   ownsTool(sessionManager: object, name: string): boolean;
 }
 
@@ -74,6 +81,7 @@ export function installRegistry(delegates: RegistryDelegates): Registry {
     },
     resolveState: delegates.resolveState,
     bindConsumers: delegates.bindConsumers,
+    ...(delegates.injectLate ? { injectLate: delegates.injectLate } : {}),
   };
   root[REGISTRY_KEY] = registry;
   return registry;

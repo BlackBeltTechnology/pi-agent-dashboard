@@ -134,7 +134,7 @@ The git provider's refresh before the query MAY stay on the session thread only 
 
 #### Scenario: Warm latency
 - **WHEN** 100 golden queries run over this repo's warm index with a populated, up-to-date `lessons.db` and `scope: ["docs", "lessons"]`, both scopes retrieved through the shared query worker with its worker already started
-- **THEN** the p95 `context_search` latency is below 150 ms
+- **THEN** the p95 `context_search` latency is below 250 ms
 - **AND** the cold first-search time for `lessons.db` and the query worker's cold start time are reported in `measurements.md` (not budgeted)
 
 ### Requirement: Every requested scope ends in one terminal outcome

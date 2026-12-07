@@ -43,11 +43,16 @@ A registered context manager SHALL compute the session's state (`disabled`, `ref
 - **THEN** the state is computed on the session's first event
 
 ### Requirement: The context tools follow the activation state
-`context_search` and `context_get` SHALL be registered in `session_start` only when the state is `active`, and SHALL then be added to the active tool set if missing (e.g. after pi restores a resumed session's tools from its transcript). On a later transition to `refused` they SHALL be removed from the active set.
+`context_search` and `context_get` SHALL be registered in `session_start` only when the state is `active` (or, when `session_start` never reaches the context manager, on the event that computes the state lazily, only when it is `active`), and SHALL then be added to the active tool set if missing (e.g. after pi restores a resumed session's tools from its transcript). On a later transition to `refused` they SHALL be removed from the active set.
 
 #### Scenario: Resumed session gets the tools
 - **WHEN** a session started with the flag off is resumed with the context manager `active`
 - **THEN** `context_search` and `context_get` are in the active tool set
+
+#### Scenario: Session without session_start gets the tools on its first event
+- **WHEN** a session never fires `session_start` (an SDK child created without `bindExtensions`) and its first event computes the state `active`
+- **THEN** `context_search` and `context_get` are registered and in the active tool set for that same run
+- **AND** in the `refused` or `disabled` case they are not registered
 
 #### Scenario: Inactive session hides the tools
 - **WHEN** the state is `refused` or `disabled` at `session_start`
@@ -190,6 +195,11 @@ kb-extension SHALL bind its hook bodies (`tool_call`, `turn_start`, and `tool_re
 #### Scenario: First event, kernel handler first
 - **WHEN** the context manager's handler runs before kb-extension's on an event whose slot has no kb-extension entries yet
 - **THEN** kb-extension binds and handles that event itself, and the context manager dispatches kb-extension's entries from the next event on
+
+#### Scenario: First run without session_start delivers the doctrine in `context`
+- **WHEN** a session without `session_start` runs its first `before_agent_start` and the state resolves `active`, in either load order
+- **THEN** the doctrine is in the `context` section of that same run exactly once, with no `dox_doctrine` section
+- **AND** the first-contact nudge is delivered once, as the per-turn message
 
 ### Requirement: kb-extension provides the docs, git and doctrine providers
 kb-extension SHALL bind into the same slot its docs search, get and neighbours providers, its git search and get providers, and its doctrine pinned and message providers. The docs providers SHALL take the call's abort signal, return kb's outcome with `kb_search`'s status line instead of throwing, and retrieve only in kb's shared query worker (`failed` when it is disabled or unavailable). While `active`, the context manager SHALL use that session's providers.

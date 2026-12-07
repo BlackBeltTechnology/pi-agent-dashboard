@@ -186,10 +186,26 @@ describe("lazy state without session_start (E3)", () => {
     expect(getSessionState(key(b))).toBe("refused");
   });
 
-  it("registers no tools on the lazy path (registration belongs to session_start)", async () => {
+  it("registers the tools on the lazy path when `active` (no session_start ever registers them)", async () => {
     const pi = createFakePi({ extensions: [kernel(true)], cwd: proj });
     await pi.start();
+    expect(pi.getAllTools().map((t) => t.name)).not.toContain("context_search"); // nothing before the first event
     await prompt(pi);
-    expect(pi.getAllTools().map((t) => t.name)).not.toContain("context_search");
+    expect(pi.getAllTools().map((t) => t.name)).toEqual(expect.arrayContaining(["context_search", "context_get"]));
+    expect(pi.getActiveTools()).toEqual(expect.arrayContaining(["context_search", "context_get"]));
+  });
+
+  it("registers no tools on the lazy path for `disabled` and `refused`", async () => {
+    setFlag(proj, false);
+    const a = createFakePi({ extensions: [kernel(true)], cwd: proj });
+    await a.start();
+    await prompt(a);
+    expect(a.getAllTools().map((t) => t.name)).not.toContain("context_search");
+
+    rmSync(join(proj, ".pi"), { recursive: true, force: true });
+    const b = createFakePi({ extensions: [hermes(), kernel(true)], cwd: proj });
+    await b.start();
+    await prompt(b);
+    expect(b.getAllTools().map((t) => t.name)).not.toContain("context_search");
   });
 });

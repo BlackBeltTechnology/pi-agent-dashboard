@@ -7,7 +7,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { bindConsumers, type ChassisGate, registerChassis } from "./chassis.js";
 import { resolveEnabled } from "./config.js";
-import { createInjection } from "./injection.js";
+import { createInjection, injectLate } from "./injection.js";
 import { hasDocsProvider, installRegistry, REGISTRY_VERSION } from "./registry.js";
 import { lessonsOnShutdown, lessonsOnToolResult } from "./scopes.js";
 import { createKernelState, getSessionState, type KernelCtx, type KernelPi, ownsTool, resolveState } from "./state.js";
@@ -21,7 +21,12 @@ export function createKernel(options: KernelOptions = {}): (pi: ExtensionAPI) =>
   return (pi) => {
     if (!resolveEnabled(options.loadCwd ?? process.cwd())) return;
     const kernel = createKernelState(pi as unknown as KernelPi);
-    const registry = installRegistry({ resolveState, bindConsumers, ownsTool });
+    const registry = installRegistry({
+      resolveState,
+      bindConsumers,
+      ownsTool,
+      injectLate: (ctx, event, owner) => (getSessionState(ctx.sessionManager) === "active" ? injectLate(event, ctx, owner) : undefined),
+    });
     const gate: ChassisGate = (hook, event, ctx) => {
       switch (hook) {
         case "session_start":
