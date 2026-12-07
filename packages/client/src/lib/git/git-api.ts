@@ -562,6 +562,27 @@ export async function pushWorktreeBranch(params: { cwd: string; setUpstream?: bo
   return postLifecycle("/api/git/worktree/push", params);
 }
 
+/** Result of `POST /api/git/worktree/pr/suggest`; `available:false` is never an error (prefill only). */
+export type PrSuggestion = { available: true; title: string; body: string } | { available: false; reason?: string };
+
+/** POST /api/git/worktree/pr/suggest — AI-suggested PR title/body. Fails open to `available:false`. See change: add-ai-pr-description. */
+export async function suggestPrText(params: { cwd: string }): Promise<PrSuggestion> {
+  try {
+    const json = await fetchJson(`${getApiBase()}/api/git/worktree/pr/suggest`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(params),
+    });
+    const data = json.success ? json.data : undefined;
+    if (data?.available === true && typeof data.title === "string") {
+      return { available: true, title: data.title, body: typeof data.body === "string" ? data.body : "" };
+    }
+    return { available: false, reason: data?.reason };
+  } catch {
+    return { available: false };
+  }
+}
+
 /** POST /api/git/worktree/pr */
 export async function createWorktreePR(params: { cwd: string; title?: string; body?: string }): Promise<LifecycleResult<{ url: string; pushed: boolean }>> {
   return postLifecycle("/api/git/worktree/pr", params);

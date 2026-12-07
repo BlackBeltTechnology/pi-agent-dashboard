@@ -31,9 +31,9 @@ import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { SafeLink } from "../../lib/nav/safe-navigation.js";
 import { logRejection } from "../../lib/report-error.js";
 import { usePopoverBoundary } from "../../lib/state/PopoverBoundaryContext.js";
-import { LazyCloseWorktreeDialog, LazyMergeConfirmDialog } from "./lazy-worktree-dialogs.js";
+import { LazyCloseWorktreeDialog, LazyMergeConfirmDialog, LazyPrDialog } from "./lazy-worktree-dialogs.js";
 import { deriveWorktreeActions } from "./worktree-actions.js";
-import { runWorktreeOpenPr, runWorktreePush, type WorktreeToast } from "./worktree-runners.js";
+import { runWorktreePush, type WorktreeToast } from "./worktree-runners.js";
 
 /**
  * Module-level cache of `gh` availability — one fetch per page load,
@@ -182,6 +182,7 @@ export function WorktreeActionsMenu({ session, allSessions, onShutdownSession, d
   const [toast, setToast] = useState<ToastMsg | null>(null);
   const [closeOpen, setCloseOpen] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
+  const [prOpen, setPrOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [ghAvailable, setGhAvailable] = useState<boolean | undefined>(ghAvailableCache);
   const isMobile = useMobile();
@@ -248,12 +249,9 @@ export function WorktreeActionsMenu({ session, allSessions, onShutdownSession, d
     setToast(next);
   };
 
-  const onOpenPr = async () => {
-    setBusy("pr");
+  const onOpenPr = () => {
     setToast(null);
-    const next = await runWorktreeOpenPr(session.cwd);
-    setBusy(null);
-    if (next) setToast(next);
+    setPrOpen(true);
   };
 
   type BtnVariant = "warn" | "success" | "danger" | "neutral";
@@ -454,6 +452,11 @@ export function WorktreeActionsMenu({ session, allSessions, onShutdownSession, d
           onClose={() => setCloseOpen(false)}
           onRemoved={() => setToast({ level: "success", text: i18nT("worktree.worktreeRemoved", undefined, "Worktree removed.") })}
         />
+        </Suspense>
+      )}
+      {prOpen && (
+        <Suspense fallback={null}>
+        <LazyPrDialog cwd={session.cwd} onClose={() => setPrOpen(false)} onResult={(next) => { if (next) setToast(next); }} />
         </Suspense>
       )}
       {mergeOpen && (

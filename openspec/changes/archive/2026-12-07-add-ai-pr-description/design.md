@@ -25,7 +25,7 @@ session dependency — it is the correct seam. (The bridge draft agent stays the
 prompt shape, not the execution path.)
 
 ### D2 — Input = commit log + diffstat only, token-bounded; no file contents
-The prompt carries commit subjects/short bodies + `git diff --stat <base>..<head>` (paths +
+The prompt carries commit subjects/short bodies + `git diff --stat <base>...<head>` (paths +
 counts). File **contents** are deliberately excluded: keeps the request cheap, avoids shipping
 large or sensitive diffs to a third-party model, and matches what a human skims to write a PR.
 Commit count and diffstat lines are capped (e.g. last K commits, first M stat lines) so tokens

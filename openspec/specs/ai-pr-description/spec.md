@@ -1,16 +1,19 @@
-# ai-pr-description — delta
+# ai-pr-description Specification
 
-## ADDED Requirements
+## Purpose
+TBD - created by archiving change add-ai-pr-description. Update Purpose after archive.
+
+## Requirements
 
 ### Requirement: Suggest endpoint drafts PR title and body
 The server SHALL expose `POST /api/git/worktree/pr/suggest` accepting `{ cwd }`. It SHALL
 resolve the PR base/head, gather the branch's commit log (subjects and short bodies) and
-`git diff --stat <base>..<head>`, and return `{ title, body }` drafted by a model called via
+`git diff --stat <base>...<head>`, and return `{ title, body }` drafted by a model called via
 the model-proxy. The request SHALL carry only commit metadata and the diffstat — never file
 contents — and SHALL cap the number of commits and diffstat lines so the prompt stays bounded.
 
 #### Scenario: Suggestion from a branch with commits
-- **WHEN** the endpoint is called for a cwd whose branch is ahead of its base
+- **WHEN** the endpoint is called for a cwd whose branch is ahead of its base and a model is available
 - **THEN** the response SHALL contain a non-empty `title` and `body` derived from the commits
   and diffstat
 

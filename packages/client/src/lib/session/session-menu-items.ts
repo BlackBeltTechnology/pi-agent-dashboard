@@ -80,6 +80,7 @@ export type SessionDialogKind =
   | "attach"
   | "bulk-archive"
   | "merge"
+  | "open-pr"
   | "close-worktree"
   | "commit"
   | "switch-branch";

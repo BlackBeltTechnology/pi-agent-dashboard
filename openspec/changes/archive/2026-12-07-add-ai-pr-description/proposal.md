@@ -27,7 +27,7 @@ Verified enabling facts (current code):
 
 - **Suggest endpoint (server).** Add `POST /api/git/worktree/pr/suggest` accepting `{ cwd }`.
   It resolves base/head (same resolver `createPullRequest` uses), gathers the branch's commit
-  log (subjects + short bodies) and `git diff --stat <base>..<head>`, builds a bounded prompt,
+  log (subjects + short bodies) and `git diff --stat <base>...<head>`, builds a bounded prompt,
   calls a configured model via the `model-proxy`, and returns `{ title, body }`.
 - **Bounded, cheap input.** Only commit subjects/bodies + the diffstat (paths + counts) are
   sent — **no file contents**. Commit count and diffstat lines are capped so the request stays
@@ -69,6 +69,10 @@ Verified enabling facts (current code):
   existing auth gate like other git routes; being a model call (cost), it is user-triggered
   and MAY be lightly rate-limited when the dashboard is remotely exposed.
 - **Cost:** one bounded completion per explicit suggestion.
+- **Rate limiting:** none in v1 — the call is an explicit click, bounded prompt, 30 s timeout; a
+  throttle is a follow-up if the dashboard is tunnel-exposed (design D6 "MAY").
+- **Branch note:** commit `4845dcb75` (`openspec/groups/groups.json` regroup, bookkeeping) predates
+  this change's implementation and rides on the branch; it is unrelated to the feature.
 
 ## Discipline Skills
 

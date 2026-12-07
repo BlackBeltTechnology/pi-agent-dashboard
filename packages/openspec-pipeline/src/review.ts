@@ -40,6 +40,13 @@ export const EXIT = { pass: 0, block: 1, usage: 2, timeout: 3, fault: 4, malform
 export const PI_TOOLS = "read,grep,find,ls,bash";
 /** SIGTERM → SIGKILL grace after the deadline. */
 export const KILL_GRACE_MS = 2000;
+/**
+ * After the reply's closing `VERDICT:` line has arrived, `pi` gets this long to exit on its own; a
+ * process that lingers (observed: `pi -p` settles and keeps running) is then killed and the round
+ * judged on the reply it already delivered. Env override is for tests.
+ */
+export const SETTLE_GRACE_MS = Number(process.env.OPENSPEC_PIPELINE_REVIEW_SETTLE_MS) || 15_000;
+const VERDICT_LINE = /^VERDICT:\s*(pass|block)\s*$/m;
 const MAX_REPLY_BYTES = 8 * 1024 * 1024;
 const STDERR_TAIL = 2000;
 
@@ -105,6 +112,8 @@ export interface PiResult {
   code: number | null;
   signal: NodeJS.Signals | null;
   timedOut: boolean;
+  /** The reply was complete but `pi` lingered, so it was killed after `SETTLE_GRACE_MS`. */
+  lingered: boolean;
   /** `pi` could not be started (e.g. ENOENT). */
   spawnError?: NodeJS.ErrnoException;
   overflow: boolean;
@@ -120,6 +129,8 @@ export function runPi(args: string[], prompt: string, cwd: string, timeoutMs: nu
     let bytes = 0;
     let overflow = false;
     let timedOut = false;
+    let lingered = false;
+    let settleTimer: NodeJS.Timeout | undefined;
     let spawnError: NodeJS.ErrnoException | undefined;
     let killTimer: NodeJS.Timeout | undefined;
     let done = false;
@@ -150,15 +161,23 @@ export function runPi(args: string[], prompt: string, cwd: string, timeoutMs: nu
       done = true;
       clearTimeout(deadline);
       if (killTimer) clearTimeout(killTimer);
+      if (settleTimer) clearTimeout(settleTimer);
       process.off("SIGINT", onSignal);
       process.off("SIGTERM", onSignal);
-      resolve({ stdout, stderrTail: stderr.slice(-STDERR_TAIL), code, signal, timedOut, spawnError, overflow });
+      resolve({ stdout, stderrTail: stderr.slice(-STDERR_TAIL), code, signal, timedOut, lingered, spawnError, overflow });
     };
 
     child.stdout.setEncoding("utf8").on("data", (d: string) => {
       bytes += Buffer.byteLength(d);
       if (bytes > MAX_REPLY_BYTES) overflow = true;
       else stdout += d;
+      if (!settleTimer && !timedOut && VERDICT_LINE.test(stdout)) {
+        settleTimer = setTimeout(() => {
+          lingered = true;
+          killGroup("SIGTERM");
+          killTimer ??= setTimeout(() => killGroup("SIGKILL"), KILL_GRACE_MS);
+        }, SETTLE_GRACE_MS);
+      }
     });
     child.stderr.setEncoding("utf8").on("data", (d: string) => {
       stderr = (stderr + d).slice(-STDERR_TAIL * 2);
@@ -195,7 +214,7 @@ function piFault(res: PiResult, problems: string[], timeoutMs: number): { code: 
     return { code: EXIT.timeout, message: `timeout: \`pi\` exceeded review.local.timeoutMs (${timeoutMs} ms) and was killed — not a pass, not a blocking finding` };
   }
   if (problems.length) return { code: EXIT.fault, message: "the reviewer must be read-only — the round fails and its reply is not parsed" };
-  if (res.code !== 0) {
+  if (res.code !== 0 && !res.lingered) {
     const how = res.signal ? `was killed by ${res.signal}` : `exited with code ${res.code}`;
     const tail = res.stderrTail.trim();
     return { code: EXIT.fault, message: `\`pi\` ${how}${tail ? `\n  pi stderr: ${tail.split("\n").slice(-5).join("\n  ")}` : ""}` };
