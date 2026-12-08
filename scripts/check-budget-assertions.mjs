@@ -1266,10 +1266,11 @@ function scanAtoms(text, env) {
       atoms.push({ start: m.index, end: chainEnd(text, end), kinds: ["monitorEventLoopDelay"], dur: true, mem: false, derived: false });
     }
   }
-  if (env.tainted.size > 0) {
+  if (env.tainted.size > 0 || env.fnDecls?.size > 0) {
     for (const m of text.matchAll(IDENT_RE)) {
-      const t = env.tainted.get(m[0]);
-      if (!t) continue;
+      const decl = env.tainted.has(m[0]) ? null : env.fnDecls?.get(m[0]);
+      const t = decl ? helperTaint(decl, env) : env.tainted.get(m[0]);
+      if (!t || t.kinds.size === 0) continue;
       if (text[m.index - 1] === "." && text.slice(m.index - 3, m.index) !== "...") continue;
       atoms.push({ start: m.index, end: chainEnd(text, m.index + m[0].length), kinds: [...t.kinds], dur: t.dur, mem: t.mem, derived: t.derived });
     }
@@ -1384,7 +1385,8 @@ function runFixedPoint(scope, env, depth = 0) {
   for (let changed = true, guard = 0; changed && guard < 50; guard++) {
     changed = false;
     for (const s of scope) {
-      if (env.readingsAt) env.readings = env.readingsAt(s.start);
+      if (s.kind === "function" && env.fnDecls) continue; // resolved at each use site (`scanAtoms`)
+      if (env.stateAt) setState(env, env.stateAt(s.start));
       const t = stmtTaint(s, env, depth);
       if (!t || t.kinds.size === 0) continue;
       for (const name of s.names) {
@@ -1414,11 +1416,15 @@ function functionTaint(s, env, depth) {
   const { masked, stmts, fns } = env.file;
   if (f.exprBody) return evalTaint(blankLiteralProps(masked.slice(f.bodyStart, f.bodyEnd), env), env);
   if (depth > 4) return null;
+  // Inside a helper body, readings take the caller's state (`env.faked`) plus the helper's own transitions.
+  const base = env.faked ?? null;
+  const inlineAt = env.transitions && base ? (x) => applyInline(base, f, x, env.transitions) : null;
   const nested = fns.filter((g) => g !== f && g.bodyStart >= f.bodyStart && g.bodyEnd <= f.bodyEnd);
   const inNested = (pos) => nested.some((g) => pos >= g.bodyStart && pos < g.bodyEnd);
   // Nested bodies keep their statements (a callback may assign a local), but not their `return`s.
   const local = stmts.filter((t) => t.start >= f.bodyStart && t.start < f.bodyEnd);
   const lenv = { ...env, tainted: new Map([...env.tainted].map(([k, v]) => [k, { ...v, kinds: new Set(v.kinds) }])) };
+  if (inlineAt) lenv.stateAt = inlineAt;
   runFixedPoint(local, lenv, depth + 1);
   const out = emptyTaint();
   const re = /(?<![\w$.])return\b/g;
@@ -1428,6 +1434,7 @@ function functionTaint(s, env, depth) {
     const from = m.index + m[0].length;
     const expr = masked.slice(from, Math.min(exprEnd(masked, from), f.bodyEnd));
     if (expr.trim() === "") continue;
+    if (inlineAt) setState(lenv, inlineAt(m.index));
     const t = evalTaint(blankLiteralProps(expr, lenv), lenv);
     for (const k of t.kinds) out.kinds.add(k);
     out.dur ||= t.dur;
@@ -1435,6 +1442,32 @@ function functionTaint(s, env, depth) {
     out.derived ||= t.derived;
   }
   return out;
+}
+
+/** Set the faked-clock state of `env` and the readings it leaves live. */
+function setState(env, faked) {
+  env.faked = faked;
+  env.readings = READINGS.filter((r) => r.clock === null || !faked.has(r.clock));
+}
+
+/** `base` (the caller's faked clocks) after helper `f`'s own `useFakeTimers`/`useRealTimers` calls before `x`. */
+function applyInline(base, f, x, transitions) {
+  const faked = new Set(base);
+  for (const t of transitions) {
+    if (t.helper !== f || t.at >= x) continue;
+    if (t.real) faked.clear();
+    else for (const c of t.clocks) faked.add(c);
+  }
+  return faked;
+}
+
+/** A same-file helper's taint at a use site: evaluated under the caller's state (`env.faked`). */
+function helperTaint(s, env) {
+  const depth = env.depth ?? 0;
+  if (depth > 4) return null;
+  const lenv = { ...env, depth: depth + 1 };
+  if (s.fn.exprBody && env.faked) setState(lenv, env.faked);
+  return functionTaint(s, lenv, depth + 1);
 }
 
 /** G4: `Math.abs(<x> - <y>)` where both operands hold only instants compares two instants. */
@@ -1475,10 +1508,22 @@ function detectHits(path, text) {
   const markers = findMarkers(text, masked, lineComments, starts);
   if (!hasAssert) return { hits: [], markers };
   const calls = findCalls(masked, text);
-  const fakes = findFakes(masked, text, calls);
-  const reals = findReals(masked, calls);
   const fns = findFunctions(masked);
   const stmts = collectStatements(masked, starts, fns);
+  const helperFns = stmts.filter((t) => t.kind === "function" && !t.fn.exprBody).map((t) => t.fn);
+  const helperOf = (at) => {
+    let best = null;
+    for (const f of helperFns) if (f.bodyStart <= at && at < f.bodyEnd && (!best || f.bodyEnd - f.bodyStart < best.bodyEnd - best.bodyStart)) best = f;
+    return best;
+  };
+  const allFakes = findFakes(masked, text, calls).map((f) => ({ ...f, helper: helperOf(f.at) }));
+  const allReals = findReals(masked, calls).map((r) => ({ ...r, helper: helperOf(r.at) }));
+  // A transition inside a helper body acts only when the helper runs (`applyInline`), not at its text position.
+  const fakes = allFakes.filter((f) => !f.helper);
+  const reals = allReals.filter((r) => !r.helper);
+  const transitions = [...allFakes, ...allReals.map((r) => ({ ...r, real: true }))]
+    .filter((t) => t.helper)
+    .sort((x, y) => x.at - y.at);
   const facts = fileFacts(masked);
   const file = { masked, stmts, fns };
   const hits = [];
@@ -1494,10 +1539,7 @@ function detectHits(path, text) {
     // assertion (`useRealTimers` ignored).
     const inBody = (x) => kase !== null && kase.start <= x && x < kase.end;
     const everFaked = fakedAt(a.start, kase, fakes, []);
-    const readingsAt = (x) => {
-      const faked = inBody(x) ? fakedAt(x, kase, fakes, reals) : everFaked;
-      return READINGS.filter((r) => r.clock === null || !faked.has(r.clock));
-    };
+    const stateAt = (x) => (inBody(x) ? fakedAt(x, kase, fakes, reals) : everFaked);
 
     // statements in scope: the case up to the assertion + shallower declarations
     // and assignments to names declared there.
@@ -1521,9 +1563,12 @@ function detectHits(path, text) {
       (s) => inCase(s) || isOuterDecl(s) || (outside(s) && !s.decl && outerDecl.has(s.names[0])),
     );
 
-    const env = { readings: readingsAt(a.start), readingsAt, tainted: new Map(), facts, file };
+    const fnDecls = new Map();
+    for (const t of scope) if (t.kind === "function") for (const n of t.names) fnDecls.set(n, t);
+    const env = { readings: [], faked: null, stateAt, transitions, fnDecls, tainted: new Map(), facts, file };
+    setState(env, stateAt(a.start));
     runFixedPoint(scope, env);
-    env.readings = readingsAt(a.start); // the assertion's own readings
+    setState(env, stateAt(a.start)); // the assertion's own readings
 
     // One hit per statement (the first qualifying comparison names it), but a marker is refused when ANY
     // qualifying comparison of the statement holds a duration or memory reading (a compound `a && b`).

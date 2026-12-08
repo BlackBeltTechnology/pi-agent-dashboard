@@ -414,6 +414,59 @@ describe('classification: exclusions', () => {
     expect(res.findings.map((f) => f.line)).toEqual([10]);
   });
 
+  // review r3 B1: a helper's readings take the CALLER's timer state plus the helper's own inline transitions
+  it.each([
+    ['a block helper that fakes the clock before its return reading', [
+      'function h(t0) {',
+      '  vi.useFakeTimers();',
+      '  return performance.now() - t0;',
+      '}',
+      'it("a", () => {',
+      '  expect(h(0)).toBeLessThan(5);',
+      '});',
+    ], []],
+    ['a block helper that restores real timers before its return reading', [
+      'function h(t0) {',
+      '  vi.useFakeTimers();',
+      '  const x = performance.now();',
+      '  vi.useRealTimers();',
+      '  return performance.now() - t0;',
+      '}',
+      'it("a", () => {',
+      '  expect(h(0)).toBeLessThan(5);',
+      '});',
+    ], [8]],
+    ['an expression helper declared under a fake and called after the restore', [
+      'it("a", () => {',
+      '  const t0 = 0;',
+      '  vi.useFakeTimers();',
+      '  const h = () => performance.now() - t0;',
+      '  vi.useRealTimers();',
+      '  expect(h()).toBeLessThan(5);',
+      '});',
+    ], [6]],
+    ['an expression helper declared on the real clock and called under a fake', [
+      'it("a", () => {',
+      '  const t0 = 0;',
+      '  const h = () => performance.now() - t0;',
+      '  vi.useFakeTimers();',
+      '  expect(h()).toBeLessThan(5);',
+      '});',
+    ], []],
+    ['a block helper called on the real clock with no transition of its own', [
+      'const measure = (fn) => {',
+      '  const t0 = performance.now();',
+      '  fn();',
+      '  return performance.now() - t0;',
+      '};',
+      'it("a", () => {',
+      '  expect(measure(() => {})).toBeLessThan(5);',
+      '});',
+    ], [7]],
+  ])('E39: helper timer state — %s', (_n, lines, expected) => {
+    expect(analyze(lines).findings.map((f) => f.line)).toEqual(expected);
+  });
+
   it('E39: a module-level fake stays on when an afterEach hook restores real timers', () => {
     const res = analyze([
       'beforeEach(() => vi.useFakeTimers());',
