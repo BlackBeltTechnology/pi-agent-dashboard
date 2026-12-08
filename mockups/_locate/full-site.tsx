@@ -12,6 +12,7 @@ import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared
 import { PLUGIN_REGISTRY } from "@app/generated/plugin-registry.tsx";
 import { createHostPrimitiveRegistry } from "@app/lib/plugins/host-primitives.tsx";
 import { createSlotRegistry, PluginContextProvider } from "@rt/host.ts";
+import type { ClaimEntry } from "@rt/slot-registry.ts";
 import { UiPrimitiveProvider } from "@rt/index.ts";
 import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -56,10 +57,13 @@ export const FirstRunLanding = () => (
  *  element: `selector(cwd)` finds the anchor, `where` places the node. `menuFirst`: menu item id moved to the top
  *  of the opened menu, bold. `css`: extra mock-only rules (e.g. hide today's control). `plugins`: register
  *  the bundled plugins. claims, as App.tsx does, so the folder
- *  card shows its real plugin tiles. */
-export function FullSite({ main, pinned, openFolderMenu, relabel, folderAction, menuFirst, css, plugins, sessions, git, sidebarWidth = 300, inject, click, menuLast }: {
+ *  card shows its real plugin tiles. `claims`: a PROPOSED plugin's claims, added after the bundled ones
+ *  (a not-yet-built plugin's tile among the real ones). `listProps`: SessionList props merged over the
+ *  first-run no-ops (e.g. `onOpenDirectorySettings` to walk into a folder page). */
+export function FullSite({ main, pinned, openFolderMenu, relabel, folderAction, menuFirst, css, plugins, claims, sessions, git, sidebarWidth = 300, inject, click, menuLast, listProps: listOverrides }: {
+  listProps?: Partial<ComponentProps<typeof SessionList>>;
   main?: ReactNode; pinned?: string[]; openFolderMenu?: string; relabel?: Record<string, string>; folderAction?: (cwd: string) => ReactNode;
-  menuFirst?: string; css?: string; plugins?: boolean; sessions?: DashboardSession[]; git?: Record<string, string>; sidebarWidth?: number;
+  menuFirst?: string; css?: string; plugins?: boolean; claims?: ClaimEntry[]; sessions?: DashboardSession[]; git?: Record<string, string>; sidebarWidth?: number;
   /** Folder menu item id moved to the bottom of the opened menu (e.g. a destructive action). */
   menuLast?: string;
   /** CSS selector of a control clicked once on mount (static review of an open menu). */
@@ -75,9 +79,10 @@ export function FullSite({ main, pinned, openFolderMenu, relabel, folderAction, 
         for (const c of e.claims) r.addClaim(c);
       }
     }
+    for (const c of claims ?? []) r.addClaim(c);
     return r;
-  }, [plugins]);
-  const listProps = useMemo(() => firstRunListProps(pinned, sessions, git), [pinned, sessions, git]);
+  }, [plugins, claims]);
+  const listProps = useMemo(() => ({ ...firstRunListProps(pinned, sessions, git), ...listOverrides }), [pinned, sessions, git, listOverrides]);
   const root = useRef<HTMLDivElement>(null);
   const [slots, setSlots] = useState<{ key: string; el: HTMLElement; node: ReactNode }[]>([]);
   useEffect(() => {

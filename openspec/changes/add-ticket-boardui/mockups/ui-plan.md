@@ -59,3 +59,43 @@ Not mocked: folder-menu item "Open ticket board" (host `useFolderMenuItem` row, 
   `CopyCommand`. Implementation: add an `ariaLabel` prop to the runtime button, or keep the local one.
 - Pre-existing debt: `<EmbeddedApp>` Back link `text-blue-400` fails 4.5:1 in light (axe `color-contrast`), every embedded app.
 - Card fields carry priority as a word only: the board payload has no priority order, so no tint by importance (no project-specific names, D5/D6).
+  ACCEPTED 2026-12-08 (`#2026-12-08-ticket-tag-colours`): colour by meaning, still no names in code.
+  - Priority: band = position in config@1 `priorities` (highest first) split into 4 → `--severity-{error,warning,info,neutral}-*`
+    triple + chevron (double-up, up, equal, down) + word. Needs `/board` to return `priorities` (ticket-board-api delta).
+  - Status: column header = `SettingsStatusPill` (tone + category glyph + label) + 3 px top rule `--severity-<tone>-border`;
+    detail status pill same tone. Tone = PROPOSED optional config@1 `workflow.tones[state]` (cross-change request to
+    `add-ticket-common-format`, like `workflow.labels`), else category tone (todo neutral, in-progress info, done success).
+- ACCEPTED 2026-12-08 (`#2026-12-08-ticket-too-large-partial`): `detail_too_large` shows what it can. Server falls back to
+  the format-core files (ticket.md body, relations.md, comments.md; never events.jsonl), capped: description 16,000 characters
+  cut at a line break (open ``` fence closed), latest 20 comments of 4,000 characters each; response adds `partial`
+  `{description?: {shown,total}, comments: {shown,total}, omitted[]}`. Client: warning `SettingsNotice` FIRST ("too large to show
+  everything here", shown / not shown, `tix show <KEY>` copy row), dashed "Description shortened here" marker, "Latest N of M
+  comments", "Comment shortened here". Folded into ticket-board-api "Too-large detail is partial", ticket-board-ui "Partial detail", design D2, tasks 3.6, 4.5, 6.51, 7.8.
+- ACCEPTED 2026-12-08 (`#2026-12-08-ticket-board-off`): per-folder off switch = the existing Directory Settings › Session
+  cards row `pill-ticket-boardui` ("Tickets pill", Global / Show / Hide; plugin display name "Tickets"). Hide → host skips the
+  claim → no pill and no "Open ticket board" folder-menu item (registered inside the claim via `useFolderMenuItem`, group
+  `open`); deep link → info `SettingsNotice` "The ticket board is off for this folder" + "Open Session cards settings".
+  Needs a host seam: plugins cannot read their pill visibility (`usePluginSectionFilter` is client-internal) → export a
+  read-only hook from `dashboard-plugin-runtime`. Open: the generic row text "Pill contributed by Tickets on the directory
+  card." does not say Hide also turns the board off.
+- ACCEPTED 2026-12-08 (`#2026-12-08-ticket-status-filter`): Status facet, first in the filter bar. Options = every
+  `workflow.states` entry in configured order (not card values), rendered as the accepted status pills + state key when
+  relabelled. Choosing states narrows the board to those columns (configured order); choosing a later `done`-category state
+  sets `closed=1` (Show closed visibly on). URL `status=<state>` repeatable; active chip `status: <label>`; unknown value kept
+  (zero results). Folded into ticket-board-ui "Filters in the URL" + new "Status filter", design D6, tasks 4.4, 7.4, proposal.
+
+## Decisions
+
+- 2026-12-08, user: **Locate + Locate (phone) accepted.** Shared composition `_board/page.tsx` `TicketDashboardPage`:
+  desktop = `@locate/full-site.tsx` `FullSite` (real `SessionList`, every bundled plugin tile, Tickets as a
+  `sidebar-folder-section` claim among them; click → board `shell-overlay-route`); phone = `DashboardPage phone`.
+  Applies to the Locate frames of `2026-12-03-ticket-board`, `-ticket-detail`, `-ticket-board-states`.
+  The numbered frames are still under review, so all three mocks stay `open` (`mock-decide` records whole mocks only).
+- 2026-12-08, user: **colour for priority and status accepted** (`#2026-12-08-ticket-tag-colours`, as proposed: 4 priority bands, moderate
+  stays info). The board app now renders it by default, so the 2026-12-03 mocks show it too. Follow-ups for the change artifacts:
+  `/board` returns `priorities` (ticket-board-api); optional `workflow.tones` in config@1 (request to `add-ticket-common-format`).
+- 2026-12-08, user: **too-large partial accepted** (`#2026-12-08-ticket-too-large-partial`, as proposed: caps 16,000 / 20 / 4,000).
+- 2026-12-08, user: **`2026-12-03-ticket-detail` accepted** (sections, commands, errors; all 12 frames + Locate).
+- 2026-12-08, user: **`2026-12-03-ticket-board-states` accepted** (entry, gates, errors, header states; all 12 frames + Locate).
+- 2026-12-08, user: **per-folder off switch accepted** (`#2026-12-08-ticket-board-off`; generic row text kept). Folded into ticket-board-ui "Off per folder", delta session-card-section-visibility, design D7, tasks 2.4, 4.1, 4.8, 7.16, proposal.
+- 2026-12-08, user: **`2026-12-03-ticket-board` and the status filter accepted.** All 9 ticket mocks accepted.

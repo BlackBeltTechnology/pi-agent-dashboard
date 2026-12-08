@@ -5,6 +5,8 @@
 // See change: add-ticket-boardui (design D2, D4, D5, D6, D8, D13).
 
 export type Category = "todo" | "in-progress" | "done";
+/** Severity tone names (`SettingsStatusPill` / `--severity-*`). */
+export type Tone = "success" | "info" | "warning" | "error" | "neutral";
 
 export interface Workflow {
   states: string[];
@@ -12,6 +14,8 @@ export interface Workflow {
   initial: string;
   transitions: Record<string, string[]>;
   labels?: Record<string, string>;
+  /** PROPOSED optional `workflow.tones` in config@1 (state -> tone); absent state = its category's tone. */
+  tones?: Record<string, Tone>;
 }
 
 export interface Card {
@@ -39,6 +43,8 @@ export interface Diagnostic {
 
 export interface BoardResponse {
   workflow?: Workflow;
+  /** PROPOSED: config@1 `priorities` (ordered highest first), so the client can colour by rank. */
+  priorities?: string[];
   cards: Card[];
   diagnostics: Diagnostic[];
   diagnosticsTotal: number;
@@ -73,15 +79,29 @@ export interface ShowResult {
   changes?: string[];
   prs?: string[];
   commits?: { repo: string; sha: string; url: string }[];
-  comments?: { id: string; author: string; at: string; themes: string[]; body: string }[];
+  comments?: { id: string; author: string; at: string; themes: string[]; body: string; /** PROPOSED: body cut at the per-comment cap. */ shortened?: boolean }[];
   attachments?: { id: string; name: string; location: string; type: string; size: number }[];
 }
 
 export type DetailError = "tix_missing" | "tix_timeout" | "detail_too_large" | "tix_failed";
 
+/** PROPOSED (2026-12-08): what a `detail_too_large` response still carries, read with the format core from
+ *  ticket.md, relations.md and comments.md (never events.jsonl), each capped. */
+export interface PartialDetail {
+  /** Characters shown / in the file when the description was cut. */
+  description?: { shown: number; total: number };
+  /** Latest comments shown / comments in the file. */
+  comments: { shown: number; total: number };
+  /** Sections only `tix show` can give. */
+  omitted: ("history" | "changes" | "prs" | "commits" | "attachments")[];
+}
+export const PARTIAL_CAPS = { descriptionChars: 16_000, comments: 20, commentChars: 4_000 };
+
 export interface TicketResponse {
   card: Card;
   show?: ShowResult;
+  /** PROPOSED: present with `detailError: "detail_too_large"` when a partial could be read. */
+  partial?: PartialDetail;
   schemaValid?: boolean;
   tixVersion?: string;
   detailError?: DetailError;
@@ -102,6 +122,7 @@ export const WORKFLOW: Workflow = {
     cancelled: [],
   },
   labels: { todo: "To Do", "in-progress": "In Progress", "in-review": "Ready For Test", blocked: "Blocked", done: "Done", cancelled: "Wont fix" },
+  tones: { todo: "neutral", "in-progress": "info", "in-review": "warning", blocked: "error", done: "success", cancelled: "neutral" },
 };
 
 export const CWD = "/home/dev/work/judo-ng";
@@ -113,7 +134,7 @@ const COMPONENTS = ["Frontend", "React", "JSL", "Designer", "ESM", "Framework", 
 const MODULES = ["judo-tatami", "judo-runtime-core", "judo-meta-psm", "judo-rdbms-schema", "judo-ui-react", "judo-designer", "judo-meta-jsl", "judo-epsilon-maven-plugin"];
 const LABELS = ["rail-cargo", "tatami", "beginner-friendly", "meta-psm", "testing", "to-be-revised", "ux", "backend", "infra", "legacy-pr"];
 const TYPES = ["bug", "story", "task", "sub-task", "epic", "idea"];
-const PRIORITIES = ["blocker", "critical", "major", "moderate", "minor", "trivial"];
+export const PRIORITIES = ["blocker", "critical", "major", "moderate", "minor", "trivial"];
 
 const TITLES: [number, string][] = [
   [6195, "Add actor tests to runtime-core-jsl SDK"],
