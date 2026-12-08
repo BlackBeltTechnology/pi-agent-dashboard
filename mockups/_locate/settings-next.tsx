@@ -448,9 +448,12 @@ export interface NextRailProps {
   onFolder?: (f: FolderInfo | null) => void;
   /** Live status pills on rail items, e.g. { "default-model": { tone: "warning", label: "Not set" } }. */
   railStatus?: Record<string, NonNullable<NextItem["status"]>>;
+  /** Folder-scoped add-on pages, listed under "Add-on settings" in folder scope only (default none).
+   *  See change: redesign-kb-folder-page-and-stale-resolver. */
+  folderAddons?: NextItem[];
 }
 
-export function NextRail({ page, onNavigate, scope = "global", onScope, folder = "pi-agent-dashboard", dirty = [], setup = { done: 1, total: 3 }, addonsOpen = false, searchIndex, onSearchPick, searchQuery, scopeUi = "overrides", folderInfo = FOLDERS[0], onFolder, railStatus = {}, scopeMenuOpen }: NextRailProps) {
+export function NextRail({ page, onNavigate, scope = "global", onScope, folder = "pi-agent-dashboard", dirty = [], setup = { done: 1, total: 3 }, addonsOpen = false, searchIndex, onSearchPick, searchQuery, scopeUi = "overrides", folderInfo = FOLDERS[0], onFolder, railStatus = {}, scopeMenuOpen, folderAddons = [] }: NextRailProps) {
   const [open, setOpen] = useState(addonsOpen || ADDON_PAGES.some((p) => p.id === page));
   const [searching, setSearching] = useState(!!searchQuery);
   const group = scopeUi === "rail-group";
@@ -484,6 +487,12 @@ export function NextRail({ page, onNavigate, scope = "global", onScope, folder =
             </div>
           );
         })}
+        {inFolder && folderAddons.length > 0 && (
+          <div data-testid="next-group-folder-addons">
+            <div className={GROUP_LABEL}>Add-on settings</div>
+            {folderAddons.map((it) => <RailButton key={it.id} item={railStatus[it.id] ? { ...it, status: railStatus[it.id] } : it} active={page === it.id} dirty={dirty.includes(it.id)} onClick={() => onNavigate(it.id)} />)}
+          </div>
+        )}
         {!inFolder && (
           <div data-testid="next-group-addon-settings">
             <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="next-addons-toggle"
@@ -850,9 +859,10 @@ export interface NextSettingsProps {
   scopeMenuOpen?: boolean;
   folderId?: string;
   railStatus?: NextRailProps["railStatus"];
+  folderAddons?: NextRailProps["folderAddons"];
 }
 
-export function NextSettings({ page: initial, pages = {}, children, saveBar = { kind: "clean" }, scope: initialScope = "global", folder, dirty, setup, overlay, searchIndex, searchQuery, scopeUi = "overrides", folderId, railStatus, scopeMenuOpen }: NextSettingsProps) {
+export function NextSettings({ page: initial, pages = {}, children, saveBar = { kind: "clean" }, scope: initialScope = "global", folder, dirty, setup, overlay, searchIndex, searchQuery, scopeUi = "overrides", folderId, railStatus, scopeMenuOpen, folderAddons }: NextSettingsProps) {
   const [page, setPage] = useState(initial);
   const [scope, setScope] = useState<"global" | "folder">(initialScope);
   const [fi, setFi] = useState<FolderInfo>(FOLDERS.find((f) => f.id === folderId) ?? FOLDERS[0]);
@@ -891,7 +901,7 @@ export function NextSettings({ page: initial, pages = {}, children, saveBar = { 
         )}
       </div>
       <div className="flex min-h-0 flex-1">
-        <NextRail page={page} onNavigate={setPage} scope={scope} onScope={setScope} folder={folder} dirty={dirty} setup={setup} scopeUi={folderPage ? "overrides" : scopeUi} folderInfo={fi} onFolder={pickFolder} railStatus={railStatus} scopeMenuOpen={scopeMenuOpen}
+        <NextRail page={page} onNavigate={setPage} scope={scope} onScope={setScope} folder={folder} dirty={dirty} setup={setup} scopeUi={folderPage ? "overrides" : scopeUi} folderInfo={fi} onFolder={pickFolder} railStatus={railStatus} scopeMenuOpen={scopeMenuOpen} folderAddons={folderAddons}
           searchIndex={searchIndex} searchQuery={searchQuery} onSearchPick={(h) => { setPage(h.page); setFlash(h.field ?? null); }} />
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="min-h-0 flex-1 overflow-y-auto" data-testid="next-content">
