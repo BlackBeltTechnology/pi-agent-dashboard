@@ -24,7 +24,7 @@ export const kbPageUrl = (cwd: string): string => `/folder/${encodeCwd(cwd)}/set
 export const oldKbUrl = (cwd: string): string => `/folder/${encodeCwd(cwd)}/kb`;
 
 /** Resolved stale-summary / stats bodies used across the specs. */
-export const STATS = { files: 412, chunks: 19397, indexed: true, staleCount: 37, indexing: false, jobStatus: "idle", sourceCount: 2 };
+const STATS = { files: 412, chunks: 19397, indexed: true, staleCount: 37, indexing: false, jobStatus: "idle", sourceCount: 2 };
 export const SUMMARY = {
   stale: 37,
   withDiff: 36,

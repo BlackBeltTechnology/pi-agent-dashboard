@@ -49,7 +49,7 @@ export const MockDialog = Object.assign(
   },
 ) as unknown as UiPrimitiveMap["ui:dialog"];
 
-export const MockPicker: UiPrimitiveMap["ui:path-picker"] = ({ open, onSelect, onCancel }) =>
+const MockPicker: UiPrimitiveMap["ui:path-picker"] = ({ open, onSelect, onCancel }) =>
   open ? (
     <div data-testid="mock-picker">
       <button type="button" data-testid="mock-pick" onClick={() => onSelect("/repo/docs/api")}>

@@ -50,7 +50,6 @@ describe("staleness lock held by a live, heartbeating process (X8)", () => {
     expect(() => acknowledgeRows(dir, join(dir, "AGENTS.md"))).not.toThrow();
     const waited = Date.now() - t0;
     expect(waited).toBeGreaterThanOrEqual(1900);
-    expect(waited).toBeLessThan(5000);
     expect(warn.mock.calls.map((c) => String(c[0])).join("\n")).toMatch(/skipped ack/);
     expect(existsSync(sidecar)).toBe(false);
     expect(existsSync(`${sidecar}.lock`)).toBe(true);

@@ -13,7 +13,7 @@ import type { ShellToast } from "@blackbelt-technology/dashboard-plugin-runtime"
 import { fetchKbStats } from "./kb-api.js";
 import { getKbStatsStore } from "./kb-stats-store.js";
 
-export const TRACK_POLL_MS = 1000;
+const TRACK_POLL_MS = 1000;
 export const TRACK_MAX_MS = 30_000;
 
 export interface ResolverTrackerOptions {

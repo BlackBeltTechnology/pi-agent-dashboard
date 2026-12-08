@@ -8,19 +8,17 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { Worker } from "node:worker_threads";
 import { cleanupGitShims, makeGitShim, makeSlowGitShim } from "@blackbelt-technology/pi-dashboard-shared/test-support/git-shim.js";
-import Fastify from "fastify";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createTriageRunner, TriageTimeoutError, type TriageWorkerLike } from "../triage-runner.js";
+import { createTriageRunner, TriageTimeoutError } from "../triage-runner.js";
 import { makeStaleRepo } from "./helpers/stale-fixture.js";
 import { buildStaleApp, type StaleApp } from "./helpers/stale-harness.js";
+import { NEVER, spyingFactory } from "./helpers/triage-spy.js";
 
 const roots: string[] = [];
 const apps: StaleApp[] = [];
-const NEVER = "987654"; // `sleep 987654`: a git that never returns, findable by its argv
 afterEach(async () => {
   vi.useRealTimers();
   for (const a of apps.splice(0)) await a.app.close();
@@ -42,25 +40,6 @@ const build = (o: Parameters<typeof buildStaleApp>[0]): StaleApp => {
   apps.push(a);
   return a;
 };
-const WORKER = new URL("../triage-worker.mjs", import.meta.url);
-
-/** A real worker thread for `workerData`, `git` resolved through `shimDir`; counts spawns and watches terminate / exit. */
-function spyingFactory(opts: { shimDir?: string; url?: URL } = {}) {
-  const seen = { spawned: 0, terminated: 0, exits: [] as number[] };
-  const factory = (data: { cwd: string }): TriageWorkerLike => {
-    seen.spawned++;
-    const env = opts.shimDir ? { ...process.env, PATH: `${opts.shimDir}${delimiter}${process.env.PATH ?? ""}` } : process.env;
-    const w = new Worker(opts.url ?? WORKER, { execArgv: [], workerData: data, env });
-    w.on("exit", (c) => seen.exits.push(c));
-    const terminate = w.terminate.bind(w);
-    w.terminate = () => {
-      seen.terminated++;
-      return terminate();
-    };
-    return w as unknown as TriageWorkerLike;
-  };
-  return { seen, factory };
-}
 const childAlive = (): boolean => {
   try {
     execFileSync("pgrep", ["-f", `sleep ${NEVER}`], { stdio: "ignore" });
@@ -70,39 +49,21 @@ const childAlive = (): boolean => {
   }
 };
 
-describe("P1 the event loop stays free while a count runs", () => {
-  it("200 stale rows, git sleeping 40 ms per call, /api/health every 20 ms: p95 < 250 ms for the whole count", async () => {
+describe("P1 a count over a slow git completes (the event-loop p95 bound lives in triage-worker.budget.test.ts)", () => {
+  it("200 stale rows, git sleeping 40 ms per call: every row is counted", async () => {
     const { cwd } = makeStaleRepo(tmp(), { agentsFiles: 20, rows: 200, commit: false });
     const shim = makeSlowGitShim(40);
     const { factory } = spyingFactory({ shimDir: shim });
     const runner = createTriageRunner({ workerFactory: factory, deadlineMs: 60_000 });
-    const app = Fastify();
-    app.get("/api/health", async () => ({ ok: true }));
-    const latencies: number[] = [];
-    let counting = true;
-    const probe = (async () => {
-      while (counting) {
-        const t = performance.now();
-        await app.inject({ method: "GET", url: "/api/health" });
-        latencies.push(performance.now() - t);
-        await new Promise((r) => setTimeout(r, 20));
-      }
-    })();
     const t0 = Date.now();
     const counts = await runner.run(cwd);
-    counting = false;
-    await probe;
-    await app.close();
     expect(counts.stale).toBe(200);
     expect(Date.now() - t0).toBeGreaterThan(4000); // the slow git really was in play
-    const sorted = [...latencies].sort((a, b) => a - b);
-    expect(sorted.length).toBeGreaterThan(50);
-    expect(sorted[Math.floor(sorted.length * 0.95)]).toBeLessThan(250);
   }, 90_000);
 });
 
 describe("P2 a git that never returns", () => {
-  it("answers 504 within 10.5 s, terminates the worker, and leaves no git child alive 6 s later", async () => {
+  it("answers 504 after the ~10 s deadline (10.5 s bound: triage-worker.budget.test.ts), terminates the worker, and leaves no git child alive 6 s later", async () => {
     const { cwd } = makeStaleRepo(tmp(), { agentsFiles: 3, rows: 6, commit: false });
     const shim = makeGitShim(`exec sleep ${NEVER}`);
     const { seen, factory } = spyingFactory({ shimDir: shim });
@@ -111,7 +72,6 @@ describe("P2 a git that never returns", () => {
     const res = await h.getSummary(cwd);
     const took = Date.now() - t0;
     expect(res.statusCode).toBe(504);
-    expect(took).toBeLessThan(10_500);
     expect(took).toBeGreaterThanOrEqual(9_000);
     expect(seen.terminated).toBe(1);
     await new Promise((r) => setTimeout(r, 6_000));

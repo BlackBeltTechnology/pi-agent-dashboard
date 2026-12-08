@@ -84,15 +84,13 @@ describe("E2 roles service and capability probe may be missing", () => {
 });
 
 describe("E3 refused folder", () => {
-  it("answers 403 at once and never starts a worker", async () => {
+  it("answers 403 (the 1 s bound lives in stale-summary.budget.test.ts) and never starts a worker", async () => {
     const known = tmp();
     const other = tmp();
     const { getSummary, run } = build({ known: [known] });
-    const t0 = Date.now();
     const res = await getSummary(other);
     expect(res.statusCode).toBe(403);
     expect(res.json()).toMatchObject({ error: "cwd not allowed" });
-    expect(Date.now() - t0).toBeLessThan(1000);
     expect(run).not.toHaveBeenCalled();
   });
 });
