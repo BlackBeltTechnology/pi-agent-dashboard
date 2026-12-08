@@ -3,60 +3,134 @@
 ## ADDED Requirements
 
 ### Requirement: Categorized navigable docs surface at /docs
-The Astro `site/` app SHALL serve end-user documentation at `/docs` using `@astrojs/starlight`, with a category sidebar, per-page table of contents, and prev/next navigation. Docs SHALL be authored in Markdown/MDX and build statically (no server, deterministic `npm run build`). The docs surface SHALL be skinned with the site's own theme tokens (`--pi-*` colors, Inter/JetBrains Mono fonts) and SHALL NOT alter the marketing landing page.
+The repository SHALL provide end-user documentation as a private workspace package `packages/docs-site/` built with Astro and `@astrojs/starlight` (`output: "static"`, `base: "/docs"`). It SHALL have a category sidebar, a per-page table of contents, and prev/next navigation. Pages SHALL be authored in Markdown/MDX and SHALL build statically with no server. The package SHALL NOT add a framework, dependency, or build step to `site/` (the landing page, `site/build.mjs`).
 
 #### Scenario: User browses docs by category
-- **WHEN** a user opens `/docs`
-- **THEN** a sidebar SHALL list feature categories (Getting Started, Your Sessions, Chat & Prompts, Tools, Flows & Subagents, Git & Workspaces, OpenSpec & Packages, Mobile/Sharing/Settings)
-- **AND** selecting a feature SHALL open its page with prev/next links and an on-page table of contents
+- **GIVEN** the built docs output
+- **WHEN** a user opens `/docs/`
+- **THEN** a docs landing page SHALL render with links to every category
+- **AND** the sidebar SHALL list, in this order, the categories Getting Started, Your Sessions, Chat & Prompts, Tools, Flows & Subagents, Git & Workspaces, OpenSpec & Packages, Mobile, Sharing & Settings
 
-#### Scenario: Docs inherit site theme
-- **WHEN** the docs render in light or dark mode
-- **THEN** colors and fonts SHALL match the site's `--pi-*` tokens
-- **AND** a single theme toggle SHALL drive both the site's `.dark` class and Starlight's `data-theme`
+#### Scenario: Feature pages are navigable
+- **GIVEN** the built docs output
+- **WHEN** a user opens any main feature page
+- **THEN** it SHALL render an on-page table of contents with at least one entry
+- **AND** it SHALL render a next link unless it is last in sidebar order, and a prev link unless it is first
+
+#### Scenario: Landing page stays framework-free
+- **WHEN** `cd site && npm run build` runs
+- **THEN** it SHALL succeed without building or reading `packages/docs-site`
+- **AND** `site/package.json` SHALL declare no dependencies
+
+### Requirement: Docs share the site theme and theme choice
+The docs SHALL be skinned by one stylesheet that maps the site's token values (the set lifted from `packages/client/src/index.css`) onto Starlight's `--sl-*` tokens for both light and dark, with the site's fonts. Before first paint, the docs SHALL resolve their theme from, and on every change SHALL write back to, the site's `localStorage['pi-theme']` (`system | light | dark`).
+
+#### Scenario: Theme choice carries from landing page to docs
+- **GIVEN** `localStorage['pi-theme']` is `light`
+- **WHEN** a docs page loads
+- **THEN** `<html data-theme>` SHALL be `light` before first paint
+
+#### Scenario: Theme choice in docs carries back
+- **WHEN** the reader selects dark in the docs theme control
+- **THEN** `localStorage['pi-theme']` SHALL become `dark`
 
 ### Requirement: Docs are searchable at launch
-The docs surface SHALL ship full-text search (Pagefind, bundled with Starlight) enabled from first release. The search index SHALL be built statically at site build time (no runtime/server dependency) and SHALL cover documented feature pages. The search UI SHALL inherit the site's theme tokens.
+The docs SHALL ship Starlight's Pagefind full-text search, with the index built statically at docs build time and no runtime server dependency. The search UI SHALL inherit the mapped theme tokens.
 
 #### Scenario: User searches for a feature
-- **WHEN** a user opens `/docs` and types a feature name or keyword into search
-- **THEN** matching documentation pages SHALL appear in results
-- **AND** results SHALL be served from the static build-time index with no server call
+- **GIVEN** the built docs output served as static files
+- **WHEN** a user searches for a documented feature's title
+- **THEN** that feature's page SHALL appear in the results
+- **AND** every network request issued after the search input SHALL be a static-file fetch under `/docs/`, with no search API request
+
+### Requirement: Docs pages carry a build-checked CSP
+Every built docs page SHALL carry a Content-Security-Policy meta element as the first child of `<head>`. It SHALL allow scripts only from `'self'` plus the SHA-256 hashes of inline scripts listed in a committed allowlist (with `'wasm-unsafe-eval'` for search). Page-loaded resources SHALL come only from the site's own origin or, for stylesheets and fonts, the Google Fonts hosts; navigation and metadata links are not resources. The docs build SHALL fail on any violation.
+
+#### Scenario: New inline script fails the build until allowlisted
+- **WHEN** a docs page gains an inline script whose hash is not in the committed allowlist
+- **THEN** the docs build SHALL exit non-zero naming the page and the hash
+
+#### Scenario: Third-party resource fails the build
+- **WHEN** a docs page loads a script, image, or stylesheet from a third-party origin other than the Google Fonts hosts
+- **THEN** the docs build SHALL exit non-zero naming the page and the URL
+- **AND** an `<a href>` to a third-party origin SHALL NOT fail the build
+
+#### Scenario: Built pages run without CSP violations
+- **GIVEN** the built docs served as static files
+- **WHEN** a browser loads a docs page, toggles the theme, and runs a search
+- **THEN** no CSP violation SHALL be reported
 
 ### Requirement: Feature registry is single source of truth for docs and screenshots
-A hierarchical registry (`site/src/content/docs-registry.ts`) SHALL declare main features, sub-features, and typed capture targets (`view | component | dialog`), each tagged with its source OpenSpec capability and a route or `data-testid`. The registry SHALL drive BOTH the docs page/sidebar structure AND the screenshot capture set. Adding one registry entry SHALL produce both a doc page and its screenshots.
+`packages/docs-site/src/docs-registry.ts` SHALL declare a hierarchical tree of categories, main features, sub-features, and typed capture targets (`view | component | dialog`). Each feature SHALL reference at least one source OpenSpec capability. The registry SHALL drive the docs sidebar and page set AND the screenshot capture set through one shared flattening helper. `site/design-scratch/shots/scenarios.ts` SHALL be removed.
 
 #### Scenario: Adding a feature extends docs and shots together
-- **WHEN** a new `FeatureNode` is added to the registry
-- **THEN** its docs page SHALL appear in the correct sidebar category
-- **AND** its declared shot targets SHALL be included in the next `npm run screenshots` run
+- **WHEN** a main `FeatureNode` with shot targets is added to the registry, along with its MDX page
+- **THEN** its page SHALL appear in the sidebar under its category
+- **AND** its targets SHALL be in the capture target list used by the next capture run
+
+#### Scenario: Registry is validated
+- **WHEN** the registry test runs
+- **THEN** it SHALL fail on a duplicate target name, a `component`/`dialog` target without `testid`, a `dialog` target without `openVia`, a feature with an empty `specs` list, a referenced capability with no directory under `openspec/specs/`, a main feature without an MDX page, or a category MDX page without a main feature (the `/docs/` landing page `index.mdx` is exempt)
 
 #### Scenario: Only user-facing features documented
-- **WHEN** the registry is populated from OpenSpec specs
-- **THEN** internal/engineering capabilities (e.g. `jiti-loader`, `ws-ping-pong`, `*-decomposition`) SHALL be excluded
-- **AND** each documented feature SHALL reference its source spec for provenance
+- **WHEN** the registry test runs
+- **THEN** it SHALL fail if any feature references a capability in the registry's exported `INTERNAL_CAPABILITIES` denylist (which includes `ws-ping-pong` and `meta-json-session-cache`) or matching `*-decomposition`
 
-### Requirement: Reproducible screenshot capture of declared targets
-`npm run screenshots` SHALL capture the SAME set of declared targets (the specific view, component, or dialog named in the registry) on every run, against a fixture-seeded dashboard (Option B), not the live dashboard. Capture SHALL be deterministic-enough: rich fixed fixtures, frozen clock, disabled animations — so repeated runs are visually stable. Generated PNGs SHALL be committed.
+### Requirement: Reproducible screenshot capture from synthetic fixtures
+The package's `capture` script SHALL capture every registry target against a docker e2e harness instance that it boots and tears down itself. That instance SHALL be seeded only with fixtures committed under `packages/docs-site/capture/fixtures/`. Capture SHALL be deterministic-enough (fixed clock, no motion) and SHALL fail on an unreachable target. Generated images SHALL be committed through Git LFS.
 
-#### Scenario: Two runs capture the same areas
-- **WHEN** `npm run screenshots` is run twice with no code changes
-- **THEN** both runs SHALL capture the identical set of named targets (same components/views/dialogs)
-- **AND** the resulting images SHALL be visually stable (no drift from timestamps, random data, or mid-animation frames)
+#### Scenario: Two runs capture the same targets
+- **WHEN** the capture runs twice with no code change
+- **THEN** both runs SHALL write the identical set of image paths
+- **AND** both runs SHALL report the identical relative-time label text for the same fixture session (fixed clock)
 
-#### Scenario: Docs do not use the live dashboard
-- **WHEN** docs screenshots are generated
-- **THEN** they SHALL come from a fixture-seeded dashboard
-- **AND** SHALL NOT depend on the contributor's real sessions or data
+#### Scenario: No real session data
+- **WHEN** the seed and capture steps run
+- **THEN** no file under the host's `~/.pi` SHALL be read
+- **AND** before any image is written, the set of session ids in the harness's transcript store SHALL equal the fixture manifest's ids, or the run SHALL exit non-zero
+
+#### Scenario: Capture never touches a shared harness
+- **GIVEN** an e2e harness is running for this worktree and the Docker daemon has capacity for a second instance
+- **WHEN** the capture runs
+- **THEN** it SHALL seed and capture against its own separately named harness instance
+- **AND** the running e2e harness's session store SHALL be unchanged
+- **AND** when the launcher refuses a second instance for capacity, the capture SHALL exit non-zero without seeding any harness
+
+#### Scenario: Unreachable target fails the run
+- **WHEN** a target's `testid` never becomes visible
+- **THEN** no image SHALL be written for it
+- **AND** the coverage report SHALL list it MISSING and the run SHALL exit non-zero
+
+#### Scenario: Screenshot size stays bounded
+- **WHEN** the shot check runs (at the end of capture, and in the deploy workflow before upload)
+- **THEN** each PNG SHALL be within the per-image budget (at most 1 MB) and the `public/screenshots/` tree within the total budget (at most 120 MB), or the check SHALL exit non-zero naming the offenders
+
+#### Scenario: LFS pointer is not published as an image
+- **WHEN** a file listed in the shot manifest is an LFS pointer or its sha256 differs from the manifest
+- **THEN** the shot check SHALL exit non-zero naming the file
+
+#### Scenario: Failed capture keeps the last good screenshots
+- **WHEN** a capture run fails (MISSING target, inventory mismatch, or shot check)
+- **THEN** `public/screenshots/` and the shot manifest SHALL be byte-identical to before the run
+
+#### Scenario: Screenshots are LFS-tracked
+- **WHEN** `git check-attr filter` runs on a PNG under `packages/docs-site/public/screenshots/`
+- **THEN** it SHALL report `lfs`
 
 ### Requirement: Screenshots are theme-aware and include cutouts
-Each capture target SHALL be shot in both dark and light themes across desktop and mobile viewports. In addition to full-page `view` shots, the pipeline SHALL produce element `cutout` shots for `component` and `dialog` targets via `getByTestId(...)`. `dialog` targets SHALL be driven into their open state via declared `openVia` interaction steps before capture. The docs SHALL display the image matching the reader's active theme.
-
-#### Scenario: Image swaps with docs theme
-- **WHEN** a reader toggles between light and dark in the docs
-- **THEN** each screenshot SHALL swap to the matching light/dark image without flicker
+Each target SHALL be captured in dark and light for each of its viewports (default desktop and mobile). `view` targets SHALL produce viewport shots. `component` and `dialog` targets SHALL produce element cutouts via `getByTestId(testid)`. `dialog` targets SHALL first run their `openVia` steps.
 
 #### Scenario: Dialog cutout captured
 - **WHEN** a target is `kind: "dialog"` with `openVia` steps and a `testid`
-- **THEN** the pipeline SHALL run the steps to open the dialog
-- **AND** capture a cropped cutout of the dialog element only
+- **THEN** the pipeline SHALL run the steps, then write a cutout containing only that element under `cutouts/`
+
+### Requirement: Docs show the screenshot matching the active theme
+Docs pages SHALL show screenshots via a `<ThemedShot>` component that requires `alt` text, resolves its variants from the registry, and uses no client JavaScript. A feature MAY declare no shot targets (text-only page).
+
+#### Scenario: Image swaps with docs theme
+- **WHEN** a reader switches the docs theme
+- **THEN** each `<ThemedShot>` SHALL show only the variant matching `<html data-theme>`
+
+#### Scenario: Unknown or incomplete shot fails the build
+- **WHEN** a page uses `<ThemedShot>` with a name not in the registry, or a theme/viewport variant of that target is missing from the shot manifest
+- **THEN** the docs build SHALL fail naming the page and the shot
