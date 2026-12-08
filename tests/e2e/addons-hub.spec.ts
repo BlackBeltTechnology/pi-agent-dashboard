@@ -33,9 +33,10 @@ test.describe("Add-ons hub", () => {
     await expect(page).toHaveURL(/\/settings\/add-ons$/, { timeout: 15_000 });
     await byTestId(page, "settingsContent").waitFor({ state: "visible", timeout: 15_000 });
 
-    const group = page.getByTestId("settings-nav-group-add-ons");
+    // The redesigned rail lists Add-ons under Extend. See change: redesign-settings-ux-and-onboarding.
+    const group = page.getByTestId("settings-nav-group-extend");
     await expect(group).toBeVisible();
-    await expect(group.getByRole("button", { name: "Add-ons", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(group.getByTestId("nav-add-ons")).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { level: 2, name: "Add-ons" })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText("Pi Ecosystem", { exact: true })).toHaveCount(0);
 
@@ -44,19 +45,19 @@ test.describe("Add-ons hub", () => {
     await expect(page.getByText("index.ts", { exact: true })).toHaveCount(0);
   });
 
-  test("explainer is expanded on first load, collapsed after dismiss + reload; no recommended entry is both row and card", async ({ page }) => {
+  test("explainer is closed on first load, stays open after opening + reload; no recommended entry is both row and card", async ({ page }) => {
     await gotoDashboard(page);
     await page.goto("/settings/add-ons");
     const toggle = page.getByTestId("addons-explainer-toggle");
-    await expect(toggle).toHaveAttribute("aria-expanded", "true", { timeout: 30_000 });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false", { timeout: 30_000 });
+    await expect(page.getByTestId("addons-explainer-link")).toHaveCount(0);
     await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
 
     await page.reload();
-    await expect(page.getByTestId("addons-explainer-toggle")).toHaveAttribute("aria-expanded", "false", { timeout: 30_000 });
-    await page.getByTestId("addons-explainer-link").click();
-    await expect(page.getByTestId("addons-explainer-toggle")).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByTestId("addons-explainer-toggle")).toBeFocused();
+    await expect(page.getByTestId("addons-explainer-toggle")).toHaveAttribute("aria-expanded", "true", { timeout: 30_000 });
+    await page.getByTestId("addons-explainer-toggle").click();
+    await expect(page.getByTestId("addons-explainer-toggle")).toHaveAttribute("aria-expanded", "false");
 
     // Recommended once: an entry with an installed row has no card in the Discover tab.
     await page.getByTestId("addons-tab-installed").waitFor({ state: "visible", timeout: 30_000 });
@@ -75,21 +76,21 @@ test.describe("Add-ons hub", () => {
     expect(cardIds.filter((id) => rowNames.some((src) => src.includes(id)))).toEqual([]);
   });
 
-  test("F4: Plugins subtree is collapsed by default at 375px, expands in place, persists across reload", async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
+  // The redesigned shell: the add-on settings group lives in the desktop rail (phones get the grouped
+  // list), its toggle carries no count. See change: redesign-settings-ux-and-onboarding.
+  test("F4: Add-on settings group is collapsed by default, expands in place, persists across reload", async ({ page }) => {
     await gotoDashboard(page);
-    await page.goto("/settings/general");
+    await page.goto("/settings/appearance");
     await byTestId(page, "settingsContent").waitFor({ state: "visible", timeout: 15_000 });
 
     const toggle = page.getByTestId("nav-plugins-toggle");
     await expect(toggle).toBeVisible({ timeout: 30_000 });
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect(toggle).toContainText(/\d+/);
     await expect(page.locator("[data-testid^='nav-plugin-']:not([data-testid^='nav-plugin-status-'])")).toHaveCount(0);
 
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await expect(page).toHaveURL(/\/settings\/general$/);
+    await expect(page).toHaveURL(/\/settings\/appearance$/);
     await expect(page.locator("[data-testid^='nav-plugin-']:not([data-testid^='nav-plugin-status-'])").first()).toBeVisible();
 
     await page.reload();
@@ -153,10 +154,17 @@ test.describe("Add-ons hub", () => {
       await page.goto("/settings/add-ons?tab=issues");
       const tab = page.getByTestId("addons-tab-issues");
       await expect(tab).toHaveAttribute("aria-selected", "true", { timeout: 30_000 });
-      const count = Number(/\((\d+)\)/.exec((await tab.textContent()) ?? "")?.[1]);
+      await expect(tab).toContainText(/\d+/, { timeout: 30_000 }); // the count arrives with the health snapshot
+      const count = Number(/(\d+)/.exec((await tab.textContent()) ?? "")?.[1]);
       expect(count).toBeGreaterThanOrEqual(1);
-      await expect(page.getByTestId("nav-addons-issues")).toContainText(String(count));
       await expect(page.getByTestId("addons-issues-tab").getByTestId("package-health-panel")).toBeVisible();
+      if (width >= 768) {
+        await expect(page.getByTestId("nav-addons-issues")).toContainText(String(count));
+      } else {
+        // Phone: the badge sits on the Add-ons row of the grouped list. See change: redesign-settings-ux-and-onboarding.
+        await page.goto("/settings");
+        await expect(page.getByTestId("phone-settings-row-add-ons")).toContainText(String(count), { timeout: 30_000 });
+      }
     });
   }
 

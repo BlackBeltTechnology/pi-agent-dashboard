@@ -1,5 +1,5 @@
 import type { AddonFeature, PiCoreStatus } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UnifiedPackagesSection } from "../packages/UnifiedPackagesSection.js";
@@ -103,6 +103,18 @@ afterEach(() => {
 });
 
 describe("UnifiedPackagesSection", () => {
+	it("the 'What are extensions and plugins?' explainer starts closed, opens on its toggle, and has no duplicate header link", () => {
+		localStorage.removeItem("dashboard:addons-explainer-open");
+		render(<UnifiedPackagesSection />);
+		const toggle = screen.getByTestId("addons-explainer-toggle");
+		expect(toggle.getAttribute("aria-expanded")).toBe("false");
+		expect(screen.getByTestId("addons-explainer-body").hidden).toBe(true);
+		expect(screen.queryByTestId("addons-explainer-link")).toBeNull();
+		fireEvent.click(toggle);
+		expect(toggle.getAttribute("aria-expanded")).toBe("true");
+		expect(screen.getByTestId("addons-explainer-body").hidden).toBe(false);
+	});
+
 	it("renders the Add-ons header with the four feature groups (kind grouping, no filter)", () => {
 		render(<UnifiedPackagesSection />);
 		expect(screen.getByRole("tablist", { name: "Add-ons" })).toBeTruthy();

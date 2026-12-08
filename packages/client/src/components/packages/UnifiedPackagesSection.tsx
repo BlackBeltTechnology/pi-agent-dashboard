@@ -181,13 +181,10 @@ export function UnifiedPackagesSection() {
 	// Installed-list filter + grouping + explainer disclosure.
 	const [filter, setFilter] = useState<AddonFilter>(EMPTY_ADDON_FILTER);
 	const [grouping, setGrouping] = useState<AddonGrouping>("kind");
-	const [explainerDismissed, setExplainerDismissed] = usePersistedBoolean("dashboard:addons-explainer-dismissed");
-	const explainerExpanded = explainerDismissed !== true;
+	// Closed by default; opening it is remembered. See change: redesign-settings-ux-and-onboarding.
+	const [explainerOpen, setExplainerOpen] = usePersistedBoolean("dashboard:addons-explainer-open");
+	const explainerExpanded = explainerOpen === true;
 	const explainerToggleRef = useRef<HTMLButtonElement | null>(null);
-	const [focusExplainer, setFocusExplainer] = useState(0);
-	useEffect(() => {
-		if (focusExplainer > 0) explainerToggleRef.current?.focus();
-	}, [focusExplainer]);
 
 	// ── Issues: plugin problems + packages[] health, one shared snapshot (also feeds the Settings rail badge).
 	// See change: add-package-health-cleanup, addons-hub-folder-view.
@@ -465,25 +462,10 @@ export function UnifiedPackagesSection() {
 				return actionsSlot ? createPortal(actions, actionsSlot) : <div className="mb-3 flex justify-end">{actions}</div>;
 			})()}
 
-			<p className="text-xs text-[var(--text-tertiary)] mb-2">
-				{t("addons.description", undefined, "Extensions, skills and plugins that your pi and this dashboard load.")}{" "}
-				<button
-					type="button"
-					onClick={() => {
-						setExplainerDismissed(false);
-						setFocusExplainer((n) => n + 1);
-					}}
-					className="text-[var(--accent-primary)] hover:underline cursor-pointer"
-					data-testid="addons-explainer-link"
-				>
-					{t("addons.explainerTitle", undefined, "What are extensions and plugins?")}
-				</button>
-			</p>
-
 			<AddonsExplainer
 				features={catalog.features}
 				expanded={explainerExpanded}
-				onToggle={() => setExplainerDismissed(explainerExpanded)}
+				onToggle={() => setExplainerOpen(!explainerExpanded)}
 				toggleRef={explainerToggleRef}
 			/>
 
