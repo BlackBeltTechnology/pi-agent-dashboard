@@ -10,6 +10,7 @@
 // `folderSection` + `overlay` (in-memory wouter router): a folder entry that opens a full-page
 // `shell-overlay-route`, as plugin boards do. See change: add-ticket-boardui (design D13).
 import { SessionCard } from "@app/components/session/SessionCard.tsx";
+import type { ContextUsageValue } from "@app/components/session/ContextRing.tsx";
 import { SessionHeader } from "@app/components/session/SessionHeader.tsx";
 import { ThemeProvider } from "@app/components/settings/ThemeProvider.tsx";
 import { LandingPage } from "@app/components/shell/LandingPage.tsx";
@@ -58,6 +59,8 @@ export interface DashboardPageProps {
   bare?: boolean;
   /** Replaces the default landing view (e.g. a not-yet-set-up start page). */
   landing?: ReactNode;
+  /** Context usage for the header ring (omitted = no ring, as an unmeasured session). See change: add-context-breakdown-view. */
+  contextUsage?: ContextUsageValue;
 }
 
 const noop = () => {};
@@ -84,7 +87,7 @@ export function DashboardPage(props: DashboardPageProps) {
   );
 }
 
-function PageBody({ sessions, open, part, phone, folderSection, overlay, bare, landing: landingOverride }: DashboardPageProps) {
+function PageBody({ sessions, open, part, phone, folderSection, overlay, bare, landing: landingOverride, contextUsage }: DashboardPageProps) {
   const [sel, setSelState] = useState<string | undefined>(open);
   const [, navigate] = useLocation();
   const [overlayOpen] = useRoute(overlay?.path ?? "/__no-overlay__");
@@ -107,7 +110,7 @@ function PageBody({ sessions, open, part, phone, folderSection, overlay, bare, l
   ) : null;
   const view = overlayOpen ? overlayPart : selected ? (
     <>
-      <SessionHeader session={selected} state={state} showBack={phone} onBack={() => setSel(undefined)} />
+      <SessionHeader session={selected} state={state} showBack={phone} onBack={() => setSel(undefined)} contextUsage={contextUsage} />
       <div className="min-h-0 flex-1 overflow-hidden" data-testid="locate-session-view">{part}</div>
     </>
   ) : null;
