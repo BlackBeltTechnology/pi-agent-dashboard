@@ -8,10 +8,23 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { indexSource } from "../indexer.js";
 import { SqliteFtsStore } from "../sqlite-store.js";
 import type { KbHit, SearchOpts } from "../types.js";
+
+// The golden digest (E45) depends on the order files are indexed: tied BM25 scores keep insertion (rowid) order.
+// `readdirSync` order is filesystem-defined (APFS: sorted, ext4: hashed), so the fixture walks in sorted order on
+// every OS — the order the digest was pinned with (macOS). The engine itself is unchanged.
+vi.mock("node:fs", async (orig) => {
+  const m = await orig<typeof import("node:fs")>();
+  const name = (e: unknown): string => (typeof e === "string" ? e : String((e as { name: string }).name));
+  const readdirSync = ((...a: unknown[]) => {
+    const r = (m.readdirSync as (...x: unknown[]) => unknown)(...a);
+    return Array.isArray(r) ? [...r].sort((x, y) => (name(x) < name(y) ? -1 : name(x) > name(y) ? 1 : 0)) : r;
+  }) as typeof m.readdirSync;
+  return { ...m, default: { ...m, readdirSync }, readdirSync };
+});
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const pad = (s: string, i: number) => `${s} — filler sentence number ${i} keeps this section above the minimum-size merge pass of the markdown chunker so it stays a chunk of its own.`;
