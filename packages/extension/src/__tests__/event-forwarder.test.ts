@@ -1,5 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { mapEventToProtocol, redactBeforeSettleContext, redactCompactionEntry } from "../event-forwarder.js";
+import { registerEnrichedForwarders, registerPassThroughForwarders } from "../bridge-handlers/forwarders.js";
+import { createInstance } from "../bridge-handlers/instance.js";
 
 describe("mapEventToProtocol", () => {
   const sessionId = "test-session-1";
@@ -241,5 +243,55 @@ describe("mapEventToProtocol — agent_settled.aborted (E18)", () => {
     const out = mapEventToProtocol("s1", { type: "agent_settled", aborted: true });
     expect(out.event.eventType).toBe("agent_settled");
     expect(out.event.data).toEqual({ type: "agent_settled", aborted: true });
+  });
+});
+
+/**
+ * Real forwarder subscription lists + fake pi. Control events are never
+ * `event_forward`ed; `model_select` keeps its thinkingLevel enrichment.
+ * test-plan #E41 #E41b. See change: add-context-breakdown-view.
+ */
+function makeForwarderRig() {
+  const handlers = new Map<string, (event: unknown, ctx: unknown) => unknown>();
+  const sent: any[] = [];
+  const pi = {
+    on: vi.fn((type: string, h: (event: unknown, ctx: unknown) => unknown) => { handlers.set(type, h); }),
+    getThinkingLevel: () => "high",
+  };
+  const inst = createInstance(pi as never, 1, { generation: 1, isAgentStreaming: false } as never, {
+    sessionId: "s1",
+    sessionReady: true,
+    safe: (fn: unknown) => fn,
+    coalescer: { flush: () => {}, messageStart: () => {} },
+    polling: {},
+    connection: { send: (m: unknown) => sent.push(m) },
+    setRegisteredTimeout: vi.fn(),
+    sendModelUpdateIfChanged: vi.fn(),
+  } as never);
+  registerEnrichedForwarders(inst);
+  registerPassThroughForwarders(inst);
+  const fire = async (type: string, event: Record<string, unknown> = {}) => {
+    await handlers.get(type)?.({ type, ...event }, {});
+  };
+  return { sent, fire, handlers };
+}
+
+describe("control events are not forwarded (#E41)", () => {
+  it("context_with_system, session_start, session_shutdown, cache_warming_decision → 0 event_forward", async () => {
+    const { sent, fire, handlers } = makeForwarderRig();
+    const control = ["context_with_system", "session_start", "session_shutdown", "cache_warming_decision"];
+    for (const t of control) await fire(t, { messages: [] });
+    expect(control.some((t) => handlers.has(t))).toBe(false);
+    expect(sent.filter((m) => m.type === "event_forward" && control.includes(m.event?.eventType))).toHaveLength(0);
+  });
+});
+
+describe("model_select enrichment preserved (#E41b)", () => {
+  it("exactly one event_forward carrying thinkingLevel", async () => {
+    const { sent, fire } = makeForwarderRig();
+    await fire("model_select", { model: { provider: "p", id: "m" } });
+    const fwd = sent.filter((m) => m.type === "event_forward" && m.event.eventType === "model_select");
+    expect(fwd).toHaveLength(1);
+    expect(fwd[0].event.data.thinkingLevel).toBe("high");
   });
 });

@@ -200,19 +200,16 @@ describe("ContextRing", () => {
 
   it("E2 shows % text, meter value and token tooltip", () => {
     const { getByRole } = render(<ContextRing usage={{ tokens: 127_000, contextWindow: 1_000_000 }} />);
-    const meter = getByRole("meter");
-    expect(meter.textContent).toBe("13%");
-    expect(meter.getAttribute("aria-valuenow")).toBe("13");
-    expect(meter.getAttribute("aria-valuemax")).toBe("100");
-    expect(meter.getAttribute("title")).toBe("127.0k of 1.0M tokens");
+    const ring = getByRole("button", { name: /show breakdown/ });
+    expect(ring.textContent).toBe("13%");
+    expect(ring.getAttribute("title")).toBe("127.0k of 1.0M tokens");
   });
 
   it("E2 caps at 100% over the window; the tooltip keeps the real count; arc is red", () => {
     const { getByRole, getByTestId } = render(<ContextRing usage={{ tokens: 1_020_000, contextWindow: 1_000_000 }} />);
-    const meter = getByRole("meter");
-    expect(meter.textContent).toBe("100%");
-    expect(meter.getAttribute("aria-valuenow")).toBe("100");
-    expect(meter.getAttribute("title")).toBe("1.02M of 1.0M tokens");
+    const ring = getByRole("button", { name: /^Context 100% used/ });
+    expect(ring.textContent).toBe("100%");
+    expect(ring.getAttribute("title")).toBe("1.02M of 1.0M tokens");
     expect(getByTestId("context-ring-arc").getAttribute("data-tier")).toBe("red");
   });
 

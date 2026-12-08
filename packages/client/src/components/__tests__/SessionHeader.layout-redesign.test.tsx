@@ -92,17 +92,17 @@ describe("SessionHeader context ring gate (E4)", () => {
   it("renders the ring when the preference is on, and not when it is off", async () => {
     const SessionHeader = await loadDesktopHeader();
     const on = renderInProvider(<SessionHeader session={makeSession()} state={createInitialState()} contextUsage={usage} showContextRing />);
-    expect(screen.getByRole("meter")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /show breakdown/ })).toBeTruthy();
     on.unmount();
     renderInProvider(<SessionHeader session={makeSession()} state={createInitialState()} contextUsage={usage} showContextRing={false} />);
-    expect(screen.queryByRole("meter")).toBeNull();
+    expect(screen.queryByRole("button", { name: /show breakdown/ })).toBeNull();
   });
 
   it("falls back to state.contextUsage when no prop is given", async () => {
     const SessionHeader = await loadDesktopHeader();
     const state = { ...createInitialState(), contextUsage: usage };
     renderInProvider(<SessionHeader session={makeSession()} state={state} />);
-    expect(screen.getByRole("meter").getAttribute("aria-valuenow")).toBe("13");
+    expect(screen.getByRole("button", { name: /show breakdown/ }).textContent).toBe("13%");
   });
 });
 

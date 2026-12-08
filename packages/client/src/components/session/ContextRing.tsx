@@ -6,20 +6,22 @@
  * 51–70, orange 71–90, red 91+. The percentage is capped at 100; the tooltip
  * keeps the real token counts. Renders nothing when usage is unknown.
  *
- * `ContextRing` (desktop) is a `role="meter"`; `ContextRingButton` (mobile) is
- * a 44 px button that opens a non-modal popover.
+ * `RingFace` is the shared, non-focusable arc (+ optional percentage).
+ * `ContextRing` (desktop) is a ≥ 32 px button; `ContextRingButton` (mobile) is
+ * a 44 px button. Both open the `ContextBreakdownPopover`; `Details` opens the
+ * desktop drawer (via `onOpenDetails`) or the mobile full-screen sheet.
  *
- * See change: reorganize-session-header.
+ * See changes: reorganize-session-header, add-context-breakdown-view.
  */
-import { useEffect, useRef, useState } from "react";
+import type { ContextBreakdownMessage } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
+import { useCallback, useRef, useState } from "react";
+import { formatTokens } from "../../lib/context-breakdown-rows.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
+import { ContextBreakdownDrawer } from "./ContextBreakdownDrawer.js";
+import { ContextBreakdownPopover } from "./ContextBreakdownPopover.js";
+import { type ContextUsageValue, contextPercent, type RingTier, ringTier } from "./ring-math.js";
 
-export interface ContextUsageValue {
-  tokens: number | null;
-  contextWindow: number;
-}
-
-type RingTier = "neutral" | "blue" | "green" | "orange" | "red";
+export { type ContextUsageValue, contextPercent, ringTier };
 
 const TIER_STROKE: Record<RingTier, string> = {
   neutral: "var(--text-secondary)",
@@ -28,30 +30,6 @@ const TIER_STROKE: Record<RingTier, string> = {
   orange: "var(--accent-orange-text)",
   red: "var(--accent-red-text)",
 };
-
-/** Rounded percentage, capped at 100; null when usage is unknown. */
-export function contextPercent(usage: ContextUsageValue | undefined | null): number | null {
-  if (!usage || usage.tokens == null || !(usage.contextWindow > 0)) return null;
-  return Math.min(100, Math.round((usage.tokens / usage.contextWindow) * 100));
-}
-
-export function ringTier(pct: number): RingTier {
-  if (pct > 90) return "red";
-  if (pct > 70) return "orange";
-  if (pct > 50) return "green";
-  if (pct > 30) return "blue";
-  return "neutral";
-}
-
-/** 127000 → `127.0k`, 1_000_000 → `1.0M`, 1_020_000 → `1.02M`. */
-function formatTokens(n: number): string {
-  if (n >= 1_000_000) {
-    const m = (n / 1_000_000).toFixed(2);
-    return `${m.endsWith("0") ? m.slice(0, -1) : m}M`;
-  }
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
-  return String(n);
-}
 
 function tokensText(usage: ContextUsageValue): string {
   const used = formatTokens(usage.tokens ?? 0);
@@ -82,70 +60,93 @@ function Arc({ pct, size }: { pct: number; size: number }) {
   );
 }
 
-/** Desktop ring: arc + `<pct>%` text, `role="meter"`, tooltip with the counts. */
-export function ContextRing({ usage }: { usage: ContextUsageValue | undefined | null }) {
-  const pct = contextPercent(usage);
-  if (pct === null || !usage) return null;
-  const tokens = tokensText(usage);
+/** Shared non-focusable ring face: arc + optional percentage. No role, no title. */
+export function RingFace({ pct, size = 16, showText = false }: { pct: number; size?: number; showText?: boolean }) {
   return (
-    <span
-      role="meter"
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={pct}
-      aria-valuetext={`${pct}% · ${tokens}`}
-      aria-label={i18nT("session.contextUsed", undefined, "Context used")}
-      title={tokens}
-      tabIndex={0}
-      data-testid="context-ring"
-      className="inline-flex items-center gap-1.5 min-h-6 px-1.5 rounded-lg text-xs tabular-nums text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
-    >
-      <Arc pct={pct} size={16} />
-      <span>{pct}%</span>
-    </span>
+    <>
+      <Arc pct={pct} size={size} />
+      {showText ? <span>{pct}%</span> : null}
+    </>
   );
 }
 
-/** Mobile ring: 44 px arc-only button that opens a non-modal popover. */
-export function ContextRingButton({ usage, cost }: { usage: ContextUsageValue | undefined | null; cost?: number }) {
+/** Desktop ring: ≥ 32 px button (arc + `<pct>%`) that opens the breakdown popover. */
+export function ContextRing({
+  usage,
+  breakdown,
+  onOpenDetails,
+}: {
+  usage: ContextUsageValue | undefined | null;
+  breakdown?: ContextBreakdownMessage;
+  /** `Details` activated: the parent opens the drawer. */
+  onOpenDetails?: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
   const pct = contextPercent(usage);
-
-  useEffect(() => {
-    if (!open) return;
-    const onOutside = (e: MouseEvent | TouchEvent) => {
-      const target = e.target as Node;
-      if (panelRef.current?.contains(target) || buttonRef.current?.contains(target)) return;
-      setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopPropagation();
-      setOpen(false);
-      buttonRef.current?.focus();
-    };
-    document.addEventListener("mousedown", onOutside);
-    document.addEventListener("touchstart", onOutside);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onOutside);
-      document.removeEventListener("touchstart", onOutside);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
   if (pct === null || !usage) return null;
-  const tokens = tokensText(usage);
+  const used = formatTokens(usage.tokens ?? 0);
+  const window = formatTokens(usage.contextWindow);
+  const label = i18nT(
+    "session.contextRingShowLabel",
+    { pct, used, window },
+    `Context ${pct}% used, ${used} of ${window} tokens — show breakdown`,
+  );
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={label}
+        title={tokensText(usage)}
+        onClick={() => setOpen((v) => !v)}
+        data-testid="context-ring"
+        data-context-ring-trigger=""
+        className="inline-flex items-center gap-1.5 min-h-8 px-1.5 rounded-lg text-xs tabular-nums text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
+      >
+        <RingFace pct={pct} size={16} showText />
+      </button>
+      {open && (
+        <ContextBreakdownPopover
+          usage={usage}
+          breakdown={breakdown}
+          triggerRef={buttonRef}
+          onClose={close}
+          onDetails={() => {
+            setOpen(false);
+            onOpenDetails?.();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/** Mobile ring: 44 px arc-only button → popover (with breakdown) → full-screen sheet. */
+export function ContextRingButton({
+  usage,
+  cost,
+  breakdown,
+}: {
+  usage: ContextUsageValue | undefined | null;
+  cost?: number;
+  breakdown?: ContextBreakdownMessage;
+}) {
+  const [open, setOpen] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  const closeSheet = useCallback(() => setSheet(false), []);
+  const pct = contextPercent(usage);
+  if (pct === null || !usage) return null;
   const label = i18nT(
     "session.contextRingLabel",
     { pct, used: formatTokens(usage.tokens ?? 0), window: formatTokens(usage.contextWindow) },
-    `Context: ${pct}% used, ${tokens}`,
+    `Context: ${pct}% used, ${tokensText(usage)}`,
   );
-  const summary = `${pct}% · ${tokens}`;
-  const popoverText = cost !== undefined && cost > 0 ? `${summary} · $${cost.toFixed(2)}` : summary;
-
   return (
     <div className="relative shrink-0">
       <button
@@ -157,22 +158,26 @@ export function ContextRingButton({ usage, cost }: { usage: ContextUsageValue | 
         title={label}
         onClick={() => setOpen((v) => !v)}
         data-testid="context-ring-button"
+        data-context-ring-trigger=""
         className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-lg hover:bg-[var(--bg-hover)]"
       >
-        <Arc pct={pct} size={20} />
+        <RingFace pct={pct} size={20} />
       </button>
       {open && (
-        <div
-          ref={panelRef}
-          role="dialog"
-          aria-modal="false"
-          aria-label={i18nT("session.contextUsed", undefined, "Context used")}
-          data-testid="context-ring-popover"
-          className="absolute right-0 top-full mt-1 z-popover whitespace-nowrap rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)] shadow-lg"
-        >
-          {popoverText}
-        </div>
+        <ContextBreakdownPopover
+          usage={usage}
+          breakdown={breakdown}
+          cost={cost}
+          touch
+          triggerRef={buttonRef}
+          onClose={close}
+          onDetails={() => {
+            setOpen(false);
+            setSheet(true);
+          }}
+        />
       )}
+      {sheet && breakdown && <ContextBreakdownDrawer variant="sheet" breakdown={breakdown} usage={usage} onClose={closeSheet} />}
     </div>
   );
 }

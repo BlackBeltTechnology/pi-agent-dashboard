@@ -2,6 +2,7 @@
  * Pi Gateway - WebSocket server for bridge extension connections.
  */
 
+import { contextBreakdownWithinSize, isValidContextBreakdown } from "@blackbelt-technology/pi-dashboard-shared/context-breakdown.js";
 import type http from "node:http";
 import type { IncomingMessage } from "node:http";
 import type { KillFn } from "@blackbelt-technology/pi-dashboard-shared/platform/process.js";
@@ -970,6 +971,18 @@ export function createPiGateway(
                 ws.send(JSON.stringify({ type: "session_move_committed", sessionId: movedId }));
                 return;
               }
+
+            // Context breakdown: accepted only from the socket that currently
+            // owns the session it names; never auto-claims. Strict shape + size
+            // gate; a failing frame is dropped silently.
+            // See change: add-context-breakdown-view (D8).
+            if (msg.type === "context_breakdown") {
+              if (!currentSessionId || connections.get(currentSessionId) !== ws) return;
+              if (msg.sessionId !== currentSessionId) return;
+              if (!isValidContextBreakdown(msg) || !contextBreakdownWithinSize(msg)) return;
+              handleOwnedMessage(msg);
+              return;
+            }
 
             // Dispatched ahead of the auto-placeholder claim below: that branch
             // handles ANY named message from a socket holding no entry and then

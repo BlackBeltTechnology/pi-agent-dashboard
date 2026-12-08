@@ -410,6 +410,7 @@ export function wireEvents(deps: EventWiringDeps): void {
     inFlightToolCalls.clear(sessionId);
     replayController.release(sessionId);
     hydration.forget(sessionId);
+    browserGateway.breakdownRelay.forget(sessionId);
   };
 
   // Once-per-activation guard for the eager liveness marker: maps sessionId
@@ -766,6 +767,7 @@ export function wireEvents(deps: EventWiringDeps): void {
     // The side-thread cache (and its grace timer) dies with the session.
     // See change: add-btw-side-thread (D8).
     browserGateway.btwRelay.forget(sessionId);
+    browserGateway.breakdownRelay.forget(sessionId);
     const session = sessionManager.get(sessionId);
     if (session) {
       // Liveness + the death reason are written eagerly by `onEnded` above (the
@@ -1191,6 +1193,13 @@ export function wireEvents(deps: EventWiringDeps): void {
     }
     if (msg.type === "btw_state") {
       browserGateway.btwRelay.onState(sessionId, msg.state);
+      return;
+    }
+    // Context breakdown: the gateway already bound/validated it; cache + fan
+    // out under the connection's own session, never stored.
+    // See change: add-context-breakdown-view (D8).
+    if (msg.type === "context_breakdown") {
+      browserGateway.breakdownRelay.set(sessionId, msg);
       return;
     }
 
