@@ -6,6 +6,7 @@
 // failed source stays due. See change: fix-kb-index-integrity (D6).
 import { readFileSync } from "node:fs";
 import { frontmatterConfigHash, type IndexGateConfig, indexOptionsHash } from "./config.js";
+import { assertSnapshotCurrent, KbPromotionInProgress, type OntologySource } from "./ontology.js";
 import { SCHEMA_VERSION } from "./sqlite-store.js";
 import type { KbStore } from "./types.js";
 
@@ -47,9 +48,33 @@ export function sourceGateIsStale(store: KbStore, cfg: IndexGateConfig, root: st
 
 /** Record that `root` was walked to completion under the current options and engine. */
 export function stampSource(store: KbStore, cfg: IndexGateConfig, root: string, opts: { engine?: string | null } = {}): void {
-  store.setMeta?.(gateKey(root), gateValue(cfg));
+  // Check-and-stamp in ONE writer transaction: a snapshot that is no longer the on-disk ontology (a promotion or an
+  // out-of-band edit since the pass loaded it) never stamps; the gate stays as it was, so the next pass decides.
+  const src = ontologySourceOf(cfg);
+  const stamp = () => {
+    if (cfg.ontologySnapshot) {
+      try {
+        assertSnapshotCurrent(src, cfg.ontologySnapshot.hash);
+      } catch (e) {
+        if (e instanceof KbPromotionInProgress) return false;
+        throw e;
+      }
+    }
+    store.setMeta?.(gateKey(root), gateValue(cfg));
+    return true;
+  };
+  const ok = store.immediate && src ? store.immediate(stamp) : stamp();
+  if (!ok) return;
   const eng = opts.engine === undefined ? runningEngine() : opts.engine;
   if (eng !== null) store.setMeta?.(engineKey(root), eng);
+}
+
+/** The on-disk ontology a resolved config's snapshot came from, when the config carries it (`ResolvedConfig`). */
+function ontologySourceOf(cfg: IndexGateConfig): OntologySource | undefined {
+  const c = cfg as IndexGateConfig & { ontologyPathAbs?: unknown; ontology?: { imports?: unknown } };
+  if (typeof c.ontologyPathAbs !== "string") return undefined;
+  const imports = Array.isArray(c.ontology?.imports) ? (c.ontology.imports as string[]) : undefined;
+  return { path: c.ontologyPathAbs, imports };
 }
 
 /** For a FORCED pass of `root`: returns the hook that clears its engine record inside the first
@@ -71,4 +96,25 @@ export function sourceIsSeedable(store: KbStore, cfg: IndexGateConfig, root: str
 export function stampPass(store: KbStore, cfg: IndexGateConfig): void {
   store.setUserVersion?.(SCHEMA_VERSION);
   store.setMeta?.("facetConfigHash", frontmatterConfigHash(cfg.frontmatter));
+}
+
+/** Move every `gate:<root>` record that was current under `prev` to the value of `next` (an ontology change
+ *  that provably changed no row of an unlisted file: promote's non-targets, reject). A record that was not
+ *  current stays stale so its source is still forced. Returns the restamped roots. */
+export function restampGates(store: KbStore, prev: IndexGateConfig, next: IndexGateConfig): string[] {
+  const before = gateValue(prev);
+  const after = gateValue(next);
+  const out: string[] = [];
+  const rows = store.read?.((db) => db.prepare("SELECT k FROM kb_meta WHERE k LIKE 'gate:%'").all() as Array<{ k: string }>) ?? [];
+  for (const { k } of rows) {
+    if (store.getMeta?.(k) === before) {
+      store.setMeta?.(k, after);
+      out.push(k.slice("gate:".length));
+    }
+  }
+  return out;
+}
+/** Forget a root's gate so its next pass is forced. */
+export function dropGate(store: KbStore, root: string): void {
+  store.deleteMeta?.(gateKey(root));
 }

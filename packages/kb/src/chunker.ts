@@ -2,8 +2,8 @@
 // Line-based with a fenced-code state machine; validated in the prototype
 // (research §2.5). mdast (unified/remark) is the documented refinement.
 import { createHash } from "node:crypto";
-import { type FmValue, parseFrontmatter } from "./frontmatter.js";
-import type { Chunk, DocType } from "./types.js";
+import { type FmValue, parseFrontmatter, textOutsideKb } from "./frontmatter.js";
+import type { Chunk, DocType, KbBlockResult } from "./types.js";
 
 // Shared with the AsciiDoc chunker (adoc-chunker.ts) so both normalize with the
 // SAME thresholds and id/hash scheme (chunk-contract parity, design D3).
@@ -25,6 +25,8 @@ export interface ParseResult {
   wikilinks: string[]; // [[name]] targets found anywhere in the file
   mdLinks: string[]; // [text](path.md) relative targets
   parseFailed: boolean; // frontmatter block present but a line did not parse
+  kbBlock?: KbBlockResult; // top-level `kb:` annotation block (kb-block.ts), when present
+  kbSpans?: { first: number; last: number }[]; // file-line spans of each `kb:` key (excluded from link + provenance scans)
 }
 
 /**
@@ -73,7 +75,7 @@ function scanMdLinks(text: string): string[] {
 
 export function chunkMarkdown(input: ChunkInput): ParseResult {
   const docType: DocType = input.docType ?? "doc";
-  const { body: text, fm, parseFailed } = parseFrontmatter(input.text);
+  const { body: text, fm, parseFailed, kbBlock, kbSpans } = parseFrontmatter(input.text);
   const lines = text.split("\n");
   const fileTitle = input.path.split("/").pop()!.replace(/\.(md|mdx|markdown)$/i, "");
 
@@ -184,8 +186,10 @@ export function chunkMarkdown(input: ChunkInput): ParseResult {
     bodyHash: sha(c.body.trim()),
   }));
 
-  const wikilinks = scanWikilinks(input.text);
-  const mdLinks = scanMdLinks(input.text);
+  // A `kb:` block feeds ONLY the kb plane: its `[[…]]` objects are not built-in links.
+  const scanSrc = textOutsideKb(input.text, kbSpans);
+  const wikilinks = scanWikilinks(scanSrc);
+  const mdLinks = scanMdLinks(scanSrc);
 
-  return { chunks, frontmatter: fm, wikilinks, mdLinks, parseFailed };
+  return kbBlock ? { chunks, frontmatter: fm, wikilinks, mdLinks, parseFailed, kbBlock, kbSpans } : { chunks, frontmatter: fm, wikilinks, mdLinks, parseFailed };
 }

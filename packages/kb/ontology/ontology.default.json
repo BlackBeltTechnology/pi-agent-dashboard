@@ -1,0 +1,35 @@
+{
+  "version": "2025.1",
+  "imports": ["skos", "schema-core"],
+  "types": [
+    "kb:Component", "kb:Package", "kb:Change", "kb:Capability", "kb:Requirement", "skos:Concept", "schema:Person",
+    "kb:Lesson",
+    "kb:Path", "kb:Symbol", "kb:Command", "kb:Error", "kb:NpmPackage", "kb:EnvVar", "kb:Session"
+  ],
+  "predicates": {
+    "kb:changedBy": { "source": "regex:See change:", "domain": ["file"], "range": ["kb:Change"] },
+    "kb:partOf": { "source": "structure:path", "domain": ["file"], "range": ["kb:Package"] },
+    "kb:realizes": { "source": "structure:openspec", "domain": ["kb:Change"], "range": ["kb:Capability"] },
+    "kb:dependsOn": { "source": "llm", "domain": ["kb:Component", "file"], "range": ["kb:Component", "file"] },
+    "kb:owns": { "source": "llm", "domain": ["kb:Component", "file"], "range": "*" },
+    "kb:feeds": { "source": "llm", "domain": "*", "range": "*", "inverseOf": "kb:consumedBy" },
+    "kb:consumedBy": { "source": "llm", "domain": "*", "range": "*", "inverseOf": "kb:feeds" },
+    "kb:supersedes": { "source": ["llm", "deterministic:lesson"], "domain": "*", "range": "*" },
+    "kb:derivedFrom": { "source": "llm", "domain": "*", "range": "*" },
+    "kb:extends": { "source": "llm", "domain": "*", "range": "*" },
+    "skos:broader": { "source": "llm", "domain": ["skos:Concept"], "range": ["skos:Concept"] },
+    "skos:related": { "source": "llm", "domain": ["skos:Concept"], "range": ["skos:Concept"] },
+    "kb:about": { "source": "llm", "domain": "*", "range": ["skos:Concept"] },
+    "kb:anchoredTo": { "source": "deterministic:lesson" },
+    "kb:fixes": { "source": "deterministic:lesson" },
+    "kb:decidedIn": { "source": "deterministic:lesson" },
+    "kb:replacedBy": { "source": "deterministic:lesson" }
+  },
+  "aliases": {
+    "replaces": "kb:supersedes",
+    "supersede": "kb:supersedes",
+    "consumed by": "kb:consumedBy",
+    "drives": "kb:feeds",
+    "depends on": "kb:dependsOn"
+  }
+}
