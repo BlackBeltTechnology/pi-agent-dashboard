@@ -261,6 +261,7 @@ export function replaySessionEntries(bc: BridgeContext, opts?: { liveTailOpen?: 
       // whatever its replay timers say. See change: fix-large-session-resume-replay (D1).
       bc.connection.send({ ...msg, replay: true });
     }
+    bc.onEntriesReplayed?.(entries);
   } catch { /* ignore */ }
 }
 

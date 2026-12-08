@@ -61,7 +61,7 @@ const kernel = (skipSessionStart = false): FakeExtension => {
   // SDK-style: the kernel never sees `session_start`.
   return fromPiFactory("kernel", (pi: never) => {
     const p = pi as { on: (e: string, fn: unknown) => void };
-    factory(
+    void factory(
       new Proxy(p, {
         get: (t, k) => (k === "on" ? (e: string, fn: unknown) => e !== "session_start" && t.on(e, fn) : Reflect.get(t, k)),
       }) as never,

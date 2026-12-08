@@ -82,6 +82,15 @@
   },
   "overrides": [
     {
+      "includes": ["packages/context-manager/src/blackhole/**"],
+      "linter": {
+        "rules": {
+          "suspicious": { "noExplicitAny": "off" },
+          "complexity": { "noExcessiveCognitiveComplexity": "off" }
+        }
+      }
+    },
+    {
       "includes": [
         "packages/docs-site/**/*.astro"
       ],

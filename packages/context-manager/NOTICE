@@ -1,0 +1,71 @@
+context-manager forks pi-blackhole and copies parts of pi.
+
+== pi-blackhole ==
+
+Upstream:  pi-blackhole (https://github.com/k0valik/pi-blackhole)
+Version:   0.5.20 (tag v0.5.20, commit 72f1d646)
+License:   MIT
+Copyright: (c) 2026 k0valik
+
+Forked files live under `src/blackhole/` with upstream relative paths; each
+carries the header `// Forked from pi-blackhole v0.5.20 <upstream path> (MIT,
+© 2026 k0valik).` See `src/blackhole/FORK.md` for what was kept and dropped.
+
+MIT License
+
+Copyright (c) 2026 k0valik
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+== pi (@earendil-works/pi-coding-agent) ==
+
+Upstream:  @earendil-works/pi-coding-agent (https://github.com/earendil-works/pi)
+Version:   1.8.0 (the version installed when the vendored files are copied)
+License:   MIT
+Copyright: (c) Mario Zechner and the pi contributors
+
+Files under `src/blackhole/pi-vendor/` (added by the boundary-compaction work)
+are copied from pi's `dist/` and carry the header `// Copied from
+@earendil-works/pi-coding-agent <version> <dist path> (MIT).`
+
+Vendored files (all pi 1.8.0): `pi-vendor/prepare-compaction.ts`
+(`dist/core/compaction/compaction.js`: `prepareCompaction` and its helpers),
+`pi-vendor/file-ops.ts` (`dist/core/compaction/utils.js`: file-operation
+extraction) and `pi-vendor/compaction-settings.ts`
+(`dist/core/settings-manager.js`: per-field compaction settings).
+
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

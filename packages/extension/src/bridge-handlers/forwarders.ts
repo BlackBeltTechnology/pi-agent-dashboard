@@ -91,6 +91,10 @@ export function registerEnrichedForwarders(inst: BridgeInstance): void {
       // change exists to prevent.
       // See change: coalesce-bridge-message-update-snapshots.
       if (flushesParkedText(eventType)) inst.coalescer.flush();
+      // Announce boundary-persisted compactions pi never emitted `session_compact`
+      // for, BEFORE `turn_start` is forwarded (after the parked-text flush so the
+      // wire order stays message → divider → turn). See change: context-manager-blackhole-fork (B10).
+      if (eventType === "turn_start") inst.flushCompactions(ctx, "turn_start");
       // Adaptive process-scan cadence hooks. See change: optimize-polling-hot-paths.
       feedPollingEvent(eventType, event, inst.polling);
       // Track agent streaming state (survives reconnect/reload)
@@ -129,6 +133,10 @@ export function registerEnrichedForwarders(inst: BridgeInstance): void {
         inst.abortLatch.clear(inst.sessionId);
         // Drain point. See change: count-non-message-usage.
         inst.drainUsage(ctx);
+        // Announce compactions persisted at `agent_before_settle` BEFORE the retry
+        // close, the forwarded settle and the follow-up drain below.
+        // See change: context-manager-blackhole-fork (B10).
+        inst.flushCompactions(ctx, "settle");
         const retryEnd = inst.retryTracker.observeAgentSettled(inst.sessionId);
         if (retryEnd) {
           inst.sendSyntheticRetryEvent(retryEnd.eventType, retryEnd.data);
@@ -553,6 +561,12 @@ export function registerEnrichedForwarders(inst: BridgeInstance): void {
       // is generic over every forwarded type). No version gate: the field is
       // simply omitted wherever it is absent.
       // See change: filter-system-role-message-forwarding (D6/D7).
+      // Record the entry id BEFORE redaction so the live-announce flush skips it.
+      // See change: context-manager-blackhole-fork (B10).
+      if (eventType === "session_compact") {
+        const compactedId = (event as { compactionEntry?: { id?: unknown } }).compactionEntry?.id;
+        if (typeof compactedId === "string") inst.noteCompactionAnnounced(compactedId);
+      }
       const forwardEvent =
         eventType === "session_compact"
           ? redactCompactionEntry(event as Record<string, unknown>)

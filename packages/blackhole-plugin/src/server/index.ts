@@ -55,6 +55,8 @@ const STATUS_ROUTE = "/api/plugins/blackhole/status";
 const REATTACH_ROUTE = "/api/plugins/blackhole/bindings/reattach";
 const SESSION_ROUTE = "/api/plugins/blackhole/session/:id";
 const EXTENSION_ID = "pi-blackhole";
+/** The in-tree fork of pi-blackhole; either package satisfies the installed gate. See change: context-manager-blackhole-fork (B11). */
+const FORK_EXTENSION_ID = "@blackbelt-technology/pi-dashboard-context-manager";
 
 function numberOrNull(v: unknown): number | null {
   return typeof v === "number" && Number.isFinite(v) ? v : null;
@@ -105,7 +107,9 @@ export function registerBlackholeRoutes(
       // `{ installed: false }`, which the client would finalize into a
       // permanent false negative (X3).
       try {
-        const installed = await deps.isPiExtensionInstalled(EXTENSION_ID);
+        const installed =
+          (await deps.isPiExtensionInstalled(EXTENSION_ID)) ||
+          (await deps.isPiExtensionInstalled(FORK_EXTENSION_ID));
         return { installed };
       } catch (e) {
         const reason = e instanceof Error ? e.message : String(e);

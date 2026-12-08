@@ -219,3 +219,105 @@ pi                                            # in this repo
 - Never earlier. A shutdown that timed out can leave a pass or a worker handle alive. Worker holds `lessons.db`.
 - Kernel has no delete path of its own.
 - kb store never written by kernel. Nothing to restore there.
+
+## pi-blackhole fork
+
+Fork of pi-blackhole (MIT, © 2026 k0valik) lives in `packages/context-manager/src/blackhole/`. Flag on → kernel loads it. Replaces upstream's `AgentSession.compact` monkeypatch with pi's public boundary API. See change: context-manager-blackhole-fork.
+
+### Provenance
+
+- Upstream: `pi-blackhole` v0.5.20, git tag `v0.5.20`, commit `72f1d646`. Source = tag, not npm tarball (tarball ships no tests).
+- `packages/context-manager/NOTICE` keeps upstream MIT notice + pi copies notice.
+- `packages/context-manager/src/blackhole/FORK.md` = full record: LOC table, drop list, per-file modifications, test port, not-ported tests, re-vendor procedure.
+- Header per file: `// Forked from pi-blackhole v0.5.20 <upstream path> (MIT, © 2026 k0valik).` Vendored pi code: `// Copied from @earendil-works/pi-coding-agent <version> <dist path> (MIT).` Fork-added file: `// Part of the pi-blackhole fork; not upstream code.`
+- `__tests__/provenance.test.ts` asserts headers, NOTICE, FORK.md.
+- devDependency `pi-blackhole@0.5.20` for compatibility tests only. No runtime import.
+- Dropped at fork time (~10.6k LOC): `pi-base/` settings framework, `changelog/`, `om/status-bar.ts`, `om/inline-compaction.ts` (the monkeypatch), `core/settings.ts`. Kept ~30k LOC.
+- Peers added: `@earendil-works/pi-agent-core`, `pi-ai`, `pi-tui`, `typebox`.
+
+### Commands and flag
+
+| Fork | Upstream | Note |
+|---|---|---|
+| `/context compact [prompt]` | `/blackhole` | text after subcommand = follow-up prompt sent after compaction |
+| `/context memory` | `/blackhole memory` | status |
+| `/context memory off\|on` | `/blackhole om-off\|om-on` | per-session only (`runtime.config.memory`). Never writes config |
+| `/context memory cleanup` | `/blackhole cleanup` | lazy `cleanup.js` |
+| `/context recall` | `/blackhole recall` | |
+| `/context export` | `/blackhole export` | |
+| `--context-export` | `--blackhole-export` | headless flag, same grammar. `BLACKHOLE_EXPORT_FLAG = "context-export"` |
+| dropped | `/blackhole configure\|settings\|changelog` | dashboard owns settings |
+
+- No name collision with upstream: fork never registers `/blackhole*` or `--blackhole-export`.
+- Subcommands run only in `active` sessions. Other state → `[context-manager] state: <state>; /context <name> does nothing`.
+- `recall` tool goes through kernel tool lifecycle: registered only in `active` sessions.
+
+### State and config compatibility
+
+- Same config files, env vars, pending + cooldown files, `om.*` custom entries, compaction `details` as upstream.
+- Loader `core/unified-config.ts`: same files, precedence, keys, defaults. Writers (`saveUnifiedConfig`, `saveUnifiedConfigScoped`, `scaffoldConfig`) removed.
+- Fork never writes config. Dashboard blackhole-plugin writes it.
+- Switch upstream ↔ fork in either direction: observations kept.
+- `subagentMemory` default `"off"` (`core/unified-config.ts`). Matches upstream 0.5.17+.
+
+### Compaction modes
+
+Threshold compaction = boundary consumer `om/compaction-trigger.ts`. Draft = `buildCompactionResult` output (`hooks/before-compact.ts`), `details["context-manager.boundary"] = true`. Upstream `""` "compact everything" → `firstKeptEntryId: null`.
+
+| `midRunCompaction` | Persisted session | Non-persisted session |
+|---|---|---|
+| `off` (default) | draft from `agent_before_settle` (end of run) | boundary draft |
+| `resume` | also draft from `turn_end` (mid-run) | boundary draft |
+| `pause` | `ctx.compact()` (upstream public path) | boundary draft |
+
+- Boundary hooks return `{ entries: [...incoming, draft] }`. Never `continue`.
+- Fork boundary consumers run first (`BOUNDARY_FIRST = -1000` in `blackhole/bind.ts`). Only consumer adding a compaction draft.
+- Manual + overflow compaction → `session_before_compact` → same builder (`buildCompactionResult`). Chassis: first non-null decision wins.
+- Gates, backoff, per-cause skip warning `[context-manager] compaction skipped: <cause>` (`builder_failed`, `invalid_settings`).
+- No private pi API called.
+
+#### Vendored `prepareCompaction`
+
+- pi does not export `prepareCompaction`. Copy in `blackhole/pi-vendor/` (`prepare-compaction.ts`, `file-ops.ts`, `compaction-settings.ts`). Source: installed pi 1.8.0 `dist/`.
+- Summary builder receives exactly the `preparation` pi would pass.
+- Drift guard: `__tests__/preparation-parity.contract.test.ts` deep-equals vendored result vs pi's real `session_before_compact` preparation (six branch shapes). Runs on every pi bump.
+- Parity fail after bump → re-vendor (procedure in `FORK.md`), update headers + `NOTICE` version, rerun parity test.
+
+### Bridge `session_compact` synthesis
+
+- pi emits no `session_compact` for a compaction entry returned from `turn_end` / `agent_before_settle`. Dashboard live compaction divider needs it.
+- `packages/extension/src/usage-drain.ts` `UsageDrain.peekCompactions(sm)` = read-only peek at `turn_start`. `flushCompactions(sessionId, send)` also runs on every drain.
+- Entry persisted without announce (any extension's boundary compaction) → bridge sends synthesized `session_compact` at next `turn_start` or `agent_settled`.
+- Ids announced live or replayed are never announced again.
+- Synthesized event carries no `reason`. Consequence: no badge on divider. No manual/overflow latch set.
+- Fork consumers (`hooks/boundary-compactions.ts`) show success notice at next `turn_start` / `agent_settled`.
+
+### blackhole-plugin manifest trade-off
+
+- `packages/blackhole-plugin/package.json` `requires.piExtensions` still lists `pi-blackhole`. Manifest cannot express "either package".
+- Installed check (`packages/blackhole-plugin/src/server/index.ts`, global installed check + self-gate) also accepts the context-manager package.
+- Trade-off: manifest keeps upstream name. Server-side check is the one that accepts the fork. Manifest-level `requires` not relaxed.
+
+### Dashboard subagent children
+
+- Children never boundary-compact. `pi-dashboard-subagents` ≥ 0.5.0 strips their settlement hooks.
+- Child relies on pi's own auto-compaction. That path still runs through fork's `session_before_compact` builder.
+- `subagentMemory` default `"off"` → no observational memory in children.
+
+### Chassis hooks and extension points
+
+- `CHASSIS_HOOKS` gains: `turn_end`, `agent_before_settle`, `context`, `session_before_compact`, `agent_start`, `agent_end`, `agent_settled`, `session_compact`, `session_compact_failed`. One `pi.on` each.
+- Composition: `turn_end`/`agent_before_settle` → `composeBoundary` (returned `entries` replace; `continue` last-defined wins). `context` → `composeContext` (returned `messages` replace). `session_before_compact` → first non-null wins. Others side-effect only.
+- `registerConsumer({hook, owner, order, handler})` = process-wide load-time consumer. `unregisterConsumers(owner)`.
+- `src/extension-points.ts`: `registerTool(owner, def)` → consumer tool under kernel tool lifecycle (registered at `session_start` when `active`, removed on `active → refused`). `registerSubcommand(owner, name, handler)` → `/context <name> [args]`.
+- Same owner re-register replaces (reload). Other owner or kernel name (`context_search`, `context_get`, `status`) refused, one warn.
+- `blackhole/bind.ts`: shim `pi` collects upstream `register*` calls. `publish()` hands them to chassis (owner `blackhole`). Kernel `session_start` calls `attach(sessionManager)` → per-session routing. Dashboard subagents share process → one instance per session runtime.
+- `createKernel({ blackhole: true })` (default export) lazily imports `blackhole/index.js`.
+
+### Type-check split
+
+- `npm run lint` = `node scripts/tsc7.mjs --noEmit && node scripts/tsc7-context-manager.mjs`.
+- `packages/extension/src/pi-env.d.ts` shadows pi types in root program. Root program excludes `packages/context-manager` (`tsconfig.json`).
+- `scripts/tsc7-context-manager.mjs` runs `tsc7.mjs -p packages/context-manager/tsconfig.check.json` against real pi types. Kernel + fork + tests.
+- `quality:changed` runs it too.
+- Ported upstream tests carry `// @ts-nocheck`. Fork-added tests are checked.

@@ -61,6 +61,7 @@ Files in this directory. One row per file. Non-source area (migrated from `docs/
 | `lib/smoke-spawn-session.mjs` | Test helper: connects dashboard browser WS (`/ws`), sends spawn_session for cwd, waits for… → see `lib/smoke-spawn-session.mjs.AGENTS.md` |
 | `knip-config.mjs` | Derives Knip entry points from the project's own manifest conventions and fails when `knip.json` does not… → see `knip-config.mjs.AGENTS.md` |
 | `knip-ratchet.mjs` | Per-class dead-code ratchet for `ship-it` step 4.4 and the nightly job. → see `knip-ratchet.mjs.AGENTS.md` |
+| `tsc7-context-manager.mjs` | Type-checks `packages/context-manager` (kernel + blackhole fork + tests) against real pi types via `tsc7.mjs -p packages/context-manager/tsconfig.check.json`. Root program cannot: `packages/extension/src/pi-env.d.ts` shadows pi types. Run by `npm run lint` and `quality:changed`. Prints `tsc7-context-manager: ok`. See change: context-manager-blackhole-fork. |
 | `tsc7.mjs` | Single wrapper for the TypeScript 7 compiler (`typescript-7` = npm alias of `typescript@7.0.2`). → see `tsc7.mjs.AGENTS.md` |
 | `windows-forbidden-subjects-smoke.ts` | Windows-only smoke (`_smoke.yml` Windows leg): `forbiddenG… → see `windows-forbidden-subjects-smoke.ts.AGENTS.md` |
 | `z-layer-lint.mjs` | Overlay z-index ratchet (spec overlay-layering). Freezes raw numeric `z-[NNNN]`/`z-<n>` in… → see `z-layer-lint.mjs.AGENTS.md` |
