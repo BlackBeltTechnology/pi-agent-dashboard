@@ -2,8 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { PENDING_GRACE_MS } from "../decide.ts";
-import { acquireLock, lockFileFor } from "../lock.ts";
+import { acquireLock, clearPending, guardFor, lockFileFor, reclaimStale } from "../lock.ts";
 
 let dir: string;
 let file: string;
@@ -48,25 +47,45 @@ describe("acquireLock — competing callers", () => {
     a.release();
     expect(readFileSync(file, "utf8")).toBe("3");
   });
-  it("after a spawn timeout the pending marker blocks a retry until the grace expires", () => {
+  it("after the send the pending marker blocks retries — even after the dispatcher died — until reconciled", () => {
     const a = acquireLock(file, deps(1));
     if (!a.ok) throw new Error("expected acquire");
     a.markPending();
-    alive.delete(1); // dispatcher exited
+    alive.delete(1); // dispatcher killed
+    now += 365 * 24 * 3600_000;
     expect(acquireLock(file, deps(2))).toMatchObject({ ok: false, code: "dispatch_in_progress" });
-    now += PENDING_GRACE_MS + 1;
+    expect(clearPending(file)).toBe(true);
     expect(acquireLock(file, deps(2)).ok).toBe(true);
   });
-  it("a held reclaim guard refuses instead of racing a concurrent reclaimer", () => {
+  it("clearPending never removes a live dispatcher's pid lock", () => {
+    expect(acquireLock(file, deps(1)).ok).toBe(true);
+    expect(clearPending(file)).toBe(false);
+    expect(readFileSync(file, "utf8")).toBe("1");
+  });
+  it("a live reclaimer's guard refuses instead of racing it", () => {
     writeFileSync(file, "99");
-    writeFileSync(`${file}.reclaim`, "3");
+    writeFileSync(guardFor(file, "99"), "3");
     expect(acquireLock(file, deps(2))).toMatchObject({ ok: false, code: "dispatch_in_progress" });
     expect(readFileSync(file, "utf8")).toBe("99");
   });
-  it("an abandoned reclaim guard (dead holder) is cleared and the stale lock reclaimed", () => {
+  it("an abandoned guard is taken over at the next level without deleting it", () => {
     writeFileSync(file, "99");
-    writeFileSync(`${file}.reclaim`, "98");
+    writeFileSync(guardFor(file, "99"), "98"); // reclaimer died mid-reclaim
     expect(acquireLock(file, deps(2)).ok).toBe(true);
+    expect(readFileSync(file, "utf8")).toBe("2");
+    expect(readFileSync(guardFor(file, "99"), "utf8")).toBe("98");
+  });
+  it("forced interleaving: a live next-level taker blocks a second taker of the same abandoned guard", () => {
+    writeFileSync(file, "99");
+    writeFileSync(guardFor(file, "99"), "98");
+    writeFileSync(guardFor(guardFor(file, "99"), "98"), "3"); // reclaimer 3 holds the takeover guard
+    expect(acquireLock(file, deps(2))).toMatchObject({ ok: false, code: "dispatch_in_progress" });
+    expect(readFileSync(file, "utf8")).toBe("99");
+  });
+  it("forced interleaving: a slow reclaimer that observed the old holder never deletes the new owner's lock", () => {
+    writeFileSync(file, "99");
+    expect(acquireLock(file, deps(2)).ok).toBe(true); // reclaimed and republished as "2"
+    expect(reclaimStale(file, "99", deps(3))).toBe("done"); // late reclaimer still holding the stale view
     expect(readFileSync(file, "utf8")).toBe("2");
   });
 });

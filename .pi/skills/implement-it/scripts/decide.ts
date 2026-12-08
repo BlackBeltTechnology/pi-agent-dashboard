@@ -95,21 +95,19 @@ export function liveSessionsIn(
   return sessions.filter((s) => s.status !== "ended" && canon(s.cwd) === want).map((s) => s.id);
 }
 
-/** A spawn that timed out may still register and consume its prompt: block retries this long. */
-export const PENDING_GRACE_MS = 10 * 60_000;
-
 /**
  * The server hands `initialPrompt` out FIFO by canonical cwd, so two concurrent
  * dispatches into one worktree could swap prompts. A per-cwd lock held until
  * `spawn` resolves (`session_added`, after the prompt was consumed) serializes
- * them. Holder record: `<pid>` while dispatching, `pending <epoch-ms>` after a
- * spawn that timed out (the child may still register).
+ * them. Holder record: `<pid>` before the send, `pending <epoch-ms>` from the
+ * send until a confirmed or refused outcome. A pending record never expires: a
+ * late child could still consume a retry's prompt, so only an explicit,
+ * human-confirmed reconcile (`lock.ts#clearPending`) removes it.
  */
-export function lockDecision(holder: string | null, isAlive: (pid: number) => boolean, now: number): "acquire" | "busy" | "stale" {
+export function lockDecision(holder: string | null, isAlive: (pid: number) => boolean, _now: number): "acquire" | "busy" | "stale" {
   if (holder === null) return "acquire";
   const text = holder.trim();
-  const pending = /^pending (\d+)$/.exec(text);
-  if (pending) return now - Number(pending[1]) <= PENDING_GRACE_MS ? "busy" : "stale";
+  if (/^pending \d+$/.test(text)) return "busy";
   const pid = Number(text);
   if (!/^\d+$/.test(text) || pid <= 0) return "stale";
   return isAlive(pid) ? "busy" : "stale";

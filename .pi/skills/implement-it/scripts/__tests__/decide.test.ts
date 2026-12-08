@@ -6,7 +6,6 @@ import {
   isChangeName,
   liveSessionsIn,
   lockDecision,
-  PENDING_GRACE_MS,
   preflightDecision,
   reuseCheck,
   summarizeSessionDiff,
@@ -134,9 +133,9 @@ describe("lockDecision", () => {
     expect(lockDecision("123", () => false, now)).toBe("stale");
     expect(lockDecision("garbage", () => true, now)).toBe("stale");
   });
-  it("a pending marker (spawn timed out, child may still register) stays busy for the grace period", () => {
+  it("a pending marker (spawn sent, outcome unknown) stays busy until explicitly reconciled", () => {
     expect(lockDecision(`pending ${now - 1000}`, () => false, now)).toBe("busy");
-    expect(lockDecision(`pending ${now - PENDING_GRACE_MS - 1}`, () => false, now)).toBe("stale");
+    expect(lockDecision("pending 1", () => false, now + 365 * 24 * 3600_000)).toBe("busy");
   });
 });
 

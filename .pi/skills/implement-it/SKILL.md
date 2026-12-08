@@ -109,7 +109,7 @@ path (`<git-common-dir>/implement-it/<hash>.lock`) until the child is
 registered. It also refuses when a live session already runs in the worktree.
 `ok: false` → show `code` and `message`, then STOP:
 - `dispatch_in_progress`: another dispatch into this worktree is running, or an
-  unconfirmed one is still within its 10-minute grace.
+  earlier one is unconfirmed (pending marker).
 - `session_live`: a session already works there. Report its `sessionIds`.
 - `spawn_failed`: the server refused the spawn. No child exists.
 - `spawn_unconfirmed`: a timeout, disconnect or crash after the request. The
@@ -117,12 +117,19 @@ registered. It also refuses when a live session already runs in the worktree.
   written before the send, so a killed dispatcher also leaves it. Check the
   dashboard for a session in the worktree before retrying.
 
-The pending marker blocks retries for 10 minutes (`PENDING_GRACE_MS`). This is
-client-side reconciliation, not a server guarantee. The server queues initial
-prompts per cwd with no request correlation. A spawn not registered after the
-grace is treated as dead, and the retry's `session_live` check catches one
-that did register. If you need a stronger guarantee, add server-side
-request-correlated prompts in a separate change.
+The pending marker **never expires**. The server queues initial prompts per
+cwd with no request correlation, so a late child could still consume a retry's
+prompt. Clear the marker only after an explicit reconcile:
+
+1. In the dashboard, check for a session in the worktree. If one exists, it is
+   the dispatched child: report it and do not retry.
+2. If no session exists, ask the user (`ask_user` confirm, with a brief) to
+   confirm that the unconfirmed spawn did not start. Then run
+   `npx tsx $D/dispatch.ts reconcile --change <change> --cwd <path>`. It clears
+   only a `pending` record, never a live dispatcher's lock.
+
+A server-backed guarantee needs request-correlated initial prompts, which this
+change does not add.
 
 Report a failed dispatch as failed. Leave the worktree in place: re-running
 reuses it (`registered`). Print any `warnings`.

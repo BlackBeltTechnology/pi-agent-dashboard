@@ -1,8 +1,9 @@
 /**
  * Per-worktree dispatch lock (file under `<git-common-dir>/implement-it/`).
  * Publication is atomic (temp file + `link`, so the lock never exists empty);
- * stale reclamation runs under a `.reclaim` guard and re-checks the observed
- * holder; release and the pending marker touch only a lock this caller owns.
+ * stale reclamation runs under a per-generation guard (`reclaimStale`); release
+ * and the pending marker touch only a lock this caller owns; a pending record
+ * is removed only by an explicit reconcile (`clearPending`).
  * Decision rules live in `decide.ts#lockDecision`. See change: implement-it.
  */
 import { createHash, randomBytes } from "node:crypto";
@@ -54,6 +55,46 @@ function publish(file: string, content: string): boolean {
   }
 }
 
+/** Reclaim guard for one lock generation (`holder`); never deleted by anyone but its own holder. */
+export function guardFor(file: string, holder: string): string {
+  return `${file}.reclaim-${createHash("sha256").update(holder).digest("hex").slice(0, 12)}`;
+}
+
+/**
+ * Remove the stale lock generation `holder`. Only the holder of that generation's
+ * guard may unlink it, and the lock can only leave generation `holder` through
+ * that unlink, so "still `holder`? → unlink" cannot hit a newer owner. A guard
+ * whose holder died is never deleted; the takeover descends to the next-level
+ * guard instead.
+ */
+export function reclaimStale(file: string, holder: string, deps: LockDeps): "done" | "busy" {
+  let guard = guardFor(file, holder);
+  for (let depth = 0; depth < 4; depth++) {
+    if (publish(guard, String(deps.pid))) {
+      try {
+        if (read(file) === holder) unlinkQuiet(file);
+      } finally {
+        unlinkQuiet(guard); // own guard; a late taker re-checks the generation before unlinking
+      }
+      return "done";
+    }
+    const g = read(guard);
+    if (g === null) continue; // its holder just finished — retry this level
+    if (lockDecision(g, deps.isAlive, deps.now()) === "busy") return "busy";
+    guard = guardFor(guard, g);
+  }
+  return "busy";
+}
+
+/** Explicit reconcile: remove a `pending` record (never a live dispatcher's pid record). */
+export function clearPending(file: string): boolean {
+  const cur = read(file);
+  if (cur === null || !/^pending \d+$/.test(cur.trim())) return false;
+  if (read(file) !== cur) return false;
+  unlinkQuiet(file);
+  return true;
+}
+
 export function acquireLock(file: string, deps: LockDeps): Acquired | Refused {
   const mine = String(deps.pid);
   const busy = (detail: string): Refused => ({ ok: false, code: "dispatch_in_progress", message: `another dispatch holds ${file} (${detail})` });
@@ -78,20 +119,7 @@ export function acquireLock(file: string, deps: LockDeps): Acquired | Refused {
     const holder = read(file);
     if (holder === null) continue; // released between our publish and read
     if (lockDecision(holder, deps.isAlive, deps.now()) === "busy") return busy(holder.trim());
-    // Stale: reclaim under a guard, removing the lock only if it still holds what we saw.
-    const guard = `${file}.reclaim`;
-    if (!publish(guard, mine)) {
-      // A reclaimer killed mid-reclaim leaves its guard: clear it once its holder is dead.
-      const g = read(guard);
-      if (g !== null && lockDecision(g, deps.isAlive, deps.now()) === "busy") return busy("reclaim in progress");
-      if (g !== null && read(guard) === g) unlinkQuiet(guard);
-      continue;
-    }
-    try {
-      if (read(file) === holder) unlinkQuiet(file);
-    } finally {
-      unlinkQuiet(guard);
-    }
+    if (reclaimStale(file, holder, deps) === "busy") return busy("reclaim in progress");
   }
   return { ok: false, code: "lock_failed", message: `could not take ${file}` };
 }

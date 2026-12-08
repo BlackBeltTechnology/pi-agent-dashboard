@@ -9,7 +9,8 @@
  *   npx tsx dispatch.ts create  --change <c> --base <ref> [--existing-branch]
  *   npx tsx dispatch.ts orphan-cleanup --change <c>
  *   npx tsx dispatch.ts prompt-file --change <c>     (prints a fresh private 0600 prompt file path)
- *   npx tsx dispatch.ts spawn   --change <c> --cwd <path> --base <ref> --prompt-file <file> [--delete-prompt-file] [--model <ref|@role>]
+ *   npx tsx dispatch.ts spawn   --change <c> --cwd <path> --base <ref> --prompt-file <file> [--delete-prompt-file] [--model <ref|@role>] [--spawn-timeout <ms>]
+ *   npx tsx dispatch.ts reconcile --change <c> --cwd <path>   (clears a pending marker; human-confirmed only)
  *   npx tsx dispatch.ts report  --change <c> --session <id>
  *
  * The prompt file is read byte-for-byte (verbatim); `--delete-prompt-file` removes it right after the read.
@@ -32,7 +33,7 @@ import {
   reuseCheck,
   summarizeSessionDiff,
 } from "./decide.ts";
-import { acquireLock, lockFileFor } from "./lock.ts";
+import { acquireLock, clearPending, lockFileFor } from "./lock.ts";
 import { newPromptFile, readPrompt } from "./prompt.ts";
 
 /** A create may run 120 s server-side plus a queued holder on the repo lock (see ship-batch adapters). */
@@ -52,7 +53,11 @@ let release: (() => void) | null = null;
 class Exit extends Error {}
 
 /** Print one JSON line and exit only after stdout flushed (a large line exceeds a pipe buffer). */
+let emitted = false;
+
 function emit(obj: Record<string, unknown>, code: 0 | 1): void {
+  if (emitted) return; // one outcome per run
+  emitted = true;
   release?.();
   process.exitCode = code;
   process.stdout.write(`${JSON.stringify(obj)}\n`, () => process.exit(code));
@@ -175,10 +180,10 @@ async function spawn({ args, change }: Ctx): Promise<never> {
     // leaves a pending marker (busy for the grace period), never a reclaimable PID.
     lock.markPending();
     sent = true;
-    process.on("unhandledRejection", (e) => {
-      release = null; // the child may still register: keep the pending marker
-      emit({ ok: false, code: "spawn_unconfirmed", message: String((e as Error)?.message ?? e), warnings }, 1);
-    });
+    // BusClient arms its `session_added` waiter before awaiting `spawn_result`; when both
+    // time out the former can reject unobserved. The `spawn` await below still rejects
+    // with the same timeout, so its catch stays the single owner of the outcome.
+    process.on("unhandledRejection", () => {});
     // Resolves on `session_added`, i.e. after the server consumed this cwd's initial prompt.
     const id = await client.spawn({
       cwd,
@@ -186,7 +191,7 @@ async function spawn({ args, change }: Ctx): Promise<never> {
       attachProposal: change,
       initialPrompt,
       ...(model ? { model } : {}),
-      timeout: SPAWN_TIMEOUT_MS,
+      timeout: Number(flag(args, "spawn-timeout") ?? SPAWN_TIMEOUT_MS),
       onWarning: (w) => warnings.push(w),
     });
     client.close();
@@ -203,6 +208,13 @@ async function spawn({ args, change }: Ctx): Promise<never> {
   }
 }
 
+/** Explicit, human-confirmed reconcile of an unconfirmed spawn: clears only a `pending` record. */
+async function reconcile({ args }: Ctx): Promise<never> {
+  const cwd = canon(flag(args, "cwd") ?? out({ ok: false, code: "usage", message: "reconcile needs --cwd" }, 1));
+  const file = lockFileFor(stateDir(), cwd);
+  return out({ ok: true, cleared: clearPending(file), lock: file }, 0);
+}
+
 async function promptFile({ change }: Ctx): Promise<never> {
   return out({ ok: true, path: newPromptFile(stateDir(), change) }, 0);
 }
@@ -214,12 +226,12 @@ async function report({ args }: Ctx): Promise<never> {
   return out({ ok: diff.ok, sessionId: id, diff }, diff.ok ? 0 : 1);
 }
 
-const VERBS: Record<string, (ctx: Ctx) => Promise<never>> = { create, "orphan-cleanup": orphanCleanup, "prompt-file": promptFile, spawn, report };
+const VERBS: Record<string, (ctx: Ctx) => Promise<never>> = { create, "orphan-cleanup": orphanCleanup, "prompt-file": promptFile, reconcile, spawn, report };
 
 async function main(): Promise<void> {
   const [cmd, ...args] = process.argv.slice(2);
   if (cmd === "health") await health();
-  const verb = VERBS[cmd ?? ""] ?? out({ ok: false, code: "usage", message: "dispatch.ts health|create|orphan-cleanup|prompt-file|spawn|report (see header)" }, 1);
+  const verb = VERBS[cmd ?? ""] ?? out({ ok: false, code: "usage", message: "dispatch.ts health|create|orphan-cleanup|prompt-file|spawn|reconcile|report (see header)" }, 1);
   const change = flag(args, "change") ?? "";
   if (!isChangeName(change)) out({ ok: false, code: "bad_change", message: `invalid change name "${change}"` }, 1);
   const root = mainRoot();
