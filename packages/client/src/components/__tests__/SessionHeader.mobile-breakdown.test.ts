@@ -25,6 +25,8 @@ const header = (over: object = {}, cost = 0) =>
   );
 const ringBtn = () => screen.getByTestId("context-ring-button");
 const sheet = () => screen.getByRole("dialog", { name: "Context breakdown" });
+// The sheet is a lazy chunk: wait for it after opening.
+const sheetReady = () => screen.findByRole("dialog", { name: "Context breakdown" });
 
 function openSheet() {
   fireEvent.click(ringBtn());
@@ -52,11 +54,11 @@ describe("mobile ring popover", () => {
 });
 
 describe("mobile breakdown sheet", () => {
-  it("F8 Details opens a modal sheet with four tables; Back closes it and focuses the ring button", () => {
+  it("F8 Details opens a modal sheet with four tables; Back closes it and focuses the ring button", async () => {
     render(header());
     openSheet();
+    const s = await sheetReady();
     expect(screen.queryByRole("dialog", { name: "Context usage" })).toBeNull();
-    const s = sheet();
     expect(s.getAttribute("aria-modal")).toBe("true");
     for (const id of ["tools", "files", "skills", "blocks"]) expect(within(s).getByTestId(`context-section-${id}`)).toBeTruthy();
     expect(within(s).getAllByRole("table")).toHaveLength(4);
@@ -65,9 +67,10 @@ describe("mobile breakdown sheet", () => {
     expect(document.activeElement).toBe(ringBtn());
   });
 
-  it("F20c a newer breakdown re-renders the open sheet", () => {
+  it("F20c a newer breakdown re-renders the open sheet", async () => {
     const view = render(header({ contextBreakdown: makeBreakdown({ tools: toolList(45) }) }));
     openSheet();
+    await sheetReady();
     expect(within(sheet()).getByRole("button", { name: "Show all (45)" })).toBeTruthy();
     view.rerender(header({ contextBreakdown: makeBreakdown({ counts: { tools: 46, contextFiles: 3, skills: 130 }, tools: toolList(46) }) }));
     expect(within(sheet()).getByRole("button", { name: "Show all (46)" })).toBeTruthy();

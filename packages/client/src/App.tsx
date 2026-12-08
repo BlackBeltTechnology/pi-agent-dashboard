@@ -44,7 +44,6 @@ import { FileAccessToastHost } from "./components/session/FileAccessToastHost.js
 import { MissingRequiredBanner } from "./components/session/MissingRequiredBanner.js";
 import { RecoveryOfferHost } from "./components/session/RecoveryOfferHost.js";
 import { SessionBanner } from "./components/session/SessionBanner.js";
-import { ContextBreakdownDrawer } from "./components/session/ContextBreakdownDrawer.js";
 import { SessionHeader } from "./components/session/SessionHeader.js";
 import { SessionList } from "./components/session/SessionList.js";
 import { SpawnErrorToastHost } from "./components/session/SpawnErrorToastHost.js";
@@ -181,6 +180,10 @@ const NAV_TRACKER = { predecessor, popNav };
 // See change: add-sudo-credential-prompt.
 const SudoCredentialHost = lazy(() =>
   import("./components/SudoCredentialDialog.js").then((m) => ({ default: m.SudoCredentialHost })),
+);
+// Details drawer: opened on demand, kept out of the entry chunk (mdi-chunk-size cap). See change: add-context-breakdown-view.
+const ContextBreakdownDrawer = lazy(() =>
+  import("./components/session/ContextBreakdownDrawer.js").then((m) => ({ default: m.ContextBreakdownDrawer })),
 );
 const ChatViewMenu = lazy(() =>
   import("./components/chat/ChatViewMenu.js").then((m) => ({ default: m.ChatViewMenu })),
@@ -2948,11 +2951,13 @@ export default function App() {
         />
         </div>
         {!isMobile && !frozen && breakdownDrawerFor === selectedId && selectedState.contextBreakdown && selectedContextUsage && (
-          <ContextBreakdownDrawer
-            breakdown={selectedState.contextBreakdown}
-            usage={selectedContextUsage}
-            onClose={() => setBreakdownDrawerFor(null)}
-          />
+          <Suspense fallback={null}>
+            <ContextBreakdownDrawer
+              breakdown={selectedState.contextBreakdown}
+              usage={selectedContextUsage}
+              onClose={() => setBreakdownDrawerFor(null)}
+            />
+          </Suspense>
         )}
         </div>
       )}

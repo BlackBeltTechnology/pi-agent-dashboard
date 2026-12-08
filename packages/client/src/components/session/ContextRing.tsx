@@ -14,12 +14,14 @@
  * See changes: reorganize-session-header, add-context-breakdown-view.
  */
 import type { ContextBreakdownMessage } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
-import { useCallback, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useRef, useState } from "react";
 import { formatTokens } from "../../lib/context-breakdown-rows.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
-import { ContextBreakdownDrawer } from "./ContextBreakdownDrawer.js";
 import { ContextBreakdownPopover } from "./ContextBreakdownPopover.js";
 import { type ContextUsageValue, contextPercent, type RingTier, ringTier } from "./ring-math.js";
+
+// Opened on demand; kept out of the entry chunk. See change: add-context-breakdown-view.
+const ContextBreakdownDrawer = lazy(() => import("./ContextBreakdownDrawer.js").then((m) => ({ default: m.ContextBreakdownDrawer })));
 
 
 const TIER_STROKE: Record<RingTier, string> = {
@@ -176,7 +178,11 @@ export function ContextRingButton({
           }}
         />
       )}
-      {sheet && breakdown && <ContextBreakdownDrawer variant="sheet" breakdown={breakdown} usage={usage} onClose={closeSheet} />}
+      {sheet && breakdown && (
+        <Suspense fallback={null}>
+          <ContextBreakdownDrawer variant="sheet" breakdown={breakdown} usage={usage} onClose={closeSheet} />
+        </Suspense>
+      )}
     </div>
   );
 }
