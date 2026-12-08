@@ -883,7 +883,8 @@
       "project": [
         "src/**/*.{ts,astro}",
         "scripts/**/*.mjs",
-        "capture/**/*.{ts,mjs}"
+        "capture/*.{ts,mjs}",
+        "capture/__tests__/**/*.ts"
       ],
       "ignoreDependencies": [
         "cookie"

@@ -4,7 +4,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 
 | File | Purpose |
 |------|---------|
-| `.gitattributes` | (repo root) Git attrs. `packages/docs-site/public/screenshots/**/*.png` → Git LFS. Contributors need `git-lfs` to commit/pull screenshots. |
+| `.gitattributes` | (repo root) `packages/docs-site/public/screenshots/**/*.png` → Git LFS (needs `git-lfs`). See change: add-end-user-docs |
 | `CONTRIBUTING.md` | (repo root) Human-facing contribution guide. Spec-first 5-phase pipeline (EXPLORE→PLAN→BUILD→SHIP→CI). 6 Mermaid diagrams + PNGs, cross-ref docs/pipeline-map/. |
 | `acme-dns01-certs.md` | ACME DNS-01 domain cert guide. See change: add-acme-dns01-certs. |
 | `acp-sessions.md` | ACP agent sessions: `acpAgents`/`acp.*` config, pi-vs-ACP matrix, hosts A/B, replay. → see `acp-sessions.md.AGENTS.md` |
@@ -65,7 +65,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `perf-ws-broadcast-load.md` | WS broadcast load harness. Measures head-of-line blocking on single browser WS. `createDrainingWs` timing-aware fake socket drives real gateway. Test-only, regression-gated. |
 | `plan/electron-app.md` | Comprehensive Electron desktop-app plan. Bundle dashboard standalone macOS/Linux/Windows, zero prereqs,… → see `plan/electron-app.md.AGENTS.md` |
 | `playwright.config.ts` | (repo root) Playwright config. testDir `tests/e2e`, `use.baseURL` imports `BASE_URL` from lifecycle.ts,… → see `playwright.config.ts.AGENTS.md` |
-| `playwright.docs-site.config.ts` | (repo root) L3 docs E2E. Builds docs-site, serves `dist` under `/docs/` via `packages/docs-site/scripts/serve-dist.mjs`. No docker. `npm run test:e2e:docs-site`. Spec `tests/e2e/docs-site/docs-site.spec.ts` (testDir `tests/e2e/docs-site`). Root `playwright.config.ts` testIgnore `tests/e2e/docs-site/**`. Own dir: top-level `tests/e2e` specs must import session-reap fixture. |
+| `playwright.docs-site.config.ts` | (repo root) Harness-free L3 docs E2E. Builds + serves `dist` under `/docs/` via `packages/docs-site/scripts/serve-dist.mjs`. `npm run test:e2e:docs-site`. Specs `tests/e2e/docs-site/`; root config testIgnore. |
 | `playwright.electron.config.ts` | (repo root) Playwright config for Electron-E2E suite. testDir `tests/e2e-electron`. → see `playwright.electron.config.ts.AGENTS.md` |
 | `pi-settings-editor.md` | pi global `settings.json` editor (Settings → pi). REST `/api/pi-settings`. Shared schema, etag, lock + tmp+rename. → see `pi-settings-editor.md.AGENTS.md` |
 | `plugin-apps.md` | Plugin React apps embedded + standalone. `<EmbeddedApp>` (`./embedded-app`), `EmbeddedAppShellProvider`,… → see `plugin-apps.md.AGENTS.md` |

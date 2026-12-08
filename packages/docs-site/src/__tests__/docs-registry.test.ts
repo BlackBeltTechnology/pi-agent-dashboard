@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { CATEGORIES, type FeatureNode, flattenRegistry, REGISTRY, type ShotTarget } from "../docs-registry.js";
+import { CATEGORIES, type FeatureNode, flattenRegistry, INTERNAL_CAPABILITIES, REGISTRY, type ShotTarget } from "../docs-registry.js";
 import { listContentPages, validateRegistry } from "../registry-validate.js";
 
 const PKG = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -49,6 +49,7 @@ describe("validateRegistry", () => {
   it("E5 rejects internal capabilities (denylist and *-decomposition)", () => {
     const errs = run([feat("a", [], ["ws-ping-pong"]), feat("b", [], ["event-reducer-decomposition"])]);
     expect(errs.filter((e) => /internal/.test(e))).toHaveLength(2);
+    expect(INTERNAL_CAPABILITIES).toEqual(expect.arrayContaining(["ws-ping-pong", "meta-json-session-cache"]));
   });
 
   it("E6 the committed registry is valid with the 8 categories in order", () => {

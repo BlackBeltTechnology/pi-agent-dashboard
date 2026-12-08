@@ -4,15 +4,15 @@
  * Seam: "capture orchestration functions". See change: add-end-user-docs (Decision 4).
  */
 
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { Loc, ShotTarget, Step } from "../src/docs-registry.js";
 
 // ── Route placeholders ───────────────────────────────────────────────────
 
-export const FIXTURE_BOARD = "/fixtures/openspec-board";
+const FIXTURE_BOARD = "/fixtures/openspec-board";
 
-export function folderRoute(cwd: string, sub: string): string {
+function folderRoute(cwd: string, sub: string): string {
   return `/folder/${Buffer.from(cwd).toString("base64url")}/${sub}`;
 }
 
@@ -45,7 +45,7 @@ export interface Driver {
   isDeadRoute(): Promise<boolean>;
 }
 
-export const STEP_TIMEOUT = 8_000;
+const STEP_TIMEOUT = 8_000;
 
 export interface TargetResult {
   status: "ok" | "missing";
@@ -160,7 +160,7 @@ export function sortManifest(m: ShotManifest): ShotManifest {
 // ── Harness launcher ─────────────────────────────────────────────────────
 
 /** Env vars that would pin or redirect the harness to another instance. */
-export const HARNESS_OVERRIDE_VARS = [
+const HARNESS_OVERRIDE_VARS = [
   "DASHBOARD_PORT", "PI_GATEWAY_PORT", "HOST_CWD", "COMPOSE_PROJECT_NAME", "TEST_IMAGE_TAG",
   "PW_E2E_PORT", "PW_GATEWAY_PORT", "PW_E2E_USE_RUNNING",
 ] as const;
@@ -219,7 +219,7 @@ export function orchestrate(deps: CaptureDeps): { status: number; message: strin
 
 // ── Fixture clock anchor ─────────────────────────────────────────────────
 
-export const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** Minute-rounded anchor and per-session mtimes (`anchor - offset`). */
 export function seedMtimes(offsetsMs: Record<string, number>, now: Date): { anchor: number; mtimes: Record<string, number> } {
@@ -232,6 +232,3 @@ export function seedMtimes(offsetsMs: Record<string, number>, now: Date): { anch
   return { anchor, mtimes };
 }
 
-export function readJson<T>(p: string): T {
-  return JSON.parse(readFileSync(p, "utf8")) as T;
-}

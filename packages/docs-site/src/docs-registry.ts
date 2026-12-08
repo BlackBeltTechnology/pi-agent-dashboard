@@ -33,7 +33,7 @@ export const CATEGORIES: ReadonlyArray<{ id: Category; label: string }> = [
 
 export type ViewportId = "desktop" | "mobile";
 export type ThemeId = "dark" | "light";
-export const VIEWPORTS: readonly ViewportId[] = ["desktop", "mobile"];
+const VIEWPORTS: readonly ViewportId[] = ["desktop", "mobile"];
 export const THEMES: readonly ThemeId[] = ["dark", "light"];
 
 export type Loc =
