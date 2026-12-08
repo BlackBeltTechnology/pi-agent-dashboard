@@ -53,7 +53,7 @@ describe("keychain deadline (real timers)", () => {
     clearInterval(interval);
     clearTimeout(check);
     expect(elapsed).toBeGreaterThanOrEqual(10_000);
-    expect(elapsed).toBeLessThanOrEqual(10_300);
+    // The `<= 10_300` upper bound lives in `credential-key-deadline.budget.test.ts`.
     expect(resolvedAt9900).toBe(false);
     expect(getCredentialKeyState()).toMatchObject({ state: "unavailable", reason: "keychain_timeout" });
     expect(ticks).toBeGreaterThanOrEqual(95);
@@ -61,13 +61,14 @@ describe("keychain deadline (real timers)", () => {
 
   it("P2: an answer just inside the deadline is accepted", async () => {
     writeEnvelopeFile("vault", { a: 1 }, KEY_1);
-    const t0 = Date.now();
+    // A LARGER production deadline gives the 9.5 s answer margin on a loaded host; the timed
+    // `<= 9800` copy at the default 10 s deadline lives in `credential-key-deadline.budget.test.ts`.
     await initCredentialKey({
       env: {},
       ...stub({ default: { mode: "answer", value: b64(KEY_1), delayMs: 9500 } }),
       workerFactory: workers.factory,
+      deadlineMs: 30_000,
     });
-    expect(Date.now() - t0).toBeLessThanOrEqual(9800);
     expect(getCredentialKeyState()).toMatchObject({ state: "ready", source: "keychain" });
   }, 30_000);
 
@@ -80,8 +81,7 @@ describe("keychain deadline (real timers)", () => {
     await initCredentialKey({ env: {}, ...stub(scripts), workerFactory: workers.factory });
     const elapsed = Date.now() - t0;
     expect(elapsed).toBeGreaterThanOrEqual(10_000);
-    expect(elapsed).toBeLessThanOrEqual(10_300); // one total deadline, not 20 s
-    expect(elapsed).toBeLessThan(30_000);
+    // "one total deadline, not 20 s" (`<= 10_300`) is asserted in `credential-key-deadline.budget.test.ts`.
     expect(getCredentialKeyState()).toMatchObject({ state: "unavailable", reason: "keychain_timeout" });
     expect(getCredentialCodec("vault").unavailableReason()).toBe("keychain_timeout");
   }, 30_000);

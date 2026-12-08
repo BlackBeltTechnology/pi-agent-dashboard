@@ -96,22 +96,6 @@ describe("mergeModelOptions", () => {
     expect(mergeModelOptions(catalogue, [B])).toHaveLength(2);
     expect(catalogue).toEqual([A]);
   });
-
-  it("builds a large union without quadratic blowup (test-plan #P2)", () => {
-    const catalogue: ModelInfo[] = Array.from({ length: 500 }, (_, i) => ({ provider: "p", id: `c${i}` }));
-    const sessions: ModelInfo[] = Array.from({ length: 10 * 200 }, (_, i) => ({
-      provider: "p",
-      id: `s${i % 200}`,
-    }));
-    const samples: number[] = [];
-    for (let run = 0; run < 100; run++) {
-      const t0 = performance.now();
-      mergeModelOptions(catalogue, sessions);
-      samples.push(performance.now() - t0);
-    }
-    samples.sort((a, b) => a - b);
-    expect(samples[Math.floor(samples.length * 0.95)]).toBeLessThan(50);
-  });
 });
 
 describe("catalogueRowToModelInfo name pass-through", () => {

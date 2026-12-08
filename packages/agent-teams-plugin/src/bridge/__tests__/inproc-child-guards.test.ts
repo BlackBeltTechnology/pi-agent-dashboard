@@ -4,7 +4,8 @@
  * child harness applies the loader options of the spawn request and the tool allowlist after extension load, as the package does.
  * The `⟦upstream⟧` rows (S54 MCP in a real child, S55 isolation) run last against the REAL `pi-dashboard-subagents` 0.9.0
  * (`describe.skipIf` the package is absent).
- * See change: add-agent-teams-in-process.
+ * The S58 event-loop heartbeat bounds live in `inproc-child-guards.budget.test.ts` (nightly budget lane).
+ * See change: add-agent-teams-in-process, migrate-budget-assertions (X-teams-01).
  */
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -22,27 +23,11 @@ import { REQUIRED_FEATURES } from "../../shared/subagents-contract.js";
 import { buildSpawnRequest } from "../inproc-command.js";
 import { checkPromptFiles } from "../inproc-spawn-checks.js";
 import { GIT_WRITE_REASON, SLEEP_REASON } from "../shell-guard.js";
+import { childOf, done } from "./helpers/child-of.js";
 
 const upstream = await detectLiveUpstream();
 
-const done = fauxAssistantMessage("done");
 const call = (name: string, args: Record<string, unknown>) => fauxAssistantMessage([fauxToolCall(name, args)]);
-
-/** A real `TeammateSpawn` and a real child over its command; `allowlist` = the package's post-load narrowing. */
-async function childOf(w: ChildWorld, name: string, script: unknown[], args: Record<string, unknown> = {}, over: { allowlist?: boolean; extra?: Array<(pi: never) => void>; noExtensions?: boolean; discovered?: Record<string, string> } = {}) {
-  const { result, command } = await w.spawn(name, args);
-  expect(result.ok, JSON.stringify(result)).toBe(true);
-  const spec = (command as NonNullable<typeof command>).spec;
-  const child = await startFauxChild({
-    extensionFactories: [w.extensionOf(name), ...((over.extra ?? []) as never[])],
-    script,
-    ...(over.allowlist === false || !spec.tools ? {} : { allowlist: spec.tools }),
-    ...(over.noExtensions ? { noExtensions: true } : {}),
-    ...(over.discovered ? { discovered: over.discovered } : {}),
-    noContextFiles: spec.noContextFiles,
-  });
-  return { child, spec, command: command as NonNullable<typeof command> };
-}
 
 describe("S51 guard layers in a child (same error codes)", () => {
   it("an already-claimed task answers already_claimed exactly as in session mode", async () => {
@@ -494,35 +479,15 @@ describe("S58 a foreign extension that misbehaves is scoped to its own child", (
     never: 'export default function (pi) { pi.on("before_agent_start", () => new Promise(() => {})); }',
   } as const;
 
-  /** Heartbeat of the "lead": the longest gap between two ticks while `during` runs. */
-  async function maxGap(during: () => Promise<unknown>): Promise<number> {
-    let last = Date.now();
-    let max = 0;
-    const timer = setInterval(() => {
-      const now = Date.now();
-      max = Math.max(max, now - last);
-      last = now;
-    }, 10);
-    try {
-      await during();
-    } finally {
-      clearInterval(timer);
-    }
-    return max;
-  }
-
   for (const kind of ["throws", "rejects"] as const) {
     it(`(${kind}) the other child and the lead are unaffected; the faulty child cannot crash the process`, async () => {
       const w = await createChildWorld();
       const bad = await childOf(w, "bob", [done], {}, { discovered: { faulty: faulty[kind] } });
       const good = await childOf(w, "carol", [done]);
-      const gap = await maxGap(async () => {
-        const [a, b] = await Promise.allSettled([bad.child.run("go"), good.child.run("go")]);
-        expect(b.status).toBe("fulfilled");
-        void a; // observed (pi 1.6): pi reports the handler error and the run carries on; either way it stays inside that child's run
-      });
+      const [a, b] = await Promise.allSettled([bad.child.run("go"), good.child.run("go")]);
+      expect(b.status).toBe("fulfilled");
+      void a; // observed (pi 1.6): pi reports the handler error and the run carries on; either way it stays inside that child's run
       expect(good.child.requests).toHaveLength(1);
-      expect(gap).toBeLessThan(1000);
     });
   }
 
@@ -535,14 +500,11 @@ describe("S58 a foreign extension that misbehaves is scoped to its own child", (
       () => (settled = true),
       () => (settled = true),
     );
-    const gap = await maxGap(async () => {
-      await good.child.run("go");
-      await new Promise((r) => setTimeout(r, 300));
-    });
+    await good.child.run("go");
+    await new Promise((r) => setTimeout(r, 300)); // the event loop keeps ticking: this timer fires
     expect(good.child.requests).toHaveLength(1);
     expect(settled).toBe(false); // still busy: nothing failed it
     expect(bad.child.requests).toHaveLength(0); // it never reached its first model call
-    expect(gap).toBeLessThan(1000);
   });
 });
 

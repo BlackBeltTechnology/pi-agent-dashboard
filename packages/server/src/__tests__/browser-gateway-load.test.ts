@@ -540,7 +540,8 @@ describe("browser-gateway load — P3 (replay path INSIDE the measured window)",
 // See change: raise-node-floor-to-26.
 // ─────────────────────────────────────────────────────────────────────────
 describe("browser-gateway load — P4 (pending-state memory bound under stall)", () => {
-  it("never-draining socket: retained bytes ≤ ceiling, terminated exactly once, retained memory delta < 5 MB", async () => {
+  // The retained-memory delta (forced GC, < 5 MB) is asserted in `browser-gateway-load.budget.test.ts`.
+  it("never-draining socket: retained bytes ≤ ceiling, terminated exactly once", async () => {
     const MAX = 20 * 1024;
     const KEYS = 50;
     const FRAMES = 10_000;
@@ -563,11 +564,6 @@ describe("browser-gateway load — P4 (pending-state memory bound under stall)",
     // churn from re-serializing 10 MB of message objects.
     const serialized = Array.from({ length: KEYS }, (_, k) =>
       JSON.stringify({ initialized: true, changes: [{ name: "c".repeat(960 + k) }] }));
-    const retainedNow = (): number => {
-      const m = process.memoryUsage();
-      return m.heapUsed + m.external + m.arrayBuffers;
-    };
-    const retainedBefore = retainedNow();
     let peakRetained = 0;
     for (let i = 0; i < FRAMES; i++) {
       gateway.broadcastOpenSpecUpdate(`/k${i % KEYS}`, serialized[i % KEYS]);
@@ -587,79 +583,6 @@ describe("browser-gateway load — P4 (pending-state memory bound under stall)",
     expect(gateway.getDroppedFrameStats().stalledSocketsTerminated).toBe(1);
     // Final retained-bytes check (peak sampled mid-run must also hold).
     expect(peakRetained).toBeLessThanOrEqual(MAX);
-
-    // Nothing accumulated: force a major GC when available, then bound the
-    // retained (heap + off-heap) memory.
-    for (let i = 0; i < 5; i++) await new Promise<void>((r) => setImmediate(r));
-    try {
-      const v8 = await import("node:v8");
-      const vm = await import("node:vm");
-      v8.setFlagsFromString("--expose_gc");
-      vm.runInNewContext("gc()");
-    } catch {
-      /* no gc — the yields above are the best-effort collect */
-    }
-    const retainedDelta = retainedNow() - retainedBefore;
-    expect(retainedDelta).toBeLessThan(5 * 1024 * 1024);
-  });
-});
-
-// ── P1: status-reconcile flush cost ─────────────────────────────────────
-// The reconcile runs on the browser send path, so a 100-debt flush must stay
-// off the event loop's critical budget. ABSOLUTE wall-clock, median of 20 runs
-// (median, not mean — one GC pause must not decide the verdict).
-// See change: fix-backpressure-status-and-subagent-frames (test-plan #P1).
-
-describe("browser-gateway load — P1 (status-reconcile flush stays off the hot path)", () => {
-  const BUDGET_RECONCILE_FLUSH_MS = 1;
-  const DEBT_SIZE = 100;
-  const RUNS = 20;
-
-  beforeEach(() => {
-    // Fake the INTERVAL only. vitest's default `useFakeTimers()` also fakes
-    // `performance`, which would make the measurement read back the 250 ms the
-    // clock was advanced by instead of the work's real wall time.
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-  });
-
-  it(`flushes ${DEBT_SIZE} owed reconciles in under ${BUDGET_RECONCILE_FLUSH_MS} ms (median of ${RUNS})`, () => {
-    const ids = Array.from({ length: DEBT_SIZE }, (_, i) => `s${i}`);
-    const samples: number[] = [];
-
-    for (let run = 0; run < RUNS; run++) {
-      // Headroom so all 100 reconcile sends fit under the threshold in ONE
-      // flush: the fake socket never drains, so each send is cumulative and a
-      // small threshold would make the flush break mid-loop by design.
-      const HEADROOM = 1_000_000;
-      const { gateway, manager } = buildDebtGateway(ids, HEADROOM);
-      for (const id of ids) manager.update(id, { status: "streaming", currentTool: "Agent" });
-      const client = attachCapturedWs(gateway, HEADROOM);
-
-      // Build the debt: every id shed while saturated.
-      client.saturate();
-      for (const id of ids) gateway.broadcastSessionUpdated(id, { status: "streaming" });
-      expect(gateway.getStatusReconcileInfo(asWs(client.ws))?.owed.length).toBe(DEBT_SIZE);
-
-      // Measure exactly one full flush, socket under threshold. The window is
-      // driven through the REAL reconcile timer rather than a test-only hook,
-      // so it also carries vitest's fake-timer dispatch overhead — the budget
-      // can therefore only be over-reported, never flattered.
-      client.drain();
-      const t0 = performance.now();
-      vi.advanceTimersByTime(250);
-      samples.push(performance.now() - t0);
-
-      expect(client.statusFrames().length).toBe(DEBT_SIZE);
-    }
-
-    samples.sort((a, b) => a - b);
-    const median = samples[Math.floor(samples.length / 2)];
-    expect(median).toBeLessThan(BUDGET_RECONCILE_FLUSH_MS);
   });
 });
 

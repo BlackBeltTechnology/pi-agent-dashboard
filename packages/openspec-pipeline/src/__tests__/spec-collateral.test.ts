@@ -1,5 +1,5 @@
 // spec-collateral scan (change: add-spec-collateral-scan, test-plan E1–E26,
-// P1–P2, X1–X5). Pure functions are driven directly (exemplar:
+// P1, X1–X5; the P2 wall-clock case lives in scripts/__tests__/spec-collateral.budget.test.mjs). Pure functions are driven directly (exemplar:
 // check-pi-settings-paths.test.mjs); the CLI runs as a child process over
 // synthetic fixture corpora in a temp dir (exemplar: check-kb-dist-fresh).
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -406,19 +406,6 @@ describe("CLI", () => {
       expect(j[t].entries.length).toBeLessThanOrEqual(3);
       expect(j[t].omitted).toBe(full[t].entries.length - 3);
     }
-  });
-
-  it("P2 700 specs × 8 requirements with 60 identifiers completes in < 10 s", () => {
-    const ids = Array.from({ length: 60 }, (_, i) => `perfIdent${i}x`);
-    const specs = {};
-    for (let s = 0; s < 700; s++) {
-      specs[`perf-cap-${s}`] = spec(...Array.from({ length: 8 }, (_, r) => [`Req ${r}`, `mentions ${ids[(s * 8 + r) % 60]} and more prose here`]));
-    }
-    const dir = fixture("perf", { specs, change: { "proposal.md": ids.map((i) => `\`${i}\``).join(" ") } });
-    const t0 = Date.now();
-    const r = run(dir, "--change", "the-change", "--json");
-    expect(r.status).toBe(0);
-    expect(Date.now() - t0).toBeLessThan(10_000);
   });
 
   const codes = [];

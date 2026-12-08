@@ -1,7 +1,7 @@
 // Tests for change: bound-kb-proximity-search — kb_search / kb_get docs
 // retrieval through the query worker at the tool surface (design D6–D9).
 // Folded from openspec/changes/bound-kb-proximity-search/test-plan.md (#W6, #W9,
-// #W16, #W18, #W21, #W24, #W26, #W27). Exemplars: kb-search-tool.test.ts
+// #W16, #W18, #W21, #W24, #W26, #W27; the W27 lag bound lives in query-worker-tools.budget.test.ts). Exemplars: kb-search-tool.test.ts
 // (:364-388, execute + AbortController), kb-get-tool.test.ts (multi-root
 // fixture), packages/kb/src/__tests__/helpers/event-loop-lag.ts.
 import { spawnSync } from "node:child_process";
@@ -10,13 +10,22 @@ import { createRequire, syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadConfig, SqliteFtsStore, searchOptsFromConfig } from "@blackbelt-technology/pi-dashboard-kb";
+import {
+  createQueryWorkerHost,
+  type FetchRequest,
+  loadConfig,
+  type QueryWorkerHost,
+  type QueryWorkerHostOptions,
+  runQuery,
+  type SearchRequest,
+  SqliteFtsStore,
+  searchOptsFromConfig,
+  setQueryWorkerHost,
+} from "@blackbelt-technology/pi-dashboard-kb";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { withEventLoopLag } from "../../../kb/src/__tests__/helpers/event-loop-lag.js";
-import kbExtension from "../extension.js";
-import { type FetchRequest, runQuery, type SearchRequest } from "../query-worker-entry.js";
-import { createQueryWorkerHost, type QueryWorkerHost, type QueryWorkerHostOptions, setQueryWorkerHost } from "../query-worker-host.js";
+import type kbExtension from "../extension.js";
 import { CANCELLED_LINE, closeKbForCwd, createReindexState, getKb, reindexNow } from "../reindex.js";
+import { body, FAKE, load, setupProject, type Tool } from "./helpers/query-worker-tools-harness.js";
 
 const spy = vi.hoisted(() => ({ urls: [] as string[], workers: [] as Array<{ exited: boolean; on: (e: string, f: () => void) => void }> }));
 vi.mock("node:worker_threads", async (importOriginal) => {
@@ -33,46 +42,8 @@ vi.mock("node:worker_threads", async (importOriginal) => {
   return { ...actual, Worker };
 });
 
-type Res = { content: { type: string; text: string }[]; details: Record<string, unknown> };
-type Tool = { execute: (id: string, p: Record<string, unknown>, s: AbortSignal | undefined, u: undefined, ctx: { cwd: string }) => Promise<Res> };
-type Handler = (event: unknown, ctx?: unknown) => Promise<unknown>;
-const FAKE = new URL("./helpers/fake-query-worker.mjs", import.meta.url);
 const TIMEOUT_1S = "kb: query timed out after 1s — index may be oversized; try a narrower query";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-function load(ext: typeof kbExtension = kbExtension) {
-  const tools = new Map<string, Tool>();
-  const handlers = new Map<string, Handler[]>();
-  const pi = {
-    registerTool: (t: Tool & { name: string }) => tools.set(t.name, t),
-    on: (ev: string, h: Handler) => handlers.set(ev, [...(handlers.get(ev) ?? []), h]),
-  } as unknown as Parameters<typeof kbExtension>[0];
-  ext(pi);
-  return { search: tools.get("kb_search")!, get: tools.get("kb_get")!, handlers };
-}
-
-const body = (s: string) => `${s} — a body long enough to stay its own chunk after the minimum-size merge pass of the markdown chunker.`;
-/** Two-root project (+ colliding AGENTS.md path) with ≥ 20 docs, indexed. */
-async function setupProject(): Promise<string> {
-  const dir = mkdtempSync(join(tmpdir(), "kb-qw-tools-"));
-  mkdirSync(join(dir, ".pi", "dashboard", "kb"), { recursive: true });
-  writeFileSync(
-    join(dir, ".pi", "dashboard", "knowledge_base.json"),
-    JSON.stringify({ sources: [{ ref: "docs" }, { ref: "packages/a" }, { ref: "packages/b" }], dbPath: ".pi/dashboard/kb/index.db" }),
-  );
-  mkdirSync(join(dir, "docs"), { recursive: true });
-  for (let i = 0; i < 22; i++) {
-    writeFileSync(join(dir, "docs", `guide-${i}.md`), `# Guide ${i}\n${body(`token rotation guide ${i} explains the refresh flow`)}\n## Details ${i}\n${body(`principal resolution details ${i} for the interceptor`)}\n`);
-  }
-  for (const p of ["a", "b"]) {
-    mkdirSync(join(dir, "packages", p), { recursive: true });
-    writeFileSync(join(dir, "packages", p, "AGENTS.md"), `# DOX ${p}\n| File | Purpose |\n|---|---|\n| \`x.ts\` | ${body(`token interceptor module ${p}`)} |\n`);
-  }
-  const state = createReindexState();
-  await reindexNow(state, dir);
-  closeKbForCwd(state, dir);
-  return dir;
-}
 
 const dirs: string[] = [];
 const hosts: QueryWorkerHost[] = [];
@@ -119,7 +90,7 @@ describe("deadline / abort at the tool surface", () => {
     expect(next.details.hits).toBe(0); // the fake answers []
   }, 30_000);
 
-  it("W26: abort mid-retrieval → the exact cancelled result on kb_search (condensed + json) and kb_get, ≤ 500 ms", async () => {
+  it("W26: abort mid-retrieval → the exact cancelled result on kb_search (condensed + json) and kb_get", async () => {
     useHost({ workerUrl: FAKE, workerData: { toolShaped: true, slowMs: 5000 } });
     const t = load();
     const calls: Array<[Tool, Record<string, unknown>, string]> = [
@@ -131,21 +102,18 @@ describe("deadline / abort at the tool surface", () => {
       const ac = new AbortController();
       const p = tool.execute("i", params, ac.signal, undefined, { cwd: fixture });
       await sleep(200);
-      const t0 = Date.now();
       ac.abort();
       const r = await p;
-      expect(Date.now() - t0).toBeLessThanOrEqual(500);
       expect(r.content[0].text).toBe(want);
       expect(r.details.aborted).toBe(true);
     }
   }, 30_000);
 
-  it("W27: kb_get never blocks the session thread while the worker is busy", async () => {
+  it("W27: kb_get answers through the worker while it is busy", async () => {
     useHost({ workerUrl: FAKE, workerData: { toolShaped: true, slowMs: 3000 } });
     const t = load();
-    const { result, maxDelayMs } = await withEventLoopLag(() => t.get.execute("i", { path: "guide-1.md" }, undefined, undefined, { cwd: fixture }));
+    const result = await t.get.execute("i", { path: "guide-1.md" }, undefined, undefined, { cwd: fixture });
     expect(result.content[0].text).toBe("(fake fetch)");
-    expect(maxDelayMs).toBeLessThan(100);
   }, 30_000);
 });
 

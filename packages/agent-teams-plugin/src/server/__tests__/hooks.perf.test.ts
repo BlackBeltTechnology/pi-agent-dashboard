@@ -1,35 +1,14 @@
 /**
  * Hook budgets (design D7, regression gates not SLOs): the hot path with a real `true` hook, and the
  * concurrency saturation burst under the 2/team + 4/global limits on the fake clock.
- * See change: add-agent-teams-templates-hooks (test-plan #P1, #P2).
+ * The #P1 hot-path timing lives in `hooks.budget.test.ts` (nightly budget lane).
+ * See change: add-agent-teams-templates-hooks (test-plan #P1, #P2), migrate-budget-assertions (B-teams-04, B-teams-05).
  */
 import { describe, expect, it } from "vitest";
 import { FakeClock } from "../../__tests__/harness/index.js";
 import type { OpGateResult } from "../extension-points.js";
 import { HOOK_DEADLINE_MARGIN_MS } from "../hook-engine.js";
-import { defaultHookIo } from "../hook-run.js";
-import { advance, createHarness, FakeProcs, task, tmpCwd } from "./hook-fakes.js";
-
-const percentile = (sorted: number[], p: number): number => sorted[Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)] as number;
-
-describe("hook hot path overhead (12.30, #P1)", () => {
-  it("200 sequential TaskCompleted gates with hook `true`: p95 ≤ 150 ms, p99 ≤ 400 ms", async () => {
-    const h = createHarness({ io: defaultHookIo, cwd: tmpCwd() });
-    const team = h.makeTeam({ hooks: { TaskCompleted: [{ command: "true" }] } });
-    team.tasks = [task({ id: "3", owner: "alice" })];
-    const ms: number[] = [];
-    for (let i = 0; i < 200; i++) {
-      const t0 = performance.now();
-      const res = await h.gates.taskCompleted(h.input("TaskUpdate", team, "alice", { id: "3", status: "completed", result: "r" }));
-      ms.push(performance.now() - t0);
-      expect(res).toBeUndefined();
-    }
-    ms.sort((a, b) => a - b);
-    expect(percentile(ms, 95)).toBeLessThanOrEqual(150);
-    expect(percentile(ms, 99)).toBeLessThanOrEqual(400);
-    expect(h.deps.counters.get("hook_runs")).toBe(200);
-  }, 120_000);
-});
+import { advance, createHarness, FakeProcs, task } from "./hook-fakes.js";
 
 describe("hook concurrency saturation (12.31, #P2)", () => {
   it("20 members complete at once, 200 ms hooks, limits 2/team 4/global: every call answers ≤ 12 000 ms, none is busy", async () => {

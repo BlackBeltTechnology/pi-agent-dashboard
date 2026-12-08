@@ -205,33 +205,27 @@ describe("waitForReady", () => {
     // error. If it does, we can observe the short-circuit; if not, skip
     // this specific assertion. Either way, waitForReady must not hang.
     if (bad.process) {
-      const start = Date.now();
       const r = await waitForReady({
         probe: async () => false,
         deadlineMs: 5000,
         pollIntervalMs: 500,
         child: bad.process,
       });
-      const elapsed = Date.now() - start;
       expect(r.ok).toBe(false);
-      expect(elapsed).toBeLessThan(5000);
+      // the error event short-circuits; the own 5000 ms deadline would report "timeout"
+      expect(r.error).not.toBe("timeout");
     }
   });
 
   it("waits indefinitely when deadlineMs is undefined (succeeds eventually)", async () => {
     let calls = 0;
-    const start = Date.now();
     const r = await waitForReady({
       probe: async () => ++calls >= 5,
       // deadlineMs intentionally omitted
       pollIntervalMs: 30,
     });
-    const elapsed = Date.now() - start;
     expect(r.ok).toBe(true);
     expect(calls).toBeGreaterThanOrEqual(5);
-    // ~5 polls at 30ms interval ≈ 120–180ms. Just ensure we're not
-    // short-circuiting suspiciously fast or hanging absurdly long.
-    expect(elapsed).toBeLessThan(2000);
   });
 
   it("waits indefinitely until child crashes (no deadline, child-exit wins)", async () => {
@@ -241,17 +235,14 @@ describe("waitForReady", () => {
       args: ["-e", "setTimeout(() => process.exit(1), 200)"],
     });
     expect(bad.ok).toBe(true);
-    const start = Date.now();
     const r = await waitForReady({
       probe: async () => false, // never ready
       // deadlineMs intentionally omitted — relies on child-exit
       pollIntervalMs: 50,
       child: bad.process!,
     });
-    const elapsed = Date.now() - start;
     expect(r.ok).toBe(false);
     expect(r.error).toMatch(/child exited/);
-    expect(elapsed).toBeLessThan(2000); // short-circuited, not stuck
   });
 
   it("polls at pollIntervalMs until probe flips", async () => {

@@ -304,9 +304,8 @@ describe("RetrySettingsSection — agent delay cap (fix-retry-delay-cap)", () =>
   });
 
   it("stays O(1) for a huge legal attempt count (test-plan #P1)", () => {
-    const start = performance.now();
+    // Time bound lives in RetrySettingsSection.budget.test.tsx (nightly lane). See change: migrate-budget-assertions.
     const s = computeSchedule(1_000_000_000, 2000, 60000);
-    expect(performance.now() - start).toBeLessThan(50);
     // 2+4+8+16+32 s below the cap, then 60 s for the remaining 999_999_995.
     expect(s.totalMs).toBe(62000 + 999_999_995 * 60000);
     expect(s.capFromAttempt).toBe(6);

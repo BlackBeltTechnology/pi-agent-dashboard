@@ -7,7 +7,8 @@
  * `msg.content` only) and parsed by `parseMailBody`, which is built on core's
  * `parseEnvelope`. A drift in core's grammar, the notice markers or the host's
  * truncation fails here loudly.
- * See change: add-agent-teams-ui.
+ * The "is linear" timing bound lives in `mail-parse.contract.budget.test.ts` (nightly budget lane).
+ * See change: add-agent-teams-ui, migrate-budget-assertions (B-teams-03).
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -117,14 +118,6 @@ describe("parseNoticeItems (S7, S8 parser rows)", () => {
   it("blank lines between items are skipped; blank continuation lines inside an item are kept", () => {
     expect(parseNoticeItems("• a\n\n• b")).toHaveLength(2);
     expect(parseNoticeItems("• a\n│ x\n│ \n│ y")).toEqual([{ head: "a", cont: ["x", "", "y"] }]);
-  });
-
-  it("is linear: a 100 KB body of items stays within a small constant factor of its length", () => {
-    const big = Array.from({ length: 5000 }, (_, i) => `• item ${i}\n│ cont ${i}`).join("\n");
-    expect(big.length).toBeGreaterThan(50_000);
-    const t0 = performance.now();
-    expect(parseNoticeItems(big)).toHaveLength(5000);
-    expect(performance.now() - t0).toBeLessThan(2000);
   });
 });
 

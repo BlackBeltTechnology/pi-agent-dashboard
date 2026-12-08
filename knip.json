@@ -217,6 +217,19 @@
         "src/**/*.{ts,tsx,mjs}"
       ]
     },
+    "packages/context-manager": {
+      "entry": [
+        "src/extension.ts",
+        "src/index.ts",
+        "eval/*.ts",
+        "**/vitest.config.ts",
+        "**/__tests__/**/*.test.{ts,tsx}"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx,mjs}",
+        "eval/*.ts"
+      ]
+    },
     "packages/cost-estimator": {
       "entry": [
         "src/client/index.tsx",

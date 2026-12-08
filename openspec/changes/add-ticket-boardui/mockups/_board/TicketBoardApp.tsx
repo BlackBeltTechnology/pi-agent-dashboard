@@ -11,7 +11,10 @@ import {
   mdiArrowUpBold,
   mdiCheck,
   mdiCheckCircleOutline,
+  mdiChevronDoubleUp,
   mdiChevronDown,
+  mdiChevronUp,
+  mdiEqual,
   mdiCircleHalfFull,
   mdiCircleOutline,
   mdiClose,
@@ -31,9 +34,9 @@ import { copyText } from "@rt/secure-context.ts";
 import { SettingsNotice, SettingsStatusPill } from "@rt/settings-fields.tsx";
 import { useUiPrimitive } from "@rt/ui-primitive-context.tsx";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useLocation, useRoute, useSearch } from "wouter";
-import type { BoardResponse, Card, Category, HeaderResponse, TicketResponse, Workflow } from "./data.ts";
+import type { BoardResponse, Card, Category, HeaderResponse, PartialDetail, TicketResponse, Tone, Workflow } from "./data.ts";
 
 const API = "/api/plugins/ticket-boardui";
 const KEY_RE = /^[A-Z][A-Z0-9]*-[0-9]+$/;
@@ -69,6 +72,8 @@ async function getJson<T>(fetcher: (p: string) => Promise<Response>, path: strin
 
 // ── Filters in the URL (D9: no "Mine") ────────────────────────────────────────
 const FACETS = [
+  // PROPOSED 2026-12-08: status facet; options = workflow states in order, choosing narrows the columns.
+  { id: "status", label: "Status", of: (c: Card) => [c.status] },
   { id: "assignee", label: "Assignee", of: (c: Card) => (c.assignee ? [c.assignee] : []) },
   { id: "component", label: "Component", of: (c: Card) => c.components },
   { id: "module", label: "Module", of: (c: Card) => c.referenced_modules },
@@ -128,6 +133,53 @@ const SMALL_BTN =
   "focus-ring inline-flex min-h-[32px] max-sm:min-h-[44px] items-center gap-1 rounded-md border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-2 text-[12px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]";
 
 const CATEGORY_ICON: Record<Category, string> = { todo: mdiCircleOutline, "in-progress": mdiCircleHalfFull, done: mdiCheckCircleOutline };
+
+// ── Colour by meaning (proposed 2026-12-08) ───────────────────────────────────
+/** Which parts are coloured. A mock's Current pane passes `false`s to show the earlier grey look. */
+export const BoardLook = createContext<{ priority: boolean; status: boolean; /** false = ignore a `partial` detail (today's too-large state). */ partial?: boolean; /** false = no Status facet (the 2026-12-03 bar). */ statusFilter?: boolean }>({ priority: true, status: true });
+const CATEGORY_TONE: Record<Category, Tone> = { todo: "neutral", "in-progress": "info", done: "success" };
+/** State tone: config `workflow.tones[state]`, else its category's tone. No state name in code (D5). */
+function stateTone(wf: Workflow, s: string): Tone {
+  return wf.tones?.[s] ?? CATEGORY_TONE[wf.categories[s] ?? "todo"];
+}
+/** Priority bands by position in config `priorities` (highest first): 4 equal bands, no priority name in code (D6). */
+const BAND_TONE: Tone[] = ["error", "warning", "info", "neutral"];
+const BAND_ICON = [mdiChevronDoubleUp, mdiChevronUp, mdiEqual, mdiChevronDown];
+function priorityBand(priorities: string[] | undefined, p: string): number | null {
+  const i = priorities ? priorities.indexOf(p) : -1;
+  if (!priorities || i < 0) return null;
+  return Math.min(BAND_TONE.length - 1, Math.floor((i * BAND_TONE.length) / priorities.length));
+}
+/** Severity triple per tone (ui-contract: `--severity-X-fg` only on its own `-bg`). */
+const TONE_CHIP: Record<Tone, string> = {
+  error: "bg-[var(--severity-error-bg)] border-[var(--severity-error-border)] text-[var(--severity-error-fg)]",
+  warning: "bg-[var(--severity-warning-bg)] border-[var(--severity-warning-border)] text-[var(--severity-warning-fg)]",
+  info: "bg-[var(--severity-info-bg)] border-[var(--severity-info-border)] text-[var(--severity-info-fg)]",
+  success: "bg-[var(--severity-success-bg)] border-[var(--severity-success-border)] text-[var(--severity-success-fg)]",
+  neutral: "bg-[var(--severity-neutral-bg)] border-[var(--severity-neutral-border)] text-[var(--severity-neutral-fg)]",
+};
+
+function PriorityChip({ priority }: { priority: string }) {
+  const look = useContext(BoardLook);
+  const board = useStore();
+  const band = look.priority ? priorityBand(board?.priorities, priority) : null;
+  if (band === null)
+    return (
+      <span className={CHIP}>
+        <Icon path={mdiArrowUpBold} size={0.4} aria-hidden="true" />
+        <span className="sr-only">priority </span>
+        {priority}
+      </span>
+    );
+  const tone = BAND_TONE[band] as Tone;
+  return (
+    <span data-testid="ticket-priority" data-tone={tone} className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap ${TONE_CHIP[tone]}`}>
+      <Icon path={BAND_ICON[band] as string} size={0.45} aria-hidden="true" />
+      <span className="sr-only">priority </span>
+      {priority}
+    </span>
+  );
+}
 
 function stateLabel(wf: Workflow, s: string) {
   return wf.labels?.[s] ?? s;
@@ -220,11 +272,7 @@ function TicketCard({ card, search, open }: { card: Card; search: string; open: 
       <div className="flex items-center gap-1.5 min-w-0">
         <span className="font-mono text-[11px] font-semibold text-[var(--text-secondary)]">{card.key}</span>
         <span className={CHIP}>{card.type}</span>
-        <span className={CHIP}>
-          <Icon path={mdiArrowUpBold} size={0.4} aria-hidden="true" />
-          <span className="sr-only">priority </span>
-          {card.priority}
-        </span>
+        <PriorityChip priority={card.priority} />
         <span className="ml-auto inline-flex items-center gap-0.5 text-[11px] text-[var(--text-secondary)]" title={`${card.commentCount} comments`}>
           <Icon path={mdiCommentOutline} size={0.5} aria-hidden="true" />
           {card.commentCount}
@@ -268,15 +316,29 @@ function Column({ state, wf, cards, search, openKey, note }: { state: string; wf
   const v = useVirtualizer({ count: cards.length, getScrollElement: () => bodyRef.current, estimateSize: () => CARD_ESTIMATE, overscan: 6, gap: 8 });
   const label = stateLabel(wf, state);
   const cat = wf.categories[state] ?? "todo";
+  const toned = useContext(BoardLook).status;
+  const tone = stateTone(wf, state);
   return (
     <section
       aria-label={`${label}, ${cards.length} tickets`}
       className="flex-[0_0_300px] max-w-[300px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl flex flex-col max-h-full min-h-0 board-column"
+      style={toned ? { borderTopWidth: 3, borderTopColor: `var(--severity-${tone}-border)` } : undefined}
       data-testid={`ticket-column-${state}`}
+      data-tone={toned ? tone : undefined}
     >
       <header className="flex items-center gap-2 px-3 py-2.5 border-b border-[var(--border-primary)]">
-        <Icon path={CATEGORY_ICON[cat]} size={0.6} className="shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
-        <h3 className="m-0 truncate text-[12px] font-semibold text-[var(--text-primary)]">{label}</h3>
+        {toned ? (
+          <h3 className="m-0 min-w-0 text-[12px]">
+            <SettingsStatusPill tone={tone} icon={CATEGORY_ICON[cat]} interactive>
+              <span className="truncate">{label}</span>
+            </SettingsStatusPill>
+          </h3>
+        ) : (
+          <>
+            <Icon path={CATEGORY_ICON[cat]} size={0.6} className="shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
+            <h3 className="m-0 truncate text-[12px] font-semibold text-[var(--text-primary)]">{label}</h3>
+          </>
+        )}
         {label !== state ? <span className="font-mono text-[11px] text-[var(--text-secondary)] hidden lg:inline">{state}</span> : null}
         <span className="ml-auto text-[11px] text-[var(--text-secondary)] tabular-nums">{cards.length}</span>
       </header>
@@ -302,7 +364,7 @@ function Column({ state, wf, cards, search, openKey, note }: { state: string; wf
 }
 
 // ── Facet picker (multi-select = repeated URL key) ────────────────────────────
-function FacetPicker({ facet, values, selected, onToggle }: { facet: (typeof FACETS)[number]; values: string[]; selected: string[]; onToggle: (v: string) => void }) {
+function FacetPicker({ facet, values, selected, onToggle, labelOf }: { facet: (typeof FACETS)[number]; values: string[]; selected: string[]; onToggle: (v: string) => void; labelOf?: (v: string) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -335,9 +397,9 @@ function FacetPicker({ facet, values, selected, onToggle }: { facet: (typeof FAC
         >
           <legend className="sr-only">{facet.label}</legend>
           {values.map((v) => (
-            <label key={v} className="flex min-h-[36px] max-sm:min-h-[44px] cursor-pointer items-center gap-2 rounded-md px-2 text-sm text-[var(--text-primary)] hover:bg-[var(--bg-hover)]">
+            <label key={v} data-testid={`ticket-facet-option-${facet.id}-${v}`} className="flex min-h-[36px] max-sm:min-h-[44px] cursor-pointer items-center gap-2 rounded-md px-2 text-sm text-[var(--text-primary)] hover:bg-[var(--bg-hover)]">
               <input type="checkbox" checked={selected.includes(v)} onChange={() => onToggle(v)} className="focus-ring" />
-              <span className="truncate">{v}</span>
+              {labelOf ? labelOf(v) : <span className="truncate">{v}</span>}
             </label>
           ))}
         </fieldset>
@@ -346,11 +408,29 @@ function FacetPicker({ facet, values, selected, onToggle }: { facet: (typeof FAC
   );
 }
 
-function FilterBar({ cards, shown }: { cards: Card[]; shown: number }) {
+function FilterBar({ cards, shown, wf }: { cards: Card[]; shown: number; wf: Workflow }) {
   const { search, set } = useSearchParamsNav();
   const f = parseFilters(search);
-  const valuesOf = (facet: (typeof FACETS)[number]) => [...new Set(cards.flatMap((c) => facet.of(c)))].sort((a, b) => a.localeCompare(b));
-  const activePairs = FACETS.flatMap((facet) => f.facets[facet.id].map((v) => ({ facet, v })));
+  const look = useContext(BoardLook);
+  const facets = FACETS.filter((facet) => facet.id !== "status" || look.statusFilter !== false);
+  // Status: every configured state in workflow order (empty ones too); other facets: values present on cards.
+  const valuesOf = (facet: (typeof FACETS)[number]) =>
+    facet.id === "status" ? [...wf.states] : [...new Set(cards.flatMap((c) => facet.of(c)))].sort((a, b) => a.localeCompare(b));
+  const firstDone = wf.states.find((s) => wf.categories[s] === "done");
+  const behindClosed = (s: string) => wf.categories[s] === "done" && s !== firstDone;
+  const statusLabel = (v: string) =>
+    wf.states.includes(v) ? (
+      <span className="flex min-w-0 items-center gap-1.5">
+        <SettingsStatusPill tone={look.status ? stateTone(wf, v) : CATEGORY_TONE[wf.categories[v] ?? "todo"]} icon={CATEGORY_ICON[wf.categories[v] ?? "todo"]}>
+          {stateLabel(wf, v)}
+        </SettingsStatusPill>
+        {stateLabel(wf, v) !== v ? <span className="whitespace-nowrap font-mono text-[11px] text-[var(--text-secondary)]">{v}</span> : null}
+      </span>
+    ) : (
+      <span className="truncate">{v}</span>
+    );
+  const facetValueLabel = (facetId: string, v: string) => (facetId === "status" ? stateLabel(wf, v) : v);
+  const activePairs = facets.flatMap((facet) => f.facets[facet.id].map((v) => ({ facet, v })));
   const any = f.text !== "" || activePairs.length > 0;
   return (
     <div className="flex flex-col gap-2 border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] px-4 py-2" data-testid="ticket-filterbar">
@@ -367,17 +447,21 @@ function FilterBar({ cards, shown }: { cards: Card[]; shown: number }) {
             className="focus-ring w-[230px] max-sm:w-full min-h-[32px] max-sm:min-h-[44px] rounded border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] pl-7 pr-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)]"
           />
         </label>
-        {FACETS.map((facet) => (
+        {facets.map((facet) => (
           <FacetPicker
             key={facet.id}
             facet={facet}
             values={[...new Set([...valuesOf(facet), ...f.facets[facet.id]])]}
             selected={f.facets[facet.id]}
+            labelOf={facet.id === "status" ? statusLabel : undefined}
             onToggle={(v) =>
               set((q) => {
                 const cur = q.getAll(facet.id);
+                const adding = !cur.includes(v);
                 q.delete(facet.id);
-                for (const x of cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v]) q.append(facet.id, x);
+                for (const x of adding ? [...cur, v] : cur.filter((x) => x !== v)) q.append(facet.id, x);
+                // A later done-category state only exists behind Show closed: turn it on, visibly.
+                if (facet.id === "status" && adding && behindClosed(v)) q.set("closed", "1");
               })
             }
           />
@@ -421,7 +505,7 @@ function FilterBar({ cards, shown }: { cards: Card[]; shown: number }) {
                   })
                 }
               >
-                {facet.label.toLowerCase()}: {v} <Icon path={mdiClose} size={0.5} aria-hidden="true" />
+                {facet.label.toLowerCase()}: {facetValueLabel(facet.id, v)} <Icon path={mdiClose} size={0.5} aria-hidden="true" />
               </button>
             </li>
           ))}
@@ -462,7 +546,7 @@ function Section({ title, count, children, testId }: { title: string; count?: nu
 function SafeLocation({ location }: { location: string }) {
   if (/^https?:\/\//i.test(location))
     return (
-      <a href={location} target="_blank" rel="noreferrer noopener" className="focus-ring break-all text-[var(--text-primary)] underline">
+      <a href={location} target="_blank" rel="noreferrer noopener" className="focus-ring inline-flex min-h-6 items-center break-all text-[var(--text-primary)] underline">
         {location}
       </a>
     );
@@ -485,7 +569,46 @@ const ERROR_TEXT: Record<string, { tone: "warning" | "error"; title: string; rem
   tix_failed: { tone: "warning", title: "tix could not show this ticket.", remedy: "Open it in a terminal:" },
 };
 
+const OMITTED_LABEL: Record<PartialDetail["omitted"][number], string> = {
+  history: "history",
+  changes: "OpenSpec changes",
+  prs: "pull requests",
+  commits: "commits",
+  attachments: "attachments",
+};
+const andList = (xs: string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+const n = (x: number) => x.toLocaleString("en");
+
+/** PROPOSED (2026-12-08): too large, but part of it could be read — say what is shown and what is not, first. */
+function PartialNotice({ partial, ticketKey }: { partial: PartialDetail; ticketKey: string }) {
+  const shown = [
+    "the fields",
+    partial.description ? "the start of the description" : "the description",
+    "the relations",
+    partial.comments.total === 0
+      ? ""
+      : partial.comments.shown < partial.comments.total
+        ? `the latest ${n(partial.comments.shown)} of ${n(partial.comments.total)} comments`
+        : partial.comments.total === 1
+          ? "the comment"
+          : `all ${n(partial.comments.total)} comments`,
+  ].filter(Boolean);
+  return (
+    <SettingsNotice tone="warning" testId="ticket-detail-partial">
+      <p className="m-0 font-semibold">This ticket is too large to show everything here.</p>
+      <p className="m-0">
+        Shown: {andList(shown)}. Not shown: {andList(partial.omitted.map((o) => OMITTED_LABEL[o]))}.
+      </p>
+      <p className="m-0 mt-1">See the whole ticket in a terminal:</p>
+      <ul className="m-0 mt-1.5 list-none p-0">
+        <CopyCommand command={`tix show ${ticketKey}`} />
+      </ul>
+    </SettingsNotice>
+  );
+}
+
 function DetailPanel({ ticketKey, wf, card, search }: { ticketKey: string; wf: Workflow; card?: Card; search: string }) {
+  const look = useContext(BoardLook);
   const host = useAppHost();
   const cwd = useFolderCwd();
   const Markdown = useUiPrimitive(UI_PRIMITIVE_KEYS.markdownContent);
@@ -505,8 +628,10 @@ function DetailPanel({ ticketKey, wf, card, search }: { ticketKey: string; wf: W
   }, [ticketKey]);
   const closeHref = `/${search ? `?${search}` : ""}`;
   const c = res?.body.card ?? card;
-  const show = res?.body.show;
-  const err = res?.body.detailError;
+  const usePartial = look.partial !== false;
+  const show = res?.body.partial && !usePartial ? undefined : res?.body.show;
+  const partial = usePartial ? res?.body.partial : undefined;
+  const err = partial ? undefined : res?.body.detailError;
   const busy = res?.status === 503;
   const unreadable = res?.status === 404 && res.body.code === "unreadable_ticket";
   return (
@@ -519,7 +644,11 @@ function DetailPanel({ ticketKey, wf, card, search }: { ticketKey: string; wf: W
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="font-mono text-[12px] font-semibold text-[var(--text-secondary)]">{ticketKey}</span>
-            {c ? <SettingsStatusPill tone={wf.categories[c.status] === "done" ? "success" : wf.categories[c.status] === "in-progress" ? "info" : "neutral"}>{stateLabel(wf, c.status)}</SettingsStatusPill> : null}
+            {c ? (
+              <SettingsStatusPill tone={look.status ? stateTone(wf, c.status) : CATEGORY_TONE[wf.categories[c.status] ?? "todo"]} testId="ticket-detail-status">
+                {stateLabel(wf, c.status)}
+              </SettingsStatusPill>
+            ) : null}
           </div>
           <h2 id="ticket-detail-title" ref={headingRef} tabIndex={-1} className="m-0 mt-1 text-lg font-semibold text-[var(--text-primary)] outline-none">
             {c?.title ?? (unreadable ? "Ticket could not be read" : "Loading…")}
@@ -536,19 +665,20 @@ function DetailPanel({ ticketKey, wf, card, search }: { ticketKey: string; wf: W
             <p className="m-0">{res?.body.message}</p>
           </SettingsNotice>
         ) : null}
+        {partial ? <PartialNotice partial={partial} ticketKey={ticketKey} /> : null}
         {c ? (
           <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-[12px]" data-testid="ticket-detail-fields">
             <dt className="text-[var(--text-secondary)]">Type</dt>
             <dd className="m-0 text-[var(--text-primary)]">{c.type}</dd>
             <dt className="text-[var(--text-secondary)]">Priority</dt>
-            <dd className="m-0 text-[var(--text-primary)]">{c.priority}</dd>
+            <dd className="m-0 text-[var(--text-primary)]">{look.priority ? <PriorityChip priority={c.priority} /> : c.priority}</dd>
             <dt className="text-[var(--text-secondary)]">Assignee</dt>
             <dd className="m-0 text-[var(--text-primary)]">{c.assignee || "Unassigned"}</dd>
             {c.parent ? (
               <>
                 <dt className="text-[var(--text-secondary)]">Parent</dt>
                 <dd className="m-0">
-                  <Link href={`/${c.parent}${search ? `?${search}` : ""}`} className="focus-ring font-mono text-[var(--text-primary)] underline">
+                  <Link href={`/${c.parent}${search ? `?${search}` : ""}`} className="focus-ring inline-flex min-h-6 items-center font-mono text-[var(--text-primary)] underline">
                     {c.parent}
                   </Link>
                 </dd>
@@ -604,6 +734,11 @@ function DetailPanel({ ticketKey, wf, card, search }: { ticketKey: string; wf: W
             <div className="text-sm text-[var(--text-primary)]">
               <Markdown content={show.description} />
             </div>
+            {partial?.description ? (
+              <p className="m-0 mt-2 border-t border-dashed border-[var(--border-secondary)] pt-2 text-[12px] text-[var(--text-secondary)]" data-testid="ticket-description-shortened">
+                Description shortened here: first {n(partial.description.shown)} of {n(partial.description.total)} characters.
+              </p>
+            ) : null}
           </Section>
         ) : null}
         {show?.relations && Object.keys(show.relations).length ? (
@@ -615,7 +750,7 @@ function DetailPanel({ ticketKey, wf, card, search }: { ticketKey: string; wf: W
                   <dd className="m-0 flex flex-wrap gap-1.5">
                     {keys.map((k) =>
                       k.startsWith((ticketKey.split("-")[0] ?? "") + "-") ? (
-                        <Link key={k} href={`/${k}${search ? `?${search}` : ""}`} className="focus-ring font-mono text-[var(--text-primary)] underline">
+                        <Link key={k} href={`/${k}${search ? `?${search}` : ""}`} className="focus-ring inline-flex min-h-6 items-center font-mono text-[var(--text-primary)] underline">
                           {k}
                         </Link>
                       ) : (
@@ -635,7 +770,7 @@ function DetailPanel({ ticketKey, wf, card, search }: { ticketKey: string; wf: W
             <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[12px]">
               {show.changes.map((p) => (
                 <li key={p}>
-                  <button type="button" className="focus-ring font-mono text-[var(--text-primary)] underline" onClick={() => host.navigateDashboard(`/folder/${encodeURIComponent(cwd)}/openspec`)}>
+                  <button type="button" className="focus-ring inline-flex min-h-6 items-center font-mono text-[var(--text-primary)] underline" onClick={() => host.navigateDashboard(`/folder/${encodeURIComponent(cwd)}/openspec`)}>
                     {p.split("/").pop()}
                   </button>
                   <span className="ml-1 text-[var(--text-secondary)]">opens on the OpenSpec board</span>
@@ -678,7 +813,12 @@ function DetailPanel({ ticketKey, wf, card, search }: { ticketKey: string; wf: W
           </Section>
         ) : null}
         {c ? (
-          <Section title="Comments" count={show?.comments?.length ?? c.commentCount} testId="ticket-comments">
+          <Section title="Comments" count={partial ? partial.comments.total : (show?.comments?.length ?? c.commentCount)} testId="ticket-comments">
+            {partial && partial.comments.shown < partial.comments.total ? (
+              <p className="m-0 mb-2 text-[12px] text-[var(--text-secondary)]" data-testid="ticket-comments-latest">
+                Latest {n(partial.comments.shown)} of {n(partial.comments.total)} comments.
+              </p>
+            ) : null}
             {show?.comments ? (
               <ol className="m-0 flex list-none flex-col gap-2 p-0">
                 {show.comments.map((cm) => (
@@ -695,6 +835,7 @@ function DetailPanel({ ticketKey, wf, card, search }: { ticketKey: string; wf: W
                     <div className="mt-1 text-sm text-[var(--text-primary)]">
                       <Markdown content={cm.body} />
                     </div>
+                    {cm.shortened ? <p className="m-0 mt-1 text-[12px] text-[var(--text-secondary)]">Comment shortened here.</p> : null}
                   </li>
                 ))}
               </ol>
@@ -809,7 +950,9 @@ function BoardApp() {
   if (!board || !wf) return <div className="p-4 text-sm text-[var(--text-secondary)]">The board could not be loaded.</div>;
 
   const firstDone = wf.states.find((s) => wf.categories[s] === "done");
-  const columns = wf.states.filter((s) => f.closed || wf.categories[s] !== "done" || s === firstDone);
+  const statusSel = f.facets.status;
+  // A status filter narrows the board to the chosen columns (configured order); otherwise the default set.
+  const columns = wf.states.filter((s) => (f.closed || wf.categories[s] !== "done" || s === firstDone) && (statusSel.length === 0 || statusSel.includes(s)));
   const byState = (s: string) => visible.filter((c) => c.status === s).sort(compareCards);
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="ticket-board">
@@ -821,7 +964,7 @@ function BoardApp() {
           </SettingsNotice>
         </div>
       ) : null}
-      <FilterBar cards={board.cards} shown={visible.length} />
+      <FilterBar cards={board.cards} shown={visible.length} wf={wf} />
       <div className="relative flex min-h-0 flex-1">
         {visible.length === 0 && board.cards.length > 0 ? (
           <div className="flex-1 p-6">
@@ -872,7 +1015,7 @@ function ReadErrors({ board }: { board: BoardResponse }) {
       </button>
       {open ? (
         <div className="absolute left-0 z-popover mt-1 w-[360px] max-w-[calc(100vw-2rem)] rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-2 shadow-lg" data-testid="ticket-read-errors-list">
-          <ol className="m-0 flex max-h-[320px] list-none flex-col gap-1 overflow-y-auto p-0 text-[12px]">
+          <ol tabIndex={0} aria-label="Tickets that could not be read" className="focus-ring m-0 flex max-h-[320px] list-none flex-col gap-1 overflow-y-auto rounded p-0 text-[12px]">
             {board.diagnostics.map((d) => (
               <li key={d.key} className="flex gap-2">
                 <span className="shrink-0 font-mono font-semibold text-[var(--text-primary)]">{d.key}</span>

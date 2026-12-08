@@ -301,6 +301,27 @@ describe("tool descriptions and provider slot", () => {
     const t2 = load();
     for (const h of t2.handlers.get("session_start") ?? []) await h({}, { sessionManager: sm });
   });
+
+  // test-plan #E37 (context-manager-kernel, task 13.6): the bound gitGet is kb_get's code path, so it starts the forge sync as kb_get does
+  it("5.6: the bound gitGet on a cold index starts the forge sync, as kb_get does", async () => {
+    const sym = Symbol.for("pi-dashboard.context-manager.v1");
+    const g = globalThis as Record<symbol, unknown>;
+    const sm = {};
+    const slot: { providers?: Record<string, Record<string, (a: unknown, c: unknown) => Promise<{ text: string }>>> } = {};
+    g[sym] = { slots: new WeakMap([[sm, slot]]) };
+    try {
+      const dir = docsRepo("https://github.com/a/r.git");
+      const forge = fakeForge([pr(7, "cache pr")]);
+      const t = load({ adapterFor: () => forge.adapter });
+      for (const h of t.handlers.get("session_start") ?? []) await h({}, { sessionManager: sm });
+      const bound = slot.providers?.["kb-extension"];
+      const r = await bound!.gitGet({ path: "pr/7" }, { cwd: dir });
+      expect(forge.calls.list).toBeGreaterThan(0); // the cold index starts the sync
+      expect(r.text).toContain("cache pr");
+    } finally {
+      delete g[sym];
+    }
+  });
 });
 
 // --- helpers kept at the bottom ---------------------------------------------------------

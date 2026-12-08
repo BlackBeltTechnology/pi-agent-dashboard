@@ -12,8 +12,10 @@ Nothing in the dashboard reads `tickets/` today. This change adds a **read-only*
 - **Surface:** a `sidebar-folder-section` entry ("Tickets", open count once the board was opened) and a full-page `shell-overlay-route` `/folder/:encodedCwd/tickets/*?` mounted in `<EmbeddedApp>` (board-style top bar), with deep links `/tickets/<KEY>`.
   - Columns = `config.yaml` workflow states in configured order (judo-ng: `todo`, `in-progress`, `in-review`, `blocked`, `done`, headed To Do, In Progress, Ready For Test, Blocked, Done once `workflow.labels` exists; closed states and done tickets older than 14 days behind "Show closed").
   - Column headers use the optional `workflow.labels` map of `config@1` (accepted in `add-ticket-common-format`; Jira names for judo-ng). Without it headers show state keys.
+  - Colour by meaning: headers are status pills toned by the optional `workflow.tones` map (else the state's category), and priority badges are toned by rank in the configured `priorities` (four bands, highest first). No state or priority names in code (design D5, D6).
   - Cards sorted by `rank`, then `created`, then key; unranked last. Parent key, relation count, up to 3 module and 3 label chips; no project-named relation chips.
-  - Filter bar (text, assignee, component, module, type, priority, label) with state in the URL query. No "Mine" shortcut in v1 (design D9).
+  - Off per folder: Directory Settings › Session cards "Tickets pill" (the row every plugin pill already gets) set to Hide removes the sidebar entry and the folder-menu item; a deep link says the board is off there and links back to the switch (design D7).
+  - Filter bar (text, status, assignee, component, module, type, priority, label; status narrows the board to the chosen columns) with state in the URL query. No "Mine" shortcut in v1 (design D9).
   - Detail panel from `tix show KEY --json` plus a "Commands" block.
   - Header: current branch, uncommitted ticket changes, "default branch has newer ticket changes".
 - **Server:** read-only `GET` routes under `/api/plugins/ticket-boardui/` (`summary`, `board`, `ticket`, `header`); a per-folder in-memory index built with the `ticket-cycle` format core (no symlinks followed); a bounded default payload (open + recently done, `closed=1` for the rest, `keys=` for refetch); an `fs.watch` on `tickets/` with a 5-minute backstop re-scan (60 s when the watch is down), pushed to clients as `ticket_board_changed`. Detail via async `tix show <KEY> --json --root <cwd>` (the `tix` bundled with `pi-dashboard-ticket-cycle`, run as `node bin/tix.mjs` like the dashboard runs its bundled `openspec`; never a `tix` from `PATH` or the opened folder; bounded and tree-killed), validated against `show@1`, degrading to card fields. Git is read with `--no-optional-locks` only.
@@ -30,15 +32,17 @@ Nothing in the dashboard reads `tickets/` today. This change adds a **read-only*
 
 ### Modified Capabilities
 
-None in `openspec/specs/`. Cross-change request (the draft is unarchived and unimplemented):
-- `add-ticket-common-format`: optional `workflow.labels` map (state → text) in `config@1` for Jira-named column headers (design D5) — already accepted in that change's spec; needs only its implementation.
-- `ticket-handler-cli`: `show@1` pins the shape of the sections `tix show` already returns (events as history, comments, relations grouped by configured direction, linked openspec changes, PRs and commits, attachments), for the detail panel (design D2). Also: its design still describes a board "Mine" filter, which this change drops (D9).
+- `session-card-section-visibility`: plugins can read, read-only, whether their own section (pill, badge, action bar) is visible in a folder, so the ticket board can say it is off (design D7).
+
+Cross-change request (the draft is unarchived and unimplemented):
+- `add-ticket-common-format`: optional `workflow.labels` map (state → text) in `config@1` for Jira-named column headers (design D5) — already accepted in that change's spec; needs only its implementation. Also requested: an optional `workflow.tones` map (state → `success | info | warning | error | neutral`) in `config@1` for toned column headers (design D5); until it lands, headers use category tones.
+- `ticket-handler-cli`: no `show@1` change requested; the detail panel renders the sections `tix show` returns, best-effort (design D2). Its design still describes a board "Mine" filter, which this change drops (D9).
 
 ## Discipline Skills
 
 - `security-hardening`: the server reads untrusted committed files (ticket frontmatter can come from a public Jira import) and spawns `tix show` with a key taken from the URL. Keys must be pattern-checked before any path or argv use, the subprocess is the bundled `tix` run by `node` without a shell, skipped symlinked keys are never passed to `tix`, every `cwd` is admitted, and rendered ticket text goes through the sanitizing markdown primitive only.
 - `performance-optimization`: budget of under 300 ms warm board list for 6,322 tickets, under 3 s first index build, change visible within 1 s.
-- `doubt-driven-review`: the read-only contract and the cutover dependency are product decisions other changes rely on; review before they stand.
+- `doubt-driven-review`: the read-only contract, the cutover dependency and the new plugin-runtime section-visibility read hook (a public plugin API) are decisions other changes rely on; review before they stand.
 - `observability-instrumentation`: four new endpoints, a `tix` subprocess and a watcher. Log index builds and re-scans with duration and ticket count, watch attach failures and the switch to `liveUpdates: false`, and `tix show` timeouts, size kills and `busy` refusals.
 
 ## Impact
@@ -52,6 +56,4 @@ None in `openspec/specs/`. Cross-change request (the draft is unarchived and uni
 
 ## Open Questions
 
-Waits on another change (details in design, Open Questions):
-
-- Whether `ticket-handler-cli` pins the `show@1` detail-section shape.
+None. The `show@1` detail-section shape is deliberately not pinned (design D2).

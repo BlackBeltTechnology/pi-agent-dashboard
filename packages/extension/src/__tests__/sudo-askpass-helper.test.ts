@@ -114,28 +114,26 @@ describe("sudo convention pin (#S67)", () => {
 });
 
 describe("helper failure modes (#S68)", () => {
-  function runHelper(socketPath: string): Promise<{ code: number | null; stdout: string; stderr: string; ms: number }> {
+  function runHelper(socketPath: string): Promise<{ code: number | null; stdout: string; stderr: string }> {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "helper-fail-"));
     cleanups.push(() => fs.rmSync(dir, { recursive: true, force: true }));
     const file = path.join(dir, "h.cjs");
     fs.writeFileSync(file, buildHelperSource(socketPath));
     return new Promise((resolve) => {
-      const t0 = Date.now();
       const child = spawn(process.execPath, [file, "a prompt with SECRET-LOOKING text"], { stdio: ["ignore", "pipe", "pipe"] });
       let stdout = "";
       let stderr = "";
       child.stdout.on("data", (d) => (stdout += d));
       child.stderr.on("data", (d) => (stderr += d));
-      child.on("close", (code) => resolve({ code, stdout, stderr, ms: Date.now() - t0 }));
+      child.on("close", (code) => resolve({ code, stdout, stderr }));
     });
   }
 
-  const expectFixedFailure = (r: { code: number | null; stdout: string; stderr: string; ms: number }): void => {
+  const expectFixedFailure = (r: { code: number | null; stdout: string; stderr: string }): void => {
     expect(r.code).toBe(1);
     expect(r.stdout).toBe("");
     expect(r.stderr).toBe(SUDO_HELPER_FAILURE_MESSAGE);
     expect(r.stderr).not.toContain("SECRET-LOOKING");
-    expect(r.ms).toBeLessThan(5000); // no hang
   };
 
   it("(a) bridge gone (ECONNREFUSED / no socket): exit 1, one fixed message", async () => {

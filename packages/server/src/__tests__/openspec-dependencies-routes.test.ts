@@ -196,9 +196,8 @@ describe("#X8 GET body", () => {
     const root = repoWith("foo");
     nodeFs.symlinkSync("/dev/zero", fileOf(root));
     await setup(root, { data: cached("foo") });
-    const t0 = Date.now();
+    // Reading through `/dev/zero` would never terminate (a hang hits the package testTimeout); no elapsed bound.
     const data = JSON.parse((await get(root, "foo")).payload).data;
-    expect(Date.now() - t0).toBeLessThan(2000);
     expect(data.declared).toBeNull();
     expect(data.declaredError).toMatch(/symlink/);
   });

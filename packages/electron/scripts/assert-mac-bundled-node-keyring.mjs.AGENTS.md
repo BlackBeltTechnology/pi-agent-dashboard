@@ -1,0 +1,3 @@
+# scripts/assert-mac-bundled-node-keyring.mjs — index
+
+macOS build gate (darwin only; no-op elsewhere): `codesign -d --entitlements -` on `Resources/node/bin/node` must list `com.apple.security.cs.disable-library-validation` (static: SIP-off runners load the binding without it), `codesign --verify --strict` on the keyring `.node`, then a bundled-Node load + throwaway round-trip smoke (blocking only when `APPLE_IDENTITY` is set). Exports `hasDisableLibraryValidation`, `bundledPaths`, `smokeRequired`. Wired as a step in `_electron-build.yml` after `Make Electron distributables (macOS)`. Test `src/__tests__/assert-mac-bundled-node-keyring.test.ts` (E90). Hand-off: `macos-notarization` must sign the bundled Node with DLV. See change: encrypt-credentials-at-rest.

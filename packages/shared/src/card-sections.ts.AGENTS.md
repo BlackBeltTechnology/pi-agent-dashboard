@@ -15,3 +15,5 @@ Session-card section visibility model. `CARD_SECTION_IDS` (openspec/git/process/
 - `isPluginSectionVisible(prefs, kind, pluginId, folderKey)` resolves one per-plugin block.
 - See change: add-focus-mode-and-card-block-toggles.
 - No `flows` in `CARD_SECTION_IDS` / `DEFAULT_FOCUS_PROFILE`; `setDeclaredCardSectionIds(ids)` feeds `defaultFocusValue` (built-in profile hides declared sections). See change: externalize-flows-and-subagents (phase 7).
+
+Directory-index row (moved here from `AGENTS.md`): Session-card section visibility model: `CARD_SECTION_IDS`, `CardSectionPrefs`, per-plugin block ids, focus-mode profile, `resolveCardSectionVisible`.

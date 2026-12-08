@@ -1,7 +1,8 @@
 /**
  * Route-level proof that a lock-contended credential write (a) surfaces its
  * lock reason instead of Fastify's generic 500 and (b) never blocks the event
- * loop while it waits (test-plan X1, P1, P2).
+ * loop while it waits (test-plan X1, P1, P2; the p95 < 200 ms / wall < 2 s bounds are timed in
+ * `provider-auth-routes-lock-contention.budget.test.ts`).
  *
  * Uses the REAL storage module and the REAL route — `provider-auth-routes.test.ts`
  * mocks the storage module wholesale, which would make these rows vacuous
@@ -16,48 +17,10 @@
  */
 
 import fs from "node:fs";
-import { createRequire } from "node:module";
-import os from "node:os";
-import path from "node:path";
-import Fastify from "fastify";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { registerProviderAuthRoutes } from "../routes/provider-auth-routes.js";
-
-const _require = createRequire(import.meta.url);
-const lockfile = _require("proper-lockfile") as typeof import("proper-lockfile");
-
-const HOLD_OPTIONS = { stale: 10_000, realpath: false } as const;
-
-const AUTH_DIR = path.join(os.homedir(), ".pi", "agent");
-const AUTH_PATH = path.join(AUTH_DIR, "auth.json");
-const LOCK_PATH = `${AUTH_PATH}.lock`;
-
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-
-/** Ascending p95 (nearest-rank) of a latency sample. */
-function p95(samples: number[]): number {
-  const sorted = [...samples].sort((a, b) => a - b);
-  return sorted[Math.max(0, Math.ceil(sorted.length * 0.95) - 1)];
-}
-
-async function holdLock(ms: number): Promise<() => Promise<void>> {
-  const release = await lockfile.lock(AUTH_PATH, HOLD_OPTIONS);
-  const acquired = Date.now();
-  return () => sleep(Math.max(0, ms - (Date.now() - acquired))).then(() => release());
-}
-
-function createMockPiGateway() {
-  return {
-    broadcast: vi.fn(),
-    start: vi.fn(),
-    stop: vi.fn(),
-    sendToSession: vi.fn(),
-    connectionCount: () => 0,
-    findSessionByCwd: () => undefined,
-    getConnectedSessionIds: () => [],
-    isSessionConnected: () => false,
-  } as any;
-}
+import type Fastify from "fastify";
+import { afterEach, beforeEach, describe, expect, it, } from "vitest";
+import { AUTH_DIR, AUTH_PATH, LOCK_PATH } from "./helpers/provider-auth-lock-kit.js";
+import { holdLock, makeApp } from "./helpers/provider-auth-routes-lock-kit.js";
 
 describe("provider-auth routes under lock contention", () => {
   let app: ReturnType<typeof Fastify>;
@@ -67,14 +30,7 @@ describe("provider-auth routes under lock contention", () => {
     for (const p of [AUTH_PATH, LOCK_PATH]) {
       try { fs.rmSync(p, { recursive: true, force: true }); } catch { /* absent */ }
     }
-    app = Fastify();
-    registerProviderAuthRoutes(app, {
-      piGateway: createMockPiGateway(),
-      browserGateway: { broadcastToAll: vi.fn() } as any,
-    });
-    // Minimal, always-fast probe — see the file header.
-    app.get("/api/health", async () => ({ ok: true }));
-    await app.ready();
+    app = await makeApp();
   });
 
   afterEach(async () => {
@@ -118,11 +74,8 @@ describe("provider-auth routes under lock contention", () => {
       .inject({ method: "DELETE", url: "/api/provider-auth/anthropic" })
       .finally(() => { deleteSettled = true; });
 
-    const latencies: number[] = [];
     for (let i = 0; i < 20; i++) {
-      const probeStarted = Date.now();
       const health = await app.inject({ method: "GET", url: "/api/health" });
-      latencies.push(Date.now() - probeStarted);
       expect(health.statusCode).toBe(200);
     }
 
@@ -135,7 +88,6 @@ describe("provider-auth routes under lock contention", () => {
     // ...and the DELETE really did wait for the holder rather than winning outright.
     expect(Date.now() - started).toBeGreaterThanOrEqual(1_200);
 
-    expect(p95(latencies)).toBeLessThan(200);
   }, 15_000);
 
   // #P2
@@ -143,7 +95,6 @@ describe("provider-auth routes under lock contention", () => {
     fs.writeFileSync(AUTH_PATH, "{}\n", { mode: 0o600 });
     const release = await holdLock(500);
 
-    const started = Date.now();
     const writes = Promise.all(
       Array.from({ length: 5 }, (_, i) =>
         app.inject({
@@ -154,21 +105,15 @@ describe("provider-auth routes under lock contention", () => {
       ),
     );
 
-    const latencies: number[] = [];
     for (let i = 0; i < 20; i++) {
-      const t = Date.now();
       const health = await app.inject({ method: "GET", url: "/api/health" });
-      latencies.push(Date.now() - t);
       expect(health.statusCode).toBe(200);
     }
 
     await release();
     const results = await writes;
-    const wall = Date.now() - started;
 
     for (const r of results) expect(r.statusCode).toBe(200);
-    expect(wall).toBeLessThan(2_000);
-    expect(p95(latencies)).toBeLessThan(200);
     expect(Object.keys(JSON.parse(fs.readFileSync(AUTH_PATH, "utf-8"))).sort()).toEqual([
       "p2-0", "p2-1", "p2-2", "p2-3", "p2-4",
     ]);

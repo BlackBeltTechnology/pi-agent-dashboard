@@ -28,17 +28,99 @@ export interface Chunk {
   suppressedSections?: number;
 }
 
+type GraphNodeType = "file" | "heading" | "tag" | "entity";
 export interface GraphNode {
-  type: "file" | "heading" | "tag" | "entity";
+  type: GraphNodeType;
   name: string; // canonical label (headingPath for headings, path for files)
   path: string | null;
 }
+/** Built-in (Tier-1) relations; kb-plane relations are CURIE strings (`kb:dependsOn`, `skos:broader`, …). */
+type BuiltinRel = "child_of" | "links_to" | "references" | "has_tag";
 export interface GraphEdge {
   src: string; // node name
   dst: string; // node name
-  rel: "child_of" | "links_to" | "references" | "has_tag";
+  /** Endpoint kinds. Every edge write resolves `(type, name)`; omitted = legacy name-only lookup. */
+  srcType?: GraphNodeType;
+  dstType?: GraphNodeType;
+  rel: BuiltinRel | (string & {});
   weight?: number;
 }
+
+/** One kb-plane edge a file declares (typed keys, never rowids). See change: add-kb-semantic-annotation-plane (D3). */
+export interface KbEdgeDecl {
+  srcType: GraphNodeType;
+  srcName: string;
+  dstType: GraphNodeType;
+  dstName: string;
+  rel: string;
+}
+
+// ── kb: annotation block (design §3, §10 D1) ─────────────────────────────────
+export type KbStatus = "proposed" | "approved" | "rejected";
+export type KbSource = "llm" | "human" | "deterministic";
+export type KbBlockErrorCode =
+  | "inline-value"
+  | "duplicate-kb-key"
+  | "flow-collection"
+  | "tab-indentation"
+  | "depth"
+  | "list-size"
+  | "byte-size"
+  | "duplicate-key"
+  | "syntax"
+  | "schema";
+/** Where a parsed `kb:` item came from, so writers can keep it byte-for-byte (design §4 "preserved verbatim"). */
+export interface KbItemSource {
+  /** 1-based FILE lines of the item's dash line and its last content line (inclusive). */
+  first: number;
+  last: number;
+  /** Column of the item's `-` and of its keys. */
+  dashIndent: number;
+  keyIndent: number;
+  /** The item's raw (LF-split) lines `first..last`, comments and quoting included. */
+  raw: string[];
+}
+export interface KbEntity {
+  id: string;
+  type: string;
+  label?: string;
+  status: KbStatus;
+  confidence?: number;
+  source: KbSource;
+  pinned?: boolean;
+  primary?: boolean;
+  /** 1-based FILE line of the item's first line (diagnostics only). */
+  line: number;
+  /** 1-based FILE line of the item's `status:` key (review edits rewrite exactly that line). */
+  statusLine?: number;
+  /** Source slice; set by the parser, absent on writer-built items. */
+  src?: KbItemSource;
+}
+export interface KbRelation {
+  subject?: string;
+  predicate: string;
+  object: string;
+  status: KbStatus;
+  confidence?: number;
+  source: KbSource;
+  pinned?: boolean;
+  line: number;
+  statusLine?: number;
+  src?: KbItemSource;
+}
+interface KbAnnotator {
+  model?: string;
+  ontologyVersion?: string;
+  contentHash?: string;
+  annotatedAt?: string;
+  [extra: string]: unknown;
+}
+export interface KbAnnotationBlock {
+  annotator?: KbAnnotator;
+  entities: KbEntity[];
+  relations: KbRelation[];
+}
+export type KbBlockResult = { ok: true; block: KbAnnotationBlock } | { ok: false; code: KbBlockErrorCode; reason: string; line: number };
 
 /** Trust label over a hit's DOX-row subject set (verdict.ts, arm A of
  *  add-kb-trust-verdicts-and-search-guard). A trust LABEL, never a relevance
@@ -171,6 +253,10 @@ export interface SearchOpts {
    *  SQL WHERE so the page fills from SQL, not by post-filtering a LIMITed pool.
    *  Git scope only (`kind` filter). See change: add-kb-git-forge-scope (G1). */
   pathPrefix?: string[];
+  /** Drop rows whose `root` is `root` AND whose path starts with `pathPrefix`, in the SQL WHERE
+   *  of every BM25 pass (before ranking and before the page is cut). Absent or empty = no clause,
+   *  byte-identical SQL. See change: context-manager-kernel (K4). */
+  excludePaths?: { root: string; pathPrefix: string }[];
   /** Precomputed dense candidates (rank-ordered). When present and non-empty the
    *  store hydrates them (dropping stale ids), RRF-fuses them with the BM25 pool
    *  and runs its unchanged page steps. Absent/empty → the lexical path, byte-identical.
@@ -217,6 +303,9 @@ export interface KbStore {
   deleteByPath(root: string, path: string): void;
   /** A deleted file's node becomes a placeholder (path NULL). */
   demoteNode?(path: string): void;
+  /** `path` vanished from `root`: delete its rows there, but keep the path-keyed graph rows a surviving root's
+   *  file at the same relative path still needs (that root is re-extracted on its next walk); else demote. */
+  dropGonePath?(root: string, path: string): void;
   /** Remove path-less nodes (placeholders, tags) that no edge references. */
   sweepPlaceholders?(): number;
   /** Rebuild the per-file chunk-rowid record when stale (start of a pass). */
@@ -226,6 +315,8 @@ export interface KbStore {
   insertChunk(c: Chunk): void;
   addNode(n: GraphNode): void;
   addEdge(e: GraphEdge): void;
+  /** Record + write one kb-plane edge declared by `(root, path)` (ensures both endpoints). Optional capability. */
+  addKbEdge?(root: string, path: string, d: KbEdgeDecl): void;
   // frontmatter structural indexing (optional — additive backend capability)
   insertProperty?(row: StorePropertyRow): void;
   deletePropertiesByPath?(root: string, path: string): void;
@@ -254,8 +345,8 @@ export interface KbStore {
 
   // query
   search(query: string, opts?: SearchOpts): KbHit[];
-  neighbors(node: string, depth: number, rel?: GraphEdge["rel"]): GraphNode[];
-  backlinks(node: string): GraphNode[];
+  neighbors(node: string, depth: number, rel?: string): GraphNode[];
+  backlinks(node: string, rel?: string): GraphNode[];
   getChunk(root: string, path: string, headingPath?: string): Chunk | null;
   /** Distinct chunk roots (source ids), remote roots included. */
   listRoots?(): string[];

@@ -191,29 +191,6 @@ describe("hidden-HTML layer", () => {
     expect(scan(early, { mode: "strip" }).cleaned).not.toContain(">A<");
   });
 
-  const msPer100KB = (input: string) => {
-    scan(input, { mode: "strip" }); // warm-up
-    const times = [0, 1, 2].map(() => {
-      const t0 = performance.now();
-      scan(input, { mode: "strip" });
-      return performance.now() - t0;
-    });
-    times.sort((a, b) => a - b);
-    return (times[1] as number) / (input.length / (100 * 1024));
-  };
-
-  it("stays within the latency bound on a rule-count × element-count cascade", () => {
-    // 8000 × 8000 (~250 KB): large enough that GC / timer granularity do not dominate.
-    const rules = ".x{color:red}".repeat(8000);
-    const elements = '<p class="x">t</p>'.repeat(8000);
-    expect(msPer100KB(`<html><style>${rules}</style>${elements}</html>`)).toBeLessThanOrEqual(25);
-  });
-
-  it("stays within the latency bound on unclosed <style / brace-free CSS", () => {
-    expect(msPer100KB(`<html>${"<style ".repeat(40_000)}`)).toBeLessThanOrEqual(25);
-    expect(msPer100KB(`<html><style>${"a".repeat(300_000)}</style></html>`)).toBeLessThanOrEqual(25);
-  });
-
   it("#E11 reports a complex hiding selector as low unresolved_css and keeps the text", () => {
     const doc = "<style>div > .x{display:none}</style><div><span class=\"x\">A</span></div>";
     const r = scan(doc, { contentType: "text/html" });

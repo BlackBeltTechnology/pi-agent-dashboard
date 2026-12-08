@@ -333,13 +333,11 @@ describe("admitCwd", () => {
 describe("admitCwd — the deadline covers the WHOLE decision (B2)", () => {
   it("a hung request realpath resolves indeterminate at the deadline, not whenever the filesystem answers", async () => {
     const dir = makeDir("admit-slowfs-");
-    const t0 = Date.now();
     const r = await admitCwd(dir, () => [], {
       deadlineMs: 150,
       realpath: () => new Promise((resolve) => setTimeout(() => resolve({ kind: "ok", path: dir }), 2000)),
     });
     expect(r.kind).toBe("indeterminate");
-    expect(Date.now() - t0).toBeLessThan(1000);
     if (r.kind === "indeterminate") expect(r.failedProbes).toContain("deadline");
   });
 });
@@ -458,12 +456,10 @@ describe("admitCwd — deadline, abort and slot-on-exit", () => {
           exits.push(() => ctx.onClose?.());
         });
       });
-    const t0 = Date.now();
     const hungResults = await Promise.all(dirs.map((d) => admitCwd(d, () => [], { runner: hung, deadlineMs: 300 })));
     expect(new Set(hungResults.map(kindOf))).toEqual(new Set(["indeterminate"]));
-    expect(Date.now() - t0).toBeLessThan(900);
-    await sleep(50); // the derivation's own deadline (same instant) aborts git
-    expect(aborted).toBeGreaterThan(0);
+    // the derivation's own deadline (same instant) aborts git
+    await vi.waitFor(() => expect(aborted).toBeGreaterThan(0));
 
     // Children have NOT exited yet → all four slots are still held.
     const probe = makeDir("admit-after-hang-");

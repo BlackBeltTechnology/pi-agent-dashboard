@@ -109,12 +109,11 @@ describe("computeReadiness (fake runtime)", () => {
 
   it("X6: a hanging check is bounded; others still answer", async () => {
     const rt = runtime(async (id) => (id === "google-vertex" ? new Promise(() => {}) : { type: "api_key" }));
-    const t0 = Date.now();
+    // The hung check is dropped by the readiness' own 200 ms bound (no entry below); a hang would hit the `testTimeout`.
     const map = await computeReadiness(
       { "google-vertex": { type: "api_key", key: "k" }, "amazon-bedrock": { type: "api_key" } },
       { runtime: rt, timeoutMs: 200 },
     );
-    expect(Date.now() - t0).toBeLessThan(2_000);
     expect(map.has("google-vertex")).toBe(false);
     expect(map.get("amazon-bedrock")).toBe(true);
   });

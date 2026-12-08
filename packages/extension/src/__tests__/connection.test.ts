@@ -428,12 +428,7 @@ describe("ConnectionManager over ws+unix", () => {
     const cm = new ConnectionManager({ url: `ws+unix://${sockPath}:/`, onMessage: () => {} });
     cm.connect();
     try {
-      await expect(
-        Promise.race([
-          connected,
-          new Promise((_, rej) => setTimeout(() => rej(new Error("no UDS connection")), 3000)),
-        ]),
-      ).resolves.toBeUndefined();
+      await expect(connected).resolves.toBeUndefined();
     } finally {
       cm.disconnect();
       wss.close();

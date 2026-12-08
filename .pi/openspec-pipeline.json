@@ -57,7 +57,8 @@
       "node scripts/i18n-parity.mjs",
       "node scripts/knip-config.mjs",
       "node scripts/knip-ratchet.mjs",
-      "node scripts/knip-ratchet.mjs --check-baseline-diff {baseRef}"
+      "node scripts/knip-ratchet.mjs --check-baseline-diff {baseRef}",
+      "node scripts/check-budget-assertions.mjs"
     ],
     "codeql": {
       "enabled": true,

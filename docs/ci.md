@@ -78,7 +78,7 @@ Full mode selects every test. Triggers:
 - Forced: `workflow_dispatch` (always full). PR label `ci:full` — takes effect next push. `--full` flag.
 - Global input changed:
   - `pnpm-lock.yaml`, root `package.json`
-  - any `vitest.*` config — incl. `vitest.workers.ts`, `packages/server/vitest.real-process-files.ts`
+  - any `vitest.*` config — incl. `vitest.workers.ts`, `vitest.budget-exclude.ts`, `packages/server/vitest.real-process-files.ts`
   - any `tsconfig*.json`
   - every project `setupFiles` / `globalSetup` entry (collected from resolved vitest projects)
   - `scripts/select-affected-tests.mjs`
@@ -181,8 +181,12 @@ Timing / size / memory budget tests. Blocking runs must never collect them.
 ### Contract
 
 - File name: `*.budget.test.*` (code ext). `isBudgetFile()` in `scripts/test-selection/decide.mjs`: `/\.budget\.test\.[cm]?[jt]sx?$/`.
-- `vitest.workers.ts` exports `BUDGET_TEST_EXCLUDE` = `["**/*.budget.test.*"]`, or `[]` when `RUN_BUDGET_TESTS === "1"`.
-- Six vitest configs spread it into `test.exclude`: `scripts/`, `packages/server` (×2), `packages/skill-atlas-plugin`, `packages/blender`, `packages/kb-plugin`.
+- `vitest.budget-exclude.ts` (repo root) exports `BUDGET_TEST_EXCLUDE` = `["**/*.budget.test.*"]`, or `[]` when `RUN_BUDGET_TESTS === "1"`. Imports nothing.
+- `vitest.workers.ts` re-exports it. Parallel configs import via `vitest.workers`.
+- 39 vitest config files reference `BUDGET_TEST_EXCLUDE`. 36 spread it (`...BUDGET_TEST_EXCLUDE`) into `test.exclude`.
+- Serial-project configs (`deck3d`, `kb-extension`, `mockup-loop`, `electron`) import it from `../../vitest.budget-exclude` only. No `PARALLEL_MAX_WORKERS` edge.
+- Root project `packages/electron/vitest.budget.config.ts` (name `electron-budget`, include `src/**/*.budget.test.ts`) collects electron budget files under `test:budget`.
+- 179 `*.budget.test.*` files.
 - Only `npm run test:budget` sets `RUN_BUDGET_TESTS=1`. Runs `vitest run --no-file-parallelism --passWithNoTests .budget.test.` (root config).
 - Lane-judging scripts never set it.
 
@@ -204,24 +208,30 @@ Timing / size / memory budget tests. Blocking runs must never collect them.
 
 ### Nightly `budget` job (`nightly-tests.yml`)
 
-- `runs-on: ubuntu-latest`, `needs: select`, `timeout-minutes: 10` (~2× measured ~3 min; above 50 moves rerun deadline + watchdog, see Nightly rerun-once).
+- `runs-on: ubuntu-latest`, `needs: select`, `timeout-minutes: 45`. Measured run 46872249771: 20.2 min serial. 2 × 20.2 rounded up to 5 = 45. Below `unit` 50 → D and watchdog W unchanged (see Nightly rerun-once). Above 50 would move both.
 - Serial: `pnpm run test:budget <assigned files>`, `BLENDER_WASM_E2E=1`.
+- Job env `PLAYWRIGHT_BROWSERS_PATH=/home/runner/.cache/ms-playwright`. `test:budget` runs under throwaway `HOME`; without it chromium-gated budget files self-skip → strict verify red.
 - Setup: `pnpm install --frozen-lockfile`, Playwright chromium, asserts `packages/client/dist/index.html`, blender runtime cache.
 - Empty assignment still runs (`--passWithNoTests`) → always uploads `vitest-report-budget`.
 - `verify-executed.mjs … budget` strict: zero-assertion or skipped assigned file → red.
 - In `report` `needs` and `--expected` list.
 
-### Warn-only assertion guard (`ci` job)
+### Blocking assertion guard (`ci` job)
 
-- Step: `node scripts/check-budget-assertions.mjs --warn`. Always exit 0.
-- Lists upper-bound assertions on clock / memory readings still in blocking test files. Readings: `performance.now`, `Date.now`, `new Date()` arithmetic, `process.hrtime`, `process.uptime`, `process.memoryUsage`, `getHeapStatistics`, `process.resourceUsage`, `rssBytes`, `startLagMonitor`.
+- Step "Budget assertion guard": `node scripts/check-budget-assertions.mjs`. Blocking, exit 1 on finding.
+- Also run by ship-it step 4.4 and by `npm test` (`scripts` wrapper test: strict whole-tree, exit 0, no baseline file).
+- Finds upper-bound assertions on clock / memory readings in blocking test files. Readings: `performance.now`, `Date.now`, `new Date()` arithmetic, `process.hrtime`, `process.uptime`, `process.memoryUsage`, `getHeapStatistics`, `process.resourceUsage`, `rssBytes`, `startLagMonitor`.
 - Scope: git-tracked `*.test.{ts,tsx,mts,mjs,js}` minus `tests/e2e/`, `qa/`, `**/fixtures/**`, `*.budget.test.*`.
-- `--warn`: `::warning file=<path>,line=<n>::` per hit. With `GITHUB_STEP_SUMMARY`: `### Budget assertions in blocking lanes: <n>` + table.
+- Strict mode: `::error file=<path>,line=<n>::` per hit. With `GITHUB_STEP_SUMMARY`: `### Budget assertions in blocking lanes: <n>` + table.
+- `--warn`: exit 0, `::warning` annotations. Mode kept; no CI step uses it.
 - `--list`: every hit; allow-listed ones show entry + reason. Exit 0.
-- No flag: exit 1 on finding. Wired nowhere yet.
-- `LIVENESS_ALLOW`: 4 real-process liveness deadlines (`cli-stop-real`, `cli-foreground-real`, `shutdown-terminates-any-strategy`, `keeper`). Entry needs reason; must match exactly one hit; else finding.
+- Escape routes:
+  - `LIVENESS_ALLOW`: 21 entries. Key = file + caseTitle + normalized assertion. Reason names spawned process and timeout. Must match exactly one hit; else finding.
+  - `// budget-exempt: <reason>` marker. Refused on durations / memory. 2 in tree.
+  - `KB_MEASURE`: only measurement gate (`MEASUREMENT_GATES`).
+- Fix for a hit: move test to `*.budget.test.*` (nightly lane), or assert behaviour not time.
 - Not detected: measurements in helpers, child processes, aliased readings, hand-thrown failures, Promise.race timeouts.
-- Follow-up `migrate-budget-assertions`: moves hits, switches step to no-flag blocking mode, adds to ship-it.
+- See change: migrate-budget-assertions.
 
 ### Concurrency: `nightly-tests.yml` has none
 
@@ -280,7 +290,7 @@ Section in issue body (red) and close comment (green). Only when a list is non-e
 
 ### Worst-case timing
 
-Inputs: `select` 15, `unit` 50, `real-process` 30, `ci-scenarios` 40, `budget` 10, `report` 10, `rerun` 5 (`timeout-minutes`).
+Inputs: `select` 15, `unit` 50, `real-process` 30, `ci-scenarios` 40, `budget` 10, `report` 10, `rerun` 5 (`timeout-minutes`). `budget` = 45 < `unit` 50 → longest test job unchanged.
 
 - A = attempt length = `select` + longest test job + `report` = 15 + 50 + 10 = 75 min.
 - C = 03:00 UTC cron.

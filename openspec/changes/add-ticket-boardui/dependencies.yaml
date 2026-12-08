@@ -1,7 +1,7 @@
 blocked_by:
   - change: add-ticket-common-format
-    reason: the board list is parsed with its format core (frontmatter of ticket.md, relations.md, comments.md; config.yaml workflow) from @blackbelt-technology/pi-dashboard-ticket-cycle; Jira-named column headers additionally need an optional `workflow.labels` map in config@1 (accepted in that change's spec, design D5)
+    reason: the board list is parsed with its format core (frontmatter of ticket.md, relations.md, comments.md; config.yaml workflow) from @blackbelt-technology/pi-dashboard-ticket-cycle; Jira-named column headers additionally need an optional `workflow.labels` map in config@1 (accepted in that change's spec, design D5); toned column headers request an optional `workflow.tones` map in config@1 (requested, design D5; category tones until then)
   - change: ticket-handler-cli
-    reason: the detail panel runs its bundled `bin/tix.mjs` (from @blackbelt-technology/pi-dashboard-ticket-cycle, via node, design D10) as `tix show <KEY> --json --root <cwd>` and `tix --version --json`, validates against its `cli-schemas/show@1`, and relies on its JSON envelope and error codes; show@1 must pin the shape of the sections tix show already returns (events as history, comments, relations grouped by configured direction, linked openspec changes, PRs and commits, attachments) (requested, design D2)
+    reason: the detail panel runs its bundled `bin/tix.mjs` (from @blackbelt-technology/pi-dashboard-ticket-cycle, via node, design D10) as `tix show <KEY> --json --root <cwd>` and `tix --version --json`, validates against its `cli-schemas/show@1`, and relies on its JSON envelope and error codes; the detail sections beyond title and description are rendered best-effort and not requested in show@1 (design D2)
 not_blocked_by: []
 related: []

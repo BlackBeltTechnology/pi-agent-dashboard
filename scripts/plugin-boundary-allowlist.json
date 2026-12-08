@@ -105,6 +105,14 @@
       "removedBy": "never"
     },
     {
+      "from": "packages/context-manager/src/__tests__/subagent-child.contract.test.ts",
+      "to": "agent-teams-plugin",
+      "kind": "test",
+      "reason": "E47 drives a real pi-dashboard-subagents child through agent-teams-plugin's live harness (detectLiveUpstream/startLiveLead); no fixture covers a real producer child.",
+      "disposition": "integration-keep",
+      "removedBy": "never"
+    },
+    {
       "from": "packages/extension/src/__tests__/system-prompt-structured-contributions.test.ts",
       "to": "roles-plugin",
       "kind": "test",

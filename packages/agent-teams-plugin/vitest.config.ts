@@ -1,6 +1,6 @@
 import path from "node:path";
-import { defineConfig } from "vitest/config";
-import { PARALLEL_MAX_WORKERS } from "../../vitest.workers";
+import { configDefaults, defineConfig } from "vitest/config";
+import { BUDGET_TEST_EXCLUDE, PARALLEL_MAX_WORKERS } from "../../vitest.workers";
 
 export default defineConfig({
   test: {
@@ -10,6 +10,7 @@ export default defineConfig({
     // `// @vitest-environment jsdom` docblock.
     environment: "node",
     pool: "forks",
+    exclude: [...configDefaults.exclude, ...BUDGET_TEST_EXCLUDE],
     maxWorkers: PARALLEL_MAX_WORKERS,
     globalSetup: ["@blackbelt-technology/pi-dashboard-shared/test-support/setup-home.ts"],
     // Per-file HOME isolation — the team store writes under

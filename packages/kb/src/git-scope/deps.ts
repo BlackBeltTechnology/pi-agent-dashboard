@@ -20,8 +20,9 @@ interface CliOpts {
 }
 
 export interface GitScopeDeps {
-  /** Synchronous git (rev-parse, for-each-ref, …). Throws {@link GitExecError}. */
-  git(args: string[], cwd: string): string;
+  /** Synchronous git (rev-parse, for-each-ref, …). Throws {@link GitExecError}; a timed-out probe has code `ETIMEDOUT`.
+   *  `opts.timeoutMs` caps the probe (absent = 30 s). See change: context-manager-kernel (K6.2). */
+  git(args: string[], cwd: string, opts?: { timeoutMs?: number }): string;
   /** Streaming git (log). argv only. */
   spawnGit(args: string[], cwd: string): ChildProcessWithoutNullStreams;
   /** Absolute path of a CLI (`gh`, `glab`), or null when not installed. Resolved once per process. */
@@ -54,9 +55,9 @@ export class GitExecError extends Error {
 
 const GIT_ENV = { GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0", LC_ALL: "C" };
 
-function realGit(args: string[], cwd: string): string {
+function realGit(args: string[], cwd: string, opts?: { timeoutMs?: number }): string {
   try {
-    return execFileSync("git", args, { cwd, encoding: "utf8", timeout: 30_000, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...GIT_ENV } });
+    return execFileSync("git", args, { cwd, encoding: "utf8", timeout: opts?.timeoutMs ?? 30_000, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...GIT_ENV } });
   } catch (e) {
     const err = e as NodeJS.ErrnoException & { status?: number | null; stderr?: Buffer | string };
     throw new GitExecError(err.message, err.code ?? err.status ?? null, String(err.stderr ?? ""));

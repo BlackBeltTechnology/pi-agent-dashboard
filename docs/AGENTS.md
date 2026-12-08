@@ -23,6 +23,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `code-quality.md` | Biome ratchet. Rules graduate one-way off→warn→error; cleanup lands first, severity flip second. CodeQL ratchet section. → see `code-quality.md.AGENTS.md` |
 | `codegraph-code-plane.md` | Code plane: CodeGraph federation (`codegraph-driver`/`-extension`/`-plugin`). Binary ladder, lifecycle, env knobs, diagram. See change: add-codegraph-code-plane. |
 | `codeql-baseline.json` | (repo root) CodeQL ratchet baseline; edit via `scripts/codeql-local.mjs`. → see `codeql-baseline.json.AGENTS.md` |
+| `context-manager.md` | Kernel. `PI_CONTEXT_MANAGER`/`context_manager.json` (off). States disabled/refused/active. `context_search`/`context_get`. `/context status` (read-only). `calibrate-floor.ts`. See change: context-manager-kernel. |
 | `context-mode-roi-report.md` | ROI analysis. context-mode MCP plugin vs kb extension. Verdict: trim not drop. → see `context-mode-roi-report.md.AGENTS.md` |
 | `context-mode-roi-report.pdf` | Rendered PDF of context-mode-roi-report.md. 13 pages. Built via document-converter facade (DOCX) + LibreOffice (DOCX→PDF). |
 | `craft-apps.md` | ArtCraft craft apps (13) headless via `pi-craft`. Provision `<CRAFT_HOME>/<app>/<v>/`;… → see `craft-apps.md.AGENTS.md` |
@@ -74,6 +75,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `pnpm-workspace.yaml` | (repo root) pnpm workspace + config source of truth (package.json `pnpm.*` ignored when this exists). → see `pnpm-workspace.yaml.AGENTS.md` |
 | `team-plugin.md` | Phase 1 AI Team. `packages/team-plugin` + `packages/team-app`. → see `team-plugin.md.AGENTS.md` |
 | `vendored-relay-refresh.md` | Operator page for the vendored Playwright relay: per-file provenance kinds, the non-reorderable fetch →… → see `vendored-relay-refresh.md.AGENTS.md` |
+| `vitest.budget-exclude.ts` | (repo root) Budget switch leaf module: exports `BUDGET_TEST_EXCLUDE` (`[]` when `RUN_BUDGET_TESTS=1`); re-exported by `vitest.workers.ts` → see `vitest.budget-exclude.ts.AGENTS.md` |
 | `vitest.workers.ts` | (repo root) Single source of truth for the vitest parallel worker target: exports `PARALLEL_MAX_WORKERS`, `BUDGET_TEST_EXCLUDE` → see `vitest.workers.ts.AGENTS.md` |
 | `settings-ux.md` | Settings rail groups + aliases, global-only shell, Save bar draft store, settings search, Folder settings route + menu, first-run setup derived steps. UI-only. See change: redesign-settings-ux-and-onboarding |
 | `provider-settings.md` | Providers env pane: detect, key-file, env PUT, masking, piReady. See change: add-provider-env-config |

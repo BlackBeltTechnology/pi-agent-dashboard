@@ -1,6 +1,7 @@
 /**
  * Denial-path cost and leak checks (change: add-access-grant-dialog, tasks
- * 10.43, 10.44; test-plan #P3, #P4; #P4's RSS bound: ladder-perf.budget.test.ts).
+ * 10.43, 10.44; test-plan #P3, #P4; the timed bounds of #P2, #P3, #S52 and #P4's RSS bound:
+ * ladder-perf.budget.test.ts).
  */
 import * as fs from "node:fs";
 import os from "node:os";
@@ -27,22 +28,15 @@ afterEach(() => {
   fs.rmSync(home, { recursive: true, force: true });
 });
 
-const p95 = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length * 0.95)] ?? 0;
-
 describe("#P3 ladder computation on the denial path", () => {
-  it("a denial 12 levels deep: p95 < 5 ms over 1000 iterations", async () => {
+  it("a denial 12 levels deep: repeated calls return the same ladder (timed copy: ladder-perf.budget.test.ts)", async () => {
     const deep = path.join(home, ...Array.from({ length: 12 }, (_, i) => `d${i}`));
     fs.mkdirSync(deep, { recursive: true });
     const first = await offeredAncestorLadder(deep, { homedir: home });
     expect(first.length).toBeGreaterThan(0);
-    const t: number[] = [];
-    for (let i = 0; i < 1000; i++) {
-      const s = performance.now();
-      const ladder = await offeredAncestorLadder(deep, { homedir: home });
-      t.push(performance.now() - s);
-      expect(ladder).toEqual(first);
+    for (let i = 0; i < 2; i++) {
+      expect(await offeredAncestorLadder(deep, { homedir: home })).toEqual(first);
     }
-    expect(p95(t)).toBeLessThan(5);
   });
 
   it("the cached boundary expires after the TTL, so a new repository is noticed", async () => {
@@ -89,7 +83,7 @@ describe("#P4 registry does not leak across settled entries", () => {
 });
 
 describe("#P2 a denial flood from one capability (task 10.57)", () => {
-  it("500 denials across 50 subjects: p95 added latency < 5 ms, <= 2 dialogs open, channel capped at 12 entries", async () => {
+  it("500 denials across 50 subjects: <= 2 dialogs open, channel capped at 12 entries (timed copy: ladder-perf.budget.test.ts)", async () => {
     const { AccessPlaneRegistry } = await import("../access-plane.js");
     const { GrantCoordinator } = await import("../grant-coordinator.js");
     const { createFilesystemPlane } = await import("../planes.js");
@@ -116,10 +110,8 @@ describe("#P2 a denial flood from one capability (task 10.57)", () => {
       fs.mkdirSync(d);
       return d;
     });
-    const t: number[] = [];
     const holds = [];
     for (let i = 0; i < 500; i++) {
-      const t0 = performance.now();
       holds.push(
         coordinator.onDenial(
           {
@@ -132,10 +124,8 @@ describe("#P2 a denial flood from one capability (task 10.57)", () => {
           true,
         ),
       );
-      t.push(performance.now() - t0);
     }
     const entries = coordinator.registry.list().filter((e) => e.channel === "sock-1");
-    expect(p95(t)).toBeLessThan(5);
     expect(maxOpen).toBeLessThanOrEqual(2);
     expect(entries.length).toBeLessThanOrEqual(GRANT_CHANNEL_MAX_ENTRIES);
     expect(coordinator.registry.snapshotStats().flooded["channel-share"] ?? 0).toBeGreaterThan(0);
@@ -143,7 +133,7 @@ describe("#P2 a denial flood from one capability (task 10.57)", () => {
   });
 });
 
-// fix-file-link-editor-routing 3b (test-plan #S52, G7): the write predicate inherits the read ladder's budget.
+// fix-file-link-editor-routing 3b (test-plan #S52, G7): the write predicate's cost (timed copy: ladder-perf.budget.test.ts).
 describe("#S52 write-mode containment cost", () => {
   afterEach(() => {
     delete process.env.PI_ACCESS_GRANTS_STORE;
@@ -151,7 +141,7 @@ describe("#S52 write-mode containment cost", () => {
     __resetPathDenials();
   });
 
-  it("evaluateContainment(action:'write') on a 12-deep path with 200 mixed grants: p95 < 5 ms over 1000 iterations", async () => {
+  it("evaluateContainment(action:'write') on a 12-deep path with 200 mixed grants admits the covering grant", async () => {
     process.env.PI_ACCESS_GRANTS_STORE = path.join(home, "grants.json");
     __resetAccessGrants();
     __resetPathDenials();
@@ -170,14 +160,6 @@ describe("#S52 write-mode containment cost", () => {
     fs.writeFileSync(target, "x");
     recordGrant({ subject: granted, mode: "write", now: 9_999 });
 
-    expect((await evaluateContainment(target, [cwd], { site: "perf", action: "write" })).allowed).toBe(true); // warm
-    const t: number[] = [];
-    for (let i = 0; i < 1000; i++) {
-      const s = performance.now();
-      const d = await evaluateContainment(target, [cwd], { site: "perf", action: "write" });
-      t.push(performance.now() - s);
-      expect(d.allowed).toBe(true);
-    }
-    expect(p95(t)).toBeLessThan(5);
+    expect((await evaluateContainment(target, [cwd], { site: "perf", action: "write" })).allowed).toBe(true);
   });
 });

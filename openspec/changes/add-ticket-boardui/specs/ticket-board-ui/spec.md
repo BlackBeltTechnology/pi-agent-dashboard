@@ -31,11 +31,22 @@ The board route SHALL mount `<EmbeddedApp>` with `projectScope: {type: "tix-tick
 - **THEN** `<EmbeddedApp>` SHALL render its "Not available for this folder" state
 
 ### Requirement: Folder menu entry
-The folder menu of a ticket folder SHALL offer "Open ticket board", opening the board route.
+The folder menu of a ticket folder SHALL offer "Open ticket board", opening the board route. The item SHALL follow the sidebar entry's visibility, so it is absent wherever the entry is not rendered.
 
 #### Scenario: Open from the folder menu
 - **WHEN** the user picks "Open ticket board" in a ticket folder's menu
 - **THEN** the board route of that folder SHALL open
+
+### Requirement: Off per folder
+The board SHALL be switched off per folder only through the existing card-section row `pill-ticket-boardui` (Directory Settings › Session cards; plugin display name "Tickets", so the row reads "Tickets pill"). When that row resolves to hidden for a folder, the sidebar entry and the "Open ticket board" folder-menu item SHALL NOT render, and the board route SHALL show "The ticket board is off for this folder" with a control opening that folder's Session cards settings, instead of the board.
+
+#### Scenario: Hidden in a folder
+- **WHEN** `pill-ticket-boardui` is set to Hide in judo-ng's Directory Settings
+- **THEN** judo-ng SHALL show no Tickets entry and no "Open ticket board" item, and other ticket folders SHALL be unchanged
+
+#### Scenario: Deep link while off
+- **WHEN** the user opens `/folder/<judo-ng>/tickets` while the row is hidden for judo-ng
+- **THEN** the page SHALL show the off notice and a control opening judo-ng's Session cards settings, and no `/board` request SHALL be made
 
 ### Requirement: Columns from the workflow
 The board SHALL render one column per `workflow.states` entry in configured order. Column headers SHALL use `workflow.labels.<state>` when configured, else the state key. The first `done`-category state SHALL show only tickets whose `resolved` UTC date is on or after today's UTC date minus 14 days; a done ticket with an empty `resolved` counts as older. One "Show closed" toggle SHALL request `closed=1` and reveal both the older done tickets and every later `done`-category state. The plugin SHALL contain no project-specific state, type, relation or field names.
@@ -62,6 +73,24 @@ Each card SHALL show key, title, type and priority badges, the assignee name, th
 #### Scenario: Label chips
 - **WHEN** a ticket has labels `to-be-revised`, `ux`, `backend` and `infra`
 - **THEN** its card SHALL show 3 label chips and "+1"
+
+### Requirement: Status tones
+Each column header SHALL be a status pill holding the category glyph and the header text, toned by `workflow.tones.<state>` when configured, else by the state's category (`todo` neutral, `in-progress` info, `done` success). The column SHALL carry a top rule in that tone, and the detail panel's status pill SHALL use the same tone.
+
+#### Scenario: Tones configured
+- **WHEN** `workflow.tones` maps `blocked` to `error`
+- **THEN** the `blocked` column header pill and top rule SHALL use the error tone
+
+#### Scenario: No tones
+- **WHEN** `workflow.tones` is absent and `blocked` is in the `in-progress` category
+- **THEN** the `blocked` column header SHALL use the info tone
+
+### Requirement: Priority tones
+The priority badge on cards and in the detail panel's Priority field SHALL be toned by the priority's position in `priorities`, split into four equal bands from highest: error, warning, info, neutral. Each band SHALL show its own chevron glyph next to the priority word, so colour is never the only signal. A priority missing from `priorities` SHALL stay untoned.
+
+#### Scenario: Priority bands
+- **WHEN** `priorities` is `blocker, critical, major, moderate, minor, trivial`
+- **THEN** `blocker` and `critical` badges SHALL use the error tone, `major` warning, `moderate` and `minor` info, and `trivial` neutral
 
 ### Requirement: Read-only interaction
 The board SHALL offer no control that changes a ticket: cards are not draggable and no move, claim, comment, reorder, create or edit action exists. The detail panel SHALL show a "Commands" block with the `tix` commands for the ticket (`tix move <KEY> <state>`, `tix claim <KEY>`, `tix note <KEY> "<text>"`, `tix edit <KEY>`, where `<text>` and `<reason>` are placeholders to replace), each with a copy button and no run button. Only commands `tix` accepts for the ticket's current status SHALL be offered: `tix move` only to states reachable by a configured `workflow.transitions` edge from that status, with `--reason "<reason>"` when the target state has no outgoing transitions, and `tix claim` only while the status is `workflow.initial`, the ticket is unassigned and the workflow has exactly one start state. A `move` command SHALL be offered only for states matching `^[a-z][a-z0-9_-]*$`.
@@ -91,7 +120,7 @@ The board SHALL offer no control that changes a ticket: cards are not draggable 
 - **THEN** the client SHALL have sent only `GET` requests to `/api/plugins/ticket-boardui/`
 
 ### Requirement: Filters in the URL
-The filter bar SHALL filter by text (key or title), assignee, component, module, type, priority and label. Filter state SHALL live in the URL query. There SHALL be no "Mine" shortcut in v1.
+The filter bar SHALL filter by text (key or title), status, assignee, component, module, type, priority and label. Filter state SHALL live in the URL query. There SHALL be no "Mine" shortcut in v1.
 
 #### Scenario: Shared filter link
 - **WHEN** a user opens `/folder/<encodedCwd>/tickets?module=judo-tatami&priority=high`
@@ -100,6 +129,17 @@ The filter bar SHALL filter by text (key or title), assignee, component, module,
 #### Scenario: Own tickets via the assignee filter
 - **WHEN** a user opens `/folder/<encodedCwd>/tickets?assignee=ada`
 - **THEN** only tickets assigned to `ada` SHALL be shown, and the filter bar SHALL offer no "Mine" control
+
+### Requirement: Status filter
+The status filter SHALL offer every `workflow.states` entry in configured order, shown with its header text and tone, including states with no tickets. Choosing statuses SHALL narrow the board to those columns in configured order. Choosing a `done`-category state after the first one SHALL turn "Show closed" on.
+
+#### Scenario: Two statuses
+- **WHEN** a user opens `/folder/<encodedCwd>/tickets?status=in-review&status=blocked`
+- **THEN** only the `in-review` and `blocked` columns SHALL be shown, in configured order, and the filter bar SHALL show both as active filters
+
+#### Scenario: Wont fix turns Show closed on
+- **WHEN** "Show closed" is off and the user chooses `cancelled`, a `done`-category state after `done`
+- **THEN** "Show closed" SHALL turn on and the `cancelled` column SHALL be shown
 
 ### Requirement: Filter semantics
 Different filters SHALL combine with AND. A filter key repeated in the URL (`label=a&label=b`) SHALL match any of its values. The text filter SHALL match a case-insensitive substring of the key or the title. A URL value that matches no ticket SHALL stay shown as an active filter with zero results.
@@ -117,7 +157,7 @@ Different filters SHALL combine with AND. A filter key repeated in the URL (`lab
 - **THEN** the filter bar SHALL show that filter active and the board SHALL show zero tickets
 
 ### Requirement: Detail panel
-The detail panel SHALL render the sections of the `tix show` result it recognises (description and comments through the `ui:markdown-content` primitive, history, relations grouped by configured direction, linked openspec changes opening on the OpenSpec board, PRs and commits, attachments), the card fields for anything missing, and the `tix` version. Every other ticket string SHALL render as escaped text.
+The detail panel SHALL render the `tix show` sections it recognises and SHALL NOT depend on any beyond the title and description: description and comments through `ui:markdown-content`, history, relations grouped by configured direction, linked openspec changes opening on the OpenSpec board, PRs and commits, attachments. It SHALL show the card fields for anything missing and the `tix` version. Every other ticket string SHALL render as escaped text.
 
 #### Scenario: Ticket markdown is sanitized
 - **WHEN** a ticket description contains `<script>` or an `onerror` attribute
@@ -126,6 +166,10 @@ The detail panel SHALL render the sections of the `tix show` result it recognise
 #### Scenario: Partial show result
 - **WHEN** the `tix show` result lacks a comments section
 - **THEN** the panel SHALL render the other sections and show the comment count from the card
+
+#### Scenario: Unrecognised section shape
+- **WHEN** the `tix show` result carries `history` in a shape the panel does not recognise
+- **THEN** the panel SHALL render the title, the description, every recognised section and the card fields, omit `history`, and show no error
 
 ### Requirement: Safe links
 Links in the detail panel SHALL be clickable only for `http:` and `https:`; Git LFS attachment paths (`attachments/<id>-<name>`) and repository references SHALL render as copyable text; any other scheme SHALL render as plain text.
@@ -156,6 +200,13 @@ With a `detailError` the panel SHALL show the card fields and a matching hint: r
 #### Scenario: tix missing hint
 - **WHEN** the detail response carries `detailError: "tix_missing"`
 - **THEN** the panel SHALL show the card fields and a hint to reinstall or update the dashboard
+
+### Requirement: Partial detail
+When a `detail_too_large` response carries `partial`, the panel SHALL show, before the card fields, a warning that the ticket is too large to show everything here, naming what is shown and what is not, with the copyable command `tix show <KEY>`. It SHALL then render the partial `show` sections, marking a cut description ("first N of M characters"), fewer comments than the total ("latest N of M") and each shortened comment.
+
+#### Scenario: Partial too-large ticket
+- **WHEN** the response carries `detail_too_large` and `partial` with a description cut at 15,979 of 29,116 characters and 2 of 2 comments
+- **THEN** the panel SHALL show the warning first, the description with "first 15,979 of 29,116 characters", both comments, and history, OpenSpec changes, pull requests, commits and attachments named as not shown
 
 ### Requirement: Newer format banner
 When `/board` carries `formatTooNew`, the board SHALL show one banner asking to update the dashboard, and the read-error list SHALL NOT name the newer-format files.

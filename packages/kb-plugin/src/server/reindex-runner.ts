@@ -4,7 +4,7 @@
  * `run()`, which executes the indexing core on ONE worker per folder — or on the main thread when the
  * kill-switch is set or the worker fails to load.
  *
- * Lifecycle (host shape follows packages/kb-extension/src/query-worker-host.ts, injectable `workerFactory`
+ * Lifecycle (host shape follows packages/kb/src/query-worker-host.ts, injectable `workerFactory`
  * like packages/server/src/auth/credential-key.ts):
  *  - worker → main messages: `ready` | `load-failed` | `progress` | `log` | `result` | `error` | `cancelled`;
  *    main → worker: `cancel`.

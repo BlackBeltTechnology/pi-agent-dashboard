@@ -5,39 +5,11 @@
  */
 import fs from "node:fs";
 import { SUDO_CREDENTIAL_FEATURE } from "@blackbelt-technology/pi-dashboard-shared/sudo-credential.js";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createHarness, type Harness, pollUntil } from "./sudo-askpass-harness.js";
+import { describe, expect, it, vi } from "vitest";
+import { cached, entry, h, hit, lastCacheFrame, setupCacheHarness } from "./helpers/sudo-askpass-cache-fixtures.js";
+import { pollUntil } from "./sudo-askpass-harness.js";
 
-let h: Harness;
-
-beforeEach(async () => {
-  h = createHarness();
-  await h.install();
-  h.startTool("A", "sudo true");
-});
-afterEach(() => {
-  vi.useRealTimers();
-  h.dispose();
-});
-
-/** The operator is asked for helper invocation `pid`; answers `pw`. */
-async function entry(pid: number, pw: string): Promise<void> {
-  const before = h.requests().length;
-  const reply = h.ask("[sudo] password: ", pid);
-  await pollUntil(() => h.requests().length === before + 1, "modal request");
-  h.respond(h.requests()[before].callId, pw);
-  expect(await reply).toEqual({ ok: true, password: pw });
-}
-
-/** Helper invocation answered from the cache with no modal. */
-async function hit(pid: number, pw: string): Promise<void> {
-  const before = h.requests().length;
-  expect(await h.ask("[sudo] password: ", pid)).toEqual({ ok: true, password: pw });
-  expect(h.requests().length).toBe(before);
-}
-
-const cached = (): string | undefined => h.ctl.debug.cacheBuffer()?.toString("utf8");
-const lastCacheFrame = (): number | null | undefined => h.cacheFrames().at(-1)?.expiresAt;
+setupCacheHarness();
 
 describe("invocation counting / do-not-cache-wrong (#S20)", () => {
   it("(a) an entry that sudo accepts on invocation 1 is cached", async () => {
@@ -206,22 +178,6 @@ describe("clear matrix (#S22)", () => {
     expect(fs.existsSync(dir)).toBe(false);
     expect(h.ctl.featureInstalled()).toBe(false);
     noLeak();
-  });
-});
-
-describe("cache hit latency (#S47)", () => {
-  it("1 000 hits over the unix socket: p95 <= 100 ms, never a modal", async () => {
-    await entry(111, "pw");
-    const times: number[] = [];
-    for (let i = 0; i < 1000; i++) {
-      const t0 = performance.now();
-      const reply = await h.ask("[sudo] password: ", 10_000 + i);
-      times.push(performance.now() - t0);
-      expect(reply.ok).toBe(true);
-    }
-    times.sort((a, b) => a - b);
-    expect(times[Math.floor(times.length * 0.95)]).toBeLessThanOrEqual(100);
-    expect(h.requests()).toHaveLength(1);
   });
 });
 

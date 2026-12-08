@@ -7,115 +7,45 @@
  * Covers test-plan #E11 (old bridge via REST), #E12 (plugin send + initial
  * prompt), #E14 (REST `/btw:inject` forwarded), #X8 (server restart), #X14
  * (bridge lost, wired), #X15 (bridge reconnect, wired), #X17 (capability only
- * after hydration) and #P2 (relay latency budget). Harness glue follows
+ * after hydration) and #P2 (relay delivery; the p95 latency bound lives in
+ * `btw-gate-senders.budget.test.ts`). Harness glue follows
  * `session-api.test.ts` (real bridge WS + REST) and
  * `event-wiring-preferences-before-initial-prompt.test.ts` (initial prompt).
  * See change: add-btw-side-thread (tasks 4.5, 4.6, 4.8, 4.10, 4.12, 4.13, 4.14, 4.15).
  */
-import { type BtwStateSnapshot, emptyBtwState } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
 import { sendPromptExplainingBtwRefusal } from "../btw-gate.js";
-import { createServer, type DashboardServer } from "../server.js";
-import { proofFetch, proofWebSocket } from "../test-support/local-credential-stamp.js";
+import type { DashboardServer } from "../server.js";
+import { proofFetch } from "../test-support/local-credential-stamp.js";
+import { type Bridge, createBtwGateHarness, running, tick } from "./helpers/btw-gate-harness.js";
 
+const h = createBtwGateHarness();
+const { connectBridge, connectBrowser, subscribe } = h;
 let server: DashboardServer;
 let httpPort: number;
 let piPort: number;
-const open: WebSocket[] = [];
 
 beforeAll(async () => {
-  server = await createServer({
-    port: 0, piPort: 0, host: "127.0.0.1", dev: true,
-    autoShutdown: false, shutdownIdleSeconds: 999, tunnel: false,
-  });
-  await server.start();
-  httpPort = server.httpPort()!;
-  piPort = server.piPort()!;
+  await h.start();
+  server = h.server;
+  httpPort = h.httpPort;
+  piPort = h.piPort;
 });
 
 afterAll(async () => {
-  await server.stop();
+  await h.stop();
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
-  for (const ws of open.splice(0)) {
-    try { ws.close(); } catch { /* */ }
-  }
+  h.closeSockets();
 });
-
-const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
 /** Poll with `setImmediate` only, so it keeps working while `setTimeout` is faked. */
 async function untilImmediate(pred: () => boolean, maxTurns = 5000): Promise<void> {
   for (let i = 0; i < maxTurns && !pred(); i++) await new Promise((r) => setImmediate(r));
   if (!pred()) throw new Error("untilImmediate: condition not met");
-}
-
-interface Bridge {
-  ws: WebSocket;
-  /** Inbound frames by type. */
-  got: Array<Record<string, any>>;
-  send(msg: Record<string, unknown>): void;
-  prompts(): Array<Record<string, any>>;
-  btwCommands(): Array<Record<string, any>>;
-}
-
-/** A fake bridge: registers `id` (optionally with capabilities / driver) and records what the server sends it. */
-async function connectBridge(id: string, extra: Record<string, unknown> = {}): Promise<Bridge> {
-  const ws = new WebSocket(`ws://127.0.0.1:${piPort}`);
-  open.push(ws);
-  const got: Array<Record<string, any>> = [];
-  ws.on("message", (raw) => {
-    try { got.push(JSON.parse(String(raw))); } catch { /* */ }
-  });
-  await new Promise<void>((resolve, reject) => {
-    ws.on("open", () => resolve());
-    ws.on("error", reject);
-  });
-  ws.send(JSON.stringify({ type: "session_register", sessionId: id, cwd: `/tmp/${id}`, source: "cli", ...extra }));
-  ws.send(JSON.stringify({ type: "replay_complete", sessionId: id }));
-  await vi.waitFor(() => expect(server.sessionManager.get(id)).toBeDefined());
-  await tick(80);
-  return {
-    ws,
-    got,
-    send: (m) => ws.send(JSON.stringify(m)),
-    prompts: () => got.filter((m) => m.type === "send_prompt"),
-    btwCommands: () => got.filter((m) => m.type === "btw_command"),
-  };
-}
-
-interface Browser {
-  ws: WebSocket;
-  got: Array<Record<string, any>>;
-  send(msg: Record<string, unknown>): void;
-  btw(): Array<Record<string, any>>;
-}
-
-async function connectBrowser(): Promise<Browser> {
-  const ws = proofWebSocket(`ws://127.0.0.1:${httpPort}/ws`);
-  open.push(ws);
-  const got: Array<Record<string, any>> = [];
-  ws.on("message", (raw) => {
-    try { got.push(JSON.parse(String(raw))); } catch { /* */ }
-  });
-  await new Promise<void>((resolve, reject) => {
-    ws.on("open", () => resolve());
-    ws.on("error", reject);
-  });
-  return {
-    ws,
-    got,
-    send: (m) => ws.send(JSON.stringify(m)),
-    btw: () => got.filter((m) => m.type === "btw_state" || m.type === "btw_delta"),
-  };
-}
-
-async function subscribe(b: Browser, sessionId: string) {
-  b.send({ type: "subscribe", sessionId });
-  await tick(100);
 }
 
 const postPrompt = (id: string, text: string) =>
@@ -130,12 +60,6 @@ const feedback = (sid: string) =>
     .getEvents(sid, 1)
     .map((e) => e.event as { eventType: string; data: { message?: string } })
     .filter((e) => e.eventType === "command_feedback");
-
-const running = (turnId = "T", partial = "abc", seq = 3): BtwStateSnapshot => ({
-  ...emptyBtwState(),
-  busy: true,
-  inFlight: { turnId, kind: "turn", question: "why?", partial, seq, startedAt: 1 },
-});
 
 describe("btw gate — non-browser senders", () => {
   it("E11: old bridge (no capabilities) — REST `/btw hello` is refused, nothing forwarded; plain `hello` still is", async () => {
@@ -189,7 +113,7 @@ describe("btw gate — non-browser senders", () => {
     const cwd = "/tmp/e12-initial";
     expect(server.pendingInitialPromptRegistry.enqueue(cwd, "/btw hi")).toBe(true);
     const ws = new WebSocket(`ws://127.0.0.1:${piPort}`);
-    open.push(ws);
+    h.track(ws);
     const inbound: Array<Record<string, any>> = [];
     ws.on("message", (raw) => {
       try { inbound.push(JSON.parse(String(raw))); } catch { /* */ }
@@ -297,35 +221,22 @@ describe("btw relay — through the real server", () => {
     expect(server.browserGateway.btwRelay.getState("x15")?.inFlight).toMatchObject({ partial: "abcdefghi", seq: 9 });
   });
 
-  it("P2: p95 relay latency (bridge frame in → browser socket) < 50 ms over 1000 deltas", async () => {
+  it("P2: every relay delta reaches the browser socket in order; the relay accumulates the full partial (p95 bound: btw-gate-senders.budget.test.ts)", async () => {
     const bridge = await connectBridge("p2", { capabilities: { btw: 1 } });
     const browser = await connectBrowser();
     await subscribe(browser, "p2");
     bridge.send({ type: "btw_state", sessionId: "p2", state: { ...running("T", "", 0) } });
     await vi.waitFor(() => expect(browser.btw()).toHaveLength(1));
 
-    const sentAt = new Map<number, number>();
-    const latencies: number[] = [];
-    browser.ws.on("message", (raw) => {
-      const now = performance.now();
-      let m: any;
-      try { m = JSON.parse(String(raw)); } catch { return; }
-      if (m.type === "btw_delta") {
-        const t0 = sentAt.get(m.seq);
-        if (t0 !== undefined) latencies.push(now - t0);
-      }
-    });
-
     const N = 1000;
     for (let seq = 1; seq <= N; seq++) {
-      sentAt.set(seq, performance.now());
       bridge.send({ type: "btw_delta", sessionId: "p2", threadId: "th", turnId: "T", seq, delta: "x" });
       if (seq % 5 === 0) await tick(1); // streamed pace, not one synchronous burst
     }
-    await vi.waitFor(() => expect(latencies.length).toBe(N), { timeout: 10_000 });
-    latencies.sort((a, b) => a - b);
-    const p95 = latencies[Math.floor(N * 0.95) - 1]!;
-    expect(p95).toBeLessThan(50);
+    await vi.waitFor(() => expect(browser.btw().filter((m) => m.type === "btw_delta")).toHaveLength(N), { timeout: 10_000 });
+    expect(browser.btw().filter((m) => m.type === "btw_delta").map((m) => m.seq)).toEqual(
+      Array.from({ length: N }, (_, i) => i + 1),
+    );
     expect(server.browserGateway.btwRelay.getState("p2")?.inFlight?.partial).toBe("x".repeat(N));
   }, 30_000);
 });
@@ -333,7 +244,7 @@ describe("btw relay — through the real server", () => {
 /** Re-register an id on a NEW socket (the old one is gone) without waiting for a session record. */
 async function connectBridgeNoWait(id: string, extra: Record<string, unknown>): Promise<Bridge> {
   const ws = new WebSocket(`ws://127.0.0.1:${piPort}`);
-  open.push(ws);
+  h.track(ws);
   const got: Array<Record<string, any>> = [];
   ws.on("message", (raw) => {
     try { got.push(JSON.parse(String(raw))); } catch { /* */ }

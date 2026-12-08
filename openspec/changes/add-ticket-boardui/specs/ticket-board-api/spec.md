@@ -35,11 +35,15 @@ The plugin server SHALL register only `GET` routes. It SHALL NOT write, rename o
 - **THEN** `.git/index` SHALL keep its modification time
 
 ### Requirement: Board list from frontmatter
-`GET /api/plugins/ticket-boardui/board?cwd=` SHALL return the workflow (states in configured order, categories, `initial`, `transitions`, `labels` when configured) and cards built with the `ticket-cycle` format core from the frontmatter of `ticket.md`, `relations.md` and `comments.md`. The list SHALL NOT fold `events.jsonl` or read `index.md`.
+`GET /api/plugins/ticket-boardui/board?cwd=` SHALL return the workflow (states in configured order, categories, `initial`, `transitions`, `labels` and `tones` when configured) and cards built with the `ticket-cycle` format core from the frontmatter of `ticket.md`, `relations.md` and `comments.md`. It SHALL also return the configured `priorities` in configured order (highest first). The list SHALL NOT fold `events.jsonl` or read `index.md`.
 
 #### Scenario: Events are not read
 - **WHEN** the board list is built
 - **THEN** no `events.jsonl` and no `index.md` SHALL be opened
+
+#### Scenario: Priorities and tones returned
+- **WHEN** `config.yaml` lists `priorities: [blocker, critical, major, moderate, minor, trivial]` and `workflow.tones: {blocked: error}`
+- **THEN** `/board` SHALL return `priorities` in that order and `workflow.tones.blocked` SHALL be `"error"`
 
 ### Requirement: Card fields
 A card SHALL carry key, title, status, type, priority, assignee, `rank`, `created`, `resolved`, components, labels, `referenced_modules`, parent key, relation count and comment count.
@@ -156,6 +160,20 @@ When the bundled `tix` entry cannot be resolved, `tix` times out, or its output 
 #### Scenario: tix missing
 - **WHEN** the bundled `bin/tix.mjs` cannot be resolved
 - **THEN** the detail response SHALL carry `detailError: "tix_missing"` and the card fields of the ticket
+
+### Requirement: Too-large detail is partial
+With `detail_too_large` the response SHALL also carry `show` with the description, relations and comments read by the format core from `ticket.md`, `relations.md` and `comments.md`, never `events.jsonl`, and a `partial` object reporting the description's shown and total characters when cut, the comments shown and total, and the omitted sections (`history`, `changes`, `prs`, `commits`, `attachments`). When those files cannot be read, `show` and `partial` SHALL be absent.
+
+#### Scenario: Too-large ticket still shows its description
+- **WHEN** `tix show` for `T-1` exceeds the output cap and `T-1/ticket.md` holds a 29,116-character description and `comments.md` 25 comments
+- **THEN** the response SHALL carry `detailError: "detail_too_large"`, a description of at most 16,000 characters, the latest 20 comments, and `partial` with `description.total: 29116`, `comments: {shown: 20, total: 25}` and the five omitted sections
+
+### Requirement: Partial detail is capped
+A partial description SHALL be cut at the last line break before 16,000 characters, closing an open code fence. Only the latest 20 comments SHALL be included, each cut at the last line break before 4,000 characters and marked `shortened`.
+
+#### Scenario: Caps and an open code fence
+- **WHEN** the partial description would end inside a ``` block and `comments.md` holds a 9,000-character comment among 25
+- **THEN** the description SHALL end with a closing fence, the latest 20 comments SHALL be included, and the long one SHALL be cut before 4,000 characters with `shortened: true`
 
 ### Requirement: Live updates
 The server SHALL watch `<cwd>/tickets/` recursively for every folder with an index that holds a watch slot (see "Watch count is capped"), re-parse only the tickets whose files changed after a trailing 250 ms debounce (restarted by each event, flushed at the latest 750 ms after the window's first event), ignore `.lock` and temp files, and broadcast one `{type: "ticket_board_changed", cwd, keys}` message per debounce window carrying no ticket content. A change to `config.yaml` or any other file not inside a ticket folder (except `.lock` and `*.tix-tmp`), an event without a filename, or more than 200 changed keys in one window, SHALL rebuild the index and broadcast `keys: "*"`.

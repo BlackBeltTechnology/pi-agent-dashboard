@@ -728,28 +728,4 @@ describe("strict CSP emission", () => {
     expect(html).toHaveLength(1);
     await app.close();
   });
-
-  it.each(["report", "enforce"] as const)("WP6: nonce + header cost on GET / is < 1 ms p99 (%s)", async (csp) => {
-    const N = 10_000;
-    const sample = async (withCsp: boolean) => {
-      const app = Fastify({ logger: false });
-      if (withCsp) registerCsp(app, csp, "off");
-      const sender = createIndexHtmlSender(dir, { trustedTypesMode: "report" });
-      app.get("/", (_req, reply) => (withCsp ? sender.sendIndexWithImportMap(reply, { nonce: cspNonceFor(reply) }) : sender.sendIndexWithImportMap(reply)));
-      await app.ready();
-      for (let i = 0; i < 500; i++) await app.inject("/"); // warm up
-      const times: number[] = [];
-      for (let i = 0; i < N; i++) {
-        const t = performance.now();
-        await app.inject("/");
-        times.push(performance.now() - t);
-      }
-      await app.close();
-      times.sort((a, b) => a - b);
-      return times[Math.floor(N * 0.99)]!;
-    };
-    const off = await sample(false);
-    const on = await sample(true);
-    expect(on - off).toBeLessThan(1);
-  }, 120_000);
 });

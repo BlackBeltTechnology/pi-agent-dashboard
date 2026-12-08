@@ -2,15 +2,15 @@
 
 ### Requirement: Scaffold tickets
 
-`tix init --prefix <P>` SHALL create `tickets/` in the repository root from the package templates: `config.yaml` (with `prefix` set and no attachment configuration), `AGENTS.md` (from the guide template), `.frontmatter.yaml` (from the binding template), and `.schema/` holding byte-identical copies of the package's schemas. It SHALL refuse to run inside a submodule. It SHALL never overwrite an existing file under `tickets/` or the workflow file, and SHALL report every file it skipped.
+`tix init --prefix <P>` SHALL create `tickets/` in the repository root from the package templates: `config.yaml` (with `prefix` set and no attachment configuration), `AGENTS.md` (from the guide template), `.frontmatter.yaml` (from the binding template), and `.schema/` per the format's schema-copy rule. It SHALL refuse to run inside a submodule. It SHALL never overwrite an existing file under `tickets/` or the workflow file, and SHALL report every file it skipped.
 
 #### Scenario: Fresh repository
 - **WHEN** `tix init --prefix T` runs in a repository without `tickets/`
-- **THEN** `tickets/config.yaml` SHALL carry `prefix: T` and no `attachments` key, `tickets/.schema/` SHALL equal the package `schemas/` byte for byte, and `tix validate` SHALL pass on the result
+- **THEN** `tickets/config.yaml` SHALL carry `prefix: T` and no `attachments` key, `tickets/.schema/` SHALL hold exactly the files the binding lists plus `binding@1.json`, each equal to the package file byte for byte, `result.created` SHALL list every file written, `result.skipped` SHALL be empty, and `tix validate` SHALL pass on the result
 
 #### Scenario: Re-run keeps local edits
 - **WHEN** `tix init` runs again after `config.yaml` was edited
-- **THEN** `config.yaml` SHALL be unchanged and the result SHALL list it as skipped
+- **THEN** `config.yaml` SHALL be unchanged, `result.skipped` SHALL list it and `result.created` SHALL not
 
 #### Scenario: Inside a submodule
 - **WHEN** `tix init` runs with the cwd inside a submodule
@@ -30,11 +30,11 @@ On every run, `tix init` and `tix migrate` SHALL re-derive `frontmatter.searchab
 
 ### Requirement: Tool files ignored
 
-`tix init` SHALL ensure the repository root `.gitignore` contains the lines `tickets/.lock` and `tickets/**/.*.tix-tmp`, appending each only when absent.
+`tix init` SHALL ensure the repository root `.gitignore` contains the lines `tickets/.lock`, `tickets/**/.*.tix-tmp`, `tickets/**/.DS_Store` and `tickets/**/Thumbs.db`, appending each only when absent.
 
 #### Scenario: Idempotent ignore entries
 - **WHEN** `tix init` runs twice
-- **THEN** `.gitignore` SHALL contain each of the two lines exactly once
+- **THEN** `.gitignore` SHALL contain each of the four lines exactly once
 
 ### Requirement: Git LFS tracking for attachments
 
@@ -94,7 +94,7 @@ An existing `fetchexclude` whose comma list lacks the literal `tickets/**` SHALL
 
 ### Requirement: LFS URL is checked before it is written
 
-`tix init --lfs-url` SHALL accept only an absolute `https` URL, or `http` for a loopback host, without whitespace, control characters or `#;"\`, so the value cannot alter the committed `.lfsconfig`, else fail with `usage`. When `.lfsconfig` already holds a different `url`, `tix init` SHALL fail with `conflict` naming both URLs and write nothing; the same `url` again SHALL be a no-op.
+`tix init --lfs-url` SHALL accept only an absolute `https` URL, or `http` whose host is exactly `127.0.0.1`, `[::1]` or `localhost`, without whitespace, control characters or `#;"\`, so the value cannot alter the committed `.lfsconfig`, else fail with `usage`. When `.lfsconfig` already holds a different `url`, `tix init` SHALL fail with `conflict` naming both URLs and write nothing; the same `url` again SHALL be a no-op.
 
 #### Scenario: Unsafe URL rejected
 - **WHEN** `tix init --lfs-url $'https://lfs.example.com/x\n[core]'` runs
@@ -103,6 +103,10 @@ An existing `fetchexclude` whose comma list lacks the literal `tickets/**` SHALL
 #### Scenario: Plain http to a remote host
 - **WHEN** `tix init --lfs-url http://lfs.example.com/r.git/info/lfs` runs
 - **THEN** it SHALL fail with `usage` and leave `.lfsconfig` unchanged, while `http://127.0.0.1:8080/r.git/info/lfs` SHALL be accepted
+
+#### Scenario: Loopback host names
+- **WHEN** `tix init --lfs-url` runs with `http://localhost:8080/r.git/info/lfs`, `http://[::1]:8080/r.git/info/lfs` or `http://127.0.0.2:8080/r.git/info/lfs`
+- **THEN** the first two SHALL be accepted and `127.0.0.2` SHALL fail with `usage`
 
 #### Scenario: Conflicting existing URL
 - **WHEN** `.lfsconfig` holds `url = https://a.example.com/r.git/info/lfs` and `tix init --lfs-url https://b.example.com/r.git/info/lfs` runs
@@ -138,20 +142,36 @@ Unless `--no-ci`, `tix init` SHALL write `.github/workflows/tickets.yml` when ab
 
 #### Scenario: Existing workflow kept
 - **WHEN** `.github/workflows/tickets.yml` already exists
-- **THEN** `tix init` SHALL leave it unchanged and list it as skipped
+- **THEN** `tix init` SHALL leave it unchanged and list it in `result.skipped`
+
+### Requirement: Reindex push failure
+
+The push job SHALL try the fetch, reset, `tix index`, commit and push sequence at most three times; after the third failed push it SHALL pass with a `::warning::` annotation naming the failed reindex push.
+
+#### Scenario: Reindex push keeps failing
+- **WHEN** every push attempt of the push job is rejected
+- **THEN** the job SHALL exit 0 after the third attempt and print a `::warning::` line naming the failed reindex push
 
 ### Requirement: Schema migration
 
-`tix migrate [--to <N>]` SHALL migrate each frontmatter block, each `events.jsonl` line separately and `config.yaml` through the format core's `migrate(kind, value, from, to)`, re-derive, refresh `tickets/.schema/` and `.frontmatter.yaml`, and run `tix validate`. At the target version it SHALL change nothing. On failure it SHALL restore the tree.
+`tix migrate [--to <N>]` SHALL migrate each frontmatter block and `config.yaml` through the format core's `migrate(kind, value, from, to)`, SHALL never rewrite an `events.jsonl` line (the format keeps every `event@N` valid and up-converts on read), SHALL add the new `event@N` to the events rule, re-derive, refresh `tickets/.schema/` and `.frontmatter.yaml`, and run `tix validate`. At the target version it SHALL change nothing. On failure it SHALL restore the tree (see "Migration failure").
 
 #### Scenario: Already current
 - **WHEN** `tix migrate` runs on a tree whose files all carry `@1` and the package's latest is `@1`
-- **THEN** it SHALL succeed, report no change and leave every file byte-identical
+- **THEN** it SHALL succeed with `result.changed: false` and leave every file byte-identical, while a run that migrates files SHALL return `result.changed: true`
 
-#### Scenario: Mixed-version event lines
-- **WHEN** a test-only `event@2` step exists and `events.jsonl` holds lines of both versions
-- **THEN** `tix migrate --to 2` SHALL migrate only the `@1` lines and the tree SHALL validate
+#### Scenario: Event lines untouched
+- **WHEN** a test-only `event@2` exists and `tix migrate --to 2` runs on a tree whose `events.jsonl` lines are all `@1`
+- **THEN** every `events.jsonl` SHALL be byte-identical, the events rule SHALL list `event@1.json` and `event@2.json`, and the tree SHALL validate
 
 #### Scenario: Synthetic upgrade
 - **WHEN** the package registers a test-only `@2` step for `ticket` and `tix migrate --to 2` runs
-- **THEN** every `ticket.md` SHALL carry `schema: ticket/ticket@2`, `.schema/` SHALL contain `ticket@2.json`, and `tix validate` SHALL pass
+- **THEN** every `ticket.md` SHALL carry `schema: ticket/ticket@2`, `.schema/` SHALL contain `ticket@2.json` and no longer `ticket@1.json`, and `tix validate` SHALL pass
+
+### Requirement: Migration failure
+
+A failed `tix migrate` SHALL leave every file byte-identical to before and fail with `validation-failed` when a migration step or the final validation failed, or `io` for a filesystem error.
+
+#### Scenario: Failed migration is restored
+- **WHEN** `tix migrate --to 2` runs and a test-only `@2` step throws for one ticket, or a write fails with a filesystem error
+- **THEN** every file SHALL be byte-identical to before, and it SHALL fail with `validation-failed` naming the ticket, or `io` for the write failure

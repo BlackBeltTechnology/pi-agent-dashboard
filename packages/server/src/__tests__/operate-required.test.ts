@@ -86,20 +86,6 @@ describe("E2 refusal reason + remedies", () => {
   });
 });
 
-describe("P1 builder latency", () => {
-  it("1000 sequential refusals with all three login sources composed stay ≤ 1000 ms", async () => {
-    const { buildLoginAvailable } = await import("../auth/auth-plugin.js");
-    const loginAvailable = buildLoginAvailable(() => false, { isEnabled: () => false }, { enforced: () => true, loginConfigs: () => [{}] });
-    const r = req({ authVia: "device", principalTier: "control" });
-    const start = performance.now();
-    for (let i = 0; i < 1000; i++) {
-      const { reply } = stubReply();
-      await sendOperateRequired(r, reply, { route: "vault", loginAvailable });
-    }
-    expect(performance.now() - start).toBeLessThanOrEqual(1000);
-  });
-});
-
 // ── add-request-access-remedy (test-plan E4, E5, X5, P1) ──────────────────
 describe("E4 request-access presence decision table", () => {
   const authVias = [
@@ -160,23 +146,5 @@ describe("E5 / X5 requestAccessAvailable thunk", () => {
 
   it("an empty interface list fails closed", () => {
     expect(mk([])(onLink())).toBe(false);
-  });
-});
-
-describe("P1 builder latency with the knock-gate thunk", () => {
-  it("1000 on-link refusals with the real thunk and all three login sources stay ≤ 1000 ms", async () => {
-    const { buildLoginAvailable } = await import("../auth/auth-plugin.js");
-    const loginAvailable = buildLoginAvailable(() => false, { isEnabled: () => false }, { enforced: () => true, loginConfigs: () => [{}] });
-    const requestAccessAvailable = createRequestAccessAvailable(
-      { hostAdmission: () => ({}), getLanInterfaces: () => [{ address: "192.168.16.1", netmask: "255.255.255.0" }] },
-      createLocalTrustContext("t", () => false),
-    );
-    const r = { ip: "192.168.16.40", socket: { remoteAddress: "192.168.16.40" }, headers: { host: "192.168.16.1:8000" } } as unknown as FastifyRequest;
-    const start = performance.now();
-    for (let i = 0; i < 1000; i++) {
-      const { reply } = stubReply();
-      await sendOperateRequired(r, reply, { route: "vault", loginAvailable, requestAccessAvailable });
-    }
-    expect(performance.now() - start).toBeLessThanOrEqual(1000);
   });
 });

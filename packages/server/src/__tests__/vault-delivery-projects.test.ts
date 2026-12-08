@@ -1,19 +1,19 @@
 /**
  * Hub side of the project picker: `listOpenProjects()` outcomes, recording of
- * resolved projects (throttled, failure-isolated) and the fan-out budget.
+ * resolved projects (throttled, failure-isolated) and the fan-out outcome; its `< 5 s` push bound is in `vault-delivery-projects.budget.test.ts`.
  * See change: retro-ux-credential-vault (test-plan E7, P1, X8).
  */
 
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { VaultSnapshotMessage, VaultSyncRequestMessage } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
+import type { VaultSnapshotMessage, } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 import { normalizeOrigin } from "@blackbelt-technology/pi-dashboard-shared/vault-project-key.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UNATTRIBUTED_REMOTE } from "../session/session-origin.js";
-import { createVaultDeliveryHub, type VaultDeliveryHubDeps } from "../vault/vault-delivery-hub.js";
 import { createVaultProjects } from "../vault/vault-projects.js";
 import { createVaultStore, type VaultStore } from "../vault/vault-store.js";
+import { makeMkHub, req } from "./helpers/vault-hub-kit.js";
 import { testVaultCodec } from "./helpers/vault-test-codec.js";
 
 let dir: string;
@@ -24,30 +24,7 @@ let tls: boolean;
 let origins: Record<string, { local: boolean; deviceId?: string }>;
 const disconnected = new Set<string>();
 
-const mkHub = (extra: Partial<VaultDeliveryHubDeps> = {}) =>
-  createVaultDeliveryHub({
-    store,
-    getOrigin: (id) => origins[id],
-    send: (sessionId, msg) => { sent.push({ sessionId, msg: msg as VaultSnapshotMessage }); return true; },
-    isDeliveryEnabled: () => enabled,
-    getGraceHours: () => 24,
-    // `tls` stands for "this remote device's bridge is on a proven TLS channel" (prove-vault-bridge-tls).
-    getChannel: (id) =>
-      origins[id]?.local
-        ? { admission: "unix", provenTls: false, ticketTls: false }
-        : origins[id]?.deviceId && origins[id]?.deviceId !== UNATTRIBUTED_REMOTE
-          ? { admission: "device-ticket", provenTls: tls, ticketTls: tls, ticketDeviceId: origins[id]?.deviceId }
-          : { admission: "local-ticket", provenTls: tls, ticketTls: tls },
-    getDeviceTrust: () => "eligible",
-    isTlsBridgesLive: () => true,
-    isSessionConnected: (id) => !disconnected.has(id),
-    pushDelayMs: 10,
-    ...extra,
-  });
-
-const req = (sessionId: string, over: Partial<VaultSyncRequestMessage> = {}): VaultSyncRequestMessage => ({
-  type: "vault_sync_request", sessionId, cwd: "/work/p", tracked: [], reason: "connect", certValidation: "enforced", ...over,
-});
+const mkHub = makeMkHub(() => ({ store, sent, enabled, tls, origins, disconnected }));
 
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "vault-hub-projects-"));
@@ -150,7 +127,7 @@ describe("recording", () => {
 });
 
 describe("P1 fan-out budget", () => {
-  it("200 sessions across 200 projects: no repeat writes, every push sends 200 snapshots in < 5 s", async () => {
+  it("200 sessions across 200 projects: no repeat writes, every push sends 200 snapshots (the < 5 s bound is timed in vault-delivery-projects.budget.test.ts)", async () => {
     let clock = Date.UTC(2026, 9, 13, 12, 0, 0);
     const file = path.join(dir, "vault-projects.json");
     const projects = createVaultProjects({ file, now: () => clock });
@@ -169,9 +146,7 @@ describe("P1 fan-out budget", () => {
 
     const push = async () => {
       const before = sent.length;
-      const t = performance.now();
       await hub.pushNow();
-      expect(performance.now() - t).toBeLessThan(5_000);
       expect(sent.length - before).toBe(200);
     };
     await push();

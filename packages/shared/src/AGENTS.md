@@ -49,20 +49,20 @@ Files in this directory. One row per source file.
 | `bind-reachability.ts` | Bind-vs-trust reachability: the ONE predicate + well-known-range table, imported by both client and server so… → see `bind-reachability.ts.AGENTS.md` |
 | `boot-state.ts` | Exit-intent vocabulary for the server boot record. Exports `ExitIntent`… → see `boot-state.ts.AGENTS.md` |
 | `bridge-register.ts` | Shared bridge registration: `findBundledExtension(baseDir)` + `registerBridgeExtension(path)`;… → see `bridge-register.ts.AGENTS.md` |
-| `browser-protocol.ts` | Server↔Browser WebSocket message contracts: `ServerToBrowserMessage`/`BrowserToServerMessage` unions + payload types. → see `browser-protocol.ts.AGENTS.md` |
+| `browser-protocol.ts` | Server↔Browser WebSocket message contracts… → see `browser-protocol.ts.AGENTS.md` |
 | `btw.ts` | `/btw` → see `btw.ts.AGENTS.md` |
 | `canonical-subject.ts` | Access-subject canonical form + containment (moved from server). → see `canonical-subject.ts.AGENTS.md` |
 | `canvas-server-declare.ts` | Announced-server validators. |
-| `card-sections.ts` | Session-card section visibility model: `CARD_SECTION_IDS`, `CardSectionPrefs`, per-plugin block ids, focus-mode profile, `resolveCardSectionVisible`. → see `card-sections.ts.AGENTS.md` |
-| `changelog-types.ts` | `ChangelogBullet` / `Release` / `Response` types for parsed… → see `changelog-types.ts.AGENTS.md` |
+| `card-sections.ts` | Session-card section visibility model: `CARD_SECTION_IDS`… → see `card-sections.ts.AGENTS.md` |
+| `changelog-types.ts` | `ChangelogBullet` / `Release` / `Response` types for parsed CHANGELOG.md responses. See change: pi-update-whats-new-panel. |
 | `config.ts` | Dashboard config loader: `loadConfig()`/`ensureConfig()` read `~/.pi/dashboard/config.json` via… → see `config.ts.AGENTS.md` |
 | `containment-guard.ts` | `containmentAllows(decision, resolved)`: sync, strict-equality path-bound predicate over the branded… → see `containment-guard.ts.AGENTS.md` |
 | `credential-detect.ts` | Detects configured LLM-provider credential. `hasAnyProviderCredential(homeDir?)` OR-merges… → see `credential-detect.ts.AGENTS.md` |
-| `credential-encryption.ts` | Import-free leaf. Keychain `CREDENTIAL_KEYCHAIN_SERVICE`/`_ACCOUNT`, `DATA_KEY_FILE_ENV`, `CredentialFileId`,… → see `credential-encryption.ts.AGENTS.md` |
+| `credential-encryption.ts` | Import-free leaf: keychain + data-key constants. → see `credential-encryption.ts.AGENTS.md` |
 | `cwd-guard.ts` | Plugin cwd guard: `isAllowedCwd`, async `admitCwd`. → see `cwd-guard.ts.AGENTS.md` |
 | `dashboard-paths.ts` | Single-source path helpers for dashboard runtime dirs. `getDashboardConfigDir` → `~/.pi/dashboard/`. → see `dashboard-paths.ts.AGENTS.md` |
 | `dashboard-starter.ts` | Identifies dashboard launcher. `DashboardStarter` = `Bridge` | `Standalone` | `Electron`. → see `dashboard-starter.ts.AGENTS.md` |
-| `diff-types.ts` | Session file-diff API types. `EditOperation`, `FileChangeEvent`, `FileDiffEntry`, `SessionDiffResponse`… → see `diff-types.ts.AGENTS.md` |
+| `diff-types.ts` | Session file-diff API types. → see `diff-types.ts.AGENTS.md` |
 | `custom-event-groups.ts` | Browser-safe types + shipped defaults for custom chat row groups. → see `custom-event-groups.ts.AGENTS.md` |
 | `custom-event-groups-store.ts` | Node-side store for `~/.pi/dashboard/custom-event-groups.json`. → see `custom-event-groups-store.ts.AGENTS.md` |
 | `display-name.ts` | Display-name sanitising… → see `display-name.ts.AGENTS.md` |
@@ -70,14 +70,14 @@ Files in this directory. One row per source file.
 | `doctor-core.ts` | Pure detection core. Types `DoctorCheck` / `DoctorReport` / `DoctorSection` (6:… → see… → see `doctor-core.ts.AGENTS.md` |
 | `electron-restart.ts` | `ELECTRON_RESTART_EXIT_CODE` (75) + `restartsViaElectron(env)` (Electron starter +… → see `electron-restart.ts.AGENTS.md` |
 | `enabled-models-match.ts` | `enabledModels` matching shared by the bridge extension and the pi settings scope editor:… → see `enabled-models-match.ts.AGENTS.md` |
-| `event-forward-declaration.ts` | Contract for plugin forward declarations. Exports `REGISTER_EVENT_FORWARD_CHANNEL`, `BRIDGE_READY_CHANNEL`,… → see `event-forward-declaration.ts.AGENTS.md` |
+| `event-forward-declaration.ts` | Contract for plugin forward declarations. → see `event-forward-declaration.ts.AGENTS.md` |
 | `forbidden-subjects.ts` | Never-grantable subjects (moved from server). → see `forbidden-subjects.ts.AGENTS.md` |
 | `instance-directory.ts` | `listLocalInstances()` / `resolveInstanceRef()` / `formatInstanceLine()` — enumerates `gateway-*.sock` under… → see `instance-directory.ts.AGENTS.md` |
 | `launcher-origin.ts` | Loopback-host-on-configured-port predicate `isLauncherOrigin`. → see `launcher-origin.ts.AGENTS.md` |
 | `live-server.ts` | Pure browser-safe live-server SSRF boundary. `validateLiveTarget({host,port,label})` — loopback-only… → see `live-server.ts.AGENTS.md` |
 | `plugin-mcp-denylist.ts` | Registry of manifest `mcpDenylist` rows (own prefix, reason); loader fills, MCP reads. See change: externalize-flows-and-subagents. |
 | `preview-origins.ts` | `liveServer.previewOrigins` parse+validate. → see `preview-origins.ts.AGENTS.md` |
-| `file-kind.ts` | Pure browser-safe viewer classifier. `fileKind(absPath, sniff?)` → `{ kind, mimeType, viewer, editable }`. → see `file-kind.ts.AGENTS.md` |
+| `file-kind.ts` | Pure browser-safe viewer classifier. → see `file-kind.ts.AGENTS.md` |
 | `git-worktree-helpers.ts` | Pure worktree helpers shared by server + client. `slugifyBranch(branch)` → fs-safe slug; `localNameOf(ref)`… → see `git-worktree-helpers.ts.AGENTS.md` |
 | `grammar-types.ts` | Wire contract for composer grammar/spell check (client↔server).… → see `grammar-types.ts.AGENTS.md` |
 | `heap-flags.ts` | V8 heap flag plumbing (pure strings): `maxOldSpaceFlag`, `buildSessionHeapArgs`, `HEAP_FLAG_MARKER_ENV`. → see `heap-flags.ts.AGENTS.md` |
@@ -85,17 +85,17 @@ Files in this directory. One row per source file.
 | `host-admission.ts` | Browser-safe host-admission primitives shared by the server gate and the Settings editor.… → see `host-admission.ts.AGENTS.md` |
 | `host-port.ts` | Dependency-free `formatHostPort(host,port)` (brackets IPv6) + `normalizeHostKey` (lowercase, strip brackets +… → see `host-port.ts.AGENTS.md` |
 | `host-pressure.ts` | Host-pressure thresholds, ONE source of truth. Exports `HOST_PRESSURE_DEGRADED_MS` (35_000),… → see `host-pressure.ts.AGENTS.md` |
-| `index.ts` | Barrel re-exports for cumbersome symbols. Re-exports `doctor-core.js`, `node-version.js`, `ViewTarget` type,… → see `index.ts.AGENTS.md` |
+| `index.ts` | Barrel re-exports for cumbersome symbols. → see `index.ts.AGENTS.md` |
 | `launch-source-types.ts` | `LaunchSource` discriminated union for Electron server layout. → see `launch-source-types.ts.AGENTS.md` |
-| `legacy-managed-dir.ts` | `detectLegacyManagedDir({ homedir? })`. Returns `{present:false}` or `{present:true, path, pkgCount,… → see `legacy-managed-dir.ts.AGENTS.md` |
-| `local-credential-proof.ts` | Pure local credential proof primitive: `mintProof`/`parseProof`/`canonicalBinding`/counter-proof/`localDialHost`. → see `local-credential-proof.ts.AGENTS.md` |
+| `legacy-managed-dir.ts` | `detectLegacyManagedDir({ homedir? })`. → see `legacy-managed-dir.ts.AGENTS.md` |
+| `local-credential-proof.ts` | Pure local credential proof primitive… → see `local-credential-proof.ts.AGENTS.md` |
 | `local-proof-signal.ts` | `LOCAL_PROOF_REQUIRED = "required"` + `HealthLocalProofField`: the additive `/api/health` field. → see `local-proof-signal.ts.AGENTS.md` |
 | `loopback-host.ts` | `isLoopbackHost(host)`, `isLoopbackEndpoint(url)`. One loopback predicate (localhost, 127/8, ::1,… → see `loopback-host.ts.AGENTS.md` |
 | `md-table-cell.ts` | GFM cell escape. → see `md-table-cell.ts.AGENTS.md` |
-| `memory-limits.ts` | BROWSER-SAFE memory-limit types + defaults: `MemoryLimitsConfig`, `MIN_REPLAY_WINDOW` (100), `DEFAULT_MEMORY_L. → see `memory-limits.ts.AGENTS.md` |
+| `memory-limits.ts` | BROWSER-SAFE memory-limit types + defaults… → see `memory-limits.ts.AGENTS.md` |
 | `managed-paths.ts` | Single source of truth for managed install dir `~/.pi-dashboard/`. → see `managed-paths.ts.AGENTS.md` |
 | `model-catalogue.ts` | `catalogueRowToModelInfo(row)` maps a `GET /api/models` row to `ModelInfo` (no… → see `model-catalogue.ts.AGENTS.md` |
-| `model-id.ts` | First-slash model-id parser. `parseModelId(label)` → `{provider, modelId}`: provider = before first `/`,… → see `model-id.ts.AGENTS.md` |
+| `model-id.ts` | First-slash model-id parser. → see `model-id.ts.AGENTS.md` |
 | `mdns-discovery.ts` | mDNS `_pi-dashboard._tcp` advertise + discover. Identity-derived names `pi-dashboard-<id12>-<port>`, TXT… → see `mdns-discovery.ts.AGENTS.md` |
 | `models-json-reader.ts` | ONE shared pure reader for user-authored `~/.pi/agent/models.json`, consumed by BOTH registry paths… → see `models-json-reader.ts.AGENTS.md` |
 | `nav-intent.ts` | Navigation-intent wire types + `navIntentRequestFor(view)`. See change: harden-client-sinks. |
@@ -116,22 +116,22 @@ Files in this directory. One row per source file.
 | `path-containment.ts` | Boundary-correct `isPathInside(parent, child, platform?)` (sibling prefix `/repo-other` is NOT inside… → see `path-containment.ts.AGENTS.md` |
 | `pi-agent-settings-lock.ts` | NODE-ONLY pi `settings.json` lock + atomic write (`withPiSettingsLock`, `FsDeps.settingsPath`)… → see `pi-agent-settings-lock.ts.AGENTS.md` |
 | `pi-package-resolver.ts` | Walks `~/.pi/agent/settings.json#packages[]` + per-workspace `<cwd>/.pi/settings.json`. → see `pi-package-resolver.ts.AGENTS.md` |
-| `pi-settings-keys.ts` | `PI_MANAGED_SETTINGS_KEYS` (`defaultProvider`,`defaultModel`,`defaultThinkingLevel`) — pi `settings.json`… → see `pi-settings-keys.ts.AGENTS.md` |
+| `pi-settings-keys.ts` | `PI_MANAGED_SETTINGS_KEYS` pi settings key list. → see `pi-settings-keys.ts.AGENTS.md` |
 | `pi-path-compare.ts` | Mirror of pi 1.5 `pathsEqual` (resolve; case-insensitive on win32), injectable path module. → see `pi-path-compare.ts.AGENTS.md` |
 | `pi-settings-schema.ts` | Typed key schema of pi `settings.json` (52 keys); `migrateLegacyNotices` = pi replica:… → see `pi-settings-schema.ts.AGENTS.md` |
 | `pi-trust-live-query.ts` | Browser-safe wire types for `POST /api/pi-trust/query`. `validatePiTrustQueryBody` (body ≤8 KiB, cwd… → see `pi-trust-live-query.ts.AGENTS.md` |
 | `pi-trust-mirror-snapshot.ts` | Snapshot + trust-store readers shared by bridge and server. → see `pi-trust-mirror-snapshot.ts.AGENTS.md` |
 | `pi-trust-mirror-types.ts` | Browser-safe types: `MirrorSourceKind`, `MirrorIgnoreReason`, `MirrorWithheldReason`, `MIRROR_REASON_LABELS`,… → see `pi-trust-mirror-types.ts.AGENTS.md` |
-| `pi-trust-mirror.ts` | Dashboard-trust → pi mirror shared core. `piTrustKey(path,{home})` = pi's trust-store key (realpath∘resolve,… → see `pi-trust-mirror.ts.AGENTS.md` |
-| `pi-trust-resource-digest.ts` | Remote folder proof, Node-only. `trustResourceManifest(cwd,{home,signal})` async walk of pi's trust-requiring… → see `pi-trust-resource-digest.ts.AGENTS.md` |
+| `pi-trust-mirror.ts` | Dashboard-trust → pi mirror shared core. → see `pi-trust-mirror.ts.AGENTS.md` |
+| `pi-trust-resource-digest.ts` | Remote folder proof, Node-only. → see `pi-trust-resource-digest.ts.AGENTS.md` |
 | `pid-namespace.ts` | `buildPidNamespace(opts)`: single builder of pi pid-namespace report. → see `pid-namespace.ts.AGENTS.md` |
 | `plugin-bridge-register.ts` | Dual-write contract. `registerPluginBridge` writes BOTH `dashboardPluginBridges["dashboard-<id>"]` AND… → see `plugin-bridge-register.ts.AGENTS.md` |
-| `plugin-route-cwd.ts` | `admitRouteCwdParam(raw, {required, knownCwds, admitOptions})`: plugin-route cwd boundary — shape (non-string… → see `plugin-route-cwd.ts.AGENTS.md` |
+| `plugin-route-cwd.ts` | `admitRouteCwdParam` plugin-route cwd boundary. → see `plugin-route-cwd.ts.AGENTS.md` |
 | `preview-egress.ts` | → `preview-egress.ts.AGENTS.md` |
 | `project-name.ts` | Portable project-name rules + `isPortableProjectName` guard. → see `project-name.ts.AGENTS.md` |
 | `project-root.ts` | `hasProjectRootMarker(dir)`: the ONE `.git`/`.pi` project-root test (`.git` dir or worktree file, or `.pi`);… → see `project-root.ts.AGENTS.md` |
 | `prompt-answer.ts` | `encodePromptAnswer` (moved from client) + `validateQuestionAnswer`. → see `prompt-answer.ts.AGENTS.md` |
-| `protocol.ts` | Extension↔Server WebSocket protocol. `ExtensionToServerMessage` + `ServerToExtensionMessage` unions. → see `protocol.ts.AGENTS.md` |
+| `protocol.ts` | Extension↔Server WebSocket protocol. → see `protocol.ts.AGENTS.md` |
 | `provider-env-catalog.ts` | → see `provider-env-catalog.ts.AGENTS.md` |
 | `provider-overrides.ts` | Shared contract of provider Advanced settings… → see `provider-overrides.ts.AGENTS.md` |
 | `question-types.ts` | `QuestionRow`/`QuestionDetail`/`BriefStatus`/`QuestionAnswerRequest`/`QuestionsUpdateMessage`. → see `question-types.ts.AGENTS.md` |
@@ -140,15 +140,15 @@ Files in this directory. One row per source file.
 | `recommended-extensions.ts` | Curated manifest of recommended pi extensions. `RecommendedExtension` (id, source, displayName, status,…). → see `recommended-extensions.ts.AGENTS.md` |
 | `remote-credentials.ts` | `stripRemoteCredentials(raw)`: http(s) ⇒ drop all userinfo; other `scheme://user:pass@host` ⇒ drop password,… → see `remote-credentials.ts.AGENTS.md` |
 | `renderer-by-ext.ts` | → `renderer-by-ext.ts.AGENTS.md` |
-| `rest-api.ts` | REST endpoint request/response types. Sessions, events, spawn, file read/write (`FileWriteRequest` mtime… →… → see `rest-api.ts.AGENTS.md` |
-| `role-config-disk.ts` | Node-only `readRoleConfigFromDisk(home?)` + `providersJsonPath`; total — missing/garbled `providers.json` →… → see `role-config-disk.ts.AGENTS.md` |
-| `role-name-validation.ts` | Shared role-name trust boundary. `isValidRoleName(name, existing) → {ok, reason?}`: non-empty after trim;… → see `role-name-validation.ts.AGENTS.md` |
-| `role-schema.ts` | Pure, `node:fs`-free role-schema core shared by every role read surface (bridge `role-manager.ts`, roles-plugin `/api/roles` route, roles-plugin client). → see `role-schema.ts.AGENTS.md` |
-| `rendezvous.ts` | HOME-derived rendezvous record reader; resolves the local endpoint + instance identity without discovery. → see `rendezvous.ts.AGENTS.md` |
+| `rest-api.ts` | REST endpoint request/response types. → see `rest-api.ts.AGENTS.md` |
+| `role-config-disk.ts` | Node-only `readRoleConfigFromDisk(home?)` +… → see `role-config-disk.ts.AGENTS.md` |
+| `role-name-validation.ts` | Shared role-name trust boundary. → see `role-name-validation.ts.AGENTS.md` |
+| `role-schema.ts` | Pure, `node:fs`-free role-schema core shared by every role… → see `role-schema.ts.AGENTS.md` |
+| `rendezvous.ts` | HOME-derived rendezvous record reader. → see `rendezvous.ts.AGENTS.md` |
 | `safe-local-path.ts` | `isSafeLocalPath(raw)`: the ONE same-origin request-path predicate (single leading `/`, no `//`/`\`, no… → see `safe-local-path.ts.AGENTS.md` |
 | `sanitize-profiles.ts` | DOMPurify profiles shared by server sanitizers + client `pi-sanitized-html`. → see `sanitize-profiles.ts.AGENTS.md` See change: harden-client-sinks. |
 | `secret-patterns.ts` | → see `secret-patterns.ts.AGENTS.md` |
-| `semaphore.ts` | Tiny FIFO throttling semaphore. `createSemaphore(max)` → `Semaphore` with `run(fn)` (queue when at cap,… → see `semaphore.ts.AGENTS.md` |
+| `semaphore.ts` | Tiny FIFO throttling semaphore. → see `semaphore.ts.AGENTS.md` |
 | `server-identity.ts` | Identity-verified dashboard detection over GET /api/health. → see `server-identity.ts.AGENTS.md` |
 | `server-launcher.ts` | `launchDashboardServer` — single shared spawn primitive (selected TS loader — native default, jiti opt-in —… → see `server-launcher.ts.AGENTS.md` |
 | `server-pinning.ts` | Client-side D8 pinning of the server Ed25519 identity.… → see `server-pinning.ts.AGENTS.md` |
@@ -159,13 +159,13 @@ Files in this directory. One row per source file.
 | `session-name.ts` | `sanitizeSessionName`. See change: investigate-auto-name-provenance-relabel. |
 | `session-ui-path.ts` | `sessionUiPath(id, view?)` → `/session/<encodeURIComponent id>[/diff\|/editor]`… → see `session-ui-path.ts.AGENTS.md` |
 | `skill-block-parser.ts` | Single source of truth for pi's `<skill name location>…</skill>` envelope. → see `skill-block-parser.ts.AGENTS.md` |
-| `source-matching.ts` | `sourcesMatch` cross-kind matcher. Adds `npm ↔ raw` branch: npm-declared package installed from local path… → see `source-matching.ts.AGENTS.md` |
-| `session-meta.ts` | `SessionMeta` sidecar shape + read/write/merge. Adds `originDeviceId?` — origin gates FILESYSTEM READS, so it… → see `session-meta.ts.AGENTS.md` |
+| `source-matching.ts` | `sourcesMatch` cross-kind matcher. → see `source-matching.ts.AGENTS.md` |
+| `session-meta.ts` | `SessionMeta` sidecar shape + read/write/merge. → see `session-meta.ts.AGENTS.md` |
 | `state-replay.ts` | Synthesizes dashboard `event_forward` messages from persisted pi session entries for post-reconnect chat… → see `state-replay.ts.AGENTS.md` |
 | `stats-extractor.ts` | Extracts `StatsData` (tokensIn/out, cost, turnUsage, optional contextUsage) from a `turn_end` event's… → see `stats-extractor.ts.AGENTS.md` |
 | `sudo-credential.ts` | Sudo prompt constants + clamps (`clampSudoCacheMinutes`, `clampSudoTimeoutMs`, `parseSudoCredentialPrompt`). → see `sudo-credential.ts.AGENTS.md` |
 | `terminal-safe.ts` | `INVISIBLE_OR_SEPARATOR` + `terminalSafe`. → see `terminal-safe.ts.AGENTS.md` |
-| `tls-only-token.ts` | TLS-only bridge token marker. Exports `TLS_ONLY_TOKEN_PREFIX="pi_tls_"`, `isTlsOnlyToken`,… → see `tls-only-token.ts.AGENTS.md` |
+| `tls-only-token.ts` | TLS-only bridge token marker. → see `tls-only-token.ts.AGENTS.md` |
 | `tls-status.ts` | Browser-safe wire types of `/api/health.tls`: `TlsGate`, `TlsSourceStatus`, `TlsCertStatus` (held, notAfter… → see `tls-status.ts.AGENTS.md` |
 | `tool-path-resolve.ts` | Shared pi-parity path resolver: `resolveToolPath`, `resolveReadTarget`, `canonicalizeTarget` (realpath… → see `tool-path-resolve.ts.AGENTS.md` |
 | `tool-workdir.ts` | → `tool-workdir.ts.AGENTS.md` |
@@ -180,8 +180,8 @@ Files in this directory. One row per source file.
 | `__tests__/bundled-plugins-complete.test.ts` | bundledPlugins completeness. → see `__tests__/bundled-plugins-complete.test.ts.AGENTS.md` |
 | `__tests__/materialize-plugins-deps.test.ts` | `collectPluginRuntimeDeps` (E1–E8) + `findUnresolvedPluginDeps` (E9–E12). See change: bundle-plugin-third-party-deps. |
 | `terminal-types.ts` | Terminal emulator shared types… → see `terminal-types.ts.AGENTS.md` |
-| `types.ts` | Core dashboard shared type surface. Exports `DashboardSession`, `DashboardEvent`, `CommandInfo`,…… → see `types.ts.AGENTS.md` |
-| `url-policy.ts` | `classifyUrl(raw, origin|null)` → `internal|loopback|external|mailto|blocked`; pure, never throws. → see `url-policy.ts.AGENTS.md` See change: harden-client-sinks. |
+| `types.ts` | Core dashboard shared type surface. → see `types.ts.AGENTS.md` |
+| `url-policy.ts` | `classifyUrl(raw, origin|null)`… → see `url-policy.ts.AGENTS.md` |
 | `vault-delivery.ts` | Vault delivery constants shared by hub + bridge (feature flag, marker env, grace clamp, env-name rule). → see `vault-delivery.ts.AGENTS.md` |
 | `vault-origin.ts` | Pure `normalizeOrigin(raw)`: SSH / SCP / HTTPS spellings of one repository → `host[:port]/path`; no node… → see `vault-origin.ts.AGENTS.md` |
 | `vault-project-key.ts` | `resolveSessionProject`: the vault project key; re-exports `normalizeOrigin` (moved to `vault-origin.ts`). → see `vault-project-key.ts.AGENTS.md` |
@@ -192,5 +192,15 @@ Files in this directory. One row per source file.
 | `route-tiers.ts` | `ROUTE_TIERS`, `routeTier(method, pattern)`, `hasRouteTier`… → see `route-tiers.ts.AGENTS.md` |
 | `tiers.ts` | `TIERS`, `Tier`, `isTier`, `rank`, `minTier`, `defaultTierForSource`. → see `tiers.ts.AGENTS.md` |
 | `usage-totals.ts` | Pure usage summing (seed / JSONL reader / replay agree). → see `usage-totals.ts.AGENTS.md` |
+| `__tests__/git-worktree-helpers.budget.test.ts` | Nightly budget lane: #P4 `slugifyBranch` 100 000-dash run < 100 ms. Blocking copy stays in `git-worktree-helpers.test.ts`. See change: migrate-budget-assertions. |
+| `__tests__/helpers/old-slugify.ts` | Test helper: `oldSlugify` regex-chain oracle for… → see `old-slugify.ts.AGENTS.md` |
+| `__tests__/helpers/pi-trust-digest-fixture.ts` | Test helper: `makeDigestRoot()` (realpath tmp root + `home`)… → see `pi-trust-digest-fixture.ts.AGENTS.md` |
+| `__tests__/host-port.budget.test.ts` | Nightly budget lane: `normalizeHostKey` 100 000 trailing dots < 200 ms (ReDoS). See change: migrate-budget-assertions. |
+| `__tests__/model-catalogue.budget.test.ts` | Nightly budget lane: #P2 `mergeModelOptions` large-union p95 < 50 ms. See change: migrate-budget-assertions. |
+| `__tests__/native-module-abi.budget.test.ts` | Nightly budget lane: P1 stat path p95 < 50 ms, P2 shim-probe path p95 < 250 ms over a 100-entry manifest. See change: migrate-budget-assertions. |
+| `__tests__/pi-trust-resource-digest.budget.test.ts` | Nightly budget lane: #P1 digest 200 files / 2 MiB p95 < 200 ms (pi-trust-mirror spec). See change: migrate-budget-assertions. |
+| `__tests__/redaction.budget.test.ts` | Nightly budget lane: `redactSecrets` 1 MB adversarial inputs < 200 ms (ReDoS, no blocking copy). See change: migrate-budget-assertions. |
+| `__tests__/source-matching.budget.test.ts` | Nightly budget lane: #P5 `sourcesMatch` 100 000-slash run < 100 ms. Blocking copy stays in `source-matching.test.ts`. See change: migrate-budget-assertions. |
+| `__tests__/url-policy.budget.test.ts` | Nightly budget lane: `classifyUrl` 100k control-char runs < 500 ms. Blocking copy stays in `url-policy.test.ts`. See change: migrate-budget-assertions. |
 
 - `live-server.ts` + `LiveCapabilityMintResponse` (mint body; tier `1|2|3|4|5|"legacy"`). Change: serve-live-previews-on-capability-origin.
