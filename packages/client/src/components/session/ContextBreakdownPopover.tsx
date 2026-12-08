@@ -49,7 +49,7 @@ function catHint(k: CategoryKey, n: number | undefined): string {
 export const pctText = (f: number): string => (f === 0 ? "0%" : f < 0.0005 ? "<0.1%" : `${(f * 100).toFixed(1)}%`);
 
 /** `13% · 127.0k of 1.0M tokens` (+ ` · $0.99` when `cost` > 0). */
-export function usageLineText(usage: ContextUsageValue, cost?: number): string {
+function usageLineText(usage: ContextUsageValue, cost?: number): string {
   const pct = contextPercent(usage) ?? 0;
   const used = formatTokens(usage.tokens ?? 0);
   const window = formatTokens(usage.contextWindow);

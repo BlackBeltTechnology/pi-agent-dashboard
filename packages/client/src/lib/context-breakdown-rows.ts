@@ -22,11 +22,11 @@ export function approxTokens(n: number): string {
   return n === 0 ? "0" : `≈${formatTokens(n)}`;
 }
 
-export const tokensFromChars = (chars: number): number => Math.ceil(Math.max(0, chars) / 4);
+const tokensFromChars = (chars: number): number => Math.ceil(Math.max(0, chars) / 4);
 
 export type CategoryKey = "system" | "tools" | "project" | "skills" | "messages" | "free";
 
-export interface CategoryRow {
+interface CategoryRow {
   key: CategoryKey;
   tokens: number;
   /** Share of `max(window, used)`; the six shares sum to 1. */

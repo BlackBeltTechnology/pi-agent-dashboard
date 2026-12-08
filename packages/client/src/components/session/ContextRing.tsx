@@ -21,7 +21,6 @@ import { ContextBreakdownDrawer } from "./ContextBreakdownDrawer.js";
 import { ContextBreakdownPopover } from "./ContextBreakdownPopover.js";
 import { type ContextUsageValue, contextPercent, type RingTier, ringTier } from "./ring-math.js";
 
-export { type ContextUsageValue, contextPercent, ringTier };
 
 const TIER_STROKE: Record<RingTier, string> = {
   neutral: "var(--text-secondary)",
@@ -61,7 +60,7 @@ function Arc({ pct, size }: { pct: number; size: number }) {
 }
 
 /** Shared non-focusable ring face: arc + optional percentage. No role, no title. */
-export function RingFace({ pct, size = 16, showText = false }: { pct: number; size?: number; showText?: boolean }) {
+function RingFace({ pct, size = 16, showText = false }: { pct: number; size?: number; showText?: boolean }) {
   return (
     <>
       <Arc pct={pct} size={size} />

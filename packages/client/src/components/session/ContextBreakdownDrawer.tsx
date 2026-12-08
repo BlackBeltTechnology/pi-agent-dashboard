@@ -21,11 +21,11 @@ const PATH_MAX = 30;
 const FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]";
 
 /** Selector of the ring trigger (desktop button / mobile button) focus returns to. */
-export const RING_TRIGGER_SELECTOR = "[data-context-ring-trigger]";
-export const focusRingTrigger = (): void => document.querySelector<HTMLElement>(RING_TRIGGER_SELECTOR)?.focus();
+const RING_TRIGGER_SELECTOR = "[data-context-ring-trigger]";
+const focusRingTrigger = (): void => document.querySelector<HTMLElement>(RING_TRIGGER_SELECTOR)?.focus();
 
 /** `~/Project/pi-agent-dashboard/AGENTS.md` → `~/Project/pi-agent…/AGENTS.md` (tail kept) when longer than `max`. */
-export function middleTruncate(path: string, max: number): string {
+function middleTruncate(path: string, max: number): string {
   if (path.length <= max) return path;
   const slash = path.lastIndexOf("/");
   const tail = slash >= 0 ? path.slice(slash) : path.slice(-8);
@@ -34,7 +34,7 @@ export function middleTruncate(path: string, max: number): string {
 }
 
 /** Local `HH:MM`. */
-export function formatMeasuredAt(ms: number): string {
+function formatMeasuredAt(ms: number): string {
   const d = new Date(ms);
   const p = (n: number) => String(n).padStart(2, "0");
   return `${p(d.getHours())}:${p(d.getMinutes())}`;
@@ -97,7 +97,7 @@ function DetailsSection({ id, title, noun, section, showSource, isPath }: { id: 
 }
 
 /** Body shared by the drawer and the sheet. */
-export function DetailsContent({ breakdown, usage }: { breakdown: ContextBreakdownMessage; usage: ContextUsageValue }) {
+function DetailsContent({ breakdown, usage }: { breakdown: ContextBreakdownMessage; usage: ContextUsageValue }) {
   const rows = deriveRows(breakdown, usage);
   return (
     <div className="flex flex-col gap-4 text-xs" data-testid="context-details-content">

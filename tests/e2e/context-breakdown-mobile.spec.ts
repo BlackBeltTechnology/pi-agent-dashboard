@@ -18,8 +18,8 @@ test("F18 the sheet fills the viewport with four tables and a Back button", asyn
   await page.setViewportSize(MOBILE);
   await page.goto(`/session/${sessionId}`);
 
-  await mobileRingButton(page).tap();
-  await page.getByRole("button", { name: "Details" }).tap();
+  await mobileRingButton(page).click();
+  await page.getByRole("button", { name: "Details" }).click();
   const sheet = page.getByRole("dialog", { name: "Context breakdown" });
   await expect(sheet).toBeVisible();
 
@@ -35,7 +35,7 @@ test("F18 the sheet fills the viewport with four tables and a Back button", asyn
   }
   const back = sheet.getByRole("button", { name: "Back" });
   await expect(back).toBeVisible();
-  await back.tap();
+  await back.click();
   await expect(page.getByRole("dialog", { name: "Context breakdown" })).toHaveCount(0);
   await expect(mobileRingButton(page)).toBeFocused();
 });
