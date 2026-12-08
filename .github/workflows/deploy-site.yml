@@ -47,24 +47,14 @@ jobs:
       run:
         working-directory: site
     steps:
-      # Docs screenshots are Git LFS objects. Check out pointers only, restore
-      # the LFS object cache keyed on the pointer ids, then hydrate just the
-      # screenshot tree — unchanged images are never re-downloaded (LFS
-      # bandwidth quota). check-shots.mjs below fails on any un-hydrated pointer.
+      # Docs screenshots are Git LFS objects. Check out pointers only, then
+      # hydrate just the screenshot tree. No actions/cache here: this job is
+      # release-privileged (pages/id-token), and restoring a cache into it is a
+      # poisoning path (workflow-token-cache-contract). check-shots.mjs below
+      # fails on any un-hydrated pointer. See change: add-end-user-docs.
       - uses: actions/checkout@v4
         with:
           lfs: false
-
-      - name: Docs screenshots LFS cache key
-        id: lfs-key
-        working-directory: .
-        run: echo "key=docs-lfs-$(git lfs ls-files -l --include 'packages/docs-site/public/screenshots/**' | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
-
-      - name: Restore docs screenshots LFS cache
-        uses: actions/cache@v4
-        with:
-          path: .git/lfs
-          key: ${{ steps.lfs-key.outputs.key }}
 
       - name: Hydrate docs screenshots
         working-directory: .

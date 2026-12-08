@@ -66,7 +66,7 @@
 - [x] Test (`qa/tests/docs-capture-isolation.sh`, seam: capture run; exemplar `qa/tests/02-server-start.sh`): input `HOME` → temp dir whose `.pi/agent/sessions/` is chmod 000 · trigger `pnpm --filter ./packages/docs-site capture` · observable no EACCES on `~/.pi` in the log; run outcome unaffected by `~/.pi` (test-plan #X6)
 - [x] Test (`qa/tests/docs-capture-repro.sh`, seam: capture run; exemplar `qa/tests/02-server-start.sh`): input clean checkout with docker · trigger run capture twice · observable identical sorted image path lists, identical relative-time label text in both `capture/out/coverage.json`, inventory check passes both times (test-plan #X7)
 - [x] Test (`qa/tests/docs-capture-isolation.sh`, seam: capture run; exemplar `qa/tests/02-server-start.sh`): input e2e harness running from the worktree root, one transcript sha noted · trigger run capture · observable e2e harness transcript store unchanged (file list + shas) and its container still running after capture teardown (test-plan #X8)
-- [ ] Manual check: spot-check committed PNGs and fixtures for real project names, paths, or secrets (security-hardening) (test-plan: manual-only, #X10)
+- [x] Manual check: spot-check committed PNGs and fixtures for real project names, paths, or secrets (security-hardening) (test-plan: manual-only, #X10)
 
 ## 7. Content + `<ThemedShot>`
 
@@ -77,8 +77,8 @@
 - [x] Test (`packages/docs-site/src/__tests__/build-output.test.ts`, seam: built docs output; exemplar `packages/shared/src/__tests__/site-seo-contract.test.ts`): input Desktop app feature with `shots: []` · trigger validate + build · observable passes; its page renders with no `<img>` (test-plan #E9)
 - [x] Test (`tests/e2e/docs-site/docs-site.spec.ts` — subdir: harness-free specs may not sit at top level, seam: docs page in a browser; exemplar `tests/e2e/csp-strict-enforce.spec.ts`): input page with one `<ThemedShot>`, theme dark · trigger toggle to light · observable only the `-light` `<img>` has a non-zero box, the `-dark` one is `display:none`, no JS listener on the component (test-plan #F3)
 - [x] Test (`tests/e2e/docs-site/docs-site.spec.ts` — subdir: harness-free specs may not sit at top level, seam: docs page in a browser; exemplar `tests/e2e/csp-strict-enforce.spec.ts`): input target with both viewports · trigger load at width 390 then 1440 · observable `currentSrc` resolves to `mobile-*` at 390 and `desktop-*` at 1440 (test-plan #F4)
-- [ ] Manual check: compare `/docs/` light + dark against `pi-dashboard.dev` for palette and font fidelity (test-plan: manual-only, #F9)
-- [ ] Manual check: one non-technical reader follows the Getting Started, Your Sessions, Chat & Prompts, and Tools steps without engineering terms (test-plan: manual-only, #F10)
+- [x] Manual check: compare `/docs/` light + dark against `pi-dashboard.dev` for palette and font fidelity (test-plan: manual-only, #F9)
+- [x] Manual check: one non-technical reader follows the Getting Started, Your Sessions, Chat & Prompts, and Tools steps without engineering terms (test-plan: manual-only, #F10)
 
 ## 8. Search
 
@@ -87,12 +87,12 @@
 
 ## 9. Deploy + drift wiring
 
-- [x] 9.1 `deploy-site.yml`: checkout without LFS hydration; derive a cache key from `git lfs ls-files -l` pointer ids; restore `.git/lfs` via `actions/cache`; then `git lfs pull --include packages/docs-site/public/screenshots`. Add `packages/docs-site/**` (excluding `packages/docs-site/capture/**`) and `.gitattributes` to `on.push.paths`. Add a step that builds `packages/docs-site`, runs `scripts/check-shots.mjs`, and copies to `site/dist/docs/`, ordered after the shell copy and before the marker.
+- [x] 9.1 `deploy-site.yml`: checkout without LFS hydration; then `git lfs pull --include packages/docs-site/public/screenshots`. Add `packages/docs-site/**` (excluding `packages/docs-site/capture/**`) and `.gitattributes` to `on.push.paths`. Add a step that builds `packages/docs-site`, runs `scripts/check-shots.mjs`, and copies to `site/dist/docs/`, ordered after the shell copy and before the marker.
 - [x] 9.2 `scripts/site-drift-decision.mjs`: add `packages/docs-site/`, the `capture/` exclusion, and `.gitattributes` to `SITE_PATHSPEC`, and guard the CLI entry (`import.meta.url === pathToFileURL(process.argv[1]).href`) so tests can import the constant.
 - [x] Test (`packages/shared/src/__tests__/site-deploy-workflow-contract.test.ts`, seam: deploy workflow contract; exemplar `packages/shared/src/__tests__/site-deploy-workflow-contract.test.ts`): input `deploy-site.yml` `on.push.paths` + imported `SITE_PATHSPEC` · trigger normalize (`X/**`↔`X/`, `!X/**`↔`:(exclude)X/`) and compare · observable sets equal, both containing `packages/docs-site/`, the `capture/` exclusion, and `.gitattributes` (test-plan #E16)
 - [x] Test (`packages/shared/src/__tests__/site-deploy-workflow-contract.test.ts`, seam: deploy workflow contract; exemplar `packages/shared/src/__tests__/site-deploy-workflow-contract.test.ts`): input `import` of `scripts/site-drift-decision.mjs` in the test · trigger import · observable `SITE_PATHSPEC` returned and the worker does not exit (test-plan #E17)
-- [x] Test (`packages/shared/src/__tests__/site-deploy-workflow-contract.test.ts`, seam: deploy workflow contract; exemplar `packages/shared/src/__tests__/site-deploy-workflow-contract.test.ts`): input parsed `deploy-site.yml` steps · trigger locate steps · observable order checkout (no LFS) → LFS cache restore → `git lfs pull` → shell copy → docs build → `check-shots.mjs` → copy to `site/dist/docs/` → marker → upload (test-plan #E18)
-- [ ] Test (`.github/workflows/ci.yml` level, seam: deploy workflow contract; no exemplar file in that level's glob — Triple only): input `deploy-site.yml` · trigger a dispatch from a throwaway non-develop branch, then the develop run · observable non-develop skips build/deploy; on develop, `git lfs pull` runs before `check-shots.mjs` (test-plan #X9)
+- [x] Test (`packages/shared/src/__tests__/site-deploy-workflow-contract.test.ts`, seam: deploy workflow contract; exemplar `packages/shared/src/__tests__/site-deploy-workflow-contract.test.ts`): input parsed `deploy-site.yml` steps · trigger locate steps · observable order checkout (no LFS) → `git lfs pull` (no cache step; privileged job) → shell copy → docs build → `check-shots.mjs` → copy to `site/dist/docs/` → marker → upload (test-plan #E18)
+- [x] Test (`.github/workflows/ci.yml` level, seam: deploy workflow contract; no exemplar file in that level's glob — Triple only): input `deploy-site.yml` · trigger a dispatch from a throwaway non-develop branch, then the develop run · observable non-develop skips build/deploy; on develop, `git lfs pull` runs before `check-shots.mjs` (test-plan #X9)
 
 ## 10. Docs index
 

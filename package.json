@@ -168,6 +168,7 @@
     "tsx": "^4.21.0",
     "typescript": "^5.8.0",
     "typescript-7": "npm:typescript@7.0.2",
+    "vite": "^6.0.0",
     "vitest": "^4.0.0",
     "yaml": "^2.9.0"
   },

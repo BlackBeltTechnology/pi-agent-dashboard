@@ -465,7 +465,7 @@ describe("add-end-user-docs — docs composed into the Pages artifact under /doc
     // Reaching this line means the import did not call process.exit(main()).
   });
 
-  it("E18 steps run checkout (no LFS) → LFS cache → lfs pull → … shell copy → docs build → check-shots → /docs copy → marker → upload", () => {
+  it("E18 steps run checkout (no LFS) → lfs pull → … shell copy → docs build → check-shots → /docs copy → marker → upload", () => {
     const steps = wf.jobs?.build?.steps ?? [];
     const at = (pred: (s: Record<string, any>) => boolean, label: string): number => {
       const i = steps.findIndex(pred);
@@ -476,7 +476,6 @@ describe("add-end-user-docs — docs composed into the Pages artifact under /doc
     expect(steps[checkout].with?.lfs).toBe(false);
     const order = [
       checkout,
-      at((s) => /actions\/cache/.test(String(s.uses ?? "")) && s.with?.path === ".git/lfs", "LFS cache restore"),
       at((s) => /git lfs pull/.test(String(s.run ?? "")), "git lfs pull"),
       at((s) => /site\/dist\/app/.test(String(s.run ?? "")), "shell copy"),
       at((s) => s["working-directory"] === "packages/docs-site" && /pnpm run build/.test(String(s.run ?? "")), "docs build"),
@@ -486,5 +485,7 @@ describe("add-end-user-docs — docs composed into the Pages artifact under /doc
       at((s) => /upload-pages-artifact/.test(String(s.uses ?? "")), "upload"),
     ];
     expect(order).toEqual([...order].sort((a, b) => a - b));
+    // Release-privileged job: no cache restore (workflow-token-cache-contract).
+    expect(steps.some((s) => /actions\/cache/.test(String(s.uses ?? "")))).toBe(false);
   });
 });

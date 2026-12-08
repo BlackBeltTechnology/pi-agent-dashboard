@@ -39,7 +39,7 @@ A push path filter SHALL remain the fast path, but SHALL NOT be the only path. E
 - **GIVEN** the deploy workflow has built `site/dist/` and the shell
 - **WHEN** the workflow builds `packages/docs-site` and copies its output
 - **THEN** the docs' built files SHALL land in `site/dist/docs/` before the Pages artifact is uploaded and before the marker is written
-- **AND** the docs screenshot LFS objects SHALL be hydrated (from cache where unchanged) and the docs shot check (`packages/docs-site/scripts/check-shots.mjs`) SHALL pass before the upload
+- **AND** the docs screenshot LFS objects SHALL be hydrated (no cache restore: the build job is release-privileged) and the docs shot check (`packages/docs-site/scripts/check-shots.mjs`) SHALL pass before the upload
 - **AND** the drift check's path set (`SITE_PATHSPEC`) SHALL equal the push filter's path set under the mapping `X/**` ↔ `X/`, `!X/**` ↔ `:(exclude)X/`, file ↔ file, including `packages/docs-site/`, the `packages/docs-site/capture/` exclusion, and `.gitattributes`
 
 #### Scenario: A missed push trigger is corrected by the scheduled check
