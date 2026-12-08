@@ -4,6 +4,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 
 | File | Purpose |
 |------|---------|
+| `.gitattributes` | (repo root) `packages/docs-site/public/screenshots/**/*.png` → Git LFS (needs `git-lfs`). See change: add-end-user-docs |
 | `CONTRIBUTING.md` | (repo root) Human-facing contribution guide. Spec-first 5-phase pipeline (EXPLORE→PLAN→BUILD→SHIP→CI). 6 Mermaid diagrams + PNGs, cross-ref docs/pipeline-map/. |
 | `acme-dns01-certs.md` | ACME DNS-01 domain cert guide. See change: add-acme-dns01-certs. |
 | `acp-sessions.md` | ACP agent sessions: `acpAgents`/`acp.*` config, pi-vs-ACP matrix, hosts A/B, replay. → see `acp-sessions.md.AGENTS.md` |
@@ -54,7 +55,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `kb-git-scope.md` | kb `git` scope (`scope:"git"`): commits/PRs/issues, `git.*` config, request budget, lease, credentials, rollback. See change: add-kb-git-forge-scope. |
 | `kb-read-discipline.md` | Trust verdicts on `kb_search` agents hits (FRESH/STALE/MOVED/GONE/UNVERIFIED, cap 8, ack sidecar v2) + search… → see `kb-read-discipline.md.AGENTS.md` |
 | `knip-baseline.json` | (repo root) Knip dead-code baseline. Per-class debt counts, measured 2026-10-12. Debt ceiling, not target. → see `knip-baseline.json.AGENTS.md` |
-| `knip.json` | (repo root) Knip 6.32.2 whole-graph dead-code config. 66 workspaces. → see `knip.json.AGENTS.md` |
+| `knip.json` | (repo root) Knip 6.32.2 whole-graph dead-code config. 75 workspaces. → see `knip.json.AGENTS.md` |
 | `lora-dataset-export.md` | On-demand LoRA dataset export. Skill → pipeline stage→module map, CLI flags, output files, record schema, invariants, known limits. See change: add-lora-dataset-export-skill. |
 | `managed-services.md` | Managed services layer. `pi.tools` vs services; `services.json` / `services-run/<id>/` files; drivers… → see `managed-services.md.AGENTS.md` |
 | `migration/slot-pill-actions-to-folder-menu.md` | Plugin-author migration guide. `SlotPill.actions?: ReactNode` removed; replace with `useFolderMenuItem` +… → see `migration/slot-pill-actions-to-folder-menu.md.AGENTS.md` |
@@ -65,6 +66,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `perf-ws-broadcast-load.md` | WS broadcast load harness. Measures head-of-line blocking on single browser WS. `createDrainingWs` timing-aware fake socket drives real gateway. Test-only, regression-gated. |
 | `plan/electron-app.md` | Comprehensive Electron desktop-app plan. Bundle dashboard standalone macOS/Linux/Windows, zero prereqs,… → see `plan/electron-app.md.AGENTS.md` |
 | `playwright.config.ts` | (repo root) Playwright config. testDir `tests/e2e`, `use.baseURL` imports `BASE_URL` from lifecycle.ts,… → see `playwright.config.ts.AGENTS.md` |
+| `playwright.docs-site.config.ts` | (repo root) Harness-free L3 docs E2E. Builds + serves `dist` under `/docs/` via `packages/docs-site/scripts/serve-dist.mjs`. `npm run test:e2e:docs-site`. Specs `tests/e2e/docs-site/`; root config testIgnore. |
 | `playwright.electron.config.ts` | (repo root) Playwright config for Electron-E2E suite. testDir `tests/e2e-electron`. → see `playwright.electron.config.ts.AGENTS.md` |
 | `pi-settings-editor.md` | pi global `settings.json` editor (Settings → pi). REST `/api/pi-settings`. Shared schema, etag, lock + tmp+rename. → see `pi-settings-editor.md.AGENTS.md` |
 | `plugin-apps.md` | Plugin React apps embedded + standalone. `<EmbeddedApp>` (`./embedded-app`), `EmbeddedAppShellProvider`,… → see `plugin-apps.md.AGENTS.md` |
@@ -79,7 +81,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `vitest.workers.ts` | (repo root) Single source of truth for the vitest parallel worker target: exports `PARALLEL_MAX_WORKERS`, `BUDGET_TEST_EXCLUDE` → see `vitest.workers.ts.AGENTS.md` |
 | `provider-settings.md` | Providers env pane: detect, key-file, env PUT, masking, piReady. See change: add-provider-env-config |
 | `publishing-plugins.md` | Publish plugin package to npm. Lockstep versioning, OIDC Trusted Publisher, erasable plugin TS. → see `publishing-plugins.md.AGENTS.md` |
-| `release-process.md` | Cut release how-to. Promote CHANGELOG `[Unreleased]` → versioned, bump + tag; CI publishes npm + Electron +… Windows `latest.yml` merge + verify gate; macOS `latest-mac.yml` verify gate + DMG⇒ZIP assert; macOS update ZIP why + round-trip check; manual `announce-release.yml` re-announce. See change: `release-pipeline-followups-0-12`, `add-macos-update-zip`. → see `release-process.md.AGENTS.md` |
+| `release-process.md` | Cut release how-to. Promote CHANGELOG `[Unreleased]` → versioned, bump + tag; CI publishes npm + Electron +… → see `release-process.md.AGENTS.md` |
 | `research/agent-bash-sandboxing.md` | Research, explore-only, no change/impl. Isolates arbitrary-bash file/dir access (path-gate: read/write/edit… → see `research/agent-bash-sandboxing.md.AGENTS.md` |
 | `research/agent0-self-evolving-loop-adaptation.md` | Research artifact. Explore-mode, no change / no impl. Agent0 (arXiv 2511.16043) → pi-dashboard. → see `research/agent0-self-evolving-loop-adaptation.md.AGENTS.md` |
 | `research/anti-slop-prose-multilingual.md` | Research. No impl. AI-prose tell linter for YouTube, en+hu; two-layer universal+locale override model; new… → see `research/anti-slop-prose-multilingual.md.AGENTS.md` |

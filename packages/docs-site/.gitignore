@@ -1,0 +1,7 @@
+dist/
+.astro/
+.test-build/
+capture/out/
+capture/.harness/
+capture/.staging/
+public/screenshots.old-*/

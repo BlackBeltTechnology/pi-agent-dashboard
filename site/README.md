@@ -82,14 +82,23 @@ flips, but only while the choice is still "system". Dark is signalled by the
 ## design-scratch/ is not deployed
 
 The design source the site is drawn from: the `field.js` physics lab, the
-screenshot/audit scripts, the hyperframes video projects, the product-shot
-pipeline, and reference captures. `build.mjs` copies from an **allowlist**, so
+screenshot/audit scripts, the hyperframes video projects, and reference
+captures. The product-shot pipeline (feature screenshots of the dashboard)
+moved to `packages/docs-site/capture/`; the hero video plates read its output
+(`video/hero2/prep-assets.mjs`). `build.mjs` copies from an **allowlist**, so
 none of it can reach the artifact by accident, and `deploy-site.yml` excludes
 `site/design-scratch/**` from its path filter so iterating there never deploys.
 Heavy machine output (`out/`, `renders/`) is gitignored.
 
 Start with [`design-scratch/PLAYBOOK.md`](design-scratch/PLAYBOOK.md) — the
 serve/shoot/audit loop and the traps that cost time once each.
+
+## /docs is a separate app
+
+The end-user guide at `pi-dashboard.dev/docs/` is NOT built here. It is the
+Astro + Starlight package `packages/docs-site`, which `deploy-site.yml` builds
+and copies into `site/dist/docs/` after this build (like the shell at `/app/`).
+This page stays framework-free and `npm run build` here never touches it.
 
 ## What the swap gave up
 

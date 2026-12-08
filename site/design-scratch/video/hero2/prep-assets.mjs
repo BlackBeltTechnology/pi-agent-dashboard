@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /**
- * Build the 1920x1200 scene plates from design-scratch/shots/out.
+ * Build the 1920x1200 scene plates from the docs screenshot tree
+ * (packages/docs-site/public/screenshots, produced by its `capture` script;
+ * Git LFS — run `git lfs pull` first). See change: add-end-user-docs.
  *
  * THE RULE THIS FILE EXISTS TO ENFORCE: never `-resize WxH!`.
  *
@@ -19,9 +21,16 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 
-const SHOTS = ["sessions", "chat", "diff-commit", "openspec", "editor"];
+/** Plate name → docs registry target path (relative to `desktop-<theme>/`). */
+const SHOTS = {
+  sessions: "sessions.png",
+  chat: "chat.png",
+  "diff-commit": "diff-commit.png",
+  openspec: "cutouts/openspec.png", // component target: element-sized, cover-fit below
+  editor: "editor.png",
+};
 const W = 1920, H = 1200;
-const SRC = new URL("../../shots/out/", import.meta.url).pathname;
+const SRC = new URL("../../../../packages/docs-site/public/screenshots/", import.meta.url).pathname;
 const OUT = new URL("./assets/", import.meta.url).pathname;
 
 mkdirSync(OUT, { recursive: true });
@@ -29,9 +38,9 @@ mkdirSync(OUT, { recursive: true });
 const id = (f) => execFileSync("magick",
   ["identify", "-format", "%w %h", f], { encoding: "utf8" }).split(" ").map(Number);
 
-for (const name of SHOTS) {
-  for (const [theme, dir] of [["dark", "desktop"], ["light", "desktop-light"]]) {
-    const src = `${SRC}${dir}/${name}.png`;
+for (const [name, rel] of Object.entries(SHOTS)) {
+  for (const theme of ["dark", "light"]) {
+    const src = `${SRC}desktop-${theme}/${rel}`;
     const dst = `${OUT}${name}-${theme}.png`;
     const [w, h] = id(src);
     const ratio = w / h;

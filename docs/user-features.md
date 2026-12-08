@@ -2,6 +2,8 @@
 
 Curated subset of [`features.md`](features.md) that can be communicated to end users. Internal plumbing, CI/QA, packaging and refactor capabilities are excluded.
 
+Rendered end-user guide: https://pi-dashboard.dev/docs/ (source `packages/docs-site`).
+
 ## Monitor & control your agents
 
 - See every running pi session live in the browser — messages stream in as they happen

@@ -1,0 +1,40 @@
+---
+// Renders the light and dark screenshot of a registry target; CSS in
+// docs-theme.css reveals the one matching :root[data-theme]. No client JS.
+// Dimensions come from src/shots-manifest.json (non-LFS), so the build never
+// decodes a PNG. See change: add-end-user-docs (Decision 5).
+import { findTarget, shotFile, THEMES, type ThemeId, targetViewports, type ViewportId } from '../docs-registry';
+import manifest from '../shots-manifest.json';
+
+interface Props {
+	name: string;
+	alt: string;
+}
+const { name, alt } = Astro.props;
+const page = Astro.url.pathname;
+if (!alt) throw new Error(`ThemedShot "${name}" on ${page}: alt text is required`);
+const target = findTarget(name);
+if (!target) throw new Error(`ThemedShot: unknown shot "${name}" on ${page}`);
+const images = (manifest as { images: Record<string, { width: number; height: number }> }).images;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const viewports = targetViewports(target);
+const variant = (theme: ThemeId, viewport: ViewportId) => {
+	const file = shotFile(target, theme, viewport);
+	const meta = images[file];
+	if (!meta) throw new Error(`ThemedShot: missing variant ${file} for shot "${name}" on ${page}`);
+	return { src: `${base}/screenshots/${file}`, width: meta.width, height: meta.height };
+};
+const pictures = THEMES.map((theme) => {
+	const desktop = viewports.includes('desktop') ? variant(theme, 'desktop') : null;
+	const mobile = viewports.includes('mobile') ? variant(theme, 'mobile') : null;
+	return { theme, desktop, mobile, main: (desktop ?? mobile)! };
+});
+---
+<figure class="themed-shot">
+	{pictures.map(({ theme, desktop, mobile, main }) => (
+		<picture class={`shot-${theme}`}>
+			{desktop && mobile && <source media="(max-width: 767px)" srcset={mobile.src} width={mobile.width} height={mobile.height} />}
+			<img src={main.src} width={main.width} height={main.height} alt={alt} loading="lazy" decoding="async" />
+		</picture>
+	))}
+</figure>

@@ -1,0 +1,61 @@
+{
+  "$comment": "Synthetic sessions for docs screenshots. No real session data. ageMs = how long before the run anchor (RUN_NOW) the session last changed; all < 30 days so the server never archives them. seed.mjs renders each into JSONL. See change: add-end-user-docs.",
+  "cwd": "/fixtures/sample-git",
+  "sessions": [
+    {
+      "id": "0190a1b2-0001-7000-8000-00000000d0c1",
+      "name": "add-session-store",
+      "ageMs": 300000,
+      "model": "claude-sonnet",
+      "turns": [
+        { "user": "Add a small in-memory session store with get, put and list, and cover it with tests." },
+        { "tool": "bash", "args": { "command": "ls src && cat package.json" }, "result": "format.ts\nsession-store.ts\n__tests__\n{\n  \"name\": \"sample-git\",\n  \"type\": \"module\"\n}" },
+        { "tool": "read", "args": { "path": "src/session-store.ts" }, "result": "export interface Session { id: string; name: string; updatedAt: number }\n" },
+        { "assistant": "I added `SessionStore` with three methods:\n\n| Method | What it does |\n|---|---|\n| `put(session)` | Adds or replaces a session |\n| `get(id)` | Returns one session, or `undefined` |\n| `list()` | Returns all sessions, newest first |\n\n```ts\nconst store = new SessionStore();\nstore.put({ id: \"a\", name: \"demo\", updatedAt: Date.now() });\n```\n\nAll 6 unit tests pass." }
+      ]
+    },
+    {
+      "id": "0190a1b2-0002-7000-8000-00000000d0c2",
+      "name": "fix-date-formatter",
+      "ageMs": 7200000,
+      "model": "claude-sonnet",
+      "turns": [
+        { "user": "The relative date formatter prints \"0 minutes ago\" for very recent times. Make it say \"just now\"." },
+        { "tool": "read", "args": { "path": "src/format.ts" }, "result": "export function relative(ms: number): string {\n  return `${Math.round(ms / 60000)} minutes ago`;\n}\n" },
+        { "assistant": "Fixed: anything under one minute now reads **just now**, and `1 minute ago` is singular. I added two test cases for the boundary." }
+      ]
+    },
+    {
+      "id": "0190a1b2-0003-7000-8000-00000000d0c3",
+      "name": "write-unit-tests",
+      "ageMs": 86400000,
+      "model": "gpt-codex",
+      "turns": [
+        { "user": "Write unit tests for format.ts." },
+        { "tool": "bash", "args": { "command": "npm test" }, "result": "✓ src/__tests__/format.test.ts (4 tests)\n\nTest Files  1 passed (1)\n     Tests  4 passed (4)" },
+        { "assistant": "Added four tests covering seconds, minutes, hours and days. They all pass." }
+      ]
+    },
+    {
+      "id": "0190a1b2-0004-7000-8000-00000000d0c4",
+      "name": "explain-architecture",
+      "ageMs": 259200000,
+      "model": "claude-sonnet",
+      "turns": [
+        { "user": "Explain how the pieces of this project fit together." },
+        { "assistant": "The project has two modules:\n\n```mermaid\nflowchart LR\n  UI[\"UI\"] --> Store[\"SessionStore\"]\n  UI --> Format[\"format.ts\"]\n```\n\n- **SessionStore** keeps sessions in memory.\n- **format.ts** turns timestamps into friendly labels." }
+      ]
+    },
+    {
+      "id": "0190a1b2-0005-7000-8000-00000000d0c5",
+      "name": "update-readme",
+      "ageMs": 518400000,
+      "model": "gpt-codex",
+      "turns": [
+        { "user": "Update the README with a short usage section." },
+        { "tool": "edit", "args": { "path": "README.md" }, "result": "Successfully replaced 1 block in README.md." },
+        { "assistant": "The README now has a **Usage** section with a two-line example." }
+      ]
+    }
+  ]
+}

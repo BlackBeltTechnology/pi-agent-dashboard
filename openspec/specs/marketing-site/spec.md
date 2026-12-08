@@ -138,13 +138,13 @@ static page: release data lives inline in `site/index.html` and the
 
 ### Requirement: GitHub Pages deployment via GitHub Actions
 
-The repository SHALL deploy the marketing site to GitHub Pages using the modern `actions/deploy-pages` workflow, without using a `gh-pages` branch. The published Pages artifact SHALL contain both the marketing site at the apex and the neutral shell at the `/app/` subpath.
+The repository SHALL deploy the marketing site to GitHub Pages using the modern `actions/deploy-pages` workflow, without using a `gh-pages` branch. The published Pages artifact SHALL contain the marketing site at the apex, the neutral shell at the `/app/` subpath, and the end-user docs app (`packages/docs-site`) at the `/docs/` subpath.
 
 A push path filter SHALL remain the fast path, but SHALL NOT be the only path. Every published artifact SHALL carry a marker naming the `develop` commit it was built from; the deploy workflow SHALL therefore publish only from `refs/heads/develop`, and a run on any other ref (e.g. a manual dispatch from a feature branch) SHALL skip its build and deploy jobs without publishing. The repository SHALL additionally run a daily scheduled staleness check (also manually dispatchable), in a workflow separate from the deploy workflow, that reads the marker from the live site and compares it against the most recent `develop` commit touching the deploy's own path set; the live site is current when that commit is an ancestor of (or equal to) the marker commit. When the live site is not current — or the marker is missing, unreachable, or names an unknown commit — the check SHALL dispatch the deploy workflow against `develop` and SHALL emit a warning stating that it is correcting a missed deploy — unless a run of the deploy workflow is already queued or in progress, in which case it SHALL NOT dispatch (so it never cancels that run through the deploy concurrency group) and SHALL leave correction to its next interval. When the query for queued or in-progress deploy runs itself fails, the check SHALL NOT dispatch, SHALL emit a notice naming the failure, and SHALL complete without failure, leaving correction to its next interval. When the dispatch request is rejected, the check SHALL fail. The check SHALL NOT deploy itself, SHALL NOT join the deploy workflow's concurrency group, SHALL hold no Pages or id-token permission, and SHALL NOT restore a dependency cache. A deploy that a push should have triggered but did not SHALL therefore be corrected within one day.
 
 #### Scenario: Deploy workflow triggers on site or shell changes
 
-- **GIVEN** a commit to `develop` that modifies any file under `site/**` (excluding the `site/design-scratch/**` design-source sandbox, which is filtered out), under `packages/shell/**`, or the deploy workflow itself
+- **GIVEN** a commit to `develop` that modifies any file under `site/**` (excluding the `site/design-scratch/**` design-source sandbox, which is filtered out), under `packages/shell/**`, under `packages/docs-site/**` (excluding the `packages/docs-site/capture/**` screenshot driver), `.gitattributes`, or the deploy workflow itself
 - **WHEN** the workflow runs
 - **THEN** it builds the site, uploads the output as a Pages artifact, and deploys it via `actions/deploy-pages`
 
@@ -167,6 +167,14 @@ A push path filter SHALL remain the fast path, but SHALL NOT be the only path. E
 - **WHEN** the workflow builds `packages/shell` and copies its output
 - **THEN** the shell's built files SHALL land in `site/dist/app/` before the Pages artifact is
   uploaded, so a single artifact serves the apex and `/app/`
+
+#### Scenario: Docs are composed into the artifact under /docs
+
+- **GIVEN** the deploy workflow has built `site/dist/` and the shell
+- **WHEN** the workflow builds `packages/docs-site` and copies its output
+- **THEN** the docs' built files SHALL land in `site/dist/docs/` before the Pages artifact is uploaded and before the marker is written
+- **AND** the docs screenshot LFS objects SHALL be hydrated (no cache restore: the build job is release-privileged) and the docs shot check (`packages/docs-site/scripts/check-shots.mjs`) SHALL pass before the upload
+- **AND** the drift check's path set (`SITE_PATHSPEC`) SHALL equal the push filter's path set under the mapping `X/**` ↔ `X/`, `!X/**` ↔ `:(exclude)X/`, file ↔ file, including `packages/docs-site/`, the `packages/docs-site/capture/` exclusion, and `.gitattributes`
 
 #### Scenario: A missed push trigger is corrected by the scheduled check
 
@@ -527,7 +535,7 @@ bound to the repository root's Playwright install.
   that `site/package.json` does not define
 
 ### Requirement: Return page is locked down as a static file
-`site/oauth/return.html` SHALL carry a meta Content-Security-Policy that allows only its own inline script and style by hash (`default-src 'none'`), a `no-referrer` meta referrer policy, and SHALL refuse to act when framed. `node site/build.mjs` SHALL compute the hashes and fail when the page's inline script or style does not match them, and SHALL check local references in every shipped HTML page.
+`site/oauth/return.html` SHALL carry a meta Content-Security-Policy that allows only its own inline script and style by hash (`default-src 'none'`), a `no-referrer` meta referrer policy, and SHALL refuse to act when framed. `node site/build.mjs` SHALL compute the hashes and fail when the page's inline script or style does not match them, and SHALL check local references in every HTML page it emits into `site/dist/` (the `/docs/` pages composed in by the deploy workflow are checked by the `packages/docs-site` build instead).
 
 #### Scenario: Edited script without a new hash
 - **WHEN** the inline script of `oauth/return.html` is edited and the build runs

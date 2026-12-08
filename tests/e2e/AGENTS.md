@@ -126,6 +126,7 @@ One row per file.
 | `custom-entry-web-search.spec.ts` | → `custom-entry-web-search.spec.ts.AGENTS.md` |
 | `dashboard-slash.spec.ts` | → `dashboard-slash.spec.ts.AGENTS.md` |
 | `directory-home.spec.ts` | → `directory-home.spec.ts.AGENTS.md` |
+| `docs-site/` | → `docs-site/AGENTS.md` |
 | `editor-pane.spec.ts` | → `editor-pane.spec.ts.AGENTS.md` |
 | `durable-session-diff.spec.ts` | → `durable-session-diff.spec.ts.AGENTS.md` |
 | `empty-model-selector.spec.ts` | → `empty-model-selector.spec.ts.AGENTS.md` |
@@ -316,7 +317,7 @@ One row per file.
 | `trusted-types-budget.spec.ts` | F3: report-mode budget over core routes, file previews, ever… → see `trusted-types-budget.spec.ts.AGENTS.md` |
 | `trusted-types-config.spec.ts` | F6: Settings → Security → Trusted Types "Enforce" → Save → `… → see `trusted-types-config.spec.ts.AGENTS.md` |
 | `trusted-types-enforce.spec.ts` | X6… → see `trusted-types-enforce.spec.ts.AGENTS.md` |
-| `trusted-types-perf.spec.ts` | P1: median default-policy callback time per load ≤ 20 ms under `enforce` (mermaid gallery + chat). See change: harden-client-sinks. |
+| `trusted-types-perf.spec.ts` | → `trusted-types-perf.spec.ts.AGENTS.md` |
 | `trusted-types-visual.spec.ts` | → `trusted-types-visual.spec.ts.AGENTS.md` |
 | `ui-token-alignment.spec.ts` | → `ui-token-alignment.spec.ts.AGENTS.md` |
 | `uncommitted-indicator-commit.spec.ts` | → `uncommitted-indicator-commit.spec.ts.AGENTS.md` |
