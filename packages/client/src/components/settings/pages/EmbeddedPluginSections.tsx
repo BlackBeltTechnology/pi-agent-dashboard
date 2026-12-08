@@ -10,7 +10,7 @@ import { useSettingsPage } from "./page-context.js";
 import { RowSwitch } from "./RowControls.js";
 
 /** The honoured embeds for `page`, joined with their plugin rows (rows missing from the list are skipped). */
-export function useEmbeddedPlugins(page: string) {
+function useEmbeddedPlugins(page: string) {
   const { placements, pluginRows } = useSettingsPage();
   const sections: EmbeddedSection[] = placements.embed.get(page) ?? [];
   return sections.flatMap((s) => {

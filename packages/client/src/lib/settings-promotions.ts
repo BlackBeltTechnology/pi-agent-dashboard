@@ -16,7 +16,7 @@ import type { SettingsPlacement } from "@blackbelt-technology/pi-dashboard-share
 import { translationsOf } from "./i18n/i18n.js";
 
 /** Built-in pages a first-party plugin may embed a section on. See change: settings-plugin-page-placement-seam. */
-export const EMBED_PAGE_ALLOWLIST: ReadonlySet<string> = new Set(["default-model", "library"]);
+const EMBED_PAGE_ALLOWLIST: ReadonlySet<string> = new Set(["default-model", "library"]);
 
 /** Groups a plugin may be promoted into. `resources`: see change add-skill-atlas-screen. */
 export const PROMOTION_GROUP_ALLOWLIST: ReadonlySet<string> = new Set(["models", "resources"]);

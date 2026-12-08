@@ -65,6 +65,20 @@ None.
 - Tests: unit and component tests under the files above; e2e specs that open Settings.
 - Ships in PR #1279. Plan PR #1283 is superseded.
 
+## Discipline Skills
+
+- **`deepen-modules`** — the `placement` claim field replaces core's per-plugin
+  literals with one plugin-declared seam; the host keeps only the shape check.
+- **`scenario-design`** — the Settings window frame, the needs-attention text
+  and the placement rules are pinned by unit tests plus the ported Settings
+  e2e specs.
+- **`review-code`** — the step-4.5 local review applies its rubric.
+
+`security-hardening`, `performance-optimization` and
+`observability-instrumentation` do not apply: no new input boundary, no hot
+path (the search p95 bound moved to the budget lane unchanged), no new
+telemetry.
+
 ## Non-goals
 
 - A user-facing "pin to rail" control (the user may want it later, but it is not decided).
