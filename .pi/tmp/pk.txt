@@ -1,3 +1,0 @@
-71:    "test": "node scripts/check-subagent-boundary.mjs && npm run test:parallel && npm run test:real-process",
-72:    "test:parallel": "HOME=$(mktemp -d -t pi-test-XXXXXX) NODE_OPTIONS=\"--no-experimental-webstorage --localstorage-file=$(mktemp -t pi-test-ls-XXXXXX)\" vitest run",
-77:    "test:budget": "RUN_BUDGET_TESTS=1 HOME=$(mktemp -d -t pi-test-XXXXXX) NODE_OPTIONS=\"--no-experimental-webstorage --localstorage-file=$(mktemp -t pi-test-ls-XXXXXX)\" vitest run --no-file-parallelism --passWithNoTests .budget.test.",

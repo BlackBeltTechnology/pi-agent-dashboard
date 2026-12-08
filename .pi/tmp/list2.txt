@@ -1,5 +1,0 @@
-src/__tests__/app-updater.test.ts
-src/__tests__/assert-bundle-file-budget.test.ts
-src/__tests__/assert-bundle-layout.test.ts
-src/__tests__/assert-bundled-bash-resolvable.test.ts
-src/__tests__/assert-bundled-plugins-complete.test.ts
