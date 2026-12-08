@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setPassHooksForTest } from "../lessons-lock.js";
-import { searchScope } from "../scopes.js";
+import { lessonsCount, searchScope } from "../scopes.js";
 import { drainPassJobs, watchPasses } from "./helpers/lessons-pass-hooks.js";
 import { body, call, installRecordingHost, useLessonsRig, writeLesson } from "./helpers/lessons-rig.js";
 
@@ -89,5 +89,33 @@ describe("B1 (r2): one canonical lessons.db shared by two different lesson sourc
     expect(a.outcome).toBe("failed");
     expect(a.status).toBe(`kb: retrieval failed (lessons provider error: lessons store shared by another root: ${rootB})`);
     expect(a.hits).toEqual([]);
+  });
+
+  it("r4 B3: `/context status` (lessonsCount) on a cold store creates no ownership: the other checkout's first search still builds", async () => {
+    process.env.KB_FRESHNESS_BUDGET_MS = "10000";
+    const rootB = storageOnlyAlias();
+    writeLesson(rig, "a.md", "storeconflictquark alpha");
+    writeLessonIn(rootB, "b.md", "storeconflictquark beta");
+    installRecordingHost();
+    const owner = {};
+
+    expect(await lessonsCount(call(rig, owner))).toEqual({ state: "chunks", chunks: 0 }); // A: status on a cold store (read-only)
+    const b = await searchScope("lessons", { query: "storeconflictquark" }, call(rig, owner, undefined, rootB));
+    expect(b.outcome).toBe("ok");
+    expect(b.hits.map((h) => h.path)).toEqual(["b.md"]);
+    expect(await lessonsCount(call(rig, owner))).toEqual({ state: "unavailable" }); // the store now belongs to B: A's status sees the conflict
+  });
+
+  it("r4 B3: status on the no-roots path creates no ownership either", async () => {
+    process.env.KB_FRESHNESS_BUDGET_MS = "10000";
+    const rootB = storageOnlyAlias();
+    writeLessonIn(rootB, "b.md", "storeconflictquark beta"); // A (rig.root) has no lessons root
+    installRecordingHost();
+    const owner = {};
+
+    expect(await lessonsCount(call(rig, owner))).toEqual({ state: "empty" });
+    const b = await searchScope("lessons", { query: "storeconflictquark" }, call(rig, owner, undefined, rootB));
+    expect(b.outcome).toBe("ok");
+    expect(b.hits.map((h) => h.path)).toEqual(["b.md"]);
   });
 });

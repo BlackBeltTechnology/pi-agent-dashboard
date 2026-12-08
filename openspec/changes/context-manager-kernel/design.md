@@ -751,7 +751,10 @@ against `develop` on the same date. They are the premises of the decisions.
         checkout whose source set differs from the store's owner gets
         `kb: retrieval failed (lessons provider error: <message>)` and
         runs no pass; a pass re-checks under the pass lock that its store
-        still belongs to its source set and fails the attempt otherwise.
+        still belongs to its source set and fails the attempt otherwise;
+        like any failed pass, the caller then gets `failed` when no
+        `lessons.db` exists, else `stale` over the existing index.
+        Read-only paths (`/context status`) never register ownership.
         Retargeting a `.pi` or `context_manager/` symlink while pi runs
         is otherwise unsupported: beyond that check the result is
         undefined until the processes restart.

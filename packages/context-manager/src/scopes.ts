@@ -250,24 +250,33 @@ const sessions = new WeakMap<object, Session>();
  * walk the wrong roots and its coverage would describe another set's rows.
  */
 function sharedFor(target: LessonsTarget): Shared | { conflict: string } {
+  const existing = existingShared(target);
+  if (existing) return existing;
   const { db, root, source } = target;
-  let sh = shareds.get(db);
-  if (!sh) {
-    sh = { db, root, source, seq: 0, covered: 0 };
-    shareds.set(db, sh);
-  }
-  return sh.source === source ? sh : { conflict: sh.root };
+  const sh: Shared = { db, root, source, seq: 0, covered: 0 };
+  shareds.set(db, sh);
+  return sh;
+}
+/** The entry of the target's store when one exists (never creates one: read-only paths such as `/context status` must not reserve a store). */
+function existingShared(target: LessonsTarget): Shared | { conflict: string } | undefined {
+  const sh = shareds.get(target.db);
+  if (!sh) return undefined;
+  return sh.source === target.source ? sh : { conflict: sh.root };
 }
 /** The conflict as the spec's closed `lessons provider error: <message>` line (a distinct status would be outside the closed set). */
 const sharedConflictLine = (otherRoot: string): string => providerError("lessons", `lessons store shared by another root: ${otherRoot}`);
-/** A pass found its store no longer belongs to the source set it was admitted for: the attempt fails, whatever rows the store holds. */
-class StoreMismatchError extends Error {}
+/**
+ * A pass found its store no longer belongs to the source set it was admitted for: the attempt fails like any failed pass (`failed` without a
+ * `lessons.db`, else `stale`). The job end carries a plain `code` tag, not a class: a re-imported module may join an older module's job.
+ */
+const storeMismatch = (root: string): Error => Object.assign(new Error(`lessons store no longer matches its source set (${root})`), { code: "STORE_MISMATCH" });
 /**
  * A call that finds no lessons root returns `empty` without a pass, but still records the root set it saw: a root recreated before the
  * next call is then a root-set change (`ensureFresh` raises `seq`), never the signature the last pass read.
  */
-function noteNoRoots(target: LessonsTarget): void {
-  const sh = sharedFor(target);
+function noteNoRoots(target: LessonsTarget, create = true): void {
+  const sh = create ? sharedFor(target) : existingShared(target);
+  if (!sh) return;
   if (!("conflict" in sh)) sh.rootsSig = rootsSig(target);
 }
 function sessionOf(owner: object): Session {
@@ -349,7 +358,7 @@ async function runAttempt(sh: Shared, signal: AbortSignal): Promise<JobEnd> {
   const target = await lessonsTarget(sh.root);
   // Under the lock, before any row or coverage changes: the owner's roots must still resolve to the store and source set admitted
   // for (a symlink retargeted since admission would walk another set's lessons into this store and cover them).
-  if (target.db !== sh.db || target.source !== sh.source) throw new StoreMismatchError(`lessons store no longer matches its source set (${sh.root})`);
+  if (target.db !== sh.db || target.source !== sh.source) throw storeMismatch(sh.root);
   sh.rootsSig = rootsSig(target);
   const { dirs, gone } = target;
   if (!dirs.length) return { kind: "done", covered: false };
@@ -365,14 +374,20 @@ async function runAttempt(sh: Shared, signal: AbortSignal): Promise<JobEnd> {
     });
   } else {
     const store = new SqliteFtsStore(sh.db, { busyTimeoutMs: 0 });
+    let failed = false;
     try {
       store.init();
       dropGoneRoots(store, gone);
       await reindexDirs(store, cfg, dirs, signal);
+    } catch (e) {
+      failed = true;
+      throw e;
     } finally {
       try {
         store.close();
-      } catch {}
+      } catch (e) {
+        if (!failed) throw e; // an unconfirmed close fails the attempt: no coverage commit (the walk's own error wins when there is one)
+      }
     }
   }
   const onWalked = passHooks()?.onWalked;
@@ -532,7 +547,7 @@ function afterWait(db: string, wait: Wait, end: JobEnd | undefined): Fresh | und
     case "timeout":
       return expiry(db);
     case "failed":
-      return end?.kind === "failed" && (end.error instanceof StoreMismatchError || !existsSync(db)) ? { status: "failed", error: end.error } : { status: "stale" };
+      return end?.kind === "failed" && !existsSync(db) ? { status: "failed", error: end.error } : { status: "stale" };
     case "done":
       return end?.kind === "done" && !end.covered ? expiry(db) : undefined; // no root at the time of the pass: nothing was covered
     default: // deferred / aborted
@@ -612,10 +627,10 @@ export async function lessonsCount(call: ScopeCall): Promise<ScopeCount> {
     const ses = sessionOf(call.owner); // a session-owned lessons read: its shutdown cancels it and closes the db it opened
     const target = await lessonsTarget(call.cwd);
     if (!target.dirs.length) {
-      noteNoRoots(target);
+      noteNoRoots(target, false);
       return { state: "empty" };
     }
-    if ("conflict" in sharedFor(target)) return { state: "unavailable" }; // the store holds another source set's rows
+    if ("conflict" in (existingShared(target) ?? {})) return { state: "unavailable" }; // the store holds another source set's rows
     if (!existsSync(target.db)) return { state: "chunks", chunks: 0 }; // configured, first search not run yet
     ses.dbs.add(target.db);
     const out = await retrieve<{ chunks: number }>({ op: "fetch", dbPath: target.db, counts: true }, call, "context_status", ses);

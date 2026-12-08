@@ -26,7 +26,8 @@ Sidecar of `src/AGENTS.md` row `scopes.ts`. See change: context-manager-kernel (
 - `Shared{db, root, source, job?, seq, covered, rootsSig?, pending?}`.
 - `source` = canonical `<root>/.pi` + `lessons` (source-set identity). Entry belongs to the source set that created it.
 - `sharedFor` returns `{conflict: <entry root>}` for another source set on the same db (storage-only alias). Search/get/neighbors → `failed`, status `kb: retrieval failed (lessons provider error: lessons store shared by another root: <dir>)` (the spec's closed set, r3 B2). No pass, no seq change; count → `unavailable`; lesson write hook ignores it. Same-source aliases coalesce.
-- `runAttempt` re-resolves `lessonsTarget(sh.root)` under the pass lock before any row/coverage/rootsSig change; `{db, source}` ≠ the entry's → throws `StoreMismatchError` (`lessons store no longer matches its source set (<root>)`). `afterWait` turns that job end into `failed` (provider-error line) even if `lessons.db` exists; other failures keep `stale` when the db exists. Retargeting a symlink while running is otherwise unsupported (design note "Symlinked storage"). See change: context-manager-kernel (review r2 B1, r3 B1/B2).
+- `runAttempt` re-resolves `lessonsTarget(sh.root)` under the pass lock before any row/coverage/rootsSig change; `{db, source}` ≠ the entry's → throws `storeMismatch(root)` (plain `Error` with `code: "STORE_MISMATCH"`, message `lessons store no longer matches its source set (<root>)`; no `instanceof` of a module-local class: a re-imported module may join an older module's job). It is an ordinary failed pass: `afterWait` gives `failed` (provider-error line) when no `lessons.db`, else `stale`. Retargeting a symlink while running is otherwise unsupported (design note "Symlinked storage"). See change: context-manager-kernel (review r2 B1, r3 B1/B2, r4 B1).
+- Warm pass: the write handle's `close` failure fails the attempt (rethrown unless the walk already failed) before `onWalked` and the coverage commit; lock released in `lockedAttempt` `finally`. See change: context-manager-kernel (review r4 B2).
 - `Job{promise, controller, deadline, interested}`. `deadline` = creation + one freshness budget.
 - `startJob` registers the job before its first `await`.
 - Job aborted when last interested session leaves.
@@ -86,7 +87,7 @@ Sidecar of `src/AGENTS.md` row `scopes.ts`. See change: context-manager-kernel (
 
 ## Status counts
 
-- `lessonsCount`: not configured → `empty`. Db absent → `chunks 0`. Else worker `fetch` op counts variant.
+- `lessonsCount`: read-only: `existingShared` lookup only, never `sharedFor` (no ownership entry created, also on the no-roots path via `noteNoRoots(target, false)`). Not configured → `empty`. Db absent → `chunks 0`. Else worker `fetch` op counts variant.
 - `docsCount`: kb-extension `docsCounts` provider. Absent → `unavailable`.
 - `gitCount`: kb-extension `gitCounts` provider. Malformed or throw → `unavailable`.
 
