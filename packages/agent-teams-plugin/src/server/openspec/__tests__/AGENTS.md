@@ -16,12 +16,16 @@ Real runtime over the fake host + `FakeClock`; fixtures below. All rows: See cha
 | `gate.test.ts` | `not_shipped` gate (3.10, 8.15–8.20; #X6–#X10 #P7): exact archive dir, remote fetch path, fail closed, scope limited to launcher-owned completions. |
 | `git-env.ts` | Helper. Real-git fixtures: isolated git config, `makeRepo`, `realGitInject` (executes the three git routes with real git), `scriptedInject`, `initRepoAt`, `GroupFixture`. |
 | `groups.test.ts` | `groups.json` resolution + membership (3.2; 7.13–7.16 #E9–#E12): id then name, order, archived skipped, typed codes. |
-| `hints.test.ts` | `after:` hints (7.32–7.34 #E18 #E19 #E21): grammar, placement, target validity, first wins, linear scan, parsers unaffected. |
+| `hints.test.ts` | `after:` hints (7.32–7.34 #E18 #E19 #E21): grammar, placement, target validity, first wins, linear scan, parsers unaffected. Linear-scan bound moved to `hints.budget.test.ts`. |
+| `hints.budget.test.ts` | Budget lane (nightly): hint scan linear — 900 KB + 20 000 boxes < 5 s. See change: migrate-budget-assertions (B-teams-20) |
+| `helpers/hints-fixtures.ts` | `boxesOf`, `lines`: tasks.md hint-box fixtures shared by hints.test + hints.budget. See change: migrate-budget-assertions (B-teams-20) |
 | `inject.test.ts` | Loopback inject vs REAL route guards (3.3/5.5; 8.28 #S10): `requireLocalProof` off ⇒ all pass; on ⇒ credential-less READ passes, WRITES refused `local_proof_required`; live `host.localRequest` end to end. |
 | `inputs.test.ts` | Untrusted repo inputs (7.36 #S3): names re-validated, real dirs only, regular files ≤1 MiB, no symlink/FIFO, no YAML aliases. |
 | `launcher-env.ts` | Helper. `createGroupEnv(over)`: OpenSpec env + SEEDED `openspec-group` team (real `seedCore`), recording fakes for the group-api seam, no-op host spawn starter, complete/add-member helpers. |
 | `launcher.test.ts` | Group launcher (3.7, 3.8, 3.11, 3.12, 3.14, 3.16; #E23 #X5 #X14 #R2–#R4 #D3 #D4 #P1 #P2): derived slots, serial lazy launches, owner with reservation, core refusals, restart safety, bounded launches; perf rows assert COUNTS. |
-| `lifecycle.test.ts` | Hygiene (9.33 #D13, 9.34 #P6): after 200 launch/complete/lock cycles + team close no timer/listener/queue; sidecar bounded + pruned. |
+| `lifecycle.test.ts` | Hygiene (9.33 #D13, 9.34 #P6): after 200 launch/complete/lock cycles + team close no timer/listener/queue; sidecar bounded + pruned. Heap bound moved to `lifecycle.budget.test.ts`. |
+| `lifecycle.budget.test.ts` | Budget lane (nightly): 200 cycles heap growth < 40 MiB after GC. See change: migrate-budget-assertions (B-teams-24) |
+| `helpers/lifecycle-harness.ts` | `bigEnv`, `runAll`, `live`, `gc`, `names`, `N`, `settle`: 50-change lifecycle cycle harness shared by lifecycle.test + lifecycle.budget. See change: migrate-budget-assertions (B-teams-24) |
 | `live-guarded-app.ts` | Helper. `listenGuardedApp(strict, register)`: REAL listening Fastify with the server's guard stack in `server.ts` order (credential edge stamp, host gate, network guard, tier gate) + the server's real `host.localRequest`. `LIVE_TOKEN`. Loaded by absolute path via `server-src.ts`. |
 | `lock.test.ts` | `ResourceLock` (4.1–4.6; 7.11, 9.7–9.16): limits, acquire, errors, dead-waiter handoff, FIFO, settled-idle release, restart, mail spoofing, fairness, sidecar faults, timer hygiene. |
 | `logs.test.ts` | Structured logs/counters (9.32 #S12): ids/codes only, no task text, credentials redacted, one counter per event. |

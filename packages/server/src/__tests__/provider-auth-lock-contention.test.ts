@@ -14,6 +14,8 @@
  * awaited acquisition itself: the lock is provably held before the call under
  * test is issued.
  *
+ * The #E2 uncontended-write 50 ms bound is timed in `provider-auth-lock-contention.budget.test.ts`.
+ *
  * See change: fix-provider-auth-lock-contention.
  */
 
@@ -22,6 +24,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AUTH_DIR, AUTH_PATH, LOCK_PATH, storage } from "./helpers/provider-auth-lock-kit.js";
 
 const _require = createRequire(import.meta.url);
 const lockfile = _require("proper-lockfile") as typeof import("proper-lockfile");
@@ -32,9 +35,6 @@ const lockfile = _require("proper-lockfile") as typeof import("proper-lockfile")
  *  harden-auth-json-lock-coordination (D1). */
 const HOLD_OPTIONS = { stale: 30_000, realpath: false } as const;
 
-const AUTH_DIR = path.join(os.homedir(), ".pi", "agent");
-const AUTH_PATH = path.join(AUTH_DIR, "auth.json");
-const LOCK_PATH = `${AUTH_PATH}.lock`;
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -62,12 +62,6 @@ async function holdLock(ms: number): Promise<() => Promise<void>> {
   // handled here rather than discarded.
   setTimeout(() => { releaseAt().catch(() => { /* already released */ }); }, ms + 10);
   return releaseAt;
-}
-
-/** A fresh module instance, so a rewritten $HOME is picked up. */
-async function storage() {
-  vi.resetModules();
-  return await import("../auth/provider-auth-storage.js");
 }
 
 let originalHome: string | undefined;
@@ -102,16 +96,6 @@ describe("auth.json lock contention — bounded, non-blocking retry", () => {
     expect(readAuthJson()["lock-contention-test"]).toEqual({ type: "api_key", key: "k2" });
   }, 10_000);
 
-  // #E2
-  it("does not delay an uncontended write", async () => {
-    const { writeCredential, readAuthJson } = await storage();
-    const started = Date.now();
-    await writeCredential("e2-provider", { type: "api_key", key: "sk-test-000000000" });
-    const elapsed = Date.now() - started;
-
-    expect(elapsed).toBeLessThan(50);
-    expect(readAuthJson()["e2-provider"]).toEqual({ type: "api_key", key: "sk-test-000000000" });
-  }, 10_000);
 
   // #E3
   it("resolves a write whose holder releases just inside the bound", async () => {
@@ -142,9 +126,9 @@ describe("auth.json lock contention — bounded, non-blocking retry", () => {
       await release();
     }
 
-    // It consumed a real window, but a bounded one — not the whole 3 s hold.
+    // It consumed a real window (lower bound). It rejected ELOCKED while the 3 s hold was still in place: had the writer
+    // waited the hold out it would have succeeded, so the rejection above is the bounded window ending.
     expect(elapsed).toBeGreaterThan(1_000);
-    expect(elapsed).toBeLessThan(3_000);
     expect(createHash(fs.readFileSync(AUTH_PATH))).toBe(beforeHash);
   }, 10_000);
 
@@ -154,15 +138,15 @@ describe("auth.json lock contention — bounded, non-blocking retry", () => {
     // A read-only auth dir makes the lockfile's mkdir fail EACCES.
     fs.chmodSync(AUTH_DIR, 0o500);
     try {
-      const started = Date.now();
+      const lockSpy = vi.spyOn(lockfile, "lock");
       const err = await writeCredential("e5-provider", { type: "api_key", key: "k" }).then(
         () => null,
         (e: { code?: string }) => e,
       );
       expect(err).not.toBeNull();
-      // Not the lock-held condition, and nowhere near the 2 s retry window.
+      // Not the lock-held condition, and unretried: one lock attempt, not a 2 s retry window.
       expect(err!.code).not.toBe("ELOCKED");
-      expect(Date.now() - started).toBeLessThan(100);
+      expect(lockSpy).toHaveBeenCalledTimes(1);
     } finally {
       fs.chmodSync(AUTH_DIR, 0o700);
     }
@@ -203,9 +187,8 @@ describe("auth.json lock options — realpath:false survives the sync→async sw
     const release = lockfile.lockSync(resolvedTarget, { stale: 10_000, realpath: true });
     const { writeCredential } = await storage();
     try {
-      const started = Date.now();
+      // A writer blocked by the resolved-spelling holder would retry ~2 s and reject ELOCKED, not resolve.
       await expect(writeCredential("e6-provider", { type: "api_key", key: "k" })).resolves.toBeUndefined();
-      expect(Date.now() - started).toBeLessThan(1_000);
     } finally {
       release();
       fs.rmSync(resolvedTarget, { force: true });

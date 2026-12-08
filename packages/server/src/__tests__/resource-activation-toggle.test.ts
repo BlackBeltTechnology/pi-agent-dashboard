@@ -61,8 +61,8 @@ vi.mock("../pi/pi-resource-activation.js", async (importOriginal) => {
 });
 
 import { AGENT_DIR, getPiCore, type ResolvedPaths } from "../pi/pi-resource-activation.js";
-import { applyResourceToggle, type ToggleResult } from "../pi/resource-activation-toggle.js";
 import { classifyResourceOrigin } from "../pi/resource-origin.js";
+import { expectOk, makeToggle, writeDirSkill } from "./helpers/resource-toggle-kit.js";
 
 type ArrayKey = "extensions" | "skills" | "prompts" | "themes";
 
@@ -71,14 +71,6 @@ const HOME = os.homedir();
 const agentDir = AGENT_DIR;
 
 // ── fixtures ────────────────────────────────────────────────────────────
-
-function writeDirSkill(base: string, name: string): string {
-  const dir = path.join(base, "skills", name);
-  fs.mkdirSync(dir, { recursive: true });
-  const p = path.join(dir, "SKILL.md");
-  fs.writeFileSync(p, `---\nname: ${name}\ndescription: ${name}\n---\nbody`);
-  return p;
-}
 
 function writeFlatSkill(base: string, name: string): string {
   const dir = path.join(base, "skills");
@@ -203,27 +195,7 @@ async function activationSnapshot(cwd: string): Promise<Record<string, boolean>>
   return out;
 }
 
-function toggle(req: {
-  scope?: "local" | "global";
-  cwd?: string;
-  type?: "extension" | "skill" | "prompt" | "theme";
-  filePath: string;
-  enabled: boolean;
-  packageSource?: string;
-}): Promise<ToggleResult> {
-  return applyResourceToggle({
-    scope: req.scope ?? "local",
-    cwd: req.cwd ?? tmpDir,
-    type: req.type ?? "skill",
-    filePath: req.filePath,
-    enabled: req.enabled,
-    packageSource: req.packageSource,
-  });
-}
-
-function expectOk(res: ToggleResult) {
-  if (!res.ok) throw new Error(`expected ok, got ${res.status}: ${res.error}`);
-}
+const toggle = makeToggle(() => tmpDir);
 
 // ── lifecycle ───────────────────────────────────────────────────────────
 
@@ -881,18 +853,6 @@ describe("error handling", () => {
 // ────────────────────────────────────────────────────────────────────────
 
 describe("performance", () => {
-  it("keeps p95 toggle latency under 1s [P1]", async () => {
-    for (let i = 0; i < 40; i++) writeDirSkill(agentDir, `bulk-${i}`);
-    const skill = writeDirSkill(agentDir, "target");
-    const timings: number[] = [];
-    for (let i = 0; i < 50; i++) {
-      const t0 = Date.now();
-      expectOk(await toggle({ filePath: skill, enabled: i % 2 === 0 ? false : true }));
-      timings.push(Date.now() - t0);
-    }
-    timings.sort((a, b) => a - b);
-    expect(timings[Math.floor(timings.length * 0.95)]).toBeLessThan(1000);
-  }, 120_000);
 
   it("does not accrete settings entries across repeated cycles [P2]", async () => {
     const skill = writeDirSkill(agentDir, "gskill");

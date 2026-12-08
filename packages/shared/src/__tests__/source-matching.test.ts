@@ -220,11 +220,10 @@ describe("localPathBasename trimming via sourcesMatch (fix-codeql-small-findings
 		expect(sourcesMatch("/p/foo.GIT", "git:github.com/o/foo")).toBe(false);
 	});
 
-	it("P5: a 100 000-slash run stays under 100 ms", () => {
+	// The 100 ms clock bound lives in source-matching.budget.test.ts (nightly budget lane).
+	it("P5: a 100 000-slash run resolves its basename", () => {
 		const src = "/".repeat(100_000) + "x";
-		const t0 = performance.now();
 		const result = sourcesMatch(src, "git:github.com/o/x");
-		expect(performance.now() - t0).toBeLessThan(100);
 		expect(result).toBe(true);
 	});
 });

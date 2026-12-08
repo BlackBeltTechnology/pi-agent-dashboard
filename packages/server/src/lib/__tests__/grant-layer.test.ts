@@ -1,7 +1,7 @@
 /**
  * The grant layer — `isGrantAdmitted` in `lib/path-containment.ts`.
  *
- * Covers test-plan E1–E7, E15, X2, X3, X6, X7, X8, P1, P2, P4. Every case uses
+ * Covers test-plan E1–E7, E15, X2, X3, X6, X7, X8, P1, P4 (P2's time bound: grant-layer.budget.test.ts). Every case uses
  * real directories and real symlinks: the predicate's whole contract is about
  * what `realpath` does, which is not reproducible from path strings.
  *
@@ -261,8 +261,9 @@ describe("9a.7 / revoke interaction", () => {
   });
 });
 
+// 9d.2 (200 cold misses, < 50 ms each) is the budget-lane case in `grant-layer.budget.test.ts`.
 describe("9d.1 / 9d.2 cost of the grant check", () => {
-  it("9d.1 1000 hot-path reads with 50 grants stay fast and do not realpath per subject", async () => {
+  it("9d.1 1000 hot-path reads with 50 grants do not realpath per subject (the time bound: grant-layer.budget.test.ts)", async () => {
     const granted = mkdir("hot");
     for (let i = 0; i < 50; i += 1) recordGrant({ subject: mkdir("grants", `g${i}`), now: i });
     const inside = write("hot/f.txt");
@@ -272,28 +273,14 @@ describe("9d.1 / 9d.2 cost of the grant check", () => {
       realpaths += 1;
       return spies.actual.realpathSync(...(a as [any]));
     };
-    const start = performance.now();
     for (let i = 0; i < 1000; i += 1) {
       // Layer ① admits without any grant consult, exactly as today.
       if (!within(inside, granted)) await admitted(inside);
     }
-    const elapsed = performance.now() - start;
     spies.realpathSync = null;
 
-    expect(elapsed).toBeLessThan(1000);
     // The hot path (within) is pure string math — zero realpath calls.
     expect(realpaths).toBe(0);
-  });
-
-  it("9d.2 200 cold misses with 50 grants stay bounded", async () => {
-    for (let i = 0; i < 50; i += 1) recordGrant({ subject: mkdir("grants", `g${i}`), now: i });
-    const subjects = grantedSubjects();
-    const start = performance.now();
-    for (let i = 0; i < 200; i += 1) {
-      await isGrantAdmitted(path.join(root, "miss", `m${i}`), subjects);
-    }
-    const perMiss = (performance.now() - start) / 200;
-    expect(perMiss).toBeLessThan(50);
   });
 
   it("9d.5 the subject list is computed once per request, not per match", () => {

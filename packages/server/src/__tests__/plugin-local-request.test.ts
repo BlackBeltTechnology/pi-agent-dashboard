@@ -3,7 +3,7 @@
  * end-to-end (strict `requireLocalProof`, real listener) lives in the agent-teams plugin's inject test.
  * See change: add-agent-teams-openspec (design D4/D8).
  */
-import { canonicalBinding, httpPurpose, LOCAL_PROOF_HEADER, mintProof, PROOF_WINDOW_MS } from "@blackbelt-technology/pi-dashboard-shared/local-credential-proof.js";
+import { canonicalBinding, httpPurpose, LOCAL_PROOF_HEADER, mintProof } from "@blackbelt-technology/pi-dashboard-shared/local-credential-proof.js";
 import { describe, expect, it, vi } from "vitest";
 import { createHostLocalRequest, LOCAL_REQUEST_MAX_BODY_BYTES, LOCAL_REQUEST_MAX_RESPONSE_BYTES } from "../plugin-local-request.js";
 
@@ -23,7 +23,16 @@ function setup(answer: () => Response | Promise<Response> = () => new Response(J
 describe("host.localRequest — happy path", () => {
   it("dials the loopback literal with ONE proof bound to endpoint + method + target; sends no token, no caller headers", async () => {
     const { request, seen } = setup();
-    const res = await request({ method: "POST", url: "/api/git/worktree", body: { cwd: "/r" } });
+    // Fake only `Date`: the proof timestamp is then exactly the pinned instant (no wall-clock freshness window to race).
+    const T = 1_700_000_000_000;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(T);
+    let res: Awaited<ReturnType<typeof request>>;
+    try {
+      res = await request({ method: "POST", url: "/api/git/worktree", body: { cwd: "/r" } });
+    } finally {
+      vi.useRealTimers();
+    }
     expect(res).toEqual({ ok: true, statusCode: 200, body: { success: true } });
     expect(seen).toHaveLength(1);
     expect(seen[0].url).toBe("http://127.0.0.1:8123/api/git/worktree");
@@ -35,7 +44,7 @@ describe("host.localRequest — happy path", () => {
     const [, ts, nonce, mac] = h[LOCAL_PROOF_HEADER].split(".");
     const again = mintProof({ token: TOKEN, binding: canonicalBinding("127.0.0.1", 8123), purpose: httpPurpose("POST", "/api/git/worktree"), now: Number(ts), nonce });
     expect(again.mac).toBe(mac);
-    expect(Math.abs(Date.now() - Number(ts))).toBeLessThan(PROOF_WINDOW_MS);
+    expect(Number(ts)).toBe(T);
     expect(JSON.stringify(seen)).not.toContain(TOKEN);
   });
 

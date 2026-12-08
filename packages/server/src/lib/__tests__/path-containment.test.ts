@@ -262,10 +262,19 @@ describe("isAllowed — degraded git fails closed", () => {
     const restore = useGitPath(makeGitShim("sleep 5"));
     try {
       const pending = isAllowed(path.join(fx.normal, "seed.txt"), { anchors: [fx.worktree] });
-      const started = Date.now();
+      let settled = false;
+      pending.then(
+        () => {
+          settled = true;
+        },
+        () => {
+          settled = true;
+        },
+      );
       const health = await app.inject({ method: "GET", url: "/api/health" });
-      expect(Date.now() - started).toBeLessThan(200);
+      // the loop served the request while the (>= 2 s) probe was still pending
       expect(health.statusCode).toBe(200);
+      expect(settled).toBe(false);
       expect(await pending).toBe(false);
     } finally {
       restore();

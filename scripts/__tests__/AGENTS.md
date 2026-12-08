@@ -10,8 +10,13 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `assert-bundled-plugins-complete.test.mjs` | Vitest unit tests for packages/electron/scripts/assert-bun… → see `assert-bundled-plugins-complete.test.mjs.AGENTS.md` |
 | `assert-bundled-server-plugin-load.test.mjs` | Tests for the bundled-server plugin-load gate: |
 | `blender-real-gate.test.mjs` | `runGate` with recording git fake + tmp `GITHUB_OUTPUT` (#E39–#E42). See change: rehearse-runtime-asset-matrix. |
-| `budget-assertions.test.mjs` | Tests for the warn-only budget guard. → see `budget-assertions.test.mjs.AGENTS.md` |
+| `budget-assertions.test.mjs` | Tests for the blocking budget guard (incl. the whole-tree strict wrapper). → see `budget-assertions.test.mjs.AGENTS.md` |
+| `budget-helper-wiring.test.mjs` | L-37 static contract: each D3 helper in `TARGETS` exists; blocking file + `.budget.` sibling both import it; neither re-declares a name it exports; `budgetOnly` lists budget files with no blocking caller. Rows: the 16 D3 named targets (servers, extension, client, scripts, agent-teams, untrusted-content-guard); implements design D3 / task 15.7. See change: migrate-budget-assertions |
 | `budget-lane.test.mjs` | `check-budget-lane.mjs` wrapper + fixtures. → see `budget-lane.test.mjs.AGENTS.md` |
+| `budget-scripts.test.mjs` | Group 12 fault checks: L-21 `childEnv` drops lane var, keeps `CI: ""`; child `vitest list` set has no budget file and equals lane-off set. See change: migrate-budget-assertions. |
+| `budget-server-ao.test.mjs` | Static checks on the real tree, group 3 server `a`–`o` half (A-20/A-25): REWRITE cases hold no `Date.now()`/`performance.now()` bound and keep the discriminating outcome; every MOVE/SPLIT/COPY bound leaves the blocking file and reappears unchanged in its `*.budget.test.ts` sibling; no env gate in budget files. See change: migrate-budget-assertions |
+| `budget-server-pz.test.mjs` | Static checks on the real tree, group 3 server `p`–`z` half: A-17 `PI_BENCH` gate dropped from moved benches; A-22 plugin-ws-route 1001 blocking + 1 s budget copy; A-25 REWRITE cases hold no elapsed upper bound. See change: migrate-budget-assertions |
+| `budget-server-subdirs.test.mjs` | Static A-20 check, group 4: `fit-worker-pool-fallback.test.ts` holds no `HUNG` race/clock, asserts `settled`, no budget sibling (the no-allow-list check lives in `budget-assertions.test.mjs`, E58: no other test names the guard). See change: migrate-budget-assertions |
 | `build-plugin-client.test.mjs` | Pure `rewriteManifest`/`lazyModulesOf`; flows+subagents manifests carry `hostApi ^2.7.0`, `clientBundle`, `clientStyles`, `files` has `dist/client/`, workspace modules stay `./src/client/`. See change: externalize-flows-and-subagents (6.1). |
 | `build-runtime-canary.test.mjs` | Builds canary + variants via SDK preset; artifact shape (#E95). → see `build-runtime-canary.mjs.AGENTS.md` |
 | `check-kb-dist-fresh.test.mjs` | C1 (fix-kb-eval-measurement-integrity): fault-injection vi… → see `check-kb-dist-fresh.test.mjs.AGENTS.md` |
@@ -28,18 +33,23 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `host-api-surface.test.mjs` | Bump-rule table for `host-api-surface.mjs` (#E29), committed snapshot is current, accent-token expansion, unexpanded … |
 | `biome-undeclared-dependencies.test.mjs` | Guardrails for the `noUndeclaredDependencies` config in `biome.json`. → see `biome-undeclared-dependencies.test.mjs.AGENTS.md` |
 | `claude-plugin-ensure-dashboard.test.mjs` | Behaviour tests for `ensure-dashboard.sh` (test-plan E3–E34, P1, X1–X10): |
+| `claude-plugin-ensure-dashboard.budget.test.mjs` | Budget lane: P1 up dashboard reported within 5 s (script + `--check`), moved whole (M-scripts-01). See change: migrate-budget-assertions. |
 | `claude-plugin-publish-contract.test.mjs` | Static contract over `publish.yml`. `publish` preflight re… → see `claude-plugin-publish-contract.test.mjs.AGENTS.md` |
 | `claude-plugin-parity.test.mjs` | → see `claude-plugin-parity.test.mjs.AGENTS.md` |
 | `claude-plugin-structure.test.mjs` | → see `claude-plugin-structure.test.mjs.AGENTS.md` |
 | `claude-plugin-version.test.mjs` | `plugin.json` = root version (E40), `sync-versions.js` stamping idempotent (E41), `release-cut` stages + verifies it (E42). |
 | `claude-plugin-zip.test.mjs` | Release zip layout (E44) and version gate (E45) for `build-claude-plugin-zip.mjs`. |
 | `codeql-local-cli.test.mjs` | `codeql-local.mjs` end to end against a fake `CODEQL_BIN`… → see `codeql-local-cli.test.mjs.AGENTS.md` |
+| `codeql-local-cli.budget.test.mjs` | Budget lane: #P1 400-entry `--check-baseline-diff` static and < 2 s (B-scripts-05 split). See change: migrate-budget-assertions. |
 | `codeql-local-real.test.mjs` | `codeql-local.mjs` against the REAL CodeQL CLI on tiny repos (#E4, #E18, #X6). → see `codeql-local-real.test.mjs.AGENTS.md` |
 | `codeql-local-mirror.test.mjs` | → `__tests__/codeql-local-mirror.test.mjs.AGENTS.md` |
 | `codeql-local.test.mjs` | Pure decision logic of `codeql-local.mjs` (#E14, #E15, #E17… → see `codeql-local.test.mjs.AGENTS.md` |
+| `codeql-local.budget.test.mjs` | Budget lane: #P1 `baselineGrowth` 400 entries/50 changed < 2 s, moved whole (B-scripts-08). See change: migrate-budget-assertions. |
 | `coverage-config.test.mjs` | Coverage config shape; `coverage-unloaded` fixture stays unloaded (E29-E31). See change: triage-browser-e2e-offbox-poison. |
 | `coverage-report.test.mjs` | Live coverage runs; E2 scoped to `fixtures/coverage-unloaded`. See change: triage-browser-e2e-offbox-poison. |
+| `coverage-report.budget.test.mjs` | Budget lane: E2 scoped `test:coverage` run inside `SCOPED_RUN_TIMEOUT_MS`; no `RUN_CI_SCENARIOS` gate (B-scripts-09 split); runner in `helpers/coverage-report-run.mjs`. See change: migrate-budget-assertions. |
 | `client-isolate-gate.test.mjs` | Client isolate gate. Also E22 (keycloak dep dropped) and E… → see `client-isolate-gate.test.mjs.AGENTS.md` |
+| `client-isolate-gate.budget.test.mjs` | Budget lane: P2 median wall ≤ `ISOLATED_BASELINE_MS`; `adopted` picks the case, no skipIf/CI gate; child env drops lane var. See change: migrate-budget-assertions. |
 | `e2e-fixture-import.test.mjs` | Guard tests for `check-e2e-fixture-import.mjs` (E6/E7, trust-write lint E21/E22). See change: triage-browser-e2e-offbox-poison. |
 | `e2e-reap-core.test.mjs` | L1 for `tests/e2e/reap-core.ts` (reap, refusal verdict, trust isolation E8-E18, X5-X16). See change: triage-browser-e2e-offbox-poison. |
 | `e2e-trust-seed.test.mjs` | Runs the `test-entrypoint.sh` config-seed program verbatim (E23-E25). See change: triage-browser-e2e-offbox-poison. |
@@ -55,7 +65,11 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `fixtures/mutation-journal-child.mjs` | Child-process fixture for the mutation-journal crash-safety tests. → see `fixtures/mutation-journal-child.mjs.AGENTS.md` |
 | `fixtures/npm-view-stub.mjs` | Gate CLI npm-view stub. → see `fixtures/npm-view-stub.mjs.AGENTS.md` |
 | `helpers/ensure-dashboard-harness.mjs` | `makeCtx()` sandbox for the bootstrap tests: temp HOME, logging stub executables, fixture/pid helpers, async `run()`. |
+| `helpers/build-test-index.mjs` | `buildIndex()` builds the affected-test index of the real tree in a child node; returns `{ index, wallMs }`. See change: migrate-budget-assertions. |
+| `helpers/client-run.mjs` | Client isolate gate runner: `REPO_ROOT`, `config`, `adopted`, `ISOLATED_BASELINE_MS`, `childEnv` (drops lane var, `CI: ""`), `runClient`. See change: migrate-budget-assertions. |
+| `helpers/coverage-report-run.mjs` | Shared constants + `runCoverage` for live `test:coverage` scenarios (blocking + budget copy). See change: migrate-budget-assertions. |
 | `helpers/fixture-dashboard-server.mjs` | Standalone fixture `/api/health` server (modes dashboard/wrong-pid/no-pid/recovery/foreign-html/hung). |
+| `helpers/spec-collateral-fixtures.mjs` | `spec`, `run`, `SCRIPT`, `createFixtureStore()` for the `spec-collateral.mjs` wrapper CLI budget test (blocking cases moved to `packages/openspec-pipeline`). See change: migrate-budget-assertions. |
 | `make-removal-tree.test.mjs` | `make-removal-tree.mjs`: pure transforms (`dropClientDeps`, `dropBundledPlugins`, `dropAllowlistRows`, `dropPublishEntries`) + a copy-only real run (no lockfile/registry/git) yields a tree without either plugin package. See change: externalize-flows-and-subagents (task 5.7). |
 | `merge-latest-yml.test.mjs` | `merge-latest-yml.py`: macOS U6 gate + golden (E4), Windows x64-first merge (E1–E5), `--verify` (E6, X1–X9)… → see `merge-latest-yml.test.mjs.AGENTS.md` |
 | `qa-pack-fixture-plugin.test.mjs` | Tests `qa/scripts/pack-fixture-plugin.mjs`. |
@@ -66,10 +80,12 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `select-affected-tests.test.mjs` | Selector layers (E1–E27) → see `select-affected-tests.test.mjs.AGENTS.md` |
 | `select-affected-tests-cli.test.mjs` | Selector CLI (X2–X8) → see `select-affected-tests-cli.test.mjs.AGENTS.md` |
 | `select-affected-tests-graph.test.mjs` | Real-tree graph build (X1, P1). → see `select-affected-tests-graph.test.mjs.AGENTS.md` |
+| `select-affected-tests-graph.budget.test.mjs` | Budget lane: P1 graph build < 90 s via `helpers/build-test-index.mjs`, moved whole (B-scripts-13). See change: migrate-budget-assertions. |
 | `slow-tier-args.test.mjs` | `slow-tier-args.mjs` over fixture workspaces (E1–E7, X1). → see `slow-tier-args.test.mjs.AGENTS.md` |
 | `slow-tier-lane.test.mjs` | Real-tree lane collection (E8, E9), switch-assignment scan (E11, E12), `check-slow-tier-lane.mjs` fixtures (E22–E24, E26, X4). → see `slow-tier-lane.test.mjs.AGENTS.md` |
 | `test-selection-data.test.mjs` | Selection data contract (E29). → see `test-selection-data.test.mjs.AGENTS.md` |
 | `fixed-tick-waits.test.mjs` | Guard tests + vitest wrapper for `check-fixed-tick-waits.m… → see `fixed-tick-waits.test.mjs.AGENTS.md` |
+| `fixed-tick-waits.budget.test.mjs` | Budget lane: P3 analyser over client suite < 2 s, moved whole (B-scripts-10). See change: migrate-budget-assertions. |
 | `jiti-cjs-transpile-safety.test.mjs` | Repo gate: jiti CJS transpile safety. → see `jiti-cjs-transpile-safety.test.mjs.AGENTS.md` |
 | `loader-neutral-source.test.mjs` | Loader-neutral gate tests E23–E28 + repo HEAD clean. See change: fix-appimage-cold-boot-latency. |
 | `kb-packaging.test.mjs` | C2 (fix-kb-eval-measurement-integrity, ci-level behind RUN_CI_SCENARIOS=1)… → see `kb-packaging.test.mjs.AGENTS.md` |
@@ -94,6 +110,7 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `settings-kit-guard.test.mjs` | Settings-kit ratchet tests: per-kind counts + negatives (#… → see `settings-kit-guard.test.mjs.AGENTS.md` |
 | `severity-literal-guard.test.mjs` | Static guard: no raw `red-<NN(N)>` Tailwind literal (2- or… → see `severity-literal-guard.test.mjs.AGENTS.md` |
 | `skill-frontmatter.test.mjs` | Vitest guard over every repo `**/SKILL.md` (skips node_modules/dist/worktrees). → see `skill-frontmatter.test.mjs.AGENTS.md` |
+| `spec-collateral.budget.test.mjs` | Budget lane: P2 700 specs × 8 reqs CLI < 10 s, moved whole (B-scripts-14). See change: migrate-budget-assertions. |
 | `sync-served-client.test.mjs` | E15/E16/X3/X4: the `sync-served-client.mjs` outcome table… → see `sync-served-client.test.mjs.AGENTS.md` |
 | `verify-release-deps-client-build-deps.test.mjs` | Vitest tests for the E7 client build-dep rules… → see `verify-release-deps-client-build-deps.test.mjs.AGENTS.md` |
 | `theme-token-guard.test.mjs` | Scan/ratchet/bootstrap tests for all three guard arms. → see `theme-token-guard.test.mjs.AGENTS.md` |

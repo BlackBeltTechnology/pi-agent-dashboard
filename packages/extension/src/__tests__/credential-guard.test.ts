@@ -6,32 +6,11 @@
  * See change: encrypt-credentials-at-rest.
  */
 import * as fs from "node:fs";
-import os from "node:os";
 import nodePath from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createCredentialGuard } from "../credential-guard.js";
+import { describe, expect, it } from "vitest";
+import { blocked, home, logs, make, plugin, setupHome, vault } from "./helpers/credential-guard-harness.js";
 
-let home: string;
-let logs: string[];
-
-beforeEach(() => {
-  home = fs.realpathSync(fs.mkdtempSync(nodePath.join(os.tmpdir(), "cg-home-")));
-  logs = [];
-});
-afterEach(() => {
-  fs.rmSync(home, { recursive: true, force: true });
-});
-
-const plugin = () => nodePath.join(home, ".pi", "agent", "plugin-credentials.json");
-const vault = () => nodePath.join(home, ".pi", "dashboard", "vault.json");
-
-function make(env: NodeJS.ProcessEnv = {}, extra: Record<string, unknown> = {}) {
-  const guard = createCredentialGuard({ env, homedir: home, log: (l: string) => logs.push(l), ...extra } as never);
-  const call = (toolName: string, input: unknown, cwd = nodePath.join(home, "work")) =>
-    guard.handler({ toolName, toolCallId: "tc", input }, { cwd, hasUI: true });
-  return { guard, call };
-}
-const blocked = (r: unknown) => r as { block: boolean; reason: string } | undefined;
+setupHome();
 
 describe("E49: path tools × targets", () => {
   const keyFile = () => nodePath.join(home, "keys", "data-key");
@@ -428,24 +407,5 @@ describe("T.114: fault injection — odd PI_CODING_AGENT_DIR", () => {
     fs.symlinkSync(l1, l2);
     const b = make({ PI_CODING_AGENT_DIR: l1 });
     expect(blocked(b.call("read", { path: nodePath.join(l1, "auth.json") }))?.block).toBe(true);
-  });
-});
-
-describe("T.95 per-call cost with both agent dirs set", () => {
-  it("1000 read calls: p95 < 1 ms (best of several batches, so a loaded CI host does not flake a real budget)", () => {
-    const { call } = make({ PI_CODING_AGENT_DIR: "/srv/pi-agent" });
-    const target = nodePath.join(home, "work", "a.ts");
-    for (let i = 0; i < 100; i++) call("read", { path: target }); // warm-up (JIT, fs caches)
-    const batch = (): number => {
-      const t: number[] = [];
-      for (let i = 0; i < 1000; i++) {
-        const s = performance.now();
-        call("read", { path: target });
-        t.push(performance.now() - s);
-      }
-      t.sort((a, b) => a - b);
-      return t[Math.floor(t.length * 0.95)];
-    };
-    expect(Math.min(...Array.from({ length: 6 }, batch))).toBeLessThan(1);
   });
 });

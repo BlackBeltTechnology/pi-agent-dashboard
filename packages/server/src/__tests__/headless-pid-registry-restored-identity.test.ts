@@ -644,9 +644,9 @@ describe("killBySessionIdChecked / killEntry (D4/D5)", () => {
     const { reg, w, P } = await restoredKeeper();
     w.starts.set(P, NOW); // pi mismatch ⇒ the keeper rung is probed too
     await reg.killBySessionIdChecked("s1", { verifyIdentity: true });
-    expect(w.probe.mock.calls.length).toBeLessThanOrEqual(2);
+    expect(w.probe.mock.calls.length).toBeLessThanOrEqual(2); // budget-exempt: probe-call count; w holds shifted instants leaked from restoredKeeper (:443-445), not a duration
     await vi.advanceTimersByTimeAsync(200);
-    expect(w.probe.mock.calls.length).toBeLessThanOrEqual(3);
+    expect(w.probe.mock.calls.length).toBeLessThanOrEqual(3); // budget-exempt: probe-call count after 200 ms; same shifted-instant taint from restoredKeeper (:443-445), not a duration
   });
 
   it("X3: concurrent kills on one restored entry — neither signals, both refused", async () => {

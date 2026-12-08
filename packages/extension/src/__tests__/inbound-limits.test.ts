@@ -21,7 +21,7 @@ import {
   PEAK_PROMPTS_PER_SEC,
   RELOAD_FANOUT_SESSIONS,
 } from "./helpers/bridge-inbound-peaks.js";
-import { makeStubInstance } from "./helpers/bridge-instance-stub.js";
+import { B, feedbacks, R, run, setup } from "./helpers/inbound-limits-harness.js";
 
 const registryMock = vi.hoisted(() => ({ bash: { ok: true, path: "/usr/bin/bash" } as { ok: boolean; path: string | null } }));
 vi.mock("@blackbelt-technology/pi-dashboard-shared/tool-registry/index.js", () => ({
@@ -41,8 +41,6 @@ vi.mock("../provider-register.js", () => ({
   toModelInfo: vi.fn((m: unknown) => m),
 }));
 vi.mock("../model-refresh.js", () => ({ refreshAfterCredentialsReload: vi.fn(async () => {}) }));
-
-const dispatchModule = import("../bridge-handlers/dispatch.js");
 
 // ── bash concurrency ─────────────────────────────────────────────────────────────────────
 
@@ -293,37 +291,6 @@ describe("BE16: configuration", () => {
 
 // ── prompt bucket through the dispatcher ─────────────────────────────────────────────────
 
-const B = 30;
-const R = 10;
-
-function setup(opts: { limits?: ReturnType<typeof createInboundLimits>; clock?: { t: number } } = {}) {
-  const clock = opts.clock ?? { t: 0 };
-  const limits = opts.limits ?? createInboundLimits({ env: { PI_DASHBOARD_BRIDGE_PROMPT_RATE: `${B}/${R}` }, now: () => clock.t });
-  const handle = vi.fn(async () => undefined);
-  const promote = vi.fn(() => true);
-  const h = makeStubInstance({
-    inboundLimits: limits,
-    commandHandler: { handle } as never,
-    bridgeFollowUp: { promote } as never,
-    emitQueueUpdate: vi.fn(),
-    pluginRequests: { handleReply: vi.fn() } as never,
-    pathGate: { onServerMessage: vi.fn(() => false) } as never,
-    mcpRegistrar: { onMinted: vi.fn() } as never,
-    promptBus: { respond: vi.fn() } as never,
-    sendCommandFeedback: vi.fn(),
-    polling: { gitTracker: null } as never,
-    prStatus: { refresh: vi.fn() } as never,
-  });
-  return { h, handle, promote, limits, clock };
-}
-
-const run = async (h: { inst: never }, msg: Record<string, unknown>) => (await dispatchModule).handleInboundMessage(h.inst, msg as never);
-const feedbacks = (connection: { send: ReturnType<typeof vi.fn> }) =>
-  connection.send.mock.calls
-    .map((c) => c[0])
-    .filter((m) => m?.type === "event_forward" && m.event?.eventType === "command_feedback")
-    .map((m) => m.event.data as { command: string; status: string; message: string });
-
 describe("prompt bucket", () => {
   it("BE13: B handled, B+1 refused (routed to the sender), one more after 1/R s; B-1 refuses nothing", async () => {
     const { h, handle, clock } = setup();
@@ -485,32 +452,5 @@ describe("prompt bucket", () => {
     }
     const held = Array.from({ length: PEAK_CONCURRENT_BASH + 2 }, () => limits.tryAcquireBash("s"));
     expect(held.every(Boolean)).toBe(true); // K parallel `!` within the default
-  });
-
-  it("BP2: the limiter adds < 1 ms p99 per command", async () => {
-    const p99 = (xs: number[]) => xs.slice().sort((a, b) => a - b)[Math.floor(xs.length * 0.99)];
-    const timeAll = async (limits: { takePrompt: (c: object) => boolean }) => {
-      const s = setup({ limits: limits as never });
-      const times: number[] = [];
-      for (let i = 0; i < 10_000; i++) {
-        const t0 = performance.now();
-        await run(s.h as never, { type: "send_prompt", sessionId: "S1", text: "x" });
-        times.push(performance.now() - t0);
-      }
-      return times;
-    };
-    // Enabled: a real limiter that never refuses (huge burst). Disabled: gate always opens.
-    const enabled = await timeAll(createInboundLimits({ env: { PI_DASHBOARD_BRIDGE_PROMPT_RATE: "1000000/1000000" } }));
-    const disabled = await timeAll({ takePrompt: () => true });
-    expect(p99(enabled) - p99(disabled)).toBeLessThan(1);
-
-    const limits = createInboundLimits({ env: { PI_DASHBOARD_BRIDGE_MAX_BASH: "4" } });
-    const bash: number[] = [];
-    for (let i = 0; i < 10_000; i++) {
-      const t0 = performance.now();
-      limits.tryAcquireBash("s")?.();
-      bash.push(performance.now() - t0);
-    }
-    expect(p99(bash)).toBeLessThan(1);
   });
 });

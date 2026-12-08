@@ -1,7 +1,7 @@
 /**
  * V8-level heap-retention probe for the session-diff cache (fix-session-diff-
  * heap-retention D1). Run ONLY as a child process by
- * `session-diff-retention.test.ts`: `node --expose-gc --import tsx <this>`.
+ * `session-diff-retention.budget.test.ts`: `node --expose-gc --import tsx <this>`.
  *
  * Each arm builds a large synthetic batched `git diff` inside a function scope,
  * keeps only the small per-file result the production code would cache, resets

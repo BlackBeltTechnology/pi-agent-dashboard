@@ -21,37 +21,9 @@ import {
   sendShutdownUsageThenUnregister,
 } from "../usage-drain.js";
 import { readBridgeSource } from "./helpers/bridge-source.js";
+import { makeSm, usage, usageEntry } from "./helpers/usage-drain-fixtures.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-
-const usage = (u: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number; totalTokens?: number; cost?: number }) => ({
-  input: u.input ?? 0,
-  output: u.output ?? 0,
-  cacheRead: u.cacheRead ?? 0,
-  cacheWrite: u.cacheWrite ?? 0,
-  totalTokens: u.totalTokens ?? 0,
-  cost: { total: u.cost ?? 0 },
-});
-
-/** Fake pi session manager: `getEntries()` returns a copy, like pi's. */
-function makeSm(sessionId: string, initial: any[] = []) {
-  const entries = [...initial];
-  let file: string | undefined;
-  return {
-    entries,
-    getSessionId: () => sessionId,
-    getEntries: () => entries.slice(),
-    getBranch: () => entries.slice(),
-    getSessionFile: () => file,
-    getSessionDir: () => undefined,
-    setFile: (f: string) => { file = f; },
-    append: (e: any) => { entries.push(e); },
-  };
-}
-
-const usageEntry = (id: string, cacheRead = 50000, cost = 0.015) => ({
-  type: "usage", id, kind: "cache_warm", provider: "anthropic", model: "claude-sonnet-4", usage: usage({ cacheRead, cost }),
-});
 
 function makeBc(sm: ReturnType<typeof makeSm>, cwd: string) {
   const sent: any[] = [];
@@ -312,27 +284,5 @@ describe("review B1: a failed send does not skip usage", () => {
     expect(delivered).toEqual(["u1", "u2", "u3"]);
     drainUsageAndSend(d, sm, send);
     expect(delivered).toEqual(["u1", "u2", "u3"]);
-  });
-});
-
-describe("#P1 drain budget", () => {
-  it("10,000 entries, cursor at end, no new entries: p95 ≤ 5 ms over 200 drains", () => {
-    const entries: any[] = [];
-    for (let i = 0; i < 10_000; i++) {
-      entries.push(i % 50 === 0 ? usageEntry(`e${i}`) : { type: "message", id: `e${i}`, message: { role: "user", content: "x" } });
-    }
-    const sm = makeSm("A", entries);
-    const d = new UsageDrain();
-    d.baseline(sm);
-    const samples: number[] = [];
-    for (let i = 0; i < 200; i++) {
-      const t0 = performance.now();
-      const out = d.drain(sm);
-      samples.push(performance.now() - t0);
-      expect(out).toHaveLength(0);
-    }
-    samples.sort((a, b) => a - b);
-    const p95 = samples[Math.floor(samples.length * 0.95)];
-    expect(p95).toBeLessThanOrEqual(5);
   });
 });

@@ -1,34 +1,16 @@
 // Single sync owner per repository (change: add-kb-git-forge-scope, test-plan #X8–#X11).
 // X8/X9 fork real node processes sharing one index; X10 uses two connections + a fake clock.
-import { spawn } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { GitLease, LeaseLostError } from "../git-scope/lease.js";
 import { GIT_ROOT } from "../git-scope/store.js";
 import { SqliteFtsStore } from "../sqlite-store.js";
 import { FakeForge, fakeClock, fakeItem, scopeFor, useGitFixture } from "./helpers/git-fixture.js";
+import { runLeaseWorker, syncLog } from "./helpers/lease-runner.js";
 
 const fx = useGitFixture();
-const WORKER = join(import.meta.dirname, "helpers", "lease-worker.mts");
-
-function runWorker(role: "sync" | "hang", cwd: string, log: string, leaseSeconds: number) {
-  const child = spawn(process.execPath, ["--import", "tsx", WORKER, role, cwd, fx.baseDir, log, String(leaseSeconds)], { env: { ...process.env, HOME: fx.home }, stdio: ["ignore", "pipe", "pipe"] });
-  let out = "";
-  let err = "";
-  child.stdout.on("data", (d) => (out += d));
-  child.stderr.on("data", (d) => (err += d));
-  const line = () => new Promise<{ pid: number; ms: number; text: string }>((resolve, reject) => {
-    const t = setInterval(() => {
-      const l = out.split("\n").find((x) => x.startsWith("{"));
-      if (l) (clearInterval(t), resolve(JSON.parse(l)));
-    }, 25);
-    child.on("exit", (code) => code !== 0 && !out.includes("{") && (clearInterval(t), reject(new Error(`worker exited ${code}: ${err}`))));
-  });
-  const exited = new Promise<number | null>((r) => child.on("exit", (c) => r(c)));
-  return { child, line, exited };
-}
-const syncLog = (log: string) => (existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean) : []);
+const runWorker = (role: "sync" | "hang", cwd: string, log: string, leaseSeconds: number) => runLeaseWorker(fx, role, cwd, log, leaseSeconds);
 
 describe("lease", () => {
   it("X8: two processes searching at once trigger exactly one forge sync; the loser is not blocked", async () => {
@@ -39,7 +21,7 @@ describe("lease", () => {
     const [ra, rb] = await Promise.all([a.line(), b.line()]);
     await Promise.all([a.exited, b.exited]);
     expect(syncLog(log)).toHaveLength(1);
-    expect(Math.max(ra.ms, rb.ms)).toBeLessThan(2500); // nobody waited out the 1 s sync + start-up
+    // "nobody waited out the 1 s sync + start-up" (< 2500 ms) lives in git-scope-lease.budget.test.ts.
     // the owner indexed the (single) commit inside its budget; the loser never blocked and says why it has nothing yet
     const [owner, loser] = ra.text.includes("initial commit") ? [ra, rb] : [rb, ra];
     expect(owner.text).toContain("initial commit");

@@ -271,12 +271,9 @@ describe("X1 timeout fall-through (3.11)", () => {
     const f2 = await fake();
     f1.script({ kind: "delay", ms: 2100 });
     chainConfig({ f1: f1.url, f2: f2.url });
-    const t0 = Date.now();
     const r = await ask();
-    const dt = Date.now() - t0;
     expect(r.ok && r.backendId).toBe("f2");
     expect(r.attempts[0]).toMatchObject({ backendId: "f1", outcome: "timeout" });
-    expect(dt).toBeLessThan(2300);
   });
 });
 

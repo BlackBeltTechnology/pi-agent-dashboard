@@ -7,6 +7,7 @@
  * shortened through PIDB_TEST_* overrides; one test (X4) uses the real window.
  *
  * Scenario ids refer to openspec/changes/add-claude-code-plugin/test-plan.md.
+ * The P1 latency case lives in `claude-plugin-ensure-dashboard.budget.test.mjs` (nightly lane).
  *
  * See change: add-claude-code-plugin.
  */
@@ -15,7 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isUsableNodeVersion } from "../../packages/shared/src/node-version.ts";
-import { freePort, makeCtx, PKG, readyOut, REPO_ROOT, SCRIPT } from "./helpers/ensure-dashboard-harness.mjs";
+import { freePort, makeCtx, PKG, readyOut, REPO_ROOT, SCRIPT, upDashboard } from "./helpers/ensure-dashboard-harness.mjs";
 
 vi.setConfig({ testTimeout: 90_000 });
 
@@ -31,13 +32,6 @@ afterEach(() => {
 });
 
 const noLaunch = (ctx) => expect(ctx.launches()).toEqual([]);
-
-/** A dashboard that is up: fixture + matching lock metadata. Returns `{port, fx}`. */
-async function upDashboard(ctx, extra = {}) {
-  const fx = await ctx.fixture({ mode: "dashboard", ...extra });
-  ctx.writeMeta({ pid: fx.pid, httpPort: fx.port });
-  return { port: fx.port, fx };
-}
 
 // ───────────────────────────── harness smoke (2.1) ─────────────────────────────
 
@@ -514,21 +508,6 @@ describe("bootstrap lock", () => {
       .filter((l) => !l.trim().startsWith("#"));
     expect(code.filter((l) => /\brm\s+(-[a-zA-Z]*\s+)*-[a-zA-Z]*[rR]/.test(l))).toEqual([]);
     expect(code.filter((l) => /\$HOME\b|\$\{HOME(?!:\?)/.test(l))).toEqual([]);
-  });
-});
-
-// ───────────────────────────── latency (P1) ─────────────────────────────
-
-describe("latency", () => {
-  it("P1: an up dashboard is reported (script and --check) within 5 s", async () => {
-    const ctx = sandbox();
-    const { port } = await upDashboard(ctx);
-    const times = [];
-    for (let i = 0; i < 5; i++) {
-      times.push((await ctx.run([], { PI_DASHBOARD_PORT: String(port) })).ms);
-      times.push((await ctx.run(["--check"], { PI_DASHBOARD_PORT: String(port) })).ms);
-    }
-    expect(Math.max(...times)).toBeLessThanOrEqual(5000);
   });
 });
 

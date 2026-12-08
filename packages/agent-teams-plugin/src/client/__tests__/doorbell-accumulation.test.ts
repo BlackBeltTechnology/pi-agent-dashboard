@@ -5,10 +5,9 @@
  * append ≤ 5 ms and the total copy time ≤ 2 s; failing either widens the window to
  * 2 000 ms (CHANGED_COALESCE_MS). Also: one open view refetches at most once per frame
  * window and never overlaps. Numbers of the last run are printed (record in design.md).
- * See change: add-agent-teams-ui.
+ * The accumulation timing bounds live in `doorbell-accumulation.budget.test.ts` (nightly budget lane).
+ * See change: add-agent-teams-ui, migrate-budget-assertions (B-teams-01, B-teams-02).
  */
-import { getSessionEvents } from "@blackbelt-technology/dashboard-plugin-runtime";
-import { publishSessionEvent } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { __resetSessionEventsStoreForTests } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHANGED_COALESCE_MS, snapshotEtag } from "../../shared/ui-protocol.js";
@@ -16,7 +15,6 @@ import { createTeamsStore } from "../teams-store.js";
 import { makeSnapshot } from "./fixtures.js";
 
 const FRAMES = 2 * 60 * 60; // 2 h at one frame per second
-const frame = (rev: number) => ({ seq: rev, timestamp: new Date(rev * 1000).toISOString(), eventType: "agent-teams:changed", data: { teamId: "t1", epoch: "E", rev } });
 
 beforeEach(() => __resetSessionEventsStoreForTests());
 afterEach(() => {
@@ -29,20 +27,6 @@ describe("doorbell accumulation (S77)", () => {
     expect(CHANGED_COALESCE_MS).toBe(1000);
   });
 
-  it("7 200 frames: the last append ≤ 5 ms, total copy time ≤ 2 s", () => {
-    let last = 0;
-    const started = performance.now();
-    for (let i = 1; i <= FRAMES; i++) {
-      const t0 = performance.now();
-      publishSessionEvent("LEAD", frame(i) as never);
-      if (i === FRAMES) last = performance.now() - t0;
-    }
-    const total = performance.now() - started;
-    expect(getSessionEvents("LEAD")).toHaveLength(FRAMES);
-    console.info(`[doorbell] frames=${FRAMES} last-append=${last.toFixed(3)}ms total=${total.toFixed(1)}ms`);
-    expect(last).toBeLessThanOrEqual(5);
-    expect(total).toBeLessThanOrEqual(2000);
-  });
 });
 
 describe("refetch rate in a continuously busy run (task 10.2)", () => {

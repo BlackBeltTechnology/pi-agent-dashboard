@@ -130,7 +130,7 @@ describe("S44b temp-file cleanup failure still settles the job", () => {
     const runner = createReindexRunner({ workerFactory: factory, useWorker: () => true });
     const warn = vi.fn();
     const result = runner.run(inp, { log: { info: vi.fn(), warn } } as never);
-    await expect(Promise.race([result, new Promise((_r, rej) => setTimeout(() => rej(new Error("hung")), 2000))])).rejects.toThrow(/exited unexpectedly/);
+    await expect(result).rejects.toThrow(/exited unexpectedly/); // a hang fails by the test timeout
     expect(warn.mock.calls.map((c) => String(c[0])).some((l) => /cleanup/i.test(l))).toBe(true);
     // the live entry was released: a fresh run is accepted
     const next = runner.run(input(cwd));
@@ -226,15 +226,15 @@ describe("S49 shutdown", () => {
   });
 
   it("Fastify onClose triggers the same immediate terminate", async () => {
+    // Fake timers: a close that waited the 5 s REINDEX_CANCEL_GRACE_MS would never resolve without advancing (fails by the test timeout).
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const cwd = makeFolder();
     const { factory, workers } = fakeFactory((w) => w.ready());
     const { app } = build([cwd], { workerFactory: factory, useWorker: () => true });
     await post(app, cwd);
     await vi.waitFor(() => expect(workers).toHaveLength(1));
-    const t0 = Date.now();
     await app.close();
     expect(workers[0].terminate).toHaveBeenCalledTimes(1);
-    expect(Date.now() - t0).toBeLessThan(2000);
   });
 });
 

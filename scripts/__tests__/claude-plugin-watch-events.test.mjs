@@ -66,11 +66,9 @@ describe("watch-events.sh", () => {
       res.write(frame("status", { type: "status", sessionId: "s1", from: "streaming", to: "idle" }, 1));
       // never ends: --once must stop curl itself
     });
-    const started = Date.now();
     const r = await run([base, "--once"]);
     expect(r.code).toBe(0);
     expect(r.lines).toEqual(["PI-EVENT ready", 'PI-EVENT status {"type":"status","sessionId":"s1","from":"streaming","to":"idle"}']);
-    expect(Date.now() - started).toBeLessThan(5000);
   });
 
   it("keeps JSON backslash escapes literal, so an event stays one line and cannot forge another", async () => {

@@ -3,8 +3,8 @@
  * See change: add-pending-question-stack (D4).
  */
 import { describe, expect, it } from "vitest";
-import { buildBriefPrompt } from "../brief-prompt.js";
 import { decideBriefPolicy } from "../brief-policy.js";
+import { buildBriefPrompt } from "../brief-prompt.js";
 
 describe("decideBriefPolicy (test-plan #E2)", () => {
   const msg = (n: number) => "m".repeat(n);
@@ -146,9 +146,9 @@ describe("buildBriefPrompt", () => {
       expect(user.match(/<question[ >]/g)).toHaveLength(1);
     });
 
+    // the 1 s bound on this input: brief-policy.budget.test.ts (a hang fails here via testTimeout)
     it("caps question, options and sub-questions before redacting (bounded prompt)", () => {
       const huge = "-----BEGIN PRIVATE KEY-----".repeat(4_000);
-      const t0 = performance.now();
       const { user } = buildBriefPrompt({
         question: huge,
         type: "batch",
@@ -157,7 +157,6 @@ describe("buildBriefPrompt", () => {
         message: huge,
         snapshot: { toolCalls: [], redactionVersion: 1, assistantText: "t" },
       });
-      expect(performance.now() - t0).toBeLessThan(1000);
       expect(user.length).toBeLessThan(150_000);
     });
   });

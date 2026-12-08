@@ -11,11 +11,11 @@
  * Unix-only: relies on POSIX signals (process.kill, SIGTERM, SIGKILL).
  * Windows path uses TerminateProcess via libuv; manual verification only.
  */
-import { spawn, type ChildProcess } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { isProcessAlive } from "@blackbelt-technology/pi-dashboard-shared/platform/process.js";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const KEEPER_PATH = path.resolve(__dirname, "..", "keeper.cjs");
 const FIXTURES_DIR = path.resolve(__dirname, "fixtures");
@@ -113,7 +113,7 @@ describe("keeper.cjs::shutdown — SIGKILLs piChild", () => {
     }
   });
 
-  itUnix("SIGTERM to keeper kills hung piChild within 1 s", async () => {
+  itUnix("SIGTERM to keeper kills hung piChild", async () => {
     spawned = spawnKeeperWithHungPi();
 
     // Wait for fake-pi to write its PID file (proves it has started + is hung).
@@ -125,8 +125,8 @@ describe("keeper.cjs::shutdown — SIGKILLs piChild", () => {
     // Send SIGTERM to keeper. shutdown() must SIGKILL piChild before exit.
     spawned.child.kill("SIGTERM");
 
-    // Poll up to 1 s for the fake-pi to die.
-    await waitFor(() => !isProcessAlive(piPid), 1000, 50);
+    // Poll for the fake-pi to die; the ceiling is a poll cap under the 10 s case timeout, not a budget.
+    await waitFor(() => !isProcessAlive(piPid), 5000, 50);
 
     expect(isProcessAlive(piPid)).toBe(false);
     await spawned.exited;

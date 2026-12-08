@@ -109,10 +109,8 @@ describe("cancel while waiting for another process's first index (S52, R5 fault-
     await inSleep;
     timerSpy.mockRestore();
     expect(registry.statusFor(cwd)).toBe("running");
-    const t0 = Date.now();
     registry.cancel(cwd);
-    await job;
-    expect(Date.now() - t0).toBeLessThan(POLL / 5);
+    await job; // the foreign pid lives forever, so only the cancel can settle the job (a missed wake fails by the test timeout)
     expect(registry.statusFor(cwd)).toBe("idle");
     expect(registry.get(cwd)).toBeUndefined();
   });
