@@ -147,7 +147,7 @@
 
 ## 6. Docs
 
-- [ ] 6.1 DocScribe: `docs/architecture.md` "Context Usage Tracking" gains the breakdown flow (`context_with_system` → `context_breakdown` → server side map → client)
+- [x] 6.1 DocScribe: `docs/architecture.md` "Context Usage Tracking" gains the breakdown flow (`context_with_system` → `context_breakdown` → server side map → client)
 
 ## 7. Integration
 
