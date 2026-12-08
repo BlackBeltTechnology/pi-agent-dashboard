@@ -433,7 +433,7 @@ describe("cached ranking statistics (D3)", () => {
 });
 
 describe("performance (K1)", () => {
-  // P1 (forced pass <= 1.5 x first index) lives in index-integrity-graph.budget.test.ts.
+  // P1 (forced pass <= 2 x first index) lives in index-integrity-graph.budget.test.ts.
   const big = () => bigCorpus(dir);
   it("P2 re-chunking every file issues no scan-style per-file chunk deletes", async () => {
     big();

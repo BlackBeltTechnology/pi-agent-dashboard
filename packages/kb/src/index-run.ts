@@ -20,6 +20,7 @@ import * as sqlite from "node:sqlite";
 import type { IndexGateConfig } from "./config.js";
 import { beginForcedSource, sourceGateIsStale, stampPass, stampSource } from "./index-gate.js";
 import { type IndexOptions, type IndexStats, indexSource } from "./indexer.js";
+import { resumePendingPromotion } from "./ontology-promote.js";
 import { acceptSeed, copyStaleness, dropUnwalked, prepareSeed, type SeedOptions, type SeedPrep } from "./seed.js";
 import { SCHEMA_VERSION, SqliteFtsStore } from "./sqlite-store.js";
 
@@ -41,6 +42,8 @@ const DEFAULT_INSTALL_MAX_WAIT_MS = 30_000;
 export interface AtomicIndexSource {
   id: string;
   dir: string;
+  /** Source kind (absent = filesystem); only filesystem sources may mint Tier-1a / lesson edges. */
+  kind?: "filesystem" | "npm" | "git" | "https";
 }
 export interface RunIndexAtomicOpts {
   dbPath: string;
@@ -282,6 +285,30 @@ export async function installIndex(tmp: string, dbPath: string, overrides: Parti
   return done("backup", await installByBackup(tmp, dbPath, d, t0));
 }
 
+/** Downgrade helper (design §10 D7): remove the docs database and its `-wal`, `-shm` and `.tmp-*` sidecars so an
+ *  older engine can index from scratch. Touches nothing else (ontology.json, review-queue.jsonl and all markdown are
+ *  repo files). The caller must have stopped every reader and writer first. Returns the removed paths. */
+export function removeKbIndex(dbPath: string): string[] {
+  const removed: string[] = [];
+  const dir = dirname(dbPath);
+  const base = basename(dbPath);
+  let names: string[] = [];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return removed;
+  }
+  for (const n of names) {
+    if (n === base || n === `${base}-wal` || n === `${base}-shm` || n.startsWith(`${base}.tmp-`)) {
+      try {
+        unlinkSync(join(dir, n));
+        removed.push(join(dir, n));
+      } catch {}
+    }
+  }
+  return removed;
+}
+
 /** Hard errors before any store opens (no husk possible): an explicit `--source` dir that does not
  *  exist is a typo (D3); every configured dir absent means nothing is indexable. */
 function assertIndexable(sources: AtomicIndexSource[], explicit?: boolean): void {
@@ -348,7 +375,7 @@ async function walkOne(store: SqliteFtsStore, opts: RunIndexAtomicOpts, s: Atomi
   const force = !!indexOpts?.force || legacyStale || (!!gate && preexisting && sourceGateIsStale(store, gate, s.id));
   // A forced pass clears the source's engine record inside its first batch; `stampSource` rewrites it.
   const onFirstBatch = force && gate ? beginForcedSource(store, s.id) : undefined;
-  const st = await indexSource(store, { root: s.id, dir: s.dir }, { ...indexOpts, force, heartbeat, onFirstBatch });
+  const st = await indexSource(store, { root: s.id, dir: s.dir, kind: s.kind }, { ...indexOpts, force, heartbeat, onFirstBatch });
   // A skipped (missing) source is not stamped, so it stays due.
   if (gate && !st.missing) stampSource(store, gate, s.id);
   return st;
@@ -399,6 +426,8 @@ async function build(opts: RunIndexAtomicOpts, preexisting: boolean, prep: Extra
   try {
     let walked: Awaited<ReturnType<typeof walkSources>>;
     try {
+      // A promotion interrupted after its checkpoint committed is finished first (design §10 D2).
+      if (preexisting) await resumePendingPromotion(store, { sources: sources.map((x) => ({ root: x.id, dir: x.dir, kind: x.kind })), indexOpts: opts.indexOpts ?? {}, gate: opts.gate });
       walked = await walkSources(store, opts, preexisting, legacyStale, heartbeat, prep !== null);
     } catch (e) {
       throw prep ? new SeededBuildError(e) : e;
