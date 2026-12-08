@@ -565,20 +565,22 @@ export function BuiltInRolesSettings() {
             </span>
           )}
         </button>
-        <select
-          data-testid={`roles-select-${role}`}
-          aria-label={t("modelForRole", { role }, `Model for @${role}`)}
-          value={assigned ? displayLabel : ""}
-          onChange={(e) => setRoleModel(role, e.target.value)}
-          className="focus-ring min-h-[32px] max-w-[240px] rounded border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-2 text-[13px] text-[var(--text-primary)]"
-        >
-          <option value="">{t("useDefaultModel", undefined, "Use default model")}</option>
-          {models.map((m) => (
-            <option key={`${m.provider}/${m.id}`} value={`${m.provider}/${m.id}`}>
-              {m.provider}/{m.id}
-            </option>
-          ))}
-        </select>
+        {/* The main session's model · thinking chip (host `ui:model-selector`), right-aligned in the
+            row's control column; "Use default model" clears the role. See change:
+            settings-plugin-page-placement-seam (approved mock 2026-12-08-settings-plugin-placement). */}
+        <div data-testid={`roles-select-${role}`} data-value={assigned ? displayLabel : ""} className="@container flex min-w-0 max-w-[26.25rem] shrink-0 justify-end">
+          <ModelSelectorPrimitive
+            current={assigned ? displayLabel : undefined}
+            models={models}
+            placeholder={t("useDefaultModel", undefined, "Use default model")}
+            onSelect={(modelLabel: string) => setRoleModel(role, modelLabel)}
+            level={assigned ? (refLevel ?? "off") : undefined}
+            supportedLevels={models.find((m) => `${m.provider}/${m.id}` === displayLabel)?.supportedThinkingLevels}
+            onSelectLevel={(lvl: string) => setRoleLevel(role, lvl)}
+            clearLabel={t("useDefaultModel", undefined, "Use default model")}
+            onClear={() => setRole(role, "")}
+          />
+        </div>
         {isCustom && (
           <button
             data-testid={`roles-row-${role}-remove`}

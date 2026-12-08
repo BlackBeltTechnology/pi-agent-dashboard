@@ -333,6 +333,21 @@ export interface UiModelSelectorProps {
    * `"<provider>/<id>"` label. Ignored when the roles plugin is absent.
    */
   allowRoles?: boolean;
+  /**
+   * Merged model · thinking chip (the main session's chip). When `onSelectLevel` is set the
+   * trigger shows `<model> · <level>` and the picker adds the level choices, filtered by
+   * `supportedLevels`. Absent → the plain model picker. Additive; see change:
+   * settings-plugin-page-placement-seam.
+   */
+  level?: string;
+  supportedLevels?: string[];
+  onSelectLevel?: (level: string) => void;
+  /**
+   * An entry at the top of the picker that clears the choice (e.g. "Use default model");
+   * `onClear` fires when it is picked. Absent → no such entry.
+   */
+  clearLabel?: string;
+  onClear?: () => void;
 }
 
 /**

@@ -37,7 +37,19 @@ import {
  * data-testid that matches the test expectations of the old inline picker
  * (`roles-model-option-<provider>/<id>`). onSelect fires with the full label.
  */
-function MockModelSelector({ models, onSelect }: UiModelSelectorProps) {
+function MockModelSelector({ models, onSelect, current, placeholder, clearLabel, onClear }: UiModelSelectorProps) {
+  // A role ROW renders the chip (clearLabel set): show its face only, so option ids stay unique to
+  // the open editor's picker. See change: settings-plugin-page-placement-seam.
+  if (clearLabel) {
+    return (
+      <span data-testid="mock-model-chip">
+        {current ?? placeholder}
+        <button type="button" data-testid="mock-model-chip-clear" onClick={() => onClear?.()}>
+          {clearLabel}
+        </button>
+      </span>
+    );
+  }
   return (
     <div data-testid="mock-model-selector">
       {(models ?? []).map((m) => {
@@ -155,8 +167,8 @@ describe("BuiltInRolesSettings", () => {
     expect(getByTestId("roles-settings-unassigned-note").textContent).toContain("uses the Default model");
     expect(queryByTestId("roles-settings-empty")).toBeNull();
     // Default rows render; an unassigned role's Select says "Use default model".
-    expect((getByTestId("roles-select-fast") as HTMLSelectElement).value).toBe("");
-    expect((getByTestId("roles-select-fast") as HTMLSelectElement).selectedOptions[0].textContent).toBe("Use default model");
+    expect(getByTestId("roles-select-fast").getAttribute("data-value")).toBe("");
+    expect(getByTestId("roles-select-fast").textContent).toContain("Use default model");
     expect(getByTestId("roles-row-planning")).toBeTruthy();
   });
 
@@ -172,7 +184,7 @@ describe("BuiltInRolesSettings", () => {
     });
     const { getByTestId, queryByTestId } = render(wrap(<BuiltInRolesSettings />));
     // Added role appears as an empty slot (no model → the Select keeps the default).
-    expect((getByTestId("roles-select-review") as HTMLSelectElement).value).toBe("");
+    expect(getByTestId("roles-select-review").getAttribute("data-value")).toBe("");
     // Removed default (vision) is absent.
     expect(queryByTestId("roles-row-vision")).toBeNull();
   });
@@ -967,7 +979,7 @@ describe("the naming role", () => {
   it("F1: the row shows the assigned naming model", () => {
     seedConfig(namingConfig({ naming: "openai/gpt-namer", fast: "deepseek/flash" }));
     const { getByTestId } = render(wrap(<BuiltInRolesSettings />));
-    expect((getByTestId("roles-select-naming") as HTMLSelectElement).value).toBe("openai/gpt-namer");
+    expect(getByTestId("roles-select-naming").getAttribute("data-value")).toBe("openai/gpt-namer");
   });
 
   it("F2: assigning writes through `role_set` — no new preference field", async () => {
@@ -992,9 +1004,9 @@ describe("the naming role", () => {
     // to assign a model. Unassigned must read as an empty, fillable slot — not
     // as "auto-naming is off".
     expect(row.textContent).toContain("@naming");
-    const select = getByTestId("roles-select-naming") as HTMLSelectElement;
-    expect(select.value).toBe("");
-    expect(select.selectedOptions[0].textContent).toBe("Use default model");
+    const select = getByTestId("roles-select-naming");
+    expect(select.getAttribute("data-value")).toBe("");
+    expect(select.textContent).toContain("Use default model");
     // Clicking it must open the picker scoped to `naming`.
     fireEvent.click(row);
     expect(getByTestId("roles-model-picker")).toBeTruthy();
@@ -1016,12 +1028,12 @@ describe("the naming role", () => {
   it("F6: a preset load that drops `naming` is reflected as unassigned", () => {
     seedConfig(namingConfig({ naming: "openai/gpt-namer", fast: "deepseek/flash" }));
     const { getByTestId } = render(wrap(<BuiltInRolesSettings />));
-    expect((getByTestId("roles-select-naming") as HTMLSelectElement).value).toBe("openai/gpt-namer");
+    expect(getByTestId("roles-select-naming").getAttribute("data-value")).toBe("openai/gpt-namer");
 
     // A preset replaces the roles map wholesale; the row must show the
     // reversion rather than keep displaying a model that no longer applies.
     seedConfig(namingConfig({ naming: "", fast: "deepseek/flash" }));
-    expect((getByTestId("roles-select-naming") as HTMLSelectElement).value).toBe("");
+    expect(getByTestId("roles-select-naming").getAttribute("data-value")).toBe("");
   });
 });
 
@@ -1111,9 +1123,9 @@ describe("BuiltInRolesSettings — retro-ux presentation", () => {
     const fast = r.getByTestId("roles-row-fast");
     expect(fast.textContent).toContain("@fast");
     expect(fast.querySelector("[data-role-ref-level]")?.textContent).toContain("low");
-    expect((r.getByTestId("roles-select-fast") as HTMLSelectElement).value).toBe("anthropic/claude-3-7-sonnet");
+    expect(r.getByTestId("roles-select-fast").getAttribute("data-value")).toBe("anthropic/claude-3-7-sonnet");
     const research = r.getByTestId("roles-row-research");
-    expect((r.getByTestId("roles-select-research") as HTMLSelectElement).selectedOptions[0].textContent).toBe("Use default model");
+    expect(r.getByTestId("roles-select-research").textContent).toContain("Use default model");
     expect(r.container.textContent).not.toContain("+ Add model");
     fireEvent.click(research);
     expect(r.getByTestId("roles-model-picker")).toBeTruthy();

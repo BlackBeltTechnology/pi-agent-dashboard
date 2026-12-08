@@ -33,6 +33,29 @@ export const ModelSelectorPrimitive: React.FC<UiModelSelectorProps> = (props) =>
       onSelect={props.onSelect}
       placeholder={props.placeholder}
       allowRoles={props.allowRoles}
+      level={props.level}
+      supportedLevels={props.supportedLevels}
+      onSelectLevel={props.onSelectLevel}
+      renderPanelHeader={
+        props.clearLabel && props.onClear
+          ? (close) => (
+              <div className="flex-none border-b border-[var(--border-secondary)] px-2 py-1.5">
+                <button
+                  type="button"
+                  data-testid="model-clear-entry"
+                  aria-pressed={!props.current}
+                  onClick={() => {
+                    props.onClear?.();
+                    close();
+                  }}
+                  className="focus-ring tap-target rounded-md border border-dashed border-[var(--border-secondary)] px-2.5 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+                >
+                  {props.clearLabel}
+                </button>
+              </div>
+            )
+          : undefined
+      }
       favorites={cfg?.favorites}
       onToggleFavorite={cfg ? cfg.toggleFavorite : undefined}
       onRefresh={cfg ? cfg.refreshModels : undefined}
