@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { classifyCreate, conventionFor, createBody, isChangeName } from "../decide.ts";
+import {
+  classifyCreate,
+  conventionFor,
+  createBody,
+  isChangeName,
+  liveSessionsIn,
+  lockDecision,
+  reuseCheck,
+  summarizeSessionDiff,
+} from "../decide.ts";
 
 describe("isChangeName", () => {
   it("accepts kebab-case OpenSpec change names", () => {
@@ -72,5 +81,67 @@ describe("classifyCreate", () => {
   });
   it("a non-JSON / unknown failure → fatal with the HTTP status", () => {
     expect(classifyCreate(502, null)).toEqual({ kind: "fatal", code: "http_502", message: "worktree create failed (HTTP 502)" });
+  });
+});
+
+describe("reuseCheck", () => {
+  const porcelain = [
+    "worktree /repo",
+    "HEAD aaa",
+    "branch refs/heads/develop",
+    "",
+    "worktree /repo/.worktrees/os-c",
+    "HEAD bbb",
+    "branch refs/heads/os/c",
+    "",
+  ].join("\n");
+  it("reusable when the path is registered on os/<change>", () => {
+    expect(reuseCheck(porcelain, "/repo/.worktrees/os-c", "os/c")).toEqual({ reusable: true });
+  });
+  it("not reusable when the path is not in the worktree list", () => {
+    expect(reuseCheck(porcelain, "/repo/.worktrees/os-x", "os/x").reusable).toBe(false);
+  });
+  it("not reusable when the registered worktree is on another branch", () => {
+    const r = reuseCheck(porcelain, "/repo/.worktrees/os-c", "os/other");
+    expect(r).toEqual({ reusable: false, reason: "worktree /repo/.worktrees/os-c is on os/c, expected os/other" });
+  });
+});
+
+describe("liveSessionsIn", () => {
+  it("returns non-ended sessions whose cwd is the worktree", () => {
+    const sessions = [
+      { id: "a", cwd: "/w", status: "idle" },
+      { id: "b", cwd: "/w", status: "ended" },
+      { id: "c", cwd: "/other", status: "running" },
+      { id: "d", cwd: "/w/", status: "running" },
+    ];
+    expect(liveSessionsIn("/w", sessions)).toEqual(["a", "d"]);
+  });
+});
+
+describe("lockDecision", () => {
+  it("acquires when no lock holder exists", () => {
+    expect(lockDecision(null, () => true)).toBe("acquire");
+  });
+  it("busy while the recorded holder is alive (serializes same-worktree dispatches)", () => {
+    expect(lockDecision("123", (pid) => pid === 123)).toBe("busy");
+  });
+  it("stale when the holder is dead or the record is unreadable", () => {
+    expect(lockDecision("123", () => false)).toBe("stale");
+    expect(lockDecision("garbage", () => true)).toBe("stale");
+  });
+});
+
+describe("summarizeSessionDiff", () => {
+  it("lists changed paths with their change count", () => {
+    const json = {
+      success: true,
+      data: { isGitRepo: true, files: [{ path: "a.ts", changes: [{}, {}], gitDiff: "x" }, { path: "b.ts", changes: [] }] },
+    };
+    expect(summarizeSessionDiff(json)).toEqual({ ok: true, files: [{ path: "a.ts", changes: 2 }, { path: "b.ts", changes: 0 }] });
+  });
+  it("a failed or malformed reply is not an empty diff", () => {
+    expect(summarizeSessionDiff({ success: false, error: "nope" })).toEqual({ ok: false, message: "nope" });
+    expect(summarizeSessionDiff(null)).toEqual({ ok: false, message: "session diff unavailable" });
   });
 });

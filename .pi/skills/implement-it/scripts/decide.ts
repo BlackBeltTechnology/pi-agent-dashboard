@@ -66,3 +66,55 @@ export function classifyCreate(status: number, json: unknown): CreateOutcome {
   if (typeof r.code === "string") return { kind: "fatal", code: r.code, message: r.error ?? r.code };
   return { kind: "fatal", code: `http_${status}`, message: `worktree create failed (HTTP ${status})` };
 }
+
+export type ReuseCheck = { reusable: true } | { reusable: false; reason: string };
+
+/**
+ * A 409 `path_exists` with `orphanLikely: false` is not proof of registration:
+ * confirm the path is in `git worktree list --porcelain` and on `os/<change>`.
+ */
+export function reuseCheck(porcelain: string, path: string, branch: string): ReuseCheck {
+  const block = porcelain.split(/\n\s*\n/).find((b) => b.split("\n").some((l) => l === `worktree ${path}`));
+  if (!block) return { reusable: false, reason: `${path} is not a registered worktree` };
+  const head = block.split("\n").find((l) => l.startsWith("branch refs/heads/"));
+  const actual = head ? head.slice("branch refs/heads/".length) : "(detached)";
+  return actual === branch ? { reusable: true } : { reusable: false, reason: `worktree ${path} is on ${actual}, expected ${branch}` };
+}
+
+const trimSlash = (p: string): string => p.replace(/\/+$/, "");
+
+/** Live (non-ended) sessions already running in the worktree. */
+export function liveSessionsIn(cwd: string, sessions: ReadonlyArray<{ id: string; cwd: string; status: string }>): string[] {
+  const want = trimSlash(cwd);
+  return sessions.filter((s) => s.status !== "ended" && trimSlash(s.cwd) === want).map((s) => s.id);
+}
+
+/**
+ * The server hands `initialPrompt` out FIFO by cwd, so two concurrent dispatches
+ * into one worktree could swap prompts. A per-worktree lock held until `spawn`
+ * resolves (`session_added`, after the prompt was consumed) serializes them.
+ */
+export function lockDecision(holder: string | null, isAlive: (pid: number) => boolean): "acquire" | "busy" | "stale" {
+  if (holder === null) return "acquire";
+  const pid = Number(holder.trim());
+  if (!Number.isInteger(pid) || pid <= 0) return "stale";
+  return isAlive(pid) ? "busy" : "stale";
+}
+
+export type DiffSummary = { ok: true; files: Array<{ path: string; changes: number }> } | { ok: false; message: string };
+
+/** Compact `/api/session-diff` reply; a failed reply is never an empty diff. */
+export function summarizeSessionDiff(json: unknown): DiffSummary {
+  const r = (json && typeof json === "object" ? json : {}) as {
+    success?: boolean;
+    error?: string;
+    data?: { files?: Array<{ path?: string; changes?: unknown[] }> };
+  };
+  if (r.success !== true || !Array.isArray(r.data?.files)) {
+    return { ok: false, message: r.error ?? "session diff unavailable" };
+  }
+  return {
+    ok: true,
+    files: r.data.files.map((f) => ({ path: String(f.path ?? ""), changes: Array.isArray(f.changes) ? f.changes.length : 0 })),
+  };
+}

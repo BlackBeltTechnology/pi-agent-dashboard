@@ -27,8 +27,10 @@ means ok, exit 1 means refused or failed.
 
 ## Preconditions
 
-- **Dashboard running.** `npx tsx .pi/skills/debug-dashboard/scripts/health-probe.ts`
-  must answer. Not running → stop and tell the user. Do not start it yourself.
+- **Dashboard running.** `npx tsx $D/dispatch.ts health` → `ok: true`. It uses
+  the same host/port discovery as REST and the bus (`DASHBOARD_PORT` →
+  `~/.pi/dashboard/config.json` → 8000). Not running → stop and tell the user. Do
+  not start it yourself.
 - **`openspec` CLI** is available (`openspec list --json`).
 - **Orchestrator session with `ask_user`.** The gate is interactive. With no
   `ask_user` tool, stop. This skill never runs headless.
@@ -70,7 +72,7 @@ Route on `kind`:
 | `kind` | Meaning | Action |
 |---|---|---|
 | `created` | `{path, branch}` returned | Use the returned `path` as the spawn cwd → step 4. |
-| `registered` | 409 `path_exists`; the conventional path is already a registered worktree | Check `git -C <convention.path> symbolic-ref --short HEAD` = `os/<change>`. Equal → reuse `convention.path`, and say so in the report. Different → STOP and report it. |
+| `registered` | 409 `path_exists`; the path is not an orphan | The reply carries `reuse`, checked against `git worktree list --porcelain`. `reuse.reusable` → reuse `convention.path` and say so in the report. Otherwise STOP and report `reuse.reason`. |
 | `orphan` | 409 `path_exists`; an unregistered leftover dir | `ask_user` confirm: run `dispatch.ts orphan-cleanup --change <change>`, then `create` again, or stop. A refused cleanup (`too_many_files`, `looks_like_worktree`, …) → STOP and report it. Never delete by hand. |
 | `branch_exists` | 409; `os/<change>` exists with no worktree | `ask_user` confirm: re-run `create … --existing-branch` (checks the branch out, its commits kept), or stop. |
 | `fatal` | `base_not_found`, `not_a_repo`, `branch_in_use`, `git_failed`, … | Show `code` and `message`, then STOP. Do not spawn. |
@@ -80,15 +82,24 @@ exists.
 
 ### 4. Spawn the session (typed bus)
 
-Write the gate's prompt to a temp file (`mktemp`) unchanged, then run:
+Pass the gate's prompt unchanged on stdin, with no temp file:
 
 ```sh
-npx tsx $D/dispatch.ts spawn --change <change> --cwd <path> --base <base> --prompt-file <tmp>
+npx tsx $D/dispatch.ts spawn --change <change> --cwd <path> --base <base> --prompt-file - <<'PROMPT'
+<the prompt, verbatim>
+PROMPT
 ```
 
 This calls `bus.spawn({ cwd, gitWorktreeBase: base, attachProposal: change,
-initialPrompt })`, which gives the same `.meta.json` as the UI path.
-`ok: false` → show `message` and STOP. Report a failed dispatch as failed and
+initialPrompt })`, which gives the same `.meta.json` as the UI path. The server
+hands initial prompts out first-in-first-out per cwd. To keep two dispatches
+from swapping prompts, `spawn` holds a per-change lock
+(`<git-common-dir>/implement-it/<change>.lock`) until the child is registered.
+It also refuses when a live session already runs in the worktree.
+`ok: false` → show `code` and `message`, then STOP:
+- `dispatch_in_progress`: another dispatch of this change is running.
+- `session_live`: a session already works there. Report its `sessionIds`.
+- `spawn_failed`: the bus spawn failed. Report a failed dispatch as failed and
 leave the worktree in place: re-running reuses it (`registered`). Print any
 `warnings`.
 
@@ -98,10 +109,12 @@ leave the worktree in place: re-running reuses it (`registered`). Print any
   then return.
 - **Wait until idle:**
   `npx tsx packages/extension/.pi/skills/pi-dashboard/scripts/dashboard-bus.ts until <sessionId> idle --timeout <ms>`
-  (default 300000; pick a larger value for a ship-it run). Then report the
-  session status and its diff: `git -C <path> diff --stat origin/develop...HEAD`
-  plus `git -C <path> status --short`. A timeout is a status. Report it, never
-  as done.
+  (default 300000; pick a larger value for a ship-it run). Then run
+  `npx tsx $D/dispatch.ts report --change <change> --session <sessionId>`. It
+  reads `/api/session-diff` for that session only, so you get the files the child
+  changed. Report the status and that diff. If you add a worktree summary
+  (`git -C <path> status --short`), label it as worktree state, not the child's
+  diff. A timeout or a failed `report` is a status. Report it, never as done.
 
 ## Pitfalls
 
