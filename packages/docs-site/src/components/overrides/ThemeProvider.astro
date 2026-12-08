@@ -1,0 +1,18 @@
+---
+// Override of Starlight's ThemeProvider: the site's `pi-theme` choice
+// (system | light | dark, shared origin storage) wins over Starlight's own key,
+// resolved before first paint. See change: add-end-user-docs (Decision 2).
+---
+<script is:inline>
+	(() => {
+		let stored = null;
+		try {
+			const pi = localStorage.getItem('pi-theme');
+			if (pi === 'light' || pi === 'dark') localStorage.setItem('starlight-theme', pi);
+			else if (pi === 'system') localStorage.setItem('starlight-theme', '');
+			stored = localStorage.getItem('starlight-theme');
+		} catch {}
+		const theme = stored || (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+		document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+	})();
+</script>

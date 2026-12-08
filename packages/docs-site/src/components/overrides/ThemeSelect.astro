@@ -1,0 +1,15 @@
+---
+// Wraps Starlight's ThemeSelect and mirrors every choice into the site's
+// `pi-theme` key (auto -> system). See change: add-end-user-docs (Decision 2).
+import Default from '@astrojs/starlight/components/ThemeSelect.astro';
+---
+<Default />
+<script>
+	document.querySelectorAll<HTMLSelectElement>('starlight-theme-select select').forEach((select) => {
+		select.addEventListener('change', () => {
+			try {
+				localStorage.setItem('pi-theme', select.value === 'auto' ? 'system' : select.value);
+			} catch {}
+		});
+	});
+</script>

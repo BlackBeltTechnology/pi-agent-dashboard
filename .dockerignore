@@ -5,6 +5,11 @@ packages/electron/resources/node
 packages/electron/resources/icons
 packages/electron/resources/server
 packages/electron/.vite
+# End-user docs screenshots (Git LFS, ~12 MB+) and capture fixtures never run in
+# the harness/production image. The package itself stays so `pnpm install
+# --frozen-lockfile` sees every lockfile importer. See change: add-end-user-docs.
+packages/docs-site/public/screenshots
+packages/docs-site/capture/fixtures
 dist
 .git
 .pi

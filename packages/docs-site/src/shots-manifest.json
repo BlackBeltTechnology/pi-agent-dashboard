@@ -1,0 +1,264 @@
+{
+  "images": {
+    "desktop-dark/automations.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "9c1754a3ead0e546c9827da501bab2f246a1f5a2b56d82a02226e50263338965"
+    },
+    "desktop-dark/chat.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "7c433d3bb5c940f0af9d20ad8b68fe797f67aace19101319a8c0aad0163b9abd"
+    },
+    "desktop-dark/composer.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "0a74b944ecc0fd08c2e662464d0ae35d5ee9db090daa4133461a2d560bac6a11"
+    },
+    "desktop-dark/cutouts/commit-dialog.png": {
+      "width": 1024,
+      "height": 804,
+      "sha256": "dfa77dbb5b62c1aa78869d80a4c90b682a542bceac446c124807ce14b3a5f212"
+    },
+    "desktop-dark/cutouts/extras-settings.png": {
+      "width": 2284,
+      "height": 1518,
+      "sha256": "70dc53e8fad51fcfe2054fd612c59f543c6ad358f2155fbd45a457c921385f8e"
+    },
+    "desktop-dark/cutouts/openspec-archive.png": {
+      "width": 1880,
+      "height": 1800,
+      "sha256": "ab8035c3b2684b6f1c01205a8c0f1cdc0f0df353f94fd3a251fe2532206cf71c"
+    },
+    "desktop-dark/cutouts/openspec.png": {
+      "width": 1880,
+      "height": 1800,
+      "sha256": "631a21c6cdd23fa55fe1f7b9e5b1c3be5e52064a818ece087418cc41508464ad"
+    },
+    "desktop-dark/cutouts/packages.png": {
+      "width": 2284,
+      "height": 1518,
+      "sha256": "3e00f4d13dc565075510c218d22783cb412ee3cd630b856a1fe8bd84aed8c6ae"
+    },
+    "desktop-dark/cutouts/settings-models.png": {
+      "width": 2284,
+      "height": 1518,
+      "sha256": "70dc53e8fad51fcfe2054fd612c59f543c6ad358f2155fbd45a457c921385f8e"
+    },
+    "desktop-dark/cutouts/settings-providers.png": {
+      "width": 2284,
+      "height": 1518,
+      "sha256": "73e6ce2a5e41284f3717ae340bdb743825fe75954b51afc30091c7be727d5991"
+    },
+    "desktop-dark/cutouts/specs-browser.png": {
+      "width": 1880,
+      "height": 1800,
+      "sha256": "cb80217b4aa35c03022f6b1911c8cc474fc610967baa3803c0d329311fe8320a"
+    },
+    "desktop-dark/cutouts/tunnel-qr.png": {
+      "width": 2284,
+      "height": 1518,
+      "sha256": "d5916648217cac4f1f0d2767628a2af7de73e99ccd240d400a7c50f6421df3cb"
+    },
+    "desktop-dark/diff-commit.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "6fd3b06021992a368aca92716221e24797e949aef34ab9363e1537be8d63ed15"
+    },
+    "desktop-dark/editor.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "05371c5d4d0d82da6954b3220a7700f09eaccf47bc7a8f04f73911a543575746"
+    },
+    "desktop-dark/flow-settings.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "8b5f2973738f0bdcbcad51313c70100caab29f7300476aa3bb7a3f95887e74e1"
+    },
+    "desktop-dark/git-branch.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "33cd6e74ee9d2889ed1d9fa3e41aafb2f41147360bca98242ef639c28bc151dc"
+    },
+    "desktop-dark/goals.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "ccca16c8459b95e85e4efb74c9475c0530c7cce854c18ef880ed2ab30d9ca699"
+    },
+    "desktop-dark/knowledge-base.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "e71019273bac80da2cbdd206b21d1196461180ae864235ec45c634e36f0967b2"
+    },
+    "desktop-dark/pi-resources.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "b15880dd0f8ebaf90a3d346675f4e9bc8a4862774a84d97c20a82c207f43f9fc"
+    },
+    "desktop-dark/session-search.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "e8c2aad6ffe9be1a039505d4cfd5fef80fd88a1244a9910e0fbbfddbd49a7bbc"
+    },
+    "desktop-dark/sessions.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "8eec921a9615c1e46da3b8cfe389da4e8d7e89be3ab00e39de3ebd577dbe2f65"
+    },
+    "desktop-dark/terminal.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "657a0fc05817d6fe01915898c380396c0986c512953a8be1e042f97be7abb1d8"
+    },
+    "desktop-dark/workspace-folders.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "8eec921a9615c1e46da3b8cfe389da4e8d7e89be3ab00e39de3ebd577dbe2f65"
+    },
+    "desktop-light/automations.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "af206fad4a4002e2473f84d7986b66370761d773b579ab2ce672af1b150f97f8"
+    },
+    "desktop-light/chat.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "2e3a9479652439e61482eafb38cf4b9c1dad2fe9272c159267f13baa63eb8226"
+    },
+    "desktop-light/composer.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "2e3a9479652439e61482eafb38cf4b9c1dad2fe9272c159267f13baa63eb8226"
+    },
+    "desktop-light/cutouts/commit-dialog.png": {
+      "width": 1024,
+      "height": 804,
+      "sha256": "f0ff5609f35a95c001590443c822ba0cb332024c955750c74c942445e9955928"
+    },
+    "desktop-light/cutouts/extras-settings.png": {
+      "width": 2284,
+      "height": 1518,
+      "sha256": "2e98d3974185e4822566200a51581c6a59cb354a71e54c8ce2ed552331e81435"
+    },
+    "desktop-light/cutouts/openspec-archive.png": {
+      "width": 1880,
+      "height": 1800,
+      "sha256": "9e1b3d64ddf577eb0d1f6085d811f6cc0b1c0b8e9f0f16d4db73914c35dedf60"
+    },
+    "desktop-light/cutouts/openspec.png": {
+      "width": 1880,
+      "height": 1800,
+      "sha256": "e61bdcb3f819f2593c21269c91a18f73c14294bc7e3884dcd5c2adc89c930c61"
+    },
+    "desktop-light/cutouts/packages.png": {
+      "width": 2284,
+      "height": 1518,
+      "sha256": "a097926f28e3a270a8f00a3075dabd18034c73e4020cb3173cfc234276533c49"
+    },
+    "desktop-light/cutouts/settings-models.png": {
+      "width": 2284,
+      "height": 1518,
+      "sha256": "2e98d3974185e4822566200a51581c6a59cb354a71e54c8ce2ed552331e81435"
+    },
+    "desktop-light/cutouts/settings-providers.png": {
+      "width": 2284,
+      "height": 1518,
+      "sha256": "a9d8277f8536a0c0bc44b9073b144db2be02bf802602c8573ad0f06031c7e67f"
+    },
+    "desktop-light/cutouts/specs-browser.png": {
+      "width": 1880,
+      "height": 1800,
+      "sha256": "afb7e63089dbcf4c51582696abe3c28408141f122c1b6af4eedce9d286873982"
+    },
+    "desktop-light/cutouts/tunnel-qr.png": {
+      "width": 2284,
+      "height": 1518,
+      "sha256": "3fa26e5fd0ccb0c73f2efc2a6591ad02220600922880cb889162bee0567a5eda"
+    },
+    "desktop-light/diff-commit.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "fdf19f14560c029eabdfe4662ae751c2693364a0cea5d0e6789dfeac7a999065"
+    },
+    "desktop-light/editor.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "a06f61573f84bf77920dd5884199e5e80860a01a13c7cdf86fd76e8e71a740ec"
+    },
+    "desktop-light/flow-settings.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "c419c5a6e7365011aa6231f48f71b2a5a6c5bfd33da9d5a0ef45d5666e5c8b16"
+    },
+    "desktop-light/git-branch.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "ed5b9596e5ec788e88686b0f73a916908c5efa0dd8e6fb3a745d24b8731360ba"
+    },
+    "desktop-light/goals.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "dacb9f41b188decb7baab223b54a44b7b4c0a737ead9ad2328e7ff3b900a9297"
+    },
+    "desktop-light/knowledge-base.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "d6cf550b9a57ac9455aa6aca127efd280ffc5c6ce055e20f43bf92a55d96bc54"
+    },
+    "desktop-light/pi-resources.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "114cba7d9ea2659d70e83218e13e3bd1f6ae28fd9e112fc8fd371365f3d34c04"
+    },
+    "desktop-light/session-search.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "5e6d017b50afe63e1077c6ea0480e652be3d14917ce1d24ab42b729e03d630ad"
+    },
+    "desktop-light/sessions.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "ed5b9596e5ec788e88686b0f73a916908c5efa0dd8e6fb3a745d24b8731360ba"
+    },
+    "desktop-light/terminal.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "eecccf3057131d9bbccdb4f3981585bf58798649042a8ed4ae893e3656f437e2"
+    },
+    "desktop-light/workspace-folders.png": {
+      "width": 2880,
+      "height": 1800,
+      "sha256": "ed5b9596e5ec788e88686b0f73a916908c5efa0dd8e6fb3a745d24b8731360ba"
+    },
+    "mobile-dark/cutouts/tunnel-qr.png": {
+      "width": 780,
+      "height": 1432,
+      "sha256": "14b95fe6a29a75063a9432d46722e4f270d8ab6f7c2fca4b9e3f6e9f9c9dcbaa"
+    },
+    "mobile-dark/mobile-drawer.png": {
+      "width": 780,
+      "height": 1688,
+      "sha256": "a99aaf8121769cee6c5f9ca33930d38df0eac063683c428e6e0d96b6f0d2a8d9"
+    },
+    "mobile-dark/session-list-mobile.png": {
+      "width": 780,
+      "height": 1688,
+      "sha256": "a99aaf8121769cee6c5f9ca33930d38df0eac063683c428e6e0d96b6f0d2a8d9"
+    },
+    "mobile-light/cutouts/tunnel-qr.png": {
+      "width": 780,
+      "height": 1432,
+      "sha256": "1cce7aa8b16cb360c4304cd74dac5baa1d43f4011662ebe069168d2c03548baa"
+    },
+    "mobile-light/mobile-drawer.png": {
+      "width": 780,
+      "height": 1688,
+      "sha256": "7221e2f7f3b699ee59bbddd18df51ad177a041c5a33f31f462319500921935e1"
+    },
+    "mobile-light/session-list-mobile.png": {
+      "width": 780,
+      "height": 1688,
+      "sha256": "7221e2f7f3b699ee59bbddd18df51ad177a041c5a33f31f462319500921935e1"
+    }
+  }
+}

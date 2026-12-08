@@ -17,12 +17,19 @@
 //          [--url https://pi-dashboard.dev/deploy-sha.txt] [--workflow deploy-site.yml]
 // `curl` and `gh` are resolved from PATH (tests stub them).
 import { spawnSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
 
 // The push filter's own path set (deploy-site.yml `on.push.paths`).
 export const SITE_PATHSPEC = [
   "site/",
   ":(exclude)site/design-scratch/",
   "packages/shell/",
+  // End-user docs (Starlight sidecar → site/dist/docs). The capture driver does
+  // not change the deploy; its deploy-relevant checkers live in scripts/.
+  // .gitattributes decides what the LFS checkout hydrates. See change: add-end-user-docs.
+  "packages/docs-site/",
+  ":(exclude)packages/docs-site/capture/",
+  ".gitattributes",
   ".github/workflows/deploy-site.yml",
 ];
 
@@ -118,4 +125,5 @@ function main() {
   return 0;
 }
 
-process.exit(main());
+// Guarded so tests can import SITE_PATHSPEC without running the decision.
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) process.exit(main());

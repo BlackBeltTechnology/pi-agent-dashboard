@@ -865,6 +865,30 @@
         "src/**/*.{ts,tsx,mjs}"
       ]
     },
+    "packages/docs-site": {
+      "entry": [
+        "astro.config.ts",
+        "src/content.config.ts",
+        "src/components/**/*.astro",
+        "scripts/*.mjs",
+        "capture/run.mjs",
+        "capture/seed.mjs",
+        "capture/board.mjs",
+        "capture/plugins.mjs",
+        "capture/capture.spec.ts",
+        "capture/playwright.config.ts",
+        "**/vitest.config.ts",
+        "**/__tests__/**/*.test.ts"
+      ],
+      "project": [
+        "src/**/*.{ts,astro}",
+        "scripts/**/*.mjs",
+        "capture/**/*.{ts,mjs}"
+      ],
+      "ignoreDependencies": [
+        "cookie"
+      ]
+    },
     "packages/shell": {
       "entry": [
         "**/vitest.config.ts",

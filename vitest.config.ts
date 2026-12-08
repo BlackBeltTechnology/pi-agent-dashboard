@@ -124,6 +124,7 @@ export default defineConfig({
       // See change: extract-standalone-app-kit.
       "packages/app-kit",
       "packages/shell",
+      "packages/docs-site",
       "packages/dashboard-plugin-runtime",
       "packages/automation-plugin",
       ...ifPresent("packages/flows-plugin"),

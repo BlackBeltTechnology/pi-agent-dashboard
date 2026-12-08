@@ -1,0 +1,12 @@
+{
+  "sha256-yKeiqczGX4osCKcniwuPcOQfEtOkhdkrKlV4wvtQv3Q=": "our ThemeProvider override: resolves pi-theme/starlight-theme before first paint (src/components/overrides/ThemeProvider.astro)",
+  "sha256-wkIU9kaDzTSdlDscSCMQVIj/OtgJbTPelof2DvyOmng=": "our ThemeSelect override: mirrors the theme choice into pi-theme (src/components/overrides/ThemeSelect.astro)",
+  "sha256-yiTapURQAzVYqJIJXL03Gepg/022hHZUVvS4f8isCN8=": "Starlight ThemeSelect: syncs the select to the stored theme without FOUC",
+  "sha256-KlZkdHxmrRHt+mv1AZRcT7TvJ61R9Xycxhif1mu0ma8=": "Starlight ThemeSelect custom element (starlight-theme-select)",
+  "sha256-f/zAUE74ucc3JYp4r4QQvkJofoQdkOIhHYK+jeZ6eko=": "Starlight Search: platform-specific keyboard shortcut label for the search button",
+  "sha256-hP48sUywTAXyg22qvpdOC/cYIA8MfPdKEbPC/mvGk4M=": "Starlight Select custom element (language/theme select change handler)",
+  "sha256-VgrgcKBvIM3XpiLJ6fEv1Vy6YHBwlKLkYtFdfBMouTo=": "Starlight SidebarPersister: stores sidebar open/scroll state",
+  "sha256-ucPfdYc9FPIvbmnn9ECv3eLKYLt8/heMPFQ+hNTn6jY=": "Starlight MobileMenuToggle custom element",
+  "sha256-wX2yOADeV+NMngflD5uYi3vl50SHC4sfM1EmylVjlX4=": "Starlight SidebarRestorePoint: restores sidebar group state on wide screens",
+  "sha256-7eCV4jtsr4t4knb3c4FCRPeu7GGZeOUGE3XvWix0XOQ=": "Starlight SidebarPersister: restores sidebar scroll position"
+}

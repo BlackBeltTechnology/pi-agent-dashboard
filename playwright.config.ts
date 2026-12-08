@@ -46,7 +46,7 @@ export default defineConfig({
   // mock site, no harness). See change: add-live-component-mock-site.
   // tests/e2e/live-preview/** is owned by playwright.live-preview.config.ts (host-run isolated
   // server, no harness). See change: serve-live-previews-on-capability-origin.
-  testIgnore: ["**/helpers/__tests__/**", "tests/e2e/team/**", "tests/e2e/identity-matrix/**", "tests/e2e/mock-site/**", "tests/e2e/live-preview/**"],
+  testIgnore: ["**/helpers/__tests__/**", "tests/e2e/team/**", "tests/e2e/identity-matrix/**", "tests/e2e/mock-site/**", "tests/e2e/live-preview/**", "tests/e2e/docs-site/**"],
   // Container boot is slow; first run may build the image. Keep generous.
   timeout: 60_000,
   // NO `globalTimeout`. A committed wall-clock budget cannot cover 168 specs and

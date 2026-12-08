@@ -4,6 +4,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 
 | File | Purpose |
 |------|---------|
+| `.gitattributes` | (repo root) Git attrs. `packages/docs-site/public/screenshots/**/*.png` → Git LFS. Contributors need `git-lfs` to commit/pull screenshots. |
 | `CONTRIBUTING.md` | (repo root) Human-facing contribution guide. Spec-first 5-phase pipeline (EXPLORE→PLAN→BUILD→SHIP→CI). 6 Mermaid diagrams + PNGs, cross-ref docs/pipeline-map/. |
 | `acme-dns01-certs.md` | ACME DNS-01 domain cert guide. See change: add-acme-dns01-certs. |
 | `acp-sessions.md` | ACP agent sessions: `acpAgents`/`acp.*` config, pi-vs-ACP matrix, hosts A/B, replay. → see `acp-sessions.md.AGENTS.md` |
@@ -53,7 +54,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `kb-git-scope.md` | kb `git` scope (`scope:"git"`): commits/PRs/issues, `git.*` config, request budget, lease, credentials, rollback. See change: add-kb-git-forge-scope. |
 | `kb-read-discipline.md` | Trust verdicts on `kb_search` agents hits (FRESH/STALE/MOVED/GONE/UNVERIFIED, cap 8, ack sidecar v2) + search… → see `kb-read-discipline.md.AGENTS.md` |
 | `knip-baseline.json` | (repo root) Knip dead-code baseline. Per-class debt counts, measured 2026-10-12. Debt ceiling, not target. → see `knip-baseline.json.AGENTS.md` |
-| `knip.json` | (repo root) Knip 6.32.2 whole-graph dead-code config. 66 workspaces. → see `knip.json.AGENTS.md` |
+| `knip.json` | (repo root) Knip 6.32.2 whole-graph dead-code config. 75 workspaces. → see `knip.json.AGENTS.md` |
 | `lora-dataset-export.md` | On-demand LoRA dataset export. Skill → pipeline stage→module map, CLI flags, output files, record schema, invariants, known limits. See change: add-lora-dataset-export-skill. |
 | `managed-services.md` | Managed services layer. `pi.tools` vs services; `services.json` / `services-run/<id>/` files; drivers… → see `managed-services.md.AGENTS.md` |
 | `migration/slot-pill-actions-to-folder-menu.md` | Plugin-author migration guide. `SlotPill.actions?: ReactNode` removed; replace with `useFolderMenuItem` +… → see `migration/slot-pill-actions-to-folder-menu.md.AGENTS.md` |
@@ -64,6 +65,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `perf-ws-broadcast-load.md` | WS broadcast load harness. Measures head-of-line blocking on single browser WS. `createDrainingWs` timing-aware fake socket drives real gateway. Test-only, regression-gated. |
 | `plan/electron-app.md` | Comprehensive Electron desktop-app plan. Bundle dashboard standalone macOS/Linux/Windows, zero prereqs,… → see `plan/electron-app.md.AGENTS.md` |
 | `playwright.config.ts` | (repo root) Playwright config. testDir `tests/e2e`, `use.baseURL` imports `BASE_URL` from lifecycle.ts,… → see `playwright.config.ts.AGENTS.md` |
+| `playwright.docs-site.config.ts` | (repo root) L3 docs E2E. Builds docs-site, serves `dist` under `/docs/` via `packages/docs-site/scripts/serve-dist.mjs`. No docker. `npm run test:e2e:docs-site`. Spec `tests/e2e/docs-site/docs-site.spec.ts` (testDir `tests/e2e/docs-site`). Root `playwright.config.ts` testIgnore `tests/e2e/docs-site/**`. Own dir: top-level `tests/e2e` specs must import session-reap fixture. |
 | `playwright.electron.config.ts` | (repo root) Playwright config for Electron-E2E suite. testDir `tests/e2e-electron`. → see `playwright.electron.config.ts.AGENTS.md` |
 | `pi-settings-editor.md` | pi global `settings.json` editor (Settings → pi). REST `/api/pi-settings`. Shared schema, etag, lock + tmp+rename. → see `pi-settings-editor.md.AGENTS.md` |
 | `plugin-apps.md` | Plugin React apps embedded + standalone. `<EmbeddedApp>` (`./embedded-app`), `EmbeddedAppShellProvider`,… → see `plugin-apps.md.AGENTS.md` |
