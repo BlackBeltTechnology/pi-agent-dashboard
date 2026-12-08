@@ -16,7 +16,6 @@
 import { type KbHit, type RenderedFetch, renderHits } from "@blackbelt-technology/pi-dashboard-kb";
 import { Type } from "typebox";
 import { resolveFloor } from "./config.js";
-import { KERNEL_TOOL_NAMES } from "./extension-points.js";
 import { abstains, NO_CONFIDENT_MATCH } from "./floor.js";
 import { getRegistry } from "./registry.js";
 import {
@@ -34,8 +33,6 @@ import {
   STALE_LINE,
   searchScope,
 } from "./scopes.js";
-
-export const CONTEXT_TOOL_NAMES: readonly string[] = KERNEL_TOOL_NAMES; // defined in extension-points.ts (reserved against consumer tools)
 
 const PROVIDER_OWNER = "kb-extension";
 const RRF_K = 60;

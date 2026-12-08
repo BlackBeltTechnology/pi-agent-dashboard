@@ -30,7 +30,7 @@ export type SubcommandContext = Parameters<Parameters<ExtensionAPI["registerComm
 export type SubcommandHandler = (args: string, ctx: SubcommandContext) => void | Promise<void>;
 
 /** The owner of the kernel's own names (`context_search`, `context_get`, `status`). */
-export const KERNEL_OWNER = "kernel";
+const KERNEL_OWNER = "kernel";
 
 const tools = new Map<string, { owner: string; def: ConsumerToolDefinition }>();
 const subcommands = new Map<string, { owner: string; handler: SubcommandHandler }>();
@@ -38,7 +38,7 @@ const subcommands = new Map<string, { owner: string; handler: SubcommandHandler 
 const warned = new Set<string>();
 
 /** The kernel's own tool names (re-exported by tools.ts as `CONTEXT_TOOL_NAMES`): reserved. */
-export const KERNEL_TOOL_NAMES: readonly string[] = ["context_search", "context_get"];
+const KERNEL_TOOL_NAMES: readonly string[] = ["context_search", "context_get"];
 
 function refuse(kind: "tool" | "subcommand", name: string, incumbent: string, owner: string): false {
   const key = `${kind}:${name}:${owner}`;

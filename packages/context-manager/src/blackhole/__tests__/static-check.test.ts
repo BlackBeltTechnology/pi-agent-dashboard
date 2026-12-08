@@ -1,5 +1,7 @@
 // Part of the pi-blackhole fork; not upstream code.
 /**
+ * @structural-pin no private pi internals is a property of the source text itself, so the scan reads the fork sources
+ *
  * B9 / test-plan #E22: no private pi internals in the fork. Source scan of the
  * non-test files of `src/blackhole/` outside `pi-vendor/`, then of `pi-vendor/`.
  */

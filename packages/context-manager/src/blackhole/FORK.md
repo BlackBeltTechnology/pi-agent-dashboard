@@ -97,6 +97,10 @@ Differences, recorded per task 4.27:
 - Re-vendor procedure: copy the new `compaction.js` / `utils.js` / `settings-manager.js` logic over these three files, update the headers and the version in `NOTICE`, run the parity test.
 - Types: `CompactionSettings` has optional token fields in the schema, pi always resolves numbers; the vendored `prepareCompaction` falls back to `DEFAULT_COMPACTION_SETTINGS.keepRecentTokens` only to satisfy the type.
 
+## Not ported: unreferenced upstream helpers
+
+`tests/vcc-support/{load-session,real-sessions}.ts` are referenced by no upstream test or source at 0.5.20 (dead helpers for local real-session runs); dropped so the dead-code ratchet (`knip`) stays flat.
+
 ## Names kept for upstream path parity
 
 `commands/blackhole-export.ts` keeps its upstream file name (path-for-path cherry-picks, B1); `index.ts` imports `./commands/blackhole-export.js`, the only remaining `/blackhole` text in non-test sources besides provenance headers. User-facing names are `/context export` and `--context-export`.
@@ -116,7 +120,6 @@ Changes made to ported tests (no assertion weakened to reach green; assertions t
 - `example-config-completeness.test.ts`: reads `fixtures/example-config.json` (copied from upstream repo root).
 - `test-environment.test.ts`, `pi-extension-api.test.ts`: child-process paths (vitest/tsc binary, fixture path, cwd) resolved from the package dir; `--ignoreConfig` (unknown to the repo's TypeScript 5.9) replaced by running tsc from the OS temp dir.
 - `fixtures/pi-extension-api.ts`: the double gains `appendUsage` (required `ExtensionAPI` member in pi 1.8.0).
-- `vcc-support/load-session.ts`: imports `buildSessionContext` from the pi package root and parses the JSONL itself (`loadEntriesFromFile` is not root-exported).
 - `consolidation-stale-runtime.test.ts`: imports `vi` from `vitest` (upstream relied on `globals: true`).
 - `provider-stream.test.ts`: global symbol renamed.
 - `append-before-compact.test.ts`: the "real hook cycles retain prefixes…" case gets a 30 s timeout (about 3 s alone, over the 10 s default when the whole project runs in parallel); no assertion changed.

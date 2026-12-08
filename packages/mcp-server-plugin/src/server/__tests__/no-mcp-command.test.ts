@@ -46,8 +46,8 @@ function collectCommandNames(): { names: string[]; unresolved: string[] } {
   const names: string[] = [];
   const unresolved: string[] = [];
   for (const { f, text } of sources) {
-    for (const m of text.matchAll(/\bpi\.registerCommand\(\s*([^,\s]+)/g)) {
-      const arg = m[1];
+    for (const m of text.matchAll(/\bpi\.registerCommand\(\s*([^,)]+)/g)) {
+      const arg = m[1].trim(); // a literal may hold spaces (`/context <sub>` subcommands of the blackhole fork)
       const lit = /^["'`]([^"'`]+)["'`]$/.exec(arg);
       if (lit) names.push(lit[1]);
       else if (constants.has(arg)) names.push(constants.get(arg) as string);

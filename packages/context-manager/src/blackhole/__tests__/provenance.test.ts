@@ -1,5 +1,7 @@
 // Part of the pi-blackhole fork; not upstream code.
 /**
+ * @structural-pin provenance is a property of the source text itself (headers, NOTICE, FORK.md kept-LOC count, ported test list)
+ *
  * Provenance of the pi-blackhole fork (tasks 1.1–1.3; test-plan #E24–#E26).
  *
  * File-scan assertions over `src/blackhole/`: every `.ts` carries one of the

@@ -1,5 +1,7 @@
 // Part of the pi-blackhole fork; not upstream code.
 /**
+ * @structural-pin headless export contract reads the fork and upstream source/dist text to locate the entries the real pi binary loads
+ *
  * Headless export (test-plan E34, tasks 5.7 and 5.10): the real pi binary of the repo (1.8.0) runs
  *   pi --context-export "days:7 mode:timeline out:<f>" --no-session -p
  * with the fork (kernel flag on) and the same export through upstream `pi-blackhole@0.5.20`
