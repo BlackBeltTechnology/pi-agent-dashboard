@@ -708,7 +708,7 @@ describe("POST /api/git/worktree/remove-batch — cwd admission", () => {
     await app.close();
   });
 
-  it("X4: the whole-batch admission budget bounds the time; undecided items are unavailable and run no operation", async () => {
+  it("X4: the whole-batch admission budget applies; undecided items are unavailable and run no operation", async () => {
     const repo = makeGitRepo();
     const worktrees = Array.from({ length: 6 }, (_, i) => addLinkedWorktree(repo, `x4-${i}`));
     // Scaled 10x down from the production 10 s budget / 3 s cap: budget 3000, cap 1000, 900 ms per derivation.
@@ -721,11 +721,10 @@ describe("POST /api/git/worktree/remove-batch — cwd admission", () => {
       admitOptions: { runner: slowDerivation, deadlineMs: 1000 },
       removeBatchAdmissionBudgetMs: 3000,
     });
-    const started = Date.now();
     const res = await batch(app, worktrees.map((cwd) => ({ cwd })));
-    const elapsed = Date.now() - started;
     const results: Array<{ ok: boolean; code: string }> = res.json().data.results;
-    expect(elapsed).toBeLessThan(3000 + 1500); // budget + (sequential removals, git) slack
+    // No elapsed bound: the outcome below (>= 2 undecided items unavailable, no operation run for them) is what
+    // tells "the admission budget applied" from "waited for every derivation".
     const unavailable = results.filter((r) => r.code === "cwd-admission-unavailable");
     expect(unavailable.length).toBeGreaterThanOrEqual(2);
     expect(results.slice(-2).map((r) => r.code)).toEqual(["cwd-admission-unavailable", "cwd-admission-unavailable"]);

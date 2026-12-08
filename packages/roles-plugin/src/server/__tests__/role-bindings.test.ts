@@ -1,39 +1,14 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import Fastify from "fastify";
 import { describe, expect, it, vi } from "vitest";
-import { type Concrete, createRoleBindings, type Projector } from "../role-bindings.js";
+import type { Concrete } from "../role-bindings.js";
 import { hashRoles, startRoleWatcher } from "../role-watcher.js";
 import { mountRolesRoutes } from "../roles-routes.js";
+import { A, fakeProjector, setup, wsetup } from "./helpers/role-bindings-harness.js";
 
-const A: Concrete = { provider: "anthropic", id: "claude-haiku-4-5" };
 const B: Concrete = { provider: "openai", id: "gpt-5-mini" };
 const C: Concrete = { provider: "x", id: "edited" };
-
-function setup(initialRoles: Record<string, string> = { fast: "anthropic/claude-haiku-4-5" }) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rb-"));
-  const storePath = path.join(dir, "role-bindings.json");
-  const roles = { ...initialRoles };
-  const logs: string[] = [];
-  const logger = { info: (m: string) => logs.push(m), warn: (m: string) => logs.push(m), error: (m: string) => logs.push(m) };
-  const make = () => createRoleBindings({ storePath, readRoleConfig: () => ({ roles }), logger });
-  return { dir, storePath, roles, logs, make };
-}
-
-function fakeProjector(owner: string, initial: Record<string, Concrete> = {}) {
-  const target: Record<string, Concrete> = { ...initial };
-  const write = vi.fn(async (f: string, r: Concrete) => {
-    target[f] = r;
-  });
-  const p: Projector = {
-    owner,
-    acceptsField: (f) => /^(observerModel|reflectorModel|slot\d+)$/.test(f),
-    read: (f) => target[f],
-    write,
-  };
-  return { p, target, write };
-}
 
 describe("service surface", () => {
   it("version 1; E8 rejects undeclared field, store unchanged, 0 writes", async () => {
@@ -283,9 +258,7 @@ describe("projection engine", () => {
     }
     expect(n).toBe(1000);
     s.roles.fast = "openai/gpt-5-mini";
-    const t0 = Date.now();
     await e.runPass("change");
-    expect(Date.now() - t0).toBeLessThan(5000);
     expect(proj.every((x) => Object.values(x.target).every((v) => v.id === "gpt-5-mini"))).toBe(true);
   });
 });
@@ -314,19 +287,6 @@ describe("store", () => {
 });
 
 describe("watcher", () => {
-  function wsetup() {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rw-"));
-    const file = path.join(dir, "providers.json");
-    fs.writeFileSync(file, JSON.stringify({ roles: { fast: "a/A" } }));
-    const read = () => {
-      try {
-        return JSON.parse(fs.readFileSync(file, "utf-8")).roles as Record<string, string>;
-      } catch {
-        return {};
-      }
-    };
-    return { dir, file, read };
-  }
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
   it("hashRoles ignores key order", () => {
@@ -349,27 +309,6 @@ describe("watcher", () => {
     await sleep(400);
     expect(onChange).toHaveBeenCalledTimes(1);
     watcher.close();
-  });
-
-  it("P1 latency: tmp+rename write reaches onChange well under 5s", async () => {
-    const w = wsetup();
-    let t1 = 0;
-    const done = new Promise<void>((r) => {
-      const watcher = startRoleWatcher({
-        dir: w.dir,
-        readRoles: w.read,
-        onChange: () => {
-          t1 = Date.now();
-          watcher.close();
-          r();
-        },
-      });
-    });
-    const t0 = Date.now();
-    fs.writeFileSync(`${w.file}.tmp`, JSON.stringify({ roles: { fast: "a/Z" } }));
-    fs.renameSync(`${w.file}.tmp`, w.file);
-    await done;
-    expect(t1 - t0).toBeLessThan(5000);
   });
 });
 

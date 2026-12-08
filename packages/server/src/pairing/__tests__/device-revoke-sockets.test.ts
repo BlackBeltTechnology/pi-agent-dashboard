@@ -8,8 +8,8 @@ import { getDashboardConfigDir } from "@blackbelt-technology/pi-dashboard-shared
 import { afterEach, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import { proofHeaders } from "../../test-support/local-credential-stamp.js";
-import { PairedDeviceRegistry } from "../paired-devices.js";
 import { createTestServer, type TestServerHandle } from "../../test-support/test-server.js";
+import { PairedDeviceRegistry } from "../paired-devices.js";
 
 let handle: TestServerHandle | undefined;
 afterEach(async () => {
@@ -52,8 +52,6 @@ function dial(url: string): Dial {
   );
   return { ws, opened, closed };
 }
-const within = <T,>(p: Promise<T>, ms = 5000) =>
-  Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
 
 describe("X14 revoke on a live server", () => {
   it("closes the browser and bridge sockets of the revoked device only; refuses a stale ticket; restore reconnects", async () => {
@@ -67,23 +65,23 @@ describe("X14 revoke on a live server", () => {
     const browserA = dial(`ws://127.0.0.1:${httpPort}/ws?ticket=${await ticket(httpPort, a.token, "browser")}`);
     const bridgeA = dial(`ws://127.0.0.1:${piPort}/?ticket=${await ticket(httpPort, a.token, "bridge")}`);
     const browserB = dial(`ws://127.0.0.1:${httpPort}/ws?ticket=${await ticket(httpPort, b.token, "browser")}`);
-    expect(await within(browserA.opened)).toBe("open");
-    expect(await within(bridgeA.opened)).toBe("open");
-    expect(await within(browserB.opened)).toBe("open");
+    expect(await browserA.opened).toBe("open");
+    expect(await bridgeA.opened).toBe("open");
+    expect(await browserB.opened).toBe("open");
 
     const stale = await ticket(httpPort, a.token, "browser");
     const revoked = await api(httpPort, "DELETE", `/api/paired-devices/${a.device.id}`, { operator: true });
     expect(revoked.status, await revoked.clone().text()).toBe(200);
 
-    expect(await within(browserA.closed)).toEqual({ code: 4401, reason: "device revoked" });
-    expect(await within(bridgeA.closed)).toEqual({ code: 4401, reason: "device revoked" });
+    expect(await browserA.closed).toEqual({ code: 4401, reason: "device revoked" });
+    expect(await bridgeA.closed).toEqual({ code: 4401, reason: "device revoked" });
     expect(browserB.ws.readyState).toBe(WebSocket.OPEN);
 
-    expect(await within(dial(`ws://127.0.0.1:${httpPort}/ws?ticket=${stale}`).opened)).not.toBe("open");
+    expect(await dial(`ws://127.0.0.1:${httpPort}/ws?ticket=${stale}`).opened).not.toBe("open");
 
     expect((await api(httpPort, "POST", `/api/paired-devices/${a.device.id}/restore`, { operator: true })).status).toBe(200);
     const again = dial(`ws://127.0.0.1:${httpPort}/ws?ticket=${await ticket(httpPort, a.token, "browser")}`);
-    expect(await within(again.opened)).toBe("open");
+    expect(await again.opened).toBe("open");
     for (const d of [again, browserB]) d.ws.close();
   });
 });

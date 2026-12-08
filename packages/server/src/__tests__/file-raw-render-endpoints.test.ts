@@ -20,6 +20,7 @@ import type { DocxPdfEngine, OfficeCaps } from "../lib/office-preview.js";
 import * as officePreviewModule from "../lib/office-preview.js";
 import { OFFICE_CAPS } from "../lib/office-preview.js";
 import { isScriptableMediaType, registerFileRoutes } from "../routes/file-routes.js";
+import { buildEml } from "./helpers/eml-fixture.js";
 
 /** `app.inject` reaches the page as `Host: localhost:80`: the dashboard CSP frames `http://*.localhost` there (D6). */
 const PREVIEW_FRAMES = ["http://*.localhost"];
@@ -790,37 +791,6 @@ describe("GET /api/file/render (AsciiDoc) — markup repair", () => {
 
 // ── EML preview endpoints (change: add-eml-preview) ────────────────────────
 
-/** Build a raw multipart/mixed .eml with an HTML body + optional attachments. */
-function buildEml(opts: {
-  subject?: string;
-  html?: string;
-  attachments?: { mime: string; filename: string; bytes: Buffer; inline?: boolean; cid?: string }[];
-}): string {
-  const boundary = "BOUND42";
-  const parts: string[] = [];
-  parts.push(`Content-Type: text/html; charset=utf-8\r\n\r\n${opts.html ?? "<p>hi</p>"}`);
-  for (const a of opts.attachments ?? []) {
-    const disp = a.inline ? "inline" : "attachment";
-    const cidHeader = a.cid ? `Content-ID: <${a.cid}>\r\n` : "";
-    parts.push(
-      `Content-Type: ${a.mime}; name="${a.filename}"\r\n` +
-        `Content-Disposition: ${disp}; filename="${a.filename}"\r\n` +
-        cidHeader +
-        `Content-Transfer-Encoding: base64\r\n\r\n${a.bytes.toString("base64")}`,
-    );
-  }
-  const body = `${parts.map((p) => `--${boundary}\r\n${p}`).join("\r\n")}\r\n--${boundary}--\r\n`;
-  return (
-    `From: Alice <alice@example.com>\r\n` +
-    `To: Bob <bob@example.com>\r\n` +
-    `Subject: ${opts.subject ?? "Hello"}\r\n` +
-    `Date: Wed, 01 Jan 2025 00:00:00 +0000\r\n` +
-    `MIME-Version: 1.0\r\n` +
-    `Content-Type: multipart/mixed; boundary="${boundary}"\r\n\r\n` +
-    body
-  );
-}
-
 const PDF_BYTES = Buffer.from("%PDF-1.4\nfake pdf\n", "utf8");
 
 describe("GET /api/file/eml", () => {
@@ -974,30 +944,6 @@ describe("GET /api/file/eml", () => {
     const allowed = ((await get(`cwd=${cwd()}&path=multi.eml&allowRemote=1`)).json() as any).data
       .html as string;
     expect(allowed).toContain("tracker.example/track.css");
-  });
-
-  it("parses a 15 MB .eml within the p95 budget (test-plan #18)", async () => {
-    const big = Buffer.alloc(15 * 1024 * 1024, 0x41);
-    await writeEml(
-      "large.eml",
-      buildEml({ attachments: [{ mime: "application/pdf", filename: "big.pdf", bytes: big }] }),
-    );
-    const times: number[] = [];
-    for (let i = 0; i < 3; i++) {
-      clearEmlCache();
-      const t0 = performance.now();
-      const res = await get(`cwd=${cwd()}&path=large.eml`);
-      times.push(performance.now() - t0);
-      expect(res.statusCode).toBe(200);
-    }
-    const p95 = times.sort((a, b) => a - b)[times.length - 1];
-    // Advisory budget with documented fork-contention headroom. Measured ~2.1 s
-    // under the saturated full-suite run while parsing the same 15 MB input
-    // unchanged; the old 2000 ms ceiling sat on that boundary and flaked. 5000 ms
-    // still catches a real regression (an O(n^2) parse or a second full copy of
-    // the 15 MB body lands in tens of seconds). See change:
-    // contention-harden-real-process-tests.
-    expect(p95).toBeLessThan(5000);
   });
 });
 

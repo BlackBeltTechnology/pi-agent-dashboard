@@ -26,19 +26,6 @@ function makeSpec(overrides: Partial<ChildProviderSpec> = {}): ChildProviderSpec
   } as ChildProviderSpec;
 }
 
-/**
- * Reject if `p` has not settled within `ms` — a hang must fail, not time out the
- * suite. The timer is cleared once the race settles so a pending handle cannot
- * hold the worker open after the test passes.
- */
-function withDeadline<T>(p: Promise<T>, ms: number): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
-  const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error("PENDING_PAST_DEADLINE")), ms);
-  });
-  return Promise.race([p, deadline]).finally(() => clearTimeout(timer));
-}
-
 describe("E1: a throw inside the createInner executor settles the outer promise", () => {
   it("settles (rejects or resolves null) instead of hanging forever", async () => {
     const boom = new Error("detectBinary exploded");
@@ -56,7 +43,8 @@ describe("E1: a throw inside the createInner executor settles the outer promise"
     // The injected error must REJECT, not resolve `null`: a `null` resolution is
     // indistinguishable from the legitimate "no binary / not enrolled" paths, so
     // accepting it would let a future regression that swallows the throw pass.
-    await expect(withDeadline(runtime.createTunnel(8000), 2000)).rejects.toBe(boom);
+    // A hang fails as the case `testTimeout`, not as a deadline of its own.
+    await expect(runtime.createTunnel(8000)).rejects.toBe(boom);
   });
 
   it("a rejection from an awaited step in the executor propagates out", async () => {
@@ -67,7 +55,7 @@ describe("E1: a throw inside the createInner executor settles the outer promise"
       }),
     );
 
-    await expect(withDeadline(runtime.createTunnel(8001), 2000)).rejects.toBe(boom);
+    await expect(runtime.createTunnel(8001)).rejects.toBe(boom);
   });
 });
 
@@ -76,10 +64,7 @@ describe("E3: the `pendingCreate` narrowing preserves inflight dedupe", () => {
     const detectBinary = vi.fn(() => false); // resolves null on the first executor step
     const runtime = new ChildTunnelRuntime(makeSpec({ detectBinary }));
 
-    const [a, b] = await withDeadline(
-      Promise.all([runtime.createTunnel(8002), runtime.createTunnel(8002)]),
-      2000,
-    );
+    const [a, b] = await Promise.all([runtime.createTunnel(8002), runtime.createTunnel(8002)]);
 
     expect(detectBinary).toHaveBeenCalledTimes(1);
     expect(a).toBeNull();

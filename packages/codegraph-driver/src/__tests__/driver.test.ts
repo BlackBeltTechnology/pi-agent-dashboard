@@ -77,12 +77,12 @@ describe.skipIf(!posix)("failure taxonomy", () => {
     expect(r).toMatchObject({ kind: "error", code: "exit-nonzero", exitCode: 3 });
   });
 
-  it("X4: a stalled binary degrades to a timeout error within the bound", async () => {
+  it("X4: a stalled binary degrades to a timeout error", async () => {
     const { driver, cwd } = setup({ exploreSleepMs: 5_000 }, { queryTimeoutMs: 300 });
-    const t0 = Date.now();
+    // `code: "timeout"` is built only by the driver's own query timer (the fake would otherwise answer `ok`
+    // after 5 s), so the outcome tells it from a hang; no wall-clock bound (migrate-budget-assertions).
     const r = await driver.explore(cwd, "q");
     expect(r).toMatchObject({ kind: "error", code: "timeout" });
-    expect(Date.now() - t0).toBeLessThan(3_000);
   });
 
   it("malformed status output is `error: malformed-output`", async () => {

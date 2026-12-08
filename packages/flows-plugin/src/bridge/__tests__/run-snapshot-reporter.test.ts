@@ -4,7 +4,6 @@
  * its own session entries, debounced 300 ms, never throwing.
  * See change: fix-flow-reattach-per-run-state (D3, D4).
  */
-import { performance } from "node:perf_hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PluginForwardRegistry } from "../../../../extension/src/plugin-event-forward-registry.js";
 import { REAL3_RUNS, real3Records, runRecords, sessionEntries, T_D585 } from "../../__tests__/real3-fixture.js";
@@ -119,24 +118,16 @@ describe("Bridge reports the active run", () => {
   });
 });
 
-describe("Bridge snapshot build cost (P1)", () => {
-  it("builds a ~2 MB run behind 20 000 unrelated entries in ≤ 50 ms (median of 5)", () => {
-    vi.useRealTimers();
+describe("Bridge snapshot build (P1 outcome)", () => {
+  // The ≤ 50 ms median build-time bound lives in `run-snapshot-reporter.budget.test.ts` (budget lane).
+  it("builds a ~2 MB run behind 20 000 unrelated entries into a snapshot within SNAPSHOT_BUDGET_BYTES", () => {
     const unrelated = Array.from({ length: 20_000 }, (_, i) => ({ type: "message", id: `m${i}`, message: { role: "user", content: "x" } }));
     const run = runRecords({ ...REAL3_RUNS[2], outputBytes: 4_800 });
     const entries = [...unrelated, ...sessionEntries(run)];
     expect(JSON.stringify(entries).length).toBeGreaterThan(1_900_000);
-    const once = () => buildRunSnapshot(entries, "d585f5b9");
-    const warm = once();
-    expect(JSON.stringify(warm).length).toBeLessThanOrEqual(SNAPSHOT_BUDGET_BYTES);
-    const times: number[] = [];
-    for (let i = 0; i < 5; i++) {
-      const t0 = performance.now();
-      once();
-      times.push(performance.now() - t0);
-    }
-    times.sort((a, b) => a - b);
-    expect(times[2]).toBeLessThanOrEqual(50);
+    const snap = buildRunSnapshot(entries, "d585f5b9");
+    expect(snap).toBeDefined();
+    expect(JSON.stringify(snap).length).toBeLessThanOrEqual(SNAPSHOT_BUDGET_BYTES);
   });
 });
 

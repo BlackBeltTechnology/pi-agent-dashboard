@@ -275,10 +275,8 @@ describe("hostile tampering (#S75)", () => {
     h.startTool("A", "sudo a");
     const wrapper = h.ctl.wrapperPath() as string;
     fs.rmSync(path.dirname(wrapper), { recursive: true, force: true });
-    const t0 = Date.now();
     expect((await runWrapper(wrapper, {})).code).not.toBe(0);
     expect(await h.ask("p", 1)).toEqual({ ok: false });
-    expect(Date.now() - t0).toBeLessThan(2000);
     await settle();
     expect(() => h.ctl.shutdown()).not.toThrow();
     expect(h.env.SUDO_ASKPASS).toBeUndefined();

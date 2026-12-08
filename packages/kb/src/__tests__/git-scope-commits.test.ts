@@ -5,11 +5,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { defaultDeps } from "../git-scope/deps.js";
 import { SqliteFtsStore } from "../sqlite-store.js";
-import { fastImport, git, instrumentedStore, type StoreStats, scopeFor, useGitFixture } from "./helpers/git-fixture.js";
+import { fastImport, git, instrumentedStore, newStoreStats, queryScope, scopeFor, useGitFixture } from "./helpers/git-fixture.js";
 
 const fx = useGitFixture();
-const q = (scope: ReturnType<typeof scopeFor>, cwd: string, query: string, extra: { limit?: number; kind?: "commit" | "pr" | "issue" } = {}) => scope.search({ query, ...extra }, { cwd });
-const stats = (): StoreStats => ({ replaced: [], txMs: [] });
+const q = queryScope;
+const stats = newStoreStats;
 
 function spyGit() {
   const real = defaultDeps();
@@ -135,22 +135,20 @@ describe("commit indexing", () => {
   });
 });
 
-describe("bounded latency (commits)", () => {
+describe("bounded latency (commits, functional)", () => {
   it("P2/P3: 5 000-commit first index returns within budget; transactions stay short; completes later", async () => {
     const dir = fx.repo();
     fastImport(dir, 5000);
     const st = stats();
     const scope = scopeFor(fx, { openStore: instrumentedStore(st), gitConfig: { searchWaitMs: 50 } });
-    const t0 = Date.now();
+    // The "< 1000 ms" first-search and per-transaction bounds live in git-scope-commits.budget.test.ts.
     const first = await q(scope, dir, "marker42");
-    expect(Date.now() - t0).toBeLessThan(1000);
     expect(first.text).toContain("commits indexing");
     await scope.idle();
     const done = await q(scope, dir, "marker4999");
     expect(done.text).toContain("commits fresh");
     expect(done.text).toContain("bulk commit 4999");
     expect(st.replaced.filter((p) => p.startsWith("commit/")).length).toBeGreaterThanOrEqual(5000);
-    expect(Math.max(...st.txMs)).toBeLessThan(1000);
   }, 120_000);
 });
 

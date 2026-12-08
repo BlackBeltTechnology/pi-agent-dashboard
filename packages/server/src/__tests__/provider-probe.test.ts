@@ -371,15 +371,15 @@ describe("probeProvider against a stalled upstream (real fixture, P1/task 4.6)",
         timeoutMs: 400,
       });
       const elapsed = Date.now() - t0;
+      // The probe's own abort ends it (ok:false, no status below); a hang would hit the case's `testTimeout`.
       expect(result.ok).toBe(false);
       if (!result.ok) {
         // No HTTP status: the request never got a response.
         expect(result.status).toBeUndefined();
         expect(result.error).toBeTruthy();
       }
-      // It WAITED (stalled), not refused fast — and it was bounded by timeoutMs.
+      // It WAITED (stalled), not refused fast: lower bound only.
       expect(elapsed).toBeGreaterThanOrEqual(350);
-      expect(elapsed).toBeLessThan(5_000);
     } finally {
       await stalled.close();
     }
@@ -737,9 +737,8 @@ describe("probeProvider redirect matrix and body stall (real loopback servers)",
       res.write('{"data":[');
       // never end
     });
-    const t0 = Date.now();
+    // The probe's own 400 ms abort ends it with ok:false and no status; a hang would hit this case's 10 s timeout.
     const r = await probeProvider({ baseUrl: origin.url, apiKey: "k", api: "openai-completions", timeoutMs: 400 });
-    expect(Date.now() - t0).toBeLessThan(3_000);
     expect(r.ok).toBe(false);
     expect("status" in r).toBe(false);
   }, 10_000);

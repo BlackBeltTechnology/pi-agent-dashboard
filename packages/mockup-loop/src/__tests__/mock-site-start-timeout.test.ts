@@ -15,7 +15,7 @@ import * as path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import frontendMockupLoop from "../extension.js";
 import { children, DEFAULT_MAX_MS, resetMockSites, resolveReadyTimeouts, sites } from "../mock-site-serve.js";
-import { freePort, httpGet, launchLog, makeFakeLauncherProject, portRefused } from "./mock-site-fake-launcher";
+import { freePort, httpGet, launchLog, makeFakeLauncherProject, portRefused, realSleep, runWithFakeClock } from "./mock-site-fake-launcher";
 
 type Tool = { name: string; execute: (id: string, p: any) => Promise<{ content: { text: string }[]; details: any }> };
 function fakePi() {
@@ -26,8 +26,6 @@ function fakePi() {
   return { tool: tools.get("serve_mock_site")!, events };
 }
 const roots: string[] = [];
-const realSetTimeout = globalThis.setTimeout;
-const realSleep = (ms: number) => new Promise<void>((r) => realSetTimeout(r, ms));
 
 afterEach(() => {
   vi.useRealTimers();
@@ -38,28 +36,6 @@ afterEach(() => {
   delete process.env.FAKE_IGNORE_BASE;
   for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true });
 });
-
-/** Run `start` while the fake clock advances 1 s per real 25 ms; `onTick(elapsedFakeMs)` runs on every step. */
-async function runWithFakeClock<T>(start: () => Promise<T>, onTick: (elapsedMs: number) => void | Promise<void> = () => {}): Promise<{ result: T; elapsedMs: number; settledAt: number }> {
-  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
-  const t0 = Date.now();
-  let settled = false;
-  const p = start().finally(() => {
-    settled = true;
-  });
-  let tick = 0;
-  while (!settled) {
-    await realSleep(25);
-    await vi.advanceTimersByTimeAsync(1000);
-    tick++;
-    await onTick(Date.now() - t0);
-    if (tick > 400) throw new Error("the start never settled");
-  }
-  const result = await p;
-  const elapsedMs = Date.now() - t0;
-  vi.useRealTimers();
-  return { result, elapsedMs, settledAt: elapsedMs };
-}
 
 describe("T.X55 — start timeout under a base: readiness only after the budget", () => {
   it("a launcher that becomes ready after 31 s: `not ready: stuck in stage` + log tail, child killed, port freed, no false success, a later trigger leaves no listener", async () => {

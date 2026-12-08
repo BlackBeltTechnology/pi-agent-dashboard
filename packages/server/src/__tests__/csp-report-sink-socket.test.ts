@@ -146,7 +146,7 @@ describe("real-socket sink behaviour", () => {
     const r = await slow.done;
     expect(r.status).toBe(408);
     expect(r.responseAfterMs).toBeGreaterThanOrEqual(4_900);
-    expect(r.responseAfterMs).toBeLessThan(8_000);
+    // The `< 8_000` upper bound (spec-stated 5 s deadline) lives in `csp-report-sink-socket.budget.test.ts`.
     expect(c.store.snapshot().dropped).toBe(1);
     expect(Object.keys(c.store.snapshot().counts.strict)).toHaveLength(0);
     await new Promise((resolve) => setTimeout(resolve, 300));

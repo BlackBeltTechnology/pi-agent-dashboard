@@ -1,6 +1,6 @@
 /**
  * Folder project resolver — declared identity file, marker detection, bounds.
- * Covers test-plan E1–E15, P1, P3, P5, X6, X7 (L1, temp-dir fs harness).
+ * Covers test-plan E1–E15, P1, P3, X6, X7 (P3's deadline bound and P5: folder-project.budget.test.ts) (L1, temp-dir fs harness).
  * See change: add-project-scoped-apps.
  */
 import { execFileSync } from "node:child_process";
@@ -304,7 +304,7 @@ describe("marker detection (E7, E9–E12, E15)", () => {
   });
 });
 
-describe("bounds (E13, E14, P1, P3, P5, X7)", () => {
+describe("bounds (E13, E14, P1, P3, X7)", () => {
   async function flatFolder(n: number): Promise<string> {
     const root = mk();
     await Promise.all(Array.from({ length: n }, (_, i) => fsp.writeFile(join(root, `a${String(i).padStart(5, "0")}`), "")));
@@ -373,29 +373,13 @@ describe("bounds (E13, E14, P1, P3, P5, X7)", () => {
   it("P3: a hung opendir ends at the deadline with truncated and frees its slot", async () => {
     const hang = spyFs({ opendir: () => new Promise(() => {}) }).fs;
     const limiter = createWalkLimiter(1);
-    const t0 = Date.now();
+    // the deadline bound itself: folder-project.budget.test.ts
     const first = await resolveFolderProject(mk(), MARK, { fs: hang, limiter, deadlineMs: 150 });
-    expect(Date.now() - t0).toBeLessThan(150 + 250);
     expect(first).toMatchObject({ types: [], truncated: true });
     const root = mk();
     mkdirSync(join(root, "zmarker"));
     const second = await resolveFolderProject(root, MARK, { limiter });
     expect(second.types).toEqual(["judo"]);
-  });
-
-  it("P5: 2000-entry tree × 256 patterns resolves in < 500 ms", async () => {
-    const root = mk();
-    await Promise.all(Array.from({ length: 1990 }, (_, i) => fsp.writeFile(join(root, `f${i}`), "")));
-    const patterns = Array.from({ length: 16 }, (_, i) => `*zz${i}*`);
-    const rules: ProjectRuleSource[] = Array.from({ length: 16 }, (_, p) => ({
-      pluginId: `p${p}`,
-      priority: p,
-      projectTypes: [{ type: `t${p}`, markers: patterns }],
-    }));
-    const t0 = performance.now();
-    const got = await resolveFolderProject(root, rules);
-    expect(performance.now() - t0).toBeLessThan(500);
-    expect(got.types).toEqual([]);
   });
 
   it("X7: a directory swapped across opendir is skipped", async () => {

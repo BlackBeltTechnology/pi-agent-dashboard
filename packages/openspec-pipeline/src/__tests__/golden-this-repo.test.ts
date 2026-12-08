@@ -71,6 +71,7 @@ describe("S46 this repo's resolved config", () => {
       "node scripts/knip-config.mjs",
       "node scripts/knip-ratchet.mjs",
       "node scripts/knip-ratchet.mjs --check-baseline-diff {baseRef}",
+      "node scripts/check-budget-assertions.mjs",
     ]);
     expect(c.gates.codeql).toEqual({
       enabled: true,

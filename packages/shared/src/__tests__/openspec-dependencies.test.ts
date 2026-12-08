@@ -109,13 +109,10 @@ describe("readDependenciesFile (FIFO swapped in after the lstat)", () => {
         return Object.assign(Object.create(Object.getPrototypeOf(st)), st, { isFile: () => true, isSymbolicLink: () => false, size: 10 });
       }) as typeof fsp.lstat,
     };
-    const res = await Promise.race([
-      readDependenciesFile(fifo, lying),
-      new Promise<"blocked">((r) => setTimeout(() => r("blocked"), 3000)),
-    ]);
-    expect(res).not.toBe("blocked"); // without O_NONBLOCK a read-only FIFO open waits for a writer forever
+    // without O_NONBLOCK a read-only FIFO open waits for a writer forever: a hang is a testTimeout failure
+    const res = await readDependenciesFile(fifo, lying);
     expect((res as { kind: string }).kind).toBe("invalid");
-  }, 10_000);
+  });
 });
 
 describe("readDependenciesFile", () => {
@@ -143,7 +140,6 @@ describe("readDependenciesFile", () => {
     const fifo = path.join(dir, "fifo.yaml");
     if (posix) execFileSync("mkfifo", [fifo]);
 
-    const t0 = Date.now();
     expect((await readDependenciesFile(f64, spy)).kind).toBe("ok");
     expect((await readDependenciesFile(f64p, spy)).kind).toBe("invalid");
     expect((await readDependenciesFile(alias, spy)).kind).toBe("invalid");
@@ -154,7 +150,6 @@ describe("readDependenciesFile", () => {
       expect(opened).toEqual([]);
     }
     expect((await readDependenciesFile(path.join(dir, "missing.yaml"), spy)).kind).toBe("absent");
-    expect(Date.now() - t0).toBeLessThan(1000);
   });
 
   it("returns mtime and size for a valid file", async () => {

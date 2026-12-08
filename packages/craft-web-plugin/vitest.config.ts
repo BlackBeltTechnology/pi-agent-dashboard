@@ -1,7 +1,7 @@
 import path from "node:path";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vitest/config";
-import { PARALLEL_MAX_WORKERS } from "../../vitest.workers";
+import { configDefaults, defineConfig } from "vitest/config";
+import { BUDGET_TEST_EXCLUDE, PARALLEL_MAX_WORKERS } from "../../vitest.workers";
 
 // craft-web-plugin: server tests (node) + shim/client tests. Default environment is `node`;
 // DOM tests opt in per file with a `// @vitest-environment jsdom` docblock.
@@ -12,6 +12,7 @@ export default defineConfig({
     include: ["src/**/__tests__/**/*.test.{ts,tsx}"],
     environment: "node",
     pool: "forks",
+    exclude: [...configDefaults.exclude, ...BUDGET_TEST_EXCLUDE],
     maxWorkers: PARALLEL_MAX_WORKERS,
     testTimeout: 30000,
     globalSetup: ["@blackbelt-technology/pi-dashboard-shared/test-support/setup-home.ts"],

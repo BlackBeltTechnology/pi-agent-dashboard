@@ -183,21 +183,14 @@ describe("/api/doctor", () => {
 
       // We don't export buildDefaultDeps directly, so instead assert via
       // the route: if the self-curl deadlock were present it would time out;
-      // instead the route must complete quickly (< 500 ms).
+      // instead the route must complete (a hang hits the package testTimeout).
       app = await makeApp();
-      const start = Date.now();
       const res = await app.inject({ method: "GET", url: "/api/doctor" });
-      const elapsed = Date.now() - start;
 
       expect(res.statusCode).toBe(200);
-      // Wall-clock is a WEAK proxy for the deadlock: a real self-curl deadlock
-      // and a healthy-but-loaded run both exceed a tight bound, so a 3 s limit
-      // cannot discriminate between them — it only flaked (observed 3098 ms on
-      // a busy host while the deadlock was absent). The DEADLOCK signal is the
-      // `Dashboard server` row asserted below: a self-curl that deadlocks
-      // reports a timeout/error row, never "ok". This bound is kept only to
-      // catch an outright hang, so it is set well clear of scheduler noise.
-      expect(elapsed).toBeLessThan(15_000);
+      // Wall-clock is a WEAK proxy for the deadlock, so no elapsed bound is asserted. The DEADLOCK
+      // signal is the `Dashboard server` row asserted below: a self-curl that deadlocks reports a
+      // timeout/error row, never "ok".
 
       // The server check row should say "running" / "ok" since we are
       // processing this request inside the running server.

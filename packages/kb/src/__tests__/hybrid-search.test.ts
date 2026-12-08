@@ -1,6 +1,6 @@
 // hybridSearch (async dense leg + store fusion + fallbacks) — change: add-omni-embedding-retrieval.
 // test-plan #E17 opt-in/no contact, #E20 defaults, #E25-lookup doc_type, #E34 substitution,
-// #E37 option passthrough, #X1–#X6 fallbacks, #P2 latency delta. Exemplars: x5-check-timeout.test.ts
+// #E37 option passthrough, #X1–#X6 fallbacks (#P2 latency delta + X2/X4 bounds: hybrid-search.budget.test.ts). Exemplars: x5-check-timeout.test.ts
 // (fault/timeout style), retrieval-quality.test.ts (timed). Sidecar = in-process fake HTTP server.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,25 +8,17 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULTS } from "../config.js";
 import { embedUnits } from "../embed.js";
-import { HttpEmbedder } from "../embedder.js";
 import { fallbackCounter, formatDenseStatus, hybridSearch, resetFallbackCounter, toDenseCandidates } from "../hybrid.js";
 import { searchOptsFromConfig } from "../search-opts.js";
 import type { SqliteFtsStore } from "../sqlite-store.js";
 import type { KbStore, SearchOpts } from "../types.js";
 import { SqliteVectorStore, type VectorHit, type VectorStore } from "../vector-store.js";
-import { buildFixtureStore, FakeEmbedder, FIXTURE_QUERIES, hashVec, startFakeSidecar, type FakeSidecar } from "./helpers/omni-fixtures.js";
+import { buildFixtureStore, FakeEmbedder, FIXTURE_QUERIES, hashVec, type FakeSidecar } from "./helpers/omni-fixtures.js";
+import { lexicalPage, MODEL, opts, startSidecarFixture } from "./helpers/hybrid-search-fixture.js";
 
-const MODEL = DEFAULTS.omni.model;
 let dir: string;
 let store: SqliteFtsStore;
 let vec: SqliteVectorStore;
-
-const opts = (over: Partial<SearchOpts> = {}, omni: Partial<NonNullable<SearchOpts["omni"]>> = {}): SearchOpts => ({
-  limit: 10,
-  ...searchOptsFromConfig(DEFAULTS, { overrides: { hybrid: true } }),
-  ...over,
-  omni: { ...searchOptsFromConfig(DEFAULTS, { overrides: { hybrid: true } }).omni!, ...omni },
-});
 
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), "kb-hybrid-"));
@@ -129,15 +121,12 @@ describe("fallbacks (X1–X6)", () => {
   afterEach(async () => { await sc?.close(); sc = undefined; });
 
   /** Seed the vector plane with an in-memory embedder, then talk to `sc` over real HTTP. */
-  const withSidecar = async (scOpts: Parameters<typeof startFakeSidecar>[0], timeoutMs = 400) => {
-    await embedUnits(store, vec, new FakeEmbedder(MODEL), { unit: "chunk" });
-    sc = await startFakeSidecar({ model: MODEL, dim: 32, ...scOpts });
-    const stateDir = join(dir, "run");
-    const http = new HttpEmbedder({ model: MODEL, stateDir, allowlist: [], sidecarCommand: "false" });
-    sc.publish(stateDir, { configHash: http.configHash });
-    return { http, o: opts({}, { queryTimeoutMs: timeoutMs }) };
+  const withSidecar = async (scOpts: Parameters<typeof startSidecarFixture>[1], timeoutMs = 400) => {
+    const f = await startSidecarFixture({ store, vec, dir }, scOpts, timeoutMs);
+    sc = f.sc;
+    return { http: f.http, o: f.o };
   };
-  const lexical = (o: SearchOpts) => JSON.stringify(store.search("tunnel gateway", { ...o, dense: undefined }));
+  const lexical = (o: SearchOpts) => lexicalPage(store, o);
 
   it("healthy fake sidecar over HTTP → dense ok (control for the fallbacks below)", async () => {
     const { http, o } = await withSidecar({});
@@ -156,12 +145,10 @@ describe("fallbacks (X1–X6)", () => {
     expect(fallbackCounter()).toMatchObject({ total: 1, byReason: { unreachable: 1 } });
   });
 
-  it("X2: an embed that takes 5 s is cut at queryTimeoutMs — page returns within lexical + 500 ms, fallback:timeout", async () => {
+  it("X2: an embed that takes 5 s is cut at queryTimeoutMs — lexical page, fallback:timeout", async () => {
     const { http, o } = await withSidecar({ embedDelayMs: 5000 }, 400);
-    const t0 = performance.now();
+    // The bound (lexical + 500 ms) lives in hybrid-search.budget.test.ts; `fallback:timeout` is built only by the query timer.
     const r = await hybridSearch(store, http, vec, "tunnel gateway", o);
-    const took = performance.now() - t0;
-    expect(took).toBeLessThan(400 + 500);
     expect(formatDenseStatus(r.dense)).toBe("dense: fallback:timeout");
     expect(JSON.stringify(r.hits)).toBe(lexical(o));
   });
@@ -173,11 +160,10 @@ describe("fallbacks (X1–X6)", () => {
     expect(JSON.stringify(r.hits)).toBe(lexical(o));
   });
 
-  it("X4: model still loading (health loaded:false) and /embed never answers → back within timeout + 100 ms, fallback:timeout", async () => {
+  it("X4: model still loading (health loaded:false) and /embed never answers → fallback:timeout", async () => {
     const { http, o } = await withSidecar({ loaded: false, embedDelayMs: Infinity }, 300);
-    const t0 = performance.now();
+    // The bound (timeout + 100 ms) lives in hybrid-search.budget.test.ts; /embed never answers, so only the query timer yields `timeout`.
     const r = await hybridSearch(store, http, vec, "tunnel gateway", o);
-    expect(performance.now() - t0).toBeLessThan(300 + 100);
     expect(formatDenseStatus(r.dense)).toBe("dense: fallback:timeout");
   });
 
@@ -213,26 +199,4 @@ describe("fallbacks (X1–X6)", () => {
     const r = await hybridSearch(store, new FakeEmbedder(MODEL), broken, "tunnel gateway", opts());
     expect(formatDenseStatus(r.dense)).toBe("dense: fallback:vector-plane");
   });
-});
-
-describe("P2: hybrid latency budget", () => {
-  it("fake embedder at 5 ms, 100 queries: hybrid p95 − lexical p95 ≤ 60 ms", async () => {
-    const e = new FakeEmbedder(MODEL, 32, { delayMs: 5 });
-    await embedUnits(store, vec, new FakeEmbedder(MODEL), { unit: "chunk" });
-    const o = opts({}, { queryTimeoutMs: 2000 });
-    const qs = Array.from({ length: 100 }, (_, i) => FIXTURE_QUERIES[i % FIXTURE_QUERIES.length]);
-    const p95 = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length * 0.95) - 1];
-    for (const q of qs.slice(0, 10)) { store.search(q, o); await hybridSearch(store, e, vec, q, o); } // warm-up
-    const lex: number[] = [];
-    const hyb: number[] = [];
-    for (const q of qs) {
-      let t = performance.now();
-      store.search(q, o);
-      lex.push(performance.now() - t);
-      t = performance.now();
-      await hybridSearch(store, e, vec, q, o);
-      hyb.push(performance.now() - t);
-    }
-    expect(p95(hyb) - p95(lex)).toBeLessThanOrEqual(60);
-  }, 60_000);
 });

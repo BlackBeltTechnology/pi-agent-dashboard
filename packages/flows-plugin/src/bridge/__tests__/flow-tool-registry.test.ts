@@ -166,12 +166,10 @@ describe("run()", () => {
     const tools = createFlowTools({ spawn });
     const ac = new AbortController();
     ac.abort();
-    const t0 = Date.now();
     const a = await tools.run("git", ["--version"], { signal: ac.signal });
     const b = await tools.shell("echo x", { signal: ac.signal });
     expect(a).toMatchObject({ ok: false, code: 130 });
     expect(b).toMatchObject({ ok: false, code: 130 });
-    expect(Date.now() - t0).toBeLessThan(200);
     expect(spawn).not.toHaveBeenCalled();
   });
 

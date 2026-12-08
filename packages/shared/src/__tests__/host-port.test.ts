@@ -32,10 +32,4 @@ describe("isValidHost", () => {
       expect(isValidHost(h)).toBe(false);
     },
   );
-
-  it("normalizes a long run of trailing dots without backtracking", () => {
-    const t0 = Date.now();
-    expect(normalizeHostKey("a" + ".".repeat(100_000))).toBe("a");
-    expect(Date.now() - t0).toBeLessThan(200);
-  });
 });

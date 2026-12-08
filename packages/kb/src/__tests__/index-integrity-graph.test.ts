@@ -1,12 +1,13 @@
 // Graph identity / owned-row replacement / index-addressed deletes / cache coherence.
 // See change: fix-kb-index-integrity (test-plan E7-E21, E29, P1, P2, X9).
-import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runIndexAtomic } from "../index-run.js";
 import { indexSource } from "../indexer.js";
 import { SqliteFtsStore } from "../sqlite-store.js";
+import { bigCorpus, newStore, PAD, putFile } from "./helpers/index-integrity-fixture.js";
 
 // Fault-injection seam over the indexer's fs reads (a real vanished/failing file cannot
 // be timed between the walk and the read). Pass-through unless a hook is set.
@@ -37,24 +38,10 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-const PAD = "Body text comfortably longer than the hundred character minimum so the chunk stays its own chunk in the index. ";
 const body = (h: string, extra = "") => `# ${h}\n\n${PAD}${extra}\n`;
-function put(rel: string, text: string, bump = 0): void {
-  const abs = join(dir, rel);
-  mkdirSync(join(abs, ".."), { recursive: true });
-  writeFileSync(abs, text);
-  if (bump) {
-    const t = new Date(Date.now() + bump);
-    utimesSync(abs, t, t);
-  }
-}
+const put = (rel: string, text: string, bump = 0): void => putFile(dir, rel, text, bump);
 let tick = 1000;
 const edit = (rel: string, text: string) => put(rel, text, (tick += 5000));
-function newStore(path = ":memory:"): SqliteFtsStore {
-  const s = new SqliteFtsStore(path);
-  s.init();
-  return s;
-}
 const run = (s: SqliteFtsStore, force = false) => indexSource(s, { root: "docs", dir }, { force });
 
 type Row = Record<string, string | number | null>;
@@ -446,33 +433,8 @@ describe("cached ranking statistics (D3)", () => {
 });
 
 describe("performance (K1)", () => {
-  const med = (xs: number[]) => xs.slice().sort((x, y) => x - y)[Math.floor(xs.length / 2)];
-  function big(): void {
-    for (let i = 0; i < 600; i++) {
-      const heads = Array.from({ length: 8 }, (_, h) => `## Section ${h}\n\n${PAD} file ${i} section ${h}\n`).join("\n");
-      put(`g${i % 20}/f${i}.md`, `# Doc ${i}\n\n${PAD}\n\n${heads}`);
-    }
-  }
-  it("P1 median forced pass ≤ 2 × median first index (600 files × 8 headings)", async () => {
-    big();
-    const first: number[] = [];
-    const forced: number[] = [];
-    for (let r = 0; r < 3; r++) {
-      const s = newStore();
-      let t = performance.now();
-      await run(s);
-      first.push(performance.now() - t);
-      t = performance.now();
-      await run(s, true);
-      forced.push(performance.now() - t);
-      s.close();
-    }
-    // Recalibrated 1.5 → 2 by add-kb-semantic-annotation-plane: typed endpoint lookup (`nodes(type,name)` index) removed an
-    // O(nodes) scan from every addEdge, making the FIRST index ~10× faster (and the forced pass ~7× faster in absolute
-    // terms), so the same forced-pass work is a larger share of a much smaller first-index time.
-    expect(med(forced)).toBeLessThanOrEqual(2 * med(first));
-  }, 120_000);
-
+  // P1 (forced pass <= 2 x first index) lives in index-integrity-graph.budget.test.ts.
+  const big = () => bigCorpus(dir);
   it("P2 re-chunking every file issues no scan-style per-file chunk deletes", async () => {
     big();
     const s = newStore();

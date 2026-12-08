@@ -85,11 +85,10 @@ describe("classifyUrl — no page origin", () => {
 });
 
 describe("classifyUrl — long control runs stay linear (CodeQL js/polynomial-redos)", () => {
-  it("a 100k run of interior control characters classifies quickly as blocked", () => {
+  // The 500 ms clock bound lives in url-policy.budget.test.ts (nightly budget lane).
+  it("a 100k run of interior control characters classifies as blocked", () => {
     const evil = `https://a${"\u0000".repeat(100_000)}b`;
-    const t0 = performance.now();
     expect(classifyUrl(evil, "https://dash.example")).toBe("blocked");
     expect(classifyUrl(`${" ".repeat(100_000)}x${" ".repeat(100_000)}`, null)).toBe("blocked");
-    expect(performance.now() - t0).toBeLessThan(500);
   });
 });

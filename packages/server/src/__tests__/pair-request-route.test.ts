@@ -94,6 +94,11 @@ afterEach(async () => {
 
 describe("#E19 admitted knock", () => {
   it("returns {pendingId, confirmCode, expiresAt, fingerprint} to an untrusted, credential-less LAN peer", async () => {
+    // Fake only `Date`, before the manager is built (it captures `Date.now` at construction): `expiresAt` is then exactly
+    // the pinned instant + the 300 s TTL (`afterEach` restores real timers).
+    const T = 1_700_000_000_000;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(T);
     const { app, mgr } = await mkApp();
     const res = await knock(app);
     expect(res.statusCode).toBe(200);
@@ -103,7 +108,7 @@ describe("#E19 admitted knock", () => {
     expect(body.data.confirmCode).toMatch(/^\d{8}$/);
     expect(body.data.fingerprint).toBe("sha256:test-fp");
     expect(typeof body.data.expiresAt).toBe("number");
-    expect(body.data.expiresAt).toBeGreaterThan(Date.now() + 290_000);
+    expect(body.data.expiresAt).toBe(T + 300_000);
     const [pending] = mgr.listPending();
     expect(pending).toMatchObject({
       provenance: "knock",

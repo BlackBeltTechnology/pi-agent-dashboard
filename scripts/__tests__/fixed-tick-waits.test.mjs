@@ -12,6 +12,8 @@
  * out PER OCCURRENCE with a marker comment on the line directly above the
  * awaited timer — never per file, which would silently excuse future barriers.
  *
+ * The P3 wall-clock case lives in `fixed-tick-waits.budget.test.mjs` (nightly lane).
+ *
  * See change: make-test-suite-deterministic (test-plan E10-E14, P3, X5).
  */
 
@@ -177,12 +179,6 @@ describe('client suite compliance (E13, P3)', () => {
 
   it('scans a non-trivial number of client test files', () => {
     expect(analyzed.files).toBeGreaterThan(50);
-  });
-
-  it('analyze wall-clock stays negligible (P3, < 2 s)', () => {
-    const start = performance.now();
-    analyzeFixedTickWaits(CLIENT_SRC);
-    expect(performance.now() - start).toBeLessThan(2_000);
   });
 });
 

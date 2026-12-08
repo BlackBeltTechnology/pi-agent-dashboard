@@ -802,10 +802,10 @@ describe("liveness-gated takeover (harden-dashboard-start-detection)", () => {
 
   it("X8: a dead holder is reclaimed immediately even though the lock dir is fresh", async () => {
     seedHeld(liveMeta({ pid: DEAD_PID }));
-    const t0 = Date.now();
-    const r = await acquireOrAttach(hooksOf({ isProcessAlive: (pid: number) => pid !== DEAD_PID }));
+    // `staleMs` far above the package testTimeout (30 s): a path that waited out the stale window instead of
+    // reclaiming the dead holder at once cannot finish, so it fails by the outer timeout — no elapsed bound.
+    const r = await acquireOrAttach(hooksOf({ isProcessAlive: (pid: number) => pid !== DEAD_PID, staleMs: 60_000 }));
     expect(r.mode).toBe("acquired");
-    expect(Date.now() - t0).toBeLessThan(2000); // no wait for the 10 s stale window
     expect(readMetadata(metaPath)?.pid).toBe(process.pid);
     if (r.mode === "acquired") await r.release();
   });

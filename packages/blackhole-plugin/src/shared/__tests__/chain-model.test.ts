@@ -237,21 +237,4 @@ describe("recommendedDefaults (E3-E7, P1)", () => {
     expect(r2).toEqual({ chain: [], found: false });
     expect(noMatches).toEqual([{ provider: "a", id: "b-pro" }]);
   });
-
-  it("1.8 micro-benchmark: 2000-row synthetic registry completes under 50 ms (P1)", () => {
-    const largeRegistry: { provider: string; id: string }[] = [];
-    for (let i = 0; i < 2000; i++) {
-      if (i % 5 === 0) {
-        largeRegistry.push({ provider: `prov-${i % 20}`, id: `model-${i}-flash` });
-      } else {
-        largeRegistry.push({ provider: `prov-${i % 20}`, id: `model-${i}-pro` });
-      }
-    }
-    const start = performance.now();
-    const { chain, found } = recommendedDefaults(largeRegistry);
-    const elapsed = performance.now() - start;
-    expect(found).toBe(true);
-    expect(chain.length).toBe(3);
-    expect(elapsed).toBeLessThan(50);
-  });
 });

@@ -1,6 +1,6 @@
 /**
  * Single-provider writes — `PATCH` / `DELETE /api/providers/:name`
- * (custom-provider-crud delta; test-plan E11–E16, X10–X12, P1, P2 and the
+ * (custom-provider-crud delta; test-plan E11–E16, X10–X12, P2 (P1's p95 bound is in `provider-routes-single-provider.budget.test.ts`) and the
  * "editing one provider does not clear another's pill" scenario).
  *
  * `PUT /api/providers` replaces the whole map and awaits a probe per provider;
@@ -11,16 +11,12 @@
  *
  * See change: redesign-providers-settings-page (D3).
  */
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
-import { homedir } from "node:os";
-import { join } from "node:path";
-import Fastify from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setProbeLookupAll } from "../package/provider-probe.js";
 import { clearProviderHealth, getAllProviderHealth, setProviderHealth } from "../routes/provider-health-cache.js";
-import { registerProviderRoutes } from "../routes/provider-routes.js";
-import { startStalledUpstream } from "./stalled-upstream.js";
+import { buildApp, PROVIDERS_PATH, writeFixture } from "./helpers/provider-routes-single-kit.js";
 
 const fsState = vi.hoisted(() => ({ interruptRename: false }));
 
@@ -44,8 +40,6 @@ vi.mock("../model-proxy/registry-singleton.js", () => ({
 
 import { refreshModelRegistry } from "../model-proxy/registry-singleton.js";
 
-const PROVIDERS_PATH = join(homedir(), ".pi", "agent", "providers.json");
-const PROVIDERS_DIR = join(homedir(), ".pi", "agent");
 const REFUSED_BASE = "http://127.0.0.1:9/v1"; // refused instantly; never probed successfully
 
 let backup: string | null = null;
@@ -63,25 +57,8 @@ afterEach(() => {
   clearProviderHealth();
 });
 
-function writeFixture(providers: Record<string, any>, extra: Record<string, unknown> = {}): string {
-  const bytes = JSON.stringify({ providers, ...extra }, null, 2) + "\n";
-  mkdirSync(PROVIDERS_DIR, { recursive: true });
-  writeFileSync(PROVIDERS_PATH, bytes);
-  return bytes;
-}
-
 function readFullFile(): any {
   return JSON.parse(readFileSync(PROVIDERS_PATH, "utf-8"));
-}
-
-async function buildApp(port = 8000) {
-  const app = Fastify({ logger: false });
-  const networkGuard = async () => {};
-  const piGateway = { broadcast: vi.fn(), sendToSession: vi.fn(), getConnectedSessionIds: () => [] } as any;
-  mkdirSync(PROVIDERS_DIR, { recursive: true });
-  registerProviderRoutes(app, { networkGuard, piGateway, port });
-  await app.ready();
-  return { app, piGateway };
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -445,31 +422,6 @@ describe("the write does not block on the upstream probe (P1, P2 — task 4.5)",
     }
   });
 
-  it("P1: with the upstream stalled, 20 PATCH responses stay p95 < 300 ms", async () => {
-    const stalled = await startStalledUpstream();
-    try {
-      writeFixture({ slow: { baseUrl: stalled.url, apiKey: "sk-slow", api: "openai-completions" } });
-      const { app } = await buildApp();
-
-      const durations: number[] = [];
-      for (let i = 0; i < 20; i++) {
-        const t0 = Date.now();
-        const res = await app.inject({
-          method: "PATCH",
-          url: "/api/providers/slow",
-          payload: { apiKey: `sk-${i}` },
-        });
-        durations.push(Date.now() - t0);
-        expect(res.statusCode).toBe(200);
-      }
-      durations.sort((a, b) => a - b);
-      const p95 = durations[Math.min(durations.length - 1, Math.ceil(0.95 * durations.length) - 1)];
-      expect(p95).toBeLessThan(300);
-      await app.close();
-    } finally {
-      await stalled.close();
-    }
-  }, 30_000);
 });
 
 // -- NET-04: save road (PATCH) never sends an env key to a metadata Base URL (test-plan E112) --

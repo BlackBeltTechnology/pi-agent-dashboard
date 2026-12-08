@@ -11,12 +11,13 @@ Pull-only condensed map. Source: docs/ci.md.
 
 ## Budget lane
 
-- `*.budget.test.*` → `BUDGET_TEST_EXCLUDE` (`vitest.workers.ts`) unless `RUN_BUDGET_TESTS=1`.
+- `*.budget.test.*` → `BUDGET_TEST_EXCLUDE` (`vitest.budget-exclude.ts`; re-exported by `vitest.workers.ts`) unless `RUN_BUDGET_TESTS=1`.
 - Only `npm run test:budget` sets the variable.
 - Selector: budget files out of unit, real-process, ci-scenarios.
 - `ci` job, blocking: `node scripts/check-budget-lane.mjs`.
-- `ci` job, warn-only: `node scripts/check-budget-assertions.mjs --warn` (exit 0; annotations + job summary).
-- Nightly `budget` job: `ubuntu-latest`, serial, `BLENDER_WASM_E2E=1`, strict `verify-executed.mjs`.
+- `ci` job, blocking: `node scripts/check-budget-assertions.mjs` (exit 1; `::error` + job summary). Also ship-it step 4.4 and `npm test`.
+- Escapes: `LIVENESS_ALLOW` (21), `// budget-exempt: <reason>` (not on durations/memory), `KB_MEASURE` gate.
+- Nightly `budget` job: `ubuntu-latest`, `timeout-minutes: 45`, serial, `PLAYWRIGHT_BROWSERS_PATH`, `BLENDER_WASM_E2E=1`, strict `verify-executed.mjs`.
 - `nightly-tests.yml` has no `concurrency` group: a queued run would cancel a pending one.
 
 ## Nightly rerun-once

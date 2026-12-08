@@ -1,74 +1,22 @@
 // before_agent_start hook wiring (change: inject-dox-doctrine-and-describe,
-// test-plan #E18–#E21, #X1, #X2, #P1). Fake pi captures the registered handler;
+// test-plan #E18–#E21, #X1, #X2; #P1 lives in doctrine-hook.budget.test.ts). Fake pi captures the registered handler;
 // temp cwd + isolated HOME give deterministic config resolution.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DOX_DELIMITER } from "../doctrine.js";
-import kbExtension from "../extension.js";
+import { type HookEnv, loadHook, loadHooks, promptOf, setupHookEnv, teardownHookEnv, writeProjectConfig } from "./helpers/doctrine-hook-harness.js";
 
-type Hook = (event: unknown) => unknown;
-
-/** Load the extension against a fake pi and return its before_agent_start hook. */
-function loadHooks(): Hook[] {
-  const hooks: Hook[] = [];
-  const pi = {
-    registerTool: () => {},
-    on: (evt: string, fn: Hook) => {
-      if (evt === "before_agent_start") hooks.push(fn);
-    },
-    sendMessage: () => {},
-  } as unknown as Parameters<typeof kbExtension>[0];
-  kbExtension(pi);
-  return hooks;
-}
-
-/** One turn: fire the hook on fresh structured options; return what it wrote.
- *  The hook must never return a value (a returned `systemPrompt` would force
- *  pi's prompt and drop later structured contributions). See change:
- *  fix-forced-system-prompt-drops-tool-guidelines. */
-function loadHook(): (cwd: string, contextFiles?: unknown) => string | undefined {
-  const [hook] = loadHooks();
-  return (cwd, contextFiles) => {
-    const opts: { cwd: string; contextFiles?: unknown; sections: Record<string, string> } = {
-      cwd,
-      contextFiles,
-      sections: {},
-    };
-    expect(hook({ systemPrompt: "A", systemPromptOptions: opts })).toBeUndefined();
-    return opts.sections.dox_doctrine;
-  };
-}
-const promptOf = (section: string | undefined) => section ?? "";
-
-let home: string;
 let cwd: string;
-let prevHome: string | undefined;
+let env: HookEnv;
 
 beforeEach(() => {
-  home = mkdtempSync(join(tmpdir(), "kb-hook-home-"));
-  cwd = mkdtempSync(join(tmpdir(), "kb-hook-cwd-"));
-  prevHome = process.env.HOME;
-  process.env.HOME = home;
-  delete process.env.KB_DOCTRINE_PATH;
+  env = setupHookEnv();
+  cwd = env.cwd;
 });
-afterEach(() => {
-  if (prevHome === undefined) delete process.env.HOME;
-  else process.env.HOME = prevHome;
-  delete process.env.KB_DOCTRINE_PATH;
-  rmSync(home, { recursive: true, force: true });
-  rmSync(cwd, { recursive: true, force: true });
-});
+afterEach(() => teardownHookEnv(env));
 
-function writeProject(cfg: unknown): void {
-  mkdirSync(join(cwd, ".pi", "dashboard"), { recursive: true });
-  writeFileSync(join(cwd, ".pi", "dashboard", "knowledge_base.json"), JSON.stringify(cfg));
-}
-function writeGlobal(cfg: unknown): void {
-  mkdirSync(join(home, ".pi", "dashboard"), { recursive: true });
-  writeFileSync(join(home, ".pi", "dashboard", "knowledge_base.json"), JSON.stringify(cfg));
-}
+const writeProject = (cfg: unknown): void => writeProjectConfig(cwd, cfg);
 
 describe("E18: first-contact nudge fires once per session", () => {
   it("turn 1 has the nudge, turn 2 does not", () => {
@@ -153,25 +101,6 @@ describe("X2: unreadable doctrine file", () => {
     } finally {
       warn.mockRestore();
     }
-  });
-});
-
-describe("P1: handler latency", () => {
-  it("p95 wall time over 100 warm turns is < 20 ms", () => {
-    writeGlobal({ doctrine: { inject: "kb" } });
-    writeProject({ doctrine: { inject: "kb", write: true } });
-    const hook = loadHook();
-    // warm up
-    for (let i = 0; i < 5; i++) hook(cwd);
-    const times: number[] = [];
-    for (let i = 0; i < 100; i++) {
-      const t0 = performance.now();
-      hook(cwd);
-      times.push(performance.now() - t0);
-    }
-    times.sort((a, b) => a - b);
-    const p95 = times[Math.ceil(times.length * 0.95) - 1]; // 95th of 100 (index 94)
-    expect(p95).toBeLessThan(20);
   });
 });
 

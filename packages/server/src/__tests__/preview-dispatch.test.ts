@@ -4,7 +4,7 @@
  *
  * Real HTTP (not `app.inject`, which bypasses the `serverFactory` wrapper) against a real upstream.
  *
- * See change: serve-live-previews-on-capability-origin (D3; test-plan #E43, #E44, #E45, #E46, #E137-#E139, #E142, #P1).
+ * See change: serve-live-previews-on-capability-origin (D3; test-plan #E43, #E44, #E45, #E46, #E137-#E139, #E142; #P1's relative bound is in `preview-dispatch.budget.test.ts`).
  */
 import http from "node:http";
 import type { AddressInfo, Socket } from "node:net";
@@ -12,75 +12,9 @@ import net from "node:net";
 import type { ResolvedPreviewOrigins } from "@blackbelt-technology/pi-dashboard-shared/preview-origins.js";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type CapabilityPrincipal, LiveCapabilityStore } from "../live-server/live-capability.js";
-import type { LiveServerManager } from "../live-server/live-server-manager.js";
+import { LiveCapabilityStore } from "../live-server/live-capability.js";
 import { createPreviewDispatch, type PreviewDispatch, type PreviewRefusalReason, previewServerFactory } from "../live-server/preview-dispatch.js";
-
-const principal: CapabilityPrincipal = { kind: "session", tier: "control", sessionKey: "s1" };
-const resolved = (over: Partial<ResolvedPreviewOrigins> = {}): ResolvedPreviewOrigins => ({
-  enabled: true,
-  tiers: [1],
-  issues: [],
-  ...over,
-});
-
-interface Seen {
-  url?: string;
-  host?: string;
-  origin?: string;
-  cookie?: string;
-  method?: string;
-  body?: string;
-}
-
-class Upstream {
-  readonly seen: Seen[] = [];
-  readonly upgrades: Seen[] = [];
-  readonly server: http.Server;
-  private readonly sockets = new Set<Socket>();
-  port = 0;
-  constructor() {
-    this.server = http.createServer((req, res) => {
-      const chunks: Buffer[] = [];
-      req.on("data", (c: Buffer) => chunks.push(c));
-      req.on("end", () => {
-        this.seen.push({
-          url: req.url,
-          host: req.headers.host,
-          origin: req.headers.origin as string | undefined,
-          cookie: req.headers.cookie,
-          method: req.method,
-          body: Buffer.concat(chunks).toString(),
-        });
-        res.writeHead(404, { "content-type": "text/plain" });
-        res.end("upstream-404");
-      });
-    });
-    this.server.on("upgrade", (req, socket) => {
-      this.upgrades.push({ url: req.url, host: req.headers.host, origin: req.headers.origin as string | undefined });
-      socket.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n");
-    });
-    this.server.on("connection", (s) => {
-      this.sockets.add(s);
-      s.on("close", () => this.sockets.delete(s));
-    });
-  }
-  async start() {
-    await new Promise<void>((r) => this.server.listen(0, "127.0.0.1", r));
-    this.port = (this.server.address() as AddressInfo).port;
-  }
-  async stop() {
-    for (const s of this.sockets) s.destroy();
-    await new Promise<void>((r) => this.server.close(() => r()));
-  }
-}
-
-const manager = (port: () => number): LiveServerManager =>
-  ({
-    get: (id: string) => (id === "vite-5173" ? { id, label: id, host: "127.0.0.1", port: port() } : undefined),
-    getStatic: () => undefined,
-    use: () => {},
-  }) as unknown as LiveServerManager;
+import { manager, principal, resolved, Upstream } from "./helpers/preview-dispatch-kit.js";
 
 function request(port: number, opts: { host?: string | string[]; path?: string; method?: string; headers?: Record<string, string>; body?: string }) {
   return new Promise<{ status: number; body: string; headers: http.IncomingHttpHeaders }>((resolve, reject) => {
@@ -296,27 +230,6 @@ describe("preview dispatch (D3)", () => {
     expect(upgradeSeen).toEqual(["/ws"]); // the unknown label never reached the dashboard branch
   });
 
-  it("P1: the dispatch decision is cheap and does not scan entries (1,024 live entries)", async () => {
-    const reqOf = (host: string) => ({ headers: { host }, socket: {} }) as unknown as http.IncomingMessage;
-    const time = (n: number) => {
-      const t0 = process.hrtime.bigint();
-      for (let i = 0; i < n; i++) dispatch.isPreviewRequest(reqOf(`localhost:${port}`));
-      return Number(process.hrtime.bigint() - t0);
-    };
-    time(2000);
-    const base = time(20_000);
-    for (let i = 0; i < 1024; i++) {
-      store.mint(`t-${i}`, { kind: "session", tier: "control", sessionKey: `s-${i}` }, {
-        preview: {
-          tier: 1,
-          ancestors: ["http://localhost:8000"],
-          buildOrigin: (l) => ({ origin: `http://${l}.localhost:8000`, originHost: `${l}.localhost:8000` }),
-        },
-      });
-    }
-    const loaded = time(20_000);
-    expect(loaded).toBeLessThan(base * 1.2 + 5_000_000);
-  });
 
   it("X3: an uninitialised or throwing dispatcher fails CLOSED for label hosts — never the dashboard", async () => {
     let current: PreviewDispatch | undefined;

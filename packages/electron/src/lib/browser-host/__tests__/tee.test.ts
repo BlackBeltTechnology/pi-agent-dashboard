@@ -1,6 +1,7 @@
 /**
  * Local frame tee: copy only top-level-tab `Page.screencastFrame` events.
- * See change: add-operator-browser-relay (test-plan #E54 #P1).
+ * The #P1 latency case lives in `tee.budget.test.ts`.
+ * See change: add-operator-browser-relay (test-plan #E54), migrate-budget-assertions (B-electron-01).
  */
 
 import type { BrowserHostFrame } from "@blackbelt-technology/pi-dashboard-shared/browser-host-ipc.js";
@@ -59,23 +60,5 @@ describe("tee (E54)", () => {
       expect(() => tee.observe(L, m)).not.toThrow();
     }
     expect(frames).toHaveLength(0);
-  });
-});
-
-describe("tee latency (P1)", () => {
-  it("200 × 20 KB frames: p95 receipt → onFrame ≤ 50 ms (one run)", () => {
-    const delays: number[] = [];
-    let t0 = 0;
-    const tee = createTee(() => delays.push(performance.now() - t0));
-    tee.set(L, "X", 7, true);
-    const payload = "A".repeat(20 * 1024);
-    for (let i = 0; i < 200; i++) {
-      const msg = FakeExtension.debuggerEvent(7, "Page.screencastFrame", frameParams(payload));
-      t0 = performance.now();
-      tee.observe(L, msg);
-    }
-    expect(delays).toHaveLength(200);
-    delays.sort((a, b) => a - b);
-    expect(delays[Math.floor(0.95 * delays.length) - 1]!).toBeLessThanOrEqual(50);
   });
 });

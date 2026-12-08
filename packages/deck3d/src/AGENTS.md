@@ -17,3 +17,4 @@
 | `art/AGENTS.md` | Subfolder — PNG codec, sandboxed decode, `art trace|icon|cutout`. |
 | `variants/AGENTS.md` | Subfolder — `style.json`, variant render/pick/note/replay. |
 | `compare/AGENTS.md` | Subfolder — SSIM scoring and `compare`. |
+| `__tests__/helpers/import-fixtures.ts` | `NO_PATH`, `tmp()`, `writeDeck(dir, spec)` pptx-import fixtures. Shared by `pptx/__tests__/import.test.ts` + `import.budget.test.ts`. See change: migrate-budget-assertions |

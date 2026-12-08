@@ -12,4 +12,5 @@ Operator browser host: lets an agent on a dashboard server drive Chrome on THIS 
 | `store.ts` | Shared persistence helpers: `canEncrypt`, `encrypt`/`decrypt` (`safeStorage` blob), `writeJsonAtomic` (0600), `readVersionedJson` (set aside corrupt). Reuses `CryptoPort`/`FsPort` of `server-keyring.ts`. |
 | `target.ts` | `createTarget`: WS target origin (http/https only, normalised) + `instanceId()` fetched from `<origin>/api/health` by main (Node fetch, 5 s, no redirects). `TargetPort`. |
 | `tee.ts` | `createTee(onFrame)`: copies `Page.screencastFrame` with `source.tabId` match + no `source.sessionId` from `chrome.debugger.onEvent` wire messages; read-only (caller forwards original). `set`/`drop`/`observe`. |
+| `__tests__/tee.budget.test.ts` | Budget lane (`electron-budget` project, `vitest.budget.config.ts`). P1: 200 × 20 KB frames, p95 receipt → `onFrame` ≤ 50 ms. Blocking `tee.test.ts` keeps the four E54 cases. See change: migrate-budget-assertions |
 | `tokens.ts` | `createTokenStore`: per-profile pairing token in `browser-host-tokens.json` via `safeStorage`; memory-only without encryption (never writes/clobbers). `get` main-process only. |
