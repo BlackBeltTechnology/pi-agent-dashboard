@@ -1,18 +1,23 @@
 // Indexer: walk a filesystem source, layered mtime→sha256 change detection,
 // structural chunking, Tier-1 graph extraction, transactional upsert (design §5).
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { isAbsolute, join, relative } from "node:path";
 import { chunkAsciiDoc } from "./adoc-chunker.js";
 import { chunkMarkdown } from "./chunker.js";
-import { buildMeta, buildProperties, DEFAULT_FACET_KEYS, DEFAULT_SEARCHABLE_KEYS, type FacetKeyConfig } from "./frontmatter.js";
-import { type GitignoreMatcher, loadGitignoreMatcherYielding } from "./gitignore.js";
+import { buildMeta, buildProperties, DEFAULT_FACET_KEYS, DEFAULT_SEARCHABLE_KEYS, type FacetKeyConfig, textOutsideKb } from "./frontmatter.js";
+import { type GitignoreMatcher, loadGitignoreMatcherForTargets, loadGitignoreMatcherYielding } from "./gitignore.js";
+import { emitKbPlane, normalizeLink } from "./kb-emit.js";
+import { assertNoStalePromotion, assertSnapshotCurrent, KbPromotionInProgress, loadOntology, Ontology, type OntologySnapshot, type OntologySource, readCheckpoint } from "./ontology.js";
 import type { DocType, KbStore } from "./types.js";
 
 export interface IndexSource {
   root: string; // label/id stored on chunks
   dir: string; // absolute directory to walk
   include?: (rel: string) => boolean;
+  /** Source kind. Absent = filesystem. Only filesystem sources may mint Tier-1a / lesson edges
+   *  (design §10 D4). */
+  kind?: "filesystem" | "npm" | "git" | "https";
 }
 export interface IndexOptions {
   force?: boolean;
@@ -44,6 +49,19 @@ export interface IndexOptions {
   /** Called once per committed batch (after the commit) with the source root and files done / walked
    *  total. Never fires for an empty source. Optional, additive. See change: throttle-kb-reindex (D3). */
   onProgress?: (p: { root: string; done: number; total: number }) => void;
+  /** Frozen ontology snapshot for this pass (every kb-plane emission uses it; its hash is checked against
+   *  the promote checkpoint at pass start and per batch). Absent → the shipped default ontology.
+   *  See change: add-kb-semantic-annotation-plane (D2). */
+  ontology?: OntologySnapshot;
+  /** Where `ontology` was loaded from: each batch verifies the snapshot is still the on-disk ontology. */
+  ontologySource?: OntologySource;
+  /** Promotion workers only: every batch requires THIS checkpoint to still be pending (another writer finishing it
+   *  first makes the rest of this pass a no-op). */
+  expectCheckpoint?: { curie: string; next: string };
+  /** Sink for `kb index: ignored/rejected kb: …` diagnostics (default: `console.warn` → stderr). */
+  diagnostics?: (line: string) => void;
+  /** Files per committed batch (default {@link YIELD_EVERY}). Test seam for abort/progress boundaries. */
+  batchSize?: number;
 }
 /** Thrown by `indexSource` when `IndexOptions.signal` aborts the pass. Not a data error. */
 export class KbIndexAborted extends Error {
@@ -163,6 +181,38 @@ export function docTypeOf(rel: string, includeSourceMarkdown: boolean): DocType 
 
 type Chunked = ReturnType<typeof chunkMarkdown>;
 
+/** Per-pass constants shared by the walk and the selected re-index. */
+interface PassCtx {
+  store: KbStore;
+  src: IndexSource;
+  opts: IndexOptions;
+  includeSourceMd: boolean;
+  onto: Ontology;
+  diag: (line: string) => void;
+  stats: IndexStats;
+}
+
+let defaultSnapshot: OntologySnapshot | undefined;
+/** The frozen ontology of a pass: the caller's snapshot, else the shipped default (memoized). */
+function ontologyOf(opts: IndexOptions): Ontology {
+  return new Ontology(opts.ontology ?? (defaultSnapshot ??= loadOntology()));
+}
+
+/** Source-relative inclusion test shared by the walk's filter and the selected re-index (everything
+ *  except the walk-level exclude regex, extension regex and gitignore). */
+function makeRelFilter(src: IndexSource, opts: IndexOptions): (rel: string) => boolean {
+  const inc = opts.include?.map(globToRe);
+  const exc = opts.exclude?.map(globToRe);
+  const includeSourceMd = opts.includeSourceMarkdown !== false;
+  return (rel) => {
+    if (src.include && !src.include(rel)) return false;
+    if (inc && !matchAny(inc, rel)) return false;
+    if (exc && matchAny(exc, rel)) return false;
+    if (docTypeOf(rel, includeSourceMd) === "agents" && opts.indexAgentsFiles === false) return false;
+    return true;
+  };
+}
+
 /** Insert a file's chunks; every heading chunk gets a `child_of` edge to its parent heading (or the file). */
 function addChunkGraph(store: KbStore, rel: string, chunks: Chunked["chunks"]): void {
   for (const c of chunks) {
@@ -174,7 +224,7 @@ function addChunkGraph(store: KbStore, rel: string, chunks: Chunked["chunks"]): 
       const hName = headingNodeName(rel, c.headingPath);
       store.addNode({ type: "heading", name: hName, path: rel });
       const parentHeading = c.parentChunkId ? chunks.find((x) => x.chunkId === c.parentChunkId)?.headingPath : undefined;
-      store.addEdge({ src: hName, dst: parentHeading ? headingNodeName(rel, parentHeading) : rel, rel: "child_of" });
+      store.addEdge({ src: hName, srcType: "heading", dst: parentHeading ? headingNodeName(rel, parentHeading) : rel, dstType: parentHeading ? "heading" : "file", rel: "child_of" });
     }
   }
 }
@@ -183,16 +233,16 @@ function addChunkGraph(store: KbStore, rel: string, chunks: Chunked["chunks"]): 
 function addLinkGraph(store: KbStore, rel: string, wikilinks: Chunked["wikilinks"], mdLinks: Chunked["mdLinks"], tags: unknown): void {
   for (const w of wikilinks) {
     store.addNode({ type: "file", name: normalizeLink(w), path: null });
-    store.addEdge({ src: rel, dst: normalizeLink(w), rel: "links_to" });
+    store.addEdge({ src: rel, srcType: "file", dst: normalizeLink(w), dstType: "file", rel: "links_to" });
   }
   for (const l of mdLinks) {
     const target = normalizeRel(rel, l);
     store.addNode({ type: "file", name: target, path: null });
-    store.addEdge({ src: rel, dst: target, rel: "references" });
+    store.addEdge({ src: rel, srcType: "file", dst: target, dstType: "file", rel: "references" });
   }
   if (Array.isArray(tags)) for (const tag of tags) {
     store.addNode({ type: "tag", name: `tag:${tag}`, path: null });
-    store.addEdge({ src: rel, dst: `tag:${tag}`, rel: "has_tag" });
+    store.addEdge({ src: rel, srcType: "file", dst: `tag:${tag}`, dstType: "tag", rel: "has_tag" });
   }
 }
 
@@ -212,9 +262,28 @@ function indexFrontmatter(store: KbStore, root: string, rel: string, dt: DocType
   if (store.insertProperty) for (const row of buildProperties(frontmatter, fmCfg.facetKeys)) store.insertProperty({ root, path: rel, ...row });
 }
 
-/** Replace one file's rows under `root` from its content: chunks, tier-1 graph, frontmatter properties, file state.
- *  Shared by the walk loop, the survivor refresh of the deletion sweep and the worker's on-demand shared-path graph
- *  (`shared-path-graph.ts`). See change: context-manager-kernel. */
+/** What a kb-plane emission needs beyond the file itself: the frozen ontology, the diagnostics sink and the provenance
+ *  of the file (filesystem kind, cwd, absolute path). */
+type PlaneArgs = Pick<Parameters<typeof emitKbPlane>[0], "onto" | "diag" | "prov">;
+
+/** The pass's kb-plane arguments for the file at `abs`. */
+function planeOf(ctx: PassCtx, abs: string): PlaneArgs {
+  return { onto: ctx.onto, diag: ctx.diag, prov: { filesystem: (ctx.src.kind ?? "filesystem") === "filesystem", cwd: ctx.opts.cwd, abs } };
+}
+
+/** kb plane: typed entity/edge declarations (zero-LLM, a pure function of this file + the frozen ontology). Tier-1a
+ *  scans the text OUTSIDE every `kb:` span: a block (valid or not) never yields a provenance edge. */
+function addKbPlane(store: KbStore, root: string, rel: string, text: string, parsed: Chunked, plane: PlaneArgs): void {
+  if (!store.addKbEdge) return;
+  const kbBlock = "kbBlock" in parsed ? parsed.kbBlock : undefined;
+  const kbSpans = "kbSpans" in parsed ? parsed.kbSpans : undefined;
+  for (const d of emitKbPlane({ path: rel, text: textOutsideKb(text, kbSpans), fm: parsed.frontmatter, kbBlock, ...plane })) store.addKbEdge(root, rel, d);
+}
+
+/** Replace one file's rows under `root` from its content: chunks, tier-1 graph, frontmatter properties, kb plane (when
+ *  `plane` is given), file state. Shared by the walk loop, the survivor refresh of the deletion sweep and the worker's
+ *  on-demand shared-path graph (`shared-path-graph.ts`, no plane).
+ *  See change: context-manager-kernel, add-kb-semantic-annotation-plane. */
 export function ingestFile(
   store: KbStore,
   root: string,
@@ -224,12 +293,15 @@ export function ingestFile(
   includeSourceMd: boolean,
   frontmatterCfg: IndexOptions["frontmatter"],
   stats: IndexStats,
+  plane?: PlaneArgs,
 ): void {
   store.deleteByPath(root, rel);
   const dt = docTypeOf(rel, includeSourceMd);
   // per-extension chunker dispatch (design D4)
   const chunkFile = ADOC_RE.test(rel) ? chunkAsciiDoc : chunkMarkdown;
-  const { chunks, wikilinks, mdLinks, frontmatter, parseFailed } = chunkFile({ root, path: rel, text: buf.toString("utf8"), docType: dt });
+  const text = buf.toString("utf8");
+  const parsed = chunkFile({ root, path: rel, text, docType: dt });
+  const { chunks, wikilinks, mdLinks, frontmatter, parseFailed } = parsed;
   // file node
   store.addNode({ type: "file", name: rel, path: rel });
   addChunkGraph(store, rel, chunks);
@@ -239,16 +311,23 @@ export function ingestFile(
   if (frontmatter) indexFrontmatter(store, root, rel, dt, frontmatter, frontmatterCfg, stats);
   // Mirror docType for EVERY file (facetable regardless of frontmatter presence).
   store.insertProperty?.({ root, path: rel, key: "docType", value: dt, valueNum: null, valueDate: null, valueRaw: dt });
+  if (plane) addKbPlane(store, root, rel, text, parsed, plane);
   if (parseFailed) stats.parseFailures = (stats.parseFailures ?? 0) + 1;
   store.setFileState(root, rel, state); // persist for incremental
   stats.changed++;
   stats.chunks += chunks.length;
 }
 
-/** How each source root of a store was last walked in this process: the sweep re-extracts a surviving root's
- *  copy of a deleted shared path from its own dir. See change: context-manager-kernel. */
-interface WalkedRoot { dir: string; includeSourceMd: boolean; frontmatter: IndexOptions["frontmatter"] }
-const walkedRoots = new WeakMap<KbStore, Map<string, WalkedRoot>>();
+/** The latest pass of each source root of a store in this process: the sweep re-extracts a surviving root's copy of a
+ *  deleted shared path from its own dir, with that pass's options and ontology. See change: context-manager-kernel. */
+const walkedRoots = new WeakMap<KbStore, Map<string, PassCtx>>();
+
+/** Record `ctx` as the latest pass of its source root (see {@link walkedRoots}). */
+function rememberPass(ctx: PassCtx): void {
+  let walked = walkedRoots.get(ctx.store);
+  if (!walked) walkedRoots.set(ctx.store, (walked = new Map()));
+  walked.set(ctx.src.root, ctx);
+}
 
 /** Bytes plus the mtime of the file version they came from: stat, read, stat again; a changed size/mtime/inode means the
  *  file was replaced mid-read, so retry (bounded). A file that never settles is returned with the mtime read BEFORE the
@@ -272,61 +351,66 @@ function readVersioned(abs: string): { buf: Buffer; mtimeMs: number } {
 function refreshSurvivors(store: KbStore, gone: string, rel: string): void {
   for (const [root, w] of walkedRoots.get(store) ?? []) {
     if (root === gone || !store.getFileState(root, rel)) continue;
+    const abs = join(w.src.dir, rel);
     try {
-      const { buf, mtimeMs } = readVersioned(join(w.dir, rel));
-      ingestFile(store, root, rel, buf, { mtimeMs, sha256: sha(buf) }, w.includeSourceMd, w.frontmatter, { scanned: 0, changed: 0, deleted: 0, chunks: 0 });
+      const { buf, mtimeMs } = readVersioned(abs);
+      ingestFile(store, root, rel, buf, { mtimeMs, sha256: sha(buf) }, w.includeSourceMd, w.opts.frontmatter, { scanned: 0, changed: 0, deleted: 0, chunks: 0 }, planeOf(w, abs));
     } catch (e) {
       if ((e as NodeJS.ErrnoException)?.code !== "ENOENT") throw e; // gone too: that root's own sweep removes it
     }
   }
 }
 
-/** The walked files that pass the source filter, the include/exclude globs and the agents-file gate. */
-function filterFiles(files: string[], src: IndexSource, opts: IndexOptions, includeSourceMd: boolean): string[] {
-  const inc = opts.include?.map(globToRe);
-  const exc = opts.exclude?.map(globToRe);
-  return files.filter((abs) => {
-    const rel = relative(src.dir, abs);
-    if (src.include && !src.include(rel)) return false;
-    if (inc && !matchAny(inc, rel)) return false;
-    if (exc && matchAny(exc, rel)) return false;
-    if (docTypeOf(rel, includeSourceMd) === "agents" && opts.indexAgentsFiles === false) return false;
-    return true;
-  });
-}
-
-/** One walked file: stat, mtime and content-hash cheap-checks, then replace its rows. A file that vanishes between the
- *  walk and its read is a deleted file, not a pass-aborting error: it stays out of `live` so the deletion sweep removes its
+/** Replace ONE file's rows from its on-disk state (the per-file body of the walk). `force` bypasses the
+ *  mtime/hash skip. A file that vanishes between the walk and its read is a deleted file, not a pass-aborting
+ *  error: it is reported `vanished` so the caller keeps it out of the live set and the deletion sweep removes its
  *  rows. Other errors still throw. */
-function indexFile(store: KbStore, src: IndexSource, opts: IndexOptions, abs: string, live: Set<string>, includeSourceMd: boolean, stats: IndexStats): void {
-  const rel = relative(src.dir, abs);
+function indexOneFile(ctx: PassCtx, abs: string, rel: string, force: boolean): "skipped" | "changed" | "vanished" {
+  const { store, src, opts, includeSourceMd, stats } = ctx;
   let st: ReturnType<typeof statSync>;
   try {
     st = statSync(abs);
   } catch (e) {
-    if ((e as NodeJS.ErrnoException)?.code === "ENOENT") return;
+    if ((e as NodeJS.ErrnoException)?.code === "ENOENT") return "vanished";
     throw e;
   }
-  live.add(rel);
   const prev = store.getFileState(src.root, rel);
-  if (!opts.force && prev && prev.mtimeMs === st.mtimeMs) return; // mtime cheap-check
+  if (!force && prev && prev.mtimeMs === st.mtimeMs) return "skipped"; // mtime cheap-check
   let buf: Buffer;
   try {
     buf = readFileSync(abs);
   } catch (e) {
-    if ((e as NodeJS.ErrnoException)?.code === "ENOENT") {
-      live.delete(rel);
-      return;
-    }
+    if ((e as NodeJS.ErrnoException)?.code === "ENOENT") return "vanished";
     throw e;
   }
   const hash = sha(buf);
-  if (!opts.force && prev && prev.sha256 === hash) {
+  if (!force && prev && prev.sha256 === hash) {
     store.setFileState(src.root, rel, { mtimeMs: st.mtimeMs, sha256: hash });
-    return; // content unchanged
+    return "skipped"; // content unchanged
   }
   // changed → replace
-  ingestFile(store, src.root, rel, buf, { mtimeMs: st.mtimeMs, sha256: hash }, includeSourceMd, opts.frontmatter, stats);
+  ingestFile(store, src.root, rel, buf, { mtimeMs: st.mtimeMs, sha256: hash }, includeSourceMd, opts.frontmatter, stats, planeOf(ctx, abs));
+  return "changed";
+}
+
+/** Files per committed batch: the caller's `batchSize` when positive, else {@link YIELD_EVERY}. */
+function batchSizeOf(opts: IndexOptions): number {
+  return opts.batchSize && opts.batchSize > 0 ? opts.batchSize : YIELD_EVERY;
+}
+
+/** Throws when a durable promote checkpoint says this pass's ontology snapshot is stale (design §10 D2). */
+function checkPromotion(ctx: PassCtx): void {
+  if (!ctx.opts.ontology) return;
+  // Runs inside the batch's IMMEDIATE transaction: the pass's snapshot must still be the on-disk ontology. A
+  // promotion that started (and maybe finished) since the snapshot was loaded rewrote the file, so it aborts here
+  // — before the checkpoint check, so a stale pass can never drop a live checkpoint.
+  assertSnapshotCurrent(ctx.opts.ontologySource, ctx.opts.ontology.hash);
+  assertNoStalePromotion(ctx.store, ctx.opts.ontology.hash, ctx.opts.ontologySource);
+  const want = ctx.opts.expectCheckpoint;
+  if (want) {
+    const cp = readCheckpoint(ctx.store);
+    if (!cp || cp.curie !== want.curie || cp.next !== want.next) throw new KbPromotionInProgress();
+  }
 }
 
 /** Deletions: paths in the store (under `root`) but not on disk. */
@@ -359,20 +443,20 @@ export async function indexSource(store: KbStore, src: IndexSource, opts: IndexO
   // (`js/incomplete-sanitization`).
   const extRe = opts.extensions?.length ? new RegExp("(" + opts.extensions.map(escapeRegExp).join("|") + ")$", "i") : SELECTABLE_RE;
   const includeSourceMd = opts.includeSourceMarkdown !== false;
-  let walked = walkedRoots.get(store);
-  if (!walked) walkedRoots.set(store, (walked = new Map()));
-  walked.set(src.root, { dir: src.dir, includeSourceMd, frontmatter: opts.frontmatter });
+  const relOk = makeRelFilter(src, opts);
   const gi =
     opts.respectGitignore === false
       ? undefined
       : await loadGitignoreMatcherYielding(src.dir, { cwd: opts.cwd, prune: (rel) => DEFAULT_EXCLUDE.test(rel), yieldEvery: WALK_YIELD_EVERY, yieldMaxMs: WALK_YIELD_MAX_MS, yieldFn: yieldToEventLoop });
-  const files = filterFiles(await walk(src.dir, src.dir, [], gi), src, opts, includeSourceMd);
+  const files = (await walk(src.dir, src.dir, [], gi)).filter((abs) => relOk(relative(src.dir, abs)));
 
   // The walk awaits: a cancel that landed during it must stop the pass here — an empty file list never
   // reaches the per-file check, so the deletion sweep below would otherwise run and report success.
   if (opts.signal?.aborted) throw new KbIndexAborted();
 
   const stats: IndexStats = { scanned: files.length, changed: 0, deleted: 0, chunks: 0 };
+  const ctx: PassCtx = { store, src, opts, includeSourceMd, onto: ontologyOf(opts), diag: opts.diagnostics ?? ((l) => console.warn(l)), stats };
+  rememberPass(ctx);
   const live = new Set<string>();
 
   // Batched transaction: commit + yield every YIELD_EVERY files so the walk does
@@ -380,6 +464,7 @@ export async function indexSource(store: KbStore, src: IndexSource, opts: IndexO
   // NOTE: this trades whole-walk atomicity for responsiveness — a mid-walk throw
   // leaves earlier batches committed; a reindex is idempotent so a re-run
   // completes it. See change: fix-kb-index-feedback.
+  const batch = batchSizeOf(opts);
   let sinceYield = 0;
   let lastYield = performance.now();
   let done = 0; // files whose work started; reported to onProgress at each commit
@@ -396,15 +481,17 @@ export async function indexSource(store: KbStore, src: IndexSource, opts: IndexO
   store.reconcileChunkMap?.();
   store.begin();
   try {
+    checkPromotion(ctx);
     // Runs inside the first batch's transaction: a kill before that batch commits leaves the
     // prior (consistent) state, a kill after leaves the hook's effect. See change: add-kb-worktree-seed (D6).
     opts.onFirstBatch?.();
     for (const abs of files) {
-      if (sinceYield >= YIELD_EVERY || performance.now() - lastYield >= INDEX_BATCH_MAX_MS) {
+      if (sinceYield >= batch || performance.now() - lastYield >= INDEX_BATCH_MAX_MS) {
         store.commit();
         report();
         await yieldToEventLoop();
         store.begin();
+        checkPromotion(ctx);
         sinceYield = 0;
         lastYield = performance.now();
       }
@@ -412,7 +499,8 @@ export async function indexSource(store: KbStore, src: IndexSource, opts: IndexO
       done++;
       opts.heartbeat?.();
       if (opts.signal?.aborted) throw new KbIndexAborted();
-      indexFile(store, src, opts, abs, live, includeSourceMd, stats);
+      const rel = relative(src.dir, abs);
+      if (indexOneFile(ctx, abs, rel, !!opts.force) !== "vanished") live.add(rel);
     }
     sweepDeleted(store, src.root, live, stats);
     // Path-less nodes (placeholders, tags) that no edge references any more.
@@ -426,11 +514,119 @@ export async function indexSource(store: KbStore, src: IndexSource, opts: IndexO
   return stats;
 }
 
-// [[name]] → basename match (design §9.6 simplified): resolve to "<name>.md" leaf
-function normalizeLink(w: string): string {
-  const name = w.split("|")[0].split("#")[0].trim();
-  return name.endsWith(".md") ? name : `${name}.md`;
+/** A target that is (or resolves to) a directory now is not a file the walk would index: remove it, never read it.
+ *  Other stat errors (vanished file) fall through to the per-file routine's own handling. */
+function isDirectory(abs: string): boolean {
+  try {
+    return statSync(abs).isDirectory();
+  } catch {
+    return false;
+  }
 }
+
+/** Re-chunk exactly `rels` of `src` through the same per-file routine, trust-free of any enumeration:
+ *  the skip is bypassed for the targets only; a target that is now missing, ignored or filtered out is
+ *  removed exactly as the walk's deletion sweep would. Never enumerates the source and never prunes a
+ *  non-target path. Honours `signal` / `onProgress` like `indexSource`. See change:
+ *  add-kb-semantic-annotation-plane (design §10 D2). */
+export async function reindexSelected(store: KbStore, src: IndexSource, rels: string[], opts: IndexOptions = {}): Promise<IndexStats> {
+  const stats: IndexStats = { scanned: rels.length, changed: 0, deleted: 0, chunks: 0 };
+  if (!existsSync(src.dir)) {
+    console.warn(`kb index: source directory does not exist, skipping: ${src.dir}`);
+    return { ...stats, missing: true };
+  }
+  const includeSourceMd = opts.includeSourceMarkdown !== false;
+  const relOk = makeRelFilter(src, opts);
+  // `rels` may come from a durable checkpoint: a traversal / absolute path is never read.
+  const safe = (rel: string) => rel !== "" && !isAbsolute(rel) && !rel.split(/[\\/]/).includes("..");
+  // The walk never descends a symlinked directory (Dirent.isDirectory() is false for it), so a target is reachable
+  // only through REAL directories: checked with lstat, memoized per ancestor, before any rule or file is read.
+  const realDir = new Map<string, boolean>();
+  const chainOk = (rel: string): boolean => {
+    const parts = rel.split("/");
+    for (let i = 1; i < parts.length; i++) {
+      const d = parts.slice(0, i).join("/");
+      let ok = realDir.get(d);
+      if (ok === undefined) {
+        try {
+          const st = lstatSync(join(src.dir, d));
+          ok = st.isDirectory() && !st.isSymbolicLink();
+        } catch {
+          ok = false;
+        }
+        realDir.set(d, ok);
+      }
+      if (!ok) return false;
+    }
+    return true;
+  };
+  const reachable = rels.filter((r) => safe(r) && chainOk(r));
+  // Only the ignore rules on the reachable targets' own ancestor chains are loaded: the source is never enumerated.
+  const gi = opts.respectGitignore === false ? undefined : loadGitignoreMatcherForTargets(src.dir, reachable, { cwd: opts.cwd, prune: (rel) => DEFAULT_EXCLUDE.test(rel) });
+  const isReachable = new Set(reachable);
+  // The chain is re-checked AT USE (memo cleared at every batch boundary): a directory swapped for a symlink while
+  // the pass yielded is never read through.
+  /** Would the walk have visited `rel`? (exclude regex, extension, ignored ancestor dir / file, filters) */
+  const walked = (rel: string): boolean => {
+    if (DEFAULT_EXCLUDE.test(rel) || !SELECTABLE_RE.test(rel.split("/").pop() ?? "")) return false;
+    if (gi) {
+      const parts = rel.split("/");
+      for (let i = 1; i < parts.length; i++) if (gi.isIgnoredDir(parts.slice(0, i).join("/"))) return false;
+      if (gi.isIgnored(rel)) return false;
+    }
+    return relOk(rel);
+  };
+  if (opts.signal?.aborted) throw new KbIndexAborted();
+  const ctx: PassCtx = { store, src, opts, includeSourceMd, onto: ontologyOf(opts), diag: opts.diagnostics ?? ((l) => console.warn(l)), stats };
+  const batch = batchSizeOf(opts);
+  let sinceYield = 0;
+  let lastYield = performance.now();
+  let done = 0;
+  let reported = 0;
+  const report = () => {
+    if (done > reported) {
+      reported = done;
+      opts.onProgress?.({ root: src.root, done, total: rels.length });
+    }
+  };
+  store.reconcileChunkMap?.();
+  store.begin();
+  try {
+    checkPromotion(ctx);
+    opts.onFirstBatch?.();
+    for (const rel of rels) {
+      if (sinceYield >= batch || performance.now() - lastYield >= INDEX_BATCH_MAX_MS) {
+        store.commit();
+        report();
+        await yieldToEventLoop();
+        realDir.clear();
+        store.begin();
+        checkPromotion(ctx);
+        sinceYield = 0;
+        lastYield = performance.now();
+      }
+      if (opts.signal?.aborted) throw new KbIndexAborted();
+      sinceYield++;
+      done++;
+      opts.heartbeat?.();
+      const abs = join(src.dir, rel);
+      const r = isReachable.has(rel) && chainOk(rel) && walked(rel) && !isDirectory(abs) ? indexOneFile(ctx, abs, rel, true) : "vanished";
+      if (r === "vanished") {
+        store.deleteByPath(src.root, rel);
+        store.demoteNode?.(rel);
+        stats.deleted++;
+      }
+    }
+    store.sweepPlaceholders?.();
+    store.commit();
+    report();
+  } catch (err) {
+    store.rollback();
+    throw err;
+  }
+  return stats;
+}
+
 function normalizeRel(from: string, link: string): string {
   const dir = from.includes("/") ? from.slice(0, from.lastIndexOf("/")) : "";
   const parts = (dir ? dir + "/" : "") + link;

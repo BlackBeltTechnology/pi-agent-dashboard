@@ -6,11 +6,11 @@ import { mkdirSync, statSync, unlinkSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
-import type { Chunk, FileState, Filter, GraphEdge, GraphNode, KbHit, KbStore, RawDb, SearchOpts, StorePropertyRow } from "./types.js";
+import type { Chunk, FileState, Filter, GraphEdge, GraphNode, KbEdgeDecl, KbHit, KbStore, RawDb, SearchOpts, StorePropertyRow } from "./types.js";
 
 /** Bump when the frontmatter structural schema/behavior changes so an existing
  *  DB force-reindexes once on open (design D6). */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 /** Default per-search proximity time budget, ms (design D2 of change
  *  bound-kb-proximity-search). A backstop: the exact window search (D1) keeps
  *  measured calls far below it. */
@@ -58,6 +58,15 @@ CREATE TABLE IF NOT EXISTS kb_meta (k TEXT PRIMARY KEY, v TEXT);
 -- scans the whole table (O(N) per item, quadratic over a bulk ingest); a rowid delete
 -- is O(log N). See change: fix-kb-index-integrity (D5).
 CREATE TABLE IF NOT EXISTS item_rows (root TEXT, path TEXT, rid INTEGER, PRIMARY KEY (root, path, rid));
+-- kb-plane edge ownership: one row per (declaring file, kb-plane edge). Endpoints are typed (type,name)
+-- keys, never node rowids, so a swept-then-recreated node keeps matching. See change:
+-- add-kb-semantic-annotation-plane (D3).
+CREATE TABLE IF NOT EXISTS graph_decls (
+  root TEXT, path TEXT, src_type TEXT, src_name TEXT, dst_type TEXT, dst_name TEXT, rel TEXT,
+  PRIMARY KEY (root, path, src_type, src_name, dst_type, dst_name, rel)
+);
+CREATE INDEX IF NOT EXISTS idx_decls_edge ON graph_decls(src_type, src_name, dst_type, dst_name, rel);
+CREATE INDEX IF NOT EXISTS idx_decls_rel ON graph_decls(rel, dst_type, dst_name);
 `;
 
 /** Build correlated EXISTS predicates for facet filters. All values are bound as
@@ -207,7 +216,7 @@ export class SqliteFtsStore implements KbStore {
     // Everything below is derived from the same walk; clearing it keeps the
     // rebuilt index free of rows the deletion sweep can no longer reach (that
     // sweep reads `listPaths`, which now returns nothing).
-    for (const t of ["files", "nodes", "edges", "properties", "item_rows"]) {
+    for (const t of ["files", "nodes", "edges", "properties", "item_rows", "graph_decls"]) {
       try {
         this.db.exec(`DELETE FROM ${t}`);
       } catch { /* table absent in a pre-DDL store — nothing to clear */ }
@@ -354,15 +363,35 @@ export class SqliteFtsStore implements KbStore {
       this.prep("DELETE FROM chunks WHERE rowid=? AND root=? AND path=?").run(r.rid, root, path);
     }
     this.prep("DELETE FROM item_rows WHERE root=? AND path=?").run(root, path);
+    // kb-plane edges go only through their declarations: always this root's own (never shared across roots).
+    this.deleteDecls(root, path);
     if (!keepGraph) {
-      this.prep(
-        `DELETE FROM edges WHERE src IN (SELECT id FROM nodes WHERE (type='file' AND name=?1) OR (type='heading' AND path=?1))
-           OR dst IN (SELECT id FROM nodes WHERE type='heading' AND path=?1)`,
-      ).run(path);
+      // Built-in outbound edges are name-keyed. Two index-driven statements (an OR across src/dst with a rel
+      // filter defeats idx_edges_src/dst).
+      this.prep(`DELETE FROM edges WHERE src IN (SELECT id FROM nodes WHERE (type='file' AND name=?1) OR (type='heading' AND path=?1)) AND rel IN ('child_of','links_to','references','has_tag')`).run(path);
+      this.prep(`DELETE FROM edges WHERE dst IN (SELECT id FROM nodes WHERE type='heading' AND path=?1) AND rel IN ('child_of','links_to','references','has_tag')`).run(path);
       this.prep("DELETE FROM nodes WHERE type='heading' AND path=?").run(path);
     }
     this.prep("DELETE FROM properties WHERE root=? AND path=?").run(root, path);
     this.prep("DELETE FROM files WHERE root=? AND path=?").run(root, path);
+  }
+  /** Delete `(root,path)`'s declaration rows and every kb-plane edge left with no declaration. */
+  private deleteDecls(root: string, path: string): void {
+    const decls = this.prep("SELECT src_type, src_name, dst_type, dst_name, rel FROM graph_decls WHERE root=? AND path=?").all(root, path) as Array<{ src_type: string; src_name: string; dst_type: string; dst_name: string; rel: string }>;
+    if (!decls.length) return;
+    this.prep("DELETE FROM graph_decls WHERE root=? AND path=?").run(root, path);
+    for (const d of decls) {
+      if (this.prep("SELECT 1 FROM graph_decls WHERE src_type=? AND src_name=? AND dst_type=? AND dst_name=? AND rel=? LIMIT 1").get(d.src_type, d.src_name, d.dst_type, d.dst_name, d.rel)) continue;
+      this.prep(
+        `DELETE FROM edges WHERE rel=?5
+           AND src=(SELECT id FROM nodes WHERE type=?1 AND name=?2)
+           AND dst=(SELECT id FROM nodes WHERE type=?3 AND name=?4)`,
+      ).run(d.src_type, d.src_name, d.dst_type, d.dst_name, d.rel);
+    }
+  }
+  /** Distinct `(root, path)` of every file whose decls cite `curie` (`kb:cites` → entity). Reads `graph_decls` only. */
+  declTargets(curie: string): Array<{ root: string; path: string }> {
+    return this.prep("SELECT DISTINCT root, path FROM graph_decls WHERE rel = 'kb:cites' AND dst_type = 'entity' AND dst_name = ? ORDER BY root, path").all(curie) as Array<{ root: string; path: string }>;
   }
   /** A deleted file's node becomes a placeholder (path NULL) so inbound links keep their target. */
   demoteNode(path: string): void {
@@ -484,7 +513,7 @@ export class SqliteFtsStore implements KbStore {
   dropRoot(root: string): void {
     this.immediate(() => {
       const paths = new Set<string>();
-      for (const sql of ["SELECT path FROM files WHERE root=?", "SELECT DISTINCT path FROM item_rows WHERE root=?", "SELECT DISTINCT path FROM properties WHERE root=?"]) {
+      for (const sql of ["SELECT path FROM files WHERE root=?", "SELECT DISTINCT path FROM item_rows WHERE root=?", "SELECT DISTINCT path FROM properties WHERE root=?", "SELECT DISTINCT path FROM graph_decls WHERE root=?"]) {
         for (const r of this.prep(sql).all(root) as Array<{ path: string }>) paths.add(r.path);
       }
       for (const p of paths) this.dropGonePath(root, p);
@@ -510,11 +539,25 @@ export class SqliteFtsStore implements KbStore {
   addNode(n: GraphNode) {
     this.prep("INSERT INTO nodes(type,name,path) VALUES(?,?,?) ON CONFLICT(type,name) DO UPDATE SET path=COALESCE(excluded.path, nodes.path)").run(n.type, n.name, n.path);
   }
+  /** Resolve an endpoint by `(type, name)`; an untyped (legacy) caller falls back to the bare-name lookup. */
+  private nodeId(type: string | undefined, name: string): number | undefined {
+    const r = (type ? this.prep("SELECT id FROM nodes WHERE type=? AND name=?").get(type, name) : this.prep("SELECT id FROM nodes WHERE name=? LIMIT 1").get(name)) as { id: number } | undefined;
+    return r?.id;
+  }
   addEdge(e: GraphEdge) {
-    const src = this.prep("SELECT id FROM nodes WHERE name=? LIMIT 1").get(e.src) as any;
-    const dst = this.prep("SELECT id FROM nodes WHERE name=? LIMIT 1").get(e.dst) as any;
-    if (!src || !dst) return;
-    this.prep("INSERT OR IGNORE INTO edges(src,dst,rel,weight) VALUES(?,?,?,?)").run(src.id, dst.id, e.rel, e.weight ?? 1);
+    const src = this.nodeId(e.srcType, e.src);
+    const dst = this.nodeId(e.dstType, e.dst);
+    if (src === undefined || dst === undefined) return;
+    this.prep("INSERT OR IGNORE INTO edges(src,dst,rel,weight) VALUES(?,?,?,?)").run(src, dst, e.rel, e.weight ?? 1);
+  }
+  /** Write one kb-plane edge declared by `(root, path)`: ensure both endpoints (path-less when new), the
+   *  edge, and the ownership row. */
+  addKbEdge(root: string, path: string, d: KbEdgeDecl): void {
+    for (const [t, n] of [[d.srcType, d.srcName], [d.dstType, d.dstName]] as const) {
+      this.prep("INSERT OR IGNORE INTO nodes(type,name,path) VALUES(?,?,NULL)").run(t, n);
+    }
+    this.addEdge({ src: d.srcName, srcType: d.srcType, dst: d.dstName, dstType: d.dstType, rel: d.rel });
+    this.prep("INSERT OR IGNORE INTO graph_decls(root,path,src_type,src_name,dst_type,dst_name,rel) VALUES(?,?,?,?,?,?,?)").run(root, path, d.srcType, d.srcName, d.dstType, d.dstName, d.rel);
   }
 
   /** Porter stems for raw tokens, computed by SQLite's OWN tokenizer so they
@@ -919,11 +962,12 @@ export class SqliteFtsStore implements KbStore {
       ).all(name) as Array<{ id: number }>
     ).map((r) => r.id);
   }
-  neighbors(node: string, depth: number, rel?: GraphEdge["rel"]): GraphNode[] {
+  neighbors(node: string, depth: number, rel?: string): GraphNode[] {
     const seeds = this.resolveNodeIds(node);
     if (!seeds.length) return [];
     const ph = seeds.map(() => "?").join(",");
-    const relClause = rel ? "AND e.rel = ?" : "";
+    // `kb:cites` is an inert vocabulary citation: never traversed unless asked for (design D6).
+    const relClause = rel ? "AND e.rel = ?" : "AND e.rel <> 'kb:cites'";
     const sql = `
       WITH RECURSIVE reach(id, d) AS (
         SELECT id, 0 FROM nodes WHERE id IN (${ph})
@@ -942,12 +986,15 @@ export class SqliteFtsStore implements KbStore {
     const r = this.prep("SELECT type, name, path FROM nodes WHERE type=? AND name=?").get(type, name) as GraphNode | undefined;
     return r ? { type: r.type, name: r.name, path: r.path } : null;
   }
-  backlinks(node: string): GraphNode[] {
+  backlinks(node: string, rel?: string): GraphNode[] {
     const targets = this.resolveNodeIds(node);
     if (!targets.length) return [];
+    const ph = targets.map(() => "?").join(",");
     const sql = `SELECT DISTINCT n.type, n.name, n.path FROM edges e
-      JOIN nodes n ON e.src = n.id WHERE e.dst IN (${targets.map(() => "?").join(",")})`;
-    return (this.db.prepare(sql).all(...(targets as any[])) as any[]).map((r) => ({ type: r.type, name: r.name, path: r.path }));
+      JOIN nodes n ON e.src = n.id WHERE e.dst IN (${ph}) AND e.src NOT IN (${ph}) AND ${rel ? "e.rel = ?" : "e.rel <> 'kb:cites'"}`;
+    const params: unknown[] = [...targets, ...targets];
+    if (rel) params.push(rel);
+    return (this.db.prepare(sql).all(...(params as any[])) as any[]).map((r) => ({ type: r.type, name: r.name, path: r.path }));
   }
   /** Fetch a chunk by path (+ optional section). A path-only fetch of a
    *  multi-chunk file returns the FIRST chunk plus a `suppressedSections` count

@@ -67,7 +67,7 @@ function assertClosureGuard(pkg: string): void {
 }
 
 /** The pinned store shape. Update BOTH values together, in the same change that bumps SCHEMA_VERSION. */
-const DDL_PIN = { schemaVersion: 4, ddlSha256: "fcf5286909177070ef1ad4c4f110acbe55da12c44b369a9277b2ff55acbe002a" };
+const DDL_PIN = { schemaVersion: 5, ddlSha256: "5bc8278af68966fcf3481dbcd2d5f230a71c6880ea1bdda576249b77c8829930" };
 
 function storeShape(pkg: string): { schemaVersion: number; ddlSha256: string } {
   const text = readFileSync(join(pkg, "src", "sqlite-store.ts"), "utf8").replace(/\r\n/g, "\n");
