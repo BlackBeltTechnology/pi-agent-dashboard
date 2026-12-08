@@ -641,7 +641,10 @@ function validateClaim(claim: unknown, pluginId: string, index: number, ownCateg
       ? validateNavHint(c.nav, pluginId, index)
       : undefined;
   // `placement` (settings-section only): explicit wins; a valid `nav` alone is read as `rail`.
+  // An explicit but invalid placement means `addons`: the `nav` hint is dropped too, so the
+  // client cannot fall back to it and promote the page (spec: invalid placement falls back to addons).
   // See change: settings-plugin-page-placement-seam.
+  const explicitPlacement = slotId === "settings-section" && "placement" in c && c.placement !== undefined;
   const placement: SettingsPlacement | undefined =
     slotId !== "settings-section"
       ? undefined
@@ -675,7 +678,7 @@ function validateClaim(claim: unknown, pluginId: string, index: number, ownCateg
       ? { presentation: c.presentation }
       : {}),
     ...(typeof c.tab === "string" ? { tab: c.tab as SettingsTab } : {}),
-    ...(navHint ? { nav: navHint } : {}),
+    ...(navHint && !(explicitPlacement && !placement) ? { nav: navHint } : {}),
     ...(placement ? { placement } : {}),
     ...(typeof c.predicate === "string" ? { predicate: c.predicate } : {}),
     ...(typeof c.shouldRender === "string" ? { shouldRender: c.shouldRender } : {}),

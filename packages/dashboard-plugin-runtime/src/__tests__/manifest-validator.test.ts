@@ -534,6 +534,14 @@ describe("validateManifest — settings-section placement (settings-plugin-page-
     }
   });
 
+  it("P4b: an invalid placement next to a valid nav drops the nav too, so the page stays in Add-ons", () => {
+    const { m, warnings } = run({ nav: { group: "models", label: "Budget" }, placement: { kind: "floating" } });
+    expect(m.claims[0].placement).toBeUndefined();
+    expect(m.claims[0].nav).toBeUndefined();
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("placement.kind");
+  });
+
   it("P5: placement on another slot is dropped silently", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const m = validateManifest({ id: "demo", displayName: "Demo", claims: [{ slot: "session-card-badge", component: "B", placement: { kind: "addons" } }] });
