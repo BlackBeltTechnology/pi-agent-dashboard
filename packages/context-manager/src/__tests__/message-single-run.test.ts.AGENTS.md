@@ -1,0 +1,4 @@
+# message-single-run.test.ts — index
+
+One message per run (r4 B7): early cue + late onboarding, both load orders; onboarding next run. See change: context-manager-kernel. Review r5 B6: kernel-first order delivers onboarding + early cue in ONE message on the FIRST user run (second run: cue only, third: no nudge); a late binder announced by `expectLate` that never binds → first run held (no message), second run carries the cue. See change: context-manager-kernel (review r5 B6).
+R6 B4: early ONBOARDING item (`display:true`) alongside the early cue, both load orders: ONE message on the first user run with early onboarding + cue + doctrine nudge, none re-delivered later; announced binder that never arrives → the early onboarding is delivered on the next run. See change: context-manager-kernel (review r6 B4).

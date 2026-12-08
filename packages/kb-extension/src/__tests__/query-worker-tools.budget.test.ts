@@ -7,9 +7,9 @@
  * See change: bound-kb-proximity-search (test-plan #W27); migrate-budget-assertions (M-kbx-03).
  */
 import { rmSync } from "node:fs";
+import { createQueryWorkerHost, type QueryWorkerHost, setQueryWorkerHost } from "@blackbelt-technology/pi-dashboard-kb";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { withEventLoopLag } from "../../../kb/src/__tests__/helpers/event-loop-lag.js";
-import { createQueryWorkerHost, type QueryWorkerHost, setQueryWorkerHost } from "../query-worker-host.js";
 import { FAKE, load, setupProject } from "./helpers/query-worker-tools-harness.js";
 
 const hosts: QueryWorkerHost[] = [];

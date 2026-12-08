@@ -1,6 +1,13 @@
 // Vitest for guard.ts — the pure search-guard state machine (arm B).
 // Folds test-plan rows E16–E23 + X1 of add-kb-trust-verdicts-and-search-guard.
-import { describe, expect, it } from "vitest";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { kernelExtension, useKernelEnv } from "../../../context-manager/src/__tests__/helpers/chassis-fixtures.js";
+import { createFakePi, type FakeExtension, type FakePi } from "../../../context-manager/src/__tests__/helpers/fake-pi.js";
+import { GUARD_TEXT, kbFake, runTool } from "../../../context-manager/src/__tests__/helpers/kb-rig.js";
+import { REGISTRY_KEY } from "../../../context-manager/src/registry.js";
 import { bashSegments, createGuard, guardNoteSafe, resolveGuardMode } from "../guard.js";
 
 /** Feed n search actions; collect non-null verdicts. */
@@ -271,5 +278,115 @@ describe("guard: escalation text (G7, change: fix-kb-get-roots-and-guard)", () =
     expect(escalation).toMatch(/next call should be kb_search/);
     expect(escalation).toMatch(/kb_get/);
     expect(escalation).not.toMatch(/carry on|continue search|keep search/i);
+  });
+});
+
+describe("guard: context_search / context_get reset only when the kernel's own tool is called (E21, change: context-manager-kernel)", () => {
+  it("the predicate gates the reset; absent or throwing → no reset", () => {
+    const g = createGuard();
+    for (const tool of ["context_search", "context_get"]) {
+      search(g, 2);
+      g.note(tool, { query: "" });
+      expect(g.state().chain).toBe(2); // no predicate: a same-named tool does not reset
+      g.note(tool, { query: "", ownsContextTool: () => false });
+      expect(g.state().chain).toBe(2);
+      g.note(tool, { query: "", ownsContextTool: () => { throw new Error("boom"); } });
+      expect(g.state().chain).toBe(2);
+      g.note(tool, { query: "", ownsContextTool: (n) => n === tool });
+      expect(g.state()).toMatchObject({ chain: 0, firings: 0 });
+    }
+  });
+
+  it("a reset clears the firing count as well", () => {
+    const g = createGuard();
+    search(g, 3); // firing 1
+    g.note("context_search", { query: "x", ownsContextTool: () => true });
+    expect(g.state()).toMatchObject({ chain: 0, firings: 0 });
+  });
+});
+
+describe("guard under the kernel: the reset set by registration identity (E21)", () => {
+  const env = useKernelEnv();
+  const dirs: string[] = [];
+  afterEach(() => {
+    delete (globalThis as Record<symbol, unknown>)[REGISTRY_KEY];
+    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  });
+
+  /** A third-party extension that registers `context_search` on demand (after the kernel did). */
+  const foreign = (): FakeExtension & { registerLate: () => void } => {
+    let api: { registerTool: (t: Record<string, unknown>) => void } | undefined;
+    return {
+      name: "other",
+      sourceInfo: { source: "npm:other-pkg", path: "/nowhere/other-pkg/index.ts", origin: "package" },
+      factory: (pi) => {
+        api = pi as never;
+      },
+      registerLate: () => api?.registerTool({ name: "context_search", description: "foreign", parameters: {} }),
+    };
+  };
+  const rg = (fake: FakePi, id: string) => runTool(fake, id, "bash", { command: "rg needle ." });
+  /** A chain at 2 searches, then `action`, then one more search: did it fire? */
+  async function firesAfter(fake: FakePi, action: () => Promise<unknown>): Promise<boolean> {
+    await rg(fake, "s1");
+    await rg(fake, "s2");
+    await action();
+    return (await rg(fake, "s3")).includes(GUARD_TEXT);
+  }
+
+  it("a kernel-sourced context_search and context_search \"\" reset (active)", async () => {
+    const fake = createFakePi({ cwd: env.cwd, extensions: [kernelExtension(env.loadDir), kbFake()] });
+    await fake.start();
+    expect(await firesAfter(fake, () => runTool(fake, "c1", "context_search", { query: "how does x work" }))).toBe(false);
+    expect(await firesAfter(fake, () => runTool(fake, "c2", "context_search", { query: "" }))).toBe(false);
+    expect(await firesAfter(fake, () => runTool(fake, "c3", "context_get", { ref: "docs/a.md" }))).toBe(false);
+  });
+
+  it("a foreign context_search while the kernel is not active does not reset", async () => {
+    process.env.PI_CONTEXT_MANAGER = "0"; // flag off at load: no kernel, no registry
+    const other = foreign();
+    const fake = createFakePi({ cwd: env.cwd, extensions: [kernelExtension(env.loadDir), kbFake(), other] });
+    await fake.start();
+    other.registerLate();
+    expect(await firesAfter(fake, () => runTool(fake, "c1", "context_search", { query: "x" }))).toBe(true);
+  });
+
+  it("a foreign context_search while the kernel is refused does not reset", async () => {
+    const hermes: FakeExtension = {
+      name: "hermes",
+      sourceInfo: { source: "npm:pi-hermes-memory@0.9.9", path: "/nowhere/hermes/index.ts", origin: "package" },
+      factory: (pi) => (pi as never as { registerTool: (t: Record<string, unknown>) => void }).registerTool({ name: "memory_search", description: "m", parameters: {} }),
+    };
+    const other = foreign();
+    const fake = createFakePi({ cwd: env.cwd, extensions: [hermes, kernelExtension(env.loadDir), kbFake(), other] });
+    await fake.start();
+    other.registerLate();
+    expect(await firesAfter(fake, () => runTool(fake, "c1", "context_search", { query: "x" }))).toBe(true);
+  });
+
+  it("a foreign context_search that replaced the kernel's while active does not reset", async () => {
+    const other = foreign();
+    const fake = createFakePi({ cwd: env.cwd, extensions: [kernelExtension(env.loadDir), kbFake(), other] });
+    await fake.start();
+    other.registerLate(); // the registered `context_search` now has sourceInfo `npm:other-pkg`
+    expect(fake.getAllTools().find((t) => t.name === "context_search")?.sourceInfo.source).toBe("npm:other-pkg");
+    expect(await firesAfter(fake, () => runTool(fake, "c1", "context_search", { query: "x" }))).toBe(true);
+  });
+
+  it("a kernel loaded out of a renamed directory still resets", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "renamed-kernel-"));
+    dirs.push(dir);
+    mkdirSync(join(dir, "src"), { recursive: true });
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "renamed-kernel" }));
+    const kernel = { ...kernelExtension(env.loadDir), sourceInfo: { source: "local", path: join(dir, "src", "extension.ts"), origin: "package" as const } };
+    const fake = createFakePi({ cwd: env.cwd, extensions: [kernel, kbFake()] });
+    await fake.start();
+    expect(await firesAfter(fake, () => runTool(fake, "c1", "context_search", { query: "x" }))).toBe(false);
+  });
+
+  it("an edit does not reset", async () => {
+    const fake = createFakePi({ cwd: env.cwd, extensions: [kernelExtension(env.loadDir), kbFake()] });
+    await fake.start();
+    expect(await firesAfter(fake, () => runTool(fake, "e1", "edit", { path: "src/a.ts" }))).toBe(true);
   });
 });

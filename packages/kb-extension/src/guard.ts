@@ -8,7 +8,8 @@
 //
 // Semantics fixed by the change's design:
 //   D7  — only knowledge access resets (kb_search/kb_neighbors/kb_get tool
-//         calls, or bash invoking the kb CLI); edits do NOT reset; resets are
+//         calls, the kernel's own context_search/context_get, or bash invoking
+//         the kb CLI); edits do NOT reset; resets are
 //         CLEAN-SLATE (chain AND firings) and processed BEFORE counting.
 //   D8  — bash is segment-parsed on `| || && ;` + newline; a segment counts
 //         when it LEADS with a file-search binary. Env prefixes (FOO=1 rg) and
@@ -29,6 +30,9 @@ const SEARCH_BINARIES = new Set(["grep", "egrep", "fgrep", "rg", "ripgrep", "ag"
 const READ_BINARIES = new Set(["cat", "head", "tail", "sed", "less", "more", "bat"]);
 /** Knowledge access — the ONLY reset (D7). */
 const KB_TOOLS = new Set(["kb_search", "kb_neighbors", "kb_get"]);
+/** The context manager's retrieval tools: a reset only when `GuardInput.ownsContextTool` says the called
+ *  tool is the kernel's own registration while it is active. See change: context-manager-kernel (task 6.6). */
+const CONTEXT_TOOLS = new Set(["context_search", "context_get"]);
 
 /** Consecutive search actions before the first firing. */
 const CHAIN_THRESHOLD = 3;
@@ -43,6 +47,9 @@ export interface GuardInput {
   /** Injected by the extension per call (cwd-aware). Absent → file reads never
    *  count; a throw degrades to not counting. The guard never queries a store. */
   isIndexedPath?: (arg: string) => boolean;
+  /** Injected for `context_search` / `context_get`: true when the kernel is active and the tool is its own
+   *  registration. Absent or throwing → no reset (a same-named foreign tool never resets). */
+  ownsContextTool?: (name: string) => boolean;
 }
 
 /** Split a bash command into segments on `|`, `||`, `&&`, `;`, and newline (D8). */
@@ -129,6 +136,13 @@ export function createGuard(opts: { mode?: GuardMode } = {}): KbGuard {
   };
   const isReset = (toolName: string, input?: GuardInput): boolean => {
     if (KB_TOOLS.has(toolName)) return true;
+    if (CONTEXT_TOOLS.has(toolName)) {
+      try {
+        return input?.ownsContextTool?.(toolName) === true;
+      } catch {
+        return false;
+      }
+    }
     if (toolName === "bash") return bashSegments(input?.command ?? "").some((seg) => firstToken(seg) === "kb");
     return false;
   };

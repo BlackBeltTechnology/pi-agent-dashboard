@@ -72,14 +72,16 @@ describe("real tree", () => {
   // removal tree (no `packages/flows-plugin`) carries 20 rows (`make-removal-tree.mjs` drops it).
   const MOVED_FLOWS_TEST = "packages/flows-plugin/src/__tests__/flows-run-finalizes-on-forwarded-completion.test.ts";
   const flowsRow = fs.existsSync(path.join(REPO_ROOT, MOVED_FLOWS_TEST)) ? 1 : 0;
-  it(`is green with ${20 + flowsRow} rows (prod 0 / test ${19 + flowsRow} / pkg 1 / css 0)`, () => {
+  // context-manager-kernel adds one integration-keep test row (E47 subagent-child contract → agent-teams-plugin).
+  const kernelRow = 1;
+  it(`is green with ${20 + flowsRow + kernelRow} rows (prod 0 / test ${19 + flowsRow + kernelRow} / pkg 1 / css 0)`, () => {
     expect(gate.status, `${gate.args.join(" ")}\n${gate.out}`).toBe(0);
     const rows = readJson(ALLOWLIST).rows;
     const count = (k) => rows.filter((x) => x.kind === k).length;
     expect({ total: rows.length, prod: count("prod"), test: count("test"), pkg: count("pkg"), css: count("css") }).toEqual({
-      total: 20 + flowsRow,
+      total: 20 + flowsRow + kernelRow,
       prod: 0,
-      test: 19 + flowsRow,
+      test: 19 + flowsRow + kernelRow,
       pkg: 1,
       css: 0,
     });

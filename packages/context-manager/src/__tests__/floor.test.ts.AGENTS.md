@@ -1,0 +1,3 @@
+# floor.test.ts — index
+
+Abstention semantics (E29): raw floor with first-hit relevance v−ε / v / v+ε (below → `(no confident match)` / json `[]`; at/above → the provider's list, order and count, json byte-equal to the no-floor call); floor 0 / missing never abstains (also for a negative relevance); `per-term` divides by the query-term count; fused: the abstaining scope drops out, every scope abstaining → no-confident-match; only the first hit decides; malformed floor ignored; empty list is not an abstention. Stubs `searchScope` (`scope-stubs`), floor from `<root>/.pi/dashboard/context_manager.json`. Task 10.1. See change: context-manager-kernel.

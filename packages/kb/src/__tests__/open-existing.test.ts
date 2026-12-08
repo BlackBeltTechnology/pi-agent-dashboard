@@ -38,6 +38,72 @@ describe("SqliteFtsStore.openExisting", () => {
     expect(existsSync(p)).toBe(false);
   });
 
+  it("a path that disappears between the final stat and the open is not created (null, no file)", () => {
+    const p = join(tmp(), "vanish.db");
+    const w = new SqliteFtsStore(p);
+    w.init();
+    w.checkpointAndClose();
+    let failed = 0;
+    const s = SqliteFtsStore.openExisting(p, {
+      beforeOpen: (attempt) => {
+        if (attempt === 1) for (const ext of ["", "-wal", "-shm"]) rmSync(p + ext, { force: true });
+      },
+      afterOpenFailed: () => { failed++; }, // no republication: the retry's stat finds nothing
+    });
+    expect(s).toBeNull();
+    expect(failed).toBe(1);
+    expect(existsSync(p)).toBe(false); // a read-write open would have created an empty schema-less file here
+  });
+
+  // B2 (review r10): a worktree can be removed and re-created under the shared query worker, so the
+  // open can fail while the path exists again a moment later. One bounded reopen picks it up.
+  it("B2: a path republished after the first open failed is opened by the second attempt", () => {
+    const p = join(tmp(), "republish.db");
+    const w = new SqliteFtsStore(p);
+    w.init();
+    w.checkpointAndClose();
+    const attempts: number[] = [];
+    let failed = 0;
+    const s = SqliteFtsStore.openExisting(p, {
+      beforeOpen: (attempt) => {
+        attempts.push(attempt);
+        if (attempt === 1) for (const ext of ["", "-wal", "-shm"]) rmSync(p + ext, { force: true });
+      },
+      afterOpenFailed: () => {
+        failed++;
+        const r = new SqliteFtsStore(p); // the republished, valid db
+        r.init();
+        r.checkpointAndClose();
+      },
+    });
+    expect(s).not.toBeNull();
+    expect(attempts).toEqual([1, 2]);
+    expect(failed).toBe(1);
+    expect(s?.counts()).toMatchObject({ files: 0, chunks: 0 });
+    s?.close();
+  });
+
+  it("B2: a path that stays unopenable (a directory) propagates the error after one retry", () => {
+    const p = join(tmp(), "a-directory.db");
+    mkdirSync(p);
+    const attempts: number[] = [];
+    let failed = 0;
+    expect(() => SqliteFtsStore.openExisting(p, { beforeOpen: (a) => { attempts.push(a); }, afterOpenFailed: () => { failed++; } })).toThrow();
+    expect(attempts).toEqual([1, 2]); // exactly one bounded reopen
+    expect(failed).toBe(1);
+  });
+
+  it("opens a path holding URI metacharacters (space, ?, #, %) as that literal file", () => {
+    const d = tmp();
+    const p = join(d, "a b?c#d%e.db");
+    const w = new SqliteFtsStore(p);
+    w.init();
+    w.checkpointAndClose();
+    const s = SqliteFtsStore.openExisting(p);
+    expect(s?.counts()).toMatchObject({ files: 0, chunks: 0 });
+    s?.close();
+  });
+
   it("returns null for a 0-byte file", () => {
     const p = join(tmp(), "empty.db");
     writeFileSync(p, "");

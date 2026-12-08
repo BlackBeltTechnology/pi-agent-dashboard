@@ -15,6 +15,13 @@
  * Isolated standalone extension — NOT in `src/extension/bridge.ts` (design §6d,
  * R §5.2). Retrieval is pull: the agent calls the tools; nothing is auto-injected
  * except the opt-in DOX nudge.
+ *
+ * Under the context-manager kernel (registry `v1`, kernel K4) the `tool_call`,
+ * `tool_result` and `turn_start` bodies are bound as chassis consumers and the docs
+ * and git retrievals as providers into the session's slot; while the kernel reports
+ * `active` the kernel dispatches the bodies and this file's subscriptions step aside
+ * (exactly once per event). Without a registry, or in any other state, they run here.
+ * See change: context-manager-kernel (task 6.6).
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
@@ -27,9 +34,10 @@ type BeforeAgentStartInput = {
   systemPromptOptions?: { cwd?: unknown; contextFiles?: ContextFile[]; sections?: Record<string, string> };
 };
 
-import { readFileSync } from "node:fs";
-import type { DoctrineConfig, GitScopeOptions, KbHit, RenderedFetch } from "@blackbelt-technology/pi-dashboard-kb";
-import { agentsChain, createGitScope, enrichHits, loadConfig, renderHits, searchOptsFromConfig } from "@blackbelt-technology/pi-dashboard-kb";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { isAbsolute, relative, resolve, sep } from "node:path";
+import type { DoctrineConfig, FetchRequest, GitCounts, GitScopeOptions, GitSearchOptions, KbHit, NeighborsRead, QueryOutcome, QueryRequest, RenderedFetch, ResolvedConfig, SearchRequest } from "@blackbelt-technology/pi-dashboard-kb";
+import { agentsChain, createGitScope, enrichHits, loadConfig, queryWorkerHost, renderHits, runQuery, searchOptsFromConfig } from "@blackbelt-technology/pi-dashboard-kb";
 import { Type } from "typebox";
 import {
   buildDoctrineFragment,
@@ -38,11 +46,10 @@ import {
   type ContextFile,
   DOX_SECTION,
   hasLegacySeed,
+  loadDoctrineSections,
 } from "./doctrine.js";
 import { createGuard, type GuardInput, guardNoteSafe, type KbGuard, resolveGuardMode } from "./guard.js";
 import { indexedPathPredicate } from "./indexed-paths.js";
-import { type FetchRequest, runQuery, type SearchRequest } from "./query-worker-entry.js";
-import { type QueryOutcome, queryWorkerHost } from "./query-worker-host.js";
 import {
   acknowledgeRows,
   awaitFreshness,
@@ -87,10 +94,114 @@ export function isForgeCommand(command: string): boolean {
   return command.split(/&&|\|\||[;|\n]/).some((seg) => FORGE_COMMAND.test(seg.trim()));
 }
 
-/** Registry of the (not yet shipped) context-manager kernel, kernel K4:
+/** Registry of the context-manager kernel, kernel K4:
  *  `globalThis[Symbol.for("pi-dashboard.context-manager.v1")].slots` is a WeakMap keyed by the
- *  session manager. Absent registry ⇒ this is a no-op and kb-extension runs on its own. */
+ *  session manager. Absent registry (no kernel, or a version skew) ⇒ everything below is a no-op
+ *  and kb-extension runs on its own. Every member but `slots` is optional so a bare `{ slots }` works. */
 const CONTEXT_MANAGER_REGISTRY = Symbol.for("pi-dashboard.context-manager.v1");
+const OWNER = "kb-extension";
+
+type ChassisConsumer = { hook: "tool_call" | "tool_result" | "turn_start"; order: number; fn: (event: unknown, ctx: unknown) => unknown };
+type SlotLike = { providers?: Record<string, Record<string, unknown>>; ownsTool?: (name: string) => boolean };
+type RegistryLike = {
+  injectLate?: (ctx: unknown, event: Record<string, unknown>, owner: string) => unknown;
+  expectLate?: (owner: string) => () => void;
+  slots?: WeakMap<object, SlotLike>;
+  slot?: (sessionManager: object) => SlotLike;
+  resolveState?: (ctx: unknown, epochKey?: object) => "disabled" | "refused" | "active" | undefined;
+  bindConsumers?: (sessionManager: object, owner: string, consumers: readonly ChassisConsumer[], during?: object) => void;
+};
+const registryOf = (): RegistryLike | undefined => (globalThis as Record<symbol, RegistryLike | undefined>)[CONTEXT_MANAGER_REGISTRY];
+const sessionManagerOf = (ctx: unknown): object | undefined => {
+  const sm = (ctx as { sessionManager?: unknown } | undefined)?.sessionManager;
+  return sm && typeof sm === "object" ? sm : undefined;
+};
+
+/** Scope outcome union of a docs provider call (design K7); `status` is the exact line `kb_*` prints for it. */
+export type DocsOutcome = "ok" | "stale" | "building" | "timeout" | "failed" | "cancelled";
+/** Per-call options of the docs bodies: `owner` is the session's `SessionManager`; `workerOnly` forbids the in-process fallback. */
+export interface DocsCallOptions { cwd: string; signal?: AbortSignal; owner?: object; workerOnly?: boolean }
+export interface DocsSearchResult { outcome: DocsOutcome; hits: KbHit[]; status?: string }
+export interface DocsGetResult { outcome: DocsOutcome; rendered?: RenderedFetch; status?: string }
+/** `rendered`: kb's candidate list / marker when a `ref` did not resolve to one file/section (no graph was read). */
+export interface DocsNeighborsResult { outcome: DocsOutcome; nodes: unknown[]; status?: string; rendered?: RenderedFetch }
+/** Chunk count of the docs index; `empty` = no index yet. */
+export interface DocsCountsResult { outcome: DocsOutcome | "empty"; chunks: number }
+/** `gitSearch` / `gitGet`: a non-`ok` outcome carries its status line as `text`. */
+export interface GitProviderResult { outcome: "ok" | "cancelled" | "timeout" | "failed"; text: string; details: Record<string, unknown> }
+
+/** The worker `search` request of `kb_search`, one shared mapping (design D2, fix-kb-eval-measurement-integrity).
+ *  expandGraph:false + rerank:false are this tool's long-standing behaviour (never expand/rerank), written down as
+ *  explicit overrides instead of a silent omission. `excludePaths` (lessons roots under a docs source) only when asked for. */
+function searchRequest(cfg: ResolvedConfig, args: { query: string; limit?: number; docType?: string }, excludeDirs: readonly string[] | undefined): SearchRequest {
+  const excludePaths = excludePathsFor(cfg.resolvedSources, excludeDirs);
+  return {
+    op: "search",
+    dbPath: cfg.dbAbsPath,
+    query: args.query,
+    opts: {
+      limit: args.limit ?? 10,
+      docType: args.docType as SearchRequest["opts"]["docType"],
+      ...searchOptsFromConfig(cfg, { overrides: { expandGraph: false, rerank: false } }),
+      ...(excludePaths.length ? { excludePaths } : {}),
+    },
+  };
+}
+
+/** Post-search trust-verdict enrichment (arm A) — async stage OUTSIDE the store (design D10); store.search() stays
+ *  sync. Labels only: ordering is byte-identical with enrichment on or off (D1). Default ON for `agents` hits; prose
+ *  hits report a null verdict, never a vacuous label. Bodies come from DISK (verdict.ts bodyOf default): the store's
+ *  chunks table is FTS5 — every chunk fetch is a scan, and disk is what the row says now. Guarded: a verdict failure
+ *  must never break the search itself. */
+async function enrichSafe(hits: KbHit[], cwd: string, signal: AbortSignal | undefined): Promise<void> {
+  try {
+    await enrichHits(hits, { cwd, signal });
+  } catch (e) {
+    console.warn(`[kb] verdict enrichment failed: ${(e as Error).message}`);
+  }
+}
+
+/** Canonical form of a path for containment checks: symlinks resolved when the path exists, else lexical. */
+const canonical = (p: string): string => {
+  try {
+    return realpathSync(p);
+  } catch {
+    return resolve(p);
+  }
+};
+/** The slice of `node:path` the exclusion logic uses (a `path.win32` / `path.posix` object fits). */
+interface PathFlavour {
+  relative(from: string, to: string): string;
+  isAbsolute(p: string): boolean;
+  readonly sep: string;
+}
+const hostPath: PathFlavour = { relative, sep, isAbsolute };
+/** `relative()` result that stays inside its base: equal ("") or a descendant — never `..`, `../x` or another volume; a name merely beginning with `..` is a child. */
+const isWithin = (rel: string, p: PathFlavour): boolean => rel === "" || (rel !== ".." && !rel.startsWith(`..${p.sep}`) && !p.isAbsolute(rel));
+
+/** The exclusion of one lessons root against one docs source (canonical dirs): a prefix below the source, `""` for a
+ *  source equal to or inside the lessons root, `null` when unrelated. The prefix is `relative()` output with the platform
+ *  separator — exactly what the indexer persists (`lessons\` on Windows) — so no separator or case normalisation is needed.
+ *  `p` = the path flavour (tests inject `path.win32`). See change: context-manager-kernel. */
+export function exclusionFor(source: string, lessons: string, p: PathFlavour = hostPath): string | null {
+  const down = p.relative(source, lessons);
+  if (down && isWithin(down, p)) return `${down}${p.sep}`;
+  return isWithin(p.relative(lessons, source), p) ? "" : null;
+}
+
+/** kb's `excludePaths` entries for lessons roots against the docs sources (`{ root: source id, pathPrefix }`), canonical paths on both sides:
+ *  a lessons root below a source excludes its prefix; a source equal to or inside a lessons root is excluded whole (`pathPrefix: ""`). */
+function excludePathsFor(sources: readonly { id: string; dir: string }[], dirs: readonly string[] | undefined): { root: string; pathPrefix: string }[] {
+  const out: { root: string; pathPrefix: string }[] = [];
+  for (const dir of dirs ?? []) {
+    const lessons = canonical(dir);
+    for (const src of sources) {
+      const pathPrefix = exclusionFor(canonical(src.dir), lessons);
+      if (pathPrefix !== null) out.push({ root: src.id, pathPrefix });
+    }
+  }
+  return out;
+}
 
 type TextResult = { content: Array<{ type: "text"; text: string }>; details: Record<string, unknown> };
 const textResult = (text: string, details: Record<string, unknown>): TextResult => ({ content: [{ type: "text", text }], details });
@@ -105,30 +216,73 @@ const cancelledResult = (details: Record<string, unknown>, json = false): TextRe
  *  same `runQuery` on the session's store. Non-ok outcomes map to one status
  *  line, `[]` as the final line for kb_search json; returned, never thrown. */
 async function retrieve<T>(
-  req: SearchRequest | FetchRequest,
-  store: Parameters<typeof runQuery>[0],
+  req: QueryRequest,
+  store: Parameters<typeof runQuery>[0] | undefined,
   signal: AbortSignal | undefined,
   label: string,
+  provider?: Pick<DocsCallOptions, "owner" | "workerOnly">,
 ): Promise<QueryOutcome<T>> {
   return queryWorkerHost().run<T>(req, {
     signal,
     label,
+    ...(provider?.workerOnly ? { workerOnly: true } : {}),
+    ...(provider?.owner ? { owner: provider.owner } : {}),
     timeoutMs: resolveQueryTimeoutMs(process.env.KB_QUERY_TIMEOUT_MS),
-    inProcess: () => runQuery(store, req) as T,
+    ...(store ? { inProcess: () => runQuery(store, req) as T } : {}), // no store (read-only counts): worker-only
   });
 }
-const outcomeResult = (out: Exclude<QueryOutcome<unknown>, { kind: "ok" }>, details: Record<string, unknown>, json = false): TextResult => {
-  if (out.kind === "cancelled") return cancelledResult(details, json);
-  const line = out.kind === "timeout"
-    ? `kb: query timed out after ${out.seconds}s — index may be oversized; try a narrower query`
-    : "kb: retrieval failed (query worker crashed)";
-  return textResult(json ? `${line}\n[]` : line, { ...details, ...(out.kind === "timeout" ? { timedOut: true } : { failed: true }) });
+/** The scope outcome and exact status line of a non-ok worker outcome. */
+const outcomeLine = (out: Exclude<QueryOutcome<unknown>, { kind: "ok" }>): { outcome: "cancelled" | "timeout" | "failed"; status: string } =>
+  out.kind === "cancelled"
+    ? { outcome: "cancelled", status: CANCELLED_LINE }
+    : out.kind === "timeout"
+      ? { outcome: "timeout", status: `kb: query timed out after ${out.seconds}s — index may be oversized; try a narrower query` }
+      : out.reason !== undefined
+        ? { outcome: "failed", status: `kb: retrieval unavailable (query worker ${out.reason})` } // `workerOnly`: no in-process fallback
+        : { outcome: "failed", status: "kb: retrieval failed (query worker crashed)" };
+/** A status-only tool result: the line, then `[]` for json; `details` by outcome. */
+const statusResult = (outcome: Exclude<DocsOutcome, "ok" | "stale">, status: string, base: Record<string, unknown>, json = false): TextResult => {
+  const flag = outcome === "cancelled" ? { aborted: true } : outcome === "building" ? { stale: true } : outcome === "timeout" ? { timedOut: true } : { failed: true };
+  return textResult(json ? `${status}\n[]` : status, { ...base, ...flag });
 };
 
 /** Freshness wait shared by the three tools: budget from env, outcome → status. */
 async function freshness(state: ReindexState, cwd: string, start: "always" | "if-empty", signal: AbortSignal | undefined): Promise<{ outcome: FreshnessOutcome; status: ReturnType<typeof freshnessStatus> }> {
   const outcome = await awaitFreshness(state, cwd, { start, budgetMs: resolveFreshnessBudgetMs(process.env.KB_FRESHNESS_BUDGET_MS), signal });
   return { outcome, status: freshnessStatus(state, cwd, outcome) };
+}
+
+type NonOk = Exclude<QueryOutcome<unknown>, { kind: "ok" }>;
+type OpenKb = ReturnType<typeof getKbOrEmpty>;
+
+/** The hits of one docs search: through the query worker when the index exists (or the call is worker-only), else the empty store
+ *  in-process; or the non-ok worker outcome. */
+async function searchHits(viaWorker: boolean, req: ReturnType<typeof searchRequest>, store: OpenKb["store"], signal: AbortSignal | undefined, o: DocsCallOptions): Promise<{ hits: KbHit[] } | { failed: NonOk }> {
+  if (!viaWorker) return { hits: runQuery(store, req) as KbHit[] };
+  const out = await retrieve<KbHit[]>(req, store, signal, "kb_search", o);
+  return out.kind === "ok" ? { hits: out.value } : { failed: out };
+}
+
+/** The graph read of `docsNeighbors`: `ref` + `section` resolved in the worker (also returning the unresolved rendering), `node`
+ *  in the worker for a worker-only call, else in-process; or the non-ok worker outcome. */
+async function neighborsRead(
+  args: { node: string; depth?: number } | { ref: string; section?: string; depth?: number },
+  depth: number,
+  cfg: OpenKb["cfg"],
+  store: OpenKb["store"],
+  cwd: string,
+  signal: AbortSignal | undefined,
+  o: DocsCallOptions,
+): Promise<{ nodes: unknown[]; rendered?: RenderedFetch } | { failed: NonOk }> {
+  if ("ref" in args) {
+    const neighbors = { ref: args.ref, section: args.section, depth, fsSources: cfg.resolvedSources.map((s) => ({ id: s.id, dir: s.dir })), cwd };
+    const out = await retrieve<NeighborsRead>({ op: "fetch", dbPath: cfg.dbAbsPath, neighbors }, store, signal, "kb_neighbors", o);
+    return out.kind === "ok" ? { nodes: out.value.nodes, rendered: out.value.unresolved } : { failed: out };
+  }
+  if (!o.workerOnly) return { nodes: store.neighbors(args.node, depth) };
+  // The kernel's read runs in the shared worker (the `fetch` op's `neighbors` variant); `kb_neighbors` keeps its in-process read.
+  const out = await retrieve<unknown[]>({ op: "fetch", dbPath: cfg.dbAbsPath, neighbors: { node: args.node, depth } }, store, signal, "kb_neighbors", o);
+  return out.kind === "ok" ? { nodes: out.value } : { failed: out };
 }
 
 export interface KbExtensionOptions {
@@ -139,19 +293,96 @@ export interface KbExtensionOptions {
 export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOptions = {}): void {
   const state: ReindexState = createReindexState();
   const gitScope = createGitScope(options.gitScope);
-  /** Bind `gitSearch`/`gitGet` into this session's provider slot when the kernel registry exists (umbrella D13). */
-  const bindGitProviders = (ctx: unknown): void => {
-    try {
-      const reg = (globalThis as Record<symbol, { slots?: WeakMap<object, { providers?: Record<string, Record<string, unknown>> }> } | undefined>)[CONTEXT_MANAGER_REGISTRY];
-      const sm = (ctx as { sessionManager?: object } | undefined)?.sessionManager;
-      const slot = reg?.slots instanceof WeakMap && sm ? reg.slots.get(sm) : undefined;
-      if (!slot) return;
-      const providers = (slot.providers ??= {});
-      const mine = (providers["kb-extension"] ??= {});
-      mine.gitSearch = (args: Parameters<typeof gitScope.search>[0], c: { cwd: string }) => gitScope.search(args, c);
-      mine.gitGet = (args: Parameters<typeof gitScope.get>[0], c: { cwd: string }) => gitScope.get(args, c);
-    } catch { /* binding is advisory */ }
+  // --- docs bodies: the tools render them; the kernel's providers call them (K4) ---
+  // One body per retrieval, so `kb_*` and `context_*` share code, options and status lines.
+
+  const cancelledDocs = { outcome: "cancelled" as const, status: CANCELLED_LINE };
+
+  /** Body of `kb_search` for a non-empty query: bounded freshness wait, worker retrieval, trust-verdict enrichment. */
+  const docsSearch = async (args: { query: string; limit?: number; docType?: string }, o: DocsCallOptions & { excludeDirs?: readonly string[] }): Promise<DocsSearchResult> => {
+    const { cwd, signal } = o;
+    // Freshness wait, BOUNDED (KB_FRESHNESS_BUDGET_MS) and abortable. Expiry
+    // abandons the wait, never the shared pass; a failed pass falls back to the
+    // existing index (awaitFreshness never throws). See change: bound-kb-search-freshness.
+    const fresh = await freshness(state, cwd, "always", signal);
+    if (fresh.status === "cancelled" || signal?.aborted) return { ...cancelledDocs, hits: [] };
+    const kb = getKb(state, cwd);
+    const { store, cfg } = kb ?? getKbOrEmpty(state, cwd);
+    if (fresh.status === "building") return { outcome: "building", hits: [], status: BUILDING_LINE };
+    const req = searchRequest(cfg, args, o.excludeDirs);
+    // No database → the empty store, in-process as before (no worker) — except for the kernel's worker-only call,
+    // which always goes through the host (the worker answers an absent database with an empty store).
+    const got = await searchHits(Boolean(kb || o.workerOnly), req, store, signal, o);
+    if ("failed" in got) return { ...outcomeLine(got.failed), hits: [] };
+    const { hits } = got;
+    if (signal?.aborted) return { ...cancelledDocs, hits: [] };
+    await enrichSafe(hits, cwd, signal);
+    if (signal?.aborted) return { ...cancelledDocs, hits: [] };
+    return fresh.status === "stale" ? { outcome: "stale", hits, status: STALE_LINE } : { outcome: "ok", hits };
   };
+
+  /** Body of `kb_get`: cold-start populate (bounded, abortable), then the shared resolver through the worker. */
+  const docsGet = async (args: { path: string; section?: string }, o: DocsCallOptions): Promise<DocsGetResult> => {
+    const { cwd, signal } = o;
+    const fresh = await freshness(state, cwd, "if-empty", signal);
+    if (fresh.status === "cancelled" || signal?.aborted) return cancelledDocs;
+    const kb = getKb(state, cwd);
+    const { store, cfg } = kb ?? getKbOrEmpty(state, cwd);
+    if (fresh.status === "building") return { outcome: "building", status: BUILDING_LINE };
+    // Every indexed root (remote included) via the shared resolver — the CLI
+    // `kb get` uses the same one. Collisions list candidates, never a body.
+    // See change: fix-kb-get-roots-and-guard (D1–D4).
+    const req: FetchRequest = {
+      op: "fetch",
+      dbPath: cfg.dbAbsPath,
+      arg: args.path,
+      section: args.section,
+      hint: "pass `section`",
+      fsSources: cfg.resolvedSources.map((s) => ({ id: s.id, dir: s.dir })),
+      cwd,
+    };
+    let rendered: RenderedFetch;
+    if (kb || o.workerOnly) {
+      const out = await retrieve<RenderedFetch>(req, store, signal, "kb_get", o);
+      if (out.kind !== "ok") return outcomeLine(out);
+      rendered = out.value;
+    } else rendered = runQuery(store, req) as RenderedFetch;
+    if (signal?.aborted) return cancelledDocs;
+    return fresh.status === "stale" ? { outcome: "stale", rendered, status: STALE_LINE } : { outcome: "ok", rendered };
+  };
+
+  /** Body of `kb_neighbors` (`node`: the exact graph node) and of the kernel's `context_get {neighbors}` (`ref` + `section`:
+   *  resolved like `kb_get` in the worker before the graph is read): the `if-empty` freshness wait, then the graph read. */
+  const docsNeighbors = async (args: { node: string; depth?: number } | { ref: string; section?: string; depth?: number }, o: DocsCallOptions): Promise<DocsNeighborsResult> => {
+    const { cwd, signal } = o;
+    // Cold-start populate (bounded + abortable): an active-but-uninitialized KB
+    // would otherwise return empty here. A mid-walk partial index is joined and
+    // labelled too. See changes: fix-kb-neighbors-get-cold-start, bound-kb-search-freshness.
+    const fresh = await freshness(state, cwd, "if-empty", signal);
+    if (fresh.status === "cancelled" || signal?.aborted) return { ...cancelledDocs, nodes: [] };
+    const kb = getKb(state, cwd);
+    const { store, cfg } = kb ?? getKbOrEmpty(state, cwd);
+    if (fresh.status === "building") return { outcome: "building", nodes: [], status: BUILDING_LINE };
+    const depth = args.depth ?? 2;
+    const got = await neighborsRead(args, depth, cfg, store, cwd, signal, o);
+    if ("failed" in got) return { ...outcomeLine(got.failed), nodes: [] };
+    const { nodes, rendered } = got;
+    if (signal?.aborted) return { ...cancelledDocs, nodes: [] };
+    return fresh.status === "stale" ? { outcome: "stale", nodes, rendered, status: STALE_LINE } : { outcome: "ok", nodes, rendered };
+  };
+
+  /** Chunk count of the docs index for the kernel's `/context status`: no freshness wait, no reindex; a worker read (`fetch` op, counts variant).
+   *  READ-ONLY: resolves the configured db path and posts it to the worker's existing-only opener — never `getKb` (a write-capable
+   *  open runs `init()`, which migrates a legacy schema and clears its rows). Absent db → `empty`. See change: context-manager-kernel (review r5 B1). */
+  const docsCounts = async (o: DocsCallOptions): Promise<DocsCountsResult> => {
+    if (!existsSync(o.cwd)) throw new Error(`kb: cwd removed: ${o.cwd}`);
+    const { dbAbsPath } = loadConfig(o.cwd);
+    if (!existsSync(dbAbsPath)) return { outcome: "empty", chunks: 0 };
+    const out = await retrieve<{ chunks: number }>({ op: "fetch", dbPath: dbAbsPath, counts: true }, undefined, o.signal, "kb_counts", o);
+    if (out.kind !== "ok") return { outcome: outcomeLine(out).outcome, chunks: 0 };
+    return { outcome: "ok", chunks: out.value.chunks };
+  };
+
   let doxEnforcement = false;
   let dirAgentsPush = false;
   let guard: KbGuard | null = null;
@@ -190,9 +421,82 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
   // fix-forced-system-prompt-drops-tool-guidelines.
   let configWarned = false; // malformed project config: warn once per session
   let doctrineFileWarned = false; // unreadable doctrine file: warn once per session
-  let nudgeFired = false; // first-contact / migration nudge: once per session
+  let nudgeFired = false; // first-contact / migration nudge: once per session (this extension's own delivery)
 
-  pi.on("before_agent_start", (event) => {
+  /** What the doctrine says for one run: the fragment and the nudge (first-contact or migration) that applies, if any. */
+  interface DoctrineView { fragment: string; nudge?: { id: string; text: string } }
+  /** `buildDoctrineFragment`, memoised on its inputs: the `write` choice and the doctrine file bytes (throws when unreadable). */
+  let fragmentMemo: { key: string; text: string } | undefined;
+  const fragmentFor = (doctrine: DoctrineConfig): string => {
+    if (doctrine.inject !== "kb") return "";
+    const sections = loadDoctrineSections();
+    const key = `${doctrine.write}\u0000${sections.read}\u0000${sections.write}`;
+    if (fragmentMemo?.key !== key) fragmentMemo = { key, text: buildDoctrineFragment({ inject: doctrine.inject, write: doctrine.write, sections }) };
+    return fragmentMemo.text;
+  };
+  /** The resolved doctrine config of `cwd`; a malformed file gives the defaults, no nudge (`configError`) and one warning per session. */
+  const readDoctrineConfig = (cwd: string): { doctrine: DoctrineConfig; doctrineSource: "project" | "global" | "none"; configError: boolean } => {
+    try {
+      const cfg = loadConfig(cwd);
+      return { doctrine: cfg.doctrine, doctrineSource: cfg.doctrineSource, configError: false };
+    } catch (e) {
+      if (!configWarned) {
+        console.warn(`[kb] doctrine config invalid, using defaults: ${(e as Error).message}`);
+        configWarned = true;
+      }
+      return { doctrine: { inject: "kb", write: false }, doctrineSource: "none", configError: true };
+    }
+  };
+  const doctrineViewOf = (cwd: string, contextFiles: ContextFile[] | undefined): DoctrineView => {
+    const { doctrine, doctrineSource, configError } = readDoctrineConfig(cwd);
+
+    // Legacy seeded copy in a loaded context file → no injection (no double
+    // load); offer migration instead, unless the project opted out.
+    if (hasLegacySeed(contextFiles)) return { fragment: "", ...(doctrine.inject === "off" ? {} : { nudge: { id: "kb:migration", text: buildMigrationNudge(cwd) } }) };
+
+    let fragment: string;
+    try {
+      fragment = fragmentFor(doctrine);
+    } catch (e) {
+      if (!doctrineFileWarned) {
+        console.warn(`[kb] doctrine file unreadable, skipping injection: ${(e as Error).message}`);
+        doctrineFileWarned = true;
+      }
+      return { fragment: "" };
+    }
+    return { fragment, ...(doctrineSource === "none" && !configError ? { nudge: { id: "kb:first-contact", text: buildFirstContactNudge(cwd) } } : {}) };
+  };
+  /** The view of one run, computed once for the kernel's `pinned` and `messageItems` calls (`key` = the run's `systemPromptOptions`). */
+  let lastView: { key: object; view: DoctrineView } | undefined;
+  type ProviderInput = { cwd: string; contextFiles?: ContextFile[]; key?: object };
+  const viewForRun = (input: ProviderInput): DoctrineView => {
+    if (input.key && lastView?.key === input.key) return lastView.view;
+    const view = doctrineViewOf(input.cwd, input.contextFiles);
+    if (input.key) lastView = { key: input.key, view };
+    return view;
+  };
+
+  /** True when the kernel already delivered nudge `id` as its per-turn message in this session (a `context-manager` entry whose `details.ids` holds it). */
+  const deliveredByKernel = (ctx: unknown, id: string): boolean => {
+    try {
+      const entries = (sessionManagerOf(ctx) as { getEntries?: () => unknown[] } | undefined)?.getEntries?.() ?? [];
+      return (entries as { type?: string; customType?: string; details?: { ids?: unknown } }[]).some(
+        (e) => e?.type === "custom_message" && e.customType === "context-manager" && Array.isArray(e.details?.ids) && e.details.ids.includes(id),
+      );
+    } catch {
+      return false;
+    }
+  };
+
+  /** This extension's own section text: the fragment plus the nudge, once per session. A nudge the kernel already delivered as a message (before it refused) is not repeated. */
+  const ownText = (view: DoctrineView, ctx: unknown): string => {
+    if (!view.nudge || nudgeFired) return view.fragment;
+    nudgeFired = true;
+    if (deliveredByKernel(ctx, view.nudge.id)) return view.fragment;
+    return view.fragment ? `${view.fragment}\n\n${view.nudge.text}` : view.nudge.text;
+  };
+
+  pi.on("before_agent_start", (event, ctx) => {
     const e = event as BeforeAgentStartInput | undefined;
     const opts = e?.systemPromptOptions;
     if (!opts || typeof opts !== "object") return undefined;
@@ -202,49 +506,19 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
       else delete sections[DOX_SECTION];
       return undefined;
     };
+    // The kernel owns the injection while it is `active`: the doctrine rides its `context` section, so this extension
+    // writes no section. A session whose state this extension cannot see yet (no `session_start`, kernel loaded after it)
+    // gets the providers bound here and delivers its own section, which the kernel then supersedes. A kernel loaded
+    // first has already handled this run without the providers: it injects them now (`injectLate`).
+    const route = injectionRoute(event, ctx, opts);
+    if (route === "kernel") return contribute("");
+    if (route !== "here") {
+      contribute("");
+      return route(); // the kernel's late injection: its per-turn message
+    }
     const cwd = typeof opts.cwd === "string" ? opts.cwd : process.cwd();
-
-    let doctrine: DoctrineConfig = { inject: "kb", write: false };
-    let doctrineSource: "project" | "global" | "none" = "none";
-    let configError = false;
-    try {
-      const cfg = loadConfig(cwd);
-      doctrine = cfg.doctrine;
-      doctrineSource = cfg.doctrineSource;
-    } catch (e) {
-      if (!configWarned) {
-        console.warn(`[kb] doctrine config invalid, using defaults: ${(e as Error).message}`);
-        configWarned = true;
-      }
-      configError = true;
-    }
-
-    // Legacy seeded copy in a loaded context file → no injection (no double
-    // load); offer migration instead, unless the project opted out.
-    if (hasLegacySeed(opts.contextFiles)) {
-      if (doctrine.inject === "off" || nudgeFired) return contribute("");
-      nudgeFired = true;
-      return contribute(buildMigrationNudge(cwd));
-    }
-
-    let fragment = "";
-    try {
-      fragment = buildDoctrineFragment({ inject: doctrine.inject, write: doctrine.write });
-    } catch (e) {
-      if (!doctrineFileWarned) {
-        console.warn(`[kb] doctrine file unreadable, skipping injection: ${(e as Error).message}`);
-        doctrineFileWarned = true;
-      }
-      return contribute("");
-    }
-
-    if (doctrineSource === "none" && !configError && !nudgeFired) {
-      nudgeFired = true;
-      const nudge = buildFirstContactNudge(cwd);
-      fragment = fragment ? `${fragment}\n\n${nudge}` : nudge;
-    }
-
-    return contribute(fragment);
+    const view = doctrineViewOf(cwd, opts.contextFiles);
+    return contribute(ownText(view, ctx));
   });
 
   // --- native tools (pull retrieval) ---
@@ -310,58 +584,22 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
       const limit = Number.isFinite(Number(params.limit)) ? Math.min(100, Math.max(1, Math.trunc(Number(params.limit)))) : 10;
       if (gitMode) {
         // Git scope: no docs freshness reindex, no cold-populate, `doc_type` ignored (design G9).
-        bindGitProviders(ctx);
+        bindProviders(ctx);
         const kind = ["commit", "pr", "issue"].includes(params.kind as string) ? params.kind : undefined;
         const r = await gitScope.search({ query, limit, kind, format: fmt }, { cwd });
         return { content: [{ type: "text", text: r.text }], details: r.details as Record<string, unknown> };
       }
       const docType = ["doc", "agents", "source-md"].includes(params.doc_type as string) ? params.doc_type : undefined;
-      // Freshness wait, BOUNDED (KB_FRESHNESS_BUDGET_MS) and abortable. Expiry
-      // abandons the wait, never the shared pass; a failed pass falls back to the
-      // existing index (awaitFreshness never throws). See change: bound-kb-search-freshness.
-      const fresh = await freshness(state, cwd, "always", signal);
-      if (fresh.status === "cancelled" || signal?.aborted) return cancelledResult({ hits: 0 }, fmt === "json");
-      const kb = getKb(state, cwd);
-      const { store, cfg } = kb ?? getKbOrEmpty(state, cwd);
-      if (fresh.status === "building") return textResult(fmt === "json" ? `${BUILDING_LINE}\n[]` : BUILDING_LINE, { hits: 0, stale: true });
-      // One shared mapping (design D2, fix-kb-eval-measurement-integrity).
-      // expandGraph:false + rerank:false are this tool's long-standing behaviour
-      // (never expand/rerank), now written down as explicit overrides instead of
-      // a silent omission.
-      const req: SearchRequest = {
-        op: "search",
-        dbPath: cfg.dbAbsPath,
-        query,
-        opts: { limit, docType: docType as any, ...searchOptsFromConfig(cfg, { overrides: { expandGraph: false, rerank: false } }) },
-      };
-      // No database → the empty store, in-process as before (no worker).
-      let hits: KbHit[];
-      if (kb) {
-        const out = await retrieve<KbHit[]>(req, store, signal, "kb_search");
-        if (out.kind !== "ok") return outcomeResult(out, { hits: 0 }, fmt === "json");
-        hits = out.value;
-      } else hits = runQuery(store, req) as KbHit[];
-      if (signal?.aborted) return cancelledResult({ hits: 0 }, fmt === "json");
-      // Post-search trust-verdict enrichment (arm A) — async stage OUTSIDE the
-      // store (design D10); store.search() stays sync. Labels only: ordering is
-      // byte-identical with enrichment on or off (D1). Default ON for `agents`
-      // hits; prose hits report a null verdict, never a vacuous label. Bodies
-      // come from DISK (verdict.ts bodyOf default): the store's chunks table is
-      // FTS5 — every chunk fetch is a scan, and disk is what the row says now.
-      // Guarded: a verdict failure must never break the search itself.
-      try {
-        await enrichHits(hits, { cwd, signal });
-      } catch (e) {
-        console.warn(`[kb] verdict enrichment failed: ${(e as Error).message}`);
-      }
-      if (signal?.aborted) return cancelledResult({ hits: 0 }, fmt === "json");
-      const body = fmt === "json"
-        ? JSON.stringify(hits.map((h, i) => ({ ...h, rank: i + 1 })))
-        : renderHits(hits, { leading: "rank", parentGlyph: "\u2937 ", multiline: true });
+      const r = await docsSearch({ query, limit, docType: docType as string | undefined }, { cwd, signal, owner: sessionManagerOf(ctx) });
+      const json = fmt === "json";
+      if (r.outcome !== "ok" && r.outcome !== "stale") return statusResult(r.outcome, r.status ?? "", { hits: 0 }, json);
       // Status line in the MODEL-facing text (details is rendering-only); the
       // json array stays byte-identical and remains the final line.
-      const stale = fresh.status === "stale";
-      return textResult(stale ? `${STALE_LINE}\n${body}` : body, stale ? { hits: hits.length, stale: true } : { hits: hits.length });
+      const body = json
+        ? JSON.stringify(r.hits.map((h, i) => ({ ...h, rank: i + 1 })))
+        : renderHits(r.hits, { leading: "rank", parentGlyph: "\u2937 ", multiline: true });
+      const stale = r.outcome === "stale";
+      return textResult(stale ? `${STALE_LINE}\n${body}` : body, stale ? { hits: r.hits.length, stale: true } : { hits: r.hits.length });
     },
   });
 
@@ -381,18 +619,11 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
     async execute(_id: string, params: { node: string; depth?: number }, signal: AbortSignal | undefined, _onUpdate: unknown, ctx: Ctx) {
       const cwd = ctx?.cwd ?? process.cwd();
       if (signal?.aborted) return cancelledResult({ nodes: 0 });
-      // Cold-start populate (bounded + abortable): an active-but-uninitialized KB
-      // would otherwise return empty here. A mid-walk partial index is joined and
-      // labelled too. See changes: fix-kb-neighbors-get-cold-start, bound-kb-search-freshness.
-      const fresh = await freshness(state, cwd, "if-empty", signal);
-      if (fresh.status === "cancelled" || signal?.aborted) return cancelledResult({ nodes: 0 });
-      const { store } = getKbOrEmpty(state, cwd);
-      if (fresh.status === "building") return textResult(BUILDING_LINE, { nodes: 0, stale: true });
-      const nodes = store.neighbors(params.node as string, (params.depth as number) ?? 2);
-      if (signal?.aborted) return cancelledResult({ nodes: 0 });
-      const body = JSON.stringify(nodes, null, 2);
-      const stale = fresh.status === "stale";
-      return textResult(stale ? `${STALE_LINE}\n${body}` : body, stale ? { nodes: nodes.length, stale: true } : { nodes: nodes.length });
+      const r = await docsNeighbors({ node: params.node as string, depth: params.depth }, { cwd, signal });
+      if (r.outcome !== "ok" && r.outcome !== "stale") return statusResult(r.outcome, r.status ?? "", { nodes: 0 });
+      const body = JSON.stringify(r.nodes, null, 2);
+      const stale = r.outcome === "stale";
+      return textResult(stale ? `${STALE_LINE}\n${body}` : body, stale ? { nodes: r.nodes.length, stale: true } : { nodes: r.nodes.length });
     },
   });
 
@@ -421,48 +652,29 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
       const cwd = ctx?.cwd ?? process.cwd();
       if (signal?.aborted) return cancelledResult({ found: false });
       if (params.scope === "git") {
-        bindGitProviders(ctx);
+        bindProviders(ctx);
         const r = await gitScope.get({ path: String(params.path ?? "") }, { cwd });
         return { content: [{ type: "text", text: r.text }], details: r.details as Record<string, unknown> };
       }
-      // Cold-start populate, bounded + abortable (see kb_neighbors).
-      const fresh = await freshness(state, cwd, "if-empty", signal);
-      if (fresh.status === "cancelled" || signal?.aborted) return cancelledResult({ found: false });
-      const kb = getKb(state, cwd);
-      const { store, cfg } = kb ?? getKbOrEmpty(state, cwd);
-      if (fresh.status === "building") return textResult(BUILDING_LINE, { found: false, suppressedSections: 0, stale: true });
-      // Every indexed root (remote included) via the shared resolver — the CLI
-      // `kb get` uses the same one. Collisions list candidates, never a body.
-      // See change: fix-kb-get-roots-and-guard (D1–D4).
-      const arg = String(params.path ?? "");
-      const req: FetchRequest = {
-        op: "fetch",
-        dbPath: cfg.dbAbsPath,
-        arg,
-        section: params.section,
-        hint: "pass `section`",
-        fsSources: cfg.resolvedSources.map((s) => ({ id: s.id, dir: s.dir })),
-        cwd,
-      };
-      let r: RenderedFetch;
-      if (kb) {
-        const out = await retrieve<RenderedFetch>(req, store, signal, "kb_get");
-        if (out.kind !== "ok") return outcomeResult(out, { found: false });
-        r = out.value;
-      } else r = runQuery(store, req) as RenderedFetch;
-      if (signal?.aborted) return cancelledResult({ found: false });
-      const stale = fresh.status === "stale";
-      const details: Record<string, unknown> = { found: r.found, suppressedSections: r.suppressedSections };
-      if (r.candidates !== undefined) details.candidates = r.candidates;
+      const r = await docsGet({ path: String(params.path ?? ""), section: params.section }, { cwd, signal, owner: sessionManagerOf(ctx) });
+      if (r.outcome === "building") return textResult(r.status ?? "", { found: false, suppressedSections: 0, stale: true });
+      if (!r.rendered) return statusResult(r.outcome as "cancelled" | "timeout" | "failed", r.status ?? "", { found: false });
+      const stale = r.outcome === "stale";
+      const details: Record<string, unknown> = { found: r.rendered.found, suppressedSections: r.rendered.suppressedSections };
+      if (r.rendered.candidates !== undefined) details.candidates = r.rendered.candidates;
       if (stale) details.stale = true;
-      return textResult(stale ? `${STALE_LINE}\n${r.text}` : r.text, details);
+      return textResult(stale ? `${STALE_LINE}\n${r.rendered.text}` : r.rendered.text, details);
     },
   });
 
-  // --- tool_call hook: opt-in push mode surfaces nearest AGENTS.md (2b.5) ---
+  // --- hook bodies. One function per job; the subscriptions at the end of the factory run
+  // them here, or the kernel dispatches them as chassis consumers (see `runsHere`). ---
 
-  if (dirAgentsPush) {
-    pi.on("tool_call", async (event, ctx) => {
+  // --- tool_call body: opt-in push mode surfaces nearest AGENTS.md (2b.5) ---
+
+  const pushAgents = async (event: unknown, ctx: unknown): Promise<void> => {
+    if (!dirAgentsPush) return;
+    {
       const toolName = (event as { toolName?: string }).toolName;
       if (!WRITE_TOOLS.has(toolName ?? "")) return;
       const p = (event as { input?: { path?: string } }).input?.path;
@@ -478,25 +690,41 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
           { deliverAs: "steer", triggerTurn: false },
         );
       } catch { /* */ }
-    });
-  }
+    }
+  };
 
-  // --- search guard (arm B): OWN tool_call hook — the push-mode hook above is
+  // --- search guard (arm B): its OWN body — the push-mode body above is
   // gated inside dirAgentsPush and is deliberately NOT reused (task 5.2). Fed
   // exactly once per invocation, HERE; tool_result never double-counts.
 
-  pi.on("tool_call", async (event, ctx) => {
-    const toolName = (event as { toolName?: string }).toolName ?? "";
-    let input = (event as { input?: GuardInput }).input;
+  /** True when `ctx`'s kernel is active and the registered `name` is the kernel's own (task 6.6). */
+  const ownsKernelTool = (ctx: unknown) => (name: string): boolean => {
+    try {
+      return registryOf()?.resolveState?.(ctx) === "active" && slotOf(ctx)?.ownsTool?.(name) === true;
+    } catch {
+      return false;
+    }
+  };
+
+  /** The guard's input for one call, with the per-call predicates the guard cannot build itself. */
+  const guardInputFor = (toolName: string, input: GuardInput | undefined, ctx: unknown): GuardInput | undefined => {
     // Markdown-read detection (D5): a cwd-aware indexed-path predicate rides on
     // the input; any store error degrades to "not counted" inside the guard.
     if (toolName === "bash" && input && typeof input === "object") {
       const cwd = (ctx as { cwd?: string } | undefined)?.cwd ?? process.cwd();
-      input = { ...input, isIndexedPath: (a: string) => {
+      return { ...input, isIndexedPath: (a: string) => {
         const { store, cfg } = getKbOrEmpty(state, cwd);
         return indexedPathPredicate(cwd, store, cfg.resolvedSources)(a);
       } };
     }
+    // context_search / context_get reset only when they are the kernel's own registration (E21).
+    if (toolName === "context_search" || toolName === "context_get") return { ...(input ?? {}), ownsContextTool: ownsKernelTool(ctx) };
+    return input;
+  };
+
+  const noteToolCall = async (event: unknown, ctx: unknown) => {
+    const toolName = (event as { toolName?: string }).toolName ?? "";
+    const input = guardInputFor(toolName, (event as { input?: GuardInput }).input, ctx);
     const v = guardNoteSafe(guard, toolName, input);
     if (!v) return;
     if (typeof v === "string") {
@@ -505,9 +733,9 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
       return;
     }
     return v; // { block: true, reason } — tool_call is the only hook that blocks
-  });
+  };
 
-  pi.on("tool_result", async (event) => {
+  const prependGuardWarning = async (event: unknown) => {
     try {
       const id = (event as { toolCallId?: string }).toolCallId;
       const warn = id ? pendingGuardWarnings.get(id) : undefined;
@@ -519,11 +747,11 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
     } catch {
       return undefined; // degrade silently (X1): result untouched
     }
-  });
+  };
 
-  pi.on("turn_start", async () => {
+  const tickGuard = async (): Promise<void> => {
     guard?.tickTurn(); // D9: the pause clock ticks once per model turn
-  });
+  };
 
   // --- kb_guard_pause: agent self-service suspension (D9, task 5.4) ---
 
@@ -548,9 +776,9 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
     },
   });
 
-  // --- tool_result hook: Job 1 (reindex) + Job 2 (DOX nudge) ---
+  // --- tool_result body: Job 1 (reindex) + Job 2 (DOX nudge) + the forge-command hint ---
 
-  pi.on("tool_result", async (event, ctx) => {
+  const afterWrite = async (event: unknown, ctx: unknown): Promise<void> => {
     const toolName = (event as { toolName?: string }).toolName;
     if (!WRITE_TOOLS.has(toolName ?? "")) return;
     const input = (event as { input?: { path?: string; command?: string } }).input;
@@ -587,14 +815,237 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
         } catch (e) { console.warn(`[kb] nudge send failed: ${(e as Error).message}`); }
       }
     }
+  };
+
+  const onToolCall = async (event: unknown, ctx: unknown) => {
+    await pushAgents(event, ctx);
+    return noteToolCall(event, ctx);
+  };
+  const onToolResult = async (event: unknown, ctx: unknown) => {
+    const warned = await prependGuardWarning(event);
+    try {
+      await afterWrite(event, ctx);
+    } catch (e) {
+      console.warn(`[kb] tool_result job failed: ${(e as Error).message}`);
+    }
+    return warned;
+  };
+
+  // --- registry: providers, consumers, and the per-event handoff (change: context-manager-kernel, task 6.6) ---
+
+  const slotOf = (ctx: unknown): SlotLike | undefined => {
+    const reg = registryOf();
+    const sm = sessionManagerOf(ctx);
+    if (!reg || !sm) return undefined;
+    return reg.slot ? reg.slot(sm) : reg.slots instanceof WeakMap ? reg.slots.get(sm) : undefined;
+  };
+
+  /** The git search provider: `kb_search`'s git branch with the kernel's bounds (probe cap, worker retrieval, the call's signal); never throws. */
+  const gitSearch = async (args: Parameters<typeof gitScope.search>[0], c: { cwd: string; signal?: AbortSignal; owner?: object }): Promise<GitProviderResult> => {
+    try {
+      let probeTimeoutMs: number | undefined;
+      try {
+        probeTimeoutMs = Math.floor(loadConfig(c.cwd).git.searchWaitMs / 4);
+      } catch { /* defaults: the scope keeps its own probe cap */ }
+      const retrieve: NonNullable<GitSearchOptions["retrieve"]> = (req, signal) =>
+        queryWorkerHost().run<KbHit[]>(req, {
+          signal,
+          label: "context_search",
+          workerOnly: true,
+          ...(c.owner ? { owner: c.owner } : {}),
+          timeoutMs: resolveQueryTimeoutMs(process.env.KB_QUERY_TIMEOUT_MS),
+        });
+      const r = await gitScope.search(args, { cwd: c.cwd }, { signal: c.signal, retrieve, probeTimeoutMs });
+      if (r.retrieval) {
+        const line = outcomeLine(r.retrieval);
+        return { outcome: line.outcome, text: line.status, details: { untrusted: true, hits: 0 } };
+      }
+      return { outcome: r.text.startsWith("(git scope unavailable:") ? "failed" : "ok", text: r.text, details: r.details };
+    } catch (e) {
+      return { outcome: "failed", text: `kb: retrieval failed (git provider error: ${(e as Error).message})`, details: { untrusted: true, hits: 0 } };
+    }
+  };
+
+  /** The git fetch provider: `kb_get`'s git branch (refresh and comments included) with the call's signal and the probe cap of {@link gitSearch}. */
+  const gitGet = (args: Parameters<typeof gitScope.get>[0], c: { cwd: string; signal?: AbortSignal }): ReturnType<typeof gitScope.get> => {
+    let probeTimeoutMs: number | undefined;
+    try {
+      probeTimeoutMs = Math.floor(loadConfig(c.cwd).git.searchWaitMs / 4);
+    } catch { /* defaults: the scope keeps its own probe cap */ }
+    return gitScope.get(args, { cwd: c.cwd }, { signal: c.signal, probeTimeoutMs });
+  };
+
+  /** The git scope state for `/context status`: read-only (no refresh, no lease), the chunk count read in the worker, the search call's probe cap; never throws. */
+  const gitCounts = async (c: { cwd: string; signal?: AbortSignal; owner?: object }): Promise<GitCounts> => {
+    try {
+      let probeTimeoutMs: number | undefined;
+      try {
+        probeTimeoutMs = Math.floor(loadConfig(c.cwd).git.searchWaitMs / 4);
+      } catch { /* defaults: the scope keeps its own probe cap */ }
+      return await gitScope.counts({ cwd: c.cwd }, {
+        signal: c.signal,
+        probeTimeoutMs,
+        retrieve: (req, signal) =>
+          queryWorkerHost().run<{ chunks: number }>(req, {
+            signal,
+            label: "context_status",
+            workerOnly: true,
+            ...(c.owner ? { owner: c.owner } : {}),
+            timeoutMs: resolveQueryTimeoutMs(process.env.KB_QUERY_TIMEOUT_MS),
+          }),
+      });
+    } catch {
+      return { state: "unavailable" };
+    }
+  };
+
+  /** Bind the providers into this session's slot (replace-by-owner); a no-op without a registry. */
+  const bindProviders = (ctx: unknown): SlotLike | undefined => {
+    try {
+      const slot = slotOf(ctx);
+      const sm = sessionManagerOf(ctx);
+      if (!slot || !sm) return undefined;
+      const failed = (scope: string, e: unknown) => `kb: retrieval failed (${scope} provider error: ${(e as Error).message})`;
+      // Docs providers never throw and always run worker-only for the calling session (K4, K6.2).
+      const docs = (c: DocsCallOptions): DocsCallOptions => ({ ...c, owner: c.owner ?? sm, workerOnly: true });
+      (slot.providers ??= {})[OWNER] = {
+        // Doctrine content provider (K5): the kernel injects what these return while it is `active`. `supersedes`: when the
+        // kernel pins, it removes this extension's own earlier `dox_doctrine` of the same run (written while the state was unknown).
+        supersedes: [DOX_SECTION],
+        pinned: (input: ProviderInput): string => viewForRun(input).fragment,
+        messageItems: (input: ProviderInput): { id: string; kind: "onboarding"; text: string }[] => {
+          const nudge = viewForRun(input).nudge;
+          return nudge ? [{ ...nudge, kind: "onboarding" }] : [];
+        },
+        gitSearch: (args: Parameters<typeof gitScope.search>[0], c: { cwd: string; signal?: AbortSignal; owner?: object }) => gitSearch(args, { ...c, owner: c.owner ?? sm }),
+        // `kb_get`'s code path with the call's signal and the search's probe cap (K6.2, K10)
+        gitGet: (args: Parameters<typeof gitScope.get>[0], c: { cwd: string; signal?: AbortSignal }) => gitGet(args, c),
+        gitCounts: (c: { cwd: string; signal?: AbortSignal; owner?: object }) => gitCounts({ ...c, owner: c.owner ?? sm }),
+        docsSearch: async (args: Parameters<typeof docsSearch>[0], c: Parameters<typeof docsSearch>[1]): Promise<DocsSearchResult> => {
+          try {
+            return await docsSearch(args, { ...c, ...docs(c) });
+          } catch (e) {
+            return { outcome: "failed", hits: [], status: failed("docs", e) };
+          }
+        },
+        docsGet: async (args: Parameters<typeof docsGet>[0], c: DocsCallOptions): Promise<DocsGetResult> => {
+          try {
+            return await docsGet(args, docs(c));
+          } catch (e) {
+            return { outcome: "failed", status: failed("docs", e) };
+          }
+        },
+        docsCounts: async (c: DocsCallOptions): Promise<DocsCountsResult> => {
+          try {
+            return await docsCounts(docs(c));
+          } catch {
+            return { outcome: "failed", chunks: 0 };
+          }
+        },
+        docsNeighbors: async (args: Parameters<typeof docsNeighbors>[0], c: DocsCallOptions): Promise<DocsNeighborsResult> => {
+          try {
+            return await docsNeighbors(args, docs(c));
+          } catch (e) {
+            return { outcome: "failed", nodes: [], status: failed("docs", e) };
+          }
+        },
+      };
+      return slot;
+    } catch {
+      return undefined; // binding is advisory
+    }
+  };
+
+  /** This extension's bodies as chassis consumers (the forge-command hint matcher rides inside `onToolResult`). */
+  const consumers: ChassisConsumer[] = [
+    { hook: "tool_call", order: 10, fn: onToolCall },
+    { hook: "tool_result", order: 10, fn: onToolResult },
+    { hook: "turn_start", order: 10, fn: tickGuard },
+  ];
+  const boundSlots = new WeakSet<object>();
+  /** Announced to a kernel loaded first: this extension may bind in the run's own `before_agent_start`, so the kernel holds a cue-only first message for the onboarding. */
+  let unexpectLate: (() => void) | undefined;
+  try {
+    unexpectLate = registryOf()?.expectLate?.(OWNER);
+  } catch { /* advisory */ }
+  /** Bind providers and consumers; `during` is the event being handled, which this extension then handles itself. */
+  const bindAll = (ctx: unknown, during?: object): void => {
+    const slot = bindProviders(ctx);
+    const sm = sessionManagerOf(ctx);
+    const reg = registryOf();
+    if (!slot || !sm || !reg?.bindConsumers) return;
+    try {
+      reg.bindConsumers(sm, OWNER, consumers, during);
+      boundSlots.add(slot);
+    } catch { /* binding is advisory */ }
+  };
+
+  /**
+   * True when this extension runs the event's body now: no registry, the kernel is not `active`, or the
+   * kernel is active but has none of this extension's entries yet (bind them, handle this event here;
+   * the kernel dispatches from the next event). False when the kernel dispatches the bound bodies.
+   */
+  const runsHere = (event: unknown, ctx: unknown, epochKey?: object): boolean => {
+    const reg = registryOf();
+    if (!reg?.resolveState || !sessionManagerOf(ctx)) return true;
+    let state: ReturnType<NonNullable<RegistryLike["resolveState"]>>;
+    try {
+      state = reg.resolveState(ctx, epochKey);
+    } catch {
+      return true;
+    }
+    if (state !== "active") return true;
+    const slot = slotOf(ctx);
+    if (slot && boundSlots.has(slot)) return false;
+    bindAll(ctx, event && typeof event === "object" ? event : undefined);
+    return true;
+  };
+
+  /**
+   * Who delivers the doctrine for this run: `"here"` (no registry, the kernel is not `active`, its state is not
+   * known yet, or it predates `injectLate`), `"kernel"` (it handles the run with the providers already bound), or a
+   * function running the kernel's late injection (this extension just bound into a run the kernel had handled).
+   */
+  const stateOrFailed = (resolve: NonNullable<RegistryLike["resolveState"]>, ctx: unknown, key: object): ReturnType<typeof resolve> | "failed" => {
+    try {
+      return resolve(ctx, key);
+    } catch {
+      return "failed";
+    }
+  };
+  const injectionRoute = (event: unknown, ctx: unknown, opts: object): "here" | "kernel" | (() => unknown) => {
+    const reg = registryOf();
+    if (!reg?.resolveState || !sessionManagerOf(ctx)) return "here";
+    const state = stateOrFailed(reg.resolveState, ctx, opts);
+    if (state === undefined) bindProviders(ctx); // the kernel resolves the state after this handler: it will find the providers
+    if (state !== "active") return "here";
+    const slot = slotOf(ctx);
+    if (slot && boundSlots.has(slot)) return "kernel";
+    bindAll(ctx, event && typeof event === "object" ? event : undefined);
+    const late = reg.injectLate;
+    return late ? () => late(ctx, event as Record<string, unknown>, OWNER) : "here";
+  };
+
+  pi.on("tool_call", async (event, ctx) => (runsHere(event, ctx) ? onToolCall(event, ctx) : undefined));
+  pi.on("tool_result", async (event, ctx) => (runsHere(event, ctx) ? onToolResult(event, ctx) : undefined));
+  pi.on("turn_start", async (event, ctx) => {
+    if (runsHere(event, ctx, event && typeof event === "object" ? event : undefined)) await tickGuard();
   });
 
-  pi.on("session_start", async (_event, ctx) => {
-    bindGitProviders(ctx); // binds only (registration, not context work)
+  pi.on("session_start", async (event, ctx) => {
+    bindAll(ctx, event && typeof event === "object" ? event : undefined); // binds only (registration, not context work)
   });
 
-  pi.on("session_shutdown", async () => {
-    queryWorkerHost().shutdown();
+  pi.on("session_shutdown", async (_event, ctx) => {
+    try {
+      unexpectLate?.();
+    } catch { /* advisory */ }
+    // Cancel only THIS session's queued and in-flight worker requests: an in-process child ending must not
+    // cancel its parent's queries (K4). A context with no session identity (embedders, bare tests) has no
+    // owner to release, so it keeps the process-wide `shutdown()`. See change: context-manager-kernel (8.0e).
+    const owner = sessionManagerOf(ctx);
+    if (owner) queryWorkerHost().release(owner);
+    else queryWorkerHost().shutdown();
     closeKb(state);
     await gitScope.shutdown(); // aborts background git-scope work, releases the lease
   });

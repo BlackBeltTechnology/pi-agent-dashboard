@@ -1,11 +1,14 @@
 // before_agent_start hook wiring (change: inject-dox-doctrine-and-describe,
-// test-plan #E18–#E21, #X1, #X2; #P1 lives in doctrine-hook.budget.test.ts). Fake pi captures the registered handler;
+// test-plan #E18–#E21, #X1, #X2; #P1, #P4 live in doctrine-hook.budget.test.ts). Fake pi captures the registered handler;
 // temp cwd + isolated HOME give deterministic config resolution.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DOX_DELIMITER } from "../doctrine.js";
+import { createFakePi, type FakeExtension } from "../../../context-manager/src/__tests__/helpers/fake-pi.js";
+import { REGISTRY_KEY } from "../../../context-manager/src/registry.js";
+import { buildMigrationNudge, DOX_DELIMITER } from "../doctrine.js";
 import { type HookEnv, loadHook, loadHooks, promptOf, setupHookEnv, teardownHookEnv, writeProjectConfig } from "./helpers/doctrine-hook-harness.js";
+import { type KernelState, kernelRig, LEGACY_SEED, setFlag } from "./helpers/kernel-rig.js";
 
 let cwd: string;
 let env: HookEnv;
@@ -101,6 +104,106 @@ describe("X2: unreadable doctrine file", () => {
     } finally {
       warn.mockRestore();
     }
+  });
+});
+
+// --- doctrine delivery under the kernel (test-plan #E20; #P4 lives in doctrine-hook.budget.test.ts) ---
+// See change: context-manager-kernel (tasks 7.7, 7.8). Rig helpers: helpers/kernel-rig.ts.
+interface Turn {
+  section: string | undefined;
+  context: string | undefined;
+  messages: { customType?: string; content?: string; display?: boolean }[];
+  warns: string[];
+}
+
+/** One prompt through the fake pi for a state/seed/readable cell. */
+async function oneTurn(state: KernelState, seed: boolean, readable: boolean, extensions = kernelRig(state)): Promise<Turn> {
+  setFlag(state, env);
+  if (!readable) process.env.KB_DOCTRINE_PATH = join(cwd, "does-not-exist.md");
+  delete (globalThis as Record<symbol, unknown>)[REGISTRY_KEY]; // a fresh registry per cell
+  writeProject({ doctrine: { inject: "kb" } });
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const fake = createFakePi({ cwd, extensions });
+    await fake.start();
+    const turn = await fake.beforeAgentStart({ messageType: "user", prompt: "hi" }, seed ? { contextFiles: LEGACY_SEED } : {});
+    expect(fake.errors).toEqual([]);
+    return {
+      section: turn.systemPromptOptions.sections.dox_doctrine,
+      context: turn.systemPromptOptions.sections.context,
+      messages: turn.messages as Turn["messages"],
+      warns: warn.mock.calls.map((c) => String(c[0])).filter((l) => l.startsWith("[kb]")),
+    };
+  } finally {
+    warn.mockRestore();
+  }
+}
+
+describe("E20: doctrine delivery under the kernel — one injection owner", () => {
+  const prevFlag = process.env.PI_CONTEXT_MANAGER;
+  afterEach(() => {
+    delete (globalThis as Record<symbol, unknown>)[REGISTRY_KEY];
+    if (prevFlag === undefined) delete process.env.PI_CONTEXT_MANAGER;
+    else process.env.PI_CONTEXT_MANAGER = prevFlag;
+  });
+
+  for (const seed of [false, true]) {
+    for (const readable of [true, false]) {
+      const cell = `seed ${seed ? "present" : "absent"}, doctrine ${readable ? "readable" : "unreadable"}`;
+
+      it(`active, ${cell}`, async () => {
+        const t = await oneTurn("active", seed, readable);
+        expect(t.section).toBeUndefined(); // kb-extension never writes dox_doctrine while active
+        if (seed) {
+          expect(t.context).toBeUndefined(); // no pinned doctrine
+          expect(t.messages).toHaveLength(1);
+          expect(t.messages[0]).toMatchObject({ customType: "context-manager", content: buildMigrationNudge(cwd), display: true });
+          expect(t.warns).toEqual([]); // the seeded path never reads the doctrine file
+        } else if (readable) {
+          expect(t.context?.split(DOX_DELIMITER)).toHaveLength(2); // exactly one fragment, inside the context section
+          expect(t.messages).toEqual([]);
+          expect(t.warns).toEqual([]);
+        } else {
+          expect(t.context).toBeUndefined();
+          expect(t.messages).toEqual([]); // no doctrine, no nudge
+          expect(t.warns).toHaveLength(1); // one [kb] warn
+        }
+      });
+
+      for (const state of ["refused", "disabled", "absent"] as const) {
+        it(`${state}, ${cell}: kb-extension's own section, byte-equal to a no-kernel run`, async () => {
+          const t = await oneTurn(state, seed, readable);
+          const baseline = await oneTurn("absent", seed, readable);
+          expect(t.section).toBe(baseline.section);
+          expect(t.context).toBeUndefined();
+          expect(t.messages).toEqual([]);
+          expect(t.warns).toEqual(baseline.warns);
+          if (seed) expect(t.section).toBe(buildMigrationNudge(cwd));
+          else if (readable) expect(t.section?.split(DOX_DELIMITER)).toHaveLength(2);
+          else expect(t.section).toBeUndefined();
+        });
+      }
+    }
+  }
+
+  it("active: kb-extension's own before_agent_start wrote no section, in either load order", async () => {
+    setFlag("active", env);
+    writeProject({ doctrine: { inject: "kb" } });
+    const [kernel, kb] = kernelRig("active");
+    const seen: (string | undefined)[] = [];
+    const observer: FakeExtension = {
+      name: "observer",
+      factory: (pi) =>
+        (pi as unknown as { on(e: string, fn: (ev: { systemPromptOptions: { sections: Record<string, string> } }) => void): void }).on("before_agent_start", (ev) => {
+          seen.push(ev.systemPromptOptions.sections.dox_doctrine);
+        }),
+    };
+    // kb → observer → kernel: at the observer, only kb has run
+    const fake = createFakePi({ cwd, extensions: [kb, observer, kernel] });
+    await fake.start();
+    const turn = await fake.beforeAgentStart({ messageType: "user", prompt: "hi" });
+    expect(seen).toEqual([undefined]);
+    expect(turn.systemPromptOptions.sections.context).toContain(DOX_DELIMITER);
   });
 });
 

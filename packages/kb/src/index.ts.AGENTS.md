@@ -1,3 +1,8 @@
 # index.ts — index
 
 Public API barrel for @blackbelt-technology/pi-dashboard-kb. Exports `renderHits` + `RenderOpts`; exports `searchOptsFromConfig` + `SearchOptsOverrides` (shared ranking-option mapping, See change: fix-kb-eval-measurement-integrity). Exports `KbUntrustedSourceError`. See change: improve-kb-settings-sources-and-search. Re-exports `createGitScope`/`GitScope` + `GitConfig`/`ForgeKind`. See change: add-kb-git-forge-scope. Exports gate + install API (`indexOptionsFromConfig`, `indexOptionsHash`, `sourceGateIsStale`, `stampSource`, `stampPass`, `runIndexAtomic`, `installIndex`, `isFirstIndexLive`, `BUILDING_LINE`, `headingNodeName`). See change: fix-kb-index-integrity. Exports `beginForcedSource`, `runningEngine`, `findMainCheckout`, `seedOptionsFromConfig`, types `SeedOptions`/`SeedSkipReason`/`MainCheckout`. See change: add-kb-worktree-seed. Exports `buildFetchRoots`/`resolveFetch`/`renderFetch` + `FetchResult`/`FetchRoot`/`FetchStore`/`RenderedFetch`. See change: fix-kb-get-roots-and-guard. Exports the omni surface: `SqliteVectorStore`/`VectorStore` types, `HttpEmbedder`/`Embedder` types, `embedUnits`, `hybridSearch` + helpers, `OmniConfig`/`EmbedUnit`/`DenseCandidate`/`OmniSearchOpts`. See change: add-omni-embedding-retrieval.
+
+Exports the shared query-worker host (`queryWorkerHost`, `setQueryWorkerHost`, `QueryOutcome` + request types, `NeighborsRequest`, `GitSearchOptions`); singleton on a `globalThis` `Symbol.for` key. See change: context-manager-kernel.
+
+Exports type `NeighborsRead` (result of the worker `neighbors` `ref` variant). See change: context-manager-kernel (review r3 B6).
+Exports `GitCounts`, `GitCountsOptions` (git scope read-only state). See change: context-manager-kernel.

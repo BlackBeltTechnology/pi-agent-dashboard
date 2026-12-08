@@ -3,8 +3,9 @@
 // better-sqlite3 is a drop-in fallback behind the same KbStore interface.
 
 import { mkdirSync, statSync, unlinkSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { pathToFileURL } from "node:url";
 import type { Chunk, FileState, Filter, GraphEdge, GraphNode, KbEdgeDecl, KbHit, KbStore, RawDb, SearchOpts, StorePropertyRow } from "./types.js";
 
 /** Bump when the frontmatter structural schema/behavior changes so an existing
@@ -131,7 +132,10 @@ export class SqliteFtsStore implements KbStore {
     this.dbPath = dbPath;
     this.existingOnly = opts.existingOnly === true;
     if (!opts.existingOnly && dbPath !== ":memory:") mkdirSync(dirname(dbPath), { recursive: true });
-    this.db = new DatabaseSync(dbPath);
+    // an existing-only handle is opened `mode=rw` (a URI): SQLite fails with SQLITE_CANTOPEN instead of CREATING an empty
+    // schema-less file when the path vanished between the caller's stat and this open (a plain open would create it).
+    // A read-write (not `readOnly`) handle is kept on purpose — see `openExisting`.
+    this.db = new DatabaseSync(opts.existingOnly && dbPath !== ":memory:" ? `${pathToFileURL(resolve(dbPath)).href}?mode=rw` : dbPath);
     if (!opts.existingOnly) this.db.exec("PRAGMA journal_mode=WAL");
     // Let a concurrent reader (e.g. `/stats` during a reindex) wait briefly for a
     // batch's write lock instead of failing with SQLITE_BUSY. See change:
@@ -144,14 +148,32 @@ export class SqliteFtsStore implements KbStore {
    * A read-write handle is used on purpose: a `readOnly` connection cannot
    * create the WAL `-shm` sidecar once the writer checkpointed and removed it
    * (SQLITE_CANTOPEN). Callers must only issue SELECTs.
+   *
+   * One bounded reopen: a worktree can be removed and re-created under the shared query worker, so an open
+   * that fails is followed by one more stat. Absent or 0 bytes → null; otherwise exactly one more open, whose
+   * failure is rethrown. Seam (tests): `beforeOpen(attempt)` runs before each open (attempt 1, 2),
+   * `afterOpenFailed()` after a failed open, before the second stat.
+   * See change: context-manager-kernel (review r10 B2).
    */
-  static openExisting(dbPath: string): SqliteFtsStore | null {
+  static openExisting(dbPath: string, seam: { beforeOpen?: (attempt: number) => void; afterOpenFailed?: () => void } = {}): SqliteFtsStore | null {
+    const present = (): boolean => {
+      try {
+        return statSync(dbPath).size > 0;
+      } catch {
+        return false;
+      }
+    };
+    if (!present()) return null;
+    seam.beforeOpen?.(1); // test seam: the path changes between the final stat and the open
     try {
-      if (statSync(dbPath).size === 0) return null;
+      return new SqliteFtsStore(dbPath, { existingOnly: true });
     } catch {
-      return null;
+      // the open refuses to create the file, so a vanished path fails here; it may exist again by now
     }
-    return new SqliteFtsStore(dbPath, { existingOnly: true });
+    seam.afterOpenFailed?.();
+    if (!present()) return null; // still absent (or empty): the absent-db outcome
+    seam.beforeOpen?.(2);
+    return new SqliteFtsStore(dbPath, { existingOnly: true }); // a failure now is real: rethrown
   }
 
   /** True when `chunks` exists with the current column set (`start_line`). Read-only probe. */
@@ -226,6 +248,21 @@ export class SqliteFtsStore implements KbStore {
         this.db.exec("ROLLBACK");
       } catch { /* the failing statement may have already ended the txn */ }
       throw e;
+    }
+  }
+  /** Run a synchronous `fn` inside ONE deferred read transaction: in WAL mode the first read pins a snapshot, so every
+   *  read of `fn` sees one index version even when a writer commits meanwhile. Always ended in `finally`; never held
+   *  across an await. Nested (a transaction already open on this connection) → `fn` runs inside it.
+   *  See change: context-manager-kernel (review r7 B2). */
+  snapshot<T>(fn: () => T): T {
+    if ((this.db as unknown as { isTransaction?: boolean }).isTransaction) return fn();
+    this.db.exec("BEGIN");
+    try {
+      return fn();
+    } finally {
+      try {
+        this.db.exec("ROLLBACK");
+      } catch { /* the transaction already ended */ }
     }
   }
   /** Plain (non-transactional) read access to the raw connection. */
@@ -316,20 +353,25 @@ export class SqliteFtsStore implements KbStore {
    *  `item_rows`, incl. the `:meta` chunk), its heading nodes, edges sourced at its
    *  file/heading nodes, properties and file state. Its FILE node is kept (so edges
    *  from OTHER files that point at it survive a re-chunk); see `demoteNode` for a
-   *  deleted file. See change: fix-kb-index-integrity (D4, D5). */
-  deleteByPath(root: string, path: string) {
+   *  deleted file. `keepGraph` leaves the path-keyed graph rows (edges, heading nodes) alone: they
+   *  are shared with a surviving root's file at the same relative path (`dropRoot`).
+   *  See changes: fix-kb-index-integrity (D4, D5), context-manager-kernel. */
+  deleteByPath(root: string, path: string, keepGraph = false) {
     this.dfCache.clear();
     // verify-before-delete: a reused rowid now holding another file's chunk is never deleted.
     for (const r of this.prep("SELECT rid FROM item_rows WHERE root=? AND path=?").all(root, path) as Array<{ rid: number }>) {
       this.prep("DELETE FROM chunks WHERE rowid=? AND root=? AND path=?").run(r.rid, root, path);
     }
     this.prep("DELETE FROM item_rows WHERE root=? AND path=?").run(root, path);
-    // Built-in outbound edges are name-keyed; kb-plane edges go only through their declarations (below).
-    // Two index-driven statements (an OR across src/dst with a rel filter defeats idx_edges_src/dst).
-    this.prep(`DELETE FROM edges WHERE src IN (SELECT id FROM nodes WHERE (type='file' AND name=?1) OR (type='heading' AND path=?1)) AND rel IN ('child_of','links_to','references','has_tag')`).run(path);
-    this.prep(`DELETE FROM edges WHERE dst IN (SELECT id FROM nodes WHERE type='heading' AND path=?1) AND rel IN ('child_of','links_to','references','has_tag')`).run(path);
+    // kb-plane edges go only through their declarations: always this root's own (never shared across roots).
     this.deleteDecls(root, path);
-    this.prep("DELETE FROM nodes WHERE type='heading' AND path=?").run(path);
+    if (!keepGraph) {
+      // Built-in outbound edges are name-keyed. Two index-driven statements (an OR across src/dst with a rel
+      // filter defeats idx_edges_src/dst).
+      this.prep(`DELETE FROM edges WHERE src IN (SELECT id FROM nodes WHERE (type='file' AND name=?1) OR (type='heading' AND path=?1)) AND rel IN ('child_of','links_to','references','has_tag')`).run(path);
+      this.prep(`DELETE FROM edges WHERE dst IN (SELECT id FROM nodes WHERE type='heading' AND path=?1) AND rel IN ('child_of','links_to','references','has_tag')`).run(path);
+      this.prep("DELETE FROM nodes WHERE type='heading' AND path=?").run(path);
+    }
     this.prep("DELETE FROM properties WHERE root=? AND path=?").run(root, path);
     this.prep("DELETE FROM files WHERE root=? AND path=?").run(root, path);
   }
@@ -450,11 +492,23 @@ export class SqliteFtsStore implements KbStore {
     return [...out];
   }
 
+  /** A path vanished from `root`: delete its rows there. Graph rows are keyed by relative path, so a path a
+   *  surviving root also owns keeps them and that root's file state is invalidated (its next walk re-extracts
+   *  the graph from its own content); otherwise the file node is demoted to a placeholder.
+   *  See change: context-manager-kernel. */
+  dropGonePath(root: string, path: string): void {
+    const shared = this.prep("SELECT 1 FROM files WHERE path=? AND root<>? UNION ALL SELECT 1 FROM item_rows WHERE path=? AND root<>? LIMIT 1").get(path, root, path, root);
+    this.deleteByPath(root, path, !!shared);
+    if (shared) this.prep("UPDATE files SET mtime_ms=-1, sha256='' WHERE path=? AND root<>?").run(path, root);
+    else this.demoteNode(path);
+  }
+
   /** Remove every row a source `root` owns, in one transaction: per-path rows via `deleteByPath`
    *  (chunks, heading nodes, owned edges, properties, file state), the file node demoted to a
    *  placeholder (inbound links keep their target), its `gate:`/`engine:` records, then the
-   *  unreferenced path-less nodes. Needs a complete `item_rows` (`reconcileChunkMap`). A path
-   *  shared with another root loses that root's graph rows too (known limitation).
+   *  unreferenced path-less nodes. Needs a complete `item_rows` (`reconcileChunkMap`). Graph rows are
+   *  keyed by relative path: a path a surviving root also owns keeps them, and that root's file state is
+   *  invalidated so its next walk re-extracts the graph from its own content.
    *  See change: add-kb-worktree-seed (D3). */
   dropRoot(root: string): void {
     this.immediate(() => {
@@ -462,10 +516,7 @@ export class SqliteFtsStore implements KbStore {
       for (const sql of ["SELECT path FROM files WHERE root=?", "SELECT DISTINCT path FROM item_rows WHERE root=?", "SELECT DISTINCT path FROM properties WHERE root=?", "SELECT DISTINCT path FROM graph_decls WHERE root=?"]) {
         for (const r of this.prep(sql).all(root) as Array<{ path: string }>) paths.add(r.path);
       }
-      for (const p of paths) {
-        this.deleteByPath(root, p);
-        this.demoteNode(p);
-      }
+      for (const p of paths) this.dropGonePath(root, p);
       this.prep("DELETE FROM kb_meta WHERE k=? OR k=?").run(`gate:${root}`, `engine:${root}`);
       this.sweepPlaceholders();
     });
@@ -641,6 +692,12 @@ export class SqliteFtsStore implements KbStore {
       if (opts.pathPrefix?.length) {
         where.push(`(${opts.pathPrefix.map(() => "path LIKE ? ESCAPE '\\'").join(" OR ")})`);
         args.push(...opts.pathPrefix.map((p) => `${p.replace(/[\\%_]/g, "\\$&")}%`));
+      }
+      // excluded (root, prefix) pairs pushed into SQL, like `pathPrefix`; absent/empty → no clause
+      for (const ex of opts.excludePaths ?? []) {
+        // `instr` is exact: case-sensitive and wildcard-free (`LIKE` folds ASCII case, so `lessons/` would also hide `Lessons/`)
+        where.push("NOT (root = ? AND instr(path, ?) = 1)");
+        args.push(ex.root, ex.pathPrefix);
       }
       // structured facet filters (opt-in; absent → no clause → identical query)
       const ff = buildFilterClauses(opts.filters, "chunks");
@@ -923,6 +980,11 @@ export class SqliteFtsStore implements KbStore {
     if (rel) params.push(rel);
     params.push(...seeds);
     return (this.db.prepare(sql).all(...(params as any[])) as any[]).map((r) => ({ type: r.type, name: r.name, path: r.path }));
+  }
+  /** One graph node row by its (type, name) identity, or null. See change: context-manager-kernel. */
+  getNode(type: GraphNode["type"], name: string): GraphNode | null {
+    const r = this.prep("SELECT type, name, path FROM nodes WHERE type=? AND name=?").get(type, name) as GraphNode | undefined;
+    return r ? { type: r.type, name: r.name, path: r.path } : null;
   }
   backlinks(node: string, rel?: string): GraphNode[] {
     const targets = this.resolveNodeIds(node);

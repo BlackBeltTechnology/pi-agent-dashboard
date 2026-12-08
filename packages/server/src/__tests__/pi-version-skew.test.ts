@@ -292,7 +292,8 @@ describe("pi pin block \u2014 1.8.0", () => {
     // 11th: packages/path-containment-guard (change: add-path-containment-guard-extension).
     // 12th: packages/sim-extension (change: add-self-improvement-memory).
     // 13th: packages/codegraph-extension (change: add-codegraph-code-plane).
-    expect(peers.length).toBe(13);
+    // 14th: packages/context-manager (change: context-manager-kernel).
+    expect(peers.length).toBe(14);
     for (const { name, range } of peers) {
       expect(range, `${name} peer range must follow the floor`).toBe(`>=${PINNED_PI}`);
     }

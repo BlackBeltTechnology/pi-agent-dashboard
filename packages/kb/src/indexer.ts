@@ -179,6 +179,8 @@ export function docTypeOf(rel: string, includeSourceMarkdown: boolean): DocType 
   return "doc";
 }
 
+type Chunked = ReturnType<typeof chunkMarkdown>;
+
 /** Per-pass constants shared by the walk and the selected re-index. */
 interface PassCtx {
   store: KbStore;
@@ -211,13 +213,160 @@ function makeRelFilter(src: IndexSource, opts: IndexOptions): (rel: string) => b
   };
 }
 
+/** Insert a file's chunks; every heading chunk gets a `child_of` edge to its parent heading (or the file). */
+function addChunkGraph(store: KbStore, rel: string, chunks: Chunked["chunks"]): void {
+  for (const c of chunks) {
+    store.insertChunk(c);
+    if (c.level > 0) {
+      // File-qualified identity: `nodes` is UNIQUE(type,name), so a bare heading
+      // path would merge every file's `Purpose`/`Why` into one node.
+      // See change: fix-kb-index-integrity (D4).
+      const hName = headingNodeName(rel, c.headingPath);
+      store.addNode({ type: "heading", name: hName, path: rel });
+      const parentHeading = c.parentChunkId ? chunks.find((x) => x.chunkId === c.parentChunkId)?.headingPath : undefined;
+      store.addEdge({ src: hName, srcType: "heading", dst: parentHeading ? headingNodeName(rel, parentHeading) : rel, dstType: parentHeading ? "heading" : "file", rel: "child_of" });
+    }
+  }
+}
+
+/** The tier-1 link graph of a file: wikilinks, markdown links and frontmatter tags. */
+function addLinkGraph(store: KbStore, rel: string, wikilinks: Chunked["wikilinks"], mdLinks: Chunked["mdLinks"], tags: unknown): void {
+  for (const w of wikilinks) {
+    store.addNode({ type: "file", name: normalizeLink(w), path: null });
+    store.addEdge({ src: rel, srcType: "file", dst: normalizeLink(w), dstType: "file", rel: "links_to" });
+  }
+  for (const l of mdLinks) {
+    const target = normalizeRel(rel, l);
+    store.addNode({ type: "file", name: target, path: null });
+    store.addEdge({ src: rel, srcType: "file", dst: target, dstType: "file", rel: "references" });
+  }
+  if (Array.isArray(tags)) for (const tag of tags) {
+    store.addNode({ type: "tag", name: `tag:${tag}`, path: null });
+    store.addEdge({ src: rel, srcType: "file", dst: `tag:${tag}`, dstType: "tag", rel: "has_tag" });
+  }
+}
+
+/** The synthetic meta chunk (searchable title/description) and the property rows of a file's frontmatter. */
+function indexFrontmatter(store: KbStore, root: string, rel: string, dt: DocType, frontmatter: NonNullable<Chunked["frontmatter"]>, frontmatterCfg: IndexOptions["frontmatter"], stats: IndexStats): void {
+  const fmCfg = frontmatterCfg ?? { searchableKeys: DEFAULT_SEARCHABLE_KEYS, facetKeys: DEFAULT_FACET_KEYS };
+  const { title, body: metaBody } = buildMeta(frontmatter, fmCfg.searchableKeys);
+  const metaText = [title ?? "", metaBody].join("\n").trim();
+  if (metaText) {
+    // Searchable meta needs only insertChunk (required); it must NOT be
+    // gated on the optional insertProperty, or a chunk-capable store would
+    // silently lose title/description search.
+    const heading = title ?? (rel.split("/").pop() ?? rel).replace(TITLE_EXT_RE, "");
+    store.insertChunk({ root, path: rel, chunkId: `${sha(rel).slice(0, 8)}:meta`, headingPath: heading, heading, level: 0, parentChunkId: null, docType: dt, body: metaBody, bodyHash: sha(metaText) });
+    stats.chunks++;
+  }
+  if (store.insertProperty) for (const row of buildProperties(frontmatter, fmCfg.facetKeys)) store.insertProperty({ root, path: rel, ...row });
+}
+
+/** What a kb-plane emission needs beyond the file itself: the frozen ontology, the diagnostics sink and the provenance
+ *  of the file (filesystem kind, cwd, absolute path). */
+type PlaneArgs = Pick<Parameters<typeof emitKbPlane>[0], "onto" | "diag" | "prov">;
+
+/** The pass's kb-plane arguments for the file at `abs`. */
+function planeOf(ctx: PassCtx, abs: string): PlaneArgs {
+  return { onto: ctx.onto, diag: ctx.diag, prov: { filesystem: (ctx.src.kind ?? "filesystem") === "filesystem", cwd: ctx.opts.cwd, abs } };
+}
+
+/** kb plane: typed entity/edge declarations (zero-LLM, a pure function of this file + the frozen ontology). Tier-1a
+ *  scans the text OUTSIDE every `kb:` span: a block (valid or not) never yields a provenance edge. */
+function addKbPlane(store: KbStore, root: string, rel: string, text: string, parsed: Chunked, plane: PlaneArgs): void {
+  if (!store.addKbEdge) return;
+  const kbBlock = "kbBlock" in parsed ? parsed.kbBlock : undefined;
+  const kbSpans = "kbSpans" in parsed ? parsed.kbSpans : undefined;
+  for (const d of emitKbPlane({ path: rel, text: textOutsideKb(text, kbSpans), fm: parsed.frontmatter, kbBlock, ...plane })) store.addKbEdge(root, rel, d);
+}
+
+/** Replace one file's rows under `root` from its content: chunks, tier-1 graph, frontmatter properties, kb plane (when
+ *  `plane` is given), file state. Shared by the walk loop, the survivor refresh of the deletion sweep and the worker's
+ *  on-demand shared-path graph (`shared-path-graph.ts`, no plane).
+ *  See change: context-manager-kernel, add-kb-semantic-annotation-plane. */
+export function ingestFile(
+  store: KbStore,
+  root: string,
+  rel: string,
+  buf: Buffer,
+  state: { mtimeMs: number; sha256: string },
+  includeSourceMd: boolean,
+  frontmatterCfg: IndexOptions["frontmatter"],
+  stats: IndexStats,
+  plane?: PlaneArgs,
+): void {
+  store.deleteByPath(root, rel);
+  const dt = docTypeOf(rel, includeSourceMd);
+  // per-extension chunker dispatch (design D4)
+  const chunkFile = ADOC_RE.test(rel) ? chunkAsciiDoc : chunkMarkdown;
+  const text = buf.toString("utf8");
+  const parsed = chunkFile({ root, path: rel, text, docType: dt });
+  const { chunks, wikilinks, mdLinks, frontmatter, parseFailed } = parsed;
+  // file node
+  store.addNode({ type: "file", name: rel, path: rel });
+  addChunkGraph(store, rel, chunks);
+  // tier-1 graph: wikilinks + md links + frontmatter tags
+  addLinkGraph(store, rel, wikilinks, mdLinks, frontmatter?.tags);
+  // frontmatter structural indexing: synthetic meta chunk + property rows
+  if (frontmatter) indexFrontmatter(store, root, rel, dt, frontmatter, frontmatterCfg, stats);
+  // Mirror docType for EVERY file (facetable regardless of frontmatter presence).
+  store.insertProperty?.({ root, path: rel, key: "docType", value: dt, valueNum: null, valueDate: null, valueRaw: dt });
+  if (plane) addKbPlane(store, root, rel, text, parsed, plane);
+  if (parseFailed) stats.parseFailures = (stats.parseFailures ?? 0) + 1;
+  store.setFileState(root, rel, state); // persist for incremental
+  stats.changed++;
+  stats.chunks += chunks.length;
+}
+
+/** The latest pass of each source root of a store in this process: the sweep re-extracts a surviving root's copy of a
+ *  deleted shared path from its own dir, with that pass's options and ontology. See change: context-manager-kernel. */
+const walkedRoots = new WeakMap<KbStore, Map<string, PassCtx>>();
+
+/** Record `ctx` as the latest pass of its source root (see {@link walkedRoots}). */
+function rememberPass(ctx: PassCtx): void {
+  let walked = walkedRoots.get(ctx.store);
+  if (!walked) walkedRoots.set(ctx.store, (walked = new Map()));
+  walked.set(ctx.src.root, ctx);
+}
+
+/** Bytes plus the mtime of the file version they came from: stat, read, stat again; a changed size/mtime/inode means the
+ *  file was replaced mid-read, so retry (bounded). A file that never settles is returned with the mtime read BEFORE the
+ *  bytes (never newer than them), so the next incremental walk re-reads it. ENOENT propagates.
+ *  See change: context-manager-kernel (review r5 B5). */
+function readVersioned(abs: string): { buf: Buffer; mtimeMs: number } {
+  let before = statSync(abs);
+  let buf = readFileSync(abs);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const after = statSync(abs);
+    if (after.mtimeMs === before.mtimeMs && after.size === before.size && after.ino === before.ino) return { buf, mtimeMs: after.mtimeMs };
+    before = after;
+    buf = readFileSync(abs);
+  }
+  return { buf, mtimeMs: before.mtimeMs - 1 }; // unsettled: the bytes may be newer than this mtime, never older
+}
+
+/** A path vanished from `gone`: graph rows are keyed by relative path, so a surviving root's copy (walked earlier
+ *  in the pass and skipped as unchanged) must be re-extracted before the pass reports done. A root never walked
+ *  by this process keeps its invalidated file state: its next walk rebuilds it. */
+function refreshSurvivors(store: KbStore, gone: string, rel: string): void {
+  for (const [root, w] of walkedRoots.get(store) ?? []) {
+    if (root === gone || !store.getFileState(root, rel)) continue;
+    const abs = join(w.src.dir, rel);
+    try {
+      const { buf, mtimeMs } = readVersioned(abs);
+      ingestFile(store, root, rel, buf, { mtimeMs, sha256: sha(buf) }, w.includeSourceMd, w.opts.frontmatter, { scanned: 0, changed: 0, deleted: 0, chunks: 0 }, planeOf(w, abs));
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException)?.code !== "ENOENT") throw e; // gone too: that root's own sweep removes it
+    }
+  }
+}
+
 /** Replace ONE file's rows from its on-disk state (the per-file body of the walk). `force` bypasses the
- *  mtime/hash skip. Returns `vanished` when the file disappeared between the walk and the read. */
+ *  mtime/hash skip. A file that vanishes between the walk and its read is a deleted file, not a pass-aborting
+ *  error: it is reported `vanished` so the caller keeps it out of the live set and the deletion sweep removes its
+ *  rows. Other errors still throw. */
 function indexOneFile(ctx: PassCtx, abs: string, rel: string, force: boolean): "skipped" | "changed" | "vanished" {
   const { store, src, opts, includeSourceMd, stats } = ctx;
-  // A file that vanishes between the walk and its read is a deleted file, not a
-  // pass-aborting error: it stays out of the live set so the deletion sweep below
-  // removes its rows. Other errors still throw.
   let st: ReturnType<typeof statSync>;
   try {
     st = statSync(abs);
@@ -240,72 +389,13 @@ function indexOneFile(ctx: PassCtx, abs: string, rel: string, force: boolean): "
     return "skipped"; // content unchanged
   }
   // changed → replace
-  store.deleteByPath(src.root, rel);
-  const dt = docTypeOf(rel, includeSourceMd);
-  // per-extension chunker dispatch (design D4)
-  const chunkFile = ADOC_RE.test(rel) ? chunkAsciiDoc : chunkMarkdown;
-  const text = buf.toString("utf8");
-  const parsed = chunkFile({ root: src.root, path: rel, text, docType: dt });
-  const { chunks, wikilinks, mdLinks, frontmatter, parseFailed } = parsed;
-  const kbBlock = "kbBlock" in parsed ? parsed.kbBlock : undefined;
-  const kbSpans = "kbSpans" in parsed ? parsed.kbSpans : undefined;
-  // file node
-  store.addNode({ type: "file", name: rel, path: rel });
-  for (const c of chunks) {
-    store.insertChunk(c);
-    if (c.level > 0) {
-      // File-qualified identity: `nodes` is UNIQUE(type,name), so a bare heading
-      // path would merge every file's `Purpose`/`Why` into one node.
-      // See change: fix-kb-index-integrity (D4).
-      const hName = headingNodeName(rel, c.headingPath);
-      store.addNode({ type: "heading", name: hName, path: rel });
-      const parentHeading = c.parentChunkId ? chunks.find((x) => x.chunkId === c.parentChunkId)?.headingPath : undefined;
-      store.addEdge({ src: hName, srcType: "heading", dst: parentHeading ? headingNodeName(rel, parentHeading) : rel, dstType: parentHeading ? "heading" : "file", rel: "child_of" });
-    }
-  }
-  // tier-1 graph: wikilinks + md links + frontmatter tags
-  for (const w of wikilinks) {
-    store.addNode({ type: "file", name: normalizeLink(w), path: null });
-    store.addEdge({ src: rel, srcType: "file", dst: normalizeLink(w), dstType: "file", rel: "links_to" });
-  }
-  for (const l of mdLinks) {
-    const target = normalizeRel(rel, l);
-    store.addNode({ type: "file", name: target, path: null });
-    store.addEdge({ src: rel, srcType: "file", dst: target, dstType: "file", rel: "references" });
-  }
-  const tags = frontmatter?.tags;
-  if (Array.isArray(tags)) for (const tag of tags) {
-    store.addNode({ type: "tag", name: `tag:${tag}`, path: null });
-    store.addEdge({ src: rel, srcType: "file", dst: `tag:${tag}`, dstType: "tag", rel: "has_tag" });
-  }
-  // frontmatter structural indexing: synthetic meta chunk + property rows
-  if (frontmatter) {
-    const fmCfg = opts.frontmatter ?? { searchableKeys: DEFAULT_SEARCHABLE_KEYS, facetKeys: DEFAULT_FACET_KEYS };
-    const { title, body: metaBody } = buildMeta(frontmatter, fmCfg.searchableKeys);
-    const metaText = [title ?? "", metaBody].join("\n").trim();
-    if (metaText) {
-      // Searchable meta needs only insertChunk (required); it must NOT be
-      // gated on the optional insertProperty, or a chunk-capable store would
-      // silently lose title/description search.
-      const heading = title ?? (rel.split("/").pop() ?? rel).replace(TITLE_EXT_RE, "");
-      store.insertChunk({ root: src.root, path: rel, chunkId: `${sha(rel).slice(0, 8)}:meta`, headingPath: heading, heading, level: 0, parentChunkId: null, docType: dt, body: metaBody, bodyHash: sha(metaText) });
-      stats.chunks++;
-    }
-    if (store.insertProperty) for (const row of buildProperties(frontmatter, fmCfg.facetKeys)) store.insertProperty({ root: src.root, path: rel, ...row });
-  }
-  // Mirror docType for EVERY file (facetable regardless of frontmatter presence).
-  store.insertProperty?.({ root: src.root, path: rel, key: "docType", value: dt, valueNum: null, valueDate: null, valueRaw: dt });
-  // kb plane: typed entity/edge declarations (zero-LLM, a pure function of this file + the frozen ontology).
-  if (store.addKbEdge) {
-    // Tier-1a scans the text OUTSIDE every `kb:` span: a block (valid or not) never yields a provenance edge.
-    const decls = emitKbPlane({ path: rel, text: textOutsideKb(text, kbSpans), fm: frontmatter, kbBlock, onto: ctx.onto, prov: { filesystem: (src.kind ?? "filesystem") === "filesystem", cwd: opts.cwd, abs }, diag: ctx.diag });
-    for (const d of decls) store.addKbEdge(src.root, rel, d);
-  }
-  if (parseFailed) stats.parseFailures = (stats.parseFailures ?? 0) + 1;
-  store.setFileState(src.root, rel, { mtimeMs: st.mtimeMs, sha256: hash }); // persist for incremental
-  stats.changed++;
-  stats.chunks += chunks.length;
+  ingestFile(store, src.root, rel, buf, { mtimeMs: st.mtimeMs, sha256: hash }, includeSourceMd, opts.frontmatter, stats, planeOf(ctx, abs));
   return "changed";
+}
+
+/** Files per committed batch: the caller's `batchSize` when positive, else {@link YIELD_EVERY}. */
+function batchSizeOf(opts: IndexOptions): number {
+  return opts.batchSize && opts.batchSize > 0 ? opts.batchSize : YIELD_EVERY;
 }
 
 /** Throws when a durable promote checkpoint says this pass's ontology snapshot is stale (design §10 D2). */
@@ -320,6 +410,21 @@ function checkPromotion(ctx: PassCtx): void {
   if (want) {
     const cp = readCheckpoint(ctx.store);
     if (!cp || cp.curie !== want.curie || cp.next !== want.next) throw new KbPromotionInProgress();
+  }
+}
+
+/** Deletions: paths in the store (under `root`) but not on disk. */
+function sweepDeleted(store: KbStore, root: string, live: ReadonlySet<string>, stats: IndexStats): void {
+  for (const p of store.listPaths(root)) {
+    if (live.has(p)) continue;
+    if (store.dropGonePath) {
+      store.dropGonePath(root, p); // keeps a surviving root's graph at the same relative path…
+      refreshSurvivors(store, root, p); // …re-extracted now, even when that root was walked earlier in this pass
+    } else {
+      store.deleteByPath(root, p);
+      store.demoteNode?.(p); // inbound links keep their target as a placeholder
+    }
+    stats.deleted++;
   }
 }
 
@@ -351,6 +456,7 @@ export async function indexSource(store: KbStore, src: IndexSource, opts: IndexO
 
   const stats: IndexStats = { scanned: files.length, changed: 0, deleted: 0, chunks: 0 };
   const ctx: PassCtx = { store, src, opts, includeSourceMd, onto: ontologyOf(opts), diag: opts.diagnostics ?? ((l) => console.warn(l)), stats };
+  rememberPass(ctx);
   const live = new Set<string>();
 
   // Batched transaction: commit + yield every YIELD_EVERY files so the walk does
@@ -358,7 +464,7 @@ export async function indexSource(store: KbStore, src: IndexSource, opts: IndexO
   // NOTE: this trades whole-walk atomicity for responsiveness — a mid-walk throw
   // leaves earlier batches committed; a reindex is idempotent so a re-run
   // completes it. See change: fix-kb-index-feedback.
-  const batch = opts.batchSize && opts.batchSize > 0 ? opts.batchSize : YIELD_EVERY;
+  const batch = batchSizeOf(opts);
   let sinceYield = 0;
   let lastYield = performance.now();
   let done = 0; // files whose work started; reported to onProgress at each commit
@@ -394,17 +500,9 @@ export async function indexSource(store: KbStore, src: IndexSource, opts: IndexO
       opts.heartbeat?.();
       if (opts.signal?.aborted) throw new KbIndexAborted();
       const rel = relative(src.dir, abs);
-      const r = indexOneFile(ctx, abs, rel, !!opts.force);
-      if (r !== "vanished") live.add(rel);
+      if (indexOneFile(ctx, abs, rel, !!opts.force) !== "vanished") live.add(rel);
     }
-    // deletions: paths in store but not on disk
-    for (const p of store.listPaths(src.root)) {
-      if (!live.has(p)) {
-        store.deleteByPath(src.root, p);
-        store.demoteNode?.(p); // inbound links keep their target as a placeholder
-        stats.deleted++;
-      }
-    }
+    sweepDeleted(store, src.root, live, stats);
     // Path-less nodes (placeholders, tags) that no edge references any more.
     store.sweepPlaceholders?.();
     store.commit();
@@ -480,7 +578,7 @@ export async function reindexSelected(store: KbStore, src: IndexSource, rels: st
   };
   if (opts.signal?.aborted) throw new KbIndexAborted();
   const ctx: PassCtx = { store, src, opts, includeSourceMd, onto: ontologyOf(opts), diag: opts.diagnostics ?? ((l) => console.warn(l)), stats };
-  const batch = opts.batchSize && opts.batchSize > 0 ? opts.batchSize : YIELD_EVERY;
+  const batch = batchSizeOf(opts);
   let sinceYield = 0;
   let lastYield = performance.now();
   let done = 0;

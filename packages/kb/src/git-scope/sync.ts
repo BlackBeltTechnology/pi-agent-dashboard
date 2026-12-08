@@ -80,14 +80,17 @@ export function forgeSyncDue(s: ForgeState, cfg: GitConfig, now: number, hintMs:
 
 /** Remote changed forge repository (or stopped being supported): drop forge items,
  *  cursors, ETags, rate and comments; keep commits and the links that point at the
- *  now-vanished items (they become placeholders). One idempotent transaction. */
-export function reconcileForgeIdentity(store: KbStore, identity: string | null): void {
+ *  now-vanished items (they become placeholders). One idempotent transaction.
+ *  `expected` = the recorded identity the caller's fingerprint corresponds to; false = it moved, nothing mutated. */
+export function reconcileForgeIdentity(store: KbStore, identity: string | null, expected?: string | null): boolean {
   const want = identity ?? "";
   const seen = store.read!((db) => metaGet(db, "forge.identity"));
-  if (seen !== null && seen === want) return;
-  store.immediate!((db) => {
+  if (seen !== null && seen === want) return true;
+  return store.immediate!((db) => {
     const cur = metaGet(db, "forge.identity");
-    if (cur !== null && cur === want) return;
+    if (cur !== null && cur === want) return true;
+    // the caller's fingerprint was taken against `expected`: another process moved the identity since, so abort without mutation
+    if (expected !== undefined && cur !== expected) return false;
     db.prepare("DELETE FROM chunks WHERE rowid IN (SELECT rid FROM item_rows WHERE root=? AND (path LIKE 'pr/%' OR path LIKE 'issue/%'))").run(GIT_ROOT);
     db.prepare("DELETE FROM item_rows WHERE root=? AND (path LIKE 'pr/%' OR path LIKE 'issue/%')").run(GIT_ROOT);
     db.prepare("DELETE FROM edges WHERE src IN (SELECT id FROM nodes WHERE type='file' AND path IS NOT NULL AND (name LIKE 'pr/%' OR name LIKE 'issue/%'))").run();
@@ -96,6 +99,7 @@ export function reconcileForgeIdentity(store: KbStore, identity: string | null):
     db.prepare("DELETE FROM git_comments").run();
     db.prepare("DELETE FROM git_meta WHERE key LIKE 'forge.%'").run();
     metaSet(db, "forge.identity", want);
+    return true;
   });
 }
 

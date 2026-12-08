@@ -10,7 +10,7 @@ import { closeKbForCwd, createReindexState, reindexNow } from "../../reindex.js"
 type Res = { content: { type: string; text: string }[]; details: Record<string, unknown> };
 export type Tool = { execute: (id: string, p: Record<string, unknown>, s: AbortSignal | undefined, u: undefined, ctx: { cwd: string }) => Promise<Res> };
 export type Handler = (event: unknown, ctx?: unknown) => Promise<unknown>;
-export const FAKE = new URL("./fake-query-worker.mjs", import.meta.url);
+export const FAKE = new URL("../../../../kb/src/__tests__/helpers/fake-query-worker.mjs", import.meta.url);
 
 export function load(ext: typeof kbExtension = kbExtension) {
   const tools = new Map<string, Tool>();

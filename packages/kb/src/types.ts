@@ -253,6 +253,10 @@ export interface SearchOpts {
    *  SQL WHERE so the page fills from SQL, not by post-filtering a LIMITed pool.
    *  Git scope only (`kind` filter). See change: add-kb-git-forge-scope (G1). */
   pathPrefix?: string[];
+  /** Drop rows whose `root` is `root` AND whose path starts with `pathPrefix`, in the SQL WHERE
+   *  of every BM25 pass (before ranking and before the page is cut). Absent or empty = no clause,
+   *  byte-identical SQL. See change: context-manager-kernel (K4). */
+  excludePaths?: { root: string; pathPrefix: string }[];
   /** Precomputed dense candidates (rank-ordered). When present and non-empty the
    *  store hydrates them (dropping stale ids), RRF-fuses them with the BM25 pool
    *  and runs its unchanged page steps. Absent/empty → the lexical path, byte-identical.
@@ -299,6 +303,9 @@ export interface KbStore {
   deleteByPath(root: string, path: string): void;
   /** A deleted file's node becomes a placeholder (path NULL). */
   demoteNode?(path: string): void;
+  /** `path` vanished from `root`: delete its rows there, but keep the path-keyed graph rows a surviving root's
+   *  file at the same relative path still needs (that root is re-extracted on its next walk); else demote. */
+  dropGonePath?(root: string, path: string): void;
   /** Remove path-less nodes (placeholders, tags) that no edge references. */
   sweepPlaceholders?(): number;
   /** Rebuild the per-file chunk-rowid record when stale (start of a pass). */

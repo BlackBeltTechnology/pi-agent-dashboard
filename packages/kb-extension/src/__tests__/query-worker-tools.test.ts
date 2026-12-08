@@ -10,11 +10,20 @@ import { createRequire, syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadConfig, SqliteFtsStore, searchOptsFromConfig } from "@blackbelt-technology/pi-dashboard-kb";
+import {
+  createQueryWorkerHost,
+  type FetchRequest,
+  loadConfig,
+  type QueryWorkerHost,
+  type QueryWorkerHostOptions,
+  runQuery,
+  type SearchRequest,
+  SqliteFtsStore,
+  searchOptsFromConfig,
+  setQueryWorkerHost,
+} from "@blackbelt-technology/pi-dashboard-kb";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type kbExtension from "../extension.js";
-import { type FetchRequest, runQuery, type SearchRequest } from "../query-worker-entry.js";
-import { createQueryWorkerHost, type QueryWorkerHost, type QueryWorkerHostOptions, setQueryWorkerHost } from "../query-worker-host.js";
 import { CANCELLED_LINE, closeKbForCwd, createReindexState, getKb, reindexNow } from "../reindex.js";
 import { body, FAKE, load, setupProject, type Tool } from "./helpers/query-worker-tools-harness.js";
 

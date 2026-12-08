@@ -79,6 +79,8 @@ export default defineConfig({
       // but the attribution/diff/budget math is unit-tested here — it is what
       // catches a context trim that applied cleanly and changed nothing.
       "packages/context-budget",
+      // context-manager kernel (change: context-manager-kernel): config, state, chassis, registry, injection.
+      "packages/context-manager",
       "packages/session-distiller",
       // sim-extension + sim-plugin (change: add-self-improvement-memory): SIM store,
       // delivery, observation and the plugin routes/UI.
