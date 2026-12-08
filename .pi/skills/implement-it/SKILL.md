@@ -21,13 +21,13 @@ The child session is steered **only** by `initialPrompt`. Skills auto-load in th
 child by NL trigger, so a prompt such as `/ship-it` or `/opsx-apply` plus hints
 makes the child run that skill. This skill adds no server route and no bus verb.
 
-`D=packages/extension/.pi/skills/pi-dashboard/scripts/implement-it` below. All scripts run from the repo (any
+The dispatcher is `packages/extension/.pi/skills/pi-dashboard/scripts/implement-it/dispatch.ts`; every command below spells the full path, so each works in a fresh shell. All scripts run from the repo (any
 worktree of it) with `npx tsx`. `dispatch.ts` prints **one JSON line**. Exit 0
 means ok, exit 1 means refused or failed.
 
 ## Preconditions
 
-- **Dashboard running.** `npx tsx $D/dispatch.ts health` → `ok: true`. It uses
+- **Dashboard running.** `npx tsx packages/extension/.pi/skills/pi-dashboard/scripts/implement-it/dispatch.ts health` → `ok: true`. It uses
   the same host/port discovery as REST and the bus (`DASHBOARD_PORT` →
   `~/.pi/dashboard/config.json` → 8000). It also requires
   `spawnStrategy: "headless"`: a support policy, since headless (the dashboard
@@ -69,7 +69,7 @@ An empty prompt → ask again. Never invent a prompt.
 ### 3. Create the worktree (REST)
 
 ```sh
-npx tsx $D/dispatch.ts create --change <change> --base <base>
+npx tsx packages/extension/.pi/skills/pi-dashboard/scripts/implement-it/dispatch.ts create --change <change> --base <base>
 ```
 
 Before the request, `create` checks the ref it will check out (the base, or
@@ -102,14 +102,14 @@ Get a private prompt file for this dispatch. It is unique per call and has
 mode 0600, so two orchestrators never share one:
 
 ```sh
-npx tsx $D/dispatch.ts prompt-file --change <change>   # → {"ok":true,"path":"…/implement-it/prompt-<change>-<rand>.txt"}
+npx tsx packages/extension/.pi/skills/pi-dashboard/scripts/implement-it/dispatch.ts prompt-file --change <change>   # → {"ok":true,"path":"…/implement-it/prompt-<change>-<rand>.txt"}
 ```
 
 Write the gate's prompt into that `path` with the **Write tool** (never a shell
 heredoc or `echo`, which add or strip text). Then run:
 
 ```sh
-npx tsx $D/dispatch.ts spawn --change <change> --cwd <path> --base <base> --prompt-file <that file> --delete-prompt-file
+npx tsx packages/extension/.pi/skills/pi-dashboard/scripts/implement-it/dispatch.ts spawn --change <change> --cwd <path> --base <base> --prompt-file <that file> --delete-prompt-file
 ```
 
 The file is read byte for byte, then deleted (`--delete-prompt-file`).
@@ -129,6 +129,9 @@ then STOP:
   dispatched child: report it and do not retry. An empty dashboard is
   **necessary but not sufficient**: ask the user (`ask_user` confirm, with a
   brief) before retrying.
+  The server keeps a spawn's initial prompt for 60 s; `--spawn-timeout` is
+  capped at 55000 ms below it, so a child that registers later (and so starts
+  without the prompt) is reported as `spawn_unconfirmed`, never as `ok`.
 
 Report a failed dispatch as failed. Leave the worktree in place: re-running
 reuses it (`registered`). Print any `warnings`.
@@ -140,7 +143,7 @@ reuses it (`registered`). Print any `warnings`.
 - **Wait until idle:**
   `npx tsx packages/extension/.pi/skills/pi-dashboard/scripts/dashboard-bus.ts until <sessionId> idle --timeout <ms>`
   (default 300000; pick a larger value for a ship-it run). Then run
-  `npx tsx $D/dispatch.ts report --change <change> --session <sessionId>`. It
+  `npx tsx packages/extension/.pi/skills/pi-dashboard/scripts/implement-it/dispatch.ts report --change <change> --session <sessionId>`. It
   reads `/api/session-diff` for that session only and returns each changed file
   with its diff, bounded to 60000 characters in total, truncation markers
   included (`truncated` flagged; a file past the budget gets an empty diff).

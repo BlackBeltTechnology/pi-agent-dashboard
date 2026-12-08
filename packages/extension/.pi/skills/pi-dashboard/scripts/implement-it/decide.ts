@@ -95,6 +95,19 @@ export function liveSessionsIn(
   return sessions.filter((s) => s.status !== "ended" && canon(s.cwd) === want).map((s) => s.id);
 }
 
+/**
+ * The server keeps a spawn's `initialPrompt` for 60 s (`PENDING_INITIAL_PROMPT_TTL_MS`),
+ * while a child may register later. Waiting past that TTL could report a child that
+ * started without its prompt as a success, so the spawn wait is capped below it.
+ */
+export const SPAWN_TIMEOUT_CAP_MS = 55_000;
+
+/** `--spawn-timeout` value → wait in ms: positive values capped at the TTL margin, anything else the cap. */
+export function spawnTimeoutFor(raw: string | undefined): number {
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.min(n, SPAWN_TIMEOUT_CAP_MS) : SPAWN_TIMEOUT_CAP_MS;
+}
+
 export type Preflight = { ok: true } | { ok: false; code: string; message: string };
 
 /**

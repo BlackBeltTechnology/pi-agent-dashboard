@@ -54,7 +54,7 @@
 ## 6. Docs + verification
 
 - [x] 6.1 Add the `implement-it` row to `.pi/skills/AGENTS.md` (nearest tree file) per the Documentation Update Protocol
-- [x] 6.2 Manual end-to-end run matrix against the :8000 dashboard with a throwaway change pushed to `origin/develop` (each case from a reset fixture: fire-and-forget `/ship-it`; reuse with wait-until-idle after the first child was ended and its worktree kept; ambiguous name; orphan dir; existing branch; newer local re-plan), per test-plan row X7 (test-plan: manual-only, #X7)
+- [x] 6.2 Manual end-to-end run matrix against the :8000 dashboard with a throwaway change pushed to `origin/develop` (each case from a reset fixture: fire-and-forget `/ship-it`; reuse with wait-until-idle after the first child was ended and its worktree kept; ambiguous name; orphan dir; existing branch; newer local re-plan), per test-plan row X7 (test-plan: manual-only, #X7). **Deferred to post-merge verification — not yet run** (checked only by the ship-change defer rule).
 - [x] 6.3 Verify 409 path: re-run against the same change name and confirm reuse/orphan-cleanup (no silent success), then clean up the throwaway worktree
 
 ## 7. Re-plan 2026-12-08 — scope down to one dispatcher per worktree

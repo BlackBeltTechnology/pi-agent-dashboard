@@ -11,6 +11,8 @@
  *   npx tsx dispatch.ts orphan-cleanup --change <c>
  *   npx tsx dispatch.ts prompt-file --change <c>     (prints a fresh private 0600 prompt file path)
  *   npx tsx dispatch.ts spawn   --change <c> --cwd <path> --base <ref> --prompt-file <file> [--delete-prompt-file] [--model <ref|@role>] [--spawn-timeout <ms>]
+ *     (--spawn-timeout bounds the bus connect and the spawn wait; capped at 55000 ms, below the
+ *      server's 60 s initial-prompt TTL, so a child that registers without its prompt is never `ok`)
  *   npx tsx dispatch.ts report  --change <c> --session <id>
  *
  * The prompt file is read byte-for-byte (verbatim); `--delete-prompt-file` removes it right after the read.
@@ -32,6 +34,7 @@ import {
   liveSessionsIn,
   preflightDecision,
   reuseCheck,
+  spawnTimeoutFor,
   summarizeSessionDiff,
 } from "./decide.ts";
 import { newPromptFile, readPrompt } from "./prompt.ts";
@@ -39,7 +42,6 @@ import { newPromptFile, readPrompt } from "./prompt.ts";
 /** A create may run 120 s server-side plus a queued holder on the repo lock (see ship-batch adapters). */
 const WORKTREE_TIMEOUT_MS = 290_000;
 const QUICK_TIMEOUT_MS = 30_000;
-const SPAWN_TIMEOUT_MS = 120_000;
 
 function flag(args: string[], name: string): string | undefined {
   const i = args.indexOf(`--${name}`);
@@ -177,10 +179,22 @@ async function spawn({ args, change }: Ctx): Promise<never> {
   const initialPrompt = readPrompt(promptFile, { delete: args.includes("--delete-prompt-file") });
   if (initialPrompt.trim() === "") out({ ok: false, code: "empty_prompt", message: "the prompt is empty" }, 1);
   const warnings: string[] = [];
+  const timeout = spawnTimeoutFor(flag(args, "spawn-timeout"));
   const client = new BusClient({ host: dialHost(), proofHeaders });
   let sent = false;
+  let connectTimer: NodeJS.Timeout | undefined;
   try {
-    await client.connect();
+    // BusClient awaits the first `sessions_snapshot` without a timer: bound it here.
+    // The losing `connect()` may reject after close(); observe it so it never ends the run.
+    const connecting = client.connect();
+    connecting.catch(() => {});
+    await Promise.race([
+      connecting,
+      new Promise<never>((_, reject) => {
+        connectTimer = setTimeout(() => reject(new Error(`bus connect timed out after ${timeout} ms`)), timeout);
+      }),
+    ]);
+    clearTimeout(connectTimer);
     const live = liveSessionsIn(cwd, client.read.sessions(), canon);
     if (live.length > 0) {
       client.close();
@@ -198,13 +212,14 @@ async function spawn({ args, change }: Ctx): Promise<never> {
       attachProposal: change,
       initialPrompt,
       ...(model ? { model } : {}),
-      timeout: Number(flag(args, "spawn-timeout") ?? SPAWN_TIMEOUT_MS),
+      timeout,
       onWarning: (w) => warnings.push(w),
     });
     client.close();
     return out({ ok: true, sessionId: id, cwd, warnings }, 0);
   } catch (e) {
     if (e instanceof Exit) throw e;
+    clearTimeout(connectTimer);
     client.close();
     const message = String((e as Error)?.message ?? e);
     // Sent but neither confirmed nor refused: the child may still register (see SKILL.md).

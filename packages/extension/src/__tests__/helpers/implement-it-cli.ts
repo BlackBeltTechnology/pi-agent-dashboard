@@ -27,6 +27,8 @@ export type BusMessage = Record<string, unknown> & { type: string };
 export interface BusOptions {
   /** Sessions in the `sessions_snapshot` sent on connect. */
   sessions?: () => unknown[];
+  /** `false` = never send `sessions_snapshot` (a bus that accepts the socket and stalls). */
+  snapshot?: boolean;
   /** Called for every client→server message; `send` replies on the same socket. */
   onMessage?: (msg: BusMessage, send: (m: unknown) => void) => void;
 }
@@ -67,7 +69,7 @@ export async function startStub(route: Route = () => undefined, bus: BusOptions 
   });
   const wss = new WebSocketServer({ server, path: "/ws" });
   wss.on("connection", (ws: WebSocket) => {
-    ws.send(JSON.stringify({ type: "sessions_snapshot", sessions: bus.sessions?.() ?? [] }));
+    if (bus.snapshot !== false) ws.send(JSON.stringify({ type: "sessions_snapshot", sessions: bus.sessions?.() ?? [] }));
     ws.on("message", (raw) => {
       const m = JSON.parse(String(raw)) as BusMessage;
       busMessages.push(m);

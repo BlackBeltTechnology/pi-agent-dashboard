@@ -7,6 +7,8 @@ import {
   liveSessionsIn,
   preflightDecision,
   reuseCheck,
+  SPAWN_TIMEOUT_CAP_MS,
+  spawnTimeoutFor,
   summarizeSessionDiff,
 } from "../../.pi/skills/pi-dashboard/scripts/implement-it/decide.js";
 
@@ -121,6 +123,18 @@ describe("liveSessionsIn (test-plan E9)", () => {
     ];
     const canon = (p: string) => (p === "/link-to-w" ? "/w" : p);
     expect(liveSessionsIn("/w", sessions, canon)).toEqual(["a", "d"]);
+  });
+});
+
+describe("spawnTimeoutFor — the wait stays below the server's 60 s initial-prompt TTL (PR #1289 review)", () => {
+  it("defaults to the cap and never exceeds it", () => {
+    expect(SPAWN_TIMEOUT_CAP_MS).toBeLessThan(60_000);
+    expect(spawnTimeoutFor(undefined)).toBe(SPAWN_TIMEOUT_CAP_MS);
+    expect(spawnTimeoutFor("120000")).toBe(SPAWN_TIMEOUT_CAP_MS);
+    expect(spawnTimeoutFor("800")).toBe(800);
+  });
+  it("falls back to the cap for a non-positive or non-numeric value", () => {
+    for (const bad of ["0", "-5", "abc", ""]) expect(spawnTimeoutFor(bad)).toBe(SPAWN_TIMEOUT_CAP_MS);
   });
 });
 

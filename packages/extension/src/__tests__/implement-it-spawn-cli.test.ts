@@ -77,6 +77,17 @@ describe("dispatch.ts spawn (real CLI against a stub bus)", () => {
     expect(json.message).toContain("no slot");
   }, 60_000);
 
+  it("a bus that never sends its snapshot is spawn_failed within the spawn timeout, nothing sent (PR #1289 review)", async () => {
+    stub = await startStub(undefined, { snapshot: false });
+    const t0 = Date.now();
+    const { code, json } = await cli(spawnArgs(await promptFile("/ship-it"), ["--spawn-timeout", "800"]));
+    expect(Date.now() - t0).toBeLessThan(10_000);
+    expect(code).toBe(1);
+    expect(json.code).toBe("spawn_failed");
+    expect(json.message).toContain("bus connect timed out");
+    expect(spawnMessages()).toEqual([]);
+  }, 60_000);
+
   it("an unanswered spawn is spawn_unconfirmed: one send, one outcome line (test-plan X3)", async () => {
     stub = await startStub(undefined, {});
     const file = await promptFile("/ship-it");
