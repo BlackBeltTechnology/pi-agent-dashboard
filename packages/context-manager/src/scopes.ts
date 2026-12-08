@@ -178,6 +178,8 @@ const lessonsRootDirs = (root: string): LessonsRoot[] => [
 interface LessonsTarget {
   root: string;
   db: string;
+  /** The lesson source set this checkout reads: its canonical `.pi` dir + `lessons` (the global root is one path for every checkout). Fixed per checkout. */
+  source: string;
   /** The configured roots: those whose path is a directory (canonical paths). */
   dirs: LessonsRoot[];
   /** Root ids whose path is confirmed absent (`ENOENT`/`ENOTDIR`): their indexed rows are dropped. Unreadable ≠ removed. */
@@ -199,7 +201,7 @@ async function lessonsTarget(cwd: string): Promise<LessonsTarget> {
   const root = await resolveRoot(cwd);
   const states = lessonsRootDirs(root).map((d) => ({ d, state: rootState(d.dir) }));
   const dirs = states.filter((x) => x.state === "dir").map(({ d }) => ({ ...d, dir: realOrSelf(d.dir) }));
-  return { root, db: canonicalPath(lessonsDb(root)), dirs, gone: states.filter((x) => x.state === "gone").map(({ d }) => d.id) };
+  return { root, db: canonicalPath(lessonsDb(root)), source: join(canonicalPath(join(root, ".pi")), "lessons"), dirs, gone: states.filter((x) => x.state === "gone").map(({ d }) => d.id) };
 }
 
 // --- shared state: the pass job per canonical db path (process-global, `Symbol.for`) ---
@@ -216,6 +218,8 @@ interface Job {
 interface Shared {
   db: string;
   root: string;
+  /** The source set (`LessonsTarget.source`) of `root`: the one set this database's passes and coverage belong to. */
+  source: string;
   job?: Job;
   /** Write counter of this process for this db (K6.1): rises on a lesson write, a session's first search and a root-set change. */
   seq: number;
@@ -240,22 +244,28 @@ const BUILDS_KEY = Symbol.for("pi-dashboard.context-manager.lessons-builds.v1");
 const shareds = ((globalThis as Record<symbol, Map<string, Shared> | undefined>)[BUILDS_KEY] ??= new Map<string, Shared>());
 const sessions = new WeakMap<object, Session>();
 
-/** The shared state of the target's canonical database path: every alias of one store (a symlink below the root) resolves to one entry. */
-function sharedFor(target: LessonsTarget): Shared {
-  const { db, root } = target;
+/**
+ * The shared state of the target's canonical database path: every alias of one store (a symlink below the root) resolves to one entry,
+ * which belongs to the source set that created it. Another source set sharing the file is a `conflict` (the entry's root): its pass would
+ * walk the wrong roots and its coverage would describe another set's rows.
+ */
+function sharedFor(target: LessonsTarget): Shared | { conflict: string } {
+  const { db, root, source } = target;
   let sh = shareds.get(db);
   if (!sh) {
-    sh = { db, root, seq: 0, covered: 0 };
+    sh = { db, root, source, seq: 0, covered: 0 };
     shareds.set(db, sh);
   }
-  return sh;
+  return sh.source === source ? sh : { conflict: sh.root };
 }
+const sharedConflictLine = (otherRoot: string): string => `kb: retrieval failed (lessons store shared by another root: ${otherRoot})`;
 /**
  * A call that finds no lessons root returns `empty` without a pass, but still records the root set it saw: a root recreated before the
  * next call is then a root-set change (`ensureFresh` raises `seq`), never the signature the last pass read.
  */
 function noteNoRoots(target: LessonsTarget): void {
-  sharedFor(target).rootsSig = rootsSig(target);
+  const sh = sharedFor(target);
+  if (!("conflict" in sh)) sh.rootsSig = rootsSig(target);
 }
 function sessionOf(owner: object): Session {
   let s = sessions.get(owner);
@@ -557,7 +567,9 @@ export async function lessonsSearch(args: ScopeSearchArgs, call: ScopeCall): Pro
       noteNoRoots(target);
       return { outcome: "empty", hits: [] };
     }
-    const fresh = await ensureFresh(sharedFor(target), call, "search", ses, target);
+    const sh = sharedFor(target);
+    if ("conflict" in sh) return { outcome: "failed", hits: [], status: sharedConflictLine(sh.conflict) };
+    const fresh = await ensureFresh(sh, call, "search", ses, target);
     if (fresh.status !== "fresh" && fresh.status !== "stale") return { ...notFresh(fresh), hits: [] };
     const cfg = loadConfig(target.root);
     const req: SearchRequest = {
@@ -597,6 +609,7 @@ export async function lessonsCount(call: ScopeCall): Promise<ScopeCount> {
       noteNoRoots(target);
       return { state: "empty" };
     }
+    if ("conflict" in sharedFor(target)) return { state: "unavailable" }; // the store holds another source set's rows
     if (!existsSync(target.db)) return { state: "chunks", chunks: 0 }; // configured, first search not run yet
     ses.dbs.add(target.db);
     const out = await retrieve<{ chunks: number }>({ op: "fetch", dbPath: target.db, counts: true }, call, "context_status", ses);
@@ -641,7 +654,9 @@ export async function lessonsGet(args: { ref: string; section?: string }, call: 
       noteNoRoots(target);
       return { outcome: "empty" };
     }
-    const fresh = await ensureFresh(sharedFor(target), call, "fetch", ses, target);
+    const sh = sharedFor(target);
+    if ("conflict" in sh) return { outcome: "failed", status: sharedConflictLine(sh.conflict) };
+    const fresh = await ensureFresh(sh, call, "fetch", ses, target);
     if (fresh.status !== "fresh" && fresh.status !== "stale") return notFresh(fresh);
     const req: FetchRequest = {
       op: "fetch",
@@ -670,7 +685,9 @@ export async function lessonsNeighbors(args: { ref: string; section?: string; de
       noteNoRoots(target);
       return { outcome: "empty", nodes: [] };
     }
-    const fresh = await ensureFresh(sharedFor(target), call, "fetch", ses, target);
+    const sh = sharedFor(target);
+    if ("conflict" in sh) return { outcome: "failed", nodes: [], status: sharedConflictLine(sh.conflict) };
+    const fresh = await ensureFresh(sh, call, "fetch", ses, target);
     if (fresh.status !== "fresh" && fresh.status !== "stale") return { ...notFresh(fresh), nodes: [] };
     // the worker resolves `ref` (+ `section`) like a normal fetch before it reads the graph (candidates / markers come back as `unresolved`)
     const neighbors = { ref: args.ref, section: args.section, depth: args.depth ?? 2, fsSources: target.dirs.map((d) => ({ id: d.id, dir: d.dir })), cwd: target.root };
@@ -726,6 +743,7 @@ export async function lessonsOnToolResult(event: Record<string, unknown>, ctx: K
     const abs = realOrSelf(resolve(ctx.cwd, path));
     if (!target.dirs.some((d) => isUnder(abs, d.dir))) return undefined;
     const sh = sharedFor(target);
+    if ("conflict" in sh) return undefined; // another source set's store: this write is no part of its coverage
     sh.seq++; // every observed lesson write, before any early return: only a completed later pass of this process covers it
     // No db and no job: the first search builds it (the debounced kick below needs a store or a running job to refine).
     if (!existsSync(target.db) && !sh.job) return undefined;

@@ -43,6 +43,8 @@ export type QueryRequest = SearchRequest | FetchRequest | NeighborsRequest | Cou
  *  displaced inode, so every request re-stats the path and drops a handle whose identity changed or whose file is gone.
  *  See change: context-manager-kernel (review r8 B2). */
 const stores = new Map<string, { store: SqliteFtsStore; id: string }>();
+/** Handles displaced by a replaced file whose close FAILED: still open, so still owed a close (`close(dbPath)` retries them). */
+const unreleased: { dbPath: string; store: SqliteFtsStore }[] = [];
 let empty: SqliteFtsStore | null = null;
 
 const identity = (dbPath: string): string | null => {
@@ -61,10 +63,13 @@ function storeFor(dbPath: string, seam?: { beforeOpen?: () => void }): SqliteFts
   const hit = stores.get(dbPath);
   if (hit) {
     if (id !== null && hit.id === id) return hit.store;
+    stores.delete(dbPath); // displaced (or removed) since it was opened
     try {
-      close(dbPath); // displaced (or removed) since it was opened
-    } catch {
-      // the stale handle is dropped from the cache either way; a failed close of a displaced file never fails this request
+      hit.store.close();
+    } catch (e) {
+      // a failed close of a displaced file never fails this request, but the handle stays owed a close (never forgotten, never acknowledged)
+      unreleased.push({ dbPath, store: hit.store });
+      console.warn(`[kb query worker] closing a displaced handle of ${dbPath} failed: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
   const opened = id === null ? null : SqliteFtsStore.openExisting(dbPath, seam);
@@ -110,11 +115,23 @@ export function handle(req: QueryRequest, seam?: { beforeOpen?: () => void }): u
   return runQuery(storeFor(req.dbPath, seam), req);
 }
 
-/** Release one database's connection (worktree removal). Unknown path → no-op. The cache entry is dropped first; a handle that
- *  fails to close THROWS, so the worker's `close` reply can report it (review r1 B3: never an acknowledged close). */
+/** Release one database's connection(s) (worktree removal / shutdown): the cached handle and any displaced handle still owed a close.
+ *  Unknown path → no-op. A handle that fails to close is KEPT (cache entry / `unreleased`) and the first error THROWS, so the worker's
+ *  `close` reply reports it and a later close retries the real close (review r1 B3, r2 B2: never an acknowledged close). */
 export function close(dbPath: string): void {
+  let failure: unknown;
+  const attempt = (store: SqliteFtsStore, release: () => void): void => {
+    try {
+      store.close();
+      release();
+    } catch (e) {
+      failure ??= e;
+    }
+  };
   const s = stores.get(dbPath);
-  if (!s) return;
-  stores.delete(dbPath);
-  s.store.close();
+  if (s) attempt(s.store, () => stores.delete(dbPath));
+  for (const u of [...unreleased]) {
+    if (u.dbPath === dbPath) attempt(u.store, () => unreleased.splice(unreleased.indexOf(u), 1));
+  }
+  if (failure !== undefined) throw failure;
 }

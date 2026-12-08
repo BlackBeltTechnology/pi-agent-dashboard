@@ -23,7 +23,9 @@ Sidecar of `src/AGENTS.md` row `scopes.ts`. See change: context-manager-kernel (
 ## Pass job
 
 - One job per db. Process-global map under `Symbol.for("pi-dashboard.context-manager.lessons-builds.v1")`.
-- `Shared{db, root, job?, seq, covered, rootsSig?, pending?}`.
+- `Shared{db, root, source, job?, seq, covered, rootsSig?, pending?}`.
+- `source` = canonical `<root>/.pi` + `lessons` (source-set identity). Entry belongs to the source set that created it.
+- `sharedFor` returns `{conflict: <entry root>}` for another source set on the same db (storage-only alias). Search/get/neighbors → `failed`, status `kb: retrieval failed (lessons store shared by another root: <dir>)`. No pass, no seq change; count → `unavailable`; lesson write hook ignores it. Same-source aliases coalesce. See change: context-manager-kernel (review r2 B1).
 - `Job{promise, controller, deadline, interested}`. `deadline` = creation + one freshness budget.
 - `startJob` registers the job before its first `await`.
 - Job aborted when last interested session leaves.

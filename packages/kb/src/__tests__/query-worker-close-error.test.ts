@@ -1,9 +1,11 @@
 // A failing handle close is never an acknowledged close (review r1 B3, design "Acknowledged close"). The REAL worker with a seam whose
 // `SqliteFtsStore.close()` throws (helpers/blocking-query-worker.mjs `workerData.closeError`): the worker reports the error in its `closed`
 // reply, the host's `closeDb` REJECTS with it while the worker stays live (no exit, no crash) and serves a later request. Undelivered
-// closes (no worker, nothing queued) still resolve at once. Exemplar: query-worker-close.test.ts.
+// closes (no worker, nothing queued) still resolve at once. Review r2 B2: a failed close keeps the handle record, so a second close retries
+// the real close and fails again (never a bare `closed` for an unreleased handle) until the fault clears; a displaced handle whose close
+// failed is kept the same way. Exemplar: query-worker-close.test.ts.
 // See change: context-manager-kernel.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -18,9 +20,12 @@ const noInProcess = () => {
 
 let tmp: string;
 let host: QueryWorkerHost;
+let fault: string;
 beforeEach(() => {
   tmp = mkdtempSync(join(tmpdir(), "kb-close-err-"));
-  host = createQueryWorkerHost({ workerUrl: BLOCKING, useWorker: true, workerData: { closeError: "close boom" } });
+  fault = join(tmp, "close-fault");
+  writeFileSync(fault, ""); // the close fault is active while this file exists
+  host = createQueryWorkerHost({ workerUrl: BLOCKING, useWorker: true, workerData: { closeError: "close boom", closeErrorWhileFile: fault } });
 });
 afterEach(() => {
   host.shutdown();
@@ -66,5 +71,28 @@ describe("B3: a close error is not an acknowledged close", () => {
     const A = await makeDb();
     expect((await search(A)).kind).toBe("ok");
     await expect(host.closeDb(join(tmp, "db", "other.db"))).resolves.toBeUndefined();
+  });
+
+  it("r2 B2: two closes without an intervening search both reject while the close fails; once the fault clears a close resolves", async () => {
+    const A = await makeDb();
+    expect((await search(A)).kind).toBe("ok");
+    await expect(host.closeDb(A)).rejects.toThrow(/close boom/);
+    await expect(host.closeDb(A)).rejects.toThrow(/close boom/); // the handle record survived: the real close is retried, not acknowledged
+    rmSync(fault); // the handle can close now
+    await expect(host.closeDb(A)).resolves.toBeUndefined();
+    await expect(host.closeDb(A)).resolves.toBeUndefined(); // closed: nothing left to fail
+  });
+
+  it("r2 B2: a displaced handle whose close failed is not forgotten — close still rejects until it closes", async () => {
+    const A = await makeDb();
+    expect((await search(A)).kind).toBe("ok"); // handle on the first file
+    const copy = join(tmp, "db", "replacement.db");
+    copyFileSync(A, copy);
+    renameSync(copy, A); // a new file (inode) under the same path: the cached handle is displaced
+    expect((await search(A)).kind).toBe("ok"); // the displaced handle's close fails (swallowed for this request), the new file is served
+    await expect(host.closeDb(A)).rejects.toThrow(/close boom/);
+    await expect(host.closeDb(A)).rejects.toThrow(/close boom/);
+    rmSync(fault);
+    await expect(host.closeDb(A)).resolves.toBeUndefined();
   });
 });
