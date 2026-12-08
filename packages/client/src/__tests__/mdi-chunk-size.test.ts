@@ -326,7 +326,7 @@ const LAZY_SUBSYSTEMS: ReadonlyArray<{
   {
     name: "settings panel",
     marker: "settings-restart-pending-dot",
-    owners: ["components/settings/SettingsPanel.tsx"],
+    owners: ["components/settings/pages/ServerPage.tsx"],
   },
   // Flow dashboard graph: a `module` claim (`FlowDashboardClaim`), so dagre/d3/
   // lodash behind FlowGraph stay off the landing graph.

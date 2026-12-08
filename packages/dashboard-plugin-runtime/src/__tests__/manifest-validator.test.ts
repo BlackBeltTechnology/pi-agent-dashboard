@@ -484,6 +484,73 @@ describe("validateManifest — settings-section nav hint", () => {
   });
 });
 
+describe("validateManifest — settings-section placement (settings-plugin-page-placement-seam)", () => {
+  const run = (claim: Record<string, unknown>) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const m = validateManifest({ id: "demo", displayName: "Demo", claims: [{ slot: "settings-section", component: "DemoSettings", ...claim }] });
+      return { m, warnings: warn.mock.calls.map((c) => String(c[0])) };
+    } finally {
+      warn.mockRestore();
+    }
+  };
+
+  it("P1: accepts and normalises each kind", () => {
+    expect(run({ placement: { kind: "addons" } }).m.claims[0].placement).toEqual({ kind: "addons" });
+    expect(run({ placement: { kind: "rail", group: " models ", label: " Budget ", order: 3 } }).m.claims[0].placement)
+      .toEqual({ kind: "rail", group: "models", label: "Budget", order: 3 });
+    expect(run({ placement: { kind: "embed", page: " default-model ", title: " Roles ", order: 20 } }).m.claims[0].placement)
+      .toEqual({ kind: "embed", page: "default-model", title: "Roles", order: 20 });
+  });
+
+  it("P2: nav without placement is read as rail; nav stays projected", () => {
+    const { m, warnings } = run({ nav: { group: "models", label: "Budget", description: "Spend caps" } });
+    expect(m.claims[0].placement).toEqual({ kind: "rail", group: "models", label: "Budget", description: "Spend caps" });
+    expect(m.claims[0].nav?.label).toBe("Budget");
+    expect(warnings).toEqual([]);
+  });
+
+  it("P3: an explicit placement wins over nav", () => {
+    const { m } = run({ nav: { group: "models", label: "Model roles" }, placement: { kind: "embed", page: "default-model", title: "Roles" } });
+    expect(m.claims[0].placement).toEqual({ kind: "embed", page: "default-model", title: "Roles" });
+  });
+
+  it("P4: invalid placements are dropped with one warning; the plugin still loads", () => {
+    for (const [placement, field] of [
+      [{ kind: "floating" }, "placement.kind"],
+      [null, "placement"],
+      [[], "placement"],
+      [{ kind: "embed", title: "X" }, "placement.page"],
+      [{ kind: "embed", page: "library" }, "placement.title"],
+      [{ kind: "rail", label: "X" }, "placement.group"],
+      [{ kind: "rail", group: "models", label: "a\u202eb" }, "placement.label"],
+      [{ kind: "embed", page: "library", title: "X", order: "1" }, "placement.order"],
+    ] as const) {
+      const { m, warnings } = run({ placement });
+      expect(m.claims[0].placement, JSON.stringify(placement)).toBeUndefined();
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain("[plugin:demo]");
+      expect(warnings[0]).toContain(field);
+    }
+  });
+
+  it("P4b: an invalid placement next to a valid nav drops the nav too, so the page stays in Add-ons", () => {
+    const { m, warnings } = run({ nav: { group: "models", label: "Budget" }, placement: { kind: "floating" } });
+    expect(m.claims[0].placement).toBeUndefined();
+    expect(m.claims[0].nav).toBeUndefined();
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("placement.kind");
+  });
+
+  it("P5: placement on another slot is dropped silently", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const m = validateManifest({ id: "demo", displayName: "Demo", claims: [{ slot: "session-card-badge", component: "B", placement: { kind: "addons" } }] });
+    expect(m.claims[0].placement).toBeUndefined();
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+});
+
 describe("validateManifest — presentation \"content\" + trailing /*? (add-plugin-app-host)", () => {
   const contentClaim = {
     slot: "shell-overlay-route",

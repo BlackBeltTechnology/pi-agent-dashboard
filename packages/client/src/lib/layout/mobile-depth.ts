@@ -21,6 +21,8 @@ export interface MobileDepthInput {
   hasFolderSettingsRoute: boolean;
   /** /tunnel-setup */
   hasTunnelRoute: boolean;
+  /** /setup — the start page showing the setup (a phone reads it as the detail panel, the list behind a menu button). */
+  hasSetupRoute?: boolean;
   /** Any of the 6 shell-owned overlay routes (openspec preview/archive/specs, readme, pi-resources, session diff). */
   hasOverlayRoute: boolean;
   /** /pi-resource cross-folder route (counted as an overlay for depth). */
@@ -47,7 +49,8 @@ export function getMobileDepth(input: MobileDepthInput): number {
     input.hasFolderRoute ||
     input.hasSettingsRoute ||
     input.hasFolderSettingsRoute ||
-    input.hasTunnelRoute
+    input.hasTunnelRoute ||
+    input.hasSetupRoute
   ) return 1;
   return 0;
 }

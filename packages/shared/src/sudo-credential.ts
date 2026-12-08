@@ -54,6 +54,18 @@ export function clampSudoCacheMinutes(raw: unknown): number {
   return Math.min(SUDO_CREDENTIAL_MAX_CACHE_MINUTES, Math.max(0, Math.floor(raw)));
 }
 
+/**
+ * Per-answer "Remember for" window (minutes) the operator chose in the sudo modal.
+ * Absent / non-numeric → the configured `cacheMinutes`; otherwise floored and clamped to
+ * [0, min(`cacheMinutes`, 60)]. `cacheMinutes` 0 disables caching whatever the answer carries.
+ * Run by BOTH the server relay and the bridge. See change: redesign-settings-ux-and-onboarding.
+ */
+export function clampSudoRememberMinutes(raw: unknown, cacheMinutes: number): number {
+  const cap = Math.min(SUDO_CREDENTIAL_MAX_CACHE_MINUTES, Math.max(0, cacheMinutes));
+  if (!finite(raw)) return cap;
+  return Math.min(cap, Math.max(0, Math.floor(raw)));
+}
+
 /** Clamp to [5 000, 600 000] ms; non-numeric takes the default (120 000). */
 export function clampSudoTimeoutMs(raw: unknown): number {
   if (!finite(raw)) return SUDO_CREDENTIAL_DEFAULT_TIMEOUT_MS;

@@ -37,8 +37,12 @@ import { SessionResolving } from "../session/SessionNotFound.js";
 
 /** Folder-settings pages the shell will honour; anything else falls back. */
 const VALID_FOLDER_SETTINGS_PAGES = [
-  "instructions",
   "add-ons",
+  "library",
+  "session-cards",
+  "agent-instructions",
+  "folder-access",
+  "instructions",
   "cards",
   "skills",
   "agents",
@@ -59,7 +63,7 @@ export interface ShellContentRenderers {
   renderDiff: (sessionId: string) => ReactNode;
   renderPiResourceFile: (path: string, title: string) => ReactNode;
   renderPiResourcesRedirect: (cwd: string) => ReactNode;
-  renderFolderSettings: (cwd: string, page: FolderSettingsPage) => ReactNode;
+  renderFolderSettings: (cwd: string, page: FolderSettingsPage, sub: string | null) => ReactNode;
   renderOpenSpecPreview: (cwd: string, changeName: string, artifactId: string) => ReactNode;
   renderFilePreview: (cwd: string, path: string) => ReactNode;
   renderUrlPreview: (url: string) => ReactNode;
@@ -69,7 +73,7 @@ export interface ShellContentRenderers {
   /** `frozen` is true when this tree is a route-backed overlay UNDERLAY, so
    *  the renderer must not consult live route matches. */
   renderSession: (sessionId: string, frozen: boolean) => ReactNode;
-  renderLanding: () => ReactNode;
+  renderLanding: (frozen?: boolean) => ReactNode;
   /** The not-found / ambiguous state of an unresolved `/session/:id` URL.
    *  See change: add-session-ui-deep-links-for-agents. */
   renderSessionNotFound?: (info: { id: string; candidates?: string[]; lookupFailed?: boolean; onRetry: () => void }) => ReactNode;
@@ -141,7 +145,7 @@ export function ShellContent({ variant, frozen = false, sessionRoute, ...render 
   const archiveRoute = useArchiveRoute();
   const [specsMatch, specsParams] = useRoute("/folder/:encodedCwd/openspec/specs");
   const [piResourcesMatch, piResourcesParams] = useRoute("/folder/:encodedCwd/pi-resources");
-  const [folderSettingsMatch, folderSettingsParams] = useRoute("/folder/:encodedCwd/settings/:page?");
+  const [folderSettingsMatch, folderSettingsParams] = useRoute<{ encodedCwd: string; page?: string; sub?: string }>("/folder/:encodedCwd/settings/:page?/:sub?");
   const [fileViewMatch, fileViewParams] = useRoute("/folder/:encodedCwd/view");
   const [urlViewMatch] = useRoute("/pi-view");
   const [piResourceFileMatch] = useRoute("/pi-resource");
@@ -205,7 +209,7 @@ export function ShellContent({ variant, frozen = false, sessionRoute, ...render 
   if (folderSettingsMatch && folderSettingsCwd && free && folderSettingsPageRaw === "packages")
     return <Redirect to={buildFolderSettingsUrl(folderSettingsCwd, "add-ons")} replace />;
   if (folderSettingsMatch && folderSettingsCwd && free)
-    return <>{render.renderFolderSettings(folderSettingsCwd, folderSettingsPage)}</>;
+    return <>{render.renderFolderSettings(folderSettingsCwd, folderSettingsPage, folderSettingsMatch ? folderSettingsParams?.sub ?? null : null)}</>;
   if (openspecPreviewMatch && openspecPreviewCwd && openspecPreviewParams && openspecPreviewParams.changeName !== "archive" && free)
     return (
       <>
@@ -224,5 +228,5 @@ export function ShellContent({ variant, frozen = false, sessionRoute, ...render 
   if (folderHomeCwd && free) return <>{render.renderFolderHome(folderHomeCwd)}</>;
 
   const session = sessionId ? render.renderSession(sessionId, frozen) : null;
-  return <>{session ?? render.renderLanding()}</>;
+  return <>{session ?? render.renderLanding(frozen)}</>;
 }

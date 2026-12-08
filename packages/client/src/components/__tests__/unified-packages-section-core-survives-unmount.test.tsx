@@ -11,13 +11,14 @@
  *
  * See change: unify-pi-core-into-package-queue.
  */
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import React from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import type {
 	InstalledPackage,
 	PiCoreStatus,
 } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { packageQueue } from "../../lib/package/package-queue.js";
 import { UnifiedPackagesSection } from "../packages/UnifiedPackagesSection.js";
 
@@ -59,6 +60,15 @@ function jsonResponse(payload: any, status = 200): Response {
 
 function Toggle({ mounted }: { mounted: boolean }) {
 	return mounted ? <UnifiedPackagesSection /> : <div>unmounted</div>;
+}
+/**
+ * Add-ons core rows keep Update inside the ⋮ menu (mock `settings-add-ons`), so
+ * open the menu before reaching the action. Call OUTSIDE `act`: a click inside
+ * `act` batches the open past the read.
+ */
+function updateItem(rowTestId: string): HTMLButtonElement {
+	if (!screen.queryByTestId(`${rowTestId}-update`)) fireEvent.click(screen.getByTestId(`${rowTestId}-menu`));
+	return screen.getByTestId(`${rowTestId}-update`) as HTMLButtonElement;
 }
 
 beforeEach(() => {
@@ -105,16 +115,18 @@ describe("UnifiedPackagesSection — pi-core update survives unmount", () => {
 
 		const { rerender } = render(<Toggle mounted={true} />);
 
-		const updateBtn = screen.getByTestId(`pi-core-row-${PI}-update`);
+		const updateBtn = updateItem(`pi-core-row-${PI}`);
 		await act(async () => {
 			fireEvent.click(updateBtn);
 			await flush();
 		});
 
-		// Row is busy — its Update button is disabled while the op runs.
+		// Row is busy — its Update button is disabled while the op runs, and the
+		// busy state is visible on the row (Update itself lives in the ⋮ menu).
 		expect(
-			(screen.getByTestId(`pi-core-row-${PI}-update`) as HTMLButtonElement).disabled,
+			updateItem(`pi-core-row-${PI}`).disabled,
 		).toBe(true);
+		expect(screen.getByTestId(`pi-core-row-${PI}-busy`)).toBeTruthy();
 		expect(packageQueue.getRunning()?.source).toBe(`pi-core:${PI}`);
 
 		// Navigate away…
@@ -130,7 +142,7 @@ describe("UnifiedPackagesSection — pi-core update survives unmount", () => {
 			await flush();
 		});
 		expect(
-			(screen.getByTestId(`pi-core-row-${PI}-update`) as HTMLButtonElement).disabled,
+			updateItem(`pi-core-row-${PI}`).disabled,
 		).toBe(true);
 
 		// R4: the WS complete frame lands BEFORE the POST resolves — must be ignored.
@@ -143,7 +155,7 @@ describe("UnifiedPackagesSection — pi-core update survives unmount", () => {
 			await flush();
 		});
 		expect(
-			(screen.getByTestId(`pi-core-row-${PI}-update`) as HTMLButtonElement).disabled,
+			updateItem(`pi-core-row-${PI}`).disabled,
 		).toBe(true);
 
 		// Now the POST resolves — the row clears.
@@ -153,8 +165,9 @@ describe("UnifiedPackagesSection — pi-core update survives unmount", () => {
 		});
 		expect(packageQueue.getRunning()).toBeNull();
 		expect(
-			(screen.getByTestId(`pi-core-row-${PI}-update`) as HTMLButtonElement).disabled,
+			updateItem(`pi-core-row-${PI}`).disabled,
 		).toBe(false);
+		expect(screen.queryByTestId(`pi-core-row-${PI}-busy`)).toBeNull();
 	});
 
 	it("shows a progress message that arrived while the component was unmounted", async () => {
@@ -163,8 +176,9 @@ describe("UnifiedPackagesSection — pi-core update survives unmount", () => {
 
 		const { rerender } = render(<Toggle mounted={true} />);
 
+		const startBtn = updateItem(`pi-core-row-${PI}`);
 		await act(async () => {
-			fireEvent.click(screen.getByTestId(`pi-core-row-${PI}-update`));
+			fireEvent.click(startBtn);
 			await flush();
 		});
 

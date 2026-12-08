@@ -2066,6 +2066,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     browsers: browserGateway.sudoSeam,
     sendToBridge: (sessionId, msg) => piGateway.sendToSession(sessionId, msg),
     isBridgeTrusted: (sessionId) => vaultDelivery.isBridgeTrusted(sessionId),
+    cacheMinutes: () => loadConfig().sudoCredentialPrompt.cacheMinutes,
   });
   browserGateway.setSudoCredentialRelay(sudoCredential);
   onVaultRoutingChanged = (sessionId, declared) => vaultDelivery.handleRegister(sessionId, declared);

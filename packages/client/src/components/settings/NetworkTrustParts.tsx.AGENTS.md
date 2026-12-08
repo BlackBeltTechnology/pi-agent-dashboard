@@ -1,0 +1,3 @@
+# NetworkTrustParts.tsx — index
+
+Security ▸ Network access parts: `NetworkTrustNotices` (consequence `network-trust-mode-consequence`, migration `network-trust-migration`, LAN-off info `network-trust-lan-off` + checkbox `network-trust-accept-lan`, unrecognised-value warning `network-trust-unrecognised`), `PairRefusedPeer` (info row `block-event-<ip>`, action `block-event-allow-requests-<ip>`), pure `canRequestAccess`, `deviceAddresses`. `NetworkTrustModeRadio` + `ModeCard` deleted (dead). Draft only — every handler edits the panel draft; panel Save writes. See change: retire-trusted-networks-bypass, redesign-settings-ux-and-onboarding.

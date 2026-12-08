@@ -6,11 +6,11 @@ import { SessionList } from "@app/components/session/SessionList.tsx";
 import { ThemeProvider } from "@app/components/settings/ThemeProvider.tsx";
 import { LandingPage } from "@app/components/shell/LandingPage.tsx";
 import { ResizableSidebar } from "@app/components/shell/ResizableSidebar.tsx";
+import { PLUGIN_REGISTRY } from "@app/generated/plugin-registry.tsx";
 import { MobileProvider } from "@app/hooks/useMobile.tsx";
 import { I18nProvider } from "@app/lib/i18n/i18n.tsx";
-import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import { PLUGIN_REGISTRY } from "@app/generated/plugin-registry.tsx";
 import { createHostPrimitiveRegistry } from "@app/lib/plugins/host-primitives.tsx";
+import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { createSlotRegistry, PluginContextProvider } from "@rt/host.ts";
 import type { ClaimEntry } from "@rt/slot-registry.ts";
 import { UiPrimitiveProvider } from "@rt/index.ts";
@@ -46,8 +46,7 @@ function firstRunListProps(pinned: string[] = [], sessions: DashboardSession[] =
 
 /** The first-run start page today (no provider yet). */
 export const FirstRunLanding = () => (
-  <LandingPage providersReady={false} anthropicAuthenticated={false} pinnedCount={0} sessionsCount={0} firstPinnedCwd={null}
-    onOpenPinDialog={noop} onCreateProject={async () => ({ ok: false })} onSpawnSession={noop} navigate={noop} />
+  <LandingPage navigate={noop} />
 );
 
 /** The full site: real sidebar + `main` (default: today's first-run landing).

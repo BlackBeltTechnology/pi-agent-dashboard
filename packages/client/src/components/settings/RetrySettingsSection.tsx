@@ -32,6 +32,7 @@ import {
   putPiRetryPolicy,
 } from "../../lib/api/pi-retry-api.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
+import { NumberInput, Row, Switch } from "./kit/index.js";
 
 /** Attempt count above which the tail exceeds a day at default base — warn (never cap). */
 const LONG_TAIL_ATTEMPTS = 20;
@@ -165,29 +166,17 @@ function toPolicy(f: FormState): PiRetryPolicy {
   };
 }
 
-/** A labelled numeric field row. */
+/** One kit number row (unit inside the box); `value` stays text so a blank or invalid entry is validated, not coerced. */
 function NumField({
-  label, hint, testId, value, onChange, disabled, min, step, placeholder,
+  label, hint, testId, value, onChange, disabled, unit, keyName, def, placeholder,
 }: {
-  label: string; hint: string; testId: string; value: string;
-  onChange: (v: string) => void; disabled?: boolean; min?: number; step?: number; placeholder?: string;
+  label: string; hint?: string; testId: string; value: string;
+  onChange: (v: string) => void; disabled?: boolean; unit?: string; keyName?: string; def?: string; placeholder?: string;
 }) {
   return (
-    <label className="flex items-center gap-2 text-xs">
-      <span className="w-40 text-[var(--text-primary)]">{label}</span>
-      <input
-        type="number"
-        min={min}
-        step={step}
-        placeholder={placeholder}
-        data-testid={testId}
-        disabled={disabled}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-28 rounded border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-2 py-1 disabled:opacity-40"
-      />
-      <span className="text-[var(--text-muted)]">{hint}</span>
-    </label>
+    <Row indent label={label} help={hint} keyName={keyName} def={def} disabled={disabled}>
+      <NumberInput label={label} testId={testId} value={value} unit={unit} onChange={onChange} disabled={disabled} placeholder={placeholder} />
+    </Row>
   );
 }
 
@@ -315,103 +304,99 @@ export function RetrySettingsSection({ load = getPiRetryPolicy, save = putPiRetr
   // observable effect is on a session (waiting / attempt n / countdown / Stop).
   useSettingsDraftSource({ id: "pi-retry", page: "sessions", isDirty, commit, reset });
 
-  return (
-    <section data-testid="retry-settings-section" className="space-y-3">
-      {/* No local <h3>: the enclosing <Section title> already names this block —
-          a second heading rendered "Retry" above "Provider retry". */}
-      <p className="text-xs text-[var(--text-tertiary)]">
-        {i18nT("retry.subtitle", undefined,
-          "How hard pi retries a failing provider before giving up on a turn. These are pi's own settings.")}
-      </p>
+  const [showProvider, setShowProvider] = useState(false);
 
-      {loading ? (
-        <div className="flex items-center gap-2 text-xs text-[var(--text-tertiary)]">
+  if (loading) {
+    return (
+      <Row label={i18nT("retry.rowLabel", undefined, "Retry when the provider fails")} testId="retry">
+        <span data-testid="retry-settings-section" className="flex items-center gap-2 text-[12px] text-[var(--text-secondary)]">
           <Icon path={mdiLoading} size={0.6} className="animate-spin" />
           {i18nT("common.loading", undefined, "Loading…")}
-        </div>
-      ) : (
-        <>
-          <label className="flex items-center gap-2 text-xs">
-            <input
-              type="checkbox"
-              data-testid="retry-enabled-toggle"
-              checked={form.enabled}
-              onChange={(e) => patch({ enabled: e.target.checked })}
-            />
-            <span className="text-[var(--text-primary)]">
-              {i18nT("retry.enabled", undefined, "Enabled")}
-            </span>
-            <span className="text-[var(--text-muted)]">
-              {i18nT("retry.enabledHint", undefined, "pi retries transient provider failures")}
-            </span>
-          </label>
-
-          <NumField
-            label={i18nT("retry.maxAttempts", undefined, "Max attempts")}
-            hint={i18nT("retry.maxAttemptsHint", undefined, "pi default: 3 · no cap")}
-            testId="retry-maxretries-input"
-            value={form.maxRetries}
-            onChange={(v) => patch({ maxRetries: v })}
+        </span>
+      </Row>
+    );
+  }
+  return (
+    <div data-testid="retry-settings-section" className="flex flex-col divide-y divide-[var(--border-secondary)] [&>*]:py-2.5">
+      <Row
+        label={i18nT("retry.rowLabel", undefined, "Retry when the provider fails")}
+        testId="retry"
+        keyName="retry.enabled"
+        help={i18nT("retry.rowHelp", undefined, "pi tries again after short-lived provider errors such as overload or a dropped connection. These are pi's own settings; saving reloads connected sessions.")}
+      >
+        <Switch label={i18nT("retry.rowLabel", undefined, "Retry when the provider fails")} testId="retry-enabled-toggle" checked={form.enabled} onChange={(v) => patch({ enabled: v })} />
+      </Row>
+      <div role="group" aria-label={i18nT("retry.groupLabel", undefined, "Retry options")} className="flex flex-col divide-y divide-[var(--border-secondary)] !py-0 [&>*]:py-2.5">
+        <NumField
+          label={i18nT("retry.maxAttempts", undefined, "Tries")}
+          hint={i18nT("retry.maxAttemptsHint", undefined, "How many times to try again before the turn fails.")}
+          keyName="retry.maxRetries" def="3"
+          testId="retry-maxretries-input"
+          value={form.maxRetries}
+          onChange={(v) => patch({ maxRetries: v })}
+          disabled={!form.enabled}
+        />
+        <NumField
+          label={i18nT("retry.baseDelay", undefined, "First wait")}
+          hint={i18nT("retry.baseDelayHint", undefined, "The wait doubles after each try, up to the longest wait.")}
+          keyName="retry.baseDelayMs"
+          unit="ms"
+          testId="retry-basedelay-input"
+          value={form.baseDelayMs}
+          onChange={(v) => patch({ baseDelayMs: v })}
+          disabled={!form.enabled}
+        />
+        <NumField
+          label={i18nT("retry.maxAgentDelay", undefined, "Longest wait")}
+          hint={i18nT("retry.maxAgentDelayHint", undefined, "Caps every wait.")}
+          keyName="retry.maxAgentDelayMs" def="60000"
+          unit="ms"
+          testId="retry-maxdelay-input"
+          value={form.maxAgentDelayMs}
+          onChange={(v) => patch({ maxAgentDelayMs: v })}
+          disabled={!form.enabled}
+        />
+        <Row indent label={i18nT("retry.providerTitle", undefined, "Provider request controls")} testId="retry-provider-row" disabled={!form.enabled}>
+          <button
+            type="button"
+            className="focus-ring text-[12px] font-semibold text-[var(--accent-primary)] hover:underline disabled:opacity-40"
+            aria-expanded={showProvider}
             disabled={!form.enabled}
-            min={0}
-            step={1}
-          />
-          <NumField
-            label={i18nT("retry.baseDelay", undefined, "Base delay (ms)")}
-            hint={i18nT("retry.baseDelayHint", undefined, "doubles each attempt, up to the max delay")}
-            testId="retry-basedelay-input"
-            value={form.baseDelayMs}
-            onChange={(v) => patch({ baseDelayMs: v })}
-            disabled={!form.enabled}
-            min={1}
-            step={100}
-          />
-
-          <NumField
-            label={i18nT("retry.maxAgentDelay", undefined, "Max delay (ms)")}
-            hint={i18nT("retry.maxAgentDelayHint", undefined, "pi default: 60000 · caps every wait")}
-            testId="retry-maxdelay-input"
-            value={form.maxAgentDelayMs}
-            onChange={(v) => patch({ maxAgentDelayMs: v })}
-            disabled={!form.enabled}
-            min={0}
-            step={1000}
-          />
-
-          <SchedulePreview maxRetries={mr} maxAgentDelayMs={cap} schedule={schedule} />
-
-          {/* ── retry.provider.* ─────────────────────────────────────────── */}
-          <div data-testid="retry-provider-group" className="mt-1 space-y-2 border-t border-[var(--border-primary)] pt-3">
-            <div className="text-xs font-semibold text-[var(--text-primary)]">
-              {i18nT("retry.providerTitle", undefined, "Provider / SDK request controls")}
-            </div>
+            onClick={() => setShowProvider(!showProvider)}
+          >
+            {showProvider ? i18nT("common.hide", undefined, "Hide") : i18nT("common.show", undefined, "Show")}
+          </button>
+        </Row>
+        {showProvider && (
+          <div data-testid="retry-provider-group" className="flex flex-col divide-y divide-[var(--border-secondary)] !py-0 [&>*]:py-2.5">
             <NumField
-              label={i18nT("retry.provTimeout", undefined, "Request timeout (ms)")}
-              hint={i18nT("retry.provTimeoutHint", undefined, "blank = SDK default")}
+              label={i18nT("retry.provTimeout", undefined, "Request timeout")}
+              hint={i18nT("retry.provTimeoutHint", undefined, "Empty = the SDK's own default.")}
+              keyName="retry.provider.timeoutMs"
+              unit="ms"
               testId="retry-provider-timeout-input"
               value={form.provTimeoutMs}
               onChange={(v) => patch({ provTimeoutMs: v })}
-              min={1}
-              step={1000}
+              disabled={!form.enabled}
               placeholder={i18nT("retry.sdkDefault", undefined, "SDK default")}
             />
             <NumField
-              label={i18nT("retry.provMaxRetries", undefined, "Provider retries")}
-              hint={i18nT("retry.provMaxRetriesHint", undefined, "pi default: 0")}
+              label={i18nT("retry.provMaxRetries", undefined, "Provider-side retries")}
+              keyName="retry.provider.maxRetries" def="0"
               testId="retry-provider-maxretries-input"
               value={form.provMaxRetries}
               onChange={(v) => patch({ provMaxRetries: v })}
-              min={0}
-              step={1}
+              disabled={!form.enabled}
             />
             <NumField
-              label={i18nT("retry.provMaxDelay", undefined, "Max server delay (ms)")}
-              hint={i18nT("retry.provMaxDelayHint", undefined, "pi default: 60000 · 0 disables the limit")}
+              label={i18nT("retry.provMaxDelay", undefined, "Longest server-requested wait")}
+              hint={i18nT("retry.provMaxDelayHint", undefined, "0 removes the limit.")}
+              keyName="retry.provider.maxRetryDelayMs" def="60000"
+              unit="ms"
               testId="retry-provider-maxdelay-input"
               value={form.provMaxRetryDelayMs}
               onChange={(v) => patch({ provMaxRetryDelayMs: v })}
-              min={0}
-              step={1000}
+              disabled={!form.enabled}
             />
             <div data-testid="retry-provider-note" className="flex items-start gap-2 rounded border border-[var(--severity-warning-border)] bg-[var(--severity-warning-bg)] px-3 py-2 text-xs text-[var(--severity-warning-fg)]">
               <Icon path={mdiAlert} size={0.6} className="mt-0.5 shrink-0" />
@@ -421,29 +406,24 @@ export function RetrySettingsSection({ load = getPiRetryPolicy, save = putPiRetr
               </span>
             </div>
           </div>
-
-          {(validationError || error) && (
-            <div data-testid="retry-error" className="text-xs text-[var(--severity-error-fg)]">
-              {validationError ?? error}
-            </div>
-          )}
-
-          <div data-testid="retry-scope-note" className="flex items-start gap-2 rounded border border-[var(--severity-info-border)] bg-[var(--severity-info-bg)] px-3 py-2 text-xs text-[var(--severity-info-fg)]">
-            <Icon path={mdiInformationOutline} size={0.6} className="mt-0.5 shrink-0" />
-            <span>
-              {i18nT("retry.scopeNote", undefined,
-                "Global setting — also applies to pi sessions started outside the dashboard. Saving reloads connected sessions so it takes effect right away.")}
-            </span>
-          </div>
-
-          {/* No Save button — the panel's unified Save bar commits this source.
-             `reloadedSessions` still surfaces here; the generic bar cannot
-             express it. */}
-          {status && (
-            <div data-testid="retry-save-status" className="text-xs text-[var(--accent-green)]">{status}</div>
-          )}
-        </>
+        )}
+      </div>
+      <SchedulePreview maxRetries={mr} maxAgentDelayMs={cap} schedule={schedule} />
+      {(validationError || error) && (
+        <div data-testid="retry-error" className="text-xs text-[var(--severity-error-fg)]">
+          {validationError ?? error}
+        </div>
       )}
-    </section>
+      <div data-testid="retry-scope-note" className="flex items-start gap-2 text-[12px] text-[var(--text-secondary)]">
+        <Icon path={mdiInformationOutline} size={0.6} className="mt-0.5 shrink-0" />
+        <span>
+          {i18nT("retry.scopeNote", undefined,
+            "Global setting — also applies to pi sessions started outside the dashboard. Saving reloads connected sessions so it takes effect right away.")}
+        </span>
+      </div>
+      {status && (
+        <div data-testid="retry-save-status" className="text-xs text-[var(--accent-green)]">{status}</div>
+      )}
+    </div>
   );
 }

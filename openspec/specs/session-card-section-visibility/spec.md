@@ -138,81 +138,69 @@ The server SHALL reject a visibility message whose section id is not 1–64 char
 - **WHEN** a browser sends a visibility message with section id `../x`
 - **THEN** preferences SHALL NOT change and no broadcast SHALL occur
 
-### Requirement: Directory Settings "Session cards" page
-
-The directory settings page SHALL include a `Session cards` page (URL page id `cards`) listing each toggleable section with a tri-state control `Global (<inherited value>)` / `Show` / `Hide` (the inherited value is what the row resolves to without its own folder override), grouped as session-card built-in sections, session-card plugin sections, card lines, directory-card sections, and directory-card plugin pills. Overridden rows SHALL be marked. The override summary strip SHALL state that unset sections follow the global defaults and SHALL offer an `Edit global defaults` control that navigates to Settings › General and scrolls the global `Session card sections` block (`data-testid="card-sections-settings"`, a stable anchor) into view; the control SHALL push a history entry, so browser Back returns to the folder page. A `Reset to global` control SHALL be enabled only when the folder has at least one override. Plugin rows (including per-plugin badge, action-bar and pill rows) SHALL render only when an installed plugin contributes to that area. The OPENSPEC and `folder-openspec` rows SHALL state that hiding does not disable OpenSpec and link to the folder's OpenSpec opt-out. A child row whose value is inherited from its legacy parent SHALL show the inherited value in its `Global (…)` label.
-
-#### Scenario: Tri-state writes sparse override
-- **GIVEN** global `tags` visible
-- **WHEN** the user selects `Hide` on the `tags` row for `/a`, then selects `Global`
-- **THEN** after the first action `/a` SHALL store `tags = hidden`
-- **AND** after the second action `/a` SHALL store no `tags` key
-
-#### Scenario: Plugin row absent without plugin
-- **GIVEN** no plugin contributes to the memory section
-- **WHEN** the Session cards page renders
-- **THEN** no MEMORY row SHALL render
-
-#### Scenario: Directory-card rows listed
-- **GIVEN** the automation plugin contributes a folder pill
-- **WHEN** the Session cards page renders for `/a`
-- **THEN** a Directory card group SHALL list git row, setup banner, OpenSpec pill, Create buttons, ended row and an Automations pill row
-
-#### Scenario: Folder page points to the global defaults
-- **GIVEN** the Session cards page for `/a`
-- **WHEN** the user activates `Edit global defaults`
-- **THEN** the app SHALL navigate to Settings › General with the `Session card sections` block scrolled into view
-- **AND** browser Back SHALL return to `/a`'s Session cards page
-
-#### Scenario: Inherit option names the global source
-- **GIVEN** global `git` hidden and no `/a` override for `git`
-- **WHEN** the Session cards page for `/a` renders
-- **THEN** the GIT row's inherit option SHALL read `Global (Hide)`
-
 ### Requirement: Global defaults in Settings
 
-Global settings SHALL include a `Session card sections` block (root `data-testid="card-sections-settings"`, the stable deep-link target of the folder page's `Edit global defaults` control) with one on/off switch per toggleable section — session-card sections, per-plugin entries, and directory-card sections, grouped the same way as the directory page — each showing the number of folders that override that section.
+Settings › Workspace › Session cards (`/settings/session-cards`) SHALL hold the global defaults: one on/off switch per toggleable section, under plain names, in the groups Card rows, Plugin rows, Lines, Folder card and Effects. The page SHALL show no scope switch and no "Inherited" / "Set in this folder" chips; a row that folders set differently SHALL show the chip "Differs in N folders" ("Differs in 1 folder"). Each switch SHALL apply at once, without the Save bar. The old ALL-CAPS name SHALL appear only in the row's `?` help ("Was \"GIT\"."). Old links to the General block (`/settings/general?scroll=card-sections-settings`) SHALL open this page.
 
 #### Scenario: Override count shown
+
 - **GIVEN** folders `/a` and `/b` override `flows`
-- **WHEN** the global block renders
-- **THEN** the FLOWS row SHALL indicate 2 folder overrides
+- **WHEN** the global Session cards page renders
+- **THEN** the "Flows" row SHALL show the chip "Differs in 2 folders"
+- **AND** activating the chip SHALL list `/a` and `/b` with their values
 
 #### Scenario: Directory-card switch applies everywhere
+
 - **GIVEN** no folder overrides `folder-create`
-- **WHEN** the user switches `folder-create` off in the global block
+- **WHEN** the user switches "Create buttons" off in the Folder card group
 - **THEN** no directory card SHALL render the CREATE divider or its spawn buttons
+- **AND** the change SHALL apply at once without opening the Save bar
+
+#### Scenario: Plain names replace ALL-CAPS labels
+
+- **WHEN** the global Session cards page renders
+- **THEN** the Card rows group SHALL list "OpenSpec change", "Git status" and "Running processes"
+- **AND** no row label SHALL read `OPENSPEC`, `GIT` or `PROCESS`
+
+#### Scenario: Old General link opens the page
+
+- **WHEN** the user opens `/settings/general?scroll=card-sections-settings`
+- **THEN** Settings SHALL show Workspace › Session cards
 
 ### Requirement: Inline legend menu
 
-Subcard legend titles on the desktop session card SHALL NOT carry an options control. Section visibility SHALL instead be reachable from the session actions menu's VIEW group:
-- **Card sections…** navigates to the Session cards page of the session's group folder (`gitWorktree.mainPath` for worktree sessions, per "Worktree sessions resolve against their group folder"). The per-folder Global/Show/Hide controls live there, and its `Edit global defaults` control leads to the global defaults, which replace the former legend action "Hide everywhere".
+Subcard legend titles on the desktop session card SHALL NOT carry an options control. Section visibility SHALL instead be reachable from the session actions menu's VIEW group: **Card sections…** (label and place in the menu unchanged; a card-menu redesign is deferred) opens the GLOBAL Settings › Workspace › Session cards (`/settings/session-cards`). The global defaults there replace the former legend action "Hide everywhere"; the per-folder Global / Show / Hide controls stay on Folder settings › Session cards (`directory-settings-page`).
 
-The item SHALL NOT trigger card selection. The per-folder and global controls keep their semantics; only the inherit option's label changes (`Global (…)`). The former legend menu's immediate hide with an Undo toast is retired; changes are made, and reverted, on those pages.
+The item SHALL NOT trigger card selection. The former legend menu's immediate hide with an Undo toast stays retired; changes are made, and reverted, on that page.
 
 #### Scenario: Hide in folder with undo
+
 - **GIVEN** a session card in `/a` showing the header git row
-- **WHEN** the user activates **Card sections…** in that session's actions menu and sets GIT to Hide for `/a`
-- **THEN** the git row SHALL disappear from every card in `/a`
-- **AND** setting GIT back to Global on that page SHALL restore `/a`'s previous `git` value
+- **WHEN** the user activates **Card sections…** in that session's actions menu and turns "Git status" off on the global Session cards page
+- **THEN** the git row SHALL disappear from every card in `/a` (no folder override shows it)
+- **AND** turning "Git status" back on on that page SHALL restore it
 
 #### Scenario: Menu reachable by keyboard
+
 - **WHEN** a desktop session card has keyboard focus and the user presses Shift+F10
 - **THEN** the session actions menu SHALL open
 - **AND** **Card sections…** SHALL be reachable with the arrow keys and activatable with Enter
 
 #### Scenario: Legend titles have no options control
+
 - **WHEN** a desktop session card renders its OPENSPEC subcard
 - **THEN** neither legend SHALL render an options button
 
 #### Scenario: Hide everywhere is reachable through defaults
-- **WHEN** the user activates **Card sections…** in a session's actions menu, then `Edit global defaults`, and hides GIT globally
+
+- **WHEN** the user opens Settings › Workspace › Session cards (`/settings/session-cards`) and turns "Git status" off
 - **THEN** the git row SHALL disappear from every session card that has no folder override showing it
 
 #### Scenario: Card sections reachable from the menu
+
 - **GIVEN** a session card in `/a`
 - **WHEN** the user activates **Card sections…** in that session's actions menu
-- **THEN** the app SHALL navigate to `/a`'s Session cards page
+- **THEN** the app SHALL open Settings › Workspace › Session cards (`/settings/session-cards`), not Folder settings
 - **AND** the session SHALL NOT become selected as a side effect
 
 ### Requirement: PROCESS safety chip
@@ -289,3 +277,89 @@ The session card tags strip SHALL render only user tags; the OpenSpec phase SHAL
 - **GIVEN** `openspec` and `openspec-badge` hidden and `tags` visible
 - **WHEN** a session with an OpenSpec phase and one user tag renders
 - **THEN** the tags strip SHALL show the user tag only
+
+### Requirement: Session cards page shows a live preview
+
+The Session cards page SHALL show a "Live preview" above the rows, in Settings and in Folder settings, sticky at the top on wide screens. It SHALL render the real folder card with one session card, filled with example data, labelled "Global · example data" (Settings) or "As in <folder> · example data" (Folder settings). The preview SHALL follow the resolved visibility of the page's surface and update on every change, and SHALL NOT be interactive.
+
+#### Scenario: Preview follows a switch
+
+- **GIVEN** the global Session cards page
+- **WHEN** the user switches "Git row" off in the Folder card group
+- **THEN** the preview's folder card SHALL stop showing its branch
+
+#### Scenario: Preview shows the folder's view
+
+- **GIVEN** Folder settings for `pi-agent-dashboard` on Session cards
+- **WHEN** the user sets "Git row" to Hide
+- **THEN** the preview SHALL stop showing the branch, labelled "As in pi-agent-dashboard · example data"
+
+### Requirement: Session cards page groups and plain names
+
+The rows SHALL use plain names: Card rows (OpenSpec change, Git status, Running processes); Lines (OpenSpec phase line, Tags, New session / New worktree buttons, plus a "Context usage bar" row whose only control is "Open Chat"); Folder card (Git row, Setup banner, OpenSpec pill, Create buttons, Ended sessions row, one "<add-on> pill" row per contributing add-on).
+
+#### Scenario: Context usage bar links to Chat
+
+- **WHEN** the Session cards page renders
+- **THEN** the "Context usage bar" row SHALL offer "Open Chat" and no Show/Hide control
+
+#### Scenario: OpenSpec row explains hiding
+
+- **WHEN** the user opens the `?` help of "OpenSpec change"
+- **THEN** it SHALL say hiding does not turn OpenSpec off
+- **AND** the row SHALL offer "Manage OpenSpec opt-outs"
+
+### Requirement: Session cards Plugin rows
+
+The Plugin rows group SHALL list only sections contributed by an installed add-on, under plain names (for example Knowledge base row, Goal and automation badges, Flows, Memory, Goal badge, Flows actions).
+
+#### Scenario: Plugin rows use plain names
+- **GIVEN** the Goal add-on contributes a session-card badge
+- **WHEN** the Session cards page renders
+- **THEN** the Plugin rows group SHALL list "Goal badge"
+
+### Requirement: Session cards Effects are global only
+
+The Effects group ("Animated status colours", "Glow on the selected card") SHALL show only on Settings › Workspace › Session cards and SHALL be hidden in Folder settings. A Focus mode note SHALL sit in a collapsed Advanced disclosure on Settings › Workspace › Session cards, pointing to Workspace › Sessions › Session list.
+
+#### Scenario: Effects hidden in Folder settings
+
+- **WHEN** the Session cards page renders in Folder settings
+- **THEN** no Effects group SHALL render
+
+### Requirement: Session cards page in Folder settings
+
+In Folder settings each row SHALL offer Global / Show / Hide. Its `?` help SHALL name the Global value ("Global is currently Hide."). A row with a folder value SHALL show "Set in this folder". A line SHALL say "Nothing set in this folder." or "N rows set in this folder." next to "Reset to global", enabled only when at least one row is set. Choosing Global SHALL remove the folder value. Every change SHALL apply at once, without the Save bar.
+
+#### Scenario: Tri-state writes sparse override
+
+- **GIVEN** global `tags` visible
+- **WHEN** the user selects Hide on the "Tags" row for `/a`, then selects Global
+- **THEN** after the first action `/a` SHALL store `tags = hidden`
+- **AND** after the second action `/a` SHALL store no `tags` key
+
+#### Scenario: Plugin row absent without plugin
+
+- **GIVEN** no add-on contributes to the memory section
+- **WHEN** the Session cards page renders
+- **THEN** no "Memory" row SHALL render
+
+#### Scenario: Directory-card rows listed
+
+- **GIVEN** the automation add-on contributes a folder pill
+- **WHEN** the Session cards page renders for `/a`
+- **THEN** the Folder card group SHALL list Git row, Setup banner, OpenSpec pill, Create buttons, Ended sessions row and an Automations pill row
+
+#### Scenario: Help names the Global value
+
+- **GIVEN** global `git` hidden and no `/a` override for `git`
+- **WHEN** the Session cards page for `/a` renders
+- **THEN** the "Git status" row SHALL have Global selected
+- **AND** its `?` help SHALL say "Global is currently Hide."
+
+#### Scenario: Reset to global
+
+- **GIVEN** `/a` sets "Git row" to Hide
+- **WHEN** the user activates "Reset to global"
+- **THEN** the stored preferences SHALL contain no entry for `/a`
+- **AND** the line SHALL read "Nothing set in this folder."

@@ -391,7 +391,7 @@ function ResultBlock({ phase, pairedName }: { phase: Exclude<Phase, "form">; pai
           {i18nT(
             "pairingApproval.pairedBody",
             undefined,
-            "It's connecting now. Manage it in Settings ▸ Security ▸ Paired devices.",
+            "It's connecting now. Manage it in Settings ▸ Security & access ▸ Devices.",
           )}
         </p>
       </div>
@@ -748,7 +748,7 @@ export function PairingApprovalDialog({
               </span>
             </label>
             <p className="text-xs text-[var(--text-tertiary)] mb-1">
-              {i18nT("pairingApproval.nameHint", undefined, "Shown in Settings ▸ Security ▸ Paired devices")}
+              {i18nT("pairingApproval.nameHint", undefined, "Shown in Settings ▸ Security & access ▸ Devices")}
             </p>
             <input
               id={nameId}
@@ -788,7 +788,7 @@ export function PairingApprovalDialog({
             {i18nT(
               "pairingApproval.decideLater",
               undefined,
-              "Close to decide later. It stays under Settings ▸ Gateway until it expires.",
+              "Close to decide later. It stays under Settings ▸ Security & access ▸ Devices until it expires.",
             )}
           </p>
           <Dialog.Footer>

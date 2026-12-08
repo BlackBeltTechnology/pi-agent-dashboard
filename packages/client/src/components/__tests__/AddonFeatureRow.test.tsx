@@ -51,14 +51,21 @@ afterEach(() => {
 });
 
 describe("Installed tab feature rows", () => {
-	// test-plan #E21
-	it("E21: Goal is one row with the mixed badge and part chips; package and bridge have no row", () => {
+	// test-plan #E21 — the row lost its part chips (mock `settings-add-ons`: name ⓘ pill);
+	// provenance now lives in the ⓘ tip and the parts in the row's Details panel.
+	it("E21: Goal is one row carrying the mixed origin and all three parts; package and bridge have no row", () => {
 		withFeatures([goalFeature()]);
 		render(<UnifiedPackagesSection />);
 		expect(document.querySelectorAll('[data-testid^="addon-row-"]')).toHaveLength(1);
-		expect(screen.getByTestId("addon-origin-plugin:goal").textContent).toBe("dashboard UI · ext by @ricoyudog");
 		const row = within(screen.getByTestId("addon-row-plugin:goal"));
-		for (const kind of ["dashboard-ui", "bridge", "extension"]) expect(row.getByTestId(`part-chip-${kind}`)).toBeTruthy();
+		fireEvent.click(row.getByRole("button", { name: /About Goal/i }));
+		expect(screen.getByTestId("settings-help-tip").textContent).toContain("dashboard UI · ext by @ricoyudog");
+		fireEvent.click(screen.getByTestId("addon-menu-plugin:goal"));
+		fireEvent.click(screen.getByTestId("addon-expand-plugin:goal"));
+		const panels = within(screen.getByTestId("addon-panels-plugin:goal"));
+		expect(panels.getByTestId("addon-panel-dashboard-plugin:goal")).toBeTruthy(); // dashboard UI part
+		expect(panels.getByTestId("addon-panel-agent-plugin:goal")).toBeTruthy(); // extension package part
+		expect(panels.getByTestId("addon-bridge-plugin:goal")).toBeTruthy(); // bridge part
 		expect(screen.queryByText("index.ts")).toBeNull();
 	});
 
@@ -88,9 +95,15 @@ describe("Installed tab feature rows", () => {
 		const resets = menu.getAllByText(/Reset to published version/);
 		expect(resets).toHaveLength(1);
 		expect(resets[0].textContent).toContain("local-two");
-		expect(screen.queryByTestId("addon-menu-plugin:only")).toBeNull();
 
+		// Every row now has a ⋮ (it also carries Details), so "none" means: no
+		// per-part action on a dashboard-only feature.
 		fireEvent.click(screen.getByTestId("addon-menu-plugin:multi")); // close
+		fireEvent.click(screen.getByTestId("addon-menu-plugin:only"));
+		const onlyMenu = within(screen.getByRole("menu"));
+		expect(onlyMenu.queryByRole("menuitem", { name: /Update|Move →|Uninstall|Reset to published version/ })).toBeNull();
+
+		fireEvent.click(screen.getByTestId("addon-menu-plugin:only")); // close
 		fireEvent.click(screen.getByTestId("addon-menu-core:dashboard-bridge"));
 		const coreMenu = within(screen.getAllByRole("menu")[0]);
 		expect(coreMenu.queryByText(/Uninstall/)).toBeNull();

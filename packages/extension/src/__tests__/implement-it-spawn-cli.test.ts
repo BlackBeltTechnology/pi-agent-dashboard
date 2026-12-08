@@ -34,6 +34,12 @@ const answering: BusOptions = {
     send({ type: "session_added", spawnRequestId: m.requestId, session: { id: "sess-1", cwd: m.cwd, status: "idle" } });
   },
 };
+/**
+ * Vitest timeout for the two `--spawn-timeout 800` cases: well below the CLI's default spawn wait,
+ * so an ignored flag fails the test without a wall-clock assertion in this blocking lane
+ * (change: migrate-budget-assertions).
+ */
+const SPAWN_TIMEOUT_HONORED_MS = 20_000;
 const spawnMessages = () => (stub?.busMessages ?? []).filter((m) => m.type === "spawn_session");
 
 describe("dispatch.ts spawn (real CLI against a stub bus)", () => {
@@ -79,25 +85,21 @@ describe("dispatch.ts spawn (real CLI against a stub bus)", () => {
 
   it("a bus that never sends its snapshot is spawn_failed within the spawn timeout, nothing sent (PR #1289 review)", async () => {
     stub = await startStub(undefined, { snapshot: false });
-    const t0 = Date.now();
     const { code, json } = await cli(spawnArgs(await promptFile("/ship-it"), ["--spawn-timeout", "800"]));
-    expect(Date.now() - t0).toBeLessThan(10_000);
     expect(code).toBe(1);
     expect(json.code).toBe("spawn_failed");
     expect(json.message).toContain("bus connect timed out");
     expect(spawnMessages()).toEqual([]);
-  }, 60_000);
+  }, SPAWN_TIMEOUT_HONORED_MS);
 
   it("an unanswered spawn is spawn_unconfirmed: one send, one outcome line (test-plan X3)", async () => {
     stub = await startStub(undefined, {});
     const file = await promptFile("/ship-it");
-    const t0 = Date.now();
     const { code, stdout } = await cli(spawnArgs(file, ["--spawn-timeout", "800"]));
-    expect(Date.now() - t0).toBeLessThan(10_000);
     expect(spawnMessages()).toHaveLength(1);
     const lines = stdout.trim().split("\n");
     expect(lines).toHaveLength(1);
     expect(JSON.parse(lines[0] ?? "{}").code).toBe("spawn_unconfirmed");
     expect(code).toBe(1);
-  }, 60_000);
+  }, SPAWN_TIMEOUT_HONORED_MS);
 });

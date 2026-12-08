@@ -40,9 +40,10 @@ describe("service list", () => {
     expect(screen.getByTestId("service-why-b").textContent).toMatch(/Next automatic retry in \d+ s/);
   });
 
-  it("opens a service by clicking its row", () => {
+  it("opens a service from its row's ⋮ menu (Details)", () => {
     mountList([makeService({ id: "docling", state: "healthy" })]);
-    fireEvent.click(screen.getByTestId("service-row-docling"));
+    fireEvent.click(within(screen.getByTestId("service-row-docling")).getByTestId("settings-overflow-menu"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Details" }));
     expect(nav).toHaveBeenCalledWith("/settings/services/docling");
   });
 
@@ -54,6 +55,8 @@ describe("service list", () => {
 
   it("an empty list offers the add flow and names the CLI equivalent", () => {
     mountList([]);
+    // The CLI command is in the empty state's `?`.
+    fireEvent.click(within(screen.getByTestId("services-empty")).getByRole("button", { name: "About No services yet" }));
     expect(screen.getByTestId("services-empty").textContent).toContain("pi-dashboard service add");
     expect(screen.getByTestId("services-add-open")).toBeTruthy();
   });
@@ -89,9 +92,9 @@ describe("service list", () => {
     expect(pill.querySelector("[data-tone]")?.getAttribute("data-tone")).toBe(tone);
   });
 
-  it("a pill in a list row (inside a button) is 12 px; the detail header pill is 11 px", () => {
+  it("a pill in a list row (no longer inside a button) and the detail header pill are both 11 px", () => {
     mountList([makeService({ state: "healthy" })]);
-    expect(screen.getByTestId("service-state-pill").querySelector("[data-tone]")?.className).toContain("text-[12px]");
+    expect(screen.getByTestId("service-state-pill").querySelector("[data-tone]")?.className).toContain("text-[11px]");
     cleanup();
     mountDetail(makeService({ state: "healthy" }));
     expect(screen.getByTestId("service-state-pill").querySelector("[data-tone]")?.className).toContain("text-[11px]");
@@ -458,13 +461,30 @@ describe("X13 — runtimes page", () => {
           : undefined,
     });
     const { container } = render(<ServicesPages page="runtimes" serviceId={null} services={fakeServices(makeList([]))} navigate={nav} />);
-    await screen.findByTestId("runtime-docker");
-    expect(screen.getByTestId("runtime-docker-installed").textContent).toBe("Yes");
-    expect(screen.getByTestId("runtime-docker-reachable").textContent).toBe("No");
-    expect(screen.getByTestId("runtime-docker-cap-create").textContent).toBe("unavailable");
+    const row = await screen.findByTestId("runtime-docker");
+    // ONE pill says it all; the facts (version, reachable, host VM, capabilities) sit in the `?`.
+    expect(row.textContent).toContain("Not running");
+    fireEvent.click(within(row).getByRole("button", { name: "About docker" }));
+    expect(row.textContent).toMatch(/Reachable: No/);
+    expect(row.textContent).toContain("create: not now");
     const buttons = [...container.querySelectorAll("button")].map((b) => b.textContent ?? "");
     expect(buttons.join(" ")).not.toMatch(/start|stop/i);
-    expect(buttons).toHaveLength(1); // Refresh only
+    expect(container.querySelectorAll("button:not([data-testid='settings-help'])")).toHaveLength(1); // Refresh only
+
+  });
+
+  it("detection cannot hang: after the limit the page says so and Retry runs it again", async () => {
+    vi.useFakeTimers();
+    let calls = 0;
+    stubServicesFetch({ handler: (c) => (c.url === "/api/services/runtimes" ? (calls++ === 0 ? new Promise(() => {}) as never : ok([])) : undefined) });
+    render(<ServicesPages page="runtimes" serviceId={null} services={fakeServices(makeList([]))} navigate={nav} />);
+    expect(screen.getByTestId("runtimes-detecting")).toBeTruthy();
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_001); });
+    expect(screen.getByTestId("runtimes-slow").textContent).toContain("Taking longer than usual");
+    fireEvent.click(screen.getByTestId("runtimes-retry"));
+    await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+    expect(screen.queryByTestId("runtimes-slow")).toBeNull();
+    vi.useRealTimers();
   });
 });
 

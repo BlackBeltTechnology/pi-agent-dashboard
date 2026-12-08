@@ -27,7 +27,8 @@ import { GatewaySetupGuide } from "./GatewaySetupGuide.js";
 import { GatewayTlsSection } from "./GatewayTlsSection.js";
 import { GatewayUrlManager } from "./GatewayUrlManager.js";
 
-export function GatewayPage() {
+/** `showPairing={false}`: Settings › Remote access hides the QR / waiting devices (Devices owns pairing). */
+export function GatewayPage({ showPairing = true }: { showPairing?: boolean } = {}) {
   const { t } = useI18n();
   const [, navigate] = useLocation();
   const [provider, setProvider] = useState<GatewayProviderId>("zrok");
@@ -132,12 +133,16 @@ export function GatewayPage() {
         )}
       </div>
 
-      <Divider />
-      {/* The Connect-a-device anchor: the Security page's pairing link and the
-          no-secure-road fallback both scroll to this section (tasks 2.11/4.5). */}
-      <div id="connect-a-device">
-        <GatewayPairQR onSetupRequested={focusProviderSetup} />
-      </div>
+      {showPairing && (
+        <>
+          <Divider />
+          {/* The Connect-a-device anchor: the Security page's pairing link and the
+              no-secure-road fallback both scroll to this section (tasks 2.11/4.5). */}
+          <div id="connect-a-device">
+            <GatewayPairQR onSetupRequested={focusProviderSetup} />
+          </div>
+        </>
+      )}
 
       <Divider />
       <GatewayUrlManager />

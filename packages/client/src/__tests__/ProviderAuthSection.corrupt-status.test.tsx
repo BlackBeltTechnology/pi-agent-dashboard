@@ -11,6 +11,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { ProviderAuthSection } from "../components/settings/ProviderAuthSection.js";
+import { firstRowAction, menuHas } from "./provider-row-actions.js";
 
 const CONFIGURED_ROW = {
   id: "openai",
@@ -128,7 +129,7 @@ describe("ProviderAuthSection — degraded status responses", () => {
     });
     expect(container.querySelector('[data-testid="provider-row"][data-row-source="auth"][data-row-id="openai"]')).toBeTruthy();
     // The api-key row keeps its own actions (Edit / Remove).
-    expect(getByText("Remove")).toBeTruthy();
+    expect(menuHas(document.querySelector('[data-testid="provider-row"]') as HTMLElement, "Remove")).toBe(true);
     expect(container.querySelector('[data-testid="provider-auth-status-error"]')).toBeNull();
   });
 

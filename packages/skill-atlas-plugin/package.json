@@ -77,10 +77,10 @@
       {
         "slot": "settings-section",
         "component": "SkillAtlasSettings",
-        "nav": {
-          "group": "resources",
-          "label": "Skill Atlas",
-          "description": "Every skill pi loads, as a relation graph."
+        "placement": {
+          "kind": "embed",
+          "page": "library",
+          "title": "Skill Atlas"
         }
       }
     ]

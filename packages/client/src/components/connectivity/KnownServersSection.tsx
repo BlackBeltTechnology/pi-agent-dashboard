@@ -43,14 +43,14 @@ function storedRoutes(e: KnownServerListEntry): Route[] {
 }
 
 /** How each stored route was learned, by `routeKey`. */
-function storedSourceOf(servers: readonly KnownServerListEntry[]): Map<string, RouteSource> {
+export function storedSourceOf(servers: readonly KnownServerListEntry[]): Map<string, RouteSource> {
   const m = new Map<string, RouteSource>();
   for (const e of servers) for (const r of storedRoutes(e)) m.set(routeKey(r), r.source);
   return m;
 }
 
 /** Ports of the saved entries holding each fingerprint: "same identity, same port" is already saved. */
-function savedPortsByFingerprint(servers: readonly KnownServerListEntry[]): Map<string, Set<number>> {
+export function savedPortsByFingerprint(servers: readonly KnownServerListEntry[]): Map<string, Set<number>> {
   const m = new Map<string, Set<number>>();
   for (const e of servers) {
     if (!e.fingerprint) continue;

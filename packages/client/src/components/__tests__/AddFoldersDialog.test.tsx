@@ -250,7 +250,7 @@ describe("AddFoldersDialog file-manager commit", () => {
       await ready();
       expect(commit().textContent).toBe('Add "user"');
       fireEvent.click(commit());
-      expect(onPin.mock.calls).toEqual([["/home/user", true]]);
+      expect(onPin.mock.calls).toEqual([["/home/user", false]]); // Trust this folder is off by default (19.120)
       expect(onCancel).toHaveBeenCalled();
     });
 
@@ -269,7 +269,7 @@ describe("AddFoldersDialog file-manager commit", () => {
       fireEvent.click(row("/home/user/scratch"), { ctrlKey: true });
       expect(commit().textContent).toBe('Add "scratch"');
       fireEvent.click(commit());
-      expect(onPin.mock.calls).toEqual([["/home/user/scratch", true]]);
+      expect(onPin.mock.calls).toEqual([["/home/user/scratch", false]]); // Trust this folder is off by default (19.120)
     });
 
     it("two new selected → Add 2 folders pins both, never the browsed parent", async () => {
@@ -295,7 +295,7 @@ describe("AddFoldersDialog file-manager commit", () => {
     renderDialog({ initialPath: "C:\\Users\\me\\" });
     await waitFor(() => expect(commit().disabled).toBe(false));
     fireEvent.click(commit());
-    expect(onPin.mock.calls).toEqual([["C:\\Users\\me", true]]);
+    expect(onPin.mock.calls).toEqual([["C:\\Users\\me", false]]); // Trust this folder is off by default (19.120)
   });
 
   it("E11 — select-all counts and commits only folders not yet added", async () => {
@@ -344,7 +344,7 @@ describe("AddFoldersDialog file-manager commit", () => {
     fireEvent.doubleClick(row("/home/user/work"));
     await waitFor(() => expect(screen.getByText("src")).toBeTruthy());
     fireEvent.click(commit());
-    expect(onPin.mock.calls).toEqual([["/home/user/work", true]]);
+    expect(onPin.mock.calls).toEqual([["/home/user/work", false]]); // Trust this folder is off by default (19.120)
   });
 
   it("F19 — Escape clears the selection first, closes on the second press", async () => {

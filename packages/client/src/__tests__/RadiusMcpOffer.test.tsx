@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProviderAuthSection } from "../components/settings/ProviderAuthSection.js";
+import { firstRowAction } from "./provider-row-actions.js";
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -199,7 +200,7 @@ describe("Radius MCP offer — stale state (B1)", () => {
     await signIn(c, "Radius");
     await screen.findByTestId("radius-mcp-offer");
     // Signed out, then signed in again: the old offer must not stay clickable.
-    fireEvent.click(await c.findByRole("button", { name: /sign out/i }));
+    await firstRowAction(c.container, "Sign Out");
     await waitFor(() => expect(done.has("radius")).toBe(false));
     await signIn(c, "Radius");
     expect(calls).toBe(2);

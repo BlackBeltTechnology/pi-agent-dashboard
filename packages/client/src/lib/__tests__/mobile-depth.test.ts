@@ -39,6 +39,10 @@ describe("getMobileDepth", () => {
     expect(getMobileDepth(input({ hasTunnelRoute: true }))).toBe(1);
   });
 
+  it("returns 1 when the /setup start page is active (phone: setup in one column, list behind the menu)", () => {
+    expect(getMobileDepth(input({ hasSetupRoute: true }))).toBe(1);
+  });
+
   it("returns 2 when any overlay route is active (even atop a session)", () => {
     expect(getMobileDepth(input({ hasSessionRoute: true, hasOverlayRoute: true }))).toBe(2);
   });

@@ -1,0 +1,3 @@
+# FocusSettingsSection.tsx — index
+
+Settings › Sessions › Focus. Exports `FocusSettingsSection`. On/off switch (`focus-settings-switch`), Built-in vs Custom profile label (`focus-profile-label`), `Save current` snapshots live visibility as a custom profile, `Reset` returns to built-in, collapsed `Customize profile` `<details>` holds per-row show/hide radios (`focus-row-<id>-<value>`). Instant-apply WS, outside unified Save draft. See change: add-focus-mode-and-card-block-toggles. Rows now: `Focus mode` Switch + `Focus profile` row (Built-in/Custom pill, ⋮ Customize profile / Save current as my profile / Reset to default) + collapsed `Customize profile` details; test ids kept except save/reset (menu items). See change: redesign-settings-ux-and-onboarding.

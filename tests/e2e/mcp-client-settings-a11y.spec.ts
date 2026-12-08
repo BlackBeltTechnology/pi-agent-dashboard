@@ -138,7 +138,7 @@ async function routeData(page: Page): Promise<void> {
 
 async function gotoMcpClient(page: Page): Promise<void> {
   await page.goto(PLUGIN_PATH);
-  await expect(page.getByTestId("settings-nav-rail")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("settings-content")).toBeVisible({ timeout: 20_000 });
   await expect(page.locator(SECTION)).toBeVisible({ timeout: 30_000 });
   // The list resolves after `/effective` lands; wait for a real row, not a skeleton.
   await expect(page.getByTestId("mcp-server-row-alpha")).toBeVisible({ timeout: 30_000 });

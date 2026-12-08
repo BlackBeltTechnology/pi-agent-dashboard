@@ -163,26 +163,36 @@ When skills are added, removed or edited and a watched resource directory change
 
 ### Requirement: Atlas entry points
 
-The project atlas SHALL be reachable from three places:
-- a "Skill Atlas" item in the folder actions menu (group `open`);
-- the Folder Skills page;
-- the URL `/folder/<encoded cwd>/atlas`, whose Back action returns to the folder.
+The project atlas SHALL be reachable from the URL `/folder/<encoded cwd>/atlas`, whose Back action returns to the folder. The folder actions menu SHALL NOT offer a "Skill Atlas" item, and Folder settings SHALL NOT offer a Skill Atlas button.
 
-The global atlas SHALL be reachable from three places:
+The global atlas SHALL be reachable from two places:
 - the URL `/atlas`;
-- the Global Skills settings page;
-- a "Skill Atlas" entry in the Resources group of the settings navigation.
+- a "Skill Atlas" button on Settings › Extend › Library › Skills (global), rendered by the plugin's own `settings-section` through its declared placement `{ kind: "embed", page: "library", title: "Skill Atlas" }`; core SHALL NOT name the plugin.
 
-Disabling the plugin SHALL remove every entry point after the restart that plugin toggles require, with one exception: the settings navigation entry stays listed, dimmed with an "off" marker, so the plugin can be re-enabled (the existing rule for a disabled promoted plugin).
+The settings rail SHALL list no separate Skill Atlas item.
+
+Disabling the plugin SHALL remove every entry point after the restart that plugin toggles require; the add-on stays listed on Extend › Add-ons with its enable switch, so it can be re-enabled.
 
 #### Scenario: Folder menu opens project atlas
-- **WHEN** the user picks "Skill Atlas" in the actions menu of folder `/repo`
+- **WHEN** the user opens the actions menu of folder `/repo`
+- **THEN** no "Skill Atlas" item SHALL render
+- **WHEN** the user opens `/folder/<encoded /repo>/atlas`
 - **THEN** the project atlas for `/repo` SHALL open in the content area beside the sidebar
+
+#### Scenario: Library Skills tab opens the global atlas
+- **WHEN** the user activates "Skill Atlas" on Settings › Extend › Library › Skills
+- **THEN** the global atlas (`/atlas`) SHALL open
 
 #### Scenario: Plugin disabled
 - **WHEN** the skill-atlas plugin is disabled and the server restarted
-- **THEN** no folder menu item, Skills-page section or atlas route SHALL be present
-- **AND** the settings navigation SHALL list "Skill Atlas" dimmed with an "off" marker
+- **THEN** no Library button, Skills-page section or atlas route SHALL be present
+- **AND** Extend › Add-ons SHALL still list the add-on with its enable switch
+
+#### Scenario: Library shows the atlas through placement
+- **GIVEN** the skill-atlas manifest declares `placement: { kind: "embed", page: "library", title: "Skill Atlas" }`
+- **WHEN** the user opens Settings › Extend › Library › Skills
+- **THEN** the plugin's section SHALL render there with its "Skill Atlas" button
+- **AND** Library's Advanced section SHALL show the switch "Skill Atlas add-on"
 
 ### Requirement: Skills-page summary section
 

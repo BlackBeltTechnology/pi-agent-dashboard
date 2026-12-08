@@ -7,6 +7,7 @@ import {
   foldSettingsLabel,
   type PromotionRow,
   RESERVED_SETTINGS_LABELS,
+  resolveSettingsPlacements,
   resolveSettingsPromotions,
 } from "../settings-promotions.js";
 
@@ -150,5 +151,61 @@ describe("resolveSettingsPromotions", () => {
       claims: [{ slot: "session-card-badge", nav: { group: "models", label: "X" } }],
     };
     expect(resolveSettingsPromotions([r], RESERVED_SETTINGS_LABELS).size).toBe(0);
+  });
+});
+
+describe("resolveSettingsPlacements (settings-plugin-page-placement-seam)", () => {
+  type Claim = PromotionRow["claims"][number];
+  const r = (id: string, firstParty: boolean | undefined, ...claims: Claim[]): PromotionRow => ({ id, ...(firstParty === undefined ? {} : { firstParty }), claims });
+  const embed = (page: string, title: string, order?: number): Claim => ({ slot: "settings-section", placement: { kind: "embed", page, title, ...(order === undefined ? {} : { order }) } });
+  const rail = (group: string, label: string): Claim => ({ slot: "settings-section", placement: { kind: "rail", group, label } });
+
+  it("PL1: no placement = addons; rail and embed are honoured for first-party + allowlisted targets", () => {
+    const res = resolveSettingsPlacements(
+      [
+        r("flows", true, { slot: "settings-section" }),
+        r("roles", true, embed("default-model", "Roles", 20)),
+        r("skill-atlas", true, embed("library", "Skill Atlas")),
+        r("budget", true, rail("models", "Budget")),
+      ],
+      RESERVED_SETTINGS_LABELS,
+    );
+    expect([...res.addons]).toEqual(["flows"]);
+    expect(res.embed.get("default-model")?.map((e) => e.pluginId)).toEqual(["roles"]);
+    expect(res.embed.get("library")?.map((e) => [e.pluginId, e.title])).toEqual([["skill-atlas", "Skill Atlas"]]);
+    expect([...res.rail.keys()]).toEqual(["budget"]);
+    expect(res.embedOf("roles")).toEqual({ pluginId: "roles", page: "default-model", title: "Roles", order: 20 });
+  });
+
+  it("PL2: third-party or non-allowlisted embeds fall back to addons", () => {
+    const res = resolveSettingsPlacements(
+      [r("acme", false, embed("default-model", "X")), r("srv", true, embed("server", "X")), r("old", undefined, embed("library", "X"))],
+      RESERVED_SETTINGS_LABELS,
+    );
+    expect(res.embed.size).toBe(0);
+    expect([...res.addons].sort()).toEqual(["acme", "old", "srv"]);
+  });
+
+  it("PL3: embeds on one page sort by order then id; the first eligible claim per plugin wins", () => {
+    const res = resolveSettingsPlacements(
+      [r("b", true, embed("default-model", "B")), r("a", true, embed("default-model", "A")), r("c", true, embed("server", "C"), embed("default-model", "C", 5))],
+      RESERVED_SETTINGS_LABELS,
+    );
+    expect(res.embed.get("default-model")?.map((e) => e.pluginId)).toEqual(["c", "a", "b"]);
+  });
+
+  it("PL4: a nav hint without placement is read as rail (older server)", () => {
+    const res = resolveSettingsPlacements([r("budget", true, { slot: "settings-section", nav: { group: "models", label: "Budget" } })], RESERVED_SETTINGS_LABELS);
+    expect(res.rail.get("budget")?.label).toBe("Budget");
+    expect(res.addons.size).toBe(0);
+  });
+
+  it("PL5: an addons placement wins over a nav hint on the same claim", () => {
+    const res = resolveSettingsPlacements(
+      [r("x", true, { slot: "settings-section", nav: { group: "models", label: "X" }, placement: { kind: "addons" } })],
+      RESERVED_SETTINGS_LABELS,
+    );
+    expect([...res.addons]).toEqual(["x"]);
+    expect(res.rail.size).toBe(0);
   });
 });

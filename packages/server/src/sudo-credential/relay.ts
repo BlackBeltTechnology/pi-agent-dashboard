@@ -22,12 +22,7 @@
  * Logs carry the event name + callId only: never command text, prompt text or
  * a password. See change: add-sudo-credential-prompt.
  */
-import type {
-  ServerToExtensionMessage,
-  SudoCredentialCacheMessage,
-  SudoCredentialDismissMessage,
-  SudoCredentialRequestMessage,
-} from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
+
 import type {
   ServerToBrowserMessage,
   SudoCredentialCancelBrowserMessage,
@@ -35,7 +30,14 @@ import type {
   SudoCredentialResponseBrowserMessage,
   SudoCredentialShownBrowserMessage,
 } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
+import type {
+  ServerToExtensionMessage,
+  SudoCredentialCacheMessage,
+  SudoCredentialDismissMessage,
+  SudoCredentialRequestMessage,
+} from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 import {
+  clampSudoRememberMinutes,
   SUDO_CREDENTIAL_ACK_DEADLINE_MS,
   SUDO_CREDENTIAL_MAX_PASSWORD_LENGTH,
 } from "@blackbelt-technology/pi-dashboard-shared/sudo-credential.js";
@@ -59,6 +61,8 @@ export interface SudoCredentialRelayDeps {
   sendToBridge(sessionId: string, msg: ServerToExtensionMessage): boolean;
   /** The remote-bridge trust predicate (`decideVaultTrust`): false ⇒ refuse at once. */
   isBridgeTrusted(sessionId: string): boolean;
+  /** Live read of `sudoCredentialPrompt.cacheMinutes`; bounds a per-answer remember window. Default: no cap beyond 60. */
+  cacheMinutes?: () => number;
   /** Override for tests; default `SUDO_CREDENTIAL_ACK_DEADLINE_MS`. */
   ackDeadlineMs?: number;
 }
@@ -264,6 +268,9 @@ export function createSudoCredentialRelay(deps: SudoCredentialRelayDeps): SudoCr
             sessionId: msg.sessionId,
             callId: slot.callId,
             password,
+            ...(msg.rememberMinutes === undefined
+              ? {}
+              : { rememberMinutes: clampSudoRememberMinutes(msg.rememberMinutes, deps.cacheMinutes?.() ?? 60) }),
           });
           dismissRecipients(msg.sessionId, slot, socket);
           log("answered", slot.callId);

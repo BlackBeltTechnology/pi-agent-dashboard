@@ -87,7 +87,14 @@ export function RevokedDevicesPanel({
   onDeleteNow: (id: string) => Promise<void>;
 }) {
   const [target, setTarget] = useState<RevokedDeviceView | null>(null);
-  if (devices.length === 0 && !unreadable && !unavailable) return null;
+  if (devices.length === 0 && !unreadable && !unavailable) {
+    return (
+      <div data-testid="revoked-devices-empty" className="flex min-h-[36px] items-center justify-between border-t border-[var(--border-secondary)] pt-2 text-[13px]">
+        <span className="font-medium text-[var(--text-primary)]">{i18nT("pairedDevices.recentlyUnpaired", undefined, "Recently unpaired")}</span>
+        <span className="text-[var(--text-secondary)]">{i18nT("pairedDevices.recentlyUnpairedNone", undefined, "None")}</span>
+      </div>
+    );
+  }
   return (
     <section data-testid="revoked-devices" className="space-y-1 pt-2">
       <h3 className="m-0 text-xs font-semibold uppercase text-[var(--text-muted)]">

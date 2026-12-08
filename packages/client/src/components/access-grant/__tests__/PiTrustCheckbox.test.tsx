@@ -39,7 +39,6 @@ afterEach(() => {
 });
 
 const hook: WorktreeInitHook = { gate: "test ! -d node_modules", run: { type: "script", command: "npm ci" } };
-const checkbox = (id: string) => screen.getByTestId(id) as HTMLInputElement;
 
 function expectConsequence(id: string): void {
   const text = screen.getByTestId(`${id}-consequence`).textContent ?? "";
@@ -49,7 +48,7 @@ function expectConsequence(id: string): void {
 }
 
 describe("#F1 per-entry pi-trust checkbox", () => {
-  it("worktree-init dialog: checked by default and stored with 'Always trust'", async () => {
+  it("worktree-init dialog: the 'Trust this folder' switch is off by default and stored with 'Always for this folder' when turned on", async () => {
     fetchWorktreeInitStatus.mockResolvedValue({ hasHook: true, needsInit: true, trusted: false });
     runWorktreeInit
       .mockResolvedValueOnce({ ok: false, untrusted: true, hook, hash: "h1" })
@@ -57,29 +56,36 @@ describe("#F1 per-entry pi-trust checkbox", () => {
     render(<WorktreeInitButton cwd="/repo" />);
     await waitFor(() => screen.getByTestId("worktree-init-btn"));
     fireEvent.click(screen.getByTestId("worktree-init-btn"));
-    await waitFor(() => screen.getByTestId("worktree-init-pi-trust"));
-    expect(checkbox("worktree-init-pi-trust").checked).toBe(true);
-    expectConsequence("worktree-init-pi-trust");
-    fireEvent.click(checkbox("worktree-init-pi-trust"));
-    fireEvent.click(screen.getByTestId("worktree-init-trust-always"));
+    await waitFor(() => screen.getByTestId("hook-dialog"));
+    const sw = screen.getByRole("switch", { name: "Trust this folder" });
+    expect(sw.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(sw);
+    fireEvent.click(screen.getByTestId("hook-always"));
     await waitFor(() => expect(runWorktreeInit).toHaveBeenCalledTimes(2));
-    expect(runWorktreeInit.mock.calls[1][0]).toMatchObject({ confirmHash: "h1", scope: "project", piTrust: false });
+    expect(runWorktreeInit.mock.calls[1][0]).toMatchObject({ confirmHash: "h1", scope: "project", piTrust: true });
   });
 
-  it("pin dialog: checked by default and reported with the path", async () => {
-    const onPin = vi.fn();
-    render(<PinDirectoryDialog showPiTrust onPin={onPin} onCancel={vi.fn()} />);
-    expect(checkbox("pin-pi-trust").checked).toBe(true);
+  it("19.120 AE120 pin dialog: the 'Trust this folder' switch is off by default", async () => {
+    render(<PinDirectoryDialog showPiTrust onPin={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByRole("switch", { name: "Trust this folder" }).getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByTestId("pin-pi-trust-note").textContent).toBe("Off. pi asks before it starts anything it finds here.");
     expectConsequence("pin-pi-trust");
   });
 
-  it("Add Folder dialog: checked by default", () => {
-    render(<AddFoldersDialog workspaces={[]} onPin={vi.fn()} onCancel={vi.fn()} />);
-    expect(checkbox("add-folders-pi-trust").checked).toBe(true);
+  it("19.120 AE120 Add Folder dialog: off by default even when pi trust of pinned folders is configured on; on shows the warning; reopened is off", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ success: true, data: { piTrustMirror: { enabled: true, sources: { pinned: true } } } }) })));
+    const view = render(<AddFoldersDialog workspaces={[]} onPin={vi.fn()} onCancel={vi.fn()} />);
+    const sw = () => screen.getByRole("switch", { name: "Trust this folder" });
+    await waitFor(() => expect(sw().getAttribute("aria-checked")).toBe("false"));
     expectConsequence("add-folders-pi-trust");
+    fireEvent.click(sw());
+    expect(screen.getByTestId("add-folders-pi-trust-note").textContent).toBe("pi will run any extension or server in this folder. Turn this on only for code you wrote or reviewed.");
+    view.unmount();
+    render(<AddFoldersDialog workspaces={[]} onPin={vi.fn()} onCancel={vi.fn()} />);
+    expect(sw().getAttribute("aria-checked")).toBe("false");
   });
 
-  it("access-grant prompt: unchecked by default and sent with 'Allow always'", () => {
+  it("access-grant prompt: the 'Trust this folder' switch is off by default and sent with Allow (This project)", () => {
     const prompt: GrantRequestMessage = {
       type: "grant_request",
       promptId: "p1",
@@ -90,28 +96,15 @@ describe("#F1 per-entry pi-trust checkbox", () => {
     };
     const onAnswer = vi.fn();
     render(<GrantPromptDialog prompt={prompt} now={Date.now()} queued={0} onAnswer={onAnswer} />);
-    expect(checkbox("grant-pi-trust").checked).toBe(false);
-    expectConsequence("grant-pi-trust");
-    fireEvent.click(checkbox("grant-pi-trust"));
-    fireEvent.click(screen.getByTestId("grant-allow-always"));
+    const sw = screen.getByRole("switch", { name: "Trust this folder" });
+    expect(sw.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(sw);
+    fireEvent.click(screen.getByTestId("grant-allow"));
     expect(onAnswer).toHaveBeenCalledWith("allow-always", "/Users/r/Documents/contracts", true);
   });
 });
 
-describe("#F2 session-scope path carries piTrust", () => {
-  const stubConfig = (worktreeInit: boolean) =>
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => ({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          success: true,
-          data: { piTrustMirror: { enabled: true, coverInteractive: false, liveQuery: true, sources: { worktreeInit, accessGrants: false } } },
-        }),
-      })),
-    );
-
+describe("#F2 setup-script prompt: the 'Trust this folder' switch is off every time and only 'Always' carries it", () => {
   async function openDialog() {
     fetchWorktreeInitStatus.mockResolvedValue({ hasHook: true, needsInit: true, trusted: false });
     runWorktreeInit
@@ -120,28 +113,17 @@ describe("#F2 session-scope path carries piTrust", () => {
     render(<WorktreeInitButton cwd="/repo" />);
     await waitFor(() => screen.getByTestId("worktree-init-btn"));
     fireEvent.click(screen.getByTestId("worktree-init-btn"));
-    await waitFor(() => screen.getByTestId("worktree-init-pi-trust"));
+    await waitFor(() => screen.getByTestId("hook-dialog"));
   }
 
-  it.each([
-    [true, true],
-    [false, false],
-  ])("sources.worktreeInit=%s → checkbox checked=%s and 'Trust until dashboard restarts' sends it", async (configured, expected) => {
-    stubConfig(configured);
+  it("is off even when pi trust is configured for worktree init, and Always sends an operator change", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ success: true, data: { piTrustMirror: { enabled: true, sources: { worktreeInit: true } } } }) })));
     await openDialog();
-    await waitFor(() => expect(checkbox("worktree-init-pi-trust").checked).toBe(expected));
-    fireEvent.click(screen.getByTestId("worktree-init-trust-session"));
+    const sw = screen.getByRole("switch", { name: "Trust this folder" });
+    expect(sw.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(sw);
+    fireEvent.click(screen.getByTestId("hook-always"));
     await waitFor(() => expect(runWorktreeInit).toHaveBeenCalledTimes(2));
-    expect(runWorktreeInit.mock.calls[1][0]).toMatchObject({ confirmHash: "h2", scope: "session", piTrust: expected });
-  });
-
-  it("an operator change to the checkbox is what the session path submits", async () => {
-    stubConfig(true);
-    await openDialog();
-    await waitFor(() => expect(checkbox("worktree-init-pi-trust").checked).toBe(true));
-    fireEvent.click(checkbox("worktree-init-pi-trust"));
-    fireEvent.click(screen.getByTestId("worktree-init-trust-session"));
-    await waitFor(() => expect(runWorktreeInit).toHaveBeenCalledTimes(2));
-    expect(runWorktreeInit.mock.calls[1][0]).toMatchObject({ scope: "session", piTrust: false });
+    expect(runWorktreeInit.mock.calls[1][0]).toMatchObject({ confirmHash: "h2", scope: "project", piTrust: true });
   });
 });

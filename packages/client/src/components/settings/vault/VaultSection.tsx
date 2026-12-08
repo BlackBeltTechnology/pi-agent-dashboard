@@ -15,7 +15,7 @@
  */
 
 import { credentialRemedy } from "@blackbelt-technology/pi-dashboard-shared/credential-encryption.js";
-import { mdiAlertCircleOutline, mdiArrowRight, mdiCogOutline, mdiFileImportOutline, mdiFolderOutline, mdiKeyVariant, mdiPlus, mdiRefresh, mdiShieldCheckOutline } from "@mdi/js";
+import { mdiAlertCircleOutline, mdiCogOutline, mdiFileImportOutline, mdiKeyVariant, mdiPlus, mdiRefresh } from "@mdi/js";
 import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { getApiBase } from "../../../lib/api/api-context.js";
 import { t as i18nT } from "../../../lib/i18n/i18n.js";
@@ -229,36 +229,11 @@ export function VaultSection() {
     import: { label: i18nT("vault.tab.import", undefined, "Import"), icon: mdiFileImportOutline },
   };
 
-  const flow: Array<[string, string, string]> = [
-    ["vault.flow.account", "Account", mdiKeyVariant],
-    ["vault.flow.variable", "Variable", mdiCogOutline],
-    ["vault.flow.grant", "Project grant", mdiFolderOutline],
-    ["vault.flow.session", "Session env", mdiShieldCheckOutline],
-  ];
-
   return (
-    <div data-testid="vault-section" className="space-y-4">
+    <section data-testid="vault-section" aria-label={i18nT("vault.title", undefined, "Credential vault")} className="space-y-4">
       <div>
-        <h2 className="text-base font-semibold text-[var(--text-primary)]">{i18nT("vault.title", undefined, "Credential vault")}</h2>
-        <p className={`${HELP_CLASS} mt-1 max-w-[72ch]`}>
-          {i18nT(
-            "vault.description",
-            undefined,
-            "Keys live on this dashboard and are never shown again after you save them. A session gets a key only when its project is granted that key.",
-          )}
-        </p>
-        <ol aria-label={i18nT("vault.flow.label", undefined, "How a key reaches a session")} className="m-0 mt-2 flex list-none flex-wrap items-center gap-1.5 p-0">
-          {flow.map(([key, fallback, icon], i) => (
-            <li key={key} className="flex items-center gap-1.5">
-              {i > 0 && <VIcon path={mdiArrowRight} size={0.6} className="text-[var(--text-secondary)]" />}
-              <span className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] px-2 py-1 text-xs font-semibold text-[var(--text-primary)]">
-                <VIcon path={icon} size={0.6} />
-                {i18nT(key, undefined, fallback)}
-              </span>
-            </li>
-          ))}
-        </ol>
-        <p className={`${HELP_CLASS} mt-1.5`} data-testid="vault-scoping-note">
+        {/* The page header says "Secrets"; the key-to-session flow is explained by the scoping note below. */}
+        <p className={HELP_CLASS} data-testid="vault-scoping-note">
           {i18nT(
             "vault.scopingNote",
             undefined,
@@ -370,6 +345,6 @@ export function VaultSection() {
           </div>
         </>
       )}
-    </div>
+    </section>
   );
 }

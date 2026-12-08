@@ -2,9 +2,10 @@ import { expect, type Page, test } from "./fixtures.js";
 import { gotoDashboard, spawnFreshGitSession } from "./helpers/index.js";
 
 /**
- * L3 — the roles plugin page is PROMOTED into the first Settings nav group,
- * `Models`, as "Model roles"; placement only, URL stays `/settings/plugins/roles`.
- * Covers test-plan rows F11–F13 of change promote-model-roles-settings.
+ * L3 — the roles plugin declares `placement: embed` on Default model & roles, so its editor is the
+ * Roles section of that page (like any other embedding plugin); `/settings/plugins/roles` redirects
+ * there. Covers test-plan rows F11–F13 of change promote-model-roles-settings, as reworked by
+ * settings-plugin-page-placement-seam.
  *
  * Harness glue from `plugin-settings-pages.spec.ts` (rail navigation) and
  * `roles-custom.spec.ts` (custom-role editing needs a live session: the roles
@@ -21,7 +22,7 @@ async function gotoSettings(page: Page, path: string) {
 }
 
 test.describe("Model roles promotion (L3)", () => {
-  test("F11: desktop — Models is first; Model roles opens the plugin URL; deep link renders the same", async ({
+  test("F11: desktop — Models is first; Roles is a section of Default model & roles; the old URL lands there", async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -35,41 +36,32 @@ test.describe("Model roles promotion (L3)", () => {
     const firstGroup = rail.locator("[data-testid^='settings-nav-group-']").first();
     await expect(firstGroup).toHaveAttribute("data-testid", "settings-nav-group-models");
     await expect(rail.getByTestId("settings-nav-group-label-models")).toHaveText(/Models/i);
+    // Embedded: no rail entry of its own.
+    await expect(rail.getByTestId("nav-promoted-roles")).toHaveCount(0);
+    await expect(rail.getByTestId("nav-plugin-roles")).toHaveCount(0);
 
-    await rail.getByTestId("nav-promoted-roles").click();
-    await expect(page).toHaveURL(/\/settings\/plugins\/roles$/);
-    await expect(page.getByTestId("plugin-page-title")).toHaveText("Model roles");
-    await expect(rail.getByTestId("nav-promoted-roles")).toHaveAttribute("aria-current", "page");
-    await expect(rail.locator("[aria-current='page']")).toHaveCount(1);
+    await rail.getByTestId("nav-default-model").click();
+    await expect(page).toHaveURL(/\/settings\/default-model$/);
+    await expect(page.getByTestId("embedded-plugin-roles")).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId("roles-row-planning")).toBeVisible({ timeout: 30_000 });
-
-    const pointer = rail.getByTestId("nav-plugin-pointer-roles");
-    await expect(pointer).toContainText("Roles");
-    await expect(pointer).toContainText("Models");
 
     await page.goto("/settings/plugins/roles");
-    await expect(page.getByTestId("plugin-page-title")).toHaveText("Model roles", { timeout: 20_000 });
-    await expect(page.getByTestId("roles-row-planning")).toBeVisible({ timeout: 30_000 });
+    await expect(page).toHaveURL(/\/settings\/default-model$/, { timeout: 20_000 });
+    await expect(page.getByTestId("embedded-plugin-roles")).toBeVisible({ timeout: 20_000 });
   });
 
-  test("F12: mobile — the nav strip starts with Providers, Model roles", async ({ page }) => {
+  test("F12: mobile — the grouped list starts with Providers, Default model & roles; no Model roles row", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await gotoDashboard(page);
     await gotoSettings(page, "/settings");
     const rail = page.getByTestId("settings-nav-rail");
     const entries = rail.locator("button");
     await expect(entries.nth(0)).toHaveText(/Providers/);
-    await expect(entries.nth(1)).toHaveText(/Model roles/);
-
-    await entries.nth(1).click();
-    await expect(page).toHaveURL(/\/settings\/plugins\/roles$/);
-    const content = page.getByTestId("settings-content");
-    await expect(content).toBeVisible();
-    const box = await content.boundingBox();
-    expect(box?.width ?? 0).toBeGreaterThan(0);
+    await expect(entries.nth(1)).toHaveText(/Default model/);
+    await expect(rail.getByText("Model roles")).toHaveCount(0);
   });
 
-  test("F13: a role edit names Models › Model roles in the Save Bar and persists", async ({ page }) => {
+  test("F13: a role edit marks Default model & roles dirty in the Save Bar and persists", async ({ page }) => {
     test.setTimeout(180_000);
     page.on("dialog", (d) => d.accept());
     // A live session carries roles_list + the model catalogue to the browser.
@@ -97,9 +89,9 @@ test.describe("Model roles promotion (L3)", () => {
       await expect(echo).not.toHaveText(/—\s*$/);
       const stagedRef = ((await echo.textContent()) ?? "").trim();
 
-      const chip = page.getByTestId("save-bar-page-plugins/roles");
-      await expect(chip).toHaveText(/Models › Model roles/);
-      await expect(page.getByTestId("settings-nav-rail").getByTestId("nav-promoted-roles").getByTestId("nav-dirty-plugins/roles")).toBeVisible();
+      // The embedded section's edit counts toward its host page (Default model & roles).
+      await expect(page.getByTestId("settings-save-bar")).toBeVisible();
+      await expect(page.getByTestId("settings-nav-rail").getByTestId("nav-dirty-default-model")).toBeVisible();
 
       await page.getByTestId("save-btn").click();
       await expect(page.getByTestId("settings-save-bar")).toBeHidden({ timeout: 20_000 });

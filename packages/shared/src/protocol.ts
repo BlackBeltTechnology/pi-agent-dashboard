@@ -1201,6 +1201,11 @@ export interface SudoCredentialResponseServerMessage {
   sessionId: string;
   callId: string;
   password: string;
+  /**
+   * Optional per-answer remember window in minutes ("Remember for"). Clamped to
+   * 0..min(`cacheMinutes`, 60) by the relay and the bridge; absent = configured `cacheMinutes`; 0 = don't remember.
+   */
+  rememberMinutes?: number;
 }
 
 export interface SudoCredentialCancelServerMessage {

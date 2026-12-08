@@ -1,0 +1,3 @@
+# settings-config.ts — index
+
+Dashboard config types (`Config`, `AuthConfig`, …), `CONFIG_FIELD_PAGE` (top-level key → page id, new ids), `CONFIG_AUTH_FIELD_PAGE` (`auth.bypassHosts`→devices, `auth.bypassUrls`→security-overview, rest→remote-access), `dirtyConfigPages` (rail dirty dots; ignores seeded empty `auth` defaults), `computeConfigPartial` (draft vs baseline → `PUT /api/config` partial). See change: redesign-settings-ux-and-onboarding. `computeConfigPartial` sends `openspec` field-level (changed keys only). See change: redesign-settings-ux-and-onboarding. `configChangeCountOnPage` / `revertConfigPage`: page-scoped change count + revert (search guard).

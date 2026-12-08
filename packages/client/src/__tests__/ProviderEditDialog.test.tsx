@@ -498,7 +498,10 @@ describe("removing a Vertex key from the row (E52)", () => {
       expect(r).toBeTruthy();
       return r as HTMLElement;
     });
-    fireEvent.click(within(row).getByText("Remove"));
+    // Remove lives in the row's ⋮ menu and asks first (#1216).
+    fireEvent.click(within(row).getByTestId("settings-overflow-menu"));
+    fireEvent.click(within(row).getByRole("menuitem", { name: "Remove" }));
+    fireEvent.click(await screen.findByTestId("provider-remove-confirm-confirm"));
   }
   const deletes = (w: World) => w.calls.filter((c) => c.method === "DELETE");
 

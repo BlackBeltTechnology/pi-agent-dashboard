@@ -19,6 +19,7 @@ import type {
   AccessPlaneId,
   ServerToBrowserMessage,
 } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
+import { hasProjectRootMarker } from "@blackbelt-technology/pi-dashboard-shared/project-root.js";
 import {
   type AccessPlane,
   type AccessPlaneRegistry,
@@ -122,6 +123,19 @@ export interface GrantVerdictRecord {
   at: number;
 }
 
+/**
+ * The project root a filesystem denial lies in: the OUTERMOST of the subject and its offered rungs that
+ * holds a `.git`/`.pi` marker (the ladder already stops at the git checkout root). Undefined = none found,
+ * so the denial keeps its own dialog. Display grouping only. See change: redesign-settings-ux-and-onboarding.
+ */
+function projectRootOf(plane: AccessPlaneId, subject: string, ancestors: readonly string[]): string | undefined {
+  if (plane !== "filesystem") return undefined;
+  for (const candidate of [...ancestors].reverse().concat(subject)) {
+    if (hasProjectRootMarker(candidate)) return candidate;
+  }
+  return undefined;
+}
+
 const immediate = (reason: string): Hold => ({
   held: false,
   result: Promise.resolve({ kind: "deny", reason }),
@@ -196,6 +210,7 @@ export class GrantCoordinator {
       operatorChannels: this.deps.operatorChannels(),
     });
     const ancestors = [...(ctx.ancestors ?? [])];
+    const groupRoot = projectRootOf(plane.id, subject, ancestors);
     const out = this.registry.record(
       {
         plane: plane.id,
@@ -204,6 +219,7 @@ export class GrantCoordinator {
         channel: ctx.channel,
         store: plane.store,
         ancestors,
+        ...(groupRoot ? { groupRoot } : {}),
         ...(ctx.action === "write" ? { action: "write" as const } : {}),
       },
       precondition,
@@ -228,6 +244,7 @@ export class GrantCoordinator {
         expiresAt: entry.expiresAt,
         ttlMs: Math.max(0, entry.expiresAt - this.now()),
         ...(entry.action === "write" ? { action: "write" as const } : {}),
+        ...(entry.groupRoot ? { groupRoot: entry.groupRoot } : {}),
         copy: plane.describe(entry.subject, entry.ancestors),
       });
       if (!delivered) return immediate("broadcast-failed");

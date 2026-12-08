@@ -16,7 +16,7 @@ import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { InlineMessage } from "../primitives/InlineMessage.js";
 
 /** ui-contract secondary-button recipe (never the primary treatment). */
-export const SECONDARY_BUTTON_CLASS =
+const SECONDARY_BUTTON_CLASS =
   "focus-ring rounded-md border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] text-[var(--text-primary)] px-3 min-h-[44px] sm:min-h-[36px] text-[12px] disabled:opacity-60";
 
 const PRIMARY_BUTTON_CLASS =
@@ -100,26 +100,21 @@ export function ClaudeCompatRowControl({ onSaveFailed }: { onSaveFailed: () => v
   };
   const label = i18nT("claudeCompat.switchLabel", undefined, "Claude subscription compat");
   return (
-    <div className="mt-2 flex flex-col gap-1" data-testid="claude-compat-row">
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={on}
-          aria-label={label}
-          data-testid="claude-compat-switch"
-          onClick={() => void toggle()}
-          className={`focus-ring relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${on ? "bg-[var(--accent-blue)]" : "bg-[var(--border-secondary)]"}`}
-        >
-          <span
-            className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform mt-0.75 ${on ? "translate-x-4" : "translate-x-0.5"}`}
-          />
-        </button>
-        <span className="text-[12px] text-[var(--text-secondary)]">
-          {label}:{" "}
-          {on ? i18nT("claudeCompat.stateOn", undefined, "on") : i18nT("claudeCompat.stateOff", undefined, "off")}
-        </span>
-      </div>
+    <div className="flex items-center gap-3 pl-[30px] pr-4 pt-1" data-testid="claude-compat-row">
+      <span className="min-w-0 flex-1 text-[12px] text-[var(--text-secondary)]">{label}</span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-label={label}
+        data-testid="claude-compat-switch"
+        onClick={() => void toggle()}
+        className={`focus-ring relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${on ? "bg-[var(--accent-blue)]" : "bg-[var(--border-secondary)]"}`}
+      >
+        <span
+          className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform mt-0.75 ${on ? "translate-x-4" : "translate-x-0.5"}`}
+        />
+      </button>
     </div>
   );
 }

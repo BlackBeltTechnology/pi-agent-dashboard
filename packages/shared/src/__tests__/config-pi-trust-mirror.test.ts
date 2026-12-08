@@ -74,6 +74,14 @@ describe("live query settings (#E1)", () => {
     expect(effectiveLiveQueryTimeoutMs(cfg, true)).toBe(remote);
   });
 
+  it("AE121: 49, 50, 1000, 1001, 5000, NaN (local), NaN (remote) resolve to 50, 50, 1000, 1000, 1000, 300, 1000", () => {
+    const eff = (v: number, remote: boolean) =>
+      effectiveLiveQueryTimeoutMs(parsePiTrustMirror({ liveQueryTimeoutMs: v }), remote);
+    expect([49, 50, 1000, 1001, 5000].map((v) => eff(v, false))).toEqual([50, 50, 1000, 1000, 1000]);
+    expect(eff(Number.NaN, false)).toBe(300);
+    expect(eff(Number.NaN, true)).toBe(1000);
+  });
+
   it("liveQuery and sources.yolo default true; explicit false is honoured; non-boolean falls back", () => {
     expect(parsePiTrustMirror({}).liveQuery).toBe(true);
     expect(parsePiTrustMirror({}).sources.yolo).toBe(true);

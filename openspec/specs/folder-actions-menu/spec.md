@@ -9,7 +9,7 @@ TBD - created by archiving change add-folder-actions-menu. Update Purpose after 
 
 The folder header SHALL expose exactly one trailing control: a folder actions menu trigger.
 
-Every directory mutation on the card SHALL be reachable from that menu and SHALL NOT also render as a standalone control. The only mutation permitted outside the menu is the tier-0 banner's own call to action, which exists precisely because the folder cannot proceed without it. The init and cleanup controls that formerly sat on the deleted `FolderActionBar` are no longer an exception: initialization renders in the tier-0 banner, and cleanup is an item in this menu's `DIRECTORY` group.
+Every directory mutation on the card SHALL be reachable from that menu, or from Folder settings (`directory-settings-page`), which the menu's first item "Folder settings" opens, and SHALL NOT also render as a standalone control on the card. The only mutation permitted outside the menu is the tier-0 banner's own call to action, which exists precisely because the folder cannot proceed without it. The init and cleanup controls that formerly sat on the deleted `FolderActionBar` are no longer an exception: initialization renders in the tier-0 banner, and cleanup is an item in this menu's `DIRECTORY` group.
 
 The previous carve-out — that the slot pills' own action buttons were "outside its scope and continue to render" — no longer holds. Every slot action is now an item in this menu, and the pill grid is state-only.
 
@@ -34,6 +34,7 @@ another's.
 - **WHEN** an expanded folder card renders
 - **THEN** no mutation control SHALL render outside the folder actions menu, other than the tier-0 banner's call to action
 - **AND** the slot pills SHALL render no action buttons
+- **AND** pin, Group sessions by, Project setup, refresh and KB index actions SHALL be reachable through the menu's "Folder settings" item
 
 #### Scenario: The card carries no separate init or cleanup row
 
@@ -59,22 +60,22 @@ another's.
 Menu items SHALL be grouped by concern under host-defined headings, rendered in a stable
 order. A group SHALL render only when it contains at least one item.
 
-The taxonomy SHALL be the five verb groups `WORKSPACE · DIRECTORY · CREATE · OPEN ·
-MAINTENANCE`, extending the two the menu shipped with. Grouping SHALL be by verb, never one
+The menu SHALL open with the item "Folder settings" (formerly "Directory Settings") above every group and SHALL end with "Remove from sidebar" below every group. Between them the taxonomy SHALL be the four verb groups `WORKSPACE · DIRECTORY · CREATE · OPEN`; the menu SHALL stop rendering the `maintenance` group. The plugin runtime API SHALL stay unchanged: Folder settings SHALL render the folder-menu contributions of group `maintenance` (for example KB "Index now" and core "Refresh folder") as buttons, through the same contribution objects. Grouping SHALL be by verb, never one
 group per plugin — per-plugin grouping produces single-item groups and leaks the extension
 architecture into the user's mental model. Every action previously rendered by a slot pill
-SHALL be an item in this taxonomy:
+SHALL be an item in this taxonomy or a control in Folder settings:
 
 | Former control | Group |
 |---|---|
 | new automation, new goal | `CREATE` |
 | OpenSpec archive, OpenSpec specs | `OPEN` |
-| KB reindex (with its stale badge), the unified refresh | `MAINTENANCE` |
+| KB reindex (with its stale badge), the unified refresh | Folder settings (not the menu) |
 
 Group membership SHALL respect the folder's existing placement gating rather than widening it:
 an add-to-workspace item SHALL appear only where that affordance renders today, a
-remove-from-workspace item only for workspace-owned folders, and a pin item only where pinning
-is meaningful.
+and a remove-from-workspace item only for workspace-owned folders. The menu SHALL NOT contain
+the Pin / Unpin toggle, Group sessions by (urgency sort), Project setup, Skill Atlas, Refresh folder or
+Index now items; they live in Folder settings (Skill Atlas on Settings › Extend › Library › Skills). This prohibition covers only the Pin / Unpin toggle: "Remove from sidebar" (which sends `unpin_directory`) stays the menu's last item.
 
 The `directory` group SHALL additionally contain a **manage-worktrees** item,
 opening the shared worktree list in `manage` mode for that folder's `cwd`. It is
@@ -91,7 +92,8 @@ mounted.
 
 - **WHEN** the folder actions menu opens for a top-level folder outside any workspace **that is a git repository**
 - **THEN** the workspace group SHALL contain an add-to-workspace item
-- **AND** the directory group SHALL contain pin, urgency sort, directory settings, and manage worktrees
+- **AND** the first menu item SHALL be "Folder settings" and the directory group SHALL contain manage worktrees
+- **AND** the menu SHALL contain no pin, Group sessions by (urgency sort) or Project setup item
 - **AND** for a folder that is NOT a git repository the same groups SHALL appear WITHOUT the manage-worktrees item
 
 #### Scenario: Workspace-owned folder omits what does not apply
@@ -99,7 +101,7 @@ mounted.
 - **WHEN** the folder actions menu opens for a folder inside a workspace container
 - **THEN** the workspace group SHALL contain a remove-from-workspace item
 - **AND** it SHALL NOT contain an add-to-workspace item
-- **AND** the directory group SHALL NOT contain a pin item
+- **AND** the menu SHALL NOT contain a pin item
 
 #### Scenario: Manage worktrees is gated on the folder being a git repository
 
@@ -127,6 +129,18 @@ mounted.
 - **GIVEN** a folder for which no workspace-group item applies
 - **WHEN** the menu opens
 - **THEN** the workspace group heading SHALL NOT render
+
+#### Scenario: Maintenance contributions render in Folder settings
+- **GIVEN** the KB plugin contributes a folder-menu item "Index now" in group `maintenance`
+- **WHEN** the folder actions menu opens and then Folder settings opens for the same folder
+- **THEN** the menu SHALL render no `maintenance` group and no "Index now" item
+- **AND** Folder settings SHALL render "Index now" as a button from the same contribution object, and activating it SHALL run that contribution's action
+
+#### Scenario: Remove from sidebar is not a pin item
+- **GIVEN** a pinned folder outside any workspace
+- **WHEN** the folder actions menu opens
+- **THEN** it SHALL contain no Pin / Unpin toggle
+- **AND** its last item SHALL be "Remove from sidebar"
 
 ### Requirement: Menu trigger glyph is unique on the rendered card
 
@@ -195,30 +209,36 @@ test id derived from its stable item id so automation need not depend on labels.
 
 ### Requirement: The three plain slot refreshes collapse to one
 
-The per-slot plain refresh controls (automations, goals, OpenSpec) SHALL be replaced by a single refresh item — per-slot refetch is data plumbing leaking into the UI.
+The per-slot plain refresh controls (automations, goals, OpenSpec) SHALL be replaced by a single refresh control in Folder settings, not in the folder actions menu — per-slot refetch is data plumbing leaking into the UI.
 
-Activating it SHALL refresh every slot the folder currently renders: the refreshers registered by plugin sections **and** the host-owned OpenSpec refresher, which is a `SessionList` prop rather than a registration. Defining the fan-out as "registered refreshers" alone would silently exclude OpenSpec. Each section keeps its own data hook. A section that is not mounted is not refreshed, which is harmless because it fetches on mount.
+Activating it SHALL send the refresh request for the folder to the server, so the refresh takes effect even when no sidebar section is mounted (for example when Folder settings is open on a phone). Mounted sections SHALL also refetch: the refreshers registered by plugin sections **and** the host-owned OpenSpec refresher, which is a `SessionList` prop rather than a registration. Each section keeps its own data hook.
 
-The KB controls (`reindex` / `index now` / `retry`) SHALL fold into **one** reindex item that remains distinct from that refresh, because rebuilding an index is not refetching a view. That item SHALL keep the KB stale badge and SHALL reflect the KB's state (retry vs index-now vs reindex) through its label and disabled state, not through separate items.
+The KB controls (`reindex` / `index now` / `retry`) SHALL fold into **one** reindex control in Folder settings that remains distinct from that refresh, because rebuilding an index is not refetching a view. That item SHALL keep the KB stale badge and SHALL reflect the KB's state (retry vs index-now vs reindex) through its label and disabled state, not through separate items.
 
 #### Scenario: One refresh item replaces three
 
-- **WHEN** the menu opens on a folder with automations, goals and OpenSpec present
-- **THEN** exactly one plain refresh item SHALL render
+- **WHEN** Folder settings opens for a folder with automations, goals and OpenSpec present
+- **THEN** exactly one plain refresh control SHALL render there
+- **AND** the folder actions menu SHALL render no refresh item
 - **AND** activating it SHALL refetch all three slots, including the host-owned OpenSpec section
+
+#### Scenario: Refresh reaches the server with no section mounted
+- **GIVEN** Folder settings is open for a folder and no sidebar section of that folder is mounted
+- **WHEN** the user activates "Refresh folder"
+- **THEN** the refresh request for that folder SHALL reach the server
 
 #### Scenario: KB reindex stays distinct and badged
 
 - **GIVEN** a folder whose KB reports stale chunks
-- **WHEN** the menu opens
-- **THEN** a separate KB reindex item SHALL render carrying the stale badge
+- **WHEN** Folder settings opens
+- **THEN** a separate KB reindex control SHALL render carrying the stale badge
 
 #### Scenario: KB state drives one item, not several
 
 - **GIVEN** a folder whose KB is in the `error` state
-- **WHEN** the menu opens
-- **THEN** a single KB item SHALL render labelled for retry
-- **AND** no additional KB index-now or reindex item SHALL render
+- **WHEN** Folder settings opens
+- **THEN** a single KB control SHALL render labelled for retry
+- **AND** no additional KB index-now or reindex control SHALL render
 
 ### Requirement: The menu renders badge and disabled state
 
@@ -250,14 +270,15 @@ Because a verb group no longer says which slot an item came from, any label that
 
 ### Requirement: The Pi Resources surface keeps exactly one menu home
 
-The Pi Resources surface SHALL remain reachable from the folder actions menu's existing `DIRECTORY` group item labelled "Directory Settings", which already routes to it. No second entry point SHALL be created for it in `OPEN` or anywhere else.
+The Pi Resources surface (now Folder settings) SHALL remain reachable from the folder actions menu's item "Folder settings" (renamed from "Directory Settings"), the menu's FIRST item, which routes to `/folder/<encoded cwd>/settings`. No second entry point SHALL be created for it in `OPEN` or anywhere else.
 
 This is stated because the feature came close to being lost twice: change 1's first draft deleted its container without rehoming it, and a draft of this change proposed adding it to `OPEN` — which would have mandated the same navigation from two groups, since "Pi Resources" and "Directory Settings" are the same control after the re-label.
 
 #### Scenario: Pi Resources is reachable from exactly one item
 
 - **WHEN** the folder actions menu opens
-- **THEN** the `DIRECTORY` group SHALL contain the "Directory Settings" item routing to that directory's resources surface
+- **THEN** its first item SHALL be "Folder settings", routing to that folder's Folder settings
+- **AND** no item SHALL read "Directory Settings"
 - **AND** no `OPEN`-group item SHALL duplicate that destination
 
 ### Requirement: Plugins contribute declarative menu items, not markup
@@ -330,7 +351,7 @@ Stating only "most recent wins" would make the cross-plugin case depend on mount
 
 ### Requirement: Refreshers register separately from menu items
 
-A slot section SHALL be able to register a **refresher** — a callback with no menu item of its own — so the single `MAINTENANCE` refresh item can fan out to it. Registering a refresher SHALL NOT render an item, because the folded refresh renders exactly one item for the whole folder.
+A slot section SHALL be able to register a **refresher** — a callback with no menu item of its own — so the single refresh control in Folder settings can fan out to it. Registering a refresher SHALL NOT render an item, because the folded refresh renders exactly one control for the whole folder.
 
 Without a registration path distinct from item contribution, the automations and goals refresh callbacks have nowhere to live once their buttons are removed, and the unified refresh cannot reach them.
 
@@ -343,7 +364,7 @@ Without a registration path distinct from item contribution, the automations and
 #### Scenario: The unified refresh reaches every registered refresher
 
 - **GIVEN** automations and goals sections have each registered a refresher
-- **WHEN** the user activates the single refresh item
+- **WHEN** the user activates the single refresh control in Folder settings
 - **THEN** both refreshers SHALL run
 - **AND** the host-owned OpenSpec refresher SHALL also run
 
@@ -353,37 +374,38 @@ Without a registration path distinct from item contribution, the automations and
 - **WHEN** the menu renders
 - **THEN** the item SHALL be skipped and the remaining items SHALL render
 
-### Requirement: Menu carries a permanent Project setup item
+### Requirement: Folder settings carries a permanent Project setup control
 
-The `DIRECTORY` group SHALL contain a permanently rendered `Project setup…` item with one stable label, regardless of the directory's setup state, so its position is learnable. The item SHALL display the per-artifact tally as `n/N`, including `5/5` for a fully set-up directory. When the checklist is absent (the fail-open shape from a failed probe), the item SHALL render its bare label with no tally rather than a misleading `0/5`.
+Folder settings (`directory-settings-page`) SHALL contain a permanently rendered `Project setup…` control with one stable label, and the folder actions menu SHALL NOT contain it. It SHALL render regardless of the directory's setup state, so its position is learnable; its page in Folder settings is to be mocked and approved before build. The control SHALL display the per-artifact tally as `n/N`, including `5/5` for a fully set-up directory. When the checklist is absent (the fail-open shape from a failed probe), the control SHALL render its bare label with no tally rather than a misleading `0/5`.
 
-Division of labour: the **banner carries urgency**, the **menu carries availability**. A directory with no banner SHALL still expose this item.
+Division of labour: the **banner carries urgency**, **Folder settings carries availability**. A directory with no banner SHALL still expose this control.
 
-The item SHALL carry a `● update` badge when init-status reports `setupOutdated === true`, and no badge when the field is absent or false.
+The control SHALL carry a `● update` badge when init-status reports `setupOutdated === true`, and no badge when the field is absent or false.
 
 #### Scenario: Item present on a fully configured directory
 
 - **GIVEN** a directory whose checklist reports every artifact present
-- **WHEN** the folder actions menu opens
-- **THEN** the `DIRECTORY` group SHALL contain `Project setup… 5/5`
+- **WHEN** Folder settings opens for it
+- **THEN** it SHALL show `Project setup… 5/5`
+- **AND** the folder actions menu SHALL NOT contain a Project setup item
 
 #### Scenario: Tally reflects partial state
 
 - **GIVEN** a directory whose checklist reports 3 of 5 present
-- **WHEN** the menu opens
-- **THEN** the item SHALL read `Project setup… 3/5`
+- **WHEN** Folder settings opens
+- **THEN** the control SHALL read `Project setup… 3/5`
 
 #### Scenario: Update badge is driven by setupOutdated
 
 - **GIVEN** a directory reporting `setupOutdated: true`
-- **WHEN** the menu opens
-- **THEN** the item SHALL carry a `● update` badge
+- **WHEN** Folder settings opens
+- **THEN** the control SHALL carry a `● update` badge
 
 #### Scenario: Absent staleness field shows no badge
 
 - **GIVEN** an init-status payload omitting `setupOutdated`
-- **WHEN** the menu opens
-- **THEN** the item SHALL carry no badge
+- **WHEN** Folder settings opens
+- **THEN** the control SHALL carry no badge
 
 ### Requirement: Menu hosts the broken-session cleanup action
 
@@ -451,14 +473,14 @@ Every folder menu item, whether host or plugin-contributed, MAY carry one `UiTon
 - invalid tone values, including inherited object keys, render neutral;
 - a disabled item drops the colour but keeps `data-action-tone`.
 
-This applies in both the dropdown and the narrow-viewport sheet form. The `Group sessions by` radio items (`menuitemradio`) SHALL NOT be toned. `tone` has no effect on a host item that renders through its `node` escape hatch (add-to-workspace), because that node owns its own markup.
+This applies in both the dropdown and the narrow-viewport sheet form. The menu SHALL contain no `menuitemradio` items (Group sessions by moved to Folder settings). Controls moved to Folder settings (Project setup, the KB action) SHALL keep the tone and `data-action-tone` listed below. `tone` has no effect on a host item that renders through its `node` escape hatch (add-to-workspace), because that node owns its own markup.
 
 **Host item tones:**
 
 | Tone | Items |
 |---|---|
 | create | Enable OpenSpec for this folder |
-| caution | Clean up broken (N); Project setup… while an update is pending |
+| caution | Clean up broken (N); Project setup… (Folder settings) while an update is pending |
 
 All other host items are neutral, including Remove from sidebar (it ends live sessions only after an explicit confirm dialog, which carries the severity; the menu item itself stays neutral), Remove from workspace (it only removes the folder from the workspace list and discards nothing), Project setup… when no update is pending, and the add-to-workspace node item. `danger` is reserved for actions that end a process or discard work.
 
@@ -470,7 +492,7 @@ All other host items are neutral, including Remove from sidebar (it ends live se
 | automation | create | New automation |
 | team | create | Enable team for this folder |
 | team | danger | Disable team |
-| kb | caution | the KB action item, only while its kind is `index` ("Index now"), `reindex` ("Reindex now") or `retry` ("Retry") |
+| kb | caution | the KB action control (Folder settings), only while its kind is `index` ("Index now"), `reindex` ("Reindex now") or `retry` ("Retry") |
 
 The KB action item is neutral when its kind is `pin`, `configure`, `missing` or `busy`. The team items Team and Team settings… are neutral.
 
@@ -487,33 +509,33 @@ The KB action item is neutral when its kind is `pin`, `configure`, `missing` or 
 
 #### Scenario: Project setup is caution only while an update is pending
 - **WHEN** the folder's init status reports a pending update
-- **THEN** **Project setup…** SHALL carry `data-action-tone="caution"`
+- **THEN** **Project setup…** in Folder settings SHALL carry `data-action-tone="caution"`
 - **AND WHEN** no update is pending
 - **THEN** it SHALL carry no `data-action-tone`
 
 #### Scenario: KB tone follows the action kind
 - **WHEN** the KB section's action kind is `reindex`
-- **THEN** its folder menu item SHALL carry `data-action-tone="caution"`
+- **THEN** its Folder settings control SHALL carry `data-action-tone="caution"`
 - **AND WHEN** the kind becomes `pin` ("Pin folder")
-- **THEN** the item SHALL carry no `data-action-tone`
+- **THEN** the control SHALL carry no `data-action-tone`
 
 #### Scenario: Radio items stay neutral
 - **WHEN** the folder actions menu opens
-- **THEN** no `menuitemradio` SHALL carry `data-action-tone`
+- **THEN** no `menuitemradio` SHALL render and none SHALL carry `data-action-tone`
 
 #### Scenario: Tones render in the sheet form
 - **WHEN** the folder actions menu opens as a sheet, because the viewport is narrower than 768 px or shorter than 600 px (for example 1200×560)
 - **THEN** **Clean up broken (N)** SHALL still carry `data-action-tone="caution"` with an `--accent-orange-text` icon
 
 #### Scenario: Badge uses the text-role token
-- **GIVEN** the KB item shows its stale badge
+- **GIVEN** a contributed menu item shows a badge
 - **WHEN** the menu opens
 - **THEN** the badge's computed colour SHALL equal the resolved `--accent-orange-text`
 - **AND** no host-rendered element of the open menu SHALL carry a raw palette colour class such as `text-amber-400`
 
 ### Requirement: Menu offers one-step removal from the sidebar
 
-The `directory` group SHALL contain a **Remove from sidebar** item (`id: remove-from-sidebar`, no tone — it renders neutral) for a folder that is pinned or owned by a workspace. Activating it SHALL detach the folder from its workspace and unpin it via the existing `remove_folder_from_workspace` / `unpin_directory` messages, as applicable. When any session of the folder has status other than `ended` it SHALL first require confirmation (see scenarios).
+The menu SHALL end with a **Remove from sidebar** item (`id: remove-from-sidebar`, no tone — it renders neutral), its LAST item, below every group, for a folder that is pinned or owned by a workspace. Activating it SHALL detach the folder from its workspace and unpin it via the existing `remove_folder_from_workspace` / `unpin_directory` messages, as applicable. When any session of the folder has status other than `ended` it SHALL first require confirmation (see scenarios).
 
 #### Scenario: Pinned folder inside a workspace
 - **GIVEN** a folder that is in workspace W and also pinned, with only ended sessions
@@ -525,6 +547,11 @@ The `directory` group SHALL contain a **Remove from sidebar** item (`id: remove-
 - **GIVEN** a pinned folder outside any workspace
 - **WHEN** the user activates Remove from sidebar
 - **THEN** only `unpin_directory` SHALL be sent
+
+#### Scenario: Remove from sidebar is the last item
+- **GIVEN** a pinned folder outside any workspace
+- **WHEN** the folder actions menu opens
+- **THEN** its last item SHALL be "Remove from sidebar" and its first item "Folder settings"
 
 #### Scenario: Live sessions require confirmation
 - **GIVEN** a pinned folder with two sessions whose status is not `ended`

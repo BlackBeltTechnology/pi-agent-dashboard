@@ -110,16 +110,18 @@ test.describe("skill atlas", () => {
     await expect(page).toHaveURL(new RegExp(`/folder/${encodeFolderPath(CWD)}$`));
   });
 
-  test("F2: /atlas is the global atlas; Settings ▸ Resources holds the Skill Atlas entry (#F2)", async ({ page }) => {
+  test("F2: /atlas is the global atlas; Settings › Library › Skills shows the plugin's Skill Atlas section (#F2)", async ({ page }) => {
     await gotoDashboard(page);
     await page.goto("/atlas");
     await expect(page.getByTestId("skill-atlas-scope")).toContainText("Global", { timeout: 20_000 });
     await expect(page.getByTestId(`skill-atlas-node-${PREFIX}global-one`)).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId(`skill-atlas-node-${PREFIX}hub`)).toHaveCount(0);
-    await page.goto("/settings/general");
-    const resources = page.getByTestId("settings-nav-group-resources");
-    await resources.getByTestId("nav-promoted-skill-atlas").click();
-    await page.getByTestId("skill-atlas-open").click();
+    // Placement embed on `library` (settings-plugin-page-placement-seam): no rail entry, a section on Skills.
+    await page.goto("/settings/library/skills");
+    await expect(page.getByTestId("settings-nav-rail").getByTestId("nav-promoted-skill-atlas")).toHaveCount(0);
+    const section = page.getByTestId("embedded-plugin-skill-atlas");
+    await expect(section).toBeVisible({ timeout: 20_000 });
+    await section.getByTestId("skill-atlas-settings-open").click();
     await expect(page).toHaveURL(/\/atlas$/);
   });
 
@@ -245,11 +247,12 @@ test.describe("skill atlas", () => {
       await page.goto(`/folder/${encodeFolderPath(CWD)}/settings/skills`);
       await expect(page.getByTestId("directory-settings")).toBeVisible({ timeout: 20_000 });
       await expect(page.getByTestId("skill-atlas-summary")).toHaveCount(0);
-      await page.goto("/settings/general");
-      await expect(page.getByTestId("settings-nav-group-resources")).toBeVisible();
-      // A disabled promoted plugin stays listed, dimmed, with an "off" marker
-      // (settings-panel: Models nav group), so it can be re-enabled.
-      await expect(page.getByTestId("nav-promoted-off-skill-atlas")).toBeVisible();
+      // A disabled embedded plugin hides its section but keeps its "<name> add-on" switch under the
+      // host page's Advanced, so it can be re-enabled (settings-plugin-page-placement-seam).
+      await page.goto("/settings/library/skills");
+      await expect(page.getByTestId("embedded-plugin-skill-atlas")).toHaveCount(0);
+      await page.getByTestId("settings-advanced").getByRole("button", { name: /Advanced/ }).click();
+      await expect(page.getByTestId("embedded-addon-skill-atlas-switch")).toHaveAttribute("aria-checked", "false");
       for (const url of ["/atlas", projectAtlas()]) {
         await page.goto(url);
         await page.waitForTimeout(1_000);

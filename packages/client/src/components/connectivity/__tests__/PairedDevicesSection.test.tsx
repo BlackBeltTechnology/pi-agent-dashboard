@@ -43,6 +43,12 @@ vi.mock("../../../lib/pairing/paired-devices-api.js", async (importOriginal) => 
   removeCompanion,
 }));
 
+/** ⋮ › Unpair on the first row (the confirm dialog opens). */
+const openUnpair = () => {
+  fireEvent.click(screen.getAllByRole("button", { name: /More actions for/ })[0]);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Unpair" }));
+};
+
 const PAIRING_ROW = {
   id: "dev-1",
   label: "My iPhone",
@@ -92,8 +98,8 @@ describe("F4 — pairing rows unchanged, manual rows marked", () => {
     expect(screen.getByText("My iPhone")).toBeTruthy();
     // Exactly ONE "manual" badge in the DOM.
     expect(screen.getAllByText("manual")).toHaveLength(1);
-    // Every row carries a revoke control (title from the icon button).
-    const revokeButtons = screen.getAllByTitle("Revoke device");
+    // Every row carries a ⋮ menu (Unpair).
+    const revokeButtons = screen.getAllByRole("button", { name: /More actions for/ });
     expect(revokeButtons).toHaveLength(2);
   });
 
@@ -450,8 +456,8 @@ describe("F4 — device key, status checks, revoke notice, revoked list", () => 
     render(<PairedDevicesSection />);
     await screen.findByText("My iPhone");
     listRevokedDevices.mockResolvedValue({ operator: true, devices: [revoked({ label: "My iPhone", id: "dev-1" })], unreadable: false });
-    fireEvent.click(screen.getByTitle("Revoke device"));
-    fireEvent.click(screen.getByText("Confirm revoke"));
+    openUnpair();
+    fireEvent.click(screen.getByTestId("settings-confirm-dialog-confirm"));
     return screen.findByTestId("revoke-notice-dev-1");
   }
 
@@ -460,8 +466,8 @@ describe("F4 — device key, status checks, revoke notice, revoked list", () => 
     listPairedDevices.mockResolvedValueOnce([KEYLESS]).mockResolvedValue([]);
     render(<PairedDevicesSection />);
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-    fireEvent.click(screen.getByTitle("Revoke device"));
-    await act(async () => { fireEvent.click(screen.getByText("Confirm revoke")); await vi.advanceTimersByTimeAsync(0); });
+    openUnpair();
+    await act(async () => { fireEvent.click(screen.getByTestId("settings-confirm-dialog-confirm")); await vi.advanceTimersByTimeAsync(0); });
     const notice = screen.getByTestId("revoke-notice-dev-1");
     expect(notice.textContent).toContain("My iPhone revoked");
     expect(within(notice).getByRole("button", { name: "Undo" })).toBeTruthy();
@@ -476,8 +482,8 @@ describe("F4 — device key, status checks, revoke notice, revoked list", () => 
     listPairedDevices.mockResolvedValueOnce([KEYLESS]).mockResolvedValue([]);
     render(<PairedDevicesSection />);
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-    fireEvent.click(screen.getByTitle("Revoke device"));
-    await act(async () => { fireEvent.click(screen.getByText("Confirm revoke")); await vi.advanceTimersByTimeAsync(0); });
+    openUnpair();
+    await act(async () => { fireEvent.click(screen.getByTestId("settings-confirm-dialog-confirm")); await vi.advanceTimersByTimeAsync(0); });
     await act(async () => { await vi.advanceTimersByTimeAsync(9_900); });
     listPairedDevices.mockResolvedValue([KEYLESS]);
     await act(async () => { fireEvent.click(within(screen.getByTestId("revoke-notice-dev-1")).getByRole("button", { name: "Undo" })); await vi.advanceTimersByTimeAsync(0); });
@@ -597,7 +603,7 @@ describe("F4 — device key, status checks, revoke notice, revoked list", () => 
     listPairedDevices.mockResolvedValue([KEYED, KEYLESS]);
     render(<PairedDevicesSection />);
     await screen.findByText("Roberts-MacBook");
-    expect(screen.queryByTitle("Revoke device")).toBeNull();
+    expect(screen.queryAllByRole("button", { name: /More actions for/ })).toHaveLength(0);
     expect(screen.queryByRole("button", { name: /Remove status check/ })).toBeNull();
     expect(screen.queryByTestId("revoked-devices")).toBeNull();
     expect(screen.queryByRole("button", { name: "Undo revoke" })).toBeNull();
@@ -612,7 +618,7 @@ describe("F4 — device key, status checks, revoke notice, revoked list", () => 
     listPairedDevices.mockResolvedValue([KEYED, KEYLESS]);
     render(<PairedDevicesSection />);
     await screen.findByTestId("revoked-devices");
-    expect(screen.getAllByTitle("Revoke device")).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: /More actions for/ })).toHaveLength(2);
     expect(screen.getByRole("button", { name: /Remove status check/ })).toBeTruthy();
   });
 
@@ -620,6 +626,52 @@ describe("F4 — device key, status checks, revoke notice, revoked list", () => 
     listRevokedDevices.mockRejectedValue(new Error("boom"));
     render(<PairedDevicesSection />);
     await screen.findByText("My iPhone");
-    expect(screen.queryByTitle("Revoke device")).toBeNull();
+    expect(screen.queryAllByRole("button", { name: /More actions for/ })).toHaveLength(0);
+  });
+});
+
+describe("AE22 / AE108 / AX6 paired devices: Unpair confirms first", () => {
+  it("AE22: ⋮ › Unpair › Cancel sends nothing and keeps the row; Unpair revokes, removes the row and never opens a Save bar", async () => {
+    listPairedDevices.mockResolvedValueOnce([PAIRING_ROW]).mockResolvedValue([]);
+    render(<PairedDevicesSection />);
+    await screen.findByText("My iPhone");
+    openUnpair();
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog.textContent).toContain("Unpair My iPhone?");
+    expect(dialog.textContent).toContain("It loses access right away. To use it again, pair it with a new code.");
+    fireEvent.click(screen.getByText("Cancel"));
+    expect(revokePairedDevice).not.toHaveBeenCalled();
+    expect(screen.getByText("My iPhone")).toBeTruthy();
+    openUnpair();
+    fireEvent.click(screen.getByTestId("settings-confirm-dialog-confirm"));
+    await waitFor(() => expect(revokePairedDevice).toHaveBeenCalledTimes(1));
+    expect(revokePairedDevice).toHaveBeenCalledWith("dev-1");
+    await waitFor(() => expect(screen.queryByTestId("device-dev-1")).toBeNull());
+    expect(screen.queryByTestId("settings-save-bar")).toBeNull();
+  });
+  it("AE108: a row shows paired and last seen on one meta line; the ⋮ menu holds Unpair; empty says how to add one", async () => {
+    render(<PairedDevicesSection />);
+    await screen.findByText("My iPhone");
+    const row = screen.getByTestId("device-dev-1");
+    expect(row.textContent).toMatch(/paired .* · last seen never/);
+    fireEvent.click(within(row).getByRole("button", { name: /More actions for/ }));
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Unpair"]);
+    cleanup();
+    listPairedDevices.mockResolvedValue([]);
+    render(<PairedDevicesSection />);
+    expect((await screen.findByTestId("no-paired-devices")).textContent).toBe("No device yet. Scan the code above to add one.");
+  });
+  it("AX6: a failed unpair is shown under that row; the row stays listed", async () => {
+    revokePairedDevice.mockRejectedValue(new Error("HTTP 500"));
+    listPairedDevices.mockResolvedValue([PAIRING_ROW]);
+    render(<PairedDevicesSection />);
+    await screen.findByText("My iPhone");
+    openUnpair();
+    fireEvent.click(screen.getByTestId("settings-confirm-dialog-confirm"));
+    const err = await screen.findByTestId("unpair-error");
+    expect(err.textContent).toContain("Unpair failed: HTTP 500");
+    expect(within(screen.getByTestId("device-dev-1")).getByTestId("unpair-error")).toBe(err);
+    expect(screen.getByText("My iPhone")).toBeTruthy();
+    expect(screen.queryByTestId("settings-save-bar")).toBeNull();
   });
 });

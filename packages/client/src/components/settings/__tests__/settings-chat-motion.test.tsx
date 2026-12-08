@@ -64,10 +64,10 @@ function mockFetchConfig() {
 
 function chatDisplayPage() {
   render(<SettingsPanel />);
-  return waitFor(() => screen.getByText("Interface")).then(() => {
+  return waitFor(() => screen.getByTestId("appearance-theme-section")).then(() => {
     const rail = screen.getByTestId("settings-nav-rail");
-    fireEvent.click(within(rail).getByRole("button", { name: "General" }));
-    return waitFor(() => screen.getByText(/Chat display/i));
+    fireEvent.click(within(rail).getByRole("button", { name: "Chat" }));
+    return waitFor(() => screen.getByTestId("chat-tokens"));
   });
 }
 
@@ -76,7 +76,7 @@ describe("settings chat-display — chatMotion toggle", () => {
     vi.restoreAllMocks();
     fetchAutoInitWorktreePref.mockResolvedValue(false);
     setAutoInitWorktreePref.mockResolvedValue(true);
-    window.history.replaceState({}, "", "/settings/general");
+    window.history.replaceState({}, "", "/settings/appearance");
     global.fetch = mockFetchConfig();
   });
 
@@ -84,13 +84,13 @@ describe("settings chat-display — chatMotion toggle", () => {
 
   it("renders the toggle on by default and flips it", async () => {
     await chatDisplayPage();
-    const toggle = screen.getByRole("switch", { name: "Fluid chat motion" }) as HTMLButtonElement;
+    const toggle = screen.getByRole("switch", { name: "Smooth motion" }) as HTMLButtonElement;
     expect(toggle.getAttribute("aria-checked")).toBe("true");
     expect(toggle.disabled).toBe(false);
     fireEvent.click(toggle);
     await waitFor(() =>
       expect(
-        (screen.getByRole("switch", { name: "Fluid chat motion" }) as HTMLButtonElement).getAttribute("aria-checked"),
+        (screen.getByRole("switch", { name: "Smooth motion" }) as HTMLButtonElement).getAttribute("aria-checked"),
       ).toBe("false"),
     );
   });

@@ -1,13 +1,16 @@
+import fsNode from "node:fs";
+import osNode from "node:os";
+import pathNode from "node:path";
 import type { ServerToBrowserMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { AccessPlaneRegistry, type DeferredAccessPlane, type HeldAccessPlane } from "../access-plane.js";
+import { type PromptOutcome, promptOutcomeOf, promptOutcomeRow } from "../containment-gate.js";
 import {
   type DenialContext,
   GRANT_MAX_WAITERS_PER_ENTRY,
   GrantCoordinator,
   type GrantCoordinatorDeps,
 } from "../grant-coordinator.js";
-import { type PromptOutcome, promptOutcomeOf, promptOutcomeRow } from "../containment-gate.js";
 import { GRANT_ENTRY_TTL_MS } from "../pending-grant-registry.js";
 
 /**
@@ -568,5 +571,35 @@ describe("write denials (#S36, #S77)", () => {
     expect((await first.result).kind).toBe("allow");
     expect((await joiner.result).kind).toBe("allow");
     expect(grant).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("AE129 joined filesystem prompts carry their project root", () => {
+  it("3 denials under one root: one groupRoot on every grant_request, each answered on its own; the uncovered one stays pending", async () => {
+    const root = fsNode.realpathSync(fsNode.mkdtempSync(pathNode.join(osNode.tmpdir(), "ae129-")));
+    fsNode.mkdirSync(pathNode.join(root, ".git"));
+    try {
+      const c = make();
+      const subjects = ["src", "docs", "packages"].map((d) => pathNode.join(root, d));
+      for (const s of subjects) c.onDenial(fsDenial({ rawSubject: s, ancestors: [root] }), true);
+      const prompts = sent.filter((m) => m.type === "grant_request") as Array<Extract<ServerToBrowserMessage, { type: "grant_request" }>>;
+      expect(prompts).toHaveLength(3);
+      expect(new Set(prompts.map((p) => p.groupRoot))).toEqual(new Set([root]));
+      // Allow the `src` rung for the whole group: src settles, the others do not offer it and stay pending
+      const answers = await Promise.all(
+        prompts.map((p) => c.onResponse({ promptId: p.promptId, plane: p.plane, subject: subjects[0], verdict: "allow-always" })),
+      );
+      expect(answers.map((a) => a.ok)).toEqual([true, false, false]);
+      expect(grant).toHaveBeenCalledTimes(1);
+      expect(c.registry.list(clock)).toHaveLength(2);
+    } finally {
+      fsNode.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("a denial with no project root gets no groupRoot", () => {
+    const c = make();
+    c.onDenial(fsDenial({ rawSubject: "/nonexistent-ae129/x" }), true);
+    expect(promptOf().groupRoot).toBeUndefined();
   });
 });
