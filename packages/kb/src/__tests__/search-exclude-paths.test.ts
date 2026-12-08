@@ -170,16 +170,25 @@ describe("E45: the golden replay is unchanged when the option is absent", () => 
     const bm25 = sqls.filter((s) => s.includes("chunks MATCH ?"));
     expect(bm25.length).toBeGreaterThan(QUERIES.length);
     expect(bm25.some((s) => /NOT \(root/i.test(s))).toBe(false);
-    // Pinned from the pre-change engine (the same corpus and queries, before `excludePaths` existed).
-    const digest = createHash("sha256").update(JSON.stringify(out, (_k, v) => (typeof v === "number" ? Number(v.toPrecision(9)) : v))).digest("hex");
-    if (digest !== "ad6d56ecae62608bc701bf4429396d41831dcfa1ca628b06d68ea101bca8402d" || process.env.E45_DIAG === "1") {
-      // TEMP diagnostic (CI-only digest mismatch): per-query short hashes + the first differing results, to diff locally.
-      const num = (_k: string, v: unknown) => (typeof v === "number" ? Number(v.toPrecision(9)) : v);
-      const per = out.map((r) => createHash("sha256").update(JSON.stringify(r, num)).digest("hex").slice(0, 8));
-      process.stderr.write(`E45DIAG per=${per.join(",")}\n`);
-      for (const i of [0, 1, 2, 100, 211]) process.stderr.write(`E45DIAG q${i}=${JSON.stringify(out[i], num).slice(0, 3000)}\n`);
-    }
-    expect({ queries: QUERIES.length, digest }).toEqual({ queries: 212, digest: "ad6d56ecae62608bc701bf4429396d41831dcfa1ca628b06d68ea101bca8402d" });
+    // Pinned from the pre-change engine (the same corpus and queries, before `excludePaths` existed). Scores are hashed
+    // at 9 significant digits; hits whose scores agree at that precision are a near-tie whose order follows the last
+    // float bits of BM25 (libm differs between Linux CI and macOS: golden query 180 swaps two hits). So each adjacent
+    // run of such hits is canonicalised by (path, chunkId) before hashing. The raw macOS output hashes to the pre-change
+    // ad6d56ec…; canonicalised it equals the raw Linux CI output (e219b2ee…), which is pinned here.
+    const p9 = (n: number) => Number(n.toPrecision(9));
+    const tieKey = (h: KbHit) => `${h.path}\u0000${String((h as { chunkId?: unknown }).chunkId)}`;
+    const canon = out.map((hits) => {
+      const r = [...hits];
+      for (let i = 0; i < r.length; ) {
+        let j = i + 1;
+        while (j < r.length && p9(r[j].score) === p9(r[i].score)) j++;
+        if (j - i > 1) r.splice(i, j - i, ...r.slice(i, j).sort((x, y) => (tieKey(x) < tieKey(y) ? -1 : tieKey(x) > tieKey(y) ? 1 : 0)));
+        i = j;
+      }
+      return r;
+    });
+    const digest = createHash("sha256").update(JSON.stringify(canon, (_k, v) => (typeof v === "number" ? Number(v.toPrecision(9)) : v))).digest("hex");
+    expect({ queries: QUERIES.length, digest }).toEqual({ queries: 212, digest: "e219b2ee7fc2306f8236cbdf46e3fef9f74a55f435604a955a6a67e58e5f129c" });
     expect(JSON.stringify(replay({ excludePaths: [] }))).toBe(JSON.stringify(replay()));
   });
 });
