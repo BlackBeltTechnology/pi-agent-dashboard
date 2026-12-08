@@ -85,6 +85,23 @@ export interface PluginRouter {
   close(): void;
 }
 
+// ── Shell toast ──────────────────────────────────────────────────────────────
+
+/** A message a plugin asks the shell to show in the plugin toast tray. */
+export interface ShellToastInput {
+  text: string;
+  variant?: "success" | "info" | "warning" | "error" | "neutral";
+  /** One action button; activating it calls `onClick` and closes the toast. */
+  action?: { label: string; onClick: () => void };
+  /** Keep the toast until it is acted on or closed (default: it auto-dismisses). */
+  noAutoDismiss?: boolean;
+}
+
+/** Shows one message in the shell's plugin toast tray. */
+export type ShellToast = (toast: ShellToastInput) => void;
+
+const noopShellToast: ShellToast = () => {};
+
 // ── Plugin context (outer) ───────────────────────────────────────────────────
 
 export interface PluginContextValue {
@@ -164,6 +181,11 @@ export interface PluginContextValue {
   t?: (key: string, vars?: Record<string, string | number>, fallback?: string) => string;
   /** The active UI language code (e.g. "en", "zh-CN", "hu"). */
   language?: string;
+  /**
+   * Shows a message in the host's plugin toast tray. Absent = no tray: {@link useShellToast} then returns
+   * a no-op. See change: redesign-kb-folder-page-and-stale-resolver.
+   */
+  showToast?: ShellToast;
 }
 
 const PluginReactContext = createContext<PluginContextValue | null>(null);
@@ -230,6 +252,16 @@ export function useRuntimeT(): (
     if (!vars) return template;
     return template.replace(/\{(\w+)\}/g, (_, name) => String(vars[name] ?? ""));
   };
+}
+
+/**
+ * @public — returns a function that shows a message in the shell's plugin toast tray (both layouts; the
+ * App-level tray is separate). A no-op, never a throw, without a host tray or outside a provider.
+ * The returned function is stable while the host's is.
+ * See change: redesign-kb-folder-page-and-stale-resolver.
+ */
+export function useShellToast(): ShellToast {
+  return useContext(PluginReactContext)?.showToast ?? noopShellToast;
 }
 
 /** @public — the active UI language code, or "en" when unwired. */
@@ -534,6 +566,8 @@ export interface PluginContextProviderProps {
   t?: (key: string, vars?: Record<string, string | number>, fallback?: string) => string;
   /** Active UI language code. Exposed via {@link useLanguage}. */
   language?: string;
+  /** Host plugin-toast tray entry point. Exposed via {@link useShellToast}. */
+  showToast?: ShellToast;
 }
 
 // Per-plugin config store (in-memory, keyed by plugin id)
@@ -606,6 +640,7 @@ export function PluginContextProvider({
   ws,
   t: tProp,
   language: languageProp,
+  showToast,
 }: PluginContextProviderProps) {
   const resolvedRegistry = registry ?? createSlotRegistry();
 
@@ -677,6 +712,7 @@ export function PluginContextProvider({
     ws,
     t: tProp,
     language: languageProp,
+    showToast,
   };
 
   return <PluginReactContext.Provider value={value}>{children}</PluginReactContext.Provider>;

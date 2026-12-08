@@ -9,3 +9,5 @@ Host API 1.1.0 adds `ComposerDockRow` + `ComposerDockRowProps` (public) and the 
 Exports the navigation chokepoints (`SafeLink`, `openExternalUrl`, `assignLocation`, `useSafeNavigation`, `classifyNavigationTarget`, `showLinkBlockedNotice`, `setLinkBlockedNoticeText` + types) — host API 1.2.0. See change: harden-client-sinks.
 
 Host API 2.2.0 adds `PILL_STATES`, `PillState`, `StatusGlyphEntry` (`status-pill.ts`) and `StatusPillView`, `StatusPillViewProps` (`status-pill-view.tsx`). Claim fields `expandWhenComplete` + `startedAt` prop are additive. See change: add-agent-control-renderer (D2, D3, D4, D10).
+
+Adds `useShellToast`, `ShellToast`, `ShellToastInput`, `SettingsHelpTip`, `SettingsOverflowMenu`, `SettingsOverflowMenuItem`. Host API 2.11.0. See change: redesign-kb-folder-page-and-stale-resolver.

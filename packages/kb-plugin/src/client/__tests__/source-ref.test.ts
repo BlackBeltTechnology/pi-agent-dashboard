@@ -3,7 +3,7 @@
  * See change: improve-kb-settings-sources-and-search.
  */
 import { describe, expect, it } from "vitest";
-import { detectGitRef, looksLikeRemoteRef, refuseSource, toSourceRef } from "../source-ref.js";
+import { detectGitRef, looksLikeRemoteRef, parentRepoOf, parseGlobs, refuseSource, toSourceRef } from "../source-ref.js";
 
 describe("toSourceRef", () => {
   it("E1 a folder inside cwd is stored relative", () => {
@@ -39,5 +39,25 @@ describe("refuseSource", () => {
     expect(refuseSource("docs", "filesystem", ["docs"])).toBe("duplicate");
     expect(refuseSource("notes", "filesystem", ["docs"])).toBeNull();
     expect(refuseSource("https://h/r.git", "git", [])).toBeNull();
+  });
+});
+
+describe("parentRepoOf", () => {
+  it("derives the parent for a .worktrees checkout", () => {
+    expect(parentRepoOf("/repo/.worktrees/feature-x")).toBe("/repo");
+    expect(parentRepoOf("/repo/worktrees/feature-x")).toBe("/repo");
+  });
+  it("returns null when not under a worktree path", () => {
+    expect(parentRepoOf("/repo/src")).toBeNull();
+  });
+});
+
+describe("parseGlobs (test-plan #E36)", () => {
+  it("one glob per line: brace globs stay whole, blank lines and duplicates drop", () => {
+    expect(parseGlobs("**/*.{md,mdx}\n\n**/*.{md,mdx}\n  docs/**  \r\n")).toEqual(["**/*.{md,mdx}", "docs/**"]);
+  });
+  it("empty text is an empty list", () => {
+    expect(parseGlobs("")).toEqual([]);
+    expect(parseGlobs("\n \n")).toEqual([]);
   });
 });

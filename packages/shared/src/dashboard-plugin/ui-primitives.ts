@@ -200,6 +200,8 @@ export interface UiDialogCancelProps {
   onClick: () => void;
   children?: ReactNode;
   testId?: string;
+  /** Focus Cancel when the dialog opens (the safe default for a confirm). See change: redesign-kb-folder-page-and-stale-resolver. */
+  autoFocus?: boolean;
 }
 
 /** Props for the `Dialog.Action` button. */

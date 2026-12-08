@@ -1,6 +1,6 @@
 // Extracted from SettingsPanel.tsx. See change: redesign-settings-ux-and-onboarding (task 8.2).
 
-import { type RegisteredSource, type SettingsDraftRegistry, useSlotIntents } from "@blackbelt-technology/dashboard-plugin-runtime/host";
+import { type RegisteredSource, resolveSaveLabel, type SettingsDraftRegistry, useSlotIntents } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import type { ServerToBrowserMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import { mergeModelOptions } from "@blackbelt-technology/pi-dashboard-shared/model-catalogue.js";
 import type { GroupByMode, GroupByPrefs } from "@blackbelt-technology/pi-dashboard-shared/session-group-by.js";
@@ -430,7 +430,7 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
     upsert: (id, source) => setDraftSources((prev) => {
       const existing = prev.get(id);
       if (existing && existing.page === source.page && existing.isDirty === source.isDirty
-        && existing.commit === source.commit && existing.reset === source.reset) return prev;
+        && existing.commit === source.commit && existing.reset === source.reset && existing.saveLabel === source.saveLabel) return prev;
       const next = new Map(prev);
       next.set(id, source);
       return next;
@@ -455,6 +455,9 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
   );
   const unsavedCount = (configDirty ? 1 : 0) + dirtyDraftCount;
   const isDirty = unsavedCount > 0;
+  // Save bar action label: a lone dirty plugin source's `saveLabel` (never while the config draft is dirty too).
+  // See change: redesign-kb-folder-page-and-stale-resolver.
+  const saveLabel = configDirty ? undefined : resolveSaveLabel(draftSources.values());
   // Pages with unsaved edits → nav-rail dirty dots.
   const dirtyPages = useMemo(() => {
     const pages = config && original ? dirtyConfigPages(configPartial, config, original) : new Set<string>();
@@ -862,6 +865,7 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
     effectiveServerHeapMb,
     draftRegistry,
     unsavedCount,
+    saveLabel,
     isDirty,
     dirtyPages,
     pendingBindHost,

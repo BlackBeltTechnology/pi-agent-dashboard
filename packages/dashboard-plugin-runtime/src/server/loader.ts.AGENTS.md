@@ -4,3 +4,5 @@
 
 `recordLoaded(plugin, serverEntryRan)` keeps manifest `eventGroups`+`priority` in the load snapshot only when the server entry ran or source is not `pi-package`. `getLoadedPluginEventGroups()` → `[{pluginId,priority,groups}]` for the boot event-group merge; untrusted / disabled / failed / client-only pi-package plugins contribute nothing. See change: externalize-flows-and-subagents.
 - `loadServerEntries` registers a plugin's `routeTiers` / `mcpDenylist` with the shared registries BEFORE its server entry runs; every pass starts clean; failed or disabled plugin keeps none. See change: externalize-flows-and-subagents (phase 7).
+
+`deterministicSerializePlugins` also hashes `folder-settings-page` `description` / `badgeComponent` / `icon` (spread only for that slot, so other plugins' hashes keep). See change: redesign-kb-folder-page-and-stale-resolver.

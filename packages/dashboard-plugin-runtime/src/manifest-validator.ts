@@ -58,6 +58,10 @@ import { isValidVersionRange } from "./version-range-syntax.js";
 const CORE_TOOL_CALL_CATEGORIES = ["read", "bash", "edit", "generic"] as const;
 const TOOL_CALL_CATEGORY_ID_RE = /^[a-z][a-z0-9-]{0,31}$/;
 
+/** `folder-settings-page` claim bounds (rail label / PageHeader). See change: redesign-kb-folder-page-and-stale-resolver. */
+const FOLDER_SETTINGS_PAGE_LABEL_MAX = 40;
+const FOLDER_SETTINGS_PAGE_DESCRIPTION_MAX = 200;
+
 /** Valid `resource-page-section` `resourceType` values. See change: add-skill-atlas-screen. */
 const RESOURCE_PAGE_TYPES: ReadonlySet<string> = new Set(["skill", "agent", "extension", "prompt", "theme"]);
 
@@ -530,6 +534,34 @@ function validateClaim(claim: unknown, pluginId: string, index: number, ownCateg
     );
   }
 
+  // folder-settings-page: required `label` + `component`; optional `description`,
+  // `icon` (mdi path) and `badgeComponent`. One claim per plugin is checked in
+  // `validateManifest`. See change: redesign-kb-folder-page-and-stale-resolver.
+  if (slotId === "folder-settings-page") {
+    const at = `claims[${index}] slot "folder-settings-page"`;
+    if (typeof c.component !== "string" || !c.component.trim()) {
+      throw new ManifestValidationError(pluginId, `${at} requires a non-empty "component"`);
+    }
+    if (typeof c.label !== "string" || !c.label.trim() || c.label.length > FOLDER_SETTINGS_PAGE_LABEL_MAX) {
+      throw new ManifestValidationError(pluginId, `${at} requires a non-empty "label" of at most ${FOLDER_SETTINGS_PAGE_LABEL_MAX} chars`);
+    }
+    if (c.description !== undefined && (typeof c.description !== "string" || c.description.length > FOLDER_SETTINGS_PAGE_DESCRIPTION_MAX)) {
+      throw new ManifestValidationError(pluginId, `${at} description must be a string of at most ${FOLDER_SETTINGS_PAGE_DESCRIPTION_MAX} chars if provided`);
+    }
+    if (c.badgeComponent !== undefined && (typeof c.badgeComponent !== "string" || !c.badgeComponent.trim())) {
+      throw new ManifestValidationError(pluginId, `${at} badgeComponent must be a non-empty string if provided`);
+    }
+  } else {
+    for (const field of ["description", "badgeComponent"] as const) {
+      if (c[field] !== undefined) {
+        throw new ManifestValidationError(
+          pluginId,
+          `claims[${index}] slot "${slotId}" must not declare "${field}" (folder-settings-page claims only)`,
+        );
+      }
+    }
+  }
+
   // shell-headless: always mounted, never gated. A predicate/shouldRender is
   // never invoked there, so reject it instead of silently ignoring it.
   // See change: fix-empty-status-subcard.
@@ -602,6 +634,7 @@ function validateClaim(claim: unknown, pluginId: string, index: number, ownCateg
   }
   if (slotId !== "tool-renderer") {
     for (const field of ["expandWhileRunning", "resultPending", "summary", "icon", "displayCategory", "expandWhenComplete", "rowStatus", "stop", "stopLabel"] as const) {
+      if (field === "icon" && slotId === "folder-settings-page") continue; // the rail icon of a folder page
       if (c[field] !== undefined) {
         throw new ManifestValidationError(
           pluginId,
@@ -686,6 +719,13 @@ function validateClaim(claim: unknown, pluginId: string, index: number, ownCateg
     ...(typeof c.resultPending === "string" ? { resultPending: c.resultPending } : {}),
     ...(typeof c.summary === "string" ? { summary: c.summary } : {}),
     ...(typeof c.icon === "string" ? { icon: c.icon } : {}),
+    ...(slotId === "folder-settings-page"
+      ? {
+          label: c.label as string,
+          ...(typeof c.description === "string" ? { description: c.description } : {}),
+          ...(typeof c.badgeComponent === "string" ? { badgeComponent: c.badgeComponent } : {}),
+        }
+      : {}),
     ...(typeof c.displayCategory === "string" ? { displayCategory: c.displayCategory as NonNullable<PluginClaim["displayCategory"]> } : {}),
     ...(typeof c.expandWhenComplete === "string" ? { expandWhenComplete: c.expandWhenComplete } : {}),
     ...(typeof c.rowStatus === "string" ? { rowStatus: c.rowStatus } : {}),
@@ -857,7 +897,17 @@ export function validateManifest(raw: unknown, fallbackId = "unknown"): PluginMa
   const customEntryTypes = new Set<string>();
   const paneTabPrefixes = new Set<string>();
   const fileHandlerIds = new Set<string>();
+  let folderSettingsPageSeen = false;
   for (const claim of claims) {
+    if (claim.slot === "folder-settings-page") {
+      if (folderSettingsPageSeen) {
+        throw new ManifestValidationError(
+          pluginId,
+          `duplicate folder-settings-page claim "${claim.label}": a plugin may declare at most one folder-settings-page claim`,
+        );
+      }
+      folderSettingsPageSeen = true;
+    }
     if (claim.slot === "editor-pane-file-handler" && claim.id) {
       if (fileHandlerIds.has(claim.id)) {
         throw new ManifestValidationError(

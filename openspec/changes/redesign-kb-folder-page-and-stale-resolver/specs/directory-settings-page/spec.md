@@ -1,14 +1,27 @@
-## ADDED Requirements
+## MODIFIED Requirements
 
-### Requirement: Folder settings lists plugin folder pages
+### Requirement: Folder settings SHALL show only the folder pages
 
-This requirement amends `redesign-settings-ux-and-onboarding`'s "Folder settings SHALL show only the folder pages": the "Add-on settings" group IS shown in Folder settings when at least one plugin claims `folder-settings-page`. It lists only those folder pages and never the global add-on settings pages. See change: redesign-kb-folder-page-and-stale-resolver.
+Folder settings SHALL list only the pages a folder can override, in their usual groups: Extend › Add-ons, Library; Workspace › Session cards, Agent instructions; Security & access › Folder access. It SHALL NOT show Get started and SHALL NOT show the global add-on settings pages. When at least one plugin claims `folder-settings-page`, it SHALL also show the group "Add-on settings" after the core folder groups, listing only those folder pages A–Z by label (see change: redesign-kb-folder-page-and-stale-resolver). Its header SHALL read "Folder settings" followed by the folder's full name and "in <parent path>", with the full path on hover; it SHALL show no scope switch, folder picker or folder banner.
 
-The group comes after the core folder groups, A–Z by label. Each claim SHALL route at `/folder/:cwd/settings/addon/:pluginId`, built by `folderSettingsHref(cwd, pluginId)`. The host SHALL render:
+Each `folder-settings-page` claim SHALL route at `/folder/:cwd/settings/addon/:pluginId`, built by `folderSettingsHref(cwd, pluginId)`. The host SHALL render:
 - the page frame: PageHeader from the claim `label` and `description`, the shared column, and the Save bar;
 - the claim's `badgeComponent` inside its rail item.
 
 Draft sources inside the page belong to page `addon/<pluginId>`. An unknown `:pluginId` SHALL show "This page isn't available for this folder" with a link to the first folder page.
+
+#### Scenario: Only folder pages remain
+
+- **WHEN** the user opens Folder settings for `pi-agent-dashboard` and no plugin claims `folder-settings-page`
+- **THEN** the rail SHALL list exactly Add-ons, Library, Session cards, Agent instructions and Folder access
+- **AND** Providers, Server, Get started and the Add-on settings group SHALL NOT be listed
+
+#### Scenario: Long folder name in the title
+
+- **GIVEN** the folder `~/Work/clients/kestrel-logistics/kestrel-logistics-customer-portal-frontend-2026-migration`
+- **WHEN** its Folder settings open
+- **THEN** the header SHALL read "Folder settings" with `kestrel-logistics-customer-portal-frontend-2026-migration` and "in ~/Work/clients/kestrel-logistics"
+- **AND** hovering the folder name SHALL show the full path
 
 #### Scenario: Knowledge base in the rail
 - **GIVEN** the kb plugin is installed and the folder reports `staleCount: 37`
@@ -23,6 +36,8 @@ Draft sources inside the page belong to page `addon/<pluginId>`. An unknown `:pl
 #### Scenario: Unknown add-on page
 - **WHEN** the URL names a plugin with no folder page
 - **THEN** the page area shows "This page isn't available for this folder" and a link to the first folder page
+
+## ADDED Requirements
 
 ### Requirement: Maintenance items with a home page are not duplicated
 

@@ -58,113 +58,20 @@
  * See change: kb-denied-folder-pin-state.
  */
 
-import {
-  SlotPill,
-  useFolderMenuItem,
-  usePluginMessage,
-  usePluginSend,
-  useShellConnectionStatus,
-  useT,
-} from "@blackbelt-technology/dashboard-plugin-runtime";
+import { SlotPill, useFolderMenuItem, usePluginMessage, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type { FolderDescriptor, SlotPlacement } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-props.js";
-import { mdiAlertOutline, mdiDatabaseOutline, mdiDatabaseRefreshOutline, mdiInformationOutline, mdiLoading, mdiPinOutline } from "@mdi/js";
+import { mdiAlertOutline, mdiDatabaseOutline, mdiInformationOutline, mdiLoading } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type React from "react";
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 import { useLocation } from "wouter";
 import type { KbStats } from "../shared/kb-plugin-types.js";
 import { kbSettingsUrl } from "./kb-api.js";
-import { useKbStats } from "./useKbStats.js";
+import { type KbSectionState, useKbAction } from "./useKbAction.js";
+import { useKbResolve } from "./useKbResolve.js";
 
-type RowState = "missing" | "error" | "indexing" | "no-sources" | "not-indexed" | "stale" | "populated";
-
-/** Ordered stats-only derivation (design §5, D11). `denied`/`pinning` and the
- *  client-side error channels are layered on top at the call site. An absent
- *  `folderMissing` / `sourceCount` (older server) never yields `missing` /
- *  `no-sources`. */
-export function deriveKbRowState(stats: KbStats | null): RowState | "loading" {
-  if (!stats) return "loading";
-  if (stats.folderMissing === true) return "missing";
-  if (stats.jobStatus === "error") return "error";
-  if (stats.indexing) return "indexing";
-  if (stats.sourceCount === 0 && stats.chunks === 0) return "no-sources";
-  if (!stats.indexed) return "not-indexed";
-  if (stats.staleCount > 0) return "stale";
-  return "populated";
-}
-
-type SectionState = RowState | "loading" | "denied" | "pinning";
+type SectionState = KbSectionState;
 type T = ReturnType<typeof useT>;
-
-/**
- * Full section precedence (design D3, D11): `denied` (sub-state `pinning`) >
- * `missing` > client-side error (`reindexError` / poll `error`) > optimistic
- * `pending` (renders as `indexing`) > the stats-only {@link deriveKbRowState}.
- *
- * A rejected trigger or a persistent poll outage forces `error`, but a live
- * walk keeps its spinner because a transient blip never sets `error` (see
- * change: fix-kb-index-feedback). `pending` renders the SAME `indexing` branch
- * optimistically on click (see change: add-kb-index-optimistic-pending).
- */
-function deriveSectionState(i: {
-  denied: boolean;
-  pinPending: boolean;
-  clientError: string | null;
-  pending: boolean;
-  stats: KbStats | null;
-}): SectionState {
-  if (i.denied) return i.pinPending ? "pinning" : "denied";
-  if (i.stats?.folderMissing === true) return "missing";
-  if (i.clientError != null) return "error";
-  if (i.pending) return "indexing";
-  return deriveKbRowState(i.stats);
-}
-
-/** The ONE KB action, by kind. Zero configured sources overrides with
- *  `configure` (settings) — never a reindex that can only 409, not even
- *  `error`'s Retry (design D11). */
-type ActionKind = "pin" | "missing" | "configure" | "retry" | "busy" | "index" | "reindex";
-
-function actionKindFor(state: SectionState, busy: boolean, sourceCount: number | undefined): ActionKind {
-  if (state === "denied" || state === "pinning") return "pin";
-  if (state === "missing") return "missing";
-  if (!busy && sourceCount === 0) return "configure";
-  if (state === "error") return "retry";
-  if (state === "indexing") return "busy";
-  if (state === "not-indexed") return "index";
-  return "reindex";
-}
-
-const ACTION_LABEL: Record<ActionKind, (t: T) => string> = {
-  pin: (t) => t("pinFolder", undefined, "Pin folder"),
-  missing: (t) => t("folderMissingAction", undefined, "Folder missing"),
-  configure: (t) => t("configureSources", undefined, "Configure sources"),
-  retry: (t) => t("retry", undefined, "Retry"),
-  busy: (t) => t("labelIndexingShort", undefined, "indexing\u2026"),
-  index: (t) => t("indexNow", undefined, "Index now"),
-  reindex: (t) => t("titleReindexNow", undefined, "Reindex now"),
-};
-
-/** Presentation of the ONE action. Pin is gated on the connection (a send
- *  before `connected` is dropped); `busy` is the reindex double-submit window. */
-function actionView(
-  kind: ActionKind,
-  i: { stale: boolean; staleCount: number; busy: boolean; pinPending: boolean; connected: boolean },
-  t: T,
-): { label: string; badge: string | undefined; disabled: boolean; icon: string; offline: boolean } {
-  const pin = kind === "pin";
-  const offline = pin && !i.connected;
-  let badge: string | undefined;
-  if (offline) badge = t("labelOffline", undefined, "offline");
-  else if (i.stale) badge = t("labelStale", { count: i.staleCount }, `${i.staleCount} stale`);
-  return {
-    label: ACTION_LABEL[kind](t),
-    badge,
-    disabled: pin ? i.pinPending || !i.connected : kind === "missing" || i.busy,
-    icon: pin ? mdiPinOutline : mdiDatabaseRefreshOutline,
-    offline,
-  };
-}
 
 /** State word + icon in `--text-secondary` (informational; never a palette class). */
 function StateWord({ spin, children }: { spin?: boolean; children: React.ReactNode }): React.ReactElement {
@@ -189,7 +96,7 @@ const SIMPLE_LABEL: Partial<Record<SectionState, { render: (t: T) => string; spi
   "not-indexed": { render: (t) => t("labelNotIndexedShort", undefined, "not indexed") },
 };
 
-function KbCount({ state, stats, t }: { state: SectionState; stats: KbStats | null; t: T }): React.ReactElement {
+function KbCount({ state, stats, t, placement }: { state: SectionState; stats: KbStats | null; t: T; placement: SlotPlacement }): React.ReactElement {
   if (state === "error") {
     return (
       <span className={`${PILL} border-[var(--severity-error-border)] bg-[var(--severity-error-bg)] text-[var(--severity-error-fg)]`}>
@@ -217,7 +124,8 @@ function KbCount({ state, stats, t }: { state: SectionState; stats: KbStats | nu
     <>
       <span data-testid="folder-kb-chunks" className="shrink-0 tabular-nums">{(stats?.chunks ?? 0).toLocaleString()}</span>
       <span className={`min-w-0 truncate ${UNIT}`}>{t("labelChunks", undefined, "chunks")}</span>
-      {state === "stale" && (
+      {state === "stale" && placement === "card" && <span className="sr-only">{staleLabel}</span>}
+      {state === "stale" && placement !== "card" && (
         <span
           className={`${PILL} shrink-0 gap-0.5 border-[var(--severity-warning-border)] bg-[var(--severity-warning-bg)] text-[var(--severity-warning-fg)]`}
           data-testid="folder-kb-stale"
@@ -241,8 +149,46 @@ function pillTitle(state: SectionState, stats: KbStats | null, clientError: stri
   if (state === "not-indexed" || state === "no-sources") return t("titleNotIndexed", undefined, "Not indexed — open KB settings to define sources");
   const files = stats?.files ?? 0;
   const chunks = stats?.chunks ?? 0;
-  const tip = t("countTip", { files, chunks }, `${files} files · ${chunks} chunks`);
+  const count = t("countTip", { files, chunks }, `${files} files · ${chunks} chunks`);
+  const staleCount = stats?.staleCount ?? 0;
+  const tip = staleCount > 0 ? `${count} · ${t("labelStale", { count: staleCount }, `${staleCount} stale`)}` : count;
   return t("titlePopulated", { tip }, `${tip} — open KB settings`);
+}
+
+/** Card-only `kb-stale-resolve` sibling: the stale count as its own button (design D3). Mounted only for the
+ *  card placement in the KB `stale` state (or populated while a resolver runs). */
+const STALE_BTN =
+  "focus-ring shrink-0 inline-flex items-center justify-center gap-0.5 h-11 min-w-11 sm:h-8 sm:min-w-8 px-1.5 rounded-md border text-[12px] font-semibold tabular-nums border-[var(--severity-warning-border)] bg-[var(--severity-warning-bg)] text-[var(--severity-warning-fg)] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer";
+
+function CardStaleButton({ cwd, stats, t }: { cwd: string; stats: KbStats | null; t: T }): React.ReactElement {
+  const { running, starting, activate, dialog } = useKbResolve(cwd, stats);
+  const count = stats?.staleCount ?? 0;
+  const label = starting
+    ? t("resolveStartingLabel", undefined, "Starting…")
+    : running
+      ? t("resolvingOpenSession", undefined, "Resolving stale rows - open the session")
+      : t("resolveCount", { count }, `Resolve ${count} stale rows`);
+  return (
+    <>
+      <span title={label} className="shrink-0 flex items-center">
+        <button
+          type="button"
+          data-testid="kb-stale-resolve"
+          aria-label={label}
+          disabled={starting}
+          onClick={(e) => {
+            e.stopPropagation();
+            activate();
+          }}
+          className={STALE_BTN}
+        >
+          <Icon path={running ? mdiLoading : mdiAlertOutline} size={0.55} aria-hidden="true" className={running ? "motion-safe:animate-spin" : undefined} />
+          <span aria-hidden="true">{count}</span>
+        </button>
+      </span>
+      {dialog}
+    </>
+  );
 }
 
 /** Mounted ONLY while denied, so admitted folders attach no `ws` listener
@@ -256,41 +202,13 @@ export function FolderKbSection({ folder, placement = "sidebar" }: { folder: Fol
   const t = useT();
   const cwd = folder?.cwd;
   const [, navigate] = useLocation();
-  const { stats, reindex, refetch, reindexError, error, pending, denied, pinPending, beginPinWait } = useKbStats(cwd);
-  const send = usePluginSend();
-  const connected = useShellConnectionStatus() === "connected";
-
-  const clientError = reindexError ?? error ?? null;
-  const state = deriveSectionState({ denied, pinPending, clientError, pending, stats });
-  // `busy` (pending OR polled indexing) is the disabled window, so the
-  // optimistic pending span keeps the double-submit guard.
-  const busy = pending || stats?.indexing === true;
-  const kind = actionKindFor(state, busy, stats?.sourceCount);
   // ONE action for every state (menu item in the sidebar, sibling control on the card).
-  const {
-    label: actionLabel,
-    badge: actionBadge,
-    disabled: actionDisabled,
-    icon: actionIcon,
-    offline: offlinePin,
-  } = actionView(kind, { stale: state === "stale", staleCount: stats?.staleCount ?? 0, busy, pinPending, connected }, t);
-
-  // Pin: fire-and-forget WS verb (dropped unless connected, hence the gate),
-  // then a bounded wait for the `pinned_dirs_updated` refetch (design D4, D5).
-  const runAction = useCallback(() => {
-    if (actionDisabled || !cwd) return;
-    if (kind === "pin") {
-      void Promise.resolve(send({ type: "pin_directory", path: cwd })).catch(() => {});
-      beginPinWait();
-    } else if (kind === "configure") navigate(kbSettingsUrl(cwd));
-    else reindex();
-  }, [actionDisabled, cwd, kind, send, beginPinWait, navigate, reindex]);
+  const action = useKbAction(cwd);
+  const { stats, state, clientError, kind, refetch, label: actionLabel, disabled: actionDisabled, icon: actionIcon, offline: offlinePin, run: runAction } = action;
 
   // The worktree-card placement is scoped to the worktree cwd, which has no
   // folder actions menu — registering there would strand items in a scope with
   // nothing to render them.
-  // Caution only for the actions that (re)build or retry the index.
-  const actionTone = kind === "index" || kind === "reindex" || kind === "retry" ? ("caution" as const) : undefined;
   const menuScope = placement === "card" ? null : cwd;
   useFolderMenuItem(
     menuScope,
@@ -300,14 +218,21 @@ export function FolderKbSection({ folder, placement = "sidebar" }: { folder: Fol
         group: "maintenance" as const,
         label: actionLabel,
         icon: actionIcon,
-        badge: actionBadge,
+        badge: action.badge,
         disabled: actionDisabled,
-        tone: actionTone,
+        tone: action.tone,
+        // The Knowledge base page renders this same action, so Folder settings omits it from its generic
+        // maintenance block. See change: redesign-kb-folder-page-and-stale-resolver (D9).
+        homePage: true,
         onSelect: runAction,
       }),
-      [actionLabel, actionIcon, actionBadge, actionDisabled, actionTone, runAction],
+      [actionLabel, actionIcon, action.badge, actionDisabled, action.tone, runAction],
     ),
   );
+
+  // The stale count is its own card button in the KB `stale` state, or while a resolver runs (count may be 0
+  // mid-run). Never in denied / missing / error / indexing, even with retained stats.
+  const showStale = placement === "card" && (state === "stale" || (state === "populated" && stats?.resolver?.running === true));
 
   if (!cwd) return null;
 
@@ -328,10 +253,11 @@ export function FolderKbSection({ folder, placement = "sidebar" }: { folder: Fol
         onActivate={() => navigate(kbSettingsUrl(cwd))}
       >
         <span data-testid="folder-kb-count" className="flex items-baseline gap-1.5 min-w-0">
-          <KbCount state={state} stats={stats} t={t} />
+          <KbCount state={state} stats={stats} t={t} placement={placement} />
         </span>
       </SlotPill>
       {kind === "pin" && <PinnedDirsWatcher onUpdate={refetch} />}
+      {showStale && <CardStaleButton cwd={cwd} stats={stats} t={t} />}
       {placement === "card" && (
         // Wrapper carries the tooltip: a disabled <button> swallows mouse
         // events, so a `title` on the button itself vanishes exactly in the

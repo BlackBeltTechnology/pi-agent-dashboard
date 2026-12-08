@@ -7,7 +7,7 @@
  * refreshers, so it works with no sidebar section mounted. Remove from sidebar opens the SAME confirm as
  * the menu item when sessions are live. See change: redesign-settings-ux-and-onboarding (16.2, 16.3, AE57).
  */
-import { useFolderMenuItems, useFolderMenuRefreshRunner } from "@blackbelt-technology/dashboard-plugin-runtime/host";
+import { useFolderMenuRefreshRunner, useResolvedFolderMenuItems } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { mdiClipboardCheckOutline, mdiFolderRefreshOutline, mdiPinOffOutline, mdiPinOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
@@ -40,7 +40,9 @@ const DANGER = "focus-ring inline-flex items-center gap-1.5 min-h-[32px] px-3 ro
 export function FolderActionsSection({ cwd, actions }: { cwd: string; actions: FolderSettingsActions }) {
   const { liveSessions, workspaceId, pinned, send } = actions;
   const runRefreshers = useFolderMenuRefreshRunner();
-  const maintenance = useFolderMenuItems(cwd).filter((i) => i.group === "maintenance");
+  // An item with `homePage` is rendered by its plugin's own folder page, so it is not repeated here.
+  // See change: redesign-kb-folder-page-and-stale-resolver.
+  const maintenance = useResolvedFolderMenuItems(cwd).filter((i) => i.group === "maintenance" && !i.homePage);
   const { status } = useInitStatus(cwd, { sessions: liveSessions, isProjectRoot: true });
   const [confirmRemove, setConfirmRemove] = useState(false);
 

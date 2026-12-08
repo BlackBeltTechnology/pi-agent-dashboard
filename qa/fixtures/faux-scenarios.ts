@@ -853,7 +853,44 @@ const openspecLock = (hold: boolean): Scenario => ({
   expect: { text: AGENT_TEAMS_OPENSPEC_LOCK_ACQUIRED },
 });
 
+/**
+ * Stale-row resolver script (change: redesign-kb-folder-page-and-stale-resolver; L2 qa/tests/12-kb-stale-resolver.sh).
+ * Stands in for the whole `dox-resolve-stale` conversation of a fixture repo with three stale rows `a.ts` `b.ts` `c.ts`
+ * (all in the root `AGENTS.md`, one batch): triage → plan → the "judges" answer (`a.ts` REWRITE, `b.ts` KEEP, `c.ts` a
+ * REWRITE with no purpose = malformed) through the planned result file → collect → resolve. Paths come from the
+ * server's environment (inherited by the spawned pi): `FAUX_KB_RESOLVE` = the skill's `kb-resolve.mjs`, `FAUX_KB_RUN` =
+ * a run directory. Factory steps, so the catalog stays importable where `process.env` is absent.
+ */
+export const KB_STALE_RESOLVER_DONE = "KB_STALE_RESOLVER_DONE";
+export const KB_STALE_RESOLVER_REWRITE = "Faux judge: a.ts now exports the answer.";
+const kbResolveBash = (subcommand: string, tail = ""): FauxResponseStep => () =>
+  fauxAssistantMessage(
+    [fauxToolCall("bash", { command: `node "$FAUX_KB_RESOLVE" ${subcommand} --dir "$FAUX_KB_RUN"${tail}` })],
+    { stopReason: "toolUse" },
+  );
+const KB_JUDGE_ANSWER = JSON.stringify([
+  { agentsFile: "AGENTS.md", row: "a.ts", verdict: "REWRITE", purpose: KB_STALE_RESOLVER_REWRITE },
+  { agentsFile: "AGENTS.md", row: "b.ts", verdict: "KEEP", note: "still accurate" },
+  { agentsFile: "AGENTS.md", row: "c.ts", verdict: "REWRITE" },
+]);
+const kbStaleResolver: Scenario = {
+  script: [
+    kbResolveBash("triage"),
+    kbResolveBash("plan"),
+    () =>
+      fauxAssistantMessage(
+        [fauxToolCall("bash", { command: `mkdir -p "$FAUX_KB_RUN/results" && printf '%s' '${KB_JUDGE_ANSWER}' > "$FAUX_KB_RUN/results/batch-01.json"` })],
+        { stopReason: "toolUse" },
+      ),
+    kbResolveBash("collect"),
+    kbResolveBash("resolve", " --write"),
+    fauxAssistantMessage([fauxText(KB_STALE_RESOLVER_DONE)]),
+  ],
+  expect: { text: KB_STALE_RESOLVER_DONE },
+};
+
 export const SCENARIOS: Record<string, Scenario> = {
+  "kb-stale-resolver": kbStaleResolver,
   ...Object.fromEntries(OPENSPEC_TASK_IDS.map((id) => [`agent-teams-openspec-ship-${id}`, openspecShip(id)])),
   ...Object.fromEntries(OPENSPEC_TASK_IDS.map((id) => [`agent-teams-openspec-complete-${id}`, openspecComplete(id)])),
   "agent-teams-openspec-lock-acquire": openspecLock(false),

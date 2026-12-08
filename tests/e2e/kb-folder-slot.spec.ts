@@ -1,7 +1,18 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { statsAre } from "./fixtures/retro-ux/kb-pill.js";
 import { expect, type Page, test } from "./fixtures.js";
 import { gotoDashboard, pinDirectory } from "./helpers/index.js";
+import {
+  createWorktreeCard,
+  destroyWorktreeCard,
+  json,
+  KB_FIXTURE as KB_SAMPLE,
+  kbPageUrl,
+  requireSetup,
+  showCard,
+  type WorktreeCard,
+} from "./helpers/kb-page.js";
 
 // KB folder slot — browser E2E against the disposable Docker harness.
 // Covers tasks 6.1/6.2 (session-less worktree index through the UI), 3.x (row +
@@ -102,11 +113,12 @@ test.describe("KB folder slot", () => {
     await expect(kbRow).toHaveAttribute("data-state", "populated", { timeout: 30_000 });
     await expect(kbRow.getByTestId("folder-kb-count")).toContainText(/chunks/i);
 
-    // The label opens the per-folder KB settings overlay (real click dispatch).
+    // The label opens the folder's Knowledge base page in Folder settings (real click dispatch).
     await kbRow.getByTestId("folder-kb-open-settings").click();
-    await expect(page).toHaveURL(/\/folder\/.+\/kb$/);
+    await expect(page).toHaveURL(/\/folder\/.+\/settings\/addon\/kb$/);
     await expect(page.getByTestId("kb-settings-page")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("kb-config-origin")).toContainText(/project/i);
+    // Origin is project: no "Settings file" bootstrap group.
+    await expect(page.getByTestId("kb-section-bootstrap")).toHaveCount(0);
     // The fixture's single source is listed; the dbPath field is editable.
     await expect(page.getByTestId("kb-source-row")).toHaveCount(1);
     await expect(page.getByTestId("kb-dbpath")).toHaveValue(/index\.db$/);
@@ -134,28 +146,25 @@ test.describe("KB folder slot", () => {
     // Settings is reachable even not-indexed (gap fix) → opens bootstrap panel.
     await wtRow.getByTestId("folder-kb-open-settings").click();
     await expect(page.getByTestId("kb-settings-page")).toBeVisible({ timeout: 15_000 });
-    // No project file yet: origin is a fallback + bootstrap affordances present.
-    await expect(page.getByTestId("kb-config-origin")).not.toContainText(/project/i);
+    // No project file yet: the "Settings file" group names the fallback and the bootstrap affordances show.
+    await expect(page.getByTestId("kb-section-bootstrap")).toBeVisible();
     await expect(page.getByTestId("kb-copy-parent")).toBeVisible();
     await expect(page.getByTestId("kb-create-config")).toBeVisible();
 
     // Copy from parent repo → fetch parent config, seed sources[], PUT a project
     // config for the worktree, kick a reindex.
     await page.getByTestId("kb-copy-parent").click();
-    // The project config is now written (origin flips) with the copied source.
-    await expect(page.getByTestId("kb-config-origin")).toContainText(/project/i, { timeout: 15_000 });
+    // The project config is now written (origin flips: the "Settings file" group goes away) with the copied source.
+    await expect(page.getByTestId("kb-section-bootstrap")).toHaveCount(0, { timeout: 15_000 });
     await expect(page.getByTestId("kb-source-row")).toHaveCount(1);
-    // The panel's live count reflects the reindex (the indexed label carries
-    // "files"; the not-indexed label reads "0 chunks · not indexed"). This is the
-    // immediate feedback the user sees on the settings page.
-    await expect(page.getByTestId("kb-config-count")).toContainText(/files/i, { timeout: 30_000 });
+    // The Index row's note reflects the reindex ("<files> files · <chunks> chunks from <n> sources").
+    await expect(page.getByTestId("kb-row-index")).toContainText(/files/i, { timeout: 30_000 });
 
-    // Back to the sidebar, then reload so the row re-fetches: the v1 sidebar row
+    // Back to the dashboard, then reload so the row re-fetches: the v1 sidebar row
     // refetches on mount/expand/poll, not on an index driven from the settings
     // page (design §4 defers a kb_stats_update broadcast to v1.1). The reload
     // proves the worktree KB is now persisted + populated.
-    await page.getByTestId("kb-settings-back").click();
-    await page.reload();
+    await gotoDashboard(page);
     const skip2 = page.getByRole("button", { name: /^skip$/i });
     if (await skip2.isVisible().catch(() => false)) await skip2.click();
     const wtRowReloaded = kbRowFor(page, KB_WORKTREE);
@@ -179,7 +188,7 @@ test.describe("KB folder slot", () => {
     // The job runs server-side; the action re-enables once it settles and the
     // page keeps showing the live count (no wedge, no contradiction).
     await expect(reindexNow).toBeEnabled({ timeout: 30_000 });
-    await expect(page.getByTestId("kb-config-count")).toContainText(/files/i, { timeout: 30_000 });
+    await expect(page.getByTestId("kb-row-index")).toContainText(/files/i, { timeout: 30_000 });
   });
 });
 
@@ -424,7 +433,146 @@ test.describe("KB row: denied / missing / no-sources", () => {
     const configure = await openKbMenuItem(page);
     await expect(configure).toContainText("Configure sources");
     await configure.click();
-    await expect(page).toHaveURL(/\/folder\/.+\/kb$/);
+    await expect(page).toHaveURL(/\/folder\/.+\/settings\/addon\/kb$/);
     expect(reindexPosts).toEqual([]);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// redesign-kb-folder-page-and-stale-resolver — the stale count is its own sibling button on the worktree
+// session card (test-plan #E40, #E41, #F5). The card needs a real worktree + session (beforeAll, as
+// fix-slot-pill-legend-overflow.spec.ts); `/api/kb/stats` is stubbed for every cwd.
+// Below `sm` (640 px) the desktop card is replaced by the mobile card, which has no KB slot, so the card
+// runs at 768/1440 only; the 44 px touch size is pinned by the L1 class assertion.
+// ─────────────────────────────────────────────────────────────────────────────
+const STALE_BRANCH = `e2e-stale-btn-${Date.now().toString(36)}`;
+
+test.describe("KB card — stale-resolve button", () => {
+  test.describe.configure({ mode: "serial" });
+  test.setTimeout(240_000);
+  let card: WorktreeCard = { worktreePath: "", sessionId: "", setupError: "" };
+
+  // Spawned in beforeAll ON PURPOSE: a session created inside a test body is reaped before the next test runs.
+  test.beforeAll(async () => {
+    card = await createWorktreeCard(STALE_BRANCH);
+  });
+  test.afterAll(async () => {
+    await destroyWorktreeCard(card, STALE_BRANCH);
+  });
+
+  /** The card's kb section DOM order: [pill, kb-stale-resolve?, folder-kb-card-reindex]. */
+  async function siblingOrder(section: import("@playwright/test").Locator): Promise<string[]> {
+    return section.evaluate((root) =>
+      [...root.children].map((el) => {
+        const id = el.getAttribute("data-testid") ?? el.querySelector("[data-testid]")?.getAttribute("data-testid") ?? "";
+        return id === "folder-kb-open-settings" || el.querySelector('[data-testid="folder-kb-open-settings"]') ? "pill" : id;
+      }),
+    );
+  }
+
+  test("E40: no stale button for denied/missing/error/indexing with retained staleCount:3; present between pill and reindex for stale", async ({ page }) => {
+    requireSetup(card);
+    const hidden: Array<[string, Record<string, unknown>, number]> = [
+      ["denied", { error: "cwd not allowed", reason: "not pinned", hint: "pin it", staleCount: 3 }, 403],
+      ["missing", { staleCount: 3, folderMissing: true }, 200],
+      ["error", { staleCount: 3, jobStatus: "error", lastError: "boom" }, 200],
+      ["indexing", { staleCount: 3, indexing: true, jobStatus: "running" }, 200],
+    ];
+    for (const [state, over, status] of hidden) {
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      await statsAre(over, status)(page);
+      const el = await showCard(page, card, state);
+      await expect(el.getByTestId("kb-stale-resolve"), state).toHaveCount(0);
+    }
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await statsAre({ staleCount: 3 })(page);
+    const el = await showCard(page, card, "stale");
+    await expect(el.getByTestId("kb-stale-resolve")).toHaveCount(1);
+    expect(await siblingOrder(el.getByTestId("folder-kb-section"))).toEqual(["pill", "kb-stale-resolve", "folder-kb-card-reindex"]);
+  });
+
+  test("E41: sidebar keeps folder-kb-stale inside the pill with no non-pill focusable; the card has two ordered siblings and no in-pill marker", async ({ page }) => {
+    requireSetup(card);
+    await statsAre({ staleCount: 3 })(page);
+    const el = await showCard(page, card, "stale");
+
+    // Card: the stale button + reindex control are siblings of the pill; the pill has no marker.
+    const cardSection = el.getByTestId("folder-kb-section");
+    expect(await siblingOrder(cardSection)).toEqual(["pill", "kb-stale-resolve", "folder-kb-card-reindex"]);
+    await expect(cardSection.getByTestId("folder-kb-open-settings").getByTestId("folder-kb-stale")).toHaveCount(0);
+    await expect(cardSection.getByTestId("folder-kb-open-settings")).toHaveAccessibleName(/3 stale/);
+    await expect(cardSection.getByTestId("kb-stale-resolve")).toHaveAccessibleName("Resolve 3 stale rows");
+
+    // Sidebar (the folder's own KB section, outside any session card): marker in the pill, no sibling control.
+    const sidebar = page
+      .locator(`[data-testid="folder-kb-section"][data-state="stale"]`)
+      .filter({ hasNot: page.locator('[data-testid="kb-stale-resolve"]') })
+      .first();
+    await expect(sidebar.getByTestId("folder-kb-open-settings").getByTestId("folder-kb-stale")).toBeVisible();
+    const nonPillFocusables = await sidebar.evaluate((root) => {
+      const pill = root.querySelector('[data-testid="folder-kb-open-settings"]');
+      return [...root.querySelectorAll<HTMLElement>('button, a[href], [tabindex]:not([tabindex="-1"]), input, select')].filter(
+        (n) => !pill?.contains(n) && n !== pill,
+      ).length;
+    });
+    expect(nonPillFocusables).toBe(0);
+  });
+
+  test("F5: stale → starting (disabled) → spinner opening the session → still shown at count 0 → gone, page 'None'", async ({ page }) => {
+    requireSetup(card);
+    let phase: "stale" | "starting" | "running" | "running-zero" | "idle" = "stale";
+    const body = () => {
+      switch (phase) {
+        case "stale":
+          return { staleCount: 3 };
+        case "starting":
+          return { staleCount: 3, resolver: { running: true } };
+        case "running":
+          return { staleCount: 3, resolver: { running: true, sessionId: "s-kb" } };
+        case "running-zero":
+          return { staleCount: 0, resolver: { running: true, sessionId: "s-kb" } };
+        default:
+          return { staleCount: 0 };
+      }
+    };
+    await page.route(
+      (url) => url.pathname === "/api/kb/stats",
+      (route) => (route.request().method() === "GET" ? json(route, { files: 412, chunks: 19397, indexed: true, indexing: false, jobStatus: "idle", sourceCount: 2, ...body() }) : route.fallback()),
+    );
+    const el = await showCard(page, card, "stale");
+    const button = el.getByTestId("kb-stale-resolve");
+    await expect(button).toBeEnabled();
+
+    // The store polls every 5 s while a resolver runs; allow two ticks per transition.
+    phase = "starting";
+    await page.reload();
+    const again = await showCard(page, card);
+    await expect(again.getByTestId("kb-stale-resolve")).toBeDisabled({ timeout: 20_000 });
+    await expect(again.getByTestId("kb-stale-resolve")).toHaveAccessibleName("Starting…");
+
+    phase = "running";
+    await expect(again.getByTestId("kb-stale-resolve")).toBeEnabled({ timeout: 15_000 });
+    await expect(again.getByTestId("kb-stale-resolve")).toHaveAccessibleName("Resolving stale rows - open the session");
+    await expect(again.getByTestId("kb-stale-resolve").locator("svg").first()).toHaveClass(/animate-spin/);
+
+    phase = "running-zero";
+    await expect(again.getByTestId("kb-stale-resolve")).toContainText("0", { timeout: 15_000 });
+
+    // The page shows the same state (opened from the card's folder).
+    await page.goto(kbPageUrl(KB_SAMPLE));
+    await expect(page.getByTestId("kb-row-stale")).toContainText("Resolving…", { timeout: 20_000 });
+    await expect(page.getByTestId("kb-resolve-open")).toHaveText("Open session");
+
+    // Clicking opens the session, not the confirm.
+    await page.getByTestId("kb-resolve-open").click();
+    await expect(page).toHaveURL(/\/session\/s-kb$/);
+    await expect(page.getByTestId("kb-resolve-dialog")).toHaveCount(0);
+
+    phase = "idle";
+    await page.goto(kbPageUrl(KB_SAMPLE));
+    await expect(page.getByTestId("kb-row-stale")).toContainText("None", { timeout: 20_000 });
+    await expect(page.getByTestId("kb-resolve-open")).toHaveCount(0);
+    const final = await showCard(page, card);
+    await expect(final.getByTestId("kb-stale-resolve")).toHaveCount(0);
   });
 });

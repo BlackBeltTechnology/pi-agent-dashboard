@@ -171,6 +171,22 @@ export {
   type RegisteredFolderMenuItem,
   /** @deprecated Import `RegisteredSource` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   type RegisteredSource,
+  /** @deprecated Import `FolderSettingsPageBadgeSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  FolderSettingsPageBadgeSlot,
+  /** @deprecated Import `FolderSettingsPageProvider` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  FolderSettingsPageProvider,
+  /** @deprecated Import `FolderSettingsPageSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  FolderSettingsPageSlot,
+  /** @deprecated Import `ResolvedFolderMenuItem` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  type ResolvedFolderMenuItem,
+  /** @deprecated Import `resolveFolderMenuHomePages` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  resolveFolderMenuHomePages,
+  /** @deprecated Import `resolveSaveLabel` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  resolveSaveLabel,
+  /** @deprecated Import `useFolderSettingsPages` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  useFolderSettingsPages,
+  /** @deprecated Import `useResolvedFolderMenuItems` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  useResolvedFolderMenuItems,
   /** @deprecated Import `ResourcePageSectionSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   ResourcePageSectionSlot,
   /** @deprecated Import `ReturnTarget` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */

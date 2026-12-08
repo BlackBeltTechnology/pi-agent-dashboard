@@ -20,10 +20,12 @@ import { sendPluginAction } from "./plugin-action-bridge.js";
 import { CurrentPluginLayer, useRuntimeT, useSlotRegistryOrNull } from "./plugin-context.js";
 import { decodeFolderPath } from "./sdk.js";
 import { useShellSessionOrNull } from "./shell-sessions-context.js";
+import { FolderSettingsPageProvider } from "./settings-draft-context.js";
 import { useSlotClaimsVersion } from "./slot-claims-invalidation.js";
 import { SlotErrorBoundary } from "./slot-error-boundary.js";
 import type { FolderDescriptor } from "./slot-registry.js";
 import {
+  type ClaimEntry,
   type DeclaredCardSection,
   type DeclaredToolCallCategory,
   forActionId,
@@ -953,6 +955,59 @@ export function ResourcePageSectionSlot({
         renderClaim(c as Parameters<typeof renderClaim>[0], "resource-page-section", props),
       )}
     </>
+  );
+}
+
+/**
+ * `folder-settings-page` claims of the enabled plugins, A–Z by label (then plugin id) — the Folder
+ * settings rail group "Add-on settings". Re-evaluates on a claims-version bump.
+ * See change: redesign-kb-folder-page-and-stale-resolver.
+ */
+export function useFolderSettingsPages(): ClaimEntry[] {
+  const version = useSlotClaimsVersion();
+  const registry = useSlotRegistryOrNull();
+  return useMemo(
+    () =>
+      registry
+        ? [...registry.getClaims("folder-settings-page")].sort(
+            (a, b) => (a.label ?? "").localeCompare(b.label ?? "") || a.pluginId.localeCompare(b.pluginId),
+          )
+        : [],
+    [registry, version],
+  );
+}
+
+/**
+ * `folder-settings-page` — the page body of ONE plugin's claim, inside the host frame's
+ * `FolderSettingsPageProvider` (draft sources file under `addon/<pluginId>`). Renders nothing when the
+ * plugin has no (enabled) claim; the component receives `{ cwd }` and is isolated by `SlotErrorBoundary`.
+ * See change: redesign-kb-folder-page-and-stale-resolver.
+ */
+export function FolderSettingsPageSlot({ pluginId, cwd }: { pluginId: string; cwd: string }) {
+  useSlotClaimsVersion();
+  const registry = useSlotRegistryOrNull();
+  const claim = registry?.getClaims("folder-settings-page").find((c) => c.pluginId === pluginId);
+  if (!claim) return null;
+  return (
+    <FolderSettingsPageProvider pluginId={pluginId}>
+      {renderClaim(claim as Parameters<typeof renderClaim>[0], "folder-settings-page", { cwd })}
+    </FolderSettingsPageProvider>
+  );
+}
+
+/** The rail badge (`badgeComponent`, props `{ cwd }`) of one plugin's `folder-settings-page` claim; null without one. */
+export function FolderSettingsPageBadgeSlot({ pluginId, cwd }: { pluginId: string; cwd: string }) {
+  useSlotClaimsVersion();
+  const registry = useSlotRegistryOrNull();
+  const claim = registry?.getClaims("folder-settings-page").find((c) => c.pluginId === pluginId);
+  if (!claim?.BadgeComponent) return null;
+  const Badge = claim.BadgeComponent;
+  return (
+    <SlotErrorBoundary key={`${pluginId}:folder-settings-page:badge`} pluginId={pluginId} slotId="folder-settings-page">
+      <CurrentPluginLayer pluginId={pluginId}>
+        <Badge cwd={cwd} />
+      </CurrentPluginLayer>
+    </SlotErrorBoundary>
   );
 }
 

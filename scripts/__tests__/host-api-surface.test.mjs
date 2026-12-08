@@ -159,10 +159,12 @@ describe("import-map specifiers: one list for the server and the surface snapsho
 
 // See change: add-agent-control-renderer (test-plan E9).
 describe("status pill view is public (E9)", () => {
-  it("the committed snapshot is at 2.10.0 and lists the pill view, the claim fields, the slot prop and the entry projector type", () => {
+  it("the committed snapshot is at 2.11.0 and lists the pill view, the claim fields, the slot prop and the entry projector type", () => {
     const s = snapshot();
-    expect(PLUGIN_HOST_API_VERSION).toBe("2.10.0");
-    expect(s.version).toBe("2.10.0");
+    expect(PLUGIN_HOST_API_VERSION).toBe("2.11.0");
+    expect(s.version).toBe("2.11.0");
+    // 2.11.0: folder-settings-page claim fields, slot prop, useShellToast, folderSettingsHref (change: redesign-kb-folder-page-and-stale-resolver).
+    expect(Object.keys(s.claimFields)).toEqual(expect.arrayContaining(["description", "badgeComponent"]));
     // 2.10.0: settings-section `placement` (change: settings-plugin-page-placement-seam).
     expect(Object.keys(s.claimFields)).toContain("placement");
     for (const name of ["StatusPillView", "PILL_STATES", "PillState", "StatusGlyphEntry"]) expect(s.publicExports).toContain(name);

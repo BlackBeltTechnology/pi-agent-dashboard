@@ -23,10 +23,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 import type { KbStats } from "../../shared/kb-plugin-types.js";
-import { deriveKbRowState, FolderKbSection } from "../FolderKbSection.js";
+import { FolderKbSection } from "../FolderKbSection.js";
 import { kbSettingsUrl } from "../kb-api.js";
 import { getKbStatsStore, type KbStatsSnapshot } from "../kb-stats-store.js";
+import { deriveKbRowState } from "../useKbAction.js";
 import { PIN_GUARD_MS, resetKbStatsStores } from "../useKbStats.js";
+import { createHarness } from "./page-harness.js";
 
 const cwd = "/repo/alpha";
 
@@ -872,5 +874,118 @@ describe("FolderKbSection — token-only state words (E21)", () => {
     const word = getByTestId("folder-kb-count").querySelector("span") as HTMLElement;
     expect(word.className).toContain("text-[var(--text-secondary)]");
     expect(word.querySelector("svg")).toBeTruthy();
+  });
+});
+
+// ── card stale button (change: redesign-kb-folder-page-and-stale-resolver, design D3, D8) ──────────────
+// L1 mirror of test-plan #E40/#E41/#F5: the stale count is its own sibling button on the CARD only,
+// in the KB `stale` state or while a resolver runs; the sidebar keeps the in-pill marker.
+describe("FolderKbSection — card stale-resolve button", () => {
+  const snap = (over: Partial<KbStatsSnapshot>) => vi.spyOn(getKbStatsStore(cwd), "getSnapshot").mockReturnValue({ ...SNAP, ...over });
+  const never = () => ((globalThis as { fetch?: unknown }).fetch = vi.fn(() => new Promise<Response>(() => {})));
+  const renderCard = (placement: "card" | "sidebar") => {
+    const h = createHarness();
+    const r = h.render(<FolderKbSection folder={{ cwd }} placement={placement} />);
+    return { ...r, h };
+  };
+
+  it("E40: absent for denied / missing / error / indexing with retained staleCount:3; present for stale between pill and reindex", () => {
+    never();
+    const hidden: Array<[string, Partial<KbStatsSnapshot>]> = [
+      ["denied", { denied: true, stats: stats({ staleCount: 3 }) }],
+      ["missing", { stats: stats({ staleCount: 3, folderMissing: true }) }],
+      ["error", { stats: stats({ staleCount: 3, jobStatus: "error" }) }],
+      ["indexing", { stats: stats({ staleCount: 3, indexing: true }) }],
+    ];
+    for (const [state, over] of hidden) {
+      snap(over);
+      const { getByTestId, queryByTestId } = renderCard("card");
+      expect(getByTestId("folder-kb-section").getAttribute("data-state")).toBe(state);
+      expect(queryByTestId("kb-stale-resolve"), state).toBeNull();
+      cleanup();
+      vi.restoreAllMocks();
+    }
+    snap({ stats: stats({ staleCount: 3 }) });
+    const { getByTestId } = renderCard("card");
+    const kids = [...getByTestId("folder-kb-section").children].map((el) => el.querySelector("[data-testid]")?.getAttribute("data-testid") ?? el.getAttribute("data-testid"));
+    expect(kids.indexOf("kb-stale-resolve")).toBeGreaterThan(kids.indexOf("folder-kb-open-settings"));
+    expect(kids.indexOf("kb-stale-resolve")).toBeLessThan(kids.indexOf("folder-kb-card-reindex"));
+  });
+
+  it("E41: sidebar keeps folder-kb-stale inside the pill and renders no sibling; the card has the button and no in-pill marker", () => {
+    never();
+    snap({ stats: stats({ staleCount: 3 }) });
+    const side = renderCard("sidebar");
+    expect(side.getByTestId("folder-kb-open-settings").contains(side.getByTestId("folder-kb-stale"))).toBe(true);
+    expect(side.queryByTestId("kb-stale-resolve")).toBeNull();
+    expect(side.queryByTestId("folder-kb-card-reindex")).toBeNull();
+    cleanup();
+    const card = renderCard("card");
+    expect(card.queryByTestId("folder-kb-stale")).toBeNull();
+    const btn = card.getByTestId("kb-stale-resolve");
+    expect(card.getByTestId("folder-kb-open-settings").contains(btn)).toBe(false);
+    expect(btn.getAttribute("aria-label")).toBe("Resolve 3 stale rows");
+    expect(btn.getAttribute("title") ?? btn.parentElement?.getAttribute("title")).toBe("Resolve 3 stale rows");
+    expect(btn.querySelector("svg path")?.getAttribute("d")).toBe(mdiAlertOutline);
+    expect(btn.textContent).toBe("3");
+    expect(btn.className).toContain("--severity-warning-fg");
+    expect(btn.className).toContain("h-11");
+    expect(btn.className).toContain("sm:h-8");
+    expect(btn.className).toContain("text-[12px]");
+    expect(btn.className).not.toMatch(PALETTE);
+    // the pill's accessible title carries "N stale" in both placements
+    expect(card.getByTestId("folder-kb-open-settings").getAttribute("title")).toContain("3 stale");
+  });
+
+  it("the sidebar pill title also carries 'N stale'", () => {
+    never();
+    snap({ stats: stats({ staleCount: 3 }) });
+    const side = renderCard("sidebar");
+    expect(side.getByTestId("folder-kb-open-settings").getAttribute("title")).toContain("3 stale");
+  });
+
+  it("clicking the button opens the confirm; it does not open the settings page", async () => {
+    snap({ stats: stats({ staleCount: 3 }) });
+    (globalThis as { fetch?: unknown }).fetch = vi.fn(async () => jsonResp({ stale: 3, withDiff: 3, noBaseline: 0, agentsFiles: 1, fastModel: "a/b", subagentsInstalled: true, subagentLimit: 8, running: null }));
+    const { getByTestId, h } = renderCard("card");
+    fireEvent.click(getByTestId("kb-stale-resolve"));
+    await waitFor(() => expect(getByTestId("kb-resolve-dialog")).toBeTruthy());
+    expect(h.history[h.history.length - 1]).toBe("/");
+  });
+
+  it("F5: running without an id → disabled 'Starting…' spinner; with the id → named button that opens the session (no dialog); still rendered at count 0", () => {
+    never();
+    const spin = (el: HTMLElement) => el.querySelector("svg")?.getAttribute("class") ?? "";
+    snap({ stats: stats({ staleCount: 3, resolver: { running: true } }) });
+    let r = renderCard("card");
+    let btn = r.getByTestId("kb-stale-resolve") as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
+    expect(btn.getAttribute("aria-label")).toBe("Starting…");
+    expect(spin(btn)).toContain("motion-safe:animate-spin");
+    cleanup();
+
+    snap({ stats: stats({ staleCount: 0, resolver: { running: true, sessionId: "s-kb" } }) });
+    r = renderCard("card");
+    expect(r.getByTestId("folder-kb-section").getAttribute("data-state")).toBe("populated");
+    btn = r.getByTestId("kb-stale-resolve") as HTMLButtonElement;
+    expect(btn.disabled).toBe(false);
+    expect(btn.getAttribute("aria-label")).toBe("Resolving stale rows - open the session");
+    expect(btn.textContent).toBe("0");
+    fireEvent.click(btn);
+    expect(r.queryByTestId("kb-resolve-dialog")).toBeNull();
+    expect(r.h.history[r.h.history.length - 1]).toBe("/session/s-kb");
+    cleanup();
+
+    snap({ stats: stats({ staleCount: 0 }) });
+    r = renderCard("card");
+    expect(r.queryByTestId("kb-stale-resolve")).toBeNull();
+  });
+
+  it("the sidebar menu item carries homePage:true (the Knowledge base page renders the same action)", async () => {
+    (globalThis as { fetch?: unknown }).fetch = mockStats(stats());
+    const { store, getByTestId } = renderSlot();
+    await waitFor(() => expect(getByTestId("folder-kb-count").textContent).toContain("100"));
+    await waitFor(() => expect(kbItem(store)).toBeTruthy());
+    expect(kbItem(store).homePage).toBe(true);
   });
 });

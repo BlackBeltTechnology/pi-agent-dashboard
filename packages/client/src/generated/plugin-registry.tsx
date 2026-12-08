@@ -7,7 +7,7 @@ import { SessionFlowActionsClaim, shouldRenderFlowsSubcard, SessionFlowMenuClaim
 import { GoalChip, hasGoal, GoalControl, FolderGoalsSection, catalog as goal_catalog } from "@blackbelt-technology/pi-dashboard-goal-plugin";
 import { GrammarComposerPanel, catalog as grammar_catalog } from "@blackbelt-technology/pi-dashboard-grammar-plugin";
 import { HermesMemorySettings, catalog as hermes_memory_catalog } from "@blackbelt-technology/pi-dashboard-hermes-memory-plugin";
-import { FolderKbSection, catalog as kb_catalog } from "@blackbelt-technology/pi-dashboard-kb-plugin";
+import { FolderKbSection, KbFolderPage, KbPageBadge, catalog as kb_catalog } from "@blackbelt-technology/pi-dashboard-kb-plugin";
 import { FolderMcpSection } from "@blackbelt-technology/pi-dashboard-mcp-client-plugin";
 import { catalog as roles_catalog } from "@blackbelt-technology/pi-dashboard-roles-plugin";
 import { SkillAtlasSection, FolderAtlasMenu, ProjectAtlasClaim, GlobalAtlasClaim, SkillAtlasSettings, catalog as skill_atlas_catalog } from "@blackbelt-technology/pi-dashboard-skill-atlas-plugin";
@@ -681,16 +681,26 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "path": "/folder/:encodedCwd/kb",
                 "depth": 2,
                 "parentPath": "/folder/:encodedCwd"
+            },
+            {
+                "slot": "folder-settings-page",
+                "component": "KbFolderPage",
+                "icon": "M12 3C7.58 3 4 4.79 4 7V17C4 19.21 7.59 21 12 21S20 19.21 20 17V7C20 4.79 16.42 3 12 3M18 17C18 17.5 15.87 19 12 19S6 17.5 6 17V14.77C7.61 15.55 9.72 16 12 16S16.39 15.55 18 14.77V17M18 12.45C16.7 13.4 14.42 14 12 14C9.58 14 7.3 13.4 6 12.45V9.64C7.47 10.47 9.61 11 12 11C14.39 11 16.53 10.47 18 9.64V12.45M12 9C8.13 9 6 7.5 6 7S8.13 5 12 5C15.87 5 18 6.5 18 7S15.87 9 12 9Z",
+                "label": "Knowledge base",
+                "description": "Markdown this folder's agents search before reading code.",
+                "badgeComponent": "KbPageBadge"
             }
         ],
         "client": "./src/client/index.tsx",
         "server": "./src/server/index.ts",
-        "i18nCatalog": "catalog"
+        "i18nCatalog": "catalog",
+        "hostApi": "^2.11.0"
     },
     claims: [
       { pluginId: "kb", priority: 100, slot: "sidebar-folder-section", Component: FolderKbSection },
       { pluginId: "kb", priority: 100, slot: "worktree-card-section", Component: FolderKbSection },
       { pluginId: "kb", priority: 100, slot: "shell-overlay-route", path: "/folder/:encodedCwd/kb", depth: 2, parentPath: "/folder/:encodedCwd", Component: lazyClaim(() => import("../../../kb-plugin/src/client/KbSettingsClaim"), "KbSettingsClaim") },
+      { pluginId: "kb", priority: 100, slot: "folder-settings-page", label: "Knowledge base", description: "Markdown this folder's agents search before reading code.", badgeComponentName: "KbPageBadge", BadgeComponent: KbPageBadge, Component: KbFolderPage, icon: "M12 3C7.58 3 4 4.79 4 7V17C4 19.21 7.59 21 12 21S20 19.21 20 17V7C20 4.79 16.42 3 12 3M18 17C18 17.5 15.87 19 12 19S6 17.5 6 17V14.77C7.61 15.55 9.72 16 12 16S16.39 15.55 18 14.77V17M18 12.45C16.7 13.4 14.42 14 12 14C9.58 14 7.3 13.4 6 12.45V9.64C7.47 10.47 9.61 11 12 11C14.39 11 16.53 10.47 18 9.64V12.45M12 9C8.13 9 6 7.5 6 7S8.13 5 12 5C15.87 5 18 6.5 18 7S15.87 9 12 9Z" },
     ],
     catalog: kb_catalog,
   },
@@ -1692,4 +1702,4 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
   },
 ];
 
-export const PLUGIN_REGISTRY_HASH = "48ffc62063483769ec51eefb10662b41a63cf72b6fa926f24daa47d0e2000b96";
+export const PLUGIN_REGISTRY_HASH = "a12b2bb126263e3f6de806ff44076539c658dfe96342abcf7612af78c25c74d3";

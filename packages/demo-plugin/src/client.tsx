@@ -4,7 +4,7 @@
  * DO NOT use in production.
  */
 
-import { folderHasProjectType, oauthFlowClient, useEmbeddedAppShell, usePluginConfig, usePluginSend, useUiPrimitive } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { folderHasProjectType, oauthFlowClient, useEmbeddedAppShell, usePluginConfig, usePluginSend, useShellToast, useUiPrimitive } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type React from "react";
 import { lazy, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
@@ -64,7 +64,29 @@ export function DemoSettings() {
       >
         Save
       </button>
+      <DemoToast />
       <DemoSignIn />
+    </div>
+  );
+}
+
+/**
+ * Fixture for `useShellToast`: raises a sticky success toast with an Open action; activating Open shows
+ * `demo-toast-opened`. See change: redesign-kb-folder-page-and-stale-resolver (test-plan F4).
+ */
+function DemoToast() {
+  const showToast = useShellToast();
+  const [opened, setOpened] = useState(false);
+  return (
+    <div style={{ marginTop: "4px" }}>
+      <button
+        data-testid="demo-toast"
+        onClick={() => showToast({ text: "Demo plugin toast", variant: "success", noAutoDismiss: true, action: { label: "Open", onClick: () => setOpened(true) } })}
+        style={{ fontSize: "12px", padding: "2px 8px" }}
+      >
+        Show toast
+      </button>
+      {opened && <span data-testid="demo-toast-opened" style={{ marginLeft: "8px", fontSize: "12px" }}>opened</span>}
     </div>
   );
 }

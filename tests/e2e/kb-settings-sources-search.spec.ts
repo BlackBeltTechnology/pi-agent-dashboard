@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "./fixtures.js";
 import { gotoDashboard, pinDirectory } from "./helpers/index.js";
+import { json, kbPageUrl } from "./helpers/kb-page.js";
 
 // KB settings — folder picker, remote-source trust state, and test search —
 // browser E2E against the disposable Docker harness.
@@ -7,6 +8,8 @@ import { gotoDashboard, pinDirectory } from "./helpers/index.js";
 // Both scenarios REVERT their config edits so the shared fixture keeps the single
 // "." source that kb-folder-slot.spec.ts asserts.
 // See change: improve-kb-settings-sources-and-search (test-plan F10, F11).
+// The page is the Folder settings "Knowledge base" page now (Save bar owns Save; Add source and Set priority are
+// dialogs; remove is in the ⋮ menu). See change: redesign-kb-folder-page-and-stale-resolver (test-plan #X13).
 const KB_FIXTURE = "/fixtures/kb-sample";
 
 async function prepareShell(page: Page): Promise<void> {
@@ -34,16 +37,19 @@ async function openSettings(page: Page): Promise<void> {
 async function revertSources(page: Page): Promise<void> {
   const rows = page.getByTestId("kb-source-row");
   while ((await rows.count()) > 1) {
-    await rows.last().getByTestId("kb-source-remove").click();
+    await rows.last().getByTestId("kb-source-menu").click();
+    await page.getByTestId("kb-source-delete").click();
   }
-  if (await page.getByTestId("kb-save").isEnabled()) await page.getByTestId("kb-save").click();
-  await expect(page.getByTestId("kb-dirty")).toContainText(/no changes/i, { timeout: 15_000 });
+  const save = page.getByTestId("save-btn");
+  if (await save.isVisible().catch(() => false)) await save.click();
+  await expect(save).toHaveCount(0, { timeout: 15_000 }); // no unsaved changes left
 }
 
 test.describe("KB settings — sources and search", () => {
   test("F10 pick a folder with Browse…, index it, and find a fixture heading with test search", async ({ page }) => {
     await openSettings(page);
     try {
+      await page.getByTestId("kb-source-add-open").click();
       await page.getByTestId("kb-source-browse").click();
       const picker = page.getByTestId("path-picker-dialog");
       await expect(picker).toBeVisible();
@@ -61,8 +67,9 @@ test.describe("KB settings — sources and search", () => {
       await expect(page.getByTestId("kb-source-row").last()).toContainText("docs");
       await expect(page.getByTestId("kb-source-row").last()).not.toContainText(KB_FIXTURE);
 
-      await page.getByTestId("kb-save-reindex").click();
-      await expect(page.getByTestId("kb-dirty")).toContainText(/no changes/i, { timeout: 15_000 });
+      await expect(page.getByTestId("save-btn")).toHaveText("Save and reindex");
+      await page.getByTestId("save-btn").click();
+      await expect(page.getByTestId("save-btn")).toHaveCount(0, { timeout: 15_000 });
 
       // The index is rebuilt server-side; retry the search until the new file lands.
       await expect(async () => {
@@ -81,7 +88,8 @@ test.describe("KB settings — sources and search", () => {
   test("F11 an untrusted remote source is shown as not trusted and is never fetched", async ({ page }) => {
     await openSettings(page);
     try {
-      const countBefore = await page.getByTestId("kb-config-count").textContent();
+      const countBefore = await page.getByTestId("kb-row-index").textContent();
+      await page.getByTestId("kb-source-add-open").click();
       await page.getByTestId("kb-source-kind-git").click();
       await page.getByTestId("kb-source-input").fill("https://github.com/example/never");
       await page.getByTestId("kb-source-add").click();
@@ -89,13 +97,31 @@ test.describe("KB settings — sources and search", () => {
       await page.getByTestId("kb-trust-add-untrusted").click();
       await expect(page.getByTestId("kb-source-row")).toHaveCount(2);
 
-      await page.getByTestId("kb-save-reindex").click();
+      await page.getByTestId("save-btn").click();
       await expect(page.getByTestId("kb-source-untrusted")).toBeVisible({ timeout: 30_000 });
       // The job is skipped-not-failed: no error region, counts unchanged.
       await expect(page.getByTestId("kb-settings-error")).toHaveCount(0);
-      await expect(page.getByTestId("kb-config-count")).toHaveText(countBefore ?? "", { timeout: 30_000 });
+      await expect(page.getByTestId("kb-row-index")).toContainText(/files/i, { timeout: 30_000 });
+      expect(await page.getByTestId("kb-row-index").textContent()).toBe(countBefore);
     } finally {
       await revertSources(page);
     }
+  });
+});
+
+test.describe("KB settings — load failure", () => {
+  test("X13: a failing GET /api/kb/config shows a kit error notice with the message and no dirty Save bar", async ({ page }) => {
+    await prepareShell(page);
+    if ((await page.getByTestId(`folder-actions-menu-${KB_FIXTURE}`).count()) === 0) await pinDirectory(page, KB_FIXTURE);
+    await page.route(
+      (url) => url.pathname === "/api/kb/config",
+      (route) => (route.request().method() === "GET" ? json(route, { error: "config exploded" }, 500) : route.fallback()),
+    );
+    await page.goto(kbPageUrl(KB_FIXTURE));
+    const notice = page.getByTestId("kb-load-error");
+    await expect(notice).toBeVisible({ timeout: 20_000 });
+    await expect(notice).toContainText("config exploded");
+    await expect(page.getByTestId("save-btn")).toHaveCount(0);
+    await expect(page.getByTestId("settings-save-bar")).toHaveCount(0);
   });
 });

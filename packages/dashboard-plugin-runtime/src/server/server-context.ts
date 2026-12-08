@@ -242,6 +242,7 @@ export const CWD_HOLD_ORIGINS = [
   "kb:reindex",
   "kb:config",
   "kb:trust",
+  "kb:resolve",
 ] as const;
 export type CwdHoldOrigin = (typeof CWD_HOLD_ORIGINS)[number];
 

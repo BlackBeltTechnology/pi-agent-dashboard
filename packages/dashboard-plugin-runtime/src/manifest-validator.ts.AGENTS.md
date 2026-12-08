@@ -20,3 +20,5 @@ Validates `requires.piExtensionVersions` (object name→range; empty name / non-
 `normalizeMcpTools`: manifest `mcpTools` own-prefix rows, snake_case name, known method, unique (7.11b). See change: externalize-flows-and-subagents.
 
 `replayEntryTypes` declaring a core-reserved `dashboard.*` type (e.g. `dashboard.btw`) is REJECTED with `ManifestValidationError` (checked on the raw value; other malformed values stay lenient). See change: add-btw-side-thread (D3).
+
+`folder-settings-page` claims: `component` + `label` (≤40) required; `description` (≤200), `icon`, `badgeComponent` optional (non-string rejected; `description`/`badgeComponent` rejected on other slots; `icon` allowed here, tool-renderer only elsewhere). More than one claim per plugin rejected naming the claim. Copied onto the normalized claim. See change: redesign-kb-folder-page-and-stale-resolver.

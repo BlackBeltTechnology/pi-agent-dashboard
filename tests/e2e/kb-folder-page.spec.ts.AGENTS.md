@@ -1,0 +1,3 @@
+# kb-folder-page.spec.ts — index
+
+L3 (NOT run until the docker harness is up). KB page as a Folder settings page, `/api/kb/config` + `/sources` stubbed with real wire shapes. #E35 Save bar label × PUT body (origin project/global × sources/dbPath), #E36 one-glob-per-line (`**/*.{md,mdx}`), #E37 source pills + Trust…, #E38 Set priority digits-only dialog, #E39 Settings file group (global in worktree / defaults in root), #F11 no palette class + retired/kept test ids, #F12 trust dialog before a remote row is added, #F10 old `/kb` URL replace-redirect + malformed token, #X14 PUT 400 → Save bar error, draft dirty. Uses `helpers/kb-page.ts`. See change: redesign-kb-folder-page-and-stale-resolver.

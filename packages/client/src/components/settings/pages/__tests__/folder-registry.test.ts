@@ -30,3 +30,19 @@ describe("folder settings route resolution", () => {
     expect(FOLDER_SETTINGS_PAGES.map((p) => p.label)).toEqual(["Add-ons", "Library", "Session cards", "Agent instructions", "Folder access"]);
   });
 });
+
+// See change: redesign-kb-folder-page-and-stale-resolver.
+describe("add-on folder page route", () => {
+  it("addon/<pluginId> resolves canonically to the plugin page", () => {
+    expect(resolveFolderSettingsRoute("addon", "kb")).toEqual({ page: "addon", sub: "kb", canonical: true });
+  });
+
+  it("addon without a (valid) plugin id keeps the page with no sub (the unknown-page state decides)", () => {
+    expect(resolveFolderSettingsRoute("addon")).toMatchObject({ page: "addon", sub: null });
+    expect(resolveFolderSettingsRoute("addon", "a b")).toMatchObject({ page: "addon", sub: null });
+  });
+
+  it("the core page list is unchanged by add-on pages", () => {
+    expect(FOLDER_SETTINGS_PAGES.map((p) => p.id)).not.toContain("addon");
+  });
+});

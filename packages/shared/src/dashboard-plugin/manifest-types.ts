@@ -81,8 +81,18 @@ export interface PluginClaim {
   extensions?: string[];
   /** For `editor-pane-file-handler`: `"preview"` (read-only) or `"edit"` (may save). */
   mode?: "preview" | "edit";
-  /** For `editor-pane-file-handler`: switcher label, ≤ 40 chars. */
+  /**
+   * For `editor-pane-file-handler`: switcher label, ≤ 40 chars. For `folder-settings-page`: the
+   * page's rail label and PageHeader title (required, ≤ 40 chars).
+   */
   label?: string;
+  /** For `folder-settings-page`: PageHeader description, ≤ 200 chars. See change: redesign-kb-folder-page-and-stale-resolver. */
+  description?: string;
+  /**
+   * For `folder-settings-page`: exported component name rendered inside the page's rail item
+   * (props `{ cwd }`, e.g. a warning pill). See change: redesign-kb-folder-page-and-stale-resolver.
+   */
+  badgeComponent?: string;
   /** For `editor-pane-file-handler`: keep the instance alive across tab switches; `max` 1..3. */
   keepAlive?: { max: number };
   /** For `editor-pane-file-handler`: size ceiling in bytes, ≤ HANDLER_MAX_BYTES (128 MiB); default = ceiling. */
@@ -253,7 +263,7 @@ export interface PluginClaim {
    * See change: externalize-flows-and-subagents (D3).
    */
   summary?: string;
-  /** `tool-renderer` claims only: MDI path data for the claimed tool's collapsed-row icon. */
+  /** `tool-renderer` claims: MDI path data for the claimed tool's collapsed-row icon. `folder-settings-page` claims: MDI path data for the page's rail icon. */
   icon?: string;
   /**
    * `tool-renderer` claims only: the `toolCalls` display-preference category

@@ -5,13 +5,13 @@
 
 import { encodeFolderPath } from "@blackbelt-technology/dashboard-plugin-runtime/sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchKbStats, kbSettingsUrl, reindexKb } from "../kb-api.js";
+import { fetchKbStats, fetchStaleSummary, kbSettingsUrl, reindexKb, startResolveStale } from "../kb-api.js";
 
 afterEach(() => vi.restoreAllMocks());
 
 describe("kbSettingsUrl", () => {
-  it("builds the settings overlay url from the runtime sdk codec", () => {
-    expect(kbSettingsUrl("/x")).toBe(`/folder/${encodeFolderPath("/x")}/kb`);
+  it("builds the Folder settings page url from the runtime sdk codec (change: redesign-kb-folder-page-and-stale-resolver)", () => {
+    expect(kbSettingsUrl("/x")).toBe(`/folder/${encodeFolderPath("/x")}/settings/addon/kb`);
   });
 });
 
@@ -89,5 +89,40 @@ describe("typed precondition refusal (E24)", () => {
     await expectCode({ error: "folder missing" }, "folder_missing");
     await expectCode({ error: "no sources configured" }, "no_sources");
     await expectCode({ error: "duplicate ref" }, undefined);
+  });
+});
+
+// See change: redesign-kb-folder-page-and-stale-resolver (design D4, D5).
+describe("stale summary + resolve start", () => {
+  it("fetchStaleSummary GETs the summary with the encoded cwd", async () => {
+    const body = { stale: 37, withDiff: 36, noBaseline: 1, agentsFiles: 14, fastModel: "a/b", subagentsInstalled: true, subagentLimit: 8, running: null };
+    const f = vi.fn(async (_url: string) => jsonRes(200, body));
+    vi.stubGlobal("fetch", f);
+    expect(await fetchStaleSummary("/a b")).toEqual(body);
+    expect(String(f.mock.calls[0][0])).toBe("/api/kb/stale-summary?cwd=%2Fa%20b");
+  });
+
+  it("startResolveStale POSTs and returns the started body", async () => {
+    const f = vi.fn(async (_url: string, _init?: RequestInit) => jsonRes(200, { status: "started", reservation: "r1", name: "KB: resolve 36 stale rows" }));
+    vi.stubGlobal("fetch", f);
+    expect((await startResolveStale("/x")).name).toBe("KB: resolve 36 stale rows");
+    expect(f.mock.calls[0][1]?.method).toBe("POST");
+    expect(String(f.mock.calls[0][0])).toContain("/api/kb/resolve-stale?cwd=%2Fx");
+  });
+
+  it("a 409 { running } rejects with code resolver_running and the session id", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonRes(409, { running: { sessionId: "s-kb" } })));
+    const e = await rejection(startResolveStale("/x"));
+    expect(e.code).toBe("resolver_running");
+    expect((e as { sessionId?: string }).sessionId).toBe("s-kb");
+  });
+
+  it("412 / 422 / 504 stay plain errors carrying the server message", async () => {
+    for (const status of [412, 422, 504]) {
+      vi.stubGlobal("fetch", vi.fn(async () => jsonRes(status, { error: `e${status}` })));
+      const e = await rejection(startResolveStale("/x"));
+      expect(e.message).toBe(`e${status}`);
+      expect(e.code).toBeUndefined();
+    }
   });
 });
