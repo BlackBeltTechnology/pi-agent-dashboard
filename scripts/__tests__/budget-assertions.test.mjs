@@ -314,6 +314,59 @@ describe('classification: exclusions', () => {
     expect(res.findings).toHaveLength(0);
   });
 
+  // review r1 B2: fake-clock coverage follows the order of the case body
+  it('E39: vi.useRealTimers() inside the case restores coverage for the assertions after it', () => {
+    const res = analyze([
+      'it("a", () => {',
+      '  vi.useFakeTimers();',
+      '  const f0 = Date.now();',
+      '  expect(Date.now() - f0).toBeLessThan(5);',
+      '  vi.useRealTimers();',
+      '  const t0 = performance.now();',
+      '  expect(performance.now() - t0).toBeLessThan(100);',
+      '});',
+    ]);
+    expect(res.findings.map((f) => f.line)).toEqual([7]);
+  });
+
+  it('E39: an assertion before the case installs fake timers is on the real clock', () => {
+    const res = analyze([
+      'it("a", () => {',
+      '  const t0 = performance.now();',
+      '  expect(performance.now() - t0).toBeLessThan(100);',
+      '  vi.useFakeTimers();',
+      '  const f0 = Date.now();',
+      '  expect(Date.now() - f0).toBeLessThan(5);',
+      '});',
+    ]);
+    expect(res.findings.map((f) => f.line)).toEqual([3]);
+  });
+
+  it('E39: values read under the fake and asserted after vi.useRealTimers() stay fake (state at the reading)', () => {
+    const res = analyze([
+      'it("a", () => {',
+      '  vi.useFakeTimers({ toFake: ["Date"] });',
+      '  const t0 = Date.now();',
+      '  const t1 = Date.now();',
+      '  vi.useRealTimers();',
+      '  expect(t1 - t0).toBeLessThan(5);',
+      '});',
+    ]);
+    expect(res.findings).toHaveLength(0);
+  });
+
+  it('E39: a module-level fake stays on when an afterEach hook restores real timers', () => {
+    const res = analyze([
+      'beforeEach(() => vi.useFakeTimers());',
+      'afterEach(() => vi.useRealTimers());',
+      'it("a", () => {',
+      '  const t0 = Date.now();',
+      '  expect(Date.now() - t0).toBeLessThan(5);',
+      '});',
+    ]);
+    expect(res.findings).toHaveLength(0);
+  });
+
   it('E40: a setTimeout-only fake in case A leaves case B on the real clock', () => {
     const res = analyze([
       'it("case A", () => {',
@@ -1193,6 +1246,10 @@ describe('the // budget-exempt: <reason> marker (task 1.8)', () => {
     ['(e) a histogram .max', ['  const h = monitorEventLoopDelay();', '  expect(h.max).toBeLessThan(5); // budget-exempt: x']],
     ['(f) minus a const bound to a non-literal', ['  const HOUR = DAY / 24;', '  expect(Date.now() - HOUR).toBeLessThan(5); // budget-exempt: x']],
     ['(g) a relative bound over duration medians', ['  const a = performance.now() - t0;', '  const b = performance.now() - t1;', '  expect(a).toBeLessThan(b * 1.25); // budget-exempt: x']],
+    // review r1 B1: a compound statement is refused when ANY of its comparisons is a duration/memory bound
+    ['(h) a duration behind an instant comparison', ['  const t0 = performance.now();', '  const deadline = t0 + 100;', '  expect(performance.now() < deadline && performance.now() - t0 < 5).toBe(true); // budget-exempt: x']],
+    ['(h) the same, comparisons swapped', ['  const t0 = performance.now();', '  const deadline = t0 + 100;', '  expect(performance.now() - t0 < 5 && performance.now() < deadline).toBe(true); // budget-exempt: x']],
+    ['(h) a memory reading behind an instant comparison', ['  const t0 = performance.now();', '  const deadline = t0 + 100;', '  expect(performance.now() < deadline && process.memoryUsage().rss < 5e8).toBe(true); // budget-exempt: x']],
   ])('G-34: a marker on %s is refused: the assertion is reported and the marker is a finding', (_n, body) => {
     const res = expectCounts(kase(body), 1, 1);
     expect(ofKind(res, 'marker')[0].form).toMatch(/refused/);

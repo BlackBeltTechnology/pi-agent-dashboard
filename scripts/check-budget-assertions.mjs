@@ -635,9 +635,35 @@ function findFakes(masked, orig, calls) {
       const d = innermost(calls, owner.start, (c) => c.kind === "describe" && c !== owner && c.start < owner.start);
       range = d ? [d.start, d.end] : [0, masked.length];
     } else continue; // beforeAll / afterEach / afterAll: not honoured (D4)
-    fakes.push({ range, clocks });
+    fakes.push({ range, clocks, at: m.index, owner });
   }
   return fakes;
+}
+
+/** Offsets of every `vi.useRealTimers()` call, with the innermost call that holds it. */
+function findReals(masked, calls) {
+  return [...masked.matchAll(/(?<![\w$.])vi\.useRealTimers\s*\(/g)].map((m) => ({ at: m.index, owner: innermost(calls, m.index) }));
+}
+
+/**
+ * Clocks faked for assertion `a` inside case `kase`. Order-aware within the case body: a fake installed IN the
+ * case counts only after its call. A `vi.useRealTimers()` in the case body ends a fake for a clock only when the
+ * case reads that clock again after it (up to the end of the assertion): values read under the fake and asserted
+ * after the restore stay fake. A fake from a hook or describe stays in force for the whole case (a hook's own
+ * `useRealTimers`, e.g. in `afterEach`, is not in the case body).
+ */
+function fakedClocksAt(a, kase, fakes, reals, masked) {
+  const real = kase ? reals.filter((r) => r.owner === kase && r.at < a.start) : [];
+  const readAfter = (clock, from) =>
+    READINGS.some((r) => r.clock === clock && new RegExp(r.re.source, "g").test(masked.slice(from, a.end)));
+  const faked = new Set();
+  for (const f of fakes) {
+    if (!(f.range[0] <= a.start && a.start < f.range[1])) continue;
+    const pos = f.owner === kase && kase ? f.at : -1; // a fake from outside the case acts before its body
+    if (pos > a.start) continue;
+    for (const c of f.clocks) if (!real.some((r) => r.at > pos && readAfter(c, r.at))) faked.add(c);
+  }
+  return faked;
 }
 
 // ---------------------------------------------------------------------------
@@ -1452,6 +1478,7 @@ function detectHits(path, text) {
   if (!hasAssert) return { hits: [], markers };
   const calls = findCalls(masked, text);
   const fakes = findFakes(masked, text, calls);
+  const reals = findReals(masked, calls);
   const fns = findFunctions(masked);
   const stmts = collectStatements(masked, starts, fns);
   const facts = fileFacts(masked);
@@ -1463,10 +1490,7 @@ function detectHits(path, text) {
     if (cands.length === 0) continue;
 
     const kase = innermost(calls, a.start, (c) => c.kind === "case");
-    const faked = new Set();
-    for (const f of fakes) {
-      if (f.range[0] <= a.start && a.start < f.range[1]) for (const c of f.clocks) faked.add(c);
-    }
+    const faked = fakedClocksAt(a, kase, fakes, reals, masked);
     const readings = READINGS.filter((r) => r.clock === null || !faked.has(r.clock));
 
     // statements in scope: the case up to the assertion + shallower declarations
@@ -1494,25 +1518,32 @@ function detectHits(path, text) {
     const env = { readings, tainted: new Map(), facts, file };
     runFixedPoint(scope, env);
 
+    // One hit per statement (the first qualifying comparison names it), but a marker is refused when ANY
+    // qualifying comparison of the statement holds a duration or memory reading (a compound `a && b`).
+    let hit = null;
     for (const c of cands) {
       const tm = evalTaint(c.measured, env);
       if (tm.kinds.size === 0) continue;
       if (isInstantAbs(c.measured, env)) continue; // G4
       const tb = evalTaint(c.bound, env);
       if (!tm.derived && !tb.derived) continue; // G3: an ordering check, neither side derived
+      if (hit) {
+        hit.refuse ||= tm.dur || tm.mem;
+        continue;
+      }
       const lineNo = lineOfOffset(starts, a.start);
       const firstLine = text.split("\n", lineNo)[lineNo - 1] ?? "";
       const gated = calls.find((g) => g.gate && g.start <= a.start && a.start < g.end);
-      hits.push({
+      hit = {
         line: lineNo,
         form: `${[...tm.kinds].join(" + ")} ${tb.kinds.size > 0 ? "relative " : ""}upper bound (${c.form})`,
         caseTitle: normalizeCaseTitle(kase?.title ?? ""),
         gate: gated?.gate ?? null,
         norm: normalizeAssertionLine(firstLine),
         refuse: tm.dur || tm.mem,
-      });
-      break;
+      };
     }
+    if (hit) hits.push(hit);
   }
   return { hits, markers };
 }
