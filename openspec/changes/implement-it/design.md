@@ -1,7 +1,8 @@
 ## Context
 
 `plan-proposal` (develop, human present) intentionally STOPS at the git-worktree
-boundary, reporting *"worktree ready. Next: run `ship-it` inside it."* Crossing
+boundary and reports the mode's next step (worktree creation, then `ship-it`;
+`packages/openspec-pipeline/.pi/skills/plan-proposal/SKILL.md`, step 4). Crossing
 that boundary today is a manual human step: create the worktree, spawn a pi
 session in it, type the trigger. Both `ship-it` and `openspec-apply-change` are
 already headless-runnable, so the only missing piece is a dispatcher that
@@ -9,23 +10,28 @@ scripts the crossing.
 
 Research established the exact primitives:
 - `POST /api/git/worktree` (REST) creates a worktree (`git worktree add`) and
-  returns `{ path, branch }`. It does **not** spawn a session. It is the path the
-  dashboard's own `WorktreeSpawnDialog` uses (`SKILL.md`-verified: *"On submit:
-  POST /api/git/worktree, then auto-spawn a pi session"*). There is **no**
-  `worktree_create` bus verb — git mutations stay on REST by design.
+  returns `{ path, branch }` (`packages/server/src/routes/git-routes.ts:712-739`).
+  It does **not** spawn a session. It is one of the calls the dashboard's
+  `WorktreeSpawnDialog` makes; the dialog's placeholder/abort lifecycle is not
+  reproduced here. This skill does not use the other creation paths
+  (`/api/git/worktree/from-pr`, the trusted-plugin `spawnSession` worktree block).
+  There is **no** `worktree_create` bus verb.
 - `bus.spawn({ cwd, gitWorktreeBase?, attachProposal?, initialPrompt? })` (typed
   WebSocket bus client) spawns the session. `gitWorktreeBase` is **metadata only**
-  (`event-wiring.ts:326` stamps `.meta.json#gitWorktreeBase`); it does not create
-  anything. `initialPrompt` becomes the child session's first user message.
-- Skills auto-load in the child by NL trigger, so `initialPrompt` alone steers
-  the child to run `ship-it` / `openspec-apply` — no special API needed.
+  (`packages/server/src/event-wiring.ts:599-605` stamps `.meta.json#gitWorktreeBase`);
+  it does not create anything. `initialPrompt` is queued per cwd
+  (`packages/server/src/browser-handlers/session-action-handler.ts:899`) and sent
+  as the child's first prompt on registration (`event-wiring.ts:2075-2085`).
+- The child's NL skill auto-load is expected to start `ship-it` / `openspec-apply`
+  from that text; the dispatcher guarantees only delivery of the text, and
+  activation is checked in the live acceptance run (task 6.2).
 
 ## Goals / Non-Goals
 
 **Goals:**
 - Automate the plan→implement boundary crossing from any orchestrator session.
-- Mirror the dashboard UI's exact two-call handshake (REST create → bus spawn)
-  so behavior matches "start work" — including `gitWorktreeBase` meta parity.
+- Use the dashboard UI's two primitives (REST create → bus spawn) and send the
+  same `gitWorktreeBase` metadata hint; not the dialog's lifecycle or choices.
 - Steer the child purely via a free-form `initialPrompt` gathered by `ask_user`.
 - Compose existing endpoints/skills; add **zero** server or protocol surface.
 
@@ -47,7 +53,7 @@ Research established the exact primitives:
   shape for one child session. A thin `/dispatch <change>` slash alias MAY be
   added later on top of the skill.
 - **Two-call handshake, REST then bus.** `POST /api/git/worktree` for creation
-  (only path), then typed `bus.spawn` for the session. Prefer the typed bus
+  (the path open to a script), then typed `bus.spawn` for the session. Prefer the typed bus
   client over raw curl for the spawn so `gitWorktreeBase` + exact-correlated
   spawn-id resolution come for free.
 - **Worktree convention:** `path = .worktrees/os-<change>`, `newBranch =
@@ -79,3 +85,83 @@ Research established the exact primitives:
 - **Auth-enabled dashboards.** Remote/tunnel mode needs the JWT cookie for REST;
   the bus client mints its own ticket. The skill targets localhost by default
   (the orchestrator runs beside the server), so this is out of the common path.
+
+## Re-plan record (2026-12-08, after ship-it round 4 + round-5 timeout)
+
+Four local review rounds (run records:
+`<git-dir>/ship-it/implement-it/2026-12-08T08-12-54Z/review-r1..r4.md`)
+converged on everything except prompt isolation
+between concurrent dispatches. Root cause: the server queues `initialPrompt`
+FIFO per canonical cwd with a 60 s TTL and no spawn-request correlation
+(`packages/server/src/browser-handlers/session-action-handler.ts:899` enqueue,
+`packages/server/src/pending/pending-initial-prompt-registry.ts:27` TTL,
+`packages/server/src/event-wiring.ts:2075` consume). No client-side mechanism
+can prove which child consumes which prompt. The shipped `ship-batch` has the
+same prompt path (`.pi/skills/ship-batch/scripts/runner.ts:755`) and relies on
+one runner per repository (`.pi/skills/ship-batch/SKILL.md:137-139`).
+
+**Decision (human, 2026-12-08): scope down.** One dispatcher per worktree is an
+accepted limit; the client lock machinery is removed.
+
+Removed:
+- `scripts/lock.ts` (atomic lock, per-generation reclaim guards, pending
+  marker) and `scripts/__tests__/lock.test.ts`.
+- `decide.ts#lockDecision` and its tests.
+- The `reconcile` verb and the `pending` marker in `dispatch.ts`.
+- The concurrent two-process prompt test and the pending/reconcile CLI test.
+
+Kept, because they converged in review:
+- The headless `health` preflight with shared host and port discovery.
+- `reuseCheck` on a registered worktree.
+- The `session_live` refusal.
+- Private 0600 prompt files, read byte for byte.
+- `spawn_failed` vs `spawn_unconfirmed`.
+- The session-scoped `report`, bounded, rendering event-only files, with
+  flushed stdout.
+
+Rejected alternatives:
+- **Best-effort client lock:** it does not close the race, and it was the
+  source of every non-converging finding.
+- **Server-side requestId-keyed prompts:** this is the real fix, but it is a
+  separate server change (Non-Goal here). It can land later without changing
+  this skill's interface.
+
+Accepted limits:
+- Concurrent dispatches into one worktree, or a retry while an unconfirmed
+  child may still register, can swap prompts. The skill states the limit, and
+  retry guidance requires the dashboard to show no session from the earlier
+  attempt.
+- `session_live` is a snapshot check. A child that registers between the
+  snapshot and the spawn is not detected.
+- `spawn_unconfirmed` is reported, not reconciled automatically. An empty
+  dashboard is necessary but not sufficient before a retry: an in-flight child
+  is not yet visible.
+
+Base ref (decision, human, 2026-12-08, doubt cycle 1 D4): the default base stays
+`origin/develop`, matching ship-batch's reason for not forking from local
+`develop` (`.pi/skills/ship-batch/scripts/runner.ts:705-709`). Because
+`plan-proposal` commits planning artifacts locally without pushing, `create`
+first checks `git cat-file -e <base>:openspec/changes/<change>/proposal.md` and
+refuses with `change_not_in_base` (push, or pick a base that has it).
+
+Preflight (cycle 1 D3, cycle 2): `headless` is a support policy. This skill is
+verified only against the headless strategy (the dashboard and Electron
+default). It makes no claim about what other strategies echo.
+
+Base check scope (cycle 2/3): the check runs on the ref that will be checked out
+(`os/<change>` with `--existing-branch`), with git run in the main checkout the
+create request names (`body.cwd`), not the dispatcher's own cwd. An unknown ref maps to `base_not_found`.
+A ref that holds an older copy of the change passes the check; the gate text
+asks the operator to choose a ref that holds the intended planning revision.
+This is an accepted limit.
+
+Code placement (decision, human, 2026-12-08, doubt cycle 2 N2): the dispatcher
+scripts move into the extension package next to the `pi-dashboard` skill
+scripts they import (`packages/extension/.pi/skills/pi-dashboard/scripts/implement-it/`).
+Their tests move to `packages/extension/src/__tests__/implement-it-*.test.ts`,
+which is the configured L1 glob and the extension vitest project. This follows
+the precedent of `dashboard-bus-spawn-command.test.ts`. `SKILL.md` stays a
+project skill at `.pi/skills/implement-it/`. Because the extension's `files`
+lists `.pi/skills/pi-dashboard/`, the dispatcher scripts ship in the published
+extension tarball. They are inert without the project skill (accepted). The skill-local
+`vitest.config.ts` and its root `vitest.config.ts` registration are removed.

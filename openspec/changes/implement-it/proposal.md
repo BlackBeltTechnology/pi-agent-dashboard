@@ -13,20 +13,30 @@ the child LLM.
 - Add a **project skill `implement-it`** (`.pi/skills/implement-it/`) that runs
   in the orchestrator/main session and dispatches a change's implementation to a
   fresh worktree + spawned pi session.
-- The skill performs the **same two-call handshake the dashboard UI performs**
-  (`WorktreeSpawnDialog`): `POST /api/git/worktree` (REST — the only creation
-  path; no WebSocket twin exists) to create `.worktrees/os-<change>` on branch
+- The skill uses the **same two primitives the dashboard UI uses**
+  (`WorktreeSpawnDialog`; not its placeholder/abort lifecycle):
+  `POST /api/git/worktree` (REST — the creation path open to a script; no
+  browser-bus twin) to create `.worktrees/os-<change>` on branch
   `os/<change>`, then `bus.spawn({ cwd, gitWorktreeBase, attachProposal,
   initialPrompt })` (typed bus client) to launch the session.
 - The child LLM is steered purely through **`initialPrompt`** (free-form text
   gathered via `ask_user`) — skills auto-load by NL trigger, so a prompt like
-  `"/ship-it\nHints: …"` makes the child run the target skill. No new command
+  `"/ship-it\nHints: …"` is sent as the child's first message (skill activation is
+  the child's own NL auto-load, verified only in the live run). No new command
   verb or server surface.
 - An **`ask_user` batch** up front collects: the free-form prompt/instructions,
   the base ref (default `origin/develop`), and the post-spawn monitor mode
   (fire-and-forget vs. wait-until-idle-then-report).
 - Handle the worktree-already-exists case (`409 branch_exists`/`path_exists`):
   reuse the existing worktree or invoke `orphan-cleanup`, never silently fail.
+- A **headless preflight** (health + `spawnStrategy: headless`) and a
+  session-scoped **report** (`/api/session-diff`) for wait-until-idle mode.
+- **One dispatcher per worktree** is an accepted limit (as in `ship-batch`): the
+  server queues initial prompts per cwd without spawn correlation, so the skill
+  refuses a live session in the worktree and reports an unconfirmed spawn, but
+  claims no isolation between concurrent dispatches. The default base stays
+  `origin/develop`; a base without the change's `proposal.md` is refused
+  (`change_not_in_base`). (Re-plan 2026-12-08.)
 
 ## Capabilities
 
@@ -42,13 +52,20 @@ the child LLM.
 
 ## Impact
 
-- **New file:** `.pi/skills/implement-it/SKILL.md` (+ any small helper script it
-  needs under `.pi/skills/implement-it/scripts/`).
+- **New files:** `.pi/skills/implement-it/SKILL.md` (project skill);
+  `packages/extension/.pi/skills/pi-dashboard/scripts/implement-it/{decide,dispatch,prompt}.ts`;
+  tests `packages/extension/src/__tests__/implement-it-*.test.ts`.
 - **Consumes, does not change:** `POST /api/git/worktree` (REST create),
   `bus.spawn` / `dashboard-bus.ts` (session spawn with `gitWorktreeBase` +
   `initialPrompt`), and the existing `ship-it` / `openspec-apply-change` skills
-  (invoked in the child via `initialPrompt`).
+  (sent to the child as `initialPrompt`).
 - **Docs:** row in `.pi/skills/AGENTS.md` (or nearest tree file) per the
   Documentation Update Protocol; possible mention in `docs/architecture.md`
   handoff flow (delegated to DocScribe).
 - **No breaking changes.** Purely additive; the manual boundary path still works.
+
+## Discipline Skills
+
+- `security-hardening` — the dispatcher handles untrusted free-form prompt text
+  and filesystem paths (prompt files, worktree paths, change-name guard).
+- `review-code` — non-trivial change; review before commit.
