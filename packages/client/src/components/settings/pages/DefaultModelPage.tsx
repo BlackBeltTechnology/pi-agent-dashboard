@@ -1,24 +1,19 @@
-// Models › Default model & roles: the ONE home of the Default model. See change: redesign-settings-ux-and-onboarding (task 10.3).
+// Models › Default model & roles: the ONE home of the Default model; plugin sections embed here by placement.
+// See changes: redesign-settings-ux-and-onboarding (task 10.3), settings-plugin-page-placement-seam.
 
-import { RoleRef, SettingsNotice, SettingsStatusPill } from "@blackbelt-technology/dashboard-plugin-runtime";
-import { PluginSettingsPageProvider, SettingsSectionByPluginSlot } from "@blackbelt-technology/dashboard-plugin-runtime/host";
+import { RoleRef } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { t as i18nT, useI18n } from "../../../lib/i18n/i18n.js";
 import { roleDefaultView } from "../../../lib/roles/useRolesSnapshot.js";
-import { Advanced, BTN, Section as KitSection, Row } from "../kit/index.js";
+import { Advanced, Section as KitSection, Row } from "../kit/index.js";
 import { ModelSelector } from "../ModelSelector.js";
 import { ThinkingLevelSelector } from "../ThinkingLevelSelector.js";
+import { EmbeddedPluginSections, EmbeddedPluginSwitches, useEmbeddedSwitchCount } from "./EmbeddedPluginSections.js";
 import { useConfigPage } from "./page-context.js";
-import { RowSwitch } from "./RowControls.js";
-
-/** The model the "No default model yet" notice offers. */
-const RECOMMENDED_DEFAULT_MODEL = "anthropic/claude-sonnet-5-5";
 
 export function DefaultModelPage() {
   const { t } = useI18n();
-  const { catalogueLoading, catalogueUnavailable, config, defaultModelOptions, piMirror, pluginRows, pluginToggle, rolesSnapshot, update } = useConfigPage();
-  const rolesRow = pluginRows.find((r) => r.id === "roles");
-  const rolesOn = !!rolesRow && rolesRow.status?.enabled !== false;
-  const recommendedLabel = RECOMMENDED_DEFAULT_MODEL.split("/").slice(1).join("/");
+  const { catalogueLoading, catalogueUnavailable, config, defaultModelOptions, piMirror, rolesSnapshot, update } = useConfigPage();
+  const embeddedCount = useEmbeddedSwitchCount("default-model");
   // A role pick adopts the role's level ("" = no explicit override). See change: default-model-follows-role (D2).
   const pick = (v: string) => {
     update((c) => { c.defaultModel = v; if (v.startsWith("@")) c.defaultThinkingLevel = ""; });
@@ -40,18 +35,6 @@ export function DefaultModelPage() {
   };
   return (
     <>
-      {!config.defaultModel && (
-        <div className="mb-4">
-          <SettingsNotice
-            tone="warning"
-            testId="no-default-model"
-            role="alert"
-            actions={<button type="button" className={BTN} data-testid="use-recommended" onClick={() => pick(RECOMMENDED_DEFAULT_MODEL)}>{t("settings.useRecommendedModel", { model: recommendedLabel }, `Use ${recommendedLabel}`)}</button>}
-          >
-            {t("settings.noDefaultModel", undefined, "No default model yet. New sessions cannot start.")}
-          </SettingsNotice>
-        </div>
-      )}
       <KitSection
         title={t("settings.defaultModel", undefined, "Default model")}
         testId="default-model-card"
@@ -62,7 +45,6 @@ export function DefaultModelPage() {
           testId="default-model"
           keyName="defaultModel"
           help={i18nT("settings.hint.defaultModel", undefined, "Applied only to brand-new sessions. A resumed session keeps the model it was started with. Leave empty to use pi's own default.")}
-          status={config.defaultModel ? undefined : <SettingsStatusPill tone="warning">{t("settings.notSet", undefined, "Not set")}</SettingsStatusPill>}
         >
           <ModelSelector current={config.defaultModel || undefined} models={defaultModelOptions} allowRoles onSelect={pick} />
         </Row>
@@ -132,34 +114,12 @@ export function DefaultModelPage() {
           </p>
         )}
       </KitSection>
-      {rolesRow && rolesOn && (
-        <KitSection
-          title={t("settings.roles", undefined, "Roles")}
-          testId="roles-card"
-          help={t(
-            "settings.rolesHelp",
-            undefined,
-            "Every role uses the Default model until you pick a model for it.",
-          )}
-          flush
-        >
-          <div data-testid="plugin-page-body-roles">
-            <PluginSettingsPageProvider pluginId={rolesRow.id}>
-              <SettingsSectionByPluginSlot pluginId={rolesRow.id} />
-            </PluginSettingsPageProvider>
-          </div>
-        </KitSection>
-      )}
-      {rolesRow && (
-        <Advanced count={1}>
-          <RowSwitch
-            label={t("settings.rolesAddon", undefined, "Roles add-on")}
-            testId="roles-addon"
-            help={t("settings.rolesAddonHelp", undefined, "Turn off to stop agents and flows from resolving @roles. Provided by the Roles plugin.")}
-            checked={rolesOn}
-            disabled={pluginToggle.isToggling(rolesRow.id)}
-            onChange={(next) => void pluginToggle.handleToggle(rolesRow, next)}
-          />
+      {/* Plugin sections placed on this page (`placement: embed`, e.g. Roles), host-titled; core names no plugin.
+          See change: settings-plugin-page-placement-seam. */}
+      <EmbeddedPluginSections page="default-model" />
+      {embeddedCount > 0 && (
+        <Advanced count={embeddedCount}>
+          <EmbeddedPluginSwitches page="default-model" />
         </Advanced>
       )}
     </>

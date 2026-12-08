@@ -47,6 +47,14 @@ const connect = () => {
   server.models = anthropicModels();
 };
 
+/** Pick a model from the Default model dropdown (there is no recommended-model button). */
+async function pickModel(scope: HTMLElement, id: string) {
+  fireEvent.click(within(scope).getByTestId("model-selector-button"));
+  const row = (await screen.findAllByTestId("model-row")).find((r) => r.textContent?.includes(id));
+  if (!row) throw new Error(`no model row ${id}`);
+  fireEvent.click(row);
+}
+
 describe("AE15: Get started entry in the settings rail", () => {
   it("shows 0 of 3 on a fresh install, directly below the search box", async () => {
     await open();
@@ -91,7 +99,7 @@ describe("AE15: Get started entry in the settings rail", () => {
     connect();
     await open("/settings/default-model");
     await waitFor(() => expect(screen.getByTestId("nav-get-started-count").textContent).toBe("1 of 3"));
-    fireEvent.click(within(await screen.findByTestId("no-default-model")).getByRole("button", { name: "Use claude-sonnet-5-5" }));
+    await pickModel(await screen.findByTestId("default-model"), "claude-sonnet-5-5");
     fireEvent.click(await screen.findByTestId("save-btn"));
     await waitFor(() => expect(screen.getByTestId("nav-get-started-count").textContent).toBe("2 of 3"));
   });

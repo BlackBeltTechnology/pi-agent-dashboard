@@ -4,6 +4,8 @@
  * from the page registry / rail model at query time, so add-on pages merge in at runtime.
  * An entry's `id` is the field's `data-testid` (jump target); `section === "Advanced"` marks a
  * field inside its page's collapsed Advanced block. Plain-worded English, as the mock.
+ * Plugin sections embedded on a page (`placement: embed`) are NOT here either: `embeddedSearchEntries`
+ * derives them at runtime, so core names no plugin (settings-plugin-page-placement-seam, design D4).
  * Mirrors mockups/_locate/settings-index.ts. See change: redesign-settings-ux-and-onboarding (9.1).
  */
 export interface SearchEntry {
@@ -59,7 +61,6 @@ export const SEARCH_ENTRIES: ReadonlyArray<SearchEntry> = [
   E("add-provider", "providers", "Connected", "Add provider", "Anthropic, OpenAI, Google Gemini, OpenRouter, Ollama and more.", undefined, ["connect", "login", "oauth"]),
   E("default-model", "default-model", "Default model", "Default model", "Used by every new session unless a role or folder says otherwise.", "defaultModel", ["llm", "claude", "sonnet"]),
   E("thinking", "default-model", "Default model", "Thinking level", "How hard the model thinks before it answers.", "defaultThinkingLevel", ["reasoning", "effort"]),
-  E("roles", "default-model", "Roles", "Model roles", "Name a model for planning, coding, review and fast jobs.", undefined, ["planning", "preset"]),
   E("proxy-enabled", "model-proxy", "Sharing", "Share models with other apps", "Apps on this computer can call your connected providers.", "modelProxy.enabled", ["api proxy", "openai compatible"]),
   E("proxy-keys", "model-proxy", "Access keys for apps", "Access keys for apps", "Keys other tools use to call pi's model proxy. Not your provider keys.", undefined, ["api proxy", "openai compatible"]),
   E("proxy-port", "model-proxy", "Advanced", "Extra port", "Extra port for apps that can't use a /v1 path.", "modelProxy.secondPort", ["listen", "port"]),
@@ -94,5 +95,14 @@ export const SEARCH_ENTRIES: ReadonlyArray<SearchEntry> = [
   E("servers", "other-dashboards", "Known dashboards", "Other dashboards", "Dashboards on other machines you can open from here.", "knownServers", ["peer", "remote servers", "discovery"]),
   E("build-reload", "developer", "Build", "Rebuild when pi reloads", "Rebuilds the dashboard code every time you reload pi.", "devBuildOnReload", ["vite"]),
   E("plugin-internals", "developer", "Add-ons", "Show plugin internals", "Adds hidden diagnostics to plugin pages.", undefined, ["debug"]),
-  E("fixtures", "developer", "Add-ons", "Show test fixtures", "Lists the demo plugin pages used by tests.", undefined, ["demo"]),
+  E("fixtures", "developer", "Add-ons", "Show test fixtures", "Lists the test fixture plugin pages used by tests.", undefined, ["fixture", "test"]),
 ];
+
+/** One search entry per honoured embedded plugin section: its title, found on its host page. */
+export function embeddedSearchEntries(embeds: ReadonlyMap<string, ReadonlyArray<{ pluginId: string; title: string }>>): SearchEntry[] {
+  const out: SearchEntry[] = [];
+  for (const [page, sections] of embeds) {
+    for (const s of sections) out.push(E(`embedded-plugin-${s.pluginId}`, page, s.title, s.title, "", undefined, [s.pluginId]));
+  }
+  return out;
+}

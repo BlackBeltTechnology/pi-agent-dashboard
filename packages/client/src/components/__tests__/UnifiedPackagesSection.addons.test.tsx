@@ -145,8 +145,10 @@ describe("filters", () => {
 				},
 			}));
 		});
-		expect(screen.getByTestId("addons-problems-notice").textContent).toContain("9");
-		fireEvent.click(screen.getByTestId("addons-see-problems"));
+		// No warning banner: the count lives on the "Needs attention" tab only.
+		expect(screen.queryByTestId("addons-problems-notice")).toBeNull();
+		expect(screen.getByTestId("addons-tab-issues").textContent).toBe("Needs attention9");
+		fireEvent.click(screen.getByTestId("addons-tab-issues"));
 		expect(window.location.search).toBe("?tab=issues");
 		expect(screen.getByTestId("addons-tab-issues").getAttribute("aria-selected")).toBe("true");
 	});

@@ -16,4 +16,4 @@ export { Row } from "./Row.js";
 export { Section } from "./Section.js";
 export { Segmented } from "./Segmented.js";
 export { Switch } from "./Switch.js";
-export { BTN, BTN_PRIMARY, CONTROL } from "./styles.js";
+export { BTN, BTN_PRIMARY, CONTROL, SCROLL_FADE_STYLE } from "./styles.js";

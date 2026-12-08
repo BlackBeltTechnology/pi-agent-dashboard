@@ -47,6 +47,9 @@ interface DialogProps {
   /** Extra classes on the backdrop layer (e.g. an opaque surface for a full-window panel
    *  whose underlay must not show through). See change: redesign-settings-ux-and-onboarding. */
   backdropClassName?: string;
+  /** Replaces the size-derived width/height caps on the panel (e.g. a fixed-size window over the
+   *  dimmed app). See change: settings-plugin-page-placement-seam. */
+  panelSizeClassName?: string;
   children: ReactNode;
 }
 
@@ -78,6 +81,7 @@ export function Dialog({
   flush = false,
   showClose = false,
   backdropClassName,
+  panelSizeClassName,
   children,
 }: DialogProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -125,7 +129,7 @@ export function Dialog({
           aria-label={!title ? ariaLabel : undefined}
           tabIndex={-1}
           data-testid={testId}
-          className={`relative w-full mx-4 ${SIZE_MAX_W[size]} ${SIZE_MAX_H[size]} ${flush ? "overflow-hidden flex flex-col min-h-0" : "overflow-y-auto p-5 space-y-4"} bg-[var(--bg-secondary)] border border-[var(--border-secondary)] rounded-xl shadow-xl focus:outline-none`}
+          className={`relative w-full mx-4 ${panelSizeClassName ?? `${SIZE_MAX_W[size]} ${SIZE_MAX_H[size]}`} ${flush ? "overflow-hidden flex flex-col min-h-0" : "overflow-y-auto p-5 space-y-4"} bg-[var(--bg-secondary)] border border-[var(--border-secondary)] rounded-xl shadow-xl focus:outline-none`}
         >
           {/* Standard close affordance on every non-flush dialog (Escape +
               backdrop also close). Absolutely positioned; the headered branch

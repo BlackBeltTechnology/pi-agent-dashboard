@@ -18,7 +18,7 @@ export function Advanced({ children, count, open: initial = false, label = "Adva
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen(!open)}
-        className="focus-ring w-full flex items-center gap-2 min-h-[44px] sm:min-h-[36px] rounded-lg px-3 text-[13px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+        className={`focus-ring w-full flex items-center gap-2 min-h-[44px] sm:min-h-[36px] px-3 text-[13px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)] ${open ? "rounded-t-[7px]" : "rounded-[7px]"}`}
       >
         <Icon path={open ? mdiChevronDown : mdiChevronRight} size={0.6} aria-hidden className="text-[var(--text-secondary)]" />
         {label}

@@ -126,7 +126,9 @@ describe("nav group and attention indicator", () => {
   it("E34 the nav item carries an indicator with a text alternative while a service needs attention", async () => {
     mount("/settings/services", [makeService({ id: "a", state: "failed" }), makeService({ id: "b", state: "unavailable", reason: "image-absent" }), makeService({ id: "c", state: "healthy" })]);
     const mark = await screen.findByTestId("nav-services-attention");
-    expect(mark.textContent).toMatch(/2 services need attention/);
+    expect(mark.textContent).toBe("2 need attention");
+    const button = mark.closest("button") as HTMLElement;
+    expect(document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent).toBe("2 services need attention");
     cleanup();
     mount("/settings/services", [makeService({ state: "healthy" })]);
     await screen.findByTestId("service-row-docling");

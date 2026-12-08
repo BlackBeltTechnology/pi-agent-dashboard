@@ -102,8 +102,8 @@ export const SERVICES_RUNTIMES_TAB = "runtimes";
 
 /**
  * Retired page ids → their new home (`<page>` or `<page>/<sub>`). Every old id stays a valid
- * URL; it `replace`-navigates, never adds a history entry. Composite keys (`plugins/roles`) win
- * over a bare key. See spec settings-panel "Retired settings page ids redirect".
+ * URL; it `replace`-navigates, never adds a history entry. A composite `page/sub` key wins over a
+ * bare key. An embedded plugin's `plugins/<id>` is redirected by its placement, not here. See spec settings-panel "Retired settings page ids redirect".
  */
 export const SETTINGS_PAGE_ALIASES: Readonly<Record<string, string>> = {
   general: "appearance",
@@ -121,7 +121,6 @@ export const SETTINGS_PAGE_ALIASES: Readonly<Record<string, string>> = {
   packages: "add-ons",
   extensions: "add-ons",
   plugins: "add-ons",
-  "plugins/roles": "default-model",
   runtimes: `services/${SERVICES_RUNTIMES_TAB}`,
   skills: "library/skills",
   agents: "library/agents",

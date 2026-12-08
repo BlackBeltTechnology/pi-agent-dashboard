@@ -60,16 +60,33 @@ Each claim targets one slot:
 
 ### `settings-section` placement
 
-Every `settings-section` claim renders on the owning plugin's own page,
-`/settings/plugins/<id>`, beneath host-owned chrome. That page is listed under
-the **Plugins** nav entry while the plugin is enabled.
+Every `settings-section` claim has its own page, `/settings/plugins/<id>`, beneath host-owned
+chrome. An optional `placement` decides **where the host shows it**. Core never names a plugin:
+
+```json
+{ "slot": "settings-section", "component": "BuiltInRolesSettings",
+  "placement": { "kind": "embed", "page": "default-model", "title": "Roles", "order": 20 } }
+```
+
+| `kind` | Fields | Where it shows |
+|--------|--------|----------------|
+| `addons` (default, also when omitted) | none | its page, listed A-Z in the **Add-on settings** rail group |
+| `rail` | `group`, `label`, `description?`, `order?` | its page, listed in a rail group (allowlist: `models`, `resources`) |
+| `embed` | `page`, `title`, `order?` | a section titled `title` on a built-in page (allowlist: `default-model`, `library`); `/settings/plugins/<id>` redirects there |
+
+- `rail` and `embed` are honoured only for a **first-party** plugin (`firstParty` on `GET /api/plugins`) and an allowlisted target; anything else is treated as `addons`.
+- `embed`: the host adds a "<displayName> add-on" switch under the page's **Advanced** section and a settings-search hit for `title`. Edits inside the section join the Save Bar. Sections on one page sort by `order` (default 1000), then plugin id.
+- Invalid placement (non-object, unknown `kind`, missing/blank field, label/title over 40 chars or holding a Unicode Cc/Cf character, non-finite `order`) is **dropped with one warning**, never fatal. `placement` on another slot is dropped silently.
+- A `nav` hint without `placement` is read as `{ kind: "rail", ...nav }` (below).
 
 `tab` is **inert**: accepted for backwards compatibility (any string, no
 warning), read by nothing. It does not pick a Settings page.
 
+See change: settings-plugin-page-placement-seam.
+
 ### `settings-section` nav hint
 
-A claim may ask the host to PROMOTE the plugin's page into a settings nav group:
+Older form of `placement` kind `rail` (still accepted, read as `rail`). A claim may ask the host to PROMOTE the plugin's page into a settings nav group:
 
 ```json
 {
@@ -81,7 +98,7 @@ A claim may ask the host to PROMOTE the plugin's page into a settings nav group:
 
 | Field | Rule |
 |-------|------|
-| `group` | required, non-empty after trim. Only `models` is honoured; unknown values are accepted and ignored (forward-compat). |
+| `group` | required, non-empty after trim. `models` and `resources` are honoured; unknown values are accepted and ignored (forward-compat). |
 | `label` | required, non-empty, ≤ 40 chars after NFKC + trim. Rail label + page title. |
 | `description` | optional, ≤ 200 chars. Page lede. Blank → dropped alone. |
 | `order` | optional finite number, default 1000. Sort key inside the group (independent of manifest `priority`). |

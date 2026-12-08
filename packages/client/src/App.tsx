@@ -3727,7 +3727,7 @@ export default function App() {
             onDismiss={dismissOverlay}
             ariaLabel="Settings"
             testId="settings-overlay"
-            opaqueBackdrop
+            frame="window"
           >
             <SettingsPanel availableModels={(() => {
           const seen = new Set<string>();

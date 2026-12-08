@@ -1,7 +1,8 @@
 import { SettingsNotice } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { useI18n } from "../../../lib/i18n/i18n.js";
 import { type ResourcePageId, ScopedResourceGrid } from "../../resource/ScopedResourceGrid.js";
-import { BTN } from "../kit/index.js";
+import { Advanced, BTN } from "../kit/index.js";
+import { EmbeddedPluginSections, EmbeddedPluginSwitches, useEmbeddedSwitchCount } from "./EmbeddedPluginSections.js";
 import { useSettingsPage } from "./page-context.js";
 import { PageTabs } from "./page-tabs.js";
 import { LIBRARY_TABS } from "./registry.js";
@@ -9,9 +10,10 @@ import { LIBRARY_TABS } from "./registry.js";
 /** Extend › Library: global skills, agents, prompts and terminal themes as route-backed tabs. */
 export function LibraryPage() {
   const { t } = useI18n();
-  const { libraryTab, piResources, pluginRows, requestRailNavigate, resourceActivation } = useSettingsPage();
-  // Skill Atlas is the skill-atlas add-on's screen: its button exists only while the add-on is enabled and loaded.
-  const atlasOn = pluginRows.some((r) => r.id === "skill-atlas" && r.status?.enabled !== false && r.status?.loaded === true);
+  const { libraryTab, piResources, requestRailNavigate, resourceActivation } = useSettingsPage();
+  // Plugin sections placed on Library (`placement: embed`, e.g. Skill Atlas's summary card) show on
+  // the Skills tab; core names no plugin. See change: settings-plugin-page-placement-seam.
+  const embeddedCount = useEmbeddedSwitchCount("library");
 
   // Counts come from the same payload the list renders (mock `settings-library` tabs).
   const countOf = (id: ResourcePageId): number => {
@@ -39,11 +41,6 @@ export function LibraryPage() {
           {labels[libraryTab] ?? ""}
         </h3>
         <span className="flex-1" />
-        {libraryTab === "skills" && atlasOn && (
-          <button type="button" className={BTN} data-testid="library-skill-atlas" onClick={() => requestRailNavigate("/atlas")}>
-            {t("settings.skillAtlas", undefined, "Skill Atlas")}
-          </button>
-        )}
       </div>
       {libraryTab === "themes" && (
         <div className="mb-3">
@@ -56,6 +53,7 @@ export function LibraryPage() {
           </SettingsNotice>
         </div>
       )}
+      {libraryTab === "skills" && <EmbeddedPluginSections page="library" />}
       <ScopedResourceGrid
         page={libraryTab as ResourcePageId}
         data={piResources.data}
@@ -65,6 +63,13 @@ export function LibraryPage() {
         activation={resourceActivation}
         layout="list"
       />
+      {embeddedCount > 0 && (
+        <div className="mt-6">
+          <Advanced count={embeddedCount}>
+            <EmbeddedPluginSwitches page="library" />
+          </Advanced>
+        </div>
+      )}
     </>
   );
 }

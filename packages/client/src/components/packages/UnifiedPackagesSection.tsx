@@ -18,14 +18,13 @@
  * addons-hub-declutter, addons-hub-feature-catalog.
  */
 
-import { SettingsNotice } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type {
 	AddonFeature,
 	AddonPackagePart,
 	NpmPackageResult,
 	PiCorePackage,
 } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
-import { mdiAlertCircle, mdiAlertOutline, mdiArrowUpBold, mdiLoading, mdiRefresh } from "@mdi/js";
+import { mdiAlertCircle, mdiArrowUpBold, mdiLoading, mdiRefresh } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type React from "react";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -514,7 +513,7 @@ export function UnifiedPackagesSection() {
 			case "discover":
 				return t("addons.tab.browse", undefined, "Browse");
 			case "issues":
-				return issues.count > 0 ? `⚠ ${issues.count}` : "⚠";
+				return t("addons.tab.needsAttention", undefined, "Needs attention");
 		}
 	};
 
@@ -554,21 +553,6 @@ export function UnifiedPackagesSection() {
 				</div>
 			)}
 
-			{issues.count > 0 && (
-				<SettingsNotice
-					tone="warning"
-					testId="addons-problems-notice"
-					className="mb-3"
-					actions={
-						<button type="button" data-testid="addons-see-problems" onClick={() => setTab("issues")} className="focus-ring min-h-[32px] rounded-md border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-3 text-[13px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]">
-							{t("addons.showThem", undefined, "Show them")}
-						</button>
-					}
-				>
-					{t("addons.needAttention", { count: issues.count }, `${issues.count} add-ons need attention.`)}
-				</SettingsNotice>
-			)}
-
 			<div role="tablist" aria-label={t("addons.heading", undefined, "Add-ons")} className="mb-3 flex gap-1 border-b border-[var(--border-primary)]" data-testid="addons-tabs">
 				{TABS.filter((id) => id !== "updates" || updateCount > 0 || tab === "updates").map((id) => (
 					<button
@@ -577,7 +561,6 @@ export function UnifiedPackagesSection() {
 						role="tab"
 						id={`addons-tab-${id}`}
 						aria-selected={tab === id}
-						aria-label={id === "issues" && issues.count > 0 ? t("addons.needsAttentionTab", { count: issues.count }, `Needs attention: ${issues.count}`) : undefined}
 						aria-controls={`addons-panel-${id}`}
 						onClick={() => setTab(id)}
 						data-testid={`addons-tab-${id}`}
@@ -587,13 +570,9 @@ export function UnifiedPackagesSection() {
 								: "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
 						}`}
 					>
-						{id === "issues" && issues.count > 0 ? (
-							<span className="inline-flex items-center gap-1 rounded-full border border-[var(--severity-warning-border)] bg-[var(--severity-warning-bg)] px-2 text-[11px] font-semibold text-[var(--severity-warning-fg)]">
-								<Icon path={mdiAlertOutline} size={0.45} className="shrink-0" />
-								{issues.count}
-							</span>
-						) : (
-							tabLabel(id)
+						{tabLabel(id)}
+						{id === "issues" && issues.count > 0 && (
+							<span data-testid="addons-issues-count" className="text-[12px] font-semibold text-[var(--severity-warning-fg)]">{issues.count}</span>
 						)}
 					</button>
 				))}

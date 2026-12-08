@@ -55,24 +55,31 @@ async function open(p: string) {
   render(<SettingsPanel />);
   await screen.findByTestId("settings-nav-rail");
 }
+/** Pick a model from the Default model dropdown (there is no recommended-model button). */
+async function pickModel(scope: HTMLElement, id: string) {
+  fireEvent.click(within(scope).getByTestId("model-selector-button"));
+  const row = (await screen.findAllByTestId("model-row")).find((r) => r.textContent?.includes(id));
+  if (!row) throw new Error(`no model row ${id}`);
+  fireEvent.click(row);
+}
 const puts = () => calls.filter((c) => c.url === "/api/config" && c.method === "PUT");
 
 describe("19.28 AE28 Missing Default model is flagged in one sweep", () => {
-  it("shows the notice and the rail pill, then clears both after Use claude-sonnet-5-5 and Save", async () => {
+  it("flags it ONCE (the rail pill only: no notice, no row pill), then clears it after picking a model and Save", async () => {
     await open("/settings/default-model");
-    const notice = await screen.findByTestId("no-default-model");
-    expect(notice.textContent).toContain("No default model yet. New sessions cannot start.");
+    await screen.findByTestId("default-model");
+    expect(screen.queryByTestId("no-default-model")).toBeNull();
+    expect(within(screen.getByTestId("settings-content")).queryByText("Not set")).toBeNull();
     const pill = await screen.findByTestId("nav-default-model-not-set");
     expect(pill.textContent).toBe("Not set");
-    fireEvent.click(within(notice).getByRole("button", { name: "Use claude-sonnet-5-5" }));
+    await pickModel(await screen.findByTestId("default-model"), "claude-sonnet-5-5");
     fireEvent.click(await screen.findByTestId("save-btn"));
     await waitFor(() => expect(puts()).toHaveLength(1));
     expect(puts()[0].body.defaultModel).toBe("anthropic/claude-sonnet-5-5");
     await waitFor(() => expect(screen.queryByTestId("nav-default-model-not-set")).toBeNull());
-    expect(screen.queryByTestId("no-default-model")).toBeNull();
   });
 
-  it("shows neither the notice nor the pill when a Default model is saved", async () => {
+  it("shows no pill when a Default model is saved", async () => {
     config = { ...baseConfig, defaultModel: "anthropic/claude-sonnet-5-5" };
     await open("/settings/default-model");
     await screen.findByTestId("default-model");

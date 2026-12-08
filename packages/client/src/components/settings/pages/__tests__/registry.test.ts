@@ -4,7 +4,7 @@
  * See change: redesign-settings-ux-and-onboarding (tasks 8.2-8.4; 19.1, 19.3-19.5, 19.7, 19.9, 19.10, 19.16, 19.191).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RESERVED_SETTINGS_LABELS, resolveSettingsPromotions } from "../../../../lib/settings-promotions.js";
+import { RESERVED_SETTINGS_LABELS, resolveSettingsPlacements, resolveSettingsPromotions } from "../../../../lib/settings-promotions.js";
 import { buildRailModel } from "../../shell/rail-model.js";
 import { computeAddonSettingsPages } from "../addon-pages.js";
 import { SETTINGS_PAGE_COMPONENTS } from "../page-components.js";
@@ -59,7 +59,6 @@ describe("19.3 AE3 canonical and legacy settings URLs", () => {
     ["packages", undefined, "/settings/add-ons"],
     ["extensions", undefined, "/settings/add-ons"],
     ["plugins", undefined, "/settings/add-ons"],
-    ["plugins", "roles", "/settings/default-model"],
     ["runtimes", undefined, "/settings/services/runtimes"],
     ["skills", undefined, "/settings/library/skills"],
     ["agents", undefined, "/settings/library/agents"],
@@ -155,25 +154,25 @@ describe("19.9 AE9 Add-on settings group", () => {
     row("broken", "Broken one", { status: { enabled: true, loaded: false, error: "boom" } }),
     row("off", "Switched off", { status: { enabled: false } }),
     row("noclaim", "No settings", { claims: [] }),
-    row("roles", "Roles", { claims: [{ slot: "settings-section" as const, nav: { group: "models", label: "Model roles" } }] }),
-    row("skill-atlas", "Skill Atlas"),
+    row("roles", "Roles", { claims: [{ slot: "settings-section" as const, placement: { kind: "embed", page: "default-model", title: "Roles" } }] }),
+    row("skill-atlas", "Skill Atlas", { claims: [{ slot: "settings-section" as const, placement: { kind: "embed", page: "library", title: "Skill Atlas" } }] }),
     row("demo", "Demo Plugin (fixture)"),
   ];
   const contributes = (r: (typeof rows)[number]) => r.claims.length > 0 || r.id === "intent";
-  const promotions = resolveSettingsPromotions(rows as never, RESERVED_SETTINGS_LABELS);
-  it("lists enabled add-ons with settings, A–Z, hiding fixtures and built-in homes", () => {
-    const { addonPages } = computeAddonSettingsPages(rows, { contributes, promotions, showFixtures: false });
+  const placements = resolveSettingsPlacements(rows as never, RESERVED_SETTINGS_LABELS);
+  it("lists enabled add-ons with settings, A–Z, hiding fixtures and embedded plugins", () => {
+    const { addonPages } = computeAddonSettingsPages(rows, { contributes, placements, showFixtures: false });
     expect(addonPages.map((p) => p.row.id)).toEqual(["broken", "browser", "grammar", "intent"]);
     expect(addonPages.find((p) => p.row.id === "broken")?.row.status.error).toBe("boom");
   });
   it("lists a fixture, flagged, only when Show test fixtures is on", () => {
-    const { addonPages } = computeAddonSettingsPages(rows, { contributes, promotions, showFixtures: true });
+    const { addonPages } = computeAddonSettingsPages(rows, { contributes, placements, showFixtures: true });
     expect(addonPages.find((p) => p.row.id === "demo")?.fixture).toBe(true);
     expect(addonPages.map((p) => p.row.id)).not.toContain("roles");
     expect(addonPages.map((p) => p.row.id)).not.toContain("skill-atlas");
   });
   it("shows a health dot per add-on page in the rail model", () => {
-    const { addonPages } = computeAddonSettingsPages(rows, { contributes, promotions, showFixtures: false });
+    const { addonPages } = computeAddonSettingsPages(rows, { contributes, placements, showFixtures: false });
     const m = rail({ addonPages });
     expect(m.addons.items.map((i) => i.label)).toEqual(["Broken one", "Browser relay", "Grammar & spelling", "Intent only"]);
     expect(m.addons.items.find((i) => i.pluginId === "broken")?.health?.label).toBe("error");
@@ -186,8 +185,8 @@ describe("19.10 AE10 Models nav group (promotion)", () => {
   });
   it("puts a promoted add-on after Model proxy and keeps it out of Add-on settings", () => {
     const rows = [budget("a"), row("b", "Zed")];
-    const promotions = resolveSettingsPromotions(rows as never, RESERVED_SETTINGS_LABELS);
-    const g = computeAddonSettingsPages(rows as never, { contributes: () => true, promotions, showFixtures: false });
+    const placements = resolveSettingsPlacements(rows as never, RESERVED_SETTINGS_LABELS);
+    const g = computeAddonSettingsPages(rows as never, { contributes: () => true, placements, showFixtures: false });
     const m = rail({ addonPages: g.addonPages as never, promotedModelPages: g.promotedModelPages as never });
     expect(m.groups.find((x) => x.id === "models")?.items.map((i) => i.label)).toEqual(["Providers", "Default model & roles", "Model proxy", "Budget"]);
     expect(m.addons.items.map((i) => i.label)).toEqual(["Zed"]);
@@ -214,10 +213,10 @@ describe("19.16 AE16 page header sentences", () => {
 });
 
 describe("19.12 AE12 rail warning model", () => {
-  it("carries only the sign and the count, with the meaning as screen-reader text; none at 0", () => {
+  it("says it in words (no lone ⚠), with the full meaning as screen-reader text; none at 0", () => {
     const m = rail({ addonIssueCount: 6 });
     const badge = m.groups.flatMap((g) => g.items).find((i) => i.key === "add-ons")?.badge;
-    expect(badge?.text).toBe("⚠ 6");
+    expect(badge?.text).toBe("6 need attention");
     expect(badge?.sr).toBe("6 add-ons need attention");
     expect(`${badge?.text}`).not.toMatch(/problem/i);
     expect(rail({ addonIssueCount: 0 }).groups.flatMap((g) => g.items).find((i) => i.key === "add-ons")?.badge).toBeUndefined();

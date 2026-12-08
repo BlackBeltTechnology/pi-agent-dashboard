@@ -318,6 +318,10 @@ export function registerPluginActivationRoutes(
             // client honours it only when `firstParty`. See change:
             // promote-model-roles-settings.
             ...(c.nav ? { nav: c.nav } : {}),
+            // Settings placement (addons | rail | embed), validator-normalised; the
+            // client honours rail/embed only when `firstParty`. See change:
+            // settings-plugin-page-placement-seam.
+            ...(c.placement ? { placement: c.placement } : {}),
           })),
           requires: m.requires ?? null,
           dependsOn: m.dependsOn ?? [],

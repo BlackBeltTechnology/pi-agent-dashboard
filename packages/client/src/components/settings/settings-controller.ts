@@ -22,7 +22,7 @@ import { t as i18nT, useI18n } from "../../lib/i18n/i18n.js";
 import { displayTrustMode, parseTrustPosture, resolveClientTrustMode, type TrustPosture } from "../../lib/network-trust/trust-posture.js";
 import { resolvedMirrorDefaults, useRolesSnapshot } from "../../lib/roles/useRolesSnapshot.js";
 import { needsAttention } from "../../lib/services/services-model.js";
-import { RESERVED_SETTINGS_LABELS, resolveSettingsPromotions } from "../../lib/settings-promotions.js";
+import { RESERVED_SETTINGS_LABELS, resolveSettingsPlacements } from "../../lib/settings-promotions.js";
 import { useShowPluginInternals } from "../../lib/state/plugin-internals-pref.js";
 import { useShowTestFixtures } from "../../lib/state/test-fixtures-pref.js";
 import { randomUuid } from "../../lib/util/random-uuid.js";
@@ -266,22 +266,21 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
   const activePluginHasSettings = !!activePluginRow && contributesSettings(activePluginRow);
   // An unknown add-on id, or one without settings, opens Add-ons with a "not found" notice.
   const addOnsNoticeId = activePluginId && !activePluginHasSettings ? activePluginId : null;
-  // Plugin pages promoted into another nav group (today: Models). Keyed on the
-  // MANIFEST claims on the row, so a disabled promoted plugin stays listed.
-  // See change: promote-model-roles-settings (design D2/D6).
-  const promotions = useMemo(
-    () => resolveSettingsPromotions(pluginRows, RESERVED_SETTINGS_LABELS),
-    [pluginRows],
-  );
+  // Where each plugin's settings show (addons | rail | embed), from the plugins' declared
+  // placement. Keyed on the MANIFEST claims on the row, so a disabled promoted plugin stays
+  // listed. `promotions` = the honoured rail placements (compact chrome, Models entries).
+  // See changes: promote-model-roles-settings (D2/D6), settings-plugin-page-placement-seam (D2).
+  const placements = useMemo(() => resolveSettingsPlacements(pluginRows, RESERVED_SETTINGS_LABELS), [pluginRows]);
+  const promotions = placements.rail;
   // Add-on settings rail group (A-Z) and the promoted Models entries: enabled AND contributing
   // settings. Keys on `enabled`, NOT `loaded`: a plugin that failed to load is exactly when the
   // user needs to reach its page. Test fixtures stay hidden unless "Show test fixtures" is on;
-  // plugins with a built-in home (roles, skill-atlas) never get an add-on entry.
+  // embedded plugins are sections of their host page, never an add-on entry.
   // See change: redesign-settings-ux-and-onboarding (task 8.3; plugin-settings-consistency).
   const [showTestFixtures] = useShowTestFixtures();
   const { addonPages: pluginNavChildren, promotedModelPages } = useMemo(
-    () => computeAddonSettingsPages(pluginRows, { contributes: contributesSettings, promotions, showFixtures: showTestFixtures }),
-    [pluginRows, contributesSettings, promotions, showTestFixtures],
+    () => computeAddonSettingsPages(pluginRows, { contributes: contributesSettings, placements, showFixtures: showTestFixtures }),
+    [pluginRows, contributesSettings, placements, showTestFixtures],
   );
 
   // The Add-on settings group is collapsed by default. An add-on page being active forces it
@@ -305,6 +304,14 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
       navigate(`/settings/session-cards${window.location.search}`, { replace: true });
       return;
     }
+    // An embedded plugin's own page opens its host page (`/settings/plugins/roles` → Default model
+    // & roles). Generic: decided by the plugin's placement, never by its name.
+    // See change: settings-plugin-page-placement-seam (design D3).
+    const embeddedHost = resolvedRoute?.page === "plugins" && resolvedRoute.sub ? placements.embedOf(resolvedRoute.sub)?.page : undefined;
+    if (embeddedHost) {
+      navigate(`/settings/${embeddedHost}${window.location.search}`, { replace: true });
+      return;
+    }
     if (resolvedRoute) {
       // An alias keeps the query, so an old deep link's one-shot `?scroll=` is still consumed.
       if (resolvedRoute.page !== routePage) navigate(`${settingsPath(resolvedRoute)}${window.location.search}`, { replace: true });
@@ -314,7 +321,7 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
     const legacy = new URLSearchParams(window.location.search).get("tab");
     const legacyRoute = resolveSettingsRoute(legacy);
     navigate(legacyRoute ? settingsPath(legacyRoute) : `/settings/${readLastSettingsPage()}`, { replace: true });
-  }, [routePage, resolvedRoute?.page, resolvedRoute?.sub, navigate]);
+  }, [routePage, resolvedRoute?.page, resolvedRoute?.sub, navigate, placements]);
   // Remember the page for the next open (this browser only).
   useEffect(() => {
     if (resolvedRoute && resolvedRoute.page === routePage) writeLastSettingsPage(resolvedRoute);
@@ -451,9 +458,15 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
   // Pages with unsaved edits → nav-rail dirty dots.
   const dirtyPages = useMemo(() => {
     const pages = config && original ? dirtyConfigPages(configPartial, config, original) : new Set<string>();
-    for (const s of draftSources.values()) if (s.isDirty) pages.add(s.page);
+    for (const s of draftSources.values()) {
+      if (!s.isDirty) continue;
+      // An embedded plugin's draft is filed under `plugins/<id>`; its dot belongs to the host page.
+      // See change: settings-plugin-page-placement-seam (design D3).
+      const embedded = s.page.startsWith("plugins/") ? placements.embedOf(s.page.slice("plugins/".length)) : undefined;
+      pages.add(embedded ? embedded.page : s.page);
+    }
     return pages;
-  }, [configPartial, draftSources, config, original]);
+  }, [configPartial, draftSources, config, original, placements]);
 
   // ── Bind-vs-trust reachability ───────────────────────────────────────
   // The predicate's input is the RESOLVED bind host, never `config.bindHost`:
@@ -830,6 +843,7 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
     contributesSettings,
     activePluginHasSettings,
     promotions,
+    placements,
     pluginNavChildren,
     setPluginsExpandedPref,
     pluginsForcedOpen,

@@ -112,17 +112,17 @@ describe("19.32 AE32 Library page holds global resources as tabs", () => {
 });
 
 describe("19.124 AE124 Add-ons page tabs", () => {
-  it("shows Installed, Browse and a ⚠ tab named Needs attention: 6, plus the notice that opens it", async () => {
+  it("shows Installed, Browse and a 'Needs attention 6' tab in words, with no warning banner", async () => {
     issues.count = 6;
     catalog = [feature("plugin:cost", "Cost")];
     await open("/settings/add-ons");
     const tabs = await screen.findByRole("tablist", { name: "Add-ons" });
-    const names = within(tabs).getAllByRole("tab").map((t) => t.getAttribute("aria-label") ?? t.textContent);
-    expect(names).toEqual(["Installed", "Browse", "Needs attention: 6"]);
+    const names = within(tabs).getAllByRole("tab").map((t) => t.textContent);
+    expect(names).toEqual(["Installed", "Browse", "Needs attention6"]);
+    expect(tabs.textContent).not.toContain("⚠");
     expect(within(tabs).queryByText(/problem/i)).toBeNull();
-    const notice = screen.getByTestId("addons-problems-notice");
-    expect(notice.textContent).toContain("6 add-ons need attention.");
-    fireEvent.click(within(notice).getByRole("button", { name: "Show them" }));
+    expect(screen.queryByTestId("addons-problems-notice")).toBeNull();
+    fireEvent.click(within(tabs).getByRole("tab", { name: "Needs attention6" }));
     expect(await screen.findByTestId("addons-issues-tab")).toBeTruthy();
   });
 
@@ -136,12 +136,14 @@ describe("19.124 AE124 Add-ons page tabs", () => {
 });
 
 describe("19.46 AE46 Test fixtures are hidden unless turned on", () => {
-  const fixtures = () => [feature("plugin:demo", "Demo Plugin"), feature("plugin:fixture-trusted-policy", "Fixture Trusted Policy"), feature("plugin:cost", "Cost")];
+  // Fixtures are recognised by their manifest (an id starting "fixture", or a "(fixture)"/"(test)" display
+  // name), never by a hard-coded plugin id. See change: settings-plugin-page-placement-seam.
+  const fixtures = () => [feature("plugin:demo", "Demo Plugin (fixture)"), feature("plugin:fixture-trusted-policy", "Fixture Trusted Policy"), feature("plugin:cost", "Cost")];
   it("off: not listed, the tab says how many are hidden; on: listed, stored only in localStorage", async () => {
     catalog = fixtures();
     await open("/settings/add-ons");
     await screen.findByTestId("addon-row-plugin:cost");
-    expect(screen.queryByText("Demo Plugin")).toBeNull();
+    expect(screen.queryByText("Demo Plugin (fixture)")).toBeNull();
     expect(screen.queryByText("Fixture Trusted Policy")).toBeNull();
     expect(screen.getByTestId("addons-fixtures-note").textContent).toBe(
       "2 test fixtures are hidden. Turn on System › Developer › Show test fixtures to list them.",
@@ -150,7 +152,7 @@ describe("19.46 AE46 Test fixtures are hidden unless turned on", () => {
 
     window.localStorage.setItem("pi-dashboard:show-test-fixtures", "true");
     await open("/settings/add-ons");
-    expect(await screen.findByText("Demo Plugin")).toBeTruthy();
+    expect(await screen.findByText("Demo Plugin (fixture)")).toBeTruthy();
     expect(screen.getByText("Fixture Trusted Policy")).toBeTruthy();
     expect(screen.queryByTestId("settings-save-bar")).toBeNull();
     expect(puts()).toHaveLength(0);

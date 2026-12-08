@@ -7,7 +7,7 @@ import { useLocation } from "wouter";
 import { useI18n } from "../../lib/i18n/i18n.js";
 import { PopoverBoundaryProvider } from "../../lib/state/PopoverBoundaryContext.js";
 import { LockoutScreen } from "../connectivity/LockoutScreen.js";
-import { PageHeader } from "./kit/index.js";
+import { PageHeader, SCROLL_FADE_STYLE } from "./kit/index.js";
 import { PluginSettingsPage } from "./PluginSettingsPage.js";
 import { SETTINGS_PAGE_COMPONENTS } from "./pages/page-components.js";
 import { PageActionsSlot, SettingsPageProvider } from "./pages/page-context.js";
@@ -15,6 +15,7 @@ import { findSettingsPage, groupOfPage } from "./pages/registry.js";
 import { changedSearchKeys } from "./search/changed-keys.js";
 import { SearchGuardDialog } from "./search/SearchGuardDialog.js";
 import { settingsSearchPages } from "./search/search-pages.js";
+import { embeddedSearchEntries, SEARCH_ENTRIES } from "./search/settings-index-data.js";
 import { type SearchHit, searchSettings } from "./search/settings-search.js";
 import { type PendingJump, useFieldJump } from "./search/use-field-jump.js";
 import { type SettingsPanelProps, useSettingsController } from "./settings-controller.js";
@@ -119,7 +120,12 @@ export function SettingsPanel(props: SettingsPanelProps) {
   const searchPages = useMemo(() => settingsSearchPages(rail, t("settings.getStarted", undefined, "Get started")), [rail, t]);
   const changedKeys = useMemo(() => changedSearchKeys(c.config, c.original), [c.config, c.original]);
   const searching = query.trim() !== "";
-  const hits = useMemo(() => (searching ? searchSettings(query, searchPages, { changedKeys }) : []), [searching, query, searchPages, changedKeys]);
+  // Static field index + one entry per embedded plugin section (settings-plugin-page-placement-seam D4).
+  const searchEntries = useMemo(() => [...SEARCH_ENTRIES, ...embeddedSearchEntries(c.placements.embed)], [c.placements]);
+  const hits = useMemo(
+    () => (searching ? searchSettings(query, searchPages, { changedKeys }, searchEntries) : []),
+    [searching, query, searchPages, changedKeys, searchEntries],
+  );
   const [jump, setJump] = useState<PendingJump | null>(null);
   const clearJump = useCallback(() => setJump(null), []);
   useFieldJump(jump, activeKey, clearJump);
@@ -206,8 +212,8 @@ export function SettingsPanel(props: SettingsPanelProps) {
           {pageDef?.fullBleed ? (
             body
           ) : (
-            <div ref={c.settingsPaneRef} className="flex-1 min-h-0 overflow-y-auto">
-              <div className="w-full max-w-[760px] px-8 py-5">
+            <div ref={c.settingsPaneRef} style={isPhone ? undefined : SCROLL_FADE_STYLE} className="flex-1 min-h-0 overflow-y-auto">
+              <div className="w-full max-w-[760px] px-8 pt-5 pb-14 [overflow-wrap:anywhere]">
                 {pageDef && (
                   <PageHeader
                     title={pageTitle}
@@ -283,6 +289,9 @@ export function SettingsPanel(props: SettingsPanelProps) {
                       <span className="text-[var(--text-primary)] font-semibold">{pageTitle}</span>
                     </nav>
                   )}
+                  <span data-testid="settings-esc-hint" className="ml-auto text-[12px] text-[var(--text-secondary)]">
+                    {t("settings.escToClose", undefined, "Esc to close")}
+                  </span>
                   {dirtyPageEntries.length > 0 && (
                     <span
                       data-testid="settings-dirty-page-count"

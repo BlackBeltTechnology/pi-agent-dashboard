@@ -52,6 +52,9 @@ interface Props {
    *  visible, so a full-window panel does not let the launching surface tint through its edge.
    *  See change: redesign-settings-ux-and-onboarding. */
   opaqueBackdrop?: boolean;
+  /** `window`: a fixed-size window (≤ 1040 × 760, 88vh) centred over the DIMMED, visible launching
+   *  surface (Settings). Default: the near-fullscreen panel. See change: settings-plugin-page-placement-seam. */
+  frame?: "full" | "window";
 }
 
 export function RouteBackedOverlay({
@@ -63,6 +66,7 @@ export function RouteBackedOverlay({
   ariaLabel,
   testId,
   opaqueBackdrop,
+  frame = "full",
 }: Props) {
   // Rebuild only when the frozen location actually changes. An in-overlay
   // navigation must NOT churn this, or the underlay would remount (losing its
@@ -126,7 +130,8 @@ export function RouteBackedOverlay({
         size="full"
         flush
         testId={testId}
-        backdropClassName={opaqueBackdrop ? "bg-[var(--bg-primary)]" : undefined}
+        backdropClassName={opaqueBackdrop && frame !== "window" ? "bg-[var(--bg-primary)]" : undefined}
+        panelSizeClassName={frame === "window" ? "max-w-[1040px] h-[88vh] max-h-[760px]" : undefined}
       >
         <OverlayDismissGuardContext.Provider value={guardApi}>
           {children}

@@ -14,7 +14,7 @@ export type Translate = ReturnType<typeof useI18n>["t"];
 export interface RailBadge {
   testId: string;
   /** `pill`: warning sign + count; `icon`: a shape marker with a screen-reader count only. */
-  kind: "pill" | "icon";
+  kind: "pill";
   /** Visible text: the warning sign + the count, nothing else. */
   text: string;
   /** What the count means, for screen readers. */
@@ -79,7 +79,7 @@ export function buildRailModel(input: {
         item.badge = {
           testId: "nav-addons-issues",
           kind: "pill",
-          text: `⚠ ${input.addonIssueCount}`,
+          text: t("settings.addonsNeedAttentionShort", { count: input.addonIssueCount }, `${input.addonIssueCount} need attention`),
           sr: t("settings.addonsNeedAttention", { count: input.addonIssueCount }, `${input.addonIssueCount} add-ons need attention`),
         };
       }
@@ -94,8 +94,8 @@ export function buildRailModel(input: {
       if (p.id === "services" && input.servicesNeedingAttention > 0) {
         item.badge = {
           testId: "nav-services-attention",
-          kind: "icon",
-          text: `⚠ ${input.servicesNeedingAttention}`,
+          kind: "pill",
+          text: t("settings.servicesNeedAttentionShort", { count: input.servicesNeedingAttention }, `${input.servicesNeedingAttention} need attention`),
           sr: t("settings.servicesAttention", { count: input.servicesNeedingAttention }, `${input.servicesNeedingAttention} services need attention`),
         };
       }

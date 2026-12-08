@@ -5,7 +5,7 @@ First-run setup flow (start page + `/setup`). All state is DERIVED live; nothing
 | File | Purpose |
 |------|---------|
 | `FolderStep.tsx` | Project folder: "Choose folder…"/"Change…" opens `PinDirectoryDialog` (picker only), `Add folder` = `env.pinFolder(path, piTrust)` (App's `pin_directory`, no access grant), `TrustFolderSwitch` off by default (`setup-trust-ext`), "Not now", "No setup script…" line. |
-| `ModelStep.tsx` | Default model: `ModelSelector` over the connected provider's models + "Use <recommended>"; writes config `defaultModel` (same key as Default model & roles). Exports `recommendedModel`. |
+| `ModelStep.tsx` | Default model: `ModelSelector` over the connected providers' models; the user picks (no recommended model). Writes config `defaultModel` (same key as Default model & roles). |
 | `PhoneStep.tsx` | Pair your phone (optional, never counted): renders `GatewayPairQR` (the Devices view; `httpsOnly` + no LAN panel for From anywhere); paired = a device id not present at open (poll `listPairedDevices`); tunnel off → notice + "Pair later"; "Waiting for the restart…" until `useLanReady`. |
 | `ProviderStep.tsx` | Connect a model: six cards + Other provider. Key: `probeProvider` (`POST /api/providers/test`) THEN `saveTestedCredential` (`PUT /api/provider-auth/api-key`); 401 → "This key was rejected (401)…", other → "Couldn't reach <p>." + Retry (15 s abort). Stored-but-unloaded → "Not tested" + Test. OAuth + Other open `ProviderAuthSection addOnly` (the Providers Add provider dialog). |
 | `ReadyStep.tsx` | Ready: rows ticked only when verified; fix buttons (Connect/Test, Choose, Add folder, Pair); "Start your first session" → `env.startSession(cwd)`. |
@@ -14,7 +14,7 @@ First-run setup flow (start page + `/setup`). All state is DERIVED live; nothing
 | `setup-api.ts` | `fetchSetupConfig`, `putSetupConfig`, `fetchStoredProviders`, `probeProvider`, `saveTestedCredential`, `TEST_TIMEOUT_MS` (15 s). |
 | `setup-env-store.ts` | Module store App publishes (`publishSetupEnv`): pinned, workspace folder count, `firstFolder`, `pinFolder`, `startSession`. `useSetupEnv`, `hasProjectFolder`. |
 | `setup-model.ts` | Pure: `buildStepPlan`, `nextSetupStep`, `isSetupFinished`, `setupDoneCount`, `isStepDone`, `indicatorTitle`, `parseSetupStep`, `defaultModelResolves`, `COUNTED_STEPS`/`SETUP_TOTAL` (3). |
-| `setup-providers.ts` | The six provider cards, probe base URL/api per key provider, recommended models. |
+| `setup-providers.ts` | The six provider cards, probe base URL/api per key provider. |
 | `setup-ui.ts` | Shared class recipes. |
 | `useGetStarted.ts` | `{done,total,path}` for the Settings rail / phone list; null when loading or finished. 2nd arg `catalogue` passes the panel catalogue through (rail pill never double-fetches). |
 | `useLanReady.ts` | Polls `/api/pair/reachable-urls` for a non-loopback address that answers (after a bindHost restart). |

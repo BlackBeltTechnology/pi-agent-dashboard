@@ -238,8 +238,7 @@ describe("settings page composition", () => {
     const controls = content.querySelectorAll("input, select, button");
     expect(controls.length).toBeGreaterThan(1);
     // The very first control on the page must live inside the Default model card.
-    const first = Array.from(controls).find((c) => !c.closest('[data-testid="no-default-model"]'));
-    expect(screen.getByTestId("default-model-card").contains(first!)).toBe(true);
+    expect(screen.getByTestId("default-model-card").contains(controls[0])).toBe(true);
 
     gotoPage("Sessions");
     await waitFor(() => screen.getByText("Name new sessions for me"));

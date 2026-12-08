@@ -147,12 +147,14 @@ describe("setup flow", () => {
     expect((screen.getByTestId("setup-continue") as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("AE76: Default model step: Use claude-sonnet-5-5 writes config defaultModel and enables Continue", async () => {
+  it("AE76: Default model step: picking a model writes config defaultModel and enables Continue", async () => {
     server.status = [{ id: "anthropic", name: "Anthropic", authenticated: true }];
     server.models = anthropicModels();
     await open("model");
     expect((screen.getByTestId("setup-continue") as HTMLButtonElement).disabled).toBe(true);
-    click("setup-use-recommended");
+    expect(screen.queryByTestId("setup-use-recommended")).toBeNull();
+    fireEvent.click(within(screen.getByTestId("setup-model")).getByTestId("model-selector-button"));
+    fireEvent.click((await screen.findAllByTestId("model-row")).find((r) => r.textContent?.includes("claude-sonnet-5-5"))!);
     await waitFor(() => expect(screen.getByTestId("setup-model-picked").textContent).toContain("claude-sonnet-5-5 will be used for new sessions."));
     expect(server.calls.find((c) => c.method === "PUT" && c.url === "/api/config")?.body).toEqual({ defaultModel: "anthropic/claude-sonnet-5-5" });
     expect((screen.getByTestId("setup-continue") as HTMLButtonElement).disabled).toBe(false);

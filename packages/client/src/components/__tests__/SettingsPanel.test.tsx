@@ -1742,15 +1742,21 @@ describe("SettingsPanel Models nav group", () => {
     expect(active[0].textContent).toContain("Appearance");
   });
 
-  it("Skill Atlas and Roles have built-in homes (Library, Default model & roles): no rail entry (add-skill-atlas-screen #E25)", async () => {
+  it("embedded plugins (Skill Atlas on Library, Roles on Default model & roles) get no rail entry (settings-plugin-page-placement-seam)", async () => {
     const atlasRow = {
       ...rolesRow({ firstParty: true, nav: false }),
       id: "skill-atlas",
       displayName: "Skill Atlas",
-      claims: [{ slot: "settings-section", component: "SkillAtlasSettings", nav: { group: "resources", label: "Skill Atlas" } }],
+      claims: [{ slot: "settings-section", component: "SkillAtlasSettings", placement: { kind: "embed", page: "library", title: "Skill Atlas" } }],
       status: { id: "skill-atlas", displayName: "Skill Atlas", enabled: true, loaded: true, claims: 1 },
     };
-    const rolesPlugin = { ...rolesRow({ firstParty: true }), id: "roles", displayName: "Roles", status: { id: "roles", displayName: "Roles", enabled: true, loaded: true, claims: 1 } };
+    const rolesPlugin = {
+      ...rolesRow({ firstParty: true, nav: false }),
+      id: "roles",
+      displayName: "Roles",
+      claims: [{ slot: "settings-section", component: "BuiltInRolesSettings", placement: { kind: "embed", page: "default-model", title: "Roles" } }],
+      status: { id: "roles", displayName: "Roles", enabled: true, loaded: true, claims: 1 },
+    };
     vi.stubGlobal("fetch", mockFetchWithPlugins([atlasRow, rolesPlugin]));
     render(<SettingsPanel />);
     const rail = await screen.findByTestId("settings-nav-rail");

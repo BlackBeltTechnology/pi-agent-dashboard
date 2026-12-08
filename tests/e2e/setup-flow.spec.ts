@@ -91,7 +91,9 @@ test.describe("setup flow on the start page", () => {
     await page.goto("/settings/default-model");
     const count = page.getByTestId("nav-get-started-count");
     await expect(count).toHaveText("1 of 3");
-    await page.getByTestId("use-recommended").click();
+    // No recommended model: pick one from the Default model picker (change: settings-plugin-page-placement-seam).
+    await page.getByTestId("default-model").getByTestId("model-selector-button").click();
+    await page.getByTestId("model-row").first().click();
     await page.getByTestId("save-btn").click();
     await expect(count).toHaveText("2 of 3");
   });

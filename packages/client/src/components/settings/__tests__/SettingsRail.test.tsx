@@ -94,8 +94,8 @@ beforeEach(() => {
   fetchAutoInitWorktreePref.mockResolvedValue(false);
   setAutoInitWorktreePref.mockResolvedValue(true);
   plugins = [
-    // `roles` has a built-in home (Default model & roles): never a rail entry.
-    pluginRow("roles", {}, { group: "models", label: "Model roles" }),
+    // `roles` is embedded on Default model & roles (placement embed): never a rail entry.
+    { ...pluginRow("roles"), claims: [{ slot: "settings-section", component: "RolesSettings", placement: { kind: "embed", page: "default-model", title: "Roles" } }] },
     pluginRow("budget", {}, { group: "models", label: "Budget" }),
     pluginRow("quota"),
     pluginRow("other", {}, undefined, { loaded: false }),
@@ -148,16 +148,14 @@ describe("settings rail (#E12)", () => {
     expect(idle.className).not.toContain("font-semibold");
   });
 
-  it("the Services attention marker is an icon (a shape) with its screen-reader count", async () => {
+  it("the Services attention marker says it in words (no lone icon), announced in full", async () => {
     mount("/settings/services");
     await screen.findByTestId("services-list-page");
     const marker = await screen.findByTestId("nav-services-attention");
-    const svg = marker.querySelector("svg");
-    expect(svg).toBeTruthy();
-    expect(svg?.getAttribute("aria-hidden")).toBe("true");
-    expect(marker.querySelector(".sr-only")?.textContent).toBe("1 services need attention");
-    expect(marker.innerHTML).not.toContain("rounded-full");
-    expect(marker.innerHTML).toContain("--severity-error-fg");
+    expect(marker.textContent).toBe("1 need attention");
+    expect(marker.querySelector("svg")).toBeNull();
+    const button = marker.closest("button") as HTMLElement;
+    expect(document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent).toBe("1 services need attention");
   });
 
   it("group labels are 11 px semibold in the secondary colour", async () => {
@@ -231,7 +229,7 @@ describe("settings rail (#E12)", () => {
     // a promoted plugin is listed once, in Models, never again in the Add-on settings group
     expect(within(rail()).queryByTestId("nav-plugin-budget")).toBeNull();
     expect(within(rail()).queryByTestId("nav-plugin-pointer-budget")).toBeNull();
-    // `roles` has a built-in home, so it has no rail entry at all
+    // `roles` is embedded on Default model & roles, so it has no rail entry at all
     expect(within(rail()).queryByTestId("nav-plugin-roles")).toBeNull();
     expect(within(rail()).queryByTestId("nav-promoted-roles")).toBeNull();
   });

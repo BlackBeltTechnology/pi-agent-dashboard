@@ -6,6 +6,7 @@
 // kit via @rt, SettingsStatusPill) and theme tokens: no raw colours.
 // Import in a mock as `@locate/settings-next.tsx`. See change: redesign-settings-ux-and-onboarding (ui-plan.md §2, §4).
 import { SettingsStatusPill } from "@rt/settings-fields.tsx";
+import { DashboardPage, locateSession } from "./dashboard-page.tsx";
 import { settingsSearch } from "./settings-index.ts";
 import { ADDON_PAGES, findItem, NEXT_GROUPS, type NextGroup, type NextItem, type SearchHit } from "./settings-rail-data.tsx";
 
@@ -41,10 +42,14 @@ function RailButton({ item, active, dirty, onClick, title }: { item: NextItem; a
     <button type="button" title={title} data-testid={`next-rail-${item.id}`} aria-current={active ? "page" : undefined} onClick={onClick}
       className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-md text-sm ${RAIL_ITEM} ${active ? RAIL_ACTIVE : RAIL_IDLE}`}>
       <Icon path={item.icon} size={0.65} className="shrink-0" aria-hidden />
-      <span className="truncate">{item.label}</span>
-      <span className="flex-1" />
+      <span className="min-w-0 flex-1 text-left">
+        <span className="block truncate">{item.label}</span>
+        {item.status && (item.status.tone === "warning"
+          ? <span className="block truncate text-[11px] font-semibold leading-tight text-[var(--severity-warning-fg)]">{item.status.label}{item.status.sr && <span className="sr-only"> ({item.status.sr})</span>}</span>
+          : null)}
+      </span>
       {dirty && <span aria-label="Unsaved changes" className="h-2 w-2 rounded-full bg-[var(--severity-warning-fg)]" />}
-      {item.status && <SettingsStatusPill tone={item.status.tone}>{item.status.label}{item.status.sr && <span className="sr-only"> ({item.status.sr})</span>}</SettingsStatusPill>}
+      {item.status && item.status.tone !== "warning" && <SettingsStatusPill tone={item.status.tone} icon={null}>{item.status.label}{item.status.sr && <span className="sr-only"> ({item.status.sr})</span>}</SettingsStatusPill>}
     </button>
   );
 }
@@ -98,6 +103,9 @@ export function shortPath(p: string, max = 26): string {
   const parts = p.split("/");
   return parts.length <= 3 ? p : `${parts[0]}/${parts[1]}/…/${midEllipsis(parts[parts.length - 1], max)}`;
 }
+
+/** Scrolling rail/page fade out at the bottom so a cut-off row reads as "more below", never as a sliced control. */
+const SCROLL_FADE = { maskImage: "linear-gradient(to bottom, #000 calc(100% - 56px), transparent)", WebkitMaskImage: "linear-gradient(to bottom, #000 calc(100% - 56px), transparent)" } as const;
 
 const MENU = "absolute left-0 right-0 top-full z-30 mt-1 rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-1 shadow-lg";
 const SUB_LABEL = "px-2 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]";
@@ -363,6 +371,10 @@ export function RailSearch({ scope, searchIndex = settingsSearch, onPick, initia
 }
 
 export interface NextRailProps {
+  /** Plugin pages placed into a rail group (`placement.kind: "rail"`), appended after that group's own pages. */
+  railExtra?: Record<string, NextItem[]>;
+  /** Plugin pages in the Add-on settings group (`placement.kind: "addons"`); default = ADDON_PAGES. */
+  addonPages?: NextItem[];
   page: string; onNavigate: (id: string) => void; scope?: "global" | "folder"; onScope?: (s: "global" | "folder") => void;
   folder?: string; dirty?: string[]; setup?: { done: number; total: number } | null; addonsOpen?: boolean;
   /** Rail search index (default: page labels). */
@@ -381,14 +393,16 @@ export interface NextRailProps {
   railStatus?: Record<string, NonNullable<NextItem["status"]>>;
 }
 
-export function NextRail({ page, onNavigate, scope = "global", onScope, folder = "pi-agent-dashboard", dirty = [], setup = { done: 1, total: 3 }, addonsOpen = false, searchIndex, onSearchPick, searchQuery, scopeUi = "overrides", folderInfo = FOLDERS[0], onFolder, railStatus = {}, scopeMenuOpen }: NextRailProps) {
-  const [open, setOpen] = useState(addonsOpen || ADDON_PAGES.some((p) => p.id === page));
+export function NextRail({ page, onNavigate, scope = "global", onScope, folder = "pi-agent-dashboard", dirty = [], setup = { done: 1, total: 3 }, addonsOpen = false, searchIndex, onSearchPick, searchQuery, scopeUi = "overrides", folderInfo = FOLDERS[0], onFolder, railStatus = {}, scopeMenuOpen, railExtra = {}, addonPages = ADDON_PAGES }: NextRailProps) {
+  const [open, setOpen] = useState(addonsOpen || addonPages.some((p) => p.id === page));
   const [searching, setSearching] = useState(!!searchQuery);
   const group = scopeUi === "rail-group";
   // C keeps every global page in the rail; the folder's pages live in their own pinned group.
   const inFolder = scope === "folder" && !group;
+  const navRef = useRef<HTMLElement | null>(null);
+  useEffect(() => { navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" }); }, []);
   return (
-    <nav data-testid="next-rail" aria-label="Settings" className="shrink-0 w-60 flex flex-col gap-2 overflow-y-auto border-r border-[var(--border-primary)] p-2">
+    <nav ref={navRef} data-testid="next-rail" aria-label="Settings" style={SCROLL_FADE} className="shrink-0 w-60 flex flex-col gap-2 overflow-y-auto border-r border-[var(--border-primary)] p-2 pb-8">
       {scopeUi === "switch" && <ScopeSwitch folder={folder} scope={scope} onScope={(s) => onScope?.(s)} />}
       {scopeUi === "picker" && <ScopePicker scope={scope} folder={folderInfo} onPick={(f) => onFolder?.(f)} menuOpen={scopeMenuOpen} />}
       <RailSearch scope={scope} searchIndex={searchIndex} initialQuery={searchQuery} onActive={setSearching}
@@ -406,7 +420,8 @@ export function NextRail({ page, onNavigate, scope = "global", onScope, folder =
       )}
       <div className="flex flex-col gap-0.5">
         {NEXT_GROUPS.map((g) => {
-          const items = inFolder ? g.items.filter((i) => i.folder) : g.items;
+          const own = [...g.items, ...(railExtra[g.id] ?? [])];
+          const items = inFolder ? own.filter((i) => i.folder) : own;
           if (items.length === 0) return null;
           return (
             <div key={g.id} data-testid={`next-group-${g.id}`}>
@@ -420,9 +435,9 @@ export function NextRail({ page, onNavigate, scope = "global", onScope, folder =
             <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="next-addons-toggle"
               className={`focus-ring w-full flex items-center gap-1 ${GROUP_LABEL} hover:text-[var(--text-primary)]`}>
               <Icon path={open ? mdiChevronDown : mdiChevronRight} size={0.5} aria-hidden />
-              <span>Add-on settings</span><span className="flex-1" /><span className="normal-case tracking-normal font-semibold">{ADDON_PAGES.length}</span>
+              <span>Add-on settings</span><span className="flex-1" /><span className="normal-case tracking-normal font-semibold">{addonPages.length}</span>
             </button>
-            {open && ADDON_PAGES.map((it) => <RailButton key={it.id} item={it} active={page === it.id} onClick={() => onNavigate(it.id)} />)}
+            {open && addonPages.map((it) => <RailButton key={it.id} item={it} active={page === it.id} onClick={() => onNavigate(it.id)} />)}
           </div>
         )}
       </div>
@@ -695,7 +710,7 @@ export function ItemRow({ icon, title, meta, status, action, toggle, menu, help,
           {help && <HelpTip label={label}>{help}</HelpTip>}
           {status}
         </div>
-        {meta && <div className="mt-0.5 truncate text-[12px] text-[var(--text-secondary)]">{meta}</div>}
+        {meta && <div className="mt-0.5 line-clamp-2 text-[12px] text-[var(--text-secondary)]">{meta}</div>}
       </div>
       <div className="flex shrink-0 items-center gap-1.5">{action}{toggle}{menu && menu.length > 0 && <OverflowMenu label={label} actions={menu} />}</div>
     </div>
@@ -737,9 +752,9 @@ export const TRUST_PRESETS = [
 export function Advanced({ children, count, open: initial = false, label = "Advanced" }: { children: ReactNode; count?: number; open?: boolean; label?: string }) {
   const [open, setOpen] = useState(initial);
   return (
-    <section className="mb-5 rounded-lg border border-[var(--border-secondary)]" data-testid="next-advanced">
+    <section className="mt-6 mb-5 rounded-lg border border-[var(--border-secondary)]" data-testid="next-advanced">
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
-        className="focus-ring w-full flex items-center gap-2 min-h-[44px] sm:min-h-[36px] rounded-lg px-3 text-[13px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]">
+        className={`focus-ring w-full flex items-center gap-2 min-h-[44px] sm:min-h-[36px] px-3 text-[13px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)] ${open ? "rounded-t-[7px]" : "rounded-[7px]"}`}>
         <Icon path={open ? mdiChevronDown : mdiChevronRight} size={0.6} aria-hidden className="text-[var(--text-secondary)]" />
         {label}{count != null && <span className="font-normal text-[var(--text-secondary)]">{count} settings</span>}
       </button>
@@ -772,6 +787,8 @@ export interface NextSettingsProps {
   setup?: { done: number; total: number } | null;
   /** Rendered over the content (dialogs). */
   overlay?: ReactNode;
+  /** dialog frame: what shows dimmed behind the window. Default = the dashboard; null = nothing (caller draws it). */
+  behind?: ReactNode;
   /** Rail search index (default: page labels) and a seed query for still states. */
   searchIndex?: RailSearchProps["searchIndex"];
   searchQuery?: string;
@@ -781,9 +798,21 @@ export interface NextSettingsProps {
   scopeMenuOpen?: boolean;
   folderId?: string;
   railStatus?: NextRailProps["railStatus"];
+  railExtra?: NextRailProps["railExtra"];
+  addonPages?: NextRailProps["addonPages"];
+  /** Open the Add-on settings group on first render. */
+  addonsOpen?: boolean;
+  /** Breadcrumb for pages not in the built-in rail (plugin pages): "Models › Model roles". */
+  crumb?: { group: string; label: string };
+  /** Desktop frame (2026-12-08 review): full = rail at the left edge (today); centred = rail + page centred as one block (max 1200 px);
+   *  split = rail is a full-height tinted column at the left edge, page centred in the rest;
+ *  dialog = a smaller window over the dimmed dashboard (ACCEPTED 2026-12-08, the default). */
+  frame?: "full" | "centred" | "split" | "dialog";
+  /** List/editor pages (Add-ons, Library, pi JSON) use the whole block instead of the 880 px reading width. */
+  wide?: boolean;
 }
 
-export function NextSettings({ page: initial, pages = {}, children, saveBar = { kind: "clean" }, scope: initialScope = "global", folder, dirty, setup, overlay, searchIndex, searchQuery, scopeUi = "overrides", folderId, railStatus, scopeMenuOpen }: NextSettingsProps) {
+export function NextSettings({ frame = "dialog", wide = false, page: initial, pages = {}, children, saveBar = { kind: "clean" }, scope: initialScope = "global", folder, dirty, setup, overlay, searchIndex, searchQuery, scopeUi = "overrides", folderId, railStatus, scopeMenuOpen, railExtra, addonPages, addonsOpen, crumb, behind = <DashboardBehind /> }: NextSettingsProps) {
   const [page, setPage] = useState(initial);
   const [scope, setScope] = useState<"global" | "folder">(initialScope);
   const [fi, setFi] = useState<FolderInfo>(FOLDERS.find((f) => f.id === folderId) ?? FOLDERS[0]);
@@ -797,13 +826,14 @@ export function NextSettings({ page: initial, pages = {}, children, saveBar = { 
   const banner = scope === "folder" && (scopeUi === "picker" || scopeUi === "rail-group");
   const [flash, setFlash] = useState<string | null>(null);
   useEffect(() => { if (!flash) return; const t = setTimeout(() => setFlash(null), 3500); return () => clearTimeout(t); }, [flash]);
-  const found = findItem(page);
+  const found = findItem(page) ?? (crumb ? { group: crumb.group, item: { id: page, label: crumb.label, icon: "" } } : null);
   const body = page === initial && children ? children : pages[page] ?? (
     <p className="text-[13px] text-[var(--text-secondary)]" data-testid="next-placeholder">This page is reviewed in its own mock.</p>
   );
-  return (
-    <div className="flex h-full flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]" data-testid="next-settings">
-      <div className="flex items-center gap-3 px-4 py-3 border-b border-[var(--border-primary)] shrink-0" data-testid="next-header">
+  const block = frame === "centred" ? "mx-auto w-full max-w-[1200px]" : "w-full";
+  const shell = (
+    <div className={`flex h-full flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] ${frame === "dialog" ? "overflow-hidden rounded-xl border border-[var(--border-primary)] shadow-2xl" : ""}`} data-testid="next-settings">
+      <div className="border-b border-[var(--border-primary)] shrink-0"><div className={`${block} flex items-center gap-3 px-4 py-3`} data-testid="next-header">
         <button type="button" title="Back" aria-label="Back" className="focus-ring rounded p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
           <Icon path={mdiArrowLeft} size={0.8} aria-hidden />
         </button>
@@ -820,13 +850,16 @@ export function NextSettings({ page: initial, pages = {}, children, saveBar = { 
             <span aria-hidden>›</span><span className="text-[var(--text-primary)] font-semibold">{found.item.label}</span>
           </nav>
         )}
-      </div>
-      <div className="flex min-h-0 flex-1">
-        <NextRail page={page} onNavigate={setPage} scope={scope} onScope={setScope} folder={folder} dirty={dirty} setup={setup} scopeUi={folderPage ? "overrides" : scopeUi} folderInfo={fi} onFolder={pickFolder} railStatus={railStatus} scopeMenuOpen={scopeMenuOpen}
+        {frame === "dialog" && <span className="ml-auto text-[12px] text-[var(--text-secondary)]">Esc to close</span>}
+      </div></div>
+      <div className={`${block} flex min-h-0 flex-1`}>
+        <div className={`flex shrink-0 ${frame === "split" ? "bg-[var(--bg-secondary)]" : ""}`}>
+        <NextRail railExtra={railExtra} addonPages={addonPages} addonsOpen={addonsOpen} page={page} onNavigate={setPage} scope={scope} onScope={setScope} folder={folder} dirty={dirty} setup={setup} scopeUi={folderPage ? "overrides" : scopeUi} folderInfo={fi} onFolder={pickFolder} railStatus={railStatus} scopeMenuOpen={scopeMenuOpen}
           searchIndex={searchIndex} searchQuery={searchQuery} onSearchPick={(h) => { setPage(h.page); setFlash(h.field ?? null); }} />
+        </div>
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 overflow-y-auto" data-testid="next-content">
-            <ScopeCtx.Provider value={{ scope, folder: fi, ui: scopeUi, openFolder: pickFolder }}><FlashCtx.Provider value={flash}><div className="w-full max-w-[760px] px-8 py-5">
+          <div className="min-h-0 flex-1 overflow-y-auto" style={SCROLL_FADE} data-testid="next-content">
+            <ScopeCtx.Provider value={{ scope, folder: fi, ui: scopeUi, openFolder: pickFolder }}><FlashCtx.Provider value={flash}><div className={`mx-auto w-full ${wide ? "" : "max-w-[880px]"} px-8 pt-5 pb-10`}>
               {banner && <FolderBanner folder={fi} onExit={() => setScope("global")} />}{body}
             </div></FlashCtx.Provider></ScopeCtx.Provider>
           </div>
@@ -836,6 +869,27 @@ export function NextSettings({ page: initial, pages = {}, children, saveBar = { 
       </div>
     </div>
   );
+  if (frame !== "dialog") return shell;
+  return (
+    <div className="relative h-full overflow-hidden" data-testid="next-settings-dialog">
+      {behind != null && <div className="absolute inset-0 isolate" aria-hidden data-testid="next-settings-behind">{behind}</div>}
+      <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/55 p-8">
+        <div className="h-[88%] max-h-[760px] w-full max-w-[1040px]">{shell}</div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// The dashboard the dialog opens over (dimmed): real sidebar + session view.
+const BEHIND_CWD = "/Users/me/Projects/pi-agent-dashboard";
+const BEHIND_SESSIONS = [
+  locateSession("s-1", "Settings polish fixes", BEHIND_CWD, { status: "streaming" }),
+  locateSession("s-2", "Docs: onboarding copy", BEHIND_CWD),
+  locateSession("s-3", "Release notes", "/Users/me/Projects/pi-skills"),
+];
+function DashboardBehind() {
+  return <div className="pointer-events-none h-full"><DashboardPage sessions={BEHIND_SESSIONS} open="s-1" part={<div className="p-6 text-[13px] text-[var(--text-secondary)]">Chat…</div>} /></div>;
 }
 
 // ---------------------------------------------------------------------------------------------

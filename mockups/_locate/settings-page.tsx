@@ -7,6 +7,7 @@
 // Import in a mock as `@locate/settings-page.tsx`. See change: redesign-settings-ux-and-onboarding.
 import { SettingsPanel } from "@app/components/settings/SettingsPanel.tsx";
 import { ThemeProvider } from "@app/components/settings/ThemeProvider.tsx";
+import { PLUGIN_REGISTRY } from "@app/generated/plugin-registry.tsx";
 import { MobileProvider } from "@app/hooks/useMobile.tsx";
 import { I18nProvider } from "@app/lib/i18n/i18n.tsx";
 import { createHostPrimitiveRegistry } from "@app/lib/plugins/host-primitives.tsx";
@@ -17,12 +18,23 @@ import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 
 const primitives = createHostPrimitiveRegistry();
+
+/** The bundled plugins' claims, registered the way `App.tsx` does at startup, so embedded plugin
+ *  sections (Roles on Default model & roles) render instead of an empty box. */
+function bundledRegistry() {
+  const registry = createSlotRegistry();
+  for (const entry of PLUGIN_REGISTRY) {
+    registry.registerPlugin({ id: entry.manifest.id, displayName: entry.manifest.displayName, eventTypes: entry.manifest.eventTypes, cardSections: entry.manifest.cardSections, toolCallCategories: entry.manifest.toolCallCategories });
+    for (const claim of entry.claims) registry.addClaim(claim);
+  }
+  return registry;
+}
 const noop = () => {};
 
 /** Today's Settings overlay opened at `/settings/<page>` (or any `path`, e.g. a folder settings route). */
 export function SettingsPage({ page = "general", path }: { page?: string; path?: string }) {
   const loc = useMemo(() => memoryLocation({ path: path ?? `/settings/${page}` }), [page, path]);
-  const registry = useMemo(() => createSlotRegistry(), []);
+  const registry = useMemo(() => bundledRegistry(), []);
   return (
     <UiPrimitiveProvider value={primitives}>
       <Router hook={loc.hook}>

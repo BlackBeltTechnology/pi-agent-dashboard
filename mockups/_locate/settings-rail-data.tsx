@@ -17,7 +17,7 @@ export const NEXT_GROUPS: NextGroup[] = [
     { id: "model-proxy", label: "Model proxy", icon: mdiSwapHorizontal },
   ] },
   { id: "extend", label: "Extend", items: [
-    { id: "add-ons", label: "Add-ons", icon: mdiPackageVariant, folder: true, status: { tone: "warning", label: "6", sr: "6 add-ons need attention" } },
+    { id: "add-ons", label: "Add-ons", icon: mdiPackageVariant, folder: true, status: { tone: "warning", label: "6 need attention", sr: "6 add-ons need attention" } },
     { id: "library", label: "Library", icon: mdiBookOpenPageVariant, folder: true },
     { id: "services", label: "Services", icon: mdiCubeOutline },
     { id: "openspec", label: "OpenSpec", icon: mdiClipboardText },

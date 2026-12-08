@@ -142,12 +142,12 @@ describe("19.8 AE8 add-on page fallbacks", () => {
   });
 });
 
-describe("19.12 AE12 rail warnings show only a sign and a count", () => {
-  it("renders ⚠ 6 for six add-ons needing attention, announced in words", async () => {
+describe("19.12 AE12 rail warnings say it in words", () => {
+  it("renders '6 need attention' for six add-ons, announced in full", async () => {
     issueCount.n = 6;
     await open("/settings/chat");
     const pill = await screen.findByTestId("nav-addons-issues");
-    expect(pill.textContent).toBe("⚠ 6");
+    expect(pill.textContent).toBe("6 need attention");
     const button = pill.closest("button") as HTMLElement;
     const desc = document.getElementById(button.getAttribute("aria-describedby") ?? "");
     expect(desc?.textContent).toBe("6 add-ons need attention");

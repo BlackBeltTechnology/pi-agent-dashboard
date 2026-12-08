@@ -276,55 +276,6 @@
       "disposition": "fix"
     },
     {
-      "file": "packages/client/src/components/settings/pages/addon-pages.ts",
-      "literal": "demo",
-      "count": 1,
-      "reason": "Settings IA embeds this plugin's settings in a core page/search index. Reviewed; to move behind a generic plugin page-placement seam in follow-up change settings-plugin-page-placement-seam. See change: redesign-settings-ux-and-onboarding.",
-      "disposition": "keep"
-    },
-    {
-      "file": "packages/client/src/components/settings/pages/addon-pages.ts",
-      "literal": "roles",
-      "count": 1,
-      "reason": "Settings IA embeds this plugin's settings in a core page/search index. Reviewed; to move behind a generic plugin page-placement seam in follow-up change settings-plugin-page-placement-seam. See change: redesign-settings-ux-and-onboarding.",
-      "disposition": "keep"
-    },
-    {
-      "file": "packages/client/src/components/settings/pages/addon-pages.ts",
-      "literal": "skill-atlas",
-      "count": 1,
-      "reason": "Settings IA embeds this plugin's settings in a core page/search index. Reviewed; to move behind a generic plugin page-placement seam in follow-up change settings-plugin-page-placement-seam. See change: redesign-settings-ux-and-onboarding.",
-      "disposition": "keep"
-    },
-    {
-      "file": "packages/client/src/components/settings/pages/DefaultModelPage.tsx",
-      "literal": "roles",
-      "count": 1,
-      "reason": "Settings IA embeds this plugin's settings in a core page/search index. Reviewed; to move behind a generic plugin page-placement seam in follow-up change settings-plugin-page-placement-seam. See change: redesign-settings-ux-and-onboarding.",
-      "disposition": "keep"
-    },
-    {
-      "file": "packages/client/src/components/settings/pages/DefaultModelPage.tsx",
-      "literal": "roles-addon",
-      "count": 1,
-      "reason": "Settings IA embeds this plugin's settings in a core page/search index. Reviewed; to move behind a generic plugin page-placement seam in follow-up change settings-plugin-page-placement-seam. See change: redesign-settings-ux-and-onboarding.",
-      "disposition": "keep"
-    },
-    {
-      "file": "packages/client/src/components/settings/pages/DefaultModelPage.tsx",
-      "literal": "roles-card",
-      "count": 1,
-      "reason": "Settings IA embeds this plugin's settings in a core page/search index. Reviewed; to move behind a generic plugin page-placement seam in follow-up change settings-plugin-page-placement-seam. See change: redesign-settings-ux-and-onboarding.",
-      "disposition": "keep"
-    },
-    {
-      "file": "packages/client/src/components/settings/pages/LibraryPage.tsx",
-      "literal": "skill-atlas",
-      "count": 1,
-      "reason": "Settings IA embeds this plugin's settings in a core page/search index. Reviewed; to move behind a generic plugin page-placement seam in follow-up change settings-plugin-page-placement-seam. See change: redesign-settings-ux-and-onboarding.",
-      "disposition": "keep"
-    },
-    {
       "file": "packages/client/src/components/settings/pages/RemoteAccessPage.tsx",
       "literal": "google",
       "count": 1,
@@ -344,20 +295,6 @@
       "count": 1,
       "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
       "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/components/settings/search/settings-index-data.ts",
-      "literal": "demo",
-      "count": 1,
-      "reason": "Settings IA embeds this plugin's settings in a core page/search index. Reviewed; to move behind a generic plugin page-placement seam in follow-up change settings-plugin-page-placement-seam. See change: redesign-settings-ux-and-onboarding.",
-      "disposition": "keep"
-    },
-    {
-      "file": "packages/client/src/components/settings/search/settings-index-data.ts",
-      "literal": "roles",
-      "count": 1,
-      "reason": "Settings IA embeds this plugin's settings in a core page/search index. Reviewed; to move behind a generic plugin page-placement seam in follow-up change settings-plugin-page-placement-seam. See change: redesign-settings-ux-and-onboarding.",
-      "disposition": "keep"
     },
     {
       "file": "packages/client/src/components/setup/setup-providers.ts",

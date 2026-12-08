@@ -1,10 +1,11 @@
 import { SettingsStatusPill } from "@blackbelt-technology/dashboard-plugin-runtime";
-import { mdiAlertCircleOutline, mdiCheckCircle, mdiChevronDown, mdiChevronRight } from "@mdi/js";
+import { mdiCheckCircle, mdiChevronDown, mdiChevronRight } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type { ReactNode } from "react";
 import { useI18n } from "../../../lib/i18n/i18n.js";
 import { useGetStarted } from "../../setup/useGetStarted.js";
 import type { SharedCatalogue } from "../../setup/useSetupState.js";
+import { SCROLL_FADE_STYLE } from "../kit/index.js";
 import type { RailBadge, RailItem, RailModel } from "./rail-model.js";
 
 /**
@@ -22,24 +23,11 @@ const RAIL_DIRTY_DOT = "ml-auto w-1.5 h-1.5 rounded-full bg-[var(--severity-warn
 export const GROUP_LABEL = "px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]";
 const ADDON_TOGGLE = `focus-ring w-full flex items-center gap-1 px-3 mt-2 rounded-md text-xs ${RAIL_ITEM} ${RAIL_IDLE} disabled:cursor-default`;
 
-/** Warning pill: the sign + a count only. Excluded from the button name; announced as its description. */
+/** Warning line under the item label: the count in words ("6 need attention", "Not set"). Excluded from the button name; announced as its description. */
 export function RailBadgePill({ badge, descId }: { badge: RailBadge; descId: string }) {
-  // Services keep their shape marker (icon + screen-reader count); Add-ons get the `⚠ n` pill.
-  if (badge.kind === "icon") {
-    return (
-      <span data-testid={badge.testId} className="ml-auto flex items-center">
-        <Icon path={mdiAlertCircleOutline} size={0.7} className="shrink-0 text-[var(--severity-error-fg)]" aria-hidden="true" />
-        <span className="sr-only">{badge.sr}</span>
-      </span>
-    );
-  }
   return (
     <>
-      <span
-        data-testid={badge.testId}
-        aria-hidden="true"
-        className="ml-auto text-[11px] leading-none px-1.5 py-0.5 rounded-full bg-[var(--severity-warning-bg)] text-[var(--severity-warning-fg)] border border-[var(--severity-warning-border)]"
-      >
+      <span data-testid={badge.testId} aria-hidden="true" className="block truncate text-[11px] font-semibold leading-tight text-[var(--severity-warning-fg)]">
         {badge.text}
       </span>
       <span id={descId} aria-hidden="true" className="sr-only">{badge.sr}</span>
@@ -93,7 +81,10 @@ export function SettingsRail({ model, activeKey, dirtyPages, search, searching, 
         ) : (
           <Icon path={item.icon} size={0.65} aria-hidden className="shrink-0" />
         )}
-        <span className="truncate">{item.label}</span>
+        <span className="min-w-0 flex-1 text-left">
+          <span className="block truncate">{item.label}</span>
+          {item.badge && <RailBadgePill badge={item.badge} descId={`${item.badge.testId}-desc`} />}
+        </span>
         {item.off && (
           <span className="text-xs text-[var(--text-secondary)]" data-testid={`nav-promoted-off-${item.pluginId}`}>
             {t("settings.promotedOff", undefined, "off")}
@@ -102,7 +93,6 @@ export function SettingsRail({ model, activeKey, dirtyPages, search, searching, 
         {item.fixture && (
           <span className="text-[11px] text-[var(--text-secondary)]">{t("settings.testFixture", undefined, "Test fixture")}</span>
         )}
-        {item.badge && <RailBadgePill badge={item.badge} descId={`${item.badge.testId}-desc`} />}
         {dirtyPages.has(item.key) && (
           <span
             data-testid={`nav-dirty-${item.key}`}
@@ -118,7 +108,8 @@ export function SettingsRail({ model, activeKey, dirtyPages, search, searching, 
     <nav
       data-testid="settings-nav-rail"
       aria-label={t("common.settings", undefined, "Settings")}
-      className="shrink-0 w-56 flex flex-col gap-2 overflow-y-auto border-r border-[var(--border-primary)] p-2"
+      style={SCROLL_FADE_STYLE}
+      className="shrink-0 w-56 flex flex-col gap-2 overflow-y-auto border-r border-[var(--border-primary)] p-2 pb-10"
     >
       {search}
       {!searching && getStarted && (
