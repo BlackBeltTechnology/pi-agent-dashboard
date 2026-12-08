@@ -109,7 +109,7 @@ async function runIndex(cfg: ResolvedConfig, store: SqliteFtsStore, sources: RRe
   for (const s of sources) {
     const eff = force || sourceGateIsStale(store, cfg, s.id);
     const st = await indexSource(store, { root: s.id, dir: s.dir, kind: s.kind }, indexOptionsFromConfig(cfg, { force: eff, onFirstBatch: eff ? beginForcedSource(store, s.id) : undefined }));
-    if (!st.missing) stampSource(store, cfg, s.id, { generation: st.generation });
+    if (!st.missing) stampSource(store, cfg, s.id);
     scanned += st.scanned; changed += st.changed; deleted += st.deleted; chunks += st.chunks;
   }
   stampPass(store, cfg);
@@ -186,7 +186,7 @@ function filePort(file: string, cwd: string): ModelPort | string {
 }
 
 /** annotate / ontology / okf — none of these open the docs store for search. Returns the exit code. */
-async function runKbPlane(cmd: string, flags: Flags, cfg: ResolvedConfig, sources: RResolvedSource[]): Promise<number> {
+async function runKbPlane(cmd: string, flags: Flags, cfg: ResolvedConfig, sources: RResolvedSource[], annotatePort?: ModelPort): Promise<number> {
   const srcs = sources.map((s) => ({ id: s.id, dir: s.dir, kind: s.kind }));
   const args = flags._.slice(1);
   const env: AnnotateEnv = { cfg, sources: srcs };
@@ -194,14 +194,7 @@ async function runKbPlane(cmd: string, flags: Flags, cfg: ResolvedConfig, source
     const first = args[0];
     if (first === "approve" || first === "reject") return (await runReview(env, first, args.slice(1), { term: typeof flags.term === "string" ? flags.term : undefined })).code;
     if (flags.okf) return (await runOkf(env, args)).code;
-    if (typeof flags.candidates === "string") {
-      const port = filePort(flags.candidates, cfg.cwd);
-      if (typeof port === "string") {
-        console.error(`kb annotate: --candidates ${flags.candidates}: ${port}`);
-        return 2;
-      }
-      env.port = port;
-    }
+    env.port = annotatePort;
     const dump = typeof flags["dump-requests"] === "string" ? resolve(cfg.cwd, flags["dump-requests"]) : undefined;
     return (
       await runAnnotate(env, args, {
@@ -440,11 +433,28 @@ async function runCmd(cmd: string, flags: Flags): Promise<void> {
     console.error('kb omni-search: omni is disabled — set "omni": { "enabled": true } in .pi/dashboard/knowledge_base.json, then run `kb embed`');
     process.exit(1);
   }
-  // Opt-in gate for the annotator's write paths (generate / --candidates / --dump-requests / --okf): refuse BEFORE
-  // any source is resolved (remote fetch, cache write) or a candidate file is read. approve|reject are human edits.
-  if (cmd === "annotate" && !cfg.annotation.enabled && flags._[1] !== "approve" && flags._[1] !== "reject") {
-    console.log(ANNOTATE_DISABLED);
-    return;
+  // Annotator write paths (generate / --candidates / --dump-requests / --okf) are decided BEFORE any source is
+  // resolved (remote fetch, cache write): disabled → clean no-op; no model (generate without --candidates or
+  // --dump-requests) → exit 2; a bad candidate file → exit 2. approve|reject are human edits, not gated here.
+  let annotatePort: ModelPort | undefined;
+  if (cmd === "annotate" && flags._[1] !== "approve" && flags._[1] !== "reject") {
+    if (!cfg.annotation.enabled) {
+      console.log(ANNOTATE_DISABLED);
+      return;
+    }
+    if (!flags.okf) {
+      if (typeof flags.candidates === "string") {
+        const port = filePort(flags.candidates, cfg.cwd);
+        if (typeof port === "string") {
+          console.error(`kb annotate: --candidates ${flags.candidates}: ${port}`);
+          process.exit(2);
+        }
+        annotatePort = port;
+      } else if (typeof flags["dump-requests"] !== "string") {
+        console.error("kb annotate: no model configured");
+        process.exit(2);
+      }
+    }
   }
   const sources = await sourcesForRun(cfg, flags);
   if (!sources.length && isIndex) { console.error("no sources resolved"); process.exit(2); }
@@ -474,7 +484,7 @@ async function runCmd(cmd: string, flags: Flags): Promise<void> {
     return;
   }
   if (cmd === "annotate" || cmd === "ontology" || cmd === "okf") {
-    const code = await runKbPlane(cmd, flags, cfg, sources);
+    const code = await runKbPlane(cmd, flags, cfg, sources, annotatePort);
     if (code) process.exit(code);
     return;
   }

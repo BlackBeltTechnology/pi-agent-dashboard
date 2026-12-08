@@ -6,7 +6,7 @@
 // failed source stays due. See change: fix-kb-index-integrity (D6).
 import { readFileSync } from "node:fs";
 import { frontmatterConfigHash, type IndexGateConfig, indexOptionsHash } from "./config.js";
-import { readGeneration } from "./ontology.js";
+import { assertSnapshotCurrent, KbPromotionInProgress, type OntologySource } from "./ontology.js";
 import { SCHEMA_VERSION } from "./sqlite-store.js";
 import type { KbStore } from "./types.js";
 
@@ -47,13 +47,34 @@ export function sourceGateIsStale(store: KbStore, cfg: IndexGateConfig, root: st
 }
 
 /** Record that `root` was walked to completion under the current options and engine. */
-export function stampSource(store: KbStore, cfg: IndexGateConfig, root: string, opts: { engine?: string | null; generation?: string | null } = {}): void {
-  // A pass whose ontology generation moved (a promotion finalized meanwhile) is stale: leave its gate unwritten so
-  // the next pass forces the source under the current snapshot.
-  if (opts.generation !== undefined && readGeneration(store) !== opts.generation) return;
-  store.setMeta?.(gateKey(root), gateValue(cfg));
+export function stampSource(store: KbStore, cfg: IndexGateConfig, root: string, opts: { engine?: string | null } = {}): void {
+  // Check-and-stamp in ONE writer transaction: a snapshot that is no longer the on-disk ontology (a promotion or an
+  // out-of-band edit since the pass loaded it) never stamps; the gate stays as it was, so the next pass decides.
+  const src = ontologySourceOf(cfg);
+  const stamp = () => {
+    if (cfg.ontologySnapshot) {
+      try {
+        assertSnapshotCurrent(src, cfg.ontologySnapshot.hash);
+      } catch (e) {
+        if (e instanceof KbPromotionInProgress) return false;
+        throw e;
+      }
+    }
+    store.setMeta?.(gateKey(root), gateValue(cfg));
+    return true;
+  };
+  const ok = store.immediate && src ? store.immediate(stamp) : stamp();
+  if (!ok) return;
   const eng = opts.engine === undefined ? runningEngine() : opts.engine;
   if (eng !== null) store.setMeta?.(engineKey(root), eng);
+}
+
+/** The on-disk ontology a resolved config's snapshot came from, when the config carries it (`ResolvedConfig`). */
+function ontologySourceOf(cfg: IndexGateConfig): OntologySource | undefined {
+  const c = cfg as IndexGateConfig & { ontologyPathAbs?: unknown; ontology?: { imports?: unknown } };
+  if (typeof c.ontologyPathAbs !== "string") return undefined;
+  const imports = Array.isArray(c.ontology?.imports) ? (c.ontology.imports as string[]) : undefined;
+  return { path: c.ontologyPathAbs, imports };
 }
 
 /** For a FORCED pass of `root`: returns the hook that clears its engine record inside the first

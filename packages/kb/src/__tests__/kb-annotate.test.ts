@@ -146,6 +146,30 @@ describe("annotate (D5, D7)", () => {
     expect(candidateShapeError({ entities: [], relations: [] })).toBeNull();
   });
 
+  it("R2-B6 the advertised schema is enforced per field; a bad batch result is reported per file, never thrown", async () => {
+    for (const bad of [
+      { relations: [{ predicate: "kb:dependsOn", object: "[[x]]", confidence: "0.9" }] },
+      { relations: [{ object: "[[x]]" }] },
+      { relations: [{ predicate: "kb:dependsOn", object: "[[x]]", extra: 1 }] },
+      { entities: [{ id: "kb:Component/x", type: "kb:Component", primary: "yes" }] },
+      { entities: [{ id: "kb:Component/x", type: "kb:Component", confidence: 2 }] },
+      { entities: [{ type: "kb:Component" }] },
+    ]) expect(candidateShapeError(bad), JSON.stringify(bad)).not.toBeNull();
+    expect(candidateShapeError({ relations: [{ subject: "<self>", predicate: "kb:dependsOn", object: "[[x]]", confidence: 0.5 }], entities: [{ id: "kb:Component/x", type: "kb:Component", label: "X", confidence: 1, primary: true }] })).toBeNull();
+    const t = tree();
+    t.put("docs/a.md", "# A\n\nBody a.\n");
+    t.put("docs/b.md", "# B\n\nBody b.\n");
+    const cfg = mkProject(t, { annotation: ANN });
+    for (const res of [null, "x", [], { 0: dependsOn() }]) {
+      stderr.length = 0;
+      const port = (async () => res) as unknown as ModelPort;
+      expect((await runAnnotate(envOf(cfg, t, port), [])).code).toBe(0);
+      expect(read(t, "docs/a.md")).toBe("# A\n\nBody a.\n");
+      expect(stderr.join("\n")).toContain("docs/a.md: the model returned no usable result");
+      expect(stderr.join("\n")).toContain("docs/b.md: the model returned no usable result");
+    }
+  });
+
   it("R1-B1 a file edited while the model call is in flight is left alone", async () => {
     const t = tree();
     t.put("docs/a.md", "# A\n\nBody.\n");
@@ -281,14 +305,17 @@ describe("merge-preserving regeneration (§4)", () => {
     expect(block(t, "docs/a.md").relations.map((r) => `${r.predicate}|${r.status}`)).toEqual(["kb:dependsOn|approved", "kb:extends|approved", "kb:owns|proposed"]);
   });
 
-  it("R1-B9 a retained item written at another indentation is re-indented, not rewritten", async () => {
+  it("R1-B9/R2-B5 a retained item written at another indentation keeps its exact bytes; new items follow its columns", async () => {
     const t = tree();
-    const doc = ["---", "kb:", "  relations:", "  - predicate: kb:dependsOn  # keep me", "    object: '[[h]]'", "    status: approved", "---", "# Body", ""].join("\n");
+    const kept = ["  - predicate: kb:dependsOn  # keep me", "    object: '[[h]]'", "    status: approved"];
+    const doc = ["---", "kb:", "  relations:", ...kept, "---", "# Body", ""].join("\n");
     t.put("docs/a.md", doc);
     const cfg = mkProject(t, { annotation: ANN });
     const m = stub({ "docs/a.md": dependsOn("[[n]]") });
     await runAnnotate(envOf(cfg, t, m.port), []);
-    expect(read(t, "docs/a.md")).toContain(["    - predicate: kb:dependsOn  # keep me", "      object: '[[h]]'", "      status: approved"].join("\n"));
+    const out = read(t, "docs/a.md");
+    expect(out).toContain(kept.join("\n"));
+    expect(out).toMatch(/\n {2}- subject: "<self>"\n {4}predicate: "kb:dependsOn"\n {4}object: "\[\[n\]\]"/);
     expect(block(t, "docs/a.md").relations.map((r) => `${r.object}|${r.status}`)).toEqual(["[[h]]|approved", "[[n]]|proposed"]);
   });
 
@@ -326,6 +353,21 @@ describe("review edits (D5)", () => {
   });
 
   for (const action of ["approve", "reject"] as const) {
+    it(`R2-B4 ${action} works on a mixed line-ending file (CRLF fences, LF and CR item lines)`, async () => {
+      const t = tree();
+      const doc = "---\r\nkb:\n  relations:\n    - predicate: kb:dependsOn\r    object: '[[m]]'\n      status: proposed\n      source: llm\r\n    - predicate: kb:dependsOn\n      object: '[[i]]'\n      source: llm\n---\r\n# Body\r\n";
+      const fixed = doc.replace("    object: '[[m]]'", "      object: '[[m]]'");
+      t.put("docs/a.md", fixed);
+      const cfg = mkProject(t, { annotation: ANN });
+      await runReview(envOf(cfg, t), action, ["docs/a.md"]);
+      const to = action === "approve" ? "approved" : "rejected";
+      expect(block(t, "docs/a.md").relations.map((r) => `${r.object}|${r.status}`)).toEqual([`[[m]]|${to}`, `[[i]]|${to}`]);
+      expect(stdout).toContain(`${to} 2 item(s) in 1 file(s)`);
+      const out = read(t, "docs/a.md");
+      expect(out.startsWith("---\r\nkb:\n  relations:\n    - predicate: kb:dependsOn\r")).toBe(true);
+      expect(out.endsWith("---\r\n# Body\r\n")).toBe(true);
+    });
+
     it(`R1-B8 ${action} also flips a quoted \`proposed\` and an implicit (omitted) status, keeping the other bytes`, async () => {
       const t = tree();
       const doc = [
@@ -473,6 +515,17 @@ describe("CLI surface (D6, D7)", () => {
     }
     expect(read(t, "docs/a.md")).toBe(doc);
     expect(existsSync(cfg.cacheDirAbs)).toBe(false);
+  });
+
+  it("R2-B10 enabled without a model: exit 2 before any source is resolved", () => {
+    const t = tree();
+    t.put("docs/a.md", "# A\n\nBody.\n");
+    const cfg = mkProject(t, { sources: ["docs", "git:https://127.0.0.1:9/nope.git"], annotation: ANN });
+    const r = cli(t, ["annotate", "docs/a.md"]);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toBe("kb annotate: no model configured\n");
+    expect(existsSync(cfg.cacheDirAbs)).toBe(false);
+    expect(read(t, "docs/a.md")).toBe("# A\n\nBody.\n");
   });
 
   it("R1-B12 a malformed candidate file exits 2 before any write", () => {

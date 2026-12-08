@@ -1,14 +1,14 @@
 // Indexer: walk a filesystem source, layered mtime→sha256 change detection,
 // structural chunking, Tier-1 graph extraction, transactional upsert (design §5).
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
 import { chunkAsciiDoc } from "./adoc-chunker.js";
 import { chunkMarkdown } from "./chunker.js";
 import { buildMeta, buildProperties, DEFAULT_FACET_KEYS, DEFAULT_SEARCHABLE_KEYS, type FacetKeyConfig, textOutsideKb } from "./frontmatter.js";
 import { type GitignoreMatcher, loadGitignoreMatcherForTargets, loadGitignoreMatcherYielding } from "./gitignore.js";
 import { emitKbPlane, normalizeLink } from "./kb-emit.js";
-import { assertNoStalePromotion, KbPromotionInProgress, loadOntology, Ontology, type OntologySnapshot, readGeneration } from "./ontology.js";
+import { assertNoStalePromotion, assertSnapshotCurrent, loadOntology, Ontology, type OntologySnapshot, type OntologySource } from "./ontology.js";
 import type { DocType, KbStore } from "./types.js";
 
 export interface IndexSource {
@@ -53,6 +53,8 @@ export interface IndexOptions {
    *  the promote checkpoint at pass start and per batch). Absent → the shipped default ontology.
    *  See change: add-kb-semantic-annotation-plane (D2). */
   ontology?: OntologySnapshot;
+  /** Where `ontology` was loaded from: each batch verifies the snapshot is still the on-disk ontology. */
+  ontologySource?: OntologySource;
   /** Sink for `kb index: ignored/rejected kb: …` diagnostics (default: `console.warn` → stderr). */
   diagnostics?: (line: string) => void;
   /** Files per committed batch (default {@link YIELD_EVERY}). Test seam for abort/progress boundaries. */
@@ -72,8 +74,6 @@ export interface IndexStats {
   chunks: number;
   parseFailures?: number; // files whose frontmatter block was present but did not parse
   missing?: boolean; // source dir did not exist → skipped (degrade, not abort)
-  /** Ontology generation captured at pass start; pass it to `stampSource` so a stale pass is never stamped. */
-  generation?: string | null;
 }
 
 const sha = (s: string | Buffer) => createHash("sha256").update(s).digest("hex");
@@ -185,8 +185,6 @@ interface PassCtx {
   onto: Ontology;
   diag: (line: string) => void;
   stats: IndexStats;
-  /** Ontology generation at pass start (`readGeneration`). */
-  generation: string | null;
 }
 
 let defaultSnapshot: OntologySnapshot | undefined;
@@ -311,13 +309,12 @@ function indexOneFile(ctx: PassCtx, abs: string, rel: string, force: boolean): "
 function checkPromotion(ctx: PassCtx): void {
   if (!ctx.opts.ontology) return;
   assertNoStalePromotion(ctx.store, ctx.opts.ontology.hash);
-  // A promotion finalized since this pass started (even one whose checkpoint is already gone): this pass's
-  // snapshot is stale, so no further batch may write.
-  if (readGeneration(ctx.store) !== ctx.generation) throw new KbPromotionInProgress();
+  // Runs inside the batch's IMMEDIATE transaction: the pass's snapshot must still be the on-disk ontology. A
+  // promotion that started (and maybe finished) since the snapshot was loaded rewrote the file, so it aborts here.
+  assertSnapshotCurrent(ctx.opts.ontologySource, ctx.opts.ontology.hash);
 }
 
 export async function indexSource(store: KbStore, src: IndexSource, opts: IndexOptions = {}): Promise<IndexStats> {
-  const generation = readGeneration(store); // captured before the walk awaits
   // A configured source whose dir is absent degrades to skip-with-warning rather
   // than throwing ENOENT mid-walk. A partial source set still indexes what exists.
   // See change: harden-kb-index-failure-atomicity.
@@ -343,8 +340,8 @@ export async function indexSource(store: KbStore, src: IndexSource, opts: IndexO
   // reaches the per-file check, so the deletion sweep below would otherwise run and report success.
   if (opts.signal?.aborted) throw new KbIndexAborted();
 
-  const stats: IndexStats = { scanned: files.length, changed: 0, deleted: 0, chunks: 0, generation };
-  const ctx: PassCtx = { store, src, opts, includeSourceMd, onto: ontologyOf(opts), diag: opts.diagnostics ?? ((l) => console.warn(l)), stats, generation };
+  const stats: IndexStats = { scanned: files.length, changed: 0, deleted: 0, chunks: 0 };
+  const ctx: PassCtx = { store, src, opts, includeSourceMd, onto: ontologyOf(opts), diag: opts.diagnostics ?? ((l) => console.warn(l)), stats };
   const live = new Set<string>();
 
   // Batched transaction: commit + yield every YIELD_EVERY files so the walk does
@@ -416,16 +413,40 @@ export async function indexSource(store: KbStore, src: IndexSource, opts: IndexO
  *  non-target path. Honours `signal` / `onProgress` like `indexSource`. See change:
  *  add-kb-semantic-annotation-plane (design §10 D2). */
 export async function reindexSelected(store: KbStore, src: IndexSource, rels: string[], opts: IndexOptions = {}): Promise<IndexStats> {
-  const generation = readGeneration(store);
-  const stats: IndexStats = { scanned: rels.length, changed: 0, deleted: 0, chunks: 0, generation };
+  const stats: IndexStats = { scanned: rels.length, changed: 0, deleted: 0, chunks: 0 };
   if (!existsSync(src.dir)) {
     console.warn(`kb index: source directory does not exist, skipping: ${src.dir}`);
     return { ...stats, missing: true };
   }
   const includeSourceMd = opts.includeSourceMarkdown !== false;
   const relOk = makeRelFilter(src, opts);
-  // Only the ignore rules on the targets' own ancestor chains are loaded: the source is never enumerated.
-  const gi = opts.respectGitignore === false ? undefined : loadGitignoreMatcherForTargets(src.dir, rels, { cwd: opts.cwd, prune: (rel) => DEFAULT_EXCLUDE.test(rel) });
+  // `rels` may come from a durable checkpoint: a traversal / absolute path is never read.
+  const safe = (rel: string) => rel !== "" && !isAbsolute(rel) && !rel.split(/[\\/]/).includes("..");
+  // The walk never descends a symlinked directory (Dirent.isDirectory() is false for it), so a target is reachable
+  // only through REAL directories: checked with lstat, memoized per ancestor, before any rule or file is read.
+  const realDir = new Map<string, boolean>();
+  const chainOk = (rel: string): boolean => {
+    const parts = rel.split("/");
+    for (let i = 1; i < parts.length; i++) {
+      const d = parts.slice(0, i).join("/");
+      let ok = realDir.get(d);
+      if (ok === undefined) {
+        try {
+          const st = lstatSync(join(src.dir, d));
+          ok = st.isDirectory() && !st.isSymbolicLink();
+        } catch {
+          ok = false;
+        }
+        realDir.set(d, ok);
+      }
+      if (!ok) return false;
+    }
+    return true;
+  };
+  const reachable = rels.filter((r) => safe(r) && chainOk(r));
+  // Only the ignore rules on the reachable targets' own ancestor chains are loaded: the source is never enumerated.
+  const gi = opts.respectGitignore === false ? undefined : loadGitignoreMatcherForTargets(src.dir, reachable, { cwd: opts.cwd, prune: (rel) => DEFAULT_EXCLUDE.test(rel) });
+  const isReachable = new Set(reachable);
   /** Would the walk have visited `rel`? (exclude regex, extension, ignored ancestor dir / file, filters) */
   const walked = (rel: string): boolean => {
     if (DEFAULT_EXCLUDE.test(rel) || !SELECTABLE_RE.test(rel.split("/").pop() ?? "")) return false;
@@ -437,7 +458,7 @@ export async function reindexSelected(store: KbStore, src: IndexSource, rels: st
     return relOk(rel);
   };
   if (opts.signal?.aborted) throw new KbIndexAborted();
-  const ctx: PassCtx = { store, src, opts, includeSourceMd, onto: ontologyOf(opts), diag: opts.diagnostics ?? ((l) => console.warn(l)), stats, generation };
+  const ctx: PassCtx = { store, src, opts, includeSourceMd, onto: ontologyOf(opts), diag: opts.diagnostics ?? ((l) => console.warn(l)), stats };
   const batch = opts.batchSize && opts.batchSize > 0 ? opts.batchSize : YIELD_EVERY;
   let sinceYield = 0;
   let lastYield = performance.now();
@@ -469,9 +490,7 @@ export async function reindexSelected(store: KbStore, src: IndexSource, rels: st
       done++;
       opts.heartbeat?.();
       const abs = join(src.dir, rel);
-      // `rels` may come from a durable checkpoint: a traversal / absolute path is never read.
-      const safe = rel !== "" && !isAbsolute(rel) && !rel.split(/[\\/]/).includes("..");
-      const r = safe && walked(rel) ? indexOneFile(ctx, abs, rel, true) : "vanished";
+      const r = isReachable.has(rel) && walked(rel) ? indexOneFile(ctx, abs, rel, true) : "vanished";
       if (r === "vanished") {
         store.deleteByPath(src.root, rel);
         store.demoteNode?.(rel);

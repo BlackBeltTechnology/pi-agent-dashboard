@@ -135,7 +135,7 @@ async function indexInPlace(cfg: ReturnType<typeof loadConfig>, sources: Reindex
           indexOptionsFromConfig(cfg, { force, onFirstBatch: force ? beginForcedSource(store, x.id) : undefined, signal, onProgress: hooks.onProgress }),
         );
         if (signal?.aborted) throw new KbIndexAborted(); // a cancel that landed as the walk returned: never record ok / stamp
-        if (!stats.missing) stampSource(store, cfg, x.id, { generation: stats.generation });
+        if (!stats.missing) stampSource(store, cfg, x.id);
         changed += stats.changed;
         outcomes.push(okOutcome(x));
         log?.info(`[kb-plugin] source ok ref=${x.ref} kind=${x.kind} ms=${Date.now() - x.started}`);

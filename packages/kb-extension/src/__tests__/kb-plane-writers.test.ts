@@ -89,6 +89,29 @@ describe("warm writer refresh (R1-B3)", () => {
   });
 });
 
+describe("warm writer, changed db path (R2-B2)", () => {
+  it("R2-B2 a dbPath change between triggers evicts the warm handle and indexes into the new db under the new ontology", async () => {
+    const dir = project(true);
+    const st = createReindexState();
+    try {
+      await reindexNow(st, dir);
+      await reindexNow(st, dir); // warm
+      const def = JSON.parse(readFileSync(fileURLToPath(new URL("../../../kb/ontology/ontology.default.json", import.meta.url)), "utf8"));
+      def.version = `${def.version}.1`;
+      def.predicates["schema:isPartOf"] = { source: "llm", domain: "*", range: "*" };
+      mkdirSync(join(dir, ".pi/dashboard/kb-ontology"), { recursive: true });
+      writeFileSync(join(dir, ".pi/dashboard/kb-ontology/ontology.json"), JSON.stringify(def));
+      writeFileSync(join(dir, ".pi/dashboard/knowledge_base.json"), JSON.stringify({ sources: [{ kind: "filesystem", ref: "docs" }], dbPath: ".pi/dashboard/kb/second.db" }));
+      await reindexNow(st, dir);
+      const second = join(dir, ".pi/dashboard/kb/second.db");
+      expect(graph(second).edges.filter((e) => e.rel === "schema:isPartOf")).toHaveLength(1);
+      expect(st.kb.get(dir)?.cfg.dbAbsPath).not.toBe(dbOf(dir)); // the old handle was evicted
+    } finally {
+      closeKb(st);
+    }
+  });
+});
+
 describe("search and fetch unchanged (E70)", () => {
   it("E70 posted search opts are cloneable with the pre-change key set; hits and fetch markers equal a stripped twin's", async () => {
     const withKb = project(true);

@@ -272,13 +272,7 @@ async function buildFirstIndex(state: ReindexState, cwd: string): Promise<Reinde
  *  gate record stays unwritten so the next pass forces it again. The first failure is rethrown
  *  after the loop so the pass still counts as failed (never as completed). */
 async function reindexExisting(state: ReindexState, cwd: string, kb: { store: SqliteFtsStore; cfg: ResolvedConfig }): Promise<ReindexResult> {
-  const { store } = kb;
-  // Config (and with it the effective ontology snapshot) is resolved ONCE PER PASS, never reused from the warm
-  // handle: an out-of-band ontology edit or a finished promotion must reach the next trigger. The db handle is
-  // kept; a changed dbPath keeps the handle's own config (the next open picks the new path up).
-  const fresh = loadConfig(cwd);
-  if (fresh.dbAbsPath === kb.cfg.dbAbsPath) kb.cfg = fresh;
-  const cfg = kb.cfg;
+  const { store, cfg } = kb;
   let changed = 0, chunks = 0;
   let failure: unknown;
   // Finish a promotion interrupted after its checkpoint committed before any other write (design D2). A stale
@@ -288,7 +282,7 @@ async function reindexExisting(state: ReindexState, cwd: string, kb: { store: Sq
     try {
       const force = sourceGateIsStale(store, cfg, s.id);
       const st = await indexSource(store, { root: s.id, dir: s.dir }, indexOptionsFromConfig(cfg, { force, onFirstBatch: force ? beginForcedSource(store, s.id) : undefined }));
-      if (!st.missing) stampSource(store, cfg, s.id, { generation: st.generation });
+      if (!st.missing) stampSource(store, cfg, s.id);
       changed += st.changed; chunks += st.chunks;
     } catch (e) {
       failure ??= e;
@@ -324,7 +318,18 @@ export function reindexNow(state: ReindexState, cwd: string): Promise<{ changed:
   const existing = state.inflight.get(cwd);
   if (existing) return existing;
   const p = (async () => {
-    const kb = getKb(state, cwd);
+    let kb = getKb(state, cwd);
+    if (kb) {
+      // Config (and with it the effective ontology snapshot) is resolved ONCE PER PASS, never reused from the warm
+      // handle: an out-of-band ontology edit or a finished promotion must reach this trigger. Same db → keep the
+      // handle, refresh its config; a changed dbPath → evict the old handle and open (or first-build) the new one.
+      const fresh = loadConfig(cwd);
+      if (fresh.dbAbsPath === kb.cfg.dbAbsPath) kb.cfg = fresh;
+      else {
+        closeKbForCwd(state, cwd);
+        kb = getKb(state, cwd);
+      }
+    }
     return kb ? reindexExisting(state, cwd, kb) : buildFirstIndex(state, cwd);
   })().finally(() => {
     if (state.inflight.get(cwd) === p) state.inflight.delete(cwd);

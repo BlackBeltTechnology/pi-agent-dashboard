@@ -49,6 +49,7 @@ export const CANDIDATE_SCHEMA = {
       type: "array",
       items: {
         type: "object",
+        additionalProperties: false,
         required: ["id", "type"],
         properties: { id: { type: "string" }, type: { type: "string" }, label: { type: "string" }, confidence: { type: "number", minimum: 0, maximum: 1 }, primary: { type: "boolean" } },
       },
@@ -57,6 +58,7 @@ export const CANDIDATE_SCHEMA = {
       type: "array",
       items: {
         type: "object",
+        additionalProperties: false,
         required: ["predicate", "object"],
         properties: { subject: { type: "string" }, predicate: { type: "string" }, object: { type: "string" }, confidence: { type: "number", minimum: 0, maximum: 1 } },
       },
@@ -66,8 +68,23 @@ export const CANDIDATE_SCHEMA = {
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** Runtime envelope check of one answer: `null` = the shape is usable, else why not. Field VALUES are judged
- *  item by item by `validateCandidate` (an odd item is dropped, never fatal). */
+type FieldSchema = { type: "string" | "number" | "boolean"; minimum?: number; maximum?: number };
+type ItemSchema = { required: readonly string[]; properties: Record<string, FieldSchema> };
+
+/** One value against its field schema: `null` = ok, else why not. */
+function fieldError(v: unknown, f: FieldSchema): string | null {
+  if (f.type === "number") {
+    if (typeof v !== "number" || !Number.isFinite(v)) return "must be a number";
+    if ((f.minimum !== undefined && v < f.minimum) || (f.maximum !== undefined && v > f.maximum)) return `must be in [${f.minimum}, ${f.maximum}]`;
+    return null;
+  }
+  return typeof v === f.type ? null : `must be a ${f.type}`;
+}
+
+/** Runtime check of one answer against `CANDIDATE_SCHEMA` (the exact schema every request advertises): object
+ *  envelope, array collections, object items with only the declared fields, required fields present, every field
+ *  of its declared type and range. `null` = conforming, else the first violation. The SEMANTIC checks (CURIE
+ *  shape, whitelist, tier, confidence threshold) stay in `validateCandidate`, which drops an item, never a file. */
 export function candidateShapeError(c: unknown): string | null {
   if (!isObj(c)) return "the answer must be a JSON object";
   for (const k of Object.keys(c)) if (k !== "entities" && k !== "relations") return `unknown field "${k}"`;
@@ -75,7 +92,18 @@ export function candidateShapeError(c: unknown): string | null {
     const v = c[k];
     if (v === undefined) continue;
     if (!Array.isArray(v)) return `${k} must be an array`;
-    if (v.some((it) => !isObj(it))) return `every ${k} item must be an object`;
+    const sch = CANDIDATE_SCHEMA.properties[k].items as unknown as ItemSchema;
+    for (let i = 0; i < v.length; i++) {
+      const it = v[i];
+      if (!isObj(it)) return `every ${k} item must be an object`;
+      for (const f of Object.keys(it)) if (!Object.hasOwn(sch.properties, f)) return `${k}[${i}]: unknown field "${f}"`;
+      for (const f of sch.required) if (it[f] === undefined) return `${k}[${i}]: missing required field "${f}"`;
+      for (const [f, fs] of Object.entries(sch.properties)) {
+        if (it[f] === undefined) continue;
+        const e = fieldError(it[f], fs);
+        if (e) return `${k}[${i}].${f} ${e}`;
+      }
+    }
   }
   return null;
 }
@@ -363,7 +391,9 @@ export async function runAnnotate(env: AnnotateEnv, args: string[], opts: { forc
     const batch = jobs.slice(i, i + size);
     const reqs: AnnotateRequest[] = batch.map(requestOf);
     calls++;
-    const res = await port(reqs);
+    const raw: unknown = await port(reqs);
+    // The port's own result is untrusted too: anything but an array yields "no usable result" for every file.
+    const res: unknown[] = Array.isArray(raw) ? raw : [];
     for (let k = 0; k < batch.length; k++) {
       const j = batch[k];
       const c = res[k];

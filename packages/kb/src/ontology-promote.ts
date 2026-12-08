@@ -8,7 +8,6 @@ import { dropGate, restampGates, runningEngine } from "./index-gate.js";
 import { type IndexOptions, type IndexSource, reindexSelected } from "./indexer.js";
 import {
   assertNoStalePromotion,
-  bumpGeneration,
   bumpVersion,
   hashTerms,
   KbPromotionInProgress,
@@ -16,6 +15,7 @@ import {
   mergeOntology,
   type OntologyFile,
   type OntologySnapshot,
+  PROMOTE_CLEANUP_KEY,
   PROMOTE_KEY,
   type PromoteCheckpoint,
   readCheckpoint,
@@ -27,6 +27,8 @@ import type { KbStore } from "./types.js";
 export interface PromoteDeps {
   /** Test seam: runs right after the checkpoint transaction commits (X2 throws here). */
   afterCheckpoint?: () => void | Promise<void>;
+  /** Test seam: runs right after the finalize transaction commits, before the queue cleanup (R2-B9 throws here). */
+  afterFinalize?: () => void;
   signal?: AbortSignal;
   onProgress?: IndexOptions["onProgress"];
   diagnostics?: (line: string) => void;
@@ -46,6 +48,7 @@ function indexOptsFor(cfg: ResolvedConfig, snap: OntologySnapshot, deps: Promote
     respectGitignore: cfg.respectGitignore,
     cwd: cfg.cwd,
     ontology: snap,
+    ontologySource: { path: cfg.ontologyPathAbs, imports: cfg.ontology.imports },
     signal: deps.signal,
     onProgress: deps.onProgress,
     diagnostics: deps.diagnostics,
@@ -62,7 +65,7 @@ function storeBehindEngine(store: KbStore, sources: Src[]): boolean {
 /** Steps 4–5 of a promotion for checkpoint `cp`: re-chunk the targets of each resolved root under the `next`
  *  snapshot, then restamp gates + clear the checkpoint in one transaction. Idempotent (a pure function of file
  *  + snapshot), so it also resumes an interrupted promotion. Returns the files re-indexed. */
-async function completeCheckpoint(store: SqliteFtsStore, cp: PromoteCheckpoint, next: OntologySnapshot, ctx: { sources: Src[]; indexOpts: IndexOptions; gate: IndexGateConfig; prevGate: IndexGateConfig; queuePath: string | null }): Promise<number> {
+async function completeCheckpoint(store: SqliteFtsStore, cp: PromoteCheckpoint, next: OntologySnapshot, ctx: { sources: Src[]; indexOpts: IndexOptions; gate: IndexGateConfig; prevGate: IndexGateConfig; queuePath: string | null; afterFinalize?: () => void }): Promise<number> {
   const byRoot = new Map<string, string[]>();
   for (const t of cp.targets) (byRoot.get(t.root) ?? byRoot.set(t.root, []).get(t.root)!).push(t.path);
   let reindexed = 0;
@@ -92,25 +95,57 @@ async function completeCheckpoint(store: SqliteFtsStore, cp: PromoteCheckpoint, 
     if (!(e instanceof KbPromotionInProgress)) throw e;
     return reindexed;
   }
-  finalizeCheckpoint(store, cp, ctx.prevGate, ctx.gate);
+  if (!finalizeCheckpoint(store, cp, ctx.prevGate, ctx.gate)) return reindexed;
+  ctx.afterFinalize?.();
   // The queue path is the project's own, never the checkpoint's (a durable record is not a write authority).
-  if (ctx.queuePath) dequeue(ctx.queuePath, cp.curie);
+  finishCleanup(store, ctx.queuePath);
   return reindexed;
 }
 
-function finalizeCheckpoint(store: SqliteFtsStore, cp: PromoteCheckpoint, prevGate: IndexGateConfig, gate: IndexGateConfig): void {
+/** Phase 2 of a promotion: remove the promoted term from the project queue, then clear the durable cleanup record.
+ *  A queue that is not this project's real file is never written (the record is dropped: nothing to resume); any
+ *  other failure keeps the record so the next docs writer retries. Never throws. */
+function finishCleanup(store: SqliteFtsStore, queuePath: string | null, diag: (l: string) => void = (l) => console.warn(l)): void {
+  const raw = store.getMeta(PROMOTE_CLEANUP_KEY);
+  if (!raw || !queuePath) return;
+  let curie: unknown;
+  try {
+    curie = (JSON.parse(raw) as { curie?: unknown }).curie;
+  } catch {
+    curie = undefined;
+  }
+  try {
+    if (typeof curie === "string") dequeue(queuePath, curie);
+  } catch (e) {
+    const msg = (e as Error).message;
+    if (!/review queue must be/.test(msg)) {
+      diag(`kb ontology: queue cleanup deferred (${msg})`);
+      return;
+    }
+    diag(`kb ontology: queue cleanup skipped (${msg})`);
+  }
   store.immediate(() => {
+    if (store.getMeta(PROMOTE_CLEANUP_KEY) === raw) store.deleteMeta(PROMOTE_CLEANUP_KEY);
+  });
+}
+
+/** Phase 1 commit: restamp gates, replace the checkpoint by the cleanup record. False = finished elsewhere. */
+function finalizeCheckpoint(store: SqliteFtsStore, cp: PromoteCheckpoint, prevGate: IndexGateConfig, gate: IndexGateConfig): boolean {
+  return store.immediate(() => {
     const cur = readCheckpoint(store);
-    if (!cur || cur.curie !== cp.curie || cur.next !== cp.next) return; // finished (or superseded) elsewhere
+    if (!cur || cur.curie !== cp.curie || cur.next !== cp.next) return false; // finished (or superseded) elsewhere
     restampGates(store, prevGate, gate);
     store.deleteMeta(PROMOTE_KEY);
-    bumpGeneration(store); // every pass that started before this point is now stale (see indexer checkPromotion)
+    store.setMeta(PROMOTE_CLEANUP_KEY, JSON.stringify({ curie: cp.curie }));
+    return true;
   });
 }
 
 /** Pass-start hook for every docs writer: finish a pending promotion whose `next` snapshot is the one the
  *  writer loaded. A stale (`prev`) snapshot is refused by the per-batch guard; any other hash clears it. */
 export async function resumePendingPromotion(store: SqliteFtsStore, ctx: { sources: Src[]; indexOpts: IndexOptions; gate: IndexGateConfig | undefined }): Promise<number | null> {
+  // A finalized promotion whose queue cleanup was interrupted: finish it (no rows involved).
+  finishCleanup(store, ctx.indexOpts.cwd ? projectQueuePath(ctx.indexOpts.cwd) : null, ctx.indexOpts.diagnostics);
   const cp = readCheckpoint(store);
   const snap = ctx.indexOpts.ontology;
   if (!cp || !snap || !ctx.gate) return null;
@@ -190,7 +225,7 @@ export async function promoteTerm(cfg: ResolvedConfig, curie: string, sources: S
       }
       const cp = mine as unknown as PromoteCheckpoint;
       await deps.afterCheckpoint?.();
-      const n = await completeCheckpoint(store, cp, next, { sources, indexOpts: indexOptsFor(cfg, next, deps), gate: gateOf(cfg, next), prevGate: gateOf(cfg, prev), queuePath });
+      const n = await completeCheckpoint(store, cp, next, { sources, indexOpts: indexOptsFor(cfg, next, deps), gate: gateOf(cfg, next), prevGate: gateOf(cfg, prev), queuePath, afterFinalize: deps.afterFinalize });
       return `promoted ${curie}: re-indexed ${n} file(s)`;
     }
   } finally {

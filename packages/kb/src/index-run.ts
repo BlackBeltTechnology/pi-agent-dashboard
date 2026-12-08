@@ -377,7 +377,7 @@ async function walkOne(store: SqliteFtsStore, opts: RunIndexAtomicOpts, s: Atomi
   const onFirstBatch = force && gate ? beginForcedSource(store, s.id) : undefined;
   const st = await indexSource(store, { root: s.id, dir: s.dir, kind: s.kind }, { ...indexOpts, force, heartbeat, onFirstBatch });
   // A skipped (missing) source is not stamped, so it stays due.
-  if (gate && !st.missing) stampSource(store, gate, s.id, { generation: st.generation });
+  if (gate && !st.missing) stampSource(store, gate, s.id);
   return st;
 }
 

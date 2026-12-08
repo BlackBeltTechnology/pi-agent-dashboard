@@ -331,6 +331,7 @@ export function indexOptionsFromConfig(cfg: ResolvedConfig, overrides: Partial<I
     respectGitignore: cfg.respectGitignore,
     cwd: cfg.cwd,
     ontology: cfg.ontologySnapshot,
+    ontologySource: { path: cfg.ontologyPathAbs, imports: cfg.ontology.imports },
     ...overrides,
   };
 }

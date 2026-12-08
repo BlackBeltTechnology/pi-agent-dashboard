@@ -2,8 +2,8 @@
 // open-world review queue `review-queue.jsonl` (append-dedup by CURIE). Pure file I/O, no store.
 // See change: add-kb-semantic-annotation-plane (design §5, §10 D2).
 import { randomBytes } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, resolve, sep } from "node:path";
+import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { CURIE_RE, defaultOntologyFile, type OntologyFile } from "./ontology.js";
 
 const QUEUE_FILE = "review-queue.jsonl";
@@ -118,24 +118,70 @@ function writeLines(qpath: string, entries: QueueEntry[]): void {
 
 export const readQueue = readLines;
 
-/** Record that `file` cites the unknown `curie`: one line per CURIE, files accumulated. Returns whether anything changed. */
-export function enqueueUnknown(qpath: string, curie: string, kind: VocabKind, file: string): boolean {
-  const q = readLines(qpath);
-  const hit = q.find((e) => e.curie === curie);
-  if (hit) {
-    if (hit.files.includes(file)) return false;
-    hit.files.push(file);
-    hit.files.sort();
-  } else q.push({ curie, kind, files: [file] });
-  writeLines(qpath, q);
-  return true;
+/** A queue path may be written only when it is already canonical (no symlinked component, not a symlink itself) and
+ *  is named `review-queue.jsonl`: `projectQueuePath` builds it from the REAL cwd, so any symlink on the way
+ *  (e.g. `.pi/dashboard/kb-ontology` → elsewhere) makes the canonical form differ and the write is refused. */
+function assertQueueWritable(qpath: string): void {
+  if (basename(qpath) !== QUEUE_FILE || canonical(qpath) !== resolve(qpath) || isSymlink(qpath)) {
+    throw new Error(`kb ontology: review queue must be a real file under .pi/dashboard/kb-ontology/ of this project (got ${qpath})`);
+  }
 }
 
-/** Remove a CURIE's line (promote / reject). Callers pass a project-derived queue path (`projectQueuePath`);
- *  the name check is a second fence. */
+const LOCK_STALE_MS = 10_000;
+const LOCK_WAIT_MS = 5_000;
+const sleepSync = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+/** Cross-process mutual exclusion for the queue's read-modify-write: an `O_EXCL` lock file next to the queue. A
+ *  lock older than LOCK_STALE_MS (a crashed holder) is broken; waiting longer than LOCK_WAIT_MS throws. */
+function withQueueLock<T>(qpath: string, fn: () => T): T {
+  mkdirSync(dirname(qpath), { recursive: true });
+  const lock = `${qpath}.lock`;
+  const deadline = Date.now() + LOCK_WAIT_MS;
+  for (let wait = 2; ; wait = Math.min(wait * 2, 50)) {
+    try {
+      closeSync(openSync(lock, "wx"));
+      break;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+      try {
+        if (Date.now() - statSync(lock).mtimeMs > LOCK_STALE_MS) rmSync(lock, { force: true });
+      } catch {
+        /* released meanwhile */
+      }
+      if (Date.now() > deadline) throw new Error(`kb ontology: review queue is locked (${lock}); retry`);
+      sleepSync(wait);
+    }
+  }
+  try {
+    return fn();
+  } finally {
+    rmSync(lock, { force: true });
+  }
+}
+
+/** Record that `file` cites the unknown `curie`: one line per CURIE, files accumulated. Returns whether anything changed. */
+export function enqueueUnknown(qpath: string, curie: string, kind: VocabKind, file: string): boolean {
+  assertQueueWritable(qpath);
+  return withQueueLock(qpath, () => {
+    const q = readLines(qpath);
+    const hit = q.find((e) => e.curie === curie);
+    if (hit) {
+      if (hit.files.includes(file)) return false;
+      hit.files.push(file);
+      hit.files.sort();
+    } else q.push({ curie, kind, files: [file] });
+    writeLines(qpath, q);
+    return true;
+  });
+}
+
+/** Remove a CURIE's line (promote / reject). The queue path must be canonical (see `assertQueueWritable`). */
 export function dequeue(qpath: string, curie: string): void {
-  if (!existsSync(qpath) || !qpath.endsWith(`${sep}${QUEUE_FILE}`)) return;
-  const q = readLines(qpath);
-  const next = q.filter((e) => e.curie !== curie);
-  if (next.length !== q.length) writeLines(qpath, next);
+  assertQueueWritable(qpath);
+  if (!existsSync(qpath)) return;
+  withQueueLock(qpath, () => {
+    const q = readLines(qpath);
+    const next = q.filter((e) => e.curie !== curie);
+    if (next.length !== q.length) writeLines(qpath, next);
+  });
 }

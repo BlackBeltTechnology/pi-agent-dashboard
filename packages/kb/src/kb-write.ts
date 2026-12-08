@@ -6,21 +6,22 @@ import type { KbAnnotationBlock, KbEntity, KbItemSource, KbRelation } from "./ty
 
 const q = (s: string): string => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 
-/** Column of a list item's `-` in the canonical subtree. */
-const DASH_COL = 4;
-
-/** A parsed item's own source lines, shifted so its dash sits at `DASH_COL` (comments/quoting/order kept). */
-function verbatimLines(src: KbItemSource): string[] {
-  const d = DASH_COL - src.dashIndent;
-  return src.raw.map((l) => {
-    if (d >= 0 || l.trim() === "") return d > 0 && l.trim() !== "" ? " ".repeat(d) + l : l;
-    const lead = /^ */.exec(l)?.[0].length ?? 0;
-    return l.slice(Math.min(lead, -d));
-  });
+/** Columns of one list: its `-` and its item keys. */
+interface Cols {
+  dash: number;
+  key: number;
 }
 
-function itemLines(kind: "entity" | "relation", it: KbEntity | KbRelation): string[] {
-  if (it.src?.raw.length) return verbatimLines(it.src); // a retained parsed item stays byte-for-byte
+/** Items of a list are written at ONE dash column (block-list syntax). A retained parsed item fixes it, so retained
+ *  items keep every byte (design §4 "preserved verbatim") and generated items adopt its columns; otherwise the
+ *  canonical 4 / 6. All retained items of a list share their column: they were parsed from that same list. */
+function colsOf(items: ReadonlyArray<KbEntity | KbRelation>): Cols {
+  const kept = items.find((it) => it.src?.raw.length);
+  return kept?.src ? { dash: kept.src.dashIndent, key: kept.src.keyIndent } : { dash: 4, key: 6 };
+}
+
+function itemLines(kind: "entity" | "relation", it: KbEntity | KbRelation, c: Cols): string[] {
+  if (it.src?.raw.length) return [...it.src.raw]; // a retained parsed item stays byte-for-byte
   const pairs: Array<[string, string]> = [];
   if (kind === "entity") {
     const e = it as KbEntity;
@@ -36,45 +37,71 @@ function itemLines(kind: "entity" | "relation", it: KbEntity | KbRelation): stri
   pairs.push(["source", it.source]);
   if (it.pinned !== undefined) pairs.push(["pinned", String(it.pinned)]);
   if (kind === "entity" && (it as KbEntity).primary !== undefined) pairs.push(["primary", String((it as KbEntity).primary)]);
-  return pairs.map(([k, v], i) => `${i === 0 ? "    - " : "      "}${k}: ${v}`);
+  const first = `${" ".repeat(c.dash)}- `;
+  const rest = " ".repeat(Math.max(c.key, first.length));
+  return pairs.map(([k, v], i) => `${i === 0 ? first.padEnd(Math.max(c.key, first.length)) : rest}${k}: ${v}`);
 }
 
-/** Canonical block-style `kb:` subtree (WITHOUT the `kb:` key line), LF-free lines. */
+/** Block-style `kb:` subtree (WITHOUT the `kb:` key line), terminator-free lines. Top-level keys sit at column 2,
+ *  or lower when a retained list's dash column is lower (a list may not sit left of its key). */
 export function serializeKbSubtree(block: KbAnnotationBlock): string[] {
   const out: string[] = [];
+  const ec = colsOf(block.entities);
+  const rc = colsOf(block.relations);
+  const k = Math.min(2, block.entities.length ? ec.dash : 2, block.relations.length ? rc.dash : 2);
+  const pad = " ".repeat(k);
   const a = block.annotator;
   if (a) {
-    out.push("  annotator:");
-    for (const k of ["model", "ontologyVersion", "contentHash", "annotatedAt"] as const) if (typeof a[k] === "string") out.push(`    ${k}: ${q(a[k] as string)}`);
+    out.push(`${pad}annotator:`);
+    for (const key of ["model", "ontologyVersion", "contentHash", "annotatedAt"] as const) if (typeof a[key] === "string") out.push(`${pad}  ${key}: ${q(a[key] as string)}`);
   }
   if (block.entities.length) {
-    out.push("  entities:");
-    for (const e of block.entities) out.push(...itemLines("entity", e));
+    out.push(`${pad}entities:`);
+    for (const e of block.entities) out.push(...itemLines("entity", e, ec));
   }
   if (block.relations.length) {
-    out.push("  relations:");
-    for (const r of block.relations) out.push(...itemLines("relation", r));
+    out.push(`${pad}relations:`);
+    for (const r of block.relations) out.push(...itemLines("relation", r, rc));
   }
   return out;
 }
 
 interface Split {
   bom: string;
+  /** Dominant terminator (the first one found), used for inserted lines. */
   eol: string;
   lines: string[];
+  /** Each line's own terminator (`""` for the last), so mixed CRLF / LF / CR files keep every byte and line
+   *  numbers agree with the parser's (it counts `\r\n`, `\r` and `\n` alike). */
+  eols: string[];
   /** index of the opening `---` (0) and the closing `---`, or -1 when there is no frontmatter block. */
   end: number;
 }
 function split(raw: string): Split {
   const bom = raw.startsWith("\uFEFF") ? "\uFEFF" : "";
   const t = raw.slice(bom.length);
-  const eol = t.includes("\r\n") ? "\r\n" : t.includes("\n") ? "\n" : t.includes("\r") ? "\r" : "\n";
-  const lines = t.split(eol);
+  const lines: string[] = [];
+  const eols: string[] = [];
+  const re = /\r\n|\r|\n/g;
+  let at = 0;
+  for (let m = re.exec(t); m; m = re.exec(t)) {
+    lines.push(t.slice(at, m.index));
+    eols.push(m[0]);
+    at = m.index + m[0].length;
+  }
+  lines.push(t.slice(at));
+  eols.push("");
+  const eol = eols.find((e) => e !== "") ?? "\n";
   let end = -1;
   if (lines[0] === "---") for (let i = 1; i < lines.length; i++) if (lines[i] === "---") { end = i; break; }
-  return { bom, eol, lines, end };
+  return { bom, eol, lines, eols, end };
 }
-const join = (s: Split): string => s.bom + s.lines.join(s.eol);
+const join = (s: Split): string => s.bom + s.lines.map((l, i) => l + s.eols[i]).join("");
+/** Replace `del` lines at `at` by `add` (new lines get the dominant terminator; a line keeps its own). */
+function splice(s: Split, at: number, del: number, add: string[]): void {
+  s.lines.splice(at, del, ...add);
+  s.eols.splice(at, del, ...add.map(() => s.eol));
+}
 const isIndented = (l: string) => /^\s/.test(l);
 
 /** `[start, endExclusive)` of the top-level `kb:` key + its subtree (trailing blank lines excluded), or null. */
@@ -96,11 +123,11 @@ function kbRange(s: Split): [number, number] | null {
  *  frontmatter gains a minimal block at the top. */
 export function replaceKbSubtree(raw: string, subtree: string[]): string {
   const s = split(raw);
-  if (s.end === -1) return `${s.bom}---${s.eol}kb:${s.eol}${subtree.join(s.eol)}${s.eol}---${s.eol}${s.lines.join(s.eol)}`;
+  if (s.end === -1) return `${s.bom}---${s.eol}kb:${s.eol}${subtree.join(s.eol)}${s.eol}---${s.eol}${raw.slice(s.bom.length)}`;
   const r = kbRange(s);
   const block = ["kb:", ...subtree];
-  if (r) s.lines.splice(r[0], r[1] - r[0], ...block);
-  else s.lines.splice(s.end, 0, ...block);
+  if (r) splice(s, r[0], r[1] - r[0], block);
+  else splice(s, s.end, 0, block);
   return join(s);
 }
 
@@ -126,7 +153,7 @@ export function setItemStatuses(raw: string, targets: StatusTarget[], to: "appro
         n++;
       }
     } else if (t.src && t.src.last >= 1 && t.src.last <= s.end) {
-      s.lines.splice(t.src.last, 0, `${" ".repeat(t.src.keyIndent)}status: ${to}`);
+      splice(s, t.src.last, 0, [`${" ".repeat(t.src.keyIndent)}status: ${to}`]);
       n++;
     }
   }
@@ -140,6 +167,6 @@ export function addTopLevelType(raw: string, value: string): { text: string; add
   if (s.end === -1) return { text: raw, added: false };
   for (let i = 1; i < s.end; i++) if (/^type:/.test(s.lines[i])) return { text: raw, added: false };
   const r = kbRange(s);
-  s.lines.splice(r ? r[0] : s.end, 0, `type: ${value}`);
+  splice(s, r ? r[0] : s.end, 0, [`type: ${value}`]);
   return { text: join(s), added: true };
 }

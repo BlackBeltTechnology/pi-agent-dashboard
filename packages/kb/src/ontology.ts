@@ -2,7 +2,7 @@
 // snapshot `{ terms, hash }` that every indexing pass uses. Pure lookups, no LLM.
 // See change: add-kb-semantic-annotation-plane (design §5, §8, §10 D2/D4/D5).
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 
 /** A predicate declaration. `source` is the extraction tier(s): `llm`, `deterministic:lesson`, `regex:*`, `structure:*`. */
 export interface PredicateDecl {
@@ -167,14 +167,33 @@ export interface PromoteCheckpoint {
 }
 type MetaStore = { getMeta?(k: string): string | null; deleteMeta?(k: string): void; setMeta?(k: string, v: string): void };
 
-/** Durable ontology GENERATION: bumped (in the same transaction) every time a promotion finalizes. A pass captures it
- *  at its start and refuses to write a batch, or stamp a gate, once it moved — so a promotion that starts and
- *  finishes between two batches (no checkpoint left to see) still stops an old-snapshot writer. */
-const GENERATION_KEY = "ontology:generation";
-export const readGeneration = (store: MetaStore): string | null => store.getMeta?.(GENERATION_KEY) ?? null;
-export function bumpGeneration(store: MetaStore): void {
-  const n = Number(readGeneration(store) ?? "0");
-  store.setMeta?.(GENERATION_KEY, String((Number.isFinite(n) ? n : 0) + 1));
+/** Durable "promotion finalized, queue entry not yet removed" record: written in the finalize transaction, cleared
+ *  only after the dequeue succeeded, so an interruption between the two is resumed by the next docs writer. */
+export const PROMOTE_CLEANUP_KEY = "ontology:promote-cleanup";
+
+/** Where the effective ontology of a config lives (what `loadConfig` built its snapshot from). */
+export interface OntologySource {
+  path: string;
+  imports?: string[];
+}
+const currentMemo = new Map<string, { sig: string; hash: string }>();
+/** Hash of the ontology as it is ON DISK now (memoized on the file's mtime/size/inode, so a per-batch check is one
+ *  `stat`). Promotion rewrites the file inside its checkpoint transaction, so a pass whose snapshot hash differs
+ *  from this is stale — whether the promotion is still running or already finished. */
+function currentOntologyHash(src: OntologySource): string {
+  let sig = "absent";
+  try {
+    const st = statSync(src.path);
+    sig = `${st.mtimeMs}:${st.size}:${st.ino}`;
+  } catch {
+    /* absent → the shipped default */
+  }
+  const key = `${src.path}\0${(src.imports ?? []).join("\0")}`;
+  const hit = currentMemo.get(key);
+  if (hit && hit.sig === sig) return hit.hash;
+  const hash = loadOntology({ path: src.path, imports: src.imports?.length ? src.imports : undefined }).hash;
+  currentMemo.set(key, { sig, hash });
+  return hash;
 }
 
 export function readCheckpoint(store: MetaStore): PromoteCheckpoint | null {
@@ -190,10 +209,24 @@ export function readCheckpoint(store: MetaStore): PromoteCheckpoint | null {
 
 /** A writer holding a pre-promotion snapshot must not write rows (the promotion is mid-flight). */
 export class KbPromotionInProgress extends Error {
-  constructor() {
-    super("kb index: ontology promotion in progress; retry");
+  constructor(message = "kb index: ontology promotion in progress; retry") {
+    super(message);
     this.name = "KbPromotionInProgress";
   }
+}
+
+/** The pass's frozen snapshot is no longer the on-disk ontology (a promotion ran, or an out-of-band edit). The next
+ *  pass reloads config and retries; a subclass so every `KbPromotionInProgress` handler covers it. */
+class KbOntologyChanged extends KbPromotionInProgress {
+  constructor() {
+    super("kb index: ontology changed during the pass; retry");
+    this.name = "KbOntologyChanged";
+  }
+}
+
+/** Throws `KbOntologyChanged` when `snapshotHash` is not the current on-disk ontology of `src`. */
+export function assertSnapshotCurrent(src: OntologySource | undefined, snapshotHash: string): void {
+  if (src && currentOntologyHash(src) !== snapshotHash) throw new KbOntologyChanged();
 }
 
 /** Called at pass start and inside every batch transaction with the pass's frozen snapshot hash:
