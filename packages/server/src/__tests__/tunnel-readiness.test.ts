@@ -11,15 +11,7 @@
  *  - a predicate can HANG as well as throw, and a 30s exec timeout would
  *    outlive its own 5s tick.
  */
-import type {
-  ProviderEndpoints,
-  ProviderStatus,
-  TunnelEndpoint,
-  TunnelKind,
-  TunnelMode,
-  TunnelProvider,
-  TunnelProviderId,
-} from "@blackbelt-technology/pi-dashboard-shared/tunnel-provider.js";
+import type { TunnelEndpoint } from "@blackbelt-technology/pi-dashboard-shared/tunnel-provider.js";
 import {
   hasAsyncEnrollmentCheck,
   hasLivenessProbe,
@@ -27,33 +19,9 @@ import {
 } from "@blackbelt-technology/pi-dashboard-shared/tunnel-provider.js";
 import { describe, expect, it, vi } from "vitest";
 import { evaluateProvider, evaluateReadiness } from "../tunnel/tunnel-readiness.js";
+import { stub } from "./helpers/tunnel-readiness-kit.js";
 
 const ENDPOINT: TunnelEndpoint = { kind: "public", url: "https://x.shares.zrok.io", tls: true };
-
-/** A provider whose every predicate is injectable. */
-function stub(opts: {
-  id?: TunnelProviderId;
-  kind?: TunnelKind;
-  detectBinary?: () => boolean;
-  isEnrolled?: () => boolean;
-  status?: () => ProviderStatus;
-  probeLive?: () => Promise<TunnelEndpoint[]>;
-  invalidateBinaryCache?: () => void;
-}): TunnelProvider {
-  const p: any = {
-    id: opts.id ?? "zrok",
-    kind: opts.kind ?? "child",
-    supportsMode: (_m: TunnelMode) => true,
-    detectBinary: opts.detectBinary ?? (() => true),
-    isEnrolled: opts.isEnrolled ?? (() => true),
-    status: opts.status ?? (() => ({ active: false, endpoints: [] })),
-    connect: async (): Promise<ProviderEndpoints> => ({ endpoints: [] }),
-    disconnect: async () => {},
-  };
-  if (opts.probeLive) p.probeLive = opts.probeLive;
-  if (opts.invalidateBinaryCache) p.invalidateBinaryCache = opts.invalidateBinaryCache;
-  return p as TunnelProvider;
-}
 
 // ── Truth table (E10–E12) ────────────────────────────────────────────
 describe("readiness truth table", () => {
@@ -183,8 +151,7 @@ describe("a failing predicate degrades only its own provider", () => {
     expect(r.reason).toContain("zrok env unreadable");
   });
 
-  it("X9/P2: a HUNG predicate is bounded and marked stale, not awaited to its exec timeout", async () => {
-    const start = Date.now();
+  it("X9/P2: a HUNG predicate is bounded and marked stale, not awaited to its exec timeout (the 1 s bound is timed in tunnel-readiness.budget.test.ts)", async () => {
     const r = await evaluateProvider(
       stub({ id: "zerotier", isEnrolled: () => new Promise<boolean>(() => {}) as unknown as boolean }),
       { timeoutMs: 40 },
@@ -192,7 +159,6 @@ describe("a failing predicate degrades only its own provider", () => {
     expect(r.state).toBe("not-set");
     expect(r.stale).toBe(true);
     expect(r.reason).toMatch(/timed out/);
-    expect(Date.now() - start).toBeLessThan(1000);
   });
 
   // The bound is only real over a promise the runtime can interleave with the
@@ -250,7 +216,6 @@ describe("a failing predicate degrades only its own provider", () => {
   });
 
   it("X9: one hung provider does not delay or blank the other three", async () => {
-    const start = Date.now();
     const board = await evaluateReadiness(
       [
         stub({ id: "zerotier", detectBinary: () => new Promise<boolean>(() => {}) as unknown as boolean }),
@@ -265,8 +230,7 @@ describe("a failing predicate degrades only its own provider", () => {
     expect(board.find((r) => r.provider === "zrok")?.state).toBe("connected");
     expect(board.find((r) => r.provider === "ngrok")?.state).toBe("not-set");
     expect(board.find((r) => r.provider === "tailscale")?.state).toBe("connected");
-    // Bounded by the slowest ANSWER plus the timeout, not by a 30s exec limit.
-    expect(Date.now() - start).toBeLessThan(1000);
+    // The board settles under the case timeout, not a 30 s exec limit: the hung provider is bounded by `timeoutMs: 40`.
   });
 
   it("a provider that rejects outright still leaves a row rather than rejecting the board", async () => {

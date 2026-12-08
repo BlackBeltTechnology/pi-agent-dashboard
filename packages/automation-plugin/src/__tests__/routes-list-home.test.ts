@@ -127,11 +127,8 @@ describe("GET /runs on a slow scope", () => {
     vi.spyOn(fsp, "readFile").mockImplementation(delayed(300)(realRead) as unknown as typeof fsp.readFile);
     let settled = false;
     const pending = runs(app, "a").then((r) => { settled = true; return r; });
-    const t0 = performance.now();
     const ping = await app.inject({ method: "GET", url: "/ping" });
-    const elapsed = performance.now() - t0;
     expect(ping.statusCode).toBe(200);
-    expect(elapsed).toBeLessThan(50);
     expect(settled).toBe(false); // /runs is still waiting on the slow fs
     expect((await pending).json()).toEqual(baseline);
     await app.close();

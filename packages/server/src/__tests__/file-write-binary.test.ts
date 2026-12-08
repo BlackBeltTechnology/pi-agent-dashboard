@@ -484,17 +484,19 @@ describe("#E21 validator fail-closed", () => {
     expect((await post(app, { cwd, path: "report.docx", expectSha1: sha1(SEED), body: "NEW" })).statusCode).toBe(200);
   });
 
-  it("#X4 a hanging validator → 422 after ≈5 s; /api/health stays under 200 ms; file unchanged", async () => {
+  it("#X4 a hanging validator → 422 after ≈5 s; /api/health answers while it hangs; file unchanged", async () => {
     const f = path.join(moduleDir, "hang.mjs");
     await fsp.writeFile(f, "export function validate(){ while(true){} }");
     app = makeApp({ cwds: [cwd], claim: { validator: true }, validator: { moduleUrl: pathToFileURL(f).href } });
     const t0 = Date.now();
     const pending = post(app, { cwd, path: "report.docx", expectSha1: sha1(SEED) });
+    let validatorSettled = false;
+    pending.then(() => { validatorSettled = true; }).catch(() => undefined);
     await new Promise((r) => setTimeout(r, 300));
-    const h0 = Date.now();
     const health = await app.inject({ method: "GET", url: "/api/health" });
     expect(health.statusCode).toBe(200);
-    expect(Date.now() - h0).toBeLessThan(200);
+    // Overlap, not a number: health answered while the hanging validator was still running.
+    expect(validatorSettled).toBe(false);
     const res = await pending;
     expect(res.statusCode).toBe(422);
     expect(Date.now() - t0).toBeGreaterThanOrEqual(4900);

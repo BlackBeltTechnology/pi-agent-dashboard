@@ -16,7 +16,7 @@ Files in this directory. One row per file. Non-source area (migrated from `docs/
 | `build.sh` | Type-check + build dashboard. Flags: --check-only (tsc --noEmit only), --client-only (Vite build only). Auto-runs npm install if node_modules absent. |
 | `build-runtime-asset.mjs` | Per-platform runtime asset. → see `build-runtime-asset.mjs.AGENTS.md` |
 | `check-advisory-triage.mjs` | → `check-advisory-triage.mjs.AGENTS.md` |
-| `check-budget-assertions.mjs` | Warn-only budget assertion guard (ci.yml `--warn`). → see `check-budget-assertions.mjs.AGENTS.md` |
+| `check-budget-assertions.mjs` | Blocking budget assertion guard (ci.yml, ship-it step 4.4, `npm test` wrapper; `--warn` = diagnostic mode). → see `check-budget-assertions.mjs.AGENTS.md` |
 | `check-budget-lane.mjs` | Blocking budget-lane check (ci.yml + `npm test`). → see `check-budget-lane.mjs.AGENTS.md` |
 | `check-client-sinks.mjs` | Client sink guard. → see `check-client-sinks.mjs.AGENTS.md` |
 | `check-conventions.mjs` | Deterministic half of the ship gate, run by `ship-it` step 4.4. → see `check-conventions.mjs.AGENTS.md` |

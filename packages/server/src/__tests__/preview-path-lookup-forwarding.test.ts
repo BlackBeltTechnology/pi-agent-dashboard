@@ -9,8 +9,8 @@ import { createLiveCapabilityHook, LiveCapabilityStore } from "../live-server/li
 import type { LiveServerManager } from "../live-server/live-server-manager.js";
 import { handleLiveServerUpgrade } from "../live-server/live-server-proxy.js";
 import { parsePreviewPath } from "../live-server/preview-path.js";
-import { PreviewPathStore } from "../live-server/preview-path-store.js";
 import { dev, dialUpgrade, type Harness, makeHarness } from "./helpers/preview-path-harness.js";
+import { stores } from "./helpers/preview-path-stores-kit.js";
 
 let h: Harness;
 let pid: string;
@@ -202,59 +202,23 @@ describe("T.X16 / #X16 — upstream down / slow on tier 5", () => {
     const elapsed = performance.now() - t0;
     expect(h.up.upgrades).toHaveLength(1); // it reached the upstream, which never answered
     expect(reply).toBe(""); // no 101, no half-open reply: the socket was destroyed
-    expect(elapsed).toBeGreaterThan(5_000);
-    expect(elapsed).toBeLessThan(15_000);
+    expect(elapsed).toBeGreaterThan(5_000); // lower bound: the destroy is the handshake timeout, not an early close
+    // the destroyed socket (`reply === ""`) is the own-timeout outcome; a hang would hit the 30 s `testTimeout`
     expect(h.paths.validate(pid, { genuinelyLocal: true })?.tier).toBe(5);
     expect(h.logs.join("\n")).not.toContain(pid);
   }, 30_000);
 });
 
 describe("T.P10 / #P10 — pid lookup under cap", () => {
-  const MINT_POLICY = { egress: "restricted", scripts: false } as const;
-  const stores = (n: number) => {
-    const s = new PreviewPathStore();
-    const live: string[] = [];
-    for (let i = 0; i < n; i++) {
-      // 8 principals × 32 pids = 256, the server cap
-      const m = s.mint(`t${i}`, { kind: "device", tier: "control", deviceId: `dev-${i % 8}` }, { policy: MINT_POLICY });
-      if (!m.ok) throw new Error(`mint ${i} refused: ${m.reason}`);
-      live.push(m.pid);
-    }
-    return { s, live };
-  };
-  const p95 = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length * 0.95)];
 
-  it("T.P10 256-entry p95 ≤ 1.2× 1-entry p95 in the same run (hash index, no linear scan); unknown-dominated mix", async () => {
-    const one = stores(1);
+  it("T.P10 256-entry store: every live pid still resolves, unknown ones never do (the 1.2× p95 timing is in the budget file)", async () => {
     const many = stores(256);
     expect(many.s.size()).toBe(256);
     // Unknown pids are well-shaped (so they reach the hash lookup) and never live.
     const unknown = Array.from({ length: 900 }, (_, i) => `U${String(i).padStart(21, "x")}`);
-    const batch = (st: { s: PreviewPathStore; live: string[] }) => {
-      const t0 = performance.now();
-      for (let i = 0; i < 1000; i++) {
-        // 90% unknown, 10% valid
-        const probe = i % 10 === 0 ? st.live[(i / 10) % st.live.length] : unknown[i % unknown.length];
-        st.s.validate(probe, { genuinelyLocal: true });
-      }
-      return performance.now() - t0;
-    };
-    for (let w = 0; w < 20; w++) {
-      batch(one);
-      batch(many);
-    }
-    const tOne: number[] = [];
-    const tMany: number[] = [];
-    // 400 interleaved batches × 1000 lookups per store (400k lookups each); interleaving cancels drift / GC bias.
-    for (let b = 0; b < 400; b++) {
-      tOne.push(batch(one));
-      tMany.push(batch(many));
-    }
-    expect(p95(tMany)).toBeLessThanOrEqual(p95(tOne) * 1.2);
-    // correctness under the same workload: every live pid still resolves, unknown ones never do
     for (const l of many.live) expect(many.s.validate(l, { genuinelyLocal: true })?.tier).toBe(5);
     for (const u of unknown.slice(0, 50)) expect(many.s.validate(u, { genuinelyLocal: true })).toBeNull();
-  }, 60_000);
+  });
 
   it("T.P10 the capability hook resolves a live pid and an unknown pid at the same cost class regardless of table size", async () => {
     const { s, live } = stores(256);

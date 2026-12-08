@@ -1,11 +1,6 @@
-import type { ResolveEnv } from "@blackbelt-technology/pi-dashboard-shared/tool-path-resolve.js";
 import { afterEach, describe, expect, it } from "vitest";
-import { parseGuardConfig } from "../config.js";
 import { decideGuard } from "../decide.js";
-import { envOf, fakeEnv, type TmpTree, tmpTree } from "./helpers.js";
-
-const cfgOf = (roots: string[], denied?: string[], resolveEnv?: ResolveEnv) =>
-  parseGuardConfig(envOf(roots, denied), resolveEnv ? { resolveEnv } : {});
+import { cfgOf, fakeEnv, type TmpTree, tmpTree } from "./helpers.js";
 
 describe("decideGuard — denied tools (E6, E7, E18)", () => {
   const env = fakeEnv();
@@ -173,7 +168,7 @@ describe("decideGuard — case, validation (E16, E17)", () => {
   });
 });
 
-describe("decideGuard — resolver faults and latency (P1, X1/X2 core)", () => {
+describe("decideGuard — resolver faults (X1/X2 core; the P1 latency budget is in decide.budget.test.ts)", () => {
   let t: TmpTree | undefined;
   afterEach(() => t?.cleanup());
 
@@ -198,22 +193,5 @@ describe("decideGuard — resolver faults and latency (P1, X1/X2 core)", () => {
     expect(decideGuard("read", { path: "/w/repo/a.ts" }, "/w", cfg, { env: faulty })).toEqual({ allow: true });
     failing = true;
     expect(() => decideGuard("read", { path: "/w/repo/a.ts" }, "/w", cfg, { env: faulty })).toThrow(/EACCES/);
-  });
-
-  it("P1 in-root decisions: p95 < 1 ms after warm-up", () => {
-    t = tmpTree();
-    t.dir("repo");
-    for (let i = 0; i < 20; i++) t.file(`repo/f${i}.ts`);
-    const cfg = cfgOf([t.p("repo")]);
-    decideGuard("read", { path: t.p("repo", "f0.ts") }, t.real, cfg);
-    const samples: number[] = [];
-    for (let i = 0; i < 1000; i++) {
-      const s = performance.now();
-      const r = decideGuard("read", { path: t.p("repo", `f${i % 20}.ts`) }, t.real, cfg);
-      samples.push(performance.now() - s);
-      expect(r).toEqual({ allow: true });
-    }
-    samples.sort((a, b) => a - b);
-    expect(samples[Math.floor(samples.length * 0.95)]).toBeLessThan(1);
   });
 });

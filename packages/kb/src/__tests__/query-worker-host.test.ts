@@ -1,97 +1,47 @@
 // Tests for change: bound-kb-proximity-search — the kb query worker host
 // lifecycle (design D6–D9). Folded from
-// openspec/changes/bound-kb-proximity-search/test-plan.md (#W1–#W5, #W7, #W8,
-// #W10–#W15, #W17, #W19). Exemplars:
+// openspec/changes/bound-kb-proximity-search/test-plan.md (#W1–#W5, #W8,
+// #W10–#W15, #W17, #W19). The latency / lag bounds of W1, W5, W5b, W13 live in
+// query-worker-host.budget.test.ts. Exemplars:
 // packages/server/src/attachments/__tests__/fit-worker-pool.test.ts (+ -fallback).
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Worker as WorkerT } from "node:worker_threads";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { createQueryWorkerHost, type QueryWorkerHost, type QueryWorkerHostOptions, queryWorkerHost, setQueryWorkerHost } from "../query-worker-host.js";
-import { withEventLoopLag } from "./helpers/event-loop-lag.js";
+import { describe, expect, it, vi } from "vitest";
+import { createQueryWorkerHost, queryWorkerHost, setQueryWorkerHost } from "../query-worker-host.js";
+import { alive, exitOf, FAKE, inProc, sleep, spy, useQueryWorkerHosts, warm, workerOf } from "./helpers/query-worker-host-harness.js";
 
-// Count Worker constructions and observe each worker's exit / terminate calls.
-const spy = vi.hoisted(() => ({ created: [] as Array<{ w: unknown; exited: boolean; terminateCalls: number }> }));
-vi.mock("node:worker_threads", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("node:worker_threads")>();
-  class Worker extends actual.Worker {
-    constructor(...args: ConstructorParameters<typeof actual.Worker>) {
-      super(...args);
-      const rec = { w: this, exited: false, terminateCalls: 0 };
-      spy.created.push(rec);
-      this.on("exit", () => { rec.exited = true; });
-      const terminate = this.terminate.bind(this);
-      this.terminate = () => { rec.terminateCalls++; return terminate(); };
-    }
-  }
-  return { ...actual, Worker };
-});
+// Count Worker constructions and observe each worker's exit / terminate calls (spy lives in the harness).
+vi.mock("node:worker_threads", async (importOriginal) =>
+  (await import("./helpers/query-worker-host-harness.js")).mockWorkerThreads(await importOriginal()));
 
-const FAKE = new URL("./helpers/fake-query-worker.mjs", import.meta.url);
-const hosts: QueryWorkerHost[] = [];
-afterEach(() => vi.unstubAllEnvs());
-const mk = (o: QueryWorkerHostOptions = {}) => {
-  const h = createQueryWorkerHost({ workerUrl: FAKE, useWorker: true, ...o });
-  hosts.push(h);
-  return h;
-};
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const inProc = () => vi.fn(() => "in-process");
-const alive = () => spy.created.filter((c) => !c.exited).length;
-const exitOf = (i: number) => new Promise<void>((r) => (spy.created[i].exited ? r() : (spy.created[i].w as WorkerT).once("exit", () => r())));
-const workerOf = (v: unknown) => (v as { worker: number }).worker;
-
-afterEach(async () => {
-  for (const h of hosts.splice(0)) h.shutdown();
-  // let abandoned fake workers (blocked in a child wait) finish before the next test
-  for (let i = 0; i < 100 && alive(); i++) await sleep(50);
-  spy.created.length = 0;
-  vi.restoreAllMocks();
-});
-
-/** Warm a host so the next op is dispatched at once; returns the live worker id. */
-async function warm(h: QueryWorkerHost): Promise<number> {
-  const r = await h.run({ op: "ping" }, { inProcess: inProc() });
-  expect(r.kind).toBe("ok");
-  return workerOf((r as { value: unknown }).value);
-}
+const { hosts, mk } = useQueryWorkerHosts(createQueryWorkerHost);
 
 describe("abort / deadline", () => {
   it("W1: abort during a non-interruptible op resolves cancelled at once, never blocks, next op on a fresh worker", async () => {
     const h = mk();
     await warm(h);
     const ac = new AbortController();
-    const { result, maxDelayMs } = await withEventLoopLag(async () => {
-      const p = h.run({ op: "sleepNative", ms: 5000 }, { signal: ac.signal, inProcess: inProc() });
-      await sleep(200);
-      const t0 = Date.now();
-      ac.abort();
-      const r = await p;
-      return { r, dt: Date.now() - t0 };
-    });
-    expect(result.r.kind).toBe("cancelled");
-    expect(result.dt).toBeLessThanOrEqual(500);
-    expect(maxDelayMs).toBeLessThan(100);
-    const t1 = Date.now();
+    const p = h.run({ op: "sleepNative", ms: 5000 }, { signal: ac.signal, inProcess: inProc() });
+    await sleep(200);
+    ac.abort();
+    const r = await p;
+    expect(r.kind).toBe("cancelled");
     const next = await h.run({ op: "ping" }, { inProcess: inProc() });
     expect(next.kind).toBe("ok");
-    expect(Date.now() - t1).toBeLessThan(1000);
     expect(spy.created).toHaveLength(2);
   }, 15_000);
 
-  it("W2: abort during a JS-bound op → cancelled ≤ 500 ms and the abandoned worker exits ≤ 500 ms", async () => {
+  it("W2: abort during a JS-bound op → cancelled and the abandoned worker is terminated and exits", async () => {
     const h = mk();
     await warm(h);
     const ac = new AbortController();
     const p = h.run({ op: "spin", ms: 5000 }, { signal: ac.signal, inProcess: inProc() });
     await sleep(200);
-    const t0 = Date.now();
     ac.abort();
     expect((await p).kind).toBe("cancelled");
-    expect(Date.now() - t0).toBeLessThanOrEqual(500);
     await exitOf(0);
-    expect(Date.now() - t0).toBeLessThanOrEqual(500);
+    expect(spy.created[0].terminateCalls).toBe(1); // the host terminated it; not the 5 s spin ending by itself
   }, 15_000);
 
   it("W3: aborting the in-flight request moves the queued one to a fresh worker", async () => {
@@ -112,13 +62,13 @@ describe("abort / deadline", () => {
     const h = mk();
     const first = await warm(h);
     const ac = new AbortController();
-    const a = h.run({ op: "sleepNative", ms: 1000 }, { inProcess: inProc() });
+    let aSettled = false;
+    const a = h.run({ op: "sleepNative", ms: 1000 }, { inProcess: inProc() }).then((r) => { aSettled = true; return r; });
     const b = h.run({ op: "search" }, { signal: ac.signal, inProcess: inProc() });
     await sleep(50);
-    const t0 = Date.now();
     ac.abort();
     expect((await b).kind).toBe("cancelled");
-    expect(Date.now() - t0).toBeLessThan(50);
+    expect(aSettled).toBe(false); // cancelled while the in-flight request is still running
     const ra = await a;
     expect(ra.kind).toBe("ok");
     expect(workerOf((ra as { value: unknown }).value)).toBe(first);
@@ -140,16 +90,13 @@ describe("abort / deadline", () => {
       // variant 1: abort while cap-blocked → cancelled at once
       const ac = new AbortController();
       const v1 = h.run({ op: "search" }, { signal: ac.signal, inProcess: inProc() });
-      const t0 = Date.now();
       ac.abort();
       expect((await v1).kind).toBe("cancelled");
-      expect(Date.now() - t0).toBeLessThan(50);
       // variant 2: deadline runs from enqueue while cap-blocked
       const t1 = Date.now();
       const v2 = await h.run({ op: "search" }, { timeoutMs: 1000, inProcess: inProc() });
       expect(v2).toEqual({ kind: "timeout", seconds: 1 });
       expect(Date.now() - t1).toBeGreaterThanOrEqual(900);
-      expect(Date.now() - t1).toBeLessThan(2000);
       // the 4th call waits for a dying worker to exit, then succeeds
       const r4 = await h.run({ op: "search" }, { inProcess: inProc() });
       expect(r4.kind).toBe("ok");
@@ -168,10 +115,8 @@ describe("abort / deadline", () => {
       ac.abort();
       expect((await p).kind).toBe("cancelled");
     }
-    const t0 = Date.now();
     const r = await h.run({ op: "sleepNative", ms: 3000 }, { timeoutMs: 1500, inProcess: inProc() });
     expect(r).toEqual({ kind: "timeout", seconds: 2 });
-    expect(Date.now() - t0).toBeLessThan(1900); // not restarted at the (later) dispatch
   }, 20_000);
 
   it("W15b: a request the worker cannot receive (non-cloneable) rejects and does not wedge the worker", async () => {
@@ -243,16 +188,14 @@ describe("fallback / start", () => {
     expect((r3 as unknown as { value: { op: string } }).value.op).toBe("search");
   }, 15_000);
 
-  it("W13: abort during start → cancelled at once, not a start failure; late ready ignored", async () => {
+  it("W13: abort during start → cancelled, not a start failure; late ready ignored", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const h = mk({ startTimeoutMs: 2000, workerData: { readyDelayMs: 400 } });
     const ac = new AbortController();
     const p = h.run({ op: "search" }, { signal: ac.signal, inProcess: inProc() });
     await sleep(100);
-    const t0 = Date.now();
     ac.abort();
     expect((await p).kind).toBe("cancelled");
-    expect(Date.now() - t0).toBeLessThanOrEqual(200);
     const r2 = await h.run({ op: "search" }, { inProcess: () => "in-process" });
     expect((r2 as unknown as { value: { op: string } }).value.op).toBe("search");
     expect(spy.created).toHaveLength(2);

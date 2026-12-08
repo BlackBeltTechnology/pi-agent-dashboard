@@ -5,11 +5,9 @@
  * Exemplars: packages/kb/src/__tests__/query-worker-loader.test.ts (real worker, layouts),
  * packages/kb/src/__tests__/index-atomicity.test.ts (temp assertions).
  */
-import { type ChildProcess, spawn } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { spawn } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { monitorEventLoopDelay } from "node:perf_hooks";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
@@ -19,6 +17,7 @@ import { KbJobRegistry } from "../job-registry.js";
 import { reindexAll } from "../kb-routes.js";
 import type { ReindexCoreInput } from "../reindex-core.js";
 import { createReindexRunner, type ReindexWorkerLike } from "../reindex-runner.js";
+import { cleanup, dbOf, kids, makeKb, seedEmptyDb } from "./helpers/reindex-worker-harness.js";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const SERVER_SRC = join(HERE, "..");
@@ -30,39 +29,12 @@ const NATIVE_TS = join(SERVER_SRC, "../../../shared/src/platform/native-ts-regis
 const KB_PKG = join(SERVER_SRC, "../../../kb");
 const SHARED_PKG = join(SERVER_SRC, "../../../shared");
 
-const cleanup: string[] = [];
-const kids: ChildProcess[] = [];
 afterEach(() => {
   for (const k of kids.splice(0)) k.kill("SIGKILL");
   for (const r of cleanup.splice(0)) rmSync(r, { recursive: true, force: true });
 });
 
-const SECTION = "Body text comfortably longer than the hundred character minimum so every section stays its own chunk in the index.";
-/** `n` markdown files of 16 `##` sections each (≈ 20 ms of indexing per file — enough to cancel mid-run). */
-function writeDocs(cwd: string, ref: string, n: number): void {
-  mkdirSync(join(cwd, ref), { recursive: true });
-  for (let i = 0; i < n; i++) {
-    const sections = Array.from({ length: 16 }, (_, k) => `## ${ref} ${i} section ${k}\n\n${SECTION} ${ref}-${i}-${k}\n`).join("\n");
-    writeFileSync(join(cwd, ref, `f${i}.md`), `# ${ref} ${i}\n\n${sections}`);
-  }
-}
-function makeKb(sources: Record<string, number>): string {
-  const cwd = mkdtempSync(join(tmpdir(), "kb-rworker-"));
-  cleanup.push(cwd);
-  for (const [ref, n] of Object.entries(sources)) writeDocs(cwd, ref, n);
-  mkdirSync(join(cwd, ".pi", "dashboard"), { recursive: true });
-  writeFileSync(join(cwd, ".pi", "dashboard", "knowledge_base.json"), JSON.stringify({ sources: Object.keys(sources).map((ref) => ({ kind: "filesystem", ref })) }));
-  return cwd;
-}
-const dbOf = (cwd: string) => loadConfig(cwd).dbAbsPath;
 const tmpOf = (cwd: string) => `${dbOf(cwd)}.tmp-${process.pid}`;
-/** An existing, initialised, empty store — forces the in-place path. */
-function seedEmptyDb(cwd: string): void {
-  mkdirSync(join(dbOf(cwd), ".."), { recursive: true });
-  const s = new SqliteFtsStore(dbOf(cwd));
-  s.init();
-  s.close();
-}
 function rows<T = Record<string, unknown>>(dbPath: string, sql: string): T[] {
   const s = new SqliteFtsStore(dbPath);
   try {
@@ -302,14 +274,11 @@ describe("S59 second writer (stand-in for a kb-extension session)", () => {
     });
     const registry = new KbJobRegistry();
     const runner = createReindexRunner({ useWorker: () => true });
-    const lag = monitorEventLoopDelay({ resolution: 10 });
-    lag.enable();
     await registry.start(cwd, (ctx) => reindexAll(cwd, undefined, { runner, signal: ctx.signal })).promise.catch(() => undefined);
-    lag.disable();
     holder.stdin?.end(); // release the writer lock only now that the indexing attempt has settled
     expect(registry.statusFor(cwd)).toBe("error");
     expect(registry.get(cwd)?.error).toMatch(/locked|busy/i);
-    expect(lag.max / 1e6).toBeLessThanOrEqual(200);
+    // The `lag.max / 1e6 <= 200` main-loop bound lives in `reindex-worker.budget.test.ts` (nightly budget lane).
   }, 60_000);
 });
 

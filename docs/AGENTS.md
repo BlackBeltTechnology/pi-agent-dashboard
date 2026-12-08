@@ -75,6 +75,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `pnpm-workspace.yaml` | (repo root) pnpm workspace + config source of truth (package.json `pnpm.*` ignored when this exists). → see `pnpm-workspace.yaml.AGENTS.md` |
 | `team-plugin.md` | Phase 1 AI Team. `packages/team-plugin` + `packages/team-app`. → see `team-plugin.md.AGENTS.md` |
 | `vendored-relay-refresh.md` | Operator page for the vendored Playwright relay: per-file provenance kinds, the non-reorderable fetch →… → see `vendored-relay-refresh.md.AGENTS.md` |
+| `vitest.budget-exclude.ts` | (repo root) Budget switch leaf module: exports `BUDGET_TEST_EXCLUDE` (`[]` when `RUN_BUDGET_TESTS=1`); re-exported by `vitest.workers.ts` → see `vitest.budget-exclude.ts.AGENTS.md` |
 | `vitest.workers.ts` | (repo root) Single source of truth for the vitest parallel worker target: exports `PARALLEL_MAX_WORKERS`, `BUDGET_TEST_EXCLUDE` → see `vitest.workers.ts.AGENTS.md` |
 | `provider-settings.md` | Providers env pane: detect, key-file, env PUT, masking, piReady. See change: add-provider-env-config |
 | `publishing-plugins.md` | Publish plugin package to npm. Lockstep versioning, OIDC Trusted Publisher, erasable plugin TS. → see `publishing-plugins.md.AGENTS.md` |

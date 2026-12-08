@@ -1,0 +1,3 @@
+# scripts/lib/prune-bundle.mjs — index
+
+Shared bundle prune (used by `bundle-server.mjs`, `docker-make.sh --finalize`). `pruneBundle(serverDir, {rm?, log?})` → `{removedFiles:{thirdParty,firstParty}}`; third-party rules: `*.md *.map CHANGELOG* LICENSE* *.d.{ts,mts,cts}` + `__tests__/test/tests` dirs, never a dir holding `package.json`, keep `LICENSE.third-party.md`; first-party (`@blackbelt-technology/*` except `pi-dashboard-web`, `resources/plugins/*`): only `AGENTS.md`/`*.AGENTS.md` outside `.pi/` + `__tests__`. `dropWorkspaceCopies(serverDir)`: `packages/*` except `dist`, empty `workspaces` to `[]` (kept: bundled-root marker). Fail fast with the path; CLI `[--finalize] <serverDir>`, `main(argv,deps)` returns exit code. See change: slim-windows-install-file-count.

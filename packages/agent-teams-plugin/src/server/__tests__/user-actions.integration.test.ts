@@ -344,12 +344,12 @@ describe.skipIf(!fauxPiAvailable())("stop abort failure (S116, real faux pi)", (
 
       // Abort dispatched: the answer is immediate (the tool has 30 s to go and is still running at that moment).
       e.fake.base.onAbort(link.hostAbort);
-      const t0 = Date.now();
       const res = await e.post(stopUrl(team, "bob"));
-      const answeredAfter = Date.now() - t0;
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ aborted: true });
-      expect(answeredAfter).toBeLessThan(1000); // the handler budget: it never waits for the tool
+      // The handler never waited for the tool: the member is still busy (idle only comes from the settle report after `agent_end`).
+      expect(e.member(team, "bob")).toMatchObject({ status: "busy" });
+      expect(toolEnded()).toBe(false);
       expect(bob.aborts).toBe(1); // dispatched with the request
       expect(e.fake.base.aborts).toEqual([bob.currentSessionId(), bob.currentSessionId()]);
 

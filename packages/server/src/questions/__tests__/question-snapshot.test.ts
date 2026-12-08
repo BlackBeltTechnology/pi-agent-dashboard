@@ -219,9 +219,8 @@ describe("redactDeep — keys and depth (security audit)", () => {
     const hostile = "-----BEGIN PRIVATE KEY-----\n".repeat(200_000);
     assistantEnd(es, "s1", hostile);
     tool(es, "s1", "bash", { command: hostile });
-    const t0 = performance.now();
+    // the 500 ms bound on this input: question-snapshot.budget.test.ts (a hang fails here via testTimeout)
     const snap = buildQuestionSnapshot({ eventStore: es, sessionId: "s1" });
-    expect(performance.now() - t0).toBeLessThan(500);
     expect(snap.assistantText!.length).toBeLessThanOrEqual(SNAPSHOT_ASSISTANT_TEXT_MAX);
   });
 });

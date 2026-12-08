@@ -176,9 +176,7 @@ describe("route visibility (S101)", () => {
 
   it("a hook that never answers times out and fails closed", async () => {
     const { team, get } = await setup({ visibilityTimeoutMs: 30 }, () => new Promise<boolean>(() => {}));
-    const started = Date.now();
     expect((await get<TeamListResponse>("/teams")).body.teams).toEqual([]);
-    expect(Date.now() - started).toBeLessThan(1000);
     expect((await get(`/teams/${team.id}`)).status).toBe(404);
   });
 

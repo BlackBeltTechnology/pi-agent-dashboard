@@ -14,24 +14,12 @@
  * See change: add-pi-gateway-transport-identity.
  */
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { type makeCursor, readTranscriptChunk } from "../transcript-backfill.js";
+import { dir, file, line, setupBackfillDir, writeLines } from "./helpers/transcript-backfill-fixtures.js";
 
-let dir: string;
-let file: string;
-
-const line = (i: number) => JSON.stringify({ i, timestamp: new Date(i * 1000).toISOString() });
-const writeLines = (n: number) => {
-  fs.writeFileSync(file, `${Array.from({ length: n }, (_, i) => line(i)).join("\n")}\n`);
-};
-
-beforeEach(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), "pi-backfill-"));
-  file = path.join(dir, "session.jsonl");
-});
-afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+setupBackfillDir();
 
 describe("readTranscriptChunk", () => {
   it("returns a bounded chunk and a cursor, not the whole file", () => {
@@ -124,25 +112,5 @@ describe("readTranscriptChunk", () => {
     // acceptable outcome here; stalling is not.
     expect(JSON.parse(chunk.entries[0]).blob).toHaveLength(50_000);
     expect(chunk.cursor?.offset).toBeGreaterThan(50_000);
-  });
-});
-
-describe("registration is not blocked by the transfer (#P1, task 11.5)", () => {
-  it("a large transcript yields its first chunk in bounded time", () => {
-    // 44 MB is the observed maximum in D12's measurements. The guarantee is
-    // that the FIRST chunk costs a bounded read, not a whole-file one — so the
-    // session is usable before the transfer completes.
-    const big = JSON.stringify({ i: 0, blob: "y".repeat(1000) });
-    fs.writeFileSync(file, `${`${big}\n`.repeat(45_000)}`);
-    expect(fs.statSync(file).size).toBeGreaterThan(40 * 1024 * 1024);
-
-    const started = process.hrtime.bigint();
-    const chunk = readTranscriptChunk(file, undefined, { maxBytes: 64 * 1024 });
-    const elapsedMs = Number(process.hrtime.bigint() - started) / 1e6;
-
-    expect(chunk.complete).toBe(false);
-    expect(chunk.entries.length).toBeGreaterThan(0);
-    // Generous bound: this asserts "did not read 44 MB", not a latency SLO.
-    expect(elapsedMs).toBeLessThan(250);
   });
 });

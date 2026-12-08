@@ -99,7 +99,7 @@ describe("E43: git search through the worker", () => {
     await scope.shutdown();
   });
 
-  it("a signal aborted during the refresh returns cancelled at once; retrieve is never called; the refresh ends in the background", async () => {
+  it("a signal aborted during the refresh returns cancelled (the 100 ms bound lives in git-scope-worker.budget.test.ts); retrieve is never called; the refresh ends in the background", async () => {
     const dir = fx.repo({ remote: REMOTE });
     const forge = new FakeForge();
     forge.items = [fakeItem("pr", 5, "cache layer")];
@@ -109,10 +109,8 @@ describe("E43: git search through the worker", () => {
     const ac = new AbortController();
     const p = scope.search({ query: "cache" }, { cwd: dir }, { signal: ac.signal, retrieve });
     await sleep(200);
-    const t0 = Date.now();
     ac.abort();
     const r = await p;
-    expect(Date.now() - t0).toBeLessThan(100);
     expect(r.retrieval).toEqual({ kind: "cancelled" });
     expect(calls).toHaveLength(0);
     await scope.shutdown();
@@ -129,7 +127,7 @@ describe("E43: git search through the worker", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("an un-aborted call waits the refresh budget on an async timer: answers after ≥ searchWaitMs, < +500 ms, stale footer, the session thread keeps ticking", async () => {
+  it("an un-aborted call waits the refresh budget on an async timer: answers with the stale footer (the ≥ searchWaitMs / < +500 ms / ticking bounds live in git-scope-worker.budget.test.ts)", async () => {
     const dir = fx.repo({ remote: REMOTE });
     // the commit walk never ends: the refresh's background work stays open
     const scope = scopeFor(fx, {
@@ -141,16 +139,9 @@ describe("E43: git search through the worker", () => {
       },
     });
     const { calls, retrieve } = recording();
-    const tick = ticker();
-    const t0 = Date.now();
     const r = await scope.search({ query: "initial" }, { cwd: dir }, { retrieve });
-    const dt = Date.now() - t0;
-    tick.stop();
-    expect(dt).toBeGreaterThanOrEqual(1990);
-    expect(dt).toBeLessThan(2500);
     expect(r.text).toMatch(/\(git: commits indexing/);
     expect(calls).toHaveLength(1); // the query still ran, in the worker
-    expect(tick.ticks).toBeGreaterThanOrEqual(100);
     await scope.shutdown();
   }, 15_000);
 });

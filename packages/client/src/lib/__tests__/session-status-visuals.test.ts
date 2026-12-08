@@ -1,4 +1,3 @@
-import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { describe, expect, it } from "vitest";
 import {
   CAPSULE_SEGMENT_ORDER,
@@ -20,6 +19,7 @@ import {
   statusColors,
   statusShapeIcon,
 } from "../session/session-status-visuals.js";
+import { makeSession } from "./helpers/make-session.js";
 
 // Tokenized status colors. See change: improve-dashboard-attention-routing.
 const NEEDS_YOU = "bg-[var(--status-needs-you)]";
@@ -28,17 +28,6 @@ const IDLE = "bg-[var(--status-idle)]";
 const ERROR = "bg-[var(--status-error)]";
 const NOTICE = "bg-[var(--status-notice)]";
 const ENDED = "bg-[var(--bg-surface)]";
-
-function makeSession(overrides: Partial<DashboardSession> = {}): DashboardSession {
-  return {
-    id: "s1",
-    cwd: "/tmp",
-    source: "dashboard",
-    status: "idle",
-    startedAt: 0,
-    ...overrides,
-  } as DashboardSession;
-}
 
 // ── countStatusCapsule — folder status capsule counting pass ───────────────
 // See change: unify-folder-status-capsule.
@@ -164,38 +153,6 @@ describe("countStatusCapsule", () => {
     );
     expect(c.firstIds.error).toBe("e1");
     expect(c.firstIds.idle).toBe("i1");
-  });
-
-  it("counts 1000 sessions within the 5 ms budget (test-plan #P1)", () => {
-    // Guard against an accidental quadratic pass (e.g. scanning the widget-bar
-    // map per session), not a tuned perf target.
-    const statuses = ["idle", "active", "streaming", "ended"] as const;
-    const sessions = Array.from({ length: 1000 }, (_, i) =>
-      makeSession({
-        id: `s${i}`,
-        status: statuses[i % statuses.length],
-        ...(i % 2 === 0 ? { currentTool: "ask_user" } : {}),
-      }),
-    );
-    const widgetBarMap = new Map<string, boolean>(
-      sessions.filter((_, i) => i % 2 === 0).map((s, i) => [s.id, i % 3 === 0]),
-    );
-    const flags = {
-      errorSessionIds: new Set(["s3", "s7"]),
-      retrySessionIds: new Set(["s5"]),
-      noticeSessionIds: new Set(["s9"]),
-      widgetBar: (id: string) => widgetBarMap.get(id),
-    };
-
-    countStatusCapsule(sessions, flags); // warm up
-    const timings: number[] = [];
-    for (let run = 0; run < 5; run++) {
-      const t0 = performance.now();
-      countStatusCapsule(sessions, flags);
-      timings.push(performance.now() - t0);
-    }
-    timings.sort((a, b) => a - b);
-    expect(timings[2]).toBeLessThan(5);
   });
 });
 

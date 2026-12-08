@@ -136,17 +136,6 @@ describe("compactEventsForReplay — budget", () => {
     expect(out.length).toBeLessThanOrEqual(coldLoadCount * 2);
   });
 
-  it("P3: p95 under 50 ms on a 20k-event window, single output array", () => {
-    const w = largeSyntheticWindow(140, 150);
-    const samples: number[] = [];
-    for (let i = 0; i < 20; i++) {
-      const t = performance.now();
-      compactEventsForReplay(w);
-      samples.push(performance.now() - t);
-    }
-    samples.sort((a, b) => a - b);
-    expect(samples[Math.floor(samples.length * 0.95) - 1]).toBeLessThan(50);
-  });
 
   it("returns a NEW array and never mutates the input window", () => {
     const w = [ev("message_start", 1), assistantUpdate(2, "a"), ev("message_end", 3)];

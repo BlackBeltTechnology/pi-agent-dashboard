@@ -61,9 +61,7 @@ vi.mock("node:os", async (importOriginal) => {
   return { ...actual, homedir, default: { ...actual, homedir } };
 });
 
-import { registerPlugin } from "../index.js";
-
-type Handler = (msg: unknown) => void;
+import { type Handler, setup } from "./helpers/plugin-action-setup.js";
 
 const tmpDirs: string[] = [];
 function tmpDir(): string {
@@ -86,33 +84,6 @@ const VALID_CONFIG = {
   trigger: { kind: "schedule", cron: "0 0 * * *" },
   action: { kind: "prompt", prompt: "hello" },
 };
-
-async function setup(known: string[] = []) {
-  let handler: Handler | undefined;
-  const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-  const fastify = { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() };
-  const ctx = {
-    logger,
-    provide: vi.fn(),
-    consume: vi.fn((key: string) => (key === "host.knownFolderCwds" ? () => known : undefined)),
-    consumeAll: vi.fn(() => []),
-    getPluginConfig: vi.fn(() => ({})),
-    sessionManager: { listAll: () => [], getSession: () => undefined },
-    fastify,
-    spawnSession: vi.fn(),
-    abortSpawnedRun: vi.fn(),
-    emitEventToSession: vi.fn(),
-    sendToSession: vi.fn(),
-    onEvent: vi.fn(),
-    onSessionEnded: vi.fn(),
-    registerBrowserHandler: (type: string, h: Handler) => {
-      if (type === "plugin_action") handler = h;
-    },
-  } as unknown as Parameters<typeof registerPlugin>[0];
-  await registerPlugin(ctx);
-  if (!handler) throw new Error("plugin_action handler not registered");
-  return { handler, logger, ctx };
-}
 
 const tick = () => new Promise((r) => setImmediate(r));
 
@@ -319,20 +290,5 @@ describe("automation plugin_action handler", () => {
     await vi.waitFor(() => expect(logger.error).toHaveBeenCalledTimes(1));
     expect(gate.release).toHaveBeenCalledTimes(1);
     expect(fs.existsSync(path.join(cwd, ".pi", "automation", "nightly"))).toBe(false);
-  });
-
-  it("P4: admission + dispatch stays well under 50 ms p95 per request", async () => {
-    const cwd = tmpDir();
-    const { handler, logger } = await setup([cwd]);
-    const samples: number[] = [];
-    for (let i = 0; i < 200; i++) {
-      const before = logger.info.mock.calls.length;
-      const t0 = performance.now();
-      run(handler, { scope: "folder", cwd, name: "a" });
-      await vi.waitFor(() => expect(logger.info.mock.calls.length).toBeGreaterThan(before), { interval: 1 });
-      samples.push(performance.now() - t0);
-    }
-    samples.sort((a, b) => a - b);
-    expect(samples[Math.floor(samples.length * 0.95)]).toBeLessThan(50);
   });
 });

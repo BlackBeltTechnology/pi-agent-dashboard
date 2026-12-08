@@ -224,9 +224,8 @@ describe("MX5 — best-effort owner lookup", () => {
     expect(await findPortOwner("5299; id" as unknown as number, { platform: "darwin", exec: a.exec })).toBeNull();
     expect(await findPortOwner(0, { platform: "darwin", exec: a.exec })).toBeNull();
     expect(a.calls).toHaveLength(0);
-    const t0 = Date.now();
+    // killed at its own 300 ms timeout → null; a child left to run to its end exits 0 with empty stdout → "" (and outlasts the testTimeout)
     expect(await execText(process.execPath, ["-e", "setTimeout(()=>{}, 30000)"], 300)).toBeNull();
-    expect(Date.now() - t0).toBeLessThan(5000);
     expect(await freePort()).toBeGreaterThan(0);
   });
 });

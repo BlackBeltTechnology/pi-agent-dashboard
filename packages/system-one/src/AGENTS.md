@@ -26,6 +26,6 @@ System-1 adapter library. Spec: system-one-adapter, system-one-config. See chang
 | `__tests__/helpers/config.ts` | `freshState()` (HOME is per FILE → clear config + state dir + caches per test), `writeUserConfig`, `chainConfig`. |
 | `__tests__/helpers/fake-backend.ts` | `startFakeBackend()` loopback `/v1/systemone` fake (answer/delay/destroy/redirect/status, connection counter), `autoAnswer`, `interceptOffMachine()` (wraps `globalThis.fetch`; records non-loopback targets, never sends). Reused by plugin tests. |
 | `__tests__/keys.test.ts` | L1 E17–E18 (2.6–2.7): env > file > none × keyRef explicit/catalog/none; 0600; atomic write with failing rename keeps K1, no temp. |
-| `__tests__/overhead.test.ts` | L1 P1 (3.19): 1,000 calls, adapter overhead p95 ≤ 5 ms. |
+| `__tests__/overhead.budget.test.ts` | Budget lane (`RUN_BUDGET_TESTS=1`, no env gate of its own). L1 P1 (3.19): 1,000 calls, adapter overhead p95 ≤ 5 ms. Renamed from `overhead.test.ts`. See change: migrate-budget-assertions. |
 | `__tests__/predict.test.ts` | L1 E1–E9, X1, X3–X7 (3.1–3.9, 3.11, 3.13–3.17). |
 | `__tests__/registry-llm.test.ts` | L1 E10, E7, X2 (3.10, 3.7, 3.12): self-registration files, llm egress matrix, 15 s timeout with a caller ignoring its signal (fake timers). |

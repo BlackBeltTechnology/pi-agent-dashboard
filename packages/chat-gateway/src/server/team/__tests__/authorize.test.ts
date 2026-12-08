@@ -1,6 +1,6 @@
 /**
  * Tier authorization chokepoint (change: add-chat-gateway-team-controls).
- * Scenarios: E1–E8, E10–E13, P4, X12, X16.
+ * Scenarios: E1–E8, E10–E13, X12, X16 (P4 latency lives in `authorize.budget.test.ts`).
  */
 
 import type { Tier } from "@blackbelt-technology/pi-dashboard-shared/tiers.js";
@@ -8,7 +8,6 @@ import { describe, expect, it, vi } from "vitest";
 import {
   type AuthorizeInput,
   authorize,
-  type BindingContext,
   type RefusalReason,
 } from "../authorize.js";
 import {
@@ -18,17 +17,7 @@ import {
   tierOfVerb,
   VERB_TIERS,
 } from "../tier.js";
-
-function binding(over: Partial<BindingContext> = {}): BindingContext {
-  return {
-    workspaceId: "ws_a",
-    folders: ["/a"],
-    principals: {},
-    roles: {},
-    ceiling: "operate",
-    ...over,
-  };
-}
+import { binding } from "./helpers/binding.js";
 
 function run(over: Partial<AuthorizeInput>): AuthorizeInput & { result: ReturnType<typeof authorize> } {
   const input: AuthorizeInput = {
@@ -266,28 +255,6 @@ describe("team authorize", () => {
       verb: "get_session_diff",
     });
     expect(result).toMatchObject({ kind: "grant" });
-  });
-
-  it("P4: 10k sequential authorizations over 50 principals × 20 roles, p95 < 1ms", () => {
-    const principals: Record<string, Tier> = {};
-    for (let i = 0; i < 50; i++) principals[`u${i}`] = "control";
-    const roles: Record<string, "observe" | "control"> = {};
-    for (let i = 0; i < 20; i++) roles[`r${i}`] = "control";
-    const b = binding({ principals, roles });
-    const authors = Array.from({ length: 50 }, (_, i) => ({
-      id: `u${i}`,
-      roleIds: Array.from({ length: 20 }, (_, j) => `r${j}`),
-    }));
-
-    const times: number[] = [];
-    for (let n = 0; n < 10_000; n++) {
-      const t0 = performance.now();
-      authorize({ author: authors[n % 50], channelId: "c", binding: b, verb: "send_prompt" });
-      times.push(performance.now() - t0);
-    }
-    times.sort((a, b2) => a - b2);
-    const p95 = times[Math.floor(0.95 * times.length)];
-    expect(p95).toBeLessThan(1);
   });
 });
 

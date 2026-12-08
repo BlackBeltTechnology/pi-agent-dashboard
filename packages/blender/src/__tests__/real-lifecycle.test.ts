@@ -286,12 +286,9 @@ describeReal("real lifecycle: cancel, timeout, crash, idle", () => {
     expect(warm.isError, JSON.stringify(warm.data)).toBe(false);
     const hostPid = mustHost(c);
 
-    const started = Date.now();
     const r = await py(c, "while True:\n    pass", { timeoutSec: 5 });
-    const elapsed = Date.now() - started;
     expect(r.isError).toBe(true);
     expect(r.data.code).toBe("timeout");
-    expect(elapsed).toBeLessThanOrEqual(10_000);
     expect(await gone(hostPid, 5000), "host pid still alive after the timeout result").toBe(true);
 
     const next = await c.call("blender_scene");

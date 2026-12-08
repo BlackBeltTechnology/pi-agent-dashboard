@@ -200,11 +200,10 @@ describe("rawTokens: exception map and kept-as-is letters (vs unicode61)", () =>
     }
   });
 
-  it("pathological combining-mark input folds linearly (X2)", () => {
+  it("pathological combining-mark input folds to one token (X2)", () => {
     const s = "a\u0301".repeat(500_000);
-    const t0 = performance.now();
+    // The "< 200 ms" linear-time bound lives in unicode-tokenizer.budget.test.ts.
     const out = rawTokens(s);
-    expect(performance.now() - t0).toBeLessThan(200);
     expect(out).toEqual(["a".repeat(500_000)]);
   });
 });

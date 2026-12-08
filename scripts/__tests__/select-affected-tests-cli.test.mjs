@@ -520,6 +520,7 @@ describe("budget files in a real selector run (E17, E18)", () => {
   // Fixture lives in the gitignored install cache: on macOS `vitest` under /var/folders is ~150x slower.
   const FIXTURE_BASE = path.join(repoRoot, "node_modules", ".cache", "budget-selector-fixtures");
   const WORKERS = fs.readFileSync(path.join(repoRoot, "vitest.workers.ts"), "utf8");
+  const BUDGET_EXCLUDE = fs.readFileSync(path.join(repoRoot, "vitest.budget-exclude.ts"), "utf8"); // re-exported by vitest.workers.ts
   const BUDGETS = ["packages/p/src/__tests__/zeta.budget.test.ts", "packages/p/src/__tests__/alpha.budget.test.ts"];
   const SNAP = "packages/p/src/__tests__/__snapshots__/alpha.budget.test.ts.snap";
   const TEST = 'import { it } from "vitest";\nit("x", () => {});\n';
@@ -544,6 +545,7 @@ describe("budget files in a real selector run (E17, E18)", () => {
     };
     w("vitest.config.ts", 'import { defineConfig } from "vitest/config";\nexport default defineConfig({ test: { projects: ["packages/*/vitest.config.ts"] } });\n');
     w("vitest.workers.ts", WORKERS);
+    w("vitest.budget-exclude.ts", BUDGET_EXCLUDE);
     w(
       "packages/p/vitest.config.ts",
       'import { configDefaults, defineConfig } from "vitest/config";\nimport { BUDGET_TEST_EXCLUDE } from "../../vitest.workers";\nexport default defineConfig({ test: { include: ["src/**/__tests__/**/*.test.ts"], exclude: [...configDefaults.exclude, ...BUDGET_TEST_EXCLUDE] } });\n',

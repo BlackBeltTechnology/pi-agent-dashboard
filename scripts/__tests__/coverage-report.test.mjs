@@ -10,53 +10,30 @@
  * stays where it belongs: the pinned `include` in coverage-config.test.mjs.
  *
  * `ci`-level, behind RUN_CI_SCENARIOS=1 and run by `npm run test:ci-scenarios`.
+ * The E2 wall-clock ceiling (P3) lives in `coverage-report.budget.test.mjs` (nightly lane).
  *
  * See changes: test-trust-audit (design D1), triage-browser-e2e-offbox-poison (design D5).
  */
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import {
+  REPO_ROOT,
+  RUN_TIMEOUT_MS,
+  runCoverage,
+  SCOPED_RUN_MEASURED_MS,
+  SCOPED_RUN_TIMEOUT_MS,
+  UNLOADED_CONFIG,
+  UNLOADED_FILE_SUFFIX,
+} from "./helpers/coverage-report-run.mjs";
 
-const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
 const CI_SCENARIOS = process.env.RUN_CI_SCENARIOS === "1";
-
-/** Scoped config for E2: one unloaded source file, one green no-op test. */
-const UNLOADED_CONFIG = "scripts/__tests__/fixtures/coverage-unloaded/vitest.config.mjs";
-const UNLOADED_FILE_SUFFIX = "scripts/__tests__/fixtures/coverage-unloaded/src/unloaded.ts";
-/**
- * Measured wall clock of the scoped `npm run test:coverage` invocation (spawn to
- * exit, including the npm and vitest start-up): 814 ms on CI (PR #955, run
- * 39111480624, job `ci-scenarios`; ~1.2 s on a developer machine, vitest itself
- * reports 74 ms). The full-repo invocation it replaced measured 736 s on the
- * nightly (run 38504381607) against its 600 s ceiling.
- */
-const SCOPED_RUN_MEASURED_MS = 814;
-/** Ceiling for the scoped run: at least 1.5x the measurement above (asserted below). */
-const SCOPED_RUN_TIMEOUT_MS = 120_000;
-/** X1 keeps its full ceiling: its failing fixture run is unrelated to #862. */
-const RUN_TIMEOUT_MS = 600_000;
-
-function runCoverage(args) {
-  const reportsDir = mkdtempSync(join(tmpdir(), "pi-cov-"));
-  const res = spawnSync(
-    "npm",
-    ["run", "test:coverage", "--", `--coverage.reportsDirectory=${reportsDir}`, ...args],
-    // The wrapper sets its own HOME; do not leak a parent vitest's worker env into the child.
-    { cwd: REPO_ROOT, encoding: "utf8", env: { ...process.env, CI: "" }, maxBuffer: 64 * 1024 * 1024 },
-  );
-  const summaryPath = join(reportsDir, "coverage-summary.json");
-  return { res, summaryPath };
-}
 
 describe.skipIf(!CI_SCENARIOS)("test:coverage (live)", () => {
   it(
     "E2 reports a source file no test loads at 0% and counts its lines (scoped run)",
     () => {
-      const started = Date.now();
       const { res, summaryPath } = runCoverage(["--config", UNLOADED_CONFIG]);
-      const elapsedMs = Date.now() - started;
       expect(res.status, `${res.stdout}\n${res.stderr}`).toBe(0);
       expect(existsSync(summaryPath)).toBe(true);
       const summary = JSON.parse(readFileSync(summaryPath, "utf8"));
@@ -65,8 +42,6 @@ describe.skipIf(!CI_SCENARIOS)("test:coverage (live)", () => {
       expect(summary[key].lines.pct).toBe(0);
       expect(summary[key].lines.total).toBeGreaterThan(0);
       expect(summary.total.lines.total).toBeGreaterThanOrEqual(summary[key].lines.total);
-      // P3 — the scoped run finishes well inside its declared ceiling.
-      expect(elapsedMs, `scoped coverage run took ${elapsedMs} ms`).toBeLessThan(SCOPED_RUN_TIMEOUT_MS);
     },
     SCOPED_RUN_TIMEOUT_MS,
   );

@@ -10,6 +10,7 @@ import { indexSource } from "../indexer.js";
 import { renderHits } from "../render.js";
 import { SqliteFtsStore } from "../sqlite-store.js";
 import type { KbHit, KbStore } from "../types.js";
+import { makeRetrievalFixture, RQ_QUERY } from "./helpers/retrieval-quality-fixture.js";
 
 /** Minimal KbStore stub: `search()` replays a canned hit list. */
 function stubStore(pages: Record<string, Array<Partial<KbHit>>>): KbStore {
@@ -68,50 +69,15 @@ describe("store: source-level dedup, lane quota, coverage rerank, PRF, getChunk"
   let dir: string;
   let store: SqliteFtsStore;
 
-  // Bodies must be DISTINCT: exact-content dedup collapses byte-identical bodies
-  // first, which would hide the section-level redundancy under test.
-  let uniq = 0;
-  const long = (s: string) => `${s} ${`padding number ${uniq++} to clear the tiny-chunk merge threshold in the chunker. `.repeat(3)}`;
-
   beforeAll(async () => {
-    dir = mkdtempSync(join(tmpdir(), "kb-rq-"));
-    // A spec-like file with many sections all matching one topic → the redundancy shape.
-    const spec = ["# Chat View Spec", long("The chat view collapses and expands messages.")]
-      .concat(Array.from({ length: 8 }, (_, i) => `## Scenario ${i}\n${long("collapsed messages chat view collapse expand behaviour")}`))
-      .join("\n");
-    writeFileSync(join(dir, "spec.md"), spec);
-    const other = `# Other\n${long("collapsed messages chat view collapse expand in another document")}`;
-    writeFileSync(join(dir, "other.md"), other);
-    // Enough competing `doc` sources that the rare+long `agents` chunk is buried
-    // past rank 10 by BM25 alone — the ~30:1 burial the lane quota exists to fix.
-    for (let i = 0; i < 30; i++) {
-      writeFileSync(join(dir, `filler-${i}.md`), `# Filler ${i}\n${long("collapsed messages chat view collapse expand filler prose")}`);
-    }
-    // An AGENTS.md record — the rare `agents` doc-type lane. Deliberately dilute:
-    // long, and only partly on-topic, exactly like a real per-file record table.
-    mkdirSync(join(dir, "src"), { recursive: true });
-    const rows = Array.from(
-      { length: 40 },
-      (_, i) => `| \`module-${i}.ts\` | unrelated per-file record ${i} covering indexing, persistence, transport, configuration and telemetry concerns |`,
-    ).join("\n");
-    writeFileSync(
-      join(dir, "src/AGENTS.md"),
-      `# DOX\n| FILE | PURPOSE |\n|---|---|\n| \`chat-view.ts\` | collapsed messages chat view collapse expand per-file record |\n${rows}\n`,
-    );
-    // A vendored BYTE-IDENTICAL copy → exact-content dedup must still fire first.
-    mkdirSync(join(dir, "vendor"), { recursive: true });
-    writeFileSync(join(dir, "vendor/other.md"), other);
-
-    store = new SqliteFtsStore(join(dir, ".kb.db"));
-    store.init();
-    await indexSource(store, { root: "t", dir });
+    ({ dir, store } = await makeRetrievalFixture());
   });
   afterAll(() => {
     store.close();
     rmSync(dir, { recursive: true, force: true });
   });
 
-  const Q = "collapsed messages chat view collapse expand";
+  const Q = RQ_QUERY;
 
   it("returns exactly one hit per (root, path) by default", () => {
     const hits = store.search(Q, { limit: 10 });
@@ -164,18 +130,6 @@ describe("store: source-level dedup, lane quota, coverage rerank, PRF, getChunk"
     // spec.md alone contributes >2 matching chunks, so a pool of 2 could only
     // ever have yielded spec.md.
     expect(store.search(Q, { limit: 50, sourceDedup: false, laneQuota: 0 }).filter((h) => h.path.endsWith("spec.md")).length).toBeGreaterThan(2);
-  });
-
-  // NOTE: the spec's 50 ms budget is over a ~22,000-chunk corpus; this fixture is
-  // ~40 chunks, where any implementation passes. The real measurement lives in
-  // openspec/changes/fix-kb-search-retrieval-quality/measurements.md (and it
-  // does NOT meet the budget at p95). Asserting a wall-clock bound here would be
-  // a green light that means nothing, so this only guards gross regressions.
-  it("does not become pathologically slow on the fixture corpus", () => {
-    store.search(Q, { limit: 10 }); // warm the prepared statement
-    const t = performance.now();
-    for (let i = 0; i < 10; i++) store.search(Q, { limit: 10 });
-    expect((performance.now() - t) / 10).toBeLessThan(50);
   });
 
   it("surfaces agents hits without a docType filter (lane quota)", () => {

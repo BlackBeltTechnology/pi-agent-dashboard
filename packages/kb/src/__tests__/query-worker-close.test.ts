@@ -135,11 +135,9 @@ describe("X7: acknowledged close", () => {
     expect("unhold" in host).toBe(false);
   });
 
-  it("with no worker and nothing abandoned it resolves at once and later runs are unaffected", async () => {
+  it("with no worker and nothing abandoned it resolves and later runs are unaffected (the 'at once' bound lives in query-worker-close.budget.test.ts)", async () => {
     const A = await makeDb("a", "alpha");
-    const t0 = Date.now();
     await host.closeDb(A);
-    expect(Date.now() - t0).toBeLessThan(200);
     expect(spy.created).toHaveLength(0); // never spawned a worker just to close
     expect((await search(A, "alpha")).kind).toBe("ok");
   });

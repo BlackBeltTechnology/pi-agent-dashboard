@@ -3,65 +3,23 @@
  * close the module holds no timer, no store listener and no queue, the sidecar stays bounded by the task cap and
  * is pruned with the closed team, and heap and handles do not grow. Real runtime over the fake host and the
  * harness `FakeClock`.
- * See change: add-agent-teams-openspec.
+ * The heap-growth bound lives in `lifecycle.budget.test.ts` (nightly budget lane).
+ * See change: add-agent-teams-openspec, migrate-budget-assertions (B-teams-24).
  */
 import fs from "node:fs";
 import path from "node:path";
-import v8 from "node:v8";
-import vm from "node:vm";
 import { describe, expect, it } from "vitest";
 import type { Team } from "../../../shared/types.js";
 import { launcherOf } from "../launcher.js";
 import { createOpenspecEnv } from "./env.js";
+import { bigEnv, live, N, names, runAll, settle } from "./helpers/lifecycle-harness.js";
 import { createGroupEnv, type GroupEnv } from "./launcher-env.js";
-
-const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
-const N = 50; // maxTasks: the most tasks one team can hold
-const LOCK_CYCLES_PER_CHANGE = 4; // 50 × 4 = 200 lock cycles
 
 type Listeners = Map<string, Set<unknown>>;
 /** Number of store listeners (all events). The registry is private; counted through a cast, test-only. */
 const listenerCount = (e: GroupEnv): number => [...(e.rt.store as unknown as { listeners: Listeners }).listeners.values()].reduce((n, s) => n + s.size, 0);
 
-function gc(): () => void {
-  v8.setFlagsFromString("--expose_gc");
-  return vm.runInNewContext("gc") as () => void;
-}
-
-/** A launched member gets a live session so it can use the lock lane. */
-function live(e: GroupEnv, name: string): void {
-  if (!e.fake.sessions?.has?.(`S-${name}`)) e.fake.addSession(`S-${name}`, { cwd: e.cwd });
-  e.rt.store.patchMember(e.gteam.id, name, { sessionId: `S-${name}`, status: "busy" });
-}
-
-const names = Array.from({ length: N }, (_, i) => `c${String(i).padStart(2, "0")}`);
-
-/** Run every change through launch → lock cycles → complete → member gone, one after the other (the cap frees slots). */
-async function runAll(e: GroupEnv): Promise<{ lockCycles: number }> {
-  await e.run();
-  let lockCycles = 0;
-  for (const c of names) {
-    await settle();
-    expect(e.launched(c)?.state, c).toBe("launched");
-    live(e, `os-${c}`);
-    for (let k = 0; k < LOCK_CYCLES_PER_CHANGE; k++) {
-      expect((await e.call(`os-${c}`, "ResourceLock", { action: "acquire", name: "harness" })).ok).toBe(true);
-      expect((await e.call(`os-${c}`, "ResourceLock", { action: "release", name: "harness" })).ok).toBe(true);
-      lockCycles++;
-    }
-    e.complete(c);
-    await settle();
-    e.member(`os-${c}`, "gone");
-    await settle();
-  }
-  return { lockCycles };
-}
-
 describe("200 launch / complete / lock cycles, then close (9.33 #D13, 9.34 #P6)", () => {
-  async function bigEnv() {
-    return createGroupEnv({ changes: names, pluginConfig: { maxTeammates: 5, openspecGroupParallel: 5, maxTasks: N } });
-  }
-
   it("every change launches once and completes; 200 lock cycles; the lock ends free; the sidecar holds ≤ 50 task records", async () => {
     const e = await bigEnv();
     const { lockCycles } = await runAll(e);
@@ -138,14 +96,11 @@ describe("200 launch / complete / lock cycles, then close (9.33 #D13, 9.34 #P6)"
     expect(e2.api.sidecar.has(other.id)).toBe(true);
   });
 
-  it("heap and handles do not grow with the cycles (after GC); an idle runtime holds zero timers", async () => {
-    const collect = gc();
+  it("handles do not grow with the cycles; an idle runtime holds zero timers", async () => {
     const e = await bigEnv();
     expect(e.clock.pendingCount).toBeGreaterThanOrEqual(0);
     await runAll(e); // warm-up round: compilation, caches
-    collect();
     const handles = (process as unknown as { _getActiveHandles?: () => unknown[] })._getActiveHandles?.().length;
-    const heap0 = process.memoryUsage().heapUsed;
     const e2 = await bigEnv();
     await runAll(e2);
     for (const x of [e, e2]) x.rt.ops.teamDelete(x.rt.store.get(x.gteam.id) as Team, { actor: "user", force: true });
@@ -154,9 +109,6 @@ describe("200 launch / complete / lock cycles, then close (9.33 #D13, 9.34 #P6)"
     await settle();
     e.rt.dispose();
     e2.rt.dispose();
-    collect();
-    const growth = process.memoryUsage().heapUsed - heap0;
-    expect(growth).toBeLessThan(40 * 1024 * 1024); // a leak per cycle would be far above this; a runtime's own state is below
     if (handles !== undefined) expect((process as unknown as { _getActiveHandles: () => unknown[] })._getActiveHandles().length - handles).toBeLessThanOrEqual(2);
     expect(e2.clock.pendingCount).toBe(0);
   });

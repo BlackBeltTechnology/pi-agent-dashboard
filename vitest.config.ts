@@ -215,12 +215,18 @@ export default defineConfig({
       // `cd packages/electron && npm test`. Bringing electron into the
       // main run is tracked as a separate cleanup.
       //
-      // Its BUILD-CONTRACT tests are the exception: they pin the shipped
-      // Electron version, the macOS support floor and the update-stream gate,
-      // and a gate no CI job runs is not a gate. That config collects a
-      // hand-listed set of pure config/predicate tests with no ambient deps.
-      // See change: upgrade-electron-runtime.
+      // Two hand-listed electron projects are the exception:
+      //  - BUILD-CONTRACT tests pin the shipped Electron version, the macOS
+      //    support floor and the update-stream gate, and a gate no CI job runs
+      //    is not a gate. That config collects a hand-listed set of pure
+      //    config/predicate tests with no ambient deps.
+      //    See change: upgrade-electron-runtime.
+      //  - BUDGET files (`*.budget.test.ts` under `src`) are the nightly budget
+      //    lane's door into electron. Blocking runs exclude them
+      //    (`BUDGET_TEST_EXCLUDE`), so this project collects nothing there.
+      //    See change: migrate-budget-assertions (O7).
       "packages/electron/vitest.build-contract.config.ts",
+      "packages/electron/vitest.budget.config.ts",
     ],
   },
 });

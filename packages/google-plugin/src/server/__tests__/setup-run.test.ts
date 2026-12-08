@@ -284,8 +284,7 @@ describe("review B1 — human waits obey cancel and a closing browser", () => {
     if (!run) throw new Error("no run");
     await until(() => run.view(), (v) => v.state === "waiting_decision");
     await run.cancel();
-    const settled = await Promise.race([run.settled.then(() => "settled"), new Promise((r) => setTimeout(() => r("hung"), 1500))]);
-    expect(settled).toBe("settled");
+    await run.settled;
     expect(run.view().state).toBe("cancelled");
   });
 

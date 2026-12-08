@@ -331,29 +331,6 @@ describe("pi-settings routes", () => {
     });
   });
 
-  describe("event loop (P1)", () => {
-    it("a waiting PUT does not block concurrent requests", async () => {
-      seed({});
-      const t = (await get()).etag;
-      const release = await lockfile.lock(file, { realpath: false, stale: 10_000 });
-      try {
-        const put = typed({ steeringMode: "all" }, t);
-        await new Promise((r) => setTimeout(r, 20));
-        const latencies: number[] = [];
-        for (let i = 0; i < 5; i++) {
-          const start = performance.now();
-          await app.inject({ method: "GET", url: "/api/pi-settings" });
-          latencies.push(performance.now() - start);
-          await new Promise((r) => setTimeout(r, 5));
-        }
-        expect(Math.max(...latencies)).toBeLessThan(50);
-        expect((await put).statusCode).toBe(503);
-      } finally {
-        await release();
-      }
-    });
-  });
-
   describe("unified Save converges (F1)", () => {
     it.each(["editor-first", "mirror-first"])("typed patch + mirror concurrently (%s) both succeed", async (order) => {
       for (let i = 0; i < 20; i++) {

@@ -1,6 +1,6 @@
 /**
  * Registry tests, driven against the REAL resolved `@earendil-works/pi-coding-agent`
- * (test-plan E1, E2, E3, P1).
+ * (test-plan E1, E2, E3; P1's p95 bound is in `provider-auth-registry.budget.test.ts`).
  *
  * These are the tests that prove the delegation actually happened: the id set
  * is read out of the runtime, not out of a dashboard table.
@@ -203,21 +203,6 @@ describe("isolation from local provider sources (E3)", () => {
       else fs.writeFileSync(modelsPath, before);
     }
   });
-});
-
-describe("P1: registry build latency", () => {
-  it("p95 stays under the 1500 ms ceiling over five builds", async () => {
-    const samples: number[] = [];
-    for (let i = 0; i < 5; i += 1) {
-      const t0 = performance.now();
-      await initOAuthRegistry();
-      samples.push(performance.now() - t0);
-    }
-    samples.sort((a, b) => a - b);
-    const p95 = samples[Math.min(samples.length - 1, Math.ceil(samples.length * 0.95) - 1)];
-    expect(getRegistryError()).toBeNull();
-    expect(p95).toBeLessThan(1500);
-  }, 30_000);
 });
 
 describe("real-runtime first-interaction drift (design D1 table)", () => {

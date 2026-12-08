@@ -1,6 +1,6 @@
 // Shutdown never treats a failed close as an acknowledged one (review r1 B3, design "Acknowledged close" + "Shutdown order"). The REAL worker
 // with a seam whose handle close throws (kb helpers/blocking-query-worker.mjs `workerData.closeError`) stays live: `closeDb` rejects, the
-// kernel's `session_shutdown` logs `lessons.db close not acknowledged: <reason>` exactly once, returns within the 2,000 ms cap and does not
+// kernel's `session_shutdown` logs `lessons.db close not acknowledged: <reason>` exactly once, returns (the 2,000 ms cap is asserted in lessons-shutdown-close-error.budget.test.ts) and does not
 // throw; the worker still serves another session afterwards. The expiry path (wedged statement, one warning) is lessons-shutdown.test.ts (b).
 // See change: context-manager-kernel.
 import { createQueryWorkerHost } from "@blackbelt-technology/pi-dashboard-kb";
@@ -15,16 +15,14 @@ const rig = useLessonsRig();
 const notAcked = () => rig.warn.mock.calls.filter((c) => String(c[0]).includes("lessons.db close not acknowledged"));
 
 describe("B3: a close error is logged, never reported as acknowledged", () => {
-  it("closeDb rejects while the worker stays live; shutdown logs once with the reason and returns in time", async () => {
+  it("closeDb rejects while the worker stays live; shutdown logs once with the reason and returns", async () => {
     process.env.KB_FRESHNESS_BUDGET_MS = "10000";
     writeLesson(rig, "a.md", "closequark lesson");
     const host = installRecordingHost(createQueryWorkerHost({ workerUrl: BLOCKING_WORKER, useWorker: true, workerData: { closeError: "close boom" } }));
     const owner = {};
     expect((await searchScope("lessons", { query: "closequark" }, call(rig, owner))).outcome).toBe("ok"); // the worker caches a handle
 
-    const t0 = Date.now();
     await expect(lessonsOnShutdown({ reason: "quit" }, { cwd: rig.root, sessionManager: owner } as never)).resolves.toBeUndefined();
-    expect(Date.now() - t0).toBeLessThan(2000);
 
     expect(host.rec.closeDb).toEqual([{ db: rig.db }]);
     expect(host.rec.log).not.toContain("acked"); // the wrapper's `closeDb` rejected: no ack

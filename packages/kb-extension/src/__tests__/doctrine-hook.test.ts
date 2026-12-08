@@ -1,77 +1,25 @@
 // before_agent_start hook wiring (change: inject-dox-doctrine-and-describe,
-// test-plan #E18–#E21, #X1, #X2, #P1). Fake pi captures the registered handler;
+// test-plan #E18–#E21, #X1, #X2; #P1, #P4 live in doctrine-hook.budget.test.ts). Fake pi captures the registered handler;
 // temp cwd + isolated HOME give deterministic config resolution.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createFakePi, type FakeExtension, fromPiFactory } from "../../../context-manager/src/__tests__/helpers/fake-pi.js";
-import { createKernel } from "../../../context-manager/src/extension.js";
+import { createFakePi, type FakeExtension } from "../../../context-manager/src/__tests__/helpers/fake-pi.js";
 import { REGISTRY_KEY } from "../../../context-manager/src/registry.js";
 import { buildMigrationNudge, DOX_DELIMITER } from "../doctrine.js";
-import kbExtension from "../extension.js";
+import { type HookEnv, loadHook, loadHooks, promptOf, setupHookEnv, teardownHookEnv, writeProjectConfig } from "./helpers/doctrine-hook-harness.js";
+import { type KernelState, kernelRig, LEGACY_SEED, setFlag } from "./helpers/kernel-rig.js";
 
-type Hook = (event: unknown) => unknown;
-
-/** Load the extension against a fake pi and return its before_agent_start hook. */
-function loadHooks(): Hook[] {
-  const hooks: Hook[] = [];
-  const pi = {
-    registerTool: () => {},
-    on: (evt: string, fn: Hook) => {
-      if (evt === "before_agent_start") hooks.push(fn);
-    },
-    sendMessage: () => {},
-  } as unknown as Parameters<typeof kbExtension>[0];
-  kbExtension(pi);
-  return hooks;
-}
-
-/** One turn: fire the hook on fresh structured options; return what it wrote.
- *  The hook must never return a value (a returned `systemPrompt` would force
- *  pi's prompt and drop later structured contributions). See change:
- *  fix-forced-system-prompt-drops-tool-guidelines. */
-function loadHook(): (cwd: string, contextFiles?: unknown) => string | undefined {
-  const [hook] = loadHooks();
-  return (cwd, contextFiles) => {
-    const opts: { cwd: string; contextFiles?: unknown; sections: Record<string, string> } = {
-      cwd,
-      contextFiles,
-      sections: {},
-    };
-    expect(hook({ systemPrompt: "A", systemPromptOptions: opts })).toBeUndefined();
-    return opts.sections.dox_doctrine;
-  };
-}
-const promptOf = (section: string | undefined) => section ?? "";
-
-let home: string;
 let cwd: string;
-let prevHome: string | undefined;
+let env: HookEnv;
 
 beforeEach(() => {
-  home = mkdtempSync(join(tmpdir(), "kb-hook-home-"));
-  cwd = mkdtempSync(join(tmpdir(), "kb-hook-cwd-"));
-  prevHome = process.env.HOME;
-  process.env.HOME = home;
-  delete process.env.KB_DOCTRINE_PATH;
+  env = setupHookEnv();
+  cwd = env.cwd;
 });
-afterEach(() => {
-  if (prevHome === undefined) delete process.env.HOME;
-  else process.env.HOME = prevHome;
-  delete process.env.KB_DOCTRINE_PATH;
-  rmSync(home, { recursive: true, force: true });
-  rmSync(cwd, { recursive: true, force: true });
-});
+afterEach(() => teardownHookEnv(env));
 
-function writeProject(cfg: unknown): void {
-  mkdirSync(join(cwd, ".pi", "dashboard"), { recursive: true });
-  writeFileSync(join(cwd, ".pi", "dashboard", "knowledge_base.json"), JSON.stringify(cfg));
-}
-function writeGlobal(cfg: unknown): void {
-  mkdirSync(join(home, ".pi", "dashboard"), { recursive: true });
-  writeFileSync(join(home, ".pi", "dashboard", "knowledge_base.json"), JSON.stringify(cfg));
-}
+const writeProject = (cfg: unknown): void => writeProjectConfig(cwd, cfg);
 
 describe("E18: first-contact nudge fires once per session", () => {
   it("turn 1 has the nudge, turn 2 does not", () => {
@@ -159,38 +107,8 @@ describe("X2: unreadable doctrine file", () => {
   });
 });
 
-// --- doctrine delivery under the kernel (test-plan #E20, #P4) ---
-// See change: context-manager-kernel (tasks 7.7, 7.8).
-type KernelState = "active" | "refused" | "disabled" | "absent";
-const LEGACY_SEED = [{ path: "AGENTS.md", content: "<!-- dox:write:start -->\nX\n<!-- dox:write:end -->" }];
-
-/** The context manager's kernel loaded (flag on at load) into a fake pi beside the real kb-extension. */
-function kernelRig(state: KernelState): FakeExtension[] {
-  const kb = fromPiFactory("kb", ((pi: Parameters<typeof kbExtension>[0]) => kbExtension(pi)) as never);
-  if (state === "absent") return [kb];
-  const loadDir = mkdtempSync(join(tmpdir(), "kb-hook-load-"));
-  const kernel = fromPiFactory("kernel", createKernel({ loadCwd: loadDir }));
-  // refused: an old context package's tool is registered before the kernel computes its state
-  const old: FakeExtension = {
-    name: "old",
-    sourceInfo: { source: "npm:context-mode@1.0.0" },
-    factory: (pi) => (pi as unknown as { registerTool(def: unknown): void }).registerTool({ name: "ctx_search", parameters: {} }),
-  };
-  return state === "refused" ? [old, kernel, kb] : [kernel, kb];
-}
-
-/** Flag layers per state: `active`/`refused` by env; `disabled` = on in the user layer, off in the session's project layer. */
-function setFlag(state: KernelState): void {
-  delete process.env.PI_CONTEXT_MANAGER;
-  if (state === "active" || state === "refused") process.env.PI_CONTEXT_MANAGER = "1";
-  if (state === "disabled") {
-    mkdirSync(join(home, ".pi", "dashboard"), { recursive: true });
-    writeFileSync(join(home, ".pi", "dashboard", "context_manager.json"), JSON.stringify({ enabled: true }));
-    mkdirSync(join(cwd, ".pi", "dashboard"), { recursive: true });
-    writeFileSync(join(cwd, ".pi", "dashboard", "context_manager.json"), JSON.stringify({ enabled: false }));
-  }
-}
-
+// --- doctrine delivery under the kernel (test-plan #E20; #P4 lives in doctrine-hook.budget.test.ts) ---
+// See change: context-manager-kernel (tasks 7.7, 7.8). Rig helpers: helpers/kernel-rig.ts.
 interface Turn {
   section: string | undefined;
   context: string | undefined;
@@ -200,7 +118,7 @@ interface Turn {
 
 /** One prompt through the fake pi for a state/seed/readable cell. */
 async function oneTurn(state: KernelState, seed: boolean, readable: boolean, extensions = kernelRig(state)): Promise<Turn> {
-  setFlag(state);
+  setFlag(state, env);
   if (!readable) process.env.KB_DOCTRINE_PATH = join(cwd, "does-not-exist.md");
   delete (globalThis as Record<symbol, unknown>)[REGISTRY_KEY]; // a fresh registry per cell
   writeProject({ doctrine: { inject: "kb" } });
@@ -269,7 +187,7 @@ describe("E20: doctrine delivery under the kernel — one injection owner", () =
   }
 
   it("active: kb-extension's own before_agent_start wrote no section, in either load order", async () => {
-    setFlag("active");
+    setFlag("active", env);
     writeProject({ doctrine: { inject: "kb" } });
     const [kernel, kb] = kernelRig("active");
     const seen: (string | undefined)[] = [];
@@ -286,52 +204,6 @@ describe("E20: doctrine delivery under the kernel — one injection owner", () =
     const turn = await fake.beforeAgentStart({ messageType: "user", prompt: "hi" });
     expect(seen).toEqual([undefined]);
     expect(turn.systemPromptOptions.sections.context).toContain(DOX_DELIMITER);
-  });
-});
-
-describe("P4: handler latency under the kernel", () => {
-  afterEach(() => {
-    delete (globalThis as Record<symbol, unknown>)[REGISTRY_KEY];
-    delete process.env.PI_CONTEXT_MANAGER;
-  });
-
-  it("kb pinned provider + kernel before_agent_start: p95 over 100 warm turns is < 20 ms", async () => {
-    setFlag("active");
-    writeGlobal({ doctrine: { inject: "kb" } });
-    writeProject({ doctrine: { inject: "kb", write: true } });
-    const fake = createFakePi({ cwd, extensions: kernelRig("active") });
-    await fake.start();
-    // warm up
-    for (let i = 0; i < 5; i++) await fake.beforeAgentStart({ messageType: "user", prompt: "hi" });
-    const times: number[] = [];
-    for (let i = 0; i < 100; i++) {
-      const t0 = performance.now();
-      const turn = await fake.beforeAgentStart({ messageType: i % 2 ? "custom" : "user", prompt: "hi" });
-      times.push(performance.now() - t0);
-      expect(turn.systemPromptOptions.sections.context).toContain(DOX_DELIMITER);
-    }
-    times.sort((a, b) => a - b);
-    const p95 = times[Math.ceil(times.length * 0.95) - 1]; // 95th of 100 (index 94)
-    expect(p95).toBeLessThan(20);
-  });
-});
-
-describe("P1: handler latency", () => {
-  it("p95 wall time over 100 warm turns is < 20 ms", () => {
-    writeGlobal({ doctrine: { inject: "kb" } });
-    writeProject({ doctrine: { inject: "kb", write: true } });
-    const hook = loadHook();
-    // warm up
-    for (let i = 0; i < 5; i++) hook(cwd);
-    const times: number[] = [];
-    for (let i = 0; i < 100; i++) {
-      const t0 = performance.now();
-      hook(cwd);
-      times.push(performance.now() - t0);
-    }
-    times.sort((a, b) => a - b);
-    const p95 = times[Math.ceil(times.length * 0.95) - 1]; // 95th of 100 (index 94)
-    expect(p95).toBeLessThan(20);
   });
 });
 

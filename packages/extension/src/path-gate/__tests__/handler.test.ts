@@ -3,102 +3,10 @@ import os from "node:os";
 import nodePath from "node:path";
 import { parseAgentPathGate, resolveAgentPathGate } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import { describe, expect, it, vi } from "vitest";
-import { createPathGateHandler, type GatePrompter, type PathGateDeps } from "../handler.js";
-import { defaultResolveEnv, type ResolveEnv } from "../resolve.js";
-import { Suppression } from "../suppression.js";
+import type { GatePrompter } from "../handler.js";
+import { defaultResolveEnv } from "../resolve.js";
 import { createYoloLink } from "../yolo-link.js";
-
-const env: ResolveEnv = {
-  path: nodePath.posix,
-  platform: "linux",
-  homeDir: "/h",
-  realpathSync: (p) => {
-    if (["/", "/w", "/w/repo", "/w/other", "/w/other/docs", "/h", "/h/.ssh", "/etc"].includes(p)) return p;
-    throw new Error("ENOENT");
-  },
-  exists: () => false,
-  isDirectory: () => false,
-};
-
-type Answer = string | undefined | "hang";
-
-function harness(opts: {
-  answers?: Answer[];
-  confirms?: Array<boolean | "hang">;
-  cfg?: { enabled: boolean; timeoutSeconds: number };
-  storeMatch?: boolean;
-  grant?: PathGateDeps["requestGrant"];
-  hasUI?: boolean;
-  cwd?: () => string;
-  env?: ResolveEnv;
-  roots?: string[];
-} = {}) {
-  let t = 0;
-  const timers: Array<{ at: number; fn: () => void; done: boolean }> = [];
-  const advance = (ms: number) => {
-    t += ms;
-    for (const x of timers) if (!x.done && x.at <= t) { x.done = true; x.fn(); }
-  };
-  const answers = [...(opts.answers ?? [])];
-  const confirms = [...(opts.confirms ?? [])];
-  const cancelled: string[] = [];
-  const pendingResolvers = new Map<string, (v: undefined | boolean) => void>();
-  const selects: Array<{ id: string; title?: string; options: string[]; metadata: Record<string, unknown> }> = [];
-  const confirmCalls: Array<{ id: string; metadata: Record<string, unknown> }> = [];
-  const prompter: GatePrompter = {
-    select: (a) => {
-      selects.push(a);
-      const next = answers.shift();
-      if (next === "hang") return new Promise((res) => pendingResolvers.set(a.id, res as never));
-      return Promise.resolve(next);
-    },
-    confirm: (a) => {
-      confirmCalls.push(a);
-      const next = confirms.shift();
-      if (next === "hang") return new Promise((res) => pendingResolvers.set(a.id, res as never));
-      return Promise.resolve(next === true);
-    },
-    cancel: (id) => {
-      cancelled.push(id);
-      pendingResolvers.get(id)?.(undefined);
-    },
-  };
-  const logs: string[] = [];
-  const notifications: string[] = [];
-  const grantCalls: unknown[] = [];
-  const counters = { inRoot: 0, asked: 0, blocked: 0 };
-  let n = 0;
-  const deps: PathGateDeps = {
-    getConfig: () => opts.cfg ?? { enabled: true, timeoutSeconds: 120 },
-    getRoots: async (grants) => ({ workspace: opts.roots ?? ["/w/repo"], readOnly: [], readWrite: [], grants }),
-    getGrants: () => [],
-    getSensitiveDirs: () => ["/h/.ssh", "/h/.pi"],
-    isUngrantable: (s) => s === "/h" || s.startsWith("/h/.ssh"),
-    prompter,
-    grantStoreMatch: () => opts.storeMatch ?? true,
-    requestGrant: opts.grant ?? (async (r) => { grantCalls.push(r); return { ok: true }; }),
-    notify: (m) => notifications.push(m),
-    log: (l) => logs.push(l),
-    counters,
-    sessionId: () => "S1",
-    env: opts.env ?? env,
-    now: () => t,
-    setTimer: (fn, ms) => { const x = { at: t + ms, fn, done: false }; timers.push(x); return x; },
-    clearTimer: (h) => { (h as { done: boolean }).done = true; },
-    newId: () => `p${++n}`,
-    suppression: new Suppression(() => t),
-  };
-  const handler = createPathGateHandler(deps);
-  const ctx = {
-    hasUI: opts.hasUI ?? true,
-    get cwd() { return opts.cwd ? opts.cwd() : "/w/repo"; },
-  };
-  const call = (toolName: string, path: string, extra: Record<string, unknown> = {}) =>
-    handler({ toolName, toolCallId: "tc1", input: { path, ...extra } }, ctx as never);
-  return { call, advance, selects, confirmCalls, cancelled, logs, notifications, grantCalls, counters, deps, tick: () => t };
-}
-
-const tick = () => new Promise((r) => setTimeout(r, 0));
+import { denied, dyn, harness, tick } from "./helpers/handler-harness.js";
 
 describe("path-gate handler — symlink loop (X10, change: add-path-containment-guard-extension)", () => {
   it("X10 a symlink loop blocks as error with exactly one error log line", async () => {
@@ -338,32 +246,20 @@ describe("path-gate handler", () => {
     expect(parseAgentPathGate({ enabled: "yes", timeoutSeconds: -5 })).toEqual({ enabled: true, timeoutSeconds: 120 });
   });
 
-  it("P2 disabled gate: p95 < 0.05 ms and no fs access", async () => {
+  // P2 — the timed p95 copy lives in handler.budget.test.ts.
+  it("P2 disabled gate: no fs access", async () => {
     const h = harness({ cfg: { enabled: false, timeoutSeconds: 120 } });
     const getRoots = vi.spyOn(h.deps, "getRoots");
-    const samples: number[] = [];
-    for (let i = 0; i < 10_000; i++) {
-      const s = performance.now();
-      await h.call("read", "/w/other/a.txt");
-      samples.push(performance.now() - s);
-    }
-    samples.sort((a, b) => a - b);
-    expect(samples[Math.floor(samples.length * 0.95)]).toBeLessThan(0.05);
+    await h.call("read", "/w/other/a.txt");
     expect(getRoots).not.toHaveBeenCalled();
   });
 
-  it("P1 in-root p95 < 1 ms and P3 never touches the server", async () => {
+  // P1/P3 — the timed p95 copy lives in handler.budget.test.ts.
+  it("P1 in-root read is allowed and P3 never touches the server", async () => {
     const h = harness();
     const grant = vi.fn(() => new Promise<never>(() => {}));
     (h.deps as { requestGrant: unknown }).requestGrant = grant;
-    const samples: number[] = [];
-    for (let i = 0; i < 10_000; i++) {
-      const s = performance.now();
-      expect(await h.call("read", "src/a.ts")).toBeUndefined();
-      samples.push(performance.now() - s);
-    }
-    samples.sort((a, b) => a - b);
-    expect(samples[Math.floor(samples.length * 0.95)]).toBeLessThan(1);
+    expect(await h.call("read", "src/a.ts")).toBeUndefined();
     expect(grant).not.toHaveBeenCalled();
   });
 });
@@ -525,44 +421,21 @@ describe("path-gate × YOLO (change: yolo-covers-agent-path-gate)", () => {
     }
   });
 
-  it("#P1 in-root reads add no send and stay fast", async () => {
+  // #P1 — the timed p95 copy lives in handler.budget.test.ts.
+  it("#P1 in-root reads add no send", async () => {
     const sent: unknown[] = [];
     const h = harness();
     const link = createYoloLink({ send: (m) => (sent.push(m), true), sessionId: () => "S1" });
     link.handleIdentity({ features: ["path-yolo"] });
     h.deps.yoloSupported = () => link.supported();
     h.deps.yoloDecide = (r) => link.ask(r);
-    const times: number[] = [];
-    for (let i = 0; i < 2000; i++) {
-      const t0 = performance.now();
-      await h.call("read", "src/a.ts");
-      times.push(performance.now() - t0);
-    }
-    times.sort((a, b) => a - b);
-    expect(times[Math.floor(times.length * 0.95)]).toBeLessThan(1);
+    await h.call("read", "src/a.ts");
     expect(sent).toHaveLength(0);
   });
 });
 
 describe("path-gate × YOLO precedes recent-denial (#1115, change: harden-path-and-process-guards)", () => {
-  type V = "auto-allow" | "refused" | "decline" | "throw" | "never";
   const ALWAYS = "Always allow /w/other/docs…";
-  function dyn(opts: Parameters<typeof harness>[0] = {}) {
-    const h = harness(opts);
-    const state = { verdict: "decline" as V, supported: true };
-    const asks: unknown[] = [];
-    const reports: unknown[] = [];
-    h.deps.yoloSupported = () => state.supported;
-    h.deps.yoloDecide = (r) => {
-      asks.push(r);
-      if (state.verdict === "throw") return Promise.reject(new Error("link down"));
-      if (state.verdict === "never") return new Promise(() => {});
-      return Promise.resolve(state.verdict);
-    };
-    h.deps.reportRefusal = (r) => void reports.push(r);
-    return { ...h, state, asks, reports };
-  }
-  const denied = (h: ReturnType<typeof dyn>, path = "/w/other/a.txt") => h.call("read", path);
   const timedOut = async (h: ReturnType<typeof dyn>, path = "/w/other/a.txt") => {
     const p = h.call("read", path);
     await tick();
@@ -767,24 +640,18 @@ describe("path-gate × YOLO precedes recent-denial (#1115, change: harden-path-a
     expect(h.selects).toHaveLength(2);
   });
 
-  it("#P1/#P3 suppressed retries: p95 < 1 ms (YOLO supported and not), non-YOLO makes no server round-trip", async () => {
-    const measure = async (h: ReturnType<typeof dyn>) => {
-      const times: number[] = [];
-      for (let i = 0; i < 2000; i++) {
-        const t0 = performance.now();
-        await h.call("read", "/w/other/b.txt");
-        times.push(performance.now() - t0);
-      }
-      times.sort((a, b) => a - b);
-      return times[Math.floor(times.length * 0.95)];
+  // #P1/#P3 — the timed p95 copy lives in handler.budget.test.ts.
+  it("#P1/#P3 suppressed retries: YOLO supported and not; non-YOLO makes no server round-trip", async () => {
+    const retry = async (h: ReturnType<typeof dyn>) => {
+      await h.call("read", "/w/other/b.txt");
     };
     const yoloH = dyn({ answers: ["Deny"] });
     await denied(yoloH);
-    expect(await measure(yoloH)).toBeLessThan(1);
+    await retry(yoloH);
     const plain = dyn({ answers: ["Deny"] });
     plain.state.supported = false;
     await denied(plain);
-    expect(await measure(plain)).toBeLessThan(1);
+    await retry(plain);
     expect(plain.asks).toHaveLength(0);
   });
 

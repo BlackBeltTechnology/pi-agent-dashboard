@@ -127,15 +127,12 @@ describe("streamCompletion", () => {
       registry,
     );
 
-    const start = Date.now();
+    // The generator never ends on its own (`while (true)`): a missed abort hangs here and fails via testTimeout.
     const collected: any[] = [];
     for await (const event of iterable) {
       collected.push(event);
     }
-    const elapsed = Date.now() - start;
 
-    // Terminates promptly — well under 100ms after abort
-    expect(elapsed).toBeLessThan(200);
     // Only events before abort emitted
     expect(collected.length).toBeLessThanOrEqual(2);
   });

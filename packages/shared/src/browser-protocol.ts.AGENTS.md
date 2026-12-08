@@ -68,3 +68,5 @@ See change: add-spawn-model-choice. `SpawnResultBrowserMessage.choiceWarning?` â
 - `ArchitectPromptResponseBrowserMessage` removed from `BrowserToServerMessage`. See change: externalize-flows-and-subagents (D8).
 
 - `BtwCommandBrowserMessage` (BrowserToServer `btw_command`), `BtwStateBrowserMessage` / `BtwDeltaBrowserMessage` (ServerToBrowser, aliases of protocol.ts shapes). See change: add-btw-side-thread.
+
+Directory-index row (moved here from `AGENTS.md`): Serverâ†”Browser WebSocket message contracts: `ServerToBrowserMessage`/`BrowserToServerMessage` unions + payload types.

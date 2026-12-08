@@ -7,14 +7,10 @@
  * See change: adopt-pi-074-080-features (A.3), mirror-dashboard-trust-to-pi, mirror-dashboard-trust-live-remote.
  */
 import fs from "node:fs";
-import http from "node:http";
-import type { AddressInfo } from "node:net";
-import os from "node:os";
 import path from "node:path";
-import type { PiTrustMirrorConfig } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import { statFolderIdentity } from "@blackbelt-technology/pi-dashboard-shared/pi-trust-mirror.js";
 import { readPiTrustFileLockless, readPiTrustMirrorSnapshot } from "@blackbelt-technology/pi-dashboard-shared/pi-trust-mirror-snapshot.js";
-import type { PiTrustSnapshot, PiTrustSnapshotEntry } from "@blackbelt-technology/pi-dashboard-shared/pi-trust-mirror-types.js";
+import type { PiTrustSnapshotEntry } from "@blackbelt-technology/pi-dashboard-shared/pi-trust-mirror-types.js";
 import {
   newTrustSalt,
   trustResourceDigest,
@@ -23,61 +19,30 @@ import {
 import { hookDefHash } from "@blackbelt-technology/pi-dashboard-shared/worktree-init-hook.js";
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { registerProjectTrust } from "../bridge-handlers/lifecycle.js";
-import { decideBridgeProjectTrust, type ProjectTrustDecisionInput, type ProjectTrustDeps, readEventCwd } from "../project-trust.js";
+import { decideBridgeProjectTrust, readEventCwd } from "../project-trust.js";
 import { createHttpLiveQuery, isRemoteBridge, type LiveQueryFn, type LiveQueryResult } from "../project-trust-live.js";
 import { __resetSpawnToken, captureSpawnTokenAtActivation, consumeSpawnToken } from "../spawn-token.js";
+import {
+  agentDir,
+  bridgeDeps,
+  budget,
+  cfg,
+  decide,
+  decideLive,
+  entryFor,
+  type LiveDeps,
+  live,
+  liveSnap,
+  logs,
+  mkdir,
+  NO_DENY,
+  root,
+  setupTrustRoot,
+  snap,
+  useLiveHttpServer,
+} from "./helpers/project-trust-fixtures.js";
 
-let root: string;
-let agentDir: string;
-const logs: string[] = [];
-
-const cfg = (over: Partial<PiTrustMirrorConfig> = {}): PiTrustMirrorConfig => ({
-  enabled: true,
-  coverInteractive: false,
-  liveQuery: true,
-  sources: { worktreeInit: true, workflow: true, pinned: true, folderWorkspaces: true, accessGrants: false, yolo: true },
-  ...over,
-});
-const NO_DENY = { exact: [], subtree: [] };
-
-beforeEach(() => {
-  root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "pi-bridge-trust-")));
-  agentDir = path.join(root, "agent");
-  fs.mkdirSync(agentDir);
-  logs.length = 0;
-});
-afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
-
-function mkdir(...p: string[]): string {
-  const d = path.join(root, ...p);
-  fs.mkdirSync(d, { recursive: true });
-  return d;
-}
-
-function entryFor(dir: string, over: Partial<PiTrustSnapshotEntry> = {}): PiTrustSnapshotEntry {
-  const id = statFolderIdentity(dir)!;
-  return { key: dir, sourceKind: "pinned", ...id, ...over };
-}
-
-const snap = (...entries: PiTrustSnapshotEntry[]): PiTrustSnapshot => ({ version: 1, generation: 1, entries, liveCount: 0 });
-
-function decide(
-  input: Partial<ProjectTrustDecisionInput> & { eventCwd: string },
-  deps: Partial<ProjectTrustDeps> = {},
-) {
-  return decideBridgeProjectTrust(
-    { dashboardSpawned: true, isHeadless: true, activationCwd: "/nowhere/else", ...input },
-    {
-      home: root,
-      agentDir,
-      readConfig: () => cfg(),
-      readSnapshot: () => null,
-      denyRules: () => NO_DENY,
-      log: (l) => logs.push(l),
-      ...deps,
-    },
-  );
-}
+setupTrustRoot();
 
 describe("readEventCwd", () => {
   it("returns undefined when the cwd getter throws; prefers event over ctx", async () => {
@@ -236,9 +201,7 @@ describe("activation cwd: decided by dashboard trust only (T.60–T.68, T.134)",
     const repo = mkdir("t92");
     const T = 150;
     const stall: LiveQueryFn = () => new Promise(() => {});
-    const t0 = Date.now();
     const slow = await decideLive({ eventCwd: repo, activationCwd: repo }, { liveQuery: stall }, { cfg: { liveQueryTimeoutMs: T }, liveCount: 1 });
-    expect(Date.now() - t0).toBeLessThan(T + 100);
     expect(slow).toMatchObject({ trusted: "undecided", reason: "live-timeout" });
     expect(logs.join("\n")).toContain("live-timeout");
     const fast: LiveQueryFn = () => new Promise((res) => setTimeout(() => res(covered(repo)), T - 10 - 120 > 0 ? T - 10 - 120 : 5));
@@ -424,37 +387,6 @@ describe("#E27 never writes trust.json", () => {
   });
 });
 
-describe("#P1 handler budget", () => {
-  it("p95 < 20 ms with 1,000 entries and a cwd 20 levels deep", async () => {
-    const parts = Array.from({ length: 20 }, (_, i) => `d${i}`);
-    const deep = mkdir(...parts);
-    const covered = path.join(root, ...parts.slice(0, 3));
-    const entries: PiTrustSnapshotEntry[] = Array.from({ length: 999 }, (_, i) => ({ key: `/fake/entry-${i}`, sourceKind: "pinned", dev: "1", ino: String(i) }));
-    entries.push(entryFor(covered));
-    const file = path.join(root, "snapshot.json");
-    fs.writeFileSync(file, JSON.stringify(snap(...entries)));
-    const times: number[] = [];
-    for (let i = 0; i < 200; i++) {
-      const t0 = performance.now();
-      const out = (await decideBridgeProjectTrust(
-        { dashboardSpawned: true, isHeadless: true, eventCwd: deep, activationCwd: "/elsewhere" },
-        {
-          home: root,
-          agentDir,
-          readConfig: () => cfg(),
-          readSnapshot: () => JSON.parse(fs.readFileSync(file, "utf8")),
-          denyRules: () => NO_DENY,
-          log: () => {},
-        },
-      ));
-      times.push(performance.now() - t0);
-      expect(out.trusted).toBe("yes");
-    }
-    times.sort((a, b) => a - b);
-    expect(times[Math.floor(times.length * 0.95)]).toBeLessThan(20);
-  });
-});
-
 describe("#E16 spawn token: captured + scrubbed at activation, consumed once", () => {
   const VAR = "PI_DASHBOARD_SPAWN_TOKEN";
   beforeEach(() => __resetSpawnToken());
@@ -485,28 +417,6 @@ describe("#E16 spawn token: captured + scrubbed at activation, consumed once", (
 });
 
 // ── live query (mirror-dashboard-trust-live-remote) ─────────────────────────
-
-const liveSnap = (liveCount: number, ...entries: PiTrustSnapshotEntry[]): PiTrustSnapshot => ({
-  version: 1,
-  generation: 1,
-  entries,
-  liveCount,
-});
-
-type LiveDeps = Partial<ProjectTrustDeps> & { liveQuery: LiveQueryFn };
-
-function decideLive(
-  input: Partial<ProjectTrustDecisionInput> & { eventCwd: string },
-  deps: LiveDeps,
-  over: { cfg?: Partial<PiTrustMirrorConfig>; liveCount?: number; snapshot?: PiTrustSnapshot; remote?: boolean } = {},
-) {
-  return decide(input, {
-    readConfig: () => cfg(over.cfg),
-    readSnapshot: () => over.snapshot ?? liveSnap(over.liveCount ?? 1),
-    isRemoteBridge: () => over.remote === true,
-    ...deps,
-  });
-}
 
 const covered = (r: string, over: Record<string, unknown> = {}): LiveQueryResult => ({
   kind: "response",
@@ -720,48 +630,13 @@ describe("#E25 isRemoteBridge", () => {
 });
 
 describe("the real transport against a live HTTP server (#P2 #P4 #X1–#X3)", () => {
-  let server: http.Server | undefined;
-  let port = 0;
-  let hits: string[] = [];
-  let closedByClient = false;
-  let respond: (req: http.IncomingMessage, res: http.ServerResponse) => void = () => {};
-
-  beforeEach(async () => {
-    hits = [];
-    closedByClient = false;
-    respond = () => {};
-    server = http.createServer((req, res) => {
-      hits.push(`${req.method} ${req.url}`);
-      req.on("close", () => {
-        if (!res.writableEnded) closedByClient = true;
-      });
-      respond(req, res);
-    });
-    await new Promise<void>((r) => server!.listen(0, "127.0.0.1", r));
-    port = (server.address() as AddressInfo).port;
-  });
-  afterEach(async () => {
-    if (!server) return;
-    server.closeAllConnections();
-    await new Promise<void>((r) => server!.close(() => r()));
-  });
-
-  const bridgeDeps = (over: Partial<ProjectTrustDeps> = {}): LiveDeps => ({
-    isRemoteBridge: () => true,
-    liveQuery: createHttpLiveQuery({
-      endpoint: () => `ws://127.0.0.1:${port}`,
-      // The HTTP listener is addressed on purpose: the endpoint is the gateway, `PI_DASHBOARD_PORT` the HTTP port.
-      env: { PI_DASHBOARD_TOKEN: "dev-token", PI_DASHBOARD_PORT: String(port) },
-    }),
-    ...over,
-  });
-  const budget = (ms: number) => ({ cfg: { liveQueryTimeoutMs: ms }, remote: true, liveCount: 0 });
+  useLiveHttpServer();
 
   it("sends one POST with the bearer and the cwd key, and never follows a redirect", async () => {
     const dir = mkdir("live-t1");
     let auth = "";
     let body = "";
-    respond = (req, res) => {
+    live.respond = (req, res) => {
       auth = String(req.headers.authorization);
       req.on("data", (c) => {
         body += c;
@@ -775,92 +650,69 @@ describe("the real transport against a live HTTP server (#P2 #P4 #X1–#X3)", ()
     expect(out).toMatchObject({ reason: "live-error" });
     expect(auth).toBe("Bearer dev-token");
     expect(JSON.parse(body)).toEqual({ cwd: dir });
-    expect(hits).toEqual(["POST /api/pi-trust/query"]);
+    expect(live.hits).toEqual(["POST /api/pi-trust/query"]);
   });
 
   it("#X3 a 404 → live-unsupported", async () => {
     const dir = mkdir("live-t2");
-    respond = (_req, res) => {
+    live.respond = (_req, res) => {
       res.writeHead(404);
       res.end();
     };
     expect(await decideLive({ eventCwd: dir }, bridgeDeps(), budget(1000))).toMatchObject({ reason: "live-unsupported" });
   });
 
-  it("#X1 a closed port → live-unreachable well inside the budget", async () => {
+  it("#X1 a closed port → live-unreachable", async () => {
     const dir = mkdir("live-t3");
-    await new Promise<void>((r) => server!.close(() => r()));
-    const t0 = performance.now();
+    await new Promise<void>((r) => live.server!.close(() => r()));
     const out = await decideLive({ eventCwd: dir }, bridgeDeps(), budget(300));
     expect(out).toMatchObject({ trusted: "undecided", reason: "live-unreachable" });
-    expect(performance.now() - t0).toBeLessThan(400);
-    server = undefined;
+    live.server = undefined;
   });
 
-  it("#X2 a server that delays 2 s → live-timeout ≤ 400 ms, and the server sees the request aborted", async () => {
+  it("#X2 a server that delays 2 s → live-timeout, and the server sees the request aborted", async () => {
     const dir = mkdir("live-t4");
-    respond = () => {
+    live.respond = () => {
       /* never answers */
     };
-    const t0 = performance.now();
     const out = await decideLive({ eventCwd: dir }, bridgeDeps(), budget(300));
     expect(out).toMatchObject({ trusted: "undecided", reason: "live-timeout" });
-    expect(performance.now() - t0).toBeLessThan(400);
-    await new Promise((r) => setTimeout(r, 100));
-    expect(closedByClient).toBe(true);
+    await vi.waitFor(() => expect(live.closedByClient).toBe(true));
   });
-
-  it("#P2 a server that accepts and never answers: resolves within 400 ms on every one of 20 runs", async () => {
-    const dir = mkdir("live-t5");
-    respond = () => {
-      /* never answers */
-    };
-    for (let i = 0; i < 20; i += 1) {
-      const t0 = performance.now();
-      const out = await decideLive({ eventCwd: dir }, bridgeDeps(), budget(300));
-      const took = performance.now() - t0;
-      expect(out.reason).toBe("live-timeout");
-      expect(took, `run ${i}`).toBeLessThanOrEqual(400);
-    }
-  }, 30_000);
 });
 
 describe("#P4 the deadline covers the proof check", () => {
-  it("answer at 250 ms + a walker reading 50 ms at a time: live-timeout by 400 ms, and the walk stops", async () => {
+  // The timed 20-run copy lives in project-trust.budget.test.ts.
+  it("answer at 250 ms + a walker reading 50 ms at a time: live-timeout, and the walk stops", async () => {
     const dir = mkdir("live-p4");
-    for (let run = 0; run < 20; run += 1) {
-      let reads = 0;
-      let running = false;
-      const t0 = performance.now();
-      const out = await decideLive(
-        { eventCwd: dir },
-        {
-          liveQuery: async () => {
-            await new Promise((r) => setTimeout(r, 250));
-            return { kind: "response", status: 200, body: { covered: true, salt: "s", digest: "d" } };
-          },
-          manifest: async (_cwd, o) => {
-            running = true;
-            for (let i = 0; i < 10; i += 1) {
-              if (o.signal?.aborted) break;
-              await new Promise((r) => setTimeout(r, 50));
-              reads += 1;
-            }
-            running = false;
-            return o.signal?.aborted ? null : "m";
-          },
+    let reads = 0;
+    let running = false;
+    const out = await decideLive(
+      { eventCwd: dir },
+      {
+        liveQuery: async () => {
+          await new Promise((r) => setTimeout(r, 250));
+          return { kind: "response", status: 200, body: { covered: true, salt: "s", digest: "d" } };
         },
-        { cfg: { liveQueryTimeoutMs: 300 }, remote: true, liveCount: 0 },
-      );
-      const took = performance.now() - t0;
-      expect(out).toMatchObject({ trusted: "undecided", reason: "live-timeout" });
-      expect(took, `run ${run}`).toBeLessThanOrEqual(400);
-      const readsAtResolve = reads;
-      await new Promise((r) => setTimeout(r, 120));
-      expect(running).toBe(false); // the walk observed the abort and ended
-      expect(reads - readsAtResolve).toBeLessThanOrEqual(1);
-    }
-  }, 30_000);
+        manifest: async (_cwd, o) => {
+          running = true;
+          for (let i = 0; i < 10; i += 1) {
+            if (o.signal?.aborted) break;
+            await new Promise((r) => setTimeout(r, 50));
+            reads += 1;
+          }
+          running = false;
+          return o.signal?.aborted ? null : "m";
+        },
+      },
+      { cfg: { liveQueryTimeoutMs: 300 }, remote: true, liveCount: 0 },
+    );
+    expect(out).toMatchObject({ trusted: "undecided", reason: "live-timeout" });
+    const readsAtResolve = reads;
+    await new Promise((r) => setTimeout(r, 120));
+    expect(running).toBe(false); // the walk observed the abort and ended
+    expect(reads - readsAtResolve).toBeLessThanOrEqual(1);
+  });
 });
 
 describe("the registered handler (#E10)", () => {

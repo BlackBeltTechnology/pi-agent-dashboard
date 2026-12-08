@@ -141,6 +141,8 @@ describe("supervisor: queue", () => {
     const [ra, rb] = await Promise.all([a.promise, b.promise]);
     expect(ra).toMatchObject({ ok: true, result: { n: 1 } });
     expect(rb).toMatchObject({ ok: true, result: { n: 2 } });
+    // The fake host appends its `sent` line AFTER `process.send`, so the result can arrive before the line does.
+    expect(await waitUntil(() => h.logEntries().some((e) => e.type === "sent" && e.n === 1), 5000, 20)).toBe(true);
     const log = h.logEntries();
     const start1 = log.find((e) => e.type === "op" && e.n === 1);
     const sent0 = log.find((e) => e.type === "sent" && e.n === 0);

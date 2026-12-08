@@ -7,108 +7,26 @@
  * `addWorktree(opts, { budgetMs, gitCommand })` seam: the spy forwards it, the
  * route never does.
  *
+ * The P1/P2 `< 200 ms` ping-latency bounds live in `git-worktree-add-routes.budget.test.ts`;
+ * the cases here assert the discriminating outcome (ping answered before the create finished).
+ *
  * test-plan: P1, P2, X1–X9 (change: make-worktree-add-async).
+ * See change: migrate-budget-assertions (budget split, X9 bound removed).
  */
-import { execSync } from "node:child_process";
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import http from "node:http";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as gitOps from "../git-worktree/git-operations.js";
-import { repoLockDepth, repoLockKey } from "../git-worktree/repo-lock.js";
-import { type GitRoutesDeps, registerGitRoutes } from "../routes/git-routes.js";
+import { createWorktreeAddRoutesKit, sleep } from "./helpers/git-worktree-add-routes-kit.js";
 
-const SLOW_GIT = fileURLToPath(new URL("./fixtures/slow-git.mjs", import.meta.url));
-const slowGit = [process.execPath, SLOW_GIT] as [string, ...string[]];
-const realAdd = gitOps.addWorktree;
-const realRemove = gitOps.removeWorktree;
-
-const KNOWN: string[] = [];
-const known = <T extends string>(p: T): T => {
-  KNOWN.push(p);
-  return p;
-};
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-function git(cmd: string, cwd: string): void {
-  execSync(`git ${cmd}`, { cwd, stdio: ["pipe", "pipe", "pipe"] });
-}
-function makeRepo(): string {
-  const dir = known(realpathSync(mkdtempSync(join(tmpdir(), "git-wt-add-routes-"))));
-  git("-c init.defaultBranch=main init", dir);
-  git("config user.email test@test.com", dir);
-  git("config user.name Test", dir);
-  writeFileSync(join(dir, "README.md"), "init");
-  git("add .", dir);
-  git("commit -m init", dir);
-  return dir;
-}
-/** A removable linked worktree of `repo`, registered as a known folder. */
-function linked(repo: string, name: string): string {
-  const p = join(repo, ".worktrees", name);
-  git(`worktree add -b ${name} "${p}" main`, repo);
-  return known(realpathSync(p));
-}
+const kit = createWorktreeAddRoutesKit();
+const { events, linked, makeApp, repo, slowCreate, slowFromPr, createReq, spyRemove, waitDepth } = kit;
 
 describe("async worktree routes", () => {
-  const repos: string[] = [];
-  const apps: FastifyInstance[] = [];
-  const events: string[] = [];
-
-  async function makeApp(
-    opts: { connectionTimeout?: number; deps?: Partial<GitRoutesDeps>; sockets?: import("node:net").Socket[] } = {},
-  ): Promise<FastifyInstance> {
-    const app = Fastify({ logger: false, connectionTimeout: opts.connectionTimeout });
-    app.get("/ping", async () => ({ pong: true }));
-    if (opts.sockets) {
-      app.addHook("onRequest", async (req) => {
-        opts.sockets?.push(req.raw.socket);
-      });
-    }
-    registerGitRoutes(app, { networkGuard: async () => {}, knownCwds: () => KNOWN, ...opts.deps });
-    await app.ready();
-    apps.push(app);
-    return app;
-  }
-  const repo = (): string => {
-    const r = makeRepo();
-    repos.push(r);
-    return r;
-  };
-  /** Forward `addWorktree` through the slow-git seam; log completion order. */
-  function slowCreate(slowMs: number) {
-    process.env.SLOW_MS = String(slowMs);
-    return vi.spyOn(gitOps, "addWorktree").mockImplementation(async (o) => {
-      const r = await realAdd(o, { budgetMs: 60_000, gitCommand: slowGit });
-      events.push("create-done");
-      return r;
-    });
-  }
-  const createReq = (app: FastifyInstance, cwd: string, branch: string) =>
-    app.inject({ method: "POST", url: "/api/git/worktree", payload: { cwd, base: "main", newBranch: branch } });
-  const spyRemove = () =>
-    vi.spyOn(gitOps, "removeWorktree").mockImplementation((o) => {
-      events.push("remove-called");
-      return realRemove(o);
-    });
-  const waitDepth = async (cwd: string, n: number) => {
-    const key = repoLockKey(cwd);
-    for (let i = 0; i < 200 && repoLockDepth(key) < n; i++) await sleep(10);
-    expect(repoLockDepth(key)).toBeGreaterThanOrEqual(n);
-  };
-
-  beforeEach(() => {
-    events.length = 0;
-  });
-  afterEach(async () => {
-    vi.restoreAllMocks();
-    delete process.env.SLOW_MS;
-    for (const a of apps.splice(0)) await a.close();
-    for (const r of repos.splice(0)) rmSync(r, { recursive: true, force: true });
-    KNOWN.length = 0;
-  });
+  beforeEach(kit.reset);
+  afterEach(kit.cleanup);
 
   describe("responsiveness (P1, P2)", () => {
     it("P1: POST /api/git/worktree does not block the event loop", async () => {
@@ -117,38 +35,21 @@ describe("async worktree routes", () => {
       slowCreate(1500);
       const created = createReq(app, r, "p1");
       await sleep(100);
-      const t0 = Date.now();
       const pong = await app.inject({ method: "GET", url: "/ping" });
-      const ms = Date.now() - t0;
       expect(pong.statusCode).toBe(200);
       expect(events, "ping must resolve before the create").not.toContain("create-done");
-      expect(ms).toBeLessThan(200);
       expect((await created).json().success).toBe(true);
     });
 
     it("P2: POST /api/git/worktree/from-pr does not block the event loop", async () => {
       const app = await makeApp();
       const r = repo();
-      const remote = known(realpathSync(mkdtempSync(join(tmpdir(), "git-wt-add-origin-"))));
-      repos.push(remote);
-      git("init --bare", remote);
-      git(`remote add origin "${remote}"`, r);
-      git("push origin main:refs/pull/7/head", r);
-      process.env.SLOW_MS = "1500";
-      const realFromPr = gitOps.addWorktreeFromPr;
-      vi.spyOn(gitOps, "addWorktreeFromPr").mockImplementation(async (o) => {
-        const res = await realFromPr(o, { budgetMs: 60_000, gitCommand: slowGit });
-        events.push("create-done");
-        return res;
-      });
+      slowFromPr(r);
       const created = app.inject({ method: "POST", url: "/api/git/worktree/from-pr", payload: { cwd: r, prNumber: 7 } });
       await sleep(150);
-      const t0 = Date.now();
       const pong = await app.inject({ method: "GET", url: "/ping" });
-      const ms = Date.now() - t0;
       expect(pong.statusCode).toBe(200);
       expect(events).not.toContain("create-done");
-      expect(ms).toBeLessThan(200);
       expect((await created).json().success).toBe(true);
     });
   });
@@ -261,12 +162,10 @@ describe("async worktree routes", () => {
       const a2 = linked(a, "x9-a2");
       const b1 = linked(b, "x9-b1");
       const b2 = linked(b, "x9-b2");
-      const t0 = Date.now();
       const [r1, r2] = await Promise.all([
         app.inject({ method: "POST", url: "/api/git/worktree/remove-batch", payload: { items: [{ cwd: a1 }, { cwd: b1 }] } }),
         app.inject({ method: "POST", url: "/api/git/worktree/remove-batch", payload: { items: [{ cwd: b2 }, { cwd: a2 }] } }),
       ]);
-      expect(Date.now() - t0).toBeLessThan(5000);
       for (const res of [r1, r2]) {
         expect((res.json().data.results as Array<{ code: string }>).map((x) => x.code)).toEqual(["ok", "ok"]);
       }

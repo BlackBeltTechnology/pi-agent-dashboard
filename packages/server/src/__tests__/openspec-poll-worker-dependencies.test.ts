@@ -13,7 +13,7 @@ import { clearDependencyInputCache, computeDependencies } from "../openspec/open
 import { perChangeArtifactPaths, probeTrackedPaths } from "../openspec/openspec-poll-fs-helpers.js";
 import { buildFromStatusAll, type StatusAllBuildRequest } from "../openspec/openspec-poll-worker.js";
 import { createOpenSpecPollWorkerPool } from "../openspec/openspec-poll-worker-pool.js";
-import { backdate, mkTmpCwd, renderStatusAll, seedChanges, writeFile } from "./helpers/status-all-fixture.js";
+import { backdate, mkTmpCwd, renderStatusAll, seed100, seedChanges, writeFile } from "./helpers/status-all-fixture.js";
 
 let cwd: string;
 let openspecDir: string;
@@ -128,43 +128,11 @@ describe("review: markdown inputs are opened without following or blocking", () 
 });
 
 describe("#P1 warm rebuild budget", () => {
-  /** 100 active changes with a labelled proposal and three deltas each. */
-  function seed100(): string[] {
-    const names: string[] = [];
-    for (let i = 0; i < 100; i++) {
-      const name = `chg-${String(i).padStart(3, "0")}`;
-      names.push(name);
-      const dep = i > 0 ? `- Depends on: \`chg-${String(i - 1).padStart(3, "0")}\`\n` : "";
-      const prose = Array.from({ length: 30 }, (_, k) => `Paragraph ${k} mentions \`chg-${String((i + k) % 100).padStart(3, "0")}\` in passing.`).join("\n");
-      writeFile(cwd, `openspec/changes/${name}/proposal.md`, `# ${name}\n\n## Dependencies\n\n${dep}\n## Why\n\n${prose}\n`);
-      for (const cap of ["alpha", "beta", `own-${i}`]) {
-        writeFile(cwd, `openspec/changes/${name}/specs/${cap}/spec.md`, "## MODIFIED Requirements\n\n### Requirement: x\n");
-      }
-    }
-    return names;
-  }
-
-  it("without probe mtimes (per-file stats only) a recompute stays well bounded", async () => {
-    const names = seed100();
-    await computeDependencies(openspecDir, names); // cold, fills the cache
-    const times: number[] = [];
-    for (let run = 0; run < 20; run++) {
-      const file = path.join(openspecDir, "changes", names[run * 3 % 100], "proposal.md");
-      fs.appendFileSync(file, `edit ${run}\n`);
-      const t0 = performance.now();
-      const r = await computeDependencies(openspecDir, names);
-      times.push(performance.now() - t0);
-      expect(Object.keys(r.graph)).toHaveLength(100);
-    }
-    times.sort((a, b) => a - b);
-    // Fallback path only (the poll always passes the probe's mtimes): one lstat/stat per input file.
-    expect((times[9] + times[10]) / 2).toBeLessThan(60);
-  });
-
-  it("with the probe's per-change mtimes: median under 20 ms, and unchanged changes cost no per-change syscalls", async () => {
-    const names = seed100();
+  // The timed halves (no-probe recompute < 60 ms, probe-mtimes median < 20 ms) live in `openspec-poll-worker-dependencies.budget.test.ts`.
+  it("with the probe's per-change mtimes: unchanged changes cost no per-change syscalls", async () => {
+    const names = seed100(cwd);
     backdate(openspecDir);
-    let probe = await probeTrackedPaths({ openspecDir, extras: null });
+    const probe = await probeTrackedPaths({ openspecDir, extras: null });
     await computeDependencies(openspecDir, names, probe.changes);
 
     // Nothing moved: only the archive listing and main-spec stats remain.
@@ -173,23 +141,10 @@ describe("#P1 warm rebuild budget", () => {
     await computeDependencies(openspecDir, names, probe.changes);
     expect(lstat).not.toHaveBeenCalled();
     expect(readdir.mock.calls.map((c) => String(c[0]))).toEqual([path.join(openspecDir, "changes", "archive")]);
-    vi.restoreAllMocks();
-
-    const times: number[] = [];
-    for (let run = 0; run < 20; run++) {
-      const file = path.join(openspecDir, "changes", names[run * 3 % 100], "proposal.md");
-      fs.appendFileSync(file, `edit ${run}\n`);
-      probe = await probeTrackedPaths({ openspecDir, extras: null }); // the gate probe, not part of the budget
-      const t0 = performance.now();
-      await computeDependencies(openspecDir, names, probe.changes);
-      times.push(performance.now() - t0);
-    }
-    times.sort((a, b) => a - b);
-    expect((times[9] + times[10]) / 2).toBeLessThan(20);
   });
 
   it("an edited input invalidates its change (and only its change)", async () => {
-    const names = seed100();
+    const names = seed100(cwd);
     backdate(openspecDir);
     let probe = await probeTrackedPaths({ openspecDir, extras: null });
     const first = await computeDependencies(openspecDir, names, probe.changes);

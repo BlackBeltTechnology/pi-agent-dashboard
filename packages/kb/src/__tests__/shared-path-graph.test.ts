@@ -66,25 +66,21 @@ describe("shared-path graph reads", () => {
   });
 
   describe("B3: one traversal, bounded by the graph", () => {
-    it("a huge depth on a small exhausted graph returns the same nodes at once, with a bounded number of graph reads", async () => {
+    it("a huge depth on a small exhausted graph returns the same nodes, with a bounded number of graph reads", async () => {
       await setup(["global", "project"]);
       const spy = vi.spyOn(SqliteFtsStore.prototype, "neighbors");
-      const t0 = Date.now();
       const r = read("lessons:global:guide.md", 1_000_000);
-      expect(Date.now() - t0).toBeLessThan(2000);
       expect(names(r)).toEqual(["global-note.md"]);
       expect(spy.mock.calls.length).toBeLessThan(20);
       expect(names(read("lessons:global:guide.md", 3))).toEqual(names(r));
     });
 
-    it("a huge depth over an UNSHARED cycle is bounded by the graph too", async () => {
+    it("a huge depth over an UNSHARED cycle is bounded by the graph too (the time bounds live in shared-path-graph.budget.test.ts)", async () => {
       await setup(["global", "project"]);
       put("global", "cyc-a.md", text("CycA", "cyc-b.md"));
       put("global", "cyc-b.md", text("CycB", "cyc-a.md"));
       await indexSource(store, { root: "lessons:global", dir: dirOf("global") });
-      const t0 = Date.now();
       const r = read("lessons:global:cyc-a.md", 1_000_000);
-      expect(Date.now() - t0).toBeLessThan(2000);
       expect(names(r)).toEqual(["cyc-b.md"]);
     });
 
