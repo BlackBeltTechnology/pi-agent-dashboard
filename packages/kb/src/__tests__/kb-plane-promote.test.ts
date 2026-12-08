@@ -614,6 +614,19 @@ describe("write boundaries (security)", () => {
     expect(got).toEqual(want);
   }, 60_000);
 
+  it("CR-T3 a checkpoint target that became a directory is removed like the walk would, never read", async () => {
+    const t = tree();
+    t.put("docs/a.md", "# A\n\nAlpha body text.\n");
+    const cfg = mkProject(t);
+    await buildIndex(cfg);
+    rmSync(t.abs("docs/a.md"), { force: true });
+    mkdirSync(t.abs("docs/a.md"));
+    const s = openDb(cfg);
+    await expect(reindexSelected(s, { root: "docs", dir: t.abs("docs") }, ["a.md"], indexOptionsFromConfig(cfg))).resolves.toBeDefined();
+    expect(q(s, "SELECT path FROM chunks WHERE path = 'a.md'")).toEqual([]);
+    s.close();
+  });
+
   it("R3-B7 an ancestor replaced by a symlink between two batches is re-checked at use", async () => {
     const t = tree();
     const outside = tree();

@@ -416,6 +416,16 @@ export async function indexSource(store: KbStore, src: IndexSource, opts: IndexO
   return stats;
 }
 
+/** A target that is (or resolves to) a directory now is not a file the walk would index: remove it, never read it.
+ *  Other stat errors (vanished file) fall through to the per-file routine's own handling. */
+function isDirectory(abs: string): boolean {
+  try {
+    return statSync(abs).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 /** Re-chunk exactly `rels` of `src` through the same per-file routine, trust-free of any enumeration:
  *  the skip is bypassed for the targets only; a target that is now missing, ignored or filtered out is
  *  removed exactly as the walk's deletion sweep would. Never enumerates the source and never prunes a
@@ -502,7 +512,7 @@ export async function reindexSelected(store: KbStore, src: IndexSource, rels: st
       done++;
       opts.heartbeat?.();
       const abs = join(src.dir, rel);
-      const r = isReachable.has(rel) && chainOk(rel) && walked(rel) ? indexOneFile(ctx, abs, rel, true) : "vanished";
+      const r = isReachable.has(rel) && chainOk(rel) && walked(rel) && !isDirectory(abs) ? indexOneFile(ctx, abs, rel, true) : "vanished";
       if (r === "vanished") {
         store.deleteByPath(src.root, rel);
         store.demoteNode?.(rel);

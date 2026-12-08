@@ -1,7 +1,7 @@
 // kb-plane emission at index time: effective-state truth table, Tier-1a, authorized lessons, OKF type, inert
 // citations, traversal filters. The indexer has no model port by construction, so "model spy 0 calls" holds trivially.
 // See change: add-kb-semantic-annotation-plane (test-plan E5, E6, E8, E17-E23, E28-E31, E44, E46-E48, E50-E57, E68, E69, E78, E80).
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_FACET_KEYS, DEFAULT_SEARCHABLE_KEYS, parseFrontmatter } from "../frontmatter.js";
@@ -52,6 +52,16 @@ describe("invalid and absent blocks", () => {
     await idx(s, t, { sources: rootSrc(t) });
     const changed = kbEdges(s).filter((e) => e.endsWith("|kb:changedBy"));
     expect(changed).toEqual(["file:docs/x.md|entity:change:real-one|kb:changedBy"]);
+  });
+
+  it("CR-T2 a column-zero comment inside the kb: subtree does not end the block (no links_to leak)", async () => {
+    const t = tree();
+    t.put("docs/x.md", "---\nkb:\n  relations:\n# explanation\n    - predicate: kb:dependsOn\n      object: \"[[b]]\"\n      status: approved\n      source: llm\n# trailing comment\ntitle: X\n---\n# X\n\nBody text here.\n");
+    const s = newStore();
+    await idx(s, t);
+    expect(kbEdges(s)).toContain("file:x.md|file:b.md|kb:dependsOn");
+    expect(graphOf(s).edges).not.toContain("file:x.md|file:b.md|links_to");
+    expect(parseFrontmatter(readFileSync(t.abs("docs/x.md"), "utf8")).fm?.title).toBe("X");
   });
 
   it("E6 files without kb: keep their built-in rows exactly", async () => {

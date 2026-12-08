@@ -78,6 +78,24 @@ export function textOutsideKb(text: string, spans: readonly { first: number; las
 
 const isIndented = (line: string): boolean => /^\s/.test(line);
 const isBlank = (line: string): boolean => line.trim() === "";
+const isComment = (line: string): boolean => line.trim().startsWith("#");
+
+/** Index of the last line of the `kb:` subtree that starts after `i`: indented lines, plus blank and comment-only
+ *  lines (any column) that are FOLLOWED by more indented content. Trailing blanks/comments stay outside, so the
+ *  next top-level key keeps its own links. Shared rule with the writer (`kb-write.ts` kbRange). */
+export function kbSubtreeEnd(lines: readonly string[], i: number, end = lines.length): number {
+  let last = i;
+  for (let j = i + 1; j < end; j++) {
+    const l = lines[j];
+    if (isIndented(l) && !isBlank(l)) {
+      last = j;
+      continue;
+    }
+    if (isBlank(l) || isComment(l)) continue; // keep looking: belongs to the subtree only if indented content follows
+    break;
+  }
+  return last;
+}
 
 /** Detect + parse a leading YAML-subset frontmatter block. Total + pure. */
 export function parseFrontmatter(text: string): ParsedFrontmatter {
@@ -118,7 +136,8 @@ export function parseFrontmatter(text: string): ParsedFrontmatter {
       const sub: string[] = [];
       let bytes = 0;
       let oversize = false;
-      while (i + 1 < fmLines.length && (isIndented(fmLines[i + 1]) || isBlank(fmLines[i + 1]))) {
+      const stop = kbSubtreeEnd(fmLines, i);
+      while (i < stop) {
         i++;
         if (oversize) continue;
         const add = Buffer.byteLength(fmLines[i], "utf8") + (sub.length ? 1 : 0);

@@ -2,6 +2,7 @@
 // subtree lines (inserting before the closing fence when absent), flip review `status:` lines, and add an
 // absent top-level `type`. Every other byte — including CRLF/LF line endings and a BOM — is preserved.
 // Pure string functions; no I/O. See change: add-kb-semantic-annotation-plane (design §4, §9.4, §10 D5).
+import { kbSubtreeEnd } from "./frontmatter.js";
 import type { KbAnnotationBlock, KbEntity, KbItemSource, KbRelation } from "./types.js";
 
 const q = (s: string): string => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
@@ -113,19 +114,12 @@ function splice(s: Split, at: number, del: number, add: string[]): void {
   s.lines.splice(at, del, ...add);
   s.eols.splice(at, del, ...add.map(() => s.eol));
 }
-const isIndented = (l: string) => /^\s/.test(l);
 
 /** `[start, endExclusive)` of the top-level `kb:` key + its subtree (trailing blank lines excluded), or null. */
 function kbRange(s: Split): [number, number] | null {
   for (let i = 1; i < s.end; i++) {
     if (!/^kb:/.test(s.lines[i])) continue;
-    let j = i + 1;
-    let last = i;
-    while (j < s.end && (isIndented(s.lines[j]) || s.lines[j].trim() === "")) {
-      if (s.lines[j].trim() !== "") last = j;
-      j++;
-    }
-    return [i, last + 1];
+    return [i, kbSubtreeEnd(s.lines, i, s.end) + 1]; // the parser's own subtree rule (comments included)
   }
   return null;
 }
