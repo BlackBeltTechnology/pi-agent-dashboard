@@ -9,10 +9,12 @@
  * (`probe`), so a contract test observes both sides.
  */
 
+import { calculateContextTokens } from "@earendil-works/pi-coding-agent";
 import { vi } from "vitest";
 import { fauxAssistantMessage, fauxToolCall, type Harness, startHarness } from "../../../__tests__/helpers/agent-session.js";
 import { type ChassisHook, registerConsumer, unregisterConsumers } from "../../../chassis.js";
 import { createKernel } from "../../../extension.js";
+import { REGISTRY_KEY } from "../../../registry.js";
 import { registerBeforeCompactHook } from "../../hooks/before-compact.js";
 import { registerCompactFailedHook } from "../../hooks/compact-failed.js";
 import { registerCompactionContextHook } from "../../hooks/compaction-context.js";
@@ -132,8 +134,18 @@ export function forkRig(options: ForkRigOptions = {}): ForkRig {
     }
   };
 
-  return { factories: [kernel as never, fork as never, observe as never], runtime, probe };
+  return { factories: [kernel as never, fork as never, observe as never, ...(PAD_CHARS > 0 ? [padSystemPrompt as never] : [])], runtime, probe };
 }
+
+/**
+ * Local-only perturbation to prove the contract tests are environment independent: with
+ * `PI_CM_TEST_PAD_CHARS=<n>` set, every rig session's system prompt grows by `n` chars (~n/4 tokens), the way a
+ * different CI system prompt / tool list / cwd would. Unset (the default) it is a no-op.
+ */
+const PAD_CHARS = Number(process.env.PI_CM_TEST_PAD_CHARS ?? 0) || 0;
+const padSystemPrompt = (pi: PiLike): void => {
+  pi.on("before_agent_start", (event: { systemPrompt: string }) => ({ systemPrompt: `${event.systemPrompt}\n\n${"padding ".repeat(Math.ceil(PAD_CHARS / 8))}` }));
+};
 
 /** Branch entries of the probed session (all entries of the current branch). */
 export const branchOf = (probe: Probe): any[] => probe.sessionManager.getBranch();
@@ -197,4 +209,32 @@ export async function startFork(opts: StartForkOptions): Promise<ForkRig & { h: 
   });
   const compact = vi.spyOn(h.session as unknown as { compact: () => Promise<unknown> }, "compact");
   return { ...rig, h, compact };
+}
+
+/** `compactAfterTokens` for "`delta` tokens above this environment's empty-session baseline" (see `measureBaseline`). Call before `startFork`. */
+export const baselinePlus = async (loadCwd: string, delta: number): Promise<number> => (await measureBaseline(loadCwd)) + delta;
+
+let baselineTokens: Promise<number> | undefined;
+
+/**
+ * The faux model's reported context tokens for an (almost) empty session: system prompt + tool schemas + kernel
+ * injection of THIS environment, plus one short prompt and one 1-token answer. Read the way the fork's threshold check
+ * reads it (`calculateContextTokens` of the last assistant message's usage). Contract tests express every
+ * `compactAfterTokens` as `baseline + delta`, because the baseline differs between machines (CI vs. local) while the
+ * increments (a `BIG_OUTPUT` turn ~ +1,000, ...) do not. Call it before `startFork`: it runs a throwaway rig and
+ * resets the chassis registry afterwards. Cached per file.
+ */
+export function measureBaseline(loadCwd: string): Promise<number> {
+  baselineTokens ??= (async () => {
+    const t = await startFork({ loadCwd, config: { compactAfterTokens: 10_000_000, midRunCompaction: "off" }, script: [textTurn("ok")], persist: false });
+    try {
+      await t.h.run("start the task");
+      const assistant = branchOf(t.probe).filter((e) => e.type === "message" && e.message.role === "assistant").at(-1);
+      return calculateContextTokens(assistant.message.usage);
+    } finally {
+      t.h.cleanup();
+      delete (globalThis as Record<symbol, unknown>)[REGISTRY_KEY];
+    }
+  })();
+  return baselineTokens;
 }

@@ -10,7 +10,7 @@ import { useKernelEnv } from "../../__tests__/helpers/chassis-fixtures.js";
 import { REGISTRY_KEY } from "../../registry.js";
 import { getSessionState } from "../../state.js";
 import { runWorkerAttempt } from "../om/worker-attempt.js";
-import { BIG_OUTPUT, compactionsOf, forkConfig, forkRig, textTurn, toolTurn } from "./helpers/load-fork.js";
+import { BIG_OUTPUT, baselinePlus, compactionsOf, forkConfig, forkRig, textTurn, toolTurn } from "./helpers/load-fork.js";
 
 // Observer/reflector/dropper workers go through `runWorkerAttempt`: a spy that passes through.
 vi.mock("../om/worker-attempt.js", async (importOriginal) => {
@@ -31,6 +31,9 @@ afterEach(() => {
   delete process.env.PI_BLACKHOLE_ROOT_SESSIONS;
 });
 
+/** Threshold crossed by the first BIG tool turn (~baseline + 1,000), whatever this environment's empty-session baseline is. */
+const D_ONE_BIG = 760;
+
 /** The producer's child loader (`pi-dashboard-subagents` `stripChildSettlementHandlers`): drops the settlement hooks. */
 const stripChildSettlementHandlers = (base: { extensions: { handlers: Map<string, unknown[]> }[] }): typeof base => {
   for (const ext of base.extensions) for (const ev of ["turn_end", "agent_end", "agent_before_settle", "agent_settled"]) ext.handlers.delete(ev);
@@ -46,7 +49,7 @@ describe("E55: a producer-style child with stripped settlement handlers", () => 
       script: [toolTurn("a", BIG_OUTPUT), toolTurn("b"), textTurn("fin")],
       persist: false,
       settings: { compaction: { keepRecentTokens: 1 } },
-      projectFiles: forkConfig({ memory: false, compaction: "auto", compactAfterTokens: 3000, midRunCompaction: "resume" }),
+      projectFiles: forkConfig({ memory: false, compaction: "auto", compactAfterTokens: await baselinePlus(env.loadDir, D_ONE_BIG), midRunCompaction: "resume" }),
       extensionsOverride: stripChildSettlementHandlers as never,
       onError: (e) => errors.push(e),
     });
@@ -87,7 +90,7 @@ describe("E56: subagentMemory off on the boundary path", () => {
       script: [toolTurn("a"), toolTurn("b", BIG_OUTPUT), textTurn("fin")],
       persist: false,
       settings: { compaction: { keepRecentTokens: 1 } },
-      projectFiles: forkConfig({ compaction: "auto", compactAfterTokens: 3000, midRunCompaction: "off", ...config }),
+      projectFiles: forkConfig({ compaction: "auto", compactAfterTokens: await baselinePlus(env.loadDir, D_ONE_BIG), midRunCompaction: "off", ...config }),
     });
     open.push(h);
     await h.run("start the task: remember that I prefer terse answers");

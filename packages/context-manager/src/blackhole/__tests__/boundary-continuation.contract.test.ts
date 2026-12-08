@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Harness, startHarness } from "../../__tests__/helpers/agent-session.js";
 import { useKernelEnv } from "../../__tests__/helpers/chassis-fixtures.js";
 import { REGISTRY_KEY } from "../../registry.js";
-import { compactionsOf, forkConfig, forkRig, textTurn, toolTurn } from "./helpers/load-fork.js";
+import { baselinePlus, compactionsOf, forkConfig, forkRig, textTurn, toolTurn } from "./helpers/load-fork.js";
 
 vi.setConfig({ testTimeout: 60_000 });
 const env = useKernelEnv();
@@ -20,7 +20,8 @@ afterEach(() => {
   delete (globalThis as Record<symbol, unknown>)[REGISTRY_KEY];
 });
 
-/** ~1,000 tokens of assistant text: with the ~2,240 token empty-session baseline it crosses `compactAfterTokens` 2800 on its own. */
+/** ~1,000 tokens of assistant text: on top of the empty-session baseline it crosses `compactAfterTokens` `baseline + D_LONG_TEXT` on its own (the first, tool-only turn stays below). */
+const D_LONG_TEXT = 560;
 const LONG_TEXT = `final answer ${"lorem ipsum dolor ".repeat(220)}`;
 
 const requestText = (req: { messages: unknown[] }): string => JSON.stringify(req.messages);
@@ -33,7 +34,7 @@ describe("E57: a draft after a final assistant-text turn", () => {
       script: [toolTurn("a"), textTurn(LONG_TEXT), textTurn("next answer")],
       persist: true,
       settings: { compaction: { keepRecentTokens: 1 } },
-      projectFiles: forkConfig({ memory: false, compaction: "auto", compactAfterTokens: 2800, midRunCompaction: "resume" }),
+      projectFiles: forkConfig({ memory: false, compaction: "auto", compactAfterTokens: await baselinePlus(env.loadDir, D_LONG_TEXT), midRunCompaction: "resume" }),
     });
     open.push(h);
 
@@ -68,7 +69,7 @@ describe("E58: another handler requests continuation where the context cannot co
       script: [toolTurn("a"), textTurn(LONG_TEXT), textTurn("must never be requested")],
       persist: true,
       settings: { compaction: { keepRecentTokens: 1 } },
-      projectFiles: forkConfig({ memory: false, compaction: "auto", compactAfterTokens: 2800, midRunCompaction: "off" }),
+      projectFiles: forkConfig({ memory: false, compaction: "auto", compactAfterTokens: await baselinePlus(env.loadDir, D_LONG_TEXT), midRunCompaction: "off" }),
       onError: (e) => errors.push({ event: e.event, error: e.error }),
     });
     open.push(h);

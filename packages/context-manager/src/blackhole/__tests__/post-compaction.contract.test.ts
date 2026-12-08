@@ -9,7 +9,7 @@ import { fauxAssistantMessage, fauxToolCall, type Harness } from "../../__tests_
 import { useKernelEnv } from "../../__tests__/helpers/chassis-fixtures.js";
 import { REGISTRY_KEY } from "../../registry.js";
 import { SUCCESS_NOTICE_DELAY_MS } from "../hooks/before-compact.js";
-import { BIG_OUTPUT, branchOf, compactionsOf, startFork, textTurn, toolTurn } from "./helpers/load-fork.js";
+import { BIG_OUTPUT, baselinePlus, branchOf, compactionsOf, startFork, textTurn, toolTurn } from "./helpers/load-fork.js";
 
 vi.setConfig({ testTimeout: 60_000 });
 const env = useKernelEnv();
@@ -20,6 +20,9 @@ afterEach(() => {
   delete (globalThis as Record<symbol, unknown>)[REGISTRY_KEY];
 });
 
+/** Threshold crossed by the first BIG tool turn (~baseline + 1,000), whatever this environment's empty-session baseline is. */
+const D_ONE_BIG = 760;
+
 const COPY = "blackhole-pre-compaction-output";
 const copies = (branch: any[]): any[] => branch.filter((e) => e.type === "custom" && e.customType === COPY);
 
@@ -29,7 +32,7 @@ describe("E20: the display-only copy of the dropped assistant text", () => {
     const explaining = fauxAssistantMessage([{ type: "text", text: "Planning: first I will list the files." }, fauxToolCall("bash", { command: "ls" }, { id: "p1" })], { stopReason: "toolUse" });
     const t = await startFork({
       loadCwd: env.loadDir,
-      config: { compactAfterTokens: 3000, midRunCompaction: "resume", showPreCompactionMessage: true },
+      config: { compactAfterTokens: await baselinePlus(env.loadDir, D_ONE_BIG), midRunCompaction: "resume", showPreCompactionMessage: true },
       script: [explaining, toolTurn("b", BIG_OUTPUT), textTurn("done")],
     });
     open.push(t.h);
@@ -51,7 +54,7 @@ describe("E20: the display-only copy of the dropped assistant text", () => {
     const explaining = fauxAssistantMessage([{ type: "text", text: "Planning: first I will list the files." }, fauxToolCall("bash", { command: "ls" }, { id: "p1" })], { stopReason: "toolUse" });
     const t = await startFork({
       loadCwd: env.loadDir,
-      config: { compactAfterTokens: 3000, midRunCompaction: "resume", showPreCompactionMessage: false },
+      config: { compactAfterTokens: await baselinePlus(env.loadDir, D_ONE_BIG), midRunCompaction: "resume", showPreCompactionMessage: false },
       script: [explaining, toolTurn("b", BIG_OUTPUT), textTurn("done")],
     });
     open.push(t.h);
@@ -66,7 +69,7 @@ describe("E21: the success notice", () => {
     const notices: string[] = [];
     const t = await startFork({
       loadCwd: env.loadDir,
-      config: { compactAfterTokens: 3000, midRunCompaction: "off" },
+      config: { compactAfterTokens: await baselinePlus(env.loadDir, D_ONE_BIG), midRunCompaction: "off" },
       script: [toolTurn("a", BIG_OUTPUT), textTurn("done")],
       notify: (message) => notices.push(message),
     });

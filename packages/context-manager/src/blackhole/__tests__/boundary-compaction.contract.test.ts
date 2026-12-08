@@ -14,7 +14,7 @@ import { projectAppendOnlyContext } from "../core/compaction-chain.js";
 import { buildCompactionResult } from "../hooks/before-compact.js";
 import { getCompactionSettings } from "../pi-vendor/compaction-settings.js";
 import { prepareCompaction } from "../pi-vendor/prepare-compaction.js";
-import { BIG_OUTPUT, bigPrompt, branchOf, compactionsOf, eventNames, startFork, TINY_KEEP, textTurn, toolTurn } from "./helpers/load-fork.js";
+import { BIG_OUTPUT, baselinePlus, bigPrompt, branchOf, compactionsOf, eventNames, startFork, TINY_KEEP, textTurn, toolTurn } from "./helpers/load-fork.js";
 
 // The vendored preparation passes through; E60 overrides one call to force a "compact everything" cut.
 vi.mock("../pi-vendor/prepare-compaction.js", async (importOriginal) => {
@@ -75,16 +75,18 @@ describe("E1: end-of-run compaction on agent_before_settle", () => {
 });
 
 /**
- * The faux model reports a context of ~2,240 tokens for an empty session (system prompt + tools) and
- * +~1,000 per `BIG_OUTPUT` tool turn, so `compactAfterTokens` is set against those numbers.
+ * The faux model reports a context of `baseline` tokens for an empty session (system prompt + tools + kernel injection;
+ * ~2,240 locally, larger on CI: `measureBaseline`) and +~1,000 per `BIG_OUTPUT` tool turn, so `compactAfterTokens` is
+ * always `baseline + delta`: the increments are environment independent, the baseline is not.
  */
-const T_ONE_BIG = 3000; // crossed by the first BIG turn
-const _T_TWO_BIG = 4300; // crossed by the next BIG turn once the context holds the kept BIG result
+const D_ONE_BIG = 760; // crossed by the first BIG turn
+const D_BIG_THEN_MEDIUM = 1110; // E8/E15: crossed at the MEDIUM turn after the first BIG result, again by a HUGE one
+const _D_TWO_BIG = 2060; // crossed by the next BIG turn once the context holds the kept BIG result
 
 describe("E2: resume compacts mid-run", () => {
   it("turn 2's request carries the summary and the kept entries; the run is not aborted", async () => {
     const t = await start({
-      config: { compactAfterTokens: T_ONE_BIG, midRunCompaction: "resume" },
+      config: { compactAfterTokens: await baselinePlus(env.loadDir, D_ONE_BIG), midRunCompaction: "resume" },
       script: [toolTurn("a", BIG_OUTPUT), toolTurn("b"), toolTurn("c"), textTurn("fin")],
     });
     await t.h.run("start the task");
@@ -106,7 +108,7 @@ describe("E3: a non-persisted session compacts on the boundary in every mode", (
   for (const mode of ["off", "resume", "pause"] as const) {
     it(`midRunCompaction ${mode}: compaction entry present before agent_settled, ctx.compact never called`, async () => {
       const t = await start({
-        config: { compactAfterTokens: T_ONE_BIG, midRunCompaction: mode },
+        config: { compactAfterTokens: await baselinePlus(env.loadDir, D_ONE_BIG), midRunCompaction: mode },
         script: [toolTurn("a", BIG_OUTPUT), toolTurn("b"), textTurn("fin")],
         persist: false,
       });
@@ -123,7 +125,7 @@ describe("E3: a non-persisted session compacts on the boundary in every mode", (
 describe("E4: pause on a persisted session uses the public ctx.compact() at turn_end", () => {
   it("ctx.compact called once, pi announces session_compact, agent_before_settle returns no draft", async () => {
     const t = await start({
-      config: { compactAfterTokens: T_ONE_BIG, midRunCompaction: "pause" },
+      config: { compactAfterTokens: await baselinePlus(env.loadDir, D_ONE_BIG), midRunCompaction: "pause" },
       script: [toolTurn("a", BIG_OUTPUT), toolTurn("b"), textTurn("fin")],
     });
     await t.h.run("start the task");
@@ -142,14 +144,14 @@ describe("E4: pause on a persisted session uses the public ctx.compact() at turn
 
 describe("E8: repeated mid-run compaction", () => {
   it("a long run crossing the threshold twice gets a draft at both turn_end boundaries and persists two compactions", async () => {
-    // Faux numbers (context tokens at turn_end): turn 2 ~3290 with the first BIG result, turn 3 ~3410 (+ a MEDIUM
-    // result): threshold 3350 is crossed at turn 3. The kept tail is the MEDIUM turn, so the context drops to ~2650
-    // and creeps +18 per small turn; a HUGE result (~2,000 tokens) at turn 9 crosses it again.
+    // Faux numbers (context tokens at turn_end, relative to the empty-session baseline B): turn 2 ~B+1050 with the first
+    // BIG result, turn 3 ~B+1170 (+ a MEDIUM result): threshold B+1110 is crossed at turn 3. The kept tail is the MEDIUM
+    // turn, so the context drops to ~B+410 and creeps +18 per small turn; a HUGE result (~2,000 tokens) at turn 9 crosses it again.
     const medium = "head -c 400 /dev/zero | tr '\\0' x";
     const huge = "head -c 8000 /dev/zero | tr '\\0' x";
     const small = (n: number) => toolTurn(`s${n}`);
     const t = await start({
-      config: { compactAfterTokens: 3350, midRunCompaction: "resume" },
+      config: { compactAfterTokens: await baselinePlus(env.loadDir, D_BIG_THEN_MEDIUM), midRunCompaction: "resume" },
       script: [small(1), toolTurn("t2", BIG_OUTPUT), toolTurn("t3", medium), small(4), small(5), small(6), small(7), small(8), toolTurn("t9", huge), textTurn("fin")],
     });
     await t.h.run("start the long task");
@@ -165,7 +167,7 @@ describe("E15: the second boundary compaction merges the first", () => {
     const medium = "head -c 400 /dev/zero | tr '\\0' x";
     const huge = "head -c 8000 /dev/zero | tr '\\0' x";
     const t = await start({
-      config: { compactAfterTokens: 3350, midRunCompaction: "resume" },
+      config: { compactAfterTokens: await baselinePlus(env.loadDir, D_BIG_THEN_MEDIUM), midRunCompaction: "resume" },
       script: [toolTurn("s1"), toolTurn("t2", BIG_OUTPUT), toolTurn("t3", medium), toolTurn("s4"), toolTurn("s5"), toolTurn("t6", huge), textTurn("fin")],
     });
     await t.h.run("start the long task");
@@ -221,7 +223,7 @@ describe("E60: a compact-everything draft as pi persists it", () => {
       return ++calls === 2 && prep && previous ? { ...prep, firstKeptEntryId: previous.firstKeptEntryId } : prep;
     });
     const t = await start({
-      config: { compactAfterTokens: 3000, midRunCompaction: "resume", compactionSummaryMode: "append" },
+      config: { compactAfterTokens: await baselinePlus(env.loadDir, D_ONE_BIG), midRunCompaction: "resume", compactionSummaryMode: "append" },
       script: [toolTurn("a", BIG_OUTPUT), toolTurn("b"), toolTurn("c"), textTurn("the answer"), textTurn("second answer")],
     });
     // The bridge's usage drain lives in another package (outside this package's tsc rootDir): load it by path.
