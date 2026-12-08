@@ -463,6 +463,42 @@ describe('classification: exclusions', () => {
       '  expect(measure(() => {})).toBeLessThan(5);',
       '});',
     ], [7]],
+    // review r4 B1: helper-owned statements never run in the case-level fixed point
+    ['a block helper whose local-derived return is read under the case fake', [
+      'it("a", () => {',
+      '  function h() {',
+      '    const elapsed = performance.now() - 0;',
+      '    return elapsed;',
+      '  }',
+      '  vi.useFakeTimers();',
+      '  expect(h()).toBeLessThan(5);',
+      '});',
+    ], []],
+    ['an uncalled helper whose timed local shadows an untimed case value', [
+      'it("a", () => {',
+      '  const elapsed = 2;',
+      '  function h() {',
+      '    const elapsed = performance.now() - 0;',
+      '    return elapsed;',
+      '  }',
+      '  expect(elapsed).toBeLessThan(5);',
+      '});',
+    ], []],
+    // review r4 B2: transitions in an expression-bodied helper are deferred too
+    ['an uncalled expression helper that would fake the clock', [
+      'it("a", () => {',
+      '  const installFake = () => vi.useFakeTimers();',
+      '  expect(performance.now() - 0).toBeLessThan(5);',
+      '});',
+    ], [3]],
+    ['an uncalled expression helper that would restore the clock', [
+      'it("a", () => {',
+      '  vi.useFakeTimers();',
+      '  const restore = () => vi.useRealTimers();',
+      '  const t0 = performance.now();',
+      '  expect(performance.now() - t0).toBeLessThan(5);',
+      '});',
+    ], []],
   ])('E39: helper timer state — %s', (_n, lines, expected) => {
     expect(analyze(lines).findings.map((f) => f.line)).toEqual(expected);
   });

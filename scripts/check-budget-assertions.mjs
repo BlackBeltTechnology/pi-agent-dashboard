@@ -1510,7 +1510,9 @@ function detectHits(path, text) {
   const calls = findCalls(masked, text);
   const fns = findFunctions(masked);
   const stmts = collectStatements(masked, starts, fns);
-  const helperFns = stmts.filter((t) => t.kind === "function" && !t.fn.exprBody).map((t) => t.fn);
+  // Same-file helpers (`function h` / `const h = () =>`, block or expression body): their statements and timer
+  // transitions belong to the helper and act only when it runs (`helperTaint`), never in the case's own pass.
+  const helperFns = stmts.filter((t) => t.kind === "function").map((t) => t.fn);
   const helperOf = (at) => {
     let best = null;
     for (const f of helperFns) if (f.bodyStart <= at && at < f.bodyEnd && (!best || f.bodyEnd - f.bodyStart < best.bodyEnd - best.bodyStart)) best = f;
@@ -1560,7 +1562,9 @@ function detectHits(path, text) {
     const outerDecl = new Set();
     for (const s of stmts) if (isOuterDecl(s)) for (const n of s.names) outerDecl.add(n);
     const scope = stmts.filter(
-      (s) => inCase(s) || isOuterDecl(s) || (outside(s) && !s.decl && outerDecl.has(s.names[0])),
+      // a helper's own declarations are helper-local (JS scoping); its assignments and collection writes stay:
+      // they reach outer names as side effects
+      (s) => !(s.decl && helperOf(s.start)) && (inCase(s) || isOuterDecl(s) || (outside(s) && !s.decl && outerDecl.has(s.names[0]))),
     );
 
     const fnDecls = new Map();
