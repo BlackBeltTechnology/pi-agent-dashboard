@@ -204,6 +204,31 @@ describe("E37: git context_get and the missing provider", () => {
     expect(probesKb.every((p) => p.timeoutMs === undefined)).toBe(true);
   });
 
+  it("review r7 B2: git fetch ignores `neighbors` on cancellation too: pre-abort and in-flight abort answer {found:false, aborted:true}", async () => {
+    gitProject(rig);
+    const forge = gatedForge();
+    const fake = await boot(rig, { forge: forge.adapter });
+    await indexPr(fake); // PR 12 is indexed with uncached comments
+
+    const pre = new AbortController();
+    pre.abort();
+    const r0 = await get(fake, { scope: "git", ref: "pr/12", neighbors: 1 }, pre.signal);
+    expect(textOf(r0)).toBe(CANCELLED_LINE);
+    expect(detailsOf(r0)).toEqual({ found: false, aborted: true });
+
+    forge.comments.close();
+    const provider = recordGitGet(fake);
+    const ac = new AbortController();
+    const pending = get(fake, { scope: "git", ref: "pr/12", neighbors: 1 }, ac.signal);
+    await vi.waitFor(() => expect(forge.calls.comments).toBe(1)); // in flight, held
+    ac.abort();
+    const r = await pending;
+    expect(textOf(r)).toBe(CANCELLED_LINE);
+    expect(detailsOf(r)).toEqual({ found: false, aborted: true });
+    forge.comments.open();
+    await provider.drained();
+  });
+
   it("(d) a comments request held by a gate: an abort answers the cancelled line while the gate is closed; the request still ends in the background and the next context_get renders the cached comments", async () => {
     gitProject(rig);
     const forge = gatedForge();

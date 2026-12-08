@@ -392,11 +392,11 @@ async function getScope(scope: string, ref: string, params: Record<string, unkno
 }
 
 async function executeGet(params: Record<string, unknown>, signal: AbortSignal | undefined, ctx: ToolCtx): Promise<ToolResult> {
-  const neighbors = params.neighbors !== undefined && params.neighbors !== null;
+  const scope = typeof params.scope === "string" ? params.scope : "docs";
+  const neighbors = scope !== "git" && params.neighbors !== undefined && params.neighbors !== null; // git ignores `neighbors` (review r7 B2)
   const cancelled = (): ToolResult => result(CANCELLED_LINE, { ...(neighbors ? { nodes: 0 } : { found: false }), aborted: true });
   if (signal?.aborted) return cancelled();
   const ref = typeof params.ref === "string" ? params.ref : String(params.ref ?? "");
-  const scope = typeof params.scope === "string" ? params.scope : "docs";
   const call: ScopeCall = { cwd: ctx.cwd ?? process.cwd(), owner: ctx.sessionManager, signal };
   const work = getScope(scope, ref, params, call).catch((e) => statusResult("failed", providerError(scope, e), neighbors ? { nodes: 0 } : { found: false }));
   const stop = abortion(signal);

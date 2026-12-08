@@ -158,7 +158,7 @@ function resolveRoot(cwd: string): Promise<string> {
       const fallback = realOrSelf(cwd);
       if (!existsSync(cwd)) return done(fallback);
       execFile("git", ["rev-parse", "--show-toplevel"], { cwd, timeout: 5000 }, (err, stdout) => {
-        const top = err ? "" : String(stdout).replace(/\r?\n$/, ""); // only git's newline: a toplevel may end in whitespace (review r6 B1)
+        const top = err ? "" : String(stdout).replace(process.platform === "win32" ? /\r?\n$/ : /\n$/, ""); // only git's line end: a toplevel may end in whitespace or CR (review r6 B1, r7 B1)
         done(top ? realOrSelf(top) : fallback);
       });
     });

@@ -52,4 +52,20 @@ describe("B2: root resolution is not cached past its probe", () => {
     expect(r.outcome).toBe("ok");
     expect(r.hits.map((h) => h.path)).toEqual(["spaced.md"]);
   });
+
+  it("review r7 B1: a git toplevel ending in a carriage return keeps it (only the final LF is stripped)", async () => {
+    const parent = realpathSync(mkdtempSync(join(tmpdir(), "cm-trailing-cr-")));
+    made.push(parent);
+    const withCr = join(parent, "repo\r"); // the real toplevel ends in CR (legal on POSIX)
+    const trimmed = join(parent, "repo"); // the path a CRLF strip would produce: holds a different lesson
+    mkdirSync(join(withCr, "subdir"), { recursive: true });
+    mkdirSync(trimmed);
+    execFileSync("git", ["init", "-q", "-b", "main"], { cwd: withCr, env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" } });
+    writeLesson({ ...rig, root: withCr }, "cr.md", "crquark lesson");
+    writeLesson({ ...rig, root: trimmed }, "trimmed.md", "crquark lesson");
+
+    const r = await searchScope("lessons", { query: "crquark" }, call(rig, {}, undefined, join(withCr, "subdir")));
+    expect(r.outcome).toBe("ok");
+    expect(r.hits.map((h) => h.path)).toEqual(["cr.md"]);
+  });
 });
