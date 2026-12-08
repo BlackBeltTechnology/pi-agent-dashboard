@@ -1,7 +1,7 @@
 // Enrichment plane: `kb annotate`, approve/reject, `--okf`, `okf lint`, config layering, authorization, the CLI surface.
 // See change: add-kb-semantic-annotation-plane (test-plan E24-E26, E49, E61-E66, E71-E75, E77; design §4, §9.4, §10 D5/D7).
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +11,7 @@ import { parseFrontmatter } from "../frontmatter.js";
 import { Ontology } from "../ontology.js";
 import { reviewRows } from "../ontology-cli.js";
 import { projectQueuePath, readQueue } from "../ontology-store.js";
+import { isTrusted, recordTrust } from "../trust.js";
 import { ent, type Item, idx, isolateHome, kbDoc, kbEdges, mkProject, mkTree, newStore, rel, type Tree } from "./helpers/kb-plane.js";
 
 const trees: Tree[] = [];
@@ -319,6 +320,36 @@ describe("merge-preserving regeneration (§4)", () => {
     expect(block(t, "docs/a.md").relations.map((r) => `${r.object}|${r.status}`)).toEqual(["[[h]]|approved", "[[n]]|proposed"]);
   });
 
+  it("R3-B6 retained items keep their own line terminators in a mixed-EOL file", async () => {
+    const t = tree();
+    const kept = "    - predicate: kb:dependsOn\n      object: '[[h]]'\r\n      status: approved\r";
+    const doc = `---\r\nkb:\r\n  relations:\r\n${kept}\n---\r\n# Body\r\n\r\nChanged.\r\n`;
+    t.put("docs/a.md", doc);
+    const cfg = mkProject(t, { annotation: ANN });
+    const m = stub({ "docs/a.md": dependsOn("[[n]]") });
+    await runAnnotate(envOf(cfg, t, m.port), []);
+    const out = read(t, "docs/a.md");
+    expect(out).toContain(`${kept}\n`);
+    expect(block(t, "docs/a.md").relations.map((r) => `${r.object}|${r.status}`)).toEqual(["[[h]]|approved", "[[n]]|proposed"]);
+  });
+
+  it("R3-B9 a failed queue write leaves the file unannotated, so the next run retries it", async () => {
+    const t = tree();
+    t.put("docs/a.md", "# A\n\nBody.\n");
+    const cfg = mkProject(t, { annotation: ANN });
+    const qp = projectQueuePath(cfg.cwd);
+    mkdirSync(qp, { recursive: true }); // a directory where the queue file must go: every queue write fails
+    const unknown = { relations: [{ predicate: "schema:isPartOf", object: "[[p]]", confidence: 0.9 }] };
+    const m = stub({ "docs/a.md": unknown });
+    await runAnnotate(envOf(cfg, t, m.port), []);
+    expect(read(t, "docs/a.md")).toBe("# A\n\nBody.\n");
+    expect(stderr.join("\n")).toMatch(/docs\/a\.md: .*review queue/);
+    rmSync(qp, { recursive: true, force: true });
+    await runAnnotate(envOf(cfg, t, m.port), []);
+    expect(block(t, "docs/a.md").relations).toHaveLength(1);
+    expect(readQueue(qp).map((e) => e.curie)).toEqual(["schema:isPartOf"]);
+  });
+
   it("mergeItems: an approved llm item not re-emitted is dropped", () => {
     const existing = { entities: [], relations: [{ predicate: "kb:owns", object: "[[gone]]", status: "approved" as const, source: "llm" as const, line: 1 }] };
     expect(mergeItems(existing, { entities: [], relations: [], unknown: [], dropped: 0 }).relations).toEqual([]);
@@ -514,6 +545,34 @@ describe("CLI surface (D6, D7)", () => {
       expect(r.stderr, args.join(" ")).toBe("");
     }
     expect(read(t, "docs/a.md")).toBe(doc);
+    expect(existsSync(cfg.cacheDirAbs)).toBe(false);
+  });
+
+  it("R3-B3 a field-level schema violation sent through --candidates is reported and stages nothing", () => {
+    const t = tree();
+    t.put("docs/a.md", "# A\n\nBody.\n");
+    mkProject(t, { annotation: ANN });
+    const dump = join(t.root, "req.json");
+    expect(cli(t, ["annotate", "--dump-requests", dump]).status).toBe(0);
+    const [req] = JSON.parse(readFileSync(dump, "utf8")) as AnnotateRequest[];
+    const cands = join(t.root, "cand.json");
+    writeFileSync(cands, JSON.stringify({ "docs/a.md": { contentHash: req.contentHash, answer: { relations: [{ predicate: "kb:dependsOn", object: "[[x]]", confidence: "0.9" }] } } }));
+    const r = cli(t, ["annotate", "--candidates", cands]);
+    expect(r.status).toBe(0);
+    expect(r.stderr).toContain("docs/a.md: malformed model result (relations[0].confidence must be a number)");
+    expect(read(t, "docs/a.md")).toBe("# A\n\nBody.\n");
+  });
+
+  it("R3-B4 enabled without a model and a TRUSTED cache-capable remote: exit 2, no cache written", () => {
+    const t = tree();
+    t.put("docs/a.md", "# A\n\nBody.\n");
+    const remote = { ref: "git:https://127.0.0.1:9/nope.git" };
+    const cfg = mkProject(t, { sources: ["docs", remote.ref], annotation: ANN });
+    expect(recordTrust(remote)).toBe(true); // pre-authorized: resolution WOULD clone into the cache
+    expect(isTrusted(remote)).toBe(true);
+    const r = cli(t, ["annotate", "docs/a.md"]);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toBe("kb annotate: no model configured\n");
     expect(existsSync(cfg.cacheDirAbs)).toBe(false);
   });
 

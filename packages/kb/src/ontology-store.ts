@@ -2,7 +2,7 @@
 // open-world review queue `review-queue.jsonl` (append-dedup by CURIE). Pure file I/O, no store.
 // See change: add-kb-semantic-annotation-plane (design §5, §10 D2).
 import { randomBytes } from "node:crypto";
-import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { CURIE_RE, defaultOntologyFile, type OntologyFile } from "./ontology.js";
 
@@ -127,41 +127,77 @@ function assertQueueWritable(qpath: string): void {
   }
 }
 
-const LOCK_STALE_MS = 10_000;
-const LOCK_WAIT_MS = 5_000;
 const sleepSync = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-/** Cross-process mutual exclusion for the queue's read-modify-write: an `O_EXCL` lock file next to the queue. A
- *  lock older than LOCK_STALE_MS (a crashed holder) is broken; waiting longer than LOCK_WAIT_MS throws. */
+/** Is `pid` a live process on this host? (EPERM = alive, owned by another user.) */
+function pidAlive(pid: unknown): boolean {
+  if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+/** Cross-process mutual exclusion for the queue's read-modify-write, ownership-safe:
+ *  - the lock file (`O_EXCL`) records `{ pid, token }`; only its owner (matching token) ever removes it;
+ *  - a lock is broken ONLY when its holder's pid is dead (a paused holder is alive and keeps it), and the takeover is
+ *    an atomic rename of that exact lock to a unique name, so of several waiters exactly one breaks it;
+ *  - the queue path is re-validated before every attempt and again once held, so a parent swapped while a caller
+ *    waited is never written through.
+ *  Waiting longer than `KB_QUEUE_LOCK_WAIT_MS` (default 5000) throws. */
 function withQueueLock<T>(qpath: string, fn: () => T): T {
-  mkdirSync(dirname(qpath), { recursive: true });
   const lock = `${qpath}.lock`;
-  const deadline = Date.now() + LOCK_WAIT_MS;
+  const token = `${process.pid}-${randomBytes(8).toString("hex")}`;
+  const waitMs = Number(process.env.KB_QUEUE_LOCK_WAIT_MS) || 5_000;
+  const deadline = Date.now() + waitMs;
   for (let wait = 2; ; wait = Math.min(wait * 2, 50)) {
+    assertQueueWritable(qpath);
+    mkdirSync(dirname(qpath), { recursive: true });
     try {
-      closeSync(openSync(lock, "wx"));
+      writeFileSync(lock, JSON.stringify({ pid: process.pid, token }), { flag: "wx" });
       break;
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
-      try {
-        if (Date.now() - statSync(lock).mtimeMs > LOCK_STALE_MS) rmSync(lock, { force: true });
-      } catch {
-        /* released meanwhile */
-      }
-      if (Date.now() > deadline) throw new Error(`kb ontology: review queue is locked (${lock}); retry`);
-      sleepSync(wait);
     }
+    let holder: { pid?: unknown } | null = null;
+    try {
+      holder = JSON.parse(readFileSync(lock, "utf8")) as { pid?: unknown };
+    } catch {
+      holder = null; // released meanwhile, or a torn record of a holder still writing it: retry
+    }
+    if (holder && !pidAlive(holder.pid)) {
+      const graveyard = `${lock}.dead-${token}`;
+      try {
+        renameSync(lock, graveyard); // atomic: only one waiter moves this lock
+        const moved = JSON.parse(readFileSync(graveyard, "utf8")) as { pid?: unknown };
+        // Raced with a waiter that had just replaced the dead lock by its own live one: put that back — via link,
+        // which never overwrites a newer lock (residual: a third process creating one in this instant).
+        if (pidAlive(moved.pid)) linkSync(graveyard, lock);
+        rmSync(graveyard, { force: true });
+      } catch {
+        /* another waiter took it over first */
+      }
+      continue;
+    }
+    if (Date.now() > deadline) throw new Error(`kb ontology: review queue is locked (${lock}); retry`);
+    sleepSync(wait);
   }
   try {
+    assertQueueWritable(qpath); // still the project's own queue now that we hold the lock
     return fn();
   } finally {
-    rmSync(lock, { force: true });
+    try {
+      if ((JSON.parse(readFileSync(lock, "utf8")) as { token?: unknown }).token === token) rmSync(lock, { force: true });
+    } catch {
+      /* already gone */
+    }
   }
 }
 
 /** Record that `file` cites the unknown `curie`: one line per CURIE, files accumulated. Returns whether anything changed. */
 export function enqueueUnknown(qpath: string, curie: string, kind: VocabKind, file: string): boolean {
-  assertQueueWritable(qpath);
   return withQueueLock(qpath, () => {
     const q = readLines(qpath);
     const hit = q.find((e) => e.curie === curie);

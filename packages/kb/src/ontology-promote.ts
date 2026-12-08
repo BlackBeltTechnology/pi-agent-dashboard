@@ -15,10 +15,12 @@ import {
   mergeOntology,
   type OntologyFile,
   type OntologySnapshot,
-  PROMOTE_CLEANUP_KEY,
   PROMOTE_KEY,
   type PromoteCheckpoint,
+  assertSnapshotCurrent,
   readCheckpoint,
+  readCleanup,
+  writeCleanup,
 } from "./ontology.js";
 import { assertOntologyPathWritable, dequeue, guessKind, projectQueuePath, readOntologyForEdit, readQueue, writeOntologyCas } from "./ontology-store.js";
 import { SCHEMA_VERSION, SqliteFtsStore } from "./sqlite-store.js";
@@ -80,7 +82,7 @@ async function completeCheckpoint(store: SqliteFtsStore, cp: PromoteCheckpoint, 
         });
         continue;
       }
-      const st = await reindexSelected(store, src, paths, { ...ctx.indexOpts, ontology: next });
+      const st = await reindexSelected(store, src, paths, { ...ctx.indexOpts, ontology: next, expectCheckpoint: { curie: cp.curie, next: cp.next } });
       reindexed += st.changed;
       if (st.missing) {
         // Resolved, then vanished: its rows were not re-chunked under `next`, so it must not be stamped current.
@@ -106,27 +108,23 @@ async function completeCheckpoint(store: SqliteFtsStore, cp: PromoteCheckpoint, 
  *  A queue that is not this project's real file is never written (the record is dropped: nothing to resume); any
  *  other failure keeps the record so the next docs writer retries. Never throws. */
 function finishCleanup(store: SqliteFtsStore, queuePath: string | null, diag: (l: string) => void = (l) => console.warn(l)): void {
-  const raw = store.getMeta(PROMOTE_CLEANUP_KEY);
-  if (!raw || !queuePath) return;
-  let curie: unknown;
-  try {
-    curie = (JSON.parse(raw) as { curie?: unknown }).curie;
-  } catch {
-    curie = undefined;
-  }
-  try {
-    if (typeof curie === "string") dequeue(queuePath, curie);
-  } catch (e) {
-    const msg = (e as Error).message;
-    if (!/review queue must be/.test(msg)) {
-      diag(`kb ontology: queue cleanup deferred (${msg})`);
-      return;
+  const pending = readCleanup(store);
+  if (!pending.length || !queuePath) return;
+  const done: string[] = [];
+  for (const curie of pending) {
+    try {
+      dequeue(queuePath, curie);
+      done.push(curie);
+    } catch (e) {
+      const msg = (e as Error).message;
+      if (/review queue must be/.test(msg)) {
+        diag(`kb ontology: queue cleanup skipped (${msg})`);
+        done.push(curie); // never this project's queue: nothing to resume
+      } else diag(`kb ontology: queue cleanup deferred (${msg})`);
     }
-    diag(`kb ontology: queue cleanup skipped (${msg})`);
   }
-  store.immediate(() => {
-    if (store.getMeta(PROMOTE_CLEANUP_KEY) === raw) store.deleteMeta(PROMOTE_CLEANUP_KEY);
-  });
+  // Remove only what was handled; a curie added concurrently (another finalize) stays.
+  store.immediate(() => writeCleanup(store, readCleanup(store).filter((c) => !done.includes(c))));
 }
 
 /** Phase 1 commit: restamp gates, replace the checkpoint by the cleanup record. False = finished elsewhere. */
@@ -136,7 +134,7 @@ function finalizeCheckpoint(store: SqliteFtsStore, cp: PromoteCheckpoint, prevGa
     if (!cur || cur.curie !== cp.curie || cur.next !== cp.next) return false; // finished (or superseded) elsewhere
     restampGates(store, prevGate, gate);
     store.deleteMeta(PROMOTE_KEY);
-    store.setMeta(PROMOTE_CLEANUP_KEY, JSON.stringify({ curie: cp.curie }));
+    writeCleanup(store, [...readCleanup(store), cp.curie]); // a SET: an earlier unfinished cleanup is kept
     return true;
   });
 }
@@ -144,13 +142,15 @@ function finalizeCheckpoint(store: SqliteFtsStore, cp: PromoteCheckpoint, prevGa
 /** Pass-start hook for every docs writer: finish a pending promotion whose `next` snapshot is the one the
  *  writer loaded. A stale (`prev`) snapshot is refused by the per-batch guard; any other hash clears it. */
 export async function resumePendingPromotion(store: SqliteFtsStore, ctx: { sources: Src[]; indexOpts: IndexOptions; gate: IndexGateConfig | undefined }): Promise<number | null> {
+  // A stale pass mutates no recovery state: freshness first (a promotion since this pass's snapshot aborts here).
+  if (ctx.indexOpts.ontology) assertSnapshotCurrent(ctx.indexOpts.ontologySource, ctx.indexOpts.ontology.hash);
   // A finalized promotion whose queue cleanup was interrupted: finish it (no rows involved).
   finishCleanup(store, ctx.indexOpts.cwd ? projectQueuePath(ctx.indexOpts.cwd) : null, ctx.indexOpts.diagnostics);
   const cp = readCheckpoint(store);
   const snap = ctx.indexOpts.ontology;
   if (!cp || !snap || !ctx.gate) return null;
   if (snap.hash !== cp.next) {
-    assertNoStalePromotion(store, snap.hash); // prev → throws; other → deletes the checkpoint
+    assertNoStalePromotion(store, snap.hash, ctx.indexOpts.ontologySource); // prev → throws; other → deletes it only for a current snapshot
     return null;
   }
   const prevGate: IndexGateConfig = { ...ctx.gate, ontologySnapshot: { hash: cp.prev } };

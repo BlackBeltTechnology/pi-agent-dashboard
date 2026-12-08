@@ -8,7 +8,7 @@ import { chunkMarkdown } from "./chunker.js";
 import { buildMeta, buildProperties, DEFAULT_FACET_KEYS, DEFAULT_SEARCHABLE_KEYS, type FacetKeyConfig, textOutsideKb } from "./frontmatter.js";
 import { type GitignoreMatcher, loadGitignoreMatcherForTargets, loadGitignoreMatcherYielding } from "./gitignore.js";
 import { emitKbPlane, normalizeLink } from "./kb-emit.js";
-import { assertNoStalePromotion, assertSnapshotCurrent, loadOntology, Ontology, type OntologySnapshot, type OntologySource } from "./ontology.js";
+import { assertNoStalePromotion, assertSnapshotCurrent, KbPromotionInProgress, loadOntology, Ontology, type OntologySnapshot, type OntologySource, readCheckpoint } from "./ontology.js";
 import type { DocType, KbStore } from "./types.js";
 
 export interface IndexSource {
@@ -55,6 +55,9 @@ export interface IndexOptions {
   ontology?: OntologySnapshot;
   /** Where `ontology` was loaded from: each batch verifies the snapshot is still the on-disk ontology. */
   ontologySource?: OntologySource;
+  /** Promotion workers only: every batch requires THIS checkpoint to still be pending (another writer finishing it
+   *  first makes the rest of this pass a no-op). */
+  expectCheckpoint?: { curie: string; next: string };
   /** Sink for `kb index: ignored/rejected kb: …` diagnostics (default: `console.warn` → stderr). */
   diagnostics?: (line: string) => void;
   /** Files per committed batch (default {@link YIELD_EVERY}). Test seam for abort/progress boundaries. */
@@ -308,10 +311,16 @@ function indexOneFile(ctx: PassCtx, abs: string, rel: string, force: boolean): "
 /** Throws when a durable promote checkpoint says this pass's ontology snapshot is stale (design §10 D2). */
 function checkPromotion(ctx: PassCtx): void {
   if (!ctx.opts.ontology) return;
-  assertNoStalePromotion(ctx.store, ctx.opts.ontology.hash);
   // Runs inside the batch's IMMEDIATE transaction: the pass's snapshot must still be the on-disk ontology. A
-  // promotion that started (and maybe finished) since the snapshot was loaded rewrote the file, so it aborts here.
+  // promotion that started (and maybe finished) since the snapshot was loaded rewrote the file, so it aborts here
+  // — before the checkpoint check, so a stale pass can never drop a live checkpoint.
   assertSnapshotCurrent(ctx.opts.ontologySource, ctx.opts.ontology.hash);
+  assertNoStalePromotion(ctx.store, ctx.opts.ontology.hash, ctx.opts.ontologySource);
+  const want = ctx.opts.expectCheckpoint;
+  if (want) {
+    const cp = readCheckpoint(ctx.store);
+    if (!cp || cp.curie !== want.curie || cp.next !== want.next) throw new KbPromotionInProgress();
+  }
 }
 
 export async function indexSource(store: KbStore, src: IndexSource, opts: IndexOptions = {}): Promise<IndexStats> {
@@ -447,6 +456,8 @@ export async function reindexSelected(store: KbStore, src: IndexSource, rels: st
   // Only the ignore rules on the reachable targets' own ancestor chains are loaded: the source is never enumerated.
   const gi = opts.respectGitignore === false ? undefined : loadGitignoreMatcherForTargets(src.dir, reachable, { cwd: opts.cwd, prune: (rel) => DEFAULT_EXCLUDE.test(rel) });
   const isReachable = new Set(reachable);
+  // The chain is re-checked AT USE (memo cleared at every batch boundary): a directory swapped for a symlink while
+  // the pass yielded is never read through.
   /** Would the walk have visited `rel`? (exclude regex, extension, ignored ancestor dir / file, filters) */
   const walked = (rel: string): boolean => {
     if (DEFAULT_EXCLUDE.test(rel) || !SELECTABLE_RE.test(rel.split("/").pop() ?? "")) return false;
@@ -480,6 +491,7 @@ export async function reindexSelected(store: KbStore, src: IndexSource, rels: st
         store.commit();
         report();
         await yieldToEventLoop();
+        realDir.clear();
         store.begin();
         checkPromotion(ctx);
         sinceYield = 0;
@@ -490,7 +502,7 @@ export async function reindexSelected(store: KbStore, src: IndexSource, rels: st
       done++;
       opts.heartbeat?.();
       const abs = join(src.dir, rel);
-      const r = isReachable.has(rel) && walked(rel) ? indexOneFile(ctx, abs, rel, true) : "vanished";
+      const r = isReachable.has(rel) && chainOk(rel) && walked(rel) ? indexOneFile(ctx, abs, rel, true) : "vanished";
       if (r === "vanished") {
         store.deleteByPath(src.root, rel);
         store.demoteNode?.(rel);

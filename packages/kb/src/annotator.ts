@@ -10,7 +10,7 @@ import type { ResolvedConfig } from "./config.js";
 import { parseFrontmatter } from "./frontmatter.js";
 import { walk } from "./indexer.js";
 import { classifyFile, evaluateEntity, evaluateRelation, parseEntityId } from "./kb-emit.js";
-import { addTopLevelType, replaceKbSubtree, serializeKbSubtree, setItemStatuses, type StatusTarget } from "./kb-write.js";
+import { addTopLevelType, rewriteKbBlock, setItemStatuses, type StatusTarget } from "./kb-write.js";
 import { CURIE_RE, isReserved, Ontology } from "./ontology.js";
 import { assertOntologyPathWritable, enqueueUnknown, projectQueuePath, type VocabKind } from "./ontology-store.js";
 import type { KbAnnotationBlock, KbEntity, KbRelation } from "./types.js";
@@ -425,14 +425,21 @@ export async function runAnnotate(env: AnnotateEnv, args: string[], opts: { forc
       const v = validateCandidate(c as AnnotateCandidate, onto, cfg.annotation.minConfidence);
       const merged = mergeItems(j.block, v);
       const block: KbAnnotationBlock = { annotator: { model: cfg.annotation.model, ontologyVersion: onto.terms.version, contentHash: j.hash, annotatedAt: now().toISOString() }, ...merged };
-      const text = replaceKbSubtree(j.raw, serializeKbSubtree(block));
+      const text = rewriteKbBlock(j.raw, block);
       const back = parseFrontmatter(text).kbBlock;
       if (!back?.ok) {
         err(`kb annotate: ${j.f.projectRel}: refused to write an unparsable kb: block`);
         continue;
       }
+      // Queue first: the markdown (and its content-hash freshness marker) is written only once every unknown term is
+      // persisted, so a failed queue write leaves the file unchanged and the next run retries it.
+      try {
+        for (const u of v.unknown) enqueueUnknown(queue, u.curie, u.kind, j.f.projectRel);
+      } catch (e) {
+        err(`kb annotate: ${j.f.projectRel}: cannot record unknown terms in the review queue (${(e as Error).message}); left unchanged`);
+        continue;
+      }
       if (text !== j.raw) writeFileSync(j.f.abs, text);
-      for (const u of v.unknown) enqueueUnknown(queue, u.curie, u.kind, j.f.projectRel);
       annotated++;
       const s = summarize(block, j.f.sourceRel, onto);
       totals.staged += s.staged;

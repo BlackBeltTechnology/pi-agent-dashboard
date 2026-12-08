@@ -20,8 +20,15 @@ function colsOf(items: ReadonlyArray<KbEntity | KbRelation>): Cols {
   return kept?.src ? { dash: kept.src.dashIndent, key: kept.src.keyIndent } : { dash: 4, key: 6 };
 }
 
-function itemLines(kind: "entity" | "relation", it: KbEntity | KbRelation, c: Cols): string[] {
-  if (it.src?.raw.length) return [...it.src.raw]; // a retained parsed item stays byte-for-byte
+/** One subtree line; `origin` = the 1-based FILE line a retained item's line came from (its terminator is kept). */
+interface Line {
+  text: string;
+  origin?: number;
+}
+
+function itemLines(kind: "entity" | "relation", it: KbEntity | KbRelation, c: Cols): Line[] {
+  const src = it.src;
+  if (src?.raw.length) return src.raw.map((text, i) => ({ text, origin: src.first + i })); // retained: byte-for-byte
   const pairs: Array<[string, string]> = [];
   if (kind === "entity") {
     const e = it as KbEntity;
@@ -39,28 +46,32 @@ function itemLines(kind: "entity" | "relation", it: KbEntity | KbRelation, c: Co
   if (kind === "entity" && (it as KbEntity).primary !== undefined) pairs.push(["primary", String((it as KbEntity).primary)]);
   const first = `${" ".repeat(c.dash)}- `;
   const rest = " ".repeat(Math.max(c.key, first.length));
-  return pairs.map(([k, v], i) => `${i === 0 ? first.padEnd(Math.max(c.key, first.length)) : rest}${k}: ${v}`);
+  return pairs.map(([k, v], i) => ({ text: `${i === 0 ? first.padEnd(Math.max(c.key, first.length)) : rest}${k}: ${v}` }));
 }
 
 /** Block-style `kb:` subtree (WITHOUT the `kb:` key line), terminator-free lines. Top-level keys sit at column 2,
  *  or lower when a retained list's dash column is lower (a list may not sit left of its key). */
-export function serializeKbSubtree(block: KbAnnotationBlock): string[] {
-  const out: string[] = [];
+function serializeKbSubtree(block: KbAnnotationBlock): string[] {
+  return subtreeLines(block).map((l) => l.text);
+}
+
+function subtreeLines(block: KbAnnotationBlock): Line[] {
+  const out: Line[] = [];
   const ec = colsOf(block.entities);
   const rc = colsOf(block.relations);
   const k = Math.min(2, block.entities.length ? ec.dash : 2, block.relations.length ? rc.dash : 2);
   const pad = " ".repeat(k);
   const a = block.annotator;
   if (a) {
-    out.push(`${pad}annotator:`);
-    for (const key of ["model", "ontologyVersion", "contentHash", "annotatedAt"] as const) if (typeof a[key] === "string") out.push(`${pad}  ${key}: ${q(a[key] as string)}`);
+    out.push({ text: `${pad}annotator:` });
+    for (const key of ["model", "ontologyVersion", "contentHash", "annotatedAt"] as const) if (typeof a[key] === "string") out.push({ text: `${pad}  ${key}: ${q(a[key] as string)}` });
   }
   if (block.entities.length) {
-    out.push(`${pad}entities:`);
+    out.push({ text: `${pad}entities:` });
     for (const e of block.entities) out.push(...itemLines("entity", e, ec));
   }
   if (block.relations.length) {
-    out.push(`${pad}relations:`);
+    out.push({ text: `${pad}relations:` });
     for (const r of block.relations) out.push(...itemLines("relation", r, rc));
   }
   return out;
@@ -119,9 +130,24 @@ function kbRange(s: Split): [number, number] | null {
   return null;
 }
 
+/** Rewrite `raw`'s `kb:` block with `block` (the annotator's writer). Like `replaceKbSubtree`, but a retained parsed
+ *  item's lines keep their ORIGINAL terminators too (mixed-EOL files), so protected items stay byte-for-byte. */
+export function rewriteKbBlock(raw: string, block: KbAnnotationBlock): string {
+  const s = split(raw);
+  if (s.end === -1) return replaceKbSubtree(raw, serializeKbSubtree(block));
+  const r = kbRange(s);
+  const lines = subtreeLines(block);
+  const at = r ? r[0] : s.end;
+  const keyEol = r ? s.eols[r[0]] : s.eol;
+  const eols = [keyEol, ...lines.map((l) => (l.origin !== undefined ? (s.eols[l.origin - 1] ?? s.eol) : s.eol))];
+  s.lines.splice(at, r ? r[1] - r[0] : 0, "kb:", ...lines.map((l) => l.text));
+  s.eols.splice(at, r ? r[1] - r[0] : 0, ...eols);
+  return join(s);
+}
+
 /** Replace (or insert before the closing fence) the `kb:` subtree with `subtree` lines. A file without
  *  frontmatter gains a minimal block at the top. */
-export function replaceKbSubtree(raw: string, subtree: string[]): string {
+function replaceKbSubtree(raw: string, subtree: string[]): string {
   const s = split(raw);
   if (s.end === -1) return `${s.bom}---${s.eol}kb:${s.eol}${subtree.join(s.eol)}${s.eol}---${s.eol}${raw.slice(s.bom.length)}`;
   const r = kbRange(s);

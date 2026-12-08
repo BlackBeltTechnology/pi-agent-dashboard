@@ -1,7 +1,7 @@
 // Vocabulary promotion: targeted, source-qualified, checkpointed re-index; resume, serialization, abort, gates.
 // See change: add-kb-semantic-annotation-plane (test-plan E9-E11, E27, E32-E39, E67, E76, X2-X4, X6; design §10 D2).
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -477,6 +477,27 @@ describe("interrupted and concurrent promotion (D2)", () => {
     expect(snapshot(loadConfig(t.root)).graph).toEqual(await firstIndexGraph(t));
   });
 
+  it("R3-B5 a delayed worker whose checkpoint another writer already finished re-chunks nothing", async () => {
+    const t = tree();
+    t.put("docs/a.md", isPartOf("[[p]]"));
+    const cfg = mkProject(t);
+    await buildIndex(cfg);
+    let rowsAfterOther = "";
+    const r = await promoteTerm(cfg, "schema:isPartOf", srcsOf(cfg), {
+      afterCheckpoint: async () => {
+        const c2 = loadConfig(t.root);
+        const s = openDb(cfg);
+        await resumePendingPromotion(s, { sources: srcsOf(c2), indexOpts: indexOptionsFromConfig(c2), gate: c2 }); // another writer finishes OUR checkpoint
+        rowsAfterOther = JSON.stringify(q(s, "SELECT rowid, path FROM chunks ORDER BY rowid"));
+        s.close();
+      },
+    });
+    expect(r).toMatch(/re-indexed 0 file\(s\)$/);
+    const s = openDb(cfg);
+    expect(JSON.stringify(q(s, "SELECT rowid, path FROM chunks ORDER BY rowid"))).toBe(rowsAfterOther);
+    s.close();
+  });
+
   it("R2-B9 an interruption after finalize keeps a cleanup record; the next writer dequeues", async () => {
     const { t, cfg } = await fixture();
     await expect(promoteTerm(cfg, "schema:isPartOf", srcsOf(cfg), { afterFinalize: () => { throw new Error("killed after finalize"); } })).rejects.toThrow("killed after finalize");
@@ -593,6 +614,29 @@ describe("write boundaries (security)", () => {
     expect(got).toEqual(want);
   }, 60_000);
 
+  it("R3-B7 an ancestor replaced by a symlink between two batches is re-checked at use", async () => {
+    const t = tree();
+    const outside = tree();
+    t.put("docs/a/x.md", "# X\n\nAlpha body text.\n");
+    t.put("docs/b/y.md", "# Y\n\nBravo body text.\n");
+    const cfg = mkProject(t);
+    await buildIndex(cfg);
+    outside.put("b/y.md", "# Outside\n\nMust never be indexed.\n");
+    const s = openDb(cfg);
+    await reindexSelected(s, { root: "docs", dir: t.abs("docs") }, ["a/x.md", "b/y.md"], indexOptionsFromConfig(cfg, {
+      batchSize: 1,
+      onProgress: (p) => {
+        if (p.done === 1) {
+          rmSync(t.abs("docs/b"), { recursive: true, force: true });
+          symlinkSync(outside.abs("b"), t.abs("docs/b"));
+        }
+      },
+    }));
+    expect(q(s, "SELECT count(*) n FROM chunks WHERE body LIKE '%Must never%'")[0].n).toBe(0);
+    expect(q(s, "SELECT path FROM chunks WHERE path = 'b/y.md'")).toEqual([]);
+    s.close();
+  });
+
   it("R2-B7 a selected target under a directory replaced by a symlink is never read; its rows go like the walk's", async () => {
     const t = tree();
     const outside = tree();
@@ -607,6 +651,82 @@ describe("write boundaries (security)", () => {
     await reindexSelected(s, { root: "docs", dir: t.abs("docs") }, ["sub/a.md"], indexOptionsFromConfig(cfg));
     expect(q(s, "SELECT path FROM chunks WHERE path = 'sub/a.md'")).toEqual([]);
     expect(q(s, "SELECT count(*) n FROM chunks WHERE body LIKE '%Must never%'")[0].n).toBe(0);
+    s.close();
+  });
+
+  const runEnq = (t: Tree, qp: string, curie: string, env: Record<string, string> = {}) => {
+    const store = fileURLToPath(new URL("../ontology-store.ts", import.meta.url));
+    const script = t.abs("enq.mts");
+    writeFileSync(script, `import { enqueueUnknown } from ${JSON.stringify(store)};\nenqueueUnknown(process.argv[2], process.argv[3], "predicate", "docs/a.md");\n`);
+    return new Promise<number>((res) => spawn(process.execPath, ["--import", "tsx", script, qp, curie], { stdio: "ignore", env: { ...process.env, ...env } }).on("exit", (c) => res(c ?? 1)));
+  };
+
+  it("R3-B1 a queue mutation waiting on the lock re-checks the path: a parent swapped meanwhile is never written", async () => {
+    const t = tree();
+    const outside = tree();
+    const cfg = mkProject(t);
+    const qp = projectQueuePath(cfg.cwd);
+    enqueueUnknown(qp, "schema:first", "predicate", "docs/a.md");
+    writeFileSync(`${qp}.lock`, JSON.stringify({ pid: process.pid, token: "held-by-test" })); // a LIVE holder
+    const child = runEnq(t, qp, "schema:late", { KB_QUEUE_LOCK_WAIT_MS: "8000" });
+    await new Promise((r) => setTimeout(r, 400)); // the child is now waiting
+    renameSync(t.abs(".pi/dashboard/kb-ontology"), t.abs(".pi/dashboard/kb-ontology.moved"));
+    symlinkSync(outside.root, t.abs(".pi/dashboard/kb-ontology"));
+    rmSync(t.abs(".pi/dashboard/kb-ontology.moved/review-queue.jsonl.lock"), { force: true });
+    expect(await child).not.toBe(0);
+    expect(readdirSync(outside.root)).toEqual([]);
+  }, 20_000);
+
+  it("R3-B2 a stale lock is taken over only from a dead holder; a live (paused) holder keeps it", async () => {
+    const t = tree();
+    const cfg = mkProject(t);
+    const qp = projectQueuePath(cfg.cwd);
+    enqueueUnknown(qp, "schema:first", "predicate", "docs/a.md");
+    const old = new Date(Date.now() - 3_600_000);
+    // live holder, ancient lock: never broken
+    writeFileSync(`${qp}.lock`, JSON.stringify({ pid: process.pid, token: "live" }));
+    utimesSync(`${qp}.lock`, old, old);
+    expect(await runEnq(t, qp, "schema:blocked", { KB_QUEUE_LOCK_WAIT_MS: "300" })).not.toBe(0);
+    expect(readQueue(qp).map((e) => e.curie)).toEqual(["schema:first"]);
+    expect(JSON.parse(readFileSync(`${qp}.lock`, "utf8")).token).toBe("live");
+    // dead holder: taken over, then released
+    const dead = spawnSync(process.execPath, ["-e", "process.stdout.write(String(process.pid))"], { encoding: "utf8" });
+    writeFileSync(`${qp}.lock`, JSON.stringify({ pid: Number(dead.stdout), token: "dead" }));
+    expect(await runEnq(t, qp, "schema:after")).toBe(0);
+    expect(readQueue(qp).map((e) => e.curie).sort()).toEqual(["schema:after", "schema:first"]);
+    expect(existsSync(`${qp}.lock`)).toBe(false);
+  }, 20_000);
+
+  it("R3-B5 a pass holding an old snapshot never deletes a live checkpoint at resume", async () => {
+    const t = tree();
+    t.put("docs/a.md", isPartOf("[[p]]"));
+    const cfg = mkProject(t);
+    await buildIndex(cfg);
+    const h0 = loadConfig(t.root);
+    const { file, raw } = readOntologyForEdit(cfg.ontologyPathAbs);
+    writeOntologyCas(cfg.ontologyPathAbs, { ...file, version: "9.1", predicates: { ...file.predicates, "schema:isPartOf": { source: "llm", domain: "*", range: "*" } } }, raw);
+    const h2 = loadConfig(t.root).ontologySnapshot.hash;
+    const s = openDb(cfg);
+    const live = JSON.stringify({ curie: "schema:isPartOf", prev: "h1", next: h2, targets: [] });
+    s.setMeta(PROMOTE_KEY, live);
+    await expect(resumePendingPromotion(s, { sources: srcsOf(h0), indexOpts: indexOptionsFromConfig(h0), gate: h0 })).rejects.toThrow(KbPromotionInProgress);
+    expect(s.getMeta(PROMOTE_KEY)).toBe(live);
+    s.close();
+  });
+
+  it("R3-B8 a later promotion never forgets an earlier unfinished queue cleanup", async () => {
+    const t = tree();
+    t.put("docs/a.md", isPartOf("[[p]]"));
+    t.put("docs/b.md", kbDoc({ relations: [rel("schema:hasPart", "[[q]]")] }));
+    const cfg = mkProject(t);
+    queue(cfg, "schema:isPartOf");
+    queue(cfg, "schema:hasPart", "docs/b.md");
+    await buildIndex(cfg);
+    await expect(promoteTerm(cfg, "schema:isPartOf", srcsOf(cfg), { afterFinalize: () => { throw new Error("killed after finalize"); } })).rejects.toThrow("killed");
+    await promoteTerm(loadConfig(t.root), "schema:hasPart", srcsOf(cfg));
+    expect(readQueue(projectQueuePath(cfg.cwd))).toEqual([]);
+    const s = openDb(cfg);
+    expect(s.getMeta("ontology:promote-cleanup")).toBeNull();
     s.close();
   });
 

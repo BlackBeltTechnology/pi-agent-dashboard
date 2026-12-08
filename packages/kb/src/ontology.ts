@@ -169,7 +169,7 @@ type MetaStore = { getMeta?(k: string): string | null; deleteMeta?(k: string): v
 
 /** Durable "promotion finalized, queue entry not yet removed" record: written in the finalize transaction, cleared
  *  only after the dequeue succeeded, so an interruption between the two is resumed by the next docs writer. */
-export const PROMOTE_CLEANUP_KEY = "ontology:promote-cleanup";
+const PROMOTE_CLEANUP_KEY = "ontology:promote-cleanup";
 
 /** Where the effective ontology of a config lives (what `loadConfig` built its snapshot from). */
 export interface OntologySource {
@@ -232,9 +232,32 @@ export function assertSnapshotCurrent(src: OntologySource | undefined, snapshotH
 /** Called at pass start and inside every batch transaction with the pass's frozen snapshot hash:
  *  `next` → resumable elsewhere (continue); `prev` → abort before any further write; any other hash →
  *  an out-of-band ontology change during the promotion: drop the checkpoint (the gate forces the source). */
-export function assertNoStalePromotion(store: MetaStore, snapshotHash: string): void {
+export function assertNoStalePromotion(store: MetaStore, snapshotHash: string, src?: OntologySource): void {
   const cp = readCheckpoint(store);
   if (!cp || snapshotHash === cp.next) return;
   if (snapshotHash === cp.prev) throw new KbPromotionInProgress();
+  // Neither hash: only a pass whose snapshot IS the on-disk ontology (an out-of-band edit happened) may drop the
+  // checkpoint; a merely stale pass aborts here and leaves a live promotion alone.
+  assertSnapshotCurrent(src, snapshotHash);
   store.deleteMeta?.(PROMOTE_KEY);
+}
+
+/** The cleanup set: curies whose promotion finalized but whose queue entry may still be present. Tolerates the
+ *  single-record legacy form `{ curie }`. */
+export function readCleanup(store: MetaStore): string[] {
+  const raw = store.getMeta?.(PROMOTE_CLEANUP_KEY) ?? null;
+  if (!raw) return [];
+  try {
+    const v = JSON.parse(raw) as unknown;
+    if (Array.isArray(v)) return v.filter((c): c is string => typeof c === "string");
+    const c = (v as { curie?: unknown })?.curie;
+    return typeof c === "string" ? [c] : [];
+  } catch {
+    return [];
+  }
+}
+export function writeCleanup(store: MetaStore, curies: string[]): void {
+  const set = [...new Set(curies)].sort();
+  if (set.length) store.setMeta?.(PROMOTE_CLEANUP_KEY, JSON.stringify(set));
+  else store.deleteMeta?.(PROMOTE_CLEANUP_KEY);
 }
