@@ -83,6 +83,14 @@ describe("ShellContent branch selection", () => {
     expect(screen.getByText("landing")).toBeTruthy();
   });
 
+  it("17.3: /setup (with and without ?setup=<step>) renders the start page, on desktop and mobile", () => {
+    at("/setup");
+    expect(screen.getByText("landing")).toBeTruthy();
+    cleanup();
+    at("/setup?setup=model", "mobile");
+    expect(screen.getByText("landing")).toBeTruthy();
+  });
+
   it("passes both halves of a query-carrying preview route", () => {
     at(`/folder/${ENC}/view?path=src/a.ts`);
     expect(screen.getByText(`file:${CWD}:src/a.ts`)).toBeTruthy();

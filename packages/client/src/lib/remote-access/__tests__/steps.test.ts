@@ -137,6 +137,18 @@ describe("evaluate", () => {
     expect(door(["192.168.16.0/24"])).toBe(false);
   });
 
+  it("AE126: Who may enter is satisfied only when every admitted network is loopback-only; a sign-in provider never satisfies it", () => {
+    const door = (trusted: string[], extra: SnapOpts = {}) => evaluate("door", snap({ trusted, ...extra })).sat;
+    expect(door(["127.0.0.1", "::1"])).toBe(true);
+    expect(door(["127.0.0.0/8"])).toBe(true);
+    expect(door(["0.0.0.0/0"])).toBe(false);
+    expect(door(["*.*.*.*"])).toBe(false);
+    // A sign-in provider is not an admission check: the open network still decides.
+    const withProvider = snap({ trusted: ["192.168.16.0/24"] });
+    (withProvider.config as { value: RaConfig }).value.auth = { bypassHosts: [], providers: { github: { enabled: true } } } as never;
+    expect(evaluate("door", withProvider).sat).toBe(false);
+  });
+
   it("E3: auth.bypassHosts count too, and 'continue anyway' waives for the run only", () => {
     expect(evaluate("door", snap({ bypass: ["10.0.0.0/8"] })).sat).toBe(false);
     const s = snap({ trusted: ["192.168.16.0/24"] });

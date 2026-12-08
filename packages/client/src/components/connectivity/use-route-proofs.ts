@@ -7,7 +7,7 @@
  * See change: group-servers-by-identity (D2, D11).
  */
 import type { RouteSource } from "@blackbelt-technology/pi-dashboard-shared/server-routes.js";
-import { type MutableRefObject, useEffect, useRef, useState } from "react";
+import { type MutableRefObject, useCallback, useEffect, useRef, useState } from "react";
 import { probeKnownServer } from "../../lib/api/known-servers-api.js";
 import { logRejection } from "../../lib/report-error.js";
 import type { ListEntry } from "../../lib/server-list-model.js";
@@ -17,15 +17,26 @@ import type { RouteExplain } from "./server-route-chips.js";
 export function useRouteProofs(
   entries: readonly ListEntry[],
   opts: { canManage: boolean; storedSource: ReadonlyMap<string, RouteSource>; alive: MutableRefObject<boolean> },
-): { checks: ReadonlyMap<string, RouteCheck>; explain: ReadonlyMap<string, RouteExplain> } {
+): { checks: ReadonlyMap<string, RouteCheck>; explain: ReadonlyMap<string, RouteExplain>; recheck: () => void } {
   const { canManage, storedSource, alive } = opts;
   const [checks, setChecks] = useState<ReadonlyMap<string, RouteCheck>>(new Map());
   const [explain, setExplain] = useState<ReadonlyMap<string, RouteExplain>>(new Map());
   const checker = useRef<ReturnType<typeof createRouteChecker> | null>(null);
   const requested = useRef(new Set<string>());
   const explained = useRef(new Set<string>());
+  const [round, setRound] = useState(0);
+  /** Forget every proof and prove all routes again ("Check again"). */
+  const recheck = useCallback(() => {
+    checker.current = null;
+    requested.current.clear();
+    explained.current.clear();
+    setChecks(new Map());
+    setExplain(new Map());
+    setRound((n) => n + 1);
+  }, []);
 
   // Prove every route once (the list may grow with a scan or an add).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `round` re-runs the proofs after recheck()
   useEffect(() => {
     checker.current ??= createRouteChecker();
     const c = checker.current;
@@ -42,7 +53,7 @@ export function useRouteProofs(
           .catch(logRejection("useRouteProofs.check"));
       }
     }
-  }, [entries, alive]);
+  }, [entries, alive, round]);
 
   // The dashboard server's own explanation of a stored route this browser could not reach.
   useEffect(() => {
@@ -60,5 +71,5 @@ export function useRouteProofs(
     }
   }, [entries, checks, canManage, storedSource, alive]);
 
-  return { checks, explain };
+  return { checks, explain, recheck };
 }

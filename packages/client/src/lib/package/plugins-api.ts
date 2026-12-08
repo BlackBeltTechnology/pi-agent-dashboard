@@ -2,6 +2,7 @@
  * Client API for /api/plugins activation endpoints.
  * See change: add-plugin-activation-ui.
  */
+import type { SettingsPlacement } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/manifest-types.js";
 import type {
   PluginClientStatus,
   PluginDiscoverySource,
@@ -59,6 +60,8 @@ export interface PluginRow {
     toolName?: string;
     /** settings-section nav promotion hint. See change: promote-model-roles-settings. */
     nav?: { group: string; label: string; description?: string; order?: number };
+    /** settings-section placement (addons | rail | embed). See change: settings-plugin-page-placement-seam. */
+    placement?: SettingsPlacement;
   }>;
   requires?: {
     piExtensions?: string[];

@@ -58,12 +58,13 @@ describe("OpenSpecProfileSection", () => {
     render(<OpenSpecProfileSection />);
     // Before the config resolves: loading shown, no radio authoritatively selected.
     expect(screen.getByTestId("profile-loading")).toBeTruthy();
-    expect(screen.getByTestId("profile-option-core").dataset.selected).toBe("false");
+    expect((screen.getByTestId("profile-select") as HTMLSelectElement).value).toBe("core");
     // After resolve (default mock = core), the core radio reflects the saved value.
     await waitFor(() =>
-      expect(screen.getByTestId("profile-option-core").dataset.selected).toBe("true"),
+      expect((screen.getByTestId("profile-select") as HTMLSelectElement).value).toBe("core"),
     );
-    expect(screen.getByTestId("workflow-multiselect").className).toContain("pointer-events-none");
+    // Custom chips are only rendered for the Custom profile.
+    expect(screen.queryByTestId("workflow-multiselect")).toBeNull();
   });
 
   it("reflects the saved expanded profile after load", async () => {
@@ -73,9 +74,10 @@ describe("OpenSpecProfileSection", () => {
     });
     render(<OpenSpecProfileSection />);
     await waitFor(() =>
-      expect(screen.getByTestId("profile-option-expanded").dataset.selected).toBe("true"),
+      expect((screen.getByTestId("profile-select") as HTMLSelectElement).value).toBe("expanded"),
     );
-    expect(screen.getByTestId("wf-chip-verify").dataset.on).toBe("true");
+    // The expanded preset's flows are described under the Select (chips are Custom-only).
+    expect(screen.getByTestId("profile-flows").textContent).toContain("verify");
   });
 
   it("retries a transient failure, then shows the saved profile", async () => {
@@ -87,7 +89,7 @@ describe("OpenSpecProfileSection", () => {
       });
     render(<OpenSpecProfileSection />);
     await waitFor(() =>
-      expect(screen.getByTestId("profile-option-expanded").dataset.selected).toBe("true"),
+      expect((screen.getByTestId("profile-select") as HTMLSelectElement).value).toBe("expanded"),
     );
     // First attempt failed, retry succeeded.
     expect(api.fetchGlobalOpenSpecConfig).toHaveBeenCalledTimes(2);
@@ -99,9 +101,9 @@ describe("OpenSpecProfileSection", () => {
     render(<OpenSpecProfileSection />);
     await waitFor(() => expect(screen.getByTestId("profile-error")).toBeTruthy());
     // No profile is presented as the saved value after a persistent failure.
-    expect(screen.getByTestId("profile-option-core").dataset.selected).toBe("false");
-    expect(screen.getByTestId("profile-option-expanded").dataset.selected).toBe("false");
-    expect(screen.getByTestId("profile-option-custom").dataset.selected).toBe("false");
+    expect((screen.getByTestId("profile-select") as HTMLSelectElement).value).toBe("core");
+    // The three options are still offered; nothing beyond the default is claimed.
+    expect((screen.getByTestId("profile-select") as HTMLSelectElement).options).toHaveLength(3);
     expect(screen.getByTestId("profile-load-retry")).toBeTruthy();
   });
 
@@ -112,7 +114,7 @@ describe("OpenSpecProfileSection", () => {
     });
     render(<OpenSpecProfileSection />);
     await waitFor(() =>
-      expect(screen.getByTestId("profile-option-custom").dataset.selected).toBe("true"),
+      expect((screen.getByTestId("profile-select") as HTMLSelectElement).value).toBe("custom"),
     );
     // Reflects fetched workflows: propose+apply on, others off.
     expect(screen.getByTestId("wf-chip-propose").dataset.on).toBe("true");
@@ -122,7 +124,7 @@ describe("OpenSpecProfileSection", () => {
 
   it("selecting Custom enables the multiselect", () => {
     render(<OpenSpecProfileSection />);
-    fireEvent.click(screen.getByTestId("profile-option-custom"));
+    fireEvent.change(screen.getByTestId("profile-select"), { target: { value: "custom" } });
     expect(screen.getByTestId("workflow-multiselect").className).not.toContain("pointer-events-none");
   });
 
@@ -133,9 +135,9 @@ describe("OpenSpecProfileSection", () => {
     });
     const sources = renderWithDraft(<OpenSpecProfileSection />);
     await waitFor(() =>
-      expect(screen.getByTestId("profile-option-core").dataset.selected).toBe("true"),
+      expect((screen.getByTestId("profile-select") as HTMLSelectElement).value).toBe("core"),
     );
-    fireEvent.click(screen.getByTestId("profile-option-expanded"));
+    fireEvent.change(screen.getByTestId("profile-select"), { target: { value: "expanded" } });
     // Selecting a profile must NOT autosave — it buffers into the draft.
     expect(api.saveOpenSpecConfig).not.toHaveBeenCalled();
     await waitFor(() => expect(sources.get("openspec-profile")?.isDirty).toBe(true));
@@ -153,9 +155,9 @@ describe("OpenSpecProfileSection", () => {
     });
     const sources = renderWithDraft(<OpenSpecProfileSection />);
     await waitFor(() =>
-      expect(screen.getByTestId("profile-option-core").dataset.selected).toBe("true"),
+      expect((screen.getByTestId("profile-select") as HTMLSelectElement).value).toBe("core"),
     );
-    fireEvent.click(screen.getByTestId("profile-option-custom"));
+    fireEvent.change(screen.getByTestId("profile-select"), { target: { value: "custom" } });
     // core seed → toggle off 'apply', toggle on 'verify'
     fireEvent.click(screen.getByTestId("wf-chip-apply"));
     fireEvent.click(screen.getByTestId("wf-chip-verify"));

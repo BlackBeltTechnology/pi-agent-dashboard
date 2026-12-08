@@ -5,9 +5,9 @@
 // Static stills pass `query` / `picked` / `stage`; `modal` draws it over its nearest positioned ancestor.
 // See change: redesign-settings-ux-and-onboarding (ui-plan.md §6, audit F2, F17).
 import { ProviderHealthPill } from "@app/components/settings/ProviderHealthPill.tsx";
-import { SettingsActionError, SettingsNotice } from "@rt/settings-fields.tsx";
 import { mdiLoading, mdiMagnify } from "@mdi/js";
 import { Icon } from "@mdi/react";
+import { SettingsActionError, SettingsNotice } from "@rt/settings-fields.tsx";
 import { useState } from "react";
 import { Advanced, BTN, BTN_PRIMARY, CONTROL, Row, TextInput } from "./settings-next.tsx";
 

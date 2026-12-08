@@ -69,6 +69,12 @@ function gotoSessions() {
   fireEvent.click(within(rail).getByRole("button", { name: "Sessions" }));
 }
 
+/** The Windows rows live under the collapsed Advanced disclosure (redesign-settings-ux-and-onboarding 12.3). */
+async function openAdvanced() {
+  const adv = await screen.findByTestId("settings-advanced");
+  fireEvent.click(within(adv).getByRole("button", { name: /Advanced/ }));
+}
+
 describe("SettingsPanel — Windows bash source", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -81,24 +87,27 @@ describe("SettingsPanel — Windows bash source", () => {
   it("E29: readout present → select shown + enabled, hint explains the bundled-only PATH effect, readout shows shellPath", async () => {
     global.fetch = mockFetch({ gitSource: readout });
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
+    await waitFor(() => screen.getByTestId("settings-nav-rail"));
     gotoSessions();
+    await openAdvanced();
 
-    const select = (await screen.findByLabelText("Bash for agent commands")) as HTMLSelectElement;
+    const select = (await screen.findByRole("combobox", { name: "Bash for commands (Windows)" })) as HTMLSelectElement;
     expect(select.disabled).toBe(false);
     expect(select.value).toBe("bundled");
-    expect(screen.getByText(/only while the git source is bundled/i)).toBeTruthy();
+    fireEvent.click(within(screen.getByTestId("sessions-bash-src")).getByRole("button", { name: /Bash for commands/ }));
+    expect(screen.getByText(/only while the Git source is bundled/i)).toBeTruthy();
     await waitFor(() => expect(screen.getByText(readout.shellPath)).toBeTruthy());
   });
 
   it("E30: no readout (macOS/Linux) → neither Windows select is rendered", async () => {
     global.fetch = mockFetch({ gitSource: null });
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
+    await waitFor(() => screen.getByTestId("settings-nav-rail"));
     gotoSessions();
     await waitFor(() => screen.getByText("Worktrees"));
-    expect(screen.queryByLabelText("Bash for agent commands")).toBeNull();
-    expect(screen.queryByLabelText("Git & Bash source (Windows)")).toBeNull();
+    await openAdvanced();
+    expect(screen.queryByRole("combobox", { name: "Bash for commands (Windows)" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Git source (Windows)" })).toBeNull();
   });
 
   it("E31: choosing 'host' and saving PATCHes windowsBashSource and re-fetches the readout", async () => {
@@ -106,10 +115,11 @@ describe("SettingsPanel — Windows bash source", () => {
     const f = mockFetch({ gitSource: readout, config: { windowsBashSource: "bundled" }, onPut: (b) => (saved = b) });
     global.fetch = f;
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
+    await waitFor(() => screen.getByTestId("settings-nav-rail"));
     gotoSessions();
+    await openAdvanced();
 
-    const select = await screen.findByLabelText("Bash for agent commands");
+    const select = await screen.findByRole("combobox", { name: "Bash for commands (Windows)" });
     const healthCallsBefore = f.mock.calls.filter(([u]) => String(u).endsWith("/api/health")).length;
     fireEvent.change(select, { target: { value: "host" } });
     fireEvent.click(screen.getAllByTestId("save-btn")[0]);

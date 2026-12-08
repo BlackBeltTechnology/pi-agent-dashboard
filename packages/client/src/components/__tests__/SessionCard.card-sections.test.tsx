@@ -379,27 +379,25 @@ describe("session actions menu VIEW group (replaces the legend options menu)", (
     expect(title.textContent).toBe("PROCESS");
   });
 
-  it("Card sections… opens the folder's Session cards page without selecting the card", () => {
+  it("Card sections… opens the GLOBAL Session cards page without selecting the card (AF36)", () => {
     const { onSelect } = setup();
     fireEvent.click(screen.getByTestId("session-menu-item-card-sections"));
-    expect(window.location.pathname).toMatch(/^\/folder\/[^/]+\/settings\/cards$/);
+    expect(window.location.pathname).toBe("/settings/session-cards");
     expect(onSelect).not.toHaveBeenCalled();
   });
 
-  it("Card sections… for a worktree session targets the main folder", () => {
+  it("Card sections… for a worktree session also opens the global page (AF36)", () => {
     setup({ cwd: `${CWD}/.worktrees/x`, gitWorktree: { mainPath: CWD, name: "x" } as never });
     fireEvent.click(screen.getByTestId("session-menu-item-card-sections"));
-    // the folder segment is the base64url-encoded main path, not the worktree cwd
-    const folder = window.location.pathname.split("/")[2];
-    expect(atob(folder.replace(/-/g, "+").replace(/_/g, "/"))).toBe(CWD);
+    expect(window.location.pathname).toBe("/settings/session-cards");
   });
 
-  it("VIEW has no Card section defaults… item; global defaults are reached via the folder page (#E11)", () => {
+  it("VIEW has no Card section defaults… item; Card sections… is the one entry (#E11, AF36)", () => {
     const { onSelect } = setup();
     expect(screen.queryByTestId("session-menu-item-card-defaults")).toBeNull();
     expect(screen.getByTestId("session-menu-item-card-sections")).toBeTruthy();
     fireEvent.click(screen.getByTestId("session-menu-item-card-sections"));
-    expect(window.location.pathname).toMatch(/^\/folder\/[^/]+\/settings\/cards$/);
+    expect(window.location.pathname).toBe("/settings/session-cards");
     expect(onSelect).not.toHaveBeenCalled();
   });
 

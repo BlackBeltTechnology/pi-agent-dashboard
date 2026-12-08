@@ -31,6 +31,7 @@ import type {
   PluginToolCallCategory,
   ProjectTypeRule,
   SettingsNavHint,
+  SettingsPlacement,
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/manifest-types.js";
 import {
   MAX_MARKERS_PER_TYPE,
@@ -154,6 +155,47 @@ function navText(
   if (opts.required && !value) return { error: "must be a non-empty string" };
   if (opts.max !== undefined && value.length > opts.max) return { error: `exceeds ${opts.max} characters` };
   return { value };
+}
+
+/**
+ * Validate a `settings-section` claim's optional `placement`. Drop-don't-throw like `nav`:
+ * an invalid placement returns `undefined` after ONE warning naming plugin id, claim index
+ * and field (the host then treats the plugin as `addons`). See change: settings-plugin-page-placement-seam.
+ */
+function validatePlacement(raw: unknown, pluginId: string, index: number): SettingsPlacement | undefined {
+  const drop = (field: string, why: string): undefined => {
+    console.warn(`[plugin:${pluginId}] claims[${index}].${field} ${why}; ignoring the settings-section placement`);
+    return undefined;
+  };
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return drop("placement", "must be a plain object");
+  const p = raw as Record<string, unknown>;
+  if (p.order !== undefined && (typeof p.order !== "number" || !Number.isFinite(p.order))) {
+    return drop("placement.order", "must be a finite number if provided");
+  }
+  const order = typeof p.order === "number" ? { order: p.order } : {};
+  /** A required text field, or `undefined` after its one warning. */
+  const text = (field: string, max?: number): string | undefined => {
+    const r = navText(p[field], { required: true, max });
+    return "error" in r ? drop(`placement.${field}`, r.error) : r.value;
+  };
+  if (p.kind === "addons") return { kind: "addons" };
+  if (p.kind === "rail") {
+    const group = text("group");
+    if (group === undefined) return undefined;
+    const label = text("label", NAV_LABEL_MAX);
+    if (label === undefined) return undefined;
+    const d = navText(p.description, { required: false, max: NAV_DESCRIPTION_MAX });
+    if ("error" in d) return drop("placement.description", d.error);
+    return { kind: "rail", group, label, ...(d.value ? { description: d.value } : {}), ...order };
+  }
+  if (p.kind === "embed") {
+    const page = text("page");
+    if (page === undefined) return undefined;
+    const title = text("title", NAV_LABEL_MAX);
+    if (title === undefined) return undefined;
+    return { kind: "embed", page, title, ...order };
+  }
+  return drop("placement.kind", 'must be "addons", "rail" or "embed"');
 }
 
 /**
@@ -598,6 +640,19 @@ function validateClaim(claim: unknown, pluginId: string, index: number, ownCateg
     slotId === "settings-section" && "nav" in c && c.nav !== undefined
       ? validateNavHint(c.nav, pluginId, index)
       : undefined;
+  // `placement` (settings-section only): explicit wins; a valid `nav` alone is read as `rail`.
+  // An explicit but invalid placement means `addons`: the `nav` hint is dropped too, so the
+  // client cannot fall back to it and promote the page (spec: invalid placement falls back to addons).
+  // See change: settings-plugin-page-placement-seam.
+  const explicitPlacement = slotId === "settings-section" && "placement" in c && c.placement !== undefined;
+  const placement: SettingsPlacement | undefined =
+    slotId !== "settings-section"
+      ? undefined
+      : "placement" in c && c.placement !== undefined
+        ? validatePlacement(c.placement, pluginId, index)
+        : navHint
+          ? { kind: "rail", ...navHint }
+          : undefined;
 
   return {
     slot: slotId,
@@ -623,7 +678,8 @@ function validateClaim(claim: unknown, pluginId: string, index: number, ownCateg
       ? { presentation: c.presentation }
       : {}),
     ...(typeof c.tab === "string" ? { tab: c.tab as SettingsTab } : {}),
-    ...(navHint ? { nav: navHint } : {}),
+    ...(navHint && !(explicitPlacement && !placement) ? { nav: navHint } : {}),
+    ...(placement ? { placement } : {}),
     ...(typeof c.predicate === "string" ? { predicate: c.predicate } : {}),
     ...(typeof c.shouldRender === "string" ? { shouldRender: c.shouldRender } : {}),
     ...(c.expandWhileRunning === true ? { expandWhileRunning: true } : {}),

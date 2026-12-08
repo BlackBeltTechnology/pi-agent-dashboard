@@ -11,6 +11,8 @@
  *
  * See change: shrink-client-entry-lazy-islands.
  */
+import { mdiAlertCircleOutline } from "@mdi/js";
+import { Icon } from "@mdi/react";
 import { type ComponentProps, lazy, Suspense, useState } from "react";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { ErrorBoundary } from "../primitives/ErrorBoundary.js";
@@ -34,19 +36,27 @@ export function LazySettingsPanel(props: SettingsPanelProps) {
     <ErrorBoundary
       key={attempt}
       fallback={
-        <div
-          role="alert"
-          data-testid="settings-load-error"
-          className="flex h-full flex-col items-center justify-center gap-3 p-6 text-sm text-[var(--text-secondary)]"
-        >
-          <span>{i18nT("settings.loadFailed", undefined, "Couldn't load the settings panel.")}</span>
-          <button
-            type="button"
-            onClick={retry}
-            className="rounded border border-[var(--border-primary)] px-3 py-1 text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]"
-          >
-            {i18nT("common.retry", undefined, "Retry")}
-          </button>
+        <div role="alert" data-testid="settings-load-error" className="flex h-full items-center justify-center p-6">
+          <div className="w-full max-w-[420px] rounded-xl border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-5 text-center">
+            <Icon path={mdiAlertCircleOutline} size={0.9} aria-hidden className="mx-auto text-[var(--severity-warning-fg)]" />
+            <p className="mt-2 text-[13px] font-semibold text-[var(--text-primary)]">
+              {i18nT("settings.loadFailed", undefined, "Couldn't load the settings panel.")}
+            </p>
+            <p className="mt-1 text-[12px] text-[var(--text-secondary)]">
+              {i18nT(
+                "settings.loadFailedBody",
+                undefined,
+                "Its code did not finish downloading. Retry loads it again; your sessions keep running.",
+              )}
+            </p>
+            <button
+              type="button"
+              onClick={retry}
+              className="focus-ring mt-3 inline-flex min-h-[36px] items-center rounded-md bg-[var(--accent-solid)] px-3 text-[13px] font-semibold text-white hover:opacity-90"
+            >
+              {i18nT("common.retry", undefined, "Retry")}
+            </button>
+          </div>
         </div>
       }
     >

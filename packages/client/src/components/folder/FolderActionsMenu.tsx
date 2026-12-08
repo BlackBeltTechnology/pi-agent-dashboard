@@ -65,6 +65,9 @@ export { FOLDER_MENU_GROUPS, type FolderMenuGroup };
  * frozen in the language that happened to be active when the chunk first loaded.
  * See change: move-slot-actions-to-menu.
  */
+const FIRST_ITEM_ID = "directory-settings";
+const LAST_ITEM_ID = "remove-from-sidebar";
+
 function groupLabels(): Record<FolderMenuGroup, string> {
   return {
     workspace: i18nT("folders.menuGroupWorkspace", undefined, "Workspace"),
@@ -123,9 +126,11 @@ export function FolderActionsMenu({ cwd, items, open, onOpenChange, radioGroup }
   // Plugin contributions for THIS folder, already ordered by (pluginId, id) and
   // collision-resolved by the registry. Host items keep their declared order
   // and lead within each group.
+  // The `maintenance` group (Index now / Refresh folder) lives in Folder settings now; the menu never renders it.
+  // See change: redesign-settings-ux-and-onboarding (16.2).
   const contributed = useFolderMenuItems(cwd);
   const allItems = React.useMemo<FolderMenuItem[]>(
-    () => [...items, ...contributed],
+    () => [...items, ...contributed.filter((c) => c.group !== "maintenance")],
     [items, contributed],
   );
   const triggerRef = React.useRef<HTMLButtonElement>(null);
@@ -306,14 +311,21 @@ export function FolderActionsMenu({ cwd, items, open, onOpenChange, radioGroup }
           <div aria-hidden="true" className="mx-1 my-1 h-px bg-[var(--border-subtle)]" />
         </div>
       )}
-      {FOLDER_MENU_GROUPS.map((group) => {
-        const groupItems = allItems.filter((i) => i.group === group);
+      {/* "Folder settings" leads and "Remove from sidebar" closes the menu, outside any verb group.
+          See change: redesign-settings-ux-and-onboarding (task 16.2). */}
+      {(["__first", ...FOLDER_MENU_GROUPS, "__last"] as const).map((group) => {
+        const groupItems = allItems.filter((i) =>
+          i.id === FIRST_ITEM_ID ? group === "__first" : i.id === LAST_ITEM_ID ? group === "__last" : i.group === group,
+        );
         if (groupItems.length === 0) return null;
         return (
           <div key={group} data-testid={`folder-menu-group-${group}`}>
-            <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
-              {GROUP_LABELS[group]}
-            </div>
+            {group === "__last" && <div aria-hidden="true" className="mx-1 my-1 h-px bg-[var(--border-subtle)]" />}
+            {group !== "__first" && group !== "__last" && (
+              <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                {GROUP_LABELS[group]}
+              </div>
+            )}
             {groupItems.map((item) =>
               item.node !== undefined ? (
                 <div key={item.id} className="px-2 py-1">
@@ -359,7 +371,7 @@ export function FolderActionsMenu({ cwd, items, open, onOpenChange, radioGroup }
                     size={0.6}
                     className={`shrink-0 ${toneIconClass(item.tone, { disabled: !!item.disabled })}`.trim()}
                   />
-                  <span className="truncate">{item.label}</span>
+                  <span className={`truncate ${item.id === FIRST_ITEM_ID ? "font-semibold text-[var(--text-primary)]" : ""}`}>{item.label}</span>
                   {item.badge && (
                     <span
                       data-testid={`folder-menu-badge-${item.id}`}
@@ -371,6 +383,7 @@ export function FolderActionsMenu({ cwd, items, open, onOpenChange, radioGroup }
                 </button>
               ),
             )}
+            {group === "__first" && <div aria-hidden="true" className="mx-1 my-1 h-px bg-[var(--border-subtle)]" />}
           </div>
         );
       })}

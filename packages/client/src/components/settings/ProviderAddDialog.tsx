@@ -297,7 +297,7 @@ function ApiKeyPane({ provider, onClose, onBack, onSave }: {
       footer={
         <button type="button" data-testid="dialog-submit" onClick={() => void submit()} disabled={busy || !draft?.ready}
           className="px-3 py-1.5 text-xs rounded bg-blue-600 hover:bg-blue-500 text-white font-medium disabled:opacity-50">
-          {i18nT("providers.addProviderAction", undefined, "Add provider")}
+          {i18nT("providers.testAndSave", undefined, "Test & save")}
         </button>
       }
     >
@@ -453,7 +453,7 @@ function CustomEndpointPane({ onClose, onBack, onSave }: {
       footer={
         <button type="button" data-testid="dialog-submit" onClick={() => void submit()} disabled={busy}
           className="px-3 py-1.5 text-xs rounded bg-blue-600 hover:bg-blue-500 text-white font-medium disabled:opacity-50">
-          {i18nT("providers.addProviderAction", undefined, "Add provider")}
+          {i18nT("providers.testAndSave", undefined, "Test & save")}
         </button>
       }
     >

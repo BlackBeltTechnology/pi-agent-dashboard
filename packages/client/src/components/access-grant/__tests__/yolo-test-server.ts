@@ -1,8 +1,8 @@
 /**
  * Stateful fake of the server YOLO API for component tests (change:
  * add-access-grant-dialog, 8b.7-8b.8). Mirrors `YoloController` semantics that
- * the UI depends on: one session; a POST while live ADDS the root and keeps
- * `expiresAt`; report mode refuses with 409.
+ * the UI depends on: one session; a POST while live ADDS the root and restarts
+ * `expiresAt` at now + the chosen length; report mode refuses with 409.
  */
 import { vi } from "vitest";
 import type {
@@ -40,13 +40,15 @@ const reply = (status: number, body: unknown) =>
 
 type Body = Record<string, unknown>;
 
-/** POST /api/access/yolo: activate, or ADD to the live session (expiry kept). */
+/** POST /api/access/yolo: activate, or ADD to the live session (end time restarts at now + length). */
 function postYolo(s: FakeYoloServer, b: Body) {
   if (!s.available) return reply(409, { success: false, error: "report-mode" });
   if (s.session) {
     if (b.unscoped) return reply(400, { success: false, error: "cannot-widen-to-unscoped" });
     const root = String(b.root);
     if (!s.session.roots.some((r) => r.path === root)) s.session.roots.push({ path: root, addedAt: s.now });
+    // A second surface is a fresh activation: the end time becomes now + the chosen length.
+    if (s.session.source === "operator" && b.durationMinutes) s.session.expiresAt = s.now + Number(b.durationMinutes) * 60_000;
     return reply(200, { success: true, data: { session: s.session, added: true } });
   }
   const expiresAt = s.now + Number(b.durationMinutes) * 60_000;

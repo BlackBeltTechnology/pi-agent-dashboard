@@ -777,7 +777,7 @@
   "session.wrappedUpTurnLimit": "Wrapped up (turn limit)",
   "common.writing": "Writing…",
   "common.yes": "Yes",
-  "common.youCanChangeThisAnyTime": "You can change this any time in Settings ▸ General ▸ Chat display.",
+  "common.youCanChangeThisAnyTime": "You can change this any time in Settings ▸ Workspace ▸ Chat.",
   "common.yourBrowserBlockedClipboardAccessPres": "Your browser blocked clipboard access — press Ctrl/Cmd+C to copy.",
   "git.yourChangesWereStashedPopStash": "Your changes were stashed. Pop stash on this branch?",
   "common.yourServerOsWasNotRecognized": "Your server OS was not recognized — showing Linux instructions.\n                Check",

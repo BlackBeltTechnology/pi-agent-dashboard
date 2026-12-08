@@ -896,3 +896,13 @@ describe("ModelSelector retro-ux conformance", () => {
     expect(screen.getByTestId("model-selector-button").className).toContain("tap-target");
   });
 });
+
+describe("ModelSelector closed trigger shows model name", () => {
+  it("AE31: named model shows name with provider/id as title; unnamed shows provider/id", () => {
+    const { rerender } = render(<ModelSelector current="anthropic/claude-opus-4-7" models={models} onSelect={() => {}} />);
+    const btn = screen.getByTestId("model-selector-button");
+    expect(within(btn).getByText("Claude Opus 4.7").getAttribute("title")).toBe("anthropic/claude-opus-4-7");
+    rerender(<ModelSelector current="legacy/old-model" models={models} onSelect={() => {}} />);
+    expect(within(screen.getByTestId("model-selector-button")).getByText("legacy/old-model")).toBeTruthy();
+  });
+});

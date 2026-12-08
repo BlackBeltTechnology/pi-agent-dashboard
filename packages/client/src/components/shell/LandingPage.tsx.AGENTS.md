@@ -1,12 +1,16 @@
 # LandingPage.tsx — index
 
-Onboarding landing. One ordered list (`<ol>`): connect provider → create first project → start first session. Per step `pending`/`done`/`locked` (marker + text, never colour alone); only the FIRST pending step expands with the single primary CTA; locked and later-pending rows are one line with no controls ("Needs …" / "Waits for step 1"). "n of 3 done" line + bar above. Markers use `--severity-success-*`, `--bg-tertiary`, `--accent-primary` (no raw Tailwind colours). Falls back to the π placeholder when no onboarding props. Exports `LandingPage`, `LandingPageProps`.
+Start page (main pane when no session/folder/settings view is selected). Exports `LandingPage`, `LandingPageProps` (`navigate?`), `resetSetupSkip` (test seam).
 
-Step ②: inline `CreateProjectForm` — field prefilled `my-first-project` (`onboarding-step-2-name`), primary `onboarding-step-2-create`, link `onboarding-step-2-cta` ("Use an existing folder…", opens `AddFoldersDialog` via `onOpenPinDialog`). Calls prop `onCreateProject(name)` (App wires `createProjectAndPin`); server validates, `reason` → localized copy (`landing.createError.*`, generic for unknown/404) between label and input, `aria-invalid`, input kept. In flight: ref guard + disabled field/button/link, `aria-busy`, "Creating…". `existed` note is component state (gone on unmount).
+- No `navigate` prop → π + "Select a session to get started" (stories, bare tests).
+- `useSetupState()` probe; `show` latches once on first load: `onSetupRoute || !isSetupFinished(done)`. Latch keeps the flow up after the last counted step lands, so Ready/Pair never vanish.
+- Show → `SetupStart`: top-right `setup-skip-all` "Skip setup", greeting (π, "Welcome to pi-dashboard", "A few quick steps to get your first session running."), then `SetupFlow` (state shared, `initialStep` = `?setup=<stepId>` via `parseSetupStep`).
+- Skip setup sets module `skippedThisVisit` (survives remount, not reload; never stored); on `/setup` also `navigate("/")`.
+- Not show / skipped → π placeholder. `/setup` falls through `ShellContent` to `renderLanding`.
+- Old checklist (Connect a model provider / Create your first project / Start your first session, `onboarding-*` test ids, `providersSkipped` key, Step ① compat row, `lib/create-project.ts`) retired; server `POST /api/browse/create-project` stays.
 
+Tests: `components/__tests__/LandingPage.test.tsx`. See change: redesign-settings-ux-and-onboarding (17.1, 17.3). History: align-ui-with-theme-tokens, streamline-first-run, fix-provider-catalogue-first-run, retire-anthropic-messages-bridge.
 
-Test ids: `onboarding-progress`, `onboarding-step-N`, `onboarding-step-N-cta|done|locked`, `onboarding-step-2-create|name|error|existed`. See changes: align-ui-with-theme-tokens, streamline-first-run.
-
-Step ① can be skipped: `usePersistedBoolean("pi-dashboard.onboarding.providersSkipped")`, called before the early return. `step1 = providersReady ? done : skipped ? skipped : pending`; `step1Satisfied` (not pending) unlocks Step ② and the lock text; skipped does NOT count in the progress. Pending Step ① has secondary `onboarding-step-1-skip`; skipped row `onboarding-step-1-skipped` + secondary `onboarding-step-1-resume` → `/settings/providers`. Marker `skipped` (`mdiSkipNext`, sr text `landing.stateSkipped`). Done wins over a stored skip. See change: fix-provider-catalogue-first-run (D6).
-
-`Step1PeerStatus` replaced by `Step1CompatStatus`: reads `claudeCompatStore` on mount (only when Step ① done + anthropic authenticated), off → warning `onboarding-step-1-compat-notice` + secondary `onboarding-step-1-compat-turn-on`; failed save → local error toast. No peer probe, no recommended-extensions read. See change: retire-anthropic-messages-bridge.
+Phone (AF30): `useMobile()` → at `/` with setup showing, `navigate("/setup", {replace:true})` so the setup is the visible panel (`getMobileDepth` `hasSetupRoute` → depth 1, set in `App.tsx`). `SetupStart` renders `setup-open-list` (menu button, left of Skip setup) → module flag `phoneListRequested` + `navigate("/")`, so `/` stays the list this visit. `resetSetupSkip` clears both flags. See change: redesign-settings-ux-and-onboarding.
+- Phone `/?setup=<step>` deep link also redirects (replace) to `/setup?setup=<step>`, keeping the step; previously stayed on the session list. See change: redesign-settings-ux-and-onboarding.
+- `SetupFlow` loaded via `React.lazy` + `Suspense` (fallback null): provider auth / model selector / settings kit stay off the entry chunk. See change: redesign-settings-ux-and-onboarding.

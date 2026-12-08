@@ -128,7 +128,7 @@ describe("F17: the replay window mode control is localized in en, zh-CN and hu",
   });
 
   it("en is the fallback text carried at every call site, never a raw key id", () => {
-    const panel = readFileSync(resolve(here, "../SettingsPanel.tsx"), "utf8");
+    const panel = readFileSync(resolve(here, "../pages/ServerPage.tsx"), "utf8");
     for (const key of MODE_KEYS) {
       // Every `t()` call for these keys supplies an English default, which is
       // what a catalog miss resolves to.

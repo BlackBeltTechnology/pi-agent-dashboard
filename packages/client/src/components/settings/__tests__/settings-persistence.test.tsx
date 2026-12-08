@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { firstRowAction, menuHas, rowAction } from "../../../__tests__/provider-row-actions.js";
 import { PROVIDER_AUTH_EVENT, useProvidersReady } from "../../../hooks/useProvidersReady.js";
 import { SettingsPanel } from "../SettingsPanel.js";
 
@@ -65,9 +66,10 @@ const gotoPage = (name: string) =>
 const prefsPatches = () => calls.filter((c) => c.url === "/api/preferences/display" && c.method === "PATCH");
 const configPuts = () => calls.filter((c) => c.url === "/api/config" && c.method === "PUT");
 
-async function openPanel() {
+async function openPanel(page = "Appearance") {
   render(<SettingsPanel />);
-  await waitFor(() => screen.getByText("Interface"));
+  await waitFor(() => screen.getByTestId("appearance-theme-section"));
+  if (page !== "Appearance") gotoPage(page);
 }
 
 /**
@@ -87,6 +89,12 @@ async function toggle(label: string | RegExp) {
   fireEvent.click(btn);
 }
 
+/** Chat › Advanced › Show raw bridge events (the disclosure is collapsed by default). */
+async function toggleDebugEvents() {
+  fireEvent.click(await screen.findByRole("button", { name: /^Advanced/ }));
+  fireEvent.click(await screen.findByRole("switch", { name: "Show raw bridge events" }));
+}
+
 describe("settings persistence after the reorganisation", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -100,14 +108,14 @@ describe("settings persistence after the reorganisation", () => {
 
   // test-plan #F15 — the whole point of deleting the instant-apply toggle.
   it("buffers a debug-events toggle instead of PATCHing immediately", async () => {
-    await openPanel();
-    await toggle("Debug events");
+    await openPanel("Chat");
+    await toggleDebugEvents();
 
     // No write yet — the old DebugToolsToggle would have PATCHed here.
     expect(prefsPatches()).toHaveLength(0);
 
     const saveBar = await waitFor(() => screen.getByTestId("settings-save-bar"));
-    expect(within(saveBar).getByRole("button", { name: "General" })).toBeTruthy();
+    expect(within(saveBar).getByRole("button", { name: "Chat" })).toBeTruthy();
 
     fireEvent.click(screen.getByTestId("save-btn"));
     await waitFor(() => expect(prefsPatches()).toHaveLength(1));
@@ -115,9 +123,9 @@ describe("settings persistence after the reorganisation", () => {
   });
 
   // ── gate-notify-rows-by-level ──────────────────────────────────────────
-  // 2.30 / test-plan #F8 — exactly one control, on General.
-  it("renders exactly one notifyMinLevel control, on the General page", async () => {
-    await openPanel();
+  // 2.30 / test-plan #F8 — exactly one control, on Chat.
+  it("renders exactly one notifyMinLevel control, on the Chat page", async () => {
+    await openPanel("Chat");
     const selects = await waitFor(() => {
       const found = Array.from(
         document.querySelectorAll<HTMLSelectElement>("select"),
@@ -145,7 +153,7 @@ describe("settings persistence after the reorganisation", () => {
 
   // 2.31 / test-plan #F9 — buffered through the display-prefs draft source.
   it("buffers a notify-level change and persists it only on Save", async () => {
-    await openPanel();
+    await openPanel("Chat");
     const select = await waitFor(() => {
       const found = Array.from(
         document.querySelectorAll<HTMLSelectElement>("select"),
@@ -162,32 +170,32 @@ describe("settings persistence after the reorganisation", () => {
     // Buffered — nothing written yet.
     expect(prefsPatches()).toHaveLength(0);
 
-    // …and it dirties General, like its ToggleField neighbours.
+    // …and it dirties Chat, like its ToggleField neighbours.
     const saveBar = await waitFor(() => screen.getByTestId("settings-save-bar"));
-    expect(within(saveBar).getByRole("button", { name: "General" })).toBeTruthy();
+    expect(within(saveBar).getByRole("button", { name: "Chat" })).toBeTruthy();
 
     fireEvent.click(screen.getByTestId("save-btn"));
     await waitFor(() => expect(prefsPatches()).toHaveLength(1));
     expect(prefsPatches()[0].body.notifyMinLevel).toBe("warnings");
   });
 
-  // test-plan #F18 — partial.tunnel is one top-level key, attributed to Server.
-  it("attributes a watchdog edit to the Server chip", async () => {
-    await openPanel();
-    gotoPage("Server");
-    await waitFor(() => screen.getByText("Memory Limits"));
+  // test-plan #F18 — partial.tunnel is one top-level key, attributed to Remote access.
+  it("attributes a watchdog edit to the Remote access chip", async () => {
+    await openPanel("Remote access");
 
-    await toggle(/Enable Watchdog/i);
+    // "Keep the link alive" now sits under Remote access › Advanced.
+    fireEvent.click(await screen.findByRole("button", { name: /^Advanced/ }));
+    fireEvent.click(await screen.findByRole("switch", { name: "Keep the link alive" }));
 
     const saveBar = await waitFor(() => screen.getByTestId("settings-save-bar"));
-    expect(within(saveBar).getByRole("button", { name: "Server" })).toBeTruthy();
+    expect(within(saveBar).getByRole("button", { name: "Remote access" })).toBeTruthy();
   });
 
   // test-plan #F19 — the leave guard still sees the relocated key.
   it("keeps the panel dirty-guarded after dashboardName moved to General", async () => {
     await openPanel();
 
-    const input = screen.getByText("PWA Display Name").closest("div")!.querySelector("input")!;
+    const input = screen.getByRole("textbox", { name: "App name" });
     fireEvent.change(input, { target: { value: "laptop" } });
     await waitFor(() => screen.getByTestId("settings-save-bar"));
 
@@ -202,18 +210,18 @@ describe("settings persistence after the reorganisation", () => {
   });
 
   // test-plan #X1
-  it("stays dirty and keeps the General chip when the config save fails", async () => {
+  it("stays dirty and keeps the Appearance chip when the config save fails", async () => {
     global.fetch = mockFetch({ configPut: () => Promise.resolve({ ok: false, json: () => Promise.resolve({ success: false, error: "boom" }) }) });
     await openPanel();
 
-    const input = screen.getByText("PWA Display Name").closest("div")!.querySelector("input")!;
+    const input = screen.getByRole("textbox", { name: "App name" });
     fireEvent.change(input, { target: { value: "laptop" } });
     fireEvent.click(await waitFor(() => screen.getByTestId("save-btn")));
 
     await waitFor(() => expect(configPuts()).toHaveLength(1));
-    // No false-clean: the bar is still there, still naming General.
+    // No false-clean: the bar is still there, still naming Appearance.
     const saveBar = await waitFor(() => screen.getByTestId("settings-save-bar"));
-    expect(within(saveBar).getByRole("button", { name: "General" })).toBeTruthy();
+    expect(within(saveBar).getByRole("button", { name: "Appearance" })).toBeTruthy();
   });
 
   // test-plan #X2
@@ -223,7 +231,7 @@ describe("settings persistence after the reorganisation", () => {
     global.fetch = mockFetch({ configPut: () => stalled });
     await openPanel();
 
-    const input = screen.getByText("PWA Display Name").closest("div")!.querySelector("input")!;
+    const input = screen.getByRole("textbox", { name: "App name" });
     fireEvent.change(input, { target: { value: "laptop" } });
 
     const btn = await waitFor(() => screen.getByTestId("save-btn"));
@@ -238,9 +246,9 @@ describe("settings persistence after the reorganisation", () => {
   // test-plan #X3 — the buffered path must not lose what instant-apply wrote.
   it("does not silently drop debug-events when the prefs save fails", async () => {
     global.fetch = mockFetch({ prefsPatch: () => Promise.resolve({ ok: false, json: () => Promise.resolve({ success: false }) }) });
-    await openPanel();
+    await openPanel("Chat");
 
-    await toggle("Debug events");
+    await toggleDebugEvents();
     fireEvent.click(await waitFor(() => screen.getByTestId("save-btn")));
 
     await waitFor(() => expect(prefsPatches()).toHaveLength(1));
@@ -296,7 +304,7 @@ const providersDeletes = () => providerCalls.filter((c) => c.url.includes("/api/
 
 async function openPanelOnProviders(probe = false) {
   render(probe ? <><SettingsPanel /><ReadyProbe /></> : <SettingsPanel />);
-  await waitFor(() => screen.getByText("Interface"));
+  await waitFor(() => screen.getByTestId("appearance-theme-section"));
   gotoPage("Providers");
 }
 
@@ -334,13 +342,31 @@ describe("settings panel — custom-provider writes dispatch provider-auth-event
     stop();
   });
 
+  it("10.2 (#1216) Remove asks first: the dialog names the provider, Keep it deletes nothing, Remove provider deletes once", async () => {
+    pc = { providers: { "custom-llm": { baseUrl: "https://api.example.com/v1", apiKey: "sk-real", api: "openai-completions" } } };
+    stubProviderFetch();
+    await openPanelOnProviders();
+    const row = await waitFor(() => {
+      const r = document.querySelector('[data-testid="provider-row"]') as HTMLElement | null;
+      if (!r) throw new Error("no row");
+      return r;
+    });
+    await rowAction(row, "Remove", false);
+    const dialog = await screen.findByTestId("provider-remove-confirm");
+    expect(dialog.textContent).toContain("Remove custom-llm?");
+    fireEvent.click(screen.getByTestId("provider-remove-confirm-cancel"));
+    expect(providersDeletes()).toHaveLength(0);
+    await rowAction(row, "Remove");
+    await waitFor(() => expect(providersDeletes()).toHaveLength(1));
+  });
+
   it("E3 dispatches when a custom endpoint is deleted from its row", async () => {
     pc = { providers: { "custom-llm": { baseUrl: "https://api.example.com/v1", apiKey: "sk-real", api: "openai-completions" } } };
     stubProviderFetch();
     const { events, stop } = trackProviderEvents();
     await openPanelOnProviders();
 
-    fireEvent.click(await screen.findByText("Remove"));
+    await firstRowAction(document.body, "Remove");
 
     await waitFor(() => expect(events).toHaveLength(1));
     expect(providersDeletes()).toHaveLength(1);

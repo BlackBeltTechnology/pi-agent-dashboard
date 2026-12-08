@@ -1,6 +1,6 @@
 # DOX — packages/context-manager/src/blackhole
 
-Fork of pi-blackhole v0.5.20 (MIT, © 2026 k0valik, commit `72f1d646`). VCC deterministic summary, observational memory (OM), `recall`, export. Bound to kernel chassis by `bind.ts`. Full provenance, LOC table, drop list, per-file modifications, test port: `FORK.md` (condensed: `FORK.agent.md`). Headers: forked / copied-from-pi / fork-added. See change: context-manager-blackhole-fork.
+Fork of pi-blackhole v0.5.20 (MIT, © 2026 k0valik, commit `72f1d646`). VCC deterministic summary, observational memory (OM), `recall`, export. Bound to kernel chassis by `bind.ts`. Full provenance, LOC table, drop list, per-file modifications, test port: `FORK.md` (condensed: `FORK.md.AGENTS.md`). Headers: forked / copied-from-pi / fork-added. See change: context-manager-blackhole-fork.
 
 | File | Purpose |
 |------|---------|

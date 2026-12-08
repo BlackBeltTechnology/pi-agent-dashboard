@@ -29,14 +29,14 @@ permissions:
 jobs:
   lane:
     name: plugin lane (${{ matrix.lane }})
-    if: >-
-      github.event.inputs.lane == 'both' || github.event.inputs.lane == matrix.lane
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      # The lane input selects the matrix: a job-level `if:` cannot read `matrix` (it is evaluated before
+      # expansion — GitHub rejects the whole file).
       matrix:
-        lane: [runtime, absent]
+        lane: ${{ fromJSON(inputs.lane == 'runtime' && '["runtime"]' || inputs.lane == 'absent' && '["absent"]' || '["runtime","absent"]') }}
     steps:
       - uses: actions/checkout@v4
 

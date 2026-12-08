@@ -159,3 +159,18 @@ describe("universal guard — plugin route denied with auth off (S3)", () => {
     expect(fs.readdirSync(workdir)).toEqual(before);
   });
 });
+
+describe("GET /api/models name pass-through", () => {
+  it("AE29: named model row carries name; unnamed row has no name key", async () => {
+    const named = { id: "claude-sonnet-5-5", provider: "anthropic", name: "Claude Sonnet 5.5" };
+    const plain = { id: "gpt-x", provider: "openai" };
+    const app = Fastify({ logger: false });
+    registerModelsIntrospectionRoute(app, {
+      getRegistry: async () => ({ getAvailable: async () => [named, plain], getAllAnnotated: () => [] }),
+    });
+    await app.ready();
+    const body = JSON.parse((await app.inject({ method: "GET", url: "/api/models" })).body);
+    expect(body.data[0].name).toBe("Claude Sonnet 5.5");
+    expect("name" in body.data[1]).toBe(false);
+  });
+});

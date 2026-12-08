@@ -3,7 +3,7 @@
  * addons-hub-feature-catalog (test-plan #E23, #E24, #E25, #E29).
  */
 import type { AddonFeature } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UnifiedPackagesSection } from "../packages/UnifiedPackagesSection.js";
 import { feature, goalFeature, part, plugin } from "./addons-feature-fixtures.js";
@@ -57,45 +57,36 @@ function mixedFixture(): AddonFeature[] {
 }
 
 describe("grouping", () => {
-	// test-plan #E23
-	it("E23: headings per mode, install-source precedence local > git > npm, A–Z has none, each feature once", () => {
+	// test-plan #E23 — kind grouping is the ONE grouping (same headings on every surface).
+	it("E23: kind groups by default, Group by = None drops headings, each feature once", () => {
 		withFeatures(mixedFixture());
 		render(<UnifiedPackagesSection />);
-		const select = screen.getByTestId("addons-group-by");
 
-		// by kind (default)
-		expect(screen.getByText("Agent + dashboard features")).toBeTruthy();
-		expect(screen.getByText("Dashboard-only features")).toBeTruthy();
-		expect(screen.getByText("Agent-only features")).toBeTruthy();
-		expect(screen.getByTestId("addons-group-agent-and-dashboard").textContent).toContain("Goal");
+		// by kind (default): one heading per kind, the `kind` chip labels
+		expect(screen.getByTestId("addons-group-package")).toBeTruthy();
+		expect(screen.getByTestId("addons-group-extension")).toBeTruthy();
+		expect(screen.getByTestId("addons-group-plugin").textContent).toContain("Gmail");
+		expect(screen.getByTestId("addons-group-package").textContent).toContain("Bridge");
+		expect(screen.getByTestId("addons-group-package").getAttribute("aria-label")).toMatch(/^Package \d+$/);
+		expect(screen.getByTestId("addons-group-plugin").getAttribute("aria-label")).toMatch(/^Dashboard plugin \d+$/);
+		// the retired one-off categories are gone
+		expect(screen.queryByText("Agent + dashboard features")).toBeNull();
+		expect(screen.queryByText("Dashboard-only features")).toBeNull();
+		expect(screen.queryByText("Agent-only features")).toBeNull();
 
-		// by who delivers it
-		fireEvent.change(select, { target: { value: "origin" } });
-		for (const h of ["Delivered by pi-dashboard", "pi-dashboard UI for community extensions", "Community packages"]) expect(screen.getByText(h)).toBeTruthy();
-		expect(screen.getByTestId("addons-group-first-party").textContent).toContain("Gmail");
-		expect(screen.getByTestId("addons-group-mixed").textContent).toContain("Goal");
-
-		// by install source
-		fireEvent.change(select, { target: { value: "source" } });
-		expect(screen.getByTestId("addons-group-npm").textContent).toContain("Goal");
-		expect(screen.getByTestId("addons-group-git").textContent).toContain("GitPkg");
-		expect(screen.getByTestId("addons-group-local").textContent).toContain("LocalPkg"); // local wins over its npm part
-		expect(screen.getByTestId("addons-group-builtin").textContent).toContain("Gmail");
-		expect(screen.getByText("Built into the dashboard")).toBeTruthy();
-
-		// A–Z: no headings, every feature exactly once
-		fireEvent.change(select, { target: { value: "az" } });
-		expect(screen.queryByText("Built into the dashboard")).toBeNull();
-		expect(groupIds()).toEqual(["az"]);
+		// Group by = None: one heading-less list, every feature exactly once
+		fireEvent.click(screen.getByTestId("addons-filter-button"));
+		fireEvent.change(screen.getByTestId("addons-group-by"), { target: { value: "none" } });
+		expect(groupIds()).toEqual(["all"]); // heading-less single list
 		const ids = rows();
 		expect(new Set(ids).size).toBe(ids.length);
-		expect(ids).toHaveLength(mixedFixture().length);
+		expect(ids).toEqual(expect.arrayContaining(["plugin:gmail", "plugin:goal", "pkg:npm:community", "pkg:git:g", "pkg:local:l"]));
 	});
 });
 
 describe("filters", () => {
 	// test-plan #E24
-	it("E24: chips AND together; origin chips overlap on mixed; Disabled includes partial; text ignores bridge paths", () => {
+	it("E24: kind chips AND with the From/Status selects; Off includes partial; text ignores bridge paths", () => {
 		withFeatures([
 			goalFeature({ description: "keeps goals" }), // mixed, has bridge path containing "goal"
 			feature("plugin:gmail", { displayName: "Gmail", plugin: plugin("gmail"), origin: "first-party" }),
@@ -103,66 +94,74 @@ describe("filters", () => {
 			feature("pkg:local:memory", { displayName: "Memory tool", origin: "community", state: "partial", packages: [part("/repo/memory")] }),
 		]);
 		render(<UnifiedPackagesSection />);
-		const chip = (id: string) => fireEvent.click(screen.getByTestId(`addons-chip-${id}`));
 
-		chip("from-dashboard");
+		// kind chips narrow by kind
+		fireEvent.click(screen.getByTestId("addons-kind-plugin"));
 		expect(rows().sort()).toEqual(["plugin:gmail", "plugin:goal"]);
-		chip("community");
-		expect(rows()).toEqual(["plugin:goal"]); // only mixed satisfies both
-		chip("from-dashboard");
-		chip("community"); // both off again
-		chip("disabled");
-		expect(rows().sort()).toEqual(["pkg:local:memory", "pkg:npm:community"]);
-		chip("disabled");
-		chip("agent-only");
-		expect(rows().sort()).toEqual(["pkg:local:memory", "pkg:npm:community"]);
-		chip("agent-only");
-		chip("dashboard-ui");
-		expect(rows().sort()).toEqual(["plugin:gmail", "plugin:goal"]);
-		chip("dashboard-ui");
+		fireEvent.click(screen.getByTestId("addons-kind-all"));
 
+		// From = pi-dashboard keeps first-party rows
+		fireEvent.click(screen.getByTestId("addons-filter-button"));
+		fireEvent.change(screen.getByTestId("addons-filter-from"), { target: { value: "first-party" } });
+		expect(rows().sort()).toEqual(["plugin:gmail", "plugin:goal"]); // first-party + mixed
+
+		// AND with Status = Off (off + partial), From back to Anyone
+		fireEvent.change(screen.getByTestId("addons-filter-from"), { target: { value: "any" } });
+		fireEvent.change(screen.getByTestId("addons-filter-status"), { target: { value: "off" } });
+		expect(rows().sort()).toEqual(["pkg:local:memory", "pkg:npm:community"]);
+		fireEvent.change(screen.getByTestId("addons-filter-status"), { target: { value: "any" } });
+		fireEvent.click(screen.getByTestId("addons-filter-button")); // close
+
+		// text search hits names + descriptions, never bridge paths
 		fireEvent.change(screen.getByTestId("addons-filter-input"), { target: { value: "memory" } });
 		expect(rows()).toEqual(["pkg:local:memory"]);
 		fireEvent.change(screen.getByTestId("addons-filter-input"), { target: { value: "goal-plugin/src/bridge" } });
-		expect(rows()).toEqual([]); // the bridge path is not searched
-		expect(screen.queryByTestId("addons-chip-updates")).toBeNull(); // no Update available chip
+		expect(rows()).toEqual([]);
+		expect(screen.queryByTestId("addons-kind-update")).toBeNull(); // no Update kind chip
 		expect(screen.getByTestId("addons-no-match")).toBeTruthy();
 	});
 
-	it("hides groups with no match while filtering, shows them all otherwise", () => {
-		withFeatures([goalFeature()]);
+	it("hides kind groups with no match while filtering, shows them all otherwise", () => {
+		withFeatures([goalFeature(), feature("pkg:npm:memory", { displayName: "Memory tool", packages: [part("npm:memory")] })]);
 		render(<UnifiedPackagesSection />);
-		expect(screen.getByText("Agent-only features")).toBeTruthy();
-		fireEvent.change(screen.getByTestId("addons-filter-input"), { target: { value: "goal" } });
-		expect(screen.queryByText("Agent-only features")).toBeNull();
-		expect(screen.getByText("Agent + dashboard features")).toBeTruthy();
+		expect(screen.getByTestId("addons-group-plugin")).toBeTruthy();
+		expect(screen.getByTestId("addons-group-extension")).toBeTruthy();
+		fireEvent.change(screen.getByTestId("addons-filter-input"), { target: { value: "memory" } });
+		expect(screen.queryByTestId("addons-group-plugin")).toBeNull();
+		expect(screen.getByTestId("addons-group-extension")).toBeTruthy();
 	});
 
-	// test-plan #E25
-	it("E25: the banner counts features, and Show resets the other filters and turns on Local source", () => {
-		const local = Array.from({ length: 13 }, (_, i) => feature(`pkg:local:l${i}`, { displayName: `local-${i}`, packages: [part(`/repo/l${i}`)] }));
-		const bridges = Array.from({ length: 9 }, (_, i) => feature(`plugin:p${i}`, { displayName: `plug-${i}`, plugin: plugin(`p${i}`), bridge: { path: `/repo/p${i}/bridge.ts` } }));
-		withFeatures([...local, ...bridges, feature("pkg:npm:n", { displayName: "npmpkg", packages: [part("npm:n")] })]);
+	// test-plan #E25 — the single warning banner counts features and opens the Issues tab.
+	it("E25: the attention banner counts issues and Show them opens the Issues tab", () => {
+		withFeatures([feature("pkg:npm:n", { displayName: "npmpkg", packages: [part("npm:n")] })]);
 		render(<UnifiedPackagesSection />);
-		expect(screen.getByTestId("addons-local-banner").textContent).toContain("13");
-		fireEvent.change(screen.getByTestId("addons-filter-input"), { target: { value: "plug" } });
-		fireEvent.click(screen.getByTestId("addons-chip-community"));
-		fireEvent.click(screen.getByTestId("addons-local-banner-show"));
-		expect((screen.getByTestId("addons-filter-input") as HTMLInputElement).value).toBe("");
-		expect(screen.getByTestId("addons-chip-local").getAttribute("aria-pressed")).toBe("true");
-		expect(screen.getByTestId("addons-chip-community").getAttribute("aria-pressed")).toBe("false");
-		expect(rows()).toHaveLength(13);
+		// The Issues store is fed by the plugins snapshot (same source as the rail badge).
+		act(() => {
+			window.dispatchEvent(new CustomEvent("plugins-changed", {
+				detail: {
+					plugins: Array.from({ length: 9 }, (_, i) => ({
+						id: `p${i}`, displayName: `plug-${i}`, enabled: true, loaded: false, error: `boom ${i}`, missingRequirements: [],
+					})),
+				},
+			}));
+		});
+		// No warning banner: the count lives on the "Needs attention" tab only.
+		expect(screen.queryByTestId("addons-problems-notice")).toBeNull();
+		expect(screen.getByTestId("addons-tab-issues").textContent).toBe("Needs attention9");
+		fireEvent.click(screen.getByTestId("addons-tab-issues"));
+		expect(window.location.search).toBe("?tab=issues");
+		expect(screen.getByTestId("addons-tab-issues").getAttribute("aria-selected")).toBe("true");
 	});
 });
 
 describe("tabs", () => {
 	// test-plan #E29
-	it("E29: Installed by default, ?tab=discover selects Discover, an unknown value falls back; labels carry counts", async () => {
+	it("E29: Installed by default, ?tab=discover selects Discover, an unknown value falls back; labels are plain, Updates shows only with updates", async () => {
 		withFeatures([goalFeature(), feature("pkg:npm:a", { packages: [part("npm:a")] })]);
 		const { unmount } = render(<UnifiedPackagesSection />);
 		expect(screen.getByTestId("addons-tab-installed").getAttribute("aria-selected")).toBe("true");
-		expect(screen.getByTestId("addons-tab-installed").textContent).toBe("Installed (2)");
-		expect(screen.getByTestId("addons-tab-updates").textContent).toBe("Updates (0)");
+		expect(screen.getByTestId("addons-tab-installed").textContent).toBe("Installed");
+		expect(screen.queryByTestId("addons-tab-updates")).toBeNull();
 		fireEvent.click(screen.getByTestId("addons-tab-discover"));
 		expect(window.location.search).toBe("?tab=discover");
 		expect(screen.getByTestId("discover-stub")).toBeTruthy();

@@ -7,6 +7,7 @@
 export const catalog = {
   "zh-CN": {
     title: "技能图谱",
+    settingsLine: "pi 加载的所有技能，以关系图呈现。",
     menuItem: "技能图谱",
     back: "返回",
     badFolder: "无效的文件夹路径。",
@@ -72,6 +73,7 @@ export const catalog = {
   },
   hu: {
     title: "Skill-térkép",
+    settingsLine: "A pi által betöltött összes skill, kapcsolati gráfként.",
     menuItem: "Skill-térkép",
     back: "Vissza",
     badFolder: "Érvénytelen mappaútvonal.",

@@ -13,3 +13,5 @@ REST routes: config, health, shutdown, tunnel. External-editor endpoints `/api/e
 Config save mirror: role-ref `defaultModel` → both pi keys derived on a save carrying either default key; ok mirror → `notePiMirrorWrite()`. See change: default-model-follows-role.
 
 `/api/health` `droppedFrames.deferredFramesByOwner` (and `droppedFrames.serverToBrowser.deferredFramesByOwner`) replaces `deferredSubagentFrames`. See change: externalize-flows-and-subagents.
+
+`/api/health` `localProof` is `"expired"` when the refused bare-loopback caller presents an idle-expired proof cookie, else `"required"`; same `needsLocalProof` predicate, field admits nothing. See change: redesign-settings-ux-and-onboarding.

@@ -10,6 +10,7 @@ import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ProviderAuthSection } from "../components/settings/ProviderAuthSection.js";
 import { PROVIDER_AUTH_EVENT } from "../hooks/useProvidersReady.js";
+import { firstRowAction, menuHas } from "./provider-row-actions.js";
 
 afterEach(() => {
   cleanup();
@@ -114,7 +115,7 @@ describe("Refresh models row control", () => {
   it("is disabled while the row's removal is pending (F5)", async () => {
     const d = deferred<any>();
     const c = await mount({ refreshCalls: [], providerDelete: () => d.promise });
-    fireEvent.click(c.getByText("Remove"));
+    await firstRowAction(c.container, "Remove");
     await waitFor(() => expect(button(c)!.disabled).toBe(true));
     await act(async () => { d.resolve(json({ success: true })); });
   });

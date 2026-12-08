@@ -4,6 +4,10 @@
 //   mock-check <mock-id> [--loops N]         Locate problems (exit 1), then the Locate pane(s) and every
 //                                            scripted frame, N loops each; unknown id -> exit 2
 //   mock-video <ref> [--out F] [--url U]     record one loop to .webm (default: project build cache)
+//   mock-thumbs <mock-id> [--url U]          Play-placeholder thumbnails (thumbs.mjs); a passing
+//                                            `mock-check <mock-id>` also refreshes them (180 s budget;
+//                                            a failed one is a warning naming the pane; `--no-thumbs`
+//                                            skips, `--strict-thumbs` makes a failure exit 1)
 // The pane page (`?pane=<id>/<frame>/<side>&mkLoops=N`) runs the script and
 // publishes `window.__mkHealth = { completed, failed, errors }`.
 // See change: add-mock-site-exact-env (design D4, D7), add-mock-locate-frame (D8).
@@ -15,28 +19,33 @@ import { joinUrl } from "./base.mjs";
 import { launchChromium } from "./browser.mjs";
 import { GENERATED_DIR } from "./env.mjs";
 import { parseRef } from "./refs.mjs";
+import { makeThumbs } from "./thumbs.mjs";
 
 export const DEFAULT_LOOPS = 3;
 const DEFAULT_URL = "http://localhost:5299";
 const STEP_BUDGET_MS = 60_000;
+/** Total time `mock-check <mock-id>` spends on thumbnails. */
+const THUMB_BUDGET_MS = 180_000;
 
 /**
  * @param {string[]} argv
- * @returns {{ ok: true, ref: string, loops: number, url: string, out?: string } | { ok: false, error: string }}
+ * @returns {{ ok: true, ref: string, loops: number, url: string, out?: string, noThumbs: boolean, strictThumbs: boolean } | { ok: false, error: string }}
  */
 function parseArgs(argv) {
   /** @type {string[]} */
   const pos = [];
-  let loops = DEFAULT_LOOPS, url = DEFAULT_URL, out;
+  let loops = DEFAULT_LOOPS, url = DEFAULT_URL, out, noThumbs = false, strictThumbs = false;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--loops") { loops = Number(argv[++i]); if (!Number.isInteger(loops) || loops < 1) return { ok: false, error: "--loops must be a positive integer" }; }
     else if (a === "--url") url = String(argv[++i] ?? "").replace(/\/+$/, "");
     else if (a === "--out") out = argv[++i];
+    else if (a === "--no-thumbs") noThumbs = true;
+    else if (a === "--strict-thumbs") strictThumbs = true;
     else pos.push(a);
   }
   if (!pos[0]) return { ok: false, error: "missing <ref> (#<id>[/<frame>[/<side>]])" };
-  return { ok: true, ref: pos[0], loops, url, ...(out ? { out } : {}) };
+  return { ok: true, ref: pos[0], loops, url, noThumbs, strictThumbs, ...(out ? { out } : {}) };
 }
 
 /** `<id>/<frame>/<side>` of a frame ref (side defaults to proposed). @param {string} ref */
@@ -156,6 +165,13 @@ async function checkBareId(a, deps) {
   catch (e) { return { code: 1, out: String(/** @type {Error} */ (e).message).split("\n")[0] }; }
 }
 
+/** `mock-thumbs <mock-id>`. @param {{ id: string, url: string, root: string }} o */
+async function runThumbs(o) {
+  await assertSite(o.url);
+  const { browser } = await launchChromium(await chromium());
+  try { return await makeThumbs({ ...o, browser }); } finally { await browser.close(); }
+}
+
 /** @param {{ spec: string, url: string, out: string }} o */
 async function runVideo(o) {
   await assertSite(o.url);
@@ -178,16 +194,43 @@ async function runVideo(o) {
 }
 
 /**
- * @param {"check"|"video"} kind @param {string[]} argv @param {string} cwd
- * @param {{ open?: (url: string) => Promise<{ health: any, close: () => Promise<void> }>, inspect?: (url: string, id: string) => Promise<MockPage> }} [deps]
+ * Thumbnails after a passing `mock-check <mock-id>`: lines appended; a failure is a warning naming the pane
+ * (exit unchanged) and fatal only with `--strict-thumbs`. The phase ends within THUMB_BUDGET_MS.
+ * @param {{ code: number, out: string }} r @param {(id: string) => Promise<string>} run @param {string} id @param {boolean} strict
+ */
+async function addThumbs(r, run, id, strict) {
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+  const budget = new Promise((res) => { timer = setTimeout(() => res(`warning: thumbnails did not finish within ${THUMB_BUDGET_MS / 1000} s`), THUMB_BUDGET_MS); });
+  let text;
+  try { text = await Promise.race([run(id), budget]); } catch (e) { text = `warning: thumbnails failed: ${String(/** @type {Error} */ (e).message).split("\n")[0]}`; } finally { clearTimeout(timer); }
+  const bad = String(text).split("\n").filter((l) => l.startsWith("warning:"));
+  return { code: strict && bad.length ? 1 : r.code, out: `${r.out}\nthumbnails:\n${text}` };
+}
+
+/**
+ * @param {"check"|"video"|"thumbs"} kind @param {string[]} argv @param {string} cwd
+ * @param {{ open?: (url: string) => Promise<{ health: any, close: () => Promise<void> }>, inspect?: (url: string, id: string) => Promise<MockPage>, thumbs?: (id: string) => Promise<string> }} [deps]
  * @returns {Promise<{ code: number, out: string }>}
  */
 export async function main(kind, argv, cwd = process.cwd(), deps = {}) {
   const a = parseArgs(argv);
-  const usage = kind === "check" ? "usage: mock-check <mock-id | ref> [--loops N] [--url U]" : "usage: mock-video <ref> [--out file.webm] [--url U]";
+  const usage = kind === "check" ? "usage: mock-check <mock-id | ref> [--loops N] [--url U] [--no-thumbs] [--strict-thumbs]" : kind === "thumbs" ? "usage: mock-thumbs <mock-id> [--url U]" : "usage: mock-video <ref> [--out file.webm] [--url U]";
   if (!a.ok) return { code: 2, out: `${a.error}\n${usage}` };
+  const thumbs = deps.thumbs ?? (async (/** @type {string} */ id) => {
+    const { findProjectRoot } = await import("./cli.mjs");
+    return (await runThumbs({ id, url: a.url, root: findProjectRoot(cwd) })).join("\n");
+  });
+  if (kind === "thumbs") {
+    try {
+      const out = await thumbs(parseRef(a.ref).id);
+      return { code: out.split("\n").some((l) => l.startsWith("warning:")) ? 1 : 0, out };
+    } catch (e) { return { code: 1, out: String(/** @type {Error} */ (e).message).split("\n")[0] }; }
+  }
   if (kind === "check") {
     const byId = await checkBareId(a, deps);
+    // A passing mock check renders its Play thumbnails (never with injected pane deps unless `thumbs` is injected too).
+    if (byId?.code === 0 && !a.noThumbs && (deps.thumbs || (!deps.open && !deps.inspect))) return addThumbs(byId, thumbs, parseRef(a.ref).id, a.strictThumbs);
     if (byId) return byId;
   }
   let spec;

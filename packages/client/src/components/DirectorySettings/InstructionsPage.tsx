@@ -1,486 +1,339 @@
 /**
- * Instructions page — the editable scoped-markdown surface.
+ * Agent instructions — one flat list of instruction files + an editor with Preview, for Settings
+ * (Global: `~/.pi/agent/`) and Folder settings (`cwd` set: the folder's own files, then the read-only Global
+ * files under "Also applies").
  *
- * Bounded file picker (left) + controlled Monaco markdown buffer (right) with a
- * dirty-gated Save Bar. Self-contained save contract: this page owns its own
- * dirty/save state and does NOT thread into the global SettingsPanel save
- * fan-out (design Decision #1). Optimistic concurrency via mtime — a stale
- * write returns 409 and surfaces a conflict banner.
+ * State: per-file drafts, so switching files never loses an edit and each file row shows its own unsaved
+ * dot. Saving: in Settings the page registers ONE draft source with the shell (its Save bar owns Save /
+ * Discard / Retry and the "Reload or discard to save" block); Folder settings has no shell, so the page
+ * renders the same `SaveBar` itself. Writes are optimistic-concurrency (`mtime`; a stale write answers 409
+ * and raises the changed-on-disk warning). Files are only edited, never created or deleted here.
+ * The selected file is the URL (`?file=<relPath>`, `global:<relPath>` for a Global file in Folder
+ * settings): each pick is a history push, unknown/absent falls back to AGENTS.md, then the first file.
  *
- * Scope:
- *   - `cwd` present → directory scope. Reads + writes resolve against `cwd`.
- *   - `cwd` absent  → global scope (~/.pi/agent). Reads via `/api/file/md-read`
- *     (gated by the same `isWritableMdTarget` guard as write + candidates), so
- *     global scope works through one symmetric security model.
- *
- * See change: directory-settings-page-and-scoped-md-editing.
+ * See change: redesign-settings-ux-and-onboarding (12.4, 16.4); directory-settings-page-and-scoped-md-editing (history).
  */
+
+import { useSettingsDraftSource } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { Confirm } from "@blackbelt-technology/pi-dashboard-client-utils/Confirm";
-import { fileKind } from "@blackbelt-technology/pi-dashboard-shared/file-kind.js";
-import type {
-  FileWriteResponse,
-  MdCandidate,
-} from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
+import type { MdCandidate } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import type { ApiResponse } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "wouter";
-import { useMediaQuery } from "../../hooks/useMediaQuery.js";
-import { useTreeColumnWidth } from "../../hooks/useTreeColumnWidth.js";
 import { getApiBase } from "../../lib/api/api-context.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { useOverlayDismissGuard } from "../overlay/overlay-dismiss-guard.js";
-import { FilePicker } from "./FilePicker.js";
-// The lazy Monaco mount + mtime formatting live in InstructionsEditorPane.
+import { HelpTip } from "../settings/kit/HelpTip.js";
+import { useOptionalSettingsPage } from "../settings/pages/page-context.js";
+import { SAVED_VISIBLE_MS, type SaveOutcome } from "../settings/settings-controller.js";
+import { SaveBar } from "../settings/shell/SaveBar.js";
 import { InstructionsEditorPane } from "./InstructionsEditorPane.js";
+import { entryKey, type InstructionEntry, InstructionsFileList } from "./InstructionsFileList.js";
+import { filterInstructionCandidates, type InstructionScope } from "./instruction-files.js";
 
 interface Props {
+  /** Folder scope when set; Global (`~/.pi/agent`) when absent. */
   cwd?: string;
+  /** Rendered above the page body inside the scroll area (Folder settings passes its page header). */
+  header?: ReactNode;
 }
 
-interface Message {
-  type: "success" | "error";
-  text: string;
-}
+interface Loaded { content: string; mtime: number }
+const RELOAD_OR_DISCARD = "Reload or discard to save";
 
-/**
- * Overlay dismissal (backdrop / Escape / ✕) awaiting discard confirmation.
- *
- * This page owns its own dirty state and does NOT thread through
- * `SettingsPanel`, so it must arm the container guard itself (D1b). Kept as a
- * hook rather than inline state so the page component does not grow another
- * nested callback.
- *
- * See change: add-route-backed-overlay-dialogs (task 6.4).
- *
- * @param dirty     Arm the guard only while there are unsaved edits.
- * @param setBuffer Editor buffer setter.
- * @param loaded    Last loaded content — restoring it disarms the guard before
- *                  we leave, so the dismissal is not re-intercepted.
- */
-function useOverlayLeaveConfirm(
-  dirty: boolean,
-  setBuffer: (v: string) => void,
-  loaded: string,
-): [boolean, () => void, () => void] {
-  const [open, setOpen] = useState(false);
-  const leaveOverlay = useOverlayDismissGuard(dirty, () => setOpen(true));
-  const confirm = useCallback(() => {
-    setOpen(false);
-    setBuffer(loaded);
-    leaveOverlay();
-  }, [setBuffer, loaded, leaveOverlay]);
-  const cancel = useCallback(() => setOpen(false), []);
-  return [open, confirm, cancel];
-}
-
-/** Discard-unsaved-changes confirm, shared by the file-switch and mobile-back guards. */
-function DiscardConfirm({
-  open,
-  testId,
-  fileLabel,
-  onConfirm,
-  onClose,
-}: {
-  open: boolean;
-  testId: string;
-  fileLabel: string;
-  onConfirm: () => void;
-  onClose: () => void;
-}) {
-  return (
-    <Confirm
-      open={open}
-      testId={testId}
-      intent="danger"
-      title={i18nT("common.discardUnsavedChanges", undefined, "Discard unsaved changes?")}
-      message={i18nT(
-        "common.discardUnsavedToFile",
-        undefined,
-        `Discard unsaved changes to ${fileLabel}?`,
-      )}
-      confirmLabel={i18nT("common.discard", undefined, "Discard")}
-      onConfirm={onConfirm}
-      onClose={onClose}
-    />
-  );
-}
-
-/** Build the scoped markdown read URL; global scope omits `cwd`. */
-function fileReadUrl(cwd: string | undefined, absPath: string): string {
-  const base = `${getApiBase()}/api/file/md-read?path=${encodeURIComponent(absPath)}`;
+const mdUrl = (cwd: string | undefined, path: string) => {
+  const base = `${getApiBase()}/api/file/md-read?path=${encodeURIComponent(path)}`;
   return cwd ? `${base}&cwd=${encodeURIComponent(cwd)}` : base;
+};
+
+async function fetchCandidates(cwd?: string): Promise<MdCandidate[]> {
+  const url = `${getApiBase()}/api/file/md-candidates${cwd ? `?cwd=${encodeURIComponent(cwd)}` : ""}`;
+  const body = (await (await fetch(url)).json()) as ApiResponse<{ candidates?: MdCandidate[] }>;
+  return body.success ? body.data?.candidates ?? [] : [];
 }
 
-/**
- * Resolve which candidate the `?file=` query selects. Exact match wins; else the
- * default is viewport-gated — desktop falls back to AGENTS.md/first, mobile
- * returns null so the master/detail layout shows the tree.
- */
-function resolveSelection(
-  candidates: MdCandidate[],
-  fileParam: string | null,
-  isDesktop: boolean,
-): MdCandidate | null {
-  const target = fileParam ? candidates.find((c) => c.relPath === fileParam) : undefined;
-  if (target) return target;
-  if (!isDesktop) return null;
-  return candidates.find((c) => c.relPath === "AGENTS.md") ?? candidates[0] ?? null;
+async function readFileAt(cwd: string | undefined, path: string): Promise<Loaded> {
+  const body = (await (await fetch(mdUrl(cwd, path))).json()) as ApiResponse<{ content?: string; mtime?: number }>;
+  if (!body.success || typeof body.data?.content !== "string") throw new Error(body.success ? "File is not readable as text" : body.error ?? "Failed to load file");
+  return { content: body.data.content, mtime: body.data.mtime ?? 0 };
 }
 
-/**
- * `md`-breakpoint gate. jsdom lacks `matchMedia`; treat its absence as desktop
- * so the default split renders (and existing desktop tests stay green).
- */
-function useIsDesktop(): boolean {
-  const mdUp = useMediaQuery("(min-width: 768px)");
-  const hasMatchMedia = typeof window !== "undefined" && typeof window.matchMedia === "function";
-  return hasMatchMedia ? mdUp : true;
+const leafOf = (p: string) => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || p;
+
+/** Resolve which entry `?file=` names; absent / unknown falls back to AGENTS.md, then the first own file. */
+function resolveEntry(entries: InstructionEntry[], fileParam: string | null, scope: InstructionScope): InstructionEntry | null {
+  if (fileParam) {
+    const global = scope === "folder" && fileParam.startsWith("global:");
+    const rel = global ? fileParam.slice("global:".length) : fileParam;
+    const hit = entries.find((e) => e.scope === (global ? "global" : scope) && e.relPath === rel);
+    if (hit) return hit;
+  }
+  const own = entries.filter((e) => e.scope === scope);
+  return own.find((e) => e.relPath === "AGENTS.md") ?? own[0] ?? null;
 }
 
-export function InstructionsPage({ cwd }: Props) {
-  // URL is the source of truth for the active file (`?file=<relPath>`), so each
-  // selection is a discrete, refresh-safe, back-walkable history entry.
-  // See change: fix-plugin-and-scoped-back-navigation.
+export function InstructionsPage({ cwd, header }: Props) {
+  const scope: InstructionScope = cwd ? "folder" : "global";
+  const ownBar = !!cwd;
   const [location, navigate] = useLocation();
   const [searchParams] = useSearchParams();
   const fileParam = searchParams.get("file");
+  const shell = useOptionalSettingsPage();
 
-  // Below `md` the page is a mobile master/detail; at/above it is a split.
-  const isDesktop = useIsDesktop();
-
-  // Resizable tree column (desktop only). The hook owns the drag lifecycle and
-  // persists on mouseup. See change: directory-settings-tree-and-resize.
-  const { width: treeWidth, containerRef: pageRef, startResize } = useTreeColumnWidth();
-  const [candidates, setCandidates] = useState<MdCandidate[]>([]);
-  const [selected, setSelected] = useState<MdCandidate | null>(null);
-  const [loadedContent, setLoadedContent] = useState<string>("");
-  const [loadedMtime, setLoadedMtime] = useState<number | null>(null);
-  const [buffer, setBuffer] = useState<string>("");
-  const [loading, setLoading] = useState(false);
+  const [own, setOwn] = useState<InstructionEntry[]>([]);
+  const [inherited, setInherited] = useState<InstructionEntry[]>([]);
+  const [loadedOnce, setLoadedOnce] = useState(false);
+  const [loaded, setLoaded] = useState<Record<string, Loaded>>({});
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [stale, setStale] = useState<Record<string, boolean>>({});
   const [readError, setReadError] = useState<string | null>(null);
+  const [preview, setPreview] = useState(false);
+  const [outcome, setOutcome] = useState<SaveOutcome>({ kind: "idle" });
   const [saving, setSaving] = useState(false);
-  const [conflict, setConflict] = useState(false);
-  const [message, setMessage] = useState<Message | null>(null);
-  // Pending file switch awaiting discard confirmation (dirty guard).
-  const [pendingSwitch, setPendingSwitch] = useState<MdCandidate | null>(null);
-  // Mobile back-to-tree awaiting discard confirmation (dirty guard).
-  const [confirmBack, setConfirmBack] = useState(false);
+  const [pageError, setPageError] = useState<string | null>(null);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const loadSeq = useRef(0);
 
+  const toEntries = useCallback((cands: MdCandidate[], s: InstructionScope): InstructionEntry[] =>
+    filterInstructionCandidates(cands, s).map((c) => ({ scope: s, relPath: c.relPath, path: c.path })), []);
 
-  const dirty = buffer !== loadedContent;
-  const dirtyRef = useRef(dirty);
-  dirtyRef.current = dirty;
+  const loadLists = useCallback(async () => {
+    try {
+      const [mine, theirs] = await Promise.all([fetchCandidates(cwd), cwd ? fetchCandidates(undefined) : Promise.resolve([] as MdCandidate[])]);
+      setOwn(toEntries(mine, scope));
+      setInherited(cwd ? toEntries(theirs, "global") : []);
+    } catch {
+      setOwn([]); setInherited([]);
+    } finally {
+      setLoadedOnce(true);
+    }
+  }, [cwd, scope, toEntries]);
+  useEffect(() => { void loadLists(); }, [loadLists]);
 
-  // Monotonic load token. Each `loadCandidate` bumps it; a slower in-flight read
-  // whose token is stale is discarded, so clicking file A then B can never let
-  // A's late response overwrite B's buffer. See change (CodeRabbit): out-of-order reads.
-  const loadSeqRef = useRef(0);
+  const entries = useMemo(() => [...own, ...inherited], [own, inherited]);
+  const active = loadedOnce ? resolveEntry(entries, fileParam, scope) : null;
+  const activeKey = active ? entryKey(active) : null;
+  const readOnly = !!active && active.scope !== scope;
 
-  // Hard exits (tab close / reload) while dirty → native prompt.
+  const text = (k: string) => drafts[k] ?? loaded[k]?.content ?? "";
+  const dirtyKeys = useMemo(() => new Set(Object.keys(drafts).filter((k) => drafts[k] !== loaded[k]?.content)), [drafts, loaded]);
+  const dirtyRef = useRef(dirtyKeys); dirtyRef.current = dirtyKeys;
+  const isDirty = dirtyKeys.size > 0;
+  const staleDirty = [...dirtyKeys].some((k) => stale[k]);
+  const invalidReason = staleDirty ? RELOAD_OR_DISCARD : null;
+
+  const cwdFor = useCallback((e: InstructionEntry) => (e.scope === "folder" ? cwd : undefined), [cwd]);
+
+  // Load the active file once.
   useEffect(() => {
-    if (!dirty) return;
-    const handler = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = "";
+    if (!active || loaded[entryKey(active)]) { setReadError(null); return; }
+    const seq = ++loadSeq.current;
+    const k = entryKey(active);
+    setReadError(null);
+    readFileAt(cwdFor(active), active.path)
+      .then((l) => { if (seq === loadSeq.current) setLoaded((m) => ({ ...m, [k]: l })); })
+      .catch((err) => { if (seq === loadSeq.current) setReadError(err instanceof Error ? err.message : "Network error"); });
+  }, [active, loaded, cwdFor]);
+
+  // Changed on disk after it was opened: re-check the open file when the tab regains focus.
+  useEffect(() => {
+    if (!active) return;
+    const k = entryKey(active);
+    const check = () => {
+      const base = loaded[k];
+      if (!base || (typeof document !== "undefined" && document.visibilityState === "hidden")) return;
+      readFileAt(cwdFor(active), active.path).then((disk) => {
+        if (disk.mtime === base.mtime) return;
+        if (active.scope !== scope) setLoaded((m) => ({ ...m, [k]: disk }));
+        else setStale((s) => ({ ...s, [k]: true }));
+      }).catch(() => undefined);
     };
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => { window.removeEventListener("focus", check); document.removeEventListener("visibilitychange", check); };
+  }, [active, loaded, cwdFor, scope]);
+
+  // beforeunload while dirty (Folder settings only: the Settings shell guards its own navigation).
+  useEffect(() => {
+    if (!ownBar || !isDirty) return;
+    const handler = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
-  }, [dirty]);
+  }, [ownBar, isDirty]);
 
-  // Load a candidate's content into the buffer.
-  const loadCandidate = useCallback(
-    (candidate: MdCandidate) => {
-      const seq = ++loadSeqRef.current;
-      const isStale = () => seq !== loadSeqRef.current;
-      setSelected(candidate);
-      setLoading(true);
-      setReadError(null);
-      setConflict(false);
-      setMessage(null);
-      fetch(fileReadUrl(cwd, candidate.path))
-        .then((res) => res.json() as Promise<ApiResponse<{ content?: string; mtime?: number }>>)
-        .then((body) => {
-          if (isStale()) return; // a newer load superseded this one
-          if (!body.success || typeof body.data?.content !== "string") {
-            setReadError(body.success ? "File is not readable as text" : body.error ?? "Failed to load file");
-            setLoadedContent("");
-            setBuffer("");
-            setLoadedMtime(null);
-            return;
-          }
-          setLoadedContent(body.data.content);
-          setBuffer(body.data.content);
-          setLoadedMtime(body.data.mtime ?? null);
-        })
-        .catch((err) => {
-          if (isStale()) return;
-          setReadError(err?.message ?? "Network error");
-          setLoadedContent("");
-          setBuffer("");
-          setLoadedMtime(null);
-        })
-        .finally(() => {
-          if (!isStale()) setLoading(false);
+  const pick = useCallback((e: InstructionEntry) => {
+    const ref = e.scope === scope ? e.relPath : `global:${e.relPath}`;
+    setPreview(false);
+    navigate(`${location}?file=${encodeURIComponent(ref).replace(/%3A/gi, ":").replace(/%2F/gi, "/")}`);
+  }, [scope, location, navigate]);
+
+  const setDraft = useCallback((e: InstructionEntry, v: string) => {
+    const k = entryKey(e);
+    setDrafts((d) => {
+      if (v === loaded[k]?.content) { const { [k]: _gone, ...rest } = d; return rest; }
+      return { ...d, [k]: v };
+    });
+  }, [loaded]);
+
+  // Save: write every dirty file. A 409 raises the changed-on-disk warning for that file; any failure throws
+  // (the shell / own bar keeps the draft and the count, and Retry resubmits).
+  const commit = useCallback(async () => {
+    const failed: string[] = [];
+    const saved = new Set<string>();
+    for (const k of dirtyRef.current) {
+      const e = entries.find((x) => entryKey(x) === k);
+      if (!e) continue;
+      const name = e.relPath;
+      try {
+        const res = await fetch(`${getApiBase()}/api/file/write`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...(cwdFor(e) ? { cwd: cwdFor(e) } : {}), path: e.path, content: drafts[k] ?? "", mtime: loaded[k]?.mtime ?? 0 }),
         });
-    },
-    [cwd],
-  );
+        const body = (await res.json()) as ApiResponse<{ mtime: number }>;
+        if (res.status === 200 && body.success && body.data) {
+          setLoaded((m) => ({ ...m, [k]: { content: drafts[k] ?? "", mtime: body.data!.mtime } }));
+          saved.add(k);
+        } else if (res.status === 409) {
+          setStale((s) => ({ ...s, [k]: true }));
+          failed.push(`${name}: ${i18nT("instructions.changedShort", undefined, "changed on disk")}`);
+        } else {
+          failed.push(`${name}: ${body.success ? "write failed" : body.error ?? `save failed (${res.status})`}`);
+        }
+      } catch (err) {
+        failed.push(`${name}: ${err instanceof Error ? err.message : "network error"}`);
+      }
+    }
+    if (saved.size > 0) {
+      setDrafts((d) => Object.fromEntries(Object.entries(d).filter(([k]) => !saved.has(k))));
+      void loadLists();
+    }
+    if (failed.length > 0) throw new Error(failed.join(", "));
+  }, [entries, drafts, loaded, cwdFor, loadLists]);
 
-  const handleCandidatesLoaded = useCallback((cands: MdCandidate[]) => {
-    setCandidates(cands);
-  }, []);
+  const reset = useCallback(() => {
+    setDrafts({});
+    setPageError(null);
+    const staleKeys = Object.keys(stale).filter((k) => stale[k]);
+    if (staleKeys.length > 0) {
+      setStale({});
+      setLoaded((m) => Object.fromEntries(Object.entries(m).filter(([k]) => !staleKeys.includes(k))));
+    }
+  }, [stale]);
 
-  // Resolve the active file from `?file=` against the loaded candidates. Default
-  // selection is viewport-gated: at ≥md, absent/unknown `?file=` falls back to
-  // AGENTS.md/first; below md, absent/unknown `?file=` leaves the selection null
-  // so the mobile master/detail layout shows the tree.
-  // See change: directory-settings-tree-and-resize.
+  useSettingsDraftSource({ id: "agent-instructions", page: "agent-instructions", isDirty, commit, reset });
+  const setFieldInvalid = shell?.setFieldInvalid;
   useEffect(() => {
-    if (candidates.length === 0) return;
-    const next = resolveSelection(candidates, fileParam, isDesktop);
-    if (next === null) {
-      if (selected !== null) setSelected(null);
-      return;
-    }
-    if (next.path !== selected?.path) loadCandidate(next);
-  }, [fileParam, candidates, selected, isDesktop, loadCandidate]);
+    if (ownBar || !setFieldInvalid) return;
+    setFieldInvalid("agent-instructions", invalidReason);
+    return () => setFieldInvalid("agent-instructions", null);
+  }, [ownBar, setFieldInvalid, invalidReason]);
 
-  // Selection is a URL push so browser/OS back walks file→file→page→launcher.
-  const selectFile = useCallback(
-    (candidate: MdCandidate) => {
-      navigate(`${location}?file=${encodeURIComponent(candidate.relPath)}`);
-    },
-    [location, navigate],
-  );
-
-  // Picker click: guard with a confirm when the buffer is dirty.
-  const handleSelect = useCallback(
-    (candidate: MdCandidate) => {
-      if (candidate.path === selected?.path) return;
-      if (dirtyRef.current) {
-        setPendingSwitch(candidate);
-        return;
-      }
-      selectFile(candidate);
-    },
-    [selected, selectFile],
-  );
-
-  const confirmSwitch = useCallback(() => {
-    const next = pendingSwitch;
-    setPendingSwitch(null);
-    if (next) selectFile(next);
-  }, [pendingSwitch, selectFile]);
-
-  const handleDiscard = useCallback(() => {
-    setBuffer(loadedContent);
-    setConflict(false);
-    setMessage(null);
-  }, [loadedContent]);
-
-  // POST the buffer. Returns the parsed response so callers can chain.
-  const postWrite = useCallback(
-    async (mtime: number) => {
-      if (!selected) return null;
-      const res = await fetch(`${getApiBase()}/api/file/write`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...(cwd ? { cwd } : {}),
-          path: selected.path,
-          content: buffer,
-          mtime,
-        }),
-      });
-      const body = (await res.json()) as FileWriteResponse;
-      return { status: res.status, body };
-    },
-    [cwd, selected, buffer],
-  );
-
-  // Apply a write response to state. `handle409` routes a stale-mtime response
-  // into the conflict banner (Save) vs. treating it as a plain error (Overwrite).
-  const applyWriteOutcome = useCallback(
-    (result: { status: number; body: FileWriteResponse }, handle409: boolean) => {
-      const { status, body } = result;
-      if (status === 200 && body.success && body.data) {
-        setLoadedContent(buffer);
-        setLoadedMtime(body.data.mtime);
-        setConflict(false);
-        setMessage({ type: "success", text: i18nT("common.saved", undefined, "Saved") });
-        return;
-      }
-      if (handle409 && status === 409) {
-        setConflict(true);
-        setMessage(null);
-        return;
-      }
-      setMessage({
-        type: "error",
-        text: body.success ? "Write failed" : body.error ?? `Save failed (${status})`,
-      });
-    },
-    [buffer],
-  );
-
-  const handleSave = useCallback(async () => {
-    if (!selected || loadedMtime === null || saving) return;
-    setSaving(true);
-    setMessage(null);
+  // Folder settings own Save bar.
+  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (savedTimer.current) clearTimeout(savedTimer.current); }, []);
+  const ownSave = useCallback(async () => {
+    setSaving(true); setOutcome({ kind: "saving" });
     try {
-      const result = await postWrite(loadedMtime);
-      if (result) applyWriteOutcome(result, true);
+      await commit();
+      setOutcome({ kind: "saved" });
+      if (savedTimer.current) clearTimeout(savedTimer.current);
+      savedTimer.current = setTimeout(() => setOutcome({ kind: "idle" }), SAVED_VISIBLE_MS);
     } catch (err) {
-      setMessage({ type: "error", text: err instanceof Error ? err.message : "Network error" });
+      setOutcome({ kind: "error", reason: err instanceof Error ? err.message : "save failed" });
     } finally {
       setSaving(false);
     }
-  }, [selected, loadedMtime, saving, postWrite, applyWriteOutcome]);
+  }, [commit]);
+  const ownDiscard = useCallback(() => { reset(); setOutcome({ kind: "idle" }); }, [reset]);
 
-  // Conflict resolution — reload disk content, replacing the buffer.
-  const reloadFromDisk = useCallback(() => {
-    if (selected) loadCandidate(selected);
-  }, [selected, loadCandidate]);
+  // Folder settings can be an overlay: dismissing with unsaved edits asks first. See change: add-route-backed-overlay-dialogs (6.4).
+  const leaveOverlay = useOverlayDismissGuard(ownBar && isDirty, () => setConfirmLeave(true));
 
-  // Conflict resolution — re-fetch the fresh mtime, then overwrite with it.
-  const overwriteAnyway = useCallback(async () => {
-    if (!selected || saving) return;
-    setSaving(true);
-    setMessage(null);
-    try {
-      const readRes = await fetch(fileReadUrl(cwd, selected.path));
-      const readBody = (await readRes.json()) as ApiResponse<{ mtime?: number }>;
-      const freshMtime = readBody.success ? readBody.data?.mtime : undefined;
-      if (typeof freshMtime !== "number") {
-        setMessage({ type: "error", text: "Could not read current file state" });
-        return;
-      }
-      const result = await postWrite(freshMtime);
-      if (result) applyWriteOutcome(result, false);
-    } catch (err) {
-      setMessage({ type: "error", text: err instanceof Error ? err.message : "Network error" });
-    } finally {
-      setSaving(false);
-    }
-  }, [selected, saving, cwd, postWrite, applyWriteOutcome]);
+  const reloadActive = useCallback(() => {
+    if (!active) return;
+    const k = entryKey(active);
+    readFileAt(cwdFor(active), active.path)
+      .then((l) => {
+        setLoaded((m) => ({ ...m, [k]: l }));
+        setDrafts((d) => { const { [k]: _gone, ...rest } = d; return rest; });
+        setStale((s) => ({ ...s, [k]: false }));
+        setPageError(null);
+      })
+      .catch((err) => setPageError(err instanceof Error ? err.message : "Network error"));
+  }, [active, cwdFor]);
 
-  const editable = selected ? fileKind(selected.path).editable : false;
-
-  // Mobile back control: clear `?file=` (navigate to the page route) so the
-  // master/detail returns to the tree WITHOUT relying on the depth-aware back.
-  // Back-navigation is a switch-away-from-dirty case, so it routes through the
-  // same discard confirm as a file switch. See change: directory-settings-tree-and-resize.
-  const backToTree = useCallback(() => {
-    if (dirtyRef.current) {
-      setConfirmBack(true);
-      return;
-    }
-    navigate(location);
-  }, [navigate, location]);
-
-  const [confirmOverlayLeave, confirmOverlayDiscard, cancelOverlayLeave] = useOverlayLeaveConfirm(
-    dirty,
-    setBuffer,
-    loadedContent,
-  );
-
-  const confirmBackDiscard = useCallback(() => {
-    setConfirmBack(false);
-    setBuffer(loadedContent); // clear dirty so a later reselect won't re-confirm
-    navigate(location);
-  }, [loadedContent, navigate, location]);
-
-  // Named once for all three discard confirms (file switch / mobile back /
-  // overlay dismissal) rather than repeated per prompt.
-  const dirtyFileLabel = selected?.relPath ?? "this file";
-
-  // Master/detail visibility. Desktop always shows both panes (split). Mobile
-  // shows the editor once a file is selected, else the tree.
-  const showEditor = isDesktop || selected !== null;
-  const showTree = isDesktop || selected === null;
+  const empty = loadedOnce && !active;
+  // Derived, not state: the editor must never mount with "" for a file whose text has not arrived yet.
+  const loading = !!active && !loaded[activeKey as string] && !readError;
+  const unsavedLabel = i18nT("instructions.thisFile", undefined, "this file");
 
   return (
-    <div
-      ref={pageRef}
-      className="flex flex-col md:flex-row h-full min-h-0"
-      data-testid="instructions-page"
-    >
-      {showTree && (
-        <FilePicker
-          cwd={cwd}
-          selectedPath={selected?.path ?? null}
-          onSelect={handleSelect}
-          onLoaded={handleCandidatesLoaded}
-          width={isDesktop ? treeWidth : undefined}
-        />
-      )}
-
-      {/* Resize gutter — desktop only (no split/resize on mobile). */}
-      {isDesktop && (
-        <div
-          data-testid="tree-gutter"
-          onMouseDown={startResize}
-          title={i18nT("common.dragToResize", undefined, "Drag to resize")}
-          className="hidden md:block w-1.5 shrink-0 cursor-col-resize hover:bg-blue-500/30 active:bg-blue-500/50"
-        />
-      )}
-
-      {/* Editor pane */}
-      {showEditor && (
-        <div className="flex-1 flex flex-col min-w-0 min-h-0">
-          {!selected ? (
-            <div className="p-4 text-sm text-[var(--text-tertiary)]">
-              {i18nT("common.selectAFileToEdit", undefined, "Select a file to edit")}
+    <>
+      <div className="flex-1 min-h-0 overflow-y-auto p-4 md:p-6" data-testid="instructions-page">
+        {header}
+        <div className="flex flex-col gap-3 md:flex-row md:items-start">
+          <InstructionsFileList entries={entries} scope={scope} activeKey={activeKey} dirtyKeys={dirtyKeys} onPick={pick} />
+          {empty ? (
+            <div data-testid="ai-empty" className="flex min-w-0 flex-1 flex-wrap items-center gap-3 self-start rounded-lg border border-dashed border-[var(--border-secondary)] p-4">
+              <span className="flex items-center gap-1 text-[13px] text-[var(--text-primary)]">
+                {cwd
+                  ? i18nT("instructions.emptyFolder", { folder: leafOf(cwd) }, `No AGENTS.md in ${leafOf(cwd)} yet`)
+                  : i18nT("instructions.emptyGlobal", undefined, "No global instructions yet")}
+                <HelpTip label="AGENTS.md">
+                  {cwd
+                    ? i18nT("instructions.emptyFolderHint", undefined, "A file of rules pi reads at the start of every session in this folder, on top of Global.")
+                    : i18nT("instructions.emptyGlobalHint", undefined, "A file of rules pi reads at the start of every session, in every folder.")}
+                </HelpTip>
+              </span>
             </div>
-          ) : (
+          ) : active && (
             <InstructionsEditorPane
-              selected={selected}
-              dirty={dirty}
-              loadedMtime={loadedMtime}
-              conflict={conflict}
-              saving={saving}
+              entry={active}
+              value={text(activeKey as string)}
               loading={loading}
               readError={readError}
-              errorText={message?.type === "error" ? message.text : null}
-              buffer={buffer}
-              editable={editable}
-              onChangeBuffer={setBuffer}
-              onReload={reloadFromDisk}
-              onOverwrite={overwriteAnyway}
-              onDiscard={handleDiscard}
-              onSave={handleSave}
-              onBack={isDesktop ? undefined : backToTree}
+              errorText={pageError}
+              readOnly={readOnly}
+              dirty={dirtyKeys.has(activeKey as string)}
+              stale={!!stale[activeKey as string]}
+              preview={preview}
+              onPreview={setPreview}
+              onChange={(v) => setDraft(active, v)}
+              onReload={reloadActive}
+              onEditInGlobal={() => navigate(`/settings/agent-instructions?file=${encodeURIComponent(active.relPath).replace(/%2F/gi, "/")}`)}
             />
           )}
         </div>
+      </div>
+
+      {ownBar && (
+        <SaveBar
+          isDirty={isDirty}
+          unsavedCount={dirtyKeys.size}
+          outcome={outcome}
+          saving={saving}
+          restarting={false}
+          invalidReasons={invalidReason ? [invalidReason] : []}
+          pages={[]}
+          onSave={() => void ownSave()}
+          onDiscard={ownDiscard}
+          onRestart={() => undefined}
+          onNavigate={() => undefined}
+        />
       )}
 
-      {/* Unsaved-changes guard on file switch */}
-      <DiscardConfirm
-        open={pendingSwitch !== null}
-        testId="instructions-switch-confirm"
-        fileLabel={dirtyFileLabel}
-        onConfirm={confirmSwitch}
-        onClose={() => setPendingSwitch(null)}
-      />
-
-      {/* Unsaved-changes guard on mobile back-to-tree */}
-      <DiscardConfirm
-        open={confirmBack}
-        testId="instructions-back-confirm"
-        fileLabel={dirtyFileLabel}
-        onConfirm={confirmBackDiscard}
-        onClose={() => setConfirmBack(false)}
-      />
-
       {/* Unsaved-changes guard on overlay dismissal (backdrop / Escape / ✕) */}
-      <DiscardConfirm
-        open={confirmOverlayLeave}
+      <Confirm
+        open={confirmLeave}
         testId="instructions-overlay-leave-confirm"
-        fileLabel={dirtyFileLabel}
-        onConfirm={confirmOverlayDiscard}
-        onClose={cancelOverlayLeave}
+        intent="danger"
+        title={i18nT("common.discardUnsavedChanges", undefined, "Discard unsaved changes?")}
+        message={i18nT("common.discardUnsavedToFile", undefined, `Discard unsaved changes to ${active?.relPath ?? unsavedLabel}?`)}
+        confirmLabel={i18nT("common.discard", undefined, "Discard")}
+        onConfirm={() => { setConfirmLeave(false); reset(); leaveOverlay(); }}
+        onClose={() => setConfirmLeave(false)}
       />
-    </div>
+    </>
   );
 }

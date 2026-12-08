@@ -15,7 +15,7 @@ import { type PluginSectionKind, pluginSectionId } from "@blackbelt-technology/p
 import { t as i18nT } from "../i18n/i18n.js";
 import { usePluginNames } from "../state/CardSectionsContext.js";
 
-export type CardSectionGroup = "builtin" | "plugin" | "lines" | "directory" | "effects";
+type CardSectionGroup = "builtin" | "plugin" | "lines" | "directory" | "effects";
 
 export interface CardSectionMeta {
   id: string;

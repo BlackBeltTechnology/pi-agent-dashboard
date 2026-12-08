@@ -40,3 +40,6 @@ Fetches `/api/packages/health` on mount; header badge `Issues (N)`; renders `Pac
 ## addons-hub-folder-view
 
 New fourth tab `issues` (`?tab=issues`): `AddonsIssuesTab` + `useAddonIssues`; label `Issues (N)` (N = plugin issues + non-ok health entries, same as the Settings rail badge). The health panel and restart banner moved from above the tab list into that tab; the `pkg-health-badge` header badge and local health state were removed. See change: addons-hub-folder-view.
+
+Add-ons page (11.1): tabs Installed · Browse · ⚠ N (`aria-label` "Needs attention: N"; Updates tab only while updates exist); notice `addons-problems-notice` + "Show them"; "Check for updates" portals into the page header slot (`PageActionsSlot`, inline when mounted outside the shell); test fixtures hidden unless `useShowTestFixtures` (note `addons-fixtures-note`). See change: redesign-settings-ux-and-onboarding.
+- Explainer "What are extensions and plugins?" closed by default; open state persisted under `dashboard:addons-explainer-open` (was `…-dismissed`, open by default). Header link + duplicate description line removed (page header already describes). See change: redesign-settings-ux-and-onboarding.

@@ -782,10 +782,7 @@ export function OpenSpecWorkflowSchemaSection({ defaultForNewProjects, onDefault
   }
 
   return (
-    <div id="workflow-schema" ref={rootRef} data-testid="openspec-workflow-schema-settings" className="mt-6">
-      <h2 className="text-sm font-semibold text-[var(--text-primary)] mb-1 pb-1 border-b border-[var(--border-secondary)]">
-        {i18nT("openspec.workflowSchemaTitle", undefined, "OpenSpec Workflow Schema")}
-      </h2>
+    <div id="workflow-schema" ref={rootRef} data-testid="openspec-workflow-schema-settings">
       <p className="mb-3 text-[12px] leading-relaxed text-[var(--text-secondary)]">
         {i18nT(
           "openspec.workflowSchemaIntro",

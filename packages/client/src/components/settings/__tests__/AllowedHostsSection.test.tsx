@@ -93,9 +93,10 @@ function setPath(path: string) {
 
 async function renderSecurityPanel(overrides?: Record<string, unknown>) {
   global.fetch = mockPanelFetch(overrides);
-  setPath("/settings/security");
+  setPath("/settings/security-overview");
   render(<SettingsPanel />);
-  await waitFor(() => screen.getByText("Allowed hostnames"));
+  await waitFor(() => screen.getByTestId("who-can-reach"));
+  fireEvent.click(within(screen.getByTestId("settings-advanced")).getByRole("button", { name: /Advanced/ }));
 }
 
 describe("AllowedHostsSection — unit (direct mount)", () => {
@@ -247,198 +248,70 @@ describe("AllowedHostsSection — unit (direct mount)", () => {
   });
 });
 
-describe("AllowedHostsSection — Security page integration", () => {
+describe("Host check on Security & access › Overview › Advanced", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     fetchAutoInitWorktreePref.mockResolvedValue(false);
     setAutoInitWorktreePref.mockResolvedValue(true);
     gateFixture = { ...GATE_DEFAULT };
     gateStatus = 200;
-    setPath("/settings/security");
+    setPath("/settings/security-overview");
   });
 
   afterEach(() => cleanup());
 
-  // test-plan #F1 — composition: heading between Network access and Pair a
-  // device, radios, empty refusals copy.
-  it("renders the section between Network access and Pair a device", async () => {
-    await renderSecurityPanel();
-    await waitFor(() => screen.getByText("Network access"));
-
-    const content = screen.getByTestId("settings-content");
-    const text = content.textContent ?? "";
-    const positions = ["Network access", "Allowed hostnames", "Pair a device"].map((s) => text.indexOf(s));
-    positions.forEach((pos, i) => expect(pos, `"${["Network access", "Allowed hostnames", "Pair a device"][i]}" missing`).toBeGreaterThan(-1));
-    for (let i = 1; i < positions.length; i++) {
-      expect(positions[i], "Allowed hostnames must sit between its neighbours").toBeGreaterThan(positions[i - 1]);
-    }
-    expect(screen.getByRole("radio", { name: "Report only", checked: true })).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "Enforce", checked: false })).toBeTruthy();
-    // Empty-state copy renders once the gate fetch lands (recent: []).
-    await waitFor(() => screen.getByText("No refusals since start."));
+  // The Overview replaced the Allowed hostnames section (admitted rows, refusals) with two plain
+  // Advanced rows: Host check + Extra allowed host names. See change: redesign-settings-ux-and-onboarding (13.2).
+  it("shows enforce when hostGate.mode is absent from the config payload (F1)", async () => {
+    await renderSecurityPanel({ hostGate: undefined });
+    expect((screen.getByRole("combobox", { name: "Host check" }) as HTMLSelectElement).value).toBe("enforce");
   });
 
-  // test-plan #F2 — mode consequence inline, no confirm dialog, no fetch.
-  it("states the Enforce consequence inline without confirm or fetch", async () => {
+  it("Enforce is written through the panel Save, never a confirm (F2)", async () => {
     const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
-    global.fetch = mockPanelFetch();
-    setPath("/settings/security");
-    render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Allowed hostnames"));
-    const fetchSpy = global.fetch as ReturnType<typeof vi.fn>;
-    const callsBefore = fetchSpy.mock.calls.length;
-
-    fireEvent.click(screen.getByRole("radio", { name: "Enforce" }));
-
+    await renderSecurityPanel();
+    fireEvent.change(screen.getByRole("combobox", { name: "Host check" }), { target: { value: "enforce" } });
+    expect(panelPutCalls()).toHaveLength(0);
+    fireEvent.click(await screen.findByTestId("save-btn"));
+    await waitFor(() => expect(panelPutCalls()).toHaveLength(1));
+    expect((panelPutCalls()[0].body as { hostGate: unknown }).hostGate).toEqual({ mode: "enforce" });
     expect(confirmSpy).not.toHaveBeenCalled();
-    expect(screen.getByRole("radio", { name: "Enforce", checked: true })).toBeTruthy();
-    await waitFor(() => expect(screen.getByTestId("settings-save-bar")).toBeTruthy());
-    expect(screen.getByText(/403/)).toBeTruthy();
-    // Switching mode is a draft edit only — no WRITE left the panel. Low
-    // total-call counts are NOT asserted: the section polls `GET /api/host-gate`
-    // on a timer, and a poll (or a late mount fetch) can land between the click
-    // and this assertion.
-    expect(
-      fetchSpy.mock.calls
-        .slice(callsBefore)
-        .filter((call) => {
-          const method = (call[1] as any)?.method;
-          return method !== undefined && method !== "GET" && method !== "HEAD";
-        }),
-    ).toHaveLength(0);
   });
 
-  // test-plan #F1 (harden-server-request-surfaces): absent hostGate.mode shows enforce.
-  it("shows enforce when hostGate.mode is absent from the config payload", async () => {
-    global.fetch = mockPanelFetch({ hostGate: undefined });
-    setPath("/settings/security");
-    render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Allowed hostnames"));
-    expect(screen.getByRole("radio", { name: "Enforce", checked: true })).toBeTruthy();
-    expect(screen.queryByRole("radio", { name: "Report only", checked: true })).toBeNull();
-  });
-
-  // test-plan #F2: copy names enforce as the default and report as the opt-out.
-  it("copy describes enforce as the default and names the report opt-out", async () => {
-    global.fetch = mockPanelFetch({ hostGate: undefined });
-    setPath("/settings/security");
-    render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Allowed hostnames"));
-    const html = document.body.textContent ?? "";
-    expect(html).toMatch(/default/i);
-    expect(html).toMatch(/Report only/);
-    expect(html).not.toMatch(/default is report/i);
-    expect(html).not.toMatch(/report-only default/i);
-  });
-
-  // test-plan #F3 — env override disables both options and names the variable.
-  it("disables the mode control with the PI_DASHBOARD_HOST_GATE reason", async () => {
-    gateFixture = { ...GATE_DEFAULT, envOverridden: true, mode: "report" };
+  it("adds an extra allowed host name to the draft and writes it whole on Save", async () => {
     await renderSecurityPanel();
-    await waitFor(() =>
-      expect((screen.getByRole("radio", { name: "Report only" }) as HTMLButtonElement).disabled).toBe(true),
-    );
-    expect((screen.getByRole("radio", { name: "Enforce" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText(/PI_DASHBOARD_HOST_GATE/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add host name" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Extra allowed host names" }), { target: { value: "pi.example.test" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    fireEvent.click(await screen.findByTestId("save-btn"));
+    await waitFor(() => expect(panelPutCalls()).toHaveLength(1));
+    expect((panelPutCalls()[0].body as { allowedHosts: unknown }).allowedHosts).toEqual(["pi.example.test"]);
   });
+});
 
-  // test-plan #F4 — admitted rows render from the endpoint, derived rows link
-  // to their source, pattern rows do not, and nothing offers a remove.
-  it("renders admitted rows from GET /api/host-gate with source pills and links", async () => {
-    gateFixture = {
-      ...GATE_DEFAULT,
-      admitted: [
-        { host: "pi.example.com", source: "public-base-url" },
-        { host: "*.local", source: "local" },
-        { host: "any IP address", source: "ip-address" },
-      ],
-    };
+describe("Admitted hosts and recent refusals under Overview › Advanced (ui-plan §3: Allowed hostnames → Advanced)", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    fetchAutoInitWorktreePref.mockResolvedValue(false);
+    setAutoInitWorktreePref.mockResolvedValue(true);
+    gateFixture = { ...GATE_DEFAULT, recent: [{ host: "proxy-int.corp", count: 1, lastSeen: 1, outcome: "would-refuse" }] };
+    gateStatus = 200;
+    setPath("/settings/security-overview");
+  });
+  afterEach(() => cleanup());
+
+  it("lists a refusal and Allow adds it to the draft, written whole on Save", async () => {
     await renderSecurityPanel();
-    await waitFor(() => expect(screen.getByText("pi.example.com")).toBeTruthy());
-
-    const row = screen.getByText("pi.example.com").closest("li");
-    expect(row).toBeTruthy();
-    expect(within(row!).getByText("public base URL")).toBeTruthy();
-    expect(within(row!).queryByRole("button", { name: /remove/i })).toBeNull();
-
-    // Pattern rows carry a pill but no link.
-    const localRow = screen.getByText("*.local").closest("li");
-    expect(within(localRow!).getByText(".local")).toBeTruthy();
-    expect(within(localRow!).queryByRole("button", { name: /Gateway|Server/ })).toBeNull();
-    const ipRow = screen.getByText("any IP address").closest("li");
-    expect(within(ipRow!).getByText("IP address")).toBeTruthy();
-    expect(within(ipRow!).queryByRole("button", { name: /Gateway|Server/ })).toBeNull();
-
-    // Derived row: link to the Gateway page — navigation asserted last, since
-    // the click unmounts the Security page.
-    const link = within(row!).getByRole("button", { name: /Gateway/ });
-    fireEvent.click(link);
-    expect(window.location.pathname).toBe("/settings/gateway");
-
-    // The client never re-derives admission (design D8): the section must not
-    // import the server-side derive helper.
-    const src = readFileSync(`${import.meta.dirname}/../AllowedHostsSection.tsx`, "utf8");
-    expect(src).not.toMatch(/isHostAdmitted/);
+    fireEvent.click(await screen.findByRole("button", { name: "Allow proxy-int.corp" }));
+    fireEvent.click(await screen.findByTestId("save-btn"));
+    await waitFor(() => expect(panelPutCalls()).toHaveLength(1));
+    expect((panelPutCalls()[0].body as { allowedHosts: unknown }).allowedHosts).toEqual(["proxy-int.corp"]);
   });
 
-  // test-plan #E45 (add-tailscale-cert-tls) — a TLS-listener certificate name is
-  // listed with the `TLS certificate` pill, links to Gateway and offers no remove.
-  it("lists a TLS-listener certificate name with its pill and a Gateway link, no remove", async () => {
-    gateFixture = {
-      ...GATE_DEFAULT,
-      admitted: [{ host: "host.example.ts.net", source: "tls-listener" }],
-    };
+  it("shows only the read-only parts: no second Host check control", async () => {
     await renderSecurityPanel();
-    await waitFor(() => expect(screen.getByText("host.example.ts.net")).toBeTruthy());
-    const row = screen.getByText("host.example.ts.net").closest("li");
-    expect(within(row!).getByText("TLS certificate")).toBeTruthy();
-    expect(within(row!).queryByRole("button", { name: /remove/i })).toBeNull();
-    fireEvent.click(within(row!).getByRole("button", { name: /Gateway/ }));
-    expect(window.location.pathname).toBe("/settings/gateway");
-  });
-
-  // test-plan #F5 (Save half) — the panel Save persists the appended host.
-  it("persists an Allowed refusal through the panel Save", async () => {
-    gateFixture = {
-      ...GATE_DEFAULT,
-      recent: [{ host: "proxy-int.corp", count: 1, lastSeen: 1, outcome: "would-refuse" }],
-    };
-    await renderSecurityPanel();
-    await waitFor(() => screen.getByRole("button", { name: "Allow proxy-int.corp" }));
-
-    fireEvent.click(screen.getByRole("button", { name: "Allow proxy-int.corp" }));
-    const saveBar = await waitFor(() => screen.getByTestId("settings-save-bar"));
-    expect(within(saveBar).getByRole("button", { name: "Security" })).toBeTruthy();
-
-    fireEvent.click(screen.getByTestId("save-btn"));
-    await waitFor(() => expect(panelPutCalls().length).toBeGreaterThan(0));
-    const put = panelPutCalls()[0];
-    expect(put.body).toMatchObject({ allowedHosts: ["proxy-int.corp"] });
-  });
-
-  // test-plan #F6 — rows hidden by the draft stay hidden across refetches.
-  it("keeps a drafted host hidden from Recent refusals after refetch", async () => {
-    gateFixture = {
-      ...GATE_DEFAULT,
-      recent: [{ host: "proxy-int.corp", count: 1, lastSeen: 1, outcome: "would-refuse" }],
-    };
-    vi.useFakeTimers();
-    try {
-      global.fetch = mockPanelFetch();
-      setPath("/settings/security");
-      render(<SettingsPanel />);
-      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-      expect(screen.getByRole("button", { name: "Allow proxy-int.corp" })).toBeTruthy();
-
-      // Draft the host — the row hides at render, from the DRAFT value.
-      fireEvent.change(screen.getByTestId("host-gate-extra"), { target: { value: "proxy-int.corp" } });
-      expect(screen.queryByRole("button", { name: "Allow proxy-int.corp" })).toBeNull();
-
-      // The poll tick refetches; the same row comes back and stays hidden.
-      await act(async () => { await vi.advanceTimersByTimeAsync(20_000); });
-      expect(screen.queryByRole("button", { name: "Allow proxy-int.corp" })).toBeNull();
-    } finally {
-      vi.useRealTimers();
-    }
+    await screen.findByTestId("host-gate-recent-empty").catch(() => null);
+    expect(screen.getAllByRole("combobox", { name: "Host check" })).toHaveLength(1);
+    expect(screen.queryByTestId("host-gate-extra")).toBeNull();
   });
 });

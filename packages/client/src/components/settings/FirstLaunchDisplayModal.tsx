@@ -85,7 +85,7 @@ export function FirstLaunchDisplayModal({
             {i18nT("session.howMuchShouldTheChatView", undefined, "How much should the chat view show?")}
           </h2>
           <p className="text-xs text-[var(--text-tertiary)] mb-4">
-            {i18nT("common.youCanChangeThisAnyTime", undefined, "You can change this any time in Settings ▸ General ▸ Chat display.")}
+            {i18nT("common.youCanChangeThisAnyTime", undefined, "You can change this any time in Settings ▸ Workspace ▸ Chat.")}
           </p>
           <div className="space-y-2">
             {OPTIONS.map((opt) => (

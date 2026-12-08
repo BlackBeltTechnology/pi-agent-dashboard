@@ -3,10 +3,10 @@
  *
  * The plugin body is stubbed (as in settings-page-composition.test.tsx): the
  * behaviour under test only needs a DIRTY draft source filed under the plugin
- * page key `plugins/roles`, which is exactly what the host rewrites a real
+ * page key `plugins/budget`, which is exactly what the host rewrites a real
  * plugin's draft source to.
  *
- * See change: promote-model-roles-settings (test-plan #F5).
+ * See change: promote-model-budget-settings (test-plan #F5).
  */
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -36,13 +36,13 @@ vi.mock("../settings/PluginSettingsPage.js", async () => {
       createElement("div", { "data-testid": "plugin-not-found-notice" }, pluginId),
     PluginSettingsPage: () => {
       useSettingsDraftSource({
-        id: "plugin:roles",
-        page: "plugins/roles",
+        id: "plugin:budget",
+        page: "plugins/budget",
         isDirty: true,
         commit: async () => {},
         reset: () => {},
       });
-      return createElement("div", { "data-testid": "roles-body-stub" });
+      return createElement("div", { "data-testid": "budget-body-stub" });
     },
   };
 });
@@ -59,9 +59,9 @@ const mockConfig = {
   memoryLimits: { maxEventsPerSession: 200, maxStringFieldSize: 4000, maxWsBufferBytes: 4194304 },
 };
 
-const rolesRow = {
-  id: "roles",
-  displayName: "Roles",
+const budgetRow = {
+  id: "budget",
+  displayName: "Budget",
   priority: 100,
   firstParty: true,
   hasServer: true,
@@ -70,18 +70,18 @@ const rolesRow = {
   claims: [
     {
       slot: "settings-section",
-      component: "BuiltInRolesSettings",
-      nav: { group: "models", label: "Model roles" },
+      component: "BuiltInBudgetSettings",
+      nav: { group: "models", label: "Model budget" },
     },
   ],
   requires: null,
-  status: { id: "roles", displayName: "Roles", enabled: true, loaded: true, claims: 1 },
+  status: { id: "budget", displayName: "Budget", enabled: true, loaded: true, claims: 1 },
 };
 
 beforeEach(() => {
   fetchAutoInitWorktreePref.mockResolvedValue(false);
   setAutoInitWorktreePref.mockResolvedValue(true);
-  window.history.replaceState({}, "", "/settings/plugins/roles");
+  window.history.replaceState({}, "", "/settings/plugins/budget");
   vi.stubGlobal(
     "fetch",
     vi.fn().mockImplementation((url: string, options?: { method?: string }) => {
@@ -89,7 +89,7 @@ beforeEach(() => {
         return Promise.resolve({ ok: true, json: () => Promise.resolve({ success: true, data: mockConfig }) });
       }
       if (url.endsWith("/api/plugins")) {
-        return Promise.resolve({ ok: true, json: () => Promise.resolve({ success: true, plugins: [rolesRow] }) });
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ success: true, plugins: [budgetRow] }) });
       }
       return Promise.resolve({ ok: false, json: () => Promise.resolve(null) });
     }),
@@ -101,17 +101,18 @@ afterEach(() => {
 });
 
 describe("promoted page dirty state", () => {
-  it("F5: Save Bar reads Models › Model roles and the dirty dot sits on the Models entry only", async () => {
+  it("F5: Save Bar reads Models › Model budget and the dirty dot sits on the Models entry only", async () => {
     render(<SettingsPanel />);
-    const chip = await screen.findByTestId("save-bar-page-plugins/roles");
-    expect(chip.textContent).toContain("Models › Model roles");
+    const chip = await screen.findByTestId("save-bar-page-plugins/budget");
+    expect(chip.textContent).toContain("Models › Model budget");
     expect(chip.textContent).not.toContain("Plugins");
     const rail = screen.getByTestId("settings-nav-rail");
     await waitFor(() => {
-      const entry = within(rail).getByTestId("nav-promoted-roles");
-      expect(within(entry).getByTestId("nav-dirty-plugins/roles")).toBeTruthy();
+      const entry = within(rail).getByTestId("nav-promoted-budget");
+      expect(within(entry).getByTestId("nav-dirty-plugins/budget")).toBeTruthy();
     });
-    expect(within(rail).getAllByTestId("nav-dirty-plugins/roles")).toHaveLength(1);
-    expect(within(within(rail).getByTestId("nav-plugin-pointer-roles")).queryByTestId("nav-dirty-plugins/roles")).toBeNull();
+    expect(within(rail).getAllByTestId("nav-dirty-plugins/budget")).toHaveLength(1);
+    // A promoted add-on is listed once (Models); the Add-on settings group has no pointer row for it.
+    expect(within(rail).queryByTestId("nav-plugin-pointer-budget")).toBeNull();
   });
 });

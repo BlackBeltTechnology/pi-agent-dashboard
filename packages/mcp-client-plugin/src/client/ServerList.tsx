@@ -34,9 +34,10 @@ import { authModeOf, isProjectOverride } from "@blackbelt-technology/pi-dashboar
 import type { EffectiveServerView, LayerStatus, LiveState, Scope } from "@blackbelt-technology/pi-dashboard-mcp-core/types.js";
 import type React from "react";
 import { useEffect, useState } from "react";
-import { ApiError, convertServer, scopeToWire, setEnabled } from "./api.js";
+import { ApiError, convertServer, removeServer, scopeToWire, setEnabled } from "./api.js";
 import { overrideBadges, provenanceLabel } from "./folder-view.js";
 import { invalidateEffective } from "./hooks.js";
+import { ConfirmRemoveServer, ServerRowMenu } from "./ServerRowMenu.js";
 import { BTN, BTN_PRIMARY, LINK } from "./settings-ui.js";
 
 const GLOBAL_SCOPE: Scope = { kind: "global" };
@@ -203,6 +204,7 @@ function ServerRow({
   const [error, setError] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [savedPending, setSavedPending] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
   // A persisted value change (the reload landing) releases the optimistic value.
   // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the persisted value only
   useEffect(() => setOptimistic(null), [persistedEnabled]);
@@ -249,6 +251,21 @@ function ServerRow({
     try {
       await convertServer(name, scopeToWire(scope));
       invalidateEffective(folder ? scope.cwd : undefined);
+      onChanged();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : String(e));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function remove(): Promise<void> {
+    setConfirmRemove(false);
+    setPending(true);
+    setError(null);
+    try {
+      await removeServer(name, scopeToWire(scope));
+      invalidateEffective();
       onChanged();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : String(e));
@@ -447,10 +464,19 @@ function ServerRow({
             </span>
           )}
         </span>
-      ) : (
+      ) : folder ? (
         <button type="button" onClick={() => onOpen(name, server.provenance)} data-testid={actionTestId} className={BTN}>
           {actionLabel}
         </button>
+      ) : (
+        <ServerRowMenu
+          name={name}
+          enabled={enabled}
+          busy={pending}
+          onEdit={() => onOpen(name, server.provenance)}
+          onToggle={(next) => void toggle(next)}
+          onRemove={() => setConfirmRemove(true)}
+        />
       )}
     </>
   );
@@ -531,6 +557,7 @@ function ServerRow({
           </div>
         ) : null}
       </SettingsItem>
+      {confirmRemove && <ConfirmRemoveServer name={name} onCancel={() => setConfirmRemove(false)} onConfirm={() => void remove()} />}
     </li>
   );
 }

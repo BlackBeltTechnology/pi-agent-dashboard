@@ -1,7 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SettingsPanel } from "../SettingsPanel.js";
-import { ToggleField } from "../SettingsPanel.js";
+import { SettingsPanel, ToggleField } from "../SettingsPanel.js";
 
 // spawnRegisterTimeoutMs stays a bespoke <input> precisely because its bounds
 // check BLOCKS the write and DISABLES Save. Converting it to the shared
@@ -62,14 +61,13 @@ function gotoPage(name: string) {
 /** Render the panel, land on Sessions, and hand back the bespoke input. */
 async function renderSessions(): Promise<HTMLInputElement> {
   render(<SettingsPanel />);
-  await waitFor(() => screen.getByText("Interface"));
+  await waitFor(() => screen.getByTestId("settings-nav-rail"));
   gotoPage("Sessions");
-  await waitFor(() => screen.getByText(/Session Strategy/i));
-  const label = screen.getByText(/Session register timeout/i);
-  return label.closest("div")!.querySelector("input[type=number]") as HTMLInputElement;
+  await waitFor(() => screen.getByText("New session connect time"));
+  return screen.getByTestId("sessions-spawn-timeout-input") as HTMLInputElement;
 }
 
-const ERROR_TEXT = /Must be an integer between 5000 and 120000/;
+const ERROR_TEXT = /Enter a whole number from 5000 to 120000/;
 const saveBtn = () => screen.queryByTestId("save-btn") as HTMLButtonElement | null;
 
 describe("bespoke spawnRegisterTimeoutMs keeps its bounds check", () => {
@@ -142,12 +140,14 @@ describe("Memory Limits byte budgets — sub-floor value is accepted as typed", 
 
   it("writes a below-floor per-session budget verbatim and says a floor applies", async () => {
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
+    await waitFor(() => screen.getByTestId("settings-nav-rail"));
     gotoPage("Server");
-    await waitFor(() => screen.getByText("Memory Limits"));
+    await waitFor(() => screen.getByText("Session memory limits"));
+    // The session limits live under Advanced (collapsed by default).
+    fireEvent.click(screen.getByRole("button", { name: /Session memory limits/ }));
 
     const input = screen.getByRole("spinbutton", {
-      name: /Max Bytes Per Session/,
+      name: /Size kept per session/,
     }) as HTMLInputElement;
     // 1 MiB — below the 4x per-event-ceiling floor the store enforces.
     fireEvent.change(input, { target: { value: "1" } });
@@ -179,11 +179,13 @@ describe("server-heap / store-budget coupling warning", () => {
 
   const openServer = async () => {
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
+    await waitFor(() => screen.getByTestId("settings-nav-rail"));
     gotoPage("Server");
-    await waitFor(() => screen.getByText("Memory Limits"));
+    await waitFor(() => screen.getByText("Session memory limits"));
+    // The session limits live under Advanced (collapsed by default).
+    fireEvent.click(screen.getByRole("button", { name: /Session memory limits/ }));
   };
-  const budgetInput = () => screen.getByRole("spinbutton", { name: /Max Total Event Bytes/ }) as HTMLInputElement;
+  const budgetInput = () => screen.getByRole("spinbutton", { name: /Total size across sessions/ }) as HTMLInputElement;
 
   it("is silent on the default pairing", async () => {
     await openServer();
@@ -253,12 +255,13 @@ describe("spawnRegisterTimeoutMs helper text says the new pi process is terminat
   it("renders the new hint, keeps the label, and the bounds check still applies", async () => {
     const input = await renderSessions();
     expect(input.value).toBe("45000");
+    fireEvent.click(within(screen.getByTestId("sessions-spawn-timeout")).getByRole("button", { name: /New session connect time/ }));
     expect(
       screen.getByText(
-        "How long to wait for a new pi session to connect before reporting a failure and terminating the new pi process. Default 30000 (30s). Range 5000–120000.",
+        "After + Session, how long to wait for pi to connect before reporting a failure and stopping it. 5000-120000.",
       ),
     ).toBeTruthy();
-    expect(screen.getByText(/Session register timeout/i)).toBeTruthy();
+    expect(screen.getByText("New session connect time")).toBeTruthy();
     fireEvent.change(input, { target: { value: "4999" } });
     expect(screen.getByText(ERROR_TEXT)).toBeTruthy();
   });

@@ -1,7 +1,9 @@
 import { mdiAlert, mdiChevronDown, mdiChevronUp, mdiContentCopy, mdiLoading } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { useEffect, useState } from "react";
+import { useLocation } from "wouter";
 import type { BannerRetry, BannerState } from "../../lib/chat/event-reducer.js";
+import { isKeyRejected } from "../../lib/chat/key-rejected.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { CopyButton } from "../primitives/CopyButton.js";
 import { InlineMessage } from "../primitives/InlineMessage.js";
@@ -194,6 +196,9 @@ export function SessionBanner({
   const error = "variant" in state ? undefined : state.error;
   const retry = "variant" in state ? undefined : state.retry;
   const retrying = !!retry;
+  const [, navigate] = useLocation();
+  // Settled 401: say what happened and where to fix it; the raw body is only copyable.
+  const rejected = !retrying && isKeyRejected(error?.message);
 
   const [expanded, setExpanded] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -225,9 +230,12 @@ export function SessionBanner({
   if (!error && !retry) return null;
 
   const headerText = error?.message ?? retry?.reason ?? "";
-  const isLong = headerText.length > collapseThreshold;
-  const displayText =
-    !isLong || expanded ? headerText : `${headerText.slice(0, collapseThreshold).trimEnd()}…`;
+  const isLong = !rejected && headerText.length > collapseThreshold;
+  const displayText = rejected
+    ? i18nT("session.keyRejected", undefined, "This key was rejected")
+    : !isLong || expanded
+      ? headerText
+      : `${headerText.slice(0, collapseThreshold).trimEnd()}…`;
 
   const retryLine = retry ? (
     <div data-testid="retry-banner" className="text-xs">
@@ -254,6 +262,17 @@ export function SessionBanner({
 
   // ── Card ───────────────────────────────────────────────────────────────────
   const actions = (
+    <>
+      {rejected && (
+        <button
+          type="button"
+          data-testid="error-banner-fix-providers"
+          onClick={() => navigate("/settings/providers")}
+          className="rounded border border-[var(--severity-error-border)] px-2 py-1 text-xs font-medium text-[var(--severity-error-fg)] hover:bg-[var(--bg-hover)]"
+        >
+          {i18nT("session.fixInProviders", undefined, "Fix in Providers")}
+        </button>
+      )}
     <ExpandedActions
       isLong={isLong}
       expanded={expanded}
@@ -266,6 +285,7 @@ export function SessionBanner({
       }}
       retryDisabled={retryRequested}
     />
+    </>
   );
 
   return (

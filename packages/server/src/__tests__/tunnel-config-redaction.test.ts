@@ -66,3 +66,14 @@ describe("manual http endpoint never enters the pairing payload (6.5)", () => {
     expect(payload!.urls.some((u) => u.startsWith("http://"))).toBe(false);
   });
 });
+
+describe("manual tunnel settings are unchanged (AX19 guard: no new server rule)", () => {
+  it("AX19: tunnel.enabled true written by hand with no sign-in configured is stored as-is", () => {
+    // No `auth` block at all: the server adds no "sign-in first" rule; only the UI preset waits for sign-in.
+    writeConfigPartial({ tunnel: { enabled: true, provider: "zrok", mode: "public" } });
+    const raw = JSON.parse(fs.readFileSync(configFile(), "utf-8"));
+    expect(raw.tunnel.enabled).toBe(true);
+    expect(raw.auth?.providers ?? {}).toEqual({});
+    expect(readConfigRedacted().tunnel.enabled).toBe(true);
+  });
+});

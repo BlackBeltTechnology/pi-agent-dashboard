@@ -8,6 +8,7 @@ import type { SessionState } from "../../lib/chat/event-reducer.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { getSessionDisplayName } from "../../lib/session/session-display-name.js";
 import { isAcpSession, isRemoteOrigin } from "../../lib/session/session-origin-view.js";
+import { YoloSessionBar } from "../access-grant/YoloSessionPill.js";
 import { useOptionalSessionDiff } from "../diff/SessionDiffContext.js";
 import { FooterSegmentSlot } from "../extension-ui/FooterSegmentSlot.js";
 import { InlineRenameInput } from "../primitives/InlineRenameInput.js";
@@ -342,6 +343,7 @@ export function SessionHeader({ session, state, onRename, showBack, onBack, mobi
   // labels collapse to icons. See change: reorganize-session-header.
   return (
     <div className="@container relative z-popover border-b border-[var(--border-primary)] text-sm" onKeyDown={onHeaderKeyDown} data-testid="session-header">
+      <YoloSessionBar cwd={session.cwd} />
       <div className="flex items-center gap-3 px-4 py-2 min-h-12" data-testid="session-header-row">
         {/* Leading: back + title (menu button) + Reveal, with the meta line. */}
         <div className="flex items-center gap-1 min-w-0 flex-1">

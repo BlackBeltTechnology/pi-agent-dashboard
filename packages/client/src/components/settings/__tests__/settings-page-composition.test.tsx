@@ -1,5 +1,5 @@
-import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SettingsPanel } from "../SettingsPanel.js";
 
@@ -46,7 +46,7 @@ vi.mock("../PluginSettingsPage.js", async () => {
         "button",
         {
           "data-testid": "plugin-nav-with-target",
-          onClick: () => onNavigate("/settings/developer", "pi-runtime-section"),
+          onClick: () => onNavigate("/settings/developer", "dev-build"),
         },
         "navigate with target",
       );
@@ -169,44 +169,45 @@ describe("settings page composition", () => {
   afterEach(() => cleanup());
 
   // test-plan #F5
-  it("renders PWA Display Name on General and not on Sessions", async () => {
+  it("renders the App name on Appearance and not on Sessions", async () => {
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
+    await waitFor(() => screen.getByTestId("appearance-theme-section"));
 
-    expect(screen.getByText("PWA Display Name")).toBeTruthy();
+    expect(screen.getByTestId("appearance-app-name")).toBeTruthy();
 
     // Wait on a control unique to the Sessions page — "Sessions" itself matches
     // both the nav-rail button and the section heading.
     gotoPage("Sessions");
-    await waitFor(() => screen.getByText(/Session Strategy/i));
-    expect(screen.queryByText("PWA Display Name")).toBeNull();
+    await waitFor(() => screen.getByText("Name new sessions for me"));
+    expect(screen.queryByTestId("appearance-app-name")).toBeNull();
   });
 
   // test-plan #F17
-  it("editing PWA Display Name marks General dirty, not Sessions", async () => {
+  it("editing the App name marks Appearance dirty, not Sessions", async () => {
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
+    await waitFor(() => screen.getByTestId("appearance-theme-section"));
 
-    const label = screen.getByText("PWA Display Name");
-    const input = label.closest("div")!.querySelector("input")!;
+    const input = screen.getByRole("textbox", { name: "App name" });
     fireEvent.change(input, { target: { value: "laptop" } });
 
     const saveBar = await waitFor(() => screen.getByTestId("settings-save-bar"));
-    expect(within(saveBar).getByRole("button", { name: "General" })).toBeTruthy();
+    expect(within(saveBar).getByRole("button", { name: "Appearance" })).toBeTruthy();
     expect(within(saveBar).queryByRole("button", { name: "Sessions" })).toBeNull();
   });
 
   // test-plan #F14 — the duplicate instant-apply toggle is gone (D7).
   it("has exactly one debug-events control across the whole panel", async () => {
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
+    await waitFor(() => screen.getByTestId("appearance-theme-section"));
 
-    const pages = ["General", "Server", "Sessions", "OpenSpec", "Developer"];
+    const pages = ["Chat", "Server", "Sessions", "OpenSpec", "Developer"];
     let total = 0;
     for (const page of pages) {
       gotoPage(page);
       await waitFor(() => screen.getByTestId("settings-nav-rail"));
-      total += screen.queryAllByText(/^Debug events$/).length;
+      // The Chat page keeps it under its collapsed Advanced disclosure.
+      if (page === "Chat") fireEvent.click(await screen.findByRole("button", { name: /^Advanced/ }));
+      total += screen.queryAllByTestId("chat-debug").length;
       // the old Developer control's label must be gone entirely
       expect(screen.queryByText(/Show debug events/)).toBeNull();
     }
@@ -214,31 +215,34 @@ describe("settings page composition", () => {
   });
 
   // test-plan #F12
-  it("keeps chat-display on General only, with no Developer chat-display section", async () => {
+  it("keeps chat-display on Chat only, with no Developer chat-display section", async () => {
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
-    expect(screen.getByText(/Chat display/i)).toBeTruthy();
+    await waitFor(() => screen.getByTestId("appearance-theme-section"));
+    expect(screen.queryByTestId("chat-tokens")).toBeNull();
+    gotoPage("Chat");
+    await waitFor(() => screen.getByTestId("chat-tokens"));
 
     gotoPage("Developer");
-    await waitFor(() => screen.getByText("Dev Build on Reload"));
-    expect(screen.queryByText(/Chat Display/i)).toBeNull();
+    await waitFor(() => screen.getByText("Rebuild when pi reloads"));
+    expect(screen.queryByTestId("chat-tokens")).toBeNull();
   });
 
-  // test-plan #F1
-  it("renders the default-model control before every other Sessions control", async () => {
+  // test-plan #F1 — the Default model moved off Sessions (the spec retires "first control on Sessions").
+  it("renders the default-model control first on Default model & roles, and not on Sessions", async () => {
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
-    gotoPage("Sessions");
-    await waitFor(() => screen.getByText(/Session Strategy/i));
+    await waitFor(() => screen.getByTestId("appearance-theme-section"));
+    gotoPage("Default model & roles");
+    await waitFor(() => screen.getByTestId("default-model"));
 
     const content = screen.getByTestId("settings-content");
     const controls = content.querySelectorAll("input, select, button");
     expect(controls.length).toBeGreaterThan(1);
+    // The very first control on the page must live inside the Default model card.
+    expect(screen.getByTestId("default-model-card").contains(controls[0])).toBe(true);
 
-    const calloutLabel = screen.getByText(/Default model/i);
-    const callout = calloutLabel.closest("div")!.parentElement!;
-    // The very first control on the page must live inside the callout.
-    expect(callout.contains(controls[0])).toBe(true);
+    gotoPage("Sessions");
+    await waitFor(() => screen.getByText("Name new sessions for me"));
+    expect(Array.from(screen.getByTestId("settings-content").querySelectorAll("label")).some((l) => l.textContent === "Default model")).toBe(false);
   });
 
   /**
@@ -250,49 +254,53 @@ describe("settings page composition", () => {
    */
   it("F5: the auto-name toggle points at the @naming role and its @fast fallback", async () => {
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
+    await waitFor(() => screen.getByTestId("appearance-theme-section"));
     gotoPage("Sessions");
-    await waitFor(() => screen.getByText(/Session Strategy/i));
+    await waitFor(() => screen.getByText("Name new sessions for me"));
 
+    fireEvent.click(within(screen.getByTestId("sessions-auto-name")).getByRole("button", { name: /Name new sessions for me/ }));
     const pointer = screen.getByTestId("auto-name-model-pointer");
-    expect(pointer.textContent).toMatch(/@naming/);
-    expect(pointer.textContent).toMatch(/Roles/);
-    expect(pointer.textContent).toMatch(/@fast/);
+    // The pointer sits in the row's `?` help (style lock S1); the role names read "Naming" / "Fast".
+    expect(pointer.textContent).toMatch(/Naming role/);
+    expect(pointer.textContent).toMatch(/Default model & roles/);
+    expect(pointer.textContent).toMatch(/Fast role/);
   });
 
   // test-plan #F2
   it("states the brand-new-only caveat on the default-model callout", async () => {
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
-    gotoPage("Sessions");
-    await waitFor(() => screen.getByText(/Session Strategy/i));
+    await waitFor(() => screen.getByTestId("appearance-theme-section"));
+    gotoPage("Default model & roles");
+    await waitFor(() => screen.getByTestId("default-model"));
 
-    expect(screen.getByText(/brand-new sessions/i)).toBeTruthy();
+    // The caveat sits in the row's `?` help, not in the row (style lock S1).
+    fireEvent.click(within(screen.getByTestId("default-model")).getByRole("button", { name: "About Default model" }));
+    expect(await screen.findByText(/brand-new sessions/i)).toBeTruthy();
     expect(screen.getByText(/resumed session keeps the model/i)).toBeTruthy();
   });
 
   // test-plan #F3
-  it("styles the default-model callout with severity-info tokens", async () => {
+  it("renders the default-model row inside a kit card, with no severity-info callout (AE27)", async () => {
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
-    gotoPage("Sessions");
-    await waitFor(() => screen.getByText(/Session Strategy/i));
+    await waitFor(() => screen.getByTestId("appearance-theme-section"));
+    gotoPage("Default model & roles");
+    await waitFor(() => screen.getByTestId("default-model"));
 
-    const calloutLabel = screen.getByText(/Default model/i);
-    const callout = calloutLabel.closest("div")!.parentElement!;
-    expect(callout.className).toMatch(/--severity-info-/);
+    const card = screen.getByTestId("default-model-card");
+    expect(card.contains(screen.getByTestId("default-model"))).toBe(true);
+    expect(card.innerHTML).not.toMatch(/--severity-info-/);
   });
 
   // test-plan #F4
-  it("groups the Sessions page into the four concern sections, in order", async () => {
+  it("groups the Sessions page into the five visible sections plus Advanced, in order", async () => {
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
+    await waitFor(() => screen.getByTestId("appearance-theme-section"));
     gotoPage("Sessions");
-    await waitFor(() => screen.getByText(/Session Strategy/i));
+    await waitFor(() => screen.getByText("Name new sessions for me"));
 
     const content = screen.getByTestId("settings-content");
     const text = content.textContent ?? "";
-    const order = ["New session defaults", "Session list", "Lifecycle & recovery", "Worktrees", "Retry"];
+    const order = ["New sessions", "Session list", "Worktrees", "Reliability", "Notifications", "Advanced"];
     const positions = order.map((title) => text.indexOf(title));
 
     positions.forEach((pos, i) => expect(pos, `"${order[i]}" section missing`).toBeGreaterThan(-1));
@@ -304,9 +312,9 @@ describe("settings page composition", () => {
   // See change: pi-settings-full-coverage (test-plan #F1): pi's settings editor moved to its own page.
   it("keeps pi's global settings editor off Sessions", async () => {
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
+    await waitFor(() => screen.getByTestId("appearance-theme-section"));
     gotoPage("Sessions");
-    await waitFor(() => screen.getByText(/Session Strategy/i));
+    await waitFor(() => screen.getByText("Name new sessions for me"));
     const content = screen.getByTestId("settings-content");
     expect(content.textContent).not.toContain("pi settings (global)");
     expect(screen.queryByTestId("pi-settings-section")).toBeNull();
@@ -316,60 +324,59 @@ describe("settings page composition", () => {
   // test-plan #F7
   it("nests the idle-shutdown delay beneath the toggle that gates it", async () => {
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
+    await waitFor(() => screen.getByTestId("appearance-theme-section"));
     gotoPage("Server");
-    await waitFor(() => screen.getByText("Memory Limits"));
+    await waitFor(() => screen.getByText("Stop the server when idle", { selector: "span" }));
 
-    const gate = screen.getByText("Auto Shutdown");
-    const dependent = screen.getByText(/Idle before shutdown/i);
-    const group = dependent.closest('[data-testid="gated-group"]');
+    const gate = screen.getByTestId("server-auto-shutdown");
+    const dependent = screen.getByTestId("server-idle-seconds");
 
-    expect(group, "dependent is not inside a gated group").not.toBeNull();
-    // the gating toggle itself must sit OUTSIDE the indented group
-    expect(group!.contains(gate)).toBe(false);
+    // the dependent row is indented beneath its gate (the kit Row `indent` rail), the gate itself is not
+    expect(dependent.className, "dependent is not indented").toContain("border-l-2");
+    expect(gate.className).not.toContain("border-l-2");
   });
 
   // test-plan #F8
   it("nests the reasoning dependents beneath the reasoning toggle", async () => {
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
+    await waitFor(() => screen.getByTestId("appearance-theme-section"));
+    gotoPage("Chat");
+    await waitFor(() => screen.getByTestId("chat-reasoning"));
 
-    const gate = screen.getByText("Reasoning blocks");
-    const autoCollapse = screen.getByText(/Reasoning auto-collapse/i);
-    const keepOpen = screen.getByText(/Keep reasoning open until turn ends/i);
-
-    const group = autoCollapse.closest('[data-testid="gated-group"]');
-    expect(group).not.toBeNull();
-    expect(group!.contains(keepOpen)).toBe(true);
-    expect(group!.contains(gate)).toBe(false);
+    const gate = screen.getByTestId("chat-reasoning");
+    const group = screen.getByRole("group", { name: "Reasoning options" });
+    expect(group.contains(screen.getByTestId("chat-fold"))).toBe(true);
+    expect(group.contains(screen.getByTestId("chat-keep-open"))).toBe(true);
+    expect(group.contains(screen.getByTestId("chat-inline"))).toBe(true);
+    expect(group.contains(gate)).toBe(false);
   });
 
   // test-plan #F9
-  it("nests the OpenSpec polling knobs beneath the enable toggle", async () => {
+  it("collapses the OpenSpec polling knobs under Advanced, behind the enable switch (AE128)", async () => {
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
+    await waitFor(() => screen.getByTestId("appearance-theme-section"));
     gotoPage("OpenSpec");
-    await waitFor(() => screen.getByText("Enable OpenSpec"));
+    await waitFor(() => screen.getByRole("switch", { name: "Watch OpenSpec changes" }));
 
-    const gate = screen.getByText("Enable OpenSpec");
-    const group = screen.getByText(/Poll interval/i).closest('[data-testid="gated-group"]');
-
-    expect(group).not.toBeNull();
-    // Scoped to the group: the section intro prose also mentions "change
-    // detection", so a page-wide query is ambiguous.
-    for (const knob of ["Poll interval", "Max concurrent +Sessions", "Change Detection", "Jitter"]) {
-      expect(within(group as HTMLElement).getByText(knob), `${knob} not nested`).toBeTruthy();
+    // Closed by default: no knob is rendered until Advanced is opened.
+    expect(screen.queryByRole("spinbutton", { name: "Check every" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Advanced/ }));
+    const advanced = screen.getByTestId("settings-advanced");
+    for (const knob of ["Check every", "Spread checks out", "Checks at the same time", "Skip unchanged changes"]) {
+      expect(within(advanced).getByRole(knob === "Skip unchanged changes" ? "combobox" : "spinbutton", { name: knob }), `${knob} not under Advanced`).toBeTruthy();
     }
-    expect(group!.contains(gate)).toBe(false);
+    expect(advanced.contains(screen.getByRole("switch", { name: "Watch OpenSpec changes" }))).toBe(false);
   });
 
   // test-plan #F13 — D8: three visual sub-sections, one draft source.
-  it("shows a single General chip however many chat-display sub-sections are edited", async () => {
+  it("shows a single Chat chip however many chat-display sub-sections are edited", async () => {
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
+    await waitFor(() => screen.getByTestId("appearance-theme-section"));
+    gotoPage("Chat");
+    await waitFor(() => screen.getByRole("switch", { name: "Token and cost line" }));
 
     // one control from each of the three sub-sections
-    for (const label of ["Token stats bar", "Reasoning blocks", "Tool result bodies"]) {
+    for (const label of ["Token and cost line", "Show the model's reasoning", "Show what a tool returned"]) {
       // Address the switch by its accessible name rather than walking up to the
       // nearest <div> and taking that subtree's first <button>: the old
       // selector silently clicks a neighbouring control whenever the field
@@ -383,27 +390,27 @@ describe("settings page composition", () => {
       // "unable to find settings-save-bar".
       expect(toggle.getAttribute("aria-checked"), `${label} did not flip`).not.toBe(before);
       const saveBar = await waitFor(() => screen.getByTestId("settings-save-bar"));
-      expect(within(saveBar).getAllByRole("button", { name: "General" })).toHaveLength(1);
+      expect(within(saveBar).getAllByRole("button", { name: "Chat" })).toHaveLength(1);
     }
   });
 
-  // test-plan #F6 — D2 dropped the Gateway move; this guards the reversal.
-  it("keeps the tunnel watchdog fields on Server", async () => {
+  // test-plan #F6 — the tunnel watchdog fields live on Remote access ("Keep the link alive"); Server has none.
+  it("keeps the tunnel watchdog fields on Remote access, not Server", async () => {
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
+    await waitFor(() => screen.getByTestId("appearance-theme-section"));
 
+    gotoPage("Remote access");
+    // Folded under Advanced (mock 2026-12-01-settings-remote-access): "Keep the link alive" + its three numbers.
+    fireEvent.click(await screen.findByRole("button", { name: /^Advanced/ }));
+    await waitFor(() => screen.getAllByText(/Keep the link alive/i));
+    expect(screen.getByText("Check every")).toBeTruthy();
+
+    // F6 has two halves: present on Remote access AND absent from Server.
     gotoPage("Server");
-    await waitFor(() => screen.getByText("Memory Limits"));
-    expect(screen.getByText(/Enable Watchdog/i)).toBeTruthy();
-
-    // F6 has two halves: present on Server AND absent from Gateway. Asserting
-    // only the first would still pass if the fields were duplicated onto
-    // Gateway, which is precisely the move D2 rejected.
-    gotoPage("Gateway");
-    await waitFor(() => screen.getByTestId("settings-content"));
-    expect(screen.queryByText(/Enable Watchdog/i)).toBeNull();
-    expect(screen.queryByText(/Probe interval/i)).toBeNull();
-    expect(screen.queryByText(/Failure Threshold/i)).toBeNull();
+    await waitFor(() => screen.getByText("Session memory limits"));
+    expect(screen.queryByText(/Keep the link alive/i)).toBeNull();
+    expect(screen.queryByText("Check every")).toBeNull();
+    expect(screen.queryByText(/Reconnect after/i)).toBeNull();
   });
 
   // Regression: the chat-display draft used to be re-seeded from the baseline
@@ -426,12 +433,13 @@ describe("settings page composition", () => {
       return inner(url, options);
     });
 
+    setPath("/settings/chat");
     render(<SettingsPanel />);
-    expect(screen.queryByText("Interface")).toBeNull();
+    expect(screen.queryByTestId("appearance-theme-section")).toBeNull();
 
     const clickedOnPaint = new Promise<{ before: string | null; after: string | null }>((resolve) => {
       const observer = new MutationObserver(() => {
-        const toggle = screen.queryByRole("switch", { name: "Token stats bar" });
+        const toggle = screen.queryByRole("switch", { name: "Token and cost line" });
         if (!toggle) return;
         observer.disconnect();
         const before = toggle.getAttribute("aria-checked");
@@ -447,7 +455,7 @@ describe("settings page composition", () => {
     expect(before).toBe("true");
     expect(after, "click did not flip the toggle").toBe("false");
     // Survives the passive-effect flush that `fireEvent`'s act() ran on exit.
-    expect(screen.getByRole("switch", { name: "Token stats bar" }).getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByRole("switch", { name: "Token and cost line" }).getAttribute("aria-checked")).toBe("false");
     expect(await waitFor(() => screen.getByTestId("settings-save-bar"))).toBeTruthy();
   });
 
@@ -455,15 +463,15 @@ describe("settings page composition", () => {
 
   // #E1 — the row is permanent: healthy fixture (advisory's visibility
   // condition false) still renders it, with both consumers + shared version.
-  it("renders the runtime row on General although the advisory renders nothing (#E1)", async () => {
+  it("renders the runtime row on pi although the advisory renders nothing (#E1)", async () => {
     healthFixture = healthPayload(piRuntimeFixture());
+    setPath("/settings/pi");
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
+    await waitFor(() => screen.getByTestId("pi-runtime-card"));
 
-    const row = screen.getByTestId("pi-runtime-status-row");
-    expect(within(row).getByText("New sessions")).toBeTruthy();
-    expect(within(row).getByText("Server imports")).toBeTruthy();
-    expect(within(row).getAllByText("0.84.1")).toHaveLength(2);
+    // The Pi runtime card names the version the sessions run (the lane split lives in the picker).
+    const row = screen.getByTestId("pi-runtime-card");
+    await waitFor(() => expect(within(row).getByText("pi 0.84.1")).toBeTruthy());
     // The healthy fixture keeps the advisory hidden — the row is NOT gated on
     // the advisory's visibility condition.
     expect(screen.queryByText(/installed;/)).toBeNull();
@@ -479,12 +487,13 @@ describe("settings page composition", () => {
   it("has exactly one health poller: +1 fetch across 90s (#E6)", async () => {
     healthFixture = healthPayload(piRuntimeFixture());
     pluginsFixture = null;
+    setPath("/settings/pi");
     vi.useFakeTimers();
     try {
       const calls = spyOnFetchCalls();
       render(<SettingsPanel />);
       await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-      expect(screen.getByTestId("pi-runtime-status-row")).toBeTruthy();
+      expect(screen.getByTestId("pi-runtime-card")).toBeTruthy();
       const atMount = healthCalls(calls).length;
       expect(atMount).toBeGreaterThanOrEqual(1);
 
@@ -500,32 +509,33 @@ describe("settings page composition", () => {
   it("the row contributes no dirty state — no Save Bar on a clean panel (#E12)", async () => {
     healthFixture = healthPayload(piRuntimeFixture());
     pluginsFixture = null;
+    setPath("/settings/pi");
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByTestId("pi-runtime-status-row"));
+    await waitFor(() => screen.getByTestId("pi-runtime-card"));
     expect(screen.queryByTestId("settings-save-bar")).toBeNull();
   });
 
   // #E8(b) — built-in draft dirty on General must NOT block the rail helper:
   // the gate exists for plugin-page edits only. Navigates immediately, no
   // prompt, and the scroll target is consumed after the destination renders.
-  it("built-in draft dirty on General: Change… navigates immediately, no prompt, scrolls (#E8b)", async () => {
+  it("built-in draft dirty on Appearance: Change… opens the picker in place, no prompt, no navigation (#E8b, AE33)", async () => {
     healthFixture = healthPayload(piRuntimeFixture());
     pluginsFixture = null;
     const scroll = stubScrollIntoView();
     render(<SettingsPanel />);
     try {
-      await waitFor(() => screen.getByText("Interface"));
+      await waitFor(() => screen.getByTestId("appearance-theme-section"));
       // Make the panel dirty through a real General field.
-      const label = screen.getByText("PWA Display Name");
-      const input = label.closest("div")!.querySelector("input")!;
+      const input = screen.getByRole("textbox", { name: "App name" });
       fireEvent.change(input, { target: { value: "laptop" } });
       await waitFor(() => screen.getByTestId("settings-save-bar"));
 
-      fireEvent.click(screen.getByTestId("pi-runtime-status-change"));
+      gotoPage("pi");
+      fireEvent.click(await waitFor(() => screen.getByTestId("pi-runtime-status-change")));
 
       expect(screen.queryByTestId("unsaved-changes-dialog")).toBeNull();
-      expect(window.location.pathname).toBe("/settings/developer");
-      await waitFor(() => expect(scroll.fn).toHaveBeenCalled());
+      expect(window.location.pathname).toBe("/settings/pi");
+      await waitFor(() => screen.getByTestId("pi-runtime-section"));
     } finally {
       scroll.restore();
     }
@@ -587,22 +597,35 @@ describe("settings page composition", () => {
   const replaced = (spy: { mock: { calls: unknown[][] } }) => spy.mock.calls.map((c) => c[2]);
   const selectorFor = (v: string) => `[data-testid="${v}"]`;
 
+  // AE54 (19.54): the old Session card sections link lands on Session cards.
+  it("AE54: /settings/general?scroll=card-sections-settings lands on Session cards", async () => {
+    setPath("/settings/general?scroll=card-sections-settings");
+    const scroll = stubScrollIntoView();
+    try {
+      render(<SettingsPanel />);
+      await waitFor(() => expect(window.location.pathname).toBe("/settings/session-cards"));
+      await waitFor(() => screen.getByTestId("cards-page"));
+    } finally {
+      scroll.restore();
+    }
+  });
+
   it("scrolls the ?scroll= target once after config loads, then replaces the param away (#E6)", async () => {
     const cfg = deferConfig();
-    setPath("/settings/general?scroll=card-sections-settings");
+    setPath("/settings/session-cards?scroll=card-sections-settings");
     const scroll = stubScrollIntoView();
     const replace = vi.spyOn(window.history, "replaceState");
     try {
       render(<SettingsPanel />);
       await act(async () => {});
       expect(scroll.fn).not.toHaveBeenCalled();
-      expect(replaced(replace)).not.toContain("/settings/general");
+      expect(replaced(replace)).not.toContain("/settings/session-cards");
       await cfg.resolve();
       await waitFor(() => expect(scroll.fn).toHaveBeenCalledTimes(1));
       const target = scroll.fn.mock.contexts[0] as Element;
       expect(target.getAttribute("data-testid")).toBe("card-sections-settings");
-      await waitFor(() => expect(replaced(replace)).toContain("/settings/general"));
-      expect(window.location.pathname).toBe("/settings/general");
+      await waitFor(() => expect(replaced(replace)).toContain("/settings/session-cards"));
+      expect(window.location.pathname).toBe("/settings/session-cards");
       expect(window.location.search).toBe("");
       expect(scroll.fn).toHaveBeenCalledTimes(1);
     } finally {
@@ -611,13 +634,13 @@ describe("settings page composition", () => {
   });
 
   it("unknown ?scroll= target: no scroll, param still removed (#E7)", async () => {
-    setPath("/settings/general?scroll=does-not-exist");
+    setPath("/settings/appearance?scroll=does-not-exist");
     const scroll = stubScrollIntoView();
     try {
       render(<SettingsPanel />);
-      await waitFor(() => screen.getByText("Interface"));
+      await waitFor(() => screen.getByTestId("appearance-theme-section"));
       await waitFor(() => expect(window.location.search).toBe(""));
-      expect(window.location.pathname).toBe("/settings/general");
+      expect(window.location.pathname).toBe("/settings/appearance");
       expect(scroll.fn).not.toHaveBeenCalled();
     } finally {
       scroll.restore();
@@ -631,10 +654,10 @@ describe("settings page composition", () => {
       cleanup();
       vi.restoreAllMocks();
       global.fetch = mockFetchConfig();
-      setPath(`/settings/general?scroll=${encodeURIComponent(v)}`);
+      setPath(`/settings/appearance?scroll=${encodeURIComponent(v)}`);
       const qs = vi.spyOn(document, "querySelector");
       render(<SettingsPanel />);
-      await waitFor(() => screen.getByText("Interface"));
+      await waitFor(() => screen.getByTestId("appearance-theme-section"));
       await waitFor(() => expect(window.location.search).toBe(""));
       const selectors = qs.mock.calls.map((c) => c[0]);
       if (rejected.includes(v)) expect(selectors).not.toContain(selectorFor(v));
@@ -646,17 +669,18 @@ describe("settings page composition", () => {
     healthFixture = healthPayload(piRuntimeFixture());
     pluginsFixture = null;
     const scroll = stubScrollIntoView();
+    setPath("/settings/pi");
     const replace = vi.spyOn(window.history, "replaceState");
     try {
       render(<SettingsPanel />);
-      await waitFor(() => screen.getByText("Interface"));
+      await waitFor(() => screen.getByTestId("pi-runtime-card"));
       await act(async () => {});
       expect(scroll.fn).not.toHaveBeenCalled();
       expect(replaced(replace)).toEqual([]);
+      // Change… opens the picker in place (AE33): no navigation, no scroll.
       fireEvent.click(await waitFor(() => screen.getByTestId("pi-runtime-status-change")));
-      await waitFor(() => expect(scroll.fn).toHaveBeenCalled());
-      expect((scroll.fn.mock.contexts[0] as Element).getAttribute("data-testid")).toBe("pi-runtime-section");
-      expect(window.location.pathname).toBe("/settings/developer");
+      await waitFor(() => screen.getByTestId("pi-runtime-section"));
+      expect(window.location.pathname).toBe("/settings/pi");
       expect(window.location.search).toBe("");
     } finally {
       scroll.restore();
@@ -666,7 +690,7 @@ describe("settings page composition", () => {
 
   it("StrictMode double effects scroll exactly once (#F1)", async () => {
     const cfg = deferConfig();
-    setPath("/settings/general?scroll=card-sections-settings");
+    setPath("/settings/session-cards?scroll=card-sections-settings");
     const scroll = stubScrollIntoView();
     try {
       render(
@@ -685,15 +709,17 @@ describe("settings page composition", () => {
 
   it("rejected /api/config: no throw, no scroll, param left in the URL (#X1)", async () => {
     const cfg = deferConfig();
-    setPath("/settings/general?scroll=card-sections-settings");
+    setPath("/settings/session-cards?scroll=card-sections-settings");
     const scroll = stubScrollIntoView();
     const replace = vi.spyOn(window.history, "replaceState");
     try {
       render(<SettingsPanel />);
       await cfg.reject();
-      await waitFor(() => screen.getAllByText("Failed to load settings"));
+      // Session cards needs no config of its own, so the failed load shows nowhere on it; the
+      // rail stays usable and the one-shot param is left untouched (nothing consumed it).
+      await act(async () => {});
       expect(scroll.fn).not.toHaveBeenCalled();
-      expect(replaced(replace)).not.toContain("/settings/general");
+      expect(replaced(replace)).not.toContain("/settings/session-cards");
       expect(window.location.search).toBe("?scroll=card-sections-settings");
     } finally {
       scroll.restore();
@@ -704,13 +730,13 @@ describe("settings page composition", () => {
     const scroll = stubScrollIntoView();
     try {
       render(<SettingsPanel />);
-      await waitFor(() => screen.getByText("Interface"));
+      await waitFor(() => screen.getByTestId("appearance-theme-section"));
       expect(scroll.fn).not.toHaveBeenCalled();
-      act(() => window.history.pushState({}, "", "/settings/general?scroll=card-sections-settings"));
+      act(() => window.history.pushState({}, "", "/settings/session-cards?scroll=card-sections-settings"));
       await waitFor(() => expect(scroll.fn).toHaveBeenCalledTimes(1));
       expect((scroll.fn.mock.contexts[0] as Element).getAttribute("data-testid")).toBe("card-sections-settings");
       await waitFor(() => expect(window.location.search).toBe(""));
-      expect(window.location.pathname).toBe("/settings/general");
+      expect(window.location.pathname).toBe("/settings/session-cards");
     } finally {
       scroll.restore();
     }
@@ -733,25 +759,25 @@ describe("settings page composition", () => {
   });
 
   it("page resolution ignores ?scroll=; legacy ?tab= upgrade unchanged (#E14)", async () => {
-    setPath("/settings/general?scroll=x");
+    setPath("/settings/appearance?scroll=x");
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
+    await waitFor(() => screen.getByTestId("appearance-theme-section"));
     await waitFor(() => expect(window.location.search).toBe(""));
-    expect(window.location.pathname).toBe("/settings/general");
+    expect(window.location.pathname).toBe("/settings/appearance");
     cleanup();
     setPath("/settings?tab=security&scroll=x");
     render(<SettingsPanel />);
-    await waitFor(() => expect(window.location.pathname).toBe("/settings/security"));
+    await waitFor(() => expect(window.location.pathname).toBe("/settings/security-overview"));
   });
 
   it("an empty ?scroll= is removed too (CodeRabbit #1201)", async () => {
-    setPath("/settings/general?scroll=");
+    setPath("/settings/appearance?scroll=");
     const scroll = stubScrollIntoView();
     try {
       render(<SettingsPanel />);
-      await waitFor(() => screen.getByText("Interface"));
+      await waitFor(() => screen.getByTestId("appearance-theme-section"));
       await waitFor(() => expect(window.location.search).toBe(""));
-      expect(window.location.pathname).toBe("/settings/general");
+      expect(window.location.pathname).toBe("/settings/appearance");
       expect(scroll.fn).not.toHaveBeenCalled();
     } finally {
       scroll.restore();
@@ -760,11 +786,11 @@ describe("settings page composition", () => {
 
   it("legacy ?tab= + ?scroll= arriving while Settings is open still lands on the legacy page (CodeRabbit #1201)", async () => {
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Interface"));
+    await waitFor(() => screen.getByTestId("appearance-theme-section"));
     act(() => window.history.pushState({}, "", "/settings?tab=security&scroll=x"));
-    await waitFor(() => expect(window.location.pathname).toBe("/settings/security"));
+    await waitFor(() => expect(window.location.pathname).toBe("/settings/security-overview"));
     await act(async () => {});
-    expect(window.location.pathname).toBe("/settings/security");
+    expect(window.location.pathname).toBe("/settings/security-overview");
   });
 });
 

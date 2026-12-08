@@ -207,3 +207,46 @@ describe("no leaks (#S49)", () => {
     expect(askpassDirs()).toHaveLength(0);
   });
 });
+
+describe("per-answer remember window (AE114)", () => {
+  /** Operator answers with `remember`; returns the minutes the cache entry lives (null = nothing cached). */
+  async function windowFor(remember: unknown, cacheMinutes: number): Promise<number | null> {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    h.cfg.cacheMinutes = cacheMinutes;
+    const t0 = Date.now();
+    const reply = h.ask("[sudo] password: ", 111);
+    await pollUntil(() => h.requests().length === 1, "modal request");
+    h.respond(h.requests()[0].callId, "pw", undefined, remember);
+    await reply;
+    const exp = h.ctl.debug.cacheExpiresAt();
+    return exp === null ? null : (exp - t0) / 60_000;
+  }
+
+  it("AE114: window 60 with cacheMinutes 60 serves at +59:59 and prompts at +60:01 (buffer zeroed)", async () => {
+    expect(await windowFor(60, 60)).toBe(60);
+    const buf = h.ctl.debug.cacheBuffer() as Buffer;
+    vi.advanceTimersByTime(60 * 60_000 - 1000);
+    await hit(222, "pw");
+    vi.advanceTimersByTime(2000);
+    expect([...buf].every((b) => b === 0)).toBe(true);
+    expect(h.ctl.debug.cacheBuffer()).toBeUndefined();
+  });
+  it("AE114: window 90 is clamped to 60 (cacheMinutes 60)", async () => {
+    expect(await windowFor(90, 60)).toBe(60);
+  });
+  it("AE114: window 60 with cacheMinutes 15 is clamped to 15", async () => {
+    expect(await windowFor(60, 15)).toBe(15);
+  });
+  it("AE114: no window uses the configured cacheMinutes (5)", async () => {
+    expect(await windowFor(undefined, 5)).toBe(5);
+  });
+  it("AE114: cacheMinutes 0 caches nothing even when the answer says 60", async () => {
+    expect(await windowFor(60, 0)).toBeNull();
+  });
+  it("AE114: 'Don't remember' (0) caches nothing", async () => {
+    expect(await windowFor(0, 60)).toBeNull();
+  });
+  it("AE114: a non-numeric or negative window never exceeds the cap", async () => {
+    expect(await windowFor("999", 15)).toBe(15);
+  });
+});

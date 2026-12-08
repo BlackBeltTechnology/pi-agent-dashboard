@@ -33,6 +33,28 @@ export interface GrantPromptHostProps {
   store?: GrantPromptStore;
   /** Server's prompted pending entries; `null` = unavailable (skip reconcile). */
   loadPending?: () => Promise<GrantRequestMessage[] | null>;
+  /** The session's own folder for a prompt (relative to its project when inside it), for the body sentence. */
+  sessionFolderFor?: (prompt: GrantRequestMessage) => string | undefined;
+}
+
+/** Filesystem denials of one project root (same plane, action and mode) are ONE prompt; others stand alone. */
+function groupOf(queue: readonly GrantRequestMessage[]): GrantRequestMessage[] {
+  const first = queue[0];
+  if (!first) return [];
+  if (first.plane !== "filesystem" || !first.groupRoot) return [first];
+  return queue.filter(
+    (q) => q.plane === first.plane && q.action === first.action && q.groupRoot === first.groupRoot && q.copy.mode === first.copy.mode,
+  );
+}
+
+/** True when `rung` is the prompt's own subject or one of its offered ladder rungs. */
+function coversRung(p: GrantRequestMessage, rung: string): boolean {
+  return p.subject === rung || (p.copy.ladder ?? []).some((r) => r.subject === rung);
+}
+
+/** An allow-always for a joined member (not the lead) the chosen rung does not cover. */
+function skipsRung(p: GrantRequestMessage, lead: GrantRequestMessage, verdict: string, rung: string): boolean {
+  return verdict === "allow-always" && p !== lead && !coversRung(p, rung);
 }
 
 /** Prompted pending entries from the Access API, as `grant_request` frames. */
@@ -62,6 +84,7 @@ export function GrantPromptHost({
   ws,
   store = grantPromptStore,
   loadPending = loadPromptedPending,
+  sessionFolderFor,
 }: GrantPromptHostProps) {
   const queue = useSyncExternalStore(store.subscribe, store.getQueue);
   const [now, setNow] = useState(() => Date.now());
@@ -108,25 +131,36 @@ export function GrantPromptHost({
     return () => clearInterval(id);
   }, [open, store]);
 
-  const current = queue[0];
+  const group = groupOf(queue);
+  const current = group[0];
   if (!current) return null;
 
   return (
     <GrantPromptDialog
-      key={current.promptId}
+      key={group.map((g) => g.promptId).join("|")}
       prompt={current}
+      joined={group.slice(1)}
+      sessionFolder={sessionFolderFor?.(current)}
       now={now}
-      queued={queue.length - 1}
+      queued={queue.length - group.length}
       onAnswer={(verdict, subject, piTrust) => {
-        if (!store.claim(current.promptId)) return;
-        send({
-          type: "grant_response",
-          promptId: current.promptId,
-          plane: current.plane,
-          subject,
-          verdict,
-          ...(piTrust === undefined ? {} : { piTrust }),
-        });
+        // Each joined denial is answered on its own (never widening: the server re-checks every
+        // answer against that entry's own offered rungs; an uncovered one stays pending).
+        for (const p of group) {
+          // allow-always writes the chosen rung: a joined denial whose own ladder lacks it stays queued
+          // (the server would leave it pending too) and re-prompts as its own prompt.
+          if (skipsRung(p, current, verdict, subject)) continue;
+          if (!store.claim(p.promptId)) continue;
+          const own = p === current || verdict === "allow-always" ? subject : p.subject;
+          send({
+            type: "grant_response",
+            promptId: p.promptId,
+            plane: p.plane,
+            subject: own,
+            verdict,
+            ...(piTrust === undefined ? {} : { piTrust }),
+          });
+        }
         notifyAccessGrantsChanged(); // transcript links re-resolve against the new grants (rich-chat-links D2)
       }}
     />

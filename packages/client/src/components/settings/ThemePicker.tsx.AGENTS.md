@@ -1,0 +1,3 @@
+# ThemePicker.tsx — index
+
+Appearance dropdown: row-1 `HEADER_ICON_BTN` trigger (`mdiBrightness6`, testid `theme-picker-trigger`, `aria-label` Appearance) + 300 px `@container` panel (`usePopoverFlip`, `estimatedWidth` 300): "Mode" heading + segmented `<ThemeToggle />` (stays open on mode click), "Palette" heading + scrolling `grid-cols-2 @max-[239.98px]:grid-cols-1` grid (`theme-palette-grid`) of `theme-option-<id>` buttons (`aria-pressed`, 18×14 split swatch of resolved-mode `--bg-primary`\|`--accent-blue`, selected-chip active row, no check glyph); palette click closes + focuses trigger; keyboard open focuses pressed mode button; Escape closes + focuses trigger. See change: declutter-sidebar-header, polish-sidebar-header-controls.

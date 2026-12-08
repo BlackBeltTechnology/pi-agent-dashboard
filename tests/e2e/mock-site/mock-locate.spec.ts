@@ -9,12 +9,19 @@
  */
 
 import { expect, type Frame, type FrameLocator, type Page, test } from "@playwright/test";
-import { DASH_LOCATE_MOCK, LOCATE_MOCK, PILLS_MOCK, RING_LAB_MOCK, readMarker, STAGE_MOCK } from "./fixture.js";
+import { DASH_LOCATE_MOCK, FIXTURE_MOCK, LOCATE_MOCK, PILLS_MOCK, RING_LAB_MOCK, readMarker, SCRIPTED_MOCK, STAGE_MOCK } from "./fixture.js";
 
 const url = (h = "") => `${readMarker().url}/${h ? `#${h}` : ""}`;
 const ready = async (page: Page) => { await expect(page.locator(".mk-frame").first()).toBeVisible(); await page.waitForTimeout(300); };
-/** The pane document of an isolated pane (scrolled near so a lazy iframe mounts). */
+/** Scripted panes load only on Play (redesign-settings-ux-and-onboarding): start one. */
+const play = async (page: Page, spec: string) => {
+  await page.locator(`[data-mk-play="${spec}"]`).scrollIntoViewIfNeeded();
+  await page.locator(`[data-mk-play="${spec}"]`).click();
+};
+const phone = (page: Page) => page.getByRole("button", { name: "Phone", exact: true }).click();
+/** The pane document of an isolated pane (started with Play; scripted panes only exist then). */
 async function paneFrame(page: Page, spec: string): Promise<Frame> {
+  if (await page.locator(`[data-mk-play="${spec}"]`).count()) await play(page, spec);
   await page.locator(`[id="r-${spec}"]`).first().scrollIntoViewIfNeeded();
   const h = await page.locator(`iframe[data-pane="${spec}"]`).elementHandle({ timeout: 20_000 });
   const f = (await h!.contentFrame())!;
@@ -243,6 +250,7 @@ for (const [col, k] of [[1456, 1], [1100, 1], [900, 0.818]] as const) {
     const fit = page.locator(`[id="r-${LOCATE_MOCK}/locate"] .mk-locate-fit`);
     expect(await fit.evaluate((e) => { const cs = getComputedStyle(e); return e.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); })).toBe(col);
     const iframe = page.locator(`iframe[data-pane="${LOC}"]`);
+    await play(page, LOC);
     await expect(iframe).toHaveAttribute("data-mk-stage", "done", { timeout: 20_000 });
     expect(await iframe.evaluate((e) => e.clientWidth)).toBe(1100);
     const scale = await iframe.evaluate((e) => e.getBoundingClientRect().width / (e as HTMLElement).offsetWidth);
@@ -256,7 +264,8 @@ for (const [col, k] of [[1456, 1], [1100, 1], [900, 0.818]] as const) {
 test("Locate renders first, frame refs and frame count unchanged, Locate card first (E9)", async ({ page }) => {
   await page.goto(url(LOCATE_MOCK)); await ready(page);
   const ids = await page.$$eval("section.mk-change article.mk-frame", (es) => es.map((e) => e.id));
-  expect(ids).toEqual([`r-${LOCATE_MOCK}/locate`, `r-${LOCATE_MOCK}/locate-phone`, `r-${LOCATE_MOCK}/1`, `r-${LOCATE_MOCK}/2`]);
+  expect(ids).toEqual([`r-${LOCATE_MOCK}/locate`, `r-${LOCATE_MOCK}/1`, `r-${LOCATE_MOCK}/2`]); // one Locate frame (Desktop / Phone switch)
+  await expect(page.locator(`[id="r-${LOCATE_MOCK}/locate-phone"]`)).toHaveCount(1);
   await expect(page.locator(`a.mk-item[href="#${LOCATE_MOCK}"]`)).toContainText("2 frames");
   const first = page.locator(".mk-ov-card").first();
   await expect(first).toContainText("Locate");
@@ -268,6 +277,7 @@ test("Locate renders first, frame refs and frame count unchanged, Locate card fi
 test("phone Locate runs in a real 375px pane (E10)", async ({ page }) => {
   await page.goto(url(LOCATE_MOCK)); await ready(page);
   const spec = `${LOCATE_MOCK}/locate-phone/proposed`;
+  await phone(page);
   const f = await paneFrame(page, spec);
   expect(await page.locator(`iframe[data-pane="${spec}"]`).evaluate((e) => e.clientWidth)).toBe(375);
   await expect.poll(() => f.evaluate(() => document.body.className)).toContain("mk-pane-phone");
@@ -278,6 +288,7 @@ test("phone Locate keeps its 375px layout in a column narrower than the pane (E1
   await page.setViewportSize({ width: 600, height: 900 }); // column 232px
   await page.goto(url(LOCATE_MOCK)); await ready(page);
   const spec = `${LOCATE_MOCK}/locate-phone/proposed`;
+  await phone(page);
   const f = await paneFrame(page, spec);
   const fr = page.locator(`iframe[data-pane="${spec}"]`);
   expect(await fr.evaluate((e) => e.clientWidth)).toBe(375);
@@ -285,21 +296,15 @@ test("phone Locate keeps its 375px layout in a column narrower than the pane (E1
   expect(await fr.evaluate((e) => e.getBoundingClientRect().width / (e as HTMLElement).offsetWidth)).toBeLessThan(1);
 });
 
-test("reduced motion: one paused pane per Locate step at page size, the last with the spotlight (F9)", async ({ page }) => {
+test("reduced motion: one Locate pane behind its overlay, no per-step panes (F27)", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1268, height: 900 });
   await page.goto(url(LOCATE_MOCK)); await ready(page);
-  for (let k = 1; k <= 4; k++) await expect(page.locator(`[id="r-${LOC}/step-${k}"]`)).toHaveCount(1);
-  await expect(page.locator(`[id="r-${LOC}/step-5"]`)).toHaveCount(0);
-  const f4 = await paneFrame(page, `${LOC}/step-4`);
-  const fr = page.locator(`iframe[data-pane="${LOC}/step-4"]`);
-  expect(await fr.evaluate((e) => e.clientWidth)).toBe(1100);
-  expect(await fr.evaluate((e) => e.getBoundingClientRect().width / (e as HTMLElement).offsetWidth)).toBeLessThan(1);
-  await expect(f4.locator(".mk-spot")).toHaveCount(1, { timeout: 15_000 });
-  await expect(f4.locator(".mk-spot-label")).toHaveText("You are here: question node");
-  const f3 = await paneFrame(page, `${LOC}/step-3`);
-  await expect(f3.locator("[data-testid=part]")).toHaveCount(1, { timeout: 15_000 });
-  await expect(f3.locator(".mk-spot")).toHaveCount(0);
+  await expect(page.locator(`[data-mk-play="${LOC}"]`)).toBeVisible();
+  await expect(page.locator("article.mk-locate .mk-play-ov")).toHaveCount(1);
+  await expect(page.locator(`[id="r-${LOCATE_MOCK}/locate"] iframe`)).toHaveCount(0);
+  await page.waitForTimeout(1500);
+  await expect(page.locator(`[id="r-${LOCATE_MOCK}/locate"] iframe`)).toHaveCount(0);
 });
 
 test("the Locate walk plays: captions 1/N..N/N, final spotlight, loop counted (F10, F11)", async ({ page }) => {
@@ -316,8 +321,7 @@ test("the Locate walk plays: captions 1/N..N/N, final spotlight, loop counted (F
   }
   expect([...seen].filter((c) => /^\d\/4$/.test(c)).sort()).toEqual(["1/4", "2/4", "3/4", "4/4"]);
   await expect(f.locator(".mk-spot-label")).toHaveText("You are here: question node");
-  await page.locator(`[data-pane-health="${LOC}"] button`, { hasText: "Pause" }).click(); // hold at the spot
-  await expect(page.locator(`[data-pane-health="${LOC}"]`)).toContainText(/loops: [1-9]\d* completed/, { timeout: 15_000 });
+  await expect(page.locator(`[data-pane-health="${LOC}"] .mk-seek-cap`)).toHaveText(/^4\/4\b/, { timeout: 15_000 }); // plays once, rests at the spot
   // F11: Highlights off keeps the spotlight, hides ring lines
   await highlights(page).uncheck();
   await expect.poll(() => f.evaluate(() => document.documentElement.classList.contains("mk-no-rings"))).toBe(true);
@@ -325,21 +329,12 @@ test("the Locate walk plays: captions 1/N..N/N, final spotlight, loop counted (F
   expect(await f.evaluate(() => [...document.querySelectorAll(".mk-ring-line")].every((l) => getComputedStyle(l).display === "none"))).toBe(true);
 });
 
-test("deep link to a ring inside a scaled Locate pane lands in view (F12)", async ({ page }) => {
+test("deep link to a ring inside the Locate pane lands on the pane without starting it (F12)", async ({ page }) => {
   await page.setViewportSize({ width: 1268, height: 700 });
   await page.goto(url(`${LOC}/2`));
-  const fr = page.locator(`iframe[data-pane="${LOC}"]`);
-  await expect(fr).toHaveAttribute("data-mk-stage", "done", { timeout: 20_000 });
-  const f = (await (await fr.elementHandle())!.contentFrame())!;
-  await expect.poll(() => f.evaluate(() => document.querySelector('[id$="/locate/proposed/2"]')?.classList.contains("mk-hit") ?? false), { timeout: 10_000 }).toBe(true);
-  const inView = await page.evaluate(() => {
-    const ifr = document.querySelector<HTMLIFrameElement>("iframe[data-pane$='/locate/proposed']")!;
-    const k = ifr.getBoundingClientRect().width / ifr.offsetWidth;
-    const ring = ifr.contentDocument!.querySelector<HTMLElement>(".mk-hit")!.getBoundingClientRect();
-    const top = ifr.getBoundingClientRect().top + ring.top * k, bottom = ifr.getBoundingClientRect().top + ring.bottom * k;
-    return top >= 0 && bottom <= innerHeight;
-  });
-  expect(inView).toBe(true);
+  await expect(page.locator(`[id="r-${LOC}"]`)).toBeInViewport({ timeout: 10_000 });
+  await expect(page.locator(`[id="r-${LOC}"]`)).toHaveClass(/mk-hit/);
+  await expect(page.locator(`iframe[data-pane="${LOC}"]`)).toHaveCount(0);
 });
 
 test("a search matching only a Locate caption lists the mock with its Locate pane (F13)", async ({ page }) => {
@@ -347,7 +342,7 @@ test("a search matching only a Locate caption lists the mock with its Locate pan
   await page.locator("#mk-q").fill("zanzibar");
   await expect(page.locator("section.mk-change")).toHaveCount(1);
   await expect(page.locator(`section.mk-change[data-mk-locate-checked="${LOCATE_MOCK}"]`)).toHaveCount(1);
-  await expect(page.locator(`[id="r-${LOC}"] iframe[data-pane="${LOC}"]`)).toHaveCount(1);
+  await expect(page.locator(`[id="r-${LOC}"] [data-mk-play="${LOC}"]`)).toHaveCount(1);
   await expect(page.locator(`[id="r-${LOCATE_MOCK}/1"]`)).toHaveCount(0);
 });
 
@@ -367,6 +362,7 @@ test("a mock without Locate shows NO LOCATE in the problem list, sidebar and tit
 test("dashboard Locate: real sidebar with 3 sessions; clicking one shows its view with the part (E14)", async ({ page }) => {
   await page.setViewportSize({ width: 1824, height: 1000 });
   await page.goto(url(`${DASH_LOCATE_MOCK}/locate`));
+  await play(page, `${DASH_LOCATE_MOCK}/locate/proposed`);
   const p = pane(page, `${DASH_LOCATE_MOCK}/locate/proposed`);
   await expect(p.locator("[data-testid=locate-sidebar] [data-session-card]")).toHaveCount(3, { timeout: 30_000 });
   await expect(p.locator("[data-testid=locate-session-view] [data-testid=flow-dashboard]")).toBeVisible({ timeout: 30_000 });
@@ -376,6 +372,7 @@ test("dashboard Locate: real sidebar with 3 sessions; clicking one shows its vie
 test("dashboard phone Locate: clicking a session row slides MobileShell to depth 1 (E15)", async ({ page }) => {
   await page.goto(url(`${DASH_LOCATE_MOCK}/locate-phone`));
   const spec = `${DASH_LOCATE_MOCK}/locate-phone/proposed`;
+  await play(page, spec);
   await expect(page.locator(`iframe[data-pane="${spec}"]`)).toHaveAttribute("data-mk-stage", "done", { timeout: 30_000 });
   const f = await paneFrame(page, spec);
   const depths = new Set<string>();
@@ -432,3 +429,78 @@ test("ring line keeps first paint within +5% (P2)", async ({ page }) => {
   expect(Math.min(...on, ...off)).toBeGreaterThan(0);
   expect(median(on)).toBeLessThanOrEqual(median(off) * 1.05);
 });
+
+// ---------------------------------------------------------------- one Locate, references, animated steps (redesign-settings-ux-and-onboarding)
+
+test("F22: a play:true steps frame is stopped behind its overlay, then plays once to the last step (Replay)", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto(url(`${FIXTURE_MOCK}/3`)); await ready(page);
+  const box = page.locator(`[id="r-${FIXTURE_MOCK}/3/proposed"]`);
+  const on = box.locator(".mk-scene.on");
+  await expect(box.locator(".mk-play-ov")).toBeVisible();
+  await expect(on).toContainText("scene one");
+  await page.waitForTimeout(6000);
+  await expect(on).toContainText("scene one"); // no advance without Play
+  await box.locator(".mk-play-ov").click();
+  await expect(on).toContainText("scene two", { timeout: 10_000 });
+  await expect(box.locator(".mk-pp")).toHaveText("Replay", { timeout: 10_000 });
+  await page.waitForTimeout(3000);
+  await expect(on).toContainText("scene two"); // once
+});
+
+test("F23: a phone play:true steps frame mounts exactly one step iframe, the shown one", async ({ page }) => {
+  await page.goto(url(`${FIXTURE_MOCK}/6`)); await ready(page);
+  const box = page.locator(`[id="r-${FIXTURE_MOCK}/6/proposed"]`);
+  await box.locator(".mk-play-ov").click();
+  await expect(box.locator("iframe")).toHaveCount(1);
+  await expect(box.locator(".mk-scene.on iframe")).toHaveAttribute("src", new RegExp(encodeURIComponent("/step-2")), { timeout: 10_000 });
+  await expect(box.locator("iframe")).toHaveCount(1);
+});
+
+test("F24: one Locate frame with a Desktop / Phone switch, one L overview card (+ phone), two frames in the sidebar", async ({ page }) => {
+  await page.goto(url(LOCATE_MOCK)); await ready(page);
+  await expect(page.locator("article.mk-locate")).toHaveCount(1);
+  const sw = page.getByRole("group", { name: "Locate view" });
+  await expect(sw.getByRole("button", { name: "Desktop" })).toHaveAttribute("aria-pressed", "true");
+  await expect(sw.getByRole("button", { name: "Phone" })).toHaveAttribute("aria-pressed", "false");
+  const cards = page.locator(".mk-ov-card").filter({ has: page.locator(".mk-ov-n", { hasText: /^L$/ }) });
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toContainText("+ phone");
+  await expect(page.locator(`a.mk-item[href="#${LOCATE_MOCK}"]`)).toContainText("2 frames");
+});
+
+test("F25: a step reference scrolls to and flashes its step-bar segment without starting the pane", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 700 });
+  const spec = `${SCRIPTED_MOCK}/5/proposed`;
+  await page.goto(url(`${spec}/step-3`));
+  const seg = page.locator(`[id="r-${spec}/step-3"]`);
+  await expect(seg).toBeInViewport({ timeout: 10_000 });
+  await expect(seg).toHaveClass(/mk-hit/);
+  await expect(page.locator(`iframe[data-pane="${spec}"]`)).toHaveCount(0);
+});
+
+test("F26: a locate-phone step reference selects Phone and flashes the phone walk's segment", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 700 });
+  const spec = `${LOCATE_MOCK}/locate-phone/proposed`;
+  await page.goto(url(`${spec}/step-2`));
+  await expect(page.getByRole("button", { name: "Phone", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const seg = page.locator(`[id="r-${spec}/step-2"]`);
+  await expect(seg).toBeInViewport({ timeout: 10_000 });
+  await expect(seg).toHaveClass(/mk-hit/);
+  // a later hashchange to the desktop Locate flips back
+  await page.evaluate((id) => { location.hash = `${id}/locate`; }, LOCATE_MOCK);
+  await expect(page.getByRole("button", { name: "Desktop" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("F13: switching Locate to Phone unmounts the desktop pane and re-arms the overlay (bar 0/N)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(url(LOCATE_MOCK)); await ready(page);
+  await play(page, LOC);
+  await expect(page.locator(`iframe[data-pane="${LOC}"]`)).toHaveCount(1);
+  await phone(page);
+  const ph = `${LOCATE_MOCK}/locate-phone/proposed`;
+  await expect(page.locator(`iframe[data-pane="${LOC}"]`)).toHaveCount(0);
+  await expect(page.locator(`[data-mk-play="${ph}"]`)).toBeVisible();
+  await expect(page.locator(`[data-pane-health="${ph}"] .mk-seek-cap`)).toHaveText("0/2");
+});
+

@@ -249,7 +249,7 @@ describe("SudoCredentialDialog — focus trap + a11y (S53)", () => {
     expect(document.activeElement).toBe(field());
 
     const focusables = Array.from(
-      dialog.querySelectorAll<HTMLElement>('button:not([disabled]),input:not([disabled]),[tabindex]:not([tabindex="-1"])'),
+      dialog.querySelectorAll<HTMLElement>('button:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])'),
     );
     expect(focusables.length).toBeGreaterThanOrEqual(3);
     const last = focusables[focusables.length - 1]!;

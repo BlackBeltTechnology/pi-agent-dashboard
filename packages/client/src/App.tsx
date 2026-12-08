@@ -13,9 +13,12 @@ import { ComposerDockHost } from "./components/chat/ComposerDockHost.js";
 import { useDockAccordion } from "./components/chat/composer-dock-model.js";
 import { useBtwSurface } from "./components/chat/useBtwSurface.js";
 import { ConnectionStatusBanner } from "./components/connectivity/ConnectionStatusBanner.js";
+import { LockoutScreen } from "./components/connectivity/LockoutScreen.js";
 import type { AccessItem } from "./components/connectivity/ServerSelector.js";
 import { ServerSelector } from "./components/connectivity/ServerSelector.js";
-import { DirectorySettings, type DirectorySettingsPage } from "./components/DirectorySettings/DirectorySettings.js";
+import type { DirectorySettingsPage } from "./components/DirectorySettings/DirectorySettings.js";
+import { buildFolderSettingsActions } from "./components/DirectorySettings/folder-actions.js";
+import { LazyDirectorySettings as DirectorySettings } from "./components/DirectorySettings/LazyDirectorySettings.js";
 import { SessionDiffProvider } from "./components/diff/SessionDiffContext.js";
 import { FolderEditorView } from "./components/folder/FolderEditorView.js";
 import { FolderSplitProvider } from "./components/folder/FolderSplitProvider.js";
@@ -92,7 +95,6 @@ import { composerLiveness, isComposerWorking } from "./lib/chat/composer-livenes
 import { applyPromptTimeout, carryInteractiveRequests, createInitialState, deriveBannerState, reduceEvent, resolveInteractiveRequest, type SessionState } from "./lib/chat/event-reducer.js";
 import { nextBackfillRange } from "./lib/chat/history-gap.js";
 import { refreshChat } from "./lib/chat/refresh-chat.js";
-import { createProjectAndPin } from "./lib/create-project.js";
 import { currentModelState } from "./lib/current-model-state.js";
 import { maybeAutoInitWorktreeOnSpawn } from "./lib/git/auto-init-worktree.js";
 import { resolveWorktreeAvailability } from "./lib/git/folder-worktree-availability.js";
@@ -230,6 +232,7 @@ import { ErrorBoundary } from "./components/primitives/ErrorBoundary.js";
 import { SearchableSelectDialog, type SelectOption } from "./components/primitives/SearchableSelectDialog.js";
 import { SessionNotFound } from "./components/session/SessionNotFound.js";
 import { FirstLaunchDisplayModal, shouldShowFirstLaunch } from "./components/settings/FirstLaunchDisplayModal.js";
+import { publishSetupEnv } from "./components/setup/setup-env-store.js";
 import { EmbedExit, EmbedHome } from "./components/shell/EmbedExit.js";
 import type { ToolContext } from "./components/tool-renderers/index.js";
 import { makeToolContext } from "./components/tool-renderers/make-tool-context.js";
@@ -239,7 +242,6 @@ import { useEmbedMode } from "./hooks/useEmbedMode.js";
 import { useEndedSessionComposer } from "./hooks/useEndedSessionComposer.js";
 import { useOpenSpecActions } from "./hooks/useOpenSpecActions.js";
 import { usePendingPromptTimeout } from "./hooks/usePendingPromptTimeout.js";
-import { useProvidersReady } from "./hooks/useProvidersReady.js";
 import { type PendingSpawnEntry, useSessionActions } from "./hooks/useSessionActions.js";
 import { useCanonicalRouteUrl, useSessionRouteResolution, useVanishedRedirect } from "./hooks/useSessionRouteResolution.js";
 import { useViewDispatcher } from "./hooks/useViewDispatcher.js";
@@ -585,6 +587,7 @@ export default function App() {
   // to the dashboard root. See change: plugin-settings-pages (design D2).
   const [settingsMatch] = useRoute("/settings/:page?/:sub?");
   const [tunnelSetupMatch] = useRoute("/tunnel-setup");
+  const [setupRouteMatch] = useRoute("/setup");
   // Shell-owned overlay routes (overlay-url-routing).
   const [openspecPreviewRouteMatch, openspecPreviewParams] = useRoute("/folder/:encodedCwd/openspec/:changeName/:artifactId");
   // `archive` is the CLI's archive dir, never a change name: those URLs belong to
@@ -598,7 +601,7 @@ export default function App() {
   // Directory Settings page — depth-1 detail surface that mirrors global
   // /settings (NOT a depth-2 overlay). See change:
   // directory-settings-page-and-scoped-md-editing.
-  const [folderSettingsMatch, folderSettingsParams] = useRoute("/folder/:encodedCwd/settings/:page?");
+  const [folderSettingsMatch, folderSettingsParams] = useRoute<{ encodedCwd: string; page?: string; sub?: string }>("/folder/:encodedCwd/settings/:page?/:sub?");
   // `/view` overlay routes (change: render-file-previews).
   const [fileViewMatch, fileViewParams] = useRoute("/folder/:encodedCwd/view");
   const [urlViewMatch] = useRoute("/pi-view");
@@ -625,12 +628,25 @@ export default function App() {
   const specsCwd = specsMatch && specsParams ? decodeFolderPath(specsParams.encodedCwd) : null;
   const piResourcesCwd = piResourcesMatch && piResourcesParams ? decodeFolderPath(piResourcesParams.encodedCwd) : null;
   const folderSettingsCwd = folderSettingsMatch && folderSettingsParams ? decodeFolderPath(folderSettingsParams.encodedCwd) : null;
-  const VALID_FOLDER_SETTINGS_PAGES = ["instructions", "add-ons", "cards", "skills", "agents", "extensions", "prompts", "themes"] as const;
+  const VALID_FOLDER_SETTINGS_PAGES = ["add-ons", "library", "session-cards", "agent-instructions", "folder-access", "instructions", "cards", "skills", "agents", "extensions", "prompts", "themes"] as const;
   const folderSettingsPageRaw = folderSettingsMatch ? folderSettingsParams?.page : undefined;
   const folderSettingsPage: DirectorySettingsPage =
     folderSettingsPageRaw && (VALID_FOLDER_SETTINGS_PAGES as readonly string[]).includes(folderSettingsPageRaw)
       ? (folderSettingsPageRaw as DirectorySettingsPage)
       : "add-ons";
+  const folderSettingsSub = folderSettingsMatch ? folderSettingsParams?.sub ?? null : null;
+  // What Folder settings' "Folder" section runs (Pin / Remove from sidebar / Project setup / Refresh). See change: redesign-settings-ux-and-onboarding (16.3).
+  const folderActionsFor = (cwd: string) => buildFolderSettingsActions(cwd, {
+    sessions: sessions.values(),
+    pinnedDirectories,
+    workspaces,
+    send: (msg) => send(msg),
+    onPin: (dirPath) => { setPinnedDirectories((prev) => prev.includes(dirPath) ? prev : [...prev, dirPath]); send({ type: "pin_directory", path: dirPath }); },
+    onUnpin: (dirPath) => { setPinnedDirectories((prev) => prev.filter((p) => p !== dirPath)); send({ type: "unpin_directory", path: dirPath }); },
+    onRemoveFromWorkspace: (id, path) => send({ type: "remove_folder_from_workspace", id, path }),
+    onShutdown: handleShutdownSession,
+    onSpawnSession: handleSpawnSession,
+  });
   const editorFile = editorMatch ? fileViewSearch.get("file") : null;
   // `/view <url>` deep-link param (mutually exclusive with `file`; `file` wins).
   // See change: open-view-command-in-editor-pane (D1/D6).
@@ -927,7 +943,6 @@ export default function App() {
   // snapshot, synced via `card_sections_updated`. Server-authoritative.
   const [cardSections, setCardSections] = useState<CardSectionPrefs>({});
   const [pinDialogOpen, setPinDialogOpen] = useState(false);
-  const providersReady = useProvidersReady();
   const [terminals, setTerminals] = useState<Map<string, TerminalSession>>(new Map());
   const pendingTerminalCwdRef = useRef<string | null>(null);
   const lastCreatedTerminalIdRef = useRef<string | null>(null);
@@ -2628,6 +2643,10 @@ export default function App() {
         <DirectorySettings
           cwd={folderSettingsCwd}
           page={folderSettingsPage}
+          sub={folderSettingsSub}
+          groupByPrefs={groupByPrefs}
+          onSetFolderGroupBy={(path, mode) => send({ type: "set_folder_group_by", path, mode })}
+          folderActions={folderActionsFor(folderSettingsCwd)}
           onBack={goBack}
         />
       ) : !frozen && openspecPreviewMatch && openspecPreviewCwd && openspecPreviewParams ? (
@@ -2963,6 +2982,22 @@ export default function App() {
 
   const allSessionsList = useMemo(() => Array.from(sessions.values()), [sessions]);
 
+  // The setup flow (start page, Settings "Get started") reads pinned / workspace folders and the Add
+  // folder write path from here. See change: redesign-settings-ux-and-onboarding (task 17.2).
+  useEffect(() => {
+    const workspaceFolders = workspaces.flatMap((w) => w.folders);
+    publishSetupEnv({
+      pinned: pinnedDirectories,
+      workspaceFolderCount: workspaceFolders.length,
+      firstFolder: pinnedDirectories[0] ?? workspaceFolders[0],
+      pinFolder: (dirPath, piTrust) => {
+        setPinnedDirectories((prev) => (prev.includes(dirPath) ? prev : [...prev, dirPath]));
+        send({ type: "pin_directory", path: dirPath, piTrust });
+      },
+      startSession: (cwd) => handleSpawnSession(cwd),
+    });
+  }, [pinnedDirectories, workspaces, send, handleSpawnSession]);
+
   // Bare `/folder/:encodedCwd` directory home page (design D2).
   // Rendered in BOTH the desktop and mobile chains. No eligibility guard: any
   // groupable cwd renders. See change: add-directory-home-page,
@@ -2980,6 +3015,7 @@ export default function App() {
         onPin={(dirPath, piTrust) => {
           setPinnedDirectories((prev) => (prev.includes(dirPath) ? prev : [...prev, dirPath]));
           send({ type: "pin_directory", path: dirPath, piTrust });
+          showToast(`Added ${dirPath.replace(/\/+$/, "").split("/").pop() || dirPath}. ${piTrust ? "pi is trusted there." : "pi is not trusted there."}`, "success");
         }}
         onAddFolderToWorkspace={(id, path, piTrust) => send({ type: "add_folder_to_workspace", id, path, piTrust })}
         onCreateWorkspace={(name) => send({ type: "create_workspace", name })}
@@ -3069,8 +3105,16 @@ export default function App() {
       <PiResourceFileRoute filePath={filePath} title={title} onBack={goBack} />
     ),
     renderPiResourcesRedirect: (cwd) => <Redirect to={buildFolderSettingsUrl(cwd, "add-ons")} replace />,
-    renderFolderSettings: (cwd, page) => (
-      <DirectorySettings cwd={cwd} page={page} onBack={goBack} />
+    renderFolderSettings: (cwd, page, sub) => (
+      <DirectorySettings
+        cwd={cwd}
+        page={page}
+        sub={sub}
+        groupByPrefs={groupByPrefs}
+        onSetFolderGroupBy={(path, mode) => send({ type: "set_folder_group_by", path, mode })}
+        folderActions={folderActionsFor(cwd)}
+        onBack={goBack}
+      />
     ),
     renderOpenSpecPreview: (cwd, changeName, artifactId) => (
       <OpenSpecPreview
@@ -3106,18 +3150,8 @@ export default function App() {
     // Embed: desktop shows the embed home in the content area; the mobile list
     // panel already shows it, so the (off-screen) detail panel renders nothing
     // rather than a second copy.
-    renderLanding: () => embed ? (isMobile ? null : <EmbedHome navigate={navigate} />) : (
-      <LandingPage
-        providersReady={providersReady.ready}
-        anthropicAuthenticated={providersReady.anthropicAuthenticated}
-        onCreateProject={(name) => createProjectAndPin(name, { send, setPinned: setPinnedDirectories })}
-        pinnedCount={pinnedDirectories.length}
-        sessionsCount={sessions.size}
-        firstPinnedCwd={pinnedDirectories[0] ?? null}
-        onOpenPinDialog={() => setPinDialogOpen(true)}
-        onSpawnSession={handleSpawnSession}
-        navigate={navigate}
-      />
+    renderLanding: (frozen) => embed ? (isMobile ? null : <EmbedHome navigate={navigate} />) : (
+      <LandingPage navigate={navigate} frozen={frozen} />
     ),
   };
 
@@ -3177,7 +3211,14 @@ export default function App() {
   // Access-grant dialog (S1/S2): one instance, mounted in BOTH returns like
   // `firstLaunchModal`. Also owns the prompt capability's lifecycle.
   // See change: add-access-grant-dialog.
-  const grantPromptHost = <GrantPromptHost onMessage={onMessage} send={send} ws={ws} />;
+  // The session's own folder for the prompt body: the one session whose cwd lies in the denied project.
+  const sessionFolderFor = (p: { groupRoot?: string; subject: string }): string | undefined => {
+    const root = p.groupRoot ?? p.subject;
+    const cwds = [...new Set([...sessions.values()].map((x) => x.cwd).filter((c): c is string => typeof c === "string" && (c === root || c.startsWith(`${root}/`))))];
+    if (cwds.length !== 1) return undefined;
+    return cwds[0] === root ? "the project folder" : cwds[0].slice(root.length + 1);
+  };
+  const grantPromptHost = <GrantPromptHost onMessage={onMessage} send={send} ws={ws} sessionFolderFor={sessionFolderFor} />;
   // Provisioning dialog: beside the grant host (which owns the capability).
   // See change: add-access-provisioning.
   const provisionPromptHost = (
@@ -3314,6 +3355,12 @@ export default function App() {
     </ApiContext.Provider>
   );
 
+  // Strict default: a browser without local proof gets one full-page instruction, not the app shell.
+  // See change: redesign-settings-ux-and-onboarding (task 13.4).
+  if (networkDenied?.reason === "local_proof_required") {
+    return apiProvider(<LockoutScreen expired={networkDenied.expired === true} unlocked={networkDenied.unlocked === true} />);
+  }
+
   // Mobile: two-step full-screen navigation
   if (isMobile) {
     // A `presentation: "page"` claim renders full-viewport OUTSIDE the two-panel
@@ -3333,6 +3380,7 @@ export default function App() {
       hasSettingsRoute: !!settingsMatch,
       hasFolderSettingsRoute: !!folderSettingsMatch,
       hasTunnelRoute: !!tunnelSetupMatch,
+      hasSetupRoute: !!setupRouteMatch,
       hasOverlayRoute: hasShellOverlayRoute,
       hasPiResourceRoute: hasPiResourceRouteFlag,
       ...(pluginOverlayMatched && pluginOverlayPresentation === "content" && pluginOverlayDepth
@@ -3618,10 +3666,15 @@ export default function App() {
             onDismiss={dismissOverlay}
             ariaLabel="Folder settings"
             testId="folder-settings-overlay"
+            opaqueBackdrop
           >
             <DirectorySettings
               cwd={folderSettingsCwd}
               page={folderSettingsPage}
+              sub={folderSettingsSub}
+              groupByPrefs={groupByPrefs}
+              onSetFolderGroupBy={(path, mode) => send({ type: "set_folder_group_by", path, mode })}
+              folderActions={folderActionsFor(folderSettingsCwd)}
               onBack={dismissOverlay}
             />
           </RouteBackedOverlay>
@@ -3674,6 +3727,7 @@ export default function App() {
             onDismiss={dismissOverlay}
             ariaLabel="Settings"
             testId="settings-overlay"
+            frame="window"
           >
             <SettingsPanel availableModels={(() => {
           const seen = new Set<string>();

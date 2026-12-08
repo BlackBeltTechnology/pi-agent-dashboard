@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from "react";
-import { getTheme, CSS_VAR_KEYS } from "../lib/theme/themes.js";
+import { useCallback, useEffect, useState } from "react";
+import { CSS_VAR_KEYS, getTheme } from "../lib/theme/themes.js";
 
 export type ThemePreference = "system" | "light" | "dark";
 export type ResolvedTheme = "light" | "dark";
@@ -25,7 +25,7 @@ function readThemeName(): string {
 
 function getSystemTheme(): ResolvedTheme {
   if (typeof window === "undefined") return "dark";
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return window.matchMedia?.("(prefers-color-scheme: dark)")?.matches ? "dark" : "light";
 }
 
 function resolveTheme(pref: ThemePreference): ResolvedTheme {
@@ -102,7 +102,8 @@ export function useTheme(): ThemeState {
   // Listen for OS theme changes when in system mode
   useEffect(() => {
     if (preference !== "system") return;
-    const mql = window.matchMedia("(prefers-color-scheme: dark)");
+    const mql = window.matchMedia?.("(prefers-color-scheme: dark)");
+    if (!mql) return;
     const handler = () => {
       const r = resolveTheme("system");
       setResolved(r);

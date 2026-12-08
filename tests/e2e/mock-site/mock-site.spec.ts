@@ -10,7 +10,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { DASH_LOCATE_MOCK, FIXTURE_MOCK, GUARD_MOCK, LOCATE_MOCK, PILLS_MOCK, REPO_ROOT, RING_LAB_MOCK, readMarker, SCRIPTED_MOCK, SOLID_MOCK, STAGE_MOCK, STEP_MOCK } from "./fixture.js";
+import { DASH_LOCATE_MOCK, FIXTURE_MOCK, GUARD_MOCK, LOCATE_MOCK, PILLS_MOCK, PLAYER_MOCK, REPO_ROOT, RING_LAB_MOCK, readMarker, SCRIPTED_MOCK, SOLID_MOCK, STAGE_MOCK, STEP_MOCK, THUMB_MOCK } from "./fixture.js";
 
 const M = () => readMarker();
 const url = (h = "") => `${M().url}/${h ? `#${h}` : ""}`;
@@ -25,6 +25,16 @@ const isoPane = async (page: Page, spec: string) => {
   return page.frameLocator(`iframe[data-pane="${spec}"]`);
 };
 const health = (page: Page, spec: string) => page.locator(`[data-pane-health="${spec}"]`);
+/** Scripted panes load only on Play (redesign-settings-ux-and-onboarding): start one and wait for its pane document. */
+const play = async (page: Page, spec: string) => {
+  await page.locator(`[id="r-${spec}"]`).scrollIntoViewIfNeeded();
+  await page.locator(`[data-mk-play="${spec}"]`).click();
+  await expect(page.locator(`iframe[data-pane="${spec}"]`)).toHaveCount(1);
+};
+/** The step bar label `k/N caption`. */
+const label = (page: Page, spec: string) => health(page, spec).locator(".mk-seek-cap");
+/** Label of a pane that ran to its end (`N/N …`). */
+const AT_END = /^(\d+)\/\1\b/;
 const PKG = path.join(REPO_ROOT, "packages/mockup-loop");
 
 test.beforeEach(() => reset());
@@ -322,13 +332,15 @@ test("deep link to a step scrolls + highlights it (U3)", async ({ page }) => {
   await expect(step).toBeInViewport();
 });
 
-test("animated steps advance and stop on Pause (U4)", async ({ page }) => {
+test("animated steps stay on step one until Play, then advance once and rest on the last (U4)", async ({ page }) => {
   await page.goto(url(FIXTURE_MOCK)); await ready(page);
   const player = page.locator(`[id="r-${FIXTURE_MOCK}/3"] .mk-player`);
-  await expect(player.locator(".mk-scene.on")).toHaveCount(1);
   await expect(player.locator(".mk-scene.on")).toHaveText("scene one");
-  await expect(player.locator(".mk-scene.on")).toHaveText("scene two", { timeout: 4000 });
-  await player.getByRole("button", { name: "Pause" }).click();
+  await page.waitForTimeout(3000);
+  await expect(player.locator(".mk-scene.on")).toHaveText("scene one"); // no autoplay
+  await player.getByRole("button", { name: "Play animation" }).click();
+  await expect(player.locator(".mk-scene.on")).toHaveText("scene two", { timeout: 5000 });
+  await expect(player.getByRole("button", { name: "Replay" })).toBeVisible({ timeout: 5000 });
   await page.waitForTimeout(3000);
   await expect(player.locator(".mk-scene.on")).toHaveText("scene two");
 });
@@ -390,7 +402,7 @@ test("no mocks shows the empty state (U11)", async ({ page }) => {
   const mockups = path.join(M().root, "mockups");
   const aside = path.join(M().root, "aside");
   fs.mkdirSync(aside, { recursive: true });
-  const all = [PILLS_MOCK, FIXTURE_MOCK, SCRIPTED_MOCK, SOLID_MOCK, STAGE_MOCK, GUARD_MOCK, STEP_MOCK, RING_LAB_MOCK, LOCATE_MOCK, DASH_LOCATE_MOCK];
+  const all = [PILLS_MOCK, FIXTURE_MOCK, SCRIPTED_MOCK, SOLID_MOCK, STAGE_MOCK, GUARD_MOCK, STEP_MOCK, RING_LAB_MOCK, LOCATE_MOCK, DASH_LOCATE_MOCK, PLAYER_MOCK, THUMB_MOCK];
   for (const id of all) fs.renameSync(path.join(mockups, id), path.join(aside, id));
   try {
     await page.waitForTimeout(1500);
@@ -426,19 +438,21 @@ test("unsupported framework: page error, other mocks render (F1)", async ({ page
 
 test("fixture + script frame renders real components in same-origin iframes (F2)", async ({ page }) => {
   await page.goto(url(`${PILLS_MOCK}/4`)); await ready(page);
+  await play(page, `${PILLS_MOCK}/4/proposed`);
   const f = await isoPane(page, `${PILLS_MOCK}/4/proposed`);
   await expect(f.locator("text=/no longer exists|Re-linked/").first()).toBeVisible({ timeout: 15_000 });
   const el = await page.locator(`iframe[data-pane="${PILLS_MOCK}/4/proposed"]`).elementHandle();
   const frame = (await el!.contentFrame())!;
   expect(new URL(frame.url()).origin).toBe(new URL(page.url()).origin);
-  await expect(health(page, `${PILLS_MOCK}/4/proposed`)).toContainText(/loops: [1-9]\d* completed, 0 failed/, { timeout: 20_000 });
+  await expect(label(page, `${PILLS_MOCK}/4/proposed`)).toHaveText(AT_END, { timeout: 30_000 });
+  await expect(health(page, `${PILLS_MOCK}/4/proposed`).locator(".mk-health-err")).toHaveCount(0);
 });
 
 test("bounded waits: late target passes; missing / slow targets fail naming the step (E11)", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 3000 }); // all on screen: off-screen scripted panes hold after their pre-measure
+  await page.setViewportSize({ width: 1440, height: 3000 }); // all on screen: a pane that leaves the screen is unmounted
   await page.goto(url(`${S}/1`)); await ready(page);
-  for (const n of [1, 2, 3]) await isoPane(page, `${S}/${n}/proposed`);
-  await expect(health(page, `${S}/1/proposed`)).toContainText("loops: 1 completed, 0 failed", { timeout: 15_000 });
+  for (const n of [1, 2, 3]) await play(page, `${S}/${n}/proposed`);
+  await expect(label(page, `${S}/1/proposed`)).toHaveText(/^1\/1 click late/, { timeout: 15_000 });
   await expect(health(page, `${S}/2/proposed`)).toContainText('Step 1/1 "click never" failed: no element matches `never` within 4000 ms', { timeout: 15_000 });
   await expect(health(page, `${S}/3/proposed`)).toContainText('Step 1/1 "click slow" failed: no element matches `slow` within 1000 ms', { timeout: 15_000 });
   await expect((await isoPane(page, `${S}/2/proposed`)).locator(".mk-caption.mk-cap-err")).toContainText("`never`");
@@ -446,26 +460,30 @@ test("bounded waits: late target passes; missing / slow targets fail naming the 
 
 test("unless skips a step whose goal holds; a failed expect names the step (E12)", async ({ page }) => {
   await page.goto(url(`${S}/4`)); await ready(page);
+  await play(page, `${S}/4/proposed`);
   const f = await isoPane(page, `${S}/4/proposed`);
   await expect(health(page, `${S}/4/proposed`)).toContainText('Step 2/2 "expect the impossible" failed: expect `nope` did not hold within 500 ms', { timeout: 15_000 });
   await expect(f.getByTestId("raw-clicks")).toHaveText("clicks: 0");
 });
 
-test("stateful fixtures: panes isolated, pointer aims before the click, captions per step, loops reset (F3, F8, F9)", async ({ page }) => {
+test("stateful fixtures: panes isolated, pointer aims before the click, captions per step, Replay resets the data (F3, F8, F9)", async ({ page }) => {
   await page.goto(url(`${S}/5`)); await ready(page);
+  const spec = `${S}/5/proposed`;
+  await play(page, spec);
   const cur = await isoPane(page, `${S}/5/current`);
-  const pro = await isoPane(page, `${S}/5/proposed`);
+  const pro = await isoPane(page, spec);
   const cap = pro.locator(".mk-caption");
   for (const t of ["1/3 Toggle the flag", "2/3 Flag is on", "3/3 Hover the toggle"]) await expect(cap).toHaveText(t, { timeout: 15_000 });
   await expect(pro.locator("[data-flag=on]")).toHaveCount(1);
   await expect(cur.locator("[data-flag=off]")).toHaveCount(1);
   await expect(pro.getByTestId("aim")).toHaveText("on-target");
   await expect(pro.locator(".mk-cursor")).toHaveCSS("pointer-events", "none");
-  // loop 2 starts from the original fixture data (else its "toggle → on" expect fails).
-  // Off-screen scripted panes pause, and panes above resize as they load: keep this one on screen.
-  const onScreen = () => page.locator(`[id="r-${S}/5/proposed"]`).scrollIntoViewIfNeeded();
-  await expect.poll(async () => { await onScreen(); return pro.locator("[data-flag=off]").count(); }, { timeout: 15_000 }).toBe(1);
-  await expect.poll(async () => { await onScreen(); return health(page, `${S}/5/proposed`).textContent(); }, { timeout: 30_000 }).toMatch(/loops: ([2-9]|\d{2,}) completed, 0 failed/);
+  // Replay starts from the original fixture data (else its "toggle → on" expect fails).
+  await expect(label(page, spec)).toHaveText(AT_END);
+  await health(page, spec).locator(".mk-pp").click();
+  await expect(label(page, spec)).toHaveText(AT_END, { timeout: 30_000 });
+  await expect(pro.locator("[data-flag=on]")).toHaveCount(1);
+  await expect(health(page, spec).locator(".mk-health-err")).toHaveCount(0);
   await expect(cur.locator("[data-flag=off]")).toHaveCount(1);
 });
 
@@ -483,30 +501,27 @@ test("unfixtured request: 501 in the pane, listed once as a missing fixture (F5)
 });
 
 test("two scripted frames run together without crossing over (F7)", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 3000 }); // both on screen: off-screen scripted panes pause
+  await page.setViewportSize({ width: 1440, height: 3000 }); // both on screen: a pane that leaves the screen is unmounted
   await page.goto(url(`${S}/5`)); await ready(page);
+  await play(page, `${S}/5/proposed`);
+  await play(page, `${S}/8/proposed`);
   const a = await isoPane(page, `${S}/5/proposed`);
   const b = await isoPane(page, `${S}/8/proposed`);
-  await expect(health(page, `${S}/8/proposed`)).toContainText(/loops: [1-9]\d* completed, 0 failed/, { timeout: 20_000 });
-  await expect(health(page, `${S}/5/proposed`)).toContainText(/loops: [1-9]\d* completed, 0 failed/, { timeout: 20_000 });
-  await expect(b.getByTestId("name")).toHaveValue(/^(|h|he|hel|hell|hello)$/);
+  await expect(label(page, `${S}/8/proposed`)).toHaveText(AT_END, { timeout: 30_000 });
+  await expect(label(page, `${S}/5/proposed`)).toHaveText(AT_END, { timeout: 30_000 });
+  await expect(b.getByTestId("name")).toHaveValue("hello");
   await expect(a.locator("input")).toHaveCount(0);
 });
 
-test("reduced motion: one live pane per step, paused after it; step ref scrolls + flashes (F10)", async ({ browser }) => {
+test("reduced motion: a step reference scrolls + flashes the step-bar segment, no pane per step (F10)", async ({ browser }) => {
   const ctx = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   await page.goto(url(`${S}/9/proposed/step-2`));
-  const step2 = page.locator(`[id="r-${S}/9/proposed/step-2"]`);
-  await expect(step2).toHaveClass(/mk-hit/);
-  await expect(step2).toBeInViewport();
+  const seg = page.locator(`[id="r-${S}/9/proposed/step-2"]`);
+  await expect(seg).toHaveClass(/mk-hit/);
+  await expect(seg).toBeInViewport();
   await expect(page.locator(`[id^="r-${S}/9/proposed/step-"]`)).toHaveCount(3);
-  await expect(page.locator(`[id="r-${S}/9/proposed"] .mk-step-l`)).toHaveText(["9a one", "9b two", "9c three"]);
-  for (const k of [1, 2, 3]) {
-    const f = await isoPane(page, `${S}/9/proposed/step-${k}`);
-    await expect(f.getByTestId("count")).toHaveText(`count: ${k}`, { timeout: 15_000 });
-    await expect(f.locator(".mk-cursor")).toHaveCount(0);
-  }
+  await expect(page.locator(`iframe[data-pane^="${S}/9/"]`)).toHaveCount(0);
   await ctx.close();
 });
 

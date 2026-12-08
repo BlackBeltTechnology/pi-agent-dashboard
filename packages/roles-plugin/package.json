@@ -64,11 +64,10 @@
         "slot": "settings-section",
         "component": "BuiltInRolesSettings",
         "module": "./src/RolesSettingsSection.tsx",
-        "tab": "general",
-        "nav": {
-          "group": "models",
-          "label": "Model roles",
-          "description": "Pick which model answers each @role. Agents, flows and skills ask for a role, not a model — changing it here re-routes them everywhere."
+        "placement": {
+          "kind": "embed",
+          "page": "default-model",
+          "title": "Roles"
         }
       }
     ],

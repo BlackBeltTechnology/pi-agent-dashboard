@@ -53,8 +53,8 @@ const SURFACES: readonly string[] = [
   join(CLIENT, "settings", "vault", "vault-ui.tsx"),
   join(CLIENT, "settings", "vault", "OperateRequiredCallout.tsx"),
 ];
-/** `SettingsPanel.tsx` is in scope for its rail block only (the rest holds pre-existing literals). */
-const SETTINGS_PANEL = join(CLIENT, "settings", "SettingsPanel.tsx");
+/** The settings rail (`shell/SettingsRail.tsx`) is in scope, whole file (the pages hold pre-existing literals). */
+const SETTINGS_PANEL = join(CLIENT, "settings", "shell", "SettingsRail.tsx");
 const BOARD = join(CLIENT, "openspec", "OpenSpecBoardView.tsx");
 
 /** One regex shared by spec, design D7 and this test. */
@@ -124,13 +124,11 @@ function boardRegions(src: string): Array<[number, number]> {
   ];
 }
 
-/** The `<nav data-testid="settings-nav-rail">` block of SettingsPanel.tsx, up to the page content. */
+/** The whole of `shell/SettingsRail.tsx` (it holds the `<nav data-testid="settings-nav-rail">` and its recipes). */
 function railRegion(src: string): [number, number] {
-  const start = src.indexOf('data-testid="settings-nav-rail"');
-  const end = src.indexOf("{/* Page content.", start);
-  expect(start, "SettingsPanel settings-nav-rail marker").toBeGreaterThan(0);
-  expect(end, "SettingsPanel page-content marker").toBeGreaterThan(start);
-  return [start, end];
+  const marker = src.indexOf('data-testid="settings-nav-rail"');
+  expect(marker, "SettingsRail settings-nav-rail marker").toBeGreaterThan(0);
+  return [0, src.length];
 }
 
 function allLiterals(): Lit[] {
@@ -191,7 +189,7 @@ describe("aligned action surfaces — source gates", () => {
     const mutated = panel.replace('data-testid="settings-nav-rail"', 'data-testid="settings-nav-rail" data-x="bg-amber-400"');
     const [rs, re] = railRegion(mutated);
     const hits = colourHits(literals(SETTINGS_PANEL, mutated, rs, re));
-    expect(hits.join("\n")).toContain("SettingsPanel.tsx");
+    expect(hits.join("\n")).toContain("SettingsRail.tsx");
     expect(hits.join("\n")).toContain("bg-amber-400");
   });
 

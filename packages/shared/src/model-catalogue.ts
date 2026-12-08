@@ -21,6 +21,7 @@ import type { ModelInfo } from "./types.js";
 export interface CatalogueModelRow {
   id: string;
   provider: string;
+  name?: string;
   reasoning?: boolean;
   input?: string[];
   contextWindow?: number;
@@ -47,6 +48,7 @@ export function catalogueRowToModelInfo(row: CatalogueModelRow): ModelInfo {
   return {
     provider: row.provider,
     id,
+    ...(row.name ? { name: row.name } : {}),
     ...(row.reasoning != null ? { reasoning: row.reasoning } : {}),
     ...(row.input ? { vision: row.input.includes("image") } : {}),
     ...(row.contextWindow != null ? { contextWindow: row.contextWindow } : {}),

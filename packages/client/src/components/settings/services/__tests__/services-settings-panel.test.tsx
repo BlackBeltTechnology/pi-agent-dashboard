@@ -97,11 +97,11 @@ describe("E32 — settings registry and route parse", () => {
     expect(screen.getByTestId("services-list-page")).toBeTruthy();
   });
 
-  it("/settings/runtimes/x renders the runtimes page and ignores the segment", async () => {
+  it("/settings/runtimes/x redirects to the Runtimes tab of Services and ignores the segment", async () => {
     mount("/settings/runtimes/x");
     expect(await screen.findByTestId("runtimes-page")).toBeTruthy();
     expect(screen.queryByTestId("service-detail")).toBeNull();
-    expect(window.location.pathname).toBe("/settings/runtimes/x");
+    expect(window.location.pathname).toBe("/settings/services/runtimes");
   });
 
   it("folder settings never host the services pages (source pin)", () => {
@@ -112,20 +112,23 @@ describe("E32 — settings registry and route parse", () => {
 });
 
 describe("nav group and attention indicator", () => {
-  it("the Services group sits between Network and Add-ons with All services, Runtimes", async () => {
+  it("Services sits in the Extend group after Add-ons and Library, before OpenSpec", async () => {
     mount("/settings/services");
     const rail = await screen.findByTestId("settings-nav-rail");
     const groups = [...rail.querySelectorAll("[data-testid^='settings-nav-group-label-']")].map((e) => e.textContent);
-    expect(groups.indexOf("Services")).toBe(groups.indexOf("Network") + 1);
-    expect(groups.indexOf("Add-ons")).toBe(groups.indexOf("Services") + 1);
-    const items = within(screen.getByTestId("settings-nav-group-services")).getAllByRole("button").map((b) => b.textContent);
-    expect(items).toEqual(["All services", "Runtimes"]);
+    expect(groups).toEqual(["Models", "Extend", "Workspace", "Security & access", "System", "Add-on settings"]);
+    const items = within(screen.getByTestId("settings-nav-group-extend"))
+      .getAllByRole("button")
+      .map((b) => b.querySelector("span.truncate")?.textContent);
+    expect(items).toEqual(["Add-ons", "Library", "Services", "OpenSpec"]);
   });
 
   it("E34 the nav item carries an indicator with a text alternative while a service needs attention", async () => {
     mount("/settings/services", [makeService({ id: "a", state: "failed" }), makeService({ id: "b", state: "unavailable", reason: "image-absent" }), makeService({ id: "c", state: "healthy" })]);
     const mark = await screen.findByTestId("nav-services-attention");
-    expect(mark.textContent).toMatch(/2 services need attention/);
+    expect(mark.textContent).toBe("2 need attention");
+    const button = mark.closest("button") as HTMLElement;
+    expect(document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent).toBe("2 services need attention");
     cleanup();
     mount("/settings/services", [makeService({ state: "healthy" })]);
     await screen.findByTestId("service-row-docling");

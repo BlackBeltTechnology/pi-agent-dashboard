@@ -10,11 +10,13 @@ import { mdiAlertCircleOutline, mdiPlus } from "@mdi/js";
 import { useEffect, useState } from "react";
 import type { UseServices } from "../../../hooks/useServices.js";
 import { t as i18nT } from "../../../lib/i18n/i18n.js";
+import { runVerb } from "../../../lib/services/services-api.js";
 import { groupLabel, groupServices, untilText, whySentence } from "../../../lib/services/services-model.js";
-import { BUTTON_CLASS, Callout, HELP_CLASS, PRIMARY_BUTTON_CLASS, VIcon } from "../vault/vault-ui.js";
+import { BTN, BTN_PRIMARY, HelpTip, ItemRow, Section } from "../kit/index.js";
+import { Callout, HELP_CLASS, VIcon } from "../vault/vault-ui.js";
 import { AddServiceDialog } from "./AddServiceDialog.js";
 import { PruneDialog } from "./ServiceDialogs.js";
-import { Chip, ServicesOperateCallout, StatePill } from "./services-ui.js";
+import { ServicesOperateCallout, StatePill } from "./services-ui.js";
 
 /** Re-render once a second while `active` (the retry countdown) — display only, no request. */
 export function useTicker(active: boolean): number {
@@ -27,67 +29,56 @@ export function useTicker(active: boolean): number {
   return now;
 }
 
-function ServiceRow({ s, now, onOpen }: { s: ServiceStatus; now: number; onOpen: () => void }) {
+/** Start / Stop / Retry for the states that have one; none while a start or stop is in flight. */
+const VERB: Record<string, { verb: "start" | "stop" | "retry"; label: string } | undefined> = {
+  running: { verb: "stop", label: "Stop" },
+  stopped: { verb: "start", label: "Start" },
+  failed: { verb: "retry", label: "Retry" },
+};
+
+function ServiceRow({ s, now, canOperate, onOpen, onVerb }: { s: ServiceStatus; now: number; canOperate: boolean; onOpen: () => void; onVerb: (verb: "start" | "stop" | "retry") => void }) {
   const why = whySentence(s);
   const endpoints = Object.entries(s.endpoints ?? {});
+  const verb = VERB[s.state];
+  const facts = [
+    endpoints.map(([name, url]) => `${name} ${url}`).join(", "),
+    s.leases > 0 ? i18nT("services.leaseCount", { n: s.leases }, "{n} in use") : "",
+    s.pinned ? i18nT("services.pinned", undefined, "Pinned") : "",
+    s.exposure === "all-interfaces" ? i18nT("services.exposed", undefined, "Reachable from the network") : "",
+    s.updateAvailable ? i18nT("services.updateAvailable", undefined, "Update available") : "",
+    s.restartRequired ? i18nT("services.restartRequired", undefined, "Restart to apply") : "",
+  ].filter(Boolean).join(". ");
   return (
-    <li>
-      <button
-        type="button"
-        onClick={onOpen}
-        data-testid={`service-row-${s.id}`}
-        data-state={s.state}
-        className="focus-ring w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] p-3 text-left hover:bg-[var(--bg-hover)] max-sm:min-h-[44px]"
-      >
-        <span className="flex flex-wrap items-center gap-2">
-          <span className="font-semibold text-[var(--text-primary)]">{s.id}</span>
-          <StatePill state={s.state} interactive />
-          {s.mode && <Chip>{s.mode}</Chip>}
-          {s.driver && <Chip>{s.driver}</Chip>}
-          {s.pinned && <Chip testId="service-pinned">{i18nT("services.pinned", undefined, "Pinned")}</Chip>}
-          {s.updateAvailable && (
-            <Chip tone="blue" testId="service-update-badge">
-              {i18nT("services.updateAvailable", undefined, "Update available")}
-            </Chip>
+    <li data-state={s.state}>
+      <ItemRow
+        testId={`service-row-${s.id}`}
+        title={s.id}
+        meta={[s.mode, s.driver].filter(Boolean).join(" · ") || undefined}
+        status={<StatePill state={s.state} />}
+        help={facts || undefined}
+        action={verb ? (
+          <button type="button" className={`${BTN} disabled:opacity-50`} disabled={!canOperate} onClick={() => onVerb(verb.verb)} data-testid={`service-verb-${s.id}`}>
+            {i18nT(`services.verb.${verb.verb}`, undefined, verb.label)}
+          </button>
+        ) : undefined}
+        menu={[
+          { label: i18nT("services.menu.details", undefined, "Details"), onSelect: onOpen },
+          { label: i18nT("services.menu.logs", undefined, "Logs"), onSelect: onOpen },
+          { label: i18nT("services.menu.secrets", undefined, "Secrets"), onSelect: onOpen },
+        ]}
+      />
+      {why && (
+        <span className="mt-1 block pl-1 text-[13px] text-[var(--text-primary)]" data-testid={`service-why-${s.id}`}>
+          {why}
+          {s.state === "failed" && s.retryAt && (
+            <>
+              {" "}
+              {i18nT("services.nextRetry", undefined, "Next automatic retry")} <span data-testid="service-retry-countdown">{untilText(s.retryAt, now)}</span>.
+            </>
           )}
-          {s.restartRequired && (
-            <Chip tone="orange" testId="service-restart-badge">
-              {i18nT("services.restartRequired", undefined, "Restart to apply")}
-            </Chip>
-          )}
-          {s.exposure === "all-interfaces" && (
-            <Chip tone="orange" testId="service-exposure-badge">
-              {i18nT("services.exposed", undefined, "Reachable from the network")}
-            </Chip>
-          )}
-          {s.leases > 0 && (
-            <span className={HELP_CLASS} data-testid="service-leases">
-              {i18nT("services.leaseCount", { n: s.leases }, "{n} in use")}
-            </span>
-          )}
+          {s.hint && <span className={`${HELP_CLASS} block`}>{s.hint}</span>}
         </span>
-        {endpoints.length > 0 && (
-          <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-[var(--text-secondary)]">
-            {endpoints.map(([name, url]) => (
-              <span key={name}>
-                <Chip>{name}</Chip> <span className="font-mono">{url}</span>
-              </span>
-            ))}
-          </span>
-        )}
-        {why && (
-          <span className="mt-1 block text-sm text-[var(--text-primary)]" data-testid={`service-why-${s.id}`}>
-            {why}
-            {s.state === "failed" && s.retryAt && (
-              <>
-                {" "}
-                {i18nT("services.nextRetry", undefined, "Next automatic retry")} <span data-testid="service-retry-countdown">{untilText(s.retryAt, now)}</span>.
-              </>
-            )}
-            {s.hint && <span className={`${HELP_CLASS} block`}>{s.hint}</span>}
-          </span>
-        )}
-      </button>
+      )}
     </li>
   );
 }
@@ -111,19 +102,20 @@ export function ServicesListPage({
 
   return (
     <div className="space-y-4" data-testid="services-list-page">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className={`${HELP_CLASS} m-0 max-w-[60ch]`}>
-          {i18nT("services.list.lead", undefined, "Shared services such as document converters that dashboard add-ons use. The dashboard starts them on demand and stops them when idle.")}
-        </p>
-        <div className="flex gap-2">
-          <button type="button" className={BUTTON_CLASS} disabled={!canOperate} onClick={() => setPruning(true)} data-testid="services-prune-open">
-            {i18nT("services.prune.open", undefined, "Clean up leftovers")}
-          </button>
-          <button type="button" className={PRIMARY_BUTTON_CLASS} disabled={!canOperate} onClick={() => setAdding(true)} data-testid="services-add-open">
+      <div className="flex items-center gap-1.5">
+        {(list?.services.length ?? 0) > 0 && (
+          <button type="button" className={BTN_PRIMARY} disabled={!canOperate} onClick={() => setAdding(true)} data-testid="services-add-open">
             <VIcon path={mdiPlus} size={0.6} />
             {i18nT("services.add.open", undefined, "Add service")}
           </button>
-        </div>
+        )}
+        <span className="flex-1" />
+        <button type="button" className="focus-ring rounded text-[13px] font-semibold text-[var(--tint-blue-fg)] disabled:opacity-50" disabled={!canOperate} onClick={() => setPruning(true)} data-testid="services-prune-open">
+          {i18nT("services.prune.open", undefined, "Clean up leftovers")}
+        </button>
+        <HelpTip label={i18nT("services.prune.open", undefined, "Clean up leftovers")} align="right">
+          {i18nT("services.prune.help", undefined, "Stops helpers that no add-on uses any more.")}
+        </HelpTip>
       </div>
 
       {list && !canOperate && (
@@ -166,26 +158,40 @@ export function ServicesListPage({
       )}
 
       {list && !list.definitionsCorrupt && list.services.length === 0 && (
-        <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] p-4" data-testid="services-empty">
-          <h3 className="m-0 text-sm font-semibold text-[var(--text-primary)]">{i18nT("services.empty.title", undefined, "No services yet")}</h3>
-          <p className={`${HELP_CLASS} mt-1`}>
-            {i18nT("services.empty.body", undefined, "Add one from a package that offers it, or paste a definition. On the command line:")}{" "}
-            <code className="font-mono">pi-dashboard service add &lt;id&gt;</code>
-          </p>
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-[var(--border-secondary)] p-4" data-testid="services-empty">
+          <span className="flex items-center gap-1 text-[13px] text-[var(--text-primary)]">
+            {i18nT("services.empty.title", undefined, "No services yet")}
+            <HelpTip label={i18nT("services.empty.title", undefined, "No services yet")}>
+              {i18nT("services.empty.body", undefined, "Nothing you have installed needs a helper program right now. To add one by hand, choose Add service, or run")}{" "}
+              <code className="font-mono">pi-dashboard service add &lt;id&gt;</code> {i18nT("services.empty.inTerminal", undefined, "in a terminal.")}
+            </HelpTip>
+          </span>
+          <span className="flex-1" />
+          <button type="button" className={BTN_PRIMARY} disabled={!canOperate} onClick={() => setAdding(true)} data-testid="services-add-open">
+            <VIcon path={mdiPlus} size={0.6} />
+            {i18nT("services.add.open", undefined, "Add service")}
+          </button>
         </div>
       )}
 
       {groups.map(({ group, services: rows }) => (
-        <section key={group} aria-labelledby={`services-group-${group}`} data-testid={`services-group-${group}`}>
-          <h3 id={`services-group-${group}`} className="m-0 mb-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-            {groupLabel(group)} <span data-testid={`services-group-count-${group}`}>({rows.length})</span>
-          </h3>
-          <ul className="m-0 list-none space-y-2 p-0">
-            {rows.map((s) => (
-              <ServiceRow key={s.id} s={s} now={now} onOpen={() => navigate(`/settings/services/${encodeURIComponent(s.id)}`)} />
-            ))}
-          </ul>
-        </section>
+        <div key={group} data-testid={`services-group-${group}`}>
+          <Section title={`${groupLabel(group)} (${rows.length})`}>
+            <ul className="m-0 list-none space-y-1 p-0">
+              {rows.map((s) => (
+                <ServiceRow
+                  key={s.id}
+                  s={s}
+                  now={now}
+                  canOperate={canOperate}
+                  onOpen={() => navigate(`/settings/services/${encodeURIComponent(s.id)}`)}
+                  onVerb={(v) => void runVerb(s.id, v).then(() => services.refetch())}
+                />
+              ))}
+            </ul>
+          </Section>
+          <span hidden data-testid={`services-group-count-${group}`}>{rows.length}</span>
+        </div>
       ))}
 
       {adding && (

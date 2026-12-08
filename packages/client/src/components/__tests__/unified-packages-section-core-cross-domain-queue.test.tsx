@@ -62,6 +62,14 @@ function jsonResponse(payload: any, status = 200): Response {
 		headers: { "Content-Type": "application/json" },
 	});
 }
+/**
+ * Add-ons core rows keep Update inside the ⋮ menu (mock `settings-add-ons`),
+ * so open the menu before reaching the action. Called OUTSIDE `act` so the
+ * open flushes; a click inside `act` would batch the open past the read.
+ */
+function openRowMenu(rowTestId: string) {
+	if (!screen.queryByTestId(`${rowTestId}-update`)) fireEvent.click(screen.getByTestId(`${rowTestId}-menu`));
+}
 
 beforeEach(() => {
 	packageQueue.__resetForTests();
@@ -126,6 +134,7 @@ describe("UnifiedPackagesSection — cross-domain queueing", () => {
 		await waitFor(() => expect(screen.getByTestId(extTestId)).toBeTruthy());
 
 		// 1. Start the pi-core update — its POST stays pending.
+		openRowMenu(`pi-core-row-${PI}`);
 		await act(async () => {
 			fireEvent.click(screen.getByTestId(`pi-core-row-${PI}-update`));
 			await flush();

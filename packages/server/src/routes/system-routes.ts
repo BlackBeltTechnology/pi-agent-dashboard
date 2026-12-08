@@ -14,7 +14,7 @@ import type { ServerToBrowserMessage } from "@blackbelt-technology/pi-dashboard-
 import type { BridgeLoadSource, PluginStatus } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/plugin-status.js";
 import { parseLaunchSource } from "@blackbelt-technology/pi-dashboard-shared/dashboard-starter.js";
 import { ELECTRON_RESTART_EXIT_CODE, restartsViaElectron } from "@blackbelt-technology/pi-dashboard-shared/electron-restart.js";
-import { LOCAL_PROOF_REQUIRED } from "@blackbelt-technology/pi-dashboard-shared/local-proof-signal.js";
+import { LOCAL_PROOF_EXPIRED, LOCAL_PROOF_REQUIRED } from "@blackbelt-technology/pi-dashboard-shared/local-proof-signal.js";
 import { GENERIC_NETWORK_DENIED_HINT, type HealthNetworkAccessField, NETWORK_NOT_ALLOWED } from "@blackbelt-technology/pi-dashboard-shared/network-denial-signal.js";
 import { ToolResolver, whichSync } from "@blackbelt-technology/pi-dashboard-shared/platform/binary-lookup.js";
 import { getGitSourceReadout } from "@blackbelt-technology/pi-dashboard-shared/platform/git-source.js";
@@ -32,7 +32,7 @@ import {
   sameReachability,
 } from "../auth/bind-reachability-service.js";
 import type { CspReportsSnapshot } from "../auth/csp-report-store.js";
-import type { LocalTrustContext } from "../auth/local-proof.js";
+import { isLocalProofCookieExpired, LOCAL_PROOF_COOKIE, type LocalTrustContext, readCookie } from "../auth/local-proof.js";
 import { canDiscloseAccessPosture, localhostGuard, loopbackCoveringEntries, needsLocalProof } from "../auth/localhost-guard.js";
 import { networkOnlySnapshot } from "../auth/network-trust-telemetry.js";
 import { getRegistryError } from "../auth/provider-auth-registry.js";
@@ -204,6 +204,13 @@ export function toHealthPlugins(statuses: readonly PluginStatus[]): PluginStatus
  *
  * See change: fix-pi-flows-end-to-end (Group 2, task 2.4).
  */
+/** Does this (already refused) caller present an idle-expired proof cookie? Display-only. */
+function localProofExpired(request: { headers: unknown }, ctx: LocalTrustContext | undefined): boolean {
+  if (!ctx) return false;
+  const cookie = readCookie(request.headers as Record<string, unknown>, LOCAL_PROOF_COOKIE);
+  return isLocalProofCookieExpired(cookie, ctx);
+}
+
 function enrichWithBridgeSource(statuses: PluginStatus[]): PluginStatus[] {
   let settings: unknown = null;
   try {
@@ -1276,7 +1283,9 @@ export function registerSystemRoutes(
       // A bare-loopback caller the strict default refuses for want of proof is told so (the
       // remedy is `pi-dashboard open`). Absent for every other caller. See change:
       // close-container-loopback-impersonation (D3).
-      ...(needsLocalProof(request, deps.localTrust) ? { localProof: LOCAL_PROOF_REQUIRED } : networkAccessField(request)),
+      ...(needsLocalProof(request, deps.localTrust)
+        ? { localProof: localProofExpired(request, deps.localTrust) ? LOCAL_PROOF_EXPIRED : LOCAL_PROOF_REQUIRED }
+        : networkAccessField(request)),
       ...(tlsStatus ? { tls: tlsStatus } : {}),
       // Loopback-trusted-entry posture (additive; null unless disclosable).
       // See change: fix-trusted-network-tunnel-bypass (D3).

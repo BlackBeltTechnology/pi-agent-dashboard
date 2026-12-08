@@ -3,7 +3,7 @@
 // `settings-next.tsx`, so every settings mock searches descriptions, not just page names
 // (e.g. "qr code" -> Devices › Pair a device and Get started › Phone (optional)).
 // Moved from mock settings-search. See change: redesign-settings-ux-and-onboarding (audit F18).
-import { ADDON_PAGES, findItem, NEXT_GROUPS, type SearchHit } from "./settings-next.tsx";
+import { ADDON_PAGES, findItem, NEXT_GROUPS, type SearchHit } from "./settings-rail-data.tsx";
 
 export type FType = "toggle" | "number" | "select" | "text" | "action";
 export interface Entry {
@@ -113,7 +113,7 @@ export const INDEX: Entry[] = [
 // Search: ranked, field-level, adapted to the shared rail's SearchHit.
 // ---------------------------------------------------------------------------------------------
 const norm = (s: string) => s.toLowerCase();
-/** Lazy: settings-next imports this module, so NEXT_GROUPS is not ready at load time. */
+/** Folder pages of the rail data. */
 const folderPages = () => new Set(NEXT_GROUPS.flatMap((g) => g.items.filter((i) => i.folder).map((i) => i.id)));
 
 export function settingsSearch(query: string, scope: "global" | "folder"): SearchHit[] {
