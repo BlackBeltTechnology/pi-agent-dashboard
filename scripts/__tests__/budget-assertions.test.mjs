@@ -355,6 +355,65 @@ describe('classification: exclusions', () => {
     expect(res.findings).toHaveLength(0);
   });
 
+  // review r2 B1: timer state is taken at each READING that feeds the asserted value
+  it('E39: a value measured on the real clock stays a finding when fake timers are installed before its assertion', () => {
+    const res = analyze([
+      'it("a", () => {',
+      '  const t0 = performance.now();',
+      '  const elapsed = performance.now() - t0;',
+      '  vi.useFakeTimers();',
+      '  expect(elapsed).toBeLessThan(5);',
+      '});',
+    ]);
+    expect(res.findings.map((f) => f.line)).toEqual([5]);
+  });
+
+  it('E39: a real measurement between a restore and a reinstall is a finding', () => {
+    const res = analyze([
+      'it("a", () => {',
+      '  vi.useFakeTimers();',
+      '  vi.useRealTimers();',
+      '  const t0 = performance.now();',
+      '  const elapsed = performance.now() - t0;',
+      '  vi.useFakeTimers();',
+      '  expect(elapsed).toBeLessThan(5);',
+      '});',
+    ]);
+    expect(res.findings.map((f) => f.line)).toEqual([7]);
+  });
+
+  it('E39: an unrelated real read after the restore does not taint a value measured under the fake', () => {
+    const res = analyze([
+      'it("a", () => {',
+      '  vi.useFakeTimers();',
+      '  const t0 = performance.now();',
+      '  const elapsed = performance.now() - t0;',
+      '  vi.useRealTimers();',
+      '  const now = performance.now();',
+      '  expect(elapsed).toBeLessThan(5);',
+      '  expect(now).toBeGreaterThan(0);',
+      '});',
+    ]);
+    expect(res.findings).toHaveLength(0);
+  });
+
+  it('E39: a reading outside the case body (a recorder helper) counts as faked when the case faked that clock before the assertion', () => {
+    const res = analyze([
+      'const rec = { at: [] };',
+      'const stamp = () => rec.at.push(Date.now());',
+      'it("a", () => {',
+      '  vi.useFakeTimers({ toFake: ["Date"] });',
+      '  stamp();',
+      '  vi.useRealTimers();',
+      '  expect(rec.at[1] - rec.at[0]).toBeLessThan(5);',
+      '});',
+      'it("b", () => {',
+      '  expect(rec.at[1] - rec.at[0]).toBeLessThan(5);',
+      '});',
+    ]);
+    expect(res.findings.map((f) => f.line)).toEqual([10]);
+  });
+
   it('E39: a module-level fake stays on when an afterEach hook restores real timers', () => {
     const res = analyze([
       'beforeEach(() => vi.useFakeTimers());',

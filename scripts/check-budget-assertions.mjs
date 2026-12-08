@@ -646,22 +646,19 @@ function findReals(masked, calls) {
 }
 
 /**
- * Clocks faked for assertion `a` inside case `kase`. Order-aware within the case body: a fake installed IN the
- * case counts only after its call. A `vi.useRealTimers()` in the case body ends a fake for a clock only when the
- * case reads that clock again after it (up to the end of the assertion): values read under the fake and asserted
- * after the restore stay fake. A fake from a hook or describe stays in force for the whole case (a hook's own
+ * Clocks faked at source offset `x` of case `kase` (state at the READING). Order-aware within the case body: a
+ * fake installed IN the case counts only after its call, and a `vi.useRealTimers()` in the case body ends every
+ * fake before it. A fake from a hook or describe is in force from the case's first line (a hook's own
  * `useRealTimers`, e.g. in `afterEach`, is not in the case body).
  */
-function fakedClocksAt(a, kase, fakes, reals, masked) {
-  const real = kase ? reals.filter((r) => r.owner === kase && r.at < a.start) : [];
-  const readAfter = (clock, from) =>
-    READINGS.some((r) => r.clock === clock && new RegExp(r.re.source, "g").test(masked.slice(from, a.end)));
+function fakedAt(x, kase, fakes, reals) {
+  const lastReal = kase ? Math.max(-1, ...reals.filter((r) => r.owner === kase && r.at < x).map((r) => r.at)) : -1;
   const faked = new Set();
   for (const f of fakes) {
-    if (!(f.range[0] <= a.start && a.start < f.range[1])) continue;
-    const pos = f.owner === kase && kase ? f.at : -1; // a fake from outside the case acts before its body
-    if (pos > a.start) continue;
-    for (const c of f.clocks) if (!real.some((r) => r.at > pos && readAfter(c, r.at))) faked.add(c);
+    if (!(f.range[0] <= x && x < f.range[1])) continue;
+    const pos = kase && f.owner === kase ? f.at : -1; // a fake from outside the case acts before its body
+    if (pos > x || pos < lastReal) continue;
+    for (const c of f.clocks) faked.add(c);
   }
   return faked;
 }
@@ -1387,6 +1384,7 @@ function runFixedPoint(scope, env, depth = 0) {
   for (let changed = true, guard = 0; changed && guard < 50; guard++) {
     changed = false;
     for (const s of scope) {
+      if (env.readingsAt) env.readings = env.readingsAt(s.start);
       const t = stmtTaint(s, env, depth);
       if (!t || t.kinds.size === 0) continue;
       for (const name of s.names) {
@@ -1490,8 +1488,16 @@ function detectHits(path, text) {
     if (cands.length === 0) continue;
 
     const kase = innermost(calls, a.start, (c) => c.kind === "case");
-    const faked = fakedClocksAt(a, kase, fakes, reals, masked);
-    const readings = READINGS.filter((r) => r.clock === null || !faked.has(r.clock));
+    // Timer state is taken at each reading: a statement in the case body reads the clock as faked at its own
+    // position. One outside it (helper, mock, outer declaration) runs whenever it is called, which no static
+    // order tells, so its clock counts as faked when the case had that clock faked at any point before the
+    // assertion (`useRealTimers` ignored).
+    const inBody = (x) => kase !== null && kase.start <= x && x < kase.end;
+    const everFaked = fakedAt(a.start, kase, fakes, []);
+    const readingsAt = (x) => {
+      const faked = inBody(x) ? fakedAt(x, kase, fakes, reals) : everFaked;
+      return READINGS.filter((r) => r.clock === null || !faked.has(r.clock));
+    };
 
     // statements in scope: the case up to the assertion + shallower declarations
     // and assignments to names declared there.
@@ -1515,8 +1521,9 @@ function detectHits(path, text) {
       (s) => inCase(s) || isOuterDecl(s) || (outside(s) && !s.decl && outerDecl.has(s.names[0])),
     );
 
-    const env = { readings, tainted: new Map(), facts, file };
+    const env = { readings: readingsAt(a.start), readingsAt, tainted: new Map(), facts, file };
     runFixedPoint(scope, env);
+    env.readings = readingsAt(a.start); // the assertion's own readings
 
     // One hit per statement (the first qualifying comparison names it), but a marker is refused when ANY
     // qualifying comparison of the statement holds a duration or memory reading (a compound `a && b`).
