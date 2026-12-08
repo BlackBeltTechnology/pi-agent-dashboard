@@ -26,14 +26,30 @@ describe("B2: root resolution is not cached past its probe", () => {
     writeLesson(projectRig, "late.md", "rerootquark lesson");
 
     // outside a repository the root falls back to the cwd: `subdir/.pi/lessons` does not exist
-    expect(await lessonsCount(call(rig, {}, undefined, subdir))).toEqual({ state: "empty" });
+    const same = {}; // one session for the status and the first search (review r6 nit)
+    expect(await lessonsCount(call(rig, same, undefined, subdir))).toEqual({ state: "empty" });
     execFileSync("git", ["init", "-q", "-b", "main"], { cwd: project, env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" } });
 
-    const same = {};
     const r = await searchScope("lessons", { query: "rerootquark" }, call(rig, same, undefined, subdir));
     expect(r.outcome).toBe("ok");
     expect(r.hits.map((h) => h.path)).toEqual(["late.md"]);
     const again = await searchScope("lessons", { query: "rerootquark" }, call(rig, {}, undefined, subdir)); // a new session at the same cwd
     expect(again.hits.map((h) => h.path)).toEqual(["late.md"]);
+  });
+
+  it("review r6 B1: a git toplevel ending in whitespace keeps it (only git's newline is stripped)", async () => {
+    const parent = realpathSync(mkdtempSync(join(tmpdir(), "cm-trailing-")));
+    made.push(parent);
+    const spaced = join(parent, "repo "); // the real toplevel ends in a space
+    const trimmed = join(parent, "repo"); // the path a `.trim()` would produce: holds a different lesson
+    mkdirSync(join(spaced, "subdir"), { recursive: true });
+    mkdirSync(trimmed);
+    execFileSync("git", ["init", "-q", "-b", "main"], { cwd: spaced, env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" } });
+    writeLesson({ ...rig, root: spaced }, "spaced.md", "spacequark lesson");
+    writeLesson({ ...rig, root: trimmed }, "trimmed.md", "spacequark lesson");
+
+    const r = await searchScope("lessons", { query: "spacequark" }, call(rig, {}, undefined, join(spaced, "subdir")));
+    expect(r.outcome).toBe("ok");
+    expect(r.hits.map((h) => h.path)).toEqual(["spaced.md"]);
   });
 });
