@@ -172,6 +172,13 @@ describe("E45: the golden replay is unchanged when the option is absent", () => 
     expect(bm25.some((s) => /NOT \(root/i.test(s))).toBe(false);
     // Pinned from the pre-change engine (the same corpus and queries, before `excludePaths` existed).
     const digest = createHash("sha256").update(JSON.stringify(out, (_k, v) => (typeof v === "number" ? Number(v.toPrecision(9)) : v))).digest("hex");
+    if (digest !== "ad6d56ecae62608bc701bf4429396d41831dcfa1ca628b06d68ea101bca8402d" || process.env.E45_DIAG === "1") {
+      // TEMP diagnostic (CI-only digest mismatch): per-query short hashes + the first differing results, to diff locally.
+      const num = (_k: string, v: unknown) => (typeof v === "number" ? Number(v.toPrecision(9)) : v);
+      const per = out.map((r) => createHash("sha256").update(JSON.stringify(r, num)).digest("hex").slice(0, 8));
+      process.stderr.write(`E45DIAG per=${per.join(",")}\n`);
+      for (const i of [0, 1, 2, 100, 211]) process.stderr.write(`E45DIAG q${i}=${JSON.stringify(out[i], num).slice(0, 3000)}\n`);
+    }
     expect({ queries: QUERIES.length, digest }).toEqual({ queries: 212, digest: "ad6d56ecae62608bc701bf4429396d41831dcfa1ca628b06d68ea101bca8402d" });
     expect(JSON.stringify(replay({ excludePaths: [] }))).toBe(JSON.stringify(replay()));
   });
