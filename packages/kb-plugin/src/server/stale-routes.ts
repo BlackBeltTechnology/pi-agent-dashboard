@@ -115,15 +115,15 @@ async function startResolver(deps: StaleRouteDeps, canon: string, reservation: s
     result = await deps.spawnSession({ cwd: canon, name, scope: { skills: [deps.skillDir ?? SKILL_DIR] }, pluginRef: { [RESOLVER_REF_KEY]: { reservation } } });
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
-    logger.error(`[kb-plugin] stale resolver spawn threw cwd=${canon}: ${message}`);
+    logger.error(`[kb-plugin] stale resolver session start threw cwd=${canon}: ${message}`);
     return refuse(500, message);
   }
   if (!result.success) {
     const message = result.message ?? "the session could not be started";
-    logger.warn(`[kb-plugin] stale resolver spawn failed cwd=${canon}: ${message}`);
+    logger.warn(`[kb-plugin] stale resolver session start failed cwd=${canon}: ${message}`);
     return refuse(502, message);
   }
-  logger.info(`[kb-plugin] stale resolver spawned cwd=${canon} reservation=${reservation} rows=${rows}`);
+  logger.info(`[kb-plugin] stale resolver session started cwd=${canon} reservation=${reservation} rows=${rows}`);
   return { ok: true, body: { status: "started", reservation, name } };
 }
 

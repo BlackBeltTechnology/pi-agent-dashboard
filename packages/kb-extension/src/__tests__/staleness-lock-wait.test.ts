@@ -1,5 +1,6 @@
 // kb-extension vs a live staleness-lock holder: waiters do not steal it; acknowledgeRows gives up after 2 s.
 // See change: redesign-kb-folder-page-and-stale-resolver (test-plan #X8).
+/** @structural-pin detector false positive: the `helpers/staleness-holder.ts` literal is a child-process helper this test spawns by path; it never reads or asserts on source text (it reads only the lock and staleness files it created). */
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

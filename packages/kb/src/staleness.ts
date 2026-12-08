@@ -128,7 +128,7 @@ function readLock(lockFile: string): LockRecord | "unreadable" | null {
 
 function pidAlive(pid: number): boolean {
   try {
-    process.kill(pid, 0);
+    process.kill(pid, 0); // ban:process-kill-ok kb self-contained (no shared dep); signal 0 = liveness probe only
     return true;
   } catch (e) {
     return (e as NodeJS.ErrnoException).code === "EPERM"; // exists, not ours
