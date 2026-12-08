@@ -21,8 +21,9 @@ export interface ParsedFrontmatter {
   parseFailed: boolean; // a frontmatter block was present but a line did not parse
   /** Result of the top-level `kb:` block, when the key is present. Absent otherwise. */
   kbBlock?: KbBlockResult;
-  /** 1-based inclusive FILE-line span of the first top-level `kb:` key + its subtree (for blanking link scans). */
-  kbSpan?: { first: number; last: number };
+  /** 1-based inclusive FILE-line span of EACH top-level `kb:` key + its subtree (for blanking link/provenance
+   *  scans). One span per key, so the frontmatter between duplicate keys keeps its own links. */
+  kbSpans?: { first: number; last: number }[];
 }
 
 /** Strip a trailing `# comment`. For a quoted value, keep through the closing
@@ -63,11 +64,16 @@ function parseInlineArray(s: string): string[] {
     .filter((e) => e.length > 0);
 }
 
-/** Blank the lines of `span` (1-based inclusive) in LF-normalized text, keeping line numbers. */
-export function blankKbSpan(norm: string, span: { first: number; last: number }): string {
+/** Blank the lines of every span (1-based inclusive) in LF-normalized text, keeping line numbers. */
+function blankKbSpans(norm: string, spans: readonly { first: number; last: number }[]): string {
   const ls = norm.split("\n");
-  for (let n = span.first; n <= span.last && n <= ls.length; n++) ls[n - 1] = "";
+  for (const span of spans) for (let n = span.first; n <= span.last && n <= ls.length; n++) ls[n - 1] = "";
   return ls.join("\n");
+}
+
+/** The raw file text with its `kb:` spans blanked (BOM/CRLF-normalized), or the text unchanged when none. */
+export function textOutsideKb(text: string, spans: readonly { first: number; last: number }[] | undefined): string {
+  return spans?.length ? blankKbSpans(text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n"), spans) : text;
 }
 
 const isIndented = (line: string): boolean => /^\s/.test(line);
@@ -92,7 +98,7 @@ export function parseFrontmatter(text: string): ParsedFrontmatter {
   const fm: Record<string, FmValue> = {};
   let parseFailed = false;
   let kbBlock: KbBlockResult | undefined;
-  let kbSpan: { first: number; last: number } | undefined;
+  const kbSpans: { first: number; last: number }[] = [];
 
   for (let i = 0; i < fmLines.length; i++) {
     const line = fmLines[i];
@@ -125,7 +131,7 @@ export function parseFrontmatter(text: string): ParsedFrontmatter {
       while (sub.length && isBlank(sub[sub.length - 1])) sub.pop(); // trailing blanks are not part of the block
       if (kbBlock) kbBlock = { ok: false, code: "duplicate-kb-key", reason: "a second top-level kb: key", line: firstLine };
       else kbBlock = parseKbBlock({ rhs: rest, lines: sub, firstLine, oversize });
-      kbSpan = { first: kbSpan?.first ?? firstLine, last: i + 2 };
+      kbSpans.push({ first: firstLine, last: i + 2 });
       continue;
     }
 
@@ -161,7 +167,7 @@ export function parseFrontmatter(text: string): ParsedFrontmatter {
     fm[key] = coerceScalar(rest);
   }
 
-  return kbBlock ? { body, fm, parseFailed, kbBlock, kbSpan } : { body, fm, parseFailed };
+  return kbBlock ? { body, fm, parseFailed, kbBlock, kbSpans } : { body, fm, parseFailed };
 }
 
 // ── Structural routing (design D5): frontmatter → searchable meta + property rows

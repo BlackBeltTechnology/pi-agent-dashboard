@@ -2,7 +2,7 @@
 // Grammar: block maps, block lists (`- `) and scalars only; bounded depth / list size / bytes.
 // NEVER throws: every input returns `{ ok: boolean }`. A rejected block yields NO rows.
 // See change: add-kb-semantic-annotation-plane (design §10 D1).
-import type { KbAnnotationBlock, KbBlockErrorCode, KbBlockResult, KbEntity, KbRelation, KbSource, KbStatus } from "./types.js";
+import type { KbAnnotationBlock, KbBlockErrorCode, KbBlockResult, KbEntity, KbItemSource, KbRelation, KbSource, KbStatus } from "./types.js";
 
 const KB_BLOCK_MAX_DEPTH = 4;
 const KB_BLOCK_MAX_LIST = 500;
@@ -34,7 +34,7 @@ class Fail extends Error {
 type Scalar = string | number | boolean | null;
 type Node =
   | { kind: "scalar"; v: Scalar; line: number }
-  | { kind: "map"; entries: Map<string, { v: Node; line: number }>; line: number }
+  | { kind: "map"; entries: Map<string, { v: Node; line: number }>; line: number; indent: number; lastLine: number; dashIndent?: number }
   | { kind: "list"; items: Node[]; line: number };
 
 interface Tok {
@@ -144,7 +144,9 @@ function parseList(toks: Tok[], pos: { i: number }, indent: number, depth: numbe
     const next = toks[pos.i];
     if (next && next.indent > indent) {
       // inline content of the item (same line, virtual column) or an indented continuation
-      items.push(parseItem(toks, pos, next.indent, depth + 1, dash.line));
+      const item = parseItem(toks, pos, next.indent, depth + 1, dash.line);
+      if (item.kind === "map") item.dashIndent = indent;
+      items.push(item);
     } else items.push({ kind: "scalar", v: null, line: dash.line });
   }
   return { kind: "list", items, line };
@@ -190,7 +192,7 @@ function parseMap(toks: Tok[], pos: { i: number }, indent: number, depth: number
   }
   const bad = toks[pos.i];
   if (bad && bad.indent > indent) throw new Fail("syntax", "unexpected indentation", bad.line);
-  return { kind: "map", entries, line };
+  return { kind: "map", entries, line, indent, lastLine: toks[pos.i - 1].line };
 }
 
 // ── typed schema ─────────────────────────────────────────────────────────────
@@ -220,9 +222,16 @@ function source(e: { v: Node; line: number }): KbSource {
   return e.v.kind === "scalar" && typeof e.v.v === "string" && SOURCES.has(e.v.v) ? (e.v.v as KbSource) : schemaFail("source must be llm | human | deterministic", e.line);
 }
 
+/** The item's source span (raw lines are attached by `parseKbBlock`, which holds the subtree lines). */
+function srcOf(m: Extract<Node, { kind: "map" }>): KbItemSource | undefined {
+  return m.dashIndent === undefined ? undefined : { first: m.line, last: m.lastLine, dashIndent: m.dashIndent, keyIndent: m.indent, raw: [] };
+}
+
 function buildEntity(n: Node): KbEntity {
   const m = asMap(n, "entity");
   const out: Partial<KbEntity> = { line: m.line };
+  const src = srcOf(m);
+  if (src) out.src = src;
   const sl = m.entries.get("status")?.line;
   if (sl !== undefined) out.statusLine = sl;
   for (const [k, e] of m.entries) {
@@ -244,6 +253,8 @@ function buildEntity(n: Node): KbEntity {
 function buildRelation(n: Node): KbRelation {
   const m = asMap(n, "relation");
   const out: Partial<KbRelation> = { line: m.line };
+  const src = srcOf(m);
+  if (src) out.src = src;
   const sl = m.entries.get("status")?.line;
   if (sl !== undefined) out.statusLine = sl;
   for (const [k, e] of m.entries) {
@@ -301,7 +312,9 @@ export function parseKbBlock(input: ParseKbBlockInput): KbBlockResult {
     const pos = { i: 0 };
     const root = parseBlock(toks, pos, toks[0].indent, 1);
     if (pos.i < toks.length) throw new Fail("syntax", "unexpected trailing content", toks[pos.i].line);
-    return { ok: true, block: buildBlock(root) };
+    const block = buildBlock(root);
+    for (const it of [...block.entities, ...block.relations]) if (it.src) it.src.raw = lines.slice(it.src.first - firstLine - 1, it.src.last - firstLine);
+    return { ok: true, block };
   } catch (e) {
     if (e instanceof Fail) return { ok: false, code: e.code, reason: e.reason, line: e.line };
     return { ok: false, code: "syntax", reason: "unparsable block", line: input?.firstLine ?? 1 };

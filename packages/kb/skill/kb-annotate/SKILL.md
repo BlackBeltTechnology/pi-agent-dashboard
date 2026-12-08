@@ -28,16 +28,19 @@ only after the indexer re-validates vocabulary, tier and domain/range. **This SK
 ## Procedure
 
 1. **Dump the requests** (no model call, no file touched):
-   `kb annotate [paths…] --dump-requests /tmp/kb-requests.json`
-   Each request carries `path`, `body`, and a `prompt` that already embeds the ontology whitelist
-   (types, llm-tier predicates, aliases, stop-list). Unchanged files (content hash + ontology version) are
-   skipped, so cost scales with edits.
+   `kb annotate [paths…] --dump-requests <tmp>/kb-requests.json`
+   Each request carries `path`, `body`, `contentHash`, a `prompt` that already embeds the ontology
+   whitelist (types, llm-tier predicates, aliases, stop-list) and the answer `schema` (JSON Schema).
+   Unchanged files (content hash + ontology version) are skipped, so cost scales with edits.
+   Use a private temp dir (`mktemp -d`) for both files and delete it when done — requests hold doc bodies.
 2. **Fan out `@fast` subagents**, `annotation.batchSize` requests each, temperature 0. Give each subagent
-   the request's `prompt` + `body` verbatim and require JSON only:
-   `{"entities":[{id,type,label,confidence,primary?}],"relations":[{subject?,predicate,object,confidence}]}`.
-   Collect the answers into `/tmp/kb-candidates.json` as `{ "<request path>": <answer> }`. Do not edit,
-   re-rank or "fix" model output — the deterministic validator owns that.
-3. **Stage them**: `kb annotate [paths…] --candidates /tmp/kb-candidates.json`.
+   the request's `prompt` + `body` verbatim and require JSON only, conforming to the request's `schema`.
+   Collect the answers into `<tmp>/kb-candidates.json` as
+   `{ "<request path>": { "contentHash": "<that request's contentHash>", "answer": <model JSON> } }`.
+   Do not edit, re-rank or "fix" model output — the deterministic validator owns that. A malformed file
+   exits 2 before any write; a malformed answer or one whose `contentHash` no longer matches the file's
+   body (edited since the dump) is reported per file and left unstaged — re-dump that file.
+3. **Stage them**: `kb annotate [paths…] --candidates <tmp>/kb-candidates.json`.
    The validator normalizes aliases, drops unparsable / reserved / stop-listed / tier-invalid /
    low-confidence items, writes **every** survivor `proposed`, and mirrors unknown vocabulary into
    `review-queue.jsonl`. Read the summary line (annotated, unchanged, `skipped <n> unauthorized`,

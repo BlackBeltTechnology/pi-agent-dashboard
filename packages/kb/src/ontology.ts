@@ -165,7 +165,17 @@ export interface PromoteCheckpoint {
   /** Absolute review-queue path to dequeue from once the promotion completes (so a resume by any writer finishes it). */
   queuePath?: string;
 }
-type MetaStore = { getMeta?(k: string): string | null; deleteMeta?(k: string): void };
+type MetaStore = { getMeta?(k: string): string | null; deleteMeta?(k: string): void; setMeta?(k: string, v: string): void };
+
+/** Durable ontology GENERATION: bumped (in the same transaction) every time a promotion finalizes. A pass captures it
+ *  at its start and refuses to write a batch, or stamp a gate, once it moved — so a promotion that starts and
+ *  finishes between two batches (no checkpoint left to see) still stops an old-snapshot writer. */
+const GENERATION_KEY = "ontology:generation";
+export const readGeneration = (store: MetaStore): string | null => store.getMeta?.(GENERATION_KEY) ?? null;
+export function bumpGeneration(store: MetaStore): void {
+  const n = Number(readGeneration(store) ?? "0");
+  store.setMeta?.(GENERATION_KEY, String((Number.isFinite(n) ? n : 0) + 1));
+}
 
 export function readCheckpoint(store: MetaStore): PromoteCheckpoint | null {
   const raw = store.getMeta?.(PROMOTE_KEY) ?? null;

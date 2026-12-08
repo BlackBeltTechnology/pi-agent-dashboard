@@ -10,17 +10,21 @@ import type { ResolvedConfig } from "./config.js";
 import { parseFrontmatter } from "./frontmatter.js";
 import { walk } from "./indexer.js";
 import { classifyFile, evaluateEntity, evaluateRelation, parseEntityId } from "./kb-emit.js";
-import { addTopLevelType, replaceKbSubtree, serializeKbSubtree, setStatusLines } from "./kb-write.js";
+import { addTopLevelType, replaceKbSubtree, serializeKbSubtree, setItemStatuses, type StatusTarget } from "./kb-write.js";
 import { CURIE_RE, isReserved, Ontology } from "./ontology.js";
-import { assertOntologyPathWritable, enqueueUnknown, queuePathOf, type VocabKind } from "./ontology-store.js";
+import { assertOntologyPathWritable, enqueueUnknown, projectQueuePath, type VocabKind } from "./ontology-store.js";
 import type { KbAnnotationBlock, KbEntity, KbRelation } from "./types.js";
 
 export interface AnnotateRequest {
   /** Project-relative path of the document. */
   path: string;
   body: string;
+  /** `sha256:<hex>` of `body`; an answer is staged only against the body it was computed from. */
+  contentHash: string;
   /** The full instruction, including the ontology whitelist. */
   prompt: string;
+  /** JSON Schema every answer must satisfy (the same shape `candidateShapeError` enforces). */
+  schema: typeof CANDIDATE_SCHEMA;
   model: string;
   temperature: 0;
 }
@@ -28,8 +32,53 @@ export interface AnnotateCandidate {
   entities?: Array<{ id: string; type: string; label?: string; confidence?: number; primary?: boolean }>;
   relations?: Array<{ subject?: string; predicate: string; object: string; confidence?: number }>;
 }
-/** The injected model port: one result per request, in order (`null` = no usable answer for that file). */
-export type ModelPort = (reqs: AnnotateRequest[]) => Promise<Array<AnnotateCandidate | null | undefined>>;
+/** A port's explicit refusal for one request (for example a stale answer); the file is left unchanged. */
+interface PortSkip {
+  skip: string;
+}
+/** The injected model port: one result per request, in order (`null` = no usable answer for that file). Results are
+ *  untrusted model output: their shape is re-checked at runtime before anything is staged. */
+export type ModelPort = (reqs: AnnotateRequest[]) => Promise<Array<AnnotateCandidate | PortSkip | null | undefined>>;
+
+/** The fixed structured-output schema of one model answer (design §3). */
+export const CANDIDATE_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    entities: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["id", "type"],
+        properties: { id: { type: "string" }, type: { type: "string" }, label: { type: "string" }, confidence: { type: "number", minimum: 0, maximum: 1 }, primary: { type: "boolean" } },
+      },
+    },
+    relations: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["predicate", "object"],
+        properties: { subject: { type: "string" }, predicate: { type: "string" }, object: { type: "string" }, confidence: { type: "number", minimum: 0, maximum: 1 } },
+      },
+    },
+  },
+} as const;
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** Runtime envelope check of one answer: `null` = the shape is usable, else why not. Field VALUES are judged
+ *  item by item by `validateCandidate` (an odd item is dropped, never fatal). */
+export function candidateShapeError(c: unknown): string | null {
+  if (!isObj(c)) return "the answer must be a JSON object";
+  for (const k of Object.keys(c)) if (k !== "entities" && k !== "relations") return `unknown field "${k}"`;
+  for (const k of ["entities", "relations"] as const) {
+    const v = c[k];
+    if (v === undefined) continue;
+    if (!Array.isArray(v)) return `${k} must be an array`;
+    if (v.some((it) => !isObj(it))) return `every ${k} item must be an object`;
+  }
+  return null;
+}
 
 interface SourceRef {
   id: string;
@@ -65,6 +114,7 @@ function globRe(g: string): RegExp {
 }
 
 interface AuthorizedFile {
+  src: SourceRef;
   abs: string;
   /** Project-relative POSIX path (what `annotation.paths` is matched against and what the queue records). */
   projectRel: string;
@@ -80,7 +130,7 @@ function authorize(cfg: ResolvedConfig, src: SourceRef, abs: string): Authorized
   if (!c.inProject || c.lesson || c.projectRel === null) return null;
   const rel = c.projectRel;
   if (!cfg.annotation.paths.some((g) => globRe(g).test(rel))) return null;
-  return { abs, projectRel: rel, sourceRel: relative(src.dir, abs).split(sep).join("/") };
+  return { src, abs, projectRel: rel, sourceRel: relative(src.dir, abs).split(sep).join("/") };
 }
 
 interface Candidates {
@@ -165,7 +215,7 @@ export function validateCandidate(cand: AnnotateCandidate, onto: Ontology, minCo
   const noteType = (t: string) => {
     if (!onto.isKnownType(t)) unknown.set(t, "type");
   };
-  for (const e of cand.entities ?? []) {
+  for (const e of Array.isArray(cand.entities) ? cand.entities : []) {
     const type = typeof e?.type === "string" ? onto.normalize(e.type) : "";
     const ep = typeof e?.id === "string" ? parseEntityId(e.id, "<self>") : null;
     if (!CURIE_RE.test(type) || !ep || ep.kind !== "entity" || ep.type !== type || stopped(type) || low(e.confidence)) {
@@ -175,7 +225,7 @@ export function validateCandidate(cand: AnnotateCandidate, onto: Ontology, minCo
     noteType(type);
     out.entities.push({ id: e.id, type, ...(typeof e.label === "string" && e.label ? { label: e.label } : {}), status: "proposed", ...conf(e.confidence), source: "llm", ...(e.primary === true ? { primary: true } : {}), line: 0 });
   }
-  for (const r of cand.relations ?? []) {
+  for (const r of Array.isArray(cand.relations) ? cand.relations : []) {
     const predicate = typeof r?.predicate === "string" ? onto.normalize(r.predicate) : "";
     const subject = r?.subject === undefined ? "<self>" : r.subject;
     const so = typeof subject === "string" ? parseEntityId(subject, "<self>") : null;
@@ -248,22 +298,25 @@ function summarize(block: KbAnnotationBlock, path: string, onto: Ontology): { st
   return { staged, approved, blocked };
 }
 
+/** Printed (exit 0) when an annotator write path runs while `annotation.enabled` is false. */
+export const ANNOTATE_DISABLED = "kb annotate: disabled (set annotation.enabled to true to opt in); nothing to do";
+
 /** `kb annotate [paths…] [--force]` */
 export async function runAnnotate(env: AnnotateEnv, args: string[], opts: { force?: boolean; dumpRequests?: (reqs: AnnotateRequest[]) => void } = {}): Promise<CmdResult> {
   const { cfg } = env;
   const { out, err } = sinks(env);
   if (!cfg.annotation.enabled) {
-    out("kb annotate: disabled (set annotation.enabled to true to opt in); nothing to do");
+    out(ANNOTATE_DISABLED);
     return { code: 0 };
   }
   if (!env.port && !opts.dumpRequests) {
     err("kb annotate: no model configured");
     return { code: 2 };
   }
-  assertOntologyPathWritable(cfg.ontologyPathAbs);
+  assertOntologyPathWritable(cfg.ontologyPathAbs, cfg.cwd);
   const now = env.now ?? (() => new Date());
   const onto = new Ontology(cfg.ontologySnapshot);
-  const queue = queuePathOf(cfg.ontologyPathAbs);
+  const queue = projectQueuePath(cfg.cwd);
   const cand = await collect(env, args);
   for (const m of cand.missing) err(`kb annotate: ${m}: not found`);
 
@@ -293,10 +346,13 @@ export async function runAnnotate(env: AnnotateEnv, args: string[], opts: { forc
 
   if (opts.dumpRequests) {
     // Port-less handoff for the SKILL: write the requests, make no model call, touch no file.
-    opts.dumpRequests(jobs.map((j) => ({ path: j.f.projectRel, body: parseFrontmatter(j.raw).body, prompt: buildPrompt(onto, j.f.projectRel), model: cfg.annotation.model, temperature: 0 as const })));
+    opts.dumpRequests(jobs.map(requestOf));
     out(`kb annotate: ${jobs.length} request(s) written; ${skippedHash} unchanged (hash gate)`);
     out(`skipped ${cand.unauthorized} unauthorized file(s)`);
     return { code: 0 };
+  }
+  function requestOf(j: Job): AnnotateRequest {
+    return { path: j.f.projectRel, body: parseFrontmatter(j.raw).body, contentHash: j.hash, prompt: buildPrompt(onto, j.f.projectRel), schema: CANDIDATE_SCHEMA, model: cfg.annotation.model, temperature: 0 };
   }
   const port = env.port as ModelPort;
   let annotated = 0;
@@ -305,7 +361,7 @@ export async function runAnnotate(env: AnnotateEnv, args: string[], opts: { forc
   const size = Math.max(1, cfg.annotation.batchSize);
   for (let i = 0; i < jobs.length; i += size) {
     const batch = jobs.slice(i, i + size);
-    const reqs: AnnotateRequest[] = batch.map((j) => ({ path: j.f.projectRel, body: parseFrontmatter(j.raw).body, prompt: buildPrompt(onto, j.f.projectRel), model: cfg.annotation.model, temperature: 0 }));
+    const reqs: AnnotateRequest[] = batch.map(requestOf);
     calls++;
     const res = await port(reqs);
     for (let k = 0; k < batch.length; k++) {
@@ -315,7 +371,28 @@ export async function runAnnotate(env: AnnotateEnv, args: string[], opts: { forc
         err(`kb annotate: ${j.f.projectRel}: the model returned no usable result; left unchanged`);
         continue;
       }
-      const v = validateCandidate(c, onto, cfg.annotation.minConfidence);
+      if (isObj(c) && typeof c.skip === "string") {
+        err(`kb annotate: ${j.f.projectRel}: ${c.skip}; left unchanged`);
+        continue;
+      }
+      const shape = candidateShapeError(c);
+      if (shape) {
+        err(`kb annotate: ${j.f.projectRel}: malformed model result (${shape}); left unchanged`);
+        continue;
+      }
+      // The model call yielded: the file may have been edited, approved or swapped meanwhile. Re-authorize and
+      // compare against the exact bytes the request was built from; never overwrite a concurrent change.
+      let current: string | null;
+      try {
+        current = authorize(cfg, j.f.src, j.f.abs) ? readFileSync(j.f.abs, "utf8") : null;
+      } catch {
+        current = null;
+      }
+      if (current !== j.raw) {
+        err(`kb annotate: ${j.f.projectRel}: changed during annotation; left unchanged (re-run kb annotate)`);
+        continue;
+      }
+      const v = validateCandidate(c as AnnotateCandidate, onto, cfg.annotation.minConfidence);
       const merged = mergeItems(j.block, v);
       const block: KbAnnotationBlock = { annotator: { model: cfg.annotation.model, ontologyVersion: onto.terms.version, contentHash: j.hash, annotatedAt: now().toISOString() }, ...merged };
       const text = replaceKbSubtree(j.raw, serializeKbSubtree(block));
@@ -355,11 +432,12 @@ export async function runReview(env: AnnotateEnv, action: "approve" | "reject", 
     const raw = readFileSync(f.abs, "utf8");
     const p = parseFrontmatter(raw);
     if (!p.kbBlock?.ok) continue;
-    const lines: number[] = [];
+    const lines: StatusTarget[] = [];
     const take = (it: KbEntity | KbRelation, cites: string[]) => {
-      if (it.source !== "llm" || it.status !== "proposed" || it.statusLine === undefined) return;
+      // `proposed` may be explicit (quoted or not) or implicit (no `status:` key) — both are reviewable.
+      if (it.source !== "llm" || it.status !== "proposed" || (it.statusLine === undefined && !it.src)) return;
       if (opts.term && !cites.includes(opts.term)) return;
-      lines.push(it.statusLine);
+      lines.push({ statusLine: it.statusLine, src: it.src });
     };
     for (const e of p.kbBlock.block.entities) {
       const ep = parseEntityId(e.id, "<self>");
@@ -374,7 +452,7 @@ export async function runReview(env: AnnotateEnv, action: "approve" | "reject", 
       take(r, cites);
     }
     if (!lines.length) continue;
-    const { text, n } = setStatusLines(raw, lines, to);
+    const { text, n } = setItemStatuses(raw, lines, to);
     if (n > 0 && text !== raw) {
       writeFileSync(f.abs, text);
       items += n;
@@ -390,6 +468,10 @@ export async function runReview(env: AnnotateEnv, action: "approve" | "reject", 
 export async function runOkf(env: AnnotateEnv, args: string[]): Promise<CmdResult> {
   const { cfg } = env;
   const { out } = sinks(env);
+  if (!cfg.annotation.enabled) {
+    out(ANNOTATE_DISABLED);
+    return { code: 0 };
+  }
   const onto = new Ontology(cfg.ontologySnapshot);
   const cand = await collect(env, args);
   let n = 0;

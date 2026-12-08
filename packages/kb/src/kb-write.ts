@@ -2,11 +2,25 @@
 // subtree lines (inserting before the closing fence when absent), flip review `status:` lines, and add an
 // absent top-level `type`. Every other byte — including CRLF/LF line endings and a BOM — is preserved.
 // Pure string functions; no I/O. See change: add-kb-semantic-annotation-plane (design §4, §9.4, §10 D5).
-import type { KbAnnotationBlock, KbEntity, KbRelation } from "./types.js";
+import type { KbAnnotationBlock, KbEntity, KbItemSource, KbRelation } from "./types.js";
 
 const q = (s: string): string => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 
+/** Column of a list item's `-` in the canonical subtree. */
+const DASH_COL = 4;
+
+/** A parsed item's own source lines, shifted so its dash sits at `DASH_COL` (comments/quoting/order kept). */
+function verbatimLines(src: KbItemSource): string[] {
+  const d = DASH_COL - src.dashIndent;
+  return src.raw.map((l) => {
+    if (d >= 0 || l.trim() === "") return d > 0 && l.trim() !== "" ? " ".repeat(d) + l : l;
+    const lead = /^ */.exec(l)?.[0].length ?? 0;
+    return l.slice(Math.min(lead, -d));
+  });
+}
+
 function itemLines(kind: "entity" | "relation", it: KbEntity | KbRelation): string[] {
+  if (it.src?.raw.length) return verbatimLines(it.src); // a retained parsed item stays byte-for-byte
   const pairs: Array<[string, string]> = [];
   if (kind === "entity") {
     const e = it as KbEntity;
@@ -90,15 +104,29 @@ export function replaceKbSubtree(raw: string, subtree: string[]): string {
   return join(s);
 }
 
-/** Set `status:` on the given FILE lines (1-based) from `proposed` to `to`. Returns the new text and the count flipped. */
-export function setStatusLines(raw: string, fileLines: number[], to: "approved" | "rejected"): { text: string; n: number } {
+/** One `proposed` item to review: its explicit `status:` line, or (status omitted ⇒ implicit `proposed`) its span. */
+export interface StatusTarget {
+  statusLine?: number;
+  src?: Pick<KbItemSource, "last" | "keyIndent">;
+}
+
+/** Flip each target from `proposed` to `to`: rewrite an explicit `status:` value in place (quoted or not, quote
+ *  style and trailing comment kept) or insert `status: <to>` after an item whose status was implicit. Returns the
+ *  new text and the count flipped. Edits run bottom-up, so an insertion never shifts a later target's line. */
+export function setItemStatuses(raw: string, targets: StatusTarget[], to: "approved" | "rejected"): { text: string; n: number } {
   const s = split(raw);
   let n = 0;
-  for (const ln of fileLines) {
-    const i = ln - 1;
-    const m = /^(\s*(?:-\s+)?status:\s*)proposed(\s*(?:#.*)?)$/.exec(s.lines[i] ?? "");
-    if (m) {
-      s.lines[i] = `${m[1]}${to}${m[2]}`;
+  const at = (t: StatusTarget) => t.statusLine ?? (t.src ? t.src.last + 0.5 : -1);
+  for (const t of [...targets].sort((a, b) => at(b) - at(a))) {
+    if (t.statusLine !== undefined) {
+      const i = t.statusLine - 1;
+      const m = /^(\s*(?:-\s+)?status:\s*)(["']?)proposed\2(\s*(?:#.*)?)$/.exec(s.lines[i] ?? "");
+      if (m) {
+        s.lines[i] = `${m[1]}${m[2]}${to}${m[2]}${m[3]}`;
+        n++;
+      }
+    } else if (t.src && t.src.last >= 1 && t.src.last <= s.end) {
+      s.lines.splice(t.src.last, 0, `${" ".repeat(t.src.keyIndent)}status: ${to}`);
       n++;
     }
   }

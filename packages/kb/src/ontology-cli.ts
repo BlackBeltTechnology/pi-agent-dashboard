@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import type { ResolvedConfig } from "./config.js";
 import { parseFrontmatter } from "./frontmatter.js";
 import { parseEntityId } from "./kb-emit.js";
-import { queuePathOf, readQueue } from "./ontology-store.js";
+import { projectQueuePath, readQueue } from "./ontology-store.js";
 
 export interface ReviewRow {
   curie: string;
@@ -20,7 +20,7 @@ export interface ReviewRow {
 
 /** Queue entries with live blocked/staged counts read from the files that cite each term. */
 export function reviewRows(cfg: ResolvedConfig): ReviewRow[] {
-  return readQueue(queuePathOf(cfg.ontologyPathAbs)).map((e) => {
+  return readQueue(projectQueuePath(cfg.cwd)).map((e) => {
     let blocked = 0;
     let staged = 0;
     for (const f of e.files) {

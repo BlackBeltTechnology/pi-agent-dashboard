@@ -27,7 +27,7 @@ Files in this directory. One row per source file.
 | `embedder.ts` | `Embedder` seam + `HttpEmbedder` sidecar client (state dir, O_EXCL lock, configHash restart). See change: add-omni-embedding-retrieval. → see `embedder.ts.AGENTS.md` |
 | `eval.ts` | Retrieval-quality eval. Scores search against golden set. Gates ranking changes. → see `eval.ts.AGENTS.md` |
 | `fetch-resolve.ts` | Shared section-fetch resolver for `kb_get` tool + `kb get` CLI (`hit` \| `ambiguous` \| `section-missing` \| `missing`). → see `fetch-resolve.ts.AGENTS.md` |
-| `frontmatter.ts` | YAML-subset frontmatter parser + facet/meta routing. `kb:` subtree is collected (bounded) and handed to `parseKbBlock` → `kbBlock`/`kbSpan`; `fm` never holds `kb`. See change: add-kb-semantic-annotation-plane. |
+| `frontmatter.ts` | YAML-subset frontmatter parser + facet/meta routing. `kb:` subtree is collected (bounded) and handed to `parseKbBlock` → `kbBlock` + one `kbSpans` entry per `kb:` key; `textOutsideKb` blanks them for link/provenance scans; `fm` never holds `kb`. See change: add-kb-semantic-annotation-plane. |
 | `gitignore.ts` | Gitignore-honouring walk filter. Case-sensitive git semantics: bare names, `dir/`, `*.ext`, mid-name globs,… → see `gitignore.ts.AGENTS.md` |
 | `hybrid.ts` | `hybridSearch`: timeout-bounded dense leg → `store.search({dense})`; lexical fallback with reason + counter. See change: add-omni-embedding-retrieval. → see `hybrid.ts.AGENTS.md` |
 | `index-gate.ts` | Per-source schema-version/options-hash gate shared by every docs writer; engine record keyed on `rowsHash`. → see `index-gate.ts.AGENTS.md` |

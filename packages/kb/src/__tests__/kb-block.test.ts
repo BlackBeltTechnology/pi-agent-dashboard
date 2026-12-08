@@ -133,6 +133,6 @@ describe("parseFrontmatter integration", () => {
     expect("kb" in (r.fm ?? {})).toBe(false);
     expect(r.fm?.tags).toEqual(["x"]);
     expect(r.kbBlock?.ok).toBe(true);
-    expect(r.kbSpan).toEqual({ first: 3, last: 6 });
+    expect(r.kbSpans).toEqual([{ first: 3, last: 6 }]);
   });
 });

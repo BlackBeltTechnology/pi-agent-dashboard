@@ -272,7 +272,13 @@ async function buildFirstIndex(state: ReindexState, cwd: string): Promise<Reinde
  *  gate record stays unwritten so the next pass forces it again. The first failure is rethrown
  *  after the loop so the pass still counts as failed (never as completed). */
 async function reindexExisting(state: ReindexState, cwd: string, kb: { store: SqliteFtsStore; cfg: ResolvedConfig }): Promise<ReindexResult> {
-  const { store, cfg } = kb;
+  const { store } = kb;
+  // Config (and with it the effective ontology snapshot) is resolved ONCE PER PASS, never reused from the warm
+  // handle: an out-of-band ontology edit or a finished promotion must reach the next trigger. The db handle is
+  // kept; a changed dbPath keeps the handle's own config (the next open picks the new path up).
+  const fresh = loadConfig(cwd);
+  if (fresh.dbAbsPath === kb.cfg.dbAbsPath) kb.cfg = fresh;
+  const cfg = kb.cfg;
   let changed = 0, chunks = 0;
   let failure: unknown;
   // Finish a promotion interrupted after its checkpoint committed before any other write (design D2). A stale
@@ -282,7 +288,7 @@ async function reindexExisting(state: ReindexState, cwd: string, kb: { store: Sq
     try {
       const force = sourceGateIsStale(store, cfg, s.id);
       const st = await indexSource(store, { root: s.id, dir: s.dir }, indexOptionsFromConfig(cfg, { force, onFirstBatch: force ? beginForcedSource(store, s.id) : undefined }));
-      if (!st.missing) stampSource(store, cfg, s.id);
+      if (!st.missing) stampSource(store, cfg, s.id, { generation: st.generation });
       changed += st.changed; chunks += st.chunks;
     } catch (e) {
       failure ??= e;

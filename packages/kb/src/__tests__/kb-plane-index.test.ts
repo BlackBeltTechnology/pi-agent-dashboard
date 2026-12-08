@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_FACET_KEYS, DEFAULT_SEARCHABLE_KEYS, parseFrontmatter } from "../frontmatter.js";
 import { loadOntology } from "../ontology.js";
-import { queuePathOf } from "../ontology-store.js";
+import { projectQueuePath } from "../ontology-store.js";
 import { declRows, ent, graphOf, idx, kbDoc, kbEdges, mkTree, newStore, q, rel, type Tree } from "./helpers/kb-plane.js";
 
 const trees: Tree[] = [];
@@ -32,6 +32,26 @@ describe("invalid and absent blocks", () => {
     expect(kbEdges(s)).toEqual([]);
     expect(declRows(s, "kb:cites")).toEqual([]);
     expect(graphOf(s).edges).toContain("file:x.md|tag:tag:transport|has_tag");
+  });
+
+  it("R1-B10 duplicate kb: keys blank only their own spans; the frontmatter between them keeps its links", async () => {
+    const t = tree();
+    t.put("docs/x.md", "---\nkb:\n  relations:\n    - { predicate: kb:dependsOn, object: '[[a]]' }\nsee: '[[keep]]'\nkb:\n  relations: []\n---\n# X\n\nBody text here.\n");
+    const s = newStore();
+    const r = await idx(s, t);
+    expect(r.diag.some((l) => l.includes("duplicate-kb-key"))).toBe(true);
+    expect(graphOf(s).edges).toContain("file:x.md|file:keep.md|links_to");
+    expect(graphOf(s).edges).not.toContain("file:x.md|file:a.md|links_to");
+    expect(kbEdges(s)).toEqual([]);
+  });
+
+  it("R1-B10 `See change:` text inside an invalid kb: block yields no provenance edge", async () => {
+    const t = tree();
+    t.put("docs/x.md", "---\nkb:\n  relations:\n    - { predicate: kb:dependsOn, object: 'See change: smuggled' }\n---\n# X\n\nBody. See change: real-one\n");
+    const s = newStore();
+    await idx(s, t, { sources: rootSrc(t) });
+    const changed = kbEdges(s).filter((e) => e.endsWith("|kb:changedBy"));
+    expect(changed).toEqual(["file:docs/x.md|entity:change:real-one|kb:changedBy"]);
   });
 
   it("E6 files without kb: keep their built-in rows exactly", async () => {
@@ -198,6 +218,19 @@ describe("effective state at emission (D5)", () => {
     expect(r.diag.filter((l) => l.includes("tier human not allowed for kb:anchoredTo"))).toHaveLength(2);
     expect(kbEdges(s).filter((e) => e.endsWith("|kb:anchoredTo"))).toEqual(["file:.pi/lessons/l.md|entity:path:d.ts|kb:anchoredTo"]);
   });
+
+  it("R1-B7 lesson-only predicates require the literal <self> subject, not a wikilink", async () => {
+    const t = tree();
+    const det = { source: "deterministic" as const, subject: "[[other]]" };
+    t.put(
+      ".pi/lessons/l.md",
+      `${L}${kbDoc({ relations: [rel("kb:anchoredTo", "path:a.ts", det), rel("kb:supersedes", "lesson:old", det), rel("kb:decidedIn", "change:x", det), rel("kb:anchoredTo", "path:b.ts", { source: "deterministic", subject: "<self>" })] }).replace(/^---\n/, "")}`,
+    );
+    const s = newStore();
+    const r = await idx(s, t, { sources: rootSrc(t) });
+    expect(r.diag.filter((l) => l.includes("subject must be <self>"))).toHaveLength(3);
+    expect(kbEdges(s).filter((e) => /\|kb:(anchoredTo|supersedes|decidedIn)$/.test(e))).toEqual(["file:.pi/lessons/l.md|entity:path:b.ts|kb:anchoredTo"]);
+  });
 });
 
 describe("authorized lessons (D4)", () => {
@@ -213,7 +246,7 @@ describe("authorized lessons (D4)", () => {
     );
     expect(graphOf(s).nodes).toContain("entity|path:packages/kb/src/indexer.ts|null");
     // no review queue is ever written by indexing
-    expect(existsSync(queuePathOf(t.abs(".pi/dashboard/kb-ontology/ontology.json")))).toBe(false);
+    expect(existsSync(projectQueuePath(t.root))).toBe(false);
   });
 
   it("E19 kb:about is not deterministic; E20 a rejected deterministic item is inert", async () => {

@@ -1,15 +1,15 @@
 // Vocabulary promotion: targeted, source-qualified, checkpointed re-index; resume, serialization, abort, gates.
 // See change: add-kb-semantic-annotation-plane (test-plan E9-E11, E27, E32-E39, E67, E76, X2-X4, X6; design §10 D2).
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadConfig, type ResolvedConfig } from "../config.js";
 import { setRunningEngineForTest, sourceIsSeedable, stampSource } from "../index-gate.js";
 import { removeKbIndex } from "../index-run.js";
 import { indexSource, KbIndexAborted, reindexSelected } from "../indexer.js";
-import { KbPromotionInProgress, loadOntology, PROMOTE_KEY, readCheckpoint } from "../ontology.js";
+import { bumpGeneration, KbPromotionInProgress, loadOntology, PROMOTE_KEY, readCheckpoint, readGeneration } from "../ontology.js";
 import { promoteTerm, rejectTerm, resumePendingPromotion } from "../ontology-promote.js";
-import { enqueueUnknown, queuePathOf, readQueue } from "../ontology-store.js";
+import { enqueueUnknown, projectQueuePath, readQueue } from "../ontology-store.js";
 import { SqliteFtsStore } from "../sqlite-store.js";
 import { buildIndex, chunkRowids, declRows, graphOf, isolateHome, kbDoc, kbEdges, mkProject, mkTree, newStore, ontologyOf, q, rel, rewindToV4, srcsOf, type Tree } from "./helpers/kb-plane.js";
 
@@ -28,7 +28,7 @@ const tree = (): Tree => {
   return t;
 };
 const isPartOf = (target: string, status = "approved") => kbDoc({ relations: [rel("schema:isPartOf", target, { status })] });
-const queue = (cfg: ResolvedConfig, curie: string, file = "docs/a.md", kind: "predicate" | "type" = "predicate") => enqueueUnknown(queuePathOf(cfg.ontologyPathAbs), curie, kind, file);
+const queue = (cfg: ResolvedConfig, curie: string, file = "docs/a.md", kind: "predicate" | "type" = "predicate") => enqueueUnknown(projectQueuePath(cfg.cwd), curie, kind, file);
 const openDb = (cfg: ResolvedConfig) => new SqliteFtsStore(cfg.dbAbsPath);
 const snapshot = (cfg: ResolvedConfig) => {
   const s = openDb(cfg);
@@ -54,6 +54,12 @@ async function firstIndexGraph(t: Tree, sources: string[] = ["docs"]) {
   s.close();
   return g;
 }
+/** What `finalizeCheckpoint` commits: checkpoint cleared + generation bumped, in one transaction. */
+const finalizeForTest = (s: SqliteFtsStore) =>
+  s.immediate(() => {
+    s.deleteMeta(PROMOTE_KEY);
+    bumpGeneration(s);
+  });
 const checkpointOf = (cfg: ResolvedConfig) => {
   const s = openDb(cfg);
   const cp = readCheckpoint(s);
@@ -83,7 +89,7 @@ describe("promote (D2)", () => {
     expect(rows(after, "a.md")).not.toEqual(rows(before, "a.md"));
     expect(after.graph).toEqual(await firstIndexGraph(t));
     expect(loadOntology({ path: cfg.ontologyPathAbs }).terms.version).toBe("2025.2");
-    expect(readQueue(queuePathOf(cfg.ontologyPathAbs))).toEqual([]);
+    expect(readQueue(projectQueuePath(cfg.cwd))).toEqual([]);
     expect(checkpointOf(cfg)).toBeNull();
   });
 
@@ -96,7 +102,7 @@ describe("promote (D2)", () => {
     expect(out).toBe("promoted schema:isPartOf: no index; re-indexed 0 file(s)");
     expect(loadOntology({ path: cfg.ontologyPathAbs }).terms.predicates["schema:isPartOf"]).toBeDefined();
     expect(loadOntology({ path: cfg.ontologyPathAbs }).terms.version).toBe("2025.2");
-    expect(readQueue(queuePathOf(cfg.ontologyPathAbs))).toEqual([]);
+    expect(readQueue(projectQueuePath(cfg.cwd))).toEqual([]);
     expect(existsSync(cfg.dbAbsPath)).toBe(false);
     expect(readdirSync(join(t.root, ".pi/dashboard")).some((n) => n.includes(".tmp-") || n === "kb")).toBe(false);
   });
@@ -185,7 +191,7 @@ describe("promote (D2)", () => {
     expect(q(s, "SELECT name FROM sqlite_master WHERE name='graph_decls'")).toHaveLength(0);
     s.close();
     expect(loadOntology({ path: cfg.ontologyPathAbs }).terms.predicates["schema:isPartOf"]).toBeDefined();
-    expect(readQueue(queuePathOf(cfg.ontologyPathAbs))).toEqual([]);
+    expect(readQueue(projectQueuePath(cfg.cwd))).toEqual([]);
   });
 });
 
@@ -328,6 +334,25 @@ describe("frozen snapshot and gates (D2)", () => {
   });
 });
 
+describe("R1-B6 a root that resolved but vanished", () => {
+  it("R1-B6 its gate is dropped (not restamped) so its next pass is forced", async () => {
+    const t = tree();
+    t.put("docs/a.md", "# A\n\nPlain.\n");
+    t.put("notes/n.md", "# N\n\nPlain.\n");
+    const cfg = mkProject(t, { sources: ["docs", "notes"] });
+    await buildIndex(cfg);
+    const next = ontologyOf();
+    const s = openDb(cfg);
+    expect(s.getMeta("gate:notes")).not.toBeNull();
+    rmSync(t.abs("notes"), { recursive: true, force: true });
+    s.setMeta(PROMOTE_KEY, JSON.stringify({ curie: "schema:isPartOf", prev: cfg.ontologySnapshot.hash, next: next.hash, targets: [{ root: "notes", path: "n.md" }] }));
+    await resumePendingPromotion(s, { sources: srcsOf(cfg), indexOpts: { cwd: t.root, ontology: next }, gate: { ...cfg, ontologySnapshot: next } });
+    expect(s.getMeta("gate:notes")).toBeNull();
+    expect(readCheckpoint(s)).toBeNull();
+    s.close();
+  });
+});
+
 describe("interrupted and concurrent promotion (D2)", () => {
   async function fixture() {
     const t = tree();
@@ -345,7 +370,7 @@ describe("interrupted and concurrent promotion (D2)", () => {
     await expect(promoteTerm(cfg, "schema:isPartOf", srcsOf(cfg), { afterCheckpoint: () => { throw new Error("killed after checkpoint"); } })).rejects.toThrow("killed after checkpoint");
     expect(loadOntology({ path: cfg.ontologyPathAbs }).terms.predicates["schema:isPartOf"]).toBeDefined();
     expect(checkpointOf(cfg)?.targets).toHaveLength(2);
-    expect(readQueue(queuePathOf(cfg.ontologyPathAbs)).map((e) => e.curie)).toEqual(["schema:isPartOf"]);
+    expect(readQueue(projectQueuePath(cfg.cwd)).map((e) => e.curie)).toEqual(["schema:isPartOf"]);
     const cfg2 = loadConfig(t.root);
     const r = await buildIndex(cfg2);
     expect(r.changed).toBe(0); // the walk had nothing left: the resume re-chunked the targets first
@@ -354,7 +379,7 @@ describe("interrupted and concurrent promotion (D2)", () => {
     expect(rows(after, "a.md")).not.toEqual(rows(before, "a.md"));
     expect(rows(after, "c.md")).toEqual(rows(before, "c.md"));
     expect(checkpointOf(cfg2)).toBeNull();
-    expect(readQueue(queuePathOf(cfg2.ontologyPathAbs))).toEqual([]);
+    expect(readQueue(projectQueuePath(cfg2.cwd))).toEqual([]);
     expect(after.graph).toEqual(await firstIndexGraph(t));
   });
 
@@ -384,6 +409,50 @@ describe("interrupted and concurrent promotion (D2)", () => {
     expect(new KbPromotionInProgress().message).toBe("kb index: ontology promotion in progress; retry");
   });
 
+  it("R1-B4 a promotion that starts AND finishes between two batches aborts the old-snapshot pass", async () => {
+    const { t, cfg } = await fixture();
+    const side = openDb(cfg);
+    let maxAtFinish = -1;
+    for (const n of ["d", "e", "f"]) t.put(`docs/${n}.md`, `# ${n}\n\nNew.\n`);
+    const main = openDb(cfg);
+    await expect(
+      indexSource(main, { root: "docs", dir: t.abs("docs") }, {
+        cwd: t.root,
+        ontology: cfg.ontologySnapshot,
+        batchSize: 1,
+        onProgress: (p) => {
+          if (p.done === 1 && maxAtFinish < 0) {
+            // A whole promotion lands here: real promote of another connection, checkpoint written and cleared.
+            side.immediate(() => side.setMeta(PROMOTE_KEY, JSON.stringify({ curie: "schema:isPartOf", prev: cfg.ontologySnapshot.hash, next: "h1", targets: [] })));
+            finalizeForTest(side);
+            expect(readCheckpoint(side)).toBeNull();
+            maxAtFinish = Number(q(side, "SELECT max(rowid) m FROM chunks")[0].m);
+          }
+        },
+      }),
+    ).rejects.toThrow(KbPromotionInProgress);
+    expect(Number(q(main, "SELECT max(rowid) m FROM chunks")[0].m)).toBe(maxAtFinish);
+    main.close();
+    side.close();
+  });
+
+  it("R1-B4 promote bumps the ontology generation; a pass whose generation moved is not stamped", async () => {
+    const { cfg } = await fixture();
+    const s0 = openDb(cfg);
+    const g0 = readGeneration(s0);
+    s0.close();
+    await promoteTerm(cfg, "schema:isPartOf", srcsOf(cfg));
+    const s = openDb(cfg);
+    const g1 = readGeneration(s);
+    expect(g1).not.toBe(g0);
+    s.deleteMeta("gate:docs");
+    stampSource(s, cfg, "docs", { generation: g0 });
+    expect(s.getMeta("gate:docs")).toBeNull(); // stale pass: left unstamped, so the next pass is forced
+    stampSource(s, cfg, "docs", { generation: g1 });
+    expect(s.getMeta("gate:docs")).not.toBeNull();
+    s.close();
+  });
+
   it("X4 two concurrent promotes serialize", async () => {
     const t = tree();
     t.put("docs/a.md", isPartOf("[[p]]"));
@@ -408,6 +477,49 @@ describe("write boundaries (security)", () => {
     await expect(promoteTerm(cfg, "schema:isPartOf", srcsOf(cfg))).rejects.toThrow(/under \.pi\/dashboard\/kb-ontology/);
     await expect(rejectTerm(cfg, "schema:isPartOf", srcsOf(cfg))).rejects.toThrow(/kb-ontology/);
     expect(existsSync(join(t.root, "..", "evil.json"))).toBe(false);
+  });
+
+  it("R1-B2 an absolute ontology.path in another checkout's kb-ontology dir is refused", async () => {
+    const t = tree();
+    const other = tree();
+    t.put("docs/a.md", "# A\n\nPlain.\n");
+    const foreign = other.abs(".pi/dashboard/kb-ontology/ontology.json");
+    const cfg = mkProject(t, { extra: { ontology: { path: foreign } } });
+    await expect(promoteTerm(cfg, "schema:isPartOf", srcsOf(cfg))).rejects.toThrow(/kb-ontology/);
+    await expect(rejectTerm(cfg, "schema:isPartOf", srcsOf(cfg))).rejects.toThrow(/kb-ontology/);
+    expect(existsSync(foreign)).toBe(false);
+  });
+
+  it("R1-B2 a symlinked kb-ontology parent that resolves outside the project is refused", async () => {
+    const t = tree();
+    const outside = tree();
+    t.put("docs/a.md", "# A\n\nPlain.\n");
+    mkdirSync(outside.abs("target"), { recursive: true });
+    mkdirSync(t.abs(".pi/dashboard"), { recursive: true });
+    symlinkSync(outside.abs("target"), t.abs(".pi/dashboard/kb-ontology"));
+    const cfg = mkProject(t);
+    await expect(promoteTerm(cfg, "schema:isPartOf", srcsOf(cfg))).rejects.toThrow(/kb-ontology/);
+    await expect(rejectTerm(cfg, "schema:isPartOf", srcsOf(cfg))).rejects.toThrow(/kb-ontology/);
+    expect(readdirSync(outside.abs("target"))).toEqual([]);
+  });
+
+  it("R1-B2 a checkpoint's queuePath is never trusted: only the project queue is rewritten", async () => {
+    const t = tree();
+    const outside = tree();
+    t.put("docs/a.md", isPartOf("[[p]]"));
+    const cfg = mkProject(t);
+    queue(cfg, "schema:isPartOf");
+    await buildIndex(cfg);
+    const foreignQueue = outside.abs("review-queue.jsonl");
+    const foreignBody = `${JSON.stringify({ curie: "schema:isPartOf", kind: "predicate", files: ["x.md"] })}\n`;
+    outside.put("review-queue.jsonl", foreignBody);
+    const next = ontologyOf();
+    const s = openDb(cfg);
+    s.setMeta(PROMOTE_KEY, JSON.stringify({ curie: "schema:isPartOf", prev: "p", next: next.hash, targets: [], queuePath: foreignQueue }));
+    await resumePendingPromotion(s, { sources: srcsOf(cfg), indexOpts: { cwd: t.root, ontology: next }, gate: cfg });
+    s.close();
+    expect(readFileSync(foreignQueue, "utf8")).toBe(foreignBody);
+    expect(readQueue(projectQueuePath(cfg.cwd))).toEqual([]);
   });
 
   it("a checkpoint target with a traversal path is never read", async () => {

@@ -6,6 +6,7 @@
 // failed source stays due. See change: fix-kb-index-integrity (D6).
 import { readFileSync } from "node:fs";
 import { frontmatterConfigHash, type IndexGateConfig, indexOptionsHash } from "./config.js";
+import { readGeneration } from "./ontology.js";
 import { SCHEMA_VERSION } from "./sqlite-store.js";
 import type { KbStore } from "./types.js";
 
@@ -46,7 +47,10 @@ export function sourceGateIsStale(store: KbStore, cfg: IndexGateConfig, root: st
 }
 
 /** Record that `root` was walked to completion under the current options and engine. */
-export function stampSource(store: KbStore, cfg: IndexGateConfig, root: string, opts: { engine?: string | null } = {}): void {
+export function stampSource(store: KbStore, cfg: IndexGateConfig, root: string, opts: { engine?: string | null; generation?: string | null } = {}): void {
+  // A pass whose ontology generation moved (a promotion finalized meanwhile) is stale: leave its gate unwritten so
+  // the next pass forces the source under the current snapshot.
+  if (opts.generation !== undefined && readGeneration(store) !== opts.generation) return;
   store.setMeta?.(gateKey(root), gateValue(cfg));
   const eng = opts.engine === undefined ? runningEngine() : opts.engine;
   if (eng !== null) store.setMeta?.(engineKey(root), eng);

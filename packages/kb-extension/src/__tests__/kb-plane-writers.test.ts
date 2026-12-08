@@ -1,8 +1,9 @@
 // The kb-extension writers and pull tools with the kb semantic-annotation plane on.
 // See change: add-kb-semantic-annotation-plane (test-plan E37, E70; design §10 D2, D6).
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { indexOptionsFromConfig, loadConfig, runIndexAtomic, SqliteFtsStore, searchOptsFromConfig } from "@blackbelt-technology/pi-dashboard-kb";
 import { afterEach, describe, expect, it } from "vitest";
 import kbExtension from "../extension.js";
@@ -63,6 +64,28 @@ describe("writers agree (E37)", () => {
     expect(graph(dbOf(b))).toEqual(g);
     const gate = "SELECT k, v FROM kb_meta WHERE k LIKE 'gate:%'";
     expect(rows(dbOf(b), gate)).toEqual(rows(dbOf(a), gate));
+  });
+});
+
+describe("warm writer refresh (R1-B3)", () => {
+  it("R1-B3 a warm extension reloads the ontology per pass: an out-of-band edit between two triggers takes effect", async () => {
+    const dir = project(true);
+    const st = createReindexState();
+    try {
+      await reindexNow(st, dir); // first index, then a warm handle
+      await reindexNow(st, dir);
+      const isPartOf = () => graph(dbOf(dir)).edges.filter((e) => e.rel === "schema:isPartOf");
+      expect(isPartOf()).toEqual([]); // vocabulary-blocked under the default ontology
+      const def = JSON.parse(readFileSync(fileURLToPath(new URL("../../../kb/ontology/ontology.default.json", import.meta.url)), "utf8"));
+      def.version = `${def.version}.1`;
+      def.predicates["schema:isPartOf"] = { source: "llm", domain: "*", range: "*" };
+      mkdirSync(join(dir, ".pi/dashboard/kb-ontology"), { recursive: true });
+      writeFileSync(join(dir, ".pi/dashboard/kb-ontology/ontology.json"), JSON.stringify(def));
+      await reindexNow(st, dir); // same live state, no restart
+      expect(isPartOf()).toHaveLength(1);
+    } finally {
+      closeKb(st);
+    }
   });
 });
 

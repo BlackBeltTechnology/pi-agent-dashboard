@@ -69,6 +69,17 @@ export type KbBlockErrorCode =
   | "duplicate-key"
   | "syntax"
   | "schema";
+/** Where a parsed `kb:` item came from, so writers can keep it byte-for-byte (design §4 "preserved verbatim"). */
+export interface KbItemSource {
+  /** 1-based FILE lines of the item's dash line and its last content line (inclusive). */
+  first: number;
+  last: number;
+  /** Column of the item's `-` and of its keys. */
+  dashIndent: number;
+  keyIndent: number;
+  /** The item's raw (LF-split) lines `first..last`, comments and quoting included. */
+  raw: string[];
+}
 export interface KbEntity {
   id: string;
   type: string;
@@ -82,6 +93,8 @@ export interface KbEntity {
   line: number;
   /** 1-based FILE line of the item's `status:` key (review edits rewrite exactly that line). */
   statusLine?: number;
+  /** Source slice; set by the parser, absent on writer-built items. */
+  src?: KbItemSource;
 }
 export interface KbRelation {
   subject?: string;
@@ -93,6 +106,7 @@ export interface KbRelation {
   pinned?: boolean;
   line: number;
   statusLine?: number;
+  src?: KbItemSource;
 }
 interface KbAnnotator {
   model?: string;

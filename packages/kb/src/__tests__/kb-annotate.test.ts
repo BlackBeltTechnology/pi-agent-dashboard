@@ -1,16 +1,16 @@
 // Enrichment plane: `kb annotate`, approve/reject, `--okf`, `okf lint`, config layering, authorization, the CLI surface.
 // See change: add-kb-semantic-annotation-plane (test-plan E24-E26, E49, E61-E66, E71-E75, E77; design §4, §9.4, §10 D5/D7).
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type AnnotateCandidate, type AnnotateEnv, type AnnotateRequest, buildPrompt, type ModelPort, mergeItems, okfLint, runAnnotate, runOkf, runReview, validateCandidate } from "../annotator.js";
+import { type AnnotateCandidate, type AnnotateEnv, type AnnotateRequest, buildPrompt, CANDIDATE_SCHEMA, candidateShapeError, type ModelPort, mergeItems, okfLint, runAnnotate, runOkf, runReview, validateCandidate } from "../annotator.js";
 import { loadConfig, type ResolvedConfig } from "../config.js";
 import { parseFrontmatter } from "../frontmatter.js";
 import { Ontology } from "../ontology.js";
 import { reviewRows } from "../ontology-cli.js";
-import { queuePathOf, readQueue } from "../ontology-store.js";
+import { projectQueuePath, readQueue } from "../ontology-store.js";
 import { ent, type Item, idx, isolateHome, kbDoc, kbEdges, mkProject, mkTree, newStore, rel, type Tree } from "./helpers/kb-plane.js";
 
 const trees: Tree[] = [];
@@ -74,7 +74,7 @@ describe("annotate (D5, D7)", () => {
     const s = newStore();
     await idx(s, t);
     expect(kbEdges(s).some((e) => e.endsWith("|kb:dependsOn"))).toBe(false);
-    expect(readQueue(queuePathOf(cfg.ontologyPathAbs))).toEqual([]);
+    expect(readQueue(projectQueuePath(cfg.cwd))).toEqual([]);
   });
 
   it("the prompt carries the ontology whitelist; a second run over unchanged content makes no model call", async () => {
@@ -132,6 +132,33 @@ describe("annotate (D5, D7)", () => {
     expect(read(t, "docs/a.md")).toBe(before);
   });
 
+  it("R1-B12 a structurally malformed answer is reported per file; the other files are still annotated", async () => {
+    const t = tree();
+    t.put("docs/a.md", "# A\n\nBody a.\n");
+    t.put("docs/b.md", "# B\n\nBody b.\n");
+    const cfg = mkProject(t, { annotation: ANN });
+    const m = stub({ "docs/a.md": { relations: {} } as unknown as AnnotateCandidate, "docs/b.md": dependsOn() });
+    expect((await runAnnotate(envOf(cfg, t, m.port), [])).code).toBe(0);
+    expect(read(t, "docs/a.md")).toBe("# A\n\nBody a.\n");
+    expect(stderr.join("\n")).toContain("docs/a.md: malformed model result (relations must be an array)");
+    expect(block(t, "docs/b.md").relations).toHaveLength(1);
+    for (const bad of [null, 7, "x", [], { entities: 1 }, { relations: [null] }, { entities: ["s"] }]) expect(candidateShapeError(bad)).not.toBeNull();
+    expect(candidateShapeError({ entities: [], relations: [] })).toBeNull();
+  });
+
+  it("R1-B1 a file edited while the model call is in flight is left alone", async () => {
+    const t = tree();
+    t.put("docs/a.md", "# A\n\nBody.\n");
+    const cfg = mkProject(t, { annotation: ANN });
+    const port: ModelPort = async (reqs) => {
+      t.put("docs/a.md", "# A\n\nThe author edited this meanwhile.\n");
+      return reqs.map(() => dependsOn());
+    };
+    await runAnnotate(envOf(cfg, t, port), []);
+    expect(read(t, "docs/a.md")).toBe("# A\n\nThe author edited this meanwhile.\n");
+    expect(stderr.join("\n")).toContain("docs/a.md: changed during annotation; left unchanged (re-run kb annotate)");
+  });
+
   it("E75 no model configured exits 2 and writes nothing", async () => {
     const t = tree();
     t.put("docs/a.md", "# A\n\nBody.\n");
@@ -181,9 +208,9 @@ describe("annotate (D5, D7)", () => {
     const cand: AnnotateCandidate = { relations: [{ predicate: "schema:isPartOf", object: "[[p]]", confidence: 0.8 }] };
     const m = stub({ "docs/a.md": cand, "docs/b.md": cand });
     await runAnnotate(envOf(cfg, t, m.port), []);
-    const q = readQueue(queuePathOf(cfg.ontologyPathAbs));
+    const q = readQueue(projectQueuePath(cfg.cwd));
     expect(q).toEqual([{ curie: "schema:isPartOf", kind: "predicate", files: ["docs/a.md", "docs/b.md"] }]);
-    expect(readFileSync(queuePathOf(cfg.ontologyPathAbs), "utf8").trim().split("\n")).toHaveLength(1);
+    expect(readFileSync(projectQueuePath(cfg.cwd), "utf8").trim().split("\n")).toHaveLength(1);
     const rows = reviewRows(cfg);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ curie: "schema:isPartOf", files: 2, staged: 2, blocked: 0 });
@@ -239,6 +266,32 @@ describe("merge-preserving regeneration (§4)", () => {
     expect([...outLines.slice(0, kbStart), ...outLines.slice(kbEnd)].join("\r\n")).toBe(doc);
   });
 
+  it("R1-B9 retained items keep their source bytes (comments, quoting, key order, omitted defaults)", async () => {
+    const t = tree();
+    const human = ["    - object: '[[h]]'   # why: the author's note", "      predicate: kb:dependsOn", "      status: approved"]; // source omitted (defaults to human), keys reordered
+    const pinned = ["    - predicate: \"kb:extends\"", "      object: \"[[pin]]\"", "      # pinned on purpose", "      status: 'approved'", "      source: llm", "      pinned: true"];
+    const doc = ["---", "kb:", "  relations:", ...human, ...pinned, "---", "# Body", "", "Changed.", ""].join("\n");
+    t.put("docs/a.md", doc);
+    const cfg = mkProject(t, { annotation: ANN });
+    const m = stub({ "docs/a.md": { relations: [{ predicate: "kb:owns", object: "[[fresh]]", confidence: 0.7 }] } });
+    await runAnnotate(envOf(cfg, t, m.port), []);
+    const out = read(t, "docs/a.md");
+    expect(out).toContain(human.join("\n"));
+    expect(out).toContain(pinned.join("\n"));
+    expect(block(t, "docs/a.md").relations.map((r) => `${r.predicate}|${r.status}`)).toEqual(["kb:dependsOn|approved", "kb:extends|approved", "kb:owns|proposed"]);
+  });
+
+  it("R1-B9 a retained item written at another indentation is re-indented, not rewritten", async () => {
+    const t = tree();
+    const doc = ["---", "kb:", "  relations:", "  - predicate: kb:dependsOn  # keep me", "    object: '[[h]]'", "    status: approved", "---", "# Body", ""].join("\n");
+    t.put("docs/a.md", doc);
+    const cfg = mkProject(t, { annotation: ANN });
+    const m = stub({ "docs/a.md": dependsOn("[[n]]") });
+    await runAnnotate(envOf(cfg, t, m.port), []);
+    expect(read(t, "docs/a.md")).toContain(["    - predicate: kb:dependsOn  # keep me", "      object: '[[h]]'", "      status: approved"].join("\n"));
+    expect(block(t, "docs/a.md").relations.map((r) => `${r.object}|${r.status}`)).toEqual(["[[h]]|approved", "[[n]]|proposed"]);
+  });
+
   it("mergeItems: an approved llm item not re-emitted is dropped", () => {
     const existing = { entities: [], relations: [{ predicate: "kb:owns", object: "[[gone]]", status: "approved" as const, source: "llm" as const, line: 1 }] };
     expect(mergeItems(existing, { entities: [], relations: [], unknown: [], dropped: 0 }).relations).toEqual([]);
@@ -271,6 +324,40 @@ describe("review edits (D5)", () => {
     await runReview(envOf(cfg, t), "reject", [], { term: "skos:broader" });
     for (const f of ["docs/a.md", "docs/b.md"]) expect(block(t, f).relations.map((r) => r.status)).toEqual(["approved", "rejected"]);
   });
+
+  for (const action of ["approve", "reject"] as const) {
+    it(`R1-B8 ${action} also flips a quoted \`proposed\` and an implicit (omitted) status, keeping the other bytes`, async () => {
+      const t = tree();
+      const doc = [
+        "---",
+        "kb:",
+        "  relations:",
+        "    - predicate: kb:dependsOn",
+        "      object: '[[q]]'",
+        '      status: "proposed"  # quoted',
+        "      source: llm",
+        "    - predicate: kb:dependsOn",
+        "      object: '[[i]]'",
+        "      source: llm",
+        "    - predicate: kb:dependsOn",
+        "      object: '[[r]]'",
+        "      status: rejected",
+        "      source: llm",
+        "---",
+        "# Body",
+        "",
+      ].join("\n");
+      t.put("docs/a.md", doc);
+      const cfg = mkProject(t, { annotation: ANN });
+      await runReview(envOf(cfg, t), action, ["docs/a.md"]);
+      const to = action === "approve" ? "approved" : "rejected";
+      expect(block(t, "docs/a.md").relations.map((r) => `${r.object}|${r.status}`)).toEqual([`[[q]]|${to}`, `[[i]]|${to}`, "[[r]]|rejected"]);
+      const out = read(t, "docs/a.md");
+      expect(out).toContain(`      status: "${to}"  # quoted`);
+      expect(out.replace(`      status: "${to}"  # quoted`, '      status: "proposed"  # quoted').replace(`      source: llm\n      status: ${to}\n`, "      source: llm\n")).toBe(doc);
+      expect(stdout).toContain(`${to} 2 item(s) in 1 file(s)`);
+    });
+  }
 
   it("approve never touches human items or unauthorized files", async () => {
     const t = tree();
@@ -373,6 +460,51 @@ describe("CLI surface (D6, D7)", () => {
     expect(read(t, "docs/a.md")).toBe("# A\n\nBody.\n");
   });
 
+  it("R1-B11 disabled: annotate, --candidates and --okf resolve no source and read no candidate file", () => {
+    const t = tree();
+    const doc = kbDoc({ entities: [{ ...ent("kb:Component/bridge", "kb:Component"), primary: true } as Item] });
+    t.put("docs/a.md", doc);
+    const cfg = mkProject(t, { sources: ["docs", "git:https://127.0.0.1:9/nope.git"] });
+    for (const args of [["annotate", "docs/a.md"], ["annotate", "--candidates", join(t.root, "missing.json")], ["annotate", "--okf", "docs/a.md"]]) {
+      const r = cli(t, args);
+      expect(r.status, args.join(" ")).toBe(0);
+      expect(r.stdout, args.join(" ")).toContain("kb annotate: disabled");
+      expect(r.stderr, args.join(" ")).toBe("");
+    }
+    expect(read(t, "docs/a.md")).toBe(doc);
+    expect(existsSync(cfg.cacheDirAbs)).toBe(false);
+  });
+
+  it("R1-B12 a malformed candidate file exits 2 before any write", () => {
+    const t = tree();
+    t.put("docs/a.md", "# A\n\nBody.\n");
+    mkProject(t, { annotation: ANN });
+    for (const bad of ["[]", "{not json", JSON.stringify({ "docs/a.md": dependsOn() }), JSON.stringify({ "docs/a.md": { contentHash: 1, answer: {} } })]) {
+      const cands = join(t.root, "cand.json");
+      writeFileSync(cands, bad);
+      const r = cli(t, ["annotate", "--candidates", cands]);
+      expect(r.status, bad).toBe(2);
+      expect(r.stderr, bad).toContain("--candidates");
+      expect(read(t, "docs/a.md")).toBe("# A\n\nBody.\n");
+    }
+  });
+
+  it("R1-B1 a candidate for an older body is not staged against the new body", () => {
+    const t = tree();
+    t.put("docs/a.md", "# A\n\nBody.\n");
+    mkProject(t, { annotation: ANN });
+    const dump = join(t.root, "req.json");
+    expect(cli(t, ["annotate", "--dump-requests", dump]).status).toBe(0);
+    const [req] = JSON.parse(readFileSync(dump, "utf8")) as AnnotateRequest[];
+    t.put("docs/a.md", "# A\n\nEdited after the dump.\n");
+    const cands = join(t.root, "cand.json");
+    writeFileSync(cands, JSON.stringify({ "docs/a.md": { contentHash: req.contentHash, answer: dependsOn() } }));
+    const r = cli(t, ["annotate", "--candidates", cands]);
+    expect(r.status).toBe(0);
+    expect(r.stderr).toContain("docs/a.md: the candidate answers an older body");
+    expect(read(t, "docs/a.md")).toBe("# A\n\nEdited after the dump.\n");
+  });
+
   it("the SKILL handoff: --dump-requests writes the prompts, --candidates stages them", () => {
     const t = tree();
     t.put("docs/a.md", "# A\n\nBody.\n");
@@ -382,9 +514,11 @@ describe("CLI surface (D6, D7)", () => {
     const reqs = JSON.parse(readFileSync(dump, "utf8")) as AnnotateRequest[];
     expect(reqs.map((r) => r.path)).toEqual(["docs/a.md"]);
     expect(reqs[0].prompt).toContain("kb:dependsOn");
+    expect(reqs[0].schema).toEqual(CANDIDATE_SCHEMA);
+    expect(reqs[0].contentHash).toMatch(/^sha256:[0-9a-f]{64}$/);
     expect(read(t, "docs/a.md")).toBe("# A\n\nBody.\n");
     const cands = join(t.root, "cand.json");
-    writeFileSync(cands, JSON.stringify({ "docs/a.md": dependsOn() }));
+    writeFileSync(cands, JSON.stringify({ "docs/a.md": { contentHash: reqs[0].contentHash, answer: dependsOn() } }));
     expect(cli(t, ["annotate", "--candidates", cands]).status).toBe(0);
     expect(block(t, "docs/a.md").relations[0].status).toBe("proposed");
     expect(cli(t, ["annotate", "approve", "docs/a.md"]).status).toBe(0);

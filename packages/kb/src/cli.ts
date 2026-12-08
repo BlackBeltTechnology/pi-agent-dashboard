@@ -4,7 +4,7 @@
 // Shipped bin builds to dist/cli.js (build step deferred).
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { type AnnotateCandidate, type AnnotateEnv, type ModelPort, okfLint, runAnnotate, runOkf, runReview } from "./annotator.js";
+import { ANNOTATE_DISABLED, type AnnotateCandidate, type AnnotateEnv, type ModelPort, okfLint, runAnnotate, runOkf, runReview } from "./annotator.js";
 import { indexOptionsFromConfig, loadConfig, type ResolvedConfig, type ResolvedSource } from "./config.js";
 import { agentsChain, doxInit, doxLint, listEmptyPurposeRows } from "./dox.js";
 import { ackTargets, applyDecisions, buildWorkItems } from "./dox-triage.js";
@@ -109,7 +109,7 @@ async function runIndex(cfg: ResolvedConfig, store: SqliteFtsStore, sources: RRe
   for (const s of sources) {
     const eff = force || sourceGateIsStale(store, cfg, s.id);
     const st = await indexSource(store, { root: s.id, dir: s.dir, kind: s.kind }, indexOptionsFromConfig(cfg, { force: eff, onFirstBatch: eff ? beginForcedSource(store, s.id) : undefined }));
-    if (!st.missing) stampSource(store, cfg, s.id);
+    if (!st.missing) stampSource(store, cfg, s.id, { generation: st.generation });
     scanned += st.scanned; changed += st.changed; deleted += st.deleted; chunks += st.chunks;
   }
   stampPass(store, cfg);
@@ -159,10 +159,30 @@ async function sourcesForRun(cfg: ResolvedConfig, flags: Flags): Promise<RResolv
   });
 }
 
-/** Candidate-file port: the `kb-annotate` SKILL's `@fast` subagents write `{ "<project-rel path>": candidate }`. */
-function filePort(file: string, cwd: string): ModelPort {
-  const map = JSON.parse(readFileSync(resolve(cwd, file), "utf8")) as Record<string, AnnotateCandidate>;
-  return async (reqs) => reqs.map((r) => map[r.path] ?? null);
+/** Candidate-file port: the `kb-annotate` SKILL writes `{ "<request path>": { "contentHash": <request's>, "answer": <model JSON> } }`.
+ *  The envelope is validated here (a bad file → exit 2 before any write); each answer's shape is re-checked per
+ *  file by `runAnnotate`; an answer whose `contentHash` is not the current body's is refused, never staged. */
+function filePort(file: string, cwd: string): ModelPort | string {
+  let map: unknown;
+  try {
+    map = JSON.parse(readFileSync(resolve(cwd, file), "utf8"));
+  } catch (e) {
+    return `cannot read JSON (${(e as Error).message})`;
+  }
+  if (typeof map !== "object" || map === null || Array.isArray(map)) return 'expected an object { "<path>": { "contentHash", "answer" } }';
+  const entries = map as Record<string, unknown>;
+  for (const [path, v] of Object.entries(entries)) {
+    const ok = typeof v === "object" && v !== null && !Array.isArray(v) && typeof (v as { contentHash?: unknown }).contentHash === "string" && "answer" in v;
+    if (!ok) return `${path}: expected { "contentHash": "<request contentHash>", "answer": <model JSON> }`;
+  }
+  const byPath = entries as Record<string, { contentHash: string; answer: unknown }>;
+  return async (reqs) =>
+    reqs.map((r) => {
+      const e = Object.hasOwn(byPath, r.path) ? byPath[r.path] : undefined;
+      if (!e) return null;
+      if (e.contentHash !== r.contentHash) return { skip: "the candidate answers an older body (contentHash mismatch); re-dump the requests" };
+      return e.answer as AnnotateCandidate;
+    });
 }
 
 /** annotate / ontology / okf — none of these open the docs store for search. Returns the exit code. */
@@ -174,7 +194,14 @@ async function runKbPlane(cmd: string, flags: Flags, cfg: ResolvedConfig, source
     const first = args[0];
     if (first === "approve" || first === "reject") return (await runReview(env, first, args.slice(1), { term: typeof flags.term === "string" ? flags.term : undefined })).code;
     if (flags.okf) return (await runOkf(env, args)).code;
-    if (typeof flags.candidates === "string") env.port = filePort(flags.candidates, cfg.cwd);
+    if (typeof flags.candidates === "string") {
+      const port = filePort(flags.candidates, cfg.cwd);
+      if (typeof port === "string") {
+        console.error(`kb annotate: --candidates ${flags.candidates}: ${port}`);
+        return 2;
+      }
+      env.port = port;
+    }
     const dump = typeof flags["dump-requests"] === "string" ? resolve(cfg.cwd, flags["dump-requests"]) : undefined;
     return (
       await runAnnotate(env, args, {
@@ -412,6 +439,12 @@ async function runCmd(cmd: string, flags: Flags): Promise<void> {
   if (cmd === "omni-search" && !cfg.omni.enabled) {
     console.error('kb omni-search: omni is disabled — set "omni": { "enabled": true } in .pi/dashboard/knowledge_base.json, then run `kb embed`');
     process.exit(1);
+  }
+  // Opt-in gate for the annotator's write paths (generate / --candidates / --dump-requests / --okf): refuse BEFORE
+  // any source is resolved (remote fetch, cache write) or a candidate file is read. approve|reject are human edits.
+  if (cmd === "annotate" && !cfg.annotation.enabled && flags._[1] !== "approve" && flags._[1] !== "reject") {
+    console.log(ANNOTATE_DISABLED);
+    return;
   }
   const sources = await sourcesForRun(cfg, flags);
   if (!sources.length && isIndex) { console.error("no sources resolved"); process.exit(2); }

@@ -11,7 +11,8 @@ import { CURIE_RE, isReserved, type Ontology } from "./ontology.js";
 import type { KbAnnotationBlock, KbBlockResult, KbEdgeDecl, KbEntity, KbRelation } from "./types.js";
 
 // ── entity-id grammar (design §10 D4) ─────────────────────────────────────────
-export type Endpoint = { kind: "file"; name: string } | { kind: "entity"; type: string; name: string; prefix?: string };
+/** `self` marks the literal `<self>` id — a wikilink to the same file is NOT `<self>` (closed lesson rules). */
+export type Endpoint = { kind: "file"; name: string; self?: true } | { kind: "entity"; type: string; name: string; prefix?: string };
 
 const PREFIX_TYPES: Record<string, string> = {
   change: "kb:Change",
@@ -41,7 +42,7 @@ function isRepoRelative(p: string): boolean {
 
 /** Parse an id string. `null` = invalid id (never throws). */
 export function parseEntityId(id: string, selfPath: string): Endpoint | null {
-  if (id === "<self>") return { kind: "file", name: selfPath };
+  if (id === "<self>") return { kind: "file", name: selfPath, self: true };
   if (id.startsWith("[[") && id.endsWith("]]") && id.length > 4) {
     const t = normalizeLink(id.slice(2, -2));
     return t === ".md" ? null : { kind: "file", name: t };
@@ -174,7 +175,7 @@ interface ItemCtx {
 /** The closed lesson rules (deterministic tier only). `null` = ok, else the violation text. */
 function lessonRule(pred: string, subj: Endpoint, obj: Endpoint, lesson: "project" | "global"): string | null {
   const pfx = (e: Endpoint) => (e.kind === "entity" ? (e.prefix ?? "") : "");
-  const isSelf = (e: Endpoint) => e.kind === "file";
+  const isSelf = (e: Endpoint) => e.kind === "file" && e.self === true;
   const globalAnchor = (p: string) => (lesson === "global" && (p === "path" || p === "symbol") ? `${p}: object in a global lesson` : null);
   switch (pred) {
     case "kb:anchoredTo":

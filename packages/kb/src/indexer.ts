@@ -5,10 +5,10 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
 import { chunkAsciiDoc } from "./adoc-chunker.js";
 import { chunkMarkdown } from "./chunker.js";
-import { buildMeta, buildProperties, DEFAULT_FACET_KEYS, DEFAULT_SEARCHABLE_KEYS, type FacetKeyConfig } from "./frontmatter.js";
-import { type GitignoreMatcher, loadGitignoreMatcherYielding } from "./gitignore.js";
+import { buildMeta, buildProperties, DEFAULT_FACET_KEYS, DEFAULT_SEARCHABLE_KEYS, type FacetKeyConfig, textOutsideKb } from "./frontmatter.js";
+import { type GitignoreMatcher, loadGitignoreMatcherForTargets, loadGitignoreMatcherYielding } from "./gitignore.js";
 import { emitKbPlane, normalizeLink } from "./kb-emit.js";
-import { assertNoStalePromotion, loadOntology, Ontology, type OntologySnapshot } from "./ontology.js";
+import { assertNoStalePromotion, KbPromotionInProgress, loadOntology, Ontology, type OntologySnapshot, readGeneration } from "./ontology.js";
 import type { DocType, KbStore } from "./types.js";
 
 export interface IndexSource {
@@ -72,6 +72,8 @@ export interface IndexStats {
   chunks: number;
   parseFailures?: number; // files whose frontmatter block was present but did not parse
   missing?: boolean; // source dir did not exist → skipped (degrade, not abort)
+  /** Ontology generation captured at pass start; pass it to `stampSource` so a stale pass is never stamped. */
+  generation?: string | null;
 }
 
 const sha = (s: string | Buffer) => createHash("sha256").update(s).digest("hex");
@@ -183,6 +185,8 @@ interface PassCtx {
   onto: Ontology;
   diag: (line: string) => void;
   stats: IndexStats;
+  /** Ontology generation at pass start (`readGeneration`). */
+  generation: string | null;
 }
 
 let defaultSnapshot: OntologySnapshot | undefined;
@@ -243,6 +247,7 @@ function indexOneFile(ctx: PassCtx, abs: string, rel: string, force: boolean): "
   const parsed = chunkFile({ root: src.root, path: rel, text, docType: dt });
   const { chunks, wikilinks, mdLinks, frontmatter, parseFailed } = parsed;
   const kbBlock = "kbBlock" in parsed ? parsed.kbBlock : undefined;
+  const kbSpans = "kbSpans" in parsed ? parsed.kbSpans : undefined;
   // file node
   store.addNode({ type: "file", name: rel, path: rel });
   for (const c of chunks) {
@@ -291,7 +296,8 @@ function indexOneFile(ctx: PassCtx, abs: string, rel: string, force: boolean): "
   store.insertProperty?.({ root: src.root, path: rel, key: "docType", value: dt, valueNum: null, valueDate: null, valueRaw: dt });
   // kb plane: typed entity/edge declarations (zero-LLM, a pure function of this file + the frozen ontology).
   if (store.addKbEdge) {
-    const decls = emitKbPlane({ path: rel, text, fm: frontmatter, kbBlock, onto: ctx.onto, prov: { filesystem: (src.kind ?? "filesystem") === "filesystem", cwd: opts.cwd, abs }, diag: ctx.diag });
+    // Tier-1a scans the text OUTSIDE every `kb:` span: a block (valid or not) never yields a provenance edge.
+    const decls = emitKbPlane({ path: rel, text: textOutsideKb(text, kbSpans), fm: frontmatter, kbBlock, onto: ctx.onto, prov: { filesystem: (src.kind ?? "filesystem") === "filesystem", cwd: opts.cwd, abs }, diag: ctx.diag });
     for (const d of decls) store.addKbEdge(src.root, rel, d);
   }
   if (parseFailed) stats.parseFailures = (stats.parseFailures ?? 0) + 1;
@@ -303,10 +309,15 @@ function indexOneFile(ctx: PassCtx, abs: string, rel: string, force: boolean): "
 
 /** Throws when a durable promote checkpoint says this pass's ontology snapshot is stale (design §10 D2). */
 function checkPromotion(ctx: PassCtx): void {
-  if (ctx.opts.ontology) assertNoStalePromotion(ctx.store, ctx.opts.ontology.hash);
+  if (!ctx.opts.ontology) return;
+  assertNoStalePromotion(ctx.store, ctx.opts.ontology.hash);
+  // A promotion finalized since this pass started (even one whose checkpoint is already gone): this pass's
+  // snapshot is stale, so no further batch may write.
+  if (readGeneration(ctx.store) !== ctx.generation) throw new KbPromotionInProgress();
 }
 
 export async function indexSource(store: KbStore, src: IndexSource, opts: IndexOptions = {}): Promise<IndexStats> {
+  const generation = readGeneration(store); // captured before the walk awaits
   // A configured source whose dir is absent degrades to skip-with-warning rather
   // than throwing ENOENT mid-walk. A partial source set still indexes what exists.
   // See change: harden-kb-index-failure-atomicity.
@@ -332,8 +343,8 @@ export async function indexSource(store: KbStore, src: IndexSource, opts: IndexO
   // reaches the per-file check, so the deletion sweep below would otherwise run and report success.
   if (opts.signal?.aborted) throw new KbIndexAborted();
 
-  const stats: IndexStats = { scanned: files.length, changed: 0, deleted: 0, chunks: 0 };
-  const ctx: PassCtx = { store, src, opts, includeSourceMd, onto: ontologyOf(opts), diag: opts.diagnostics ?? ((l) => console.warn(l)), stats };
+  const stats: IndexStats = { scanned: files.length, changed: 0, deleted: 0, chunks: 0, generation };
+  const ctx: PassCtx = { store, src, opts, includeSourceMd, onto: ontologyOf(opts), diag: opts.diagnostics ?? ((l) => console.warn(l)), stats, generation };
   const live = new Set<string>();
 
   // Batched transaction: commit + yield every YIELD_EVERY files so the walk does
@@ -405,17 +416,16 @@ export async function indexSource(store: KbStore, src: IndexSource, opts: IndexO
  *  non-target path. Honours `signal` / `onProgress` like `indexSource`. See change:
  *  add-kb-semantic-annotation-plane (design §10 D2). */
 export async function reindexSelected(store: KbStore, src: IndexSource, rels: string[], opts: IndexOptions = {}): Promise<IndexStats> {
-  const stats: IndexStats = { scanned: rels.length, changed: 0, deleted: 0, chunks: 0 };
+  const generation = readGeneration(store);
+  const stats: IndexStats = { scanned: rels.length, changed: 0, deleted: 0, chunks: 0, generation };
   if (!existsSync(src.dir)) {
     console.warn(`kb index: source directory does not exist, skipping: ${src.dir}`);
     return { ...stats, missing: true };
   }
   const includeSourceMd = opts.includeSourceMarkdown !== false;
   const relOk = makeRelFilter(src, opts);
-  const gi =
-    opts.respectGitignore === false
-      ? undefined
-      : await loadGitignoreMatcherYielding(src.dir, { cwd: opts.cwd, prune: (rel) => DEFAULT_EXCLUDE.test(rel), yieldEvery: WALK_YIELD_EVERY, yieldMaxMs: WALK_YIELD_MAX_MS, yieldFn: yieldToEventLoop });
+  // Only the ignore rules on the targets' own ancestor chains are loaded: the source is never enumerated.
+  const gi = opts.respectGitignore === false ? undefined : loadGitignoreMatcherForTargets(src.dir, rels, { cwd: opts.cwd, prune: (rel) => DEFAULT_EXCLUDE.test(rel) });
   /** Would the walk have visited `rel`? (exclude regex, extension, ignored ancestor dir / file, filters) */
   const walked = (rel: string): boolean => {
     if (DEFAULT_EXCLUDE.test(rel) || !SELECTABLE_RE.test(rel.split("/").pop() ?? "")) return false;
@@ -427,7 +437,7 @@ export async function reindexSelected(store: KbStore, src: IndexSource, rels: st
     return relOk(rel);
   };
   if (opts.signal?.aborted) throw new KbIndexAborted();
-  const ctx: PassCtx = { store, src, opts, includeSourceMd, onto: ontologyOf(opts), diag: opts.diagnostics ?? ((l) => console.warn(l)), stats };
+  const ctx: PassCtx = { store, src, opts, includeSourceMd, onto: ontologyOf(opts), diag: opts.diagnostics ?? ((l) => console.warn(l)), stats, generation };
   const batch = opts.batchSize && opts.batchSize > 0 ? opts.batchSize : YIELD_EVERY;
   let sinceYield = 0;
   let lastYield = performance.now();
