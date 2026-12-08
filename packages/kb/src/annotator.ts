@@ -379,6 +379,14 @@ export async function runAnnotate(env: AnnotateEnv, args: string[], opts: { forc
     out(`skipped ${cand.unauthorized} unauthorized file(s)`);
     return { code: 0 };
   }
+  /** Still authorized and byte-identical to what the request was built from? */
+  function stillUnchanged(j: Job): boolean {
+    try {
+      return authorize(cfg, j.f.src, j.f.abs) !== null && readFileSync(j.f.abs, "utf8") === j.raw;
+    } catch {
+      return false;
+    }
+  }
   function requestOf(j: Job): AnnotateRequest {
     return { path: j.f.projectRel, body: parseFrontmatter(j.raw).body, contentHash: j.hash, prompt: buildPrompt(onto, j.f.projectRel), schema: CANDIDATE_SCHEMA, model: cfg.annotation.model, temperature: 0 };
   }
@@ -412,13 +420,7 @@ export async function runAnnotate(env: AnnotateEnv, args: string[], opts: { forc
       }
       // The model call yielded: the file may have been edited, approved or swapped meanwhile. Re-authorize and
       // compare against the exact bytes the request was built from; never overwrite a concurrent change.
-      let current: string | null;
-      try {
-        current = authorize(cfg, j.f.src, j.f.abs) ? readFileSync(j.f.abs, "utf8") : null;
-      } catch {
-        current = null;
-      }
-      if (current !== j.raw) {
+      if (!stillUnchanged(j)) {
         err(`kb annotate: ${j.f.projectRel}: changed during annotation; left unchanged (re-run kb annotate)`);
         continue;
       }
@@ -437,6 +439,12 @@ export async function runAnnotate(env: AnnotateEnv, args: string[], opts: { forc
         for (const u of v.unknown) enqueueUnknown(queue, u.curie, u.kind, j.f.projectRel);
       } catch (e) {
         err(`kb annotate: ${j.f.projectRel}: cannot record unknown terms in the review queue (${(e as Error).message}); left unchanged`);
+        continue;
+      }
+      // The queue work may have waited on another process's lock: compare again right before the write, so an editor
+      // save made meanwhile is never overwritten with text built from the older bytes.
+      if (!stillUnchanged(j)) {
+        err(`kb annotate: ${j.f.projectRel}: changed during annotation; left unchanged (re-run kb annotate)`);
         continue;
       }
       if (text !== j.raw) writeFileSync(j.f.abs, text);

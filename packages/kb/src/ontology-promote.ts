@@ -22,7 +22,7 @@ import {
   readCleanup,
   writeCleanup,
 } from "./ontology.js";
-import { assertOntologyPathWritable, dequeue, guessKind, projectQueuePath, readOntologyForEdit, readQueue, writeOntologyCas } from "./ontology-store.js";
+import { assertOntologyPathWritable, dequeue, guessKind, KbOntologyConflict, projectQueuePath, readOntologyForEdit, readQueue, writeOntologyCas } from "./ontology-store.js";
 import { SCHEMA_VERSION, SqliteFtsStore } from "./sqlite-store.js";
 import type { KbStore } from "./types.js";
 
@@ -179,10 +179,23 @@ export async function promoteTerm(cfg: ResolvedConfig, curie: string, sources: S
   const kind = entry?.kind ?? guessKind(curie);
   const known = (snap: OntologySnapshot) => (kind === "type" ? snap.terms.types.includes(curie) : Object.hasOwn(snap.terms.predicates, curie));
 
+  /** Add the term with a compare-and-swap, re-reading after a lost race (never overwriting an accepted update). */
+  const addTermCas = (): void => {
+    for (let attempt = 0; ; attempt++) {
+      const { file, raw } = readOntologyForEdit(cfg.ontologyPathAbs);
+      if (known(snapOf(file, cfg.ontology.imports))) return;
+      try {
+        writeOntologyCas(cfg.ontologyPathAbs, addTerm(file, curie, kind), raw);
+        return;
+      } catch (e) {
+        if (!(e instanceof KbOntologyConflict) || attempt >= CAS_RETRIES) throw e;
+      }
+    }
+  };
+
   // No database: ontology + queue only; never create or index one.
   if (!existsSync(cfg.dbAbsPath)) {
-    const { file, raw } = readOntologyForEdit(cfg.ontologyPathAbs);
-    if (!known(snapOf(file, cfg.ontology.imports))) writeOntologyCas(cfg.ontologyPathAbs, addTerm(file, curie, kind), raw);
+    addTermCas();
     dequeue(queuePath, curie);
     return `promoted ${curie}: no index; re-indexed 0 file(s)`;
   }
@@ -190,29 +203,37 @@ export async function promoteTerm(cfg: ResolvedConfig, curie: string, sources: S
   const store = new SqliteFtsStore(cfg.dbAbsPath);
   try {
     if (storeBehindEngine(store, sources)) {
-      const { file, raw } = readOntologyForEdit(cfg.ontologyPathAbs);
-      if (!known(snapOf(file, cfg.ontology.imports))) writeOntologyCas(cfg.ontologyPathAbs, addTerm(file, curie, kind), raw);
+      addTermCas();
       dequeue(queuePath, curie);
       return `promoted ${curie}: index rebuild pending; re-indexed 0 file(s)`;
     }
-    for (;;) {
+    for (let attempt = 0; ; attempt++) {
       const { file, raw } = readOntologyForEdit(cfg.ontologyPathAbs);
       const prev = snapOf(file, cfg.ontology.imports);
       if (known(prev) && !readCheckpoint(store)) {
+        // The term may have reached the file without its checkpoint (an interruption between the ontology rename and
+        // the checkpoint commit): re-chunk its citing files under the current snapshot. Idempotent, so harmless
+        // when they are already current.
+        const n = await reindexTargets(store, store.declTargets(curie), sources, indexOptsFor(cfg, prev, deps));
         dequeue(queuePath, curie);
-        return `promoted ${curie}: already in the ontology; re-indexed 0 file(s)`;
+        return `promoted ${curie}: already in the ontology; re-indexed ${n} file(s)`;
       }
       const nextFile = addTerm(file, curie, kind);
       const next = snapOf(nextFile, cfg.ontology.imports);
       let pending: PromoteCheckpoint | null = null;
       let mine: PromoteCheckpoint | null = null;
-      store.immediate(() => {
-        pending = readCheckpoint(store);
-        if (pending) return; // finish it first (serializes concurrent promotes)
-        mine = { curie, prev: prev.hash, next: next.hash, targets: store.declTargets(curie) };
-        store.setMeta(PROMOTE_KEY, JSON.stringify(mine));
-        writeOntologyCas(cfg.ontologyPathAbs, nextFile, raw);
-      });
+      try {
+        store.immediate(() => {
+          pending = readCheckpoint(store);
+          if (pending) return; // finish it first (serializes concurrent promotes)
+          mine = { curie, prev: prev.hash, next: next.hash, targets: store.declTargets(curie) };
+          store.setMeta(PROMOTE_KEY, JSON.stringify(mine));
+          writeOntologyCas(cfg.ontologyPathAbs, nextFile, raw); // throws → the checkpoint rolls back with it
+        });
+      } catch (e) {
+        if (!(e instanceof KbOntologyConflict) || attempt >= CAS_RETRIES) throw e;
+        continue; // lost the CAS to a concurrent ontology update: re-read and retry
+      }
       if (pending) {
         const cp = pending as PromoteCheckpoint;
         const cur = loadOntology({ path: cfg.ontologyPathAbs, imports: cfg.ontology.imports.length ? cfg.ontology.imports : undefined });
@@ -233,8 +254,37 @@ export async function promoteTerm(cfg: ResolvedConfig, curie: string, sources: S
   }
 }
 
+/** Re-chunk `targets` under the snapshot in `indexOpts` (selected re-index per resolved root); unresolved roots are
+ *  skipped (their gate already forces them). A concurrent promotion stops it early. Returns the files re-chunked. */
+async function reindexTargets(store: SqliteFtsStore, targets: Array<{ root: string; path: string }>, sources: Src[], indexOpts: IndexOptions): Promise<number> {
+  const byRoot = new Map<string, string[]>();
+  for (const t of targets) (byRoot.get(t.root) ?? byRoot.set(t.root, []).get(t.root)!).push(t.path);
+  let n = 0;
+  try {
+    for (const [root, paths] of byRoot) {
+      const src = sources.find((s) => s.root === root);
+      if (src) n += (await reindexSelected(store, src, paths, indexOpts)).changed;
+    }
+  } catch (e) {
+    if (!(e instanceof KbPromotionInProgress)) throw e;
+  }
+  return n;
+}
+
+const CAS_RETRIES = 50;
+
 /** `kb ontology reject <curie>` — stop-list + version bump + gate restamp; re-indexes nothing. */
 export async function rejectTerm(cfg: ResolvedConfig, curie: string, sources: Src[]): Promise<string> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await rejectOnce(cfg, curie, sources);
+    } catch (e) {
+      if (!(e instanceof KbOntologyConflict) || attempt >= CAS_RETRIES) throw e; // lost the CAS: re-read and retry
+    }
+  }
+}
+
+async function rejectOnce(cfg: ResolvedConfig, curie: string, sources: Src[]): Promise<string> {
   assertOntologyPathWritable(cfg.ontologyPathAbs, cfg.cwd);
   const queuePath = projectQueuePath(cfg.cwd);
   const { file, raw } = readOntologyForEdit(cfg.ontologyPathAbs);

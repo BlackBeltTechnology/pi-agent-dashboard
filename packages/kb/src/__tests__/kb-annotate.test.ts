@@ -1,9 +1,11 @@
 // Enrichment plane: `kb annotate`, approve/reject, `--okf`, `okf lint`, config layering, authorization, the CLI surface.
 // See change: add-kb-semantic-annotation-plane (test-plan E24-E26, E49, E61-E66, E71-E75, E77; design §4, §9.4, §10 D5/D7).
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
+import { tmpdir } from "node:os";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type AnnotateCandidate, type AnnotateEnv, type AnnotateRequest, buildPrompt, CANDIDATE_SCHEMA, candidateShapeError, type ModelPort, mergeItems, okfLint, runAnnotate, runOkf, runReview, validateCandidate } from "../annotator.js";
 import { loadConfig, type ResolvedConfig } from "../config.js";
@@ -13,6 +15,9 @@ import { reviewRows } from "../ontology-cli.js";
 import { projectQueuePath, readQueue } from "../ontology-store.js";
 import { isTrusted, recordTrust } from "../trust.js";
 import { ent, type Item, idx, isolateHome, kbDoc, kbEdges, mkProject, mkTree, newStore, rel, type Tree } from "./helpers/kb-plane.js";
+
+/** Mirrors ontology-store's lock location: OS temp dir, keyed by the canonical kb-ontology dir. */
+const lockOf = (dir: string) => join(tmpdir(), `kb-ontology-${createHash("sha256").update(realpathSync(dir)).digest("hex").slice(0, 24)}.lock`);
 
 const trees: Tree[] = [];
 let restoreHome: () => void;
@@ -170,6 +175,34 @@ describe("annotate (D5, D7)", () => {
       expect(stderr.join("\n")).toContain("docs/b.md: the model returned no usable result");
     }
   });
+
+  it("CR-T1 an editor save made while annotate waits on the queue lock is never overwritten", async () => {
+    const t = tree();
+    t.put("docs/a.md", "# A\n\nBody.\n");
+    const cfg = mkProject(t, { annotation: ANN });
+    const lockDir = dirname(projectQueuePath(cfg.cwd));
+    mkdirSync(lockDir, { recursive: true });
+    const script = t.abs("hold.mjs");
+    const doc = t.abs("docs/a.md");
+    writeFileSync(
+      script,
+      `import { DatabaseSync } from "node:sqlite";\nimport { writeFileSync } from "node:fs";\nconst db = new DatabaseSync(${JSON.stringify(lockOf(lockDir))});\ndb.exec("BEGIN IMMEDIATE");\nprocess.stdout.write("held\\n");\nsetTimeout(() => writeFileSync(${JSON.stringify(doc)}, "# A\\n\\nSaved by the editor.\\n"), 300);\nsetTimeout(() => { db.exec("COMMIT"); process.exit(0); }, 900);\n`,
+    );
+    const child = spawn(process.execPath, [script], { stdio: ["ignore", "pipe", "ignore"] });
+    await new Promise<void>((res) => child.stdout.on("data", () => res()));
+    const prev = process.env.KB_QUEUE_LOCK_WAIT_MS;
+    process.env.KB_QUEUE_LOCK_WAIT_MS = "8000";
+    try {
+      const m = stub({ "docs/a.md": { relations: [{ predicate: "schema:isPartOf", object: "[[p]]", confidence: 0.9 }] } });
+      await runAnnotate(envOf(cfg, t, m.port), []);
+    } finally {
+      if (prev === undefined) delete process.env.KB_QUEUE_LOCK_WAIT_MS;
+      else process.env.KB_QUEUE_LOCK_WAIT_MS = prev;
+    }
+    await new Promise((res) => child.on("exit", res));
+    expect(read(t, "docs/a.md")).toBe("# A\n\nSaved by the editor.\n");
+    expect(stderr.join("\n")).toContain("docs/a.md: changed during annotation; left unchanged (re-run kb annotate)");
+  }, 20_000);
 
   it("R1-B1 a file edited while the model call is in flight is left alone", async () => {
     const t = tree();

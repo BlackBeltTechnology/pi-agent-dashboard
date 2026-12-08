@@ -1,9 +1,11 @@
 // Vocabulary promotion: targeted, source-qualified, checkpointed re-index; resume, serialization, abort, gates.
 // See change: add-kb-semantic-annotation-plane (test-plan E9-E11, E27, E32-E39, E67, E76, X2-X4, X6; design §10 D2).
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
-import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
+import { tmpdir } from "node:os";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { indexOptionsFromConfig, loadConfig, type ResolvedConfig } from "../config.js";
 import { setRunningEngineForTest, sourceIsSeedable, stampSource } from "../index-gate.js";
@@ -14,6 +16,9 @@ import { promoteTerm, rejectTerm, resumePendingPromotion } from "../ontology-pro
 import { enqueueUnknown, projectQueuePath, readOntologyForEdit, readQueue, writeOntologyCas } from "../ontology-store.js";
 import { SqliteFtsStore } from "../sqlite-store.js";
 import { buildIndex, chunkRowids, declRows, graphOf, isolateHome, kbDoc, kbEdges, mkProject, mkTree, newStore, ontologyOf, q, rel, rewindToV4, srcsOf, type Tree } from "./helpers/kb-plane.js";
+
+/** Mirrors ontology-store's lock location: OS temp dir, keyed by the canonical kb-ontology dir. */
+const lockOf = (dir: string) => join(tmpdir(), `kb-ontology-${createHash("sha256").update(realpathSync(dir)).digest("hex").slice(0, 24)}.lock`);
 
 const trees: Tree[] = [];
 let restoreHome: () => void;
@@ -667,6 +672,19 @@ describe("write boundaries (security)", () => {
     s.close();
   });
 
+  /** A child that holds the project's ontology lock (`BEGIN IMMEDIATE` on the lock db) for `holdMs`, optionally runs
+   *  `during` (a JS statement) while holding, then exits — or dies (`process.kill(process.pid, "SIGKILL")`). */
+  const holdLock = (t: Tree, dir: string, holdMs: number, opts: { during?: string; die?: boolean } = {}) => {
+    const script = t.abs("hold.mjs");
+    writeFileSync(
+      script,
+      `import { DatabaseSync } from "node:sqlite";\nimport { writeFileSync } from "node:fs";\nconst db = new DatabaseSync(${JSON.stringify(lockOf(dir))});\ndb.exec("BEGIN IMMEDIATE");\nprocess.stdout.write("held\\n");\nconst until = Date.now() + ${holdMs};\n${opts.during ? `setTimeout(() => { ${opts.during} }, ${Math.floor(holdMs / 3)});` : ""}\nsetTimeout(() => { ${opts.die ? 'process.kill(process.pid, "SIGKILL");' : 'db.exec("COMMIT"); process.exit(0);'} }, ${holdMs});\nvoid until; void writeFileSync;\n`,
+    );
+    const child = spawn(process.execPath, [script], { stdio: ["ignore", "pipe", "ignore"] });
+    const held = new Promise<void>((res) => child.stdout.on("data", () => res()));
+    const exited = new Promise<number | null>((res) => child.on("exit", (c) => res(c)));
+    return { held, exited };
+  };
   const runEnq = (t: Tree, qp: string, curie: string, env: Record<string, string> = {}) => {
     const store = fileURLToPath(new URL("../ontology-store.js", import.meta.url) /* tsx maps .js → the .ts source */);
     const script = t.abs("enq.mts");
@@ -674,41 +692,69 @@ describe("write boundaries (security)", () => {
     return new Promise<number>((res) => spawn(process.execPath, ["--import", "tsx", script, qp, curie], { stdio: "ignore", env: { ...process.env, ...env } }).on("exit", (c) => res(c ?? 1)));
   };
 
-  it("R3-B1 a queue mutation waiting on the lock re-checks the path: a parent swapped meanwhile is never written", async () => {
+  it("R3-B1/CR-T7 a queue mutation waiting on the lock re-checks the path: a parent swapped meanwhile is never written", async () => {
     const t = tree();
     const outside = tree();
     const cfg = mkProject(t);
     const qp = projectQueuePath(cfg.cwd);
     enqueueUnknown(qp, "schema:first", "predicate", "docs/a.md");
-    writeFileSync(`${qp}.lock`, JSON.stringify({ pid: process.pid, token: "held-by-test" })); // a LIVE holder
+    const h = holdLock(t, dirname(qp), 1500);
+    await h.held;
     const child = runEnq(t, qp, "schema:late", { KB_QUEUE_LOCK_WAIT_MS: "8000" });
-    await new Promise((r) => setTimeout(r, 400)); // the child is now waiting
+    await new Promise((r) => setTimeout(r, 400)); // the child is now waiting on the lock
     renameSync(t.abs(".pi/dashboard/kb-ontology"), t.abs(".pi/dashboard/kb-ontology.moved"));
     symlinkSync(outside.root, t.abs(".pi/dashboard/kb-ontology"));
-    rmSync(t.abs(".pi/dashboard/kb-ontology.moved/review-queue.jsonl.lock"), { force: true });
+    await h.exited;
     expect(await child).not.toBe(0);
     expect(readdirSync(outside.root)).toEqual([]);
   }, 20_000);
 
-  it("R3-B2 a stale lock is taken over only from a dead holder; a live (paused) holder keeps it", async () => {
+  it("CR-T6/T7 a crashed lock holder never wedges the queue; a live holder blocks until it releases", async () => {
     const t = tree();
     const cfg = mkProject(t);
     const qp = projectQueuePath(cfg.cwd);
     enqueueUnknown(qp, "schema:first", "predicate", "docs/a.md");
-    const old = new Date(Date.now() - 3_600_000);
-    // live holder, ancient lock: never broken
-    writeFileSync(`${qp}.lock`, JSON.stringify({ pid: process.pid, token: "live" }));
-    utimesSync(`${qp}.lock`, old, old);
-    expect(await runEnq(t, qp, "schema:blocked", { KB_QUEUE_LOCK_WAIT_MS: "300" })).not.toBe(0);
+    // live holder: a short wait times out, nothing written
+    const live = holdLock(t, dirname(qp), 1500);
+    await live.held;
+    expect(await runEnq(t, qp, "schema:blocked", { KB_QUEUE_LOCK_WAIT_MS: "200" })).not.toBe(0);
+    await live.exited;
     expect(readQueue(qp).map((e) => e.curie)).toEqual(["schema:first"]);
-    expect(JSON.parse(readFileSync(`${qp}.lock`, "utf8")).token).toBe("live");
-    // dead holder: taken over, then released
-    const dead = spawnSync(process.execPath, ["-e", "process.stdout.write(String(process.pid))"], { encoding: "utf8" });
-    writeFileSync(`${qp}.lock`, JSON.stringify({ pid: Number(dead.stdout), token: "dead" }));
-    expect(await runEnq(t, qp, "schema:after")).toBe(0);
+    // holder killed while holding: the OS drops its lock; the next mutation proceeds at once
+    const dead = holdLock(t, dirname(qp), 300, { die: true });
+    await dead.held;
+    await dead.exited;
+    expect(await runEnq(t, qp, "schema:after", { KB_QUEUE_LOCK_WAIT_MS: "2000" })).toBe(0);
     expect(readQueue(qp).map((e) => e.curie).sort()).toEqual(["schema:after", "schema:first"]);
-    expect(existsSync(`${qp}.lock`)).toBe(false);
   }, 20_000);
+
+  it("CR-T5 concurrent db-less promotions of different terms keep both", async () => {
+    const t = tree();
+    t.put("docs/a.md", "# A\n\nPlain.\n");
+    const cfg = mkProject(t);
+    const promote = fileURLToPath(new URL("../ontology-promote.js", import.meta.url));
+    const config = fileURLToPath(new URL("../config.js", import.meta.url));
+    const script = t.abs("prom.mts");
+    writeFileSync(script, `import { promoteTerm } from ${JSON.stringify(promote)};\nimport { loadConfig } from ${JSON.stringify(config)};\nconst cfg = loadConfig(process.argv[2]);\nfor (let i = 0; i < 8; i++) await promoteTerm(cfg, \`\${process.argv[3]}\${i}\`, []);\n`);
+    const run = (p: string) => new Promise<number>((res) => spawn(process.execPath, ["--import", "tsx", script, t.root, p], { stdio: "ignore" }).on("exit", (c) => res(c ?? 1)));
+    expect(await Promise.all([run("schema:a"), run("schema:b"), run("schema:c")])).toEqual([0, 0, 0]);
+    const preds = Object.keys(loadOntology({ path: cfg.ontologyPathAbs }).terms.predicates);
+    for (const p of ["schema:a", "schema:b", "schema:c"]) for (let i = 0; i < 8; i++) expect(preds, `${p}${i}`).toContain(`${p}${i}`);
+  }, 60_000);
+
+  it("CR-T4 a term already on disk (rename landed, checkpoint did not) still re-indexes its citing files", async () => {
+    const t = tree();
+    t.put("docs/a.md", isPartOf("[[p]]"));
+    const cfg = mkProject(t);
+    await buildIndex(cfg);
+    const { file, raw } = readOntologyForEdit(cfg.ontologyPathAbs);
+    writeOntologyCas(cfg.ontologyPathAbs, { ...file, version: "9.3", predicates: { ...file.predicates, "schema:isPartOf": { source: "llm", domain: "*", range: "*" } } }, raw);
+    const r = await promoteTerm(cfg, "schema:isPartOf", srcsOf(cfg));
+    expect(r).toMatch(/already in the ontology; re-indexed 1 file\(s\)$/);
+    const s = openDb(cfg);
+    expect(kbEdges(s)).toContain("file:a.md|file:p.md|schema:isPartOf");
+    s.close();
+  });
 
   it("R3-B5 a pass holding an old snapshot never deletes a live checkpoint at resume", async () => {
     const t = tree();
