@@ -1,0 +1,39 @@
+// `<root>` is re-resolved on every call (review r5 B2, retrieval spec): a cwd outside a repository falls back to itself, and once
+// `git init` makes its parent the toplevel the same cwd resolves to it — for the same session and for a new one. Never a module-lifetime
+// cache of a resolved root or fallback. See change: context-manager-kernel (task 8.x).
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { lessonsCount, searchScope } from "../scopes.js";
+import { call, useLessonsRig, writeLesson } from "./helpers/lessons-rig.js";
+
+vi.setConfig({ testTimeout: 20_000 });
+const rig = useLessonsRig();
+const made: string[] = [];
+afterEach(() => {
+  for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+describe("B2: root resolution is not cached past its probe", () => {
+  it("status from project/subdir before `git init project`, then a lessons search from the same cwd (same and new session) finds project/.pi/lessons", async () => {
+    const project = realpathSync(mkdtempSync(join(tmpdir(), "cm-reresolve-")));
+    made.push(project);
+    const subdir = join(project, "subdir");
+    mkdirSync(subdir);
+    const projectRig = { ...rig, root: project }; // the lesson lands under the (soon) toplevel
+    writeLesson(projectRig, "late.md", "rerootquark lesson");
+
+    // outside a repository the root falls back to the cwd: `subdir/.pi/lessons` does not exist
+    expect(await lessonsCount(call(rig, {}, undefined, subdir))).toEqual({ state: "empty" });
+    execFileSync("git", ["init", "-q", "-b", "main"], { cwd: project, env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" } });
+
+    const same = {};
+    const r = await searchScope("lessons", { query: "rerootquark" }, call(rig, same, undefined, subdir));
+    expect(r.outcome).toBe("ok");
+    expect(r.hits.map((h) => h.path)).toEqual(["late.md"]);
+    const again = await searchScope("lessons", { query: "rerootquark" }, call(rig, {}, undefined, subdir)); // a new session at the same cwd
+    expect(again.hits.map((h) => h.path)).toEqual(["late.md"]);
+  });
+});

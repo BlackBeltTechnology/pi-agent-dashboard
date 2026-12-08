@@ -147,10 +147,12 @@ function canonicalPath(p: string): string {
   }
 }
 
-const roots = new Map<string, Promise<string>>();
-/** `<root>`: the git toplevel of `cwd` (`git rev-parse --show-toplevel`), else `cwd`; canonical (realpath). Cached per cwd. */
+/** In-flight probes only (concurrent callers of one cwd share one `git` run); an entry is dropped the moment its probe settles. */
+const probes = new Map<string, Promise<string>>();
+/** `<root>`: the git toplevel of `cwd` (`git rev-parse --show-toplevel`), else `cwd`; canonical (realpath). NEVER cached past the probe:
+ *  a fallback or a root can change (`git init`, a removed repository), so each call re-resolves. See change: context-manager-kernel (review r5 B2). */
 function resolveRoot(cwd: string): Promise<string> {
-  let p = roots.get(cwd);
+  let p = probes.get(cwd);
   if (!p) {
     p = new Promise<string>((done) => {
       const fallback = realOrSelf(cwd);
@@ -160,7 +162,11 @@ function resolveRoot(cwd: string): Promise<string> {
         done(top ? realOrSelf(top) : fallback);
       });
     });
-    roots.set(cwd, p);
+    probes.set(cwd, p);
+    const settle = (): void => {
+      if (probes.get(cwd) === p) probes.delete(cwd);
+    };
+    p.then(settle, settle);
   }
   return p;
 }
@@ -198,7 +204,10 @@ function rootState(dir: string): "dir" | "gone" | "unknown" {
 const rootsSig = (t: LessonsTarget): string => `${t.dirs.map((d) => `${d.id}=${d.dir}`).join(",")}|${t.gone.join(",")}`;
 /** The lessons target of a cwd; `dirs` is empty when the scope is not configured. */
 async function lessonsTarget(cwd: string): Promise<LessonsTarget> {
-  const root = await resolveRoot(cwd);
+  return lessonsTargetOf(await resolveRoot(cwd));
+}
+/** The lessons target of an already resolved `<root>`: filesystem only (no `git` probe), so it is safe under the pass lock. */
+function lessonsTargetOf(root: string): LessonsTarget {
   const states = lessonsRootDirs(root).map((d) => ({ d, state: rootState(d.dir) }));
   const dirs = states.filter((x) => x.state === "dir").map(({ d }) => ({ ...d, dir: realOrSelf(d.dir) }));
   return { root, db: canonicalPath(lessonsDb(root)), source: join(canonicalPath(join(root, ".pi")), "lessons"), dirs, gone: states.filter((x) => x.state === "gone").map(({ d }) => d.id) };
@@ -355,7 +364,7 @@ async function runAttempt(sh: Shared, signal: AbortSignal): Promise<JobEnd> {
   const onLocked = passHooks()?.onLocked;
   if (onLocked) await onLocked();
   if (signal.aborted) return { kind: "aborted" };
-  const target = await lessonsTarget(sh.root);
+  const target = lessonsTargetOf(sh.root); // the owner's resolved root: no `git` probe under the lock
   // Under the lock, before any row or coverage changes: the owner's roots must still resolve to the store and source set admitted
   // for (a symlink retargeted since admission would walk another set's lessons into this store and cover them).
   if (target.db !== sh.db || target.source !== sh.source) throw storeMismatch(sh.root);

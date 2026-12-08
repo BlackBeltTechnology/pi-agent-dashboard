@@ -34,7 +34,7 @@ type BeforeAgentStartInput = {
   systemPromptOptions?: { cwd?: unknown; contextFiles?: ContextFile[]; sections?: Record<string, string> };
 };
 
-import { readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { DoctrineConfig, FetchRequest, GitCounts, GitScopeOptions, GitSearchOptions, KbHit, NeighborsRead, QueryOutcome, QueryRequest, RenderedFetch, ResolvedConfig, SearchRequest } from "@blackbelt-technology/pi-dashboard-kb";
 import { agentsChain, createGitScope, enrichHits, loadConfig, queryWorkerHost, renderHits, runQuery, searchOptsFromConfig } from "@blackbelt-technology/pi-dashboard-kb";
@@ -217,7 +217,7 @@ const cancelledResult = (details: Record<string, unknown>, json = false): TextRe
  *  line, `[]` as the final line for kb_search json; returned, never thrown. */
 async function retrieve<T>(
   req: QueryRequest,
-  store: Parameters<typeof runQuery>[0],
+  store: Parameters<typeof runQuery>[0] | undefined,
   signal: AbortSignal | undefined,
   label: string,
   provider?: Pick<DocsCallOptions, "owner" | "workerOnly">,
@@ -228,7 +228,7 @@ async function retrieve<T>(
     ...(provider?.workerOnly ? { workerOnly: true } : {}),
     ...(provider?.owner ? { owner: provider.owner } : {}),
     timeoutMs: resolveQueryTimeoutMs(process.env.KB_QUERY_TIMEOUT_MS),
-    inProcess: () => runQuery(store, req) as T,
+    ...(store ? { inProcess: () => runQuery(store, req) as T } : {}), // no store (read-only counts): worker-only
   });
 }
 /** The scope outcome and exact status line of a non-ok worker outcome. */
@@ -351,11 +351,14 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
     return fresh.status === "stale" ? { outcome: "stale", nodes, rendered, status: STALE_LINE } : { outcome: "ok", nodes, rendered };
   };
 
-  /** Chunk count of the docs index for the kernel's `/context status`: no freshness wait, no reindex; a worker read (`fetch` op, counts variant). */
+  /** Chunk count of the docs index for the kernel's `/context status`: no freshness wait, no reindex; a worker read (`fetch` op, counts variant).
+   *  READ-ONLY: resolves the configured db path and posts it to the worker's existing-only opener — never `getKb` (a write-capable
+   *  open runs `init()`, which migrates a legacy schema and clears its rows). Absent db → `empty`. See change: context-manager-kernel (review r5 B1). */
   const docsCounts = async (o: DocsCallOptions): Promise<DocsCountsResult> => {
-    const kb = getKb(state, o.cwd);
-    if (!kb) return { outcome: "empty", chunks: 0 };
-    const out = await retrieve<{ chunks: number }>({ op: "fetch", dbPath: kb.cfg.dbAbsPath, counts: true }, kb.store, o.signal, "kb_counts", o);
+    if (!existsSync(o.cwd)) throw new Error(`kb: cwd removed: ${o.cwd}`);
+    const { dbAbsPath } = loadConfig(o.cwd);
+    if (!existsSync(dbAbsPath)) return { outcome: "empty", chunks: 0 };
+    const out = await retrieve<{ chunks: number }>({ op: "fetch", dbPath: dbAbsPath, counts: true }, undefined, o.signal, "kb_counts", o);
     if (out.kind !== "ok") return { outcome: outcomeLine(out).outcome, chunks: 0 };
     return { outcome: "ok", chunks: out.value.chunks };
   };

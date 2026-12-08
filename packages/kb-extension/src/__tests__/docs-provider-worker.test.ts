@@ -3,8 +3,9 @@
 // in-process read; the neighbours provider posts the `fetch` op's `neighbors` variant while `kb_neighbors`
 // keeps its in-process read; the tools keep their fallback. Exemplars: registry-providers.test.ts,
 // query-worker-tools.test.ts.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { createQueryWorkerHost, type QueryWorkerHost, queryWorkerHost, setQueryWorkerHost } from "@blackbelt-technology/pi-dashboard-kb";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -147,6 +148,62 @@ describe("no docs database (review finding B7)", () => {
       calls.length = 0;
       await tools.get("kb_search")!.execute("id", { query: "token" }, undefined, undefined, { cwd: d });
       expect(calls).toHaveLength(0); // the standalone tool: in-process, no worker request
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("status counts are read-only (review r5 B1; change: context-manager-kernel)", () => {
+  type Snap = { chunksSql: string; files: number; nodes: number; edges: number; chunks: number };
+  const snapshot = (db: string): Snap => {
+    const d = new DatabaseSync(db);
+    try {
+      const n = (q: string) => (d.prepare(q).get() as { n: number }).n;
+      return {
+        chunksSql: (d.prepare("SELECT sql FROM sqlite_master WHERE name = 'chunks'").get() as { sql: string }).sql,
+        files: n("SELECT COUNT(*) n FROM files"),
+        nodes: n("SELECT COUNT(*) n FROM nodes"),
+        edges: n("SELECT COUNT(*) n FROM edges"),
+        chunks: n("SELECT COUNT(*) n FROM chunks"),
+      };
+    } finally {
+      d.close();
+    }
+  };
+
+  it("`docsCounts` as the first operation on a legacy-schema index reports its rows and leaves schema + rows untouched (no init / migrate)", async () => {
+    process.env.KB_QUERY_WORKER = "1";
+    useHost(createQueryWorkerHost({ useWorker: true }));
+    const db = join(dir, ".pi", "dashboard", "kb", "index.db");
+    const d = new DatabaseSync(db);
+    d.exec("DROP TABLE chunks");
+    d.exec("CREATE VIRTUAL TABLE chunks USING fts5(root UNINDEXED, path UNINDEXED, chunk_id UNINDEXED, doc_type UNINDEXED, parent_chunk_id UNINDEXED, level UNINDEXED, body_hash UNINDEXED, heading_path, heading, body, tokenize='porter unicode61')");
+    d.exec("INSERT INTO chunks(root, path, chunk_id, doc_type, parent_chunk_id, level, body_hash, heading_path, heading, body) VALUES ('docs','auth.md','a','doc','',1,'h1','Auth','Auth','one'), ('docs','details.md','b','doc','',1,'h2','Details','Details','two')");
+    d.close();
+    const before = snapshot(db);
+    expect(before.chunks).toBe(2);
+    expect(before.files).toBeGreaterThan(0);
+
+    const r = await providers.docsCounts({ cwd: dir });
+
+    expect(r).toEqual({ outcome: "ok", chunks: 2 });
+    expect(snapshot(db)).toEqual(before); // schema (no `start_line` rebuild) and every row survive
+    expect(calls).toHaveLength(1);
+    expect(calls[0].msg).toMatchObject({ op: "fetch", counts: true });
+    expect(calls[0].opts).toMatchObject({ workerOnly: true, owner: sm });
+  });
+
+  it("no docs database → `empty`, nothing posted and no file created", async () => {
+    process.env.KB_QUERY_WORKER = "1";
+    useHost(createQueryWorkerHost({ useWorker: true }));
+    const d = mkdtempSync(join(tmpdir(), "kb-docs-nocounts-"));
+    mkdirSync(join(d, ".pi", "dashboard"), { recursive: true });
+    writeFileSync(join(d, ".pi", "dashboard", "knowledge_base.json"), JSON.stringify({ sources: [{ ref: "docs" }], dbPath: ".pi/dashboard/kb/index.db" }));
+    try {
+      expect(await providers.docsCounts({ cwd: d })).toEqual({ outcome: "empty", chunks: 0 });
+      expect(calls).toHaveLength(0);
+      expect(existsSync(join(d, ".pi", "dashboard", "kb"))).toBe(false);
     } finally {
       rmSync(d, { recursive: true, force: true });
     }

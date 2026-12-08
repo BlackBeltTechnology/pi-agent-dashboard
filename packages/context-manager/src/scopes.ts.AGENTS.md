@@ -9,7 +9,7 @@ Sidecar of `src/AGENTS.md` row `scopes.ts`. See change: context-manager-kernel (
 - `searchScope(scope, args, call)`: `lessons` → `lessonsSearch`; `docs` → `docsSearch` (kb-extension provider) with lessons dirs in `excludeDirs`; `sessions`/`web` → `empty`.
 - `lessonsSearch`, `lessonsGet`, `lessonsNeighbors`: worker only (`queryWorkerHost().run`, `workerOnly`, `owner`, `signal`, `KB_QUERY_TIMEOUT_MS`). Never throw.
 - `lessonsCount`, `docsCount`, `gitCount`: `/context status` counts. Never build, never refresh.
-- `resolveRoot(cwd)`: `git rev-parse --show-toplevel`, cwd fallback, realpath, cached per cwd.
+- `resolveRoot(cwd)`: `git rev-parse --show-toplevel`, cwd fallback, realpath. NOT cached past the probe: `probes` map holds in-flight probes only (concurrent calls share one `git` run; entry dropped on settle) so `git init` / a fallback change re-resolves. `lessonsTargetOf(root)` = fs-only target of a resolved root; `runAttempt` (under the pass lock) uses it, never a `git` probe. See change: context-manager-kernel (review r5 B2).
 - `lessonsDb(root)`: `<root>/.pi/dashboard/context_manager/lessons.db`.
 - `lessonsOnToolResult`, `lessonsOnShutdown`: kernel own handlers.
 - `providerError(scope, e)`, `STALE_LINE`, `CANCELLED_LINE`, `BUILDING_LINE`.
